@@ -31,16 +31,12 @@ print could not be queued) is emailed to the address its receipt was emailed to,
 (`deliverPartialCorrective`, `apps/server/src/partial-corrective.ts`; "where the correction a person's card leg
 files goes", `apps/server/src/invoice-correction-alerts.test.ts`). In a venue with no receipt printer that alert never
 clears: a reprint refuses `receipt.no_printer`, an email `invoice_delivery.full_invoice_required`, and the alert has no
-"handled" button. Once there is one, a reprint from Find a bill clears it when that print is done; part 3g's printer
-would too, if 3g also prints what is already listed. Left for part 3e: choosing print or email, and seeing the address, on the refund sheet and
+"handled" button. Once there is one, a reprint from Find a bill clears it when that print is done. Left for part 3e: choosing print or email, and seeing the address, on the refund sheet and
 Close without paying; an email choice for a receipt
 (`apps/server/src/give-back-plan.ts` refuses it); and emailing a listed corrected receipt from Find a bill. The
 reprint that clears the alert is marked as a copy although no original printed. The end-of-day close, and an unpaid departure or a Close without paying recorded on a
-device that cannot print, list their bill as not delivered instead of printing it on the department's
-receipt printer, a setting that does not exist yet (`apps/server/src/receipt-undelivered.ts`). Part 3g
-adds it (whether the venue's receipt printer, chosen on the Printers page, serves instead is an open
-question for part 3g: watcher, 2026-12-20 22:53), and a receipt's replacement must then try it before the issuing till's current printer
-(`replacementPrinter`, `apps/server/src/replacement-delivery.ts`).
+device that cannot print, list their bill as not delivered when neither its department nor the venue has a receipt
+printer (`printOnDepartmentReceiptPrinter`, `apps/server/src/venue-print.ts`).
 A full invoice made by **Change customer** cannot be printed on a till with no printer for full invoices
 (`invoicePrinterOffer`, `apps/server/src/reissue-credit-delivery.ts`). A guest's own receipt listed because its
 print failed or waits at a switched-off printer cannot be emailed from Find a bill (`isUndeliveredAdvance`,

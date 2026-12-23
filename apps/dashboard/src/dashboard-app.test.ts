@@ -11722,9 +11722,12 @@ describe("printer details window during a pending save", () => {
             listDiscoveredPrinters: vi.fn().mockResolvedValue([]),
             listPagePrinters: vi.fn().mockResolvedValue([]),
             listPagePrinterSummaries: vi.fn().mockResolvedValue([]),
-            getVenuePrinters: vi
-              .fn()
-              .mockResolvedValue({ receiptPrinterId: null, invoicePrinterId: null, revision: 0 }),
+            getVenuePrinters: vi.fn().mockResolvedValue({
+              receiptPrinterId: null,
+              invoicePrinterId: null,
+              revision: 0,
+              departmentReceipts: [],
+            }),
             pairingMode: vi.fn().mockResolvedValue({
               open: false,
               openUntil: null,

@@ -469,8 +469,8 @@ avisos de facturas non teñen botón, nin tampouco o dunha factura completa feit
 tícket ou emitida con **Emite a factura nova**. Se un indica que a factura non chegou ao cliente, ábrea
 en **Busca unha conta ou tícket** nun punto de venda para imprimila ou enviala por correo electrónico.
 
-Tamén recibes un aviso se fallou o envío dun tícket por correo ou pode que non chegase, se o
-dispositivo que pechou a conta non tiña como imprimilo, se a impresora non puido imprimir o
+Tamén recibes un aviso se fallou o envío dun tícket por correo ou pode que non chegase, se non
+había impresora para el, se a impresora non puido imprimir o
 tícket dunha conta que quedou sen pagar ou se ao rematar o día de traballo queda unha conta
 aberta co tícket sen imprimir. **Vai a Pedidos** abre o pedido para que poidas imprimir o tícket.
 
@@ -1355,7 +1355,8 @@ tocar **Desfai**.
 
 Os pratos das outras contas quedan onde estaban. Así podes servir a sobremesa de quen xa pagou.
 Se rexistras pratos servidos como impagados nunha conta que aínda non tiña tícket, o tícket
-imprímese neste dispositivo. Se é unha factura completa, envíase polo medio escollido. Se non se
+imprímese neste dispositivo. Se o dispositivo non pode imprimir tíckets, sae pola
+[impresora de tíckets do departamento](printers.md#venue-printers). Se é unha factura completa, envíase polo medio escollido. Se non se
 pode imprimir ou enviar, verala en **Avisos** do panel de control. Imprímea desde **Pedidos**.
 Cando volvan pagar, abre a conta na franxa de contas da parte superior de **Busca unha conta ou
 tícket** e cobra alí o resto. A mesa segue aberta mentres quede outra conta por pechar ou comida
@@ -1367,9 +1368,11 @@ abre **⋮** e escolle **Reabre a conta** nesa conta. Se xa pechaches a mesa, ab
 ou unha mesa libre ou ocupada. A conta reábrese alí. No Mostrador ábrese como pedido de Mostrador
 e cóbrase coma calquera outro.
 
-Se ao rematar o día de actividade queda aberta unha conta de mesa, emítese o tícket sen imprimilo.
-Se non lle chegou ao cliente, veralo en **Avisos** do panel de control. Imprímeo desde **Pedidos**.
-Cobra con **Cobra** ou rexistra a conta como impagada con **Pecha sen cobrar**. Se hai pratos en espera, a conta segue aberta. Envía os pratos que aínda queiras servir antes de que remate a xornada.
+Se ao rematar o día de actividade queda aberta unha conta de mesa, emítese o tícket e sae pola
+[impresora de tíckets do departamento](printers.md#venue-printers). Se non se imprime, veralo en **Avisos** do panel de control. Imprímeo desde **Pedidos**.
+Cobra con **Cobra** ou rexistra a conta como impagada con **Pecha sen cobrar**.
+Se o cliente quere un tícket ao pagar e xa se imprimiu, ábreo en **Busca unha conta ou tícket** e
+escolle **Imprime de novo** para darlle unha copia marcada. Se hai pratos en espera, a conta segue aberta. Envía os pratos que aínda queiras servir antes de que remate a xornada.
 Ao emitir o tícket ou liquidar a conta ao peche da xornada, Waitron cancela os pratos que quedan na cesta desa conta.
 Se estás a devolver un pagamento con tícket ou factura
 de seu, a conta segue aberta ata que remates ou canceles a devolución. Se o servidor atopou a

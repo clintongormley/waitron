@@ -430,8 +430,8 @@ En el aviso de entrega de una factura completa, elige **Ir a Pedidos** para abri
 demás avisos de factura no tienen botón, y tampoco el de una factura completa hecha a partir de un
 ticket o emitida con **Emitir factura nueva**: cuando uno dice que la factura no ha llegado a su cliente,
 ábrela en **Buscar cuenta o ticket** en una caja para imprimirla o enviarla por correo. También aparece un
-aviso si el correo de un ticket falla o puede que no haya llegado, si el dispositivo que cerró la
-cuenta no podía imprimirlo, si la impresora no pudo imprimir el ticket de una cuenta que quedó sin
+aviso si el correo de un ticket falla o puede que no haya llegado, si no había
+impresora para él, si la impresora no pudo imprimir el ticket de una cuenta que quedó sin
 pagar, o si no se ha impreso el de una cuenta que seguía abierta al terminar el día de trabajo: **Ir a Pedidos** abre su pedido, donde puedes imprimirlo.
 El ticket o la factura completa del pago de una reserva, y la corrección que se emite al elegir
 **No presentada**, **Cancelar** o **Devolver…**, también tienen un aviso si no se han podido imprimir o enviar por correo, o esperan a una
@@ -1293,7 +1293,8 @@ se ha enviado nada, **Cerrar sin cobrar** retira de una vez los platos sin envia
 
 Las demás cuentas conservan su comida, así que puedes servir el postre de quien ya ha
 pagado. Si se registran sin pagar platos servidos de una cuenta que aún no tenía ticket, el ticket se
-imprime en este dispositivo, o la factura completa sale por la vía elegida. Si no se puede imprimir ni enviar, aparece en **Avisos** del panel:
+imprime en este dispositivo. Si el dispositivo no puede imprimir tickets, sale por la
+[impresora de tickets del departamento](printers.md#venue-printers). La factura completa sale por la vía elegida. Si no se puede imprimir ni enviar, aparece en **Avisos** del panel:
 imprímelo allí desde **Pedidos**. Cuando
 el cliente vuelva a pagar, abre la cuenta desde la franja de cuentas, arriba en **Buscar cuenta o ticket**, y cobra allí lo que falta. La
 mesa sigue abierta mientras quede otra cuenta por cerrar o comida pagada por servir. Sirve lo que
@@ -1305,9 +1306,11 @@ cerrado, abre la cuenta en **Buscar cuenta o ticket**, elige **Reabrir cuenta** 
 una mesa libre u ocupada en **Reabrir en**: la cuenta reabierta pasa allí. En el mostrador se abre
 como pedido de mostrador y se cobra allí como cualquier otro.
 
-Una cuenta de mesa que sigue abierta al terminar el día de trabajo recibe entonces su ticket, sin
-imprimirlo. Si no ha llegado al cliente, aparece en **Avisos** del panel: imprímelo allí desde
-**Pedidos**. Cóbrala con **Cobrar** o regístrala sin pagar con **Cerrar sin cobrar**. Si hay platos en espera, la cuenta sigue abierta. Envía los platos que aún quieras servir antes de que termine el día.
+Una cuenta de mesa que sigue abierta al terminar el día de trabajo recibe entonces su ticket, que sale por la
+[impresora de tickets del departamento](printers.md#venue-printers). Si no se imprime, aparece en **Avisos** del panel: imprímelo allí desde
+**Pedidos**. Cóbrala con **Cobrar** o regístrala sin pagar con **Cerrar sin cobrar**.
+Si el cliente quiere un ticket al pagar y ya se ha impreso, ábrelo en **Buscar cuenta o ticket** y
+elige **Imprimir otra vez** para darle una copia marcada. Si hay platos en espera, la cuenta sigue abierta. Envía los platos que aún quieras servir antes de que termine el día.
 Al emitir el ticket o liquidar la cuenta al cierre del día, Waitron cancela los platos que quedan en la cesta de esa cuenta.
 Una cuenta con una devolución en curso de un pago que tiene su propio
 ticket o factura sigue abierta hasta que esa devolución se termine o se anule. Una cuenta que este servidor

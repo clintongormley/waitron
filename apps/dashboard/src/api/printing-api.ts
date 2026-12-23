@@ -207,6 +207,10 @@ export interface VenuePrinters {
   invoicePrinterId: string | null;
   revision: number;
 }
+export interface VenuePrintersView extends VenuePrinters {
+  /** The printer of each department's receipts, its own or the venue's; none, no entry. */
+  departmentReceipts: { departmentName: string; printerId: string }[];
+}
 export interface PagePrinterJobSummary {
   id: string;
   pendingJobs: number;
@@ -427,7 +431,7 @@ export class PrintingApi extends BackupApi {
   listPagePrinterSummaries(): Promise<PagePrinterJobSummary[]> {
     return this.#request("/management-api/page-printers?jobSummary=1", "GET");
   }
-  getVenuePrinters(): Promise<VenuePrinters> {
+  getVenuePrinters(): Promise<VenuePrintersView> {
     return this.#request("/management-api/venue-printers", "GET");
   }
   saveVenuePrinters(body: VenuePrinters): Promise<VenuePrinters> {

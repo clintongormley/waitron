@@ -5,7 +5,8 @@ para ver as que precisan atención. Nun móbil, cada fila indica o estado e os t
 documentos que imprime. Na táboa ampla, **Imprime** indica os perfís de punto de venda
 e as estacións de preparación que usan a impresora. Se é unha
 [impresora do local](printers.md#venue-printers), tamén indica **Tíckets do panel**
-ou **Facturas do panel**. **Conexión a través de** indica o nome do axente de impresión
+ou **Facturas do panel**.
+**Tíckets de departamento** indica os departamentos dos que imprime os tíckets. **Conexión a través de** indica o nome do axente de impresión
 cando o hai.
 
 ## Engade unha impresora {#add-printer}
@@ -142,8 +143,14 @@ e as facturas completas á **Impresora de facturas**. **Rexistra un pagamento…
 impresoras, e o persoal pode escoller outra alí
 ([Rexistra o pagamento dunha reserva](modules.md#booking-payment-record)). A de facturas pode ser
 de tíckets ou A4. Escolle unha impresora en cada campo ou **Ningunha** para non imprimir
-rectificacións aí e preme **Garda**.
+nada aí e preme **Garda**.
 Precisas **Xestiona dispositivos e impresoras**. Se eliminas unha impresora do local, bórrase esa elección.
+
+Un departamento pode ter a súa propia impresora de tíckets. En **Departamentos e zonas**, abre o departamento,
+escolle a lapela **Tíckets** e enche **Impresora de tíckets**. Se non ten unha propia, usa a do local.
+Waitron imprime aí os tíckets do departamento cando emite unha conta ao rematar o día de actividade, ou
+cando escolles **Pecha sen cobrar** nun dispositivo que non pode imprimir tíckets. **Adía o pagamento** non usa
+esta impresora.
 
 ## Cola de impresión {#print-queue}
 

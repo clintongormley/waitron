@@ -12,7 +12,7 @@ export const galicianVenueSettings = {
   "business_day.title": "Inicio da xornada comercial",
   "business_day.starts_at": "Comeza ás",
   "business_day.starts_at_help":
-    "Escolle unha hora á que peche o local. Emitirase o tícket das contas de mesa que sigan abertas a esa hora, sen imprimilo.",
+    "Escolle unha hora á que peche o local. Emitirase o tícket das contas de mesa que sigan abertas a esa hora.",
   "business_day.new_start": "Novo inicio",
   "business_day.new_start_value": "{time}, desde {when}",
   "business_day.day_length": "A xornada comercial do {day} dura {duration}.",

@@ -409,7 +409,7 @@ From a full invoice's delivery alert, choose **Go to Orders** to open that invoi
 alerts have no button, and neither does one for a full invoice made from a receipt or issued with
 **Issue new invoice**: when one says the invoice has not reached its customer, open it in **Find a
 bill or receipt** on a till to print it or send it by email. A receipt has an alert too when its email failed or
-may not have arrived, when the device that closed the bill had no way to print it, when the printer
+may not have arrived, when there was no printer for it, when the printer
 could not print the receipt of a bill left unpaid, or when a bill still open at the end of the
 business day has not had its receipt printed: **Go to Orders** opens its order, where you can print it.
 A booking payment's receipt or full invoice, and the correction that **No-show**, **Cancel** or
@@ -1231,8 +1231,8 @@ has it and ask them to enter their PIN. With nothing sent yet, **Close without p
 at once, with **Undo**.
 
 The other bills keep their food, so you can still serve a paid guest’s dessert. If served dishes are
-recorded as unpaid on a bill that had no receipt yet, the receipt prints on this device, or a full
-invoice goes the way chosen for it. If it cannot be printed or sent, **Alerts** on the dashboard lists it: print it from **Orders** there. When the guest comes back to pay, open the bill
+recorded as unpaid on a bill that had no receipt yet, the receipt prints on this device. If the device cannot
+print receipts, it prints on the [department's receipt printer](printers.md#venue-printers). A full invoice goes the way chosen for it. If it cannot be printed or sent, **Alerts** on the dashboard lists it: print it from **Orders** there. When the guest comes back to pay, open the bill
 from the bills strip at the top of **Find a bill or receipt** and take the rest there. The table stays open while another bill needs closing
 or paid food still needs serving. Serve the remaining food, then choose **Finish table** when
 everyone has finished.
@@ -1243,9 +1243,11 @@ the bill in **Find a bill or receipt**, choose **Reopen bill**, then pick **The 
 table under **Reopen at**: the reopened bill goes there. On the counter it opens as a Counter order
 and is paid there like any other.
 
-At day end, Waitron normally issues a receipt for each open table bill without printing it.
-If it has not reached the customer, **Alerts** on the dashboard lists it: print it from **Orders** there. Take its
-payment with **Pay**, or record it unpaid with **Close without paying**. A bill with held dishes stays open. Send any dishes you still want before day end.
+At day end, Waitron normally issues a receipt for each open table bill and prints it on the
+[department's receipt printer](printers.md#venue-printers). If it does not print, **Alerts** on the dashboard lists it: print it from **Orders** there. Take its
+payment with **Pay**, or record it unpaid with **Close without paying**.
+If the guest wants a receipt when they pay and it has already printed, open it in **Find a bill or receipt** and
+choose **Print again** for a marked copy. A bill with held dishes stays open. Send any dishes you still want before day end.
 When Waitron issues or settles the bill at day end, it cancels any dishes left in its basket.
 A bill with a refund under way on a payment that has its own receipt or invoice stays
 open until that refund is finished or cancelled. A bill this box found open after an emergency switch or a restore

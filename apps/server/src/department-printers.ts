@@ -1,4 +1,4 @@
-import { and, inArray, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import {
   defineSettingsDocument,
   departments,
@@ -68,6 +68,38 @@ export async function readSaleDepartmentPrinter(
   return departmentId == null
     ? (await readVenuePrinters(tx)).receipt
     : readDepartmentReceiptPrinter(tx, departmentId);
+}
+
+/** The receipt printer of each department in use, as {@link readDepartmentReceiptPrinter} answers it;
+ * a department with none is left out. */
+export async function readDepartmentReceipts(
+  tx: Transaction,
+): Promise<{ departmentName: string; printerId: string }[]> {
+  const { doc } = await readSettings(tx, DEPARTMENT_PRINTERS);
+  const venueId = (await readVenuePrinters(tx)).receipt?.id;
+  const chosen = await tx
+    .select({ id: printers.id })
+    .from(printers)
+    .where(
+      and(
+        inArray(printers.id, Object.values(doc.receiptPrinterIds)),
+        isReceiptPrinter(),
+        isNull(printers.deletedAt),
+      ),
+    );
+  const usable = new Set(chosen.map(({ id }) => id));
+  const compare = createLabelComparator();
+  const inUse = await tx
+    .select({ id: departments.id, name: departments.name })
+    .from(departments)
+    .where(eq(departments.active, true));
+  return inUse
+    .sort((a, b) => compare(a.name, b.name))
+    .flatMap(({ id, name }) => {
+      const own = doc.receiptPrinterIds[id];
+      const printerId = own !== undefined && usable.has(own) ? own : venueId;
+      return printerId === undefined ? [] : [{ departmentName: name, printerId }];
+    });
 }
 
 export interface ReceiptPrinterChoice {

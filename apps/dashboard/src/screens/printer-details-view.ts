@@ -23,6 +23,7 @@ import {
   printerUnreachableReason,
   printerTime,
   PRINTER_USAGE_READS,
+  departmentReceiptNames,
   venueUses,
   type PrinterTableRow,
   type PrinterUsage,
@@ -415,6 +416,13 @@ function renderPrints(
       label: t(label),
       value: t("printers.prints_booking_payments"),
       dataTest: `printer-prints-venue-${role}`,
+    });
+  const departmentNames = departmentReceiptNames(printerId, details.usage.venue);
+  if (departmentNames.length > 0)
+    rows.push({
+      label: t("printers.prints_department_receipts"),
+      value: departmentNames.join(", "),
+      dataTest: "printer-prints-departments",
     });
   return detailsSection({
     id: "printer-details-used-by",

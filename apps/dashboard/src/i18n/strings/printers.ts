@@ -255,6 +255,7 @@ export const catalanPrinters = {
   "printers.prints_venue_receipts": "Tiquets del tauler",
   "printers.prints_venue_invoices": "Factures del tauler",
   "printers.prints_booking_payments": "Pagaments de reserves",
+  "printers.prints_department_receipts": "Tiquets de departament",
   "printers.delete_refusals": "Per què no es pot eliminar",
   "printers.delete_ends": "Què s’acaba",
   "printers.delete_removes": "Configuració que es treu",

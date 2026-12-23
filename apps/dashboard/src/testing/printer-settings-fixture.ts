@@ -82,6 +82,7 @@ export function mountPrinterApp(
           receiptPrinterId: null,
           invoicePrinterId: null,
           revision: 0,
+          departmentReceipts: [],
         },
       };
       return path in lists

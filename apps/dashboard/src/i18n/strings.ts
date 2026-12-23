@@ -1632,7 +1632,7 @@ export const en = {
   "business_day.title": "Business-day start",
   "business_day.starts_at": "Starts at",
   "business_day.starts_at_help":
-    "Choose a time when the venue is closed. Table bills still open then get their receipt, without printing.",
+    "Choose a time when the venue is closed. Table bills still open then get their receipt.",
   "business_day.new_start": "New start",
   "business_day.new_start_value": "{time}, from {when}",
   "business_day.day_length": "Business day {day} lasts {duration}.",
@@ -2490,6 +2490,7 @@ export const en = {
   "printers.prints_venue_receipts": "Dashboard receipts",
   "printers.prints_venue_invoices": "Dashboard invoices",
   "printers.prints_booking_payments": "Booking payments",
+  "printers.prints_department_receipts": "Department receipts",
   "printers.delete_refusals": "Why it can't be deleted",
   "printers.delete_ends": "Work that ends",
   "printers.delete_removes": "Settings that are removed",
@@ -7010,7 +7011,7 @@ export const es: Record<StringKey, string> = {
   "business_day.title": "Inicio del día de trabajo",
   "business_day.starts_at": "Empieza a las",
   "business_day.starts_at_help":
-    "Elige una hora en que el local esté cerrado. Las cuentas de mesa que sigan abiertas entonces reciben su ticket, sin imprimirlo.",
+    "Elige una hora en que el local esté cerrado. Las cuentas de mesa que sigan abiertas entonces reciben su ticket.",
   "business_day.new_start": "Nuevo inicio",
   "business_day.new_start_value": "{time}, desde {when}",
   "business_day.day_length": "El día de trabajo {day} dura {duration}.",
@@ -7949,6 +7950,7 @@ export const es: Record<StringKey, string> = {
   "printers.prints_venue_receipts": "Tickets del panel",
   "printers.prints_venue_invoices": "Facturas del panel",
   "printers.prints_booking_payments": "Pagos de reservas",
+  "printers.prints_department_receipts": "Tickets de departamento",
   "printers.delete_refusals": "Por qué no se puede eliminar",
   "printers.delete_ends": "Trabajo que finaliza",
   "printers.delete_removes": "Configuración que se elimina",

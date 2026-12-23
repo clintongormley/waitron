@@ -1580,9 +1580,13 @@ it.each([
   }
 });
 
-it("reads the venue's printers again when that setting changes", () => {
+it("reads the venue's printers again when that setting or a department's changes", () => {
   const query = dashboardQuery(new DashboardApi(), "getVenuePrinters", []);
-  expect(query.dependencies).toEqual([{ type: "settings.venue_printers" }]);
+  expect(query.dependencies).toEqual([
+    { type: "settings.venue_printers" },
+    { type: "settings.department_printers" },
+    { type: "departments" },
+  ]);
 });
 
 it("refreshes both Sales reports when an outstanding balance changes", () => {

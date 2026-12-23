@@ -170,6 +170,7 @@ export const galicianPrinters = {
   "printers.prints_venue_receipts": "Tíckets do panel",
   "printers.prints_venue_invoices": "Facturas do panel",
   "printers.prints_booking_payments": "Pagamentos de reservas",
+  "printers.prints_department_receipts": "Tíckets de departamento",
   "printers.delete_refusals": "Por que non se pode eliminar",
   "printers.delete_ends": "Traballo que remata",
   "printers.delete_removes": "Axustes que se eliminan",
