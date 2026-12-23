@@ -1,13 +1,15 @@
 import { LitElement, type TemplateResult, css, html } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles } from "../base-styles.js";
+import "./wt-icon.js";
 
 /**
  * One choice in a list of choices: a heading, a short description and an arrow, the whole row one
  * button, or one link when its `href` is not empty. It fires the native `click`, as `wt-button` does. Only
  * the last `wt-choice-row` in its parent draws a bottom border, and the first and last take the
  * rounded corners, so rows adjacent in one parent read as one box; a hidden row still counts as
- * first or last.
+ * first or last. `new-tab` opens the link in a new tab, with the new-tab icon in place of the arrow;
+ * `new-tab-label` says so to a screen reader, after the row's own words, in the screen's language.
  */
 @customElement("wt-choice-row")
 export class WtChoiceRow extends LitElement {
@@ -90,24 +92,40 @@ export class WtChoiceRow extends LitElement {
 
   @property() href = "";
 
+  @property({ type: Boolean, attribute: "new-tab" }) newTab = false;
+
+  @property({ attribute: "new-tab-label" }) newTabLabel = "";
+
   override render(): TemplateResult {
+    const newTab = this.newTab && this.href !== "";
     const content = html`<span class="text">
         <span part="heading">${this.heading}</span>
         <span part="description"><slot></slot></span>
       </span>
-      <svg part="arrow" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-        <path
-          d="M6 3.5 10.5 8 6 12.5"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.5"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        ></path>
-      </svg>`;
-    return this.href
-      ? html`<a class="row" href=${this.href}>${content}</a>`
-      : html`<button class="row" type="button">${content}</button>`;
+      ${
+        newTab
+          ? html`<wt-icon
+              part="arrow"
+              name="open-in-new"
+              size="lg"
+              role="img"
+              aria-label=${this.newTabLabel}
+            ></wt-icon>`
+          : html`<svg part="arrow" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+              <path
+                d="M6 3.5 10.5 8 6 12.5"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              ></path>
+            </svg>`
+      }`;
+    if (!this.href) return html`<button class="row" type="button">${content}</button>`;
+    return newTab
+      ? html`<a class="row" href=${this.href} target="_blank" rel="noopener">${content}</a>`
+      : html`<a class="row" href=${this.href}>${content}</a>`;
   }
 }
 

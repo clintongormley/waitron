@@ -162,6 +162,22 @@ describe.each(["light", "dark"] as const)("setup-done-screen a11y (%s theme)", (
     await expectNoA11yViolations(host);
   });
 
+  it("has no violations once a restored box has stopped answering", async () => {
+    const { el, host } = await mountWidget<SetupDoneScreen>(
+      "setup-done-screen",
+      {
+        api: apiWith(vi.fn().mockRejectedValue(new TypeError("Failed to fetch"))),
+        startDelayMs: 0,
+        pollIntervalMs: 3,
+        silentAfterMs: 0,
+        restored: "archive",
+      },
+      theme,
+    );
+    await vi.waitFor(() => expect(q(el, "[data-test=link-dashboard]")).not.toBeNull());
+    await expectNoA11yViolations(host);
+  });
+
   it("has no violations once the start has failed", async () => {
     const { el, host } = await mountWidget<SetupDoneScreen>(
       "setup-done-screen",

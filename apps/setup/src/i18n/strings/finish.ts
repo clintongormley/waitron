@@ -1,3 +1,4 @@
+import { NEW_TAB_LINK_LABELS } from "@waitron/shared";
 import { SETUP_PACK_LEAD, SETUP_PACK_MODE } from "@waitron/recovery-pack/src/i18n/pack-words.js";
 // The provisioning, reset and done screens, and the mode pill they share with the review screen.
 
@@ -39,6 +40,9 @@ export const finishEn = {
   "done.cloud_staff_email_link": "Open System → Email",
   "done.heading_rebuilt": "Rebuilt from your backup",
   "done.heading_restored": "Restored from your backup",
+  "done.restored_open":
+    "The box may be ready now. Open it here; your browser may warn you again. If it does not open, it is not ready yet.",
+  "done.new_tab": NEW_TAB_LINK_LABELS.en,
   "done.restarting":
     "The box is restarting. This page is checking for it and will show Dashboard and Point of Sale here when it is back. Keep it open.",
   "provisioning.slow":
@@ -170,6 +174,9 @@ export const finishEs: Record<keyof typeof finishEn, string> = {
   "done.cloud_staff_email_link": "Abrir Sistema → Correo",
   "done.heading_rebuilt": "Reconstruido desde tu copia de seguridad",
   "done.heading_restored": "Restaurado desde tu copia de seguridad",
+  "done.restored_open":
+    "Puede que el servidor ya esté listo. Ábrelo desde aquí; el navegador puede volver a avisarte. Si no se abre, aún no está listo.",
+  "done.new_tab": NEW_TAB_LINK_LABELS.es,
   "done.restarting":
     "El servidor se está reiniciando. Esta página lo está comprobando y mostrará aquí Panel y Punto de venta cuando vuelva. Mantenla abierta.",
   "provisioning.slow":
@@ -307,6 +314,9 @@ export const finishCa: Record<keyof typeof finishEn, string> = {
   "done.cloud_staff_email_link": "Obre Sistema → Correu",
   "done.heading_rebuilt": "Reconstruït des de la còpia de seguretat",
   "done.heading_restored": "Restaurat des de la còpia de seguretat",
+  "done.restored_open":
+    "Potser el servidor ja està a punt. Obre’l aquí; el navegador et pot tornar a avisar. Si no s’obre, encara no està a punt.",
+  "done.new_tab": NEW_TAB_LINK_LABELS.ca,
   "done.restarting":
     "El servidor es reinicia. Aquesta pàgina ho està comprovant i mostrarà aquí Tauler i Punt de venda quan torni a estar disponible. Mantén-la oberta.",
   "provisioning.slow":
@@ -431,6 +441,9 @@ export const finishValencia = {
   "done.cloud_staff_email_unavailable":
     "No s’ha pogut confirmar el correu del personal de Waitron Cloud.",
   "done.cloud_staff_email_link": "Obri Sistema → Correu",
+  "done.restored_open":
+    "Potser el servidor ja està a punt. Obri’l ací; el navegador et pot tornar a avisar. Si no s’obri, encara no està a punt.",
+  "done.new_tab": NEW_TAB_LINK_LABELS.valencia,
   "done.restarting":
     "El servidor es reinicia. Esta pàgina ho està comprovant i mostrarà ací Tauler i Punt de venda quan torne a estar disponible. Mantín-la oberta.",
   "provisioning.slow":

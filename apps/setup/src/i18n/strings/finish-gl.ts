@@ -1,3 +1,4 @@
+import { NEW_TAB_LINK_LABELS } from "@waitron/shared";
 import { SETUP_PACK_LEAD, SETUP_PACK_MODE } from "@waitron/recovery-pack/src/i18n/pack-words.js";
 import type { finishEn } from "./finish.js";
 
@@ -38,6 +39,9 @@ export const finishGl: Record<keyof typeof finishEn, string> = {
   "done.cloud_staff_email_link": "Abre Sistema → Correo",
   "done.heading_rebuilt": "Reconstruído desde a túa copia de seguridade",
   "done.heading_restored": "Restaurado desde a túa copia de seguridade",
+  "done.restored_open":
+    "Quizais o servidor xa estea listo. Ábreo desde aquí; o navegador pode volver avisarte. Se non se abre, aínda non está listo.",
+  "done.new_tab": NEW_TAB_LINK_LABELS.gl,
   "done.restarting":
     "O servidor estase a reiniciar. Esta páxina comproba se xa está dispoñible e amosará o Panel e o Punto de venda cando volva. Mantena aberta.",
   "provisioning.slow":

@@ -20,6 +20,8 @@ import { modePill } from "../mode-pill.js";
 import type { JoinCopyStage, SetupApi } from "../api/client.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 import { markPackUsed, replacementPack } from "@waitron/dashboard-kit/src/replacement-pack.js";
+import { boxAnswered, isRecoveryAnswer, isServerError, waitingForClock } from "./done-answers.js";
+import type { ClockAnswer, ClockMiss, ClockNote } from "./done-answers.js";
 import { packErrors } from "./done-pack-errors.js";
 import { initialOwnerWords } from "../i18n/initial-owner-strings.js";
 import { wordsLanguage } from "../i18n/master-key-words.js";
@@ -36,45 +38,6 @@ const HEADINGS = {
 } as const;
 
 const EXTENDED_RESTART_MS = 10 * 60_000;
-
-/** The waiting app's answer; its `confirmed` says whether it holds a confirmation the start has not refused. */
-function waitingForClock(error: unknown): { confirmed: boolean } | undefined {
-  if (typeof error !== "object" || error === null || !("code" in error)) return undefined;
-  if (error.code !== "server.waiting_for_clock") return undefined;
-  const params =
-    "params" in error ? (error.params as { confirmed?: unknown } | undefined) : undefined;
-  return { confirmed: params?.confirmed === true };
-}
-
-type ClockAnswer = { result?: string; status?: string; deviceMs?: number; serverMs?: number };
-type ClockNote =
-  | "done.clock.on_box"
-  | "done.clock.set_refused"
-  | "done.clock.key_refused"
-  | "done.clock.unanswered";
-/** No answer to show: the key was refused, the request failed, or the screen left the page. */
-type ClockMiss = "key_refused" | "failed" | "gone";
-
-/** The JSON the page of a box whose start failed answers (`recovery-surface.ts`). */
-function isRecoveryAnswer(answer: unknown): boolean {
-  if (typeof answer !== "object" || answer === null) return false;
-  const { failures, level } = answer as { failures?: unknown; level?: unknown };
-  return typeof failures === "number" && typeof level === "string";
-}
-
-/**
- * A rejection that carries an HTTP status, or a body that would not parse, means something answered
- * at this address.
- */
-function boxAnswered(error: unknown): boolean {
-  if (error instanceof SyntaxError) return true;
-  return typeof error === "object" && error !== null && "status" in error;
-}
-
-function isServerError(error: unknown): boolean {
-  if (typeof error !== "object" || error === null || !("status" in error)) return false;
-  return typeof error.status === "number" && error.status >= 500;
-}
 
 @customElement("setup-done-screen")
 export class SetupDoneScreen extends LitElement {
@@ -239,6 +202,9 @@ export class SetupDoneScreen extends LitElement {
 
   @property({ type: Number }) lostPollIntervalMs = 5000;
 
+  /** After a restore, how long without an answer before the page offers the box's own links. */
+  @property({ type: Number }) silentAfterMs = 20_000;
+
   /** In memory only, to confirm the restore's start's time; dropped once ready or off the page. */
   @property({ attribute: false }) nodeRecoveryKey?: string;
 
@@ -267,6 +233,10 @@ export class SetupDoneScreen extends LitElement {
   #joinRequest?: AbortController;
 
   @state() private startFailed = false;
+
+  #answeredAt = performance.now();
+
+  @state() private silent = false;
 
   @state() private waitingForClock = false;
 
@@ -415,6 +385,7 @@ export class SetupDoneScreen extends LitElement {
     const confirmationsBefore = this.#confirmations;
     try {
       await this.api.getStatus(signal);
+      this.#answered();
       if (
         this.replacementEmail &&
         this.isConnected &&
@@ -422,6 +393,11 @@ export class SetupDoneScreen extends LitElement {
       )
         this.dispatchEvent(new CustomEvent("setup-returned"));
     } catch (error) {
+      if (!boxAnswered(error) && (signal.aborted || error instanceof TypeError)) {
+        this.#unanswered();
+        return;
+      }
+      this.#answered();
       const waiting = waitingForClock(error);
       if (waiting !== undefined && this.isConnected) {
         this.startFailed = false;
@@ -439,14 +415,13 @@ export class SetupDoneScreen extends LitElement {
         await this.#compare();
         return;
       }
-      if (signal.aborted || error instanceof TypeError || isServerError(error)) {
-        return;
-      }
+      if (signal.aborted || isServerError(error)) return;
       if (!this.isConnected) return;
       const failed = await this.#startFailed(signal);
       if (failed === undefined || !this.isConnected) return;
       if (failed) {
-        this.#failed();
+        this.startFailed = true;
+        this.#dropClock();
         return;
       }
       const health = await this.api.getBoxHealth(signal);
@@ -466,10 +441,21 @@ export class SetupDoneScreen extends LitElement {
     return undefined;
   }
 
+  #answered(): void {
+    this.#answeredAt = performance.now();
+    this.silent = false;
+  }
+
+  #unanswered(): void {
+    if (this.restored === undefined || this.startFailed || this.silent) return;
+    if (performance.now() - this.#answeredAt < this.silentAfterMs) return;
+    this.silent = true;
+    this.#dropClock();
+  }
+
   /** A later start that waits for its time again is compared afresh. */
-  #failed(): void {
+  #dropClock(): void {
     this.#life += 1;
-    this.startFailed = true;
     this.waitingForClock = false;
     this.clockTimes = undefined;
     this.confirmed = false;
@@ -780,11 +766,12 @@ export class SetupDoneScreen extends LitElement {
       return this.#recoveryPackStep(this.masterKey);
     if (this.ready && this.replacementEmail && !this.packContinued)
       return this.#replacementStep(this.replacementEmail);
-    const links = this.ready
-      ? this.#appLinks()
-      : this.startFailed || (this.needsAttention && !this.replacementEmail)
-        ? this.#serverLink()
-        : nothing;
+    const links =
+      this.ready || this.silent
+        ? this.#appLinks()
+        : this.startFailed || (this.needsAttention && !this.replacementEmail)
+          ? this.#serverLink()
+          : nothing;
     const status = this.#statusKey();
     const checking =
       status === "done.restarting" ||
@@ -830,13 +817,21 @@ export class SetupDoneScreen extends LitElement {
   }
 
   #appLinks(): TemplateResult {
+    const newTab = format("done.new_tab", { label: "" }).trim();
     return html`<wt-choice-row
         data-test="link-dashboard"
+        ?new-tab=${!this.ready}
+        new-tab-label=${newTab}
         heading=${t("done.link.dashboard")}
         href="/"
         >${t("done.description.dashboard")}</wt-choice-row
       >
-      <wt-choice-row data-test="link-till" heading=${t("done.link.till")} href="/app/"
+      <wt-choice-row
+        data-test="link-till"
+        ?new-tab=${!this.ready}
+        new-tab-label=${newTab}
+        heading=${t("done.link.till")}
+        href="/app/"
         >${t("done.description.till")}</wt-choice-row
       >
       ${
@@ -863,9 +858,11 @@ export class SetupDoneScreen extends LitElement {
     | "done.needs_attention"
     | "done.extended_restart"
     | "done.slow_restart"
+    | "done.restored_open"
     | "done.restarting" {
     if (this.ready) return "done.ready";
     if (this.startFailed) return "done.start_failed";
+    if (this.silent) return "done.restored_open";
     if (this.waitingForClock) {
       if (this.confirmed) return "done.clock_confirmed";
       return this.clockNote === "done.clock.key_refused" && this.clockTimes === undefined

@@ -67,3 +67,28 @@ describe.each(["light", "dark"] as const)("wt-choice-row link a11y (%s theme)", 
     await expectNoA11yViolations(host);
   });
 });
+
+describe.each(["light", "dark"] as const)("wt-choice-row new-tab link a11y (%s theme)", (theme) => {
+  const NEW_TAB =
+    '<wt-choice-row heading="Till" href="/" new-tab new-tab-label="(opens in a new tab)">Sell from this screen.</wt-choice-row>';
+
+  test("at rest", async () => {
+    await mountThemed(NEW_TAB, theme);
+    await expectNoA11yViolations(host);
+  });
+
+  test("focused", async () => {
+    const el = await mountThemed(NEW_TAB, theme);
+    el.focus();
+    expect(el.shadowRoot!.activeElement?.localName).toBe("a");
+    await expectNoA11yViolations(host);
+  });
+
+  test("hovered", async () => {
+    const el = await mountThemed(NEW_TAB, theme);
+    const link = el.shadowRoot!.querySelector("a")!;
+    await userEvent.hover(link);
+    expect(link.matches(":hover")).toBe(true);
+    await expectNoA11yViolations(host);
+  });
+});

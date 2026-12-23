@@ -130,7 +130,7 @@ mateix contribuent.
 
 ## Tria la còpia {#source}
 
-En un servidor nou no cal instal·lar el certificat. Accepta una vegada l’avís del navegador i tria **Unix-te o
+En un servidor nou no cal instal·lar el certificat. Accepta l’avís del navegador i tria **Unix-te o
 recupera** a la primera pantalla. A «Unix-te a un restaurant existent o recupera’l», tria segons on tens la còpia.
 
 Per a un fitxer, tria **Restaura des d’una còpia de seguretat**. Connecta al servidor la memòria USB o la unitat que
@@ -296,6 +296,10 @@ La restauració continua sola.
 Si el servidor indica que no ha pogut acabar d’arrancar, tria **Torna a provar l’arrancada normal**
 o, si la pàgina ho oferix, **Descarta esta restauració** i torna a restaurar.
 
+Si la pàgina no troba el servidor després de restaurar, mostra **Tauler** i **Punt de venda**. Obri’n un. Pot ser que
+el navegador et torne a avisar sobre el certificat del servidor, perquè la restauració el canvia. Si la pàgina que
+obris no es carrega, el servidor encara no està a punt. Torna-ho a provar d’ací a uns minuts.
+
 Si la còpia no té cap administrador actiu amb contrasenya, tria una altra còpia.
 
 ## Si s’interromp la recuperació {#resume}
@@ -318,12 +322,17 @@ Quan comença la restauració, veuràs «S’està configurant este servidor» i
 oberta. El servidor guarda la sol·licitud i es reinicia. Si es para després de guardar-la, l’executa a l’arrancada
 següent. Si es para mentre escriu les dades de la còpia, ho torna a provar a cada arrancada posterior.
 
-Mantín oberta la configuració fins que t’indique que el servidor està a punt o et demane que faces algun pas.
+Mantín oberta la configuració fins que t’indique que el servidor està a punt, mostre **Tauler** i
+**Punt de venda** o et demane que faces algun pas.
 
 ## Després de la recuperació {#after-recovery}
 
 Deixa el servidor anterior apagat i desconnectat de la xarxa. Si torna a arrancar abans de poder verificar la
 substitució, encara pot vendre i emetre factures.
+
+Les vendes posteriors a la còpia no són al servidor. Si no van arribar a l’AEAT, tampoc no poden aparéixer a
+**Enviament fiscal**. Conserva els tiquets en paper, els comprovants de targeta i els diners del calaix. Pot ser que
+siguen l’única constància d’estes vendes.
 
 Obri **Vendes i impostos → Enviament fiscal** i consulta [Possibles buits a
 l’historial](fiscal-filing.md#missing-history). A **Canvis d’identitat sense traspàs** veuràs la restauració amb
