@@ -846,6 +846,12 @@ pedido.
 En el panel, abre **Mesas** en un departamento que tome pedidos en mesa. Elige el tiempo de espera
 en **Sin pedido** o selecciona **Desactivado** para quitar el aviso. Pulsa **Guardar**.
 
+## Atender una llamada de una mesa {#guest-call}
+
+En la lista de **Mesas**, toca **Ya voy** junto a **Llamando** para avisar a los clientes.
+Toca **OK** junto a **Se han sentado** cuando hayas visto al grupo. Si aparece **Alerta de alergia**,
+confirma las alergias con los clientes antes de tocar **OK** en esa alerta.
+
 ## Pasar por la mesa {#quiet-table}
 
 Busca **Pasar por la mesa** en **Mesas** cuando lleve un rato sin actividad. Abre la mesa para

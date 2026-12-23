@@ -14,8 +14,12 @@ export interface GuestTable {
   table: { name: string; area: string };
   bills: BillLabel[];
   movedAlone: boolean;
+  call?: "none" | "calling" | "coming" | "not_offered";
+  billRequested?: boolean;
+  callFailed?: boolean;
   ordering: { state: string; bookedFor?: string | null };
   bill?: BillLabel & {
+    owed?: string;
     total: string;
     discount: string;
     setMenus: { id: string; name: string; price: string }[];
@@ -50,10 +54,15 @@ export function followTable(
 ) {
   const key = "guest-bill:" + location.pathname.split("/").at(-1);
   let ended = false;
+  let current: GuestTable | undefined;
+  const display: typeof show = (view, selected) => {
+    current = view;
+    show(view, selected);
+  };
   let issued = 0;
   let applied = 0;
   let pending: string | undefined;
-  return async (signal: AbortSignal, selection?: string) => {
+  return async (signal: AbortSignal, selection?: string, what?: string) => {
     const turn = ++issued;
     if (selection) {
       pending = selection;
@@ -71,6 +80,25 @@ export function followTable(
         signal,
       });
     try {
+      if (what && current) {
+        const response = await fetch("/_order/api/call", {
+          method: "POST",
+          headers: {
+            Authorization: "Bearer " + pass,
+            "Accept-Language": language,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ what, billId: current.bill?.billId ?? null }),
+          signal,
+        });
+        if (!response.ok && response.status !== 410 && response.status !== 401) throw new Error();
+        const result = response.ok ? ((await response.json()) as { table: GuestTable }) : undefined;
+        if (signal.aborted || ended || turn <= applied) return;
+        applied = turn;
+        ended = !result;
+        display(result?.table, false);
+        return;
+      }
       let response = await read(chosen);
       if (chosen && (response.status === 409 || response.status === 400)) response = await read();
       let table = response.ok ? ((await response.json()) as GuestTable) : undefined;
@@ -84,16 +112,26 @@ export function followTable(
       applied = turn;
       if (table?.bill) sessionStorage.setItem(key, pass + ":" + table.bill.billId);
       else if (response.status !== 410) sessionStorage.removeItem(key);
-      show(table, !!pending);
+      display(table, !!pending);
       pending = undefined;
     } catch {
-      // A missed refresh leaves the selection intact for the next visible read.
+      if (what && current && !signal.aborted && turn === issued)
+        display({ ...current, callFailed: true }, false);
     }
   };
 }
 
+export function waiterAction(
+  table: GuestTable | undefined,
+  { text }: ReturnType<typeof guestMenuWords>,
+) {
+  if (!table?.call || table.call === "not_offered") return nothing;
+  return html`${table.call === "none" ? html`<wt-button variant="secondary" data-call="waiter">${text.waiter}</wt-button>` : html`<wt-lozenge wrap tone="current" role="status">${text[table.call]}</wt-lozenge>`}
+  ${table.callFailed ? html`<wt-notice duration="0">${text.callFailed}</wt-notice>` : nothing}`;
+}
+
 export function tableHeading(
-  { text, language }: ReturnType<typeof guestMenuWords>,
+  words: ReturnType<typeof guestMenuWords>,
   place: string | undefined,
   area: string | undefined,
   closed: boolean,
@@ -101,6 +139,8 @@ export function tableHeading(
   choosing: boolean,
   toggle: () => void,
 ) {
+  const { text, language } = words;
+  const waiter = waiterAction(table, words);
   const billLabel = (bill: BillLabel) => text.billNumber!.replace("{n}", String(bill.number));
   const state = table?.ordering.state;
   if (state === "menu_only") return nothing;
@@ -114,6 +154,7 @@ export function tableHeading(
       <strong>${place}</strong>${area ? html`<div>${area}</div>` : nothing}
       ${closed ? html`<div>${reason}</div>` : nothing}
     </div>
+    ${waiter}
   </div>`;
   if (table?.bills.length && !table.movedAlone) {
     const bill = table.bill;
@@ -134,6 +175,7 @@ export function tableHeading(
             </wt-choice-tile>`
           : card
       }
+      ${bill ? waiter : nothing}
       ${bill && closed ? html`<wt-notice duration="0">${reason}</wt-notice>` : nothing}
       ${
         !bill || choosing
@@ -147,7 +189,7 @@ export function tableHeading(
 }
 
 export function tableTabs(
-  tableName: string,
+  table: GuestTable,
   bill: NonNullable<GuestTable["bill"]>,
   menuLanguage: string,
   { text, language }: ReturnType<typeof guestMenuWords>,
@@ -164,7 +206,7 @@ export function tableTabs(
         "data-showing-order",
         event.detail.value === "order",
       )}
-    label=${tableName}
+    label=${table.table.name}
     lang=${language}
     .items=${[
       { key: "menu", label: text.menu },
@@ -206,6 +248,7 @@ export function tableTabs(
               ><span>${money(bill.total)}</span></strong
             >`
       }
+      ${table.call && table.call !== "not_offered" && Number(bill.owed) > 0 ? (table.billRequested ? html`<wt-lozenge lang=${language} tone="current" role="status">${text.requestedBill}</wt-lozenge>` : html`<wt-button lang=${language} data-call="bill">${text.askBill}</wt-button>`) : nothing}
     </div>
   </wt-tabs>`;
 }

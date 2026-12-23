@@ -582,6 +582,16 @@ export class FloorApi extends InvoiceDeliveryApi {
   async markTableCleared(tableId: string): Promise<void> {
     await this.#request<void>(`/api/tables/${tableId}/cleared`, "POST");
   }
+  answerGuestJob(
+    tableId: string,
+    job: { kind: "calling" | "sat_down" | "allergy"; dueAt: string; partyId?: string },
+  ): Promise<void> {
+    return this.#request<void>(
+      `/api/tables/${encodeURIComponent(tableId)}/guest-job/answer`,
+      "POST",
+      job,
+    );
+  }
   snoozeTableWarning(
     tableId: string,
     kind: Extract<TableSignal, { kind: "no_order_yet" | "quiet_table" }>["kind"],
