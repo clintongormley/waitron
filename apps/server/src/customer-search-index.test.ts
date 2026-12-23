@@ -193,8 +193,8 @@ it("tracks collection details, payer address release and delivery recipients wit
   expect(await db.withWriteLock(() => findInvoiceCustomers(db, "office@puig"))).toHaveLength(1);
   const at = "2026-12-22T12:00:00Z";
   await db.withWriteLock(async () => {
-    db.run(sql`insert into collection_schedule(order_id,wanted_at,prepare_at,name,email,language)
- values(${order},${at},${at},'Robin','robin@example.test','en')`);
+    db.run(sql`insert into collection_schedule(order_id,wanted_at,prepare_at,counted_at,name,email,language)
+ values(${order},${at},${at},${at},'Robin','robin@example.test','en')`);
     db.run(sql`insert into bill_payments(id,working_order_id,submission_id,fingerprint,kind,method,applied,state,source,created_at,received_at,receipt_email)
  values ('payer',${order},'sub','order','contribution','card',1000,'received','customer',${at},${at},'payer@example.test')`);
     db.run(sql`insert into invoice_deliveries(id,sale_id,request_key,medium,designation,status,generation,recipient,created_at,person_id)
