@@ -1,3 +1,8 @@
+import { html, render } from "lit";
+import { formMessage, formMessageStyles } from "@waitron/ui-core/components/wt-form-actions";
+import { receivedOrder, type OrderView } from "./collection-received.js";
+import { collectionValue, saveCollectionValue, sendCollection } from "./collection-send.js";
+import type { CollectionAvailability } from "./customer-menu-place.js";
 import { type MenuUnavailable, contentLanguageDisplayName, guestMenuWords } from "@waitron/shared";
 import { followTable } from "./guest-table.js";
 import { guestVisit } from "./guest-visit.js";
@@ -36,7 +41,13 @@ export function mountCustomerMenu(doc: Document): void {
   showMenu(doc, main, snapshot);
 }
 
-function showMenu(doc: Document, main: HTMLElement, snapshot: CustomerMenuSnapshot) {
+function showMenu(
+  doc: Document,
+  main: HTMLElement,
+  snapshot: CustomerMenuSnapshot,
+  unanswered = false,
+  refusal?: Response,
+) {
   const { address, order, menu, defaultLanguage, cloudOrigin } = snapshot;
   const page = doc.createElement("customer-menu-page");
   page.standalone = true;
@@ -49,7 +60,132 @@ function showMenu(doc: Document, main: HTMLElement, snapshot: CustomerMenuSnapsh
   applySnapshot(page, snapshot);
   if (order && menu.ordering && location.pathname.startsWith("/_order/")) {
     page.orderPass = order.pass;
-    watchAvailability(page, order, main);
+    if (order.place === "collect" && !order.pass) {
+      const { text, language } = guestMenuWords(menu.language, defaultLanguage);
+      const panel = doc.createElement("section");
+      panel.lang = language;
+      const key = collectionValue("collection-order-key");
+      if (key) {
+        panel.className = "collection-status";
+        render(html`<p role="status">${text.waitingForPayment}</p>`, panel);
+        page.append(panel);
+        let zone: string | undefined;
+        const back = () => {
+          sessionStorage.removeItem("collection-order-key");
+          showMenu(doc, main, snapshot);
+        };
+        let issued = 0;
+        let applied = 0;
+        let confirmed = false;
+        let failures = 0;
+        watchPage(page, async (lifetime) => {
+          const sequence = ++issued;
+          const signal = AbortSignal.any([lifetime, AbortSignal.timeout(10000)]);
+          const current = () => {
+            if (lifetime.aborted || sequence < applied) return false;
+            applied = sequence;
+            return true;
+          };
+          const unavailable = (message = text.statusUnavailable, failedRead = false) => {
+            if (current())
+              render(
+                html`<p role="status">${message}</p>
+                  ${
+                    failedRead && ++failures === 1
+                      ? null
+                      : html`<wt-button @click=${back}>${text.backToMenu}</wt-button>`
+                  }`,
+                panel,
+              );
+          };
+          try {
+            const response = await fetch("/_order/api/order", {
+              headers: { Authorization: "Bearer " + key },
+              cache: "no-store",
+              signal,
+            });
+            if (!response.ok) throw new Error("Order unavailable");
+            const view = (await response.json()) as OrderView;
+            if (!current()) return;
+            failures = 0;
+            if (view.state === "cancelled" || view.state === "expired") confirmed = true;
+            if (view.state === "cancelled") return unavailable(text.orderCancelled);
+            if (view.state === "expired") return unavailable(text.orderExpired);
+            if (
+              view.state === "waiting_for_payment" &&
+              view.payBy &&
+              Date.parse(view.at) < Date.parse(view.payBy)
+            ) {
+              render(html`<p role="status">${text.waitingForPayment}</p>`, panel);
+              return;
+            }
+            if (view.state !== "received") return unavailable();
+            if (!zone) {
+              const live = await fetch("/_order/api/live/collect", { signal, cache: "no-store" });
+              if (!live.ok) return unavailable();
+              zone = ((await live.json()) as CollectionAvailability).timeZone;
+            }
+            if (!zone) return unavailable();
+            if (!current()) return;
+            if (page.collectionVenue !== view.venue.name) {
+              page.collectionVenue = view.venue.name;
+              page.requestUpdate();
+            }
+            render(receivedOrder(view, zone, language, text), panel);
+            if (!confirmed) panel.querySelector("h2")?.focus();
+            confirmed = true;
+          } catch {
+            if (!confirmed) unavailable(text.statusUnavailable, true);
+          }
+        });
+      }
+      page.onCollectionSent = (state) => showMenu(doc, main, snapshot, state === "unanswered");
+      if (!key && collectionValue("collection-pending")) {
+        panel.className = "collection-status";
+        page.append(panel);
+        const saved = JSON.parse(collectionValue("collection-contact") ?? "{}") as {
+          name: string;
+          email: string;
+          until: number;
+          summary?: string;
+          dishes?: string[];
+          total?: string;
+        };
+        const show = (sending: boolean) =>
+          render(
+            html`<style>
+                ${formMessageStyles.cssText}
+              </style>
+              <h2>${text.yourOrder}</h2>
+              <strong class="retry-time">${saved.summary}</strong>
+              ${saved.dishes?.map((dish) => html`<div>${dish}</div>`)}
+              <div>${text.orderTotal}<span>${saved.total}</span></div>
+              <wt-input readonly label=${text.collectionName!} .value=${saved.name}></wt-input>
+              <wt-input readonly label=${text.receiptEmail!} .value=${saved.email}></wt-input>
+              <wt-foot-button-bar>
+                ${sending ? "" : formMessage(text.checkFailed!, "message")}
+                <wt-button variant="primary" ?loading=${sending} @click=${retry}
+                  >${text.tryAgain}</wt-button
+                >
+              </wt-foot-button-bar>`,
+            panel,
+          );
+        const retry = () => {
+          show(true);
+          void sendCollection(undefined, saved.until).then(
+            () => showMenu(doc, main, snapshot),
+            (error: unknown) => {
+              if (collectionValue("collection-pending")) show(false);
+              else
+                showMenu(doc, main, snapshot, false, error instanceof Response ? error : undefined);
+            },
+          );
+        };
+        if (unanswered || !(Date.now() < saved.until)) show(false);
+        else retry();
+      }
+    }
+    if (!page.querySelector(".collection-status")) watchAvailability(page, order, main, refusal);
     const changeLanguage = () => {
       const language = location.hash.slice(1).split("/")[0] || defaultLanguage;
       if (language !== menu.language) mountCustomerMenu(doc);
@@ -120,6 +256,7 @@ function watchAvailability(
   page: HTMLElementTagNameMap["customer-menu-page"],
   order: NonNullable<CustomerMenuSnapshot["order"]>,
   main: HTMLElement,
+  refusal?: Response,
 ) {
   const doc = page.ownerDocument;
   const { place, label } = order;
@@ -133,62 +270,114 @@ function watchAvailability(
       })
     : undefined;
   page.orderState = "pending";
-  let timer: number | undefined;
-  let request: AbortController | undefined;
+  const refresh = watchPage(page, read);
   let issued = 0;
   let applied = 0;
-  async function refresh(selection?: string, what?: string) {
-    const sequence = ++issued;
-    request ??= new AbortController();
-    const { signal } = request;
-    void refreshTable?.(signal, selection, what);
-    try {
-      const response = await fetch("/_order/api/live/" + encodeURIComponent(place), {
-        signal,
-        cache: "no-store",
+  const collecting = place === "collect" && !page.orderPass;
+  const [saved, savedEdition] = collecting
+    ? (collectionValue("collection-time")?.split("|") ?? [])
+    : [];
+  let chosen = saved === "now" ? null : saved;
+  if (collecting)
+    page.chooseTime = (at) => {
+      applied = issued;
+      chosen = at;
+      page.lostTime = undefined;
+      page.orderState = "pending";
+      const choice = refresh();
+      const sequence = issued;
+      void choice.then(() => {
+        if (sequence === issued && page.orderState === "pending") page.orderState = "failed";
       });
-      if (!response.ok) return;
-      const live = (await response.json()) as {
-        menuVersionId: string | null;
-        ordering: { state: string };
-        soldOut: MenuUnavailable;
-      };
-      const edition = live.menuVersionId;
-      if (signal.aborted || sequence <= applied) return;
-      if (edition && edition !== page.menu?.ordering?.edition) {
-        const response = await fetch(
-          "/_order/api/menu/" + edition + "/" + encodeURIComponent(page.menu!.language),
-          { signal, cache: "no-store" },
-        );
-        const next = response.ok ? ((await response.json()) as CustomerMenuSnapshot) : undefined;
-        if (signal.aborted || sequence <= applied) return;
-        if (next?.menu.ordering?.edition !== edition) {
-          page.orderState = "pending";
-          applied = sequence;
-          return;
-        }
-        applySnapshot(page, next);
-        page.menuChanged = true;
-        doc.getElementById("customer-menu-data")!.textContent = JSON.stringify({
-          ...next,
-          order,
-        });
-      }
-      const menu = page.menu;
-      if (menu?.ordering) {
+    };
+  async function read(signal: AbortSignal, selection?: string, what?: string) {
+    void refreshTable?.(signal, selection, what);
+    const sequence = ++issued;
+    const response = await fetch("/_order/api/live/" + encodeURIComponent(place), {
+      signal,
+      cache: "no-store",
+    });
+    if (!response.ok) return;
+    const live = (await response.json()) as CollectionAvailability & {
+      menuVersionId: string | null;
+      soldOut: MenuUnavailable;
+    };
+    const at =
+      collecting && chosen === undefined ? (live.now ? null : live.times?.[0]?.at) : chosen;
+    const slot =
+      collecting && (at === null ? live.now : live.times?.find((time) => time.at === at));
+    const lost = collecting && !slot && at !== undefined && live.ordering.state === "open";
+    const restoring = collecting && !page.collection && !!saved;
+    const edition = lost
+      ? (restoring &&
+          live.menus?.find((menu) => menu.menuVersionId === savedEdition)?.menuVersionId) ||
+        page.menu?.ordering?.edition
+      : slot
+        ? slot.menuVersionId
+        : live.menuVersionId;
+    if (signal.aborted || page.sendingCollection || sequence <= applied) return;
+    if (edition && edition !== page.menu?.ordering?.edition) {
+      const response = await fetch(
+        "/_order/api/menu/" + edition + "/" + encodeURIComponent(page.menu!.language),
+        { signal, cache: "no-store" },
+      );
+      const next = response.ok ? ((await response.json()) as CustomerMenuSnapshot) : undefined;
+      if (signal.aborted || page.sendingCollection || sequence <= applied) return;
+      if (next?.menu.ordering?.edition !== edition) {
+        page.orderState = "pending";
         applied = sequence;
-        page.orderState = live.ordering.state === "open" && edition ? "open" : "closed";
-        page.menu = {
-          ...menu,
-          ordering: {
-            ...menu.ordering,
-            soldOut: live.soldOut.products,
-            soldOutLabels: live.soldOut.optionLabels,
-          },
-        };
+        return;
       }
+      applySnapshot(page, next);
+      page.menuChanged = !restoring;
+      doc.getElementById("customer-menu-data")!.textContent = JSON.stringify({
+        ...next,
+        order,
+      });
+    }
+    const menu = page.menu;
+    if (menu?.ordering) {
+      applied = sequence;
+      if (collecting) {
+        page.collection = live;
+        chosen = at;
+        if (at !== undefined && slot)
+          saveCollectionValue("collection-time", [at ?? "now", slot.menuVersionId].join("|"));
+        if (lost) page.lostTime ??= "closed";
+        page.collectionAt = at;
+      }
+      page.orderState = live.ordering.state === "open" && edition ? "open" : "closed";
+      page.menu = {
+        ...menu,
+        ordering: {
+          ...menu.ordering,
+          soldOut: live.soldOut.products,
+          soldOutLabels: live.soldOut.optionLabels,
+        },
+      };
+      if (refusal) {
+        const response = refusal;
+        refusal = undefined;
+        await page.updateComplete;
+        if (!signal.aborted) page.showRefusal(response);
+      }
+    }
+  }
+}
+
+function watchPage(
+  page: HTMLElementTagNameMap["customer-menu-page"],
+  read: (signal: AbortSignal, selection?: string, what?: string) => Promise<void>,
+) {
+  const doc = page.ownerDocument;
+  let timer: number | undefined;
+  let request: AbortController | undefined;
+  async function refresh(selection?: string, what?: string) {
+    request ??= new AbortController();
+    try {
+      await read(request.signal, selection, what);
     } catch {
-      // Keep the last availability until the next successful read.
+      // Keep the last view until the next successful read.
     }
   }
   function stop() {
@@ -226,6 +415,7 @@ function watchAvailability(
       stop();
     },
   });
+  return refresh;
 }
 
 mountCustomerMenu(document);

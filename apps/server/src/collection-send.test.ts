@@ -1,3 +1,4 @@
+import { createPublicMenuView } from "./customer-menu-public-view.js";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -532,4 +533,31 @@ it("saves the guest's language for the receipt when the venue offers it", async 
   expect(await receiptLocale("13:00", "ca")).toBe("ca-ES");
   expect(await receiptLocale("13:15", "es")).toBe("es-ES");
   expect(await receiptLocale("13:30", "en")).toBeNull();
+});
+
+it("reads only the collection time belonging to the signed order", async () => {
+  const first = await placed(order(one));
+  const second = await placed(order(quarterTo));
+  const view = createPublicMenuView(
+    suite.db,
+    deps.cfg.locale,
+    { zoneId: lunch.zoneId, now: deps.now, collection: { ring } },
+    deps.cfg,
+  );
+  try {
+    const read = view.ordering!.collection!.order;
+    for (const [key, readyAt] of [
+      [first.orderKey, one],
+      [second.orderKey, quarterTo],
+    ] as const) {
+      const result = await read(key);
+      expect(result).toMatchObject({ order: { readyAt } });
+      expect(JSON.stringify(result)).not.toMatch(/Sam|sam@example|orderKey/);
+    }
+    for (const key of [first.workingOrderId, first.orderKey + "x"]) {
+      expect(await read(key)).toEqual({ status: 401, error: "pass.invalid" });
+    }
+  } finally {
+    view.close();
+  }
 });

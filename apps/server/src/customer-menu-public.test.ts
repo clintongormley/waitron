@@ -1012,6 +1012,10 @@ async function collectionApp() {
   const { view } = await fixture();
   const origin = "https://guest.example";
   const collection = {
+    order: async (key: string) =>
+      key === "correct"
+        ? { order: { number: 42 } }
+        : ({ status: 410, error: "order.closed" } as const),
     live: async () => ({ times: [] }),
     check: vi.fn(async (): Promise<object> => ({ total: "14.00" })),
     send: vi.fn<(...sent: unknown[]) => Promise<object>>(async () => ({ orderKey: "key" })),
@@ -2030,4 +2034,36 @@ it("guest calls request the bill once and still reach a waiter after payment", a
       { revision: 1, billRequestedAt: start.toISOString(), quietActivityAt: start.toISOString() },
     ]);
   }
+});
+
+it("serves the private order only with a bearer key and never caches it", async () => {
+  const { app } = await collectionApp();
+  const url = "/_order/api/order";
+  const headers = { Authorization: "Bearer correct" };
+  const response = await app.request(url, { headers });
+  expect(response.status).toBe(200);
+  expect(response.headers.get("cache-control")).toBe("no-store");
+  expect(await response.json()).toEqual({ number: 42 });
+  expect((await app.request(url + "?key=correct")).status).toBe(401);
+  expect(
+    (await app.request(url, { headers: { ...headers, Origin: "https://other.example" } })).status,
+  ).toBe(403);
+  const closed = await app.request(url, { headers: { Authorization: "Bearer old" } });
+  expect(closed.status).toBe(410);
+  expect(await closed.json()).toEqual({ error: { code: "order.closed", params: {} } });
+});
+
+it("opens collection without a table pass only on a collection host", async () => {
+  const { app, make } = await collectionApp();
+  const url = "/_order/collect";
+  expect((await ask(await make(), url)).status).toBe(404);
+  const page = await ask(app, url);
+  expect(page.status).toBe(200);
+  expect(page.headers.get("cache-control")).toBe("no-store");
+  expect(page.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
+  expect(page.headers.get("referrer-policy")).toBe("no-referrer");
+  const body = await page.text();
+  expect(body).toContain('"place":"collect"');
+  expect(body).toContain('"label":"Collection"');
+  expect(body).not.toContain('"pass":');
 });

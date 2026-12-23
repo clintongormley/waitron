@@ -63,6 +63,16 @@ export const customerMenuPageStyles = [
       justify-content: space-between;
       gap: var(--wt-space-2);
     }
+    article:has(> .status-title) {
+      display: flex;
+      flex-direction: column;
+      padding-block-end: 0;
+    }
+    .status-title {
+      inline-size: 100%;
+      max-inline-size: calc(var(--wt-space-6) * 16);
+      margin-inline: auto;
+    }
     search {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
@@ -86,7 +96,11 @@ export const customerMenuPageStyles = [
       grid-column: 1 / -1;
       font-size: var(--wt-font-size-sm);
     }
-    wt-input::part(field) {
+    .detail .menu-title + button.place,
+    .order-summary + wt-input {
+      margin-block-start: var(--wt-space-4);
+    }
+    search wt-input::part(field) {
       border-radius: var(--wt-radius-full);
       background: var(--wt-color-surface);
     }
@@ -198,6 +212,38 @@ export const customerMenuPageStyles = [
     .bill-list wt-choice-tile[aria-expanded]::part(chevron) {
       rotate: 90deg;
     }
+    wt-step-sheet .section-title {
+      margin-block: var(--wt-space-4) var(--wt-space-2);
+      font-size: var(--wt-font-size-lg);
+    }
+    .collection-address {
+      display: flex;
+      gap: var(--wt-space-2);
+      margin-block-start: var(--wt-space-4);
+      color: var(--wt-color-text-muted);
+      overflow-wrap: anywhere;
+    }
+    .collection-times wt-choice-tile::part(button) {
+      padding-inline: calc(var(--wt-space-2) - var(--wt-choice-border-width));
+    }
+    .collection-times {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: var(--wt-space-2);
+    }
+    button.place {
+      width: 100%;
+      background: transparent;
+      text-align: start;
+      font: inherit;
+      cursor: pointer;
+    }
+    button.place strong {
+      display: block;
+    }
+    button.place wt-icon:last-child {
+      margin-inline-start: auto;
+    }
     .place {
       display: flex;
       align-items: center;
@@ -300,7 +346,8 @@ export const customerMenuPageStyles = [
     }
     .order-line {
       display: grid;
-      grid-template-columns: auto minmax(0, 1fr) auto;
+      grid-template-columns: minmax(var(--wt-tap-min), auto) minmax(0, 1fr) auto;
+      grid-auto-rows: minmax(var(--wt-tap-min), auto);
       align-items: center;
       font-size: var(--wt-text-control-font-size);
       gap: var(--wt-space-2);
@@ -562,6 +609,7 @@ export const customerMenuPageStyles = [
     .choices li:has(> label input:focus-visible) {
       outline: var(--wt-focus-ring);
     }
+    button.place:disabled,
     [data-sold-out] img {
       opacity: var(--wt-opacity-disabled);
     }

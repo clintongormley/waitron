@@ -113,6 +113,7 @@ type PublicView = Pick<
     menu?: NonNullable<ReturnType<typeof createPublicMenuView>["ordering"]>["menu"];
     collection?:
       | {
+          order: (key: string) => Promise<{ order: object } | { status: 401 | 410; error: string }>;
           live: () => Promise<object>;
           check: (body: unknown) => Promise<object | CollectionRefusal>;
           send: (
@@ -258,12 +259,15 @@ export function createCustomerMenuApp(
       method === "GET" && view.ordering && pathname === "/_order/api/live/" + view.ordering.zoneId
         ? zoneLive
         : undefined;
+    const readOrder =
+      method === "GET" && pathname === "/_order/api/order" ? collection?.order : undefined;
     const collectionLive =
       method === "GET" && pathname === "/_order/api/live/collect" ? collection?.live : undefined;
     const orderMenu =
       method === "GET" && view.ordering?.menu
         ? /^\/_order\/api\/menu\/([a-f0-9-]{36})\/([a-zA-Z0-9-]{2,35})$/.exec(pathname)
         : null;
+    const collect = !!collection && pathname === "/_order/collect";
     const table =
       view.ordering?.visitor &&
       (view.ordering.visit
@@ -294,7 +298,15 @@ export function createCustomerMenuApp(
         isCustomerMenuAddress(address) &&
         (language === undefined || /^[a-z0-9-]+$/i.test(language)));
     const orderRequest =
-      paymentRoute || refresh || post || live || collectionLive || orderMenu || table;
+      paymentRoute ||
+      readOrder ||
+      refresh ||
+      post ||
+      live ||
+      collectionLive ||
+      orderMenu ||
+      collect ||
+      table;
     if (!orderRequest && !page && asset === undefined && !photo && !font) return c.notFound();
     const query = url.includes("?");
     if (query && !orderRequest && !page) return c.notFound();
@@ -334,7 +346,7 @@ export function createCustomerMenuApp(
           "Content-Type": contentType,
           "Cache-Control": cache,
           "X-Content-Type-Options": "nosniff",
-          ...((table || returning) && {
+          ...((table || collect || returning) && {
             "Referrer-Policy": "no-referrer",
             "Content-Security-Policy":
               "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
@@ -494,13 +506,19 @@ export function createCustomerMenuApp(
           places.active--;
         }
       }
-      if (call || refresh || live || collectionLive || orderMenu || table) {
+      if (call || refresh || readOrder || live || collectionLive || orderMenu || collect || table) {
         const origin = c.req.header("Origin");
         if ((call && !origin) || (origin !== undefined && origin !== (await publicOrigin?.())))
           return c.json({ error: { code: "request.foreign", params: {} } }, 403);
-        if (refresh || call) {
+        if (refresh || call || readOrder) {
           const pass = token;
           if (!pass) return c.json({ error: { code: "pass.invalid", params: {} } }, 401);
+          if (readOrder) {
+            const result = await readOrder(pass);
+            if ("error" in result)
+              return c.json({ error: { code: result.error, params: {} } }, result.status);
+            return reply(JSON.stringify(result.order), "application/json", "no-store");
+          }
           const wait = waitForPass(pass, !call);
           if (wait) return busy(wait);
           const language = c.req.header("Accept-Language");
@@ -542,15 +560,17 @@ export function createCustomerMenuApp(
             "no-store",
           );
         }
-        if (table) {
-          const snapshot = await table.menu?.();
+        if (collect || table) {
+          const snapshot = await view.ordering!.menu?.(undefined, undefined, collect);
           if (!snapshot) return c.notFound();
-          const order = {
-            place: table.zoneId,
-            label: table.visitor!.label,
-            pass,
-            visit: table.visit && true,
-          };
+          const order = !table
+            ? { place: "collect", label: "Collection" }
+            : {
+                place: table.zoneId,
+                label: table.visitor!.label,
+                pass,
+                visit: table.visit && true,
+              };
           return reply(
             renderMenu(snapshot.menu.language, snapshot.menu.name, "", { ...snapshot, order }),
             "text/html; charset=UTF-8",

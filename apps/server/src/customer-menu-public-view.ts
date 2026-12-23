@@ -1,6 +1,8 @@
 import { withTransaction } from "@waitron/db";
 import { checkTableOrder, placeTableOrder } from "./guest-send.js";
 import { answer, checkCollection, placeCollectionOrder } from "./collection-send.js";
+import { addressLines } from "./venue-address.js";
+import { verifyOrderKey } from "./collection-key.js";
 import { collectionOrderView } from "./collection-view.js";
 import { checkGuestBasket } from "./guest-order.js";
 import type { TradingContext } from "./trading-context.js";
@@ -39,6 +41,7 @@ import {
 } from "@waitron/menu";
 import {
   publicGuestMenu,
+  resolveMenuText,
   settingsChangeType,
   type GuestMember,
   type MenuDocument,
@@ -220,13 +223,15 @@ async function readLiveBasics(
   at: Date,
   departmentId: string | null,
   editions: { versionId: string; document: MenuDocument }[],
+  collection = false,
 ) {
   const receipt =
     departmentId &&
     (await VENUE_SERVICE.readDepartmentReceipt(tx, { receiptLanguages: [] }, departmentId));
   const { doc } = await readVenueSettings(tx);
   const { timeZone } = await readVenueClock(tx);
-  const { languages, defaultLanguage } = await readContentLanguages(tx, venueLocale);
+  const config = await readContentLanguages(tx, venueLocale);
+  const { languages, defaultLanguage } = config;
   const documents = editions.map(({ document }) => document);
   return {
     version: 1,
@@ -235,14 +240,26 @@ async function readLiveBasics(
     currency: "EUR",
     venue: {
       name: doc.name,
-      address: doc.addressLine1,
+      address: collection ? addressLines(doc).join(", ") || null : doc.addressLine1,
       phone: (receipt && receipt.phone) || null,
     },
     languages,
     defaultLanguage,
     menus: editions.map(({ versionId, document }) => ({
       menuVersionId: versionId,
-      names: document.menuNames,
+      names: collection
+        ? Object.fromEntries(
+            languages.map((language) => [
+              language,
+              resolveMenuText(
+                document.menuNames,
+                document.menuName,
+                { kind: "customer", language },
+                config,
+              ).text,
+            ]),
+          )
+        : document.menuNames,
     })),
     soldOut: documents.length
       ? (await readLiveState(tx, documents, true)).unavailable
@@ -250,18 +267,24 @@ async function readLiveBasics(
   };
 }
 
+function collectionEditions(day: Awaited<ReturnType<typeof readCollectionTimes>>) {
+  const { menu, times } = day;
+  const editionOf = (id: string) => day.menus.find(({ menuId }) => menuId === id)!;
+  const named = [...(menu ? [menu] : []), ...times.map(({ menuId }) => editionOf(menuId))];
+  const editions = [...new Map(named.map((menu) => [menu.versionId, menu])).values()];
+  return { editionOf, editions };
+}
+
 function readCollectionLive(db: Database, venueLocale: string, at: Date) {
   return db.withReadTransaction(async (tx) => {
     const day = await readCollectionTimes(tx, at, { live: true });
     const { enabled, zoneId, times, menu, reopensAt } = day;
-    const editionOf = (id: string) => day.menus.find(({ menuId }) => menuId === id)!;
-    const named = [...(menu ? [menu] : []), ...times.map(({ menuId }) => editionOf(menuId))];
-    const editions = [...new Map(named.map((menu) => [menu.versionId, menu])).values()];
+    const { editionOf, editions } = collectionEditions(day);
     const departmentId =
       zoneId && (await VENUE_SERVICE.resolveZoneContext(tx, zoneId)).departmentId;
     const now = times.find((time) => time.now);
     return {
-      ...(await readLiveBasics(tx, venueLocale, at, departmentId, editions)),
+      ...(await readLiveBasics(tx, venueLocale, at, departmentId, editions, true)),
       ordering: times.length
         ? { state: "open" }
         : { state: enabled ? "closed" : "off", opensAt: reopensAt },
@@ -297,12 +320,14 @@ export function createPublicMenuView(
   let revision = 0;
   let ready: Awaited<ReturnType<typeof buildView>> | undefined;
   let ordered: { edition: string; view: NonNullable<typeof ready>["view"] } | undefined;
+  const collected = new Map<string, NonNullable<typeof ready>["view"]>();
   let pending: Promise<void> | undefined;
   const close = subscribeToChanges(({ resources }) => {
     if (resources.some(({ type }) => VIEW_CHANGES.has(type))) {
       revision++;
       ready = undefined;
       ordered = undefined;
+      collected.clear();
     }
   });
 
@@ -339,11 +364,79 @@ export function createPublicMenuView(
     }
   }
 
+  async function collectionMenu(requested?: string, language?: string) {
+    if (!area?.collection || !cfg) return;
+    for (;;) {
+      const building = revision;
+      const day = await db.withReadTransaction((tx) =>
+        readCollectionTimes(tx, area.now(), { live: true }),
+      );
+      const { editions } = collectionEditions(day);
+      for (const id of collected.keys()) {
+        if (!editions.some((item) => item.versionId === id)) collected.delete(id);
+      }
+      const selected = requested
+        ? editions.find((item) => item.versionId === requested)
+        : (day.menu ?? editions[0]);
+      if (!selected) {
+        if (requested) return;
+        // An existing order still needs its status page after the counter closes.
+        const { defaultLanguage, languages } = await readContentLanguages(db, venueLocale);
+        return {
+          address: "",
+          defaultLanguage,
+          photos: "none",
+          photoUrls: {},
+          menu: {
+            name: (await readVenueSettings(db)).doc.name,
+            language: defaultLanguage,
+            languages: [...languages],
+            members: [],
+            ordering: { edition: "", maxQuantity: 0 },
+          },
+        } satisfies CustomerMenuSnapshot;
+      }
+      const { menuId, versionId: edition } = selected;
+      const view =
+        collected.get(edition) ?? (await buildView(db, venueLocale, { menuId, edition })).view;
+      if (building !== revision) continue;
+      collected.set(edition, view);
+      const menus = view.menus.get("");
+      return language
+        ? menus?.get(language)
+        : menus?.get(menus.values().next().value?.defaultLanguage ?? "");
+    }
+  }
+
+  async function collectionAsset<T>(
+    lookup: (view: NonNullable<typeof ready>["view"]) => T | undefined,
+  ) {
+    if (!area?.collection || !cfg) return;
+    for (const view of collected.values()) {
+      const match = lookup(view);
+      if (match) return match;
+    }
+    const day = await db.withReadTransaction((tx) =>
+      readCollectionTimes(tx, area.now(), { live: true }),
+    );
+    for (const { versionId } of collectionEditions(day).editions) {
+      if (collected.has(versionId)) continue;
+      await collectionMenu(versionId);
+      const view = collected.get(versionId);
+      const match = view && lookup(view);
+      if (match) return match;
+    }
+  }
+
   const assets = async () => ordered?.view ?? (await orderView())?.view;
   const hasFont = async (hash: string) =>
-    (await assets())?.fonts.has(hash) || (await read()).fonts.has(hash);
+    (await collectionAsset((view) => view.fonts.has(hash))) ||
+    (await assets())?.fonts.has(hash) ||
+    (await read()).fonts.has(hash);
   const photoFor = async (path: string) =>
-    (await assets())?.photos.get(path) ?? (await read()).photos.get(path);
+    (await collectionAsset((view) => view.photos.get(path))) ??
+    (await assets())?.photos.get(path) ??
+    (await read()).photos.get(path);
 
   return {
     read,
@@ -376,7 +469,12 @@ export function createPublicMenuView(
             : undefined,
         ...(area.tables && tableReads(db, area.now, area.tables)),
         read: async () => (await readAvailability(db, venueLocale, area)).live,
-        async menu(edition?: string, language?: string) {
+        async menu(edition?: string, language?: string, collect = false) {
+          if (collect) return collectionMenu(edition, language);
+          if (edition && area.collection && cfg) {
+            const menu = await collectionMenu(edition, language);
+            if (menu || !area.visitor) return menu;
+          }
           const result = await orderView(edition);
           return result?.view.menus.get("")?.get(language ?? result.language);
         },
@@ -411,6 +509,15 @@ function collectionRoutes(
   const deps = { db, cfg, now, ring };
   return {
     live: collectionLive(db, venueLocale, now),
+    order: (key: string) =>
+      db.withReadTransaction(async (tx) => {
+        const at = now();
+        const proof = await verifyOrderKey(tx, ring, key, at.getTime());
+        if ("error" in proof) return proof;
+        return {
+          order: await collectionOrderView(tx, proof.workingOrderId, { now: at, payment: null }),
+        };
+      }),
     check: (body: unknown) => checkCollection(deps, body),
     async send(body: unknown, serving: () => boolean, language: string | undefined) {
       const sent = await placeCollectionOrder({ ...deps, serving }, body);

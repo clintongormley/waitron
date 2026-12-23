@@ -1,3 +1,4 @@
+import { addressLines } from "./venue-address.js";
 import { and, eq, sql } from "drizzle-orm";
 import {
   billPayments,
@@ -87,7 +88,7 @@ export async function collectionOrderView<Payment>(
     cancelUntil: null,
     refunded: null,
     payment,
-    venue: { name: doc.name, address: doc.addressLine1 },
+    venue: { name: doc.name, address: addressLines(doc).join(", ") || null },
   };
 }
 

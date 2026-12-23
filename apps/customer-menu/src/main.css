@@ -61,3 +61,100 @@ body {
   outline: var(--wt-focus-ring);
   outline-offset: var(--wt-focus-offset);
 }
+
+.collection-status {
+  display: block;
+  inline-size: 100%;
+  max-inline-size: calc(var(--wt-space-6) * 16);
+  margin: var(--wt-space-6) auto;
+  text-align: center;
+}
+.collection-status :is(h2, strong) {
+  font-family: var(--wt-menu-heading-font);
+  font-weight: var(--wt-menu-heading-weight, var(--wt-font-weight-bold, 700));
+}
+.collection-status:has(#collection-number) {
+  font-size: var(--wt-text-control-font-size);
+}
+.collection-status #collection-number {
+  display: block;
+}
+.collection-status h2[aria-describedby] {
+  font-size: calc(var(--wt-font-size-md) * 34 / 14);
+  outline: none;
+}
+.collection-status #collection-number ~ div {
+  min-block-size: var(--wt-tap-min);
+}
+.collection-status #collection-number strong {
+  margin-block-end: var(--wt-space-6);
+  display: block;
+  font-size: calc(var(--wt-font-size-md) * 8);
+  line-height: 1.1;
+  color: var(--wt-menu-heading-color);
+}
+.collection-status :is(ol, div) {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: var(--wt-space-3) 0;
+  border-block-end: 1px solid var(--wt-color-border);
+  margin: 0;
+  gap: var(--wt-space-2);
+  text-align: start;
+}
+.collection-status ol {
+  list-style: none;
+  background: linear-gradient(var(--wt-color-border) 0 0) center
+    calc(var(--wt-space-3) + var(--wt-font-size-md)) / 66% 2px no-repeat;
+}
+.collection-status li {
+  flex: 1;
+  text-align: center;
+  color: var(--wt-color-text-muted);
+}
+.collection-status li::before {
+  content: "";
+  display: block;
+  inline-size: calc(var(--wt-font-size-md) * 2);
+  block-size: calc(var(--wt-font-size-md) * 2);
+  box-sizing: border-box;
+  background: var(--wt-color-bg);
+  border: 2px solid var(--wt-color-border);
+  border-radius: 50%;
+  margin: 0 auto var(--wt-space-2);
+}
+.collection-status [aria-current] {
+  color: inherit;
+  font-weight: var(--wt-font-weight-bold);
+}
+.collection-status [aria-current]::before {
+  border: calc(var(--wt-font-size-md) * 0.514) solid var(--wt-color-primary-text);
+}
+.collection-status a {
+  min-inline-size: var(--wt-tap-min, 44px);
+  justify-content: center;
+  font-weight: var(--wt-font-weight-bold);
+  text-decoration: none;
+  color: var(--wt-color-primary-text);
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--wt-tap-min);
+}
+.collection-status:has(.retry-time) {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  margin-block-end: 0;
+  gap: var(--wt-space-3);
+}
+.collection-status wt-foot-button-bar {
+  margin-inline: calc(-1 * var(--wt-space-4));
+  margin-block-start: auto;
+  position: sticky;
+  inset-block-end: 0;
+  --wt-action-radius: var(--wt-radius-full);
+}
+.collection-status wt-foot-button-bar wt-button {
+  flex: 1;
+}
