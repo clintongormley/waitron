@@ -439,11 +439,11 @@ it.each([
       "comp",
     );
     expect.soft(await quote()).toMatchObject({ prices: { [steak]: "13.00", [soup]: "0.00" } });
-    const selected = all ? [steak, soup, water.id] : [steak];
+    const selected = all ? [soup, steak, water.id] : [steak];
     expect.soft(await quote(...selected)).toMatchObject({ overpaid });
     const reasonId = await inTx(venue, cancelReasonId);
     const cancellations = await Promise.all(
-      [steak, soup, water.id].map(async (lineId) => ({
+      [soup, steak, water.id].map(async (lineId) => ({
         lineId,
         quantity: "1.000",
         preparationStarted: false,

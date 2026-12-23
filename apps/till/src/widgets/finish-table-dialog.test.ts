@@ -207,7 +207,7 @@ it("sends on Enter typed in the note", async () => {
 });
 it("keeps held Soup charged when only Sirloin has a price", async () => {
   const el = await mount({
-    dishes: [dish("soup"), dish("steak")],
+    dishes: [dish("steak"), dish("soup")],
     refunds: { soup: "0.00", steak: "0.00" },
     menuBills: ["bill-soup", "bill-steak"],
     defaultReasonId: "house",
