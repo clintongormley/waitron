@@ -33,6 +33,13 @@ const sources = [
     include: sql`source='customer' and receipt_email is not null`,
     columns: sql`id,source,receipt_email`,
   },
+  {
+    table: "bookings",
+    slot: sql`4`,
+    fields: sql`'booking',id,contact_name,null,null,replace(contact_phone,' ',''),null`,
+    include: sql`1`,
+    columns: sql`id,contact_name,contact_phone`,
+  },
 ];
 
 export async function buildCustomerSearch(db: Database) {

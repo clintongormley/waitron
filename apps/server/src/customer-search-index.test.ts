@@ -1,3 +1,4 @@
+import { bookings } from "@waitron/bookings";
 import { parked } from "./testing/order-venue.js";
 import { buildCustomerSearch } from "./customer-search-index.js";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -18,6 +19,8 @@ const first = useVenueDb({
 // Like personal-data-actions.coverage.test.ts, this recognises conventional column names only.
 function checkSearchSources(db: Database) {
   const indexed = [
+    "bookings.contact_name",
+    "bookings.contact_phone",
     "sales.counterparty_legal_name",
     "sales.counterparty_tax_id",
     "invoice_deliveries.recipient",
@@ -42,9 +45,6 @@ function checkSearchSources(db: Database) {
     "verifactu_certificates.tax_id",
     "taxpayer.legal_name",
     "purchase_invoices.supplier_tax_id",
-    // Bookings are covered by the second part of A2287.
-    "bookings.contact_name",
-    "bookings.contact_phone",
   ];
   const fields = db.all<{ field: string }>(sql`
     select t.name || '.' || c.name as field from sqlite_schema t, pragma_table_info(t.name) c
@@ -144,6 +144,34 @@ it("rebuilds the writer's private index from an archive and rolls back a new inv
   } finally {
     await rm(dir, { recursive: true });
   }
+});
+
+const bookingSuite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
+it("replaces a booking's contact details and removes them when the booking goes", async () => {
+  const { db } = bookingSuite;
+  const { venue } = await provisionInvoiceCustomerVenue(db);
+  await buildCustomerSearch(db);
+  await db.insert(bookings).values({
+    id: "guest-booking",
+    contactName: "Álex Reed",
+    contactPhone: "600 111 222",
+    bookingDate: "2025-03-01",
+    bookingTime: "19:30",
+    partySize: 4,
+    createdBy: venue.operatorId,
+    notes: "Window",
+  });
+  expect(matches(db, "name:alex")).toEqual(["guest-booking"]);
+  expect(matches(db, "phone:600111")).toEqual(["guest-booking"]);
+  expect(matches(db, "window")).toEqual([]);
+  await db
+    .update(bookings)
+    .set({ contactName: "Morgan", contactPhone: null })
+    .where(eq(bookings.id, "guest-booking"));
+  expect(matches(db, "reed OR 600111")).toEqual([]);
+  expect(matches(db, "morgan")).toEqual(["guest-booking"]);
+  await db.delete(bookings).where(eq(bookings.id, "guest-booking"));
+  expect(matches(db, "morgan")).toEqual([]);
 });
 
 const suite = useVenueDb({
