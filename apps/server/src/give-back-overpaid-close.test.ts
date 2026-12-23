@@ -33,7 +33,7 @@ import { CANCEL_REASON, cancelItemHttp, reasonIdOf } from "./testing/cancel-line
 import { offerProducts } from "./testing/zone-offers.js";
 import { clockAt } from "./testing/deferred-close-fixture.js";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
-import { personHolding } from "./testing/session-holding.js";
+import { personHolding, sessionHolding } from "./testing/session-holding.js";
 import { DEVICE_COOKIE } from "./device-session.js";
 import { SESSION_COOKIE } from "./till-session.js";
 import "./errors.js";
@@ -1206,6 +1206,10 @@ it("checks a dashboard refund on a bill closed again without issuing twice", asy
   const result = await submit();
   expect(result).toMatchObject({ status: 200, json: { refund: { state: "pending" } } });
   const { id } = result.json.refund as { id: string };
+  expect(await reopenInPlace(venue, tabId)).toMatchObject({
+    status: 409,
+    json: { code: "bill.refund_in_progress" },
+  });
   expect(
     await send(venue.orders, venue.adminDashboard, "POST", `${base}/refunds/${id}/resolve`, {}),
   ).toMatchObject({
@@ -1223,4 +1227,32 @@ it("checks a dashboard refund on a bill closed again without issuing twice", asy
   });
   expect(await refundsOn(cardId)).toEqual([{ applied: 950, tip: 0 }]);
   expect(fiscalRecordCount(venue)).toBe(records);
+});
+
+it("does not let a dashboard cashier check a till receipt refund through Orders", async () => {
+  const { tabId, cardId, saleId } = await closedOverpaid();
+  const [card] = (await windowOf(saleId)).ways;
+  venue.card.scriptNextRefund({
+    made: "completed",
+    answer: { kind: "uncertain", reason: "network" },
+  });
+  ok(await press(saleId, "extra", "9.50", card!.way));
+  const [row] = await venue.db
+    .select({ id: refunds.id })
+    .from(refunds)
+    .innerJoin(tenders, eq(tenders.id, refunds.tenderId))
+    .where(eq(tenders.billPaymentId, cardId));
+  const cashier = await sessionHolding(venue.db, ["report.view", "payment.take"]);
+  expect(
+    await send(
+      venue.orders,
+      cashier.cookie,
+      "POST",
+      `/management-api/orders/${tabId}/refunds/${row!.id}/resolve`,
+      {},
+    ),
+  ).toMatchObject({
+    status: 404,
+    json: { code: "bill.refund_not_found" },
+  });
 });

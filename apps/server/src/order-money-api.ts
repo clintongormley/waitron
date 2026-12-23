@@ -105,6 +105,7 @@ export function mountOrderMoneyApi(app: Hono, deps: OrdersApiDeps, log: Logger):
             and(
               eq(billPayments.workingOrderId, id),
               eq(refunds.id, refundId),
+              eq(refunds.source, "dashboard"),
               eq(refunds.method, "card"),
               eq(refunds.manual, false),
             ),
