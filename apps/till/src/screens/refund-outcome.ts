@@ -43,7 +43,7 @@ export function tellsUndelivered(
 
 /** Why the box could not deliver the correction, `ticket` null when it could not be read. */
 export function undeliveredText(
-  { deliveryOptions }: BillRefunding,
+  { receipt: chosen, deliveryOptions }: BillRefunding,
   ticket: TillSaleResult | null,
   mayPrint: boolean,
   equipment: DeviceEquipment | null,
@@ -51,8 +51,12 @@ export function undeliveredText(
   const full = ticket
     ? deliversAsFullInvoice(ticket)
     : deliveryOptions?.correctionDue?.fullInvoice === true;
-  if (!mayPrint)
+  if (!mayPrint) {
+    // Asked for no address, the box lists it without trying email.
+    if (typeof chosen !== "object")
+      return t(full ? "invoice.corrective_not_delivered" : "paid.receipt_not_sent");
     return t(full ? "customer_change.correction_unsendable" : "payment.receipt_no_way");
+  }
   const role = equipment?.roles.find((each) => each.role === "receipt");
   const fault = receiptPrinterFault(
     role,
