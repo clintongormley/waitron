@@ -1,7 +1,8 @@
+import { billMoneyWords } from "@waitron/ui/src/i18n/bill-money-strings.js";
 import type { StringKey } from "../strings.js";
 
 export const basqueFloor = {
-  "bill_pay.overpaid": "Gehiegi ordainduta",
+  "bill_pay.overpaid": billMoneyWords("eu-ES")["bill_pay.overpaid"],
   "table.bill_to_pay": "{amount} ordaintzeko",
   "counter.floor_new": "Eskaera berria",
   "counter.floor_not_paid": "ordaindu gabe",

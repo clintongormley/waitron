@@ -1,8 +1,6 @@
-import { html, type TemplateResult } from "lit";
-import { decimal, formatMoney } from "@waitron/shared";
+import { billTotalPair as pair } from "@waitron/ui";
 import { currentLocale } from "../i18n/t.js";
 
-export function billTotalPair(label: string, value: string): TemplateResult {
-  return html`<dt>${label}</dt>
-    <dd>${formatMoney(decimal(value), currentLocale())}</dd>`;
+export function billTotalPair(label: string, value: string) {
+  return pair(label, value, currentLocale());
 }

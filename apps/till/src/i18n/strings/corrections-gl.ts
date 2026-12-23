@@ -252,7 +252,6 @@ export const galicianCorrections = {
     "Corrección de factura: imprímese na impresora de tíckets · {printer}",
   "give_back.corrective_printer_invalid": "Esa impresora xa non está dispoñible.",
   "give_back.credited": "Desconto aplicado: {amount}",
-  "give_back.discount": "Desconto",
   "give_back.dish_limit": "O máximo que se pode devolver por estes pratos é {amount}.",
   "give_back.dishes": "Pratos",
   "give_back.done": "Feito",

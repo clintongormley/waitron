@@ -1,3 +1,5 @@
+import { overpaidOf, reservedOf } from "@waitron/ui";
+export { overpaidOf, reservedOf } from "@waitron/ui";
 import type { HeldOrder } from "../api/orders-api.js";
 import {
   MONEY_SCALE,
@@ -17,20 +19,6 @@ import type { DeviceEquipment } from "../api/device-session-api.js";
 import { ownInvoicePrinter, savedElsewhere } from "./invoice-printer-here.js";
 import { fill, t } from "../i18n/t.js";
 import type { BillPaying } from "./table-pay-quote.js";
-
-/** What a bill was paid over its total, or null when nothing is over. */
-export function overpaidOf(balance: Pick<BillBalance, "overpaid"> | null): string | null {
-  const over = balance?.overpaid;
-  return over === undefined || compareDecimal(decimal(over), decimal("0")) <= 0 ? null : over;
-}
-
-/** What cards still in progress hold of the bill, or null when they hold nothing. */
-export function reservedOf(balance: Partial<Pick<BillBalance, "reserved">> | null): string | null {
-  const reserved = balance?.reserved;
-  return reserved === undefined || compareDecimal(decimal(reserved), decimal("0")) === 0
-    ? null
-    : reserved;
-}
 
 export type RefundRight = NonNullable<BillPaymentView["refundNeeds"]>["inCash"];
 

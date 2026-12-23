@@ -1,0 +1,138 @@
+import { html, nothing, type TemplateResult } from "lit";
+import {
+  decimal,
+  formatMoney,
+  compareDecimal,
+  MONEY_SCALE,
+  addDecimal,
+  toScale,
+  subtractDecimal,
+  sumDecimals,
+  type Decimal,
+} from "@waitron/shared";
+import { billMoneyWords } from "../i18n/bill-money-strings.js";
+
+export interface BillMoneyPayment {
+  state: string;
+  applied: string;
+  tip: string;
+  held?: string;
+  refunds?: readonly { state: string; appliedAmount: string; tipAmount: string }[];
+}
+
+export interface BillMoneyBalance {
+  total: string;
+  received: string;
+  tips: string;
+  outstanding: string;
+  reserved: string;
+  overpaid?: string;
+  alreadyRefunded?: string;
+  cancelled?: boolean;
+  payments: readonly BillMoneyPayment[];
+  keeps?: readonly { at: string; by: string; amount: string }[];
+}
+
+/** Two amounts added, at the money scale. */
+export function moneyPlus(a: string, b: string): Decimal {
+  return toScale(addDecimal(decimal(a), decimal(b)), MONEY_SCALE);
+}
+
+export function paymentTotal(payment: BillMoneyPayment): Decimal {
+  return moneyPlus(moneyPlus(payment.applied, payment.tip), payment.held ?? "0.00");
+}
+
+/** Paid follows the money exchanged. Keeping a tip only changes what the money covers. */
+export function paidOnBill(balance: BillMoneyBalance): Decimal {
+  const received = balance.payments.filter((payment) => payment.state === "received");
+  if (!received.length) return decimal(balance.received);
+  const returned = received.flatMap((payment) =>
+    (payment.refunds ?? [])
+      .filter((refund) => refund.state === "completed")
+      .map((refund) => moneyPlus(refund.appliedAmount, refund.tipAmount)),
+  );
+  return subtractDecimal(sumDecimals(received.map(paymentTotal)), sumDecimals(returned));
+}
+
+export function cancelledRefundAmount(balance: BillMoneyBalance | null): Decimal | undefined {
+  return balance?.cancelled ? moneyPlus(balance.received, balance.tips) : undefined;
+}
+
+/** What a bill was paid over its total, or null when nothing is over. */
+export function overpaidOf(balance: Pick<BillMoneyBalance, "overpaid"> | null): string | null {
+  const over = balance?.overpaid;
+  return over === undefined || compareDecimal(decimal(over), decimal("0")) <= 0 ? null : over;
+}
+
+/** What cards still in progress hold of the bill, or null when they hold nothing. */
+export function reservedOf(balance: Partial<Pick<BillMoneyBalance, "reserved">> | null): string | null {
+  const reserved = balance?.reserved;
+  return reserved === undefined || compareDecimal(decimal(reserved), decimal("0")) === 0
+    ? null
+    : reserved;
+}
+
+export function billTotalPair(label: string, value: string, locale: string): TemplateResult {
+  return html`<dt>${label}</dt>
+    <dd>${formatMoney(decimal(value), locale)}</dd>`;
+}
+function hasTipHistory(balance: BillMoneyBalance) {
+  return Boolean(
+    balance.keeps?.length ||
+    (balance.tips && balance.tips !== "0.00") ||
+    balance.payments.some(
+      (p) => p.state === "received" && compareDecimal(decimal(p.tip), decimal("0")) > 0,
+    ),
+  );
+}
+
+export function alreadyRefundedRow(balance: BillMoneyBalance, locale: string) {
+  const words = billMoneyWords(locale);
+  return balance.alreadyRefunded
+    ? html`<div data-already-refunded>
+        ${billTotalPair(words["give_back.discount"], "-" + balance.alreadyRefunded, locale)}
+      </div>`
+    : nothing;
+}
+
+export function tipRow(balance: BillMoneyBalance, locale: string) {
+  const words = billMoneyWords(locale);
+  return !balance.cancelled && hasTipHistory(balance)
+    ? html`<div data-pay-tip-total>
+        ${billTotalPair(words["bill_pay.tip"], balance.tips, locale)}
+      </div>`
+    : nothing;
+}
+
+export function billPayBalance(balance: BillMoneyBalance | null, locale: string): TemplateResult {
+  const words = billMoneyWords(locale);
+  if (balance === null)
+    return html`<p class="muted" data-pay-balance>${words["bill_pay.reading"]}</p>`;
+  const full = cancelledRefundAmount(balance);
+  const over = full === undefined ? overpaidOf(balance) : overpaidOf({ overpaid: full });
+  return html`<dl class="balance" data-pay-balance aria-label=${words["bill_pay.balance"]}>
+    <div data-pay-total>${billTotalPair(words["bill_pay.total"], balance.total, locale)}</div>
+    ${alreadyRefundedRow(balance, locale)} ${tipRow(balance, locale)}
+    <div data-pay-received>
+      ${billTotalPair(words["bill_pay.paid"], paidOnBill(balance), locale)}
+    </div>
+    ${
+      reservedOf(balance) === null
+        ? nothing
+        : html`<div data-pay-reserved>
+            ${billTotalPair(words["bill_pay.reserved"], balance.reserved, locale)}
+          </div>`
+    }
+    ${
+      over === null
+        ? compareDecimal(decimal(balance.outstanding), decimal("0")) <= 0
+          ? nothing
+          : html`<div data-last data-pay-outstanding>
+              ${billTotalPair(words["bill_pay.outstanding"], balance.outstanding, locale)}
+            </div>`
+        : html`<div data-last data-pay-overpaid>
+            ${billTotalPair(words["bill_pay.overpaid"], over, locale)}
+          </div>`
+    }
+  </dl>`;
+}

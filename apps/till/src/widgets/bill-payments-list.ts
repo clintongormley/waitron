@@ -18,19 +18,21 @@ import type { StringKey } from "../i18n/strings.js";
 import type { AdvanceTicket, BillBalance, BillPaymentView } from "../api/payments-api.js";
 import {
   PAYMENT_STATES,
-  cancelledRefundAmount,
   moneyPlus,
-  paidOnBill,
   paymentTotal,
   refundOffered,
   refundableOf,
 } from "../state/bill-payment.js";
-import { billNumberLabel, overpaidOf, reservedOf } from "../state/bill-state.js";
+import { billNumberLabel, overpaidOf } from "../state/bill-state.js";
 import type { PayWay, TillBillPayDialog } from "./bill-pay-dialog.js";
 import { lateCardRefusal, paymentTaken, pendingCheck, refundNotice } from "./payment-taken.js";
 import type { PayRefusal } from "./pay-refusal.js";
 import { outsideCardSummary } from "./outside-card.js";
-import { billTotalPair } from "./bill-total-pair.js";
+import {
+  billPayBalance as drawBalance,
+  alreadyRefundedRow as drawRefunded,
+  tipRow as drawTip,
+} from "@waitron/ui";
 import { payLine, type SheetView } from "./pay-equipment.js";
 
 export interface PaymentsListHost {
@@ -116,57 +118,14 @@ export function payCaptureWarning(
     : payLine(html`<span data-capture-warning> ${captureText(warning)} </span>`, slot);
 }
 
-export function hasTipHistory(balance: BillBalance) {
-  return Boolean(
-    balance.keeps?.length ||
-    (balance.tips && balance.tips !== "0.00") ||
-    balance.payments.some(
-      (p) => p.state === "received" && compareDecimal(decimal(p.tip), decimal("0")) > 0,
-    ),
-  );
+export function billPayBalance(balance: BillBalance | null) {
+  return drawBalance(balance, currentLocale());
 }
-
 export function alreadyRefundedRow(balance: BillBalance) {
-  return balance.alreadyRefunded
-    ? html`<div data-already-refunded>
-        ${billTotalPair(t("give_back.discount"), "-" + balance.alreadyRefunded)}
-      </div>`
-    : nothing;
+  return drawRefunded(balance, currentLocale());
 }
-
 export function tipRow(balance: BillBalance) {
-  return !balance.cancelled && hasTipHistory(balance)
-    ? html`<div data-pay-tip-total>${billTotalPair(t("bill_pay.tip"), balance.tips)}</div>`
-    : nothing;
-}
-
-export function billPayBalance(balance: BillBalance | null): TemplateResult {
-  if (balance === null) return html`<p class="muted" data-pay-balance>${t("bill_pay.reading")}</p>`;
-  const full = cancelledRefundAmount(balance);
-  const over = full === undefined ? overpaidOf(balance) : overpaidOf({ overpaid: full });
-  return html`<dl class="balance" data-pay-balance aria-label=${t("bill_pay.balance")}>
-    <div data-pay-total>${billTotalPair(t("bill_pay.total"), balance.total)}</div>
-    ${alreadyRefundedRow(balance)} ${tipRow(balance)}
-    <div data-pay-received>${billTotalPair(t("bill_pay.paid"), paidOnBill(balance))}</div>
-    ${
-      reservedOf(balance) === null
-        ? nothing
-        : html`<div data-pay-reserved>
-            ${billTotalPair(t("bill_pay.reserved"), balance.reserved)}
-          </div>`
-    }
-    ${
-      over === null
-        ? compareDecimal(decimal(balance.outstanding), decimal("0")) <= 0
-          ? nothing
-          : html`<div data-last data-pay-outstanding>
-              ${billTotalPair(t("bill_pay.outstanding"), balance.outstanding)}
-            </div>`
-        : html`<div data-last data-pay-overpaid>
-            ${billTotalPair(t("bill_pay.overpaid"), over)}
-          </div>`
-    }
-  </dl>`;
+  return drawTip(balance, currentLocale());
 }
 
 /** A part payment's own ticket as printed: number, issue day, total and each VAT rate's split. */

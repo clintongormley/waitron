@@ -38,7 +38,6 @@ export const catalanPay = {
   "bill_pay.amount_separate_receipt": "Tiquet separat",
   "bill_pay.amount_subtitle": "{bill} · {amount} per pagar",
   "bill_pay.applied": "Descomptat del compte",
-  "bill_pay.balance": "Aquest compte",
   "bill_pay.balance_unavailable": "No s’han pogut carregar els pagaments del compte.",
   "bill_pay.booking_for": "Reserva per al {date} · {guests}",
   "bill_pay.booking_guest_one": "1\u00a0persona",
@@ -125,9 +124,6 @@ export const catalanPay = {
   "bill_pay.not_received": "La sol·licitud de pagament ha fallat.",
   "bill_pay.not_checked":
     "El servidor no ha pogut comprovar el pagament. És possible que s’hagi fet el primer cobrament.",
-  "bill_pay.outstanding": "Pendent de pagar",
-  "bill_pay.overpaid": "Pagat de més",
-  "bill_pay.paid": "Pagat",
   "bill_pay.paid_part": "{paid} de {quantity} pagats",
   "bill_pay.paying_portions": "Plats que es cobren",
   "bill_pay.receipt_for_amount": "Tiquet d’aquest import",
@@ -151,7 +147,6 @@ export const catalanPay = {
     "El dispositiu no mostra cap lector disponible. No s’ha fet cap cobrament amb targeta.",
   "bill_pay.reader_not_shown_unknown":
     "El dispositiu no mostra cap lector disponible. És possible que s’hagi fet el primer cobrament.",
-  "bill_pay.reading": "S’estan llegint els pagaments del compte…",
   "bill_pay.recheck": "Comprova-ho de nou",
   "bill_pay.recheck_or_manager":
     "Comprova-ho de nou o demana a un responsable que finalitzi el pagament al tauler.",
@@ -163,7 +158,6 @@ export const catalanPay = {
   "bill_pay.return_digits": "Devolució de {amount} a la targeta {card}",
   "bill_pay.refund_waiting": "Pendent de resposta del proveïdor de la targeta",
   "bill_pay.remove_tip": "Treu la propina",
-  "bill_pay.reserved": "Pagament amb targeta en curs",
   "bill_pay.retry": "Torna-ho a provar",
   "bill_pay.scope_contribution": "Es cobren {amount} del compte",
   "bill_pay.scope_contribution_empty": "Es cobra una part del compte",
@@ -215,11 +209,9 @@ export const catalanPay = {
   "bill_pay.tendered": "Efectiu rebut",
   "bill_pay.tendered_short": "L’import no arriba al total del pagament.",
   "bill_pay.ticket_unread": "Pagament registrat. No s’ha pogut carregar el tiquet.",
-  "bill_pay.tip": "Propina",
   "bill_pay.tip_invalid": "La propina ha de ser zero o més i tenir com a màxim dos decimals.",
   "bill_pay.title": "Cobra",
   "bill_pay.title_table": "Cobra · {table}",
-  "bill_pay.total": "Total",
   "bill_pay.unanswered_title": "Pagament sense confirmar",
   "bill_pay.uncertain":
     "El lector no ha respost. Es reserven {amount} en el compte i la pantalla s’actualitza automàticament.",
@@ -554,7 +546,6 @@ export const valencianPay = {
     "El compte no s’ha imprés perquè hi ha plats que no s’han marcat com a servits. Si es retorna l’import d’un plat d’una factura completa amb el nom del client, s’emet una factura per la devolució.",
   "bill_pay.amount_question": "Quant paga este comensal?",
   "bill_pay.amount_remainder": "Pendent després d’este pagament",
-  "bill_pay.balance": "Este compte",
   "bill_pay.card_pending":
     "El pagament amb targeta continua en curs. Es reserven {amount} en el compte fins que acabe.",
   "bill_pay.card_pending_items":

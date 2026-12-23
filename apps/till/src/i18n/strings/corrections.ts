@@ -78,7 +78,6 @@ export const catalanCorrections = {
   "give_back.which": "Quins plats?",
   "give_back.use_cancel": "Si el plat encara no s’ha servit, cancel·la’l a la comanda si pots.",
   "give_back.cancel_first": "Retorna primer l’import de les racions cancel·lades.",
-  "give_back.discount": "Descompte",
   "give_back.refunding_portions": "Per retornar",
   "give_back.credited": "Descompte aplicat: {amount}",
   "give_back.cancelled_owed": "Cancel·lat, sense servir",
@@ -509,6 +508,7 @@ export const catalanCorrections = {
 
 export const valencianCorrections = {
   "give_back.reopened_bill": "El compte continua obert. No s’ha emés el document de devolució.",
+  "bill_pay.balance": billMoneyWords("ca-ES-valencia")["bill_pay.balance"],
   "finish_table.unsent": "Sense enviar a cuina · trau-lo del compte",
   "invoice.email_note":
     "Vos enviarem el tiquet a esta adreça. Podeu demanar una còpia en paper en qualsevol moment.",
