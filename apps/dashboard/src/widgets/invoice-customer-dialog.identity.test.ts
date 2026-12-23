@@ -73,6 +73,20 @@ it("keeps matched passports separate for expansion and download", async () => {
     identifierType: "passport",
     identifierCountryCode: "FR",
   });
+  await el.updateComplete;
+  await expect
+    .poll(() => root.querySelector("[data-test=refusal]")?.closest("section"))
+    .toBe(button.closest("section"));
+  download.mockReturnValueOnce(new Promise(() => {}));
+  const first = root.querySelector<HTMLElement>("[data-test=download]")!;
+  first.click();
+  await el.updateComplete;
+  const progress = root.querySelector<HTMLElement>("[data-test=preparing]")!;
+  expect(progress.closest("section")).toBe(first.closest("section"));
+  expect(progress.getBoundingClientRect().top - first.getBoundingClientRect().bottom).toBeCloseTo(
+    16,
+    0,
+  );
   await edit(el, "taxId", "P123");
   expect(tables()).toHaveLength(0);
   expect(root.querySelector("[data-test=download]")).toBeNull();
