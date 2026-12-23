@@ -162,7 +162,6 @@ it("counts each set, supplement and extra once", async () => {
         lunch("Sirloin"),
         {
           ...third,
-
           picks: [{ ...third.picks[0], extras: [spec.bread] }, third.picks[1]],
         },
       ].map((line, i) => ({ ...line, key: String(i) })),

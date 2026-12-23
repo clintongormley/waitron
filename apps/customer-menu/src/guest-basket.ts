@@ -288,10 +288,13 @@ export class GuestBasket {
       }
     }
     const money = (amount: string) => formatMoney(amount, menu.language);
+    const result = closed || unavailableLines.size ? undefined : this.#check;
+    const rejected =
+      result?.what === "sold_out" && result.key ? lines[Number(result.key)] : undefined;
+    if (rejected) unavailableLines.set(rejected.id, []);
     const availableLines = lines.filter(({ id }) => !unavailableLines.has(id));
     const expectedTotal = toScale(sumDecimals(availableLines.map((line) => line.amount)), 2);
     const total = money(expectedTotal);
-    const result = closed || unavailableLines.size ? undefined : this.#check;
     const message =
       result?.what === "price"
         ? text.priceChanged!.replace("{price}", money(result.total!))
@@ -702,7 +705,7 @@ export class GuestBasket {
             ${control(dish, id, description)}<span
               >${dish.name}${description ? html`<span class="description">${description}</span>` : nothing}
               ${missing?.length ? html`<span class="description">${[...new Set(missing)].join(", ")}: ${text.soldOut}</span>` : nothing}</span
-            >${missing ? html`<strong lang=${language}>${text.soldOut}</strong>` : html`<span>${money(result?.lines?.[i]?.price ?? amount)}</span>`}
+            >${rejected?.id === id ? nothing : missing ? html`<strong lang=${language}>${text.soldOut}</strong>` : html`<span>${money(result?.lines?.[i]?.price ?? amount)}</span>`}
             ${result?.key === String(i) ? warning : nothing}
           </div>`;
         })}

@@ -778,11 +778,9 @@ it("checks only on request, shows the box price and clears it on editing", async
     vi.restoreAllMocks();
   });
   const lines = [{ key: "0", price: "7.00" }];
-  const differences = [{ key: null, what: "price", now: "7.00" }];
-  const ordering = { state: "open" };
   const soldOut = { products: [], optionLabels: [] };
-  const live = { menuVersionId: "lunch", ordering, soldOut };
-  const quote = { lines, differences, total: "7.00" };
+  const live = { menuVersionId: "lunch", ordering: { state: "open" }, soldOut };
+  let quote: unknown = { lines, differences: [{ key: null, what: "price" }], total: "7.00" };
   const read = vi
     .spyOn(window, "fetch")
     .mockImplementation(async (url) => Response.json(url === "/_order/api/check" ? quote : live));
@@ -790,7 +788,7 @@ it("checks only on request, shows the box price and clears it on editing", async
   const limits = { edition: "lunch", maxQuantity: 4 };
   const order = { place: "garden", label: "Garden", pass: "visitor" };
   const publishedMenu = { ...menu, members: [dish], ordering: limits };
-  openMenu("none", {}, publishedMenu, undefined, undefined, { order });
+  const main = openMenu("none", {}, publishedMenu, undefined, undefined, { order });
   await page.getByRole("button", { name: "Add Roast pepper" }).click();
   await page.getByRole("button", { name: /View order/ }).click();
   expect(read.mock.calls.some(([url]) => url === "/_order/api/check")).toBe(false);
@@ -810,4 +808,8 @@ it("checks only on request, shows the box price and clears it on editing", async
   await page.getByRole("button", { name: "Roast pepper (1)" }).click();
   await page.getByRole("button", { name: "Increase Roast pepper" }).click();
   expect(page.getByRole("alert").query()).toBeNull();
+  quote = { lines: [], differences: [{ key: "0", what: "sold_out" }], total: "0.00" };
+  await check.click();
+  const root = main.querySelector("customer-menu-page")!.shadowRoot!;
+  expect(root.querySelector(".guest-order")?.textContent).toContain("€0.00");
 });

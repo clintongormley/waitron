@@ -17,12 +17,7 @@ import {
   saveCustomerMenuOnlineSettings,
 } from "@waitron/menu";
 import { CLOUD_DIR, CLOUD_STAFF_CERT_FILE, CLOUD_STAFF_KEY_FILE } from "@waitron/store";
-import {
-  createDepartment,
-  createServiceZone,
-  replaceMenuWeek,
-  saveMenuPeriod,
-} from "@waitron/venue-service";
+import { resolveNewOrderZone, replaceMenuWeek, saveMenuPeriod } from "@waitron/venue-service";
 import { CUSTOMER_PHOTOS } from "../../src/customer-menu-public-view.js";
 import { mintSelfSignedServerCert } from "../../src/self-signed-cert.js";
 import { publishWorkingMenu } from "../../src/testing/publish-menu.js";
@@ -126,11 +121,9 @@ async function seed(
     await withTransaction(db, async (tx) => {
       await publishWorkingMenu(tx, menu.id);
       if (guest()) {
-        const { id: departmentId } = await createDepartment(tx, {
-          name: "Guests",
-          orderStart: "table",
-        });
-        zoneId = (await createServiceZone(tx, { name: "Garden", departmentId })).id;
+        const counter = await resolveNewOrderZone(tx, {});
+        const { departmentId } = counter;
+        zoneId = counter.zoneId;
         const { id: periodId } = await saveMenuPeriod(tx, departmentId, {
           name: "Guests",
           menuId: menu.id,
