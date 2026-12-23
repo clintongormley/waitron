@@ -1158,6 +1158,7 @@ it("chooses by number and name, reopens from the table and follows a moved bill 
   });
   const replies: (() => void)[] = [];
   let delayedRead = false;
+  let movedName = "Window";
   const bills = [
     { billId: "a", number: 1, name: "Alex" },
     { billId: "b", number: 2, name: "Sam" },
@@ -1194,7 +1195,7 @@ it("chooses by number and name, reopens from the table and follows a moved bill 
     const bill = bills.find((b) => url === "/_order/api/table/" + b.billId);
     const movedAlone = bill?.billId === "a";
     const snapshot = {
-      table: { name: movedAlone ? "Window" : "Patio", area: "Garden" },
+      table: { name: movedAlone ? movedName : "Patio", area: "Garden" },
       ordering: { state: "open" },
       place: "garden",
       bills: movedAlone ? [bill] : bills,
@@ -1263,8 +1264,19 @@ it("chooses by number and name, reopens from the table and follows a moved bill 
   await waiter.click();
   await page.getByRole("tab", { name: "Our order" }).click();
   await expect.element(waiter, { timeout: 1000 }).toHaveAttribute("aria-busy", "true");
+  const before = reads.length;
+  movedName = "Terrace";
+  await vi.advanceTimersByTimeAsync(10000);
+  expect(reads.length).toBeGreaterThan(before);
+  await expect.element(page.getByText("Terrace", { exact: true })).toBeVisible();
+  await expect.element(waiter).toHaveAttribute("aria-busy", "true");
   replies[2]!();
-  await expect.element(page.getByText("Request unsuccessful, please try again.")).toBeVisible();
+  const failed = page.getByText("Request unsuccessful, please try again.");
+  await expect.element(failed).toBeVisible();
+  movedName = "Window";
+  await vi.advanceTimersByTimeAsync(10000);
+  await expect.element(page.getByText("Window", { exact: true })).toBeVisible();
+  await expect.element(failed).toBeVisible();
   await waiter.click();
   await vi.advanceTimersByTimeAsync(10000);
   replies[3]!();
