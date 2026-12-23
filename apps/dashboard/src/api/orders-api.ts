@@ -7,31 +7,7 @@ import {
 import type { AllergenDeclaration as AllergenEntry, PendingDiscountView } from "@waitron/shared";
 import { ReportingApi } from "./reporting-api.js";
 
-export type CustomerSearchDto =
-  { customers: InvoiceCustomerSearchDto[] } | { payments: GuestPaymentDto[] };
-
-export interface GuestPaymentDto {
-  orderNumber: number;
-  createdAt: string;
-  amount: string;
-  state:
-    | "attempting"
-    | "captured"
-    | "voided"
-    | "refunded"
-    | "partially_refunded"
-    | "failed"
-    | "initiated";
-  refunded: string;
-  receipt: {
-    saleId: string;
-    invoice: string;
-    issueDay: string;
-    status: OrderDeliveryAttempt["status"];
-    sentAt: string | null;
-  } | null;
-}
-
+export type CustomerSearchDto = { customers: InvoiceCustomerSearchDto[] };
 export interface InvoiceCustomerSearchDto {
   taxId: string;
   identifierType?: RecipientIdentifierType;

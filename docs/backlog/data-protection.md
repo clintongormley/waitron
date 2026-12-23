@@ -153,7 +153,7 @@ by the answers):
   box keeps such details and to ask the venue for them. Waits for the owner's answer below.
   Separately, Receipt Email keeps the destination in `invoice_deliveries.recipient` for a simplified
   receipt, and a give-back keeps the address its corrective full invoice was to go to in
-  `invoice_corrections.delivery`, never cleared, even when nothing was sent; the tax-identifier-only customer lookup cannot find that address. Include it when
+  `invoice_corrections.delivery`, never cleared, even when nothing was sent; the document number search cannot find that address. Include it when
   deciding how this existing download gap is handled, without adding an email search or retention policy in A739.
 - **A supplier found by tax number is not in the invoice customer's download.** A purchase invoice
   from a supplier who is a sole trader carries that person's name and tax number

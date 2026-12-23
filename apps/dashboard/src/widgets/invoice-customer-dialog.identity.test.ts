@@ -1,9 +1,7 @@
-import { page } from "vitest/browser";
 import { afterEach, expect, it, vi } from "vitest";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import type { DashboardApi } from "../api/client.js";
-import type { GuestPaymentDto } from "../api/orders-api.js";
 import type { InvoiceCustomerDialog } from "./invoice-customer-dialog.js";
 import "./invoice-customer-dialog.js";
 
@@ -75,72 +73,7 @@ it("keeps matched passports separate for expansion and download", async () => {
     identifierType: "passport",
     identifierCountryCode: "FR",
   });
-  await edit(el, "taxId", "a@example.org");
+  await edit(el, "taxId", "P123");
   expect(tables()).toHaveLength(0);
   expect(root.querySelector("[data-test=download]")).toBeNull();
 });
-
-it.each([
-  [true, 1440],
-  [false, 1440],
-  [true, 390],
-  [false, 390],
-] as const)(
-  "shows the payment and refund, linking only the issued receipt with access %s at %i",
-  async (canInspect, width) => {
-    await page.viewport(width, 844);
-    const pending: GuestPaymentDto = {
-      orderNumber: 48,
-      createdAt: "2026-12-01T10:00:00Z",
-      amount: "12.00",
-      refunded: "0.00",
-      state: "initiated",
-      receipt: null,
-    };
-    const payments: GuestPaymentDto[] = [
-      pending,
-      {
-        ...pending,
-        orderNumber: 35,
-        amount: "25.00",
-        refunded: "9.00",
-        state: "partially_refunded",
-        receipt: {
-          saleId: "sale35",
-          invoice: "S/35",
-          issueDay: "2026-12-01",
-          status: "sent",
-          sentAt: "2026-12-01T10:03:00Z",
-        },
-      },
-    ];
-    const { el, find } = await mount(vi.fn().mockResolvedValue({ payments }));
-    el.canInspectInvoices = canInspect;
-    await edit(el, "taxId", "Alex@example.org");
-    el.shadowRoot!.querySelector("wt-input")!
-      .shadowRoot!.querySelector("input")!
-      .dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, composed: true }));
-    await expect.poll(() => el.shadowRoot!.querySelector("wt-data-table")).not.toBeNull();
-    expect(find).toHaveBeenCalledExactlyOnceWith("Alex@example.org");
-    const table = el.shadowRoot!.querySelector("wt-data-table")!;
-    await table.updateComplete;
-    expect(table.getAttribute("aria-label")).toBe("2 online payments");
-    expect(el.shadowRoot!.querySelector("h3:not([role])")?.textContent?.trim()).toBe(
-      "2 online payments",
-    );
-    const rows = table.shadowRoot!.querySelectorAll("tbody tr");
-    expect(rows[0]!.textContent).toContain("Payment pending");
-    if (width === 1440) expect(rows[0]!.textContent).toContain("—");
-    else expect(rows[0]!.querySelector('[part="phone-row"]')).not.toBeNull();
-    expect(rows[1]!.textContent).toContain("Refund €9.00");
-    expect(rows[1]!.textContent).toContain("€25.00");
-    expect(rows[1]!.textContent).toContain("Sent");
-    expect(rows[1]!.textContent!.split("S/35")).toHaveLength(2);
-    expect(
-      Array.from(table.shadowRoot!.querySelectorAll("a.row-activate"), (a) =>
-        a.getAttribute("href"),
-      ),
-    ).toEqual(canInspect ? ["/invoices/from/2026-12-01/to/2026-12-01/invoice/sale35"] : []);
-    expect(el.shadowRoot!.querySelector("[data-test=download]")).toBeNull();
-  },
-);

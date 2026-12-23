@@ -167,7 +167,7 @@ it("tracks edits after a successful document search and discards them", async ()
   form.shadowRoot!.querySelector<HTMLElement>("[data-test=find]")!.click();
   await expect.poll(() => form.shadowRoot!.querySelector("[data-test=count]")).not.toBeNull();
   expect(app.leave.coordinator.isDirty()).toBe(false);
-  await edit(form, "guest@example.org");
+  await edit(form, "AB345");
   expect(app.leave.coordinator.isDirty()).toBe(true);
   await edit(form, "P123");
   expect(app.leave.coordinator.isDirty()).toBe(false);

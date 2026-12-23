@@ -108,15 +108,15 @@ O ficheiro `README.txt` explica o contido de cada ficheiro, quen máis recibe os
 
 Como administrador podes descargar unha copia dos datos doutra persoa, por exemplo se cha pide alguén que xa deixou o traballo. En **Usuarios**, escolle **Calquera estado** en **Estado** se a conta está desactivada. Abre o menú da fila e escolle **Descarga os seus datos**. Recibirás os mesmos ficheiros que recibe a persoa en **Copia dos teus datos**, co `README.txt` no idioma que escolleu ou no do local se non escolleu ningún. Os responsables non ven esta acción. Waitron non garda unha lista destas solicitudes. Anota a solicitude e a resposta nos rexistros do local. Consulta o prazo dun mes para responder e as demais obrigas do local en [Protección de datos](data-protection.md#who-does-what).
 
-## Busca as facturas ou os pagamentos en liña dun cliente {#invoice-customer-data}
+## Busca as facturas dun cliente {#invoice-customer-data}
 
 Cando un cliente pregunte que datos tes del, abre **Pedidos** como administrador e preme **Busca un
-cliente**. Escribe o número de documento ou o enderezo de correo completos e preme **Busca**. Non
+cliente**. Escribe o número de documento completo e preme **Busca**. Non
 importan os espazos nin as maiúsculas. Nun NIF español tamén podes omitir os puntos, os guións e o
 prefixo ES.
 Os responsables non ven esta acción.
 
-**Número de documento.** Dous documentos poden ter o mesmo número. Comproba o tipo de documento, o
+Dous documentos poden ter o mesmo número. Comproba o tipo de documento, o
 país emisor e os nomes das facturas antes de premer **Descarga os seus datos** baixo o grupo
 correcto. O ZIP inclúe todas as facturas completas dese grupo, mesmo as que aparecen ao premer
 **Mostra máis**. Contén un PDF por factura, un ficheiro `invoices.json` e un `README.txt` no idioma
@@ -124,10 +124,7 @@ do local. O ficheiro de datos recolle o nome, o número e o domicilio de cada fa
 documento e o país emisor cando consten e todos os enderezos de correo aos que o servidor a enviou
 ou tentou enviala.
 
-**Correo electrónico.** Usa o enderezo que deu o cliente para recibir o tícket ao pagar en liña. Na
-pantalla ves os pagamentos, as devolucións completadas e o estado do envío do tícket. A busca por
-correo non ofrece unha descarga. Se tes acceso a **Facturas**, podes abrir un tícket ou unha factura
-noutra lapela sen pechar a busca.
+Se tes acceso a **Facturas**, podes abrir unha factura noutra lapela sen pechar a busca.
 
 A busca non inclúe reservas. Co número de documento podes atopar a factura completa do pagamento
 dunha reserva.

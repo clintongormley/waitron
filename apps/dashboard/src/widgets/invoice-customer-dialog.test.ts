@@ -258,15 +258,15 @@ describe.each([
     },
   );
 
-  it("marks a malformed email only once Find is pressed, sends nothing, and clears the mark once fixed", async () => {
+  it("marks an email address only once Find is pressed, sends nothing, and clears the mark once fixed", async () => {
     const { el, find } = await mount(async () => THREE);
-    await type(el, "alex@");
+    await type(el, "alex@example.org");
     expect(taxField(el).error).toBe("");
     expect(await bottomLine(el)).toBeNull();
     expect(findButton(el).disabled).toBe(false);
     expect(findButton(el).variant).toBe("primary");
     await press(el);
-    expect(taxField(el).error).toBe(words["receipts.invalid_email"]);
+    expect(taxField(el).error).toBe(words["invoice_customer.document_number_invalid"]);
     expect(await bottomLine(el)).toBeNull();
     expect(find).not.toHaveBeenCalled();
     await expect.poll(() => taxField(el).shadowRoot!.activeElement?.tagName).toBe("INPUT");
@@ -278,7 +278,7 @@ describe.each([
     expect(findButton(el).disabled).toBe(false);
     expect(findButton(el).variant).toBe("primary");
     await type(el, "alex@");
-    expect(taxField(el).error).toBe(words["receipts.invalid_email"]);
+    expect(taxField(el).error).toBe(words["invoice_customer.document_number_invalid"]);
     expect(findButton(el).disabled).toBe(true);
   });
 
@@ -400,9 +400,9 @@ describe.each([
     expect(el.shadowRoot!.querySelector("wt-data-table")).toBeNull();
   });
 
-  it("shows the server's refusal of the email under the field", async () => {
+  it("shows the server's refusal of the document number under the field", async () => {
     const { el } = await mount(() =>
-      Promise.reject({ code: "management.request_invalid", params: { field: "email" } }),
+      Promise.reject({ code: "management.request_invalid", params: { field: "taxId" } }),
     );
     await type(el, "12345678Z");
     const button = findButton(el);
@@ -410,7 +410,9 @@ describe.each([
     button.shadowRoot!.querySelector("button")!.focus();
     expect(el.shadowRoot!.activeElement).toBe(button);
     await press(el);
-    await expect.poll(() => taxField(el).error).toBe(words["receipts.invalid_email"]);
+    await expect
+      .poll(() => taxField(el).error)
+      .toBe(words["invoice_customer.document_number_invalid"]);
     const field = taxField(el);
     await expect
       .poll(() => field.shadowRoot!.activeElement)
@@ -706,7 +708,7 @@ describe.each([
     const { el } = await mount(async () => THREE);
     await type(el, "alex@");
     await press(el);
-    expect(taxField(el).error).toBe(words["receipts.invalid_email"]);
+    expect(taxField(el).error).toBe(words["invoice_customer.document_number_invalid"]);
     el.open = false;
     await el.updateComplete;
     el.open = true;

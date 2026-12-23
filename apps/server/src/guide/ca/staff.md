@@ -209,15 +209,15 @@ sol·licitud i la teva resposta als registres propis del local.
 Per al termini d’un mes per respondre i les altres obligacions del local, consulta
 [Protecció de dades](data-protection.md#who-does-what).
 
-## Cerca les factures o els pagaments en línia d’un client {#invoice-customer-data}
+## Cerca les factures d’un client {#invoice-customer-data}
 
 Quan un client et pregunti quines dades seves tens, obre **Comandes** com a administrador i prem
-**Cerca un client**. Introdueix el número de document o l’adreça electrònica sencers i prem
+**Cerca un client**. Introdueix el número de document sencer i prem
 **Cerca**. Els espais i les majúscules no hi influeixen. En un NIF espanyol també pots ometre els
 punts, els guionets i el prefix ES.
 Els responsables no veuen aquesta acció.
 
-**Número de document.** Dos documents poden tenir el mateix número. Comprova el tipus de document,
+Dos documents poden tenir el mateix número. Comprova el tipus de document,
 el país emissor i els noms de les factures abans de prémer **Descarrega les seves dades** sota el
 grup correcte. El ZIP inclou totes les factures completes del grup, fins i tot les que apareixen
 quan prems **Mostra més**. Conté un PDF per factura, un fitxer `invoices.json` i un `README.txt`
@@ -225,10 +225,7 @@ en l’idioma del local. El fitxer de dades recull el nom, el número i l’adre
 tipus de document i el país emissor quan consten i totes les adreces electròniques a les quals el
 servidor la va enviar o ho va intentar.
 
-**Correu electrònic.** Fes servir l’adreça que va donar el client per rebre el tiquet en pagar en
-línia. A la pantalla veus els pagaments, els reemborsaments completats i l’estat de l’enviament del
-tiquet. La cerca per correu no ofereix cap descàrrega. Si tens accés a **Factures**, pots obrir un
-tiquet o una factura en una altra pestanya sense tancar la cerca.
+Si tens accés a **Factures**, pots obrir una factura en una altra pestanya sense tancar la cerca.
 
 La cerca no inclou reserves. Amb el número de document pots trobar la factura completa del pagament
 d’una reserva.

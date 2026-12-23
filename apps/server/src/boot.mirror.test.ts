@@ -462,7 +462,7 @@ describe("mirror-mode boot (box.mode = 'mirror')", () => {
           `${base}/management-api/invoice-customers/personal-data${path}`,
           {
             headers: { cookie },
-            ...(!path ? { method: "POST", body: JSON.stringify("guest@example.org") } : {}),
+            ...(!path ? { method: "POST", body: JSON.stringify("12345678Z") } : {}),
           },
         );
         expect(invoiceCustomer.status).toBe(403);

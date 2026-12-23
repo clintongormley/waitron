@@ -506,11 +506,12 @@ describe("foreign identity query", () => {
   it("looks up the whole foreign number without requiring issuer metadata", async () => {
     const response = await lookup(" Ab-09 /xy ");
     expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
     expect(await response.json()).toEqual({ customers: [] });
   });
 });
 
-it("accepts one address after permission without echoing it", async () => {
+it("refuses non-document input after permission without echoing it", async () => {
   const email = "guest@example.org";
   await refused(await lookup("", "", "", { onMirror: () => true }), 403, {
     code: "node.read_only",
@@ -519,6 +520,7 @@ it("accepts one address after permission without echoing it", async () => {
   await refused(await lookup("", ""), 401, sessionRequired);
   await refused(await lookup([email], fixture.people.managerDashboard), 403, notPermitted);
   for (const value of [
+    email,
     " ",
     "guest@",
     email + ", other@example.org",
@@ -528,18 +530,13 @@ it("accepts one address after permission without echoing it", async () => {
   ]) {
     await refused(await lookup(value), 400, {
       code: "management.request_invalid",
-      params: { field: "email" },
+      params: { field: "taxId" },
     });
   }
   await refused(await lookup(email, undefined, "?extra=1"), 400, {
     code: "management.request_invalid",
     params: { field: "query" },
   });
-  expect((await lookup(" Gü est @ex ample.org ")).status).toBe(200);
-  const response = await lookup(" " + email + " ");
-  expect(response.status).toBe(200);
-  expect(response.headers.get("cache-control")).toBe("no-store");
-  expect(await response.json()).toEqual({ payments: [] });
   expect(JSON.stringify(logger.mock.calls)).not.toContain(email);
 });
 
