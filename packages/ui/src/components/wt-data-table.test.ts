@@ -789,8 +789,11 @@ test.each([
     const refusal = refusalBox();
     const panel = root.querySelector("[data-first-read-failed]")!.getBoundingClientRect();
     expect(refusal.height).toBeGreaterThan(0);
+    if (kept === 0) {
+      expect(refusal.top - panel.bottom).toBeCloseTo(8, 0);
+      return;
+    }
     expect(panel.top - refusal.bottom).toBeCloseTo(8, 0);
-    if (kept === 0) return;
     expect(refusal.top).toBeCloseTo(alone.top, 0);
     const rowsTop = root.querySelector("tbody")!.getBoundingClientRect().top;
     expect(refusal.top).toBeGreaterThanOrEqual(rowsTop - 1);
@@ -799,30 +802,47 @@ test.each([
   },
 );
 
-test.each([
-  { shown: "no rows", width: 390 },
-  { shown: "no rows", width: 1280 },
-  { shown: "no search matches", width: 390 },
-  { shown: "no search matches", width: 1280 },
-])(
-  "floats a row refusal over the sentence of a table with $shown at $width px and moves nothing",
+test.each(
+  [390, 1280].flatMap((width) =>
+    ["no rows", "no search matches", "loading", "plain error", "failed read"].map((shown) => ({
+      width,
+      shown,
+    })),
+  ),
+)(
+  "floats a row refusal on a table with $shown at $width px and moves nothing",
   async ({ shown, width }) => {
     await inWindow(width, 844, async () => {
+      const retry = vi.fn();
       const el = await table(
-        shown === "no rows"
-          ? { rows: [] }
-          : {
+        shown === "no search matches"
+          ? {
               columns: [{ ...columns[0]!, searchValue: (row) => row.name }, columns[1]!],
               searchTerm: "missing",
+            }
+          : {
+              rows: [],
+              loading: shown === "loading",
+              errorMessage: shown === "plain error" ? "The list could not load" : "",
+              readError:
+                shown === "failed read"
+                  ? { message: "Users could not be loaded.", retry }
+                  : undefined,
             },
       );
       el.insertAdjacentHTML("afterend", "<p>What follows</p>");
       await document.fonts.ready;
       const root = el.shadowRoot!;
-      const parts = [el, root.querySelector(".empty")!, el.nextElementSibling!];
+      if (shown === "loading")
+        await vi.waitFor(() => expect(root.querySelector(".read-list-shapes")).not.toBeNull());
+      const parts = [
+        el,
+        root.querySelector(".empty, .table-loading, .message.error, [data-first-read-failed]")!,
+        el.nextElementSibling!,
+      ];
       const places = () => parts.map((part) => JSON.stringify(part.getBoundingClientRect()));
       const before = places();
-      const empty = parts[1]!.getBoundingClientRect();
+      const content = parts[1]!.getBoundingClientRect();
       el.insertAdjacentHTML(
         "beforeend",
         `<div slot="row-refusal"><wt-banner variant="floating-dismissible" tone="error"
@@ -840,10 +860,20 @@ test.each([
       const close = banner.shadowRoot!.querySelector("wt-icon-button")!;
       expect(places()).toEqual(before);
       const box = banner.getBoundingClientRect();
-      expect([box.left, box.right, box.top]).toEqual([empty.left, empty.right, empty.top]);
-      expect(box.height).toBeGreaterThan(width === 390 ? empty.height : 40);
+      expect([box.left, box.right, box.top]).toEqual([
+        content.left,
+        content.right,
+        shown === "failed read" || shown === "plain error" ? content.bottom + 8 : content.top,
+      ]);
+      expect(box.height).toBeGreaterThan(
+        width === 390 && shown.startsWith("no ") ? content.height : 40,
+      );
       const at = [box.left + box.width / 2, box.bottom - 4] as const;
       expect(document.elementFromPoint(...at)).toBe(banner);
+      if (shown === "failed read") {
+        await userEvent.click(root.querySelector("[data-first-read-retry]")!);
+        expect(retry).toHaveBeenCalledOnce();
+      }
       banner.addEventListener("wt-close", () => banner.parentElement!.remove());
       await userEvent.click(close);
       await vi.waitFor(() =>

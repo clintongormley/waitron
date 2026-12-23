@@ -120,9 +120,6 @@ export const tableMessageStyles = css`
 
   .table-rows[data-refusal] > [data-first-read-failed]:not(.inline) {
     grid-area: 2 / 1;
-  }
-
-  .table-rows[data-refusal] > [data-first-read-failed] {
     margin-block-start: var(--wt-space-2);
   }
 
