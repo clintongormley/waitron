@@ -11,6 +11,13 @@ modifier.rule_exactly|Choose {n}|Elige {n}|Tria’n {n}|Escolle {n}
 modifier.rule_at_least|Choose at least {n}|Elige al menos {n}|Tria’n almenys {n}|Escolle polo menos {n}
 modifier.rule_between|Choose {min} to {max}|Elige de {min} a {max}|Tria’n de {min} a {max}|Escolle entre {min} e {max}
 menuChanged|The menu has changed|La carta ha cambiado|La carta ha canviat|A carta cambiou
+collectionName|Name|Nombre|Nom|Nome
+receiptEmail|Email, for your receipt|Correo electrónico para el recibo|Correu electrònic per al rebut|Correo electrónico para o recibo
+nameRequired|Name is required.|Falta el nombre.|Falta el nom.|Falta o nome.
+invalidEmail|Invalid email address.|Correo electrónico no válido.|Correu electrònic no vàlid.|Correo electrónico non válido.
+tryAgain|Try again|Reintentar|Torna-ho a provar|Tentar de novo
+waitingForPayment|Waiting for payment|Esperando el pago|Esperant el pagament|Agardando polo pagamento
+payTotal|Pay {price}|Pagar {price}|Paga {price}|Pagar {price}
 chooseTime|Choose a time|Elige una hora|Tria una hora|Escolle unha hora
 collectNow|Now · ready about {time}|Ahora · listo sobre las {time}|Ara · a punt cap a les {time}|Agora · listo sobre as {time}
 collectAt|Collect at {time}|Recogida a las {time}|Recollida a les {time}|Recollida ás {time}

@@ -370,6 +370,7 @@ export class CustomerMenuPage extends LitElement {
   @property({ attribute: false }) appearance?: PreparedMenuAppearance;
 
   orderPass?: string;
+  onCollectionSent?: (state: "submitted" | "unanswered") => void;
   // Null means Now. Undefined means no collection time has been offered.
   collectionAt?: string | null;
   collection?: CollectionAvailability;

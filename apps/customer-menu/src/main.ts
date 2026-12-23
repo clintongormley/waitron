@@ -1,3 +1,6 @@
+import { html, render } from "lit";
+import { formMessage } from "@waitron/ui-core/components/wt-form-actions";
+import { sendCollection } from "./collection-send.js";
 import type { CollectionAvailability } from "./customer-menu-place.js";
 import { type MenuUnavailable, contentLanguageDisplayName, guestMenuWords } from "@waitron/shared";
 import { guestVisit } from "./guest-visit.js";
@@ -49,6 +52,36 @@ function showMenu(doc: Document, main: HTMLElement, snapshot: CustomerMenuSnapsh
   applySnapshot(page, snapshot);
   if (order && menu.ordering && location.pathname.startsWith("/_order/")) {
     page.orderPass = order.pass;
+    if (order.place === "collect" && !order.pass) {
+      const { text, language } = guestMenuWords(menu.language, defaultLanguage);
+      const panel = doc.createElement("section");
+      panel.lang = language;
+      const show = (state: "submitted" | "unanswered" | "sending") => {
+        main.replaceChildren(panel);
+        render(
+          state === "submitted"
+            ? html`<p role="status">${text.waitingForPayment}</p>`
+            : html`${state === "unanswered" ? formMessage(text.checkFailed!) : ""}
+                <wt-button variant="primary" ?loading=${state === "sending"} @click=${retry}
+                  >${text.tryAgain}</wt-button
+                >`,
+          panel,
+        );
+      };
+      const retry = () => {
+        show("sending");
+        void sendCollection().then(
+          () => show("submitted"),
+          () => {
+            if (sessionStorage.getItem("collection-pending")) show("unanswered");
+            else showMenu(doc, main, snapshot);
+          },
+        );
+      };
+      page.onCollectionSent = show;
+      if (sessionStorage.getItem("collection-order-key")) return show("submitted");
+      if (sessionStorage.getItem("collection-pending")) return retry();
+    }
     watchAvailability(page, order);
     const changeLanguage = () => {
       const language = location.hash.slice(1).split("/")[0] || defaultLanguage;
