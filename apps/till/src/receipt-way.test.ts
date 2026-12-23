@@ -1,3 +1,4 @@
+import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 import { cardRefusal } from "./state/bill-payment.js";
 import { deferred } from "../test/clock-app.js";
 import { openTablePay } from "../test/invoice-choice-requests-app.js";
@@ -35,6 +36,7 @@ import "./till-app.js";
 import "./widgets/bill-pay-dialog.js";
 import type { TillBillPayDialog } from "./widgets/bill-pay-dialog.js";
 
+usePressClock();
 beforeEach(async () => {
   setLocale("en");
   await page.viewport(390, 844);
@@ -560,6 +562,7 @@ it("keeps Defer beside Other card machine and disables all four after a wrong ad
   await userEvent.click(segmentedButton(root, ways, "email")!);
   const input = address(root)!.shadowRoot!.querySelector("input")!;
   await userEvent.fill(input, "ana");
+  pastEarlyPress();
   await userEvent.click(defer!);
   const buttons = () => [...bar.querySelectorAll("wt-button")].map((b) => b.disabled);
   await expect.poll(buttons).toEqual([true, true, true, true]);
