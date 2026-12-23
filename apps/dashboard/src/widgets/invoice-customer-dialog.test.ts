@@ -259,15 +259,15 @@ describe.each([
     },
   );
 
-  it("marks an email address only once Find is pressed, sends nothing, and clears the mark once fixed", async () => {
+  it("marks a short search only once Find is pressed, sends nothing, and clears the mark once fixed", async () => {
     const { el, find } = await mount(async () => THREE);
-    await type(el, "alex@example.org");
+    await type(el, " a b ");
     expect(taxField(el).error).toBe("");
     expect(await bottomLine(el)).toBeNull();
     expect(findButton(el).disabled).toBe(false);
     expect(findButton(el).variant).toBe("primary");
     await press(el);
-    expect(taxField(el).error).toBe(words["invoice_customer.document_number_invalid"]);
+    expect(taxField(el).error).toBe(words["invoice_customer.too_short"]);
     expect(taxField(el).error).not.toContain("20");
     expect(await bottomLine(el)).toBeNull();
     expect(find).not.toHaveBeenCalled();
@@ -279,10 +279,38 @@ describe.each([
     expect(await bottomLine(el)).toBeNull();
     expect(findButton(el).disabled).toBe(false);
     expect(findButton(el).variant).toBe("primary");
-    await type(el, "alex@");
-    expect(taxField(el).error).toBe(words["invoice_customer.document_number_invalid"]);
+    await type(el, "a b");
+    expect(taxField(el).error).toBe(words["invoice_customer.too_short"]);
     expect(findButton(el).disabled).toBe(true);
   });
+
+  it("accepts a partial email address and refuses a list", async () => {
+    const { el, find } = await mount(async () => THREE);
+    await type(el, "alex@");
+    await press(el);
+    expect(find).toHaveBeenCalledExactlyOnceWith("alex@");
+    await type(el, "a@example.org b@example.org");
+    await press(el);
+    expect(taxField(el).error).toBe(words["invoice_customer.document_number_invalid"]);
+    expect(find).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["preparing", "failed", "too_many"] as const)(
+    "explains %s and lets staff search again",
+    async (state) => {
+      const { el, find } = await mount(async () => THREE);
+      find.mockResolvedValueOnce({ state });
+      await type(el, "Reed");
+      await press(el);
+      await expect
+        .poll(() => el.shadowRoot!.querySelector('[role="status"]')?.textContent?.trim())
+        .toBe(words[`invoice_customer.search_${state}`]);
+      expect(el.shadowRoot!.querySelector("[data-test=none]")).toBeNull();
+      expect(downloadButton(el)).toBeNull();
+      await press(el);
+      await expect.poll(() => rows(el)).toHaveLength(3);
+    },
+  );
 
   it("sends the typed text once when Find is pressed", async () => {
     const { el, find } = await mount(async () => ({
@@ -315,7 +343,7 @@ describe.each([
     expect(el.shadowRoot!.querySelector("wt-data-table")).toBeNull();
   });
 
-  it("fits each invoice, total, date and customer in the phone row with its link", async () => {
+  it("fits the search label and linked invoice rows on a phone", async () => {
     await page.viewport(390, 844);
     onTestFinished(async () => {
       await page.viewport(1280, 768);
@@ -327,6 +355,14 @@ describe.each([
     await expect
       .poll(() => table.shadowRoot!.querySelectorAll('[part="phone-row"]').length)
       .toBe(3);
+    const label = taxField(el).shadowRoot!.querySelector(".field-label-text")!;
+    const text = document.createRange();
+    text.selectNodeContents(label);
+    expect(text.getBoundingClientRect().width).toBeGreaterThan(0);
+    expect(text.getBoundingClientRect().right).toBeLessThanOrEqual(
+      taxField(el).getBoundingClientRect().right,
+    );
+    expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
     const row = table.shadowRoot!.querySelector("tr[data-row-key]")!;
     expect(row.textContent).toContain(THREE.invoices[0]!.invoice);
     expect(row.textContent).toContain(formatMoney(THREE.invoices[0]!.total, currentLocale()));
@@ -716,15 +752,15 @@ describe.each([
 
   it("forgets the first press when the dialog is closed and reopened", async () => {
     const { el } = await mount(async () => THREE);
-    await type(el, "alex@");
+    await type(el, "a b");
     await press(el);
-    expect(taxField(el).error).toBe(words["invoice_customer.document_number_invalid"]);
+    expect(taxField(el).error).toBe(words["invoice_customer.too_short"]);
     el.open = false;
     await el.updateComplete;
     el.open = true;
     await el.updateComplete;
     expect(taxField(el).value).toBe("");
-    await type(el, "alex@");
+    await type(el, "a b");
     expect(taxField(el).error).toBe("");
     expect(await bottomLine(el)).toBeNull();
     expect(findButton(el).disabled).toBe(false);
