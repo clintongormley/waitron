@@ -737,6 +737,7 @@ function makeStartedServer(
 /** Test seams; production leaves them unset. */
 export interface StartServerSeams {
   guestOrderZoneId?: string;
+  guestOrderVisitor?: { code: string; label: string };
   timings?: Parameters<typeof resolveDutyTimings>[0];
   stream?: Pick<StreamHostDeps, "walLimitBytes" | "spawn" | "store" | "mainCheckIntervalMs">;
   appendOnlyWatch?: { intervalMs?: number };
@@ -4570,7 +4571,13 @@ async function bootServer(
     createPublicMenuView(
       db,
       venueLocale,
-      seams.guestOrderZoneId ? { zoneId: seams.guestOrderZoneId, now } : undefined,
+      seams.guestOrderZoneId
+        ? {
+            zoneId: seams.guestOrderZoneId,
+            now,
+            ...(seams.guestOrderVisitor && { visitor: seams.guestOrderVisitor }),
+          }
+        : undefined,
     );
   const startCustomer = () =>
     customerConfig && customerView && cloudConnection

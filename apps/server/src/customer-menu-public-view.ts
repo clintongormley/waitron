@@ -155,6 +155,7 @@ const VIEW_CHANGES = new Set([
 ]);
 
 interface OrderingArea {
+  visitor?: { code: string; label: string };
   zoneId: string;
   now: () => Date;
 }
@@ -249,17 +250,20 @@ export function createPublicMenuView(db: Database, venueLocale: string, area?: O
     ...(area && {
       ordering: {
         zoneId: area.zoneId,
+        visitor: area.visitor,
         read: async () => (await readAvailability(db, venueLocale, area)).live,
-        async menu(edition: string, language: string) {
+        async menu(edition?: string, language?: string) {
           const { menuId, live } = await readAvailability(db, venueLocale, area);
-          if (!menuId || live.menuVersionId !== edition) return undefined;
+          if (!menuId || !live.menuVersionId || (edition && live.menuVersionId !== edition))
+            return undefined;
+          edition = live.menuVersionId;
           if (ordered?.edition !== edition) {
             const building = revision;
             const { view } = await buildView(db, venueLocale, { menuId, edition });
             if (building !== revision) return undefined;
             ordered = { edition, view };
           }
-          return ordered.view.menus.get("")?.get(language);
+          return ordered.view.menus.get("")?.get(language ?? live.defaultLanguage);
         },
       },
     }),

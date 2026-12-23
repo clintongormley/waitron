@@ -467,7 +467,7 @@ export class CustomerMenuPage extends LitElement {
   }
 
   #syncLocation = (): void => {
-    const path = location.pathname;
+    const path = location.pathname + (this.publicMenuPath?.includes("#") ? location.hash : "");
     const prefix = `${this.publicMenuPath}/dish/`;
     if (path.startsWith(prefix) && this.menu) {
       const dishId = path.slice(prefix.length);
@@ -530,7 +530,7 @@ export class CustomerMenuPage extends LitElement {
 
   #returnToMenu(detail: OpenDetail): void {
     if (this.publicMenuPath && detail.member.kind === "product" && detail.member.dishId) {
-      if (history.state?.customerMenuDish === location.pathname) {
+      if (history.state?.customerMenuDish === this.#dishPath(detail.member)) {
         history.back();
         return;
       }

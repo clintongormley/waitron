@@ -42,6 +42,7 @@ type PublicView = Pick<
 > & {
   ordering?: {
     zoneId: string;
+    visitor?: { code: string; label: string } | undefined;
     read: () => Promise<object>;
     menu?: NonNullable<ReturnType<typeof createPublicMenuView>["ordering"]>["menu"];
   };
@@ -92,6 +93,11 @@ export function createCustomerMenuApp(
   for (const entry of readdirSync(join(root, "assets"), { withFileTypes: true }))
     if (entry.isFile()) assets.set(PREFIX + "assets/" + entry.name, "assets/" + entry.name);
 
+  const renderMenu = (language: string, title: string, tags: string, data: object) =>
+    index
+      .replace('<html lang="en">', () => `<html lang="${language}">`)
+      .replace("<title>Menu</title>", () => `<title>${escapeHtml(title)}</title>${tags}`)
+      .replace(SLOT, () => SLOT + JSON.stringify(data).replaceAll("<", "\\u003c"));
   const app = new Hono();
   const browsing = { active: 0, count: 0, windowUntil: 0 };
   const ordering = { ...browsing };
@@ -109,6 +115,10 @@ export function createCustomerMenuApp(
       method === "GET" && view.ordering?.menu
         ? /^\/_order\/api\/menu\/([a-f0-9-]{36})\/([a-zA-Z0-9-]{2,35})$/.exec(pathname)
         : null;
+    const table =
+      view.ordering?.visitor && pathname === "/_order/t/" + view.ordering.visitor.code
+        ? view.ordering
+        : undefined;
     const asset = assets.get(pathname);
     const photo = pathname.startsWith(CUSTOMER_PHOTOS);
     const fontHash = pathname.slice(CUSTOMER_FONTS.length, -6);
@@ -131,11 +141,12 @@ export function createCustomerMenuApp(
         address !== undefined &&
         isCustomerMenuAddress(address) &&
         (language === undefined || /^[a-z0-9-]+$/i.test(language)));
-    if (!live && !orderMenu && !page && asset === undefined && !photo && !font) return c.notFound();
+    if (!live && !orderMenu && !table && !page && asset === undefined && !photo && !font)
+      return c.notFound();
     const query = url.includes("?");
-    if (query && !page && !live && !orderMenu) return c.notFound();
+    if (query && !page && !table && !live && !orderMenu) return c.notFound();
 
-    const limits = live || orderMenu ? ordering : browsing;
+    const limits = live || orderMenu || table ? ordering : browsing;
     const now = performance.now();
     if (now >= limits.windowUntil) {
       limits.windowUntil = now + 1000;
@@ -159,16 +170,31 @@ export function createCustomerMenuApp(
           "Content-Type": contentType,
           "Cache-Control": cache,
           "X-Content-Type-Options": "nosniff",
+          ...(table && {
+            "Referrer-Policy": "no-referrer",
+            "Content-Security-Policy":
+              "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+          }),
         },
       });
     };
     const send = async () => {
       if (!(await allowed(c.req.raw))) return c.notFound();
       if (!serving()) return c.body(null, 503);
-      if (live || orderMenu) {
+      if (live || orderMenu || table) {
         const origin = c.req.header("Origin");
         if (origin !== undefined && origin !== (await publicOrigin?.()))
           return c.json({ error: { code: "request.foreign", params: {} } }, 403);
+        if (table) {
+          const snapshot = await table.menu?.();
+          if (!snapshot) return c.notFound();
+          const order = { place: table.zoneId, label: table.visitor!.label };
+          return reply(
+            renderMenu(snapshot.menu.language, snapshot.menu.name, "", { ...snapshot, order }),
+            "text/html; charset=UTF-8",
+            "no-store",
+          );
+        }
         if (orderMenu) {
           const snapshot = await view.ordering!.menu!(orderMenu[1]!, orderMenu[2]!);
           return snapshot
@@ -267,13 +293,7 @@ export function createCustomerMenuApp(
         origin && origin + (dish ? pathname : `/${address}/${language}`),
         origin && previewPhoto ? origin + previewPhoto.path : undefined,
       );
-      const html = index
-        .replace('<html lang="en">', () => `<html lang="${language}">`)
-        .replace("<title>Menu</title>", () => `<title>${escapeHtml(title)}</title>${tags}`)
-        .replace(
-          SLOT,
-          () => SLOT + JSON.stringify({ ...snapshot, cloudOrigin }).replaceAll("<", "\\u003c"),
-        );
+      const html = renderMenu(language, title, tags, { ...snapshot, cloudOrigin });
       return reply(html, "text/html; charset=UTF-8", SHORT_CACHE);
     };
 

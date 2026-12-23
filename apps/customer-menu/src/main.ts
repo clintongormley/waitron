@@ -6,6 +6,34 @@ export function mountCustomerMenu(doc: Document): void {
   const data = doc.getElementById("customer-menu-data")?.textContent;
   const main = doc.getElementById("customer-menu");
   if (!data || !main) return;
+  const snapshot = JSON.parse(data) as CustomerMenuSnapshot;
+  const { order, menu } = snapshot;
+  const language = location.hash.slice(1).split("/")[0];
+  if (
+    order &&
+    menu.ordering &&
+    language &&
+    language !== menu.language &&
+    menu.languages.includes(language)
+  ) {
+    const hash = location.hash;
+    void fetch("/_order/api/menu/" + menu.ordering.edition + "/" + encodeURIComponent(language))
+      .then(async (reply) => {
+        if (!reply.ok) return snapshot;
+        return { ...((await reply.json()) as CustomerMenuSnapshot), order };
+      })
+      .catch(() => snapshot)
+      .then((selected) => {
+        if (!main.isConnected) return;
+        if (hash !== location.hash) mountCustomerMenu(doc);
+        else showMenu(doc, main, selected);
+      });
+    return;
+  }
+  showMenu(doc, main, snapshot);
+}
+
+function showMenu(doc: Document, main: HTMLElement, snapshot: CustomerMenuSnapshot) {
   const {
     address,
     order,
@@ -17,7 +45,7 @@ export function mountCustomerMenu(doc: Document): void {
     fontUrls,
     appearance,
     cloudOrigin,
-  } = JSON.parse(data) as CustomerMenuSnapshot;
+  } = snapshot;
   doc.documentElement.lang = menu.language;
   doc.title = menu.name;
   const prepared =
@@ -31,12 +59,22 @@ export function mountCustomerMenu(doc: Document): void {
   const page = doc.createElement("customer-menu-page");
   page.standalone = true;
   const languagePath = (language: string) =>
-    `/${encodeURIComponent(address)}/${encodeURIComponent(language)}`;
+    order
+      ? location.pathname + "#" + encodeURIComponent(language)
+      : `/${encodeURIComponent(address)}/${encodeURIComponent(language)}`;
   page.publicMenuPath = languagePath(menu.language);
   page.cloudOrigin = cloudOrigin;
   page.menu = menu;
   if (order && menu.ordering && location.pathname.startsWith("/_order/")) {
     watchAvailability(page, order);
+    const changeLanguage = () => {
+      const language = location.hash.slice(1).split("/")[0] || defaultLanguage;
+      if (language !== menu.language) mountCustomerMenu(doc);
+    };
+    page.addController({
+      hostConnected: () => window.addEventListener("hashchange", changeLanguage),
+      hostDisconnected: () => window.removeEventListener("hashchange", changeLanguage),
+    });
   }
   page.defaultLanguage = defaultLanguage;
   page.photos = photos;

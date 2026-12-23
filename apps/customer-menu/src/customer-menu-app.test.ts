@@ -646,3 +646,47 @@ it("refreshes the area's sold-out dishes every ten seconds only while visible", 
   await vi.advanceTimersByTimeAsync(10000);
   expect(read).toHaveBeenCalledTimes(8);
 });
+
+it("reopens the ordering dish in the linked language without leaving its table", async () => {
+  const table = "/_order/t/guest";
+  atPath(table + "#es/dish/" + dishId);
+  const published = {
+    ...menu,
+    members: [shareableDish],
+    ordering: { edition: "lunch", maxQuantity: 4 },
+  };
+  const read = vi.spyOn(window, "fetch").mockImplementation(async (url) =>
+    String(url).includes("/api/menu/")
+      ? Response.json({
+          address: "",
+          photos: "none",
+          defaultLanguage: "en",
+          photoUrls: {},
+          menu: {
+            ...published,
+            language: "es",
+            members: [{ ...shareableDish, name: "Daily special" }],
+          },
+        })
+      : Response.json({
+          menuVersionId: "lunch",
+          ordering: { state: "open" },
+          soldOut: { products: [], optionLabels: [] },
+        }),
+  );
+  onTestFinished(() => read.mockRestore());
+  const main = openMenu("none", {}, published, undefined, undefined, {
+    address: "",
+    order: { place: "garden", label: "Garden" },
+  });
+  expect(read.mock.calls[0]?.[0]).toBe("/_order/api/menu/lunch/es");
+  await expect
+    .element(page.getByRole("heading", { name: "Daily special", level: 1 }))
+    .toBeVisible();
+  const english = main.querySelector<HTMLAnchorElement>('a[hreflang="en"]')!;
+  expect(english.getAttribute("href")).toBe(table + "#en/dish/" + dishId);
+  english.click();
+  await expect.element(page.getByRole("heading", { name: "Roast pepper", level: 1 })).toBeVisible();
+  expect(location.pathname).toBe(table);
+  expect(location.hash).toBe("#en/dish/" + dishId);
+});

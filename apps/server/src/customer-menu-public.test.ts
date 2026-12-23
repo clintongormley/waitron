@@ -1016,7 +1016,8 @@ it("reports only the area's live menu and availability without taking the write 
       at,
     );
   });
-  const view = createPublicMenuView(suite.db, "en", { zoneId: zone.id, now: () => at });
+  const visitor = { code: crypto.randomUUID(), label: "Garden" };
+  const view = createPublicMenuView(suite.db, "en", { zoneId: zone.id, now: () => at, visitor });
   onTestFinished(() => view.close());
   const app = createCustomerMenuApp(
     await guestBuild(),
@@ -1047,6 +1048,18 @@ it("reports only the area's live menu and availability without taking the write 
     times: [],
     soldOut: { products: [productId], optionLabels: [] },
   });
+  const table = "/_order/t/" + visitor.code;
+  const entry = await ask(app, table + "?ignored");
+  expect(entry.status).toBe(200);
+  expect(entry.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
+  expect(entry.headers.get("referrer-policy")).toBe("no-referrer");
+  expect(entry.headers.get("cache-control")).toBe("no-store");
+  const html = await entry.text();
+  expect(html).toContain(JSON.stringify({ place: zone.id, label: "Garden" }));
+  expect(html).toContain(body.menuVersionId);
+  expect(html).not.toContain(visitor.code);
+  expect((await app.request(table, { method: "HEAD" })).status).toBe(200);
+  expect((await ask(app, "/_order/t/" + crypto.randomUUID())).status).toBe(404);
   const menuPath = "/_order/api/menu/" + body.menuVersionId;
   for (const language of ["en", "es"]) {
     const page = await ask(app, menuPath + "/" + language + (language === "es" ? "?ignored" : ""));

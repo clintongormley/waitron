@@ -1,3 +1,4 @@
+import { guestOrderHost } from "../scripts/a1751/guest-order-host.js";
 import { installationFixture } from "../test/cloud-installation-fixture.js";
 import { seedModuleSettings } from "../test/module-settings.js";
 import { saveCloudVenueId, stampDeployment, withTransaction } from "@waitron/db";
@@ -17,6 +18,7 @@ import {
   saveCustomerMenuOnlineSettings,
   writeContentLanguages,
 } from "@waitron/menu";
+import { replaceMenuWeek, saveMenuPeriod } from "@waitron/venue-service";
 import * as cloudClient from "./cloud-client.js";
 import type { Hono } from "hono";
 import { expect, it, vi } from "vitest";
@@ -182,6 +184,7 @@ async function expectGuestBoot(
     const venue = await setupVenue(suite.db);
     await seedModuleSettings(suite.db, { "fiscal-none": false });
     await stampDeployment(suite.db, environment);
+    const visitor = { code: crypto.randomUUID(), label: "Garden" };
     const zone = await seedZone(suite.db, { name: "Garden" });
     await withTransaction(suite.db, async (tx) => {
       await saveCloudVenueId(tx, f.venueId);
@@ -190,6 +193,27 @@ async function expectGuestBoot(
       const menu = await createMenu(tx, { name: "Lunch" });
       await addProductToMenu(tx, { menuId: menu.id, productId: venue.coffeeId });
       await publishMenu(tx, menu.id, (await previewMenu(tx, menu.id)).hash, person);
+      if (ordering) {
+        const { id } = await saveMenuPeriod(tx, zone.departmentId, {
+          name: "Lunch",
+          menuId: menu.id,
+          staffMenuIds: [],
+        });
+        const now = new Date();
+        await replaceMenuWeek(
+          tx,
+          zone.departmentId,
+          Array.from({ length: 7 }, (_, weekday) => ({
+            weekday,
+            slots:
+              weekday === (now.getUTCDay() + 3) % 7
+                ? [{ periodId: id, startsAt: "11:00", endsAt: "15:00" }]
+                : [],
+          })),
+          now,
+          1,
+        );
+      }
       await saveCustomerMenuOnlineSettings(tx, menu.id, {
         enabled: true,
         address: "lunch",
@@ -226,7 +250,7 @@ async function expectGuestBoot(
       WAITRON_CUSTOMER_MENU_SOCKET: guestConfigured ? guest : "",
       WAITRON_STAFF_SOCKET: staff,
     };
-    running = await startServer(env, env, ordering ? { guestOrderZoneId: zone.id } : {});
+    running = await startServer(env, env, ordering ? guestOrderHost(zone.id, visitor) : {});
     expect(worker).toBeDefined();
     const onCertificate = worker?.onStaffCertificate;
     if (!guestConfigured) {
@@ -277,6 +301,9 @@ async function expectGuestBoot(
     expect(published.body).toContain(`"cloudOrigin":"${f.options.origin}"`);
     expect(published.body).toContain("Coffee");
     expect(published.body).not.toContain('"ordering":');
+    const table = await read("/_order/t/" + visitor.code);
+    expect(table.status).toBe(ordering ? 200 : 404);
+    if (ordering) expect(table.body).toContain('"label":"Garden"');
     const availability = await read("/_order/api/live/" + zone.id);
     if (ordering) {
       expect(availability.status).toBe(200);
