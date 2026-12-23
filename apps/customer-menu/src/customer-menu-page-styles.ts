@@ -98,6 +98,10 @@ export const customerMenuPageStyles = [
       border-block-end: 1px solid var(--wt-color-border);
       background: var(--wt-color-bg);
     }
+    nav:has(~ .members .dish-photo .add-dish) {
+      margin-inline: calc(-1 * var(--menu-padding));
+      padding-inline: var(--menu-padding);
+    }
     nav a {
       flex: none;
       max-inline-size: 100%;
@@ -178,6 +182,7 @@ export const customerMenuPageStyles = [
       background: var(--wt-color-surface);
     }
     .set-menu:has(.add-dish) {
+      border-color: var(--wt-color-border);
       grid-template-columns: minmax(0, 1fr) auto auto;
     }
     .set-menu .set-price {
@@ -216,9 +221,11 @@ export const customerMenuPageStyles = [
       position: absolute;
       inset-inline-end: 0;
       inset-block-start: 0;
+    }
+    :is(.dish, .set-menu) .add-dish {
       --wt-action-icon-color: var(--wt-color-primary-text);
     }
-    .dish .add-dish::part(button) {
+    :is(.dish, .set-menu) .add-dish::part(button) {
       box-shadow: var(--wt-shadow-1);
       font-size: var(--wt-font-size-lg);
     }

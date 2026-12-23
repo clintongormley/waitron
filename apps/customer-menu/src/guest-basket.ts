@@ -495,8 +495,7 @@ export class GuestBasket {
     return {
       detail,
       setDetail,
-      canChoose: (set: GuestSet, excluded: readonly string[]) =>
-        canChoose(set, excluded) && remainingFor(set) > 0,
+      canChoose,
       control,
       editing: (dish: Dish) =>
         !this.#inOrder && !!dish.menuItemId && dish.menuItemId === this.#editing,

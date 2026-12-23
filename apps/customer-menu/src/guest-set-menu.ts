@@ -1,4 +1,4 @@
-import { decimal, sumDecimals, type GuestMember } from "@waitron/shared";
+import { decimal, formatQuantityName, sumDecimals, type GuestMember } from "@waitron/shared";
 
 export type GuestSet = Extract<GuestMember, { kind: "set_menu" }>;
 type Course = GuestSet["lines"][number];
@@ -51,17 +51,21 @@ export class SetSelection {
   line(menu: GuestSet) {
     if (this.missing()) return;
     const selected: Choice[] = [];
+    const counts = new Map<Choice, number>();
     for (const [lineIndex, picks] of this.picks.entries()) {
       for (const pick of picks) {
         const choice = menu.lines[lineIndex]?.choices.find((item) => samePick(pick, item));
         if (!choice) return;
         selected.push(choice);
+        counts.set(choice, (counts.get(choice) ?? 0) + 1);
       }
     }
     return {
       dish: menu,
       count: 1,
-      description: selected.map((choice) => choice.name).join(", "),
+      description: [...counts]
+        .map(([choice, n]) => (n === 1 ? choice.name : formatQuantityName(String(n), choice.name)))
+        .join(", "),
       amount: sumDecimals([
         decimal(menu.price),
         ...selected.map((choice) => decimal(choice.price)),

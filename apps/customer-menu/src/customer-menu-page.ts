@@ -199,7 +199,7 @@ function detailContent(
                   ${line.choices.map((choice) =>
                     choiceRow(
                       choice.name,
-                      choice.price === "0.00" ? "" : `+ ${money(choice.price)}`,
+                      choice.price === "0.00" ? "" : `+${money(choice.price)}`,
                       choice,
                       words,
                       excluded,

@@ -653,3 +653,24 @@ it("explains the remaining limit after changing variant", async () => {
   await page.getByRole("radio", { name: "Small" }).click();
   expect(button("Maximum 5").query()).toBeTruthy();
 });
+
+it("keeps the photo button behind the section strip when scrolling", async () => {
+  customer.menu = {
+    ...menu,
+    ordering: { edition: "lunch", maxQuantity: 10 },
+    members: [
+      {
+        kind: "section",
+        name: "Lunch",
+        members: [{ ...soup, image: "a".repeat(64) + ".webp" }],
+      },
+    ],
+  };
+  customer.place = "Garden";
+  customer.photoSource = () => "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E";
+  document.body.append(customer);
+  await customer.updateComplete;
+  const bounds = (selector: string) =>
+    customer.shadowRoot!.querySelector(selector)!.getBoundingClientRect();
+  expect(bounds("nav").right).toBeGreaterThanOrEqual(bounds(".dish-photo .add-dish").right);
+});
