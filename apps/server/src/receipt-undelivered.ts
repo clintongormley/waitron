@@ -6,7 +6,11 @@ import { readReceiptEmailDeliveries } from "./invoice-delivery-status.js";
 import { optionalDocument } from "./optional-document.js";
 import { neitherVoidedNorReissued, UNDELIVERED_KEY } from "./owed-receipts.js";
 import { deviceMayPrintReceipts, printerLookup, type PrinterLookup } from "./receipt-print.js";
-import { queueOriginal, saleReceiptLookup } from "./staged-invoice-printer.js";
+import {
+  queueOriginal,
+  saleReceiptLookup,
+  usedSaleInvoiceDelivery,
+} from "./staged-invoice-printer.js";
 import { readSettledTicket } from "./till-sale.js";
 import type { DeviceRequestConfig, OriginConfig } from "./trading-context.js";
 import { printOnDepartmentReceiptPrinter } from "./venue-print.js";
@@ -56,8 +60,9 @@ export async function recordUndeliveredUnlessPrintable(
 
 /**
  * Prints the original of a bill the day's close issued on its department's receipt printer
- * ({@link printOnDepartmentReceiptPrinter}), or records it as not delivered; nothing when a delivery
- * of it is already recorded, even a failed one.
+ * ({@link printOnDepartmentReceiptPrinter}), or records it as not delivered. Nothing when a delivery
+ * of it is already recorded, even a failed one; one staged for email or A4 with none recorded is
+ * recorded as not delivered, never printed.
  */
 export async function deliverDayCloseReceipt(
   tx: Transaction,
@@ -66,13 +71,12 @@ export async function deliverDayCloseReceipt(
   saleId: string,
   personId: string,
 ): Promise<void> {
-  const recorded = await optionalDocument(
-    tx,
-    "recordReceiptUndelivered",
-    saleId,
-    async () => (await deliveryStatuses(tx, saleId)).length > 0,
-  );
-  if (recorded === false)
+  const goesElsewhere = await optionalDocument(tx, "recordReceiptUndelivered", saleId, async () => {
+    if ((await deliveryStatuses(tx, saleId)).length > 0) return true;
+    const staged = await usedSaleInvoiceDelivery(tx, saleId);
+    return staged !== null && staged.used.medium !== "receipt";
+  });
+  if (goesElsewhere === false)
     await printOnDepartmentReceiptPrinter(tx, { backend }, cfg, saleId, personId);
   else await recordReceiptUndelivered(tx, saleId, personId);
 }

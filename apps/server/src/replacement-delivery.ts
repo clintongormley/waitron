@@ -27,10 +27,11 @@ const replacementRequestKey = (saleId: string) => `replacement:${saleId}`;
 /**
  * Where the replacement of receipt `saleId` prints: of the receipt printers it was queued on, a
  * switched-on one first, then one it printed on, then an original's before a copy's, then the
- * newest; when all of those are off or deleted, the issuing device's receipt printer now, else its
- * department's ({@link readSaleDepartmentPrinter}), the only one answered while switched off.
- * `paperOnly` when the receipt printed and no email of it is recorded as sent. Undefined with no
- * such printer.
+ * newest. When all of those are off or deleted: the receipt's department's
+ * ({@link readSaleDepartmentPrinter}) when it is on, else the issuing device's receipt printer now
+ * when that is on, else the department's although off. A receipt queued on no receipt printer has
+ * only the department's, on or off. `paperOnly` when the receipt printed on a receipt printer and no
+ * email of it is recorded as sent. Undefined with no such printer.
  */
 async function replacementPrinter(tx: Transaction, saleId: string) {
   const [job] = await tx
@@ -55,13 +56,21 @@ async function replacementPrinter(tx: Transaction, saleId: string) {
       desc(sql`${printJobs}.rowid`),
     )
     .limit(1);
-  if (job === undefined || job.active) return job;
-  const { deviceId, paperOnly } = job;
-  const own =
-    deviceId === null ? undefined : await resolveReceiptPrinter(tx, deviceOrigin(deviceId));
-  if (own !== undefined) return { printerId: own.id, paperOnly };
+  if (job?.active) return job;
+  const { deviceId = null, paperOnly = false } = job ?? {};
   const department = await readSaleDepartmentPrinter(tx, saleId);
-  return department && { printerId: department.id, paperOnly };
+  const [departmentOn] = await tx
+    .select({ id: printers.id })
+    .from(printers)
+    .where(
+      and(isReceiptPrinter(), eq(printers.active, true), eq(printers.id, department?.id ?? "")),
+    );
+  const own =
+    departmentOn === undefined && deviceId !== null
+      ? await resolveReceiptPrinter(tx, deviceOrigin(deviceId))
+      : undefined;
+  const printer = own ?? department;
+  return printer && { printerId: printer.id, paperOnly };
 }
 
 /** The way the replacement of full invoice `saleId` goes: the one {@link readWayOf} reads. */

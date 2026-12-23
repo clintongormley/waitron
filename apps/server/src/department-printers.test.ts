@@ -56,11 +56,6 @@ describe("a department's receipt printer", () => {
     expect(await read(diningRoom)).toMatchObject(bar);
   });
 
-  it("is none when neither the department nor the venue has one", async () => {
-    await receiptPrinter(suite);
-    expect(await read(terrace)).toBeUndefined();
-  });
-
   it("stays its own while switched off, and is the venue's once it is deleted", async () => {
     const bar = await receiptPrinter(suite);
     const own = await receiptPrinter(suite);

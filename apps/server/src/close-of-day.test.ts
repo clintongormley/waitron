@@ -503,6 +503,39 @@ describe("issueBillAtClose", () => {
       expect(fiscalRecordCount(venue, party.tabId)).toBe(1);
       expect(await alertsOf(venue, sale!.id)).toEqual(["failed"]);
     });
+
+    it.each(["a4", "email"] as const)(
+      "lists, and never prints, a full invoice staged for %s that cannot be queued",
+      async (medium) => {
+        await useDepartmentPrinters(venue);
+        const pagePrinterId = randomUUID();
+        await inTx(venue, (tx) =>
+          insertA4Printer(tx, { id: pagePrinterId, name: "Office", host: pagePrinterId }),
+        );
+        const party = await seatedWith(venue, "Red wine bottle");
+        await chooseFullInvoice(party.tabId);
+        const way =
+          medium === "a4" ? { medium, pagePrinterId } : { medium, recipient: "ana@example.com" };
+        await inTx(venue, (tx) =>
+          tx
+            .update(workingOrders)
+            .set({ invoiceDelivery: { ...way, personId: venue.operatorId } })
+            .where(eq(workingOrders.id, party.tabId)),
+        );
+        venue.db.run(sql`create trigger no_staged_delivery before insert on invoice_deliveries
+          when new.medium <> 'receipt' begin select raise(abort, 'injected fault'); end`);
+        try {
+          expect(await close(party.tabId)).toMatchObject({ kind: "issued" });
+        } finally {
+          venue.db.run(sql`drop trigger no_staged_delivery`);
+        }
+
+        const [sale] = await salesOf(party.tabId);
+        expect(fiscalRecordCount(venue, party.tabId)).toBe(1);
+        expect(await receiptsOf(sale!.id)).toEqual([]);
+        expect(await alertsOf(venue, sale!.id)).toEqual(["failed"]);
+      },
+    );
   });
 
   it("a part-paid bill's ticket is for the whole bill, the paid part kept against it", async () => {

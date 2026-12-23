@@ -684,6 +684,27 @@ describe("the printer a receipt's replacement prints on", () => {
     expect(await wentOut(answer)).toEqual(printedOn(printsOn));
   });
 
+  it.each([
+    ["its department's before the issuing till's", true],
+    ["the issuing till's while its department's is switched off", false],
+  ])("is %s, once the receipt's own is switched off", async (_which, departmentOn) => {
+    const { printsOn, switched } = await useDepartmentPrinters(venue);
+    await switched(departmentOn);
+    const saleId = await receipt();
+    const x = await newPrinter();
+    await printJob(saleId, x, "done");
+    await switchPrinter(x, false);
+    expect(await replace(saleId)).toEqual(printedOn(departmentOn ? printsOn : await tillPrinter()));
+  });
+
+  it("is its department's for a receipt with no print job, unless it can be emailed", async () => {
+    const { printsOn } = await useDepartmentPrinters(venue);
+    expect(await replace(await receipt())).toEqual(printedOn(printsOn));
+    const saleId = await receipt();
+    await waitingEmail(saleId);
+    expect(await replace(saleId)).toEqual(emailed);
+  });
+
   it("is never an office printer", async () => {
     const saleId = await receipt();
     await inTx(venue, (tx) => enqueueA4PrintJob(tx, officeId, saleId, new Date().toISOString()));

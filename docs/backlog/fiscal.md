@@ -1755,6 +1755,10 @@ _2026-12-16 (A2011 part 3l): the replacement of a receipt or full invoice that w
 by itself. One whose receipt was printed and also emailed is only emailed, or printed if the box
 cannot email it (watcher, 2026-12-16; the owner's rule of 11 December is "either print it or email it").
 A full invoice's goes the way its newest corrective went, if it has one._
+_2026-12-23 (A2011): a receipt's replacement whose receipt printers are all off or deleted prints on
+its department's receipt printer when that is on, else the issuing till's when that is on, else waits
+at the department's. One whose receipt never went to a receipt printer is emailed where it can be,
+else prints on the department's._
 
 ### A1425 part 1: after a takeover (owner, 2026-11-08)
 
