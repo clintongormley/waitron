@@ -19,7 +19,7 @@ const en = {
   "table_codes.replaces": "New codes replace the printed ones.",
   "table_codes.no_address": "The public address is not ready.",
   "table_codes.no_tables": "There are no tables in this area.",
-  "table_codes.ordering_active": "Guests can order from their phones in this area.",
+  "table_codes.ordering_active": "Guests can order from their phones in this zone.",
   "table_codes.empty": "No seating areas.",
   "table_codes.order": "Order from your phone",
   "table_codes.make": "Make new codes…",

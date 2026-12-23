@@ -3,6 +3,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
 import {
   baseStyles,
+  fieldFeedbackStyles,
   FormFeedback,
   draftScopeFor,
   focusFirstInvalid,
@@ -59,6 +60,7 @@ export function zoneIsEditable(
 export class ZoneEditDialog extends LitElement {
   static override styles = [
     baseStyles,
+    fieldFeedbackStyles,
     formFooterStyles,
     css`
       .form {
@@ -395,7 +397,7 @@ export class ZoneEditDialog extends LitElement {
                     }}
                   ></wt-switch>
                   <p class="hint" aria-hidden="true">${payFirstHint}</p>
-                  ${errors.tablePayFirst ? html`<p data-field-error="tablePayFirst">${errors.tablePayFirst}</p>` : nothing}
+                  ${errors.tablePayFirst ? html`<p class="error" data-field-error="tablePayFirst">${errors.tablePayFirst}</p>` : nothing}
                 </div>`
               : nothing
           }
