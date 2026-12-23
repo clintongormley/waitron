@@ -45,6 +45,7 @@ function showMenu(doc: Document, main: HTMLElement, snapshot: CustomerMenuSnapsh
   page.cloudOrigin = cloudOrigin;
   applySnapshot(page, snapshot);
   if (order && menu.ordering && location.pathname.startsWith("/_order/")) {
+    page.orderPass = order.pass;
     watchAvailability(page, order);
     const changeLanguage = () => {
       const language = location.hash.slice(1).split("/")[0] || defaultLanguage;

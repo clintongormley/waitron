@@ -53,7 +53,7 @@ function openMenu(
     cloudOrigin,
     defaultLanguage = "en",
   }: {
-    order?: { place: string; label: string };
+    order?: { place: string; label: string; pass?: string };
     address?: string;
     cloudOrigin?: string;
     defaultLanguage?: string;
@@ -768,4 +768,46 @@ it("shows a slow availability reply while the next press is still waiting", asyn
   expect(read.mock.calls[1]?.[1]?.cache).toBe("no-store");
   pending[1]!(reply([]));
   await expect.element(page.getByRole("button", { name: "Add Roast pepper" })).toBeVisible();
+});
+
+it("checks only on request, shows the box price and clears it on editing", async () => {
+  atPath("/_order/t/check");
+  const key = JSON.stringify(["guest-basket", location.pathname, "lunch"]);
+  onTestFinished(() => {
+    sessionStorage.removeItem(key);
+    vi.restoreAllMocks();
+  });
+  const lines = [{ key: "0", price: "7.00" }];
+  const differences = [{ key: null, what: "price", now: "7.00" }];
+  const ordering = { state: "open" };
+  const soldOut = { products: [], optionLabels: [] };
+  const live = { menuVersionId: "lunch", ordering, soldOut };
+  const quote = { lines, differences, total: "7.00" };
+  const read = vi
+    .spyOn(window, "fetch")
+    .mockImplementation(async (url) => Response.json(url === "/_order/api/check" ? quote : live));
+  const dish = { ...shareableDish, counted: true, productId: "pepper", menuItemId: "roast" };
+  const limits = { edition: "lunch", maxQuantity: 4 };
+  const order = { place: "garden", label: "Garden", pass: "visitor" };
+  const publishedMenu = { ...menu, members: [dish], ordering: limits };
+  openMenu("none", {}, publishedMenu, undefined, undefined, { order });
+  await page.getByRole("button", { name: "Add Roast pepper" }).click();
+  await page.getByRole("button", { name: /View order/ }).click();
+  expect(read.mock.calls.some(([url]) => url === "/_order/api/check")).toBe(false);
+  const check = page.getByRole("button", { name: "Check order" });
+  expect(check.query()).toBeTruthy();
+  await check.click();
+  const [, request] = read.mock.calls.find(([url]) => url === "/_order/api/check")!;
+  expect(request?.method).toBe("POST");
+  expect(new Headers(request?.headers).get("Authorization")).toBe("Bearer visitor");
+  const pick = { menuItemId: "roast", variantId: null, options: [], extras: [] };
+  expect(JSON.parse(String(request?.body))).toEqual({
+    menuVersionId: "lunch",
+    expectedTotal: "6.50",
+    dishes: [{ kind: "dish", key: "0", quantity: 1, ...pick }],
+  });
+  await expect.element(page.getByRole("alert")).toHaveTextContent("€7.00");
+  await page.getByRole("button", { name: "Roast pepper (1)" }).click();
+  await page.getByRole("button", { name: "Increase Roast pepper" }).click();
+  expect(page.getByRole("alert").query()).toBeNull();
 });

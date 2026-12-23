@@ -527,6 +527,17 @@ export const customerMenuPageStyles = [
       flex-basis: 100%;
       margin-block-start: var(--wt-space-1);
     }
+    .order-warning {
+      grid-column: 1 / -1;
+      display: flex;
+      gap: var(--wt-space-2);
+      color: var(--wt-color-danger);
+    }
+    .order-warning svg {
+      flex: none;
+      inline-size: var(--wt-space-5);
+      block-size: var(--wt-space-5);
+    }
     .order-line[data-sold-out] strong {
       font-weight: normal;
     }

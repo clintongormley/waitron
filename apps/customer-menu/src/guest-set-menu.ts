@@ -79,15 +79,28 @@ export class SetSelection {
 
   line(menu: GuestSet) {
     if (this.missing()) return;
+    const selections = [];
     const amounts = [decimal(menu.price)];
     const counts = new Map<string, { name: string; count: number }>();
     for (const [lineIndex, picks] of this.picks.entries()) {
       for (const pick of picks) {
         const choice = menu.lines[lineIndex]?.choices.find((item) => samePick(pick, item));
         if (!choice) return;
-        const { names, amounts: extras, missing } = evaluate(choice.modifiers ?? [], pick.answers);
+        const {
+          names,
+          amounts: additions,
+          missing,
+          options,
+          extras,
+        } = evaluate(choice.modifiers ?? [], pick.answers);
         if (missing) return;
-        amounts.push(decimal(choice.price), ...extras);
+        selections.push({
+          menuItemId: pick.menuItemId,
+          variantId: pick.variantId ?? null,
+          options,
+          extras,
+        });
+        amounts.push(decimal(choice.price), ...additions);
         const key = JSON.stringify([choice.menuItemId, choice.variantId, names]);
         const entry = counts.get(key);
         if (entry) entry.count++;
@@ -99,6 +112,7 @@ export class SetSelection {
       }
     }
     return {
+      selection: { kind: "set_menu", setMenuId: menu.setMenuId, picks: selections },
       dish: menu,
       count: 1,
       description: [...counts.values()]

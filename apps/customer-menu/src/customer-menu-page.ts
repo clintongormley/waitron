@@ -368,6 +368,7 @@ export class CustomerMenuPage extends LitElement {
   @property({ attribute: false }) defaultLanguage = "en";
   @property({ attribute: false }) appearance?: PreparedMenuAppearance;
 
+  orderPass?: string;
   @property({ attribute: false }) place?: string;
   @property({ attribute: false }) area?: string;
   @property({ attribute: false }) orderState: "pending" | "open" | "closed" = "open";
@@ -744,6 +745,7 @@ export class CustomerMenuPage extends LitElement {
       menu,
       words,
       this.orderState !== "open",
+      this.orderPass,
     );
     const basket = this.orderState === "open" ? order : undefined;
     const hasQuery = this.query.trim() !== "";
