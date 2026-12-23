@@ -32,6 +32,13 @@ export class ClosedOrder {
     return !!this.#choice && this.#choice.scope !== this.#scope();
   }
 
+  get confirmation() {
+    const zoneId = this.table ? this.host.tableZoneId() : this.host.counterServiceZoneId();
+    return zoneId && this.#choice && !this.expired
+      ? { closedOrder: { zoneId, occurrenceKey: this.#choice.key } }
+      : {};
+  }
+
   #scope() {
     const h = this.host;
     return JSON.stringify(

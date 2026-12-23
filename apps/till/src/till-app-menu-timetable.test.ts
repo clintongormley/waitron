@@ -939,7 +939,7 @@ describe("period service at the counter", () => {
     ]);
   });
 
-  it("opens only the chosen service on a phone until this Counter basket is cleared", async () => {
+  it.each(["clear", "park"])("ends the phone exception on %s", async (end) => {
     await resizeTestWindow(390);
     const closed = {
       ...BAR_OFFERS,
@@ -973,7 +973,20 @@ describe("period service at the counter", () => {
     add(el, BREAKFAST);
     await flush(el);
     expect(screen.store.lines.map((line) => line.product.productId)).toEqual(["Toast"]);
-    screen.store.clear();
+    if (end === "park") {
+      api.parkOrder.mockRejectedValueOnce({ code: "service_zone.closed" });
+      emit(screen, "place-order");
+      await flush(el);
+      expect(api.parkOrder.mock.calls[0]?.[0]).toMatchObject({
+        closedOrder: { zoneId: "zone-barra", occurrenceKey: "today" },
+      });
+      await park(el);
+      const request = api.parkOrder.mock.calls[1]?.[0];
+      expect(request).toMatchObject({
+        closedOrder: { zoneId: "zone-barra", occurrenceKey: "today" },
+      });
+      expect(request).not.toHaveProperty("closedZoneId");
+    } else screen.store.clear();
     await flush(el);
     expect(screen.menus.some((m) => m.orderable)).toBe(false);
     add(el, BREAKFAST);

@@ -1,3 +1,4 @@
+import type { AllergyPatch } from "@waitron/module";
 import type { TillDocumentDelivery } from "./till-document-delivery.js";
 import type { LateSend } from "../api/drafts-api.js";
 import type { SaleLine } from "../api/order-types.js";
@@ -45,9 +46,12 @@ export function parkBasket(
   label?: string,
   lateSend?: LateSend,
   closedZoneId?: string,
+  allergy?: AllergyPatch,
+  api = options.api(),
 ) {
   const id = options.store.id;
-  return options.overLimit.park(options.api(), {
+  return options.overLimit.park(api, {
+    ...(allergy && { allergy }),
     id,
     lines,
     label,
@@ -55,6 +59,7 @@ export function parkBasket(
     ...(options.store.kitchenNote === null ? {} : { kitchenNote: options.store.kitchenNote }),
     ...(lateSend === undefined ? {} : { lateSend }),
     ...(closedZoneId === undefined ? {} : { closedZoneId }),
+    ...options.menuOffers.closedCounter.confirmation,
     ...options.customItemApproval(),
   });
 }

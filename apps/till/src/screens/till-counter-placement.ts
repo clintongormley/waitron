@@ -283,17 +283,14 @@ export class TillCounterPlacement {
     const id = store.id;
     const basketLines = [...store.lines];
     const lines = counterSaleLines(store);
-    const parked = await options.overLimit.park(options.api(), {
-      id,
+    const parked = await parking.parkBasket(
+      options,
       lines,
-      label: store.label,
-      dining: store.dining,
-      ...(store.kitchenNote === null ? {} : { kitchenNote: store.kitchenNote }),
-      ...(allergy && { allergy }),
-      ...(lateSend === undefined ? {} : { lateSend }),
-      ...(closedZoneId === undefined ? {} : { closedZoneId }),
-      ...options.customItemApproval(),
-    });
+      store.label,
+      lateSend,
+      closedZoneId,
+      allergy,
+    );
     if (options.hasLeftCounterOrder(id, session) || basketVisit !== store.loadGeneration)
       return false;
     if (
@@ -645,19 +642,15 @@ export class TillCounterPlacement {
             return;
           }
         } else {
-          const parked = await options.overLimit.park(api, {
-            id,
+          const parked = await parking.parkBasket(
+            options,
             lines,
             label,
-            dining: options.store.dining,
-            ...(allergy && { allergy }),
-            ...(options.store.kitchenNote === null
-              ? {}
-              : { kitchenNote: options.store.kitchenNote }),
-            ...(lateSend === undefined ? {} : { lateSend }),
-            ...(closedZoneId === undefined ? {} : { closedZoneId }),
-            ...options.customItemApproval(),
-          });
+            lateSend,
+            closedZoneId,
+            allergy,
+            api,
+          );
           if (!current()) return;
           options.setSavedCounterFlow(parked?.serviceMode);
           if (parked.behind) {

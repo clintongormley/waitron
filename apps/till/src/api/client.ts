@@ -572,6 +572,7 @@ export class TillApi extends FindBillApi {
     kitchenNote?: string | null;
     lateSend?: LateSend;
     closedZoneId?: string;
+    closedOrder?: import("@waitron/module").ClosedZoneConfirmation["closedOrder"];
     customItemApproval?: CustomItemApproval;
     /** The customer an order over the simplified-invoice limit is opened with, as the
      * invoice-choice save takes a full invoice. */
