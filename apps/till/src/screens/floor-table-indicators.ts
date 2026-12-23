@@ -50,6 +50,7 @@ export const PULSE_OF: Partial<Record<MapKind, FloorPulse>> = {
 /** The token's own Forgotten mark already says a forgotten wait. */
 function tableChips(table: TableState, now: number) {
   const chips = signalChips(table.signals, {
+    guestCount: table.party?.guestCount,
     forgottenShown: lateBand(table) === "forgotten",
     now,
   });

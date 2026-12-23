@@ -304,6 +304,8 @@ export const basqueFloor = {
   "seat.or_walk_in": "edo erreserbarik gabe",
   "seat.question": "Zenbat mahaikide?",
   "seat.title": "Eseri mahai honetan: {table}",
+  "signal.calling": "Deika",
+  "signal.sat_down": "Eseri dira",
   "signal.bill_requested": "Kontua eskatuta",
   "signal.ready_at": "{station}: {n} prest",
   "signal.ready_at_one": "{station}: 1 prest",
