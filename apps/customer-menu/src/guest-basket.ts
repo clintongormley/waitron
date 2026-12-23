@@ -1,6 +1,6 @@
 import { findSet, SetSelection, type GuestSet } from "./guest-set-menu.js";
 import { courseLabel } from "./customer-menu-dish.js";
-import { choiceCaution, excludesExtras } from "./customer-menu-filters.js";
+import { choiceCaution, extraCaution } from "./customer-menu-filters.js";
 import { defaults, pickKey, evaluate, type Picks, type Group } from "./guest-modifiers.js";
 import {
   findGuestDish,
@@ -251,7 +251,7 @@ export class GuestBasket {
     const available = (item: SetChoice, excluded: readonly string[]) =>
       !soldOut(item) &&
       !choiceCaution(item, excluded) &&
-      !excludesExtras({ modifiers: item.modifiers ?? [] }, excluded);
+      !extraCaution({ modifiers: item.modifiers ?? [] }, excluded);
     const canChoose = (set: GuestSet, excluded: readonly string[]) =>
       !!set.setMenuId &&
       set.lines.every((line) => line.choices.some((item) => available(item, excluded)));

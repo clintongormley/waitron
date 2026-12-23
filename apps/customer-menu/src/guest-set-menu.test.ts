@@ -390,6 +390,9 @@ it.each([true, false])(
     await excludeFish();
     await button("Add Lunch").click();
     expect((radio("Salad").element() as HTMLInputElement).disabled).toBe(true);
+    expect(radio("Salad").element().closest("li")!.textContent).toContain(
+      "Contains a selected allergen",
+    );
   },
 );
 

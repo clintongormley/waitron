@@ -32,7 +32,12 @@ import type { PreparedMenuAppearance } from "./customer-menu-snapshot.js";
 import { allergenLabels, courseLabel, dishPrice, unitRate } from "./customer-menu-dish.js";
 import { customerMenuPageStyles } from "./customer-menu-page-styles.js";
 import { customElement, property, state } from "lit/decorators.js";
-import { choiceCaution, filterCustomerMenu, hasCautionedChoice } from "./customer-menu-filters.js";
+import {
+  choiceCaution,
+  extraCaution,
+  filterCustomerMenu,
+  hasCautionedChoice,
+} from "./customer-menu-filters.js";
 
 registerIcons(NUTRITION_ICONS);
 
@@ -128,10 +133,11 @@ function choiceRow(
   showAllergenIcons = false,
   control?: TemplateResult,
   soldOut = false,
+  extraWarning?: ReturnType<typeof extraCaution>,
 ) {
   const { allergens, diets } = declarationLabels(value, words);
   const labels = (showAllergenIcons ? diets : [...allergens, ...diets]).map(({ label }) => label);
-  const caution = choiceCaution(value, excluded);
+  const caution = choiceCaution(value, excluded) ?? extraWarning;
   const caption = html`<span>
     ${name}
     ${
@@ -274,6 +280,7 @@ function detailContent(
                         true,
                         setChoices?.possible ? setChoices.control(index, choice) : undefined,
                         setChoices?.soldOut(choice),
+                        extraCaution({ modifiers: choice.modifiers ?? [] }, excluded),
                       )}${
                         choice.modifiers?.length && setChoices?.possible
                           ? setChoices.answers(index, choice).map(
