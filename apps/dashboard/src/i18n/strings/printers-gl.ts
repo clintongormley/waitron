@@ -343,8 +343,6 @@ export const galicianPrinters = {
   "printers.agent_last_heard_from": "Último contacto",
   "printers.agent_unavailable": "Este axente de impresión xa non está dispoñible.",
   "printers.agent_host": "Nome de rede",
-  "demo_printer.explanation":
-    "Aquí aparecen os tíckets impresos, os tíckets das estacións de preparación e as aperturas do caixón.",
   "demo_printer.refresh": "Actualiza as impresións",
   "demo_printer.empty": "Aínda non se imprimiu nada.",
   "demo_printer.load_failed": "Non se puideron cargar as impresións.",

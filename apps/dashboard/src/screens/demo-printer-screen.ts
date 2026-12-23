@@ -109,7 +109,6 @@ export class DemoPrinterScreen extends LitElement {
   override render() {
     return html`
       <h1>${t("demo_printer.title")}</h1>
-      <p>${t("demo_printer.explanation")}</p>
       <wt-button variant="secondary" @click=${() => void this.#load()}
         >${t("demo_printer.refresh")}</wt-button
       >

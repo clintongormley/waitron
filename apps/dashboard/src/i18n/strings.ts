@@ -1780,7 +1780,6 @@ export const en = {
   "nav.servers": "Servers",
   "nav.email_inbox": "Email inbox",
   "demo_printer.title": "Demo printer",
-  "demo_printer.explanation": "Printed receipts, station tickets and drawer openings appear here.",
   "demo_printer.refresh": "Refresh printed jobs",
   "demo_printer.empty": "Nothing has printed yet.",
   "demo_printer.load_failed": "Printed jobs could not be loaded.",
@@ -4981,14 +4980,12 @@ export const en = {
   "appearance.shows_tills": "Tills and handhelds",
   "appearance.shows_stations": "Station screens",
   "appearance.shows_print": "Receipts and invoices: the logo",
-  "appearance.screen_choice": "Each screen chooses Light, Dark or Device itself.",
   "appearance.customer_menus": "Customer menus have their own style.",
   "appearance.customer_menu_steps": "Open a menu on {menus}, go to Customer menu and choose Style.",
   "appearance.editing_in_use":
     "Theme in use: {name}. Saving changes every screen and updates the logo on the next receipt unless the department uses its own.",
   "appearance.editing_not_in_use": "Not in use. Saving changes no screen until you use it.",
   "appearance.preview": "Preview",
-  "appearance.preview_hint": "Every screen shows one of these, by its own Light or dark setting.",
   "appearance.preview_light": "Light screens",
   "appearance.preview_dark": "Dark screens",
   "appearance.use_waitron": "Use Waitron's look",
@@ -7171,8 +7168,6 @@ export const es: Record<StringKey, string> = {
   "nav.servers": "Servidores",
   "nav.email_inbox": "Bandeja de correo",
   "demo_printer.title": "Impresora de demostración",
-  "demo_printer.explanation":
-    "Aquí aparecen los recibos, comandas de estación y aperturas del cajón.",
   "demo_printer.refresh": "Actualizar trabajos impresos",
   "demo_printer.empty": "Todavía no se ha impreso nada.",
   "demo_printer.load_failed": "No se pudieron cargar los trabajos impresos.",
@@ -10464,7 +10459,6 @@ export const es: Record<StringKey, string> = {
   "appearance.shows_tills": "Cajas y terminales de camarero",
   "appearance.shows_stations": "Pantallas de estación",
   "appearance.shows_print": "Tickets y facturas: el logotipo",
-  "appearance.screen_choice": "Cada pantalla elige Claro, Oscuro o Dispositivo.",
   "appearance.customer_menus": "Las cartas para clientes tienen su propio estilo.",
   "appearance.customer_menu_steps":
     "Abre una carta en {menus}, entra en Carta para clientes y elige Estilo.",
@@ -10473,8 +10467,6 @@ export const es: Record<StringKey, string> = {
   "appearance.editing_not_in_use":
     "No está en uso. Al guardar no cambia ninguna pantalla hasta que lo uses.",
   "appearance.preview": "Vista previa",
-  "appearance.preview_hint":
-    "Cada pantalla muestra una de estas dos versiones según su ajuste de tema claro u oscuro.",
   "appearance.preview_light": "Pantallas claras",
   "appearance.preview_dark": "Pantallas oscuras",
   "appearance.use_waitron": "Usar el aspecto de Waitron",

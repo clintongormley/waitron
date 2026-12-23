@@ -56,11 +56,11 @@ const logoOf = (el: Preview, mode: "light" | "dark") =>
   strip(el, mode).querySelector<HTMLElementTagNameMap["wt-venue-logo"]>("wt-venue-logo")!;
 const boxOf = (logo: HTMLElement) => logo.shadowRoot!.querySelector<HTMLElement>(".box")!;
 
-it("explains why the preview has light and dark versions", async () => {
+it("puts the mode picker directly after the preview heading", async () => {
   setLocale("en-GB");
   const { el } = await mountWithLogo(null);
-  expect(el.shadowRoot!.querySelector(".hint")?.textContent).toBe(
-    "Every screen shows one of these, by its own Light or dark setting.",
+  expect(el.shadowRoot!.querySelector("h3 + wt-segmented-control")?.getAttribute("name")).toBe(
+    "previewMode",
   );
 });
 

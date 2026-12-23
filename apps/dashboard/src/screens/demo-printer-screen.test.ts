@@ -82,6 +82,9 @@ it("shows printed paper and a separate drawer opening, newest first", async () =
     expect(el.shadowRoot!.querySelectorAll("[data-test=printed-job]")).toHaveLength(2),
   );
   const entries = [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-test=printed-job]")];
+  expect(el.shadowRoot!.querySelector("h1 + wt-button")?.textContent?.trim()).toBe(
+    t("demo_printer.refresh"),
+  );
   expect(entries[0]?.textContent).toContain("drawer opened");
   expect(entries[1]?.querySelector(".paper")?.textContent).toContain("Kitchen ticket");
   host.style.width = "1000px";

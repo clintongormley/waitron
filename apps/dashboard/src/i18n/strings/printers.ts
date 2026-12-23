@@ -498,8 +498,6 @@ export const catalanPrinters = {
   "printers.pickup_roles": "Quan algú la reculli, fes-la servir per a",
   "printers.pickup_none": "Cap",
   "printers.holder": "La porta",
-  "demo_printer.explanation":
-    "Aquí es mostren els tiquets impresos, les comandes d’estació i les obertures del calaix de caixa.",
   "demo_printer.refresh": "Actualitza les impressions",
   "demo_printer.empty": "Encara no s’ha imprès res.",
   "demo_printer.load_failed": "No s’han pogut carregar les impressions.",
@@ -709,8 +707,6 @@ export const valencianPrinters = {
   "printers.filter_paper_all": "Qualsevol grandària de paper",
   "printers.pickup_both": "Tiquets i justificants de pagament",
   "printers.pickup_roles": "Quan algú la reculla, usa-la per a",
-  "demo_printer.explanation":
-    "Ací es mostren els tiquets impresos, les comandes d’estació i les obertures del calaix de caixa.",
   "demo_printer.empty": "Encara no s’ha imprés res.",
   "equipment_profiles.reader_unavailable":
     "Els pagaments amb targeta estan desactivats en este perfil",

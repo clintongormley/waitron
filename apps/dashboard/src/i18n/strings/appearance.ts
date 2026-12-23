@@ -83,8 +83,6 @@ export const catalanAppearance = {
   "appearance.shows_tills": "Punts de venda i dispositius de mà",
   "appearance.shows_stations": "Pantalles d’estació",
   "appearance.shows_print": "Rebuts i factures: el logotip",
-  "appearance.screen_choice":
-    "Cada pantalla fa servir la seva pròpia opció: Clar, Fosc o Dispositiu.",
   "appearance.customer_menus": "Les cartes per als clients tenen el seu propi estil.",
   "appearance.customer_menu_steps":
     "Obre una carta a {menus}, ves a Carta per al client i tria Estil.",
@@ -93,8 +91,6 @@ export const catalanAppearance = {
   "appearance.editing_not_in_use":
     "El tema no està en ús. Els canvis s’apliquen a les pantalles quan l’actives.",
   "appearance.preview": "Previsualització",
-  "appearance.preview_hint":
-    "Cada pantalla mostra la versió clara o fosca segons la seva configuració.",
   "appearance.preview_light": "Pantalles clares",
   "appearance.preview_dark": "Pantalles fosques",
   "appearance.use_waitron": "Fes servir el disseny de Waitron",
@@ -312,9 +308,6 @@ export const valencianAppearance = {
   "appearance.text_fix": "Usa {size} px",
   "appearance.text_fix_at": "Usa {size} px ({drawn} px en {step})",
   "appearance.preview_product": "Orxata amb fartons",
-  "appearance.screen_choice": "Cada pantalla usa la seua pròpia opció: Clar, Fosc o Dispositiu.",
-  "appearance.preview_hint":
-    "Cada pantalla mostra la versió clara o fosca segons la seua configuració.",
   "appearance.use_waitron": "Usa el disseny de Waitron",
   "appearance.brand_warning_light": "Els botons d’este color es veuen poc a les pantalles clares.",
   "appearance.brand_warning_dark": "Els botons d’este color es veuen poc a les pantalles fosques.",

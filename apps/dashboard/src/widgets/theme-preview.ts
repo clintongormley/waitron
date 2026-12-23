@@ -36,10 +36,8 @@ export class ThemePreview extends LitElement {
       h4 {
         margin: 0;
       }
-      .hint {
-        margin: var(--wt-space-1) 0 var(--wt-space-3);
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
+      h3 {
+        margin-block-end: var(--wt-space-3);
       }
       .picker {
         display: var(--wt-theme-preview-picker, none);
@@ -386,7 +384,6 @@ export class ThemePreview extends LitElement {
   override render() {
     const chosen = this.mode ?? (this.#scheme.dark ? "dark" : "light");
     return html`<h3>${t("appearance.preview")}</h3>
-      <p class="hint">${t("appearance.preview_hint")}</p>
       <wt-segmented-control
         class="picker"
         name="previewMode"
