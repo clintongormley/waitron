@@ -623,13 +623,19 @@ everything appears and goes at once.
 - **Don't** add a small grey sentence that explains a choice, a figure or a button: the choice is
   its name and its amount, the figure its heading and its number. One may stay only where a person
   would do something wrong without it, and the change that adds it says which mistake it prevents.
-  Status lines ("Started · fired 14 min ago"), errors and warnings are not explanations and stay,
-  and so does a sentence this file describes for a named screen, until its entry changes.
+  Status lines ("Started · fired 14 min ago"), errors and warnings are not explanations and stay.
+  A sentence this file quotes for a named screen is not exempt: it stays only if it prevents a
+  mistake. On the Dashboard and in setup, a line that only describes a page, a choice or a button
+  goes, and one that says what will happen, or what is needed first, stays.
+  - **Which lines go and which stay:** `~/waitron-campaign-p/receipts/a2317/grey-sentences.md`, line
+    by line for the till and by kind for the Dashboard and setup. A2317 removes them, and A2294
+    those in Finish table.
   - **Owner decisions, 23 Dec 2026:** Sales & takings, 11:40, "Delete the sentences like 'Cash from
     the drawer used to refund....because of it' and 'Cash and Card include...it is refunded'", then
     "Delete all, land it (Recommended)" (#6898); Finish table, 14:03, "Remove all of the grey reason
-    sentences", which A2294 builds. Making it one rule for every screen is the watcher's, 14:03; the
-    Cancel window keeps the lines under its answers (the watcher, 14:06).
+    sentences"; the till, the Cancel window included, 14:38, "Remove 17, keep 17 (Recommended)"; the
+    Dashboard and setup, 14:39, "Yes, keep the accountant's (Recommended)", the lines under the
+    accountant's download in Sales & takings that say which dates the file covers.
 
 ## Formats
 
@@ -2301,6 +2307,18 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   (Owner, 9 Dec: "there should be no distinction between a counter and a table bill", cohesive Pay
   review point 7; the watcher cleared the three entries and Paid, 14 Dec 03:32 and 04:13; A2031,
   #6000.)
+  Pay's Hardware sheet opens by itself only when this device has no ready card reader and either has
+  readers to choose from or has a reason to show for the reader it lost. Printers alone never open
+  it; the button at Pay's top right does. On a wide till, a bill's Pay does not open it by itself. A
+  choice closed without picking stays closed after Cash or Other card machine. On a phone, and at
+  every width when paying a bill already presented, Charge with no ready reader is Unavailable
+  (Buttons): a tap sends nothing and the red line says "This device shows no card reader ready. No
+  card was charged." On a wide till's bill Pay, Charge keeps its full colour and a tap opens the
+  sheet with that sentence under Card reader. Where an earlier card on the bill has no answer, the
+  second sentence is "The first payment may have gone through.": in a phone's bill Pay whichever
+  device sent that card, and in a wide till's bill Pay or on a bill already presented when this
+  device sent it. (Opening with no reader: owner, 19 Oct 2026, A796. Printers alone, and the reason
+  on Charge: A2308, #6938; not an owner decision.)
 - **Demo card reader (demo and preparation boxes):** `mockups/2026-12-11-demo-card-reader/`, shown
   where the real reader's screen would be, with Approve, Decline and No answer. Approved 11 Dec: the real
   reader's Cancel payment link in place of the drawing's Back.
