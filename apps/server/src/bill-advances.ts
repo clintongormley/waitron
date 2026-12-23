@@ -254,7 +254,7 @@ export interface AdvancePaymentMoney {
  * (a bill with none is absent from `credits`), and by the bill payment that paid each. A bill's
  * advances are those whose payment is on it: a reopen moves the payment, not the advance's row. */
 export interface BillAdvances {
-  credits: Map<string, AdvanceCredit[]>;
+  credits: Map<string, (AdvanceCredit & { booking?: true })[]>;
   payments: Map<string, AdvancePaymentMoney>;
 }
 
@@ -266,7 +266,7 @@ export async function readBillAdvances(
   tx: Transaction,
   workingOrderIds: readonly string[],
 ): Promise<BillAdvances> {
-  const credits = new Map<string, AdvanceCredit[]>();
+  const credits: BillAdvances["credits"] = new Map();
   const payments = new Map<string, AdvancePaymentMoney>();
   if (workingOrderIds.length === 0) return { credits, payments };
   const advances = await tx
@@ -350,6 +350,7 @@ export async function readBillAdvances(
     const invoiceNumber = formatInvoiceNumber(paper.code, paper.number);
     const list = credits.get(advance.workingOrderId) ?? [];
     list.push({
+      ...(advance.method === "booking_advance" ? { booking: true as const } : {}),
       saleId: advance.saleId,
       invoiceNumber,
       issuedAt: paper.issuedAt,
@@ -425,7 +426,10 @@ export async function refuseBelowAdvances(
           ),
         ),
       );
-    let available = remaining;
+    const booked = sumDecimals(credits.filter((c) => c.booking).map((c) => c.gross));
+    let available = subtractDecimal(remaining, booked);
+    if (compareDecimal(available, ZERO) < 0)
+      throw new AppError("advance.exceeds_bill", { mealTotal: remaining, advances: booked });
     for (const request of waiting) {
       const credit = credits.find((c) => c.saleId === request.saleId)!;
       available = subtractDecimal(

@@ -448,7 +448,7 @@ describe("the money on a reopened bill", () => {
     });
     ok(await refund(billId, cashId, "5.00", { overpaid: true }));
     expect(await statusOf(venue(), billId)).toBe("settled");
-    expect.soft(await balanceOf(billId)).toMatchObject({ overpaid: "0.00" });
+    expect.soft(await balanceOf(billId)).toMatchObject({ outstanding: "0.00", overpaid: "0.00" });
     expect(
       await refundAsManager({ ...venue(), cookie: venue().cookie2 }, billId, cashId, "4.00", {
         overpaid: true,

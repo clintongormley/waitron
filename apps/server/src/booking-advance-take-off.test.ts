@@ -1,3 +1,4 @@
+import { cancelItemHttp, cancelReasonId } from "./testing/cancel-line.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -283,6 +284,21 @@ describe("Take off a booking's payment", () => {
       json: { code: "bill.reopened", params: { workingOrderId: billId } },
     });
     expect(written()).toEqual(before);
+  });
+
+  it("keeps a reopened €1,015 meal above its €1,000 booking payment", async () => {
+    const { billId, advanceSaleId } = await bookedParty("Set dinner", "29");
+    expect((await takeOff(billId, advanceSaleId)).status).toBe(200);
+    expect((await pay(billId, "cash", "15.00")).status).toBe(200);
+    expect((await reopenInPlace(venue, billId)).status).toBe(200);
+    const refused = await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, 1, "1", {
+      reasonId: await inTx(venue, cancelReasonId),
+      approver: { personId: venue.adminId, pin: "1234" },
+    });
+    expect(refused).toMatchObject({
+      status: 409,
+      json: { code: "advance.exceeds_bill", params: { mealTotal: "980.00", advances: "1000.00" } },
+    });
   });
 
   it("a meal below the payment is refused advance.exceeds_bill and writes nothing", async () => {
