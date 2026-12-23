@@ -66,6 +66,8 @@ export type SettlementDocument = {
   items?: PaidItems;
   /** Set when the document is not the basket's order, so closing it leaves the basket. */
   keepsBasket?: true;
+  /** Why the box could neither print nor email the correction a refund filed. */
+  undelivered?: StringKey;
   /** Set when the document follows a payment from Find a bill's window. */
   found?: true;
 };

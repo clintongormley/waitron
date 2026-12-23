@@ -4,7 +4,11 @@ import { repeat } from "lit/directives/repeat.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { bottomMessage, formMessage, formMessageStyles, type WtDialog } from "@waitron/ui";
 import { failedReadPanel } from "./first-read-notice.js";
-import { deliveryWords, deliversAsFullInvoice } from "../screens/ticket-delivery.js";
+import {
+  deliveryWords,
+  deliversAsFullInvoice,
+  originalEmailEnded,
+} from "../screens/ticket-delivery.js";
 import { TillTicketView } from "../screens/till-ticket-view.js";
 import { clockTime, currentLocale, earlierCardDeclined, fill, t } from "../i18n/t.js";
 import { formatMoney } from "@waitron/shared";
@@ -25,7 +29,8 @@ import {
   followEarlierCards,
   type EarlierCards,
 } from "../state/pending-card-watch.js";
-import { pendingCheck } from "./payment-taken.js";
+import { emailedToText, pendingCheck } from "./payment-taken.js";
+import type { StringKey } from "../i18n/strings.js";
 import { moneyPlus } from "../state/bill-payment.js";
 import { billPayBalance } from "./bill-payments-list.js";
 
@@ -244,6 +249,9 @@ export class TillSettlementDocumentDialog extends TillTicketView {
   @property({ attribute: false }) paymentSlip?: PaymentSlipAction;
 
   @property({ attribute: false }) cashChange: string | null = null;
+
+  @property({ attribute: false }) undelivered?: StringKey;
+  @property({ attribute: false }) emailedTo?: string;
 
   @property({ attribute: false }) paid: PaidPayment | null = null;
   @property({ attribute: false }) panelInset?: number;
@@ -757,6 +765,40 @@ export class TillSettlementDocumentDialog extends TillTicketView {
     `;
   }
 
+  #undeliveredCorrection(reason: StringKey, done: TemplateResult) {
+    const emailed = this.emailedTo !== undefined && !originalEmailEnded(this.deliveries);
+    return html`<wt-dialog
+      ${trackDialog()}
+      open
+      form-width
+      .heading=${t("settlement.document")}
+      @wt-close=${(event: Event) => {
+        event.stopPropagation();
+        this.#close();
+      }}
+    >
+      ${
+        emailed
+          ? html`<p role="status" data-emailed-to>${emailedToText(this.emailedTo!)}</p>`
+          : html`<p data-undelivered>${t(reason)}</p>
+              ${this.canPrintReceipt ? this.renderDelivery() : nothing}
+              ${
+                this.canPrintReceipt && this.deliveriesReadFailed
+                  ? html`<wt-button
+                      variant="secondary"
+                      data-test="refresh-receipt"
+                      ?disabled=${this.originalReceiptBusy}
+                      @click=${() => this.dispatchEvent(new CustomEvent("refresh-receipt", { bubbles: true, composed: true }))}
+                      >${t("find_page.retry")}</wt-button
+                    >`
+                  : nothing
+              }`
+      }
+      ${renderOpenInvoiceEmailDialog(this, this.emailAction() !== null)}
+      <wt-form-actions slot="footer" .error=${this.actionError}>${done}</wt-form-actions>
+    </wt-dialog>`;
+  }
+
   override render() {
     if (this.paid !== null) return this.#paid(this.paid);
     const done = html`<wt-button
@@ -766,6 +808,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       @click=${() => this.#close({ done: true })}
       >${t("settlement.done")}</wt-button
     >`;
+    if (this.undelivered !== undefined) return this.#undeliveredCorrection(this.undelivered, done);
     return html`<wt-dialog
       ${trackDialog()}
       open
