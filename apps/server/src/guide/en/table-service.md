@@ -281,12 +281,12 @@ instead** in **Pay**. If the order is over the simplified-invoice limit, you see
 choose **Pay** or **Send**, or when you try to leave the order. Choose **Full invoice** there,
 enter the customer details and try again. Paying the order in full issues the invoice.
 
-Under **Send the invoice**, choose **Print it** or **Email it**; when email isn't offered, only
-**Printer** shows. **Printer** lists your device's A4 printers, then its receipt printers, by
-name. For a new full invoice, it starts on your device's invoice printer if it has one, else its
-receipt printer; choose another to print the invoice elsewhere. **Email it** asks for the customer's
-email. If another till or phone takes the payment, a printed invoice comes out where that device
-prints invoices, as its **Pay** screen shows; choose **Change** there to pick another printer.
+When you pay the whole bill, save the customer details first. In **Pay**, if email is available,
+choose **Print invoice** or **Email invoice**. For email, check the address before taking payment.
+To change the printer, open **Reader and printer** and choose **Invoice printer**.
+
+If you enter the customer details from the order menu, choose how to send the invoice under
+**Send the invoice**. The printer list shows A4 printers first, then receipt printers.
 
 An A4 printer or an email sends the original by itself once the invoice is issued. With a receipt
 printer, the invoice prints when you choose **Print the bill**; otherwise it prints when you

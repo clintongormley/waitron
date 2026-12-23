@@ -319,14 +319,12 @@ completa** en **Cobra**. Se o pedido supera o límite da factura simplificada, v
 escoller **Cobra** ou **Envía** ou ao tentar saír do pedido. Escolle alí **Factura completa**,
 introduce os datos do cliente e téntao de novo. A factura emítese ao cobrar todo o pedido.
 
-En **Envía a factura**, escolle **Imprime a factura** ou **Envía por correo**. Se non podes enviala
-por correo, só verás **Impresora**. En **Impresora** aparecen por nome primeiro as impresoras A4
-do dispositivo e despois as de tíckets. Para unha factura completa nova aparece seleccionada a
-impresora de facturas do dispositivo ou, se non ten, a de tíckets. Podes escoller outra.
-Se escolles **Envía por correo**, terás que introducir o enderezo electrónico do cliente.
+Para cobrar a conta completa, garda primeiro os datos do cliente. En **Cobra**, se podes enviar a
+factura por correo, escolle **Imprime factura** ou **Envía por correo**. Comproba o enderezo antes
+de cobrar. Para cambiar de impresora, abre **Lector e impresora** e escolle **Impresora de facturas**.
 
-Se cobras noutro punto de venda ou nun móbil, a factura en papel sae pola impresora de facturas
-dese dispositivo. Verás cal é en **Cobra**. Escolle alí **Cambia** para usar outra impresora.
+Se introduces os datos desde o menú do pedido, escolle como enviar a factura en **Envía a factura**.
+Primeiro aparecen as impresoras A4 e despois as de tíckets.
 
 En canto se emite a factura, o orixinal imprímese en A4 ou envíase por correo automaticamente.
 Cunha impresora de tíckets, a factura imprímese ao escoller **Imprime a conta** ou, se non o fas,

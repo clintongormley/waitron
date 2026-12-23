@@ -341,6 +341,9 @@ export const catalanPay = {
   "give_back.portion_count": "{count} de {total}",
   "guest_bill.skip": "Omet ›",
   "payment.email_receipt": "Envia per correu",
+  "payment.print_invoice": "Imprimeix factura",
+  "payment.email_invoice": "Envia per correu",
+  "payment.invoice_address": "Correu per a la factura",
   "payment.receipt_address": "Correu per al tiquet",
   "payment.receipt_no_way": "El tiquet no es pot imprimir ni enviar per correu electrònic.",
   "invoice.choose_receipt": "Fes un tiquet",
@@ -529,6 +532,7 @@ export const catalanPay = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianPay = {
+  "payment.print_invoice": "Imprimix factura",
   "paid.receipt_active": "Este tiquet ja està pendent d’entrega.",
   "paid.receipt_unavailable": "Este servidor no pot enviar el tiquet per correu.",
   "bill_pay.card_in_progress_ask":

@@ -147,7 +147,7 @@ that bundle's heading in the area's file: take a bundle as one pull request.
   [Detail](backlog/fiscal.md#checks-after-a-correction-or-a-move-to-the-counter)
 
 - **A2011: every receipt or invoice Waitron issues is printed or emailed** (fiscal, the owner lands
-  it). Not yet true on every path. Trace every issuing path and close each gap. Left open by A2011
+  it). Whole-bill Pay offers full invoice delivery. Split payments and separate receipts remain open. Left open by A2011
   parts 1, 2, 3a, 3b, 3f, 3l and 3m. Check delivery after **Back** during a card payment at a table,
   and after **Check again** at the Counter with and without **Back**.
   Cover a late receipt request that fails again on the next sign-in.

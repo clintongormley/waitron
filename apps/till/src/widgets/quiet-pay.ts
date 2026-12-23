@@ -44,6 +44,9 @@ const quietPanelStyles = css`
   .receipt-unavailable {
     margin-block-start: var(--wt-space-4);
   }
+  .receipt-way.invoice-way {
+    margin-block-start: var(--wt-space-2);
+  }
   .receipt-way {
     display: grid;
     gap: var(--wt-space-2);

@@ -23,7 +23,7 @@ their full text.
 
 ## A2011: every receipt or invoice Waitron issues is printed or emailed
 
-Whole-bill Pay offers receipt email before payment on a device without a printer. Full invoice delivery on Pay, split payments, individual receipts and Defer outside Pay remain open.
+Whole-bill Pay offers receipt email before payment on a device without a printer. For a whole bill, staff choose how to send the full invoice on Pay. Split payments, individual receipts and Defer outside Pay remain open.
 
 The owner lands this fiscal change. Not yet true on every path. A receipt's correction, cancellation
 receipt or credit that a till cannot print (it may not print receipts, has no receipt printer, or the

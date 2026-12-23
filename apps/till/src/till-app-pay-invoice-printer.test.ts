@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { WtCombobox } from "@waitron/ui";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
-import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
+import { userEvent } from "vitest/browser";
+import { backFromCash, cashScreen } from "../test/cash-pay.js";
+import { cleanupWidgets, mountWidget, segmentedButton } from "./widgets/test-helpers.js";
 import type { TillApp } from "./till-app.js";
 import "./till-app.js";
 import { setLocale, t } from "./i18n/t.js";
@@ -26,12 +28,7 @@ import {
   till,
 } from "../test/bill-pay-app.js";
 import { equipmentItem, roleOf } from "../test/pay-equipment-fixtures.js";
-import {
-  fill,
-  openPayInvoice,
-  payInvoiceLine,
-  useFullInvoice,
-} from "../test/invoice-choice-requests-app.js";
+import { payInvoiceLine } from "../test/invoice-choice-requests-app.js";
 import { FakeNdefReader, installNfc, PRINTER_ID } from "../test/equipment-nfc.js";
 
 const OFFICE = equipmentItem("pp-office", "Office", { kind: "a4" });
@@ -294,21 +291,27 @@ describe("till-app: Pay's Invoice printer row", () => {
 
   it("only picks a tapped sticker up once Pay's invoice was switched to email", async () => {
     const { el, api } = await openPayWithPortable();
-    const form = await openPayInvoice(el);
-    await fill(form, { delivery: "email" });
-    await fill(form, { email: "guest@example.com" });
+    await pressDone(el);
+    const pay = dialog(el)!;
+    const root = pay.shadowRoot!;
+    await userEvent.click(segmentedButton(root, 'wt-segmented-control[name="delivery"]', "email")!);
+    const address = () =>
+      root.querySelector('wt-input[name="email"]')?.shadowRoot?.querySelector("input");
+    await userEvent.fill(address()!, "guest@example.com");
     vi.mocked(api.getPartyBills).mockResolvedValue([
       savedOn({ medium: "email", recipient: "guest@example.com" }),
     ]);
-    await useFullInvoice(el, form);
+    const cash = root.querySelector<HTMLElement & { disabled: boolean }>("[data-quiet-pay-cash]")!;
+    await vi.waitFor(() => expect(cash.disabled).toBe(false));
+    await userEvent.click(cash);
+    await vi.waitFor(() => expect(cashScreen(pay)).not.toBeNull());
+    await backFromCash(pay);
     expect(
       vi.mocked(api.setOrderInvoiceChoice).mock.calls.map(([, body]) => body.delivery),
     ).toEqual([{ medium: "email", recipient: "guest@example.com" }]);
-    await vi.waitFor(() =>
-      expect(
-        text(payInvoiceLine(el)!.shadowRoot!.querySelector("[data-pay-invoice-delivery]")),
-      ).toContain("guest@example.com"),
-    );
+    await vi.waitFor(() => expect(address()?.value).toBe("guest@example.com"));
+    await openDeviceSheet(el);
+    expect(row(el, "invoicePrinterId")).toBeNull();
     vi.mocked(api.setOrderInvoiceChoice).mockClear();
     await tapPortable(el);
 

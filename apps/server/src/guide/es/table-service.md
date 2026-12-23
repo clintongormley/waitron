@@ -277,13 +277,12 @@ lugar** en **Cobrar**. Si el pedido supera el límite de factura simplificada, v
 **Cobrar** o **Enviar** o al intentar salir del pedido. Elige **Factura completa** en el aviso,
 introduce los datos del cliente y vuelve a intentarlo. Al cobrar todo el pedido se emite la factura.
 
-En **Enviar la factura**, elige **Imprimirla** o **Enviarla por correo**; si no se ofrece el
-correo, solo aparece **Impresora**. **Impresora** muestra por su nombre las impresoras A4 de tu
-dispositivo y después sus impresoras de tickets. Para una factura completa nueva, empieza en la
-impresora de facturas de tu dispositivo si tiene una, o si no en su impresora de tickets; elige
-otra para imprimir la factura en otro sitio. **Enviarla por correo** pide el correo electrónico del cliente. Si
-otra caja o teléfono cobra, una factura impresa sale donde ese dispositivo imprime las facturas,
-como indica su pantalla **Cobrar**; elige **Cambiar** allí para elegir otra impresora.
+Para cobrar toda la cuenta, guarda primero los datos del cliente. En **Cobrar**, si puedes enviar
+la factura por correo, elige **Imprimir factura** o **Enviar por correo**. Comprueba la dirección
+antes de cobrar. Para cambiar de impresora, abre **Lector e impresora** y elige **Impresora de facturas**.
+
+Si introduces los datos desde el menú del pedido, elige cómo enviar la factura en **Enviar la factura**.
+Primero aparecen las impresoras A4 y después las de tickets.
 
 Una impresora A4 o un correo envía el original por sí solo al emitirse la factura. Con una impresora
 de tickets, la factura se imprime al elegir **Imprimir la cuenta**; si no, se imprime al cerrar

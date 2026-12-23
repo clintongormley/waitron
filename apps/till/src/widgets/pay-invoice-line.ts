@@ -1,4 +1,4 @@
-import { LitElement, css, html, nothing } from "lit";
+import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
@@ -36,6 +36,7 @@ export function renderPayInvoiceLine(
   invoice: PayInvoice | null,
   receiptLanguage: string | null,
   readOnly = false,
+  choice: TemplateResult | typeof nothing = nothing,
 ) {
   if (receiptLanguage === null && !(readOnly ? invoice !== null : offered)) return nothing;
   return html`<till-pay-invoice-line
@@ -45,7 +46,9 @@ export function renderPayInvoiceLine(
     .readOnly=${readOnly}
     .invoice=${invoice}
     .receiptLanguage=${receiptLanguage}
-  ></till-pay-invoice-line>`;
+    .choosing=${choice !== nothing}
+    >${choice}</till-pay-invoice-line
+  >`;
 }
 
 /**
@@ -146,6 +149,7 @@ export class TillPayInvoiceLine extends LitElement {
   ];
 
   @property({ attribute: false }) invoice: PayInvoice | null = null;
+  @property({ type: Boolean }) choosing = false;
   @property({ type: Boolean }) invoiceOffered = true;
   @property({ type: Boolean }) readOnly = false;
   /** The language the receipt or invoice prints in; null hides its choice. */
@@ -203,7 +207,7 @@ export class TillPayInvoiceLine extends LitElement {
           <p class="text" data-pay-invoice-text>
             <b>${t("invoice.full")}</b> ·
             ${invoice.name}${
-              invoice.delivery === null
+              invoice.delivery === null || (this.choosing && invoice.delivery.by === "email")
                 ? nothing
                 : html`<br /><span data-pay-invoice-delivery
                       >${deliveryText(invoice.delivery)}</span
@@ -224,6 +228,7 @@ export class TillPayInvoiceLine extends LitElement {
         </div>
         ${this.#language("invoice.pay_invoice_language")}
       </div>
+      <slot></slot>
       ${
         invoice.receiptAllowed && !this.readOnly
           ? html`<wt-button
