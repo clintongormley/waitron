@@ -1399,7 +1399,7 @@ it("recovers a captured customer payment once after refused issuance and queues 
 });
 
 async function scheduledPayment(lastOrdersAt: Date) {
-  const { id, recipient } = await customerOrder(true);
+  const { id, recipient } = await customerOrder("captured");
   await inTx(venue, (tx) =>
     saveCollection(
       tx,
