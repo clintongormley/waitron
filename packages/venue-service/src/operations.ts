@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { effectiveOrderStart, type OrderStart } from "./zone-order-start.js";
-import { assertNoCounterTables } from "./counter-zone-tables.js";
+import { activeServiceZones, applyCounterService } from "./operations-service-zones.js";
 import { rangeSpanInDay } from "./service-day.js";
 import { stopInstant } from "./last-orders.js";
 import { readServiceDayPlan, serviceDayOf } from "./day-resolver.js";
@@ -109,27 +109,22 @@ export function wireTime(value: string): string {
   return value.slice(0, 5);
 }
 
+export async function tableOrderingAreas(tx: Transaction) {
+  return (await activeServiceZones(tx))
+    .filter((row) => effectiveOrderStart(row.zoneOrderStart, row.departmentOrderStart) === "table")
+    .map(({ id, name, tablePayFirst, tableOrdering }) => ({
+      id,
+      name,
+      tablePayFirst,
+      mode: tableOrdering,
+    }));
+}
+
 export async function listServiceZones(
   tx: Transaction,
   options: { withActiveFlag?: boolean } = {},
 ) {
-  const rows = await tx
-    .select({
-      id: floorZones.id,
-      name: floorZones.name,
-      departmentId: departments.id,
-      departmentName: departments.name,
-      zoneOrderStart: floorZones.orderStart,
-      departmentOrderStart: departments.orderStart,
-      zonePaidWhen: floorZones.paidWhen,
-      departmentPaidWhen: departments.paidWhen,
-      tablePayFirst: floorZones.tablePayFirst,
-      active: floorZones.active,
-    })
-    .from(floorZones)
-    .innerJoin(departments, eq(departments.id, floorZones.departmentId))
-    .where(and(eq(floorZones.active, true), eq(departments.active, true)))
-    .orderBy(floorZones.displayOrder, floorZones.name, floorZones.id);
+  const rows = await activeServiceZones(tx);
   return rows.map(
     ({
       zoneOrderStart,
@@ -138,7 +133,10 @@ export async function listServiceZones(
       departmentPaidWhen,
       tablePayFirst,
       active,
-      ...row
+      id,
+      name,
+      departmentId,
+      departmentName,
     }) => {
       const paidWhen = zonePaidWhen ?? departmentPaidWhen ?? "prepay";
       const serviceMode: ServiceMode =
@@ -146,7 +144,10 @@ export async function listServiceZones(
           ? "table_tab"
           : paidWhen;
       return {
-        ...row,
+        id,
+        name,
+        departmentId,
+        departmentName,
         ...(options.withActiveFlag ? { active } : {}),
         serviceMode,
         ...(serviceMode === "table_tab" && tablePayFirst ? { tablePayFirst } : {}),
@@ -244,7 +245,7 @@ export async function updateDepartment(
       })
       .where(eq(departments.id, departmentId));
   if (input.orderStart === "counter")
-    await assertNoCounterTables(tx, eq(floorZones.departmentId, departmentId), "orderStart");
+    await applyCounterService(tx, eq(floorZones.departmentId, departmentId), "orderStart");
 }
 
 export type VenueReadinessIssue =
@@ -396,7 +397,7 @@ export async function configureZone(
     })
     .where(and(eq(floorZones.id, input.zoneId), eq(floorZones.active, true)));
   if (zone.departmentId !== input.departmentId || input.orderStart !== undefined)
-    await assertNoCounterTables(
+    await applyCounterService(
       tx,
       eq(floorZones.id, input.zoneId),
       input.orderStart === undefined ? "departmentId" : "orderStart",
@@ -702,7 +703,7 @@ export async function setZoneSalePolicyOverride<K extends keyof ZonePolicyField>
     .set({ [field]: value })
     .where(and(eq(floorZones.id, zoneId), eq(floorZones.active, true)));
   if (field === "orderStart" && value !== "table")
-    await assertNoCounterTables(tx, eq(floorZones.id, zoneId), "orderStart");
+    await applyCounterService(tx, eq(floorZones.id, zoneId), "orderStart");
 }
 
 export interface DepartmentEditInput
@@ -800,7 +801,11 @@ export async function saveZoneServiceSettings(
       ),
     )
     .returning({ id: floorZones.id });
-  if (!saved) throw new AppError("management.request_invalid", { field: "tablePayFirst" });
+  if (!saved)
+    throw new AppError("management.request_invalid", {
+      field: "tablePayFirst",
+      reason: "tableOrdering",
+    });
 }
 
 async function assertNoTablesWaitingForPayment(tx: Transaction, zoneId: string): Promise<void> {

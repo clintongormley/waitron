@@ -3131,6 +3131,10 @@ async function bootServer(
       venueLocale,
       credentialKeyRing: ring,
       tableRemovals,
+      tableCodeCloud: cloudConnection && {
+        isPrimary: cloudPrimary,
+        status: cloudConnection.customerMenuStatus,
+      },
       accountMailMode,
       assertAccountMailPrimary,
     },

@@ -1,12 +1,13 @@
 import { fixturePasswordHash, fixturePinHash } from "./testing/known-secret-hashes.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { randomUUID } from "node:crypto";
-import { asc, inArray } from "drizzle-orm";
+import { asc, eq, inArray } from "drizzle-orm";
 import { Hono } from "hono";
 import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { bookings } from "@waitron/bookings";
-import { diningTables, withTransaction } from "@waitron/db";
-import { seedPerson } from "@waitron/db/testing/seed.js";
+import { resetZone } from "./floor-today-store.js";
+import { diningTables, parties, partyTables, withTransaction } from "@waitron/db";
+import { seedPerson, seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 
@@ -34,6 +35,9 @@ const suite = useVenueDb({
   timeoutMs: 60_000,
 });
 
+const isPrimary = vi.fn(() => true);
+const customerMenuStatus =
+  vi.fn<() => Promise<import("./cloud-customer-menu.js").CustomerMenuCloudStatus>>();
 const noopLog: Logger = () => {};
 
 async function provisionVenue(): Promise<TradingContext> {
@@ -129,6 +133,7 @@ beforeAll(async () => {
       db: suite.db,
       cfg: { nodeId: cfg.nodeId },
       venueCfg: cfg,
+      tableCodeCloud: { isPrimary, status: customerMenuStatus },
       secureCookies: false,
       rpId: "localhost",
       origin: "http://localhost",
@@ -364,4 +369,106 @@ describe("/management-api/floor-plan-sets/:setId/zones/:zoneId/floor-plan", () =
     expect(put.status).toBe(403);
     expect(await put.json()).toEqual(refused);
   });
+});
+
+it("prints one area's table codes and replaces every area's codes with venue.configure", async () => {
+  const inside = await setAndZone();
+  const outside = await setAndZone();
+  await withTransaction(suite.db, (tx) =>
+    seedVenueSettings(tx, { contentLanguages: ["es", "gl"], defaultContentLanguage: "gl" }),
+  );
+  const save = async (
+    at: typeof inside,
+    revision: number,
+    labels: string[],
+    ids: Record<string, string> = {},
+  ) => {
+    const tables = labels.map((label, x) => ({
+      key: label,
+      id: ids[label],
+      label,
+      shortName: label.slice(0, 2),
+      seats: 4,
+      fixed: false,
+      partKeys: [],
+      placement: { ...PLACE, x: x * 12 },
+    }));
+    const response = await layout(
+      at,
+      { method: "PUT", body: JSON.stringify({ revision, tables }) },
+      managerCookie,
+    );
+    const result = (await response.json()) as SavedLayout;
+    expect(response.status, JSON.stringify(result)).toBe(200);
+    return result;
+  };
+  const { ids, revision } = await save(inside, 0, ["Window", "Door"]);
+  await save(outside, 0, ["Garden"]);
+  const post = (part: string, cookie = managerCookie) =>
+    app.request("/management-api/" + part, { method: "POST", headers: { cookie } });
+  const area = (id: string) => "zones/" + id + "/table-codes";
+  const replace = "table-codes/replace";
+  customerMenuStatus.mockResolvedValue({ status: "ready", origin: "https://garden.example" });
+  const sheet = async (id: string) => {
+    const response = await post(area(id));
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toContain("no-store");
+    const body = (await response.json()) as {
+      origin: string;
+      tables: { label: string; code: string }[];
+    };
+    expect(body.origin).toBe("https://garden.example");
+    expect(body).toMatchObject({ venueName: "Main room", language: "gl" });
+    return body.tables;
+  };
+  expect(await (await post(area(randomUUID()))).json()).toMatchObject({
+    error: { code: "zone.not_found" },
+  });
+  isPrimary.mockReturnValueOnce(false);
+  expect(await (await post(area(inside.zoneId))).json()).toEqual({ origin: null, tables: [] });
+  expect(customerMenuStatus).not.toHaveBeenCalled();
+  isPrimary.mockReturnValueOnce(true).mockReturnValueOnce(false);
+  expect(await (await post(area(inside.zoneId))).json()).toEqual({ origin: null, tables: [] });
+  const first = await sheet(inside.zoneId);
+  expect(first.map((row) => row.label)).toEqual(["Door", "Window"]);
+  const second = await sheet(outside.zoneId);
+  expect(second.map((row) => row.label)).toEqual(["Garden"]);
+  expect((await post(area(inside.zoneId), staffCookie)).status).toBe(403);
+  expect((await post(replace, staffCookie)).status).toBe(403);
+  customerMenuStatus.mockResolvedValueOnce({ status: "waiting" });
+  expect(await (await post(area(inside.zoneId))).json()).toEqual({ origin: null, tables: [] });
+  expect(await sheet(inside.zoneId)).toEqual(first);
+  expect((await post(replace)).status).toBe(204);
+  const old = [...first, ...second].map((row) => row.code);
+  const fresh = [...(await sheet(inside.zoneId)), ...(await sheet(outside.zoneId))];
+  expect(new Set([...old, ...fresh.map((row) => row.code)]).size).toBe(6);
+  await withTransaction(suite.db, async (tx) => {
+    const [door] = await tx
+      .select()
+      .from(diningTables)
+      .where(eq(diningTables.planTableId, ids.Door!));
+    const [party] = await tx
+      .insert(parties)
+      .values({
+        openedBy: await seedPerson(tx, { displayName: "Host" }),
+        state: "closed",
+        closedAt: new Date().toISOString(),
+      })
+      .returning();
+    await tx
+      .insert(partyTables)
+      .values({ partyId: party!.id, tableId: door!.id, leftAt: new Date().toISOString() });
+  });
+  await save(inside, revision, ["Bay", "Patio"], { Bay: ids.Window! });
+  expect(await sheet(inside.zoneId)).toEqual(fresh.slice(0, 2));
+  await withTransaction(suite.db, (tx) =>
+    resetZone(tx, enabledTableRemovals(ALL_MODULES), inside.zoneId, new Date(), {
+      setId: inside.setId,
+      occurrence: null,
+    }),
+  );
+  expect(await sheet(inside.zoneId)).toEqual([
+    { label: "Bay", code: fresh[1]!.code },
+    { label: "Patio", code: expect.any(String) },
+  ]);
 });

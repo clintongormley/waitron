@@ -10,12 +10,25 @@ export interface EquipmentLabelContent {
   note?: string;
 }
 
-/**
- * Prints the label alone, from a frame of its own: printing the page would print everything around
- * it. The name is set as text, never parsed as markup.
- */
+function appendLabel(doc: Document, container: HTMLElement, label: EquipmentLabelContent) {
+  const image = doc.createElement("img");
+  image.src = label.qr;
+  image.alt = "";
+  const code = doc.createElement("p");
+  code.textContent = label.code;
+  const name = doc.createElement("p");
+  name.textContent = label.name;
+  if (label.note === undefined) container.append(image, name, code);
+  else {
+    const note = doc.createElement("p");
+    note.textContent = label.note;
+    container.append(name, image, code, note);
+  }
+  return image;
+}
+
 export function printEquipmentLabel(
-  label: EquipmentLabelContent,
+  label: EquipmentLabelContent | EquipmentLabelContent[],
   printFrame: (view: Window) => void = (view) => view.print(),
 ): void {
   const frame = document.createElement("iframe");
@@ -43,23 +56,19 @@ export function printEquipmentLabel(
     const style = doc.createElement("style");
     style.textContent =
       "body{margin:0;font-family:var(--wt-font-family);font-size:var(--wt-font-size-md);text-align:center}" +
-      "img{width:40mm;height:40mm}p{margin:2mm 0;overflow-wrap:anywhere}p:first-of-type{font-size:var(--wt-font-size-xl);font-weight:var(--wt-font-weight-bold)}";
+      "section{display:inline-block;vertical-align:top;width:48%;box-sizing:border-box;padding:4mm;break-inside:avoid}" +
+      "img{width:40mm;height:40mm}p{margin:2mm 0;overflow-wrap:anywhere}p:first-of-type{font-size:var(--wt-font-size-xl);font-weight:var(--wt-font-weight-bold)}" +
+      "section p:nth-of-type(2):not(:last-child){font-size:calc(2 * var(--wt-font-size-xl));font-weight:var(--wt-font-weight-bold)}";
     doc.head.append(style);
-    const image = doc.createElement("img");
-    image.src = label.qr;
-    image.alt = "";
-    const code = doc.createElement("p");
-    code.textContent = label.code;
-    const name = doc.createElement("p");
-    name.textContent = label.name;
-    if (label.note === undefined) doc.body.append(image, name, code);
-    else {
-      const note = doc.createElement("p");
-      note.textContent = label.note;
-      doc.body.append(name, image, code, note);
-    }
+    const images = Array.isArray(label)
+      ? label.map((item) => {
+          const card = doc.createElement("section");
+          doc.body.append(card);
+          return appendLabel(doc, card, item);
+        })
+      : [appendLabel(doc, doc.body, label)];
     view.addEventListener("afterprint", () => frame.remove(), { once: true });
-    image.decode().then(
+    Promise.all(images.map((image) => image.decode())).then(
       () => printFrame(view),
       () => frame.remove(),
     );
