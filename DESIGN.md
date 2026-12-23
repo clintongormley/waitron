@@ -2766,8 +2766,8 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   §7.14–7.15. Approved 27 Nov. Set aside: `shots/mock-check-times.png` (25 Nov). The blind count
   (`cd` 2) and its recount draw the amount as An amount does (Patterns, "Number entry"), in place of
   `cd` 2's unboxed 44 px figure and 13 px label: the label, the figure (a grey "0.00" beside the €
-  while empty), the hint and the keypad in one centred column the keypad's width. On a phone held
-  sideways the note is on the left, then the label, figure and hint in a 308 px column beside the
+  while empty) and the keypad in one centred column the keypad's width. On a phone held
+  sideways the note is on the left, then the label and figure in a 308 px column beside the
   keypad, narrower on phones under about 620 px wide (256 px at 568) so the note stays readable (the
   watcher, 14 Dec 18:37 and 15 Dec 2026 01:20, not an owner decision; #6090).
   Cash in or out (`cd` 1), Take a float and Add to float (`ce` 1), Settle's count and recount (`ce` 3)
