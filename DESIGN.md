@@ -2783,7 +2783,11 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   (lane P's reads 1 and 2, 16 Dec 2026, not an owner decision; #6258). The float names the
   drawer as Cash in or out does, "Bar drawer" / «Cajón de Bar» (the look, the watcher, 15 Dec 2026
   11:57; the sideways layout, lane N's plan and lane P's read 1; the drawer's name, lane P's read 1,
-  from `ce` 1 and 3; #6179). Later words win for
+  from `ce` 1 and 3; #6179). The slip printed when a drawer is closed starts its amounts with
+  "Cash at the start" / «Efectivo al inicio», what the last close left in the drawer, or zero on a
+  first close. With Cash sales, Cash refunds, Cash in and Cash out, all up to the final count, it
+  adds up to Expected in drawer; cash that moves after the count shows only in "Cash moved after the
+  count" (owner, 23 Dec 2026 18:13, "Land it (Recommended)"; no frame; #6962). Later words win for
   a question about a clock-out: `h1` and `h1b` in the folder named next (approved 11 Dec). There each question is one plain line, with no line under the title; the answer that
   changes a time is always **Fix my hours**, and a card with one answer draws it as the teal button.
   Each open question is its own card with its own buttons, in the order the events happened, on the
