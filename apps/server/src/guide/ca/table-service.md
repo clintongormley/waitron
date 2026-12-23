@@ -2097,7 +2097,7 @@ Si el compte ja té un pagament, Waitron el conserva i el total que mostra és l
 Per a un compte pendent de cobrament, o un compte de clients que han marxat sense pagar, també pots obrir-lo a
 **Cerca un compte o tiquet** i triar-hi **Ajorna el pagament**.
 
-Si has triat el correu a **Cobra**, Waitron envia el tiquet quan confirmes l’ajornament.
+Si has triat el correu a **Cobra** o **Ajorna el pagament**, Waitron envia el tiquet quan confirmes l’ajornament.
 
 El perfil **Taulell** que té un local nou permet **Ajorna el pagament**, igual que un perfil que
 afegeixis com a **Caixa de taulell**. Si el perfil del dispositiu no ho permet, un encarregat hi pot activar **Permet deixar un compte

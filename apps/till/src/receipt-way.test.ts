@@ -21,6 +21,7 @@ import {
   choosePayMethod,
   choosePayWay,
   splitAmong,
+  wholeCard,
   answerOwnReceipt,
   reviewAmount,
   type,
@@ -864,4 +865,29 @@ it("keeps Guest 1 paid when their separate receipt email fails and clears it for
   await expect.poll(email).toBeTruthy();
   await userEvent.click(email()!);
   expect(address(root)!.shadowRoot!.querySelector("input")!.value).toBe("");
+});
+
+it("checks an address chosen for a separate receipt at confirmation", async () => {
+  resetBillPayDrafts();
+  const takeBillPayment = vi.fn().mockRejectedValue({ code: "probe.refused", status: 409 });
+  const { el } = await openTablePay({
+    getDeviceEquipment: vi.fn().mockResolvedValue({ roles: [] }),
+    getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({ printers: [], emailAvailable: true }),
+    previewBillPayment: vi.fn(async (_id: string, ask: { method: string }) =>
+      ask.method === "cash" ? cash("40.00", "10.00") : wholeCard,
+    ),
+    takeBillPayment,
+  });
+  const root = dialog(el)!.shadowRoot!;
+  await choosePayWay(el, "share");
+  await splitAmong(el, 3);
+  await type(el, "tendered", "50");
+  await press(el, "[data-pay-continue]");
+  await expect.poll(() => inDialog(el, "[data-pay-confirm]")).not.toBeNull();
+  await answerOwnReceipt(el, "yes");
+  await userEvent.click(segmentedButton(root, ways, "email")!);
+  await userEvent.fill(address(root)!.shadowRoot!.querySelector("input")!, "guest-without-at");
+  await press(el, "[data-pay-confirm]");
+  expect(address(root)?.shadowRoot?.textContent).toContain("Enter an email address");
+  expect(takeBillPayment).not.toHaveBeenCalled();
 });

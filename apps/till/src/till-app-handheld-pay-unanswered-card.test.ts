@@ -1,3 +1,4 @@
+import { segmentedButton } from "./widgets/test-helpers.js";
 import { appText } from "../test/order-refusal.js";
 import { afterEach, describe, expect, it, vi, type Mock } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -140,17 +141,28 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
     timeouts = false,
     {
       stream,
+      emailTransactionInvoice,
       ...overrides
     }: Partial<
       Pick<TillApi, "getTenderRefundAcknowledgment" | "listIncomingDepartmentTransfers">
     > & {
       stream?: ReturnType<typeof liveReadFixture>;
+      emailTransactionInvoice?: TillApi["emailTransactionInvoice"];
     } = {},
   ) {
     getBillBalance.mockImplementation(async () => balanceOf());
     const { el } = await mountApp(
       onPhone({
         ...overrides,
+        ...(emailTransactionInvoice && {
+          emailTransactionInvoice,
+          getDeviceEquipment: vi
+            .fn()
+            .mockResolvedValue({ roles: equipmentWith(SECOND_READER).roles.slice(1) }),
+          getInvoiceDeliveryOptions: vi
+            .fn()
+            .mockResolvedValue({ printers: [], emailAvailable: true }),
+        }),
         ...(stream === undefined ? {} : { readLiveEvents: stream.read }),
         getBillBalance,
         previewBillPayment: vi.fn().mockResolvedValue(share),
@@ -164,6 +176,20 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
     await pressPaySheet(el, order);
     await choosePayWay(el, "share");
     await splitAmong(el, 3);
+    if (emailTransactionInvoice) {
+      await expect
+        .poll(() => inDialog(el, "[data-pay-own-receipt] wt-segmented-control"))
+        .not.toBeNull();
+      await answerOwnReceipt(el, "yes");
+      const root = dialog(el)!.shadowRoot!;
+      await userEvent.click(
+        segmentedButton(root, 'wt-segmented-control[name="delivery"]', "email")!,
+      );
+      await userEvent.fill(
+        root.querySelector('wt-input[name="email"]')!.shadowRoot!.querySelector("input")!,
+        "ana@example.org",
+      );
+    }
     await choosePayMethod(el, "card");
     const charge = await readyBillCharge(el);
     if (stream !== undefined) {
@@ -880,6 +906,24 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
         expect(dialog(el)!.notice?.lateDecline).toBe(true);
       },
     );
+
+    it("emails a late separate receipt once while the next guest is paying", async () => {
+      const getBillBalance = vi.fn(async () => ownIs("pending"));
+      const emailTransactionInvoice = vi.fn().mockResolvedValue({});
+      const { el } = await pendingShare(getBillBalance, false, { emailTransactionInvoice });
+      await press(el, "[data-pay-next]");
+      getBillBalance.mockResolvedValue({
+        ...ownIs("received"),
+        payments: [paymentOf({ ...own, state: "received", hasTicket: true, saleId: "sale-ana" })],
+      });
+      await tick(el, 2);
+      expect(text(inDialog(el, "[data-pay-notice]"))).toBe(late("bill_pay.late_received"));
+      expect(emailTransactionInvoice).toHaveBeenCalledExactlyOnceWith(
+        "sale-ana",
+        "ana@example.org",
+        expect.any(String),
+      );
+    });
 
     it("the earlier card received while the next guest's form is being filled keeps the form and drops the warning", async () => {
       const getBillBalance = vi.fn(async () => ownIs("pending"));

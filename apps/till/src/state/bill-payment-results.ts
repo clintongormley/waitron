@@ -443,7 +443,7 @@ export class BillPaymentResults {
     this.#rereadWaitingFor(open);
   }
   async #onPendingEnded(
-    reread: Pick<PendingReread, "dialogId" | "billId">,
+    { dialogId, billId: paidOn }: Pick<PendingReread, "dialogId" | "billId">,
     taken: PayTaken,
     payment: BillPaymentView,
     balance: BillBalance,
@@ -452,11 +452,10 @@ export class BillPaymentResults {
     const dialog = () =>
       this.app.shadowRoot()!.querySelector<TillBillPayDialog>("till-bill-pay-dialog");
     const own = () => {
-      const now = this.app.billPayingNow(reread.dialogId);
+      const now = this.app.billPayingNow(dialogId);
       return now?.taken === taken && dialog()?.showsTaken !== false ? now : null;
     };
     const before = own();
-    const paidOn = reread.billId;
     const settled = payment.state === "received" && balance.status === "settled";
     if (
       settled &&
@@ -501,9 +500,10 @@ export class BillPaymentResults {
       };
       return true;
     }
-    const shown = this.app.billPayingNow(reread.dialogId);
+    const shown = this.app.billPayingNow(dialogId);
     if (shown === null) return true;
     if (shown.taken === taken) this.app.billPaying = { ...shown, taken: null };
+    if (payment.state === "received" && payment.saleId) taken.onReceipt?.(payment);
     this.app.sayLateCard(payment);
     dialog()?.cardEnded(taken, payment.state === "received");
     return true;

@@ -1931,6 +1931,7 @@ export class TillApp extends TillStartup {
   @state() private overpaidBusy = false;
   @state() private billPaying: BillPaying | null = null;
   readonly #deferredClose = new TillDeferredClose({
+    invoicePrinter: (options) => this.#payPrinter.printDelivery(null, options),
     print: () => ({
       mayPrint: this.#mayPrintReceipt,
       missing: needsReceiptChoice(this.#mayPrintReceipt, this.deviceEquipment),

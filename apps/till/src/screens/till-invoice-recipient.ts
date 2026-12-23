@@ -252,7 +252,7 @@ export class TillInvoiceRecipient {
     this.#setReading(false);
     if (!this.host.isConnected || !stillAsked()) return;
     if (pay !== undefined && this.options.billPaying()?.id !== pay) return;
-    if (pay === undefined) this.#deliveryOnPay = true;
+    if (pay === undefined) this.#deliveryOnPay = this.#bill === undefined;
     this.#setDeliveryOptions(options);
     this.#savedDelivery = saved?.delivery;
     this.#savedRecipient = saved?.recipient ?? undefined;
@@ -447,6 +447,8 @@ export class TillInvoiceRecipient {
     if (!current()) return;
     const { code, message, field } = invoiceRefusalOf(error);
     this.#setRefusal(message, field);
+    if (field === "email" || code === "invoice_delivery.email_unavailable")
+      this.#deliveryOnPay = false;
     if (code !== "invoice_delivery.printer_invalid") return;
     this.#deliveryOnPay = false;
     const options = await readInvoiceDeliveryOptions(this.options.api(), orderId);

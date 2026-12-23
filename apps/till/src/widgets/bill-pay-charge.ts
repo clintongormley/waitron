@@ -754,7 +754,11 @@ export class BillPayCharge {
       confirmationLocked: this.pay.confirmationLocked,
       declined: this.opts.shownRefusal()?.code === "declined",
       back: () => this.opts.backFromChild("confirm"),
-      take: () => void this.#take(asked, preview),
+      take: () => {
+        const take = () => void this.#take(asked, preview);
+        if (ownReceiptAsked && !this.pay.confirmationLocked) this.pay.delivery.proceed(this, take);
+        else take();
+      },
     });
   }
 

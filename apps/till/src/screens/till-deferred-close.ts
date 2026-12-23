@@ -1,3 +1,6 @@
+import type { InvoiceDeliveryChoice, InvoiceDeliveryOptions } from "../api/invoice-delivery-api.js";
+import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
+import { definitelyRefused } from "../state/write-answer.js";
 import { invoiceRefusalOf, readInvoiceDeliveryOptions } from "./invoice-details-view.js";
 import type { TillDeferredCloseDialog } from "../widgets/deferred-close-dialog.js";
 import type { InvoiceRecipientDetail } from "../widgets/invoice-details-screen.js";
@@ -49,6 +52,7 @@ import "../widgets/deferred-close-dialog.js";
 import type { HistoricalReceiptOpening } from "./till-document-delivery.js";
 
 interface DeferredCloseOptions {
+  invoicePrinter(options: InvoiceDeliveryOptions): InvoiceDeliveryChoice;
   print(): { mayPrint: boolean; missing: boolean };
   email(id: string, address: string, session: number): void;
   saved(id: string, revision: number, invoice: InvoiceRecipientDetail): void;
@@ -167,7 +171,7 @@ export class TillDeferredClose {
     });
   }
 
-  #offer?: TillDeferredCloseDialog["offer"];
+  #offer?: TillDeferredCloseDialog["offer"] & { printer: InvoiceDeliveryChoice };
 
   render(): TemplateResult | typeof nothing {
     const open = this.#closing;
@@ -327,7 +331,18 @@ export class TillDeferredClose {
     void readInvoiceDeliveryOptions(this.options.api(), bill.workingOrderId).then((options) => {
       if (!options?.emailAvailable || !this.#deferredNow(id)) return;
       const saved = bill.invoiceDelivery;
-      this.#offer = { ...print, saved: saved?.medium === "email" ? saved.recipient : undefined };
+      const printer = this.options.invoicePrinter(options);
+      const assigned =
+        bill.invoiceType === "F1" &&
+        (printer.medium === "a4" ||
+          saved?.medium === "a4" ||
+          (printer.medium === "receipt" && !!printer.printerId));
+      this.#offer = {
+        printer,
+        mayPrint: print.mayPrint || assigned,
+        missing: print.missing && !assigned,
+        saved: saved?.medium === "email" ? saved.recipient : undefined,
+      };
       this.options.redraw();
     });
   }
@@ -386,16 +401,21 @@ export class TillDeferredClose {
       ) {
         const delivery = email
           ? { medium: "email" as const, recipient: email }
-          : { medium: "receipt" as const };
+          : this.#offer.printer;
         const invoice = { invoiceType: "F1" as const, recipient, delivery };
         this.#closing = { ...open, busy: true, refusal: "" };
+        const limit = limited(TABLE_REQUEST_LIMIT_MS);
         try {
           const { expectedEdit } = this.#counterDeferredRequest(open);
-          const saved = await send.api.setOrderInvoiceChoice(billId, {
-            ...invoice,
-            revision,
-            expectedEdit,
-          });
+          const saved = await send.api.setOrderInvoiceChoice(
+            billId,
+            {
+              ...invoice,
+              revision,
+              expectedEdit,
+            },
+            { signal: limit.signal },
+          );
           if (!send.live() || !this.#deferredNow(id)) return this.#dropDeferred(id);
           if (counter) this.options.saved(billId, saved.revision, invoice);
           open = {
@@ -404,8 +424,18 @@ export class TillDeferredClose {
           };
           this.#closing = open;
         } catch (error) {
+          if (!definitelyRefused(error)) {
+            this.#dropDeferred(id);
+            if (!send.live()) return;
+            if (counter) await this.#rereadCounterDeferred(open, send);
+            else await this.options.reopenFound(billId);
+            if (send.same()) this.options.say("bill_pay.invoice_unanswered");
+            return;
+          }
           this.#setDeferred(id, { busy: false, refusal: invoiceRefusalOf(error).message });
           return;
+        } finally {
+          limit.done();
         }
       }
       return await this.#sendDeferred(id, this.#counterDeferredRequest(open), send);

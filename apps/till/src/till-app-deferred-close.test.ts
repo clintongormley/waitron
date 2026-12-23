@@ -1775,69 +1775,121 @@ it("emails the receipt only after Defer payment from Pay succeeds", async () => 
   expect(api.closeDeferred).toHaveBeenCalledBefore(requestEmailDelivery);
 });
 
-it.each(["receipt", "invoice"])("chooses email in Counter Defer for a new %s", async (kind) => {
-  const full = kind === "invoice";
-  const requestEmailDelivery = vi.fn().mockResolvedValue({});
-  const { api, el, id } = await counterOrder(
-    {
-      requestEmailDelivery,
-      getTill: vi
-        .fn()
-        .mockResolvedValue({
+it.each(["receipt", "invoice", "lost save"])(
+  "chooses email in Counter Defer for a new %s",
+  async (kind) => {
+    const full = kind !== "receipt";
+    const requestEmailDelivery = vi.fn().mockResolvedValue({});
+    const { api, el, id } = await counterOrder(
+      {
+        requestEmailDelivery,
+        getTill: vi.fn().mockResolvedValue({
           ...till,
           fullInvoices: true,
           receiptLanguages: ["es", "en"],
           capabilities: [...till.capabilities, "take-orders", "close-deferred"],
         }),
+        getDeviceEquipment: vi.fn().mockResolvedValue({ roles: [] }),
+        getInvoiceDeliveryOptions: vi
+          .fn()
+          .mockResolvedValue({ printers: [], emailAvailable: true }),
+        setOrderInvoiceChoice: vi
+          .fn()
+          .mockResolvedValueOnce({ revision: 1 })
+          .mockResolvedValue({ revision: 2 }),
+      },
+      full
+        ? async (app) => {
+            emit(app.shadowRoot!.querySelector("till-counter-screen")!, "choose-invoice");
+            await flush(app);
+            expect(invoiceScreen(app)!.shadowRoot!.querySelector("[name=delivery]")).toBeNull();
+            emit(invoiceScreen(app)!, "invoice-recipient-confirm", {
+              invoiceType: "F1",
+              recipient: TALLERES,
+            });
+            await flush(app);
+          }
+        : undefined,
+    );
+    deferredButton(el)!.click();
+    await flush(el);
+    const root = closing(el)!.shadowRoot!;
+    const email = segmentedButton(root, 'wt-segmented-control[name="delivery"]', "email");
+    expect(email).toBeTruthy();
+    await userEvent.click(email!);
+    await confirm(el);
+    expect(api.closeDeferred).not.toHaveBeenCalled();
+    await userEvent.fill(
+      root.querySelector('wt-input[name="email"]')!.shadowRoot!.querySelector("input")!,
+      "ana@example.org",
+    );
+    if (kind === "lost save") {
+      const reads = vi.mocked(api.retrieveWorkingOrder).mock.calls.length;
+      vi.mocked(api.setOrderInvoiceChoice).mockRejectedValueOnce(new TypeError("Failed to fetch"));
+      await confirm(el);
+      await expect
+        .poll(() => vi.mocked(api.retrieveWorkingOrder).mock.calls.length)
+        .toBeGreaterThan(reads);
+      expect(api.closeDeferred).not.toHaveBeenCalled();
+      expect(closing(el)).toBeNull();
+      return;
+    }
+    await confirm(el);
+    await expect.poll(() => documents(el)).toBeTruthy();
+    if (full) {
+      const delivery = { medium: "email", recipient: "ana@example.org" };
+      expect(vi.mocked(api.setOrderInvoiceChoice).mock.calls.at(-1)?.[1]).toMatchObject({
+        delivery,
+        revision: 1,
+      });
+      expect(api.closeDeferred).toHaveBeenCalledExactlyOnceWith(
+        id(),
+        expect.objectContaining({ delivery, expectedRevision: 2 }),
+      );
+    } else {
+      expect(requestEmailDelivery).toHaveBeenCalledExactlyOnceWith(
+        id(),
+        "ana@example.org",
+        expect.any(String),
+      );
+      expect(api.closeDeferred).toHaveBeenCalledBefore(requestEmailDelivery);
+    }
+  },
+);
+
+it("prints a deferred invoice on the office printer when staff switch from email", async () => {
+  const { el, api } = await storedCounterOrder(
+    "F1",
+    {
+      getTill: vi.fn().mockResolvedValue({
+        ...till,
+        capabilities: [...till.capabilities, "take-orders", "close-deferred"],
+      }),
       getDeviceEquipment: vi.fn().mockResolvedValue({ roles: [] }),
-      getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({ printers: [], emailAvailable: true }),
-      setOrderInvoiceChoice: vi
-        .fn()
-        .mockResolvedValueOnce({ revision: 1 })
-        .mockResolvedValue({ revision: 2 }),
+      getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({
+        printers: [{ kind: "a4", id: "a4-1", name: "Office", own: "invoice" }],
+        emailAvailable: true,
+      }),
+      setOrderInvoiceChoice: vi.fn().mockResolvedValue({ revision: 3 }),
     },
-    full
-      ? async (app) => {
-          emit(app.shadowRoot!.querySelector("till-counter-screen")!, "choose-invoice");
-          await flush(app);
-          emit(invoiceScreen(app)!, "invoice-recipient-confirm", {
-            invoiceType: "F1",
-            recipient: TALLERES,
-          });
-          await flush(app);
-        }
-      : undefined,
+    false,
+    { invoiceDelivery: { medium: "email", recipient: "ana@example.org" } },
   );
   deferredButton(el)!.click();
   await flush(el);
   const root = closing(el)!.shadowRoot!;
-  const email = segmentedButton(root, 'wt-segmented-control[name="delivery"]', "email");
-  expect(email).toBeTruthy();
-  await userEvent.click(email!);
+  expect(root.querySelector('wt-input[name="email"]')).toHaveProperty("value", "ana@example.org");
+  await userEvent.click(segmentedButton(root, 'wt-segmented-control[name="delivery"]', "print")!);
+  expect.soft(root.querySelector("wt-form-actions")).toHaveProperty("error", "");
   await confirm(el);
-  expect(api.closeDeferred).not.toHaveBeenCalled();
-  await userEvent.fill(
-    root.querySelector('wt-input[name="email"]')!.shadowRoot!.querySelector("input")!,
-    "ana@example.org",
+  expect(api.closeDeferred).toHaveBeenCalledWith(
+    "wo-9",
+    expect.objectContaining({
+      delivery: { medium: "a4", pagePrinterId: "a4-1" },
+      expectedRevision: 3,
+    }),
   );
-  await confirm(el);
-  await expect.poll(() => documents(el)).toBeTruthy();
-  if (full) {
-    const delivery = { medium: "email", recipient: "ana@example.org" };
-    expect(vi.mocked(api.setOrderInvoiceChoice).mock.calls.at(-1)?.[1]).toMatchObject({
-      delivery,
-      revision: 1,
-    });
-    expect(api.closeDeferred).toHaveBeenCalledExactlyOnceWith(
-      id(),
-      expect.objectContaining({ delivery, expectedRevision: 2 }),
-    );
-  } else {
-    expect(requestEmailDelivery).toHaveBeenCalledExactlyOnceWith(
-      id(),
-      "ana@example.org",
-      expect.any(String),
-    );
-    expect(api.closeDeferred).toHaveBeenCalledBefore(requestEmailDelivery);
-  }
+  expect(vi.mocked(api.setOrderInvoiceChoice).mock.calls[0]?.[2]?.signal).toBeInstanceOf(
+    AbortSignal,
+  );
 });
