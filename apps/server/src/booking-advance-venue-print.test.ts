@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { eq, inArray } from "drizzle-orm";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { devices, invoiceDeliveries, printJobs, printers, sales } from "@waitron/db";
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -11,7 +11,7 @@ import type { CorrectiveGoes } from "@waitron/module";
 import { bookingAdvanceServices } from "./booking-advance.js";
 import { reprintJobOn } from "./print-job-reprint.js";
 import { deletePrinter } from "./printer-delete.js";
-import { enqueueOriginalReceipt } from "./receipt-print.js";
+import * as receiptPrint from "./receipt-print.js";
 import { advanceBills, type AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, seatedWith, send, takeCashContribution } from "./testing/bill-venue.js";
 import { bookedParty, provisionBookingVenue } from "./testing/booked-party.js";
@@ -26,11 +26,6 @@ import {
   receiptPrinter,
 } from "./testing/venue-printing.js";
 import "./errors.js";
-
-vi.mock("./receipt-print.js", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("./receipt-print.js")>();
-  return { ...actual, enqueueOriginalReceipt: vi.fn(actual.enqueueOriginalReceipt) };
-});
 
 let at: AdvanceVenue;
 let adminSession: string;
@@ -52,7 +47,6 @@ useVenueDb({
 });
 
 beforeEach(async () => {
-  vi.mocked(enqueueOriginalReceipt).mockClear();
   await chooseVenuePrinters(venue(), { receiptPrinterId: null, invoicePrinterId: null });
 });
 
@@ -233,12 +227,14 @@ describe("a booking payment sent to the venue's printer", () => {
   it("a print step that throws leaves the payment filed, no print job, and the receipt listed as not delivered", async () => {
     const printer = await receiptPrinter(venue());
     await chooseVenuePrinters(venue(), { receiptPrinterId: printer.id, invoicePrinterId: null });
-    vi.mocked(enqueueOriginalReceipt).mockImplementationOnce(async (tx, ...rest) => {
-      const actual =
-        await vi.importActual<typeof import("./receipt-print.js")>("./receipt-print.js");
-      await actual.enqueueOriginalReceipt(tx, ...rest);
-      throw new Error("printer exploded");
-    });
+    const original = receiptPrint.enqueueOriginalReceipt;
+    const queue = vi
+      .spyOn(receiptPrint, "enqueueOriginalReceipt")
+      .mockImplementationOnce(async (...args) => {
+        await original(...args);
+        throw new Error("printer exploded");
+      });
+    onTestFinished(() => queue.mockRestore());
     const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
 
     const party = await bookedParty(at, "Set dinner", {
@@ -246,7 +242,8 @@ describe("a booking payment sent to the venue's printer", () => {
       amount: "40.00",
     }).finally(() => warned.mockRestore());
 
-    expect(vi.mocked(enqueueOriginalReceipt)).toHaveBeenCalledTimes(1);
+    expect(queue).toHaveBeenCalledTimes(1);
+    expect(await alertsOf(venue(), party.advanceSaleId)).toEqual(["failed"]);
     expect(await jobsFor([party.advanceSaleId])).toEqual([]);
     expect(await deliveriesOf(party.advanceSaleId)).toMatchObject([
       { medium: "receipt", status: "failed" },

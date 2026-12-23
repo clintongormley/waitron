@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { invoiceDeliveries, printJobs, printers } from "@waitron/db";
 import { seedDepartmentReceipt } from "@waitron/db/testing/seed.js";
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
@@ -10,7 +10,7 @@ import type { BookingDocumentDelivery } from "@waitron/module";
 import { decimal } from "@waitron/shared";
 import { createDepartment, createServiceZone } from "@waitron/venue-service";
 import { bookingAdvanceServices } from "./booking-advance.js";
-import { enqueueOriginalReceipt } from "./receipt-print.js";
+import * as receiptPrint from "./receipt-print.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx } from "./testing/bill-venue.js";
 import { ACME, provisionBookingVenue, venueToday } from "./testing/booked-party.js";
@@ -20,11 +20,6 @@ import { testTradingAdmission } from "./testing/trading-admission.js";
 import { alertsOf } from "./testing/undelivered-alerts.js";
 import { chooseVenuePrinters, receiptPrinter } from "./testing/venue-printing.js";
 import "./errors.js";
-
-vi.mock("./receipt-print.js", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("./receipt-print.js")>();
-  return { ...actual, enqueueOriginalReceipt: vi.fn(actual.enqueueOriginalReceipt) };
-});
 
 let at: AdvanceVenue;
 const venue = () => at.venue;
@@ -300,10 +295,14 @@ describe("Record a payment sends the document the way staff chose", () => {
     "files the payment and lists its document when the print of a %s queues nothing",
     async (kind) => {
       const { id } = await receiptPrinter(venue());
-      vi.mocked(enqueueOriginalReceipt).mockResolvedValueOnce("not_queued");
+      const queue = vi
+        .spyOn(receiptPrint, "enqueueOriginalReceipt")
+        .mockResolvedValueOnce("not_queued");
+      onTestFinished(() => queue.mockRestore());
 
       const saleId = await record(kind, print(id));
 
+      expect(queue).toHaveBeenCalledTimes(1);
       expect(await jobsFor(saleId)).toEqual([]);
       expect(await alertsOf(venue(), saleId)).toEqual(["failed"]);
     },
