@@ -688,7 +688,6 @@ async function resolveDestination(
   return { kind: "free", tableId, zoneId: table.zoneId };
 }
 
-/** A table an action names, as {@link readTargetTable} answers it. */
 export interface TargetTable {
   /** The party holding the table now, or null. */
   holding: string | null;
@@ -841,8 +840,7 @@ export async function takeIntoParty(
  * Sent dishes leave their groups, keeping their ticket and served state, except, under
  * `keepWaiting`, those waiting for the pass in a group where one of this bill's dishes, or an extra
  * of one, waits at a station with the group's HOLD paper ({@link waitingDishesOnHoldPaper}), which
- * stay and are returned in `waitingLineIds` for {@link copyWaitingGroups}. `firers` maps each dish
- * that was in a fired group, by line id, to whoever fired it.
+ * stay and are returned in `waitingLineIds` for {@link copyWaitingGroups}.
  */
 export async function leaveParty(
   tx: Transaction,
