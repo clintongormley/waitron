@@ -737,7 +737,10 @@ export class BillPayCharge {
     const waitsForCard =
       onReader && !this.pay.checkingReader && this.pay.cardReader !== "simulator";
     return billPayConfirmation({ ...asked, machineName: this.pay.sentMachineName }, preview, cash, {
-      scope: this.scope(),
+      scope:
+        ownReceiptAsked && asked.choice.kind === "contribution"
+          ? t("bill_pay.scope_contribution_empty")
+          : this.scope(),
       warning: itemsReceiptWarning(preview, this.pay),
       equipment: this.pay.cashUnanswered ? nothing : this.opts.equipmentRow(onReader),
       receipt: ownReceiptAsked ? this.ownReceiptChoice(preview.applied, null) : nothing,
