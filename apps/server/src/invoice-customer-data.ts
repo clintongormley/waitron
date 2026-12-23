@@ -84,6 +84,7 @@ const originalEmail = and(
 const CUSTOMER_LIMIT = 50;
 
 type Hit = {
+  requestedAt: string | null;
   cursor: number;
   kind: string;
   sourceId: string;
@@ -112,11 +113,13 @@ const collectionPayments = sql`
 function pageHits(tx: Transaction, query: SQL, page: number, email?: string) {
   const seen = new Set<string>();
   const hits: Hit[] = [];
+  // Only a whole address can span pages. Keep the early stop for broad fragments.
   let cursor = 0;
+  let offset = 0;
   for (;;) {
     const rows = tx.all<Hit>(sql`
       select f.rowid as cursor, f.kind, f.source_id as sourceId,
-        d.sale_id as saleId, d.recipient, s.counterparty_tax_id as taxId,
+        d.created_at as requestedAt, d.sale_id as saleId, d.recipient, s.counterparty_tax_id as taxId,
         s.counterparty_identifier_type as identifierType, s.counterparty_identifier_country_code as country
       from customer_search f
       left join invoice_deliveries d on f.kind='delivery' and d.id=f.source_id
@@ -135,9 +138,18 @@ function pageHits(tx: Transaction, query: SQL, page: number, email?: string) {
           select 1 ${collectionPayments}
           and p.bill_payment_id=case when f.kind='payment' then f.source_id else d.request_key end
           and (f.kind='payment' or original.id=d.id)))
-      order by f.rowid limit 128`);
+      ${
+        email === undefined
+          ? sql`order by f.rowid limit 128`
+          : sql`
+        order by coalesce(s.issued_at, d.created_at,
+          (select wanted_at from collection_schedule where f.kind='collection' and order_id=f.source_id),
+          (select created_at from ${payments} where f.kind='payment' and bill_payment_id=f.source_id)
+        ) desc, f.rowid limit 128 offset ${offset}`
+      }`);
     for (const row of rows) {
-      cursor = row.cursor;
+      if (email === undefined) cursor = row.cursor;
+      else offset++;
       const key =
         row.taxId !== null
           ? JSON.stringify(
@@ -257,7 +269,20 @@ export async function customerPage(tx: Transaction, input: string, page = 0) {
       ? [{ sourceId, identity: { email }, sales: [], payments: [payment] }]
       : [],
   );
-  const customers = [...invoices, ...separate, ...collections, ...payers];
+  const requested = new Map(
+    hits.map((hit) => [JSON.stringify([hit.saleId, hit.recipient]), hit.requestedAt]),
+  );
+  const customers = [
+    ...invoices.map((group) => ({ group, at: group.sales[0]!.issuedAt })),
+    ...[...separate].map((group) => ({
+      group,
+      at: requested.get(JSON.stringify([group.receipts[0]!.saleId, group.identity.email]))!,
+    })),
+    ...collections.map((group) => ({ group, at: group.orders[0]!.wantedAt })),
+    ...payers.map((group) => ({ group, at: group.payments[0]!.createdAt })),
+  ]
+    .sort((a, b) => b.at.localeCompare(a.at))
+    .map(({ group }) => group);
   return { customers, nextPage };
 }
 

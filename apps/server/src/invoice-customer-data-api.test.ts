@@ -261,6 +261,20 @@ describe("the invoice customer search", () => {
         },
       ],
     });
+    await db.insert(invoiceDeliveries).values({
+      saleId: fixture.sales.s1,
+      personId: venue.operatorId,
+      recipient: "third@household.test",
+      generation: 1,
+      requestKey: "later-receipt",
+      medium: "email",
+      designation: "original",
+      status: "failed",
+      createdAt: "2026-12-22T12:00:00.000Z",
+    });
+    expect(await (await lookup("@household")).json()).toMatchObject({
+      customers: [...result.customers, { email: "third@household.test" }],
+    });
     const guest = result.customers[0]!;
     const payer = result.customers[1]!;
     expect(guest.groupId).not.toBe(payer.groupId);
@@ -858,6 +872,7 @@ it("pages a whole address across receipt downloads while refusing a broad fragme
       saleId,
       personId: fixture.venue.operatorId,
       recipient: i === 0 ? "other" + text : text,
+      createdAt: new Date(Date.UTC(2026, 11, 1, 0, i === 51 ? 0 : i)).toISOString(),
       generation: 1,
       requestKey: saleId,
       medium: "email",
@@ -871,6 +886,10 @@ it("pages a whole address across receipt downloads while refusing a broad fragme
     nextPage: number;
   };
   expect(first.nextPage).toBe(1);
+  expect(first.customers.slice(0, 2)).toMatchObject([
+    { receipts: [{ saleId: "frequent-50" }] },
+    { receipts: [{ saleId: "frequent-49" }] },
+  ]);
   expect(first.customers.map((row) => row.email)).toEqual(Array(50).fill(text));
   const last = (await (await lookup({ text, page: first.nextPage })).json()) as {
     customers: { email: string; groupId: string }[];
