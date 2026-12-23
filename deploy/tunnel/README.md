@@ -38,7 +38,8 @@ session. The gateway needs no listener on that port. If the send fails, the peer
 in progress can delay the next configuration poll by up to one second.
 
 If three minutes pass without a successful WireGuard handshake, the peer looks up the gateway
-name again before each probe. A failed lookup leaves the last address in place. Each lookup can
+name again before each probe. A failed lookup leaves the last address in place. The peer logs
+`tunnel.lookup_failed` once per configuration if the update fails. Each lookup can
 delay the next configuration poll by up to eight seconds in addition to the probe.
 
 The Debian packages' copyright files, licence texts and versions ship in

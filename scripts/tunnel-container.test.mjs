@@ -58,8 +58,8 @@ if(name==="wg"&&args.join(" ")==="show wg-cloud latest-handshakes"&&process.env.
 }
 if(name==="wg"&&args[0]==="set"&&args[2]==="peer") {
  const attempts=fs.readFileSync(process.env.TRACE,"utf8").split('"wg-cloud","peer"').length-1;
- if(attempts===1) {console.error("lookup failed"); process.exit(1);}
- setTimeout(()=>fs.writeFileSync(process.env.SNAPSHOT,"second gateway"),1500);
+ if(attempts<=2) {console.error("lookup failed"); process.exit(1);}
+ setTimeout(()=>fs.writeFileSync(process.env.SNAPSHOT,"second gateway"),4500);
  return;
 }
 if(name==="wg"&&args[0]==="set") {
@@ -90,7 +90,7 @@ if(name==="socat") {process.on("SIGTERM",()=>{fs.appendFileSync(process.env.TRAC
   const timeout = join(bin, "timeout");
   await writeFile(
     timeout,
-    '#!/bin/sh\nif [ "$2" = wg ]; then exec python3 -c \'import subprocess,sys; sys.exit(subprocess.call(sys.argv[2:],timeout=int(sys.argv[1])))\' "$@"; fi\n[ "$1" = 1 ] || exit 1\nshift\nexec "$@"\n',
+    '#!/bin/sh\nif [ "$2" = wg ]; then [ "$1" = 8 ] || exit 1; exec python3 -c \'import subprocess,sys; sys.exit(subprocess.call(sys.argv[2:],timeout=int(sys.argv[1])))\' "$@"; fi\n[ "$1" = 1 ] || exit 1\nshift\nexec "$@"\n',
   );
   await chmod(timeout, 0o755);
 });
@@ -426,16 +426,16 @@ it("deletes the interface after a bounded wait when the held stream never closes
 it("waits for a stale handshake and retries a failed gateway lookup even when DNS is slow", async () => {
   const run = await start(configuration, { move: true });
   await expect
-    .poll(() => readFile(run.snapshot, "utf8"), { timeout: 20000 })
+    .poll(() => readFile(run.snapshot, "utf8"), { timeout: 30000 })
     .toBe("second gateway");
   const calls = await events(run);
   const refresh = ["wg", "set", "wg-cloud", "peer", key, "endpoint", configuration.endpoint];
   const first = calls.findIndex((call) => call.join(" ") === refresh.join(" "));
   expect(calls.slice(0, first).filter((call) => call[3] === "latest-handshakes")).toHaveLength(3);
-  expect(calls.filter((call) => call[3] === "peer")).toEqual([refresh, refresh]);
+  expect(calls.filter((call) => call[3] === "peer")).toEqual([refresh, refresh, refresh]);
   expect(calls.filter(isForwarder)).toHaveLength(1);
-  expect(run.error).not.toContain("lookup failed");
-}, 30000);
+  expect(run.error).toBe("tunnel.lookup_failed\n");
+}, 40000);
 
 it("reports a failed datagram send and keeps managing the staff forwarder", async () => {
   const run = await start(configuration, { failedProbe: true });
