@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { effectiveOrderStart, type OrderStart } from "./zone-order-start.js";
-import { assertNoCounterTables } from "./counter-zone-tables.js";
+import { activeServiceZones, applyCounterService } from "./operations-service-zones.js";
 import { rangeSpanInDay } from "./service-day.js";
 import { stopInstant } from "./last-orders.js";
 import { readServiceDayPlan, serviceDayOf } from "./day-resolver.js";
@@ -107,47 +107,6 @@ export function storedTime(value: string): string {
 /** A stored `HH:MM:SS` time as the `HH:MM` the wire carries. */
 export function wireTime(value: string): string {
   return value.slice(0, 5);
-}
-
-function activeServiceZones(tx: Transaction, affected?: SQL) {
-  return tx
-    .select({
-      id: floorZones.id,
-      name: floorZones.name,
-      departmentId: departments.id,
-      departmentName: departments.name,
-      zoneOrderStart: floorZones.orderStart,
-      departmentOrderStart: departments.orderStart,
-      zonePaidWhen: floorZones.paidWhen,
-      departmentPaidWhen: departments.paidWhen,
-      tablePayFirst: floorZones.tablePayFirst,
-      tableOrdering: floorZones.tableOrdering,
-      active: floorZones.active,
-    })
-    .from(floorZones)
-    .innerJoin(departments, eq(departments.id, floorZones.departmentId))
-    .where(and(affected, eq(floorZones.active, true), eq(departments.active, true)))
-    .orderBy(floorZones.displayOrder, floorZones.name, floorZones.id);
-}
-
-async function applyCounterService(
-  tx: Transaction,
-  affected: SQL,
-  field: "orderStart" | "departmentId",
-) {
-  await assertNoCounterTables(tx, affected, field);
-  const counters = (await activeServiceZones(tx, affected))
-    .filter(
-      (row) =>
-        row.tableOrdering !== "off" &&
-        effectiveOrderStart(row.zoneOrderStart, row.departmentOrderStart) === "counter",
-    )
-    .map((row) => row.id);
-  if (counters.length)
-    await tx
-      .update(floorZones)
-      .set({ tableOrdering: "off" })
-      .where(inArray(floorZones.id, counters));
 }
 
 export async function tableOrderingAreas(tx: Transaction) {
