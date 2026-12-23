@@ -2878,10 +2878,13 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   stacked on a phone, "None" first, with one Save, as the Payments card saves. The Prints of the
   printer chosen for receipts adds "Dashboard receipts", and of the one chosen for invoices
   "Dashboard invoices": each with "Booking payments" in the wide list and in the printer's window
-  (`p8`), and the name alone in a phone row. Record a payment starts on the same printers, and staff
-  can choose another. No-show, Cancel and Refund… say how each corrected
-  document reaches the guest (Patterns, "A booking's payments (Dashboard)"). The setting: owner, 20 Dec 2026
-  21:05, relayed by the watcher. Its place and look: lane P's reads, cleared by the watcher
+  (`p8`), and the name alone in a phone row. A printer that prints a department's receipts, chosen
+  there or inherited from the venue, adds "Department receipts" («Tickets de departamento») with the
+  names of those departments in the wide list and in the printer's window, and the name of the line
+  alone in a phone row (lane P's reads, 23 Dec 2026, #6954; not an owner decision). Record a payment
+  starts on the printers the Venue printers card names, and staff can choose another.
+  No-show, Cancel and Refund… say how each corrected document reaches the guest (Patterns, "A
+  booking's payments (Dashboard)"). The setting: owner, 20 Dec 2026 21:05, relayed by the watcher. Its place and look: lane P's reads, cleared by the watcher
   21 Dec 2026 06:19; not an owner decision (#6674).
 - **Venue settings and its tabs:** `mockups/2026-11-29-venue-settings-tabs/` `1-business`,
   `2-venue`, `3-languages`, `4-phone-business`; Tips card `mockups/2026-12-04-a1854-card-readers/r14.png`;
@@ -2925,6 +2928,21 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
 - **A department's Service tab and a zone's service fields:**
   `mockups/2026-11-30-service-tab-joined-buttons/` option B. Spec:
   `2026-11-30-service-tab-joined-buttons.md`. Approved 30 Nov.
+- **A department's receipt printer:** as built (#6954),
+  `~/waitron-campaign-n/receipts/a2011-ui/pr5/built/`. "Receipt printer" («Impresora de tickets») is
+  the first field on a department's Receipts tab. With none of its own, it shows the venue's receipt
+  printer as an inherited value, "↳ Bar" with its paper, and "switched off" when it is, or "↳ None"
+  when the venue has none. The list starts with "↳ Inherit: Bar", then every switched-on receipt
+  printer by name; a saved or picked one since switched off stays, marked "switched off". There is no
+  "No printer" choice. Under the field: "For bills closed unpaid at day end or on a device with no
+  printer." («Para cuentas cerradas sin cobrar al final del día o en un dispositivo sin impresora.»).
+  A save refused because the printer was switched off meanwhile keeps the choice and puts "This
+  printer is switched off." in red between the field and that line. Inheriting the venue's printer:
+  owner, 22 Dec 2026, "a per department main printer which inherits from the venue main printer". The
+  built field and the Printers page: owner, 23 Dec 2026 11:34, "Land it when green (Recommended)".
+  The line under the field: the watcher, 23 Dec 2026 06:05, not an owner decision. Set aside, in
+  `~/waitron-campaign-l/receipts/a2011/drawings/`: `d3-*-none-*`, `d3-*-open-*` and the longer line
+  under the field in every `d3` picture.
 - **Courses page and a department's Tables tab:** `mockups/2026-11-28-courses-fire-hold/` `list`,
   `open`, `phone`, `tables`. Spec: `2026-11-28-a1650-table-warnings-design.md` §4–5. Approved
   28 Nov.
