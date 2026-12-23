@@ -113,8 +113,6 @@ export const restoreEn = {
   "cloud_restore.back": "Back",
 
   "live_source.heading": "Import a configuration",
-  "live_source.intro":
-    "Copy menus, layouts, staff profiles and settings from a configuration export.",
   "live_source.export": "Configuration export",
   "live_source.export_help_label": "Help with configuration export",
   "live_source.export_help":
@@ -127,7 +125,6 @@ export const restoreEn = {
   "live_source.hide_passphrase": "Hide export passphrase",
   "live_source.import": "Review configuration",
   "live_source.start_empty": "Start empty",
-  "live_source.empty_intro": "Create a fresh live restaurant and enter its configuration yourself.",
   "live_source.back": "Back",
 
   "config_preview.heading": "Review configuration",
@@ -281,8 +278,6 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "cloud_restore.back": "Volver",
 
   "live_source.heading": "Importar una configuración",
-  "live_source.intro":
-    "Copia cartas, planos, perfiles del personal y ajustes de una exportación de configuración.",
   "live_source.export": "Exportación de configuración",
   "live_source.export_help_label": "Ayuda sobre la exportación de configuración",
   "live_source.export_help":
@@ -295,7 +290,6 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "live_source.hide_passphrase": "Ocultar la contraseña de exportación",
   "live_source.import": "Revisar la configuración",
   "live_source.start_empty": "Empezar desde cero",
-  "live_source.empty_intro": "Crea un restaurante en vivo nuevo y configúralo tú.",
   "live_source.back": "Volver",
 
   "config_preview.heading": "Revisar la configuración",
@@ -448,8 +442,6 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "cloud_restore.back": "Enrere",
 
   "live_source.heading": "Importa una configuració",
-  "live_source.intro":
-    "Copia menús, plànols, perfils de personal i ajustos des d’una exportació de configuració.",
   "live_source.export": "Exportació de configuració",
   "live_source.export_help_label": "Ajuda sobre l’exportació de configuració",
   "live_source.export_help":
@@ -462,8 +454,6 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "live_source.hide_passphrase": "Amaga la frase de pas de l’exportació",
   "live_source.import": "Revisa la configuració",
   "live_source.start_empty": "Comença de zero",
-  "live_source.empty_intro":
-    "Crea un restaurant nou en funcionament i introdueix-ne la configuració.",
   "live_source.back": "Enrere",
 
   "config_preview.heading": "Revisa la configuració",
@@ -530,8 +520,6 @@ export const restoreValencia = {
   "cloud_restore.selection.approve_again":
     "La sessió de Waitron Cloud que va aprovar esta sol·licitud ja no l’autoritza.",
   "live_source.passphrase_short": "Introduïx una frase de pas de 12 caràcters com a mínim.",
-  "live_source.empty_intro":
-    "Crea un restaurant nou en funcionament i introduïx-ne la configuració.",
   "config_preview.stations": "Estacions que queden sense impressora ni pantalla",
   "config_preview.previous": "{station}: usava {printers}",
   "config_preview.demo": "la impressora de demostració, només per a practicar",

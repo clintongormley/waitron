@@ -206,14 +206,12 @@ export class SetupModeScreen extends LitElement {
                 data-test="choose-recover"
                 heading=${t("mode.recover.heading")}
                 @click=${() => this.#chooseExisting("role")}
-                >${t("mode.recover.copy")}</wt-choice-row
-              >`
+              ></wt-choice-row>`
             : html`<wt-choice-row
                 data-test="choose-existing"
                 heading=${t("mode.existing.heading")}
                 @click=${() => this.#chooseExisting("role")}
-                >${t("mode.existing.copy")}</wt-choice-row
-              >`
+              ></wt-choice-row>`
         }
       </div>
     `;

@@ -5,8 +5,7 @@ export const startEn = {
   "admin.pin.held_hint": "Leave blank to keep your PIN.",
   "admin.cloud_expired": "The box no longer holds your administrator credentials.",
   "cloud_sign_in.heading": "Connect to Waitron Cloud",
-  "cloud_sign_in.copy":
-    "Sign in or create an account. Waitron will connect this box when you save the venue.",
+  "cloud_sign_in.copy": "Waitron will connect this box when you save the venue.",
   "cloud_sign_in.sign_in": "Sign in to Waitron Cloud",
   "cloud_sign_in.skip": "Skip",
   "cloud_sign_in.error": "Cloud sign-in didn’t finish.",
@@ -156,10 +155,7 @@ export const startEn = {
   "mode.live.heading": "Start a new restaurant",
   "mode.live.copy": "Every sale is sent to the tax agency (AEAT). You can't change this later.",
   "mode.existing.heading": "Join or recover a restaurant",
-  "mode.existing.copy":
-    "Add this box as a spare for a restaurant that's already running, or bring one back from a backup.",
   "mode.recover.heading": "Recover a restaurant",
-  "mode.recover.copy": "Bring a restaurant back from a backup.",
   "mode.confirm.heading": "This is permanent",
   "mode.confirm.warning":
     "A new restaurant sends every sale to the tax agency (AEAT) and can NEVER become a demo — this is permanent.",
@@ -168,7 +164,6 @@ export const startEn = {
   "mode.confirm.button": "Start a new restaurant",
 
   "admin.heading": "Your account",
-  "admin.intro": "Create the account that manages this box. You can add more people later.",
   "admin.first_names.label": "First name(s)",
   "admin.first_names.error": "Enter your first name(s).",
   "admin.first_names.hint": "As on your ID",
@@ -222,8 +217,7 @@ export const startEs: Record<keyof typeof startEn, string> = {
   "admin.pin.held_hint": "Déjalo en blanco para conservar tu PIN.",
   "admin.cloud_expired": "El servidor ya no conserva tus credenciales de administrador.",
   "cloud_sign_in.heading": "Conecta con Waitron Cloud",
-  "cloud_sign_in.copy":
-    "Inicia sesión o crea una cuenta. Waitron conectará este servidor cuando guardes el local.",
+  "cloud_sign_in.copy": "Waitron conectará este servidor cuando guardes el local.",
   "cloud_sign_in.sign_in": "Iniciar sesión en Waitron Cloud",
   "cloud_sign_in.skip": "Omitir",
   "cloud_sign_in.error": "No se ha completado el inicio de sesión en Cloud.",
@@ -380,10 +374,7 @@ export const startEs: Record<keyof typeof startEn, string> = {
   "mode.live.heading": "Empezar un restaurante nuevo",
   "mode.live.copy": "Cada venta se envía a la AEAT. No podrás cambiarlo después.",
   "mode.existing.heading": "Unirse a un restaurante o recuperarlo",
-  "mode.existing.copy":
-    "Añade este servidor como reserva de un restaurante que ya está en marcha, o recupera uno desde una copia de seguridad.",
   "mode.recover.heading": "Recuperar un restaurante",
-  "mode.recover.copy": "Recupera un restaurante desde una copia de seguridad.",
   "mode.confirm.heading": "Esto es permanente",
   "mode.confirm.warning":
     "Un restaurante nuevo envía cada venta a la AEAT y NUNCA puede convertirse en uno de demostración: es permanente.",
@@ -392,8 +383,6 @@ export const startEs: Record<keyof typeof startEn, string> = {
   "mode.confirm.button": "Empezar un restaurante nuevo",
 
   "admin.heading": "Tu cuenta",
-  "admin.intro":
-    "Crea la cuenta que gestiona este servidor. Puedes añadir más personas más adelante.",
   "admin.first_names.label": "Nombre(s)",
   "admin.first_names.error": "Introduce tu nombre o nombres.",
   "admin.first_names.hint": "Como en tu documento",
@@ -448,8 +437,7 @@ export const startCa: Record<keyof typeof startEn, string> = {
   "admin.pin.held_hint": "Si deixes el camp en blanc, conservaràs el PIN.",
   "admin.cloud_expired": "El servidor ja no conserva les credencials d’administració.",
   "cloud_sign_in.heading": "Connecta’t a Waitron Cloud",
-  "cloud_sign_in.copy":
-    "Inicia sessió o crea un compte. Waitron connectarà el servidor quan guardis el local.",
+  "cloud_sign_in.copy": "Waitron connectarà el servidor quan guardis el local.",
   "cloud_sign_in.sign_in": "Inicia sessió a Waitron Cloud",
   "cloud_sign_in.skip": "Omet",
   "cloud_sign_in.error": "No s’ha completat l’inici de sessió al Cloud.",
@@ -614,10 +602,7 @@ export const startCa: Record<keyof typeof startEn, string> = {
   "mode.live.copy":
     "Cada venda s’envia a l’Agència Tributària (AEAT). Més endavant no ho podràs canviar.",
   "mode.existing.heading": "Uneix-te a un restaurant o recupera’l",
-  "mode.existing.copy":
-    "Incorpora el servidor nou com a reserva d’un restaurant que ja està en funcionament o recupera’n un des d’una còpia de seguretat.",
   "mode.recover.heading": "Recupera un restaurant",
-  "mode.recover.copy": "Recupera un restaurant des d’una còpia de seguretat.",
   "mode.confirm.heading": "Aquesta decisió és permanent",
   "mode.confirm.warning":
     "Un restaurant nou envia cada venda a l’Agència Tributària (AEAT) i MAI es pot convertir en un restaurant de demostració. És una decisió permanent.",
@@ -626,8 +611,6 @@ export const startCa: Record<keyof typeof startEn, string> = {
   "mode.confirm.button": "Inicia un restaurant nou",
 
   "admin.heading": "El teu compte",
-  "admin.intro":
-    "Crea el compte d’administració del servidor. Més endavant hi podràs afegir més persones.",
   "admin.first_names.label": "Nom o noms",
   "admin.first_names.error": "Introdueix el teu nom o noms.",
   "admin.first_names.hint": "Tal com consta al document d’identitat",
@@ -678,8 +661,7 @@ export const startCa: Record<keyof typeof startEn, string> = {
 };
 
 export const startValencia = {
-  "cloud_sign_in.copy":
-    "Inicia sessió o crea un compte. Waitron connectarà el servidor quan guardes el local.",
+  "cloud_sign_in.copy": "Waitron connectarà el servidor quan guardes el local.",
   "admin.cloud_expired": "El servidor ja no conserva les credencials d’administració.",
   "emergency.authenticator":
     "Necessites una aplicació d’autenticació configurada a Waitron abans de l’avaria del servidor. Ací no la pots configurar.",

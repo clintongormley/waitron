@@ -117,8 +117,6 @@ export const restoreGl: Record<keyof typeof restoreEn, string> = {
   "cloud_restore.check.old_box": "Non se aceptou a túa resposta sobre o servidor anterior.",
   "cloud_restore.back": "Volve",
   "live_source.heading": "Importa unha configuración",
-  "live_source.intro":
-    "Copia cartas, planos, perfis do persoal e axustes dunha exportación de configuración.",
   "live_source.export": "Exportación de configuración",
   "live_source.export_help_label": "Axuda sobre a exportación de configuración",
   "live_source.export_help":
@@ -131,7 +129,6 @@ export const restoreGl: Record<keyof typeof restoreEn, string> = {
   "live_source.hide_passphrase": "Oculta o contrasinal de exportación",
   "live_source.import": "Revisa a configuración",
   "live_source.start_empty": "Comeza de novo",
-  "live_source.empty_intro": "Crea un restaurante en vivo novo e configúrao ti mesmo.",
   "live_source.back": "Volve",
   "config_preview.heading": "Revisa a configuración",
   "config_preview.copy_heading": "Configuración que se copia",

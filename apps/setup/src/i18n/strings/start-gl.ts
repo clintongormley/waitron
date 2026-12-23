@@ -5,8 +5,7 @@ export const startGl: Record<keyof typeof startEn, string> = {
   "admin.pin.held_hint": "Déixao en branco para conservar o teu PIN.",
   "admin.cloud_expired": "O servidor xa non conserva as túas credenciais de administrador.",
   "cloud_sign_in.heading": "Conecta con Waitron Cloud",
-  "cloud_sign_in.copy":
-    "Inicia sesión ou crea unha conta. Waitron conectará este servidor cando gardes o local.",
+  "cloud_sign_in.copy": "Waitron conectará este servidor cando gardes o local.",
   "cloud_sign_in.sign_in": "Inicia sesión en Waitron Cloud",
   "cloud_sign_in.skip": "Omite",
   "cloud_sign_in.error": "Non se completou o inicio de sesión en Cloud.",
@@ -160,10 +159,7 @@ export const startGl: Record<keyof typeof startEn, string> = {
   "mode.live.copy":
     "Cada venda envíase á Axencia Tributaria (AEAT). Despois non poderás cambiar esta opción.",
   "mode.existing.heading": "Incorpórate a un restaurante ou recupérao",
-  "mode.existing.copy":
-    "Engade este servidor como reserva dun restaurante que xa está en marcha, ou recupera un desde unha copia de seguridade.",
   "mode.recover.heading": "Recupera un restaurante",
-  "mode.recover.copy": "Recupera un restaurante desde unha copia de seguridade.",
   "mode.confirm.heading": "Isto é permanente",
   "mode.confirm.warning":
     "Un restaurante novo envía cada venda á AEAT e NUNCA pode converterse nun de demostración: é permanente.",
@@ -171,8 +167,6 @@ export const startGl: Record<keyof typeof startEn, string> = {
   "mode.confirm.back": "Volve",
   "mode.confirm.button": "Comeza un restaurante novo",
   "admin.heading": "A túa conta",
-  "admin.intro":
-    "Crea a conta que xestiona este servidor. Podes engadir máis persoas máis adiante.",
   "admin.first_names.label": "Nome(s)",
   "admin.first_names.error": "Introduce o teu nome ou nomes.",
   "admin.first_names.hint": "Como no teu documento",

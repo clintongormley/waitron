@@ -169,7 +169,6 @@ export class SetupLiveSourceScreen extends LitElement {
     return html`<div class="choices">
       <wt-card raised data-test="import-form">
         <h1>${t("live_source.heading")}</h1>
-        <p>${t("live_source.intro")}</p>
         <wt-file-input
           class="field"
           name="configuration-export"
@@ -231,7 +230,6 @@ export class SetupLiveSourceScreen extends LitElement {
       </wt-card>
       <wt-card raised>
         <h2>${t("live_source.start_empty")}</h2>
-        <p>${t("live_source.empty_intro")}</p>
         <wt-button variant="secondary" data-test="empty" @click=${() => this.#empty()}
           >${t("live_source.start_empty")}</wt-button
         >

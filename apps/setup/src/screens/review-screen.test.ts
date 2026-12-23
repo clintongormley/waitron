@@ -258,19 +258,6 @@ function everyRowDraft(mode: "demo" | "live"): DeepPartial<ProvisionBody> {
   return draft;
 }
 
-const GROUP_EXPLANATIONS = {
-  "en-GB": [
-    "These details identify the legal business on invoices and tax records.",
-    "These details describe the place where sales are made and receipts are issued.",
-    "This account signs in to manage the venue after setup.",
-  ],
-  "es-ES": [
-    "Estos datos identifican al negocio en las facturas y los registros fiscales.",
-    "Estos datos describen el lugar donde se hacen las ventas y se emiten los recibos.",
-    "Con esta cuenta iniciarás sesión para gestionar el local después de configurarlo.",
-  ],
-} as const;
-
 describe("setup-review-screen's explanations", () => {
   afterEach(() => setLocale("en-GB"));
 
@@ -283,28 +270,23 @@ describe("setup-review-screen's explanations", () => {
   });
 
   it.each(["en-GB", "es-ES"] as const)(
-    "shows each section's explanation as a muted line directly under its heading (%s)",
+    "shows the details immediately below each labelled heading (%s)",
     async (locale) => {
       setLocale(locale);
-      const { el, host } = await mountWidget<SetupReviewScreen>("setup-review-screen", {
+      const { el } = await mountWidget<SetupReviewScreen>("setup-review-screen", {
         draft: everyRowDraft("live"),
       });
-      host.style.setProperty("--wt-color-text-muted", "rgb(7, 8, 9)");
       const groups = [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-group]")];
       expect(groups).toHaveLength(3);
-      groups.forEach((group, index) => {
+      groups.forEach((group) => {
         const heading = group.querySelector("h2")!;
         expect(group.getAttribute("aria-labelledby")).toBe(heading.id);
         const header = heading.parentElement!;
-        const line = header.nextElementSibling as HTMLElement;
-        expect(line.tagName).toBe("P");
-        expect(line.textContent?.trim()).toBe(GROUP_EXPLANATIONS[locale][index]);
-        expect(line.checkVisibility()).toBe(true);
-        expect(getComputedStyle(line).color).toBe("rgb(7, 8, 9)");
-        const lineBox = line.getBoundingClientRect();
-        expect(lineBox.top).toBeGreaterThanOrEqual(header.getBoundingClientRect().bottom - 1);
-        expect(lineBox.bottom).toBeLessThanOrEqual(
-          group.querySelector("dl")!.getBoundingClientRect().top,
+        const details = header.nextElementSibling!;
+        expect(details.tagName).toBe("DL");
+        expect(details.checkVisibility()).toBe(true);
+        expect(details.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+          header.getBoundingClientRect().bottom - 1,
         );
       });
     },
@@ -439,6 +421,7 @@ describe("setup-review-screen", () => {
     expect(q(el, "[data-test=summary-legalName]")!.closest("[data-group]")).toBe(groups[0]);
     expect(q(el, "[data-test=summary-invoiceLocales]")!.closest("[data-group]")).toBe(groups[1]);
     expect(q(el, "[data-test=summary-admin-email]")!.closest("[data-group]")).toBe(groups[2]);
+    expect(q(el, "h1 + p")).toBeNull();
     const destinations: string[] = [];
     host.addEventListener("setup-goto", (event) =>
       destinations.push((event as CustomEvent<{ screen: string }>).detail.screen),
@@ -454,6 +437,8 @@ describe("setup-review-screen", () => {
     const draft = fullDraft();
     draft.mode = "demo";
     const { el } = await mountWidget<SetupReviewScreen>("setup-review-screen", { draft });
+    expect(q(el, "h1 + p")).toBeNull();
+    expect(q(el, "[data-group] .group-help")).toBeNull();
     expect(text(el, "[data-test=mode-badge]")).toBe("Demo");
     expect(el.shadowRoot!.querySelectorAll("[data-test=demo-defaults]")).toHaveLength(1);
     expect(q(el, "[data-test=summary-mode]")).toBeNull();
@@ -483,19 +468,10 @@ describe("setup-review-screen", () => {
     }
   });
 
-  it("explains every group under its heading, and no row", async () => {
+  it("labels the receipt language and leaves explanations off individual rows", async () => {
     const { el } = await mountWidget<SetupReviewScreen>("setup-review-screen", {
       draft: fullDraft(),
     });
-    const groupHelp = [
-      "These details identify the legal business on invoices and tax records.",
-      "These details describe the place where sales are made and receipts are issued.",
-      "This account signs in to manage the venue after setup.",
-    ];
-    const groups = el.shadowRoot!.querySelectorAll<HTMLElement>("[data-group]");
-    expect(
-      [...groups].map((group) => group.querySelector(".group-header + p")?.textContent?.trim()),
-    ).toEqual(groupHelp);
     expect(
       q(el, "[data-test=summary-invoiceLocales]")!
         .closest("dd")

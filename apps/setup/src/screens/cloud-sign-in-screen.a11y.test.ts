@@ -23,6 +23,10 @@ for (const theme of ["light", "dark"] as const)
             },
             theme,
           );
+          if (locale === "en-GB")
+            expect(el.shadowRoot!.querySelector("p")?.textContent?.trim()).toBe(
+              "Waitron will connect this box when you save the venue.",
+            );
           await expectNoA11yViolations(host);
           const action = (name: string) =>
             el

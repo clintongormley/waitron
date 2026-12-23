@@ -68,6 +68,8 @@ describe("SetupLiveSourceScreen", () => {
 
   it("offers a separate empty production path", async () => {
     const { el, host } = await mountWidget<SetupLiveSourceScreen>("setup-live-source-screen", {});
+    expect(q(el, "h1 + p")).toBeNull();
+    expect(q(el, "h2 + p")).toBeNull();
     const patch = vi.fn();
     const goto = vi.fn();
     host.addEventListener("setup-patch", patch);

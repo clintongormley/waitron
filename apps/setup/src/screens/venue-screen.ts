@@ -1218,8 +1218,7 @@ export class SetupVenueScreen extends LitElement {
     );
     return html`
       <h1>${t("venue.heading")}</h1>
-      <p class="intro">${this.#demo ? t("venue.intro_demo") : t("venue.intro")}</p>
-
+      ${this.#demo ? html`<p class="intro">${t("venue.intro_demo")}</p>` : nothing}
       ${this.#demo ? nothing : html`<h2>${t("venue.section.business")}</h2>`}
       <wt-combobox
         class="field"

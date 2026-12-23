@@ -12,7 +12,7 @@ import { deriveDisplayName } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
-import { actionsStyles, fieldStyles, introStyles, pairStyles } from "../form-styles.js";
+import { actionsStyles, fieldStyles, pairStyles } from "../form-styles.js";
 import { dispatchSetupGoto, dispatchSetupPatch } from "../events.js";
 import type { DeepPartial } from "../setup-app.js";
 import type { ProvisionBody } from "../api/client.js";
@@ -77,7 +77,6 @@ export class SetupAdminScreen extends LitElement {
     pageTitleStyles,
     fieldStyles,
     actionsStyles,
-    introStyles,
     pairStyles,
     css`
       :host {
@@ -252,7 +251,6 @@ export class SetupAdminScreen extends LitElement {
     const field = (key: AdminField, type?: string) => this.#field(key, errors.has(key), type);
     return html`
       <h1>${t("admin.heading")}</h1>
-      <p class="intro">${t("admin.intro")}</p>
       <div class="pair">${field("firstNames")} ${field("lastNames")}</div>
       ${field("displayName")} ${field("email", "email")}
       <div class="pair">${field("password", "password")} ${field("pin", "password")}</div>

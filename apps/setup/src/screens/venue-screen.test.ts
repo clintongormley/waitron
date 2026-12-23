@@ -2271,8 +2271,17 @@ describe("setup-venue-screen layout", () => {
     );
   });
 
-  it("shows the intro in the muted text colour", async () => {
-    const { el, host } = await mountWidget<SetupVenueScreen>("setup-venue-screen", {});
+  it("explains the supplied identity only for demo venues", async () => {
+    const { el: live } = await mountWidget<SetupVenueScreen>("setup-venue-screen", {
+      draft: { mode: "live" },
+    });
+    expect(q(live, ".intro")).toBeNull();
+    const { el, host } = await mountWidget<SetupVenueScreen>("setup-venue-screen", {
+      draft: { mode: "demo" },
+    });
+    expect(q(el, ".intro")?.textContent?.trim()).toBe(
+      "Waitron supplies a made-up business identity and invoice settings; you can review them before setup.",
+    );
     host.style.setProperty("--wt-color-text-muted", "rgb(7, 8, 9)");
     expect(getComputedStyle(q(el, ".intro")!).color).toBe("rgb(7, 8, 9)");
   });
