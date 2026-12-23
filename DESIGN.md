@@ -1395,7 +1395,7 @@ file alone is in `docs/superpowers/specs/`.
 
 ### Choosing one
 
-- **Use:** a short fixed set (two to four options whose labels fit one row at 390 px in every language the app has) uses `wt-segmented-control`, the pick-one bar. Radios are used only when the options grow with the venue's data, sit one per row in a table, or carry their own field or long explanation under them: on the till as `wt-choice-tile` rows, on the dashboard through `renderRadioChoices` (`apps/dashboard/src/widgets/radio-choice-row.ts`), on the guest's menu as plain rows with the shared mark (`packages/ui/src/choice-control-row.ts`). An option that cannot be used is left out, never greyed, with three exceptions: on the Dashboard's Options list, a sold-out default stays checked but cannot be pressed, its radio keeping its dot, drawn in the muted text colour so it still reads as chosen; on the till's Pay, Items stays in its place, greyed, with its reason under the ways to pay (not an owner decision); and on the guest's menu, when ordering is on, a variant or extra with an excluded allergen stays, greyed, with its reason, and the other ticks are greyed at a list's maximum (not an owner decision). A new Options list starts with no Default radio selected (watcher, 17 Dec 2026 22:23, A2099, #6408; not an owner decision). A single fixed option is shown as text, not as a choice.
+- **Use:** a short fixed set (two to four options whose labels fit one row at 390 px in every language the app has) uses `wt-segmented-control`, the pick-one bar. Radios are used only when the options grow with the venue's data, sit one per row in a table, or carry their own field or long explanation under them: on the till as `wt-choice-tile` rows, on the dashboard through `renderRadioChoices` (`apps/dashboard/src/widgets/radio-choice-row.ts`), on the guest's menu as plain rows with the shared mark (`packages/ui/src/choice-control-row.ts`). An option that cannot be used is left out, never greyed, with three exceptions: on the Dashboard's Options list, a sold-out default stays checked but cannot be pressed, its radio keeping its dot, drawn in the muted text colour so it still reads as chosen; on the till's Pay, Items stays in its place, greyed, with its reason under the ways to pay (not an owner decision); and on the guest's menu, when ordering is on, a variant, an extra or a set menu's dish with an excluded allergen stays, greyed, with its reason, as does a set menu's sold-out dish, and the other ticks are greyed at a list's maximum (not an owner decision). A new Options list starts with no Default radio selected (watcher, 17 Dec 2026 22:23, A2099, #6408; not an owner decision). A single fixed option is shown as text, not as a choice.
 - **Exception:** the till's Language choice (You's Language page, the menu before sign-in and the kitchen ☰ menu) is the Dashboard's drop-down list, `wt-language-chooser`: a button with the current language and ⌄ that opens a list, one language to a row at least 44 px tall, a single line between rows, a tick and a pale fill on the chosen one. In a menu it is one row: the label at the left, the button at the right with the language's full name at every width, and the list ending where the button ends. On You's Language page the title is the label, and the list starts where the button starts. In the corner of a screen with no menu, the button shows the short code on a phone. Theme keeps the joined bar. (Owner, 22 Dec 2026, "A drop-down list", and on the built screens, 23 Dec 2026, "Land it when green (Recommended)"; #6873, C125-GL. The label's place, the full name and the alignment are lane P's reads, not an owner decision.)
 - **Exception:** "When it needs approval", in a cancellation or discount reason, is the pick-one bar although its options carry fields: the chosen option's hint and then its fields sit under the bar.
 - **A choice names what it will do now:** when someone pays part of a bill, the bar reads "Part payment | Separate receipt" («Pago parcial | Ticket propio»), or "Part payment | Separate invoice" («Factura propia») while that payment has full invoice details. It starts on Part payment for every payer, and shows no caption or required star; its name, "Receipt for this amount" («Ticket de este importe»), is spoken only. "Receipt instead" clears those details, changes the word back and leaves the choice selected. Pay, its confirmation and the An amount keypad always agree, and Paid uses the same words (owner, 12 Dec 2026 10:48; landed 13 Dec 16:35, desk `done/20261212-2306-e-a1949-separate-invoice.md`, #5781; starting on Part payment with no caption, owner, 13 Dec 2026 16:17, desk `done/20261212-2130-l-a2011-pay-no-printer.md` Q2, A2031, #5960).
@@ -2830,28 +2830,36 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
 - **Customer menu (the guest's phone):** `shots/guest-menu-mock-18.png`; its plain list page
   `mockups/2026-12-02-built-twice/pB-recovery-*`. Spec: `2026-11-24-customer-menu-design.md`;
   one-of-each round 13. Approved 24 Nov; 2 Dec. On a box with a Cloud address, "Report illegal
-  content" («Denunciar contenido ilegal») is the last line of the menu, of each dish or set menu
-  and of the list of menus: small, muted and underlined, at the left edge, with a 44 px tap height
-  (owner, 22 Dec 2026, D747; built in #6857). On a page with a bar at its foot (the menu or a
-  dish), the link comes before the bar. **Your order**, the Dashboard's preview and the printed menu leave it out.
+  content" («Denunciar contenido ilegal») is the last line of the menu, of each dish or set menu and
+  of the list of menus: small, muted and underlined, at the left edge, with a 44 px tap height
+  (owner, 22 Dec 2026, D747; built in #6857). On a page with a bar at its foot (the menu, a dish or
+  a set menu), the link comes before the bar and is whole above it at the end of the page. The bar
+  stays at the foot of the screen on a short page, while a long one scrolls, and at its very end
+  (the watcher, 23 Dec 2026 02:07 and 02:33; not an owner decision). **Your order**, the Dashboard's
+  preview and the printed menu leave it out.
   **Ordering:** `mockups/2026-12-22-online-ordering/` `b1` 1, `c1` 3–4, `s1` 2, `s2` 2. Spec:
   `2026-12-22-online-ordering-design.md` §4. Approved 22 Dec. Built in #6840 for dishes with nothing
-  to choose and in #6864 for the rest, on a test page only; no guest can order yet. The place is an outlined card under the
-  venue's name, and again in **Your order** («Tu pedido»): an icon, the table in bold, its seating
-  area in grey. A counted dish with nothing to choose has a round plus, over the photo's lower
-  corner, or at the right of its row without a photo. One tap adds one and the plus becomes the
-  count; tapping the count opens − n + (`wt-stepper`) under the dish's words. The bar at the foot
-  (`wt-foot-button-bar`) shows "View order (4)" and the total, and opens **Your order**: each dish
-  on one line with its round count, name and amount, then Total. Tapping a count there opens − n +
-  in its place. A menu without ordering has no card, plus or bar. Not drawn, and not owner
-  decisions: the open − n + in either place, a row without a photo, and the wide layout (A2275).
+  to choose in #6864 for the other dishes and in #6881 for set menus, on a test page only; no guest
+  can order yet. The place is an outlined card under the venue's name, and again in **Your order**
+  («Tu pedido»): an icon, the table in bold, its seating area in grey. A counted dish with nothing
+  to choose has a round plus, over the photo's lower corner, or at the right of its row without a
+  photo. One tap adds one and the plus becomes the count; tapping the count opens − n +
+  (`wt-stepper`) under the dish's words. The section strip and its line run to both edges of the
+  screen at every width, with or without photos, so a photo's plus never shows beside it while the
+  menu scrolls; its words start where the page's words start. The read-only menu's strip keeps to
+  the width of the text (the watcher, 23 Dec 2026 01:31 and 02:26; not an owner decision). The bar
+  at the foot (`wt-foot-button-bar`) shows "View order (4)" and the total, and opens **Your order**:
+  each dish on one line with its round count, name and amount, then Total. Tapping a count there
+  opens − n + in its place. A menu without ordering has no card, plus or bar. Not drawn, and not
+  owner decisions: the open − n + in either place, a row without a photo, and the wide layout
+  (A2275).
   **A dish's own page, when ordering is on:** `b1` 3, the rows and button of `c2` 1, and `s2` 2 for
   the order's line. A dish with something to choose also has the plus; it opens the dish's page and
   never becomes a count. Choices are plain rows with a line under each, using the shared mark: a
-  radio where exactly one answer is needed, a tick where several are allowed or one may be left
-  out, and `wt-stepper` at the row's end for an extra that can be taken more than once. The price is
-  at the right, before the stepper where there is one. Beside each question's heading, small, are
-  the till's words for how many to choose ("Choose 1 to 3"), from the rule both share
+  radio where exactly one answer is needed, a tick where several are allowed or one may be left out,
+  and `wt-stepper` at the row's end for an extra that can be taken more than once. The price is at
+  the right, before the stepper where there is one. Beside each question's heading, small, are the
+  till's words for how many to choose ("Choose 1 to 3"), from the rule both share
   (`packages/shared/src/choice-rule.ts`; the watcher, 22 Dec 2026 22:15 and 22:38; not an owner
   decision). At the maximum of a list that allows several, the other ticks are greyed, and so is
   each stepper's +. The foot holds − 1 + and **Add** with the price, on a plain dish too (the
@@ -2865,6 +2873,23 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   radio or tick row is greyed, and a counted extra has only its − and + greyed. Not drawn, and not
   owner decisions: variants, the words beside the heading, the stepper in a row, greyed choices, the
   maximum, and the wide layout.
+  **A set menu, when ordering is on:** `c2` 1 for its page, and `s2` 2 for the order's line. Its
+  card has a pale outline, where the read-only menu's is in the main colour, and the same round plus
+  as a dish, after the price; the plus and the name both open its page. The courses are headings in
+  the venue's own names, a course that takes either of two reads "Dessert or Coffee", and the dishes
+  under them are the rows of a dish's own page: a radio where the course takes one dish,
+  `wt-stepper` at the row's end where it takes more ("2 × Starter"). A supplement is at the right as
+  "+€4.00", on the read-only menu too. A sold-out dish stays in its place, greyed, with **Sold out**
+  («Agotado») under its name, and cannot be taken. The foot is the dish page's: the button names the
+  first course still to choose ("Choose Main") and moves to it, then says **Add** with the set's
+  price plus its supplements, times the count. At the most a guest may order, the card keeps its
+  plus and the page's button is grey, "Maximum 5". In **Your order** every set menu is a line of its
+  own with a count of 1, even when two are the same, its dishes in small grey under the name and a
+  repeated dish as "2 × Soup"; its − removes it. A set menu with a course that has nothing left to
+  take, or with a dish that has options or extras, has no plus and stays readable. The course names,
+  the price, the count beside Add and the separate lines: the watcher, 23 Dec 2026 00:47; not owner
+  decisions. Not drawn, and not owner decisions: the plus on the card, the sold-out row, a course
+  that takes more than one, the maximum, and the wide layout.
 - **The box's plain pages (waiting, recovery, trust, connection, print agent setup):**
   `mockups/2026-12-02-built-twice/pB-recovery-1280.png`, `pB-recovery-390.png`. Spec: one-of-each
   round 13. Approved 2 Dec. The restore waiting page's clock check and first setup's comparison of
