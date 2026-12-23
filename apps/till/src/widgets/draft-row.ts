@@ -288,7 +288,7 @@ export function draftRow(view: DraftRowView): TemplateResult {
       ?data-grip-box=${view.selecting === true || view.gripBox === true}
       ?data-ticked=${view.ticked}
       ?data-plain=${view.plain === true}
-      ?data-single=${Number(line.quantity) === 1}
+      ?data-narrow-end=${!view.sent && Number(line.quantity) === 1}
     >
       <slot class="draft-row-grip" name=${`grip-${index}`}></slot>
       <slot class="draft-row-lead" name=${`lead-${index}`}></slot>
@@ -560,7 +560,7 @@ export const draftRowStyles = css`
     min-width: var(--wt-tap-min);
     margin-inline-end: calc(-1 * ${OPEN_INSET});
   }
-  :host([counter-round]) .draft-row[data-plain][data-single][data-open] > .draft-row-end {
+  :host([counter-round]) .draft-row[data-plain][data-narrow-end][data-open] > .draft-row-end {
     min-width: var(--wt-space-4);
   }
   :host .draft-row > .draft-row-opened {
@@ -596,9 +596,7 @@ export const draftRowStyles = css`
   :host .draft-row[data-plain] > .draft-row-end {
     grid-column: 2;
   }
-  :host([counter-round])
-    .order-lines
-    > .draft-row[data-plain][data-single]:not([data-open], .sent-row) {
+  :host([counter-round]) .order-lines > .draft-row[data-plain][data-narrow-end]:not([data-open]) {
     grid-template-columns: minmax(0, 1fr) var(--wt-space-4);
   }
   :host([counter-round]) .sent-row > .line-actions {

@@ -412,13 +412,10 @@ describe("till-basket: a stored counter order", () => {
         );
       }
       expect(opened.length).toBeGreaterThan(0);
-      expect(
-        compact.flatMap((row) =>
-          [...row.querySelectorAll("[data-cancel-dish]")].map((button) =>
-            button.getAttribute("data-cancel-dish"),
-          ),
-        ),
-      ).toEqual(_case === "in a round" ? ["l-1"] : []);
+      const selector = ".order-lines > .draft-row [data-cancel-dish]";
+      const buttons = el.shadowRoot!.querySelectorAll(selector);
+      const ids = Array.from(buttons, (button) => button.getAttribute("data-cancel-dish"));
+      expect(ids).toEqual(_case === "in a round" ? ["l-1"] : []);
     },
   );
 
