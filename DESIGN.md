@@ -629,7 +629,8 @@ everything appears and goes at once.
   goes, and one that says what will happen, or what is needed first, stays.
   - **Which lines go and which stay:** `~/waitron-campaign-p/receipts/a2317/grey-sentences.md`, line
     by line for the till and by kind for the Dashboard and setup. A2317 removes the till's, A2319
-    the Dashboard's and A2325 setup's.
+    the Dashboard's, and lane C those still in setup (the finish, Cloud restore, backup location and
+    Join or recover pages).
   - **Owner decisions, 23 Dec 2026:** Sales & takings, 11:40, "Delete the sentences like 'Cash from
     the drawer used to refund....because of it' and 'Cash and Card include...it is refunded'", then
     "Delete all, land it (Recommended)" (#6898); Finish table, 14:03, "Remove all of the grey reason
@@ -3248,6 +3249,10 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   and rows (Refusal line, "Which look") win over `2-review-refused-*`. A reply that cannot be read is
   shown in `wt-text-preview` above the red line, under the muted label "AEAT's reply" («Respuesta de
   la AEAT»), and scrolls inside its own rounded box when long. First setup shows no invoice series.
+  Nothing describes the page or a group: the lines that the frames draw under those headings are left
+  out, and the facts start right under each group's heading (Don't, small grey sentences; owner, 23
+  Dec 2026, 14:39, "Yes, keep the accountant's (Recommended)"; that the rule wins over these four
+  lines, the watcher, 23 Dec 2026 19:16, not an owner decision; A2325, #6988).
 - **First setup's recovery pack (live box):** `5-done-pack-*` in the same folder. Approved 20 Dec
   2026; built in #6708. The line above the key shows the key's own name, not the venue and date
   drawn. Continue appears after Download, Print or Copy. Continue and the Setup complete page after
