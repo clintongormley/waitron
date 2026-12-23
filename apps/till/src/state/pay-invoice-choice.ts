@@ -134,7 +134,9 @@ export function payInvoiceChoiceFor(
   const offered =
     facts.fullInvoices &&
     (bill === undefined
-      ? open.counterPayPanel === true && id === facts.counterOrderId
+      ? open.found
+        ? !!open.found.payInvoice
+        : open.counterPayPanel === true && id === facts.counterOrderId
       : facts.partyOpen);
   if (!offered) return { offered, invoice: null };
   const invoice = paySavedInvoice(open, facts);

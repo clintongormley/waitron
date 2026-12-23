@@ -265,7 +265,7 @@ export async function refreshCollection(
     session !== h.operatorSession() ||
     api !== h.api() ||
     (back && open !== null) ||
-    open?.busy ||
+    (open?.busy && !(invoicePayId === open.id && open.found?.payInvoice)) ||
     checks.billPaymentSending(billId) ||
     (before && (!h.findingBill() || before !== opening.observation)) ||
     (invoicePayId !== undefined && open?.id !== invoicePayId)

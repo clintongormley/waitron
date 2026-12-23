@@ -131,7 +131,7 @@ export class BillPaymentChecks {
   }
   refreshFoundInvoice(id: number, found: NonNullable<PayingOrder["found"]>) {
     const open = this.actions.billPayingNow(id);
-    if (open?.found && open.refusal?.code === "invoice.choice_changed")
+    if (open?.found && (open.found.payInvoice || open.refusal?.code === "invoice.choice_changed"))
       this.billPaying = { ...open, found: { ...open.found, ...found } };
   }
   /** True, after the dialog says why, when the bill on screen has an unsent dish: no new payment

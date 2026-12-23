@@ -25,12 +25,12 @@ import {
   renderInvoiceDetails,
 } from "./invoice-details-view.js";
 
-interface InvoiceBill {
+type InvoiceBill = (
+  { partyId: string; expectedEdit: BillEditExpected } | { partyId: null; expectedEdit: null }
+) & {
   api: TillApi;
-  expectedEdit: BillEditExpected;
   orderId: string;
   revision: number;
-  partyId: string;
   session: number;
   /** The bill's choice, as this screen read it on opening or last saved it, is a full invoice. */
   full: boolean;
@@ -38,7 +38,7 @@ interface InvoiceBill {
   /** What opened the screen. */
   opener?: HTMLElement;
   screen?: HTMLElement;
-}
+};
 
 interface InvoiceRecipientOptions {
   api(): TillApi;
@@ -159,7 +159,27 @@ export class TillInvoiceRecipient {
     this.#deliveryOnPay = whole;
     const bill = this.options.partyBills().find((row) => row.workingOrderId === open.billId);
     this.#payInvoiceFrom = open.id;
-    if (open.surface === "counter") this.chooseCounter();
+    if (open.found?.payInvoice) {
+      const placed = open.found.payInvoice;
+      const target: InvoiceBill = {
+        api: this.options.api(),
+        orderId: open.billId,
+        revision: placed.revision,
+        expectedEdit: null,
+        session: this.options.operatorSession(),
+        partyId: null,
+        full: placed.invoiceType === "F1",
+        name: open.found.label ?? "",
+      };
+      this.#bill = target;
+      this.#orderId = undefined;
+      this.#setRefusal();
+      void this.#openInvoiceRecipient(
+        open.billId,
+        () => this.#bill === target && this.options.operatorSession() === target.session,
+        { delivery: placed.invoiceDelivery, recipient: placed.recipient ?? null },
+      );
+    } else if (open.surface === "counter") this.chooseCounter();
     else if (bill !== undefined) this.#chooseBillInvoice(bill.workingOrderId, bill.revision);
   }
 
@@ -335,12 +355,19 @@ export class TillInvoiceRecipient {
       this.#bill === bill &&
       this.options.api() === bill.api &&
       this.options.operatorSession() === bill.session &&
-      (!writeStarted || this.options.billChoiceMatches(bill.expectedEdit));
+      (bill.partyId === null
+        ? this.#fromPay()
+        : !writeStarted || this.options.billChoiceMatches(bill.expectedEdit));
     this.#saving = true;
     const pay = this.#fromPay() ? this.options.billPaying()!.id : undefined;
     let reached = false;
     try {
-      if (!this.options.billChoiceCurrent(bill.expectedEdit)) throw { code: "draft.out_of_date" };
+      if (
+        bill.partyId === null
+          ? pay === undefined
+          : !this.options.billChoiceCurrent(bill.expectedEdit)
+      )
+        throw { code: "draft.out_of_date" };
       writeStarted = true;
       reached = true;
       const saved = await this.options.api().setOrderInvoiceChoice(bill.orderId, {
@@ -387,8 +414,10 @@ export class TillInvoiceRecipient {
     if (open.busy || this.options.receiptAllowed(open) !== true) return;
     const { billId, surface } = open;
     const bill = this.options.partyBills().find((row) => row.workingOrderId === billId);
-    const edit =
-      surface === "table"
+    const found = open.found?.payInvoice;
+    const edit = found
+      ? (open.found?.expectedEdit ?? null)
+      : surface === "table"
         ? this.options.billChoiceEdit(billId)
         : this.options.counterExpectedEdit(billId);
     if (surface === "table" && edit === null) return;
@@ -397,10 +426,15 @@ export class TillInvoiceRecipient {
     let refusal: PayRefusal | null = null;
     let reached = true;
     try {
-      const revision = surface === "table" ? bill!.revision : this.options.store.revision;
+      const revision =
+        found?.revision ?? (surface === "table" ? bill!.revision : this.options.store.revision);
       const saved = await payInvoice.saveReceiptInstead(this.options.api(), billId, revision, edit);
       if (session !== this.options.operatorSession()) return;
-      if (surface === "counter" && !this.options.hasLeftCounterOrder(billId, open.visit)) {
+      if (
+        !found &&
+        surface === "counter" &&
+        !this.options.hasLeftCounterOrder(billId, open.visit)
+      ) {
         this.options.store.markChoiceSaved(saved.revision);
         this.options.setInvoiceChoice(undefined);
         const stored = this.options.counterStoredInvoice();
@@ -410,7 +444,7 @@ export class TillInvoiceRecipient {
       }
     } catch (error) {
       reached = !definitelyRefused(error);
-      if (reached && surface === "counter") this.options.dropCounterChoice(billId);
+      if (!found && reached && surface === "counter") this.options.dropCounterChoice(billId);
       refusal = reached
         ? { code: "network", text: t("bill_pay.invoice_unanswered") }
         : refusalOf(error);

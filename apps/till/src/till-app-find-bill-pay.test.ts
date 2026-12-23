@@ -1,3 +1,11 @@
+import {
+  payReceiptInstead,
+  OFFICE,
+  SPANISH_CUSTOMER,
+  fill,
+  openPayInvoice,
+  useFullInvoice,
+} from "../test/invoice-choice-requests-app.js";
 import { BillPaymentResults } from "./state/bill-payment-results.js";
 import {
   expectApprovalStepLinesUp,
@@ -5307,4 +5315,97 @@ it("A2298 refreshes the placed customer after a refused charge before retrying",
   await expect
     .poll(() => posts.map((post) => post.body))
     .toMatchObject([{ shownInvoice: null }, { shownInvoice: { taxId: "B12345674" } }]);
+});
+
+it("A2298 Receipt instead saves the found revision and Cash no longer names the customer", async () => {
+  const setOrderInvoiceChoice = vi.fn().mockResolvedValue({ revision: 18 });
+  const retrievePlacedOrder = vi
+    .fn()
+    .mockResolvedValueOnce({
+      id: "wo-52",
+      revision: 17,
+      invoiceType: "F1",
+      recipient: { taxId: "B12345674", legalName: "Harbour Foods SL" },
+      invoiceDelivery: { medium: "email", recipient: "orders@example.com" },
+    })
+    .mockResolvedValue({ id: "wo-52", revision: 18, invoiceType: "F2" });
+  const { el, posts } = await findBill(
+    [receivedCash],
+    {
+      fullInvoices: true,
+      capabilities: [...readerTill.capabilities, "take-orders"],
+    },
+    {
+      smallScreen: true,
+      getFindBill: vi.fn().mockResolvedValue(placedCounter),
+      retrievePlacedOrder,
+      setOrderInvoiceChoice,
+    },
+  );
+  const shown = await openCollectionPay(el);
+  await expect.poll(() => shown.invoiceChoiceOffered).toBe(true);
+  await payReceiptInstead(el);
+  expect(setOrderInvoiceChoice).toHaveBeenCalledWith("wo-52", {
+    revision: 17,
+    invoiceType: "F2",
+    recipient: null,
+    expectedEdit: null,
+  });
+  await expect.poll(() => shown.savedInvoice).toBeNull();
+  await takeCash(el, { tendered: "60.00" });
+  await expect.poll(() => posts.map((post) => post.body)).toMatchObject([{ shownInvoice: null }]);
+});
+
+it("A2298 Full invoice instead saves the customer against the placed bill before Cash", async () => {
+  const recipient = {
+    taxId: "12345678Z",
+    legalName: "Example Guest",
+    address: "1 Main Street, 28013 Madrid, Madrid",
+    countryCode: "ES",
+  };
+  const setOrderInvoiceChoice = vi.fn().mockResolvedValue({ revision: 18 });
+  const retrievePlacedOrder = vi
+    .fn()
+    .mockResolvedValueOnce({ id: "wo-52", revision: 17, invoiceType: "F2" })
+    .mockResolvedValue({
+      id: "wo-52",
+      revision: 18,
+      invoiceType: "F1",
+      recipient,
+      invoiceDelivery: { medium: "a4", pagePrinterId: OFFICE.id },
+    });
+  const { el, posts } = await findBill(
+    [receivedCash],
+    {
+      fullInvoices: true,
+      capabilities: [...readerTill.capabilities, "take-orders"],
+    },
+    {
+      smallScreen: true,
+      getFindBill: vi.fn().mockResolvedValue(placedCounter),
+      getInvoiceDeliveryOptions: vi
+        .fn()
+        .mockResolvedValue({ printers: [OFFICE], emailAvailable: false }),
+      retrievePlacedOrder,
+      setOrderInvoiceChoice,
+    },
+  );
+  const shown = await openCollectionPay(el);
+  const form = await openPayInvoice(el);
+  await fill(form, SPANISH_CUSTOMER);
+  await useFullInvoice(el, form);
+  expect(setOrderInvoiceChoice).toHaveBeenCalledWith(
+    "wo-52",
+    expect.objectContaining({
+      revision: 17,
+      invoiceType: "F1",
+      recipient,
+      expectedEdit: null,
+    }),
+  );
+  await expect.poll(() => shown.savedInvoice?.name).toBe(SPANISH_CUSTOMER.legalName);
+  await takeCash(el, { tendered: "60.00" });
+  await expect
+    .poll(() => posts.map((post) => post.body))
+    .toMatchObject([{ shownInvoice: { taxId: SPANISH_CUSTOMER.taxId } }]);
 });
