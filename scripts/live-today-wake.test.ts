@@ -22,6 +22,7 @@ const todayReaders = [
   "till:floor",
 ];
 const baseOnlyReaders = [
+  "venue-service:collection", // Collection settings list counter zones.
   "dashboard:listOrdersPage", // Order rows show saved table and zone names.
   "dashboard:getOrder", // Order detail resolves table names.
   "dashboard:getFolderRouting", // Folder routes include zones.

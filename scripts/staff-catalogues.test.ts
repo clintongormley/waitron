@@ -3396,7 +3396,7 @@ function dashboardSignInCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl
 
 function dashboardSignInAndShell(strings: Strings): Strings {
   const sections =
-    /^(account|login|nav|about|theme|unsaved|update|demo_bar|mode|permission_sign_in|fresh_sign_in|zone_repair)\./;
+    /^(account|collection|login|nav|about|theme|unsaved|update|demo_bar|mode|permission_sign_in|fresh_sign_in|zone_repair)\./;
   const sharedKeys = new Set([
     "action.account_settings",
     "action.account_settings_dialog",

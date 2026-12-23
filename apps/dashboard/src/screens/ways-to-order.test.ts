@@ -111,6 +111,28 @@ it("can switch collection off when its only counter has become table service", a
   expect(save).toHaveBeenCalledWith(view.doc, 3);
 });
 
+it("remembers a hidden Payment column and keeps the way visible", async () => {
+  await page.viewport(1280, 800);
+  const key = "waitron.ways-to-order.table:columns";
+  const { el } = await mountList(view);
+  const table = el.shadowRoot!.querySelector("wt-data-table")!;
+  await table.updateComplete;
+  const list = table.shadowRoot!;
+  expect(list.querySelector(".columns-trigger")?.getAttribute("aria-label")).toBe(
+    t("table.customise_columns"),
+  );
+  const choices = [...list.querySelectorAll<HTMLInputElement>("input[data-column]")];
+  expect(choices.map((box) => box.dataset.column)).toEqual(["menu", "hours", "payment", "state"]);
+  try {
+    choices.find((box) => box.dataset.column === "payment")!.click();
+    await table.updateComplete;
+    expect(list.querySelector("tbody")?.textContent).not.toContain(t("collection.prepaid"));
+    expect(JSON.parse(localStorage.getItem(key)!)).toEqual({ payment: false });
+  } finally {
+    localStorage.removeItem(key);
+  }
+});
+
 it("shows today's counter and published menu hours to readers and links the row only for editors", async () => {
   await page.viewport(1280, 800);
   const current = {

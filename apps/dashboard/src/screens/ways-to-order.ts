@@ -109,17 +109,29 @@ export class WaysToOrder extends LitElement {
       },
       {
         key: "menu",
+        choosable: "shown",
         label: t("menu_preview.pane_menu"),
         cell: () => lines(periods.map((p) => p.menu)),
       },
-      { key: "hours", label: t("hours.today"), cell: () => lines(times) },
-      { key: "payment", label: t("collection.payment"), cell: () => payment },
-      { key: "state", label: t("orders.status"), cell: () => state },
+      { key: "hours", choosable: "shown", label: t("hours.today"), cell: () => lines(times) },
+      { key: "payment", choosable: "shown", label: t("collection.payment"), cell: () => payment },
+      { key: "state", choosable: "shown", label: t("orders.status"), cell: () => state },
     ];
     if (edit) columns.push(rowLinkColumn(title));
     return html`<h1>${t("nav.ways")}</h1>
       <wt-data-table
         aria-label=${t("nav.ways")}
+        viewKey="waitron.ways-to-order.table"
+        customiseColumnsLabel=${t("table.customise_columns")}
+        customiseLabel=${t("table.customise")}
+        restoreColumnsLabel=${t("table.restore_columns")}
+        doneLabel=${t("table.done")}
+        moveColumnLabel=${t("table.move_column")}
+        showColumnLabel=${t("table.show_column")}
+        hideColumnLabel=${t("table.hide_column")}
+        alwaysShownColumnLabel=${t("table.column_always_shown")}
+        lastShownColumnLabel=${t("table.column_last_shown")}
+        columnPositionLabel=${t("table.column_position")}
         .rows=${view ? [view] : []}
         .columns=${columns}
         .loading=${!view && !this.readError}
