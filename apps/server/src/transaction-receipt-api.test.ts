@@ -478,7 +478,7 @@ it("answers a repeated Find a bill email and email retry with their attempts whi
   });
   expect(await rows()).toEqual(written);
 });
-it("offers a failed email again, and an email, only to a device that takes payments or orders", async () => {
+it("offers a failed email again, and an email, only to a device that prints receipts or takes payments or orders", async () => {
   const { sale, app } = await emailableCorrective();
   const path = `/api/transactions/${sale.id}/deliveries`;
   const email = { medium: "email", recipient: "ana@example.com", requestKey: randomUUID() };
@@ -495,11 +495,16 @@ it("offers a failed email again, and an email, only to a device that takes payme
     return (await send(app, venue.cookie, "GET", path)).json.actions;
   };
 
-  expect(await offered(["print-receipt"])).toMatchObject({ email: null, retryOriginal: null });
-  expect(await offered(["take-orders"])).toMatchObject({
-    email: { designation: "original" },
-    retryOriginal: { medium: "email" },
+  expect(await offered(["open-cash-drawer"])).toMatchObject({ email: null, retryOriginal: null });
+  for (const action of ["take-orders", "print-receipt"])
+    expect(await offered([action]), action).toMatchObject({
+      email: { designation: "original" },
+      retryOriginal: { medium: "email" },
+    });
+  const retried = await send(app, venue.cookie, "POST", `${path}/${json.id as string}/retry`, {
+    requestKey: randomUUID(),
   });
+  expect(retried.status, JSON.stringify(retried.json)).toBe(200);
 });
 it.each([
   ["failed", "mail.address_refused", "mail.address_refused"],

@@ -19,7 +19,7 @@ import { advancesTakenOff } from "./advance-taken-off.js";
 import {
   assertDeviceCapability,
   assertMayEmailDocument,
-  takesOrdersOrPayment,
+  mayEmailDocument,
   type DeviceBinding,
 } from "./device-session.js";
 import { readOfferedPrinters } from "./document-printer-offers.js";
@@ -190,7 +190,7 @@ export function mountTransactionReceiptApi(
   ) {
     const state = await readState(tx, session, sale.id, {
       withEmail:
-        takesOrdersOrPayment(session.device) &&
+        mayEmailDocument(session.device) &&
         ((await emailsFromFindABill(tx, sale)) || (await owesUndeliveredAdvance(tx, sale.id))),
       includeInvoiceRecipientEmail: canDeliverInvoice,
     });

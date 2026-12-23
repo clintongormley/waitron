@@ -136,6 +136,7 @@ let nifCounter = 0;
 const NO_DRAWER = CAPABILITY_FLAGS.filter((flag) => flag !== "open-cash-drawer");
 /** Any one of these lets a till email a sale's document. */
 const EMAILS = [
+  "print-receipt",
   "take-orders",
   "take-cash",
   "integrated-card-payment",
@@ -2214,7 +2215,7 @@ describe("a receipt original that failed before an email original was sent", () 
 
 describe("POST /api/sales/:id/deliveries/:deliveryId/retry (email again)", () => {
   it.each(["", "?medium=email"])(
-    "is offered, as an email is, only on a till that takes payments or orders (deliveries%s)",
+    "is offered, as an email is, only on a till that prints receipts or takes payments or orders (deliveries%s)",
     async (query) => {
       const v = await venue();
       const { orderId } = await invoice(v);
@@ -2225,14 +2226,15 @@ describe("POST /api/sales/:id/deliveries/:deliveryId/retry (email again)", () =>
       };
 
       expect(await offered(NO_EMAIL)).toMatchObject({ email: null, retryOriginal: null });
-      expect(await offered(["take-orders"])).toMatchObject({
-        email: { designation: "original" },
-        retryOriginal: { medium: "email" },
-      });
+      for (const action of ["print-receipt", "take-orders"])
+        expect(await offered([action]), action).toMatchObject({
+          email: { designation: "original" },
+          retryOriginal: { medium: "email" },
+        });
     },
   );
 
-  it("requires a session and a device that takes payments or orders, writing nothing", async () => {
+  it("requires a session and a device that prints receipts or takes payments or orders, writing nothing", async () => {
     const v = await venue();
     const { orderId, saleId } = await invoice(v);
     const failed = await endedEmail(v, orderId, "failed");
