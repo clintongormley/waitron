@@ -220,9 +220,34 @@ describe("the invoice customer search", () => {
     expect(await (await lookup("REED")).json()).toEqual({ customers: [collection] });
   });
 
+  function jordiReceipts() {
+    const { j1, j2 } = fixture.sales;
+    return [
+      { saleId: j2, invoice: "FF/3", email: "jordi@example.test", status: "failed", sentAt: null },
+      {
+        saleId: j2,
+        invoice: "FF/3",
+        email: "invoices@jordi.example.test",
+        status: "sent",
+        sentAt: expect.any(String),
+      },
+      {
+        saleId: j1,
+        invoice: "FF/1",
+        email: "jordi@example.test",
+        status: "sent",
+        sentAt: expect.any(String),
+      },
+    ];
+  }
+
   it("finds separate customers by a shared name and all invoices by a fragment", async () => {
     const { j1, j2, j3 } = fixture.sales;
-    const jordi = { taxId: "12345678Z", invoices: [j3, j2, j1].map((saleId) => ({ saleId })) };
+    const jordi = {
+      taxId: "12345678Z",
+      receipts: jordiReceipts(),
+      invoices: [j3, j2, j1].map((saleId) => ({ saleId })),
+    };
     for (const text of [
       "electrician",
       "67 8z",
@@ -274,6 +299,7 @@ describe("the invoice customer search", () => {
       customers: [
         {
           taxId: "12345678Z",
+          receipts: jordiReceipts(),
           invoices: [
             {
               invoice: "FF/6",
@@ -317,6 +343,15 @@ describe("the invoice customer search", () => {
       customers: [
         {
           taxId: "B76543214",
+          receipts: [
+            {
+              saleId: fixture.sales.p1,
+              invoice: "FF/2",
+              email: "office@puig-electrical.example.test",
+              status: "sent",
+              sentAt: expect.any(String),
+            },
+          ],
           invoices: [
             {
               invoice: "FF/2",
@@ -692,6 +727,17 @@ it("keeps a resend apart from the named customer and counts recipients, not atte
   expect.soft(await (await lookup("copy1@")).json()).toEqual({
     customers: [
       { email, invoices: [], receipts: [{ saleId: j1, invoice: "FF/1", status: "sent", sentAt }] },
+    ],
+  });
+  expect(await (await lookup("12345678Z")).json()).toMatchObject({
+    customers: [
+      {
+        receipts: [
+          expect.objectContaining({ saleId: fixture.sales.j2 }),
+          expect.objectContaining({ saleId: fixture.sales.j2 }),
+          expect.objectContaining({ saleId: j1, email: "jordi@example.test" }),
+        ],
+      },
     ],
   });
   for (let i = 2; i <= 50; i++) await add(i + 3, "copy" + i + "@copies.test");

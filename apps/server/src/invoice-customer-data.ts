@@ -1,5 +1,5 @@
 import { setImmediate as nextTurn } from "node:timers/promises";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
 import { formatInvoiceNumber } from "@waitron/core";
 import {
   invoiceTaxIdForSearch,
@@ -85,9 +85,30 @@ export async function findInvoiceCustomers(tx: Transaction, input: string) {
   const hits = tx.all<{ kind: string; source_id: string }>(sql`
     select kind,source_id from customer_search where customer_search match ${terms.join(" OR ")}`);
   const ids = (kind: string) => hits.filter((hit) => hit.kind === kind).map((hit) => hit.source_id);
-  const saleIds = new Set(ids("sale"));
-  const recipients = await deliveryMatches(tx, ids("delivery"), saleIds);
-  const invoices = saleIds.size ? await invoiceMatches(tx, [...saleIds]) : [];
+  const deliveryIds = ids("delivery");
+  const originals = deliveryIds.length
+    ? await tx
+        .select({ saleId: invoiceDeliveries.saleId })
+        .from(invoiceDeliveries)
+        .where(
+          and(
+            inArray(invoiceDeliveries.id, selectedIds(deliveryIds)),
+            eq(invoiceDeliveries.designation, "original"),
+            eq(invoiceDeliveries.madeByRetry, false),
+          ),
+        )
+    : [];
+  const saleIds = [...ids("sale"), ...originals.map((row) => row.saleId)];
+  const groups = saleIds.length ? await invoiceMatches(tx, saleIds) : [];
+  const { recipients, namedReceipts } = await deliveryMatches(
+    tx,
+    deliveryIds,
+    groups.flatMap((group) => group.sales.map((sale) => sale.saleId)),
+  );
+  const invoices = groups.map((group) => {
+    const receipts = group.sales.flatMap((sale) => namedReceipts.get(sale.saleId) ?? []);
+    return receipts.length ? { ...group, receipts } : group;
+  });
   const orders = await collectionMatches(tx, ids("collection"));
   const pending = await paymentMatches(tx, ids("payment"));
   const payers = [...pending.values()].flatMap(({ email, saleId, payment }) =>
@@ -181,8 +202,17 @@ async function collectionMatches(tx: Transaction, ids: string[]) {
   }));
 }
 
-async function deliveryMatches(tx: Transaction, ids: string[], saleIds: Set<string>) {
-  if (!ids.length) return [];
+type Receipt = {
+  saleId: string;
+  invoice: string;
+  status: typeof invoiceDeliveries.$inferSelect.status;
+  sentAt: string | null;
+};
+
+async function deliveryMatches(tx: Transaction, ids: string[], saleIds: string[]) {
+  const namedReceipts = new Map<string, (Receipt & { email: string })[]>();
+  if (!ids.length && !saleIds.length) return { recipients: [], namedReceipts };
+  const hits = new Set(ids);
   const deliveries = await tx
     .select({
       delivery: invoiceDeliveries,
@@ -194,14 +224,16 @@ async function deliveryMatches(tx: Transaction, ids: string[], saleIds: Set<stri
     .from(invoiceDeliveries)
     .innerJoin(sales, eq(sales.id, invoiceDeliveries.saleId))
     .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
-    .where(inArray(invoiceDeliveries.id, selectedIds(ids)))
+    .where(
+      and(
+        eq(invoiceDeliveries.medium, "email"),
+        or(
+          inArray(invoiceDeliveries.id, selectedIds(ids)),
+          inArray(invoiceDeliveries.saleId, selectedIds(saleIds)),
+        ),
+      ),
+    )
     .orderBy(asc(invoiceDeliveries.generation));
-  type Receipt = {
-    saleId: string;
-    invoice: string;
-    status: typeof invoiceDeliveries.$inferSelect.status;
-    sentAt: string | null;
-  };
   const receipts = new Map<string, { email: string; named: boolean; receipt: Receipt }>();
   const originals = new Map<string, string>();
   const candidates = await paymentMatches(
@@ -229,7 +261,7 @@ async function deliveryMatches(tx: Transaction, ids: string[], saleIds: Set<stri
     const named =
       prior?.named ||
       (taxId !== null && delivery.designation === "original" && !delivery.madeByRetry);
-    if (named) saleIds.add(saleId);
+    if (!named && !hits.has(delivery.id)) continue;
     const attempt = rowAttempt(delivery);
     const sentAt = attempt.lateSuccess
       ? delivery.reportedAt
@@ -247,7 +279,13 @@ async function deliveryMatches(tx: Transaction, ids: string[], saleIds: Set<stri
           };
     receipts.set(key, { email: recipient, named, receipt });
   }
-  return [...receipts]
+  for (const { named, email, receipt } of receipts.values()) {
+    if (!named) continue;
+    const rows = namedReceipts.get(receipt.saleId) ?? [];
+    rows.push({ ...receipt, email });
+    namedReceipts.set(receipt.saleId, rows);
+  }
+  const recipients = [...receipts]
     .filter(([, row]) => !row.named)
     .map(([key, { email, receipt }]) => {
       const request = originals.get(key);
@@ -259,6 +297,7 @@ async function deliveryMatches(tx: Transaction, ids: string[], saleIds: Set<stri
         ...(payer ? { payments: [payer.payment] } : {}),
       };
     });
+  return { recipients, namedReceipts };
 }
 
 async function invoiceMatches(tx: Transaction, ids: string[]) {
