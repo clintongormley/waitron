@@ -1170,3 +1170,13 @@ it("waits for clock confirmation before dating a tip after closing again", async
   waiting = false;
   ok(await keep());
 });
+
+it("keeps the €4 held on the second card and the €2 discount on the first while reopened", async () => {
+  const { tabId } = await discountedAfterClose("card", ["9.00", "5.00"], false);
+  const kept = await keepAsTip(tabId, "6.00");
+  ok(kept);
+  expect(kept.json.payments).toMatchObject([{ tip: "2.00" }, { tip: "4.00" }]);
+  expect(kept.json.payments).not.toContainEqual(
+    expect.objectContaining({ held: expect.anything() }),
+  );
+});
