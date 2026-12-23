@@ -2924,6 +2924,27 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   2026 07:01; the count, the total and the new price: the watcher, 23 Dec 2026 07:19; not owner
   decisions. Not drawn, and not owner decisions: the menu row, the dish's page, the sold-out choice,
   closed in **Your order** and on a dish's page, the changed-menu line, and the wide layout.
+  **Checking the order, when ordering is on:** `c1` 3 and 4; built in #6928. On the test page,
+  **Your order** has one main button in the bar at its foot (`wt-foot-button-bar`), **Check order**
+  («Comprobar pedido»). It is a stand-in: the first piece that sends or pays replaces it, and keeps
+  these replies. It checks only the dishes still sold; when none is left there is no button and no
+  line above it (the watcher, 23 Dec 2026 08:22). While the box answers, the button shows its
+  spinner. When nothing differs, "Order checked" («Pedido comprobado») shows above the button
+  (`wt-notice`), and the button keeps its name. A dish the box reports sold out, or no longer on the
+  menu, looks exactly as it does when the live update says so, never in red. Every dish past the
+  kitchen's last orders is set aside in the same way, with **Sold out** in place of its price and
+  left out of Total (the watcher, 23 Dec 2026 09:06), and the red line above the button says "A dish
+  in your order is no longer available." («Un plato de tu pedido ya no está disponible.»), one
+  sentence however many dishes are late. The same red line shows alone when the box cannot name the
+  dish. A dish the box set aside stays so, even when its count goes down, until the guest removes it
+  or the menu changes. Reloading the page or changing its language forgets both the set-aside dishes
+  and the box's prices until the next check. A changed total is the red line "The total has changed
+  to €20.00." («El total ha cambiado a 20,00 €.»); the lines, Total and View order keep the box's
+  prices, through a later refusal too, until the guest changes the order or the menu changes, and
+  the next press sends that total. "Order checked" and the changed-total line go as soon as a live
+  change alters which dishes are still sold. Closed orders and a changed menu use the card and the
+  line above. Not drawn, and not owner decisions: the button's name, the spinner, "Order checked",
+  the two red sentences, the late dishes' row and the wide layout.
 - **The box's plain pages (waiting, recovery, trust, connection, print agent setup):**
   `mockups/2026-12-02-built-twice/pB-recovery-1280.png`, `pB-recovery-390.png`. Spec: one-of-each
   round 13. Approved 2 Dec. The restore waiting page's clock check and first setup's comparison of
