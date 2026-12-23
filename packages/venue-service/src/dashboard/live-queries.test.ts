@@ -55,6 +55,7 @@ it("refreshes the routing grid and the operations screen on a routing cell chang
 });
 
 it("refreshes Opening hours from its periods, ranges, dates, menu names and the routing that names a period", () => {
+  expect(QUERY_DEPENDENCIES["menu-period-usage"]).toContain("floor_zones");
   expect(QUERY_DEPENDENCIES["menu-period-usage"]).toContain("settings.collection");
   expect(QUERY_DEPENDENCIES["opening-hours"]).toEqual([
     "settings.collection",

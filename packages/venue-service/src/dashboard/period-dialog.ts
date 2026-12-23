@@ -95,6 +95,7 @@ const fields: Field[] = [
   "menuId",
   "onlineMenu",
   "staffMenuIds",
+  "zoneMenus",
   "floorPlanSetId",
 ];
 
@@ -318,7 +319,7 @@ export class PeriodDialog extends LitElement {
   private syncLastOrderRead() {
     const watch = this.watchLastOrderChoices;
     const departmentId = this.choosesDepartment ? this.draft.departmentId : this.departmentId;
-    const { menuId, staffMenuIds, zoneMenus } = this.draft;
+    const { menuId, staffMenuIds, zoneMenus } = this.input;
     if (!this.isConnected || !this.open || !watch || !departmentId || !menuId) {
       this.stopLastOrderRead();
       return;
@@ -391,7 +392,20 @@ export class PeriodDialog extends LitElement {
     return saveActionState(this.onlyWaitingLastOrders ? undefined : this.scope);
   }
   private get input(): Draft {
-    return { ...this.draft, name: this.draft.name.trim() };
+    const { zoneMenus, menuId } = this.draft;
+    const zones = this.zones;
+    return {
+      ...this.draft,
+      name: this.draft.name.trim(),
+      ...(zoneMenus
+        ? {
+            zoneMenus: zoneMenus.filter(
+              (choice) =>
+                choice.menuId !== menuId && zones.some((zone) => zone.id === choice.zoneId),
+            ),
+          }
+        : {}),
+    };
   }
   private get shownColourUsers(): readonly ColourUser[] {
     if (!this.choosesDepartment) return this.colourUsers;
@@ -448,6 +462,7 @@ export class PeriodDialog extends LitElement {
       const submitted = this.submitted ?? this.input;
       if (id === submitted.menuId) return "menuId";
       if (submitted.onlineMenu?.menuId === id && id) return "onlineMenu";
+      if (submitted.zoneMenus?.some((choice) => choice.menuId === id)) return "zoneMenus";
       if (submitted.staffMenuIds.includes(id as string)) return "staffMenuIds";
     }
     return undefined;
@@ -467,9 +482,6 @@ export class PeriodDialog extends LitElement {
     if (field === "menuId")
       this.draft = {
         ...this.draft,
-        ...(this.draft.zoneMenus
-          ? { zoneMenus: this.draft.zoneMenus.filter((choice) => choice.menuId !== value) }
-          : {}),
         staffMenuIds: this.draft.staffMenuIds.filter((id) => id !== value),
       };
     if (field === "colour") this.colourPicked = true;
@@ -571,11 +583,14 @@ export class PeriodDialog extends LitElement {
       .filter((menu) => menu.active && menu.id !== exclude)
       .map((menu) => ({ value: menu.id, label: menu.name }));
   }
-  private zoneFields(current: () => boolean) {
+  private get zones() {
     const departmentId = this.choosesDepartment ? this.draft.departmentId : this.departmentId;
-    const zones = this.zoneDepartments.find((dept) => dept.id === departmentId)?.zones;
-    if (!zones?.length) return nothing;
-    const { menuId, staffMenuIds, zoneMenus = [] } = this.draft;
+    return this.zoneDepartments.find((dept) => dept.id === departmentId)?.zones ?? [];
+  }
+  private zoneFields(current: () => boolean) {
+    const zones = this.zones;
+    if (!zones.length) return nothing;
+    const { menuId, staffMenuIds, zoneMenus = [] } = this.input;
     const fallback = this.menus.find((menu) => menu.id === menuId)?.name;
     const options = [
       {
@@ -586,24 +601,29 @@ export class PeriodDialog extends LitElement {
       },
       ...this.menuOptions(menuId).filter((option) => !staffMenuIds.includes(option.value)),
     ];
-    return html`<strong>${t("period.zone_menus")}</strong> ${zones.map(
+    return html`<div class="card-fields" role="group" aria-label=${t("period.zone_menus")}>
+      <strong>${t("period.zone_menus")}</strong> ${zones.map(
         ({ id: zoneId, name }) =>
           html`<wt-combobox
             name=${"zone-" + zoneId}
             label=${name}
             inherited-suffix=${t("routing.inherited")}
             .options=${options}
+            .error=${this.refusal?.code === "menu.not_found" && !zoneMenus.some((choice) => choice.zoneId === zoneId && choice.menuId === this.refusal?.params?.menuId) ? "" : this.error("zoneMenus")}
             .value=${zoneMenus.find((choice) => choice.zoneId === zoneId)?.menuId ?? ""}
             ?disabled=${this.busy}
             @wt-change=${(event: CustomEvent<{ value: string }>) => {
               event.stopPropagation();
               if (!current()) return;
-              const choices = zoneMenus.filter((choice) => choice.zoneId !== zoneId);
+              const choices = (this.draft.zoneMenus ?? []).filter(
+                (choice) => choice.zoneId !== zoneId,
+              );
               if (event.detail.value) choices.push({ zoneId, menuId: event.detail.value });
               this.changed("zoneMenus", choices);
             }}
           ></wt-combobox>`,
-      )}`;
+      )}
+    </div>`;
   }
   private floorPlanField(current: () => boolean) {
     const sets = this.floorPlanSets;
@@ -867,7 +887,7 @@ export class PeriodDialog extends LitElement {
           multiple
           placeholder=${t("period.staff_menus_hint")}
           .values=${this.draft.staffMenuIds}
-          .options=${this.menuOptions(this.draft.menuId).filter((option) => !this.draft.zoneMenus?.some((choice) => choice.menuId === option.value))}
+          .options=${this.menuOptions(this.draft.menuId).filter((option) => !this.input.zoneMenus?.some((choice) => choice.menuId === option.value))}
           .error=${this.error("staffMenuIds")}
           ?disabled=${this.busy}
           @wt-change=${(event: CustomEvent<{ values: string[] }>) => {

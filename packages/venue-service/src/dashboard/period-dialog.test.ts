@@ -1069,14 +1069,17 @@ it("a floorPlanSetId refusal shows under Floor plan, and choosing again clears i
 
 it("adding, the field follows the chosen department and empties on a change of department", async () => {
   const el = await mountAdd(departments);
+  el.zoneDepartments = zoneDepartments;
   el.floorPlans = floorPlans;
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector("[name=floorPlanSetId]")).toBeNull();
   await change(el, "departmentId", { value: "restaurant" });
+  await change(el, "zone-outside", { value: "drinks" });
   await change(el, "floorPlanSetId", { value: "dinner" });
   await change(el, "departmentId", { value: "bar" });
   expect(el.shadowRoot!.querySelector("[name=floorPlanSetId]")).toBeNull();
   await change(el, "departmentId", { value: "restaurant" });
+  expect(field(el, "zone-outside").value).toBe("");
   expect(field(el, "floorPlanSetId").value).toBe("");
   const writes: { input: Record<string, unknown> }[] = [];
   el.addEventListener("period-save", (e) => writes.push((e as CustomEvent).detail));
@@ -1437,28 +1440,44 @@ it.each(["ca-ES", "ca-ES-valencia"] as const)(
   },
 );
 
+const zoneDepartments = [
+  {
+    id: "restaurant",
+    zones: [
+      { id: "outside", name: "Terrace" },
+      { id: "counter", name: "Bar" },
+    ],
+  },
+];
+
 it("keeps table and counter choices separate, restores on cancel and sends an empty list to clear", async () => {
   const terrace = { zoneId: "outside", menuId: "drinks" };
   const el = await mount(true, (dialog) => {
     dialog.departmentId = "restaurant";
-    dialog.zoneDepartments = [
-      {
-        id: "restaurant",
-        zones: [
-          { id: "outside", name: "Terrace" },
-          { id: "counter", name: "Bar" },
-        ],
-      },
-    ];
+    dialog.zoneDepartments = zoneDepartments;
     dialog.period = { ...period, zoneMenus: [terrace] };
   });
   const writes: unknown[] = [];
   el.addEventListener("period-save", (event) => writes.push((event as CustomEvent).detail.input));
   expect(field(el, "zone-outside").value).toBe("drinks");
+  expect
+    .soft(field(el, "zone-outside").closest('[role="group"]')?.getAttribute("aria-label"))
+    .toBe("Menu by zone");
+  expect(field(el, "staffMenuIds").options).not.toContainEqual(
+    expect.objectContaining({ value: "drinks" }),
+  );
+  el.refusal = { code: "menu.not_found", params: { menuId: "drinks" } };
+  await el.updateComplete;
+  expect.soft(field(el, "zone-outside").error).toBe("Choose active menus.");
+  expect(field(el, "zone-counter").error).toBe("");
   expect(field(el, "zone-counter").options).toEqual([
     expect.objectContaining({ value: "", inherited: true, valueLabel: "Lunch" }),
     { value: "drinks", label: "Drinks" },
   ]);
+  el.menus = [...menus, { id: "summer", name: "Summer", active: true, includes: [] }];
+  await el.updateComplete;
+  await change(el, "zone-outside", { value: "summer" });
+  expect(save(el).disabled).toBe(false);
   await change(el, "zone-outside", { value: "" });
   await el.requestClose();
   el.open = false;
@@ -1481,4 +1500,22 @@ it("keeps table and counter choices separate, restores on cancel and sends an em
   await change(el, "menuId", { value: "drinks" });
   expect(field(el, "zone-counter").value).toBe("");
   expect(field(el, "zone-counter").options[0]).toMatchObject({ valueLabel: "Drinks" });
+
+  await change(el, "menuId", { value: "lunch" });
+  expect.soft(field(el, "zone-counter").value).toBe("drinks");
+});
+
+it("saves only zones still in the department after a live update", async () => {
+  const el = await mount(true, (dialog) => {
+    dialog.departmentId = "restaurant";
+    dialog.zoneDepartments = zoneDepartments;
+    dialog.period = { ...period, zoneMenus: [{ zoneId: "outside", menuId: "drinks" }] };
+  });
+  const writes: unknown[] = [];
+  el.addEventListener("period-save", (event) => writes.push((event as CustomEvent).detail.input));
+  await change(el, "zone-counter", { value: "drinks" });
+  el.zoneDepartments = [{ id: "restaurant", zones: [{ id: "counter", name: "Bar" }] }];
+  await el.updateComplete;
+  save(el).click();
+  expect(writes.at(-1)).toMatchObject({ zoneMenus: [{ zoneId: "counter", menuId: "drinks" }] });
 });

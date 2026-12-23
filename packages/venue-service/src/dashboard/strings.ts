@@ -64,7 +64,7 @@ const en = {
   "venue.delete_item_reset_targets": "Removes {count} saved reset targets.",
   "venue.delete_item_routing_rules_one": "Removes 1 routing rule.",
   "venue.delete_item_routing_rules": "Removes {count} routing rules.",
-  "venue.delete_item_zone_menus": "Removes the area’s menu choice for {names}.",
+  "venue.delete_item_zone_menus": "Removes the zone’s menu choice for {names}.",
   "venue.delete_item_routing_periods_one": "Removes 1 period routing rule.",
   "venue.delete_item_routing_periods": "Removes {count} period routing rules.",
   "venue.delete_item_profile_zones_one": "Removes 1 profile zone choice: {names}.",

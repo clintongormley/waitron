@@ -1956,10 +1956,17 @@ describe("the offers a zone lists at an instant", () => {
       const choices = async () =>
         (await tx.select().from(menuPeriods).where(eq(menuPeriods.id, v.periods.noon)))[0]!
           .zoneMenus;
+      await updateMenuPeriod(tx, v.periods.lateNight, { zoneMenus });
+      expect(await readServiceDeleteSettings(tx, [v.terrace], v.restaurant)).not.toContainEqual(
+        expect.objectContaining({ key: "zone_menus" }),
+      );
       expect(await readServiceDeleteSettings(tx, [v.terrace], null)).toContainEqual({
         key: "zone_menus",
-        count: 1,
-        targets: [{ id: v.periods.noon, name: "Noon" }],
+        count: 2,
+        targets: [
+          { id: v.periods.lateNight, name: "Late night" },
+          { id: v.periods.noon, name: "Noon" },
+        ],
       });
       for (const orderStart of ["counter", "table"] as const) {
         await configureZone(tx, { zoneId: v.bar, departmentId: v.restaurant, orderStart });

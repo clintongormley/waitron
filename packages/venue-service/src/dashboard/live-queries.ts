@@ -159,7 +159,13 @@ export const QUERY_DEPENDENCIES = {
     "menu_releases",
     "menu_versions",
   ],
-  "menu-period-usage": ["settings.collection", "menu_periods", "departments", "menus"],
+  "menu-period-usage": [
+    "settings.collection",
+    "floor_zones",
+    "menu_periods",
+    "departments",
+    "menus",
+  ],
   "opening-hours": [
     "settings.collection",
     "menu_periods",
