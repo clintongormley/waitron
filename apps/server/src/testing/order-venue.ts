@@ -100,6 +100,7 @@ export async function provisionOrderVenue(
       backend: venue.backend,
       cfg: { nodeId: venue.cfg.nodeId },
       tradingContext: venue.cfg,
+      money: { admission: testTradingAdmission(), clock: venue.clock },
       invoiceEmailAvailable: () => Promise.resolve(false),
     },
     quiet,

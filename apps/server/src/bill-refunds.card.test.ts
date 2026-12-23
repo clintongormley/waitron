@@ -56,6 +56,7 @@ import { refundFingerprint, refundPayment, refundProvidersOf } from "./bill-refu
 import { refundOutcome, resumeBillCardRefund } from "./tender-refund-sends.js";
 import type { RefundProviderFor } from "./bill-refunds.js";
 import type { Logger } from "./logger.js";
+import { mountOrdersApi } from "./orders-api.js";
 import { mountPaymentsApi } from "./payments-api.js";
 import {
   inTx,
@@ -947,6 +948,60 @@ async function dayCloseExcess() {
   expect(outcome).toMatchObject({ kind: "issued" });
   return { billId, card, closedAt };
 }
+
+it("keeps cash and clock refusals on the dashboard refund route and replays one card return", async () => {
+  const { billId, card, closedAt } = await dayCloseExcess();
+  const app = new Hono();
+  mountOrdersApi(
+    app,
+    {
+      db: venue.db,
+      backend: venue.backend,
+      cfg: venue.cfg,
+      tradingContext: venue.cfg,
+      money: {
+        admission: testTradingAdmission(),
+        clock: clockAtIso(new Date(closedAt.getTime() + HOUR).toISOString()),
+        refundProviderFor: (name) => venue.pool.get(name),
+      },
+      invoiceEmailAvailable: async () => false,
+    },
+    quiet,
+  );
+  const submissionId = randomUUID();
+  const submit = (cashInstead = false) =>
+    send(
+      app,
+      managerCookie,
+      "POST",
+      `/management-api/orders/${billId}/payments/${card.id}/refunds`,
+      {
+        submissionId,
+        overpaid: true,
+        appliedAmount: "5.00",
+        tipAmount: "0.00",
+        reason: REASON,
+        cashInstead,
+      },
+    );
+  expect(await submit(true)).toMatchObject({
+    status: 422,
+    json: { code: "bill.refund_unsupported" },
+  });
+  const clock = vi
+    .spyOn(venue.backend, "refuseUntilRecordable")
+    .mockRejectedValueOnce(new AppError("clock.unconfirmed", {}));
+  try {
+    expect(await submit()).toMatchObject({ status: 409, json: { code: "clock.unconfirmed" } });
+  } finally {
+    clock.mockRestore();
+  }
+  expect(providerRefundsOf(card.id)).toHaveLength(0);
+  const first = await submit();
+  expect(first).toMatchObject({ status: 200, json: { refund: { state: "completed" } } });
+  expect(await submit()).toMatchObject({ status: 200, json: { refund: first.json.refund } });
+  expect(providerRefundsOf(card.id)).toMatchObject([{ amount: 500 }]);
+});
 
 it("requires the dashboard user's own permission and returns the excess to the card once", async () => {
   const { billId, card, closedAt } = await dayCloseExcess();

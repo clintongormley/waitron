@@ -1,13 +1,25 @@
 import type { Hono } from "hono";
 import { withTransaction } from "@waitron/db";
-import { createErrorBoundary, readJsonBody, requireManagementSession } from "@waitron/server-kit";
-import { AppError, decimal, isUuid, jobOrigin } from "@waitron/shared";
+import {
+  createErrorBoundary,
+  readJsonBody,
+  readRawJsonBody,
+  requireManagementSession,
+} from "@waitron/server-kit";
+import { decimal, jobOrigin } from "@waitron/shared";
 import { readBillBalance } from "./bill-balance.js";
 import type { Logger } from "./logger.js";
 import type { OrdersApiDeps } from "./orders-api.js";
 import { visibleOrderPerson } from "./orders-api-visibility.js";
 import { invalid } from "./bill-allocation.js";
-import { optionalMoney, submissionIdOf } from "./bill-payments-api.js";
+import { refundPayment } from "./bill-refunds.js";
+import {
+  asObject,
+  requireBillParam,
+  parseRefund,
+  optionalMoney,
+  submissionIdOf,
+} from "./bill-payments-api.js";
 import { keepOverpaidAsTip } from "./bill-overpaid.js";
 import { STATUS } from "./till-api-errors.js";
 
@@ -27,8 +39,7 @@ export function mountOrderMoneyApi(app: Hono, deps: OrdersApiDeps, log: Logger):
   app.get("/management-api/orders/:id/money", (c) =>
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
-      const id = c.req.param("id").toLowerCase();
-      if (!isUuid(id)) throw new AppError("working_order.not_found", { workingOrderId: id });
+      const id = requireBillParam(c.req.param("id").toLowerCase());
       return c.json(
         await withTransaction(deps.db, async (tx) => {
           await visibleOrderPerson(deps.cfg.nodeId, tx, sessionId, id);
@@ -40,11 +51,32 @@ export function mountOrderMoneyApi(app: Hono, deps: OrdersApiDeps, log: Logger):
 
   const money = deps.money;
   if (!money) return;
+  app.post("/management-api/orders/:id/payments/:paymentId/refunds", (c) =>
+    run(c, log, async () => {
+      const sessionId = requireManagementSession(c);
+      const id = requireBillParam(c.req.param("id").toLowerCase());
+      const refund = parseRefund(asObject(await readRawJsonBody<unknown>(c)));
+      const personId = await withTransaction(deps.db, (tx) =>
+        visibleOrderPerson(deps.cfg.nodeId, tx, sessionId, id),
+      );
+      const cfg = { ...deps.tradingContext, origin: jobOrigin("dashboard") };
+      return c.json(
+        await refundPayment(
+          { ...money, db: deps.db, backend: deps.backend, cfg },
+          cfg,
+          id,
+          c.req.param("paymentId"),
+          refund,
+          { personId, sessionId },
+        ),
+      );
+    }),
+  );
+
   app.post("/management-api/orders/:id/overpaid/keep-as-tip", (c) =>
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
-      const id = c.req.param("id").toLowerCase();
-      if (!isUuid(id)) throw new AppError("working_order.not_found", { workingOrderId: id });
+      const id = requireBillParam(c.req.param("id").toLowerCase());
       const body = await readJsonBody<Record<string, unknown>>(c);
       const submissionId = submissionIdOf(body);
       const overpaid = optionalMoney(body.overpaid, "overpaid");

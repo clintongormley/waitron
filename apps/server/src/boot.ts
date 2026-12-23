@@ -3362,10 +3362,19 @@ async function bootServer(
     },
     log,
   );
+  const refundProviderFor = refundProvidersOf({
+    simulator: cardSimulator,
+    pool: cardPool,
+  });
   mountOrdersApi(
     app,
     {
-      money: { admission: tradingAdmission, clock: tillClock },
+      money: {
+        admission: tradingAdmission,
+        clock: tillClock,
+        refundProviderFor,
+        clockUnconfirmed: startClockHolds,
+      },
       db,
       backend: nodeBackend,
       cfg: { nodeId: dataNodeId },
@@ -4638,10 +4647,6 @@ async function bootServer(
     }),
   );
 
-  const refundProviderFor = refundProvidersOf({
-    simulator: cardSimulator,
-    pool: cardPool,
-  });
   jobRunner.add(
     cardFollowUpJob(
       {

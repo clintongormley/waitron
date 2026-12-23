@@ -142,6 +142,28 @@ describe("Orders routes", () => {
       status: 404,
       json: { code: "working_order.not_found" },
     });
+    for (const [action, fields] of [
+      ["overpaid/keep-as-tip", { overpaid: "1.00" }],
+      [
+        `payments/${randomUUID()}/refunds`,
+        {
+          overpaid: true,
+          appliedAmount: "1.00",
+          tipAmount: "0.00",
+          reason: "Excess payment",
+        },
+      ],
+    ] as const) {
+      expect(
+        await send(
+          venue.orders,
+          venue.staffDashboard,
+          "POST",
+          `/management-api/orders/${oldPaid}/${action}`,
+          { submissionId: randomUUID(), ...fields },
+        ),
+      ).toMatchObject({ status: 404, json: { code: "working_order.not_found" } });
+    }
     for (const [cookie, id] of [
       [venue.staffDashboard, paid],
       [venue.supervisorDashboard, oldPaid],
