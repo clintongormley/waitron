@@ -841,9 +841,11 @@ export class SetupDoneScreen extends LitElement {
   }
 
   #serverLink(): TemplateResult {
-    return html`<wt-choice-row data-test="link-server" heading=${t("done.link.server")} href="/"
-      >${this.startFailed ? t("done.description.server") : nothing}</wt-choice-row
-    >`;
+    return html`<wt-choice-row
+      data-test="link-server"
+      heading=${t("done.link.server")}
+      href="/"
+    ></wt-choice-row>`;
   }
 
   #statusKey():

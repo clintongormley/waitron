@@ -71,7 +71,6 @@ export const finishEn = {
   "done.clock.key_refused": "The box did not accept the master key this page holds.",
   "done.clock.unanswered":
     "This page could not get the two times from the box, so Confirm the time and This device stay off. This page checks again automatically.",
-  "done.description.server": "Its page has a button to try starting it again.",
   "done.link.till": "Point of Sale",
   "done.link.dashboard": "Dashboard",
   "done.link.server": "Box",
@@ -203,7 +202,6 @@ export const finishEs: Record<keyof typeof finishEn, string> = {
   "done.clock.key_refused": "El servidor no ha aceptado la clave maestra que guarda esta página.",
   "done.clock.unanswered":
     "Esta página no ha podido obtener las dos horas del servidor, así que Confirmar la hora y Este dispositivo siguen desactivados. Esta página vuelve a comprobarlo automáticamente.",
-  "done.description.server": "Su página tiene un botón para intentar arrancarlo de nuevo.",
   "done.link.till": "Punto de venta",
   "done.link.dashboard": "Panel",
   "done.link.server": "Servidor",
@@ -342,7 +340,6 @@ export const finishCa: Record<keyof typeof finishEn, string> = {
     "El servidor no ha acceptat la clau mestra que conserva aquesta pàgina.",
   "done.clock.unanswered":
     "La pàgina no ha pogut obtenir les dues hores del servidor. Els botons Confirma l’hora i Aquest dispositiu continuen desactivats. La pàgina ho tornarà a demanar automàticament.",
-  "done.description.server": "La pàgina del servidor té un botó per tornar-lo a iniciar.",
   "done.link.till": "Punt de venda",
   "done.link.dashboard": "Tauler",
   "done.link.server": "Servidor",
@@ -461,7 +458,6 @@ export const finishValencia = {
   "done.clock.key_refused": "El servidor no ha acceptat la clau mestra que conserva esta pàgina.",
   "done.clock.unanswered":
     "La pàgina no ha pogut obtindre les dos hores del servidor. Els botons Confirma l’hora i Este dispositiu continuen desactivats. La pàgina ho tornarà a demanar automàticament.",
-  "done.description.server": "La pàgina del servidor té un botó per a tornar-lo a iniciar.",
   "done.devices.intro": "Com tornar a connectar els dispositius:",
   "done.devices.ip":
     "Els dispositius que es van obrir amb una adreça IP, per exemple amb un codi QR, s’han de tornar a obrir. Ves a {trust} en este servidor, escaneja el codi QR i torna a configurar el dispositiu.",

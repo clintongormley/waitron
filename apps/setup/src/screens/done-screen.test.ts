@@ -1703,7 +1703,7 @@ describe("setup-done-screen after a start that failed", () => {
     const links = [...el.shadowRoot!.querySelectorAll("[data-test=links] wt-choice-row")];
     expect(links.map((link) => link.getAttribute("href"))).toEqual(["/"]);
     expect(links[0]!.getAttribute("data-test")).toBe("link-server");
-    expect(links[0]!.textContent?.trim()).toBe("Its page has a button to try starting it again.");
+    expect(links[0]!.textContent?.trim()).toBe("");
   });
 
   /** Answers as the box does: `GONE` from the setup route, and the recovery page's JSON once failed. */
@@ -1849,9 +1849,7 @@ describe("setup-done-screen after a start that failed", () => {
     await vi.waitFor(() =>
       expect(q(el, "[data-test=status]")?.textContent?.trim()).toBe("El servidor no ha arrancado."),
     );
-    expect(q(el, "[data-test=link-server]")?.textContent?.trim()).toBe(
-      setupEs["done.description.server"],
-    );
+    expect(q(el, "[data-test=link-server]")?.textContent?.trim()).toBe("");
   });
 
   it("reports ready when the recovery status read is refused, as on a trading server", async () => {

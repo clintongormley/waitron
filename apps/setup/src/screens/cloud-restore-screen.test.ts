@@ -151,6 +151,11 @@ describe("Cloud restore screen", () => {
     expect(review(el)).toBeNull();
     expect(keyField(el)).toBeNull();
     expect(q(el, "[data-test=back]")).not.toBeNull();
+    if (!view || view.state === "expired") {
+      const start = q(el, view ? "[data-test=start-again]" : "[data-test=start]")!;
+      const actions = q(el, "wt-form-actions")!;
+      expect(actions.getBoundingClientRect().top - start.getBoundingClientRect().bottom).toBe(16);
+    }
   });
   it("draws Open Waitron Cloud as a link in the product's colour, tall enough to tap", async () => {
     const { el, host } = await mountApproved();

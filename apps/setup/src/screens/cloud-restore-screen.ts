@@ -53,6 +53,9 @@ export class SetupCloudRestoreScreen extends LitElement {
       :host {
         display: block;
       }
+      :host > wt-button + wt-form-actions {
+        margin-block-start: var(--wt-space-4);
+      }
       .code {
         font-size: var(--wt-font-size-xl);
         letter-spacing: var(--wt-space-1);
