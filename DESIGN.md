@@ -3030,6 +3030,25 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   Dec (List rows). Set aside: `p1` for the headings; `phone-390-2130` for where "Now" sits.
 - **Period editor:** `mockups/2026-11-30-period-editor/e-*`. Spec:
   `2026-11-30-a1712-period-editor-cards.md`. Approved 30 Nov.
+- **Table QR codes:** `mockups/2026-12-22-online-ordering/` `d2`; the printed label, `s1` 1. Spec:
+  `2026-12-22-online-ordering-design.md` §6, §9. Approved 22 Dec. Later rules win over the pictures:
+  Save is grey until something changes, and an area set to Pay before sending shows "Off" as text
+  with that setting's name under it. Under "Guests can order", in ordinary text, the window says
+  "Table changes appear after the floor resets.", because a sheet printed before then has the old
+  names (no frame; the watcher, 23 Dec 2026 17:09; not an owner decision). A sheet prints the tables
+  on the floor or linked to a plan, never deleted ones, two labels to a row in number order with 4
+  mm of space inside each label's edge. Each has the venue's name, the code, the table's name at
+  twice the venue name's size, and "Order from your phone" until guests can pay. That line is in the
+  restaurant's main menu language, never the language of whoever prints (the watcher, 23 Dec 2026
+  11:17; not an owner decision), and in English where Waitron has no words in that language, as on
+  the guest's menu. Printing again gives the same codes. **Make new codes…** asks first, with Stop
+  and a red button, and says that every table's printed codes stop working and that it can't be
+  undone (no frame; lane P's read, not an owner decision). While guests can order in a zone, turning
+  on Pay before sending in the zone's window is refused in red under that switch: "Guests can order
+  from their phones in this zone." Switching a zone to counter service sets its ordering to Off (the
+  watcher, 23 Dec 2026 17:09; not an owner decision). **On their own** is not offered yet, and the
+  window stays hidden until guests can order (the watcher, 23 Dec 2026 10:13; not an owner
+  decision). (Built in #6977.)
 - **Staff roles:** `mockups/2026-12-01-staff-roles-works-in/` `list-desktop`,
   `dialog-no-places`. Spec: `2026-12-01-staff-roles-works-in.md`. Approved 1 Dec. Set aside:
   `list-390`; on a phone, Staff roles, Access roles and the Stations tab of Prep stations follow
