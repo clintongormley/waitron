@@ -2268,6 +2268,25 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   crossed-out printer; an empty address pays, and a wrong one is refused (not an owner decision).
   After payment, Paid says "Receipt sent by email." or, in red, "Receipt not sent". A device that
   may print and has a receipt printer assigned, even switched off, shows none of the receipt choice.
+  When the whole bill has a full invoice and the box can email, at a table or at the Counter, the
+  customer's box shows "Full invoice · Acme SL" with Change and nothing about how it goes. "Print
+  invoice | Email invoice" («Imprimir factura | Enviar factura»), in the same words as Record a
+  payment, sits 8 px under it, with a printer assigned or not, then "Receipt instead" where the bill
+  may have a receipt. It starts on the way saved on the bill. Email shows "Email for the invoice" («Correo para la factura»),
+  required, 8 px under the bar and filled with the saved address (drawings
+  `~/waitron-campaign-l/receipts/a2011/drawings/` `d1-pay-full-invoice-*`; owner, 22 Dec 2026 08:52,
+  "Yes, build them (Recommended)"; the built pages, owner, 23 Dec 2026 11:32, "Land it when green
+  (Recommended)"; A2289, #6890). A changed choice is saved before any payment; a refused save takes
+  no money and keeps the address (not an owner decision). Another customer or "Receipt instead"
+  clears a typed address (not an owner decision). With no printer assigned, the crossed-out printer
+  shows from the start and Pay says nothing more: the press takes the money and Paid says so (owner,
+  22 Dec 2026 20:14, "Take the money (Recommended)"). A device that may not print and has no invoice
+  printer shows the address alone, with no star, and an empty one pays (not an owner decision). On a
+  phone held sideways, the whole address comes into view when Pay opens on Email and when Email is
+  chosen, with the amount still readable; there the two buttons fill the bar but take widths that
+  follow their labels, so each label stays on one line in every language, and elsewhere they are
+  equal halves (not an owner decision). When the box cannot email, the box under the customer's name
+  says how the invoice goes, and the choice stays on the customer's page.
   After a card reader times out on a table bill, the wide till opens Pay directly; the phone first
   offers Take the next. An amount opens the shared keypad screen and keeps a typed amount when the
   earlier card's result arrives: Received shows "Payment taken." above the question; Declined or
@@ -2297,6 +2316,8 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   `bc` 2, and the paid-foot drawings' `A-*` frames and `today/`.
 - **Full invoice printer list on Pay:** `~/waitron-campaign-o/receipts/o6-mockup/`
   `1-phone-all-printers`, `2-phone-receipt-only`, `3-till-1024`. Spec: till redesign §7.4. Approved 30 Nov.
+- **Full invoice on Pay for the whole bill:** `~/waitron-campaign-l/receipts/a2011/drawings/`
+  `d1-pay-full-invoice-*`. Approved 22 Dec. The printer list above stays inside Reader and printer.
 - **Discounts on the bill:** `mockups/2026-11-29-discounts-on-the-till/` `dt-a` to `dt-e`. Spec:
   `2026-11-27-discounts-as-bill-lines-design.md`. Approved 29 Nov.
 - **Counter (its list, its order screen, the one check at Pay or Send, the zone list and All
