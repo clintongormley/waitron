@@ -133,7 +133,9 @@ export async function keepOverpaidAsTip(
     ? undecided
     : await undecidedPayments(tx, workingOrderId, decimalToCents(excess));
   const moves = await excessPayments(tx, workingOrderId, { held, advances }, excess, shares);
-  const keptAt = deps.clock.now().instant.toISOString();
+  const reading = deps.clock.now();
+  if (settled) await deps.backend.refuseUntilRecordable(tx, reading);
+  const keptAt = reading.instant.toISOString();
   for (const { row, cents } of moves) {
     // When the meal shrinks too, the same Keep can draw on both the hold and the meal.
     const fromHold = Math.min(cents, shares.find((move) => move.row.id === row.id)?.cents ?? 0);

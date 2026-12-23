@@ -18,6 +18,7 @@ import {
   type Answer,
 } from "./testing/bill-venue.js";
 import { closeBillOnNextDay } from "./testing/later-sale-date-fixture.js";
+import { gateSeatOnStartClock } from "./start-clock-gate.js";
 import { readBillEditState } from "./bill-editing.js";
 import { serveLine } from "./testing/serve-line.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
@@ -1152,3 +1153,20 @@ it.each(["failed", "completed"] as const)(
     expect(kept.json).toMatchObject({ tips: amount, overpaid: "0.00", outstanding: "0.00" });
   },
 );
+
+it("waits for clock confirmation before dating a tip after closing again", async () => {
+  const { tabId } = await closedOverpaid();
+  let waiting = true;
+  const holds = () => waiting;
+  const app = venue.appWith({
+    backend: gateSeatOnStartClock(venue.backend, holds),
+    clockUnconfirmed: holds,
+  });
+  const body = { submissionId: randomUUID(), overpaid: "9.50" };
+  const keep = () =>
+    send(app, venue.cookie, "POST", `/api/working-orders/${tabId}/overpaid/keep-as-tip`, body);
+  expect(await keep()).toMatchObject({ status: 409, json: { code: "clock.unconfirmed" } });
+  await settled.expectHeldOverpaid(tabId, "9.50");
+  waiting = false;
+  ok(await keep());
+});
