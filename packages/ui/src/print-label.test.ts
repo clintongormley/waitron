@@ -115,3 +115,31 @@ describe("printEquipmentLabel", () => {
     await vi.waitFor(() => expect(print).toHaveBeenCalledTimes(1));
   });
 });
+
+describe("table code sheets", () => {
+  const first = { name: "Terrace 1", code: "Order from your phone", qr: PIXEL };
+  const second = { ...first, name: "Terrace <2>", qr: WIDE };
+
+  it("keeps each table's image and caption together on the sheet", async () => {
+    const view = await printed([first, second]);
+    expect(
+      [...view.document.body.children].map((label) => [
+        label.textContent,
+        label.querySelector("img")?.naturalWidth,
+        view.getComputedStyle(label).breakInside,
+      ]),
+    ).toEqual([
+      ["Terrace 1Order from your phone", 1, "avoid"],
+      ["Terrace <2>Order from your phone", 2, "avoid"],
+    ]);
+  });
+
+  it("discards the whole sheet if a later image fails", async () => {
+    const print = vi.fn((view: Window) => view.dispatchEvent(new Event("afterprint")));
+    const before = frames().length;
+    printEquipmentLabel([first, { ...second, qr: BROKEN }], print);
+    expect(frames()).toHaveLength(before + 1);
+    await vi.waitFor(() => expect(frames()).toHaveLength(before));
+    expect(print.mock.calls.length).toBe(0);
+  });
+});
