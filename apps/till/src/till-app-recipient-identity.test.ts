@@ -350,16 +350,21 @@ it.each([
   {
     medium: "A4",
     delivery: { medium: "a4", pagePrinterId: "pp-office" },
-    shown: ["a4", undefined],
+    rename: true,
   },
   {
     medium: "Email",
     delivery: { medium: "email", recipient: "customer@example.test" },
-    shown: ["email", "customer@example.test"],
+    rename: false,
+  },
+  {
+    medium: "Email",
+    delivery: { medium: "email", recipient: "customer@example.test" },
+    rename: true,
   },
 ])(
-  "keeps a confirmed full invoice with $medium delivery across Hold, New sale and retrieval",
-  async ({ delivery, shown }) => {
+  "retrieves a held $medium invoice after New sale and edits the customer (rename $rename)",
+  async ({ delivery, rename }) => {
     const server = savingServer();
     const el = await placeCounter({
       ...server,
@@ -412,15 +417,11 @@ it.each([
       field("legalName"),
       invoiceDeliveryShown(form()),
       field("email"),
-    ]).toEqual(["P123", "Guest", ...shown]);
+      form().savedDelivery,
+    ]).toEqual(["P123", "Guest", undefined, undefined, delivery]);
 
-    const legalName =
-      form().shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=legalName]")!;
-    await userEvent.fill(
-      page.elementLocator(legalName.shadowRoot!.querySelector("input")!),
-      "Guest Ltd",
-    );
-    await form().updateComplete;
+    if (rename) await type(form(), "legalName", "Guest Ltd");
+    else await type(form(), "address", "2 Main Street");
     form().shadowRoot!.querySelector<HTMLElement>("[data-invoice-save]")!.click();
     await flush(el);
     expect(form()).toBeNull();
@@ -430,8 +431,12 @@ it.each([
     expect(server.setOrderInvoiceChoice.mock.calls[1]![1]).toMatchObject({
       revision: 5,
       invoiceType: "F1",
-      recipient: { taxId: "P123", legalName: "Guest Ltd" },
-      delivery,
+      recipient: {
+        taxId: "P123",
+        legalName: rename ? "Guest Ltd" : "Guest",
+        ...(!rename && { address: "2 Main Street, 28013 Madrid, Madrid" }),
+      },
+      delivery: rename ? { medium: "a4", pagePrinterId: "pp-office" } : delivery,
     });
   },
 );

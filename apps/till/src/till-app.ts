@@ -2530,7 +2530,8 @@ export class TillApp extends TillStartup {
     const floorChanged = changed.has("floorAllZones") || changed.has("activeTabKey");
     if (floorChanged && this.activeTabKey === "floor") tabs.rememberAllZones(this.floorAllZones);
     this.#navigation.settlePay(
-      this.#paySheetKey() !== undefined ||
+      this.billPaying !== null ||
+        this.#wholePay.presentedNow() !== null ||
         this.findingBill ||
         this.billRefunding?.live !== undefined,
       this.settlementDocument,
