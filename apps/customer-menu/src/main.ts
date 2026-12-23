@@ -122,12 +122,17 @@ function watchAvailability(
   const doc = page.ownerDocument;
   let timer: number | undefined;
   let request: AbortController | undefined;
+  let issued = 0;
+  let applied = 0;
   async function refresh() {
-    request?.abort();
-    request = new AbortController();
+    const sequence = ++issued;
+    request ??= new AbortController();
     const { signal } = request;
     try {
-      const response = await fetch("/_order/api/live/" + encodeURIComponent(place), { signal });
+      const response = await fetch("/_order/api/live/" + encodeURIComponent(place), {
+        signal,
+        cache: "no-store",
+      });
       if (!response.ok) return;
       const live = (await response.json()) as {
         menuVersionId: string | null;
@@ -135,7 +140,8 @@ function watchAvailability(
         soldOut: MenuUnavailable;
       };
       const menu = page.menu;
-      if (!signal.aborted && menu?.ordering) {
+      if (!signal.aborted && sequence > applied && menu?.ordering) {
+        applied = sequence;
         page.place =
           live.ordering.state === "open" && live.menuVersionId === menu.ordering.edition
             ? label
@@ -156,6 +162,7 @@ function watchAvailability(
   function stop() {
     window.clearInterval(timer);
     request?.abort();
+    request = undefined;
   }
   function visibilityChanged() {
     stop();

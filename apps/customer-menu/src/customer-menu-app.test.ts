@@ -691,3 +691,40 @@ it("reopens the ordering dish in the linked language without leaving its table",
   expect(location.pathname).toBe(table);
   expect(location.hash).toBe("#en/dish/" + dishId);
 });
+
+it("shows a slow availability reply while the next press is still waiting", async () => {
+  atPath("/_order/t/guest");
+  const pending: ((response: Response) => void)[] = [];
+  const read = vi.spyOn(window, "fetch").mockImplementation(
+    () =>
+      new Promise<Response>((resolve) => {
+        pending.push(resolve);
+      }),
+  );
+  onTestFinished(() => read.mockRestore());
+  const main = openMenu(
+    "none",
+    {},
+    {
+      ...menu,
+      members: [{ ...shareableDish, counted: true, productId: "pepper", menuItemId: "roast" }],
+      ordering: { edition: "lunch", maxQuantity: 4 },
+    },
+    undefined,
+    undefined,
+    { order: { place: "garden", label: "Garden" } },
+  );
+  const customer = main.querySelector("customer-menu-page")!;
+  customer.click();
+  const reply = (products: string[]) =>
+    Response.json({
+      menuVersionId: "lunch",
+      ordering: { state: "open" },
+      soldOut: { products, optionLabels: [] },
+    });
+  pending[0]!(reply(["pepper"]));
+  await expect.element(page.getByText("Sold out", { exact: true })).toBeVisible();
+  expect(read.mock.calls[1]?.[1]?.cache).toBe("no-store");
+  pending[1]!(reply([]));
+  await expect.element(page.getByRole("button", { name: "Add Roast pepper" })).toBeVisible();
+});
