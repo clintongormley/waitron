@@ -36,8 +36,9 @@ const sources = [
 ];
 
 export async function buildCustomerSearch(db: Database) {
-  db.run(sql`pragma temp_store=memory`);
   await db.withWriteLock(async () => {
+    // Outside this lock a concurrent write can send the setting to the reader.
+    db.run(sql`pragma temp_store=memory`);
     db.run(sql`create virtual table temp.customer_search using fts5(
       kind unindexed, source_id unindexed, name, document, email, phone, tax,
       tokenize='trigram remove_diacritics 1')`);
