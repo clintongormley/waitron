@@ -77,8 +77,12 @@ so that the bills add up alike.
   It is used by the table's total (`billsOwed`), whether that total shows, the amount on another bill's row, and
   the next bill offered after paying (`settlement-document-dialog.ts:571`, the shown amount only). The shown
   bill's part is Pay's own figure (`#payEstimate`); correct the comments this makes false.
+- *Changed 2026-12-23, after the design review: its row says "Card payment in progress" in the amount's
+  place, and the Paid screen offers the next bill that still has an amount to pay before it.*
 - When waiting cards take all of a bill, its row shows no amount, as Pay does, and it does not count towards
   whether "Still to pay at this table" shows. It is still open and unpaid everywhere else.
+- *Changed 2026-12-23, after the design review: the box sends `unsentAmount` whenever the table has another
+  bill, paid or not, not only with two unpaid; `nextPaidBill` below does change, as above.*
 - `stillOwed`, `outstanding`, `owesPayment`, `nextPaidBill`, `billsSeen` and `outstandingAmountsSeen` stay as
   they are: closing, deferring, refunds, Pay and the floor plan must still count money that has not arrived.
   A second till needs no change: a change to `bill_payments` already makes it read the bills again.
@@ -104,6 +108,8 @@ files:
 - apps/till/src/**
 - apps/server/src/part*
 - apps/server/src/bill-payment-rows*
+- apps/server/src/bill-unsent-amounts.ts
+- apps/server/src/till-api.bill-unsent.test.ts
 - apps/server/src/till-api.parties.test.ts
 - apps/server/src/guide/*/table-service.md
 - docs/backlog*
