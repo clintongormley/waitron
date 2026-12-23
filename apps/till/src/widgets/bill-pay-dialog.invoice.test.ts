@@ -559,7 +559,7 @@ describe("A part payer's own receipt", () => {
     const line = ownLine(el)!;
     expect(onlyLine(el)).toBe(line);
     expect(line.invoice).toEqual(acme);
-    expect(el.shadowRoot!.querySelector("[data-pay-own-receipt]")).toBeNull();
+    expect(el.shadowRoot!.querySelector(receiptBar)).toHaveProperty("value", "separate");
 
     el.addEventListener("pay-own-receipt-instead", () => {
       el.ownInvoice = { line: null, invoice: { invoiceType: "F2" } };

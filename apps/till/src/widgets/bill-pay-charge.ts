@@ -716,7 +716,6 @@ export class BillPayCharge {
         answer: this.opts.ownReceipt(),
         applied,
         receiptLanguage,
-        switched: this.opts.amountStep() !== null,
       },
       (separate) => {
         if (!this.pay.isConnected || !this.opts.active() || this.pay.busy) return false;
