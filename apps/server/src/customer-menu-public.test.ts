@@ -1576,47 +1576,52 @@ it("exchanges a code and refreshes only the current party summary without taking
   expect(lock).not.toHaveBeenCalled();
 });
 
-it("releases each timed-out payment slot once even if the writer answers later", async () => {
-  const { view } = await fixture();
-  const origin = "https://guest.example.org";
-  let release!: () => void;
-  const late = new Promise<null>((resolve) => (release = () => resolve(null)));
-  const writePayment = vi.fn(() => new Promise<null>(() => {})).mockReturnValueOnce(late);
-  const app = cloudApp(
-    await guestBuild(),
-    { ...view, writePayment },
-    undefined,
-    async () => origin,
-  );
-  const pay = () =>
-    app.request("/_order/api/payments", {
-      method: "POST",
-      headers: {
-        origin,
-        authorization: "Bearer key-123456789012",
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({
-        submissionId: "77777777-7777-4777-8777-777777777777",
-        collection: { expectedTotal: "12.30" },
-      }),
-    });
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-  try {
-    const stalled = Array.from({ length: 8 }, pay);
-    await vi.advanceTimersByTimeAsync(4001);
-    for (const response of await Promise.all(stalled)) expect(response.status).toBe(503);
-    expect(writePayment).toHaveBeenCalledTimes(8);
-    const next = Array.from({ length: 8 }, pay);
-    await vi.advanceTimersByTimeAsync(0);
-    expect(writePayment).toHaveBeenCalledTimes(16);
-    release();
-    await vi.advanceTimersByTimeAsync(0);
-    const ninth = pay();
-    await vi.advanceTimersByTimeAsync(4001);
-    expect((await ninth).status).toBe(429);
-    for (const response of await Promise.all(next)) expect(response.status).toBe(503);
-  } finally {
-    vi.useRealTimers();
-  }
-});
+it.each(["Pay", "Return"])(
+  "releases each timed-out %s slot once even after a late answer",
+  async (action) => {
+    const { view } = await fixture();
+    const origin = "https://guest.example.org";
+    let release!: () => void;
+    const late = new Promise<null>((resolve) => (release = () => resolve(null)));
+    const handle = vi.fn(() => new Promise<null>(() => {})).mockReturnValueOnce(late);
+    const app = cloudApp(
+      await guestBuild(),
+      { ...view, writePayment: handle, returnPayment: handle },
+      undefined,
+      async () => origin,
+    );
+    const requestPayment = () =>
+      action === "Return"
+        ? app.request("/_order/back/77777777-7777-4777-8777-777777777777")
+        : app.request("/_order/api/payments", {
+            method: "POST",
+            headers: {
+              origin,
+              authorization: "Bearer key-123456789012",
+              "content-type": "application/json",
+            },
+            body: JSON.stringify({
+              submissionId: "77777777-7777-4777-8777-777777777777",
+              collection: { expectedTotal: "12.30" },
+            }),
+          });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const stalled = Array.from({ length: 8 }, requestPayment);
+      await vi.advanceTimersByTimeAsync(4001);
+      for (const response of await Promise.all(stalled)) expect(response.status).toBe(503);
+      expect(handle).toHaveBeenCalledTimes(8);
+      const next = Array.from({ length: 8 }, requestPayment);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(handle).toHaveBeenCalledTimes(16);
+      release();
+      await vi.advanceTimersByTimeAsync(0);
+      const ninth = requestPayment();
+      await vi.advanceTimersByTimeAsync(4001);
+      expect((await ninth).status).toBe(429);
+      for (const response of await Promise.all(next)) expect(response.status).toBe(503);
+    } finally {
+      vi.useRealTimers();
+    }
+  },
+);

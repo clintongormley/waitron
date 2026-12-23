@@ -561,7 +561,7 @@ export function createCustomerMenuApp(
         return unavailable();
       })
       .finally(() => {
-        if (!write) limits.active--;
+        if (!write && !returning) limits.active--;
       });
     try {
       return await Promise.race([
@@ -577,7 +577,7 @@ export function createCustomerMenuApp(
       ]);
     } finally {
       clearTimeout(timer);
-      if (write) limits.active--;
+      if (write || returning) limits.active--;
     }
   });
   return app;
