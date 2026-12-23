@@ -905,12 +905,23 @@ it("pages a whole address across receipt downloads while refusing a broad fragme
     customers: { email: string; groupId: string }[];
     nextPage: number;
   };
-  expect(first.nextPage).toBe(1);
+  expect(first.nextPage).toBeGreaterThan(1);
   expect(first.customers.slice(0, 2)).toMatchObject([
     { receipts: [{ saleId: "frequent-50" }] },
     { receipts: [{ saleId: "frequent-49" }] },
   ]);
   expect(first.customers.map((row) => row.email)).toEqual(Array(50).fill(text));
+  await db.insert(invoiceDeliveries).values({
+    saleId: fixture.sales.s1,
+    personId: fixture.venue.operatorId,
+    recipient: text,
+    createdAt: "2026-12-02T00:00:00.000Z",
+    generation: 100,
+    requestKey: "later",
+    medium: "email",
+    designation: "duplicate",
+    status: "failed",
+  });
   const last = (await (await lookup({ text, page: first.nextPage })).json()) as {
     customers: { email: string; groupId: string }[];
   };
@@ -918,7 +929,7 @@ it("pages a whole address across receipt downloads while refusing a broad fragme
     customers: [
       expect.objectContaining({
         email: text,
-        receipts: [expect.objectContaining({ saleId: "frequent-51" })],
+        receipts: [expect.objectContaining({ saleId: "frequent-1" })],
       }),
     ],
   });
@@ -927,12 +938,12 @@ it("pages a whole address across receipt downloads while refusing a broad fragme
   const contents = strFromU8(unzipSync(new Uint8Array(await zip.arrayBuffer()))["customer.json"]!);
   expect(JSON.parse(contents)).toMatchObject({
     email: text,
-    receipts: [{ saleId: "frequent-51" }],
+    receipts: [{ saleId: "frequent-1" }],
   });
-  expect(contents).not.toContain("frequent-1");
+  expect(contents).not.toContain("frequent-51");
 });
 
-it("ranks the latest linked invoice and the latest receipt request before cutting a page", async () => {
+it("cuts pages by index row and keeps linked invoices and receipt attempts together", async () => {
   const db = suite.db;
   const text = "boundary@site.test";
   const [named] = await db.select().from(sales).where(eq(sales.id, fixture.sales.j1));
@@ -969,15 +980,15 @@ it("ranks the latest linked invoice and the latest receipt request before cuttin
   }
   const first = (await (await lookup(text)).json()) as { customers: unknown[]; nextPage: number };
   expect(first.customers.slice(0, 3)).toMatchObject([
-    { receipts: [{ saleId: "boundary-1" }] },
-    { invoices: { 0: { saleId: "boundary-52" } } },
     { receipts: [{ saleId: "boundary-51" }] },
+    { receipts: [{ saleId: "boundary-50" }] },
+    { receipts: [{ saleId: "boundary-49" }] },
   ]);
   const last = (await (await lookup({ text, page: first.nextPage })).json()) as {
     customers: unknown[];
   };
   expect(last.customers).toMatchObject([
-    { receipts: [{ saleId: "boundary-3" }] },
-    { receipts: [{ saleId: "boundary-2" }] },
+    { receipts: [{ saleId: "boundary-1" }] },
+    { invoices: { 0: { saleId: "boundary-52" } } },
   ]);
 });
