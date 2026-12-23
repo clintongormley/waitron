@@ -1,3 +1,4 @@
+import { saveCollection } from "@waitron/orders-sales/collection.js";
 import { buildCustomerSearch } from "./customer-search-index.js";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
@@ -384,6 +385,21 @@ it("follows only the guest payment and its original recipient on a staff bill", 
     payments: [{ ...details, amount: "10.00", state: "captured", refunded: "1.25" }],
   };
   expect(await lookup("uest@EXAMPLE")).toEqual([expected]);
+  await saveCollection(
+    db,
+    workingOrderId,
+    { wantedAt: new Date(at), lastOrdersAt: new Date(at) },
+    { name: "Riley", email: guest, language: "en" },
+  );
+  expect(await lookup("Riley")).toEqual([
+    {
+      ...expected,
+      sourceId: workingOrderId,
+      identity: { name: "Riley", email: guest },
+      orders: [{ orderNumber, status: order!.status, wantedAt: new Date(at).toISOString() }],
+    },
+  ]);
+  expect(await lookup(guest)).toEqual(await lookup("Riley"));
   await db.insert(invoiceDeliveries).values({
     ...delivery,
     generation: 2,

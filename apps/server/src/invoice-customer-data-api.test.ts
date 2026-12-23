@@ -187,7 +187,7 @@ describe("the invoice customer search", () => {
     expect(await (await lookup("Bo Li")).json()).toEqual({ customers: [] });
   });
 
-  it("keeps the collection guest and pending payer separate even with the same address", async () => {
+  it("combines a pending payment with its collection only at the same address", async () => {
     const { venue } = fixture;
     const db = suite.db;
     const workingOrderId = await parked(venue, "Small beer");
@@ -225,7 +225,7 @@ describe("the invoice customer search", () => {
       method: "card",
       applied: 1250,
       state: "pending",
-      receiptEmail: email,
+      receiptEmail: "other" + email,
     });
     await db.insert(payments).values({
       ...origin,
@@ -239,10 +239,7 @@ describe("the invoice customer search", () => {
     });
     const shared = async () =>
       (await (await lookup("red@house")).json()) as {
-        customers: [
-          { groupId: string; orders: unknown[] },
-          { groupId: string; payments: unknown[] },
-        ];
+        customers: { groupId: string; payments?: unknown[] }[];
       };
     const result = await shared();
     expect(result).toEqual({
@@ -250,7 +247,7 @@ describe("the invoice customer search", () => {
         collection,
         {
           groupId: expect.any(String),
-          email,
+          email: "other" + email,
           invoices: [],
           payments: [
             {
@@ -264,7 +261,8 @@ describe("the invoice customer search", () => {
         },
       ],
     });
-    const [guest, payer] = result.customers;
+    const guest = result.customers[0]!;
+    const payer = result.customers[1]!;
     expect(guest.groupId).not.toBe(payer.groupId);
     const selected = (groupId: string) => postDownload({ text: "red@house", groupId });
     for (const { groupId, ...details } of result.customers) {
@@ -286,9 +284,39 @@ describe("the invoice customer search", () => {
     await refused(await selected(payer.groupId), 404, missing);
     expect((await selected(guest.groupId)).status).toBe(200);
     const changed = await shared();
-    expect(changed.customers[0].groupId).toBe(guest.groupId);
-    expect(changed.customers[1].groupId).not.toBe(payer.groupId);
+    expect(changed.customers[0]!.groupId).toBe(guest.groupId);
+    expect(changed.customers[1]!.groupId).not.toBe(payer.groupId);
     expect(await (await lookup("REED")).json()).toEqual({ customers: [collection] });
+    await db.run(
+      sql`update collection_schedule set email=${"other" + email} where order_id=${workingOrderId}`,
+    );
+    const combined = {
+      ...collection,
+      email: "other" + email,
+      payments: [
+        { orderNumber, createdAt: wantedAt, amount: "11.00", state: "initiated", refunded: "0.00" },
+      ],
+    };
+    const merged = await shared();
+    expect(merged).toEqual({ customers: [combined] });
+    expect(await (await lookup("REED")).json()).toEqual(merged);
+    const { groupId, ...contents } = merged.customers[0]!;
+    const zip = await selected(groupId);
+    expect(zip.status).toBe(200);
+    expect(
+      JSON.parse(strFromU8(unzipSync(new Uint8Array(await zip.arrayBuffer()))["customer.json"]!)),
+    ).toEqual(contents);
+    for (let i = 0; i < 49; i++) {
+      await saveCollection(
+        db,
+        await parked(venue, "Small beer"),
+        { wantedAt: at, lastOrdersAt: at },
+        { name: "Another guest", email: combined.email, language: "en" },
+      );
+    }
+    const page = await shared();
+    expect(page.customers).toHaveLength(50);
+    expect(page.customers.filter((row) => "payments" in row)).toEqual([combined]);
   });
 
   function jordiReceipts() {
