@@ -76,8 +76,6 @@ export const restoreGl: Record<keyof typeof restoreEn, string> = {
   "restore.back": "Volve",
   "restore.submit": "Restaura a copia",
   "restore_bucket.heading": "Restaura desde a miña localización das copias de seguridade",
-  "restore_bucket.intro":
-    "Introduce os datos da localización das copias de seguridade e as chaves de acceso do teu provedor de almacenamento. Despois, introduce a chave mestra.",
   "restore_bucket.field.endpoint": "Enderezo de almacenamento",
   "restore_bucket.field.bucket": "Nome do depósito",
   "restore_bucket.field.region": "Rexión",
@@ -95,7 +93,6 @@ export const restoreGl: Record<keyof typeof restoreEn, string> = {
   "restore_bucket.check.old_box": "Non se aceptou a túa resposta sobre o servidor anterior.",
   "restore_bucket.back": "Volve",
   "cloud_restore.heading": "Restaura desde Waitron Cloud",
-  "cloud_restore.intro": "Usa unha instantánea verificada do teu local.",
   "cloud_restore.start": "Inicia a recuperación desde Cloud",
   "cloud_restore.expired": "Esta solicitude de recuperación caducou.",
   "cloud_restore.start_again": "Inicia unha nova solicitude",

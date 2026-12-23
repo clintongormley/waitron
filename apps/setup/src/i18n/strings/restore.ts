@@ -74,8 +74,6 @@ export const restoreEn = {
   "restore.submit": "Restore backup",
 
   "restore_bucket.heading": "Restore from my backup location",
-  "restore_bucket.intro":
-    "Enter your backup location's details and access keys from your storage provider, then enter the master key.",
   "restore_bucket.field.endpoint": "Storage address",
   "restore_bucket.field.bucket": "Bucket name",
   "restore_bucket.field.region": "Region",
@@ -93,7 +91,6 @@ export const restoreEn = {
   "restore_bucket.back": "Back",
 
   "cloud_restore.heading": "Restore from Waitron Cloud",
-  "cloud_restore.intro": "Use a verified snapshot of your venue.",
   "cloud_restore.start": "Start Cloud recovery",
   "cloud_restore.expired": "This recovery request has expired.",
   "cloud_restore.start_again": "Start a new request",
@@ -235,8 +232,6 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore.submit": "Restaurar la copia",
 
   "restore_bucket.heading": "Restaurar desde mi ubicación de la copia de seguridad",
-  "restore_bucket.intro":
-    "Introduce los datos de la ubicación de la copia de seguridad y las claves de acceso de tu proveedor de almacenamiento. Después, introduce la clave maestra.",
   "restore_bucket.field.endpoint": "Dirección de almacenamiento",
   "restore_bucket.field.bucket": "Nombre del bucket",
   "restore_bucket.field.region": "Región",
@@ -255,7 +250,6 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore_bucket.back": "Volver",
 
   "cloud_restore.heading": "Restaurar desde Waitron Cloud",
-  "cloud_restore.intro": "Usa una instantánea verificada de tu local.",
   "cloud_restore.start": "Iniciar la recuperación desde Cloud",
   "cloud_restore.expired": "Esta solicitud de recuperación ha caducado.",
   "cloud_restore.start_again": "Iniciar una nueva solicitud",
@@ -399,8 +393,6 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore.submit": "Restaura la còpia",
 
   "restore_bucket.heading": "Restaura des de la meva ubicació de la còpia de seguretat",
-  "restore_bucket.intro":
-    "Introdueix les dades de la ubicació de la còpia de seguretat i les claus d’accés que t’ha donat el proveïdor d’emmagatzematge. Després introdueix la clau mestra.",
   "restore_bucket.field.endpoint": "Adreça d’emmagatzematge",
   "restore_bucket.field.bucket": "Nom del contenidor",
   "restore_bucket.field.region": "Regió",
@@ -419,7 +411,6 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore_bucket.back": "Enrere",
 
   "cloud_restore.heading": "Restaura des de Waitron Cloud",
-  "cloud_restore.intro": "Fes servir una instantània verificada del teu local.",
   "cloud_restore.start": "Inicia la recuperació de Cloud",
   "cloud_restore.expired": "La sol·licitud de recuperació ha caducat.",
   "cloud_restore.start_again": "Inicia una sol·licitud nova",
@@ -504,8 +495,6 @@ export const restoreValencia = {
   "restore.master_key_missing": "Introduïx la clau mestra.",
   "restore.acknowledge_help":
     "Un servidor encara en funcionament pot tindre dades més recents que la còpia.",
-  "restore_bucket.intro":
-    "Introduïx les dades de la ubicació de la còpia de seguretat i les claus d’accés que t’ha donat el proveïdor d’emmagatzematge. Després introduïx la clau mestra.",
   "restore_bucket.choose_folder": "Esta carpeta conté diverses còpies.",
   "restore_bucket.folder_required":
     "El servidor no ha pogut identificar la còpia de seguretat sense la seua carpeta exacta.",

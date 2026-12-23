@@ -136,6 +136,7 @@ describe("the backup location's page before", () => {
 
   it("marks the required details and asks the box nothing when blank", async () => {
     const { el, sent, previewBucketRestore } = await mount();
+    expect(q(el, "h1 + wt-input")).not.toBeNull();
     press(el);
     await el.updateComplete;
     expect(previewBucketRestore).not.toHaveBeenCalled();

@@ -821,21 +821,21 @@ export class SetupDoneScreen extends LitElement {
         new-tab-label=${newTab}
         heading=${t("done.link.dashboard")}
         href="/"
-        >${t("done.description.dashboard")}</wt-choice-row
-      >
+      ></wt-choice-row>
       <wt-choice-row
         data-test="link-till"
         ?new-tab=${!this.ready}
         new-tab-label=${newTab}
         heading=${t("done.link.till")}
         href="/app/"
-        >${t("done.description.till")}</wt-choice-row
-      >
+      ></wt-choice-row>
       ${
         this.onboardingIntent === "demo"
-          ? html`<wt-choice-row data-test="link-email" heading=${t("done.link.email")} href="/email"
-              >${t("done.description.email")}</wt-choice-row
-            >`
+          ? html`<wt-choice-row
+              data-test="link-email"
+              heading=${t("done.link.email")}
+              href="/email"
+            ></wt-choice-row>`
           : nothing
       }`;
   }
