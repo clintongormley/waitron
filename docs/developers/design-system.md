@@ -2127,7 +2127,7 @@ In a Device profile, use `renderTillKitchenChoice` from
 controls, any refusal, and the callback that updates the draft. A till can choose **None**.
 Inside the **Which screen it shows** group on a kitchen profile, pass `kitchenDisplay: true`
 to offer the three board kinds and use the group heading as the accessible name. The bar explains
-handheld use for a till station and unavailable actions for a pass monitor. Its scope starts directly below, at the same left edge.
+handheld use for a till station and unavailable actions for a pass monitor. The board's scope starts directly below, at the same left edge.
 
 ### Accessible, clickable labels (`wt-input`, `wt-textarea`, `wt-price-input`, `wt-number-stepper`, `wt-switch`, `wt-slider`, `wt-combobox`)
 

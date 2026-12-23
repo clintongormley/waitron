@@ -120,6 +120,7 @@ export class StaffRolesScreen extends LitElement {
       }
       .heading {
         display: flex;
+        margin-block-end: var(--wt-space-4);
         flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;

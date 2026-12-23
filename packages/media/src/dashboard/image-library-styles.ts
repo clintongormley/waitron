@@ -11,6 +11,9 @@ export const imageLibraryStyles = css`
   .photo-editor [data-test="reload-photo"] + [data-first-read-failed] {
     margin-block-start: var(--wt-space-3);
   }
+  .library-header h1 {
+    margin: 0;
+  }
   .header-actions p {
     margin: 0;
     color: var(--wt-color-text-muted);

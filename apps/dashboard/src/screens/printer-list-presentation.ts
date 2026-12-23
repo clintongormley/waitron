@@ -44,6 +44,7 @@ export const printerListStyles = css`
   }
   .page-heading {
     display: flex;
+    margin-block-end: var(--wt-space-4);
     align-items: center;
     justify-content: space-between;
     gap: var(--wt-space-2);
@@ -54,12 +55,8 @@ export const printerListStyles = css`
   .page-heading wt-button {
     min-inline-size: 0;
   }
-  .page-lead,
   .printer-attention [slot="message"] {
     color: var(--wt-color-text-muted);
-  }
-  .page-lead {
-    margin-block: var(--wt-space-2) var(--wt-space-4);
   }
   .printer-attention {
     margin-block: var(--wt-space-3);

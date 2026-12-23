@@ -113,6 +113,9 @@ export class UnitForm extends LitElement {
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
       }
+      legend + .pair {
+        margin-block-start: var(--wt-space-3);
+      }
       .pair {
         display: grid;
         grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);

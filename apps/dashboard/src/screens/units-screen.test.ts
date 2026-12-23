@@ -275,6 +275,10 @@ describe("units-screen", () => {
     const create = el.shadowRoot!.querySelector("[data-test=create]")!;
     expect(create.closest(".header-actions")).not.toBeNull();
     expect(create.closest(".heading")?.nextElementSibling?.localName).toBe("wt-data-table");
+    expect(
+      el.shadowRoot!.querySelector("wt-data-table")!.getBoundingClientRect().top -
+        el.shadowRoot!.querySelector(".heading")!.getBoundingClientRect().bottom,
+    ).toBeGreaterThan(0);
     expect(el.shadowRoot!.querySelector(".toolbar")).toBeNull();
   });
 

@@ -988,7 +988,7 @@ describe("login-screen", () => {
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector("wt-input[name=password]")).not.toBeNull();
     await openGoogle(el);
-    expect(el.shadowRoot!.querySelector(".alternative-hint")).toBeNull();
+    expect(el.shadowRoot!.querySelector(".login-context + p")).toBeNull();
     expect(el.shadowRoot!.querySelector("wt-button[variant=primary]")).toBeNull();
     expect(
       [...el.shadowRoot!.querySelectorAll("wt-button.own-way")].map((b) =>
@@ -1501,10 +1501,12 @@ describe("login-screen", () => {
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=passkey-login]")!.click();
     await flush(el);
     el.style.setProperty("--wt-space-4", "23px");
-    expect(el.shadowRoot!.querySelector(".alternative-hint")).toBeNull();
-    const account = el.shadowRoot!.querySelector(".login-context")!.getBoundingClientRect();
-    const message = (await bottomMessageOf(el))!.getBoundingClientRect();
-    expect(message.top - account.bottom).toBeCloseTo(23, 0);
+    const account = el.shadowRoot!.querySelector(".login-context")!;
+    const message = (await bottomMessageOf(el))!;
+    expect(account.nextElementSibling).toBe(message);
+    expect(
+      message.getBoundingClientRect().top - account.getBoundingClientRect().bottom,
+    ).toBeCloseTo(23, 0);
   });
 
   it("names the box's own address, as a link, when the browser refuses a passkey for this page's address", async () => {

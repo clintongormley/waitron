@@ -6155,7 +6155,7 @@ export const es: Record<StringKey, string> = {
   "folders.close_named": "Cerrar {name}",
 
   "nav.cloud": "Servicios Cloud",
-  "cloud.intro": "Después de restaurar una copia, vuelve a conectarlo.",
+  "cloud.intro": "Después de restaurar una copia, vuelve a conectar el local.",
   "cloud.replacement_intro":
     "Vuelve a conectar este servidor de prueba restaurado con su local existente en Cloud.",
   "cloud.replacement_request": "Solicitar reconexión",

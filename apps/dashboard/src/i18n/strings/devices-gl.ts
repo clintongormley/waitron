@@ -203,7 +203,7 @@ export const galicianDevices = {
   "device_profiles.printer_default": "Predeterminada",
   "device_profiles.printer_make_default": "Define como predeterminada",
   "device_profiles.printer_jobs_hint":
-    "Se dúas fan a mesma tarefa, o punto de venda usa a marcada como «Predeterminada» e ofrece a outra como opción.",
+    "Se dúas impresoras fan a mesma tarefa, o punto de venda usa a marcada como «Predeterminada» e ofrece a outra como opción.",
   "device_profiles.printer_invoice_only": "Só facturas",
   "device_profiles.err_printer_default_not_listed":
     "A impresora predeterminada non está asignada a esta tarefa.",

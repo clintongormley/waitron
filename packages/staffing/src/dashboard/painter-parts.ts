@@ -1,4 +1,4 @@
-import { css, html } from "lit";
+import { css, html, nothing } from "lit";
 import { codeMessage, codeOf, t as catalogueText } from "@waitron/dashboard-kit";
 import { conjunctionList } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-combobox.js";
@@ -213,11 +213,7 @@ export function paintRow(options: PaintRowOptions) {
           );
         }}
       ></wt-number-stepper>
-      <span class="hint" data-test="hint"
-        >${
-          options.noRolesHere ? t("staffing.painter.no_eligible_roles") : t("staffing.painter.hint")
-        }</span
-      >
+      ${options.noRolesHere ? html`<span class="hint" data-test="hint">${t("staffing.painter.no_eligible_roles")}</span>` : nothing}
       <span class="hint" data-test="guide-hint">${options.guideText}</span>
     `,
   });

@@ -76,7 +76,7 @@ Use the existing hint for the name of the guest who already has the dish.
 - `wt-combobox` lets someone choose one or more options, with search where needed. Unless the screen supplies its own, the search hint and the no-results line follow the page language. See **Favourite tag** and **Dietary tags**.
 - `printerDetail` gives the muted text after a printer's name in a printer list (a `wt-combobox` row or the device profile's printer table): its paper and, when known, its state. See **Printer** in an order's **Print / Reprint** dialog. [Source](../../packages/ui/src/printer-detail.ts)
 - `wt-switch` changes a setting between on and off. Use `size="menu"` for **Bill requested** in the table menu. Set `required` to mark a mandatory confirmation with the shared red star on a visible label and expose the required state to assistive technology. See **Training mode** and **Enabled** in **Ticket**.
-- `switchWithHint` draws a Dashboard switch's hint under its label, smaller and muted, and hides it from screen readers, which hear the switch's own `description`. See **Prints its own slip** on a card reader and **Offer tips at the till** in Venue settings. [Source](../../apps/dashboard/src/widgets/switch-hint.ts)
+- `switchWithHint` draws a Dashboard switch's hint under its label, smaller and muted, and hides it from screen readers, which hear the switch's own `description`. See **Prints its own slip** on a card reader. [Source](../../apps/dashboard/src/widgets/switch-hint.ts)
 - `wt-slider` adjusts a value along a bounded range. See **Columns** in **Ticket**.
 - `dashboard-image-upload` opens the image library. Use its venue-logo variant for Appearance
   and Customer menu. Give a refusal to the picker so it shows under the right logo.

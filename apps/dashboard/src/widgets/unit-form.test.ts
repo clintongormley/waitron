@@ -33,6 +33,10 @@ it("shows the Valencian guest heading and omits the staff description", async ()
   const { el } = await mountWidget<UnitForm>("dashboard-unit-form", { open: true });
   await expect.element(page.getByText("En els tiquets i en la carta dels clients")).toBeVisible();
   expect(el.shadowRoot!.querySelector("fieldset:first-of-type .hint")).toBeNull();
+  const legend = el.shadowRoot!.querySelector("legend")!;
+  expect(
+    legend.nextElementSibling!.getBoundingClientRect().top - legend.getBoundingClientRect().bottom,
+  ).toBeGreaterThan(0);
 });
 
 function change(el: UnitForm, testId: string, value: string): void {

@@ -1000,16 +1000,12 @@ it.each(a724LookCases)(
   },
 );
 
-for (const [locale, hint] of [
-  ["en", "Drag down a day to paint"],
-  ["es", "Arrastra hacia abajo en un día para pintar"],
-] as const)
-  it(`A710 shows Opening hours' painting hint and creation action in ${locale}`, async () => {
-    setLocale(locale);
-    const { painter } = await mount();
-    expect(byTest(painter, "hint")?.textContent?.trim()).toBe(hint);
-    expect(byTest(painter, "guide-hint")?.textContent?.trim()).not.toBe("");
-  });
+it.each(["en", "es"])("keeps the guide without a painting instruction in %s", async (locale) => {
+  setLocale(locale);
+  const { painter } = await mount();
+  expect(byTest(painter, "hint")).toBeNull();
+  expect(byTest(painter, "guide-hint")?.textContent?.trim()).toBeTruthy();
+});
 for (const [locale, action] of [
   ["en", "Add and paint with it"],
   ["es", "Añadir y pintar con él"],

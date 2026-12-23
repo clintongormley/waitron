@@ -91,11 +91,8 @@ export class UnitsScreen extends LitElement {
       :host {
         display: block;
       }
-      .heading {
-        margin: 0;
-      }
       h1 {
-        margin: var(--wt-space-4) 0 var(--wt-space-2);
+        margin: 0;
       }
       .title {
         position: relative;

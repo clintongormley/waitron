@@ -2402,6 +2402,10 @@ describe("printers-screen", () => {
       "Print agents connect Waitron to your printers.",
     );
     expect(q(el, ".print-agents-intro")).toBeNull();
+    expect(
+      el.shadowRoot!.querySelector("wt-tabs")!.getBoundingClientRect().top -
+        el.shadowRoot!.querySelector(".page-heading")!.getBoundingClientRect().bottom,
+    ).toBeGreaterThan(0);
     const help = q(el, "#agents-table > wt-help-tooltip[slot=toolbar-start]")!;
     expect(getComputedStyle(help).display).toBe("none");
     setHelpMode(true);
