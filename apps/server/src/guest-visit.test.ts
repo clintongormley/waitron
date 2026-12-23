@@ -1,3 +1,4 @@
+import { recordTableSettlement } from "./till-sale.js";
 import { seedPendingCardPayment } from "./testing/bill-payment-fixture.js";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -262,6 +263,7 @@ it("follows a moved bill through a merge without admitting the phone to its neig
     status: "settled",
     settledAt: new Date(now).toISOString(),
   });
+  await withTransaction(db, (tx) => recordTableSettlement(tx, "other"));
   await seedWorkingOrder(db, { id: "combined", partyId, billNumber: 2 });
   await seedWorkingOrder(db, {
     id: "unrelated",
@@ -297,6 +299,7 @@ it("follows a moved bill through a merge without admitting the phone to its neig
     status: "settled",
     settledAt: new Date(now).toISOString(),
   });
+  await withTransaction(db, (tx) => recordTableSettlement(tx, "paid-items"));
   const writes = () => db.get(sql`select total_changes() as n`);
   const before = writes();
   const combined = { billId: "combined", number: 2, name: null, paid: false };

@@ -980,6 +980,18 @@ describe("A803 a moved paid bill is one of the table's bills", () => {
     else expect(await read(bill)).toMatchObject({ status: 400, field: "billId" });
   });
 
+  it("follows the only bill off a joined table without showing its replacement", async () => {
+    const [a, b] = await tables("Last split", 4, 7);
+    const { partyId, tabId } = await seat(v, a);
+    await joinFree(partyId, b);
+    await order(v, tabId, "Burger");
+    const read = await scanTable(v.db, a);
+    const splitting = await cmd(partyId);
+    await act((tx) => splitTable(tx, v.cfg, partyId, b, tabId, splitting));
+    expect(await read(tabId)).toMatchObject({ tableId: b, bills: [{ billId: tabId }] });
+    expect(await read()).toMatchObject({ status: 410, error: "visit.ended" });
+  });
+
   it("Split a table taking the staying party's last bill of its own makes no new bill while that paid bill is still shown", async () => {
     const { anna, lewis, m4, m7 } = await lewisJoinsPaidAnna("Family split");
 

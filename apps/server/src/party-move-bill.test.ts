@@ -1,3 +1,5 @@
+import { guestBillBalance } from "./guest-table.js";
+import { settleEmptyBill } from "./settle-empty-bill.js";
 import { scanTable } from "./testing/guest-scan.js";
 import { parseSetMenuWireLines } from "./set-menu-wire-lines.js";
 import { setMenuOnFullMenu } from "./testing/set-menu-bill-fixture.js";
@@ -444,12 +446,105 @@ describe("what a move refuses, changing nothing", () => {
     await order(v, anna.tabId, "Burger");
     const read = await scanTable(v.db, table);
     await move(anna.tabId, { tableId: await v.table("Destination") });
-    expect(await (await scanTable(v.db, table))()).toMatchObject({ partyId: null, bills: [] });
+    const fresh = await scanTable(v.db, table);
+    expect(await fresh()).toMatchObject({ partyId: null, bills: [] });
     const { tabId } = await orderForParty(v, anna.partyId, ["Flan"]);
+    expect(await fresh(tabId)).toMatchObject({ status: 400 });
     expect(await read()).toMatchObject({ status: 410 });
     expect(await read(tabId)).toMatchObject({ status: 400 });
     expect(await read(anna.tabId)).toMatchObject({ bills: [{ billId: anna.tabId }] });
     expect(await (await scanTable(v.db, table))(tabId)).toMatchObject({ billId: tabId });
+  });
+
+  it("keeps a presented bill awaiting a card with the party after the last move", async () => {
+    const tableId = await v.table("Waiting for card");
+    const { tabId, partyId } = await seat(v, tableId);
+    await order(v, tabId, "Burger");
+    await move(tabId, { tableId: await v.table("Card move") });
+    const placed = await placedCounterOrder("Burger");
+    await move(placed, { tableId });
+    await seedPendingCardPayment(v.db, placed);
+    const read = await scanTable(v.db, tableId);
+    expect(await read(placed)).toMatchObject({ partyId, billId: placed });
+    const command = await commandFor(v, partyId);
+    await expect(inTx(v, (tx) => finishTable(tx, { partyId, ...command }))).rejects.toMatchObject({
+      code: "party.bill_outstanding",
+    });
+  });
+
+  it("shows a settled bill discount in the dish price only", async () => {
+    const { tabId } = await seat(v, await v.table("Discount"));
+    await order(v, tabId, "Burger");
+    const complaint = (
+      await createAdjustmentReason(v.db, {
+        ...REASONS.complaint,
+        name: "Bill reduction",
+        names: { en: "Bill reduction" },
+      })
+    ).id;
+    await holdDiscount(
+      v.db,
+      { reasonId: { complaint }, staffId: OPERATOR },
+      { workingOrderId: tabId },
+    );
+    await pay(v, tabId, "10.80");
+    expect(
+      await inTx(v, (tx) =>
+        guestBillBalance(tx, { billId: tabId, number: 1, name: null }, new Date(), v.tables.zoneId),
+      ),
+    ).toMatchObject({
+      courses: [{ dishes: [{ price: "10.80" }] }],
+      discount: "0.00",
+      total: "10.80",
+      paid: "10.80",
+      owed: "0.00",
+    });
+  });
+
+  it.each(["empty", "issued"])("hides an %s settlement only from later scans", async (kind) => {
+    const tableId = await v.table(kind);
+    const { tabId } = await seat(v, tableId);
+    const bill = kind === "empty" ? tabId : await placedCounterOrder("Burger");
+    if (kind === "issued") await move(bill, { tableId });
+    const before = await scanTable(v.db, tableId);
+    if (kind === "empty")
+      await inTx(v, (tx) => settleEmptyBill(tx, bill, new Date().toISOString(), false, undefined));
+    else await pay(v, bill, "12.00");
+    expect(await before(bill)).toMatchObject({
+      bills: expect.arrayContaining([expect.objectContaining({ billId: bill, paid: true })]),
+    });
+    const after = await scanTable(v.db, tableId);
+    expect(await after(bill)).toMatchObject({ status: 400, field: "billId" });
+  });
+
+  it("keeps the scanned bill when joining a table whose last bill already left", async () => {
+    const p = await twoParties("Joining later");
+    const read = await scanTable(v.db, p.annaTable);
+    await move(p.lewis.tabId, { tableId: await v.table("Elsewhere") });
+    await inTx(v, (tx) =>
+      combineParties(tx, v.cfg, {
+        from: p.anna.partyId,
+        into: p.lewis.partyId,
+        tables: "join",
+        operatorId: OPERATOR,
+      }),
+    );
+    expect(await read(p.anna.tabId)).toMatchObject({ billId: p.anna.tabId });
+    expect(await read(p.lewis.tabId)).toMatchObject({ status: 400, field: "billId" });
+  });
+
+  it("follows the old id of a merged bill through two moves without showing neighbours", async () => {
+    const p = await twoParties("Merged twice moved");
+    const read = await scanTable(v.db, p.annaTable);
+    const command = await commandFor(v, p.anna.partyId);
+    await inTx(v, (tx) => mergeBills(tx, v.cfg, p.anna.tabId, p.second, command));
+    await move(p.anna.tabId, { tableId: await v.table("Stop") });
+    await move(p.anna.tabId, { tableId: p.lewisTable });
+    expect(await read(p.second)).toMatchObject({
+      billId: p.anna.tabId,
+      bills: [{ billId: p.anna.tabId }],
+    });
+    expect(await read(p.lewis.tabId)).toMatchObject({ status: 400, field: "billId" });
   });
 
   it("keeps a phone with its bill through two moves", async () => {
