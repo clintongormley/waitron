@@ -112,7 +112,7 @@ The cause is unknown. See the [guest basket checks](../superpowers/plans/2026-12
 
 **A508 (owner, 2026-10-11; design approved 2026-12-22).** Guests scan their table's code to read the menu, order, follow
 and change their order, call a waiter and pay, on their own phone. Design:
-[online ordering](../superpowers/specs/2026-12-22-online-ordering-design.md), sections 4, 6 and 7. The test page can check the basket. The [table ordering plan](../superpowers/plans/2026-12-23-i-a2276-table-order.md) covers the remaining work. The box now tracks which bills leave a group. Showing guests their bills is still to come. Table ordering and payment remain open (pieces 6 and 7).
+[online ordering](../superpowers/specs/2026-12-22-online-ordering-design.md), sections 4, 6 and 7. The test page can check the basket. The [table ordering plan](../superpowers/plans/2026-12-23-i-a2276-table-order.md) covers the remaining work. In server tests, a scan can list the group’s bills and follow a moved bill. The guest page still needs to show those bills. Table ordering and payment remain open (pieces 6 and 7).
 
 **Each table has one fixed code (owner, 2026-12-22).** This replaces the note of 11 October that a code is printed for each tab. When
 a table has several bills, guests pick theirs or start their own. An order goes straight to the kitchen.
