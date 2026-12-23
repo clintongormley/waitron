@@ -678,6 +678,45 @@ it.each([
   }
 });
 
+it.each(["start", "back"])(
+  "times out saving %s at four seconds and keeps the late write",
+  async (action) => {
+    const { reserve, deps, workingOrderId, checkout } = await customerOrder();
+    const prior = action === "back" ? await reserve() : undefined;
+    const provider = { provider: "sumup", initiate: vi.fn(), lookup: vi.fn(), cancel: vi.fn() };
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const writer = inTx(venue, () => new Promise<void>((resolve) => setTimeout(resolve, 4100)));
+      await vi.advanceTimersByTimeAsync(0);
+      const reply = prior
+        ? refreshOnlinePayment(
+            { ...deps, cfg: venue.cfg },
+            provider,
+            workingOrderId,
+            prior.paymentRef,
+            "back",
+          )
+        : checkout(provider)();
+      const read = () => Promise.race([reply, Promise.resolve("saving")]);
+      await vi.advanceTimersByTimeAsync(3999);
+      expect.soft(await read()).toBe("saving");
+      await vi.advanceTimersByTimeAsync(1);
+      expect.soft(await read()).toBeNull();
+      await vi.advanceTimersByTimeAsync(100);
+      await writer;
+      const rows = await venue.db
+        .select()
+        .from(payments)
+        .where(eq(payments.workingOrderId, workingOrderId));
+      expect(rows).toMatchObject([
+        { state: "initiated", cancelRequestedAt: prior ? expect.any(String) : null },
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  },
+);
+
 it("gives SumUp half a second after a slow reservation to return the payment page", async () => {
   const { checkout } = await customerOrder();
   const checkoutId = randomUUID();

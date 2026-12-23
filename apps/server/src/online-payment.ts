@@ -155,6 +155,9 @@ async function captureStatus(db: BillPaymentDeps["db"], id: string) {
   return bill?.state === "received" ? ("paid" as const) : ("waiting" as const);
 }
 
+// A timed-out write may still commit. Only a saved request can answer "waiting".
+const SAVE_MS = 4000;
+
 export async function startOnlinePayment(
   deps: BillPaymentDeps,
   cfg: TradingContext,
@@ -162,7 +165,9 @@ export async function startOnlinePayment(
   provider: PolledPaymentProvider,
   redirectUrl: string,
 ) {
-  const { paymentRef, created } = await reserveOnlinePayment(deps, cfg, request);
+  const reservation = await answerWithin(reserveOnlinePayment(deps, cfg, request), SAVE_MS, null);
+  if (!reservation) return null;
+  const { paymentRef, created } = reservation;
   const waiting = { state: "waiting" } as const;
 
   async function checkout() {
@@ -259,7 +264,11 @@ export async function refreshOnlinePayment(
   if (row.state !== "initiated") return "waiting";
   const now = deps.clock.now().instant;
   if (action === "back" && !row.cancelRequestedAt) {
-    await requestCheckoutCancellation(deps.db, row.id, now);
+    if (
+      (await answerWithin(requestCheckoutCancellation(deps.db, row.id, now), SAVE_MS, null)) ===
+      null
+    )
+      return null;
     row.cancelRequestedAt = now.toISOString();
   }
   if (deps.clockUnconfirmed?.()) return "waiting";
