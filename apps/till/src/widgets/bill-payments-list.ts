@@ -129,7 +129,7 @@ export function hasTipHistory(balance: BillBalance) {
 export function alreadyRefundedRow(balance: BillBalance) {
   return balance.alreadyRefunded
     ? html`<div data-already-refunded>
-        ${billTotalPair(t("bill_pay.already_refunded"), "-" + balance.alreadyRefunded)}
+        ${billTotalPair(t("give_back.discount"), "-" + balance.alreadyRefunded)}
       </div>`
     : nothing;
 }

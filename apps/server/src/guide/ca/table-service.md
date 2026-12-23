@@ -1871,7 +1871,7 @@ al compte o a la llista de pagaments sota la finestra. Tanca la llista o torna a
 compte o a la comanda del Taulell.
 Tria un altre pagament si el client t’ho demana. Un cop emesa la factura del compte, pots retornar
 fins a l’import cobrat de més. Abans d’emetre-la, si introdueixes més que l’excés, tria un motiu.
-Obre **Mostra els pagaments** al compte o a la comanda del Taulell per veure cada pagament, cada import deixat de propina i cada devolució, i consultar els justificants de devolucions anteriors.
+Obre **Mostra els pagaments** al compte o a la comanda del Taulell per veure cada pagament, cada import deixat de propina i cada devolució, i consultar els justificants de devolucions anteriors. En un compte reobert, **Descompte** mostra la suma de les devolucions anteriors que redueixen l’import pendent. Cada devolució continua a l’historial de pagaments.
 Després d’obrir la finestra de devolució del compte des de **Mostra els pagaments**, fes servir el botó o
 el gest de tornar enrere del navegador per tornar a la llista.
 Fes servir el botó o el gest de tornar enrere del navegador per tornar de **Retorna** a **Cobra**.

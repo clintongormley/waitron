@@ -260,7 +260,6 @@ export const galicianPay = {
   "bill_pay.tip_invalid": "A propina debe ser cero ou máis e ter como máximo dous decimais.",
   "bill_pay.title": "Cobra",
   "bill_pay.title_table": "Cobra · {table}",
-  "bill_pay.already_refunded": "Xa devolto",
   "bill_pay.total": "Total",
   "bill_pay.unanswered_title": "Pagamento sen confirmar",
   "bill_pay.uncertain":

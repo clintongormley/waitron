@@ -222,7 +222,6 @@ export const catalanPay = {
   "bill_pay.tip_invalid": "La propina ha de ser zero o més i tenir com a màxim dos decimals.",
   "bill_pay.title": "Cobra",
   "bill_pay.title_table": "Cobra · {table}",
-  "bill_pay.already_refunded": "Ja retornat",
   "bill_pay.total": "Total",
   "bill_pay.unanswered_title": "Pagament sense confirmar",
   "bill_pay.uncertain":

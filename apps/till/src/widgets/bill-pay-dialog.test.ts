@@ -2618,7 +2618,7 @@ describe("till-bill-pay-dialog: the bill's payments", () => {
       }),
     });
     expect(text(root(el).querySelector("[data-pay-balance]"))).toMatch(
-      /Total €20.00.*Already refunded −\u2060?€10.00.*Paid €20.00.*Overpaid €10.00/,
+      /^Total €20\.00 Discount −\u2060?€10\.00 Paid €20\.00 Overpaid €10\.00$/,
     );
   });
 

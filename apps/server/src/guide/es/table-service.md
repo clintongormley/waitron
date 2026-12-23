@@ -1986,7 +1986,7 @@ para regresar a la cuenta o al pedido de mostrador.
 Elige otro pago si el cliente te lo pide. Si ya se ha emitido el ticket o la factura, puedes devolver
 hasta el importe pagado de más. Antes de que se emita, si introduces un importe mayor, elige un
 motivo. Abre **Ver pagos** en
-la cuenta o en el pedido de mostrador para ver cada pago, cada importe dejado de propina y cada devolución, y consultar los justificantes de devoluciones anteriores.
+la cuenta o en el pedido de mostrador para ver cada pago, cada importe dejado de propina y cada devolución, y consultar los justificantes de devoluciones anteriores. En una cuenta reabierta, **Descuento** muestra la suma de las devoluciones anteriores que reducen el importe pendiente. Cada devolución sigue en el historial de pagos.
 Si abres la ventana de devolución de la cuenta desde **Ver pagos**, usa el botón o el gesto Atrás
 del navegador para volver a la lista.
 Usa el botón o el gesto Atrás del navegador para volver de **Devolver** a **Cobrar**.
