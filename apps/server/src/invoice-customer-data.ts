@@ -1,7 +1,12 @@
 import { setImmediate as nextTurn } from "node:timers/promises";
 import { and, asc, desc, isNull, eq, inArray, sql } from "drizzle-orm";
 import { formatInvoiceNumber } from "@waitron/core";
-import { normaliseInvoiceTaxId, type RecipientIdentifierType } from "@waitron/country-packs";
+import {
+  invoiceTaxIdForSearch,
+  type RecipientIdentifier,
+  normaliseInvoiceTaxId,
+  type RecipientIdentifierType,
+} from "@waitron/country-packs";
 import { normalizeEmail } from "@waitron/identity";
 import { payments } from "@waitron/payments";
 import { rowAttempt } from "./invoice-delivery-status.js";
@@ -46,19 +51,9 @@ export async function findInvoiceCustomerSales(
     identifierCountryCode?: string;
   },
 ): Promise<InvoiceCustomerSale[]> {
-  const chunk = options?.chunk ?? SALE_LOOKUP_CHUNK;
-  // No ORDER BY: ordering by issued_at walks the issue-time index and fetches every row by
-  // position, slower than the plain scan (plan decision 6).
-  const named = tx.all<{
-    id: string;
-    counterparty_tax_id: string;
-    counterparty_identifier_type: string | null;
-    counterparty_identifier_country_code: string | null;
-  }>(
-    sql`select id, counterparty_tax_id, counterparty_identifier_type, counterparty_identifier_country_code from sales where counterparty_tax_id is not null`,
-  );
-  const matched = named
-    .filter((row) =>
+  return matchingSales(
+    tx,
+    (row) =>
       options?.identifierType === undefined
         ? row.counterparty_identifier_type === null &&
           row.counterparty_identifier_country_code === null &&
@@ -66,8 +61,57 @@ export async function findInvoiceCustomerSales(
         : row.counterparty_identifier_type === options.identifierType &&
           row.counterparty_identifier_country_code === options.identifierCountryCode &&
           row.counterparty_tax_id === taxId,
-    )
-    .map((row) => row.id);
+    options?.chunk,
+  );
+}
+
+function documentNumber(value: string) {
+  return value.replace(/\s/gu, "").toUpperCase();
+}
+
+export async function findInvoiceCustomers(tx: Transaction, input: string) {
+  const number = documentNumber(input);
+  const taxId = invoiceTaxIdForSearch(input.replace(/\s/gu, ""));
+  const rows = await matchingSales(tx, (row) =>
+    row.counterparty_identifier_type === null
+      ? row.counterparty_identifier_country_code === null &&
+        taxId !== undefined &&
+        normaliseInvoiceTaxId(row.counterparty_tax_id) === taxId
+      : documentNumber(row.counterparty_tax_id) === number,
+  );
+  const groups = new Map<string, { identity: RecipientIdentifier; sales: InvoiceCustomerSale[] }>();
+  for (const sale of rows.reverse()) {
+    const { identifierType, identifierCountryCode } = sale;
+    const identity: RecipientIdentifier =
+      identifierType && identifierCountryCode
+        ? { taxId: sale.taxId, identifierType, identifierCountryCode }
+        : { taxId: normaliseInvoiceTaxId(sale.taxId) };
+    const key = JSON.stringify(identity);
+    const group = groups.get(key);
+    if (group) group.sales.push(sale);
+    else groups.set(key, { identity, sales: [sale] });
+  }
+  return [...groups.values()];
+}
+
+type NamedSale = {
+  id: string;
+  counterparty_tax_id: string;
+  counterparty_identifier_type: string | null;
+  counterparty_identifier_country_code: string | null;
+};
+
+async function matchingSales(
+  tx: Transaction,
+  matches: (row: NamedSale) => boolean,
+  chunk = SALE_LOOKUP_CHUNK,
+) {
+  // No ORDER BY: ordering by issued_at walks the issue-time index and fetches every row by
+  // position, slower than the plain scan (plan decision 6).
+  const named = tx.all<NamedSale>(
+    sql`select id, counterparty_tax_id, counterparty_identifier_type, counterparty_identifier_country_code from sales where counterparty_tax_id is not null`,
+  );
+  const matched = named.filter(matches).map((row) => row.id);
   const found: InvoiceCustomerSale[] = [];
   for (let start = 0; start < matched.length; start += chunk) {
     const rows = await tx

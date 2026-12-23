@@ -10,7 +10,11 @@ import { settleSale } from "@waitron/core";
 import { saleId as brandSaleId } from "@waitron/shared";
 import { payments } from "@waitron/payments";
 import { billRefundFields } from "./testing/bill-payment-fixture.js";
-import { findGuestPayments, findInvoiceCustomerSales } from "./invoice-customer-data.js";
+import {
+  findInvoiceCustomers,
+  findGuestPayments,
+  findInvoiceCustomerSales,
+} from "./invoice-customer-data.js";
 import {
   provisionInvoiceCustomerVenue,
   type InvoiceCustomerVenue,
@@ -233,6 +237,32 @@ describe("foreign identity matching", () => {
       });
       saved.push({ id, identity });
     }
+    const groups = (value: string) =>
+      suite.db.withWriteLock(() => findInvoiceCustomers(suite.db, value));
+    const matches = await groups(" a B-0 9 ");
+    expect(matches).toHaveLength(5);
+    for (const { id, identity } of saved.filter(
+      ({ identity }) => identity.taxId.trim().toLowerCase() === "ab-09",
+    )) {
+      expect(matches).toContainEqual({
+        identity,
+        sales: [expect.objectContaining({ saleId: id })],
+      });
+    }
+    expect(await groups("Ab-0")).toEqual([]);
+    const domestic = {
+      identity: { taxId: "12345678Z" },
+      sales: (await search("12345678Z")).reverse(),
+    };
+    expect(await groups("es 12.345.678-z")).toEqual([domestic]);
+    const both = await groups("12345678 z");
+    expect(both).toHaveLength(2);
+    expect(both).toContainEqual(domestic);
+    expect(both).toContainEqual({
+      identity: identities[6],
+      sales: [expect.objectContaining({ saleId: saved[6]!.id })],
+    });
+
     for (const { id, identity } of saved) {
       const found = await search(identity.taxId, { ...identity, chunk: 1 });
       expect(found.map((row) => row.saleId)).toEqual([id]);
