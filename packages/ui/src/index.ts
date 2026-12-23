@@ -1,5 +1,12 @@
 export * from "./bill-money/balance.js";
-export { wayLines, wayLinesStyles, type RefundWayRow } from "./bill-money/way-lines.js";
+export {
+  refundMethodName,
+  refundMaximum,
+  refundChoices,
+  wayLines,
+  wayLinesStyles,
+  type RefundWayRow,
+} from "./bill-money/way-lines.js";
 export { applyTokens } from "./tokens/index.js";
 export { personInitials } from "./person-initials.js";
 export { detailListStyles, detailRow } from "./detail-list.js";

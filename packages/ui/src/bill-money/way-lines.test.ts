@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { render } from "lit";
-import { wayLines } from "./way-lines.js";
+import { refundChoices, wayLines } from "./way-lines.js";
 
 const cash = { id: "cash", name: "Cash", detail: "Drawer", most: "12.00", choose: vi.fn() };
 const card = { id: "card", name: "Card", detail: "Terminal", most: "7.50", choose: vi.fn() };
@@ -63,4 +63,36 @@ it("keeps the custom group name and blocks both methods during submission", () =
     tile.dispatchEvent(new MouseEvent("click"));
   }
   expect(choose).not.toHaveBeenCalled();
+});
+
+it("matches each refund to its card by id and caps it at the smaller of the request and offer", () => {
+  const root = document.createElement("div");
+  const offers = [
+    { method: "card", paymentId: "a", maximum: "12.00", available: true },
+    { method: "card", paymentId: "b", maximum: "2.50", available: true },
+    { method: "cash", maximum: "9.00", available: false, reason: { code: "closed" } },
+  ] as const;
+  const choose = vi.fn();
+  render(
+    refundChoices(offers, [{ id: "b" }, { id: "a", cardLast4: "0007" }], {
+      locale: "en-GB",
+      chosen: "a",
+      requested: "5.00",
+      choose,
+      detail: (offer) => offer.method,
+      reason: (code) => "Refused " + code,
+    }),
+    root,
+  );
+  const tiles = root.querySelectorAll("wt-choice-tile");
+  expect(tiles[0]).toMatchObject({
+    label: "Card ending 0007",
+    hint: "up to €5.00",
+    selected: true,
+  });
+  expect(tiles[1]).toMatchObject({ label: "Card", hint: "up to €2.50" });
+  expect(tiles[2]).toMatchObject({ label: "Cash", disabled: true });
+  expect(root.querySelector("[data-way-reason=cash]")?.textContent).toBe("Refused closed");
+  tiles[1]!.click();
+  expect(choose).toHaveBeenCalledWith(offers[1]);
 });

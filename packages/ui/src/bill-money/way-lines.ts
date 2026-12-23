@@ -1,5 +1,5 @@
 import { css, html, nothing } from "lit";
-import { formatMoney } from "@waitron/shared";
+import { compareDecimal, decimal, formatMoney } from "@waitron/shared";
 import "../components/wt-choice-tile.js";
 import { billMoneyWords, fill } from "../i18n/bill-money-strings.js";
 
@@ -10,6 +10,54 @@ export interface RefundWayRow {
   most: string;
   reason?: string;
   choose: () => void;
+}
+
+export function refundMaximum(maximum: string, requested?: string | null) {
+  return requested && compareDecimal(decimal(requested), decimal(maximum)) < 0
+    ? requested
+    : maximum;
+}
+
+export function refundMethodName(locale: string, cash: boolean, last4?: string | null) {
+  const words = billMoneyWords(locale);
+  if (cash) return words["tender.cash"];
+  return last4 ? fill(words["bill_refund.card_digits"], { last4 }) : words["tender.card"];
+}
+
+interface Offer {
+  method: "cash" | "card";
+  paymentId?: string;
+  maximum: string;
+  available: boolean;
+  reason?: { code: string } | null;
+}
+
+export function refundChoices<T extends Offer, P extends { id: string; cardLast4?: string | null }>(
+  offers: readonly T[],
+  payments: readonly P[],
+  options: {
+    locale: string;
+    chosen: string;
+    requested?: string | null;
+    busy?: boolean;
+    choose: (offer: T) => void;
+    detail: (offer: T, payment: P | undefined) => string;
+    reason: (code: string) => string;
+  },
+) {
+  const rows = offers.map((offer) => {
+    const cash = offer.method === "cash";
+    const payment = payments.find((p) => p.id === offer.paymentId);
+    return {
+      id: cash ? "cash" : offer.paymentId!,
+      name: refundMethodName(options.locale, cash, payment?.cardLast4),
+      detail: options.detail(offer, payment),
+      most: refundMaximum(offer.maximum, options.requested),
+      reason: offer.available ? undefined : options.reason(offer.reason?.code ?? ""),
+      choose: () => options.choose(offer),
+    };
+  });
+  return wayLines(rows, options.chosen, options.locale, options);
 }
 
 export function wayLines(
