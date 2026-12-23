@@ -10,6 +10,11 @@ export const CHANGES_LABELS = {
 
 const en = {
   "table_codes.order": "Order from your phone",
+  "table_codes.make": "Make new codes…",
+  "table_codes.confirm": "Make new codes",
+  "table_codes.question": "Make new codes for all tables?",
+  "table_codes.warning": "Printed codes for every table will stop working.",
+  "table_codes.stop": "Stop",
   "calendar.selection": "Selected days",
   "calendar.selection_count": "{count} days selected",
   "calendar.selection_count_one": "1 day selected",
@@ -1064,6 +1069,11 @@ const en = {
 
 const es: Record<keyof typeof en, string> = {
   "table_codes.order": "Pide desde tu móvil",
+  "table_codes.make": "Crear códigos nuevos…",
+  "table_codes.confirm": "Crear códigos nuevos",
+  "table_codes.question": "¿Crear códigos nuevos para todas las mesas?",
+  "table_codes.warning": "Los códigos impresos de todas las mesas dejarán de funcionar.",
+  "table_codes.stop": "Parar",
   "calendar.selection": "Días seleccionados",
   "calendar.selection_count": "{count} días seleccionados",
   "calendar.selection_count_one": "1 día seleccionado",
@@ -2154,6 +2164,11 @@ const es: Record<keyof typeof en, string> = {
 
 const ca = {
   "table_codes.order": "Demana des del mòbil",
+  "table_codes.make": "Crea codis nous…",
+  "table_codes.confirm": "Crea codis nous",
+  "table_codes.question": "Vols crear codis nous per a totes les taules?",
+  "table_codes.warning": "Els codis impresos de totes les taules deixaran de funcionar.",
+  "table_codes.stop": "Atura",
   "floor_plans.default_period_name": "«{period}»",
   "venue.delete_zone_heading": "Vols eliminar {name}?",
   "venue.delete_department_heading": "Vols eliminar {name}?",
@@ -3235,6 +3250,11 @@ const ca = {
 
 const valencian = {
   "table_codes.order": "Demana des del mòbil",
+  "table_codes.make": "Crea codis nous…",
+  "table_codes.confirm": "Crea codis nous",
+  "table_codes.question": "Vols crear codis nous per a totes les taules?",
+  "table_codes.warning": "Els codis impresos de totes les taules deixaran de funcionar.",
+  "table_codes.stop": "Para",
   "venue.readiness.date_shared": "{otherLink} i {nameLink} coincidixen el {date}. S’aplica {name}.",
   "venue.delete_counter_empty":
     "El Taulell es queda sense zona predeterminada. Cap de les zones restants la substituïx.",
@@ -3582,6 +3602,11 @@ const valencian = {
 
 const gl = {
   "table_codes.order": "Pide desde o móbil",
+  "table_codes.make": "Crear códigos novos…",
+  "table_codes.confirm": "Crear códigos novos",
+  "table_codes.question": "Crear códigos novos para todas as mesas?",
+  "table_codes.warning": "Os códigos impresos de todas as mesas deixarán de funcionar.",
+  "table_codes.stop": "Parar",
   "opening.title": "Horario de apertura",
   "opening.all_departments": "Todos os departamentos",
   "opening.show_all": "Amosa todo",
