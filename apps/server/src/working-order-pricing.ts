@@ -70,7 +70,7 @@ import {
 } from "./set-menu-offers.js";
 import type { OrderLineIdentity } from "./stored-order-lines.js";
 import type { TradingContext } from "./trading-context.js";
-import { routingOnce } from "./working-order-kitchen-fire.js";
+import { routingOnce, type RoutingOnce } from "./working-order-kitchen-fire.js";
 import {
   type EndedMenu,
   confirmLateDishes,
@@ -311,7 +311,7 @@ export async function priceOrderLines(
   invalidMakeAt: "refuse" | "ignore" = "refuse",
   periodCheck: "added" | "quote" | "none" = "added",
   lateSend?: LateSendConfirmation,
-  routing = routingOnce(tx, new Date()),
+  routing: RoutingOnce & { lastOrdersAt?: Date } = routingOnce(tx, new Date()),
   zoneConfirmation?: ClosedZoneConfirmation,
   customItems?: CustomItems,
   /** Given only by {@link priceCustomBasket} for the menu lines of a basket it prices. */
@@ -468,7 +468,20 @@ export async function priceOrderLines(
         departmentId === service.departmentId
           ? service.lastOrders
           : await (await routing()).lastOrdersFor(departmentId);
-      const decisions = await lastOrderDishes(settings, context.zoneId, dishes, routing);
+      const decisions = await lastOrderDishes(
+        settings,
+        context.zoneId,
+        dishes,
+        routing,
+        routing.lastOrdersAt,
+      );
+      if (routing.lastOrdersAt !== undefined) {
+        for (const [line, decision] of decisions) {
+          if (decision.stopped)
+            throw new AppError("menu_period.last_orders", { menuItemId: line.menuItemId });
+        }
+        continue;
+      }
       const stops = await stopInstants(settings!, context.zoneId, dishes, decisions, routing);
       for (const [line, decision] of decisions)
         cutoffs.set(line, { ...decision, stoppedAt: stops.get(line)! });

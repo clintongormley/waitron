@@ -20,7 +20,7 @@ import {
 } from "./last-orders.js";
 import { replaceMenuWeek, resolveDepartmentService, updateMenuPeriod } from "./menu-timetable.js";
 import type { MenuSlot } from "./menu-timetable-types.js";
-import { menuState, resolveZoneContext } from "./operations.js";
+import { collectionOffers, menuState, resolveZoneContext } from "./operations.js";
 import { routingAt, setRoutingCell } from "./routing-store.js";
 import { closeStationForToday } from "./station-times.js";
 import { setMenuFixture } from "./testing/set-menu-fixtures.js";
@@ -55,6 +55,8 @@ async function mealtimes(tx: Transaction) {
   let makersAsked = 0;
   return {
     ...venue,
+    lunchMenu: venue.lunch,
+    dinnerMenu: venue.dinner,
     get makersAsked() {
       return makersAsked;
     },
@@ -541,4 +543,34 @@ it("tells a station's own stop from a dish stopping because a later period does 
       },
       instants: { main: "2026-10-05T12:45:00.000Z", dessert: null },
     });
+  }));
+
+it("checks preparation against the pickup station even when the bar still takes orders", () =>
+  withTransaction(suite.db, async (tx) => {
+    const v = await mealtimes(tx);
+    await workedExample(v, tx);
+    await lunchOnly(v);
+    await updateMenuPeriod(tx, v.lunch, {
+      menuId: v.dinnerMenu,
+      onlineMenu: { menuId: v.lunchMenu },
+    });
+    const at = (time: string) => new Date(`2026-10-05T${time}:00+02:00`);
+    const wanted = at("14:55");
+    const { service, offers } = await collectionOffers(tx, v.zoneId, wanted);
+    expect(offers.defaultMenuId).toBe(v.lunchMenu);
+    const dish = { key: "main", menuId: v.lunchMenu, productId: v.sirloin };
+    const decide = async (start: string) =>
+      (
+        await lastOrderDishes(
+          service.lastOrders,
+          v.zoneId,
+          [dish],
+          () => routingAt(tx, wanted),
+          at(start),
+        )
+      ).get("main");
+    const route = { kind: "station", stationId: v.kitchen };
+    expect(await decide("14:44")).toMatchObject({ stopped: false, route });
+    expect(await decide("14:45")).toMatchObject({ stopped: true, route });
+    expect(await decide("14:46")).toMatchObject({ stopped: true, route });
   }));

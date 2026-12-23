@@ -57,10 +57,27 @@ export async function lastOrderDishes<Key>(
     sourceOnly?: true;
   }[],
   routing: () => Promise<Pick<MakerResolver, "makers" | "productsSoldIn">>,
+  lastOrdersAt?: Date,
 ): Promise<ReadonlyMap<Key, LastOrdersDecision>> {
   const decisions = new Map<Key, LastOrdersDecision>();
   if (service === undefined) return decisions;
   const { minute, runs, dayEnd } = service;
+  if (lastOrdersAt !== undefined) {
+    // Collection uses the pickup period's station even when another station takes later orders.
+    const run = runs.find(({ start, end }) => start <= minute && minute < end);
+    if (!run) return decisions;
+    const items = dishes.filter(({ menuId }) => run.menuIds.includes(menuId));
+    const makers = await (
+      await routing()
+    ).makers(zoneId, [...new Set(items.map((item) => item.productId))], run.periodId);
+    for (const { key, productId } of items) {
+      const maker = makers.get(productId);
+      if (maker?.kind !== "made") continue;
+      const stopped = lastOrdersAt.getTime() >= Date.parse(stopInstant(service, run, maker.route));
+      decisions.set(key, { run, route: maker.route, stopped });
+    }
+    return decisions;
+  }
   const started = [...runs].reverse().filter((run) => run.start <= minute);
   if (
     !started.some(
