@@ -30,7 +30,6 @@ import {
   saveZoneServiceSettings,
   saveZoneSettings,
   tableOrderingAreas,
-  saveTableOrdering,
   type DepartmentEditInput,
   type ZoneServiceSettingsInput,
   configureZone,
@@ -45,6 +44,7 @@ import {
   setZoneSalePolicyOverride,
   updateDepartment,
 } from "./operations.js";
+import { saveTableOrdering } from "./operations-table-ordering.js";
 import { readOpeningHoursModel, saveMenuPeriod, updateMenuPeriod } from "./menu-timetable.js";
 import { readLastOrderChoices } from "./last-order-routing.js";
 import { isLocalDate, parseCalendarMonth, parseCalendarYear } from "./hours-rules.js";

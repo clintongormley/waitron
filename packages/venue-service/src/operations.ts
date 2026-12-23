@@ -141,25 +141,6 @@ export async function tableOrderingAreas(tx: Transaction) {
     }));
 }
 
-export async function saveTableOrdering(tx: Transaction, zoneId: string, mode: unknown) {
-  if (
-    (mode !== "off" && mode !== "once_seated") ||
-    (await resolveZoneContext(tx, zoneId)).serviceMode !== "table_tab"
-  )
-    throw new AppError("management.request_invalid", { field: "mode" });
-  const [saved] = await tx
-    .update(floorZones)
-    .set({ tableOrdering: mode })
-    .where(
-      and(
-        eq(floorZones.id, zoneId),
-        mode === "off" ? undefined : eq(floorZones.tablePayFirst, false),
-      ),
-    )
-    .returning({ id: floorZones.id });
-  if (!saved) throw new AppError("management.request_invalid", { field: "mode" });
-}
-
 export async function listServiceZones(
   tx: Transaction,
   options: { withActiveFlag?: boolean } = {},
