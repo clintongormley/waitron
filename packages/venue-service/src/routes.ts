@@ -1,5 +1,5 @@
-import { collectionCounters, saveCollectionSettings } from "./collection-management.js";
-import { readCollectionSettings, type CollectionSettings } from "./collection-settings.js";
+import { readCollectionManagement, saveCollectionSettings } from "./collection-management.js";
+import type { CollectionSettings } from "./collection-settings.js";
 import { listDepartmentReceiptReadiness } from "./department-receipts.js";
 import { and, eq, max } from "drizzle-orm";
 import { readDepartmentDeleteImpact, deleteDepartment } from "./service-delete.js";
@@ -997,12 +997,7 @@ export const VENUE_SERVICE_ROUTES: ModuleRoutes = {
     app.get("/management-api/venue-service/collection", (c) =>
       run(c, log, async () => {
         const sessionId = requireManagementSession(c);
-        return c.json(
-          await viewed(sessionId, async (tx) => ({
-            ...(await readCollectionSettings(tx)),
-            counters: await collectionCounters(tx),
-          })),
-        );
+        return c.json(await viewed(sessionId, (tx) => readCollectionManagement(tx, new Date())));
       }),
     );
 

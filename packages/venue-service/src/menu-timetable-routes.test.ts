@@ -200,6 +200,7 @@ it("shows collection settings to viewers and saves only for venue managers", asy
   expect(await (await get(r.supervisor)).json()).toMatchObject({
     revision: 0,
     doc: { enabled: false, zoneId: null, preparationMinutes: 20, intervalMinutes: 15, limit: 6 },
+    periods: [],
     counters: [{ id: r.counterZone, name: "Deli counter" }],
   });
   await answers(await put(r.supervisor), 403);

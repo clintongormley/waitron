@@ -577,3 +577,36 @@ describe("menu period usage", () => {
     }
   });
 });
+
+it("refreshes Ways to order with the saved revision and keeps automatic reads passive", async () => {
+  const doc = {
+    enabled: true,
+    zoneId: "deli",
+    preparationMinutes: 25,
+    intervalMinutes: 10,
+    limit: 4,
+  };
+  const saved = { revision: 4, doc, counters: [], periods: [] };
+  const request = vi
+    .fn()
+    .mockResolvedValueOnce({ ...saved, revision: 3, doc: { ...doc, enabled: false } })
+    .mockResolvedValueOnce({})
+    .mockResolvedValueOnce(saved);
+  const api = VENUE_SERVICE_DASHBOARD.collection?.create({ request });
+  expect(api).toBeDefined();
+  const publish = vi.fn();
+  const stop = api!.watch(publish);
+  try {
+    await expect.poll(() => publish.mock.lastCall?.[0]?.revision).toBe(3);
+    await api!.save(doc, 3);
+    await expect.poll(() => publish.mock.lastCall?.[0]).toEqual(saved);
+    const url = "/management-api/venue-service/collection";
+    expect(request.mock.calls).toEqual([
+      [url, "GET", undefined, { passive: true }],
+      [url, "PUT", { doc, expectedRevision: 3 }],
+      [url, "GET", undefined, { passive: true }],
+    ]);
+  } finally {
+    stop();
+  }
+});

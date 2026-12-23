@@ -1,7 +1,7 @@
 import { seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { CORE_MIGRATIONS, collectionSchedule, floorZones, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { saveCollectionSettings } from "./collection-management.js";
+import { readCollectionManagement, saveCollectionSettings } from "./collection-management.js";
 import { setMenuFixture } from "./testing/set-menu-fixtures.js";
 
 import type { LastOrderService } from "@waitron/module";
@@ -78,6 +78,9 @@ it("lists only published menus today and gives tomorrow's opening as a label aft
       doc: { enabled: true, zoneId: v.zoneId, ...settings },
     });
     const read = (at: Date) => readCollectionTimes(tx, at, { productIds: [] });
+    expect((await readCollectionManagement(tx, v.midday)).periods).toEqual([
+      { menu: "Dinner", startsAt: "20:00", endsAt: "23:00" },
+    ]);
     const today = await read(v.midday);
     expect(today?.times).toHaveLength(12);
     expect(today?.times[0]).toMatchObject({

@@ -200,6 +200,26 @@ export interface DashboardSettingsPanel {
   };
 }
 
+export interface CollectionDraft {
+  enabled: boolean;
+  zoneId: string | null;
+  preparationMinutes: number;
+  intervalMinutes: number;
+  limit: number;
+}
+
+export interface CollectionView {
+  doc: CollectionDraft;
+  revision: number;
+  counters: readonly { id: string; name: string; departmentName: string }[];
+  periods: readonly { menu: string; startsAt: string; endsAt: string }[];
+}
+
+export interface CollectionProvider {
+  watch(publish: (view: CollectionView | null, error?: unknown) => void): () => void;
+  save(doc: CollectionDraft, expectedRevision: number): Promise<void>;
+}
+
 export interface MenuPeriodUsage {
   periodId: string;
   label: string;
@@ -224,6 +244,11 @@ interface DashboardContributionBase {
   settingsPanels?: readonly DashboardSettingsPanel[];
   calendarViews?: readonly DashboardCalendarView[];
   calendarPainter?: DashboardCalendarPainter;
+  collection?: {
+    readPermission: string;
+    editPermission: string;
+    create(ctx: DashboardModuleContext): CollectionProvider;
+  };
   menuPeriodUsage?: {
     readPermission: string;
     editPermission: string;

@@ -1,7 +1,11 @@
 import { createRef, ref } from "lit/directives/ref.js";
 import type { VenueOperationsScreen } from "./venue-operations-screen.js";
 import { html } from "lit";
-import type { DashboardContribution, DashboardFurtherScreen } from "@waitron/dashboard-kit";
+import type {
+  CollectionView,
+  DashboardContribution,
+  DashboardFurtherScreen,
+} from "@waitron/dashboard-kit";
 import { PrepStationsApi } from "./routing-client.js";
 import type { PrepStationsScreen } from "./prep-stations-screen.js";
 import "./prep-stations-screen.js";
@@ -75,6 +79,29 @@ export const VENUE_SERVICE_DASHBOARD: DashboardContribution & DashboardFurtherSc
           .renderPanel=${ctx.renderPanel}
         ></dashboard-venue-operations-screen>`,
     };
+  },
+  collection: {
+    readPermission: "venue.view",
+    editPermission: "venue.configure",
+    create({ request, liveData }) {
+      const watches = new ModelWatches(liveData);
+      const url = "/management-api/venue-service/collection";
+      return {
+        watch: (publish) =>
+          watches.watch(
+            "venue-service:collection",
+            QUERY_DEPENDENCIES.collection,
+            () => request<CollectionView>(url, "GET", undefined, { passive: true }),
+            publish,
+            (error) => publish(null, error),
+            () => {},
+          ),
+        async save(doc, expectedRevision) {
+          await request(url, "PUT", { doc, expectedRevision });
+          watches.reread(["settings.collection"]);
+        },
+      };
+    },
   },
   menuPeriodUsage: {
     readPermission: "venue.view",
