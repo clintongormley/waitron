@@ -16,15 +16,15 @@ Lane I queue A2321, lane L’s `pr-6918-read.md` findings 2 and 4. At `51d2dc5ea
 - [ ] **“€12 goodwill after a partial advance refund by cash / card”** in `reopened-bill-money.test.ts`. Reuse `advanceBills` and `settledBillSteps`. Reopen €35 (€20 advance + €15 later), cancel €9, return €5 from the later payment and €4 from the advance. On the settled €26, watch both previews succeed and presses fail with 409 `sale.correction_amount_invalid`. Require €10 then €2 once, together for cash, separately on two cards. Verify the €16 advance credited to zero and the bill up €4 to €14. A €10 control keeps the €16 deduction.
 - [ ] Share original and added deductions through `correction-target.ts` and `index.ts`, tracking reversals by line ID. In `correctionPaymentSales` preserve payment order and ownership. Pass the surviving line to `movedSinceTakenOff` (€16, not €20). A payment-only fix may expose `sale.correction_approval_invalid` at approval. In `refuseUnlessBackOutCredit` match the surviving line by advance target. Preserve `backed_out`, `other_sale`, completed refund and exact credit checks. Extend the core approval test to attempt another credit against the replaced and then reversed deduction. Expect `backed_out` and no further credit.
 - [ ] Extend **“retries both corrections after the second is refused without paying twice”** and **“keeps the refund and raises one filing_refused alert…”**. Observe the offered split and stale alerts. Assert the server returns `fileNow: null` for the reopened advance and still offers a split for the ordinary refund. Repeat the second refusal after the alert opens. Require two payouts, no filings and one open alert. Retry files advance then bill once, without another payout or drawer opening. Both suites must see only the matching refusal handled.
-- [ ] In `fileNowOf` return `fileNow: null` for an advance while `billOfAdvance` and `isReopenedIn` show its bill reopened. Keep ordinary choices and write guards. Check the existing till window visually for Check again and Close without Finish or Stop here. Keep further refunds available. Update the five table-service guides on checking progress.
+- [ ] In `fileNowOf` return `fileNow: null` for an advance while `billOfAdvance` and `isReopenedIn` show its bill reopened. Keep ordinary choices and write guards. Return a separate reopened-bill indication. Test the till window shows “The bill is still open. The refund document has not been issued.” in all five staff languages. Check again and Close stay, Finish and Stop here disappear, and further refunds remain available. Verify visually in both themes at phone and desktop sizes. Update the five table-service guides on checking progress.
 - [ ] Move `openAlert` into a new `correction-incidents.ts`. Inside `fileCorrectionIn`, after marking filed, call `markIncidentHandled` as system for the open payment-check filing refusal matching sale and correction ID. A failed second filing rolls this back too. Keep the handling helper there. Shorten the fileNowOf comment (539–541) and the readInvoiceCorrection summary (518), updating the null contract at 138–140 within the file limit.
 
-Run one file at a time with `pnpm --filter @waitron/<package> exec vitest run src/<file> --maxWorkers=2`. Rerun green with server `give-back-advances.test.ts` and core `record-correction.approval.test.ts`. No new payout path, job, schema, alert text or change to unfinished warnings. Claude review and watcher clearance before build. Two finish-branch reviews and lane P pass before requesting owner landing through the watcher.
+Run one file at a time with `pnpm --filter @waitron/<package> exec vitest run src/<file> --maxWorkers=2`. Rerun green with server `give-back-advances.test.ts` and core `record-correction.approval.test.ts`. No new payout path, job, schema, alert text or change to unfinished warnings. Claude reviewed the plan. The watcher cleared it with the till sentence and revised sizes on 23 December at 16:38 (Lane I questions). Two finish-branch reviews and lane P pass before requesting owner landing through the watcher.
 
 ```
 Land-check:
-product: 55-105
-tests: 75-140
+product: 55-120
+tests: 75-160
 files:
 - packages/core/src/correction-target.ts
 - packages/core/src/index.ts
@@ -36,6 +36,11 @@ files:
 - apps/server/src/reopened-bill-money.test.ts
 - apps/server/src/invoice-correction-alerts.test.ts
 - packages/core/src/record-correction.approval.test.ts
+- apps/till/src/api/invoice-correction-types.ts
+- apps/till/src/widgets/give-back-under-way.ts
+- apps/till/src/widgets/give-back-under-way.test.ts
+- apps/till/src/i18n/strings.ts
+- apps/till/src/i18n/strings/corrections*.ts
 - apps/server/src/guide/*/table-service.md
 - docs/superpowers/plans/2026-12-23-i-a2321-advance-refund.md
 ```
