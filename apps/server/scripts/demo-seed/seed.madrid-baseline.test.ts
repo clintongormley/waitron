@@ -3406,6 +3406,7 @@ for (const locale of ["en", "es"] as const) {
         ["parties", "allergy_answer", ["table_joins"], null],
         ["party_tables", "joined_at", ["join_number"], 0],
         ["working_orders", "allergy_answer", ["merged_into_bill_id"], null],
+        ["working_order_lines", "list_unit_price_gross", ["phone_id"], null],
       ] as const) {
         const { columns, rows } = expected[phase].tables[table]!;
         columns.splice(
@@ -3420,6 +3421,21 @@ for (const locale of ["en", "es"] as const) {
           })),
         );
         for (const row of Object.values(rows)) for (const name of names) row[name] = value;
+      }
+      const groups = expected[phase].tables.order_groups!;
+      groups.columns.find((column) => column.name === "submitted_by")!.notnull = 0;
+      for (const [table, before, name] of [
+        ["order_groups", "remind_at", "submitted_by_customer"],
+        ["parties", "allergy_answered_by", "allergy_answered_by_customer"],
+        ["working_orders", "allergy_answered_by", "allergy_answered_by_customer"],
+      ] as const) {
+        const { columns, rows } = expected[phase].tables[table]!;
+        columns.splice(
+          columns.findIndex((column) => column.name === before),
+          0,
+          { name, type: "INTEGER", notnull: 1, dflt_value: "false", pk: 0 },
+        );
+        for (const row of Object.values(rows)) row[name] = 0;
       }
       if (phase === "seeded") {
         const periods = madridWithPeriodChanges(expected.seeded, PERIOD_CHANGES[locale]);
