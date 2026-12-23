@@ -859,8 +859,8 @@ describe("replacement department receipt HTTP contract", () => {
 
     it("answers the choice, the printers to choose from and the venue's own", async () => {
       const f = await fixture();
-      const bar = await receiptPrinter(suite);
-      const terrace = await receiptPrinter(suite);
+      const terrace = await receiptPrinter(suite, false, "Bar 419");
+      const bar = await receiptPrinter(suite, false, "Bar 5");
       const deleted = await receiptPrinter(suite);
       await withTransaction(suite.db, (tx) => insertA4Printer(tx));
       await chooseVenuePrinters(suite, { receiptPrinterId: bar.id, invoicePrinterId: null });
@@ -876,7 +876,7 @@ describe("replacement department receipt HTTP contract", () => {
         choices: [
           { ...bar, active: false, paperWidth: "80mm" },
           { ...terrace, active: true, paperWidth: "80mm" },
-        ].sort((a, b) => a.name.localeCompare(b.name)),
+        ],
         venue: { ...bar, active: false, paperWidth: "80mm" },
       });
     });
