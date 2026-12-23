@@ -122,15 +122,56 @@ it("shows today's counter and published menu hours to readers and links the row 
   const table = el.shadowRoot!.querySelector("wt-data-table")!;
   await table.updateComplete;
   const list = table.shadowRoot!;
-  for (const word of ["Bar", "Lunch 12:00–15:00", "Dinner 19:00–23:00", t("collection.on")])
+  expect(table.ariaLabel).toBe(t("nav.ways"));
+  expect.soft(el.shadowRoot!.querySelector("h1")?.textContent).toBe(t("nav.ways"));
+  expect.soft(list.textContent).toContain("6 every 15 min");
+  expect.soft(list.textContent).toContain("When ordering");
+  expect(list.querySelector("[part=row-link-chevron]")).toBeNull();
+  for (const word of ["Bar", "Lunch", "Dinner", "12:00–15:00", "19:00–23:00", "On"])
     expect(list.textContent).toContain(word);
   expect(list.querySelector("a")).toBeNull();
   const open = vi.fn();
   el.edit = { href: "/ways-to-order?way=collection", open };
   await el.updateComplete;
   await table.updateComplete;
+  expect.soft(list.querySelector("[part=row-link-chevron]")).not.toBeNull();
   const link = list.querySelector<HTMLAnchorElement>("a")!;
   expect(link.getAttribute("href")).toBe("/ways-to-order?way=collection");
   link.click();
   expect(open).toHaveBeenCalledOnce();
+  await page.viewport(390, 844);
+  await expect.poll(() => list.textContent).toContain("Lunch 12:00–15:00");
+  expect(list.textContent).toContain("Dinner 19:00–23:00");
+  await page.viewport(1280, 800);
+});
+
+it("keeps the last row under a failed refresh and clears the notice on recovery", async () => {
+  const { el } = await mountWidget<HTMLElementTagNameMap["dashboard-ways-to-order"]>(
+    "dashboard-ways-to-order",
+    {},
+  );
+  let publish!: Parameters<NonNullable<typeof el.provider>["watch"]>[0];
+  el.provider = {
+    read: async () => view,
+    save: vi.fn(),
+    watch: (send) => {
+      publish = send;
+      return vi.fn();
+    },
+  };
+  await el.updateComplete;
+  const table = el.shadowRoot!.querySelector("wt-data-table")!;
+  publish(view);
+  await el.updateComplete;
+  publish(null, { code: "server.internal" });
+  await el.updateComplete;
+  expect.soft(table.rows).toEqual([view]);
+  expect.soft(table.readError?.message).toContain("Ways to order could not be loaded.");
+  publish(null, { code: "connection.failed" });
+  await el.updateComplete;
+  expect.soft(table.readError?.unreachable).toBe(true);
+  publish({ ...view, revision: 4 });
+  await el.updateComplete;
+  expect(table.readError).toBeUndefined();
+  expect(table.rows).toMatchObject([{ revision: 4 }]);
 });
