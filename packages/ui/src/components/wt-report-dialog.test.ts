@@ -331,6 +331,54 @@ test("keeps a failed save editable and saves the revised report before offering 
   expect(sendButton(el)).not.toBeNull();
 });
 
+test("shows an interrupted save after reconnect and ignores the old answer", async () => {
+  const { el } = await cloudReady();
+  const pending = deferred<void>();
+  el.cloud!.saveProblemReport = () => pending.promise;
+  const saved = vi.fn();
+  el.addEventListener("wt-description-saved", saved);
+  const root = el.shadowRoot!;
+  root.querySelector<WtButton>("[data-save]")!.click();
+  await settle(el);
+  el.cloud = fakeCloud().cloud;
+  await settle(el);
+  expect(await messageText(el)).toBe(localReportCopy.failed);
+  pending.resolve();
+  await pending.promise;
+  await settle(el);
+  expect(saved).not.toHaveBeenCalled();
+  expect(await messageText(el)).toBe(localReportCopy.failed);
+  expect(root.querySelector<WtButton>("[data-save]")!.loading).toBe(false);
+});
+
+test.each(["sent", "queued"] as const)(
+  "keeps a %s report on screen across reconnect",
+  async (delivery) => {
+    const { el, sends } = await cloudReady();
+    const root = el.shadowRoot!;
+    const modal = root.querySelector<WtModal>("wt-modal")!;
+    expect(modal.size).toBe("standard");
+    root.querySelector<WtButton>("[data-save]")!.focus();
+    await saveLocal(el);
+    const close = root.querySelector('[slot="cancel"]');
+    expect(root.activeElement).toBe(close);
+    expect(root.querySelector(".description-notice")?.textContent).toBe(localReportCopy.saved);
+    expect(root.querySelector("wt-textarea")).toBeNull();
+    expect(root.querySelector("[data-save]")).toBeNull();
+    expect(root.querySelector(".words")).toBeNull();
+    sendButton(el)!.focus();
+    expect(root.activeElement).toBe(sendButton(el));
+    await sendAnswered(el, sends, (p) => p.resolve({ delivery }));
+    expect(root.activeElement).toBe(close);
+    expect(modal.size).toBe("compact");
+    el.cloud = fakeCloud().cloud;
+    await settle(el);
+    expect(statusText(el)).toBe(words[delivery]);
+    expect(sendButton(el)).toBeNull();
+    expect(root.querySelector("[data-save]")).toBeNull();
+  },
+);
+
 test("loads the Cloud preview once on opening and shows the Cloud copy around it", async () => {
   const { el, cloud } = await cloudReady();
   expect(cloud.previewProblemReport).toHaveBeenCalledTimes(1);

@@ -676,6 +676,32 @@ describe("renderCaption: the job", () => {
     expect(named.querySelector<HTMLElement>('[part="name"] span')?.style.fontSize).toBe("7px");
   });
 
+  it("uses the middle of the circle for the job and the narrower edge for its time", () => {
+    const at = (time?: string) =>
+      shown(
+        renderCaption({
+          ...base,
+          label: "3",
+          cue,
+          round: true,
+          width: 56,
+          height: 56,
+          job: { text: "Order", compact: "Order", ...(time ? { time, compactTime: "4m" } : {}) },
+          metrics: fakeMetrics({ fitsJob: (text, width) => text.length * 8 <= width }),
+        }),
+      );
+    const timed = at("4 min");
+    const caption = timed.querySelector<HTMLElement>('[part="caption"]')!;
+    expect(caption.hasAttribute("data-short-time")).toBe(true);
+    expect(caption.hasAttribute("data-short-inset")).toBe(true);
+    expect(parseFloat(caption.style.maxWidth)).toBeCloseTo(Math.sqrt(56 ** 2 - 12.25 ** 2) - 8, 2);
+    expect(timed.querySelector('[part="time"]')?.textContent).toBe("4 min");
+    expect(at("4 mins").querySelector('[part="time"]')?.textContent).toBe("4m");
+    const untimed = at();
+    expect(untimed.querySelector('[part="job"]')?.textContent).toBe("Order");
+    expect(untimed.querySelector('[part="time"]')).toBeNull();
+  });
+
   it("fits a short job against a plain circle's edge only while the letters clear it", () => {
     const at = (
       size: number,
