@@ -165,7 +165,7 @@ describe("till-floor-key", () => {
       "Not sent",
       "Wants to pay",
       "Collect ready dishes",
-      "Needs you Fire the next course, an item sold out, take the order, check the table",
+      "Needs you Fire the next course, an item sold out, take the order, check the table, calling, sat down, allergies",
       "Forgotten",
     ]);
     expect(rowsOf(el, "borders").map(text)).toEqual([

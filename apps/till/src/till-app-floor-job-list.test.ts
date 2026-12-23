@@ -24,7 +24,7 @@ import {
   toFloor,
   zone,
 } from "../test/party-app-fixture.js";
-import type { TillApi } from "./api/client.js";
+import { TillApi } from "./api/client.js";
 import type { FloorBookingMoveRead, TableState } from "./api/floor-api.js";
 import type { OrderGroup } from "./api/kitchen-api.js";
 import type { CapabilityFlag } from "./layout.js";
@@ -1042,4 +1042,48 @@ it("asks a manager's PIN when moving a booking is not permitted, keeps a wrong P
     ["t4", "booking-4", "13:45", "t9", { personId: "m1", pin: "0000" }],
     ["t4", "booking-4", "13:45", "t9", { personId: "m1", pin: "1234" }],
   ]);
+});
+
+it("answers a free table call and clears seating and allergy jobs separately", async () => {
+  const dueAt = "2026-12-23T12:00:00.000Z";
+  let signals: TableSignal[] = [
+    { kind: "sat_down", dueAt },
+    { kind: "allergy", dueAt },
+  ];
+  let calling = true;
+  const send = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+    const { kind } = JSON.parse(String(init?.body)) as { kind: string };
+    if (kind === "calling") calling = false;
+    else signals = signals.filter((s) => s.kind !== kind);
+    return new Response(null, { status: 204 });
+  });
+  const client = new TillApi("", send);
+  await phone({
+    getTablesState: async () => [
+      seated({ signals: [...signals] }),
+      { ...table9, signals: calling ? [{ kind: "calling", dueAt }] : [] },
+    ],
+    answerGuestJob: (...args: Parameters<TillApi["answerGuestJob"]>) =>
+      client.answerGuestJob(...args),
+  });
+  let sent = 0;
+  for (const [name, id, body] of [
+    [/^On my way · .*9$/, "t9", { kind: "calling", dueAt }],
+    [/^OK · .*4$/, "t4", { kind: "sat_down", dueAt, partyId: "v1" }],
+    [/^OK · .*4$/, "t4", { kind: "allergy", dueAt, partyId: "v1" }],
+  ] as const) {
+    const button = page.getByRole("button", { name });
+    await expect.element(button, { timeout: 2000 }).toBeVisible();
+    await button.click();
+    sent++;
+    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(sent));
+    expect(send).toHaveBeenLastCalledWith(
+      `/api/tables/${id}/guest-job/answer`,
+      expect.objectContaining({ method: "POST", body: expect.any(String) }),
+    );
+    expect(JSON.parse(String(send.mock.calls.at(-1)![1]?.body))).toEqual(body);
+  }
+  await expect
+    .element(page.getByRole("button", { name: /^(On my way|OK) ·/ }))
+    .not.toBeInTheDocument();
 });

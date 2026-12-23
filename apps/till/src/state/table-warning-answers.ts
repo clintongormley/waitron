@@ -26,11 +26,17 @@ export class TableWarningAnswers {
     if (this.#pending.has(key)) return;
     this.#set(new Set([...this.#pending, key]));
     this.host.setError(undefined);
-    const { tableId, partyId, dueAt } = detail;
+    const { tableId, dueAt } = detail;
     try {
-      if (detail.answer === "checked")
-        await this.host.api().checkQuietTable(tableId, partyId, dueAt);
-      else await this.host.api().snoozeTableWarning(tableId, detail.kind, partyId, dueAt);
+      if (detail.answer === "acknowledge") {
+        await this.host.api().answerGuestJob(tableId, {
+          kind: detail.kind,
+          dueAt,
+          ...(detail.partyId === undefined ? {} : { partyId: detail.partyId }),
+        });
+      } else if (detail.answer === "checked")
+        await this.host.api().checkQuietTable(tableId, detail.partyId, dueAt);
+      else await this.host.api().snoozeTableWarning(tableId, detail.kind, detail.partyId, dueAt);
     } catch (error) {
       this.host.setError(tableWarningError(error));
     }

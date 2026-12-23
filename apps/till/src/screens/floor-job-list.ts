@@ -22,6 +22,7 @@ import {
 import {
   elapsedMinutes,
   readyByStation,
+  signalOf,
   tableWarning,
   type StationReady,
   type TableWarning,
@@ -32,6 +33,8 @@ import { orderLabel } from "../widgets/order-label.js";
 import type { FloorBookingMove } from "../widgets/floor-move-booking.js";
 import {
   answeringWarning,
+  warningAnswerDetail,
+  warningAnswerKey,
   warningReplies,
   warningReplyText,
   type WarningReply,
@@ -299,6 +302,25 @@ function otherRows({ other }: Jobs, actions: ListActions) {
             const shortcut = direct?.kind === "fire" ? actions.canFire : actions.canPay;
             const actionFor = (text: string, run: () => void, busy?: boolean) =>
               action(text, label, run, actions.offline || busy);
+            if (
+              actions.answer &&
+              (kind === "calling" || kind === "sat_down" || kind === "allergy")
+            ) {
+              const reply: WarningReply = {
+                answer: "acknowledge",
+                warning: signalOf(table.signals, kind)!,
+              };
+              const key = warningAnswerKey(warningAnswerDetail(table, reply));
+              return tableRow(
+                job,
+                actions,
+                actionFor(
+                  warningReplyText(reply),
+                  () => actions.answer!(table, reply),
+                  actions.answering.has(key),
+                ),
+              );
+            }
             const button =
               direct && shortcut
                 ? actionFor(t(direct.kind === "fire" ? "table.group_fire" : "action.pay"), () =>

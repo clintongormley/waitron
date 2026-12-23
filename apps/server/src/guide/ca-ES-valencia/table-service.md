@@ -836,6 +836,12 @@ et deixa en la comanda.
 En el tauler, obri **Taules** en un departament que pren comandes en taula. Tria un temps en
 **Sense comanda** o tria **Desactivat** per a desactivar l’avís. Selecciona **Guarda**.
 
+## Respon a una trucada d’una taula {#guest-call}
+
+A la llista de **Taules**, toca **Ja vinc** al costat de **Trucant** per avisar els clients.
+Toca **OK** al costat de **Han segut** quan hages vist el grup. Si apareix **Alerta d’al·lèrgia**,
+confirma les al·lèrgies amb els clients abans de tocar **OK** en esta alerta.
+
 ## Passa per la taula {#quiet-table}
 
 Busca **Passa per la taula** en **Taules** quan un grup assegut porta un temps sense activitat. Obri

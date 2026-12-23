@@ -168,7 +168,7 @@ export const basqueFloor = {
   "floor.key_icons": "Ikonoak",
   "floor.key_needs_you": "Zure beharra dute",
   "floor.key_needs_you_detail":
-    "Hurrengo platera prestatzen hasteko eskatu, plater bat agortu da, eskaera hartu, mahaia begiratu",
+    "Hurrengo platera prestatzen hasteko eskatu, plater bat agortu da, eskaera hartu, mahaia begiratu, deika, eseri dira, alergiak",
   "floor.key_seated": "Eserita, ez dute ezer behar",
   "floor.kitchen": "Sukaldea",
   "floor.kitchen_cooking": "{n} prestatzen",
@@ -305,6 +305,8 @@ export const basqueFloor = {
   "seat.question": "Zenbat mahaikide?",
   "seat.title": "Eseri mahai honetan: {table}",
   "signal.calling": "Deika",
+  "floor.on_my_way": "Banoa",
+  "floor.guest_ok": "OK",
   "signal.sat_down": "Eseri dira",
   "signal.bill_requested": "Kontua eskatuta",
   "signal.ready_at": "{station}: {n} prest",

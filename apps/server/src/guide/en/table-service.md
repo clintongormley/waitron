@@ -816,6 +816,12 @@ order.
 In the dashboard, open **Tables** for a department that takes orders at tables. Set a delay under
 **No order yet** or choose **Off** to turn off the warning. Select **Save**.
 
+## Answer a call from a table {#guest-call}
+
+In the list on **Tables**, tap **On my way** beside **Calling** to tell the guests you’re coming.
+Tap **OK** beside **Sat down** when you’ve seen the party. If **Allergy alert** appears,
+check the allergies with the guests before you tap **OK** on that alert.
+
 ## Check the table {#quiet-table}
 
 Look for **Check the table** on **Tables** when a seated party has been quiet. Open the table to

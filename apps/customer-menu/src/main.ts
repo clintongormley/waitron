@@ -137,11 +137,11 @@ function watchAvailability(
   let request: AbortController | undefined;
   let issued = 0;
   let applied = 0;
-  async function refresh(selection?: string) {
+  async function refresh(selection?: string, what?: string) {
     const sequence = ++issued;
     request ??= new AbortController();
     const { signal } = request;
-    void refreshTable?.(signal, selection);
+    void refreshTable?.(signal, selection, what);
     try {
       const response = await fetch("/_order/api/live/" + encodeURIComponent(place), {
         signal,
@@ -209,9 +209,10 @@ function watchAvailability(
       .composedPath()
       .find(
         (node): node is HTMLElement =>
-          node instanceof HTMLElement && node.hasAttribute("data-bill-id"),
+          node instanceof HTMLElement && node.matches("[data-bill-id],[data-call]"),
       );
-    if (doc.visibilityState === "visible") void refresh(choice?.dataset.billId);
+    if (doc.visibilityState === "visible")
+      void refresh(choice?.dataset.billId, choice?.dataset.call);
   }
   page.addController({
     hostConnected() {

@@ -1001,7 +1001,17 @@ it("chooses by number and name, reopens from the table and follows a moved bill 
     { billId: "b", number: 2, name: "Sam" },
   ];
   const reads: string[] = [];
-  vi.spyOn(window, "fetch").mockImplementation(async (url) => {
+  let call = "none";
+  let billRequested = false;
+  const posts: RequestInit[] = [];
+  vi.spyOn(window, "fetch").mockImplementation(async (url, init) => {
+    if (url === "/_order/api/call") {
+      posts.push(init!);
+      if (posts.length === 1) return new Response(null, { status: 503 });
+      if (posts.length === 2) call = "calling";
+      else billRequested = true;
+      url = "/_order/api/table/a";
+    }
     if (url === "/_order/api/visits") return Response.json({ pass: code });
     if (url === "/_order/api/live/garden")
       return Response.json({
@@ -1017,14 +1027,17 @@ it("chooses by number and name, reopens from the table and follows a moved bill 
       });
     const bill = bills.find((b) => url === "/_order/api/table/" + b.billId);
     const movedAlone = bill?.billId === "a";
-    const response = Response.json({
+    const snapshot = {
       table: { name: movedAlone ? "Window" : "Patio", area: "Garden" },
       ordering: { state: "open" },
       place: "garden",
       bills: movedAlone ? [bill] : bills,
       movedAlone,
-      bill: bill && { ...bill, ...emptyBill },
-    });
+      call,
+      billRequested,
+      bill: bill && { ...bill, ...emptyBill, total: "6.00", owed: "6.00" },
+    };
+    const response = Response.json(init?.method === "POST" ? { table: snapshot } : snapshot);
     if (delayed) {
       const read = response.json.bind(response);
       response.json = async () => {
@@ -1079,4 +1092,20 @@ it("chooses by number and name, reopens from the table and follows a moved bill 
   await expect.element(page.getByText("Window")).toBeVisible();
   expect(page.getByRole("button", { name: /Window/ }).query()).toBeNull();
   expect(question.query()).toBeNull();
+  const waiter = page.getByRole("button", { name: "Call waiter" });
+  await expect.element(waiter, { timeout: 2000 }).toBeVisible();
+  await waiter.click();
+  await expect.element(page.getByText("Request unsuccessful, please try again.")).toBeVisible();
+  await waiter.click();
+  await expect.element(page.getByText("Calling", { exact: true })).toBeVisible();
+  expect(posts[1]?.method).toBe("POST");
+  expect(new Headers(posts[1]?.headers).get("Authorization")).toBe("Bearer " + code);
+  expect(JSON.parse(String(posts[1]?.body))).toEqual({ what: "waiter", billId: "a" });
+  call = "coming";
+  await page.getByRole("tab", { name: "Our order" }).click();
+  await expect.element(page.getByText("On my way")).toBeVisible();
+  await page.getByRole("button", { name: "Ask for the bill" }).click();
+  await expect.element(page.getByText("Bill requested")).toBeVisible();
+  expect(JSON.parse(String(posts[2]?.body))).toEqual({ what: "bill", billId: "a" });
+  expect(page.getByRole("button", { name: "Pay" }).query()).toBeNull();
 });

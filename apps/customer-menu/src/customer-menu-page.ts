@@ -1,4 +1,4 @@
-import { tableClosed, tableTabs, tableHeading, type GuestTable } from "./guest-table.js";
+import * as guest from "./guest-table.js";
 import "@waitron/ui/src/components/wt-notice.js";
 import { GuestBasket, basketRefresh } from "./guest-basket.js";
 import { scrollSource, jumpToMenuHeading } from "@waitron/ui/src/menu-jump.js";
@@ -368,7 +368,7 @@ export class CustomerMenuPage extends LitElement {
   @property({ attribute: false }) appearance?: PreparedMenuAppearance;
   orderPass?: string;
   @property({ attribute: false }) place?: string;
-  @property({ attribute: false }) table?: GuestTable;
+  @property({ attribute: false }) table?: guest.GuestTable;
   @state() chooseBill = false;
   @property({ attribute: false }) area?: string;
   @property({ attribute: false }) orderState: "pending" | "open" | "closed" = "open";
@@ -640,7 +640,7 @@ export class CustomerMenuPage extends LitElement {
 
   protected override updated(changed: Map<PropertyKey, unknown>): void {
     if (
-      tableClosed(this.table, changed) ||
+      guest.tableClosed(this.table, changed) ||
       (changed.has("orderState") && this.orderState === "closed") ||
       (changed.has("menuChanged") && this.menuChanged)
     )
@@ -737,7 +737,7 @@ export class CustomerMenuPage extends LitElement {
           this.standalone,
         );
     }
-    const closed = this.orderState === "closed" || tableClosed(this.table);
+    const closed = this.orderState === "closed" || guest.tableClosed(this.table);
     const available = !closed && this.orderState === "open";
     const order = this.#basket?.view(
       (event) =>
@@ -754,9 +754,17 @@ export class CustomerMenuPage extends LitElement {
       ? html`<wt-notice duration="0" lang=${words.language}>${words.text.menuChanged}</wt-notice>`
       : nothing;
     const place = order
-      ? tableHeading(words, this.place, this.area, closed, this.table, this.chooseBill, () => {
-          this.chooseBill = !this.chooseBill;
-        })
+      ? guest.tableHeading(
+          words,
+          this.place,
+          this.area,
+          closed,
+          this.table,
+          this.chooseBill,
+          () => {
+            this.chooseBill = !this.chooseBill;
+          },
+        )
       : nothing;
     const { entries: visible, dishes } = filterCustomerMenu(
       menu.members,
@@ -960,7 +968,7 @@ export class CustomerMenuPage extends LitElement {
                 ${detailImage ? html`<img src=${detailImage} alt="" />` : nothing}
               </div>
               ${staticHtml`<${titleTag} class="menu-title" tabindex="-1">${detail.member.name}</${titleTag}>`}
-              ${detail.member.kind === "basket" ? html`${place}${notice}${order?.order}` : html`${closed ? place : nothing}${notice}${detailContent(subtitleTag, detail.member, words, menu.language, this.excluded, filtered, choices, detailSoldOut, setChoices)}${this.#reportLink(words, detail.member)}`}
+              ${detail.member.kind === "basket" ? html`${place}${notice}${order?.order}` : html`${closed ? place : guest.waiterAction(this.table, words)}${notice}${detailContent(subtitleTag, detail.member, words, menu.language, this.excluded, filtered, choices, detailSoldOut, setChoices)}${this.#reportLink(words, detail.member)}`}
               ${choices?.foot ?? setChoices?.foot}
             </div>`
           : nothing
@@ -977,7 +985,7 @@ export class CustomerMenuPage extends LitElement {
           </div>
           ${place}${notice} ${bill ? nothing : search}
         </header>
-        ${bill ? tableTabs(this.table!.table.name, bill, menu.language, words, money, html`${search}${list}`) : list}
+        ${bill ? guest.tableTabs(this.table!, bill, menu.language, words, money, html`${search}${list}`) : list}
         ${order?.bar}
       </div>
     </article>`;
