@@ -10,6 +10,7 @@ import {
   matchLocale,
   parseAcceptLanguage,
   decimalToCents,
+  stringToThousandths,
   centsToDecimal,
   perDishExtraPicks,
   grossOf,
@@ -145,24 +146,30 @@ async function guestCourses(
   const { locale: fallback, invoiceLocales } = await readReceiptLanguage(tx);
   const locale = matchLocale(parseAcceptLanguage(language), invoiceLocales, fallback);
   const lines = await readBillLines(tx, billId, locale);
-  if (!lines.length) return { courses: [], setMenus: [] };
+  if (!lines.length) return { courses: [], setMenus: [], discount: "0.00" };
   const sets = await readBillSetMenus(tx, billId);
   const byId = new Map(lines.map((line) => [line.id, line]));
   const setFor = new Map(sets.dishes.map((d) => [d.lineId, d.setMenuLineId]));
   const menuIds = new Set(sets.setMenus.map((m) => m.lineId));
   const { bill, worked } = await readHeldBillDiscounts(tx, billId);
-  const reductions = new Map<string, number>();
+  const net = new Map<string, number>();
   let discount = 0;
-  for (const { id, takes } of worked.discounts) {
+  for (const { id, takes, lines: changed } of worked.discounts) {
     const held = bill!.held.get(id)!;
-    const target = held.lineId ?? held.setMenuLineId;
-    if (target) reductions.set(target, (reductions.get(target) ?? 0) + takes);
-    else discount += takes;
+    if (held.lineId === null && held.setMenuId === null) discount += takes;
+    else {
+      // Each step already includes earlier reductions on the same row.
+      for (const { lineId, rows } of changed)
+        net.set(
+          lineId,
+          rows.reduce((sum, row) => sum + row.total, 0),
+        );
+    }
   }
   const price = (line: TabLine) =>
     centsToDecimal(
-      decimalToCents(grossOf(line.unitPriceGross, line.quantity, line.priceQuantity)) -
-        (reductions.get(line.id) ?? 0),
+      net.get(line.id) ??
+        decimalToCents(grossOf(line.unitPriceGross, line.quantity, line.priceQuantity)),
     );
   const setMenus = sets.setMenus.map(({ lineId: id }) => {
     const line = byId.get(id)!;
@@ -174,8 +181,28 @@ async function guestCourses(
     lines.filter((l) => l.parentLineNo !== null),
     (l) => l.parentLineNo,
   );
+  const chargedSets = new Set(setMenus.filter((m) => decimalToCents(m.price) > 0).map((m) => m.id));
   const dishes = lines
     .filter((l) => l.parentLineNo === null && !menuIds.has(l.id))
+    .map((line) => {
+      const children = extras.get(line.lineNo) ?? [];
+      const amount = sumDecimals([price(line), ...children.map(price)]);
+      const setMenu = setFor.get(line.id) ?? null;
+      const free = decimalToCents(amount) === 0;
+      if (setMenu && !free) chargedSets.add(setMenu);
+      const cancelled = stringToThousandths(line.cancelledQuantity ?? "0");
+      const quantity = (stringToThousandths(line.quantity) - (free ? cancelled : 0)) / 1000;
+      return {
+        ...line,
+
+        children,
+        amount,
+        setMenu,
+        shownQuantity: quantity,
+        cancelledQuantity: free ? 0 : cancelled / 1000,
+      };
+    })
+    .filter((line) => line.shownQuantity > 0)
     .sort((a, b) => (a.course?.displayOrder ?? 0) - (b.course?.displayOrder ?? 0));
   const menuItemIds = dishes.flatMap((line) =>
     line.menuItemId && line.optionSnapshots?.length ? [line.menuItemId] : [],
@@ -195,11 +222,10 @@ async function guestCourses(
       ? (groups[i - 1]?.[0]?.course?.name ?? null)
       : null,
     dishes: group.map((line) => {
-      const children = extras.get(line.lineNo) ?? [];
+      const { children, amount, setMenu, shownQuantity, cancelledQuantity } = line;
       const choices = (line.optionSnapshots ?? []).map((o) =>
         resolveSnapshotText(o.labelCustomerName ?? o.labelName, locale, locale),
       );
-      const amount = sumDecimals([price(line), ...children.map(price)]);
       const state = line.servedAt
         ? "served"
         : line.waitsInHeldGroup
@@ -213,15 +239,16 @@ async function guestCourses(
         lineId: line.id,
         name: line.customerName,
         choices: [...choices, ...children.map((c) => c.customerName)],
-        quantity: Number(line.quantity),
-        ...(line.cancelledQuantity && { cancelledQuantity: Number(line.cancelledQuantity) }),
+        quantity: shownQuantity,
+        cancelledQuantity,
         price: amount,
         state,
         mine: false,
         canChange: false,
         moveTo: [],
-        money: !setFor.has(line.id) && decimalToCents(amount) === 0 ? "paid" : money,
-        setMenu: setFor.get(line.id) ?? null,
+        money:
+          decimalToCents(amount) === 0 && !(setMenu && chargedSets.has(setMenu)) ? "paid" : money,
+        setMenu,
         menuItemId: line.menuItemId,
         variantId: line.parentProductId ? line.productId : null,
         options: (line.menuItemId ? (lists.get(line.menuItemId) ?? []) : []).flatMap((list) => {
@@ -252,5 +279,5 @@ async function guestCourses(
       };
     }),
   }));
-  return { courses, setMenus, ...(discount && { discount: centsToDecimal(discount) }) };
+  return { courses, setMenus, discount: centsToDecimal(discount) };
 }

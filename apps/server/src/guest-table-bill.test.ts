@@ -1,3 +1,4 @@
+import { COMP_BILL_REASON, reasonIdOf } from "./testing/cancel-line.js";
 import { billWith, lineIdOf, provisionAdjustmentVenue } from "./testing/adjustment-venue.js";
 import { holdDiscount } from "./testing/bill-discounts.js";
 import { lineServiceCancellations, workingOrderLines } from "@waitron/db";
@@ -24,6 +25,23 @@ const suite = useVenueDb({
   timeoutMs: 60_000,
 });
 
+function readBill(billId: string, zoneId: string, language?: string) {
+  const bill = { billId, number: 1, name: null };
+  return suite.db.withReadTransaction((tx) =>
+    guestBillBalance(tx, bill, new Date(), zoneId, language),
+  );
+}
+
+function cancelOne(lineId: string, actorId: string) {
+  return suite.db.insert(lineServiceCancellations).values({
+    lineId,
+    quantity: 1000,
+    cancelledAt: new Date().toISOString(),
+    wasStarted: true,
+    actorId,
+  });
+}
+
 it("shows only the guest balance, separating money taken from money awaiting a card answer", async () => {
   const db = suite.db;
   const venue = await provisionBillVenue(db);
@@ -36,6 +54,7 @@ it("shows only the guest balance, separating money taken from money awaiting a c
     await db.withReadTransaction((tx) => guestBillBalance(tx, bill, new Date(), venue.zoneId)),
   ).toEqual({
     ...bill,
+    discount: "0.00",
     setMenus: [],
     courses: [
       {
@@ -48,6 +67,7 @@ it("shows only the guest balance, separating money taken from money awaiting a c
             name: customerNameOf("Octopus"),
             choices: [],
             quantity: 1,
+            cancelledQuantity: 0,
             price: "20.00",
             state: "sent",
             mine: false,
@@ -76,12 +96,7 @@ it("shows only the guest balance, separating money taken from money awaiting a c
 it("keeps a held dish separate from dishes sent without a kitchen screen", async () => {
   const venue = await provisionBillVenue(suite.db);
   const { tabId: billId } = await seatedHeldWith(venue, "Small beer");
-  const bill = { billId, number: 1, name: null };
-  expect(
-    await suite.db.withReadTransaction((tx) =>
-      guestBillBalance(tx, bill, new Date(), venue.zoneId),
-    ),
-  ).toMatchObject({
+  expect(await readBill(billId, venue.zoneId)).toMatchObject({
     courses: [{ dishes: [{ state: "held", name: customerNameOf("Small beer") }] }],
   });
 });
@@ -97,12 +112,7 @@ it("shows the set price once and links its dish to that set", async () => {
       quantity: "1",
     },
   );
-  const bill = { billId, number: 1, name: null };
-  expect(
-    await suite.db.withReadTransaction((tx) =>
-      guestBillBalance(tx, bill, new Date(), fixture.venue.tables.zoneId),
-    ),
-  ).toMatchObject({
+  expect(await readBill(billId, fixture.venue.tables.zoneId)).toMatchObject({
     total: "14.00",
     setMenus: [{ id: menuLineId, name: "Daily menu", price: "14.00" }],
     courses: [{ dishes: [{ lineId: dishId, setMenu: menuLineId, price: "0.00" }] }],
@@ -114,12 +124,7 @@ it.each(["paid", "being_paid"])("shows a fully covered dish as %s", async (money
   const { tabId: billId } = await seatedWith(venue, "Octopus");
   await takeCashContribution(venue, billId, money === "paid" ? "20.00" : "19.99");
   if (money === "being_paid") await seedPendingCardPayment(suite.db, billId);
-  const bill = { billId, number: 1, name: null };
-  expect(
-    await suite.db.withReadTransaction((tx) =>
-      guestBillBalance(tx, bill, new Date(), venue.zoneId),
-    ),
-  ).toMatchObject({
+  expect(await readBill(billId, venue.zoneId)).toMatchObject({
     owed: "0.00",
     courses: [{ dishes: [{ money }] }],
   });
@@ -135,16 +140,8 @@ it("shows the saved guest language on a cancelled but charged dish", async () =>
     .update(workingOrderLines)
     .set({ descriptions: { "es-ES": customerNameOf("Octopus"), "en-GB": "Grilled octopus" } })
     .where(eq(workingOrderLines.id, lineId));
-  await db.insert(lineServiceCancellations).values({
-    lineId,
-    quantity: 1000,
-    cancelledAt: new Date().toISOString(),
-    wasStarted: true,
-    actorId: venue.operatorId,
-  });
-  const bill = { billId, number: 1, name: null };
-  const read = (language: string) =>
-    db.withReadTransaction((tx) => guestBillBalance(tx, bill, new Date(), venue.zoneId, language));
+  await cancelOne(lineId, venue.operatorId);
+  const read = (language: string) => readBill(billId, venue.zoneId, language);
   expect(await read("en")).toMatchObject({
     courses: [{ dishes: [{ name: "Grilled octopus", cancelledQuantity: 1, price: "20.00" }] }],
   });
@@ -157,25 +154,61 @@ it("takes dish discounts off each row and shows the bill discount once", async (
   const db = suite.db;
   const venue = await provisionAdjustmentVenue(db);
   const { billId } = await billWith(venue, [{ name: "Burger" }, { name: "Salad" }]);
-  await holdDiscount(db, venue, {
-    lineId: await lineIdOf(venue, billId, 1),
-    action: "comp",
-    percentBp: null,
-  });
+  const burger = await lineIdOf(venue, billId, 1);
+  await db
+    .update(workingOrderLines)
+    .set({ quantity: 2000, lineTotal: 2400 })
+    .where(eq(workingOrderLines.id, burger));
+  await cancelOne(burger, venue.staffId);
+  await holdDiscount(db, venue, { lineId: burger, action: "comp", percentBp: null });
   await holdDiscount(db, venue, {
     lineId: await lineIdOf(venue, billId, 2),
     percentBp: 5000,
     position: 2,
   });
   await holdDiscount(db, venue, { workingOrderId: billId, position: 3 });
-  const bill = { billId, number: 1, name: null };
-  expect(
-    await db.withReadTransaction((tx) =>
-      guestBillBalance(tx, bill, new Date(), venue.tables.zoneId),
-    ),
-  ).toMatchObject({
-    courses: [{ dishes: [{ price: "0.00", money: "paid" }, { price: "5.00" }] }],
+  expect(await readBill(billId, venue.tables.zoneId)).toMatchObject({
+    courses: [
+      {
+        dishes: [
+          { price: "0.00", money: "paid", quantity: 1, cancelledQuantity: 0 },
+          { price: "5.00" },
+        ],
+      },
+    ],
     discount: "0.50",
     total: "4.50",
   });
+});
+
+it("shares a set discount with its surcharge and omits the cancelled free dish", async () => {
+  const db = suite.db;
+  const fixture = await setupSetMenuReaders(db);
+  const { billId, menuLineId, dishId } = await setMenuBill(fixture);
+  const staffId = fixture.venue.operator.personId;
+  const read = () => readBill(billId, fixture.venue.tables.zoneId);
+  await db
+    .update(workingOrderLines)
+    .set({ unitPriceGross: 200, lineTotal: 200 })
+    .where(eq(workingOrderLines.id, dishId));
+  const complaint = await reasonIdOf(db, COMP_BILL_REASON);
+  await holdDiscount(
+    db,
+    { reasonId: { complaint }, staffId },
+    {
+      workingOrderId: billId,
+      setMenuId: fixture.copy.menuId,
+      setMenuName: fixture.copy.name,
+      setMenuLineId: menuLineId,
+      action: "comp",
+      percentBp: null,
+    },
+  );
+  expect.soft(await read()).toMatchObject({
+    setMenus: [{ price: "0.00" }],
+    courses: [{ dishes: [{ price: "0.00", money: "paid" }] }],
+    total: "0.00",
+  });
+  await cancelOne(dishId, staffId);
+  expect(await read()).toMatchObject({ courses: [], setMenus: [{ price: "0.00" }] });
 });

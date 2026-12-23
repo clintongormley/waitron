@@ -1568,6 +1568,7 @@ it("exchanges a code and refreshes only the current party summary without taking
     waiting: "0.00",
     owed: "0.00",
     courses: [],
+    discount: "0.00",
     setMenus: [],
     tips: null,
     split: null,
