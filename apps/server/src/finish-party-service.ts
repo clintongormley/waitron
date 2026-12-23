@@ -37,6 +37,7 @@ import {
 import { cancelItem, type CancelItemCommand } from "./line-cancel.js";
 import { reopenBill } from "./bill-reopen.js";
 import { closeSettledReopenedBill } from "./bill-reopen-close.js";
+import { readListedCorrection } from "./refund-receipt-way.js";
 import { closedBillMoney } from "./closed-bill-money.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 import type { OriginConfig } from "./trading-context.js";
@@ -87,10 +88,14 @@ export type FinishPartyArgs = Parameters<typeof finishTable>[1] & {
   reopen?: { deps: TillSaleDeps; sessionId: string; sameDay: "payment.take" };
 };
 
-export type FinishPartyAnswer = {
-  state: "closed";
-  refunds?: { billId: string; overpaid: string }[];
-};
+export interface FinishRefund {
+  billId: string;
+  overpaid: string;
+  /** Set when the correction this Finish filed was neither printed nor emailed. */
+  receiptListed?: { fullInvoice: boolean };
+}
+
+export type FinishPartyAnswer = { state: "closed"; refunds?: FinishRefund[] };
 
 export async function finishPartyService(
   tx: Transaction,
@@ -274,7 +279,7 @@ async function finish(
   };
   for (const dish of dishes)
     if (byLine.get(dish.lineId)!.refundHandoff !== true) await cancel(dish, "keep_charge");
-  const refunds: { billId: string; overpaid: string }[] = [];
+  const refunds: FinishRefund[] = [];
   if (reopening !== undefined) {
     const { deps, sessionId, sameDay, cfg: deviceCfg } = reopening;
     for (const [billId, ticked] of reopened) {
@@ -299,7 +304,13 @@ async function finish(
     const money = await closedBillMoney(tx, [...reopened.keys()]);
     for (const billId of reopened.keys()) {
       const owed = money.get(billId)?.owed ?? 0;
-      if (owed < 0) refunds.push({ billId, overpaid: centsToDecimal(-owed) });
+      if (owed >= 0) continue;
+      const receiptListed = await readListedCorrection(tx, billId);
+      refunds.push({
+        billId,
+        overpaid: centsToDecimal(-owed),
+        ...(receiptListed && { receiptListed }),
+      });
     }
   }
   for (const quote of args.expectedRefunds ?? []) {

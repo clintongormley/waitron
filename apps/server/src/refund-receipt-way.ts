@@ -1,7 +1,9 @@
 import { and, desc, eq, gte, sql } from "drizzle-orm";
+import { correctionTargetNamesACustomer } from "@waitron/core";
 import { billReopenings, invoiceDeliveries, printJobs, sales, type Transaction } from "@waitron/db";
 import { isValidEmail } from "@waitron/shared";
 import { invalid } from "./bill-allocation.js";
+import { readOrderInvoice } from "./cancel-credit.js";
 import { UNDELIVERED_KEY } from "./owed-receipts.js";
 import type { RequestEffects } from "./trading-context.js";
 import "./errors.js";
@@ -52,6 +54,18 @@ export async function readRefundReceipt(
     .from(sales)
     .where(and(eq(sales.workingOrderId, billId), gte(sales.issuedAt, completedAt)));
   return first && firstDeliveryOf(tx, first.id, `issuance:${first.id}`);
+}
+
+/** Set, saying whether it corrects a full invoice, when the correction `billId`'s latest reopening
+ * closed with was only listed under Alerts. */
+export async function readListedCorrection(
+  tx: Transaction,
+  billId: string,
+): Promise<{ fullInvoice: boolean } | undefined> {
+  const reopening = (await latestReopening(tx, billId))!;
+  if ((await deliveryOfCorrection(tx, reopening))?.way !== "listed") return undefined;
+  const { id } = (await readOrderInvoice(tx, billId))!;
+  return { fullInvoice: await correctionTargetNamesACustomer(tx, id) };
 }
 
 type Reopening = typeof billReopenings.$inferSelect;

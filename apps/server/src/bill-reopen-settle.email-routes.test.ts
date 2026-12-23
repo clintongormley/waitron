@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { loadKeyRing } from "@waitron/credentials";
-import { withTransaction } from "@waitron/db";
+import { taxpayer, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { readBillEditState } from "./bill-editing.js";
@@ -13,10 +13,12 @@ import {
   capturedPendingPayment,
   inTx,
   partyRevisionOf,
+  seatedWith,
   send,
   type Answer,
 } from "./testing/bill-venue.js";
 import { cancelItemHttp, cancelItemsRequest, cancelReasonId } from "./testing/cancel-line.js";
+import { chooseFullInvoice } from "./testing/full-invoice-give-back.js";
 import { takeTheTillsPrinter } from "./testing/receipt-printing-till.js";
 import {
   provisionReopenedSettleVenue,
@@ -43,6 +45,9 @@ useVenueDb({
   timeoutMs: 60_000,
   setup: async (db) => {
     v = await provisionReopenedSettleVenue(db);
+    await inTx(v.venue, (tx) =>
+      tx.update(taxpayer).set({ taxpayerDomicile: "8 Fiscal Street, Madrid" }),
+    );
     const app = new Hono();
     mountPaymentsApi(
       app,
@@ -69,7 +74,7 @@ useVenueDb({
 });
 
 const venue = () => v.venue;
-const { refund, settledCardBill, discountDish, tenderRefundsOf } = settledBillSteps(venue);
+const { pay, refund, settledCardBill, discountDish, tenderRefundsOf } = settledBillSteps(venue);
 const { ok, sendDish, ownSale, correctivesOf, reopeningsOf, printersOf, emailedTo, email } =
   reopenedSettleSteps(() => v);
 
@@ -80,8 +85,9 @@ const till = () => venue().appWith({ invoiceEmailAvailable });
 const dish = async (billId: string, name: string) =>
   (await dishesOf(venue(), billId)).find((row) => row.name === name)!;
 
-/** Finishes the bill's table with Cancel and refund for each of its dishes. */
-async function finishRefundingAll({ tabId, partyId }: Bill): Promise<Answer> {
+/** Presses Finish for the bill's table with Cancel and refund for each of its dishes, the same
+ * press at each call. */
+async function finishOf({ tabId, partyId }: Pick<Bill, "tabId" | "partyId">) {
   const dishes = await dishesOf(venue(), tabId);
   const expectedBillRevision = await billRevisionOf(venue(), tabId);
   const body = await inTx(venue(), async (tx) => {
@@ -99,12 +105,12 @@ async function finishRefundingAll({ tabId, partyId }: Bill): Promise<Answer> {
       });
     return { expectedEdits: [await readBillEditState(tx, tabId)], cancellations };
   });
-  return send(till(), venue().cookie, "POST", `/api/parties/${partyId}/finish`, {
-    ...body,
-    expectedPartyRevision: await partyRevisionOf(venue(), tabId),
-    submissionId: randomUUID(),
-  });
+  const expectedPartyRevision = await partyRevisionOf(venue(), tabId);
+  const request = { ...body, expectedPartyRevision, submissionId: randomUUID() };
+  return () => send(till(), venue().cookie, "POST", `/api/parties/${partyId}/finish`, request);
 }
+
+const finishRefundingAll = async (bill: Bill): Promise<Answer> => (await finishOf(bill))();
 
 /** Each press that settles the reopened bill, through the path that makes it. */
 const PRESSES: [string, (bill: Bill) => Promise<Answer>][] = [
@@ -204,8 +210,10 @@ describe("a paid bill whose receipt was emailed", () => {
     await email(saleId, "guest@example.test");
     await takeTheTillsPrinter(venue());
 
-    ok(await finishRefundingAll(bill));
+    const finished = await finishRefundingAll(bill);
 
+    ok(finished);
+    expect(finished.json.refunds).toEqual([{ billId: bill.tabId, overpaid: "30.00" }]);
     const corrections = correctivesOf(saleId);
     expect(corrections).toHaveLength(1);
     const [corrective] = corrections;
@@ -215,5 +223,34 @@ describe("a paid bill whose receipt was emailed", () => {
     expect(await emailedTo(corrective!.id)).toEqual([{ recipient: "guest@example.test" }]);
     expect(printersOf(corrective!.id)).toEqual([]);
     expect(await alertsOf(venue(), corrective!.id)).toEqual([]);
+  });
+});
+
+describe("Finish table's Cancel and refund, telling the till about the corrected receipt", () => {
+  it.each([
+    ["a receipt listed with no printer", false, false, { fullInvoice: false }],
+    ["a full invoice listed with no printer", true, false, { fullInvoice: true }],
+    ["nothing of a receipt it printed", false, true, undefined],
+  ])("names %s, the same when sent again", async (_what, full, prints, receiptListed) => {
+    const bill = await seatedWith(venue(), "Octopus", "Croquettes");
+    if (full) await chooseFullInvoice(venue(), bill.tabId);
+    await pay(bill.tabId, "cash", "30.00");
+    const saleId = await ownSale(bill.tabId);
+    if (!prints) await takeTheTillsPrinter(venue());
+    const finish = await finishOf(bill);
+
+    const answer = await finish();
+
+    ok(answer);
+    const refunds = [
+      { billId: bill.tabId, overpaid: "30.00", ...(receiptListed && { receiptListed }) },
+    ];
+    expect(answer.json.refunds).toEqual(refunds);
+    const [corrective] = correctivesOf(saleId);
+    expect(printersOf(corrective!.id)).toEqual(prints ? [{ printerId: v.printer1 }] : []);
+    expect(await alertsOf(venue(), corrective!.id)).toEqual(prints ? [] : ["failed"]);
+    if (!prints) await email(corrective!.id, "guest@example.test");
+    expect((await finish()).json.refunds).toEqual(refunds);
+    expect(correctivesOf(saleId)).toHaveLength(1);
   });
 });
