@@ -77,7 +77,11 @@ export class CopiedBillsList extends LitElement {
 
   #focusPending = false;
   focusDifferences() {
-    this.#focusPending = this.loading;
+    this.#focusPending = true;
+    if (!this.loading) void this.#load();
+  }
+  #focusHeading() {
+    this.#focusPending = false;
     this.renderRoot.querySelector<HTMLElement>(".differences")?.focus();
   }
   override connectedCallback(): void {
@@ -98,7 +102,7 @@ export class CopiedBillsList extends LitElement {
     } finally {
       this.loading = false;
       await this.updateComplete;
-      if (this.#focusPending) this.focusDifferences();
+      if (this.#focusPending) this.#focusHeading();
     }
   }
   #setError(error: { error: unknown } | null): void {
@@ -267,6 +271,7 @@ export class CopiedBillsList extends LitElement {
     ];
     return html`<h2 tabindex="-1" class="differences">${t("copied_bills.diff.title")}</h2>
       <wt-data-table
+        aria-label=${t("copied_bills.diff.title")}
         .rows=${this.differences}
         .columns=${columns}
         .rowKey=${(_: PaymentDifference, index: number) => String(index)}

@@ -273,8 +273,8 @@ function paymentComparison(
   sourceNodeId: string,
   returned: ReturnedOriginals,
   sale: ReturnRow,
+  allowedIds: ReadonlySet<ReturnRow[string]>,
 ) {
-  const matches = (table: string, row: ReturnRow) => matchesReturn(tx, table, row);
   const forSale = (rows: ReturnRow[]) =>
     rows
       .filter((row) => row.sale_id === sale.id)
@@ -295,15 +295,17 @@ function paymentComparison(
   };
   const records = forSale(returned.records);
   const originalsMatch =
-    matches("sales", sale) &&
+    matchesReturn(tx, "sales", sale) &&
     records.length > 0 &&
-    records.every((row) => matches("verifactu_records", row));
-  const eligible =
+    records.every((row) => allowedIds.has(row.id));
+  const senderSale =
     originalsMatch &&
     sale.node_id === sourceNodeId &&
     records.every((row) => row.node_id === sourceNodeId) &&
     !forSale(returned.captures).length &&
-    !returned.orders.some((row) => row.id === sale.working_order_id) &&
+    !returned.orders.some((row) => row.id === sale.working_order_id);
+  const eligible =
+    senderSale &&
     incoming.refunds.every((row) => row.state === "completed") &&
     own.refunds.every(
       (row) =>
@@ -316,7 +318,7 @@ function paymentComparison(
               other.node_id === row.node_id,
           )),
     );
-  return { incoming, own, records, eligible };
+  return { incoming, own, senderSale, eligible };
 }
 
 async function restoreStaff(
@@ -451,57 +453,10 @@ export async function receiveReturnedOriginals(
   const resolvedRefunds = new Set<ReturnRow>();
   // For another box's batch, a sale or payment row that differs from the receiver's leaves the
   // receiver's in place without making the batch incomplete; only its records decide that.
-  let inserted = false;
-  let nextRecord = 0;
-  // Preserve chain order while settling each sale before its later corrections.
-  async function storeRecords(final = false) {
-    while (nextRecord < allowed.length) {
-      const record = allowed[nextRecord]!;
-      if (!final && record.sale_id !== null && !held(tx, "sales", record.sale_id)) break;
-      nextRecord++;
-      if (held(tx, "verifactu_records", record.id)) continue;
-      await insertRow(tx, "verifactu_records", record);
-      inserted = true;
-      const delivery = returned.deliveries.find((row) => row.registro_id === record.id);
-      await insertRow(
-        tx,
-        "verifactu_submissions",
-        delivery ?? {
-          registro_id: record.id!,
-          estado: "pendiente",
-          proximo_intento_en: now.toISOString(),
-        },
-      );
-      if (delivery?.estado === "rechazado")
-        await openFilingCase(tx, {
-          registroId: String(record.id),
-          cause: "fiscal.registro_rechazado",
-          evidence: {
-            codigo: delivery.codigo_error === null ? null : Number(delivery.codigo_error),
-            mensaje: delivery.mensaje_error as string | null,
-            csv: delivery.csv as string | null,
-          },
-          now,
-        });
-      if (delivery?.estado === "aceptado_con_errores")
-        await openAcceptedWithErrorsCase(tx, {
-          registroId: String(record.id),
-          codigo: delivery.codigo_error === null ? null : Number(delivery.codigo_error),
-          mensaje: delivery.mensaje_error as string | null,
-          csv: delivery.csv as string | null,
-          now,
-        });
-      if (delivery?.estado === "retenido")
-        await openFilingCase(tx, {
-          registroId: String(record.id),
-          cause: "fiscal.anulacion_retenida",
-          evidence: { codigo: null, mensaje: null, csv: null },
-          now,
-        });
-    }
-  }
   let saleRowsDiffer = false;
-  for (const sale of salesInFilingOrder(returned.sales, allowed)) {
+  const ordered = salesInFilingOrder(returned.sales, allowed);
+  const retried = new Set<ReturnRow>();
+  for (const sale of ordered) {
     if (!held(tx, "sales", sale.id)) {
       const createdAt = now.toISOString();
       await restoreStaff(tx, returned.staff, sale.operator_id, createdAt);
@@ -530,8 +485,8 @@ export async function receiveReturnedOriginals(
           .values({ saleId: String(sale.id), workingOrderId: String(billId) });
     }
     const recordDifference = owner.own?.recordDifference;
-    if (recordDifference) await storeRecords();
-    const comparison = recordDifference && paymentComparison(tx, sourceNodeId, returned, sale);
+    const comparison =
+      recordDifference && paymentComparison(tx, sourceNodeId, returned, sale, allowedIds);
     const disputedRefunds: [ReturnRow, ReturnRow][] = [];
     const applyRefunds = async (paymentTx: Transaction, rows: ReturnRow[]) => {
       for (const refund of rows) {
@@ -539,7 +494,12 @@ export async function receiveReturnedOriginals(
         const conflict =
           existing ??
           comparison?.own.refunds.find((row) => row.submission_id === refund.submission_id);
-        if (comparison?.eligible && conflict && conflict.sale_id === sale.id) {
+        if (
+          comparison?.senderSale &&
+          conflict &&
+          conflict.sale_id === sale.id &&
+          (comparison.eligible || (!existing && repeatedCash(paymentTx, refund)))
+        ) {
           const bothDrawers =
             !existing &&
             refund.drawer_opened_at &&
@@ -555,7 +515,7 @@ export async function receiveReturnedOriginals(
       }
     };
     const reportRefunds = async () => {
-      if (recordDifference && comparison?.eligible)
+      if (recordDifference)
         for (const [refund, local] of disputedRefunds) {
           resolvedRefunds.add(refund);
           await recordDifference({
@@ -579,12 +539,18 @@ export async function receiveReturnedOriginals(
         incoming.refunds.filter((row) => shared.has(row.tender_id)),
       );
       const separate = (rows: ReturnRow[]) => rows.filter((row) => !shared.has(row.id));
-      await recordDifference({
-        saleId: String(sale.id),
-        differenceKey: "payment",
-        oldBox: paymentFigures({ tenders: separate(incoming.tenders), refunds: disputed }),
-        newBox: paymentFigures({ tenders: separate(own.tenders), refunds: [] }),
+      const oldBox = paymentFigures({ tenders: separate(incoming.tenders), refunds: disputed });
+      const newBox = paymentFigures({
+        tenders: separate(own.tenders),
+        refunds: own.refunds.filter((row) => !shared.has(row.tender_id)),
       });
+      if (oldBox.length || newBox.length)
+        await recordDifference({
+          saleId: String(sale.id),
+          differenceKey: "payment",
+          oldBox,
+          newBox,
+        });
       rejectedGroups.add(String(sale.id));
     };
     if (
@@ -659,6 +625,18 @@ export async function receiveReturnedOriginals(
         );
       });
     } catch (error) {
+      if (recordDifference && comparison?.eligible && triggerRaised(error, COVERAGE_REFUSAL)) {
+        // A credit may follow the sale in filing order but precede payment.
+        if (!retried.has(sale)) {
+          retried.add(sale);
+          ordered.push(sale);
+          continue;
+        }
+        if (!comparison.own.tenders.length && !comparison.own.settlements.length) {
+          saleRowsDiffer = true;
+          continue;
+        }
+      }
       if (
         !refusalOn(error, UNIQUE_VIOLATION, { table: "tenders", columns: ["bill_payment_id"] }) &&
         !refusalOn(error, UNIQUE_VIOLATION, {
@@ -686,7 +664,48 @@ export async function receiveReturnedOriginals(
     }
     await reportRefunds();
   }
-  await storeRecords(true);
+  let inserted = false;
+  for (const record of allowed) {
+    if (held(tx, "verifactu_records", record.id)) continue;
+    await insertRow(tx, "verifactu_records", record);
+    inserted = true;
+    const delivery = returned.deliveries.find((row) => row.registro_id === record.id);
+    await insertRow(
+      tx,
+      "verifactu_submissions",
+      delivery ?? {
+        registro_id: record.id!,
+        estado: "pendiente",
+        proximo_intento_en: now.toISOString(),
+      },
+    );
+    if (delivery?.estado === "rechazado")
+      await openFilingCase(tx, {
+        registroId: String(record.id),
+        cause: "fiscal.registro_rechazado",
+        evidence: {
+          codigo: delivery.codigo_error === null ? null : Number(delivery.codigo_error),
+          mensaje: delivery.mensaje_error as string | null,
+          csv: delivery.csv as string | null,
+        },
+        now,
+      });
+    if (delivery?.estado === "aceptado_con_errores")
+      await openAcceptedWithErrorsCase(tx, {
+        registroId: String(record.id),
+        codigo: delivery.codigo_error === null ? null : Number(delivery.codigo_error),
+        mensaje: delivery.mensaje_error as string | null,
+        csv: delivery.csv as string | null,
+        now,
+      });
+    if (delivery?.estado === "retenido")
+      await openFilingCase(tx, {
+        registroId: String(record.id),
+        cause: "fiscal.anulacion_retenida",
+        evidence: { codigo: null, mensaje: null, csv: null },
+        now,
+      });
+  }
   for (const row of returned.voids) {
     if (!needed.has(row.sale_id)) continue;
     const own = held(tx, "sale_voids", row.id);

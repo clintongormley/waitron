@@ -452,6 +452,7 @@ it("shows both payment figures without copied bills, keeping Invoice pinned", as
   );
   const comparison = el.shadowRoot!.querySelectorAll("wt-data-table")[1];
   expect(comparison).toBeDefined();
+  expect(comparison!.getAttribute("aria-label")).toBe("Payment differences");
   await comparison!.updateComplete;
   expect(comparison!.columns[0]?.pinned).toBe("start");
   const cells = [...comparison!.shadowRoot!.querySelectorAll("tbody td, tbody th")].map((cell) =>

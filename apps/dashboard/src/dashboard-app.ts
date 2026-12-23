@@ -2784,6 +2784,8 @@ export class DashboardApp extends LitElement {
     const { screen, orderId: order } = event.detail;
     if (screen === "orders" && order && this.#permittedScreen(screen) === screen)
       void this.#url.write({ dashboard: screen, order }, false, this.#departingViewQuery(screen));
+    else if (screen === "handover-intervals" && this.screen === screen)
+      void this.#focusDifferences();
     else if (screen === "handover-intervals")
       this.#selectScreen(screen, () => void this.#focusDifferences());
     else this.#selectScreen(screen);

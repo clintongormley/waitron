@@ -342,7 +342,7 @@ planning it; no matching rule has been agreed. This is the remaining replication
 by the watcher on 14 November at 00:48. Acknowledgement, responsibility and resolution stay
 unplanned.
 
-Payment-clash acceptance is an internal API without a screen. Sale lines, reprints and real-box
+Sale lines, reprints and real-box
 qualification remain open. A1342’s marker is now stored and returned invoices are listed. Reports show a general notice, without identifying affected invoices or periods; duplicates are not identified.
 
 Normal return preserves original identities and chains and uses the main box’s outbox.

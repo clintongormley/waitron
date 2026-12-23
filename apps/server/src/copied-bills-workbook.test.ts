@@ -1,3 +1,5 @@
+import { unzipSync } from "fflate";
+import { sheetNamed } from "./testing/xlsx-rows.js";
 import { expect, it } from "vitest";
 import { decimal } from "@waitron/shared";
 import type { CopiedBillRow } from "./copied-bills-report.js";
@@ -206,4 +208,34 @@ it("times are in the venue's time zone", async () => {
     await sheet([{ ...cases[2]!, openedAt: "2026-11-30T20:03:00Z" }], "en", "Europe/Madrid"),
   );
   expect([rows[1]![0], rows[1]![7]]).toEqual(["2026-11-30 21:03", "2026-11-30 22:15"]);
+});
+
+it("aligns both refund outcomes under the right box when a payment takes extra columns", async () => {
+  const payment = {
+    method: "card",
+    amount: 1234,
+    tip: 0,
+    outcome: null,
+    at: "2026-07-20T17:21:02.000Z",
+  };
+  const refund = { ...payment, amount: 500, outcome: "completed" as const };
+  const difference = {
+    invoice: "A/1",
+    sourceName: "Office",
+    destinationName: "Bar",
+    oldBox: [refund],
+    newBox: [{ ...refund, outcome: "failed" as const }],
+  };
+  const bytes = await renderCopiedBillsWorkbook([], "en", "Europe/Madrid", [
+    difference,
+    { ...difference, invoice: "A/2", oldBox: [payment, refund] },
+  ]);
+  const xml = sheetNamed(unzipSync(bytes), "Payment differences")!;
+  const [heading, first, second] = worksheetRows(xml);
+  const start = heading!.indexOf("New box");
+  expect(first![5]).toBe("Refund completed");
+  expect(first![start]).toBe("Bar");
+  expect(second![start]).toBe("Bar");
+  expect(first![start + 4]).toBe("Refund failed");
+  expect(xml).toContain("<v>5.00</v>");
 });

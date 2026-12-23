@@ -10,11 +10,12 @@ afterEach(() => {
   cleanupWidgets();
   setLocale(locale);
 });
-it.each([true, false, "bell"] as const)(
+it.each([true, false, "bell", "already open"] as const)(
   "gates navigation and the direct address by report.view (%s)",
   async (allowed) => {
     history.replaceState(null, "", allowed === "bell" ? "/overview" : "/handover-intervals");
     const list = vi.fn().mockResolvedValue({ intervals: [], timeZone: "Europe/Madrid" });
+    let available = allowed !== "already open";
     const api = {
       liveData: new LiveData(),
       getMe: async () => ({
@@ -34,15 +35,15 @@ it.each([true, false, "bell"] as const)(
       getVenueTheme: async () => ({ hash: "waitron", css: "", logo: null }),
       getLegalAbout: async () => ({ release: null, build: "test" }),
       getContentLanguages: async () => ({ defaultLanguage: "en", languages: ["en"] }),
-      listAlerts: async () => ({ visible: allowed === "bell", alerts: [] }),
+      listAlerts: async () => ({ visible: typeof allowed === "string", alerts: [] }),
       getDiskStop: async () => ({ stopped: false, deleted: null }),
       getSalesOverview: () => new Promise(() => {}),
       listHandoverIntervals: list,
       listCopiedBills: async () => ({
         rows: [],
-        differences: [
-          { invoice: "A/1", sourceName: "Old", destinationName: "New", oldBox: [], newBox: [] },
-        ],
+        differences: !available
+          ? []
+          : [{ invoice: "A/1", sourceName: "Old", destinationName: "New", oldBox: [], newBox: [] }],
         timeZone: "Europe/Madrid",
       }),
       listReturnedInvoices: async () => ({
@@ -55,7 +56,18 @@ it.each([true, false, "bell"] as const)(
     } as unknown as DashboardApi;
     const { el } = await mountWidget<DashboardApp>("dashboard-app", { api });
     await vi.waitFor(() => expect(el.shadowRoot?.querySelector(".shell")).not.toBeNull());
-    if (allowed === "bell") {
+    if (typeof allowed === "string") {
+      if (!available) {
+        await vi.waitFor(() =>
+          expect(
+            el
+              .shadowRoot!.querySelector("dashboard-handover-intervals-screen")
+              ?.shadowRoot?.querySelector("dashboard-copied-bills-list")
+              ?.shadowRoot?.querySelector("wt-data-table")?.loading,
+          ).toBe(false),
+        );
+        available = true;
+      }
       const bell = await vi.waitFor(() => {
         const b = el.shadowRoot!.querySelector("dashboard-alerts-bell");
         expect(b).toBeTruthy();

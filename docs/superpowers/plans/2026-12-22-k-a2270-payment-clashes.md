@@ -111,3 +111,11 @@ files:
 - docs/backlog.md
 - docs/backlog/replication-cloud.md
 - docs/superpowers/plans/2026-12-22-k-a2270-payment-clashes.md
+
+## Review decisions, 23 December
+
+The watcher cleared a simpler first-send check at 01:38 in Lane K’s questions. Compare the sale’s record IDs with the IDs that passed the collision checks. Write the records in filing order in the same transaction. This covers a sale, a second sale and a correction of the first sale in one batch.
+
+Two settlements with no payment on either side finish silently. A local failed refund unrelated to the incoming refund still prevents automatic settlement, as does a return to a third box with no matching emergency switch.
+
+At 01:49 the watcher cleared one retry after storing the batch’s sales if the payments didn’t cover the sale. A credit can precede payment. If coverage still fails with no payment or settlement here, the return stays incomplete. Report a repeated cash refund with two drawer requests even alongside an unrelated failed or pending refund.
