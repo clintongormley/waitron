@@ -47,8 +47,8 @@ export interface DatedInvoice {
  */
 export type OneLine = "service" | "takeaway";
 
-/** A breakdown for whole removals only. A replacement would count the change in the
- * retained advance as part of the reduction on the dishes. */
+/** A breakdown for whole removals only. Deducting an advance again would count its
+ * change as part of the reduction on the dishes. */
 export interface BacksOut {
   reduction: string;
   advances: { invoiceNumber: string; amount: string }[];

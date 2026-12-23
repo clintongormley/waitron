@@ -28,11 +28,14 @@ Owner, 17 Dec 09:45, “Advance first (Recommended)” (desk/done/20261216-1855-
 
 Watcher, F questions.md, 23 Dec 08:42. The receipt reader and second refund test belong in #6918 so the server can settle and file both corrections on another reopening.
 
+Watcher, F questions.md, 23 Dec 09:18. Omit the whole bracketed explanation when a correction still deducts part of an advance, even if it removes another advance in full. Check both together in the invoice typing suite.
+
 Land-check:
 product: 15-65
 tests: 45-95
 files:
 - apps/server/src/receipt-adjustments.ts
 - packages/orders-sales/src/invoice-typing.ts
+- packages/orders-sales/src/invoice-typing.backs-out.test.ts
 - apps/server/src/reopened-bill-money.test.ts
 - docs/superpowers/plans/2026-12-23-f-advance-reprint.md

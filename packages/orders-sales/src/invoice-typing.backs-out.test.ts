@@ -116,11 +116,11 @@ async function venue(tx: Transaction) {
     target: Awaited<ReturnType<typeof ticket>>,
     off: number,
     backOut: boolean,
-    replacement?: { advance: Sale; amount: number },
+    retained?: { advance: Sale; amount: number },
   ): Promise<Sale> => {
     const reversed = backOut ? target.deductions : [];
     const back = reversed.reduce((sum, row) => sum - row.lineGross!, 0);
-    const restated = target.sale.total - off + back - (replacement?.amount ?? 0);
+    const restated = target.sale.total - off + back - (retained?.amount ?? 0);
     const sale = await insert({
       total: restated - target.sale.total,
       seriesId: corrective!.id,
@@ -140,12 +140,12 @@ async function venue(tx: Transaction) {
           correctsLineId: row.id,
         }),
       ),
-      ...(replacement
+      ...(retained
         ? [
-            line(sale.id, reversed.length + 2, -replacement.amount, {
+            line(sale.id, reversed.length + 2, -retained.amount, {
               name: "Payment on account",
               advanceRole: "deduction" as const,
-              deductsSaleId: replacement.advance.id,
+              deductsSaleId: retained.advance.id,
             }),
           ]
         : []),
