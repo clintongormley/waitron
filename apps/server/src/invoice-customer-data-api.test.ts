@@ -125,9 +125,21 @@ beforeEach(() => {
   logger.mockClear();
 });
 
+const lookup = (
+  value: unknown,
+  cookie = fixture.venue.adminDashboard,
+  query = "",
+  mirror = false,
+) =>
+  mounted({ onMirror: () => mirror }).request(SEARCH + query, {
+    method: "POST",
+    headers: { cookie, "content-type": "application/json" },
+    body: JSON.stringify(value),
+  });
+
 describe("the invoice customer search", () => {
   it("finds an administrator Jordi's three invoices however the number is typed", async () => {
-    const response = await ask(withTaxId(SEARCH, "es 12345678z"), fixture.venue.adminDashboard);
+    const response = await lookup("es 12345678z");
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("no-store");
     const issued = (
@@ -137,38 +149,42 @@ describe("the invoice customer search", () => {
     ).reduce<Record<string, string>>((all, row) => ({ ...all, [row.id]: row.issued_at }), {});
     const { j1, j2, j3 } = fixture.sales;
     expect(await response.json()).toEqual({
-      taxId: "12345678Z",
-      invoices: [
+      customers: [
         {
-          invoice: "FF/1",
-          saleId: j1,
-          issueDay: "2026-01-15",
-          issuedAt: issued[j1],
-          name: "Jordi Puig",
-          total: "48.35",
-        },
-        {
-          invoice: "FF/3",
-          saleId: j2,
-          issueDay: "2026-01-16",
-          issuedAt: issued[j2],
-          name: "Jordi Puig Electrician",
-          total: "112.40",
-        },
-        {
-          invoice: "FF/6",
-          saleId: j3,
-          issueDay: "2026-01-16",
-          issuedAt: issued[j3],
-          name: "Jordi Puig Electrician",
-          total: "23.95",
+          taxId: "12345678Z",
+          invoices: [
+            {
+              invoice: "FF/6",
+              saleId: j3,
+              issueDay: "2026-01-16",
+              issuedAt: issued[j3],
+              name: "Jordi Puig Electrician",
+              total: "23.95",
+            },
+            {
+              invoice: "FF/3",
+              saleId: j2,
+              issueDay: "2026-01-16",
+              issuedAt: issued[j2],
+              name: "Jordi Puig Electrician",
+              total: "112.40",
+            },
+            {
+              invoice: "FF/1",
+              saleId: j1,
+              issueDay: "2026-01-15",
+              issuedAt: issued[j1],
+              name: "Jordi Puig",
+              total: "48.35",
+            },
+          ],
         },
       ],
     });
   });
 
   it("finds the company that shares Jordi's surname alone", async () => {
-    const response = await ask(withTaxId(SEARCH, "B76543214"), fixture.venue.adminDashboard);
+    const response = await lookup("B76543214");
     expect(response.status).toBe(200);
     const [issued] = await suite.db.withWriteLock(async () =>
       suite.db.all<{ issued_at: string }>(
@@ -176,15 +192,19 @@ describe("the invoice customer search", () => {
       ),
     );
     expect(await response.json()).toEqual({
-      taxId: "B76543214",
-      invoices: [
+      customers: [
         {
-          invoice: "FF/2",
-          saleId: fixture.sales.p1,
-          issueDay: "2026-01-16",
-          issuedAt: issued!.issued_at,
-          name: "Puig Electrical Ltd",
-          total: "310.07",
+          taxId: "B76543214",
+          invoices: [
+            {
+              invoice: "FF/2",
+              saleId: fixture.sales.p1,
+              issueDay: "2026-01-16",
+              issuedAt: issued!.issued_at,
+              name: "Puig Electrical Ltd",
+              total: "310.07",
+            },
+          ],
         },
       ],
     });
@@ -192,25 +212,27 @@ describe("the invoice customer search", () => {
 
   it("downloads the invoices its search listed when sent the same text", async () => {
     for (const typed of ["es 12345678z", "ES12345678Z", "12.345.678-Z", "es b76543214"]) {
-      const found = (await (
-        await ask(withTaxId(SEARCH, typed), fixture.venue.adminDashboard)
-      ).json()) as { invoices: { invoice: string }[] };
+      const {
+        customers: [found],
+      } = (await (await lookup(typed)).json()) as {
+        customers: [{ invoices: { invoice: string }[] }];
+      };
       expect(found.invoices.length).toBeGreaterThan(0);
       const download = await ask(withTaxId(DOWNLOAD, typed), fixture.venue.adminDashboard);
       expect(download.status).toBe(200);
       const files = unzipSync(new Uint8Array(await download.arrayBuffer()));
       const exported = JSON.parse(strFromU8(files["invoices.json"]!)) as typeof found;
       expect(exported.invoices.map((row) => row.invoice)).toEqual(
-        found.invoices.map((row) => row.invoice),
+        found.invoices.map((row) => row.invoice).reverse(),
       );
     }
   });
 
   it("answers an unknown number with no invoices", async () => {
     expect(getCountryPack("ES")!.taxIdentifier!.validate(UNKNOWN_VALID).valid).toBe(true);
-    const response = await ask(withTaxId(SEARCH, UNKNOWN_VALID), fixture.venue.adminDashboard);
+    const response = await lookup(UNKNOWN_VALID);
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ taxId: "Y1234567X", invoices: [] });
+    expect(await response.json()).toEqual({ customers: [] });
   });
 });
 
@@ -478,20 +500,9 @@ describe("foreign identity query", () => {
 
 it("accepts one address after permission without echoing it", async () => {
   const email = "guest@example.org";
-  const post = (
-    value: unknown,
-    cookie = fixture.venue.adminDashboard,
-    query = "",
-    mirror = false,
-  ) =>
-    mounted({ onMirror: () => mirror }).request(SEARCH + query, {
-      method: "POST",
-      headers: { cookie, "content-type": "application/json" },
-      body: JSON.stringify(value),
-    });
-  await refused(await post("", "", "", true), 403, { code: "node.read_only", params: {} });
-  await refused(await post("", ""), 401, sessionRequired);
-  await refused(await post([email], fixture.people.managerDashboard), 403, notPermitted);
+  await refused(await lookup("", "", "", true), 403, { code: "node.read_only", params: {} });
+  await refused(await lookup("", ""), 401, sessionRequired);
+  await refused(await lookup([email], fixture.people.managerDashboard), 403, notPermitted);
   for (const value of [
     " ",
     "guest@",
@@ -500,17 +511,17 @@ it("accepts one address after permission without echoing it", async () => {
     { email },
     " ".repeat(4096) + email,
   ]) {
-    await refused(await post(value), 400, {
+    await refused(await lookup(value), 400, {
       code: "management.request_invalid",
       params: { field: "email" },
     });
   }
-  await refused(await post(email, undefined, "?extra=1"), 400, {
+  await refused(await lookup(email, undefined, "?extra=1"), 400, {
     code: "management.request_invalid",
     params: { field: "query" },
   });
-  expect((await post(" Gü est @ex ample.org ")).status).toBe(200);
-  const response = await post(" " + email + " ");
+  expect((await lookup(" Gü est @ex ample.org ")).status).toBe(200);
+  const response = await lookup(" " + email + " ");
   expect(response.status).toBe(200);
   expect(response.headers.get("cache-control")).toBe("no-store");
   expect(await response.json()).toEqual({ payments: [] });
