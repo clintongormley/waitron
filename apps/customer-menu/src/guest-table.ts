@@ -69,7 +69,7 @@ export function followTable(
     selection?: string,
     what?: string,
   ): Promise<void> {
-    if (sending && !sending.aborted) {
+    if (sending && !sending.aborted && (selection || what || pending)) {
       if (selection) pending = selection;
       return;
     }
@@ -106,8 +106,8 @@ export function followTable(
         });
         if (!response.ok && response.status !== 410 && response.status !== 401) throw new Error();
         const result = response.ok ? ((await response.json()) as { table: GuestTable }) : undefined;
-        if (signal.aborted || ended || turn <= applied) return;
-        applied = turn;
+        if (signal.aborted || ended) return;
+        applied = issued;
         ended = !result;
         display(result?.table, false);
         return;
@@ -125,11 +125,21 @@ export function followTable(
       applied = turn;
       if (table?.bill) sessionStorage.setItem(key, pass + ":" + table.bill.billId);
       else if (response.status !== 410) sessionStorage.removeItem(key);
+      if (table && current?.sending && sending && !sending.aborted) table.sending = current.sending;
+      if (
+        table &&
+        current?.callFailed &&
+        table.call === current.call &&
+        table.billRequested === current.billRequested
+      )
+        table.callFailed = true;
       display(table, !!pending);
       pending = undefined;
     } catch {
-      if (what && current && !signal.aborted && turn === issued)
+      if (what && current && !signal.aborted && !ended) {
+        applied = issued;
         display({ ...current, sending: undefined, callFailed: true }, false);
+      }
     } finally {
       if (what && sending === signal) {
         sending = undefined;
