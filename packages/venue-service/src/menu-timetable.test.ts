@@ -1,3 +1,4 @@
+import { clearServiceDeleteSettings } from "./service-delete-settings.js";
 import { readCollectionSettings } from "./collection-settings.js";
 import { saveCollectionSettings } from "./collection-management.js";
 import { VENUE_SERVICE } from "./service.js";
@@ -1941,6 +1942,86 @@ describe("the offers a zone lists at an instant", () => {
           result.endedMenus.find((entry) => entry.menuId === v.menus.Drinks)?.sourceMenuIds,
         ).toEqual(ids);
       }
+    });
+  });
+
+  it("keeps menu choices across service switches and drops only moved or deleted zones", async () => {
+    const v = await timed();
+    await scoped(async (tx) => {
+      const zoneMenus = [v.bar, v.terrace].map((zoneId) => ({ zoneId, menuId: v.menus.Coffee }));
+      await updateMenuPeriod(tx, v.periods.noon, { zoneMenus });
+      const choices = async () =>
+        (await tx.select().from(menuPeriods).where(eq(menuPeriods.id, v.periods.noon)))[0]!
+          .zoneMenus;
+      for (const orderStart of ["counter", "table"] as const) {
+        await configureZone(tx, { zoneId: v.bar, departmentId: v.restaurant, orderStart });
+        expect(await choices()).toEqual(zoneMenus);
+      }
+      await configureZone(tx, { zoneId: v.bar, departmentId: v.deli });
+      expect.soft(await choices()).toEqual([zoneMenus[1]]);
+      await clearServiceDeleteSettings(tx, [v.terrace], null);
+      expect(await choices()).toEqual([]);
+    });
+  });
+
+  it("does not offer a zone main as a replacement staff menu", async () => {
+    const v = await venue({ unpublished: ["Breakfast"] });
+    const { Lunch, Coffee, Dinner } = v.menus;
+    await scoped(async (tx) => {
+      const tea = await createProduct(tx, {
+        name: "Tea",
+        categoryId: null,
+        unitId: null,
+        unitPrice: "2.00",
+      });
+      for (const menuId of [Lunch, Coffee, Dinner]) {
+        await addProductToMenu(tx, { menuId, productId: tea.id });
+        await publish(tx, menuId);
+      }
+      await updateMenuPeriod(tx, v.periods!.mornings, {
+        staffMenuIds: [Lunch],
+        zoneMenus: [{ zoneId: v.bar, menuId: Coffee }],
+      });
+      const impact = (await readMenuDeletePeriods(tx, Lunch)).find(
+        (p) => p.id === v.periods!.mornings,
+      );
+      expect(impact).toMatchObject({ replacement: "staff", choices: [{ id: Dinner }] });
+    });
+  });
+
+  it("can replace the department default with a zone's menu without storing a duplicate", async () => {
+    const v = await timed();
+    await scoped(async (tx) => {
+      const menuId = v.menus.Coffee;
+      await updateMenuPeriod(tx, v.periods.noon, { zoneMenus: [{ zoneId: v.bar, menuId }] });
+      await replaceDeletedPeriodMenus(tx, v.menus.Lunch, { [v.periods.noon]: menuId });
+      const [stored] = await tx
+        .select()
+        .from(menuPeriods)
+        .where(eq(menuPeriods.id, v.periods.noon));
+      expect(stored).toMatchObject({ menuId, zoneMenus: [] });
+    });
+  });
+
+  it("names zones losing a deleted menu and restores only their department default", async () => {
+    const v = await timed();
+    await scoped(async (tx) => {
+      const menuId = v.menus.Coffee;
+      const kept = { zoneId: v.bar, menuId: v.menus.Dinner };
+      await updateMenuPeriod(tx, v.periods.noon, {
+        zoneMenus: [{ zoneId: v.terrace, menuId }, kept],
+      });
+      expect(await readMenuDeletePeriods(tx, menuId)).toContainEqual(
+        expect.objectContaining({
+          id: v.periods.noon,
+          zones: [{ id: v.terrace, name: expect.stringMatching(/^Terrace/) }],
+          replacement: null,
+        }),
+      );
+      await replaceDeletedPeriodMenus(tx, menuId, {});
+      const at = madrid(MONDAY, "13:00");
+      expect(await VENUE_SERVICE.resolveZoneMainMenu(tx, v.terrace, at)).toBe(v.menus.Lunch);
+      expect(await VENUE_SERVICE.resolveZoneMainMenu(tx, v.bar, at)).toBe(kept.menuId);
     });
   });
 

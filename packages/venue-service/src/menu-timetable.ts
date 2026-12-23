@@ -10,6 +10,7 @@ import { and, asc, desc, eq, inArray, ne } from "drizzle-orm";
 import {
   menus,
   floorPlanSets,
+  floorZones,
   departments,
   kitchenStations,
   menuPeriods,
@@ -667,9 +668,22 @@ async function menuDeleteChanges(tx: Transaction, menuId: string) {
     (period) =>
       period.menuId === menuId ||
       period.staffMenuIds.includes(menuId) ||
+      period.zoneMenus.some((choice) => choice.menuId === menuId) ||
       period.onlineMenu?.menuId === menuId,
   );
   if (periods.length === 0) return [];
+  const affected = periods.flatMap((p) => p.zoneMenus.filter((choice) => choice.menuId === menuId));
+  const zones = affected.length
+    ? await tx
+        .select({ id: floorZones.id, name: floorZones.name })
+        .from(floorZones)
+        .where(
+          inArray(
+            floorZones.id,
+            affected.map((choice) => choice.zoneId),
+          ),
+        )
+    : [];
   const collection = (await readCollectionSettings(tx)).doc.enabled;
   const departmentNames = new Map((await readActiveDepartments(tx)).map((d) => [d.id, d.name]));
   const fullMenus = await tx
@@ -701,7 +715,11 @@ async function menuDeleteChanges(tx: Transaction, menuId: string) {
     let replacement: MenuDeletePeriod["replacement"] = online ? "online" : null;
     if (starting) replacement = online ? "starting_online" : "starting";
     else if (losesLastChoice) replacement = online ? "staff_online" : "staff";
+    const losing = zones.filter((zone) =>
+      period.zoneMenus.some((choice) => choice.zoneId === zone.id && choice.menuId === menuId),
+    );
     const impact: MenuDeletePeriod = {
+      ...(losing.length ? { zones: losing } : {}),
       id: period.id,
       name: period.name,
       departmentName: departmentNames.get(period.departmentId)!,
@@ -709,7 +727,14 @@ async function menuDeleteChanges(tx: Transaction, menuId: string) {
       replacement,
       removesStaffMenu: period.staffMenuIds.includes(menuId) && !losesLastChoice,
       requiresSellable,
-      choices: fullMenus.filter(({ id }) => id !== menuId && (!requiresSellable || sellable(id))),
+      choices: fullMenus.filter(
+        ({ id }) =>
+          id !== menuId &&
+          (!requiresSellable || sellable(id)) &&
+          (starting ||
+            !losesLastChoice ||
+            !period.zoneMenus.some((choice) => choice.menuId === id)),
+      ),
     };
     return { period, staffMenuIds, impact };
   });
@@ -738,6 +763,9 @@ export async function replaceDeletedPeriodMenus(
     await updateMenuPeriod(tx, period.id, {
       onlineMenu: period.onlineMenu?.menuId === menuId ? { menuId: selected! } : undefined,
       menuId: impact.starting ? selected : period.menuId,
+      zoneMenus: period.zoneMenus.filter(
+        (choice) => choice.menuId !== menuId && (!impact.starting || choice.menuId !== selected),
+      ),
       staffMenuIds: impact.starting
         ? staffMenuIds.filter((id) => id !== selected)
         : selected === undefined || impact.replacement === "online"

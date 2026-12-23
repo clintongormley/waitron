@@ -280,6 +280,17 @@ export async function readServiceDeleteSettings(
   return (await settings(tx, zoneIds, departmentId)).removes;
 }
 
+export async function clearZoneMenus(tx: Transaction, zoneIds: readonly string[]): Promise<void> {
+  const periods = await tx
+    .select({ id: menuPeriods.id, zoneMenus: menuPeriods.zoneMenus })
+    .from(menuPeriods);
+  for (const period of periods) {
+    const zoneMenus = period.zoneMenus.filter(({ zoneId }) => !zoneIds.includes(zoneId));
+    if (zoneMenus.length !== period.zoneMenus.length)
+      await tx.update(menuPeriods).set({ zoneMenus }).where(eq(menuPeriods.id, period.id));
+  }
+}
+
 export async function clearServiceDeleteSettings(
   tx: Transaction,
   zoneIds: readonly string[],
@@ -314,6 +325,7 @@ export async function clearServiceDeleteSettings(
     .update(deviceProfiles)
     .set({ orderDepartmentId: null, orderStartingZoneId: null, orderZoneIds: null })
     .where(inArray(deviceProfiles.id, selected.obsoleteIds));
+  if (selected.departmentId === null) await clearZoneMenus(tx, selected.zoneIds);
   await removeIdsFromJson(tx, deviceProfiles.orderZoneIds, selected.zoneIds);
   await removeIdsFromJson(tx, deviceApprovedProfiles.zoneIds, selected.zoneIds);
   await tx

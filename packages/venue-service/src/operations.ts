@@ -1,3 +1,4 @@
+import { clearZoneMenus } from "./service-delete-settings.js";
 import { offeredKey } from "@waitron/menu/src/placement-offer.js";
 import { createHash } from "node:crypto";
 import { effectiveOrderStart, type OrderStart } from "./zone-order-start.js";
@@ -388,6 +389,7 @@ export async function configureZone(
     });
     if (blocked !== undefined)
       throw new AppError("zone.profile_in_use", { zoneId: zone.id, profileId: blocked.id });
+    await clearZoneMenus(tx, [zone.id]);
   }
   await tx
     .update(floorZones)
