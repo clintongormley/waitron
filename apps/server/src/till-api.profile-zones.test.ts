@@ -2164,18 +2164,18 @@ describe("a Restaurant profile in its own zones", () => {
     const dueAt = new Date().toISOString();
     const party = eq(parties.id, f.restParty);
     await suite.db.update(parties).set({ satDownAt: dueAt, allergyJobAt: dueAt }).where(party);
-    const answer = (kind: string, partyId = f.restParty) =>
-      send(restaurant, "POST", `/api/tables/${f.restTable}/guest-job/answer`, {
+    const answer = (kind: string, tableId = f.restTable) =>
+      send(restaurant, "POST", `/api/tables/${tableId}/guest-job/answer`, {
         kind,
         dueAt,
-        partyId,
+        partyId: f.restParty,
       });
     const read = () =>
       suite.db
         .select({ sat: parties.satDownAt, allergy: parties.allergyJobAt })
         .from(parties)
         .where(party);
-    expect((await answer("sat_down", f.deliParty)).status).toBe(204);
+    expect((await answer("sat_down", f.restFreeTable)).status).toBe(204);
     expect(await read()).toEqual([{ sat: dueAt, allergy: dueAt }]);
     expect((await answer("sat_down")).status).toBe(204);
     expect(await read()).toEqual([{ sat: null, allergy: dueAt }]);
