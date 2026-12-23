@@ -505,8 +505,11 @@ async function without(name: string, change: () => PromiseLike<unknown>) {
   const { db } = corrected.venue;
   const [guard] = db.all<{ sql: string }>(sql`select sql from sqlite_master where name = ${name}`);
   db.run(sql.raw(`drop trigger ${name}`));
-  await change();
-  db.run(sql.raw(guard!.sql));
+  try {
+    await change();
+  } finally {
+    db.run(sql.raw(guard!.sql));
+  }
 }
 
 describe("lines that do not stand for the filed correction", () => {
@@ -542,6 +545,7 @@ describe("lines that do not stand for the filed correction", () => {
         receipt: { lines: receipt.lines.map((line) => ({ ...line, gross: "1.00" })) },
       }),
     ],
+    ["a dish still charged missing", (kept) => ({ ...kept, products: kept.products.slice(1) })],
     ["a full invoice's line altered before VAT", baseUp, "full"],
     [
       "a full invoice's line and split altered before VAT",

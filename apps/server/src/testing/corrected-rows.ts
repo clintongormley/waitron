@@ -59,9 +59,9 @@ export async function expectCorrectionsAddUp(venue: Venue, saleId: string): Prom
   return corrections.length;
 }
 
-/** What `ticket`'s rows add up to as its lines read, less any reductions, and as its paper draws
- * them in Spanish, beside the figure drawn that they must come to, as {@link expectCorrectionsAddUp}
- * describes; and the `[rate, cents]` of each taxable base a full invoice draws, null for a
+/** What `ticket`'s lines add up to, any reductions left out, and what its rows add up to as its paper
+ * draws them in Spanish, beside the figure drawn that the drawn rows must come to, as
+ * {@link expectCorrectionsAddUp} describes; and the `[rate, cents]` of each taxable base a full invoice draws, null for a
  * receipt. */
 export function paperOf(ticket: TillSaleResult): {
   rows: string;
@@ -86,10 +86,10 @@ export function paperOf(ticket: TillSaleResult): {
       : e.kind === "amount" && e.caption.startsWith("Base imponible"),
   );
   expect(against, "the paper draws the figures its rows add up to").not.toEqual([]);
-  const grossOf = (lines: readonly { gross: string }[]) =>
-    lines.reduce((sum, { gross }) => sum + decimalToCents(decimal(gross)), 0);
   return {
-    rows: centsToDecimal(grossOf(ticket.lines) - grossOf(ticket.reductions ?? [])),
+    rows: centsToDecimal(
+      ticket.lines.reduce((sum, { gross }) => sum + decimalToCents(decimal(gross)), 0),
+    ),
     drawn: sumDrawn(drawn),
     against: sumDrawn(against),
     bases:

@@ -1,8 +1,9 @@
 import { sql } from "drizzle-orm";
 import { expect, it } from "vitest";
+import { seededRandom } from "@waitron/adjustments/testing/random.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { isAppError, saleId as brandSaleId } from "@waitron/shared";
+import { decimal, isAppError, saleId as brandSaleId, subtractDecimal } from "@waitron/shared";
 import { receiptVersionOf } from "./receipt-version.js";
 import type { TillSaleResult } from "./till-sale.js";
 import {
@@ -16,8 +17,7 @@ import { inTx } from "./testing/party-venue.js";
 import { compSpecLine, discountSpecLine } from "./testing/set-menu-spec-fixture.js";
 import "./errors.js";
 
-// Random bills corrected by Pay for items, some then given money back and corrected again. Chosen
-// so that together they take every step below.
+// Random bills corrected by Pay for items, some then given money back and corrected again.
 const SEEDS = [4, 5, 7, 11, 14, 19, 21, 23, 26, 40, 41, 42, 43, 60, 62, 64, 65, 81, 92, 98];
 
 let corrected: CorrectedBillVenue;
@@ -33,17 +33,6 @@ useVenueDb({
 
 const steps = correctedBills(() => corrected);
 const rows = <T>(query: ReturnType<typeof sql>) => corrected.venue.db.all<T>(query);
-
-/** The same numbers in [0, 1) for the same `seed`, in order. */
-function numbers(seed: number): () => number {
-  let at = seed;
-  return () => {
-    at = (at + 0x6d2b79f5) >>> 0;
-    let mixed = Math.imul(at ^ (at >>> 15), at | 1);
-    mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 /** How many of each dish `lines` hold. */
 function counted(lines: { name: string; quantity: number }[]): string {
@@ -78,10 +67,9 @@ function billFaults(bill: Bill, ticket: TillSaleResult): string[] {
 }
 
 it.each(SEEDS)("prints every document of random bill %i right", async (seed) => {
-  const next = numbers(seed);
+  const { int, chance, pick } = seededRandom(seed);
   // Of its own, so that a step drawn from it leaves the bill and its payments as they were.
-  const after = numbers(seed + 1_000_000);
-  const pick = <T>(from: readonly T[], by = next) => from[Math.floor(by() * from.length)]!;
+  const after = seededRandom(seed + 1_000_000);
   const story: string[] = [];
   const faults: string[] = [];
   const first = new Map<string, string>();
@@ -89,12 +77,12 @@ it.each(SEEDS)("prints every document of random bill %i right", async (seed) => 
 
   const menu = ["Soup", "Hake", "Ham", "Sirloin", "Soup", "Ham", "Lemonade", "Lemonade", "Hake"];
   menu.push("Paella", "Water", "Tarta", "Olives", "Coffee", "Cake");
-  const dishes = Array.from({ length: 3 + Math.floor(next() * 4) }, () => {
+  const dishes = Array.from({ length: int(3, 6) }, () => {
     const name = pick(menu);
-    const quantity = next() < 0.35 ? "2" : "1";
-    return { name, quantity, bread: name === "Soup" && next() < 0.3 };
+    const quantity = chance(0.35) ? "2" : "1";
+    return { name, quantity, bread: name === "Soup" && chance(0.3) };
   });
-  const bill = await steps.bill(dishes, next() < 0.6 ? "takeaway" : undefined);
+  const bill = await steps.bill(dishes, chance(0.6) ? "takeaway" : undefined);
   story.push(JSON.stringify(dishes));
 
   const linesOf = (alone: boolean) =>
@@ -106,7 +94,7 @@ it.each(SEEDS)("prints every document of random bill %i right", async (seed) => 
     );
   const payFor = async (how: "cash" | "declined"): Promise<boolean> => {
     const { id: lineId, name, quantity } = pick(linesOf(false));
-    const one = quantity > 1 && next() < 0.6;
+    const one = quantity > 1 && chance(0.6);
     const what = `${one ? 1 : quantity} ${name} by ${how}`;
     try {
       const picks = [{ lineId, ...(one ? { quantity: "1" } : {}) }];
@@ -128,22 +116,22 @@ it.each(SEEDS)("prints every document of random bill %i right", async (seed) => 
     story.push(`${name} free`);
   };
 
-  const held = next();
-  if (held < 0.45) await discount(pick([1000, 1500, 500]));
-  else if (held < 0.6) await discount(1000, linesOf(true)[0]!.id);
-  else if (held < 0.7) await free();
+  const held = int(0, 99);
+  if (held < 45) await discount(pick([1000, 1500, 500]));
+  else if (held < 60) await discount(1000, linesOf(true)[0]!.id);
+  else if (held < 70) await free();
 
-  const kind = next();
-  if (kind < 0.2) await steps.chooseFullInvoice(bill);
+  const kind = int(0, 99);
+  if (kind < 20) await steps.chooseFullInvoice(bill);
   const printed = await steps.print(bill);
   let sale = printed;
-  if (kind < 0.07) await steps.changeCustomer(sale);
-  else if (kind < 0.12) await steps.replace(sale);
-  else if (kind >= 0.2 && kind < 0.45) {
+  if (kind < 7) await steps.changeCustomer(sale);
+  else if (kind < 12) await steps.replace(sale);
+  else if (kind >= 20 && kind < 45) {
     sale = await steps.makeFullInvoice(sale);
-    if (kind < 0.28) await steps.replace(sale);
+    if (kind < 28) await steps.replace(sale);
   }
-  let madeFull = kind < 0.45;
+  let madeFull = kind < 45;
   story.push(`printed, ${kind}`);
 
   /** Reads again every document filed since the bill was printed. Once money is given back, they
@@ -158,12 +146,17 @@ it.each(SEEDS)("prints every document of random bill %i right", async (seed) => 
     )) {
       const ticket = await steps.ticketOf(id);
       const { rows: added, drawn, against } = paperOf(ticket);
-      const { lines, billAdjustments, total } = ticket;
+      const { lines, reductions = [], billAdjustments, total } = ticket;
+      // Money given back naming no dish is a reduction, not a line.
+      const left = reductions.reduce(
+        (sum, { gross }) => subtractDecimal(sum, decimal(gross)),
+        decimal(added),
+      );
       const text = JSON.stringify({ lines, billAdjustments, total });
       const was = first.get(id) ?? text;
       first.set(id, was);
       const wrong = [
-        ...(added === total ? [] : [`rows come to ${added}, not ${total}`]),
+        ...(left === total ? [] : [`rows come to ${left}, not ${total}`]),
         ...(drawn === against ? [] : [`drawn, they come to ${drawn}, not ${against}`]),
         // The bill's own receipt words its discounts from the bill as it now stands.
         ...(givenBack || id === printed || was === text ? [] : [`first printed ${was}`]),
@@ -173,8 +166,8 @@ it.each(SEEDS)("prints every document of random bill %i right", async (seed) => 
     }
   };
   const giveBack = async () => {
-    const line = pick(await steps.dishesToGiveBack(sale), after);
-    const [whole, named] = [after() < 0.5, after() < 0.7];
+    const line = after.pick(await steps.dishesToGiveBack(sale));
+    const [whole, named] = [after.chance(0.5), after.chance(0.7)];
     const amount = !named ? "0.50" : whole || Number(line.left) < 2 ? line.left : "1.00";
     await steps.giveBack(sale, amount, named ? line.id : undefined);
     givenBack = true;
@@ -182,21 +175,21 @@ it.each(SEEDS)("prints every document of random bill %i right", async (seed) => 
     await check();
   };
 
-  for (let step = 0; step < 2 + Math.floor(next() * 2); step++) {
-    corrected.clock.ahead = after() < 0.3 ? 3_600_000 : 0;
+  for (let step = 0; step < int(2, 3); step++) {
+    corrected.clock.ahead = after.chance(0.3) ? 3_600_000 : 0;
     if (corrected.clock.ahead > 0) story.push("the clock an hour fast");
-    if (next() < 0.5) await payFor("cash");
+    if (chance(0.5)) await payFor("cash");
     else if (await payFor("declined")) {
-      const change = next();
-      if (change < 0.5) {
+      const change = int(0, 99);
+      if (change < 50) {
         await steps.removeDiscounts(bill);
         story.push("discounts removed");
-      } else if (change < 0.7) await discount(1000);
-      else if (change < 0.8) await free();
+      } else if (change < 70) await discount(1000);
+      else if (change < 80) await free();
       await payFor("cash");
     }
     await check();
-    if (next() < 0.1 && !madeFull) {
+    if (chance(0.1) && !madeFull) {
       sale = await steps.makeFullInvoice(sale);
       madeFull = true;
       story.push("made a full invoice");
@@ -205,10 +198,10 @@ it.each(SEEDS)("prints every document of random bill %i right", async (seed) => 
   }
   corrected.clock.ahead = 0;
 
-  if (after() < 0.6) {
+  if (after.chance(0.6)) {
     await steps.payRest(bill);
     await giveBack();
-    if (after() < 0.5) {
+    if (after.chance(0.5)) {
       await steps.reopen(bill);
       await steps.order(bill, [{ name: "Coffee", quantity: "1" }]);
       story.push("reopened for a Coffee");
