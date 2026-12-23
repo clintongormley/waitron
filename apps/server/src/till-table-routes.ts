@@ -415,6 +415,7 @@ export function mountTillTableRoutes(
         expectedEdits?: unknown;
         submissionId?: unknown;
         cancellations?: unknown;
+        expectedRefunds?: unknown;
         collect?: unknown;
         approver?: { personId?: unknown; pin?: unknown };
       }>(c);

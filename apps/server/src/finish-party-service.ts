@@ -80,6 +80,7 @@ export type FinishPartyArgs = Parameters<typeof finishTable>[1] & {
   admission: TradingAdmission;
   submissionId?: string;
   cancellations?: FinishCancellation[];
+  expectedRefunds?: { billId: string; overpaid: string }[];
   collect?: CounterCollection;
   approver?: CancelItemCommand["approver"];
   reopen?: { deps: TillSaleDeps; sessionId: string; sameDay: "payment.take" };
@@ -290,6 +291,10 @@ async function finish(
       const owed = money.get(billId)?.owed ?? 0;
       if (owed < 0) refunds.push({ billId, overpaid: centsToDecimal(-owed) });
     }
+  }
+  for (const quote of args.expectedRefunds ?? []) {
+    const actual = refunds.find(({ billId }) => billId === quote.billId)?.overpaid ?? "0.00";
+    if (!reopened.has(quote.billId) || actual !== quote.overpaid) throw refused();
   }
   const closed = await finishTable(
     tx,

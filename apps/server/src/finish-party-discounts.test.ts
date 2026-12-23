@@ -34,14 +34,14 @@ import { specTillApp } from "./testing/spec-till-app.js";
 
 const dbOf = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 
-type OrderOptions = { waters?: "1" | "2" | "group"; bread?: boolean };
+type OrderOptions = { missingHake?: boolean; waters?: "1" | "2" | "group"; bread?: boolean };
 
 async function dailyBill(
   daily: number,
   bill: string | number,
   paid: string | null,
   dish: string | number,
-  { waters = "1", bread = false }: OrderOptions,
+  { waters = "1", bread = false, missingHake = false }: OrderOptions,
 ) {
   const spec = await setupSetMenuSpecVenue(dbOf.db);
   const { venue } = spec;
@@ -53,7 +53,7 @@ async function dailyBill(
     venue,
     table,
     ...(bread ? [ordinary.Soup, ordinary.Soup] : [ordinary.Soup])
-      .concat(ordinary.Sirloin, venue.item("Water"))
+      .concat(missingHake ? ordinary.Hake : ordinary.Sirloin, venue.item("Water"))
       .map((menuItemId) => ({
         ...(bread && menuItemId === ordinary.Soup ? { extras: [spec.bread] } : {}),
         menuItemId,
@@ -96,7 +96,8 @@ async function dailyBill(
         .filter(
           (row) =>
             row.productId &&
-            (waters === "2" || row.productId !== water.productId) &&
+            (waters === "2" ||
+              row.productId !== (missingHake ? spec.productIds.Hake : water.productId)) &&
             row.parentLineId === null,
         )
         .map((row) => ({ lineId: row.id, quantity: "1" })),
@@ -286,4 +287,41 @@ it("keeps regrouping printed unpaid bills (known wrong €0.10 reduction, see A2
   });
   expect(saved.status, JSON.stringify(saved.json)).toBe(200);
   expect(toScale(await inTx(venue, (tx) => storedOrderTotal(tx, tabId)), 2)).toBe("19.00");
+});
+
+it("refuses a stale Hake quote before saving the correction and binds the price to replay", async () => {
+  const { venue, app, cookie, partyId, tabId, rows, spec } = await dailyBill(0, 0, "16.00", 0, {
+    missingHake: true,
+  });
+  const lineId = rows.find((row) => row.productId === spec.productIds.Hake)!.id;
+  const command = {
+    submissionId: randomUUID(),
+    expectedPartyRevision: (await commandFor(venue, partyId)).expectedPartyRevision,
+    expectedEdits: [await inTx(venue, (tx) => readBillEditState(tx, tabId))],
+    cancellations: [
+      {
+        lineId,
+        quantity: "1.000",
+        preparationStarted: false,
+        refundHandoff: true,
+        reasonId: await inTx(venue, cancelReasonId),
+        expectedBillRevision: await inTx(venue, (tx) => readOrderRevision(tx, tabId)),
+        expectedContext: await readCancellationContext(venue.db, partyId, lineId),
+      },
+    ],
+  };
+  const finish = (overpaid: string) =>
+    send(app, cookie, "POST", `/api/parties/${partyId}/finish`, {
+      ...command,
+      expectedRefunds: [{ billId: tabId, overpaid }],
+    });
+  expect((await finish("0.00")).json).toMatchObject({
+    code: "party.unserved_dishes",
+    params: { partyId, dishes: [{ lineId }] },
+  });
+  expect(await venue.db.select().from(sales)).toHaveLength(1);
+  const result = { state: "closed", refunds: [{ billId: tabId, overpaid: "8.00" }] };
+  expect((await finish("8.00")).json).toEqual(result);
+  expect((await finish("8.00")).json).toEqual(result);
+  expect((await finish("7.99")).json).toMatchObject({ code: "submission.id_reused" });
 });
