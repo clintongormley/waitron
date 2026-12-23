@@ -7621,6 +7621,12 @@ is open, the database lets it change anything an open order may, so only the cod
 short. The trigger's mode list and `paysAfterSending`'s (`apps/server/src/working-order-context.ts`)
 change together; nothing guards that.
 
+For a sent Counter dish, `cancelItem` checks the kitchen state and bill revision while the order
+is still `placed`. It refuses an outstanding payment on the order or an Items split before reopening.
+It uses `withSentOrderOpen` to remove the charge or, when you keep the charge, advance the revision.
+The order is back at `placed` before the check for a fully paid bill. The cancellation preview
+in `adjustments-api.ts` reopens the order inside a transaction that rolls back.
+
 Sending another round on a sent Counter order (`sendCounterRound`) uses the same switch.
 It checks for a receipt, hand-over, unanswered copy and payments in flight, including on an Items
 split, before opening the order. The request replaces only the unsent additions. With `saveOnly` it keeps them

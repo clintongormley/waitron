@@ -1,3 +1,6 @@
+import { getBillBalance } from "./bill-balance.js";
+import { createAdjustmentReason } from "@waitron/adjustments";
+import { REASONS } from "./testing/adjustment-venue.js";
 import { withSentOrderOpen } from "./sent-order-open.js";
 import { gateSeatOnStartClock } from "./start-clock-gate.js";
 import { randomUUID } from "node:crypto";
@@ -427,6 +430,11 @@ it.each(["source", "split"] as const)(
       status: 409,
       json: { code: "order.payment_in_flight", params: { workingOrderId: pendingId } },
     });
+    const { cancel } = await sentCancellation(venue, id);
+    expect(await cancel()).toMatchObject({
+      status: 409,
+      json: { code: "order.payment_in_flight", params: { workingOrderId: pendingId } },
+    });
   },
 );
 
@@ -716,5 +724,115 @@ it.each(["answered", "unanswered", "invoice", "dining", "editor", "settled"])(
     });
     expect(await snapshot(park)).toEqual(source);
     expect(await snapshot(id)).toEqual(destination);
+  },
+);
+
+async function sentCancellation(venue: BillVenue, id: string) {
+  const [dish] = await orderLines(venue, id);
+  const base = `/api/working-orders/${id}/lines/${dish!.id}`;
+  const read = await send(venue.app, venue.cookie, "GET", base + "/cancellation");
+  expect(read).toMatchObject({ status: 200, json: { context: { billStatus: "placed" } } });
+  const body = {
+    submissionId: randomUUID(),
+    expectedEdit: null,
+    quantity: "1",
+    outcome: "remove_charge",
+    expectedBillRevision: read.json.billRevision as number,
+    expectedContext: read.json.context,
+  };
+  return {
+    body,
+    lineId: dish!.id,
+    cancel: (more: Record<string, unknown> = {}) =>
+      send(venue.app, venue.cookie, "POST", base + "/cancel-item", { ...body, ...more }),
+  };
+}
+
+it("cancels each sent dish once and leaves the empty unpaid order without a receipt", async () => {
+  const { venue, id, printerId } = await sentOrder();
+  const { cancel } = await sentCancellation(venue, id);
+  const jobs = () => venue.db.select().from(printJobs).where(eq(printJobs.printerId, printerId));
+  const before = await jobs();
+  const first = await cancel();
+  expect(first).toMatchObject({ status: 200 });
+  expect(await cancel()).toEqual(first);
+  expect(await jobs()).toHaveLength(before.length + 1);
+  expect((await orderLines(venue, id)).map((row) => row.name)).toEqual(["House salad"]);
+  expect(await (await sentCancellation(venue, id)).cancel()).toMatchObject({ status: 200 });
+  expect(await orderLines(venue, id)).toEqual([]);
+  expect(await readPlaced(venue, id)).toMatchObject({ status: 200 });
+  expect(await venue.db.select().from(sales)).toEqual([]);
+});
+
+it.each(["remove_charge", "keep_charge"])(
+  "started Counter dish: %s advances the revision",
+  async (outcome) => {
+    const { venue, id } = await sentOrder();
+    const { cancel, body, lineId } = await sentCancellation(venue, id);
+    const reason = await withTransaction(venue.db, (tx) =>
+      createAdjustmentReason(tx, REASONS.houseVoid),
+    );
+    if (outcome === "remove_charge") {
+      const preview = await send(
+        venue.app,
+        venue.cookie,
+        "POST",
+        `/api/working-orders/${id}/adjustments/preview`,
+        {
+          expectedEdit: null,
+          expectedRevision: body.expectedBillRevision,
+          lineId,
+          action: "cancel",
+          quantity: "1",
+          reasonId: reason.id,
+        },
+      );
+      expect(preview).toMatchObject({
+        status: 200,
+        json: { billTotal: { before: "22.00", after: "12.00" } },
+      });
+    }
+    const started = { outcome, preparationStarted: true, reasonId: reason.id };
+    if (outcome === "remove_charge")
+      expect(await cancel(started)).toMatchObject({
+        status: 403,
+        json: { code: "adjustment.approval_required" },
+      });
+    const result = await cancel({
+      ...started,
+      ...(outcome === "remove_charge"
+        ? { approver: { personId: venue.adminId, pin: "1234" } }
+        : {}),
+    });
+    expect(result).toMatchObject({
+      status: 200,
+      json: { revision: body.expectedBillRevision + 1 },
+    });
+    expect((await orderLines(venue, id)).map((row) => row.name)).toEqual(
+      outcome === "keep_charge" ? ["Croquettes", "House salad"] : ["House salad"],
+    );
+  },
+);
+
+it.each(["12.00", "13.00"])(
+  "part payment of %s issues only on confirmed exact cover",
+  async (amount) => {
+    const { venue, id } = await sentOrder();
+    await takeCashContribution(venue, id, amount);
+    const { cancel } = await sentCancellation(venue, id);
+    const result = await cancel();
+    const receipts = () => venue.db.select().from(sales).where(eq(sales.workingOrderId, id));
+    expect(await receipts()).toHaveLength(0);
+    if (amount === "12.00") {
+      expect(result).toMatchObject({ status: 409, json: { code: "bill.cancel_would_close" } });
+      expect(await cancel({ closeConfirmed: true })).toMatchObject({ status: 200 });
+      expect(await receipts()).toMatchObject([{ total: 1200 }]);
+    } else {
+      expect(result).toMatchObject({ status: 200 });
+      expect(await getBillBalance(venue, id, { now: null })).toMatchObject({
+        total: "12.00",
+        overpaid: "1.00",
+      });
+    }
   },
 );

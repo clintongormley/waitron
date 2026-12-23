@@ -1,3 +1,5 @@
+import { canCancelSentDish } from "./line-cancel-context.js";
+import { withSentOrderOpen } from "./sent-order-open.js";
 import { withIssuanceTransaction } from "@waitron/core";
 import { requireEconomicWrite } from "./trading-admission.js";
 import { parseBillEditExpected } from "./bill-editing.js";
@@ -9,7 +11,7 @@ import {
   listAdjustmentReasons,
   NOT_SERVED_REASON,
 } from "@waitron/adjustments";
-import { workingOrderLines, withTransaction, type Database } from "@waitron/db";
+import { workingOrders, workingOrderLines, withTransaction, type Database } from "@waitron/db";
 import { listActivePersonsWithPermission, persons, type PinThrottle } from "@waitron/identity";
 import { requireNullableBodyUuid, requireBodyUuid, readRawJsonBody } from "@waitron/server-kit";
 import { decimal } from "@waitron/shared";
@@ -285,7 +287,13 @@ export function mountAdjustmentsApi(
       const ask = parseAsk(id, personId, asObject(await readRawJsonBody<unknown>(c)));
       const preview = await withTransactionUndone(deps.db, async (tx) => {
         await checkZones(tx, session, [{ orderId: id }]);
-        return previewAdjustment(tx, deps.cfg, ask, requestLocale(c, deps));
+        const preview = () => previewAdjustment(tx, deps.cfg, ask, requestLocale(c, deps));
+        if (ask.action === "cancel") {
+          const [bill] = await tx.select().from(workingOrders).where(eq(workingOrders.id, id));
+          if (bill && (await canCancelSentDish(tx, bill)))
+            return withSentOrderOpen(tx, id, preview, true);
+        }
+        return preview();
       });
       return c.json(preview);
     }),
