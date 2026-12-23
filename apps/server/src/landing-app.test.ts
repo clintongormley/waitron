@@ -152,6 +152,7 @@ describe("landing app", () => {
         '<a class="box-button secondary" href="https://10.0.0.7:8080">Continue',
       );
       expect(html).toContain("Adding a spare?");
+      expect(html).not.toContain(NOT_SET_UP_WORDS.en);
       expect(html).toMatch(/<ul><li><a href="https:\/\/10\.0\.0\.7:8080">/);
     });
 
@@ -204,6 +205,7 @@ describe("landing app", () => {
           '<a class="box-button secondary" href="https://waitron.local:8080">Continue',
         );
         expect(html).not.toContain("Adding a spare");
+        expect(html).toContain(NOT_SET_UP_WORDS.en);
       },
     );
   });
