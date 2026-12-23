@@ -12,6 +12,7 @@ import {
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import {
   replaceMenuWeek,
+  replaceZoneClosedWeek,
   resolveZoneContext,
   saveMenuPeriod,
   setRoutingCell,
@@ -78,6 +79,16 @@ const database = useVenueDb({
         staffMenuIds: [other.id],
         lastOrders: [{ ...target, minutes: -15 }],
       });
+      await replaceZoneClosedWeek(
+        tx,
+        venue.tables.zoneId,
+        Array.from({ length: 7 }, (_, weekday) => ({
+          weekday,
+          ranges: [{ startsAt: "13:30", endsAt: "14:00" }],
+        })),
+        1,
+        at,
+      );
       await replaceMenuWeek(
         tx,
         departmentId,
@@ -205,7 +216,12 @@ it("checks live availability again after a lost reply", async () => {
     await available(true);
   }
 });
-it("refuses a closed zone and an open kitchen past last orders", async () => {
+it("refuses a zone closed during lunch even before last orders", async () => {
+  await expect(
+    check([dish()], "12.00", new Date("2026-11-19T13:40:00+01:00")),
+  ).resolves.toMatchObject({ lines: [], differences: [{ what: "time_closed" }] });
+});
+it("refuses a finished service and an open kitchen past last orders", async () => {
   await expect(
     check([dish()], "12.00", new Date("2026-11-19T16:00:00+01:00")),
   ).resolves.toMatchObject({ differences: [{ what: "time_closed" }] });
@@ -256,6 +272,7 @@ it("bounds lines, set picks and quantities and accepts only guest fields", async
     [],
     Array.from({ length: 51 }, (_, i) => ({ ...dish(), key: String(i) })),
     [{ ...lunch(), picks: Array(201).fill(lunch().picks[0]) }],
+    [{ ...lunch(), picks: Array(200).fill(lunch().picks[0]) }, dish()],
   ]) {
     await expect(check(lines)).rejects.toMatchObject({ code: "management.request_invalid" });
   }
