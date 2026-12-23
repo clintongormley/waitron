@@ -365,6 +365,7 @@ export class TillTableOpening {
           note: unassigned.kitchenNote,
           lines: unassigned.lines.slice(),
           carrier: this.host.sessionPersonId(),
+          resume: this.host.menuOffers().closedTable.carry(),
           dining: this.host.partylessDining(),
         }
       : undefined;
@@ -430,7 +431,13 @@ export class TillTableOpening {
     offerRequest: number,
     withTableIds?: string[],
     left: () => boolean = () => false,
-    carried?: { note: string | null; lines: OrderLine[]; carrier: string; dining: Dining | null },
+    carried?: {
+      note: string | null;
+      lines: OrderLine[];
+      carrier: string;
+      resume: (() => void) | undefined;
+      dining: Dining | null;
+    },
     shownEarly = false,
     billId?: string,
     partyName?: string,
@@ -639,6 +646,7 @@ export class TillTableOpening {
           if (session !== this.host.operatorSession() || this.#openClaimed > offerRequest) return;
           // A restart with no sign-out keeps the session counter, so the next person may be in by now.
           if (carried && opened?.sync?.personId === carried.carrier && carried.lines.length > 0) {
+            if (!left()) carried.resume?.();
             const lines = carried.lines.map((line) => ({ ...line }));
             if (opened.read && !opened.sync.store.editsLocked)
               opened.sync.store.appendLines(lines, this.#placeNewPartyDraft);

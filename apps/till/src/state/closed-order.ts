@@ -48,14 +48,27 @@ export class ClosedOrder {
     );
   }
 
+  carry() {
+    const choice = this.confirmation.closedOrder;
+    if (!choice) return;
+    return () => {
+      if (
+        choice.zoneId === this.host.tableZoneId() &&
+        choice.occurrenceKey === this.host.tableService()?.closedOrder?.occurrenceKey
+      )
+        this.start();
+    };
+  }
+
   readonly start = () => {
     const service = this.table ? this.host.tableService() : this.host.counterService();
     const choice = service?.closedOrder;
     if (!choice || !service.zoneOpen || service.open) return;
     this.#choice = { scope: this.#scope(), key: choice.occurrenceKey };
     this.#apply(this.#menus(this.shown.menus, service));
-    if (this.table) this.host.setTableSelectedMenuId(choice.mainMenuId);
-    else this.host.setSelectedMenuId(choice.mainMenuId);
+    const selected = choice.menuIds[0]!;
+    if (this.table) this.host.setTableSelectedMenuId(selected);
+    else this.host.setSelectedMenuId(selected);
   };
 
   load<T extends Pick<ZoneOffers, "menus" | "service">>(offers: T, loaded: boolean): T {
@@ -83,7 +96,7 @@ export class ClosedOrder {
             closedOrderKey: choice.occurrenceKey,
             orderable: true,
             pricingMenuId: choice.mainMenuId,
-            isDefault: menu.id === choice.mainMenuId,
+            isDefault: menu.id === choice.menuIds[0],
           }
         : menu,
     );

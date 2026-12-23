@@ -1543,22 +1543,82 @@ describe("an open table's order", () => {
     },
   });
 
-  it("offers Breakfast for one closed table visit and asks again on reopening", async () => {
-    const zone = {
-      ...DINING_ROOM_OFFERS,
-      defaultMenuId: null,
-      service: {
-        ...DINING_ROOM_OFFERS.service,
-        open: false,
-        periodOccurrenceKey: null,
-        closedOrder: { occurrenceKey: "today", mainMenuId: "breakfast", menuIds: ["breakfast"] },
+  const closedRoom = {
+    ...DINING_ROOM_OFFERS,
+    defaultMenuId: null,
+    service: {
+      ...DINING_ROOM_OFFERS.service,
+      open: false,
+      periodOccurrenceKey: null,
+      closedOrder: { occurrenceKey: "today", mainMenuId: "breakfast", menuIds: ["breakfast"] },
+    },
+    menus: DINING_ROOM_OFFERS.menus.map((menu) => ({
+      ...menu,
+      orderable: false,
+      isDefault: false,
+    })),
+  };
+
+  it("keeps the early order with its dishes when seating a free table", async () => {
+    let seated = false;
+    const el = await openRememberedTable(() => closedRoom, {
+      getTill: async () => ({ ...till, capabilities: [...till.capabilities, "take-orders"] }),
+      getTablesState: async () => [
+        seated ? table : { ...table, state: "free", hasOpenTab: false, party: null },
+      ],
+      seatTable: async () => {
+        seated = true;
+        return { partyId: "party-a", tabId: "wo-7", revision: 1, orderNumber: 12 };
       },
-      menus: DINING_ROOM_OFFERS.menus.map((menu) => ({
-        ...menu,
-        orderable: false,
-        isDefault: false,
-      })),
-    };
+    });
+    tableScreen(el).shadowRoot!.querySelector<HTMLElement>(".menu-reason wt-button")!.click();
+    await flush(el);
+    const browser = () =>
+      tableScreen(el).shadowRoot!.querySelector<
+        import("./widgets/menu-browser.js").TillMenuBrowser
+      >("till-menu-browser")!;
+    browser().store.addProduct(menuOfferToTillProduct(offer(BREAKFAST), "v1"), "1");
+    await flush(el);
+    emit(tableScreen(el), "open-table", { tableId: "t2", seated: false, guestCount: 2 });
+    await flush(el);
+    expect(seated).toBe(true);
+    expect(tableScreen(el).closedOrder).toEqual({ zoneId: "zone-comedor", occurrenceKey: "today" });
+    expect(browser().store.lines).toHaveLength(1);
+    expect(browser().store.lines[0]!.blocked).toBeUndefined();
+  });
+
+  it("shows the early main price on the staff tile shared with an ended service", async () => {
+    const zone = structuredClone(closedRoom);
+    Object.assign(zone.menus[1]!.structure.members[0]!, { productId: "Toast" });
+    zone.service.closedOrder.menuIds.push("lunch");
+    Object.assign(zone.menus[1]!, { audience: "staff", endedPeriodName: "Earlier" });
+    Object.assign(zone.offers[1]!, { productId: "Toast", name: "Toast", unitPrice: "1.50" });
+    const el = await openRememberedTable(() => zone, {
+      getTill: async () => ({ ...till, capabilities: [...till.capabilities, "take-orders"] }),
+    });
+    const root = tableScreen(el).shadowRoot!;
+    root.querySelector<HTMLElement>(".menu-reason wt-button")!.click();
+    await flush(el);
+    emit(tableScreen(el), "menu-selected", { id: "lunch" });
+    await flush(el);
+    expect(tableScreen(el).selectedMenuId).toBe("lunch");
+    const tile = root.querySelector("till-menu-browser")?.shadowRoot?.querySelector(".tile");
+    expect(tile?.textContent).toContain("3.00");
+  });
+
+  it("starts on a published staff menu when the main menu is unpublished", async () => {
+    const zone = structuredClone(closedRoom);
+    zone.service.closedOrder.mainMenuId = "unpublished";
+    const el = await openRememberedTable(() => zone, {
+      getTill: async () => ({ ...till, capabilities: [...till.capabilities, "take-orders"] }),
+    });
+    tableScreen(el).shadowRoot!.querySelector<HTMLElement>(".menu-reason wt-button")!.click();
+    await flush(el);
+    expect(tableScreen(el).selectedMenuId).toBe("breakfast");
+  });
+
+  it("offers Breakfast for one closed table visit and asks again on reopening", async () => {
+    const zone = closedRoom;
     const el = await openRememberedTable(() => zone, {
       getTill: async () => ({ ...till, capabilities: [...till.capabilities, "take-orders"] }),
     });

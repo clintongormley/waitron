@@ -110,7 +110,6 @@ export class ZoneOfferIndex {
     );
   }
 
-  /** Whether the set differs from the one last applied; only then is it applied. */
   selectMenus(menus: TillZoneMenu[]) {
     this.#mainByMenu = new Map(menus.map((menu) => [menu.id, pricingMenu(menus, menu)]));
     this.selectable = new Set(menus.filter((menu) => menu.orderable).map((menu) => menu.id));
