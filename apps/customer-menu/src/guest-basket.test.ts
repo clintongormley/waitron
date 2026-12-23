@@ -770,6 +770,15 @@ it("restores this tab's dishes only for the same ordering address and menu editi
     await button("Decrease Soup").click();
     await mount();
     expect(button("Add Soup").query()).not.toBeNull();
+    await button("Add Soup").click();
+    customer.menuChanged = true;
+    customer.menu = { ...menu, ordering: { edition: "evening", maxQuantity: 5 } };
+    await customer.updateComplete;
+    await mount(undefined, "evening");
+    await button("Soup (1)").click();
+    await button("Decrease Soup").click();
+    await mount();
+    expect(button("Add Soup").query()).not.toBeNull();
   } finally {
     history.replaceState(state, "", original);
   }

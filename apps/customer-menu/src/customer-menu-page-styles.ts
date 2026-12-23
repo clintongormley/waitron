@@ -530,6 +530,7 @@ export const customerMenuPageStyles = [
     .order-line[data-sold-out],
     .order-line[data-sold-out] .add-dish::part(button),
     .detail[data-sold-out] .set-price,
+    .set-menu:has(.choice-caution),
     .dish[data-sold-out],
     .choices li[data-sold-out],
     .choices li:has(> label input:disabled) {

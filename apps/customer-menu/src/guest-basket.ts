@@ -111,12 +111,13 @@ export class GuestBasket {
   }
 
   changeEdition(edition: string) {
+    const previousKey = this.storageKey;
     this.edition = edition;
     this.#selection = this.#draft = undefined;
-    this.#save();
+    this.#save(previousKey);
   }
 
-  #save() {
+  #save(previousKey?: string) {
     if (!this.storageKey) return;
     try {
       if (!this.#counts.size) sessionStorage.removeItem(this.storageKey);
@@ -128,8 +129,9 @@ export class GuestBasket {
         );
         sessionStorage.setItem(this.storageKey, JSON.stringify(entries));
       }
+      if (previousKey) sessionStorage.removeItem(previousKey);
     } catch {
-      // Browsers can deny storage. Keep the order in memory for this page.
+      // Browsers can deny storage.
     }
   }
 

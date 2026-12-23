@@ -184,6 +184,10 @@ it("requires a fresh choice if a pick sells out, and removes Add when no main is
   expect(customer.shadowRoot!.querySelector(".set-menu .choice-caution")?.textContent).toContain(
     "Sold out",
   );
+  const card = customer.shadowRoot!.querySelector(".set-menu")!;
+  expect(getComputedStyle(card.querySelector(".set-price")!).color).toBe(
+    getComputedStyle(card.querySelector(".description")!).color,
+  );
   await expect.element(button("Lunch")).toBeVisible();
 });
 
