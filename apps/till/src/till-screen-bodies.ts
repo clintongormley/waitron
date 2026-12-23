@@ -276,6 +276,7 @@ export class TillScreenBodies {
       .tablePayFirst=${this.options.zones().find((zone) => zone.id === this.options.openingHost.tableZoneId())?.tablePayFirst === true}
       .draftActionsAllowed=${this.options.deviceSettings().deviceZoneAllows(this.options.openingHost.tableZoneId() ?? "", true)}
       .continueOrder=${this.options.bill.capabilities.includes("take-orders") ? this.options.placement.menuOffers.closedTable.start : undefined}
+      .closedOrder=${this.options.placement.menuOffers.closedTable.confirmation.closedOrder}
       .productSelectable=${this.options.placement.menuOffers.tableProductSelectable}
       .setMenuCopies=${this.options.placement.menuOffers.tableSetMenuCopies()}
       .nextRoundMenu=${this.options.placement.menuOffers.nextRoundMenu}
@@ -413,6 +414,7 @@ export class TillScreenBodies {
           .tablePayFirst=${this.options.zones().find((zone) => zone.id === this.options.openingHost.tableZoneId())?.tablePayFirst === true}
           .draftActionsAllowed=${this.options.deviceSettings().deviceZoneAllows(this.options.openingHost.tableZoneId() ?? "", true)}
           .continueOrder=${this.options.bill.capabilities.includes("take-orders") ? this.options.placement.menuOffers.closedTable.start : undefined}
+          .closedOrder=${this.options.placement.menuOffers.closedTable.confirmation.closedOrder}
           .productSelectable=${this.options.placement.menuOffers.tableProductSelectable}
           .setMenuCopies=${this.options.placement.menuOffers.tableSetMenuCopies()}
           .nextRoundMenu=${this.options.placement.menuOffers.nextRoundMenu}

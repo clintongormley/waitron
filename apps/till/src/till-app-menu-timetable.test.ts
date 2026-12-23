@@ -1,3 +1,4 @@
+import { answeredPartyAllergy } from "../test/answered-party-allergy.js";
 import { appRefusals } from "../test/order-refusal.js";
 import { waitForTableExit } from "../test/open-test-table.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
@@ -1574,6 +1575,27 @@ describe("an open table's order", () => {
     await flush(el);
     expect(action()?.textContent?.trim()).toBe("Continue anyway");
     expect(tableScreen(el).menus.some((m) => m.orderable)).toBe(false);
+    action()!.click();
+    await flush(el);
+    Object.assign(api, answeredPartyAllergy(el));
+    const screen = tableScreen(el);
+    expect(screen.closedOrder).toEqual({ zoneId: "zone-comedor", occurrenceKey: "today" });
+    const { store } =
+      screen.shadowRoot!.querySelector<import("./widgets/menu-browser.js").TillMenuBrowser>(
+        "till-menu-browser",
+      )!;
+    store.addProduct(menuOfferToTillProduct(offer(BREAKFAST), "v1"), "1");
+    await flush(el);
+    emit(screen, "submit-draft", {
+      groups: [{ release: "fire", lineIndexes: [0] }],
+      store,
+      sent: [...store.lines],
+    });
+    await vi.waitFor(() => expect(drafts.submitDraft).toHaveBeenCalledOnce());
+    const choice = { zoneId: "zone-comedor", occurrenceKey: "today" };
+    expect(drafts.submitDraft.mock.calls[0]![2]).toMatchObject({ closedOrder: choice });
+    await flush(el);
+    expect(action()?.textContent?.trim()).toBe("Continue anyway");
   });
 
   it("keeps the table grid through a boundary until its draft clears", async () => {
@@ -1624,6 +1646,7 @@ describe("an open table's order", () => {
     const el = await openRememberedTable(() => current, {
       getDeviceIdentity: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
     });
+    Object.assign(api, answeredPartyAllergy(el));
     const screen = tableScreen(el);
     const { store } = screen.shadowRoot!.querySelector("till-menu-browser")!;
     store.addProduct(menuOfferToTillProduct(offer(BREAKFAST), "v1"), "1");

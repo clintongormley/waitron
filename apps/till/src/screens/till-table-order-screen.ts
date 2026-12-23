@@ -328,6 +328,8 @@ export class TillTableOrderScreen extends LitElement {
     keepOpen: null,
   };
   @property({ attribute: false }) api?: TillApi;
+  @property({ attribute: false })
+  closedOrder?: import("../api/drafts-api.js").DraftPreviewOptions["closedOrder"];
   @property() zoneId = "";
   @property({ type: Boolean }) orderingAllowed = true;
   /** Sending, moving and changing New order lines; unset, they follow `orderingAllowed`. */

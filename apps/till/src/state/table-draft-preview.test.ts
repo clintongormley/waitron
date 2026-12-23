@@ -374,3 +374,23 @@ it("reads the saved draft when nothing is held", () => {
   expect(reads).toHaveLength(1);
   expect(quotes).toHaveLength(0);
 });
+
+it("prices saved and edited drafts for the chosen service and requotes when it expires", async () => {
+  const fetcher = vi.fn<typeof fetch>(async () => Response.json(quoted));
+  const api = new TillApi("https://venue.test", fetcher);
+  const preview = new TableDraftPreview(() => {});
+  const closedOrder = { zoneId: "room", occurrenceKey: "early+coffee" };
+  const url = "https://venue.test/api/parties/party/bills/bill/draft-preview";
+  preview.follow(draftPreviewAuthority({ ...source, api, closedOrder }));
+  await vi.waitFor(() => expect(preview.quote).toEqual(quoted));
+  expect(fetcher.mock.calls[0]![0]).toBe(url + "?zoneId=room&occurrenceKey=early%2Bcoffee");
+  preview.follow(draftPreviewAuthority({ ...source, api }));
+  await vi.waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
+  expect(fetcher.mock.calls[1]![0]).toBe(url);
+  preview.follow(draftPreviewAuthority({ ...source, api, closedOrder, ordered: [heldLine] }));
+  await vi.waitFor(() => expect(fetcher).toHaveBeenCalledTimes(3));
+  expect(JSON.parse(String(fetcher.mock.calls[2]![1]?.body))).toEqual({
+    lines: [heldLine],
+    closedOrder,
+  });
+});
