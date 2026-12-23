@@ -1371,3 +1371,48 @@ it.each(["pending", "refused", "outdated"] as const)(
     }
   },
 );
+
+it("leaves the online menu alone when collection is unavailable", async () => {
+  const el = await mount(true, (dialog) => {
+    dialog.period = { ...period, onlineMenu: { menuId: "drinks" } };
+  });
+  expect(el.shadowRoot!.querySelector("[name=onlineMenu]")).toBeNull();
+  const writes: unknown[] = [];
+  el.addEventListener("period-save", (event) => writes.push((event as CustomEvent).detail.input));
+  await change(el, "name", { value: "Late lunch" });
+  save(el).click();
+  expect(writes).toHaveLength(1);
+  expect(writes[0]).not.toHaveProperty("onlineMenu");
+});
+
+it("reopens and changes a fixed online menu, no orders and the customer default", async () => {
+  let onlineMenu: { menuId: string | null } | null = null;
+  for (const [before, value, expected] of [
+    ["customer", "drinks", { menuId: "drinks" }],
+    ["drinks", "off", { menuId: null }],
+    ["off", "customer", null],
+  ] as const) {
+    const el = await mount(true, (dialog) => {
+      dialog.collectionAvailable = true;
+      dialog.period = { ...period, onlineMenu };
+    });
+    const control = field(el, "onlineMenu");
+    expect(control.value).toBe(before);
+    expect(control.options.map((option) => option.label)).toEqual([
+      "Same as the customer menu",
+      "Lunch",
+      "Drinks",
+      "Deli",
+      "No online orders in this period",
+    ]);
+    const writes: unknown[] = [];
+    el.addEventListener("period-save", (event) => writes.push((event as CustomEvent).detail.input));
+    await change(el, "onlineMenu", { value });
+    save(el).click();
+    expect(writes).toMatchObject([
+      { menuId: "lunch", staffMenuIds: ["deli"], onlineMenu: expected },
+    ]);
+    onlineMenu = expected;
+    el.remove();
+  }
+});

@@ -160,6 +160,7 @@ export class MenuDeleteDialog extends LitElement {
       placeholder=${t("menus.choose_menu")}
       variant="boxed"
       label-above
+      ?wrap-label=${key !== "default"}
       search="auto"
       required
       ?disabled=${this.busy}

@@ -10,6 +10,7 @@ import type { RouteTarget } from "./routing.js";
 export type LastOrderAdjustment = RouteTarget & { minutes: number };
 export type LastOrderChoice = RouteTarget & { name: string | null };
 export interface LastOrderDraftMenus {
+  onlineMenu?: OnlineMenu;
   departmentId: string;
   periodId?: string;
   menuId: string;
@@ -70,6 +71,7 @@ export interface DepartmentService {
 }
 
 export interface OpeningHoursModel extends BusinessDayScheduleStatus {
+  collectionAvailable?: boolean;
   timeZone: string;
   clockReadable: boolean;
   dayCutover: string;

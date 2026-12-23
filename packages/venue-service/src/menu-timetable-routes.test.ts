@@ -230,6 +230,7 @@ describe("the opening-hours routes", () => {
     expect(read.status).toBe(200);
     const body = (await read.json()) as OpeningHoursModel;
     expect(body).toEqual(JSON.parse(JSON.stringify(await r.model())));
+    expect(body.collectionAvailable).toBe(false);
     expect(restaurantOf(body, r).periods.map((period) => period.name)).toEqual(["Morning service"]);
     await answers(await r.send("GET", "/opening-hours", r.staff), 403);
   });
@@ -620,6 +621,10 @@ describe("the opening-hours period API", () => {
     const response = await r.send("GET", route, r.supervisor);
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual([{ kind: "no_preparation", name: null }]);
+    const online = route.replace("staffMenuId", "onlineMenuId");
+    expect(await (await r.send("GET", online, r.supervisor)).json()).toEqual([
+      { kind: "no_preparation", name: null },
+    ]);
     await answers(await r.send("GET", route, r.staff), 403);
   });
 

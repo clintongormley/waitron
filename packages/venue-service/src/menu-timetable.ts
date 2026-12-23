@@ -751,6 +751,7 @@ export async function readOpeningHoursModel(tx: Transaction, at: Date): Promise<
   }
   return {
     ...status,
+    collectionAvailable: false,
     timeZone: clock.timeZone,
     clockReadable: moment !== null,
     dayCutover: cutover,

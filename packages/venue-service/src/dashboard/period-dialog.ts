@@ -93,6 +93,7 @@ const fields: Field[] = [
   "name",
   "colour",
   "menuId",
+  "onlineMenu",
   "staffMenuIds",
   "floorPlanSetId",
 ];
@@ -186,6 +187,7 @@ export class PeriodDialog extends LitElement {
   @property({ type: Boolean }) open = false;
   @property({ type: Boolean }) page = false;
   @property({ type: Boolean }) busy = false;
+  @property({ type: Boolean }) collectionAvailable = false;
   @property() departmentName = "";
   /** The submit button's text; Save when empty. */
   @property() submitLabel = "";
@@ -268,6 +270,7 @@ export class PeriodDialog extends LitElement {
             name: this.period.name,
             colour: this.period.colour,
             menuId: this.period.menuId,
+            ...(this.collectionAvailable ? { onlineMenu: this.period.onlineMenu } : {}),
             staffMenuIds: [...this.period.staffMenuIds],
             lastOrders: this.period.lastOrders ?? [],
             floorPlanSetId: this.period.floorPlanSetId ?? "",
@@ -317,13 +320,20 @@ export class PeriodDialog extends LitElement {
     }
     const periodId = this.period?.id;
     const sortedStaffMenus = [...staffMenuIds].sort();
-    const key = JSON.stringify([departmentId, periodId, menuId, sortedStaffMenus]);
+    const onlineMenu = this.draft.onlineMenu;
+    const key = JSON.stringify([
+      departmentId,
+      periodId,
+      menuId,
+      sortedStaffMenus,
+      onlineMenu?.menuId,
+    ]);
     if (this.lastOrderRead?.key === key && this.lastOrderRead.watch === watch) return;
     this.stopLastOrderRead();
     const read: NonNullable<PeriodDialog["lastOrderRead"]> = { key, watch };
     this.lastOrderRead = read;
     read.stop = watch(
-      { departmentId, periodId, menuId, staffMenuIds: sortedStaffMenus },
+      { departmentId, periodId, menuId, staffMenuIds: sortedStaffMenus, onlineMenu },
       (choices) => {
         if (this.lastOrderRead !== read) return;
         this.lastOrderChoices = choices;
@@ -341,6 +351,7 @@ export class PeriodDialog extends LitElement {
       a.name === b.name &&
       a.colour === b.colour &&
       a.menuId === b.menuId &&
+      a.onlineMenu?.menuId === b.onlineMenu?.menuId &&
       a.floorPlanSetId === b.floorPlanSetId &&
       a.departmentId === b.departmentId &&
       a.staffMenuIds.length === b.staffMenuIds.length &&
@@ -417,6 +428,7 @@ export class PeriodDialog extends LitElement {
       const id = refusal.params?.menuId;
       const submitted = this.submitted ?? this.input;
       if (id === submitted.menuId) return "menuId";
+      if (submitted.onlineMenu?.menuId === id && id) return "onlineMenu";
       if (submitted.staffMenuIds.includes(id as string)) return "staffMenuIds";
     }
     return undefined;
@@ -431,7 +443,7 @@ export class PeriodDialog extends LitElement {
     }
     return this.feedback.attempted ? (this.ownErrors[field] ?? "") : "";
   }
-  private changed(field: Field, value: string | readonly string[]) {
+  private changed(field: Field, value: string | readonly string[] | MenuPeriodInput["onlineMenu"]) {
     this.draft = { ...this.draft, [field]: value };
     if (field === "menuId")
       this.draft = {
@@ -442,7 +454,12 @@ export class PeriodDialog extends LitElement {
     if (field === "departmentId") this.draft = { ...this.draft, floorPlanSetId: "" };
     if (field === "departmentId" && !this.colourPicked)
       this.draft = { ...this.draft, colour: firstUnusedCalendarColour(this.shownColourUsers) };
-    if (field === "departmentId" || field === "menuId" || field === "staffMenuIds")
+    if (
+      field === "departmentId" ||
+      field === "menuId" ||
+      field === "staffMenuIds" ||
+      field === "onlineMenu"
+    )
       this.syncLastOrderRead();
     if (this.refusalField() === field) this.refusal = undefined;
     this.scope?.changed();
@@ -761,6 +778,31 @@ export class PeriodDialog extends LitElement {
             if (current()) this.changed("menuId", event.detail.value);
           }}
         ></wt-combobox>
+        ${
+          this.collectionAvailable
+            ? html`<wt-combobox
+                name="onlineMenu"
+                label=${t("period.online_menu")}
+                .value=${this.draft.onlineMenu?.menuId ?? (this.draft.onlineMenu ? "off" : "customer")}
+                .options=${[
+                  { value: "customer", label: t("period.online_customer") },
+                  ...this.menuOptions(),
+                  { value: "off", label: t("period.online_off") },
+                ]}
+                .error=${this.error("onlineMenu")}
+                ?disabled=${this.busy}
+                @wt-change=${(event: CustomEvent<{ value: string }>) => {
+                  event.stopPropagation();
+                  const { value } = event.detail;
+                  if (current())
+                    this.changed(
+                      "onlineMenu",
+                      value === "customer" ? null : { menuId: value === "off" ? null : value },
+                    );
+                }}
+              ></wt-combobox>`
+            : nothing
+        }
         <wt-combobox
           name="staffMenuIds"
           label=${t("opening.staff_menus")}

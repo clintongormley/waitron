@@ -1037,12 +1037,15 @@ export const VENUE_SERVICE_ROUTES: ModuleRoutes = {
         const menuId = requireUuidParam(c.req.query("menuId") ?? "", "MenuId");
         const asked = c.req.query("periodId");
         const periodId = asked === undefined ? undefined : requireUuidParam(asked, "MenuPeriodId");
+        const onlineId = c.req.query("onlineMenuId");
+        const onlineMenu =
+          onlineId === undefined ? null : { menuId: requireUuidParam(onlineId, "MenuId") };
         const staffMenuIds = (c.req.queries("staffMenuId") ?? []).map((id) =>
           requireUuidParam(id, "MenuId"),
         );
         return c.json(
           await viewed(sessionId, (tx) =>
-            readLastOrderChoices(tx, { departmentId, menuId, periodId, staffMenuIds }),
+            readLastOrderChoices(tx, { departmentId, menuId, periodId, staffMenuIds, onlineMenu }),
           ),
         );
       }),

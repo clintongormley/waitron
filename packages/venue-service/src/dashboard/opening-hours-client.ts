@@ -84,6 +84,7 @@ export class OpeningHoursApi {
   ): () => void {
     const params = new URLSearchParams({ departmentId: draft.departmentId, menuId: draft.menuId });
     if (draft.periodId) params.set("periodId", draft.periodId);
+    if (draft.onlineMenu?.menuId) params.set("onlineMenuId", draft.onlineMenu.menuId);
     for (const id of draft.staffMenuIds) params.append("staffMenuId", id);
     return this.#watches.watch(
       `venue-service:last-order-choices:${params}`,

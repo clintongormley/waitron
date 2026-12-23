@@ -69,7 +69,10 @@ it.each([
   const locale = currentLocale();
   setLocale("en-GB");
   onTestFinished(() => setLocale(locale));
-  await mountWidget<HTMLElementTagNameMap["dashboard-menu-delete-dialog"]>(
+  const { innerWidth, innerHeight } = window;
+  onTestFinished(() => page.viewport(innerWidth, innerHeight));
+  await page.viewport(390, 844);
+  const { el } = await mountWidget<HTMLElementTagNameMap["dashboard-menu-delete-dialog"]>(
     "dashboard-menu-delete-dialog",
     {
       menu: { id: "winter", name: "Winter", kind: "menu" },
@@ -78,15 +81,24 @@ it.each([
         getMenuDeleteImpact: async (): Promise<MenuDeleteImpact> => ({
           ...impact,
           periods: [
-            { ...impact.periods[0]!, starting: replacement === "starting_online", replacement },
+            {
+              ...impact.periods[0]!,
+              departmentName: "Garden dining room",
+              starting: replacement === "starting_online",
+              replacement,
+            },
           ],
         }),
       },
     },
   );
   await expect
-    .element(page.getByText(label + " for Dining · Evening"), { timeout: 1500 })
+    .element(page.getByText(label + " for Garden dining room · Evening"), { timeout: 1500 })
     .toBeVisible();
+  const text = el
+    .shadowRoot!.querySelector("wt-combobox")!
+    .shadowRoot!.querySelector(".field-label-text")!;
+  expect(text.scrollWidth).toBeLessThanOrEqual(text.clientWidth);
 });
 
 class DeleteLeaveApp extends LitElement {
