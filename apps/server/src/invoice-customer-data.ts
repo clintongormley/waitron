@@ -48,29 +48,6 @@ export interface InvoiceCustomerSale {
   total: string;
 }
 
-export async function findInvoiceCustomerSales(
-  tx: Transaction,
-  taxId: string,
-  options?: {
-    chunk?: number;
-    identifierType?: RecipientIdentifierType;
-    identifierCountryCode?: string;
-  },
-): Promise<InvoiceCustomerSale[]> {
-  return matchingSales(
-    tx,
-    (row) =>
-      options?.identifierType === undefined
-        ? row.counterparty_identifier_type === null &&
-          row.counterparty_identifier_country_code === null &&
-          normaliseInvoiceTaxId(row.counterparty_tax_id) === taxId
-        : row.counterparty_identifier_type === options.identifierType &&
-          row.counterparty_identifier_country_code === options.identifierCountryCode &&
-          row.counterparty_tax_id === taxId,
-    options?.chunk,
-  );
-}
-
 function literal(text: string) {
   return '"' + text.replaceAll('"', '""') + '"';
 }
@@ -500,13 +477,14 @@ function invoiceIdentity({
 
 async function invoiceMatches(tx: Transaction, ids: string[]) {
   // A name can change between invoices. Expand only the exact issuing country, kind and number.
-  const rows = await invoiceRows(tx, [
+  const rows = await invoiceRows(
+    tx,
     sql`sales.counterparty_tax_id is not null and
       (sales.counterparty_tax_id, ifnull(sales.counterparty_identifier_type,''), ifnull(sales.counterparty_identifier_country_code,'')) in (
         select counterparty_tax_id, ifnull(counterparty_identifier_type,''), ifnull(counterparty_identifier_country_code,'')
         from sales where id in ${selectedIds(ids)}
       )`,
-  ]);
+  );
   const groups = new Map<string, { identity: RecipientIdentifier; sales: InvoiceCustomerSale[] }>();
   for (const sale of rows.reverse()) {
     const identity = invoiceIdentity(sale);
@@ -518,66 +496,39 @@ async function invoiceMatches(tx: Transaction, ids: string[]) {
   return [...groups.values()];
 }
 
-type NamedSale = {
-  id: string;
-  counterparty_tax_id: string;
-  counterparty_identifier_type: string | null;
-  counterparty_identifier_country_code: string | null;
-};
-
-async function matchingSales(
-  tx: Transaction,
-  matches: (row: NamedSale) => boolean,
-  chunk = SALE_LOOKUP_CHUNK,
-) {
-  // No ORDER BY: ordering by issued_at walks the issue-time index and fetches every row by
-  // position, slower than the plain scan (plan decision 6).
-  const named = tx.all<NamedSale>(
-    sql`select id, counterparty_tax_id, counterparty_identifier_type, counterparty_identifier_country_code from sales where counterparty_tax_id is not null`,
-  );
-  const matched = named.filter(matches).map((row) => row.id);
-  const filters = [];
-  for (let start = 0; start < matched.length; start += chunk) {
-    filters.push(inArray(sales.id, matched.slice(start, start + chunk)));
-  }
-  return invoiceRows(tx, filters);
-}
-
-async function invoiceRows(tx: Transaction, filters: SQL[]) {
+async function invoiceRows(tx: Transaction, filter: SQL) {
   const found: InvoiceCustomerSale[] = [];
-  for (const filter of filters) {
-    const rows = await tx
-      .select({
-        id: sales.id,
-        code: invoiceSeries.code,
-        number: sales.invoiceNumber,
-        issuedAt: sales.issuedAt,
-        name: sales.counterpartyLegalName,
-        taxId: sales.counterpartyTaxId,
-        identifierType: sales.counterpartyIdentifierType,
-        identifierCountryCode: sales.counterpartyIdentifierCountryCode,
-        countryCode: sales.counterpartyCountryCode,
-        address: sales.counterpartyAddress,
-        total: sales.total,
-      })
-      .from(sales)
-      .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
-      .where(filter);
-    for (const row of rows)
-      found.push({
-        saleId: row.id,
-        invoice: formatInvoiceNumber(row.code, row.number),
-        code: row.code,
-        number: row.number,
-        issuedAt: row.issuedAt,
-        name: row.name ?? "",
-        taxId: row.taxId ?? "",
-        ...storedRecipientIdentifier(row.identifierType, row.identifierCountryCode),
-        countryCode: row.countryCode ?? "",
-        address: row.address ?? "",
-        total: centsToDecimal(row.total),
-      });
-  }
+  const rows = await tx
+    .select({
+      id: sales.id,
+      code: invoiceSeries.code,
+      number: sales.invoiceNumber,
+      issuedAt: sales.issuedAt,
+      name: sales.counterpartyLegalName,
+      taxId: sales.counterpartyTaxId,
+      identifierType: sales.counterpartyIdentifierType,
+      identifierCountryCode: sales.counterpartyIdentifierCountryCode,
+      countryCode: sales.counterpartyCountryCode,
+      address: sales.counterpartyAddress,
+      total: sales.total,
+    })
+    .from(sales)
+    .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
+    .where(filter);
+  for (const row of rows)
+    found.push({
+      saleId: row.id,
+      invoice: formatInvoiceNumber(row.code, row.number),
+      code: row.code,
+      number: row.number,
+      issuedAt: row.issuedAt,
+      name: row.name ?? "",
+      taxId: row.taxId ?? "",
+      ...storedRecipientIdentifier(row.identifierType, row.identifierCountryCode),
+      countryCode: row.countryCode ?? "",
+      address: row.address ?? "",
+      total: centsToDecimal(row.total),
+    });
   return found.sort((a, b) => {
     if (a.issuedAt !== b.issuedAt) return a.issuedAt < b.issuedAt ? -1 : 1;
     return a.saleId < b.saleId ? -1 : 1;

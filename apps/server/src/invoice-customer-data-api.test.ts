@@ -505,6 +505,12 @@ describe("the invoice customer search", () => {
     }
   });
 
+  it("accepts a document fragment without a valid tax check digit", async () => {
+    const response = await lookup("B12345678");
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ customers: [] });
+  });
+
   it("answers an unknown number with no invoices", async () => {
     expect(getCountryPack("ES")!.taxIdentifier!.validate(UNKNOWN_VALID).valid).toBe(true);
     const response = await lookup(UNKNOWN_VALID);
@@ -778,6 +784,7 @@ it("refuses malformed input after permission without echoing it", async () => {
   for (const value of [
     " ",
     "a b",
+    {},
     email + ", other@example.org",
     [email],
     { email },
