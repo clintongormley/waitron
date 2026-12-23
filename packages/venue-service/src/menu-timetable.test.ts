@@ -1921,6 +1921,15 @@ describe("statements", () => {
       return texts;
     });
 
+  it("reads the live versions for a day of collection menus together", async () => {
+    const v = await timed();
+    const statements = await statementsOf(async (tx) => {
+      const day = await collectionDay(tx, v.diningRoom, madrid(MONDAY, "08:00"));
+      expect(day.menus.length).toBeGreaterThan(1);
+    });
+    expect(statements.filter((text) => text.includes('from "menu_releases"'))).toHaveLength(1);
+  });
+
   it("moves a zone to its new department without accessing retired zone menu tables", async () => {
     const v = await timed();
     const before = await scoped((tx) => readOpeningHoursModel(tx, AT));

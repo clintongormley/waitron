@@ -16,6 +16,8 @@ export function collectionTimes(
   at: Date,
 ): CollectionTimes | null {
   const { wantedAt, preparationMinutes, now } = request;
+  if (!(wantedAt >= at) || !Number.isFinite(preparationMinutes) || preparationMinutes < 0)
+    return null;
   const lastOrdersAt = now ? at : new Date(wantedAt.getTime() - preparationMinutes * 60_000);
   return lastOrdersAt < at ? null : { wantedAt, lastOrdersAt };
 }

@@ -1,6 +1,16 @@
+import { decimal } from "@waitron/shared";
+import { menuItems } from "@waitron/menu";
+import { eq } from "drizzle-orm";
+import { publishWorkingMenu } from "./testing/publish-menu.js";
 import { randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
-import { type Transaction, collectionSchedule, withTransaction, workingOrders } from "@waitron/db";
+import {
+  type Transaction,
+  menuPeriods,
+  collectionSchedule,
+  withTransaction,
+  workingOrders,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { createMenu, setTakeawayVatRate, updateProduct } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -29,9 +39,15 @@ async function lunch() {
   return withTransaction(suite.db, async (tx) => {
     const { zoneId, menuId } = await offerProducts(tx);
     const { departmentId } = await resolveZoneContext(tx, zoneId);
+    const inPerson = await createMenu(tx, { name: "In person" });
+    const [always] = await tx
+      .select()
+      .from(menuPeriods)
+      .where(eq(menuPeriods.departmentId, departmentId));
+    await updateMenuPeriod(tx, always!.id, { menuId: inPerson.id, staffMenuIds: [] });
     const period = await saveMenuPeriod(tx, departmentId, {
       name: "Lunch",
-      menuId: (await createMenu(tx, { name: "In person" })).id,
+      menuId: inPerson.id,
       onlineMenu: { menuId },
       staffMenuIds: [],
       lastOrders: [{ kind: "no_preparation", minutes: -15 }],
@@ -147,6 +163,20 @@ it("prices an online-only dish at pickup but refuses preparation at last orders"
     expect(await tx.select().from(workingOrders)).toMatchObject([
       { id, source: "customer", deviceId: null, dining: "takeaway" },
     ]);
+    const earlier = (await read(tx, at("13:35"), at("08:00"), 20))!;
+    expect(
+      (
+        await createCollectionOrder(
+          tx,
+          venue.cfg,
+          randomUUID(),
+          zoneId,
+          [{ menuItemId, quantity: "1" }],
+          earlier,
+          guest,
+        )
+      ).gross.total,
+    ).toBe("25.00");
   });
 });
 
@@ -236,5 +266,84 @@ it("reports the same collection differences on preview and send, saving only a c
       order: { collection: guest, gross: { total: "25.00" } },
     });
     expect(await tx.select().from(collectionSchedule)).toMatchObject([{ orderId: send.orderId }]);
+  });
+});
+
+it("quotes and returns the saved set price for both a separate steak and an explicit set", async () => {
+  const { venue, zoneId, menuId, read, at, wantedAt, guest } = await lunch();
+  await withTransaction(suite.db, async (tx) => {
+    const menuItemId = venue.offerFor("Steak");
+    const steak = (await read(tx, wantedAt))!.offers.offers.find((o) => o.id === menuItemId)!;
+    const set = await setMenuOnFullMenu(tx, menuId, steak.productId);
+    const pick = { menuItemId, variantId: null, options: [], extras: [] };
+    for (const dish of [
+      { key: "steak", kind: "dish", quantity: 1, ...pick },
+      {
+        key: "set",
+        kind: "set_menu",
+        setMenuId: set.menuId,
+        picks: [{ ...pick, menuItemId: set.menuItemId }],
+      },
+    ]) {
+      const input = {
+        zoneId,
+        wantedAt,
+        preparationMinutes: 11,
+        now: false,
+        basket: { menuVersionId: set.versionId, dishes: [dish], expectedTotal: "14.00" },
+      };
+      const check = (send?: { orderId: string; guest: typeof guest }) =>
+        checkCollectionOrder(tx, venue.cfg, input, at("08:00"), send);
+      expect((await check()).quote).toMatchObject({
+        total: "14.00",
+        lines: [{ price: "14.00" }],
+        differences: [],
+      });
+      const orderId = randomUUID();
+      expect((await check({ orderId, guest })).order?.gross.total).toBe("14.00");
+      expect((await priceStoredOrderForIssuance(tx, orderId)).gross.total).toBe("14.00");
+    }
+  });
+});
+
+it("applies the simplified invoice limit to both checks before writing", async () => {
+  const { venue, zoneId, menuId, at, wantedAt, guest } = await lunch();
+  await withTransaction(suite.db, async (tx) => {
+    const menuItemId = venue.offerFor("Steak");
+    const cfg = { ...venue.cfg, simplifiedInvoiceLimit: decimal("3000.00") };
+    const dishes = [
+      {
+        key: "steak",
+        kind: "dish",
+        quantity: 1,
+        menuItemId,
+        variantId: null,
+        options: [],
+        extras: [],
+      },
+    ];
+    for (const cents of [300001, 300000]) {
+      await tx.update(menuItems).set({ grossPrice: cents }).where(eq(menuItems.id, menuItemId));
+      const menuVersionId = await publishWorkingMenu(tx, menuId);
+      const expectedTotal = cents === 300001 ? "3000.01" : "3000.00";
+      const input = {
+        zoneId,
+        wantedAt,
+        preparationMinutes: 11,
+        now: false,
+        basket: { menuVersionId, dishes, expectedTotal },
+      };
+      for (const send of [undefined, { orderId: randomUUID(), guest }]) {
+        const result = checkCollectionOrder(tx, cfg, input, at("08:00"), send);
+        if (cents === 300001) {
+          await expect(result).rejects.toMatchObject({
+            code: "sale.total_exceeds_simplified_limit",
+          });
+          expect(await tx.select().from(workingOrders)).toEqual([]);
+        } else {
+          expect((await result).quote).toMatchObject({ total: "3000.00", differences: [] });
+        }
+      }
+    }
   });
 });

@@ -1,3 +1,4 @@
+import { groupingLine } from "./set-menu-grouping-line.js";
 import { workingOrders, type Transaction } from "@waitron/db";
 import type { GroupingLine } from "@waitron/orders-sales/set-menu-grouping-plan.js";
 import { centsToDecimal, thousandthsToDecimal } from "@waitron/shared";
@@ -54,10 +55,7 @@ export async function readDraftPreview(
     const offers = new Map(round.offers.offers.map((offer) => [offer.id, offer]));
     expanded.rows.forEach((row, index) => {
       const context = expanded.lineContexts[index]!;
-      const offer = context.setMenuOffer?.offer ?? offers.get(context.menuItemId)!;
-      const parent = row.parentLineId == null;
-      const productId = row.productId ?? null;
-      if (parent) {
+      if (row.parentLineId == null) {
         const portion = row.cohortOrdinal! - 1;
         const { sources: origins } = draft!.lines[expanded.requestOfRow[index]!]!;
         let indexOfOrigin = origins.length - 1;
@@ -69,29 +67,7 @@ export async function readDraftPreview(
         });
       }
       draftRows.set(row.id!, row);
-      lines.push({
-        id: row.id!,
-        lineNo: row.lineNo,
-        parentLineId: row.parentLineId ?? null,
-        listedProductId: parent ? offer.productId : productId,
-        listedVariantId: parent && productId !== offer.productId ? productId : null,
-        countsAsCourseId: row.countsAsCourseId ?? null,
-        menuItemId: context.menuItemId,
-        soldByMeasure:
-          parent &&
-          (offer.variants.find(({ id }) => id === productId) ?? offer).unit.measure === true,
-        quantity: row.quantity,
-        listUnitPriceGross: null,
-        unitPriceGross: row.unitPriceGross,
-        lineTotal: row.lineTotal,
-        aLaCarteUnitPrice: row.aLaCarteUnitPrice ?? null,
-        creditedTo: draft!.ownerId,
-        setMenuRole: null,
-        setMenuId: context.setMenuId ?? null,
-        setMenuVersionId: null,
-        setMenuLineId: null,
-        setMenuPlace: null,
-      });
+      lines.push(groupingLine(row, context, offers, draft!.ownerId));
     });
   }
 

@@ -1,3 +1,4 @@
+import { priceStoredOrderForIssuance } from "./stored-order-lines.js";
 import { collectionPricing, collectionRouting } from "./collection-pricing.js";
 import { guestBasket, quoteGuestBasket, refused } from "./guest-order.js";
 import { saveCollection, type CollectionGuest } from "@waitron/orders-sales/collection.js";
@@ -24,7 +25,7 @@ export async function createCollectionOrder(
     { zoneId, keepDining: "takeaway", collection: pricing },
   );
   await saveCollection(tx, orderId, pricing, collection);
-  return { ...order, collection };
+  return { ...order, ...(await priceStoredOrderForIssuance(tx, orderId)), collection };
 }
 
 export async function checkCollectionOrder(

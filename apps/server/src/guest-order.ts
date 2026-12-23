@@ -1,3 +1,5 @@
+import { refuseOverSimplifiedLimit } from "@waitron/core";
+import { groupCollectionPrices } from "./collection-grouping.js";
 import { newId, type Database, type Transaction } from "@waitron/db";
 import { readExtraSelections, readOptionSelections } from "@waitron/menu";
 import { takesExtras } from "@waitron/menu/src/unit-extras.js";
@@ -102,14 +104,15 @@ export async function quoteGuestBasket(
   menuId: string,
   offers: Awaited<ReturnType<typeof VENUE_SERVICE.listZoneOffers>>,
   routing: ReturnType<typeof routingOnce>,
-  collectAll = false,
+  collection = false,
 ) {
   const { menuVersionId, expectedTotal, lines } = input;
-  const requested: ParkOrderRequest["lines"] = [];
+  const basketLines: ParkOrderRequest["lines"] = [];
   if (!offers.menus.some((m) => m.id === menuId && m.versionId === menuVersionId))
-    return { quote: refused("not_on_menu"), requested };
+    return { quote: refused("not_on_menu"), requested: [] };
 
   async function price(lines: typeof input.lines, requested: ParkOrderRequest["lines"] = []) {
+    const fullCollection = collection && requested === basketLines;
     const amounts = lines.map(() => 0);
     const parents: number[] = [];
     for (const [i, { key, quantity, setMenuId, picks }] of lines.entries()) {
@@ -173,10 +176,11 @@ export async function quoteGuestBasket(
       }
     }
     try {
-      const { lineRows } = await priceOrderLines(
+      const billId = newId();
+      const priced = await priceOrderLines(
         tx,
         cfg,
-        newId(),
+        billId,
         requested,
         zoneId,
         offers,
@@ -186,12 +190,13 @@ export async function quoteGuestBasket(
         routing,
       );
       let parent = -1;
-      for (const row of lineRows) {
+      for (const row of priced.lineRows) {
         if (row.parentLineId === null) parent++;
         const i = parents[parent]!;
         if (row.parentLineId !== null || lines[i]!.setMenuId === null)
           amounts[i] = amounts[i]! + row.lineTotal;
       }
+      if (fullCollection) await groupCollectionPrices(tx, billId, priced, parents, amounts);
     } catch (error) {
       if (error instanceof AppError) {
         const { menuItemId, menuItemIds, productId, optionListId, extraListId } = error.params;
@@ -233,6 +238,7 @@ export async function quoteGuestBasket(
       throw error;
     }
     const total = centsToDecimal(amounts.reduce((sum, n) => sum + n, 0));
+    if (fullCollection) refuseOverSimplifiedLimit(cfg.simplifiedInvoiceLimit, total);
     return {
       total,
       lines: lines.map(({ key }, i) => ({ key, price: centsToDecimal(amounts[i]!) })),
@@ -242,16 +248,30 @@ export async function quoteGuestBasket(
     };
   }
 
-  const quote = await price(lines, requested);
-  if (collectAll && lines.length > 1 && quote.differences.some((d) => d.what !== "price")) {
-    const differences: ReturnType<typeof refused>["differences"] = [];
-    for (const line of lines) {
-      const result = await price([line]);
-      for (const difference of result.differences) {
-        if (difference.what !== "price") differences.push(difference);
+  const quote = await price(lines, basketLines);
+  if (!collection || !quote.differences.some((d) => d.what !== "price"))
+    return { quote, requested: basketLines };
+
+  const differences: ReturnType<typeof refused>["differences"] = [];
+  let remaining = lines;
+  let result: Awaited<ReturnType<typeof price>> = quote;
+  while (remaining.length) {
+    const refusedLines = result.differences.filter((d) => d.what !== "price");
+    if (!refusedLines.length) break;
+    if (remaining.length > 1 && refusedLines.some((d) => d.key === null)) {
+      // A shared option or product can leave the refusal without a line key.
+      for (const line of remaining) {
+        for (const difference of (await price([line])).differences)
+          if (difference.what !== "price") differences.push(difference);
       }
+      break;
     }
-    if (differences.length) return { quote: { ...quote, differences }, requested: [] };
+    for (const difference of refusedLines)
+      if (difference.what !== "price") differences.push(difference);
+    const keys = new Set(refusedLines.map((d) => d.key));
+    remaining = remaining.filter((line) => !keys.has(line.key));
+    if (remaining.length < 1 || refusedLines.some((d) => d.key === null)) break;
+    result = await price(remaining);
   }
-  return { quote, requested };
+  return { quote: differences.length ? { ...quote, differences } : quote, requested: [] };
 }

@@ -11,6 +11,9 @@ it("allows a start exactly now, refuses a past start and prepares Now immediatel
   const request = { wantedAt, preparationMinutes: 20, now: false };
   expect(collectionTimes(request, start)).toEqual({ wantedAt, lastOrdersAt: start });
   expect(collectionTimes(request, later)).toBeNull();
+  expect(collectionTimes({ ...request, now: true }, new Date(wantedAt.getTime() + 1))).toBeNull();
+  for (const preparationMinutes of [-1, NaN])
+    expect(collectionTimes({ ...request, preparationMinutes }, start)).toBeNull();
   expect(collectionTimes({ ...request, now: true }, later)).toEqual({
     wantedAt,
     lastOrdersAt: later,
