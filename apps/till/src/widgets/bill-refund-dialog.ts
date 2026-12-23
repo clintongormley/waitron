@@ -266,7 +266,6 @@ export class TillBillRefundDialog extends LitElement {
   @property({ attribute: false }) reasonsFailure?: FailedReadView;
   @property({ attribute: false }) retryReasons?: () => Promise<void>;
 
-  /** Set while refunding all the bill is paid over would file a corrected receipt. */
   @property({ attribute: false }) receiptOffer: RefundReceiptOffer | null = null;
 
   @state() private howMuch: "whole" | "part" = "whole";

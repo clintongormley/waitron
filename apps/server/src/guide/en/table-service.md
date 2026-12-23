@@ -681,10 +681,9 @@ When a payment was taken in a way this device does not take, the window says
 When you finish the table, the dishes you chose to refund come off each paid bill. Its corrected
 receipt is emailed when the bill's latest receipt was emailed and not printed, and the box can send
 email; otherwise it prints. If it can go neither way, **Alerts** on the dashboard lists it until it is
-printed from **Find a bill or receipt** on a till with a receipt printer. A **Refund** window lists
+emailed from the **Refund** window, or printed from **Find a bill or receipt** on a till with a receipt printer. A **Refund** window lists
 each bill now paid over; choose one to refund the difference. When there is only one, it opens
-straight away. If the corrected receipt was neither printed nor emailed and the window offers both,
-choose **Print receipt** or **Email receipt** there.
+straight away.
 
 When the guests will wait and take their food from the counter, choose **They'll collect it at the
 counter** instead. It is offered when at least one of the dishes has a station ticket. Nothing is

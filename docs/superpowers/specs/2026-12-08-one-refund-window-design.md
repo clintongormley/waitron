@@ -155,6 +155,8 @@ refused (watcher-cleared, 14 and 15 Dec). Then:
   _2026-12-23 (A2011): on the Refund sheet staff may choose Print or an email address for the correction
   their refund files; that replaces the known address for that bill only. A refund the recovery job
   finishes uses the known address._
+  _2026-12-23 (A2011): the same choice covers a bill's first receipt that a refund issues and, in the refund window
+  after Finish table, a correction that was only listed; the till sends those emails after the refund._
 - **Changing the customer** (Change customer, or Make it a full invoice for a receipt) on a reopened
   bill closes it at once, whatever its money, and issues the new invoice the way the person chose
   there. If dishes or discounts also changed in this reopening, Waitron first files their correction

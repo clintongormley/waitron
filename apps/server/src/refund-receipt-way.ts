@@ -29,11 +29,9 @@ export function parseRefundReceiptWay(
 
 /**
  * How the document a refund of `billId` completed at `completedAt` made due was first delivered:
- * the correction of the bill's latest reopening, when the refund completed while that reopening was
- * open and it has since closed with one; else the bill's first receipt, when issued since. A part
- * refund whose bill a later payment or refund closed also reads that document. Undefined otherwise,
- * when a correction went a way no settle close sends it, and while a first receipt this till can
- * print has not been: the till asks for that print after the refund.
+ * the correction that closed the bill's latest reopening, when that was open at `completedAt`; else
+ * the bill's first receipt, when issued since. Undefined when there is none, or no delivery of it
+ * is found, as while the till is still to ask for a first receipt's print.
  */
 export async function readRefundReceipt(
   tx: Transaction,
@@ -68,9 +66,7 @@ export async function readListedCorrection(
   return { fullInvoice: await correctionTargetNamesACustomer(tx, id) };
 }
 
-type Reopening = typeof billReopenings.$inferSelect;
-
-async function latestReopening(tx: Transaction, billId: string): Promise<Reopening | undefined> {
+async function latestReopening(tx: Transaction, billId: string) {
   const [reopening] = await tx
     .select()
     .from(billReopenings)
@@ -81,8 +77,10 @@ async function latestReopening(tx: Transaction, billId: string): Promise<Reopeni
 }
 
 /** A settle close emails under its reopening's id. */
-const deliveryOfCorrection = async (tx: Transaction, { id, correctiveSaleId }: Reopening) =>
-  correctiveSaleId === null ? undefined : firstDeliveryOf(tx, correctiveSaleId, id);
+const deliveryOfCorrection = async (
+  tx: Transaction,
+  { id, correctiveSaleId }: typeof billReopenings.$inferSelect,
+) => (correctiveSaleId === null ? undefined : firstDeliveryOf(tx, correctiveSaleId, id));
 
 /** How `saleId` first went out, its own email or A4 page being the delivery under `ownKey`: a later
  * copy to another address is not read. */

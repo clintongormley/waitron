@@ -705,10 +705,9 @@ acepta, la ventana dice **Este dispositivo no puede devolver este pago.**
 Cuando la mesa se cierra, a cada cuenta pagada se le quitan los platos que has elegido devolver, y su
 ticket corregido se envía por correo si el último ticket de la cuenta se envió así y no se imprimió, y
 el servidor puede enviar correo; si no, se imprime. Si no puede salir de ninguna de las dos formas,
-aparece en **Avisos** del panel hasta que se imprime desde **Buscar cuenta o ticket** en una caja con
+aparece en **Avisos** del panel hasta que se envía desde la ventana **Devolución** o se imprime desde **Buscar cuenta o ticket** en una caja con
 impresora de tickets. Una ventana **Devolución** muestra cada una de esas cuentas que ahora está
 pagada de más; elige una para devolver la diferencia. Si solo hay una, se abre directamente.
-Si el ticket corregido no se ha impreso ni enviado y la ventana ofrece las dos opciones, elige en ella **Imprimir ticket** o **Enviar por correo**.
 
 Si los clientes van a esperar y recoger la comida en el mostrador, elige **Lo recogerán en el
 mostrador**. Aparece cuando al menos uno de los platos tiene comanda de estación. No se cancela ni se
