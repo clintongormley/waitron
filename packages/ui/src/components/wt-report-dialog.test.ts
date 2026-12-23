@@ -1,6 +1,6 @@
 import { localReportCopy } from "../problem-report-test-helpers.js";
-import { afterEach, expect, test, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { afterEach, expect, onTestFinished, test, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
 import { cleanup, mount, formMessageOf } from "../test-helpers.js";
 import type { WtTextarea } from "./wt-textarea.js";
 import type { WtButton } from "./wt-button.js";
@@ -331,6 +331,35 @@ test("keeps a failed save editable and saves the revised report before offering 
   expect(sendButton(el)).not.toBeNull();
 });
 
+test("keeps Save inside the dialog and sends no report without its id", async () => {
+  const { el } = await cloudReady();
+  const save = vi.fn(async () => {}),
+    click = vi.fn();
+  el.cloud!.saveProblemReport = save;
+  el.reportId = undefined;
+  await settle(el);
+  el.addEventListener("click", click);
+  el.shadowRoot!.querySelector<WtButton>("[data-save]")!.click();
+  expect(save).not.toHaveBeenCalled();
+  expect(click).not.toHaveBeenCalled();
+});
+
+test("keeps a successful retry when the interrupted save fails late", async () => {
+  const { el } = await cloudReady();
+  const pending = deferred<void>();
+  el.cloud!.saveProblemReport = () => pending.promise;
+  el.shadowRoot!.querySelector<WtButton>("[data-save]")!.click();
+  await settle(el);
+  el.cloud = fakeCloud().cloud;
+  await settle(el);
+  await saveLocal(el);
+  pending.reject(new Error("offline"));
+  await pending.promise.catch(() => undefined);
+  await settle(el);
+  expect(el.shadowRoot!.querySelector("wt-modal")?.heading).toBe(localReportCopy.saved);
+  expect(await messageText(el)).toBeFalsy();
+});
+
 test("shows an interrupted save after reconnect and ignores the old answer", async () => {
   const { el } = await cloudReady();
   const pending = deferred<void>();
@@ -354,14 +383,20 @@ test("shows an interrupted save after reconnect and ignores the old answer", asy
 test.each(["sent", "queued"] as const)(
   "keeps a %s report on screen across reconnect",
   async (delivery) => {
+    const [width, height] = [window.innerWidth, window.innerHeight];
+    onTestFinished(() => page.viewport(width, height));
+    await page.viewport(390, 844);
     const { el, sends } = await cloudReady();
     const root = el.shadowRoot!;
+    const actions = root.querySelector("wt-form-actions")!;
+    expect(actions.hasAttribute("stacked")).toBe(true);
     const modal = root.querySelector<WtModal>("wt-modal")!;
     expect(modal.size).toBe("standard");
     root.querySelector<WtButton>("[data-save]")!.focus();
     await saveLocal(el);
     const close = root.querySelector('[slot="cancel"]');
     expect(root.activeElement).toBe(close);
+    expect(actions.hasAttribute("stacked")).toBe(true);
     expect(root.querySelector(".description-notice")?.textContent).toBe(localReportCopy.saved);
     expect(root.querySelector("wt-textarea")).toBeNull();
     expect(root.querySelector("[data-save]")).toBeNull();
@@ -371,6 +406,7 @@ test.each(["sent", "queued"] as const)(
     await sendAnswered(el, sends, (p) => p.resolve({ delivery }));
     expect(root.activeElement).toBe(close);
     expect(modal.size).toBe("compact");
+    expect(actions.hasAttribute("stacked")).toBe(false);
     el.cloud = fakeCloud().cloud;
     await settle(el);
     expect(statusText(el)).toBe(words[delivery]);

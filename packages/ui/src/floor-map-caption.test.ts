@@ -728,6 +728,7 @@ describe("renderCaption: the job", () => {
     expect(at(49, "Order", { height: 50 })).toBeUndefined();
     expect(at(49, "Order", { outlined: true })).toBeUndefined();
     expect(at(49, "Order", { allergy: true })).toBeUndefined();
+    expect(at(60, "Finish", { allergy: true })).toBeUndefined();
     expect(at(49, "Order", { fill: "seated" })).toBeUndefined();
 
     // The longer word clears the curve first but still needs both 4px insets.
