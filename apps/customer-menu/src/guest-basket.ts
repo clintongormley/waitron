@@ -1,3 +1,4 @@
+import type { CustomerMenuPage } from "./customer-menu-page.js";
 import { findSet, SetSelection, type GuestSet } from "./guest-set-menu.js";
 import { courseLabel } from "./customer-menu-dish.js";
 import { choiceCaution, extraCaution } from "./customer-menu-filters.js";
@@ -64,6 +65,18 @@ function orderable(dish: Dish) {
 
 type DishEntry = { offer: string; count: number; picks: Picks };
 type SavedEntry = DishEntry | { set: string; picks: SetSelection["picks"] };
+
+export function basketRefresh(
+  page: Pick<CustomerMenuPage, "orderState" | "menuChanged" | "requestUpdate">,
+  onEmpty: () => void,
+) {
+  return (empty?: boolean, change?: string) => {
+    if (change === "time_closed") page.orderState = "closed";
+    if (change === "not_on_menu") page.menuChanged = true;
+    if (empty) onEmpty();
+    page.requestUpdate();
+  };
+}
 
 export class GuestBasket {
   readonly #counts = new Map<string, DishEntry | SetSelection>();

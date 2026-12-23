@@ -1,6 +1,6 @@
 import "@waitron/ui/src/components/wt-notice.js";
 
-import { GuestBasket } from "./guest-basket.js";
+import { GuestBasket, basketRefresh } from "./guest-basket.js";
 import { scrollSource, jumpToMenuHeading } from "@waitron/ui/src/menu-jump.js";
 import { menuFontFamily, menuFontSource } from "./customer-menu-appearance.js";
 import "./customer-menu-font.css";
@@ -729,12 +729,9 @@ export class CustomerMenuPage extends LitElement {
       else
         this.#basket = new GuestBasket(
           menu.ordering.edition,
-          (empty, change) => {
-            if (change === "time_closed") this.orderState = "closed";
-            if (change === "not_on_menu") this.menuChanged = true;
-            if (empty && this.detail?.member.kind === "basket") this.#returnToMenu(this.detail);
-            this.requestUpdate();
-          },
+          basketRefresh(this, () => {
+            if (this.detail?.member.kind === "basket") this.#returnToMenu(this.detail);
+          }),
           menu,
           this.standalone,
         );
