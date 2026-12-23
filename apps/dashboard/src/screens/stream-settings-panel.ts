@@ -46,6 +46,7 @@ const EMPTY: StreamBucketBody = {
 
 /** `ProbeFailure` in `packages/stream/src/probe.ts`. */
 const PROBE_REASON_KEYS: Readonly<Record<string, StringKey>> = {
+  encryption_blocked: "stream.probe.encryption_blocked",
   encryption_unavailable: "stream.probe.encryption_unavailable",
   encryption_ignored: "stream.probe.encryption_ignored",
   access_denied: "stream.probe.access_denied",

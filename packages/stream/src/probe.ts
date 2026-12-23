@@ -7,6 +7,7 @@ import type { ListedObject, ObjectStore, StoreCall, StoredObject } from "./objec
 export const PROBE_PREFIX = "waitron-probe/";
 
 export type ProbeFailure =
+  | "encryption_blocked"
   | "encryption_unavailable"
   | "encryption_ignored"
   | "access_denied"

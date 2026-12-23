@@ -45,7 +45,7 @@ import "./errors.js";
 export interface StreamApiDeps {
   db: Database;
   node: NodeDatabase;
-  /** This box; Save is refused while its pair link exists. */
+  /** Test and Save are refused while this box has a pair link. */
   nodeId: string;
   ring: KeyRing;
   stream: Pick<StreamHost, "reload" | "status">;
@@ -62,7 +62,11 @@ export interface StreamApiDeps {
    * Throws when the bucket gives no answer at all, or when `signal` ends before the check has its
    * answer.
    */
-  prepareEncryption: (bucket: BucketConfig, signal: AbortSignal) => Promise<ProbeResult>;
+  prepareEncryption: (
+    bucket: BucketConfig,
+    signal: AbortSignal,
+    mode: "test" | "save",
+  ) => Promise<ProbeResult>;
   /** Shared with the backup routes, which also read and then write the key in `backup.env`. */
   turns: Turns;
 }
@@ -146,11 +150,6 @@ export function mountStreamApi(app: Hono, deps: StreamApiDeps, log: Logger): voi
   };
   const bucketWait = (c: Context): AbortSignal =>
     AbortSignal.any([c.req.raw.signal, AbortSignal.timeout(deps.probeLimitMs ?? PROBE_LIMIT_MS)]);
-  const probeOrRefuse = async (bucket: BucketConfig, signal: AbortSignal): Promise<void> => {
-    const result = await deps.probe(bucket, signal);
-    if (!result.ok) throw new AppError("backup.stream_test_failed", { reason: result.reason });
-  };
-
   const archivePlaces = async (): Promise<ArchivePlace[]> => {
     // An unreadable record refuses Save: read as none held, it would skip the overlap check.
     const read = await readHeldArchiveSettings(deps.db, deps.ring);
@@ -227,6 +226,22 @@ export function mountStreamApi(app: Hono, deps: StreamApiDeps, log: Logger): voi
     }
   };
 
+  const checkLocation = async (c: Context, mode: "test" | "save"): Promise<BucketConfig> => {
+    guardPrimary();
+    if (mode === "save") await requireFreshManagementSignIn(deps.db, requireManagementSession(c));
+    await refuseWhilePaired(deps.node);
+    await requireKey();
+    const bucket = await readBucketBody(c);
+    await refuseArchiveOverlap(bucket);
+    const signal = bucketWait(c);
+    const result = await deps.probe(bucket, signal);
+    if (!result.ok) throw new AppError("backup.stream_test_failed", { reason: result.reason });
+    const encryption = await deps.prepareEncryption(bucket, signal, mode);
+    if (!encryption.ok)
+      throw new AppError("backup.stream_test_failed", { reason: encryption.reason });
+    return bucket;
+  };
+
   app.get("/api/backup/stream", (c) =>
     run(c, log, async () => {
       await authorize(c);
@@ -237,8 +252,7 @@ export function mountStreamApi(app: Hono, deps: StreamApiDeps, log: Logger): voi
   app.post("/api/backup/stream/test", (c) =>
     run(c, log, async () => {
       await authorize(c);
-      const bucket = await readBucketBody(c);
-      await probeOrRefuse(bucket, bucketWait(c));
+      await checkLocation(c, "test");
       return c.json({ ok: true });
     }),
   );
@@ -250,18 +264,7 @@ export function mountStreamApi(app: Hono, deps: StreamApiDeps, log: Logger): voi
   app.put("/api/backup/stream", (c) =>
     run(c, log, async () => {
       const personId = await authorize(c);
-      guardPrimary();
-      await requireFreshManagementSignIn(deps.db, requireManagementSession(c));
-      await refuseWhilePaired(deps.node);
-      await requireKey();
-      const bucket = await readBucketBody(c);
-      await refuseArchiveOverlap(bucket);
-      const signal = bucketWait(c);
-      await probeOrRefuse(bucket, signal);
-      const encryption = await deps.prepareEncryption(bucket, signal);
-      if (!encryption.ok) {
-        throw new AppError("backup.stream_test_failed", { reason: encryption.reason });
-      }
+      const bucket = await checkLocation(c, "save");
       return deps.turns(async () => {
         guardPrimary();
         await refuseArchiveOverlap(bucket); // Again: archive settings may have changed meanwhile.

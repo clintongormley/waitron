@@ -158,7 +158,7 @@ export const catalanBackups = {
     "En desar, es pot activar l’ús de claus de xifratge proporcionades pel client als ajustos de la ubicació de la còpia de seguretat. Aquest canvi es manté si falla una comprovació posterior.",
   "stream.form.cancel": "Cancel·la",
   "stream.form.test_passed":
-    "La ubicació de la còpia de seguretat ha superat les comprovacions d’accés i d’escriptura segura. En desar es comprova també el xifratge.",
+    "La ubicació de la còpia de seguretat ha superat les comprovacions d’accés, escriptura segura i xifratge.",
   "stream.field.bucket_characters":
     "Fes servir només lletres minúscules, xifres, punts i guionets.",
   "stream.field.prefix_folders":
@@ -172,6 +172,8 @@ export const catalanBackups = {
   "stream.turn_off": "Desactiva",
   "stream.restart": "Torna a iniciar la còpia",
   "stream.turn_off_confirm": "Vols desactivar aquesta còpia?",
+  "stream.probe.encryption_blocked":
+    "Els seus ajustos bloquegen les claus de xifratge proporcionades pel client.",
   "stream.probe.encryption_unavailable":
     "La ubicació de la còpia de seguretat ha rebutjat la comprovació del xifratge.",
   "stream.probe.encryption_ignored":
@@ -293,13 +295,15 @@ export const valencianBackups = {
   "stream.form.encryption_setting":
     "En guardar, es pot activar l’ús de claus de xifratge proporcionades pel client en els ajustos de la ubicació de la còpia de seguretat. Este canvi es manté si falla una comprovació posterior.",
   "stream.form.test_passed":
-    "La ubicació de la còpia de seguretat ha superat les comprovacions d’accés i d’escriptura segura. En guardar es comprova també el xifratge.",
+    "La ubicació de la còpia de seguretat ha superat les comprovacions d’accés, escriptura segura i xifratge.",
   "stream.field.prefix_folders":
     "No es poden fer servir dos barres seguides ni una carpeta que es diga «.» o «..».",
   "stream.field.check": "Comprova este valor.",
   "stream.error.recovery_key_too_short":
     "La clau de les còpies d’este servidor és massa curta i la còpia contínua no la pot fer servir.",
   "stream.turn_off_confirm": "Vols desactivar esta còpia?",
+  "stream.probe.encryption_blocked":
+    "Els seus ajustos bloquegen les claus de xifratge proporcionades pel client.",
   "stream.probe.encryption_unavailable":
     "La ubicació de la còpia de seguretat ha rebutjat la comprovació del xifratge.",
   "stream.probe.encryption_ignored":

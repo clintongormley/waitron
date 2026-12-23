@@ -178,7 +178,7 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
   "apps/dashboard/src/screens/servers-screen.test.ts": { reason: DASHBOARD_WORDING, findings: 11 },
   "apps/dashboard/src/screens/stream-settings-panel.test.ts": {
     reason: DASHBOARD_WORDING,
-    findings: 7,
+    findings: 6,
   },
   "apps/dashboard/src/screens/units-screen.test.ts": {
     reason: "checks translated unit labels and accent-insensitive product search",

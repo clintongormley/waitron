@@ -567,6 +567,25 @@ describe("stream settings routes", () => {
     },
   );
 
+  it("Test names a provider block on customer keys", async () => {
+    const { app } = harness({
+      prepareEncryption: async () => ({
+        ok: false,
+        reason: "encryption_blocked",
+        detail: "private provider reply",
+      }),
+    });
+    const cookie = await login(app);
+    const response = await app.request("/api/backup/stream/test", {
+      method: "POST",
+      ...json(cookie, BODY),
+    });
+    expect(response.status).toBe(422);
+    expect(await response.json()).toEqual({
+      error: { code: "backup.stream_test_failed", params: { reason: "encryption_blocked" } },
+    });
+  });
+
   it.each(["encryption_unavailable", "encryption_ignored"] as const)(
     "Save refuses %s before minting, sealing or saving anything",
     async (reason) => {
@@ -579,26 +598,39 @@ describe("stream settings routes", () => {
         })),
       });
       const cookie = await login(app);
+      const test = await app.request("/api/backup/stream/test", {
+        method: "POST",
+        ...json(cookie, BODY),
+      });
+      expect(test.status).toBe(422);
+      expect(await test.json()).toEqual({
+        error: { code: "backup.stream_test_failed", params: { reason } },
+      });
       const res = await app.request("/api/backup/stream", { method: "PUT", ...json(cookie, BODY) });
       expect(res.status).toBe(422);
       expect(await res.json()).toEqual({
         error: { code: "backup.stream_test_failed", params: { reason } },
       });
-      expect(deps.prepareEncryption).toHaveBeenCalledWith(BUCKET, expect.any(AbortSignal));
+      expect(deps.prepareEncryption).toHaveBeenCalledWith(BUCKET, expect.any(AbortSignal), "save");
       expect(order).toEqual([]);
       expect(await storedBucket()).toBeNull();
     },
   );
 
-  it("Test leaves bucket encryption settings alone", async () => {
+  it("Test uses the probe deadline in test mode without a fresh sign-in", async () => {
     const { app, deps } = harness();
     const cookie = await login(app);
+    await withTransaction(suite.db, (tx) => setFreshManagementSignIn(tx, cookie, false));
     const res = await app.request("/api/backup/stream/test", {
       method: "POST",
       ...json(cookie, BODY),
     });
     expect(res.status).toBe(200);
-    expect(deps.prepareEncryption).not.toHaveBeenCalled();
+    expect(deps.prepareEncryption).toHaveBeenCalledExactlyOnceWith(
+      BUCKET,
+      vi.mocked(deps.probe).mock.calls[0]![1],
+      "test",
+    );
   });
 
   it("Save refuses a bucket that fails the probe and stores nothing", async () => {
@@ -796,6 +828,12 @@ describe("stream settings routes", () => {
     await clearBucket();
     const { app, deps, reload } = harness({}, null);
     const cookie = await login(app);
+    const test = await app.request("/api/backup/stream/test", {
+      method: "POST",
+      ...json(cookie, BODY),
+    });
+    expect(test.status).toBe(409);
+    expect(await test.json()).toMatchObject({ error: { code: "backup.recovery_key_missing" } });
     const res = await app.request("/api/backup/stream", { method: "PUT", ...json(cookie, BODY) });
     expect(res.status).toBe(409);
     expect(await res.json()).toMatchObject({ error: { code: "backup.recovery_key_missing" } });
@@ -903,6 +941,12 @@ describe("stream settings routes", () => {
   it("Save is refused on a node that is not the primary, before any probe", async () => {
     const { app, deps } = harness({ isPrimary: () => false });
     const cookie = await login(app);
+    const test = await app.request("/api/backup/stream/test", {
+      method: "POST",
+      ...json(cookie, BODY),
+    });
+    expect(test.status).toBe(409);
+    expect(await test.json()).toMatchObject({ error: { code: "backup.not_primary" } });
     const res = await app.request("/api/backup/stream", { method: "PUT", ...json(cookie, BODY) });
     expect(res.status).toBe(409);
     expect(await res.json()).toMatchObject({ error: { code: "backup.not_primary" } });
@@ -926,6 +970,12 @@ describe("stream settings routes", () => {
     try {
       const { app, deps, reload } = harness({}, "recovery-key-one-strong");
       const cookie = await login(app);
+      const test = await app.request("/api/backup/stream/test", {
+        method: "POST",
+        ...json(cookie, BODY),
+      });
+      expect(test.status).toBe(409);
+      expect(await test.json()).toMatchObject({ error: { code: "backup.spare_stream_active" } });
       const res = await app.request("/api/backup/stream", { method: "PUT", ...json(cookie, BODY) });
       expect(res.status).toBe(409);
       expect(await res.json()).toMatchObject({ error: { code: "backup.spare_stream_active" } });
@@ -1204,6 +1254,14 @@ describe("stream settings routes", () => {
       try {
         const { app, deps, reload } = harness({}, "recovery-key-one-strong");
         const cookie = await login(app);
+        const test = await app.request("/api/backup/stream/test", {
+          method: "POST",
+          ...json(cookie, { ...BODY, prefix: `archives/${VENUE_ID}` }),
+        });
+        expect(test.status).toBe(400);
+        expect(await test.json()).toMatchObject({
+          error: { code: "backup.archive_namespace_overlap" },
+        });
         const res = await app.request("/api/backup/stream", {
           method: "PUT",
           ...json(cookie, { ...BODY, prefix: `archives/${VENUE_ID}` }),

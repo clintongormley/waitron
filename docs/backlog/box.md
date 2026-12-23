@@ -1417,8 +1417,8 @@ seconds to answer a request whose body is already sent, such as a delete of 1,00
 Amazon S3 answered one delete of 1,000 tiny keys in 1,040 ms on 2026-10-14 (A538-10), and other
 providers, and larger or busier buckets, were not measured; and the idle limit's tests run the
 handler's below-6,000 ms path, while its production path was measured by hand, not by a test.
-The settings screen's bucket Test, and Save's bucket and customer-key checks together, end after
-a minute or when the browser drops the request (`PROBE_LIMIT_MS`, `apps/server/src/stream-api.ts`).
+On the settings screen, Test and Save each give the storage and customer-key checks together
+one minute. Both stop when the browser drops the request (`PROBE_LIMIT_MS`, `apps/server/src/stream-api.ts`).
 A check cut off this way, even during its clean-up, can leave its one test object in the bucket,
 under `waitron-probe/` inside the configured prefix, since its clean-up runs under the same signal
 (`probeBucket`, `packages/stream/src/probe.ts`; `prepareBucketEncryption`,

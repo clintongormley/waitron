@@ -1761,14 +1761,14 @@ declare module "@waitron/shared" {
     "backup.reload_in_progress": Record<string, never>;
     /** The bucket's copy marker changed or records a newer claim, so the existing copy cannot be retried. */
     "backup.stream_held_by_another_box": Record<string, never>;
-    /** Saving bucket settings was asked while this box holds a pair link: the venue copies to its
+    /** Test or Save found a pair link: the venue copies to its
      * standby. */
     "backup.spare_stream_active": Record<string, never>;
     /** WAITRON_BACKUP_RECOVERY_KEY is unset (or, for a join, too short to use) where one is
      * needed: a backup destination is configured (refused at load so an unattended backup can
      * never write an unencrypted or box-key-encrypted artifact), or a spare asks this box to join while its `backup.env` holds no usable key
      * (`mirror-bundle-api.ts`), refused on this box before anything is reserved; or a backups
-     * Save or the bucket copy's Save finds no key held, which only "Change the backup key" then
+     * Save or the bucket copy's Test or Save finds no key held, which only "Change the backup key" then
      * writes. */
     "backup.recovery_key_missing": Record<string, never>;
     /** "Change the backup key" found a `WAITRON_BACKUP_KEY_NUMBER` in `backup.env` that is not a
@@ -1809,7 +1809,7 @@ declare module "@waitron/shared" {
      */
     "backup.source_kind_unsupported": { kind: string };
     /**
-     * A backup admin route (`apply`/`disable`/`rotate`) or the bucket copy's Save or switch-off was refused
+     * A backup admin route (`apply`/`disable`/`rotate`) or the bucket copy's Test, Save or switch-off was refused
      * because this node is not the primary; only the primary runs the backup duty. */
     "backup.not_primary": Record<string, never>;
     "backup.not_enabled": Record<string, never>;
@@ -1847,7 +1847,7 @@ declare module "@waitron/shared" {
      * `reason` names the part that failed, never its value, which could be a secret. */
     "backup.archive_settings_invalid": { reason: string };
     /** A stored archive record could not be read. `disable` has no settings to keep switched off,
-     * the bucket copy's Save (`PUT /api/backup/stream`) cannot check its folder against the
+     * the bucket copy's Test or Save cannot check its folder against the
      * archive's; an archive Save replaces the record. `reason` is the read's error code, never the
      * record. */
     "backup.archive_settings_unreadable": { reason: string };

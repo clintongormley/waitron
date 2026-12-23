@@ -271,6 +271,9 @@ describe("stream-settings-panel: the bucket form", () => {
   });
 
   it("Test sends the typed bucket and says it passed", async () => {
+    const previous = currentLocale();
+    setLocale("en-GB");
+    onTestFinished(() => setLocale(previous));
     const api = stubApi();
     const { el } = await mount(api);
     fillRequired(el);
@@ -284,6 +287,9 @@ describe("stream-settings-panel: the bucket form", () => {
       accessKeyId: "AKIAEXAMPLE",
       secretAccessKey: "not-a-real-secret-0123456789",
     });
+    expect(text(el, "[data-test=test-passed]")).toBe(
+      "Your backup location passed the access, safe-write and encryption checks.",
+    );
     expect(text(el, "[data-test=test-passed]")).toBe(t("stream.form.test_passed"));
   });
 
@@ -333,7 +339,7 @@ describe("stream-settings-panel: the bucket form", () => {
     },
   );
 
-  it.each(["create_only_ignored", "batch_delete_refused"] as const)(
+  it.each(["create_only_ignored", "batch_delete_refused", "encryption_blocked"] as const)(
     "a failed Test shows the localised refusal and the failed check, %s, in words",
     async (reason) => {
       const api = stubApi({
@@ -441,25 +447,30 @@ describe("stream-settings-panel: the bucket form", () => {
   it.each([
     [
       "en-GB",
-      "This venue already has a spare box for its continuous copy. The venue can copy its data to only one place at a time, so nothing was saved.",
+      "This venue already has a spare box for its continuous copy. The venue can copy its data to only one place at a time.",
     ],
     [
       "es-ES",
-      "Este local ya tiene un servidor de reserva para su copia continua. Solo se pueden copiar los datos a un sitio a la vez, así que no se ha guardado nada.",
+      "Este local ya tiene un servidor de reserva para su copia continua. Solo se pueden copiar los datos a un sitio a la vez.",
     ],
   ] as const)(
-    "explains in %s a Save refused because the venue copies to its standby, and leaves Save working",
+    "explains in %s why a paired spare prevents Test and Save, and leaves Save working",
     async (locale, message) => {
       const previous = currentLocale();
       setLocale(locale);
       try {
         const api = stubApi({
+          testStreamBucket: vi
+            .fn()
+            .mockRejectedValue({ code: "backup.spare_stream_active", params: {}, status: 409 }),
           saveStreamSettings: vi
             .fn()
             .mockRejectedValue({ code: "backup.spare_stream_active", params: {}, status: 409 }),
         });
         const { el } = await mount(api);
         fillRequired(el);
+        await press(el, "test");
+        expect(await bottomOf(el)).toBe(message);
         await press(el, "save");
         expect(await bottomOf(el)).toBe(message);
         expect(disabled(el, "save")).toBe(false);

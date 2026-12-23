@@ -3140,7 +3140,7 @@ export const en = {
     "Save can allow customer-supplied encryption keys in your backup location’s settings. That change remains if a later check fails.",
   "stream.form.cancel": "Cancel",
   "stream.form.test_passed":
-    "Your backup location passed the access and safe-write checks. Save also checks encryption support.",
+    "Your backup location passed the access, safe-write and encryption checks.",
   "stream.field.bucket_characters": "Use only lowercase letters, digits, dots and hyphens.",
   "stream.field.prefix_folders":
     'Two slashes in a row, or a folder named "." or "..", cannot be used.',
@@ -3153,6 +3153,7 @@ export const en = {
   "stream.turn_off": "Turn off",
   "stream.restart": "Start the copy again",
   "stream.turn_off_confirm": "Turn off this copy?",
+  "stream.probe.encryption_blocked": "Its settings block customer-supplied encryption keys.",
   "stream.probe.encryption_unavailable": "Your backup location refused the encryption check.",
   "stream.probe.encryption_ignored":
     "This provider lets a file be read without its encryption key.",
@@ -8601,7 +8602,7 @@ export const es: Record<StringKey, string> = {
     "Guardar puede permitir claves de cifrado proporcionadas por el cliente en los ajustes de la ubicación de la copia de seguridad. Ese cambio se mantiene si una comprobación posterior falla.",
   "stream.form.cancel": "Cancelar",
   "stream.form.test_passed":
-    "La ubicación de la copia de seguridad ha superado las comprobaciones de acceso y escritura segura. Al guardar también se comprueba el cifrado.",
+    "La ubicación de la copia de seguridad ha superado las comprobaciones de acceso, escritura segura y cifrado.",
   "stream.field.bucket_characters": "Usa solo minúsculas, cifras, puntos y guiones.",
   "stream.field.prefix_folders":
     'No se pueden usar dos barras seguidas ni una carpeta llamada "." o "..".',
@@ -8614,6 +8615,8 @@ export const es: Record<StringKey, string> = {
   "stream.turn_off": "Desactivar",
   "stream.restart": "Volver a iniciar la copia",
   "stream.turn_off_confirm": "¿Desactivar esta copia?",
+  "stream.probe.encryption_blocked":
+    "Sus ajustes bloquean las claves de cifrado proporcionadas por el cliente.",
   "stream.probe.encryption_unavailable":
     "La ubicación de la copia de seguridad ha rechazado la comprobación de cifrado.",
   "stream.probe.encryption_ignored":

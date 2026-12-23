@@ -188,7 +188,7 @@ export const galicianBackups = {
     "Ao gardar, é posible que se permita usar chaves de cifrado propias na configuración da localización das copias de seguridade. O cambio mantense se falla unha comprobación posterior.",
   "stream.form.cancel": "Cancela",
   "stream.form.test_passed":
-    "A localización das copias de seguridade superou as comprobacións de acceso e de escritura segura. Ao gardar, tamén se comproba se admite cifrado.",
+    "A localización das copias de seguridade superou as comprobacións de acceso, escritura segura e cifrado.",
   "stream.field.bucket_characters": "Usa só letras minúsculas, cifras, puntos e guións.",
   "stream.field.prefix_folders":
     "A ruta non pode ter dúas barras seguidas nin cartafoles chamados «.» ou «..».",
@@ -201,6 +201,7 @@ export const galicianBackups = {
   "stream.turn_off": "Desactiva",
   "stream.restart": "Volve iniciar a copia",
   "stream.turn_off_confirm": "Queres desactivar esta copia?",
+  "stream.probe.encryption_blocked": "A súa configuración bloquea as chaves de cifrado propias.",
   "stream.probe.encryption_unavailable":
     "A localización das copias de seguridade rexeitou a comprobación de cifrado.",
   "stream.probe.encryption_ignored":

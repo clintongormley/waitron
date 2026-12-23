@@ -76,7 +76,7 @@ export async function verifyStreamKey(
 export async function prepareBucketEncryption(
   bucket: BucketConfig,
   clientFor: typeof createBucketClient = createBucketClient,
-  call?: StoreCall,
+  call?: StoreCall & { mode?: "test" | "save" },
 ): Promise<ProbeResult> {
   const client = clientFor(bucket);
   const sent = { abortSignal: call?.signal };
@@ -107,6 +107,12 @@ export async function prepareBucketEncryption(
           rule.BlockedEncryptionTypes?.EncryptionType?.includes("SSE-C"),
         )
       ) {
+        if (call?.mode === "test")
+          return {
+            ok: false,
+            reason: "encryption_blocked",
+            detail: "customer keys are blocked by storage settings",
+          };
         operation = "put";
         await client.send(
           new PutBucketEncryptionCommand({
@@ -127,7 +133,6 @@ export async function prepareBucketEncryption(
     } catch (error) {
       if (statusOf(error) === null) throw error;
       // A provider may already honour keys without offering this settings API or Put permission.
-      // Only the object controls below decide whether these settings can be saved.
     }
     requestedKey = key;
     operation = "put";

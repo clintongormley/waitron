@@ -242,12 +242,12 @@ it.each([
 });
 
 it.each([
-  ["ca-ES", "no s’ha desat res."],
-  ["ca-ES-valencia", "no s’ha guardat res."],
-] as const)("names the spare box's copy when saving fails in %s", (locale, noSave) => {
+  ["ca-ES", "Només es poden copiar les dades a un lloc alhora."],
+  ["ca-ES-valencia", "Només es poden copiar les dades en un lloc alhora."],
+] as const)("names the spare box's copy in %s", (locale, limit) => {
   const message = codeMessage("backup.spare_stream_active", locale);
   expect(message).toContain("un servidor de reserva per a la còpia contínua.");
-  expect(message).toContain(noSave);
+  expect(message.endsWith(limit)).toBe(true);
 });
 
 it.each([

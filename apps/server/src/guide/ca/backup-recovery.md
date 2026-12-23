@@ -243,13 +243,11 @@ no repara res. Per substituir els ajustos desats, torna a triar les destinacions
 claus de xifratge i els fitxers de les còpies.
 
 Si la còpia contínua indica que no s’han pogut fer servir els ajustos amb seguretat, tria **Canvia la ubicació de la
-còpia de seguretat** a **Còpies de seguretat**. Corregeix els camps marcats. **Prova** comprova la ubicació sense
-desar els ajustos. Abans d’aplicar-los, **Desa i activa** també comprova que es pugui llegir un fitxer de prova amb la
-clau correcta i que es rebutgi la lectura amb una clau incorrecta o sense clau.
-
-Si es rebutja la ubicació en desar, segueix el missatge per activar les claus de xifratge aportades pel client o tria
-un altre proveïdor. En desar es pot activar l’ús d’aquestes claus a la ubicació de la còpia de seguretat. El canvi es
-manté encara que falli una comprovació posterior. **Cancel·la** conserva els ajustos desats. El formulari no pot
+còpia de seguretat** a **Còpies de seguretat**. Corregeix els camps marcats. **Prova** comprova l’accés, l’escriptura segura i el xifratge sense canviar els ajustos.
+Llegeix un fitxer de prova amb la clau correcta i comprova que no es pugui llegir amb una clau incorrecta ni sense clau.
+Si el proveïdor permet llegir el fitxer sense la clau correcta, tria un altre proveïdor.
+**Prova** també indica si els ajustos del proveïdor bloquegen les claus de xifratge proporcionades pel client.
+**Desa i activa** pot habilitar aquestes claus i repeteix les comprovacions. El canvi en els ajustos del proveïdor es manté encara que falli una comprovació posterior. **Cancel·la** conserva els ajustos desats. El formulari no pot
 diagnosticar un error de configuració del servidor mateix. Si el problema continua, conserva les claus de xifratge i
 les còpies que ja tens.
 

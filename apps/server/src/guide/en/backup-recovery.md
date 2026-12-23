@@ -214,8 +214,12 @@ nothing either; to replace the saved settings, choose the destinations again and
 your backup encryption keys and existing backup files.
 
 If the continuous copy says its settings could not be used safely, choose **Change backup location** in
-**Backups**. Correct the fields it marks. **Test** checks the backup location without saving settings;
-**Save and turn on** also checks that a test file can be read with its matching key and that reads with a wrong key or no key are refused before applying the settings. If Save refuses the backup location, follow the message to enable those keys or choose another provider. Save can allow customer-supplied encryption keys in your backup location’s settings. That change remains if a later check fails. **Cancel** leaves the saved settings as they were. This form
+**Backups**. Correct the fields it marks. **Test** checks access, safe writes and encryption without changing settings.
+It reads a test file with the right key and checks that a wrong key or no key fails.
+If the provider lets you read the file without the right key, choose another provider.
+**Test** also tells you if your provider’s settings block customer-supplied encryption keys.
+**Save and turn on** can enable those keys and repeats the checks. The change to your provider’s
+settings remains if a later check fails. **Cancel** leaves the saved settings as they were. This form
 cannot diagnose a failure in the box's own configuration. Keep your backup encryption keys and existing
 copies if the refusal persists.
 
