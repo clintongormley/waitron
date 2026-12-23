@@ -18,6 +18,7 @@ const ONGOING_CODE_SOURCES = [
   "apps/server/src/clock-disagrees-alert.ts",
   "apps/server/src/clock-sync-alert.ts",
   "apps/server/src/clock-unconfirmed-alert.ts",
+  "apps/server/src/customer-menu-alert.ts",
   "apps/server/src/identity-change-alert.ts",
 ];
 

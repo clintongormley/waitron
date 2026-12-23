@@ -489,6 +489,7 @@ import { deleteIdentityChangeNote, readIdentityChangeNote } from "./identity-cha
 import { startClockCheck, startClockState } from "./start-clock-check.js";
 import { gateSeatOnStartClock, startClockGateHolds } from "./start-clock-gate.js";
 import { clockSyncAlertSource } from "./clock-sync-alert.js";
+import { createCustomerMenuAlert } from "./customer-menu-alert.js";
 import { createStagingTurn } from "./backup-staging-turn.js";
 import { readDiskUsage, type DiskUsage } from "./disk-usage.js";
 import { createSpaceFreer, surveyLeftovers, type LeftoverDeps } from "./free-space-now.js";
@@ -3848,6 +3849,7 @@ async function bootServer(
     contentLanguageRules,
     modules: enabledAtStart,
   });
+  const menuAlert = createCustomerMenuAlert(config, db, cloudConnection, cloudPrimary, now);
   const serverAlertSources: AlertSource[] = [
     jobFailingAlertSource({ views: () => jobRunner.views(), now }),
     clockSyncAlertSource({
@@ -3887,6 +3889,7 @@ async function bootServer(
     }),
     passScreenAlertSource(),
     deviceBatteryAlertSource(),
+    menuAlert.source,
   ];
   if (paymentsEnabled)
     serverAlertSources.push(
@@ -4736,7 +4739,7 @@ async function bootServer(
     jobRunner.add(
       cloudConnectionJob({
         connection: cloudConnection,
-        plannedHandover: move,
+        plannedHandover: menuAlert.lookingFirst(move),
         managementOrigin: config.managementOrigin,
         onEmergencyError: (error, level) =>
           log(level, "cloud.emergency_read_failed", { errorCode: codeOf(error) }),

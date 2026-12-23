@@ -164,10 +164,8 @@ Adding its source to the general list would also rebuild unrelated tables such a
 
 A sibling guard, `scripts/ongoing-alert-codes.test.ts`, holds the ongoing (non-incident) source codes
 to the same English-and-Spanish wording bar; it too reads source TEXT and hand-lists its source files
-(`apps/server/src/alert-sources.ts`, `packages/fiscal-verifactu/src/submission-alerts.ts`,
-`packages/fiscal-verifactu/src/certificate-alerts.ts`,
-`packages/fiscal-verifactu/src/clock-behind-alerts.ts`, `apps/server/src/clock-disagrees-alert.ts`), so an ongoing source added in any other file
-is silently missed until it is added to that list.
+in `ONGOING_CODE_SOURCES`, so an ongoing source added in any other file is silently missed until it
+is added to that list.
 
 ## General code is English only
 

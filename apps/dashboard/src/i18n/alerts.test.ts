@@ -1,9 +1,9 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { alertMessage, hasAlertMessage } from "./alerts.js";
 import { codeMessage } from "./codes.js";
 import { ALERT_MESSAGES, ALERT_WORDS } from "./alert-messages.js";
 import { formatAbsoluteDate, formatRecentMinute } from "@waitron/shared";
-import { t } from "./t.js";
+import { setLocale, t } from "./t.js";
 
 it.each([
   ["en-GB", "The box keeps failing at checking the box's clock. It keeps trying by itself."],
@@ -2357,3 +2357,19 @@ it("identifies ended payments by code or start time and distinguishes refund out
     "Order 15 (transaction T15) was charged by SumUp after the online payment ended. The refund of €8.00 is still unconfirmed after an hour. If it is missing in SumUp, refund it there.",
   );
 });
+
+it.each([
+  ["en-GB", "Customers may be unable to open your online menu."],
+  ["es-ES", "Es posible que los clientes no puedan abrir tu carta en línea."],
+  ["ca-ES", "Pot ser que els clients no puguin obrir la teva carta en línia."],
+  ["ca-ES-valencia", "Pot ser que els clients no puguen obrir la teua carta en línia."],
+  ["gl-ES", "É posible que a clientela non poida abrir a túa carta en liña."],
+])(
+  "says customers may be unable to open the online menu, or that Cloud access ended (%s)",
+  (locale, down) => {
+    onTestFinished(() => setLocale("en"));
+    setLocale(locale);
+    expect(alertMessage("customer_menu.unreachable", {}, locale)).toBe(down);
+    expect(alertMessage("customer_menu.cloud_ended", {}, locale)).toBe(t("cloud.ended"));
+  },
+);

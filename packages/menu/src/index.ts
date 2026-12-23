@@ -165,6 +165,7 @@ export {
 } from "./menu-structure.js";
 export { saveMenuStructure } from "./menu-structure-save.js";
 export {
+  hasOnlineMenu,
   readCustomerMenuOnlineSettings,
   readCustomerMenuSettings,
   saveCustomerMenuSettings,

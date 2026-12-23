@@ -721,6 +721,22 @@ export const ALERT_MESSAGES: Readonly<
     "gl-ES": "{reason:clock_sync_off}",
     "ca-ES": "{reason:clock_sync_off}",
   },
+  "customer_menu.unreachable": {
+    en: "Customers may be unable to open your online menu.",
+    es: "Es posible que los clientes no puedan abrir tu carta en línea.",
+    "gl-ES": "É posible que a clientela non poida abrir a túa carta en liña.",
+    "ca-ES": "Pot ser que els clients no puguin obrir la teva carta en línia.",
+    "ca-ES-valencia": "Pot ser que els clients no puguen obrir la teua carta en línia.",
+  },
+  // The words of `cloud.ended`, which this file cannot import.
+  "customer_menu.cloud_ended": {
+    en: "Cloud access for this box has ended. It was stopped here or in Waitron Cloud.",
+    es: "El acceso a Cloud de este servidor ha terminado. Se detuvo aquí o en Waitron Cloud.",
+    "gl-ES": "Rematou o acceso deste servidor a Cloud. Detívose aquí ou en Waitron Cloud.",
+    "ca-ES": "S’ha acabat l’accés a Cloud d’aquest servidor. S’ha aturat aquí o a Waitron Cloud.",
+    "ca-ES-valencia":
+      "S’ha acabat l’accés a Cloud d’este servidor. S’ha aturat ací o a Waitron Cloud.",
+  },
   "clock.jump_detected": {
     en: "This device's clock went backwards: it changed by {wallClockDeltaSeconds} seconds. Check its date and time.",
     es: "La hora de este servidor ha retrocedido: ha cambiado {wallClockDeltaSeconds} segundos. Revisa su fecha y hora.",
