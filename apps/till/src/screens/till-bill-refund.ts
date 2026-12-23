@@ -48,8 +48,13 @@ import { readPendingTicket } from "../state/items-paid.js";
 import type { BillRefunding, SettlementDocument } from "../state/till-app-types.js";
 import { refundReceiptOffer } from "../widgets/bill-refund-delivery.js";
 import { readInvoiceDeliveryOptions } from "./invoice-details-view.js";
-import { emailedToText, type RefundNotice } from "../widgets/payment-taken.js";
-import { refundNoticeOf, type BillRefundOutcome } from "./refund-outcome.js";
+import { refundedText, type RefundNotice } from "../widgets/payment-taken.js";
+import {
+  refundNoticeOf,
+  tellsUndelivered,
+  undeliveredText,
+  type BillRefundOutcome,
+} from "./refund-outcome.js";
 import { approverRefusal, type ApproverRefusal } from "../widgets/supervisor-override-dialog.js";
 import "../widgets/bill-refund-dialog.js";
 
@@ -846,7 +851,7 @@ export class BillRefunds {
             paymentId,
             {
               ...submission.request,
-              ...(open.receipt && { receipt: open.receipt }),
+              ...(open.receipt && open.receipt !== "none" && { receipt: open.receipt }),
               ...(override && { override }),
             },
             { signal },
@@ -897,8 +902,7 @@ export class BillRefunds {
     if (before !== undefined && before !== "settled" && result.balance.status === "settled")
       void this.app.documentDelivery.printOwedReceipt(open.billId);
     const refunded = refundNoticeOf(open, result);
-    const { emailedTo } = refunded;
-    const sayEmailed = () => emailedTo && this.app.say(emailedToText(emailedTo));
+    const sayEmailed = () => refunded.emailedTo && this.app.say(refundedText(refunded));
     if (refunded.method === "cash" && returned !== "0.00" && refunded.state === "completed")
       refunded.amount = moneyPlus(returned, refunded.amount);
     const current = open.live?.current ?? paying?.openingRefund;
@@ -931,23 +935,17 @@ export class BillRefunds {
 
   /** For a correction the box listed, returns what opens the customer's document on it. */
   async #undelivered(open: BillRefunding, receipt: BillRefundResult["receipt"]) {
-    if (receipt?.way !== "listed") return;
     const mayPrint = this.actions.mayPrintReceipt;
-    // A till that may not print is told so only when the box could not email either.
-    if (
-      !mayPrint &&
-      open.receipt?.medium !== "email" &&
-      open.deliveryOptions?.emailAvailable !== false
-    )
-      return;
-    const undelivered = mayPrint ? "document.no_receipt_printer" : "payment.receipt_no_way";
+    if (!tellsUndelivered(open, receipt, mayPrint)) return;
+    const equipment = this.app.equipment();
     const { api, operatorSession } = this.actions;
     const ticket = await readPendingTicket(api, open.billId);
     if (api !== this.actions.api || operatorSession !== this.actions.operatorSession) return;
+    const undelivered = undeliveredText(open, ticket, mayPrint, equipment);
     const moved =
       open.surface === "table" && !open.found && this.actions.activeTabId !== open.billId;
     if (ticket === null || moved) {
-      this.app.say(t(undelivered));
+      this.app.say(undelivered);
       return;
     }
     return (startsSale = false) =>

@@ -15,7 +15,6 @@ import type {
   AllocationPreview,
   BillBalance,
   BillPaymentView,
-  RefundReceiptChoice,
   ShownInvoice,
   Tender,
 } from "../api/payments-api.js";
@@ -33,7 +32,13 @@ import type { ShownPayRequest } from "../widgets/bill-pay-confirmation.js";
 import type { CancelCreditDone, CancelCreditRefusal } from "../widgets/cancel-credit-dialog.js";
 import type { SeatedRead } from "../widgets/table-targets.js";
 import type { AgreedTip } from "./agreed-tip.js";
-import type { Confirmation, DialogRefusal, RefundAsk, Submission } from "./bill-payment.js";
+import type {
+  Confirmation,
+  DialogRefusal,
+  RefundAsk,
+  RefundReceiptAnswer,
+  Submission,
+} from "./bill-payment.js";
 import type { BillComposition, Sent } from "./bill-windows.js";
 import type { CounterError } from "./counter-error.js";
 import type { PaidPayment } from "./paid-payment.js";
@@ -67,7 +72,7 @@ export type SettlementDocument = {
   /** Set when the document is not the basket's order, so closing it leaves the basket. */
   keepsBasket?: true;
   /** What the window says of a refund's correction the box listed as not delivered. */
-  undelivered?: StringKey;
+  undelivered?: string;
   /** Set when the document follows a payment from Find a bill's window. */
   found?: true;
 };
@@ -286,7 +291,7 @@ export interface BillRefunding extends PayingOrder {
   terminal: boolean;
   asked: RefundAsk | null;
   /** How the corrected receipt goes, as {@link asked} was pressed; not part of its resend key. */
-  receipt?: RefundReceiptChoice;
+  receipt?: RefundReceiptAnswer;
   deliveryOptions?: InvoiceDeliveryOptions;
   refusal: DialogRefusal | null;
   busy: boolean;

@@ -856,7 +856,7 @@ export class TillBillRefundDialog extends LitElement {
         data-refund-continue
         ${ignoreEarlyPress()}
         .loading=${this.busy}
-        .disabled=${noCash || this.busy || own.size > 0}
+        .disabled=${noCash || this.busy || own.size > 0 || this.#delivery.blocked}
         @click=${() => void this.#continue()}
       >
         ${

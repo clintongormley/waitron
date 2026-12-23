@@ -11,7 +11,7 @@ import type { TillApp } from "../till-app.js";
 import "../till-app.js";
 import { chooseApprover, typeApproverPin } from "../widgets/approval-step.test-helpers.js";
 import { pastEarlyPress, usePressClock } from "../widgets/early-press.test-helpers.js";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget, segmentedButton } from "../widgets/test-helpers.js";
 import {
   balanceOf,
   billOf,
@@ -31,6 +31,7 @@ import {
   text,
 } from "../../test/bill-pay-app.js";
 import { deferred } from "../../test/clock-app.js";
+import { BAR_PRINTER, roleOf } from "../../test/pay-equipment-fixtures.js";
 
 usePressClock();
 beforeEach(() => {
@@ -42,13 +43,8 @@ afterEach(cleanupWidgets);
 const answers = (value: unknown) => vi.fn().mockResolvedValue(value);
 const cashPaid = paymentOf({ applied: "130.00", tendered: "130.00" });
 const keyed = cardPaymentOf({ entry: "manual", applied: "130.00" });
-const cashOffer = (over: object) => ({
-  method: "cash" as const,
-  maximum: "10.00",
-  available: true,
-  reason: null,
-  ...over,
-});
+const offer = { method: "cash", maximum: "10.00", available: true, reason: null } as const;
+const cashOffer = (over: object) => ({ ...offer, ...over });
 const cardOffer = { ...cashOffer({ paymentId: keyed.id }), method: "card" as const };
 const over = (payments: BillPaymentView[], offers: object[], extra = "10.00") =>
   balanceOf({
@@ -60,15 +56,9 @@ const over = (payments: BillPaymentView[], offers: object[], extra = "10.00") =>
     refundDestinations: { keptTip: [], overpaid: offers as never },
   });
 const cashOverpaid = () => over([cashPaid], [cashOffer({ paymentId: cashPaid.id })]);
+const extra = { hasPayments: true, outstanding: "-10.00", overpaid: "10.00" };
 const overpaidBill = (workingOrderId = "wo-4", billNumber = 1) =>
-  billOf({
-    workingOrderId,
-    billNumber,
-    hasPayments: true,
-    status: "placed",
-    outstanding: "-10.00",
-    overpaid: "10.00",
-  });
+  billOf({ workingOrderId, billNumber, status: "placed", ...extra });
 
 function refunded(
   request: BillRefundRequest,
@@ -77,12 +67,9 @@ function refunded(
 ) {
   return {
     refund: {
+      ...request,
       id: `r-${paymentId}`,
       paymentId,
-      submissionId: request.submissionId,
-      appliedAmount: request.appliedAmount,
-      tipAmount: "0.00",
-      reason: request.reason,
       state: "completed" as const,
       createdAt: "2026-09-30T20:10:00.000Z",
       completedAt: "2026-09-30T20:10:00.000Z",
@@ -146,6 +133,8 @@ async function typeAddress(el: TillApp, value: string) {
   input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
   await sheet(el)!.updateComplete;
 }
+const choosePrint = (el: TillApp) =>
+  segmentedButton(sheet(el)!.shadowRoot!, "wt-segmented-control", "print")!.click();
 async function pressRefund(el: TillApp, selector = "[data-refund-continue]") {
   pastEarlyPress();
   inSheet(el, selector)!.click();
@@ -171,9 +160,7 @@ it("reads where the correction goes again after a failed read, and sends what st
 it("sends the address with an approver's PIN", async () => {
   const guarded = { ...cashPaid, refundNeeds: { toCard: null, inCash: "sale.refund" } };
   const { el } = await openApp(
-    {
-      getBillBalance: answers(over([guarded as never], [cashOffer({ paymentId: cashPaid.id })])),
-    },
+    { getBillBalance: answers(over([guarded as never], [cashOffer({ paymentId: cashPaid.id })])) },
     [],
   );
   await openRefund(el);
@@ -187,10 +174,7 @@ it("sends the address with an approver's PIN", async () => {
   await expect
     .poll(() => sent.map(({ request }) => request))
     .toMatchObject([
-      {
-        receipt: { medium: "email", recipient: eva },
-        override: { personId: "m-1", pin: "1234" },
-      },
+      { receipt: { medium: "email", recipient: eva }, override: { personId: "m-1", pin: "1234" } },
     ]);
 });
 
@@ -340,18 +324,11 @@ const documentWindow = (el: TillApp) =>
   el.shadowRoot!.querySelector("till-settlement-document-dialog");
 const inWindow = (el: TillApp, selector: string) =>
   documentWindow(el)?.shadowRoot!.querySelector<HTMLElement>(selector) ?? null;
-const said = (el: TillApp) => text(inWindow(el, "[data-undelivered]"));
+const said = (el: TillApp) => text(inWindow(el, "[data-undelivered] [role=alert]"));
 
 /** The box's reads of a bill whose first receipt printed and whose correction went no way. */
-function listedReads() {
-  const attempt = {
-    id: "d-1",
-    medium: "receipt",
-    designation: "original",
-    status: "failed",
-    printerHold: null,
-    lateSuccess: false,
-  };
+function listedReads(invoiceType?: "R4") {
+  const attempt = { id: "d-1", medium: "receipt", designation: "original", status: "failed" };
   const status = (current: object, email: object | null) => ({
     current,
     originalCompleted: false,
@@ -361,36 +338,53 @@ function listedReads() {
   });
   const getReceiptEmailDeliveries = answers(status(attempt, { designation: "original" }));
   return {
-    getFiledTicket: answers(invoiceOf("120.00")),
+    getFiledTicket: answers({ ...invoiceOf("120.00"), invoiceType }),
     getReceiptPrintStatus: answers({ status: "done" }),
     getReceiptEmailDeliveries,
+    getInvoiceDeliveries: getReceiptEmailDeliveries,
     requestEmailDelivery: vi.fn(async () => {
       const queued = { ...attempt, id: "d-2", medium: "email", status: "queued" };
-      getReceiptEmailDeliveries.mockResolvedValue(status(queued, null));
+      getReceiptEmailDeliveries.mockResolvedValue(status({ ...queued, status: "sent" }, null));
+      getReceiptEmailDeliveries.mockResolvedValueOnce(status(queued, null));
       return queued;
     }),
   };
 }
 
-it.each(["Print", "Email"])(
-  "offers the receipt by email when %s was chosen and the box listed it",
-  async (chosen) => {
+const bar = (over = {}) => [roleOf("receipt", { ...BAR_PRINTER, ...over }, [BAR_PRINTER])];
+const unset = [roleOf("receipt", null, [BAR_PRINTER])];
+it.each([
+  ["Print", unset, "No receipt printer is assigned to this device."],
+  ["Email", bar(), "Receipt could not print"],
+  ["Email", unset, "No receipt printer is assigned to this device to print the invoice on.", "R4"],
+  ["Email", bar({ available: false }), "Barra is switched off", "R4"],
+] as const)(
+  "when %s was chosen, offers by email what the box listed (%#)",
+  async (chosen, roles, why, invoiceType?: "R4") => {
     const { el, api } = await openApp({
-      ...listedReads(),
+      ...listedReads(invoiceType),
+      getDeviceEquipment: answers({ roles }),
       refundBillPayment: answering({ way: "listed" }),
     });
     await openRefund(el);
-    await typeAddress(el, chosen === "Print" ? "" : eva);
+    await typeAddress(el, eva);
+    if (chosen === "Print") choosePrint(el);
     await pressRefund(el);
-    await expect.poll(() => inWindow(el, '[data-test="email-invoice"]')).not.toBeNull();
-    expect(said(el)).toBe("No receipt printer is assigned and switched on for this device.");
-    const send = inWindow(el, '[data-test="email-invoice"]')!;
+    const button = '[data-undelivered] + [data-test="email-invoice"]';
+    await expect.poll(() => inWindow(el, button)).not.toBeNull();
+    expect(said(el)).toBe(why);
+    const send = inWindow(el, button)!;
     expect(text(send)).toBe("Send by email");
     expect(text(inWindow(el, "wt-dialog"))).not.toMatch(/within a day|copy/i);
     send.click();
     await expect.poll(() => inWindow(el, "wt-invoice-email-dialog")).not.toBeNull();
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     emit(documentWindow(el)!, "invoice-email-send", { recipient: ana });
-    await expect.poll(() => text(inWindow(el, "[data-emailed-to]"))).toBe(`Emailed to ${ana}`);
+    const emailed = () => text(inWindow(el, "[data-emailed-to]"));
+    await expect.poll(emailed).toBe(`Sending the ${invoiceType ? "invoice" : "receipt"}.`);
+    await vi.advanceTimersByTimeAsync(5_000);
+    vi.useRealTimers();
+    await expect.poll(emailed).toBe(`Emailed to ${ana}`);
     expect(said(el)).toBe("");
     expect(api.requestEmailDelivery).toHaveBeenCalledWith("wo-4", ana, expect.any(String));
     inWindow(el, "[data-settlement-done]")!.click();
@@ -400,7 +394,7 @@ it.each(["Print", "Email"])(
   },
 );
 
-it("says only that it cannot be delivered on a till that may not print", async () => {
+it("says only that it went no way when staff chose Email on a till that may not print", async () => {
   const { el } = await openApp({
     ...listedReads(),
     getTill: mayNotPrint,
@@ -413,21 +407,21 @@ it("says only that it cannot be delivered on a till that may not print", async (
   expect(inWindow(el, '[data-test="email-invoice"]')).toBeNull();
 });
 
+const noWay = { getInvoiceDeliveryOptions: answers({ ...known, emailAvailable: false }) };
 it.each([
-  { what: "it printed", receipt: { way: "printed" as const } },
-  {
-    what: "staff left the address blank on a till that may not print",
-    receipt: { way: "listed" as const },
-    getTill: mayNotPrint,
-  },
-])("opens no window when $what", async ({ receipt, ...till }) => {
+  ["it printed", "printed", {}],
+  ["the address was left blank where Print is not offered", "listed", { getTill: mayNotPrint }],
+  ["the sheet said it could go no way", "listed", noWay],
+  ["the sheet said so on a till that may not print", "listed", { ...noWay, getTill: mayNotPrint }],
+] as const)("opens no window when %s", async (_, way, till) => {
   const { el } = await openApp({
     ...listedReads(),
     ...till,
-    refundBillPayment: answering(receipt),
+    refundBillPayment: answering({ way }),
   });
   await openRefund(el);
-  await typeAddress(el, "");
+  await expect.poll(() => inSheet(el, ".receipt-way, .receipt-unavailable")).not.toBeNull();
+  if (way === "listed" && address(el)) await typeAddress(el, "");
   await pressRefund(el);
   await expect.poll(() => sheet(el)).toBeNull();
   await flush(el, 6);
@@ -435,21 +429,24 @@ it.each([
   expect(text(el.shadowRoot!.querySelector("[data-nfc-notice]"))).toBe("");
 });
 
+const anna = "is being emailed to anna@example.com.";
+const done = "Refunded: €10.00. Hand it over in cash.";
 it.each([
-  { shown: ana, says: true },
-  { shown: "anna@example.com", says: false },
+  { shown: ana, says: `${done} The receipt ${anna}` },
+  { shown: ana, says: `${done} The invoice correction ${anna}`, fullInvoice: true },
+  { shown: "anna@example.com", says: done },
 ])(
-  "at a table, emailed to anna@ with $shown on screen, names the address: $says",
-  async ({ shown, says }) => {
+  "at a table, emailed to anna@ with $shown on screen, says: $says",
+  async ({ shown, says, fullInvoice = false }) => {
     const { el } = await openApp({
+      getInvoiceDeliveryOptions: answers(due({ fullInvoice, emailedTo: ana })),
       refundBillPayment: answering({ way: "emailed", recipient: "anna@example.com" }),
     });
     await openRefund(el);
     await typeAddress(el, shown);
     await pressRefund(el);
-    const notice = () => tableOrder(el).shadowRoot!.textContent ?? "";
-    await expect.poll(notice).toContain("Hand it over in cash.");
-    expect(notice().includes("Emailed to anna@example.com")).toBe(says);
+    const notice = () => tableOrder(el).shadowRoot!.querySelector("[data-refund-outcome]");
+    await expect.poll(() => text(notice())).toBe(says);
   },
 );
 
@@ -499,5 +496,5 @@ it("still says where the box emailed it after the Counter's new sale starts", as
   const toast = () =>
     el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-toast"]>("[data-nfc-notice]")!;
   await expect.poll(() => toast().open).toBe(true);
-  expect(toast().message).toBe("Emailed to anna@example.com");
+  expect(toast().message).toBe(`${done} The receipt ${anna}`);
 });

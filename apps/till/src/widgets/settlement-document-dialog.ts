@@ -29,8 +29,7 @@ import {
   followEarlierCards,
   type EarlierCards,
 } from "../state/pending-card-watch.js";
-import { emailedToText, pendingCheck } from "./payment-taken.js";
-import type { StringKey } from "../i18n/strings.js";
+import { pendingCheck } from "./payment-taken.js";
 import { moneyPlus } from "../state/bill-payment.js";
 import { billPayBalance } from "./bill-payments-list.js";
 
@@ -250,7 +249,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
 
   @property({ attribute: false }) cashChange: string | null = null;
 
-  @property({ attribute: false }) undelivered?: StringKey;
+  @property({ attribute: false }) undelivered?: string;
   @property({ attribute: false }) emailedTo?: string;
 
   @property({ attribute: false }) paid: PaidPayment | null = null;
@@ -765,8 +764,11 @@ export class TillSettlementDocumentDialog extends TillTicketView {
     `;
   }
 
-  #undeliveredCorrection(reason: StringKey, done: TemplateResult) {
+  #undeliveredCorrection(reason: string, done: TemplateResult) {
     const emailed = this.emailedTo !== undefined && !originalEmailEnded(this.deliveries);
+    const full = deliversAsFullInvoice(this.result);
+    const { medium, status } = this.deliveries?.current ?? {};
+    const unread = this.canPrintReceipt && this.deliveriesReadFailed;
     return html`<wt-dialog
       ${trackDialog()}
       open
@@ -779,20 +781,28 @@ export class TillSettlementDocumentDialog extends TillTicketView {
     >
       ${
         emailed
-          ? html`<p role="status" data-emailed-to>${emailedToText(this.emailedTo!)}</p>`
-          : html`<p data-undelivered>${t(reason)}</p>
-              ${this.canPrintReceipt ? this.renderDelivery() : nothing}
+          ? html`<p role="status" data-emailed-to>
               ${
-                this.canPrintReceipt && this.deliveriesReadFailed
-                  ? html`<wt-button
-                      variant="secondary"
-                      data-test="refresh-receipt"
-                      ?disabled=${this.originalReceiptBusy}
-                      @click=${() => this.dispatchEvent(new CustomEvent("refresh-receipt", { bubbles: true, composed: true }))}
-                      >${t("find_page.retry")}</wt-button
-                    >`
-                  : nothing
-              }`
+                unread
+                  ? t(full ? "invoice.delivery_read_failed" : "paid.receipt_read_failed")
+                  : medium === "email" && status === "sent"
+                    ? fill(t("invoice.pay_emailed_to"), { address: this.emailedTo! })
+                    : t(full ? "invoice.delivery_sending" : "paid.receipt_sending")
+              }
+            </p>`
+          : html`<div data-undelivered>${formMessage(reason)}</div>
+              ${this.canPrintReceipt ? this.renderDelivery() : nothing}`
+      }
+      ${
+        unread
+          ? html`<wt-button
+              variant="secondary"
+              data-test="refresh-receipt"
+              ?disabled=${this.originalReceiptBusy}
+              @click=${() => this.dispatchEvent(new CustomEvent("refresh-receipt", { bubbles: true, composed: true }))}
+              >${t("find_page.retry")}</wt-button
+            >`
+          : nothing
       }
       ${renderOpenInvoiceEmailDialog(this, this.emailAction() !== null)}
       <wt-form-actions slot="footer" .error=${this.actionError}>${done}</wt-form-actions>
