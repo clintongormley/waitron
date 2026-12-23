@@ -91,11 +91,10 @@ function pageHits(tx: Transaction, query: SQL, page: number, email?: string) {
   const seen = new Set<string>();
   const hits: Hit[] = [];
   // Only a whole address can span pages. Keep the early stop for broad fragments.
-  let cursor = 0;
-  let offset = 0;
+  let cursor = page || Number.MAX_SAFE_INTEGER;
   for (;;) {
     // A repeat customer can fill the first batch alone. Avoid restarting MATCH for every 128 invoices.
-    const batch = cursor && seen.size === 1 ? 2048 : 128;
+    const batch = seen.size === 1 ? 2048 : 128;
     const rows = tx.all<Hit>(sql`
       select f.rowid as cursor, f.kind, f.source_id as sourceId,
         case when s.counterparty_tax_id is null and d.id is not null then
@@ -107,7 +106,7 @@ function pageHits(tx: Transaction, query: SQL, page: number, email?: string) {
       left join invoice_deliveries d on f.kind='delivery' and d.id=f.source_id
       left join sales s on s.id=case when f.kind='sale' then f.source_id
         when d.designation='original' and not d.made_by_retry then d.sale_id end
-      where ${query} and f.rowid > ${cursor}
+      where ${query} and f.rowid < ${cursor}
         ${email === undefined ? sql`` : sql`and f.email = ${email} collate nocase`}
         and (d.id is null or (d.designation='original' and not d.made_by_retry) or not exists (
           select 1 from invoice_deliveries original where original.sale_id=d.sale_id
@@ -120,32 +119,9 @@ function pageHits(tx: Transaction, query: SQL, page: number, email?: string) {
           select 1 ${collectionPayments}
           and p.bill_payment_id=case when f.kind='payment' then f.source_id else d.request_key end
           and (f.kind='payment' or original.id=d.id)))
-      ${
-        email === undefined
-          ? sql`order by f.rowid limit ${batch}`
-          : sql`
-        order by coalesce(
-          case when s.counterparty_tax_id is not null then (
-            select latest from (
-              select counterparty_tax_id as number, counterparty_identifier_type as kind,
-                counterparty_identifier_country_code as country, max(issued_at) as latest
-              from sales where counterparty_tax_id in (
-                select linked.counterparty_tax_id from customer_search f
-                join invoice_deliveries sent on sent.id=f.source_id
-                join sales linked on linked.id=sent.sale_id
-                where ${query} and f.kind='delivery' and f.email=${email} collate nocase
-              ) group by 1, 2, 3
-            ) as customer where customer.number=s.counterparty_tax_id
-              and customer.kind is s.counterparty_identifier_type
-              and customer.country is s.counterparty_identifier_country_code
-          ) end, requestedAt,
-          (select wanted_at from collection_schedule where f.kind='collection' and order_id=f.source_id),
-          (select created_at from ${payments} where f.kind='payment' and bill_payment_id=f.source_id)
-        ) desc, f.rowid limit 128 offset ${offset}`
-      }`);
+      order by f.rowid desc limit ${batch}`);
     for (const row of rows) {
-      if (email === undefined) cursor = row.cursor;
-      else offset++;
+      cursor = row.cursor;
       const key =
         row.taxId !== null
           ? JSON.stringify(
@@ -159,8 +135,7 @@ function pageHits(tx: Transaction, query: SQL, page: number, email?: string) {
             : row.kind + ":" + row.sourceId;
       if (seen.has(key)) continue;
       seen.add(key);
-      if (seen.size <= page * CUSTOMER_LIMIT) continue;
-      if (hits.length === CUSTOMER_LIMIT) return { hits, nextPage: page + 1 };
+      if (hits.length === CUSTOMER_LIMIT) return { hits, nextPage: row.cursor + 1 };
       hits.push(row);
     }
     if (rows.length < batch) return { hits };
@@ -200,13 +175,13 @@ function customerQuery(text: string) {
 export async function customerPage(tx: Transaction, input: string, page = 0) {
   const text = input.trim();
   const query = customerQuery(text);
-  let matches = pageHits(tx, query, 0);
+  let matches = page ? null : pageHits(tx, query, 0);
   // Broad fragments can hold up sales even when one page contains only 50 groups.
-  if (matches.nextPage !== undefined) {
+  if (!matches || matches.nextPage !== undefined) {
     if (!isValidEmail(text)) return null;
     matches = pageHits(tx, query, page, text);
     if (!matches.hits.length) return null;
-  } else if (page !== 0) return null;
+  }
   const { hits, nextPage } = matches;
   const ids = (kind: string) => hits.filter((hit) => hit.kind === kind).map((hit) => hit.sourceId);
   const saleIds = hits.flatMap((hit) => (hit.taxId !== null ? [hit.saleId ?? hit.sourceId] : []));
