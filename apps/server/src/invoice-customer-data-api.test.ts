@@ -7,7 +7,7 @@ import { eq, sql } from "drizzle-orm";
 import { getCountryPack } from "@waitron/country-packs";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { withTransaction, withFoldedPersonChanges } from "@waitron/db";
+import { invoiceDeliveries, withTransaction, withFoldedPersonChanges } from "@waitron/db";
 import {
   endManagementSession,
   hashSessionToken,
@@ -144,7 +144,13 @@ describe("the invoice customer search", () => {
   it("finds separate customers by a shared name and all invoices by a fragment", async () => {
     const { j1, j2, j3 } = fixture.sales;
     const jordi = { taxId: "12345678Z", invoices: [j3, j2, j1].map((saleId) => ({ saleId })) };
-    for (const text of ["electrician", "67 8z", "órd"]) {
+    for (const text of [
+      "electrician",
+      "67 8z",
+      "órd",
+      "JORDI@EXAM",
+      "invoices@jordi.example.test",
+    ]) {
       expect(await (await lookup(text)).json()).toMatchObject({ customers: [jordi] });
     }
     expect(await (await lookup("Puig")).json()).toMatchObject({
@@ -543,7 +549,7 @@ describe("foreign identity query", () => {
   });
 });
 
-it("refuses non-document input after permission without echoing it", async () => {
+it("refuses malformed input after permission without echoing it", async () => {
   const email = "guest@example.org";
   await refused(await lookup("", "", "", { onMirror: () => true }), 403, {
     code: "node.read_only",
@@ -552,10 +558,8 @@ it("refuses non-document input after permission without echoing it", async () =>
   await refused(await lookup("", ""), 401, sessionRequired);
   await refused(await lookup([email], fixture.people.managerDashboard), 403, notPermitted);
   for (const value of [
-    email,
     " ",
     "a b",
-    "guest@",
     email + ", other@example.org",
     [email],
     { email },
@@ -583,4 +587,38 @@ it("refuses an oversized lookup after checking the session and permission", asyn
   await refused(await request(""), 401, sessionRequired);
   await refused(await request(fixture.people.managerDashboard), 403, notPermitted);
   expect((await request(fixture.venue.adminDashboard)).status).toBe(400);
+});
+
+it("keeps a resend apart from the named customer and counts recipients, not attempts", async () => {
+  const { j1 } = fixture.sales;
+  const add = async (generation: number, recipient: string) => {
+    await suite.db.insert(invoiceDeliveries).values({
+      saleId: j1,
+      requestKey: "copy-" + generation,
+      generation,
+      recipient,
+      medium: "email",
+      personId: fixture.venue.operatorId,
+      designation: generation === 4 ? "original" : "duplicate",
+      madeByRetry: generation === 4,
+      ...(generation === 3
+        ? { status: "sent", completedAt: sentAt, reportedAt: sentAt, reportedOutcome: "sent" }
+        : { status: "failed" }),
+    });
+  };
+  const sentAt = "2026-01-17T10:00:00.000Z";
+  const email = "copy1@copies.test";
+  await add(3, email);
+  await add(4, email);
+  expect.soft(await (await lookup("copy1@")).json()).toEqual({
+    customers: [
+      { email, invoices: [], receipts: [{ saleId: j1, invoice: "FF/1", status: "sent", sentAt }] },
+    ],
+  });
+  for (let i = 2; i <= 50; i++) await add(i + 3, "copy" + i + "@copies.test");
+  expect
+    .soft(((await (await lookup("copies")).json()) as { customers: unknown[] }).customers)
+    .toHaveLength(50);
+  await add(54, "copy51@copies.test");
+  expect(await (await lookup("copies")).json()).toEqual({ state: "too_many" });
 });

@@ -12,6 +12,7 @@ import type { Database, Transaction } from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
 import { jsonFile, type PersonalDataFile } from "@waitron/module";
 import { centsToDecimal, saleId as brandSaleId } from "@waitron/shared";
+import { rowAttempt } from "./invoice-delivery-status.js";
 import { readInvoiceDocument } from "./invoice-document.js";
 import { renderInvoicePdf } from "./invoice-pdf.js";
 import { storedRecipientIdentifier } from "./invoice-selection.js";
@@ -72,13 +73,80 @@ export async function findInvoiceCustomers(tx: Transaction, input: string) {
   const terms = [literal(text)];
   if (compact !== text) terms.push("document:" + literal(compact));
   if (taxId && taxId !== compact) terms.push("tax:" + literal(taxId));
+  const hits = tx.all<{ kind: string; source_id: string }>(sql`
+    select kind,source_id from customer_search where customer_search match ${terms.join(" OR ")}`);
+  const ids = (kind: string) => hits.filter((hit) => hit.kind === kind).map((hit) => hit.source_id);
+  const saleIds = new Set(ids("sale"));
+  const recipients = await deliveryMatches(tx, ids("delivery"), saleIds);
+  const invoices = saleIds.size ? await invoiceMatches(tx, [...saleIds]) : [];
+  return [...invoices, ...recipients];
+}
+
+async function deliveryMatches(tx: Transaction, ids: string[], saleIds: Set<string>) {
+  if (!ids.length) return [];
+  const deliveries = await tx
+    .select({
+      delivery: invoiceDeliveries,
+      code: invoiceSeries.code,
+      number: sales.invoiceNumber,
+      taxId: sales.counterpartyTaxId,
+    })
+    .from(invoiceDeliveries)
+    .innerJoin(sales, eq(sales.id, invoiceDeliveries.saleId))
+    .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
+    .where(
+      inArray(invoiceDeliveries.id, sql`(select value from json_each(${JSON.stringify(ids)}))`),
+    )
+    .orderBy(asc(invoiceDeliveries.generation));
+  type Receipt = {
+    saleId: string;
+    invoice: string;
+    status: typeof invoiceDeliveries.$inferSelect.status;
+    sentAt: string | null;
+  };
+  const receipts = new Map<string, { email: string; named: boolean; receipt: Receipt }>();
+  for (const { delivery, code, number, taxId } of deliveries) {
+    const { saleId, recipient } = delivery;
+    if (!recipient) continue;
+    const key = JSON.stringify([saleId, recipient]);
+    const prior = receipts.get(key);
+    const named =
+      prior?.named ||
+      (taxId !== null && delivery.designation === "original" && !delivery.madeByRetry);
+    if (named) saleIds.add(saleId);
+    const attempt = rowAttempt(delivery);
+    const sentAt = attempt.lateSuccess
+      ? delivery.reportedAt
+      : attempt.status === "sent"
+        ? attempt.at
+        : null;
+    const receipt =
+      prior?.receipt.sentAt && (!sentAt || prior.receipt.sentAt >= sentAt)
+        ? prior.receipt
+        : {
+            saleId,
+            invoice: formatInvoiceNumber(code, number),
+            status: sentAt ? ("sent" as const) : attempt.status,
+            sentAt,
+          };
+    receipts.set(key, { email: recipient, named, receipt });
+  }
+  return [...receipts.values()]
+    .filter((row) => !row.named)
+    .map(({ email, receipt }) => ({
+      identity: { email },
+      sales: [],
+      receipts: [receipt],
+    }));
+}
+
+async function invoiceMatches(tx: Transaction, ids: string[]) {
   // A name can change between invoices. Expand only the exact issuing country, kind and number.
   const matches = tx.all<{ id: string }>(sql`
     select id from sales where counterparty_tax_id is not null and
       (counterparty_tax_id, ifnull(counterparty_identifier_type,''), ifnull(counterparty_identifier_country_code,'')) in (
         select counterparty_tax_id, ifnull(counterparty_identifier_type,''), ifnull(counterparty_identifier_country_code,'')
-        from customer_search join sales on sales.id=customer_search.source_id
-        where customer_search match ${terms.join(" OR ")} and customer_search.kind='sale'
+        from sales where id in (select value from json_each(${JSON.stringify(ids)}))
       )`);
   const rows = await invoiceRows(
     tx,
