@@ -142,6 +142,7 @@ export function openBillPay(
   row: Bill,
   session: number,
   panel = row.pendingReader || row.state === "unpaid",
+  payInvoice?: NonNullable<BillPaying["found"]>["payInvoice"],
 ) {
   return h.paymentChecks().openBillPaying(panel ? "whole" : "contribution", [], undefined, {
     surface: "counter",
@@ -153,8 +154,51 @@ export function openBillPay(
       expectedEdit: foundBillEdit(row),
       label: row.label ?? String(row.invoiceNumber ?? row.orderNumber),
       invoice: row,
+      ...(payInvoice && { payInvoice }),
     },
   });
+}
+
+export async function readPayInvoice(
+  h: FoundBillOpeningHost,
+  opening: FoundBillOpening,
+  row: Bill,
+  signal?: AbortSignal,
+) {
+  const actions = h.capabilities();
+  if (
+    row.partyId !== null ||
+    row.orderStatus !== "placed" ||
+    row.invoiceNumber !== null ||
+    row.saleId ||
+    row.pendingReader ||
+    row.stillOwed === "0.00" ||
+    !h.placement.fullInvoices() ||
+    !actions.includes("take-orders") ||
+    !h.permissions().includes("payment.take") ||
+    !(
+      h.takesCash() ||
+      actions.includes("integrated-card-payment") ||
+      actions.includes("hand-keyed-card-payment")
+    )
+  )
+    return;
+  const stop = signal ?? opening.startRead().signal;
+  const api = h.api();
+  const order = await withinLimit(
+    (signal) => api.retrievePlacedOrder(row.workingOrderId, { signal }),
+    TABLE_REQUEST_LIMIT_MS,
+    stop,
+  ).catch(() => undefined);
+  if (stop.aborted || api !== h.api()) return null;
+  if (!order || order.id !== row.workingOrderId || order.invoiced || order.unplaced) return;
+  const { revision, invoiceType, recipient, invoiceDelivery } = order;
+  return {
+    revision,
+    invoiceType,
+    ...(recipient && { recipient }),
+    ...(invoiceDelivery && { invoiceDelivery }),
+  };
 }
 
 export function openFoundPay(
@@ -168,7 +212,17 @@ export function openFoundPay(
     return h.wholePay().openFoundPay(billId, check);
   const current = opening.observation;
   if (current?.billId === billId && current.session === h.operatorSession())
-    void openBillPay(h, current.row, current.session, true).then((opened) => {
+    void readPayInvoice(h, opening, current.row).then(async (invoice) => {
+      if (
+        invoice === null ||
+        current !== opening.observation ||
+        current.session !== h.operatorSession() ||
+        h.collectionBill()?.workingOrderId !== billId ||
+        !h.findingBill()
+      )
+        return;
+      if (invoice) current.shownInvoice = shownInvoiceOf(heldInvoiceOf(undefined, invoice));
+      const opened = await openBillPay(h, current.row, current.session, true, invoice);
       if (opened && current === opening.observation && current.session === h.operatorSession())
         h.foundBillPay().reconcileWindow(opened.id, h.unknownCardOutcome, (settled, key, card) => {
           const checks = h.paymentChecks();
@@ -203,6 +257,8 @@ export async function refreshCollection(
   const stop = opening.startRead().signal;
   const { balance, payments } = await readFoundCards(h.unknownCardOutcome, api, billId, stop);
   const row = await readFoundDebt(api, billId, stop);
+  const payInvoice =
+    row && invoicePayId !== undefined ? await readPayInvoice(h, opening, row, stop) : undefined;
   const open = checks.billPaying;
   if (
     stop.aborted ||
@@ -216,7 +272,11 @@ export async function refreshCollection(
   )
     return;
   if (row && invoicePayId !== undefined)
-    checks.refreshFoundInvoice(invoicePayId, { invoice: row, expectedEdit: foundBillEdit(row) });
+    checks.refreshFoundInvoice(invoicePayId, {
+      invoice: row,
+      payInvoice: payInvoice ?? undefined,
+      expectedEdit: foundBillEdit(row),
+    });
   const mark = h.unknownCardOutcome.get(billId);
   if (!row) {
     if (await closeRefreshedBill(h, billId, row === undefined)) opening.refreshPaidBill(billId);
@@ -233,6 +293,8 @@ export async function refreshCollection(
     undefined,
     waiting,
   );
+  if (payInvoice && opening.observation)
+    opening.observation.shownInvoice = shownInvoiceOf(heldInvoiceOf(undefined, payInvoice));
   if (back && row.stillOwed === before.row.stillOwed) return;
   if (back && mark?.windowCards) h.setFindBillError({ code: "bill.allocation_changed" });
   h.renderRoot().querySelector("till-find-bill-screen")?.readAgain();

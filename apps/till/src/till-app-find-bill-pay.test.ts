@@ -5244,3 +5244,67 @@ it("a missing answer cannot release a card already reported charged", async () =
   expect(redLine(shown)).toContain(t("bill_pay.charged_not_recorded"));
   expect(shown.confirmationLocked).toBe(true);
 });
+
+it("A2298 reads the placed customer's invoice only at Pay and names that customer on Cash", async () => {
+  const retrievePlacedOrder = vi.fn().mockResolvedValue({
+    id: "wo-52",
+    revision: 17,
+    invoiceType: "F1",
+    recipient: { taxId: "B12345674", legalName: "Harbour Foods SL" },
+    invoiceDelivery: { medium: "email", recipient: "orders@example.com" },
+  });
+  const { el, posts } = await findBill(
+    [receivedCash],
+    {
+      fullInvoices: true,
+      capabilities: [...readerTill.capabilities, "take-orders"],
+    },
+    {
+      smallScreen: true,
+      getFindBill: vi.fn().mockResolvedValue(placedCounter),
+      retrievePlacedOrder,
+    },
+  );
+  expect(retrievePlacedOrder).not.toHaveBeenCalled();
+  const shown = await openCollectionPay(el);
+  await expect
+    .poll(() => shown.savedInvoice)
+    .toMatchObject({
+      name: "Harbour Foods SL",
+      delivery: { by: "email", address: "orders@example.com" },
+    });
+  await takeCash(el, { tendered: "60.00" });
+  await expect
+    .poll(() => posts.map((post) => post.body))
+    .toMatchObject([{ shownInvoice: { taxId: "B12345674" }, expectedEdit: null }]);
+});
+
+it("A2298 refreshes the placed customer after a refused charge before retrying", async () => {
+  const retrievePlacedOrder = vi
+    .fn()
+    .mockResolvedValueOnce({ id: "wo-52", revision: 17, invoiceType: "F2" })
+    .mockResolvedValue({
+      id: "wo-52",
+      revision: 18,
+      invoiceType: "F1",
+      recipient: { taxId: "B12345674", legalName: "Harbour Foods SL" },
+    });
+  const { el, posts } = await findBill(
+    [refusal("invoice.choice_changed", 409), receivedCash],
+    {
+      fullInvoices: true,
+      capabilities: [...readerTill.capabilities, "take-orders"],
+    },
+    {
+      smallScreen: true,
+      getFindBill: vi.fn().mockResolvedValue(placedCounter),
+      retrievePlacedOrder,
+    },
+  );
+  const shown = await payWith(el, "cash");
+  await expect.poll(() => shown.savedInvoice?.name).toBe("Harbour Foods SL");
+  await takeCash(el, { tendered: "60.00" });
+  await expect
+    .poll(() => posts.map((post) => post.body))
+    .toMatchObject([{ shownInvoice: null }, { shownInvoice: { taxId: "B12345674" } }]);
+});

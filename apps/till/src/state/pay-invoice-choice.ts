@@ -173,6 +173,7 @@ export function payHeldInvoice(
   const id = open.billId;
   const bill =
     open.surface === "table" ? facts.bills.find((row) => row.workingOrderId === id) : undefined;
+  if (open.found?.payInvoice) return heldInvoiceOf(undefined, open.found.payInvoice);
   const read = bill ?? open.found?.invoice;
   return read === undefined
     ? counterHeldInvoice(id, facts)
