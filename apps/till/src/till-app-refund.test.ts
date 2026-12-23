@@ -23,6 +23,7 @@ import { InvoiceCorrectionSession } from "./state/invoice-correction.js";
 import { TenderRefundSession } from "./state/tender-refund.js";
 import {
   APPROVERS,
+  splitRefundApi,
   CARD,
   REASONS,
   UNDER_WAY,
@@ -370,8 +371,7 @@ describe("A737 post-invoice refund integration", () => {
     });
     const inWindow = <T extends Element = HTMLElement>(el: TillApp, selector: string) =>
       giveBack(el)!.shadowRoot!.querySelector<T>(selector);
-    /** Opens Give money back and presses Give back on €5.00 of goodwill in cash. */
-    async function pressGoodwill(el: TillApp) {
+    async function goodwillMethod(el: TillApp, amount: string) {
       const window = await openGiveBack(el);
       await vi.waitFor(() => expect(inWindow(el, "[data-choice=goodwill]")).not.toBeNull());
       inWindow(el, "[data-choice=goodwill]")!.click();
@@ -384,7 +384,7 @@ describe("A737 post-invoice refund integration", () => {
         "wt-price-input[name=amount]",
       )!;
       await field.updateComplete;
-      await userEvent.fill(page.elementLocator(field.shadowRoot!.querySelector("input")!), "5");
+      await userEvent.fill(page.elementLocator(field.shadowRoot!.querySelector("input")!), amount);
       await window.updateComplete;
       await userEvent.click(page.elementLocator(inWindow(el, "[data-next]")!));
       await window.updateComplete;
@@ -393,6 +393,56 @@ describe("A737 post-invoice refund integration", () => {
           "primary",
         ),
       );
+      return window;
+    }
+
+    it("sends the €20 correction to the selected €17 card and shows €3 still open", async () => {
+      const api = splitRefundApi();
+      const correction = {
+        ...UNDER_WAY,
+        gross: "20.00",
+        moneyBack: "17.00",
+        left: "3.00",
+        fileNow: null,
+      };
+      api.getInvoiceCorrection.mockResolvedValue(correction);
+      api.giveBack.mockResolvedValue({
+        parts: [
+          { kind: "correction", amount: "20.00", state: "pending", correctionId: correction.id },
+        ],
+        refusal: null,
+        underWay: correction,
+        rest: null,
+      });
+      const { el } = await open(giving(api));
+      await goodwillMethod(el, "20");
+      const button = () => inWindow(el, "[data-submit]")!;
+      const refund = (amount: string) =>
+        t("give_back.submit").replace("{amount}", formatMoney(amount, currentLocale()));
+      expect(button().textContent?.trim()).toBe(refund("20.00"));
+      const card = inWindow<HTMLElementTagNameMap["wt-choice-tile"]>(el, '[data-way="card-1"]')!;
+      expect(card.label).toBe(t("bill_refund.card_digits").replace("{last4}", "4242"));
+      card.click();
+      await vi.waitFor(() => expect(button().textContent?.trim()).toBe(refund("17.00")));
+      pastEarlyPress();
+      await userEvent.click(page.elementLocator(button()));
+      await vi.waitFor(() => expect(api.giveBack).toHaveBeenCalledOnce());
+      expect(api.giveBack.mock.lastCall![1].request).toEqual({
+        purpose: "goodwill",
+        amount: "20.00",
+        extra: "0.00",
+        way: "card-1",
+      });
+      await vi.waitFor(() =>
+        expect(
+          inWindow(el, "till-give-back-under-way")?.shadowRoot?.querySelector("[data-left]")
+            ?.textContent,
+        ).toContain(formatMoney("3.00", currentLocale())),
+      );
+    });
+
+    async function pressGoodwill(el: TillApp) {
+      const window = await goodwillMethod(el, "5");
       pastEarlyPress();
       await userEvent.click(page.elementLocator(inWindow(el, "[data-submit]")!));
       await flush(el);

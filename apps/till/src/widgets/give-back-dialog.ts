@@ -783,6 +783,7 @@ export class TillGiveBackDialog extends LitElement {
         this.#offered(purpose),
         {
           purpose,
+          requested: this.amountTyped ? amount : null,
           chosen: this.draft.way,
           onChoose: (way) => this.#chooseWay(way),
           reasonText: this.#waitText,

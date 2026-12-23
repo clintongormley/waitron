@@ -28,6 +28,7 @@ import { InvoiceCorrectionSession } from "../state/invoice-correction.js";
 import { TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import {
   APPROVERS,
+  splitRefundApi,
   CARD,
   CASH,
   LINES,
@@ -1277,25 +1278,7 @@ describe("Refund method", () => {
   );
 
   it("shows only the money going back now and clears the remainder on returning to Cash", async () => {
-    const api = withView({
-      ways: [
-        { ...CASH, moneyLeft: "3.00" },
-        { ...CARD, extraLeft: "0.00" },
-      ],
-      refundDestinations: {
-        goodwill: [
-          { way: "cash", maximum: "20.00", available: true, reason: null },
-          { way: "card-1", maximum: "17.00", available: true, reason: null },
-        ],
-        dishes: [],
-        extra: [],
-      },
-    });
-    api.previewGiveBack.mockImplementation(async (_, request) => ({
-      ...previewFor(request),
-      parts: [{ kind: "correction", amount: "20.00", way: request.way, lineIds: [] }],
-      leftUnderWay: request.way === "cash" ? "0.00" : "3.00",
-    }));
+    const api = splitRefundApi();
     const { el } = await mount(api);
     await choose(el, "goodwill");
     await reason(el, "complaint");
@@ -1567,7 +1550,7 @@ describe("Refund method", () => {
     expect(root(el).textContent).not.toContain("will be refunded in cash");
   });
 
-  it("offers each payment up to what it holds, and shows a held one unavailable with its line", async () => {
+  it("caps each offer at the typed amount, and shows a held one unavailable with its line", async () => {
     const held = { code: "tender.refund_in_progress" };
     const { el } = await mount(
       withView({ ways: [CASH, { ...CARD, pending: true, reason: held }] }),
@@ -1577,8 +1560,8 @@ describe("Refund method", () => {
     await type(el, "5");
     await openRefundMethod(el);
     expect(heading(el)).toBe("Refund method");
-    expect(wayText(el, "cash")).toBe("Cash · up to €30.00");
-    expect(wayText(el, "card-1")).toBe("Card ··4242 · up to €17.00");
+    expect(wayText(el, "cash")).toBe("Cash · up to €5.00");
+    expect(wayText(el, "card-1")).toBe("Card ending 4242 · up to €5.00");
     expect(way(el, "cash")!.selected).toBe(true);
     expect(way(el, "card-1")!.disabled).toBe(true);
     expect(text(root(el).querySelector('[data-way-reason="card-1"]'))).toBe(
@@ -1652,7 +1635,7 @@ describe("the extra paid on top", () => {
     await reason(el, "complaint");
     await openRefundMethod(el);
     expect(way(el, "cash")).toBeNull();
-    expect(wayText(el, "card-1")).toBe("Card ··4242 · up to €3.00");
+    expect(wayText(el, "card-1")).toBe("Card ending 4242 · up to €3.00");
     expect(root(el).querySelector("wt-switch[name=extra]")).toBeNull();
     await vi.waitFor(() =>
       expect(api.previewGiveBack).toHaveBeenLastCalledWith("sale-1", {
@@ -2077,7 +2060,7 @@ describe("choosing and changing", () => {
     await reason(el, "complaint");
     await type(el, "5");
     await openRefundMethod(el);
-    expect(wayText(el, "card-1")).toBe("Card · up to €17.00");
+    expect(wayText(el, "card-1")).toBe("Card · up to €5.00");
   });
 
   it("keeps Refund ready when an older preview answers late", async () => {

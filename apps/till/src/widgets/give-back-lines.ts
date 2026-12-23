@@ -248,6 +248,17 @@ export function refundFooter(actions: TemplateResult): TemplateResult {
   </div>`;
 }
 
+export function refundMethodName(cash: boolean, last4?: string | null) {
+  if (cash) return t("tender.cash");
+  return last4 ? fill(t("bill_refund.card_digits"), { last4 }) : t("tender.card");
+}
+
+export function refundMaximum(maximum: string, requested?: string | null) {
+  return requested && compareDecimal(decimal(requested), decimal(maximum)) < 0
+    ? requested
+    : maximum;
+}
+
 export function refundChoices(
   offers: readonly RefundDestination[],
   payments: readonly BillPaymentView[],
@@ -261,11 +272,7 @@ export function refundChoices(
     const payment = payments.find((p) => p.id === offer.paymentId);
     return {
       id: cash ? "cash" : offer.paymentId!,
-      name: cash
-        ? t("tender.cash")
-        : payment?.cardLast4
-          ? fill(t("bill_refund.card_digits"), { last4: payment.cardLast4 })
-          : t("tender.card"),
+      name: refundMethodName(cash, payment?.cardLast4),
       detail: t(
         cash
           ? "give_back.way_cash"
@@ -273,10 +280,7 @@ export function refundChoices(
             ? "give_back.way_terminal"
             : "give_back.way_reader",
       ),
-      most:
-        requested && compareDecimal(decimal(requested), decimal(offer.maximum)) < 0
-          ? requested
-          : offer.maximum,
+      most: refundMaximum(offer.maximum, requested),
       reason: offer.available ? undefined : codeMessage(offer.reason?.code ?? ""),
       choose: () => choose(offer),
     };

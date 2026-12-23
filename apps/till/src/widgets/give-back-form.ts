@@ -14,9 +14,14 @@ import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { moneyPlus, typedMoney } from "../state/bill-payment.js";
 import { refundFoot, type RefundFoot } from "./give-back-result.js";
-import { wayName } from "./give-back-steps.js";
 import { payoutAvailable, positive, usable, type Draft, type Field } from "./give-back-draft.js";
-import { dishLines, wayLines, type DishLinesOptions } from "./give-back-lines.js";
+import {
+  dishLines,
+  refundMaximum,
+  refundMethodName,
+  wayLines,
+  type DishLinesOptions,
+} from "./give-back-lines.js";
 import { helpBadge } from "./help-badge.js";
 import { amountEntry } from "./till-amount-entry.js";
 import { refundPayout, refundText, type RefundPayout } from "./refund-payout.js";
@@ -301,6 +306,7 @@ export function refundWays(
   ways: readonly GiveBackWay[],
   options: {
     purpose: GiveBackPurpose;
+    requested: string | null;
     chosen: string;
     onChoose: (way: GiveBackWay) => void;
     reasonText: (reason: GiveBackWaitReason) => string;
@@ -327,7 +333,7 @@ export function refundWays(
         </div>`;
   const rows = ways.map((payment) => ({
     id: payment.way,
-    name: wayName(payment),
+    name: refundMethodName(payment.way === "cash", payment.last4),
     detail: t(
       payment.way === "cash"
         ? "give_back.way_cash"
@@ -335,7 +341,10 @@ export function refundWays(
           ? "give_back.way_terminal"
           : "give_back.way_reader",
     ),
-    most: options.purpose === "extra" ? payment.extraLeft : payment.moneyLeft,
+    most: refundMaximum(
+      options.purpose === "extra" ? payment.extraLeft : payment.moneyLeft,
+      options.requested,
+    ),
     reason: payoutAvailable(payment)
       ? ""
       : payment.reason === null
