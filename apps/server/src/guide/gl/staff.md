@@ -112,7 +112,7 @@ Como administrador podes descargar unha copia dos datos doutra persoa, por exemp
 
 Cando un cliente che pida unha copia dos seus datos, abre **Pedidos** como administrador e preme
 **Busca un cliente**. Escribe parte do nome, do NIF, do número de documento ou do correo electrónico
-e preme **Busca**. Usa polo menos tres caracteres sen contar os espazos. Preme
+e preme **Busca**. Usa polo menos tres caracteres sen contar os espazos. Se hai máis resultados, preme
 **Amosa máis resultados** para ver os seguintes 50 resultados.
 
 Dúas persoas poden compartir un enderezo de correo. Contrasta cada resultado coa solicitude.

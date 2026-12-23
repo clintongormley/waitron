@@ -174,12 +174,12 @@ function customerQuery(text: string) {
 export async function customerPage(tx: Transaction, input: string, page = 0) {
   const text = input.trim();
   const query = customerQuery(text);
-  let matches = pageHits(tx, query, page);
-  if (isValidEmail(text) && (page || matches.nextPage !== undefined)) {
+  let matches = page && isValidEmail(text) ? undefined : pageHits(tx, query, page);
+  if (!matches || (matches.nextPage !== undefined && isValidEmail(text))) {
     const exact = pageHits(tx, query, page, text);
     if (exact.hits.length) matches = exact;
   }
-  const { hits, nextPage } = matches;
+  const { hits, nextPage } = matches ?? pageHits(tx, query, page);
   const ids = (kind: string) => hits.filter((hit) => hit.kind === kind).map((hit) => hit.sourceId);
   const saleIds = hits.flatMap((hit) => (hit.taxId !== null ? [hit.saleId ?? hit.sourceId] : []));
   const groups = saleIds.length ? await invoiceMatches(tx, saleIds) : [];
