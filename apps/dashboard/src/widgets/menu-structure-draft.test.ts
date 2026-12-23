@@ -281,3 +281,46 @@ it.each(subsequentEdits)("ends the removal offer after a %s edit", (_, edit) => 
   edit(draft);
   expect(draft.canUndoRemoval).toBe(false);
 });
+
+it("raises each active size once across placements and undoes back to the typed price", () => {
+  const draft = new MenuStructureDraft();
+  draft.accept(tree(included, product("outside")), []);
+  draft.include("drinks", tree(product("inside")), [coffee("3.00")]);
+  const products = [
+    {
+      id: "coffee",
+      unitPrice: "3.00",
+      variants: [
+        { id: "small", unitPrice: "6.00" },
+        { id: "large", unitPrice: "8.00" },
+        { id: "old", active: false },
+      ],
+    },
+  ] as unknown as Product[];
+  draft.setPrice("coffee", "large", "8.05");
+  const before = draft.input();
+  expect(draft.raisePrices(products, "10", true, draft.setPrice.bind(draft))).toBe(2);
+  expect(draft.input().prices).toEqual([
+    { productId: "coffee", variantId: "large", price: "8.86" },
+    { productId: "coffee", variantId: "small", price: "6.60" },
+  ]);
+  draft.undoRemoval();
+  expect(draft.input()).toEqual(before);
+});
+
+it("leaves all prices alone for an unloaded menu, a clash, an invalid increase or overflow", () => {
+  const draft = new MenuStructureDraft();
+  draft.accept(tree(product("outside"), included), []);
+  const products = [{ id: "coffee", unitPrice: "3.00" }] as Product[];
+  const raise = (amount: string) =>
+    draft.raisePrices(products, amount, false, draft.setPrice.bind(draft));
+  expect(raise("1")).toBe(0);
+  draft.include("drinks", tree(product("inside")), [coffee("4.00")]);
+  expect(raise("1")).toBe(0);
+  expect(draft.dirty).toBe(false);
+  draft.setPrice("coffee", undefined, "3.50");
+  for (const amount of ["", "0", "-1", "9999999999"]) expect(raise(amount)).toBe(0);
+  expect(draft.price("coffee")).toBe("3.50");
+  expect(raise("1.00")).toBe(1);
+  expect(draft.price("coffee")).toBe("4.50");
+});

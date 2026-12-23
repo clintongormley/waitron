@@ -1,4 +1,6 @@
 import {
+  addDecimal,
+  percentOf,
   decimal,
   stringToCents,
   type CombinedOffer,
@@ -125,6 +127,7 @@ export class MenuStructureDraft {
   #comparison = "";
   #prices: MenuStructurePriceInput[] = [];
   #removedPrices = new Set<string>();
+  #increase?: { prices: MenuStructurePriceInput[]; count: number };
   #removal?: { structure: MenuStructure; removedPrices: Set<string> };
   #includes = new Map<string, IncludedMenu>();
   structure: MenuStructure | null = null;
@@ -283,6 +286,45 @@ export class MenuStructureDraft {
           : [...this.#prices, changed];
   }
 
+  raisePrices(
+    products: readonly Product[],
+    amount: string,
+    percentage: boolean,
+    typePrice: MenuStructureDraft["setPrice"],
+  ): number {
+    const delta = asPrice(amount);
+    const includes = this.directIncludes;
+    if (
+      !delta ||
+      !stringToCents(delta) ||
+      !includes.length ||
+      includes.some((id) => !this.#includes.has(id)) ||
+      this.input().prices.some(({ price }) => !isProductPrice(price))
+    )
+      return 0;
+    const edits: MenuStructurePriceInput[] = [];
+    for (const offer of this.offers(products, new Map()).values()) {
+      const rows = offer.variants.length
+        ? offer.variants
+        : [{ variantId: undefined, price: offer.price }];
+      for (const { variantId, price } of rows) {
+        if (price.state === "clash") return 0;
+        const next = addDecimal(price.value, percentage ? percentOf(price.value, delta) : delta);
+        if (!isProductPrice(next)) return 0;
+        edits.push({ productId: offer.productId, variantId, price: next });
+      }
+    }
+    const prices = this.#prices;
+    for (const { productId, variantId, price } of edits) typePrice(productId, variantId, price);
+    if (this.#prices === prices) return 0;
+    this.#increase = { prices, count: edits.length };
+    return edits.length;
+  }
+
+  get raisedCount(): number {
+    return this.#increase?.count ?? 0;
+  }
+
   offers(
     products: readonly Product[],
     menus: ReadonlyMap<string, string>,
@@ -355,14 +397,20 @@ export class MenuStructureDraft {
   }
 
   get canUndoRemoval(): boolean {
-    return this.#removal !== undefined;
+    return this.#removal !== undefined || this.#increase !== undefined;
   }
 
   clearRemoval(): void {
     this.#removal = undefined;
+    this.#increase = undefined;
   }
 
   undoRemoval(): void {
+    if (this.#increase) {
+      this.#prices = this.#increase.prices;
+      this.clearRemoval();
+      return;
+    }
     if (!this.#removal) return;
     this.structure = this.#removal.structure;
     this.#removedPrices = this.#removal.removedPrices;
@@ -372,6 +420,7 @@ export class MenuStructureDraft {
 
   remove(members: readonly Member[], undoable = true): void {
     if (this.structure === null || members.length === 0) return;
+    this.clearRemoval();
     this.#removal = undoable
       ? { structure: this.structure, removedPrices: new Set(this.#removedPrices) }
       : undefined;
