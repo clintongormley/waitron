@@ -185,7 +185,8 @@ export function createCustomerMenuApp(
     const check = pass && pathname === "/_order/api/check" ? view.ordering?.check : undefined;
     const visit = pathname === VISITS ? view.ordering?.visit : undefined;
     const post = check || visit;
-    const refresh = pathname === "/_order/api/table" ? view.ordering?.table : undefined;
+    const tableRead = /^\/_order\/api\/table(?:\/([^/]+))?$/.exec(pathname);
+    const refresh = tableRead ? view.ordering?.table : undefined;
     if (refresh && method !== "GET")
       return c.json({ error: { code: "request.method", params: {} } }, 405);
     if (post && method !== "POST")
@@ -420,9 +421,22 @@ export function createCustomerMenuApp(
         if (refresh) {
           const pass = /^Bearer (.+)$/i.exec(c.req.header("Authorization") ?? "")?.[1];
           if (!pass) return c.json({ error: { code: "pass.invalid", params: {} } }, 401);
-          const result = await refresh(pass);
+          const result = await refresh(pass, tableRead?.[1]);
           if ("error" in result)
-            return c.json({ error: { code: result.error, params: {} } }, result.status);
+            return c.json(
+              {
+                error: {
+                  code: result.error,
+                  params:
+                    result.status === 400
+                      ? { field: result.field }
+                      : result.status === 409
+                        ? { billId: result.billId }
+                        : {},
+                },
+              },
+              result.status,
+            );
           return reply(JSON.stringify(result.table), "application/json", "no-store");
         }
         if (table) {

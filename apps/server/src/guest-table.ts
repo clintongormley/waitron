@@ -1,3 +1,5 @@
+import { readPaymentsSettings } from "@waitron/payments";
+import { readBillBalance } from "./bill-balance.js";
 import { eq, sql } from "drizzle-orm";
 import { diningTables, parties, floorZones, tableMerges, type Transaction } from "@waitron/db";
 import type { FloorAnnotator } from "@waitron/module";
@@ -82,4 +84,25 @@ export async function guestTableHeader(
   }
   if (times.length) return header("booked_soon", times.sort()[0]);
   return header(row.mode === "once_seated" && visit.partyId === null ? "not_seated" : "open");
+}
+
+export async function guestBillBalance(
+  tx: Transaction,
+  { billId, number, name }: { billId: string; number: number | null; name: string | null },
+  now: Date,
+) {
+  const { total, received, reserved, outstanding } = await readBillBalance(tx, billId, { now });
+  const { doc } = await readPaymentsSettings(tx);
+  return {
+    billId,
+    number,
+    name,
+    total,
+    paid: received,
+    waiting: reserved,
+    owed: outstanding,
+    tips: doc.tipsEnabled ? { percents: doc.tipRates.map(Number) } : null,
+    split: null,
+    payments: [],
+  };
 }

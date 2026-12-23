@@ -1495,7 +1495,10 @@ it("exchanges a code and refreshes only the current party summary without taking
   const billId = crypto.randomUUID();
   await seedWorkingOrder(db, { id: billId, partyId, billNumber: 1 });
   lock.mockClear();
+  const choose = (id: string, token = pass) =>
+    app.request("/_order/api/table/" + id, { headers: { Authorization: "Bearer " + token } });
   expect(await (await read(pass)).json()).toEqual(table);
+  expect((await choose(billId)).status).toBe(400);
   expect(lock).not.toHaveBeenCalled();
   await db
     .update(floorZones)
@@ -1511,7 +1514,28 @@ it("exchanges a code and refreshes only the current party summary without taking
     billRequested: true,
     bills: [{ billId, name: null, number: 1, paid: false }],
   });
+  expect((await choose(billId, "invalid")).status).toBe(401);
+  const unknown = await choose(crypto.randomUUID());
+  expect(unknown.status).toBe(400);
+  expect(await unknown.json()).toEqual({
+    error: { code: "request.invalid", params: { field: "billId" } },
+  });
+  const selected = await choose(billId);
+  expect(selected.headers.get("cache-control")).toBe("no-store");
+  expect((await selected.json()).bill).toEqual({
+    billId,
+    number: 1,
+    name: null,
+    total: "0.00",
+    paid: "0.00",
+    waiting: "0.00",
+    owed: "0.00",
+    tips: null,
+    split: null,
+    payments: [],
+  });
   at = new Date("2026-12-24T00:00:00Z");
+  expect((await choose(billId)).status).toBe(410);
   expect((await read(pass)).status).toBe(410);
   expect(lock).not.toHaveBeenCalled();
 });
