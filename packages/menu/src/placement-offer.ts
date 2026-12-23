@@ -75,3 +75,23 @@ export function placementOffer(
     return "allergens";
   return { menuItemId: match.id, menuVersionId: versions.get(match.menuId)! };
 }
+
+export const offeredKey = (productId: string, variantId: string | null): string =>
+  `${productId}:${variantId ?? ""}`;
+
+export function mainMenuOffers<
+  T extends { menuId: string; productId: string; variants: readonly { id: string }[] },
+>(offers: readonly T[]) {
+  const byMenu = new Map<string, Map<string, T>>();
+  for (const offer of offers) {
+    const entries = byMenu.get(offer.menuId) ?? new Map<string, T>();
+    byMenu.set(offer.menuId, entries);
+    if (offer.variants.length === 0) entries.set(offeredKey(offer.productId, null), offer);
+    for (const variant of offer.variants)
+      entries.set(offeredKey(offer.productId, variant.id), offer);
+  }
+  return (menuId: string | null, offer: T, variantId: string | null) =>
+    menuId === null || menuId === offer.menuId
+      ? offer
+      : (byMenu.get(menuId)?.get(offeredKey(offer.productId, variantId)) ?? offer);
+}

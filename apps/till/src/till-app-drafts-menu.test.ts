@@ -106,6 +106,84 @@ describe("till-app: a menu published while a table's draft is open (D9)", () => 
     expect(api.submitDraft).not.toHaveBeenCalled();
   });
 
+  it.each(["publication", "period change"])(
+    "reviews the price when the main menu takes over a dish after a %s",
+    async (change) => {
+      const live = zoneOffers("v1");
+      const lunch = live.menus[0]!;
+      const beer = {
+        ...live.offers[0]!,
+        id: "evening-beer",
+        menuId: "evening",
+        menuName: "Evening",
+        unitPrice: "8.00",
+      };
+      const evening = {
+        ...lunch,
+        id: "evening",
+        name: "Evening",
+        versionId: "v2",
+        structure: {
+          members: [{ kind: "product" as const, menuItemId: beer.id, productId: beer.productId }],
+        },
+      };
+      const switching = change === "period change";
+      const original = {
+        ...live,
+        menus: [lunch, { ...evening, isDefault: false }],
+        offers: [...live.offers, beer],
+      };
+      const next = state("v1");
+      next.menus.push({ ...next.menus[0]!, menuId: evening.id, versionId: evening.versionId });
+      const before = switching
+        ? original
+        : {
+            ...live,
+            menus: [
+              { ...lunch, isDefault: false },
+              { ...evening, versionId: "old", structure: { members: [] } },
+            ],
+            defaultMenuId: evening.id,
+          };
+      const { el } = await mountApp({
+        menuState: vi.fn().mockResolvedValue({
+          ...next,
+          menus: before.menus.map(({ id, versionId }) => ({
+            ...next.menus[0]!,
+            menuId: id,
+            versionId,
+          })),
+        }),
+        listZoneOffers: vi.fn().mockResolvedValue(before),
+      });
+      await openTable(el);
+      emit(tableOrder(el)!, "menu-selected", { id: lunch.id });
+      await flush(el);
+      await tap(el, "Beer");
+      await saved(el);
+
+      const service = switching
+        ? { ...live.service, periodName: "Evening", periodOccurrenceKey: "evening" }
+        : live.service;
+      api.listZoneOffers.mockResolvedValue({
+        ...original,
+        service,
+        defaultMenuId: evening.id,
+        menus: [{ ...lunch, isDefault: false }, evening],
+      });
+      api.menuState.mockResolvedValue({ ...next, service });
+      await poll(el);
+
+      expect(refresh(el)).not.toBeNull();
+      expect(refreshText(el)).toContain("Beer €5.00 → €8.00");
+      expect(versions()).toEqual(["offer-beer v1"]);
+      await answerRefresh(el, "confirm");
+      await saved(el);
+      expect(versions()).toEqual(["evening-beer v2"]);
+      expect(api.submitDraft).not.toHaveBeenCalled();
+    },
+  );
+
   it("takes the new version without asking, and saves it, when nothing in the draft changed", async () => {
     const { el } = await mountApp({ menuState: vi.fn().mockResolvedValue(state("v1")) });
     await openTable(el);

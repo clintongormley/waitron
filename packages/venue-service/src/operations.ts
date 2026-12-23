@@ -1,3 +1,4 @@
+import { offeredKey } from "@waitron/menu/src/placement-offer.js";
 import { createHash } from "node:crypto";
 import { effectiveOrderStart, type OrderStart } from "./zone-order-start.js";
 import { activeServiceZones, applyCounterService } from "./operations-service-zones.js";
@@ -933,21 +934,7 @@ export interface ServiceZoneOffers extends ZoneOffers {
   })[];
 }
 
-export function mainMenuOffers(offers: ZoneOffers["offers"]) {
-  type Offer = ZoneOffers["offers"][number];
-  const byMenu = new Map<string, Map<string, Offer>>();
-  for (const offer of offers) {
-    const entries = byMenu.get(offer.menuId) ?? new Map<string, Offer>();
-    byMenu.set(offer.menuId, entries);
-    if (offer.variants.length === 0) entries.set(offeredKey(offer.productId, null), offer);
-    for (const variant of offer.variants)
-      entries.set(offeredKey(offer.productId, variant.id), offer);
-  }
-  return (menuId: string | null, offer: Offer, variantId: string | null) =>
-    menuId === null || menuId === offer.menuId
-      ? offer
-      : (byMenu.get(menuId)?.get(offeredKey(offer.productId, variantId)) ?? offer);
-}
+export { mainMenuOffers, offeredKey } from "@waitron/menu/src/placement-offer.js";
 
 export async function listZoneOffers(
   tx: Transaction,
@@ -1169,10 +1156,6 @@ async function orderableMenuIdsAt(tx: Transaction, zoneId: string, at: Date) {
   );
   return service.orderableMenuIds;
 }
-
-/** The key {@link productsOfferedIn} answers for a product, or one of its variants. */
-export const offeredKey = (productId: string, variantId: string | null): string =>
-  `${productId}:${variantId ?? ""}`;
 
 /**
  * The {@link offeredKey} of each item that the live version of some listed menu of the zone

@@ -93,6 +93,9 @@ export function combineDishes(
   search: NameSearch,
 ): Map<OfferedMenu, SearchResult[]> {
   const dishes = new Map<string, Extract<SearchResult, { kind: "product" }>>();
+  const main = menus.find(
+    (menu) => menu.orderable && menu.isDefault && menu.audience === "customer",
+  )?.id;
   function first(hit: SearchResult): boolean {
     if (hit.kind !== "product") return true;
     const { product } = hit;
@@ -102,6 +105,10 @@ export function combineDishes(
       return true;
     }
     const sizes = earlier.product.variants ?? [];
+    if (Boolean(sizes.length) !== Boolean(product.variants?.length)) {
+      if (main !== undefined && product.menuId === main) earlier.product = product;
+      return false;
+    }
     const extra = product.variants?.filter((size) => !sizes.some((row) => row.id === size.id));
     if (extra?.length) {
       earlier.product = {

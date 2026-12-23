@@ -2036,6 +2036,47 @@ describe("till-menu-browser", () => {
     });
 
     it.each([
+      ["plain", true],
+      ["plain", false],
+      ["sized", true],
+      ["sized", false],
+    ] as const)(
+      "search keeps the main %s offer when only one menu has sizes (staff open %s)",
+      async (form, staffOpen) => {
+        const staff = { ...drinksMenu(), audience: "staff" as const };
+        const menu = lunch({ structure: { members: [member("cold-brew")] } });
+        const main = product("cold-brew", "Cold brew", {
+          menuId: menu.id,
+          ...(form === "sized"
+            ? { variants: [{ ...coldBrew.variants![0]!, unitPrice: "3.50" }] }
+            : {}),
+        });
+        const other =
+          form === "plain"
+            ? coldBrew
+            : offerOn("drinks", "cold-brew", "Cold brew", { unitPrice: "2.00" });
+        const { el, store } = await served({
+          menu: staffOpen ? staff : menu,
+          menus: [staff, menu],
+          products: staffOpen ? [other] : [main],
+          servedProducts: [other, main],
+        });
+        await search(el, "cold brew");
+        expect(names(entries(el, "results"))).toEqual(["Cold brew"]);
+        const tile = entry(el, "results", "Cold brew");
+        expect(tile.querySelector(".price")!.textContent).toContain(
+          formatMoney(form === "plain" ? "1.50" : "3.50", currentLocale()),
+        );
+        await tap(el, tile);
+        if (form === "plain") expect(store.lines[0]?.product.menuItemId).toBe("mi-cold-brew");
+        else
+          expect(
+            root(el).querySelector("till-modifier-picker")!.product.variants![0]!.unitPrice,
+          ).toBe("3.50");
+      },
+    );
+
+    it.each([
       ["Large", 0, "mi-cold-brew", "v1", "3.50"],
       ["Large via information", 0, "mi-cold-brew", "v1", "3.50"],
       ["Small via search information", 1, "mi-drinks-cold-brew", "v-drinks", "2.00"],

@@ -1,3 +1,4 @@
+import type { ZoneOfferIndex } from "./zone-offer-index.js";
 import { lookupSetMenuLine, type SetMenuOfferLookup } from "./set-menus.js";
 import { effectiveDefaultLabelId } from "@waitron/menu/src/option-default.js";
 import { compareDecimal, decimal } from "@waitron/shared";
@@ -219,14 +220,16 @@ export function repriceRebuilt(
   return repriced;
 }
 
-/** Whether the line was priced against a version of its menu other than the live one. A line with
+/** Whether a different menu entry or version now prices the line. A line with
  * no version is priced by the server from the live version. */
 export function isStale(
   line: OrderLine,
   liveVersions: ReadonlyMap<string, string>,
   setMenuOffer?: SetMenuOfferLookup,
+  current?: TillMenuOffer,
 ): boolean {
   const { menuVersionId, menuId } = line.product;
+  if (menuVersionId !== undefined && current && current.id !== line.product.menuItemId) return true;
   const version =
     line.setMenuId === undefined
       ? liveVersions.get(menuId ?? "")
@@ -249,17 +252,20 @@ export function refreshBasket(
   offers: readonly TillMenuOffer[],
   liveVersions: ReadonlyMap<string, string>,
   setMenuOffer?: SetMenuOfferLookup,
+  zone?: ZoneOfferIndex,
 ): BasketRefresh {
-  const offerById = new Map(offers.map((offer) => [offer.id, offer]));
+  const offerById = zone?.byId ?? new Map(offers.map((offer) => [offer.id, offer]));
   const outcome: BasketRefresh = { changed: [], blocked: [], adopted: new Map() };
   lines.forEach((line, index) => {
-    if (line.workingOrderLineId !== undefined || !isStale(line, liveVersions, setMenuOffer)) return;
+    if (line.workingOrderLineId !== undefined) return;
     const { product } = line;
+    const current = zone?.basketOffer(line) ?? offerById.get(product.menuItemId ?? "");
+    if (!isStale(line, liveVersions, setMenuOffer, current)) return;
     const selected = lookupSetMenuLine(line, setMenuOffer);
     const lineNo = index + 1;
     const [offer, live] =
       line.setMenuId === undefined
-        ? [offerById.get(product.menuItemId ?? ""), liveVersions.get(product.menuId ?? "")]
+        ? [current, liveVersions.get(current?.menuId ?? product.menuId ?? "")]
         : [selected?.offer, selected?.versionId];
     const block = lineBlock(line, offer);
     if (block !== undefined) outcome.blocked.push({ lineNo, ...block });

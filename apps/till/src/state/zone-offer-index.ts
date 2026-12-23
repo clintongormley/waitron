@@ -1,3 +1,4 @@
+import { mainMenuOffers } from "@waitron/menu/src/placement-offer.js";
 import type { MenuState, MenuUnavailable } from "../api/client.js";
 import type { TillMenuOffer, TillProduct, TillZoneMenu, ZoneOffers } from "../api/menu-api.js";
 import { menuOfferToTillProduct } from "../api/menu-api.js";
@@ -37,6 +38,20 @@ function sameInputs(last: readonly unknown[], next: readonly unknown[]): boolean
 
 /** The offers a zone sells now: as loaded, or with the latest poll's unavailable set applied. */
 export class ZoneOfferIndex {
+  #mainByMenu = new Map<string, string | undefined>();
+  #resolve = mainMenuOffers<TillMenuOffer>([]);
+
+  basketOffer(line: OrderLine) {
+    const offer = this.byId.get(line.product.menuItemId ?? "");
+    if (!offer || line.workingOrderLineId !== undefined || line.setMenuId !== undefined)
+      return offer;
+    return this.#resolve(
+      this.#mainByMenu.get(offer.menuId) ?? null,
+      offer,
+      line.product.variantId ?? null,
+    );
+  }
+
   #loaded: TillMenuOffer[] = [];
   #loadedSetMenus: NonNullable<ZoneOffers["setMenus"]> = [];
   #sellingVersions = new Set<string>();
@@ -55,10 +70,19 @@ export class ZoneOfferIndex {
   loaded = false;
   liveFields: string | undefined;
 
+  /** Whether a menu version or the menu pricing its dishes changed. */
   load(
     zoneOffers: Pick<ZoneOffers, "offers" | "menus" | "liveFields" | "setMenus">,
     loaded = true,
-  ): void {
+  ): boolean {
+    const previous = this.#mainByMenu;
+    const versions = this.versions;
+    const main = zoneOffers.menus.find(
+      (menu) => menu.orderable && menu.isDefault && menu.audience === "customer",
+    )?.id;
+    this.#mainByMenu = new Map(
+      zoneOffers.menus.map((menu) => [menu.id, menu.orderable ? main : menu.endedMainMenuId]),
+    );
     this.selectable = new Set(
       zoneOffers.menus.filter((menu) => menu.orderable).map((menu) => menu.id),
     );
@@ -79,6 +103,13 @@ export class ZoneOfferIndex {
     for (const menu of zoneOffers.menus) this.menuOfVersion.set(menu.versionId, menu.id);
     this.liveFields = zoneOffers.liveFields;
     this.loaded = loaded;
+    return (
+      versions.size !== this.versions.size ||
+      zoneOffers.menus.some(
+        ({ id, versionId }) =>
+          versions.get(id) !== versionId || previous.get(id) !== this.#mainByMenu.get(id),
+      )
+    );
   }
 
   /** Whether the set differs from the one last applied; only then is it applied. */
@@ -99,6 +130,7 @@ export class ZoneOfferIndex {
 
   #setLive(live: TillMenuOffer[]): void {
     this.live = live;
+    this.#resolve = mainMenuOffers(live);
     this.byId = new Map(live.map((offer) => [offer.id, offer]));
   }
 
@@ -178,7 +210,7 @@ export class ZoneOfferIndex {
       if (!this.loaded || line.workingOrderLineId !== undefined) return undefined;
       if (line.setMenuId !== undefined)
         return lineBlock(line, lookupSetMenuLine(line, setMenuOffer)?.offer)?.reason;
-      const offer = this.byId.get(line.product.menuItemId ?? "");
+      const offer = this.basketOffer(line);
       if (offer === undefined && line.product.menuVersionId === undefined) return undefined;
       return (
         lineBlock(line, offer)?.reason ??
