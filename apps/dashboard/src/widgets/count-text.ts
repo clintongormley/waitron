@@ -22,6 +22,7 @@ export function countOf(
     | "appearance.hard_to_read_count"
     | "appearance.colour_count"
     | "appearance.text_size_count"
+    | "invoice_customer.bookings"
     | "invoice_customer.count"
     | "invoice_customer.results"
     | "overview.overdue_count",

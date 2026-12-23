@@ -216,6 +216,9 @@ Quan un client et demane una còpia de les seues dades, obri **Comandes** com a 
 i prem **Busca**. Fes servir almenys tres caràcters sense comptar els espais. Si hi ha més resultats, prem
 **Mostra més resultats** per a veure els 50 resultats següents.
 
+Per a trobar una reserva, busca pel nom o el telèfon. La reserva no inclou cap adreça de correu electrònic.
+El fitxer descarregat inclou les notes que el personal haja escrit en la reserva.
+
 Dos persones poden compartir una adreça electrònica. Contrasta cada resultat amb la sol·licitud.
 En les factures, comprova també el tipus i el número de document, el país emissor i el nom. Prem
 **Descarrega les seues dades** a cada grup que corresponga al client.

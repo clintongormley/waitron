@@ -1,3 +1,4 @@
+import { calendarDateKey } from "@waitron/shared";
 import { page } from "vitest/browser";
 import { afterEach, expect, it, vi } from "vitest";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
@@ -248,7 +249,9 @@ it.each([390, 1440])(
         "/invoices/from/2026-10-10/to/2026-10-10/invoice/issued",
         undefined,
       ]);
-      expect(root.querySelector("h3")!.textContent).toContain("Alex · alex@example.org · No. 34");
+      expect(root.querySelector("h3")!.textContent).toContain(
+        "Alex · alex@example.org · No.\u00a034",
+      );
       if (width === 390) {
         expect(rows[0]!.textContent).toContain("Collection");
         expect(rows[1]!.textContent).toContain("Receipt R/123");
@@ -305,7 +308,10 @@ it("shows a visit on its own and keeps an advance receipt alongside its linked v
   const root = el.shadowRoot!;
   await expect.poll(() => root.querySelectorAll("section").length).toBe(2);
   const [direct, linked] = root.querySelectorAll("section");
-  expect(direct!.querySelector("h3")!.textContent).toContain("Morgan Reed · 600 111 222 · Booking");
+  const heading = (section: Element) =>
+    section.querySelector("h3")!.textContent.replaceAll("\u00a0", " ");
+  expect(heading(direct!)).toContain("Morgan Reed · 600 111 222 · 1 booking");
+  expect(heading(linked!)).toContain("reed@example.org · 1 emailed document · 1 booking");
   const rows = async (section: Element) =>
     Promise.all(
       [...section.querySelectorAll("wt-data-table")].map(async (table) => {
@@ -313,11 +319,43 @@ it("shows a visit on its own and keeps an advance receipt alongside its linked v
         return table.shadowRoot!.querySelector("tr[data-row-key]")?.textContent;
       }),
     );
-  expect(await rows(direct!)).toEqual([expect.stringMatching(/4 May 2020.*21:30.*3.*Completed/s)]);
+  expect(await rows(direct!)).toEqual([expect.stringMatching(/4 May 2020.*21:30.*Completed.*3/s)]);
   expect(await rows(linked!)).toEqual([
     expect.stringContaining("R/74"),
     expect.stringMatching(/18:15.*Cancelled/s),
   ]);
   direct!.querySelector<HTMLElement>("[data-test=download]")!.click();
   expect(download).toHaveBeenCalledExactlyOnceWith("reed", "visit");
+});
+
+it("counts visits and shows their status and guest count on a phone", async () => {
+  await page.viewport(390, 844);
+  try {
+    const visit = {
+      bookingDate: calendarDateKey(new Date()),
+      bookingTime: "21:30",
+      partySize: 1,
+      status: "completed",
+    };
+    const customers = [
+      {
+        groupId: "visits",
+        name: "Morgan Reed",
+        invoices: [],
+        bookings: [visit, { ...visit, partySize: 3 }],
+      },
+    ];
+    const { el } = await mount(vi.fn().mockResolvedValue({ customers }));
+    await edit(el, "taxId", "reed");
+    await press(el);
+    const root = el.shadowRoot!;
+    await expect
+      .poll(() => root.querySelector("h3")?.textContent.replaceAll("\u00a0", " "))
+      .toContain("2 bookings");
+    const table = root.querySelector("wt-data-table")!;
+    await table.updateComplete;
+    expect(table.shadowRoot!.textContent).toMatch(/Today 21:30.*Completed.*1 guest\b.*3 guests/s);
+  } finally {
+    await page.viewport(1280, 768);
+  }
 });

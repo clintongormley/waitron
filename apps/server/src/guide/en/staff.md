@@ -208,6 +208,9 @@ Enter part of their name, tax ID, document number, email address or phone number
 three characters, excluding spaces. If there are more matches, choose
 **Show more results** to see the next 50 results.
 
+To find a booking, search by name or phone number. A booking has no email address.
+The downloaded file includes any notes staff wrote on the booking.
+
 Two people can share an email address. Check each result against the request. For invoices, check
 the document type, number, issuing country and name too. Press **Download their data** separately for
 each group that belongs to the customer.

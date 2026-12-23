@@ -8,7 +8,6 @@ import { documentCountryNameFor } from "@waitron/country-packs";
 import { live } from "lit/directives/live.js";
 import {
   subscribeLocalDay,
-  formatAbsoluteDate,
   formatMoney,
   formatRecentMinute,
   formatRecentDate,
@@ -110,6 +109,11 @@ export class InvoiceCustomerDialog extends LitElement {
         gap: var(--wt-space-3);
         width: var(--wt-form-max-width);
         max-width: 100%;
+      }
+      @media (max-width: 48rem) {
+        wt-input::part(field) {
+          row-gap: var(--wt-space-1);
+        }
       }
       section {
         display: grid;
@@ -421,23 +425,26 @@ export class InvoiceCustomerDialog extends LitElement {
   #bookings(found: InvoiceCustomerSearchDto, title: string) {
     if (!found.bookings?.length) return nothing;
     type Visit = NonNullable<InvoiceCustomerSearchDto["bookings"]>[number];
-    const booking = t("invoice_customer.booking");
     const when = (row: Visit) =>
-      formatAbsoluteDate(row.bookingDate, currentLocale()) + " " + row.bookingTime.slice(0, 5);
-    const guests = (row: Visit) => fill("orders.detail.guests", { count: String(row.partySize) });
+      formatRecentDate(row.bookingDate, currentLocale()) + " " + row.bookingTime.slice(0, 5);
+    const guests = (row: Visit) =>
+      row.partySize === 1
+        ? bookingText("booking.one_guest", currentLocale())
+        : bookingText("booking.guests", currentLocale()).replace("{count}", String(row.partySize));
     const state = (row: Visit) => bookingStatusName(row.status, currentLocale());
-    return this.#resultTable(found.receipts?.length ? title + " · " + booking : title)(
+    return this.#resultTable(title)(
       found.bookings,
       [
-        { key: "booking", label: booking, cell: when },
+        { key: "booking", label: t("invoice_customer.booking_time"), cell: when },
+        { key: "status", label: t("orders.status"), cell: state },
         {
           key: "guests",
+          numeric: true,
           label: bookingText("booking.party_size", currentLocale()),
           cell: (row) => row.partySize,
         },
-        { key: "status", label: t("orders.status"), cell: state },
       ],
-      (row) => ({ title: when(row), detail: phoneRowJoined([guests(row), state(row)], " · ") }),
+      (row) => ({ title: when(row), end: state(row), detail: guests(row) }),
     );
   }
 
@@ -581,22 +588,25 @@ export class InvoiceCustomerDialog extends LitElement {
             .filter(Boolean)
             .join(" · ")
         : [found.name, found.phone, found.email].filter(Boolean).join(" · ");
-      const count = found.invoices.length
+      const primary = found.invoices.length
         ? countOf("invoice_customer.count", found.invoices.length)
         : found.orders?.[0] && found.payments?.length
           ? fill("orders.order_number", { number: String(found.orders[0].orderNumber) })
-          : t(
-              found.orders
-                ? "invoice_customer.order"
-                : found.payments
-                  ? "invoice_customer.payment"
-                  : found.receipts?.length
-                    ? "invoice_customer.document"
-                    : "invoice_customer.booking",
-            );
+          : found.orders
+            ? t("invoice_customer.order")
+            : found.payments
+              ? t("invoice_customer.payment")
+              : found.receipts?.length
+                ? t("invoice_customer.document")
+                : "";
+      const visits = found.bookings?.length
+        ? countOf("invoice_customer.bookings", found.bookings.length)
+        : "";
+      const count = [primary, visits].filter(Boolean).join(" · ");
       const title = label + " · " + count;
+      const headingCount = count.replace(/(\d+) | (?=\d+$)/g, "$1\u00a0");
       return html`<section>
-        <h3>${label} · <span data-test="count">${count.replace(/^(\d+) /, "$1\u00a0")}</span></h3>
+        <h3>${label} · <span data-test="count">${headingCount}</span></h3>
         ${
           found.invoices.length
             ? html`<wt-data-table

@@ -222,6 +222,9 @@ Cuando un cliente te pida una copia de sus datos, abre **Pedidos** como administ
 y pulsa **Buscar**. Usa al menos tres caracteres sin contar los espacios. Si hay más resultados, pulsa
 **Mostrar más resultados** para ver los siguientes 50 resultados.
 
+Para encontrar una reserva, busca por nombre o teléfono. La reserva no incluye una dirección de correo electrónico.
+El archivo descargado incluye las notas que haya escrito el personal en la reserva.
+
 Dos personas pueden compartir un correo electrónico. Contrasta cada resultado con la solicitud.
 En las facturas, comprueba también el tipo y el número de documento, el país emisor y el nombre. Pulsa
 **Descargar sus datos** en cada grupo que corresponda al cliente.

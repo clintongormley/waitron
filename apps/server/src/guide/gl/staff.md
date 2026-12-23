@@ -115,6 +115,9 @@ Cando un cliente che pida unha copia dos seus datos, abre **Pedidos** como admin
 e preme **Busca**. Usa polo menos tres caracteres sen contar os espazos. Se hai máis resultados, preme
 **Amosa máis resultados** para ver os seguintes 50 resultados.
 
+Para atopar unha reserva, busca polo nome ou polo teléfono. A reserva non inclúe ningún enderezo de correo electrónico.
+O ficheiro descargado inclúe as notas que o persoal escribise na reserva.
+
 Dúas persoas poden compartir un enderezo de correo. Contrasta cada resultado coa solicitude.
 Nas facturas, comproba tamén o tipo e o número de documento, o país emisor e o nome. Preme
 **Descarga os seus datos** en cada grupo que lle corresponda ao cliente.
