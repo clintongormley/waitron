@@ -205,7 +205,7 @@ Inicia a proba gratuíta do local en **Facturación** para abrir o enderezo que 
 
 Para activar o acceso remoto, pídeche a [confirmación de identidade compartida](staff.md#account-access). Podes desactivalo sen volver confirmar a identidade.
 
-Se unha carta importada está sen publicar ao conectar con Cloud, abre **Revisa e publica** e escolle **Publica agora**. Se hai unha versión programada, cancélaa antes en **Versións programadas**. O enderezo impreso da carta abre a versión que publicaches. Se eliminaches unha carta importada ou cambiaches o seu enderezo, **Servizos na nube** noméaa despois do paso a vendas reais. Para volver usar o seu enderezo impreso, escríbeo en **Carta para a clientela** dunha carta publicada. Se se perde a resposta ao paso, escolle **Comproba a conexión**.
+Se **Servizos na nube** di que unha carta importada está sen publicar, escolle **Revisa e publica**, despois **Publica agora**, e volve conectar. Se hai unha versión programada, cancélaa antes en **Versións programadas**. Despois do paso a vendas reais, o enderezo impreso da carta abre a versión que publicaches. Se eliminaches unha carta importada que estaba en liña, ou cambiaches o seu enderezo, **Servizos na nube** noméaa despois do paso. Para volver usar o seu enderezo impreso, escríbeo en **Carta para a clientela** dunha carta publicada, activa **En liña** e garda. Se se perde a resposta ao paso, escolle **Comproba a conexión**.
 
 Se restauras unha copia feita antes de conectar con Cloud, abre **Servizos na nube** en **Sistema** e escolle **Conecta con Cloud** ou **Inicia sesión en Waitron Cloud**, a opción que apareza.
 

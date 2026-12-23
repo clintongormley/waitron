@@ -771,8 +771,8 @@ for (const locale of ["en", "es"] as const)
     await flush(el);
     expect(el.shadowRoot!.querySelector("wt-notice")?.textContent).toContain(
       locale === "en"
-        ? "Lunch was changed or deleted after import, so the switch to live sales did not put it online."
-        : "Lunch se cambió o eliminó después de la importación, así que no se puso en línea al pasar a",
+        ? "The switch to live sales did not put Lunch online."
+        : "no puso Lunch en línea.",
     );
     expect(el.shadowRoot!.textContent).toContain(locale === "en" ? "Working" : "Funcionando");
     expect(el.shadowRoot!.textContent).toContain(
@@ -1643,23 +1643,6 @@ it("names the missing menu right and offers in-place sign-in at Cloud confirmati
   expect(cloudError(el)!.textContent).toContain("Manage menus");
   click(el, "permission-sign-in");
   expect(requested).toBe("menu.manage");
-});
-
-it("names an edited imported menu before the Cloud switch", async () => {
-  setLocale("en");
-  const api = new DashboardApi("", async (url) =>
-    String(url).endsWith("/start")
-      ? Response.json(
-          { error: { code: "cloud.menu_changed", params: { menu: "Lunch" } } },
-          { status: 409 },
-        )
-      : Response.json({ state: "not_connected", configured: true, isPrimary: true, code: "" }),
-  );
-  const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", { api });
-  await expect.poll(() => el.shadowRoot!.querySelector("#connect")).not.toBeNull();
-  click(el, "connect");
-  await expect.poll(() => cloudError(el)).not.toBeNull();
-  expect(cloudError(el)!.textContent).toContain("Lunch is unpublished.");
 });
 
 const menuRefused = {

@@ -34,7 +34,7 @@ import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf, paramsOf, refusedPermission } from "../i18n/codes.js";
 import { linkedCodeMessage } from "../passkey-errors.js";
 import { lastIncludedDay } from "./cloud-billing-day.js";
-import { cloudRefusalAction } from "./configuration-export.js";
+import { cloudRefusalAction } from "./cloud-refusal-action.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
 import {
   dashboardReadError,

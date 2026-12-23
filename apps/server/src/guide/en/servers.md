@@ -450,12 +450,13 @@ starting it, choose **Refresh status** to check the connection again.
 Turning remote access on asks for the [shared sign-in confirmation](staff.md#account-access).
 Turning it off needs no new sign-in confirmation.
 
-If an imported menu is unpublished when you connect to Cloud, open **Review and publish**
-and choose **Publish now**. If a version is scheduled, cancel it first under **Scheduled versions**.
-The menu's printed address opens the version you published. If you deleted an imported menu or
-changed its address, **Cloud services** names it after the switch to live sales. To use its printed
-address again, enter it in **Customer menu** on a published menu. If the reply to the switch is
-lost, choose **Check connection**.
+If **Cloud services** says an imported menu is unpublished, choose **Review and publish**, then
+**Publish now**, and connect again. If a version is scheduled, cancel it first under
+**Scheduled versions**. After the switch to live sales, the menu's printed address opens the version
+you published. If you deleted an imported menu that was online, or changed its address,
+**Cloud services** names it after the switch. To use its printed address again, enter it in
+**Customer menu** on a published menu, switch on **Online** and save. If the reply to the switch is lost,
+choose **Check connection**.
 
 If you restore a backup made before connecting to Cloud, open **Cloud services** in **System** and choose **Connect to Cloud** or **Sign in to Waitron Cloud**, whichever appears.
 

@@ -492,12 +492,13 @@ la connexió.
 Per activar l’accés remot cal [confirmar l’inici de sessió](staff.md#account-access).
 Per desactivar-lo no cal tornar-lo a confirmar.
 
-Si una carta importada està sense publicar quan connectes amb Cloud, obri **Revisa i publica**
-i tria **Publica ara**. Si hi ha una versió programada, cancel·la-la abans a
-**Versions programades**. L’adreça impresa de la carta obri la versió que has publicat. Si has
-suprimit una carta importada o n’has canviat l’adreça, **Serveis al núvol** la indica després del
-pas a les vendes reals. Per a tornar a usar l’adreça impresa, escriu-la a **Carta per als clients**
-d’una carta publicada. Si es perd la resposta al pas, tria **Comprova la connexió**.
+Si **Serveis al núvol** diu que una carta importada està sense publicar, tria
+**Revisa i publica**, després **Publica ara**, i torna a connectar. Si hi ha una versió programada,
+cancel·la-la abans a **Versions programades**. Després del pas a les vendes reals, l’adreça impresa
+de la carta obri la versió que has publicat. Si has eliminat una carta importada que estava en línia,
+o n’has canviat l’adreça, **Serveis al núvol** la indica després del pas. Per a tornar a usar
+l’adreça impresa, escriu-la a **Carta per als clients** d’una carta publicada, activa **En línia** i guarda.
+Si es perd la resposta al pas, tria **Comprova la connexió**.
 
 Si restaures una còpia anterior a la connexió amb Cloud, obri **Serveis al núvol** a **Sistema**
 i tria **Connecta’t a Cloud** o **Inicia sessió a Waitron Cloud**, l’opció que aparega.

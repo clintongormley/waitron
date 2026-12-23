@@ -52,8 +52,7 @@ export const catalanCloudAndEmail = {
   "cloud.organisation": "Organització",
   "cloud.business": "Empresa",
   "cloud.connected": "Connectat",
-  "cloud.skipped_menu":
-    "{menu} s’ha canviat o suprimit després de la importació, així que no s’ha posat en línia en passar a les vendes reals.",
+  "cloud.skipped_menu": "El pas a les vendes reals no ha posat {menu} en línia.",
   "cloud.demo_expired": "La demostració de Cloud ha caducat.",
   "cloud.demo_ended": "S’ha acabat l’accés a Cloud d’aquesta demostració.",
   "cloud.ended":
