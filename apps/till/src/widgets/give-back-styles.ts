@@ -62,6 +62,25 @@ export const giveBackStyles = css`
     font-size: var(--wt-font-size-lg);
     font-weight: var(--wt-font-weight-bold);
   }
+  :where(div).choice {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wt-space-1);
+  }
+
+  wt-choice-tile:where([data-choice]) {
+    display: block;
+    margin-block-end: var(--wt-space-2);
+  }
+
+  wt-choice-tile[data-choice]:last-child {
+    margin-block-end: 0;
+  }
+
+  wt-choice-tile:where([data-choice])::part(button) {
+    padding-block: var(--wt-space-2);
+  }
+
   ${wayLinesStyles}
   ${refundResultStyles}
 `;

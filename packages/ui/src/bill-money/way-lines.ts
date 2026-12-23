@@ -58,23 +58,17 @@ export const wayLinesStyles = css`
     padding: 0;
     border: none;
     min-width: 0;
-  }
-  .choice {
     display: flex;
     flex-direction: column;
     gap: var(--wt-space-1);
   }
 
-  wt-choice-tile {
+  [data-how] wt-choice-tile {
     display: block;
     margin-block-end: var(--wt-space-2);
   }
 
-  wt-choice-tile[data-choice]:last-child {
-    margin-block-end: 0;
-  }
-
-  wt-choice-tile::part(button) {
+  [data-how] wt-choice-tile::part(button) {
     padding-block: var(--wt-space-2);
   }
 
