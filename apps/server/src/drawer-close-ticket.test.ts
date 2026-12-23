@@ -26,6 +26,7 @@ const close: DrawerCloseForPrint = {
     expected: decimal("651.00"),
     difference: decimal("-0.50"),
   },
+  openingCash: decimal("100.50"),
   cashSales: decimal("532.50"),
   cashRefunds: decimal("-12.00"),
   cashIn: decimal("50.00"),
@@ -51,6 +52,7 @@ it("prints the stored amounts and identifies that card payments are before refun
     "To 20/11/2026, 20:04",
     "Closed by Robin",
     "Cash moved while counting.",
+    "Cash at the start €100.50",
     "Cash sales €532.50",
     "Cash refunds -€12.00",
     "Cash in €50.00",
@@ -76,6 +78,7 @@ it("wraps the Spanish labels to the selected 58 mm print area", () => {
   expect([...commands.find(({ name }) => name === "GS W")!.bytes]).toEqual([29, 87, 104, 1]);
   expect([...new Set(commands.flatMap(({ widthDots }) => widthDots ?? []))]).toEqual([360]);
   const text = printedLines(ticket).join(" ").replace(/ +/g, " ");
+  expect(text).toContain(`${DRAWER_CLOSE_TICKET_WORDS["es-ES"].openingCash} 100,50 €`);
   expect(text).toContain(`${DRAWER_CLOSE_TICKET_WORDS["es-ES"].cards} 1310,00 €`);
   expect(text).not.toContain("Hubo movimientos");
 });
@@ -107,6 +110,7 @@ it.each(["ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
         `${prepareText(words.to)} 20/11/26${locale === "gl-ES" ? "," : ""} 20:04`,
       );
       expect(text).toContain(prepareText(words.moved));
+      expect(text).toContain(`${prepareText(words.openingCash)} 100,50 €`);
       expect(text).toContain(`${prepareText(words.cashSales)} 532,50 €`);
       expect(text).toContain(`${prepareText(words.cashRefunds)} -12,00 €`);
       expect(text).toContain(`${prepareText(words.afterCount)} +2,50 €`);

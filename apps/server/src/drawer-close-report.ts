@@ -143,12 +143,14 @@ export async function readDrawerCloseForPrint(
   const [row] = await readRows(tx, nodeIds, { finishId });
   if (row === undefined) return null;
 
-  const onDrawer = and(
-    eq(drawerEntries.printerId, row.first.printerId),
-    inArray(drawerEntries.nodeId, nodeIds),
-  );
+  // The saved count read every box's entries on this drawer, so the slip must too.
+  const onDrawer = eq(drawerEntries.printerId, row.first.printerId);
   const [previous] = await tx
-    .select({ at: drawerEntries.recordedAt, sequence: drawerEntries.sequence })
+    .select({
+      at: drawerEntries.recordedAt,
+      sequence: drawerEntries.sequence,
+      facts: drawerEntries.facts,
+    })
     .from(drawerEntries)
     .where(
       and(
@@ -160,10 +162,16 @@ export async function readDrawerCloseForPrint(
     .orderBy(desc(drawerEntries.sequence))
     .limit(1);
 
+  // Cash after the final count is not in its expected figure.
+  const finalCount = row.recount ?? row.first;
+  const inTotal = or(
+    eq(drawerEntries.kind, "card_payment"),
+    lt(drawerEntries.sequence, finalCount.sequence),
+  );
   const amounts = await tx
     .select({
       kind: drawerEntries.kind,
-      amount: sql<string>`cast(sum(${drawerEntries.amount}) as text)`,
+      amount: sql<string>`cast(sum(case when ${inTotal} then ${drawerEntries.amount} else 0 end) as text)`,
       firstAt: sql<string>`min(${drawerEntries.recordedAt})`,
     })
     .from(drawerEntries)
@@ -192,6 +200,7 @@ export async function readDrawerCloseForPrint(
       [row.first.recordedAt, ...amounts.map((movement) => movement.firstAt)].sort()[0]!,
     finished: close.finished!,
     count: close.recount ?? close.first,
+    openingCash: (previous?.facts?.amountLeft as Decimal | undefined) ?? centsToDecimal(0),
     cashSales: total("cash_payment"),
     cashRefunds: total("cash_refund"),
     cashIn: total("cash_in"),

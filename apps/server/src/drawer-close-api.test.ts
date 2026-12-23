@@ -15,10 +15,13 @@ import {
   cashPayment,
   inTx,
   provisionBillVenue,
+  refundCashAsManager,
   send,
   tabWith,
+  takeCashContribution,
   type BillVenue,
 } from "./testing/bill-venue.js";
+import { printedLines } from "./testing/decode-ticket.js";
 
 const store = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 const path = "/api/drawer/close";
@@ -371,6 +374,64 @@ it("prints the close in the staff member's saved language on a till set to anoth
   const paper = { paperWidth: "80mm", resolution: "180dpi" } as const;
   expect(job?.payload).toEqual(formatDrawerCloseTicket(close, paper, "es-ES", "Europe/Madrid"));
   expect(job?.payload).not.toEqual(formatDrawerCloseTicket(close, paper, "en-GB", "Europe/Madrid"));
+});
+
+it("prints the cash the drawer started with, so each close's lines add up to the expected cash", async () => {
+  await inTx(venue, (tx) => setPersonLocale(tx, { personId: venue.operatorId, locale: "en-GB" }));
+  const close = async (counted: string, amountLeft: string, cashInAfterCount?: string) => {
+    const { startSequence } = (await send(venue.app, venue.cookie, "GET", path)).json;
+    const saved = await postCount({ counted, startSequence });
+    expect(saved.status).toBe(200);
+    if (cashInAfterCount !== undefined)
+      expect((await postEntry({ amount: cashInAfterCount })).status).toBe(200);
+    const { confirmSequence } = (await send(venue.app, venue.cookie, "GET", path)).json;
+    const firstId = (saved.json.first as { id: string }).id;
+    const done = await send(venue.app, venue.cookie, "POST", `${path}/${firstId}/finish`, {
+      confirmSequence,
+      amountLeft,
+    });
+    expect(done).toMatchObject({ status: 200, json: { slip: "queued" } });
+    const slip = eq(printJobs.printoutKind, "drawer_close");
+    const [job, ...others] = await store.db.select().from(printJobs).where(slip);
+    expect(others).toEqual([]);
+    await store.db.delete(printJobs).where(slip);
+    return printedLines(job!.payload!).map((line) => line.trim().replace(/ +/g, " "));
+  };
+  const cents = (lines: string[], label: string) => {
+    const line = lines.find((printed) => printed.startsWith(`${label} `));
+    expect(line, label).toBeDefined();
+    return Math.round(Number(line!.slice(label.length).replace(/[ €+,]/g, "")) * 100);
+  };
+  const cashLines = ["Cash at the start", "Cash sales", "Cash refunds", "Cash in", "Cash out"];
+  const summed = (lines: string[]) =>
+    cashLines.reduce((total, label) => total + cents(lines, label), 0);
+
+  const order = await tabWith(venue, "Croquettes");
+  expect((await cashPayment(venue, venue.cookie, order, "10.00")).status).toBe(200);
+  const first = await close("10.00", "6.00");
+  expect(summed(first)).toBe(1000);
+  expect(first).toContain("Cash at the start €0.00");
+  expect(first).toContain("Expected in drawer €10.00");
+
+  const nextOrder = await tabWith(venue, "Croquettes");
+  expect((await cashPayment(venue, venue.cookie, nextOrder, "10.00")).status).toBe(200);
+  const openOrder = await tabWith(venue, "Croquettes");
+  const paymentId = await takeCashContribution(venue, openOrder, "4.00");
+  await refundCashAsManager(venue, openOrder, paymentId, "1.50");
+  expect((await postEntry({ amount: "5.00" })).status).toBe(200);
+  expect((await postEntry({ kind: "cash_out", amount: "2.00" })).status).toBe(200);
+  const second = await close("21.00", "7.50");
+  expect(summed(second)).toBe(2150);
+  expect(second).toContain("Cash at the start €6.00");
+  expect(second).toContain("Cash refunds -€1.50");
+  expect(second).toContain("Expected in drawer €21.50");
+
+  const third = await close("7.50", "0.00", "4.00");
+  expect(summed(third)).toBe(750);
+  expect(third).toContain("Cash in €0.00");
+  expect(third).toContain("Cash at the start €7.50");
+  expect(third).toContain("Expected in drawer €7.50");
+  expect(third).toContain("Cash moved after the count +€4.00");
 });
 
 it("offers a close for cash on an assigned till and keeps the balance when the same printer returns", async () => {

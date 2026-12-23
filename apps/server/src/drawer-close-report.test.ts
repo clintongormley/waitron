@@ -4,6 +4,7 @@ import { Hono } from "hono";
 import { beforeEach, expect, it } from "vitest";
 import {
   appendDrawerEntry,
+  billPayments,
   CORE_MIGRATIONS,
   CORE_CHANGE_SOURCES,
   installChangeFeed,
@@ -19,7 +20,7 @@ import {
   withTransaction,
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { seedDevice, seedNode, seedVenue } from "@waitron/db/testing/seed.js";
+import { seedDevice, seedNode, seedVenue, seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { startManagementSession } from "@waitron/identity";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { createPrinter } from "@waitron/printing";
@@ -35,6 +36,7 @@ let app: Hono;
 let nodeId: string;
 let oldNode: string;
 let otherNode: string;
+let deviceId: string;
 let drawer: string;
 let sparePrinter: string;
 let supervisor: string;
@@ -47,7 +49,7 @@ beforeEach(async () => {
   nodeId = await seedNode(store.db);
   oldNode = await seedNode(store.db);
   otherNode = await seedNode(store.db);
-  const { deviceId } = await seedDevice(store.db);
+  ({ deviceId } = await seedDevice(store.db));
   await withTransaction(store.db, async (tx) => {
     const [first, second] = [
       await seedPersons(tx, { displayName: "Alex", role: "supervisor" }),
@@ -177,7 +179,7 @@ it("lists pending and finished drawer counts in the selected Sales dates, includ
   });
 });
 
-it("queues only a document on the selected active receipt printer for a deleted drawer", async () => {
+it("queues only a document for a deleted drawer, with cash up to the recount and cards up to the finish", async () => {
   const done = await withTransaction(store.db, async (tx) => {
     const actor = (minute: string) => ({
       nodeId,
@@ -198,23 +200,47 @@ it("queues only a document on the selected active receipt printer for a deleted 
       confirmSequence: firstClose.confirmSequence,
       amountLeft: decimal("3.00"),
     });
-    const nextDeposit = await cashIn("03", 1000);
+    const nextDeposit = await cashIn("03", 700);
     const counted = await saveDrawerCount(tx, actor("04"), {
       counted: decimal("12.00"),
       startSequence: nextDeposit.sequence - 1,
     });
-    await recountDrawer(tx, actor("05"), {
+    const betweenCounts = await cashIn("05", 300);
+    await recountDrawer(tx, actor("06"), {
       firstCountId: counted.first.id,
       counted: decimal("13.00"),
-      startSequence: counted.confirmSequence,
+      startSequence: betweenCounts.sequence,
     });
-    const afterCount = await cashIn("06", 200);
-    const close = await finishDrawerClose(tx, actor("07"), {
+    await cashIn("07", 200);
+    const order = await seedWorkingOrder(tx);
+    const [payment] = await tx
+      .insert(billPayments)
+      .values({
+        workingOrderId: order.id,
+        submissionId: randomUUID(),
+        fingerprint: "card",
+        kind: "contribution",
+        method: "card",
+        applied: 1500,
+        state: "received",
+        requestedBy: alex,
+        source: "device",
+        deviceId,
+        receivedAt: actor("08").recordedAt,
+      })
+      .returning();
+    const cardAfterCount = await appendDrawerEntry(tx, {
+      ...actor("08"),
+      kind: "card_payment",
+      amount: 1500,
+      billPaymentId: payment!.id,
+    });
+    const close = await finishDrawerClose(tx, actor("09"), {
       firstCountId: counted.first.id,
-      confirmSequence: afterCount.sequence,
+      confirmSequence: cardAfterCount.sequence,
       amountLeft: decimal("4.00"),
     });
-    await cashIn("08", 2500);
+    await cashIn("10", 2500);
     return close;
   });
   await store.db
@@ -241,11 +267,14 @@ it("queues only a document on the selected active receipt printer for a deleted 
     expect.arrayContaining([
       "Bar drawer",
       "From 20/11/2026, 19:02",
-      "Cash in €12.00",
+      "Cash at the start €3.00",
+      "Cash in €10.00",
+      "Expected in drawer €13.00",
       "Counted €13.00",
       "Cash moved after the count +€2.00",
       "For the bank €11.00",
       "Cash left €4.00",
+      "Card payments taken, before refunds €15.00",
     ]),
   );
   expect(lines).not.toContain("Cash moved while counting.");
@@ -256,6 +285,45 @@ it("queues only a document on the selected active receipt printer for a deleted 
       { assigned: false, deleted: true, finished: { cashAfterCount: "0.00" } },
     ],
   });
+});
+
+it("prints the cash left by another box's earlier close as the cash at the start", async () => {
+  const done = await withTransaction(store.db, async (tx) => {
+    const close = async (forNode: string, hour: string, counted: string, amountLeft: string) => {
+      const actor = {
+        nodeId: forNode,
+        printerId: drawer,
+        personId: alex,
+        deviceId: null,
+        recordedAt: `2026-11-20T${hour}:00:00.000Z`,
+      };
+      const deposit = await appendDrawerEntry(tx, { ...actor, kind: "cash_in", amount: 700 });
+      const saved = await saveDrawerCount(tx, actor, {
+        counted: decimal(counted),
+        startSequence: deposit.sequence,
+      });
+      return finishDrawerClose(tx, actor, {
+        firstCountId: saved.first.id,
+        confirmSequence: saved.confirmSequence,
+        amountLeft: decimal(amountLeft),
+      });
+    };
+    await close(otherNode, "17", "7.00", "3.00");
+    return close(nodeId, "18", "10.00", "0.00");
+  });
+
+  const response = await print(done.id, sparePrinter);
+  expect(response.status).toBe(202);
+  const [job] = await store.db.select().from(printJobs);
+  const lines = printedLines(job!.payload!).map((line) => line.trim().replace(/ +/g, " "));
+  expect(lines).toEqual(
+    expect.arrayContaining([
+      "From 20/11/2026, 18:00",
+      "Cash at the start €3.00",
+      "Cash in €7.00",
+      "Expected in drawer €10.00",
+    ]),
+  );
 });
 
 it("requires report.view and scopes reprints even when the requested ids exist", async () => {

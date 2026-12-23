@@ -31,6 +31,7 @@ export function formatDrawerCloseTicket(
   builder.line();
   const afterCount = close.finished.cashAfterCount;
   for (const [label, amount, signed] of [
+    [words.openingCash, close.openingCash],
     [words.cashSales, close.cashSales],
     [words.cashRefunds, close.cashRefunds],
     [words.cashIn, close.cashIn],
