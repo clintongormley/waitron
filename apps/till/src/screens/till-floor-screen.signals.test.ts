@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import { en, es } from "../i18n/strings.js";
@@ -170,6 +170,33 @@ describe("till-floor-screen: the signals at a table", () => {
       words: "Sat down · 2 guests",
       marks: [", Allergy alert"],
     });
+  });
+
+  it("keeps the call age current in the tray even when dishes are ready", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"], now });
+    try {
+      const placed = table({ id: "t9", label: "9", party: null, today: today() });
+      const caller = table({
+        signals: [ready(["bar", "Bar", 1]), { kind: "calling", dueAt: past }],
+      });
+      const el = await mountFloor([placed, caller], { now: undefined });
+      expect(await tokenChips(el)).toContain("Calling · 1 min ago");
+      await vi.advanceTimersByTimeAsync(60_000);
+      await el.updateComplete;
+      expect(await tokenChips(el)).toContain("Calling · 2 min ago");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("shows the same call age in Jobs and on Home", async () => {
+    const caller = table({ party: null, signals: [{ kind: "calling", dueAt: past }] });
+    const el = await mountFloor([caller], { useFloorFooter: true, tablesAnswered: true });
+    expect(jobsOf(el, "t2").words).toBe("Calling · 1 min ago");
+    el.allZones = true;
+    await el.updateComplete;
+    const home = el.shadowRoot!.querySelector("wt-choice-tile[data-floor-overview-zone]");
+    expect(home).toHaveProperty("hint", "Calling 1 min ago");
   });
 
   it("shows the guest alerts together on the unplaced table", async () => {

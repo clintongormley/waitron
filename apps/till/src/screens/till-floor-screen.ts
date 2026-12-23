@@ -457,6 +457,7 @@ export class TillFloorScreen extends LitElement {
       next = Math.min(
         next,
         nextMapJobMinute(table, this.#drawnAt, "table-warning"),
+        nextMapJobMinute(table, this.#drawnAt, "calling"),
         (hasCue || table.zoneId === zone?.activeKey) &&
           table.party?.reminder?.courseName !== undefined
           ? nextMapJobMinute(table, this.#drawnAt, "fire")
