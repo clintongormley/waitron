@@ -29,6 +29,8 @@ import {
   saveDepartmentEditSettings,
   saveZoneServiceSettings,
   saveZoneSettings,
+  tableOrderingAreas,
+  saveTableOrdering,
   type DepartmentEditInput,
   type ZoneServiceSettingsInput,
   configureZone,
@@ -730,6 +732,21 @@ export const VENUE_SERVICE_ROUTES: ModuleRoutes = {
           return readModel(tx);
         });
         return c.json(result);
+      }),
+    );
+
+    app.get("/management-api/venue-service/table-ordering", (c) =>
+      run(c, log, async () => c.json(await gated(requireManagementSession(c), tableOrderingAreas))),
+    );
+
+    app.put("/management-api/venue-service/table-ordering/:zoneId", (c) =>
+      run(c, log, async () => {
+        const sessionId = requireManagementSession(c);
+        const zoneId = requireUuidParam(c.req.param("zoneId"), "ServiceZoneId");
+        const body = await readJsonBody<Record<string, unknown>>(c);
+        onlyKeys(body, ["mode"]);
+        await gated(sessionId, (tx) => saveTableOrdering(tx, zoneId, body.mode));
+        return c.body(null, 204);
       }),
     );
 

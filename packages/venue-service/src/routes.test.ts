@@ -4242,3 +4242,43 @@ describe("folder routing preview route", () => {
     }
   });
 });
+
+describe("table ordering", () => {
+  const url = "/management-api/venue-service/table-ordering";
+
+  it("limits reading and changing the area to venue configuration and saves only available ways", async () => {
+    const { app, managerCookie, staffCookie, zoneId } = await settingsFixture();
+    const save = (mode: string, cookie = managerCookie) =>
+      send(app, "PUT", url + "/" + zoneId, cookie, { mode });
+    const read = async () => (await send(app, "GET", url, managerCookie)).json();
+    expect((await send(app, "GET", url, staffCookie)).status).toBe(403);
+    expect((await save("once_seated", staffCookie)).status).toBe(403);
+    expect((await save("on_their_own")).status).toBe(400);
+    const area = { id: zoneId, name: "Terrace", tablePayFirst: false };
+    expect(await read()).toEqual([{ ...area, mode: "off" }]);
+    expect((await save("once_seated")).status).toBe(204);
+    expect(await read()).toEqual([{ ...area, mode: "once_seated" }]);
+    expect((await save("off")).status).toBe(204);
+    expect(await read()).toEqual([{ ...area, mode: "off" }]);
+  });
+
+  it("refuses ordering in a pay-before-sending area and omits counter areas", async () => {
+    const fx = await settingsFixture();
+    const policy = (orderStart: string, tablePayFirst: boolean) =>
+      send(fx.app, "PUT", fx.zonePath, fx.managerCookie, {
+        orderStart,
+        paidWhen: null,
+        collectionNumber: null,
+        tablePayFirst,
+      });
+    const enable = () =>
+      send(fx.app, "PUT", url + "/" + fx.zoneId, fx.managerCookie, { mode: "once_seated" });
+    const read = async () => (await send(fx.app, "GET", url, fx.managerCookie)).json();
+    expect((await policy("table", true)).status).toBe(204);
+    expect((await enable()).status).toBe(400);
+    expect(await read()).toEqual([expect.objectContaining({ mode: "off", tablePayFirst: true })]);
+    expect((await policy("counter", false)).status).toBe(204);
+    expect(await read()).toEqual([]);
+    expect((await enable()).status).toBe(400);
+  });
+});

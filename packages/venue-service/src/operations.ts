@@ -109,11 +109,8 @@ export function wireTime(value: string): string {
   return value.slice(0, 5);
 }
 
-export async function listServiceZones(
-  tx: Transaction,
-  options: { withActiveFlag?: boolean } = {},
-) {
-  const rows = await tx
+function activeServiceZones(tx: Transaction) {
+  return tx
     .select({
       id: floorZones.id,
       name: floorZones.name,
@@ -124,12 +121,50 @@ export async function listServiceZones(
       zonePaidWhen: floorZones.paidWhen,
       departmentPaidWhen: departments.paidWhen,
       tablePayFirst: floorZones.tablePayFirst,
+      tableOrdering: floorZones.tableOrdering,
       active: floorZones.active,
     })
     .from(floorZones)
     .innerJoin(departments, eq(departments.id, floorZones.departmentId))
     .where(and(eq(floorZones.active, true), eq(departments.active, true)))
     .orderBy(floorZones.displayOrder, floorZones.name, floorZones.id);
+}
+
+export async function tableOrderingAreas(tx: Transaction) {
+  return (await activeServiceZones(tx))
+    .filter((row) => effectiveOrderStart(row.zoneOrderStart, row.departmentOrderStart) === "table")
+    .map(({ id, name, tablePayFirst, tableOrdering }) => ({
+      id,
+      name,
+      tablePayFirst,
+      mode: tableOrdering,
+    }));
+}
+
+export async function saveTableOrdering(tx: Transaction, zoneId: string, mode: unknown) {
+  if (
+    (mode !== "off" && mode !== "once_seated") ||
+    (await resolveZoneContext(tx, zoneId)).serviceMode !== "table_tab"
+  )
+    throw new AppError("management.request_invalid", { field: "mode" });
+  const [saved] = await tx
+    .update(floorZones)
+    .set({ tableOrdering: mode })
+    .where(
+      and(
+        eq(floorZones.id, zoneId),
+        mode === "off" ? undefined : eq(floorZones.tablePayFirst, false),
+      ),
+    )
+    .returning({ id: floorZones.id });
+  if (!saved) throw new AppError("management.request_invalid", { field: "mode" });
+}
+
+export async function listServiceZones(
+  tx: Transaction,
+  options: { withActiveFlag?: boolean } = {},
+) {
+  const rows = await activeServiceZones(tx);
   return rows.map(
     ({
       zoneOrderStart,
@@ -138,7 +173,10 @@ export async function listServiceZones(
       departmentPaidWhen,
       tablePayFirst,
       active,
-      ...row
+      id,
+      name,
+      departmentId,
+      departmentName,
     }) => {
       const paidWhen = zonePaidWhen ?? departmentPaidWhen ?? "prepay";
       const serviceMode: ServiceMode =
@@ -146,7 +184,10 @@ export async function listServiceZones(
           ? "table_tab"
           : paidWhen;
       return {
-        ...row,
+        id,
+        name,
+        departmentId,
+        departmentName,
         ...(options.withActiveFlag ? { active } : {}),
         serviceMode,
         ...(serviceMode === "table_tab" && tablePayFirst ? { tablePayFirst } : {}),
