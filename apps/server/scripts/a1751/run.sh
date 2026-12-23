@@ -4,6 +4,7 @@
 # flood, each FLOOD_MEASURE_WINDOW_S (300) after FLOOD_MEASURE_WARMUP_S (60) of the till alone, with
 # FLOOD_MEASURE_CLIENTS (64) flooding. FLOOD_MEASURE_MODE=control floods the trading port's original
 # photos instead, in one quiet and one flood window, to show the measurement can see a slowdown.
+# FLOOD_MEASURE_MODE=guest adds availability reads and basket checks on the disposable table host.
 set -euo pipefail
 
 if [ "$#" -ne 1 ]; then
@@ -129,12 +130,16 @@ export WAITRON_CUSTOMER_MENU_APP_DIR="$CUSTOMER_APP"
 export WAITRON_CUSTOMER_MENU_SOCKET="$CUSTOMER_SOCKET"
 
 start_server() {
-  rm -f "$CUSTOMER_SOCKET"
+  local entry=(src/bin.ts)
+  if [ "${FLOOD_MEASURE_MODE:-}" = guest ]; then
+    entry=(scripts/a1751/guest-order-host.ts "$SCRATCH/seeded.json")
+  fi
+  if [ -S "$CUSTOMER_SOCKET" ]; then unlink "$CUSTOMER_SOCKET"; fi
   node --import tsx --import ./scripts/dev-hour-release.mjs \
     --env-file="$WAITRON_DEV_ENV_FILE" \
     --env-file-if-exists="$WAITRON_STATE_DIR/secrets.env" \
     --env-file-if-exists="$WAITRON_STATE_DIR/trading.env" \
-    src/bin.ts >>"$SCRATCH/server.log" 2>&1 &
+    "${entry[@]}" >>"$SCRATCH/server.log" 2>&1 &
   SERVER_PID=$!
   echo "server pid $SERVER_PID"
   for _ in $(seq 1 120); do
