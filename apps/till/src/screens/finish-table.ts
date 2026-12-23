@@ -1,4 +1,3 @@
-import { unsendableCorrection } from "../state/close-first-refusal.js";
 import { finishRightLacking } from "./finish-right-lacking.js";
 import { failedTillRead } from "../state/first-read.js";
 import { paidTableFoot } from "./table-order-foot-options.js";
@@ -779,9 +778,7 @@ export class FinishTable {
         );
       } else {
         const field = refusalField(code, "cancel", false);
-        const blocked = isTakePaymentRefusal(error)
-          ? t("take_payment.not_permitted")
-          : unsendableCorrection(error);
+        const blocked = isTakePaymentRefusal(error) ? t("take_payment.not_permitted") : undefined;
         this.host.finishingTable = {
           ...open,
           busy: false,

@@ -665,8 +665,7 @@ Si se mantiene el cobro, responde a la pregunta sobre la preparación cuando apa
 Un solo **Motivo** sirve para todos los platos. Empieza en **No servido** si tu local conserva
 ese motivo. Al quitar todos los platos pagados, también se quitan los platos **Por invitación**.
 
-Si el dispositivo no puede imprimir la corrección o no tienes **Cobrar pagos**, tras el rechazo
-puedes elegir **Cancelar, se cobra**. El plato se queda en la cuenta.
+Si no tienes **Cobrar pagos**, tras el rechazo puedes elegir **Cancelar, se cobra**. El plato se queda en la cuenta.
 
 Si ya has servido un plato por invitación y al cerrar la mesa no puedes quitar de la cuenta el
 último plato pagado, mantén el cobro
@@ -686,9 +685,11 @@ faltan introduce su PIN. Si un pago se cobró de una forma que este dispositivo 
 acepta, la ventana dice **Este dispositivo no puede devolver este pago.**
 
 Cuando la mesa se cierra, a cada cuenta pagada se le quitan los platos que has elegido devolver, y su
-ticket corregido se imprime, o se envía por correo si el ticket de la cuenta se envió así y el servidor
-puede enviar correo. Una ventana **Devolución** muestra cada una de esas cuentas que ahora está pagada de más; elige una para
-devolver la diferencia. Si solo hay una, se abre directamente.
+ticket corregido se envía por correo si el último ticket de la cuenta se envió así y no se imprimió, y
+el servidor puede enviar correo; si no, se imprime. Si no puede salir de ninguna de las dos formas,
+aparece en **Avisos** del panel hasta que se imprime desde **Buscar cuenta o ticket** en una caja con
+impresora de tickets. Una ventana **Devolución** muestra cada una de esas cuentas que ahora está
+pagada de más; elige una para devolver la diferencia. Si solo hay una, se abre directamente.
 
 Si los clientes van a esperar y recoger la comida en el mostrador, elige **Lo recogerán en el
 mostrador**. Aparece cuando al menos uno de los platos tiene comanda de estación. No se cancela ni se

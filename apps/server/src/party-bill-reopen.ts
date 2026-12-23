@@ -181,7 +181,7 @@ export async function withClosedBillMoney<
 }
 
 /**
- * Where a settle close sends the bill's correction, read from the newest document filed for it
+ * Where a close sends the bill's correction, read from the newest document filed for it
  * ({@link newestDocumentsOf}): to the recipient of its newest email delivery that did not fail,
  * when it has one and no `print_jobs` row names it; otherwise `emailedTo` is null. Undefined for a
  * bill with no sale.

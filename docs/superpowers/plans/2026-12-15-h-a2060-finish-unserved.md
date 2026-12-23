@@ -39,6 +39,8 @@ Watcher, 22 December at 14:20 and 14:29. Only after `tab.free_item_with_dish` wi
 
 Watcher, 22 December at 15:19. Also offer the same retry when this device may not print receipts, has no receipt printer or the operator lacks Take payments. Keep the refusal visible. Drop the two printer exceptions when lane N brings print or email to Finish. A held dish with a kitchen paper ticket says only “Take it off the bill” with its amount.
 
+_2026-12-23 (A2011): both printer exceptions are gone. Finish no longer refuses for want of a printer or email._
+
 Land-check:
 product: 125-237
 tests: 140-314

@@ -1,5 +1,6 @@
 import { openTillSession } from "./testing/session-device.js";
-import { letTheTillPrintReceipts } from "./testing/receipt-printing-till.js";
+import { letTheTillPrintReceipts, takeTheTillsPrinter } from "./testing/receipt-printing-till.js";
+import { alertsOf } from "./testing/undelivered-alerts.js";
 import { clockDayAfter } from "./testing/later-sale-date-fixture.js";
 import { billRefundFields, paySavedBillInCash } from "./testing/bill-payment-fixture.js";
 import { ticketItemsWithBill } from "./testing/ticket-items-with-bill.js";
@@ -11,6 +12,7 @@ import {
   refunds,
   billPayments,
   billReopenings,
+  invoiceDeliveries,
   lineServiceCancellations,
   parties,
   partyTables,
@@ -39,7 +41,7 @@ import { finishPartyService, readPartyFinishReadiness } from "./finish-party-ser
 import { saveDraft } from "./order-drafts.js";
 import { finishTable } from "./party-close.js";
 import { closedBillMoney } from "./closed-bill-money.js";
-import { send } from "./testing/bill-venue.js";
+import { fiscalRecordCount, send } from "./testing/bill-venue.js";
 import { cancelItemHttp } from "./testing/cancel-line.js";
 import { listStationQueue } from "./working-order-station-queue.js";
 import { advanceTicketItem } from "./working-order-kitchen-service.js";
@@ -441,18 +443,59 @@ describe("finishing paid food service", () => {
     },
   );
 
-  it("refuses a dish ticked Refund, writing nothing, when the till cannot print the corrected receipt", async () => {
-    const p = await fixture(true, "hold", false, false, "portions");
-    const body = await confirm(p);
-    const before = await snapshot(p);
-    expect(
-      await post(p, {
-        ...body,
-        cancellations: body.cancellations.map((item) => ({ ...item, refundHandoff: true })),
-      }),
-    ).toMatchObject({ status: 403, body: { error: { code: "device.forbidden_action" } } });
-    expect(await snapshot(p)).toEqual(before);
-  });
+  it.each<[string, (printerId: string) => unknown]>([
+    [
+      "the till may not print receipts",
+      () =>
+        venue.db.run(sql`update device_profiles set capabilities = (select json_group_array(value)
+          from json_each(capabilities) where value <> 'print-receipt')
+          where id = (select device_profile_id from devices where id = ${venue.deviceId})`),
+    ],
+    ["the till has no receipt printer", () => takeTheTillsPrinter(venue)],
+    [
+      "the till's receipt printer is switched off",
+      (printerId) => venue.db.run(sql`update printers set active = 0 where id = ${printerId}`),
+    ],
+  ])(
+    "takes off the dishes ticked Refund and lists the corrected receipt under Alerts when %s",
+    async (_when, stopPrinting) => {
+      const printer = await letTheTillPrintReceipts(venue);
+      const p = await fixture(true, "hold", false, false, "portions");
+      await stopPrinting(printer.id);
+      const confirmed = await confirm(p);
+      const body = {
+        ...confirmed,
+        cancellations: confirmed.cancellations.map((item) => ({ ...item, refundHandoff: true })),
+      };
+      const before = await snapshot(p);
+      const records = fiscalRecordCount(venue);
+      const [receipt] = before.sales.filter((sale) => sale.workingOrderId === p.billId);
+
+      const answer = await post(p, body);
+
+      expect(answer).toEqual({
+        status: 200,
+        body: { state: "closed", refunds: [{ billId: p.billId, overpaid: "26.00" }] },
+      });
+      const after = await snapshot(p);
+      const filed = after.sales.filter((sale) => !before.sales.some((old) => old.id === sale.id));
+      expect(filed).toEqual([expect.objectContaining({ correctsSaleId: receipt!.id })]);
+      expect(fiscalRecordCount(venue)).toBe(records + 1);
+      expect(await alertsOf(venue, filed[0]!.id)).toEqual(["failed"]);
+      const receipts = (jobs: typeof after.jobs) =>
+        jobs.filter((job) => job.saleId !== null || job.printerId === printer.id);
+      expect(receipts(after.jobs)).toEqual(receipts(before.jobs));
+      expect(after.party[0]?.state).toBe("closed");
+      expect(after.tenders).toEqual(before.tenders);
+      const deliveries = await venue.db.select().from(invoiceDeliveries);
+      expect(deliveries.filter((row) => row.saleId === filed[0]!.id)).toHaveLength(1);
+
+      expect(await post(p, body)).toEqual(answer);
+      expect(await snapshot(p)).toEqual(after);
+      expect(fiscalRecordCount(venue)).toBe(records + 1);
+      expect(await venue.db.select().from(invoiceDeliveries)).toEqual(deliveries);
+    },
+  );
 
   it("files the correction but leaves the payments and the receipt as they were", async () => {
     await letTheTillPrintReceipts({ db: venue.db, deviceId: venue.deviceId });
@@ -1520,6 +1563,7 @@ describe("Cancel and refund at Finish reopens the paid bill (O17)", () => {
       (job) => job.printerId === printer.id && !before.jobs.some((old) => old.id === job.id),
     );
     expect(printed).toHaveLength(1);
+    expect(await alertsOf(venue, filed[0]!.id)).toEqual([]);
     const kitchen = after.jobs.filter(
       (job) => job.printerId !== printer.id && !before.jobs.some((old) => old.id === job.id),
     );

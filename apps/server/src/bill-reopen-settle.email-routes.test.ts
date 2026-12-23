@@ -5,10 +5,19 @@ import { loadKeyRing } from "@waitron/credentials";
 import { withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { readBillEditState } from "./bill-editing.js";
 import { settleFromProviderRow } from "./bill-payments-loop.js";
+import { readCancellationContext } from "./line-cancel-context.js";
 import { mountPaymentsApi } from "./payments-api.js";
-import { capturedPendingPayment, inTx, send, type Answer } from "./testing/bill-venue.js";
+import {
+  capturedPendingPayment,
+  inTx,
+  partyRevisionOf,
+  send,
+  type Answer,
+} from "./testing/bill-venue.js";
 import { cancelItemHttp, cancelItemsRequest, cancelReasonId } from "./testing/cancel-line.js";
+import { takeTheTillsPrinter } from "./testing/receipt-printing-till.js";
 import {
   provisionReopenedSettleVenue,
   reopenedSettleSteps,
@@ -16,12 +25,13 @@ import {
 } from "./testing/reopened-settle-venue.js";
 import { sessionHolding } from "./testing/session-holding.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
-import { dishesOf, reopenInPlace } from "./testing/split-after-print-fixture.js";
+import { billRevisionOf, dishesOf, reopenInPlace } from "./testing/split-after-print-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
+import { alertsOf } from "./testing/undelivered-alerts.js";
 import "./errors.js";
 
 // Spec §2.3: the corrected receipt is emailed where the last one was emailed and not printed,
-// whichever path settles the reopened bill. Each path must pass on whether this box can email.
+// whichever path closes the reopened bill. Each path must pass on whether this box can email.
 let v: ReopenedSettleVenue;
 let dashboard: { app: Hono; cookie: string };
 
@@ -69,6 +79,32 @@ const till = () => venue().appWith({ invoiceEmailAvailable });
 
 const dish = async (billId: string, name: string) =>
   (await dishesOf(venue(), billId)).find((row) => row.name === name)!;
+
+/** Finishes the bill's table with Cancel and refund for each of its dishes. */
+async function finishRefundingAll({ tabId, partyId }: Bill): Promise<Answer> {
+  const dishes = await dishesOf(venue(), tabId);
+  const expectedBillRevision = await billRevisionOf(venue(), tabId);
+  const body = await inTx(venue(), async (tx) => {
+    const reasonId = await cancelReasonId(tx);
+    const cancellations = [];
+    for (const { id } of dishes)
+      cancellations.push({
+        lineId: id,
+        quantity: "1.000",
+        expectedBillRevision,
+        expectedContext: await readCancellationContext(tx, partyId, id),
+        preparationStarted: false,
+        refundHandoff: true,
+        reasonId,
+      });
+    return { expectedEdits: [await readBillEditState(tx, tabId)], cancellations };
+  });
+  return send(till(), venue().cookie, "POST", `/api/parties/${partyId}/finish`, {
+    ...body,
+    expectedPartyRevision: await partyRevisionOf(venue(), tabId),
+    submissionId: randomUUID(),
+  });
+}
 
 /** Each press that settles the reopened bill, through the path that makes it. */
 const PRESSES: [string, (bill: Bill) => Promise<Answer>][] = [
@@ -158,5 +194,26 @@ describe("a reopened bill whose last receipt was emailed", () => {
     ]);
     expect(await emailedTo(corrective!.id)).toEqual([{ recipient: "guest@example.test" }]);
     expect(printersOf(corrective!.id)).toEqual([]);
+  });
+});
+
+describe("a paid bill whose receipt was emailed", () => {
+  it("has the corrected receipt of Finish table's Cancel and refund emailed at a till with no printer", async () => {
+    const bill = await settledCardBill();
+    const saleId = await ownSale(bill.tabId);
+    await email(saleId, "guest@example.test");
+    await takeTheTillsPrinter(venue());
+
+    ok(await finishRefundingAll(bill));
+
+    const corrections = correctivesOf(saleId);
+    expect(corrections).toHaveLength(1);
+    const [corrective] = corrections;
+    expect(await reopeningsOf(bill.tabId)).toEqual([
+      { closedHow: "emailed", correctiveSaleId: corrective!.id },
+    ]);
+    expect(await emailedTo(corrective!.id)).toEqual([{ recipient: "guest@example.test" }]);
+    expect(printersOf(corrective!.id)).toEqual([]);
+    expect(await alertsOf(venue(), corrective!.id)).toEqual([]);
   });
 });
