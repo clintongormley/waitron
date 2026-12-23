@@ -1,4 +1,4 @@
-import type { RecipientIdentifierType, RecipientIdentifier } from "@waitron/country-packs";
+import type { RecipientIdentifierType } from "@waitron/country-packs";
 import {
   READ_TIME_LIMIT_MS,
   type DashboardRequest,
@@ -9,6 +9,7 @@ import { ReportingApi } from "./reporting-api.js";
 
 export type CustomerSearchDto = { customers: InvoiceCustomerSearchDto[] };
 export interface InvoiceCustomerSearchDto {
+  groupId: string;
   taxId: string;
   identifierType?: RecipientIdentifierType;
   identifierCountryCode?: string;
@@ -237,14 +238,11 @@ export class OrdersApi extends ReportingApi {
       timeLimitMs: READ_TIME_LIMIT_MS,
     });
   }
-  downloadInvoiceCustomerData(
-    taxId: string,
-    identity?: Pick<RecipientIdentifier, "identifierType" | "identifierCountryCode">,
-  ): Promise<DownloadedFile> {
+  downloadInvoiceCustomerData(text: string, groupId: string): Promise<DownloadedFile> {
     return this.#request<DownloadedFile>(
-      `/management-api/invoice-customers/personal-data/export?taxId=${encodeURIComponent(taxId)}${identity === undefined ? "" : `&identifierType=${encodeURIComponent(identity.identifierType ?? "")}&identifierCountryCode=${encodeURIComponent(identity.identifierCountryCode ?? "")}`}`,
-      "GET",
-      undefined,
+      "/management-api/invoice-customers/personal-data/export",
+      "POST",
+      { text, groupId },
       { as: "file" },
     );
   }

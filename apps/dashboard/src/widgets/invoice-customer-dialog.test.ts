@@ -24,6 +24,7 @@ afterEach(() => {
 
 // In neither date nor invoice-number order, so a re-sort of either kind changes the rows.
 const THREE: InvoiceCustomerSearchDto = {
+  groupId: "invoice-group",
   taxId: "12345678Z",
   invoices: [
     {
@@ -56,7 +57,7 @@ const THREE: InvoiceCustomerSearchDto = {
 async function mountDialog(
   find: (taxId: string) => Promise<InvoiceCustomerSearchDto>,
   theme?: "light" | "dark",
-  download: (taxId: string) => Promise<DownloadedFile> = async () => FILE,
+  download: (text: string, groupId: string) => Promise<DownloadedFile> = async () => FILE,
 ) {
   const load = modules["./invoice-customer-dialog.ts"];
   expect(load, "invoice customer dialog exists").toBeTypeOf("function");
@@ -211,7 +212,7 @@ describe.each([
 ] as const)("in %s", (locale, words: Readonly<Record<StringKey, string>>) => {
   const mount = async (
     find: (taxId: string) => Promise<InvoiceCustomerSearchDto>,
-    download?: (taxId: string) => Promise<DownloadedFile>,
+    download?: (text: string, groupId: string) => Promise<DownloadedFile>,
   ) => {
     setLocale(locale);
     return mountDialog(find, undefined, download);
@@ -284,14 +285,22 @@ describe.each([
   });
 
   it("sends the typed text once when Find is pressed", async () => {
-    const { el, find } = await mount(async () => ({ taxId: "12345678Z", invoices: [] }));
+    const { el, find } = await mount(async () => ({
+      groupId: "invoice-group",
+      taxId: "12345678Z",
+      invoices: [],
+    }));
     await type(el, "es 12345678z");
     await press(el);
     expect(find).toHaveBeenCalledExactlyOnceWith("es 12345678z");
   });
 
   it("says nothing names the number when no invoice matches, and offers no download", async () => {
-    const { el } = await mount(async () => ({ taxId: "12345678Z", invoices: [] }));
+    const { el } = await mount(async () => ({
+      groupId: "invoice-group",
+      taxId: "12345678Z",
+      invoices: [],
+    }));
     await type(el, "12345678Z");
     await press(el);
     await expect
@@ -422,7 +431,7 @@ describe.each([
     expect(findButton(el).disabled).toBe(false);
   });
 
-  it("downloads the stored number returned by Find, and saves it under the server's name", async () => {
+  it("downloads the selected group using the original search, and saves it under the server's name", async () => {
     const saving = spyOnSaving();
     const answer = pending<DownloadedFile>();
     const { el, find, download } = await mount(
@@ -433,7 +442,7 @@ describe.each([
     expect(preparing(el)).toBeNull();
     await pressDownload(el);
     expect(find).toHaveBeenCalledExactlyOnceWith("es 12345678z");
-    expect(download).toHaveBeenCalledExactlyOnceWith("12345678Z");
+    expect(download).toHaveBeenCalledExactlyOnceWith("es 12345678z", "invoice-group");
     expect(downloadButton(el)!.disabled).toBe(true);
     expect(preparing(el)?.textContent?.trim()).toBe(words["invoice_customer.preparing"]);
     await pressDownload(el);

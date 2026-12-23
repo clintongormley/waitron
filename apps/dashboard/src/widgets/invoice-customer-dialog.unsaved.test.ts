@@ -18,6 +18,7 @@ const modules = import.meta.glob<typeof import("./invoice-customer-dialog.js")>(
 );
 
 const THREE: InvoiceCustomerSearchDto = {
+  groupId: "invoice-group",
   taxId: "12345678Z",
   invoices: [
     {

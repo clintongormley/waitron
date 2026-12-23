@@ -225,10 +225,7 @@ export class InvoiceCustomerDialog extends LitElement {
     this.downloading = group;
     this.refusal = null;
     try {
-      const { taxId, identifierType, identifierCountryCode } = group;
-      const file = await (identifierType === undefined
-        ? this.api.downloadInvoiceCustomerData(taxId)
-        : this.api.downloadInvoiceCustomerData(taxId, { identifierType, identifierCountryCode }));
+      const file = await this.api.downloadInvoiceCustomerData(sent, group.groupId);
       if (download !== this.#download) return;
       saveFile(file.blob, file.fileName ?? "invoice-customer-data.zip");
       this.#scope?.commit(sent);
