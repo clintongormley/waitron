@@ -12,6 +12,8 @@ export const restoreEn = {
   "restore.preview_node": "Box",
   "restore.facts.may_be_missing": "Recent sales and changes may be missing.",
   "restore.facts.missing": "Sales and changes made after this will be missing.",
+  "restore.facts.keep":
+    "The tax agency may not have those sales either. Keep the paper receipts and the cash in the drawer.",
   "restore.facts.date_unknown": "Unknown",
   "restore.facts.mode": "Mode",
   "restore.facts.more": "More about this backup",
@@ -163,6 +165,8 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore.preview_node": "Servidor",
   "restore.facts.may_be_missing": "Pueden faltar ventas y cambios recientes.",
   "restore.facts.missing": "Faltarán las ventas y los cambios posteriores.",
+  "restore.facts.keep":
+    "Puede que la AEAT tampoco tenga esas ventas. Conserva los tickets en papel y el dinero del cajón.",
   "restore.facts.date_unknown": "Desconocida",
   "restore.facts.mode": "Modo",
   "restore.facts.more": "Más sobre esta copia",
@@ -323,6 +327,8 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore.preview_node": "Servidor",
   "restore.facts.may_be_missing": "Hi poden faltar vendes i canvis recents.",
   "restore.facts.missing": "Hi faltaran les vendes i els canvis posteriors.",
+  "restore.facts.keep":
+    "Potser l’AEAT tampoc no té aquestes vendes. Conserva els tiquets en paper i els diners del calaix.",
   "restore.facts.date_unknown": "Desconeguda",
   "restore.facts.mode": "Mode",
   "restore.facts.more": "Més sobre aquesta còpia",
@@ -471,6 +477,8 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
 };
 
 export const restoreValencia = {
+  "restore.facts.keep":
+    "Potser l’AEAT tampoc no té estes vendes. Conserva els tiquets en paper i els diners del calaix.",
   "restore.facts.more": "Més sobre esta còpia",
   "restore.facts.key_note":
     "El local restaurat fa servir esta clau mestra. Guarda-la amb el seu paquet de recuperació.",

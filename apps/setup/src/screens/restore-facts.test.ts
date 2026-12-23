@@ -129,6 +129,35 @@ it("says later sales will be missing only where asked", () => {
   expect(text(notAsked)).not.toContain(missing);
 });
 
+const KEEP =
+  "The tax agency may not have those sales either. Keep the paper receipts and the cash in the drawer.";
+
+it.each([
+  ["a dated copy", {}, "Sales and changes made after this will be missing."],
+  [
+    "a location's copy nobody can date",
+    { location: {} },
+    "Recent sales and changes may be missing.",
+  ],
+])(
+  "%s says in bold what will be missing and, for a live venue only, what to keep",
+  (_, options, loss) => {
+    const live = mount(restoreFacts(preview(), { lossLine: true, ...options }));
+    const said = [...live.querySelectorAll<HTMLElement>(".loss")];
+    expect(said.map(text)).toEqual([loss, KEEP]);
+    const [bold, normal] = said.map((line) => getComputedStyle(line).fontWeight);
+    expect(Number(bold)).toBeGreaterThan(Number(normal));
+    host!.remove();
+    const practice = mount(
+      restoreFacts(preview({ environment: "preproduction" }), { lossLine: true, ...options }),
+    );
+    expect([...practice.querySelectorAll(".loss")].map(text)).toEqual([loss]);
+    host!.remove();
+    const notAsked = mount(restoreFacts(preview(), { lossLine: false, ...options }));
+    expect(notAsked.querySelector(".loss")).toBeNull();
+  },
+);
+
 it.each([
   ["not a date", "not a date"],
   ["", "—"],
