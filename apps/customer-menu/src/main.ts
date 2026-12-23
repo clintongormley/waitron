@@ -63,22 +63,61 @@ function showMenu(doc: Document, main: HTMLElement, snapshot: CustomerMenuSnapsh
         render(html`<p role="status">${text.waitingForPayment}</p>`, panel);
         page.append(panel);
         let zone: string | undefined;
-        watchPage(page, async (signal) => {
-          const response = await fetch("/_order/api/order", {
-            headers: { Authorization: "Bearer " + key },
-            cache: "no-store",
-            signal,
-          });
-          if (!response.ok) return;
-          const view = (await response.json()) as OrderView;
-          if (view.state !== "received") return;
-          if (!zone) {
-            const live = await fetch("/_order/api/live/collect", { signal, cache: "no-store" });
-            if (!live.ok) return;
-            zone = ((await live.json()) as CollectionAvailability).timeZone;
+        const back = () => {
+          sessionStorage.removeItem("collection-order-key");
+          showMenu(doc, main, snapshot);
+        };
+        let issued = 0;
+        let applied = 0;
+        let received = false;
+        watchPage(page, async (lifetime) => {
+          const sequence = ++issued;
+          const signal = AbortSignal.any([lifetime, AbortSignal.timeout(10000)]);
+          const current = () => {
+            if (lifetime.aborted || sequence < applied) return false;
+            applied = sequence;
+            return true;
+          };
+          const unavailable = (message = text.statusUnavailable) => {
+            if (current())
+              render(
+                html`<p role="status">${message}</p>
+                  <wt-button @click=${back}>${text.backToMenu}</wt-button>`,
+                panel,
+              );
+          };
+          try {
+            const response = await fetch("/_order/api/order", {
+              headers: { Authorization: "Bearer " + key },
+              cache: "no-store",
+              signal,
+            });
+            if (!response.ok) throw new Error("Order unavailable");
+            const view = (await response.json()) as OrderView;
+            if (!current()) return;
+            if (view.state === "cancelled") return unavailable(text.orderCancelled);
+            if (view.state === "expired") return unavailable(text.orderExpired);
+            if (
+              view.state === "waiting_for_payment" &&
+              view.payBy &&
+              Date.parse(view.at) < Date.parse(view.payBy)
+            ) {
+              render(html`<p role="status">${text.waitingForPayment}</p>`, panel);
+              return;
+            }
+            if (view.state !== "received") return unavailable();
+            if (!zone) {
+              const live = await fetch("/_order/api/live/collect", { signal, cache: "no-store" });
+              if (!live.ok) return unavailable();
+              zone = ((await live.json()) as CollectionAvailability).timeZone;
+            }
+            if (!zone) return unavailable();
+            if (!current()) return;
+            render(receivedOrder(view, zone, language, text), panel);
+            received = true;
+          } catch {
+            if (!received) unavailable();
           }
-          if (signal.aborted || !zone) return;
-          render(receivedOrder(view, zone, language, text), panel);
         });
       }
       const show = (state: "submitted" | "unanswered" | "sending") => {

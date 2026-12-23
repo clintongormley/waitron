@@ -16,6 +16,9 @@ receiptEmail|Email, for your receipt|Correo electrónico para el recibo|Correu e
 nameRequired|Name is required.|Falta el nombre.|Falta el nom.|Falta o nome.
 invalidEmail|Invalid email address.|Correo electrónico no válido.|Correu electrònic no vàlid.|Correo electrónico non válido.
 tryAgain|Try again|Reintentar|Torna-ho a provar|Tentar de novo
+orderExpired|Order expired|Pedido caducado|Comanda caducada|Pedido caducado
+orderCancelled|Order cancelled|Pedido cancelado|Comanda cancel·lada|Pedido cancelado
+statusUnavailable|Order status unavailable|Estado del pedido no disponible|Estat de la comanda no disponible|Estado do pedido non dispoñible
 waitingForPayment|Waiting for payment|Esperando el pago|Esperant el pagament|Agardando polo pagamento
 readyAt|Ready at {time}|Listo a las {time}|A punt a les {time}|Listo ás {time}
 yourNumber|Your number|Tu número|El teu número|O teu número

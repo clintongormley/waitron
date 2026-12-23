@@ -1006,6 +1006,12 @@ it("resumes a lost collection reply on remount and keeps Pay off the pending ord
   await page.getByRole("textbox", { name: /Email/ }).fill("sam@example.org");
   const bodies: unknown[] = [];
   read.mockImplementation(async (url, init) => {
+    if (url === "/_order/api/order")
+      return Response.json({
+        state: "waiting_for_payment",
+        at: "2026-12-24T11:00:00Z",
+        payBy: "2026-12-24T11:01:00Z",
+      });
     if (url !== "/_order/api/orders") return new Response(null, { status: 503 });
     bodies.push(init?.body);
     if (bodies.length <= 2) throw new TypeError("lost");
@@ -1163,7 +1169,11 @@ it("shows the paid order in venue time when payment clears after returning", asy
               dishes: [{ quantity: 2 }, { quantity: 1 }],
               paid: "23.00",
             }
-          : { state: "waiting_for_payment" },
+          : {
+              state: "waiting_for_payment",
+              at: "2026-12-24T11:00:00Z",
+              payBy: "2026-12-24T11:01:00Z",
+            },
     ),
   );
   const main = openMenu(
@@ -1192,3 +1202,67 @@ it("shows the paid order in venue time when payment clears after returning", asy
   expect(new URL(main.querySelector("a")!.href).searchParams.get("query")).toBe("12 Hill & Park");
   expect(page.getByRole("button", { name: /Pay/ }).query()).toBeNull();
 });
+
+it.each(["expired", "cancelled", "offline", "overdue", "slow"])(
+  "lets guests return to the menu when collection status is %s",
+  async (state) => {
+    atPath("/_order/collect");
+    sessionStorage.setItem("collection-order-key", "private");
+    onTestFinished(() => {
+      sessionStorage.removeItem("collection-order-key");
+      vi.restoreAllMocks();
+    });
+    const read = vi.spyOn(window, "fetch").mockImplementation(async () => {
+      if (state === "offline") throw new TypeError("offline");
+      return Response.json(
+        state === "overdue"
+          ? {
+              state: "waiting_for_payment",
+              at: "2026-12-24T11:01:00Z",
+              payBy: "2026-12-24T11:00:00Z",
+            }
+          : { state },
+      );
+    });
+    let timeout: () => void;
+    if (state === "slow") {
+      vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
+      read
+        .mockReturnValueOnce(
+          new Promise<Response>((_, reject) => {
+            timeout = () => reject(new TypeError("timeout"));
+          }),
+        )
+        .mockReturnValueOnce(new Promise(() => {}));
+    }
+    const main = openMenu(
+      "none",
+      {},
+      { ...menu, ordering: { edition: "lunch", maxQuantity: 4 } },
+      undefined,
+      undefined,
+      { order: { place: "collect", label: "Collection" } },
+    );
+    if (state === "slow") {
+      await vi.advanceTimersByTimeAsync(10000);
+      timeout!();
+    }
+    await vi.waitFor(() =>
+      expect(main.textContent).toContain(
+        state === "cancelled"
+          ? "Order cancelled"
+          : state === "expired"
+            ? "Order expired"
+            : "Order status unavailable",
+      ),
+    );
+    expect(sessionStorage.getItem("collection-order-key")).toBe("private");
+    await page.getByRole("button", { name: "Back to menu" }).click();
+    expect(sessionStorage.getItem("collection-order-key")).toBeNull();
+    expect(main.querySelector(".collection-status")).toBeNull();
+    expect(read.mock.calls.some(([url]) => url === "/_order/api/live/collect")).toBe(true);
+  },
+);

@@ -3,6 +3,8 @@ import { html } from "lit";
 
 export interface OrderView {
   state: string;
+  at: string;
+  payBy: string | null;
   number: number;
   readyAt: string;
   venue: { address: string };
