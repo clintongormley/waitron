@@ -929,6 +929,24 @@ it("changes nothing saved when rights end while Connect again waits for the tunn
   }
 });
 
+it.each([
+  ["empty", ""],
+  ["garbage", "not a key\n"],
+])("still gets a fresh tunnel key on Connect again when the old key file is %s", async (_, old) => {
+  const f = await fixture("production");
+  try {
+    await f.client.revoke(async () => {});
+    f.acceptAgain();
+    await writeFile(join(f.directory, "public-key"), old);
+    const press = f.client.start(false, async () => {});
+    const fresh = await publishFreshKey(f.directory);
+    expect((await press).state).toBe("awaiting_cloud");
+    expect(await readTunnelPublicKey(f.directory)).toBe(fresh);
+  } finally {
+    await f.close();
+  }
+});
+
 it("connects again when the tunnel program does not answer, and never offers the old key", async () => {
   const f = await fixture("production");
   try {

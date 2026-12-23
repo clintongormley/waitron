@@ -68,7 +68,8 @@ export async function freshHandoverTunnelKey(
   const signal = AbortSignal.any([stopping, AbortSignal.timeout(8_000)]);
   try {
     if (!(await lstat(directory)).isDirectory()) return;
-    const previous = await readTunnelPublicKey(directory);
+    // A damaged old key must not stop the request for its replacement.
+    const previous = await readTunnelPublicKey(directory).catch(() => undefined);
     signal.throwIfAborted();
     await requestTunnelKeyRotation(directory);
     while (!signal.aborted) {

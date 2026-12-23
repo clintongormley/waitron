@@ -514,6 +514,7 @@ it("a real box asks for the same Cloud venue with a new key on Connect again, th
     );
     expect(complete.registration?.venueId).toBe(old.venueId);
     const asked = f.requests.slice(sent);
+    expect(asked[1]!.slice(3, 6)).toEqual(asked[0]!.slice(3, 6));
     expect(new Set(asked.map((r) => r[5]))).toEqual(new Set([old.venueId]));
     expect(asked.map((r) => r[4])).not.toContain(old.publicKey);
     expect(asked.map((r) => r[3])).not.toContain(old.requestId);
