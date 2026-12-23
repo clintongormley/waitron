@@ -13,25 +13,23 @@ export interface ActingPerson {
   sessionId: string;
 }
 
-export async function checkBillActor(
-  tx: Transaction,
-  cfg: ActingConfig,
-  actor: ActingPerson,
-  workingOrderId: string,
-) {
+export async function checkBillActor(tx: Transaction, cfg: ActingConfig, actor: ActingPerson) {
   if (cfg.origin.source === "device") {
     await assertStillSignedIn(tx, { ...actor, deviceId: cfg.origin.deviceId });
     return;
   }
   const { personId, authority } = await resolveManagementSession(tx, actor.sessionId);
   if (personId !== actor.personId) throw new AppError("management_session.required", {});
+  return authority;
+}
+
+export async function requireSettledBill(tx: Transaction, workingOrderId: string) {
   const [bill] = await tx
     .select({ status: workingOrders.status })
     .from(workingOrders)
     .where(eq(workingOrders.id, workingOrderId));
   if (bill?.status !== "settled")
     throw new AppError("working_order.not_settled", { workingOrderId });
-  return authority;
 }
 
 export function requireDashboardPermission(

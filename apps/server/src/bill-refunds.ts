@@ -6,6 +6,7 @@ import { usedByPayment } from "./closed-bill-money.js";
 import { remainingKeptTip } from "./kept-tip-shares.js";
 import {
   checkBillActor,
+  requireSettledBill,
   requireDashboardPermission,
   type ActingConfig,
   type ActingPerson,
@@ -323,7 +324,7 @@ export async function refundPayment(
         operator.attempts === undefined ? undefined : withCheck(req.override, checked);
       return withIssuanceTransaction(deps.db, async (tx) => {
         await requireEconomicWrite(tx, cfg, deps.admission);
-        const dashboard = await checkBillActor(tx, cfg, operator, workingOrderId);
+        const dashboard = await checkBillActor(tx, cfg, operator);
         const reading = deps.clock.now();
         const { found, provided, print, earlier, permission, advanceCorrectionId } =
           await readRefundSubject(tx, workingOrderId, paymentId, req, reading.instant, cfg.locale);
@@ -393,6 +394,7 @@ export async function refundPayment(
             ),
           };
         }
+        if (dashboard) await requireSettledBill(tx, workingOrderId);
         if (earlier.payment !== undefined) {
           throw new AppError("submission.id_reused", { submissionId: req.submissionId });
         }

@@ -1185,3 +1185,42 @@ it("keeps the €4 held on the second card and the €2 discount on the first wh
     expect.objectContaining({ held: expect.anything() }),
   );
 });
+
+it("checks a dashboard refund on a bill closed again without issuing twice", async () => {
+  const { tabId, cardId } = await closedOverpaid();
+  const records = fiscalRecordCount(venue);
+  const base = `/management-api/orders/${tabId}`;
+  venue.card.scriptNextRefund({
+    made: "completed",
+    answer: { kind: "uncertain", reason: "timeout" },
+  });
+  const submissionId = randomUUID();
+  const submit = (submissionIdToSend = submissionId) =>
+    send(venue.orders, venue.adminDashboard, "POST", `${base}/payments/${cardId}/refunds`, {
+      submissionId: submissionIdToSend,
+      overpaid: true,
+      appliedAmount: "9.50",
+      tipAmount: "0.00",
+      reason: "The customer overpaid",
+    });
+  const result = await submit();
+  expect(result).toMatchObject({ status: 200, json: { refund: { state: "pending" } } });
+  const { id } = result.json.refund as { id: string };
+  expect(
+    await send(venue.orders, venue.adminDashboard, "POST", `${base}/refunds/${id}/resolve`, {}),
+  ).toMatchObject({
+    status: 200,
+    json: { outcome: "completed" },
+  });
+  ok(await reopenInPlace(venue, tabId));
+  expect(await submit()).toMatchObject({
+    status: 200,
+    json: { refund: { id, state: "completed" } },
+  });
+  expect(await submit(randomUUID())).toMatchObject({
+    status: 409,
+    json: { code: "working_order.not_settled" },
+  });
+  expect(await refundsOn(cardId)).toEqual([{ applied: 950, tip: 0 }]);
+  expect(fiscalRecordCount(venue)).toBe(records);
+});

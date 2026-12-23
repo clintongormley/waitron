@@ -996,6 +996,7 @@ describe("A1515 a bill left owing less than it was paid", () => {
     }
     const answers = await Promise.all([keep(), keepAsTip(billId, "5.00")]);
     expect(answers.map((answer) => answer.status).sort()).toEqual([200, 409]);
+    expect(await keep()).toMatchObject({ status: 409, json: { code: "bill.overpaid_changed" } });
     expect(await paymentOf(paymentId)).toEqual({ applied: "10.00", tip: "5.00" });
     expect(
       venue.db.all(sql`select amount from bill_kept_tips where bill_payment_id = ${paymentId}`),

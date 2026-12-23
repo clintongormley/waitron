@@ -955,7 +955,7 @@ async function dayCloseExcess(method: "cash" | "card" | "manual-card" = "card") 
   return { billId, card, closedAt };
 }
 
-function dashboardOrders(clock: ReturnType<typeof clockAtIso>) {
+function dashboardOrders(clock: ReturnType<typeof clockAtIso>, admission = testTradingAdmission()) {
   const app = new Hono();
   mountOrdersApi(
     app,
@@ -965,7 +965,7 @@ function dashboardOrders(clock: ReturnType<typeof clockAtIso>) {
       cfg: venue.cfg,
       tradingContext: venue.cfg,
       money: {
-        admission: testTradingAdmission(),
+        admission,
         clock,
         refundProviderFor: (name) => venue.pool.get(name),
       },
@@ -1063,7 +1063,8 @@ it("checks a lost card answer only for the matching bill and a permitted cashier
   const { id, billId, clock, check, card } = await dashboardReservation();
   venue.card.scriptNextRefund({ made: "completed", answer: LOST });
   expect((await check("retry")).refund.state).toBe("pending");
-  const app = dashboardOrders(clock);
+  const admission = testTradingAdmission();
+  const app = dashboardOrders(clock, admission);
   const resolve = (cookie: string, order = billId) =>
     send(app, cookie, "POST", `/management-api/orders/${order}/refunds/${id}/resolve`, {});
   const viewer = await sessionHolding(venue.db, ["report.view"]);
@@ -1077,6 +1078,24 @@ it("checks a lost card answer only for the matching bill and a permitted cashier
     json: { code: "bill.refund_not_found" },
   });
   expect((await onlyRefundOf(card.id)).state).toBe("pending");
+  admission.requireRestart();
+  expect(await resolve(cashier.cookie)).toMatchObject({
+    status: 409,
+    json: { code: "venue.time_zone_not_ready" },
+  });
+  admission.admit();
+  const gate = vi
+    .spyOn(venue.backend, "refuseUntilRecordable")
+    .mockRejectedValueOnce(new AppError("clock.unconfirmed", {}));
+  try {
+    expect(await resolve(cashier.cookie)).toMatchObject({
+      status: 409,
+      json: { code: "clock.unconfirmed" },
+    });
+  } finally {
+    gate.mockRestore();
+  }
+  expect((await onlyRefundOf(card.id)).state).toBe("pending");
   for (let press = 0; press < 2; press++)
     expect(await resolve(cashier.cookie)).toMatchObject({
       status: 200,
@@ -1087,9 +1106,13 @@ it("checks a lost card answer only for the matching bill and a permitted cashier
 
 it("keeps cash and clock refusals on the dashboard refund route and replays one card return", async () => {
   const { billId, card, closedAt } = await dayCloseExcess();
-  const app = dashboardOrders(clockAtIso(new Date(closedAt.getTime() + HOUR).toISOString()));
+  const admission = testTradingAdmission();
+  const app = dashboardOrders(
+    clockAtIso(new Date(closedAt.getTime() + HOUR).toISOString()),
+    admission,
+  );
   const submissionId = randomUUID();
-  const submit = (cashInstead = false) =>
+  const submit = (options = {}) =>
     send(
       app,
       managerCookie,
@@ -1101,13 +1124,21 @@ it("keeps cash and clock refusals on the dashboard refund route and replays one 
         appliedAmount: "5.00",
         tipAmount: "0.00",
         reason: REASON,
-        cashInstead,
+        ...options,
       },
     );
-  expect(await submit(true)).toMatchObject({
-    status: 422,
-    json: { code: "bill.refund_unsupported" },
+  for (const options of [{ cashInstead: true }, { overpaid: undefined }, { keptTip: true }]) {
+    expect(await submit(options)).toMatchObject({
+      status: 422,
+      json: { code: "bill.refund_unsupported" },
+    });
+  }
+  admission.requireRestart();
+  expect(await submit()).toMatchObject({
+    status: 409,
+    json: { code: "venue.time_zone_not_ready" },
   });
+  admission.admit();
   const clock = vi
     .spyOn(venue.backend, "refuseUntilRecordable")
     .mockRejectedValueOnce(new AppError("clock.unconfirmed", {}));
@@ -1125,6 +1156,29 @@ it("keeps cash and clock refusals on the dashboard refund route and replays one 
   expect(await submit()).toMatchObject({ status: 200, json: { refund: first.json.refund } });
   expect(providerRefundsOf(card.id)).toMatchObject([{ amount: 500 }]);
   expect(await attendance()).toEqual(before);
+});
+
+it("pays only once when the till and dashboard both return the same excess", async () => {
+  const { billId, card, closedAt } = await dayCloseExcess();
+  const app = dashboardOrders(clockAtIso(new Date(closedAt.getTime() + HOUR).toISOString()));
+  const [office, till] = await Promise.all([
+    send(
+      app,
+      managerCookie,
+      "POST",
+      `/management-api/orders/${billId}/payments/${card.id}/refunds`,
+      {
+        submissionId: randomUUID(),
+        overpaid: true,
+        appliedAmount: "5.00",
+        tipAmount: "0.00",
+        reason: REASON,
+      },
+    ),
+    refund(billId, card.id, { applied: "5.00", overpaid: true }),
+  ]);
+  expect([office.status, till.answer.status].sort()).toEqual([200, 409]);
+  expect(providerRefundsOf(card.id)).toMatchObject([{ amount: 500 }]);
 });
 
 it("requires the dashboard user's own permission and returns the excess to the card once", async () => {

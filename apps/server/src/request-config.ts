@@ -26,6 +26,7 @@ export function storedDeviceOrigin(row: { source: string; deviceId: string | nul
   return origin;
 }
 
+/** "stored" attributes the alert to the original payment or refund instead of whoever checks it. */
 export type AlertOrigin = Origin | "stored";
 
 export function alertOrigin(

@@ -36,6 +36,7 @@ import { isReopenedIn } from "./reopened-party-guard.js";
 import { reopenedOverpaid } from "./reopened-bill-money.js";
 import {
   checkBillActor,
+  requireSettledBill,
   requireDashboardPermission,
   type ActingConfig,
   type ActingPerson,
@@ -87,8 +88,11 @@ export async function keepOverpaidAsTip(
   operator: ActingPerson,
 ): Promise<BillBalance> {
   await requireEconomicWrite(tx, cfg, deps.admission);
-  const dashboard = await checkBillActor(tx, cfg, operator, workingOrderId);
-  if (dashboard) requireDashboardPermission(dashboard, "payment.take");
+  const dashboard = await checkBillActor(tx, cfg, operator);
+  if (dashboard) {
+    await requireSettledBill(tx, workingOrderId);
+    requireDashboardPermission(dashboard, "payment.take");
+  }
   const issuedExtra = await excessOnIssuedSale(tx, workingOrderId);
   const undecided = await undecidedPayments(tx, workingOrderId);
   const [closedAgain] = await tx
@@ -108,6 +112,8 @@ export async function keepOverpaidAsTip(
     : undefined;
   const mealExtra = Math.max(0, -(owed ?? 0));
   const settled = undecided.length > 0 || mealExtra > 0;
+  if (dashboard && !settled)
+    throw new AppError("bill.overpaid_changed", { workingOrderId, overpaid: money(ZERO) });
   if (
     issuedExtra !== undefined ||
     settled ||

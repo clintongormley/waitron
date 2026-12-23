@@ -1,6 +1,6 @@
 import type { Hono } from "hono";
-import { and, eq } from "drizzle-orm";
-import { billPayments, refunds, withTransaction } from "@waitron/db";
+import { and, eq, or } from "drizzle-orm";
+import { billPayments, refunds, tenders, withTransaction } from "@waitron/db";
 import {
   createErrorBoundary,
   readJsonBody,
@@ -8,8 +8,8 @@ import {
   requireManagementSession,
   requireUuidParam,
 } from "@waitron/server-kit";
-import { checkBillActor, requireDashboardPermission } from "./acting-person.js";
-import { resumeBillCardRefund } from "./tender-refund-sends.js";
+import { checkBillActor, requireSettledBill, requireDashboardPermission } from "./acting-person.js";
+import { resumeBillCardRefund, resumeTenderRefund } from "./tender-refund-sends.js";
 import { refuseUntilRefundable } from "./tender-refund-completion.js";
 import { AppError, decimal, jobOrigin } from "@waitron/shared";
 import { readBillBalance } from "./bill-balance.js";
@@ -85,14 +85,22 @@ export function mountOrderMoneyApi(app: Hono, deps: OrdersApiDeps, log: Logger):
       const id = requireBillParam(c.req.param("id").toLowerCase());
       const refundId = requireUuidParam(c.req.param("refundId"), "BillRefundId").toLowerCase();
       const cfg = { ...deps.tradingContext, origin: jobOrigin("dashboard") };
-      await withTransaction(deps.db, async (tx) => {
+      const tender = await withTransaction(deps.db, async (tx) => {
         const personId = await visibleOrderPerson(deps.cfg.nodeId, tx, sessionId, id);
-        const authority = await checkBillActor(tx, cfg, { personId, sessionId }, id);
+        const authority = await checkBillActor(tx, cfg, { personId, sessionId });
+        await requireSettledBill(tx, id);
         requireDashboardPermission(authority!, "payment.take");
         const [match] = await tx
-          .select({ id: refunds.id })
+          .select({ tenderId: refunds.tenderId })
           .from(refunds)
-          .innerJoin(billPayments, eq(billPayments.id, refunds.billPaymentId))
+          .leftJoin(tenders, eq(tenders.id, refunds.tenderId))
+          .innerJoin(
+            billPayments,
+            or(
+              eq(billPayments.id, refunds.billPaymentId),
+              eq(billPayments.id, tenders.billPaymentId),
+            ),
+          )
           .where(
             and(
               eq(billPayments.workingOrderId, id),
@@ -103,12 +111,12 @@ export function mountOrderMoneyApi(app: Hono, deps: OrdersApiDeps, log: Logger):
           );
         if (!match) throw new AppError("bill.refund_not_found", { refundId });
         await refuseUntilRefundable(tx, deps.backend, cfg.nodeId, money.clock.now());
+        return match.tenderId !== null;
       });
-      const { refund } = await resumeBillCardRefund(
-        { ...money, db: deps.db, backend: deps.backend, cfg },
-        refundId,
-        "manager",
-      );
+      const context = { ...money, db: deps.db, backend: deps.backend, cfg };
+      const refund = tender
+        ? await resumeTenderRefund(context, refundId, "manager")
+        : (await resumeBillCardRefund(context, refundId, "manager")).refund;
       return c.json({ outcome: refund.state });
     }),
   );
