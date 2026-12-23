@@ -943,8 +943,9 @@ declare module "@waitron/shared" {
     /** Keep as tip naming another amount than what the bill is paid over its total now,
      * `overpaid`: another payment or a change of its dishes moved it after the till showed it. */
     "bill.overpaid_changed": { workingOrderId: string; overpaid: string };
-    /** A bill holds more than it comes to: printing it, recording it as an unpaid departure, closing
-     * it once reopened, or paying another bill that would close it first. */
+    /** Printing a bill, recording it as an unpaid departure, or taking a booking's advance off it,
+     * when it holds, or would then hold, more than it comes to; or closing a reopened bill that comes
+     * to less than its advances, itself or before another bill is paid. */
     "bill.overpaid": { workingOrderId: string };
     /**
      * Money has been taken on the bill. Paying it in one go by the

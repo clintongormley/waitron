@@ -1922,9 +1922,10 @@ Open point 2 (AEAT refuses case (l) → hold fix 2, ask the owner; fix 1 and 2b.
   `adjustment.no_longer_applies`, the receipt's discounts are held again in a transaction of their own and
   the payment runs once more, so the refusal names discounts Remove can take.
 - Pay for items keeps the copy route (`reopenIfPrinted`, `pay-for-items.ts`) for a printed bill whose
-  move would break one of its discounts, found by a trial run that is undone (`breaksInPlace`), and for an
-  earlier day's printed bill paid by someone without `sale.rectify` who brings no approver
-  (`reopenWantsRectify`, `bill-reopen.ts`; watcher, 21 Dec 01:43).
+  move would break one of its discounts or take a dish below the goodwill given back on it, found by a
+  trial run that is undone (`breaksInPlace`), and for an earlier day's printed bill paid by someone
+  without `sale.rectify` who brings no approver (`reopenWantsRectify`, `bill-reopen.ts`; watcher,
+  21 Dec 01:43).
 - The check before money moves (`refuseSourcesNotClosing`) closes the first bill as the payment
   would and undoes it, so anything that close refuses is refused first, in the preview and at the
   start. While a card payment that would complete a bill holding its dishes may still be charged, a
