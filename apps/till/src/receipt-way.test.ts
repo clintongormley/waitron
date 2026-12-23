@@ -265,7 +265,7 @@ it.each(["bill.allocation_changed", "payment_failed", "card_network", "another b
   },
 );
 
-it.each(["reader", "after Check again", "Other card machine", "after a decline"])(
+it.each(["reader", "Check bill", "Check amount", "Other card machine", "after a decline"])(
   "uses only the successful card payment’s email choice (%s)",
   async (when) => {
     resetBillPayDrafts();
@@ -287,7 +287,7 @@ it.each(["reader", "after Check again", "Other card machine", "after a decline"]
       ticket,
     );
     const getReceiptPrintStatus = vi.fn().mockResolvedValue({ status: "not_queued" });
-    const check = when === "after Check again";
+    const check = when.startsWith("Check");
     let balance = balanceOf();
     const requestEmailDelivery = vi.fn().mockResolvedValue({});
     const takeBillPayment = vi.fn(async () => {
@@ -331,6 +331,12 @@ it.each(["reader", "after Check again", "Other card machine", "after a decline"]
     });
     const root = dialog(el)!.shadowRoot!;
     await expect.poll(() => segmentedButton(root, ways, "email")).toBeTruthy();
+    if (when === "Check amount") {
+      await choosePayWay(el, "contribution");
+      await type(el, "amount", "120");
+      await reviewAmount(el);
+      await expect.poll(() => segmentedButton(root, ways, "email")).toBeTruthy();
+    }
     await userEvent.click(segmentedButton(root, ways, "email")!);
     await userEvent.fill(address(root)!.shadowRoot!.querySelector("input")!, "ana@example.org");
     if (manual) {
@@ -346,6 +352,7 @@ it.each(["reader", "after Check again", "Other card machine", "after a decline"]
     await takeBillPaymentFromDialog(el);
     if (check) {
       await expect.poll(() => dialog(el)?.taken?.pending).toBe("120.00");
+      expect(requestEmailDelivery).not.toHaveBeenCalled();
       await press(el, "[data-quiet-pay-card]");
     }
     await expect
