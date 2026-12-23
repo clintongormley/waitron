@@ -333,7 +333,7 @@ async function readEmailTo(
   return (await readEmailNow(tx, deps, newest)).emailAvailable ? address : null;
 }
 
-/** The correction closing a reopened bill now would file. */
+/** The correction closing a reopened bill now would file, whether or not it was paid before. */
 export interface CorrectionDue {
   /** It corrects a full invoice. */
   fullInvoice: boolean;
@@ -343,7 +343,7 @@ export interface CorrectionDue {
 
 /**
  * The correction due on `billId`, its address only with `showAddress`. Undefined for a bill not
- * reopened after it was paid, one unchanged since its last close, and one whose change is refused.
+ * reopened, one unchanged since its last close, and one whose change is refused.
  * Working it out writes the bill's discounts, so all of it is undone.
  */
 export async function readCorrectionDue(
@@ -354,8 +354,7 @@ export async function readCorrectionDue(
 ): Promise<CorrectionDue | undefined> {
   try {
     return await withTransactionUndone(deps.db, async (tx) => {
-      // A bill not reopened refuses here.
-      if ((await openReopeningOf(tx, billId)).statusBefore !== "settled") return undefined;
+      if (!(await isReopenedIn(tx, null, billId))) return undefined;
       if (
         (await holdsADish(tx, billId)) &&
         !(await changeSinceLastClose(tx, deps, cfg, billId)).changed
