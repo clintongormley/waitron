@@ -208,19 +208,20 @@ export function billExtraRow(
 ) {
   const total = formatMoney(bill.overpaid, currentLocale());
   const extra = subtractDecimal(decimal(bill.overpaid), decimal(bill.held));
-  const hint =
+  const detail =
     positive(bill.held) && positive(extra)
       ? fill(t("give_back.day_close"), {
           total,
           held: formatMoney(bill.held, currentLocale()),
           extra: formatMoney(extra, currentLocale()),
         })
-      : total;
+      : "";
   return choiceRow(
     "extra",
-    hint,
+    detail ? "" : total,
     { available: bill.destinations.some((d) => d.available), reason: null },
     () => refund(bill.workingOrderId, bill.overpaid),
+    detail,
   );
 }
 
@@ -229,16 +230,18 @@ export function choiceRow(
   hint: string,
   { available }: GiveBackAvailability,
   onChoose: () => void,
+  detail = "",
 ) {
   return html`<wt-choice-tile
     data-choice=${purpose}
     check-position="none"
     .label=${t(`give_back.${purpose}`)}
+    .hint=${hint}
     ?disabled=${!available}
     @click=${() => {
       if (available) onChoose();
     }}
-    >${hint ? html`<p slot="detail">${hint}</p>` : nothing}
+    >${detail ? html`<p slot="detail">${detail}</p>` : nothing}
   </wt-choice-tile>`;
 }
 

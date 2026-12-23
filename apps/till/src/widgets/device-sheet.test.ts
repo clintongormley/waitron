@@ -400,7 +400,7 @@ describe("till-device-sheet", () => {
       const { el } = await mountSheet({ nfcPermission: "granted" });
       await open(el);
       await expect.poll(() => scanner(el)?.hasAttribute("data-refused")).toBe(true);
-      expect(el.shadowRoot!.querySelector("[data-device-sheet-hint]")).toBeNull();
+      expect(el.shadowRoot!.textContent).not.toMatch(/Or choose below|tap a sticker on any screen/);
       const line = el.shadowRoot!.querySelector<HTMLElement>(".done .form-message")!;
       expect(scanner(el)!.getBoundingClientRect().height).toBe(0);
       expect(
@@ -410,7 +410,7 @@ describe("till-device-sheet", () => {
 
       el.nfcPermission = null;
       await el.updateComplete;
-      expect(el.shadowRoot!.querySelector("[data-device-sheet-hint]")).toBeNull();
+      expect(el.shadowRoot!.textContent).not.toMatch(/Or choose below|tap a sticker on any screen/);
     } finally {
       delete (navigator as { mediaDevices?: unknown }).mediaDevices;
     }
@@ -430,7 +430,7 @@ describe("till-device-sheet", () => {
     film();
     await open(el);
     await expect.poll(() => scanner(el)?.hasAttribute("data-refused")).toBe(false);
-    expect(el.shadowRoot!.querySelector("[data-device-sheet-hint]")).toBeNull();
+    expect(el.shadowRoot!.textContent).not.toMatch(/Or choose below|tap a sticker on any screen/);
   });
 
   it("puts the caption on one line at 390 px, in English and Spanish", async () => {
@@ -640,17 +640,17 @@ describe("till-device-sheet", () => {
 
   it("keeps sticker feedback without instructions about NFC or the list", async () => {
     const { el } = await mountSheet();
-    expect(el.shadowRoot!.querySelector("[data-device-sheet-hint]")).toBeNull();
+    expect(el.shadowRoot!.textContent).not.toMatch(/Or choose below|tap a sticker on any screen/);
     el.nfcPermission = "granted";
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelector("[data-device-sheet-hint]")).toBeNull();
+    expect(el.shadowRoot!.textContent).not.toMatch(/Or choose below|tap a sticker on any screen/);
     el.nfcUnavailable = true;
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelector("[data-device-sheet-hint]")).toBeNull();
+    expect(el.shadowRoot!.textContent).not.toMatch(/Or choose below|tap a sticker on any screen/);
 
     el.notice = { message: "Picked up Reader 3", tone: "info" };
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelector("[data-device-sheet-hint]")).toBeNull();
+    expect(el.shadowRoot!.textContent).not.toMatch(/Or choose below|tap a sticker on any screen/);
     expect(el.shadowRoot!.querySelector("[data-pay-notice]")!.textContent).toContain(
       "Picked up Reader 3",
     );

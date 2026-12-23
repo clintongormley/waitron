@@ -1132,7 +1132,9 @@ describe("a bill cancelled while it holds money", () => {
           expect(inDialog(el, '[data-payment-refund="pay-1"]')).not.toBeNull();
           expect(inDialog(el, '[data-payment-refund="pay-2"]')).not.toBeNull();
           expect(text(inDialog(el, "wt-form-actions"))).toBe(t("bill_pay.close"));
-          expect(inDialog(el, "[data-refund-excess-guidance]")).toBeNull();
+          expect(inDialog(el, "[data-pay-payments]")!.textContent).not.toContain(
+            "Ask the guests who gets it.",
+          );
         };
         paymentsAlone();
 

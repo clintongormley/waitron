@@ -994,6 +994,10 @@ describe("the Finish table and Cancel sheet lines on a dish given free", () => {
 
 describe("Give money back's words", () => {
   it("keeps the approved words for the extra and the dishes, in both languages", () => {
+    for (const catalogue of Object.values(catalogues)) {
+      expect(catalogue).not.toHaveProperty(["give_back.extra_hint"]);
+      expect(catalogue).not.toHaveProperty(["bill_pay.zero_menu_confirm"]);
+    }
     const keys = [
       "give_back.what_for",
       "give_back.extra",

@@ -30,7 +30,6 @@ const rows = (el: TillSplitEqually) =>
     .querySelector<WtShareList>("wt-share-list")!
     .shares.map(({ name, detail, amount, state }) => [name, detail, amount, state]);
 const amounts = (el: TillSplitEqually) => rows(el).map(([, , amount]) => amount);
-const note = (el: TillSplitEqually) => root(el).querySelector("[data-split-note]");
 const startButton = (el: TillSplitEqually) =>
   root(el).querySelector<WtButton>("wt-button[data-split-start]")!;
 const stepButton = (el: TillSplitEqually, step: -1 | 1) =>
@@ -82,14 +81,15 @@ describe("till-split-equally", () => {
     expect(amounts(el)).toEqual(["€36.65", "€36.65"]);
   });
 
-  it("shows uneven and even shares without a note", async () => {
+  it("puts no explanation between uneven shares and Start", async () => {
     const el = await mount({ startCount: 3 });
-    expect(note(el)).toBeNull();
-    await press(el, -1);
-    expect(note(el)).toBeNull();
+    const gap = document.createRange();
+    gap.setStartAfter(root(el).querySelector("wt-share-list")!);
+    gap.setEndBefore(startButton(el));
+    expect(gap.toString().trim()).toBe("");
   });
 
-  it("shows no note when a paid guest's share is the cent more than those left", async () => {
+  it("keeps the paid guest's extra cent", async () => {
     const el = await mount({
       left: "48.86",
       taken: true,
@@ -97,10 +97,9 @@ describe("till-split-equally", () => {
       paid: [{ amount: "24.44", method: "card", tip: "0.00", state: "received" }],
     });
     expect(amounts(el)).toEqual(["€24.44", "€24.43", "€24.43"]);
-    expect(note(el)).toBeNull();
   });
 
-  it("shows no note when the shares left are equal and a paid share differs by more", async () => {
+  it("splits the two remaining cents between the unpaid guests", async () => {
     const el = await mount({
       left: "0.02",
       taken: true,
@@ -111,10 +110,9 @@ describe("till-split-equally", () => {
       ],
     });
     expect(amounts(el)).toEqual(["€24.44", "€24.44", "€0.01", "€0.01"]);
-    expect(note(el)).toBeNull();
   });
 
-  it("shows no note when the shares left differ, whatever a paid share holds", async () => {
+  it("splits the remainder unevenly after a guest has paid", async () => {
     const el = await mount({
       left: "48.86",
       taken: true,
@@ -122,7 +120,6 @@ describe("till-split-equally", () => {
       paid: [{ amount: "24.44", method: "card", tip: "0.00", state: "received" }],
     });
     expect(amounts(el)).toEqual(["€24.44", "€16.29", "€16.29", "€16.28"]);
-    expect(note(el)).toBeNull();
   });
 
   it("goes no lower than 2 and no higher than the cents left", async () => {
@@ -250,7 +247,7 @@ describe("till-split-equally", () => {
     expect(startButton(el).disabled).toBe(true);
   });
 
-  it("shows no note when no shares are left to list, whatever the paid ones hold", async () => {
+  it("lists no due shares when the remaining cent cannot be split", async () => {
     const el = await mount({
       left: "0.01",
       taken: true,
@@ -266,7 +263,6 @@ describe("till-split-equally", () => {
       ],
     });
     expect(rows(el).filter(([, , , state]) => state === "due")).toEqual([]);
-    expect(note(el)).toBeNull();
   });
 
   it("keeps the count being chosen when a render brings the same record again", async () => {

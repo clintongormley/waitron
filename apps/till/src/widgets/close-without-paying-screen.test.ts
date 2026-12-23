@@ -118,7 +118,7 @@ describe("till-close-without-paying", () => {
       "Sent · comes off | −€18.00",
       "Held · comes off | −€6.00",
     ]);
-    expect(root(el).querySelector("[data-cancel-slip]")).toBeNull();
+    expect(root(el).textContent).not.toContain("A cancel slip is sent.");
     expect(rows(el, "served").map(rowText)).toEqual(["Steak €22.00", "Beer €2.50"]);
   });
 
@@ -181,7 +181,7 @@ describe("till-close-without-paying", () => {
     expect(price(kept!)).toBe("€0.00");
     const [unpriced] = rows(el, "held");
     expect(rowText(unpriced)).toBe("Flan");
-    expect(root(el).querySelector("[data-cancel-slip]")).toBeNull();
+    expect(root(el).textContent).not.toContain("A cancel slip is sent.");
   });
 
   it("shows a weighed dish's quantity as the till writes it", async () => {

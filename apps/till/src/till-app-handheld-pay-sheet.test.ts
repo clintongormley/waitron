@@ -833,7 +833,9 @@ describe("till-app: Pay's device sheet on a phone", () => {
     const { el } = await phonePay();
     await flush(el);
 
-    expect(deviceSheet(el)!.shadowRoot!.querySelector("[data-device-sheet-hint]")).toBeNull();
+    expect(deviceSheet(el)!.shadowRoot!.textContent).not.toMatch(
+      /Or choose below|tap a sticker on any screen/,
+    );
   });
 
   it("a printer's sticker clears a refusal left under Payment slip printer", async () => {

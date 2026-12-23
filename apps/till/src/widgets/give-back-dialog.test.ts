@@ -180,10 +180,8 @@ describe("the choice", () => {
         "wt-choice-tile[data-choice]",
       ),
     ];
-    expect(
-      rows.filter((row) => row.querySelector('[slot="detail"]')).map((row) => row.dataset.choice),
-    ).toEqual(["extra"]);
-    expect(rows.map((row) => [row.dataset.choice, row.label, text(row)])).toEqual([
+    expect(rows.some((row) => row.querySelector('[slot="detail"]'))).toBe(false);
+    expect(rows.map((row) => [row.dataset.choice, row.label, row.hint])).toEqual([
       ["dishes", "Dishes", ""],
       ["goodwill", "An amount", ""],
       ["extra", "Overpaid", "€3.00"],
@@ -200,7 +198,7 @@ describe("the choice", () => {
         extraPaid: "9.50",
       }),
     );
-    expect(text(choice(el, "extra"))).toBe("€9.50");
+    expect(choice(el, "extra")!.hint).toBe("€9.50");
   });
 
   it("says once, on the red line under the choices, why Dishes and An amount both wait for an overpayment", async () => {
@@ -2008,7 +2006,7 @@ describe("in Spanish", () => {
         ),
       ].map((row) => row.label),
     ).toEqual([said("give_back.dishes"), said("give_back.goodwill"), said("give_back.extra")]);
-    expect(text(choice(el, "extra"))).toBe(formatMoney("3.00", "es-ES").replace(/\s+/g, " "));
+    expect(choice(el, "extra")!.hint).toBe(formatMoney("3.00", "es-ES"));
     await choose(el, "dishes");
     expect(text(root(el).querySelector("[data-which]"))).toBe(said("give_back.which"));
     expect(text(root(el))).toContain(said("give_back.use_cancel"));

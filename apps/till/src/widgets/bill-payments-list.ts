@@ -286,7 +286,6 @@ export function paymentsList(host: PaymentsListHost): TemplateResult | typeof no
     ${host.showHeading ? nothing : billPayBalance(balance)}
     ${balance.cancelled ? refundNotice(host.refunded) : nothing}
     ${host.showHeading ? html`<h3 id="payments-heading">${t("bill_pay.payments")}</h3>` : nothing}
-
     <ol>
       ${paymentHistory(balance, balance.timeZone, host, choosingRefund)}
     </ol>
