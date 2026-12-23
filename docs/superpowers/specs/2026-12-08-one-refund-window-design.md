@@ -149,6 +149,9 @@ refused (watcher-cleared, 14 and 15 Dec). Then:
   (`closeSettledReopenedBill`)._
   _2026-12-22 (A2011 part 3m): another correction of a receipt that a till cannot print is now emailed
   to where the receipt was emailed, else listed as not delivered (`deliverPartialCorrective`)._
+  _2026-12-22 (A2011; owner, 17:38): Finish table's Cancel and refund (O17) no longer refuses when the
+  corrected receipt can be neither printed nor emailed. It closes through `closeSettledReopenedBill`,
+  so the correction is emailed, else printed, else listed as not delivered._
 - **Changing the customer** (Change customer, or Make it a full invoice for a receipt) on a reopened
   bill closes it at once, whatever its money, and issues the new invoice the way the person chose
   there. If dishes or discounts also changed in this reopening, Waitron first files their correction

@@ -636,8 +636,7 @@ Si es manté el cobrament, respon a la pregunta sobre la preparació quan apareg
 Un sol **Motiu** s’aplica a tots els plats. D’entrada hi ha **No servit** si el local conserva aquest
 motiu. Quan treus tots els plats pagats, també es treuen els plats **De franc**.
 
-Si el dispositiu no pot imprimir la rectificació o no tens **Cobra pagaments**, després del rebuig
-pots triar **Cancel·la, es cobra**. El plat es queda al compte.
+Si no tens **Cobra pagaments**, després del rebuig pots triar **Cancel·la, es cobra**. El plat es queda al compte.
 
 Si ja has servit un plat de franc i en tancar la taula no pots treure del compte l’últim plat
 pagat, mantén el cobrament
@@ -656,8 +655,11 @@ Si ja ha començat la preparació del plat, et cal **Aprova descomptes**. Si et 
 Si vas cobrar amb un mitjà que aquest dispositiu no admet, la finestra diu
 **Aquest dispositiu no pot retornar aquest pagament.**
 
-En tancar la taula, Waitron treu els plats que has triat retornar de cada compte pagat i imprimeix el tiquet
-rectificatiu. Si el tiquet es va enviar per correu i el servidor pot enviar correus, l’envia per correu.
+En tancar la taula, Waitron treu els plats que has triat retornar de cada compte pagat. Si l’últim
+tiquet es va enviar per correu i no es va imprimir, i el servidor pot enviar correus, envia el tiquet
+rectificatiu per correu; si no, l’imprimeix. Si no pot sortir de cap de les dues maneres, surt a
+**Avisos** al tauler fins que s’imprimeix des de **Cerca un compte o tiquet** en una caixa amb
+impressora de tiquets.
 A **Devolució**, tria un compte amb diners de més per tornar la diferència.
 Si només n’hi ha un, la finestra de devolució s’obre directament.
 

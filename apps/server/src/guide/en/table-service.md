@@ -644,8 +644,8 @@ If the charge must stay, answer the kitchen question where it appears.
 One **Reason** covers every dish. It starts on **Not served** if your venue keeps that reason.
 A dish marked **Given free** comes back with the paid dishes when you take them all off the bill.
 
-If the device can’t print the correction or you lack **Take payments**, you can choose
-**Cancel, still charge** after the refusal. The dish stays on the bill.
+If you lack **Take payments**, you can choose **Cancel, still charge** after the refusal. The dish
+stays on the bill.
 
 If a free dish has been served and Finish table won’t take the last paid dish off the bill, keep
 the charge,
@@ -665,9 +665,11 @@ When a payment was taken in a way this device does not take, the window says
 **This device cannot refund this payment.**
 
 When you finish the table, the dishes you chose to refund come off each paid bill. Its corrected
-receipt prints, or is emailed when the bill's receipt was and the box can send email. A **Refund**
-window lists each bill now paid over; choose one to refund the difference. When there is only one,
-it opens straight away.
+receipt is emailed when the bill's latest receipt was emailed and not printed, and the box can send
+email; otherwise it prints. If it can go neither way, **Alerts** on the dashboard lists it until it is
+printed from **Find a bill or receipt** on a till with a receipt printer. A **Refund** window lists
+each bill now paid over; choose one to refund the difference. When there is only one, it opens
+straight away.
 
 When the guests will wait and take their food from the counter, choose **They'll collect it at the
 counter** instead. It is offered when at least one of the dishes has a station ticket. Nothing is

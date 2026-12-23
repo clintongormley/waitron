@@ -35,7 +35,7 @@ import {
 } from "./cancellation-refund-value.js";
 import { cancelItem, type CancelItemCommand } from "./line-cancel.js";
 import { reopenBill } from "./bill-reopen.js";
-import { closeReopenedBillFirst } from "./bill-reopen-close.js";
+import { closeSettledReopenedBill } from "./bill-reopen-close.js";
 import { closedBillMoney } from "./closed-bill-money.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 import type { OriginConfig } from "./trading-context.js";
@@ -283,7 +283,7 @@ async function finish(
         args.approver,
       );
       for (const dish of ticked) await cancel(dish, "remove_charge");
-      await closeReopenedBillFirst(tx, deps, deviceCfg, billId, args.operatorId);
+      await closeSettledReopenedBill(tx, deps, deviceCfg, billId, args.operatorId);
     }
     const money = await closedBillMoney(tx, [...reopened.keys()]);
     for (const billId of reopened.keys()) {

@@ -1446,8 +1446,6 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
   it.each([
     [{ code: "tab.free_item_with_dish", reason: "served" }, true],
     [{ code: "tab.free_item_with_dish", reason: "served" }, false],
-    [{ code: "device.forbidden_action", action: "receipt" }, true],
-    [{ code: "receipt.no_printer" }, false],
     [{ code: "authorization.not_permitted", permission: "payment.take" }, false],
   ] as const)("keeps an unstarted dish charged after %o", async (error, fired) => {
     const row = dish();
@@ -1481,8 +1479,6 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       expect(root.querySelector("wt-menu-row")!.value).toBe(cancelReason.name);
       expect(root.querySelector("wt-choice-tile")!.selected).toBe(true);
     }
-    if (error.code === "receipt.no_printer" || error.code === "device.forbidden_action")
-      expect(finishDialog(el)!.refusal).toBe(t("reopened_close.correction_unsendable"));
     await userEvent.click(card("cancel.paid_still_charge")!);
     await choose(el);
     expect(finish.mock.calls[2]![3].cancellations[0]).toEqual({

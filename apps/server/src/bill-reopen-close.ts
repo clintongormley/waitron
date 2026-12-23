@@ -118,9 +118,8 @@ export async function closeReopenedBill(
 }
 
 /**
- * Closes the open reopening of `billId` once its money is right again (spec §2.3): `unchanged`,
- * sending nothing, when there is nothing to file; otherwise its correction is delivered as
- * {@link closeAndDeliverReopenedBill} does.
+ * Closes the open reopening of `billId`: `unchanged`, sending nothing, when there is nothing to
+ * file; otherwise its correction is delivered as {@link closeAndDeliverReopenedBill} does.
  */
 export async function closeSettledReopenedBill(
   tx: Transaction,
@@ -308,7 +307,7 @@ async function readEmailTo(
   return (await readEmailNow(tx, deps, newest)).emailAvailable ? emailedTo : null;
 }
 
-/** Logs `event` about a settle close. */
+/** Logs `event` about a close. */
 export function warnOfClose(
   deps: Pick<TillSaleDeps, "log">,
   event: string,
@@ -317,7 +316,7 @@ export function warnOfClose(
   try {
     deps.log?.("warn", event, fields);
   } catch {
-    // Reporting must not undo the payment or refund.
+    // Reporting must not undo the close.
   }
 }
 
