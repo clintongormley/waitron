@@ -8,8 +8,7 @@ import type { AllergenDeclaration as AllergenEntry, PendingDiscountView } from "
 import { ReportingApi } from "./reporting-api.js";
 
 export type CustomerSearchDto =
-  | { state: "preparing" | "failed" | "too_many" }
-  | { customers: InvoiceCustomerSearchDto[]; nextPage?: number };
+  { state: "preparing" | "failed" } | { customers: InvoiceCustomerSearchDto[]; nextPage?: number };
 export interface InvoiceCustomerSearchDto {
   groupId: string;
   taxId?: string;

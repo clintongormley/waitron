@@ -12,7 +12,7 @@ import { saleId as brandSaleId } from "@waitron/shared";
 import { payments } from "@waitron/payments";
 import { billRefundFields } from "./testing/bill-payment-fixture.js";
 import type { Transaction } from "@waitron/db";
-import { findInvoiceCustomers } from "./invoice-customer-data.js";
+import { customerPage, findInvoiceCustomers } from "./invoice-customer-data.js";
 import {
   provisionInvoiceCustomerVenue,
   type InvoiceCustomerVenue,
@@ -431,7 +431,7 @@ it("follows only the guest payment and its original recipient on a staff bill", 
   ]);
 });
 
-it("stops before loading invoice details for more than 50 distinct customers", async () => {
+it("loads invoice details for only the current 50 distinct customers", async () => {
   const db = suite.db;
   const [template] = await db.select().from(sales).where(eq(sales.id, fixture.sales.j1));
   async function add(index: number, number: number) {
@@ -448,8 +448,10 @@ it("stops before loading invoice details for more than 50 distinct customers", a
   await add(50, 0);
   expect(await db.withWriteLock(() => findInvoiceCustomers(db, "Frequent"))).toHaveLength(50);
   await add(51, 50);
-  const { recording, statements } = recordingEveryStatement(db);
-  const result = await db.withWriteLock(() => findInvoiceCustomers(recording, "Frequent"));
-  expect(statements.some(({ sql }) => sql.includes("invoice_series"))).toBe(false);
-  expect(result).toBeNull();
+  const first = await db.withWriteLock(() => customerPage(db, "Frequent"));
+  expect(first!.customers).toHaveLength(50);
+  expect(first!.nextPage).toBeGreaterThan(0);
+  const last = await db.withWriteLock(() => customerPage(db, "Frequent", first!.nextPage));
+  expect(last!.customers).toHaveLength(2);
+  expect(last!.nextPage).toBeUndefined();
 });

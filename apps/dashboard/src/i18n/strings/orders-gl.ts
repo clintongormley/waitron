@@ -176,7 +176,6 @@ export const galicianOrders = {
   "invoice_customer.too_short": "A busca require polo menos 3 caracteres sen contar os espazos.",
   "invoice_customer.search_preparing": "Preparando a busca de clientes…",
   "invoice_customer.search_failed": "A busca de clientes non está dispoñible.",
-  "invoice_customer.search_too_many": "Máis de 50 resultados.",
   "invoice_customer.tax_id": "Nome, NIF, número de documento, correo electrónico ou teléfono",
   "invoice_customer.tax_id_hint": "Polo menos 3 caracteres",
   "invoice_customer.heading": "Busca un cliente",

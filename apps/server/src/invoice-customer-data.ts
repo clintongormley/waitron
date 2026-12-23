@@ -90,7 +90,6 @@ const collectionPayments = sql`
 function pageHits(tx: Transaction, query: SQL, page: number, email?: string) {
   const seen = new Set<string>();
   const hits: Hit[] = [];
-  // Only a whole address can span pages. Keep the early stop for broad fragments.
   let cursor = page || Number.MAX_SAFE_INTEGER;
   for (;;) {
     // A repeat customer can fill the first batch alone. Avoid restarting MATCH for every 128 invoices.
@@ -143,7 +142,7 @@ function pageHits(tx: Transaction, query: SQL, page: number, email?: string) {
 }
 
 export async function findInvoiceCustomers(tx: Transaction, input: string, page = 0) {
-  return (await customerPage(tx, input, page))?.customers ?? null;
+  return (await customerPage(tx, input, page)).customers;
 }
 
 function customerQuery(text: string) {
@@ -175,12 +174,10 @@ function customerQuery(text: string) {
 export async function customerPage(tx: Transaction, input: string, page = 0) {
   const text = input.trim();
   const query = customerQuery(text);
-  let matches = page ? null : pageHits(tx, query, 0);
-  // Broad fragments can hold up sales even when one page contains only 50 groups.
-  if (!matches || matches.nextPage !== undefined) {
-    if (!isValidEmail(text)) return null;
-    matches = pageHits(tx, query, page, text);
-    if (!matches.hits.length) return null;
+  let matches = pageHits(tx, query, page);
+  if (isValidEmail(text) && (page || matches.nextPage !== undefined)) {
+    const exact = pageHits(tx, query, page, text);
+    if (exact.hits.length) matches = exact;
   }
   const { hits, nextPage } = matches;
   const ids = (kind: string) => hits.filter((hit) => hit.kind === kind).map((hit) => hit.sourceId);
