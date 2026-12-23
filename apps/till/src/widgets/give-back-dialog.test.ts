@@ -787,6 +787,8 @@ describe("Dishes", () => {
     await tick(el, "croquetas");
     await reason(el, "complaint");
     await openRefundMethod(el);
+    expect(wayText(el, "cash")).toBe("Cash · up to €8.00");
+    expect(wayText(el, "card-1")).toBe("Card ending 4242 · up to €8.00");
     way(el, "card-1")!.click();
     await el.updateComplete;
     const extra =
@@ -803,6 +805,7 @@ describe("Dishes", () => {
       }),
     );
     await vi.waitFor(() => expect(text(submit(el))).toBe("Refund €11.00"));
+    expect(wayText(el, "card-1")).toBe("Card ending 4242 · up to €11.00");
   });
 
   it("lists a dish given free's priced extras under it", async () => {
@@ -1301,7 +1304,14 @@ describe("Refund method", () => {
     expect(way(el, "cash")!.selected).toBe(true);
     const wayLimit = wayText(el, "cash");
     expect(text(submit(el))).toBe("Refund €20.00");
+    const pending = deferred<GiveBackPreview>();
+    const preview = api.previewGiveBack.getMockImplementation()!;
+    api.previewGiveBack.mockReturnValueOnce(pending.promise);
     way(el, "card-1")!.click();
+    await el.updateComplete;
+    expect(submit(el).disabled).toBe(true);
+    expect(text(submit(el))).toBe(t("give_back.submit_any"));
+    pending.resolve(await preview(...api.previewGiveBack.mock.lastCall!));
     await vi.waitFor(() => expect(text(submit(el))).toBe("Refund €17.00"));
     expect(text(root(el).querySelector("[data-left]"))).toBe("€3.00 left to refund.");
     way(el, "cash")!.click();
@@ -1319,6 +1329,21 @@ describe("Refund method", () => {
     expect(api.previewGiveBack.mock.lastCall![1]).toEqual(cash);
     expect(api.giveBack.mock.lastCall![1].request).toEqual(cash);
     expect(wayLimit).toBe("Cash · up to €20.00");
+  });
+
+  it("shows a partial payout before sending when retrying a failed check", async () => {
+    const api = splitRefundApi();
+    const { el } = await mount(api);
+    await choose(el, "goodwill");
+    await reason(el, "complaint");
+    await type(el, "20");
+    await openRefundMethod(el);
+    api.previewGiveBack.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    way(el, "card-1")!.click();
+    await vi.waitFor(() => expect(bottom(el)).toBe(t("give_back.preview_failed")));
+    submit(el).click();
+    await vi.waitFor(() => expect(text(submit(el))).toBe("Refund €17.00"));
+    expect(asksOf(el)).toEqual([]);
   });
 
   it("offers Cash first even when only a card paid and respects the box's card refusal", async () => {
@@ -1934,7 +1959,7 @@ describe("in Spanish", () => {
     await reason(el, "complaint");
     await openRefundMethod(el);
     expect(wayText(el, "cash").replace(/\s+/g, " ")).toBe(
-      `${said("give_back.method_cash")} · ${said("give_back.method_limit", "30.00")}`,
+      `${said("give_back.method_cash")} · ${said("give_back.method_limit", "8.00")}`,
     );
     way(el, "card-1")!.click();
     await el.updateComplete;

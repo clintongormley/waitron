@@ -132,6 +132,14 @@ export function offeredWays(
   return rows;
 }
 
+export function exceedsOffer(amount: string | null, way: GiveBackWay | undefined): boolean {
+  return (
+    amount !== null &&
+    way !== undefined &&
+    compareDecimal(decimal(amount), decimal(way.moneyLeft)) > 0
+  );
+}
+
 export function refundLimit(
   purpose: GiveBackPurpose | null,
   view: GiveBackView,

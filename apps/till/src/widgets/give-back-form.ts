@@ -307,6 +307,7 @@ export function refundWays(
   options: {
     purpose: GiveBackPurpose;
     requested: string | null;
+    includeExtra: boolean;
     chosen: string;
     onChoose: (way: GiveBackWay) => void;
     reasonText: (reason: GiveBackWaitReason) => string;
@@ -322,10 +323,13 @@ export function refundWays(
           ? "give_back.way_terminal"
           : "give_back.way_reader",
     ),
-    most: refundMaximum(
-      options.purpose === "extra" ? payment.extraLeft : payment.moneyLeft,
-      options.requested,
-    ),
+    most:
+      options.purpose === "extra"
+        ? refundMaximum(payment.extraLeft, options.requested)
+        : moneyPlus(
+            refundMaximum(payment.moneyLeft, options.requested),
+            options.includeExtra ? payment.extraLeft : "0.00",
+          ),
     reason: usable(payment)
       ? ""
       : payment.reason === null

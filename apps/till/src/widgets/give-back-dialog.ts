@@ -55,6 +55,7 @@ import {
   offeredWays,
   pickedTotal,
   refundLimit,
+  exceedsOffer,
   refundRequest,
   positive,
   tickDish,
@@ -448,6 +449,7 @@ export class TillGiveBackDialog extends LitElement {
         this.changedWhileChecking = true;
         return;
       }
+      if (positive(this.#answer()?.leftUnderWay ?? "0.00")) return;
     }
     const answer = this.#answer();
     if (answer === null) return;
@@ -766,7 +768,10 @@ export class TillGiveBackDialog extends LitElement {
     const sent = this.sendRefusal;
     const amount = typedMoney(this.draft.amount);
     const left = answer && positive(answer.leftUnderWay) ? answer.leftUnderWay : null;
-    let total = amount === null ? null : moneyPlus(amount, this.#extra());
+    const way = this.#way();
+    const split = purpose !== "extra" && exceedsOffer(amount, way);
+    const waiting = split && !answer && !refusal;
+    let total = amount === null || (split && !answer) ? null : moneyPlus(amount, this.#extra());
     if (left && answer) total = sentNow({ expected: answer.parts, leftUnderWay: left });
     const ownAmountError = this.#errors().get("amount");
     const invalidAmount = ownAmountError !== undefined || amountRefusal(refusal);
@@ -782,12 +787,13 @@ export class TillGiveBackDialog extends LitElement {
     return {
       body: html`${refundWays(this.#offered(purpose), {
         purpose,
-        requested: this.amountTyped ? amount : null,
+        requested: amount,
+        includeExtra: positive(this.#extra()),
         chosen: this.draft.way,
         onChoose: (way) => this.#chooseWay(way),
         reasonText: this.#waitText,
       })}
-      ${this.#billExcess ? nothing : refundTip(purpose, this.#way(), this.draft.extraOn, (extraOn) => this.#set({ extraOn }))}
+      ${this.#billExcess ? nothing : refundTip(purpose, way, this.draft.extraOn, (extraOn) => this.#set({ extraOn }))}
       ${correctiveLine(
         answer?.corrective,
         this.draft.corrective,
@@ -805,9 +811,9 @@ export class TillGiveBackDialog extends LitElement {
         total === null ? null : money(total),
         answer !== null,
         this.confirming || this.sending,
-        !this.#chosen() || invalidAmount,
+        waiting || !this.#chosen() || invalidAmount,
         () => void this.#confirm(),
-        extraPayout(purpose, this.#way(), total),
+        extraPayout(purpose, way, total),
         left,
       ),
     };
