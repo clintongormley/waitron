@@ -788,7 +788,7 @@ Nun tícket anterior, escolle **Devolve**. En **Que se devolve?** tes tres opci�
   para escoller sobre cantas racións calculas o desconto. En **Devolve** aparece de entrada o
   valor desas racións. Podes reducilo. Cando volvas abrir a devolución, nos pratos que aínda
   teñan importe por devolver verás a cantidade facturada e o desconto aplicado ata ese momento.
-  Para un prato sen servir, usa **Cancela** no pedido se tes esa opción. Se dun prato hai racións
+  Se o prato aínda non se serviu, cancélao no pedido se podes. Se dun prato hai racións
   canceladas e outras servidas, devolve primeiro o importe das canceladas. Abre de novo a
   devolución para aplicar o desconto ás servidas. Se queres devolver máis do que valen os pratos
   que escolliches, escolle **Un importe**.

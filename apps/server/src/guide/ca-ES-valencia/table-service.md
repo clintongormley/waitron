@@ -714,7 +714,7 @@ En un tiquet anterior, tria **Devolució**. **Què es retorna?** oferix tres opc
   utilitza’ls per a triar en quantes porcions es basa el descompte. **Import per retornar** comença
   amb el seu valor, i el pots reduir. Quan tornes a obrir la devolució, els plats amb diners pendents
   mostren la quantitat facturada i el descompte aplicat fins ara.
-  Per a un plat sense servir, utilitza **Cancel·la** en la comanda quan estiga disponible. Si un plat
+  Si el plat encara no s’ha servit, cancel·la’l en la comanda si pots. Si un plat
   té porcions cancel·lades i servides, retorna primer les cancel·lades. Torna a obrir la devolució
   per a aplicar el descompte a les servides.
   Tria **Un import** per a retornar més del que valen els plats que has triat.

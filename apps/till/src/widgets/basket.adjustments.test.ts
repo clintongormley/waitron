@@ -596,13 +596,27 @@ describe("till-basket: a stored counter order", () => {
           : line,
       ),
     };
-    const el = await mount(storedOrder(), sentBurger);
+    const { el } = await mountWidget<TillBasket>("till-basket", {
+      store: storedOrder(),
+      storedLines: sentBurger,
+      lineDetails: true,
+      allowPickRemoval: true,
+    });
     const heard = adjustments(el);
 
     expect(all(el, "[data-cancel-extra]")).toBe(1);
     const cross = within(el, "2-0", "data-cancel-extra")!;
     expect(cross.closest(".option")).not.toBeNull();
-    checkCross(cross.closest(".option")!, "Cancel · Bacon (with Hamburger)");
+    const option = cross.closest(".option")!;
+    expect(option.querySelector("[data-remove-extra]")).toBeNull();
+    for (const width of [390, 320]) {
+      el.parentElement!.style.width = width + "px";
+      checkCross(option, "Cancel · Bacon (with Hamburger)");
+      const name = option.querySelector(".name")!.getBoundingClientRect();
+      const button = cross.getBoundingClientRect();
+      expect(button.top, String(width)).toBeLessThan(name.bottom);
+      expect(button.bottom).toBeGreaterThan(name.top);
+    }
     cross.click();
 
     expect(heard).toEqual([

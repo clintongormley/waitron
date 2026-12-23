@@ -710,7 +710,7 @@ On a past receipt, choose **Refund**. **What is the refund for?** offers three c
   choose how many portions to base the discount on. **Refund** starts at their value, and you can
   lower it. When you open Refund again, dishes with money left show the billed quantity and the
   discount so far.
-  For an unserved dish, use **Cancel** on the order when available. If a dish has both cancelled and
+  If a dish has not been served, cancel it on the order if you can. If a dish has both cancelled and
   served portions, refund the cancelled portions first. Open Refund again to discount the served ones.
   Choose **An amount** to refund more than the dishes you picked are worth.
 - **An amount**. Type the amount in **Refund** on the keypad, up to the balance shown.

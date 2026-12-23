@@ -22,8 +22,9 @@ export function dishCancellation(
   index: number,
   listing: StoredLines,
   busy: boolean,
+  byId: ReadonlyMap<string, TabLine>,
 ) {
-  const dishes = listedDishes(line, (id) => listing.lines.find((row) => row.id === id));
+  const dishes = listedDishes(line, (id) => (id === undefined ? undefined : byId.get(id)));
   if (!dishes) return undefined;
   const name = lineProductName(line.product);
   return removeDish(

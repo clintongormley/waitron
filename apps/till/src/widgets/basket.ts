@@ -639,7 +639,7 @@ export class TillBasket extends LitElement {
               : adjustable;
           const cancel =
             sent && cancellable
-              ? dishCancellation(this, line, index, cancellable, busy)
+              ? dishCancellation(this, line, index, cancellable, busy, this.#listedById)
               : undefined;
           if (
             line.custom === undefined &&

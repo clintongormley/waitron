@@ -703,7 +703,7 @@ En un tiquet anterior, tria **Retorna**. **Què es retorna?** ofereix tres opcio
   triar en quantes racions es basa el descompte. **Retorna** comença amb el valor d’aquestes racions i el pots
   abaixar. Si tornes a obrir Retorna, els plats amb un import disponible mostren la quantitat facturada i el
   descompte aplicat fins ara.
-  Si el plat encara no s’ha servit, fes servir **Cancel·la** a la comanda quan estigui disponible. Si un plat té racions cancel·lades i
+  Si el plat encara no s’ha servit, cancel·la’l a la comanda si pots. Si un plat té racions cancel·lades i
   servides, retorna primer les cancel·lades. Torna a obrir Retorna per descomptar de les servides.
   Tria **Un import** per retornar més del que valen els plats que has triat.
 - **Un import**. Introdueix l’import a **Retorna** amb el teclat numèric, fins al saldo indicat.
