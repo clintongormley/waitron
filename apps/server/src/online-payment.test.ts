@@ -1394,6 +1394,7 @@ async function scheduledOrder() {
     tx.insert(collectionSchedule).values({
       orderId,
       wantedAt,
+      countedAt: wantedAt,
       prepareAt: wantedAt,
       name: "Guest",
       email: order.request.receiptEmail,
