@@ -1,9 +1,9 @@
 import { setImmediate as nextTurn } from "node:timers/promises";
 import { sql } from "drizzle-orm";
-import type { Database } from "@waitron/db";
+import { tableExists, type Database } from "@waitron/db";
 
 // Each source owns one residue so its trigger can remove a row without scanning the index.
-const sources = [
+const allSources = [
   {
     table: "sales",
     slot: sql`0`,
@@ -43,14 +43,17 @@ const sources = [
 ];
 
 export async function buildCustomerSearch(db: Database) {
-  await db.withWriteLock(async () => {
+  const sources = await db.withWriteLock(async () => {
+    const installed = (await tableExists(db, "bookings"))
+      ? allSources
+      : allSources.filter(({ table }) => table !== "bookings");
     // Outside this lock a concurrent write can send the setting to the reader.
     db.run(sql`pragma temp_store=memory`);
     db.run(sql`create virtual table temp.customer_search using fts5(
       kind unindexed, source_id unindexed, name, document, email, phone, tax,
       tokenize='trigram remove_diacritics 1')`);
     db.run(sql`insert into customer_search(customer_search,rank) values('secure-delete',1)`);
-    for (const { table, slot, fields, include, columns } of sources) {
+    for (const { table, slot, fields, include, columns } of installed) {
       const name = sql.identifier(table);
       const add = sql`insert into customer_search(rowid,kind,source_id,name,document,email,phone,tax)
         select rowid*8+${slot},${fields} from ${name} where rowid=new.rowid and ${include};`;
@@ -63,9 +66,10 @@ export async function buildCustomerSearch(db: Database) {
       );
       db.run(sql`${trigger("delete")} delete on main.${name} begin ${remove} end`);
     }
+    return installed;
   });
   try {
-    await copyRecords(db);
+    await copyRecords(db, sources);
   } catch (error) {
     // A failed index must no longer participate in sales.
     await db.withWriteLock(async () => {
@@ -81,7 +85,7 @@ export async function buildCustomerSearch(db: Database) {
   }
 }
 
-async function copyRecords(db: Database) {
+async function copyRecords(db: Database, sources: typeof allSources) {
   for (const { table, slot, fields, include } of sources) {
     const name = sql.identifier(table);
     let cursor = 0;

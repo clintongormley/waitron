@@ -1,3 +1,4 @@
+import { writeModuleConfig } from "./module-config.js";
 import { bookings } from "@waitron/bookings";
 import { buildCustomerSearch } from "./customer-search-index.js";
 import { seedPersons, setBuiltInRoleForTest } from "@waitron/identity/test/person-rows.js";
@@ -1008,7 +1009,7 @@ it("cuts pages by index row and keeps linked invoices and receipt attempts toget
   ]);
 });
 
-it("finds a retained booking by name or spaced phone and exports only that booking", async () => {
+it("finds and exports a retained booking by name or spaced phone after Bookings is disabled", async () => {
   const { db } = suite;
   const visit = {
     bookingDate: "2020-05-04",
@@ -1024,6 +1025,7 @@ it("finds a retained booking by name or spaced phone and exports only that booki
     createdBy: fixture.venue.operatorId,
     notes: "Private",
   });
+  await writeModuleConfig(db, { overrides: new Map([["bookings", false]]) }, null);
   const expected = {
     name: contact.contactName,
     phone: contact.contactPhone,

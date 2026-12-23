@@ -175,10 +175,13 @@ it("replaces a booking's contact details and removes them when the booking goes"
 });
 
 const suite = useVenueDb({
-  migrations: migrationOptionsFor(manifestSets(), null),
+  migrations: migrationOptionsFor(
+    manifestSets().filter((set) => set.name !== "bookings"),
+    null,
+  ),
   resetPerTest: false,
 });
-it("tracks new and corrected collection details, payer address release and delivery recipients", async () => {
+it("tracks collection details, payer address release and delivery recipients without Bookings", async () => {
   const db = suite.db;
   const {
     venue,
