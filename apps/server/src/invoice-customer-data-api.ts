@@ -56,12 +56,21 @@ function validText(input: unknown): input is string {
   );
 }
 
-function details(group: NonNullable<Awaited<ReturnType<typeof findInvoiceCustomers>>>[number]) {
+function details(
+  group: NonNullable<Awaited<ReturnType<typeof findInvoiceCustomers>>>[number],
+  timeZone: string,
+) {
   return {
     ...group.identity,
     ...("payments" in group ? { payments: group.payments } : {}),
     ...("orders" in group ? { orders: group.orders } : {}),
-    ...("receipts" in group ? { receipts: group.receipts } : {}),
+    ...("receipts" in group
+      ? {
+          receipts: group.receipts?.map((row) =>
+            "issuedAt" in row ? { ...row, issueDay: calendarDateKey(row.issuedAt, timeZone) } : row,
+          ),
+        }
+      : {}),
   };
 }
 
@@ -114,7 +123,7 @@ export function mountInvoiceCustomerDataApi(
           nextPage,
           customers: groups.map((group) => ({
             groupId: groupId(page, group),
-            ...details(group),
+            ...details(group, timeZone),
             invoices: group.sales.map(({ invoice, saleId, issuedAt, name, total }) => ({
               invoice,
               saleId,
@@ -192,7 +201,7 @@ export function mountInvoiceCustomerDataApi(
       const files = extra
         ? [
             jsonFile("customer.json", {
-              ...details(first.group),
+              ...details(first.group, first.place.timeZone),
               invoices: sales.map((sale) => sale.invoice),
             }),
             ...built.files,

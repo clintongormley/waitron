@@ -385,6 +385,9 @@ it("follows only the guest payment and its original recipient on a staff bill", 
   const receipt = {
     saleId,
     invoice: expect.stringMatching(/900005$/),
+    issuedAt: at,
+    total: "10.00",
+    fullInvoice: false,
     status: "failed",
     sentAt: null,
   };

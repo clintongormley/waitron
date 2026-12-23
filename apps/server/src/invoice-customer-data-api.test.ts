@@ -841,7 +841,18 @@ it("keeps a resend apart from the named customer and counts recipients, not atte
         groupId: expect.any(String),
         email,
         invoices: [],
-        receipts: [{ saleId: j1, invoice: "FF/1", status: "sent", sentAt }],
+        receipts: [
+          {
+            saleId: j1,
+            invoice: "FF/1",
+            status: "sent",
+            sentAt,
+            issueDay: "2026-01-15",
+            issuedAt: expect.any(String),
+            total: "48.35",
+            fullInvoice: true,
+          },
+        ],
       },
     ],
   });

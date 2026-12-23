@@ -24,6 +24,7 @@ import {
   navigationGuardFor,
   submitOnEnter,
   rowLinkColumn,
+  rowLinkChevron,
   type DataTableColumn,
   type DraftScope,
   type LeaveCoordinator,
@@ -53,6 +54,9 @@ type FoundInvoice = InvoiceCustomerSearchDto["invoices"][number];
 const previewAddress = ({ issueDay, saleId }: Pick<FoundInvoice, "issueDay" | "saleId">) =>
   invoicePreviewAddress(issueDay, issueDay, saleId);
 type Delivery = NonNullable<InvoiceCustomerSearchDto["receipts"]>[number];
+type GuestDocument = Extract<Delivery, { issueDay: string }>;
+const documentKind = (row: GuestDocument) =>
+  t(row.fullInvoice ? "orders.print_document.invoice" : "orders.print_document.receipt");
 type GuestPayment = NonNullable<InvoiceCustomerSearchDto["payments"]>[number];
 const minute = (value: string) => formatRecentMinute(value, currentLocale());
 function paymentStatus({ state }: GuestPayment) {
@@ -371,19 +375,33 @@ export class InvoiceCustomerDialog extends LitElement {
     const number = (row: { orderNumber: number }) =>
       fill("orders.order_number", { number: String(row.orderNumber) });
     const collection = t("invoice_customer.collection");
+    const documents =
+      found.receipts?.filter((row): row is GuestDocument => "issueDay" in row) ?? [];
     const table = <Row>(
       rows: Row[],
       columns: DataTableColumn<Row>[],
       phoneRow: (row: Row) => TablePhoneRow,
-    ) =>
-      html`<wt-data-table
+      document?: (row: Row) => GuestDocument | undefined,
+    ) => {
+      const links = this.canInspectInvoices && document && rows.some(document);
+      if (links)
+        columns.push({
+          ...rowLinkColumn<Row>(t("orders.view")),
+          cell: (row) => (document(row) ? rowLinkChevron() : nothing),
+        });
+      return html`<wt-data-table
         aria-label=${title}
         noMatchesMessage=${tableNoMatches()}
         .rows=${rows}
         .columns=${columns}
         .rowKey=${(_: Row, index: number) => String(index)}
+        .rowActivation=${(row: Row) => (links && document(row) ? "click" : "none")}
+        .rowHref=${links ? (row: Row) => (document(row) ? previewAddress(document(row)!) : null) : undefined}
+        .rowClick=${links ? (row: Row) => void navigationGuardFor(window)?.write(previewAddress(document(row)!)) : undefined}
+        .rowClickLabel=${(row: Row) => (document?.(row) ? t("orders.view") + " · " + document(row)!.invoice : "")}
         .phoneRow=${this.#phone.matches ? phoneRow : undefined}
       ></wt-data-table>`;
+    };
     const orderTable = order
       ? table(
           [order],
@@ -410,13 +428,37 @@ export class InvoiceCustomerDialog extends LitElement {
       : nothing;
     if (!payments.length) {
       if (order) return orderTable;
+      const issued = (row: GuestDocument) => documentKind(row) + " · " + minute(row.issuedAt);
+      const total = (row: GuestDocument) => formatMoney(row.total, currentLocale());
+      const email = t("orders.detail.medium_email");
       return table(
-        found.receipts!,
+        documents,
         [
-          { key: "number", label: t("orders.print_document.document"), cell: (row) => row.invoice },
-          { key: "status", label: t("orders.status"), cell: delivery },
+          {
+            key: "number",
+            label: t("orders.print_document.document"),
+            cell: (row) => html`${row.invoice}<span part="secondary">${issued(row)}</span>`,
+          },
+          {
+            key: "status",
+            label: email,
+            cell: (row) =>
+              row.sentAt
+                ? html`${t("invoice_customer.sent")}<span part="secondary"
+                      >${minute(row.sentAt)}</span
+                    >`
+                : delivery(row),
+          },
+          { key: "total", label: t("invoice_customer.col.total"), numeric: true, cell: total },
         ],
-        (row) => ({ title: row.invoice, detail: delivery(row) }),
+        (row) => ({
+          title: row.invoice,
+          end: total(row),
+          detail: html`${issued(row)}<span part="secondary"
+              >${row.sentAt ? delivery(row) : phoneRowLabelled(email, delivery(row))}</span
+            >`,
+        }),
+        (row) => row,
       );
     }
     const rows = payments.map((payment) => ({
@@ -430,7 +472,7 @@ export class InvoiceCustomerDialog extends LitElement {
           : fill("orders.detail.refund", {
               amount: formatMoney(payment.refunded, currentLocale()),
             }),
-      receipt: found.receipts?.find((row) => row.saleId === payment.saleId),
+      receipt: documents.find((row) => row.saleId === payment.saleId),
     }));
     return html`${orderTable}${table(
       rows,
@@ -460,8 +502,9 @@ export class InvoiceCustomerDialog extends LitElement {
         end: row.amount,
         detail: html`${phoneRowJoined([row.when, row.state], " · ")}
         ${row.refund ? html`<span part="secondary">${row.refund}</span>` : nothing}
-        ${row.receipt ? html`<span part="secondary">${t("orders.print_document.receipt")} ${row.receipt.invoice} · ${delivery(row.receipt)}</span>` : nothing}`,
+        ${row.receipt ? html`<span part="secondary">${documentKind(row.receipt)} ${row.receipt.invoice} · ${delivery(row.receipt)}</span>` : nothing}`,
       }),
+      (row) => row.receipt,
     )}`;
   }
   #renderFound() {

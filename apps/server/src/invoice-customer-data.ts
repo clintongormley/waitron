@@ -381,6 +381,8 @@ async function deliveryMatches(
   const deliveries = await tx
     .select({
       delivery: invoiceDeliveries,
+      issuedAt: sales.issuedAt,
+      total: sales.total,
       code: invoiceSeries.code,
       number: sales.invoiceNumber,
       orderId: sales.workingOrderId,
@@ -399,7 +401,15 @@ async function deliveryMatches(
       ),
     )
     .orderBy(asc(invoiceDeliveries.generation));
-  const receipts = new Map<string, { email: string; named: boolean; receipt: Receipt }>();
+  const receipts = new Map<
+    string,
+    {
+      email: string;
+      named: boolean;
+      receipt: Receipt;
+      document: { issuedAt: string; total: string; fullInvoice: boolean };
+    }
+  >();
   const originals = new Map<string, string>();
   const candidates = await paymentMatches(
     tx,
@@ -409,7 +419,7 @@ async function deliveryMatches(
         : [],
     ),
   );
-  for (const { delivery, code, number, taxId, orderId } of deliveries) {
+  for (const { delivery, code, number, taxId, orderId, issuedAt, total } of deliveries) {
     const { saleId, recipient } = delivery;
     if (!recipient) continue;
     const key = JSON.stringify([saleId, recipient]);
@@ -442,7 +452,12 @@ async function deliveryMatches(
             status: sentAt ? ("sent" as const) : attempt.status,
             sentAt,
           };
-    receipts.set(key, { email: recipient, named, receipt });
+    receipts.set(key, {
+      email: recipient,
+      named,
+      receipt,
+      document: { issuedAt, total: centsToDecimal(total), fullInvoice: taxId !== null },
+    });
   }
   for (const { named, email, receipt } of receipts.values()) {
     if (!named) continue;
@@ -452,13 +467,13 @@ async function deliveryMatches(
   }
   const recipients = [...receipts]
     .filter(([, row]) => !row.named)
-    .map(([key, { email, receipt }]) => {
+    .map(([key, { email, receipt, document }]) => {
       const request = originals.get(key);
       const payer = request && candidates.get(request);
       return {
         identity: { email },
         sales: [],
-        receipts: [receipt],
+        receipts: [{ ...receipt, ...document }],
         ...(payer ? { payments: [payer.payment] } : {}),
       };
     });
