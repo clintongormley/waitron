@@ -163,11 +163,12 @@ export async function startOnlinePayment(
   cfg: TradingContext,
   request: OnlinePayment,
   provider: PolledPaymentProvider,
-  redirectUrl: string,
+  publicOrigin: string,
 ) {
   const reservation = await answerWithin(reserveOnlinePayment(deps, cfg, request), SAVE_MS, null);
   if (!reservation) return null;
   const { paymentRef, created } = reservation;
+  const redirectUrl = publicOrigin && new URL("/_order/back/" + paymentRef, publicOrigin).href;
   const waiting = { state: "waiting" } as const;
 
   async function checkout() {

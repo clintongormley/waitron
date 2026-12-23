@@ -110,7 +110,7 @@ async function customerOrder() {
       venue.cfg,
       request,
       provider,
-      "https://example.org/order",
+      "https://example.org",
     );
   return { request, reserve, workingOrderId, deps, checkout };
 }
@@ -624,7 +624,6 @@ it.each([
   { name: "a slow checkout saves its id even if the phone closes", retry: false },
 ])("$name", async ({ retry }) => {
   const { checkout, workingOrderId } = await customerOrder();
-  const redirectUrl = "https://example.org/order";
   const checkoutId = randomUUID();
   const externalRef = randomUUID();
   let release!: () => void;
@@ -654,6 +653,7 @@ it.each([
     const saved = await rows();
     expect(saved).toMatchObject([{ state: "initiated", checkoutId: null }]);
     const paymentRef = saved[0]!.paymentRef;
+    const redirectUrl = "https://example.org/_order/back/" + paymentRef;
     expect(initiate.mock.calls).toEqual([
       [{ paymentRef, amount: "27", currency: "EUR", redirectUrl }],
     ]);
@@ -683,7 +683,13 @@ it.each(["start", "back"])(
   async (action) => {
     const { reserve, deps, workingOrderId, checkout } = await customerOrder();
     const prior = action === "back" ? await reserve() : undefined;
-    const provider = { provider: "sumup", initiate: vi.fn(), lookup: vi.fn(), cancel: vi.fn() };
+    const initiate = vi.fn(async () => ({
+      state: "pending" as const,
+      checkoutId: randomUUID(),
+      declined: false,
+      url: "https://checkout.sumup.com/pay/c-recovered",
+    }));
+    const provider = { provider: "sumup", initiate, lookup: async () => null, cancel: vi.fn() };
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
       const writer = inTx(venue, () => new Promise<void>((resolve) => setTimeout(resolve, 4100)));
@@ -711,6 +717,20 @@ it.each(["start", "back"])(
       expect(rows).toMatchObject([
         { state: "initiated", cancelRequestedAt: prior ? expect.any(String) : null },
       ]);
+      if (!prior) {
+        const paymentRef = rows[0]!.paymentRef;
+        expect(await checkout(provider)()).toMatchObject({ state: "pending" });
+        expect(initiate.mock.calls).toEqual([
+          [
+            {
+              paymentRef,
+              amount: "27",
+              currency: "EUR",
+              redirectUrl: "https://example.org/_order/back/" + paymentRef,
+            },
+          ],
+        ]);
+      }
     } finally {
       vi.useRealTimers();
     }
