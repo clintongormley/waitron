@@ -74,6 +74,7 @@ function paymentStatus({ state }: GuestPayment) {
   }
 }
 function delivery({ status, sentAt }: Delivery) {
+  if (status === "failed") return t("invoice_customer.not_delivered");
   return status === "sent"
     ? [t("invoice_customer.sent"), sentAt && minute(sentAt)].filter(Boolean).join(" · ")
     : t(`orders.detail.outcome_${status === "sending" ? "queued" : status}`);

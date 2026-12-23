@@ -193,8 +193,9 @@ export const galicianOrders = {
   "invoice_customer.order": "1 pedido para recoller",
   "invoice_customer.collection": "Recollida",
   "invoice_customer.payment": "1 pagamento en liña",
-  "invoice_customer.document": "1 documento por correo",
+  "invoice_customer.document": "1 documento enviado por correo",
   "invoice_customer.sent": "Enviado",
+  "invoice_customer.not_delivered": "Sen entregar",
   "invoice_customer.more": "Amosa máis",
   "invoice_customer.find": "Busca",
   "invoice_customer.col.invoice": "Factura",
@@ -203,7 +204,7 @@ export const galicianOrders = {
   "invoice_customer.col.total": "Total",
   "invoice_customer.preparing": "Preparando unha copia dos datos do cliente…",
   "invoice_customer.not_permitted":
-    "Esta conta xa non pode buscar nin descargar os datos do cliente.",
+    "Esta conta xa non pode buscar nin descargar os datos do cliente. Ao iniciar sesión como administrador, péchase primeiro a túa sesión actual.",
   "invoice_customer.more_results": "Amosa máis resultados",
   "invoice_customer.vanished": "Os datos deste cliente cambiaron desde a busca.",
   "invoice_customer.read_only":

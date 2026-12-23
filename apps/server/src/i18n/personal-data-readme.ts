@@ -766,9 +766,9 @@ export interface InvoiceCustomerReadmeWords {
 
 const catalanInvoiceCustomer: InvoiceCustomerReadmeWords = {
   details:
-    "les teves dades de contacte i els detalls de la comanda, el pagament o l’enviament del rebut que figuren en aquesta còpia.",
+    "les teves dades de contacte i els detalls de la comanda, el pagament o l’enviament del tiquet que figuren en aquesta còpia.",
   detailsOrigin:
-    "El local va registrar aquestes dades en rebre la comanda, tramitar el pagament o enviar el rebut.",
+    "El local va registrar aquestes dades en rebre la comanda, tramitar el pagament o enviar el tiquet.",
   holds:
     "les factures completes al teu nom, amb el número, la data, les dades del destinatari, el total, el PDF, l’indicador de registre fiscal i els intents d’enviament a les adreces originals.",
   use: "Es guarda perquè una factura ha d’identificar el destinatari i el local ha de conservar una còpia de cada factura que emet.",
@@ -811,9 +811,9 @@ export const INVOICE_CUSTOMER_README_WORDS: Record<OutputLanguage, InvoiceCustom
   },
   "gl-ES": {
     details:
-      "os teus datos de contacto e os detalles do pedido, do pagamento ou do envío do recibo que figuran nesta copia.",
+      "os teus datos de contacto e os detalles do pedido, do pagamento ou do envío do tícket que figuran nesta copia.",
     detailsOrigin:
-      "O local rexistrou estes datos ao recibir o pedido, tramitar o pagamento ou enviar o recibo.",
+      "O local rexistrou estes datos ao recibir o pedido, tramitar o pagamento ou enviar o tícket.",
     holds:
       "as facturas completas ao teu nome, co número, a data, os datos do destinatario, o total, o PDF, o indicador de rexistro fiscal e os intentos de envío aos enderezos orixinais.",
     use: "O local conserva estes datos porque a factura debe identificar o cliente e o local debe gardar unha copia de cada factura que emite.",
@@ -857,9 +857,9 @@ export const INVOICE_CUSTOMER_README_WORDS: Record<OutputLanguage, InvoiceCustom
   "ca-ES-valencia": {
     ...catalanInvoiceCustomer,
     details:
-      "les teues dades de contacte i els detalls de la comanda, el pagament o l’enviament del rebut que figuren en esta còpia.",
+      "les teues dades de contacte i els detalls de la comanda, el pagament o l’enviament del tiquet que figuren en esta còpia.",
     detailsOrigin:
-      "El local va registrar estes dades en rebre la comanda, tramitar el pagament o enviar el rebut.",
+      "El local va registrar estes dades en rebre la comanda, tramitar el pagament o enviar el tiquet.",
     holds:
       "les factures completes al teu nom, amb el número, la data, les dades del destinatari, el total, el PDF, l’indicador de registre fiscal i els intents d’enviament a les adreces originals.",
     pdfs: "una còpia en PDF de cada una d’estes factures, marcada com a còpia.",
