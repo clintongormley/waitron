@@ -1149,6 +1149,11 @@ de prezos, toca o prato para escoller unha variante e ver o seu prezo.
 
 ## Buscar pratos na carta {#till-menu}
 
+Se non hai carta dispoñible, o punto de venda indícache o motivo. Se o departamento
+está pechado e volve abrir hoxe, verás a que hora. Se podes entrar no panel e cambiar
+o horario, **Horario de apertura** ábreo noutra lapela. Se aínda non hai ningunha carta
+publicada e podes xestionar as cartas no panel, verás **Cartas**.
+
 Escribe o nome dun prato en **Busca na carta** para atopalo na carta da pantalla e nas demais
 cartas dispoñibles agora. Se non atopas ningún produto, cambia a busca ou bórraa para volver a onde estabas.
 

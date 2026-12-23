@@ -271,9 +271,7 @@ for (const kind of ["counter", "table"] as const) {
     expect(available).toBeNull();
     el.service = { ...shared.service, open: false };
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelector("[data-service-closed]")?.textContent).toContain(
-      "Restaurant",
-    );
+    expect(el.shadowRoot!.querySelector(".menu-reason p")?.textContent).toContain("Restaurant");
   });
 }
 

@@ -135,21 +135,14 @@ for (const locale of ["en-GB", "es-ES"] as const) {
                       { ...shared, draftStore: store },
                       theme,
                     );
-              const notice = el.shadowRoot!.querySelector<HTMLElement>("[data-service-closed]");
-              if (
-                kind === "counter" ||
-                el.shadowRoot!.querySelector(".ordering.side-by-side") === null
-              ) {
-                expect(notice).toBeNull();
-              } else {
-                expect(notice!.textContent!.trim()).toBe(
-                  locale === "en-GB"
-                    ? "Restaurant is closed: no period is running"
-                    : "Restaurant está cerrado: no hay ningún periodo en curso",
-                );
-                expect(notice!.getAttribute("role")).toBe("status");
-                expect(notice!.getBoundingClientRect().right).toBeLessThanOrEqual(width);
-              }
+              const notice = el.shadowRoot!.querySelector<HTMLElement>(".menu-reason p")!;
+              expect(notice.textContent!.trim()).toBe(
+                locale === "en-GB" ? "Restaurant: closed." : "Restaurant: cerrado.",
+              );
+              expect(notice.getAttribute("role")).toBe("status");
+              expect(el.shadowRoot!.querySelector("[data-service-closed]")).toBeNull();
+              if (el.shadowRoot!.querySelector(".ordering.side-by-side"))
+                expect(notice.getBoundingClientRect().right).toBeLessThanOrEqual(width);
               const switchers = el.shadowRoot!.querySelectorAll("till-menu-switcher");
               expect(switchers).toHaveLength(1);
               await switchers[0]!.updateComplete;
@@ -265,8 +258,8 @@ for (const locale of ["en-GB", "es-ES"] as const) {
                     el.shadowRoot!.querySelector("[data-last-orders-ended]")?.textContent?.trim(),
                   ).toBe(
                     locale === "en-GB"
-                      ? "Nothing can be ordered now"
-                      : "Ahora no se puede pedir nada",
+                      ? "Nothing can be ordered now."
+                      : "Ahora no se puede pedir nada.",
                   );
                 expect(store.lines.map((line) => line.quantity)).toEqual(["2"]);
                 await expectNoA11yViolations(host);

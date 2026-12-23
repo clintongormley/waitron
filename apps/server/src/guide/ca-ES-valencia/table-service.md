@@ -1076,6 +1076,11 @@ d’un plat, toca el plat per a triar una variant i vore’n el preu.
 
 ## Busca plats en la carta {#till-menu}
 
+Si no hi ha cap carta disponible, el punt de venda t’indica el motiu. Si el departament
+està tancat i torna a obrir hui, veuràs a quina hora. Si pots entrar al tauler i canviar
+l’horari, **Horari d’obertura** l’obre en una altra pestanya. Si encara no hi ha cap carta
+publicada i pots gestionar les cartes al tauler, veuràs **Cartes**.
+
 Escriu el nom d’un plat en **Busca en la carta** per a trobar-lo en la carta de la pantalla i en les
 altres cartes actives ara. Si cap producte coincidix, canvia la busca o esborra-la per a tornar on
 estaves.

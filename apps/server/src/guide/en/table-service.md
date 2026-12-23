@@ -1031,6 +1031,11 @@ name, tap the dish to choose a variant and see its price.
 
 ## Find dishes on the menu {#till-menu}
 
+If no menu is available, the till tells you why. When the department is closed, you see
+when it opens next if another service starts today. If you can sign in to Dashboard and
+change the hours, **Opening hours** opens them in a new tab. If no menu has been published
+yet and you can manage menus in Dashboard, you see **Menus** instead.
+
 Type a dish's name in **Search the menu** to find it in the menu on screen and in the other menus
 on now. If no products match, change your search or clear it to go back to where you were.
 

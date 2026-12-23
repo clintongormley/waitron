@@ -264,9 +264,14 @@ const counter = (el: TillApp) =>
   el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!;
 const selected = (el: TillApp) => counter(el).selectedMenuId;
 
-async function signIn(el: TillApp, personId = "p1", permissions: string[] = []): Promise<void> {
+async function signIn(
+  el: TillApp,
+  personId = "p1",
+  permissions: string[] = [],
+  dashboardEnrolled?: true,
+): Promise<void> {
   await flush(el);
-  emit(lock(el), "logged-in", { personId, displayName: "Ana", permissions });
+  emit(lock(el), "logged-in", { personId, displayName: "Ana", permissions, dashboardEnrolled });
   await flush(el);
   await startCounterBasket(el);
 }
@@ -719,7 +724,7 @@ describe("period service at the counter", () => {
     const grid = screen;
     expect(grid.shadowRoot!.querySelector("till-menu-browser")).toBeNull();
     expect(screen.shadowRoot!.querySelector("[data-last-orders-ended]")?.textContent?.trim()).toBe(
-      "Nothing can be ordered now",
+      "Nothing can be ordered now.",
     );
     expect(screen.store.lines[0]?.blocked).toBe("period_ended");
     const basket = grid.shadowRoot!.querySelector("till-basket")!;
@@ -732,6 +737,57 @@ describe("period service at the counter", () => {
     tiles[0]!.click();
     await flush(el);
     expect(screen.shadowRoot!.querySelector("till-custom-item-dialog")).not.toBeNull();
+  });
+
+  it.each([
+    [true, "venue.configure", true, "/opening-hours/view/year"],
+    [false, "menu.manage", true, "/menus"],
+    [true, "menu.manage", true, null],
+    [false, "venue.configure", true, null],
+    [true, "venue.configure", undefined, null],
+    [false, "menu.manage", undefined, null],
+  ] as const)(
+    "closed with publication %s, permission %s, enrolled %s",
+    async (published, permission, enrolled, path) => {
+      const empty = offers("zone-barra", [], "");
+      const closed = {
+        ...empty,
+        service: { ...empty.service, open: false, hasPublishedMenu: published },
+      };
+      const { el } = await mountApp({
+        listDefaultZoneOffers: vi.fn(async () => closed),
+        listZoneOffers: vi.fn(async () => closed),
+      });
+      await signIn(el, "p1", [permission], enrolled);
+      const reason = counter(el).shadowRoot!.querySelector(".menu-reason")!;
+      expect(reason.querySelector("p")?.textContent).toBe(
+        published ? "Restaurant: closed." : "No menu has been published yet.",
+      );
+      const link = reason.querySelector("wt-button")?.shadowRoot?.querySelector("a");
+      if (path) {
+        expect(link?.href).toBe(new URL(path, location.origin).href);
+        expect(link?.target).toBe("_blank");
+      } else expect(reason.querySelector("wt-button")).toBeNull();
+    },
+  );
+
+  it("updates the empty zone when the first menu is published elsewhere", async () => {
+    const empty = offers("zone-barra", [], "");
+    const read = (hasPublishedMenu: boolean) => ({
+      ...empty,
+      service: { ...empty.service, hasPublishedMenu },
+    });
+    const { el } = await mountApp({
+      listDefaultZoneOffers: vi.fn(async () => read(false)),
+      listZoneOffers: vi.fn(async () => read(false)),
+    });
+    await signIn(el);
+    const reason = () => counter(el).shadowRoot!.querySelector(".empty-read-message")?.textContent;
+    expect(reason()).toBe("No menu has been published yet.");
+    api.listZoneOffers.mockResolvedValue(read(true));
+    api.menuState.mockResolvedValue({ ...state([]), service: read(true).service });
+    await poll(el);
+    expect(reason()).toBe("No menu for this zone.");
   });
 
   it("names the newly selected counter department when it is closed", async () => {
@@ -759,7 +815,9 @@ describe("period service at the counter", () => {
     expect(menuBoxName(counter(el).shadowRoot!.querySelector("till-menu-switcher")!)).toBe(
       "No menu on",
     );
-    expect(counter(el).shadowRoot!.querySelector("[data-service-closed]")).toBeNull();
+    expect(counter(el).shadowRoot!.querySelector(".empty-read-message")?.textContent).toBe(
+      "Deli: closed.",
+    );
   });
 
   it("shows a failed offers read without claiming the department is closed", async () => {
@@ -801,10 +859,12 @@ describe("period service at the counter", () => {
   );
 
   it("shows the initial closed department and refuses additions while retaining offers", async () => {
+    await resizeTestWindow(390);
     const closed = {
       ...BAR_OFFERS,
       service: {
         open: false,
+        nextPeriod: { name: "Dinner", startsAt: "20:00", endsAt: "23:00" },
         zoneOpen: true,
         periodName: null,
         periodOccurrenceKey: null,
@@ -816,6 +876,9 @@ describe("period service at the counter", () => {
     };
     const { el } = await mountApp({ listDefaultZoneOffers: vi.fn(async () => closed) });
     await signIn(el);
+    expect(
+      counter(el).shadowRoot!.querySelector("[data-draft-pane] .empty-read-message")?.textContent,
+    ).toBe("Restaurant: closed, opens at 20:00.");
     add(el, BREAKFAST);
     await flush(el);
     const screen = counter(el);
@@ -1589,9 +1652,10 @@ describe("an open table's order", () => {
       seated: true,
     });
     await flush(el);
-    // At this width the table shows the phone's menu sheet, where the menu box says it is closed.
     expect(tableScreen(el).departmentName).toBe("Deli");
-    expect(tableScreen(el).shadowRoot!.querySelector("[data-service-closed]")).toBeNull();
+    expect(tableScreen(el).shadowRoot!.querySelector(".empty-read-message")?.textContent).toBe(
+      "Deli: closed.",
+    );
     const switcher = tableScreen(el).shadowRoot!.querySelector("till-menu-switcher")!;
     await switcher.updateComplete;
     expect(menuBoxName(switcher)).toBe("No menu on");
@@ -1782,7 +1846,7 @@ describe("an open table's order", () => {
     expect(tableScreen(el).shadowRoot!.querySelector("till-menu-browser")).toBeNull();
     expect(
       tableScreen(el).shadowRoot!.querySelector("[data-last-orders-ended]")?.textContent?.trim(),
-    ).toBe("Nothing can be ordered now");
+    ).toBe("Nothing can be ordered now.");
     browser.store.addProduct(menuOfferToTillProduct(offer(BREAKFAST), "v1"), "1");
     browser.store.setLineQuantity(0, "2");
     expect(browser.store.lines.map((line) => [line.product.productId, line.quantity])).toEqual([

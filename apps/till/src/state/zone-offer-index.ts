@@ -194,3 +194,11 @@ export class ZoneOfferIndex {
     return lines.map((line) => (this.loaded ? endedPeriodOf(line, this, lastOrders) : undefined));
   }
 }
+
+export function defaultZoneMenu(
+  zone: Pick<ZoneOffers, "menus"> & Partial<Pick<ZoneOffers, "defaultMenuId">>,
+) {
+  return zone.defaultMenuId === undefined
+    ? (zone.menus.find((menu) => menu.isDefault)?.id ?? null)
+    : zone.defaultMenuId;
+}

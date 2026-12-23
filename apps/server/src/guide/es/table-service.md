@@ -1082,6 +1082,11 @@ nombre de un plato, toca el plato para elegir una variante y ver su precio.
 
 ## Buscar platos en la carta {#till-menu}
 
+Si no hay carta disponible, el punto de venta te indica el motivo. Si el departamento
+está cerrado y abre de nuevo hoy, verás a qué hora. Si puedes entrar en el panel y cambiar
+el horario, **Horario de apertura** lo abre en otra pestaña. Si todavía no hay ninguna carta
+publicada y puedes gestionar las cartas en el panel, verás **Cartas**.
+
 Escribe el nombre de un plato en **Buscar en la carta** para encontrarlo en la carta en pantalla y
 en las demás cartas disponibles ahora. Si ningún producto coincide, cambia la búsqueda o bórrala
 para volver a donde estabas.

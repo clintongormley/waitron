@@ -92,16 +92,13 @@ for (const kind of ["counter", "table"] as const) {
         closedZoneName: null,
         keepOpen: { ...subject, running: false },
       });
-      const notice = el.shadowRoot!.querySelector("[data-service-closed]");
-      if (kind === "counter" || el.shadowRoot!.querySelector(".ordering.side-by-side") === null) {
-        // The phone's menu sheet leaves it to the menu box.
-        expect(notice).toBeNull();
-        const switcher = el.shadowRoot!.querySelector("till-menu-switcher")!;
-        await switcher.updateComplete;
-        expect(menuBoxName(switcher)).toBe("No menu on");
-      } else {
-        expect(notice!.textContent!.trim()).toBe("Restaurant is closed: no period is running");
-      }
+      expect(el.shadowRoot!.querySelector("[data-service-closed]")).toBeNull();
+      expect(el.shadowRoot!.querySelector(".menu-reason p")?.textContent).toBe(
+        "Restaurant: closed.",
+      );
+      const switcher = el.shadowRoot!.querySelector("till-menu-switcher")!;
+      await switcher.updateComplete;
+      expect(menuBoxName(switcher)).toBe("No menu on");
       expect(el.shadowRoot!.querySelector("till-keep-open")).toBeNull();
       expect(calls).toEqual([]);
     });

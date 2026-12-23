@@ -70,12 +70,15 @@ for (const locale of ["en-GB", "es-ES"] as const) {
                         theme,
                       );
                 const line = el.shadowRoot!.querySelector<HTMLElement>(
-                  state === "closed" ? "[data-service-closed]" : "[data-service-period]",
+                  state === "closed" ? ".menu-reason p" : "[data-service-period]",
                 );
                 expect(el.shadowRoot!.querySelector("till-keep-open")).toBeNull();
-                // A narrow table's menu sheet draws neither line; its menu box says it is closed.
+                if (state === "closed")
+                  expect(line?.textContent).toBe(
+                    t("menu.closed").replace("{department}", "Restaurant"),
+                  );
                 if (kind === "counter") {
-                  expect(line).toBeNull();
+                  if (state !== "closed") expect(line).toBeNull();
                   if (state === "closed") {
                     const picker = el.shadowRoot!.querySelector("till-menu-switcher")!;
                     await picker.updateComplete;
@@ -83,7 +86,7 @@ for (const locale of ["en-GB", "es-ES"] as const) {
                   }
                 } else if (width === 390) {
                   expect(el.shadowRoot!.querySelector("[data-menu-sheet]")).not.toBeNull();
-                  expect(line).toBeNull();
+                  if (state !== "closed") expect(line).toBeNull();
                   const switchers = el.shadowRoot!.querySelectorAll("till-menu-switcher");
                   expect(switchers).toHaveLength(1);
                   await switchers[0]!.updateComplete;
@@ -95,7 +98,7 @@ for (const locale of ["en-GB", "es-ES"] as const) {
                 } else {
                   const want =
                     state === "closed"
-                      ? t("menu.department_closed").replace("{department}", "Restaurant")
+                      ? t("menu.closed").replace("{department}", "Restaurant")
                       : t("service.open_until").replace("{time}", "14:00");
                   expect(line!.textContent!.trim()).toBe(want);
                   const bounds = line!.getBoundingClientRect();
