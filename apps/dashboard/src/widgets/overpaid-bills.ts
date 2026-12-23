@@ -5,7 +5,7 @@ import type { DataTableColumn } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-banner.js";
 import type { OverpaidReport } from "../api/reporting-api.js";
 import { overpaidNotice } from "../i18n/alerts.js";
-import { currentLocale, t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import { renderMetric } from "./metric-row.js";
 
 export function renderOverpaidWarning(report?: Pick<OverpaidReport, "count" | "allIssued">) {

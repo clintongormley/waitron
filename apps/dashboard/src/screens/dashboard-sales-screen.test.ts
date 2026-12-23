@@ -728,6 +728,27 @@ describe("dashboard-sales-screen", () => {
     expect(warning()).toBeNull();
   });
 
+  it("identifies an unnamed overpaid Counter bill by its order number", async () => {
+    setLocale("en-GB");
+    const rows = [
+      {
+        tableName: null,
+        billName: null,
+        billNumber: null,
+        orderNumber: 23,
+        day: close.businessDay,
+        amount: "4.00",
+      },
+    ];
+    const overpaid = { count: 1, allIssued: true, rows, total: "4.00" };
+    const api = stubApi({ getDailyClose: vi.fn().mockResolvedValue({ ...close, overpaid }) });
+    const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
+    await flush(el);
+    expect(reportRoot(el.shadowRoot!, "overpaid").querySelector("tbody")?.textContent).toContain(
+      "Counter · No. 23",
+    );
+  });
+
   it("shows overpaid bills by day and period, without explanations under the figures", async () => {
     setLocale("en-GB");
     const table = {
