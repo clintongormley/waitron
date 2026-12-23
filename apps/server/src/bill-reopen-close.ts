@@ -295,6 +295,8 @@ export async function readCorrectionDue(
   billId: string,
   showAddress: boolean,
 ): Promise<CorrectionDue | undefined> {
+  // Most bills are not reopened, and this read takes no write lock.
+  if (!(await isReopenedIn(deps.db, null, billId))) return undefined;
   try {
     return await withTransactionUndone(deps.db, async (tx) => {
       if (!(await isReopenedIn(tx, null, billId))) return undefined;
