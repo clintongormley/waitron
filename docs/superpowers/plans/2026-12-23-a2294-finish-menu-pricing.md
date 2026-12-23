@@ -53,6 +53,9 @@ Keep `cancel-sheet.ts` for signed amounts, `packages/shared/src/money-format.ts`
    in each guide. Show Lane P and the owner phone and till pictures in both themes.
 
 **Design rule change:** Each card shows what taking that dish off saves after earlier selections.
+Taking a choice back reprices the remaining choices in the order staff made them. A dish chosen
+again goes last. Check that new prices preserve the answers, reason and note. In each guide,
+use **Cancel** when nothing comes back, including when removing Soup leaves the same price.
 Before changing the till, show Lane P and then the owner the drawing in selection order.
 Keep Still charge available if a trial fails, including discounted Soup. Use the existing
 `party.unserved_dishes` refresh for a changed total. Leave printed unpaid bills to A2295.
