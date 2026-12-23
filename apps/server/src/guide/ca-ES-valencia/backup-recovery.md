@@ -297,8 +297,8 @@ Si el servidor indica que no ha pogut acabar d’arrancar, tria **Torna a provar
 o, si la pàgina ho oferix, **Descarta esta restauració** i torna a restaurar.
 
 Si la pàgina no troba el servidor després de restaurar, mostra **Tauler** i **Punt de venda**. Obri’n un. Pot ser que
-el navegador et torne a avisar sobre el certificat del servidor, perquè la restauració el canvia. Si la pàgina que
-obris no es carrega, el servidor encara no està a punt. Torna-ho a provar d’ací a uns minuts.
+el navegador et torne a avisar sobre el certificat del servidor, perquè la restauració el canvia: accepta l’avís. Si la
+pàgina continua sense carregar-se, torna-ho a provar d’ací a uns minuts.
 
 Si la còpia no té cap administrador actiu amb contrasenya, tria una altra còpia.
 
@@ -322,8 +322,8 @@ Quan comença la restauració, veuràs «S’està configurant este servidor» i
 oberta. El servidor guarda la sol·licitud i es reinicia. Si es para després de guardar-la, l’executa a l’arrancada
 següent. Si es para mentre escriu les dades de la còpia, ho torna a provar a cada arrancada posterior.
 
-Mantín oberta la configuració fins que t’indique que el servidor està a punt, mostre **Tauler** i
-**Punt de venda** o et demane que faces algun pas.
+Mantín oberta la configuració fins que t’indique que el servidor està a punt o et demane que faces algun
+pas, o fins que s’òbriga **Tauler** o **Punt de venda**.
 
 ## Després de la recuperació {#after-recovery}
 

@@ -12,7 +12,7 @@ const trustCa = {
   title: "Waitron — connecta’t a aquest servidor",
   heading: 'Connecta’t <span class="accent">de manera segura</span> a aquest servidor Waitron',
   spareLead: (link: string) =>
-    `Vols afegir un servidor de reserva? No et cal el certificat d’aquest servidor. Obre aquesta adreça (${link}) i accepta l’avís del navegador una sola vegada.`,
+    `Vols afegir un servidor de reserva? No et cal el certificat d’aquest servidor. Obre aquesta adreça (${link}) i accepta l’avís del navegador.`,
   intro: (spare: boolean) =>
     `${spare ? "En els altres casos, instal·la" : "Instal·la"} el certificat de Waitron abans d’introduir contrasenyes o dades sensibles en aquest lloc web.`,
   remove: "Elimina el certificat anterior d’aquest servidor",
@@ -96,7 +96,7 @@ export const TRUST_PAGE_WORDS = {
     title: "Waitron. Conéctate a este servidor",
     heading: 'Conéctate <span class="accent">de forma segura</span> a este servidor Waitron',
     spareLead: (link: string) =>
-      `Queres engadir un servidor de reserva? Non precisas o certificado deste servidor. Abre este enderezo (${link}) e acepta o aviso do navegador unha soa vez.`,
+      `Queres engadir un servidor de reserva? Non precisas o certificado deste servidor. Abre este enderezo (${link}) e acepta o aviso do navegador.`,
     intro: (spare: boolean) =>
       `${spare ? "Nos demais casos, instala" : "Instala"} o certificado de Waitron antes de introducir contrasinais ou datos confidenciais neste sitio web.`,
     remove: "Elimina o certificado anterior deste servidor",
@@ -128,7 +128,7 @@ export const TRUST_PAGE_WORDS = {
     title: "Waitron — connecta’t a este servidor",
     heading: 'Connecta’t <span class="accent">de manera segura</span> a este servidor Waitron',
     spareLead: (link: string) =>
-      `Vols afegir un servidor de reserva? No et cal el certificat d’este servidor. Obri esta adreça (${link}) i accepta l’avís del navegador una sola vegada.`,
+      `Vols afegir un servidor de reserva? No et cal el certificat d’este servidor. Obri esta adreça (${link}) i accepta l’avís del navegador.`,
     intro: (spare: boolean) =>
       `${spare ? "En els altres casos, instal·la" : "Instal·la"} el certificat de Waitron abans d’introduir contrasenyes o dades sensibles en este lloc web.`,
     remove: "Elimina el certificat anterior d’este servidor",
@@ -151,7 +151,7 @@ export const TRUST_PAGE_WORDS = {
     title: "Waitron — connect to this box",
     heading: 'Connect <span class="accent">securely</span> to this Waitron box',
     spareLead: (link: string) =>
-      `Adding a spare? You don't need this box's certificate: open this address (${link}) and accept your browser's warning once.`,
+      `Adding a spare? You don't need this box's certificate: open this address (${link}) and accept your browser's warning.`,
     intro: (spare: boolean) =>
       `${spare ? "Otherwise, you" : "You"} need to install the Waitron secure certificate before entering passwords and sensitive information into this website:`,
     remove: "Remove this box’s previous certificate",
@@ -180,7 +180,7 @@ export const TRUST_PAGE_WORDS = {
     title: "Waitron. Conéctate a este servidor",
     heading: 'Conéctate <span class="accent">de forma segura</span> a este servidor Waitron',
     spareLead: (link: string) =>
-      `¿Vas a añadir un servidor de reserva? No necesitas el certificado de este servidor. Abre esta dirección (${link}) y acepta el aviso del navegador una sola vez.`,
+      `¿Vas a añadir un servidor de reserva? No necesitas el certificado de este servidor. Abre esta dirección (${link}) y acepta el aviso del navegador.`,
     intro: (spare: boolean) =>
       `${spare ? "En los demás casos, instala" : "Instala"} el certificado de Waitron antes de introducir contraseñas o datos sensibles en este sitio.`,
     remove: "Elimina el certificado anterior de este servidor",

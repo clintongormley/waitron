@@ -120,7 +120,7 @@ O servidor comproba o historial e o reloxo aínda que a chave abra a copia. Se a
 
 Se, despois de premer o botón de restaurar, o servidor precisa que volvas confirmar a súa hora, a páxina onde premiches amosa a hora do servidor e a deste dispositivo. Se as dúas son correctas, escolle **Confirma a hora**. Se a do servidor está mal, escolle **Este dispositivo**. Se pechaches esa páxina, abre calquera páxina do servidor nun móbil, ordenador ou punto de venda da rede do local. **Comproba a hora** amosa os dous reloxos. Escolle **Si** se coinciden e son correctos, ou **Este dispositivo** se só ese reloxo está ben. Cando se abra **Chave mestra**, introduce a chave da copia seleccionada e escolle **Continúa**. A restauración continúa soa. Se o servidor non pode rematar de arrancar e ofrece outro intento, escolle **Volve tentar un arranque normal**. Se a páxina ofrece **Descarta esta restauración**, podes escollela e volver restaurar.
 
-Se a páxina non atopa o servidor despois de restaurar, amosa **Panel** e **Punto de venda**. Abre un dos dous. O navegador pode volver avisarte sobre o certificado do servidor, porque a restauración cámbiao. Se a páxina que abres non carga, o servidor aínda non está listo. Volve tentalo nuns minutos.
+Se a páxina non atopa o servidor despois de restaurar, amosa **Panel** e **Punto de venda**. Abre un dos dous. O navegador pode volver avisarte sobre o certificado do servidor, porque a restauración cámbiao: acepta o aviso. Se a páxina segue sen cargar, volve tentalo nuns minutos.
 
 Se a copia non ten ningunha conta activa co rol de Administrador e con contrasinal, escolle outra copia de seguridade.
 
@@ -134,7 +134,7 @@ Ata que premes o botón de restaurar, a páxina só conserva o que introduciches
 
 Cando comeza a restauración, a páxina di «Configurando este servidor» e pídeche que a manteñas aberta. O servidor garda a solicitude e reiníciase. Se se detén despois de gardar a solicitude, execútaa no seguinte arranque. Se se detén mentres está a escribir a copia no seu sitio, cada arranque posterior volve executala.
 
-Mantén aberta a configuración ata que che indique que o servidor está listo, amose **Panel** e **Punto de venda** ou che indique que tes que facer.
+Mantén aberta a configuración ata que che indique que o servidor está listo ou que tes que facer, ou ata que se abra **Panel** ou **Punto de venda**.
 
 ## Despois dunha recuperación {#after-recovery}
 

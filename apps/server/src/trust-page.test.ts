@@ -270,7 +270,7 @@ describe("a page opened while another box answers waitron.local", () => {
   const inSetup: TrustPageInput = { ...base, notSetUp: true };
   const LEAD =
     "Adding a spare? You don't need this box's certificate: open this address " +
-    '(<a href="https://192.168.1.50">https://192.168.1.50</a>) and accept your browser\'s warning once.';
+    '(<a href="https://192.168.1.50">https://192.168.1.50</a>) and accept your browser\'s warning.';
 
   it("leads with the spare's way in, above the certificate steps, and keeps those steps", () => {
     const html = renderTrustPage({ ...inSetup, ownAddress: "https://192.168.1.50" });
@@ -335,7 +335,7 @@ describe("a page opened while another box answers waitron.local", () => {
     const SENTENCE =
       "install the Waitron secure certificate before entering passwords and sensitive information into this website:";
     const led = renderTrustPage({ ...inSetup, ownAddress: "https://192.168.1.50" });
-    expect(led).toContain(`warning once.</p>\n<p>Otherwise, you need to ${SENTENCE}</p>`);
+    expect(led).toContain(`warning.</p>\n<p>Otherwise, you need to ${SENTENCE}</p>`);
     const plain = renderTrustPage(base);
     expect(plain).toContain(`<p>You need to ${SENTENCE}</p>`);
     expect(plain).not.toContain("Otherwise");

@@ -278,8 +278,8 @@ indica que no pudo terminar de arrancar, elige **Reintentar un arranque normal**
 
 Si la página no encuentra el servidor después de restaurar, muestra **Panel** y **Punto de venta**.
 Abre uno de los dos. Puede que el navegador te avise otra vez sobre el certificado del servidor,
-porque la restauración lo cambia. Si la página que abres no carga, el servidor aún no está listo:
-inténtalo de nuevo en unos minutos.
+porque la restauración lo cambia: acepta el aviso. Si la página sigue sin cargar, inténtalo de nuevo
+en unos minutos.
 
 Si la copia no tiene ningún administrador activo con contraseña, elige otra copia de seguridad.
 
@@ -300,7 +300,8 @@ mantengas abierta. El servidor guarda la solicitud y se reinicia. Si se detiene 
 solicitud, el siguiente arranque la ejecuta; si se detiene mientras escribe la copia en su sitio,
 cada arranque siguiente la vuelve a ejecutar.
 
-Deja abierta la página de configuración hasta que te diga que el servidor está listo, muestre **Panel** y **Punto de venta** o te indique qué hacer.
+Deja abierta la página de configuración hasta que te diga que el servidor está listo o te indique qué hacer,
+o hasta que se abra **Panel** o **Punto de venta**.
 
 ## Después de una recuperación {#after-recovery}
 

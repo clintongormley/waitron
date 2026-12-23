@@ -255,7 +255,7 @@ clock is right. When **Master key** opens, enter the selected backup's key and c
 
 If the page cannot find the box after the restore, it shows **Dashboard** and **Point of Sale**.
 Open one of them. Your browser may warn you about the box's certificate again, because a restore
-changes it. If the page you open does not load, the box is not ready yet: try again in a few minutes.
+changes it: accept the warning. If the page still does not load, try again in a few minutes.
 
 If the backup has no active administrator with a password, choose another backup.
 
@@ -276,7 +276,8 @@ Once the restore starts, the page says "Provisioning this box" and asks you to k
 open. The box saves the request and restarts. If it stops after saving the request, the next start
 runs it; if it stops while writing the backup into place, every later start runs it again.
 
-Keep Setup open until it tells you the box is ready, shows **Dashboard** and **Point of Sale**, or gives you a step to take.
+Keep Setup open until it tells you the box is ready or gives you a step to take, or until
+**Dashboard** or **Point of Sale** opens.
 
 ## After a recovery {#after-recovery}
 
