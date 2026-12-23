@@ -194,6 +194,7 @@ export const catalanMenuStructure = {
   "menus.status": "Estat",
   "menus.period_starts": "Carta principal",
   "menus.period_staff": "Cartes del personal",
+  "menus.period_online": "Carta en línia",
   "menus.period_unused": "Cap període la fa servir",
   "menus.period_load_error": "No s’han pogut carregar els períodes.",
   "menus.period_error": "No s’han pogut comprovar els períodes",

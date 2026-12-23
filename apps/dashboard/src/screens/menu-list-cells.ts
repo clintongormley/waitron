@@ -19,11 +19,13 @@ export interface MenuRow extends MenuSummary {
   onlineUrl: string | undefined;
 }
 
-export type PeriodUse = "starts" | "staff";
+export const PERIOD_ROLES = ["starts", "staff", "collection"] as const;
+export type PeriodUse = (typeof PERIOD_ROLES)[number];
 export type PeriodUses = Record<PeriodUse, MenuPeriodUsage[]>;
 export const PERIOD_LABELS = {
   starts: "menus.period_starts",
   staff: "menus.period_staff",
+  collection: "menus.period_online",
 } as const;
 
 export interface MenuListContext {
@@ -195,7 +197,7 @@ function periodPieces(menu: MenuRow, role: PeriodUse, context: MenuListContext) 
   const names = (uses?.[role] ?? []).map(({ label, href }) =>
     href ? html`<a part="period-link table-text-link" href=${href}>${label}</a>` : html`${label}`,
   );
-  if (!context.showsPeriods || names.length || role === "staff" || uses)
+  if (!context.showsPeriods || names.length || role !== "starts" || uses)
     return { names, words: "" };
   const words =
     context.periodUses === undefined
@@ -218,7 +220,7 @@ export function menuPhoneRow(menu: MenuRow, context: MenuListContext): TablePhon
   const details = phoneRowJoined(
     [
       time ? html`<span part="time">${time}</span>` : nothing,
-      ...(["starts", "staff"] as const).map((role) => {
+      ...PERIOD_ROLES.map((role) => {
         const { names, words } = periodPieces(menu, role, context);
         return names.length
           ? phoneRowLabelled(t(PERIOD_LABELS[role]), phoneRowJoined(names, ", "))

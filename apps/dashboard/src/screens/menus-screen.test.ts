@@ -8400,6 +8400,43 @@ describe("publishing", () => {
     },
   );
 
+  it("shows a fixed online period link only while assigned, including on phones", async () => {
+    let publish!: Parameters<MenuPeriodUsageProvider["watch"]>[0];
+    const { el } = await mountWidget<MenusScreen>("dashboard-menus-screen", {
+      api: api(),
+      menuPeriodUsage: {
+        watch(accept) {
+          publish = accept;
+          return () => {};
+        },
+      } satisfies MenuPeriodUsageProvider,
+    });
+    const period = {
+      periodId: "late",
+      label: "Late",
+      menuId: "menu-dinner",
+      staffMenuIds: [],
+      href: "/periods/period/late",
+    };
+    const headings = () => [...table(el).shadowRoot.querySelectorAll("thead th")].map(text);
+    const lunch = () => table(el).shadowRoot.querySelector('tr[data-row-key="menu-lunch"]');
+    await page.viewport(1280, 900);
+    publish([period]);
+    await expect.poll(() => text(lunch())).toContain(t("menus.period_unused"));
+    expect(headings()).not.toContain("Online menu");
+    publish([{ ...period, onlineMenuId: "menu-lunch" }]);
+    await expect.poll(headings).toContain("Online menu");
+    expect(headings().indexOf("Online menu")).toBe(headings().indexOf(t("menus.period_staff")) + 1);
+    expect(text(lunch())).not.toContain(t("menus.period_unused"));
+    expect(lunch()?.querySelector('a[href="/periods/period/late"]')?.textContent).toBe("Late");
+    await page.viewport(390, 900);
+    await expect.poll(() => phoneRowText(el, "menu-lunch")[2]).toContain("Online menu: Late");
+    await page.viewport(1280, 900);
+    await expect.poll(headings).toContain("Online menu");
+    publish([period]);
+    await expect.poll(headings).not.toContain("Online menu");
+  });
+
   it("only a successful read can show that a menu is unused", async () => {
     let publish!: (rows: readonly MenuPeriodUsage[] | null) => void;
     const { el } = await mountWidget<MenusScreen>("dashboard-menus-screen", {
