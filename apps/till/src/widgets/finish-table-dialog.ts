@@ -270,12 +270,13 @@ export class TillFinishTableDialog extends LitElement {
           Object.keys(quote.prices).filter((id) => quote.prices[id] === null),
         );
         if (order.some((id) => this.#unavailable.has(id))) {
-          this.draft = {
-            ...this.draft,
-            choices: this.draft.choices.map((choice) =>
-              this.#unavailable.has(choice.lineId) ? { ...choice, refund: false } : choice,
-            ),
-          };
+          const keepCharge = (choice: Choice) =>
+            this.#unavailable.has(choice.lineId) ? { ...choice, refund: false } : choice;
+          this.draft = { ...this.draft, choices: this.draft.choices.map(keepCharge) };
+          if (this.#baseline) {
+            this.#baseline.choices = this.#baseline.choices.map(keepCharge);
+            this.#scope?.commit(this.#baseline);
+          }
           this.#order = order.filter((id) => !this.#unavailable.has(id));
           this.quote = {
             ...quote,
@@ -718,7 +719,7 @@ export class TillFinishTableDialog extends LitElement {
       </div>
       <div slot="footer" class="finish-footer" ${ignoreEarlyPress()}>
         ${
-          this.priceFailure && !this.reasonsFailure
+          this.priceFailure && !this.reasonsFailure && !locked
             ? firstReadNotice(this.priceFailure, () => this.#reprice(false, true), true)
             : this.#priceRead.view === "waiting" && this.#reasonRead.view !== "waiting"
               ? firstReadNotice("waiting")

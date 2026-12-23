@@ -1377,6 +1377,21 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     });
   }
 
+  it("closes untouched held dishes without discarding changes", async () => {
+    const rows = ["soup", "sirloin"].map(unserved);
+    const { el } = await mountMenuFinish(rows, {
+      finishTable: vi.fn().mockRejectedValue(refusal(rows)),
+      previewFinish: async () => ({ prices: { soup: null, sirloin: "11.10" }, overpaid: "11.10" }),
+    });
+    const root = (await openFinish(el))!.shadowRoot!;
+    expect(root.querySelector("[data-confirm]")!.textContent).toContain("11.10");
+    await userEvent.click(
+      root.querySelector("wt-step-sheet")!.shadowRoot!.querySelector("wt-icon-button")!,
+    );
+    await flush(el, 8);
+    expect(finishDialog(el)).toBeNull();
+  });
+
   it("refreshes the table when menu prices are for an old revision", async () => {
     const rows = ["soup", "sirloin"].map(unserved);
     let changed = false;

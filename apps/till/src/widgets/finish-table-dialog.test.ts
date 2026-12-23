@@ -275,6 +275,9 @@ it("keeps Still charge available when the box cannot price a held menu dish", as
   await click(el, "[data-answer='cancel.paid_still_charge']");
   expect(button(el).disabled).toBe(false);
   expect(button(el).textContent!.trim()).toBe("Cancel");
+  el.busy = true;
+  await el.updateComplete;
+  expect(root(el).querySelector("[data-first-read-retry]")).toBeNull();
 });
 
 it("keeps the charge for sent Soup that cannot be priced without saying it started", async () => {

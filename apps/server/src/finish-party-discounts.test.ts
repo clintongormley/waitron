@@ -351,18 +351,7 @@ it("refuses a stale Hake quote before saving the correction and binds the price 
 });
 
 it("prices unserved menu dishes in selection order without changing the paid bill", async () => {
-  const { venue, app, partyId, tabId, rows, spec, water } = await dailyBill(0, 0, "21.00", 0, {
-    allMissing: true,
-  });
-  const soup = rows.find((row) => row.productId === spec.productIds.Soup)!.id;
-  const steak = rows.find((row) => row.productId === spec.productIds.Sirloin)!.id;
-  const expectedBillRevision = await inTx(venue, (tx) => readOrderRevision(tx, tabId));
-  const command = {
-    billId: tabId,
-    expectedPartyRevision: (await commandFor(venue, partyId)).expectedPartyRevision,
-    expectedEdits: [await inTx(venue, (tx) => readBillEditState(tx, tabId))],
-    expectedBillRevision,
-  };
+  const { venue, tabId, rows, spec, water, soup, steak, quoteAs } = await menuQuote(0, "21.00", 0);
   const later = await clockDayAfter(venue, tabId);
   using clock = vi.spyOn(venue.clock, "now");
   clock.mockImplementation(() => later.now());
@@ -379,13 +368,7 @@ it("prices unserved menu dishes in selection order without changing the paid bil
     });
   });
   const staffCookie = await sessionCookieForTest(venue.db, token);
-  const quote = async (...selected: string[]) =>
-    (
-      await send(app, staffCookie, "POST", `/api/parties/${partyId}/finish/preview`, {
-        ...command,
-        selected: selected.map((lineId) => ({ lineId, quantity: "1.000" })),
-      })
-    ).json;
+  const quote = quoteAs(staffCookie);
   expect(await quote()).toEqual({
     overpaid: "0.00",
     prices: { [soup]: "0.00", [steak]: "13.00", [water.id]: "2.00" },
@@ -404,13 +387,8 @@ it("prices unserved menu dishes in selection order without changing the paid bil
 });
 
 async function menuQuote(daily: number, paid: string, dish: string | number) {
-  const { venue, app, cookie, partyId, tabId, rows, spec, water } = await dailyBill(
-    daily,
-    0,
-    paid,
-    dish,
-    { allMissing: true },
-  );
+  const order = await dailyBill(daily, 0, paid, dish, { allMissing: true });
+  const { venue, app, cookie, partyId, tabId, rows, spec } = order;
   const soup = rows.find((row) => row.productId === spec.productIds.Soup)!.id;
   const steak = rows.find((row) => row.productId === spec.productIds.Sirloin)!.id;
   const body = {
@@ -420,11 +398,15 @@ async function menuQuote(daily: number, paid: string, dish: string | number) {
     expectedBillRevision: await inTx(venue, (tx) => readOrderRevision(tx, tabId)),
     selected: [],
   };
-  const preview = (patch: object) =>
-    send(app, cookie, "POST", `/api/parties/${partyId}/finish/preview`, { ...body, ...patch });
-  const quote = async (...ids: string[]) =>
-    (await preview({ selected: ids.map((lineId) => ({ lineId, quantity: "1.000" })) })).json;
-  return { venue, app, cookie, partyId, tabId, water, soup, steak, body, quote, preview };
+  const preview = (patch: object, session = cookie) =>
+    send(app, session, "POST", `/api/parties/${partyId}/finish/preview`, { ...body, ...patch });
+  const quoteAs =
+    (session: string) =>
+    async (...ids: string[]) => {
+      const selected = ids.map((lineId) => ({ lineId, quantity: "1.000" }));
+      return (await preview({ selected }, session)).json;
+    };
+  return { ...order, soup, steak, body, quote: quoteAs(cookie), quoteAs, preview };
 }
 
 it("leaves an unpriceable discounted Soup out of the refund without losing Sirloin", async () => {
