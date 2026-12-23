@@ -99,7 +99,7 @@ e se se deterá algún traballo pendente de facturas A4. Para volver usala, esco
 **Engade unha impresora**, logo **Engade** ao seu carón e outra vez **Engade**.
 Conserva o nome e os axustes gardados. Volve asignarlle os dispositivos e os perfís de dispositivo.
 
-Ao importar unha configuración, Waitron desactiva as impresoras de tíckets e as A4.
+Ao importar unha configuración, Waitron desactiva todas as impresoras que inclúe, tamén as de cociña.
 Escolle **Engade unha impresora** para buscalas e volver engadilas.
 
 En **Dispositivos**, preme na fila do dispositivo para editalo. Escolle **Herdar** para usar

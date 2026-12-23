@@ -189,6 +189,7 @@ devolución. Ese caso aún no se ha probado con SumUp.
 
 Tras el último pago de la cuenta, **Pagado** muestra cuánto acabas de cobrar.
 Si ves **Opciones del ticket** u **Opciones de la factura**, pulsa esa opción para elegir cómo entregar el documento antes de salir de **Pagado**.
+Si no cambias esas opciones, Waitron solicita la impresión al salir de **Pagado**.
 Si el estado de la entrega es un enlace, púlsalo para comprobarla, reintentar el envío, elegir otra impresora
 o enviar el documento por correo si está disponible.
 Para obtener una copia de un ticket impreso, ábrelo en
@@ -580,7 +581,8 @@ Elige **Imprimir** para la primera copia. Puedes reimprimirla desde la **Cola de
 
 ## Cancela un plato de una cuenta guardada del mostrador {#counter-cancel-item}
 
-Toca el plato que aún no has enviado y pulsa **Quitar**. En un plato enviado, **Cancelar** abre la
+Toca el plato que aún no has enviado y pulsa **Quitar**. Si ves una × junto al plato, pulsa la × en su lugar.
+En un plato enviado, **Cancelar** abre la
 hoja **Cancelar**, con el nombre del plato en el título. Ofrece las mismas respuestas que en una
 mesa, descritas en [Cancelar un plato enviado en una mesa](table-service.md#cancel-sent-dish). Sus
 respuestas no tienen **Atrás**: Esc o un toque fuera de la hoja la cierra y deja el plato como estaba. Tras

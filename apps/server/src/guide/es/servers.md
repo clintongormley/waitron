@@ -39,7 +39,7 @@ pueda abrir **Sistema → Servidores**.
 
 Conecta el servidor nuevo a la red del local y enciéndelo; no necesita conexión a internet. Como
 `waitron.local` lleva al servidor principal, abre la URL con la dirección IP que aparece en la pantalla
-del servidor nuevo. No hace falta instalar el certificado del
+del servidor nuevo, por ejemplo `http://192.168.1.20/setup/trust`. No hace falta instalar el certificado del
 servidor nuevo: acepta una vez el aviso del navegador, elige **Unirse o recuperar** en la primera
 pantalla y después **Añadir un nodo réplica**. Si ahí eliges **Continuar con la configuración**,
 «Configura este servidor» dice cuándo encuentra otro servidor Waitron con un restaurante en marcha en

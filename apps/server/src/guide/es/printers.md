@@ -92,7 +92,7 @@ impresora y si se interrumpirá algún trabajo pendiente de impresión de factur
 usarla, elige **Añadir impresora**, después **Añadir** junto a ella y otra vez **Añadir**.
 Conserva su nombre y ajustes guardados. Vuelve a asignar sus dispositivos y perfiles de dispositivo.
 
-Al importar una configuración, Waitron desactiva las impresoras de recibos y las A4.
+Al importar una configuración, Waitron desactiva todas las impresoras que incluye, también las de cocina.
 Elige **Añadir impresora** para buscarlas y volver a añadirlas.
 
 En **Dispositivos**, haz clic en la fila del dispositivo para editarlo. Elige **Heredar** para

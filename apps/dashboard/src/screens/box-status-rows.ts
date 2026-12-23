@@ -181,7 +181,11 @@ export function boxStatusRows(
   for (const alert of alerts) {
     // The Clock row already shows as stopped while the box waits.
     if (alert.code === "clock.unconfirmed") continue;
-    const part = partOfAlert(alert);
+    const part =
+      health.stream.state === "off" &&
+      (alert.code === "backup.disabled" || alert.code === "backup.archive_settings_unusable")
+        ? "bucket"
+        : partOfAlert(alert);
     const id =
       part === "bucket" && health.spare != null && health.stream.toSpare === true ? "spare" : part;
     const list = id === null ? undefined : alertsOn.get(id);
@@ -190,8 +194,6 @@ export function boxStatusRows(
   }
   const blocked = identityChangeBlocked(alerts);
   const bucketFailure = streamFailureMessage(health.stream);
-  const backupsDisabled =
-    health.stream.state === "off" && alerts.some((alert) => alert.code === "backup.disabled");
   const rows = parts.map((id) => {
     const notices = noticesOn.get(id)!;
     const rowAlerts = alertsOn.get(id)!;
@@ -203,7 +205,7 @@ export function boxStatusRows(
             rowAlerts.length > 0 ||
             (id === "spare" && spareNeedsAttention(health.spare!)) ||
             clockOff(id, health) ||
-            (id === "bucket" && (bucketFailure !== undefined || backupsDisabled))
+            (id === "bucket" && bucketFailure !== undefined)
           ? "attention"
           : "ok";
     return {

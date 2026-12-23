@@ -1,3 +1,4 @@
+import { SMTP_TEST } from "./i18n/smtp-test.js";
 import { fixturePasswordHash, fixturePinHash } from "./testing/known-secret-hashes.js";
 import { saveSmtpForTest } from "./testing/saved-smtp.js";
 import { seedPersons, setBuiltInRoleForTest } from "@waitron/identity/test/person-rows.js";
@@ -120,6 +121,7 @@ function mount(
   mountEmailSettingsApi(
     app,
     {
+      venueLocale: "es-ES",
       db: suite.db,
       ring,
       config: { onboardingIntent: intent, devMode },
@@ -146,7 +148,13 @@ it("reports whether Cloud can send invoices on a Live box without a mail server"
   });
   mountEmailSettingsApi(
     app,
-    { db: suite.db, ring, config, paidCloudEmail: () => routing.paidRelayAllowed(suite.db) },
+    {
+      venueLocale: "es-ES",
+      db: suite.db,
+      ring,
+      config,
+      paidCloudEmail: () => routing.paidRelayAllowed(suite.db),
+    },
     () => {},
   );
   for (const expected of [true, false]) {
@@ -175,7 +183,13 @@ describe("Cloud staff email settings", () => {
     const app = new Hono();
     mountEmailSettingsApi(
       app,
-      { db: suite.db, ring, config: { onboardingIntent, environment, devMode }, cloud },
+      {
+        venueLocale: "es-ES",
+        db: suite.db,
+        ring,
+        config: { onboardingIntent, environment, devMode },
+        cloud,
+      },
       () => {},
     );
     return app;
@@ -536,6 +550,10 @@ describe("SMTP settings test request", () => {
     });
   it("tests proposed TLS settings against real SMTP, using the session person's address without saving", async () => {
     const venue = await setupVenue();
+    await suite.db
+      .update(persons)
+      .set({ locale: "gl-ES" })
+      .where(eq(persons.email, "manager@example.test"));
     const rig = await smtpRig("accepted", true);
     const logs: unknown[] = [];
     try {
@@ -544,9 +562,9 @@ describe("SMTP settings test request", () => {
         (...args) => {
           logs.push(args);
         },
-        async (config, recipient) => {
+        async (config, recipient, options) => {
           await withTransaction(suite.db, async () => {});
-          return sendSmtpTestMessage(config, recipient, { ca: smtpTestTls.caCertPem });
+          return sendSmtpTestMessage(config, recipient, { ...options, ca: smtpTestTls.caCertPem });
         },
       );
       const response = await testRequest(app, venue.manager, {
@@ -559,6 +577,7 @@ describe("SMTP settings test request", () => {
       expect(response.status).toBe(200);
       expect(await response.json()).toEqual({ accepted: true });
       expect(rig.messages).toHaveLength(1);
+      expect(rig.messages[0]).toContain(`Subject: ${SMTP_TEST["gl-ES"].subject}`);
       expect(rig.messages[0]).toContain("To: manager@example.test");
       expect(rig.messages[0]).toContain("From: Sala <venue@example.test>");
       expect(rig.messages[0]).not.toContain("attacker@example.test");

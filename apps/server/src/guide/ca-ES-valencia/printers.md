@@ -103,7 +103,7 @@ tria **Afig una impressora**, **Afig** al costat del nom i **Afig** una altra ve
 Conserva el nom i la configuració. Torna a assignar-li els dispositius i els perfils
 de dispositiu.
 
-Quan importes una configuració, Waitron desactiva les impressores de tiquets i les A4.
+Quan importes una configuració, Waitron desactiva totes les impressores que inclou, també les de cuina.
 Tria **Afig una impressora** per a buscar-les i tornar-les a afegir.
 
 A **Dispositius**, fes clic a la fila del dispositiu per editar-lo. Tria **Hereta**

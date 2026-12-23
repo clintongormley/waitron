@@ -181,6 +181,7 @@ lists it on the refund day. That path has not yet been tested with SumUp.
 
 After the last payment on the bill, **Paid** shows how much you took.
 If you see **Receipt options** or **Invoice options**, tap it to choose how to give the guest the document before you leave **Paid**.
+If you leave those options unchanged, Waitron requests printing when you leave **Paid**.
 If the delivery status is a link, tap it to check delivery, try again, choose another printer or email the document when available.
 For a copy of a printed receipt, open it in **Find a bill or receipt** and choose **Print again**.
 If another bill still needs payment, press **Pay** with that bill’s name, or go back to the table.
@@ -557,7 +558,8 @@ Choose **Print** for the first copy. You can reprint it from the dashboard’s *
 
 ## Cancel a dish on a saved Counter bill {#counter-cancel-item}
 
-Tap an unsent dish and choose **Remove**. For a sent dish, **Cancel** opens the **Cancel**
+Tap an unsent dish and choose **Remove**. If the dish has a × beside it, tap × instead.
+For a sent dish, **Cancel** opens the **Cancel**
 sheet, headed with the dish's name. It offers the same answers as at a table, described in
 [Cancel a sent dish at a table](table-service.md#cancel-sent-dish). Its answers have no **Back**:
 Escape or a tap outside the sheet closes it and leaves the dish as it is. After a cancel, the basket refreshes
