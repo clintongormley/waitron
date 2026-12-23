@@ -157,6 +157,21 @@ describe("till-floor-screen: the signals at a table", () => {
     });
   });
 
+  it("keeps the allergy mark alongside the seating job", async () => {
+    const el = await mountFloor([
+      table({
+        signals: [
+          { kind: "sat_down", dueAt: past },
+          { kind: "allergy", dueAt: past },
+        ],
+      }),
+    ]);
+    expect(jobsOf(el, "t2")).toMatchObject({
+      words: "Sat down · 2 guests",
+      marks: [", Allergy alert"],
+    });
+  });
+
   it("shows the guest alerts together on the unplaced table", async () => {
     const placed = table({ id: "t9", label: "9", party: null, today: today() });
     const guestTable = table({

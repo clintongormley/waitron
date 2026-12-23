@@ -8,6 +8,13 @@ import type { TableStateKind } from "../state/table-precedence.js";
 
 type WaitBand = Extract<TableSignal, { kind: "long_wait" }>["band"];
 
+export function seatingText(guestCount: number | null | undefined) {
+  const label = t("signal.sat_down");
+  return guestCount == null
+    ? label
+    : `${label} · ${countText(guestCount, "seat.booking_guests_many", "seat.booking_guests_one")}`;
+}
+
 const WAIT_WORDS: Record<WaitBand, { words: StringKey; tone: FloorChipTone }> = {
   warm: { words: "floor.job_waiting", tone: "muted" },
   overdue: { words: "signal.wait_overdue", tone: "warning" },
@@ -37,11 +44,7 @@ export function signalChips(
         return [{ key: signal.kind, text, tone: "warning", icon: "floor-timer" }];
       }
       case "sat_down": {
-        const label = t("signal.sat_down");
-        const text =
-          guestCount == null
-            ? label
-            : `${label} · ${countText(guestCount, "seat.booking_guests_many", "seat.booking_guests_one")}`;
+        const text = seatingText(guestCount);
         return [{ key: signal.kind, text, tone: "primary" }];
       }
       case "allergy":
@@ -131,6 +134,10 @@ export function chipState(
     }
     case "held-unavailable":
       return "unavailable";
+    case "calling":
+    case "sat_down":
+    case "allergy":
+      return chip.key;
     case "bill-requested":
       return "bill";
     case "ready":
