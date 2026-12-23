@@ -543,8 +543,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
 - **Overpaid open bills (OVERPAID-BILLS, lane F).** Rebuild the rest on the simpler design (owner, 2
   December 2026). The server still needs to connect refunds to advance corrections and deliver both
   receipts. A card should be able to take back the whole tip up to the amount still paid on
-  that card. Give money back still needs one Cash choice (A2256). The table screens still
-  need Keep as tip after closing again.
+  that card.
   Remove the last-dish and below-advance refusals.
   Track what the other box misses when only sales return (A2235).
   [Detail](backlog/till.md#overpaid-open-bills-overpaid-bills-lane-f)
