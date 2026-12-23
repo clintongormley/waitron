@@ -245,7 +245,6 @@ export const catalanCorrections = {
   "bill_refund.overpaid_title": "Retorna {amount} pagats de més a {bill}",
   "bill_refund.table_bill": "{bill}",
   "bill_refund.choose_payment": "Retorna un altre pagament",
-  "bill_refund.card_digits": "Targeta acabada en {last4}",
   "bill_refund.close": "Tanca la devolució",
   "bill_refund.counter_order": "la comanda",
   "bill_refund.named_counter_order": "la comanda de {bill}",

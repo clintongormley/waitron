@@ -1,0 +1,253 @@
+import { css, html, nothing, type TemplateResult } from "lit";
+import {
+  formatMoney,
+  formatRecentMinute,
+  subtractDecimal,
+  decimal,
+  compareDecimal,
+} from "@waitron/shared";
+import "../components/wt-menu-row.js";
+import { billMoneyWords, fill } from "../i18n/bill-money-strings.js";
+import {
+  paymentTotal,
+  moneyPlus,
+  type BillMoneyBalance,
+  type BillMoneyPayment,
+} from "./balance.js";
+
+export const PAYMENT_METHODS = {
+  cash: "tender.cash",
+  card: "tender.card",
+  booking_advance: "bill_pay.method_booking",
+} as const;
+
+interface HistoryRefund {
+  id: string;
+  state: "pending" | "completed" | "failed";
+  by?: string;
+  method?: "cash" | "card";
+  keptTipAmount?: string;
+  appliedAmount: string;
+  tipAmount: string;
+  createdAt: string;
+  completedAt: string | null;
+}
+interface HistoryPayment extends BillMoneyPayment {
+  state: "pending" | "received" | "declined" | "failed";
+  method: keyof typeof PAYMENT_METHODS;
+  by?: string;
+  cardLast4?: string;
+  keptTip?: string;
+  createdAt: string;
+  receivedAt: string | null;
+  canChoose?: boolean;
+  readerChoice?: string;
+  refunds: readonly HistoryRefund[];
+}
+
+export function paymentHistory<P extends HistoryPayment>(
+  balance: Pick<BillMoneyBalance, "keeps"> & { payments: readonly P[] },
+  locale: string,
+  timeZone?: string,
+  host?: {
+    payment: (payment: P, number: number, row: TemplateResult) => TemplateResult;
+    refund: (payment: P, refund: HistoryRefund, row: TemplateResult) => TemplateResult;
+  },
+) {
+  const words = billMoneyWords(locale);
+  const t = (key: keyof typeof words) => words[key];
+  const money = (amount: string) => formatMoney(amount, locale);
+  const events: { at: string; row: TemplateResult }[] = [];
+  function entry(
+    at: string,
+    by: string | undefined,
+    icon: string,
+    label: string,
+    value = "",
+    note = "",
+    state?: "pending" | "failed" | "declined",
+    message?: string,
+  ) {
+    const when = formatRecentMinute(at, locale, { timeZone });
+    const description = [when, by && fill(t("find_page.history_by"), { name: by })]
+      .filter(Boolean)
+      .join(" · ");
+    return html`<wt-menu-row
+      data-history
+      .label=${label}
+      .description=${state ? html`<slot name="state"></slot>${description}` : note ? note + "\n" + description : description}
+      .value=${value}
+    >
+      <wt-icon slot="leading" name=${icon} size="lg"></wt-icon>
+      ${state ? html`<span slot="state" data-refund-state=${state}>${message ?? t(state === "pending" ? "bill_pay.refund_waiting" : "bill_pay.refund_failed_row")}</span>` : nothing}
+    </wt-menu-row>`;
+  }
+  for (const [index, payment] of balance.payments.entries()) {
+    const at = payment.receivedAt ?? payment.createdAt;
+    if (payment.state !== "received" && !host) continue;
+    const label = payment.cardLast4
+      ? fill(t("bill_refund.card_digits"), { last4: payment.cardLast4 })
+      : t(PAYMENT_METHODS[payment.method]);
+    const originalTip = subtractDecimal(decimal(payment.tip), decimal(payment.keptTip ?? "0.00"));
+    const summary = entry(
+      at,
+      payment.by,
+      payment.state === "pending"
+        ? "clock"
+        : payment.method === "booking_advance"
+          ? "calendar"
+          : payment.method,
+      payment.state === "received" ? label : label + " · " + money(paymentTotal(payment)),
+      payment.state === "received" ? money(paymentTotal(payment)) : "",
+      payment.state === "received" && compareDecimal(originalTip, decimal("0")) > 0
+        ? fill(t("find_page.includes_tip"), { amount: money(originalTip) })
+        : "",
+      payment.state === "received" || payment.canChoose || payment.readerChoice === "count-paid"
+        ? undefined
+        : payment.state,
+      payment.state === "declined" || payment.state === "failed"
+        ? t(payment.state === "declined" ? "bill_pay.state_declined" : "bill_pay.state_failed")
+        : undefined,
+    );
+    events.push({
+      at,
+      row: host ? host.payment(payment, index + 1, summary) : summary,
+    });
+  }
+  for (const keep of balance.keeps ?? []) {
+    const summary = entry(
+      keep.at,
+      keep.by,
+      "check",
+      fill(t("find_page.tip_kept"), { amount: money(keep.amount) }),
+    );
+    events.push({ at: keep.at, row: host ? html`<li>${summary}</li>` : summary });
+  }
+  for (const payment of balance.payments) {
+    for (const refund of payment.refunds ?? []) {
+      const amount = money(moneyPlus(refund.appliedAmount, refund.tipAmount));
+      const at = refund.completedAt ?? refund.createdAt;
+      const cash = (refund.method ?? payment.method) === "cash";
+      const kept =
+        refund.keptTipAmount &&
+        refund.keptTipAmount === refund.tipAmount &&
+        refund.appliedAmount === "0.00";
+      const destination = cash
+        ? t(kept ? "find_page.tip_cash" : "find_page.history_cash")
+        : payment.cardLast4
+          ? fill(t(kept ? "find_page.tip_digits" : "find_page.history_digits"), {
+              card: payment.cardLast4,
+            })
+          : t(kept ? "find_page.tip_card" : "find_page.history_card");
+      const completed = refund.state === "completed";
+      const waiting = refund.state === "pending";
+      const summary = completed
+        ? entry(at, refund.by, "undo", destination, "−" + amount)
+        : entry(
+            at,
+            refund.by,
+            waiting ? "clock" : "undo",
+            fill(
+              t(
+                cash
+                  ? "bill_pay.return_cash"
+                  : payment.cardLast4
+                    ? "bill_pay.return_digits"
+                    : "bill_pay.return_card",
+              ),
+              { amount, card: payment.cardLast4 ?? "" },
+            ),
+            "",
+            "",
+            waiting ? "pending" : "failed",
+          );
+      events.push({
+        at,
+        row: host ? host.refund(payment, refund, summary) : summary,
+      });
+    }
+  }
+  return events.sort((a, b) => Date.parse(a.at) - Date.parse(b.at)).map((event) => event.row);
+}
+
+export const billHistoryStyles = css`
+  [data-history] {
+    --wt-menu-row-label-size: var(--wt-menu-row-default-label-size);
+  }
+  [data-history]::part(label) {
+    white-space: pre-line;
+  }
+  [data-history]::part(trailing) {
+    white-space: nowrap;
+  }
+
+  [data-pay-payments] li,
+  [data-history]:not([data-pay-payments] *) {
+    border: 1px solid var(--wt-color-border);
+    border-radius: var(--wt-radius-md);
+  }
+  [data-history]:not([data-pay-payments] *) {
+    margin-block-start: var(--wt-space-2);
+  }
+  [data-pay-payments] li {
+    --history-inset: calc(
+      var(--wt-menu-row-padding-start) + var(--wt-font-size-lg) + var(--wt-menu-row-leading-gap)
+    );
+    display: block;
+    padding: 0;
+  }
+  [data-pay-payments] li:has([data-count-paid]) {
+    padding-block-end: var(--wt-space-2);
+  }
+  [data-pay-payments] li:has([data-count-paid]) > [data-check-pending] {
+    margin-inline-start: var(--wt-space-2);
+  }
+  [data-pay-payments] li > [data-count-paid] {
+    margin-inline-end: var(--wt-space-2);
+  }
+  [data-pay-payments] li:not(:has([data-count-paid])) > wt-button,
+  [data-pay-payments] .payment-text > :not([data-history]) {
+    margin-inline: var(--history-inset) var(--wt-space-3);
+    margin-block-end: var(--wt-space-2);
+  }
+  [data-refund-state] {
+    display: block;
+    color: var(--wt-color-danger);
+  }
+  [data-refund-state="pending"] {
+    color: var(--wt-color-warning);
+  }
+
+  :is(.payments, [data-tip]) dl.balance {
+    display: grid;
+    grid-template-columns: 1fr;
+    margin: 0;
+    padding: 0;
+    border: none;
+    gap: 0;
+    font-size: var(--wt-font-size-md);
+  }
+  [data-tip] .bill-order-totals > p:first-child {
+    margin-block-end: var(--wt-space-4);
+  }
+  :is(.payments, [data-tip]) .balance div {
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+    padding-block: var(--wt-space-1);
+    font-weight: var(--wt-font-weight-bold);
+  }
+  :is(.payments, [data-tip]) .balance dt {
+    font-size: inherit;
+    color: var(--wt-color-text-muted);
+  }
+  :is(.payments, [data-tip]) .balance [data-last] {
+    margin-block-start: var(--wt-space-1);
+    padding-block-start: var(--wt-space-2);
+    border-block-start: 1px solid var(--wt-color-border);
+    font-size: var(--wt-font-size-xl);
+  }
+  :is(.payments, [data-tip]) .balance [data-last] dt {
+    color: inherit;
+  }
+`;

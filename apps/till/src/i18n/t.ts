@@ -1,3 +1,4 @@
+import { fill } from "@waitron/ui/src/i18n/bill-money-strings.js";
 import { formatBoxTime } from "@waitron/ui/src/box-time-format.js";
 import {
   FALLBACK_LOCALE,
@@ -58,9 +59,7 @@ export function t(key: StringKey, l: string = locale): string {
 
 /** `text` with each `{slot}` named in `values` filled in, in one pass: a value holding a slot's
  * spelling is printed as it is, never filled in itself. A slot `values` does not name is left. */
-export function fill(text: string, values: Record<string, string>): string {
-  return text.replace(/\{(\w+)\}/g, (whole, key: string) => values[key] ?? whole);
-}
+export { fill };
 
 export function earlierCardDeclined(amount: string, difference?: string): string {
   const decline = fill(t("bill_pay.late_not_charged"), { amount });

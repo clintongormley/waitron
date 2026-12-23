@@ -371,3 +371,4 @@ export { TableRequestController } from "./components/table-request-controller.js
 export { startWithPopover } from "./popover-startup.js";
 
 export { tickGroup, tickList, tickListRows, tickListStyles } from "./tick-list.js";
+export { PAYMENT_METHODS, paymentHistory, billHistoryStyles } from "./bill-money/history.js";

@@ -3,6 +3,26 @@ export function billMoneyWords(locale: string) {
     case "es":
     case "es-ES":
       return {
+        "bill_pay.method_booking": "Pago de la reserva",
+        "bill_pay.refund_failed_row": "No se completó",
+        "bill_pay.refund_waiting": "Esperando al proveedor de pagos",
+        "bill_pay.return_card": "Devolución de {amount} a la tarjeta",
+        "bill_pay.return_cash": "Devolución de {amount} en efectivo",
+        "bill_pay.return_digits": "Devolución de {amount} a la tarjeta {card}",
+        "bill_pay.state_declined": "Rechazado",
+        "bill_pay.state_failed": "Fallido",
+        "bill_refund.card_digits": "Tarjeta acabada en {last4}",
+        "find_page.history_by": "por {name}",
+        "find_page.history_card": "Devuelto a la tarjeta",
+        "find_page.history_cash": "Devuelto en efectivo",
+        "find_page.history_digits": "Devuelto a la tarjeta {card}",
+        "find_page.includes_tip": "Incluye {amount} de propina",
+        "find_page.tip_card": "Propina devuelta a la tarjeta",
+        "find_page.tip_cash": "Propina devuelta en efectivo",
+        "find_page.tip_digits": "Propina devuelta a la tarjeta {card}",
+        "find_page.tip_kept": "{amount} de propina",
+        "tender.card": "Tarjeta",
+        "tender.cash": "Efectivo",
         "bill_pay.balance": "Esta cuenta",
         "bill_pay.outstanding": "Queda por pagar",
         "bill_pay.overpaid": "Pagado de más",
@@ -18,6 +38,26 @@ export function billMoneyWords(locale: string) {
     case "ca-ES":
     case "ca-ES-valencia":
       return {
+        "bill_pay.method_booking": "Pagament de la reserva",
+        "bill_pay.refund_failed_row": "No s’ha completat",
+        "bill_pay.refund_waiting": "Pendent de resposta del proveïdor de la targeta",
+        "bill_pay.return_card": "Devolució de {amount} a la targeta",
+        "bill_pay.return_cash": "Devolució de {amount} en efectiu",
+        "bill_pay.return_digits": "Devolució de {amount} a la targeta {card}",
+        "bill_pay.state_declined": "Rebutjat",
+        "bill_pay.state_failed": "Ha fallat",
+        "bill_refund.card_digits": "Targeta acabada en {last4}",
+        "find_page.history_by": "per {name}",
+        "find_page.history_card": "Retornat a la targeta",
+        "find_page.history_cash": "Retornat en efectiu",
+        "find_page.history_digits": "Retornat a la targeta {card}",
+        "find_page.includes_tip": "Inclou {amount} de propina",
+        "find_page.tip_card": "Propina retornada a la targeta",
+        "find_page.tip_cash": "Propina retornada en efectiu",
+        "find_page.tip_digits": "Propina retornada a la targeta {card}",
+        "find_page.tip_kept": "{amount} de propina",
+        "tender.card": "Targeta",
+        "tender.cash": "Efectiu",
         "bill_pay.balance": locale === "ca-ES-valencia" ? "Este compte" : "Aquest compte",
         "bill_pay.outstanding": "Pendent de pagar",
         "bill_pay.overpaid": "Pagat de més",
@@ -32,6 +72,26 @@ export function billMoneyWords(locale: string) {
       };
     case "gl-ES":
       return {
+        "bill_pay.method_booking": "Pagamento da reserva",
+        "bill_pay.refund_failed_row": "Non se completou",
+        "bill_pay.refund_waiting": "Á espera do provedor de tarxetas",
+        "bill_pay.return_card": "Devolución de {amount} á tarxeta",
+        "bill_pay.return_cash": "Devolución de {amount} en efectivo",
+        "bill_pay.return_digits": "Devolución de {amount} á tarxeta {card}",
+        "bill_pay.state_declined": "Rexeitado",
+        "bill_pay.state_failed": "Fallou",
+        "bill_refund.card_digits": "Tarxeta rematada en {last4}",
+        "find_page.history_by": "por {name}",
+        "find_page.history_card": "Devolto á tarxeta",
+        "find_page.history_cash": "Devolto en efectivo",
+        "find_page.history_digits": "Devolto á tarxeta {card}",
+        "find_page.includes_tip": "Inclúe {amount} de propina",
+        "find_page.tip_card": "Propina devolta á tarxeta",
+        "find_page.tip_cash": "Propina devolta en efectivo",
+        "find_page.tip_digits": "Propina devolta á tarxeta {card}",
+        "find_page.tip_kept": "{amount} de propina",
+        "tender.card": "Tarxeta",
+        "tender.cash": "Efectivo",
         "bill_pay.balance": "Esta conta",
         "bill_pay.outstanding": "Por pagar",
         "bill_pay.overpaid": "Pago de máis",
@@ -46,6 +106,26 @@ export function billMoneyWords(locale: string) {
       };
     default:
       return {
+        "bill_pay.method_booking": "Booking payment",
+        "bill_pay.refund_failed_row": "Did not go through",
+        "bill_pay.refund_waiting": "Waiting for the card provider",
+        "bill_pay.return_card": "Refund of {amount} to the card",
+        "bill_pay.return_cash": "Refund of {amount} in cash",
+        "bill_pay.return_digits": "Refund of {amount} to card {card}",
+        "bill_pay.state_declined": "Declined",
+        "bill_pay.state_failed": "Failed",
+        "bill_refund.card_digits": "Card ending {last4}",
+        "find_page.history_by": "by {name}",
+        "find_page.history_card": "Refunded to the card",
+        "find_page.history_cash": "Refunded in cash",
+        "find_page.history_digits": "Refunded to card {card}",
+        "find_page.includes_tip": "Includes {amount} tip",
+        "find_page.tip_card": "Tip refunded to the card",
+        "find_page.tip_cash": "Tip refunded in cash",
+        "find_page.tip_digits": "Tip refunded to card {card}",
+        "find_page.tip_kept": "{amount} kept as tip",
+        "tender.card": "Card",
+        "tender.cash": "Cash",
         "bill_pay.balance": "This bill",
         "bill_pay.outstanding": "Still to pay",
         "bill_pay.overpaid": locale === "eu-ES" ? "Gehiegi ordainduta" : "Overpaid",
@@ -59,4 +139,8 @@ export function billMoneyWords(locale: string) {
         "give_back.method_limit": "up to {amount}",
       };
   }
+}
+
+export function fill(text: string, values: Record<string, string>): string {
+  return text.replace(/\{(\w+)\}/g, (whole, key: string) => values[key] ?? whole);
 }

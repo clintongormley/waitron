@@ -5,16 +5,10 @@ import "@waitron/ui/src/components/wt-menu-row.js";
 import { formMessage } from "@waitron/ui";
 import { captureText } from "./page-toasts.js";
 import { html, nothing, type TemplateResult } from "lit";
-import {
-  compareDecimal,
-  decimal,
-  formatAbsoluteDate,
-  formatMoney,
-  formatRecentMinute,
-  subtractDecimal,
-} from "@waitron/shared";
+import { compareDecimal, decimal, formatAbsoluteDate, formatMoney } from "@waitron/shared";
 import { clockTime, currentLocale, fill, t, vatSplitText } from "../i18n/t.js";
-import type { StringKey } from "../i18n/strings.js";
+import { PAYMENT_METHODS, paymentHistory as drawHistory } from "@waitron/ui";
+export { PAYMENT_METHODS };
 import type { AdvanceTicket, BillBalance, BillPaymentView } from "../api/payments-api.js";
 import {
   PAYMENT_STATES,
@@ -47,12 +41,6 @@ export interface PaymentsListHost {
 }
 
 const money = (amount: string): string => formatMoney(amount, currentLocale());
-export const PAYMENT_METHODS: Record<BillPaymentView["method"], StringKey> = {
-  cash: "tender.cash",
-  card: "tender.card",
-  booking_advance: "bill_pay.method_booking",
-};
-
 /** The sheet when it shows only the bill's payments: them, and Close under any refusal. */
 export function paymentsOnlyView(
   payments: TemplateResult | typeof nothing,
@@ -428,130 +416,30 @@ export function paymentHistory(
   host?: PaymentsListHost,
   choosingRefund = false,
 ) {
-  const events: { at: string; row: TemplateResult }[] = [];
-  function entry(
-    at: string,
-    by: string | undefined,
-    icon: string,
-    label: string,
-    value = "",
-    note = "",
-    state?: "pending" | "failed" | "declined",
-    message?: string,
-  ) {
-    const when = formatRecentMinute(at, currentLocale(), { timeZone });
-    const description = [when, by && fill(t("find_page.history_by"), { name: by })]
-      .filter(Boolean)
-      .join(" · ");
-    return html`<wt-menu-row
-      data-history
-      .label=${label}
-      .description=${state ? html`<slot name="state"></slot>${description}` : note ? note + "\n" + description : description}
-      .value=${value}
-    >
-      <wt-icon slot="leading" name=${icon} size="lg"></wt-icon>
-      ${state ? html`<span slot="state" data-refund-state=${state}>${message ?? t(state === "pending" ? "bill_pay.refund_waiting" : "bill_pay.refund_failed_row")}</span>` : nothing}
-    </wt-menu-row>`;
-  }
-  for (const [index, payment] of balance.payments.entries()) {
-    const at = payment.receivedAt ?? payment.createdAt;
-    if (payment.state !== "received" && !host) continue;
-    const label = payment.cardLast4
-      ? fill(t("bill_refund.card_digits"), { last4: payment.cardLast4 })
-      : t(PAYMENT_METHODS[payment.method]);
-    const originalTip = subtractDecimal(decimal(payment.tip), decimal(payment.keptTip ?? "0.00"));
-    const summary = entry(
-      at,
-      payment.by,
-      payment.state === "pending"
-        ? "clock"
-        : payment.method === "booking_advance"
-          ? "calendar"
-          : payment.method,
-      payment.state === "received" ? label : label + " · " + money(paymentTotal(payment)),
-      payment.state === "received" ? money(paymentTotal(payment)) : "",
-      payment.state === "received" && compareDecimal(originalTip, decimal("0")) > 0
-        ? fill(t("find_page.includes_tip"), { amount: money(originalTip) })
-        : "",
-      payment.state === "received" || payment.canChoose || payment.readerChoice === "count-paid"
-        ? undefined
-        : payment.state,
-      payment.state === "declined" || payment.state === "failed"
-        ? t(PAYMENT_STATES[payment.state])
-        : undefined,
-    );
-    events.push({
-      at,
-      row: host
-        ? paymentRow(
-            payment.submissionId === host.checkedElsewhere
-              ? { ...host, checkPending: undefined }
-              : host,
-            payment,
-            index + 1,
-            balance.status,
-            choosingRefund,
-            undefined,
-            undefined,
-            summary,
-          )
-        : summary,
-    });
-  }
-  for (const keep of balance.keeps ?? []) {
-    const summary = entry(
-      keep.at,
-      keep.by,
-      "check",
-      fill(t("find_page.tip_kept"), { amount: money(keep.amount) }),
-    );
-    events.push({ at: keep.at, row: host ? html`<li>${summary}</li>` : summary });
-  }
-  for (const payment of balance.payments) {
-    for (const refund of payment.refunds ?? []) {
-      const amount = money(moneyPlus(refund.appliedAmount, refund.tipAmount));
-      const at = refund.completedAt ?? refund.createdAt;
-      const cash = (refund.method ?? payment.method) === "cash";
-      const kept =
-        refund.keptTipAmount &&
-        refund.keptTipAmount === refund.tipAmount &&
-        refund.appliedAmount === "0.00";
-      const destination = cash
-        ? t(kept ? "find_page.tip_cash" : "find_page.history_cash")
-        : payment.cardLast4
-          ? fill(t(kept ? "find_page.tip_digits" : "find_page.history_digits"), {
-              card: payment.cardLast4,
-            })
-          : t(kept ? "find_page.tip_card" : "find_page.history_card");
-      const completed = refund.state === "completed";
-      const waiting = refund.state === "pending";
-      const summary = completed
-        ? entry(at, refund.by, "undo", destination, "−" + amount)
-        : entry(
-            at,
-            refund.by,
-            waiting ? "clock" : "undo",
-            fill(
-              t(
-                cash
-                  ? "bill_pay.return_cash"
-                  : payment.cardLast4
-                    ? "bill_pay.return_digits"
-                    : "bill_pay.return_card",
-              ),
-              { amount, card: payment.cardLast4 ?? "" },
+  return drawHistory(
+    balance,
+    currentLocale(),
+    timeZone,
+    host
+      ? {
+          payment: (payment, number, summary) =>
+            paymentRow(
+              payment.submissionId === host.checkedElsewhere
+                ? { ...host, checkPending: undefined }
+                : host,
+              payment,
+              number,
+              balance.status,
+              choosingRefund,
+              undefined,
+              undefined,
+              summary,
             ),
-            "",
-            "",
-            waiting ? "pending" : "failed",
-          );
-      events.push({
-        at,
-        row: host
-          ? html`<li data-payment-refunded=${payment.id}>
+          refund: (payment, refund, summary) =>
+            html`<li data-payment-refunded=${payment.id}>
               ${summary}
               ${
-                completed
+                refund.state === "completed"
                   ? html`<wt-button
                       variant="secondary"
                       size="md"
@@ -562,10 +450,8 @@ export function paymentHistory(
                     >`
                   : nothing
               }
-            </li>`
-          : summary,
-      });
-    }
-  }
-  return events.sort((a, b) => Date.parse(a.at) - Date.parse(b.at)).map((event) => event.row);
+            </li>`,
+        }
+      : undefined,
+  );
 }

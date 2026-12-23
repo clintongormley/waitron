@@ -775,8 +775,9 @@ notice about a reader taking less than requested is centred above the amount que
 the **Pay** review and Back actions in the caller. Use `partPaidScreen()` for the **Paid** screen
 that follows a part payment. It gives the Back label room to fit, with wrapping on narrow panels.
 
-Pass the bill balance and venue time zone to [`paymentHistory()`](../../apps/till/src/widgets/bill-payments-list.ts)
-for a read-only list. The amount column shows money received and subtracts completed refunds.
+Use [`paymentHistory(balance, locale, timeZone)`](../../packages/ui/src/bill-money/history.ts)
+for a read-only list in the venue’s time zone. Apply `billHistoryStyles` to the containing view.
+The amount column shows money received and subtracts completed refunds.
 Keeping a tip moves money already received, so its amount appears only in the label.
 Use [`billPayBalance(balance, locale)`](../../packages/ui/src/bill-money/balance.ts) for the totals in Find a bill, View payments and the closed receipt.
 On the table, use `paidOnBill(balance)`, `tipRow(balance, locale)` and `alreadyRefundedRow(balance, locale)` for the same figures.

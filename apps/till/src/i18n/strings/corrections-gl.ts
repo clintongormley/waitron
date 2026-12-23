@@ -18,7 +18,6 @@ export const galicianCorrections = {
   "bill_refund.approval_next":
     "Se non podes facer devolucións, unha persoa responsable autorízala no seguinte paso co seu PIN.",
   "bill_refund.approvers_failed": "Non se puido cargar a lista de persoas que o poden autorizar.",
-  "bill_refund.card_digits": "Tarxeta rematada en {last4}",
   "bill_refund.choose_payment": "Devolve outro pagamento",
   "bill_refund.close": "Pecha a devolución",
   "bill_refund.continue": "Devolve {amount}",
