@@ -369,30 +369,9 @@ export function createCustomerMenuApp(
         } else if (type?.split(";")[0]?.trim().toLowerCase() !== "application/json") {
           return invalid("Content-Type");
         }
-        const reader = c.req.raw.body?.getReader();
-        if (!reader) return invalid("body");
-        const chunks: Uint8Array[] = [];
-        let size = 0;
-        cancelRead = () => {
-          void reader.cancel().catch(() => {});
-        };
-        for (;;) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          size += value.length;
-          if (size > 65536) {
-            cancelRead();
-            return c.json({ error: { code: "request.too_large", params: {} } }, 413);
-          }
-          chunks.push(value);
-        }
-        cancelRead = undefined;
-        let body: unknown;
-        try {
-          body = JSON.parse(Buffer.concat(chunks).toString());
-        } catch {
-          return invalid("body");
-        }
+        const resultBody = await readOrderBody(65536);
+        if (resultBody instanceof Response) return resultBody;
+        const { body } = resultBody;
         if (!check) {
           const code = (body as { tableCode?: unknown } | null)?.tableCode;
           if (typeof code !== "string" || !TABLE_CODE.test(code)) return invalid("tableCode");
@@ -556,7 +535,6 @@ export function createCustomerMenuApp(
       return reply(html, "text/html; charset=UTF-8", SHORT_CACHE);
     };
 
-    let cancelRead: (() => void) | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const work = send()
       .catch((error) => {
@@ -573,7 +551,6 @@ export function createCustomerMenuApp(
         new Promise<Response>((resolve) => {
           timer = setTimeout(() => {
             expired = true;
-            cancelRead?.();
             void reader?.cancel().catch(() => {});
             resolve(unavailable());
           }, REQUEST_MS);

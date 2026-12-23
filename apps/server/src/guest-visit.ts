@@ -103,13 +103,16 @@ export async function resolveVisit(
 ) {
   const visit = await verifyVisit(tx, ring, pass, now);
   if ("error" in visit) return visit;
+  const invalid = { status: 400, error: "request.invalid", field: "billId" } as const;
+  const ended = { status: 410, error: "visit.ended" } as const;
   let first = visit.partyId;
   if (!first) {
     const next = visit.joinCount + 1;
     const table = tx.get<{ count: number }>(
       sql`select join_count as count from dining_tables where id = ${visit.tableId}`,
     );
-    if (table?.count !== visit.joinCount) {
+    if (table?.count === visit.joinCount)
+      return billId === undefined ? { ...visit, bills: [], movedAlone: false } : invalid;
     first =
       tx.get<{ partyId: string }>(sql`
       select party_id as partyId from party_tables
@@ -119,13 +122,14 @@ export async function resolveVisit(
       where p.merged_into_party_id is not null and j.value ->> '$.tableId' = ${visit.tableId}
         and j.value ->> '$.joinNumber' = ${next}
       limit 1`)?.partyId ?? null;
-    if (!first) return { status: 410, error: "visit.ended" } as const;
-    }
+    if (!first) return ended;
   }
-  const invalid = { status: 400, error: "request.invalid", field: "billId" } as const;
-  if (!first) return billId === undefined ? { ...visit, bills: [], movedAlone: false } : invalid;
-  const partyId = await survivingParty(tx, first);
-  const ended = { status: 410, error: "visit.ended" } as const;
+  const [party] = await tx
+    .select({ merged: parties.mergedIntoPartyId })
+    .from(parties)
+    .where(eq(parties.id, first));
+  if (!party) return ended;
+  const partyId = party.merged ? await survivingParty(tx, party.merged) : first;
   if (billId !== undefined) {
     // Check the requested id before following its successor. An unrelated bill may
     // have merged into the same bill as the phone's own.

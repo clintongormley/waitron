@@ -1362,6 +1362,43 @@ it.each(["fixed", "chunked"])(
   10000,
 );
 
+it("admits another scan when origin checks finish after the deadline and bodies stall", async () => {
+  const { view } = await fixture();
+  const origin = "https://guest.example";
+  const visit = async () => ({ pass: "private", endsAt: "2026-12-24T00:00:00Z", table: {} });
+  let release!: () => void;
+  const waiting = new Promise<void>((resolve) => (release = resolve));
+  const app = createCustomerMenuApp(
+    await guestBuild(),
+    { ...view, ordering: { zoneId: "garden", read: async () => ({}), visit } },
+    async () => true,
+    () => {},
+    undefined,
+    async () => {
+      await waiting;
+      return origin;
+    },
+  );
+  const scan = (body: BodyInit) =>
+    app.request("/_order/api/visits", {
+      method: "POST",
+      headers: { Origin: origin, "Content-Type": "application/json" },
+      body,
+      duplex: "half",
+    } as RequestInit);
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    const stalled = Array.from({ length: 8 }, () => scan(new ReadableStream()));
+    await vi.advanceTimersByTimeAsync(4001);
+    for (const response of await Promise.all(stalled)) expect(response.status).toBe(503);
+    release();
+    await vi.advanceTimersByTimeAsync(0);
+    expect((await scan(JSON.stringify({ tableCode: "a".repeat(43) }))).status).toBe(200);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it("admits a table code exchange only as bounded JSON from the public origin", async () => {
   const { view } = await fixture();
   const origin = "https://guest.example";
