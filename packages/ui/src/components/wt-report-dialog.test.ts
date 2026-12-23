@@ -1,3 +1,4 @@
+import { localReportCopy } from "../problem-report-test-helpers.js";
 import { afterEach, expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { cleanup, mount, formMessageOf } from "../test-helpers.js";
@@ -140,8 +141,8 @@ test("paints its read-only preview from tokens", async () => {
 
 const cloudCopy: ReportDialogCopy = {
   ...copy,
+  local: localReportCopy,
   cloud: {
-    scope: "Send this box's report to Waitron Cloud.",
     descriptionReview: "Waitron reviews your description first.",
     descriptionDirect: "Your description goes straight to Waitron.",
     waiting: "Your description is waiting.",
@@ -167,6 +168,7 @@ function fakeCloud() {
   const previews: ReturnType<typeof deferred<Preview>>[] = [];
   const sends: ReturnType<typeof deferred<Sent>>[] = [];
   const cloud = {
+    saveProblemReport: async () => {},
     previewProblemReport: vi.fn<ReportDialogCloud["previewProblemReport"]>(() => {
       previews.push(deferred<Preview>());
       return previews.at(-1)!.promise;
@@ -184,7 +186,12 @@ const attachment = { available: true, id: "report-7", attachment: "box log: 3 li
 async function cloudDialog(dialogCopy = cloudCopy) {
   const fake = fakeCloud();
   const el = (await mount("<wt-report-dialog></wt-report-dialog>")) as ReportDialog;
-  Object.assign(el, { copy: dialogCopy, cloud: fake.cloud, preview: "```json\n{}\n```" });
+  Object.assign(el, {
+    reportId: "file",
+    copy: dialogCopy,
+    cloud: fake.cloud,
+    preview: "```json\n{}\n```",
+  });
   await settle(el);
   expect(fake.cloud.previewProblemReport).not.toHaveBeenCalled();
   el.open = true;
@@ -197,6 +204,10 @@ async function cloudReady(preview: Preview = attachment) {
   await opened.previews[0]!.promise;
   await settle(opened.el);
   return opened;
+}
+async function saveLocal(el: ReportDialog) {
+  el.shadowRoot!.querySelector<WtButton>("[data-save]")!.click();
+  await expect.poll(() => el.shadowRoot!.querySelector("wt-modal")?.heading).toBe("Report saved");
 }
 const sendButton = (el: ReportDialog) => el.shadowRoot!.querySelector<WtButton>("[data-send]");
 /** The status's text without the template's line breaks and indentation; a space the dialog wrote at the end or between words stays. */
@@ -264,20 +275,29 @@ test("keeps its own button clicks and the modal's close inside, and re-emits no 
   expect(clicks).toEqual([]);
 });
 
+test("never offers a direct send when local saving is absent", async () => {
+  const { el, previews } = await cloudDialog({ ...copy, cloud: words });
+  previews[0]!.resolve(attachment);
+  await previews[0]!.promise;
+  await settle(el);
+  expect(sendButton(el)).toBeNull();
+  expect(el.shadowRoot!.textContent).toContain(copy.scope);
+});
+
 test("loads the Cloud preview once on opening and shows the Cloud copy around it", async () => {
   const { el, cloud } = await cloudReady();
   expect(cloud.previewProblemReport).toHaveBeenCalledTimes(1);
   const text = el.shadowRoot!.textContent!;
-  expect(text).toContain(words.scope);
+  expect(text).toContain(cloudCopy.local!.scope);
   expect(text).not.toContain(copy.scope);
   expect(text).toContain(words.descriptionReview);
   expect(text).not.toContain(words.descriptionDirect);
   const paragraphs = [...el.shadowRoot!.querySelectorAll("p")].map((p) => p.textContent);
   expect(paragraphs).toEqual([
-    words.scope,
-    words.preview,
+    "Save on the box. Managers can read it.",
     copy.warning,
     words.descriptionReview,
+    words.preview,
     copy.preview,
   ]);
   const block = el.shadowRoot!.querySelector<WtTextPreview>("wt-text-preview[data-cloud-preview]")!;
@@ -285,9 +305,11 @@ test("loads the Cloud preview once on opening and shows the Cloud copy around it
   const pre = block.shadowRoot!.querySelector("pre")!;
   expect(pre.getAttribute("aria-label")).toBe(words.preview);
   expect(pre.textContent!.trim()).toBe("box log: 3 lines");
+  expect(sendButton(el)).toBeNull();
+  await saveLocal(el);
   expect(sendButton(el)!.textContent!.trim()).toBe(words.send);
   expect(sendButton(el)!.disabled).toBe(false);
-  expect(sendButton(el)!.getAttribute("variant")).toBe("primary");
+  expect(sendButton(el)!.getAttribute("variant")).toBe("secondary");
   expect(statusText(el)).toBe("");
   expect(download(el)!.slot).toBe("secondary");
   expect(download(el)!.getAttribute("variant")).toBe("secondary");
@@ -300,7 +322,7 @@ test("tells an administrator their description goes straight to Waitron", async 
   expect(el.shadowRoot!.textContent).not.toContain(words.descriptionReview);
 });
 
-test("keeps the plain dialog when the Cloud preview is unavailable, fails, or the copy has no Cloud words", async () => {
+test("hides Cloud when its preview is unavailable, fails, or the copy has no Cloud words", async () => {
   for (const settleWith of [
     (p: ReturnType<typeof deferred<Preview>>) => p.resolve({ available: false }),
     (p: ReturnType<typeof deferred<Preview>>) => p.reject(new Error("offline")),
@@ -309,11 +331,11 @@ test("keeps the plain dialog when the Cloud preview is unavailable, fails, or th
     settleWith(previews[0]!);
     await previews[0]!.promise.catch(() => undefined);
     await settle(el);
-    expect(el.shadowRoot!.textContent).toContain(copy.scope);
+    expect(el.shadowRoot!.textContent).toContain(cloudCopy.local!.scope);
     expect(el.shadowRoot!.querySelector("[data-cloud-preview]")).toBeNull();
     expect(sendButton(el)).toBeNull();
-    expect(download(el)!.slot).toBe("");
-    expect(download(el)!.getAttribute("variant")).toBe("primary");
+    expect(download(el)!.slot).toBe("secondary");
+    expect(download(el)!.getAttribute("variant")).toBe("secondary");
     cleanup();
   }
   const { el, previews } = await cloudDialog(copy);
@@ -336,7 +358,7 @@ test("ignores a preview that arrives after the dialog closed or its Cloud change
   previews[0]!.resolve(attachment);
   await previews[0]!.promise;
   await settle(el);
-  expect(el.shadowRoot!.textContent).toContain(copy.scope);
+  expect(el.shadowRoot!.querySelector("[data-cloud-preview]")).toBeNull();
   const second = cloud.previewProblemReport.mock.calls[1]![0];
   const other = fakeCloud();
   el.cloud = other.cloud;
@@ -357,6 +379,7 @@ test("sends without a description when it is blank, and the untrimmed text other
   const signal = cloud.previewProblemReport.mock.calls[0]![0];
   el.description = "   ";
   await settle(el);
+  await saveLocal(el);
   const outside: Event[] = [];
   el.addEventListener("click", (e) => outside.push(e));
   await userEvent.click(sendButton(el)!);
@@ -364,7 +387,7 @@ test("sends without a description when it is blank, and the untrimmed text other
   expect(cloud.sendProblemReport.mock.calls).toEqual([["report-7", signal]]);
   await settle(el);
   expect(sendButton(el)!.disabled).toBe(true);
-  expect(sendButton(el)!.getAttribute("variant")).toBe("primary");
+  expect(sendButton(el)!.getAttribute("variant")).toBe("secondary");
   sendButton(el)!.click();
   expect(cloud.sendProblemReport).toHaveBeenCalledTimes(1);
   sends[0]!.reject(new Error("down"));
@@ -412,12 +435,12 @@ test("reports each delivery, and saves a sent description only when Cloud took i
     const { el, sends } = await cloudReady();
     el.description = each.description;
     await settle(el);
+    await saveLocal(el);
     const saved: CustomEvent[] = [];
     el.addEventListener("wt-description-saved", (e) => saved.push(e as CustomEvent));
     await sendAnswered(el, sends, (p) => p.resolve(each.answer as Sent));
     expect(statusText(el)).toBe(each.status);
-    expect(sendButton(el)!.disabled).toBe(true);
-    expect(sendButton(el)!.getAttribute("variant")).toBe("secondary");
+    expect(sendButton(el)).toBeNull();
     expect(await messageText(el)).toBeFalsy();
     expect(
       saved.map((e) => ({ detail: e.detail, bubbles: e.bubbles, composed: e.composed })),
@@ -432,6 +455,7 @@ test("treats an unexpected delivery as refused, saves nothing and lets Send try 
   const { el, sends } = await cloudReady();
   el.description = "Printer jam";
   await settle(el);
+  await saveLocal(el);
   await sendAnswered(el, sends, (p) => p.reject({ code: "cloud.busy" }));
   expect(await messageText(el)).toBe(words.descriptionRefused);
   const saved: Event[] = [];
@@ -443,7 +467,7 @@ test("treats an unexpected delivery as refused, saves nothing and lets Send try 
   expect(statusText(el)).toBe("");
   expect(saved).toEqual([]);
   expect(sendButton(el)!.disabled).toBe(false);
-  expect(sendButton(el)!.getAttribute("variant")).toBe("primary");
+  expect(sendButton(el)!.getAttribute("variant")).toBe("secondary");
 });
 
 test("says Cloud is busy only for a busy refusal of a written description", async () => {
@@ -463,6 +487,7 @@ test("says Cloud is busy only for a busy refusal of a written description", asyn
     const { el, sends } = await cloudReady();
     el.description = each.description;
     await settle(el);
+    await saveLocal(el);
     await sendAnswered(el, sends, (p) => p.reject(each.error));
     expect(await messageText(el), JSON.stringify(each)).toBe(each.message);
     expect(sendButton(el)!.disabled).toBe(false);
@@ -484,23 +509,6 @@ test("only the Cloud attachment remains until the report preview has text again"
   expect(reportPreview(el).textContent).toBe("Report");
 });
 
-test("a description error disables Send and marks only the field, preserving a send refusal", async () => {
-  const { el, sends } = await cloudReady();
-  el.validationError = descriptionError;
-  await settle(el);
-  expect(sendButton(el)!.disabled).toBe(true);
-  expect(sendButton(el)!.getAttribute("variant")).toBe("secondary");
-  expect(el.shadowRoot!.querySelector<WtTextarea>("wt-textarea")!.error).toBe(descriptionError);
-  expect(await messageText(el)).toBeUndefined();
-  el.validationError = "";
-  await settle(el);
-  await sendAnswered(el, sends, (p) => p.reject(new Error("down")));
-  el.validationError = descriptionError;
-  await settle(el);
-  expect(await messageText(el)).toBe(words.refused);
-  expect(el.shadowRoot!.querySelector<WtTextarea>("wt-textarea")!.error).toBe(descriptionError);
-});
-
 test("forgets a send whose dialog closed before Cloud answered", async () => {
   for (const answer of [
     (p: ReturnType<typeof deferred<Sent>>) =>
@@ -510,6 +518,7 @@ test("forgets a send whose dialog closed before Cloud answered", async () => {
     const { el, cloud, previews, sends } = await cloudReady();
     el.description = "Printer jam";
     await settle(el);
+    await saveLocal(el);
     const saved: Event[] = [];
     el.addEventListener("wt-description-saved", (e) => saved.push(e));
     sendButton(el)!.click();
@@ -524,9 +533,10 @@ test("forgets a send whose dialog closed before Cloud answered", async () => {
     answer(sends[0]!);
     await sends[0]!.promise.catch(() => undefined);
     await settle(el);
-    expect(statusText(el)).toBe("");
+    expect(el.shadowRoot!.querySelector('[role="status"]')).toBeNull();
     expect(await messageText(el)).toBeFalsy();
-    expect(sendButton(el)!.disabled).toBe(false);
+    expect(sendButton(el)).toBeNull();
+    expect(el.shadowRoot!.querySelector<WtButton>("[data-save]")!.disabled).toBe(false);
     expect(saved).toEqual([]);
     cleanup();
   }
@@ -534,6 +544,7 @@ test("forgets a send whose dialog closed before Cloud answered", async () => {
 
 test("clears a delivery when reopened, and sends nothing once taken off the page", async () => {
   const { el, cloud, previews, sends } = await cloudReady();
+  await saveLocal(el);
   await sendAnswered(el, sends, (p) => p.resolve({ delivery: "sent" }));
   expect(statusText(el)).toBe(words.sent);
   el.open = false;
@@ -543,6 +554,7 @@ test("clears a delivery when reopened, and sends nothing once taken off the page
   previews[1]!.resolve(attachment);
   await previews[1]!.promise;
   await settle(el);
+  await saveLocal(el);
   expect(statusText(el)).toBe("");
   expect(sendButton(el)!.disabled).toBe(false);
   const button = sendButton(el)!;
@@ -556,6 +568,7 @@ test("drops a refusal's Cloud wording when the copy loses its Cloud words", asyn
     const { el, sends } = await cloudReady();
     el.description = "Printer jam";
     await settle(el);
+    await saveLocal(el);
     await sendAnswered(el, sends, (p) => p.reject(error));
     el.copy = copy;
     await settle(el);

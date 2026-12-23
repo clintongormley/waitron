@@ -10,13 +10,12 @@ un responsable ou un administrador pode facelo aquí. Para ler o rexistro de act
 Para gardar un ficheiro sobre un problema no panel, preme a icona de conversa cun signo de exclamación
 na barra superior (**Informa dun problema**). Tamén podes facelo antes de iniciar sesión.
 Se non ves o botón, abre o panel por HTTPS.
+Coa sesión iniciada e con conexión, abre **Detalles técnicos** para revisar o ficheiro. Preme **Informa dun problema** para gardalo no servidor para os responsables e administradores. Antes de iniciar sesión, sen conexión ou con acceso só para inspeccionar facturas, só podes descargalo. O envío a Cloud é un paso á parte despois de gardalo.
+
+Se en **Detalles técnicos** aparece **Informe adxunto para Cloud**, revísao antes de gardar. Despois de gardar, preme **Envía a Waitron Cloud** para envialo. Inclúe os códigos de erro, a versión de Waitron e datos básicos da instalación. O servidor indica se Cloud o recibiu ou se volverá tentar envialo. Se o envías cunha descrición, a descrición queda no servidor ata que a revise un administrador. Se es administrador, envías directamente a túa propia descrición.
+
 Durante a configuración, escolle **Informa dun problema** na cabeceira. Podes gardar un informe
 mesmo se o servidor non responde ou se a páxina que xa tes aberta perde a conexión.
-
-Se ves **Envía a Waitron Cloud**, revisa o anexo para Cloud antes de envialo. Inclúe os códigos de erro,
-a versión de Waitron e datos básicos da instalación. O servidor indica se Cloud o recibiu ou se
-volverá tentar envialo. Se engades unha descrición, queda no servidor ata que a revise un administrador.
-Se es administrador, podes enviar directamente a túa propia descrición.
 
 Para gardar o ficheiro, describe o que pasou, revisa a vista previa da descarga e escolle **Descarga o informe**.
 A descarga inclúe a descrición e a actividade recente deste navegador. Non inclúas contrasinais,
@@ -39,7 +38,7 @@ identificador da solicitude. Podes omitir os acentos ou escribir parte do identi
 Para reproducir un problema, escolle **Activa o rexistro detallado**. Xusto despois de reproducilo,
 escolle **Todos os niveis (últimos 5 minutos)**.
 
-En **Informes de problemas**, preme **Actualiza os informes** para ver os novos informes das caixas. Abre un informe para ler a descrición, despregar **Detalles técnicos** ou premer **Descarga o informe**. Cando confirmas **Elimina…**, o informe bórrase do servidor.
+En **Informes de problemas**, preme **Actualiza os informes** para ver os novos informes das caixas e do panel. Abre un informe para ler a descrición, despregar **Detalles técnicos** ou premer **Descarga o informe**. Cando confirmas **Elimina…**, o informe bórrase do servidor.
 
 Se es administrador, le o que escribiu o persoal en **Descricións de problemas pendentes de revisión**.
 Escolle **Envía a descrición** para compartila con Waitron Cloud ou **Descarta a descrición**

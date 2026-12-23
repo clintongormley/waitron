@@ -66,8 +66,6 @@ export const en = {
     "The description exceeds 2,000 characters or contains unsupported characters.",
   "problem_report.download": "Download report",
   "problem_report.download_failed": "Could not create the download.",
-  "problem_report.cloud_scope":
-    "Review the Cloud attachment before sending. The download keeps this browser's activity and your description in a file.",
   "problem_report.description_review":
     "After saving, you can send this summary to Waitron Cloud. An administrator reviews your description before sending it.",
   "problem_report.description_direct":
@@ -3248,8 +3246,6 @@ export const es: Record<StringKey, string> = {
     "La descripción supera los 2000 caracteres o contiene caracteres no admitidos.",
   "problem_report.download": "Descargar informe",
   "problem_report.download_failed": "No se ha podido crear la descarga.",
-  "problem_report.cloud_scope":
-    "Revisa el informe adjunto antes de enviarlo a Cloud. La descarga guarda la actividad de este navegador y tu descripción en un archivo.",
   "problem_report.description_review":
     "Tras guardar, puedes enviar este resumen a Waitron Cloud. Un administrador revisa tu descripción antes de enviarla.",
   "problem_report.description_direct":

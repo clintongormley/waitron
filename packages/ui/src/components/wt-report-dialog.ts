@@ -43,7 +43,6 @@ export interface ReportDialogCopy {
     failed: string;
   };
   cloud?: {
-    scope: string;
     descriptionReview: string;
     descriptionDirect: string;
     waiting: string;
@@ -80,9 +79,6 @@ export class WtReportDialog extends LitElement {
         font: inherit;
         text-wrap: wrap;
         overflow-wrap: anywhere;
-      }
-      .cloud-status {
-        flex-basis: 100%;
       }
       .description-notice {
         ${visuallyHiddenStyles}
@@ -122,6 +118,11 @@ export class WtReportDialog extends LitElement {
     if (!changed.has("open") && !changed.has("cloud")) return;
     this.cloudRequest?.abort();
     if (changed.has("open")) this.localState = undefined;
+    else if (
+      this.localState === "saved" &&
+      (this.delivery === "sent" || this.delivery === "queued")
+    )
+      return;
     else if (this.localState === "saving") this.localState = "failed";
     this.cloudPreview = undefined;
     this.delivery = undefined;
@@ -272,10 +273,10 @@ export class WtReportDialog extends LitElement {
     const saved = this.localState === "saved";
     const local = this.open && (saved || this.cloud) && c.local;
     const saving = this.localState === "saving";
-    const cloudCopy = this.cloudPreview && c.cloud;
+    const cloudCopy = local && this.cloudPreview ? c.cloud : undefined;
     const delivery = this.delivery;
     const delivered = delivery === "sent" || delivery === "queued";
-    const showSend = cloudCopy && (!local || (saved && !delivered));
+    const showSend = cloudCopy && saved && !delivered;
     const threeButtons = local && (!saved || showSend);
     const deliveryMessage =
       cloudCopy && delivered
@@ -320,8 +321,8 @@ export class WtReportDialog extends LitElement {
       <span class="description-notice" aria-live="polite"
         >${saved && local ? local.saved : this.validationError}</span
       >
-      ${local ? html`<p>${saved ? nothing : local.scope} ${local.readers}</p>` : html`<p>${cloudCopy ? cloudCopy.scope : c.scope}</p>`}
-      ${local ? nothing : cloudAttachment} ${saved ? nothing : html`<p>${c.warning}</p>`}
+      ${local ? html`<p>${saved ? nothing : local.scope} ${local.readers}</p>` : html`<p>${c.scope}</p>`}
+      ${saved ? nothing : html`<p>${c.warning}</p>`}
       ${
         saved
           ? this.description.trim()
@@ -345,9 +346,9 @@ export class WtReportDialog extends LitElement {
           ? nothing
           : local
             ? html`<wt-disclosure .heading=${local.details}>
-                ${cloudAttachment}${cloudCopy ? html`<p>${c.preview}</p>` : nothing}${preview}
+                ${cloudAttachment}${cloudCopy && this.preview ? html`<p>${c.preview}</p>` : nothing}${preview}
               </wt-disclosure>`
-            : html`${cloudCopy && this.preview ? html`<p>${c.preview}</p>` : nothing}${preview}`
+            : preview
       }
       ${saved && cloudCopy ? html`<div class=${delivered ? "delivery" : nothing} role="status">${deliveryMessage}</div>` : nothing}
       <wt-form-actions
@@ -361,19 +362,19 @@ export class WtReportDialog extends LitElement {
         ${local && !saved ? html`<wt-button data-save variant="primary" ?loading=${saving} ?disabled=${!ready} @click=${this.save}>${c.heading}</wt-button>` : nothing}
         ${
           showSend && cloudCopy
-            ? html`${local ? nothing : html`<div class="cloud-status" slot="secondary" role="status">${deliveryMessage}</div>`}<wt-button
-                  data-send
-                  variant=${!local && (this.canSend || this.delivery === "sending") ? "primary" : "secondary"}
-                  ?disabled=${!this.canSend}
-                  @click=${this.send}
-                  >${cloudCopy.send}</wt-button
-                >`
+            ? html`<wt-button
+                data-send
+                variant="secondary"
+                ?disabled=${!this.canSend}
+                @click=${this.send}
+                >${cloudCopy.send}</wt-button
+              >`
             : nothing
         }
         <wt-button
-          slot=${local || cloudCopy ? "secondary" : ""}
+          slot=${local ? "secondary" : ""}
           data-download
-          variant=${ready && !cloudCopy && !local ? "primary" : "secondary"}
+          variant=${ready && !local ? "primary" : "secondary"}
           ?disabled=${!ready}
           @click=${this.download}
           >${c.download}</wt-button

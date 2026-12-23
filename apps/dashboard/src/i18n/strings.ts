@@ -300,15 +300,16 @@ export const en = {
     "Your description may identify someone. Do not include passwords, payment details or personal information.",
   "problem_report.preview": "Report preview",
   "problem_report.description_invalid":
-    "Use up to 2,000 characters and remove unsupported characters.",
+    "The description exceeds 2,000 characters or contains unsupported characters.",
   "problem_report.download": "Download report",
   "problem_report.download_failed": "Could not create the download.",
-  "problem_report.cloud_scope":
-    "Review the Cloud attachment before sending. The download keeps this browser's activity and your description in a file.",
   "problem_report.description_review":
-    "An administrator can review your description on this box and decide whether to send it.",
+    "After saving, you can send this summary to Waitron Cloud. An administrator reviews your description before sending it.",
+  "problem_report.local_scope": "Report a problem saves this report on the box.",
+  "problem_report.readers": "Managers and administrators can read it.",
+  "problem_report.saved_title": "Report saved",
   "problem_report.description_direct":
-    "Sending this report also sends your description to Waitron Cloud.",
+    "After saving, you can send this summary and your description to Waitron Cloud.",
   "problem_report.description_waiting":
     "Your description is waiting for an administrator to send it.",
   "problem_report.description_queued": "Your description is queued to send.",
@@ -5687,15 +5688,16 @@ export const es: Record<StringKey, string> = {
     "Tu descripción puede identificar a alguien. No incluyas contraseñas, datos de pago ni información personal.",
   "problem_report.preview": "Vista previa del informe",
   "problem_report.description_invalid":
-    "Usa hasta 2000 caracteres y elimina los caracteres no admitidos.",
+    "La descripción supera los 2000 caracteres o contiene caracteres no admitidos.",
   "problem_report.download": "Descargar informe",
   "problem_report.download_failed": "No se ha podido crear la descarga.",
-  "problem_report.cloud_scope":
-    "Revisa el informe adjunto antes de enviarlo a Cloud. La descarga guarda la actividad de este navegador y tu descripción en un archivo.",
   "problem_report.description_review":
-    "Un administrador puede revisar tu descripción en este servidor y decidir si la envía.",
+    "Tras guardar, puedes enviar este resumen a Waitron Cloud. Un administrador revisa tu descripción antes de enviarla.",
+  "problem_report.local_scope": "«Informar de un problema» guarda este informe en el servidor.",
+  "problem_report.readers": "Los encargados y administradores pueden leerlo.",
+  "problem_report.saved_title": "Informe guardado",
   "problem_report.description_direct":
-    "Al enviar este informe, también envías tu descripción a Waitron Cloud.",
+    "Tras guardar, puedes enviar este resumen y tu descripción a Waitron Cloud.",
   "problem_report.description_waiting":
     "Tu descripción está pendiente de que un administrador la envíe.",
   "problem_report.description_queued": "Tu descripción está en cola para enviarse.",

@@ -85,36 +85,48 @@ export function mountProblemReportApi(
   }
   const saved = deps.saved;
   if (saved) {
-    app.post(
-      "/api/problem-reports",
-      bodyLimit({
-        maxSize: 256 * 1024,
-        onError: (c) => c.json({ error: { code: "problem_report.invalid", params: {} } }, 413),
-      }),
-      (c) =>
-        run(c, log, async () => {
-          const who = await requireSession(deps, c);
-          await assertRequestDevice(deps, c, who);
-          const body = await readRawJsonBody<Record<string, unknown>>(c);
-          if (
-            !body ||
-            typeof body.reportId !== "string" ||
-            !isUuid(body.reportId) ||
-            typeof body.text !== "string" ||
-            !body.text ||
-            typeof body.description !== "string"
-          )
-            throw new AppError("problem_report.invalid", {});
-          return c.json(
-            await saved.save(who.deviceId, {
-              reportId: body.reportId,
-              deviceName: who.device.label,
-              text: body.text,
-              description: checkedDescription(body.description, true),
-            }),
-          );
+    const registerSave = (
+      route: string,
+      source: (c: Context) => Promise<{ key: string; deviceName: string }>,
+    ) =>
+      app.post(
+        route,
+        bodyLimit({
+          maxSize: 256 * 1024,
+          onError: (c) => c.json({ error: { code: "problem_report.invalid", params: {} } }, 413),
         }),
-    );
+        (c) =>
+          run(c, log, async () => {
+            const { key, deviceName } = await source(c);
+            const body = await readRawJsonBody<Record<string, unknown>>(c);
+            if (
+              !body ||
+              typeof body.reportId !== "string" ||
+              !isUuid(body.reportId) ||
+              typeof body.text !== "string" ||
+              !body.text ||
+              typeof body.description !== "string"
+            )
+              throw new AppError("problem_report.invalid", {});
+            return c.json(
+              await saved.save(key, {
+                reportId: body.reportId,
+                deviceName,
+                text: body.text,
+                description: checkedDescription(body.description, true),
+              }),
+            );
+          }),
+      );
+    registerSave("/api/problem-reports", async (c) => {
+      const who = await requireSession(deps, c);
+      await assertRequestDevice(deps, c, who);
+      return { key: who.deviceId, deviceName: who.device.label };
+    });
+    registerSave("/management-api/problem-reports", async (c) => {
+      const { personId } = await managementSession(c, false);
+      return { key: `dashboard:${personId}`, deviceName: "Dashboard" };
+    });
     const base = "/management-api/problem-reports/saved";
     const manage = async (c: Context, touch = false) => {
       c.header("Cache-Control", "no-store");

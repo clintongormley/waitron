@@ -18,13 +18,12 @@ Si tens un problema al tauler i en vols conservar un fitxer, tria la bafarada am
 d’exclamació de la barra superior (**Informa d’un problema**). També ho pots fer abans d’iniciar
 la sessió. Si no veus el botó, obri el tauler per HTTPS.
 
+Amb la sessió iniciada i connexió, obri **Detalls tècnics** per a revisar el fitxer. Prem **Informa d’un problema** per a guardar-lo en el servidor per als responsables i administradors. Abans d’iniciar la sessió, sense connexió o amb accés només per a inspeccionar factures, només el pots descarregar. L’enviament a Cloud és un pas a banda després de guardar-lo.
+
+Si en **Detalls tècnics** hi ha **Annex per a Waitron Cloud**, revisa’l abans de guardar. Després de guardar, prem **Envia a Waitron Cloud** per a enviar-lo. Inclou els codis d’error, la versió de Waitron i dades bàsiques de la instal·lació. El servidor t’indica si Cloud l’ha rebut o si ho tornarà a provar. Si l’envies amb una descripció, la descripció queda en el servidor perquè la revise un administrador. Si ets administrador, envies directament la teua descripció.
+
 Durant la configuració, tria **Informa d’un problema** a la capçalera. Pots conservar l’informe
 encara que el servidor no responga o la pàgina oberta perda la connexió.
-
-Si veus **Envia a Waitron Cloud**, revisa l’annex abans d’enviar-lo. Inclou els codis d’error,
-la versió de Waitron i dades bàsiques de la instal·lació. El servidor t’indica si Cloud l’ha
-rebut o si ho tornarà a provar. Si hi afiges una descripció, queda al servidor perquè la
-revise un administrador. Si ets administrador, pots enviar directament la teua descripció.
 
 Per a conservar el fitxer, descriu què ha passat, revisa la previsualització i tria **Descarrega
 l’informe**. El fitxer conté la descripció i l’activitat recent del navegador. Evita incloure-hi
@@ -37,7 +36,7 @@ del local. La data davant de l’hora et permet distingir els dies anteriors. Bu
 esdeveniment, detall o identificador de sol·licitud. Pots ometre els accents o escriure només
 una part de l’identificador.
 
-En **Informes de problemes**, prem **Actualitza els informes** per a vore els informes nous de les caixes. Obri un informe per a llegir la descripció, desplegar **Detalls tècnics** o prémer **Descarrega l’informe**. Quan confirmes **Elimina…**, s’esborra l’informe del servidor.
+En **Informes de problemes**, prem **Actualitza els informes** per a vore els informes nous de les caixes i del tauler. Obri un informe per a llegir la descripció, desplegar **Detalls tècnics** o prémer **Descarrega l’informe**. Quan confirmes **Elimina…**, s’esborra l’informe del servidor.
 
 Per a reproduir un problema, tria **Activa el registre detallat**. Just després de reproduir-lo,
 tria **Tots els nivells (últims 5 minuts)**.

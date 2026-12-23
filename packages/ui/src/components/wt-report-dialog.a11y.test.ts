@@ -1,3 +1,4 @@
+import { localReportCopy } from "../problem-report-test-helpers.js";
 import { afterEach, describe, expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
 import { cleanup, host } from "../test-helpers.js";
@@ -62,7 +63,9 @@ test.each(["light", "dark"] as const)(
       open: true,
       preview: "Download-only browser diagnostics",
       description: "Local description",
+      reportId: "file",
       cloud: {
+        saveProblemReport: async () => {},
         previewProblemReport: async () => ({
           available: true,
           id: "preview",
@@ -72,8 +75,8 @@ test.each(["light", "dark"] as const)(
       },
       copy: {
         ...copy,
+        local: localReportCopy,
         cloud: {
-          scope: "Send the Cloud attachment or download a separate file.",
           descriptionReview: "An administrator can review and send the description.",
           descriptionDirect: "Sending shares the description with Cloud.",
           waiting: "Your description is waiting for a manager to send it.",
@@ -95,13 +98,12 @@ test.each(["light", "dark"] as const)(
             ?.shadowRoot?.querySelector('[aria-label="Cloud attachment"]')?.textContent,
       )
       .toBe('{"version":"1.2.3"}');
-    const attachment = el.shadowRoot!.querySelector<HTMLElement>(
-      "wt-text-preview[data-cloud-preview]",
-    )!;
-    const description = el.shadowRoot!.querySelector("wt-textarea")!;
-    expect(attachment.getBoundingClientRect().top).toBeLessThan(
-      description.getBoundingClientRect().top,
+    expect(el.shadowRoot!.querySelector("wt-textarea")!.label).toBe("What happened?");
+    expect(el.shadowRoot!.textContent).toContain(
+      "An administrator can review and send the description.",
     );
+    await expectNoA11yViolations(host);
+    await userEvent.click(el.shadowRoot!.querySelector("[data-save]")!);
     const button = el.shadowRoot!.querySelector<HTMLElement>("[data-send]")!;
     await expectNoA11yViolations(host);
     await userEvent.click(button);
@@ -110,11 +112,8 @@ test.each(["light", "dark"] as const)(
       .toBe("The box will try again.");
     expect(
       el.shadowRoot!.querySelector('[role="status"]')!.closest('wt-form-actions[slot="footer"]'),
-    ).not.toBeNull();
-    expect(el.shadowRoot!.querySelector("wt-textarea")!.label).toBe("What happened?");
-    expect(el.shadowRoot!.textContent).toContain(
-      "An administrator can review and send the description.",
-    );
+    ).toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-send]")).toBeNull();
     await expectNoA11yViolations(host);
   },
 );

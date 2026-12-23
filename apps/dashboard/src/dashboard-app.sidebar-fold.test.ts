@@ -585,6 +585,14 @@ it("a session holding only invoice.inspect has a strip of its one section, with 
       modules: [],
     });
     expect(strip(el).map((button) => button.dataset.test)).toEqual(["strip-reports"]);
+    const report = el.shadowRoot!.querySelector("dashboard-problem-report")!;
+    const trigger = report.shadowRoot!.querySelector("wt-button")!;
+    await userEvent.click(trigger);
+    const dialog = report.shadowRoot!.querySelector("wt-report-dialog")!;
+    await dialog.updateComplete;
+    expect(dialog.open).toBe(true);
+    expect(dialog.shadowRoot!.querySelector("[data-download]")).not.toBeNull();
+    expect(dialog.shadowRoot!.querySelector("[data-save]")).toBeNull();
   });
 });
 

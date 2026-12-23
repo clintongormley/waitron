@@ -3,6 +3,7 @@ export const PATH_PATTERNS = [
   "/api/problem-reports",
   "/api/problem-reports/preview",
   "/api/problem-reports/:id/send",
+  "/management-api/problem-reports",
   "/management-api/problem-reports/preview",
   "/management-api/problem-reports/:id/send",
   "/management-api/problem-reports/descriptions",

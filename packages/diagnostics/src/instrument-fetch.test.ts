@@ -22,6 +22,7 @@ describe("maskPath", () => {
       "/management-api/products/:id/takeaway-vat-changes/:id",
     ],
     ["/api/problem-reports", "/api/problem-reports"],
+    ["/management-api/problem-reports", "/management-api/problem-reports"],
     [
       "/management-api/problem-reports/saved/private/delete",
       "/management-api/problem-reports/saved/:id/delete",

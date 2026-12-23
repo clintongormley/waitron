@@ -318,3 +318,58 @@ it("saves a till preview without Cloud and reserves local review and deletion fo
   );
   expect(await (await request(manager)).json()).toMatchObject([{ description: "" }]);
 });
+
+const dashboardFolder = useSetupStateDir();
+it("saves a Dashboard file per person across sessions without naming them in the list", async () => {
+  const db = suite.db;
+  await seedVenueSettings(db);
+  const [first, second] = await seedPersons(db, [
+    { displayName: "First", role: "supervisor" },
+    { displayName: "Second", role: "supervisor" },
+  ]);
+  const login = async (personId: string) => {
+    const { token } = await withTransaction(db, (tx) =>
+      startManagementSession(tx, { personId, method: "password" }),
+    );
+    return { cookie: MANAGEMENT_COOKIE + "=" + token };
+  };
+  const saved = createProblemReportStore(
+    dashboardFolder,
+    () => true,
+    () => new Date(12345),
+  );
+  const app = new Hono();
+  app.use(
+    "*",
+    requireManagementChangeFromOwnPage(
+      async () => false,
+      () => {},
+    ),
+  );
+  mountProblemReportApi(app, { db, saved }, () => {});
+  const reportId = randomUUID();
+  const report = {
+    reportId,
+    text: "# Dashboard\r\n☕",
+    description: "Page froze",
+    deviceName: "First",
+  };
+  const save = (headers: HeadersInit) =>
+    app.request("/management-api/problem-reports", {
+      method: "POST",
+      headers,
+      body: JSON.stringify(report),
+    });
+  const staff = await login(first!.id);
+  expect((await save({})).status).toBe(401);
+  expect((await save({ cookie: MANAGEMENT_COOKIE + "=" + randomUUID() })).status).toBe(401);
+  expect((await save({ ...staff, origin: "https://other.test" })).status).toBe(403);
+  expect(await saved.list()).toEqual([]);
+  expect((await save(staff)).status).toBe(200);
+  expect((await save(await login(first!.id))).status).toBe(200);
+  expect((await save(await login(second!.id))).status).toBe(409);
+  expect(await saved.list()).toEqual([
+    { reportId, deviceName: "Dashboard", time: 12345, description: report.description },
+  ]);
+  expect(await saved.read(reportId)).toBe(report.text);
+});

@@ -50,8 +50,12 @@ export class ProblemReportController implements ReactiveController {
     host.addController(this);
   }
 
+  private readonly connectionChanged = () => this.host.requestUpdate();
+
   show(opener: HTMLElement): void {
     if (this.snapshot) return;
+    window.addEventListener("online", this.connectionChanged);
+    window.addEventListener("offline", this.connectionChanged);
     const { build, locale, ...capture } = this.capture();
     const choice = currentThemeChoice();
     const agent = navigator.userAgent;
@@ -94,6 +98,8 @@ export class ProblemReportController implements ReactiveController {
   }
 
   close(): void {
+    window.removeEventListener("online", this.connectionChanged);
+    window.removeEventListener("offline", this.connectionChanged);
     this.draft?.scope.dispose();
     this.draft = undefined;
     this.snapshot = undefined;
@@ -142,7 +148,7 @@ export class ProblemReportController implements ReactiveController {
       ${track}
       .open=${this.snapshot !== undefined}
       .description=${this.description}
-      .cloud=${cloud}
+      .cloud=${copy.local && !navigator.onLine ? undefined : cloud}
       .reportId=${this.snapshot?.id}
       .preview=${file?.text ?? ""}
       .validationError=${file ? "" : validationError}
@@ -185,7 +191,6 @@ type StaffReportKey =
       | "download"
       | "description_invalid"
       | "download_failed"
-      | "cloud_scope"
       | "description_review"
       | "description_direct"
       | "description_waiting"
@@ -209,7 +214,6 @@ export function staffProblemReportCopy(t: (key: StaffReportKey) => string): Prob
     cancel: t("action.cancel"),
     download: t("problem_report.download"),
     cloud: {
-      scope: t("problem_report.cloud_scope"),
       descriptionReview: t("problem_report.description_review"),
       descriptionDirect: t("problem_report.description_direct"),
       waiting: t("problem_report.description_waiting"),
