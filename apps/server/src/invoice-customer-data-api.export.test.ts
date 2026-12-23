@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { sales } from "@waitron/db";
+import { invoiceDeliveries, sales } from "@waitron/db";
 import { Hono } from "hono";
 import { strFromU8, unzipSync } from "fflate";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
@@ -33,6 +33,22 @@ const suite = useVenueDb({
   timeoutMs: 60_000,
   setup: async (db) => {
     fixture = await provisionInvoiceCustomerVenue(db);
+    for (const [generation, madeByRetry] of [
+      [3, false],
+      [4, true],
+    ] as const) {
+      await db.insert(invoiceDeliveries).values({
+        saleId: fixture.sales.j1,
+        requestKey: randomUUID(),
+        medium: "email",
+        designation: madeByRetry ? "original" : "duplicate",
+        madeByRetry,
+        generation,
+        recipient: "other@example.test",
+        personId: fixture.venue.operatorId,
+        status: "failed",
+      });
+    }
   },
 });
 
