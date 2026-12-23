@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { settleFromProviderRow } from "./bill-payments-loop.js";
 import { and, eq } from "drizzle-orm";
 import { billPayments, workingOrders } from "@waitron/db";
-import { SUMUP_PROVIDER } from "@waitron/payments-sumup";
+import { ONLINE_PAYMENT_PROVIDER } from "@waitron/composition";
 import type { PolledPaymentProvider } from "@waitron/payments";
 import { insertInitiated, payments, readPaymentsSettings } from "@waitron/payments";
 import { AppError, addDecimal, decimalToCents, isValidEmail } from "@waitron/shared";
@@ -120,7 +120,7 @@ export async function reserveOnlinePayment(
         origin,
         workingOrderId,
         nodeId,
-        provider: SUMUP_PROVIDER,
+        provider: ONLINE_PAYMENT_PROVIDER,
         paymentRef,
         amount: addDecimal(applied, tip),
         billPaymentId: hold!.id,
@@ -144,7 +144,10 @@ export async function startOnlinePayment(
   const waiting = { state: "waiting" } as const;
 
   async function checkout() {
-    const key = and(eq(payments.provider, SUMUP_PROVIDER), eq(payments.paymentRef, paymentRef));
+    const key = and(
+      eq(payments.provider, ONLINE_PAYMENT_PROVIDER),
+      eq(payments.paymentRef, paymentRef),
+    );
     const [saved] = await deps.db.select().from(payments).where(key);
     if (saved!.state === "captured") return { state: "paid" } as const;
     if (saved!.state !== "initiated") return waiting;

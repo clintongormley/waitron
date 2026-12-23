@@ -143,6 +143,7 @@ import {
   runDue,
 } from "@waitron/payments";
 import { recordIncidentOnce, markIncidentHandled, currentIncidentsOf } from "@waitron/core";
+import { sumupClientForVenue } from "@waitron/payments-sumup";
 import { CARD_PROVIDERS } from "@waitron/composition";
 import { applyMigrations, migrationOptionsFor } from "@waitron/migrations";
 import { assertOperationalVenue, hasOperationalVenue } from "@waitron/provisioning";
@@ -4767,6 +4768,7 @@ async function bootServer(
           settlePendingBillPayments(
             {
               counterReceipts,
+              onlineProvider: async () => (await sumupClientForVenue({ db, ring })).hosted,
               db,
               backend: nodeBackend,
               admission: tradingAdmission,

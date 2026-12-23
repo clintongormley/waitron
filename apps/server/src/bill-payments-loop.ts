@@ -7,7 +7,7 @@ import type { Transaction } from "@waitron/db";
 import { recordIncidentOnce } from "@waitron/core";
 import { codeOf } from "@waitron/server-kit";
 import { saveCheckoutResult } from "./online-payment-result.js";
-import { SUMUP_PROVIDER } from "@waitron/payments-sumup";
+import { ONLINE_PAYMENT_PROVIDER } from "@waitron/composition";
 import { payments, type PolledPaymentProvider, findPaymentByBillPayment } from "@waitron/payments";
 import { centsToDecimal, AppError, jobOrigin } from "@waitron/shared";
 import { billPaymentIsLive } from "./bill-reader-payment.js";
@@ -153,7 +153,7 @@ export async function settlePendingBillPayments(
           .where(
             and(
               eq(payments.billPaymentId, id),
-              eq(payments.provider, SUMUP_PROVIDER),
+              eq(payments.provider, ONLINE_PAYMENT_PROVIDER),
               eq(payments.state, "initiated"),
             ),
           );

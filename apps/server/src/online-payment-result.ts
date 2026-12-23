@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { type Database, withTransaction } from "@waitron/db";
 import { payments, type CheckoutResult } from "@waitron/payments";
-import { SUMUP_PROVIDER } from "@waitron/payments-sumup";
+import { ONLINE_PAYMENT_PROVIDER } from "@waitron/composition";
 
 export async function saveCheckoutResult(
   db: Database,
@@ -11,7 +11,10 @@ export async function saveCheckoutResult(
 ) {
   // A verified charge must survive a refusal to issue the receipt. A late
   // checkout link must never overwrite a capture or revive a released hold.
-  const key = and(eq(payments.provider, SUMUP_PROVIDER), eq(payments.paymentRef, paymentRef));
+  const key = and(
+    eq(payments.provider, ONLINE_PAYMENT_PROVIDER),
+    eq(payments.paymentRef, paymentRef),
+  );
   const [changed] = await withTransaction(db, (tx) =>
     tx
       .update(payments)

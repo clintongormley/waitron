@@ -4,7 +4,8 @@ import { CORE_MIGRATIONS, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { loadKeyRing, putCredential } from "@waitron/credentials";
 import { PAYMENTS_MIGRATIONS, type IncidentSink } from "@waitron/payments";
-import { isAppError } from "@waitron/shared";
+import { sumupClientForVenue } from "./index.js";
+import { decimal, isAppError } from "@waitron/shared";
 import { seedTaxpayer } from "@waitron/db/testing/seed.js";
 import { SUMUP_CARD_PROVIDER, deferredClient, optionsFromSealed } from "./card-provider.js";
 
@@ -554,6 +555,28 @@ describe("optionsFromSealed", () => {
       optionsFromSealed({ apiKey: "k", affiliateAppId: "-", affiliateKey: "-" }),
     ).toThrow(/payment.provider_credential_rejected/);
   });
+});
+
+it("looks up the hosted checkout under the venue's sealed merchant account", async () => {
+  await seedSumUp({ apiKey: "test", merchantCode: "MC" });
+  const fetch = routedFetch({
+    "GET /v0.1/checkouts": () =>
+      json(200, [
+        {
+          merchant_code: "MC",
+          amount: 27,
+          currency: "EUR",
+          id: "page",
+          checkout_reference: "order",
+          transactions: [],
+          status: "EXPIRED",
+        },
+      ]),
+  });
+  const client = await sumupClientForVenue({ db: suite.db, ring, fetch });
+  expect(
+    await client.hosted.lookup({ paymentRef: "order", amount: decimal("27.00"), currency: "EUR" }),
+  ).toEqual({ state: "expired", checkoutId: "page" });
 });
 
 describe("deferredClient", () => {
