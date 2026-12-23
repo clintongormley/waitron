@@ -1390,7 +1390,7 @@ it("reopens and changes a fixed online menu, no orders and the customer default"
   for (const [before, choice, expected] of [
     ["customer", "Drinks", { menuId: "drinks" }],
     ["drinks", "No online orders in this period", { menuId: null }],
-    ["off", "Same as the customer menu", null],
+    ["off", "Use the customer menu", null],
   ] as const) {
     const el = await mount(true, (dialog) => {
       dialog.collectionAvailable = true;
@@ -1401,7 +1401,7 @@ it("reopens and changes a fixed online menu, no orders and the customer default"
     await userEvent.click(control.shadowRoot!.querySelector<HTMLElement>("[role=combobox]")!);
     const rows = [...control.shadowRoot!.querySelectorAll<HTMLElement>("[role=option]")];
     expect(rows.map((row) => row.textContent?.trim())).toEqual([
-      "Same as the customer menu",
+      "Use the customer menu",
       "Deli",
       "Drinks",
       "Lunch",
