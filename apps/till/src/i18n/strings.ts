@@ -1,3 +1,4 @@
+import { billMoneyWords } from "@waitron/ui/src/i18n/bill-money-strings.js";
 import { basqueOrderEntry } from "./strings/order-eu.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { basqueSignInAndShell } from "./strings/sign-in-eu.js";
@@ -267,7 +268,7 @@ export const en = {
   "give_back.dish_limit": "The maximum refund for these dishes is {amount}.",
   "give_back.extra_amount": "Extra to refund",
   "give_back.extra_too": "Refund the extra paid on top too ({amount})",
-  "give_back.how": "Refund method",
+  ...billMoneyWords("en-GB"),
   "give_back.next": "Next",
   "give_back.next_amount": "Next · {amount}",
   "give_back.back_to": "Payment to refund",
@@ -277,7 +278,6 @@ export const en = {
   "give_back.method_cash": "Cash",
   "give_back.method_card": "Card",
   "give_back.method_terminal": "Separate card terminal",
-  "give_back.method_limit": "up to {amount}",
   "give_back.change_amount": "This amount cannot be refunded this way.",
   "give_back.corrective_printed_a4": "Invoice correction: printed on A4 · {printer}",
   "give_back.corrective_printed_receipt": "Invoice correction: printed on the receipt printer",
@@ -3433,7 +3433,7 @@ export const es: Record<StringKey, string> = {
   "give_back.dish_limit": "La devolución máxima para estos platos es de {amount}.",
   "give_back.extra_amount": "Pagado de más a devolver",
   "give_back.extra_too": "Devolver también lo pagado de más ({amount})",
-  "give_back.how": "Cómo devolver",
+  ...billMoneyWords("es-ES"),
   "give_back.next": "Siguiente",
   "give_back.next_amount": "Siguiente · {amount}",
   "give_back.back_to": "Pago a devolver",
@@ -3443,7 +3443,6 @@ export const es: Record<StringKey, string> = {
   "give_back.method_cash": "Efectivo",
   "give_back.method_card": "Tarjeta",
   "give_back.method_terminal": "Datáfono aparte",
-  "give_back.method_limit": "hasta {amount}",
   "give_back.change_amount": "Este importe no se puede devolver de esta forma.",
   "give_back.corrective_printed_a4": "Corrección de factura: se imprime en A4 · {printer}",
   "give_back.corrective_printed_receipt":

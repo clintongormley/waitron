@@ -1,3 +1,4 @@
+import { billMoneyWords } from "@waitron/ui/src/i18n/bill-money-strings.js";
 import type { StringKey } from "../strings.js";
 
 export const galicianCorrections = {
@@ -263,13 +264,12 @@ export const galicianCorrections = {
   "give_back.extra_too": "Devolve tamén o importe pagado de máis ({amount})",
   "give_back.given_free": "De balde",
   "give_back.goodwill": "Un importe",
-  "give_back.how": "Como devolver",
+  ...billMoneyWords("gl-ES"),
   "give_back.loading": "Cargando o tícket…",
   "give_back.lost":
     "O servidor non respondeu e non se sabe se se completou a devolución. Unha mesma devolución faise unha soa vez.",
   "give_back.method_card": "Tarxeta",
   "give_back.method_cash": "Efectivo",
-  "give_back.method_limit": "ata {amount}",
   "give_back.method_terminal": "Outro datáfono",
   "give_back.next": "Seguinte",
   "give_back.next_amount": "Seguinte · {amount}",

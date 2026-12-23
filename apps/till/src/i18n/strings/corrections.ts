@@ -1,3 +1,4 @@
+import { billMoneyWords } from "@waitron/ui/src/i18n/bill-money-strings.js";
 import type { StringKey } from "../strings.js";
 
 export const catalanCorrections = {
@@ -90,7 +91,7 @@ export const catalanCorrections = {
   "give_back.dish_limit": "Es pot retornar un màxim de {amount} per aquests plats.",
   "give_back.extra_amount": "Import pagat de més per retornar",
   "give_back.extra_too": "Retorna també l’import pagat de més ({amount})",
-  "give_back.how": "Com retornar",
+  ...billMoneyWords("ca-ES"),
   "give_back.next": "Següent",
   "give_back.next_amount": "Següent · {amount}",
   "give_back.back_to": "Pagament per retornar",
@@ -100,7 +101,6 @@ export const catalanCorrections = {
   "give_back.method_cash": "Efectiu",
   "give_back.method_card": "Targeta",
   "give_back.method_terminal": "Un altre datàfon",
-  "give_back.method_limit": "fins a {amount}",
   "give_back.change_amount": "Aquest import no es pot retornar així.",
   "give_back.corrective_printed_a4": "Correcció de factura: s’imprimeix en A4 · {printer}",
   "give_back.corrective_printed_receipt":
