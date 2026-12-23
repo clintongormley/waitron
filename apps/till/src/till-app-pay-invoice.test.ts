@@ -695,6 +695,41 @@ describe("Pay's Full invoice instead at a table", () => {
     });
   });
 
+  it.each(["receipt", "invoice"])(
+    "keeps a typed %s address off a new customer's full invoice",
+    async (from) => {
+      const receipt = billOf({ revision: 9 });
+      const next = fullBill({ revision: 10, recipient: { ...recipient, legalName: "Beta" } });
+      const { el } = await openTablePay({
+        getDeviceEquipment: vi.fn().mockResolvedValue({ roles: [] }),
+        getInvoiceDeliveryOptions: vi
+          .fn()
+          .mockResolvedValue({ printers: [OFFICE], emailAvailable: true }),
+        ...(from === "receipt"
+          ? billsUntilSaved(receipt, next)
+          : billsAfterSave(fullBill(), [[receipt], [next]])),
+      });
+      const root = dialog(el)!.shadowRoot!;
+      const email = () => segmentedButton(root, 'wt-segmented-control[name="delivery"]', "email");
+      const input = () =>
+        root.querySelector('wt-input[name="email"]')?.shadowRoot?.querySelector("input");
+      await expect.poll(email).toBeTruthy();
+      await userEvent.click(email()!);
+      await userEvent.fill(input()!, "first@example.org");
+      expect(input()?.value).toBe("first@example.org");
+      if (from === "invoice") {
+        await payReceiptInstead(el);
+        await vi.waitFor(() => expect(payInvoiceLine(el)!.invoice).toBeNull());
+      }
+      const screen = await openPayInvoice(el);
+      await fill(screen, { ...SPANISH_CUSTOMER, legalName: "Beta" });
+      await useFullInvoice(el, screen);
+      await vi.waitFor(() => expect(payInvoiceLine(el)?.invoice?.name).toBe("Beta"));
+      await userEvent.click(email()!);
+      expect(input()?.value).toBe("");
+    },
+  );
+
   it("drops the typed invoice address when a different customer is saved", async () => {
     const { el, api } = await openTablePay({
       ...equipment,
