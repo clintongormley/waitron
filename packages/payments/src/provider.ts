@@ -404,7 +404,7 @@ export type CheckoutResult = { checkoutId: string } & (
 export interface PolledPaymentProvider {
   readonly provider: string;
   initiate(
-    request: CheckoutRequest & { redirectUrl: string; returnUrl?: string },
+    request: CheckoutRequest & { redirectUrl?: string; returnUrl?: string },
   ): Promise<CheckoutResult>;
   lookup(request: CheckoutRequest & { checkoutId?: string }): Promise<CheckoutResult | null>;
   cancel(checkoutId: string): Promise<"cancelled" | "unresolved">;

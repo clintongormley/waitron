@@ -85,7 +85,6 @@ async function customerOrder() {
       venue.cfg,
       request,
       provider,
-      "EUR",
       "https://example.org/order",
     );
   return { request, reserve, workingOrderId, deps, checkout };
@@ -151,6 +150,75 @@ it("recovers a declined checkout from disk and issues once across repeated start
   } finally {
     await rm(directory, { recursive: true });
   }
+});
+
+it("recovers a missing checkout on Back and never offers the cancelling page again", async () => {
+  const { checkout, reserve, deps, workingOrderId } = await customerOrder();
+  const { paymentRef } = await reserve();
+  const page = {
+    state: "pending" as const,
+    checkoutId: randomUUID(),
+    declined: false,
+    url: "https://example.org/pay",
+  };
+  const initiate = vi.fn(async () => page);
+  const lookup = vi
+    .fn<PolledPaymentProvider["lookup"]>()
+    .mockResolvedValueOnce(null)
+    .mockResolvedValue(page);
+  const cancel = vi
+    .fn<PolledPaymentProvider["cancel"]>()
+    .mockResolvedValueOnce("unresolved")
+    .mockResolvedValue("cancelled");
+  const provider = { provider: "sumup", initiate, lookup, cancel };
+  const start = checkout(provider);
+  expect(
+    await refreshOnlinePayment(
+      { ...deps, cfg: venue.cfg },
+      provider,
+      workingOrderId,
+      paymentRef,
+      "back",
+    ),
+  ).toBe("waiting");
+  expect(initiate.mock.calls).toEqual([[{ paymentRef, amount: "27.00", currency: "EUR" }]]);
+  expect(cancel).toHaveBeenCalledWith(page.checkoutId);
+  expect(await start()).toEqual({ state: "waiting" });
+  expect(
+    await settlePendingBillPayments({
+      ...deps,
+      cfg: venue.cfg,
+      onlineProvider: async () => provider,
+    }),
+  ).toMatchObject({ failed: 1, errors: [] });
+  expect(await start()).toEqual({ state: "cancelled" });
+  expect(initiate).toHaveBeenCalledTimes(1);
+  expect(fiscalRecordCount(venue, workingOrderId)).toBe(0);
+});
+
+it("keeps a verified charge when a clock hold prevents the receipt on replay", async () => {
+  const { reserve, deps, checkout, workingOrderId } = await customerOrder();
+  await reserve();
+  deps.backend = gateSeatOnStartClock(venue.backend, () => true);
+  const paid = { state: "paid" as const, checkoutId: randomUUID(), externalRef: randomUUID() };
+  const provider = {
+    provider: "sumup",
+    initiate: vi.fn(),
+    lookup: async () => paid,
+    cancel: vi.fn(),
+  };
+  expect(await checkout(provider)()).toEqual({ state: "waiting" });
+  expect(await checkout(provider)()).toEqual({ state: "waiting" });
+  expect(fiscalRecordCount(venue, workingOrderId)).toBe(0);
+  expect(
+    await venue.db.select().from(payments).where(eq(payments.workingOrderId, workingOrderId)),
+  ).toMatchObject([{ state: "captured", externalRef: paid.externalRef }]);
+  deps.backend = venue.backend;
+  expect(await settlePendingBillPayments({ ...deps, cfg: venue.cfg })).toMatchObject({
+    received: 1,
+    errors: [],
+  });
+  expect(fiscalRecordCount(venue, workingOrderId)).toBe(1);
 });
 
 it("both tills finish cash sales while a guest lookup waits", async () => {
@@ -521,16 +589,25 @@ it("returns the checkout link and resumes by saved id after a decline", async ()
   ).toMatchObject([{ state: "initiated", checkoutId }]);
 });
 
-it("keeps the hold after a network error and a missing lookup", async () => {
+it("recreates only a missing checkout, with the original reference", async () => {
   const { checkout } = await customerOrder();
-  const initiate = vi.fn(async () => {
-    throw new Error("lost reply");
-  });
-  const provider = { provider: "sumup", initiate, lookup: async () => null, cancel: vi.fn() };
-  const start = checkout(provider);
+  const url = "https://checkout.sumup.com/pay/c-retry";
+  const initiate = vi
+    .fn<PolledPaymentProvider["initiate"]>()
+    .mockRejectedValueOnce(new Error("lost reply"))
+    .mockResolvedValue({ state: "pending", checkoutId: "retry", url, declined: false });
+  const lookup = vi
+    .fn<PolledPaymentProvider["lookup"]>()
+    .mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValue(null);
+  const start = checkout({ provider: "sumup", initiate, lookup, cancel: vi.fn() });
   expect(await start()).toEqual({ state: "waiting" });
   expect(await start()).toEqual({ state: "waiting" });
   expect(initiate).toHaveBeenCalledTimes(1);
+  expect(await start()).toEqual({ state: "pending", url, declined: false });
+  expect(initiate.mock.calls[1]).toEqual(initiate.mock.calls[0]);
+  expect(await start()).toEqual({ state: "waiting" });
+  expect(initiate).toHaveBeenCalledTimes(2);
 });
 
 it.each(["paid", "cancelled"])(

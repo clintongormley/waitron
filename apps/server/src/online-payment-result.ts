@@ -4,6 +4,7 @@ import { and, eq, exists, isNull, lte, ne, notExists } from "drizzle-orm";
 import { type Database, type Transaction, withTransaction, workingOrders } from "@waitron/db";
 import {
   payments,
+  type CheckoutRequest,
   type CheckoutResult,
   type PolledPaymentProvider,
   recordAttemptResolution,
@@ -73,6 +74,19 @@ export async function requestCheckoutCancellation(db: Database, id: string, now:
 
 export type CheckoutRelease = { id: string; checkoutId: string; cancelled: boolean };
 
+export async function recoverCheckout(
+  provider: PolledPaymentProvider,
+  input: CheckoutRequest,
+  checkoutId: string | null,
+  stopped: () => boolean,
+  redirectUrl?: string,
+) {
+  const found = await provider.lookup({ ...input, ...(checkoutId && { checkoutId }) });
+  if (found !== null || checkoutId || stopped()) return found;
+  // Only an empty lookup by reference permits another create. SumUp rejects a duplicate reference.
+  return provider.initiate({ ...input, ...(redirectUrl && { redirectUrl }) });
+}
+
 export async function checkCheckout(
   deps: Pick<BillPaymentsLoopDeps, "db" | "clock" | "clockUnconfirmed">,
   row: typeof payments.$inferSelect,
@@ -85,14 +99,12 @@ export async function checkCheckout(
     row.cancelRequestedAt !== null || (await onlinePaymentDue(db, row.workingOrderId, now));
   if (due && !row.cancelRequestedAt) await requestCheckoutCancellation(db, row.id, now);
   if (stopped()) return;
-  const checkout = await provider
-    .lookup({
-      paymentRef: row.paymentRef,
-      amount: centsToDecimal(row.amount),
-      currency: "EUR",
-      ...(row.checkoutId && { checkoutId: row.checkoutId }),
-    })
-    .catch(() => null);
+  const checkout = await recoverCheckout(
+    provider,
+    { paymentRef: row.paymentRef, amount: centsToDecimal(row.amount), currency: "EUR" },
+    row.checkoutId,
+    () => stopped() || !!deps.clockUnconfirmed?.(),
+  ).catch(() => null);
   if (!checkout || stopped()) return;
   const changed = await saveCheckoutResult(db, row.paymentRef, checkout, deps.clock.now().instant);
   if (!changed || checkout.state === "paid") return;

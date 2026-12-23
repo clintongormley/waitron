@@ -1,5 +1,7 @@
+import { clockUnconfirmedRefusal } from "./bill-payment-failures.js";
 import {
   checkCheckout,
+  recoverCheckout,
   requestCheckoutCancellation,
   releaseCheckout,
   onlinePaymentDue,
@@ -139,12 +141,19 @@ export async function reserveOnlinePayment(
   );
 }
 
+async function captureStatus(db: BillPaymentDeps["db"], id: string) {
+  const [bill] = await db
+    .select({ state: billPayments.state })
+    .from(billPayments)
+    .where(eq(billPayments.id, id));
+  return bill?.state === "received" ? ("paid" as const) : ("waiting" as const);
+}
+
 export async function startOnlinePayment(
   deps: BillPaymentDeps,
   cfg: TradingContext,
   request: OnlinePayment,
   provider: PolledPaymentProvider,
-  currency: string,
   redirectUrl: string,
 ) {
   const deadline = performance.now() + 500;
@@ -157,13 +166,21 @@ export async function startOnlinePayment(
       eq(payments.paymentRef, paymentRef),
     );
     const [saved] = await deps.db.select().from(payments).where(key);
-    if (saved!.state === "captured") return { state: "paid" } as const;
-    if (saved!.state !== "initiated") return waiting;
-    const input = { paymentRef, amount: addDecimal(request.applied, request.tip), currency };
+    if (saved!.state === "captured")
+      return { state: await captureStatus(deps.db, saved!.billPaymentId!) };
+    if (saved!.state === "failed") return { state: "cancelled" } as const;
+    if (saved!.state !== "initiated" || saved!.cancelRequestedAt) return waiting;
+    const input = { paymentRef, amount: addDecimal(request.applied, request.tip), currency: "EUR" };
     const result = await (
       created
         ? provider.initiate({ ...input, redirectUrl })
-        : provider.lookup({ ...input, ...(saved!.checkoutId && { checkoutId: saved!.checkoutId }) })
+        : recoverCheckout(
+            provider,
+            input,
+            saved!.checkoutId,
+            () => deps.admission.snapshot().state !== "ready",
+            redirectUrl,
+          )
     ).catch(() => null);
     if (!result) return waiting;
 
@@ -171,11 +188,16 @@ export async function startOnlinePayment(
     const changed = await saveCheckoutResult(deps.db, paymentRef, result, now);
     if (!changed) return waiting;
     if (result.state === "paid") {
-      await withIssuanceTransaction(
-        deps.db,
-        (tx) => settleFromProviderRow(tx, { ...deps, cfg }, changed.id!, now),
-        deps.log,
-      );
+      try {
+        await withIssuanceTransaction(
+          deps.db,
+          (tx) => settleFromProviderRow(tx, { ...deps, cfg }, changed.id!, now),
+          deps.log,
+        );
+      } catch (error) {
+        if (clockUnconfirmedRefusal(error)) return waiting;
+        throw error;
+      }
       return { state: "paid" } as const;
     }
     if (result.state === "pending" && result.url)
@@ -215,7 +237,7 @@ export async function refreshOnlinePayment(
   const [row] = await deps.db.select().from(payments).where(key);
   if (!row?.billPaymentId) throw new AppError("working_order.not_found", { workingOrderId });
   if (row.state === "failed") return "cancelled";
-  if (row.state === "captured") return "paid";
+  if (row.state === "captured") return captureStatus(deps.db, row.billPaymentId);
   if (row.state !== "initiated") return "waiting";
   const now = deps.clock.now().instant;
   if (action === "back" && !row.cancelRequestedAt) {
