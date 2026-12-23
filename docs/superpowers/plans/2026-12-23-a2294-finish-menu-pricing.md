@@ -17,7 +17,7 @@ Recheck its contract when it lands. This checkout (`d7dce82075`) exports only `g
 The owner chose “Same as before paying (Recommended)” on 23 December 2026 at 11:36
 (`desk/done/20261223-0122-h-a2294-set-menu-dish.md`). Soup and Hake cost €14 together,
 Water €2. Without Hake the bill is €8. Show €8 and open Refund for €8. **Still charge** leaves €16.
-Leave individual refunds, payment rules and A2295’s added dishes alone. No interim restriction.
+Leave individual refunds, payment rules and A2295’s added dishes alone.
 
 **Current design** · `DESIGN.md:2035–2078` · c7, c7b, c11 and
 [One refund window](../specs/2026-12-08-one-refund-window-design.md) O17, §3 row 6b,
@@ -65,9 +65,13 @@ Before changing the till, show Lane P and then the owner the drawing in selectio
 Keep Still charge available if a trial fails, including discounted Soup. Use the existing
 `party.unserved_dishes` refresh for a changed total. Leave printed unpaid bills to A2295.
 
+The watcher confirmed at 14:45 on 23 December that a discounted menu dish that cannot
+be priced on its own stays charged until part 2, even after another dish is selected.
+Keep pricing the other dishes, including held ones. The watcher raised the limits below at 14:53.
+
 Land-check:
-product: 180-320
-tests: 140-250
+product: 180-440
+tests: 140-450
 files:
 - docs/superpowers/plans/2026-12-23-a2294-finish-menu-pricing.md
 - apps/server/src/bill-reopen.ts
@@ -81,6 +85,9 @@ files:
 - apps/server/src/till-api.session-person.test.ts
 - apps/till/src/api/finish-table-types.ts
 - apps/till/src/api/floor-api.ts
+- apps/till/src/i18n/strings.ts
+- apps/till/src/i18n/strings/corrections.ts
+- apps/till/src/i18n/strings/corrections-gl.ts
 - apps/till/src/screens/finish-table.ts
 - apps/till/src/screens/finish-table-pricing.ts
 - apps/till/src/state/bill-windows.ts

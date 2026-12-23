@@ -402,9 +402,15 @@ it("prices unserved menu dishes in selection order without changing the paid bil
 });
 
 it("leaves an unpriceable discounted Soup out of the refund without losing Sirloin", async () => {
-  const { venue, app, cookie, partyId, tabId, rows, spec } = await dailyBill(1000, 0, "19.10", 0, {
-    allMissing: true,
-  });
+  const { venue, app, cookie, partyId, tabId, rows, spec, water } = await dailyBill(
+    1000,
+    0,
+    "19.10",
+    0,
+    {
+      allMissing: true,
+    },
+  );
   const soup = rows.find((row) => row.productId === spec.productIds.Soup)!.id;
   const steak = rows.find((row) => row.productId === spec.productIds.Sirloin)!.id;
   const body = {
@@ -417,6 +423,17 @@ it("leaves an unpriceable discounted Soup out of the refund without losing Sirlo
   const preview = (patch: object) =>
     send(app, cookie, "POST", `/api/parties/${partyId}/finish/preview`, { ...body, ...patch });
   expect((await preview({})).json).toMatchObject({ prices: { [soup]: null, [steak]: "11.10" } });
+  const quote = async (...ids: string[]) =>
+    (await preview({ selected: ids.map((lineId) => ({ lineId, quantity: "1.000" })) })).json;
+  expect.soft(await quote(steak)).toMatchObject({ prices: { [soup]: null }, overpaid: "11.10" });
+  expect.soft(await quote(water.id)).toMatchObject({ prices: { [soup]: null }, overpaid: "2.00" });
+  expect
+    .soft(await quote(steak, soup))
+    .toMatchObject({ prices: { [soup]: null }, overpaid: "11.10" });
+  expect.soft(await quote(soup, steak, water.id)).toMatchObject({
+    prices: { [soup]: null, [steak]: "11.10", [water.id]: "2.00" },
+    overpaid: "13.10",
+  });
   expect((await preview({ expectedBillRevision: body.expectedBillRevision - 1 })).json.code).toBe(
     "party.out_of_date",
   );

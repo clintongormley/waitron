@@ -205,6 +205,61 @@ it("sends on Enter typed in the note", async () => {
   await userEvent.keyboard("{Enter}");
   expect(calls).toHaveLength(1);
 });
+it("keeps held Soup charged when only Sirloin has a price", async () => {
+  const el = await mount({
+    dishes: [dish("soup"), dish("steak")],
+    refunds: { soup: "0.00", steak: "0.00" },
+    menuBills: ["bill-soup", "bill-steak"],
+    defaultReasonId: "house",
+    preview: async () => ({
+      prices: { soup: null, steak: "11.10" },
+      expectedRefunds: [
+        { billId: "bill-soup", overpaid: "0.00" },
+        { billId: "bill-steak", overpaid: "11.10" },
+      ],
+    }),
+  });
+  const calls = collect(el);
+  await el.updateComplete;
+  await click(el, "[data-confirm]");
+  expect(calls[0]).toMatchObject({
+    expectedRefunds: [{ billId: "bill-steak", overpaid: "11.10" }],
+    cancellations: [{ lineId: "soup" }, { lineId: "steak", refundHandoff: true }],
+  });
+  expect(calls[0]).not.toHaveProperty("cancellations.0.refundHandoff");
+});
+
+it.each([true, false])(
+  "keeps sent Soup in place during a new read after failure %s",
+  async (failed) => {
+    let reads = 0;
+    const el = await mount({
+      dishes: [dish("soup", "fired"), { ...dish("steak", "fired"), billId: "bill-soup" }],
+      refunds: { soup: "0.00", steak: "0.00" },
+      menuBills: ["bill-soup"],
+      defaultReasonId: "house",
+      preview: async () => {
+        if (++reads > 1) return new Promise<never>(() => {});
+        if (failed) throw new Error();
+        return { prices: { soup: null, steak: "11.10" }, expectedRefunds: [] };
+      },
+    });
+    await el.updateComplete;
+    const keep = "[data-answer='cancel.paid_still_charge']";
+    await click(
+      el,
+      '[data-dish="steak"] ' + (failed ? keep : '[data-answer="cancel.started_no_charge"]'),
+    );
+    expect(root(el).querySelector('[data-dish="soup"] ' + keep)).not.toBeNull();
+    expect(
+      root(el).querySelector<HTMLElementTagNameMap["wt-choice-tile"]>(
+        '[data-dish="soup"] [data-answer="cancel.started_no_charge"]',
+      )!.disabled,
+    ).toBe(true);
+    expect(reads).toBe(failed ? 1 : 2);
+  },
+);
+
 it("keeps Still charge available when the box cannot price a held menu dish", async () => {
   const el = await mount({
     dishes: [dish("flan")],

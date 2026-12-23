@@ -64,22 +64,27 @@ export async function previewFinish(
       const { received } = fundsOf(billId, meal, held);
       // Losing a menu discount can leave money owing even when a dish comes off.
       const balance = decimalToCents(received) - decimalToCents(meal);
-      if (balance < 0) throw new AppError("party.bill_outstanding", { partyId: args.partyId });
+      if (balance < total) throw new AppError("party.bill_outstanding", { partyId: args.partyId });
       return balance;
     };
-    for (const dish of selected) {
-      const next = await remove(dish);
-      prices[dish.line.id] = centsToDecimal(next - total);
-      total = next;
-    }
-    for (const dish of pending.values()) {
+    const trial = async (dish: (typeof dishes)[number]) => {
       try {
         const next = await withWriteUndone(tx, () => remove(dish));
         prices[dish.line.id] = centsToDecimal(next - total);
       } catch {
         prices[dish.line.id] = null;
       }
+    };
+    // Finish can remove in bill order. A later choice must never unlock a dish
+    // that would fail if removed first, even among the automatic held choices.
+    if (selected.length) for (const dish of dishes) await trial(dish);
+    for (const dish of selected) {
+      if (prices[dish.line.id] === null) continue;
+      const next = await remove(dish);
+      prices[dish.line.id] = centsToDecimal(next - total);
+      total = next;
     }
+    for (const dish of pending.values()) if (prices[dish.line.id] !== null) await trial(dish);
     return { overpaid: centsToDecimal(total), prices };
   });
 }

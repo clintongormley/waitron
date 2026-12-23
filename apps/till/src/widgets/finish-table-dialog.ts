@@ -238,7 +238,9 @@ export class TillFinishTableDialog extends LitElement {
   #priced(dish: UnservedDish) {
     return this.menuBills?.includes(dish.billId) && this.refunds[dish.lineId] !== undefined;
   }
-  #reprice(reset = false) {
+  #unavailable = new Set<string>();
+  #reprice(reset = false, retry = false) {
+    if (reset) this.#unavailable.clear();
     if (!this.preview) {
       this.#order = [];
       this.quote = undefined;
@@ -250,18 +252,39 @@ export class TillFinishTableDialog extends LitElement {
       .map((c) => c.lineId);
     const order = reset ? [] : this.#order.filter((id) => ids.includes(id));
     order.push(...ids.filter((id) => !order.includes(id)));
-    if (!reset && !this.priceFailure && JSON.stringify(order) === JSON.stringify(this.#order))
-      return;
+    if (!reset && !retry && JSON.stringify(order) === JSON.stringify(this.#order)) return;
     this.#order = order;
     this.quote = undefined;
     this.priceFailure = undefined;
     return this.preview(order).then(
       (quote) => {
-        if (this.#order === order) this.quote = quote;
+        if (this.#order !== order) return;
+        this.quote = quote;
+        this.#unavailable = new Set(
+          Object.keys(quote.prices).filter((id) => quote.prices[id] === null),
+        );
+        if (order.some((id) => this.#unavailable.has(id))) {
+          this.draft = {
+            ...this.draft,
+            choices: this.draft.choices.map((choice) =>
+              this.#unavailable.has(choice.lineId) ? { ...choice, refund: false } : choice,
+            ),
+          };
+          this.#order = order.filter((id) => !this.#unavailable.has(id));
+          this.quote = {
+            ...quote,
+            expectedRefunds: quote.expectedRefunds.filter(({ billId }) =>
+              this.dishes.some((d) => d.billId === billId && this.#order.includes(d.lineId)),
+            ),
+          };
+        }
       },
       (error: unknown) => {
-        if (this.#order === order)
-          this.priceFailure = failedTillRead(error, "finish_table.amounts_error");
+        if (this.#order !== order) return;
+        this.#unavailable = new Set(
+          this.dishes.filter((d) => this.#priced(d)).map((d) => d.lineId),
+        );
+        this.priceFailure = failedTillRead(error, "finish_table.amounts_error");
       },
     );
   }
@@ -412,7 +435,7 @@ export class TillFinishTableDialog extends LitElement {
         data-answer=${key}
         .label=${t(key as StringKey)}
         .hint=${refund ? (loading ?? hint) : hint}
-        .disabled=${this.#busy() || this.confirmationLocked || (refund && (price === null || (this.#priced(dish) && !!this.priceFailure)))}
+        .disabled=${this.#busy() || this.confirmationLocked || (refund && this.#unavailable.has(dish.lineId))}
         .selected=${choice.preparationStarted === preparationStarted && choice.refund === refund}
         @click=${() =>
           this.#set({
@@ -424,8 +447,7 @@ export class TillFinishTableDialog extends LitElement {
     const keep =
       this.allowKeepCharge ||
       (this.#priced(dish) &&
-        (this.priceFailure ||
-          price === null ||
+        (this.#unavailable.has(dish.lineId) ||
           (choice.preparationStarted === false && !choice.refund)));
     const plain = canRefund && !asks && !started && !keep;
     return html`<section class="dish" data-dish=${dish.lineId} aria-label=${dish.name}>
@@ -618,7 +640,10 @@ export class TillFinishTableDialog extends LitElement {
       },
       retry: () => {
         if (this.isConnected && this.active && !locked && !this.reasonsLoading)
-          return Promise.all([this.retryReasons?.(), this.priceFailure && this.#reprice()]);
+          return Promise.all([
+            this.retryReasons?.(),
+            this.priceFailure && this.#reprice(false, true),
+          ]);
       },
     });
     const content = html`
@@ -683,7 +708,7 @@ export class TillFinishTableDialog extends LitElement {
       <div slot="footer" class="finish-footer" ${ignoreEarlyPress()}>
         ${
           this.priceFailure && !this.reasonsFailure
-            ? firstReadNotice(this.priceFailure, () => this.#reprice(), true)
+            ? firstReadNotice(this.priceFailure, () => this.#reprice(false, true), true)
             : this.#priceRead.view === "waiting" && this.#reasonRead.view !== "waiting"
               ? firstReadNotice("waiting", undefined, true)
               : nothing
