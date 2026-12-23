@@ -63,6 +63,7 @@ import {
   createDepartment,
   listDepartments,
   listZoneOffers,
+  collectionOffers,
   menuState,
   listVenueReadiness,
   resolveZoneContext,
@@ -3218,5 +3219,31 @@ it("keeps a fixed online menu across customer edits and distinguishes off from i
     await expect(
       updateMenuPeriod(tx, mornings, { onlineMenu: { menuId: randomUUID() } }),
     ).rejects.toMatchObject({ code: "menu.not_found" });
+  });
+});
+
+it("uses only the online menu for collection offers and last orders", async () => {
+  const v = await timed();
+  const { Breakfast, Lunch, Dinner } = v.menus;
+  const { mornings } = v.periods;
+  await scoped(async (tx) => {
+    const read = () => collectionOffers(tx, v.diningRoom, madrid(MONDAY, "10:00"));
+    await updateMenuPeriod(tx, mornings, { staffMenuIds: [Dinner] });
+    expect((await read()).offers.menus.map((m) => m.id)).toEqual([Breakfast]);
+    const offsets = [{ kind: "no_preparation" as const, minutes: 25 }];
+    await updateMenuPeriod(tx, mornings, { onlineMenu: { menuId: Lunch }, lastOrders: offsets });
+    const { service, offers } = await read();
+    expect(offers.defaultMenuId).toBe(Lunch);
+    expect(offers.menus.map((m) => m.id)).toEqual([Lunch]);
+    expect(service.orderableMenuIds).toEqual([Lunch]);
+    expect(service.lastOrders?.runs.find((run) => run.periodId === mornings)).toMatchObject({
+      menuIds: [Lunch],
+      offsets,
+    });
+    await updateMenuPeriod(tx, mornings, { onlineMenu: { menuId: null } });
+    const off = await read();
+    expect(off.offers.menus).toEqual([]);
+    expect(off.service.orderableMenuIds).toEqual([]);
+    expect(off.service.lastOrders?.runs.some((run) => run.periodId === mornings)).toBe(false);
   });
 });

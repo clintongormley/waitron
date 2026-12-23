@@ -183,13 +183,15 @@ export async function departmentDay(
       id: menuPeriods.id,
       name: menuPeriods.name,
       menuId: menuPeriods.menuId,
+      onlineMenu: menuPeriods.onlineMenu,
       staffMenuIds: menuPeriods.staffMenuIds,
       lastOrders: menuPeriods.lastOrders,
     })
     .from(menuPeriods)
     .where(eq(menuPeriods.departmentId, departmentId))
     .orderBy(asc(menuPeriods.name), asc(menuPeriods.id));
-  const periods = rows.map(({ id, name, menuId, lastOrders }) => ({
+  const periods = rows.map(({ id, name, menuId, onlineMenu, lastOrders }) => ({
+    onlineMenu,
     id,
     name,
     menuId,
@@ -250,13 +252,19 @@ export async function resolveDepartmentService(
   tx: Transaction,
   departmentId: string,
   at: Date,
-  prepared?: { clock?: BusinessDayClock; plan?: DayPlan },
+  prepared?: { clock?: BusinessDayClock; plan?: DayPlan; collection?: boolean },
 ): Promise<DepartmentService> {
   await assertDepartment(tx, departmentId);
   const clock = prepared?.clock ?? (await readVenueClock(tx));
   const moment = serviceMomentAt(at, clock);
   const day = await departmentDay(tx, departmentId, moment, clock, prepared?.plan);
-  const { periods, staff } = day;
+  const periods = prepared?.collection
+    ? day.periods.flatMap((period) => {
+        const menuId = period.onlineMenu === null ? period.menuId : period.onlineMenu.menuId;
+        return menuId === null ? [] : [{ ...period, menuId }];
+      })
+    : day.periods;
+  const staff = prepared?.collection ? [] : day.staff;
   const menusOf = (periodId: string): string[] => {
     const period = periods.find((entry) => entry.id === periodId)!;
     return [
@@ -276,6 +284,7 @@ export async function resolveDepartmentService(
     endedMenus: [],
     keepOpen: null,
   };
+  if (moment === null && prepared?.collection) return closed;
   if (moment === null)
     return {
       ...closed,
@@ -284,7 +293,9 @@ export async function resolveDepartmentService(
     };
 
   const context = serviceDayContext(clock, moment.businessDay);
-  const ranges = day.ranges;
+  const ranges = prepared?.collection
+    ? day.ranges.filter((range) => periods.some((period) => period.id === range.periodId))
+    : day.ranges;
   const runs = serviceRuns(ranges);
   const running = rangeInForce(runs, moment.minute, context.dayCutover, context);
   const next = runs.find((run) => {
@@ -357,9 +368,11 @@ export async function resolveDepartmentService(
     customerMenuId: period?.menuId ?? null,
     orderableMenuIds,
     keepOpen: keepOpenSubject(ranges, day, moment, context.dayCutover, context),
-    endedMenus: [...endedPeriod]
-      .filter(([menuId]) => !orderableMenuIds.includes(menuId))
-      .map(([menuId, ended]) => ({ menuId, ...ended })),
+    endedMenus: prepared?.collection
+      ? []
+      : [...endedPeriod]
+          .filter(([menuId]) => !orderableMenuIds.includes(menuId))
+          .map(([menuId, ended]) => ({ menuId, ...ended })),
   };
 }
 

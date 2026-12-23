@@ -932,6 +932,25 @@ export async function listZoneOffers(
     options.withDefault === false
       ? null
       : await zoneServiceState(tx, zoneId, context.departmentId, at);
+  return publishedOffers(tx, published, state, membership, options.menuItemIds);
+}
+
+export async function collectionOffers(tx: Transaction, zoneId: string, at: Date) {
+  const { departmentId } = await resolveZoneContext(tx, zoneId);
+  const state = await zoneServiceState(tx, zoneId, departmentId, at, true);
+  const { service } = state;
+  const published = await zoneLiveDocuments(tx, zoneId, [], service.orderableMenuIds);
+  const offers = await publishedOffers(tx, published, state);
+  return { service, offers };
+}
+
+async function publishedOffers(
+  tx: Transaction,
+  published: Awaited<ReturnType<typeof zoneLiveDocuments>>,
+  state: Awaited<ReturnType<typeof zoneServiceState>> | null,
+  membership?: Awaited<ReturnType<typeof zonePeriodMembership>>,
+  menuItemIds?: readonly string[],
+): Promise<ServiceZoneOffers> {
   const service = state?.service ?? null;
   const defaultMenuId = service?.open
     ? servedDefault(
@@ -948,17 +967,18 @@ export async function listZoneOffers(
     id: menuId,
     name: document.menuName,
     isDefault: menuId === defaultMenuId,
-    audience: (membership.find(
-      (row) => row.menuId === menuId && row.periodId === service?.periodId,
-    ) ?? membership.find((row) => row.menuId === menuId))!.audience,
+    audience:
+      membership === undefined
+        ? "customer"
+        : (membership.find((row) => row.menuId === menuId && row.periodId === service?.periodId) ??
+            membership.find((row) => row.menuId === menuId))!.audience,
     orderable: isOrderable(menuId),
     endedPeriodName: ended.get(menuId) ?? null,
     versionId,
     structure: document.root,
     home: document.home,
   }));
-  const copies =
-    options.menuItemIds === undefined ? zoneSetMenuCopies(published, isOrderable) : new Map();
+  const copies = menuItemIds === undefined ? zoneSetMenuCopies(published, isOrderable) : new Map();
   const {
     offers: served,
     setMenuOffers,
@@ -966,7 +986,7 @@ export async function listZoneOffers(
   } = await applyLiveFields(
     tx,
     published.map((menu) => menu.document),
-    options.menuItemIds === undefined ? undefined : new Set(options.menuItemIds),
+    menuItemIds === undefined ? undefined : new Set(menuItemIds),
     [...copies.values()],
   );
   return {
@@ -1647,9 +1667,15 @@ export async function readZoneClosingStates(
 
 /** The department's service and the zone's own closure state at `at`, sharing one clock and
  *  one day plan between them. */
-async function zoneServiceState(tx: Transaction, zoneId: string, departmentId: string, at: Date) {
+async function zoneServiceState(
+  tx: Transaction,
+  zoneId: string,
+  departmentId: string,
+  at: Date,
+  collection = false,
+) {
   const prepared = await readServiceDayPlan(tx, at);
-  const service = await resolveDepartmentService(tx, departmentId, at, prepared);
+  const service = await resolveDepartmentService(tx, departmentId, at, { ...prepared, collection });
   const zoneDay = await zoneClosureDays(tx, [zoneId], at, prepared);
   const zoneOpen = !closedZoneIdsIn(zoneDay).has(zoneId);
   return {
