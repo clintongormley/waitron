@@ -412,6 +412,7 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
   venue as open. Each listing follows the whole venue or one department; a closed season marks it
   "Temporarily closed". Waitron Cloud does everything that faces Google; a level 2 feature, not
   needed for go-live. Waits for Google to approve Waitron's Google project (owner's application).
+  Do not send a starter week nobody has changed: since A2301 it is open all day, every day.
   [Design](superpowers/specs/2026-11-29-google-listing-hours-design.md)
 
 - **Try the Calendar's long press on real Android and iOS phones (A720).**

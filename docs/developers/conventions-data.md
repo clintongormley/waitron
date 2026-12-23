@@ -995,7 +995,7 @@ export, finds the target holding the exported four, and asks `resolveDepartmentS
 `validateSeasonWeeks` (`packages/venue-service/src/configuration-transfer.ts`) refuses, among
 others: a season name that is blank, held by another season, or has spaces around it
 (`setup.request_invalid`, field `seasons.name`); a season start that is not a common year's date or is `02-29`; a range off the
-quarter-hour (an endpoint exactly at the changeover excepted) or overlapping another on the same day; on a season day, a department range with no
+quarter-hour (an endpoint exactly at the changeover excepted, and equal start and end times, which are read as the whole day under the bundle's day start) or overlapping another on the same day; on a season day, a department range with no
 period (Closed) and a zone range of any kind but `closed`. It accepts a season with fewer than
 seven day rows, and checks no skipped clock hour on a season day, as a season week has no date.
 A day row naming a special-day date the bundle does not hold is refused; special days themselves
@@ -1067,7 +1067,7 @@ cannot hide the hours of a future period. The same clock check covers the result
 
 A configuration transfer carries both tables (`VENUE_SERVICE_CONFIGURATION_TRANSFER`). The import refuses, as `setup.request_invalid` naming
 the field, a bundle the writer could not have stored: two special-day dates on one date; a
-special-day day row with a season or a weekday; paint off the quarter-hour (an endpoint exactly at the changeover excepted) or overlapping; paint at a time the clocks skip, a repeating date checked at its
+special-day day row with a season or a weekday; paint off the quarter-hour (an endpoint exactly at the changeover excepted; equal start and end times are read as the whole day, as for a season week) or overlapping; paint at a time the clocks skip, a repeating date checked at its
 next occurrence from the venue's date of the bundle's `createdAt`. Zone closure tails outside
 department hours are accepted and become effective only where the resolved hours overlap them. The cases are under "special days in a configuration bundle" in
 `packages/venue-service/src/configuration-transfer.test.ts` and "special days in a configuration

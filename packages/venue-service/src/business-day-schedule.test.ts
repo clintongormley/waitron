@@ -2776,8 +2776,8 @@ it("lists the same conflicts for many yearly special days", async () => {
 
 describe("a week of whole days when the day's start moves", () => {
   const everyDay = [0, 1, 2, 3, 4, 5, 6];
-  async function openAllWeek() {
-    const v = await fixture([]);
+  async function openAllWeek(...painted: Parameters<typeof fixture>) {
+    const v = await fixture(...painted);
     await withTransaction(suite.db, (tx) =>
       replaceMenuWeek(
         tx,
@@ -2812,7 +2812,7 @@ describe("a week of whole days when the day's start moves", () => {
   }
 
   it("stays open with one menu at every half hour as the start moves later, then earlier", async () => {
-    const { move, service } = await openAllWeek();
+    const { move, service } = await openAllWeek([]);
     await move(E, "07:00");
     await move("2026-11-06", "03:00");
     const shut: string[] = [];
@@ -2829,7 +2829,7 @@ describe("a week of whole days when the day's start moves", () => {
   });
 
   it("keeps the rest of the day open around a special day's closed hours, and a whole-day closure closed", async () => {
-    const { v, move, service } = await openAllWeek();
+    const { v, move, service } = await openAllWeek([]);
     const close = (date: string, startsAt: string, endsAt: string) =>
       withTransaction(suite.db, (tx) =>
         paintedDay(tx, v, { name: date, date, ranges: [{ periodId: null, startsAt, endsAt }] }),
@@ -2842,5 +2842,23 @@ describe("a week of whole days when the day's start moves", () => {
     expect(await open("2026-11-10T14:00:00Z")).toBe(false);
     expect(await open("2026-11-10T20:00:00Z")).toBe(true);
     expect(await open("2026-11-11T12:00:00Z")).toBe(false);
+  });
+
+  it("keeps a zone closed from the new start to the next on a special day it is closed for throughout", async () => {
+    const { v, move } = await openAllWeek([range("05:00", "05:00")], {
+      zone: true,
+      date: "2026-11-07",
+    });
+    await move(E, "07:00");
+    const closed = (time: string) =>
+      withTransaction(
+        suite.db,
+        async (tx) =>
+          (await readZoneClosingStates(tx, [v.zoneId!], new Date(time))).get(v.zoneId!)?.closed,
+      );
+    expect(await closed("2026-11-07T05:59:59Z")).toBe(false);
+    expect(await closed("2026-11-07T06:00:00Z")).toBe(true);
+    expect(await closed("2026-11-08T05:59:59Z")).toBe(true);
+    expect(await closed("2026-11-08T06:00:00Z")).toBe(false);
   });
 });

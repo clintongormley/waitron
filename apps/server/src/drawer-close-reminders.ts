@@ -14,6 +14,7 @@ import { businessDayAt, type BusinessDayClock } from "@waitron/shared";
 import {
   addDays,
   clockChangesBetween,
+  isWholeDay,
   localTimeOccurrences,
   readPlannedServiceGuides,
   serviceDayContext,
@@ -36,7 +37,7 @@ async function latestReminderAt(tx: Transaction, clock: BusinessDayClock, now: D
     const { startAt, endAt, dayCutover } = serviceDayContext(clock, date);
     const dayEnd = Date.parse(endAt);
     const ranges = [...departmentRanges.values()].flatMap((days) => days.get(date) ?? []);
-    let closing = Number.NEGATIVE_INFINITY;
+    let closing = ranges.some(isWholeDay) ? dayEnd : Number.NEGATIVE_INFINITY;
     for (const { endsAt } of ranges) {
       const end = endsAt.slice(0, 5);
       const endDate = end <= dayCutover ? addDays(date, 1) : date;

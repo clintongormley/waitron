@@ -46,6 +46,14 @@ publication dates, imports), so it needs a decision.
   price of a dish it lists, even when staff pick it from another menu. Moving tables keeps the
   prices of dishes already ordered. [Zone menus](../superpowers/plans/2026-12-22-g-a1523-zone-menu.md)
 
+- **A2301, 2026-12-23.** On the one night the business-day start moves later, a day open all day
+  stays open until the new start, but its shown end is the old start, and so is the last end shown
+  for a kitchen station after a zone closure that night. If that date has a partly painted special
+  day, or a zone closed all day is opened for part of it, those hours or that closure end at the old
+  start. Until a venue sets its hours, seating a table warns about any booking later that day. In
+  the Calendar, turning on **Every year** for a whole-day closure is refused when its date has
+  another start than the yearly one.
+
 - **A876, watcher 2026-11-23.** When a later business-day start creates a day longer than 24 hours,
   Calendar cuts the season's opening hours and zone closures at hour 24 if the date has a special
   day (`cutSeason` in `packages/venue-service/src/day-resolver.ts`). A yearly closure saved under the

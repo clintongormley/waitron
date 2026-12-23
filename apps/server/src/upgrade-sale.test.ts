@@ -170,23 +170,26 @@ it("enrols a real till and records a primary cash sale on the copy, continuing i
   }
 });
 
-it("makes its sale after the day's start has changed", async () => {
-  const f = await fixture();
-  try {
-    const copy = await openVenueDatabase(f.config.venueDir);
+it.each(["07:00:00", "05:50:00"])(
+  "makes its sale after the day's start has changed to %s",
+  async (dayCutover) => {
+    const f = await fixture();
     try {
-      await copy.venue
-        .insert(dayCutoverChanges)
-        .values({ effectiveBusinessDay: "2001-01-01", dayCutover: "07:00:00" });
+      const copy = await openVenueDatabase(f.config.venueDir);
+      try {
+        await copy.venue
+          .insert(dayCutoverChanges)
+          .values({ effectiveBusinessDay: "2001-01-01", dayCutover });
+      } finally {
+        await copy.close();
+      }
+      const result = await checkUpgradeSale(f.config, f.env, { socketPath: f.socketPath });
+      expect(result).toMatchObject({ total: "1.00", fiscalBackend: "verifactu", fiscalRecords: 2 });
     } finally {
-      await copy.close();
+      await f.close();
     }
-    const result = await checkUpgradeSale(f.config, f.env, { socketPath: f.socketPath });
-    expect(result).toMatchObject({ total: "1.00", fiscalBackend: "verifactu", fiscalRecords: 2 });
-  } finally {
-    await f.close();
-  }
-});
+  },
+);
 
 it("fails the upgrade when the host has not confirmed this start's clock", async () => {
   const f = await fixture(false);

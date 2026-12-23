@@ -16,7 +16,7 @@ import {
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedPerson, seedVenue, seedZone } from "@waitron/db/testing/seed.js";
 import { targetSeasons } from "./season-weeks.js";
-import { replaceMenuWeek, saveMenuPeriod } from "./menu-timetable.js";
+import { replaceMenuWeek, resolveDepartmentService, saveMenuPeriod } from "./menu-timetable.js";
 import { configureZone, createDepartment } from "./operations.js";
 import {
   deleteSpecialDay,
@@ -781,6 +781,45 @@ describe("saveSpecialDay", () => {
       const v = await venue();
       const saved = await save(null, skipping("2026-03-29", false, v), new Date("2026-01-10"));
       expect(saved.paint).toHaveLength(1);
+    });
+
+    it("saves a whole-day closure on a day whose 02:30 start the clocks skip, and closes that day", async () => {
+      const v = await venue();
+      await db
+        .insert(dayCutoverChanges)
+        .values({ effectiveBusinessDay: "2026-01-01", dayCutover: "02:30:00" });
+      const at = new Date("2026-01-10T10:00:00Z");
+      const whole = { startsAt: "02:30", endsAt: "02:30" };
+      const slots = [{ periodId: v.dinner, ...whole }];
+      await scoped((tx) =>
+        replaceMenuWeek(
+          tx,
+          v.restaurant,
+          [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, slots })),
+          at,
+          1,
+        ),
+      );
+      const date = "2026-03-29";
+      const paint = [{ departmentId: v.restaurant, date, ranges: [{ periodId: null, ...whole }] }];
+      const saved = await save(
+        null,
+        { name: "Repairs", repeatsYearly: false, dates: dates([date]), paint },
+        at,
+      );
+      expect((await scoped((tx) => readSpecialDay(tx, saved.id, at))).paint).toEqual(paint);
+      for (const [instant, open] of [
+        ["2026-03-29T01:29:59Z", true],
+        ["2026-03-29T01:30:00Z", false],
+        ["2026-03-29T12:00:00Z", false],
+        ["2026-03-30T00:29:59Z", false],
+        ["2026-03-30T00:30:00Z", true],
+      ] as const)
+        expect(
+          (await scoped((tx) => resolveDepartmentService(tx, v.restaurant, new Date(instant))))
+            .open,
+          instant,
+        ).toBe(open);
     });
 
     const painted = (v: Venue, ranges: unknown[]) => ({

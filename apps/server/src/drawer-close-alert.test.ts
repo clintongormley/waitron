@@ -5,6 +5,7 @@ import {
   appendDrawerEntry,
   billPayments,
   CORE_MIGRATIONS,
+  dayCutoverChanges,
   devices,
   finishDrawerClose,
   isReceiptPrinter,
@@ -120,6 +121,38 @@ it("keeps Friday's reminder visible when Saturday's grace hour crosses the day s
   expect(await warnings("2026-11-22T05:10:00.000Z")).toEqual(fridayReminder);
   expect(await warnings("2026-11-22T05:30:00.000Z")).toMatchObject([
     { since: "2026-11-22T05:30:00.000Z" },
+  ]);
+});
+
+it("waits one hour after an all-day service ends on the night the day's start moves later", async () => {
+  await withTransaction(store.db, async (tx) => {
+    const [menu] = await tx.insert(menus).values({ name: "All day menu" }).returning();
+    const { id: department } = await createDepartment(tx, {
+      name: "Restaurant",
+      orderStart: "table",
+    });
+    const { id: periodId } = await saveMenuPeriod(tx, department, {
+      name: "All day",
+      menuId: menu!.id,
+      staffMenuIds: [],
+    });
+    const slots = [{ periodId, startsAt: "06:00", endsAt: "06:00" }];
+    await replaceMenuWeek(
+      tx,
+      department,
+      Array.from({ length: 7 }, (_, weekday) => ({ weekday, slots })),
+      new Date(friday),
+      1,
+    );
+    await tx
+      .insert(dayCutoverChanges)
+      .values({ effectiveBusinessDay: "2026-11-21", dayCutover: "08:00:00" });
+  });
+  await cash(1000);
+  expect(await warnings("2026-11-21T06:00:00.000Z")).toEqual([]);
+  expect(await warnings("2026-11-21T07:59:59.999Z")).toEqual([]);
+  expect(await warnings("2026-11-21T08:00:00.000Z")).toMatchObject([
+    { since: "2026-11-21T08:00:00.000Z" },
   ]);
 });
 

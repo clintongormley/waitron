@@ -15,7 +15,7 @@ import { persons } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { planVenue, type VenueRequest } from "@waitron/provisioning";
 import { applyAllocatedTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
-import { replaceMenuWeek, resolveDepartmentService } from "@waitron/venue-service";
+import { replaceMenuWeek, resolveDepartmentService, saveSpecialDay } from "@waitron/venue-service";
 import { ALL_MODULES } from "./modules.js";
 import { createClockVenue, type ClockVenue } from "./testing/clock-venue.js";
 import { schemaVersionsByModule } from "./backup-manifest.js";
@@ -201,5 +201,66 @@ it("keeps whole days open all day under another day start, in the file and in th
         await resolveDepartmentService(tx, department!.id, new Date(`2026-01-10T${time}:00Z`)),
         time,
       ).toMatchObject({ open: true, orderableMenuIds: [expect.any(String)] });
+  });
+});
+
+it("imports a whole-day closure on a day whose start the clocks skip, and keeps it closed", async () => {
+  const at = new Date("2026-01-05T09:00:00Z");
+  const venue = await createClockVenue(source.db, () => at);
+  await withTransaction(source.db, async (tx) => {
+    const [period] = await tx.select().from(menuPeriods);
+    const { departmentId, id: periodId } = period!;
+    const revision = await readBusinessDayRevision(tx);
+    const slots = [{ periodId, startsAt: "05:00", endsAt: "05:00" }];
+    await replaceMenuWeek(
+      tx,
+      departmentId,
+      [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, slots })),
+      at,
+      revision,
+    );
+    const date = "2026-03-29";
+    await saveSpecialDay(
+      tx,
+      null,
+      {
+        name: "Repairs",
+        repeatsYearly: false,
+        dates: [{ date, closedAllDay: false }],
+        paint: [
+          {
+            departmentId,
+            date,
+            ranges: [{ periodId: null, startsAt: "05:00", endsAt: "05:00" }],
+          },
+        ],
+      },
+      at,
+      revision,
+    );
+    await tx
+      .insert(dayCutoverChanges)
+      .values({ effectiveBusinessDay: "2026-01-02", dayCutover: "02:30:00" });
+  });
+  const { bundle, versions } = await exportedBundle(venue, at);
+  expect(bundle.venue.dayCutover).toBe("02:30:00");
+  await applyVenue(planVenue({ ...importRequest, dayCutover: "04:00" }, ALL_MODULES), {
+    db: target.db,
+    modules: ALL_MODULES,
+    beforeCommit: (tx) => importConfigurationTables(tx, bundle, ALL_MODULES, versions),
+  });
+  await withTransaction(target.db, async (tx) => {
+    const [department] = await tx.select({ id: departments.id }).from(departments);
+    for (const [instant, open] of [
+      ["2026-03-28T12:00:00Z", true],
+      ["2026-03-29T03:00:00Z", false],
+      ["2026-03-29T12:00:00Z", false],
+      ["2026-03-30T01:00:00Z", false],
+      ["2026-03-30T12:00:00Z", true],
+    ] as const)
+      expect(
+        (await resolveDepartmentService(tx, department!.id, new Date(instant))).open,
+        instant,
+      ).toBe(open);
   });
 });

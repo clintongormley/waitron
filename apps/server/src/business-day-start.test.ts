@@ -1054,20 +1054,6 @@ describe("a Save takes the next changeover", () => {
   describe("while tonight's 21:00 waits and the 05:00 changeover has passed (Wed 13:00)", () => {
     const wednesday = "2026-10-21T11:00:00Z";
     beforeEach(async () => {
-      // The fixture's weekday 09:00–17:00 would clash with every start these cases save.
-      await inTx(async (tx) => {
-        const departmentId = (
-          await tx.execute<{ id: string }>(sql`select id from departments limit 1`)
-        ).rows[0]!.id;
-        await replaceMenuWeek(
-          tx,
-          departmentId,
-          [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, slots: [] })),
-          at,
-          1,
-          {},
-        );
-      });
       expect(
         (await save(tuesday, proposal({ effectiveBusinessDay: "2026-10-21", dayCutover: "21:00" })))
           .status,

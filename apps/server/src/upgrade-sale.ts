@@ -124,16 +124,12 @@ async function prepareSale(config: ServerConfig) {
       });
       const at = new Date();
       const start = inForceClock(await readVenueClock(tx), at).dayCutover.slice(0, 5);
-      const middle = `${String((Number(start.slice(0, 2)) + 12) % 24).padStart(2, "0")}:${start.slice(3, 5)}`;
       await replaceMenuWeek(
         tx,
         department.id,
         [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
           weekday,
-          slots: [
-            { periodId: period.id, startsAt: start, endsAt: middle },
-            { periodId: period.id, startsAt: middle, endsAt: start },
-          ],
+          slots: [{ periodId: period.id, startsAt: start, endsAt: start }],
         })),
         at,
         await readBusinessDayScheduleRevision(tx),

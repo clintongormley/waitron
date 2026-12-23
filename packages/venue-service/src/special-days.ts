@@ -42,6 +42,7 @@ import { joinTouching } from "./season-weeks.js";
 import { inForceClock, scheduleCutovers, settledClock } from "./service-day-context.js";
 import {
   clockTimeSkippedInDay,
+  isWholeDay,
   onDay,
   parseRanges,
   type ClosedRange,
@@ -108,7 +109,7 @@ export function firstSkippedEnd<T extends ClosedRange>(
   holidays: HolidayDates,
 ): { range: T; end: "startsAt" | "endsAt"; date: LocalDate } | null {
   const date = rule.repeats ? (nextSpecialDate(rule, from, holidays) ?? rule.date) : rule.date;
-  for (const range of ranges)
+  for (const range of ranges.filter((range) => !isWholeDay(range)))
     for (const end of ["startsAt", "endsAt"] as const)
       if (clockTimeSkippedInDay(clock, date, range[end], end === "endsAt"))
         return { range, end, date };
