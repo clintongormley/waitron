@@ -290,7 +290,6 @@ export interface BillRefunding extends PayingOrder {
   most?: string;
   terminal: boolean;
   asked: RefundAsk | null;
-  /** How the document goes, as {@link asked} was pressed; not part of its resend key. */
   receipt?: RefundReceiptAnswer;
   deliveryOptions?: InvoiceDeliveryOptions;
   refusal: DialogRefusal | null;

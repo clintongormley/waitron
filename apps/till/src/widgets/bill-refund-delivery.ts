@@ -19,7 +19,6 @@ export interface RefundReceiptOffer {
   mayPrint: boolean;
   emailAvailable: boolean;
   equipment: DeviceEquipment | null;
-  /** The document asked about, a bill's first receipt included. */
   correctionDue: CorrectionDue;
 }
 
