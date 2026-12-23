@@ -24,7 +24,7 @@ The export leaves out sales, paired devices and the printer each one uses, card 
 
 Connect the new box to the venue’s network and switch it on. While the Preparation box is on, `waitron.local` may open that one, so use the address with numbers that the new box’s screen shows, such as `http://192.168.1.21/setup/trust`. A box you have reset still opens at `waitron.local`.
 
-The certificate page may tell you not to install the certificate if the venue already has a Waitron box. That is for adding a spare. Here you are starting a new restaurant, so check that the address is the new box’s, install its certificate and continue.
+The new box’s certificate page may say “If this venue already uses Waitron for real sales, do not install this certificate.” Sales on your Preparation box are for practice. Check that the address belongs to the new box, install its certificate and continue.
 
 Choose **Start a new restaurant**. If setup has found the Preparation box, it offers **Join it as a spare** first: do not choose that. **Start a new restaurant** is below it, under **Other choices**. Switch on **I understand this cannot be undone** and confirm. From then on, this box sends every sale to the tax agency.
 

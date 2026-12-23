@@ -630,11 +630,14 @@ nothing in `apps/server` sets a `Strict-Transport-Security` header (`landing-lis
 pins its absence on the plain-HTTP page only, #290); or an operator gives the box a `WAITRON_TLS_*`
 pair from an authority the tills already trust (#141). Each matters only while the box answers
 `waitron.local` (`watchVenueName` in `apps/server/src/mdns.ts`). The owner answered "y" to the watcher's "D plus B": accept the three ways as a deliberate
-limit (D), and warn on the new box's certificate page (B). Since A947-SETUP-MODE-WARNING, a box with no node identity
-says not to install its certificate where the venue already has a Waitron server, and to switch to
-the spare instead. It says so over plain HTTP and HTTPS, on its certificate guide (in English and
-Spanish, before the first step) and on its connection page (in the page's language, beside the
-download). On a box in setup mode, the guide leaves it out while the box's latest ask heard another box answer `waitron.local`, since the guide then tells a person adding a spare that they do not need this certificate; a box showing its recovery page does not ask, so its guide always shows it (`apps/server/src/trust-page.ts`, `apps/server/src/connection-bootstrap-page.ts`).
+limit (D), and warn on the new box's certificate page (B). On 23 December 2026 the watcher narrowed
+the warning to real sales (A2325). On a box with no node identity, the warning tells you not to
+install the certificate if the venue already uses Waitron for real sales. It appears once in the page’s
+language over HTTP and HTTPS before the first step of the certificate guide and beside the download on the
+connection page. In setup, the guide shows the spare instructions instead when another box
+answers `waitron.local` and this box has a numbered address. In recovery the box does not ask,
+so the guide keeps the warning when it offers the certificate
+(`apps/server/src/trust-page.ts`, `apps/server/src/connection-bootstrap-page.ts`).
 
 **A pre-production main box that is trading gives `waitron.local` way to another box; a production one keeps
 answering it, with no alert (watcher, 2026-11-28, A1648).** A pre-production main box that is
