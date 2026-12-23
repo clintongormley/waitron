@@ -81,6 +81,9 @@ const originalEmail = and(
   eq(invoiceDeliveries.madeByRetry, false),
 );
 
+const CUSTOMER_LIMIT = 50;
+
+/** Null means the search is too broad to display or export. */
 export async function findInvoiceCustomers(tx: Transaction, input: string) {
   const text = input.trim();
   const compact = text.replace(/\s/gu, "");
@@ -100,6 +103,7 @@ export async function findInvoiceCustomers(tx: Transaction, input: string) {
     : [];
   const saleIds = [...ids("sale"), ...originals.map((row) => row.saleId)];
   const groups = saleIds.length ? await invoiceMatches(tx, saleIds) : [];
+  if (!groups) return null;
   const { recipients, namedReceipts } = await deliveryMatches(
     tx,
     deliveryIds,
@@ -116,7 +120,8 @@ export async function findInvoiceCustomers(tx: Transaction, input: string) {
       ? [{ sourceId, identity: { email }, sales: [], payments: [payment] }]
       : [],
   );
-  return [...invoices, ...recipients, ...orders, ...payers];
+  const customers = [...invoices, ...recipients, ...orders, ...payers];
+  return customers.length > CUSTOMER_LIMIT ? null : customers;
 }
 
 async function paymentMatches(tx: Transaction, ids: string[]) {
@@ -304,7 +309,28 @@ async function deliveryMatches(tx: Transaction, ids: string[], saleIds: string[]
   return { recipients, namedReceipts };
 }
 
+function invoiceIdentity({
+  taxId,
+  identifierType,
+  identifierCountryCode,
+}: RecipientIdentifier): RecipientIdentifier {
+  return identifierType && identifierCountryCode
+    ? { taxId, identifierType, identifierCountryCode }
+    : { taxId: normaliseInvoiceTaxId(taxId) };
+}
+
 async function invoiceMatches(tx: Transaction, ids: string[]) {
+  // A common fragment can hold up sales while we load thousands of invoices.
+  // Distinct spellings may still name one customer, so only reject on a proven lower bound.
+  if (ids.length > CUSTOMER_LIMIT) {
+    const sample = tx.all<RecipientIdentifier>(sql`
+      select distinct counterparty_tax_id as taxId, counterparty_identifier_type as identifierType,
+        counterparty_identifier_country_code as identifierCountryCode
+      from sales where id in ${selectedIds(ids)} and counterparty_tax_id is not null
+      limit ${CUSTOMER_LIMIT + 1}`);
+    if (new Set(sample.map((row) => JSON.stringify(invoiceIdentity(row)))).size > CUSTOMER_LIMIT)
+      return null;
+  }
   // A name can change between invoices. Expand only the exact issuing country, kind and number.
   const matches = tx.all<{ id: string }>(sql`
     select id from sales where counterparty_tax_id is not null and
@@ -319,11 +345,7 @@ async function invoiceMatches(tx: Transaction, ids: string[]) {
   );
   const groups = new Map<string, { identity: RecipientIdentifier; sales: InvoiceCustomerSale[] }>();
   for (const sale of rows.reverse()) {
-    const { identifierType, identifierCountryCode } = sale;
-    const identity: RecipientIdentifier =
-      identifierType && identifierCountryCode
-        ? { taxId: sale.taxId, identifierType, identifierCountryCode }
-        : { taxId: normaliseInvoiceTaxId(sale.taxId) };
+    const identity = invoiceIdentity(sale);
     const key = JSON.stringify(identity);
     const group = groups.get(key);
     if (group) group.sales.push(sale);
