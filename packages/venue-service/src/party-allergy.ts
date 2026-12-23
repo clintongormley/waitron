@@ -223,7 +223,11 @@ export async function writePartyAllergy(
     kind: "party.allergy_answered",
     subjectId: id,
     personId: operatorId,
-    data: { answer: input.answer, guestCount: guests.length },
+    data: {
+      answer: input.answer,
+      guestCount: seen.size,
+      ...(customer && { customer: true as const }),
+    },
   });
 }
 

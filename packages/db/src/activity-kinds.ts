@@ -43,8 +43,9 @@ export interface ActivityKindData {
   readonly "taxpayer.legal_name_changed": { readonly from: string; readonly to: string };
   readonly "taxpayer.domicile_changed": Record<string, never>;
   readonly "person.email_changed": Record<string, never>;
-  /** A count only; never a guest's label or allergens. */
+  /** Never record a guest's label or allergens. */
   readonly "party.allergy_answered": {
+    readonly customer?: true;
     readonly answer: "none" | "allergies";
     readonly guestCount: number;
   };
