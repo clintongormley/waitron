@@ -454,7 +454,7 @@ describe("stream-settings-panel: the bucket form", () => {
       "Este local ya tiene un servidor de reserva para su copia continua. Solo se pueden copiar los datos a un sitio a la vez.",
     ],
   ] as const)(
-    "explains in %s a Save refused because the venue copies to its standby, and leaves Save working",
+    "explains in %s why a paired spare prevents Test and Save, and leaves Save working",
     async (locale, message) => {
       const previous = currentLocale();
       setLocale(locale);

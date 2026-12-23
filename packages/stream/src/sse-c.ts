@@ -133,7 +133,6 @@ export async function prepareBucketEncryption(
     } catch (error) {
       if (statusOf(error) === null) throw error;
       // A provider may already honour keys without offering this settings API or Put permission.
-      // Only the object controls below decide whether these settings can be saved.
     }
     requestedKey = key;
     operation = "put";

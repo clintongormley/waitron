@@ -567,6 +567,25 @@ describe("stream settings routes", () => {
     },
   );
 
+  it("Test names a provider block on customer keys", async () => {
+    const { app } = harness({
+      prepareEncryption: async () => ({
+        ok: false,
+        reason: "encryption_blocked",
+        detail: "private provider reply",
+      }),
+    });
+    const cookie = await login(app);
+    const response = await app.request("/api/backup/stream/test", {
+      method: "POST",
+      ...json(cookie, BODY),
+    });
+    expect(response.status).toBe(422);
+    expect(await response.json()).toEqual({
+      error: { code: "backup.stream_test_failed", params: { reason: "encryption_blocked" } },
+    });
+  });
+
   it.each(["encryption_unavailable", "encryption_ignored"] as const)(
     "Save refuses %s before minting, sealing or saving anything",
     async (reason) => {
