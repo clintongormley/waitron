@@ -21,7 +21,7 @@ useVenueDb({
   },
 });
 
-it("reuses the committed payment on retry and refuses changed or competing holds", async () => {
+async function customerOrder() {
   const workingOrderId = randomUUID();
   await inTx(venue, (tx) =>
     createOpenOrder(
@@ -39,8 +39,32 @@ it("reuses the committed payment on retry and refuses changed or competing holds
     tip: decimal("2"),
     receiptEmail: "guest@example.org",
   };
-  const reserve = (input = request) =>
-    inTx(venue, (tx) => reserveOnlinePayment(tx, venue.cfg.nodeId, input));
+  const reserve = (input = request, emailAvailable = true) =>
+    inTx(venue, (tx) => reserveOnlinePayment(tx, venue.cfg.nodeId, input, emailAvailable));
+  return { request, reserve, workingOrderId };
+}
+
+it.each([
+  [{ applied: decimal("24") }, "bill.allocation_changed"],
+  [{ tip: decimal("-1") }, "management.request_invalid"],
+  [{ receiptEmail: "invalid" }, "management.request_invalid"],
+] as const)("refuses %j before reserving money", async (change, code) => {
+  const { request, reserve } = await customerOrder();
+  await expect(reserve({ ...request, ...change })).rejects.toMatchObject({ code });
+  expect(await reserve()).toMatchObject({ created: true });
+});
+
+it("requires email for a new reservation but replays during an outage", async () => {
+  const { request, reserve } = await customerOrder();
+  await expect(reserve(request, false)).rejects.toMatchObject({
+    code: "invoice_delivery.email_unavailable",
+  });
+  const { paymentRef } = await reserve();
+  expect(await reserve(request, false)).toEqual({ paymentRef, created: false });
+});
+
+it("reuses the committed payment on retry and refuses changed or competing holds", async () => {
+  const { request, reserve, workingOrderId } = await customerOrder();
   const committed = await reserve();
   const retry = await reserve();
   expect(retry).toEqual({ paymentRef: expect.any(String), created: false });
