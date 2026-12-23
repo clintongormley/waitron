@@ -60,7 +60,17 @@ it("rebuilds the writer's private index from an archive and rolls back a new inv
       expect(
         copy.venue.all(sql`select name from sqlite_schema where name like 'customer_search%'`),
       ).toEqual([]);
-      await buildCustomerSearch(copy.venue);
+      let entered!: () => void;
+      const writing = new Promise<void>((resolve) => {
+        entered = resolve;
+      });
+      const writer = copy.venue.withWriteLock(async () => {
+        entered();
+        await new Promise<void>((resolve) => setImmediate(resolve));
+      });
+      await writing;
+      await Promise.all([writer, buildCustomerSearch(copy.venue)]);
+      expect(copy.venue.get(sql`pragma temp_store`)).toEqual({ temp_store: 2 });
       expect(matches(copy.venue, "name:Puig")).toEqual(expected);
     } finally {
       await copy.close();
