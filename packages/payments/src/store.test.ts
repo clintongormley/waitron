@@ -25,6 +25,7 @@ import {
   associatePaymentWithSale,
   captureAttempting,
   claimAbandonedCapture,
+  isAbandonedCaptureClaimable,
   existingReferences,
   expireInitiated,
   failAttempting,
@@ -2057,6 +2058,9 @@ it.each([
       settledAt: SETTLED,
       at: SETTLED,
     };
+    expect(await isAbandonedCaptureClaimable(tx, params)).toBe(
+      state === "failed" || state === "captured",
+    );
     const row = await claimAbandonedCapture(tx, params);
     expect(row?.paymentRef).toBe(state === "failed" || state === "captured" ? "claim" : undefined);
     expect(await claimAbandonedCapture(tx, params)).toBeUndefined();

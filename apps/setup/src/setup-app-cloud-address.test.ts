@@ -660,3 +660,30 @@ it("opens Admin before Cloud sign-in in Prepare and keeps the administrator afte
   const venueName = screen("venue")!.shadowRoot!.querySelector("[data-test=name]");
   expect(venueName).toHaveProperty("value", "El Olivo");
 });
+
+it.each([undefined, "{", "null", JSON.stringify({ mode: "live" })])(
+  "discards an unusable Cloud return %s without signing in on a non-development box",
+  async (saved) => {
+    sessionStorage.setItem("waitron-setup-cloud-tab", tab);
+    if (saved) sessionStorage.setItem("waitron-setup-cloud-return", saved);
+    sessionStorage.setItem("waitron-setup-cloud-result", "signed-in");
+    const { api } = wizardApi({
+      intercept: (path) => {
+        if (path === "/setup-api/status")
+          return Response.json({
+            provisioned: false,
+            environment: "preproduction",
+            needs: ["venue"],
+            cloudSignInAvailable: true,
+          });
+      },
+    });
+    app = new SetupApp();
+    app.api = api;
+    document.body.append(app);
+    await expect.poll(() => app!.shadowRoot?.querySelector("[data-test=screen-mode]")).toBeTruthy();
+    expect(sessionStorage.getItem("waitron-setup-cloud-signed-in")).toBeNull();
+    expect(sessionStorage.getItem("waitron-setup-cloud-return")).toBeNull();
+    expect(sessionStorage.getItem("waitron-setup-cloud-result")).toBeNull();
+  },
+);

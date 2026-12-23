@@ -983,3 +983,33 @@ describe("fileRefusal", () => {
     expect(fileRefusal(null)).toBeUndefined();
   });
 });
+
+it("lists Cloud copies and sends the selected copy with its venue", async () => {
+  const point = {
+    id: "copy-1",
+    venueId: "venue-2",
+    capturedAt: "2026-12-01T10:00:00Z",
+    modules: {},
+  };
+  const fetchImpl = vi
+    .fn()
+    .mockResolvedValueOnce(jsonResponse({ points: [point] }))
+    .mockResolvedValueOnce(jsonResponse({ point }));
+  const api = new SetupApi("", fetchImpl);
+  expect((await api.cloudRecoveryPoints()).points).toEqual([point]);
+  expect((await api.selectCloudRecoveryPoint(point.id, point.venueId)).point).toEqual(point);
+  expect(fetchImpl.mock.calls[0]).toEqual([
+    "/setup-api/cloud-recovery/points",
+    { method: "GET", credentials: "include" },
+  ]);
+  expect(fetchImpl.mock.calls[1]![0]).toBe("/setup-api/cloud-recovery/select");
+  expect(sentJson(fetchImpl, 1)).toEqual({ pointId: "copy-1", venueId: "venue-2" });
+});
+
+it("reports an unavailable box instead of treating its reply as handover status", async () => {
+  const api = new SetupApi("", async () =>
+    Response.json({ error: { code: "server.internal" } }, { status: 503 }),
+  );
+  for (const read of [() => api.mainServer(), () => api.handoverStatus("switch")])
+    await expect(read()).rejects.toMatchObject({ code: "server.internal", status: 503 });
+});

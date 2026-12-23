@@ -4,6 +4,7 @@ import { html, LitElement } from "lit";
 import { applyTokens } from "@waitron/ui";
 import { SetupApi, type ProvisionBody } from "../api/client.js";
 import { FirstSetupSession, FIRST_SETUP_SESSION_KEY } from "../first-setup-session.js";
+import * as words from "../i18n/initial-setup-strings.js";
 import "./initial-setup-screen.js";
 
 const venue = {
@@ -159,4 +160,23 @@ it("refuses separate activation without sending a confirmation", async () => {
   const { actions, requests } = await mountExample();
   await expect(actions.confirm({})).rejects.toMatchObject({ code: "setup.attempt_conflict" });
   expect(requests.map(({ path }) => path)).toEqual(["/setup-api/first-setup/claim"]);
+});
+
+it("updates the missing module warning when the operator switches language", async () => {
+  const { el } = await mount();
+  const warning = async (locale: string) => {
+    el.locale = locale;
+    await el.updateComplete;
+    return el.shadowRoot!.querySelector('[role="alert"]')!.textContent.trim();
+  };
+  const expected = {
+    "en-GB": words.initialSetupStrings.en.unavailable,
+    "es-ES": words.initialSetupStrings.es.unavailable,
+    "ca-ES": words.initialSetupCa.unavailable,
+    "ca-ES-valencia": words.initialSetupValencia.unavailable,
+  };
+  for (const [locale, text] of Object.entries(expected)) expect(await warning(locale)).toBe(text);
+  const galician = await warning("gl-ES");
+  expect(galician).not.toBe("");
+  expect(Object.values(expected)).not.toContain(galician);
 });
