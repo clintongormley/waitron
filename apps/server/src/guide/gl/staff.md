@@ -108,26 +108,23 @@ O ficheiro `README.txt` explica o contido de cada ficheiro, quen máis recibe os
 
 Como administrador podes descargar unha copia dos datos doutra persoa, por exemplo se cha pide alguén que xa deixou o traballo. En **Usuarios**, escolle **Calquera estado** en **Estado** se a conta está desactivada. Abre o menú da fila e escolle **Descarga os seus datos**. Recibirás os mesmos ficheiros que recibe a persoa en **Copia dos teus datos**, co `README.txt` no idioma que escolleu ou no do local se non escolleu ningún. Os responsables non ven esta acción. Waitron non garda unha lista destas solicitudes. Anota a solicitude e a resposta nos rexistros do local. Consulta o prazo dun mes para responder e as demais obrigas do local en [Protección de datos](data-protection.md#who-does-what).
 
-## Busca as facturas dun cliente {#invoice-customer-data}
+## Busca os datos dun cliente {#invoice-customer-data}
 
-Cando un cliente pregunte que datos tes del, abre **Pedidos** como administrador e preme **Busca un
-cliente**. Escribe o NIF ou o número de documento completo e preme **Busca**. Non
-importan os espazos nin as maiúsculas. Nun NIF español tamén podes omitir os puntos, os guións e o
-prefixo ES.
-Os responsables non ven esta acción.
+Cando un cliente che pida unha copia dos seus datos, abre **Pedidos** como administrador e preme
+**Busca un cliente**. Escribe parte do nome, do NIF, do número de documento ou do correo electrónico
+e preme **Busca**. Usa polo menos tres caracteres sen contar os espazos. Se hai máis de 50
+resultados, escribe unha parte máis longa do mesmo dato.
 
-Dous documentos poden ter o mesmo número. Comproba o tipo de documento, o
-país emisor e os nomes das facturas antes de premer **Descarga os seus datos** baixo o grupo
-correcto. O ZIP inclúe todas as facturas completas dese grupo, mesmo as que aparecen ao premer
-**Amosa máis**. Contén un PDF por factura, un ficheiro `invoices.json` e un `README.txt` no idioma
-do local. O ficheiro de datos recolle o nome, o número e o domicilio de cada factura, o tipo de
-documento e o país emisor cando consten e todos os enderezos de correo aos que o servidor a enviou
-ou tentou enviala.
+Dúas persoas poden compartir un enderezo de correo. Contrasta cada resultado coa solicitude.
+Nas facturas, comproba tamén o tipo de documento, o país emisor e o nome. Preme
+**Descarga os seus datos** en cada grupo que lle corresponda ao cliente.
+
+Cada ZIP inclúe só ese grupo, tamén as filas que aparecen ao premer **Amosa máis**.
+Abre `README.txt` para ver a lista de ficheiros. En `customer.json` atoparás os datos dos pedidos
+para recoller, dos pagamentos en liña ou dos envíos por correo electrónico. Para as facturas
+completas, consulta `invoices.json` e o PDF de cada factura.
 
 Se tes acceso a **Facturas**, podes abrir unha factura noutra lapela sen pechar a busca.
-
-A busca só atopa facturas completas. Non inclúe tíckets nin reservas. Co número de documento podes atopar a factura completa do pagamento
-dunha reserva.
 
 Waitron non garda unha lista destas solicitudes. Anota a solicitude e a resposta nos rexistros do local. Consulta o prazo dun mes para responder e as demais obrigas do local en [Protección de datos](data-protection.md#who-does-what).
 

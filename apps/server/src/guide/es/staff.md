@@ -215,26 +215,23 @@ lista de estas solicitudes, así que anota la solicitud y tu respuesta en los re
 El plazo de un mes para responder y las demás obligaciones del local están en
 [Protección de datos](data-protection.md#who-does-what).
 
-## Buscar las facturas de un cliente {#invoice-customer-data}
+## Buscar los datos de un cliente {#invoice-customer-data}
 
-Cuando un cliente pregunte qué datos suyos tienes, abre **Pedidos** como administrador y pulsa
-**Buscar un cliente**. Escribe el NIF o el número de documento completo y pulsa
-**Buscar**. No importan los espacios ni las mayúsculas. En un NIF español también puedes omitir los
-puntos, los guiones y el prefijo ES.
-Los encargados no ven esta acción.
+Cuando un cliente te pida una copia de sus datos, abre **Pedidos** como administrador y pulsa
+**Buscar un cliente**. Escribe parte de su nombre, NIF, número de documento o correo electrónico
+y pulsa **Buscar**. Usa al menos tres caracteres sin contar los espacios. Si hay más de 50
+resultados, escribe una parte más larga del mismo dato.
 
-Dos documentos pueden tener el mismo número. Comprueba el tipo de
-documento, el país emisor y los nombres de las facturas antes de pulsar **Descargar sus datos**
-debajo del grupo correcto. El ZIP incluye todas las facturas completas de ese grupo, incluso las que
-aparecen al pulsar **Mostrar más**. Contiene un PDF por factura, un archivo `invoices.json` y un
-`README.txt` en el idioma del local. El archivo de datos recoge el nombre, el número y la dirección
-de cada factura, el tipo de documento y el país emisor cuando constan y todas las direcciones de
-correo a las que el servidor la envió o intentó enviarla.
+Dos personas pueden compartir un correo electrónico. Contrasta cada resultado con la solicitud.
+En las facturas, comprueba también el tipo de documento, el país emisor y el nombre. Pulsa
+**Descargar sus datos** en cada grupo que corresponda al cliente.
+
+Cada ZIP incluye solo ese grupo, también las filas que aparecen al pulsar **Mostrar más**.
+Abre `README.txt` para ver la lista de archivos. En `customer.json` encontrarás los datos de
+pedidos para recoger, pagos en línea o envíos por correo electrónico. Para las facturas
+completas, consulta `invoices.json` y el PDF de cada factura.
 
 Si tienes acceso a **Facturas**, puedes abrir una factura en otra pestaña sin cerrar la búsqueda.
-
-La búsqueda solo encuentra facturas completas. No incluye tickets ni reservas. Con el número de documento puedes encontrar la factura completa del
-pago de una reserva.
 
 Waitron no guarda una lista de estas solicitudes, así que anota la solicitud y tu respuesta en los
 registros del local. El plazo de un mes para responder y las demás obligaciones del local están en
