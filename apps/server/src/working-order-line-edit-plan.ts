@@ -48,8 +48,8 @@ import {
   assertProductsSellable,
 } from "./working-order-edit-state.js";
 import type { RoutingOnce } from "./working-order-kitchen-fire.js";
+import { readBasketOffers } from "./working-order-offers.js";
 import {
-  readBasketOffers,
   productOptionLists,
   type OfferModifiers,
   NO_MODIFIERS,

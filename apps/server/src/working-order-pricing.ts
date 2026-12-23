@@ -5,7 +5,6 @@ import {
   type ResolvedExtraList,
   readProductModifiers,
   readOptionListsByIds,
-  menusOfVersions,
   type GrossLines,
   grossBasketWithOptions,
   NO_LIVE_FIELDS,
@@ -43,7 +42,6 @@ import {
 import { setMenuALaCartePrices } from "@waitron/orders-sales/a-la-carte-price.js";
 import {
   lastOrderDishes,
-  mainMenuOffers,
   offeredKey,
   stopInstants,
   type LastOrdersDecision,
@@ -60,6 +58,7 @@ import {
   namedPicks,
   buildLineExtras,
 } from "./modifier-selection.js";
+import { basketPriceOffer, readBasketOffers } from "./working-order-offers.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { type RetainedCourseLine, RETAINED_COURSE } from "./retained-course.js";
 import { SET_MENU_DRAFT_LINE, type SetMenuDraftLine } from "./set-menu-bill.js";
@@ -213,50 +212,6 @@ export async function productOptionLists(
   );
 }
 /**
- * The offers `menuItemIds` names from the zone's live menu versions, once every version the basket's
- * lines assert is live (`menu.version_changed` otherwise, before anything is priced or written). An
- * asserted id that is no menu version at all is a malformed request.
- */
-export async function readBasketOffers(
-  tx: Transaction,
-  workingOrderId: string,
-  zoneId: string | undefined,
-  lines: readonly { menuVersionId?: unknown; [SET_MENU_DRAFT_LINE]?: SetMenuDraftLine }[],
-  menuItemIds: readonly unknown[],
-): Promise<ZoneOffers> {
-  if (zoneId === undefined) {
-    throw new AppError("order.service_context_missing", { workingOrderId });
-  }
-  const versionIds = new Set<string>();
-  for (const { menuVersionId, [SET_MENU_DRAFT_LINE]: draft } of lines) {
-    if (menuVersionId === undefined || draft !== undefined) continue;
-    if (typeof menuVersionId !== "string" || !isUuid(menuVersionId)) {
-      throw new AppError("management.request_invalid", { field: "menuVersionId" });
-    }
-    versionIds.add(menuVersionId.toLowerCase());
-  }
-  const named = menuItemIds.filter((id): id is string => typeof id === "string");
-  const offers = await VENUE_SERVICE.listZoneOffers(tx, zoneId, {
-    menuItemIds: named,
-    includeProductMatches: true,
-    withDefault: false,
-  });
-  const live = new Set(offers.menus.map((menu) => menu.versionId));
-  const stale = [...versionIds].filter((versionId) => !live.has(versionId));
-  if (stale.length === 0) return offers;
-  // Only a refusal is left: its details name each stale version's menu, which is looked up here.
-  const menus = await menusOfVersions(tx, stale);
-  if (menus.size < stale.length) {
-    throw new AppError("management.request_invalid", { field: "menuVersionId" });
-  }
-  return VENUE_SERVICE.listZoneOffers(tx, zoneId, {
-    asserted: [...menus].map(([versionId, menuId]) => ({ menuId, versionId })),
-    menuItemIds: named,
-    includeProductMatches: true,
-    withDefault: false,
-  });
-}
-/**
  * Marks a requested line that only prices extras added to a stored dish: its dish row is discarded,
  * so it orders no new portion of the dish. A symbol, so no JSON body can set it.
  */
@@ -392,7 +347,6 @@ export async function priceOrderLines(
       requestedLines,
       requestedLines.map((line) => line.menuItemId),
     ));
-  const mainOffer = mainMenuOffers(offers.offers);
   const offerById = new Map(offers.offers.map((offer) => [offer.id, offer]));
   const setMenuLines = requestedLines.flatMap((line) => {
     const draft = line[SET_MENU_DRAFT_LINE];
@@ -511,6 +465,7 @@ export async function priceOrderLines(
   }[] = [];
   const endedDishes: { id: string; productId: string; periodId: string }[] = [];
   const versionOf = new Map(offers.menus.map((menu) => [menu.id, menu.versionId]));
+  const mainOffer = basketPriceOffer(offers, versionOf);
   const lines = requestedLines.map((line, index) => {
     // The wire body is JSON, so a line may still name a product the types no longer carry, or the
     // string spelling of an answer only the server settles.
@@ -595,11 +550,7 @@ export async function priceOrderLines(
       !line[STORED_ROUTE]
     ) {
       const main = period?.sourceMenuIds[0] ?? service.customerMenuId;
-      offer = mainOffer(main, offer, line.variantId ?? null);
-      if (line.menuVersionId !== undefined && offer.id !== line.menuItemId)
-        throw new AppError("menu.version_changed", {
-          menus: [{ menuId: offer.menuId, liveVersionId: versionOf.get(offer.menuId)! }],
-        });
+      offer = mainOffer(main, offer, line.variantId ?? null, line.menuVersionId !== undefined);
     }
     if (!offer.available) {
       throw new AppError("product.unavailable", { productId: offer.productId });
