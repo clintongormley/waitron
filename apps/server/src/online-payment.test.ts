@@ -9,6 +9,9 @@ import { decimal } from "@waitron/shared";
 import { inTx, provisionBillVenue, type BillVenue } from "./testing/bill-venue.js";
 import { createOpenOrder } from "./working-order-open.js";
 import { reserveOnlinePayment } from "./online-payment.js";
+import { gateSeatOnStartClock } from "./start-clock-gate.js";
+import { testTradingAdmission } from "./testing/trading-admission.js";
+import { createDiskFullState } from "./disk-full-state.js";
 import "./errors.js";
 
 let venue: BillVenue;
@@ -20,6 +23,15 @@ useVenueDb({
     venue = await provisionBillVenue(db);
   },
 });
+
+function paymentDisk() {
+  return createDiskFullState({
+    dir: "/nonexistent",
+    now: () => new Date(),
+    log: () => {},
+    statfs: async () => ({ bavail: 0, frsize: 1 }),
+  });
+}
 
 async function customerOrder() {
   const workingOrderId = randomUUID();
@@ -39,9 +51,20 @@ async function customerOrder() {
     tip: decimal("2"),
     receiptEmail: "guest@example.org",
   };
+  const deps = {
+    db: venue.db,
+    backend: venue.backend,
+    clock: venue.clock,
+    admission: testTradingAdmission(),
+    disk: paymentDisk(),
+  };
   const reserve = (input = request, emailAvailable = true) =>
-    inTx(venue, (tx) => reserveOnlinePayment(tx, venue.cfg.nodeId, input, emailAvailable));
-  return { request, reserve, workingOrderId };
+    reserveOnlinePayment(
+      { ...deps, invoiceEmailAvailable: async () => emailAvailable },
+      venue.cfg,
+      input,
+    );
+  return { request, reserve, workingOrderId, deps };
 }
 
 it.each([
@@ -102,4 +125,23 @@ it("reuses the committed payment on retry and refuses changed or competing holds
       source: "customer",
     },
   ]);
+});
+
+it("checks trading, the clock and disk before holding money, but not on replay", async () => {
+  const { deps, reserve } = await customerOrder();
+  deps.admission.requireRestart();
+  await expect(reserve()).rejects.toMatchObject({ code: "venue.time_zone_not_ready" });
+  deps.admission.admit();
+  deps.backend = gateSeatOnStartClock(venue.backend, () => true);
+  await expect(reserve()).rejects.toMatchObject({ code: "clock.unconfirmed" });
+  deps.backend = venue.backend;
+
+  deps.disk.noteRefused();
+  await expect(reserve()).rejects.toMatchObject({ code: "storage.disk_full" });
+  deps.disk = paymentDisk();
+  const first = await reserve();
+  expect(first.created).toBe(true);
+  deps.disk.noteRefused();
+  deps.admission.requireRestart();
+  expect(await reserve()).toEqual({ ...first, created: false });
 });
