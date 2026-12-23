@@ -212,7 +212,7 @@ Per al termini d’un mes per respondre i les altres obligacions del local, cons
 ## Cerca les factures d’un client {#invoice-customer-data}
 
 Quan un client et pregunti quines dades seves tens, obre **Comandes** com a administrador i prem
-**Cerca un client**. Introdueix el número de document sencer i prem
+**Cerca un client**. Introdueix el NIF o el número de document sencer i prem
 **Cerca**. Els espais i les majúscules no hi influeixen. En un NIF espanyol també pots ometre els
 punts, els guionets i el prefix ES.
 Els responsables no veuen aquesta acció.
@@ -227,7 +227,7 @@ servidor la va enviar o ho va intentar.
 
 Si tens accés a **Factures**, pots obrir una factura en una altra pestanya sense tancar la cerca.
 
-La cerca no inclou reserves. Amb el número de document pots trobar la factura completa del pagament
+La cerca només troba factures completes. No inclou tiquets ni reserves. Amb el número de document pots trobar la factura completa del pagament
 d’una reserva.
 
 Waitron no guarda cap llista d’aquestes sol·licituds, així que

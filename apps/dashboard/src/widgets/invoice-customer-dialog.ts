@@ -74,7 +74,7 @@ export class InvoiceCustomerDialog extends LitElement {
         display: grid;
         min-width: 0;
         gap: var(--wt-space-2);
-        margin-block-start: var(--wt-space-2);
+        margin-block-start: var(--wt-space-3);
       }
       h3 {
         margin: 0;
@@ -82,14 +82,17 @@ export class InvoiceCustomerDialog extends LitElement {
         overflow-wrap: anywhere;
       }
       .more {
-        margin-block-start: var(--wt-space-2);
+        margin-block: var(--wt-space-2);
       }
       p {
         margin: 0;
         overflow-wrap: anywhere;
       }
+      p,
       .refusal {
-        margin-block-start: var(--wt-space-1);
+        margin-block-start: var(--wt-space-2);
+      }
+      .refusal {
         display: grid;
         justify-items: start;
         --wt-form-message-margin: 0;
@@ -104,7 +107,7 @@ export class InvoiceCustomerDialog extends LitElement {
   @state() private expanded = new Set<number>();
   @state() private searching = false;
   @state() private found: CustomerSearchDto | null = null;
-  @state() private downloading = false;
+  @state() private downloading: InvoiceCustomerSearchDto | null = null;
   @state() private fieldRefusal = "";
   @state() private refusal: Refusal | null = null;
   /** The form says nothing about the field until Find is first pressed. */
@@ -118,7 +121,7 @@ export class InvoiceCustomerDialog extends LitElement {
     this.#generation++;
     this.#download++;
     this.searching = false;
-    this.downloading = false;
+    this.downloading = null;
     this.found = null;
     this.expanded = new Set();
     this.fieldRefusal = "";
@@ -219,7 +222,7 @@ export class InvoiceCustomerDialog extends LitElement {
     if (this.downloading || this.found === null) return;
     const download = ++this.#download;
     const sent = this.taxId;
-    this.downloading = true;
+    this.downloading = group;
     this.refusal = null;
     try {
       const { taxId, identifierType, identifierCountryCode } = group;
@@ -233,7 +236,7 @@ export class InvoiceCustomerDialog extends LitElement {
       if (download !== this.#download) return;
       this.refusal = { code: codeOf(error), action: "download", group };
     } finally {
-      if (download === this.#download) this.downloading = false;
+      if (download === this.#download) this.downloading = null;
     }
   }
 
@@ -353,7 +356,7 @@ export class InvoiceCustomerDialog extends LitElement {
             aria-label=${t("person.download_data") + " · " + title}
             variant="secondary"
             data-test="download"
-            ?disabled=${this.downloading}
+            ?disabled=${this.downloading !== null}
             @click=${() => void this.#downloadData(found)}
             >${t("person.download_data")}</wt-button
           >
@@ -365,13 +368,13 @@ export class InvoiceCustomerDialog extends LitElement {
               </div>`
             : nothing
         }
+        ${
+          this.downloading === found
+            ? html`<p role="status" data-test="preparing">${t("invoice_customer.preparing")}</p>`
+            : nothing
+        }
       </section>`;
-    })}
-    ${
-      this.downloading
-        ? html`<p role="status" data-test="preparing">${t("invoice_customer.preparing")}</p>`
-        : nothing
-    }`;
+    })}`;
   }
 
   readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> =>

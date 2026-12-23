@@ -183,7 +183,7 @@ export const galicianOrders = {
   "invoice_customer.none": "Non se atoparon clientes.",
   "invoice_customer.count": "{count} facturas completas",
   "invoice_customer.count_one": "1 factura completa",
-  "invoice_customer.more": "Mostra máis",
+  "invoice_customer.more": "Amosa máis",
   "invoice_customer.find": "Busca",
   "invoice_customer.col.invoice": "Factura",
   "invoice_customer.col.issued": "Emisión",

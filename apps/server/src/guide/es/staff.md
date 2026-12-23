@@ -218,7 +218,7 @@ El plazo de un mes para responder y las demás obligaciones del local están en
 ## Buscar las facturas de un cliente {#invoice-customer-data}
 
 Cuando un cliente pregunte qué datos suyos tienes, abre **Pedidos** como administrador y pulsa
-**Buscar un cliente**. Escribe el número de documento completo y pulsa
+**Buscar un cliente**. Escribe el NIF o el número de documento completo y pulsa
 **Buscar**. No importan los espacios ni las mayúsculas. En un NIF español también puedes omitir los
 puntos, los guiones y el prefijo ES.
 Los encargados no ven esta acción.
@@ -233,7 +233,7 @@ correo a las que el servidor la envió o intentó enviarla.
 
 Si tienes acceso a **Facturas**, puedes abrir una factura en otra pestaña sin cerrar la búsqueda.
 
-La búsqueda no incluye reservas. Con el número de documento puedes encontrar la factura completa del
+La búsqueda solo encuentra facturas completas. No incluye tickets ni reservas. Con el número de documento puedes encontrar la factura completa del
 pago de una reserva.
 
 Waitron no guarda una lista de estas solicitudes, así que anota la solicitud y tu respuesta en los

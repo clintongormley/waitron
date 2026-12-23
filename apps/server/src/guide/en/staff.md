@@ -204,7 +204,7 @@ For the one-month answer time and the venue's other duties, see
 ## Find a customer's invoices {#invoice-customer-data}
 
 When a customer asks what data you hold, open **Orders** as an admin and press **Find a customer**.
-Enter the whole document number and press **Find**. Spaces and letter case make no
+Enter the whole tax ID or document number and press **Find**. Spaces and letter case make no
 difference. For a Spanish tax ID, you can also leave out dots, hyphens and a leading ES.
 Managers don’t see this action.
 
@@ -217,7 +217,7 @@ country when recorded, and every address the box sent or tried to send the invoi
 
 With access to **Invoices**, you can open an invoice in a new tab and keep the search open.
 
-The search leaves out bookings. You can still find a full invoice for a booking payment by document
+The search finds full invoices only. It leaves out receipts and bookings. You can still find a full invoice for a booking payment by document
 number.
 
 Waitron keeps no list of these requests, so
