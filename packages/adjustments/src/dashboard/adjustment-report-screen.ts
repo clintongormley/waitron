@@ -182,14 +182,14 @@ export class AdjustmentReportScreen extends LitElement {
       .breakdowns section.wide {
         flex-basis: 100%;
       }
-      .breakdowns wt-data-table {
+      :is(.breakdowns, .people) wt-data-table {
         margin-block-start: var(--wt-space-6);
       }
-      .breakdowns h2[slot="toolbar-start"] {
+      :is(.breakdowns, .people) h2[slot="toolbar-start"] {
         align-self: end;
         margin: 0 0 var(--wt-space-1);
       }
-      .breakdowns wt-data-table::part(toolbar) {
+      :is(.breakdowns, .people) wt-data-table::part(toolbar) {
         margin-block-end: var(--wt-space-1);
       }
       .breakdowns wt-data-table::part(column-count),
@@ -994,8 +994,7 @@ export class AdjustmentReportScreen extends LitElement {
   }
 
   #people(report: AdjustmentReport): TemplateResult {
-    return html`<section>
-      <h2 id="people-heading">${t("adjustment_report.people")}</h2>
+    return html`<section class="people">
       <wt-data-table
         data-test="people"
         aria-label=${t("adjustment_report.people")}
@@ -1020,7 +1019,9 @@ export class AdjustmentReportScreen extends LitElement {
             ? t("adjustment_report.open_guests")
             : tf("adjustment_report.open_person", { name: row.name })}
         .noMatchesMessage=${tableNoMatches()}
-      ></wt-data-table>
+      >
+        <h2 slot="toolbar-start" id="people-heading">${t("adjustment_report.people")}</h2>
+      </wt-data-table>
     </section>`;
   }
 

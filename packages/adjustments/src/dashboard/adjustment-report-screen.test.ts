@@ -216,8 +216,10 @@ describe("the adjustment report", () => {
 
   it("keeps the dates and By person table free of explanatory paragraphs", async () => {
     const el = await mount(fakeApi());
-    expect(el.shadowRoot!.querySelector("p.intro")).toBeNull();
-    expect(part(el, "people")!.previousElementSibling?.id).toBe("people-heading");
+    expect(part(el, "heading")!.nextElementSibling?.localName).toBe("wt-date-range-filter");
+    const table = part(el, "people")!;
+    expect(table.previousElementSibling).toBeNull();
+    expect(table.querySelector('h2[slot="toolbar-start"]')?.textContent).toBe("By person");
   });
 
   it("shows the day's totals, with the cancelled items' list value apart from what was taken off", async () => {

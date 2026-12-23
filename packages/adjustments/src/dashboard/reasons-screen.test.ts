@@ -771,7 +771,9 @@ describe("the reasons list", () => {
     expect(search.getAttribute("type")).toBe("search");
     expect(search.getAttribute("data-test")).toBe("search");
     expect(el.shadowRoot!.querySelector(".toolbar")!.firstElementChild).toBe(search);
-    expect(el.shadowRoot!.querySelector("p.intro")).toBeNull();
+    expect(
+      el.shadowRoot!.querySelector("h1")!.nextElementSibling?.classList.contains("toolbar"),
+    ).toBe(true);
     const hint = () => text(el.shadowRoot!.querySelector("p.hint")!);
     expect(hint()).toBe(
       "Removing the charge of a dish the kitchen has started or served needs Approve discounts.",

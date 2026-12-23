@@ -19,7 +19,7 @@ Si has triat **Des de / Fins a**, l’enllaç s’obri amb estes dates. Tria **T
 per a tancar els ajustos i conservar les dates. Si obris la fila en la mateixa pestanya, també
 pots tancar els ajustos tornant arrere en el navegador.
 
-El percentatge de cada persona indica quina part de les vendes que se li atribuïxen abans dels ajustos s’ha descomptat amb els seus ajustos.
+L’informe agrupa els ajustos per la jornada en què vas obrir el compte. La taxa de cada persona indica quina part de les vendes que se li atribuïxen abans dels ajustos s’ha descomptat amb els seus ajustos.
 
 Si no s’actualitza l’informe o la llista, pots continuar utilitzant **Mostra’n més**.
 
