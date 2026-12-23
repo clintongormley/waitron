@@ -13,7 +13,7 @@ import { unknownAfterRefusalBeforeRoute } from "../state/sale-refusals.js";
 import { html, nothing, type LitElement } from "lit";
 import { compareDecimal, decimal, isZeroDecimal, subtractDecimal, toScale } from "@waitron/shared";
 import type { PartyBill } from "../api/floor-api.js";
-import type { StaffMember } from "../api/device-session-api.js";
+import type { DeviceEquipment, StaffMember } from "../api/device-session-api.js";
 import type { TillApi } from "../api/client.js";
 import type {
   AdjustmentReason,
@@ -25,7 +25,7 @@ import { fill, t } from "../i18n/t.js";
 import {
   refusalOf,
   unansweredAfter,
-  type RefundAsk,
+  type RefundPress,
   type RefundSubmission,
   moneyPlus,
   refundableOf,
@@ -34,6 +34,7 @@ import {
 import {
   billNumberLabel,
   overpaidOf,
+  owing,
   refundNeedsApproval,
   refundNeed,
   refusedRight,
@@ -43,6 +44,8 @@ import type { CounterError } from "../state/counter-error.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import type { BillPaying, PayingOrder } from "../state/table-pay-quote.js";
 import type { BillRefunding } from "../state/till-app-types.js";
+import { refundReceiptOffer } from "../widgets/bill-refund-delivery.js";
+import { readInvoiceDeliveryOptions } from "./invoice-details-view.js";
 import { refundedText, type RefundNotice } from "../widgets/payment-taken.js";
 import { approverRefusal, type ApproverRefusal } from "../widgets/supervisor-override-dialog.js";
 import "../widgets/bill-refund-dialog.js";
@@ -286,6 +289,8 @@ export function renderBillRefunding(view: {
   billLabel: string | undefined;
   panelInset: number;
   takesCash: boolean;
+  mayPrint: boolean;
+  equipment: DeviceEquipment | null;
   permissions: readonly string[];
   approvers?: StaffMember[];
   approverError: ApproverRefusal | null;
@@ -333,6 +338,7 @@ export function renderBillRefunding(view: {
       }}
       .overpaid=${overpaid && { ...overpaid, bill, excessOnly }}
       .takesCash=${view.takesCash}
+      .receiptOffer=${refundReceiptOffer(open.deliveryOptions, overpaidOf(balance), { mayPrint: view.mayPrint, equipment: view.equipment })}
       .terminal=${open.terminal}
       .refusal=${open.refusal}
       .busy=${open.busy}
@@ -424,6 +430,7 @@ interface RefundHost {
   label(open: BillRefunding): string | undefined;
   panelInset(open: BillRefunding): number;
   takesCash(): boolean;
+  equipment(): DeviceEquipment | null;
   hasLeftCounterOrder(id: string, session: number): boolean;
   openPay(order: PayingOrder | undefined, current: () => boolean): Promise<BillPaying | null>;
   openReceipt(open: BillPaying, saleId: string): void;
@@ -498,6 +505,8 @@ export class BillRefunds {
         billLabel: this.app.label(open),
         panelInset: this.app.panelInset(open),
         takesCash: this.app.takesCash(),
+        mayPrint: this.actions.mayPrintReceipt,
+        equipment: this.app.equipment(),
         permissions: this.actions.permissions,
         approvers: this.app.refundApprovers,
         approverError: this.app.refundApproverError,
@@ -580,6 +589,7 @@ export class BillRefunds {
       this.app.navigation.openPay(direct.billId, direct.surface, "refund");
       this.app.billRefunding = direct;
       void this.#loadBillRefundReasons(direct.id);
+      void this.#loadDeliveryOptions(direct.id);
       return true;
     }
     if (balance === null || now.refusal !== null || this.app.billRefunding !== null) {
@@ -686,6 +696,7 @@ export class BillRefunds {
     this.app.navigation.enterPayChild("refund");
     this.app.billRefunding = billRefunding(++this.#billRefunds, open, payment, suggested);
     void this.#loadBillRefundReasons(this.app.billRefunding.id);
+    void this.#loadDeliveryOptions(this.app.billRefunding.id);
   }
 
   async #loadBillRefundReasons(id: number): Promise<void> {
@@ -703,6 +714,18 @@ export class BillRefunds {
     const now = this.#billRefundingNow(id);
     if (now !== null && this.app.element.isConnected && this.actions.api === api)
       this.app.billRefunding = { ...now, reasons, reasonsLoading: false, reasonsFailure };
+  }
+
+  async #loadDeliveryOptions(id: number): Promise<void> {
+    const open = this.app.billRefunding!;
+    const balance = refundBalance(open, this.app.billPaying);
+    if (!balance || balance.cancelled || !owing(balance)) return;
+    const api = this.actions.api;
+    const read = () => readInvoiceDeliveryOptions(api, open.billId);
+    const deliveryOptions = (await read()) ?? (this.#billRefundingNow(id) && (await read()));
+    const now = this.#billRefundingNow(id);
+    if (now && deliveryOptions && this.actions.api === api)
+      this.app.billRefunding = { ...now, deliveryOptions };
   }
 
   #billRefundingNow(id: number): BillRefunding | null {
@@ -735,14 +758,15 @@ export class BillRefunds {
 
   /** A separate-terminal refund needs confirmation that staff already made it there. */
   async #onRefundContinue(event: Event): Promise<void> {
-    const asked = (event as CustomEvent<RefundAsk>).detail;
+    const { receipt: chosen, ...asked } = (event as CustomEvent<RefundPress>).detail;
     const open = this.app.billRefunding;
     if (open === null || open.busy || open.live?.current() === false) return;
+    const receipt = asked.manualConfirmed ? open.receipt : chosen;
     if (open.payment.entry === "manual" && !asked.cashInstead && asked.manualConfirmed !== true) {
-      this.app.billRefunding = { ...open, asked, terminal: true, refusal: null };
+      this.app.billRefunding = { ...open, asked, receipt, terminal: true, refusal: null };
       return;
     }
-    const sending: BillRefunding = { ...open, asked, refusal: null, busy: true };
+    const sending: BillRefunding = { ...open, asked, receipt, refusal: null, busy: true };
     this.app.billRefunding = sending;
     const needed = missingRefundRight(
       refundParts(sending).map(({ payment, request }) =>
@@ -849,7 +873,11 @@ export class BillRefunds {
           this.actions.api.refundBillPayment(
             open.billId,
             paymentId,
-            override === undefined ? submission.request : { ...submission.request, override },
+            {
+              ...submission.request,
+              ...(open.receipt && { receipt: open.receipt }),
+              ...(override && { override }),
+            },
             { signal },
           ),
         limit.signal,
@@ -893,6 +921,8 @@ export class BillRefunds {
     const paying = open.payId === undefined ? null : this.app.billPayingNow(open.payId);
     const prior = paying?.balance ?? open.live?.balance;
     const before = prior?.status;
+    if (open.deliveryOptions?.correctionDue || result.receipt)
+      this.app.documentDelivery.payEmail.clear(open.billId);
     if (before !== undefined && before !== "settled" && result.balance.status === "settled")
       void this.app.documentDelivery.printOwedReceipt(open.billId);
     const refunded = refundNoticeOf(open, result.refund);

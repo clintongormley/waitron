@@ -4254,6 +4254,7 @@ export class TillApp extends TillStartup {
         } else app.refundedOn = value;
       },
       takesCash: app.#takesCash.bind(app),
+      equipment: () => app.deviceEquipment,
       hasLeftCounterOrder: app.#hasLeftCounterOrder.bind(app),
       billPayingNow: app.#billPayingNow.bind(app),
       closeBillPaying: app.#closeBillPaying.bind(app),

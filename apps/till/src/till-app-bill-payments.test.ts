@@ -10760,7 +10760,8 @@ describe("till-app: giving back a bill payment", () => {
     const order = await openTable(el);
     emit(order, "refund-excess", { excess: "50.00" });
     await flush(el);
-    expect(text(inRefund(el, "[data-refund-reason]"))).toContain(t("bill_pay.overpaid"));
+    expect(text(inRefund(el, ".body"))).not.toContain("Reason");
+    expect(inRefund(el, '[name="reason"]')).toBeNull();
     inRefund(el, `[data-way="${keyedCard.id}"]`)!.click();
     inRefund(el, "[data-refund-continue]")!.click();
     await flush(el);
@@ -10768,6 +10769,8 @@ describe("till-app: giving back a bill payment", () => {
     await flush(el);
     expect(approval(el)).not.toBeNull();
     expect(refundBillPayment).not.toHaveBeenCalled();
+    await pinPad(el, "1234");
+    expect(refunds()[0]!.request).toMatchObject({ reason: "Overpaid", overpaid: true });
   });
 
   it("keeps the whole-payment choice as the default in the regular Pay window", async () => {

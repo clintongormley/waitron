@@ -8,6 +8,10 @@ export class PayEmail {
     this.#pending = { id, recipient, session };
   }
 
+  clear(id: string) {
+    if (this.#pending?.id === id) this.#pending = undefined;
+  }
+
   send(api: TillApi, id: string, session: number): Promise<void> | undefined {
     const pending = this.#pending;
     if (pending?.id !== id) return;

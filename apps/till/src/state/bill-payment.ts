@@ -410,7 +410,11 @@ export function isTakePaymentRefusal(error: unknown): boolean {
 
 /** A refund as confirmed: without its submission id, and without the approver's PIN, which is
  * never kept. */
-export type RefundAsk = Omit<BillRefundRequest, "submissionId" | "override">;
+/** The resend key is made of this, so the receipt choice stays out of it. */
+export type RefundAsk = Omit<BillRefundRequest, "submissionId" | "override" | "receipt">;
+
+/** What the refund window sends the app. */
+export type RefundPress = RefundAsk & Pick<BillRefundRequest, "receipt">;
 
 export type RefundSubmission = Sent<RefundAsk>;
 
