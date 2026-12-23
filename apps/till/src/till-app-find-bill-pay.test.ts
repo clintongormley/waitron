@@ -93,6 +93,7 @@ import {
   mountWidget,
   pageAt,
   resetPage,
+  segmentedButton,
 } from "./widgets/test-helpers.js";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import type { WtFormActions } from "@waitron/ui";
@@ -5408,4 +5409,58 @@ it("A2298 Full invoice instead saves the customer against the placed bill before
   await expect
     .poll(() => posts.map((post) => post.body))
     .toMatchObject([{ shownInvoice: { taxId: SPANISH_CUSTOMER.taxId } }]);
+});
+
+it("A2298 Print saves the found customer's delivery before the Cash preview", async () => {
+  await pageAt(390, 844);
+  const office = equipmentItem(OFFICE.id, OFFICE.name, { kind: "a4" });
+  const recipient = { taxId: "B12345674", legalName: "Harbour Foods SL", address: "2 Main Street" };
+  const order = { id: "wo-52", revision: 17, invoiceType: "F1", recipient };
+  const delivery = { medium: "a4", pagePrinterId: OFFICE.id };
+  const save = vi.fn().mockResolvedValue({ revision: 18 });
+  const { el, api, posts } = await findBill(
+    [receivedCash],
+    { fullInvoices: true, capabilities: [...readerTill.capabilities, "take-orders"] },
+    {
+      smallScreen: true,
+      getFindBill: vi.fn().mockResolvedValue(placedCounter),
+      getDeviceEquipment: vi.fn().mockResolvedValue({
+        roles: [
+          ...equipmentWith(equipmentItem("r-1", "Reader 2", { provider: "sumup" })).roles,
+          roleOf("invoice", office, [office]),
+        ],
+      }),
+      getInvoiceDeliveryOptions: vi
+        .fn()
+        .mockResolvedValue({ printers: [OFFICE], emailAvailable: true }),
+      retrievePlacedOrder: vi
+        .fn()
+        .mockResolvedValueOnce({
+          ...order,
+          invoiceDelivery: { medium: "email", recipient: "orders@example.com" },
+        })
+        .mockResolvedValue({ ...order, revision: 18, invoiceDelivery: delivery }),
+      setOrderInvoiceChoice: save,
+    },
+  );
+  const shown = await openCollectionPay(el);
+  const root = shown.shadowRoot!;
+  await expect.poll(() => root.querySelector('wt-input[name="email"]')).not.toBeNull();
+  vi.mocked(api.previewBillPayment).mockClear();
+  await userEvent.click(segmentedButton(root, 'wt-segmented-control[name="delivery"]', "print")!, {
+    timeout: 2500,
+  });
+  await flush(el);
+  await press(el, "[data-quiet-pay-cash]");
+  await expect.poll(() => save.mock.calls.length).toBe(1);
+  await takeCash(el, { tendered: "60.00" });
+  expect(save).toHaveBeenCalledWith(
+    "wo-52",
+    { revision: 17, expectedEdit: null, invoiceType: "F1", recipient, delivery },
+    expect.anything(),
+  );
+  expect(save).toHaveBeenCalledBefore(vi.mocked(api.previewBillPayment));
+  await expect
+    .poll(() => posts.map((post) => post.body))
+    .toMatchObject([{ shownInvoice: { taxId: recipient.taxId } }]);
 });
