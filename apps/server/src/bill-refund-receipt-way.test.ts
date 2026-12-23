@@ -73,6 +73,7 @@ const CHOSEN = "chosen@example.test";
 const PRINT = { medium: "print" };
 const toEmail = (recipient: string) => ({ medium: "email", recipient });
 const TO_CHOSEN = toEmail(` ${CHOSEN} `);
+const unsendable = { receipt: TO_CHOSEN, canEmail: false };
 
 const invoiceEmailAvailable = () => Promise.resolve(true);
 const emailing = (more: Parameters<BillVenue["appWith"]>[0] = {}) =>
@@ -166,24 +167,13 @@ const storedRows = (billId: string) =>
 
 describe("a refund that closes a reopened bill, with a choice for the corrected receipt", () => {
   it.each([
-    { what: "an address, not the known one", receipt: TO_CHOSEN },
+    { what: "an address, not the known one", receipt: TO_CHOSEN, canEmail: true },
     { what: "Print, though an address is known", receipt: PRINT },
     { what: "an address, for a full invoice", receipt: TO_CHOSEN, full: true },
     { what: "Print, for a full invoice", receipt: PRINT, full: true },
-    {
-      what: "Print, on a till that may not print",
-      receipt: PRINT,
-      setUp: tillMayNotPrint,
-      way: "listed",
-    },
-    { what: "an email the box cannot send", receipt: TO_CHOSEN, canEmail: false },
-    {
-      what: "that email, on a till with no printer",
-      receipt: TO_CHOSEN,
-      canEmail: false,
-      setUp: tillHasNoPrinter,
-      way: "listed",
-    },
+    { what: "Print, where barred", receipt: PRINT, setUp: tillMayNotPrint, way: "listed" },
+    { what: "an email the box cannot send", ...unsendable },
+    { what: "that email, with no printer", ...unsendable, setUp: tillHasNoPrinter, way: "listed" },
   ])("delivers it: $what", async ({ receipt, full = false, canEmail = true, setUp, way }) => {
     const bill = await overpaidCashBill(full);
     setUp?.();
@@ -401,7 +391,10 @@ describe("the correction due on a reopened bill, in the invoice delivery options
     const { tabId } = await overpaidCashBill();
     await closeReopenedByPrint(tabId);
 
+    const locks = vi.spyOn(venue().db, "withWriteLock");
     expect(await correctionDue(tabId)).toBeUndefined();
+    expect(locks.mock.settledResults.map(({ type }) => type)).not.toContain("rejected");
+    locks.mockRestore();
     ok(await reopenInPlace(venue(), tabId));
     expect(await correctionDue(tabId)).toBeUndefined();
     ok(await discountDish(tabId, "Croquettes", "2.00"));
@@ -446,10 +439,8 @@ describe("the correction due on a reopened bill, in the invoice delivery options
     const mayNotPrint = { cookie: venue().cookieNoCard };
     const unproven = { cookie: venue().cookie.split("; ")[0]! };
 
-    expect(await correctionDue(tabId, mayNotPrint)).toEqual({
-      fullInvoice: false,
-      emailedTo: KNOWN,
-    });
+    const known = { fullInvoice: false, emailedTo: KNOWN };
+    expect(await correctionDue(tabId, mayNotPrint)).toEqual(known);
     for (const asked of [unproven, { app: venue().app }])
       expect(await correctionDue(tabId, asked)).toEqual({ fullInvoice: false });
     cashTillTakesNoPayment();
