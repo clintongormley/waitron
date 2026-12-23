@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
-import { billPayments, workingOrders } from "@waitron/db";
+import { settleFromProviderRow } from "./bill-payments-loop.js";
+import { and, eq } from "drizzle-orm";
+import { billPayments, withTransaction, workingOrders } from "@waitron/db";
 import { SUMUP_PROVIDER } from "@waitron/payments-sumup";
+import type { PolledPaymentProvider } from "@waitron/payments";
 import { insertInitiated, payments, readPaymentsSettings } from "@waitron/payments";
 import { AppError, addDecimal, decimalToCents, isValidEmail } from "@waitron/shared";
 import {
@@ -126,4 +128,72 @@ export async function reserveOnlinePayment(
     },
     deps.log,
   );
+}
+
+export async function startOnlinePayment(
+  deps: BillPaymentDeps,
+  cfg: TradingContext,
+  request: OnlinePayment,
+  provider: PolledPaymentProvider,
+  currency: string,
+  redirectUrl: string,
+) {
+  const deadline = performance.now() + 500;
+  const { paymentRef, created } = await reserveOnlinePayment(deps, cfg, request);
+  const waiting = { state: "waiting" } as const;
+
+  async function checkout() {
+    const key = and(eq(payments.provider, SUMUP_PROVIDER), eq(payments.paymentRef, paymentRef));
+    const [saved] = await deps.db.select().from(payments).where(key);
+    if (saved!.state === "captured") return { state: "paid" } as const;
+    if (saved!.state !== "initiated") return waiting;
+    const input = { paymentRef, amount: addDecimal(request.applied, request.tip), currency };
+    const result = await (
+      created
+        ? provider.initiate({ ...input, redirectUrl })
+        : provider.lookup({ ...input, ...(saved!.checkoutId && { checkoutId: saved!.checkoutId }) })
+    ).catch(() => null);
+    if (!result) return waiting;
+
+    // A verified charge must survive a refusal to issue the receipt. A late
+    // checkout link must never overwrite a capture or revive a released hold.
+    const now = deps.clock.now().instant;
+    const [changed] = await withTransaction(deps.db, (tx) =>
+      tx
+        .update(payments)
+        .set({
+          checkoutId: result.checkoutId,
+          updatedAt: now.toISOString(),
+          ...(result.state === "paid" && {
+            state: "captured" as const,
+            externalRef: result.externalRef,
+            settledAt: now.toISOString(),
+          }),
+        })
+        .where(and(key, eq(payments.state, "initiated")))
+        .returning({ id: payments.billPaymentId }),
+    );
+    if (!changed) return waiting;
+    if (result.state === "paid") {
+      await withIssuanceTransaction(
+        deps.db,
+        (tx) => settleFromProviderRow(tx, { ...deps, cfg }, changed.id!, now),
+        deps.log,
+      );
+      return { state: "paid" } as const;
+    }
+    if (result.state === "pending" && result.url)
+      return { state: "pending", url: result.url, declined: result.declined } as const;
+    return waiting;
+  }
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<typeof waiting>((resolve) => {
+    timer = setTimeout(() => resolve(waiting), Math.max(0, deadline - performance.now()));
+  });
+  try {
+    return await Promise.race([checkout(), limit]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
