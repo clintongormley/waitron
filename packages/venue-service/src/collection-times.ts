@@ -1,4 +1,5 @@
-import type { Transaction } from "@waitron/db";
+import { and, count, eq, gte, isNull, ne } from "drizzle-orm";
+import { collectionSchedule, workingOrders, type Transaction } from "@waitron/db";
 import { isCollectionCounter } from "./collection-management.js";
 import { readCollectionSettings } from "./collection-settings.js";
 import { routingAt } from "./routing-store.js";
@@ -87,11 +88,26 @@ export function collectionTimes(
 export async function readCollectionTimes(
   tx: Transaction,
   at: Date,
-  options: Pick<CollectionOptions, "counts"> & { productIds: readonly string[] },
+  options: { productIds: readonly string[] },
 ) {
   const { doc: settings } = await readCollectionSettings(tx);
   const { zoneId } = settings;
   if (!settings.enabled || !zoneId || !(await isCollectionCounter(tx, zoneId))) return null;
+  // Now can count against a slot just before the current time.
+  const earliest = new Date(at.getTime() - settings.intervalMinutes * 60000).toISOString();
+  const slots = await tx
+    .select({ slot: collectionSchedule.countedAt, orders: count() })
+    .from(collectionSchedule)
+    .innerJoin(workingOrders, eq(workingOrders.id, collectionSchedule.orderId))
+    .where(
+      and(
+        gte(collectionSchedule.countedAt, earliest),
+        isNull(collectionSchedule.cancelledAt),
+        ne(workingOrders.status, "abandoned"),
+      ),
+    )
+    .groupBy(collectionSchedule.countedAt);
+  const counts = new Map(slots.map(({ slot, orders }) => [slot, orders]));
   const read = async (when: Date) => {
     const { service, closed, endAt, menus } = await collectionDay(tx, zoneId, when);
     const routes = new Map<string, PreparationRoute[]>();
@@ -107,9 +123,7 @@ export async function readCollectionTimes(
         );
       }
     }
-    const times = service
-      ? collectionTimes(service, { counts: options.counts, routes, settings, closed })
-      : [];
+    const times = service ? collectionTimes(service, { counts, routes, settings, closed }) : [];
     return { times, endAt, menus };
   };
   const { times, endAt, menus } = await read(at);

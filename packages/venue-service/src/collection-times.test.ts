@@ -1,4 +1,5 @@
-import { CORE_MIGRATIONS, floorZones, withTransaction } from "@waitron/db";
+import { seedWorkingOrder } from "@waitron/db/testing/seed.js";
+import { CORE_MIGRATIONS, collectionSchedule, floorZones, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { saveCollectionSettings } from "./collection-management.js";
 import { setMenuFixture } from "./testing/set-menu-fixtures.js";
@@ -76,8 +77,7 @@ it("lists only published menus today and gives tomorrow's opening as a label aft
       expectedRevision: 0,
       doc: { enabled: true, zoneId: v.zoneId, ...settings },
     });
-    const read = (at: Date) =>
-      readCollectionTimes(tx, at, { counts: options.counts, productIds: [] });
+    const read = (at: Date) => readCollectionTimes(tx, at, { productIds: [] });
     const today = await read(v.midday);
     expect(today?.times).toHaveLength(12);
     expect(today?.times[0]).toMatchObject({
@@ -112,21 +112,49 @@ it("refuses a negative interval before stepping through the day", () => {
 it("offers the saved counter's interval and limit only while collection is on", () =>
   withTransaction(suite.db, async (tx) => {
     const v = await setMenuFixture(tx);
-    await tx.update(floorZones).set({ orderStart: "counter" });
-    const counts = new Map([["2026-10-05T18:00:00.000Z", 1]]);
-    const read = () => readCollectionTimes(tx, v.midday, { productIds: [], counts });
-    expect(await read()).toBeNull();
-    await saveCollectionSettings(tx, {
-      personId: v.publisher,
-      expectedRevision: 0,
-      doc: {
-        enabled: true,
+    const [zone] = await tx.update(floorZones).set({ orderStart: "counter" }).returning();
+    const slot = "2026-10-05T18:00:00.000Z";
+    const prepareAt = "2026-10-05T17:42:00.000Z";
+    const reserve = async (state: "open" | "settled" | "abandoned", cancelled = false) => {
+      const order = await seedWorkingOrder(tx, {
+        source: "customer",
+        status: state,
         zoneId: v.zoneId,
-        intervalMinutes: 30,
-        preparationMinutes: 20,
-        limit: 1,
-      },
-    });
+        departmentId: zone!.departmentId,
+        serviceMode: "prepay",
+        dining: "takeaway",
+        settledAt: state === "settled" ? prepareAt : null,
+      });
+      await tx.insert(collectionSchedule).values({
+        orderId: order.id,
+        countedAt: slot,
+        prepareAt,
+        wantedAt: state === "open" ? "2026-10-05T18:02:00.000Z" : slot,
+        cancelledAt: cancelled ? prepareAt : null,
+        name: "Sam",
+        email: "sam@example.org",
+        language: "en",
+      });
+    };
+    const read = () => readCollectionTimes(tx, v.midday, { productIds: [] });
+    expect(await read()).toBeNull();
+    const configure = (expectedRevision: number, preparationMinutes: number, limit: number) =>
+      saveCollectionSettings(tx, {
+        personId: v.publisher,
+        expectedRevision,
+        doc: { enabled: true, zoneId: v.zoneId, intervalMinutes: 30, preparationMinutes, limit },
+      });
+    const justAfter = () =>
+      readCollectionTimes(tx, new Date("2026-10-05T18:01Z"), { productIds: [] });
+    await configure(0, 5, 1);
+    await reserve("abandoned");
+    await reserve("settled", true);
+    expect((await justAfter())?.times[0]).toMatchObject({ now: true, countedAt: slot });
+    await reserve("open");
+    expect((await justAfter())?.times[0]?.wantedAt).toBe("2026-10-05T18:30:00.000Z");
+    await configure(1, 20, 2);
+    expect((await read())?.times[0]?.wantedAt).toBe(slot);
+    await reserve("settled");
     const result = await read();
     expect(result?.times).toHaveLength(5);
     expect(result?.times[0]).toMatchObject({

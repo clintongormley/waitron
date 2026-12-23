@@ -598,7 +598,6 @@ it("uses the dinner station's last orders when choosing collection times at lunc
     });
     const result = await readCollectionTimes(tx, v.midday, {
       productIds: [v.sirloin],
-      counts: new Map(),
     });
     expect(result?.times.at(-1)?.wantedAt).toBe("2026-10-05T20:30:00.000Z");
   }));
