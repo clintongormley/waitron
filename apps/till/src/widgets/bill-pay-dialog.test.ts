@@ -5679,20 +5679,28 @@ function payWithPrinters(integrated = true) {
   });
 }
 
-it("warns that the earlier card may have gone through when Charge has no reader", async () => {
-  const el = await payWithPrinters();
-  el.balance = balanceOf({
-    reserved: "40.00",
-    outstanding: "80.00",
-    payments: [{ ...pendingCard, applied: "40.00" }],
-  });
-  el.cardUnanswered = true;
-  await showCardQuote(el, "80.00");
-  const card = button(el, "[data-quiet-pay-card]");
-  await userEvent.click(card);
-  expect(actions(el).error).toBe(t("bill_pay.reader_not_shown_unknown"));
-  expect(card.getAttribute("aria-description")).toBe(actions(el).error);
-});
+it.each([
+  [true, true],
+  [false, true],
+  [true, false],
+])(
+  "warns that the earlier card may have gone through with local uncertainty %s and a pending card on the bill %s",
+  async (local, pending) => {
+    const el = await payWithPrinters();
+    if (pending)
+      el.balance = balanceOf({
+        reserved: "40.00",
+        outstanding: "80.00",
+        payments: [{ ...pendingCard, applied: "40.00" }],
+      });
+    el.cardUnanswered = local;
+    await showCardQuote(el, pending ? "80.00" : "120.00");
+    const card = button(el, "[data-quiet-pay-card]");
+    await userEvent.click(card);
+    expect(actions(el).error).toBe(t("bill_pay.reader_not_shown_unknown"));
+    expect(card.getAttribute("aria-description")).toBe(actions(el).error);
+  },
+);
 
 it("explains Charge without sending a card when only printers are available", async () => {
   const el = await payWithPrinters();

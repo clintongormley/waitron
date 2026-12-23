@@ -317,7 +317,7 @@ export class BillPayEntry {
       !waiting &&
       !replacement &&
       checked != null
-        ? readerNotShown(this.pay.cardUnanswered)
+        ? readerNotShown(this.pay.cardUnanswered || cardInProgress(this.pay.balance))
         : undefined;
     const line = html`${this.opts.warnings("message")}${this.#footLine((this.pay.readerMissing && missing) || feedback || warning || unavailable)}`;
     const review = () => {
