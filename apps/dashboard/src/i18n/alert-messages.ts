@@ -185,11 +185,11 @@ export const ALERT_MESSAGES: Readonly<
       "La impressora {printer} de l’estació predeterminada {station} no ha tornat a imprimir des que s’hi va encallar una faena. L’estació predeterminada no es pot tancar. Repara la impressora i, mentrestant, consulta les comandes de {station} a la pantalla de l’estació o a la vista d’estació de la caixa.",
   },
   "station.no_output": {
-    en: "{station} has no active printer or screen.",
-    es: "{station} no tiene impresora ni pantalla activas.",
-    "gl-ES": "{station} non ten impresora nin pantalla activas.",
-    "ca-ES": "{station} no té cap impressora ni pantalla activa.",
-    "ca-ES-valencia": "{station} no té cap impressora ni pantalla activa.",
+    en: "{station} has no active printer or station screen.",
+    es: "{station} no tiene impresora ni pantalla de estación activas.",
+    "gl-ES": "{station} non ten impresora nin pantalla de estación activas.",
+    "ca-ES": "{station} no té cap impressora ni pantalla d’estació activa.",
+    "ca-ES-valencia": "{station} no té cap impressora ni pantalla d’estació activa.",
   },
   "station.screens_dark": {
     en: "{station} has dishes waiting and no active kitchen display is controlling it.",

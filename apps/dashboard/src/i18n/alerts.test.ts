@@ -2309,6 +2309,6 @@ it("names the document whose payment was over-refunded", () => {
 
 it("names a station with no output", () => {
   expect(alertMessage("station.no_output", { station: "Bar" }, "en")).toBe(
-    "Bar has no active printer or screen.",
+    "Bar has no active printer or station screen.",
   );
 });

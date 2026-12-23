@@ -20,9 +20,9 @@ Se a copia precisa unha chave anterior, usa o paquete coa chave indicada na mens
 
 ## Exportación da configuración {#configuration-export}
 
-Ao importar a configuración, verás as estacións que quedan sen impresora nin pantalla e as impresoras que tiñan.
-
 Para reutilizar a configuración nun local novo, introduce e confirma unha frase de acceso para a exportación de polo menos 12 caracteres e escolle **Descarga a configuración**. Garda o ficheiro descargado e a frase de acceso nun lugar seguro. Para recuperar este local a partir dunha copia, segue [Recupera unha copia de seguridade](backup-recovery.md#source).
+
+Ao importar a configuración, verás as estacións que quedan sen impresora nin pantalla e as impresoras que tiñan.
 
 Se usas o modo Preparación cunha conexión activa con Cloud, só podes exportar cando cada carta publicada coincide co seu borrador. Abre **Revisa e publica** para ver os cambios. Podes publicalos ou editar o borrador para que coincida coa carta publicada.
 

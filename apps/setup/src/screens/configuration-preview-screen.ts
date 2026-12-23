@@ -67,7 +67,10 @@ export class SetupConfigurationPreviewScreen extends LitElement {
               <ul data-test="stations">
                 ${this.preview.stationsWithoutOutput.map(({ name, printers, demo }) => {
                   const previous = demo ? t("config_preview.demo") : printers.join(", ");
-                  return html`<li>${previous ? name + " — " + previous : name}</li>`;
+                  const description = previous
+                    ? format("config_preview.previous", { station: name, printers: previous })
+                    : name;
+                  return html`<li>${description}</li>`;
                 })}
               </ul>
             `

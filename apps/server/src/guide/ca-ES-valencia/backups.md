@@ -20,9 +20,9 @@ Si la còpia necessita una clau anterior, utilitza el paquet amb la clau que ind
 
 ## Exporta la configuració {#configuration-export}
 
-Quan importes la configuració, la vista prèvia mostra les estacions que queden sense impressora ni pantalla i les impressores que tenien.
-
 Per aprofitar la configuració en un local nou, escriu i confirma una contrasenya d’exportació de 12 caràcters com a mínim. Tria **Descarrega la configuració**. Guarda el fitxer i la contrasenya en un lloc segur. Per recuperar este local a partir d’una còpia, seguix els passos de [Recupera el local des d’una còpia de seguretat](backup-recovery.md#source).
+
+Quan importes la configuració, la vista prèvia mostra les estacions que queden sense impressora ni pantalla i les impressores que tenien.
 
 Si utilitzes el mode de preparació amb una connexió activa a Cloud, només pots exportar la configuració si cada carta publicada coincidix amb l’esborrany. Obri **Revisa i publica** per a vore els canvis. Pots publicar-los o modificar l’esborrany perquè coincidisca amb la carta publicada.
 

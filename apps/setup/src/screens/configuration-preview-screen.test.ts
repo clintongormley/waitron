@@ -243,8 +243,8 @@ it("lists stations separately from the modules when reconnecting", async () => {
     },
   );
   expect(terms(el, "[data-test=stations] li")).toEqual([
-    "Bar — Window",
-    "Grill — demo printer, for practice only",
+    "Bar: used Window",
+    "Grill: used the demo printer, for practice only",
     "Cold",
   ]);
   expect(el.shadowRoot!.textContent).toContain("Stations left without a printer or screen");

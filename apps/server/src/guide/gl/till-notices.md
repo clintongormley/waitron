@@ -122,7 +122,7 @@ en azul. Fallou o envío e o servidor segue a tentalo. As vendas están rexistra
 podes seguir vendendo. Para consultar os rexistros apartados, abre [Envío á AEAT](fiscal-filing.md)
 no panel de control e revisa **Apartados**.
 
-**Bar non ten impresora nin pantalla activas** aparece en ámbar se algún prato enviado a Bar nas últimas 24 horas non ten tícket impreso. O aviso desaparece ao asignar unha impresora activa ou unha pantalla de estación.
+**Bar non ten impresora nin pantalla de estación activas** aparece en ámbar se algún prato enviado a Bar nas últimas 24 horas non ten tícket impreso. O aviso desaparece ao asignar unha impresora activa ou unha pantalla de estación.
 
 **A impresora «Cociña» non imprime · desde as 21:16** aparece en ámbar. Un tícket enviado ás 21:16
 leva polo menos dous minutos sen imprimirse ou o servidor deixou de tentar envialo. Se é unha
