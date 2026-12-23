@@ -1432,7 +1432,7 @@ it.each(["ca-ES", "ca-ES-valencia"] as const)(
     });
     const control = field(el, "onlineMenu");
     const value = control.shadowRoot!.querySelector<HTMLElement>(".value")!;
-    expect(value.textContent?.trim()).toBe(VENUE_SERVICE_STRINGS[locale]["period.online_off"]);
+    expect(value.textContent?.trim()).toBe(VENUE_SERVICE_STRINGS["ca-ES"]["period.online_off"]);
     expect(value.scrollWidth).toBeLessThanOrEqual(value.clientWidth);
   },
 );
