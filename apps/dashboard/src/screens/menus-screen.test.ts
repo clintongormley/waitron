@@ -6333,6 +6333,142 @@ describe("the Structure tree", () => {
       return { client, el: await mountLunch(client) };
     }
 
+    it("offers no bulk increase without an included menu", async () => {
+      const el = await mountLunch();
+      expect(rootAdds(el)!.querySelector('[data-test="raise-top"]')).toBeNull();
+    });
+
+    it("closes Raise all prices when switching to another menu", async () => {
+      const { el } = await mountWithWines();
+      await rowAction(el, "", "raise");
+      expect(modal(el, "raise-prices").open).toBe(true);
+      await visit(el, DINNER_PATH, "Dinner Menu");
+      expect(q(el, '[data-test="raise-prices"]')).toBeNull();
+    });
+
+    it("cancels a bulk increase, undoes an amount and saves a percentage with a manual edit", async () => {
+      const { el, client } = await mountWithWines({
+        priceRows: vi.fn(async (id: string) =>
+          id === "wine"
+            ? [
+                {
+                  ...lunchPrices()[2]!,
+                  menuItemId: "wine-chips",
+                  productId: "p-chips",
+                  name: "Chips",
+                  placements: [[]],
+                  combined: combinedFixture("p-chips", "8.00", [], "8.00", "2.00"),
+                  effectivePrice: "8.00",
+                  override: "8.00",
+                },
+              ]
+            : lunchPrices(),
+        ),
+        listLibraryProducts: vi.fn().mockResolvedValue(
+          products.map((item) =>
+            item.id === "p-burger"
+              ? { ...item, unitPrice: "12.00" }
+              : item.id === "p-lemonade"
+                ? {
+                    ...item,
+                    variants: [{ id: "v-large", name: "Large", unitPrice: "3.75", active: true }],
+                  }
+                : item,
+          ),
+        ),
+      });
+      const toast = () => q<HTMLElementTagNameMap["wt-toast"]>(el, ".structure-undo");
+      const focusReturned = () =>
+        vi.waitFor(() => expect(rootAdds(el)!.matches(":focus-within")).toBe(true));
+      const open = async () => {
+        expect(rootAdds(el)!.querySelector('[data-test="raise-top"]')).not.toBeNull();
+        await rowAction(el, "", "raise");
+        const dialog = modal(el, "raise-prices");
+        await dialog.updateComplete;
+        expect(dialog.shadowRoot!.querySelector("dialog")!.open).toBe(true);
+        return dialog;
+      };
+      const enter = async (dialog: HTMLElement, value: string) => {
+        const input = dialog.querySelector("wt-price-input")!.shadowRoot!.querySelector("input")!;
+        input.value = value;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        await el.updateComplete;
+      };
+      const press = async (dialog: HTMLElement, action: string) => {
+        dialog.querySelector<HTMLElement>(`[data-test="${action}"]`)!.click();
+        await settleStructure(el);
+      };
+      const burger = () => rowOf(el, "m-burger")!.querySelector("wt-price-input")!.value;
+      const before = burger();
+      const cancel = await open();
+      await enter(cancel, "1");
+      await userEvent.click(cancel.querySelector<HTMLElement>('[data-test="raise-cancel"]')!);
+      await focusReturned();
+      expect(burger()).toBe(before);
+      const amount = await open();
+      const field = amount.querySelector("wt-price-input")!;
+      expect(field.shadowRoot!.querySelector("button.unit")).toBeNull();
+      await enter(amount, "0");
+      field.dispatchEvent(new FocusEvent("focusout"));
+      await el.updateComplete;
+      expect(field.error).toBeTruthy();
+      const apply =
+        amount.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=raise-apply]")!;
+      expect(apply.disabled).toBe(true);
+      await enter(amount, "9999999990");
+      await press(amount, "raise-apply");
+      expect(amount.querySelector("wt-form-actions")!.error).toContain("Burger");
+      expect(burger()).toBe(before);
+      await enter(amount, "1,00");
+      await press(amount, "raise-apply");
+      await focusReturned();
+      expect(burger()).toBe("13.00");
+      expect(toast()!.message).toContain("4");
+      await userEvent.click(q<HTMLElement>(el, ".structure-undo button")!);
+      await settleStructure(el);
+      await focusReturned();
+      expect(burger()).toBe(before);
+      const small = await open();
+      emit(small.querySelector("wt-segmented-control")!, "wt-change", { value: "percent" });
+      await el.updateComplete;
+      await enter(small, "0.05");
+      await press(small, "raise-apply");
+      expect(toast()!.message).toBe(t("menus.raised_one"));
+      await userEvent.click(q<HTMLElement>(el, ".structure-undo button")!);
+      await settleStructure(el);
+      const percent = await open();
+      emit(percent.querySelector("wt-segmented-control")!, "wt-change", { value: "percent" });
+      await el.updateComplete;
+      const percentage = percent.querySelector("wt-price-input")!;
+      expect(percentage.unit).toBe("%");
+      expect(percentage.shadowRoot!.querySelector(".currency")).toBeNull();
+      await enter(percent, "10");
+      await press(percent, "raise-apply");
+      expect(burger()).toBe("13.20");
+      expect(toast()!.open).toBe(true);
+      emit(structure(el), "wt-structure-price", { productId: "p-burger", value: "13.50" });
+      await el.updateComplete;
+      expect(toast()?.open).toBeFalsy();
+      await saveStructure(el);
+      const saved = structureWrite(client).prices;
+      expect(saved).toContainEqual({ productId: "p-burger", price: "13.50" });
+      const large = { productId: "p-lemonade", variantId: "v-large" };
+      expect(saved).toContainEqual({ ...large, price: "4.13" });
+      expect(saved).toContainEqual({ productId: "p-chips", price: "8.80" });
+      const read = client.priceRows.getMockImplementation()!;
+      client.priceRows.mockImplementation(async (id: string) => {
+        const rows = await read(id);
+        if (id !== "menu-lunch") return rows;
+        return rows.map((row) => {
+          const edit = saved.find((p) => p.productId === row.productId && !p.variantId);
+          return edit ? { ...row, override: edit.price, effectivePrice: edit.price } : row;
+        });
+      });
+      el.remove();
+      const reopened = await mountLunch(client);
+      expect(rowOf(reopened, "m-burger")!.querySelector("wt-price-input")!.value).toBe("13.50");
+    });
+
     it("opens for browsing, and offers Edit product while keeping its rows fixed", async () => {
       const { el } = await mountWithWines();
       await pressMode(el);

@@ -16,7 +16,7 @@ import { cardFrameStyles } from "@waitron/ui/src/components/wt-card.js";
 import type { MenuView, MenuTarget } from "@waitron/shared";
 import { menuTargetKey } from "@waitron/menu/src/menu-navigation.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
-import { MenuDocumentTree } from "./menu-document-tree.js";
+import { MenuDocumentTree, offerPrice } from "./menu-document-tree.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
@@ -516,13 +516,22 @@ export class MenuPreviewPanel extends LitElement {
       >`;
     const target = this.#target(change);
     if (target === null) return name;
+    const offer =
+      change.kind === "product_added" && target.kind === "product"
+        ? this.preview!.document.offers[target.menuItemId]
+        : undefined;
+    const price =
+      offer &&
+      (this.preview!.clashes.some(({ productId }) => productId === offer.productId)
+        ? t("menu_preview.price_clash")
+        : offerPrice(offer, currentContentLanguages()));
     return html`<a
-      data-own-click
-      data-change-id=${change.id}
-      href=${`/menus/menu/${menu}/view/preview`}
-      @click=${(event: MouseEvent) => void this.#navigate(event, change, target)}
-      >${name}</a
-    >`;
+        data-own-click
+        data-change-id=${change.id}
+        href=${`/menus/menu/${menu}/view/preview`}
+        @click=${(event: MouseEvent) => void this.#navigate(event, change, target)}
+        >${name}</a
+      >${price ? ` ${price}` : nothing}`;
   }
 
   #renderWarnings() {

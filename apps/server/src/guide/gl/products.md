@@ -307,6 +307,13 @@ propia da Noite ao prezo do produto, 2,80 €, os prezos non coinciden. Fixa o 
 na Noite antes de publicar. En **Estrutura** verás os prezos en conflito. Desprega o prato
 para fixar o prezo na fila da variante afectada.
 
+Para cobrar máis na Terraza, inclúe a carta do Mediodía na Terraza. En **Estrutura**, abre as
+accións da fila da Terraza e escolle **Sobe todos os prezos**. Introduce un importe ou unha
+porcentaxe e preme **Aplica**. Para anular a subida, preme **Desfai** antes de volver editar ou gardar.
+Podes axustar prezos concretos. Os menús pechados e os extras de pago conservan os seus prezos.
+O Mediodía conserva os seus prezos. Se máis adiante engades un prato ao Mediodía, fixa o seu prezo
+na Terraza por separado.
+
 ## Declara os alérxenos e as dietas axeitadas para o prato {#allergens}
 
 En **Detalles**, abre **Alérxenos e dieta**. Mentres ninguén revise os alérxenos, verás na tarxeta

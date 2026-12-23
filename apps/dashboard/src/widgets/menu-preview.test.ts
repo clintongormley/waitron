@@ -1546,3 +1546,43 @@ it("closes the publish warning confirmation on Cancel and publishes nothing", as
   expect(el.shadowRoot!.querySelector('[data-test="publish-confirmation"]')).toBeNull();
   expect(published).not.toHaveBeenCalled();
 });
+
+it.each([
+  ["en", "€3.50"],
+  ["es-ES", "3,50 €"],
+])("shows the added dish's draft price outside its link in %s", async (locale, amount) => {
+  setLocale(locale);
+  const draft = preview([
+    {
+      id: "added",
+      kind: "product_added",
+      productId: "p-lemonade",
+      name: "Lemonade",
+      under: ["Drinks"],
+      source: "included_menu",
+      includedMenu: { id: "lunch", name: "Lunch menu" },
+      targets: {
+        before: [],
+        after: [
+          {
+            kind: "product",
+            sectionIds: ["s-drinks"],
+            menuItemId: "mi-lemonade",
+            productId: "p-lemonade",
+            field: { kind: "direct" },
+          },
+        ],
+      },
+    },
+  ]);
+  draft.document = structuredClone(DOCUMENT);
+  draft.document.offers["mi-lemonade"]!.unitPrice = "3.50";
+  const el = await mount({ preview: draft });
+  expect(text(q(el, '[data-change-row="added"] a'))).toBe("Drinks › Lemonade");
+  expect(items(el, "changes")).toEqual([`Drinks › Lemonade ${amount} Lunch menu`]);
+  el.preview = { ...draft, clashes: [{ ...CLASH, productId: "p-lemonade" }] };
+  await el.updateComplete;
+  expect(items(el, "changes")).toEqual([
+    `Drinks › Lemonade ${t("menu_preview.price_clash")} Lunch menu`,
+  ]);
+});

@@ -54,6 +54,7 @@ import { createCategory, updateCategory } from "./categories.js";
 import * as settings from "./settings.js";
 import { writeContentLanguages } from "./content-languages.js";
 import {
+  menuPrices,
   createMenu,
   createProduct,
   deactivateMenu,
@@ -72,6 +73,7 @@ import {
 } from "./sections.js";
 import { setIncludeFolder } from "./include-folder.js";
 import { setTakeawayVatRate } from "./takeaway-vat-rates.js";
+import { saveMenuStructure } from "./menu-structure-save.js";
 import { readMenuStructure, type MenuStructureNode } from "./menu-structure.js";
 import { setMenuVariants, setProductVariants } from "./variants.js";
 import { writeProductModifiers } from "./product-modifiers.js";
@@ -139,6 +141,44 @@ it("serves the document's declarations for a dish, its variant and its extra, re
   const extra = extras.items.find((extra) => extra.productId === f.extraLemon)!;
   expect(extra.addAllergens).toEqual({ gluten: { kinds: ["barley"] }, sesame: {} });
   expect(extra.suitableFor).toEqual([]);
+});
+
+it("reopens and publishes a raised price only on the menu that saved it", async () => {
+  const f = await menusFixture(fx.db);
+  await seedPerson(fx.db, { id: "person-1", displayName: "Test person-1" });
+  await app((tx) =>
+    saveMenuStructure(
+      tx,
+      f.lunch,
+      {
+        rootMembers: [
+          {
+            id: crypto.randomUUID(),
+            ref: section(f.drinks),
+            folder: { showAsFolder: true, overrides: {} },
+          },
+        ],
+        sections: [],
+        prices: [{ productId: f.lager, price: "4.40" }],
+      },
+      "en",
+    ),
+  );
+  for (const [id, price] of [
+    [f.lunch, "4.40"],
+    [f.drinksMenu, "4.00"],
+  ] as const) {
+    const rows = await app((tx) => menuPrices(tx, id));
+    expect(rows.find((row) => row.productId === f.lager)?.effectivePrice).toBe(price);
+    const { hash } = await app((tx) => previewMenu(tx, id));
+    await app((tx) => publishMenu(tx, id, hash, "person-1"));
+    const live = await app((tx) => readLiveDocuments(tx, [id]));
+    const lager = await app((tx) => offerOf(tx, id, f.lager));
+    expect(live.get(id)!.document.offers[lager]).toMatchObject({
+      unitPrice: price,
+      grossPrice: id === f.lunch ? price : null,
+    });
+  }
 });
 
 describe("declarations in the published document", () => {

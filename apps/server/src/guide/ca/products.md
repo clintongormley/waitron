@@ -310,6 +310,12 @@ en una secció pròpia al preu del producte, 2,80 €, els preus no coincideixen
 aquest desacord abans de publicar. A **Estructura**, el conflicte mostra quins preus no coincideixen.
 Desplega un plat amb variants per fixar el preu a la fila de la variant afectada.
 
+Per cobrar més a Terrassa, inclou la carta de Migdia a Terrassa. A **Estructura**, obre les accions
+de la fila de Terrassa i tria **Apuja tots els preus**. Introdueix un import o un percentatge i prem
+**Aplica**. Per anul·lar la pujada, prem **Desfés** abans de tornar a editar o desar. Pots ajustar preus concrets.
+Els menús tancats i els extres de pagament conserven els preus. Migdia conserva els seus
+preus. Si més endavant afegeixes un plat a Migdia, fixa’n el preu a Terrassa per separat.
+
 ## Declara directament els al·lèrgens i la idoneïtat dietètica {#allergens}
 
 Tria’ls a **Al·lèrgens i dieta**, dins de **Detalls**. Fins que algú revisa els al·lèrgens d’un
