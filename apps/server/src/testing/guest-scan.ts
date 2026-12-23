@@ -9,5 +9,5 @@ export async function scanTable(db: Database, tableId: string) {
   const at = Date.now();
   const scan = await openVisit(db, ring, code, at);
   if ("error" in scan) throw new Error(scan.error);
-  return (billId: string) => resolveVisit(db, ring, scan.pass, at, billId);
+  return (billId?: string) => resolveVisit(db, ring, scan.pass, at, billId);
 }

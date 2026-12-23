@@ -1249,6 +1249,21 @@ async function closedAt(partyId: string) {
 }
 
 describe("a finished table's paid bills are collected (A1344)", () => {
+  it("treats a paid table as free for a new scan only after service", async () => {
+    const t = await table([{ name: "Burger" }], "fire", [], [null]);
+    const bill = t.billIds[0]!;
+    const tableId = (await snapshot(t)).tables[0]!.tableId;
+    const scan = () => scanTable(venue.db, tableId);
+    const original = await scan();
+    await pay(bill, "12.00");
+    expect(await (await scan())()).toMatchObject({ partyId: t.partyId });
+    await serveAll(t, bill);
+    const fresh = await scan();
+    expect(await fresh()).toMatchObject({ partyId: null, bills: [] });
+    expect(await fresh(bill)).toMatchObject({ status: 400, field: "billId" });
+    expect(await original(bill)).toMatchObject({ billId: bill, bills: [{ paid: true }] });
+  });
+
   it("a served, paid bill's card is off the station once served, and the bill is collected when the table finishes", async () => {
     const t = await table([{ name: "Burger" }], "fire", [], ["12.00"]);
     const billId = t.billIds[0]!;

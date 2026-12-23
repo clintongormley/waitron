@@ -954,12 +954,27 @@ describe("A803 a moved paid bill is one of the table's bills", () => {
     const other = await seat(v, b);
     const read = await scanTable(v.db, a);
     const staying = await scanTable(v.db, b);
+    expect(await read(first.tabId)).toMatchObject({ partyId: first.partyId });
+    expect(await staying(other.tabId)).toMatchObject({ partyId: other.partyId });
     const bill = from === "joining" ? first.tabId : other.tabId;
     const joining = await opts(other.partyId, first.partyId);
     await act((tx) => joinTables(tx, v.cfg, other.partyId, a, joining));
-    expect(await read(bill)).toMatchObject({ billId: bill });
+    for (const phone of [read, staying, await scanTable(v.db, a), await scanTable(v.db, b)]) {
+      expect(await phone(bill)).toMatchObject({
+        partyId: other.partyId,
+        billId: bill,
+        bills: [{ billId: other.tabId }, { billId: first.tabId }],
+      });
+    }
     const splitting = await cmd(other.partyId);
     await act((tx) => splitTable(tx, v.cfg, other.partyId, a, bill, splitting));
+    const left = await scanTable(v.db, a);
+    const right = await scanTable(v.db, b);
+    const kept = bill === first.tabId ? other.tabId : first.tabId;
+    expect(await left(bill)).toMatchObject({ bills: [{ billId: bill }] });
+    expect(await right(kept)).toMatchObject({ bills: [{ billId: kept }] });
+    expect(await left(kept)).toMatchObject({ status: 400 });
+    expect(await right(bill)).toMatchObject({ status: 400 });
     expect(await staying(bill)).toMatchObject({ billId: bill });
     if (from === "joining") expect(await read(bill)).toMatchObject({ billId: bill });
     else expect(await read(bill)).toMatchObject({ status: 400, field: "billId" });
@@ -3442,4 +3457,22 @@ describe("A803 split", () => {
       });
     });
   });
+});
+
+it("both codes resolve the new party when joined free and then seated", async () => {
+  const {
+    table: { a, b },
+  } = await plannedZone(v, [{ key: "a" }, { key: "b", place: { x: 20, y: 0 } }]);
+  await act((tx) =>
+    writeMerge(tx, { movingId: b, targetId: a, side: "right", seats: 8, free: true }),
+  );
+  const left = await scanTable(v.db, a);
+  const right = await scanTable(v.db, b);
+  const seated = await seat(v, a);
+  for (const read of [left, right, await scanTable(v.db, a), await scanTable(v.db, b)]) {
+    expect(await read(seated.tabId)).toMatchObject({
+      partyId: seated.partyId,
+      bills: [{ billId: seated.tabId }],
+    });
+  }
 });

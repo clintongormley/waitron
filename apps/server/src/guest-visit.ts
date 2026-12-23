@@ -10,6 +10,10 @@ import {
 import { diningTables, parties, partyTables, workingOrders, type Transaction } from "@waitron/db";
 import { sha256Hex } from "@waitron/handover";
 
+import { readBillEditState } from "./bill-editing.js";
+import { readPartyFinishReadiness } from "./finish-party-service.js";
+import { partyFamily, partyRevision } from "./parties.js";
+import { readFamilyBills } from "./party-close.js";
 import { survivingParty } from "./party-allergy.js";
 
 const ref = { purpose: "ordering.table" } as const;
@@ -55,6 +59,23 @@ function signature(saved: Record<string, string>, body: string) {
   return createHmac("sha256", key).update(body).digest("base64url");
 }
 
+async function paidAndServed(tx: Transaction, partyId: string, phoneId: string) {
+  const bills = await readFamilyBills(tx, await partyFamily(tx, partyId));
+  if (!bills.some((bill) => bill.status === "settled")) return false;
+  if (bills.some((bill) => bill.status !== "settled" && bill.status !== "abandoned")) return false;
+  const expectedEdits = [];
+  for (const id of bills.map((bill) => bill.id).sort()) {
+    expectedEdits.push(await readBillEditState(tx, id));
+  }
+  const readiness = await readPartyFinishReadiness(tx, {
+    partyId,
+    operatorId: phoneId,
+    expectedPartyRevision: await partyRevision(tx, partyId),
+    expectedEdits,
+  });
+  return readiness.ready;
+}
+
 export async function openVisit(tx: Transaction, ring: KeyRing, code: string, now: number) {
   const [table] = await tx
     .select({
@@ -71,6 +92,8 @@ export async function openVisit(tx: Transaction, ring: KeyRing, code: string, no
     .where(eq(diningTables.orderCodeHash, sha256Hex(code)));
   if (!table) return { status: 404, error: "table.code_unknown" } as const;
   const visit: Visit = { ...table, phoneId: randomUUID(), openedAt: now };
+  if (visit.partyId && (await paidAndServed(tx, visit.partyId, visit.phoneId)))
+    visit.partyId = null;
   const body = Buffer.from(JSON.stringify(visit)).toString("base64url");
   return {
     ...visit,
