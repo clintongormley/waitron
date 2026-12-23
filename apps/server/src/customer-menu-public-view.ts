@@ -2,6 +2,7 @@ import { prepareMenuAppearance } from "@waitron/customer-menu/appearance";
 import type { CustomerMenuSnapshot } from "@waitron/customer-menu/snapshot";
 import {
   menus,
+  readVenueClock,
   readVenueSettings,
   statementChunks,
   subscribeToChanges,
@@ -22,9 +23,11 @@ import {
   readContentLanguages,
   readCustomerMenuFont,
   readLiveDocuments,
+  readLiveState,
 } from "@waitron/menu";
 import { publicGuestMenu, settingsChangeType, type GuestMember } from "@waitron/shared";
 import { and, eq, isNotNull } from "drizzle-orm";
+import { VENUE_SERVICE } from "./modules.js";
 import { SERVER_THEME_DEFAULTS } from "./theme-defaults.js";
 
 export const CUSTOMER_PHOTOS = "/_customer-menu/photos/";
@@ -139,7 +142,48 @@ const VIEW_CHANGES = new Set([
   settingsChangeType("venue"),
 ]);
 
-export function createPublicMenuView(db: Database, venueLocale: string) {
+interface OrderingArea {
+  zoneId: string;
+  now: () => Date;
+}
+
+function readAvailability(db: Database, venueLocale: string, area: OrderingArea) {
+  return db.withReadTransaction(async (tx) => {
+    const at = area.now();
+    const menuId = await VENUE_SERVICE.resolveZoneMainMenu(tx, area.zoneId, at);
+    const edition = menuId ? (await readLiveDocuments(tx, [menuId])).get(menuId) : undefined;
+    const { departmentId } = await VENUE_SERVICE.resolveZoneContext(tx, area.zoneId);
+    const receipt = await VENUE_SERVICE.readDepartmentReceipt(
+      tx,
+      { receiptLanguages: [] },
+      departmentId,
+    );
+    const { doc } = await readVenueSettings(tx);
+    const { timeZone } = await readVenueClock(tx);
+    const { languages, defaultLanguage } = await readContentLanguages(tx, venueLocale);
+    return {
+      version: 1,
+      at: at.toISOString(),
+      timeZone,
+      currency: "EUR",
+      venue: { name: doc.name, address: doc.addressLine1, phone: receipt.phone ?? null },
+      languages,
+      defaultLanguage,
+      ordering: edition ? { state: "open" } : { state: "closed", opensAt: null },
+      menus: edition
+        ? [{ menuVersionId: edition.versionId, names: edition.document.menuNames }]
+        : [],
+      menuVersionId: edition?.versionId ?? null,
+      now: null,
+      times: [],
+      soldOut: edition
+        ? (await readLiveState(tx, [edition.document], true)).unavailable
+        : { products: [], optionLabels: [] },
+    };
+  });
+}
+
+export function createPublicMenuView(db: Database, venueLocale: string, area?: OrderingArea) {
   const renditions = new RenditionCache({ maxPending: 7 });
   let revision = 0;
   let ready: Awaited<ReturnType<typeof buildView>> | undefined;
@@ -170,6 +214,9 @@ export function createPublicMenuView(db: Database, venueLocale: string) {
 
   return {
     read,
+    ...(area && {
+      ordering: { zoneId: area.zoneId, read: () => readAvailability(db, venueLocale, area) },
+    }),
     async readFont(hash: string) {
       if (!(await read()).fonts.has(hash)) return null;
       const bytes = await readCustomerMenuFont(db, hash);

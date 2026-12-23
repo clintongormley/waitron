@@ -7,11 +7,13 @@ import {
   CORE_CHANGE_SOURCES,
   CORE_MIGRATIONS,
   customerMenuStyles,
+  departments,
+  products,
   installChangeFeed,
   subscribeToChanges,
   withTransaction,
 } from "@waitron/db";
-import { seedPerson, seedVenue } from "@waitron/db/testing/seed.js";
+import { seedPerson, seedVenue, seedZone } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { MEDIA_CHANGE_SOURCES, uploadImage } from "@waitron/media";
 import { samplePreparedImage } from "@waitron/media/testing/sample-image.js";
@@ -34,6 +36,7 @@ import {
 } from "@waitron/menu";
 import * as menuPackage from "@waitron/menu";
 import { AppError, guestMenuWords, type CustomerMenuPhotoSize } from "@waitron/shared";
+import { replaceMenuWeek, saveMenuPeriod } from "@waitron/venue-service";
 import { eq } from "drizzle-orm";
 import { chromium } from "playwright";
 import sharp from "sharp";
@@ -974,4 +977,66 @@ it("shares an area's live read only after admission, apart from browsing traffic
     releaseBrowsing();
     await Promise.all(pages);
   }
+});
+
+it("reports only the area's live menu and availability without taking the write lock", async () => {
+  const { menu, productId } = await fixture(true);
+  const zone = await seedZone(suite.db, { name: "Garden" });
+  const at = new Date("2026-12-23T12:00:00Z");
+  await withTransaction(suite.db, async (tx) => {
+    await tx
+      .update(departments)
+      .set({ receiptText: { phone: "922 123 456" } })
+      .where(eq(departments.id, zone.departmentId));
+    await tx.update(products).set({ available: false }).where(eq(products.id, productId!));
+    const { id } = await saveMenuPeriod(tx, zone.departmentId, {
+      name: "Lunch",
+      menuId: menu.id,
+      staffMenuIds: [],
+    });
+    await replaceMenuWeek(
+      tx,
+      zone.departmentId,
+      Array.from({ length: 7 }, (_, weekday) => ({
+        weekday,
+        slots: [{ periodId: id, startsAt: "11:00", endsAt: "15:00" }],
+      })),
+      at,
+      1,
+    );
+  });
+  const view = createPublicMenuView(suite.db, "en", { zoneId: zone.id, now: () => at });
+  onTestFinished(() => view.close());
+  const app = createCustomerMenuApp(
+    await guestBuild(),
+    view,
+    async () => true,
+    () => {},
+  );
+  const lock = vi.spyOn(suite.db, "withWriteLock");
+  onTestFinished(() => {
+    lock.mockRestore();
+  });
+  const live = () => ask(app, "/_order/api/live/" + zone.id);
+  const response = await live();
+  expect(response.status).toBe(200);
+  const body = await response.json();
+  expect(body).toEqual({
+    version: 1,
+    at: at.toISOString(),
+    timeZone: "Europe/Madrid",
+    currency: "EUR",
+    venue: { name: 'Venue & "Terrace"', address: null, phone: "922 123 456" },
+    languages: ["en", "es"],
+    defaultLanguage: "en",
+    ordering: { state: "open" },
+    menus: [{ menuVersionId: expect.any(String), names: { en: "Lunch", es: "Menu" } }],
+    menuVersionId: body.menus[0].menuVersionId,
+    now: null,
+    times: [],
+    soldOut: { products: [productId], optionLabels: [] },
+  });
+  at.setUTCHours(17);
+  expect(await (await live()).json()).toMatchObject({ ordering: { state: "closed" } });
+  expect(lock).not.toHaveBeenCalled();
 });
