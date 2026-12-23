@@ -116,17 +116,17 @@ export async function recordOnlineIssue(
 ) {
   const rows = await tx.select().from(incidents).where(eq(incidents.code, ONLINE));
   const entries = (row: (typeof rows)[number]) => row.params.payments as OnlineIssue[];
+  const sameIssue = (item: OnlineIssue) =>
+    item.workingOrderId === issue.workingOrderId && item.paymentRef === issue.paymentRef;
   // Acknowledging the alert must not make the next expiry pass raise it again.
   if (
     rows.some((row) =>
-      entries(row).some(
-        (item) => item.workingOrderId === issue.workingOrderId && item.outcome === issue.outcome,
-      ),
+      entries(row).some((item) => sameIssue(item) && item.outcome === issue.outcome),
     )
   )
     return;
   const open = rows.find((row) => row.acknowledgedAt === null);
-  const payments = open ? entries(open) : [];
+  const payments = open ? entries(open).filter((item) => !sameIssue(item)) : [];
   if (open) await sink.handle(tx, { id: open.id, personId: null, handledAt: now });
   await sink.raise(tx, {
     origin: PAYMENT_CHECK,

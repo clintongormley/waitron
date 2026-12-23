@@ -983,6 +983,20 @@ it.each([true, false])(
         resolutionOutcome: "failed",
       },
     ]);
+    const alerts = await venue.db
+      .select()
+      .from(incidents)
+      .where(eq(incidents.code, "payment.online_attention"));
+    expect(alerts).toMatchObject(
+      matches
+        ? [
+            {
+              acknowledgedAt: null,
+              params: { payments: [{ workingOrderId, paymentRef, outcome: "unconfirmed" }] },
+            },
+          ]
+        : [],
+    );
     expect(fiscalRecordCount(venue, workingOrderId)).toBe(0);
   },
 );

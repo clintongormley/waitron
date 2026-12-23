@@ -989,11 +989,11 @@ export const ALERT_MESSAGES: Readonly<
     "gl-ES": "Pagamentos en liña —",
     items: {
       param: "payments",
-      en: "Order {orderNumber} remains open because a payment was received.",
-      es: "El pedido {orderNumber} sigue abierto porque se ha recibido un pago.",
-      "ca-ES": "La comanda {orderNumber} continua oberta perquè s’ha rebut un pagament.",
-      "ca-ES-valencia": "La comanda {orderNumber} continua oberta perquè s’ha rebut un pagament.",
-      "gl-ES": "O pedido {orderNumber} segue aberto porque se recibiu un pagamento.",
+      en: "Order {orderNumber} {outcome:online_payment}",
+      es: "El pedido {orderNumber} {outcome:online_payment}",
+      "ca-ES": "La comanda {orderNumber} {outcome:online_payment}",
+      "ca-ES-valencia": "La comanda {orderNumber} {outcome:online_payment}",
+      "gl-ES": "O pedido {orderNumber} {outcome:online_payment}",
     },
   },
   "payment.capture_mismatch": {
@@ -1574,6 +1574,47 @@ export const ALERT_WORDS: Readonly<
     }
   >
 > = {
+  online_payment: {
+    words: {
+      received: {
+        en: "remains open because a payment was received.",
+        es: "sigue abierto porque se ha recibido un pago.",
+        "ca-ES": "continua oberta perquè s’ha rebut un pagament.",
+        "ca-ES-valencia": "continua oberta perquè s’ha rebut un pagament.",
+        "gl-ES": "segue aberto porque se recibiu un pagamento.",
+      },
+      confirmed: {
+        en: "was charged late and the money was refunded.",
+        es: "se cobró tarde y se devolvió el dinero.",
+        "ca-ES": "es va cobrar tard i s’han tornat els diners.",
+        "ca-ES-valencia": "es va cobrar tard i s’han tornat els diners.",
+        "gl-ES": "cobrouse tarde e devolvéronse os cartos.",
+      },
+      refused: {
+        en: "was charged late and SumUp refused the refund.",
+        es: "se cobró tarde y SumUp rechazó la devolución.",
+        "ca-ES": "es va cobrar tard i SumUp ha rebutjat la devolució.",
+        "ca-ES-valencia": "es va cobrar tard i SumUp ha rebutjat la devolució.",
+        "gl-ES": "cobrouse tarde e SumUp rexeitou a devolución.",
+      },
+      unconfirmed: {
+        en: "was charged late and the box keeps checking whether SumUp refunded the money.",
+        es: "se cobró tarde y el servidor sigue comprobando si SumUp ha devuelto el dinero.",
+        "ca-ES":
+          "es va cobrar tard i el servidor continua comprovant si SumUp ha tornat els diners.",
+        "ca-ES-valencia":
+          "es va cobrar tard i el servidor continua comprovant si SumUp ha tornat els diners.",
+        "gl-ES": "cobrouse tarde e o servidor segue a comprobar se SumUp devolveu os cartos.",
+      },
+    },
+    otherwise: {
+      en: "needs attention.",
+      es: "requiere atención.",
+      "ca-ES": "requereix atenció.",
+      "ca-ES-valencia": "requereix atenció.",
+      "gl-ES": "require atención.",
+    },
+  },
   bucket_copy_refusal: {
     words: {
       pointer_changed: {

@@ -2324,3 +2324,22 @@ it("names the online order kept open by money already received", () => {
       ),
     ).toContain(" — " + words);
 });
+
+it("tells managers which late refunds went through and which the box is still checking", () => {
+  const message = alertMessage(
+    "payment.online_attention",
+    {
+      payments: [
+        { orderNumber: 12, outcome: "confirmed" },
+        { orderNumber: 13, outcome: "refused" },
+        { orderNumber: 14, outcome: "unconfirmed" },
+      ],
+    },
+    "en",
+  );
+  expect(message).toContain("Order 12 was charged late and the money was refunded.");
+  expect(message).toContain("Order 13 was charged late and SumUp refused the refund.");
+  expect(message).toContain(
+    "Order 14 was charged late and the box keeps checking whether SumUp refunded the money.",
+  );
+});

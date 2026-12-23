@@ -95,7 +95,7 @@ export async function saveCheckoutResult(
       .returning({ id: payments.billPaymentId });
     if (!changed && result.state === "paid") {
       // Keep the release intact. Only reconciliation may act on this money.
-      await tx
+      const [late] = await tx
         .update(payments)
         .set({ externalRef: result.externalRef, updatedAt: now.toISOString() })
         .where(
@@ -107,7 +107,20 @@ export async function saveCheckoutResult(
             eq(payments.checkoutId, result.checkoutId),
             isNull(payments.externalRef),
           ),
+        )
+        .returning({ workingOrderId: payments.workingOrderId });
+      if (late) {
+        const [order] = await tx
+          .select({ orderNumber: workingOrders.orderNumber })
+          .from(workingOrders)
+          .where(eq(workingOrders.id, late.workingOrderId));
+        await recordOnlineIssue(
+          tx,
+          { raise: recordIncidentOnce, handle: markIncidentHandled },
+          { ...late, orderNumber: order!.orderNumber, paymentRef, outcome: "unconfirmed" },
+          now,
         );
+      }
     }
     return changed;
   });
