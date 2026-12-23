@@ -104,6 +104,7 @@ type PublicView = Pick<
     zoneId: string;
     signedVisit?: NonNullable<ReturnType<typeof createPublicMenuView>["ordering"]>["signedVisit"];
     tableOrder?: NonNullable<ReturnType<typeof createPublicMenuView>["ordering"]>["tableOrder"];
+    call?: NonNullable<ReturnType<typeof createPublicMenuView>["ordering"]>["call"];
     table?: NonNullable<ReturnType<typeof createPublicMenuView>["ordering"]>["table"];
     visit?: (code: string) => Promise<{ pass: string; endsAt: string; table: object } | null>;
     visitor?: { code: string; label: string } | undefined;
@@ -240,7 +241,8 @@ export function createCustomerMenuApp(
       return c.json({ error: { code: "venue.unavailable", params: {} } }, 503);
     };
     const visit = pathname === VISITS ? view.ordering?.visit : undefined;
-    const post = checking || orders || visit;
+    const call = pathname === "/_order/api/call" ? view.ordering?.call : undefined;
+    const post = checking || orders || visit || call;
     const tableRead = /^\/_order\/api\/table(?:\/([^/]+))?$/.exec(pathname);
     const refresh = tableRead ? view.ordering?.table : undefined;
     if (refresh && method !== "GET")
@@ -416,7 +418,7 @@ export function createCustomerMenuApp(
         if (!payment) return c.json({ error: { code: "payment.unknown", params: {} } }, 404);
         return c.json({ version: 1, state: payment.state, declined: payment.declined });
       }
-      if (post) {
+      if (post && !call) {
         const origin = c.req.header("Origin");
         if (!origin || origin !== (await publicOrigin?.()))
           return c.json({ error: { code: "request.foreign", params: {} } }, 403);
@@ -486,16 +488,33 @@ export function createCustomerMenuApp(
           places.active--;
         }
       }
-      if (refresh || live || collectionLive || orderMenu || table) {
+      if (call || refresh || live || collectionLive || orderMenu || table) {
         const origin = c.req.header("Origin");
-        if (origin !== undefined && origin !== (await publicOrigin?.()))
+        if ((call && !origin) || (origin !== undefined && origin !== (await publicOrigin?.())))
           return c.json({ error: { code: "request.foreign", params: {} } }, 403);
-        if (refresh) {
+        if (refresh || call) {
           const pass = token;
           if (!pass) return c.json({ error: { code: "pass.invalid", params: {} } }, 401);
-          const wait = waitForPass(pass, true);
+          const wait = waitForPass(pass, !call);
           if (wait) return busy(wait);
-          const result = await refresh(pass, tableRead?.[1], c.req.header("Accept-Language"));
+          const language = c.req.header("Accept-Language");
+          let result;
+          if (call) {
+            const invalid = (field: string) =>
+              c.json({ error: { code: "request.invalid", params: { field } } }, 400);
+            if (
+              c.req.header("Content-Type")?.split(";")[0]?.trim().toLowerCase() !==
+              "application/json"
+            )
+              return invalid("Content-Type");
+            const parsed = await readOrderBody(65536);
+            if (parsed instanceof Response) return parsed;
+            const body = parsed.body as { what?: unknown; billId?: unknown } | null;
+            if (body?.what !== "waiter" && body?.what !== "bill") return invalid("what");
+            if (body.billId !== null && (typeof body.billId !== "string" || !body.billId))
+              return invalid("billId");
+            result = await call(pass, body.what, body.billId ?? undefined, language);
+          } else result = await refresh!(pass, tableRead?.[1], language);
           if ("error" in result)
             return c.json(
               {
@@ -511,7 +530,11 @@ export function createCustomerMenuApp(
               },
               result.status,
             );
-          return reply(JSON.stringify(result.table), "application/json", "no-store");
+          return reply(
+            JSON.stringify(call ? result : result.table),
+            "application/json",
+            "no-store",
+          );
         }
         if (table) {
           const snapshot = await table.menu?.();

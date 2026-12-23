@@ -1794,3 +1794,183 @@ it.each(["Pay", "Return"])(
     }
   },
 );
+
+async function callFixture() {
+  const db = suite.db;
+  const { menu, person: openedBy } = await fixture();
+  const zone = await seedZone(db, { name: "Dining" });
+  const start = new Date("2026-12-23T12:00:00Z");
+  let at = start;
+  const ring = { current: { version: 1, key: Buffer.alloc(32, 7) } };
+  const tableCode = await withTransaction(db, async (tx) => {
+    const { id } = await saveMenuPeriod(tx, zone.departmentId, {
+      name: "Lunch",
+      menuId: menu.id,
+      staffMenuIds: [],
+    });
+    await replaceMenuWeek(
+      tx,
+      zone.departmentId,
+      Array.from({ length: 7 }, (_, weekday) => ({
+        weekday,
+        slots: [{ periodId: id, startsAt: "11:00", endsAt: "15:00" }],
+      })),
+      at,
+      1,
+    );
+    await tx
+      .update(floorZones)
+      .set({ tableOrdering: "once_seated" })
+      .where(eq(floorZones.id, zone.id));
+    await tx
+      .insert(diningTables)
+      .values(["Window", "Door"].map((id) => ({ id, label: id, zoneId: zone.id })));
+    return (await tableCodes(tx, ring, false)).get("Window")!;
+  });
+  const view = createPublicMenuView(db, "en", {
+    zoneId: zone.id,
+    now: () => at,
+    tables: { ring, annotators: [] },
+  });
+  onTestFinished(() => view.close());
+  const origin = "https://guest.example";
+  const app = createCustomerMenuApp(
+    await guestBuild(),
+    view,
+    async () => true,
+    () => {},
+    undefined,
+    async () => origin,
+  );
+  const pass = (await view.ordering!.visit!(tableCode))!.pass;
+  const call = (what: string, billId: string | null, from = origin, token = pass) =>
+    app.request("/_order/api/call", {
+      method: "POST",
+      headers: {
+        Origin: from,
+        Authorization: "Bearer " + token,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ what, billId }),
+    });
+  return {
+    db,
+    call,
+    start,
+    origin,
+    openedBy,
+    advance: (ms: number) => (at = new Date(start.getTime() + ms)),
+    read: () => view.ordering!.table!(pass),
+  };
+}
+
+it("routes guest calls to the current table and keeps the first request time", async () => {
+  const { db, call, start, origin, openedBy, advance } = await callFixture();
+  const times = async () =>
+    await db
+      .select({ id: diningTables.id, at: diningTables.callingAt })
+      .from(diningTables)
+      .orderBy(diningTables.id);
+  expect((await call("waiter", null, "https://other.example")).status).toBe(403);
+  expect((await call("waiter", null, origin, "invalid")).status).toBe(401);
+  expect((await call("other", null)).status).toBe(400);
+  expect((await call("waiter", "unknown")).status).toBe(400);
+  expect(await times()).toEqual([
+    { id: "Door", at: null },
+    { id: "Window", at: null },
+  ]);
+  for (const delay of [0, 60000]) {
+    advance(delay);
+    const reply = await call("waiter", null);
+    expect(reply.status).toBe(200);
+    expect(reply.headers.get("cache-control")).toBe("no-store");
+    expect(await reply.json()).toMatchObject({
+      table: { call: "calling", ordering: { state: "not_seated" } },
+    });
+    expect(await times()).toEqual([
+      { id: "Door", at: null },
+      { id: "Window", at: start.toISOString() },
+    ]);
+  }
+  const at = advance(60000);
+  for (const id of ["Window", "Door"]) {
+    await db.insert(parties).values({ id, openedBy });
+    await db.insert(partyTables).values({ tableId: id, partyId: id, joinedAt: at.toISOString() });
+  }
+  const billId = crypto.randomUUID();
+  await seedWorkingOrder(db, {
+    id: billId,
+    partyId: "Door",
+    movedFromPartyId: "Window",
+    billNumber: 1,
+  });
+  expect(await (await call("waiter", billId)).json()).toMatchObject({
+    table: { table: { name: "Door" }, movedAlone: true, call: "calling" },
+  });
+  expect(await times()).toEqual([
+    { id: "Door", at: at.toISOString() },
+    { id: "Window", at: start.toISOString() },
+  ]);
+});
+
+it("offers guest calls again two minutes after staff answer and stops outside hours", async () => {
+  const { db, call, start, advance, read } = await callFixture();
+  await db
+    .update(diningTables)
+    .set({ onMyWayAt: start.toISOString() })
+    .where(eq(diningTables.id, "Window"));
+  advance(119999);
+  expect(await (await call("waiter", null)).json()).toMatchObject({ table: { call: "coming" } });
+  advance(120000);
+  expect(await read()).toMatchObject({ table: { call: "none" } });
+  expect(await (await call("waiter", null)).json()).toMatchObject({ table: { call: "calling" } });
+  await db.update(diningTables).set({ callingAt: null });
+  advance(5 * 3600000);
+  expect(await (await call("waiter", null)).json()).toMatchObject({
+    table: { call: "not_offered" },
+  });
+  expect((await db.select().from(diningTables)).every((t) => t.callingAt === null)).toBe(true);
+});
+
+it("guest calls request the bill once and still reach a waiter after payment", async () => {
+  const { db, call, start, openedBy, advance } = await callFixture();
+  const partyId = "party";
+  await db.insert(parties).values({ id: partyId, openedBy });
+  await db
+    .insert(partyTables)
+    .values({ tableId: "Window", partyId, joinedAt: start.toISOString() });
+  await seedWorkingOrder(db, { id: "open", partyId, billNumber: 1 });
+  await seedWorkingOrder(db, {
+    id: "paid",
+    partyId,
+    billNumber: 2,
+    status: "settled",
+    settledAt: start.toISOString(),
+  });
+  await seedWorkingOrder(db, {
+    id: "merged",
+    partyId,
+    status: "abandoned",
+    mergedIntoBillId: "open",
+  });
+  for (const [what, billId] of [
+    ["bill", "paid"],
+    ["waiter", "merged"],
+  ] as const) {
+    const reply = await call(what, billId);
+    expect(reply.status).toBe(409);
+    expect(await reply.json()).toEqual({ error: { code: "bill.closed", params: { billId } } });
+  }
+  expect(await (await call("waiter", "paid")).json()).toMatchObject({
+    table: { call: "calling", billRequested: false },
+  });
+  for (const delay of [0, 60000]) {
+    advance(delay);
+    expect(await (await call("bill", "open")).json()).toMatchObject({
+      table: { billRequested: true },
+    });
+    expect(await db.select().from(parties)).toMatchObject([
+      { revision: 1, billRequestedAt: start.toISOString(), quietActivityAt: start.toISOString() },
+    ]);
+  }
+});

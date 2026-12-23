@@ -38,24 +38,32 @@ export async function requestBill(
     { partyId, requested, operatorId: args.operatorId },
     async () => {
       const revision = await checkAndBumpParty(tx, partyId, args.expectedPartyRevision, "open");
-      const at = nowIso();
-      const [row] = await tx
-        .update(parties)
-        .set({
-          billRequestedAt: requested ? sql`coalesce(${parties.billRequestedAt}, ${at})` : null,
-          ...(requested
-            ? {
-                quietActivityAt: sql`case when ${parties.billRequestedAt} is null
-                  then max(coalesce(${parties.quietActivityAt}, ${at}), ${at})
-                  else ${parties.quietActivityAt} end`,
-              }
-            : {}),
-        })
-        .where(eq(parties.id, partyId))
-        .returning({ billRequestedAt: parties.billRequestedAt });
-      return { revision, billRequestedAt: row!.billRequestedAt };
+      return { revision, billRequestedAt: await setBillRequest(tx, partyId, requested, nowIso()) };
     },
   );
+}
+
+export async function setBillRequest(
+  tx: Transaction,
+  partyId: string,
+  requested: boolean,
+  at: string,
+) {
+  const [row] = await tx
+    .update(parties)
+    .set({
+      billRequestedAt: requested ? sql`coalesce(${parties.billRequestedAt}, ${at})` : null,
+      ...(requested
+        ? {
+            quietActivityAt: sql`case when ${parties.billRequestedAt} is null
+                  then max(coalesce(${parties.quietActivityAt}, ${at}), ${at})
+                  else ${parties.quietActivityAt} end`,
+          }
+        : {}),
+    })
+    .where(eq(parties.id, partyId))
+    .returning({ billRequestedAt: parties.billRequestedAt });
+  return row!.billRequestedAt;
 }
 
 /**
