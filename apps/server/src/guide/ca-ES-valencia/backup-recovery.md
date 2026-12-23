@@ -177,7 +177,8 @@ Perdràs les vendes i els canvis posteriors a la còpia.
 
 Si la pàgina mostra **Còpia en directe**, la còpia contínua de la teua ubicació es va actualitzar després de crear
 el fitxer que has triat. Tria **Fes servir la còpia en directe** per a revisar esta
-còpia, amb la ubicació i la clau mestra ja emplenades. **Enrere** et torna al fitxer.
+còpia, amb la ubicació i la clau mestra ja emplenades. **Enrere** et torna al fitxer. Si el servidor no pot
+consultar esta ubicació, la pàgina no n’indica res.
 
 A **Abans de restaurar**, marca cada casella només quan hages comprovat que l’afirmació és certa.
 

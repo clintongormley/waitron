@@ -408,7 +408,7 @@ export class SetupRestoreBucketScreen extends LitElement {
     );
     const pageBefore = html`
       <h1>${t("restore_bucket.heading")}</h1>
-      <p>${t("restore_bucket.intro")}</p>
+      ${this.fromFile === undefined ? html`<p>${t("restore_bucket.intro")}</p>` : nothing}
       ${bucketFields.map((field) => this.#renderBucketField(field, fieldErrors.get(field)))}
       <wt-master-key-input
         class="field"
