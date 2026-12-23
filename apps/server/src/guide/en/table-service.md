@@ -1923,12 +1923,12 @@ bill or receipt** to print it.
 To email a **Separate receipt**, choose **Email receipt** when available and enter the guest’s address before taking payment. The address applies only to that payment.
 
 After choosing the separate option, choose **Full invoice instead** to enter the customer's details
-and how to send the invoice, then choose **Use for this payment**. **Full invoice instead**,
+and choose **Use for this payment**. Back in **Pay**, choose how to send the invoice. **Full invoice instead**,
 **Change** and **Receipt instead** appear
 only on a device whose profile **Takes orders**; on another device, the payment's own document
 follows the bill's choice. On a bill set for a full invoice, the payment's own document starts from
-a full invoice to the bill's customer, sent the way the bill's invoice is set to go: choose
-**Change** to name another customer or send it another way. Choose **Receipt instead** to clear
+the bill’s customer details. Choose **Change** to name another customer. For a different email
+address, edit it in **Pay**. This also works for selected dishes. Choose **Receipt instead** to clear
 the payer's invoice details and return the choice to **Separate receipt**.
 The choice is for that payment alone; the bill keeps its own. With **Part payment**, the
 payment goes on the bill's final receipt or invoice.

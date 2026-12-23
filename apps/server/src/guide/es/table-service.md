@@ -2030,13 +2030,13 @@ completa y **Ticket propio** si no los tiene. En **Una cantidad**, haz la elecci
 Para enviar un **Ticket propio**, elige **Enviar por correo** si aparece y escribe la dirección del cliente antes de cobrar. La dirección solo se usa para ese cobro.
 
 Después de elegir la opción para un documento por separado, pulsa **Factura completa en su lugar**
-para indicar los datos del cliente y cómo enviar la factura. Luego elige **Usar en este cobro**.
+para indicar los datos del cliente. Elige **Usar en este cobro** y, ya en **Cobrar**, elige cómo enviar la factura.
 **Factura completa en su lugar**, **Cambiar** y
 **Ticket en su lugar** solo aparecen en un dispositivo cuyo perfil **Toma pedidos**; en otro
 dispositivo, el documento propio del pago sigue la elección de la cuenta. En una cuenta con factura
-completa, el documento propio del pago parte de una factura completa a nombre del cliente de la
-cuenta, enviada como la factura de la cuenta: elige **Cambiar** para indicar otro cliente u otra
-forma de envío. **Ticket en su lugar** borra los datos de factura de ese pago y la opción vuelve
+completa, la factura de este pago lleva los datos del cliente de la cuenta. Elige **Cambiar** para indicar otro cliente.
+Para usar otra dirección de correo, cámbiala en **Cobrar**. También puedes hacerlo si cobras solo algunos platos.
+**Ticket en su lugar** borra los datos de factura de ese pago y la opción vuelve
 a decir **Ticket propio**. La elección vale solo para ese pago; la
 cuenta conserva la suya. Con **Pago parcial**, el pago va en el ticket
 o la factura final de la cuenta.

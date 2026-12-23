@@ -2106,12 +2106,12 @@ Se o documento non se pode imprimir nin enviar por correo, aparece en **Avisos**
 Para enviar un **Tícket propio**, escolle **Envía por correo** se aparece e escribe o enderezo do cliente antes de cobrar. O enderezo só se usa para ese cobramento.
 
 Despois de escoller un documento propio, escolle **Usa unha factura completa** para introducir
-os datos do cliente e como enviar a factura. Logo escolle **Usa para este pagamento**.
+os datos do cliente e escolle **Usa para este pagamento**. Cando volvas a **Cobra**, escolle como enviar a factura.
 **Usa unha factura completa**, **Cambia** e **Usa un tícket** só aparecen nun dispositivo
 cuxo perfil **Toma pedidos**. Noutro dispositivo, o documento propio segue a elección da conta.
-Se a conta está configurada para unha factura completa, de entrada o pagamento leva unha factura
-completa a nome do cliente da conta e coa mesma forma de envío. Escolle **Cambia** para indicar
-outro cliente ou enviala doutro xeito. Escolle **Usa un tícket** para borrar os datos de
+Se a conta ten factura completa, a factura deste pagamento leva os datos do cliente da conta.
+Escolle **Cambia** para indicar outro cliente. Para usar outro enderezo de correo, cámbiao en **Cobra**.
+Tamén podes facelo se só cobras algúns pratos. Escolle **Usa un tícket** para borrar os datos de
 facturación de quen paga e volver a **Tícket propio**.
 
 A elección só se aplica a ese pagamento. A conta conserva a súa. Con **Pagamento parcial**,

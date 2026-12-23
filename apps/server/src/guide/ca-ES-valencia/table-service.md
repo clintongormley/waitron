@@ -2079,12 +2079,12 @@ un compte o tiquet** per a imprimir-lo.
 Per a enviar un **Tiquet separat**, tria **Envia per correu** si apareix i escriu l’adreça del client abans de cobrar. L’adreça només s’usa per a este cobrament.
 
 Després de triar l’opció separada, tria **Fes una factura completa** per a introduir les dades del
-client i com s’ha d’enviar la factura, i després tria **Fes servir per a este pagament**. **Fes una
+client i tria **Fes servir per a este pagament**. Quan tornes a **Cobra**, tria com enviar la factura. **Fes una
 factura completa**, **Canvia** i **Fes un tiquet** només apareixen en un dispositiu el perfil del qual
 té **Pren comandes**; en un altre dispositiu, el document propi del pagament seguix l’elecció del
-compte. En un compte configurat per a factura completa, el document propi del pagament comença com a
-factura completa al client del compte, enviada de la mateixa manera que s’ha configurat la factura
-del compte: tria **Canvia** per a indicar un altre client o enviar-la d’una altra manera. Tria **Fes un
+compte. Si el compte té factura completa, la factura d’este pagament porta les dades del client del compte.
+Tria **Canvia** per a indicar un altre client. Per a usar una altra adreça de correu, canvia-la en **Cobra**.
+També ho pots fer si només cobres alguns plats. Tria **Fes un
 tiquet** per a esborrar les dades de factura de qui paga i tornar l’elecció a **Tiquet separat**.
 L’elecció és només per a eixe pagament; el compte conserva la seua. Amb **Pagament parcial**, el
 pagament va al tiquet o la factura final del compte.
