@@ -3,6 +3,31 @@ import type { DashboardRequest, DownloadedFile } from "@waitron/dashboard-kit";
 import type { AllergenDeclaration as AllergenEntry, PendingDiscountView } from "@waitron/shared";
 import { ReportingApi } from "./reporting-api.js";
 
+export type CustomerSearchDto =
+  { customers: InvoiceCustomerSearchDto[] } | { payments: GuestPaymentDto[] };
+
+export interface GuestPaymentDto {
+  orderNumber: number;
+  createdAt: string;
+  amount: string;
+  state:
+    | "attempting"
+    | "captured"
+    | "voided"
+    | "refunded"
+    | "partially_refunded"
+    | "failed"
+    | "initiated";
+  refunded: string;
+  receipt: {
+    saleId: string;
+    invoice: string;
+    issueDay: string;
+    status: OrderDeliveryAttempt["status"];
+    sentAt: string | null;
+  } | null;
+}
+
 export interface InvoiceCustomerSearchDto {
   taxId: string;
   identifierType?: RecipientIdentifierType;
@@ -226,6 +251,9 @@ export class OrdersApi extends ReportingApi {
   constructor(request: DashboardRequest) {
     super(request);
     this.#request = request;
+  }
+  findCustomers(input: string): Promise<CustomerSearchDto> {
+    return this.#request("/management-api/invoice-customers/personal-data", "POST", input);
   }
   findInvoiceCustomer(
     taxId: string,
