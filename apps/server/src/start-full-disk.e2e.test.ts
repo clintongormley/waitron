@@ -911,7 +911,8 @@ describe("the Box status read and free-space deletion on a real full disk", () =
       headers: { cookie: admin.cookie },
     });
     expect(search.status).toBe(200);
-    expect(await search.json()).toEqual({
+    const found = (await search.json()) as { customers: [{ groupId: string }] };
+    expect(found).toEqual({
       customers: [
         {
           groupId: expect.any(String),
@@ -929,10 +930,11 @@ describe("the Box status read and free-space deletion on a real full disk", () =
         },
       ],
     });
-    const res = await app.request(
-      "/management-api/invoice-customers/personal-data/export?taxId=12345678Z",
-      { headers: { cookie: admin.cookie } },
-    );
+    const res = await app.request("/management-api/invoice-customers/personal-data/export", {
+      method: "POST",
+      body: JSON.stringify({ text: "12345678Z", groupId: found.customers[0].groupId }),
+      headers: { cookie: admin.cookie },
+    });
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("application/zip");
     const files = unzipSync(new Uint8Array(await res.arrayBuffer()));

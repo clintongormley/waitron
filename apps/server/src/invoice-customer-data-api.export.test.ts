@@ -1,3 +1,4 @@
+import { buildCustomerSearch } from "./customer-search-index.js";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { invoiceDeliveries, sales } from "@waitron/db";
@@ -33,6 +34,7 @@ const suite = useVenueDb({
   timeoutMs: 60_000,
   setup: async (db) => {
     fixture = await provisionInvoiceCustomerVenue(db);
+    await buildCustomerSearch(db);
     for (const [generation, madeByRetry] of [
       [3, false],
       [4, true],
@@ -76,9 +78,21 @@ function ask(taxId: string, patch: Partial<InvoiceCustomerDataDeps> = {}) {
     },
     logger,
   );
-  return app.request(`${DOWNLOAD}?taxId=${encodeURIComponent(taxId)}`, {
-    headers: { cookie: fixture.venue.adminDashboard },
-  });
+  return selected(app, taxId);
+}
+
+async function selected(app: Hono, text: string) {
+  const post = (url: string, value: unknown) =>
+    app.request(url, {
+      method: "POST",
+      body: JSON.stringify(value),
+      headers: { cookie: fixture.venue.adminDashboard },
+    });
+  const { customers } = (await (
+    await post("/management-api/invoice-customers/personal-data", text)
+  ).json()) as { customers: { groupId: string }[] };
+  expect(customers).toHaveLength(1);
+  return post(DOWNLOAD, { text, groupId: customers[0]!.groupId });
 }
 
 async function unzipped(response: Response): Promise<Record<string, Uint8Array>> {
@@ -121,12 +135,16 @@ describe("the invoice customer download, end to end", () => {
     expect(Object.keys(files).sort()).toEqual(
       [
         "README.txt",
+        "customer.json",
         "invoices.json",
         "invoices/FF-1.pdf",
         "invoices/FF-3.pdf",
         "invoices/FF-6.pdf",
       ].sort(),
     );
+    const customer = strFromU8(files["customer.json"]!);
+    expect(customer).toContain("jordi@example.test");
+    expect(customer).not.toContain("other@example.test");
     const expected = await expectedJordiFile(fixture);
     const json = strFromU8(files["invoices.json"]!);
     expect(JSON.parse(json)).toEqual(expected);
@@ -138,6 +156,7 @@ describe("the invoice customer download, end to end", () => {
         customer: "Jordi Puig Electrician",
         date: VENUE_DATE,
         anyTaxRecord: expected.invoices.some((invoice) => invoice.taxRecord),
+        files: Object.keys(files),
         anyEmail: expected.invoices.some((invoice) => invoice.emails.length > 0),
       }),
     );
@@ -155,6 +174,7 @@ describe("the invoice customer download, end to end", () => {
           customer: "Jordi Puig Electrician",
           date: VENUE_DATE,
           anyTaxRecord: expected.invoices.some((invoice) => invoice.taxRecord),
+          files: Object.keys(files),
           anyEmail: expected.invoices.some((invoice) => invoice.emails.length > 0),
         }),
       );
@@ -269,9 +289,7 @@ it("exports the exact foreign identity and raw address in JSON and a real PDF", 
     identifierType: "passport",
     identifierCountryCode: "FR",
   };
-  const response = await app.request(`${DOWNLOAD}?${new URLSearchParams(identity).toString()}`, {
-    headers: { cookie: fixture.venue.adminDashboard },
-  });
+  const response = await selected(app, identity.taxId);
   const files = await unzipped(response);
   const data = JSON.parse(strFromU8(files["invoices.json"]!)) as {
     taxId: string;
