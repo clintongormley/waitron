@@ -20,6 +20,7 @@ export const focusOnArrival = (element?: Element) =>
   void (element as TillPaidScreen | undefined)?.focusBack({ preserveFocus: true });
 
 export interface PaidContinuation {
+  readonly emailLine?: string;
   readonly balance: BillBalance;
   readonly billName: string;
   readonly place: string;
@@ -121,7 +122,7 @@ export function sharePaidScreen(paid: SharePaid): TemplateResult {
     .sentence=${fill(t(last.method === "card" ? "paid.by_card" : "paid.in_cash"), {
       amount: money(moneyPlus(last.amount, last.tip)),
     })}
-    .receiptLine=${receiptLine(last, paid.fullInvoice)}
+    .receiptLine=${paid.emailLine ?? receiptLine(last, paid.fullInvoice)}
     .extraLine=${
       paid.change === null || compareDecimal(decimal(paid.change), decimal("0")) <= 0
         ? null

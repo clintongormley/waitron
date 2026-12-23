@@ -696,7 +696,6 @@ export class BillPaymentResults {
     const now = id === undefined ? null : this.app.billPayingNow(id);
     if (now?.billId === to && credited !== null) this.app.billPaying = { ...now, credited };
   }
-
   #paymentSends = new Map<string, number>();
   async #showSettledTicket(
     billId: string,
@@ -762,7 +761,7 @@ export class BillPaymentResults {
     );
   }
 
-  async onBillPayConfirm(event: Event, onReceipt: () => void): Promise<void> {
+  async onBillPayConfirm(event: Event, onReceipt: NonNullable<PendingBillPayment["onReceipt"]>) {
     let open = this.app.billPaying!;
     if (open.busy) return;
     const { readerId, quote, manualCard, simulationOutcome, ...detail }: BillPayConfirmDetail =
@@ -906,7 +905,8 @@ export class BillPaymentResults {
         if (card && result.outcome === "pending") markUnknown("pending", result.balance);
         const cancelled = stoppedOnReader(stopOutcome, stripeReader, result);
         settle(undefined, result.payment.state === "pending");
-        if (result.invoice && result.payment.state === "received") onReceipt();
+        if (result.payment.state === "received" && (result.invoice || result.payment.hasTicket))
+          onReceipt(result.payment);
         this.app.taken(open.billId, asked.choice.kind === "items", result);
         if (result.payment.state === "received" && asked.card?.entry === "manual")
           tillStorage.rememberOtherCardMachine(this.app.issuerNif(), asked.card.otherCardMachineId);

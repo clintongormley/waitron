@@ -345,7 +345,8 @@ export class BillPayEntry {
           ${this.#wayFields(errors, itemsUnpriced)}`,
         actions: itemsContinue(pickedCount, base, this.pay.busy || !quoted, review, line),
       });
-    const beside = this.opts.landscape().matches && this.pay.delivery.visible;
+    const beside =
+      this.opts.landscape().matches && this.pay.delivery.visible && !this.pay.delivery.separate();
     return quietPay({
       belowAmount: beside ? this.#invoiceLine(null) : nothing,
       crowded: this.opts.payFit().crowded,
@@ -862,6 +863,6 @@ export class BillPayEntry {
   #invoiceLine(receipt: AllocationPreview | null) {
     const items = this.opts.chosenWay() === "items" && this.charge.choice().kind !== "whole";
     const warning = receipt === null ? nothing : itemsReceiptWarning(receipt, this.pay);
-    return html`${this.pay.delivery.render()}${renderPayInvoiceChoice(items, this.pay, warning, (name) => this.opts.emit(name))}`;
+    return html`${this.pay.delivery.separate() ? nothing : this.pay.delivery.render()}${renderPayInvoiceChoice(items, this.pay, warning, (name) => this.opts.emit(name))}`;
   }
 }

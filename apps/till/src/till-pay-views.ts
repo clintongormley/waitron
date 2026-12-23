@@ -28,7 +28,7 @@ import { t } from "./i18n/t.js";
 import { compareDecimal, decimal } from "@waitron/shared";
 import { canFilm } from "@waitron/ui";
 import { type TemplateResult, html, nothing } from "lit";
-import type { BillBalance, BookingKeep } from "./api/payments-api.js";
+import type { BillBalance, BillPaymentView, BookingKeep } from "./api/payments-api.js";
 import type { PayEquipmentPick, PaymentSlipAction } from "./widgets/pay-equipment.js";
 import type { TillApp } from "./till-app.js";
 import { failedCard, counterFailedCard } from "./state/counter-owed.js";
@@ -108,15 +108,21 @@ export class TillPayViews {
   }
 
   #receipt(open: BillPaying, event: Event, deferred = false) {
-    const recipient = (event.currentTarget as TillBillPayDialog).delivery.recipient;
+    const { delivery } = event.currentTarget as TillBillPayDialog;
+    const recipient = delivery.recipient;
+    const separate = delivery.separate();
     const session = this.options.placement.operatorSession();
-    return () => {
+    return (payment?: BillPaymentView) => {
       if (
         recipient &&
         (deferred || this.options.billPaying?.id === open.id) &&
         session === this.options.placement.operatorSession()
-      )
-        this.options.documentDelivery().payEmail.set(open.billId, recipient, session);
+      ) {
+        if (!separate)
+          this.options.documentDelivery().payEmail.set(open.billId, recipient, session);
+        else if (payment?.saleId)
+          delivery.sendSeparate(this.options.app.api, payment.id, payment.saleId, recipient);
+      }
     };
   }
 

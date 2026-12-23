@@ -156,7 +156,6 @@ export class TillBillPayDialog extends LitElement {
   @property({ type: Boolean }) invoiceReadOnly = false;
   @property({ attribute: false }) invoice: PayInvoice | null = null;
   @property({ attribute: false }) receiptDelivery: ReceiptDelivery | null = null;
-  readonly delivery = new PayDelivery(this, () => this.chosenWay === "whole");
   @property({ attribute: false }) savedInvoice: PayInvoice | null = null;
   @property({ attribute: false }) itemsInvoice: PayItemsInvoice | null = null;
   @property({ attribute: false }) ownInvoice: PayItemsInvoice | null = null;
@@ -168,7 +167,6 @@ export class TillBillPayDialog extends LitElement {
   @property({ type: Boolean }) confirmationLocked = false;
   @property({ attribute: false }) sentMachineName?: string;
   @property({ attribute: false }) itemsBarred: StringKey | null = null;
-  /** A Counter bill with no receipt; read with a `placed` balance. */
   @property({ type: Boolean }) sentWithoutReceipt = false;
   @property({ type: Boolean }) unpaidPark = false;
   @property({ type: Boolean }) foundBill = false;
@@ -412,6 +410,7 @@ export class TillBillPayDialog extends LitElement {
       this.typedAmountValue = value;
     },
   };
+  readonly delivery = new PayDelivery(this, this.#options);
   readonly #charge = new BillPayCharge(this, this.#options);
   readonly #payEntry = new BillPayEntry(this, this.#options, this.#charge);
   readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> => {
@@ -589,6 +588,7 @@ export class TillBillPayDialog extends LitElement {
       this.#shownBill = bill;
       this.tableTip.showing(bill);
     }
+    if ((changed as Map<string, unknown>).has("ownReceipt")) this.delivery.clear();
     this.#askAgain();
     if (this.#guests.asking) {
       if (
@@ -1156,6 +1156,7 @@ export class TillBillPayDialog extends LitElement {
     const part = this.#paidContribution;
     if (part === undefined && !(this.nextOffered && shareLeft)) return null;
     const paid = {
+      emailLine: this.delivery.sentLine(taken?.paymentId),
       ...paidFeedback(this.paymentSlip, this.#shownRefusal, () => this.#messages.bottom()),
       balance,
       billName: this.billName,

@@ -21,7 +21,7 @@ import { recoveryLink } from "./recovery-refusal.js";
 import { type PayMessages } from "./bill-pay-messages.js";
 import type { PayInvoice } from "./pay-invoice-line.js";
 import { ownInvoiceAt, renderOwnReceiptChoice } from "./pay-own-invoice.js";
-import { nothing, type TemplateResult } from "lit";
+import { html, nothing, type TemplateResult } from "lit";
 import { compareDecimal, decimal, type Decimal } from "@waitron/shared";
 import { type DraftScope } from "@waitron/ui";
 import { payScope } from "./bill-pay-scope.js";
@@ -710,7 +710,7 @@ export class BillPayCharge {
   }
 
   ownReceiptChoice(applied: string, receiptLanguage: string | null) {
-    return renderOwnReceiptChoice(
+    const choice = renderOwnReceiptChoice(
       this.pay,
       {
         answer: this.opts.ownReceipt(),
@@ -726,6 +726,7 @@ export class BillPayCharge {
       },
       (name, receiptAllowed) => this.opts.emit(name, { receiptAllowed }),
     );
+    return html`${choice}${this.opts.ownReceipt() ? this.pay.delivery.render() : nothing}`;
   }
 
   confirmStep(asked: PayRequest, preview: AllocationPreview): SheetView {

@@ -1,3 +1,7 @@
+import type { EntryOptions } from "./bill-pay-entry.js";
+import type { TillApi } from "../api/client.js";
+import { sendReceiptEmail } from "../state/pay-email.js";
+import { deliveryWords, invoiceDeliveryRefusalOf } from "../screens/ticket-delivery.js";
 import { isValidEmail } from "@waitron/shared";
 import { deliveryChoice } from "@waitron/ui/src/components/wt-delivery-choice.js";
 import { html, nothing } from "lit";
@@ -35,8 +39,41 @@ export class PayDelivery {
 
   constructor(
     private readonly pay: TillBillPayDialog,
-    readonly whole: () => boolean,
+    private readonly options: Pick<EntryOptions, "chosenWay" | "ownReceipt">,
   ) {}
+
+  whole() {
+    return this.options.chosenWay() === "whole";
+  }
+
+  separate() {
+    return this.options.ownReceipt() === true;
+  }
+
+  #sent?: { paymentId: string; line: string };
+
+  sendSeparate(api: TillApi, paymentId: string, id: string, recipient: string) {
+    const sent = { paymentId, line: t("paid.receipt_sending") };
+    this.#sent = sent;
+    void sendReceiptEmail(api, { id, transaction: true }, recipient).then(
+      (attempt) => {
+        sent.line = deliveryWords(attempt, false, false, true) ?? t("paid.receipt_not_sent");
+        this.pay.requestUpdate();
+      },
+      (error: unknown) => {
+        sent.line = t(
+          invoiceDeliveryRefusalOf(error).code === "invoice_delivery.active"
+            ? "paid.receipt_active"
+            : "paid.receipt_not_sent",
+        );
+        this.pay.requestUpdate();
+      },
+    );
+  }
+
+  sentLine(paymentId?: string) {
+    return this.#sent && this.#sent.paymentId === paymentId ? this.#sent.line : undefined;
+  }
 
   get #full() {
     return this.whole() &&
@@ -102,7 +139,10 @@ export class PayDelivery {
 
   get #mode() {
     const offer = this.pay.receiptDelivery;
-    if (!offer || !this.whole() || this.pay.invoice || this.pay.savedInvoice) return "hidden";
+    if (!offer) return "hidden";
+    if (this.separate()) {
+      if (this.pay.ownInvoice ? this.pay.ownInvoice.line : this.pay.savedInvoice) return "hidden";
+    } else if (!this.whole() || this.pay.invoice || this.pay.savedInvoice) return "hidden";
     if (!needsReceiptChoice(offer.mayPrint, this.pay.equipment)) return "hidden";
     if (!offer.emailAvailable) return "none";
     return offer.mayPrint ? "both" : "email";

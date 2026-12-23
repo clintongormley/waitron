@@ -234,7 +234,7 @@ export interface BillPaymentInFlight {
 export interface PendingBillPayment extends Submission<
   Confirmation & { shownInvoice: ShownInvoice }
 > {
-  onReceipt?: () => void;
+  onReceipt?: (payment?: BillPaymentView) => void;
   pendingRefusal?: PayRefusal;
   readerName?: string;
   readerMakesSlip: boolean;
