@@ -261,6 +261,8 @@ export const catalanSignInAndShell = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianSignInAndShell = {
+  "collection.counter_failed": "No s’ha pogut guardar el taulell.",
+  "collection.minutes_error": "Introduïx un nombre enter de l’1 al 1440.",
   "zone_repair.conversion_failed": "No s’ha pogut calcular l’hora local d’esta zona horària.",
   "zone_repair.invalid_zone": "Esta zona horària no és vàlida per a este local.",
   "zone_repair.explanation":
