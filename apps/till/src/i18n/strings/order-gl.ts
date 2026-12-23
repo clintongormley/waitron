@@ -173,7 +173,7 @@ export const galicianOrderEntry = {
   "line.quantity_invalid": "A cantidade debe ser maior que 0 e axustarse á unidade do prato.",
   "menu.breadcrumb": "Onde estás na carta",
   "menu.clear_search": "Borra a busca",
-  "menu.unpublished": "Aínda non hai ningunha carta publicada.",
+  "menu.unpublished": "Non hai ningunha carta publicada.",
   "menu.no_zone_menu": "Non hai carta para esta zona.",
   "menu.hours": "Horario de apertura",
   "menu.manage": "Cartas",

@@ -189,7 +189,7 @@ export const catalanOrderEntry = {
   "line.quantity_invalid": "La quantitat ha de ser superior a 0 i ajustar-se a la unitat del plat.",
   "menu.breadcrumb": "On ets a la carta",
   "menu.clear_search": "Esborra la cerca",
-  "menu.unpublished": "Encara no hi ha cap carta publicada.",
+  "menu.unpublished": "No hi ha cap carta publicada.",
   "menu.no_zone_menu": "No hi ha carta per a aquesta zona.",
   "menu.hours": "Horari d’obertura",
   "menu.manage": "Cartes",

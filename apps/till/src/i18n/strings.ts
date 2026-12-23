@@ -6252,7 +6252,7 @@ export const es: Record<StringKey, string> = {
   "late_send.stations_agreed_save": "Las estaciones aceptan — guardar",
   "late_send.stations_agreed_send": "Las estaciones aceptan — enviar",
   "basket_refresh.period_ended": "{name}: ya no está a la venta",
-  "menu.unpublished": "Todavía no hay ninguna carta publicada.",
+  "menu.unpublished": "No hay ninguna carta publicada.",
   "menu.no_zone_menu": "No hay carta para esta zona.",
   "menu.hours": "Horario de apertura",
   "menu.manage": "Cartas",
