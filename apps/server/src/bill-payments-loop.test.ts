@@ -1,5 +1,17 @@
 import { chooseVenuePrinters, receiptPrinter as newPrinter } from "./testing/venue-printing.js";
-import { setRoutingCell } from "@waitron/venue-service";
+import { createProduct } from "@waitron/menu";
+import { createStation } from "./kitchen.js";
+import { addExtras } from "./testing/split-extras-venue.js";
+import { offerProducts } from "./testing/zone-offers.js";
+import { collectionPricing } from "./collection-pricing.js";
+import { createCollectionOrder } from "./collection-order.js";
+import {
+  readBusinessDayScheduleRevision,
+  replaceMenuWeek,
+  resolveZoneContext,
+  saveMenuPeriod,
+  setRoutingCell,
+} from "@waitron/venue-service";
 import { listCounterWaiting, markCollected } from "./working-order-counter.js";
 import { reopenInPlace } from "./testing/split-after-print-fixture.js";
 import { getHeldOrder, listHeldOrders } from "./working-order-held-read.js";
@@ -1279,8 +1291,7 @@ async function customerOrder(
 ) {
   const id = randomUUID();
   const origin = { source: "customer", deviceId: null } as const;
-  const recipient = "customer@example.org";
-  const paymentId = await inTx(venue, async (tx) => {
+  await inTx(venue, async (tx) => {
     await createOpenOrder(
       tx,
       { ...venue.cfg, origin },
@@ -1288,6 +1299,19 @@ async function customerOrder(
       [{ menuItemId: venue.offerFor(beer ? "Small beer" : "Steak"), quantity: "1" }],
       null,
     );
+  });
+  return customerPayment(id, state, amount, beer ? 300 : 2500);
+}
+
+async function customerPayment(
+  id: string,
+  state: "captured" | "failed" | "initiated",
+  amount: number,
+  applied: number,
+) {
+  const origin = { source: "customer", deviceId: null } as const;
+  const recipient = "customer@example.org";
+  const paymentId = await inTx(venue, async (tx) => {
     const [payment] = await tx
       .insert(billPayments)
       .values({
@@ -1297,7 +1321,7 @@ async function customerOrder(
         fingerprint: "order",
         kind: "contribution",
         method: "card",
-        applied: beer ? 300 : 2500,
+        applied,
         tip: 0,
         state: "pending",
         receiptEmail: recipient,
@@ -1406,7 +1430,7 @@ it("recovers a captured customer payment once after refused issuance and queues 
 });
 
 async function scheduledPayment(lastOrdersAt: Date, beer = false) {
-  const { id, recipient } = await customerOrder("captured", beer ? 300 : 2500, beer);
+  const { id, recipient, paymentId } = await customerOrder("captured", beer ? 300 : 2500, beer);
   await inTx(venue, (tx) =>
     saveCollection(
       tx,
@@ -1418,7 +1442,7 @@ async function scheduledPayment(lastOrdersAt: Date, beer = false) {
   const tickets = () =>
     venue.db.all(sql`select t.queued_at from ticket_items t
     join working_order_lines l on l.id=t.working_order_line_id where l.working_order_id=${id}`);
-  return { id, recipient, tickets };
+  return { id, recipient, tickets, paymentId };
 }
 
 it("keeps a released drinks-only collection ready until handover without a kitchen ticket", async () => {
@@ -1743,4 +1767,124 @@ it("keeps a guest still paying out of the manager's list", async () => {
   const waiting = await manager("/management-api/payments/bill-payments", undefined, "GET");
   expect(waiting.json).toEqual(expect.any(Array));
   expect(waiting.json).not.toContainEqual(expect.objectContaining({ billPaymentId: paymentId }));
+});
+
+it.each([
+  ["midnight", "2027-03-27T23:01:00Z", true],
+  ["the Madrid spring clock change", "2027-03-28T01:01:00Z", true],
+  ["the 05:00 business day boundary", "2027-03-28T03:00:00Z", false],
+] as const)("checks late payment and restart across %s", async (_, instant, send) => {
+  const due = new Date("2027-03-27T22:59:00Z");
+  const now = new Date(instant);
+  vi.useFakeTimers({ toFake: ["Date"], now: +due - 60_000 });
+  try {
+    const restart = await scheduledPayment(due);
+    await settle();
+    expect(await stateOf(restart.paymentId)).toBe("received");
+    expect(restart.tickets()).toEqual([]);
+    const late = await scheduledPayment(due);
+    vi.setSystemTime(now);
+    await settle();
+    expect(await stateOf(late.paymentId)).toBe("received");
+    const expected = send ? [{ queued_at: now.toISOString() }] : [];
+    expect(late.tickets()).toEqual(expected);
+    await collectionReleaseJob({
+      db: venue.db,
+      cfg: venue.cfg,
+      isPrimary: () => true,
+      now: () => now,
+    }).pass({ now, signal: new AbortController().signal });
+    expect(restart.tickets()).toEqual(expected);
+    expect(late.tickets()).toEqual(expected);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("routes the dish and extra by pickup period but stamps both at release", async () => {
+  const id = randomUUID();
+  const wantedAt = new Date("2026-12-22T13:05:00Z");
+  const now = new Date("2026-12-22T12:55:00Z");
+  const stations = await inTx(venue, async (tx) => {
+    const dish = await createProduct(tx, {
+      name: "Burger",
+      customerName: { es: "Beef burger" },
+      kitchenName: "BURG",
+      categoryId: null,
+      pricingUnit: "each",
+      unitPrice: "10.00",
+    });
+    const {
+      listId,
+      productIds: [chips],
+    } = await addExtras(tx, venue.cfg, dish.id, [
+      { name: "Chips", customerName: "Hand-cut fries", kitchenName: "FRIES" },
+    ]);
+    const { zoneId, menuId, offerFor } = await offerProducts(tx);
+    const { departmentId } = await resolveZoneContext(tx, zoneId);
+    const period = await saveMenuPeriod(tx, departmentId, {
+      name: "Afternoon",
+      menuId,
+      staffMenuIds: [],
+    });
+    await replaceMenuWeek(
+      tx,
+      departmentId,
+      Array.from({ length: 7 }, (_, weekday) => ({
+        weekday,
+        slots: [{ periodId: period.id, startsAt: "14:00", endsAt: "16:00" }],
+      })),
+      wantedAt,
+      await readBusinessDayScheduleRevision(tx),
+    );
+    const route = async (productId: string, name: string) => {
+      const { id: stationId } = await createStation(tx, { name });
+      await setRoutingCell(
+        tx,
+        { zoneId, row: { kind: "product", productId } },
+        { kind: "no_preparation" },
+        [{ periodId: period.id, target: { kind: "station", stationId } }],
+      );
+      return stationId;
+    };
+    const grill = await route(dish.id, "Afternoon grill");
+    const fryer = await route(chips!, "Afternoon fryer");
+    const pricing = await collectionPricing(
+      tx,
+      zoneId,
+      { wantedAt, preparationMinutes: 10, now: false },
+      new Date("2026-12-22T12:00:00Z"),
+    );
+    await createCollectionOrder(
+      tx,
+      venue.cfg,
+      id,
+      zoneId,
+      [
+        {
+          menuItemId: offerFor(dish.id),
+          quantity: "1",
+          extras: [{ listId, picks: [{ productId: chips!, quantity: 1 }] }],
+        },
+      ],
+      pricing!,
+      { name: "Sam", email: "customer@example.org", language: "en" },
+    );
+    return [grill, fryer];
+  });
+  const { paymentId } = await customerPayment(id, "captured", 1050, 1050);
+  await settle();
+  expect(await stateOf(paymentId)).toBe("received");
+  await inTx(venue, (tx) => releaseCollection(tx, venue.cfg, id, now));
+  expect(
+    venue.db.all(sql`select t.station_id, t.queued_at, t.fired_at from ticket_items t
+    join working_order_lines l on l.id=t.working_order_line_id where l.working_order_id=${id}
+    order by l.parent_line_id is not null`),
+  ).toEqual(
+    stations.map((station_id) => ({
+      station_id,
+      queued_at: now.toISOString(),
+      fired_at: now.toISOString(),
+    })),
+  );
 });
