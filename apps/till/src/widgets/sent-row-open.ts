@@ -197,6 +197,34 @@ export class OpenSentRow {
     }
     this.#open = row && { ...open, id: row.id };
   }
+
+  /** Whether the open row, as followed into `rows` or `portions`, has nothing left to serve though
+   * it had when it was opened or last served from. */
+  servedOut(rows: readonly SentRow[], portions: ReadonlyMap<string, SentRow>): boolean {
+    const open = this.#open;
+    if (open === undefined || open.left.length === 0) return false;
+    const { id, portion } = open;
+    const row = portion ? portions.get(portion) : rows.find((each) => each.id === id);
+    return row?.left.length === 0;
+  }
+}
+
+/** Where focus kept in an open row's `box` goes: a Serve of `kind`, else any Serve that can be
+ * pressed, else the sheet itself, else the row's button. */
+export function openRowFocus(box: Element, kind: SentServe["kind"]): HTMLElement | null {
+  const serves = [
+    ...box.querySelectorAll<HTMLElement & { disabled: boolean }>("[data-sent-serve]"),
+  ].filter((control) => !control.disabled);
+  const sheet = box
+    .querySelector("wt-row-actions")
+    ?.renderRoot.querySelector("wt-step-sheet")
+    ?.renderRoot.querySelector<HTMLElement>('[part="sheet"]');
+  return (
+    serves.find((control) => control.dataset.sentServe === kind) ??
+    serves[0] ??
+    sheet ??
+    box.querySelector<HTMLElement>("[data-sent-row]")
+  );
 }
 
 export interface SentOpenView {

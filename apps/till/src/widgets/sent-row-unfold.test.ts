@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { actionSheetPart } from "@waitron/ui/src/test-helpers.js";
 import type { LitElement } from "lit";
 import { decimal, type PendingDiscountView } from "@waitron/shared";
 import type { CurrentOrders, TabLine } from "../api/kitchen-api.js";
@@ -106,6 +105,11 @@ const opened = (el: Panel) =>
     li.querySelector(".row-more") && text(li.querySelector(".row-more")!),
     [...li.querySelectorAll("[data-sent-serve]")].map(text),
   ]);
+/** Nothing is open once the last of a dish is served: no sheet, and no row to show it again. */
+async function expectClosed(el: Panel) {
+  await expect.poll(() => opened(el)).toEqual([]);
+  expect(find(el, "li[data-open]")).toBeNull();
+}
 /** Each unfolded portion's dish name, its state words and price. */
 const portionTexts = (el: Panel) =>
   portions(el).map((li) => [
@@ -382,7 +386,7 @@ it("keeps focus in the portion sheet across an age redraw", async () => {
   expect(root(el).activeElement).toBe(button);
 });
 
-it("keeps keyboard focus on the portion moved to the served row and back after Undo", async () => {
+it("moves keyboard focus to the dish's row, and from the served row's opened sheet back to the portion after Undo", async () => {
   const dish = sentDish("bravas", { quantity: "3.000", netAmount: "12.00" });
   const el = await mount(sentCurrent([dish]));
   await tap(el, arrow("bravas"));
@@ -391,6 +395,11 @@ it("keeps keyboard focus on the portion moved to the served row and back after U
   await userEvent.keyboard("{Enter}");
   el.snapshot = { ...el.snapshot!, current: sentCurrent([{ ...dish, ...servedDish }]) };
   await el.updateComplete;
+  await expectClosed(el);
+  // One line's portions are told apart only by their place: its first row is the one with some left.
+  await expect.poll(() => root(el).activeElement).toBe(rowButton(el, "bravas"));
+  find(el, 'li[data-served-line="bravas"] [data-sent-row]')!.focus();
+  await userEvent.keyboard("{Enter}");
   const more = find(el, 'li[data-served-line="bravas"][data-open] [data-sent-more]');
   expect(more).not.toBeNull();
   await expect.poll(() => root(el).activeElement).toBe(more);
@@ -422,7 +431,9 @@ it("serving one portion leaves the row unfolded, and a served portion offers no 
   await el.updateComplete;
   expect(expanded(el, "burger-1")).toBe("true");
   expect(portionTexts(el).map(([, state]) => state)).toEqual([null, null]);
-  await expect.poll(() => opened(el)).toEqual([[false, null, []]]);
+  await expectClosed(el);
+  await tap(el, find(el, "li[data-served] [data-sent-row]")!);
+  expect(opened(el)).toEqual([[false, null, []]]);
   expect(find(el, "li[data-served][data-open]")).not.toBeNull();
 });
 
@@ -481,8 +492,7 @@ it("keeps the row unfolded when serving its first portion moves that portion to 
     ["Burger", null, "€9.50"],
     ["Burger", null, "€9.50"],
   ]);
-  await expect.poll(() => opened(el)).toEqual([[false, null, []]]);
-  expect(find(el, "li[data-served][data-open]")).not.toBeNull();
+  await expectClosed(el);
   // The other dish opens its sheet while the first row stays unfolded.
   await tap(el, rowButton(el, "burger-0"));
   expect(expanded(el, "burger-0")).toBe("false");
@@ -491,7 +501,7 @@ it("keeps the row unfolded when serving its first portion moves that portion to 
   expect(opened(el)).toEqual([[false, "Ready 5 min ago", ["Serve 1"]]]);
 });
 
-it("keeps a served portion's box drawn, and its row unfolded, through the draw of the bill's new lines", async () => {
+it("keeps a portion's box drawn through the draw of the bill's new lines, then closes it, its row staying unfolded", async () => {
   // Burger 1 opened of three waiting: with the served line apart, it would sort first, a row of its own.
   const el = await mount(
     sentCurrent([burgerDish("burger-1", 1), burgerDish("burger-2", 2), burgerDish("burger-3", 3)]),
@@ -517,12 +527,12 @@ it("keeps a served portion's box drawn, and its row unfolded, through the draw o
     },
   );
   expect(portionTexts(el).map(([, state]) => state)).toEqual([null, null]);
-  expect(find(el, 'li[data-served-line="burger-1"][data-open]')).not.toBeNull();
-  await expect.poll(() => opened(el)).toEqual([[false, null, []]]);
-  expect(find(el, "li[data-served][data-open]")).not.toBeNull();
+  await expectClosed(el);
+  expect(find(el, 'li[data-served-line="burger-1"]')).not.toBeNull();
+  expect(expanded(el, "burger-2")).toBe("true");
 });
 
-it("keeps a served portion open, reading Served, when the bill's new lines are drawn before its new current orders", async () => {
+it("keeps a portion open while the bill's new lines are drawn before its new current orders, then closes it as Served", async () => {
   // Burger 3 opened, burger 2 left: for one draw the just-served line would stand apart, and the
   // line left sorts first, so the served one would be drawn as a row of its own.
   const served = { servedQuantity: "1.000", servedAt: at(50) };
@@ -551,13 +561,15 @@ it("keeps a served portion open, reading Served, when the bill's new lines are d
       expect(portions(el)[1]!.hasAttribute("data-open")).toBe(true);
     },
   );
+  await expectClosed(el);
+  await tap(el, arrow("burger-1"));
   expect(portionTexts(el).map(([, state]) => state)).toEqual(["Served", "Served"]);
-  expect(portions(el)[1]!.hasAttribute("data-open")).toBe(true);
-  await expect.poll(() => opened(el)).toEqual([[true, "Served", []]]);
+  await tapPortion(el, 1);
+  expect(opened(el)).toEqual([[true, "Served", []]]);
   expect(find(el, "li[data-open] [data-sent-more]")).not.toBeNull();
 });
 
-it("keeps keyboard focus in a served portion's box through the draw of the bill's new lines", async () => {
+it("moves keyboard focus from a portion's box to the served row through the draw of the bill's new lines", async () => {
   const served = { servedQuantity: "1.000", servedAt: at(50) };
   const el = await mount(
     sentCurrent([
@@ -587,14 +599,13 @@ it("keeps keyboard focus in a served portion's box through the draw of the bill'
   };
   await el.updateComplete;
   await new Promise((resolve) => requestAnimationFrame(resolve));
-  await expect.poll(() => opened(el)).toEqual([[true, "Served", []]]);
-  // Nothing is left to serve, so focus falls back to More, whose sheet holds Dish details.
-  const more = find(el, "li[data-open] [data-sent-more]")!;
-  expect(root(el).activeElement).toBe(more);
-  expect(actionSheetPart(more.shadowRoot!).matches(":focus")).toBe(true);
+  await expectClosed(el);
+  const row = find(el, "li[data-served] [data-sent-row]")!;
+  expect(root(el).activeElement).toBe(row);
+  expect(row.matches(":focus")).toBe(true);
 });
 
-it("moves a box opened on one line of 3 to the dish its Serve 1 served", async () => {
+it("closes a box opened on one line of 3 once its Serve 1 has served that dish", async () => {
   const el = await mount(sentCurrent([sentDish("bravas", { quantity: "3.000" })]));
   await tap(el, arrow("bravas"));
   await tapPortion(el, 2);
@@ -611,9 +622,10 @@ it("moves a box opened on one line of 3 to the dish its Serve 1 served", async (
   el.busy = false;
   await el.updateComplete;
   expect(portionTexts(el).map(([, state]) => state)).toEqual([null, null]);
-  expect(find(el, "li[data-served][data-open]")).not.toBeNull();
-  await expect.poll(() => opened(el)).toEqual([[false, null, []]]);
-  expect(find(el, "li[data-served][data-open]")).not.toBeNull();
+  expect(expanded(el, "bravas")).toBe("true");
+  await expectClosed(el);
+  await tap(el, find(el, "li[data-served] [data-sent-row]")!);
+  expect(opened(el)).toEqual([[false, null, []]]);
   await tapPortion(el, 1);
   await tap(el, "li[data-open] [data-sent-serve=one]");
   el.snapshot = {
@@ -623,9 +635,11 @@ it("moves a box opened on one line of 3 to the dish its Serve 1 served", async (
     ]),
   };
   await el.updateComplete;
+  await expectClosed(el);
+  await tap(el, "li[data-served] [data-sent-unfold]");
   expect(portionTexts(el).map(([, state]) => state)).toEqual(["Served", "Served"]);
-  expect(portions(el)[1]!.hasAttribute("data-open")).toBe(true);
-  await expect.poll(() => opened(el)).toEqual([[true, "Served", []]]);
+  await tapPortion(el, 1);
+  expect(opened(el)).toEqual([[true, "Served", []]]);
 });
 
 it("closes an open portion once its row, still unfolded, no longer has it, or its line is gone", async () => {
@@ -841,7 +855,8 @@ it("keeps a row unfolded through an Undo whose current orders arrive before the 
   expect(shown(el)).toEqual([[["burger-1", "Burger × 3"]], [["burger-1", "true"]], 3]);
 });
 
-/** Three burgers unfolded, burger 2's portion opened and served, the serve drawn to its end. */
+/** Three burgers unfolded, burger 2's portion opened and served, the serve drawn to its end, and
+ * the served dish opened. */
 async function servedPortionOpen() {
   const el = await mount(
     sentCurrent([burgerDish("burger-1", 1), burgerDish("burger-2", 2), burgerDish("burger-3", 3)]),
@@ -860,7 +875,9 @@ async function servedPortionOpen() {
     ]),
     () => {},
   );
-  await expect.poll(() => opened(el)).toEqual([[false, null, []]]);
+  await expectClosed(el);
+  await tap(el, find(el, "li[data-served] [data-sent-row]")!);
+  expect(opened(el)).toEqual([[false, null, []]]);
   expect(find(el, "li[data-served][data-open]")).not.toBeNull();
   return el;
 }
@@ -873,7 +890,7 @@ async function openOnBurger2(el: Panel) {
   expect(shown(el)).toEqual([[["burger-1", "Burger × 3"]], [["burger-1", "true"]], 3]);
 }
 
-it("keeps a served portion's box open through an Undo whose current orders arrive before the bill's lines", async () => {
+it("keeps a served dish's box open through an Undo whose current orders arrive before the bill's lines", async () => {
   const el = await servedPortionOpen();
   el.snapshot = { ...el.snapshot!, current: unservedAgain() };
   await el.updateComplete;
@@ -883,7 +900,7 @@ it("keeps a served portion's box open through an Undo whose current orders arriv
   await openOnBurger2(el);
 });
 
-it("keeps a served portion's box open through an Undo whose bill's lines arrive before its current orders", async () => {
+it("keeps a served dish's box open through an Undo whose bill's lines arrive before its current orders", async () => {
   const el = await servedPortionOpen();
   el.lines = burgers;
   await el.updateComplete;
