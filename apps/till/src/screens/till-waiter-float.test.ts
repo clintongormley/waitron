@@ -605,7 +605,7 @@ it.each(
     typing.map(([screen, ...rest]) => [width!, height!, screen, ...rest] as const),
   ),
 )(
-  "at %i × %i draws %s's amount big and centred over what goes with it, in one column with the keypad at the foot",
+  "at %i × %i draws %s's amount big and centred in one column with the keypad at the foot",
   async (width, height, _screen, mode, label, under) => {
     try {
       await pageAt(width, height);
