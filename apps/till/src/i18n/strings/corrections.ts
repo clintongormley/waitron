@@ -281,6 +281,8 @@ export const catalanCorrections = {
   "bill_refund.done_cash": "Devolució registrada. Dona {amount} en efectiu al client.",
   "bill_refund.done_card": "S’han retornat {amount} a la targeta.",
   "bill_refund.done_terminal": "S’ha registrat la devolució de {amount} feta al datàfon.",
+  "bill_refund.receipt_emailing": "El tiquet s’envia a {address}.",
+  "bill_refund.invoice_emailing": "La correcció de factura s’envia a {address}.",
   "bill_refund.pending":
     "La devolució de {amount} a la targeta està pendent del proveïdor de la targeta. Fins que no acabi, el compte no admet cobraments ni devolucions i no se’n pot canviar l’import. Encara pots enviar plats a la cuina i demanar que els preparin.",
   "bill_refund.failed":

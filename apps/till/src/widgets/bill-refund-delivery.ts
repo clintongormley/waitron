@@ -1,11 +1,12 @@
 import { compareDecimal, decimal, isValidEmail } from "@waitron/shared";
 import { deliveryChoice } from "@waitron/ui/src/components/wt-delivery-choice.js";
 import { css, html, nothing, type LitElement } from "lit";
+import { ref } from "lit/directives/ref.js";
 import type { DeviceEquipment } from "../api/device-session-api.js";
 import type { CorrectionDue, InvoiceDeliveryOptions } from "../api/invoice-delivery-api.js";
-import type { RefundReceiptChoice } from "../api/payments-api.js";
 import { t } from "../i18n/t.js";
-import { needsReceiptChoice } from "./pay-delivery.js";
+import type { RefundReceiptAnswer } from "../state/bill-payment.js";
+import { needsReceiptChoice, revealDeliveryAddress } from "./pay-delivery.js";
 
 export interface RefundReceiptOffer {
   /** What the bill is paid over: only a refund of all of it files the correction. */
@@ -53,6 +54,18 @@ export const billRefundDeliveryStyles = css`
 export class BillRefundDelivery {
   draft: RefundDeliveryDraft = {};
   #invalid = false;
+  /** Spent once shown, so typing the amount back to the whole extra does not scroll again. */
+  #reveals = true;
+  readonly #reveal = async (row?: Element) => {
+    if (!row || !this.#reveals) return;
+    this.#reveals = false;
+    // The sheet opens on the amount, and `DialogKeysFit` then scrolls to the keys, at the latest
+    // two frames after this row is drawn.
+    await this.host.shadowRoot!.querySelector("wt-step-sheet")?.updateComplete;
+    for (let frame = 0; frame < 2; frame++)
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    revealDeliveryAddress(row);
+  };
 
   constructor(
     private readonly host: LitElement & {
@@ -83,27 +96,38 @@ export class BillRefundDelivery {
     return offer?.mayPrint === false || (byEmail ?? !!offer?.correctionDue.emailedTo);
   }
 
-  /** The address `draft` sends to; blank prints. */
+  /** The address `draft` sends to; blank for Print, and while none is typed. */
   recipient(draft = this.draft): string {
     return this.#byEmail(draft) ? this.#address(draft).trim() : "";
   }
 
   /** What the request says; nothing when no choice is drawn, which leaves the way to the box. */
-  get choice(): RefundReceiptChoice | undefined {
+  get choice(): RefundReceiptAnswer | undefined {
     const mode = this.#mode;
-    if (mode === "hidden" || mode === "none") return undefined;
+    if (mode === "hidden") return undefined;
+    if (mode === "none") return "none";
     const recipient = this.recipient();
-    return recipient ? { medium: "email", recipient } : { medium: "print" };
+    // A blank address prints only where staff have no Print to choose.
+    return recipient || (mode === "both" && this.#byEmail(this.draft))
+      ? { medium: "email", recipient }
+      : { medium: "print" };
   }
 
   clear() {
     this.draft = {};
     this.#invalid = false;
+    this.#reveals = true;
   }
 
   get #acceptable() {
     const choice = this.choice;
-    return choice?.medium !== "email" || isValidEmail(choice.recipient);
+    return (
+      typeof choice !== "object" || choice.medium === "print" || isValidEmail(choice.recipient)
+    );
+  }
+
+  get blocked() {
+    return this.#invalid && !this.#acceptable;
   }
 
   valid(): boolean {
@@ -129,25 +153,35 @@ export class BillRefundDelivery {
   render() {
     const mode = this.#mode;
     if (mode === "hidden") return nothing;
-    if (mode === "none")
-      return html`<p class="receipt-unavailable">${t("payment.receipt_no_way")}</p>`;
     const full = this.host.receiptOffer!.correctionDue.fullInvoice;
+    if (mode === "none")
+      return html`<p class="receipt-unavailable">
+        ${t(full ? "customer_change.correction_unsendable" : "payment.receipt_no_way")}
+      </p>`;
     const sendHeading = t(full ? "give_back.corrective_heading" : "document.receipt");
-    return html`<div class="receipt-way" ?inert=${this.host.busy}>
+    const byEmail = this.#byEmail(this.draft);
+    return html`<div
+      class="receipt-way"
+      ?inert=${this.host.busy}
+      ${ref(byEmail ? this.#reveal : undefined)}
+    >
       ${full ? html`<p class="receipt-heading">${sendHeading}</p>` : nothing}
       ${deliveryChoice({
         labels: {
           sendHeading,
-          sendPrint: t(full ? "invoice.send_print" : "action.print_receipt"),
-          sendEmail: t(full ? "invoice.send_email" : "payment.email_receipt"),
-          email: t(full ? "invoice.email" : "payment.receipt_address"),
+          sendPrint: t(full ? "payment.print_invoice" : "action.print_receipt"),
+          sendEmail: t(full ? "payment.email_invoice" : "payment.email_receipt"),
+          email: t(full ? "payment.invoice_address" : "payment.receipt_address"),
         },
-        medium: this.#byEmail(this.draft) ? "email" : "print",
+        medium: byEmail ? "email" : "print",
         showWays: mode === "both",
         email: this.#address(this.draft),
-        emailOptional: true,
+        emailOptional: mode === "email",
         emailError: this.#invalid ? t("invoice.email_invalid") : "",
-        onWay: ({ detail }) => this.#change({ byEmail: detail.value === "email" }),
+        onWay: ({ detail }) => {
+          this.#reveals = true;
+          this.#change({ byEmail: detail.value === "email" });
+        },
         onEmail: ({ detail }) => this.#change({ email: detail.value }),
       })}
     </div>`;

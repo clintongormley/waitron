@@ -1,11 +1,16 @@
-import type { BillBalance, BillRefundResult } from "../api/payments-api.js";
+import type { DeviceEquipment } from "../api/device-session-api.js";
+import type { BillBalance, BillRefundResult, TillSaleResult } from "../api/payments-api.js";
+import { fill, t } from "../i18n/t.js";
 import { moneyPlus } from "../state/bill-payment.js";
 import type { BillRefunding } from "../state/till-app-types.js";
 import { refundedText, type RefundNotice } from "../widgets/payment-taken.js";
+import { receiptPrinterFault } from "./receipt-printer-note.js";
+import { deliversAsFullInvoice } from "./ticket-delivery.js";
 
 /** Where the box emailed the corrected receipt, unless that is the address staff saw. */
 function emailedElsewhere({ receipt: chosen }: BillRefunding, did: BillRefundResult["receipt"]) {
-  const shown = chosen?.medium === "email" ? chosen.recipient : undefined;
+  const shown =
+    typeof chosen === "object" && chosen.medium === "email" ? chosen.recipient : undefined;
   return did?.way === "emailed" && did.recipient !== shown ? did.recipient : undefined;
 }
 
@@ -15,6 +20,7 @@ export function refundNoticeOf(
 ): RefundNotice {
   return {
     emailedTo: emailedElsewhere(open, receipt),
+    fullInvoice: open.deliveryOptions?.correctionDue?.fullInvoice,
     state: refund.state,
     ...(refund.refusalReason === "provider_balance_unavailable"
       ? { refusalReason: refund.refusalReason }
@@ -23,6 +29,41 @@ export function refundNoticeOf(
     method: refund.method ?? (open.payment.method === "cash" ? "cash" : "card"),
     terminal: open.asked!.manualConfirmed === true,
   };
+}
+
+/** Whether staff have yet to be told that the box listed the correction as not delivered. */
+export function tellsUndelivered(
+  { receipt: chosen, deliveryOptions }: BillRefunding,
+  did: BillRefundResult["receipt"],
+  mayPrint: boolean,
+): boolean {
+  if (did?.way !== "listed" || chosen === "none") return false;
+  // A till that may not print is told so only when the box could not email either.
+  return mayPrint || chosen?.medium === "email" || deliveryOptions?.emailAvailable === false;
+}
+
+/** Why the box could not deliver the correction, `ticket` null when it could not be read. */
+export function undeliveredText(
+  { deliveryOptions }: BillRefunding,
+  ticket: TillSaleResult | null,
+  mayPrint: boolean,
+  equipment: DeviceEquipment | null,
+): string {
+  const full = ticket
+    ? deliversAsFullInvoice(ticket)
+    : deliveryOptions?.correctionDue?.fullInvoice === true;
+  if (!mayPrint)
+    return t(full ? "customer_change.correction_unsendable" : "payment.receipt_no_way");
+  const role = equipment?.roles.find((each) => each.role === "receipt");
+  const fault = receiptPrinterFault(
+    role,
+    full ? "document.no_receipt_printer_assigned_invoice" : "document.no_receipt_printer_assigned",
+  );
+  if (!fault) return t(full ? "invoice.print_failed" : "paid.receipt_failed");
+  // The fault's own words for a printer that is off call the document a ticket.
+  return full && fault.kind === "off"
+    ? fill(t("equipment.printer_switched_off"), { item: role!.resolved!.name })
+    : fault.text;
 }
 
 export interface BillRefundOutcome {
