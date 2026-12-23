@@ -5705,18 +5705,34 @@ it("shows a sticker refusal on returning from an unanswered payment with printer
   );
 });
 
-it("offers readers that arrived during Cash when Pay returns", async () => {
-  const el = await payWithPrinters();
-  await showCardQuote(el, "120.00");
-  el.checkedQuote = { ...el.checkedQuote!, cash: el.checkedQuote!.preview };
-  await el.updateComplete;
-  await click(el, "[data-quiet-pay-cash]");
-  expect(root(el).querySelector("[data-cash-pay]")).not.toBeNull();
-  el.equipment = equipmentWith(null);
-  await el.updateComplete;
-  root(el).querySelector("wt-top-bar")!.dispatchEvent(new CustomEvent("wt-back"));
-  await el.updateComplete;
-  const sheet = root(el).querySelector("till-device-sheet")!;
-  await new Promise(requestAnimationFrame);
-  expect(sheet.open).toBe(true);
-});
+it.each([
+  ["cash", true],
+  ["manual", true],
+  ["cash", false],
+] as const)(
+  "returning from %s opens devices only for new reader choices (new %s)",
+  async (method, fresh) => {
+    const el = await payWithPrinters();
+    el.takesManualCard = true;
+    if (!fresh) {
+      el.equipment = equipmentWith(null);
+      const devices = root(el).querySelector("till-device-sheet")!;
+      await expect.poll(() => devices.open).toBe(true);
+      devices.hide();
+      await expect.poll(() => devices.open).toBe(false);
+    }
+    await showCardQuote(el, "120.00");
+    el.checkedQuote = { ...el.checkedQuote!, cash: el.checkedQuote!.preview };
+    await el.updateComplete;
+    await click(el, `[data-quiet-pay-${method}]`);
+    const child = method === "cash" ? "[data-cash-pay]" : "[data-other-card-declined]";
+    expect(root(el).querySelector(child)).not.toBeNull();
+    if (fresh) el.equipment = equipmentWith(null);
+    await el.updateComplete;
+    root(el).querySelector("wt-top-bar")!.dispatchEvent(new CustomEvent("wt-back"));
+    await el.updateComplete;
+    const sheet = root(el).querySelector("till-device-sheet")!;
+    await new Promise(requestAnimationFrame);
+    expect(sheet.open).toBe(fresh);
+  },
+);

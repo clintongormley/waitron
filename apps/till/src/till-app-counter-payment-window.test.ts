@@ -4167,6 +4167,9 @@ it.each([
       expect(lock(el)).toBeNull();
       expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith(paidId, { ifOwed: true });
       expect(store.lineCount).toBe(0);
+      history.back();
+      await expect.poll(() => location.pathname).toContain("/counter/");
+      expect(page.getByRole("button", { name: /Pay.*35[.]00/ }).query()).toBeNull();
       expect(dialog(el)).toBeNull();
       expect(api.takeBillPayment).toHaveBeenCalledOnce();
       return;
