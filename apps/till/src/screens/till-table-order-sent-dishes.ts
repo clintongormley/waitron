@@ -746,6 +746,7 @@ export class TableOrderSentDishes {
           ];
     return sentDishSheet({
       row: lead,
+      portions: members!.map((member) => member.row),
       serves,
       ...sentFactsLines(lead, this.#host.orderId === lead.workingOrderId ? this.#host.lines : []),
       ...sentSheetState(slice!, this.#host.currentOrders),

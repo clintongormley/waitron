@@ -96,7 +96,12 @@ export const orderEvents = table(
     check(
       "order_events_group_ck",
       sql`${t.kind} not like 'group.%' or
-        (${t.partyId} is not null and ((${t.actorId} is null) <> (${t.actorDeviceId} is null)))`,
+        (${t.partyId} is not null and case
+          when json_extract(${t.detail}, '$.source') is 'customer' then
+            ${t.kind} in ('group.submitted', 'group.joined')
+            and ${t.actorId} is null and ${t.actorDeviceId} is null
+          else (${t.actorId} is null) <> (${t.actorDeviceId} is null)
+        end)`,
     ),
     check(
       "order_events_draft_ck",

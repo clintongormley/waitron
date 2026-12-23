@@ -204,6 +204,15 @@ describe("each status, from the product's own write paths", () => {
 
     const detail = await detailOf(id);
     expect(detail.lines.map((line) => Number(line.quantity))).toEqual([2]);
+
+    await venue.db
+      .update(workingOrderLines)
+      .set({
+        creditedTo: null,
+        phoneId: sql`case when ${workingOrderLines.lineNo} = 1 then ${randomUUID()} end`,
+      })
+      .where(eq(workingOrderLines.workingOrderId, id));
+    expect((await detailOf(id)).lines.map((row) => row.online)).toEqual([true, undefined]);
   });
 
   it("reads an explicitly issued unpaid bill as Waiting for payment, with its invoice", async () => {

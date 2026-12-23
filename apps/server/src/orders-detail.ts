@@ -63,7 +63,9 @@ export interface OrderLine {
   unitName?: Record<string, string>;
   total: Decimal;
   listUnitPrice: Decimal | null;
+  online?: true;
   creditedTo: string | null;
+  creditedToName?: string | null;
 }
 
 export interface OrderInvoiceReference {
@@ -309,9 +311,13 @@ async function readBillLines(tx: Transaction, billId: string): Promise<OrderLine
       ...staffUnitColumns,
       total: workingOrderLines.lineTotal,
       listUnitPrice: workingOrderLines.listUnitPriceGross,
+      setMenuLineId: workingOrderLines.setMenuLineId,
+      online: sql<number>`${workingOrderLines.phoneId} is not null`,
       creditedTo: workingOrderLines.creditedTo,
+      creditedToName: persons.displayName,
     })
     .from(workingOrderLines)
+    .leftJoin(persons, eq(persons.id, workingOrderLines.creditedTo))
     .where(eq(workingOrderLines.workingOrderId, billId))
     .orderBy(workingOrderLines.lineNo);
   const saved = await VENUE_SERVICE.readSentLineNutrition(
@@ -319,8 +325,15 @@ async function readBillLines(tx: Transaction, billId: string): Promise<OrderLine
     stored.map((line) => line.id),
   );
   const unitNames = await readStaffDishUnits(tx, stored);
+  // The first dish supplies the label only. Its phone does not own the whole set.
+  const menuOnline = new Map<string, number>();
+  for (const { setMenuLineId, online } of stored) {
+    if (setMenuLineId !== null && !menuOnline.has(setMenuLineId))
+      menuOnline.set(setMenuLineId, online);
+  }
   const lines = stored.map((line) => ({
     ...line,
+    online: menuOnline.get(line.id) ?? line.online,
     unitName: unitNames.get(line.id) ?? null,
     measured: line.wholePortion === null ? null : !line.wholePortion,
     sentNutrition: saved.get(line.id) ?? null,
@@ -335,7 +348,9 @@ async function readBillLines(tx: Transaction, billId: string): Promise<OrderLine
     ...(line.unitName === null ? {} : { unitName: line.unitName }),
     total: centsToDecimal(line.total),
     listUnitPrice: line.listUnitPrice === null ? null : centsToDecimal(line.listUnitPrice),
+    ...(line.online ? { online: true as const } : {}),
     creditedTo: line.creditedTo,
+    creditedToName: line.creditedToName,
   }));
 }
 interface StoredBillLine {
@@ -355,6 +370,7 @@ interface StoredBillLine {
   /** Of the line's portion; null on an extra and on a dish bound to none. */
   measured: boolean | null;
   listUnitPrice: number | null;
+  online: number;
   creditedTo: string | null;
   quantity: number;
   total: number;
@@ -380,6 +396,7 @@ function foldIdenticalPortions<L extends StoredBillLine>(lines: readonly L[]): L
       line.note,
       line.unitPriceGross,
       line.listUnitPrice,
+      line.online,
       line.creditedTo,
       line.courseId,
       line.sentAt !== null,

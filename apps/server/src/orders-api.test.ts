@@ -295,7 +295,7 @@ describe("Orders routes", () => {
     expect(answer.status).toBe(200);
     expect(answer.json).toMatchObject({
       row: { status: "paid" },
-      lines: [{ creditedTo: venue.operatorId }],
+      lines: [{ creditedTo: venue.operatorId, creditedToName: "Anna" }],
       invoices: [
         { kind: "invoice", saleId: original!.id, issueDay: "2026-01-31" },
         { kind: "corrective", saleId: corrective!.id, issueDay: "2026-02-01" },

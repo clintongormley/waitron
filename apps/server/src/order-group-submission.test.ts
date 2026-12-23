@@ -1,11 +1,15 @@
+import { readOrderDetail } from "./orders-detail.js";
+import { readCurrentOrders } from "./order-group-reads.js";
 import { orderGroups, kitchenCourses, products, ticketItems, workingOrderLines } from "@waitron/db";
 import { inArray, eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { readCourseFireNowZones } from "./kitchen.js";
-import type { GroupRelease } from "./order-group-records.js";
+import { type GroupRelease, recordGroupEvent, startGroup } from "./order-group-records.js";
 import { submitGroups } from "./testing/group-submit-fixture.js";
 import {
+  splitToCheck,
+  submitGrouped,
   setupVenue,
   seated,
   submit,
@@ -33,6 +37,74 @@ import { fireDishesAtPayment } from "./till-sale.js";
 import { createOpenOrder } from "./working-order-open.js";
 
 describe("per-group submission destinations", () => {
+  it("credits only the waiter when a waiter joins a guest's group", async () => {
+    const { partyId } = await seated(await setupVenue());
+    const credited: string[] = [];
+    const customer = { source: "customer", deviceId: null } as const;
+    const groupId = await inTx(async (tx) => {
+      const id = await startGroup(tx, partyId, "fire", customer, "new_order");
+      const attendance = {
+        at: new Date().toISOString(),
+        recorder: async (_tx: unknown, fact: { personId: string }) => {
+          credited.push(fact.personId);
+        },
+      };
+      await recordGroupEvent(
+        tx,
+        { partyId, groupId: id, kind: "group.submitted", detail: customer },
+        attendance,
+      );
+      await recordGroupEvent(
+        tx,
+        { partyId, groupId: id, kind: "group.joined", actorId: MIA },
+        attendance,
+      );
+      return id;
+    });
+    expect(credited).toEqual([MIA]);
+    expect(await db.select().from(orderGroups).where(eq(orderGroups.id, groupId))).toMatchObject([
+      { submittedByCustomer: true, submittedBy: null, firedBy: null, firedByDeviceId: null },
+    ]);
+  });
+
+  it("marks only the phone dish online in a shared course and keeps the phone private", async () => {
+    const v = await setupVenue();
+    const table = await seated(v);
+    const { partyId } = table;
+    const group = await submitGrouped(v, table, [
+      { release: "hold", lines: [line(v, "steak", "2"), line(v, "fish")] },
+    ]);
+    const [guest, staff] = await linesIn(partyId, group.groups[0]!.id);
+    const phoneId = randomUUID();
+    await inTx(async (tx) => {
+      await tx
+        .update(workingOrderLines)
+        .set({ creditedTo: null, phoneId })
+        .where(eq(workingOrderLines.id, guest!.id));
+    });
+    const orders = await inTx((tx) => readCurrentOrders(tx, partyId));
+    expect(
+      orders.groups[0]!.rows.map(({ lineId, online, takenBy }) => ({ lineId, online, takenBy })),
+    ).toEqual([
+      { lineId: guest!.id, online: true, takenBy: undefined },
+      { lineId: staff!.id, online: undefined, takenBy: ALEX },
+    ]);
+    expect(JSON.stringify(orders)).not.toContain(phoneId);
+    const detail = await inTx((tx) => readOrderDetail(tx, table.tabId, "all", false));
+    expect(detail.lines.map(({ online, creditedTo }) => [online, creditedTo])).toEqual([
+      [true, null],
+      [undefined, ALEX],
+    ]);
+    expect(JSON.stringify(detail)).not.toContain(phoneId);
+    const split = await splitToCheck(v, table, [{ lineNo: guest!.lineNo, quantity: "1" }]);
+    expect(
+      await db
+        .select({ phoneId: workingOrderLines.phoneId })
+        .from(workingOrderLines)
+        .where(eq(workingOrderLines.workingOrderId, split)),
+    ).toEqual([{ phoneId }]);
+  });
+
   it("joins one table group from two bills and two owners without moving earlier charges", async () => {
     const v = await setupVenue();
     const s = await seated(v);

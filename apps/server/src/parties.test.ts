@@ -1257,6 +1257,18 @@ describe("runServiceCommand", () => {
 
   const body = { groupId: "g-1", lineIds: ["a", "b"], expectedPartyRevision: 3 };
 
+  it("replays a guest send before a party exists and rejects reuse from another pass", async () => {
+    const { calls, run } = counting({ partyId: randomUUID() });
+    const sendGuest = (pass: string) =>
+      inTx(suite, (tx) =>
+        runServiceCommand(tx, { kind: "guest" }, "sub-1", "order", { pass }, run),
+      );
+    const first = await sendGuest("a");
+    expect(await sendGuest("a")).toEqual(first);
+    await expect(sendGuest("b")).rejects.toMatchObject({ code: "submission.id_reused" });
+    expect(calls.count).toBe(1);
+  });
+
   it("runs a new command once and records its result", async () => {
     const partyId = await openParty();
     const { calls, run } = counting({ fired: 2 });

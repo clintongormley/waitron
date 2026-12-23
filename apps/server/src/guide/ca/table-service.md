@@ -890,6 +890,7 @@ al·lergen d’un plat enviat i encara no servit, marcat per a un comensal amb a
 ordinària no imprimeix cap avís.
 
 Per saber qui ha pres la comanda, toca un plat enviat i cerca **Comanda presa per** a sota del nom.
+Si el client l’ha demanat des del mòbil, hi veuràs **En línia**.
 
 Per comprovar els al·lèrgens i les indicacions dietètiques d’un plat enviat, toca el plat i després la fila d’icones
 de la finestra. Un plat en espera mostra el que hi ha publicat ara fins que l’envies.

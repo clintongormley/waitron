@@ -58,7 +58,7 @@ import {
   waitingDishesOnHoldPaper,
 } from "./order-group-transfer.js";
 import { printHoldTickets } from "./order-group-hold-paper.js";
-import { type Firer } from "./order-group-records.js";
+import { type MovedFirer } from "./order-group-records.js";
 import { enqueueKitchenAllergyChanges, refreshSharedWarnings } from "./kitchen-allergy.js";
 import {
   applyPartyAllergyPatch,
@@ -315,7 +315,7 @@ async function moveBillOnce(
 
   const source = path.partyId === null ? null : await readSourceParty(tx, path.partyId);
   const noteScope = path.partyId === null ? { workingOrderId: billId } : { partyId: path.partyId };
-  let firers: ReadonlyMap<string, Firer> = new Map();
+  let firers: ReadonlyMap<string, MovedFirer> = new Map();
   let heldLineIds: string[] = [];
   let waitingLineIds: string[] = [];
   if (source !== null)
@@ -688,7 +688,6 @@ async function resolveDestination(
   return { kind: "free", tableId, zoneId: table.zoneId };
 }
 
-/** A table an action names, as {@link readTargetTable} answers it. */
 export interface TargetTable {
   /** The party holding the table now, or null. */
   holding: string | null;
@@ -841,8 +840,7 @@ export async function takeIntoParty(
  * Sent dishes leave their groups, keeping their ticket and served state, except, under
  * `keepWaiting`, those waiting for the pass in a group where one of this bill's dishes, or an extra
  * of one, waits at a station with the group's HOLD paper ({@link waitingDishesOnHoldPaper}), which
- * stay and are returned in `waitingLineIds` for {@link copyWaitingGroups}. `firers` maps each dish
- * that was in a fired group, by line id, to the person or kitchen display that fired it.
+ * stay and are returned in `waitingLineIds` for {@link copyWaitingGroups}.
  */
 export async function leaveParty(
   tx: Transaction,
@@ -850,7 +848,7 @@ export async function leaveParty(
   held: "refuse" | "keep",
   { keepWaiting = false }: { keepWaiting?: boolean } = {},
 ): Promise<{
-  firers: ReadonlyMap<string, Firer>;
+  firers: ReadonlyMap<string, MovedFirer>;
   heldLineIds: string[];
   waitingLineIds: string[];
 }> {
@@ -859,6 +857,7 @@ export async function leaveParty(
       id: workingOrderLines.id,
       groupId: workingOrderLines.groupId,
       groupState: orderGroups.state,
+      submittedByCustomer: orderGroups.submittedByCustomer,
       firedBy: orderGroups.firedBy,
       firedByDeviceId: orderGroups.firedByDeviceId,
     })
@@ -893,10 +892,14 @@ export async function leaveParty(
       .filter((line) => line.groupId !== null && !staysHeld(line) && !waiting.has(line.id))
       .map((line) => line.id),
   );
-  const firers = new Map<string, Firer>();
+  const firers = new Map<string, MovedFirer>();
   for (const line of lines) {
-    if (line.firedBy !== null) firers.set(line.id, { personId: line.firedBy });
-    else if (line.firedByDeviceId !== null) firers.set(line.id, { deviceId: line.firedByDeviceId });
+    const submittedByCustomer = line.submittedByCustomer === true;
+    if (line.firedBy !== null) firers.set(line.id, { personId: line.firedBy, submittedByCustomer });
+    else if (line.firedByDeviceId !== null)
+      firers.set(line.id, { deviceId: line.firedByDeviceId, submittedByCustomer });
+    else if (line.groupState === "fired" && submittedByCustomer)
+      firers.set(line.id, { personId: null, submittedByCustomer });
   }
   return {
     firers,

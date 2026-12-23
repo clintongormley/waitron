@@ -81,6 +81,7 @@ export type AllergyMoveTarget =
   | {
       counter: (fields: {
         allergyAnswer: PartyAllergySnapshot["answer"];
+        allergyAnsweredByCustomer: boolean;
         allergyAnsweredBy: string | null;
         allergyAnsweredAt: string | null;
       }) => Promise<void>;

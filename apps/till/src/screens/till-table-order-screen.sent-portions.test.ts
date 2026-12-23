@@ -199,6 +199,17 @@ it("A803 portion grouping: the sheet of a grouped row shows the group's count an
   expect(sheet.subtitle).toContain("€10.50 each");
 });
 
+it.each([1, 2])("names both senders when steak %i of a folded pair is online", async (guest) => {
+  const rows = [2, 1].map((n) => ({
+    ...steakRow(`s-${n}`, n, "held"),
+    ...(n === guest ? { online: true as const } : { takenBy: "David" }),
+  }));
+  const el = await openGrouped("held", {
+    currentOrders: current({ groups: [currentGroup("g3", 3, "held", rows)], ungrouped: [] }),
+  });
+  expect(facts(el).subtitle).toContain("Taken by David · Online");
+});
+
 it("shows each dish’s extras and the shared options and note on a folded sent row", async () => {
   const steak = { ...steakRow("s-1", 1, "held"), note: "No salt" };
   const [dish, lime] = steakLines("s-1", 1, "held");

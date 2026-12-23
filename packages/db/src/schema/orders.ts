@@ -126,6 +126,7 @@ export const workingOrders = table(
     partyId: id("party_id"),
     mergedIntoBillId: id("merged_into_bill_id"),
     allergyAnswer: enumType(["none", "allergies"])("allergy_answer"),
+    allergyAnsweredByCustomer: flag("allergy_answered_by_customer").notNull().default(false),
     allergyAnsweredBy: id("allergy_answered_by"),
     allergyAnsweredAt: tsString("allergy_answered_at"),
     billNumber: count("bill_number"),
@@ -221,7 +222,9 @@ export const workingOrders = table(
     check("working_orders_allergy_answer_ck", enumCheck(t.allergyAnswer)),
     check(
       "working_orders_allergy_answered_ck",
-      sql`(${t.allergyAnswer} is null and ${t.allergyAnsweredBy} is null and ${t.allergyAnsweredAt} is null) or (${t.allergyAnswer} is not null and ${t.allergyAnsweredBy} is not null and ${t.allergyAnsweredAt} is not null)`,
+      sql`(${t.allergyAnswer} is null and ${t.allergyAnsweredBy} is null and ${t.allergyAnsweredAt} is null and ${t.allergyAnsweredByCustomer} = 0)
+          or (${t.allergyAnswer} is not null and ${t.allergyAnsweredAt} is not null
+              and ${t.allergyAnsweredByCustomer} = (${t.allergyAnsweredBy} is null))`,
     ),
     check("working_orders_status_ck", enumCheck(t.status)),
     check("working_orders_dining_ck", enumCheck(t.dining)),
@@ -363,6 +366,7 @@ export const workingOrderLines = table(
     groupId: id("group_id"),
     // Whose sale the line counts as.
     creditedTo: id("credited_to"),
+    phoneId: id("phone_id"),
     // Stamped by the first comp or discount on every line of the till row it acts on, taken or not:
     // the line's price then, or, on a dish it took out of its set menu, its a la carte price; null
     // on a line none has stamped. Filing reads `unit_price_gross`, never this.

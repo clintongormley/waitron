@@ -612,6 +612,7 @@ BEGIN
       AND new.classification IS old.classification
       AND new.group_id IS old.group_id
       AND new.credited_to IS old.credited_to
+      AND new.phone_id IS old.phone_id
       AND new.cohort_id IS old.cohort_id
       AND new.cohort_ordinal IS old.cohort_ordinal
       AND new.whole_portion IS old.whole_portion
@@ -683,6 +684,7 @@ BEGIN
       AND new.extra_list_id IS old.extra_list_id
       AND new.classification IS old.classification
       AND new.credited_to IS old.credited_to
+      AND new.phone_id IS old.phone_id
       AND new.cohort_id IS old.cohort_id
       AND new.cohort_ordinal IS old.cohort_ordinal
       AND new.whole_portion IS old.whole_portion
@@ -775,6 +777,7 @@ BEGIN
       AND new.classification IS old.classification
       AND new.group_id IS old.group_id
       AND new.credited_to IS old.credited_to
+      AND new.phone_id IS old.phone_id
       AND new.cohort_id IS old.cohort_id
       AND new.cohort_ordinal IS old.cohort_ordinal
       AND new.whole_portion IS old.whole_portion
@@ -987,6 +990,7 @@ BEGIN
         AND NOT (old.status = 'settled' AND new.status = 'settled' AND new.party_id IS NOT old.party_id)
         AND (new.allergy_answer IS NOT old.allergy_answer
           OR new.allergy_answered_at IS NOT old.allergy_answered_at
+          OR new.allergy_answered_by_customer IS NOT old.allergy_answered_by_customer
           OR new.allergy_answered_by IS NOT old.allergy_answered_by))
     OR NOT (
     (old.status = 'open' AND new.kitchen_ticketed IS old.kitchen_ticketed)

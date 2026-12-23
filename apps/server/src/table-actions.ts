@@ -57,7 +57,7 @@ import {
   moveGroupsToParty,
 } from "./order-group-transfer.js";
 import { printHoldTickets } from "./order-group-hold-paper.js";
-import { type Firer } from "./order-group-records.js";
+import { type MovedFirer } from "./order-group-records.js";
 import {
   checkAndBumpParty,
   ensureFamilyBill,
@@ -425,7 +425,7 @@ export async function splitTable(
     const { transfers } = await resolveMoveLines(tx, billId, lineIds);
     looseMoves.push({ billId, transfers, empties: await takesEveryDish(tx, billId, transfers) });
   }
-  const leaving: { billId: string; firers: ReadonlyMap<string, Firer> }[] = [];
+  const leaving: { billId: string; firers: ReadonlyMap<string, MovedFirer> }[] = [];
   const heldLineIds: string[] = [];
   const waitingLineIds: string[] = [];
   for (const billId of await inNumberOrder(tx, wholeBillIds)) {

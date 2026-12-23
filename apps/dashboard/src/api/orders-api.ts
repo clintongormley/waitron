@@ -109,7 +109,9 @@ export interface OrderDetailDto {
     unitName?: Record<string, string>;
     total: string;
     listUnitPrice: string | null;
+    online?: true;
     creditedTo: string | null;
+    creditedToName?: string | null;
     sent: boolean;
     sentNutrition: { allergens: AllergenDeclaration; dietaryDeclarations: string[] } | null;
   }[];

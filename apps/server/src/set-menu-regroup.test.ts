@@ -25,6 +25,7 @@ import {
   createServiceZone,
   setDepartmentSalePolicyField,
 } from "@waitron/venue-service";
+import { readOrderDetail } from "./orders-detail.js";
 import { applyAdjustment } from "./adjustments-apply.js";
 import { readBillEditState } from "./bill-editing.js";
 import { readBillsSetMenus } from "./set-menu-bill.js";
@@ -503,6 +504,19 @@ it.each([
     await regroup(bill.tabId);
     const [daily] = menuRows(await shape(bill.tabId));
     expect(daily!.creditedTo).toBe(expected);
+
+    const soup = (await shape(bill.tabId)).find((row) => row.what === "Soup")!;
+    await venue.db
+      .update(workingOrderLines)
+      .set({ creditedTo: null, phoneId: randomUUID() })
+      .where(eq(workingOrderLines.id, soup.id));
+    await regroup(bill.tabId);
+    const detail = await inTx(venue, (tx) => readOrderDetail(tx, bill.tabId, "all", false));
+    const menu = detail.lines.find((row) => row.name === "Daily menu")!;
+    expect(menu.online).toBe(order[0] === "Soup" ? true : undefined);
+    expect(
+      (await rows(bill.tabId)).find((row) => row.setMenuRole === "set_menu")!.phoneId,
+    ).toBeNull();
   },
 );
 

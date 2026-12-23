@@ -409,6 +409,7 @@ export async function applyLineEdits(
           lineNo: ++nextLineNo,
           groupId: parent.groupId,
           creditedTo: parent.creditedTo,
+          phoneId: parent.phoneId,
         });
         insertedContexts.push(group.contexts[index]!);
       }

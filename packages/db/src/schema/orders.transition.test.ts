@@ -1108,7 +1108,14 @@ describe("working_orders state machine (enforce_transition)", () => {
     for (const column of columns.filter(
       (c) => !["party_id", "bill_number", "bill_name", "editor_id", "editor_version"].includes(c),
     )) {
-      if (["allergy_answer", "allergy_answered_by", "allergy_answered_at"].includes(column)) {
+      if (
+        [
+          "allergy_answer",
+          "allergy_answered_by_customer",
+          "allergy_answered_by",
+          "allergy_answered_at",
+        ].includes(column)
+      ) {
         const move = text.indexOf(
           "AND NOT (old.status = 'settled' AND new.status = 'settled' AND new.party_id IS NOT old.party_id)",
         );

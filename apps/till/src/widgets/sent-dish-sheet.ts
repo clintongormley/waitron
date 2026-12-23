@@ -46,11 +46,22 @@ function groupTime(group: CurrentOrderGroup, key: StringKey): string {
   return t(key).replace("{time}", () => clockTime(Date.parse(group.sentAt)));
 }
 
-export function sentByText(group: CurrentOrderGroup): string {
+type Taker = Pick<CurrentOrderRow, "takenBy" | "online">;
+
+function takenByText(portions: readonly Taker[]): string {
+  const names = new Set(portions.map((row) => row.takenBy).filter(Boolean));
+  const labels = Array.from(names, (name) => named(name ?? "", t("table.taken_by"), ""));
+  if (portions.some((row) => row.online)) labels.push(t("table.online"));
+  return labels.join(" · ");
+}
+
+export function sentByText(group: CurrentOrderGroup, portions: readonly Taker[]): string {
   const [withName, unnamed] =
     group.state === "held"
       ? (["table.group_held_since", "table.group_held_since_unnamed"] as const)
       : (["table.group_sent", "table.group_sent_unnamed"] as const);
+  if (portions.some((row) => row.online))
+    return [groupTime(group, unnamed), takenByText(portions)].join(" · ");
   return named(group.sentBy ?? "", groupTime(group, withName), groupTime(group, unnamed));
 }
 
@@ -103,12 +114,20 @@ export type SheetExtra = Parameters<typeof sentExtraText>[0];
 /** What a dish sheet's facts read of its dish: a sent row, or a dish not yet sent. */
 export type SheetDish<E extends SheetExtra> = Pick<
   CurrentOrderRow,
-  "name" | "note" | "nutrition" | "sentAt" | "countsWholePortions" | "unitName"
+  | "name"
+  | "note"
+  | "nutrition"
+  | "takenBy"
+  | "online"
+  | "sentAt"
+  | "countsWholePortions"
+  | "unitName"
 > & { extras: readonly E[] };
 
 /** A dish sheet's top. With no `group` and no `station`, it has no caption. */
 export interface DishFactsView<E extends SheetExtra> {
   row: SheetDish<E>;
+  portions?: readonly Taker[];
   /** The bill line of the dish, for its options. */
   line: TabLine | undefined;
   /** The bill line of one of its extras, for its options, note and allergens. */
@@ -124,6 +143,7 @@ export interface DishFactsView<E extends SheetExtra> {
 
 export interface SentDishSheetView {
   row: CurrentOrderRow;
+  portions?: readonly Taker[];
   /** The bill line of the row's dish, for its options. */
   line: TabLine | undefined;
   /** The bill line of one of the row's extras, for its options, note and allergens. */
@@ -179,7 +199,9 @@ export function dishFacts<E extends SheetExtra>(
   const state = view.state ?? nothing;
   const caption =
     header === undefined
-      ? [view.group && sentByText(view.group), view.station].filter(Boolean).join(" ·\u00a0")
+      ? [view.group && sentByText(view.group, view.portions ?? [row]), view.station]
+          .filter(Boolean)
+          .join(" ·\u00a0")
       : "";
   const picks: (string | TemplateResult)[] = [
     ...(line === undefined ? [] : optionAnswers(line.optionSnapshots, { reads: "staff" })),
@@ -376,7 +398,7 @@ export function sentDishSheet(view: SentDishSheetView): TemplateResult {
     typeof view.state === "string"
       ? view.state
       : view.group && groupTime(view.group, "table.group_sent_unnamed"),
-    named(view.row.takenBy ?? "", t("table.taken_by"), ""),
+    takenByText(view.portions ?? [view.row]),
     view.served,
   ]
     .filter(Boolean)

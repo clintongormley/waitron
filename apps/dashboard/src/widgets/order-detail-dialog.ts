@@ -60,6 +60,13 @@ import { quantity } from "../quantity.js";
 
 const money = (value: string) => formatMoney(value, currentLocale());
 const date = (value: string) => formatRecentMinute(value, currentLocale());
+const senderLabel = (line: OrderDetailDto["lines"][number]) => {
+  if (line.online) return html` · ${t("customer_menu.online")}`;
+  if (line.creditedTo === null) return nothing;
+  const name = line.creditedToName ?? t("orders.staff_unknown");
+  return html` · ${fill("orders.detail.served_by", { name })}`;
+};
+
 const itemLabel = (line: OrderDetailDto["lines"][number]) => {
   const name = staffPresentationName(line);
   const amount = quantity(line.quantity);
@@ -558,7 +565,7 @@ export class OrderDetailDialog extends LitElement {
                 <section>
                   <h3>${t("orders.detail.lines")}</h3>
                   <ul>
-                    ${detail.lines.map((line) => html`<li>${itemLabel(line)} — ${money(line.total)}${differsFromListPrice(line) ? html` (${fill("orders.detail.was", { price: money(line.listUnitPrice!) })})` : nothing}${line.creditedTo === null ? nothing : html` · ${fill("orders.detail.served_by", { name: line.creditedTo })}`}${line.sent ? this.#nutrition(line.sentNutrition) : nothing}</li>`)}
+                    ${detail.lines.map((line) => html`<li>${itemLabel(line)} — ${money(line.total)}${differsFromListPrice(line) ? html` (${fill("orders.detail.was", { price: money(line.listUnitPrice!) })})` : nothing}${senderLabel(line)}${line.sent ? this.#nutrition(line.sentNutrition) : nothing}</li>`)}
                     ${detail.discounts.map((discount) => html`<li data-pending-discount>${fill("orders.detail.pending_discount", { name: discount.reasonName, amount: money(negateDecimal(decimal(discount.takes))) })}</li>`)}
                   </ul>
                 </section>

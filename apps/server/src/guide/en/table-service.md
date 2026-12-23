@@ -897,6 +897,7 @@ allergen on a dish sent and not yet served, ticked for a guest with that allergy
 publish prints none.
 
 To see who took the order, tap a sent dish and look for **Taken by** under its name.
+If the guest ordered it on their phone, you’ll see **Online** instead.
 
 To check a sent dish's allergens and diet labels, tap the dish and then the row of icons in its
 sheet. A dish on hold shows what is published now until you release it.

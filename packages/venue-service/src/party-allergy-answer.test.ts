@@ -32,6 +32,25 @@ const guest = { who: "Window seat", allergens: { milk: {} }, note: "Severe" };
 const history = () =>
   suite.db.select().from(activityLog).where(eq(activityLog.kind, "party.allergy_answered"));
 
+it("marks a customer answer and counts the whole party without recording guest details", async () => {
+  const id = await party();
+  const answer = "allergies";
+  await tx((t) => writePartyAllergy(t, id, { answer, guests: [guest] }, person));
+  await tx((t) =>
+    writePartyAllergy(
+      t,
+      id,
+      { answer, guests: [{ ...guest, who: "Door" }] },
+      {
+        source: "customer",
+        deviceId: null,
+      },
+    ),
+  );
+  const entries = (await history()).filter((row) => row.personId === null);
+  expect(entries.map((row) => row.data)).toEqual([{ answer, guestCount: 2, customer: true }]);
+});
+
 it.each(["none", "allergies"] as const)(
   "records the %s answer on the party and in history with only a count",
   async (answer) => {

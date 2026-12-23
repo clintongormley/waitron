@@ -90,6 +90,21 @@ describe("parties, party_tables and service_commands", () => {
     });
   });
 
+  it("accepts a customer answer alone and refuses a simultaneous staff claim", async () => {
+    const id = await party();
+    await inTx(async (tx) =>
+      tx.execute(
+        sql`update parties set allergy_answer = 'none', allergy_answered_by_customer = 1, allergy_answered_at = '2026-11-13T12:00:00.000Z' where id = ${id}`,
+      ),
+    );
+    const error = await captureError(() =>
+      inTx(async (tx) =>
+        tx.execute(sql`update parties set allergy_answered_by = ${OPERATOR} where id = ${id}`),
+      ),
+    );
+    expect(checkFailed(error, "parties_allergy_answered_ck")).toBe(true);
+  });
+
   it.each([
     [
       "unknown answer",

@@ -1,3 +1,5 @@
+import { preparePersonalData } from "@waitron/module";
+import { serviceActionsPersonalData } from "./personal-data-service-actions.js";
 import {
   diningTables,
   parties,
@@ -272,6 +274,66 @@ describe("permanent group numbers on kitchen work", () => {
   });
 });
 describe("a line leaving its party", () => {
+  it.each([null, ALEX])("moves a guest order fired by %s", async (firedBy) => {
+    const v = await setupVenue();
+    const from = await seated(v);
+    const into = await seated(v);
+    await submit(v, from.partyId, [
+      { release: "fire", lines: [line(v, "steak")] },
+      { release: "hold", lines: [line(v, "steak")] },
+    ]);
+    await db
+      .update(orderGroups)
+      .set({ submittedByCustomer: true, submittedBy: null, firedBy: firedBy ? undefined : null })
+      .where(eq(orderGroups.partyId, from.partyId));
+    await inTx(async (tx) =>
+      moveBill(
+        tx,
+        v.cfg,
+        from.tabId,
+        { tableId: into.tableId },
+        {
+          ...(await billCommand(from.partyId)),
+          operatorId: MIA,
+          partyId: from.partyId,
+          otherPartyId: into.partyId,
+          expectedOtherPartyRevision: await revisionOf(into.partyId),
+        },
+      ),
+    );
+
+    const groups = await db.select().from(orderGroups).where(eq(orderGroups.partyId, into.partyId));
+    const fired = groups.find((g) => g.state === "fired")!;
+    const build = await db.withWriteLock(() =>
+      preparePersonalData(db, serviceActionsPersonalData(db), {
+        personId: MIA,
+        language: "en",
+        at: new Date(),
+        timeZone: "UTC",
+      }),
+    );
+    const [file] = await build();
+    expect(file!.name).toBe("service-actions.json");
+    expect(JSON.parse(file!.content as string)).toMatchObject({
+      orderEvents: expect.arrayContaining([
+        expect.objectContaining({
+          kind: "group.lines_moved",
+          groupId: fired.id,
+          yourPart: ["actor"],
+        }),
+      ]),
+      groups: [],
+    });
+    const guest = {
+      submittedByCustomer: true,
+      submittedBy: null,
+      firedBy: null,
+      firedByDeviceId: null,
+    };
+    expect(fired).toMatchObject({ ...guest, firedBy });
+    expect(groups.find((g) => g.state === "held")).toMatchObject(guest);
+  });
+
   it("clears the group of a dish's extras lines too when its bill leaves the party", async () => {
     const v = await setupVenue();
     const s = await seated(v);

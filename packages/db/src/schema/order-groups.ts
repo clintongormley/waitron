@@ -4,6 +4,7 @@ import {
   count,
   enumCheck,
   enumType,
+  flag,
   id,
   label,
   newId,
@@ -41,7 +42,8 @@ export const orderGroups = table(
     firedAt: tsString("fired_at"),
     firedBy: id("fired_by"),
     firedByDeviceId: id("fired_by_device_id"),
-    submittedBy: id("submitted_by").notNull(),
+    submittedBy: id("submitted_by"),
+    submittedByCustomer: flag("submitted_by_customer").notNull().default(false),
     remindAt: tsString("remind_at"),
     // When this group's advance HOLD ticket was queued for a printer; null if none was. A held copy
     // made for a moved bill carries its source group's time.
@@ -78,6 +80,7 @@ export const orderGroups = table(
     }).onDelete("restrict"),
     index("order_groups_party_idx").on(t.partyId),
     index("order_groups_number_party_idx").on(t.numberPartyId),
+    check("order_groups_submitter_ck", sql`${t.submittedByCustomer} = (${t.submittedBy} is null)`),
     check("order_groups_state_ck", enumCheck(t.state)),
     check("order_groups_fired_at_ck", sql`(${t.state} = 'fired') = (${t.firedAt} is not null)`),
     check("order_groups_firer_ck", sql`${t.firedBy} is null or ${t.firedByDeviceId} is null`),

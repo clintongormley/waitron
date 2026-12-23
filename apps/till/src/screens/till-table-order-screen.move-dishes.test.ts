@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { page, userEvent } from "vitest/browser";
 import {
   cleanupWidgets,
@@ -225,6 +226,8 @@ describe("moving new dishes", () => {
     const move = () => el.shadowRoot!.querySelector<HTMLButtonElement>("[data-draft-open-move]");
     expect(move()).not.toBeNull();
     const subtitle = el.shadowRoot!.querySelector("wt-dish-facts")!.subtitle;
+    const sheet = basket.shadowRoot!.querySelector('[data-draft-dish-sheet="0"]')!;
+    await slidIn(actionSheetPart(sheet.shadowRoot!));
     await userEvent.click(move()!);
     await el.updateComplete;
     return { el, draftStore, move, subtitle };
