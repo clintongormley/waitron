@@ -91,23 +91,10 @@ export class ZoneOfferIndex {
   ): boolean {
     const previous = this.#mainByMenu;
     const versions = this.versions;
-    this.#mainByMenu = new Map(
-      zoneOffers.menus.map((menu) => [menu.id, pricingMenu(zoneOffers.menus, menu)]),
-    );
-    this.selectable = new Set(
-      zoneOffers.menus.filter((menu) => menu.orderable).map((menu) => menu.id),
-    );
-    this.ended = new Map(
-      zoneOffers.menus.flatMap((menu) =>
-        menu.endedPeriodName === null ? [] : [[menu.id, menu.endedPeriodName] as const],
-      ),
-    );
+    this.selectMenus(zoneOffers.menus);
     this.#loaded = zoneOffers.offers;
     this.#loadedSetMenus = zoneOffers.setMenus ?? [];
     this.setMenus = this.#loadedSetMenus;
-    this.#sellingVersions = new Set(
-      zoneOffers.menus.filter((menu) => menu.orderable).map((menu) => menu.versionId),
-    );
     this.#unavailableKey = null;
     this.#setLive(zoneOffers.offers);
     this.versions = new Map(zoneOffers.menus.map((menu) => [menu.id, menu.versionId]));
@@ -124,6 +111,19 @@ export class ZoneOfferIndex {
   }
 
   /** Whether the set differs from the one last applied; only then is it applied. */
+  selectMenus(menus: TillZoneMenu[]) {
+    this.#mainByMenu = new Map(menus.map((menu) => [menu.id, pricingMenu(menus, menu)]));
+    this.selectable = new Set(menus.filter((menu) => menu.orderable).map((menu) => menu.id));
+    this.ended = new Map(
+      menus.flatMap((menu) =>
+        menu.endedPeriodName === null ? [] : [[menu.id, menu.endedPeriodName] as const],
+      ),
+    );
+    this.#sellingVersions = new Set(
+      menus.filter((menu) => menu.orderable).map((menu) => menu.versionId),
+    );
+  }
+
   setUnavailable(unavailable: MenuUnavailable): boolean {
     const key = JSON.stringify([
       [...unavailable.products].sort(),

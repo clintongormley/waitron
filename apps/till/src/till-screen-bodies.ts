@@ -108,6 +108,7 @@ export class TillScreenBodies {
         .api=${this.options.app.api}
         .store=${this.options.placement.store}
         .products=${this.options.placement.products()}
+        .continueOrder=${this.options.bill.capabilities.includes("take-orders") ? this.options.placement.menuOffers.closedCounter.start : undefined}
         .menus=${this.options.menus()}
         .menuEditor=${this.options.menuEditor()}
         .departmentName=${this.options.counterDepartmentName()}

@@ -146,6 +146,7 @@ export class TillCounterScreen extends LitElement {
   @state() private customItemRefusal = "";
   @property({ type: Boolean }) orderInFlight = false;
   @property({ attribute: false }) products: TillProduct[] = [];
+  @property({ attribute: false }) continueOrder?: () => void;
   @property({ attribute: false }) menus: TillZoneMenu[] = [];
   @property({ attribute: false }) service: MenuState["service"] | null = {
     open: true,
@@ -545,7 +546,6 @@ export class TillCounterScreen extends LitElement {
   #emit(name: string, detail: object): void {
     this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
   }
-
   openOrderMenu(): void {
     if (!this.#editsDraft || this.busy || this.orderInFlight || this.wide) return;
     if (!this.menuOpen) this.#refusals.clearForMenu();
@@ -744,9 +744,16 @@ export class TillCounterScreen extends LitElement {
       this.store.lineCount !== 0 &&
       (round ? !sent || totals === nothing : totals === nothing && !(payOffered && hasPayWindow));
     const menusOn = this.#menusOn();
+    const proceed =
+      this.#editsDraft && this.continueOrder
+        ? () => {
+            this.continueOrder?.();
+            this.openOrderMenu();
+          }
+        : undefined;
     const reason = menusOn
       ? nothing
-      : menuReason(this.service, this.departmentName, this.zoneName, this.menuEditor);
+      : menuReason(this.service, this.departmentName, this.zoneName, this.menuEditor, proceed);
     const lastOrdersEnded = this.service?.open === true && !menusOn;
     const headScrolls = this.wide && this.#band.headScrolls;
     const totalCell = html`<div

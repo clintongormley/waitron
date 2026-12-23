@@ -1,3 +1,4 @@
+import { ClosedCounterOrder } from "./closed-order.js";
 import type { TillApi } from "../api/client.js";
 import type { PartyBill, TableParty } from "../api/floor-api.js";
 import type {
@@ -100,8 +101,10 @@ interface TillMenuOffersHost {
 }
 
 export class TillMenuOffers {
-  constructor(private readonly host: TillMenuOffersHost) {}
-
+  constructor(private readonly host: TillMenuOffersHost) {
+    this.closedCounter = new ClosedCounterOrder(host, this.#counterShown, this.counterOffers);
+  }
+  readonly closedCounter: ClosedCounterOrder;
   /** Live offers drive refusal and refresh checks; a boundary's grid waits for an empty order. */
   readonly counterOffers = new ZoneOfferIndex();
   readonly #counterCopiesRead = new CounterCopiesRead();
@@ -154,7 +157,6 @@ export class TillMenuOffers {
   #draftRereading = false;
   #zoneMenuMemory?: ZoneMenuMemory;
   #counterDefaultMenuId: string | null = null;
-
   get counterDefaultMenuId(): string | null {
     return this.#counterDefaultMenuId;
   }
@@ -166,7 +168,7 @@ export class TillMenuOffers {
   #counterMenuPending = false;
 
   get counterMenuPending(): boolean {
-    return this.#counterMenuPending;
+    return this.#counterMenuPending || this.closedCounter.expired;
   }
   #pendingCounterMenus?: TillZoneMenu[];
   #counterOffersDue = false;
@@ -222,6 +224,10 @@ export class TillMenuOffers {
       this.#counterOffersDue = true;
       return;
     }
+    zoneOffers = {
+      ...zoneOffers,
+      menus: this.closedCounter.load(zoneOffers.menus, loaded ? zoneOffers.service : null),
+    };
     const { menus, service } = zoneOffers;
     const changeMenu =
       collectionZoneId !== undefined &&
@@ -557,7 +563,7 @@ export class TillMenuOffers {
       this.#polledOccurrences.set(zoneId, state.service.periodOccurrenceKey);
       const busy = this.#counterMenuBusy();
       const counterMoved =
-        menusMoved(this.#counterShown.menus, state.menus) ||
+        menusMoved(this.closedCounter.original ?? this.#counterShown.menus, state.menus) ||
         state.liveFields !== this.counterOffers.liveFields;
       if ((counterMoved || serviceMoved) && busy) {
         this.#counterOffersDue = true;
@@ -666,6 +672,7 @@ export class TillMenuOffers {
   }
 
   followDefault(): void {
+    if (this.closedCounter.expired) this.closedCounter.clear();
     if (this.host.store().lines.length === 0 && !this.#counterMenuBusy()) {
       if (this.#basketRefreshing !== undefined) return;
       if (this.#counterOffersDue) {
@@ -966,6 +973,7 @@ export class TillMenuOffers {
   }
 
   resetPolledMenus(): void {
+    this.closedCounter.clear();
     this.#polledDefaults.clear();
     this.#polledOccurrences.clear();
     this.#counterMenuPending = false;

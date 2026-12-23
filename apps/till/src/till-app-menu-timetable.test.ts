@@ -870,6 +870,7 @@ describe("period service at the counter", () => {
       ...BAR_OFFERS,
       service: {
         open: false,
+        closedOrder: { occurrenceKey: "dinner", mainMenuId: "lunch", menuIds: ["lunch"] },
         nextPeriod: { name: "Dinner", startsAt: "20:00", endsAt: "23:00" },
         zoneOpen: true,
         periodName: null,
@@ -885,6 +886,7 @@ describe("period service at the counter", () => {
     expect(
       counter(el).shadowRoot!.querySelector("[data-draft-pane] .empty-read-message")?.textContent,
     ).toBe("Restaurant: closed, opens at 20:00.");
+    expect(counter(el).shadowRoot!.querySelector(".menu-reason wt-button")).toBeNull();
     add(el, BREAKFAST);
     await flush(el);
     const screen = counter(el);
@@ -935,6 +937,47 @@ describe("period service at the counter", () => {
     expect(counter(el).store.lines.map((line) => [line.product.productId, line.quantity])).toEqual([
       ["Toast", "1"],
     ]);
+  });
+
+  it("opens only the chosen service on a phone until this Counter basket is cleared", async () => {
+    await resizeTestWindow(390);
+    const closed = {
+      ...BAR_OFFERS,
+      service: {
+        ...BAR_OFFERS.service,
+        open: false,
+        periodOccurrenceKey: null,
+        closedOrder: { occurrenceKey: "today", mainMenuId: "breakfast", menuIds: ["breakfast"] },
+      },
+      defaultMenuId: null,
+      menus: BAR_OFFERS.menus.map((menu) => ({ ...menu, orderable: false, isDefault: false })),
+    };
+    const { el } = await mountApp({
+      getTill: async () => ({ ...till, capabilities: [...till.capabilities, "take-orders"] }),
+      listDefaultZoneOffers: vi.fn(async () => closed),
+    });
+    await signIn(el);
+    const screen = counter(el);
+    const root = screen.shadowRoot!;
+    const action = root.querySelector<HTMLElement>("[data-draft-pane] .menu-reason wt-button");
+    expect(action?.textContent?.trim()).toBe("Continue anyway");
+    action!.click();
+    await flush(el);
+    expect(
+      root.querySelector<HTMLElement>("[data-menu-sheet] till-menu-browser")?.checkVisibility(),
+    ).toBe(true);
+    expect(screen.service?.open).toBe(false);
+    expect(screen.menus.filter((m) => m.orderable).map((m) => m.id)).toEqual(["breakfast"]);
+    expect(closed.menus.every((m) => !m.orderable)).toBe(true);
+    add(el, LUNCH);
+    add(el, BREAKFAST);
+    await flush(el);
+    expect(screen.store.lines.map((line) => line.product.productId)).toEqual(["Toast"]);
+    screen.store.clear();
+    await flush(el);
+    expect(screen.menus.some((m) => m.orderable)).toBe(false);
+    add(el, BREAKFAST);
+    expect(screen.store.lines).toHaveLength(0);
   });
 
   it("refreshes closed-order choices even when the published versions stay the same", async () => {
