@@ -1995,9 +1995,10 @@ declare module "@waitron/shared" {
      * running but not synchronised (`unsynchronised`), or the box's clock service did not answer in
      * production (`unreachable`). Built as data by the clock-sync alert source, never thrown. */
     "clock.sync_off": { reason: "off" | "stopped" | "unsynchronised" | "unreachable" };
-    /** Built as data by the customer-menu alert source, never thrown, like the next one. */
+    /** Built as data by the customer-menu alert source, never thrown, like the next two. */
     "customer_menu.unreachable": Record<string, never>;
     "customer_menu.cloud_ended": Record<string, never>;
+    "customer_menu.box_replaced": Record<string, never>;
     /** The box did not set or confirm its clock from an administrator's device or a till, and
      * asked its host to set nothing: the request came from the box itself, no stop holds or the
      * start is not waiting (`not_stopped`), the host service did not answer, the time service says

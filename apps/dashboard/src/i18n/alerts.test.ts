@@ -2371,5 +2371,6 @@ it.each([
     setLocale(locale);
     expect(alertMessage("customer_menu.unreachable", {}, locale)).toBe(down);
     expect(alertMessage("customer_menu.cloud_ended", {}, locale)).toBe(t("cloud.ended"));
+    expect(alertMessage("customer_menu.box_replaced", {}, locale)).toBe(t("cloud.replaced"));
   },
 );

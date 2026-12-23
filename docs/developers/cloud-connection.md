@@ -91,6 +91,13 @@ A Prepare box that can sign in makes the new key and waits for **Sign in to Wait
 of pairing by code. Remote access stays off if it was off; on a production box it starts off either
 way.
 
+When another box has connected in a production box's place, Cloud answers the replaced box's
+`renew`, `configuration`, `report` and `revoke` requests with `403 revoked` and `wentLive: true`.
+The box saves that as `replaced`, and **Cloud services** and the bell say it. **Connect again** then
+opens a window first; only its red button sends the request, which the Cloud owner still has to
+approve. Cloud's other requests answer a plain `revoked`. After one of those, a production box only
+drops its lease, so its next `renew` learns whether its access ended and whether it was replaced.
+
 If the tunnel program does not answer within eight seconds, pairing goes ahead. The request for a
 fresh tunnel key stays in the control directory. Once the tunnel program has made the key, the box
 is connected and remote access is on, the minute's refresh offers it.

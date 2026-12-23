@@ -31,9 +31,21 @@ export function cloudRequestAction(
   if (requestExpired(s, unavailable))
     return button("restart", t("cloud.restart"), () => api.startCloudConnection(true));
   if (!s.refusal) return nothing;
+  return connectAgainAsking(t("cloud.connect_new_venue"), t("cloud.codes_lost"), busy, () => {
+    void run(() => api.reconnectCloudConnection(s.requestId));
+  });
+}
+
+/** Connect again, which sends nothing before its red button is pressed. */
+export function connectAgainAsking(
+  heading: string,
+  description: string,
+  busy: boolean,
+  confirmed: () => void,
+) {
   const show = async (event: Event, open: boolean) => {
     const root = (event.currentTarget as HTMLElement).getRootNode() as ShadowRoot;
-    const modal = root.querySelector<HTMLElementTagNameMap["wt-modal"]>("#new-venue")!;
+    const modal = root.querySelector<HTMLElementTagNameMap["wt-modal"]>("#connect-again-window")!;
     modal.open = open;
     await modal.updateComplete;
     // The window would otherwise give its opening focus to its text.
@@ -45,10 +57,10 @@ export function cloudRequestAction(
       >
     </p>
     <wt-modal
-      id="new-venue"
+      id="connect-again-window"
       size="compact"
-      heading=${t("cloud.connect_new_venue")}
-      description=${t("cloud.codes_lost")}
+      heading=${heading}
+      description=${description}
       @wt-close=${(e: Event) => e.stopPropagation()}
     >
       <wt-form-actions slot="footer">
@@ -59,7 +71,7 @@ export function cloudRequestAction(
           variant="danger"
           @click=${(e: Event) => {
             show(e, false);
-            void run(() => api.reconnectCloudConnection(s.requestId));
+            confirmed();
           }}
           >${t("cloud.connect_again")}</wt-button
         >

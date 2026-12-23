@@ -737,6 +737,14 @@ export const ALERT_MESSAGES: Readonly<
     "ca-ES-valencia":
       "S’ha acabat l’accés a Cloud d’este servidor. S’ha aturat ací o a Waitron Cloud.",
   },
+  // The words of `cloud.replaced`, for the same reason.
+  "customer_menu.box_replaced": {
+    en: "Another box has replaced this one in Waitron Cloud.",
+    es: "Otro servidor ha sustituido a este en Waitron Cloud.",
+    "gl-ES": "Outro servidor substituíu este en Waitron Cloud.",
+    "ca-ES": "Un altre servidor ha substituït aquest a Waitron Cloud.",
+    "ca-ES-valencia": "Un altre servidor ha substituït este a Waitron Cloud.",
+  },
   "clock.jump_detected": {
     en: "This device's clock went backwards: it changed by {wallClockDeltaSeconds} seconds. Check its date and time.",
     es: "La hora de este servidor ha retrocedido: ha cambiado {wallClockDeltaSeconds} segundos. Revisa su fecha y hora.",

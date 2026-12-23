@@ -881,7 +881,11 @@ export class CloudServicesScreen extends LitElement {
           observedAt: null,
         }));
     const remoteHelp = t(
-      s.environment === "production" ? "cloud.remote_menu_help" : "cloud.remote_help",
+      s.environment !== "production"
+        ? "cloud.remote_help"
+        : s.remoteAccessEnabled
+          ? "cloud.remote_menu_help"
+          : "cloud.remote_off_menu_help",
     );
     return html`<p role="status">${t(`cloud.access_${installation?.state ?? "pending"}`)}</p>
       <dl>
@@ -1055,6 +1059,7 @@ export class CloudServicesScreen extends LitElement {
         }}
         >${label}</wt-button
       >`;
+    const reconnect = () => this.api.reconnectCloudConnection();
     const error = this.error || s.replacementError;
     const checking = s.configured && (s.state === "awaiting_cloud" || s.state === "awaiting_local");
     return html`<wt-card>
@@ -1154,10 +1159,12 @@ export class CloudServicesScreen extends LitElement {
                         }`
                 : s.state === "complete"
                   ? s.installation?.state === "revoked"
-                    ? cloudEnded(s, s.installation, () =>
-                        button("connect-again", t("cloud.connect_again"), () =>
-                          this.api.reconnectCloudConnection(),
-                        ),
+                    ? cloudEnded(
+                        s,
+                        s.installation,
+                        () => button("connect-again", t("cloud.connect_again"), reconnect),
+                        this.busy,
+                        () => void this.#run(reconnect),
                       )
                     : html`<p role="status">${t("cloud.connected")}</p>
                         ${s.skippedMenus?.map((menu) => html`<p><wt-notice duration="0">${fill("cloud.skipped_menu", { menu })}</wt-notice></p>`)}

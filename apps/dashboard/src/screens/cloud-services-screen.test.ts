@@ -1462,6 +1462,9 @@ it.each([
     const warning = el.shadowRoot!.querySelector("#connection-actions [role=group] p");
     expect(warning?.textContent).toContain(shown);
     expect(warning?.textContent).not.toContain(absent);
+    expect(
+      warning?.textContent?.includes("new backups. Printed QR codes will not open the menu. Local"),
+    ).toBe(environment === "production");
     const [own, other] =
       environment === "production"
         ? (["cloud.stop_help_live", "cloud.stop_help"] as const)
@@ -1599,6 +1602,76 @@ it.each([
     expect(el.shadowRoot!.querySelector("#connect-again") !== null).toBe(!demo);
   },
 );
+const replacedBox = {
+  state: "complete",
+  configured: true,
+  isPrimary: true,
+  environment: "production",
+  code: "",
+  installation: { state: "revoked", replaced: true, services: [] },
+};
+it("says another box has replaced this one, and Connect again asks before it sends anything, in five languages", async () => {
+  onTestFinished(() => setLocale("en"));
+  setLocale("en");
+  const sent: unknown[] = [];
+  const api = new DashboardApi("", async (url, init) => {
+    if (isStatus(url)) return Response.json(replacedBox);
+    sent.push([String(url), JSON.parse(String(init?.body))]);
+    return Response.json(awaitingCloud);
+  });
+  const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", { api });
+  const root = el.shadowRoot!;
+  const again = () => root.querySelector("#connect-again");
+  await expect.poll(again).not.toBeNull();
+  const line = root.querySelector('[role="status"]')!;
+  const modal = root.querySelector<HTMLElementTagNameMap["wt-modal"]>("wt-modal")!;
+  const [cancel, confirm] = modal.querySelectorAll<HTMLElementTagNameMap["wt-button"]>(
+    "wt-form-actions wt-button",
+  );
+  const lines = new Set<string>();
+  for (const locale of ["es-ES", "ca-ES", "ca-ES-valencia", "gl-ES", "en"]) {
+    setLocale(locale);
+    el.requestUpdate();
+    await flush(el);
+    expect(line.textContent?.trim()).toBe(t("cloud.replaced"));
+    expect([modal.heading, modal.description]).toEqual([
+      t("cloud.connect_replaced"),
+      t("cloud.connect_replaced_help"),
+    ]);
+    expect(root.textContent).not.toContain(t("cloud.ended"));
+    expect(root.textContent).not.toContain(t("cloud.ended_help_live"));
+    lines.add([t("cloud.replaced"), modal.heading, modal.description].join());
+  }
+  expect(lines.size).toBe(5);
+  expect([line.textContent?.trim(), modal.heading, modal.description]).toEqual([
+    "Another box has replaced this one in Waitron Cloud.",
+    "Connect this box again?",
+    "If the Cloud owner approves, the other box loses its Cloud access. Remote access will be off on this box.",
+  ]);
+  for (const close of [() => cancel!.click(), () => userEvent.keyboard("{Escape}")]) {
+    await userEvent.click(again()!);
+    await expect.poll(() => root.activeElement).toBe(cancel);
+    expect([modal.open, cancel!.slot, confirm!.variant]).toEqual([true, "cancel", "danger"]);
+    await expectNoA11yViolations(el);
+    await close();
+    await expect.poll(() => root.activeElement).toBe(again());
+    expect(modal.open).toBe(false);
+  }
+  expect(sent).toEqual([]);
+  click(el, "connect-again");
+  await flush(el);
+  confirm!.click();
+  await expect.poll(() => root.querySelector(".code")?.textContent).toBe(awaitingCloud.code);
+  expect(sent).toEqual([["/management-api/cloud/start", { reconnect: true }]]);
+});
+it("says another box has replaced this one, without Connect again, on a box that is not the main one", async () => {
+  setLocale("en");
+  const api = new DashboardApi("", async () => Response.json({ ...replacedBox, isPrimary: false }));
+  const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", { api });
+  await expect.poll(() => el.shadowRoot!.textContent).toContain(t("cloud.replaced"));
+  expect(el.shadowRoot!.querySelector("#connect-again")).toBeNull();
+  expect(el.shadowRoot!.querySelector("wt-modal")).toBeNull();
+});
 it("says Cloud access has ended without offering to connect again on a box that is not the primary", async () => {
   setLocale("en");
   const api = new DashboardApi("", async () =>

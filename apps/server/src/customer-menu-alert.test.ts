@@ -18,6 +18,7 @@ let box: Pick<ServerConfig, "environment"> & {
   main: boolean;
   answer: string;
   ended: boolean;
+  replaced?: true;
   failing: boolean;
 };
 
@@ -42,7 +43,10 @@ function alertOf(connected = true) {
   const customerMenuStatus = vi.fn(() => read({ status: box.answer }));
   const connection = {
     customerMenuStatus,
-    status: () => read({ installation: { state: box.ended ? "revoked" : "active" } }),
+    status: () =>
+      read({
+        installation: { state: box.ended ? "revoked" : "active", replaced: box.replaced },
+      }),
   };
   let steady = 0;
   const alert = createCustomerMenuAlert(
@@ -168,6 +172,15 @@ describe("the alert that customers may be unable to open the online menu", () =>
     const { at } = alertOf();
     await at(0);
     expect(await at(FIVE_MINUTES)).toEqual(["customer_menu.cloud_ended"]);
+  });
+
+  it("says another box took this one's place when Cloud says so", async () => {
+    box.ended = box.replaced = true;
+    const { at, readAt } = alertOf();
+    await at(0);
+    expect(await readAt(FIVE_MINUTES)).toMatchObject([
+      { code: "customer_menu.box_replaced", key: "customer_menu.box_replaced", screen: "cloud" },
+    ]);
   });
 
   it.each<[string, () => unknown]>([

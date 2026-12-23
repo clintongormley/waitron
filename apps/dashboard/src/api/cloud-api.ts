@@ -57,7 +57,12 @@ export interface CloudConnectionStatus {
   installation?: CloudInstallation &
     (
       | { state: "pending" | "active" | "unavailable" }
-      | { state: "revoked"; emergencyChartUnconfirmed?: true; demoExpired?: true }
+      | {
+          state: "revoked";
+          emergencyChartUnconfirmed?: true;
+          replaced?: true;
+          demoExpired?: true;
+        }
     );
   demo?: true;
   configured: boolean;
