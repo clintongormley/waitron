@@ -98,7 +98,8 @@ export interface BillRefundRequest {
 export interface BillRefundResult {
   refund: BillRefundView;
   balance: BillBalance;
-  /** What was done with the corrected receipt, when this refund closed the reopened bill. */
+  /** What was done with the receipt this refund issued: the corrected one when it closed the reopened
+   * bill, or an open bill's first. Absent while the till is still to print a first receipt. */
   receipt?: RefundReceipt;
 }
 
