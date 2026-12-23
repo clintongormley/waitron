@@ -7502,13 +7502,16 @@ it("round-trips service periods with colours, staff menus, Last orders and busin
     db: suite.db,
     modules: ALL_MODULES,
   });
-  const { original, stationId } = await withTransaction(suite.db, async (tx) => {
+  const { original, stationId, zoneChoice } = await withTransaction(suite.db, async (tx) => {
     await seedBusinessDay(tx, { dayCutover: "04:30:00" });
     const department = await createDepartment(tx, {
       name: "Period transfer",
       orderStart: "table",
     });
     const customer = await createMenu(tx, { name: "Period customer" });
+    const zone = await createServiceZone(tx, { name: "Night patio", departmentId: department.id });
+    const patio = await createMenu(tx, { name: "Patio prices" });
+    const zoneChoice = { zoneId: zone.id, menuId: patio.id };
     const staff = [
       { id: "00000000-0000-4000-8000-000000000003", name: "Period staff first" },
       { id: "00000000-0000-4000-8000-000000000001", name: "Period staff second" },
@@ -7521,6 +7524,7 @@ it("round-trips service periods with colours, staff menus, Last orders and busin
     const station = await createStation(tx, { name: "Night Bar" });
     const period = await saveMenuPeriod(tx, department.id, {
       name: "Night transfer",
+      zoneMenus: [zoneChoice],
       onlineMenu: { menuId: staff[1]!.id },
       colour: "blue",
       menuId: customer.id,
@@ -7541,6 +7545,7 @@ it("round-trips service periods with colours, staff menus, Last orders and busin
       1,
     );
     return {
+      zoneChoice,
       original: [department.id, customer.id, ...staff.map((menu) => menu.id), period.id],
       stationId: station.id,
     };
@@ -7572,6 +7577,17 @@ it("round-trips service periods with colours, staff menus, Last orders and busin
     modules: ALL_MODULES,
     beforeCommit: (tx) => importConfigurationTables(tx, decoded, ALL_MODULES, versions),
   });
+  const [importedChoice] = (
+    await targetSuite.db.execute<{ zoneId: string; menuId: string }>(sql`
+    select z.id as zoneId, m.id as menuId from menu_periods p
+    join json_each(p.zone_menus) c
+    join floor_zones z on z.id=json_extract(c.value, '$.zoneId')
+    join menus m on m.id=json_extract(c.value, '$.menuId')
+    where p.name='Night transfer' and z.name='Night patio' and m.name='Patio prices'`)
+  ).rows;
+  expect(importedChoice).toBeDefined();
+  expect(importedChoice!.zoneId).not.toBe(zoneChoice.zoneId);
+  expect(importedChoice!.menuId).not.toBe(zoneChoice.menuId);
   const importedStaff = (
     await targetSuite.db.execute<{
       online_menu: string;
