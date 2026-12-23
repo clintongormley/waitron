@@ -84,7 +84,7 @@ function ways(row: TransactionRow): string {
         : label(`${prefix}${way.method}`);
     })
     .join(", ");
-  const unpaid = withoutUnpaid.has(row.type) ? null : label("unpaid");
+  const unpaid = withoutUnpaid.has(row.type) ? null : label(row.cancelled ? "cancelled" : "unpaid");
   return [paid || unpaid, row.staff?.name].filter(Boolean).join(" · ");
 }
 

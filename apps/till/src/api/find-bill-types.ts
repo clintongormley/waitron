@@ -106,6 +106,8 @@ export interface TransactionRow {
   issuedAt: string;
   invoiceNumber: string | null;
   type: TransactionType | "tip" | "overpaid";
+  /** A receipt or full invoice whose corrections leave nothing owing. */
+  cancelled?: true;
   tableName: string | null;
   customerName: string | null;
   methods: { method: TenderMethod; last4: string | null }[];

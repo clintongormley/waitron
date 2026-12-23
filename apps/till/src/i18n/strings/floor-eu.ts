@@ -50,6 +50,7 @@ export const basqueFloor = {
   "expo.undo": "Desegin",
   "find_page.retry": "Saiatu berriro",
   "find_page.unpaid": "Ordaindu gabe",
+  "find_page.cancelled": "Baliogabetuta",
   "first_read.failed": "Eragiketak huts egin du, saiatu berriro.",
   "floor.add_spare": "Gehitu ordezko mahai bat",
   "floor.allergy": "Alergia",

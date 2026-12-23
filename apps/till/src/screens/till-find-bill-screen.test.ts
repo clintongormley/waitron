@@ -1619,6 +1619,37 @@ it.each(["en-GB", "es-ES"] as const)(
     expect(detail("unpaid")).toBe(`${t("find_page.unpaid", language)} · Alex`);
   },
 );
+it.each([
+  ["en-GB", "Cancelled", "Unpaid", "Cash"],
+  ["es-ES", "Anulado", "Sin pagar", "Efectivo"],
+  ["ca-ES", "Anul·lat", "Sense pagar", "Efectiu"],
+  ["ca-ES-valencia", "Anul·lat", "Sense pagar", "Efectiu"],
+  ["gl-ES", "Anulado", "Sen pagar", "Efectivo"],
+  ["eu-ES", "Baliogabetuta", "Ordaindu gabe", null],
+] as const)(
+  "in %s, says %s on a receipt cancelled unpaid, %s on one still unpaid, and how a paid one was paid",
+  async (language, cancelled, unpaid, cash) => {
+    const { el } = await mount(
+      answering([
+        transactionRow({ transactionId: "cancelled", type: "sale", methods: [], cancelled: true }),
+        transactionRow({ transactionId: "unpaid", type: "sale", methods: [] }),
+        transactionRow({
+          transactionId: "refunded",
+          type: "sale",
+          methods: [{ method: "cash", last4: null }],
+          cancelled: true,
+        }),
+      ]),
+    );
+    setLocale(language);
+    await ready(el);
+    await el.updateComplete;
+    const detail = (id: string) => words(row(el, id).querySelector("[data-way] .detail"));
+    expect(detail("cancelled")).toBe(`${cancelled} · Alex`);
+    expect(detail("unpaid")).toBe(`${unpaid} · Alex`);
+    expect(detail("refunded")).toBe(`${cash ?? t("find_page.cash", language)} · Alex`);
+  },
+);
 it("sets the amount alone on a lifted background when the row matched by its amount", async () => {
   const source = answering([
     transactionRow({ transactionId: "amount", amountMatch: "amount", amount: "80.52" }),

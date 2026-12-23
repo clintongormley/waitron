@@ -2964,7 +2964,7 @@ describe("till-bill-pay-dialog: on a handheld", () => {
       ["whole", "Toda la cuenta 120,00 €", true],
       ["share", "Dividir a partes iguales entre comensales", false],
       ["items", "Artículos elige los platos", false],
-      ["contribution", "Una cantidad escríbelo", false],
+      ["contribution", "Una cantidad escríbela", false],
     ]);
     expect(text(root(el).querySelector("[data-quiet-pay-card]"))).toBe("Cobrar 120,00 €");
     expect(text(root(el).querySelector("[data-quiet-pay-cash]"))).toBe("Efectivo");

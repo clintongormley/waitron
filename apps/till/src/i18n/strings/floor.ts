@@ -38,6 +38,7 @@ export const catalanFloor = {
   "expo.undo": "Desfés",
   "find_page.retry": "Torna-ho a provar",
   "find_page.unpaid": "Sense pagar",
+  "find_page.cancelled": "Anul·lat",
   "first_read.failed": "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
   "inherit.suffix": "heretat",
   "split.done_full":
@@ -455,6 +456,7 @@ export const galicianFloor = {
   "expo.undo": "Desfai",
   "find_page.retry": "Téntao de novo",
   "find_page.unpaid": "Sen pagar",
+  "find_page.cancelled": "Anulado",
   "first_read.failed": "Non se puido completar a solicitude. Téntao de novo.",
   "inherit.suffix": "herdado",
   "menu.zone_closed": "{zone} está pechada.",
