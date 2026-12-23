@@ -7,12 +7,16 @@ export async function collectionCounters(tx: Transaction) {
   return (await listServiceZones(tx)).filter((zone) => zone.serviceMode !== "table_tab");
 }
 
+export async function isCollectionCounter(tx: Transaction, zoneId: string) {
+  return (await collectionCounters(tx)).some((zone) => zone.id === zoneId);
+}
+
 export async function saveCollectionSettings(
   tx: Transaction,
   change: SettingsChange<CollectionSettings>,
 ) {
   const zoneId = change.doc?.zoneId;
-  if (zoneId != null && !(await collectionCounters(tx)).some((zone) => zone.id === zoneId))
+  if (zoneId != null && !(await isCollectionCounter(tx, zoneId)))
     throw new AppError("settings.invalid", { module: COLLECTION_SETTINGS.module, field: "zoneId" });
   return saveSettings(tx, COLLECTION_SETTINGS, change);
 }

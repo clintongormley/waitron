@@ -1,4 +1,6 @@
 import type { Transaction } from "@waitron/db";
+import { isCollectionCounter } from "./collection-management.js";
+import { readCollectionSettings } from "./collection-settings.js";
 import { collectionDay } from "./operations.js";
 import type { LastOrderService, PreparationRoute } from "@waitron/module";
 import type { ClosedRange } from "./service-day.js";
@@ -81,13 +83,15 @@ export function collectionTimes(
 
 export async function readCollectionTimes(
   tx: Transaction,
-  zoneId: string,
   at: Date,
-  options: Omit<CollectionOptions, "closed">,
+  options: Pick<CollectionOptions, "counts" | "routes">,
 ) {
+  const { doc: settings } = await readCollectionSettings(tx);
+  const { zoneId } = settings;
+  if (!settings.enabled || !zoneId || !(await isCollectionCounter(tx, zoneId))) return null;
   const read = async (when: Date) => {
     const { service, closed, endAt, menus } = await collectionDay(tx, zoneId, when);
-    const times = service ? collectionTimes(service, { ...options, closed }) : [];
+    const times = service ? collectionTimes(service, { ...options, settings, closed }) : [];
     return { times, endAt, menus };
   };
   const { times, endAt, menus } = await read(at);

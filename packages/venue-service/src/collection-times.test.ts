@@ -1,5 +1,6 @@
-import { CORE_MIGRATIONS, withTransaction } from "@waitron/db";
+import { CORE_MIGRATIONS, floorZones, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { saveCollectionSettings } from "./collection-management.js";
 import { setMenuFixture } from "./testing/set-menu-fixtures.js";
 
 import type { LastOrderService } from "@waitron/module";
@@ -64,17 +65,23 @@ const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
 it("lists only published menus today and gives tomorrow's opening as a label after service", () =>
   withTransaction(suite.db, async (tx) => {
     const v = await setMenuFixture(tx);
-    const read = (at: Date) => readCollectionTimes(tx, v.zoneId, at, options);
+    await tx.update(floorZones).set({ orderStart: "counter" });
+    await saveCollectionSettings(tx, {
+      personId: v.publisher,
+      expectedRevision: 0,
+      doc: { enabled: true, zoneId: v.zoneId, ...settings },
+    });
+    const read = (at: Date) => readCollectionTimes(tx, at, options);
     const today = await read(v.midday);
-    expect(today.times).toHaveLength(12);
-    expect(today.times[0]).toMatchObject({
+    expect(today?.times).toHaveLength(12);
+    expect(today?.times[0]).toMatchObject({
       menuId: v.dinner,
       wantedAt: "2026-10-05T18:00:00.000Z",
     });
     await v.publish();
     const late = await read(new Date("2026-10-05T21:15:00Z"));
-    expect(late.times).toEqual([]);
-    expect(late.reopensAt).toBe("2026-10-06T10:00:00.000Z");
+    expect(late?.times).toEqual([]);
+    expect(late?.reopensAt).toBe("2026-10-06T10:00:00.000Z");
   }));
 
 it("uses the pickup menu when immediate preparation crosses into the next period", () => {
@@ -95,3 +102,31 @@ it("refuses a negative interval before stepping through the day", () => {
     ),
   ).toThrow(RangeError);
 });
+
+it("offers the saved counter's interval and limit only while collection is on", () =>
+  withTransaction(suite.db, async (tx) => {
+    const v = await setMenuFixture(tx);
+    await tx.update(floorZones).set({ orderStart: "counter" });
+    const counts = new Map([["2026-10-05T18:00:00.000Z", 1]]);
+    const read = () => readCollectionTimes(tx, v.midday, { routes: [kitchen], counts });
+    expect(await read()).toBeNull();
+    await saveCollectionSettings(tx, {
+      personId: v.publisher,
+      expectedRevision: 0,
+      doc: {
+        enabled: true,
+        zoneId: v.zoneId,
+        intervalMinutes: 30,
+        preparationMinutes: 20,
+        limit: 1,
+      },
+    });
+    const result = await read();
+    expect(result?.times).toHaveLength(5);
+    expect(result?.times[0]).toMatchObject({
+      wantedAt: "2026-10-05T18:30:00.000Z",
+      startsAt: "2026-10-05T18:10:00.000Z",
+    });
+    await tx.update(floorZones).set({ orderStart: "table" });
+    expect(await read()).toBeNull();
+  }));
