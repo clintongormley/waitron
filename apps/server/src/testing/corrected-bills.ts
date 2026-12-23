@@ -16,6 +16,7 @@ import { loginWithPin } from "@waitron/identity";
 import { SimulatorPaymentProvider } from "@waitron/payments";
 import { saleId as brandSaleId, seriesId as brandSeriesId } from "@waitron/shared";
 import { readBillBalance } from "../bill-balance.js";
+import { readBillEditState } from "../bill-editing.js";
 import { reopenBill } from "../bill-reopen.js";
 import type { GiveBackLine } from "../give-back-read.js";
 import { payForItems, previewPayForItems, type ItemPick } from "../pay-for-items.js";
@@ -234,6 +235,21 @@ export function correctedBills(current: () => CorrectedBillVenue) {
       return total;
     },
 
+    async removeDiscounts({ tabId }: Bill): Promise<void> {
+      const { app, cookie, venue } = current();
+      for (const { id } of venue.db.all<{ id: string }>(
+        sql`select id from bill_discounts where working_order_id = ${tabId} order by rowid`,
+      )) {
+        const path = `/api/working-orders/${tabId}/discounts/${id}`;
+        const removed = await send(app, cookie, "DELETE", path, {
+          submissionId: randomUUID(),
+          expectedRevision: await inTx(venue, (tx) => readOrderRevision(tx, tabId)),
+          expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, tabId)),
+        });
+        expect(removed.status, JSON.stringify(removed.json)).toBe(200);
+      }
+    },
+
     /** Pays what the bill still owes, in cash; that amount. */
     async payRest(bill: Bill): Promise<string> {
       const { venue } = current();
@@ -358,8 +374,9 @@ export function correctedBills(current: () => CorrectedBillVenue) {
       });
     },
 
-    /** Replaces the invoice, refused by AEAT; the replacement. */
-    replace: (invoiceId: string): Promise<string> => replaceRefused(fixVenue(), invoiceId),
+    /** Replaces the invoice, refused by AEAT; the replacement. A receipt's is in `corrective`. */
+    replace: (invoiceId: string, series?: "corrective"): Promise<string> =>
+      replaceRefused(fixVenue(), invoiceId, series),
 
     /** Puts the name of the invoice's customer right; the correction. */
     fixCustomer: (invoiceId: string): Promise<string> =>

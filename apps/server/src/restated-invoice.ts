@@ -45,7 +45,8 @@ export interface RestatedInvoice {
   deductionIds: Map<string, string[]>;
   /** The versions counted, newest first. */
   versions: string[];
-  /** Of `rows`, those the corrected bill still charges above 0.00, no advance among them. */
+  /** Of the invoice's own rows, those the corrected bill still charges above 0.00, no advance among
+   * them. */
   charged: StoredLine[];
   /** In cents, what each advance the corrected bill still takes off comes to, below zero. */
   advances: RateMoney[];
@@ -303,7 +304,6 @@ export async function readRestatedInvoice(
   for (const { row, charged: was, gross, base } of added.values()) {
     if (was !== 0 && gross === 0) continue;
     remaining += gross;
-    if (gross > 0) charged.push(row);
     rows.push({
       line: row,
       discount: centsToDecimal(was - gross),

@@ -103,7 +103,9 @@ async function ownLines<Lines extends { lines: TillSaleLine[] }>(
   linesOf: (sale: Sale) => Promise<{ dishes: readonly InvoiceRow[]; lines: Lines }>,
 ): Promise<Lines> {
   const printed = await linesOf(sale);
-  if (sale.correctsSaleId !== null && !sale.replacesOriginal) return printed.lines;
+  // A bill's own receipt or invoice was made from no other sale.
+  if (sale.workingOrderId !== null || (sale.correctsSaleId !== null && !sale.replacesOriginal))
+    return printed.lines;
   const advances = printed.lines.lines.slice(printed.dishes.length);
   const kept = await keptLines(tx, sale, {
     versions: [],
@@ -159,8 +161,9 @@ const countedCorrections = (invoice: Sale, versions: readonly string[]) =>
     ),
   );
 
-/** Whether `kept` may be stored for the correction `saleId`: its paper prints them, or never reads
- * them, as one by differences and one that counts money given back do not. */
+/** Whether `kept` may be stored for the correction `saleId`: its own paper prints them, or never
+ * prints them, as one by differences and one that counts money given back do not. An invoice made
+ * from the corrected sale later may print those kept with one by differences. */
 export async function correctionPrints(
   tx: Transaction,
   saleId: string,

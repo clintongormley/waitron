@@ -14,7 +14,9 @@ import {
   type OrderedDish,
 } from "./testing/corrected-bills.js";
 import { paperOf } from "./testing/corrected-rows.js";
+import { inTx } from "./testing/party-venue.js";
 import { compSpecLine, discountSpecLine, specLineId } from "./testing/set-menu-spec-fixture.js";
+import { readTransactionReceipt } from "./transaction-receipt.js";
 import "./errors.js";
 
 const adjusted = vi.hoisted(() => ({
@@ -316,6 +318,80 @@ describe("a corrected receipt prints the lines kept when the bill was closed", (
   });
 });
 
+describe("an invoice made from a receipt corrected and then replaced", () => {
+  it.each<[string, string[], string[][]]>([
+    [
+      "passes over the replacement",
+      [],
+      [
+        ["Cake", "4.95"],
+        ["Olives", "3.35"],
+      ],
+    ],
+    ["follows a later correction, by differences", ["Olives"], [["Cake", "4.95"]]],
+  ])("%s", async (_, paidLater, rows) => {
+    const bill = await printed(["Cake", "Olives", "Coffee"]);
+    await payFor(bill, "Coffee");
+    await steps.replace(bill.sale, "corrective");
+    for (const name of paidLater) await payFor(bill, name);
+    expect(await paper(await steps.makeFullInvoice(bill.sale))).toEqual(rows);
+  });
+});
+
+it("prints a correction by differences from its own rows, never the lines kept before it", async () => {
+  const bill = await printed(["Olives", "Figs", "Coffee"], "full");
+  await payFor(bill, "Coffee");
+  await steps.replace(bill.sale);
+  await steps.reopen(bill);
+  // The two together come to what the Olives and Figs kept before do.
+  await steps.order(bill, one("Olives", "Olives"));
+  await steps.payRest(bill);
+  expect(await paper(await latest(bill))).toEqual([
+    ["Olives", "3.35"],
+    ["Olives", "3.35"],
+  ]);
+});
+
+it("leaves the first receipt's discount off the whole bill out once it is removed", async () => {
+  const bill = await steps.bill(one("Cake", "Olives", "Coffee"));
+  await discountSpecLine(corrected.spec, bill.tabId, null, 1000);
+  await steps.print(bill);
+  await steps.payForItems(
+    bill,
+    [{ lineId: await specLineId(corrected.spec, bill.tabId, "Coffee") }],
+    "declined",
+  );
+  await steps.removeDiscounts(bill);
+  await payFor(bill, "Coffee");
+  const id = await latest(bill);
+  expect((await steps.ticketOf(id)).billAdjustments).toBeUndefined();
+  expect(await paper(id)).toEqual([
+    ["Cake", "4.95"],
+    ["Olives", "3.35"],
+  ]);
+});
+
+it("looks for kept lines for an invoice made from a receipt, not for a bill's own receipt", async () => {
+  const { sale } = await printed(["Cake", "Olives"]);
+  const looksForKept = (saleId: string) =>
+    inTx(corrected.venue, async (tx) => {
+      const { session } = tx as unknown as {
+        session: { prepareQuery: (query: { sql: string }) => unknown };
+      };
+      const prepared = vi.spyOn(session, "prepareQuery");
+      try {
+        const { backend, cfg } = corrected.venue;
+        await readTransactionReceipt(backend, tx, cfg, saleId);
+        return prepared.mock.calls.some(([query]) => query.sql.includes("printed_lines"));
+      } finally {
+        prepared.mockRestore();
+      }
+    });
+  expect([await looksForKept(sale), await looksForKept(await steps.makeFullInvoice(sale))]).toEqual(
+    [false, true],
+  );
+});
+
 describe("a paper that counts money given back", () => {
   it.each(["receipt", "full"] as const)(
     "prints from the filed rows, before and after a later correction, on a %s",
@@ -343,6 +419,15 @@ describe("a paper that counts money given back", () => {
   );
 });
 
+/** Runs `change` with the trigger `name`, which refuses it, dropped. */
+async function without(name: string, change: () => PromiseLike<unknown>) {
+  const { db } = corrected.venue;
+  const [guard] = db.all<{ sql: string }>(sql`select sql from sqlite_master where name = ${name}`);
+  db.run(sql.raw(`drop trigger ${name}`));
+  await change();
+  db.run(sql.raw(guard!.sql));
+}
+
 describe("lines that do not stand for the filed correction", () => {
   /** The paper of a correction whose kept lines were changed, which its trigger refuses. */
   async function paperWith(change: (kept: KeptBillLines) => unknown, full?: "full") {
@@ -351,16 +436,12 @@ describe("lines that do not stand for the filed correction", () => {
     const id = await latest(bill);
     expect(await paper(id)).toHaveLength(2);
     const [filed] = await corrections(bill);
-    const { db } = corrected.venue;
-    const [guard] = db.all<{ sql: string }>(
-      sql`select sql from sqlite_master where name = 'bill_reopenings_guard_update'`,
+    await without("bill_reopenings_guard_update", () =>
+      corrected.venue.db
+        .update(billReopenings)
+        .set({ printedLines: change(filed!.kept!) })
+        .where(eq(billReopenings.correctiveSaleId, id)),
     );
-    db.run(sql`drop trigger bill_reopenings_guard_update`);
-    await db
-      .update(billReopenings)
-      .set({ printedLines: change(filed!.kept!) })
-      .where(eq(billReopenings.correctiveSaleId, id));
-    db.run(sql.raw(guard!.sql));
     return paper(id);
   }
 
@@ -416,5 +497,13 @@ describe("lines that do not stand for the filed correction", () => {
       ["Coffee", "0.00", "comp 1.45"],
       ["Olives", "3.35"],
     ]);
+
+    // As a correction returned from an old main box, which has no reopening.
+    const id = await latest(bill);
+    const fromFiledRows = await paper(id);
+    await without("bill_reopenings_no_delete", () =>
+      corrected.venue.db.delete(billReopenings).where(eq(billReopenings.correctiveSaleId, id)),
+    );
+    expect(await paper(id)).toEqual(fromFiledRows);
   });
 });

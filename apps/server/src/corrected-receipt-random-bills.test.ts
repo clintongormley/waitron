@@ -1,14 +1,10 @@
-import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { isAppError, saleId as brandSaleId } from "@waitron/shared";
-import { readBillEditState } from "./bill-editing.js";
 import { receiptVersionOf } from "./receipt-version.js";
 import type { TillSaleResult } from "./till-sale.js";
-import { readOrderRevision } from "./working-order-context.js";
-import { send } from "./testing/bill-venue.js";
 import {
   correctedBills,
   setupCorrectedBills,
@@ -79,21 +75,6 @@ function billFaults(bill: Bill, ticket: TillSaleResult): string[] {
     ...(onBill === onPaper ? [] : [`the bill holds ${onBill}`]),
     ...(off === offPaper ? [] : [`${off} off the bill, ${offPaper} off the paper`]),
   ];
-}
-
-async function removeDiscounts({ tabId }: Bill): Promise<void> {
-  const { app, cookie, venue } = corrected;
-  for (const { id } of rows<{ id: string }>(
-    sql`select id from bill_discounts where working_order_id = ${tabId} order by rowid`,
-  )) {
-    const path = `/api/working-orders/${tabId}/discounts/${id}`;
-    const removed = await send(app, cookie, "DELETE", path, {
-      submissionId: randomUUID(),
-      expectedRevision: await inTx(venue, (tx) => readOrderRevision(tx, tabId)),
-      expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, tabId)),
-    });
-    expect(removed.status, JSON.stringify(removed.json)).toBe(200);
-  }
 }
 
 it.each(SEEDS)("prints every document of random bill %i right", async (seed) => {
@@ -208,7 +189,7 @@ it.each(SEEDS)("prints every document of random bill %i right", async (seed) => 
     else if (await payFor("declined")) {
       const change = next();
       if (change < 0.5) {
-        await removeDiscounts(bill);
+        await steps.removeDiscounts(bill);
         story.push("discounts removed");
       } else if (change < 0.7) await discount(1000);
       else if (change < 0.8) await free();
