@@ -99,6 +99,7 @@ export function adjustmentSheetView(view: AdjustmentSheetView): TemplateResult {
         .stop=${open.stop === true}
         .received=${view.received}
         .refusal=${open.refusal}
+        .refusalBill=${open.refusalBill}
         .busy=${busy}
         .approval=${approval}
         @adjust-preview=${view.preview}
@@ -118,6 +119,7 @@ export function adjustmentSheetView(view: AdjustmentSheetView): TemplateResult {
         .preview=${open.preview}
         .received=${view.received}
         .refusal=${open.refusal}
+        .refusalBill=${open.refusalBill}
         .busy=${busy}
         .approval=${approval}
         @adjust-preview=${view.preview}

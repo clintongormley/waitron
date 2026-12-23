@@ -9,7 +9,7 @@ import {
   subtractDecimal,
 } from "@waitron/shared";
 import { parseDecimalInput } from "@waitron/ui";
-import { currentLocale, fill, t } from "../i18n/t.js";
+import { currentLocale, fill, refusedOnBill, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import { money, replacesSentence } from "./discount-check-words.js";
 import { wholePortions } from "../widgets/dish-format.js";
@@ -396,10 +396,15 @@ export function appliesAtOnce(
   );
 }
 
-/** The step a refusal is shown on, and its words. */
+/** The step a refusal is shown on, and its words, under the label of `bill` when it names one. */
 export function refusalStep(
   code: string,
-  context: { target: AdjustTarget; reason: AdjustmentReason | undefined; oneTap: boolean },
+  context: {
+    target: AdjustTarget;
+    reason: AdjustmentReason | undefined;
+    oneTap: boolean;
+    bill?: string | undefined;
+  },
 ): { step: RefusalStep; message: string } {
   const valueStep = context.oneTap ? "reasons" : "how_much";
   switch (code) {
@@ -423,6 +428,6 @@ export function refusalStep(
     case "management.request_invalid":
       return { step: null, message: codeMessage("server.internal") };
     default:
-      return { step: null, message: codeMessage(code) };
+      return { step: null, message: refusedOnBill(context.bill, codeMessage(code)) };
   }
 }

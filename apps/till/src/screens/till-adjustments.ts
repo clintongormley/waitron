@@ -27,6 +27,7 @@ import {
   type DraftSync,
 } from "../state/draft-sync.js";
 import { APPROVER_REFUSALS } from "../state/late-send.js";
+import { otherBillRefused } from "../state/table-action-checks.js";
 import type { Reread, SettlementDocument } from "../state/till-app-types.js";
 import { REASON_REFUSALS } from "../till-app-helpers.js";
 import {
@@ -432,7 +433,13 @@ export class TillAdjustments {
     }
     if (open.bill === undefined || this.host.billCompositionUnchanged(open.bill)) return true;
     this.#closeApprovers();
-    this.host.adjusting = { ...open, busy: false, refusal: "draft.out_of_date", preview: null };
+    this.host.adjusting = {
+      ...open,
+      busy: false,
+      refusal: "draft.out_of_date",
+      refusalBill: undefined,
+      preview: null,
+    };
     return false;
   }
 
@@ -659,6 +666,7 @@ export class TillAdjustments {
       ...now,
       reasons,
       refusal,
+      refusalBill: otherBillRefused(error, open.orderId, this.host.partyBills),
       busy: false,
       preview: onField ? null : now.preview,
     };

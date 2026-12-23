@@ -1392,6 +1392,7 @@ describe("till-app: Pay for items on a bill of their own", () => {
   it.each([
     ["wo-5", "Bill 2: This bill has been paid more than it comes to."],
     ["wo-4", "This bill has been paid more than it comes to."],
+    ["wo-unlisted", "Another bill: This bill has been paid more than it comes to."],
   ])("a bill paid too much is named when it is another one: %s", async (workingOrderId, said) => {
     const { el } = await mountApp({
       getPartyBills: vi
@@ -1404,6 +1405,34 @@ describe("till-app: Pay for items on a bill of their own", () => {
     await chooseItems(el, [4]);
     await expect.poll(() => formError(el)).toBe(said);
     expect(inDialog(el, "[data-items-continue]")?.disabled).toBe(true);
+  });
+
+  it.each([
+    "bill.dish_holds_goodwill",
+    "bill.refund_in_progress",
+    "order.payment_in_flight",
+    "sale.correction_exceeds_total",
+  ])("%s naming a bill the table does not list is said of another bill", async (code) => {
+    const { el } = await mountApp({
+      previewItemPayment: vi
+        .fn()
+        .mockRejectedValue({ code, status: 409, workingOrderId: "wo-unlisted" }),
+    });
+    await chooseItems(el, [4]);
+    await expect.poll(() => formError(el)).toBe(`Another bill: ${codeMessage(code)}`);
+  });
+
+  it("a refusal naming the items' own new bill, which it undid, is not said of another bill", async () => {
+    const { el } = await mountApp({
+      previewItemPayment: vi.fn().mockRejectedValue({
+        code: "bill.tip_not_allowed",
+        status: 409,
+        workingOrderId: "wo-undone",
+        chargeable: "9.00",
+      }),
+    });
+    await chooseItems(el, [4]);
+    await expect.poll(() => formError(el)).toMatch(/^The card payment limit is €9\.00 /);
   });
 
   it("another bill's discount that no longer applies is named, and its sheet is not opened on this one", async () => {

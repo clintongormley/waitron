@@ -43,6 +43,7 @@ import {
 } from "../state/bill-state.js";
 import type { CounterError } from "../state/counter-error.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
+import { otherBillRefused } from "../state/table-action-checks.js";
 import type { BillPaying, PayingOrder } from "../state/table-pay-quote.js";
 import type { BillRefunding, SettlementDocument } from "../state/till-app-types.js";
 import { refundReceiptOffer } from "../widgets/bill-refund-delivery.js";
@@ -392,6 +393,7 @@ export type RefundActions = Pick<
   | "permissions"
   | "mayPrintReceipt"
   | "payInvoiceFacts"
+  | "partyBills"
   | "resend"
 > &
   Pick<TableBillConflictsHost, "tableMenus" | "tables"> & { errorKey: CounterError | undefined };
@@ -974,11 +976,9 @@ export class BillRefunds {
     } else {
       this.closeRefundApprovers();
       this.app.navigation.retirePayChild("refund-approval");
-      this.app.billRefunding = {
-        ...now,
-        refusal: { ...refusal, code: refusalForDisplay(refusal.code, approverId !== undefined) },
-        busy: false,
-      };
+      const code = refusalForDisplay(refusal.code, approverId !== undefined);
+      const billLabel = otherBillRefused(error, open.billId, this.actions.partyBills);
+      this.app.billRefunding = { ...now, refusal: { ...refusal, code, billLabel }, busy: false };
     }
     const balance =
       open.payId === undefined

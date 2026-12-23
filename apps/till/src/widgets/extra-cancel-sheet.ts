@@ -56,6 +56,8 @@ export class TillExtraCancelSheet extends LitElement {
   @property({ attribute: false }) received: string | null | undefined = undefined;
   /** The code of the last request's refusal. */
   @property() refusal: string | null = null;
+  /** The label of the bill the refusal names, when that is not the one being adjusted. */
+  @property({ attribute: false }) refusalBill: string | undefined = undefined;
   /** While a preview, the apply or a PIN is out. */
   @property({ type: Boolean }) busy = false;
   /** Someone else's PIN, asked in place of the step, which stays as it was for when it goes. */
@@ -96,6 +98,7 @@ export class TillExtraCancelSheet extends LitElement {
         target: this.target,
         reason: this.reason ?? undefined,
         oneTap: true,
+        bill: this.refusalBill,
       });
       this.shownRefusal = message;
       this.shownRefusalStep = step;

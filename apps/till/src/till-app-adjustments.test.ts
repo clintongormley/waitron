@@ -1263,6 +1263,57 @@ describe("till-app: a refused adjustment", () => {
     expect(sheetMessage(el)).toBe(words);
   });
 
+  it.each([
+    ["wo-5", "Bill 2: This order already has a card payment in progress."],
+    ["wo-unlisted", "Another bill: This order already has a card payment in progress."],
+    ["wo-4", "This order already has a card payment in progress."],
+  ])("names the bill a discount waits for when it is another one: %s", async (named, said) => {
+    const { el } = await mountApp({
+      getPartyBills: vi
+        .fn()
+        .mockResolvedValue([bill, { ...bill, workingOrderId: "wo-5", billNumber: 2 }]),
+      applyAdjustment: vi
+        .fn()
+        .mockRejectedValueOnce({
+          code: "order.payment_in_flight",
+          status: 409,
+          workingOrderId: named,
+        })
+        .mockRejectedValue({ code: "device.unauthorized", status: 403 }),
+    });
+    const order = await openTable4(el);
+    await previewComp(el, order);
+    await press(el, confirmSheet(el));
+    await expect.poll(() => sheetMessage(el)).toBe(said);
+
+    await press(el, confirmSheet(el));
+    await expect.poll(() => sheetMessage(el)).toBe(codeMessage("device.unauthorized"));
+  });
+
+  it("drops the other bill's name when the bill on screen has since been changed elsewhere", async () => {
+    const { el } = await mountApp({
+      applyAdjustment: vi.fn().mockRejectedValue({
+        code: "order.payment_in_flight",
+        status: 409,
+        workingOrderId: "wo-unlisted",
+      }),
+    });
+    const order = await openTable4(el);
+    await previewComp(el, order);
+    await press(el, confirmSheet(el));
+    await expect.poll(() => sheetMessage(el)).toMatch(/^Another bill: /);
+    vi.mocked(api.listDrafts).mockResolvedValue({
+      drafts: [],
+      billEdits: [{ ...billEdit, editorVersion: 2, editorId: null, editorName: null }],
+    });
+    window.dispatchEvent(new Event("focus"));
+    await flush(el, 6);
+
+    await press(el, confirmSheet(el));
+
+    await expect.poll(() => sheetMessage(el)).toBe(codeMessage("draft.out_of_date"));
+  });
+
   // An approver's PIN check answers only `pin.invalid` or `pin.throttled`; the apply route's own
   // `person.not_found` names the operator (`apps/server/src/adjustments-apply.ts`), not the approver.
   it.each(["person.not_found", "person.suspended"])(

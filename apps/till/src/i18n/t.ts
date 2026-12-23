@@ -59,6 +59,11 @@ export function t(key: StringKey, l: string = locale): string {
 
 export { fill };
 
+/** `message`, under the label of the `bill` it is about when it names one. */
+export function refusedOnBill(bill: string | undefined, message: string): string {
+  return bill === undefined ? message : fill(t("table.refused_on_bill"), { bill, message });
+}
+
 export function earlierCardDeclined(amount: string, difference?: string): string {
   const decline = fill(t("bill_pay.late_not_charged"), { amount });
   return difference

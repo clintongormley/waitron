@@ -41,7 +41,7 @@ import { amountEntry, typedAmountEntryStyles } from "./till-amount-entry.js";
 import { PHONE_WIDTH } from "./chooser-styles.js";
 import { DialogKeysFit } from "./compact-keys.js";
 import { pressIfEnabled } from "../state/pad-keys.js";
-import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
+import { clockTime, currentLocale, fill, refusedOnBill, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { AdjustmentReason, BillPaymentView, RefundDestination } from "../api/payments-api.js";
 import { refundChoices, refundFooter } from "./give-back-lines.js";
@@ -611,10 +611,11 @@ export class TillBillRefundDialog extends LitElement {
     if (refusal.text !== undefined) return refusal.text;
     if (refusal.code === "network") return t("bill_refund.unconfirmed");
     if (refusal.code === "approvers") return t("bill_refund.approvers_failed");
-    return (
+    return refusedOnBill(
+      refusal.billLabel,
       recoveryRefusalText(refusal) ??
-      cashPayoutRefusal(refusal.code) ??
-      codeMessage(refusal.code, undefined, refusal)
+        cashPayoutRefusal(refusal.code) ??
+        codeMessage(refusal.code, undefined, refusal),
     );
   }
 

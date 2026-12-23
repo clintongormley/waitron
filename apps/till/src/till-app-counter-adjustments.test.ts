@@ -6679,6 +6679,20 @@ describe("till-app: an extra's Cancel on the Counter", () => {
     expect(extraSheet(el)).toBeNull();
   });
 
+  it("names another bill when that is the one an extra's cancel waits for", async () => {
+    const { el } = await opened({
+      applyAdjustment: vi.fn().mockRejectedValue({
+        code: "order.payment_in_flight",
+        status: 409,
+        workingOrderId: "wo-elsewhere",
+      }),
+    });
+    await tapExtra(el, '[data-reason="r-mistake"]');
+    await expect
+      .poll(() => sheetRefusal(extraSheet(el)!.shadowRoot!.querySelector("wt-step-sheet")!))
+      .toBe("Another bill: This order already has a card payment in progress.");
+  });
+
   it("cancels on one tap when the held list does not hold the order and the box says nothing is taken", async () => {
     const { el } = await opened({ listWorkingOrders: vi.fn().mockResolvedValue([]) });
     await tapExtra(el, '[data-reason="r-mistake"]');

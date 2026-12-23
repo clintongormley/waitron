@@ -267,6 +267,8 @@ export interface DialogRefusal {
   recoveryUrl?: string;
   invoiceNumber?: string;
   applied?: string;
+  /** The label of the bill it names, when that is not the one on screen. */
+  billLabel?: string | undefined;
 }
 
 export const REASON_MAX = 500;

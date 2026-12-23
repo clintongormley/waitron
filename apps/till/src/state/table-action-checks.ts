@@ -25,7 +25,7 @@ import type { TableBillNavigationHost } from "./till-table-bill-navigation.js";
 export function otherBillRefused(
   error: unknown,
   onScreen: string | undefined,
-  bills: readonly PartyBill[],
+  bills: readonly Pick<PartyBill, "workingOrderId" | "billNumber" | "billName">[],
   {
     codes = DESTINATION_REFUSALS,
     among,

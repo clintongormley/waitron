@@ -2,7 +2,7 @@ import { formatMoney } from "@waitron/shared";
 import type { TemplateResult } from "lit";
 import type { BillUnsent } from "../api/payments-api.js";
 import { billUnsentText } from "../state/bill-unsent.js";
-import { clockReadingOf, clockUnusableText, currentLocale, fill, t } from "../i18n/t.js";
+import { clockReadingOf, clockUnusableText, currentLocale, refusedOnBill, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import { isTakePaymentRefusal } from "../state/bill-payment.js";
 import { recoveryRefusalOf, recoveryRefusalText } from "./recovery-refusal.js";
@@ -94,10 +94,7 @@ export const owedChanged = (refusal: PayRefusal | null, owed: string): boolean =
 
 export function refusalText(refusal: PayRefusal, wording: RefusalWording = {}): string {
   const cause = causeText(refusal, wording);
-  const said =
-    refusal.billLabel === undefined || refusal.unsent !== undefined
-      ? cause
-      : fill(t("table.refused_on_bill"), { bill: refusal.billLabel, message: cause });
+  const said = refusal.unsent === undefined ? refusedOnBill(refusal.billLabel, cause) : cause;
   return wording.owed !== undefined && owedChanged(refusal, wording.owed)
     ? `${said} ${codeMessage("bill.allocation_changed")}`
     : said;
