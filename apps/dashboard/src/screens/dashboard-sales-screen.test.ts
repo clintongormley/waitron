@@ -736,7 +736,7 @@ describe("dashboard-sales-screen", () => {
     };
     const counter = {
       tableName: null,
-      billName: "Ana",
+      billName: "Ana’s birthday dinner on the terrace",
       billNumber: null,
       orderNumber: 20,
       day: "2026-08-28",
@@ -767,6 +767,15 @@ describe("dashboard-sales-screen", () => {
     await setDate(el, "to", "2030-06-15");
     await flush(el);
     const range = reportRoot(root, "overpaid");
+    const report = range.host as HTMLElement;
+    report.style.width = "358px";
+    await document.fonts.ready;
+    const date = document.createRange();
+    date.selectNodeContents(range.querySelector("tbody tr td:nth-child(2)")!);
+    expect(new Set([...date.getClientRects()].map((rect) => Math.round(rect.top))).size).toBe(1);
+    expect(
+      range.querySelector("tbody tr td:last-child")!.getBoundingClientRect().right,
+    ).toBeLessThanOrEqual(report.getBoundingClientRect().right + 1);
     expect(range.querySelector("tbody")?.textContent).toContain("Ana");
     expect(range.querySelector("tfoot")?.textContent).toContain("€14.00");
     expect(root.textContent).not.toContain("Cash and Card include this money");

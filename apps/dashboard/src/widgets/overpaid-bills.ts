@@ -45,7 +45,8 @@ export function renderOverpaidBills(report: OverpaidReport, daily: boolean) {
       key: "day",
       choosable: "shown",
       label: t("sales.day"),
-      cell: (row) => formatBusinessDate(row.day, locale),
+      cell: (row) =>
+        html`<span style="white-space: nowrap">${formatBusinessDate(row.day, locale)}</span>`,
       sortValue: (row) => row.day,
     },
     {
