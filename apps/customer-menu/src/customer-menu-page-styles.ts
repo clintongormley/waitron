@@ -136,7 +136,7 @@ export const customerMenuPageStyles = [
     .no-results {
       margin-block-start: calc(var(--wt-space-2) + var(--wt-space-3));
     }
-    header + [role="status"] + .members {
+    :is(header, search) + [role="status"] + .members {
       margin-block-start: var(--wt-space-4);
     }
     .menu-title,
@@ -501,6 +501,9 @@ export const customerMenuPageStyles = [
       display: flex;
       flex-direction: column;
       min-block-size: calc(100dvb - var(--menu-padding));
+    }
+    wt-tabs[data-showing-order] + .order-bar {
+      display: none;
     }
     .detail .order-bar {
       padding-block-start: var(--wt-space-4);

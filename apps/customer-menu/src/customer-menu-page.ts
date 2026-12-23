@@ -40,7 +40,6 @@ import {
   filterCustomerMenu,
   hasCautionedChoice,
 } from "./customer-menu-filters.js";
-
 registerIcons(NUTRITION_ICONS);
 
 type Words = ReturnType<typeof guestMenuWords>;
@@ -930,7 +929,7 @@ export class CustomerMenuPage extends LitElement {
         ${noResults ? emptyMessage : nothing}
       </div>
       ${members(visible, this.standalone ? 2 : 3)} ${legend(subtitleTag, words)}
-      ${this.#reportLink(words)} ${this.#filterDialog(words)} ${order?.bar}`;
+      ${this.#reportLink(words)} ${this.#filterDialog(words)}`;
     return html`<article
       lang=${menu.language}
       data-theme=${this.appearance?.scheme ?? "light"}
@@ -979,6 +978,7 @@ export class CustomerMenuPage extends LitElement {
           ${place}${notice} ${bill ? nothing : search}
         </header>
         ${bill ? tableTabs(this.table!.table.name, bill, words, money, html`${search}${list}`) : list}
+        ${order?.bar}
       </div>
     </article>`;
   }

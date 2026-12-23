@@ -147,6 +147,11 @@ export function tableTabs(
   const empty = !bill.setMenus.length && !bill.courses.some((course) => course.dishes.length);
   const sets = new Map(bill.setMenus.map((set) => [set.id, set.name]));
   return html`<wt-tabs
+    @wt-tab-change=${(event: CustomEvent<{ value: string }>) =>
+      (event.currentTarget as HTMLElement).toggleAttribute(
+        "data-showing-order",
+        event.detail.value === "order",
+      )}
     label=${tableName}
     lang=${language}
     .items=${[
