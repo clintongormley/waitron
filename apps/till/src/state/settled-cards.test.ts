@@ -1,0 +1,138 @@
+import { describe, expect, it, vi } from "vitest";
+import { balanceOf, cardPaymentOf } from "../../test/bill-pay-app.js";
+import type { BillPaymentView } from "../api/payments-api.js";
+import { clearMissing, markWindow, type CardOutcomeMark } from "./presented-reader.js";
+import {
+  noteCheckedCard,
+  readMarkedBill,
+  settleFoundCards,
+  settleWindowCards,
+} from "./settled-cards.js";
+
+const card = (submissionId: string, state: BillPaymentView["state"]) =>
+  cardPaymentOf({ submissionId, state });
+
+/** The bill-payment window's cards on one bill, in the order they were sent. */
+const windowMark = (...ids: string[]) =>
+  ids.reduce<CardOutcomeMark | undefined>((mark, id) => markWindow(mark, id, "reader"), undefined)!;
+const marksOf = (...bills: [string, CardOutcomeMark][]) => new Map(bills);
+
+/** The marked cards, by ending each in turn until its bill's mark goes. */
+const stillMarked = (marks: Map<string, CardOutcomeMark>, billId: string, ...ids: string[]) =>
+  ids.filter((id) => {
+    const before = JSON.stringify(marks.get(billId));
+    settleWindowCards(marks, [card(id, "failed")]);
+    return JSON.stringify(marks.get(billId)) !== before;
+  });
+
+describe("settleWindowCards", () => {
+  it.each(["received", "declined", "failed"] as const)(
+    "drops the mark of a card the box lists as %s",
+    (state) => {
+      const marks = marksOf(["wo-1", windowMark("sub-1")]);
+      expect(settleWindowCards(marks, [card("sub-1", state)])).toBe(true);
+      expect(marks.size).toBe(0);
+    },
+  );
+
+  it.each([
+    ["is not in the answer", []],
+    ["is still waiting", [card("sub-1", "pending")]],
+    [
+      "is still waiting beside another that was refused",
+      [card("sub-2", "failed"), card("sub-1", "pending")],
+    ],
+    ["is not in an answer listing another that was received", [card("sub-2", "received")]],
+  ])("keeps the mark of a card that %s", (_, payments) => {
+    const marks = marksOf(["wo-1", windowMark("sub-1")]);
+    expect(settleWindowCards(marks, payments)).toBe(false);
+    expect(marks.get("wo-1")).toEqual(windowMark("sub-1"));
+  });
+
+  it("drops only the card answered, whichever of three it is", () => {
+    for (const answered of ["sub-1", "sub-2", "sub-3"]) {
+      const marks = marksOf(["wo-1", windowMark("sub-1", "sub-2", "sub-3")]);
+      settleWindowCards(marks, [card(answered, "failed")]);
+      const left = ["sub-1", "sub-2", "sub-3"].filter((id) => id !== answered);
+      expect(stillMarked(marks, "wo-1", ...left)).toEqual(left);
+      expect(marks.size).toBe(0);
+    }
+  });
+
+  it("drops a card listed on the bill made for its dishes, and leaves another bill's card", () => {
+    const marks = marksOf(["wo-table", windowMark("sub-1")], ["wo-2", windowMark("sub-2")]);
+    settleWindowCards(marks, [card("sub-1", "failed")]);
+    expect([...marks.keys()]).toEqual(["wo-2"]);
+  });
+
+  it("leaves Pay's whole-bill card marked, alone or beside the window's card", () => {
+    const pay = { submissionId: "sub-pay", cause: "reader" } as const;
+    const marks = marksOf(["wo-1", pay], ["wo-2", markWindow(pay, "sub-1")]);
+    settleWindowCards(marks, [card("sub-pay", "failed"), card("sub-1", "failed")]);
+    expect(marks.get("wo-1")).toEqual(pay);
+    expect(marks.get("wo-2")).toEqual(pay);
+  });
+});
+
+it("a card sent again is marked once, so not_received leaves only the other", () => {
+  const marks = marksOf(["wo-1", windowMark("sub-1", "sub-2", "sub-1")]);
+  clearMissing(marks, "wo-1", "sub-1");
+  expect(stillMarked(marks, "wo-1", "sub-1", "sub-2")).toEqual(["sub-2"]);
+});
+
+describe("noteCheckedCard", () => {
+  it("drops the checked card though the balance does not list it, and leaves an earlier one", () => {
+    const marks = marksOf(["wo-1", windowMark("sub-1", "sub-2")]);
+    const balance = balanceOf({ workingOrderId: "wo-1" });
+    noteCheckedCard(marks, "wo-1", { payment: card("sub-2", "failed"), balance });
+    expect(stillMarked(marks, "wo-1", "sub-2", "sub-1")).toEqual(["sub-1"]);
+  });
+
+  it("keeps the mark, and what it says of the reader, when another card is the one still waiting", () => {
+    const marks = marksOf(["wo-1", windowMark("sub-1")]);
+    noteCheckedCard(marks, "wo-1", { payment: card("sub-2", "pending"), balance: balanceOf() });
+    expect(marks.get("wo-1")).toEqual(windowMark("sub-1"));
+  });
+
+  it.each(["unread", "not_checked"])("keeps the card after a check that ended %s", (code) => {
+    const marks = marksOf(["wo-1", windowMark("sub-1")]);
+    noteCheckedCard(marks, "wo-1", { code });
+    expect(marks.get("wo-1")?.windowSubmissionId).toBe("sub-1");
+  });
+});
+
+describe("readMarkedBill", () => {
+  it("answers nothing for a failed read, and asks nothing for an unmarked bill", async () => {
+    const getBillBalance = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+    const marks = marksOf(["wo-1", windowMark("sub-1")]);
+    expect(await readMarkedBill(marks, { getBillBalance }, "wo-2")).toBeUndefined();
+    expect(getBillBalance).not.toHaveBeenCalled();
+    expect(await readMarkedBill(marks, { getBillBalance }, "wo-1")).toBeUndefined();
+    expect(getBillBalance).toHaveBeenCalledOnce();
+  });
+});
+
+describe("settleFoundCards", () => {
+  const settle = (payments: BillPaymentView[], payOpen = false) => {
+    const marks = marksOf(["wo-1", { submissionId: "sub-pay", cause: "reader" }]);
+    const dropWholeBill = vi.fn();
+    settleFoundCards(marks, { dropWholeBill }, "wo-1", { payments }, payOpen);
+    return { marks, dropWholeBill };
+  };
+
+  it("drops Pay's ended card with the client's request for it", () => {
+    const { marks, dropWholeBill } = settle([card("sub-pay", "failed")]);
+    expect(marks.size).toBe(0);
+    expect(dropWholeBill).toHaveBeenCalledExactlyOnceWith("wo-1", "sub-pay");
+  });
+
+  it.each([
+    ["is still waiting", [card("sub-pay", "pending")], false],
+    ["is not listed", [card("sub-1", "failed")], false],
+    ["ended while Pay is open on it", [card("sub-pay", "failed")], true],
+  ] as const)("keeps Pay's card and its request when it %s", (_, payments, payOpen) => {
+    const { marks, dropWholeBill } = settle([...payments], payOpen);
+    expect(marks.get("wo-1")).toEqual({ submissionId: "sub-pay", cause: "reader" });
+    expect(dropWholeBill).not.toHaveBeenCalled();
+  });
+});

@@ -1,5 +1,5 @@
 import type { PaymentHost } from "./bill-payment-results.js";
-import { checkedWindowCard } from "./presented-reader.js";
+import { noteCheckedCard } from "./settled-cards.js";
 import { formatMoney } from "@waitron/shared";
 import { currentLocale, t } from "../i18n/t.js";
 import type { PayNotice } from "../widgets/pay-equipment.js";
@@ -322,9 +322,9 @@ export async function reportCheckedCard(
   if (!sameBill()) return;
   // Closing a settled bill with a mark would request the same receipt again.
   const settled = balance.status === "settled";
-  if (settled) checkedWindowCard(app.unknownCardOutcome, billId, result);
+  if (settled) noteCheckedCard(app.unknownCardOutcome, billId, result);
   await app.rereadPayingOrder(original, balance);
   if (!sameBill()) return;
-  if (!settled) checkedWindowCard(app.unknownCardOutcome, billId, result);
+  if (!settled) noteCheckedCard(app.unknownCardOutcome, billId, result);
   app.sayLateCard(payment, billId);
 }

@@ -6,15 +6,16 @@ import type { BillBalance, TillSaleResult } from "../api/payments-api.js";
 import { t } from "../i18n/t.js";
 import {
   answerReader,
-  checkedWindowCard,
   type CardOutcomeMark,
   type MarkedPay,
+  markWindow,
   noteCardOutcome,
   type PresentedReaderHost,
   type ReaderAnswer,
   settleCardMark,
   unansweredCard,
 } from "./presented-reader.js";
+import { noteCheckedCard } from "./settled-cards.js";
 
 const balance = { workingOrderId: "wo-1", outstanding: "32.00" } as BillBalance;
 const ticket = { saleId: "s-1" } as unknown as TillSaleResult;
@@ -454,12 +455,12 @@ describe("noteCardOutcome", () => {
 
 describe("unansweredCard", () => {
   it("replaces a missing box reply when Check again confirms the payment is pending", () => {
-    const marks = new Map<string, CardOutcomeMark>([["wo-4", { fromWindow: true }]]);
+    const marks = new Map([["wo-4", markWindow(undefined, "sub-1")]]);
     const payment = cardPaymentOf({ state: "pending", receivedAt: null });
     const held = balanceOf({ reserved: "50.00", outstanding: "70.00", payments: [payment] });
     expect(unansweredCard(marks.get("wo-4")!)).toBe("sale.unconfirmed");
 
-    checkedWindowCard(marks, "wo-4", { payment, balance: held });
+    noteCheckedCard(marks, "wo-4", { payment, balance: held });
 
     expect(unansweredCard(marks.get("wo-4")!)).toBe("deferred_close.payment_unconfirmed");
   });

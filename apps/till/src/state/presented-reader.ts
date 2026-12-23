@@ -1,10 +1,5 @@
 import { wholeBillSendUnanswered, type TillApi } from "../api/client.js";
-import type {
-  BillBalance,
-  BillPaymentView,
-  PayOutcome,
-  TillSaleResult,
-} from "../api/payments-api.js";
+import type { BillBalance, PayOutcome, TillSaleResult } from "../api/payments-api.js";
 import type { StringKey } from "../i18n/strings.js";
 import { t } from "../i18n/t.js";
 import { PRESENTED_CARD_REFUSALS } from "../till-app-helpers.js";
@@ -74,6 +69,11 @@ export interface PresentedReaderHost {
   setCaptureWarning(warning: NonNullable<PayOutcome["captureWarning"]> | null): void;
 }
 
+export interface WindowCard {
+  id: string;
+  cause?: Cause;
+}
+
 /** A bill whose card outcome is unknown: Pay's card under `submissionId`, the bill-payment
  * window's card (`fromWindow`), or both; each with what the box last said of it. */
 export interface CardOutcomeMark {
@@ -86,7 +86,8 @@ export interface CardOutcomeMark {
   fromWindow?: true;
   windowCause?: Cause;
   windowSubmissionId?: string;
-  earlierWindow?: { id: string; cause?: Cause };
+  /** The window's cards sent before that one and still unanswered, the last sent first. */
+  earlierWindows?: readonly WindowCard[];
 }
 
 export function missingCharge(checking: boolean, code: unknown, pending?: PayRefusal) {
@@ -99,9 +100,9 @@ export function markWindow(
   windowCause?: Cause,
 ): CardOutcomeMark {
   const prior = mark.windowSubmissionId;
-  const earlierWindow =
-    prior && prior !== id ? { id: prior, cause: mark.windowCause } : mark.earlierWindow;
-  return { ...mark, earlierWindow, fromWindow: true, windowSubmissionId: id, windowCause };
+  const before = prior ? [{ id: prior, cause: mark.windowCause }] : [];
+  const earlierWindows = [...before, ...(mark.earlierWindows ?? [])].filter((c) => c.id !== id);
+  return { ...mark, earlierWindows, fromWindow: true, windowSubmissionId: id, windowCause };
 }
 
 export function clearMissing(
@@ -111,10 +112,11 @@ export function clearMissing(
 ) {
   const mark = marks.get(id);
   if (mark?.windowSubmissionId !== submissionId) return;
-  if (mark.earlierWindow) {
-    mark.windowSubmissionId = mark.earlierWindow.id;
-    mark.windowCause = mark.earlierWindow.cause;
-    delete mark.earlierWindow;
+  const [last, ...earlier] = mark.earlierWindows ?? [];
+  if (last) {
+    mark.windowSubmissionId = last.id;
+    mark.windowCause = last.cause;
+    mark.earlierWindows = earlier;
     return;
   }
   if (mark.submissionId) {
@@ -122,22 +124,6 @@ export function clearMissing(
     delete mark.windowSubmissionId;
     delete mark.windowCause;
   } else marks.delete(id);
-}
-
-export function checkedWindowCard(
-  marks: Map<string, CardOutcomeMark>,
-  id: string,
-  result: { payment: BillPaymentView; balance: BillBalance } | PayRefusal,
-) {
-  const mark = marks.get(id);
-  if (!mark?.fromWindow) return;
-  if ("payment" in result) {
-    if (result.balance.workingOrderId !== id) return;
-    if (result.payment.state === "pending") marks.set(id, { ...mark, windowCause: "pending" });
-    else if (!mark.submissionId && !result.balance.payments.some((p) => p.state === "pending"))
-      marks.delete(id);
-  } else if (result.code === "unread" && mark.windowCause === "reader")
-    marks.set(id, { ...mark, windowCause: undefined });
 }
 
 /** What Find a bill's window says of a marked bill. When both cards are unanswered, Pay's decides. */

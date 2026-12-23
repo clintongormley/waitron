@@ -1,5 +1,5 @@
 import { lateCardNotice } from "../state/paid-settlement.js";
-import type { BillPaymentView } from "../api/payments-api.js";
+import type { BillBalance, BillPaymentView } from "../api/payments-api.js";
 import { heldOrderLoadRefusal } from "../till-app-helpers.js";
 import type { BillPaying } from "../state/table-pay-quote.js";
 import type { FoundBillOpening, FoundBillOpeningHost } from "./found-bill-opening.js";
@@ -9,6 +9,7 @@ import type { StringKey } from "../i18n/strings.js";
 import { owedChangedWords } from "../state/counter-owed.js";
 import { isOrderGone } from "../state/counter-copies-read.js";
 import { TABLE_REQUEST_LIMIT_MS } from "../state/draft-request.js";
+import { readMarkedBill, settleFoundCards } from "../state/settled-cards.js";
 import { withinLimit } from "../state/write-answer.js";
 
 import { foundBillEdit } from "../state/bill-edit.js";
@@ -47,6 +48,21 @@ async function readFoundDebt(api: TillApi, id: string, stop: AbortSignal) {
   if (row === null) return null;
   if (row?.workingOrderId !== id) return undefined;
   return row.stillOwed === "0.00" ? null : row;
+}
+
+/** The bill as Find a bill opens it. A marked bill's balance is read first, so the bill's own amount,
+ * read after it, counts any card the box has ended. */
+export async function readFoundBill(h: FoundBillOpeningHost, id: string, signal: AbortSignal) {
+  const api = h.api();
+  const balance = await readMarkedBill(h.unknownCardOutcome, api, id, signal);
+  const row = await api.getFindBill(id, { signal });
+  if (balance && !signal.aborted && row.stillOwed !== "0.00") settleMarked(h, id, balance);
+  return row;
+}
+
+function settleMarked(h: FoundBillOpeningHost, id: string, balance: BillBalance) {
+  const payOpen = h.wholePay().presentedNow() !== null;
+  settleFoundCards(h.unknownCardOutcome, h.api(), id, balance, payOpen);
 }
 
 // A pending reader can remove the collection options from the reply while the bill still owes.
@@ -185,6 +201,7 @@ export async function refreshCollection(
   )
     return;
   const stop = opening.startRead().signal;
+  const balance = await readMarkedBill(h.unknownCardOutcome, api, billId, stop);
   const row = await readFoundDebt(api, billId, stop);
   const open = checks.billPaying;
   if (
@@ -206,7 +223,8 @@ export async function refreshCollection(
     return;
   }
   if (!before) return;
-  const waiting = !!back?.balance?.payments.some(
+  if (balance) settleMarked(h, billId, balance);
+  const waiting = !!(back && (balance ?? back.balance))?.payments.some(
     (p) => p.state === "pending" && p.entry === "reader",
   );
   opening.showCollection(
