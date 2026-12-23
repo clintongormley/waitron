@@ -561,6 +561,9 @@ To share the same dish in another language, switch languages while it is open an
 
 Each public menu ends with **Report illegal content**. Reports go to Waitron, not to you.
 
+After you go live, scan a QR code you printed during preparation.
+If it opens the menu at the same address with current prices, keep your printed codes.
+
 When you switch a live menu off or change its address, replace the links and printed QR codes that
 used the old address.
 

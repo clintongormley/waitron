@@ -561,6 +561,9 @@ noutro idioma, cambia de idioma co prato aberto e copia o novo enderezo.
 
 Cada carta pública remata con **Denunciar contido ilegal**. As denuncias chegan a Waitron, non a ti.
 
+Cando pases a vendas reais, escanea un código QR que imprimises durante a preparación.
+Se abre a carta no mesmo enderezo cos prezos actuais, conserva os códigos impresos.
+
 Se desactivas unha carta publicada ou cambias o seu enderezo, substitúe as ligazóns e os códigos
 QR impresos que usaban o enderezo anterior.
 

@@ -561,6 +561,9 @@ Per compartir el mateix plat en un altre idioma, canvia d’idioma amb el plat o
 
 Cada carta pública acaba amb **Denuncia contingut il·legal**. Les denúncies arriben a Waitron, no a tu.
 
+Quan passis a vendes reals, escaneja un codi QR que hagis imprès durant la preparació.
+Si s’obre la carta a la mateixa adreça amb els preus actuals, conserva els codis impresos.
+
 Quan desactives una carta en línia o en canvies l’adreça, substitueix els enllaços i els codis QR impresos que
 feien servir l’adreça anterior.
 

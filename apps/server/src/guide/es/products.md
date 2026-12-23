@@ -607,6 +607,9 @@ Para compartir el mismo plato en otro idioma, cambia de idioma con el plato abie
 
 Cada carta pública termina con **Denunciar contenido ilegal**. Las denuncias llegan a Waitron, no a ti.
 
+Cuando pases a ventas reales, escanea un código QR que hayas impreso durante la preparación.
+Si se abre la carta en la misma dirección con los precios actuales, conserva los códigos impresos.
+
 Si desactivas una carta en línea o cambias su dirección, sustituye los enlaces y los códigos QR
 impresos que usaban la dirección anterior.
 
