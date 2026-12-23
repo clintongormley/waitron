@@ -17,6 +17,8 @@ export interface RefundNotice {
   amount: string;
   method: "cash" | "card";
   terminal: boolean;
+  /** Where the box emailed the corrected receipt, when staff did not see that address. */
+  emailedTo?: string;
 }
 
 /** The payment just taken: the change it handed back, null for a card; for a card still at the
@@ -216,6 +218,8 @@ export function refundNotice(refunded: RefundNotice | null): TemplateResult | ty
     : html`<p class="taken" role="status" data-pay-refunded>${refundedText(refunded)}</p>`;
 }
 
+export const emailedToText = (address: string) => fill(t("invoice.pay_emailed_to"), { address });
+
 export function refundedText(refunded: RefundNotice): string {
   const key: StringKey =
     refunded.state === "failed"
@@ -228,6 +232,7 @@ export function refundedText(refunded: RefundNotice): string {
             ? "bill_refund.done_terminal"
             : "bill_refund.done_card";
   const message = t(key).replace("{amount}", () => formatMoney(refunded.amount, currentLocale()));
+  if (refunded.emailedTo !== undefined) return `${message} ${emailedToText(refunded.emailedTo)}`;
   return refunded.state === "failed" && refunded.refusalReason === "provider_balance_unavailable"
     ? `${message} ${t("refund.provider_balance_unavailable")}`
     : message;

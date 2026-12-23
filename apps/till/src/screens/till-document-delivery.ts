@@ -88,6 +88,8 @@ interface DocumentDeliveryView {
   invoiceDeliveryRefusal?: { code?: string };
   invoiceEmailOpen: boolean;
   invoiceEmailRefusal?: InvoiceEmailRefusal;
+  /** The address the box last accepted for this document. */
+  invoiceEmailedTo?: string;
   refundPrintBusy: boolean;
   reprintAsking: ReceiptCopyChoice | null;
 }
@@ -205,6 +207,7 @@ export class TillDocumentDelivery {
       invoiceDeliveryRefusal: undefined,
       invoiceEmailOpen: false,
       invoiceEmailRefusal: undefined,
+      invoiceEmailedTo: undefined,
     });
     this.stopDeliveryReread();
     this.#update({ originalReceiptAvailable: invoiceIssuedNow });
@@ -770,7 +773,10 @@ export class TillDocumentDelivery {
       target,
       (requestKey) => emailTicketInvoice(this.callbacks.api(), target, recipient, requestKey),
       {
-        sent: () => this.onEmailCancel(),
+        sent: () => {
+          this.#update({ invoiceEmailedTo: recipient });
+          this.onEmailCancel();
+        },
         refused: (refusal) => this.#update({ invoiceEmailRefusal: refusal }),
       },
     );

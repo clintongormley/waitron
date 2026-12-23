@@ -540,6 +540,10 @@ l’import i el motiu de devolució que havies triat.
 Si un compte obert mostra que has cobrat de més, tria **Retorna** amb l’import sobrant en aquell
 compte. Si està disponible, **Efectiu** ja està seleccionat. Per retornar els diners a una targeta, tria-la i comprova l’import de **Retorna** abans de prémer el botó.
 
+Si aquesta devolució corregeix un tiquet i la finestra ofereix les dues opcions, tria
+**Imprimeix el tiquet** o **Envia per correu**. Si el tiquet ja es va enviar per correu, l’adreça ja
+surt escrita. Si el tiquet corregit no es pot imprimir ni enviar, surt a **Avisos** al tauler.
+
 Si un canvi deixaria el compte per sota del total dels pagaments amb tiquet o factura propis,
 [retorna la diferència en aquells documents](table-service.md#give-money-back) abans de tornar a provar
 el canvi.

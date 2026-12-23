@@ -4259,6 +4259,11 @@ export class TillApp extends TillStartup {
       closeBillPaying: app.#closeBillPaying.bind(app),
       holdingReload: app.#box.holdingReload.bind(app.#box),
       newSaleAfterSettled: app.#newSaleAfterSettled.bind(app),
+      showDocument: (billId, ticket, document) => {
+        app.result = ticket;
+        app.#showTicket(billId, true, document);
+      },
+      say: (message) => (app.nfcNotice = { message, tone: "info" }),
       rereadPayingOrder: app.#paymentChecks.rereadPayingOrder.bind(app.#paymentChecks),
 
       label: (open) =>
@@ -5311,9 +5316,11 @@ export class TillApp extends TillStartup {
   }
 
   /** A settled order is no longer held, so reading it again would only say it is gone. */
-  async #newSaleAfterSettled(): Promise<void> {
+  async #newSaleAfterSettled(showDocument?: () => void): Promise<void> {
     void this.#handOver.afterPayment(this.#store.id);
-    this.#replaceBasket(() => keepReceiptWarning(this.#billActionHost, () => this.#onNewSale()));
+    if (showDocument) showDocument();
+    else
+      this.#replaceBasket(() => keepReceiptWarning(this.#billActionHost, () => this.#onNewSale()));
     await this.#refreshAfterWrite("held", "refresh.held_after_sale");
   }
 

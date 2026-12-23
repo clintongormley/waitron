@@ -74,6 +74,8 @@ export function settlementDocumentView({
     .deliveryRefusal=${delivery.invoiceDeliveryRefusal}
     .emailOpen=${delivery.invoiceEmailOpen}
     .emailRefusal=${delivery.invoiceEmailRefusal}
+    .undelivered=${document.undelivered}
+    .emailedTo=${delivery.invoiceEmailedTo}
     .canPrintReceipt=${canPrintReceipt}
     @invoice-printer-open=${(event: CustomEvent<{ role: "receipt" | "invoice" }>) => void documentDelivery.readInvoicePrinters(event.detail.role)}
     @equipment-change=${(event: CustomEvent<EquipmentChange>) => documentDelivery.onInvoiceEquipmentChange(event)}
