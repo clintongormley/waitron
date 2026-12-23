@@ -32,7 +32,7 @@ interface HistoryRefund {
   createdAt: string;
   completedAt: string | null;
 }
-interface HistoryPayment extends BillMoneyPayment {
+export interface HistoryPayment extends BillMoneyPayment {
   state: "pending" | "received" | "declined" | "failed";
   method: keyof typeof PAYMENT_METHODS;
   by?: string;

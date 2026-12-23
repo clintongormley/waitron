@@ -24,7 +24,7 @@ export function refundMethodName(locale: string, cash: boolean, last4?: string |
   return last4 ? fill(words["bill_refund.card_digits"], { last4 }) : words["tender.card"];
 }
 
-interface Offer {
+export interface RefundOffer {
   method: "cash" | "card";
   paymentId?: string;
   maximum: string;
@@ -32,7 +32,10 @@ interface Offer {
   reason?: { code: string } | null;
 }
 
-export function refundChoices<T extends Offer, P extends { id: string; cardLast4?: string | null }>(
+export function refundChoices<
+  T extends RefundOffer,
+  P extends { id: string; cardLast4?: string | null },
+>(
   offers: readonly T[],
   payments: readonly P[],
   options: {

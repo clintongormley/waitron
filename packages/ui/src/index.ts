@@ -5,6 +5,7 @@ export {
   refundChoices,
   wayLines,
   wayLinesStyles,
+  type RefundOffer,
   type RefundWayRow,
 } from "./bill-money/way-lines.js";
 export { applyTokens } from "./tokens/index.js";
@@ -378,4 +379,9 @@ export { TableRequestController } from "./components/table-request-controller.js
 export { startWithPopover } from "./popover-startup.js";
 
 export { tickGroup, tickList, tickListRows, tickListStyles } from "./tick-list.js";
-export { PAYMENT_METHODS, paymentHistory, billHistoryStyles } from "./bill-money/history.js";
+export {
+  type HistoryPayment,
+  PAYMENT_METHODS,
+  paymentHistory,
+  billHistoryStyles,
+} from "./bill-money/history.js";

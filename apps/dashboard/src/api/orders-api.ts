@@ -1,7 +1,17 @@
+import type { BillMoneyBalance, HistoryPayment, RefundOffer } from "@waitron/ui";
 import type { RecipientIdentifierType, RecipientIdentifier } from "@waitron/country-packs";
 import type { DashboardRequest, DownloadedFile } from "@waitron/dashboard-kit";
 import type { AllergenDeclaration as AllergenEntry, PendingDiscountView } from "@waitron/shared";
 import { ReportingApi } from "./reporting-api.js";
+
+export interface OrderMoney extends BillMoneyBalance {
+  overpaid: string;
+  timeZone?: string;
+  payments: readonly (HistoryPayment & { id: string; entry: "manual" | "reader" | null })[];
+  refundDestinations?: { overpaid: RefundOffer[] };
+}
+
+type OrderRefund = HistoryPayment["refunds"][number];
 
 export interface InvoiceCustomerSearchDto {
   taxId: string;
@@ -271,6 +281,43 @@ export class OrdersApi extends ReportingApi {
   }
   getOrder(id: string): Promise<OrderDetailDto> {
     return this.#request(`/management-api/orders/${encodeURIComponent(id)}`, "GET");
+  }
+  getOrderMoney(id: string): Promise<OrderMoney> {
+    return this.#request(
+      `/management-api/orders/${encodeURIComponent(id)}/money`,
+      "GET",
+      undefined,
+      { passive: true },
+    );
+  }
+  keepOrderOverpayment(id: string, submissionId: string, overpaid: string): Promise<OrderMoney> {
+    return this.#request(
+      `/management-api/orders/${encodeURIComponent(id)}/overpaid/keep-as-tip`,
+      "POST",
+      { submissionId, overpaid },
+    );
+  }
+  refundOrderOverpayment(
+    id: string,
+    paymentId: string,
+    request: {
+      submissionId: string;
+      appliedAmount: string;
+      reason: string;
+      manualConfirmed?: true;
+    },
+  ): Promise<{ refund: OrderRefund; balance: OrderMoney }> {
+    return this.#request(
+      `/management-api/orders/${encodeURIComponent(id)}/payments/${encodeURIComponent(paymentId)}/refunds`,
+      "POST",
+      { ...request, tipAmount: "0.00", overpaid: true },
+    );
+  }
+  resolveOrderRefund(id: string, refundId: string): Promise<{ outcome: OrderRefund["state"] }> {
+    return this.#request(
+      `/management-api/orders/${encodeURIComponent(id)}/refunds/${encodeURIComponent(refundId)}/resolve`,
+      "POST",
+    );
   }
   getOrderPrinters(): Promise<{ id: string; name: string }[]> {
     return this.#request("/management-api/orders/printers", "GET");
