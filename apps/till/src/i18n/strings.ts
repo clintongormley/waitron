@@ -39,6 +39,7 @@ import {
 import { catalanOrderEntry, valencianOrderEntry } from "./strings/order.js";
 import { galicianOrderEntry } from "./strings/order-gl.js";
 import { catalanPay, valencianPay } from "./strings/pay.js";
+import { basquePay } from "./strings/pay-eu.js";
 import { galicianPay } from "./strings/pay-gl.js";
 import {
   basqueRecovery,
@@ -6437,6 +6438,7 @@ export const catalogues: Record<string, Partial<Record<StringKey, string>>> = {
     ...basqueFloor,
     ...basqueOrderEntry,
     ...basqueDiscounts,
+    ...basquePay,
     ...basqueKitchen,
     "server.none_answering": readStateCopy("eu-ES").unreachable,
     ...basqueTableAllergies,
