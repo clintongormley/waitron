@@ -105,10 +105,21 @@ Keep [Formats](../../../DESIGN.md#formats) and [Patterns](../../../DESIGN.md#pat
 
 ### 03 T4–5 · Order service
 
+`till-station-board.ts` uses the shared list formatter for merged station names.
+`till-station-screen.test.ts` checks the Basque conjunction in the Columns window.
+`till-pass-screen.allergy.test.ts` checks shared allergy warnings on Pass and the monitor.
+
     Land-check:
     product: 865-1325
     tests: 55-145
     files:
+    - apps/till/src/i18n/strings/floor-eu.ts
+    - apps/till/src/i18n/strings/table-allergies.ts
+    - apps/till/src/i18n/strings/recovery.ts
+    - docs/superpowers/plans/2026-12-23-d-a2236-basque-screens.md
+    - apps/till/src/screens/till-station-board.ts
+    - apps/till/src/screens/till-station-screen.test.ts
+    - apps/till/src/screens/till-pass-screen.allergy.test.ts
     - scripts/staff-catalogues.test.ts
     - apps/till/src/i18n/strings.ts
     - apps/till/src/i18n/codes.ts

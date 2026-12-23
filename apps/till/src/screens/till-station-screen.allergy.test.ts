@@ -109,6 +109,28 @@ describe("A669 boards acknowledgement", () => {
     expect(text).toContain("May: milk");
     expect(text).toContain("Tom: eggs");
   });
+  it("keeps the recorded kinds and the changed warning in Basque", async () => {
+    const reading = snapshot();
+    reading.items[0]!.items[0]!.allergy = {
+      ...allergyBlock,
+      allergens: { nuts: { kinds: ["almonds"] }, gluten: { kinds: ["wheat"] } },
+      sentAnyway: true,
+      clashes: { nuts: { kinds: ["almonds"] } },
+    };
+    const { el } = await mount(false, { getStationQueue: async () => reading }, "eu-ES");
+    const root = queue(el).shadowRoot!;
+    const warning = root.querySelector('[data-item="ticked"] [data-kitchen-allergy]')!;
+    const nuts = allergenLabel("nuts", { kinds: ["almonds"] }, "eu-ES");
+    const cereal = allergenLabel("gluten", { kinds: ["wheat"] }, "eu-ES");
+    expect(warning.textContent).toContain(`${nuts.toLowerCase()} eta ${cereal.toLowerCase()}`);
+    expect(warning.querySelector(".kitchen-allergy-clash")!.textContent).toBe(
+      t("kitchen_allergy.clash"),
+    );
+    expect(root.querySelector("[data-notice] [data-kitchen-allergy]")!.textContent).toContain(
+      t("allergy.allergies_label"),
+    );
+  });
+
   it("joins the recorded Galician allergen kinds and marks the clash on Station", async () => {
     const reading = snapshot();
     reading.items[0]!.items[0]!.allergy = {

@@ -1,3 +1,4 @@
+import { allergenLabel } from "@waitron/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TillApi } from "../api/client.js";
 import type { PassBoard } from "../api/kitchen-api.js";
@@ -62,6 +63,19 @@ describe("A669 boards pass", () => {
     expect(text).not.toContain("For the table");
     expect(text).toContain("May: milk");
     expect(text).toContain("Tom: eggs");
+  });
+  it.each(["pass", "monitor"] as const)("names shared allergens in Basque on %s", async (mode) => {
+    setLocale("eu-ES");
+    const board = allergyBoard();
+    board.inProgress[0]!.items[0]!.allergy = sharedWarning;
+    const { root } = await mount(mode, board);
+    const text = root().querySelector('[data-item="ticked"] [data-kitchen-allergy]')!.textContent;
+    expect(text).toContain(t("allergy.for_table"));
+    expect(text).toContain("May: " + allergenLabel("milk", {}, "eu-ES").toLowerCase());
+    expect(text).toContain("Tom: " + allergenLabel("eggs", {}, "eu-ES").toLowerCase());
+    expect(root().querySelector("[data-allergy-marker]")!.getAttribute("aria-label")).toBe(
+      t("kitchen_allergy.marker"),
+    );
   });
   it("names the allergy for staff viewing Pass in Galician", async () => {
     setLocale("gl-ES");

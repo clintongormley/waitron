@@ -2480,6 +2480,15 @@ describe("till-station-screen device mode with several stations (A366 decision 7
       },
     );
 
+    it("joins merged station names in Basque in the Columns window", async ({ onTestFinished }) => {
+      const previous = currentLocale();
+      onTestFinished(() => setLocale(previous));
+      setLocale("eu-ES");
+      const { el } = await mountMerged();
+      await openColumns(el);
+      expect(windowBoardName(el)).toBe("Kitchen eta Bar");
+    });
+
     it("hiding a column hides it on that station’s tab only, and showing it brings it back", async () => {
       const { el } = await mountFor("dev-1");
       await openColumns(el);

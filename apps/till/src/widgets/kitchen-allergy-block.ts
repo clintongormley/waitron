@@ -43,7 +43,8 @@ export const kitchenAllergyStyles = css`
 
 function allergyLanguage() {
   const locale = currentLocale();
-  if (locale === "ca-ES" || locale === "ca-ES-valencia" || locale === "gl-ES") return locale;
+  if (locale === "ca-ES" || locale === "ca-ES-valencia" || locale === "gl-ES" || locale === "eu-ES")
+    return locale;
   return locale.split("-")[0] === "es" ? "es" : "en";
 }
 

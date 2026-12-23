@@ -13,7 +13,7 @@ import {
   watchedStationHeading,
 } from "../widgets/kitchen-station-settings.js";
 import "./till-pass-screen.js";
-import type { StationColour } from "@waitron/shared";
+import { conjunctionList, type StationColour } from "@waitron/shared";
 import type {
   KitchenNotice,
   StationPrinterDown,
@@ -338,8 +338,9 @@ function tabbedBody(
 }
 
 const mergedName = (stations: WorkedStation[]) =>
-  new Intl.ListFormat(currentLocale(), { type: "conjunction" }).format(
+  conjunctionList(
     stations.map((station) => station.name),
+    currentLocale(),
   );
 
 const stationNames = (stations: WorkedStation[]) =>

@@ -1,3 +1,4 @@
+import { basqueOrderEntry } from "./strings/order-eu.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { basqueSignInAndShell } from "./strings/sign-in-eu.js";
 import { basqueFloor } from "./strings/floor-eu.js";
@@ -22,7 +23,12 @@ import {
   galicianHoursAndDrawer,
   valencianHoursAndDrawer,
 } from "./strings/hours-and-drawer.js";
-import { catalanKitchen, galicianKitchen, valencianKitchen } from "./strings/kitchen.js";
+import {
+  basqueKitchen,
+  catalanKitchen,
+  galicianKitchen,
+  valencianKitchen,
+} from "./strings/kitchen.js";
 import { catalanOrderEntry, valencianOrderEntry } from "./strings/order.js";
 import { galicianOrderEntry } from "./strings/order-gl.js";
 import { catalanPay, valencianPay } from "./strings/pay.js";
@@ -6430,6 +6436,8 @@ export const catalogues: Record<string, Partial<Record<StringKey, string>>> = {
     ...basqueSignInAndShell,
     ...basqueRecovery,
     ...basqueFloor,
+    ...basqueOrderEntry,
+    ...basqueKitchen,
     "server.none_answering": readStateCopy("eu-ES").unreachable,
     ...basqueTableAllergies,
     "bill_pay.late_received": "Txartelarekin egindako aurreko ordainketa ({amount}) ondo egin da.",

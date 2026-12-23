@@ -184,6 +184,23 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
       "No es pot fer seure ningú en esta taula fins que s’haja resolt. Deixa-la ací manté la taula al seu lloc fins que es torne a preparar la sala i permet fer-la servir de seguida.",
   },
   "eu-ES": {
+    "help.menu.dishes":
+      "Sakatu plater bat gehitzeko. Alergenoak eta dieta etiketak lehenago ikusteko, eduki platera sakatuta edo sakatu Maius+F10 haren gainean. Bilaketak eskaera egiteko erabil ditzakezun beste kartetako emaitzak ere erakusten ditu.",
+    "help.order.send":
+      "«Bidali» sakatuta, bidal daitezkeen plater berri guztiak bidaltzen dira. Zain utzitako plater-taldea partidan geratzen da «Eskatu prestatzen hasteko» sakatu arte. Eduki plater bat sakatuta batzuk hautatzeko. Hautatutakoak bakarrik bidali, mugitu edo kendu ditzakezu.",
+    "help.kitchen.card":
+      "Sakatu «Hasi» edo «Prest» plateraren ondoan, edo beheko botoia txartel osorako. «Desegin» sakatuta, lerro bat «Prestatzen» egoerara itzultzen da. Txartela prest dagoenean, Itzuli «Prestatzen» egoerara sakatuta plater guztiak itzultzen dira. Ertz etena duen txartela zain dago. Denborak aurrera egin ahala, txartelak anbar kolorekoak eta gero gorriak bihurtzen dira.",
+    "help.kitchen.cards_part": "Txartelak",
+    "help.kitchen.columns":
+      "Sakatu goiburua zutabea tolesteko. «Zutabeak» aukeran, hautatu zein zutabe erakutsi eta zein ordenatan.",
+    "help.kitchen.notices":
+      "Irakurri aldaketa bakoitza eta sakatu «Ulertuta». Aldaketak zein eskaerari dagokion adierazten du. «Ulertuta» sakatuta, oharra partidako pantaila guztietatik kentzen da eta txartela ez da aldatzen.",
+    "help.kitchen.merge":
+      "«Fitxak» aukerak partida bana erakusten du. Puntu gorriak atzerapena adierazten du eta inguruan argi-eraztuna duen puntu gorriak, ahaztutako lana. «Denak batera» aukerak zure ardurapeko partidak taula bakarrean biltzen ditu. Gailu honek zure aukera gordetzen du.",
+    "help.pass.card":
+      "Txartel bakoitza mahai bateko edo mostradoreko eskaera bat da. «Bidali orain» agertzen denean, sakatu «Pasearen zain» dauden platerak beren partidetara prestatzera bidaltzeko. Bidaltzeko zain dauden txartelek ertz etena dute. Zerbitzari batek platerak eskatu baditu, goiburuak duela zenbat denbora eskatu dituen adierazten du. Itxaronaldiak aurrera egin ahala, ertz osoa anbar kolorekoa eta gero gorria bihurtzen da.",
+    "help.pass.ready":
+      "Txarteleko platerak prest daudela markatzen du partida guztietan, baita pantaila honetan agertzen ez direnak ere. Oraindik prestatzera bidali ez direnak bere horretan geratzen dira.",
     "help.label": "Laguntza",
     "help.badge_label": "Laguntza: {part}",
     "help.guide_link": "Irakurri gehiago gidan",

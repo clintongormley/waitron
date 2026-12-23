@@ -428,7 +428,7 @@ export const basqueRecovery = {
   "problem_report.description_direct":
     "Gorde ondoren, laburpen hau eta zure deskribapena Waitron Cloud-era bidal ditzakezu.",
   "problem_report.description_invalid":
-    "Deskribapenak 2000 karaktere baino gehiago edo onartzen ez diren karaktereak ditu.",
+    "Deskribapenak 2.000 karaktere baino gehiago edo onartzen ez diren karaktereak ditu.",
   "problem_report.description_queued": "Zure deskribapena bidaltzeko ilaran dago.",
   "problem_report.description_refused": "Ezin izan da txostena deskribapenarekin bidali.",
   "problem_report.description_review":
