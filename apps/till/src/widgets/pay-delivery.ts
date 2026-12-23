@@ -17,7 +17,7 @@ export interface ReceiptDelivery {
   emailAvailable: boolean;
   invoicePrinter?: boolean;
   customer?: string | null;
-  saveInvoice?: (email: string | undefined) => Promise<boolean>;
+  saveInvoice?: (email: string | undefined, separate?: boolean) => Promise<boolean>;
 }
 
 export function needsReceiptChoice(mayPrint: boolean, equipment: TillBillPayDialog["equipment"]) {
@@ -96,6 +96,8 @@ export class PayDelivery {
   }
 
   get #full() {
+    if (this.separate() && !this.pay.invoiceReadOnly && this.pay.receiptDelivery?.emailAvailable)
+      return this.pay.ownInvoice?.line ?? null;
     return this.whole() &&
       !this.pay.invoiceReadOnly &&
       this.pay.invoiceChoiceOffered &&
@@ -125,6 +127,7 @@ export class PayDelivery {
   };
 
   invoiceChoice() {
+    this.#syncCustomer();
     if (!this.#full) return nothing;
     const email = this.#address;
     return html`<div
@@ -216,10 +219,12 @@ export class PayDelivery {
       return;
     }
     charge.stopQuotes();
-    void save(address).then(async (ok) => {
+    const separate = this.separate();
+    void (separate ? save(address, true) : save(address)).then(async (ok) => {
       if (!ok) return;
       await this.pay.updateComplete;
-      if (this.pay.isConnected && this.whole() && !this.pay.busy) action(true);
+      if (this.pay.isConnected && (separate ? this.separate() : this.whole()) && !this.pay.busy)
+        action(true);
     });
   }
 
@@ -235,12 +240,16 @@ export class PayDelivery {
     return false;
   }
 
-  render() {
+  #syncCustomer() {
     const customer = this.pay.receiptDelivery?.customer;
     if (this.#customer !== customer) {
       this.#customer = customer;
       this.clear();
     }
+  }
+
+  render() {
+    this.#syncCustomer();
     if (this.#mode === "hidden") return nothing;
     if (this.#mode === "none")
       return html`<div class="receipt-unavailable">${t("payment.receipt_no_way")}</div>`;

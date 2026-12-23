@@ -61,7 +61,9 @@ export class TillPayViews {
       !quietPayOf(open) ||
       open.printed ||
       open.paymentsOnly ||
-      (!full && !needsReceiptChoice(mayPrint, deviceEquipment))
+      (!full &&
+        open.ownInvoice?.invoiceType !== "F1" &&
+        !needsReceiptChoice(mayPrint, deviceEquipment))
     )
       return null;
     const { id, billId } = open;
@@ -77,20 +79,30 @@ export class TillPayViews {
       });
     }
     const options = this.#offer.options;
-    const customer = full ? payFullRecipient(open, this.options.payInvoiceFacts()) : null;
+    const customer =
+      open.ownInvoice?.invoiceType === "F1"
+        ? open.ownInvoice.recipient
+        : full
+          ? payFullRecipient(open, this.options.payInvoiceFacts())
+          : null;
     return options
       ? {
           customer: customer && JSON.stringify([customer.taxId, customer.legalName]),
           mayPrint,
           emailAvailable: options.emailAvailable,
           invoicePrinter: options.printers.length > 0,
-          saveInvoice: async (email: string | undefined) => {
+          saveInvoice: async (email: string | undefined, separate = false) => {
             const now = this.options.bill.billPayingNow(id);
             if (!now || now.busy) return false;
             const delivery =
               email !== undefined
                 ? { medium: "email" as const, recipient: email }
                 : this.options.payPrinter().printDelivery(now, options);
+            if (separate) {
+              if (!this.options.payOwn().chooseDelivery(now, delivery)) return false;
+              await this.options.app.updateComplete;
+              return this.options.bill.billPayingNow(id) !== null;
+            }
             const saving = this.options.payPrinter().saveDelivery(delivery, (refusal) => {
               const current = this.options.bill.billPayingNow(id);
               if (current) this.options.billPaying = { ...current, refusal };

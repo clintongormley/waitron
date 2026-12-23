@@ -161,8 +161,56 @@ const guestInvoice = {
 };
 
 describe("till-app: a part payer's own full invoice", () => {
+  async function separateWithEmail() {
+    const el = await separateChosen(fullInvoiceBill, {
+      getDeviceEquipment: vi.fn().mockResolvedValue({ roles: [] }),
+      getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({ printers: [], emailAvailable: true }),
+    });
+    const root = dialog(el)!.shadowRoot!;
+    const email = () => segmentedButton(root, 'wt-segmented-control[name="delivery"]', "email");
+    await expect.poll(email).toBeTruthy();
+    await userEvent.click(email()!);
+    await userEvent.fill(
+      root.querySelector("wt-input[name=email]")!.shadowRoot!.querySelector("input")!,
+      "ana@example.org",
+    );
+    return el;
+  }
+
+  it("clears payer delivery when the separate invoice changes customer", async () => {
+    const el = await separateWithEmail();
+    const root = dialog(el)!.shadowRoot!;
+    await chooseGuest(el, "[data-change-invoice]");
+    expect(root.querySelector("wt-input[name=email]")).toBeNull();
+    expect(
+      segmentedButton(root, 'wt-segmented-control[name="delivery"]', "print")?.getAttribute(
+        "aria-checked",
+      ),
+    ).toBe("true");
+  });
+
+  it("sends payer delivery only with the separate full invoice", async () => {
+    const el = await separateWithEmail();
+    await takeIt(el);
+    expect(sent()).toMatchObject([
+      {
+        ownReceipt: true,
+        invoice: {
+          invoiceType: "F1",
+          recipient: customer,
+          delivery: { medium: "email", recipient: "ana@example.org" },
+        },
+      },
+    ]);
+    expect(api.setOrderInvoiceChoice).not.toHaveBeenCalled();
+  });
+
   it("on a ticket bill, Separate receipt then Full invoice opens the customer screen; saving sends the payer's invoice and writes nothing to the bill", async () => {
-    const el = await mountApp(partPaymentApi());
+    const el = await mountApp({
+      ...partPaymentApi(),
+      getDeviceEquipment: vi.fn().mockResolvedValue({ roles: [] }),
+      getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({ printers: [], emailAvailable: true }),
+    });
     await toTake(el);
     expect(inDialog(el, "[data-amount-receipt] wt-segmented-control")).toHaveProperty(
       "label",
@@ -171,6 +219,7 @@ describe("till-app: a part payer's own full invoice", () => {
     await answerOwnReceipt(el, "yes");
     await reviewAmount(el);
     const form = await openScreen(el, "[data-full-invoice-instead]");
+    expect(form.shadowRoot!.querySelector("wt-invoice-recipient-fields")!.offerSend).toBe(false);
     expect(form.shadowRoot!.querySelector("wt-top-bar")!.backLabel).toBe(t("bill_pay.title"));
     await fill(form, SPANISH_CUSTOMER);
     await useFullInvoice(el, form);

@@ -9,6 +9,7 @@ import { renderPayInvoiceLine, type PayInvoice } from "./pay-invoice-line.js";
 import { ownChoiceLine } from "./pay-items-invoice-line.js";
 
 export interface OwnReceiptView {
+  delivery?: { invoiceChoice(): TemplateResult | typeof nothing };
   busy: boolean;
   invoiceChoiceOffered: boolean;
   savedInvoice: PayInvoice | null;
@@ -67,7 +68,14 @@ export function renderOwnReceiptChoice(
       ? ownChoiceLine(
           "own",
           (name) => raise(name, allowed),
-          renderPayInvoiceLine(offered, view.busy, line, asked.receiptLanguage),
+          renderPayInvoiceLine(
+            offered,
+            view.busy,
+            line,
+            asked.receiptLanguage,
+            false,
+            view.delivery?.invoiceChoice(),
+          ),
         )
       : nothing;
   if (asked.switched) return ownLine;
