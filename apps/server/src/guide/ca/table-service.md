@@ -1021,8 +1021,11 @@ els treu. **Cancel·la** atura la selecció. En una zona amb **Cobra abans d’e
 només apareix la paperera al peu. Desmarca’l per tornar a veure **Cobra i envia**.
 
 Toca el nom de la carta a dalt de la carta per veure quina franja està activa i quina vindrà després, i
-per canviar entre les cartes actives. Si la franja d’una carta no està activa, no surt a la llista, tret d’una taula
-o una comanda del Taulell que va demanar durant una franja que ja ha acabat. En aquest cas, les cartes d’aquella franja continuen a la llista, com ara «Dinar, fins a
+per canviar de carta. Després de tocar **Continua igualment**, busca les cartes del servei
+següent. Si avui no en queda cap, busca les de l’últim servei.
+
+Si ja has pres una comanda en una taula o al Taulell durant una franja que ja ha acabat,
+les cartes d’aquella franja continuen a la llista, com ara «Dinar, fins a
 les 16:00», només amb els plats de les estacions que encara admeten comandes, fins i tot si no hi ha cap franja activa. Desplaça’t
 més avall del primer bloc per trobar **Dreceres** o **Carta completa**, segons què hi hagi a continuació. La mateixa carta comença en
 el mateix ordre en tots els dispositius del punt de venda.
@@ -1030,6 +1033,9 @@ Toca una fitxa amb una carpeta per obrir la secció. Si hi ha un interval de pre
 plat, toca’l per triar-ne una variant i veure’n el preu.
 
 ## Cerca plats a la carta {#till-menu}
+
+Si algú et demana un cafè abans d’obrir, toca **Continua igualment** a l’avís de tancament.
+Tria la carta i comprova el preu abans d’afegir el cafè. L’excepció només val per a aquesta comanda.
 
 Si no hi ha cap carta disponible, el punt de venda t’indica el motiu. Si el departament
 està tancat i torna a obrir avui, veuràs a quina hora. Si pots entrar al tauler i canviar

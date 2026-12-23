@@ -36,6 +36,23 @@ Land-check:
 product: 360-450
 tests: 320-490
 files:
+- apps/server/src/closed-zone-refusal.ts
+- apps/server/src/guide/ca-ES-valencia/going-live.md
+- apps/server/src/guide/ca/going-live.md
+- apps/server/src/guide/en/going-live.md
+- apps/server/src/guide/es/going-live.md
+- apps/server/src/guide/gl/going-live.md
+- apps/till/src/api/client.bill-editing.test.ts
+- apps/till/src/i18n/strings.ts
+- apps/till/src/i18n/strings/order-eu.ts
+- apps/till/src/i18n/strings/order-gl.ts
+- apps/till/src/i18n/strings/order.ts
+- apps/till/src/screens/counter-order-check.ts
+- apps/till/src/state/ended-menus.test.ts
+- apps/till/src/state/table-draft-preview.test.ts
+- apps/till/src/widgets/menu-switcher.test.ts
+- apps/till/src/widgets/service-period.test.ts
+- packages/venue-service/src/service.ts
 - docs/superpowers/plans/2026-12-23-d-a2315-closed-orders.md
 - packages/module/src/module.ts
 - packages/shared/src/menu-document/menu-document-types.ts

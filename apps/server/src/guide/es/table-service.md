@@ -1079,8 +1079,10 @@ solo esos; **Mover** los mueve y la papelera los quita. **Cancelar** deja de ele
 para volver a ver **Cobrar y enviar**.
 
 Toca el nombre de la carta, arriba del todo, para ver qué periodo está en curso y cuál viene
-después, y para cambiar entre las cartas disponibles ahora. Una carta cuyo periodo no está en curso
-no aparece, salvo para una mesa o un pedido del Mostrador que pidió durante un periodo ya terminado: las cartas de ese periodo
+después, y para cambiar de carta. Tras pulsar **Continuar de todos modos**, busca las cartas
+del próximo servicio. Si hoy no queda ninguno, busca las del último servicio.
+
+Si ya tomaste un pedido en una mesa o en el Mostrador durante un periodo que ya terminó, las cartas de ese periodo
 siguen en la lista, por ejemplo «Almuerzo, hasta las 16:00», solo con los platos cuyas estaciones aún
 admiten pedidos, aunque no haya ningún periodo en curso. Desplázate más allá del primer bloque para encontrar **Accesos directos** o **Carta
 completa**, según cuál venga después. La misma carta empieza en el mismo orden en todos los dispositivos TPV.
@@ -1088,6 +1090,9 @@ Toca un botón con una carpeta para abrir esa sección. Si ves un intervalo de p
 nombre de un plato, toca el plato para elegir una variante y ver su precio.
 
 ## Buscar platos en la carta {#till-menu}
+
+Si alguien te pide un café antes de abrir, pulsa **Continuar de todos modos** en el aviso de cierre.
+Elige la carta y comprueba el precio antes de añadir el café. La excepción solo vale para este pedido.
 
 Si no hay carta disponible, el punto de venta te indica el motivo. Si el departamento
 está cerrado y abre de nuevo hoy, verás a qué hora. Si puedes entrar en el panel y cambiar

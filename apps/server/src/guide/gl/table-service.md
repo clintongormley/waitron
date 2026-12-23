@@ -1146,8 +1146,10 @@ zona con **Cobra antes de enviar** activado, ao marcar un prato só aparece a pa
 pantalla. Desmárcao para volver ver **Cobra e envía**.
 
 Toca o nome da carta na parte superior para ver o período actual e o seguinte e cambiar entre
-as cartas dispoñibles agora. As cartas doutros períodos non aparecen, agás se na mesa ou no
-pedido de Mostrador se pediu durante un período que xa rematou. Nese caso seguen aparecendo as
+as cartas dispoñibles. Tras tocar **Continúa igualmente**, busca as cartas do seguinte
+servizo. Se hoxe non queda ningún, busca as do último servizo.
+
+Se xa tomaches un pedido nunha mesa ou no Mostrador durante un período que xa rematou, seguen aparecendo as
 cartas dese período, por exemplo «Xantar, ata as 16:00», só cos pratos das estacións que aínda
 admiten pedidos, mesmo cando non hai ningún período activo. Pasa do primeiro bloque para atopar
 **Atallos** ou **Carta completa**, segundo cal veña despois. A mesma carta ábrese na mesma orde en
@@ -1156,6 +1158,9 @@ Toca unha ficha cun cartafol para abrir esa sección. Se baixo o nome dun prato 
 de prezos, toca o prato para escoller unha variante e ver o seu prezo.
 
 ## Buscar pratos na carta {#till-menu}
+
+Se alguén che pide un café antes de abrir, toca **Continúa igualmente** no aviso de peche.
+Escolle a carta e comproba o prezo antes de engadir o café. A excepción só vale para este pedido.
 
 Se non hai carta dispoñible, o punto de venda indícache o motivo. Se o departamento
 está pechado e volve abrir hoxe, verás a que hora. Se podes entrar no panel e cambiar
