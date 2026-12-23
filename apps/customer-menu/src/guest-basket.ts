@@ -3,6 +3,7 @@ import { courseLabel } from "./customer-menu-dish.js";
 import { choiceCaution, extraCaution } from "./customer-menu-filters.js";
 import { defaults, pickKey, evaluate, type Picks, type Group } from "./guest-modifiers.js";
 import {
+  decimal,
   findGuestDish,
   formatMoney,
   grossOf,
@@ -14,7 +15,7 @@ import {
 } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-stepper.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
-import { dangerIcon } from "@waitron/ui-core/danger-icon";
+import { formMessage } from "@waitron/ui-core/components/wt-form-actions";
 import { html, nothing } from "lit";
 
 type Dish = Extract<GuestMember, { kind: "product" }>;
@@ -74,7 +75,7 @@ export class GuestBasket {
 
   constructor(
     public edition: string,
-    private readonly refresh: (empty?: boolean) => void,
+    private readonly refresh: (empty?: boolean, change?: string) => void,
     menu: PublicGuestMenu,
     private readonly standalone: boolean,
   ) {
@@ -128,6 +129,7 @@ export class GuestBasket {
     this.#save(previousKey);
   }
 
+  #rejected = new Set<string>();
   #check?: {
     what: string;
     key?: string | null;
@@ -136,7 +138,7 @@ export class GuestBasket {
   };
 
   async #verify(pass: string, body: unknown) {
-    const current = (this.#check = { what: "checking" });
+    const current = (this.#check = { ...this.#check, what: "checking" });
     this.refresh();
     try {
       const response = await fetch("/_order/api/check", {
@@ -150,18 +152,22 @@ export class GuestBasket {
         total: string;
         lines: { key: string; price: string }[];
       };
-      Object.assign(current, quote.differences[0] ?? { what: "checked" }, {
+      Object.assign(current, quote.differences[0] ?? { what: "checked", key: null }, {
         total: quote.total,
         lines: quote.lines,
       });
     } catch {
       current.what = "failed";
     }
-    if (this.#check === current) this.refresh();
+    if (this.#check !== current) return;
+    if (this.#check.key && ["sold_out", "choice", "not_on_menu"].includes(current.what))
+      this.#rejected.add(this.#check.key);
+    this.refresh(false, this.#check.key ? undefined : current.what);
   }
 
   #save(previousKey?: string) {
     this.#check = undefined;
+    this.#rejected.clear();
     if (!this.storageKey) return;
     try {
       if (!this.#counts.size) sessionStorage.removeItem(this.storageKey);
@@ -288,30 +294,27 @@ export class GuestBasket {
       }
     }
     const money = (amount: string) => formatMoney(amount, menu.language);
-    const result = closed || unavailableLines.size ? undefined : this.#check;
-    const rejected =
-      result?.what === "sold_out" && result.key ? lines[Number(result.key)] : undefined;
-    if (rejected) unavailableLines.set(rejected.id, []);
+    const result = closed ? undefined : this.#check;
+    for (const key of this.#rejected) {
+      const row = lines[Number(key)];
+      if (row && !unavailableLines.has(row.id)) unavailableLines.set(row.id, []);
+    }
     const availableLines = lines.filter(({ id }) => !unavailableLines.has(id));
-    const expectedTotal = toScale(sumDecimals(availableLines.map((line) => line.amount)), 2);
+    const prices = new Map(result?.lines?.map(({ key, price }) => [key, decimal(price)]));
+    const price = (line: (typeof lines)[number]) =>
+      prices.get(String(lines.indexOf(line))) ?? line.amount;
+    const expectedTotal = toScale(sumDecimals(availableLines.map(price)), 2);
     const total = money(expectedTotal);
     const message =
       result?.what === "price"
-        ? text.priceChanged!.replace("{price}", money(result.total!))
-        : result?.what === "sold_out"
-          ? text.soldOut
-          : result?.what === "choice"
+        ? text.priceChanged!.replace("{price}", total)
+        : result?.what === "failed"
+          ? text.checkFailed
+          : result &&
+              ((!result.key && ["sold_out", "choice"].includes(result.what)) ||
+                (result.key && result.what === "time_closed"))
             ? text.choiceChanged
-            : result?.what === "time_closed"
-              ? text.orderClosed
-              : result?.what === "not_on_menu"
-                ? text.unavailable
-                : result?.what === "failed"
-                  ? text.checkFailed
-                  : undefined;
-    const warning = html`<div class="order-warning" role="alert" lang=${language}>
-      ${dangerIcon("warning")}${message}
-    </div>`;
+            : "";
     const quantity = availableLines.reduce((n, line) => n + line.count, 0);
     const stepper = (
       id: string,
@@ -696,40 +699,42 @@ export class GuestBasket {
           </wt-foot-button-bar>`
         : nothing,
       order: html`<section class="guest-order">
-        ${lines.map(({ id, dish, amount, description }, i) => {
-          const missing = unavailableLines.get(id);
-          return html`<div
-            class="order-line"
-            ?data-sold-out=${!!missing || result?.key === String(i)}
+          ${lines.map((line, i) => {
+            const { id, dish, description } = line;
+            const missing = unavailableLines.get(id);
+            return html`<div class="order-line" ?data-sold-out=${!!missing}>
+              ${control(dish, id, description)}<span
+                >${dish.name}${description ? html`<span class="description">${description}</span>` : nothing}
+                ${missing?.length ? html`<span class="description">${[...new Set(missing)].join(", ")}: ${text.soldOut}</span>` : nothing}</span
+              >${missing ? html`<strong lang=${language}>${text.soldOut}</strong>` : html`<span>${money(price(line))}</span>`}
+              ${missing && result?.key === String(i) ? html`<span class="order-announcement" role="status">${dish.name}: ${text.soldOut}</span>` : nothing}
+            </div>`;
+          })}
+          <strong class="order-summary"
+            ><span lang=${language}>${text.orderTotal}</span>${total}</strong
           >
-            ${control(dish, id, description)}<span
-              >${dish.name}${description ? html`<span class="description">${description}</span>` : nothing}
-              ${missing?.length ? html`<span class="description">${[...new Set(missing)].join(", ")}: ${text.soldOut}</span>` : nothing}</span
-            >${rejected?.id === id ? nothing : missing ? html`<strong lang=${language}>${text.soldOut}</strong>` : html`<span>${money(result?.lines?.[i]?.price ?? amount)}</span>`}
-            ${result?.key === String(i) ? warning : nothing}
-          </div>`;
-        })}
-        <strong class="order-summary"
-          ><span lang=${language}>${text.orderTotal}</span
-          >${result?.what === "price" ? money(result.total!) : total}</strong
-        >
-        ${message && !result?.key ? warning : nothing}
+        </section>
         ${
-          pass
-            ? html`<wt-button
-                lang=${language}
-                ?disabled=${closed || unavailableLines.size > 0 || result?.what === "checking"}
-                @click=${() =>
-                  this.#verify(pass, {
-                    menuVersionId: this.edition,
-                    expectedTotal,
-                    dishes: lines.map(({ selection }, i) => ({ ...selection, key: String(i) })),
-                  })}
-                >${result?.what === "checked" ? text.orderChecked : text.checkOrder}</wt-button
-              >`
+          pass && !closed && availableLines.length
+            ? html`<wt-foot-button-bar class="order-bar" lang=${language}>
+                ${result?.what === "checked" ? html`<wt-notice slot="message" duration="0">${text.orderChecked}</wt-notice>` : formMessage(message ?? "", "message")}
+                <wt-button
+                  variant="primary"
+                  ?loading=${result?.what === "checking"}
+                  @click=${() =>
+                    this.#verify(pass, {
+                      menuVersionId: this.edition,
+                      expectedTotal,
+                      dishes: availableLines.map((line) => ({
+                        ...line.selection,
+                        key: String(lines.indexOf(line)),
+                      })),
+                    })}
+                  >${text.checkOrder}</wt-button
+                >
+              </wt-foot-button-bar>`
             : nothing
-        }
-      </section>`,
+        }`,
     };
   }
 }

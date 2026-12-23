@@ -24,9 +24,8 @@ yourOrder|Your order|Tu pedido|La teva comanda|O teu pedido
 checkOrder|Check order|Comprobar pedido|Comprova la comanda|Comprobar pedido
 orderChecked|Order checked|Pedido comprobado|Comanda comprovada|Pedido comprobado
 priceChanged|The total has changed to {price}.|El total ha cambiado a {price}.|El total ha canviat a {price}.|O total cambiou a {price}.
-choiceChanged|This choice is no longer available.|Esta opción ya no está disponible.|Aquesta opció ja no està disponible.|Esta opción xa non está dispoñible.
-orderClosed|Ordering is closed.|No se admiten pedidos.|No s’admeten comandes.|Non se admiten pedidos.
-checkFailed|Request unsuccessful, please try again.|La solicitud ha fallado. Inténtalo de nuevo.|La sol·licitud ha fallat. Torna-ho a provar.|A solicitude fallou. Téntao de novo.
+choiceChanged|A dish in your order is no longer available.|Un plato de tu pedido ya no está disponible.|Un plat de la teva comanda ja no està disponible.|Un prato do teu pedido xa non está dispoñible.
+checkFailed|Request unsuccessful, please try again.|No se pudo completar la solicitud. Inténtalo de nuevo.|No s’ha pogut completar la sol·licitud. Torna-ho a provar.|Non se puido completar a solicitude. Téntao de novo.
 orderTotal|Total|Total|Total|Total
 languages|Languages|Idiomas|Idiomes|Idiomas
 searchDishes|Search dishes|Buscar platos|Cerca plats|Buscar pratos

@@ -176,6 +176,21 @@ export async function checkGuestBasket(
       }
     } catch (error) {
       if (error instanceof AppError) {
+        const { menuItemId, menuItemIds, productId, optionListId, extraListId } = error.params;
+        const matching = lines.filter(({ picks }) =>
+          picks.some(
+            (p) =>
+              p.menuItemId === menuItemId ||
+              (Array.isArray(menuItemIds) && menuItemIds.includes(p.menuItemId)) ||
+              p.options.some((o) => o.listId === optionListId) ||
+              p.extras.some(
+                (e) =>
+                  e.listId === extraListId || e.picks.some((item) => item.productId === productId),
+              ),
+          ),
+        );
+        const key =
+          matching.length === 1 ? matching[0]!.key : lines.length === 1 ? lines[0]!.key : null;
         if (
           [
             "service_zone.closed",
@@ -184,14 +199,14 @@ export async function checkGuestBasket(
             "menu_period.not_running",
           ].includes(error.code)
         )
-          return refused("time_closed");
-        if (error.code === "product.unavailable") return refused("sold_out");
+          return refused("time_closed", error.code === "service_zone.closed" ? null : key);
+        if (error.code === "product.unavailable") return refused("sold_out", key);
         if (
           error.code === "product.variant_required" ||
           error.code.startsWith("options.") ||
           error.code.startsWith("extras.")
         )
-          return refused("choice");
+          return refused("choice", key);
       }
       throw error;
     }

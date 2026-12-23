@@ -157,7 +157,7 @@ function watchAvailability(
         page.menuChanged = true;
         doc.getElementById("customer-menu-data")!.textContent = JSON.stringify({
           ...next,
-          order: { place, label },
+          order: { place, label, pass: page.orderPass },
         });
       }
       const menu = page.menu;

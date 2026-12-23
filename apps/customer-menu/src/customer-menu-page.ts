@@ -729,7 +729,9 @@ export class CustomerMenuPage extends LitElement {
       else
         this.#basket = new GuestBasket(
           menu.ordering.edition,
-          (empty) => {
+          (empty, change) => {
+            if (change === "time_closed") this.orderState = "closed";
+            if (change === "not_on_menu") this.menuChanged = true;
             if (empty && this.detail?.member.kind === "basket") this.#returnToMenu(this.detail);
             this.requestUpdate();
           },

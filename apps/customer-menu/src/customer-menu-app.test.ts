@@ -604,7 +604,7 @@ it("refreshes the area's sold-out dishes every ten seconds only while visible", 
     },
     undefined,
     undefined,
-    { order: { place: "garden", label: "Garden" } },
+    { order: { place: "garden", label: "Garden", pass: "visit" } },
   );
   const customer = main.querySelector("customer-menu-page")!;
   await customer.updateComplete;
@@ -665,6 +665,7 @@ it("refreshes the area's sold-out dishes every ten seconds only while visible", 
   await expect.poll(() => customer.menu?.name, { timeout: 2500 }).toBe("Evening");
   const notice = page.getByText("The menu has changed", { exact: true });
   await expect.element(notice).toBeVisible();
+  expect(document.getElementById("customer-menu-data")!.textContent).toContain('"pass":"visit"');
   expect(closed.query()).toBeNull();
   await page.getByRole("button", { name: "View order (1) €8.00" }).click();
   await expect.element(page.getByRole("heading", { name: "Your order" })).toBeVisible();
@@ -787,7 +788,8 @@ it("checks only on request, shows the box price and clears it on editing", async
   const dish = { ...shareableDish, counted: true, productId: "pepper", menuItemId: "roast" };
   const limits = { edition: "lunch", maxQuantity: 4 };
   const order = { place: "garden", label: "Garden", pass: "visitor" };
-  const publishedMenu = { ...menu, members: [dish], ordering: limits };
+  const bread = { ...dish, name: "Bread", productId: "bread", menuItemId: "bun" };
+  const publishedMenu = { ...menu, members: [dish, bread], ordering: limits };
   const main = openMenu("none", {}, publishedMenu, undefined, undefined, { order });
   await page.getByRole("button", { name: "Add Roast pepper" }).click();
   await page.getByRole("button", { name: /View order/ }).click();
@@ -805,6 +807,14 @@ it("checks only on request, shows the box price and clears it on editing", async
     dishes: [{ kind: "dish", key: "0", quantity: 1, ...pick }],
   });
   await expect.element(page.getByRole("alert")).toHaveTextContent("€7.00");
+  await page.getByRole("button", { name: "Back to menu" }).click();
+  await page.getByRole("button", { name: "View order (1) €7.00" }).click();
+  const lastBody = () =>
+    JSON.parse(
+      String(read.mock.calls.filter(([url]) => url === "/_order/api/check").at(-1)![1]?.body),
+    );
+  await check.click();
+  expect(lastBody().expectedTotal).toBe("7.00");
   await page.getByRole("button", { name: "Roast pepper (1)" }).click();
   await page.getByRole("button", { name: "Increase Roast pepper" }).click();
   expect(page.getByRole("alert").query()).toBeNull();
@@ -812,4 +822,29 @@ it("checks only on request, shows the box price and clears it on editing", async
   await check.click();
   const root = main.querySelector("customer-menu-page")!.shadowRoot!;
   expect(root.querySelector(".guest-order")?.textContent).toContain("€0.00");
+  expect(check.query()).toBeNull();
+  expect(root.querySelector(".order-line strong")?.textContent).toBe("Sold out");
+  await page.getByRole("button", { name: "Back to menu" }).click();
+  await page.getByRole("button", { name: "Add Bread" }).click();
+  await page.getByRole("button", { name: /View order/ }).click();
+  await check.click();
+  quote = { lines: [{ key: "1", price: "6.50" }], differences: [], total: "6.50" };
+  await check.click();
+  expect(lastBody().dishes).toEqual([
+    { ...pick, kind: "dish", key: "1", quantity: 1, menuItemId: "bun" },
+  ]);
+  expect(lastBody().expectedTotal).toBe("6.50");
+  expect(root.querySelector("wt-notice")?.textContent).toContain("Order checked");
+  expect(root.querySelector(".order-line strong")?.textContent).toBe("Sold out");
+  expect(check.query()).toBeTruthy();
+  for (const [what, words] of [
+    ["choice", "A dish in your order is no longer available."],
+    ["not_on_menu", "The menu has changed"],
+    ["time_closed", "Online orders are closed"],
+  ]) {
+    quote = { lines: [], differences: [{ key: null, what }], total: "0.00" };
+    await check.click();
+    expect(root.textContent).toContain(words);
+  }
+  expect(check.query()).toBeNull();
 });

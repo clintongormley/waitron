@@ -226,7 +226,7 @@ it("refuses a finished service and an open kitchen past last orders", async () =
   ).resolves.toMatchObject({ differences: [{ what: "time_closed" }] });
   await expect(
     check([dish()], "12.00", new Date("2026-11-19T14:50:00+01:00")),
-  ).resolves.toMatchObject({ differences: [{ what: "time_closed" }] });
+  ).resolves.toMatchObject({ differences: [{ what: "time_closed", key: "a" }] });
 });
 it("rejects stale menus, staff dishes, stale picks and incomplete sets", async () => {
   await expect(check([dish()], "12.00", at, crypto.randomUUID())).resolves.toMatchObject({
@@ -259,7 +259,7 @@ it("reports an invalid choice when an extra names a product requiring a size", a
   ];
   await expect(check([{ ...dish(), extras }])).resolves.toMatchObject({
     lines: [],
-    differences: [{ what: "choice" }],
+    differences: [{ what: "choice", key: "a" }],
   });
 });
 it("bounds lines, set picks and quantities and accepts only guest fields", async () => {
