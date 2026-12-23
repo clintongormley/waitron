@@ -2,7 +2,7 @@ import { css, html, nothing, type TemplateResult } from "lit";
 import { formatDayLength, formatMoney } from "@waitron/shared";
 import { counterPreparationAlert } from "../state/counter-ready.js";
 import { latenessJob } from "../state/floor-look.js";
-import type { CounterPreparationTiming } from "../api/orders-api.js";
+import type { CounterPreparationTiming, CounterWaitingOrder } from "../api/orders-api.js";
 import { clockTime, currentLocale, t } from "../i18n/t.js";
 import type { OrderPreviewItem } from "../api/orders-api.js";
 import { dishQuantityText } from "./dish-format.js";
@@ -19,7 +19,7 @@ interface CounterFloorRowOptions {
   label: string | null;
   open: () => void;
   amount?: string;
-  wantedAt?: string;
+  collection?: CounterWaitingOrder["collection"];
   outstanding?: string;
   action?: TemplateResult;
   detail?: TemplateResult;
@@ -52,6 +52,19 @@ export function counterDishSummary(order: RowOrder) {
 
 export function counterFloorRow(order: RowOrder, now: number, options: CounterFloorRowOptions) {
   const { label, open, amount, outstanding, action, preview, minutesSince, unpaid } = options;
+  const { collection } = options;
+  const lateStart =
+    collection &&
+    (collection.releasedAt ? Date.parse(collection.releasedAt) : now) -
+      Date.parse(collection.prepareAt) >=
+      60_000;
+  const online = collection ? html`<span>${t("counter.online")}${SEPARATOR}</span>` : nothing;
+  const flags =
+    lateStart || collection?.soldOut
+      ? html`<span class="collection-flags" data-preparation-alert="overdue">
+          ${lateStart ? html`<span class="lateness">${t("signal.wait_overdue")}</span>` : nothing}${lateStart && collection?.soldOut ? SEPARATOR : nothing}${collection?.soldOut ? html`<span class="lateness">${t("menu.sold_out")}${SEPARATOR}${collection.soldOut.join(", ")}</span>` : nothing}
+        </span>`
+      : nothing;
   const dishes = options.detail || preview?.expanded ? null : counterDishLabels(order);
   const minutes =
     minutesSince == null
@@ -93,16 +106,17 @@ export function counterFloorRow(order: RowOrder, now: number, options: CounterFl
       ${
         options.detail
           ? html`<span class="state">${options.detail}</span>`
-          : dishes === null && !hasMeta && !options.wantedAt
+          : dishes === null && !hasMeta && !collection
             ? nothing
             : html`<span class="state">
-                ${options.wantedAt ? html`<span>${t("counter.online")}${SEPARATOR}</span>` : nothing}${dishes === null ? nothing : html`<span class="dishes">${dishes.map((dish, index) => html`${index ? ", " : nothing}<span>${dish}</span>`)}</span>`}${
+                ${online}${dishes === null ? nothing : html`<span class="dishes">${dishes.map((dish, index) => html`${index ? ", " : nothing}<span>${dish}</span>`)}</span>`}${
                   hasMeta
                     ? html`<span class="elapsed" data-preparation-alert=${alert ?? nothing}
                         >${dishes?.length ? SEPARATOR : nothing}${unpaidText === null ? nothing : html`<span><span class="unpaid">${unpaidText}</span>${notSent || minutes ? SEPARATOR : nothing}</span>`}${!notSent ? nothing : html`<span>${t("counter.floor_not_sent")}${minutes ? SEPARATOR : nothing}</span>`}${minutes === null ? nothing : lateness === undefined ? html`<span class="minutes">${minutes}</span>` : html`<span class="lateness">${lateness.text} <span class="minutes">${lateness.time}</span></span>`}</span
                       >`
                     : nothing
                 }
+                ${flags}
               </span>`
       }
     </button>
@@ -111,7 +125,7 @@ export function counterFloorRow(order: RowOrder, now: number, options: CounterFl
       (amount === undefined
         ? nothing
         : html`<span class="meta" id=${`amount-${order.id}`}>
-            ${options.wantedAt ? clockTime(Date.parse(options.wantedAt)) : formatMoney(amount, currentLocale())}${
+            ${collection ? clockTime(Date.parse(collection.wantedAt)) : formatMoney(amount, currentLocale())}${
               outstanding === undefined
                 ? nothing
                 : html`<span class="amount-due"> ${counterBalance(outstanding)} </span>`
@@ -194,6 +208,11 @@ export const counterListRowStyles = css`
    * the words' pieces are the line's own flex items, so a moved piece has the line's full width. */
   .counter-list-row .state {
     flex-wrap: wrap;
+  }
+  .counter-list-row .collection-flags {
+    white-space: normal;
+    flex-basis: 100%;
+    overflow-wrap: anywhere;
   }
   .counter-list-row .state .dishes {
     flex: 1 1 calc(var(--wt-space-5) + var(--wt-space-1));

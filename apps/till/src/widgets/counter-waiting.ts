@@ -127,7 +127,7 @@ export class TillCounterWaiting extends LitElement {
     </div>`;
     return counterFloorRow(order, this.now, {
       label,
-      wantedAt: order.collection?.wantedAt,
+      collection: order.collection,
       open: pay
         ? () => payOrder(true)
         : order.closedDeferred

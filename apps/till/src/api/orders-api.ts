@@ -70,7 +70,12 @@ export interface CounterPreparationTiming {
  * `canHandOver` describes the order's eligibility for `TillApi.markCollected`. */
 export interface CounterWaitingOrder {
   unsentLineIds?: string[];
-  collection?: { wantedAt: string; prepareAt: string; releasedAt: string | null };
+  collection?: {
+    wantedAt: string;
+    prepareAt: string;
+    releasedAt: string | null;
+    soldOut?: string[];
+  };
   items: OrderPreviewItem[];
   id: string;
   orderNumber: number;

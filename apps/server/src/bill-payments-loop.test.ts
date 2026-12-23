@@ -1475,6 +1475,17 @@ it("keeps a released drinks-only collection ready until handover without a kitch
     },
   });
   await expect(collect()).rejects.toMatchObject({ code: "ticket.not_fired" });
+  const available = (value: number) =>
+    inTx(venue, async (tx) => {
+      await tx.execute(sql`update products set available=${value} where id=${line!.product_id}`);
+    });
+  await available(0);
+  try {
+    expect((await waiting())?.collection?.soldOut).toEqual(["Small beer"]);
+  } finally {
+    await available(1);
+  }
+  expect((await waiting())?.collection?.soldOut).toBeUndefined();
   await inTx(venue, (tx) => releaseCollection(tx, venue.cfg, id, due));
   expect(tickets()).toEqual([]);
   expect(await waiting()).toMatchObject({

@@ -5,6 +5,7 @@ import "./errors.js";
 import { refuseReopenedBills } from "./reopened-party-guard.js";
 import {
   collectionSchedule,
+  products,
   withRecoverableWrite,
   withTransaction,
   workingOrders,
@@ -40,7 +41,8 @@ import { clockUnconfirmedRefusal } from "./bill-payment-failures.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { hasInvoice, sentUnpaidCounterOrder, withSentOrderOpen } from "./sent-order-open.js";
 import { stillMovable } from "./station-move.js";
-import { readInvoiceNumbers } from "./stored-order-lines.js";
+import { parentJoin, parentProducts, staffPresentationName } from "@waitron/menu";
+import { productSellable, readInvoiceNumbers } from "./stored-order-lines.js";
 import { refuseBillPaymentInFlight, type TillSaleResult } from "./till-sale.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 import type { DeviceRequestConfig, OriginConfig, TradingContext } from "./trading-context.js";
@@ -547,7 +549,12 @@ async function handOver(
 /** A counter order the counter is still waiting on: sent and neither paid nor left unpaid, or settled
  * and not handed over. */
 export interface CounterWaitingOrder {
-  collection?: { wantedAt: string; prepareAt: string; releasedAt: string | null };
+  collection?: {
+    wantedAt: string;
+    prepareAt: string;
+    releasedAt: string | null;
+    soldOut?: string[];
+  };
   unsentLineIds?: string[];
   items: OrderPreviewItem[];
   counts: OrderStateCounts;
@@ -695,6 +702,29 @@ export async function listCounterWaiting(deps: WorkingOrderDeps): Promise<Counte
         { lineId: dish.lineId, stationId: dish.stationId },
       ]);
     }
+    const laterIds = rows
+      .filter((row) => row.wantedAt !== null && row.releasedAt === null)
+      .map((row) => row.id);
+    const soldOut = new Map<string, Set<string>>();
+    if (laterIds.length) {
+      const unavailable = await tx
+        .select({
+          orderId: workingOrderLines.workingOrderId,
+          name: workingOrderLines.name,
+          variantName: workingOrderLines.variantName,
+        })
+        .from(workingOrderLines)
+        .innerJoin(products, eq(products.id, workingOrderLines.productId))
+        .leftJoin(parentProducts, parentJoin)
+        .where(
+          and(inArray(workingOrderLines.workingOrderId, laterIds), sql`not ${productSellable}`),
+        )
+        .orderBy(workingOrderLines.lineNo);
+      for (const dish of unavailable) {
+        const names = soldOut.get(dish.orderId) ?? new Set<string>();
+        soldOut.set(dish.orderId, names.add(staffPresentationName(dish)));
+      }
+    }
     const waiting: CounterWaitingOrder[] = [];
     for (const row of rows) {
       const placed = row.status === "placed";
@@ -718,6 +748,7 @@ export async function listCounterWaiting(deps: WorkingOrderDeps): Promise<Counte
                 wantedAt: row.wantedAt,
                 prepareAt: row.prepareAt,
                 releasedAt: row.releasedAt,
+                ...(soldOut.has(row.id) && { soldOut: [...soldOut.get(row.id)!] }),
               },
             }
           : {}),

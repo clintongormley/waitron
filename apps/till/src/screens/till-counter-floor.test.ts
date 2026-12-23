@@ -526,6 +526,7 @@ it.each([
 
 it("lists paid collections by wanted time only at their counter until release", async () => {
   setLocale("en-GB");
+  await pageAt(390, 844);
   const collection = {
     wantedAt: "2030-07-01T10:30:00.000Z",
     prepareAt: "2030-07-01T10:20:00.000Z",
@@ -540,7 +541,7 @@ it("lists paid collections by wanted time only at their counter until release", 
   const first = {
     ...later,
     id: "first",
-    collection: { ...collection, wantedAt: "2030-07-01T10:25:00.000Z" },
+    collection: { ...collection, wantedAt: "2030-07-01T10:25:00.000Z", soldOut: ["Croquetas"] },
   };
   const waiting = [later, first, { ...later, id: "other", zoneId: "other" }];
   const zoneId = "zone-counter";
@@ -565,9 +566,16 @@ it("lists paid collections by wanted time only at their counter until release", 
   expect(row(open.id).querySelector(".state")?.textContent?.replace(/\s+/g, " ").trim()).toBe(
     "Online · Croquetas × 2",
   );
-  const released = { ...collection, releasedAt: collection.prepareAt };
+  expect(row("first").querySelector(".state")?.textContent).toContain("Sold out · Croquetas");
+  const waitingRow = groups.querySelector<TillCounterWaiting>('[slot="first"]')!;
+  waitingRow.now = Date.parse(collection.prepareAt) + 60_000;
+  await waitingRow.updateComplete;
+  expect(row("first").querySelector(".lateness")?.textContent?.trim()).toBe("Late");
+  const dishes = row("first").querySelector<HTMLElement>(".dishes")!;
+  expect(dishes.scrollWidth).toBeLessThanOrEqual(dishes.clientWidth);
+  const released = { ...collection, releasedAt: "2030-07-01T10:20:09.000Z" };
   el.waiting = [
-    { ...open, collection: released },
+    { ...open, collection: { ...collection, releasedAt: "2030-07-01T10:21:00.000Z" } },
     { ...ready, collection: released },
   ];
   await el.updateComplete;
@@ -576,6 +584,38 @@ it("lists paid collections by wanted time only at their counter until release", 
   expect(ids("preparing")).toEqual([open.id]);
   expect(ids("ready")).toEqual([ready.id]);
   expect(row(open.id).querySelector(".meta")?.textContent?.trim()).toBe(wanted);
+  expect(row(open.id).querySelector(".lateness")?.textContent?.trim()).toBe("Late");
+  expect(row(ready.id).querySelector(".lateness")).toBeNull();
   expect(row(ready.id).querySelector(".state")?.textContent?.trim()).toMatch(/^Online · Tortilla/);
   expect(row(ready.id).querySelector("[data-waiting-hand-over]")).not.toBeNull();
+});
+
+it("keeps the dish and quantity visible beside a late start in the desktop columns", async () => {
+  setLocale("es-ES");
+  await pageAt(1280, 844);
+  const iso = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
+  const waiting = [
+    {
+      ...open,
+      sentAt: iso(-3),
+      collection: { wantedAt: iso(5), prepareAt: iso(-5), releasedAt: iso(-3) },
+    },
+    {
+      ...open,
+      id: "later",
+      collection: { wantedAt: iso(20), prepareAt: iso(10), releasedAt: null },
+    },
+    ready,
+  ];
+  const { el } = await mountWidget<TillCounterFloor>("till-counter-floor", {
+    zoneId: "zone-counter",
+    waiting,
+  });
+  const row = el.shadowRoot!.querySelector<TillCounterWaiting>(`[slot="${open.id}"]`)!;
+  await row.updateComplete;
+  await vi.waitFor(() => expect(row.getBoundingClientRect().width).toBeLessThan(330));
+  const dishes = row.shadowRoot!.querySelector<HTMLElement>(".dishes")!;
+  expect(dishes.querySelector("span")!.getBoundingClientRect().right).toBeLessThanOrEqual(
+    dishes.getBoundingClientRect().right,
+  );
 });

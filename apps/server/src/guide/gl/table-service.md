@@ -1945,6 +1945,12 @@ accións dispoñibles ou para cobralo antes de que estea listo. Despois de cobra
 abrilo e usar **⋮** para engadir unha **Nota de cociña**. Se o cliente quere outro prato,
 comeza un **Novo pedido**. **Entregado** aparece cando a comida está lista.
 
+En **Máis tarde** verás os pedidos en liña xa pagados, por hora de recollida. Podes ver que
+pratos se esgotaron e se a preparación vai con atraso. Para adiantala, abre o pedido e
+escolle **⋮** → **Comezar agora**. Se algún prato non chegou a unha estación de cociña, esta opción
+volve enviar só eses pratos. Se xa os prepararon, revisa a lista de pratos antes de
+confirmar a entrega.
+
 Para retomar o pedido dun compañeiro, búscao en **Aparcados** aquí ou en **Todas as zonas**.
 Comproba quen o aparcou e hai canto tempo e toca o pedido para retomalo.
 **Novo pedido**, na parte inferior, abre unha cesta. Toca a casa ou preme **Atrás** para volver
