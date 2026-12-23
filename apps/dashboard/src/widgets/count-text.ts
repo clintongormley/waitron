@@ -23,6 +23,7 @@ export function countOf(
     | "appearance.colour_count"
     | "appearance.text_size_count"
     | "invoice_customer.count"
+    | "invoice_customer.results"
     | "overview.overdue_count",
   count: number,
 ): string {

@@ -16,6 +16,7 @@ import {
   MediaQueryController,
   saveFile,
   baseStyles,
+  visuallyHiddenStyles,
   formMessage,
   formMessageStyles,
   FormFeedback,
@@ -95,6 +96,9 @@ export class InvoiceCustomerDialog extends LitElement {
     emptyReadMessageStyles,
     formMessageStyles,
     css`
+      .result-total {
+        ${visuallyHiddenStyles}
+      }
       :host {
         display: contents;
       }
@@ -228,7 +232,7 @@ export class InvoiceCustomerDialog extends LitElement {
   #ownProblem() {
     if ([...this.searchText.replace(/\s/gu, "")].length < 3) return t("invoice_customer.too_short");
     return this.searchText.indexOf("@") !== this.searchText.lastIndexOf("@")
-      ? t("invoice_customer.document_number_invalid")
+      ? t("invoice_customer.multiple_at")
       : "";
   }
   async #find(page?: number): Promise<void> {
@@ -545,7 +549,7 @@ export class InvoiceCustomerDialog extends LitElement {
             );
       const title = label + " · " + count;
       return html`<section>
-        <h3>${label} · <span role="status" data-test="count">${count}</span></h3>
+        <h3>${label} · <span data-test="count">${count.replace(/^(\d+) /, "$1\u00a0")}</span></h3>
         ${
           found.invoices.length
             ? html`<wt-data-table
@@ -675,6 +679,9 @@ export class InvoiceCustomerDialog extends LitElement {
                 .error=${ownProblem || this.fieldRefusal}
                 @wt-change=${this.#edit}
               ></wt-input>
+              <span class="result-total" role="status"
+                >${this.found && "customers" in this.found && this.found.customers.length ? countOf("invoice_customer.results", this.found.customers.length) : nothing}</span
+              >
               ${this.#renderFound()}
               ${this.refusal?.action === "find" ? this.#renderSignIn(this.refusal) : nothing}
             </div>`
