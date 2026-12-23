@@ -65,6 +65,7 @@ export interface OrderLine {
   listUnitPrice: Decimal | null;
   online?: true;
   creditedTo: string | null;
+  creditedToName?: string | null;
 }
 
 export interface OrderInvoiceReference {
@@ -312,8 +313,10 @@ async function readBillLines(tx: Transaction, billId: string): Promise<OrderLine
       listUnitPrice: workingOrderLines.listUnitPriceGross,
       online: sql<number>`${workingOrderLines.phoneId} is not null`,
       creditedTo: workingOrderLines.creditedTo,
+      creditedToName: persons.displayName,
     })
     .from(workingOrderLines)
+    .leftJoin(persons, eq(persons.id, workingOrderLines.creditedTo))
     .where(eq(workingOrderLines.workingOrderId, billId))
     .orderBy(workingOrderLines.lineNo);
   const saved = await VENUE_SERVICE.readSentLineNutrition(
@@ -339,6 +342,7 @@ async function readBillLines(tx: Transaction, billId: string): Promise<OrderLine
     listUnitPrice: line.listUnitPrice === null ? null : centsToDecimal(line.listUnitPrice),
     ...(line.online ? { online: true as const } : {}),
     creditedTo: line.creditedTo,
+    creditedToName: line.creditedToName,
   }));
 }
 interface StoredBillLine {

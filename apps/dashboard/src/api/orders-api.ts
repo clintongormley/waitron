@@ -111,6 +111,7 @@ export interface OrderDetailDto {
     listUnitPrice: string | null;
     online?: true;
     creditedTo: string | null;
+    creditedToName?: string | null;
     sent: boolean;
     sentNutrition: { allergens: AllergenDeclaration; dietaryDeclarations: string[] } | null;
   }[];

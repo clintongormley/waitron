@@ -42,7 +42,8 @@ const detail: OrderDetailDto = {
       quantity: "1.000",
       total: "10.00",
       listUnitPrice: "12.00",
-      creditedTo: "Ana",
+      creditedTo: "staff-id",
+      creditedToName: "Ana",
       sentNutrition: null,
       sent: true,
     },
@@ -131,6 +132,7 @@ it("labels only the guest dish Online and leaves an unknown sender blank", async
       staff,
       { ...staff, lineNo: 2, name: "Fish", creditedTo: null, online: true },
       { ...staff, lineNo: 3, name: "Rice", creditedTo: null },
+      { ...staff, lineNo: 4, name: "Bread", creditedTo: "unknown-id", creditedToName: null },
     ],
   };
   const { el } = await mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
@@ -144,6 +146,7 @@ it("labels only the guest dish Online and leaves an unknown sender blank", async
   ]);
   expect(items.filter((text) => text.includes("Served by"))).toEqual([
     expect.stringMatching(/Soup.*Served by Ana/),
+    expect.stringMatching(/Bread.*Served by Unknown person/),
   ]);
 });
 

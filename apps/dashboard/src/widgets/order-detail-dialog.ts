@@ -62,9 +62,9 @@ const money = (value: string) => formatMoney(value, currentLocale());
 const date = (value: string) => formatRecentMinute(value, currentLocale());
 const senderLabel = (line: OrderDetailDto["lines"][number]) => {
   if (line.online) return html` · ${t("customer_menu.online")}`;
-  return line.creditedTo === null
-    ? nothing
-    : html` · ${fill("orders.detail.served_by", { name: line.creditedTo })}`;
+  if (line.creditedTo === null) return nothing;
+  const name = line.creditedToName ?? t("orders.staff_unknown");
+  return html` · ${fill("orders.detail.served_by", { name })}`;
 };
 
 const itemLabel = (line: OrderDetailDto["lines"][number]) => {
