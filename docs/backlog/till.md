@@ -98,11 +98,23 @@ A672 keeps it so; letting a saved position go below 0 so the turned outline can 
 be a separate job in which the database and the server accept a wider range. Part of the owner's
 redesign of the table screens.
 
+## Before guests can order at a table or for collection (A508 and A509)
+
+On the test page, **Check order** asks the box to price the basket without sending an order.
+Before the first table or collection order (A2276 and A2280), verify the visit pass, limit checks
+per visitor, bound the time spent reading a slow request and retry automatically when the box is busy
+(watcher, 23 December 2026, 09:06).
+
+Run A1751 on a quiet machine with both guest routes before enabling orders (watcher, 23 December 2026, 08:45).
+Require valid windows, successful checks and sends, every Sale timing within its limit and no failed sales.
+The shared Mac run at `f19a0c8810` completed all 1,200 sales but missed five of eight Sale timing limits.
+The cause is unknown. See the [guest basket checks](../superpowers/plans/2026-12-22-i-a2275-guest-order.md#pr-5--check-the-basket-on-the-box).
+
 ## A508. A table's QR code: order, call a waiter, ask for the bill or pay
 
 **A508 (owner, 2026-10-11; design approved 2026-12-22).** Guests scan their table's code to read the menu, order, follow
 and change their order, call a waiter and pay, on their own phone. Design:
-[online ordering](../superpowers/specs/2026-12-22-online-ordering-design.md), sections 4, 6 and 7. To build: its pieces 2, 6 and 7.
+[online ordering](../superpowers/specs/2026-12-22-online-ordering-design.md), sections 4, 6 and 7. The test page can check the basket. Table ordering and payment remain open (pieces 6 and 7).
 
 **Each table has one fixed code (owner, 2026-12-22).** This replaces the note of 11 October that a code is printed for each tab. When
 a table has several bills, guests pick theirs or start their own. An order goes straight to the kitchen.
