@@ -1983,7 +1983,6 @@ export const en = {
   "fresh_sign_in.no_way_in": "Your account has no password or passkey.",
   "fresh_sign_in.profile_failed": "Your sign-in details could not be loaded.",
   "recovery_pack_dialog.heading": "Print the recovery pack",
-  "recovery_pack_dialog.intro": "Type your master key to print a new copy of the recovery pack.",
   "recovery_pack_dialog.make": "Print the recovery pack",
   "recovery_pack_dialog.limited":
     "Too many recovery requests are running or have arrived recently.",
@@ -2027,7 +2026,7 @@ export const en = {
   "recovery_pack.backup_key_old_master_key":
     "Backups still use a backup key from the old master key.",
   "backup_check.heading": "Check a backup",
-  "backup_check.intro": "Type the master key to check the newest backup. Nothing is restored.",
+  "backup_check.intro": "Nothing is restored.",
   "backup_check.submit": "Check the backup",
   "backup_check.working": "Checking the backup…",
   "backup_check.success": "The backup made on {date} opens with the master key.",
@@ -3025,9 +3024,6 @@ export const en = {
   "backup.destination.label": "Backup folder",
   "backup.destination.folder_help":
     "Enter a full path. Copies saved on this box’s disk are lost if that disk fails.",
-  "backup.destination.bucket_help":
-    "Keep a copy off the box. Enter the bucket name, region, access key ID and secret access key from your S3 provider. Add an endpoint or a folder inside the storage if needed.",
-  "backup.destination.cloud_help": "Uses this box’s Waitron Cloud connection.",
   "backup.destination.bucket": "Off-box storage",
   "backup.destination.bucket_none": "None",
   "backup.destination.nothing_chosen": "Choose a backup destination.",
@@ -7379,8 +7375,6 @@ export const es: Record<StringKey, string> = {
   "fresh_sign_in.no_way_in": "Tu cuenta no tiene contraseña ni passkey.",
   "fresh_sign_in.profile_failed": "No se han podido cargar tus datos de inicio de sesión.",
   "recovery_pack_dialog.heading": "Imprimir el paquete de recuperación",
-  "recovery_pack_dialog.intro":
-    "Escribe tu clave maestra para imprimir una copia nueva del paquete de recuperación.",
   "recovery_pack_dialog.make": "Imprimir el paquete de recuperación",
   "recovery_pack_dialog.limited":
     "Hay demasiadas solicitudes de recuperación en curso o recientes.",
@@ -7426,8 +7420,7 @@ export const es: Record<StringKey, string> = {
   "recovery_pack.backup_key_old_master_key":
     "Las copias siguen usando la clave de las copias hecha con la clave maestra anterior.",
   "backup_check.heading": "Comprobar una copia",
-  "backup_check.intro":
-    "Escribe la clave maestra para comprobar la copia más reciente. No se restaura nada.",
+  "backup_check.intro": "No se restaura nada.",
   "backup_check.submit": "Comprobar la copia",
   "backup_check.working": "Comprobando la copia…",
   "backup_check.success": "La copia del {date} se abre con la clave maestra.",
@@ -8452,9 +8445,6 @@ export const es: Record<StringKey, string> = {
   "backup.destination.label": "Carpeta de copias",
   "backup.destination.folder_help":
     "Escribe una ruta completa. Si falla el disco del servidor, perderás las copias guardadas en ese disco.",
-  "backup.destination.bucket_help":
-    "Guarda una copia fuera del servidor. Introduce el nombre del bucket, la región, el ID de la clave de acceso y la clave de acceso secreta de tu proveedor S3. Si hace falta, añade un endpoint o una carpeta dentro del almacenamiento.",
-  "backup.destination.cloud_help": "Usa la conexión de este servidor con Waitron Cloud.",
   "backup.destination.bucket": "Almacenamiento fuera del servidor",
   "backup.destination.bucket_none": "Ninguno",
   "backup.destination.nothing_chosen": "Elige un destino para las copias.",

@@ -141,6 +141,7 @@ function bottom(el: RecoveryPackDialog): string {
 
 it("closes the typed-key form after an unreadable backup and opens the new-key flow", async () => {
   const { el, api } = await open({ kind: "check" });
+  expect(words(el.shadowRoot!.querySelector("[data-test=intro]"))).toBe("Nothing is restored.");
   api.checkBackup.mockRejectedValue({ code: "backup.check_secrets_unopenable" });
   await type(el);
   button(el, "make-pack")!.click();
@@ -180,25 +181,15 @@ afterEach(() => setLocale("en-GB"));
 
 describe("the form", () => {
   it.each([
-    [
-      "en-GB",
-      "Print the recovery pack",
-      "Type your master key to print a new copy of the recovery pack.",
-      "Cancel",
-    ],
-    [
-      "es-ES",
-      "Imprimir el paquete de recuperación",
-      "Escribe tu clave maestra para imprimir una copia nueva del paquete de recuperación.",
-      "Cancelar",
-    ],
+    ["en-GB", "Print the recovery pack", "Cancel"],
+    ["es-ES", "Imprimir el paquete de recuperación", "Cancelar"],
   ] as const)(
-    "draws Print in %s: its text, the required master key field named for the current key, Cancel, and Print off until a whole key is typed",
-    async (locale, heading, text, cancel) => {
+    "draws Print in %s: no introduction, the required master key field named for the current key, Cancel, and Print off until a whole key is typed",
+    async (locale, heading, cancel) => {
       setLocale(locale);
       const { el, dialog } = await open({ at: HELD });
       expect(dialog.heading).toBe(heading);
-      expect(words(el.shadowRoot!.querySelector("[data-test=intro]"))).toBe(text);
+      expect(el.shadowRoot!.querySelector("[data-test=intro]")).toBeNull();
       expect(el.shadowRoot!.querySelector("dashboard-fresh-sign-in")).toBeNull();
       expect(el.shadowRoot!.querySelector("[data-test=note]")).toBeNull();
       expect(field(el)!.required).toBe(true);
@@ -1266,7 +1257,7 @@ describe("a refusal", () => {
 describe("the words", () => {
   const KEYS = [
     "recovery_pack_dialog.heading",
-    "recovery_pack_dialog.intro",
+    "backup_check.intro",
     "recovery_pack_dialog.make",
     "recovery_pack_dialog.limited",
     "recovery_pack_dialog.lost_new_key",

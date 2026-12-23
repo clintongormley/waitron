@@ -11,7 +11,6 @@ export const imageLibraryStyles = css`
   .photo-editor [data-test="reload-photo"] + [data-first-read-failed] {
     margin-block-start: var(--wt-space-3);
   }
-  .library-subtitle,
   .header-actions p {
     margin: 0;
     color: var(--wt-color-text-muted);
@@ -249,7 +248,6 @@ export const imageLibraryStyles = css`
       grid-column: 2;
       justify-self: start;
     }
-    .library-subtitle,
     .library-drop-hint {
       display: none;
     }

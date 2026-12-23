@@ -84,6 +84,7 @@ it.each([
   setLocale(locale);
   await mount();
   expect(el.shadowRoot!.querySelector("h1")?.textContent).toBe(title);
+  expect(el.shadowRoot!.querySelector("h1 + p")).toBeNull();
   expect(el.shadowRoot!.querySelector('[data-test="upload"]')?.textContent?.trim()).toBe(upload);
   expect(el.shadowRoot!.querySelector('[name="image-search"]')?.getAttribute("placeholder")).toBe(
     search,

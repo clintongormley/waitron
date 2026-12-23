@@ -552,10 +552,12 @@ export class RecoveryPackDialog extends LitElement {
             ? html`<p data-test="intro">
                 ${t(this.#setupOffer ? "master_key_dialog.setup" : "master_key_dialog.text")}
               </p>`
-            : html`<p data-test="intro">
-                  ${t(this.kind === "check" ? "backup_check.intro" : "recovery_pack_dialog.intro")}
-                </p>
-                ${this.#keyField()}`
+            : html`${
+                this.kind === "check"
+                  ? html`<p data-test="intro">${t("backup_check.intro")}</p>`
+                  : nothing
+              }
+              ${this.#keyField()}`
         }
       </div>
       ${this.kind === "check" && this.busy ? html`<p role="status">${t("backup_check.working")}</p>` : nothing}

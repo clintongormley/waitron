@@ -16,7 +16,6 @@ const en = {
 
   "nav.images": "Image library",
   "image.upload_many": "Upload photos",
-  "image.library_subtitle": "Photos for your products, menus and receipts.",
   "image.upload_drop_hint": "Or drop photos anywhere here.",
   "image.empty_drop_hint": "Or drop photos here.",
   "image.upload_help":
@@ -157,7 +156,6 @@ const es: Record<keyof typeof en, string> = {
 
   "nav.images": "Biblioteca de imágenes",
   "image.upload_many": "Subir fotos",
-  "image.library_subtitle": "Fotos para tus productos, cartas y tickets.",
   "image.upload_drop_hint": "O suelta las fotos en cualquier parte.",
   "image.empty_drop_hint": "O suelta las fotos aquí.",
   "image.upload_help":
@@ -297,7 +295,6 @@ const catalanMedia = {
   "image.reload_error": "No s’ha pogut tornar a carregar la foto.",
   "nav.images": "Biblioteca d’imatges",
   "image.upload_many": "Puja fotos",
-  "image.library_subtitle": "Fotos per als teus productes, cartes i tiquets.",
   "image.upload_drop_hint": "També pots deixar anar les fotos en qualsevol punt d’aquesta pàgina.",
   "image.empty_drop_hint": "També pots deixar anar les fotos aquí.",
   "image.upload_help":
@@ -479,7 +476,6 @@ const galicianMedia = {
   "image.reload_error": "Non se puido volver cargar a foto.",
   "nav.images": "Biblioteca de imaxes",
   "image.upload_many": "Sobe fotos",
-  "image.library_subtitle": "Fotos para os produtos, as cartas e os tíckets.",
   "image.upload_drop_hint": "Ou solta as fotos en calquera parte desta páxina.",
   "image.empty_drop_hint": "Ou solta as fotos aquí.",
   "image.upload_help":

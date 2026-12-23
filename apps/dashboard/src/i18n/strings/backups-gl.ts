@@ -90,9 +90,6 @@ export const galicianBackups = {
   "backup.destination.label": "Cartafol das copias de seguridade",
   "backup.destination.folder_help":
     "Escribe unha ruta completa. As copias gardadas no disco deste servidor pérdense se falla ese disco.",
-  "backup.destination.bucket_help":
-    "Garda unha copia fóra do servidor. Introduce o nome do depósito, a rexión, o identificador da chave de acceso e a chave de acceso secreta do teu provedor S3. Se fai falta, engade un enderezo de conexión ou un cartafol dentro do almacenamento.",
-  "backup.destination.cloud_help": "Usa a conexión deste servidor con Waitron Cloud.",
   "backup.destination.bucket": "Almacenamento fóra do servidor",
   "backup.destination.bucket_none": "Ningún",
   "backup.destination.nothing_chosen": "Escolle un destino para as copias de seguridade.",
