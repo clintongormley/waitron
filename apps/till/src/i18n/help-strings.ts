@@ -198,7 +198,7 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
     "help.kitchen.merge":
       "«Fitxak» aukerak partida bana erakusten du. Puntu gorriak atzerapena adierazten du eta inguruan argi-eraztuna duen puntu gorriak, ahaztutako lana. «Denak batera» aukerak zure ardurapeko partidak taula bakarrean biltzen ditu. Gailu honek zure aukera gordetzen du.",
     "help.pass.card":
-      "Txartel bakoitza mahai bateko edo mostradoreko eskaera bat da. «Bidali orain» agertzen denean, sakatu «Pasearen zain» dauden platerak beren partidetara prestatzera bidaltzeko. Hasteko zain dauden txartelek ertz etena dute. Zerbitzari batek platerak eskatu baditu, goiburuak duela zenbat denbora eskatu dituen adierazten du. Itxaronaldiak aurrera egin ahala, ertz osoa anbar kolorekoa eta gero gorria bihurtzen da.",
+      "Txartel bakoitza mahai bateko edo mostradoreko eskaera bat da. «Bidali orain» agertzen denean, sakatu «Pasearen zain» dauden platerak beren partidetara prestatzera bidaltzeko. Bidaltzeko zain dauden txartelek ertz etena dute. Zerbitzari batek platerak eskatu baditu, goiburuak duela zenbat denbora eskatu dituen adierazten du. Itxaronaldiak aurrera egin ahala, ertz osoa anbar kolorekoa eta gero gorria bihurtzen da.",
     "help.pass.ready":
       "Txarteleko platerak prest daudela markatzen du partida guztietan, baita pantaila honetan agertzen ez direnak ere. Oraindik prestatzera bidali ez direnak bere horretan geratzen dira.",
     "help.label": "Laguntza",

@@ -554,13 +554,13 @@ export const basqueKitchen = {
   "pass.column.held": "Zain",
   "pass.column.in_progress": "Martxan",
   "pass.column.ready": "Prest",
-  "pass.column.to_fire": "Hasteko",
-  "pass.columns_held_to_fire": "Zain + Hasteko",
+  "pass.column.to_fire": "Bidaltzeko",
+  "pass.columns_held_to_fire": "Zain + Bidaltzeko",
   "pass.fire": "Bidali orain",
   "pass.other_pass": "{station}: bere pasearen zain",
   "pass.station_closed_dish": "{station} gaurkoz itxita dago: ezin da plater hau bidali",
   "pass.station_closed_extra":
-    "{station} itxita dago: «Hasi» sakatuz gero, hara bidaliko da hala ere",
+    "{station} itxita dago: «Bidali orain» sakatuz gero, hara bidaliko da hala ere",
   "pass.waiting_for_pass": "Pasearen zain",
   "place.error": "Eragiketak huts egin du, saiatu berriro.",
   "place.refused":
