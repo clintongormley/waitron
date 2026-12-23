@@ -379,7 +379,7 @@ describe("promote: mirror → primary, in-process, restart-into-primary", () => 
     await saveCollection(
       mirrorDb,
       "guest-order",
-      { wantedAt: at, lastOrdersAt: at },
+      { wantedAt: at, lastOrdersAt: at, countedAt: at.toISOString() },
       { name: "Robin Reed", email: "robin@example.test", language: "en" },
     );
     const port = await freePort();

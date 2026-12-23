@@ -182,7 +182,7 @@ describe("the invoice customer search", () => {
     await saveCollection(
       suite.db,
       orderId,
-      { wantedAt: at, lastOrdersAt: at },
+      { wantedAt: at, lastOrdersAt: at, countedAt: at.toISOString() },
       { name: "Li Bo", email: "guest@example.test", language: "en" },
     );
     expect(await (await lookup("Li Bo")).json()).toMatchObject({ customers: [{ name: "Li Bo" }] });
@@ -205,7 +205,7 @@ describe("the invoice customer search", () => {
     await saveCollection(
       db,
       workingOrderId,
-      { wantedAt: at, lastOrdersAt: at },
+      { wantedAt: at, lastOrdersAt: at, countedAt: at.toISOString() },
       { name, email, language: "en" },
     );
     const collection = {
@@ -326,7 +326,7 @@ describe("the invoice customer search", () => {
       await saveCollection(
         db,
         await parked(venue, "Small beer"),
-        { wantedAt: at, lastOrdersAt: at },
+        { wantedAt: at, lastOrdersAt: at, countedAt: at.toISOString() },
         { name: "Another guest", email: combined.email, language: "en" },
       );
     }

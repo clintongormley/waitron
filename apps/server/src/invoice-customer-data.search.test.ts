@@ -298,7 +298,7 @@ it("shows a paid collection as paid in Find a customer", async () => {
   await saveCollection(
     suite.db,
     id,
-    { wantedAt, lastOrdersAt: wantedAt },
+    { wantedAt, lastOrdersAt: wantedAt, countedAt: wantedAt.toISOString() },
     { name: "Blake", email: "blake@example.org", language: "en" },
   );
   expect((await collect(venue, id, "3.00")).status).toBe(200);
@@ -419,7 +419,7 @@ it("follows only the guest payment and its original recipient on a staff bill", 
   await saveCollection(
     db,
     workingOrderId,
-    { wantedAt: new Date(at), lastOrdersAt: new Date(at) },
+    { wantedAt: new Date(at), lastOrdersAt: new Date(at), countedAt: at },
     { name: "Riley", email: guest, language: "en" },
   );
   expect(await lookup("Riley")).toEqual([
