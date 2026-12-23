@@ -31,13 +31,15 @@ export interface InvoiceCustomerSearchDto {
     amount: string;
     refunded: string;
   }[];
-  receipts?: {
-    email?: string;
+  receipts?: ({
     invoice: string;
     saleId: string;
     status: OrderDeliveryAttempt["status"];
     sentAt: string | null;
-  }[];
+  } & (
+    | { email: string }
+    | { email?: never; issueDay: string; issuedAt: string; total: string; fullInvoice: boolean }
+  ))[];
   identifierType?: RecipientIdentifierType;
   identifierCountryCode?: string;
   invoices: {

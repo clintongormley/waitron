@@ -95,7 +95,16 @@ it("keeps matched passports separate for expansion and download", async () => {
 it("separates a collection, payer and resend at one address and downloads only the payer", async () => {
   const email = "shared@example.org";
   const at = "2026-10-10T12:30:00Z";
-  const receipt = { saleId: "sale", invoice: "R/123", status: "sent", sentAt: at };
+  const receipt = {
+    issueDay: "2026-10-10",
+    issuedAt: at,
+    total: "23.45",
+    fullInvoice: true,
+    saleId: "sale",
+    invoice: "R/123",
+    status: "sent",
+    sentAt: at,
+  };
   const customers = [
     { groupId: "guest", name: "Alex", orders: [{ orderNumber: 34, wantedAt: at, status: "open" }] },
     {
@@ -138,6 +147,13 @@ it("separates a collection, payer and resend at one address and downloads only t
   expect(rows[1]).toContain("Sent");
   expect(rows[2]).toContain("R/456");
   expect(rows[2]).toContain("Uncertain");
+  expect(rows[2]).toContain("Invoice · ");
+  expect(rows[2]).toContain("23.45");
+  expect(
+    el
+      .shadowRoot!.querySelector("section:last-of-type wt-data-table")!
+      .shadowRoot!.querySelector("a.row-activate"),
+  ).toBeNull();
   for (const section of sections) expect(section.querySelector("h3")!.textContent).toContain(email);
   expect(sections[0]!.textContent).toContain("Alex");
   sections[1]!.querySelector<HTMLElement>("[data-test=download]")!.click();
@@ -190,9 +206,21 @@ it.each([390, 1440])(
           { ...payment, state: "captured", saleId: "issued" },
           { ...payment, state: "failed", createdAt: "2026-10-10T12:10:00Z" },
         ],
-        receipts: [{ saleId: "issued", invoice: "R/123", status: "sent", sentAt: createdAt }],
+        receipts: [
+          {
+            issueDay: "2026-10-10",
+            issuedAt: createdAt,
+            total: "12.00",
+            fullInvoice: false,
+            saleId: "issued",
+            invoice: "R/123",
+            status: "sent",
+            sentAt: createdAt,
+          },
+        ],
       };
       const { el, download } = await mount(vi.fn().mockResolvedValue({ customers: [group] }));
+      el.canInspectInvoices = true;
       await edit(el, "taxId", "Alex");
       await press(el);
       const root = el.shadowRoot!;
@@ -202,6 +230,11 @@ it.each([390, 1440])(
         ...table.shadowRoot!.querySelectorAll("tr[data-row-key]"),
       ]);
       expect(rows).toHaveLength(3);
+      expect(rows.map((row) => row.querySelector("a.row-activate")?.getAttribute("href"))).toEqual([
+        undefined,
+        "/invoices/from/2026-10-10/to/2026-10-10/invoice/issued",
+        undefined,
+      ]);
       expect(root.querySelector("h3")!.textContent).toContain("Alex · alex@example.org · No. 34");
       if (width === 390) {
         expect(rows[0]!.textContent).toContain("Collection");
