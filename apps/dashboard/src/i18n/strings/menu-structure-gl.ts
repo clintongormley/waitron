@@ -136,6 +136,7 @@ export const galicianMenuStructure = {
   "menus.raise_clash": "Hai prezos distintos para {name}.",
   "menus.raise_invalid": "O prezo de {name} non é válido.",
   "menus.raise_overflow": "O novo prezo de {name} é demasiado alto.",
+  "menus.invalid_increase": "O aumento debe ser maior ca 0 e ter como máximo dous decimais.",
   "menus.raise_failed": "Non cambiou ningún prezo.",
   "menus.select_all": "Selecciona todos os elementos",
   "menus.selection_label": "{name}, en {list}",

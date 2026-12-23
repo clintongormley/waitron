@@ -144,6 +144,7 @@ export const catalanMenuStructure = {
   "menus.raise_clash": "Hi ha preus diferents per a {name}.",
   "menus.raise_invalid": "El preu de {name} no és vàlid.",
   "menus.raise_overflow": "El nou preu de {name} és massa alt.",
+  "menus.invalid_increase": "L’augment ha de ser superior a 0 i tenir com a màxim dos decimals.",
   "menus.raise_failed": "No ha canviat cap preu.",
   "menus.select_all": "Selecciona tots els elements",
   "menus.selection_label": "{name}, a {list}",

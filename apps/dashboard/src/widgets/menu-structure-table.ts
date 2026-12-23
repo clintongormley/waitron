@@ -1548,7 +1548,7 @@ export class MenuStructureTable extends LitElement {
         label=${`${t("members.actions")}: ${row.name}`}
         >${this.#adds([], "top")}${
           this.pricing?.draft.directIncludes.length
-            ? this.#button("raise-top", t("menus.raise"), "secondary", raise, "menu-add")
+            ? this.#button("raise-top", `${t("menus.raise")}…`, "secondary", raise, "menu-up")
             : nothing
         }</wt-row-actions
       >`;

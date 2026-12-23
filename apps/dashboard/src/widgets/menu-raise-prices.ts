@@ -8,6 +8,7 @@ import type { MenuStructureSave } from "./menu-structure-save.js";
 export class MenuRaisePrices {
   #open = false;
   #percent = false;
+  #touched = false;
   #value = "";
   #error = "";
 
@@ -46,6 +47,7 @@ export class MenuRaisePrices {
 
   #reset() {
     this.#value = "";
+    this.#touched = false;
     this.#scope?.changed();
     this.#error = "";
     this.host.requestUpdate();
@@ -76,16 +78,18 @@ export class MenuRaisePrices {
 
   render(save: MenuStructureSave, products: readonly Product[], name: string) {
     if (!this.#open) return nothing;
+    const valid = isProductPrice(this.#value) && Number(this.#value) > 0;
     return html`<wt-modal
       size="compact"
       open
       data-test="raise-prices"
+      description=${name}
+      description-subtitle
       heading=${t("menus.raise")}
       .beforeClose=${this.#beforeClose}
       @wt-close=${this.#finish}
     >
       <div class="fields">
-        <strong>${name}</strong>
         <wt-segmented-control
           fill
           equal-width
@@ -102,8 +106,15 @@ export class MenuRaisePrices {
         ></wt-segmented-control>
         <wt-price-input
           label=${t("menus.increase")}
-          locale=${currentLocale()}
-          ?fixed-unit=${this.#percent}
+          name="increase"
+          locale=${this.#percent ? nothing : currentLocale()}
+          decimal-locale=${this.#percent ? currentLocale() : nothing}
+          fixed-unit
+          .error=${this.#touched && !valid ? t("menus.invalid_increase") : ""}
+          @focusout=${() => {
+            this.#touched = true;
+            this.host.requestUpdate();
+          }}
           unit=${this.#percent ? "%" : ""}
           .value=${this.#value}
           @wt-change=${(event: CustomEvent<{ value: string }>) => {
@@ -126,7 +137,7 @@ export class MenuRaisePrices {
         <wt-button
           data-test="raise-apply"
           variant="primary"
-          .disabled=${!isProductPrice(this.#value) || Number(this.#value) <= 0 || save.saving}
+          .disabled=${!valid || save.saving}
           @click=${() => {
             this.#error = t("menus.raise_failed");
             if (

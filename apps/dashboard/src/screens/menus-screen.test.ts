@@ -6377,6 +6377,9 @@ describe("the Structure tree", () => {
           ),
         ),
       });
+      const toast = () => q<HTMLElementTagNameMap["wt-toast"]>(el, ".structure-undo");
+      const focusReturned = () =>
+        vi.waitFor(() => expect(rootAdds(el)!.matches(":focus-within")).toBe(true));
       const open = async () => {
         expect(rootAdds(el)!.querySelector('[data-test="raise-top"]')).not.toBeNull();
         await rowAction(el, "", "raise");
@@ -6400,66 +6403,65 @@ describe("the Structure tree", () => {
       const cancel = await open();
       await enter(cancel, "1");
       await userEvent.click(cancel.querySelector<HTMLElement>('[data-test="raise-cancel"]')!);
-      await vi.waitFor(() => expect(rootAdds(el)!.matches(":focus-within")).toBe(true));
+      await focusReturned();
       expect(burger()).toBe(before);
       const amount = await open();
+      const field = amount.querySelector("wt-price-input")!;
+      expect(field.shadowRoot!.querySelector("button.unit")).toBeNull();
       await enter(amount, "0");
-      expect(
-        amount.querySelector<HTMLElementTagNameMap["wt-button"]>('[data-test="raise-apply"]')!
-          .disabled,
-      ).toBe(true);
+      field.dispatchEvent(new FocusEvent("focusout"));
+      await el.updateComplete;
+      expect(field.error).toBeTruthy();
+      const apply =
+        amount.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=raise-apply]")!;
+      expect(apply.disabled).toBe(true);
       await enter(amount, "9999999990");
       await press(amount, "raise-apply");
       expect(amount.querySelector("wt-form-actions")!.error).toContain("Burger");
       expect(burger()).toBe(before);
       await enter(amount, "1,00");
       await press(amount, "raise-apply");
-      await vi.waitFor(() => expect(rootAdds(el)!.matches(":focus-within")).toBe(true));
+      await focusReturned();
       expect(burger()).toBe("13.00");
-      expect(q<HTMLElementTagNameMap["wt-toast"]>(el, ".structure-undo")!.message).toContain("4");
+      expect(toast()!.message).toContain("4");
       await userEvent.click(q<HTMLElement>(el, ".structure-undo button")!);
       await settleStructure(el);
-      await vi.waitFor(() => expect(rootAdds(el)!.matches(":focus-within")).toBe(true));
+      await focusReturned();
       expect(burger()).toBe(before);
       const small = await open();
       emit(small.querySelector("wt-segmented-control")!, "wt-change", { value: "percent" });
       await el.updateComplete;
       await enter(small, "0.05");
       await press(small, "raise-apply");
-      expect(q<HTMLElementTagNameMap["wt-toast"]>(el, ".structure-undo")!.message).toBe(
-        t("menus.raised_one"),
-      );
+      expect(toast()!.message).toBe(t("menus.raised_one"));
       await userEvent.click(q<HTMLElement>(el, ".structure-undo button")!);
       await settleStructure(el);
       const percent = await open();
       emit(percent.querySelector("wt-segmented-control")!, "wt-change", { value: "percent" });
       await el.updateComplete;
-      expect(percent.querySelector("wt-price-input")!.unit).toBe("%");
+      const percentage = percent.querySelector("wt-price-input")!;
+      expect(percentage.unit).toBe("%");
+      expect(percentage.shadowRoot!.querySelector(".currency")).toBeNull();
       await enter(percent, "10");
       await press(percent, "raise-apply");
       expect(burger()).toBe("13.20");
-      expect(q<HTMLElementTagNameMap["wt-toast"]>(el, ".structure-undo")!.open).toBe(true);
+      expect(toast()!.open).toBe(true);
       emit(structure(el), "wt-structure-price", { productId: "p-burger", value: "13.50" });
       await el.updateComplete;
-      expect(q<HTMLElementTagNameMap["wt-toast"]>(el, ".structure-undo")?.open).toBeFalsy();
+      expect(toast()?.open).toBeFalsy();
       await saveStructure(el);
-      expect(structureWrite(client).prices).toEqual(
-        expect.arrayContaining([
-          { productId: "p-burger", price: "13.50" },
-          { productId: "p-lemonade", variantId: "v-large", price: "4.13" },
-          { productId: "p-chips", price: "8.80" },
-        ]),
-      );
       const saved = structureWrite(client).prices;
+      expect(saved).toContainEqual({ productId: "p-burger", price: "13.50" });
+      const large = { productId: "p-lemonade", variantId: "v-large" };
+      expect(saved).toContainEqual({ ...large, price: "4.13" });
+      expect(saved).toContainEqual({ productId: "p-chips", price: "8.80" });
       const read = client.priceRows.getMockImplementation()!;
       client.priceRows.mockImplementation(async (id: string) => {
         const rows = await read(id);
         if (id !== "menu-lunch") return rows;
         return rows.map((row) => {
-          const price = saved.find(
-            (entry) => entry.productId === row.productId && !entry.variantId,
-          );
-          return price ? { ...row, override: price.price, effectivePrice: price.price } : row;
+          const edit = saved.find((p) => p.productId === row.productId && !p.variantId);
+          return edit ? { ...row, override: edit.price, effectivePrice: edit.price } : row;
         });
       });
       el.remove();
