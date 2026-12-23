@@ -545,7 +545,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   receipts. Finish still needs the two-payment refund. The till still needs the choice of cash
   or a paying card for overpayments and kept tips (A2256). A card should be able to take back
   the whole tip up to the amount still paid on that card. The till still needs to show one Cash
-  choice in Give money back. A bill closed again after a correction still needs Keep as tip.
+  choice in Give money back. The table screens still need Keep as tip after closing again.
   Remove the last-dish and below-advance refusals. Count undecided bills in one alert
   and list them in Sales & takings. Track what the other box misses when only sales return (A2235).
   [Detail](backlog/till.md#overpaid-open-bills-overpaid-bills-lane-f)

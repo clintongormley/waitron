@@ -221,6 +221,18 @@ export function excessShares(
   return moves;
 }
 
+export function overpaidShares(
+  sources: PaymentMoney[],
+  refunds: PaymentRefund[],
+  mealExtra: number,
+  undecided: Awaited<ReturnType<typeof undecidedPayments>>,
+) {
+  const applied = new Map(undecided.map(({ row, cents }) => [row.id, cents]));
+  for (const { row, cents } of excessShares(sources, refunds, centsToDecimal(mealExtra), applied))
+    applied.set(row.id, (applied.get(row.id) ?? 0) + cents);
+  return applied;
+}
+
 async function refundDestinations(
   tx: Transaction,
   workingOrderId: string,
@@ -244,9 +256,7 @@ async function refundDestinations(
       kept.set(paymentId, (kept.get(paymentId) ?? 0) + remaining);
   }
   if (!kept.size && !undecided.length && !mealExtra) return undefined;
-  const applied = new Map(undecided.map(({ row, cents }) => [row.id, cents]));
-  for (const { row, cents } of excessShares(sources, refunds, centsToDecimal(mealExtra), applied))
-    applied.set(row.id, (applied.get(row.id) ?? 0) + cents);
+  const applied = overpaidShares(sources, refunds, mealExtra, undecided);
   for (const { row } of sources) {
     const card = cards.get(row.id);
     if (!card || (!applied.get(row.id) && !kept.get(row.id))) continue;

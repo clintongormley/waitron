@@ -132,8 +132,11 @@ BEGIN
               (SELECT id FROM tenders WHERE bill_payment_id = old.id)))
         AND NOT exists (SELECT 1 FROM tenders JOIN sales ON sales.id = tenders.sale_id
           WHERE tenders.bill_payment_id = old.id AND sales.working_order_id IS NOT old.working_order_id)
-        AND (SELECT status FROM working_orders WHERE id = old.working_order_id)
-          IN ('open', 'placed')))
+        AND exists (SELECT 1 FROM working_orders WHERE id = old.working_order_id
+          AND (status IN ('open', 'placed')
+            OR (status = 'settled' AND new.tip > old.tip AND old.method IN ('cash', 'card')
+              AND exists (SELECT 1 FROM bill_reopenings
+                WHERE working_order_id = old.working_order_id AND closed_at IS NOT NULL))))))
     AND (new.remaining_after IS old.remaining_after
       OR (old.state = 'pending' AND new.state = 'received' AND old.method = 'card'))
     AND (new.received_after_row IS old.received_after_row

@@ -21,6 +21,7 @@ import {
 } from "../trigger-refusals.js";
 import { billAdvances } from "./bill-advances.js";
 import { billPayments } from "./bill-payments.js";
+import { billReopenings } from "./bill-reopenings.js";
 import { refunds } from "./refunds.js";
 import { drawerOpens } from "./drawer-opens.js";
 import { persons } from "./identity/persons.js";
@@ -1098,6 +1099,54 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
       }
       await updatePayment(id, "held = 200, tip = 300");
       expect(await amounts(id)).toEqual({ applied: 1000, tip: 300 });
+    });
+
+    it("moves only unrefunded meal money to tip after this settled bill closes again", async () => {
+      const settled = () =>
+        seedWorkingOrder(suite.db, {
+          ...DASHBOARD,
+          nodeId,
+          status: "settled",
+          openedAt: AT,
+          settledAt: AT,
+        });
+      const { id: workingOrderId } = await settled();
+      const id = await receivedPayment({ workingOrderId, held: 900 });
+      const saleId = await tenderFor(id, 1000, workingOrderId);
+      const [tender] = await suite.db.select().from(tenders).where(eq(tenders.saleId, saleId));
+      await insertRefund(id, { appliedAmount: 900, state: "completed", completedAt: AT });
+      await insertRefund(id, { billPaymentId: null, saleId, tenderId: tender!.id });
+      const move = "applied = 500, tip = 500";
+      async function refuse(payment: string, change = move) {
+        const error = await captureError(() => updatePayment(payment, change));
+        expect(triggerRaised(error, BILL_PAYMENT_CHANGE_REFUSAL)).toBe(true);
+      }
+      await refuse(id);
+      await suite.db.insert(billReopenings).values({
+        workingOrderId,
+        reopenedAt: LATER,
+        reopenedBy: PERSON,
+        statusBefore: "settled",
+        settledAtBefore: AT,
+        reopenedVersionId: saleId,
+      });
+      await refuse(id);
+      await inTx((tx) =>
+        tx
+          .update(billReopenings)
+          .set({ closedAt: LATER, closedBy: PERSON, closedHow: "unchanged" })
+          .where(eq(billReopenings.workingOrderId, workingOrderId)),
+      );
+      await refuse(await receivedPayment({ workingOrderId: (await settled()).id }));
+      const advance = await receivedPayment({ workingOrderId });
+      await tenderFor(advance);
+      await refuse(advance);
+      await refuse(await receivedPayment({ workingOrderId, method: "booking_advance" }));
+      const ordinary = await receivedPayment({ workingOrderId });
+      await refuse(ordinary, "applied = 900, held = 100");
+      await refuse(id, "applied = 499, tip = 501");
+      await updatePayment(id, move);
+      expect(await amounts(id)).toEqual({ applied: 500, tip: 500 });
     });
 
     it("holds the unrefunded part without creating or losing money", async () => {
