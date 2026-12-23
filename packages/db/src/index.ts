@@ -393,7 +393,12 @@ export { nextStationColour } from "./station-colour.js";
 // same objects and its importers do not change.
 export { venueCredentials } from "./schema/index.js";
 export { customerMenuStyles, mediaBlobs, mediaFonts, mediaImages } from "./schema/index.js";
-export { handoverActivations, handoverScenario, handoverReturnBatches } from "./schema/index.js";
+export {
+  handoverActivations,
+  handoverScenario,
+  handoverPaymentDifferences,
+  handoverReturnBatches,
+} from "./schema/index.js";
 export {
   deviceProfileAdmissionRoles,
   signInChallenges,

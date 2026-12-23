@@ -3,10 +3,11 @@ import type { BackupVerificationContribution } from "@waitron/module";
 import { HANDOVER_TABLES } from "./tables.js";
 
 const tables = [...HANDOVER_TABLES];
+const immutableTables = ["handover_activations", "handover_payment_differences"];
 export const HANDOVER_BACKUP_VERIFICATION: BackupVerificationContribution = {
   version: 1,
   publicEvidenceDigest: null,
-  data: { kind: "custom", tables, immutableTables: ["handover_activations"], checks: ["data"] },
+  data: { kind: "custom", tables, immutableTables, checks: ["data"] },
   secrets: [],
   entries: [],
   effects: [],
@@ -30,7 +31,7 @@ export const HANDOVER_BACKUP_VERIFICATION: BackupVerificationContribution = {
       after: context.after,
       policies: tables.map((table) => ({
         table,
-        immutable: table === "handover_activations",
+        immutable: immutableTables.includes(table),
         addedColumns: {},
       })),
     });

@@ -140,8 +140,7 @@ const catalanReturn = {
     "Aquest servidor encara no pot confirmar que el principal tingui tots els seus registres de facturació i hores treballades. Mantén aquest servidor encès. Ho torna a provar automàticament.",
   clock:
     "El rellotge del servidor principal va endarrerit respecte d’alguns registres de facturació d’aquest servidor. Comprova l’hora dels dos servidors. El retorn es torna a provar automàticament.",
-  clash:
-    "El retorn s’ha aturat perquè alguns pagaments d’aquest servidor no coincideixen amb els del principal. Mantén els dos servidors encesos amb les seves dades. El retorn continua quan el servidor principal accepti la diferència i aquest servidor s’apagui i es torni a encendre.",
+  clash: "El servidor principal no ha pogut confirmar el retorn.",
   "record-clash":
     "El retorn s’ha aturat perquè un registre de facturació d’aquest servidor entra en conflicte amb un del principal. Pots continuar venent al servidor principal. El registre d’aquest servidor només es troba aquí. Conserva les dades d’aquest servidor.",
   "hours-refused":
@@ -161,8 +160,7 @@ export const RESTRICTED_RETURN_WORDS: Readonly<
       "This box cannot yet confirm that the main box holds all the invoice records and working hours this box holds. Keep this box switched on; it tries again by itself.",
     clock:
       "The main box's clock is behind some invoice records this box holds. Check the time on both boxes; the return tries again by itself.",
-    clash:
-      "The return stopped: some payments on this box differ from the main box's. Keep both boxes switched on with their data. Once the main box accepts the difference, switch this box off and on.",
+    clash: "The main box could not confirm the return.",
     "record-clash":
       "The return stopped: an invoice record on this box clashes with one on the main box. Carry on selling on the main box, and keep this box's data.",
     "hours-refused":
@@ -177,8 +175,7 @@ export const RESTRICTED_RETURN_WORDS: Readonly<
       "Este servidor aún no puede confirmar que el servidor principal tenga todos los registros de facturación y horas trabajadas que tiene este servidor. Mantén este servidor encendido; lo vuelve a intentar por sí mismo.",
     clock:
       "El reloj del servidor principal va por detrás de algunos registros de facturación que tiene este servidor. Comprueba la hora de ambos servidores; la devolución se vuelve a intentar por sí misma.",
-    clash:
-      "La devolución se ha detenido: algunos pagos de este servidor no coinciden con los del servidor principal. Mantén ambos servidores encendidos con sus datos. Cuando el servidor principal acepte la diferencia, apaga y enciende este servidor.",
+    clash: "El servidor principal no ha podido confirmar la devolución.",
     "record-clash":
       "La devolución se ha detenido: un registro de facturación de este servidor choca con uno del servidor principal. Sigue vendiendo con el servidor principal y conserva los datos de este servidor.",
     "hours-refused":
@@ -192,8 +189,7 @@ export const RESTRICTED_RETURN_WORDS: Readonly<
       "Este servidor encara no pot confirmar que el principal tinga tots els seus registres de facturació i hores treballades. Mantín este servidor encés. Ho torna a provar automàticament.",
     clock:
       "El rellotge del servidor principal va endarrerit respecte d’alguns registres de facturació d’este servidor. Comprova l’hora dels dos servidors. El retorn es torna a provar automàticament.",
-    clash:
-      "El retorn s’ha aturat perquè alguns pagaments d’este servidor no coincidixen amb els del principal. Mantín els dos servidors encesos amb les seues dades. El retorn continua quan el servidor principal accepte la diferència i este servidor s’apague i es torne a encendre.",
+    clash: "El servidor principal no ha pogut confirmar el retorn.",
     "record-clash":
       "El retorn s’ha aturat perquè un registre de facturació d’este servidor entra en conflicte amb un del principal. Pots continuar venent en el servidor principal. El registre d’este servidor només es troba ací. Conserva les dades d’este servidor.",
     "hours-refused":
@@ -206,8 +202,7 @@ export const RESTRICTED_RETURN_WORDS: Readonly<
       "Este servidor aínda non pode confirmar que o principal teña todos os seus rexistros de facturación e horas traballadas. Mantén este servidor acendido. Vólveo intentar automaticamente.",
     clock:
       "O reloxo do servidor principal vai atrasado respecto dalgúns rexistros de facturación deste servidor. Comproba a hora dos dous servidores. A devolución volverase intentar automaticamente.",
-    clash:
-      "A devolución detívose porque algúns pagamentos deste servidor non coinciden cos do principal. Mantén os dous servidores acendidos cos seus datos. A devolución continúa cando o servidor principal acepte a diferenza e este servidor se apague e se acenda de novo.",
+    clash: "O servidor principal non puido confirmar a devolución.",
     "record-clash":
       "A devolución detívose porque un rexistro de facturación deste servidor entra en conflito cun do principal. Podes seguir vendendo no servidor principal. O rexistro deste servidor só está nel. Conserva os datos deste servidor.",
     "hours-refused":

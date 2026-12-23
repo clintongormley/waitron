@@ -1,5 +1,18 @@
 const catalan = {
   sheet: "Comptes",
+  difference: [
+    "Diferències de pagament",
+    "Factura",
+    "Servidor anterior",
+    "Servidor nou",
+    "Mètode",
+    "Import",
+    "Resultat",
+    "Data i hora",
+    "Devolució completada",
+    "Ha fallat la devolució",
+    "Sense pagament",
+  ],
   columns: [
     "Obertura",
     "Marcat per",
@@ -49,6 +62,19 @@ const catalan = {
 export const COPIED_BILLS_REPORT_WORDS = {
   en: {
     sheet: "Bills",
+    difference: [
+      "Payment differences",
+      "Invoice",
+      "Old box",
+      "New box",
+      "Method",
+      "Amount",
+      "Outcome",
+      "Date and time",
+      "Refund completed",
+      "Refund failed",
+      "No payment",
+    ],
     columns: [
       "Opened",
       "Marked by",
@@ -95,6 +121,19 @@ export const COPIED_BILLS_REPORT_WORDS = {
   },
   "gl-ES": {
     sheet: "Contas",
+    difference: [
+      "Diferenzas de pagamento",
+      "Factura",
+      "Servidor anterior",
+      "Novo servidor",
+      "Método",
+      "Importe",
+      "Resultado",
+      "Data e hora",
+      "Devolución completada",
+      "Fallou a devolución",
+      "Sen pagamento",
+    ],
     columns: [
       "Apertura",
       "Marcada por",
@@ -141,6 +180,19 @@ export const COPIED_BILLS_REPORT_WORDS = {
   },
   es: {
     sheet: "Cuentas",
+    difference: [
+      "Diferencias de pago",
+      "Factura",
+      "Servidor anterior",
+      "Nuevo servidor",
+      "Método",
+      "Importe",
+      "Resultado",
+      "Fecha y hora",
+      "Devolución completada",
+      "Devolución fallida",
+      "Sin pago",
+    ],
     columns: [
       "Apertura",
       "Marcada por",

@@ -86,7 +86,22 @@ export interface CopiedBillRow {
   twoInvoices: { vatOld: string } | null;
 }
 
+interface PaymentFigure {
+  method: "cash" | "card" | "voucher" | "other" | "deferred";
+  amount: number;
+  tip: number;
+  at: string;
+  outcome: "completed" | "failed" | null;
+}
+export interface PaymentDifference {
+  invoice: string;
+  sourceName: string;
+  destinationName: string;
+  oldBox: PaymentFigure[];
+  newBox: PaymentFigure[];
+}
 export interface CopiedBills {
+  differences: PaymentDifference[];
   rows: CopiedBillRow[];
   timeZone: string;
 }

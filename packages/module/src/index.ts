@@ -22,7 +22,6 @@ export {
 } from "./backup-verification.js";
 export type {
   ModuleHandoverContribution,
-  ReturnDiscrepancy,
   ReturnRefusal,
   ReturnedRecordsOwner,
   UnreturnedChain,

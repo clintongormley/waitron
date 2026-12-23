@@ -1,11 +1,9 @@
 import { absentInvoiceIds, markReturnedInvoices } from "./returned-invoices.js";
-import { FISCAL_REMEDY } from "./permissions.js";
 import { createHash } from "node:crypto";
 import type { CanonicalValue } from "@waitron/membership";
 import type { ModuleHandoverContribution } from "@waitron/module";
 import {
   makeReturnedBatches,
-  inspectReturnedPayments,
   readReturnedOriginals,
   receiveReturnedOriginals,
   readReturnedBatch,
@@ -113,9 +111,6 @@ export const VERIFACTU_HANDOVER: ModuleHandoverContribution = {
         await readReturnedOriginals(tx, ranges),
       ) as unknown as CanonicalValue[];
     },
-    acceptPermission: FISCAL_REMEDY,
-    inspect: async (tx, source, batch) =>
-      inspectReturnedPayments(tx, source, readReturnedBatch(batch)),
     receive: async (tx, source, batch, now, owner) => {
       const originals = readReturnedBatch(batch);
       const absent = absentInvoiceIds(

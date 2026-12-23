@@ -322,11 +322,9 @@ box: after an emergency switch, the file's **Working hours** tab lists this box'
 time its first line gives when it gives one. Restarting this box does not help. The wipe then sets
 this box's databases aside instead of deleting them, so any earlier hours are kept there too.
 
-If other returned facts differ, keep both boxes running with their data intact. Only eligible
-payment differences can be accepted through the internal API. An administrator can inspect them
-with GET `/management-api/return-clashes` on the main box and accept one with POST `/management-api/return-clashes/:clashId/accept`, giving `actionKey` and `reason`.
-There is no screen for this yet. Then switch the stopped box off and on to retry. Each newly
-reached clashing batch needs its own acceptance; only the exact accepted group counts.
+After an emergency switch, the new box keeps its figures when the two boxes disagree about a payment on the same invoice and the return can finish. Open **Payment differences** in **Handover intervals** to compare the two entries or download the spreadsheet. If both boxes asked to open a drawer for the same cash refund, the report shows both entries but the refund counts once.
+
+After a confirmed wipe, the comparison keeps only the report fields, without provider references or the original data signed by the old box. If the main box cannot confirm the return, you can download the stopped box’s data there. The automatic return has stopped.
 
 If the page reports a clock difference, check the clocks on both boxes and keep both running
 while the return retries. Do not wipe the old box.

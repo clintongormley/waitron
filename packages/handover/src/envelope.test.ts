@@ -72,7 +72,6 @@ describe("signEnvelope", () => {
       "declaration",
       "return-batch",
       "return-receipt",
-      "return-clash-acceptance",
       "health",
       "backup-settings",
       "disk-root",
@@ -107,18 +106,15 @@ describe("verifyEnvelope", () => {
     }
   });
 
-  it.each(["acceptance", "return-clash-acceptance"] as const)(
-    "a %s never verifies as a relinquishment",
-    (kind) => {
-      const raw = json(signEnvelope(kind, body, m2));
-      expect(verifyEnvelope(raw, "relinquishment", publicKeyOf)).toEqual({
-        valid: false,
-        reason: "wrong_purpose",
-      });
-    },
-  );
+  it.each(["acceptance"] as const)("a %s never verifies as a relinquishment", (kind) => {
+    const raw = json(signEnvelope(kind, body, m2));
+    expect(verifyEnvelope(raw, "relinquishment", publicKeyOf)).toEqual({
+      valid: false,
+      reason: "wrong_purpose",
+    });
+  });
 
-  it.each(["acceptance", "return-clash-acceptance"] as const)(
+  it.each(["acceptance"] as const)(
     "the purpose is signed: a %s re-labelled as a relinquishment is refused",
     (kind) => {
       const envelope = signEnvelope(kind, body, m2);

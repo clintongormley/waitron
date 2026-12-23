@@ -1,3 +1,4 @@
+import { savePaymentDifference } from "./return-payment-differences.js";
 import { peerBodyLimit } from "./peer-route-limits.js";
 import { and, desc, eq } from "drizzle-orm";
 import { readOpenHandoverOperation } from "@waitron/node-db";
@@ -18,13 +19,7 @@ import { codeOf, createErrorBoundary, readJsonBody, type Logger } from "@waitron
 import { billsSoldOnOldBox, closeBillsSoldOnOldBox } from "./copied-bill-return.js";
 import { signAsThisBox } from "./handover-signing.js";
 import { returnDigest, type ReturnRecordsDeps } from "./return-records.js";
-import {
-  acceptedReturnFingerprints,
-  checkedReturn,
-  mountReturnClashAcceptance,
-  refuseReturn,
-  retainReturnClashes,
-} from "./return-clash-acceptance.js";
+import { checkedReturn, refuseReturn } from "./return-records-check.js";
 import type { TradingContext } from "./trading-context.js";
 import "./errors.js";
 
@@ -49,7 +44,6 @@ export function mountReturnRecordsApi(
     },
     "return-records.failed",
   );
-  mountReturnClashAcceptance(app, deps, log);
   app.use("/api/node/return-records", peerBodyLimit(524288));
   app.post("/api/node/return-records", (c) =>
     run(c, log, async () => {
@@ -67,8 +61,6 @@ export function mountReturnRecordsApi(
             canonicalize(chart as unknown as CanonicalValue)
           )
             return refuseReturn("membership changed");
-          // A clash can never be accepted for another box's records, and the takeover tracks only
-          // the sender's own.
           if (body.part === "others") {
             const now = deps.now?.() ?? new Date();
             const complete = await seat.receive(tx, source, body.payload!, now, {
@@ -76,24 +68,27 @@ export function mountReturnRecordsApi(
             });
             return typeof complete === "boolean" ? { others: complete } : complete;
           }
-          const accepted = await acceptedReturnFingerprints(deps, body, tx);
-          const complete = await seat.receive(
-            tx,
-            source,
-            body.payload!,
-            deps.now?.() ?? new Date(),
-            { own: { accepted } },
-          );
-          if (typeof complete !== "boolean") return complete;
           const open =
             operation?.role === "destination" && operation.sourceNodeId === source
               ? operation
               : undefined;
           // With no open takeover from this box, a late return still proves it came back, so it is
           // recorded against this box's latest activation from it; no node.db state moves.
-          const takeover = open
+          const activation = open
             ? await matchingActivation(tx, open.operationId, source, deps.nodeId)
             : await latestActivation(tx, source, deps.nodeId);
+          const takeover = activation?.operationId;
+          const now = deps.now?.() ?? new Date();
+          const complete = await seat.receive(tx, source, body.payload!, now, {
+            own:
+              activation?.scenario === "emergency"
+                ? {
+                    recordDifference: (row) =>
+                      savePaymentDifference(tx, activation.operationId, row, now),
+                  }
+                : {},
+          });
+          if (typeof complete !== "boolean") return complete;
           if (takeover !== undefined && complete)
             await recordReturnBatchTx(tx, {
               operationId: takeover,
@@ -113,13 +108,10 @@ export function mountReturnRecordsApi(
               awaitingReturn &&
               takeover !== undefined &&
               (await returnCompletedFor(tx, takeover)),
-            clashes: complete ? [] : ((await seat.inspect?.(tx, source, body.payload!)) ?? []),
           };
         });
         if ("refusal" in result) return result;
         if (result.others !== undefined) return result.others;
-        // Venue facts commit first; an unanswered batch is resent if retaining its evidence fails.
-        await retainReturnClashes(deps, node, raw, body, result.clashes);
         const state = operation?.state;
         // Venue saved the activation but node.db has not yet: no receipt, so the old box resends
         // once this operation is activated and the replay takes the steps below.
@@ -183,9 +175,12 @@ async function matchingActivation(
   operationId: string,
   sourceNodeId: string,
   destinationNodeId: string,
-): Promise<string | undefined> {
+) {
   const [activation] = await tx
-    .select({ operationId: handoverActivations.operationId })
+    .select({
+      operationId: handoverActivations.operationId,
+      scenario: handoverActivations.scenario,
+    })
     .from(handoverActivations)
     .where(
       and(
@@ -194,16 +189,15 @@ async function matchingActivation(
         eq(handoverActivations.destinationNodeId, destinationNodeId),
       ),
     );
-  return activation?.operationId;
+  return activation;
 }
 
-async function latestActivation(
-  tx: Transaction,
-  sourceNodeId: string,
-  destinationNodeId: string,
-): Promise<string | undefined> {
+async function latestActivation(tx: Transaction, sourceNodeId: string, destinationNodeId: string) {
   const [activation] = await tx
-    .select({ operationId: handoverActivations.operationId })
+    .select({
+      operationId: handoverActivations.operationId,
+      scenario: handoverActivations.scenario,
+    })
     .from(handoverActivations)
     .where(
       and(
@@ -213,5 +207,5 @@ async function latestActivation(
     )
     .orderBy(desc(handoverActivations.activatedAt), desc(handoverActivations.operationId))
     .limit(1);
-  return activation?.operationId;
+  return activation;
 }

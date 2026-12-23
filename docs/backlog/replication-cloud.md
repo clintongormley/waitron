@@ -331,8 +331,7 @@ meal refund. The tip total can be wrong if the bill history is missing.
 
 After an emergency switch, a refund the old box recorded after settlement blocks more refunds on that payment,
 even if it failed or was already in the copy. If the refund failed here but completed there,
-the return waits for a manager to accept the difference. There is no screen for that step yet.
-The signed batch holds the other result. The excess alert does not cover that difference.
+the accountant can compare the two outcomes in Payment differences when the invoice records match. The excess alert does not cover that difference.
 If the receiving box lacks a refund made before settlement and the payment is refunded twice
 after an emergency switch, the alert may show too little or never appear.
 If both boxes have a pending refund for the same card charge, later batches wait for the local
@@ -343,7 +342,7 @@ planning it; no matching rule has been agreed. This is the remaining replication
 by the watcher on 14 November at 00:48. Acknowledgement, responsibility and resolution stay
 unplanned.
 
-Payment-clash acceptance is an internal API without a screen. Sale lines, reprints and real-box
+Sale lines, reprints and real-box
 qualification remain open. A1342’s marker is now stored and returned invoices are listed. Reports show a general notice, without identifying affected invoices or periods; duplicates are not identified.
 
 Normal return preserves original identities and chains and uses the main box’s outbox.
@@ -742,6 +741,8 @@ The watcher’s 2026-11-10 15:40 note records the owner’s “Approve all three
 bounded batches of at most 100 and exact-clash acceptance. The owner then said “Split it into two
 PRs” (watcher 19:30). The watcher cleared ordinary return/correction as PR1 at 19:45, with clashes
 stopped and no return filing case or acceptance.
+
+**2026-12-23:** [A2270](../superpowers/plans/2026-12-22-k-a2270-payment-clashes.md) replaces manual acceptance for payment differences.
 
 **2026-11-11:** The owner's 10 November 21:41 choice “1” puts exact-clash acceptance in a separate
 signed handover record, checked against signed return evidence. The 19:30 split says “no new

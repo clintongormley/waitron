@@ -1,3 +1,6 @@
+import { centsToDecimal } from "@waitron/shared";
+import type { PaymentDifference } from "./return-payment-differences.js";
+import { DAILY_REPORT_EMAIL_WORDS } from "./i18n/daily-report-email.js";
 import { calendarDateKey, formatClockTime } from "@waitron/shared";
 import type { CopiedBillRow } from "./copied-bills-report.js";
 import { COPIED_BILLS_REPORT_WORDS } from "./i18n/copied-bills-report.js";
@@ -19,11 +22,11 @@ function oldInvoiceCells(old: CopiedBillRow["oldInvoice"], words: Words): [Cell,
   return [old.number!, words.oldInvoice[old.source][old.paid ? "paid" : "unpaid"]];
 }
 
-/** One sheet, one row per bill in the order given; times as text in `timeZone`. */
 export async function renderCopiedBillsWorkbook(
   rows: readonly CopiedBillRow[],
   language: OutputLanguage,
   timeZone: string,
+  differences: readonly PaymentDifference[] = [],
 ): Promise<Uint8Array<ArrayBuffer>> {
   const words = COPIED_BILLS_REPORT_WORDS[language];
   const body = rows.map((bill): Cell[] => {
@@ -50,5 +53,43 @@ export async function renderCopiedBillsWorkbook(
       bill.twoInvoices === null ? undefined : numeric(bill.twoInvoices.vatOld),
     ];
   });
-  return renderWorkbook([{ name: words.sheet, rows: [words.columns, ...body] }]);
+  const bills = { name: words.sheet, rows: [words.columns, ...body] };
+  if (!differences.length) return renderWorkbook([bills]);
+  const [name, invoice, oldBox, newBox, method, amount, outcome, date, completed, failed, none] =
+    words.difference;
+  const { methods, tips } = DAILY_REPORT_EMAIL_WORDS[language];
+  const width = Math.max(...differences.map((d) => d.oldBox.length), 1);
+  const fields = [method, amount, tips, outcome, date];
+  const headers = (count: number) => Array.from({ length: count }, () => fields).flat();
+  const figures = (side: PaymentDifference["oldBox"]) =>
+    side.length
+      ? side.flatMap((f) => [
+          methods[f.method as keyof typeof methods],
+          numeric(centsToDecimal(f.amount)),
+          numeric(centsToDecimal(f.tip)),
+          f.outcome === null ? undefined : f.outcome === "completed" ? completed : failed,
+          minute(f.at, timeZone),
+        ])
+      : [none];
+  const comparisons = differences.map((d) => {
+    const row: Cell[] = [d.invoice, d.sourceName, ...figures(d.oldBox)];
+    row.length = 2 + width * fields.length;
+    return [...row, d.destinationName, ...figures(d.newBox)];
+  });
+  return renderWorkbook([
+    bills,
+    {
+      name,
+      rows: [
+        [
+          invoice,
+          oldBox,
+          ...headers(width),
+          newBox,
+          ...headers(Math.max(1, ...differences.map((d) => d.newBox.length))),
+        ],
+        ...comparisons,
+      ],
+    },
+  ]);
 }

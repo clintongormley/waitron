@@ -299,6 +299,11 @@ const HOSTED_CLASSIFICATION: readonly ClassifiedTable[] = [
     "which box took over from which, when, who asked and on what signed evidence; nothing may change or remove it",
   ),
 
+  appendOnly(
+    "handover_payment_differences",
+    "ledger",
+    "the two boxes’ payment figures at return, preserved for the accountant after the old box is wiped",
+  ),
   classify(
     "handover_return_batches",
     "state",

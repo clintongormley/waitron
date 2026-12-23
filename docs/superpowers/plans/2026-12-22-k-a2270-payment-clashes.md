@@ -47,11 +47,13 @@ files:
 
 Run changed suites including `append-only-triggers` and `alert-codes`, plus `classification-complete`, `schema-conformance`, `schema-constraints`, `append-only-migration-sets`, `composition`, `behavioural-triggers`, `starting-migrations`, `guide-content`, `errors-reachable`, `product-file-size` and unchanged `write-path.e2e` and `inmutabilidad`. Lane P checks English/Spanish at 390/1440px in both themes. Owner lands.
 
-Handwritten additions below exclude **95–125 generated lines** (batch table precedent, `git show --numstat 524fffc938`, 88) and roughly 400 product and 400 test deletions.
+Measured on 23 December against cac2b7c317. The additions below exclude 108 generated lines and documentation. The branch removes 592 product lines, 458 test lines, two test support lines and four generated lines.
+
+Lane P passed cdd9b4a172 on 23 December. The watcher cleared the fixed comparison exception at 03:14. After switching the phone width to the shared spacing token, all 30 report and alert pictures matched the passed images byte for byte. Other changes cover tests, guides and documentation.
 
 Land-check:
-product: 360-510
-tests: 310-470
+product: 698-698
+tests: 738-738
 files:
 - packages/db/src/schema/handover/payment-differences.ts
 - packages/db/src/schema/handover/index.ts
@@ -87,6 +89,8 @@ files:
 - apps/server/src/i18n/restricted-page.ts
 - apps/server/src/errors.ts
 - apps/server/src/alerts-api.test.ts
+- apps/server/src/alerts.test.ts
+- apps/server/src/i18n/restricted-page.test.ts
 - apps/server/src/report-api.ts
 - apps/server/src/report-api.copied-bills.test.ts
 - apps/server/src/copied-bills-*.ts
@@ -105,9 +109,19 @@ files:
 - apps/dashboard/src/i18n/strings.ts
 - apps/dashboard/src/i18n/strings/handover-intervals*.ts
 - apps/dashboard/src/i18n/strings/users-and-access-roles*.ts
+- scripts/dashboard-table-customisation.test.ts
+- docs/developers/design-system.md
 - scripts/append-only-triggers.test.ts
 - scripts/peer-route-inventory.test.ts
 - scripts/alert-codes.test.ts
 - docs/backlog.md
 - docs/backlog/replication-cloud.md
 - docs/superpowers/plans/2026-12-22-k-a2270-payment-clashes.md
+
+## Review decisions, 23 December
+
+The watcher cleared a simpler first-send check at 01:38 in Lane K’s questions. Compare the sale’s record IDs with the IDs that passed the collision checks. Write the records in filing order in the same transaction. This covers a sale, a second sale and a correction of the first sale in one batch.
+
+Two settlements with no payment on either side finish silently. A local failed refund unrelated to the incoming refund still prevents automatic settlement, as does a return to a third box with no matching emergency switch.
+
+At 01:49 the watcher cleared one retry after storing the batch’s sales if the payments didn’t cover the sale. A credit can precede payment. If coverage still fails with no payment or settlement here, the return stays incomplete. Report a repeated cash refund with two drawer requests even alongside an unrelated failed or pending refund.

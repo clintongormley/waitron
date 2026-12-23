@@ -2088,6 +2088,19 @@ CREATE TABLE `handover_activations` (
 );
 --> statement-breakpoint
 CREATE INDEX `handover_activations_destination_idx` ON `handover_activations` (`destination_node_id`);--> statement-breakpoint
+CREATE TABLE `handover_payment_differences` (
+	`operation_id` text NOT NULL,
+	`sale_id` text NOT NULL,
+	`difference_key` text NOT NULL,
+	`old_box` text NOT NULL,
+	`new_box` text NOT NULL,
+	PRIMARY KEY(`operation_id`, `sale_id`, `difference_key`),
+	FOREIGN KEY (`operation_id`) REFERENCES `handover_activations`(`operation_id`) ON UPDATE no action ON DELETE no action,
+	FOREIGN KEY (`sale_id`) REFERENCES `sales`(`id`) ON UPDATE no action ON DELETE no action,
+	CONSTRAINT "handover_payment_differences_old_box_ck" CHECK(json_valid("handover_payment_differences"."old_box") and json_type("handover_payment_differences"."old_box") = 'array'),
+	CONSTRAINT "handover_payment_differences_new_box_ck" CHECK(json_valid("handover_payment_differences"."new_box") and json_type("handover_payment_differences"."new_box") = 'array')
+);
+--> statement-breakpoint
 CREATE TABLE `handover_return_batches` (
 	`operation_id` text NOT NULL,
 	`inventory` text NOT NULL,

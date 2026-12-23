@@ -435,6 +435,7 @@ export class HandoverIntervalsScreen extends LitElement {
         }
       </section>
       <dashboard-copied-bills-list
+        .listsAboveLoading=${this.loading || this.invoiceLoading}
         .api=${this.api}
         .canExport=${this.canExport}
         .onConnectionFailure=${(failed: boolean) => {

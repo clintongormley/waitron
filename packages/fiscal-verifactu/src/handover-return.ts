@@ -1,5 +1,4 @@
-import { createHash } from "node:crypto";
-import type { ReturnDiscrepancy, ReturnedRecordsOwner } from "@waitron/module";
+import type { ReturnedRecordsOwner } from "@waitron/module";
 import { sql } from "drizzle-orm";
 import {
   allocateOrderNumber,
@@ -14,6 +13,7 @@ import {
   UNIQUE_VIOLATION,
   type Transaction,
 } from "@waitron/db";
+import { refundFigure, paymentFigures } from "./handover-return-figures.js";
 import { checkFiscalChains } from "./handover-chain-check.js";
 import type { ChainRange } from "./handover-unreturned.js";
 import { openFilingCase, openAcceptedWithErrorsCase } from "./filing-cases.js";
@@ -253,104 +253,72 @@ function repeatedCash(tx: Transaction, row: ReturnRow) {
   return (
     row.method === "cash" &&
     row.state === "completed" &&
-    tx.all(sql`select 1 from refunds where sale_id = ${row.sale_id}
+    tx.all<ReturnRow>(sql`select * from refunds where sale_id = ${row.sale_id}
       and submission_id = ${row.submission_id} and fingerprint = ${row.fingerprint}
-      and method = 'cash' and state = 'completed'`).length > 0
+      and method = 'cash' and state = 'completed'`)[0]
   );
 }
 
 function matchesReturn(tx: Transaction, table: string, row: ReturnRow) {
   const own = held(tx, table, row.id);
-  if (!own) return table === "refunds" && repeatedCash(tx, row);
+  if (!own) return table === "refunds" && Boolean(repeatedCash(tx, row));
   const pending = table === "refunds" && row.state === "pending";
   return (
     canonicalize(normalized(table, own, pending)) === canonicalize(normalized(table, row, pending))
   );
 }
 
-export async function inspectReturnedPayments(
+function paymentComparison(
   tx: Transaction,
   sourceNodeId: string,
   returned: ReturnedOriginals,
-): Promise<ReturnDiscrepancy[]> {
-  const matches = (table: string, row: ReturnRow) => matchesReturn(tx, table, row);
-  const outstanding = (
-    [
-      ["verifactu_records", returned.records],
-      ["sales", returned.sales],
-      ["tenders", returned.tenders],
-      ["refunds", returned.refunds],
-      ["payments", returned.captures],
-      ["sale_settlements", returned.settlements],
-      ["sale_voids", returned.voids],
-      ["sale_reissues", returned.reissues],
-    ] as const
-  ).flatMap(([table, rows]) =>
-    rows.filter((row) => !matches(table, row)).map((row) => ({ table, id: row.id! })),
-  );
-  const discrepancies: ReturnDiscrepancy[] = [];
-  for (const sale of returned.sales) {
-    const forSale = (rows: ReturnRow[]) =>
-      rows
-        .filter((row) => row.sale_id === sale.id)
-        .sort((a, b) => (String(a.id) < String(b.id) ? -1 : String(a.id) > String(b.id) ? 1 : 0));
-    const incoming = {
-      tenders: forSale(returned.tenders).map((row) => normalized("tenders", row)),
-      settlements: forSale(returned.settlements),
-      refunds: forSale(returned.refunds),
-    };
-    const own = {
-      tenders: tx
-        .all<ReturnRow>(sql`select * from tenders where sale_id = ${sale.id} order by id`)
-        .map((row) => normalized("tenders", row)),
-      settlements: tx.all<ReturnRow>(
-        sql`select * from sale_settlements where sale_id = ${sale.id} order by id`,
-      ),
-      refunds: tx.all<ReturnRow>(sql`select * from refunds where sale_id = ${sale.id} order by id`),
-    };
-    const records = forSale(returned.records);
-    const originalsMatch =
-      matches("sales", sale) &&
-      records.length > 0 &&
-      records.every((row) => matches("verifactu_records", row));
-    if (
-      canonicalize(incoming.tenders) === canonicalize(own.tenders) &&
-      canonicalize(incoming.settlements) === canonicalize(own.settlements) &&
-      incoming.refunds.length === own.refunds.length &&
-      incoming.refunds.every((row) => matches("refunds", row))
-    )
-      continue;
-    const original = { sale: normalized("sales", sale), records };
-    const eligible =
-      originalsMatch &&
-      records.every((row) => row.node_id === sourceNodeId && matches("verifactu_records", row)) &&
-      !forSale(returned.captures).length &&
-      !returned.orders.some((row) => row.id === sale.working_order_id) &&
-      incoming.refunds.every((row) => row.state === "completed") &&
-      own.refunds.every(
-        (row) =>
-          row.state === "completed" ||
-          (row.state === "failed" &&
-            incoming.refunds.some(
-              (other) =>
-                other.id === row.id &&
-                other.tender_id === row.tender_id &&
-                other.node_id === row.node_id,
-            )),
-      );
-    discrepancies.push({
-      saleId: String(sale.id),
-      eligible,
-      outstanding,
-      original,
-      incoming,
-      held: own,
-      fingerprint: createHash("sha256")
-        .update(canonicalize({ original, incoming, held: own }))
-        .digest("hex"),
-    });
-  }
-  return discrepancies;
+  sale: ReturnRow,
+  allowedIds: ReadonlySet<ReturnRow[string]>,
+) {
+  const forSale = (rows: ReturnRow[]) =>
+    rows
+      .filter((row) => row.sale_id === sale.id)
+      .sort((a, b) => (String(a.id) < String(b.id) ? -1 : String(a.id) > String(b.id) ? 1 : 0));
+  const incoming = {
+    tenders: forSale(returned.tenders).map((row) => normalized("tenders", row)),
+    settlements: forSale(returned.settlements),
+    refunds: forSale(returned.refunds),
+  };
+  const own = {
+    tenders: tx
+      .all<ReturnRow>(sql`select * from tenders where sale_id = ${sale.id} order by id`)
+      .map((row) => normalized("tenders", row)),
+    settlements: tx.all<ReturnRow>(
+      sql`select * from sale_settlements where sale_id = ${sale.id} order by id`,
+    ),
+    refunds: tx.all<ReturnRow>(sql`select * from refunds where sale_id = ${sale.id} order by id`),
+  };
+  const records = forSale(returned.records);
+  const originalsMatch =
+    matchesReturn(tx, "sales", sale) &&
+    records.length > 0 &&
+    records.every((row) => allowedIds.has(row.id));
+  const senderSale =
+    originalsMatch &&
+    sale.node_id === sourceNodeId &&
+    records.every((row) => row.node_id === sourceNodeId) &&
+    !forSale(returned.captures).length &&
+    !returned.orders.some((row) => row.id === sale.working_order_id);
+  const eligible =
+    senderSale &&
+    incoming.refunds.every((row) => row.state === "completed") &&
+    own.refunds.every(
+      (row) =>
+        row.state === "completed" ||
+        (row.state === "failed" &&
+          incoming.refunds.some(
+            (other) =>
+              other.id === row.id &&
+              other.tender_id === row.tender_id &&
+              other.node_id === row.node_id,
+          )),
+    );
+  return { incoming, own, senderSale, eligible };
 }
 
 async function restoreStaff(
@@ -377,10 +345,9 @@ export async function receiveReturnedOriginals(
   sourceNodeId: string,
   returned: ReturnedOriginals,
   now: Date,
-  owner: ReturnedRecordsOwner = { own: { accepted: [] } },
+  owner: ReturnedRecordsOwner = { own: {} },
 ): Promise<{ complete: boolean; refusal?: "fiscal.return_record_clash" }> {
   const others = owner.others;
-  const accepted = owner.own?.accepted ?? [];
   if (!returnBatchFits(returned))
     throw new AppError("fiscal.return_invalid", { reason: "batch exceeds bounds" });
   if (
@@ -482,15 +449,14 @@ export async function receiveReturnedOriginals(
     });
   }
   const inSavepoint = (write: (part: Transaction) => Promise<void>) => tx.transaction(write);
-  const acceptedSales = new Set(
-    (accepted.length ? await inspectReturnedPayments(tx, sourceNodeId, returned) : [])
-      .filter((clash) => clash.eligible && accepted.includes(clash.fingerprint))
-      .map((clash) => clash.saleId),
-  );
+  const rejectedGroups = new Set<string>();
+  const resolvedRefunds = new Set<ReturnRow>();
   // For another box's batch, a sale or payment row that differs from the receiver's leaves the
   // receiver's in place without making the batch incomplete; only its records decide that.
   let saleRowsDiffer = false;
-  for (const sale of salesInFilingOrder(returned.sales, allowed)) {
+  const ordered = salesInFilingOrder(returned.sales, allowed);
+  const retried = new Set<ReturnRow>();
+  for (const sale of ordered) {
     if (!held(tx, "sales", sale.id)) {
       const createdAt = now.toISOString();
       await restoreStaff(tx, returned.staff, sale.operator_id, createdAt);
@@ -518,7 +484,90 @@ export async function receiveReturnedOriginals(
           .insert(returnedSaleBills)
           .values({ saleId: String(sale.id), workingOrderId: String(billId) });
     }
-    if (acceptedSales.has(String(sale.id))) continue;
+    const recordDifference = owner.own?.recordDifference;
+    const comparison =
+      recordDifference && paymentComparison(tx, sourceNodeId, returned, sale, allowedIds);
+    const disputedRefunds: [ReturnRow, ReturnRow][] = [];
+    const applyRefunds = async (paymentTx: Transaction, rows: ReturnRow[]) => {
+      for (const refund of rows) {
+        const existing = held(paymentTx, "refunds", refund.id);
+        const conflict =
+          existing ??
+          comparison?.own.refunds.find((row) => row.submission_id === refund.submission_id);
+        if (
+          comparison?.senderSale &&
+          conflict &&
+          conflict.sale_id === sale.id &&
+          (comparison.eligible || (!existing && repeatedCash(paymentTx, refund)))
+        ) {
+          const bothDrawers =
+            !existing &&
+            refund.drawer_opened_at &&
+            conflict.drawer_opened_at &&
+            conflict.node_id !== refund.node_id;
+          if (bothDrawers || !matchesReturn(paymentTx, "refunds", refund))
+            disputedRefunds.push([refund, conflict]);
+        } else if (!existing && !repeatedCash(paymentTx, refund)) {
+          for (const id of refundStaffIds(refund))
+            await restoreStaff(paymentTx, returned.staff, id, now.toISOString());
+          await insertRow(paymentTx, "refunds", refund);
+        }
+      }
+    };
+    const reportRefunds = async () => {
+      if (recordDifference)
+        for (const [refund, local] of disputedRefunds) {
+          resolvedRefunds.add(refund);
+          await recordDifference({
+            saleId: String(sale.id),
+            differenceKey: `refund:${refund.id}`,
+            oldBox: [refundFigure(refund)],
+            newBox: [refundFigure(local)],
+          });
+        }
+    };
+    const rejectGroup = async () => {
+      if (!recordDifference || !comparison?.eligible) return;
+      const { incoming, own } = comparison;
+      const shared = new Set(
+        incoming.tenders.filter((row) => matchesReturn(tx, "tenders", row)).map((row) => row.id),
+      );
+      const disputed = incoming.refunds.filter((row) => !shared.has(row.tender_id));
+      for (const row of disputed) resolvedRefunds.add(row);
+      await applyRefunds(
+        tx,
+        incoming.refunds.filter((row) => shared.has(row.tender_id)),
+      );
+      const separate = (rows: ReturnRow[]) => rows.filter((row) => !shared.has(row.id));
+      const oldBox = paymentFigures({ tenders: separate(incoming.tenders), refunds: disputed });
+      const newBox = paymentFigures({
+        tenders: separate(own.tenders),
+        refunds: own.refunds.filter((row) => !shared.has(row.tender_id)),
+      });
+      if (oldBox.length || newBox.length)
+        await recordDifference({
+          saleId: String(sale.id),
+          differenceKey: "payment",
+          oldBox,
+          newBox,
+        });
+      rejectedGroups.add(String(sale.id));
+    };
+    if (
+      recordDifference &&
+      comparison?.eligible &&
+      (["tenders", "settlements"] as const).some((key) =>
+        comparison.incoming[key].some(
+          (row) =>
+            comparison.own[key].some((local) => local.id === row.id) &&
+            !matchesReturn(tx, key === "tenders" ? "tenders" : "sale_settlements", row),
+        ),
+      )
+    ) {
+      await rejectGroup();
+      await reportRefunds();
+      continue;
+    }
     try {
       await inSavepoint(async (paymentTx) => {
         for (const tender of returned.tenders.filter((row) => row.sale_id === sale.id)) {
@@ -570,18 +619,30 @@ export async function receiveReturnedOriginals(
               bill_payment_id: kept(paymentTx, "bill_payments", capture.bill_payment_id),
             });
         }
-        for (const refund of returned.refunds.filter((row) => row.sale_id === sale.id)) {
-          if (!held(paymentTx, "refunds", refund.id) && !repeatedCash(paymentTx, refund)) {
-            for (const id of refundStaffIds(refund))
-              await restoreStaff(paymentTx, returned.staff, id, now.toISOString());
-            await insertRow(paymentTx, "refunds", refund);
-          }
-        }
+        await applyRefunds(
+          paymentTx,
+          returned.refunds.filter((row) => row.sale_id === sale.id),
+        );
       });
     } catch (error) {
+      if (recordDifference && comparison?.eligible && triggerRaised(error, COVERAGE_REFUSAL)) {
+        // A credit may follow the sale in filing order but precede payment.
+        if (!retried.has(sale)) {
+          retried.add(sale);
+          ordered.push(sale);
+          continue;
+        }
+        if (!comparison.own.tenders.length && !comparison.own.settlements.length) {
+          saleRowsDiffer = true;
+          continue;
+        }
+      }
       if (
         !refusalOn(error, UNIQUE_VIOLATION, { table: "tenders", columns: ["bill_payment_id"] }) &&
-        !refusalOn(error, UNIQUE_VIOLATION, { table: "sale_settlements", columns: ["sale_id"] }) &&
+        !refusalOn(error, UNIQUE_VIOLATION, {
+          table: "sale_settlements",
+          columns: ["sale_id"],
+        }) &&
         !refusalOn(error, UNIQUE_VIOLATION, {
           table: "refunds",
           columns: ["sale_id", "submission_id"],
@@ -590,8 +651,18 @@ export async function receiveReturnedOriginals(
         !triggerRaised(error, POST_SETTLEMENT_REFUSAL)
       )
         throw error;
-      saleRowsDiffer = true;
+      if (
+        recordDifference &&
+        comparison?.eligible &&
+        !refusalOn(error, UNIQUE_VIOLATION, {
+          table: "refunds",
+          columns: ["sale_id", "submission_id"],
+        })
+      ) {
+        await rejectGroup();
+      } else saleRowsDiffer = true;
     }
+    await reportRefunds();
   }
   let inserted = false;
   for (const record of allowed) {
@@ -707,10 +778,11 @@ export async function receiveReturnedOriginals(
     if (others && table !== "verifactu_records") continue;
     for (const row of rows) {
       if (
-        ["tenders", "refunds", "sale_settlements"].includes(table) &&
-        acceptedSales.has(String(row.sale_id))
+        ["tenders", "sale_settlements"].includes(table) &&
+        rejectedGroups.has(String(row.sale_id))
       )
         continue;
+      if (table === "refunds" && resolvedRefunds.has(row)) continue;
       if (!matchesReturn(tx, table, row)) missing = true;
     }
   }

@@ -11,7 +11,6 @@ export type HandoverKind =
   | "declaration"
   | "return-batch"
   | "return-receipt"
-  | "return-clash-acceptance"
   | "health"
   | "backup-settings"
   | "disk-root"

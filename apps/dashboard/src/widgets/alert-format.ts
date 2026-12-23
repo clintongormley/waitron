@@ -287,5 +287,6 @@ function navLabel(screen: string): string | null {
 
 /** A screen with no navigation label is named by its screen name, like an unknown area. */
 export function goToLabel(screen: string): string {
+  if (screen === "handover-intervals") return t("copied_bills.diff.view");
   return fill("alerts.go_to", { screen: navLabel(screen) ?? screen });
 }
