@@ -192,7 +192,7 @@ describe("till-app: Pay's Invoice printer row", () => {
     expect(row(el, "invoicePrinterId")).toBeNull();
   });
 
-  it("moves this invoice, then this device's invoice printer, and Pay's line names the new printer", async () => {
+  it("moves this invoice, then this device's invoice printer, and the printer list names the new printer", async () => {
     const saved = deferred<{ revision: number }>();
     const { el, api } = await openPay({
       setOrderInvoiceChoice: vi.fn().mockReturnValue(saved.promise),
@@ -214,11 +214,11 @@ describe("till-app: Pay's Invoice printer row", () => {
     expect(equipmentSent(api)).toEqual([
       { role: "invoice", selection: { id: "pp-back" }, via: "list", takeOver: false },
     ]);
-    await vi.waitFor(() =>
-      expect(
-        text(payInvoiceLine(el)!.shadowRoot!.querySelector("[data-pay-invoice-delivery]")),
-      ).toContain("Back office"),
-    );
+    await vi.waitFor(() => expect(row(el, "invoicePrinterId")!.value).toBe("pp-back"));
+    expect(
+      row(el, "invoicePrinterId")!.options.find((option) => option.value === "pp-back")?.label,
+    ).toBe("Back office");
+    expect(payInvoiceLine(el)!.shadowRoot!.querySelector("[data-pay-invoice-delivery]")).toBeNull();
     expect(row(el, "invoicePrinterId")!.error).toBe("");
   });
 

@@ -32,7 +32,7 @@ interface PayInvoiceOptions {
   options: InvoiceDeliveryOptions | null;
 }
 
-/** Pay's Invoice printer row, while Pay's line names the printer its full invoice prints on. */
+/** Pay's Invoice printer row, for a full invoice saved for printing. */
 export function sheetInvoicePrinter(
   invoice: PayInvoice | null,
   read: InvoiceDeliveryOptions | null,

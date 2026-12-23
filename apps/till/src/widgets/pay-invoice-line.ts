@@ -207,7 +207,7 @@ export class TillPayInvoiceLine extends LitElement {
           <p class="text" data-pay-invoice-text>
             <b>${t("invoice.full")}</b> ·
             ${invoice.name}${
-              invoice.delivery === null || (this.choosing && invoice.delivery.by === "email")
+              invoice.delivery === null || this.choosing
                 ? nothing
                 : html`<br /><span data-pay-invoice-delivery
                       >${deliveryText(invoice.delivery)}</span
