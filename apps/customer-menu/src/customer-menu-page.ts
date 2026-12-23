@@ -32,7 +32,12 @@ import type { PreparedMenuAppearance } from "./customer-menu-snapshot.js";
 import { allergenLabels, courseLabel, dishPrice, unitRate } from "./customer-menu-dish.js";
 import { customerMenuPageStyles } from "./customer-menu-page-styles.js";
 import { customElement, property, state } from "lit/decorators.js";
-import { choiceCaution, filterCustomerMenu, hasCautionedChoice } from "./customer-menu-filters.js";
+import {
+  choiceCaution,
+  extraCaution,
+  filterCustomerMenu,
+  hasCautionedChoice,
+} from "./customer-menu-filters.js";
 
 registerIcons(NUTRITION_ICONS);
 
@@ -128,10 +133,11 @@ function choiceRow(
   showAllergenIcons = false,
   control?: TemplateResult,
   soldOut = false,
+  extraWarning?: ReturnType<typeof extraCaution>,
 ) {
   const { allergens, diets } = declarationLabels(value, words);
   const labels = (showAllergenIcons ? diets : [...allergens, ...diets]).map(({ label }) => label);
-  const caution = choiceCaution(value, excluded);
+  const caution = choiceCaution(value, excluded) ?? extraWarning;
   const caption = html`<span>
     ${name}
     ${
@@ -169,7 +175,7 @@ function detailContent(
   const heading = (name: string, lang?: string, min?: number, max?: number | null) =>
     subheading(
       tag,
-      choices
+      choices || setChoices?.possible
         ? html`${name}
             <small lang=${words.language}
               >${choiceRuleText((key) => words.text[key]!, min, max)}</small
@@ -177,9 +183,76 @@ function detailContent(
         : name,
       lang,
     );
+  const quantity = new Intl.NumberFormat(language, { maximumFractionDigits: 3 });
+  const modifierRows = (
+    groups: Extract<GuestMember, { kind: "product" }>["modifiers"],
+    answers?: Pick<NonNullable<typeof choices>, "option" | "extra" | "missing">,
+    portion?: string,
+  ) =>
+    groups.map((group) => {
+      if (group.kind === "options") {
+        return group.labels.length
+          ? html`${heading(group.name)}
+            ${
+              answers
+                ? html`<ul
+                    class="choices"
+                    role="radiogroup"
+                    tabindex=${answers.missing === group ? -1 : nothing}
+                    aria-label=${portion ? portion + " · " + group.name : group.name}
+                  >
+                    ${group.labels.map(
+                      (label, i) =>
+                        html`<li role="none">
+                          <label>${answers.option(group, i)}<span>${label}</span></label>
+                        </li>`,
+                    )}
+                  </ul>`
+                : html`<p class="description">${group.labels.join(" · ")}</p>`
+            }`
+          : nothing;
+      }
+      return group.items.length
+        ? html`${heading(group.name, undefined, group.minPicks, group.maxPicks)}
+            <ul
+              class="choices"
+              role=${answers ? "group" : "list"}
+              tabindex=${answers?.missing === group ? -1 : nothing}
+              aria-label=${answers ? (portion ? portion + " · " + group.name : group.name) : nothing}
+            >
+              ${group.items.map((value) => {
+                const amount = Number(value.portion);
+                let size = "";
+                if (value.servingUnit !== undefined) {
+                  if (amount !== 1) size = ` · ${quantity.format(amount)} × ${value.servingUnit}`;
+                } else if (value.unit) {
+                  size = ` · ${quantity.format(amount)} ${value.unit}`;
+                }
+                return choiceRow(
+                  `${value.name}${size}`,
+                  money(value.price),
+                  value,
+                  words,
+                  excluded,
+                  true,
+                  answers?.extra(group, value),
+                );
+              })}
+            </ul>`
+        : nothing;
+    });
+  const extraAllergens = (groups: Extract<GuestMember, { kind: "product" }>["modifiers"]) =>
+    groups.flatMap((group) =>
+      group.kind === "extras"
+        ? group.items.flatMap((item) => namedAllergenLabels(item, words))
+        : [],
+    );
   if (member.kind === "set_menu") {
     const allergens = member.lines.flatMap(({ choices }) =>
-      choices.flatMap((choice) => namedAllergenLabels(choice, words)),
+      choices.flatMap((choice) => [
+        ...namedAllergenLabels(choice, words),
+        ...extraAllergens(choice.modifiers ?? []),
+      ]),
     );
     return html`<p class="set-price" lang=${words.language}>
         ${words.text.perPerson!.replace("{price}", money(member.price))}
@@ -196,17 +269,31 @@ function detailContent(
                   aria-label=${setChoices ? courseLabel(line, language) : nothing}
                   tabindex=${setChoices?.possible && setChoices.missing === line ? -1 : nothing}
                 >
-                  ${line.choices.map((choice) =>
-                    choiceRow(
-                      choice.name,
-                      choice.price === "0.00" ? "" : `+${money(choice.price)}`,
-                      choice,
-                      words,
-                      excluded,
-                      true,
-                      setChoices?.possible ? setChoices.control(index, choice) : undefined,
-                      setChoices?.soldOut(choice),
-                    ),
+                  ${line.choices.map(
+                    (choice) =>
+                      html`${choiceRow(
+                        choice.name,
+                        choice.price === "0.00" ? "" : `+${money(choice.price)}`,
+                        choice,
+                        words,
+                        excluded,
+                        true,
+                        setChoices?.possible ? setChoices.control(index, choice) : undefined,
+                        setChoices?.soldOut(choice),
+                        extraCaution({ modifiers: choice.modifiers ?? [] }, excluded),
+                      )}${
+                        choice.modifiers?.length && setChoices?.possible
+                          ? setChoices.answers(index, choice).map(
+                              (answers, i) =>
+                                html`<li class="portion" role="none">
+                                  <div>
+                                    ${line.count === 1 ? nothing : staticHtml`<${tag} class="portion-title">${choice.name} · ${i + 1}</${tag}>`}
+                                    ${modifierRows(choice.modifiers!, answers, line.count === 1 ? choice.name : choice.name + " · " + (i + 1))}
+                                  </div>
+                                </li>`,
+                            )
+                          : nothing
+                      }`,
                   )}
                 </ul>`
               : nothing
@@ -214,11 +301,7 @@ function detailContent(
       )}
       ${detailDeclarations(tag, words.text.allergens!, allergens, words.language)}`;
   }
-  const quantity = new Intl.NumberFormat(language, { maximumFractionDigits: 3 });
   const { allergens, diets } = declarationLabels(member, words);
-  const extraAllergens = member.modifiers.flatMap((group) =>
-    group.kind === "extras" ? group.items.flatMap((item) => namedAllergenLabels(item, words)) : [],
-  );
   return html`
     <p class="set-price"><strong>${dishPrice(member, language)}</strong></p>
     ${member.description ? html`<p class="description">${member.description}</p>` : nothing}
@@ -244,59 +327,8 @@ function detailContent(
             </ul>`
         : nothing
     }
-    ${member.modifiers.map((group) => {
-      if (group.kind === "options") {
-        return group.labels.length
-          ? html`${heading(group.name)}
-            ${
-              choices
-                ? html`<ul
-                    class="choices"
-                    role="radiogroup"
-                    tabindex=${choices.missing === group ? -1 : nothing}
-                    aria-label=${group.name}
-                  >
-                    ${group.labels.map(
-                      (label, i) =>
-                        html`<li role="none">
-                          <label>${choices.option(group, i)}<span>${label}</span></label>
-                        </li>`,
-                    )}
-                  </ul>`
-                : html`<p class="description">${group.labels.join(" · ")}</p>`
-            }`
-          : nothing;
-      }
-      return group.items.length
-        ? html`${heading(group.name, undefined, group.minPicks, group.maxPicks)}
-            <ul
-              class="choices"
-              role=${choices ? "group" : "list"}
-              tabindex=${choices?.missing === group ? -1 : nothing}
-              aria-label=${choices ? group.name : nothing}
-            >
-              ${group.items.map((value) => {
-                const amount = Number(value.portion);
-                let size = "";
-                if (value.servingUnit !== undefined) {
-                  if (amount !== 1) size = ` · ${quantity.format(amount)} × ${value.servingUnit}`;
-                } else if (value.unit) {
-                  size = ` · ${quantity.format(amount)} ${value.unit}`;
-                }
-                return choiceRow(
-                  `${value.name}${size}`,
-                  money(value.price),
-                  value,
-                  words,
-                  excluded,
-                  true,
-                  choices?.extra(group, value),
-                );
-              })}
-            </ul>`
-        : nothing;
-    })}
-    ${detailDeclarations(tag, words.text.allergens!, [...allergens, ...extraAllergens], words.language)}
+    ${modifierRows(member.modifiers, choices)}
+    ${detailDeclarations(tag, words.text.allergens!, [...allergens, ...extraAllergens(member.modifiers)], words.language)}
     ${detailDeclarations(tag, words.text.diet!, diets, words.language)}
     <p class="description allergen-notice" lang=${words.language}>
       ${words.text.askAboutAllergens}

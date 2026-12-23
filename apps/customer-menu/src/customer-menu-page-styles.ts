@@ -293,6 +293,7 @@ export const customerMenuPageStyles = [
       text-transform: uppercase;
     }
     .entry-name,
+    .portion-title,
     .set-price {
       font-size: var(--wt-font-size-lg);
       font-weight: var(--wt-menu-entry-weight);
@@ -483,7 +484,14 @@ export const customerMenuPageStyles = [
       font-size: var(--wt-font-size-md);
       display: block;
     }
-    .choices li:has(input, wt-stepper) {
+    .portion-title {
+      margin: var(--wt-space-2) 0 0;
+    }
+    .choices li.portion {
+      display: block;
+      padding-inline-start: var(--wt-space-4);
+    }
+    .choices li:has(> label input, > label wt-stepper) {
       grid-template-columns: auto minmax(0, 1fr) auto;
       font-size: var(--wt-text-control-font-size);
       scroll-margin-block-end: calc(2 * var(--wt-foot-action-height));
@@ -495,18 +503,18 @@ export const customerMenuPageStyles = [
       display: contents;
       cursor: pointer;
     }
-    .choices li:has(wt-stepper) {
+    .choices li:has(> label wt-stepper) {
       grid-template-columns: minmax(0, 1fr) auto auto;
       padding-inline-start: calc(var(--wt-choice-mark-size) + var(--wt-space-3));
     }
     .choices wt-stepper {
       order: 1;
     }
-    .choices li:has(input:focus-visible) {
+    .choices li:has(> label input:focus-visible) {
       outline: var(--wt-focus-ring);
     }
     .choices li[data-sold-out],
-    .choices li:has(input:disabled) {
+    .choices li:has(> label input:disabled) {
       color: var(--wt-color-text-muted);
     }
     @media (forced-colors: none) {
@@ -534,13 +542,14 @@ export const customerMenuPageStyles = [
         background: var(--wt-color-on-primary);
       }
     }
+    .portion .choices:last-child > li:last-child,
     .detail:has(.order-bar) .choices:has(+ .allergen-notice) li:last-child {
       border: 0;
     }
     .choices li:has(input, wt-stepper) :is(.description, .choice-caution) {
       grid-column: 2 / -1;
     }
-    .choices li:has(wt-stepper) :is(.description, .choice-caution) {
+    .choices li:has(> label wt-stepper) :is(.description, .choice-caution) {
       grid-column: 1 / -1;
       order: 2;
     }

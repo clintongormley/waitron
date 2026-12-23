@@ -46,7 +46,12 @@ const soup = () => page.getByRole("radio", { name: /^Soup\b/ });
 const radio = (name: string) => page.getByRole("radio", { name, exact: true });
 let customer: HTMLElementTagNameMap["customer-menu-page"];
 afterEach(() => customer.remove());
-async function open(count = 1, soldOut: string[] = [], orderable = true) {
+async function open(
+  count = 1,
+  soldOut: string[] = [],
+  orderable = true,
+  modifiers: Extract<GuestMember, { kind: "product" }>["modifiers"] = [],
+) {
   customer = document.createElement("customer-menu-page");
   customer.menu = {
     ...published().menu,
@@ -55,7 +60,16 @@ async function open(count = 1, soldOut: string[] = [], orderable = true) {
       {
         ...lunch,
         setMenuId: orderable ? lunch.setMenuId : undefined,
-        lines: [{ ...lunch.lines[0]!, count }, lunch.lines[1]!],
+        lines: [
+          {
+            ...lunch.lines[0]!,
+            count,
+            choices: lunch.lines[0]!.choices.map((item) =>
+              item.name === "Salad" ? { ...item, modifiers } : item,
+            ),
+          },
+          lunch.lines[1]!,
+        ],
       },
     ],
   };
@@ -274,4 +288,145 @@ it("adds two separate lunches with both supplements and respects the quantity li
   await button("Add €42.00").click();
   await button("Add Lunch").click();
   await expect.element(button("Maximum 5")).toBeDisabled();
+});
+
+const dressing = {
+  kind: "options" as const,
+  listId: "dressing",
+  name: "Dressing",
+  labels: ["Oil", "Lemon"],
+  labelIds: ["oil", "lemon"],
+  defaultLabelId: null,
+};
+const toppings = {
+  kind: "extras" as const,
+  listId: "top",
+  name: "Toppings",
+  minPicks: 1,
+  maxPicks: 2,
+  items: [
+    {
+      ...plain,
+      productId: "nuts",
+      name: "Nuts",
+      portion: "1",
+      price: "1.25",
+      maxQuantity: 2,
+      preselected: false,
+    },
+  ],
+};
+
+it("asks separately for each serving and adds each serving’s extras once", async () => {
+  await open(2, [], true, [dressing, toppings]);
+  await radio("Pasta").click();
+  await button("Increase Salad").click();
+  await button("Increase Salad").click();
+  expect(radio("Oil").all()).toHaveLength(2);
+  const portions = customer.shadowRoot!.querySelectorAll(".portion");
+  expect(portions[0]!.textContent).toContain("Salad · 1");
+  expect(portions[1]!.textContent).toContain("Salad · 2");
+  const title = portions[1]!.querySelector("div > :first-child")!;
+  expect.soft(getComputedStyle(title).color).toBe(getComputedStyle(portions[1]!).color);
+  const lastAnswer = portions[1]!.querySelector("ul:last-child > li:last-child")!;
+  expect.soft(getComputedStyle(lastAnswer).borderBlockEndWidth).toBe("0px");
+  await radio("Oil").first().click();
+  await button("Increase Nuts").first().click();
+  await button("Choose Dressing").click();
+  expect(customer.shadowRoot!.activeElement?.textContent).toContain("Lemon");
+  expect(customer.shadowRoot!.activeElement?.closest(".portion")).toBe(portions[1]);
+  await radio("Lemon").last().click();
+  await button("Choose Toppings").click();
+  expect(customer.shadowRoot!.activeElement?.textContent).toContain("Nuts");
+  expect(customer.shadowRoot!.activeElement?.closest(".portion")).toBe(portions[1]);
+  await button("Increase Nuts").last().click();
+  await button("Increase Nuts").last().click();
+  await expect.element(button("Increase Nuts").last()).toBeDisabled();
+  await expect.element(radio("Oil").first()).toBeChecked();
+  await button("Add €17.75").click();
+  await button("View order (1) €17.75").click();
+  const row = customer.shadowRoot!.querySelector(".order-line")!.textContent!;
+  expect(row).toContain("Salad (Oil, Nuts)");
+  expect(row).toContain("Salad (Lemon, 2 × Nuts)");
+});
+
+it("keeps the first portion’s answers and starts a replacement with the defaults", async () => {
+  await open(2, [], true, [{ ...dressing, defaultLabelId: "oil" }]);
+  await button("Increase Salad").click();
+  expect(radio("Oil").query()).not.toBeNull();
+  await radio("Lemon").click();
+  await button("Increase Salad").click();
+  await radio("Lemon").last().click();
+  await button("Decrease Salad").click();
+  await expect.element(radio("Lemon")).toBeChecked();
+  await button("Increase Salad").click();
+  await expect.element(radio("Oil").last()).toBeChecked();
+  await radio("Pasta").click();
+  await button("Add €14.00").click();
+  await button("View order (1) €14.00").click();
+  expect(customer.shadowRoot!.querySelector(".order-line")!.textContent).toContain(
+    "Salad (Lemon), Salad (Oil), Pasta",
+  );
+});
+
+it("takes the guest to the course named on the button even with an unanswered starter", async () => {
+  await open(1, [], true, [dressing]);
+  await radio("Salad").click();
+  await button("Choose Main").click();
+  expect(customer.shadowRoot!.activeElement?.textContent).toContain("Pasta");
+  await radio("Pasta").click();
+  await button("Choose Dressing").click();
+  expect(customer.shadowRoot!.activeElement?.textContent).toContain("Oil");
+});
+
+it.each([true, false])(
+  "excludes a starter with a conflicting extra (preselected %s)",
+  async (preselected) => {
+    await open(1, [], true, [
+      {
+        ...toppings,
+        minPicks: preselected ? 0 : 1,
+        items: [{ ...toppings.items[0]!, name: "Anchovies", allergens: { fish: {} }, preselected }],
+      },
+    ]);
+    expect.soft(customer.shadowRoot!.textContent).toContain("Anchovies: Fish");
+    await button("Back to menu").click();
+    await excludeFish();
+    await button("Add Lunch").click();
+    expect((radio("Salad").element() as HTMLInputElement).disabled).toBe(true);
+    expect(radio("Salad").element().closest("li")!.textContent).toContain(
+      "Contains a selected allergen",
+    );
+  },
+);
+
+it("shows the maximum until excess defaults are removed", async () => {
+  const nuts = { ...toppings.items[0]!, preselected: true, maxQuantity: 1 };
+  await open(1, [], true, [
+    {
+      ...toppings,
+      minPicks: 0,
+      maxPicks: 1,
+      items: [nuts, { ...nuts, name: "Rice", productId: "rice" }],
+    },
+  ]);
+  await radio("Salad").click();
+  await radio("Pasta").click();
+  expect(button("Maximum 1").query()).not.toBeNull();
+  await expect.element(button("Maximum 1")).toBeDisabled();
+  await page.getByRole("checkbox", { name: /Rice/ }).click();
+  await button("Add €15.25").click();
+});
+
+it("names each portion’s question and counts identical answers together", async () => {
+  await open(2, [], true, [{ ...dressing, defaultLabelId: "oil" }]);
+  await button("Increase Salad").click();
+  await button("Increase Salad").click();
+  expect.soft(page.getByRole("radiogroup", { name: /Salad · 2.*Dressing/ }).query()).not.toBeNull();
+  await radio("Pasta").click();
+  await button("Add €14.00").click();
+  await button("View order (1) €14.00").click();
+  expect(customer.shadowRoot!.querySelector(".order-line")!.textContent).toContain(
+    "2 × Salad (Oil), Pasta",
+  );
 });

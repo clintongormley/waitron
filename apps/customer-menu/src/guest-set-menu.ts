@@ -1,9 +1,10 @@
+import { defaults, evaluate, type Picks } from "./guest-modifiers.js";
 import { decimal, formatQuantityName, sumDecimals, type GuestMember } from "@waitron/shared";
 
 export type GuestSet = Extract<GuestMember, { kind: "set_menu" }>;
 type Course = GuestSet["lines"][number];
 type Choice = Course["choices"][number];
-type SetPick = Pick<Choice, "menuItemId" | "variantId">;
+type Identity = Pick<Choice, "menuItemId" | "variantId">;
 
 export function findSet(members: GuestMember[], id: string): GuestSet | undefined {
   for (const member of members) {
@@ -15,7 +16,8 @@ export function findSet(members: GuestMember[], id: string): GuestSet | undefine
   }
 }
 
-function samePick(a: SetPick, b: SetPick) {
+type SetPick = Identity & { answers: Picks };
+function samePick(a: Identity, b: Identity) {
   return a.menuItemId === b.menuItemId && a.variantId === b.variantId;
 }
 
@@ -31,17 +33,44 @@ export class SetSelection {
     this.picks = picks ? structuredClone(picks) : menu.lines.map(() => []);
   }
 
-  portions(index: number, item: Choice) {
-    return this.picks[index]!.filter((pick) => samePick(pick, item)).length;
+  forItem(index: number, item: Choice) {
+    return this.picks[index]!.filter((pick) => samePick(pick, item));
   }
 
-  select(index: number, { menuItemId, variantId }: Choice, quantity: number) {
-    const pick = { menuItemId, variantId };
+  portions(index: number, item: Choice) {
+    return this.forItem(index, item).length;
+  }
+
+  select(index: number, item: Choice, quantity: number) {
+    const previous = this.forItem(index, item);
     const others =
       this.menu.lines[index]!.count === 1
         ? []
-        : this.picks[index]!.filter((value) => !samePick(value, pick));
-    this.picks[index] = [...others, ...Array<SetPick>(quantity).fill(pick)];
+        : this.picks[index]!.filter((pick) => !samePick(pick, item));
+    this.picks[index] = [
+      ...others,
+      ...Array.from(
+        { length: quantity },
+        (_, i) =>
+          previous[i] ?? {
+            menuItemId: item.menuItemId,
+            variantId: item.variantId,
+            answers: defaults(item.modifiers ?? []),
+          },
+      ),
+    ];
+  }
+
+  unanswered() {
+    for (const [index, line] of this.menu.lines.entries()) {
+      for (const item of line.choices) {
+        if (!item.modifiers?.length) continue;
+        for (const pick of this.forItem(index, item)) {
+          const { missing, excess } = evaluate(item.modifiers, pick.answers);
+          if (missing) return { pick, group: missing, excess };
+        }
+      }
+    }
   }
 
   missing() {
@@ -50,26 +79,32 @@ export class SetSelection {
 
   line(menu: GuestSet) {
     if (this.missing()) return;
-    const selected: Choice[] = [];
-    const counts = new Map<Choice, number>();
+    const amounts = [decimal(menu.price)];
+    const counts = new Map<string, { name: string; count: number }>();
     for (const [lineIndex, picks] of this.picks.entries()) {
       for (const pick of picks) {
         const choice = menu.lines[lineIndex]?.choices.find((item) => samePick(pick, item));
         if (!choice) return;
-        selected.push(choice);
-        counts.set(choice, (counts.get(choice) ?? 0) + 1);
+        const { names, amounts: extras, missing } = evaluate(choice.modifiers ?? [], pick.answers);
+        if (missing) return;
+        amounts.push(decimal(choice.price), ...extras);
+        const key = JSON.stringify([choice.menuItemId, choice.variantId, names]);
+        const entry = counts.get(key);
+        if (entry) entry.count++;
+        else
+          counts.set(key, {
+            name: names.length ? choice.name + " (" + names.join(", ") + ")" : choice.name,
+            count: 1,
+          });
       }
     }
     return {
       dish: menu,
       count: 1,
-      description: [...counts]
-        .map(([choice, n]) => (n === 1 ? choice.name : formatQuantityName(String(n), choice.name)))
+      description: [...counts.values()]
+        .map(({ name, count }) => (count === 1 ? name : formatQuantityName(String(count), name)))
         .join(", "),
-      amount: sumDecimals([
-        decimal(menu.price),
-        ...selected.map((choice) => decimal(choice.price)),
-      ]),
+      amount: sumDecimals(amounts),
     };
   }
 }

@@ -14,7 +14,7 @@ export function choiceCaution({ allergens }: GuestDeclarations, excluded: readon
   if (excluded.some((code) => Object.hasOwn(allergens, code))) return "selectedAllergen";
 }
 
-function extrasOf({ modifiers }: Dish) {
+function extrasOf({ modifiers }: Pick<Dish, "modifiers">) {
   return modifiers.flatMap((group) => (group.kind === "extras" ? group.items : []));
 }
 
@@ -22,18 +22,25 @@ export function hasCautionedChoice(dish: Dish, excluded: readonly string[]) {
   return [...dish.variants, ...extrasOf(dish)].some((choice) => choiceCaution(choice, excluded));
 }
 
+export function extraCaution(dish: Pick<Dish, "modifiers">, excluded: readonly string[]) {
+  if (!excluded.length) return;
+  for (const group of dish.modifiers) {
+    if (group.kind !== "extras") continue;
+    let available = 0;
+    let caution;
+    for (const item of group.items) {
+      const reason = choiceCaution(item, excluded);
+      if (!reason) available += item.maxQuantity ?? Infinity;
+      else if (item.preselected) return reason;
+      else caution ??= reason;
+    }
+    if (group.minPicks && available < group.minPicks) return caution;
+  }
+}
+
 function excludesDish(dish: Dish, excluded: readonly string[]) {
   if (!excluded.length) return false;
-  if (extrasOf(dish).some((extra) => extra.preselected && choiceCaution(extra, excluded)))
-    return true;
-  for (const group of dish.modifiers) {
-    if (group.kind !== "extras" || !group.minPicks) continue;
-    const available = group.items.reduce(
-      (sum, item) => sum + (choiceCaution(item, excluded) ? 0 : (item.maxQuantity ?? Infinity)),
-      0,
-    );
-    if (available < group.minPicks) return true;
-  }
+  if (extraCaution(dish, excluded)) return true;
   if (!dish.variants.length) return choiceCaution(dish, excluded) !== undefined;
   return (
     dish.allergens === null ||
