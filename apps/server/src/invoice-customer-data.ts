@@ -1,5 +1,5 @@
 import { setImmediate as nextTurn } from "node:timers/promises";
-import { type SQL, and, asc, eq, inArray, sql } from "drizzle-orm";
+import { type SQL, and, asc, eq, getTableColumns, inArray, sql } from "drizzle-orm";
 import { formatInvoiceNumber } from "@waitron/core";
 import {
   invoiceTaxIdForSearch,
@@ -94,6 +94,8 @@ function pageHits(tx: Transaction, query: SQL, page: number, email?: string) {
   let cursor = 0;
   let offset = 0;
   for (;;) {
+    // A repeat customer can fill the first batch alone. Avoid restarting MATCH for every 128 invoices.
+    const batch = cursor && seen.size === 1 ? 2048 : 128;
     const rows = tx.all<Hit>(sql`
       select f.rowid as cursor, f.kind, f.source_id as sourceId,
         case when s.counterparty_tax_id is null and d.id is not null then
@@ -120,7 +122,7 @@ function pageHits(tx: Transaction, query: SQL, page: number, email?: string) {
           and (f.kind='payment' or original.id=d.id)))
       ${
         email === undefined
-          ? sql`order by f.rowid limit 128`
+          ? sql`order by f.rowid limit ${batch}`
           : sql`
         order by coalesce(
           case when s.counterparty_tax_id is not null then (
@@ -161,7 +163,7 @@ function pageHits(tx: Transaction, query: SQL, page: number, email?: string) {
       if (hits.length === CUSTOMER_LIMIT) return { hits, nextPage: page + 1 };
       hits.push(row);
     }
-    if (rows.length < 128) return { hits };
+    if (rows.length < batch) return { hits };
   }
 }
 
@@ -385,7 +387,7 @@ async function deliveryMatches(
   const hits = new Set(selected.map((hit) => JSON.stringify([hit.saleId, hit.recipient])));
   const deliveries = await tx
     .select({
-      delivery: invoiceDeliveries,
+      ...getTableColumns(invoiceDeliveries),
       issuedAt: sales.issuedAt,
       total: sales.total,
       code: invoiceSeries.code,
@@ -412,19 +414,20 @@ async function deliveryMatches(
       email: string;
       named: boolean;
       receipt: Receipt;
-      document: { issuedAt: string; total: string; fullInvoice: boolean };
+      document: { issuedAt: string; total: number; fullInvoice: boolean };
     }
   >();
   const originals = new Map<string, string>();
   const candidates = await paymentMatches(
     tx,
-    deliveries.flatMap(({ delivery }) =>
+    deliveries.flatMap((delivery) =>
       delivery.designation === "original" && !delivery.madeByRetry && delivery.personId === null
         ? [delivery.requestKey]
         : [],
     ),
   );
-  for (const { delivery, code, number, taxId, orderId, issuedAt, total } of deliveries) {
+  for (const delivery of deliveries) {
+    const { code, number, taxId, orderId, issuedAt, total } = delivery;
     const { saleId, recipient } = delivery;
     if (!recipient) continue;
     const key = JSON.stringify([saleId, recipient]);
@@ -461,7 +464,7 @@ async function deliveryMatches(
       email: recipient,
       named,
       receipt,
-      document: { issuedAt, total: centsToDecimal(total), fullInvoice: taxId !== null },
+      document: { issuedAt, total, fullInvoice: taxId !== null },
     });
   }
   for (const { named, email, receipt } of receipts.values()) {
@@ -478,7 +481,7 @@ async function deliveryMatches(
       return {
         identity: { email },
         sales: [],
-        receipts: [{ ...receipt, ...document }],
+        receipts: [{ ...receipt, ...document, total: centsToDecimal(document.total) }],
         ...(payer ? { payments: [payer.payment] } : {}),
       };
     });
