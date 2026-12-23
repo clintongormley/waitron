@@ -61,8 +61,8 @@ export async function expectCorrectionsAddUp(venue: Venue, saleId: string): Prom
 
 /** What `ticket`'s lines add up to, any reductions left out, and what its rows add up to as its paper
  * draws them in Spanish, beside the figure drawn that the drawn rows must come to, as
- * {@link expectCorrectionsAddUp} describes; and the `[rate, cents]` of each taxable base a full invoice draws, null for a
- * receipt. */
+ * {@link expectCorrectionsAddUp} describes; and the `[rate, cents]` of each taxable base a full
+ * invoice draws, null for a receipt. */
 export function paperOf(ticket: TillSaleResult): {
   rows: string;
   drawn: string;
