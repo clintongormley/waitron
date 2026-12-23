@@ -2,9 +2,9 @@
 
 ## Reuse search
 
-- `rg 'eu-ES|gl-ES' apps/{till,dashboard,setup}/src/i18n` → extend [T1 (#6768)](2026-12-22-k-a2236-basque.md) via `packages/shared/src/staff-catalogue.ts`. Follow Galician’s file layout. Keep T1, the four card messages and `i18n/nutrition-names.ts` staff allergy terms.
-- Reuse topic selectors and `checkWords` in `scripts/staff-catalogues.test.ts`. Compare with English. At `7dca2bb3d4`, D’s `receipts/a2236/catalogues.txt` shows 8,267 missing entries (till 2,531, Dashboard 4,857, Setup 879). Galician lacks 14 Dashboard keys there.
-- Extend `packages/shared/src/galician-format.ts` by language and `packages/ui/src/i18n/{read-state-strings,box-time}.ts` in place. Reuse pairing, sign-in, sale, clock and restore flows. Separate Setup’s on-screen wording from paper selection in `master-key-words.ts`.
+- `rg 'eu-ES|gl-ES' apps/{till,dashboard,setup}/src/i18n` → extend [T1 (#6768)](2026-12-22-k-a2236-basque.md) via `packages/shared/src/staff-catalogue.ts`. Follow Galician’s catalogue layout. Keep T1, the four card messages and `i18n/nutrition-names.ts` staff allergy terms.
+- Reuse topic selectors and `checkWords` in `scripts/staff-catalogues.test.ts`. Compare with English. At `7dca2bb3d4`, D’s `receipts/a2236/catalogues.txt` shows 8,267 missing entries (till 2,531, Dashboard 4,857, Setup 879).
+- Share the fallback selection in `packages/shared/src/galician-format.ts` with separate Basque locale data and `packages/ui/src/i18n/{read-state-strings,box-time}.ts` in place. Reuse pairing, sign-in, sale, clock and restore flows. Separate Setup’s on-screen wording from paper selection in `master-key-words.ts`.
 
 ## Current design
 
@@ -24,11 +24,11 @@ Keep [Formats](../../../DESIGN.md#formats) and [Patterns](../../../DESIGN.md#pat
 
 ## One plan read, then one routine PR per row
 
-**Local previews only.** The watcher’s 23 Dec 02:20 handoff in `~/waitron-campaign-d/questions.md` replaces K’s T2 hold and grouping. Leave `SUPPORTED_LOCALES`, detection, choosers, public Help, guest menus, mail, print, downloads, guides, legal text and fiscal behaviour unchanged. No native reader yet. Staff access awaits native review, [release checks](2026-12-01-c125-4a-regional-staff.md#release-candidate) and the owner’s explicit go-ahead.
+**Local previews only.** The watcher’s 23 Dec 02:20 handoff in `~/waitron-campaign-d/questions.md` replaces K’s T2 hold and grouping. Leave `SUPPORTED_LOCALES`, detection, choosers, public Help, guest menus, mail, print, downloads, guides, legal text and fiscal behaviour unchanged. The watcher asked for “twelve pull requests, one family each, T2 first”. Include only code needed for each preview in its PR. Native review remains open. Only the owner can release Basque.
 
 | PR | Family | Preview and prove |
 |---|---|---|
-| 1 | T2 · Shared dates and loading | Jobs (one/many), yesterday, waiting, failed and empty lists. In English and Spanish Chromium check Basque fallbacks for dates, times, durations, relative time, lists, counts, money, percentages and decimal input. Compare native results where supported, preserve Galician and cite Basque data in the Unicode CLDR notice. |
+| 1 | T2 · Shared dates and loading | Jobs (one/many), yesterday, waiting, failed and empty lists. In English and Spanish Chromium check Basque fallbacks for dates, times, durations, relative time, lists, counts, money, percentages and decimal input. Check the long date against «2026(e)ko urt. 15(a)» where the same style applies (docs/backlog/languages.md:137). Check the five direct Intl sites listed below and reuse shared formatters where they fall back incorrectly. Compare native results where supported, preserve Galician and cite Basque data in the Unicode CLDR notice. |
 | 2 | T3 · Till recovery | Offline reload in another browser language honours saved Basque only in the test list offering it. Check trust, clock and staff notices. |
 | 3 | T4–5 · Order service | Hold, Send, late send, stale draft, parked Counter order and matching help. Change an allergy and compare personal and shared warnings on Station, Pass and display. |
 | 4 | T6–8 · Settlement and shift close | Cash, card shortfall, discounts, Find, refunds, deferred bills, invoice delivery, hours, transfers and drawer close. Compare a saved €43.50 sale and date on venue tablets (A2109). Check all till keys. |
@@ -38,14 +38,14 @@ Keep [Formats](../../../DESIGN.md#formats) and [Patterns](../../../DESIGN.md#pat
 | 8 | D6 · Venue settings | Receipt preview, Appearance and Translations. Distinguish Valencian from Catalan in the picker (A419). Preserve defaults. |
 | 9 | D7–8 · Catalogue | Products, modifiers, images, menus, set menus, prices and publishing. Match diets and allergens to T1. Preserve venue names and guest language. |
 | 10 | D10–12 · Modules | Filing, certificate, anonymous conflict recovery, key, clock, bookings, floor plans, Calendar, holidays, seasons, hours, periods, departments, stations and routes. Check every Dashboard and module key. |
-| 11 | S1–2 · Setup and restore | Owner, venue, language, Review, clock, pack screen, replacement, emergency switch and Finish. Match D4 actions. Verify the recorded declaration language and every Setup key. |
-| 12 | S3–4 · Public box pages | Trust, connection, callback, declaration frame, print setup, waiting, restricted, spare and recovery. Extend `WaitingUiLocale` with all tables together. Switching language preserves the answer and return link without resubmitting. |
+| 11 | S1–2 · Setup and restore | Owner, venue, language, Review, clock, pack screen, replacement, emergency switch and Finish. Match D4 actions. Check every Setup key. Test that the server still refuses a Basque declaration and records the selected supported language. |
+| 12 | S3–4 · Public box pages | Trust, connection, callback, declaration frame, print setup, waiting, restricted, spare and recovery. Extend `WaitingUiLocale` with all tables together. Offer Basque only in the test fixture for `BOX_LANGUAGES` and pass the locale to the renderer. Verify public detection still excludes it. Switching language preserves the answer and return link without resubmitting. |
 
-**Stop after PR 3, before T6.** Report hours and allowance spent on each of the first three families separately, including drafting and reading, with receipts. Wait for the watcher.
+**Stop after PR 3, before T6.** Take start and end readings of time and allowance for each family and isolate its sessions from concurrent work. Report hours and allowance spent on each of the first three families separately, including drafting and reading, with receipts. Wait for the watcher.
 
-- [ ] Recount against current English. Use drafting subagents and one independent wording reader per family. Check Spanish context and `~/waitron-campaign-shared/basque-words.md`. Flag **Read** rows and uncertainties for native review. Refusals state what failed, preserving [exceptions](../../developers/conventions-ui.md#refusals-name-a-self-service-next-step).
+- [ ] Recount against current English. Use drafting subagents and one independent wording reader per family, working through PRs 4, 7 and 10 in topic batches. Check Spanish context and `~/waitron-campaign-shared/basque-words.md`. Flag **Read** rows and uncertainties for native review. Refusals state what failed, preserving [exceptions](../../developers/conventions-ui.md#refusals-name-a-self-service-next-step).
 - [ ] Watch missing words or wrong formatting fail first. Fill the owning maps. Rerun `pnpm exec vitest run scripts/staff-catalogues.test.ts` and `pnpm --filter @waitron/<package> exec vitest run <suite>` below. Check counts, raw keys before fallback, plurals, substitutions, tags, links, help, accessible names and rendered controls.
-- [ ] Give P local pictures of each row including errors at 390 and 1280 px, both themes, Basque alongside English and Spanish, plus Galician for wrapping. After `finish-branch` and P’s “ready for the owner”, file D/A2236 in `~/waitron-campaign-shared/landing/requests/<PR>` with absolute plan and report paths and the exact heading below. Mark ready-to-land. Only the watcher lands.
+- [ ] Give P local pictures of each row including errors at 390 and 1280 px, both themes, Basque alongside English and Spanish. After `finish-branch` and P’s “ready for the owner”, file D/A2236 in `~/waitron-campaign-shared/landing/requests/<PR>` with absolute plan and report paths and the exact heading below. Mark ready-to-land. Only the watcher lands.
 
 <details>
 <summary>Landing checks · added lines by family from K’s receipts/a2236/full-plan.md and the topic estimates at 511c100d54</summary>
@@ -56,6 +56,11 @@ Keep [Formats](../../../DESIGN.md#formats) and [Patterns](../../../DESIGN.md#pat
     product: 350-650
     tests: 100-180
     files:
+    - packages/ui/src/components/wt-combobox-picked-values.ts
+    - packages/adjustments/src/dashboard/reason-tables.ts
+    - packages/bookings/src/dashboard/booking-payment-dialog.ts
+    - apps/till/src/widgets/booking-payments-pay.ts
+    - apps/dashboard/src/screens/email-screen.ts
     - scripts/staff-catalogues.test.ts
     - packages/shared/src/date-time*.ts
     - packages/shared/src/duration-format*.ts
@@ -311,7 +316,6 @@ Keep [Formats](../../../DESIGN.md#formats) and [Patterns](../../../DESIGN.md#pat
     - apps/setup/src/screens/review-screen.test.ts
     - apps/setup/src/screens/done-screen.recovery-pack.test.ts
     - apps/setup/src/setup-app-first-fiscal.test.ts
-    - apps/server/src/handover-emergency-api.ts
     - apps/server/src/handover-emergency-declare.test.ts
     - packages/fiscal-verifactu/src/setup/strings*.ts
     - packages/fiscal-verifactu/src/setup/check-venue.ts
