@@ -254,6 +254,7 @@ export class SalesScreen extends LitElement {
 
   @state() private from = today();
   @state() private to = today();
+  @state() private venueWarning?: Pick<DailyCloseDto["overpaid"], "count" | "allIssued">;
   @state() private close: DailyCloseDto | null = null;
   @state() private period: SalesPeriodDto | null = null;
   @state() private errorKey: { error: unknown } | null = null;
@@ -482,11 +483,13 @@ export class SalesScreen extends LitElement {
         this.#queries.release("getSalesPeriod");
         await this.#queries.watch("getDailyClose", [this.from], (value) => {
           this.close = value;
+          this.venueWarning = value.overpaid;
         });
       } else {
         this.#queries.release("getDailyClose");
         await this.#queries.watch("getSalesPeriod", [this.from, this.to], (value) => {
           this.period = value;
+          this.venueWarning = value.overpaid;
         });
       }
     } catch (error) {
@@ -565,7 +568,7 @@ export class SalesScreen extends LitElement {
           this.handoverRetry = failed ? retry : null;
         }}
       ></dashboard-handover-report-warning>
-      ${renderOverpaidWarning((this.close ?? this.period)?.overpaid)}
+      ${renderOverpaidWarning(this.venueWarning)}
       <wt-date-range-filter
         class="pickers"
         heading=${t("reports.business_days")}

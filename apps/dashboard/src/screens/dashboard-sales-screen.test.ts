@@ -695,6 +695,34 @@ describe("dashboard-sales-screen", () => {
     ).toContain("€80.00");
   });
 
+  it("keeps the venue warning while new dates load and clears it on a settled report", async () => {
+    let reject!: (error: unknown) => void;
+    const pending = new Promise<SalesPeriodDto>((_, fail) => {
+      reject = fail;
+    });
+    const api = stubApi({
+      getDailyClose: vi
+        .fn()
+        .mockResolvedValue({ ...close, overpaid: { ...close.overpaid, count: 1 } }),
+      getSalesPeriod: vi.fn().mockReturnValueOnce(pending).mockResolvedValue(period),
+    });
+    const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
+    await flush(el);
+    const warning = () => el.shadowRoot!.querySelector("wt-banner[tone=warning]");
+    expect(warning()).not.toBeNull();
+    await setDate(el, "to", "2030-06-15");
+    await flush(el);
+    expect(warning()).not.toBeNull();
+    reject({ code: "report.range" });
+    await flush(el);
+    expect(reportCode(el)).toBe("report.range");
+    expect(warning()).not.toBeNull();
+    await setDate(el, "to", "2030-06-16");
+    await flush(el);
+    expect(el.shadowRoot!.querySelector("[data-test=period]")).not.toBeNull();
+    expect(warning()).toBeNull();
+  });
+
   it("shows overpaid bills by day and period, with tender notes only on the day", async () => {
     setLocale("en-GB");
     const table = {

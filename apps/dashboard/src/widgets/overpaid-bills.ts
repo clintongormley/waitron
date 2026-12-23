@@ -8,7 +8,7 @@ import { overpaidNotice } from "../i18n/alerts.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { renderMetric } from "./metric-row.js";
 
-export function renderOverpaidWarning(report?: OverpaidReport) {
+export function renderOverpaidWarning(report?: Pick<OverpaidReport, "count" | "allIssued">) {
   if (!report?.count) return nothing;
   const { count, allIssued } = report;
   const { message, instruction } = overpaidNotice({ count, allIssued }, currentLocale());
