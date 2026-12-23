@@ -111,8 +111,11 @@ export async function quoteGuestBasket(
   if (!offers.menus.some((m) => m.id === menuId && m.versionId === menuVersionId))
     return { quote: refused("not_on_menu"), requested: [] };
 
-  async function price(lines: typeof input.lines, requested: ParkOrderRequest["lines"] = []) {
-    const fullCollection = collection && requested === basketLines;
+  async function price(
+    lines: typeof input.lines,
+    requested: ParkOrderRequest["lines"] = [],
+    fullCollection = false,
+  ) {
     const amounts = lines.map(() => 0);
     const parents: number[] = [];
     for (const [i, { key, quantity, setMenuId, picks }] of lines.entries()) {
@@ -248,7 +251,7 @@ export async function quoteGuestBasket(
     };
   }
 
-  const quote = await price(lines, basketLines);
+  const quote = await price(lines, basketLines, collection);
   if (!collection || !quote.differences.some((d) => d.what !== "price"))
     return { quote, requested: basketLines };
 
@@ -256,7 +259,9 @@ export async function quoteGuestBasket(
   let remaining = lines;
   let result: Awaited<ReturnType<typeof price>> = quote;
   while (remaining.length) {
-    const refusedLines = result.differences.filter((d) => d.what !== "price");
+    const refusedLines: typeof differences = [];
+    for (const difference of result.differences)
+      if (difference.what !== "price") refusedLines.push(difference);
     if (!refusedLines.length) break;
     if (remaining.length > 1 && refusedLines.some((d) => d.key === null)) {
       // A shared option or product can leave the refusal without a line key.
@@ -266,8 +271,7 @@ export async function quoteGuestBasket(
       }
       break;
     }
-    for (const difference of refusedLines)
-      if (difference.what !== "price") differences.push(difference);
+    differences.push(...refusedLines);
     const keys = new Set(refusedLines.map((d) => d.key));
     remaining = remaining.filter((line) => !keys.has(line.key));
     if (remaining.length < 1 || refusedLines.some((d) => d.key === null)) break;

@@ -135,11 +135,11 @@ it("prices an online-only dish at pickup but refuses preparation at last orders"
       { kind: "no_preparation" },
     );
     const id = randomUUID();
-    const place = (pricing: typeof snapshot) =>
+    const place = (pricing: typeof snapshot, orderId = id) =>
       createCollectionOrder(
         tx,
         venue.cfg,
-        id,
+        orderId,
         zoneId,
         [{ menuItemId, quantity: "1" }],
         pricing,
@@ -164,19 +164,7 @@ it("prices an online-only dish at pickup but refuses preparation at last orders"
       { id, source: "customer", deviceId: null, dining: "takeaway" },
     ]);
     const earlier = (await read(tx, at("13:35"), at("08:00"), 20))!;
-    expect(
-      (
-        await createCollectionOrder(
-          tx,
-          venue.cfg,
-          randomUUID(),
-          zoneId,
-          [{ menuItemId, quantity: "1" }],
-          earlier,
-          guest,
-        )
-      ).gross.total,
-    ).toBe("25.00");
+    expect((await place(earlier, randomUUID())).gross.total).toBe("25.00");
   });
 });
 
@@ -300,7 +288,9 @@ it("quotes and returns the saved set price for both a separate steak and an expl
         differences: [],
       });
       const orderId = randomUUID();
-      expect((await check({ orderId, guest })).order?.gross.total).toBe("14.00");
+      const { order } = await check({ orderId, guest });
+      expect(order?.gross.total).toBe("14.00");
+      expect(order).not.toHaveProperty("lineRows");
       expect((await priceStoredOrderForIssuance(tx, orderId)).gross.total).toBe("14.00");
     }
   });
@@ -341,7 +331,14 @@ it("applies the simplified invoice limit to both checks before writing", async (
           });
           expect(await tx.select().from(workingOrders)).toEqual([]);
         } else {
-          expect((await result).quote).toMatchObject({ total: "3000.00", differences: [] });
+          const { quote, order } = await result;
+          expect(quote).toMatchObject({ total: "3000.00", differences: [] });
+          if (send) {
+            expect(order?.gross.total).toBe("3000.00");
+            expect((await priceStoredOrderForIssuance(tx, send.orderId)).gross.total).toBe(
+              "3000.00",
+            );
+          }
         }
       }
     }

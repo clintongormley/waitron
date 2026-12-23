@@ -16,7 +16,7 @@ export async function createCollectionOrder(
   pricing: CollectionPricing,
   collection: CollectionGuest,
 ) {
-  const order = await createOpenOrder(
+  const { orderNumber, billNumber } = await createOpenOrder(
     tx,
     { ...cfg, origin: { source: "customer", deviceId: null } },
     orderId,
@@ -25,7 +25,12 @@ export async function createCollectionOrder(
     { zoneId, keepDining: "takeaway", collection: pricing },
   );
   await saveCollection(tx, orderId, pricing, collection);
-  return { ...order, ...(await priceStoredOrderForIssuance(tx, orderId)), collection };
+  return {
+    orderNumber,
+    billNumber,
+    ...(await priceStoredOrderForIssuance(tx, orderId)),
+    collection,
+  };
 }
 
 export async function checkCollectionOrder(
