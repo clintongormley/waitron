@@ -2,7 +2,7 @@ import { foldForSearch, type NameSearch } from "@waitron/shared";
 import type { OfferedMenu } from "../state/ended-menus.js";
 import type { LastOrders } from "../state/last-orders.js";
 import { orderableMenus, visibleProducts, type MenuFilters } from "../menu-filter.js";
-import type { SearchResult } from "./menu-index.js";
+import { withOtherSizes, type SearchResult } from "./menu-index.js";
 import { productName } from "./product-name.js";
 
 /** The heading over a menu's search results: an ended menu goes under its period's name. */
@@ -109,16 +109,7 @@ export function combineDishes(
       if (main !== undefined && product.menuId === main) earlier.product = product;
       return false;
     }
-    const extra = product.variants?.filter((size) => !sizes.some((row) => row.id === size.id));
-    if (extra?.length) {
-      earlier.product = {
-        ...earlier.product,
-        variants: [
-          ...sizes,
-          ...extra.map((size) => ({ ...size, sizeOffer: size.sizeOffer ?? product })),
-        ],
-      };
-    }
+    earlier.product = withOtherSizes(earlier.product, product);
     return false;
   }
   open.forEach(first);

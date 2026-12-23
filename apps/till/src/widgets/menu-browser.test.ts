@@ -2010,6 +2010,21 @@ describe("till-menu-browser", () => {
       expect(names(entries(el, "results"))).toEqual(["Pancakes"]);
     });
 
+    it("omits a staff dish the main menu sells only as an extra", async () => {
+      const staff = { ...drinksMenu(), audience: "staff" as const };
+      const main = { ...cola, menuId: "menu-lunch", ordering: "not_sold_separately" as const };
+      const { el } = await served({
+        menu: staff,
+        menus: [staff, lunch()],
+        products: DRINKS_PRODUCTS,
+        servedProducts: [...DRINKS_PRODUCTS, main],
+      });
+      await tap(el, entry(el, "structure", "Soft (EN)"));
+      expect(names(entries(el, "section"))).not.toContain("Cola");
+      await search(el, "cola");
+      expect(names(entries(el, "results"))).not.toContain("Cola");
+    });
+
     it("shows and adds the main offer from a remembered staff menu, including a new publication", async () => {
       const staff = { ...drinksMenu(), audience: "staff" as const };
       const main = { ...cola, menuId: "menu-lunch" };

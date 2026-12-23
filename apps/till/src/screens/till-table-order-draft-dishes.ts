@@ -52,6 +52,8 @@ interface DraftDishesOptions {
       | "groupCommandBusy"
       | "sentSelection"
       | "groups"
+      | "menus"
+      | "products"
       | "orderId"
       | "orderingAllowed"
       | "party"
