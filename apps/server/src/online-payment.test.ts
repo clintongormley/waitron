@@ -115,6 +115,31 @@ async function customerOrder() {
   return { request, reserve, workingOrderId, deps, checkout };
 }
 
+it.each(["back", "return"] as const)(
+  "refuses %s with another guest order's payment reference",
+  async (action) => {
+    const { workingOrderId, deps, reserve } = await customerOrder();
+    await reserve();
+    const other = await customerOrder();
+    const { paymentRef } = await other.reserve();
+    const provider = { provider: "sumup", initiate: vi.fn(), lookup: vi.fn(), cancel: vi.fn() };
+    await expect(
+      refreshOnlinePayment(
+        { ...deps, cfg: venue.cfg },
+        provider,
+        workingOrderId,
+        paymentRef,
+        action,
+      ),
+    ).rejects.toMatchObject({ code: "working_order.not_found" });
+    expect(provider.lookup).not.toHaveBeenCalled();
+    expect(provider.cancel).not.toHaveBeenCalled();
+    expect(
+      await venue.db.select().from(payments).where(eq(payments.paymentRef, paymentRef)),
+    ).toMatchObject([{ state: "initiated", cancelRequestedAt: null }]);
+  },
+);
+
 it("recovers a declined checkout from disk and issues once across repeated starts", async () => {
   const { request, deps, workingOrderId } = await customerOrder();
   const directory = await mkdtemp(join(tmpdir(), "checkout-"));
