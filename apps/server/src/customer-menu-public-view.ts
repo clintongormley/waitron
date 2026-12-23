@@ -9,6 +9,7 @@ import {
   statementChunks,
   subscribeToChanges,
   type Database,
+  type Transaction,
 } from "@waitron/db";
 import {
   mediaImages,
@@ -163,14 +164,23 @@ interface OrderingArea {
   now: () => Date;
 }
 
+export async function currentGuestMenu(tx: Transaction, zoneId: string, at: Date) {
+  const running = await VENUE_SERVICE.resolveZoneMainMenu(tx, zoneId, at);
+  const current = running && (await readLiveDocuments(tx, [running])).get(running);
+  const state = !current
+    ? "outside_hours"
+    : (await VENUE_SERVICE.closedZoneIdsAt(tx, at, [zoneId])).has(zoneId)
+      ? "area_closed"
+      : "open";
+  return { running, current, state } as const;
+}
+
 function readAvailability(db: Database, venueLocale: string, area: OrderingArea) {
   return db.withReadTransaction(async (tx) => {
     const at = area.now();
-    const running = await VENUE_SERVICE.resolveZoneMainMenu(tx, area.zoneId, at);
+    const { running, current, state } = await currentGuestMenu(tx, area.zoneId, at);
     const { departmentId } = await VENUE_SERVICE.resolveZoneContext(tx, area.zoneId);
-    const current = running && (await readLiveDocuments(tx, [running])).get(running);
-    const open =
-      !!current && !(await VENUE_SERVICE.closedZoneIdsAt(tx, at, [area.zoneId])).has(area.zoneId);
+    const open = state === "open";
     const next = open
       ? null
       : await VENUE_SERVICE.resolveNextDepartmentMenu(

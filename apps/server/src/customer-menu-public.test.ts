@@ -10,6 +10,8 @@ import {
   CORE_MIGRATIONS,
   customerMenuStyles,
   departments,
+  diningTables,
+  floorZones,
   products,
   installChangeFeed,
   subscribeToChanges,
@@ -46,6 +48,7 @@ import { expect, it, onTestFinished, vi } from "vitest";
 import { createCustomerMenuApp, startCustomerMenuListener } from "./customer-menu-public.js";
 import { customerMenuTestFont } from "./testing/customer-menu-font.js";
 import { mintSelfSignedServerCert } from "./self-signed-cert.js";
+import { guestTableHeader } from "./guest-table.js";
 import { createPublicMenuView } from "./customer-menu-public-view.js";
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
@@ -1061,6 +1064,14 @@ it("reports only the area's live menu and availability without taking the write 
       at,
     );
   });
+  const tableId = crypto.randomUUID();
+  await suite.db.insert(diningTables).values({ id: tableId, label: "Window", zoneId: zone.id });
+  await suite.db
+    .update(floorZones)
+    .set({ tableOrdering: "on_their_own" })
+    .where(eq(floorZones.id, zone.id));
+  const scan = async () =>
+    (await guestTableHeader(suite.db, { tableId, partyId: null }, at)).ordering.state;
   const visitor = { code: crypto.randomUUID(), label: "Garden" };
   const view = createPublicMenuView(suite.db, "en", { zoneId: zone.id, now: () => at, visitor });
   onTestFinished(() => view.close());
@@ -1075,6 +1086,7 @@ it("reports only the area's live menu and availability without taking the write 
     lock.mockRestore();
   });
   const live = () => ask(app, "/_order/api/live/" + zone.id);
+  expect(await scan()).toBe("open");
   const response = await live();
   expect(response.status).toBe(200);
   const body = await response.json();
@@ -1148,12 +1160,14 @@ it("reports only the area's live menu and availability without taking the write 
   expect(stale.status).toBe(404);
   expect(await stale.json()).toMatchObject({ error: { code: "menu.not_current" } });
   at.setUTCHours(13);
+  expect(await scan()).toBe("area_closed");
   expect(await (await live()).json()).toMatchObject({
     ordering: { state: "closed", opensAt: "2026-12-23T13:30:00.000Z" },
     menuVersionId: body.menuVersionId,
   });
   for (const hour of [17, 19]) {
     at.setUTCHours(hour);
+    expect(await scan()).toBe("outside_hours");
     expect.soft(await (await live()).json()).toMatchObject({
       ordering: { state: "closed", opensAt: "2026-12-25T10:00:00.000Z" },
       menus: body.menus,
