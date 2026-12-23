@@ -766,7 +766,7 @@ export interface InvoiceCustomerReadmeWords {
 
 const catalanInvoiceCustomer: InvoiceCustomerReadmeWords = {
   details:
-    "les teves dades de contacte i els detalls de la reserva, la comanda, el pagament o l’enviament del tiquet que figuren en aquesta còpia.",
+    "les teves dades de contacte i els detalls de la reserva, la comanda, el pagament o l’enviament del tiquet que figuren en aquesta còpia. El camp staffNotes conté les notes que el personal ha escrit sobre la reserva, si n’hi ha.",
   detailsOrigin:
     "El local va registrar aquestes dades en rebre la reserva o la comanda, tramitar el pagament o enviar el tiquet.",
   holds:
@@ -790,7 +790,7 @@ const catalanInvoiceCustomer: InvoiceCustomerReadmeWords = {
 export const INVOICE_CUSTOMER_README_WORDS: Record<OutputLanguage, InvoiceCustomerReadmeWords> = {
   en: {
     details:
-      "your contact details and the booking, order, payment or receipt delivery details in this copy.",
+      "your contact details and the booking, order, payment or receipt delivery details in this copy. The staffNotes field contains any booking notes written by staff.",
     detailsOrigin:
       "The venue recorded these details when taking the booking or order, processing the payment or sending the receipt.",
     holds:
@@ -811,7 +811,7 @@ export const INVOICE_CUSTOMER_README_WORDS: Record<OutputLanguage, InvoiceCustom
   },
   "gl-ES": {
     details:
-      "os teus datos de contacto e os detalles da reserva, do pedido, do pagamento ou do envío do tícket que figuran nesta copia.",
+      "os teus datos de contacto e os detalles da reserva, do pedido, do pagamento ou do envío do tícket que figuran nesta copia. O campo staffNotes contén as notas que escribiu o persoal sobre a reserva, se as hai.",
     detailsOrigin:
       "O local rexistrou estes datos ao recibir a reserva ou o pedido, tramitar o pagamento ou enviar o tícket.",
     holds:
@@ -833,7 +833,7 @@ export const INVOICE_CUSTOMER_README_WORDS: Record<OutputLanguage, InvoiceCustom
   },
   es: {
     details:
-      "tus datos de contacto y los detalles de la reserva, del pedido, del pago o del envío del recibo que figuran en esta copia.",
+      "tus datos de contacto y los detalles de la reserva, del pedido, del pago o del envío del recibo que figuran en esta copia. El campo staffNotes contiene las notas que haya escrito el personal sobre la reserva.",
     detailsOrigin:
       "El local registró estos datos al recibir la reserva o el pedido, tramitar el pago o enviar el recibo.",
     holds:
@@ -857,7 +857,7 @@ export const INVOICE_CUSTOMER_README_WORDS: Record<OutputLanguage, InvoiceCustom
   "ca-ES-valencia": {
     ...catalanInvoiceCustomer,
     details:
-      "les teues dades de contacte i els detalls de la reserva, la comanda, el pagament o l’enviament del tiquet que figuren en esta còpia.",
+      "les teues dades de contacte i els detalls de la reserva, la comanda, el pagament o l’enviament del tiquet que figuren en esta còpia. El camp staffNotes conté les notes que el personal ha escrit sobre la reserva, si n’hi ha.",
     detailsOrigin:
       "El local va registrar estes dades en rebre la reserva o la comanda, tramitar el pagament o enviar el tiquet.",
     holds:

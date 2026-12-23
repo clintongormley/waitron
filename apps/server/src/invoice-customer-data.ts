@@ -456,8 +456,7 @@ async function deliveryMatches(
       : attempt.status === "sent"
         ? attempt.at
         : null;
-    if (sentAt && delivery.designation === "original" && !delivery.madeByRetry)
-      confirmedOriginals.set(key, saleId);
+    if (sentAt && delivery.designation === "original") confirmedOriginals.set(key, saleId);
     const receipt =
       prior?.receipt.sentAt && (!sentAt || prior.receipt.sentAt >= sentAt)
         ? prior.receipt

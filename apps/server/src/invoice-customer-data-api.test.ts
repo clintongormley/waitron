@@ -1049,6 +1049,7 @@ it("finds and exports a retained booking by name or spaced phone after Bookings 
   });
   const guide = strFromU8(files["README.txt"]!);
   expect(guide).toMatch(/customer.json: .*booking/);
+  expect(guide).toContain("notes written by staff");
   expect(guide).toMatch(/The venue recorded .*booking/);
   await db.update(bookings).set({ contactPhone: null }).where(eq(bookings.id, "guest-visit"));
   expect((await postDownload(request)).status).toBe(404);
@@ -1063,12 +1064,12 @@ it("pages 51 separate bookings by name and phone and downloads only the last mat
       partySize: 3,
       status: "completed",
       contactName: "Taylor Finch",
-      contactPhone: "600 111 222",
+      contactPhone: "699 888 777",
       createdBy: fixture.venue.operatorId,
       notes: "Visit " + i,
     });
   }
-  for (const text of ["Taylor Finch", "Finch", "600111222", "111 22"]) {
+  for (const text of ["Taylor Finch", "Finch", "699888777", "888 77"]) {
     const first = (await (await lookup(text)).json()) as { customers: unknown[]; nextPage: number };
     expect(first.customers).toHaveLength(50);
     expect(first.nextPage).toBeGreaterThan(0);

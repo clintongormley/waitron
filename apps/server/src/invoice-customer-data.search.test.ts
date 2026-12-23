@@ -556,6 +556,17 @@ it("links only confirmed advance recipients to the visit, including a reissued i
   expect(copied).toMatchObject([{ identity: { email: copy }, receipts: [{ saleId: s1 }] }]);
   expect(await visits(copy)).toEqual([]);
   expect(await visits("example.org")).toEqual([visit]);
+  await db.insert(invoiceDeliveries).values({
+    ...delivery,
+    recipient: "failed@example.org",
+    generation: 4,
+    madeByRetry: true,
+    requestKey: randomUUID(),
+    status: "sent",
+    completedAt: "2020-05-01T10:00:45.000Z",
+  });
+  expect(await visits("failed@example.org")).toEqual([visit]);
+  expect(await visits(copy)).toEqual([]);
   const invoiceEmail = "reissued@example.org";
   expect(await visits(invoiceEmail)).toEqual([]);
   const invoiceSaleId = fullInvoice.saleId;
