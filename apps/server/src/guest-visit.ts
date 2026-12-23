@@ -1,5 +1,5 @@
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import {
   getCredential,
   validatePayload,
@@ -7,7 +7,7 @@ import {
   tryGetCredential,
   type KeyRing,
 } from "@waitron/credentials";
-import { diningTables, parties, partyTables, type Transaction } from "@waitron/db";
+import { diningTables, parties, partyTables, workingOrders, type Transaction } from "@waitron/db";
 import { sha256Hex } from "@waitron/handover";
 
 import { survivingParty } from "./party-allergy.js";
@@ -123,7 +123,7 @@ export async function resolveVisit(
     }
   }
   const invalid = { status: 400, error: "request.invalid", field: "billId" } as const;
-  if (!first) return billId === undefined ? visit : invalid;
+  if (!first) return billId === undefined ? { ...visit, bills: [], movedAlone: false } : invalid;
   const partyId = await survivingParty(tx, first);
   const ended = { status: 410, error: "visit.ended" } as const;
   if (billId !== undefined) {
@@ -156,16 +156,47 @@ export async function resolveVisit(
     if (bill.status === "abandoned") return { status: 409, error: "bill.closed", billId } as const;
     const table = await currentTable(tx, bill.partyId, visit.tableId);
     if (!table) return ended;
+    const movedAlone = bill.partyId !== partyId;
     return {
       ...visit,
       partyId: bill.partyId,
       billId: bill.id,
-      movedAlone: bill.partyId !== partyId,
+      movedAlone,
+      bills: await guestBills(tx, bill.partyId, movedAlone ? bill.id : undefined),
       tableId: table.tableId,
     };
   }
   const table = await currentTable(tx, partyId, visit.tableId);
-  return table ? { ...visit, partyId, tableId: table.tableId } : ended;
+  return table
+    ? {
+        ...visit,
+        partyId,
+        tableId: table.tableId,
+        movedAlone: false,
+        bills: await guestBills(tx, partyId),
+      }
+    : ended;
+}
+
+async function guestBills(tx: Transaction, partyId: string, onlyBill?: string) {
+  return tx
+    .select({
+      billId: workingOrders.id,
+      number: workingOrders.billNumber,
+      name: workingOrders.billName,
+      paid: sql<boolean>`${workingOrders.status} = 'settled'`.mapWith(Boolean),
+    })
+    .from(workingOrders)
+    .where(
+      and(
+        eq(workingOrders.partyId, partyId),
+        onlyBill === undefined ? undefined : eq(workingOrders.id, onlyBill),
+        ne(workingOrders.status, "abandoned"),
+        isNull(workingOrders.itemsPaidFrom),
+        isNotNull(workingOrders.billNumber),
+      ),
+    )
+    .orderBy(workingOrders.billNumber);
 }
 
 async function currentTable(tx: Transaction, partyId: string, scanned: string) {
