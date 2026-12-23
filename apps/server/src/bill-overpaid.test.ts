@@ -10,7 +10,10 @@ import { seedNode, seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { createProduct } from "@waitron/menu";
 import { readReceiptPayments } from "./receipt-payments.js";
-import { centsToDecimal, saleId as brandSaleId } from "@waitron/shared";
+import { personHolding } from "./testing/session-holding.js";
+import { startManagementSession } from "@waitron/identity";
+import { keepOverpaidAsTip } from "./bill-overpaid.js";
+import { centsToDecimal, jobOrigin, saleId as brandSaleId } from "@waitron/shared";
 import {
   findPaymentByBillPayment,
   payments,
@@ -940,6 +943,46 @@ describe("A1515 a bill left owing less than it was paid", () => {
       outstanding: "0.00",
       overpaid: "0.00",
     });
+  });
+
+  it("keeps the excess only after settlement for the signed-in dashboard user", async () => {
+    const { billId, paymentId } = await overpaidBill();
+    const { token } = await inTx(venue, (tx) =>
+      startManagementSession(tx, { method: "password", personId: venue.adminId }),
+    );
+    const keep = (sessionId: string, personId = venue.adminId) =>
+      inTx(venue, (tx) =>
+        keepOverpaidAsTip(
+          tx,
+          { ...venue, admission: testTradingAdmission() },
+          { ...venue.cfg, origin: jobOrigin("dashboard") },
+          billId,
+          randomUUID(),
+          { overpaid: centsToDecimal(500) },
+          { personId, sessionId },
+        ),
+      );
+    await expect(keep(token)).rejects.toMatchObject({ code: "working_order.not_settled" });
+    await closeBillOnNextDay(venue, billId);
+    await expect(keep(randomUUID())).rejects.toMatchObject({ code: "management_session.required" });
+    const viewer = await personHolding(venue.db, ["report.view"]);
+    await expect(keep(token, viewer)).rejects.toMatchObject({
+      code: "management_session.required",
+    });
+    const login = await inTx(venue, (tx) =>
+      startManagementSession(tx, { method: "password", personId: viewer }),
+    );
+    await expect(keep(login.token, viewer)).rejects.toMatchObject({
+      code: "authorization.not_permitted",
+      params: { permission: "payment.take" },
+    });
+    expect(await keep(token)).toMatchObject({ overpaid: "0.00" });
+    expect(await paymentOf(paymentId)).toEqual({ applied: "10.00", tip: "5.00" });
+    expect(
+      venue.db.all(sql`select person_id, device_id from activity_log
+      where kind = 'bill.overpaid_kept_as_tip' and subject_id = ${billId}`),
+    ).toEqual([{ person_id: venue.adminId, device_id: null }]);
+    expect(await invoicesOf(billId)).toEqual(["10.00"]);
   });
 
   it("shows cash held at day close as refundable without printing it as change", async () => {

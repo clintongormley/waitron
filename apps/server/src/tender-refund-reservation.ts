@@ -345,7 +345,7 @@ export async function insertRefundReservation(
 
 export async function reserveTenderRefund(
   tx: Transaction,
-  cfg: DeviceRequestConfig,
+  cfg: SaleOriginConfig,
   saleId: string,
   request: TenderRefundReservationRequest,
   actor: RefundActor,

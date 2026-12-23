@@ -4,13 +4,18 @@ import { openCorrectionOf, refuseWhileCorrectionOpen } from "./invoice-correctio
 import { openReopenedAdvanceCorrection } from "./invoice-corrections.js";
 import { usedByPayment } from "./closed-bill-money.js";
 import { remainingKeptTip } from "./kept-tip-shares.js";
-import { assertStillSignedIn } from "./till-session.js";
+import {
+  checkBillActor,
+  requireDashboardPermission,
+  type ActingConfig,
+  type ActingPerson,
+} from "./acting-person.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 import { and, eq } from "drizzle-orm";
 import { billAdvances, refunds, billPayments, withTransaction } from "@waitron/db";
 import { refuseAdvanceRefund } from "./advance-taken-off.js";
 import type { Transaction } from "@waitron/db";
-import { authorize, type PinAttempts } from "@waitron/identity";
+import { authorize, type PinAttempts, type SecretCheck } from "@waitron/identity";
 import type { Override } from "@waitron/identity";
 import { MANUAL_PROVIDER, assertReversible, findPaymentByBillPayment } from "@waitron/payments";
 import type { PaymentProvider, RefundRefusalReason } from "@waitron/payments";
@@ -61,7 +66,7 @@ import {
 } from "./tender-refund-reservation.js";
 import { enqueueRefundDrawer } from "./receipt-print.js";
 import type { TenderKind } from "./device-session.js";
-import type { DeviceRequestConfig, TradingContext } from "./trading-context.js";
+import { isDeviceConfig, type TradingContext } from "./trading-context.js";
 import { fingerprint } from "./parties.js";
 import { movesMoney } from "./bill-payment-method.js";
 import { OVERPAID_REFUND_REASON } from "./i18n/bill-refund.js";
@@ -286,11 +291,11 @@ async function readRefundSubject(
  */
 export async function refundPayment(
   deps: BillRefundDeps,
-  cfg: DeviceRequestConfig,
+  cfg: ActingConfig,
   workingOrderId: string,
   paymentId: string,
   req: BillRefundRequest,
-  operator: { personId: string; sessionId: string; attempts: PinAttempts },
+  operator: ActingPerson & { attempts?: PinAttempts },
   /** The payment as read before the transaction, for checking an approver's PIN ahead of it. */
   paid?: RefundPayment,
 ): Promise<BillRefundResult> {
@@ -313,32 +318,36 @@ export async function refundPayment(
           paid,
         )
       ).permission;
-    const begun = await withRefundPinCheck(deps.db, operator, req.override, needed, (checked) => {
-      const override = withCheck(req.override, checked);
+    const begin = (checked: SecretCheck | undefined) => {
+      const override =
+        operator.attempts === undefined ? undefined : withCheck(req.override, checked);
       return withIssuanceTransaction(deps.db, async (tx) => {
         await requireEconomicWrite(tx, cfg, deps.admission);
-        await assertStillSignedIn(tx, {
-          deviceId: cfg.origin.deviceId,
-          personId: operator.personId,
-          sessionId: operator.sessionId,
-        });
+        const dashboard = await checkBillActor(tx, cfg, operator, workingOrderId);
         const reading = deps.clock.now();
         const { found, provided, print, earlier, permission, advanceCorrectionId } =
           await readRefundSubject(tx, workingOrderId, paymentId, req, reading.instant, cfg.locale);
         if (found === undefined || permission === undefined)
           throw new AppError("bill.payment_not_found", { paymentId });
         const { payment, advanceSaleId } = found;
+        if (dashboard) {
+          requireDashboardPermission(dashboard, permission);
+          if (!req.overpaid || req.keptTip || tip !== 0 || payment.method !== "card" || cashInstead)
+            throw new AppError("bill.refund_unsupported", { paymentId });
+        }
         const ownRepeat =
           earlier.refund?.fingerprint === print &&
           earlier.refund.requestedBy === operator.personId &&
           (await admitsOwnRepeat(tx, operator.personId, permission));
         const approver = ownRepeat
           ? undefined
-          : await authorize(
-              tx,
-              { sessionId: operator.sessionId, permission, override },
-              operator.attempts,
-            );
+          : dashboard
+            ? { authorizedBy: operator.personId, permission, viaOverride: false }
+            : await authorize(
+                tx,
+                { sessionId: operator.sessionId, permission, override },
+                operator.attempts,
+              );
         if (!movesMoney(payment.method))
           return refuseAdvanceRefund(tx, advanceSaleId!, "bill.refund_of_advance", { paymentId });
         const advanceExcess = advanceSaleId !== null && req.overpaid && !req.keptTip && tip === 0;
@@ -455,7 +464,7 @@ export async function refundPayment(
             : await refundParentOf(tx, paymentId, req.keptTip);
         if (parent.kind === "tender") {
           const correctionId =
-            reopenedAdvance && parent.saleId === advanceSaleId
+            isDeviceConfig(cfg) && reopenedAdvance && parent.saleId === advanceSaleId
               ? await openReopenedAdvanceCorrection(
                   tx,
                   deps,
@@ -486,7 +495,7 @@ export async function refundPayment(
             correctionId,
           );
           if (refund.state === "completed") {
-            if (await isReopenedIn(tx, null, workingOrderId))
+            if (isDeviceConfig(cfg) && (await isReopenedIn(tx, null, workingOrderId)))
               await issueIfFullyPaid(tx, deps, cfg, workingOrderId, operator.personId, {
                 unattended: true,
                 refundCompletedAt: refund.completedAt!,
@@ -585,10 +594,11 @@ export async function refundPayment(
             ),
         });
         if (refund.state === "completed") {
-          await issueIfFullyPaid(tx, deps, cfg, workingOrderId, operator.personId, {
-            unattended: true,
-            refundCompletedAt: refund.completedAt!,
-          });
+          if (isDeviceConfig(cfg))
+            await issueIfFullyPaid(tx, deps, cfg, workingOrderId, operator.personId, {
+              unattended: true,
+              refundCompletedAt: refund.completedAt!,
+            });
           return {
             kind: "done" as const,
             result: await resultOf(
@@ -605,7 +615,17 @@ export async function refundPayment(
         release = claimTenderRefund(deps.db, refund.id);
         return { kind: "send" as const, refundId: refund.id, provider: provider! };
       });
-    });
+    };
+    const begun =
+      operator.attempts === undefined
+        ? await begin(undefined)
+        : await withRefundPinCheck(
+            deps.db,
+            { sessionId: operator.sessionId, attempts: operator.attempts },
+            req.override,
+            needed,
+            begin,
+          );
     if (begun.kind === "done") return begun.result;
     let refusalReason: RefundRefusalReason | undefined;
     if (begun.kind === "send") {
@@ -658,7 +678,7 @@ function overpaidOf(balance: BillBalance) {
 async function refundThroughTender(
   tx: Transaction,
   deps: BillRefundDeps,
-  cfg: DeviceRequestConfig,
+  cfg: ActingConfig,
   parent: Extract<RefundParent, { kind: "tender" }>,
   bill: { workingOrderId: string; paymentId: string },
   req: BillRefundRequest,

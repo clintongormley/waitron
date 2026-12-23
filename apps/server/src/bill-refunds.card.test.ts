@@ -52,7 +52,7 @@ import type { RefundScript } from "@waitron/payments/src/testing/fake-provider.j
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import { readRefundableTenders } from "./tender-refund-balance.js";
-import { refundFingerprint, refundProvidersOf } from "./bill-refunds.js";
+import { refundFingerprint, refundPayment, refundProvidersOf } from "./bill-refunds.js";
 import { refundOutcome, resumeBillCardRefund } from "./tender-refund-sends.js";
 import type { RefundProviderFor } from "./bill-refunds.js";
 import type { Logger } from "./logger.js";
@@ -947,6 +947,56 @@ async function dayCloseExcess() {
   expect(outcome).toMatchObject({ kind: "issued" });
   return { billId, card, closedAt };
 }
+
+it("requires the dashboard user's own permission and returns the excess to the card once", async () => {
+  const { billId, card, closedAt } = await dayCloseExcess();
+  const cfg = { ...venue.cfg, origin: jobOrigin("dashboard") };
+  const submissionId = randomUUID();
+  const submit = async (permissions: string[]) => {
+    const personId = await personHolding(venue.db, permissions);
+    const { token } = await inTx(venue, (tx) =>
+      startManagementSession(tx, { method: "password", personId }),
+    );
+    const run = () =>
+      refundPayment(
+        {
+          db: venue.db,
+          backend: venue.backend,
+          admission: testTradingAdmission(),
+          clock: clockAtIso(new Date(closedAt.getTime() + HOUR).toISOString()),
+          cfg,
+          refundProviderFor: (name) => venue.pool.get(name),
+        },
+        cfg,
+        billId,
+        card.id,
+        { submissionId, overpaid: true, appliedAmount: "5.00", tipAmount: "0.00", reason: REASON },
+        { personId, sessionId: token },
+      );
+    return { personId, run };
+  };
+  const viewer = await submit(["report.view"]);
+  await expect(viewer.run()).rejects.toMatchObject({
+    code: "authorization.not_permitted",
+    params: { permission: "payment.take" },
+  });
+  const cashier = await submit(["payment.take"]);
+  const first = await cashier.run();
+  expect(first).toMatchObject({ refund: { state: "completed" }, balance: { overpaid: "0.00" } });
+  expect((await cashier.run()).refund).toEqual(first.refund);
+  expect(
+    await venue.db.select().from(refunds).where(eq(refunds.submissionId, submissionId)),
+  ).toMatchObject([
+    {
+      source: "dashboard",
+      deviceId: null,
+      requestedBy: cashier.personId,
+      authorizedBy: cashier.personId,
+    },
+  ]);
+  expect(providerRefundsOf(card.id)).toMatchObject([{ amount: 500 }]);
+  expect(fiscalRecordCount(venue, billId)).toBe(1);
+});
 
 async function dashboardReservation() {
   const { billId, card, closedAt } = await dayCloseExcess();

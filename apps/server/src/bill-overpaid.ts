@@ -34,9 +34,14 @@ import {
 import { correctionsCents } from "./sale-due.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
 import { reopenedOverpaid } from "./reopened-bill-money.js";
-import { assertStillSignedIn } from "./till-session.js";
+import {
+  checkBillActor,
+  requireDashboardPermission,
+  type ActingConfig,
+  type ActingPerson,
+} from "./acting-person.js";
 import { requireEconomicWrite } from "./trading-admission.js";
-import type { DeviceRequestConfig } from "./trading-context.js";
+import { isDeviceConfig } from "./trading-context.js";
 import {
   refusePaymentInFlight,
   refusePendingPartPayment,
@@ -75,18 +80,15 @@ export async function excessOnIssuedSale(
 export async function keepOverpaidAsTip(
   tx: Transaction,
   deps: TillSaleDeps,
-  cfg: DeviceRequestConfig,
+  cfg: ActingConfig,
   workingOrderId: string,
   submissionId: string,
   ask: { overpaid: Decimal },
-  operator: { personId: string; sessionId: string },
+  operator: ActingPerson,
 ): Promise<BillBalance> {
   await requireEconomicWrite(tx, cfg, deps.admission);
-  await assertStillSignedIn(tx, {
-    deviceId: cfg.origin.deviceId,
-    personId: operator.personId,
-    sessionId: operator.sessionId,
-  });
+  const dashboard = await checkBillActor(tx, cfg, operator, workingOrderId);
+  if (dashboard) requireDashboardPermission(dashboard, "payment.take");
   const issuedExtra = await excessOnIssuedSale(tx, workingOrderId);
   const undecided = await undecidedPayments(tx, workingOrderId);
   const [closedAgain] = await tx
@@ -170,7 +172,7 @@ export async function keepOverpaidAsTip(
       })),
     },
   });
-  if (!settled)
+  if (!settled && isDeviceConfig(cfg))
     await issueIfFullyPaid(tx, deps, cfg, workingOrderId, operator.personId, {
       keptAt,
       moneyMoved: issuedExtra !== undefined,
