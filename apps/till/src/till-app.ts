@@ -3940,15 +3940,17 @@ export class TillApp extends TillStartup {
     if (control === null || !takesFocus(control)) focusOutward(this.renderRoot);
   }
 
-  #counterListing(): StoredLines | null {
-    return adjustableListing(this.#store, this.#basketStoredLines(), this.#counterOrderInFlight());
+  #counterListing(cancel = false): StoredLines | null {
+    const listing =
+      cancel && this.#canAddCounterRound() ? this.counterLines : this.#basketStoredLines();
+    return adjustableListing(this.#store, listing, this.#counterOrderInFlight());
   }
 
   /** The counter's basket still holds the stored order it held when `open` was opened, at the same
    * revision, and still as the basket requires to offer an adjustment: unchanged, and with no pay,
    * place or hold of it out. */
-  #counterStillAdjustable(open: Pick<Adjusting, "orderId" | "revision">): boolean {
-    const listing = this.#counterListing();
+  #counterStillAdjustable(open: Pick<Adjusting, "orderId" | "revision">, cancel = false): boolean {
+    const listing = this.#counterListing(cancel);
     return (
       listing !== null && listing.orderId === open.orderId && listing.revision === open.revision
     );
@@ -4920,8 +4922,36 @@ export class TillApp extends TillStartup {
       set result(value: TillSaleResult) {
         app.result = value;
       },
-      basketStoredLines: () => app.#basketStoredLines(),
-      openCounterCancellation: (target) => app.#itemCancellation.openCounter(target),
+      basketStoredLines: () =>
+        app.#canAddCounterRound() ? app.counterLines : app.#basketStoredLines(),
+      openCounterCancellation: async (target) => {
+        if (app.#canAddCounterRound() && app.#store.dirty) {
+          const id = app.#store.id;
+          const session = app.#operatorSession;
+          if (
+            !(await saveCounterAdditions(app.#placementOptions)) ||
+            (await app.#loading.reloadCounterOrder(id, session)) !== "read"
+          )
+            return;
+          const listing = app.#counterListing(true);
+          if (
+            !app.#canAddCounterRound() ||
+            listing?.orderId !== id ||
+            !(target.lineIds ?? [target.lineId]).every((key) =>
+              listing.lines.some(
+                (row) =>
+                  row.id === key &&
+                  row.parentLineNo === null &&
+                  (row.sentAt !== null || row.firedAt !== null),
+              ),
+            )
+          ) {
+            app.errorKey = { code: "tab.cancel_context_changed" };
+            return;
+          }
+        }
+        await app.#itemCancellation.openCounter(target);
+      },
       counterStillAdjustable: (open) => app.#counterStillAdjustable(open),
       counterOrderCurrent: (open) => app.#itemCancellation.counterOrderCurrent(open),
       billComposition: (billIds) => app.#tableChecks.billComposition(billIds),
@@ -5037,7 +5067,7 @@ export class TillApp extends TillStartup {
       hasLeftOrder: (billId, visit) => app.#tableChecks.hasLeftOrder(billId, visit),
       hasLeftCounterOrder: (billId, session) => app.#hasLeftCounterOrder(billId, session),
       refundMethodAllowed: (row) => app.#refundMethodAllowed(row),
-      counterStillAdjustable: (open) => app.#counterStillAdjustable(open),
+      counterStillAdjustable: (open) => app.#counterStillAdjustable(open, true),
       resend: (send, signal, live) => app.#box.resend(send, signal, live),
       notePartyRevision: (partyId, revision) =>
         app.#tableChecks.notePartyRevision(partyId, revision),
@@ -5045,7 +5075,7 @@ export class TillApp extends TillStartup {
       reloadCounterOrder: (billId, session) => app.#loading.reloadCounterOrder(billId, session),
       heldOrders: () => app.heldOrders,
       counterExpectedEdit: (billId) => app.#counterExpectedEdit(billId),
-      counterListing: () => app.#counterListing(),
+      counterListing: () => app.#counterListing(true),
       counterOrderRead: (billId) => ({
         read: app.#billDiscounts.counterRead(billId),
         setMenus:

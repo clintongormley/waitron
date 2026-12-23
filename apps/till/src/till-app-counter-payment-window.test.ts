@@ -613,12 +613,35 @@ it.each(["en", "es"] as const)(
   },
 );
 
-it("a Counter order just sent offers Items, and paying them keeps the Counter on the order showing what is left", async () => {
+async function sentLunch() {
   let id = "";
   let sent = false;
-  let paid = false;
-  const lunch = line({ id: "dish-1", lineNo: 1, name: "Lunch", unitPriceGross: "30.00" });
-  const beer = line({ id: "dish-2", lineNo: 2, name: "Beer", unitPriceGross: "5.00" });
+  let lunchGone = false;
+  let saved = false;
+  const revision = () => Number(saved) + Number(lunchGone);
+  const tea = line({
+    parentLineNo: null,
+    id: "tea",
+    lineNo: 3,
+    name: "Tea",
+    sentAt: null,
+    firedAt: null,
+    state: null,
+  });
+  const lunch = line({
+    parentLineNo: null,
+    id: "dish-1",
+    lineNo: 1,
+    name: "Lunch",
+    unitPriceGross: "30.00",
+  });
+  const beer = line({
+    parentLineNo: null,
+    id: "dish-2",
+    lineNo: 2,
+    name: "Beer",
+    unitPriceGross: "5.00",
+  });
   const edit = { editorVersion: 2, draftId: null, draftRevision: null };
   const left = () =>
     balanceOf({ workingOrderId: id, status: "placed", total: "5.00", outstanding: "5.00" });
@@ -628,20 +651,30 @@ it("a Counter order just sent offers Items, and paying them keeps the Counter on
     id,
     orderNumber: 7,
     canAddRound: true,
-    revision: paid ? 1 : 0,
+    revision: revision(),
     label: null,
     expectedEdit: null,
     kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 0 },
     discounts: [],
-    lines: (paid
+    lines: (lunchGone
       ? []
       : [{ workingOrderLineId: "dish-1", menuItemId: "offer-meal", quantity: "1.000", product }]
     ).concat([
       { workingOrderLineId: "dish-2", menuItemId: "offer-meal", quantity: "1.000", product },
+      ...(saved
+        ? [
+            {
+              workingOrderLineId: "tea",
+              menuItemId: "tea",
+              quantity: "1.000",
+              product: { ...product, id: "tea", name: "Tea" },
+            },
+          ]
+        : []),
     ]),
   });
   const payForItems = vi.fn(async () => {
-    paid = true;
+    lunchGone = true;
     return {
       billId: "wo-paid",
       payment: takenOf(
@@ -682,7 +715,7 @@ it("a Counter order just sent offers Items, and paying them keeps the Counter on
               orderNumber: 7,
               label: null,
               status: "placed",
-              total: paid ? "5.00" : "35.00",
+              total: lunchGone ? "5.00" : "35.00",
               openedAt: "2026-11-10T10:00:00Z",
               settledAt: null,
               collectedAt: null,
@@ -705,11 +738,11 @@ it("a Counter order just sent offers Items, and paying them keeps the Counter on
       edit: { ...edit, billId: id, editorId: null, editorName: null },
     })),
     getTabLines: vi.fn(async () => ({
-      revision: paid ? 1 : 0,
-      lines: paid ? [beer] : [lunch, beer],
+      revision: revision(),
+      lines: [...(lunchGone ? [beer] : [lunch, beer]), ...(saved ? [tea] : [])],
     })),
     getBillBalance: vi.fn(async () =>
-      paid
+      lunchGone
         ? left()
         : balanceOf({
             workingOrderId: id,
@@ -721,6 +754,37 @@ it("a Counter order just sent offers Items, and paying them keeps the Counter on
     previewItemPayment: vi
       .fn()
       .mockResolvedValue({ total: "30.00", applied: "30.00", tip: "0.00", change: "20.00" }),
+    sendCounterRound: vi.fn(async () => {
+      saved = true;
+      return { id, revision: revision(), status: "placed" };
+    }),
+    getCancellation: vi.fn(async () => ({
+      billId: id,
+      billRevision: revision(),
+      revision: revision(),
+      context: {
+        billStatus: "placed",
+        stage: "not_started",
+        components: [
+          {
+            id: "ticket",
+            lineId: "dish-1",
+            state: "queued",
+            firedAt: lunch.firedAt,
+            requestedAt: null,
+            stationId: "kitchen",
+            quantity: "1.000",
+            kitchenQuantity: "1.000",
+            servedQuantity: "0.000",
+            cancelledQuantity: "0.000",
+          },
+        ],
+      },
+    })),
+    cancelItem: vi.fn(async () => {
+      lunchGone = true;
+      return { revision: revision() };
+    }),
     payForItems,
   });
   const { el } = await mountWidget<TillApp>("till-app", { api });
@@ -739,6 +803,68 @@ it("a Counter order just sent offers Items, and paying them keeps the Counter on
   expect(counter.roundNumber).toBe(7);
   const collectPath = `${counterPath}/collect/${id}`;
   expect(location.pathname).toBe(collectPath);
+  const basket = counter.shadowRoot!.querySelector("till-basket")!;
+  await basket.updateComplete;
+  return { api, el, id, counter, basket, payForItems, collectPath, left };
+}
+
+it.each(["Cancel", "×"])("opens %s for sent Lunch and leaves Tea unsent", async (button) => {
+  const { api, el, id, counter, basket } = await sentLunch();
+  if (button === "×") {
+    counter.store.addProduct({ ...product, id: "tea", menuItemId: "tea", name: "Tea" }, "1");
+    await flush(el);
+  }
+  expect(basket.cancelControl("dish-1")).toBeTruthy();
+  expect(basket.shadowRoot!.querySelector("[data-comp-line], [data-cancel-extra]")).toBeNull();
+  const control =
+    button === "Cancel"
+      ? basket.cancelControl("dish-1")
+      : basket.shadowRoot!.querySelector<HTMLElement>(".remove");
+  pastEarlyPress();
+  await userEvent.click(control!);
+  await flush(el, 8);
+  const sheet = el.shadowRoot!.querySelector("till-cancel-sheet")!;
+  expect(sheet?.consent?.billRevision).toBe(button === "×" ? 1 : 0);
+  emit(sheet, "cancel-item-choice", {
+    lineId: "dish-1",
+    quantity: "1",
+    outcome: "remove_charge",
+    consent: sheet.consent,
+  });
+  await flush(el, 8);
+  expect(api.cancelItem).toHaveBeenCalledWith(
+    { billId: id },
+    "dish-1",
+    expect.objectContaining({ outcome: "remove_charge" }),
+    expect.anything(),
+  );
+  expect(counter.store.lines.map((row) => row.workingOrderLineId)).toEqual(
+    button === "×" ? ["dish-2", "tea"] : ["dish-2"],
+  );
+  if (button === "×") {
+    expect(api.sendCounterRound).toHaveBeenCalledWith(
+      id,
+      expect.objectContaining({ saveOnly: true }),
+    );
+    expect(counter.store.lines[1]!.counterAddition).toBe(true);
+  }
+});
+
+it("stops cancelling sent Lunch if saving Tea fails", async () => {
+  const { api, el, counter, basket } = await sentLunch();
+  vi.mocked(api.sendCounterRound).mockRejectedValue({ code: "storage.disk_full" });
+  counter.store.addProduct({ ...product, id: "tea", menuItemId: "tea", name: "Tea" }, "1");
+  await flush(el);
+  pastEarlyPress();
+  await userEvent.click(basket.cancelControl("dish-1")!);
+  await flush(el, 8);
+  expect(api.sendCounterRound).toHaveBeenCalledOnce();
+  expect(counter.store.dirty).toBe(true);
+  expect(api.getCancellation).not.toHaveBeenCalled();
+});
+
+it("a Counter order just sent offers Items, and paying them keeps the Counter on the order showing what is left", async () => {
+  const { api, el, id, counter, payForItems, collectPath, left } = await sentLunch();
   const tender = counter.shadowRoot!.querySelector("till-tender-pay")!;
   await tender.updateComplete;
   pastEarlyPress();

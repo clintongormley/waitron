@@ -46,8 +46,8 @@ import { lineProductName } from "./product-name.js";
 import { dishesTarget, listedDishes, rowCancelling, stationMove } from "./basket-listed-lines.js";
 import { indexRecordedBasketLines } from "./basket-recorded-lines.js";
 import { adjustableListing, billGross, storedListing } from "../state/adjust-target.js";
-import type { AdjustKind, AdjustTarget } from "../state/adjust-target.js";
 import {
+  roundCancellation,
   basketBillAdjust,
   discountBill,
   basketExtraActions,
@@ -111,9 +111,6 @@ export class TillBasket extends LitElement {
     run: (lines: readonly OrderLine[]) => void;
   };
 
-  /** The stored order the basket holds, as the server last listed it; null when not known. While it
-   * is known, a dish the kitchen has shows no × and no `−`, and the adjustments are offered only
-   * while the basket is exactly what the listing lists. */
   @property({ attribute: false }) storedLines: StoredLines | null = null;
   /** Collection keeps declarations visible while its adjustment listing is withheld. */
   @property({ attribute: false }) nutritionLines: StoredLines | null = null;
@@ -157,8 +154,6 @@ export class TillBasket extends LitElement {
   #modifierNote = false;
   #modifierGroup?: readonly OrderLine[];
 
-  /** Detects a whole-basket swap: `clear` mints a fresh id and `loadFrom` adopts the retrieved order's,
-   * while an in-basket add / remove / edit keeps it. */
   #lastStoreId?: string;
   #gestures?: Gestures;
   #pressedLine: OrderLine | null = null;
@@ -636,6 +631,15 @@ export class TillBasket extends LitElement {
           const ended = line.blocked === undefined ? line.endedPeriod : undefined;
           const discountIds = this.#discountLineIds(line);
           const compactSent = counterSent && (this.readOnly || this.counterRound);
+          const cancel =
+            this.counterRound &&
+            !this.readOnly &&
+            sent &&
+            !busy &&
+            listing &&
+            listing.revision === store.revision
+              ? roundCancellation(this, line, index, listing)
+              : undefined;
           if (
             line.custom === undefined &&
             (!this.counterTicket || line.setMenuId === undefined) &&
@@ -656,6 +660,7 @@ export class TillBasket extends LitElement {
                       product: { ...line.product, unitPrice: previousUnit },
                     }),
               sent: compactSent,
+              ...cancel,
               discountIds:
                 this.draftDishSheets && adjustable && listed && !compactSent
                   ? (line.portionLineIds ?? [listed.id])
@@ -710,7 +715,7 @@ export class TillBasket extends LitElement {
             listExtra: (extra) => this.#listedExtra(listed, extra),
             discounts: this.discounts,
             discountIds,
-            adjustable: adjustable !== null,
+            adjustable: adjustable !== null || !!cancel,
             cancelling: rowCancelling(
               this.cancellingLineId,
               line,
@@ -719,7 +724,7 @@ export class TillBasket extends LitElement {
             lineActions:
               adjustable !== null && listed !== undefined
                 ? () => this.#lineActions(line, index, listed, sent, adjustable)
-                : undefined,
+                : cancel && (() => cancel.actions),
             extraActions:
               adjustable === null
                 ? undefined
@@ -770,7 +775,8 @@ export class TillBasket extends LitElement {
             onRemove: () => {
               if (this.orderInFlight) return;
               if (sent && listed !== undefined)
-                this.#adjust(
+                emitBasketAdjustment(
+                  this,
                   "cancel",
                   dishesTarget(
                     listedDishes(line, (id) =>
@@ -958,10 +964,6 @@ export class TillBasket extends LitElement {
       sent,
       listing,
     );
-  }
-
-  #adjust(kind: AdjustKind, target: AdjustTarget): void {
-    emitBasketAdjustment(this, kind, target);
   }
 
   #savedLine(line: OrderLine): TabLine | undefined {

@@ -1,3 +1,4 @@
+import { removeDish } from "./basket-dish-row.js";
 import { type Decimal, type PendingDiscountView, formatMoney } from "@waitron/shared";
 import { html, nothing } from "lit";
 import { indexRecordedBasketLines } from "./basket-recorded-lines.js";
@@ -14,6 +15,31 @@ import type { AdjustKind, AdjustTarget } from "../state/adjust-target.js";
 import { dishesTarget, lineIdsOf, listedDishes } from "./basket-listed-lines.js";
 import type { StoredLines, TillBasket } from "./basket.js";
 import { CHOICES, dishSheetAction, type DishFactsView } from "./sent-dish-sheet.js";
+
+export function roundCancellation(
+  basket: TillBasket,
+  line: OrderLine,
+  index: number,
+  listing: StoredLines,
+) {
+  const dishes = listedDishes(line, (id) => listing.lines.find((row) => row.id === id));
+  if (!dishes) return undefined;
+  const name = lineProductName(line.product);
+  const target = () => dishesTarget(dishes, listing, name);
+  return {
+    remove: removeDish(name, () => emitBasketAdjustment(basket, "cancel", target())),
+    actions: adjustActions(
+      basket,
+      "line",
+      String(index),
+      name,
+      target,
+      null,
+      true,
+      dishes.map((dish) => dish.id),
+    ),
+  };
+}
 
 /** Cancel on a dish the kitchen has, and Discount… on every dish, whose sheet also offers each of
  * its extras that still costs something and its discounts do not already take whole. */

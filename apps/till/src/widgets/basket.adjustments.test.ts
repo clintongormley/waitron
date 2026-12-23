@@ -382,30 +382,45 @@ describe("till-basket: a stored counter order", () => {
     ["while its order is edited", { compactRows: true }],
     ["read only", { readOnly: true }],
     ["in a round", { compactRows: true, counterRound: true }],
-  ])("offers Cancel on no compact row of the Counter's basket, %s", async (_case, props) => {
-    const { el } = await mountWidget<TillBasket>("till-basket", {
-      store: storedOrder(),
-      storedLines: stored,
-      counterTicket: true,
-      lineDetails: true,
-      stacked: true,
-      ...props,
-    });
-    const compact = [...el.shadowRoot!.querySelectorAll<HTMLElement>(".order-lines > .draft-row")];
-    expect(compact.length).toBeGreaterThan(0);
-    expect(all(el, "[data-cancel-dish]")).toBe(_case === "while its order is edited" ? 1 : 0);
-    const opened: HTMLElement[] = [];
-    for (const line of [...el.store.lines]) {
-      el.openedLine = line;
-      await el.updateComplete;
-      const row = el.shadowRoot!.querySelector<HTMLElement>(".order-lines > .draft-row[data-open]");
-      if (row === null) continue;
-      opened.push(row);
-      expect(row.querySelector("[data-cancel-dish]")).toBeNull();
-    }
-    expect(opened.length).toBeGreaterThan(0);
-    expect(compact.filter((row) => row.querySelector("[data-cancel-dish]") !== null)).toEqual([]);
-  });
+  ])(
+    "limits Cancel to the sent dish on an editable compact row of the Counter's basket, %s",
+    async (_case, props) => {
+      const { el } = await mountWidget<TillBasket>("till-basket", {
+        store: storedOrder(),
+        storedLines: stored,
+        counterTicket: true,
+        lineDetails: true,
+        stacked: true,
+        ...props,
+      });
+      const compact = [
+        ...el.shadowRoot!.querySelectorAll<HTMLElement>(".order-lines > .draft-row"),
+      ];
+      expect(compact.length).toBeGreaterThan(0);
+      expect(all(el, "[data-cancel-dish]")).toBe(_case === "read only" ? 0 : 1);
+      const opened: HTMLElement[] = [];
+      for (const line of [...el.store.lines]) {
+        el.openedLine = line;
+        await el.updateComplete;
+        const row = el.shadowRoot!.querySelector<HTMLElement>(
+          ".order-lines > .draft-row[data-open]",
+        );
+        if (row === null) continue;
+        opened.push(row);
+        expect(row.querySelector("[data-cancel-dish]") !== null).toBe(
+          _case === "in a round" && line.workingOrderLineId === "l-1",
+        );
+      }
+      expect(opened.length).toBeGreaterThan(0);
+      expect(
+        compact.flatMap((row) =>
+          [...row.querySelectorAll("[data-cancel-dish]")].map((button) =>
+            button.getAttribute("data-cancel-dish"),
+          ),
+        ),
+      ).toEqual(_case === "in a round" ? ["l-1"] : []);
+    },
+  );
 
   it("offers Discount on a saved compact row of the Counter's basket only while that row is opened", async () => {
     const store = storedOrder();
