@@ -1,7 +1,10 @@
 # Print a new recovery pack
 
 The recovery pack is one PDF holding what you need when the box fails. Its first page holds the
-master key, with its name and QR code. When emergency start in Cloud is
+master key, with its name and QR code, five short steps for when the box has failed or is lost, and
+where each copy of the venue's data was on the day the pack was made. It never holds a storage
+password or access key. The pack from first setup names no copies, because none are set up yet:
+print a new one once backups are set up, and again when a copy moves. When emergency start in Cloud is
 available, the first page also holds a QR code for the venue's Cloud address. Printing another copy
 needs the current master key; if you have lost the recovery pack,
 [make a new master key](#make-a-new-master-key) instead. You need the system-management

@@ -8,9 +8,13 @@ Se non gardaches o paquete durante a configuración, inicia sesión no panel com
 
 Escolle **Imprime o paquete de recuperación**, escribe a túa chave mestra, volve escoller **Imprime o paquete de recuperación** e identifícate como che pide a pantalla. Usa **Descarga o PDF** ou **Abre para imprimir** e garda o paquete baixo chave, fóra do servidor.
 
+A primeira páxina ten a chave mestra, cinco pasos breves para cando o servidor falle ou se perda e onde estaba cada unha das túas copias o día que fixeches o paquete. Nunca leva o contrasinal nin as chaves de acceso do teu almacenamento, así que gárdaos tamén nun lugar seguro, lonxe do servidor.
+
+O paquete da primeira configuración non pode nomear ningunha copia, porque as copias de seguridade configúranse despois. Imprime un paquete novo cando as teñas configuradas e cada vez que cambies onde se gardan. Mentres non o fagas, a tarxeta **Paquete de recuperación** di que o paquete quedou desactualizado.
+
 Se perdiches a chave mestra ou puido vela alguén que non debía, escolle **Crea unha chave mestra nova**. Descarga ou imprime o paquete novo e escolle **Continúa**. Conserva o paquete antigo e todos os anteriores mentres gardes algunha copia que poida precisar unha desas chaves.
 
-Revisa esta tarxeta despois de abrir o arranque de emerxencia en Cloud ou de crear unha chave mestra nova. Segue as indicacións para imprimir un paquete novo e conserva os paquetes anteriores que che pida gardar. Se perdes un paquete ou queda exposto, consulta [Perdas habituais](data-protection.md#breach-losses). Para o arranque de emerxencia, consulta [Comproba o arranque de emerxencia en Cloud](servers.md#cloud-emergency).
+Revisa esta tarxeta despois de cambiar onde se gardan as túas copias, de abrir o arranque de emerxencia en Cloud ou de crear unha chave mestra nova. Segue as indicacións para imprimir un paquete novo e conserva os paquetes anteriores que che pida gardar. Se perdes un paquete ou queda exposto, consulta [Perdas habituais](data-protection.md#breach-losses). Para o arranque de emerxencia, consulta [Comproba o arranque de emerxencia en Cloud](servers.md#cloud-emergency).
 
 ## Comproba unha copia de seguridade {#check-a-backup}
 

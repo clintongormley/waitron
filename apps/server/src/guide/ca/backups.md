@@ -8,9 +8,13 @@ Si no vas desar el paquet durant la configuració, inicia la sessió al tauler c
 
 Tria **Imprimeix el paquet de recuperació**, escriu la clau mestra, torna a triar **Imprimeix el paquet de recuperació** i inicia la sessió quan se’t demani. Tria **Descarrega el PDF** o **Obre per imprimir**. Guarda el paquet sota clau, fora del servidor.
 
+La primera pàgina té la clau mestra, cinc passos breus per a quan el servidor falli o es perdi i on era cada una de les teves còpies el dia que vas fer el paquet. No porta mai la contrasenya ni les claus d’accés del teu emmagatzematge, així que guarda-les també en un lloc segur, lluny del servidor.
+
+El paquet de la primera configuració no pot anomenar cap còpia, perquè les còpies de seguretat es configuren després. Imprimeix un paquet nou quan les tinguis configurades i cada vegada que canviïs on es guarden. Mentre no ho facis, la targeta **Paquet de recuperació** diu que el paquet no està al dia.
+
 Si has perdut la clau mestra o sospites que l’ha vista algú que no hi hauria de tenir accés, tria **Crea una clau mestra nova**. Descarrega o imprimeix el paquet nou i tria **Continua**. Conserva tots els paquets anteriors mentre tinguis alguna còpia que pugui necessitar una d’aquestes claus.
 
-Revisa aquesta targeta després d’obrir l’inici d’emergència a Cloud o de crear una clau mestra nova. Segueix les instruccions de la targeta per imprimir un paquet nou i conservar els paquets anteriors que t’indiqui. Si has perdut el paquet o algú l’ha pogut veure sense permís, consulta [Pèrdues habituals](data-protection.md#breach-losses). Per a l’inici d’emergència, consulta [Comprova l’inici d’emergència a Cloud](servers.md#cloud-emergency).
+Revisa aquesta targeta després de canviar on es guarden les teves còpies, d’obrir l’inici d’emergència a Cloud o de crear una clau mestra nova. Segueix les instruccions de la targeta per imprimir un paquet nou i conservar els paquets anteriors que t’indiqui. Si has perdut el paquet o algú l’ha pogut veure sense permís, consulta [Pèrdues habituals](data-protection.md#breach-losses). Per a l’inici d’emergència, consulta [Comprova l’inici d’emergència a Cloud](servers.md#cloud-emergency).
 
 ## Comprova una còpia de seguretat {#check-a-backup}
 

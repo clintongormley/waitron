@@ -882,8 +882,8 @@ command against it treat that entrypoint differently:
 
 - **A restore takes one of two sources.** `restore <backup-file>` restores an encrypted backup
   file, such as an archive you download from the bucket yourself, signed in at your storage
-  provider. The recovery pack does not record where archives are kept or how to sign in to their
-  bucket, so keep the bucket's provider, name and folder, and your own way to sign in to it, away
+  provider. The recovery pack gives the storage address, region, bucket name and folder as they were
+  when it was printed, but never how to sign in, so keep your own way to sign in to that bucket away
   from the box. The box writes each archive directly inside the bucket folder chosen on the
   dashboard's Backups screen, named `waitron-<UTC time>-<node id>-<nonce>.backup.enc` with the time
   to the second, so the names sort oldest first; the order of two taken in the same second means
