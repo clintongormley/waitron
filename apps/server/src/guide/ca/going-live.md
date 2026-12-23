@@ -24,7 +24,7 @@ L’exportació no inclou les vendes, els dispositius vinculats i la impressora 
 
 Connecta el servidor nou a la xarxa del local i engega’l. Mentre el de preparació estigui engegat, `waitron.local` pot obrir aquell, així que fes servir l’adreça amb números que mostra la pantalla del nou, com ara `http://192.168.1.21/setup/trust`. Un servidor que has restablert es continua obrint a `waitron.local`.
 
-L’avís del certificat només s’aplica «Si el local ja fa servir Waitron per a vendes reals». Les vendes del servidor de preparació són de prova. Comprova que l’adreça és la del servidor nou, instal·la’n el certificat i continua.
+A la pàgina del certificat del servidor nou pot aparèixer l’avís «Si el local ja fa servir Waitron per a vendes reals, no instal·lis aquest certificat.» Les vendes del servidor de preparació són de prova. Comprova que l’adreça és la del servidor nou, instal·la’n el certificat i continua.
 
 Tria **Inicia un restaurant nou**. Si la configuració ha trobat el servidor de preparació, ofereix primer **Uneix-te com a servidor de reserva**: no triïs aquesta opció. **Inicia un restaurant nou** és a sota, a **Altres opcions**. Activa **Entenc que no es pot desfer** i confirma-ho. Des d’aquell moment, aquest servidor envia totes les vendes a l’AEAT.
 

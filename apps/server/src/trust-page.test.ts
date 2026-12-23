@@ -391,12 +391,15 @@ describe("ownAddressFor", () => {
 });
 
 describe("a box that is not set up yet", () => {
-  it.each(Object.keys(NOT_SET_UP_WORDS))("uses the condition quoted in the %s guide", (locale) => {
-    const guide = readGuide(guideRoot(), guideLanguage(locale), "going-live");
-    const condition = guide?.match(/[“«]([^”»]+)[”»]/)?.[1];
-    expect(condition).toBeDefined();
-    expect(NOT_SET_UP_WORDS[locale as keyof typeof NOT_SET_UP_WORDS]).toContain(condition);
-  });
+  it.each(Object.entries(NOT_SET_UP_WORDS))(
+    "the %s guide quotes the warning about real sales",
+    (locale, warning) => {
+      const guide = readGuide(guideRoot(), guideLanguage(locale), "going-live");
+      const instruction = warning.split(". ")[1];
+      expect(instruction).toBeDefined();
+      expect(guide).toContain(instruction);
+    },
+  );
 
   it("warns in English and Spanish before the first certificate step", () => {
     const html = renderTrustPage({ ...base, notSetUp: true });

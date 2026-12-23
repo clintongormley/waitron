@@ -24,7 +24,7 @@ La exportación no incluye las ventas, los dispositivos vinculados y la impresor
 
 Conecta el servidor nuevo a la red del local y enciéndelo. Mientras el de preparación esté encendido, `waitron.local` puede abrir ese, así que usa la dirección con números que muestra la pantalla del nuevo, como `http://192.168.1.21/setup/trust`. Un servidor que has restablecido se sigue abriendo en `waitron.local`.
 
-El aviso del certificado solo se aplica «Si el local ya usa Waitron para ventas reales». Las ventas del servidor de preparación son de prueba. Comprueba que la dirección es la del servidor nuevo, instala su certificado y continúa.
+En la página del certificado del servidor nuevo puede aparecer el aviso «Si el local ya usa Waitron para ventas reales, no instales este certificado.» Las ventas del servidor de preparación son de prueba. Comprueba que la dirección es la del servidor nuevo, instala su certificado y continúa.
 
 Elige **Empezar un restaurante nuevo**. Si la configuración ha encontrado el servidor de preparación, ofrece primero **Unirse como reserva**: no elijas esa opción. **Empezar un restaurante nuevo** está debajo, en **Otras opciones**. Activa **Entiendo que no se puede deshacer** y confirma. Desde ese momento, este servidor envía todas las ventas a la AEAT.
 
