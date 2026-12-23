@@ -41,6 +41,21 @@ it("refuses competing matches before comparing declarations", () => {
 
 const large = { id: "large", available: true, allergens: null };
 const dish = { ...source, variants: [large] };
+it("chooses the destination main size even when the staff entry survives", () => {
+  const staff = { ...dish, menuId: "staff" };
+  const main = { ...dish, id: "main" };
+  const live = new Map([...versions, ["staff", "v1"] as const]);
+  const place = (entry: Parameters<typeof placementOffer>[3][number]) =>
+    placementOffer(staff, "large", [], [staff, entry], live, live, "lunch");
+  expect(place(main)).toEqual({ menuItemId: "main", menuVersionId: "v2" });
+  expect(place({ ...main, variants: [{ ...large, id: "small" }] })).toEqual({
+    menuItemId: "original",
+    menuVersionId: "v1",
+  });
+  expect(place({ ...main, available: false })).toBe("missing");
+  expect(place({ ...main, allergens: null })).toBe("allergens");
+});
+
 it("requires the selected variant to be available", () => {
   const variants = [
     { ...large, id: "small" },

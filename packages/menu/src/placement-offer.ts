@@ -38,12 +38,22 @@ export function placementOffer(
   offers: readonly Offer[],
   versions: ReadonlyMap<string, string>,
   orderable: Pick<ReadonlySet<string>, "has"> = versions,
+  mainMenuId?: string,
 ) {
-  const original = offers.find((offer) => offer.id === source.id && versions.has(offer.menuId));
-  if (original) return { menuItemId: original.id, menuVersionId: versions.get(original.menuId)! };
   const variant = (offer: Offer | FrozenOffer) =>
     offer.variants.find((entry) => entry.id === variantId);
-  const candidates = offers.filter(
+  const main =
+    mainMenuId &&
+    offers.find(
+      (offer) =>
+        offer.menuId === mainMenuId &&
+        offer.productId === source.productId &&
+        (variantId === null ? offer.variants.length === 0 : variant(offer) !== undefined),
+    );
+  const original = offers.find((offer) => offer.id === source.id && versions.has(offer.menuId));
+  if (original && (!main || original.menuId === mainMenuId))
+    return { menuItemId: original.id, menuVersionId: versions.get(original.menuId)! };
+  const candidates = (main ? [main] : offers).filter(
     (offer) =>
       offer.productId === source.productId &&
       offer.available &&

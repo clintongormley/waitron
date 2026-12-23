@@ -214,7 +214,11 @@ export class OrderDestination extends LitElement {
   async #preview(zoneId: string, lines: OrderLine[], named = false) {
     const menus = this.options.menuOffers;
     const offers = new ZoneOfferIndex();
-    offers.load(await menus.readZoneOffers(zoneId));
+    const destination = await menus.readZoneOffers(zoneId);
+    offers.load(destination);
+    const mainMenuId = destination.menus.find(
+      (menu) => menu.isDefault && menu.audience === "customer",
+    )?.id;
     const versions = offers.versions;
     const before: OrderLine[] = [];
     const after: OrderLine[] = [];
@@ -234,6 +238,7 @@ export class OrderDestination extends LitElement {
         offers.live,
         versions,
         offers.selectable,
+        mainMenuId,
       );
       if (typeof match === "string" || "missingExtra" in match) {
         if (named)
