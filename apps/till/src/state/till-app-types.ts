@@ -8,12 +8,14 @@ import type { TillApi } from "../api/client.js";
 import type { DeadEndAnswer } from "../api/drafts-api.js";
 import type { BillLookupRow } from "../api/find-bill-api.js";
 import type { SplitSelection, TableParty } from "../api/floor-api.js";
+import type { InvoiceDeliveryOptions } from "../api/invoice-delivery-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import type {
   AdjustmentReason,
   AllocationPreview,
   BillBalance,
   BillPaymentView,
+  RefundReceiptChoice,
   ShownInvoice,
   Tender,
 } from "../api/payments-api.js";
@@ -281,6 +283,9 @@ export interface BillRefunding extends PayingOrder {
   most?: string;
   terminal: boolean;
   asked: RefundAsk | null;
+  /** How the corrected receipt goes, as {@link asked} was pressed; not part of its resend key. */
+  receipt?: RefundReceiptChoice;
+  deliveryOptions?: InvoiceDeliveryOptions;
   refusal: DialogRefusal | null;
   busy: boolean;
   reasons: AdjustmentReason[] | null;

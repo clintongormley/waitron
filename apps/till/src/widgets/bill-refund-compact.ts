@@ -4,7 +4,7 @@ import { COMPACT_KEYS } from "./compact-keys.js";
 /** The overpaid refund sheet on a screen too short for full-size keys. */
 export const billRefundCompactStyles = css`
   @media ${unsafeCSS(COMPACT_KEYS)} {
-    wt-step-sheet .body[data-compact]:has([data-refund-reason]) {
+    wt-step-sheet .body[data-compact][data-overpaid] {
       gap: var(--refund-gap, var(--wt-space-1));
     }
     wt-step-sheet:has([data-pay-refunded]) {
@@ -22,16 +22,16 @@ export const billRefundCompactStyles = css`
     wt-step-sheet:has([data-pay-refunded]) wt-price-input::part(currency) {
       padding-top: var(--wt-space-3);
     }
-    wt-step-sheet:has([data-refund-reason]) .sheet-title {
+    wt-step-sheet:has([data-overpaid]) .sheet-title {
       margin-block: 0;
     }
-    wt-step-sheet .body:has([data-refund-reason]) [data-how] {
+    wt-step-sheet .body[data-overpaid] [data-how] {
       gap: var(--wt-space-1);
     }
-    wt-step-sheet .body:has([data-refund-reason]) wt-choice-tile::part(button) {
+    wt-step-sheet .body[data-overpaid] wt-choice-tile::part(button) {
       min-block-size: var(--wt-tap-min);
     }
-    wt-step-sheet .body:has([data-refund-reason]) till-numeric-pad[compact] {
+    wt-step-sheet .body[data-overpaid] till-numeric-pad[compact] {
       --wt-till-keypad-row-height: var(--wt-tap-min);
       --wt-till-keypad-gap: calc(var(--wt-space-1) / 2);
     }

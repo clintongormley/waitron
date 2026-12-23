@@ -55,6 +55,13 @@ export interface InvoiceDeliveryOptions {
   /** The box has mail set up but neither of those receipts has a contact email; false when mail is
    * not set up. */
   emailNeedsReceiptContact: boolean;
+  /** Present while closing the bill would file a correction of its receipt or full invoice. */
+  correctionDue?: CorrectionDue;
+}
+export interface CorrectionDue {
+  fullInvoice: boolean;
+  /** Where the bill's latest document was emailed, when the person may see it. */
+  emailedTo?: string;
 }
 /** A printer a full invoice can be sent to (`InvoicePrinterChoice`,
  * `apps/server/src/document-printer-offers.ts`). */

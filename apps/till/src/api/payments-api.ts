@@ -556,11 +556,16 @@ export interface BillRefundRequest {
   override?: { personId: string; pin: string };
   manualConfirmed?: boolean;
   cashInstead?: true;
+  /** How the corrected receipt goes; absent leaves it to the box. */
+  receipt?: RefundReceiptChoice;
 }
+export type RefundReceiptChoice = { medium: "print" } | { medium: "email"; recipient: string };
 
 export interface BillRefundResult {
   refund: BillRefundView;
   balance: BillBalance;
+  /** What the box did with the correction this refund filed; `listed` is under Alerts. */
+  receipt?: { way: "emailed"; recipient: string } | { way: "printed" } | { way: "listed" };
 }
 /** The till's Pay result, mapped from the bill payment response. */
 export type PayOutcome = (
