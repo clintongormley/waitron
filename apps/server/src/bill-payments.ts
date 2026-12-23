@@ -24,14 +24,7 @@ import {
   workingOrders,
 } from "@waitron/db";
 import type { Database, Transaction } from "@waitron/db";
-import {
-  AppError,
-  centsToDecimal,
-  compareDecimal,
-  decimal,
-  decimalToCents,
-  sumDecimals,
-} from "@waitron/shared";
+import { AppError, centsToDecimal, compareDecimal, decimal, decimalToCents } from "@waitron/shared";
 import type { Decimal, Dining, SaleOrigin } from "@waitron/shared";
 import { refuseOtherDining } from "./order-dining.js";
 import { readPaymentsSettings, recordManualCardPayment } from "@waitron/payments";
@@ -72,6 +65,7 @@ import type { Logger } from "./logger.js";
 import { refuseForDiskStop } from "./disk-full-state.js";
 import {
   type HeldMoney,
+  coversBill,
   readHeld,
   fundsOf,
   type PaymentRow,
@@ -551,18 +545,6 @@ export async function checkIssuable(
     await selectOrderInvoice(tx, deps.backend, cfg, workingOrderId, bill.total);
     await readSaleOperationDescription(tx, cfg, { kind: "order", orderId: workingOrderId });
   }
-}
-
-/** Whether paying `applied` leaves a bill with no invoice yet paid in full, so issues its invoice. */
-export function coversBill(
-  payable: { invoiced?: true },
-  funds: { total: Decimal; received: Decimal; reserved: Decimal },
-  applied: Decimal,
-): boolean {
-  return (
-    !payable.invoiced &&
-    compareDecimal(sumDecimals([funds.received, funds.reserved, applied]), funds.total) === 0
-  );
 }
 
 /** The fourth step of {@link checkTradingFor}'s four, for a payment that covers the bill: also,

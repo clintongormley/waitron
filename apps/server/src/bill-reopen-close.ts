@@ -23,6 +23,7 @@ import { prepareIssueClock } from "@waitron/fiscal";
 import { payments } from "@waitron/payments";
 import {
   AppError,
+  centsToDecimal,
   diskFullIn,
   isAppError,
   saleId as brandSaleId,
@@ -31,6 +32,8 @@ import {
   type SaleOrigin,
 } from "@waitron/shared";
 import { fileCorrectionIn } from "./invoice-corrections.js";
+import { ZERO } from "./bill-allocation.js";
+import { coversBill, fundsOf, readBillFigures, readHeld } from "./bill-payment-rows.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { fullInvoiceCorrectionFields } from "./bill-reopen-full-invoice.js";
 import {
@@ -61,6 +64,7 @@ import {
   resolveReceiptPrinter,
 } from "./receipt-print.js";
 import { recordReceiptUndelivered } from "./receipt-undelivered.js";
+import { hasInvoice } from "./sent-order-open.js";
 import { readReceiptCopies, receiptDocumentsOf } from "./receipt-version.js";
 import { filedOrCurrentOperationDescription } from "./sale-operation-description.js";
 import { requireEconomicWrite } from "./trading-admission.js";
@@ -686,9 +690,10 @@ export async function refuseSourcesNotClosing(
 }
 
 /**
- * Refuses `order.payment_in_flight` when the reopened bill `billId`, as it now stands, would stop a
- * payment whose card may yet be charged from closing it first ({@link closeReopenedSourcesFirst}).
- * A card already charged refuses nothing here: only a change to the bill can let it complete.
+ * Refuses `order.payment_in_flight`, naming the bill the card waits on, when the reopened bill
+ * `billId`, as it now stands, would stop a payment whose card may yet be charged, and which would
+ * issue its own bill's invoice, from closing it first ({@link closeReopenedSourcesFirst}). A card
+ * already charged refuses nothing here: only a change to the bill can let it complete.
  */
 export async function refuseStoppingPendingPayment(
   tx: Transaction,
@@ -697,7 +702,11 @@ export async function refuseStoppingPendingPayment(
   billId: string,
 ): Promise<void> {
   const paying = await tx
-    .selectDistinct({ id: billPayments.workingOrderId })
+    .select({
+      id: billPayments.workingOrderId,
+      applied: billPayments.applied,
+      readerChoice: billPayments.readerChoice,
+    })
     .from(billPayments)
     .leftJoin(payments, eq(payments.billPaymentId, billPayments.id))
     .where(
@@ -706,15 +715,29 @@ export async function refuseStoppingPendingPayment(
         or(isNull(payments.id), inArray(payments.state, ["initiated", "attempting"])),
       ),
     );
-  for (const { id } of paying) {
+  for (const { id, ...payment } of paying) {
     if (id === billId || !(await closesBefore(tx, id, new Set([id]))).has(billId)) continue;
+    if (!(await issuesWhenTaken(tx, id, payment))) continue;
     try {
       await refuseSourcesNotClosing(tx, deps, cfg, id, { asked: false });
     } catch (error) {
       if (!isAppError(error) || diskFullIn(error)) throw error;
-      throw new AppError("order.payment_in_flight", { workingOrderId: billId });
+      throw new AppError("order.payment_in_flight", { workingOrderId: id });
     }
   }
+}
+
+/** Whether bill `id`'s pending `payment` leaves it paid in full once taken ({@link coversBill}). */
+async function issuesWhenTaken(
+  tx: Transaction,
+  id: string,
+  payment: Pick<typeof billPayments.$inferSelect, "applied" | "readerChoice">,
+): Promise<boolean> {
+  const { held, advances } = await readHeld(tx, [id]);
+  const { meal } = await readBillFigures(tx, id, advances);
+  // The funds count every pending payment as reserved but one staff chose to replace.
+  const uncounted = payment.readerChoice === "replace" ? centsToDecimal(payment.applied) : ZERO;
+  return coversBill({ invoiced: await hasInvoice(tx, id) }, fundsOf(id, meal, held), uncounted);
 }
 
 /** `found` with every reopened bill closing `billId`'s sources would close, their own included. */

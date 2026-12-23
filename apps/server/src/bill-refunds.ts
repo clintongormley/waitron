@@ -521,7 +521,7 @@ export async function refundPayment(
               ),
             };
           }
-          if (reopenedAdvance) await refuseStoppingPendingPayment(tx, deps, cfg, workingOrderId);
+          await refuseStoppingPendingPayment(tx, deps, cfg, workingOrderId);
           release = claimTenderRefund(deps.db, refund.id);
           return { kind: "send" as const, refundId: refund.id, provider: undefined };
         }
@@ -622,6 +622,7 @@ export async function refundPayment(
           };
         }
 
+        await refuseStoppingPendingPayment(tx, deps, cfg, workingOrderId);
         // Inside the transaction, so no loop pass runs between the insert and the claim.
         release = claimTenderRefund(deps.db, refund.id);
         return { kind: "send" as const, refundId: refund.id, provider: provider! };

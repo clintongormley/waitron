@@ -30,14 +30,13 @@ import {
   checkCoveringPayment,
   checkIssuable,
   checkTradingFor,
-  coversBill,
   diskFullBeforePayment,
   takeBillPaymentIn,
 } from "./bill-payments.js";
 import { namedAsHeld } from "./bill-discounts-crystallise.js";
 import { discountViewsOf } from "./bill-discounts-list.js";
 import { readHeldBillDiscounts } from "./bill-discounts-read.js";
-import { fundsOf } from "./bill-payment-rows.js";
+import { coversBill, fundsOf } from "./bill-payment-rows.js";
 import {
   beginReaderBillPayment,
   collectBegunReaderPayment,
@@ -498,8 +497,8 @@ async function reopenedInPlace(
 }
 
 /**
- * Whether paying for `sent`'s items on its printed bill reopened in place would be refused for
- * what closing it would refuse ({@link refuseSourcesNotClosing}): tried, then undone.
+ * Whether closing `sent`'s printed bill, reopened in place with the items moved off, would refuse
+ * over a discount or a goodwill refund: tried, then undone. Any other refusal is thrown.
  */
 async function breaksInPlace(
   tx: Transaction,
