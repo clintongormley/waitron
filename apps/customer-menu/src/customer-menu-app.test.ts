@@ -1147,6 +1147,7 @@ it("keeps the menu readable and shows when collection reopens in venue time", as
 });
 
 it("switches the basket to the menu for the chosen collection time", async () => {
+  await page.viewport(390, 844);
   atPath("/_order/collect");
   onTestFinished(() => {
     for (const id of ["lunch", "evening"])
@@ -1168,6 +1169,10 @@ it("switches the basket to the menu for the chosen collection time", async () =>
     times: [
       { at: "2026-12-23T11:50:00.000Z", menuVersionId: "lunch" },
       { at, menuVersionId: "evening" },
+      ...["15", "30", "45"].map((minute) => ({
+        at: `2026-12-23T12:${minute}:00.000Z`,
+        menuVersionId: "evening",
+      })),
     ],
   };
   const lunch = { ...menu, members: [dish], ordering: { edition: "lunch", maxQuantity: 4 } };
@@ -1205,6 +1210,25 @@ it("switches the basket to the menu for the chosen collection time", async () =>
   await expect.element(page.getByText("When will you collect?")).toBeVisible();
   await expect.element(page.getByText("Lunch menu", { exact: true })).toBeVisible();
   await expect.element(page.getByText("Evening menu", { exact: true })).toBeVisible();
+  const slots = [...root.querySelectorAll(".collection-times:last-of-type wt-choice-tile")];
+  expect(slots).toHaveLength(4);
+  expect(new Set(slots.map((slot) => slot.getBoundingClientRect().top)).size).toBe(1);
+  const range = document.createRange();
+  range.selectNodeContents(slots[0]!.shadowRoot!.querySelector("[part=label]")!);
+  expect(range.getClientRects()).toHaveLength(1);
+
+  const box = slots[0]!.getBoundingClientRect();
+  const ink = range.getBoundingClientRect();
+  expect(Math.abs(ink.left + ink.width / 2 - (box.left + box.width / 2))).toBeLessThan(1);
+  const now = root.querySelector("wt-step-sheet wt-choice-tile")!;
+  const heading = root.querySelector("wt-step-sheet h3")!;
+  expect(heading.getBoundingClientRect().top).toBeGreaterThan(now.getBoundingClientRect().bottom);
+  expect(getComputedStyle(heading).color).toBe(
+    getComputedStyle(root.querySelector(".menu-title")!).color,
+  );
+  expect(now.shadowRoot!.querySelector("[part=hint]")?.textContent?.trim()).toBe(
+    "ready about 20:45",
+  );
   await page.getByRole("button", { name: "21:00" }).click();
   await expect
     .poll(() => root.querySelector(".place")?.textContent)
@@ -1231,7 +1255,7 @@ it("switches the basket to the menu for the chosen collection time", async () =>
   });
 
   await expect.element(page.getByText("Request unsuccessful, please try again.")).toBeVisible();
-  live.times.pop();
+  live.times.splice(1);
   document.dispatchEvent(new Event("visibilitychange"));
   await expect
     .poll(() => root.querySelector(".place")?.textContent, { timeout: 1500 })

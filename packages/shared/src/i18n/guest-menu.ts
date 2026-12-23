@@ -31,7 +31,8 @@ dishes|{count} dishes|{count} platos|{count} plats|{count} pratos
 paidTotal|{price} paid|{price} pagados|{price} pagats|{price} pagados
 payTotal|Pay {price}|Pagar {price}|Paga {price}|Pagar {price}
 chooseTime|Choose a time|Elige una hora|Tria una hora|Escolle unha hora
-collectNow|Now · ready about {time}|Ahora · listo sobre las {time}|Ara · a punt cap a les {time}|Agora · listo sobre as {time}
+collectNow|Now|Ahora|Ara|Agora
+readyAbout|ready about {time}|listo sobre las {time}|a punt cap a les {time}|listo sobre as {time}
 collect|Collect|Recoger|Recollir|Recoller
 whenCollect|When will you collect?|¿Cuándo lo recoges?|Quan ho recolliràs?|Cando o recolles?
 collectionOpens|Opens {time}|Abre el {time}|Obre el {time}|Abre o {time}

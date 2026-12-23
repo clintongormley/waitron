@@ -194,6 +194,10 @@ export const customerMenuPageStyles = [
     .set-menu .set-price {
       white-space: nowrap;
     }
+    wt-step-sheet .section-title {
+      margin-block: var(--wt-space-4) var(--wt-space-2);
+      font-size: var(--wt-font-size-lg);
+    }
     .collection-times {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(5rem, 1fr));

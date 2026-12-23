@@ -33,7 +33,10 @@ export function orderPlace(page: CustomerMenuPage, words: ReturnType<typeof gues
     )?.names;
     const time = ready && formatClockTime(ready, collection.timeZone, words.language);
     const label =
-      time && (page.collectionAt === null ? words.text.collectNow!.replace("{time}", time) : time);
+      time &&
+      (page.collectionAt === null
+        ? words.text.collectNow + " · " + words.text.readyAbout!.replace("{time}", time)
+        : time);
     const warning =
       page.lostTime === "full" && page.collectionAt && time
         ? words.text.timeFull!.replace("{time}", time)
@@ -91,9 +94,11 @@ export function timeFoot(page: CustomerMenuPage, words: ReturnType<typeof guestM
 export function collectionSheet(page: CustomerMenuPage, words: ReturnType<typeof guestMenuWords>) {
   const collection = page.collection;
   if (!collection || !page.choosingTime || page.orderState === "closed") return nothing;
-  const tile = (at: string | null, label: string) =>
+  const tile = (at: string | null, label: string, hint = "") =>
     html`<wt-choice-tile
-      centered
+      check-position="hidden"
+      ?centered=${at !== null}
+      .hint=${hint}
       .label=${label}
       .selected=${!page.lostTime && page.collectionAt === at}
       @click=${() => {
@@ -110,11 +115,11 @@ export function collectionSheet(page: CustomerMenuPage, words: ReturnType<typeof
       page.choosingTime = false;
     }}
   >
-    ${collection.now ? tile(null, words.text.collectNow!.replace("{time}", formatClockTime(collection.now.readyAt, collection.timeZone, words.language))) : nothing}
+    ${collection.now ? tile(null, words.text.collectNow!, words.text.readyAbout!.replace("{time}", formatClockTime(collection.now.readyAt, collection.timeZone, words.language))) : nothing}
     ${collection.menus.map(({ menuVersionId, names }) => {
       const times = collection.times.filter((time) => time.menuVersionId === menuVersionId);
       return times.length
-        ? html`<h3>${menuName(page, names)}</h3>
+        ? html`<h3 class="section-title">${menuName(page, names)}</h3>
             <div class="collection-times">
               ${times.map(({ at }) => tile(at, formatClockTime(at, collection.timeZone, words.language)))}
             </div>`
