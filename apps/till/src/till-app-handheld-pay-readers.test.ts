@@ -688,12 +688,14 @@ describe("till-app: why the sheet's reader has gone (default 19)", () => {
   });
 
   it.each([
-    ["bill", {}],
-    ["presented", placed],
+    ["bill", {}, dropped],
+    ["bill without another reader", {}, withReader(roleOf("card_terminal", null, []))],
+    ["presented", placed, dropped],
+    ["presented without another reader", placed, withReader(roleOf("card_terminal", null, []))],
   ] as const)(
     "on the %s path, a reader taken off the list says it is no longer available",
-    async (_path, over) => {
-      const { el } = await lostPhone(dropped, over);
+    async (_path, over, equipment) => {
+      const { el } = await lostPhone(equipment, over);
 
       expect(devicesOpen(el)).toBe(true);
       expect(await reason(el)).toEqual({

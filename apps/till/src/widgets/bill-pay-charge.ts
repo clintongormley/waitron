@@ -257,7 +257,7 @@ export class BillPayCharge {
   rowWantsOpen(): boolean {
     if (!this.pay.handheld || this.pay.autoPicking) return false;
     if (this.opts.opening()) return offerReaderChoice(this.pay);
-    return payRowWantsOpen(this.pay.equipment, this.pay.fixedReader);
+    return !this.pay.quiet && payRowWantsOpen(this.pay.equipment, this.pay.fixedReader);
   }
 
   ownErrors(method = this.opts.method()): Map<Field, string> {

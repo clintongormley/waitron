@@ -741,7 +741,7 @@ it("keeps Check again on the Counter receipt after replacement cash", async () =
   expect(posted).toHaveLength(1);
 });
 
-it.each(["decline", "charged", "unread", "covered"] as const)(
+it.each(["decline", "charged", "unread", "covered", "logout"] as const)(
   "keeps the counted Counter receipt pending until the answer (%s)",
   async (answer) => {
     const { el, tender, button, charges } = await readerAttempt("pending");
@@ -800,6 +800,15 @@ it.each(["decline", "charged", "unread", "covered"] as const)(
       const paid = result();
       expect(text(paid ?? null)).toContain("€60.52 by card");
       expect(text(paid!)).toContain(t("bill_pay.counted_pending"));
+      if (answer === "logout") {
+        const counter = el.shadowRoot!.querySelector("till-counter-screen")!;
+        const store = counter.store;
+        emit(counter, "logout");
+        await expect.poll(() => lock(el)).not.toBeNull();
+        expect(store.id).toBe(id);
+        expect(store.lineCount).toBe(1);
+        return;
+      }
       if (charged) {
         setLocale("es");
         el.requestUpdate();

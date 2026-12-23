@@ -30,7 +30,8 @@ export function offerReaderChoice(
 ): boolean {
   return (
     payNeedsReader(host) &&
-    listedRole(host.equipment, "card_terminal", host.capabilities) !== undefined
+    (host.readerReason !== null ||
+      listedRole(host.equipment, "card_terminal", host.capabilities) !== undefined)
   );
 }
 

@@ -4155,6 +4155,7 @@ it.each([
     expect(location.pathname).toBe(payPath.replace(/\/pay$/, "/receipt"));
     if (leave === "idle" || leave === "logout") {
       const store = el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!.store;
+      const paidId = store.id;
       expect(store.lineCount).toBe(2);
       if (leave === "idle")
         (sessionActivity.configure.mock.calls.at(-1)![0] as { onIdle: () => void }).onIdle();
@@ -4164,6 +4165,7 @@ it.each([
       emit(lock(el), "logged-in", { personId: "p1", displayName: "Alex", permissions: [] });
       await flush(el);
       expect(lock(el)).toBeNull();
+      expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith(paidId, { ifOwed: true });
       expect(store.lineCount).toBe(0);
       expect(dialog(el)).toBeNull();
       expect(api.takeBillPayment).toHaveBeenCalledOnce();
