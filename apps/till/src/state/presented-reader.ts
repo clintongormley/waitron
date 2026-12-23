@@ -128,9 +128,12 @@ export function clearMissing(
   const mark = marks.get(id);
   if (mark?.windowCards?.[0]?.id !== submissionId) return;
   const left = keepWindowCards(mark, (card) => card.id !== submissionId);
-  if (left === undefined) marks.delete(id);
   // A printed bill reopened by Pay for items shares its mark with the bill it became.
-  else for (const [billId, each] of marks) if (each === mark) marks.set(billId, left);
+  for (const [billId, each] of marks) {
+    if (each !== mark) continue;
+    if (left) marks.set(billId, left);
+    else marks.delete(billId);
+  }
 }
 
 /** What Find a bill's window says of a marked bill. When both cards are unanswered, Pay's decides. */

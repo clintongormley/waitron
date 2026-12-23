@@ -1,10 +1,12 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { balanceOf, cardPaymentOf } from "../../test/bill-pay-app.js";
+import type { TillApi } from "../api/client.js";
 import type { BillPaymentView } from "../api/payments-api.js";
+import { TABLE_REQUEST_LIMIT_MS } from "./draft-request.js";
 import { clearMissing, markWindow, type CardOutcomeMark } from "./presented-reader.js";
 import {
   noteCheckedCard,
-  readMarkedBill,
+  readFoundCards,
   readWindowCards,
   settleFoundCards,
   settleWindowCards,
@@ -89,6 +91,13 @@ it("not_received drops the card from every bill holding the same mark, as after 
     expect(marks.get(billId)).toEqual(windowMark("sub-1"));
 });
 
+it("not_received drops a mark's only card from every bill holding that mark, and leaves another bill's", () => {
+  const mark = windowMark("sub-1");
+  const marks = marksOf(["wo-printed", mark], ["wo-2", windowMark("sub-2")], ["wo-reopened", mark]);
+  clearMissing(marks, "wo-reopened", "sub-1");
+  expect([...marks]).toEqual([["wo-2", windowMark("sub-2")]]);
+});
+
 it("not_received for a card that is not the last one sent drops nothing", () => {
   const marks = marksOf(["wo-1", windowMark("sub-1", "sub-2")]);
   clearMissing(marks, "wo-1", "sub-1");
@@ -116,15 +125,55 @@ describe("noteCheckedCard", () => {
   });
 });
 
-describe("readMarkedBill", () => {
+describe("readFoundCards", () => {
   it("answers nothing for a failed read, and asks nothing for an unmarked bill", async () => {
     const getBillBalance = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
     const marks = marksOf(["wo-1", windowMark("sub-1")]);
-    expect(await readMarkedBill(marks, { getBillBalance }, "wo-2")).toBeUndefined();
+    const nothing = { balance: undefined, payments: [] };
+    expect(await readFoundCards(marks, { getBillBalance }, "wo-2")).toEqual(nothing);
     expect(getBillBalance).not.toHaveBeenCalled();
-    expect(await readMarkedBill(marks, { getBillBalance }, "wo-1")).toBeUndefined();
+    expect(await readFoundCards(marks, { getBillBalance }, "wo-1")).toEqual(nothing);
     expect(getBillBalance).toHaveBeenCalledOnce();
   });
+
+  it("answers the bill's own balance with every bill's payments, and settles nothing itself", async () => {
+    const marks = marksOf([
+      "wo-1",
+      markWindow({ submissionId: "sub-pay" }, "sub-1", "reader", { workingOrderId: "wo-9" }),
+    ]);
+    const before = structuredClone([...marks]);
+    const listed = { "wo-1": card("sub-pay", "failed"), "wo-9": card("sub-1", "failed") };
+    const getBillBalance = vi.fn(async (id: string) =>
+      balanceOf({ workingOrderId: id, payments: [listed[id as keyof typeof listed]] }),
+    );
+    const { balance, payments } = await readFoundCards(marks, { getBillBalance }, "wo-1");
+    expect(balance?.workingOrderId).toBe("wo-1");
+    expect(payments).toEqual([listed["wo-1"], listed["wo-9"]]);
+    expect([...marks]).toEqual(before);
+  });
+});
+
+it.each([
+  ["readFoundCards", 3_000, readFoundCards],
+  [
+    "readWindowCards",
+    TABLE_REQUEST_LIMIT_MS,
+    (...[marks, api, billId]: Parameters<typeof readFoundCards>) =>
+      readWindowCards(marks as Map<string, CardOutcomeMark>, api, billId, []),
+  ],
+] as const)("%s gives up a read after %i ms, and the mark stays", async (_, limit, read) => {
+  vi.useFakeTimers();
+  onTestFinished(() => void vi.useRealTimers());
+  const marks = marksOf(["wo-1", windowMark("sub-1")]);
+  const getBillBalance = vi.fn<TillApi["getBillBalance"]>(() => new Promise(() => {}));
+  const ended = vi.fn();
+  void read(marks, { getBillBalance }, "wo-1").then(ended);
+  await vi.advanceTimersByTimeAsync(limit - 1);
+  expect(ended).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(ended).toHaveBeenCalledOnce();
+  expect(getBillBalance.mock.calls[0]![1]?.signal?.aborted).toBe(true);
+  expect(marks.get("wo-1")).toEqual(windowMark("sub-1"));
 });
 
 describe("readWindowCards", () => {

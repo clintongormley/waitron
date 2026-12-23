@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import {
   balanceOf,
+  bill120,
   billOf,
   cardPaymentOf,
   choosePayWay,
@@ -29,8 +30,10 @@ import {
 import { billOptions, leftUnpaid, listPage, owing } from "../test/find-bill-fixtures.js";
 import { liveReadFixture } from "../test/live-connection.js";
 import { openPhoneTable, pressPaySheet } from "../test/handheld-pay-app.js";
+import { appRefusal } from "../test/order-refusal.js";
 import { equipmentItem } from "../test/pay-equipment-fixtures.js";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
+import { codeMessage } from "./i18n/codes.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
 import type { BillBalance, BillPaymentRequest, BillPaymentView } from "./api/payments-api.js";
 import type { CapabilityFlag } from "./layout.js";
@@ -103,6 +106,15 @@ function readerApi(balance: BillBalance, over: Record<string, unknown> = {}) {
 }
 
 const deferredReason = (el: TillApp) => text(inDialog(el, "[data-pay-deferred-reason]"));
+
+/** Pay on the table's bill, on a wide till. */
+async function widePay(over: Record<string, unknown> = {}) {
+  const box = readerApi(balanceOf(), over);
+  const { el } = await mountWidget<TillApp>("till-app", { api: box.api });
+  await openTable(el);
+  await openDialog(el, "rest");
+  return { ...box, el };
+}
 
 /** Pay on the table's bill, on a phone. */
 async function phonePay(over: Record<string, unknown> = {}) {
@@ -195,7 +207,10 @@ it("a table's bill keeps Defer payment off while its card is still waiting", asy
 
 /** The box's new bill for chosen dishes, their card waiting there with Pay still open. `ends` settles
  * the card; the table's bill owes 90.00 without the dishes and 120.00 once they are back on it. */
-async function dishesWaiting(over: Record<string, unknown> = {}) {
+async function dishesWaiting(
+  over: Record<string, unknown> = {},
+  { pay = phonePay, outcome = "timeout" }: { pay?: typeof phonePay; outcome?: string } = {},
+) {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
   onTestFinished(() => void vi.useRealTimers());
   let id = "";
@@ -208,12 +223,15 @@ async function dishesWaiting(over: Record<string, unknown> = {}) {
       ...(state === "pending" ? { reserved: "30.00", outstanding: "0.00" } : {}),
       payments: [cardPaymentOf({ submissionId: id, applied: "30.00", state, receivedAt: null })],
     });
+  const back = () => id === "" || state === "failed" || state === "declined";
   const onTable = () =>
-    state === "failed" || state === "declined"
-      ? balanceOf()
-      : balanceOf({ total: "90.00", outstanding: "90.00" });
+    back() ? balanceOf() : balanceOf({ total: "90.00", outstanding: "90.00" });
   const getBillBalance = vi.fn(async (bill: string) => (bill === "wo-9" ? onDishes() : onTable()));
-  const { el, api } = await phonePay({
+  const { el, api } = await pay({
+    getTabLines: vi.fn(async () => ({
+      lines: back() ? bill120 : bill120.filter((line) => line !== tarta && line !== vino),
+      revision: 0,
+    })),
     previewItemPayment: vi.fn().mockResolvedValue({
       total: "30.00",
       applied: "30.00",
@@ -230,7 +248,7 @@ async function dishesWaiting(over: Record<string, unknown> = {}) {
       const balance = onDishes();
       return {
         billId: "wo-9",
-        payment: { outcome: "timeout", payment: balance.payments[0], balance },
+        payment: { outcome, payment: balance.payments[0], balance },
         sourceBalance: onTable(),
       };
     }),
@@ -306,6 +324,79 @@ it("Pay shows the dishes back on the table's bill when their card fails after th
 
   await expect.poll(() => deferredReason(el)).toBe("");
   await expect.poll(() => dialog(el)?.balance?.outstanding).toBe("120.00");
+  await expect
+    .poll(() => dialog(el)?.lines.map((line) => line.lineNo))
+    .toEqual(bill120.map((line) => line.lineNo));
+});
+
+it("a card for chosen dishes the box answered as still pending is settled from their own bill", async () => {
+  const { el, ends } = await dishesWaiting({}, { outcome: "pending" });
+  await closeBillPay(el);
+  ends("failed");
+
+  await openDialog(el, "rest");
+
+  await expect.poll(() => deferredReason(el)).toBe("");
+});
+
+/** Holds back every read of the dishes' own bill until the function answered is called. */
+function holdDishes({
+  getBillBalance,
+  onDishes,
+  onTable,
+}: Pick<Awaited<ReturnType<typeof dishesWaiting>>, "getBillBalance" | "onDishes" | "onTable">) {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  getBillBalance.mockImplementation(async (bill) => {
+    if (bill !== "wo-9") return onTable();
+    await held;
+    return onDishes();
+  });
+  return () => release();
+}
+
+it("Pay open on a wide till offers Defer payment as soon as a later read settles the card for chosen dishes", async () => {
+  const stream = liveReadFixture();
+  const box = await dishesWaiting({ readLiveEvents: stream.read }, { pay: widePay });
+  const { el, ends, dishesReads } = box;
+  stream.event("ready");
+  await flush(el);
+  await closeBillPay(el);
+  await openDialog(el, "rest");
+  await flush(el, 6);
+  const release = holdDishes(box);
+  const before = dishesReads();
+  ends("failed");
+  stream.event("change", '[{"type":"bill_payments"}]');
+  await expect.poll(dishesReads).toBeGreaterThan(before);
+  await flush(el, 6);
+  expect(deferredReason(el)).toBe(t("deferred_close.payment_unconfirmed"));
+
+  release();
+
+  await expect.poll(() => deferredReason(el)).toBe("");
+});
+
+it("the card for chosen dishes settling while Pay sends another payment reads nothing over it", async () => {
+  const takeBillPayment = vi.fn(() => new Promise<never>(() => {}));
+  const box = await dishesWaiting({ takeBillPayment }, { pay: widePay });
+  const { el, ends, getBillBalance } = box;
+  await closeBillPay(el);
+  const release = holdDishes(box);
+  ends("failed");
+  await openDialog(el, "rest");
+  await flush(el, 6);
+  await takeBillPaymentFromDialog(el);
+  await expect.poll(() => takeBillPayment.mock.calls.length).toBe(1);
+  await flush(el, 6);
+  getBillBalance.mockClear();
+
+  release();
+
+  await expect.poll(() => deferredReason(el)).toBe("");
+  await flush(el, 6);
+  expect(dialog(el)?.busy).toBe(true);
+  expect(getBillBalance).not.toHaveBeenCalled();
 });
 
 it.each([
@@ -427,9 +518,9 @@ const found = {
   },
 };
 
-async function openFound(el: TillApp) {
-  emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-bill-open", { row: found });
-  await expect.poll(() => windowOf(el)?.bill?.workingOrderId).toBe("wo-52");
+async function openFound(el: TillApp, row = found) {
+  emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-bill-open", { row });
+  await expect.poll(() => windowOf(el)?.bill?.workingOrderId).toBe(row.workingOrderId);
   await flush(el);
 }
 
@@ -575,3 +666,132 @@ it.each(["opened again", "read again on Back from Pay"])(
     expect(tile(el, "data-close-deferred")!.disabled).toBe(true);
   },
 );
+
+/** The table's bill in Find a bill's list, the card for dishes chosen from it waiting on their own
+ * bill. `owes` sets what the bill still owes. */
+async function dishesFound() {
+  let stillOwed = "90.00";
+  const row = () => ({
+    ...found,
+    workingOrderId: "wo-4",
+    total: stillOwed,
+    stillOwed,
+    edit: { ...found.edit, billId: "wo-4" },
+  });
+  const getFindBill = vi.fn(async () => row());
+  const box = await dishesWaiting({
+    getFindBill,
+    findBillOptions: vi.fn().mockResolvedValue(billOptions),
+    listBills: vi.fn(async () => listPage([row()])),
+  });
+  const { el } = box;
+  await closeBillPay(el);
+  emit(shell(el), "find-bill");
+  await flush(el);
+  return {
+    ...box,
+    getFindBill,
+    owes: (amount: string) => void (stillOwed = amount),
+    open: () => openFound(el, row()),
+  };
+}
+
+const HELD_BACK = ["data-close-deferred", "data-reopen-bill"];
+const heldBack = (el: TillApp) => HELD_BACK.map((name) => tile(el, name)!.disabled);
+
+/** Find a bill's two reads of a bill: `read` makes the one under test, once `change` has run. */
+const FOUND_READS = [
+  [
+    "opened",
+    async (box: Awaited<ReturnType<typeof dishesFound>>, change: () => void) => {
+      change();
+      box.getBillBalance.mockClear();
+      await box.open();
+    },
+  ],
+  [
+    "read again on Back from Pay",
+    async (box: Awaited<ReturnType<typeof dishesFound>>, change: () => void) => {
+      await box.open();
+      await openCollectionPay(box.el);
+      await flush(box.el, 6);
+      change();
+      box.getBillBalance.mockClear();
+      await closeBillPay(box.el);
+    },
+  ],
+] as const;
+
+it.each(FOUND_READS)(
+  "Find a bill, %s, drops the warning once the card for chosen dishes has failed on their own bill",
+  async (how, read) => {
+    const box = await dishesFound();
+    const { el, ends, owes, getBillBalance, getFindBill } = box;
+
+    await read(box, () => {
+      ends("failed");
+      owes("120.00");
+    });
+
+    // Back from Pay also says that the bill now owes more, with its dishes back on it.
+    const now = how === "opened" ? "" : codeMessage("bill.allocation_changed");
+    await expect.poll(() => said(el)).toBe(now);
+    expect(heldBack(el)).toEqual([false, false]);
+    expect(getBillBalance.mock.calls.map(([bill]) => bill).sort()).toEqual(["wo-4", "wo-9"]);
+    expect(getFindBill.mock.invocationCallOrder.at(-1)).toBeGreaterThan(
+      getBillBalance.mock.invocationCallOrder.at(-1)!,
+    );
+  },
+);
+
+it.each(FOUND_READS)(
+  "Find a bill, %s, drops the warning though the marked bill's own balance cannot be read",
+  async (_, read) => {
+    const box = await dishesFound();
+    const { el, ends, getBillBalance, onDishes } = box;
+
+    await read(box, () => {
+      ends("failed");
+      getBillBalance.mockImplementation(async (bill) => {
+        if (bill !== "wo-9") throw new TypeError("Failed to fetch");
+        return onDishes();
+      });
+    });
+
+    await expect.poll(() => said(el)).toBe("");
+    expect(heldBack(el)).toEqual([false, false]);
+  },
+);
+
+it.each(FOUND_READS)(
+  "Find a bill, %s, keeps the warning while the card for chosen dishes is still waiting",
+  async (_, read) => {
+    const box = await dishesFound();
+    const { el, dishesReads } = box;
+
+    await read(box, () => {});
+
+    await expect.poll(dishesReads).toBeGreaterThan(0);
+    await flush(el, 6);
+    expect(said(el)).toBe(t("find_bill.reader_unanswered"));
+    expect(heldBack(el)).toEqual([true, true]);
+  },
+);
+
+it("Find a bill closes a bill that owes nothing once the card for chosen dishes is received", async () => {
+  const box = await dishesFound();
+  const { el, ends, owes, getBillBalance, onDishes } = box;
+
+  await FOUND_READS[1][1](box, () => {
+    ends("received");
+    owes("0.00");
+    getBillBalance.mockImplementation(async (bill) =>
+      bill === "wo-9"
+        ? onDishes()
+        : balanceOf({ status: "settled", total: "0.00", outstanding: "0.00" }),
+    );
+  });
+
+  await expect.poll(() => windowOf(el)).toBeNull();
+  expect(appRefusal(el)?.textContent).toBe(t("tender.owed_changed_manual_card"));
+});

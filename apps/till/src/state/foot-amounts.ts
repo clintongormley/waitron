@@ -92,7 +92,7 @@ export function afterLeaving(
 }
 
 /** What the bill owes: everything ordered on it, sent or not, less what is already paid. Money a
- * waiting card holds is not taken off, as Pay's own amount does. */
+ * waiting card holds is not taken off here; Pay's own amount does take it off. */
 export function footPayAmount(
   shown: PartyBill | undefined,
   openTotal: Decimal,
