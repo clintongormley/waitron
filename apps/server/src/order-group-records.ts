@@ -26,7 +26,8 @@ export interface PartyCommandArgs {
 export interface PartyFireArgs extends PartyCommandArgs {
   allergy?: AllergyPatch;
 }
-export type MovedFirer = Firer | Extract<OrderOrigin, { source: "customer" }>;
+export type MovedFirer =
+  (Firer & { submittedByCustomer?: boolean }) | { personId: null; submittedByCustomer: true };
 export type Firer = { personId: string } | { deviceId: string };
 export async function startGroup(
   tx: Transaction,

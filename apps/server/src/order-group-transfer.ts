@@ -446,7 +446,9 @@ async function groupArrived(
     const first = lines.reduce((earliest, line) => (at(line) < at(earliest) ? line : earliest));
     fired = { at: at(first), by: firers.get(first.id) ?? { personId: operatorId } };
   }
-  const sender = fired && "source" in fired.by ? fired.by : operatorId;
+  const sender = fired?.by.submittedByCustomer
+    ? { source: "customer" as const, deviceId: null }
+    : operatorId;
   const groupId = await startGroup(tx, partyId, release, sender, requestKind, fired);
   const ids = lines.map((line) => line.id);
   await tx

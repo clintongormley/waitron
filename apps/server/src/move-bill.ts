@@ -896,10 +896,12 @@ export async function leaveParty(
   );
   const firers = new Map<string, MovedFirer>();
   for (const line of lines) {
-    if (line.firedBy !== null) firers.set(line.id, { personId: line.firedBy });
-    else if (line.firedByDeviceId !== null) firers.set(line.id, { deviceId: line.firedByDeviceId });
-    else if (line.groupState === "fired" && line.submittedByCustomer)
-      firers.set(line.id, { source: "customer", deviceId: null });
+    const submittedByCustomer = line.submittedByCustomer === true;
+    if (line.firedBy !== null) firers.set(line.id, { personId: line.firedBy, submittedByCustomer });
+    else if (line.firedByDeviceId !== null)
+      firers.set(line.id, { deviceId: line.firedByDeviceId, submittedByCustomer });
+    else if (line.groupState === "fired" && submittedByCustomer)
+      firers.set(line.id, { personId: null, submittedByCustomer });
   }
   return {
     firers,

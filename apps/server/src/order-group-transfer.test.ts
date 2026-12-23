@@ -274,7 +274,7 @@ describe("permanent group numbers on kitchen work", () => {
   });
 });
 describe("a line leaving its party", () => {
-  it("credits the waiter with moving the bill and the guest with sending the courses", async () => {
+  it.each([null, ALEX])("moves a guest order fired by %s", async (firedBy) => {
     const v = await setupVenue();
     const from = await seated(v);
     const into = await seated(v);
@@ -284,7 +284,7 @@ describe("a line leaving its party", () => {
     ]);
     await db
       .update(orderGroups)
-      .set({ submittedByCustomer: true, submittedBy: null, firedBy: null })
+      .set({ submittedByCustomer: true, submittedBy: null, firedBy: firedBy ? undefined : null })
       .where(eq(orderGroups.partyId, from.partyId));
     await inTx(async (tx) =>
       moveBill(
@@ -330,7 +330,7 @@ describe("a line leaving its party", () => {
       firedBy: null,
       firedByDeviceId: null,
     };
-    expect(fired).toMatchObject(guest);
+    expect(fired).toMatchObject({ ...guest, firedBy });
     expect(groups.find((g) => g.state === "held")).toMatchObject(guest);
   });
 
