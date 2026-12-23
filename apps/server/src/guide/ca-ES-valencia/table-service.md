@@ -179,8 +179,11 @@ l’inclou el dia de la devolució. Eixe cas encara no s’ha provat amb SumUp.
 
 ## Tria els documents després de cobrar {#settlement-document}
 
-Després de l’últim pagament del compte actual, **Cobrat** mostra el que acabes de cobrar i on ha anat el document.
-Toca l’enllaç d’entrega per a comprovar-lo, tornar-ho a provar, triar una altra impressora o enviar-lo per correu quan siga possible.
+Després de l’últim pagament del compte, **Cobrat** mostra quant acabes de cobrar.
+Si veus **Opcions del tiquet** o **Opcions de la factura**, toca eixa opció per a triar com entregar el document abans d’eixir de **Cobrat**.
+Si no canvies eixes opcions, Waitron demana la impressió quan ixes de **Cobrat**.
+Si l’estat de l’entrega és un enllaç, toca’l per a comprovar l’entrega, tornar-ho a provar,
+triar una altra impressora o enviar el document per correu quan siga possible.
 Per a obtindre una còpia d’un tiquet imprés, obri’l en **Busca un compte o tiquet** i tria **Torna a imprimir**.
 Si un altre compte encara s’ha de cobrar, prem **Cobra** amb el nom d’eixe compte, o torna a la taula.
 Tria **Fes una factura completa** abans de cobrar. Per a una factura completa després del cobrament, obri el tiquet des de
@@ -559,7 +562,8 @@ tauler durant set dies.
 
 ## Cancel·la un plat d’un compte guardat del Taulell {#counter-cancel-item}
 
-Utilitza × per a llevar un plat que no has enviat. En un plat enviat, × i **Cancel·la** obrin el full
+Toca el plat que encara no has enviat i tria **Trau**. Si veus una × al costat del plat, toca la ×.
+En un plat enviat, **Cancel·la** obri el full
 **Cancel·la**, amb el nom del plat en el títol. Oferix les mateixes respostes que en una taula,
 descrites en [Cancel·la un plat enviat en una taula](table-service.md#cancel-sent-dish). Les seues
 respostes no tenen **Arrere**: Esc o un toc fora del full el tanca i deixa el plat com estava.

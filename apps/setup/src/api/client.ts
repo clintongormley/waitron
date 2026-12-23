@@ -1,3 +1,4 @@
+import { currentLocale } from "../i18n/t.js";
 import type { StarterStaffLanguage } from "@waitron/shared";
 import type { RecoveryOperationBinding } from "@waitron/module/src/setup-contract.js";
 import type {
@@ -874,11 +875,16 @@ export class SetupApi {
     adminEmail: string,
     mode: "live" | "prepare" = "live",
   ): Promise<EmailTestResult> {
-    return this.#request<EmailTestResult>("/setup-api/email-test", "POST", {
-      mode,
-      email,
-      venue: { admin: { email: adminEmail } },
-    });
+    return this.#request<EmailTestResult>(
+      "/setup-api/email-test",
+      "POST",
+      {
+        mode,
+        email,
+        venue: { admin: { email: adminEmail } },
+      },
+      provisionHeaders(currentLocale()),
+    );
   }
 
   inspectCertificate(
@@ -1025,7 +1031,12 @@ export class SetupApi {
     owner: FirstSetupOwner,
     email: EmailSettingsDraft,
   ): Promise<EmailTestResult> {
-    return this.#request("/setup-api/email-test", "POST", { email }, firstSetupHeaders(owner));
+    return this.#request(
+      "/setup-api/email-test",
+      "POST",
+      { email },
+      { ...firstSetupHeaders(owner), ...provisionHeaders(currentLocale()) },
+    );
   }
 
   runFirstSetupFiscalTest(

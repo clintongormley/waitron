@@ -1,8 +1,17 @@
+import { SMTP_TEST, smtpTestMessage } from "./i18n/smtp-test.js";
 import { describe, expect, it } from "vitest";
 import { sendSmtpTestMessage } from "./smtp-test-message.js";
 import { smtpRig, smtpTestTls } from "./testing/smtp-settings-fixture.js";
 
 describe("SMTP setup test message", () => {
+  it("shares the Catalan subject but uses the Valencian body for Valencian staff", () => {
+    const catalan = smtpTestMessage("ca-ES");
+    const valencian = smtpTestMessage("ca-ES-valencia");
+    expect(valencian.subject).toBe(catalan.subject);
+    expect(valencian.text).toBe(SMTP_TEST["ca-ES-valencia"].text);
+    expect(valencian.text).not.toBe(catalan.text);
+  });
+
   it("sends one short message to the operator and reports acceptance", async () => {
     const rig = await smtpRig("accepted");
     try {

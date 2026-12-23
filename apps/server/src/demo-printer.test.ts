@@ -1,3 +1,4 @@
+import { DEMO_DATA_SETS, DEFAULT_DEMO_DATA_SET_ID } from "@waitron/country-packs/demo";
 import { readProfilesListingPrinter } from "@waitron/layouts";
 import { createJobRunner, type JobRunner } from "./job-runner.js";
 import { fakeTimerDelay } from "./testing/fake-timer-delay.js";
@@ -12,6 +13,7 @@ import {
   printAgents,
   printJobs,
   printers,
+  saveVenueFields,
   stationPrinterPairs,
   withTransaction,
 } from "@waitron/db";
@@ -84,6 +86,17 @@ function profileLists(profileId: string) {
 }
 
 describe("the Demo printer", () => {
+  it("names the printer and its agent in the staff language even with English receipts", async () => {
+    await venue();
+    await withTransaction(suite.db, (tx) => saveVenueFields(tx, { staffLanguage: "es" }, null));
+    const demo = await configureDemoPrinter(suite.db, true);
+    const name = DEMO_DATA_SETS[DEFAULT_DEMO_DATA_SET_ID].printerName.es;
+    expect(await withTransaction(suite.db, (tx) => listPrinters(tx))).toMatchObject([
+      { id: demo!.printerId, name },
+    ]);
+    expect(await suite.db.select().from(printAgents)).toMatchObject([{ id: demo!.agentId, name }]);
+  });
+
   it("delivers its receipt and drawer jobs without claiming an unrelated printer's job", async () => {
     const { deviceId, profileId } = await venue();
     const demo = await configureDemoPrinter(suite.db, true);

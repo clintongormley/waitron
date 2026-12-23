@@ -280,7 +280,7 @@ export class SetupReviewScreen extends LitElement {
             ${this.#row("review.tax_id", venue?.taxId, "summary-taxId")}
             ${this.#row("review.country", venue?.country === undefined ? "—" : countryNameFor(venue.country, currentLocale()), "summary-country")}
             ${
-              mode === "demo"
+              mode === "demo" || mode === "prepare"
                 ? nothing
                 : html`<dt>${t("review.cert")}</dt>
                     <dd class="certificate">

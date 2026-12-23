@@ -1,3 +1,4 @@
+import { currentLocale, setLocale } from "../i18n/t.js";
 import { describe, expect, it, vi } from "vitest";
 import { SetupApi, fileRefusal } from "./client.js";
 import type { ProvisionBody } from "./client.js";
@@ -923,7 +924,7 @@ describe("setup email test", () => {
     expect(fetchImpl).toHaveBeenCalledWith("https://box.test/setup-api/email-test", {
       method: "POST",
       credentials: "include",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", "accept-language": currentLocale() },
       body: JSON.stringify({
         mode: "live",
         email,
@@ -940,13 +941,32 @@ describe("setup email test", () => {
     expect(fetchImpl).toHaveBeenCalledWith("https://box.test/setup-api/email-test", {
       method: "POST",
       credentials: "include",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", "accept-language": currentLocale() },
       body: JSON.stringify({
         mode: "prepare",
         email,
         venue: { admin: { email: "prepare-admin@example.com" } },
       }),
     });
+  });
+  it("sends the selected setup language on both email tests", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({ accepted: true }));
+    const api = new SetupApi("", fetchImpl);
+    const previous = currentLocale();
+    try {
+      setLocale("es");
+      await api.runEmailTest(email, "admin@example.com");
+      await api.runFirstSetupEmailTest(
+        { attemptId: "a", revision: 1, ownerGeneration: 1, capability: "c" },
+        email,
+      );
+      expect(fetchImpl.mock.calls.map(([, init]) => init.headers["accept-language"])).toEqual([
+        "es",
+        "es",
+      ]);
+    } finally {
+      setLocale(previous);
+    }
   });
   it("preserves a named invalid field for the email screen", async () => {
     const api = new SetupApi(

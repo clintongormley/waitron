@@ -16,7 +16,8 @@ import {
   holds,
   type Permission,
 } from "@waitron/identity";
-import { AppError, hasCode, isAppError } from "@waitron/shared";
+import { resolveSessionLocale } from "./session-locale.js";
+import { AppError, hasCode, isAppError, type SupportedLocale } from "@waitron/shared";
 import {
   codeOf,
   createErrorBoundary,
@@ -39,6 +40,7 @@ import "./errors.js";
 interface EmailSettingsApiDeps {
   db: Database;
   ring: KeyRing;
+  venueLocale: SupportedLocale;
   sendTest?: typeof sendSmtpTestMessage;
   refreshCloudMail?: () => Promise<unknown>;
   paidCloudEmail?: () => Promise<boolean>;
@@ -241,9 +243,10 @@ export function mountEmailSettingsApi(app: Hono, deps: EmailSettingsApiDeps, log
   );
   app.post("/management-api/email/settings/test", (c) =>
     run(c, log, async () => {
-      const { recipient, senderName } = await withTransaction(deps.db, async (tx) => {
+      const { recipient, senderName, locale } = await withTransaction(deps.db, async (tx) => {
+        const sessionId = requireManagementSession(c);
         const session = await authorizeManager(tx, {
-          managementSessionId: requireManagementSession(c),
+          managementSessionId: sessionId,
           permission: "system.manage",
         });
         if (!editable) throw new AppError("email.settings_not_allowed", {});
@@ -253,7 +256,16 @@ export function mountEmailSettingsApi(app: Hono, deps: EmailSettingsApiDeps, log
           .where(eq(persons.id, session.authorizedBy));
         if (person?.email === null || person?.email === undefined)
           throw new AppError("email.test_recipient_missing", {});
-        return { recipient: person.email, senderName: (await readVenue(tx)).name };
+        return {
+          recipient: person.email,
+          senderName: (await readVenue(tx)).name,
+          locale: await resolveSessionLocale(
+            tx,
+            sessionId,
+            c.req.header("Accept-Language"),
+            deps.venueLocale,
+          ),
+        };
       });
       const value = parseEmailSettings(await readJsonBody<Record<string, unknown>>(c));
       let from;
@@ -270,7 +282,9 @@ export function mountEmailSettingsApi(app: Hono, deps: EmailSettingsApiDeps, log
         }
         throw error;
       }
-      return c.json(await (deps.sendTest ?? sendSmtpTestMessage)({ ...value, from }, recipient));
+      return c.json(
+        await (deps.sendTest ?? sendSmtpTestMessage)({ ...value, from }, recipient, { locale }),
+      );
     }),
   );
 }

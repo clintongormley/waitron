@@ -109,6 +109,12 @@ describe("partOfAlert", () => {
     expect(partOfAlert({ area: "box", code: "start.selling_unconfirmed" })).toBeNull();
   });
 
+  it("keeps a scheduled backup failure off a running continuous copy", () => {
+    const warning = alert("backup.archive_settings_unusable", "backup");
+    expect(partOfAlert(warning, "streaming")).toBeNull();
+    expect(partOfAlert(warning, "off")).toBe("bucket");
+  });
+
   it("leaves every other alert off the rows", () => {
     expect(partOfAlert({ area: "kitchen", code: "station.printer_down" })).toBeNull();
     expect(partOfAlert({ area: "backup", code: "backup.destination_failed" })).toBeNull();
@@ -376,6 +382,22 @@ describe("boxStatusRows", () => {
       true,
     );
   });
+
+  it.each(["backup.disabled", "backup.archive_settings_unusable"])(
+    "explains %s on the unconfigured copy row instead of counting it below",
+    (code) => {
+      const health = quietHealth({ stream: { state: "off" } });
+      const warning = alert(code, "backup");
+      expect(row(boxStatusRows(health, []).rows, "bucket").state).toBe("ok");
+      const { rows, other } = boxStatusRows(health, [warning]);
+      expect(row(rows, "bucket")).toMatchObject({
+        state: "attention",
+        line: alertMessage(code, {}, "en"),
+        alerts: [warning],
+      });
+      expect(other).toBe(0);
+    },
+  );
 
   it("words the parts a box does not have", () => {
     const { rows } = boxStatusRows(

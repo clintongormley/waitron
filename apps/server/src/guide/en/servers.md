@@ -35,8 +35,8 @@ You also need a device signed in to the main box with an account that can open *
 Servers**.
 
 Connect the new box to the venue's network and switch it on; it needs no internet connection.
-Because `waitron.local` reaches the main box, open the address that the new box's screen lists
-after **Use this box's own address**. You do not need to install the new box's certificate: accept
+Because `waitron.local` reaches the main box, use the new box's own IP address.
+Open the link on its screen, such as `http://192.168.1.20/setup/trust`. You do not need to install the new box's certificate: accept
 your browser's warning once, choose **Join or recover** on the first screen, then **Add a mirror node**.
 If you choose **Continue to setup** there instead, "Set up this box" says when it finds another
 Waitron box running a restaurant on the network and offers **Join it as a spare** first, which opens

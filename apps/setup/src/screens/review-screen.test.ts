@@ -567,6 +567,15 @@ describe("setup-review-screen", () => {
     expect(rendered).not.toContain(SAMPLE_PFX);
   });
 
+  it("omits the certificate and its Edit button in Prepare", async () => {
+    const draft = fullDraft();
+    draft.mode = "prepare";
+    delete draft.aeatCert;
+    const { el } = await mountWidget<SetupReviewScreen>("setup-review-screen", { draft });
+    expect(q(el, "[data-test=summary-cert]")).toBeNull();
+    expect(q(el, "[data-test=edit-cert]")).toBeNull();
+  });
+
   it("shows the certificate as not attached when no aeatCert is present", async () => {
     const draft = fullDraft();
     delete draft.aeatCert;

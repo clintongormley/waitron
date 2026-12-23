@@ -1,3 +1,5 @@
+import { DEMO_DATA_SETS, DEFAULT_DEMO_DATA_SET_ID } from "@waitron/country-packs/demo";
+import { readStarterStaffLanguage } from "@waitron/venue-service";
 import type { JobDefinition } from "./job-runner.js";
 import type { Logger } from "./logger.js";
 import { codeOf } from "@waitron/server-kit";
@@ -50,11 +52,14 @@ export async function configureDemoPrinter(
       }
       return null;
     }
+    const language = await readStarterStaffLanguage(tx);
+    const names = DEMO_DATA_SETS[DEFAULT_DEMO_DATA_SET_ID].printerName;
+    const name = language === "eu" ? names.en : names[language];
     const printerId =
       existing?.id ??
       (
         await createPrinter(tx, {
-          name: "Demo printer",
+          name,
           transport: "usb",
           localKey: DEMO_PRINTER_KEY,
           hasCashDrawer: true,
@@ -76,7 +81,7 @@ export async function configureDemoPrinter(
         await tx
           .insert(printAgents)
           .values({
-            name: "Demo printer",
+            name,
             tokenHash: DEMO_AGENT_TOKEN_HASH,
             active: false,
           })

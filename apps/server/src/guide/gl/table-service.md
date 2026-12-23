@@ -199,9 +199,12 @@ día da devolución. Aínda non se probou este caso con SumUp.
 
 ## Escoller os documentos despois de cobrar {#settlement-document}
 
-Tras o último pagamento da conta actual, en **Pagado** ves canto acabas de cobrar e onde se enviou
-o documento. Toca a ligazón da entrega para comprobala, tentalo de novo, escoller outra impresora
-ou envialo por correo electrónico se tes esa opción. Para obter unha copia dun tícket impreso,
+Tras o último pagamento da conta, en **Pagado** ves canto acabas de cobrar.
+Se ves **Opcións do tícket** ou **Opcións da factura**, toca esa opción para escoller como entregar o documento antes de saír de **Pagado**.
+Se non cambias esas opcións, Waitron solicita a impresión ao saír de **Pagado**.
+Se o estado da entrega é unha ligazón, tócaa para comprobar a entrega, tentalo de novo,
+escoller outra impresora ou enviar o documento por correo electrónico se tes esa opción.
+Para obter unha copia dun tícket impreso,
 ábreo en **Busca unha conta ou tícket** e escolle **Imprime de novo**. Se queda outra conta por
 cobrar, preme **Cobra** co nome desa conta ou volve á mesa.
 
@@ -630,8 +633,9 @@ Unha vez facturada a conta, podes abrir a devolución en **Busca unha conta ou t
 
 ## Cancelar un prato nunha conta gardada de Mostrador {#counter-cancel-item}
 
-Usa × para quitar un prato que aínda non enviaches. Se xa o enviaches, tanto × como **Cancela**
-abren a ficha **Cancela** co nome do prato na cabeceira. Tes as mesmas opcións ca nunha mesa,
+Toca o prato que aínda non enviaches e escolle **Retira**. Se ves un × ao lado do prato, toca o × no seu lugar.
+Se xa o enviaches, **Cancela**
+abre a ficha **Cancela** co nome do prato na cabeceira. Tes as mesmas opcións ca nunha mesa,
 como se explica en [Cancelar un prato enviado nunha mesa](table-service.md#cancel-sent-dish).
 Aquí as opcións non teñen botón **Atrás**. Con Escape ou cun toque fóra da ficha péchala e deixas
 o prato como estaba. Ao cancelar, a cesta actualízase cos datos da conta gardada.

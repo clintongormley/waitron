@@ -138,10 +138,18 @@ export function identityChangeBlocked(alerts: readonly AlertView[]): AlertView |
   return alerts.find((alert) => alert.code === IDENTITY_CHANGE_BLOCKED);
 }
 
-export function partOfAlert(alert: Pick<AlertView, "area" | "code">): PartId | null {
+export function partOfAlert(
+  alert: Pick<AlertView, "area" | "code">,
+  streamState?: BoxHealth["stream"]["state"],
+): PartId | null {
   if (alert.area === "printing") return "printers";
   if (alert.area === "card_reader") return "readers";
-  if (alert.code.startsWith("backup.stream_")) return "bucket";
+  if (
+    alert.code.startsWith("backup.stream_") ||
+    (streamState === "off" &&
+      (alert.code === "backup.disabled" || alert.code === "backup.archive_settings_unusable"))
+  )
+    return "bucket";
   if (
     alert.code === "fiscal.clock_drift" ||
     alert.code === IDENTITY_CHANGE_BLOCKED ||
@@ -181,7 +189,7 @@ export function boxStatusRows(
   for (const alert of alerts) {
     // The Clock row already shows as stopped while the box waits.
     if (alert.code === "clock.unconfirmed") continue;
-    const part = partOfAlert(alert);
+    const part = partOfAlert(alert, health.stream.state);
     const id =
       part === "bucket" && health.spare != null && health.stream.toSpare === true ? "spare" : part;
     const list = id === null ? undefined : alertsOn.get(id);

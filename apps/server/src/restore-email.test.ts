@@ -375,6 +375,7 @@ describe.each(paths)("invoice email after %s", (path) => {
         mountEmailSettingsApi(
           app,
           {
+            venueLocale: "es-ES",
             db: opened.venue,
             ring: restoredRing,
             config: { onboardingIntent: "live", devMode: false },

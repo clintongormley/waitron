@@ -3280,6 +3280,7 @@ async function bootServer(
   mountEmailSettingsApi(
     app,
     {
+      venueLocale,
       db,
       ring,
       config,

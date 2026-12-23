@@ -1,3 +1,4 @@
+import { resolveLoginLocale } from "./login-locale.js";
 import { outgoingOf, restartAfterResponse } from "./restart-after-response.js";
 import { DISK_HOST_STATUS } from "./disk-master-key.js";
 import { validateSmtpTestFrom } from "./email-sender-name.js";
@@ -277,7 +278,10 @@ export function mountSetupFirstFiscalApi(
             assertSetupMailLogin(settings);
             const send = deps.sendEmailTest ?? sendSmtpTestMessage;
             return c.json(
-              await send(settings, state.frozen.request.admin.email, { requireLogin: true }),
+              await send(settings, state.frozen.request.admin.email, {
+                requireLogin: true,
+                locale: resolveLoginLocale(c.req.header("Accept-Language"), "en-GB"),
+              }),
             );
           }
           if (path.endsWith("fiscal-test")) {

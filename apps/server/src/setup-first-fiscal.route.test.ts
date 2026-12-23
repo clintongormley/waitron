@@ -885,7 +885,9 @@ it.each([
 
 it("keeps email testing inside the claimed owner and uses its frozen administrator recipient", async () => {
   const sent: string[] = [];
-  const f = await fixture(async (_settings, recipient) => {
+  let locale: string | undefined;
+  const f = await fixture(async (_settings, recipient, options) => {
+    locale = options?.locale;
     sent.push(recipient);
     return { accepted: true };
   });
@@ -897,11 +899,16 @@ it("keeps email testing inside the claimed owner and uses its frozen administrat
     user: "owner",
     password: "mail-password",
   };
-  const response = await f.post("/setup-api/email-test", { email }, f.headers());
+  const response = await f.post(
+    "/setup-api/email-test",
+    { email },
+    { ...f.headers(), "Accept-Language": "gl-ES" },
+  );
   expect({ status: response.status, body: await response.json() }).toEqual({
     status: 200,
     body: { accepted: true },
   });
+  expect(locale).toBe("gl-ES");
   expect(sent).toEqual([request.admin.email]);
   for (const headers of [{}, { ...f.headers(), "X-Waitron-Setup-Revision": "999" }]) {
     const refused = await f.post("/setup-api/email-test", { email }, headers);

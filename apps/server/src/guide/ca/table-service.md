@@ -179,8 +179,11 @@ el mostra el dia del reemborsament. Aquest procediment encara s’ha de provar a
 
 ## Tria els documents després de cobrar {#settlement-document}
 
-Després de l’últim pagament del compte actual, **Cobrat** mostra què acabes de cobrar i on s’ha enviat el document.
-Toca l’enllaç de lliurament per comprovar-lo, tornar-ho a provar, triar una altra impressora o enviar-lo per correu quan l’opció estigui disponible.
+Després de l’últim pagament del compte, **Cobrat** mostra quant acabes de cobrar.
+Si veus **Opcions del tiquet** o **Opcions de la factura**, toca aquesta opció per triar com lliurar el document abans de sortir de **Cobrat**.
+Si no canvies aquestes opcions, Waitron demana la impressió quan surts de **Cobrat**.
+Si l’estat del lliurament és un enllaç, toca’l per comprovar el lliurament, tornar-ho a provar,
+triar una altra impressora o enviar el document per correu quan l’opció estigui disponible.
 Per obtenir una còpia d’un tiquet imprès, obre’l a **Cerca un compte o tiquet** i tria **Torna a imprimir**.
 Si queda un altre compte pendent, prem **Cobra** amb el nom del compte o torna a la taula.
 Tria **Fes una factura completa** abans de cobrar. Per obtenir una factura completa després del cobrament, obre el tiquet des de
@@ -547,7 +550,8 @@ Tria **Imprimeix** per a la primera còpia. La pots reimprimir des de la **Cua d
 
 ## Cancel·la un plat en un compte desat del Taulell {#counter-cancel-item}
 
-Fes servir × per treure un plat que encara no has enviat. En un plat enviat, × i **Cancel·la** obren la finestra **Cancel·la**,
+Toca el plat que encara no has enviat i tria **Treu**. Si veus una × al costat del plat, toca la ×.
+En un plat enviat, **Cancel·la** obre la finestra **Cancel·la**,
 amb el nom del plat a la capçalera. Ofereix les mateixes opcions que en una taula, descrites a
 [Cancel·la un plat enviat en una taula](table-service.md#cancel-sent-dish). A les opcions no hi ha cap botó **Enrere**.
 Prem Esc o toca fora de la finestra per tancar-la i deixar el plat com estava. Després d’una cancel·lació, la cistella s’actualitza
