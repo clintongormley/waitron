@@ -463,4 +463,15 @@ it("shows both payment figures without copied bills, keeping Invoice pinned", as
     expect.stringContaining("Office box · Cash €20.00 · Tip €2.00"),
     expect.stringContaining("Bar box · Card · Refund €5.00 · Refund failed"),
   ]);
+
+  expect.soft(el.shadowRoot!.querySelector("h3")?.textContent).toBe("Payment differences");
+  const told = vi.fn();
+  el.onConnectionFailure = told;
+  vi.mocked(el.api.listCopiedBills).mockRejectedValueOnce({ code: "connection.timed_out" });
+  await userEvent.click(el.shadowRoot!.querySelector("wt-button")!);
+  await vi.waitFor(() => expect(told).toHaveBeenLastCalledWith(true));
+  await el.updateComplete;
+  expect(el.hasRows).toBe(true);
+  expect(el.shadowRoot!.querySelectorAll("wt-data-table")).toHaveLength(1);
+  expect(table(el).getAttribute("aria-label")).toBe("Payment differences");
 });

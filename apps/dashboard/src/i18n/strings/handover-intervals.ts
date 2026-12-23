@@ -25,8 +25,6 @@ export const catalanHandoverIntervals = {
   "copied_bills.diff.none": "Sense pagament",
   "copied_bills.diff.tip": "Propina",
   "copied_bills.diff.refund": "Devolució",
-  "copied_bills.diff.completed": "Devolució completada",
-  "copied_bills.diff.failed": "Devolució fallida",
   "copied_bills.diff.voucher": "Val",
   "copied_bills.diff.other": "Altres",
   "copied_bills.diff.deferred": "Ajornat",

@@ -28,11 +28,12 @@ export class CopiedBillsList extends LitElement {
     css`
       @media (max-width: 48rem) {
         wt-data-table::part(figure) {
-          inline-size: 200px;
+          inline-size: 11rem;
         }
       }
-      h2.differences {
-        margin-top: var(--wt-space-6);
+      h3 {
+        font-size: var(--wt-font-size-md);
+        margin: var(--wt-space-5) 0 var(--wt-space-4);
       }
       :host {
         display: block;
@@ -75,14 +76,21 @@ export class CopiedBillsList extends LitElement {
   @state() private downloading = false;
   @state() private downloadError: string | null = null;
 
+  @property({ type: Boolean }) listsAboveLoading = false;
   #focusPending = false;
   focusDifferences() {
     this.#focusPending = true;
     if (!this.loading) void this.#load();
   }
-  #focusHeading() {
+  protected override updated() {
+    if (!this.#focusPending || this.loading || this.listsAboveLoading) return;
     this.#focusPending = false;
-    this.renderRoot.querySelector<HTMLElement>(".differences")?.focus();
+    const heading = this.renderRoot.querySelector<HTMLElement>(".differences");
+    if (!heading) return;
+    requestAnimationFrame(() => {
+      heading.focus();
+      heading.scrollIntoView({ block: "start" });
+    });
   }
   override connectedCallback(): void {
     super.connectedCallback();
@@ -101,8 +109,6 @@ export class CopiedBillsList extends LitElement {
       this.#setError({ error });
     } finally {
       this.loading = false;
-      await this.updateComplete;
-      if (this.#focusPending) this.#focusHeading();
     }
   }
   #setError(error: { error: unknown } | null): void {
@@ -244,7 +250,7 @@ export class CopiedBillsList extends LitElement {
           money(centsToDecimal(amount)),
       ];
       if (tip) parts.push(t("copied_bills.diff.tip") + " " + money(centsToDecimal(tip)));
-      if (outcome) parts.push(t(`copied_bills.diff.${outcome}`));
+      if (outcome) parts.push(t(`orders.detail.refund_state_${outcome}`));
       return html`<span part="value figure">${parts.join(" · ")}</span
         ><span part="mark">${this.#time(at)}</span>`;
     });
@@ -269,7 +275,7 @@ export class CopiedBillsList extends LitElement {
         cell: (row) => this.#side(row.destinationName, row.newBox),
       },
     ];
-    return html`<h2 tabindex="-1" class="differences">${t("copied_bills.diff.title")}</h2>
+    return html`<h3 tabindex="-1" class="differences">${t("copied_bills.diff.title")}</h3>
       <wt-data-table
         aria-label=${t("copied_bills.diff.title")}
         .rows=${this.differences}
@@ -300,7 +306,7 @@ export class CopiedBillsList extends LitElement {
         }
       </div>
       ${
-        shownByPage && !this.hasRows && !this.loading
+        shownByPage && this.rows.length === 0 && !this.loading
           ? nothing
           : html`<wt-data-table
               aria-label=${t("copied_bills.title")}
@@ -318,7 +324,7 @@ export class CopiedBillsList extends LitElement {
               .rows=${this.rows}
               .columns=${this.#columns()}
               .rowKey=${(row: CopiedBillRow) => row.billId}
-              .loading=${this.loading && !this.hasRows}
+              .loading=${this.loading && this.rows.length === 0}
               .loadingMessage=${t("copied_bills.loading")}
               .emptyMessage=${t("copied_bills.empty")}
               .readError=${

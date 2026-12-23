@@ -9,7 +9,7 @@ export const CORE_ALERTS = {
     { prefix: "invoice_correction.", area: "fiscal", permission: "fiscal.view" },
     {
       prefix: "handover.payment_difference",
-      area: "box",
+      area: "bills",
       permission: "report.view",
       screen: "handover-intervals",
     },

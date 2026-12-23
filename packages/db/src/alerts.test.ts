@@ -9,7 +9,7 @@ it("claims chain., clock. and invoice_correction. incidents for fiscal.view, and
       { prefix: "invoice_correction.", area: "fiscal", permission: "fiscal.view" },
       {
         prefix: "handover.payment_difference",
-        area: "box",
+        area: "bills",
         permission: "report.view",
         screen: "handover-intervals",
       },
