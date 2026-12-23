@@ -14,13 +14,7 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-text-preview.js";
 import { QueryController, type DashboardPermissionContinuation } from "@waitron/dashboard-kit";
-import {
-  subscribeLocalDay,
-  centsToDecimal,
-  formatMoney,
-  formatPercent,
-  formatRecentMinute,
-} from "@waitron/shared";
+import { subscribeLocalDay, formatRecentMinute } from "@waitron/shared";
 import type { DashboardApi } from "../api/client.js";
 import type {
   CloudOwnerRecoveryRequest,
@@ -36,6 +30,7 @@ import { linkedCodeMessage } from "../passkey-errors.js";
 import { lastIncludedDay } from "./cloud-billing-day.js";
 import { cloudEndingMenus, cloudEndingMenusStyles } from "./cloud-ending-menus.js";
 import { cloudEnded } from "./cloud-ended.js";
+import { priceDisplay } from "./cloud-price-display.js";
 import { cloudRefusalAction } from "./cloud-refusal-action.js";
 import { cloudRequestAction, cloudVenueRefused } from "./cloud-venue-refused.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
@@ -45,14 +40,6 @@ import {
   dashboardReadNoticeStyles,
 } from "../widgets/dashboard-read-notice.js";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
-
-function priceDisplay(prices: CloudBilling["prices"] | undefined) {
-  const locale = currentLocale();
-  const money = (cents: number) => formatMoney(String(centsToDecimal(cents)), locale);
-  const vat =
-    prices?.status === "published" ? formatPercent(prices.vatRateBasisPoints / 100, locale) : "";
-  return { money, vat };
-}
 
 /** Billing is read only where the server answers it: a live connection, on the primary. */
 const readsBilling = (s: CloudConnectionStatus | undefined) =>
