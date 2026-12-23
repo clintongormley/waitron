@@ -1,15 +1,70 @@
 import type { BillPaymentsLoopDeps } from "./bill-payments-loop.js";
+import { markIncidentHandled, recordIncidentOnce } from "@waitron/core";
 import { centsToDecimal } from "@waitron/shared";
 import { and, eq, exists, isNull, lte, ne, notExists } from "drizzle-orm";
-import { type Database, type Transaction, withTransaction, workingOrders } from "@waitron/db";
+import {
+  type Database,
+  type Transaction,
+  withTransaction,
+  billPayments,
+  workingOrders,
+} from "@waitron/db";
 import {
   payments,
+  CheckoutAmountMismatch,
+  recordCaptureMismatch,
   type CheckoutRequest,
   type CheckoutResult,
   type PolledPaymentProvider,
   recordAttemptResolution,
 } from "@waitron/payments";
 import { ONLINE_PAYMENT_PROVIDER } from "@waitron/composition";
+
+type CheckoutDeps = Pick<BillPaymentsLoopDeps, "db" | "clock" | "log">;
+
+export async function checkoutFailure(
+  deps: CheckoutDeps,
+  row: typeof payments.$inferSelect,
+  error: unknown,
+) {
+  if (!(error instanceof CheckoutAmountMismatch)) {
+    deps.log?.("warn", "payment.checkout_failed", {
+      paymentRef: row.paymentRef,
+      error: error instanceof Error ? error.name : "unknown",
+    });
+    return null;
+  }
+  // A different amount is a real charge. Keep the bill pending for reconciliation.
+  await withTransaction(deps.db, async (tx) => {
+    const now = deps.clock.now().instant;
+    const [saved] = await tx
+      .update(payments)
+      .set({
+        checkoutId: error.checkoutId,
+        externalRef: error.externalRef,
+        updatedAt: now.toISOString(),
+      })
+      .where(
+        and(eq(payments.id, row.id), eq(payments.state, "initiated"), isNull(payments.externalRef)),
+      )
+      .returning({ id: payments.id });
+    if (saved)
+      await recordCaptureMismatch(
+        tx,
+        { raise: recordIncidentOnce, handle: markIncidentHandled },
+        {
+          provider: row.provider,
+          paymentRef: row.paymentRef,
+          workingOrderId: row.workingOrderId,
+          externalRef: error.externalRef,
+          requestedAmount: centsToDecimal(row.amount),
+          reportedAmount: error.amount,
+        },
+        now,
+      );
+  });
+  return null;
+}
 
 export async function saveCheckoutResult(
   db: Database,
@@ -35,7 +90,7 @@ export async function saveCheckoutResult(
           settledAt: now.toISOString(),
         }),
       })
-      .where(and(key, eq(payments.state, "initiated")))
+      .where(and(key, eq(payments.state, "initiated"), isNull(payments.externalRef)))
       .returning({ id: payments.billPaymentId }),
   );
   return changed;
@@ -88,12 +143,13 @@ export async function recoverCheckout(
 }
 
 export async function checkCheckout(
-  deps: Pick<BillPaymentsLoopDeps, "db" | "clock" | "clockUnconfirmed">,
+  deps: CheckoutDeps & Pick<BillPaymentsLoopDeps, "clockUnconfirmed">,
   row: typeof payments.$inferSelect,
   provider: PolledPaymentProvider,
   now: Date,
   stopped: () => boolean,
 ): Promise<CheckoutRelease | undefined> {
+  if (row.externalRef !== null) return;
   const { db } = deps;
   const due =
     row.cancelRequestedAt !== null || (await onlinePaymentDue(db, row.workingOrderId, now));
@@ -104,7 +160,7 @@ export async function checkCheckout(
     { paymentRef: row.paymentRef, amount: centsToDecimal(row.amount), currency: "EUR" },
     row.checkoutId,
     () => stopped() || !!deps.clockUnconfirmed?.(),
-  ).catch(() => null);
+  ).catch((error: unknown) => (stopped() ? null : checkoutFailure(deps, row, error)));
   if (!checkout || stopped()) return;
   const changed = await saveCheckoutResult(db, row.paymentRef, checkout, deps.clock.now().instant);
   if (!changed || checkout.state === "paid") return;
@@ -114,9 +170,23 @@ export async function checkCheckout(
     due &&
     !stopped() &&
     !deps.clockUnconfirmed?.() &&
-    (await provider.cancel(checkout.checkoutId).catch(() => null)) === "cancelled"
+    (await provider
+      .cancel(checkout.checkoutId)
+      .catch((error: unknown) => (stopped() ? null : checkoutFailure(deps, row, error)))) ===
+      "cancelled"
   )
     return { ...key, cancelled: true };
+}
+
+function noReceivedPayment(tx: Transaction) {
+  return notExists(
+    tx
+      .select({ id: billPayments.id })
+      .from(billPayments)
+      .where(
+        and(eq(billPayments.workingOrderId, workingOrders.id), eq(billPayments.state, "received")),
+      ),
+  );
 }
 
 export async function releaseCheckout(tx: Transaction, release: CheckoutRelease, now: Date) {
@@ -126,6 +196,7 @@ export async function releaseCheckout(tx: Transaction, release: CheckoutRelease,
     .where(
       and(
         eq(payments.id, release.id),
+        isNull(payments.externalRef),
         eq(payments.checkoutId, release.checkoutId),
         eq(payments.state, "initiated"),
       ),
@@ -143,7 +214,13 @@ export async function releaseCheckout(tx: Transaction, release: CheckoutRelease,
     await tx
       .update(workingOrders)
       .set({ status: "abandoned" })
-      .where(and(eq(workingOrders.id, failed.workingOrderId), eq(workingOrders.status, "open")));
+      .where(
+        and(
+          eq(workingOrders.id, failed.workingOrderId),
+          noReceivedPayment(tx),
+          eq(workingOrders.status, "open"),
+        ),
+      );
 }
 
 // Early expiry releases the payment immediately. The order can still be retried
@@ -158,6 +235,7 @@ export async function abandonExpiredOrders(tx: Transaction, now: Date) {
       and(
         eq(workingOrders.status, "open"),
         eq(workingOrders.source, "customer"),
+        noReceivedPayment(tx),
         exists(
           tx
             .select({ id: payments.id })

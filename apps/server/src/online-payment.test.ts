@@ -2,14 +2,15 @@ import { randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { eq, sql } from "drizzle-orm";
+import { and, isNull, eq, sql } from "drizzle-orm";
 import { expect, it, vi } from "vitest";
-import { billPayments, openVenueDatabase, workingOrders } from "@waitron/db";
+import { incidents, billPayments, openVenueDatabase, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { payments, type PolledPaymentProvider } from "@waitron/payments";
+import { CheckoutAmountMismatch, payments, type PolledPaymentProvider } from "@waitron/payments";
 import { decimal } from "@waitron/shared";
 import {
+  send,
   cashPayment,
   tabWith,
   fiscalRecordCount,
@@ -27,6 +28,8 @@ import { gateSeatOnStartClock } from "./start-clock-gate.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { createDiskFullState } from "./disk-full-state.js";
 import { settlePendingBillPayments } from "./bill-payments-loop.js";
+import { seedCashWithTip } from "./testing/bill-payment-fixture.js";
+import { abandonExpiredOrders } from "./online-payment-result.js";
 import "./errors.js";
 
 let venue: BillVenue;
@@ -671,3 +674,92 @@ it.each(["paid", "cancelled"])(
     }
   },
 );
+
+it.each(["start", "return"])(
+  "holds a wrong charge on %s and alerts once with both amounts",
+  async (action) => {
+    const { reserve, checkout, deps, workingOrderId } = await customerOrder();
+    const checkoutId = randomUUID(),
+      externalRef = randomUUID();
+    const wrong = async () => {
+      throw new CheckoutAmountMismatch(checkoutId, externalRef, decimal("20.00"), "EUR");
+    };
+    const provider = { provider: "sumup", initiate: wrong, lookup: wrong, cancel: vi.fn() };
+    if (action === "start") expect(await checkout(provider)()).toEqual({ state: "waiting" });
+    const { paymentRef } = await reserve();
+    const refresh = () =>
+      refreshOnlinePayment(
+        { ...deps, cfg: venue.cfg },
+        provider,
+        workingOrderId,
+        paymentRef,
+        "return",
+      );
+    if (action === "return") expect(await refresh()).toBe("waiting");
+    const rows = () => venue.db.select().from(payments).where(eq(payments.paymentRef, paymentRef));
+    expect(await rows()).toMatchObject([{ checkoutId, externalRef, state: "initiated" }]);
+    await refresh();
+    expect(
+      await venue.db
+        .select()
+        .from(incidents)
+        .where(
+          and(eq(incidents.code, "payment.capture_mismatch"), isNull(incidents.acknowledgedAt)),
+        ),
+    ).toMatchObject([
+      {
+        params: {
+          payments: expect.arrayContaining([
+            expect.objectContaining({
+              paymentRef,
+              externalRef,
+              requestedAmount: "27.00",
+              reportedAmount: "20.00",
+            }),
+          ]),
+        },
+      },
+    ]);
+    expect(fiscalRecordCount(venue, workingOrderId)).toBe(0);
+  },
+);
+
+it("keeps an unpaid guest order out of staff search, payment and placing", async () => {
+  const { workingOrderId: id } = await customerOrder();
+  const get = (url: string) => send(venue.app, venue.cookie, "GET", url);
+  const list = await get("/api/bills?counter=true");
+  expect(list.status).toBe(200);
+  expect.soft(list.json.rows).not.toContainEqual(expect.objectContaining({ workingOrderId: id }));
+  expect.soft((await get("/api/bills/" + id)).json.code).toBe("working_order.not_found");
+  expect
+    .soft(
+      (await send(venue.app, venue.cookie, "POST", "/api/working-orders/" + id + "/place")).json
+        .code,
+    )
+    .toBe("working_order.not_open");
+  expect
+    .soft((await cashPayment(venue, venue.cookie, id, "25.00")).json.code)
+    .toBe("working_order.not_open");
+  expect(fiscalRecordCount(venue, id)).toBe(0);
+});
+
+it("neither Back nor later expiry abandons received cash", async () => {
+  const { workingOrderId: id, reserve, deps } = await customerOrder();
+  const { paymentRef } = await reserve();
+  await seedCashWithTip(venue.db, id, venue.operatorId);
+  const provider = {
+    provider: "sumup",
+    initiate: vi.fn(),
+    lookup: async () => ({ state: "expired" as const, checkoutId: randomUUID() }),
+    cancel: vi.fn(),
+  };
+  expect(
+    await refreshOnlinePayment({ ...deps, cfg: venue.cfg }, provider, id, paymentRef, "back"),
+  ).toBe("cancelled");
+  const order = () => venue.db.select().from(workingOrders).where(eq(workingOrders.id, id));
+  expect(await order()).toMatchObject([{ status: "open" }]);
+  await inTx(venue, (tx) =>
+    abandonExpiredOrders(tx, new Date(venue.clock.now().instant.getTime() + 600001)),
+  );
+  expect(await order()).toMatchObject([{ status: "open" }]);
+});

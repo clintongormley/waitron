@@ -1481,3 +1481,11 @@ it("leaves customer payment resolution to the box even after a partial refund", 
   );
   expect(await stateOf(paymentId)).toBe("pending");
 });
+
+it("keeps a guest still paying out of the manager's list", async () => {
+  const { paymentId } = await customerOrder("initiated");
+  const manager = await managementPayments(venue, venue.clock.now().instant.toISOString());
+  const waiting = await manager("/management-api/payments/bill-payments", undefined, "GET");
+  expect(waiting.json).toEqual(expect.any(Array));
+  expect(waiting.json).not.toContainEqual(expect.objectContaining({ billPaymentId: paymentId }));
+});

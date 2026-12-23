@@ -1,4 +1,5 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { staffOpenOrder } from "./working-order-edit-state.js";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { nowIso, orderDraftLines, orderDrafts, workingOrders, type Transaction } from "@waitron/db";
 import { persons } from "@waitron/identity";
 import { AppError, isUuid } from "@waitron/shared";
@@ -211,9 +212,13 @@ export async function requireOrderBillEditor(
   authority: OrderEditAuthority,
 ): Promise<void> {
   const [order] = await tx
-    .select({ partyId: workingOrders.partyId })
+    .select({
+      partyId: workingOrders.partyId,
+      blocked: sql<number>`${workingOrders.status} = ${"open"} and not (${staffOpenOrder(tx)})`,
+    })
     .from(workingOrders)
     .where(eq(workingOrders.id, billId));
+  if (order?.blocked) throw new AppError("working_order.not_open", { workingOrderId: billId });
   if (order?.partyId == null) return;
   const expected = parseBillEditExpected(authority.expectedEdit);
   if (typeof authority.operatorId !== "string") throw invalid("operatorId");

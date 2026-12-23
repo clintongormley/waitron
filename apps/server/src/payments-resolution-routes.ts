@@ -35,7 +35,7 @@ import {
   isAppError,
   decimalToCents,
 } from "@waitron/shared";
-import { or, and, inArray, isNull, ne, eq, sql } from "drizzle-orm";
+import { or, and, inArray, isNotNull, isNull, ne, eq, sql } from "drizzle-orm";
 import type { Hono } from "hono";
 import { ZERO, previewAllocation, MONEY } from "./bill-allocation.js";
 import { settleFromProviderRow, CHARGED } from "./bill-payments-loop.js";
@@ -474,6 +474,12 @@ export function mountPaymentsResolutionRoutes(
           .where(
             and(
               or(eq(billPayments.state, "pending"), partialRefundEligible()),
+              or(
+                ne(billPayments.source, "customer"),
+                isNull(payments.state),
+                ne(payments.state, "initiated"),
+                isNotNull(payments.externalRef),
+              ),
               await collectionScope(tx),
             ),
           )

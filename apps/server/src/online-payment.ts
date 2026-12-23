@@ -1,6 +1,7 @@
 import { clockUnconfirmedRefusal } from "./bill-payment-failures.js";
 import {
   checkCheckout,
+  checkoutFailure,
   recoverCheckout,
   requestCheckoutCancellation,
   releaseCheckout,
@@ -169,7 +170,8 @@ export async function startOnlinePayment(
     if (saved!.state === "captured")
       return { state: await captureStatus(deps.db, saved!.billPaymentId!) };
     if (saved!.state === "failed") return { state: "cancelled" } as const;
-    if (saved!.state !== "initiated" || saved!.cancelRequestedAt) return waiting;
+    if (saved!.state !== "initiated" || saved!.externalRef !== null || saved!.cancelRequestedAt)
+      return waiting;
     const input = { paymentRef, amount: addDecimal(request.applied, request.tip), currency: "EUR" };
     const result = await (
       created
@@ -181,7 +183,7 @@ export async function startOnlinePayment(
             () => deps.admission.snapshot().state !== "ready",
             redirectUrl,
           )
-    ).catch(() => null);
+    ).catch((error: unknown) => checkoutFailure(deps, saved!, error));
     if (!result) return waiting;
 
     const now = deps.clock.now().instant;
