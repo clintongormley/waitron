@@ -999,7 +999,7 @@ it("reports only the area's live menu and availability without taking the write 
       zone.departmentId,
       Array.from({ length: 7 }, (_, weekday) => ({
         weekday,
-        slots: [{ periodId: id, startsAt: "11:00", endsAt: "15:00" }],
+        slots: weekday === 4 ? [] : [{ periodId: id, startsAt: "11:00", endsAt: "15:00" }],
       })),
       at,
       1,
@@ -1037,6 +1037,10 @@ it("reports only the area's live menu and availability without taking the write 
     soldOut: { products: [productId], optionLabels: [] },
   });
   at.setUTCHours(17);
-  expect(await (await live()).json()).toMatchObject({ ordering: { state: "closed" } });
+  expect(await (await live()).json()).toMatchObject({
+    ordering: { state: "closed", opensAt: "2026-12-25T10:00:00.000Z" },
+    menus: body.menus,
+    menuVersionId: body.menuVersionId,
+  });
   expect(lock).not.toHaveBeenCalled();
 });

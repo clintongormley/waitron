@@ -150,9 +150,12 @@ interface OrderingArea {
 function readAvailability(db: Database, venueLocale: string, area: OrderingArea) {
   return db.withReadTransaction(async (tx) => {
     const at = area.now();
-    const menuId = await VENUE_SERVICE.resolveZoneMainMenu(tx, area.zoneId, at);
-    const edition = menuId ? (await readLiveDocuments(tx, [menuId])).get(menuId) : undefined;
+    const running = await VENUE_SERVICE.resolveZoneMainMenu(tx, area.zoneId, at);
     const { departmentId } = await VENUE_SERVICE.resolveZoneContext(tx, area.zoneId);
+    const next =
+      running === null ? await VENUE_SERVICE.resolveNextDepartmentMenu(tx, departmentId, at) : null;
+    const menuId = running ?? next?.menuId;
+    const edition = menuId ? (await readLiveDocuments(tx, [menuId])).get(menuId) : undefined;
     const receipt = await VENUE_SERVICE.readDepartmentReceipt(
       tx,
       { receiptLanguages: [] },
@@ -169,7 +172,10 @@ function readAvailability(db: Database, venueLocale: string, area: OrderingArea)
       venue: { name: doc.name, address: doc.addressLine1, phone: receipt.phone ?? null },
       languages,
       defaultLanguage,
-      ordering: edition ? { state: "open" } : { state: "closed", opensAt: null },
+      ordering:
+        running && edition
+          ? { state: "open" }
+          : { state: "closed", opensAt: edition ? (next?.opensAt ?? null) : null },
       menus: edition
         ? [{ menuVersionId: edition.versionId, names: edition.document.menuNames }]
         : [],

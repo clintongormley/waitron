@@ -1749,6 +1749,19 @@ describe("the offers a zone lists at an instant", () => {
     });
   });
 
+  it("finds the next main menu between services in venue time", async () => {
+    const v = await timed();
+    await scoped(async (tx) => {
+      const { departmentId } = await VENUE_SERVICE.resolveZoneContext(tx, v.diningRoom);
+      expect(
+        await VENUE_SERVICE.resolveNextDepartmentMenu(tx, departmentId, madrid(MONDAY, "17:00")),
+      ).toEqual({
+        menuId: v.menus.Dinner,
+        opensAt: "2026-10-12T16:00:00.000Z",
+      });
+    });
+  });
+
   it("keeps the customer menu when staff can open only their own menu", async () => {
     const v = await timed({ unpublished: ["Lunch"] });
     const at = madrid(MONDAY, "13:00");

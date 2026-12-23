@@ -31,12 +31,14 @@ import {
   rangeInForce,
   rangeSpan,
   rangeSpanInDay,
+  serviceMinuteInstant,
   serviceMomentAt,
   type AtPosition,
   type ServiceMoment,
   type ServiceRange,
 } from "./service-day.js";
-import { CALENDAR_COLOURS } from "./hours-types.js";
+import { addDays } from "./hours-rules.js";
+import { CALENDAR_COLOURS, HOURS_RANGE_MAX_DAYS } from "./hours-types.js";
 import {
   invalidLastOrders,
   invalidTimetable,
@@ -384,6 +386,42 @@ export async function resolveZoneMainMenu(
   at: Date,
 ): Promise<string | null> {
   return (await zoneService(tx, zoneId, at)).customerMenuId;
+}
+
+export async function resolveNextDepartmentMenu(tx: Transaction, departmentId: string, at: Date) {
+  const clock = await readVenueClock(tx);
+  const moment = serviceMomentAt(at, clock);
+  if (!moment) return null;
+  const { periods } = await departmentDay(tx, departmentId, null, clock);
+  if (!periods.length) return null;
+
+  // Avoid resolving a year of dates when the weekly timetable has an opening.
+  for (const [offset, count] of [
+    [0, 8],
+    [8, HOURS_RANGE_MAX_DAYS - 8],
+  ] as const) {
+    const dates = Array.from({ length: count }, (_, i) => addDays(moment.businessDay, offset + i));
+    const days = await resolveDepartmentDays(tx, departmentId, dates, clock);
+    for (const { businessDay, ranges } of days.values()) {
+      if (!ranges.length) continue;
+      const context = serviceDayContext(clock, businessDay);
+      for (const range of ranges) {
+        const { start, end } = rangeSpanInDay(range, context);
+        if (start >= end || (businessDay === moment.businessDay && start <= moment.minute))
+          continue;
+        const opens = serviceMinuteInstant(
+          clock.timeZone,
+          businessDay,
+          context.dayCutover,
+          start,
+          at,
+        );
+        const menuId = periods.find((period) => period.id === range.periodId)!.menuId;
+        return { menuId, opensAt: opens.toISOString() };
+      }
+    }
+  }
+  return null;
 }
 
 export async function resolveDefaultMenu(
