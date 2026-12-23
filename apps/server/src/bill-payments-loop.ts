@@ -6,7 +6,12 @@ import { billPayments, sales, withTransaction, workingOrders } from "@waitron/db
 import type { Transaction } from "@waitron/db";
 import { recordIncidentOnce } from "@waitron/core";
 import { codeOf } from "@waitron/server-kit";
-import { checkCheckout, releaseCheckout, type CheckoutRelease } from "./online-payment-result.js";
+import {
+  abandonExpiredOrders,
+  checkCheckout,
+  releaseCheckout,
+  type CheckoutRelease,
+} from "./online-payment-result.js";
 import { ONLINE_PAYMENT_PROVIDER } from "@waitron/composition";
 import { payments, type PolledPaymentProvider, findPaymentByBillPayment } from "@waitron/payments";
 import { AppError, jobOrigin } from "@waitron/shared";
@@ -127,13 +132,17 @@ export async function settlePendingBillPayments(
   stopSignal?: AbortSignal,
 ): Promise<BillPaymentsPass> {
   deps.admission.require();
-  const pending = await withTransaction(deps.db, (tx) =>
-    tx
+  const pending = await withTransaction(deps.db, async (tx) => {
+    if (deps.onlineProvider && !stopSignal?.aborted && !deps.clockUnconfirmed?.()) {
+      await requireEconomicWrite(tx, deps.cfg, deps.admission);
+      await abandonExpiredOrders(tx, deps.clock.now().instant);
+    }
+    return tx
       .select({ id: billPayments.id, source: billPayments.source })
       .from(billPayments)
       .where(eq(billPayments.state, "pending"))
-      .orderBy(billPayments.createdAt, sql`${billPayments}.rowid`),
-  );
+      .orderBy(billPayments.createdAt, sql`${billPayments}.rowid`);
+  });
   const pass: BillPaymentsPass = {
     received: 0,
     failed: 0,

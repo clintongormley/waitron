@@ -1,6 +1,6 @@
 import type { BillPaymentsLoopDeps } from "./bill-payments-loop.js";
 import { centsToDecimal } from "@waitron/shared";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, exists, isNull, lte, ne, notExists } from "drizzle-orm";
 import { type Database, type Transaction, withTransaction, workingOrders } from "@waitron/db";
 import {
   payments,
@@ -40,6 +40,8 @@ export async function saveCheckoutResult(
   return changed;
 }
 
+const HOLD_MS = 600_000;
+
 export async function onlinePaymentDue(
   db: Database | Transaction,
   workingOrderId: string,
@@ -51,7 +53,7 @@ export async function onlinePaymentDue(
     .where(and(eq(payments.workingOrderId, workingOrderId), eq(payments.source, "customer")))
     .orderBy(payments.createdAt)
     .limit(1);
-  return first !== undefined && now.getTime() >= Date.parse(first.at) + 600_000;
+  return first !== undefined && now.getTime() >= Date.parse(first.at) + HOLD_MS;
 }
 
 async function requestCheckoutCancellation(db: Database, id: string, now: Date) {
@@ -77,9 +79,10 @@ export async function checkCheckout(
   provider: PolledPaymentProvider,
   now: Date,
   stopped: () => boolean,
+  back = false,
 ): Promise<CheckoutRelease | undefined> {
   const { db } = deps;
-  const due = await onlinePaymentDue(db, row.workingOrderId, now);
+  const due = back || (await onlinePaymentDue(db, row.workingOrderId, now));
   if (due && !row.cancelRequestedAt) await requestCheckoutCancellation(db, row.id, now);
   if (stopped()) return;
   const checkout = await provider
@@ -129,4 +132,34 @@ export async function releaseCheckout(tx: Transaction, release: CheckoutRelease,
       .update(workingOrders)
       .set({ status: "abandoned" })
       .where(and(eq(workingOrders.id, failed.workingOrderId), eq(workingOrders.status, "open")));
+}
+
+// Early expiry releases the payment immediately. The order can still be retried
+// until the original deadline, even when no pending payment remains to poll.
+export async function abandonExpiredOrders(tx: Transaction, now: Date) {
+  const sameOrder = eq(payments.workingOrderId, workingOrders.id);
+  const cutoff = new Date(now.getTime() - HOLD_MS).toISOString();
+  await tx
+    .update(workingOrders)
+    .set({ status: "abandoned" })
+    .where(
+      and(
+        eq(workingOrders.status, "open"),
+        eq(workingOrders.source, "customer"),
+        exists(
+          tx
+            .select({ id: payments.id })
+            .from(payments)
+            .where(
+              and(sameOrder, eq(payments.source, "customer"), lte(payments.createdAt, cutoff)),
+            ),
+        ),
+        notExists(
+          tx
+            .select({ id: payments.id })
+            .from(payments)
+            .where(and(sameOrder, ne(payments.state, "failed"))),
+        ),
+      ),
+    );
 }

@@ -1,6 +1,11 @@
-import { onlinePaymentDue, saveCheckoutResult } from "./online-payment-result.js";
+import {
+  checkCheckout,
+  releaseCheckout,
+  onlinePaymentDue,
+  saveCheckoutResult,
+} from "./online-payment-result.js";
 import { randomUUID } from "node:crypto";
-import { settleFromProviderRow } from "./bill-payments-loop.js";
+import { type BillPaymentsLoopDeps, settleFromProviderRow } from "./bill-payments-loop.js";
 import { and, eq } from "drizzle-orm";
 import { billPayments, workingOrders } from "@waitron/db";
 import { ONLINE_PAYMENT_PROVIDER } from "@waitron/composition";
@@ -177,13 +182,68 @@ export async function startOnlinePayment(
     return waiting;
   }
 
+  return answerWithin(checkout(), deadline - performance.now(), waiting);
+}
+
+async function answerWithin<T, W>(work: Promise<T>, ms: number, waiting: W) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const limit = new Promise<typeof waiting>((resolve) => {
-    timer = setTimeout(() => resolve(waiting), Math.max(0, deadline - performance.now()));
+    timer = setTimeout(() => resolve(waiting), Math.max(0, ms));
   });
   try {
-    return await Promise.race([checkout(), limit]);
+    return await Promise.race([work, limit]);
   } finally {
     clearTimeout(timer);
+  }
+}
+
+export function refreshOnlinePayment(
+  deps: BillPaymentsLoopDeps,
+  provider: PolledPaymentProvider,
+  workingOrderId: string,
+  paymentRef: string,
+  action: "back" | "return",
+) {
+  const work = refresh();
+  return action === "back" ? answerWithin(work, 3000, "waiting" as const) : work;
+
+  async function refresh() {
+    deps.admission.require();
+    const key = and(
+      eq(payments.provider, ONLINE_PAYMENT_PROVIDER),
+      eq(payments.source, "customer"),
+      eq(payments.workingOrderId, workingOrderId),
+      eq(payments.paymentRef, paymentRef),
+    );
+    const [row] = await deps.db.select().from(payments).where(key);
+    if (!row?.billPaymentId) throw new AppError("working_order.not_found", { workingOrderId });
+    if (row.state === "failed") return "cancelled";
+    if (row.state === "captured") return "paid";
+    if (row.state !== "initiated" || deps.clockUnconfirmed?.()) return "waiting";
+    const now = deps.clock.now().instant;
+    const release = await checkCheckout(
+      deps,
+      row,
+      provider,
+      now,
+      () => deps.admission.snapshot().state !== "ready",
+      action === "back",
+    );
+    if (deps.clockUnconfirmed?.()) return "waiting";
+    return withIssuanceTransaction(
+      deps.db,
+      async (tx) => {
+        const at = deps.clock.now().instant;
+        if (release) await releaseCheckout(tx, release, at);
+        await settleFromProviderRow(tx, deps, row.billPaymentId!, at);
+        const [saved] = await tx.select({ state: payments.state }).from(payments).where(key);
+        return saved!.state === "captured"
+          ? "paid"
+          : saved!.state === "failed"
+            ? "cancelled"
+            : "waiting";
+      },
+      deps.log,
+    );
   }
 }
