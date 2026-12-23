@@ -1,3 +1,4 @@
+import { refuseReopenedBills } from "./reopened-party-guard.js";
 import { and, asc, eq, notExists, sql } from "drizzle-orm";
 import { findAdjustmentReason } from "@waitron/adjustments";
 import {
@@ -691,6 +692,10 @@ export async function fileCorrectionIn(
   expectedSplit?: readonly SplitLine[],
 ): Promise<SaleId> {
   const correction = await openCorrection(tx, correctionId);
+  if (!("advanceCorrectionId" in authz)) {
+    const advance = await billOfAdvance(tx, correction.originalSaleId);
+    if (advance) await refuseReopenedBills(tx, [advance.workingOrderId]);
+  }
   const { completed, legs } = await readSettledMoney(tx, correction);
   if (completed === 0) throw new AppError("invoice_correction.nothing_back", { correctionId });
   const saleId = correction.originalSaleId as SaleId;

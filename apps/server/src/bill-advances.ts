@@ -1,3 +1,4 @@
+import { correctionOpenRefusal } from "./invoice-correction-legs.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
 import { paymentStaffId } from "./request-config.js";
 import "./errors.js";
@@ -403,9 +404,39 @@ export async function refuseBelowAdvances(
   const credits = (await readBillAdvances(tx, [billId])).credits.get(billId);
   if (credits === undefined) return;
   const credited = sumDecimals(credits.map((credit) => credit.gross));
-  const excess = subtractDecimal(credited, await left());
+  const remaining = await left();
+  const excess = subtractDecimal(credited, remaining);
   if (compareDecimal(excess, ZERO) <= 0) return;
-  if (edit === "adjustment" && (await isReopenedIn(tx, null, billId))) return;
+  if (edit === "adjustment" && (await isReopenedIn(tx, null, billId))) {
+    // A waiting correction fixes its payout. The bill must still cover the rest of that advance.
+    const waiting = await tx
+      .select({
+        id: invoiceCorrections.id,
+        saleId: invoiceCorrections.originalSaleId,
+        gross: invoiceCorrections.gross,
+      })
+      .from(invoiceCorrections)
+      .where(
+        and(
+          eq(invoiceCorrections.state, "open"),
+          inArray(
+            invoiceCorrections.originalSaleId,
+            credits.map((c) => c.saleId),
+          ),
+        ),
+      );
+    let available = remaining;
+    for (const request of waiting) {
+      const credit = credits.find((c) => c.saleId === request.saleId)!;
+      available = subtractDecimal(
+        available,
+        subtractDecimal(credit.gross, centsToDecimal(request.gross)),
+      );
+      if (compareDecimal(available, ZERO) < 0)
+        throw correctionOpenRefusal(request.saleId, request.id);
+    }
+    return;
+  }
   throw new AppError("bill.below_advances", {
     workingOrderId: billId,
     advances: money(credited),

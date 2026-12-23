@@ -440,7 +440,10 @@ async function readClosed(tx: Transaction, invoiceId: SaleId, ownId: SaleId) {
         dishLineIds: dishLines.get(line.id) ?? [],
         goodwill: 0,
       };
-      if (line.saleId === invoiceId) {
+      if (
+        line.saleId === invoiceId ||
+        (line.advanceRole === "deduction" && line.correctsLineId === null)
+      ) {
         receipt.set(line.id, charged);
         continue;
       }

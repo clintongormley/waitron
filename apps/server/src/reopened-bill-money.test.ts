@@ -444,6 +444,74 @@ describe("the money on a reopened bill", () => {
       status: 409,
       json: { code: "bill.overpaid_changed", params: { overpaid: "5.00" } },
     });
+    ok(await refund(billId, cashId, "5.00", { overpaid: true }));
+    expect(await statusOf(venue(), billId)).toBe("settled");
+    expect.soft(await balanceOf(billId)).toMatchObject({ overpaid: "0.00" });
+    expect(
+      await refundAsManager({ ...venue(), cookie: venue().cookie2 }, billId, cashId, "4.00", {
+        overpaid: true,
+      }),
+    ).toMatchObject({
+      status: 409,
+      json: { code: "bill.overpaid_changed", params: { overpaid: "0.00" } },
+    });
+  });
+
+  it("closes unchanged on the next reopening after a €4 advance reversal", async () => {
+    const billId = await seated("Salad bowl", ["Small plate", "3"]);
+    const saleId = await advance(billId, "20.00");
+    const cashId = await pay(billId, "cash", "15.00");
+    ok(await reopenInPlace(venue(), billId));
+    ok(await discountDish(billId, "Salad bowl", "9.00"));
+    const paymentId = (await balanceOf(billId)).payments.find((p) => p.saleId === saleId)!.id;
+    ok(await refund(billId, paymentId, "4.00", { overpaid: true }));
+    ok(await refund(billId, cashId, "5.00", { overpaid: true }));
+    const filed = fiscalRecordCount(venue());
+    ok(await reopenInPlace(venue(), billId));
+    ok(
+      await send(
+        venue().app,
+        venue().cookie,
+        "POST",
+        `/api/working-orders/${billId}/close-reopened`,
+        {
+          how: "unchanged",
+          expectedRevision: await billRevisionOf(venue(), billId),
+        },
+      ),
+    );
+    expect(fiscalRecordCount(venue())).toBe(filed);
+  });
+
+  it("refuses a separate filing and a cancellation that would strand another €5", async () => {
+    const billId = await seated("Salad", "Small plate", "Soup bowl");
+    const saleId = await advance(billId, "20.00");
+    const cashId = await pay(billId, "cash", "5.00");
+    ok(await reopenInPlace(venue(), billId));
+    await cancelDish(billId, 3);
+    const paymentId = (await balanceOf(billId)).payments.find((p) => p.saleId === saleId)!.id;
+    ok(await refund(billId, paymentId, "4.00", { overpaid: true }));
+    const [request] = await correctionsOf(saleId);
+    const { app, cookie, adminId, db } = venue();
+    const override = { personId: adminId, pin: "1234" };
+    const filed = fiscalRecordCount(venue());
+    expect
+      .soft(
+        await send(app, cookie, "POST", `/api/invoice-corrections/${request!.id}/file`, {
+          expectedSplit: [{ rate: "10.00", base: "3.64", tax: "0.36" }],
+          override,
+        }),
+      )
+      .toMatchObject({ status: 409, json: { code: "bill.reopened" } });
+    expect.soft(fiscalRecordCount(venue())).toBe(filed);
+    expect(
+      await cancelItemHttp(db, app, cookie, billId, 2, undefined, {
+        reasonId: await inTx(venue(), cancelReasonId),
+        approver: override,
+      }),
+    ).toMatchObject({ status: 409, json: { code: "invoice_correction.already_open" } });
+    ok(await refund(billId, cashId, "5.00", { overpaid: true }));
+    expect(await statusOf(venue(), billId)).toBe("settled");
   });
 
   it.each(["completed", "failed"] as const)(

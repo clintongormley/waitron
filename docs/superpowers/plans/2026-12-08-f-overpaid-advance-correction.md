@@ -22,7 +22,7 @@ Watcher clearance, 16 Dec · 3 hours to open each PR · product / test lines. [O
 
 **Reopened bills only.** Correct the advance then the bill in one transaction. Owner, 17 Dec 09:45, “Advance first (Recommended)” (`desk/done/20261216-1855-f-advance-order.md`, [Refund §2.5](../specs/2026-12-08-one-refund-window-design.md#25-advances-o10)). Leave first issue, tips, day close and Sales & takings separate.
 
-**Watcher, F `questions.md`, 23 Dec 01:58 and 05:57.** **Reopen again and reprint** goes in a separate PR. “Owner to land” after L answers the −€0.01 VAT question. Land both before 3a-ii, which waits for L’s Reopen button.
+**Watcher, F `questions.md`, 23 Dec 01:58 and 05:57.** The watcher revised the split at 07:47 on 23 Dec. Only reprinting stays separate. “Owner to land” after L answers the −€0.01 VAT question. Land both before 3a-ii, which waits for L’s Reopen button.
 
 **Reuse and tests** · `apps/server/src` · Run each case failing first, then passing.
 
@@ -46,10 +46,13 @@ Watcher clearance, 16 Dec · 3 hours to open each PR · product / test lines. [O
 
 The discount and removal callers distinguish cancellations and discounts from dish moves. The advance fixture adds a €9 dish for the cancellation.
 
+**Watcher, F questions.md, 23 Dec 07:47 and 07:57.** After €4 from an advance and €5 cash on a €35 bill reduced by €9, check zero owed and zero extra on the settled bill. Refuse a second till’s €4. Reopen again and close unchanged without another filing. Refuse filing the advance alone. Refuse a cancellation that would strand a further €5 while that advance refund is open. The database fixes the request amount and core checks one matching payout (packages/db/triggers/core.sql:532 and packages/core/src/correction-reopen.ts:83–125). Check Print while overpaid or waiting for the card.
+
 Land-check:
-product: 250-400
-tests: 320-500
+product: 390-480
+tests: 410-600
 files:
+- apps/server/src/till-api-errors.ts
 - apps/server/src/adjustments-apply.ts
 - apps/server/src/bill-discounts-give.ts
 - apps/server/src/set-menu-dish-release.ts
@@ -76,9 +79,9 @@ files:
 - docs/backlog.md
 - docs/backlog/till.md
 
-## 3a-i Server follow-up · Reopen again and reprint
+## 3a-i Server follow-up · Reprint
 
-- [ ] `{closed-bill-money.advance,reopened-bill-money,restated-invoice,bill-reopen-change}.test.ts` **Reopen again and reprint**. After €5 then €4 show €20 deducted originally, €16 after correction, outside Discount (#6828). Read only earlier corrections (`advance-own-groups.ts:22–25`). Assert zero owed and zero extra. Preview deducts once. Closing unchanged files nothing.
+- [ ] In `restated-invoice.test.ts`, after €5 then €4, show €20 deducted originally and €16 after correction, outside Discount (#6828). Read only earlier corrections (`advance-own-groups.ts:22–25`).
 
 ## 3a-ii · Till · 200 / 250 · After 3a-i and A1950 3-i-a
 - [ ] **Before building**, ask lane P to draw the two-payment refund for the owner (O12). In `{till-bill-refund,bill-refund-dialog}.ts` add frame 4’s **Paid in advance** row to today’s window (receipt icon, muted amount, receipt number and date with year). L reuses it in PR 5. Keep **Reason: Overpaid** fixed. Omit **What to refund**.
