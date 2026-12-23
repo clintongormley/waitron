@@ -239,9 +239,25 @@ export const billPayDialogStyles = css`
     margin-block-start: var(--wt-space-2);
   }
 
-  [data-quiet-pay] [data-pay-own-receipt] > wt-segmented-control {
-    max-inline-size: calc(var(--wt-menu-sheet-panel-width) - 2 * var(--wt-space-4));
-    margin-inline: auto;
+  .quiet-pay-controls > [data-pay-own-receipt] > .receipt-way:not(.invoice-way) {
+    margin-block-start: var(--wt-space-5);
+  }
+
+  .quiet-pay-content
+    > wt-share-list:has(+ .quiet-pay-controls > [data-pay-own-receipt]:first-child) {
+    margin-block-end: 0;
+  }
+
+  wt-share-list + .quiet-pay-controls:has(> [data-pay-own-receipt]:first-child) {
+    padding-block-start: var(--wt-space-2);
+  }
+
+  wt-amount-block + .quiet-pay-controls:has(> [data-pay-own-receipt]:first-child) {
+    padding-block-start: var(--wt-space-1);
+  }
+
+  wt-amount-block + .quiet-pay-controls > [data-pay-own-receipt]:first-child {
+    margin-block-start: 0;
   }
 
   .muted {

@@ -762,6 +762,15 @@ it("asks nothing for an ordinary payment one cent short of the balance", async (
   await reviewAmount(el);
   await expect.poll(() => root.querySelector("[data-quiet-pay-cash]")).toBeTruthy();
   expect(root.querySelector(".receipt-way")).toBeNull();
+  await answerOwnReceipt(el, "yes");
+  await expect.poll(() => segmentedButton(root, ways, "email")).toBeTruthy();
+  const choice = root
+    .querySelector(".quiet-pay-controls > [data-pay-own-receipt]")!
+    .getBoundingClientRect();
+  const amount = root
+    .querySelector(".quiet-pay-content > wt-amount-block")!
+    .getBoundingClientRect();
+  expect(choice.top - amount.bottom).toBe(4);
 });
 
 it("emails the bill receipt only after the last equal share", async () => {
@@ -911,8 +920,7 @@ it("checks an address chosen for a separate receipt at confirmation", async () =
   expect(takeBillPayment).not.toHaveBeenCalled();
 });
 
-it("shows the receipt choice beside three guests sideways and reveals the email address", async () => {
-  await page.viewport(844, 390);
+async function separateShare() {
   resetBillPayDrafts();
   const { el } = await openTablePay({
     getDeviceEquipment: vi.fn().mockResolvedValue({ roles: [] }),
@@ -927,6 +935,26 @@ it("shows the receipt choice beside three guests sideways and reveals the email 
     .poll(() => inDialog(el, "[data-pay-own-receipt] wt-segmented-control"))
     .not.toBeNull();
   await answerOwnReceipt(el, "yes");
+  return root;
+}
+
+it("aligns the separate receipt controls below the guests", async () => {
+  await page.viewport(1280, 900);
+  const root = await separateShare();
+  const box = (selector: string) => root.querySelector(selector)!.getBoundingClientRect();
+  const receipt = box('[name="ownReceipt"]');
+  const delivery = box(ways);
+  expect([
+    receipt.left - delivery.left,
+    receipt.right - delivery.right,
+    delivery.top - receipt.bottom,
+    receipt.top - box("wt-share-list").bottom,
+  ]).toEqual([0, 0, 24, 16]);
+});
+
+it("shows the receipt choice beside three guests sideways and reveals the email address", async () => {
+  await page.viewport(844, 390);
+  const root = await separateShare();
   const email = segmentedButton(root, ways, "email")!;
   const foot = root.querySelector(".quiet-pay-footer")!.getBoundingClientRect().top;
   expect(email.getBoundingClientRect().bottom).toBeLessThanOrEqual(foot);
