@@ -1870,6 +1870,17 @@ it.each([[undefined], [[]]])("shows no warning when the reply names no menu (%j)
   expect(el.shadowRoot!.querySelector("wt-notice")).toBeNull();
 });
 
+it("shows no warning on a box that is not the main one", async () => {
+  setLocale("en");
+  const endingMenus = [{ menu: "Lunch", address: "lunch" }];
+  const reply = { ...awaitingCloud, ...menuRefused.confirm, isPrimary: false, endingMenus };
+  const api = new DashboardApi("", async () => Response.json(reply));
+  const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", { api });
+  await expect.poll(() => el.shadowRoot!.querySelector("#check")).not.toBeNull();
+  expect(el.shadowRoot!.querySelector("#confirm")).toBeNull();
+  expect(el.shadowRoot!.querySelector("wt-notice")).toBeNull();
+});
+
 it("offers sign-in to someone without Manage menus", async () => {
   let requested: string | undefined;
   const el = await refusedMenu("connect", {

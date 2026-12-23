@@ -1026,7 +1026,7 @@ export class CloudServicesScreen extends LitElement {
       ${cloudRefusalAction(this.actionFailure, this.canManageMenus, this.permissionContinuation)}`;
   }
   #endingMenus = (s: CloudConnectionStatus) =>
-    s.endingMenus?.map(
+    (s.isPrimary ? s.endingMenus : undefined)?.map(
       (menu) =>
         html`<p><wt-notice duration="0">${fill("cloud.menu_links_end", menu)}</wt-notice></p>`,
     );
