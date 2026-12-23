@@ -1,12 +1,17 @@
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { eq, sql } from "drizzle-orm";
 import { expect, it, vi } from "vitest";
-import { billPayments, workingOrders } from "@waitron/db";
+import { billPayments, openVenueDatabase, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { payments, type PolledPaymentProvider } from "@waitron/payments";
 import { decimal } from "@waitron/shared";
 import {
+  cashPayment,
+  tabWith,
   fiscalRecordCount,
   inTx,
   provisionBillVenue,
@@ -86,29 +91,108 @@ async function customerOrder() {
   return { request, reserve, workingOrderId, deps, checkout };
 }
 
-it("recovers a lost checkout by reference, then by id after a decline without a guest retry", async () => {
-  const { reserve, deps, workingOrderId } = await customerOrder();
-  const { paymentRef } = await reserve();
+it("recovers a declined checkout from disk and issues once across repeated starts", async () => {
+  const { request, deps, workingOrderId } = await customerOrder();
+  const directory = await mkdtemp(join(tmpdir(), "checkout-"));
   const checkoutId = randomUUID();
-  const externalRef = randomUUID();
   const lookup = vi
     .fn<PolledPaymentProvider["lookup"]>()
     .mockResolvedValueOnce({ state: "pending", checkoutId, declined: true })
-    .mockResolvedValueOnce({ state: "paid", checkoutId, externalRef });
-  const provider = { provider: "sumup", initiate: vi.fn(), lookup, cancel: vi.fn() };
-  const pass = () =>
-    settlePendingBillPayments({
-      ...deps,
-      cfg: venue.cfg,
-      onlineProvider: async () => provider,
+    .mockResolvedValueOnce({ state: "paid", checkoutId, externalRef: randomUUID() });
+  try {
+    venue.db.run(sql`vacuum into ${join(directory, "venue.db")}`);
+    const first = await openVenueDatabase(directory);
+    const reserve = async () => {
+      try {
+        return await reserveOnlinePayment(
+          { ...deps, db: first.venue, invoiceEmailAvailable: async () => true },
+          venue.cfg,
+          request,
+        );
+      } finally {
+        await first.close();
+      }
+    };
+    const { paymentRef } = await reserve();
+    for (const [received, receipts] of [
+      [0, 0],
+      [1, 1],
+      [0, 1],
+    ] as const) {
+      const store = await openVenueDatabase(directory);
+      try {
+        const db = store.venue;
+        const pass = await settlePendingBillPayments({
+          ...deps,
+          db,
+          cfg: venue.cfg,
+          onlineProvider: async () => ({
+            provider: "sumup",
+            initiate: vi.fn(),
+            lookup,
+            cancel: vi.fn(),
+          }),
+        });
+        expect(pass).toMatchObject({ received, errors: [] });
+        if (receipts === 0) expect(pass.checkoutPending).toBe(true);
+        expect(fiscalRecordCount({ db }, workingOrderId)).toBe(receipts);
+      } finally {
+        await store.close();
+      }
+    }
+    expect(lookup).toHaveBeenNthCalledWith(1, { paymentRef, currency: "EUR", amount: "27.00" });
+    expect(lookup).toHaveBeenCalledTimes(2);
+    expect(lookup).toHaveBeenNthCalledWith(2, {
+      paymentRef,
+      checkoutId,
+      currency: "EUR",
+      amount: "27.00",
     });
-  const input = { paymentRef, currency: "EUR", amount: "27.00" };
-  expect(await pass()).toMatchObject({ checkoutPending: true, errors: [] });
-  expect(lookup).toHaveBeenNthCalledWith(1, input);
-  expect(fiscalRecordCount(venue, workingOrderId)).toBe(0);
-  expect(await pass()).toMatchObject({ received: 1, errors: [] });
-  expect(lookup).toHaveBeenNthCalledWith(2, { ...input, checkoutId });
-  expect(await pass()).toMatchObject({ received: 0, errors: [] });
+  } finally {
+    await rm(directory, { recursive: true });
+  }
+});
+
+it("both tills finish cash sales while a guest lookup waits", async () => {
+  const { reserve, deps, workingOrderId } = await customerOrder();
+  await reserve();
+  const bills = await Promise.all([tabWith(venue, "Steak"), tabWith(venue, "Steak")]);
+  let release!: () => void;
+  let entered!: () => void;
+  const waiting = new Promise<void>((resolve) => {
+    entered = resolve;
+  });
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const pass = settlePendingBillPayments({
+    ...deps,
+    cfg: venue.cfg,
+    onlineProvider: async () => ({
+      provider: "sumup",
+      initiate: vi.fn(),
+      cancel: vi.fn(),
+      lookup: async () => {
+        entered();
+        await held;
+        return { state: "paid", checkoutId: randomUUID(), externalRef: randomUUID() };
+      },
+    }),
+  });
+  try {
+    await waiting;
+    const answers = await Promise.all(
+      [venue.cookie, venue.cookie2].map((cookie, i) =>
+        cashPayment(venue, cookie, bills[i]!, "25.00"),
+      ),
+    );
+    expect(answers.map((answer) => answer.status)).toEqual([200, 200]);
+    expect(bills.map((id) => fiscalRecordCount(venue, id))).toEqual([1, 1]);
+    expect(fiscalRecordCount(venue, workingOrderId)).toBe(0);
+  } finally {
+    release();
+    await pass;
+  }
   expect(fiscalRecordCount(venue, workingOrderId)).toBe(1);
 });
 
