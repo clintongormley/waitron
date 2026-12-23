@@ -654,8 +654,56 @@ it.each([true, false])(
       receiptPrinterDefaultId: real,
       paymentSlipPrinterIds: [real],
       paymentSlipPrinterDefaultId: real,
-      invoicePrinterIds: [real],
-      invoicePrinterDefaultId: real,
     });
   },
 );
+
+it("the first receipt printer on a profile follows a kitchen printer and keeps its A4 invoice default", async () => {
+  const { profileId, deviceId } = await venue();
+  await realPrinter("Kitchen");
+  const office = await pagePrinter("Office");
+  await withTransaction(suite.db, (tx) =>
+    setProfilePrinterLists(tx, profileId, {
+      ...emptyPrinterLists(),
+      invoicePrinterIds: [office],
+      invoicePrinterDefaultId: office,
+    }),
+  );
+  const counter = await realPrinter("Counter");
+  await withTransaction(suite.db, (tx) => assignAddedPrinter(tx, counter, "receipt", [profileId]));
+  expect(
+    await withTransaction(suite.db, (tx) => resolveDevicePrinterId(tx, deviceId, "receipt")),
+  ).toBe(counter);
+  expect(await profileLists(profileId)).toMatchObject({
+    invoicePrinterIds: [office],
+    invoicePrinterDefaultId: office,
+    paymentSlipPrinterDefaultId: counter,
+  });
+});
+
+it("keeps a switched-off default and does not refill a cleared choice on a repeat Add", async () => {
+  const { profileId } = await venue();
+  const old = await realPrinter("Previous");
+  await withTransaction(suite.db, (tx) =>
+    setProfilePrinterLists(tx, profileId, {
+      ...emptyPrinterLists(),
+      receiptPrinterIds: [old],
+      receiptPrinterDefaultId: old,
+    }),
+  );
+  await suite.db.update(printers).set({ active: false }).where(eq(printers.id, old));
+  const counter = await realPrinter("Counter");
+  const add = () =>
+    withTransaction(suite.db, (tx) => assignAddedPrinter(tx, counter, "receipt", [profileId]));
+  await add();
+  const lists = await profileLists(profileId);
+  expect(lists).toMatchObject({
+    receiptPrinterDefaultId: old,
+    paymentSlipPrinterDefaultId: counter,
+  });
+  await withTransaction(suite.db, (tx) =>
+    setProfilePrinterLists(tx, profileId, { ...lists, paymentSlipPrinterDefaultId: null }),
+  );
+  await add();
+  expect((await profileLists(profileId)).paymentSlipPrinterDefaultId).toBeNull();
+});

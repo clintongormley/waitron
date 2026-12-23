@@ -41,31 +41,28 @@ export async function assignAddedPrinter(
   }
   const printers = kind === "receipt" ? await listPrinters(tx) : [];
   const demo = printers.find((p) => p.localKey === DEMO_PRINTER_KEY);
-  const real = printers.filter((p) => p.active && p.id !== demo?.id);
-  const first = real.length === 1 && real[0]!.id === printerId ? real[0] : undefined;
+  const fixed = new Set(
+    printers.filter((p) => p.active && !p.portable && p.id !== demo?.id).map((p) => p.id),
+  );
   const keys =
     kind === "a4"
       ? (["invoicePrinterIds"] as const)
       : (["receiptPrinterIds", "paymentSlipPrinterIds"] as const);
   for (const id of profileIds) {
     const lists = await readProfilePrinterLists(tx, id);
+    const first =
+      fixed.has(printerId) &&
+      ![...lists.receiptPrinterIds, ...lists.paymentSlipPrinterIds].some((other) =>
+        fixed.has(other),
+      );
     const missing = keys.filter((key) => !lists[key].includes(printerId));
-    if (missing.length === 0 && !first) continue;
+    if (missing.length === 0) continue;
     for (const key of missing) lists[key].push(printerId);
     if (first) {
       const useFirst = (current: string | null) => current === null || current === demo?.id;
       if (useFirst(lists.receiptPrinterDefaultId)) lists.receiptPrinterDefaultId = printerId;
       if (useFirst(lists.paymentSlipPrinterDefaultId))
         lists.paymentSlipPrinterDefaultId = printerId;
-      if (useFirst(lists.invoicePrinterDefaultId)) {
-        if (!lists.invoicePrinterIds.includes(printerId)) lists.invoicePrinterIds.push(printerId);
-        lists.invoicePrinterDefaultId = printerId;
-      }
-      if (first.hasCashDrawer && useFirst(lists.cashDrawerPrinterDefaultId)) {
-        if (!lists.cashDrawerPrinterIds.includes(printerId))
-          lists.cashDrawerPrinterIds.push(printerId);
-        lists.cashDrawerPrinterDefaultId = printerId;
-      }
     }
     await setProfilePrinterLists(tx, id, lists);
   }

@@ -2544,6 +2544,24 @@ describe("portable printers", () => {
     return ((await created.json()) as { id: string }).id;
   }
 
+  it("lists a portable without choosing it and defaults to the first fixed printer", async () => {
+    const [bar] = await seedDeviceProfiles(suite.db, [{ name: "Bar", formFactor: "pos" }]);
+    const app = mountApp();
+    const profileIds = [bar!.id];
+    const lists = () => withTransaction(suite.db, (tx) => readProfilePrinterLists(tx, bar!.id));
+    const portable = await addPrinter(app, { portable: true, profileIds });
+    expect(await lists()).toEqual({
+      ...emptyPrinterLists(),
+      receiptPrinterIds: [portable],
+      paymentSlipPrinterIds: [portable],
+    });
+    const fixed = await addPrinter(app, { name: "Counter", host: "10.0.0.62", profileIds });
+    expect(await lists()).toMatchObject({
+      receiptPrinterDefaultId: fixed,
+      paymentSlipPrinterDefaultId: fixed,
+    });
+  });
+
   it("creates a printer fixed unless asked, and portable when asked", async () => {
     const app = mountApp();
     const fixed = await addPrinter(app, {});
@@ -7192,7 +7210,7 @@ describe("held print pulls", () => {
   });
 });
 
-it("sets the first receipt printer with a drawer as default only on selected profiles", async () => {
+it("sets only receipts and slips on selected profiles even with a drawer", async () => {
   const [one, two] = await seedDeviceProfiles(suite.db, [
     { name: "Bar", formFactor: "pos" },
     { name: "Terrace", formFactor: "pos" },
@@ -7213,14 +7231,11 @@ it("sets the first receipt printer with a drawer as default only on selected pro
   const lists = (profileId: string) =>
     withTransaction(suite.db, (tx) => readProfilePrinterLists(tx, profileId));
   expect(await lists(one!.id)).toEqual({
+    ...emptyPrinterLists(),
     receiptPrinterIds: [id],
     receiptPrinterDefaultId: id,
     paymentSlipPrinterIds: [id],
     paymentSlipPrinterDefaultId: id,
-    invoicePrinterIds: [id],
-    invoicePrinterDefaultId: id,
-    cashDrawerPrinterIds: [id],
-    cashDrawerPrinterDefaultId: id,
   });
   expect(await lists(two!.id)).toEqual(emptyPrinterLists());
 });
