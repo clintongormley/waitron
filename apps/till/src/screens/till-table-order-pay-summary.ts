@@ -205,8 +205,7 @@ export class TableOrderPaySummary {
     return due !== undefined && compareDecimal(decimal(due), decimal("0")) === 0;
   }
 
-  /** The bill's own figure, waiting cards not counted: what the table's total adds up, as the other
-   * bills' figures do not count theirs. */
+  /** The bill's own figure, waiting cards not counted. */
   #billOwes(draft: WorkingOrderStore | null): string {
     return footPayAmount(
       this.options.shownBill,
@@ -252,7 +251,7 @@ export class TableOrderPaySummary {
   stillToPay(draft: WorkingOrderStore | null): TemplateResult | typeof nothing {
     if (
       this.screen.party === null ||
-      !stillToPayShows(this.screen.bills, this.screen.orderId, this.#billOwes(draft))
+      !stillToPayShows(this.screen.bills, this.screen.orderId, this.#payEstimate(draft))
     )
       return nothing;
     const owed = this.tableOwes(draft);
@@ -267,7 +266,7 @@ export class TableOrderPaySummary {
   tableOwes(draft: WorkingOrderStore | null): string | null {
     return this.payQuoteOut(draft)
       ? null
-      : tableStillToPay(this.screen.bills, this.screen.orderId, this.#billOwes(draft));
+      : tableStillToPay(this.screen.bills, this.screen.orderId, this.#payEstimate(draft));
   }
 
   chargeable(): boolean {

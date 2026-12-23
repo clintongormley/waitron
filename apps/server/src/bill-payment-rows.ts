@@ -269,6 +269,12 @@ export async function stillOwedOnIssuedBill(
 export function stillOwedOf(money: HeldMoney, workingOrderId: string, amountDue: Decimal): Decimal {
   return owedOf(amountDue, keptByIssuedBill(money, workingOrderId));
 }
+/** What the bill's waiting cards hold of it, as {@link fundsOf} counts it, from the bills' money
+ * already read. */
+export function waitingOn(money: HeldMoney, workingOrderId: string): Decimal {
+  const held = money.held.filter(({ row }) => row.workingOrderId === workingOrderId);
+  return fundsOf(workingOrderId, ZERO, held).reserved;
+}
 /** Those of these bills that hold money: a pending payment, or received money not given back. */
 export async function billsHoldingMoney(
   tx: Transaction,

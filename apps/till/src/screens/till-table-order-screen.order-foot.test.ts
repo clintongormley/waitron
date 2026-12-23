@@ -559,6 +559,11 @@ describe("the order foot's Pay", () => {
       el.shadowRoot!.querySelector("[data-table-menu]")!.getAttribute("sheet-heading");
     const orderAmount = (el: TillTableOrderScreen) =>
       el.shadowRoot!.querySelector("[data-order-amount]");
+    /** Bill 1's amount in the bill list. */
+    const listedAt = (el: TillTableOrderScreen) =>
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-menu-row"]>(
+        '[data-switch-bill="wo-4"] wt-menu-row',
+      )!.value;
     const second = {
       ...footerBill,
       workingOrderId: "wo-5",
@@ -645,25 +650,55 @@ describe("the order foot's Pay", () => {
     });
 
     it.each([
-      ["4.00", "6.00", "€6.00"],
-      ["10.00", "0.00", undefined],
+      ["4.00", "6.00", "€6.00", "€11.00"],
+      ["10.00", "0.00", undefined, null],
     ])(
-      "keeps the table's total and gives the bill list Pay's amount (%s waiting)",
-      async (reserved, outstanding, listed) => {
+      "counts Pay's amount in the table's total and the bill list (%s waiting)",
+      async (reserved, outstanding, listed, table) => {
         const over = waiting(reserved, outstanding);
         const { el } = await mountFooter({
           ...over,
           party: { ...footerParty, outstanding: "15.00", billCount: 2 },
           bills: [...over.bills, second],
         });
-        expect(still(el)).toBe("€15.00");
-        expect(
-          el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-menu-row"]>(
-            '[data-switch-bill="wo-4"] wt-menu-row',
-          )!.value,
-        ).toBe(listed);
+        expect(still(el)).toBe(table);
+        expect(listedAt(el)).toBe(listed);
       },
     );
+
+    it("counts another bill as its own Pay would, following each read of the bills", async () => {
+      const over = waiting("4.00", "6.00");
+      const first = over.bills[0]!;
+      const shown = { ...second, total: "10.00", outstanding: "10.00" };
+      const { el } = await mountFooter({
+        orderId: "wo-5",
+        party: { ...footerParty, outstanding: "15.00", billCount: 2 },
+        bills: [first, shown],
+      });
+      const seen: unknown[] = [[listedAt(el), still(el)]];
+      for (const change of [
+        { reserved: "4.00" },
+        { reserved: "7.00" },
+        { reserved: "7.00", unsentAmount: "2.50" },
+        { unsentAmount: "2.50" },
+        { reserved: "10.00" },
+        { reserved: "10.00", outstanding: "0.00", overpaid: "3.00" },
+      ]) {
+        el.bills = [{ ...first, ...change }, shown];
+        await el.updateComplete;
+        seen.push([listedAt(el), still(el)]);
+      }
+      expect(seen).toEqual([
+        ["€10.00", "€20.00"],
+        ["€6.00", "€16.00"],
+        ["€3.00", "€13.00"],
+        ["€5.50", "€15.50"],
+        ["€12.50", "€22.50"],
+        [undefined, null],
+        ["€3.00 overpaid", null],
+      ]);
+      expect(amount(el)).toBe("€10.00");
+    });
 
     it("leaves Pay alone for another bill's waiting card", async () => {
       const over = waiting("4.00", "6.00");

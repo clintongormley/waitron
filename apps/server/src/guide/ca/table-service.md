@@ -1176,7 +1176,8 @@ Si encara no s’ha cobrat tot o queden plats per enviar, al peu hi ha **Cobra**
 **Cobra** mostra el que queda per pagar d’aquest compte,
 inclosos els plats encara pendents d’enviar i descomptant els pagaments amb targeta que encara esperen resposta. Si no tens **Cobra pagaments**, l’import apareix a **Per pagar** en lloc de
 **Cobra**. Si més d’un compte té diners pendents, cerca **Pendent de pagar en aquesta taula**. Inclou
-els plats que no has enviat de tots els comptes de la taula. Si la comanda té botons, el saldo es queda
+els plats que no has enviat de tots els comptes de la taula i descompta els pagaments amb targeta
+que encara esperen resposta. Si la comanda té botons, el saldo es queda
 damunt dels botons quan et desplaces. Obre **Cobra** per triar una llengua per al tiquet o una factura completa. Per introduir
 les dades de la factura abans de cobrar, tria **Factura completa** a **⋮** del compte. En un compte en què has cobrat un
 pagament, comprova **Pagat** i **Queda per pagar** al peu de la comanda. El total inclou els plats de

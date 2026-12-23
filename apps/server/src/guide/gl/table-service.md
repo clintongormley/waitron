@@ -1306,7 +1306,8 @@ Nos demais casos, ao pé do pedido verás **Cobra** e **Envía**. **Envía** apa
 tes nada que enviar. **Cobra** indica canto queda por pagar nesta conta, incluídos os pratos sen
 enviar e descontando os pagamentos con tarxeta que aínda agardan resposta. Se non tes **Cobra pagamentos**, verás ese importe en **Por pagar**. Se queda diñeiro por
 cobrar en varias contas, mira **Queda por pagar nesta mesa**. Inclúe os pratos que aínda non
-enviaches de calquera conta da mesa. Se hai botóns, o saldo segue á vista por riba deles ao
+enviaches de calquera conta da mesa e desconta os pagamentos con tarxeta que aínda agardan
+resposta. Se hai botóns, o saldo segue á vista por riba deles ao
 desprazarte polo pedido.
 
 Abre **Cobra** para escoller o idioma do tícket ou unha factura completa. Para introducir os

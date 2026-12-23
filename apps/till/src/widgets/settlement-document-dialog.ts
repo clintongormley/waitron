@@ -10,7 +10,7 @@ import { clockTime, currentLocale, earlierCardDeclined, fill, t } from "../i18n/
 import { formatMoney } from "@waitron/shared";
 import { shownRecipientAddress } from "@waitron/country-packs";
 import { paymentSlipButton, paymentSlipStyles, type PaymentSlipAction } from "./pay-equipment.js";
-import { overpaidOf, billLabel, stillOwed } from "../state/bill-state.js";
+import { overpaidOf, billLabel, leftToPay } from "../state/bill-state.js";
 import type { PaidPayment } from "../state/paid-payment.js";
 import type { PaidTable } from "../state/paid-settlement.js";
 import type { SettlementNext } from "../state/till-app-types.js";
@@ -568,7 +568,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
         ? nothing
         : html`<div>
             <dt>${fill(t("paid.owed_on_table"), { table })}</dt>
-            <dd>${billLabel(next)} ${money(stillOwed(next))}</dd>
+            <dd>${billLabel(next)} ${money(leftToPay(next))}</dd>
           </div>`;
     const paidBy = t(payment.method === "cash" ? "tender.cash" : "tender.card");
     const screen = html`<till-paid-screen

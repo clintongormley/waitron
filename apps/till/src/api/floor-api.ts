@@ -181,6 +181,9 @@ export interface PartyBill {
   total: string;
   outstanding: string;
   overpaid?: string;
+  /** What cards still waiting hold of it, not taken off `outstanding` or `stillOwed`; absent when
+   * none are waiting. */
+  reserved?: string;
   /** A payment is pending or received on the bill, which the single payment refuses. */
   hasPayments: boolean;
   /** A booking's payment waits at one of the party's tables. */

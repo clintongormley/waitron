@@ -1,11 +1,13 @@
+import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
+import { billPayments } from "@waitron/db";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { FISCAL_PERMISSIONS } from "@waitron/fiscal-verifactu/src/permissions.js";
 import { registerModulePermissions } from "@waitron/identity";
 import { decimal } from "@waitron/shared";
 import { advanceBills, provisionAdvanceVenue, type AdvanceVenue } from "./testing/advance-bills.js";
-import { inTx } from "./testing/bill-venue.js";
+import { inTx, send, strandedPending } from "./testing/bill-venue.js";
 import { issueOrderInvoice } from "./testing/issue-order.js";
 import { charge, credit } from "./testing/order-venue.js";
 import { splitPartyBill } from "./testing/serve-line.js";
@@ -192,4 +194,38 @@ describe("the party bills read of a €72.00 printed bill", () => {
     expect(bill).not.toHaveProperty("amountDue");
     expect(bill).not.toHaveProperty("stillOwed");
   });
+});
+
+it("the till's bills say what cards still waiting hold of each bill, and nothing on a bill with none", async () => {
+  const first = await seated("Grill for two", "Salad bowl");
+  const { billId: second } = await inTx(venue(), (tx) =>
+    splitPartyBill(tx, venue().cfg, first, [{ lineNo: 2 }]),
+  );
+  const partyId = await inTx(venue(), (tx) => partyOfOrder(tx, first));
+  const listed = async (billId: string) => {
+    const read = await send(venue().app, venue().cookie, "GET", `/api/parties/${partyId}/bills`);
+    expect(read.status, JSON.stringify(read.json)).toBe(200);
+    const bills = read.json as unknown as { workingOrderId: string }[];
+    return bills.find((bill) => bill.workingOrderId === billId)!;
+  };
+  const become = (id: string, change: Partial<typeof billPayments.$inferInsert>) =>
+    inTx(venue(), (tx) => tx.update(billPayments).set(change).where(eq(billPayments.id, id)));
+
+  const at = new Date().toISOString();
+
+  await payRest(first, "10.00");
+  await become(await strandedPending(venue(), first, 700), { state: "failed", failedAt: at });
+  await become(await strandedPending(venue(), first, 300), {
+    readerChoice: "replace",
+    readerChosenBy: venue().operatorId,
+    readerChosenAt: at,
+  });
+  expect(await listed(first)).toMatchObject({ total: "72.00", outstanding: "62.00" });
+  expect(await listed(first)).not.toHaveProperty("reserved");
+
+  await strandedPending(venue(), first, 1000);
+  await strandedPending(venue(), first, 550);
+  await strandedPending(venue(), second, 400);
+  expect(await listed(first)).toMatchObject({ outstanding: "62.00", reserved: "15.50" });
+  expect(await listed(second)).toMatchObject({ outstanding: "20.00", reserved: "4.00" });
 });

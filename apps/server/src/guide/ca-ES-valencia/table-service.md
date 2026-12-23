@@ -1246,7 +1246,8 @@ Si no, el peu manté **Cobra** i **Envia**. **Envia** apareix en gris quan no te
 i descomptant els pagaments amb targeta que encara esperen resposta. Sense
 **Cobra pagaments**, **Per pagar** mostra eixe import en lloc de **Cobra**. Quan més d’un compte deu
 diners, busca **Pendent de pagar en esta taula**. Inclou els plats que no has enviat de qualsevol
-compte de la taula. Quan la comanda té botons, el saldo es queda damunt d’ells mentre et desplaces.
+compte de la taula i descompta els pagaments amb targeta que encara esperen resposta. Quan la
+comanda té botons, el saldo es queda damunt d’ells mentre et desplaces.
 Obri **Cobra** per a triar l’idioma del tiquet o una factura completa. Per a introduir les dades de
 la factura abans de cobrar, tria **Factura completa** en el **⋮** del compte. En un compte que ja ha
 rebut un pagament, comprova **Pagat** i **Pendent de pagar** davall de la comanda. El total inclou
