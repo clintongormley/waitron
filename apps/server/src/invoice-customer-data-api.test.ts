@@ -492,7 +492,9 @@ describe("the invoice customer search", () => {
       } = (await (await lookup(typed)).json()) as {
         customers: [{ invoices: { invoice: string }[] }];
       };
-      expect(found.invoices.length).toBeGreaterThan(0);
+      expect(found.invoices.map((row) => row.invoice)).toEqual(
+        typed === "es b76543214" ? ["FF/2"] : ["FF/6", "FF/3", "FF/1"],
+      );
       const download = await downloadFirst(typed, fixture.venue.adminDashboard);
       expect(download.status).toBe(200);
       const files = unzipSync(new Uint8Array(await download.arrayBuffer()));
