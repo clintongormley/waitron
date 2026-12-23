@@ -1,12 +1,17 @@
 import type { Hono } from "hono";
-import { withTransaction } from "@waitron/db";
+import { and, eq } from "drizzle-orm";
+import { billPayments, refunds, withTransaction } from "@waitron/db";
 import {
   createErrorBoundary,
   readJsonBody,
   readRawJsonBody,
   requireManagementSession,
+  requireUuidParam,
 } from "@waitron/server-kit";
-import { decimal, jobOrigin } from "@waitron/shared";
+import { checkBillActor, requireDashboardPermission } from "./acting-person.js";
+import { resumeBillCardRefund } from "./tender-refund-sends.js";
+import { refuseUntilRefundable } from "./tender-refund-completion.js";
+import { AppError, decimal, jobOrigin } from "@waitron/shared";
 import { readBillBalance } from "./bill-balance.js";
 import type { Logger } from "./logger.js";
 import type { OrdersApiDeps } from "./orders-api.js";
@@ -26,6 +31,7 @@ import { STATUS } from "./till-api-errors.js";
 const run = createErrorBoundary(
   {
     ...STATUS,
+    "bill.refund_not_found": 404,
     "management_session.required": 401,
     "management_session.expired": 401,
     "person.suspended": 403,
@@ -70,6 +76,40 @@ export function mountOrderMoneyApi(app: Hono, deps: OrdersApiDeps, log: Logger):
           { personId, sessionId },
         ),
       );
+    }),
+  );
+
+  app.post("/management-api/orders/:id/refunds/:refundId/resolve", (c) =>
+    run(c, log, async () => {
+      const sessionId = requireManagementSession(c);
+      const id = requireBillParam(c.req.param("id").toLowerCase());
+      const refundId = requireUuidParam(c.req.param("refundId"), "BillRefundId").toLowerCase();
+      const cfg = { ...deps.tradingContext, origin: jobOrigin("dashboard") };
+      await withTransaction(deps.db, async (tx) => {
+        const personId = await visibleOrderPerson(deps.cfg.nodeId, tx, sessionId, id);
+        const authority = await checkBillActor(tx, cfg, { personId, sessionId }, id);
+        requireDashboardPermission(authority!, "payment.take");
+        const [match] = await tx
+          .select({ id: refunds.id })
+          .from(refunds)
+          .innerJoin(billPayments, eq(billPayments.id, refunds.billPaymentId))
+          .where(
+            and(
+              eq(billPayments.workingOrderId, id),
+              eq(refunds.id, refundId),
+              eq(refunds.method, "card"),
+              eq(refunds.manual, false),
+            ),
+          );
+        if (!match) throw new AppError("bill.refund_not_found", { refundId });
+        await refuseUntilRefundable(tx, deps.backend, cfg.nodeId, money.clock.now());
+      });
+      const { refund } = await resumeBillCardRefund(
+        { ...money, db: deps.db, backend: deps.backend, cfg },
+        refundId,
+        "manager",
+      );
+      return c.json({ outcome: refund.state });
     }),
   );
 

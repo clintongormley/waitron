@@ -949,8 +949,7 @@ async function dayCloseExcess() {
   return { billId, card, closedAt };
 }
 
-it("keeps cash and clock refusals on the dashboard refund route and replays one card return", async () => {
-  const { billId, card, closedAt } = await dayCloseExcess();
+function dashboardOrders(clock: ReturnType<typeof clockAtIso>) {
   const app = new Hono();
   mountOrdersApi(
     app,
@@ -961,13 +960,46 @@ it("keeps cash and clock refusals on the dashboard refund route and replays one 
       tradingContext: venue.cfg,
       money: {
         admission: testTradingAdmission(),
-        clock: clockAtIso(new Date(closedAt.getTime() + HOUR).toISOString()),
+        clock,
         refundProviderFor: (name) => venue.pool.get(name),
       },
       invoiceEmailAvailable: async () => false,
     },
     quiet,
   );
+  return app;
+}
+
+it("checks a lost card answer only for the matching bill and a permitted cashier", async () => {
+  const other = await dayCloseExcess();
+  const { id, billId, clock, check, card } = await dashboardReservation();
+  venue.card.scriptNextRefund({ made: "completed", answer: LOST });
+  expect((await check("retry")).refund.state).toBe("pending");
+  const app = dashboardOrders(clock);
+  const resolve = (cookie: string, order = billId) =>
+    send(app, cookie, "POST", `/management-api/orders/${order}/refunds/${id}/resolve`, {});
+  const viewer = await sessionHolding(venue.db, ["report.view"]);
+  expect(await resolve(viewer.cookie)).toMatchObject({
+    status: 403,
+    json: { code: "authorization.not_permitted", params: { permission: "payment.take" } },
+  });
+  const cashier = await sessionHolding(venue.db, ["report.view", "payment.take"]);
+  expect(await resolve(cashier.cookie, other.billId)).toMatchObject({
+    status: 404,
+    json: { code: "bill.refund_not_found" },
+  });
+  expect((await onlyRefundOf(card.id)).state).toBe("pending");
+  for (let press = 0; press < 2; press++)
+    expect(await resolve(cashier.cookie)).toMatchObject({
+      status: 200,
+      json: { outcome: "completed" },
+    });
+  expect(providerRefundsOf(card.id)).toMatchObject([{ amount: 500 }]);
+});
+
+it("keeps cash and clock refusals on the dashboard refund route and replays one card return", async () => {
+  const { billId, card, closedAt } = await dayCloseExcess();
+  const app = dashboardOrders(clockAtIso(new Date(closedAt.getTime() + HOUR).toISOString()));
   const submissionId = randomUUID();
   const submit = (cashInstead = false) =>
     send(

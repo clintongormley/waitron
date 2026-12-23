@@ -143,6 +143,7 @@ describe("Orders routes", () => {
       json: { code: "working_order.not_found" },
     });
     for (const [action, fields] of [
+      [`refunds/${randomUUID()}/resolve`, {}],
       ["overpaid/keep-as-tip", { overpaid: "1.00" }],
       [
         `payments/${randomUUID()}/refunds`,
