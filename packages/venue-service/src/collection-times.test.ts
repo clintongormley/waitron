@@ -64,9 +64,9 @@ it("counts earlier bookings once against the nearest current times on their busi
     [time("00:12"), 1],
     ["2026-12-24T23:59:00.000Z", 2],
   ]);
-  expect(collectionTimes(service, { ...options, counts }).map((t) => t.wantedAt)).toEqual([
-    time("00:15"),
-  ]);
+  expect(
+    collectionTimes(service, { ...options, counts, routes: new Map() }).map((t) => t.wantedAt),
+  ).toEqual([time("00:15"), time("00:30")]);
 });
 
 it("counts Now against the nearest slot even when the next menu starts there", () => {

@@ -164,7 +164,7 @@ export class CollectionDialog extends LitElement {
           this.draft = merged;
           scope.commit(base);
           scope.changed();
-          this.error = stale ? t("printers.venue_stale") : "";
+          this.error = t(stale ? "printers.venue_stale" : "collection.counter_failed");
         } catch (failure) {
           if (scope !== this.#leave?.scope) return;
           this.error = codeMessage(codeOf(failure));

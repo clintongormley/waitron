@@ -2,12 +2,21 @@ import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { CollectionView } from "@waitron/dashboard-kit";
 import { cleanupWidgets, dialogClosed, mountWidget } from "../widgets/test-helpers.js";
-import { t } from "../i18n/t.js";
-import "./ways-to-order-dialog.js";
+import { setLocale, t } from "../i18n/t.js";
+import { type CollectionDialog } from "./ways-to-order-dialog.js";
 import "./ways-to-order.js";
 
 afterEach(cleanupWidgets);
+afterEach(() => setLocale("en-GB"));
 
+const saveButton = (dialog: Element) =>
+  dialog.querySelector<HTMLElementTagNameMap["wt-button"]>("wt-button[data-test=save]")!;
+const mountDialog = (props: Partial<CollectionDialog>) =>
+  mountWidget<CollectionDialog>("dashboard-collection-dialog", props);
+const mountList = (view: CollectionView | null = null) =>
+  mountWidget<HTMLElementTagNameMap["dashboard-ways-to-order"]>("dashboard-ways-to-order", {
+    view,
+  });
 const view: CollectionView = {
   revision: 3,
   doc: { enabled: false, zoneId: null, preparationMinutes: 20, intervalMinutes: 15, limit: 6 },
@@ -20,16 +29,14 @@ it("requires a counter and whole minutes, merges untouched fields on conflict, a
     .fn()
     .mockRejectedValueOnce({ code: "settings.out_of_date" })
     .mockResolvedValue(undefined);
-  const { el, host } = await mountWidget<HTMLElementTagNameMap["dashboard-collection-dialog"]>(
-    "dashboard-collection-dialog",
-    { save, read: async () => ({ ...view, revision: 4, doc: { ...view.doc, limit: 9 } }) },
-  );
+  const { el, host } = await mountDialog({
+    save,
+    read: async () => ({ ...view, revision: 4, doc: { ...view.doc, limit: 9 } }),
+  });
   el.show(view, host);
   await el.updateComplete;
   const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
-  const submit = dialog.querySelector<HTMLElementTagNameMap["wt-button"]>(
-    "wt-button[data-test=save]",
-  )!;
+  const submit = saveButton(dialog);
   expect(submit.disabled).toBe(true);
   await userEvent.click(
     dialog.querySelector("wt-segmented-control")!.shadowRoot!.querySelector("button")!,
@@ -65,41 +72,40 @@ it("requires a counter and whole minutes, merges untouched fields on conflict, a
   expect(el.shadowRoot!.querySelector("wt-combobox")!.value).toBe("bar");
 });
 
-it("marks a counter refused at save and offers its replacement", async () => {
-  const { el, host } = await mountWidget<HTMLElementTagNameMap["dashboard-collection-dialog"]>(
-    "dashboard-collection-dialog",
-    {
+it.each(["bar", "new"])(
+  "explains a refused counter when the refreshed choice is %s",
+  async (id) => {
+    const { el, host } = await mountDialog({
       save: vi.fn().mockRejectedValue({ code: "settings.invalid", params: { field: "zoneId" } }),
-      read: async () => ({ ...view, counters: [{ ...view.counters[0]!, id: "new" }] }),
-    },
-  );
-  el.show({ ...view, doc: { ...view.doc, zoneId: "bar" } }, host);
-  await el.updateComplete;
-  const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
-  await userEvent.click(
-    dialog.querySelector("wt-segmented-control")!.shadowRoot!.querySelector("button")!,
-  );
-  await userEvent.click(dialog.querySelector<HTMLElement>("[data-test=save]")!);
-  const counter = dialog.querySelector("wt-combobox")!;
-  await expect.poll(() => counter.invalid).toBe(true);
-  expect(counter.options.map((o) => o.value)).toEqual(["new"]);
-});
+      read: async () => ({ ...view, counters: [{ ...view.counters[0]!, id }] }),
+    });
+    el.show({ ...view, doc: { ...view.doc, zoneId: "bar" } }, host);
+    await el.updateComplete;
+    const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
+    await userEvent.click(
+      dialog.querySelector("wt-segmented-control")!.shadowRoot!.querySelector("button")!,
+    );
+    await userEvent.click(saveButton(dialog));
+    const counter = dialog.querySelector("wt-combobox")!;
+    await expect
+      .poll(() => dialog.querySelector("wt-form-actions")!.error)
+      .toBe("The counter could not be saved.");
+    if (id === "bar") return;
+    await expect.poll(() => counter.invalid).toBe(true);
+    expect(counter.options.map((o) => o.value)).toEqual(["new"]);
+  },
+);
 
 it("can switch collection off when its only counter has become table service", async () => {
   const save = vi.fn().mockResolvedValue(undefined);
-  const { el, host } = await mountWidget<HTMLElementTagNameMap["dashboard-collection-dialog"]>(
-    "dashboard-collection-dialog",
-    { save },
-  );
+  const { el, host } = await mountDialog({ save });
   el.show({ ...view, doc: { ...view.doc, zoneId: "bar", enabled: true }, counters: [] }, host);
   await el.updateComplete;
   const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
   await userEvent.click(
     dialog.querySelector("wt-segmented-control")!.shadowRoot!.querySelector("button[value=off]")!,
   );
-  const submit = dialog.querySelector<HTMLElementTagNameMap["wt-button"]>(
-    "wt-button[data-test=save]",
-  )!;
+  const submit = saveButton(dialog);
   expect(submit.disabled).toBe(false);
   await userEvent.click(submit);
   expect(save).toHaveBeenCalledWith(view.doc, 3);
@@ -115,10 +121,7 @@ it("shows today's counter and published menu hours to readers and links the row 
       { menu: "Dinner", startsAt: "19:00", endsAt: "23:00" },
     ],
   };
-  const { el } = await mountWidget<HTMLElementTagNameMap["dashboard-ways-to-order"]>(
-    "dashboard-ways-to-order",
-    { view: current },
-  );
+  const { el } = await mountList(current);
   const table = el.shadowRoot!.querySelector("wt-data-table")!;
   await table.updateComplete;
   const list = table.shadowRoot!;
@@ -139,17 +142,17 @@ it("shows today's counter and published menu hours to readers and links the row 
   expect(link.getAttribute("href")).toBe("/ways-to-order?way=collection");
   link.click();
   expect(open).toHaveBeenCalledOnce();
+  setLocale("es-ES");
+  el.requestUpdate();
   await page.viewport(390, 844);
+  await expect.poll(() => list.textContent).toContain(t("collection.active"));
   await expect.poll(() => list.textContent).toContain("Lunch 12:00–15:00");
   expect(list.textContent).toContain("Dinner 19:00–23:00");
   await page.viewport(1280, 800);
 });
 
 it("keeps the last row under a failed refresh and clears the notice on recovery", async () => {
-  const { el } = await mountWidget<HTMLElementTagNameMap["dashboard-ways-to-order"]>(
-    "dashboard-ways-to-order",
-    {},
-  );
+  const { el } = await mountList();
   let publish!: Parameters<NonNullable<typeof el.provider>["watch"]>[0];
   el.provider = {
     read: async () => view,
