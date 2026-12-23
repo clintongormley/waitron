@@ -1095,8 +1095,10 @@ altres cartes actives ara. Si cap producte coincidix, canvia la busca o esborra-
 estaves.
 Si un plat ix en diverses cartes actives, només el voràs una vegada en la busca.
 
-En la carta del personal veus el preu de la carta principal d’eixe servici si ven el
-mateix plat o variant per separat. Si no, veus el preu de la carta del personal.
+En la carta del personal veus el preu de la carta principal de la zona per a eixe servici si ven el
+mateix plat o variant per separat. Si no, veus el preu de la carta del personal. Si els clients
+passen del menjador a la terrassa, els plats ja demanats conserven el preu. Les comandes noves tenen
+els preus de terrassa.
 
 Obri una secció per a vore tots els seus plats en una pàgina. Toca un nom davall de la ruta per a
 anar a eixa subsecció. Llisca els noms cap als costats per a vore’n més. Toca la casa de la ruta per

@@ -164,14 +164,17 @@ it("reopens and publishes a raised price only on the menu that saved it", async 
       "en",
     ),
   );
+  const publish = async (id: string) => {
+    const { hash } = await app((tx) => previewMenu(tx, id));
+    await app((tx) => publishMenu(tx, id, hash, "person-1"));
+  };
   for (const [id, price] of [
     [f.lunch, "4.40"],
     [f.drinksMenu, "4.00"],
   ] as const) {
     const rows = await app((tx) => menuPrices(tx, id));
     expect(rows.find((row) => row.productId === f.lager)?.effectivePrice).toBe(price);
-    const { hash } = await app((tx) => previewMenu(tx, id));
-    await app((tx) => publishMenu(tx, id, hash, "person-1"));
+    await publish(id);
     const live = await app((tx) => readLiveDocuments(tx, [id]));
     const lager = await app((tx) => offerOf(tx, id, f.lager));
     expect(live.get(id)!.document.offers[lager]).toMatchObject({
@@ -179,6 +182,26 @@ it("reopens and publishes a raised price only on the menu that saved it", async 
       grossPrice: id === f.lunch ? price : null,
     });
   }
+
+  await app(async (tx) => {
+    await updateMenuItem(tx, f.drinksMenu, await offerOf(tx, f.drinksMenu, f.lager), {
+      grossPrice: "5.00",
+    });
+    await addMember(tx, f.drinks, product(f.burger));
+  });
+  const priceOn = async (id: string, productId: string) => {
+    const live = await app((tx) => readLiveDocuments(tx, [id]));
+    return Object.values(live.get(id)!.document.offers).find(
+      (offer) => offer.productId === productId,
+    )?.unitPrice;
+  };
+  await publish(f.drinksMenu);
+  expect(await priceOn(f.drinksMenu, f.lager)).toBe("5.00");
+  expect(await priceOn(f.drinksMenu, f.burger)).toBe("12.00");
+  expect(await priceOn(f.lunch, f.burger)).toBeUndefined();
+  await publish(f.lunch);
+  expect(await priceOn(f.lunch, f.burger)).toBe("12.00");
+  expect(await priceOn(f.lunch, f.lager)).toBe("4.40");
 });
 
 describe("declarations in the published document", () => {

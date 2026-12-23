@@ -313,6 +313,8 @@ porcentaxe e preme **Aplica**. Para anular a subida, preme **Desfai** antes de v
 Podes axustar prezos concretos. Os menús pechados e os extras de pago conservan os seus prezos.
 O Mediodía conserva os seus prezos. Se máis adiante engades un prato ao Mediodía, fixa o seu prezo
 na Terraza por separado.
+Se cambias un prezo no Mediodía, mantense o que fixaches na Terraza. Volve publicar a Terraza para
+poñer alí á venda o prato novo.
 
 ## Declara os alérxenos e as dietas axeitadas para o prato {#allergens}
 

@@ -1166,8 +1166,9 @@ Escribe o nome dun prato en **Busca na carta** para atopalo na carta da pantalla
 cartas dispoñibles agora. Se non atopas ningún produto, cambia a busca ou bórraa para volver a onde estabas.
 Se un prato aparece en varias cartas activas, só o verás unha vez na busca.
 
-Na carta do persoal ves o prezo da carta principal dese servizo se vende o mesmo prato
-ou variante por separado. Se non, ves o prezo da carta do persoal.
+Na carta do persoal ves o prezo da carta principal da zona para ese servizo se vende o mesmo prato
+ou variante por separado. Se non, ves o prezo da carta do persoal. Se a clientela pasa do comedor á
+terraza, os pratos xa pedidos conservan o seu prezo. Os novos pedidos levan os prezos da terraza.
 
 Abre unha sección para ver todos os seus pratos nunha páxina. Toca un nome baixo a ruta para ir
 a esa subsección. Desliza os nomes cara a un lado para ver máis. Toca a casa da ruta para volver

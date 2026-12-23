@@ -101,6 +101,8 @@ Select a block to change its role or headcount. Drag its top or bottom edge to c
 
 Open **Periods** under **Venue setup**, beside **Calendar**. Choose a row to edit it, or **Add period** to create one. To keep the list open while you edit on a computer, right-click the row or **Edit** in its **⋮** menu and open the link in a new tab. Use the row’s **⋮** menu to edit or delete it. In a standard week or special day, choose the pencil beside a period to edit its details. Open the pencil link in a new tab to edit the period on **Periods**.
 
+Publish the Terrace menu, then open Lunch in **Periods**. Under **Menu by zone**, choose Terrace for the terrace and select **Save**. Leave the dining room on **Inherit** to use the period’s **Customer menu**.
+
 Open **Colour** to see which other periods in the department use each colour. The season editor shows which other seasons use each colour.
 
 Check the hours beside or below the period name for the current season’s standard week. Choose a season or special day link to check its timetable. **Now** marks the period each department is serving.

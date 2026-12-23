@@ -101,6 +101,8 @@ Selecciona un bloc per canviar-ne el rol o el nombre de persones. Arrossega’n 
 
 Obri **Períodes** a **Configuració del local**, al costat de **Calendari**. Tria una fila per editar-la, o **Afig un període** per crear-ne un. Per mantenir la llista oberta mentre edites en un ordinador, fes clic amb el botó dret a la fila o a **Edita** del seu menú **⋮** i obri l’enllaç en una pestanya nova. Fes servir el menú **⋮** de la fila per editar-la o eliminar-la. A la setmana habitual o en un dia especial, tria el llapis del costat d’un període per editar-ne els detalls. Obri l’enllaç del llapis en una pestanya nova per editar el període a **Períodes**.
 
+Publica la carta Terrassa i obri Migdia a **Períodes**. A **Carta per zona**, tria Terrassa per a la terrassa i prem **Guarda**. Deixa el menjador a **Hereta** per fer servir la **Carta per als clients** del període.
+
 Obri **Color** per veure quins altres períodes del departament fan servir cada color. L’editor de temporades mostra quines altres temporades fan servir cada color.
 
 Consulta l’horari del costat o de sota del nom del període per a la setmana habitual de la temporada actual. Tria l’enllaç d’una temporada o d’un dia especial per consultar-ne l’horari. **Ara** marca el període que servix cada departament.
