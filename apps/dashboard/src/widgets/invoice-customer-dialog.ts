@@ -1,3 +1,4 @@
+import { focusAsHeading } from "@waitron/ui/src/heading-focus.js";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -117,7 +118,7 @@ export class InvoiceCustomerDialog extends LitElement {
         margin-block-start: var(--wt-space-2);
       }
       wt-data-table::part(customer-detail) {
-        font-size: 0.875em;
+        font-size: var(--wt-font-size-sm);
         color: var(--wt-color-text-muted);
       }
       p {
@@ -322,7 +323,11 @@ export class InvoiceCustomerDialog extends LitElement {
             variant="secondary"
             aria-label=${t("invoice_customer.more") + " · " + title}
             data-test="more"
-            @click=${() => {
+            @click=${(event: Event) => {
+              const heading = (event.currentTarget as HTMLElement)
+                .closest("section")!
+                .querySelector("h3")!;
+              focusAsHeading(heading);
               this.expanded = new Set(this.expanded).add(index);
             }}
           >
@@ -366,7 +371,7 @@ export class InvoiceCustomerDialog extends LitElement {
         cell: (r) => (r.receipt ? rowLinkChevron() : html`<span part="row-link-chevron"></span>`),
       });
     return html`<section>
-      <h3 role="status">${title}</h3>
+      <h3><span role="status">${title}</span></h3>
       <wt-data-table
         aria-label=${title}
         noMatchesMessage=${tableNoMatches()}

@@ -3054,6 +3054,14 @@ describe("requests' time limits", () => {
     expect(late.settled).toEqual({ error: { code: "connection.timed_out" } });
   });
 
+  it("gives up on customer search at the usual read limit", async () => {
+    const out = track(
+      new DashboardApi("", answersAfter(240_000, { customers: [] })).findCustomers("Ab123"),
+    );
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(out.settled).toEqual({ error: { code: "connection.timed_out" } });
+  });
+
   it("still gives up on another read at 30 seconds", async () => {
     const out = track(new DashboardApi("", answersAfter(240_000, [])).listReaders());
 

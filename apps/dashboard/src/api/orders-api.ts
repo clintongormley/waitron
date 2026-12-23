@@ -1,5 +1,9 @@
 import type { RecipientIdentifierType, RecipientIdentifier } from "@waitron/country-packs";
-import type { DashboardRequest, DownloadedFile } from "@waitron/dashboard-kit";
+import {
+  READ_TIME_LIMIT_MS,
+  type DashboardRequest,
+  type DownloadedFile,
+} from "@waitron/dashboard-kit";
 import type { AllergenDeclaration as AllergenEntry, PendingDiscountView } from "@waitron/shared";
 import { ReportingApi } from "./reporting-api.js";
 
@@ -253,7 +257,9 @@ export class OrdersApi extends ReportingApi {
     this.#request = request;
   }
   findCustomers(input: string): Promise<CustomerSearchDto> {
-    return this.#request("/management-api/invoice-customers/personal-data", "POST", input);
+    return this.#request("/management-api/invoice-customers/personal-data", "POST", input, {
+      timeLimitMs: READ_TIME_LIMIT_MS,
+    });
   }
   downloadInvoiceCustomerData(
     taxId: string,
