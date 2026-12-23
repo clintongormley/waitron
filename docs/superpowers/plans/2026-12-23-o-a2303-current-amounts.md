@@ -15,9 +15,9 @@ Read: `state/foot-amounts.ts`, `state/bill-state.ts`, `screens/bill-money-notice
 |---|---|---|
 | What is still to pay with a card waiting | `outstandingAt` in `bill-money-notice.ts`, which draws "Still to pay" in the same panel | Used as it is, for the button too |
 | Pay with no amount | `payAmountPending` in `order-foot.ts` draws the word alone and keeps the room | Used |
-| What Pay shows before cash is chosen | `quietAmount()` in the bill payment window, which follows the bill | Used |
-| Forgetting a card mark after a check | `checkedWindowCard`, `clearMissing`, `answeredBy` | Used; called where it is missed |
-| "Nothing left owing" on a receipt | `correctivesOf` and the sum in `leavesNothingOwing` | Extended to the receipt itself |
+| What Pay shows before cash is chosen | `quietAmount()` in the bill payment window, which follows the bill | Used for the whole bill and a share |
+| Forgetting a card mark after a check | `checkedWindowCard`, `clearMissing`, `noteListedPayments` | Not enough: none compares ids for every mark; one new function does |
+| "Nothing left owing" on a receipt | `correctivesOf`, the sum in `leavesNothingOwing`, and `tipHistory`'s query per page | Used for the page's rows |
 
 ## Current design
 
@@ -36,43 +36,71 @@ Order foot (`widgets/order-foot.ts`), Cash page (`widgets/cash-pay.ts`), Find a 
    it says "Pay 30.00" with nothing left to take. Bill actions repeats the wrong figure.
    *Cause:* `payEstimate` (`till-table-order-pay-summary.ts:192`) starts from the bill's own figure, which
    ignores money a waiting card holds; `#draftBillDue` returns early when a card is waiting.
-   *Change:* when the balance on screen holds money for a waiting card, `payEstimate` is the total with
-   the unsent dishes, less what was received and what is held, never below zero. At zero, Pay stays, and
-   opens the waiting payment as now, but shows its word without an amount.
-   *Tests:* the button with 30.00 of 53.20 waiting; with an unsent dish too; with nothing left; with no
-   card waiting (unchanged). Bill actions' figure in the first case.
+   *Change:* in `payEstimate`, when `reservedOf(balanceShown())` is set, the figure is
+   `draftBillDue(balance, draftTotal ?? balance.total)`, never below zero. In every other case (balance not
+   read, another bill's, the box's price still to come) today's figure stays. `#draftBillDue`'s early return
+   stays: `payOffered` uses it, and Pay would vanish at zero. At zero, Pay stays and opens the waiting
+   payment as now, but shows its word without an amount; Bill actions and the amount row
+   (`#billAmount`) show no €0.00.
+   "Still to pay at this table" keeps today's figures for every bill, since the other bills' figures do
+   not count waiting cards either: `tableOwes` and `stillToPayShows` get the old figure.
+   *Tests:* 30.00 of 53.20 waiting; with an unsent dish too; with nothing left; no card waiting (unchanged);
+   Bill actions in the first and third cases; the table total unchanged.
 
 2. **Pay's Cash page follows the bill.**
    *Seen:* 24.70 kept after another till made it 29.70.
    *Cause:* `#cashDue` is set when Cash opens and moves only with an answered quote; with no cash typed
    there is no quote to ask (`quoteRequest` returns null), so it never moves.
-   *Change:* when the bill's figures change while Cash is open, the amount becomes the new one. Cash that
-   was typed or chosen is kept, and the short-cash message appears by the rule that is there now.
-   *Tests:* nothing typed; an amount typed; the Exact tile chosen (its old amount is kept as typed cash
-   is, and Take payment refuses it as short). A tip or a share already chosen keeps its own amount rule.
+   *Change:* when the bill's balance changes while Cash is open, until a fresh quote answers:
+
+   | Way | Amount |
+   |---|---|
+   | Whole, share | `quietAmount()` |
+   | An amount | the smaller of the amount typed and what is still owed |
+   | Items | the last amount the box gave (`quietAmount()` is blank there) |
+
+   Cash typed or chosen is kept, and the short-cash message appears by the rule that is there now. The Exact
+   and round tiles follow the new amount.
+   *Tests:* each way with nothing typed, bill up and bill down; an amount typed; Exact chosen, then the bill
+   goes up.
 
 3. **Once the box says the card was not charged, nothing says it may have been.**
    *Seen:* "This payment is recorded as not taken" beside "may have gone through" under Defer payment, on
    a table's bill. In Find a bill the old warning keeps Defer payment and Reopen bill grey until Pay is
    opened (from #6178).
-   *Likely cause, to prove with the failing test first:* `#pendingRead` (`bill-payment-results.ts:334`)
-   calls `checkedWindowCard` only for a bill opened from Find a bill, so a table's bill keeps its mark in
-   `unknownCardOutcome`. For Find a bill, find the read that shows no payment waiting and leaves the mark.
-   *Change:* a read from the box that settles the card's fate clears the mark in both places.
-   *It must not clear:* while any payment on the bill is still waiting; when the read failed; when the mark
-   is for another card (`mark.submissionId`); when the read was sent before the card was.
-   A test for each, because a mark cleared too early lets a guest be charged twice.
+   *Cause, shown by a test in the plan's review:* the till remembers an unanswered card as a mark
+   (`unknownCardOutcome`). Several reads show the card's result and leave the mark: `#pendingRead` for a
+   table's bill (`bill-payment-results.ts:334`), `#freeShownPayment` (:519), a successful Check again through
+   `onBillPayConfirm` (:888), ordinary balance reads (`showBillPayingBalance` :228,
+   `till-table-reads.ts:722`). For Pay for items the mark is on the table's bill and the payment on the
+   items' bill. Find a bill reads only `getFindBill`, which does not list every waiting card.
+   `checkedWindowCard` cannot simply be called in more places: it does not compare the answered card with
+   the marked one, and clears the mark of a different card.
+   *Change:* one function in a new file settles marks by submission id (#6178's `noteListedPayments` is the
+   model), called from each read above. Find a bill reads `getBillBalance` when it opens or refreshes a
+   marked bill, and settles from that answer.
+   *It clears a card only when a balance or a check answer lists that card's own id as received, declined
+   or failed.* `clearMissing`'s `not_received` case stays as it is. It never clears:
+   - when the marked id is not in the answer, or is still waiting;
+   - another card: with an earlier or a second card unanswered, only the answered one goes;
+   - from `getFindBill`, a failed read, or a read sent before the card was;
+   - Pay's whole-bill card without `dropWholeBill` and reading the amount again, as `settleCardMark` does.
+
+   A test for each, because a mark cleared too early lets a guest be charged twice. First check whether the
+   box can ever turn a failed payment into a received one; if it can, stop and say so.
 
 4. **Find a bill says a cancelled receipt was cancelled.**
    *Seen:* A-402, cancelled and never paid, listed as "Unpaid".
-   *Change:* the box adds `cancelled: true` to a sale or full invoice whose correctives leave nothing
-   owing. The row says "Cancelled" where it said "Unpaid". A row with payments keeps its payment words, and a
-   receipt really unpaid keeps "Unpaid". The receipt's own page has no such word (it says "Everything on
-   this receipt has been refunded"), so the word is the one used for cancelled receipts elsewhere, in
-   every language the till has.
-   The sum is worked out for the 50 rows of the page, never for every sale searched.
-   *Tests:* on the box: cancelled unpaid, part corrected, paid then wholly refunded, unpaid. On the till:
-   the word for each, and that the list still opens the receipt.
+   *Change:* for the page's `sale` and `full-invoice` rows, a second query over their ids (as `tipHistory`
+   does) finds those with at least one correction and nothing left owing, and the box adds
+   `cancelled: true`. A free receipt of €0.00 with no correction is not cancelled. The row says "Cancelled"
+   where it said "Unpaid". A row with payments keeps its payment words, and a receipt really unpaid keeps
+   "Unpaid". The receipt's own page has no such word (it says "Everything on this receipt has been
+   refunded"). New words, following the till's words for a cancelled receipt: en Cancelled, es Anulado,
+   ca and ca-valencia Anul·lat, gl Anulado, and a Basque word where the neighbouring keys have one.
+   Not `station.notice.void`, the kitchen's word.
+   *Tests:* on the box: cancelled unpaid, replaced then cancelled, part corrected, paid then wholly
+   refunded, unpaid, free. On the till: the word for each.
 
 5. **Spanish «escríbelo» becomes «escríbela»** (`i18n/strings.ts:5823`; it speaks of «una cantidad»).
 
@@ -86,15 +114,16 @@ the tap shows the amount, the button takes it.
 ## How it is built
 
 Three implementers in turn, each test first: (a) changes 1 and 2; (b) change 3; (c) changes 4 and 5.
-Files at their size limit: `widgets/bill-pay-dialog.ts` (1,480 of 1,480) and
-`screens/till-table-order-screen.ts` (1,599 of 1,610): add nothing net to the first.
+Files at or near their size limit: `widgets/bill-pay-dialog.ts` (1,480 of 1,480),
+`state/bill-payment-results.ts` (996 of 1,000), `screens/found-bill-opening.ts` (998 of 1,000) and
+`screens/till-table-order-screen.ts` (1,599 of 1,610): new code goes in other files.
 `till-app.ts` has its own limit: check it with `scripts/product-file-size.test.ts`.
 
 Land-check:
-product: 40-130
-tests: 200-600
+product: 90-220
+tests: 250-700
 files:
 - apps/till/src/**
 - apps/server/src/find-bill-*
-- packages/orders-sales/src/find-bill-types.ts
+- apps/till/test/**
 - docs/superpowers/plans/2026-12-23-o-a2303-current-amounts.md
