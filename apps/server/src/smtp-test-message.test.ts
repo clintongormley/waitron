@@ -1,4 +1,4 @@
-import { smtpTestMessage } from "./i18n/smtp-test.js";
+import { SMTP_TEST, smtpTestMessage } from "./i18n/smtp-test.js";
 import { describe, expect, it } from "vitest";
 import { sendSmtpTestMessage } from "./smtp-test-message.js";
 import { smtpRig, smtpTestTls } from "./testing/smtp-settings-fixture.js";
@@ -8,6 +8,7 @@ describe("SMTP setup test message", () => {
     const catalan = smtpTestMessage("ca-ES");
     const valencian = smtpTestMessage("ca-ES-valencia");
     expect(valencian.subject).toBe(catalan.subject);
+    expect(valencian.text).toBe(SMTP_TEST["ca-ES-valencia"].text);
     expect(valencian.text).not.toBe(catalan.text);
   });
 

@@ -109,6 +109,12 @@ describe("partOfAlert", () => {
     expect(partOfAlert({ area: "box", code: "start.selling_unconfirmed" })).toBeNull();
   });
 
+  it("keeps a scheduled backup failure off a running continuous copy", () => {
+    const warning = alert("backup.archive_settings_unusable", "backup");
+    expect(partOfAlert(warning, "streaming")).toBeNull();
+    expect(partOfAlert(warning, "off")).toBe("bucket");
+  });
+
   it("leaves every other alert off the rows", () => {
     expect(partOfAlert({ area: "kitchen", code: "station.printer_down" })).toBeNull();
     expect(partOfAlert({ area: "backup", code: "backup.destination_failed" })).toBeNull();
