@@ -44,17 +44,21 @@ It also leaves out what a refund left owing on a settled or reopened bill, which
 read does count.
 An overpaid bill left open with no receipt because a dish was not made is on no list the next day:
 Find a bill, the alert and Sales & takings list an open bill only once it has its receipt.
-A reopened bill can come to less than an advance on it, and is then listed. Refund clears it, from
+A reopened bill can come to less than an advance on it, and is then listed. A refund clears it, from
 the cash or card first or from the advance; Keep as tip is refused (`bill.below_advances`) while part
 of the extra lies in the advance. Example: €140.00 with a €100.00 advance and €40.00 cash; give €30.00
 back as goodwill, reopen the bill and take €20.00 off. Up to €10.00 of the €20.00 can be kept or come
-from the cash, the rest only from the advance.
-One such bill stays listed whatever is pressed. A dish with goodwill given back on it cannot be cancelled
-(`bill.dish_holds_goodwill`), but that is not checked when cancelling it leaves the bill below its
-advances. Example: €26.00 (Salad bowl €20.00, Soup €6.00) with a €10.00 advance and €16.00 cash; give
-€8.00 back, reopen the bill and cancel the Salad bowl. €20.00 is listed: €8.00 of the cash can go back,
-then the last €12.00 can be neither refunded nor kept, Print is refused and the day close leaves
-the bill alone (`refuseGoodwillGivenAway`, `apps/server/src/bill-reopen-change.ts`).
+from the cash, the rest only from the advance. Find a bill's window offers no Refund for the part that
+lies in an advance, though the box accepts one (`refundDestinations`, `apps/server/src/bill-balance.ts`):
+there it offers €10.00 from the cash, then none, and for a bill whose extra lies only in an advance,
+none at all.
+One such bill cannot be settled by Refund, Keep as tip, Print or the day close. A dish with goodwill
+given back on it cannot be cancelled (`bill.dish_holds_goodwill`), but that is not checked when
+cancelling it leaves the bill below its advances. Example: €26.00 (Salad bowl €20.00, Soup €6.00)
+with a €10.00 advance and €16.00 cash; give €8.00 back, reopen the bill and cancel the Salad bowl.
+€20.00 is listed: €8.00 of the cash can go back, then the last €12.00 can be neither refunded nor
+kept, Print is refused and the day close leaves the bill alone (`refuseGoodwillGivenAway`,
+`apps/server/src/bill-reopen-change.ts`).
 [Design](../superpowers/specs/2026-12-02-overpaid-bills-simpler-design.md);
 [earlier design](../superpowers/specs/2026-11-24-overpaid-open-bills-design.md).
 
