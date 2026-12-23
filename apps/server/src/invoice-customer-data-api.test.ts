@@ -170,6 +170,7 @@ describe("the invoice customer search", () => {
       { name, email, language: "en" },
     );
     const collection = {
+      groupId: expect.any(String),
       name,
       email,
       invoices: [],
@@ -199,10 +200,16 @@ describe("the invoice customer search", () => {
       amount: 1000,
       state: "initiated",
     });
-    expect(await (await lookup("red@house")).json()).toEqual({
+    const shared = async () =>
+      (await (await lookup("red@house")).json()) as {
+        customers: [{ groupId: string }, { groupId: string }];
+      };
+    const result = await shared();
+    expect(result).toEqual({
       customers: [
         collection,
         {
+          groupId: expect.any(String),
           email,
           invoices: [],
           payments: [
@@ -217,6 +224,12 @@ describe("the invoice customer search", () => {
         },
       ],
     });
+    const [guest, payer] = result.customers;
+    expect(guest.groupId).not.toBe(payer.groupId);
+    await db.update(payments).set({ amount: 1100 }).where(eq(payments.billPaymentId, "guest-card"));
+    const changed = await shared();
+    expect(changed.customers[0].groupId).toBe(guest.groupId);
+    expect(changed.customers[1].groupId).not.toBe(payer.groupId);
     expect(await (await lookup("REED")).json()).toEqual({ customers: [collection] });
   });
 
@@ -298,6 +311,7 @@ describe("the invoice customer search", () => {
     expect(await response.json()).toEqual({
       customers: [
         {
+          groupId: expect.any(String),
           taxId: "12345678Z",
           receipts: jordiReceipts(),
           invoices: [
@@ -342,6 +356,7 @@ describe("the invoice customer search", () => {
     expect(await response.json()).toEqual({
       customers: [
         {
+          groupId: expect.any(String),
           taxId: "B76543214",
           receipts: [
             {
@@ -726,7 +741,12 @@ it("keeps a resend apart from the named customer and counts recipients, not atte
   await add(4, email);
   expect.soft(await (await lookup("copy1@")).json()).toEqual({
     customers: [
-      { email, invoices: [], receipts: [{ saleId: j1, invoice: "FF/1", status: "sent", sentAt }] },
+      {
+        groupId: expect.any(String),
+        email,
+        invoices: [],
+        receipts: [{ saleId: j1, invoice: "FF/1", status: "sent", sentAt }],
+      },
     ],
   });
   expect(await (await lookup("12345678Z")).json()).toMatchObject({
