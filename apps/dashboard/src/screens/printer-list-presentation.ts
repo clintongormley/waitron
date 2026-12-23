@@ -149,6 +149,11 @@ export const printerListStyles = css`
       white-space: nowrap;
     }
   }
+  @container (inline-size < 1000px) {
+    #printers-table:not([phone-rows])::part(printer-lines-cell) {
+      padding-block-end: var(--wt-space-2);
+    }
+  }
   @container (inline-size < 440px) {
     .printer-attention::part(bar) {
       padding-block: var(--wt-space-2) var(--wt-space-3);
@@ -455,6 +460,9 @@ function printerUseLines(
   ]);
   return uses.filter(([, names]) => names.length > 0);
 }
+
+export const printerCellParts = (row: PrinterTableRow, usage: PrinterUsage): string =>
+  `printer-list-cell${printerUseLines(row, usage).length > 1 ? " printer-lines-cell" : ""}`;
 
 function printerUsageRead(row: PrinterTableRow, usageRead: PrinterUsageRead): boolean {
   return (

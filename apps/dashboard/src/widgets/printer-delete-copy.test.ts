@@ -131,6 +131,7 @@ describe("printer delete confirmation", () => {
       const words = t("printers.delete_department_name").replace("{name}", "Terrace");
       expect(departmentSentence()).toBe(t("printers.delete_remove").replace("{targets}", words));
       expect(words).not.toBe("the Terrace department");
+      expect(departmentSentence()).not.toMatch(/\bde el\b/);
     },
   );
 

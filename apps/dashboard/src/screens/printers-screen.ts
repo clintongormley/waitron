@@ -143,6 +143,7 @@ import {
   printerPhoneRow,
   printerRowId,
   printerStatusColumn,
+  printerCellParts,
   printerUses,
   type PrinterTableRow,
   type PrinterUsage,
@@ -3804,7 +3805,7 @@ export class PrintersScreen extends LitElement {
               )}
             .rowKey=${(r: PrinterTableRow) => `${r.kind}:${printerRowId(r)}`}
             .rowHref=${(r: PrinterTableRow) => printerAddress("printers", printerRowId(r))}
-            .rowCellParts=${() => "printer-list-cell"}
+            .rowCellParts=${(row: PrinterTableRow) => printerCellParts(row, this.usage)}
             .rowClick=${(r: PrinterTableRow, opener: HTMLElement) =>
               this.#showPrinterStatus(printerRowId(r), opener)}
             .rowClickLabel=${(r: PrinterTableRow) =>
