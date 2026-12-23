@@ -10555,6 +10555,22 @@ describe("dashboard-app: remaining faces and shell controls", () => {
     ).toBe(true);
   });
 
+  it.each([true, false])("passes Manage menus to the Cloud screen (%s)", async (held) => {
+    history.replaceState(null, "", "/cloud");
+    const api = faceApi();
+    const others = meResponse.permissions.filter((permission) => permission !== "menu.manage");
+    api.getMe = vi.fn().mockResolvedValue({
+      ...meResponse,
+      permissions: held ? [...others, "menu.manage"] : others,
+    });
+    const { el } = await mountWidget<DashboardApp>("dashboard-app", { api, request: stubRequest });
+    await flush(el);
+    const screen = el.shadowRoot!.querySelector<CloudServicesScreen>(
+      "dashboard-cloud-services-screen",
+    )!;
+    expect(screen.canManageMenus).toBe(held);
+  });
+
   it("handles the retired Sections address as an unknown screen", async () => {
     history.replaceState(null, "", "/sections");
     const { el } = await mountWidget<DashboardApp>("dashboard-app", {

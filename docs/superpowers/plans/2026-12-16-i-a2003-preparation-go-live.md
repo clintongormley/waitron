@@ -28,6 +28,10 @@ Claude reviewed the plan. On 16 Dec at 15:19 the watcher cleared it with single-
 - [ ] Extract `cloud-pairing.ts` from `cloud-client.ts`. Extend `cloud-boot-connection.ts` and `cloud-client-types.ts`. Preserve test handover restrictions. Before signing, check origin and node, require a changed 32-byte key from `freshHandoverTunnelKey` and save request ID, source, node, fresh Ed25519 pair and rotated WireGuard public key in `cloud/connection.json`. Resume with a null database venue ID.
 - [ ] Encode three actions in `packages/contract/src/signing/pairing-proof.ts` per Cloud’s `docs/waitron-integration-contract.md:233–271` (`waitron-cloud-pair-go-live-v1`). Sign with fresh timestamps. Pin exact bytes, both keys and IDs in `pairing-proof.test.ts`. Keep Cloud’s owner and source checks and `cloud-api.ts` confirmation. On matching registration save venue ID and clear pending details together.
 - [ ] **Automatically restore only services enabled in Prepare.** Republish imported menus, reopen each saved address, turn on Remote access (off by default in production, `cloud-tunnel.ts:94–96`) and start daily Cloud backups via #5832. Test both enabled and disabled settings.
+
+  **2026-12-23 (A2271):** a menu already published on the Live box keeps that version. Waitron
+  publishes only a menu unchanged since import with nothing scheduled. A menu that was online and was
+  deleted, or whose address was changed, on the Live box is named after the switch, not reopened.
 - [ ] In `cloud-client.test.ts` with `apps/server/test/cloud-fixture.ts`, check missing keys or mismatched origin/node send nothing. Preserve attempts without fallback on placement or binding 409 (`cloud.binding_conflict`) and 503 (`cloud.unavailable`). Recover lost completion through status after restart. Retry completion only while awaiting local confirmation. Only **Start again** after checking status rotates keys for fresh approval.
 
 ## Paired local check after both PRs · Estimate 100–150 rehearsal lines

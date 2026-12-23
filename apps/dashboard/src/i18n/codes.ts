@@ -381,10 +381,10 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Non se pode ler a conexión gardada con Cloud.",
   },
   "cloud.menu_changed": {
-    "ca-ES": "La carta {menu} ha canviat des de la importació.",
-    en: "{menu} has changed since import.",
-    es: "La carta {menu} ha cambiado desde la importación.",
-    "gl-ES": "A carta {menu} cambiou desde a importación.",
+    "ca-ES": "{menu} està sense publicar.",
+    en: "{menu} is unpublished.",
+    es: "{menu} está sin publicar.",
+    "gl-ES": "{menu} está sen publicar.",
   },
   "cloud.binding_conflict": {
     "ca-ES": "Les dades de connexió han canviat o la sol·licitud anterior continua activa.",
@@ -4093,6 +4093,7 @@ export function codeMessage(
   locale: string = currentLocale(),
   params?: {
     menu?: unknown;
+    menuId?: unknown;
     reason?: unknown;
     field?: unknown;
     name?: unknown;

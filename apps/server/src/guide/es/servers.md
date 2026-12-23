@@ -506,10 +506,13 @@ volver a comprobar la conexión.
 Activar el acceso remoto pide la [confirmación de identidad compartida](staff.md#account-access).
 Desactivarlo no pide una nueva confirmación de identidad.
 
-Si cambias una carta importada o su dirección web antes de que Cloud acepte el paso a ventas reales,
-el servidor rechaza el cambio. Si Cloud ya lo ha aceptado pero se pierde la respuesta, elige
-**Comprobar conexión**. **Servicios Cloud** indica qué cartas modificadas quedaron sin publicar.
-Las demás cartas publicadas conservan sus direcciones impresas.
+Si **Servicios Cloud** dice que una carta importada está sin publicar, elige
+**Revisar y publicar**, después **Publicar ahora**, y vuelve a conectar. Si hay una versión
+programada, cancélala antes en **Versiones programadas**. Después del paso a ventas reales, la
+dirección impresa de la carta abre la versión que has publicado. Si has eliminado una carta importada
+que estaba en línea, o has cambiado su dirección, **Servicios Cloud** la nombra después del paso.
+Para volver a usar su dirección impresa, escríbela en **Carta para clientes** de una carta publicada,
+activa **En línea** y guarda. Si se pierde la respuesta al paso, elige **Comprobar conexión**.
 
 Después de restaurar una copia, [conecta el servidor con Cloud](backup-recovery.md#after-recovery), aunque la copia se hiciera con el local conectado.
 

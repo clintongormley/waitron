@@ -9,6 +9,9 @@ export function exportFieldError(passphrase: string, confirm: string) {
   return null;
 }
 
+export const menuReviewPath = (menuId: string) =>
+  `/menus/menu/${encodeURIComponent(menuId)}/view/preview`;
+
 export function exportRefusal(error: unknown): { message: string; review?: string } {
   if (codeOf(error) === "configuration_export.menu_changed") {
     const { menuId, menu, dish, draft, live } = (
@@ -25,7 +28,7 @@ export function exportRefusal(error: unknown): { message: string; review?: strin
             live: formatMoney(live, currentLocale()),
           })
         : fill("backup.configuration.menu_changed", { menu });
-    return { message, review: `/menus/menu/${encodeURIComponent(menuId)}/view/preview` };
+    return { message, review: menuReviewPath(menuId) };
   }
   return { message: t("backup.configuration.request_error") };
 }

@@ -452,10 +452,13 @@ starting it, choose **Refresh status** to check the connection again.
 Turning remote access on asks for the [shared sign-in confirmation](staff.md#account-access).
 Turning it off needs no new sign-in confirmation.
 
-If you change an imported menu or its web address before Cloud accepts the switch to live sales,
-the box refuses the switch. If Cloud has already accepted it but the reply is lost, choose
-**Check connection**. **Cloud services** names each changed menu the box skipped. The other
-published menus keep their printed addresses.
+If **Cloud services** says an imported menu is unpublished, choose **Review and publish**, then
+**Publish now**, and connect again. If a version is scheduled, cancel it first under
+**Scheduled versions**. After the switch to live sales, the menu's printed address opens the version
+you published. If you deleted an imported menu that was online, or changed its address,
+**Cloud services** names it after the switch. To use its printed address again, enter it in
+**Customer menu** on a published menu, switch on **Online** and save. If the reply to the switch is lost,
+choose **Check connection**.
 
 After you restore a backup, [connect the box to Cloud](backup-recovery.md#after-recovery), even if the backup was made while the venue was connected.
 

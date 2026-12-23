@@ -1,17 +1,23 @@
 import { loadKeyRing } from "@waitron/credentials";
 import {
   addProductToMenu,
+  cancelMenuPublication,
   createMenu,
   createProduct,
+  deleteMenu,
   menuVersions,
   previewMenu,
+  publishMenu,
+  queueMenuPublication,
   updateMenuItem,
   readCustomerMenuOnlineSettings,
+  saveCustomerMenuOnlineSettings,
 } from "@waitron/menu";
 import { menus, settings, readVenueSettings } from "@waitron/db";
 import { readArchiveSettings } from "./archive-settings.js";
 import { createTurns } from "./backup-turns.js";
 import { createCloudBootConnection, preparationGoLive } from "./cloud-boot-connection.js";
+import { createPublicMenuView } from "./customer-menu-public-view.js";
 
 import { seedPersons, setBuiltInRoleForTest } from "@waitron/identity/test/person-rows.js";
 import { createStaffApp } from "./cloud-remote.js";
@@ -27,8 +33,8 @@ import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { seedVenueSettings, seedTaxpayer } from "@waitron/db/testing/seed.js";
 import { eq, sql } from "drizzle-orm";
-import { expect, it, vi } from "vitest";
-import { withTransaction, withFoldedPersonChanges } from "@waitron/db";
+import { expect, it, onTestFinished, vi } from "vitest";
+import { type Transaction, withTransaction, withFoldedPersonChanges } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import {
@@ -2243,12 +2249,16 @@ it.each([
       if (scenario === "address before") await address("changed", true);
       else await price("7.25");
       const changed = await confirm();
+      if (scenario === "address before") {
+        expect(changed.status).toBe(200);
+        expect(await changed.json()).toMatchObject({ skippedMenus: ["Lunch"] });
+        return;
+      }
       expect(changed.status).toBe(409);
       expect(await changed.json()).toMatchObject({
         error: { code: "cloud.menu_changed", params: { menu: "Lunch" } },
       });
       expect(f.pairingRequests.map((r) => r[2])).not.toContain("complete");
-      if (scenario === "address before") return;
       await price(null);
       f.conflict(true);
       expect((await confirm()).status).toBe(409);
@@ -2303,7 +2313,9 @@ it.each([
             state: "complete",
             skippedMenus: ["Lunch"],
           });
-          expect(await suite.db.select().from(menuVersions)).toEqual([]);
+          expect(await suite.db.select().from(menuVersions)).toMatchObject(
+            scenario === "reassigned" ? [{ createdBy: manager.id, contentHash: hash }] : [],
+          );
           expect((await readVenueSettings(suite.db)).doc.cloudVenueId).toBe(f.venueId);
           expect(await readArchiveSettings(suite.db, ring)).toMatchObject({
             enabled: true,
@@ -2395,4 +2407,279 @@ it("the production boot connection refuses an import from a different Cloud befo
   } finally {
     await f.close();
   }
+});
+
+/** A box holding these imported menus, one Connect away from live sales. A menu was live and online
+ * in preparation, at its lower-case name, unless its entry says otherwise. */
+async function importedVenue(
+  imported: Record<string, { address?: null; published?: boolean; online?: boolean }>,
+) {
+  const f = await installationFixture(undefined, { environment: "production", unpaired: true });
+  onTestFinished(() => f.close());
+  const manager = await person("manager");
+  const nodeId = randomUUID();
+  await seedVenueSettings(suite.db);
+  await seedTaxpayer(suite.db);
+  const act = <T>(work: (tx: Transaction) => Promise<T>) => withTransaction(suite.db, work);
+  const saved = [];
+  const ids: Record<string, { id: string; itemId: string }> = {};
+  for (const [name, { address, published = true, online = true }] of Object.entries(imported)) {
+    const menu = await act(async (tx) => {
+      const { id } = await createMenu(tx, { name });
+      const product = await createProduct(tx, {
+        name: `${name} soup`,
+        categoryId: null,
+        unitId: null,
+        unitPrice: "5.00",
+      });
+      const item = await addProductToMenu(tx, { menuId: id, productId: product.id });
+      const printed = address === null ? null : name.toLowerCase();
+      await tx.update(menus).set({ onlineAddress: printed }).where(eq(menus.id, id));
+      ids[name] = { id, itemId: item.id };
+      return { id, address: printed, published, online, hash: (await previewMenu(tx, id)).hash };
+    });
+    saved.push(menu);
+  }
+  const source = {
+    nodeId,
+    origin: "https://cloud.example.test",
+    venueId: f.venueId,
+    installationId: randomUUID(),
+    remoteAccess: false,
+    cloudBackups: false,
+    menus: saved,
+  };
+  await seedVenueSettings(suite.db, { preparation: source });
+  const client = createCloudConnection(f.options);
+  const { requestId } = await client.start();
+  f.approve();
+  await client.check();
+  await f.options.forgetVenueId();
+  const file = join(f.stateDir, "cloud/connection.json");
+  const tunnelPublicKey = randomBytes(32).toString("base64");
+  await writeFile(join(f.stateDir, "public-key"), tunnelPublicKey);
+  const pairing = JSON.parse(await readFile(file, "utf8"));
+  const goLive = { sourceInstallationId: source.installationId, nodeId, tunnelPublicKey };
+  await writeFile(file, JSON.stringify({ ...pairing, goLive }));
+  const ring = loadKeyRing({
+    WAITRON_CREDENTIALS_KEY: Buffer.alloc(32, 7).toString("base64"),
+    WAITRON_CREDENTIALS_KEY_VERSION: "1",
+  });
+  const live = preparationGoLive({ db: suite.db, ring, nodeId }, createTurns(), async () => {});
+  const connection = createCloudConnection({
+    ...f.options,
+    readVenueId: async () => (await readVenueSettings(suite.db)).doc.cloudVenueId,
+    tunnelDir: f.stateDir,
+    preparation: {
+      ...live,
+      read: async (checkMenus) => {
+        const read = await live.read(checkMenus);
+        return read && { ...read, origin: f.options.origin };
+      },
+    },
+  });
+  const app = new Hono();
+  mountCloudApi(
+    app,
+    { db: suite.db, connection, managementOrigin: "https://venue.test", isPrimary: () => true },
+    () => {},
+  );
+  const post = async (action: string, body: object) => {
+    const reply = await app.request(`/management-api/cloud/${action}`, {
+      method: "POST",
+      headers: {
+        cookie: manager.cookie,
+        origin: "https://venue.test",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify(body),
+    });
+    return { status: reply.status, body: await reply.json() };
+  };
+  const { organisationId, legalBusinessId } = f;
+  return {
+    f,
+    manager,
+    act,
+    id: (name: string) => ids[name]!.id,
+    connect: () => post("complete", { requestId, organisationId, legalBusinessId }),
+    check: () => post("check", {}),
+    price: (name: string, grossPrice: string | null) =>
+      act((tx) => updateMenuItem(tx, ids[name]!.id, ids[name]!.itemId, { grossPrice })),
+    publish: (name: string) =>
+      act(async (tx) => {
+        const { hash } = await previewMenu(tx, ids[name]!.id);
+        return publishMenu(tx, ids[name]!.id, hash, manager.id);
+      }),
+    schedule: (name: string) =>
+      act(async (tx) => {
+        const { hash } = await previewMenu(tx, ids[name]!.id);
+        const tomorrow = new Date(Date.now() + 86_400_000);
+        return queueMenuPublication(tx, ids[name]!.id, hash, tomorrow, manager.id);
+      }),
+    moveAddress: (from: string, to: string) =>
+      act(async (tx) => {
+        const move = (id: string, onlineAddress: string | null) =>
+          tx.update(menus).set({ onlineAddress }).where(eq(menus.id, id));
+        await move(ids[from]!.id, null);
+        await move(ids[to]!.id, from.toLowerCase());
+      }),
+    published: async () => (await suite.db.select().from(menuVersions)).map(({ menuId }) => menuId),
+    /** The prices guests read, by the address they open. */
+    guests: async () => {
+      const view = createPublicMenuView(suite.db, "en");
+      try {
+        return Object.fromEntries(
+          [...(await view.read()).menus].map(([address, [first]]) => [
+            address,
+            [...new Set(JSON.stringify(first![1].menu).match(/\d+\.\d\d/g))].join(),
+          ]),
+        );
+      } finally {
+        view.close();
+      }
+    },
+  };
+}
+
+it("connects with a changed menu once it is published here, and guests get that version", async () => {
+  const venue = await importedVenue({ Lunch: {} });
+  await venue.price("Lunch", "7.25");
+  expect(await venue.connect()).toEqual({
+    status: 409,
+    body: {
+      error: { code: "cloud.menu_changed", params: { menuId: venue.id("Lunch"), menu: "Lunch" } },
+    },
+  });
+  expect(venue.f.pairingRequests.map((r) => r[2])).not.toContain("complete");
+  expect(await venue.published()).toEqual([]);
+  await venue.publish("Lunch");
+  const connected = await venue.connect();
+  expect(connected.status).toBe(200);
+  expect(connected.body.skippedMenus).toBeUndefined();
+  expect(await venue.guests()).toEqual({ lunch: "7.25" });
+});
+
+it.each([
+  ["differs", "9.99"],
+  ["matches the import", null],
+])("keeps the published version when a later draft %s", async (_, draft) => {
+  const venue = await importedVenue({ Lunch: {} });
+  await venue.price("Lunch", "7.25");
+  await venue.publish("Lunch");
+  await venue.price("Lunch", draft);
+  const connected = await venue.connect();
+  expect(connected.status).toBe(200);
+  expect(connected.body.skippedMenus).toBeUndefined();
+  expect(await venue.guests()).toEqual({ lunch: "7.25" });
+  expect(await venue.published()).toEqual([venue.id("Lunch")]);
+});
+
+it("never publishes a menu that was only a draft in preparation, even at a printed address", async () => {
+  const venue = await importedVenue({
+    Lunch: {},
+    Dinner: { address: null, published: false, online: false },
+    Supper: { published: false, online: false },
+  });
+  await venue.moveAddress("Lunch", "Dinner");
+  await venue.price("Supper", "7.25");
+  const connected = await venue.connect();
+  expect(connected.status).toBe(200);
+  expect(connected.body.skippedMenus).toEqual(["Lunch"]);
+  expect(await venue.published()).toEqual([venue.id("Lunch")]);
+  expect(await venue.guests()).toEqual({});
+  expect(
+    await suite.db
+      .select({ online: menus.onlineEnabled })
+      .from(menus)
+      .where(eq(menus.onlineEnabled, true)),
+  ).toEqual([]);
+});
+
+it("publishes and names a menu whose printed address moved to another menu", async () => {
+  const venue = await importedVenue({
+    Lunch: {},
+    Dinner: { address: null, published: false, online: false },
+  });
+  await venue.moveAddress("Lunch", "Dinner");
+  await venue.publish("Dinner");
+  const connected = await venue.connect();
+  expect(connected.status).toBe(200);
+  expect(connected.body.skippedMenus).toEqual(["Lunch"]);
+  expect(await venue.published()).toEqual([venue.id("Dinner"), venue.id("Lunch")]);
+  expect(await venue.guests()).toEqual({});
+});
+
+it("ignores a deleted menu that had no printed address", async () => {
+  const venue = await importedVenue({ Lunch: {}, Dinner: { address: null, online: false } });
+  await venue.act((tx) => deleteMenu(tx, venue.id("Dinner"), venue.manager.id));
+  const connected = await venue.connect();
+  expect(connected.status).toBe(200);
+  expect(connected.body.skippedMenus).toBeUndefined();
+  expect(await venue.guests()).toEqual({ lunch: "5.00" });
+});
+
+it("connects and names a deleted online menu, with the other menu at its address", async () => {
+  const venue = await importedVenue({ Lunch: {}, Dinner: {} });
+  await venue.act((tx) => deleteMenu(tx, venue.id("Dinner"), venue.manager.id));
+  const connected = await venue.connect();
+  expect(connected.status).toBe(200);
+  expect(connected.body.skippedMenus).toEqual(["Dinner"]);
+  expect(await venue.guests()).toEqual({ lunch: "5.00" });
+});
+
+it("keeps a menu open at an address changed and switched on here, names it, and the printed address opens nothing", async () => {
+  const venue = await importedVenue({ Lunch: {} });
+  await venue.publish("Lunch");
+  await venue.act(async (tx) =>
+    saveCustomerMenuOnlineSettings(tx, venue.id("Lunch"), {
+      ...(await readCustomerMenuOnlineSettings(tx, venue.id("Lunch"))),
+      enabled: true,
+      address: "midday",
+    }),
+  );
+  const connected = await venue.connect();
+  expect(connected.status).toBe(200);
+  expect(connected.body.skippedMenus).toEqual(["Lunch"]);
+  expect(await venue.guests()).toEqual({ midday: "5.00" });
+});
+
+it("refuses a scheduled menu before Cloud is asked, and connects once it is cancelled", async () => {
+  const venue = await importedVenue({ Lunch: {} });
+  const { versionId } = await venue.schedule("Lunch");
+  expect(await venue.connect()).toMatchObject({
+    status: 409,
+    body: { error: { code: "cloud.menu_changed", params: { menu: "Lunch" } } },
+  });
+  expect(venue.f.pairingRequests.map((r) => r[2])).not.toContain("complete");
+  await venue.act((tx) =>
+    cancelMenuPublication(tx, venue.id("Lunch"), versionId, venue.manager.id),
+  );
+  expect((await venue.connect()).status).toBe(200);
+  expect(await venue.guests()).toEqual({ lunch: "5.00" });
+});
+
+it("opens a menu edited and published after a lost reply", async () => {
+  const venue = await importedVenue({ Lunch: {} });
+  venue.f.loseCompletion();
+  expect((await venue.connect()).status).toBe(503);
+  await venue.price("Lunch", "7.25");
+  await venue.publish("Lunch");
+  const checked = await venue.check();
+  expect(checked).toMatchObject({ status: 200, body: { state: "complete" } });
+  expect(checked.body.skippedMenus).toBeUndefined();
+  expect(await venue.guests()).toEqual({ lunch: "7.25" });
+});
+
+it("names a menu only scheduled after a lost reply, and leaves its schedule alone", async () => {
+  const venue = await importedVenue({ Lunch: {} });
+  venue.f.loseCompletion();
+  expect((await venue.connect()).status).toBe(503);
+  await venue.schedule("Lunch");
+  expect(await venue.check()).toMatchObject({
+    status: 200,
+    body: { state: "complete", skippedMenus: ["Lunch"] },
+  });
+  expect(await venue.published()).toEqual([venue.id("Lunch")]);
+  expect(await venue.guests()).toEqual({});
 });

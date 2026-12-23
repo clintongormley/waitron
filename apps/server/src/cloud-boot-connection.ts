@@ -1,5 +1,7 @@
 import {
   buildMenuDocument,
+  listMenuPublications,
+  liveVersions,
   publishMenu,
   readCustomerMenuOnlineSettings,
   saveCustomerMenuOnlineSettings,
@@ -113,7 +115,7 @@ export function cloudVenueSettings(db: () => Database) {
   };
 }
 
-async function changedMenu(
+async function importedMenu(
   tx: Transaction,
   menu: PreparationSource["menus"][number] & { hash: string },
 ) {
@@ -121,8 +123,15 @@ async function changedMenu(
     .select({ name: menus.name, active: menus.active, address: menus.onlineAddress })
     .from(menus)
     .where(eq(menus.id, menu.id));
-  if (!row?.active || row.address !== menu.address) return row?.name ?? menu.id;
-  return (await buildMenuDocument(tx, menu.id)).workingHash === menu.hash ? undefined : row.name;
+  const name = row?.name ?? menu.id;
+  if (!row?.active) return { name, state: "deleted", atPrintedAddress: false } as const;
+  const atPrintedAddress = row.address === menu.address;
+  if ((await liveVersions(tx, [menu.id], "metadata")).has(menu.id))
+    return { name, state: "live", atPrintedAddress } as const;
+  const unchanged =
+    !(await listMenuPublications(tx, menu.id)).editions.some((e) => e.state === "queued") &&
+    (await buildMenuDocument(tx, menu.id)).workingHash === menu.hash;
+  return { name, state: unchanged ? "unchanged" : "changed", atPrintedAddress } as const;
 }
 
 export function preparationGoLive(
@@ -143,8 +152,10 @@ export function preparationGoLive(
         const source = (await readVenueSettings(tx)).doc.preparation;
         if (checkMenus)
           for (const menu of source?.menus ?? []) {
-            const name = await changedMenu(tx, menu);
-            if (name !== undefined) throw new AppError("cloud.menu_changed", { menu: name });
+            if (!menu.published) continue;
+            const { name, state } = await importedMenu(tx, menu);
+            if (state === "changed")
+              throw new AppError("cloud.menu_changed", { menuId: menu.id, menu: name });
           }
         return source;
       }),
@@ -157,13 +168,14 @@ export function preparationGoLive(
           const skipped: string[] = [];
           for (const menu of source.menus) {
             if (!menu.published) continue;
-            const name = await changedMenu(tx, menu);
-            if (name !== undefined) {
+            const { name, state, atPrintedAddress } = await importedMenu(tx, menu);
+            if (state === "changed") {
               skipped.push(name);
               continue;
             }
-            await publishMenu(tx, menu.id, menu.hash, personId);
-            if (menu.online)
+            if (state === "unchanged") await publishMenu(tx, menu.id, menu.hash, personId);
+            if (menu.online && !atPrintedAddress) skipped.push(name);
+            else if (menu.online)
               await saveCustomerMenuOnlineSettings(tx, menu.id, {
                 ...(await readCustomerMenuOnlineSettings(tx, menu.id)),
                 enabled: true,

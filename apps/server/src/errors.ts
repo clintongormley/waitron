@@ -136,7 +136,7 @@ declare module "@waitron/shared" {
     "cloud.request_unavailable": Record<string, never>;
     "cloud.state_invalid": Record<string, never>;
     "cloud.emergency_spare_copy_unavailable": Record<string, never>;
-    "cloud.menu_changed": { menu: string };
+    "cloud.menu_changed": { menuId: string; menu: string };
     "cloud.binding_conflict": Record<string, never>;
     "cloud.registration_conflict": Record<string, never>;
     "cloud.busy": Record<string, never>;

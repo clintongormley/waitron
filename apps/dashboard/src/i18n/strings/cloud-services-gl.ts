@@ -52,8 +52,7 @@ export const galicianCloudServices = {
   "cloud.organisation": "Organización",
   "cloud.business": "Empresa titular",
   "cloud.connected": "Conectado",
-  "cloud.skipped_menu":
-    "A carta {menu} cambiou tras a importación e non se publicou ao pasar a vendas reais.",
+  "cloud.skipped_menu": "O paso a vendas reais non puxo {menu} en liña.",
   "cloud.demo_expired": "Caducou a demostración de Cloud.",
   "cloud.demo_ended": "Rematou o acceso a Cloud desta demostración.",
   "cloud.ended": "Rematou o acceso deste servidor a Cloud. Detívose aquí ou en Waitron Cloud.",
