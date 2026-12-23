@@ -19,22 +19,14 @@ afterEach(cleanupWidgets);
 it("keeps a changed limit on Escape and discards it on Cancel", async () => {
   const { el } = await mountWidget<CollectionHost>("collection-leave-host", {});
   const editor = el.shadowRoot!.querySelector("dashboard-collection-dialog")!;
-  const open = () =>
-    editor.show(
-      {
-        revision: 0,
-        doc: {
-          enabled: false,
-          zoneId: null,
-          preparationMinutes: 20,
-          intervalMinutes: 15,
-          limit: 6,
-        },
-        counters: [],
-        periods: [],
-      },
-      el,
-    );
+  const doc = {
+    enabled: false,
+    zoneId: null,
+    preparationMinutes: 20,
+    intervalMinutes: 15,
+    limit: 6,
+  };
+  const open = () => editor.show({ revision: 0, doc: { ...doc }, counters: [], periods: [] }, el);
   open();
   await editor.updateComplete;
   const dialog = editor.shadowRoot!.querySelector("wt-dialog")!;

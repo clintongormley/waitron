@@ -281,15 +281,16 @@ it("quotes and returns the saved set price for both a separate steak and an expl
         now: false,
         basket: { menuVersionId: set.versionId, dishes: [dish], expectedTotal: "14.00" },
       };
-      const check = (send?: { orderId: string; guest: typeof guest }) =>
+      const sendOrder = { orderId: randomUUID(), guest, countedAt: wantedAt.toISOString() };
+      const check = (send?: typeof sendOrder) =>
         checkCollectionOrder(tx, venue.cfg, input, at("08:00"), send);
       expect((await check()).quote).toMatchObject({
         total: "14.00",
         lines: [{ price: "14.00" }],
         differences: [],
       });
-      const orderId = randomUUID();
-      const { order } = await check({ orderId, guest });
+      const { orderId } = sendOrder;
+      const { order } = await check(sendOrder);
       expect(order?.gross.total).toBe("14.00");
       expect(order).not.toHaveProperty("lineRows");
       expect((await priceStoredOrderForIssuance(tx, orderId)).gross.total).toBe("14.00");
@@ -324,7 +325,8 @@ it("applies the simplified invoice limit to both checks before writing", async (
         now: false,
         basket: { menuVersionId, dishes, expectedTotal },
       };
-      for (const send of [undefined, { orderId: randomUUID(), guest }]) {
+      const sendOrder = { orderId: randomUUID(), guest, countedAt: wantedAt.toISOString() };
+      for (const send of [undefined, sendOrder]) {
         const result = checkCollectionOrder(tx, cfg, input, at("08:00"), send);
         if (cents === 300001) {
           await expect(result).rejects.toMatchObject({
