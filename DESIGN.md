@@ -2666,7 +2666,12 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   chosen until its refund has an answer; then Cash is chosen again when it is available. When a card
   could be refunded in cash but the device has no drawer, Cash stays in the list, greyed, with "This
   device has no cash drawer assigned." («Este dispositivo no tiene un cajón asignado.») under it,
-  and the card is chosen. On a receipt the day close issued, Overpaid is the bill's whole excess and
+  and the card is chosen. When an advance has been refunded and its bill is reopened and not closed
+  again, Finish and Stop here are left out, and "The bill is still open. The refund document has not
+  been issued." («La cuenta sigue abierta. No se ha emitido el documento de devolución.») stands
+  under Check again in the normal text colour (owner, 23 Dec 2026 21:13, "Land it when green
+  (Recommended)"; its place is the watcher's; A2321, #6976). On a receipt the day close issued,
+  Overpaid is the bill's whole excess and
   opens the overpaid window; when some came later it says "€7.00 overpaid: €5.00 when the day closed
   and €2.00 since." («7,00 € pagados de más: 5,00 € al cerrar el día y 2,00 € después.»), otherwise
   "Some or all of the €5.00 paid on top of the bill." After that refund the receipt says "Refunded:
