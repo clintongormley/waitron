@@ -246,12 +246,12 @@ test("Server retries unavailable and low Mac readings before taking the extra sl
   try {
     compilerFixture(cwd, "#!/bin/sh\nexit 23\n");
     writeFileSync(join(cwd, "package.json"), '{"name":"@waitron/server"}');
-    vi.mocked(totalmem).mockReturnValue(64 * 1024 ** 3);
+    vi.mocked(totalmem).mockReturnValue(32 * 1024 ** 3);
     const readings = [
       [1, "System-wide memory free percentage: 80%"],
       [0, "unknown"],
-      [0, "System-wide memory free percentage: 37%"],
-      [0, "System-wide memory free percentage: 38%"],
+      [0, "System-wide memory free percentage: 74%"],
+      [0, "System-wide memory free percentage: 76%"],
     ];
     const real = await vi.importActual("node:child_process");
     vi.mocked(spawnSync).mockImplementation((command, args, options) => {
@@ -314,6 +314,7 @@ test("a denied second slot waits for the original Server lock", async () => {
 test.each([
   ["linux", null, null, undefined, undefined],
   ["darwin", "EAGAIN", "Waiting for the Waitron typecheck slot", undefined, "8GiB"],
+  ["darwin", "EAGAIN", "Waiting for", undefined, "8GiB", "@waitron/ui"],
   ["darwin", "EPERM", "Running without the lock", "6GiB", "6GiB"],
   ["darwin", "EACCES", "Running without the lock", undefined, "8GiB"],
   ["darwin", "EACCES", "Running without the lock", undefined, "8GiB", "@waitron/ui"],
@@ -333,12 +334,14 @@ test.each([
       writeFileSync(join(cwd, "package.json"), JSON.stringify({ name }));
       if (refusal)
         vi.mocked(open).mockRejectedValueOnce(Object.assign(new Error(refusal), { code: refusal }));
-      const check = runTypecheck(["--noEmit"], { cwd, platform, lockFile, freeMemory: () => 0 });
+      const freeMemory = () => (name === "@waitron/ui" ? 24 * 1024 ** 3 : 0);
+      const check = runTypecheck(["--noEmit"], { cwd, platform, lockFile, freeMemory });
       if (refusal === "EROFS") await expect(check).rejects.toMatchObject({ code: "EROFS" });
       else expect(await check).toBe(23);
       if (refusal) {
         const expected = name === "@waitron/ui" ? `${lockFile}.other` : lockFile;
         expect(vi.mocked(open).mock.calls[0][0]).toBe(expected);
+        if (refusal === "EAGAIN") expect(vi.mocked(open).mock.calls[1][0]).toBe(expected);
         if (refusal === "EACCES")
           expect(warning).toHaveBeenCalledWith(expect.stringContaining(`at ${expected}. Running`));
       }
