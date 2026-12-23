@@ -1808,6 +1808,7 @@ it("offers a newly needed separate receipt in confirmation, starting on Part pay
   el.asked = checks[0]!;
   el.preview = cashFigure("80.52", "9.48");
   await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("wt-dialog")!.heading).toBe("Pay · Table 4");
 
   expect(
     segmentedButton(
