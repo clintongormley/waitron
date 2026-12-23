@@ -131,6 +131,7 @@ const EXPECTED_TRIGGERS = [
   "media_blobs_no_update",
   "party_allergy_guests_need_answer_insert",
   "party_allergy_guests_need_answer_update",
+  "party_tables_join_number",
   "day_cutover_changes_no_update",
   "bill_payments_guard_update",
   "bill_payments_invoice_choice_insert",
