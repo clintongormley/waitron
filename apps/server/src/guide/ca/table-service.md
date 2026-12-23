@@ -755,7 +755,7 @@ Si tanques la finestra abans de retornar tots els diners, toca la franja de devo
 **Retorna** al tiquet per continuar. Si hi és, tria’l a **Cerca un compte o tiquet** per
 continuar:
 
-- **Retorna … en efectiu** o **Retorna … a la targeta** retorna el que queda amb el mitjà triat.
+- Tria **Efectiu** o una targeta i prem **Retorna** per l’import indicat. Si queden diners per retornar, tria com retornar la resta.
 - **Acaba** registra el que s’ha retornat. Si està disponible quan no es pot registrar la
   devolució, l’acaba i conserva l’import ja retornat. Si es rebutja el registre i
   **Acaba** no està disponible, la finestra desactiva les devolucions noves mentre duri el rebuig. Tria

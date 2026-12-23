@@ -709,8 +709,8 @@ describe("A737 post-invoice refund integration", () => {
         await openGiveBack(el);
         const step = <T extends Element = HTMLElement>(selector: string) =>
           inWindow(el, "till-give-back-under-way")?.shadowRoot!.querySelector<T>(selector);
-        await vi.waitFor(() => expect(step("[data-choice=cash]")).toBeTruthy());
-        step("[data-choice=cash]")!.click();
+        await vi.waitFor(() => expect(step("[data-choice=refund]")).toBeTruthy());
+        step("[data-choice=refund]")!.click();
         await vi.waitFor(() => expect(giveInvoiceCorrectionCash).toHaveBeenCalledOnce());
         await fill();
         expect(stop(el)).toBeNull();

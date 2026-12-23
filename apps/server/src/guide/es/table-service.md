@@ -795,7 +795,7 @@ Si cierras la ventana antes de que se devuelva todo el dinero, toca la franja de
 en **Buscar cuenta o ticket** y busca allí el ticket. Si no está, la devolución espera en este dispositivo: vuelve a abrir
 **Devolución** en el ticket para continuar. Si está, elígelo en **Buscar cuenta o ticket** para continuar:
 
-- **Devolver … en efectivo** o **Devolver … a la tarjeta** devuelve lo que queda de esa forma.
+- Elige **Efectivo** o una tarjeta y pulsa **Devolver** por el importe indicado. Si queda dinero por devolver, elige cómo devolver el resto.
 - **Terminar** registra lo devuelto. Si está disponible cuando no se puede registrar la
   devolución, termina la devolución y conserva el dinero ya devuelto. Si no se puede registrar
   y **Terminar** no está disponible, la ventana bloquea nuevas devoluciones mientras dure el

@@ -3793,11 +3793,11 @@ describe("sending", () => {
       submit(el).click();
       await vi.waitFor(() => expect(underWay(el)).not.toBeNull());
       const view = underWay(el)!;
-      await vi.waitFor(() => expect(inUnderWay(el, "[data-choice=cash]")).not.toBeNull());
+      await vi.waitFor(() => expect(inUnderWay(el, "[data-choice=refund]")).not.toBeNull());
       expect(heading(el)).toBe("Refund under way");
       expect(inUnderWay(el, "[data-left]")).not.toBeNull();
       open(el);
-      inUnderWay(el, "[data-choice=cash]")!.click();
+      inUnderWay(el, "[data-choice=refund]")!.click();
       await vi.waitFor(() => expect(foot(el, "[data-find-bill]")).not.toBeNull());
       await el.updateComplete;
       expect(underWay(el)).toBe(view);
@@ -4728,22 +4728,24 @@ describe("a give-back still under way", () => {
     const { el } = await mount(api);
     el.corrections = new InvoiceCorrectionSession(SCOPE, api);
     const under = underWay(el)!.shadowRoot!;
-    const cash = () => under.querySelector<HTMLElement>('[data-choice="cash"]');
+    const cash = () => under.querySelector<HTMLElement>('[data-way="cash"]');
     await vi.waitFor(() => expect(cash()).not.toBeNull());
     el.capabilities = ["integrated-card-payment"];
     await el.updateComplete;
     await underWay(el)!.updateComplete;
-    expect(under.querySelector('[data-choice="card"]')).not.toBeNull();
+    expect(under.querySelector("[data-way]:not([data-way=cash])")).not.toBeNull();
     expect(cash()).toBeNull();
     el.capabilities = ["integrated-card-payment", "take-cash"];
     await vi.waitFor(() => expect(cash()).not.toBeNull());
     cash()!.click();
+    await underWay(el)!.updateComplete;
+    under.querySelector<HTMLElement>("[data-choice=refund]")!.click();
     await vi.waitFor(() =>
       expect(under.querySelector("till-supervisor-override-dialog")?.sheet?.prompt).toBe(
         "Enter a PIN with Give cash refunds permission",
       ),
     );
-    expect(text(under.querySelector('[data-hint="cash"]'))).toContain("The cash drawer opens.");
+    expect(text(under.querySelector('[data-way="cash"]'))).toContain("The cash drawer opens.");
     expect(api.giveInvoiceCorrectionCash).toHaveBeenCalledOnce();
     under.querySelector("till-supervisor-override-dialog")!.dispatchEvent(
       new CustomEvent("override-confirm", {
@@ -4772,7 +4774,7 @@ describe("a give-back still under way", () => {
     const refundDialog = root(el).querySelector("wt-dialog")!.shadowRoot!.querySelector("dialog")!;
     const backdrop = (dialog: HTMLDialogElement) =>
       getComputedStyle(dialog, "::backdrop").backgroundColor;
-    const cash = () => underWay(el)!.shadowRoot!.querySelector("[data-choice=cash]");
+    const cash = () => underWay(el)!.shadowRoot!.querySelector("[data-choice=refund]");
     await vi.waitFor(() => expect(cash()).not.toBeNull());
     pastEarlyPress();
     await userEvent.click(page.elementLocator(cash()!));
@@ -4922,10 +4924,10 @@ describe("a give-back still under way", () => {
       });
       const { el } = await mount(api);
       el.corrections = new InvoiceCorrectionSession(SCOPE, api);
-      await vi.waitFor(() => expect(inUnderWay(el, "[data-choice=cash]")).not.toBeNull());
+      await vi.waitFor(() => expect(inUnderWay(el, "[data-choice=refund]")).not.toBeNull());
 
       pastEarlyPress();
-      await userEvent.click(page.elementLocator(inUnderWay(el, "[data-choice=cash]")!));
+      await userEvent.click(page.elementLocator(inUnderWay(el, "[data-choice=refund]")!));
       await settled(el, api.giveInvoiceCorrectionCash);
 
       expect(text(inUnderWay(el, "[data-outcome]"))).toBe(
@@ -4966,10 +4968,15 @@ describe("a give-back still under way", () => {
       api.refundTransaction.mockResolvedValueOnce(given);
       api.getInvoiceCorrection.mockResolvedValue({ ...ALL_BACK, legs: [given] });
       const { el } = await mount(api);
-      await vi.waitFor(() => expect(inUnderWay(el, "[data-choice=card]")).not.toBeNull());
+      await vi.waitFor(() =>
+        expect(inUnderWay(el, "[data-way]:not([data-way=cash])")).not.toBeNull(),
+      );
 
       pastEarlyPress();
-      await userEvent.click(page.elementLocator(inUnderWay(el, "[data-choice=card]")!));
+      await userEvent.click(
+        page.elementLocator(inUnderWay(el, "[data-way]:not([data-way=cash])")!),
+      );
+      await userEvent.click(page.elementLocator(inUnderWay(el, "[data-choice=refund]")!));
       await settled(el, api.getInvoiceCorrection);
 
       expect(text(inUnderWay(el, "[data-left]"))).toBe(

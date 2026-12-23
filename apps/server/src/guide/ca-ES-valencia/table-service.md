@@ -781,7 +781,7 @@ dalt de **Busca un compte o tiquet** i busca-hi el tiquet. Si no hi és, la devo
 dispositiu: torna a obrir **Devolució** en el tiquet per a continuar. Si hi és, tria’l en **Busca un
 compte o tiquet** per a continuar:
 
-- **Retorna … en efectiu** o **Retorna … a la targeta** retorna d’eixa manera el que queda.
+- Tria **Efectiu** o una targeta i prem **Retorna** per l’import indicat. Si queden diners per retornar, tria com retornar la resta.
 - **Acaba** registra el que s’ha retornat. Si està disponible quan no es pot registrar la
   devolució, acaba la devolució i conserva els diners ja retornats. Si es rebutja el registre i
   **Acaba** no està disponible, la finestra desactiva les devolucions noves mentres dure el rebuig.

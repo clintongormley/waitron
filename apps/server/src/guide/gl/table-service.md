@@ -858,7 +858,7 @@ de **Busca unha conta ou tícket** e busca aí o tícket. Se non está, a devolu
 neste dispositivo. Volve abrir **Devolve** no tícket para continuar. Se está na lista, escólleo
 en **Busca unha conta ou tícket** para continuar.
 
-- **Devolve … en efectivo** ou **Devolve … á tarxeta** devolve o que queda dese xeito.
+- Escolle **Efectivo** ou unha tarxeta e preme **Devolve** polo importe indicado. Se quedan cartos por devolver, escolle como devolver o resto.
 - **Remata** rexistra o que se devolveu. Se tes esta opción cando non se pode rexistrar a
   devolución, dálle fin e conserva o importe xa devolto. Se se rexeita o rexistro e non tes
   **Remata**, a xanela impide facer novas devolucións mentres dure o rexeitamento. Escolle

@@ -762,7 +762,7 @@ If you close the window before all the money is refunded, tap the refunds strip 
 **Refund** on the receipt again to carry on. If it is there, choose it in **Find a bill or receipt** to carry
 on:
 
-- **Refund … in cash** or **Refund … to card** refunds what is left that way.
+- Choose **Cash** or a card, then press **Refund** for the amount shown. If any money is left to refund, choose how to return the rest.
 - **Finish** records what has been refunded. If it is available when the refund cannot be
   recorded, it ends the refund and keeps the money already refunded. If recording is refused and
   **Finish** is unavailable, the window disables new refunds while the refusal lasts. Choose

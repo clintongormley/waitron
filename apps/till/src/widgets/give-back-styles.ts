@@ -38,7 +38,8 @@ export const giveBackStyles = css`
     font-weight: var(--wt-font-weight-bold);
     margin-bottom: var(--wt-space-2);
   }
-  [data-left] {
+  [data-left][slot="above"],
+  [data-remainder] {
     margin: 0 0 var(--wt-space-2);
     text-align: center;
   }
@@ -63,6 +64,25 @@ export const giveBackStyles = css`
     display: flex;
     flex-direction: column;
     gap: var(--wt-space-1);
+  }
+
+  wt-choice-tile {
+    display: block;
+    margin-block-end: var(--wt-space-2);
+  }
+
+  wt-choice-tile[data-choice]:last-child {
+    margin-block-end: 0;
+  }
+
+  wt-choice-tile::part(button) {
+    padding-block: var(--wt-space-2);
+  }
+
+  [data-how] wt-choice-tile::part(hint) {
+    color: var(--wt-color-text);
+    font-weight: var(--wt-font-weight-bold);
+    font-variant-numeric: tabular-nums;
   }
 
   ${refundResultStyles}
@@ -100,25 +120,6 @@ export const giveBackDialogStyles = css`
 
   wt-dialog[data-approval-covered] wt-foot-button-bar {
     --wt-foot-content-max-width: calc(var(--wt-till-chooser-dialog-width) - 2 * var(--wt-space-4));
-  }
-
-  wt-choice-tile {
-    display: block;
-    margin-block-end: var(--wt-space-2);
-  }
-
-  wt-choice-tile[data-choice]:last-child {
-    margin-block-end: 0;
-  }
-
-  wt-choice-tile::part(button) {
-    padding-block: var(--wt-space-2);
-  }
-
-  [data-how] wt-choice-tile::part(hint) {
-    color: var(--wt-color-text);
-    font-weight: var(--wt-font-weight-bold);
-    font-variant-numeric: tabular-nums;
   }
 
   :is([data-what-for], legend) {

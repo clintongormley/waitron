@@ -485,9 +485,9 @@ it("Escape cannot close the window while Money back under way gives cash back, a
   );
   const view = form.shadowRoot!.querySelector("till-give-back-under-way")!;
   await vi.waitFor(() =>
-    expect(view.shadowRoot!.querySelector("[data-choice=cash]")).not.toBeNull(),
+    expect(view.shadowRoot!.querySelector("[data-choice=refund]")).not.toBeNull(),
   );
-  view.shadowRoot!.querySelector<HTMLElement>("[data-choice=cash]")!.click();
+  view.shadowRoot!.querySelector<HTMLElement>("[data-choice=refund]")!.click();
   await vi.waitFor(() => expect(app.api.giveInvoiceCorrectionCash).toHaveBeenCalledOnce());
 
   const dialog = form.shadowRoot!.querySelector("wt-dialog")!;
