@@ -7,7 +7,7 @@ import {
   type CustomerMenuPrintPreferences,
   type CustomerMenuSettings,
 } from "@waitron/shared";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { requireCustomerMenuStyle } from "./customer-menu-styles.js";
 import { assertMenuWritable } from "./delete.js";
 import { liveVersions } from "./menu-publication.js";
@@ -66,6 +66,11 @@ async function updateCustomerMenu(
       throw new AppError("customer_menu.address_taken", { field: "address" });
     throw error;
   }
+}
+
+export async function hasOnlineMenu(tx: Transaction): Promise<boolean> {
+  const online = and(eq(menus.active, true), eq(menus.onlineEnabled, true));
+  return (await tx.select({ id: menus.id }).from(menus).where(online).limit(1)).length > 0;
 }
 
 export async function readCustomerMenuOnlineSettings(

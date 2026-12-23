@@ -223,6 +223,8 @@ Para impedir que o persoal abra o panel desde fóra do local, abre **Servizos na
 
 O estado a carón do botón indica a opción que gardaches. Para comprobar se podes conectar, abre o enderezo do persoal. Se falla un cambio, comproba a opción gardada e escolle **Actualiza o estado** para volver tentar a conexión. **Detén o acceso a Cloud** é a opción que detén todos os servizos de Cloud.
 
+Se durante cinco minutos o servidor detecta que é posible que a clientela non poida abrir a túa carta en liña, a campá avísate e **Vai a Servizos na nube** abre esta páxina.
+
 ## Envía informes automáticos de erros {#error-reports}
 
 Podes activar o envío en **Revisa e configura** durante a configuración ou en **Sistema → Servizos na nube**. Escolle **Envía informes automáticos de erros a Waitron Cloud** na configuración ou **Activa os informes de erros** no panel para axudar a Waitron a detectar erros nunha versión. A túa elección aplícase a este servidor. Os servidores novos ou de substitución comezan co envío desactivado. Ao lado da opción, as dúas páxinas amosan un exemplo de informe ou indican que esta versión non ten ningún. A lista `logs` do exemplo sempre está baleira, porque os informes automáticos de erros non levan liñas de rexistro.

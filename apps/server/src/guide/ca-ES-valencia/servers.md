@@ -523,6 +523,8 @@ connexió. La pàgina no la comprova. Si falla un canvi, revisa la tria desada i
 l’estat per tornar a provar la connexió. Si pares l’accés a Cloud, pares tots
 els serveis de Cloud.
 
+Si durant cinc minuts el servidor detecta que potser els clients no poden obrir la teua carta en línia, la campana t’avisa i **Ves a Serveis al núvol** obri esta pàgina.
+
 ## Envia informes d’errors automàticament {#error-reports}
 
 Durant la configuració, a la pantalla de revisió i preparació, o a **Sistema → Serveis al núvol**,

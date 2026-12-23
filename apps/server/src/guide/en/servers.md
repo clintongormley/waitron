@@ -475,6 +475,8 @@ Choose **Turn on remote access** to let the box reconnect.
 The status beside this button is your saved choice. Open your staff address to check whether
 you can connect; this page does not test that connection. If a change fails, check the saved choice and choose **Refresh status** to retry the connection. **Stop Cloud access** is the separate stop for all Cloud services.
 
+If the box finds for five minutes that customers may be unable to open your online menu, the bell warns you and **Go to Cloud services** opens this page.
+
 ## Send automatic error reports {#error-reports}
 
 You can opt in on **Review and provision** during setup or in **System → Cloud

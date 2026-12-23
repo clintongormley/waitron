@@ -49,7 +49,7 @@ vi.mock("@hono/node-server", async () => {
     },
   };
 });
-const { startServer } = ephemeralServerFixture();
+const { startServer, httpPort } = ephemeralServerFixture();
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 
 it("starts on the first installed Cloud chain, follows a rename across restart, and denies withdrawn access", async () => {
@@ -260,6 +260,21 @@ async function expectGuestBoot(
     if (production) {
       await expect(stat(guest)).rejects.toMatchObject({ code: "ENOENT" });
       await expect(stat(staff)).rejects.toMatchObject({ code: "ENOENT" });
+      await worker!.plannedHandover?.(new AbortController().signal);
+      const steady = performance.now.bind(performance);
+      const later = vi.spyOn(performance, "now").mockImplementation(() => steady() + 5 * 60_000);
+      try {
+        const bell = await fetch(`http://127.0.0.1:${httpPort()}/management-api/alerts`, {
+          headers: { cookie: venue.managerCookie },
+        });
+        expect(await bell.json()).toMatchObject({
+          alerts: expect.arrayContaining([
+            expect.objectContaining({ code: "customer_menu.unreachable", screen: "cloud" }),
+          ]),
+        });
+      } finally {
+        later.mockRestore();
+      }
       await install();
       expect(onCertificate).toBeTypeOf("function");
       await onCertificate!(new AbortController().signal);

@@ -528,6 +528,8 @@ El estado junto al botón es la opción que has guardado. Abre la dirección del
 comprobar si puedes conectarte; esta página no prueba esa conexión. Si un cambio falla, revisa la opción guardada y elige **Actualizar estado** para volver a intentar la conexión. **Detener el acceso a Cloud** es la opción aparte
 que detiene todos los servicios de Cloud.
 
+Si durante cinco minutos el servidor detecta que es posible que los clientes no puedan abrir tu carta en línea, la campana te avisa e **Ir a Servicios Cloud** abre esta página.
+
 ## Enviar informes automáticos de errores {#error-reports}
 
 Puedes activar el envío en **Revisar y configurar** durante la configuración o en

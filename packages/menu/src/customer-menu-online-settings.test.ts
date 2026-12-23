@@ -7,6 +7,7 @@ import { useMenuDb } from "../test/fixtures.js";
 import {
   createMenu,
   duplicateMenu,
+  hasOnlineMenu,
   previewMenu,
   queueMenuPublication,
   readCustomerMenuOnlineSettings,
@@ -221,4 +222,14 @@ it("refuses a print layout only ordinary menus offer on a set menu", async () =>
       });
     }),
   ).rejects.toMatchObject({ code: "management.request_invalid", params: { field: "print" } });
+});
+
+it.each([
+  ["marked online", { onlineEnabled: true }, true],
+  ["not marked online", { onlineEnabled: false }, false],
+  ["marked online but deleted", { onlineEnabled: true, active: false }, false],
+])("says whether a menu is online when it is %s", async (_name, values, expected) => {
+  await withTransaction(fx.db, (tx) => createMenu(tx, { name: "Lunch" }));
+  await fx.db.update(menus).set({ onlineAddress: "lunch", ...values });
+  expect(await hasOnlineMenu(fx.db)).toBe(expected);
 });
