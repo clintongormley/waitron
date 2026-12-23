@@ -359,7 +359,8 @@ export async function reserveTenderRefund(
   {
     mayLeaveOwing = false,
     reopenedAdvance = false,
-  }: { mayLeaveOwing?: boolean; reopenedAdvance?: boolean } = {},
+    backedOutExcess = false,
+  }: { mayLeaveOwing?: boolean; reopenedAdvance?: boolean; backedOutExcess?: boolean } = {},
 ): Promise<{
   refund: typeof refunds.$inferSelect;
   replayed: boolean;
@@ -428,10 +429,9 @@ export async function reserveTenderRefund(
   )
     await refuseTakenOffAdvance(tx, saleId);
   const returnsPayment = correctionLink === undefined && appliedAmount > 0;
-  // A part payment's money comes back this way only as refusePlainRefundOfAdvance allows; its tip
-  // alone always may.
+  // The bill has checked its own excess when returning money from a reversed deduction.
   const partPayment = returnsPayment && (await isPartPayment(tx, saleId));
-  if (partPayment) await refusePlainRefundOfAdvance(tx, saleId, { tenderId });
+  if (partPayment && !backedOutExcess) await refusePlainRefundOfAdvance(tx, saleId, { tenderId });
   const plain = returnsPayment && !partPayment;
   // A return omits the dishes. Zero correctable money then says nothing about what was owed.
   if (plain && fiscal.backend.hasReturnedInvoices) {

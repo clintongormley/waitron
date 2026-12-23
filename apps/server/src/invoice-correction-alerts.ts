@@ -222,8 +222,9 @@ export async function fileCorrectionAutomatically(
   )
     return false;
   const refused = refusal;
-  await withTransaction(deps.db, (tx) =>
-    recordFilingRefusal(tx, row, refused, deps.clock.now().instant),
-  );
+  await withTransaction(deps.db, async (tx) => {
+    if ((await readCorrectionRow(tx, correctionId)).state === "open")
+      await recordFilingRefusal(tx, row, refused, deps.clock.now().instant);
+  });
   return false;
 }

@@ -371,20 +371,19 @@ describe("ending it", () => {
     foot(el).querySelector<HTMLElementTagNameMap["wt-button"]>("[data-send-again]");
 
   it.each(["en", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
-    "explains the reopened bill while keeping refund and progress controls in %s",
+    "explains the reopened bill after all the money is back in %s",
     async (locale) => {
       setLocale(locale);
-      const { el, close } = await mount({ ...FILING, fileNow: null, reopenedBill: true });
+      const { el, close } = await mount({ ...ALL_BACK, fileNow: null, reopenedBill: true });
       const line = text(root(el).querySelector("[data-file-refusal]"));
       expect(line).not.toBe("");
       expect(line).toBe(t("give_back.reopened_bill"));
       if (locale === "en")
         expect(line).toBe("The bill is still open. The refund document has not been issued.");
       for (const name of ["finish", "stop"]) expect(shown(el, name)).toBe(false);
-      for (const name of ["check", "cash", "card"])
-        expect(
-          root(el).querySelector<HTMLElementTagNameMap["wt-button"]>(selector(name))!.disabled,
-        ).toBe(false);
+      expect(
+        root(el).querySelector<HTMLElementTagNameMap["wt-button"]>(selector("check"))!.disabled,
+      ).toBe(false);
       foot(el).querySelector<HTMLElement>("[data-close]")!.click();
       expect(close).toHaveBeenCalledOnce();
     },

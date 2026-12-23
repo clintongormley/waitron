@@ -17,13 +17,18 @@ import { markIncidentHandled, previewCorrectionAmounts } from "@waitron/core";
 import { persons } from "@waitron/identity";
 import type { Logger } from "@waitron/server-kit";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { decimal, saleId as brandSaleId, type SaleId } from "@waitron/shared";
+import { AppError, decimal, saleId as brandSaleId, type SaleId } from "@waitron/shared";
 import { recordAttendanceFact } from "./attendance-capture.js";
 import { takeBillPayment } from "./bill-payments.js";
 import { takeReaderBillPayment } from "./bill-reader-payment.js";
-import { sweepInvoiceCorrections } from "./invoice-correction-alerts.js";
+import { handleCorrectionAlerts } from "./correction-incidents.js";
+import {
+  fileCorrectionAutomatically,
+  sweepInvoiceCorrections,
+} from "./invoice-correction-alerts.js";
 import { giveCorrectionCash, parseCorrectionCash } from "./invoice-correction-cash.js";
 import {
+  closeInvoiceCorrection,
   fileInvoiceCorrectionNow,
   openInvoiceCorrection,
   readInvoiceCorrection,
@@ -186,6 +191,13 @@ describe("the unfinished-correction alert", () => {
     ];
     expect(await alertsFor(saleId)).toEqual(raised);
 
+    await inTx(v, (tx) =>
+      handleCorrectionAlerts(
+        tx,
+        { id: randomUUID(), originalSaleId: saleId },
+        v.deps.clock.now().instant,
+      ),
+    );
     at(120);
     await recoverTenderRefunds(v.deps);
     expect(await alertsFor(saleId)).toEqual(raised);
@@ -530,6 +542,45 @@ describe("automatic filing of a correction whose money is all back", () => {
       .from(sales)
       .where(eq(sales.id, filed.correctiveSaleId!));
     expect(corrective).toMatchObject({ correctsSaleId: t.saleId, total: -1000 });
+  });
+
+  it("handles the refusal when Finish keeps the refund without a document", async () => {
+    const t = await paidOnTheReader();
+    const id = await open(t.saleId, "10.00");
+    await cardLeg(t, id, "10.00", standIn(true).backend);
+    const pending = () =>
+      v.db.$count(
+        incidents,
+        and(
+          eq(incidents.saleId, t.saleId),
+          eq(incidents.code, FILING_REFUSED),
+          sql`acknowledged_at is null`,
+        ),
+      );
+    expect(await pending()).toBe(1);
+    const backend = Object.create(v.backend, {
+      correctionAdmissionFor: { value: async () => ({ eligible: false, reason: "voided" }) },
+    }) as typeof v.backend;
+    const closed = await inTx(v, (tx) =>
+      closeInvoiceCorrection(tx, { ...v.deps, ...deps(), backend }, v.cfg, id, {
+        personId: v.adminId,
+      }),
+    );
+    expect(closed.state).toBe("closed");
+    expect(await pending()).toBe(0);
+  });
+
+  it("skips a late refusal when another pass has filed the refund", async () => {
+    const t = await paidOnTheReader();
+    const id = await open(t.saleId, "10.00");
+    const competing = sweepingBeforeFiling(t.saleId, async () => {
+      await fileCorrectionAutomatically(v.deps, id, null);
+      throw new AppError("sale.correction_not_admitted", { reason: "voided" });
+    });
+    await cardLeg(t, id, "10.00", competing.backend);
+    expect(competing.ran.swept).toBe(true);
+    expect(await correctionOf(id)).toMatchObject({ state: "filed" });
+    expect(await alertsFor(t.saleId, FILING_REFUSED)).toEqual([]);
   });
 
   it("does not retry when the approver has been suspended, leaving the alert for Record correction", async () => {

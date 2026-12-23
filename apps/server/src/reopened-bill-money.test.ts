@@ -476,6 +476,21 @@ describe("the money on a reopened bill", () => {
     });
   });
 
+  async function partlyRefundedAdvance(method: "cash" | "card") {
+    const bill = await seated("Salad bowl", ["Small plate", "3"]);
+    const deposit =
+      method === "cash" ? await advance(bill, "20.00") : await cardDeposit(bill, "20.00", "reader");
+    const later = await pay(bill, method, "15.00");
+    const invoice = await restId(bill);
+    ok(await reopenInPlace(venue(), bill));
+    ok(await discountDish(bill, "Salad bowl", "9.00"));
+    const first = (await balanceOf(bill)).payments.find((p) => p.saleId === deposit)!.id;
+    ok(await refund(bill, later, "5.00", { overpaid: true }));
+    ok(await refund(bill, first, "4.00", { overpaid: true }));
+    expect(await statusOf(venue(), bill)).toBe("settled");
+    return { bill, deposit, invoice, first };
+  }
+
   it.each([
     ["cash", "12.00"],
     ["card", "12.00"],
@@ -483,20 +498,7 @@ describe("the money on a reopened bill", () => {
   ] as const)(
     "gives goodwill by %s for €%s after a partial advance refund",
     async (method, amount) => {
-      const bill = await seated("Salad bowl", ["Small plate", "3"]);
-      const deposit =
-        method === "cash"
-          ? await advance(bill, "20.00")
-          : await cardDeposit(bill, "20.00", "reader");
-      const later = await pay(bill, method, "15.00");
-      const invoice = await restId(bill);
-      ok(await reopenInPlace(venue(), bill));
-      ok(await discountDish(bill, "Salad bowl", "9.00"));
-      const first = (await balanceOf(bill)).payments.find((p) => p.saleId === deposit)!.id;
-      ok(await refund(bill, later, "5.00", { overpaid: true }));
-      ok(await refund(bill, first, "4.00", { overpaid: true }));
-      expect(await statusOf(venue(), bill)).toBe("settled");
-
+      const { deposit, invoice } = await partlyRefundedAdvance(method);
       const given = await giveBack(
         invoice,
         amount,
@@ -563,6 +565,28 @@ describe("the money on a reopened bill", () => {
       how: "print",
       expectedRevision: await billRevisionOf(venue(), billId),
     });
+
+  it.each(["before", "after"])("returns an excess after goodwill %s Print", async (when) => {
+    const { bill, deposit, invoice, first } = await partlyRefundedAdvance("cash");
+    await giveBack(invoice, "12.00");
+    await sweep();
+    ok(await reopenInPlace(venue(), bill));
+    ok(await discountDish(bill, "Small plate", "3.00"));
+    if (when === "after") ok(await printReopened(bill));
+    expect(await balanceOf(bill)).toMatchObject({ overpaid: "3.00" });
+    const filed = fiscalRecordCount(venue());
+    const request = { submissionId: randomUUID(), overpaid: true } as const;
+    ok(await refund(bill, first, "3.00", request));
+    ok(await refund(bill, first, "3.00", request));
+    expect(await balanceOf(bill)).toMatchObject({ overpaid: "0.00", received: "11.00" });
+    expect(fiscalRecordCount(venue())).toBe(filed + (when === "before" ? 1 : 0));
+    expect(await statusOf(venue(), bill)).toBe("settled");
+    expect(await refund(bill, first, "3.00", { overpaid: true })).toMatchObject({
+      status: 409,
+      json: { code: "bill.overpaid_changed", params: { overpaid: "0.00" } },
+    });
+    expect(await refundsOf(deposit)).toHaveLength(3);
+  });
 
   it("refuses a separate filing and a cancellation that would strand another €5", async () => {
     const billId = await seated("Salad", "Small plate", "Soup bowl");

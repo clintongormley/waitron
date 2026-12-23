@@ -807,8 +807,7 @@ en **Buscar cuenta o ticket** y busca allí el ticket. Si no está, la devoluci�
   no devuelve más. Tras una devolución a tarjeta, **Terminar** y **Parar aquí** solo aparecen
   cuando la ventana ha vuelto a leer la devolución: si no ha podido, elige **Comprobar de nuevo**.
 - Si la ventana indica que la cuenta sigue abierta, no ofrece **Terminar** ni **Parar aquí**.
-  Elige **Comprobar de nuevo** para ver si se ha emitido el documento de devolución. Puedes
-  seguir devolviendo el importe pendiente.
+  Elige **Comprobar de nuevo** para ver si se ha emitido el documento de devolución.
 - **Anular esta devolución** termina una que no ha devuelto nada. Si otra parte de la misma
   devolución ya se ha pagado, esa parte se queda como está.
 

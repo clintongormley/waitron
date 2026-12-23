@@ -819,6 +819,7 @@ export async function closeInvoiceCorrection(
     .returning({ id: invoiceCorrections.id });
   if (ended.length !== 1)
     throw new AppError("invoice_correction.not_open", { correctionId, state: correction.state });
+  await handleCorrectionAlerts(tx, correction, deps.clock.now().instant);
   if (fullInvoice)
     await linkCorrectionToCancels(tx, correction.originalSaleId as SaleId, legs, {
       closed: { lineIds: correction.lineIds, moneyBack: completed },

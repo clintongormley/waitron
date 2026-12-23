@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { openCorrectionOf } from "./invoice-correction-legs.js";
+import { correctionPaymentSales } from "./correction-payments.js";
+import { openCorrectionOf, refuseWhileCorrectionOpen } from "./invoice-correction-legs.js";
 import { openReopenedAdvanceCorrection } from "./invoice-corrections.js";
 import { usedByPayment } from "./closed-bill-money.js";
 import { remainingKeptTip } from "./kept-tip-shares.js";
@@ -28,6 +29,7 @@ import { excessOnIssuedSale } from "./bill-overpaid.js";
 import { withIssuanceTransaction } from "@waitron/core";
 import { findSubmission, requireRefundableBill } from "./bill-payments.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
+import { wasReopened } from "./receipt-version.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
 import { reopenedOverpaid } from "./reopened-bill-money.js";
 import { readBillBalance, toRefundView } from "./bill-balance.js";
@@ -339,13 +341,26 @@ export async function refundPayment(
             );
         if (!movesMoney(payment.method))
           return refuseAdvanceRefund(tx, advanceSaleId!, "bill.refund_of_advance", { paymentId });
+        const advanceExcess = advanceSaleId !== null && req.overpaid && !req.keptTip && tip === 0;
+        const advanceBalance =
+          advanceExcess && (await wasReopened(tx, workingOrderId))
+            ? await readBillBalance(tx, workingOrderId, { now: reading.instant })
+            : undefined;
+        // Once the deduction has been reversed, the advance's remaining money pays the bill.
+        const finalSale = advanceBalance?.saleId;
+        const backedOutExcess =
+          finalSale !== undefined &&
+          (await correctionPaymentSales(tx, finalSale)).some(
+            (sale) => sale.saleId === advanceSaleId && sale.advance?.standing === false,
+          );
         const reopenedAdvance =
+          advanceExcess && !backedOutExcess && (await isReopenedIn(tx, null, workingOrderId));
+        if (
           advanceSaleId !== null &&
-          req.overpaid &&
-          !req.keptTip &&
-          tip === 0 &&
-          (await isReopenedIn(tx, null, workingOrderId));
-        if (advanceSaleId !== null && advanceCorrectionId === undefined && !reopenedAdvance)
+          advanceCorrectionId === undefined &&
+          !reopenedAdvance &&
+          !backedOutExcess
+        )
           await refuseAdvanceRefund(tx, advanceSaleId, "bill.refund_of_advance", { paymentId });
 
         if (earlier.refund !== undefined) {
@@ -384,12 +399,14 @@ export async function refundPayment(
           await refusePaymentInFlight(tx, [workingOrderId]);
         }
 
+        if (backedOutExcess) await refuseWhileCorrectionOpen(tx, finalSale);
         let heldLimit: number | undefined;
         if (req.overpaid) {
           const balance =
-            status === "settled" || payment.held > 0 || reopenedAdvance
+            advanceBalance ??
+            (status === "settled" || payment.held > 0
               ? await readBillBalance(tx, workingOrderId, { now: reading.instant })
-              : undefined;
+              : undefined);
           const excess = balance
             ? overpaidOf(balance)
             : status === "open" && (await isReopenedIn(tx, null, workingOrderId))
@@ -465,6 +482,7 @@ export async function refundPayment(
               viaOverride: approver!.viaOverride,
               reading,
             },
+            backedOutExcess,
             correctionId,
           );
           if (refund.state === "completed") {
@@ -650,6 +668,7 @@ async function refundThroughTender(
     viaOverride: boolean;
     reading: ReturnType<BillRefundDeps["clock"]["now"]>;
   },
+  backedOutExcess: boolean,
   correctionId?: string,
 ): Promise<RefundRow> {
   const cashInstead = req.cashInstead === true;
@@ -679,7 +698,7 @@ async function refundThroughTender(
     by.reading.instant.toISOString(),
     { backend: deps.backend, reading: by.reading },
     undefined,
-    { mayLeaveOwing: true, reopenedAdvance: correctionId !== undefined },
+    { mayLeaveOwing: true, backedOutExcess, reopenedAdvance: correctionId !== undefined },
   ).catch((error: unknown) => {
     throw asBillRefundRefusal(error, bill);
   });
