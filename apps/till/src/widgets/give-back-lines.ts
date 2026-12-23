@@ -205,14 +205,16 @@ export function billExtraRow(
   bill: NonNullable<GiveBackView["billExtra"]>,
   refund: (id: string, excess: string) => void,
 ) {
-  const hint = fill(t("give_back.day_close"), {
-    total: formatMoney(bill.overpaid, currentLocale()),
-    held: formatMoney(bill.held, currentLocale()),
-    extra: formatMoney(
-      subtractDecimal(decimal(bill.overpaid), decimal(bill.held)),
-      currentLocale(),
-    ),
-  });
+  const total = formatMoney(bill.overpaid, currentLocale());
+  const extra = subtractDecimal(decimal(bill.overpaid), decimal(bill.held));
+  const hint =
+    positive(bill.held) && positive(extra)
+      ? fill(t("give_back.day_close"), {
+          total,
+          held: formatMoney(bill.held, currentLocale()),
+          extra: formatMoney(extra, currentLocale()),
+        })
+      : fill(t("give_back.extra_hint"), { amount: total });
   return choiceRow(
     "extra",
     hint,

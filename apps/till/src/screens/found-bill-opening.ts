@@ -501,11 +501,12 @@ export class FoundBillOpening {
     };
   }
 
-  renderGiveBack(refundBill: (id: string, excess: string) => void) {
+  renderGiveBack(refundBill: (id: string, excess: string) => void, billStatus?: string) {
     const open = this.host.givingBack;
     if (!open) return nothing;
     return html`<till-give-back-dialog
       .refundBill=${refundBill}
+      .billStatus=${billStatus}
       .api=${this.host.api()}
       .saleId=${open.saleId}
       .invoiceNumber=${this.host.result()?.invoiceNumber ?? ""}

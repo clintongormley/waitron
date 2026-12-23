@@ -56,6 +56,7 @@ export interface GiveBackView {
   /** Every way's `extraLeft` together, a closed bill's overpayment counted once. */
   extraPaid: string;
   billExtra?: {
+    pending: boolean;
     workingOrderId: string;
     held: string;
     overpaid: string;

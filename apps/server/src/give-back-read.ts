@@ -102,6 +102,7 @@ export interface GiveBackView {
   extraPaid: string;
   /** Refund through the bill. Its total already includes any receipt overpayment. */
   billExtra?: {
+    pending: boolean;
     workingOrderId: string;
     held: Decimal;
     overpaid: Decimal;
@@ -476,6 +477,9 @@ async function closedOverpaidCents(
       workingOrderId: bill.id,
       held: centsToDecimal(decimalToCents(balance.overpaid) - overpaid),
       overpaid: balance.overpaid,
+      pending: balance.payments.some((payment) =>
+        payment.refunds.some((refund) => refund.state === "pending"),
+      ),
       destinations: balance.refundDestinations?.overpaid ?? [],
     },
   };

@@ -334,6 +334,7 @@ import "./widgets/payments-paused-dialog.js";
 
 import {
   BillRefunds,
+  shownRefundOutcome,
   refundFromRefusal,
   type BillRefundRefusal,
   type BillRefundOutcome,
@@ -1574,6 +1575,7 @@ export class TillApp extends TillStartup {
   /** Whether the receipt offers Give money back: read when its payments or windows change. */
   @state() private giveBackOffered = false;
   @state() private givingBack: GivingBack | null = null;
+  @state() private receiptRefundStatus?: string;
   @state() private givingBackHeld: object | null = null;
   @state() private findBillError?: FoundBillError;
   readonly #handOver = new CounterHandOver({
@@ -3145,6 +3147,7 @@ export class TillApp extends TillStartup {
       },
       set givingBack(v) {
         app.givingBack = v;
+        app.receiptRefundStatus = undefined;
       },
       setGivingBackHeld: (value) => (app.givingBackHeld = value),
       showTicket: (id, historical) => app.#showTicket(id, false, null, historical),
@@ -4207,7 +4210,10 @@ export class TillApp extends TillStartup {
         app.billBalance = value;
       },
       set refundedOn(value: BillRefundOutcome | undefined) {
-        app.refundedOn = value;
+        if (app.givingBack) {
+          app.receiptRefundStatus =
+            value?.notice.state === "pending" ? undefined : shownRefundOutcome(value, null);
+        } else app.refundedOn = value;
       },
       takesCash: app.#takesCash.bind(app),
       hasLeftCounterOrder: app.#hasLeftCounterOrder.bind(app),
@@ -5542,6 +5548,33 @@ export class TillApp extends TillStartup {
     this.#floorZoneChoice += 1;
   };
 
+  readonly #refundReceiptBill = async (billId: string, excess: string) => {
+    const receipt = this.givingBack;
+    if (!receipt) return;
+    this.receiptRefundStatus = undefined;
+    this.errorKey = undefined;
+    const opened = await this.#refunds.openRefund(
+      excess,
+      {
+        surface: "counter",
+        billId,
+        visit: this.#operatorSession,
+        printed: true,
+        found: { expectedEdit: null, label: this.result?.invoiceNumber },
+      },
+      { stillCurrent: () => this.givingBack === receipt, most: excess },
+    );
+    if (opened || this.givingBack !== receipt) return;
+    const message = errorText(
+      this.errorKey ?? "bill_pay.balance_unavailable",
+      this.menus,
+      this.tables,
+    );
+    this.errorKey = undefined;
+    this.receiptRefundStatus =
+      typeof message === "string" ? message : t("bill_pay.balance_unavailable");
+  };
+
   #receiptError(error: CounterError | undefined): void {
     const receipt = this.renderRoot.querySelector("till-settlement-document-dialog");
     if (receipt)
@@ -6305,20 +6338,7 @@ export class TillApp extends TillStartup {
         ${
           this.billRefunding
             ? nothing
-            : this.#opening.renderGiveBack((billId, excess) => {
-                const receipt = this.givingBack;
-                void this.#refunds.openRefund(
-                  excess,
-                  {
-                    surface: "counter",
-                    billId,
-                    visit: this.#operatorSession,
-                    printed: true,
-                    found: { expectedEdit: null, label: this.result?.invoiceNumber },
-                  },
-                  { stillCurrent: () => this.givingBack === receipt, most: excess },
-                );
-              })
+            : this.#opening.renderGiveBack(this.#refundReceiptBill, this.receiptRefundStatus)
         }
         ${this.#cancelCredit.render()}
         ${this.#counterPaid.view() === undefined ? this.#payViews.renderSettlementDocument() : nothing}

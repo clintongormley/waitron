@@ -129,10 +129,49 @@ describe("A737 post-invoice refund integration", () => {
   const appCapabilities = (el: TillApp) =>
     (el as unknown as { capabilities: readonly string[] }).capabilities;
   describe("Give money back", () => {
+    it("checks a pending day-close refund again and explains a disabled cash offer", async () => {
+      const bill = { workingOrderId: "wo-4", held: "5.00", overpaid: "5.00" };
+      const cash = {
+        method: "cash",
+        maximum: "5.00",
+        available: false,
+        reason: { code: "drawer.no_printer" },
+      };
+      const readGiveBack = vi
+        .fn()
+        .mockResolvedValueOnce({ ...VIEW, billExtra: { ...bill, pending: true, destinations: [] } })
+        .mockResolvedValue({
+          ...VIEW,
+          billExtra: { ...bill, pending: false, destinations: [cash] },
+        });
+      const { el } = await open({ readGiveBack });
+      const dialog = await openGiveBack(el);
+      const root = dialog.shadowRoot!;
+      const extra = () => root.querySelector("[data-choice=extra]");
+      await expect.poll(extra).not.toBeNull();
+      expect
+        .soft(extra()!.textContent)
+        .toContain(
+          t("give_back.extra_hint").replace("{amount}", formatMoney("5.00", currentLocale())),
+        );
+      expect(extra()!.hasAttribute("disabled")).toBe(true);
+      expect(root.textContent).toContain(codeMessage("bill.refund_in_progress"));
+      root.querySelector<HTMLElement>("[data-check-pending]")!.click();
+      await expect.poll(() => root.textContent).toContain(t("refund_payout.no_drawer"));
+      expect(root.querySelector("[data-check-pending]")).toBeNull();
+      expect(extra()!.hasAttribute("disabled")).toBe(true);
+    });
+
     it("offers day-close money once before the remaining tip", async () => {
       const cashOffer = { method: "cash" as const, paymentId: "pay-1", maximum: "7.00" };
       const destinations = [{ ...cashOffer, ...VIEW.choices.extra }];
-      const billExtra = { workingOrderId: "wo-4", held: "5.00", overpaid: "7.00", destinations };
+      const billExtra = {
+        workingOrderId: "wo-4",
+        held: "5.00",
+        overpaid: "7.00",
+        pending: false,
+        destinations,
+      };
       const balance = balanceOf({
         status: "settled",
         saleId: "sale-1",
@@ -177,6 +216,13 @@ describe("A737 post-invoice refund integration", () => {
       await expect.poll(() => extras()?.length).toBe(1);
       const offer = extras()![0]!;
       expect(offer.textContent).toMatch(/€7\.00.*€5\.00.*€2\.00/s);
+      api.getBillBalance.mockRejectedValueOnce(new Error("unread"));
+      expect
+        .soft(offer.textContent)
+        .toContain("€7.00 overpaid: €5.00 when the day closed and €2.00 since.");
+      offer.click();
+      const message = () => giveBack(el)?.shadowRoot!.querySelector("[role=status]")?.textContent;
+      await expect.poll(message).toBe(t("bill_pay.balance_unavailable"));
       offer.click();
       const confirm = () =>
         el
@@ -185,6 +231,7 @@ describe("A737 post-invoice refund integration", () => {
       await expect.poll(() => confirm()?.textContent?.trim()).toBe("Refund €7.00");
       confirm()!.click();
       await expect.poll(() => extras()?.[0]?.textContent).toContain("€3.00");
+      expect(message()).toBe("Refunded: €7.00. Hand it over in cash.");
       expect(refundBillPayment).toHaveBeenCalledTimes(1);
     });
 

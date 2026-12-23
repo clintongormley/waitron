@@ -24,7 +24,8 @@ import {
 } from "./give-back-lines.js";
 import { helpBadge } from "./help-badge.js";
 import { amountEntry } from "./till-amount-entry.js";
-import { refundText, type RefundPayout } from "./refund-payout.js";
+import { codeMessage } from "../i18n/codes.js";
+import { cashPayoutRefusal, refundText, type RefundPayout } from "./refund-payout.js";
 import { reasonPicker, type ReasonPicker } from "./reason-picker.js";
 import { ignoreEarlyPress } from "./reason-steps.js";
 
@@ -83,13 +84,21 @@ export function refundChoices(
   status: string,
   error: readonly string[],
   recovery: TemplateResult | symbol,
+  bill: GiveBackView["billExtra"],
   checkAgain: (() => void) | null,
   sending: boolean,
 ): { body: TemplateResult; footer?: RefundFoot } {
+  const reason = bill?.destinations.find((offer) => offer.reason)?.reason;
+  const wait = bill?.pending
+    ? codeMessage("bill.refund_in_progress")
+    : reason && !bill?.destinations.some((offer) => offer.available)
+      ? (cashPayoutRefusal(reason.code) ?? codeMessage(reason.code))
+      : "";
   return {
-    body: html`<p class="heading" data-what-for>${t("give_back.what_for")}</p>
+    body: html`${status ? html`<p data-pending-status role="status">${status}</p>` : nothing}
+      <p class="heading" data-what-for>${t("give_back.what_for")}</p>
       <div>${rows}</div>
-      ${status ? html`<p data-pending-status role="status">${status}</p>` : nothing}
+      ${wait ? html`<p role="status">${wait}</p>` : nothing}
       ${
         checkAgain === null
           ? html`<wt-form-actions .error=${error}>${recovery}</wt-form-actions>`

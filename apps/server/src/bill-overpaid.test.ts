@@ -853,7 +853,7 @@ describe("A1515 a bill left owing less than it was paid", () => {
 
   it("waits for a pending return before reopening a day-close bill", async () => {
     const { billId, paymentId } = await overpaidBill("card");
-    const { closedAt } = await closeBillOnNextDay(venue, billId);
+    const { closedAt, outcome } = await closeBillOnNextDay(venue, billId);
     venue.card.scriptNextRefund({ made: "completed", answer: LOST });
     const key = randomUUID();
     const refund = () =>
@@ -862,6 +862,11 @@ describe("A1515 a bill left owing less than it was paid", () => {
         overpaid: true,
       });
     expect((await refund()).json).toMatchObject({ refund: { state: "pending" } });
+    if (outcome.kind !== "issued") throw new Error(outcome.kind);
+    const receipt = async () =>
+      (await send(venue.app, venue.cookie, "GET", `/api/transactions/${outcome.saleId}/give-back`))
+        .json;
+    expect(await receipt()).toMatchObject({ billExtra: { pending: true, destinations: [] } });
     const reopen = () =>
       reopenInPlace(venue, billId, { approver: { personId: venue.adminId, pin: "1234" } });
     expect(await reopen()).toMatchObject({
@@ -869,6 +874,7 @@ describe("A1515 a bill left owing less than it was paid", () => {
       json: { code: "bill.refund_in_progress" },
     });
     expect((await refund()).json).toMatchObject({ refund: { state: "completed" } });
+    expect(await receipt()).toMatchObject({ billExtra: { pending: false } });
     expect(await reopen()).toMatchObject({ status: 200 });
     expect(await balanceOf(billId)).toMatchObject({ received: "13.00", overpaid: "3.00" });
   });

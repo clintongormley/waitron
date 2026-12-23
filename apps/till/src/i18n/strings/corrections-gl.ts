@@ -260,8 +260,7 @@ export const galicianCorrections = {
   "give_back.done_card_any": "Devolvéronse {amount} á tarxeta.",
   "give_back.extra": "Pago de máis",
   "give_back.extra_amount": "Importe pagado de máis que se devolve",
-  "give_back.day_close":
-    "{total} en total. {held} pendentes ao pechar o día + {extra} por cambios posteriores.",
+  "give_back.day_close": "{total} pagados de máis: {held} ao pechar o día e {extra} despois.",
   "give_back.extra_hint": "Unha parte ou todo o importe de {amount} que se pagou de máis.",
   "give_back.extra_too": "Devolve tamén o importe pagado de máis ({amount})",
   "give_back.given_free": "De balde",

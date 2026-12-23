@@ -130,6 +130,7 @@ export type GiveBackCloseDetail = { destination: "find-bill" };
 export class TillGiveBackDialog extends LitElement {
   static override styles = [baseStyles, typedAmountEntryStyles, giveBackDialogStyles];
   @query("wt-dialog") private refundDialog?: WtDialog;
+  @property() billStatus?: string;
   @property({ attribute: false }) refundBill!: (id: string, excess: string) => void;
   @property({ attribute: false }) api!: GiveBackApi;
   @property({ attribute: false }) session!: GiveBackSession;
@@ -580,11 +581,7 @@ export class TillGiveBackDialog extends LitElement {
       return null;
     }
   }
-  /** A rest's refusal stays on its outcome; any other goes back to the form, or to the choice when
-   * the window opened on a saved press, with the refusal at the bottom. Whether the press stays
-   * saved is the session's: while it does, a changed press is refused as locked. Where neither form
-   * nor choice is drawn, or an earlier part went back, a Send again's refusal stays on its own
-   * step. */
+  /** Once money went back, keep a retry refusal beside the outcome. */
   #refused(refusal: Refusal, check = false): void {
     this.approvers = null;
     this.approval = undefined;
@@ -695,21 +692,23 @@ export class TillGiveBackDialog extends LitElement {
     const shown = PURPOSES.filter(
       (purpose) => purpose !== "extra" || this.#billExcess || positive(view.extraPaid),
     );
+    const reasons = shown.map((purpose) => view.choices[purpose].reason);
     const error = refusalLines(
       this.sendRefusal === null ? "" : this.#sendRefusalText(this.sendRefusal),
-      shown.map((purpose) => view.choices[purpose].reason).map((r) => (r ? this.#waitText(r) : "")),
+      reasons.map((r) => (r ? this.#waitText(r) : "")),
     );
     const recovery = recoveryLinkOf(
-      this.sendRefusal ??
-        shown.map((purpose) => view.choices[purpose].reason).find((r) => recoveryText(r ?? null)) ??
-        null,
+      this.sendRefusal ?? reasons.find((r) => recoveryText(r ?? null)) ?? null,
     );
     return refundChoices(
       shown.map((purpose) => this.#choiceRow(purpose)),
-      this.pendingStatus,
+      this.pendingStatus || this.billStatus || "",
       error,
       recovery,
-      view.ways.some((way) => way.pending) ? () => void this.#checkPending() : null,
+      this.#billExcess,
+      view.billExtra?.pending || view.ways.some((way) => way.pending)
+        ? () => void this.#checkPending()
+        : null,
       this.sending,
     );
   }
