@@ -21,6 +21,8 @@ afterEach(() => document.querySelector("codes-test-host")?.remove());
 it("protects edits, prints the chosen area and saves only the changed area", async () => {
   setLocale("en");
   const host = new CodesHost();
+  let printed!: (response: Response) => void;
+  let saved!: (response: Response) => void;
   const fetchImpl = host.fetchImpl
     .mockResolvedValueOnce(
       Response.json([
@@ -28,23 +30,48 @@ it("protects edits, prints the chosen area and saves only the changed area", asy
         { id: "room", name: "Room", mode: "off", tablePayFirst: false },
       ]),
     )
-    .mockResolvedValueOnce(Response.json({ origin: null, tables: [] }))
-    .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    .mockReturnValueOnce(
+      new Promise<Response>((resolve) => {
+        printed = resolve;
+      }),
+    )
+    .mockResolvedValueOnce(Response.json({ origin: "https://garden.example", tables: [] }))
+    .mockReturnValueOnce(
+      new Promise<Response>((resolve) => {
+        saved = resolve;
+      }),
+    );
   applyTokens(host);
   document.body.append(host);
   await host.updateComplete;
   const root = () => host.shadowRoot!.querySelector("dashboard-table-codes")!.shadowRoot;
-  await vi.waitFor(() => expect(root()?.querySelectorAll("wt-segmented-control").length).toBe(2));
+  await vi.waitFor(() => expect(root()?.querySelectorAll("wt-card wt-button").length).toBe(2));
   expect(root()!.textContent).toContain("Someone misusing a code?");
-  const [bar, room] = root()!.querySelectorAll("wt-segmented-control");
-  expect(bar!.disabled).toBe(true);
+  const print = root()!.querySelectorAll<HTMLElement>("wt-card wt-button")[1]!;
+  print.click();
+  await expect.poll(() => print.hasAttribute("loading")).toBe(true);
+  printed(Response.json({ origin: null, tables: [] }));
+  const [room, extra] = root()!.querySelectorAll("wt-segmented-control");
+  expect(extra).toBeUndefined();
+  const bar = root()!.querySelector(".area")!;
+  expect(bar.textContent).toContain("Pay before sending");
+  expect(bar.textContent).toContain("Off");
+  expect(bar.querySelector("wt-button")!.ariaLabel).toContain("Bar");
   expect(room!.value).toBe("off");
   expect(room!.options.map((o) => o.label)).toEqual(["Off", "Once seated"]);
   const save = root()!.querySelector<HTMLElement>("wt-form-actions wt-button:not([slot])")!;
   expect(save.hasAttribute("disabled")).toBe(true);
+
+  await vi.waitFor(() =>
+    expect(root()!.querySelector("wt-form-actions")!.error).toBe(
+      "The public address is not ready.",
+    ),
+  );
   root()!.querySelectorAll<HTMLElement>("wt-card wt-button")[1]!.click();
   await vi.waitFor(() =>
-    expect(root()!.querySelector("wt-form-actions")!.error).toContain("print"),
+    expect(root()!.querySelector("wt-form-actions")!.error).toBe(
+      "There are no tables in this area.",
+    ),
   );
   expect(fetchImpl.mock.calls[1]![0]).toBe("/management-api/zones/room/table-codes");
   room!.shadowRoot!.querySelectorAll("button")[1]!.click();
@@ -55,11 +82,39 @@ it("protects edits, prints the chosen area and saves only the changed area", asy
   prompt.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
   expect(await close).toBe(false);
   save.click();
+  await expect.poll(() => save.hasAttribute("loading")).toBe(true);
+  saved(new Response(null, { status: 204 }));
   await vi.waitFor(() => expect(root()!.querySelector("wt-modal")).toBeNull());
-  expect(fetchImpl.mock.calls.slice(2)).toEqual([
+  expect(fetchImpl.mock.calls.slice(3)).toEqual([
     [
       "/management-api/venue-service/table-ordering/room",
       expect.objectContaining({ method: "PUT", body: '{"mode":"once_seated"}' }),
     ],
   ]);
+});
+
+it("shows loading shapes, retries a failed read and shows an empty area list", async () => {
+  setLocale("en");
+  const host = new CodesHost();
+  let finish!: (response: Response) => void;
+  host.fetchImpl
+    .mockReturnValueOnce(
+      new Promise<Response>((resolve) => {
+        finish = resolve;
+      }),
+    )
+    .mockResolvedValueOnce(Response.json([]));
+  applyTokens(host);
+  document.body.append(host);
+  await host.updateComplete;
+  const root = host.shadowRoot!.querySelector("dashboard-table-codes")!.shadowRoot!;
+  await expect.poll(() => root.querySelector("wt-placeholder")).toBeTruthy();
+  finish(new Response(null, { status: 500 }));
+  const retry = () => root.querySelector<HTMLElement>(".first-read-notice wt-button");
+  await expect.poll(() => retry()?.textContent?.trim()).toBe("Try again");
+  retry()!.click();
+  await expect
+    .poll(() => root.querySelector(".empty-read-message")?.textContent)
+    .toBe("No seating areas.");
+  expect(retry()).toBeNull();
 });

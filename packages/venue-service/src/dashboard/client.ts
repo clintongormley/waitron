@@ -131,10 +131,14 @@ export interface TableOrderingArea {
   tablePayFirst: boolean;
   mode: "off" | "once_seated";
 }
-export interface TableCodeSheet {
-  origin: string | null;
-  tables: { label: string; code: string }[];
-}
+export type TableCodeSheet =
+  | { origin: null; tables: { label: string; code: string }[] }
+  | {
+      origin: string;
+      venueName: string;
+      language: string;
+      tables: { label: string; code: string }[];
+    };
 
 const TABLE_ORDERING = "/management-api/venue-service/table-ordering";
 const FLOOR_PLAN_SETS = "/management-api/venue-service/floor-plan-sets";

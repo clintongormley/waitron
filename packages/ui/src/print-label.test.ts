@@ -134,6 +134,22 @@ describe("table code sheets", () => {
     ]);
   });
 
+  it("puts the venue above the QR and doubles the table size only on sheets", async () => {
+    const label = { name: "Garden", code: "Terrace 12", note: "Order from your phone", qr: PIXEL };
+    const view = await printed([label]);
+    const card = view.document.querySelector("section")!;
+    expect([...card.children].map((el) => el.textContent || el.tagName)).toEqual([
+      "Garden",
+      "IMG",
+      "Terrace 12",
+      "Order from your phone",
+    ]);
+    const size = (w: Window) =>
+      parseFloat(w.getComputedStyle(w.document.querySelector("p:nth-of-type(2)")!).fontSize);
+    expect(size(view)).toBe(44);
+    expect(size(await printed(label))).toBeLessThan(44);
+  });
+
   it("discards the whole sheet if a later image fails", async () => {
     const print = vi.fn((view: Window) => view.dispatchEvent(new Event("afterprint")));
     const before = frames().length;

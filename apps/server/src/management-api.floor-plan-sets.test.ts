@@ -6,7 +6,7 @@ import { Hono } from "hono";
 import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { bookings } from "@waitron/bookings";
 import { diningTables, withTransaction } from "@waitron/db";
-import { seedPerson } from "@waitron/db/testing/seed.js";
+import { seedPerson, seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 
@@ -372,6 +372,9 @@ describe("/management-api/floor-plan-sets/:setId/zones/:zoneId/floor-plan", () =
 it("prints one area's table codes and replaces every area's codes with venue.configure", async () => {
   const inside = await setAndZone();
   const outside = await setAndZone();
+  await withTransaction(suite.db, (tx) =>
+    seedVenueSettings(tx, { contentLanguages: ["es", "gl"], defaultContentLanguage: "gl" }),
+  );
   await suite.db.insert(diningTables).values([
     { zoneId: inside.zoneId, label: "Window" },
     { zoneId: outside.zoneId, label: "Garden" },
@@ -391,6 +394,7 @@ it("prints one area's table codes and replaces every area's codes with venue.con
       tables: { label: string; code: string }[];
     };
     expect(body.origin).toBe("https://garden.example");
+    expect(body).toMatchObject({ venueName: "Main room", language: "gl" });
     return body.tables;
   };
   const first = await sheet(inside.zoneId);

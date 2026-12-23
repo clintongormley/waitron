@@ -6,6 +6,11 @@ import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-segmented-control.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
+import { currentLocale } from "@waitron/dashboard-kit";
+import { firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
+import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
+import { venueReadPanel } from "./venue-departments-shell.js";
 import type { TableOrderingArea, VenueServiceApi } from "./client.js";
 import { t } from "./strings.js";
 import { printTableCodes } from "./table-codes-print.js";
@@ -17,6 +22,10 @@ type Modes = Map<string, TableOrderingArea["mode"]>;
 export class TableCodesDialog extends LitElement {
   static override styles = [
     baseStyles,
+    FirstListRead.styles,
+    firstReadNoticeStyles,
+    FirstListRead.insideCardStyles,
+    emptyReadMessageStyles,
     css`
       .row {
         display: flex;
@@ -25,8 +34,16 @@ export class TableCodesDialog extends LitElement {
         flex-wrap: wrap;
         padding-block: var(--wt-space-3);
       }
+      wt-modal {
+        --wt-modal-medium-height: fit-content;
+      }
       .area {
+        margin-inline: calc(-1 * var(--wt-space-4));
+        padding-inline: var(--wt-space-4);
         border-top: 1px solid var(--wt-color-border);
+      }
+      .area:last-child {
+        padding-bottom: 0;
       }
       .name {
         flex: 1 1 8rem;
@@ -36,7 +53,12 @@ export class TableCodesDialog extends LitElement {
         max-width: 100%;
         min-width: 0;
       }
+      small {
+        display: block;
+        color: var(--wt-color-text-muted);
+      }
       .heading {
+        font-weight: var(--wt-font-weight-bold);
         color: var(--wt-color-text-muted);
         margin-bottom: var(--wt-space-3);
       }
@@ -50,14 +72,25 @@ export class TableCodesDialog extends LitElement {
   @state() private areas: TableOrderingArea[] = [];
   @state() private modes: Modes = new Map();
   @state() private error = "";
-  @state() private busy = true;
+  @state() private action?: "save" | { print: string };
+  private get busy() {
+    return !!this.action;
+  }
+  @state() private failure: { error: unknown } | null = null;
+  private readonly firstRead = new FirstListRead(this, () => !this.draft && !this.failure, {
+    locale: currentLocale,
+  });
   @state() private closed = false;
   private saved: Modes = new Map();
   private draft?: ReturnType<typeof draftScopeFor<Modes>>;
 
   override connectedCallback() {
     super.connectedCallback();
-    void this.run(async () => {
+    void this.load();
+  }
+  private readonly load = async () => {
+    this.failure = null;
+    try {
       const areas = await this.api.tableOrderingAreas();
       if (!this.isConnected) return;
       this.areas = areas;
@@ -72,21 +105,23 @@ export class TableCodesDialog extends LitElement {
           this.modes = new Map(v);
         },
       });
-    });
-  }
+    } catch (error) {
+      this.failure = { error };
+    }
+  };
   override disconnectedCallback() {
     this.draft?.scope.dispose();
     super.disconnectedCallback();
   }
-  private async run(action: () => Promise<void>) {
-    this.busy = true;
+  private async run(pending: NonNullable<TableCodesDialog["action"]>, action: () => Promise<void>) {
+    this.action = pending;
     this.error = "";
     try {
       await action();
     } catch {
       this.error = t("menu.save_error");
     } finally {
-      this.busy = false;
+      this.action = undefined;
     }
   }
   private readonly beforeClose = async (reason: LeaveReason) => {
@@ -101,7 +136,7 @@ export class TableCodesDialog extends LitElement {
     );
   };
   private save() {
-    void this.run(async () => {
+    void this.run("save", async () => {
       for (const [id, mode] of this.modes) {
         if (this.saved.get(id) === mode) continue;
         await this.api.saveTableOrdering(id, mode);
@@ -118,6 +153,7 @@ export class TableCodesDialog extends LitElement {
     return html`<wt-modal
       open
       size="standard"
+      height="medium"
       .heading=${t("table_codes.title")}
       .dismissible=${!this.busy}
       .beforeClose=${this.beforeClose}
@@ -127,33 +163,42 @@ export class TableCodesDialog extends LitElement {
     >
       <wt-card raised>
         <div class="heading">${t("table_codes.guests")}</div>
-        ${this.draft && !this.areas.length ? t("table_codes.empty") : nothing}
+        ${this.failure ? venueReadPanel(this.failure, this.load) : !this.draft ? this.firstRead.render() : !this.areas.length ? emptyReadMessage(t("table_codes.empty")) : nothing}
         ${this.areas.map(
           ({ id, name, tablePayFirst }) =>
             html`<div class="row area">
-              <strong class="name">${name}</strong>
-              <wt-segmented-control
-                hide-label
-                .label=${name}
-                .value=${this.modes.get(id)}
-                .disabled=${this.busy || tablePayFirst}
-                .options=${[
-                  { value: "off", label: t("table_codes.off") },
-                  { value: "once_seated", label: t("table_codes.seated") },
-                ]}
-                @wt-change=${(e: CustomEvent<{ value: TableOrderingArea["mode"] }>) => {
-                  this.error = "";
-                  this.modes = new Map(this.modes).set(id, e.detail.value);
-                  this.draft!.scope.changed();
-                }}
-              ></wt-segmented-control>
+              <div class="name">
+                <strong>${name}</strong
+                >${tablePayFirst ? html`<small>${t("venue.table_pay_first")}</small>` : nothing}
+              </div>
+              ${
+                tablePayFirst
+                  ? t("table_codes.off")
+                  : html` <wt-segmented-control
+                      hide-label
+                      .label=${name}
+                      .value=${this.modes.get(id)}
+                      .disabled=${this.busy}
+                      .options=${[
+                        { value: "off", label: t("table_codes.off") },
+                        { value: "once_seated", label: t("table_codes.seated") },
+                      ]}
+                      @wt-change=${(e: CustomEvent<{ value: TableOrderingArea["mode"] }>) => {
+                        this.error = "";
+                        this.modes = new Map(this.modes).set(id, e.detail.value);
+                        this.draft!.scope.changed();
+                      }}
+                    ></wt-segmented-control>`
+              }
               <wt-button
                 variant="secondary"
+                aria-label=${t("table_codes.print") + " " + name}
+                ?loading=${typeof this.action === "object" && this.action.print === id}
                 ?disabled=${this.busy}
                 @click=${() =>
-                  void this.run(async () => {
-                    if (!(await printTableCodes(this.api, id)))
-                      this.error = t("table_codes.unprintable");
+                  void this.run({ print: id }, async () => {
+                    const result = await printTableCodes(this.api, id);
+                    if (result !== true) this.error = result;
                   })}
                 >${t("table_codes.print")}</wt-button
               >
@@ -178,7 +223,8 @@ export class TableCodesDialog extends LitElement {
         >
         <wt-button
           variant=${save.variant}
-          ?disabled=${this.busy || save.unchanged}
+          ?loading=${this.action === "save"}
+          ?disabled=${!this.draft || this.busy || save.unchanged}
           @click=${this.save}
           >${t("menu.save")}</wt-button
         >

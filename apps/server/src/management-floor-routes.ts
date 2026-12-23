@@ -1,6 +1,7 @@
-import { type Transaction, floorZones } from "@waitron/db";
+import { type Transaction, floorZones, readVenueSettings } from "@waitron/db";
 import { type Logger, requireManagementSession, readJsonBody } from "@waitron/server-kit";
-import { isUuid, AppError } from "@waitron/shared";
+import { contentLanguagesOr, savedContentLanguagesIn } from "@waitron/menu";
+import { isUuid, AppError, FALLBACK_LOCALE } from "@waitron/shared";
 import { readZoneDeleteImpact, deleteZone } from "@waitron/venue-service";
 import { and, eq } from "drizzle-orm";
 import type { Hono } from "hono";
@@ -186,16 +187,25 @@ export function mountManagementFloorRoutes(app: Hono, deps: ManagementApiDeps, l
         const codes = await tableCodes(tx, deps.credentialKeyRing, false);
         // Fixed labels also cover tables outside today's layout.
         const tables = await listTables(tx, new Date(), { includeDisabled: true });
-        return tables
-          .filter((table) => table.zoneId === id)
-          .map((table) => ({ label: table.label, code: codes.get(table.id)! }));
+        const { doc } = await readVenueSettings(tx);
+        const { defaultLanguage } = contentLanguagesOr(
+          savedContentLanguagesIn(doc),
+          deps.venueLocale ?? FALLBACK_LOCALE,
+        );
+        return {
+          venueName: doc.name,
+          language: defaultLanguage,
+          tables: tables
+            .filter((table) => table.zoneId === id)
+            .map((table) => ({ label: table.label, code: codes.get(table.id)! })),
+        };
       });
       c.header("Cache-Control", "no-store");
       const cloud = deps.tableCodeCloud;
       const menu = cloud?.isPrimary() ? await cloud.status() : undefined;
       return c.json(
         menu?.status === "ready" && cloud?.isPrimary()
-          ? { origin: menu.origin, tables: sheet }
+          ? { origin: menu.origin, ...sheet }
           : { origin: null, tables: [] },
       );
     }),
