@@ -24,7 +24,8 @@ export function menusMoved(loaded: readonly TillZoneMenu[], polled: MenuState["m
       return (
         own?.versionId !== menu.versionId ||
         own.orderable !== menu.orderable ||
-        own.endedPeriodName !== menu.endedPeriodName
+        own.endedPeriodName !== menu.endedPeriodName ||
+        own.endedMainMenuId !== menu.endedMainMenuId
       );
     })
   );

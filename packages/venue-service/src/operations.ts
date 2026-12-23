@@ -929,6 +929,7 @@ export interface ServiceZoneOffers extends ZoneOffers {
     readonly audience: "customer" | "staff";
     readonly orderable: boolean;
     readonly endedPeriodName: string | null;
+    readonly endedMainMenuId?: string;
   })[];
 }
 
@@ -1034,7 +1035,7 @@ async function publishedOffers(
           .filter((menuId) => service.orderableMenuIds.includes(menuId)),
       )
     : null;
-  const ended = new Map(service?.endedMenus.map((menu) => [menu.menuId, menu.periodName]));
+  const ended = new Map(service?.endedMenus.map((menu) => [menu.menuId, menu]));
   const isOrderable = (menuId: string) =>
     service === null || service.orderableMenuIds.includes(menuId);
   const menus: ServiceZoneOffers["menus"] = published.map(({ menuId, versionId, document }) => ({
@@ -1047,7 +1048,8 @@ async function publishedOffers(
         : (membership.find((row) => row.menuId === menuId && row.periodId === service?.periodId) ??
             membership.find((row) => row.menuId === menuId))!.audience,
     orderable: isOrderable(menuId),
-    endedPeriodName: ended.get(menuId) ?? null,
+    endedPeriodName: ended.get(menuId)?.periodName ?? null,
+    endedMainMenuId: ended.get(menuId)?.sourceMenuIds[0],
     versionId,
     structure: document.root,
     home: document.home,
@@ -1243,7 +1245,7 @@ export async function menuState(
     at,
   );
   const published = await zoneLiveDocuments(tx, zoneId);
-  const ended = new Map(service.endedMenus.map((menu) => [menu.menuId, menu.periodName]));
+  const ended = new Map(service.endedMenus.map((menu) => [menu.menuId, menu]));
   const live = await readLiveState(
     tx,
     published.map((menu) => menu.document),
@@ -1263,7 +1265,8 @@ export async function menuState(
       menuId,
       versionId,
       orderable: service.orderableMenuIds.includes(menuId),
-      endedPeriodName: ended.get(menuId) ?? null,
+      endedPeriodName: ended.get(menuId)?.periodName ?? null,
+      endedMainMenuId: ended.get(menuId)?.sourceMenuIds[0],
     })),
     ...live,
     lastOrdersRevision: await lastOrdersRevision(tx, service.lastOrders),

@@ -55,16 +55,18 @@ export function pricedTiles(
     unfilteredServedProducts?: TillProduct[];
   },
 ): MenuIndex {
-  const main = browser.menus.find(
-    (row) => row.orderable && row.isDefault && row.audience === "customer",
-  );
-  if (!main || menu.id === main.id || menu.endedPeriodName !== null) return index;
+  const mainId =
+    menu.endedPeriodName !== null
+      ? menu.endedMainMenuId
+      : browser.menus.find((row) => row.orderable && row.isDefault && row.audience === "customer")
+          ?.id;
+  if (!mainId || menu.id === mainId) return index;
   const products = new Map(index.products);
   const visible = new Map(
-    browser.servedProducts.filter((row) => row.menuId === main.id).map((row) => [row.id, row]),
+    browser.servedProducts.filter((row) => row.menuId === mainId).map((row) => [row.id, row]),
   );
   for (const offer of browser.unfilteredServedProducts ?? browser.servedProducts) {
-    if (offer.menuId !== main.id) continue;
+    if (offer.menuId !== mainId) continue;
     const tile = products.get(offer.id);
     if (!tile) continue;
     const match = visible.get(offer.id);

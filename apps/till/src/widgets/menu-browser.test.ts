@@ -2104,6 +2104,37 @@ describe("till-menu-browser", () => {
       },
     );
 
+    it("keeps Lunch prices on a late staff tile, in search and in the basket during Dinner", async () => {
+      const ended = {
+        endedPeriodName: "Lunch",
+        periodName: "Lunch",
+        endedMainMenuId: "menu-lunch",
+      };
+      const staff = { ...drinksMenu(), ...ended, audience: "staff" as const };
+      const main = { ...lunch(), ...ended, isDefault: false };
+      const dinner = { ...brunchMenu(), isDefault: true };
+      const { el, store } = await served({
+        menu: staff,
+        menus: [dinner, staff, main],
+        products: DRINKS_PRODUCTS,
+        servedProducts: [
+          ...DRINKS_PRODUCTS,
+          { ...cola, menuId: main.id },
+          offerOn("brunch", "cola", "Cola", { unitPrice: "4.00" }),
+        ],
+      });
+      await tap(el, entry(el, "structure", "Soft (EN)"));
+      const price = formatMoney("1.50", currentLocale());
+      expect(entry(el, "section", "Cola").querySelector(".price")!.textContent).toBe(price);
+      await search(el, "cola");
+      const hit = groupEntry(el, staff.id, "Cola");
+      expect(hit.querySelector(".price")!.textContent).toBe(price);
+      await tap(el, hit);
+      expect(store.lines).toMatchObject([
+        { product: { menuItemId: "mi-cola", menuVersionId: "v1", unitPrice: "1.50" } },
+      ]);
+    });
+
     it("keeps a filtered main dish off the staff tiles", async () => {
       const staff = { ...drinksMenu(), audience: "staff" as const };
       const main = { ...cola, menuId: "menu-lunch", allergens: { milk: {} } };
