@@ -1906,6 +1906,19 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   faded tiles with the clock in the top left corner that can still be tapped. Owner, 23 Dec 2026
   11:56, "yes build it", to `proposal-3.png`. "No menu is published." without "yet": the watcher, 23
   Dec 2026 14:07, not an owner decision.
+  **One price and one search result per dish** (A1523, #6967): a dish or size that the zone's main
+  menu also sells separately shows and charges the main menu's price, whichever menu it is opened
+  from; any other keeps its own menu's price (owner, 23 Dec 2026 12:10, "Yes, build it
+  (Recommended)"). A dish the main menu lists only as an extra stays for sale on the staff menu at
+  the staff price (watcher, 23 Dec 2026 16:03; not an owner decision). A menu whose period has ended
+  follows that period's main menu. Search shows a dish once across the menus on now: under the open
+  menu when it lists the dish, otherwise under the first menu that does (once: owner, 23 Dec 2026
+  12:11, "Once (Recommended)"). When both menus sell the dish in sizes, a size sold only on another
+  menu joins the same result. When only one of them has sizes, the result takes the main menu's
+  form, plain or with sizes, and the other form is reached by opening its own menu; the staff menu's
+  form shows only when the main menu does not sell the dish separately (watcher, 23 Dec 2026 15:38;
+  not an owner decision). A period that has ended keeps its own group (lane G's build, not an owner
+  decision). Set aside: the repeated results in A1523's v4 `search` picture.
 - **Till menu, an open category and Home (table and Counter, A2115, #6465):**
   `mockups/2026-12-16-order-first/` `o2` frame 4 (an open category) and `o3` frame 9 (Home). Spec:
   `2026-12-16-a2084-order-first-and-till-bar-design.md` §5.2. Decided 16 Dec 2026 in the owner's
@@ -2543,11 +2556,18 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
     and Send stays pale until one is chosen. When the chosen counter changes a price, the order
     opens there for review: the amber band "Placed at {counter}. Check before sending." directly
     under the order's title on phone and wide screens, the old price struck through beside the new
-    one, and a second Send sends it. When the order goes to a table or a counter, a dish whose own
-    menu entry is still on the menus there keeps that entry, even if it has sold out, its period has
-    ended or its allergens were corrected, and the usual checks there apply. Only when that entry is
-    absent is the dish matched to another: the one available entry there for the same product and
-    variant. A dish picked from a set menu is never matched. The move is refused on the red line,
+    one, and a second Send sends it. When the order goes to a table or a counter, a dish or size
+    that the zone's main menu sells separately takes that menu's entry and price. When that is a
+    different entry from the dish's own, it must be available, offer the same extras and list the
+    same allergens, or the move is refused as below. A dish or size that the main menu does not
+    have, or lists only as an extra, keeps its own entry while that is still on the menus there,
+    even if it has sold out, its period has ended or its allergens were corrected, and the usual
+    checks there apply. Only when that entry is absent is it matched to the one available entry
+    there that sells the same product and variant separately. Dishes already sent keep their price.
+    (Owner, 23 Dec 2026 12:10, "Yes, build it (Recommended)"; the rule for counters was the
+    watcher's proposal, shown in that question; the extra-only rule is the watcher's, 23 Dec 2026
+    16:03, not an owner decision; A1523, #6967.) A dish picked from a set menu is never matched. The
+    move is refused on the red line,
     and the dishes stay as they were, when a dish is part of a set menu, has no match ("{dish} is
     not on this counter's menu.", «{dish} no está en la carta de este mostrador.», or "this
     table's"), has more than one, has an extra the matching dish does not offer, or lists different
