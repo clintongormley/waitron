@@ -1950,7 +1950,7 @@ teclado si vuelves a abrir una cuenta de mesa impresa y pagada en parte o si pas
 **Cobrar** en un pedido aparcado de mostrador sin pagar y eliges **Una cantidad**. Comprueba **Quedará por pagar**. Si el comensal quiere un documento por separado y ves
 **Pago parcial**, elige la opción que tiene al lado. Dice **Factura propia** si el cobro tiene datos
 de factura completa y **Ticket propio** si no los tiene. Pulsa **Cobrar** con el importe indicado
-y elige efectivo o tarjeta. Si paga con tarjeta y quiere dejar propina, elige **Añadir propina**.
+y elige efectivo o tarjeta. Si paga con tarjeta y quiere dejar propina, elige **Introducir propina**.
 
 En **Artículos**, fíjate en las opciones y los extras bajo el nombre del plato para elegir
 los platos correctos. La cantidad de cada extra corresponde a un plato. Puedes ver
@@ -2026,6 +2026,8 @@ o factura, elige la opción de al lado. Dice **Factura propia** si el cobro tien
 completa y **Ticket propio** si no los tiene. En **Una cantidad**, haz la elección antes de pulsar
 **Cobrar**. Si el documento no se puede imprimir ni enviar por correo, aparece en **Avisos** del panel:
 ábrelo en **Buscar cuenta o ticket** para imprimirlo.
+
+Para enviar un **Ticket propio**, elige **Enviar por correo** si aparece y escribe la dirección del cliente antes de cobrar. La dirección solo se usa para ese cobro.
 
 Después de elegir la opción para un documento por separado, pulsa **Factura completa en su lugar**
 para indicar los datos del cliente y cómo enviar la factura. Luego elige **Usar en este cobro**.

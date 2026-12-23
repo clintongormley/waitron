@@ -1842,7 +1842,7 @@ lector del Taulell cobri menys que l’import del compte o quan tornis a obrir u
 **Cerca un compte o tiquet**. Comprova **Pendent després d’aquest pagament**. Si el client vol un document separat i veus **Pagament parcial**,
 tria l’opció del costat. Diu **Factura separada** quan el pagament té dades per a una factura completa i
 **Tiquet separat** en els altres casos. Prem **Cobra** amb l’import que es mostra i tria Efectiu o targeta.
-Per afegir una propina amb targeta a aquest pagament, tria **Afegeix una propina**.
+Per afegir una propina amb targeta a aquest pagament, tria **Indica la propina**.
 
 A **Plats**, comprova les opcions i els extres sota el nom del plat per triar els plats
 correctes. Les quantitats dels extres són per a un plat. Pots veure-hi `Olives × 2` o `Formatge 0,25 kg` encara que
@@ -1914,6 +1914,8 @@ costat. Diu **Factura separada** si el pagament té les dades de la factura comp
 separat** si no les té. A **Un import**, tria l’opció abans de prémer **Cobra**.
 Si el document no es pot imprimir ni enviar per correu, surt a **Avisos** al tauler: obre’l a **Cerca un
 compte o tiquet** per imprimir-lo.
+
+Per enviar un **Tiquet separat**, tria **Envia per correu** si apareix i escriu l’adreça del client abans de cobrar. L’adreça només es fa servir per a aquest cobrament.
 
 Un cop triada l’opció de document separat, tria **Fes una factura completa** per introduir les dades del client
 i com enviar la factura, i després tria **Fes servir per a aquest pagament**. **Fes una factura completa**,

@@ -2020,7 +2020,7 @@ Comproba **Por pagar despois deste pagamento**. Se o cliente quere un documento 
 **Pagamento parcial**, escolle a opción do lado. Di **Factura propia** se o pagamento ten datos
 de factura completa e **Tícket propio** nos demais casos. Preme **Cobra** co importe indicado
 e escolle efectivo ou tarxeta. Para engadir unha propina con tarxeta a este pagamento, escolle
-**Engade unha propina**.
+**Introduce a propina**.
 
 En **Pratos**, comproba as opcións e os extras debaixo do nome para escoller os pratos correctos.
 As cantidades dos extras corresponden a un só prato. Podes ver `Olivas × 2` ou `Queixo 0,25 kg`
@@ -2102,6 +2102,8 @@ opción do lado. Di **Factura propia** se o pagamento ten datos de factura compl
 propio** nos demais casos. En **Un importe**, escolle antes de premer **Cobra**.
 Se o documento non se pode imprimir nin enviar por correo, aparece en **Avisos** do panel de control.
 Ábreo en **Busca unha conta ou tícket** para imprimilo.
+
+Para enviar un **Tícket propio**, escolle **Envía por correo** se aparece e escribe o enderezo do cliente antes de cobrar. O enderezo só se usa para ese cobramento.
 
 Despois de escoller un documento propio, escolle **Usa unha factura completa** para introducir
 os datos do cliente e como enviar a factura. Logo escolle **Usa para este pagamento**.

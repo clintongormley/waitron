@@ -1847,7 +1847,7 @@ when you reopen a printed, part-paid table bill or go straight to **Pay** on an 
 Counter order and choose **An amount**. Check **Still to pay after this**. If the guest wants a separate document and you see **Part payment**,
 choose the option beside it. It reads **Separate invoice** when the payment has full invoice details
 and **Separate receipt** otherwise. Press **Pay** with the amount shown, then choose Cash or card.
-For a card tip on this payment, choose **Add a tip**.
+For a card tip on this payment, choose **Enter tip**.
 
 In **Items**, check the options and extras under the dish name so you can pick the right
 dishes. Extra amounts are for one dish. You might see `Olives × 2` or `Cheese 0.25 kg` even when
@@ -1919,6 +1919,8 @@ it. It reads **Separate invoice** when the payment has full invoice details and 
 receipt** otherwise. In **An amount**, make the choice before pressing **Pay**.
 If the document cannot be printed or emailed, **Alerts** on the dashboard lists it: open it in **Find a
 bill or receipt** to print it.
+
+To email a **Separate receipt**, choose **Email receipt** when available and enter the guest’s address before taking payment. The address applies only to that payment.
 
 After choosing the separate option, choose **Full invoice instead** to enter the customer's details
 and how to send the invoice, then choose **Use for this payment**. **Full invoice instead**,
