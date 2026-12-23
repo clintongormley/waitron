@@ -926,14 +926,20 @@ it("opens the only bill and follows its move and merge through reload until the 
       ordering: { state: "open" },
       place: "garden",
       bills: [{ billId: "first", number: 1, name: null }],
-      ...(selected && { bill: { billId: "merged", number: 1, name: null } }),
+      ...(selected && {
+        bill: { courses: [], setMenus: [], total: "0.00", billId: "merged", number: 1, name: null },
+      }),
     });
   });
   const open = () =>
     openMenu(
       "none",
       {},
-      { ...menu, ordering: { edition: "lunch", maxQuantity: 4 } },
+      {
+        ...menu,
+        members: [{ ...shareableDish, counted: true, productId: "pepper", menuItemId: "roast" }],
+        ordering: { edition: "lunch", maxQuantity: 4 },
+      },
       undefined,
       undefined,
       { order: { place: "garden", label: "Original", visit: true } },
@@ -956,10 +962,13 @@ it("opens the only bill and follows its move and merge through reload until the 
   await vi.advanceTimersByTimeAsync(0);
   await expect.poll(() => reads.slice(2)).toEqual(["/_order/api/table/merged"]);
   await expect.element(page.getByText("Window")).toBeVisible();
+  const add = page.getByRole("button", { name: "Add Roast pepper" });
+  expect(add.query()).toBeTruthy();
   ended = true;
   await vi.advanceTimersByTimeAsync(10000);
   await expect.poll(() => page.getByText("Window").query()).toBeNull();
   await vi.advanceTimersByTimeAsync(10000);
+  expect(add.query()).toBeNull();
   expect(reads).toHaveLength(4);
   expect(read.mock.calls.filter(([url]) => url === "/_order/api/visits")).toHaveLength(1);
 });
@@ -995,7 +1004,7 @@ it("chooses by number and name, reopens from the table and follows a moved bill 
       place: "garden",
       bills: movedAlone ? [bill] : bills,
       movedAlone,
-      bill,
+      bill: bill && { ...bill, courses: [], setMenus: [], total: "0.00" },
     });
   });
   openMenu(

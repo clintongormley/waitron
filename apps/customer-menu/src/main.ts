@@ -123,12 +123,12 @@ function watchAvailability(
 ) {
   const doc = page.ownerDocument;
   const { place, label } = order;
-  page.place = label;
+  page.place = order.visit ? undefined : label;
   const refreshTable = order.visit
     ? followTable(guestVisit(main), (view, selected) => {
         page.table = view;
         if (selected || !view || view.movedAlone) page.chooseBill = false;
-        page.place = view?.table.name ?? label;
+        page.place = view?.table.name;
         page.area = view?.table.area;
       })
     : undefined;

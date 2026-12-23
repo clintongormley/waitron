@@ -257,6 +257,15 @@ export const customerMenuPageStyles = [
       --wt-action-radius: var(--wt-radius-full);
       --wt-foot-content-max-width: var(--wt-dialog-max-width);
     }
+    .dish-state {
+      display: grid;
+      justify-items: end;
+      gap: var(--wt-space-1);
+      max-inline-size: 15ch;
+    }
+    wt-tabs {
+      margin-block-start: var(--wt-space-3);
+    }
     .guest-order {
       margin-block-start: var(--wt-space-4);
       display: grid;

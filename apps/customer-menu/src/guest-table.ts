@@ -1,5 +1,8 @@
 import "@waitron/ui/src/components/wt-choice-tile.js";
-import { html, nothing } from "lit";
+import "@waitron/ui/src/components/wt-tabs.js";
+import "@waitron/ui/src/components/wt-course-heading.js";
+import "@waitron/ui/src/components/wt-lozenge.js";
+import { html, nothing, type TemplateResult } from "lit";
 import type { guestMenuWords } from "@waitron/shared";
 
 interface BillLabel {
@@ -11,7 +14,23 @@ export interface GuestTable {
   table: { name: string; area: string };
   bills: BillLabel[];
   movedAlone: boolean;
-  bill?: BillLabel;
+  ordering: { state: string; bookedFor?: string | null };
+  bill?: BillLabel & {
+    total: string;
+    setMenus: { id: string; name: string; price: string }[];
+    courses: {
+      name: string;
+      after: string | null;
+      dishes: {
+        quantity: number;
+        name: string;
+        choices: string[];
+        price: string;
+        setMenu: string | null;
+        state: "held" | "not_started" | "sent" | "preparing" | "ready" | "served";
+      }[];
+    }[];
+  };
 }
 
 export function followTable(
@@ -64,10 +83,16 @@ export function tableHeading(
   toggle: () => void,
 ) {
   const billLabel = (bill: BillLabel) => text.billNumber!.replace("{n}", String(bill.number));
+  const state = table?.ordering.state;
+  if (state === "menu_only") return nothing;
+  const reason =
+    state === "booked_soon"
+      ? text.bookedSoon!.replace("{time}", table!.ordering.bookedFor!)
+      : (text["table." + state] ?? text.ordersClosed);
   const card = html`<div class="place" role="status" ?data-closed=${closed}>
     <wt-icon name="menu-map" size="lg" aria-hidden="true"></wt-icon>
     <div>
-      <strong>${closed ? text.ordersClosed : place}</strong
+      <strong>${closed ? reason : place}</strong
       >${!closed && area ? html`<div>${area}</div>` : nothing}
     </div>
   </div>`;
@@ -88,6 +113,7 @@ export function tableHeading(
             </wt-choice-tile>`
           : card
       }
+      ${bill && closed ? html`<wt-notice duration="0">${reason}</wt-notice>` : nothing}
       ${
         !bill || choosing
           ? html`<h3>${text.whichBill}</h3>
@@ -97,4 +123,46 @@ export function tableHeading(
     </div>`;
   }
   return card;
+}
+
+export function tableTabs(
+  bill: NonNullable<GuestTable["bill"]>,
+  { text }: ReturnType<typeof guestMenuWords>,
+  money: (value: string) => string,
+  menu: TemplateResult,
+) {
+  return html`<wt-tabs
+    label=${text.ourOrder!}
+    .items=${[
+      { key: "menu", label: text.menu },
+      { key: "order", label: text.ourOrder },
+    ]}
+  >
+    <div slot="menu">${menu}</div>
+    <div slot="order" class="guest-order">
+      ${bill.courses.map(
+        (course) => html`
+          ${course.name ? html`<wt-course-heading level="2" mark=${course.after ? "held" : ""} mark-label=${course.after ? text.afterCourse!.replace("{course}", course.after) : ""}>${course.name}</wt-course-heading>` : nothing}
+          ${course.dishes.map(
+            (dish) =>
+              html`<div class="order-line">
+                <strong>${dish.quantity}</strong>
+                <div>
+                  <span>${dish.name}</span
+                  >${dish.choices.length ? html`<span class="description">${dish.choices.join(", ")}</span>` : nothing}
+                </div>
+                <div class="dish-state">
+                  ${dish.setMenu === null ? html`<span>${money(dish.price)}</span>` : nothing}
+                  ${dish.state === "held" && course.after ? nothing : html`<wt-lozenge wrap tone=${dish.state === "ready" ? "success" : dish.state === "preparing" ? "current" : "neutral"}>${text["dish." + dish.state]}</wt-lozenge>`}
+                </div>
+              </div>`,
+          )}
+        `,
+      )}
+      ${bill.setMenus.map((set) => html`<div class="order-summary"><span>${set.name}</span><span>${money(set.price)}</span></div>`)}
+      <strong class="order-summary"
+        ><span>${text.orderTotal}</span><span>${money(bill.total)}</span></strong
+      >
+    </div>
+  </wt-tabs>`;
 }

@@ -45,6 +45,114 @@ afterEach(async () => {
 });
 
 describe("Customer menu page", () => {
+  it("keeps the menu but removes Add while a table restriction applies", async () => {
+    const menu = published().menu;
+    const product = menu.members
+      .find((m) => m.kind === "section")!
+      .members.find((m) => m.kind === "product")!;
+    const dish = {
+      ...product,
+      variants: [],
+      modifiers: [],
+      counted: true,
+      productId: "pepper",
+      menuItemId: "roast",
+      price: { min: "6.50", max: "6.50" },
+    };
+    const { customer } = await openMenu(
+      { ...menu, members: [dish], ordering: { edition: "lunch", maxQuantity: 4 } },
+      "light",
+      true,
+    );
+    customer.place = "Patio";
+    const table = { table: { name: "Patio", area: "Garden" }, bills: [], movedAlone: false };
+    const add = page.getByRole("button", { name: "Add Roast pepper" });
+    await expect.element(add).toBeVisible();
+    for (const [state, reason] of Object.entries({
+      booked_soon: "Reserved for 13:25",
+      to_clear: "This table is waiting to be cleared",
+      area_closed: "This area is closed",
+      outside_hours: "Online orders are closed",
+      not_seated: "This table has not been seated yet",
+      menu_only: null,
+    })) {
+      customer.table = { ...table, ordering: { state, bookedFor: "13:25" } };
+      await customer.updateComplete;
+      expect(add.query(), state).toBeNull();
+      if (reason) await expect.element(page.getByText(reason)).toBeVisible();
+      await expect.element(page.getByText("Roast pepper", { exact: true })).toBeVisible();
+    }
+    customer.table = { ...table, ordering: { state: "open" } };
+    await expect.element(add).toBeVisible();
+  });
+
+  it("switches between the menu and the shared bill with one price per set", async () => {
+    const { customer } = await openMenu(
+      { ...published().menu, ordering: { edition: "lunch", maxQuantity: 4 } },
+      "light",
+      true,
+    );
+    customer.place = "Patio";
+    const label = { billId: "a", number: 1, name: null };
+    const dish = { quantity: 1, price: "0.00", choices: [], setMenu: "set" };
+    customer.table = {
+      table: { name: "Patio", area: "Garden" },
+      bills: [label],
+      movedAlone: false,
+      ordering: { state: "open" },
+      bill: {
+        ...label,
+        total: "19.00",
+        setMenus: [{ id: "set", name: "Lunch special", price: "14.00" }],
+        courses: [
+          {
+            name: "Starters",
+            after: null,
+            dishes: [
+              { ...dish, name: "Salad", state: "preparing" },
+              {
+                ...dish,
+                name: "Water",
+                state: "served",
+                quantity: 2,
+                price: "5.00",
+                setMenu: null,
+              },
+            ],
+          },
+          {
+            name: "Mains",
+            after: "Starters",
+            dishes: [{ ...dish, name: "Steak", choices: ["Medium"], state: "held" }],
+          },
+        ],
+      },
+    };
+    await customer.updateComplete;
+    const order = page.getByRole("tab", { name: "Our order" });
+    expect(order.query()).toBeTruthy();
+    await order.click();
+    await expect.element(page.getByText("Salad", { exact: true })).toBeVisible();
+    for (const word of [
+      "Being prepared",
+      "Served",
+      "Steak",
+      "Medium",
+      "Lunch special",
+      "€14.00",
+      "€5.00",
+      "€19.00",
+    ])
+      await expect.element(page.getByText(word, { exact: true })).toBeVisible();
+    await expect
+      .element(page.getByRole("heading", { name: /Mains.*After Starters/ }))
+      .toBeVisible();
+    expect(page.getByText("€0.00").query()).toBeNull();
+    await expect.element(page.getByText("Roast pepper", { exact: true })).not.toBeVisible();
+    await page.getByRole("tab", { name: "Menu" }).click();
+    await expect.element(page.getByText("Roast pepper", { exact: true })).toBeVisible();
+  });
+
   it("joins the choices for a set-menu course in Galician", async () => {
     await openMenu({ ...published().menu, language: "gl-ES" });
     await page.getByRole("button", { name: "Two courses", exact: true }).click();
