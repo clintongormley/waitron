@@ -182,7 +182,7 @@ it("while the box reads the live backup the page is filled in and Review shows i
   const page = locationScreen(app)!;
   for (const field of FIELDS)
     expect(inside<HTMLInputElement>(page, field)!.value, field).toBe(BUCKET[field]);
-  expect(page.shadowRoot!.textContent).not.toContain("Enter your backup location");
+  expect(page.fromFile).toMatchObject({ bucket: BUCKET, masterKey: KEY });
   answer(structuredClone(RESTORABLE_PREVIEW));
   await locationCheck(app);
 });
@@ -263,7 +263,7 @@ async function expectStartsAgain(app: SetupApp, cannot: SetupRestoreCheck): Prom
   for (const field of FIELDS)
     expect(inside(page, field)!.shadowRoot!.querySelector("input")!.value, field).toBe("");
   expect(keyShown(page)).toBe("");
-  expect(page.shadowRoot!.textContent).toContain("Enter your backup location");
+  expect(page.fromFile).toBeUndefined();
 }
 
 it("Choose another backup, when the live backup cannot be restored, starts again at Join or recover", async () => {
@@ -455,7 +455,7 @@ it("the backup location opened by itself afterwards is empty, and its Back leads
   await app.updateComplete;
   const page = locationScreen(app)!;
   await page.updateComplete;
-  expect(page.shadowRoot!.textContent).toContain("Enter your backup location");
+  expect(page.fromFile).toBeUndefined();
   for (const field of FIELDS) expect(inside<HTMLInputElement>(page, field)!.value).toBe("");
   await userEvent.click(inside(page, "back")!);
   await expect.poll(() => shown(app)).toBe("role");
