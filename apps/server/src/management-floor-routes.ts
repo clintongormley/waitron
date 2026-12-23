@@ -185,8 +185,7 @@ export function mountManagementFloorRoutes(app: Hono, deps: ManagementApiDeps, l
       const sheet = await withVenueAuth(deps, sessionId, async (tx) => {
         await requireLiveZone(tx, id);
         const codes = await tableCodes(tx, deps.credentialKeyRing, false);
-        // Fixed labels also cover tables outside today's layout.
-        const tables = await listTables(tx, new Date(), { includeDisabled: true });
+        const tables = await listTables(tx, new Date(), { includeDisabled: "planned" });
         const { doc } = await readVenueSettings(tx);
         const { defaultLanguage } = contentLanguagesOr(
           savedContentLanguagesIn(doc),

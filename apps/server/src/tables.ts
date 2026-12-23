@@ -1,7 +1,7 @@
 // Side-effect only: keeps this host's error registry (errors.ts) reachable from a file that throws
 // its codes.
 import "./errors.js";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNotNull, or, sql } from "drizzle-orm";
 import { AppError } from "@waitron/shared";
 import { tableInService, diningTables, floorZones, refusalOn, UNIQUE_VIOLATION } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
@@ -18,7 +18,7 @@ export interface DiningTable {
 export async function listTables(
   tx: Transaction,
   _now: Date,
-  options: { includeDisabled?: boolean } = {},
+  options: { includeDisabled?: boolean | "planned" } = {},
 ): Promise<DiningTable[]> {
   return tx
     .select({
@@ -33,7 +33,11 @@ export async function listTables(
     .where(
       and(
         eq(floorZones.active, true),
-        options.includeDisabled ? undefined : tableInService(diningTables.id),
+        options.includeDisabled === "planned"
+          ? or(eq(diningTables.onFloor, true), isNotNull(diningTables.planTableId))
+          : options.includeDisabled
+            ? undefined
+            : tableInService(diningTables.id),
       ),
     )
     .orderBy(diningTables.label);

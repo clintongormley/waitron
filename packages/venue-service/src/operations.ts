@@ -109,7 +109,7 @@ export function wireTime(value: string): string {
   return value.slice(0, 5);
 }
 
-function activeServiceZones(tx: Transaction) {
+function activeServiceZones(tx: Transaction, affected?: SQL) {
   return tx
     .select({
       id: floorZones.id,
@@ -126,8 +126,28 @@ function activeServiceZones(tx: Transaction) {
     })
     .from(floorZones)
     .innerJoin(departments, eq(departments.id, floorZones.departmentId))
-    .where(and(eq(floorZones.active, true), eq(departments.active, true)))
+    .where(and(affected, eq(floorZones.active, true), eq(departments.active, true)))
     .orderBy(floorZones.displayOrder, floorZones.name, floorZones.id);
+}
+
+async function applyCounterService(
+  tx: Transaction,
+  affected: SQL,
+  field: "orderStart" | "departmentId",
+) {
+  await assertNoCounterTables(tx, affected, field);
+  const counters = (await activeServiceZones(tx, affected))
+    .filter(
+      (row) =>
+        row.tableOrdering !== "off" &&
+        effectiveOrderStart(row.zoneOrderStart, row.departmentOrderStart) === "counter",
+    )
+    .map((row) => row.id);
+  if (counters.length)
+    await tx
+      .update(floorZones)
+      .set({ tableOrdering: "off" })
+      .where(inArray(floorZones.id, counters));
 }
 
 export async function tableOrderingAreas(tx: Transaction) {
@@ -266,7 +286,7 @@ export async function updateDepartment(
       })
       .where(eq(departments.id, departmentId));
   if (input.orderStart === "counter")
-    await assertNoCounterTables(tx, eq(floorZones.departmentId, departmentId), "orderStart");
+    await applyCounterService(tx, eq(floorZones.departmentId, departmentId), "orderStart");
 }
 
 export type VenueReadinessIssue =
@@ -418,7 +438,7 @@ export async function configureZone(
     })
     .where(and(eq(floorZones.id, input.zoneId), eq(floorZones.active, true)));
   if (zone.departmentId !== input.departmentId || input.orderStart !== undefined)
-    await assertNoCounterTables(
+    await applyCounterService(
       tx,
       eq(floorZones.id, input.zoneId),
       input.orderStart === undefined ? "departmentId" : "orderStart",
@@ -724,7 +744,7 @@ export async function setZoneSalePolicyOverride<K extends keyof ZonePolicyField>
     .set({ [field]: value })
     .where(and(eq(floorZones.id, zoneId), eq(floorZones.active, true)));
   if (field === "orderStart" && value !== "table")
-    await assertNoCounterTables(tx, eq(floorZones.id, zoneId), "orderStart");
+    await applyCounterService(tx, eq(floorZones.id, zoneId), "orderStart");
 }
 
 export interface DepartmentEditInput

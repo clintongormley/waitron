@@ -4262,6 +4262,35 @@ describe("table ordering", () => {
     expect(await read()).toEqual([{ ...area, mode: "off" }]);
   });
 
+  it("clears ordering when an area switches to counter service directly or through its department", async () => {
+    const fx = await settingsFixture();
+    const change = async (target: string, value: string | null) => {
+      const path = "/management-api/venue-service/" + target + "/sale-policy/orderStart";
+      expect((await send(fx.app, "PATCH", path, fx.managerCookie, { value })).status).toBe(204);
+    };
+    const zone = "zones/" + fx.zoneId;
+    const department = "departments/" + fx.departmentId;
+    const mode = async () => (await send(fx.app, "GET", url, fx.managerCookie)).json();
+    for (const target of [department, zone]) {
+      await change(zone, target === department ? null : "table");
+      expect(
+        (
+          await send(fx.app, "PUT", url + "/" + fx.zoneId, fx.managerCookie, {
+            mode: "once_seated",
+          })
+        ).status,
+      ).toBe(204);
+      if (target === zone) {
+        await change(department, "counter");
+        expect(await mode()).toMatchObject([{ mode: "once_seated" }]);
+      }
+      await change(target, "counter");
+      expect(await mode()).toEqual([]);
+      await change(target, "table");
+      expect(await mode()).toMatchObject([{ mode: "off" }]);
+    }
+  });
+
   it("refuses ordering in a pay-before-sending area and omits counter areas", async () => {
     const fx = await settingsFixture();
     const policy = (orderStart: string, tablePayFirst: boolean) =>
