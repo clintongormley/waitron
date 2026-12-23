@@ -27,7 +27,12 @@ const service: LastOrderService = {
   ],
 };
 const settings = { preparationMinutes: 15, intervalMinutes: 15, limit: 2 };
-const options = { settings, closed: [], counts: new Map<string, number>(), routes: [kitchen] };
+const options = {
+  settings,
+  closed: [],
+  counts: new Map<string, number>(),
+  routes: new Map([["night", [kitchen]]]),
+};
 
 it("starts Now immediately and stops offering times when preparation would start at last orders", () => {
   const times = collectionTimes(service, options);
@@ -71,7 +76,8 @@ it("lists only published menus today and gives tomorrow's opening as a label aft
       expectedRevision: 0,
       doc: { enabled: true, zoneId: v.zoneId, ...settings },
     });
-    const read = (at: Date) => readCollectionTimes(tx, at, options);
+    const read = (at: Date) =>
+      readCollectionTimes(tx, at, { counts: options.counts, productIds: [] });
     const today = await read(v.midday);
     expect(today?.times).toHaveLength(12);
     expect(today?.times[0]).toMatchObject({
@@ -108,7 +114,7 @@ it("offers the saved counter's interval and limit only while collection is on", 
     const v = await setMenuFixture(tx);
     await tx.update(floorZones).set({ orderStart: "counter" });
     const counts = new Map([["2026-10-05T18:00:00.000Z", 1]]);
-    const read = () => readCollectionTimes(tx, v.midday, { routes: [kitchen], counts });
+    const read = () => readCollectionTimes(tx, v.midday, { productIds: [], counts });
     expect(await read()).toBeNull();
     await saveCollectionSettings(tx, {
       personId: v.publisher,

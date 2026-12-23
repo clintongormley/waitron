@@ -1,5 +1,6 @@
 import {
   CORE_MIGRATIONS,
+  floorZones,
   kitchenStations,
   menuPeriods,
   menus,
@@ -10,6 +11,8 @@ import { seedActivityActor, seedBusinessDay } from "@waitron/db/testing/seed.js"
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { eq } from "drizzle-orm";
 import { expect, it } from "vitest";
+import { saveCollectionSettings } from "./collection-management.js";
+import { readCollectionTimes } from "./collection-times.js";
 import { readBusinessDayScheduleRevision } from "./business-day-schedule.js";
 import {
   dishStopTimes,
@@ -573,4 +576,29 @@ it("checks preparation against the pickup station even when the bar still takes 
     expect(await decide("14:44")).toMatchObject({ stopped: false, route });
     expect(await decide("14:45")).toMatchObject({ stopped: true, route });
     expect(await decide("14:46")).toMatchObject({ stopped: true, route });
+  }));
+
+it("uses the dinner station's last orders when choosing collection times at lunch", async () =>
+  withTransaction(suite.db, async (tx) => {
+    const v = await mealtimes(tx);
+    await tx.update(floorZones).set({ orderStart: "counter" });
+    await saveCollectionSettings(tx, {
+      personId: v.publisher,
+      expectedRevision: 0,
+      doc: {
+        enabled: true,
+        zoneId: v.zoneId,
+        preparationMinutes: 15,
+        intervalMinutes: 15,
+        limit: 2,
+      },
+    });
+    await updateMenuPeriod(tx, v.dinner, {
+      lastOrders: [{ kind: "station", stationId: v.bar, minutes: -30 }],
+    });
+    const result = await readCollectionTimes(tx, v.midday, {
+      productIds: [v.sirloin],
+      counts: new Map(),
+    });
+    expect(result?.times.at(-1)?.wantedAt).toBe("2026-10-05T20:30:00.000Z");
   }));

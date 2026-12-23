@@ -1,6 +1,7 @@
 import type { Transaction } from "@waitron/db";
 import { isCollectionCounter } from "./collection-management.js";
 import { readCollectionSettings } from "./collection-settings.js";
+import { routingAt } from "./routing-store.js";
 import { collectionDay } from "./operations.js";
 import type { LastOrderService, PreparationRoute } from "@waitron/module";
 import type { ClosedRange } from "./service-day.js";
@@ -19,7 +20,7 @@ export interface CollectionOptions {
   settings: { preparationMinutes: number; intervalMinutes: number; limit: number };
   closed: readonly ClosedRange[];
   counts: ReadonlyMap<string, number>;
-  routes: readonly PreparationRoute[];
+  routes: ReadonlyMap<string, readonly PreparationRoute[]>;
 }
 
 export function collectionTimes(
@@ -52,7 +53,9 @@ export function collectionTimes(
     if (ready >= end) continue;
     const cutoff = Math.min(
       end,
-      ...routes.map((route) => Date.parse(stopInstant(service, run, route))),
+      ...(routes.get(run.periodId) ?? []).map((route) =>
+        Date.parse(stopInstant(service, run, route)),
+      ),
     );
     const offer = (wanted: number, counted: number, now: boolean) => {
       const starts = wanted - settings.preparationMinutes * 60000;
@@ -84,14 +87,29 @@ export function collectionTimes(
 export async function readCollectionTimes(
   tx: Transaction,
   at: Date,
-  options: Pick<CollectionOptions, "counts" | "routes">,
+  options: Pick<CollectionOptions, "counts"> & { productIds: readonly string[] },
 ) {
   const { doc: settings } = await readCollectionSettings(tx);
   const { zoneId } = settings;
   if (!settings.enabled || !zoneId || !(await isCollectionCounter(tx, zoneId))) return null;
   const read = async (when: Date) => {
     const { service, closed, endAt, menus } = await collectionDay(tx, zoneId, when);
-    const times = service ? collectionTimes(service, { ...options, settings, closed }) : [];
+    const routes = new Map<string, PreparationRoute[]>();
+    if (service && options.productIds.length) {
+      let resolver;
+      for (const run of service.runs) {
+        if (routes.has(run.periodId) || !run.offsets.some(({ minutes }) => minutes < 0)) continue;
+        resolver ??= await routingAt(tx, when, { runningPeriod: async () => null });
+        const makers = await resolver.makers(zoneId, options.productIds, run.periodId);
+        routes.set(
+          run.periodId,
+          [...makers.values()].flatMap((maker) => (maker.kind === "made" ? [maker.route] : [])),
+        );
+      }
+    }
+    const times = service
+      ? collectionTimes(service, { counts: options.counts, routes, settings, closed })
+      : [];
     return { times, endAt, menus };
   };
   const { times, endAt, menus } = await read(at);
