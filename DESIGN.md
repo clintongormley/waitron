@@ -627,6 +627,13 @@ Each kind of thing a person reads has one written form. The shared function name
 is the only way to produce it: a screen never builds its own from `Intl`, `toLocaleString` or
 string pieces. Where a kind says UNDECIDED, the owner has not yet picked between today's forms.
 
+Basque (guests can already choose it for their bill; staff cannot until the owner offers it) writes
+the year and month before the day, from the same shared functions: `2026 urt. 15(a)`,
+`urt. 15(a)`, `2026(e)ko urt. 15–17`, `2026(e)ko urt. 30(a) – ots. 2(a)`, `2026(e)ko urtarrila`; the
+business day keeps the shared order, `og. 15 urt.`. Ages read `duela 12 min`, amounts `1.234,50 €`
+and counts `1.234`, grouped from four digits. Not an owner decision; a Basque reader checks these
+forms before release.
+
 ### Month title
 
 - **Rule:** the month in full and the year. English: `December 2026`; Spanish: `Diciembre de 2026`,
