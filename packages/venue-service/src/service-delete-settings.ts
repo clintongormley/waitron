@@ -1,5 +1,6 @@
 import { and, asc, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
 import {
+  saveSettings,
   floorPlanSets,
   departments,
   departmentTransferDestinations,
@@ -15,6 +16,8 @@ import {
   type Transaction,
 } from "@waitron/db";
 import { createLabelComparator, type DeleteImpactItem, type DeleteTarget } from "@waitron/shared";
+
+import { COLLECTION_SETTINGS, readCollectionSettings } from "./collection-settings.js";
 
 async function settings(
   tx: Transaction,
@@ -202,7 +205,11 @@ async function settings(
     ].sort((a, b) => compare(a.name, b.name) || a.id.localeCompare(b.id));
   const liveProfile = (profile: typeof deviceProfiles.$inferSelect) =>
     profile.retiredAt === null && profile.formFactor !== "kds";
+  const current = await readCollectionSettings(tx);
+  const collection =
+    current.doc.zoneId !== null && zoneIds.includes(current.doc.zoneId) ? current : null;
   const removes: DeleteImpactItem[] = [
+    { key: "collection_off", count: collection?.doc.enabled ? 1 : 0, targets: [] },
     { key: "routing_rules", count: cells.length, targets: [] },
     { key: "routing_periods", count: periods.length, targets: [] },
     {
@@ -251,6 +258,7 @@ async function settings(
     },
   ].filter((item) => item.count > 0);
   return {
+    collection,
     zoneIds,
     departmentId,
     cells,
@@ -278,6 +286,12 @@ export async function clearServiceDeleteSettings(
   departmentId: string | null,
 ): Promise<void> {
   const selected = await settings(tx, zoneIds, departmentId);
+  if (selected.collection)
+    await saveSettings(tx, COLLECTION_SETTINGS, {
+      doc: { ...selected.collection.doc, enabled: false, zoneId: null },
+      expectedRevision: selected.collection.revision,
+      personId: null,
+    });
   await tx.delete(routingCellPeriods).where(
     inArray(
       routingCellPeriods.id,

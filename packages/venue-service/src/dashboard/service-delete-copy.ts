@@ -21,6 +21,7 @@ const itemKeys = {
   transfer_desks: ["venue.delete_item_transfer_desks", "venue.delete_item_transfer_desks_one"],
   transfer_routes: ["venue.delete_item_transfer_routes", "venue.delete_item_transfer_routes_one"],
   default_department: ["venue.delete_item_default_department"],
+  collection_off: ["venue.delete_item_collection_off"],
   counter_default: ["venue.delete_item_counter_default"],
 } as const;
 const namedItems = new Set(["profile_starting_zones", "transfer_desks"]);
