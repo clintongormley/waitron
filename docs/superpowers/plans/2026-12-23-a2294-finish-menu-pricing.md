@@ -74,9 +74,12 @@ Sirloin alone returns €13 and returning everything gives €19.
 
 Land-check:
 product: 180-465
-tests: 140-470
+tests: 140-490
 files:
 - docs/superpowers/plans/2026-12-23-a2294-finish-menu-pricing.md
+- .claude/rules/data.md
+- docs/developers/conventions-data.md
+- scripts/sent-order-open.test.ts
 - apps/server/src/bill-reopen.ts
 - apps/server/src/finish-party-input.ts
 - apps/server/src/finish-party-pricing.ts
