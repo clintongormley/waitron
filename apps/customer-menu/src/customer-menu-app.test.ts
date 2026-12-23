@@ -1157,6 +1157,7 @@ it("switches the basket to the menu for the chosen collection time", async () =>
   const dish = { ...shareableDish, counted: true, productId: "pepper", menuItemId: "roast" };
   const at = "2026-12-23T12:00:00.000Z";
   const live = {
+    venue: { address: "12 Hill Road, Oxford" },
     timeZone: "Asia/Tokyo",
     menuVersionId: "lunch",
     ordering: { state: "open" },
@@ -1210,7 +1211,11 @@ it("switches the basket to the menu for the chosen collection time", async () =>
   await expect.element(page.getByText("When will you collect?")).toBeVisible();
   await expect.element(page.getByText("Lunch menu", { exact: true })).toBeVisible();
   await expect.element(page.getByText("Evening menu", { exact: true })).toBeVisible();
-  const slots = [...root.querySelectorAll(".collection-times:last-of-type wt-choice-tile")];
+  expect(root.querySelector("wt-step-sheet")?.textContent).toContain("12 Hill Road, Oxford");
+  expect(
+    root.querySelector(".collection-address wt-icon")?.shadowRoot?.querySelector("svg path"),
+  ).toBeTruthy();
+  const slots = [...root.querySelectorAll(".collection-times:nth-of-type(2) wt-choice-tile")];
   expect(slots).toHaveLength(4);
   expect(new Set(slots.map((slot) => slot.getBoundingClientRect().top)).size).toBe(1);
   const range = document.createRange();

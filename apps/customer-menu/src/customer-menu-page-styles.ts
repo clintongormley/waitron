@@ -198,6 +198,13 @@ export const customerMenuPageStyles = [
       margin-block: var(--wt-space-4) var(--wt-space-2);
       font-size: var(--wt-font-size-lg);
     }
+    .collection-address {
+      display: flex;
+      gap: var(--wt-space-2);
+      margin-block-start: var(--wt-space-4);
+      color: var(--wt-color-text-muted);
+      overflow-wrap: anywhere;
+    }
     .collection-times {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(5rem, 1fr));

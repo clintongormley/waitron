@@ -8,6 +8,7 @@ import { formatAbsoluteTime, formatClockTime, type guestMenuWords } from "@waitr
 import type { CustomerMenuPage } from "./customer-menu-page.js";
 
 export type CollectionAvailability = {
+  venue?: { address: string };
   timeZone: string;
   ordering: { opensAt?: string | null; state: string };
   now?: { readyAt: string; menuVersionId: string } | null;
@@ -125,6 +126,7 @@ export function collectionSheet(page: CustomerMenuPage, words: ReturnType<typeof
             </div>`
         : nothing;
     })}
+    ${collection.venue?.address ? html`<div class="collection-address"><wt-icon name="menu-map" aria-hidden="true"></wt-icon>${collection.venue.address}</div>` : nothing}
   </wt-step-sheet>`;
 }
 
