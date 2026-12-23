@@ -1139,7 +1139,7 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
         {},
         async ({ post, stateDir }) => {
           const response = await post("/setup-api/provision", {
-            headers: { "content-type": "application/json" },
+            headers: { "content-type": "application/json", "X-Waitron-Recovery-Pack-Locale": "en" },
             body: JSON.stringify({
               mode: "prepare",
               venue: provisionVenueBody("60000011A"),
@@ -1159,6 +1159,19 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
           expect(typeof provision.recoveryPackPdf).toBe("string");
           const pack = await readRecoveryPackPdf(Buffer.from(provision.recoveryPackPdf, "base64"));
           expect(pack.masterKeyName).toBe(provision.masterKeyName);
+          const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
+          const task = getDocument({
+            data: Uint8Array.from(Buffer.from(provision.recoveryPackPdf, "base64")),
+          });
+          try {
+            const page = await (await task.promise).getPage(1);
+            const { items } = await page.getTextContent();
+            expect(items.some((item) => "str" in item && item.str.includes("Preparation"))).toBe(
+              true,
+            );
+          } finally {
+            await task.destroy();
+          }
           await poll(() => (shuttingDown === undefined ? undefined : true));
           await shuttingDown;
           // The setup boot's state folder holds the keys the venue was sealed with; it is removed

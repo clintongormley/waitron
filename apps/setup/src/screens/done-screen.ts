@@ -724,6 +724,14 @@ export class SetupDoneScreen extends LitElement {
   }
 
   #recoveryPackStep(key: string): TemplateResult {
+    const fileName =
+      [
+        "waitron-recovery-pack",
+        this.onboardingIntent && t(`mode_pill.${this.onboardingIntent}`),
+        this.masterKeyName?.replace(" · ", "-"),
+      ]
+        .filter(Boolean)
+        .join("-") + ".pdf";
     return html`
       <h1>${t("done.pack.heading")}</h1>
       <p data-test="pack-lead">${t("done.pack.lead")}</p>
@@ -732,6 +740,7 @@ export class SetupDoneScreen extends LitElement {
         data-test="master-key-box"
         .masterKey=${key}
         .keyName=${this.masterKeyName}
+        .fileName=${fileName}
         .pdfUrl=${this.#recoveryPackUrl}
         .copy=${{
           name: (name: string) => format("done.pack.key_name", { name }),

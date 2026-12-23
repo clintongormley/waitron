@@ -217,11 +217,14 @@ describe("setup's Recovery pack step", () => {
   });
 
   it("Download saves the pack PDF and Print opens it in a new tab", async () => {
+    setLocale("es-ES");
     const { downloads, opened } = captureHandovers();
-    const el = await mountStep();
+    const el = await mountStep({ onboardingIntent: "prepare" });
     await userEvent.click(q(el, "[data-test=download]")!);
     expect(downloads).toHaveLength(1);
-    expect(downloads[0]!.name).toBe("waitron-recovery-pack.pdf");
+    expect(downloads[0]!.name).toBe(
+      `waitron-recovery-pack-${finishEs["mode_pill.prepare"]}-2026-11-23-QZJV.pdf`,
+    );
     const response = await fetch(downloads[0]!.href);
     expect(response.headers.get("content-type")).toBe("application/pdf");
     expect(await response.text()).toBe("%PDF-pack");

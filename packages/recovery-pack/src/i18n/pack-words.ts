@@ -4,6 +4,16 @@ export type PartKind = "bucket";
 const COVER_LOCALES = ["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"] as const;
 export type PackCoverLocale = (typeof COVER_LOCALES)[number];
 
+const catalanModes = { demo: "Demostració", prepare: "Preparació", live: "Real" };
+const spanishModes = { demo: "Demostración", prepare: "Preparación", live: "En vivo" };
+export const SETUP_PACK_MODE = {
+  en: { demo: "Demo", prepare: "Preparation", live: "Live" },
+  es: spanishModes,
+  "ca-ES": catalanModes,
+  "ca-ES-valencia": catalanModes,
+  "gl-ES": spanishModes,
+} satisfies Record<PackCoverLocale, Record<"demo" | "prepare" | "live", string>>;
+
 export const SETUP_PACK_LEAD: Record<PackCoverLocale, string> = {
   en: "Download, print or copy the master key, then keep it somewhere safe, away from this box.",
   es: "Descarga, imprime o copia la clave maestra y guárdala en un lugar seguro, lejos de este servidor.",

@@ -9,6 +9,7 @@ import {
 import type { MadeMasterKey } from "@waitron/provisioning";
 import {
   renderRecoveryPack,
+  SETUP_PACK_MODE,
   type PackCoverLocale,
   type RenderPackInput,
 } from "@waitron/recovery-pack";
@@ -66,6 +67,7 @@ export async function makeMasterKeyRecoveryPack(
   locale: PackCoverLocale,
   log: Logger,
   shown: { made: MadeMasterKey; madeAt: string },
+  mode: "live" | "prepare" | "demo",
 ): Promise<SetupPack | undefined> {
   return withTransaction(db, async (tx) => {
     const { name: venueName, timeZone } = await readVenue(tx);
@@ -74,7 +76,12 @@ export async function makeMasterKeyRecoveryPack(
     let output: Awaited<ReturnType<typeof drawRecoveryPack>>;
     try {
       output = await drawRecoveryPack(
-        { locale, timeZone, loadFonts: loadRecoveryPackFonts, pack: { venueName, madeAt, number } },
+        {
+          locale,
+          timeZone,
+          loadFonts: loadRecoveryPackFonts,
+          pack: { venueName: `${SETUP_PACK_MODE[locale][mode]} · ${venueName}`, madeAt, number },
+        },
         { masterKey: shown.made },
       );
     } catch (error) {
