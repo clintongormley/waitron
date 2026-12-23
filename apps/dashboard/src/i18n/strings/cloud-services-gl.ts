@@ -52,6 +52,8 @@ export const galicianCloudServices = {
   "cloud.organisation": "Organización",
   "cloud.business": "Empresa titular",
   "cloud.connected": "Conectado",
+  "cloud.menu_links_end":
+    "{menu}: as ligazóns e os códigos QR impresos de /{address} deixarán de funcionar ao conectar.",
   "cloud.skipped_menu": "O paso a vendas reais non puxo {menu} en liña.",
   "cloud.demo_expired": "Caducou a demostración de Cloud.",
   "cloud.demo_ended": "Rematou o acceso a Cloud desta demostración.",

@@ -134,6 +134,25 @@ async function importedMenu(
   return { name, state: unchanged ? "unchanged" : "changed", atPrintedAddress } as const;
 }
 
+/** Imported menus whose printed address will open no menu after the switch to live sales. */
+export async function menusLosingTheirAddress(db: Database, source: PreparationSource) {
+  const rows = await db
+    .select({
+      id: menus.id,
+      name: menus.name,
+      active: menus.active,
+      address: menus.onlineAddress,
+      online: menus.onlineEnabled,
+    })
+    .from(menus);
+  return source.menus.flatMap(({ id, address, online }) => {
+    if (!online || address === null) return [];
+    const holder = rows.find((row) => row.active && row.address === address);
+    if (holder && (holder.id === id || holder.online)) return [];
+    return [{ menu: rows.find((row) => row.id === id)?.name ?? id, address }];
+  });
+}
+
 export function preparationGoLive(
   { db, ring, nodeId }: Pick<PeerStatusApiDeps, "db" | "ring" | "nodeId">,
   turns: Turns,

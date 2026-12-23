@@ -454,7 +454,8 @@ If **Cloud services** says an imported menu is unpublished, choose **Review and 
 **Publish now**, and connect again. If a version is scheduled, cancel it first under
 **Scheduled versions**. After the switch to live sales, the menu's printed address opens the version
 you published. If you deleted an imported menu that was online, or changed its address,
-**Cloud services** names it after the switch. To use its printed address again, enter it in
+**Cloud services** warns before you connect that its links and printed QR codes will stop working,
+and names the menu after the switch. To use its printed address again, enter it in
 **Customer menu** on a published menu, switch on **Online** and save. If the reply to the switch is lost,
 choose **Check connection**.
 

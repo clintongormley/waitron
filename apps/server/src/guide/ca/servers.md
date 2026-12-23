@@ -494,7 +494,8 @@ Si **Serveis al núvol** diu que una carta importada està sense publicar, tria
 **Revisa i publica**, després **Publica ara**, i torna a connectar. Si hi ha una versió programada,
 cancel·la-la abans a **Versions programades**. Després del pas a les vendes reals, l’adreça impresa
 de la carta obre la versió que has publicat. Si has eliminat una carta importada que estava en línia,
-o n’has canviat l’adreça, **Serveis al núvol** la indica després del pas. Per tornar a fer servir
+o n’has canviat l’adreça, **Serveis al núvol** avisa abans de connectar que els seus
+enllaços i codis QR impresos deixaran de funcionar, i indica la carta després del pas. Per tornar a fer servir
 l’adreça impresa, escriu-la a **Carta per als clients** d’una carta publicada, activa **En línia** i desa.
 Si es perd la resposta al pas, tria **Comprova la connexió**.
 

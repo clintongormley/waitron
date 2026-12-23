@@ -482,7 +482,8 @@ export const QUERY_DEPENDENCIES = {
     "settings.backup",
     "settings.business_day",
   ],
-  // The answer is built from the box's own files and the process's role, not from any table.
+  // Most of the answer is built from the box's own files and the process's role. The menus it names
+  // are read from tables, and a change to those is seen at the timer's next read, not at once.
   getCloudStatus: [],
   getCustomerMenuCloudStatus: [],
   // Read from Cloud, which no table change reports; the server lets one read a minute through.

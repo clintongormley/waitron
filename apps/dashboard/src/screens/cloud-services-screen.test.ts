@@ -1831,6 +1831,45 @@ it.each(["connect", "confirm"] as const)(
   },
 );
 
+async function withEndingMenus(id: keyof typeof menuRefused, endingMenus?: object[]) {
+  setLocale("en");
+  const posts: string[] = [];
+  const api = new DashboardApi("", async (url) => {
+    if (!String(url).endsWith("/status")) posts.push(String(url).split("/").at(-1)!);
+    return Response.json({ ...awaitingCloud, ...menuRefused[id], endingMenus });
+  });
+  const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", { api });
+  await expect.poll(() => el.shadowRoot!.querySelector(`#${id}`)).not.toBeNull();
+  return { el, posts };
+}
+
+it.each([
+  ["connect", "start"],
+  ["confirm", "complete"],
+] as const)("warns above the button and leaves it working (%s)", async (id, action) => {
+  const { el, posts } = await withEndingMenus(id, [
+    { menu: "Lunch", address: "lunch" },
+    { menu: "Dinner", address: "evening" },
+  ]);
+  const notices = [...el.shadowRoot!.querySelectorAll("wt-notice")];
+  expect(notices.map((notice) => notice.textContent)).toEqual([
+    "Lunch: links and printed QR codes for /lunch will stop working when you connect.",
+    "Dinner: links and printed QR codes for /evening will stop working when you connect.",
+  ]);
+  const button = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(`#${id}`)!;
+  expect(notices[1]!.getBoundingClientRect().bottom).toBeLessThan(
+    button.getBoundingClientRect().top,
+  );
+  expect(button.disabled).toBe(false);
+  click(el, id);
+  await expect.poll(() => posts).toEqual([action]);
+});
+
+it.each([[undefined], [[]]])("shows no warning when the reply names no menu (%j)", async (none) => {
+  const { el } = await withEndingMenus("confirm", none);
+  expect(el.shadowRoot!.querySelector("wt-notice")).toBeNull();
+});
+
 it("offers sign-in to someone without Manage menus", async () => {
   let requested: string | undefined;
   const el = await refusedMenu("connect", {

@@ -506,7 +506,8 @@ Si **Servicios Cloud** dice que una carta importada está sin publicar, elige
 **Revisar y publicar**, después **Publicar ahora**, y vuelve a conectar. Si hay una versión
 programada, cancélala antes en **Versiones programadas**. Después del paso a ventas reales, la
 dirección impresa de la carta abre la versión que has publicado. Si has eliminado una carta importada
-que estaba en línea, o has cambiado su dirección, **Servicios Cloud** la nombra después del paso.
+que estaba en línea, o has cambiado su dirección, **Servicios Cloud** avisa antes de conectar de que
+sus enlaces y códigos QR impresos dejarán de funcionar, y nombra la carta después del paso.
 Para volver a usar su dirección impresa, escríbela en **Carta para clientes** de una carta publicada,
 activa **En línea** y guarda. Si se pierde la respuesta al paso, elige **Comprobar conexión**.
 

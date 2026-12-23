@@ -52,6 +52,8 @@ export const catalanCloudAndEmail = {
   "cloud.organisation": "Organització",
   "cloud.business": "Empresa",
   "cloud.connected": "Connectat",
+  "cloud.menu_links_end":
+    "{menu}: els enllaços i els codis QR impresos de /{address} deixaran de funcionar en connectar.",
   "cloud.skipped_menu": "El pas a les vendes reals no ha posat {menu} en línia.",
   "cloud.demo_expired": "La demostració de Cloud ha caducat.",
   "cloud.demo_ended": "S’ha acabat l’accés a Cloud d’aquesta demostració.",

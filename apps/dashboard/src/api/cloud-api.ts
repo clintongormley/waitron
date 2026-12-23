@@ -26,6 +26,7 @@ interface CloudInstallation {
 
 export interface CloudConnectionStatus {
   skippedMenus?: string[];
+  endingMenus?: { menu: string; address: string }[];
   errorReportsEnabled?: boolean;
   errorReportExample?: string;
   sameTabSignIn?: boolean;

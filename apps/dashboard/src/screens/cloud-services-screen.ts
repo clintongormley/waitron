@@ -1025,6 +1025,11 @@ export class CloudServicesScreen extends LitElement {
       </div>
       ${cloudRefusalAction(this.actionFailure, this.canManageMenus, this.permissionContinuation)}`;
   }
+  #endingMenus = (s: CloudConnectionStatus) =>
+    s.endingMenus?.map(
+      (menu) =>
+        html`<p><wt-notice duration="0">${fill("cloud.menu_links_end", menu)}</wt-notice></p>`,
+    );
   override render() {
     // One heading for both views, so a successful Try again can still move focus to it.
     return html`<h1>${t("nav.cloud")}</h1>
@@ -1141,6 +1146,7 @@ export class CloudServicesScreen extends LitElement {
                               </p>`
                             : nothing
                         }
+                        ${this.#endingMenus(s)}
                         ${s.isPrimary ? button("connect", t(s.sameTabSignIn ? "cloud.sign_in" : "cloud.connect"), () => this.#connect()) : nothing}
                         ${
                           s.signupUrl
@@ -1188,7 +1194,7 @@ export class CloudServicesScreen extends LitElement {
                                 <dd>${s.legalBusinessName}</dd>
                               </dl>`
                       }
-                      ${this.#errorLine(error)}
+                      ${this.#endingMenus(s)} ${this.#errorLine(error)}
                       <wt-form-actions
                         >${button("check", t("cloud.check"), () => this.api.checkCloudConnection())}
                         ${s.state === "awaiting_local" && s.isPrimary ? html`<wt-button id="confirm" variant="primary" .disabled=${this.busy} @click=${() => this.#complete()}>${t("cloud.confirm")}</wt-button>` : nothing}
