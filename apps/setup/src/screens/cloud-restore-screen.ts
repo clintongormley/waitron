@@ -53,6 +53,9 @@ export class SetupCloudRestoreScreen extends LitElement {
       :host {
         display: block;
       }
+      :host > wt-button + wt-form-actions {
+        margin-block-start: var(--wt-space-4);
+      }
       .code {
         font-size: var(--wt-font-size-xl);
         letter-spacing: var(--wt-space-1);
@@ -285,7 +288,6 @@ export class SetupCloudRestoreScreen extends LitElement {
     );
     return html`
       <h1>${t("cloud_restore.heading")}</h1>
-      <p>${t("cloud_restore.intro")}</p>
       ${
         !this.view
           ? html`

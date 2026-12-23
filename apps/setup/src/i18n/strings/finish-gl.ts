@@ -71,12 +71,6 @@ export const finishGl: Record<keyof typeof finishEn, string> = {
   "done.clock.key_refused": "O servidor non aceptou a chave mestra que garda esta páxina.",
   "done.clock.unanswered":
     "Non se puideron obter as dúas horas do servidor. «Confirma a hora» e «Este dispositivo» seguen desactivados. A páxina volverá comprobalo automaticamente.",
-  "done.description.dashboard":
-    "Configura a carta, o persoal, os dispositivos e os axustes, e consulta as túas vendas.",
-  "done.description.till": "Toma pedidos e cobra.",
-  "done.description.email":
-    "Le as mensaxes das contas de demostración, como os convites e as solicitudes para restablecer o contrasinal.",
-  "done.description.server": "A súa páxina ten un botón para intentar arrancalo de novo.",
   "done.link.till": "Punto de venda",
   "done.link.dashboard": "Panel",
   "done.link.server": "Servidor",

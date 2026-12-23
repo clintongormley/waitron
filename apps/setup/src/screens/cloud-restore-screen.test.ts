@@ -124,7 +124,6 @@ describe("Cloud restore screen", () => {
       ["review", "primary", "Review backup"],
     ]);
     expect([...el.shadowRoot!.querySelectorAll("p")].map(text)).toEqual([
-      "Use a verified snapshot of your venue.",
       "Enter this code in your Waitron Cloud account:",
       view.code,
       `Request expires: ${localTime(view.expiresAt)}`,
@@ -152,6 +151,11 @@ describe("Cloud restore screen", () => {
     expect(review(el)).toBeNull();
     expect(keyField(el)).toBeNull();
     expect(q(el, "[data-test=back]")).not.toBeNull();
+    if (!view || view.state === "expired") {
+      const start = q(el, view ? "[data-test=start-again]" : "[data-test=start]")!;
+      const actions = q(el, "wt-form-actions")!;
+      expect(actions.getBoundingClientRect().top - start.getBoundingClientRect().bottom).toBe(16);
+    }
   });
   it("draws Open Waitron Cloud as a link in the product's colour, tall enough to tap", async () => {
     const { el, host } = await mountApproved();
@@ -632,7 +636,9 @@ describe("Cloud restore screen in Spanish", () => {
     const { el } = await mountApproved({ view: { ...view, points: [view.point] } });
     expect(q(el, "h1")!.textContent).toBe("Restaurar desde Waitron Cloud");
     expect(q(el, "[data-test=open-cloud]")!.textContent).toBe("Abrir Waitron Cloud");
-    expect(q(el, "h1 + p")!.textContent).toBe("Usa una instantánea verificada de tu local.");
+    expect(q(el, "h1 + p")!.textContent).toBe(
+      "Introduce este código en tu cuenta de Waitron Cloud:",
+    );
     expect(q(el, "#review-choice")!.textContent).toBe(
       "Después de Revisar copia, esta elección no se puede cambiar.",
     );

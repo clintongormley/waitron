@@ -372,25 +372,21 @@ describe("setup-done-screen", () => {
     [
       "en-GB",
       [
-        ["Dashboard", "/", "Set up your menu, staff, devices and settings, and see your sales."],
-        ["Point of Sale", "/app/", "Take orders and payments."],
-        [
-          "Email inbox",
-          "/email",
-          "Read Demo account emails, such as invitations and password resets.",
-        ],
+        ["Dashboard", "/", ""],
+        ["Point of Sale", "/app/", ""],
+        ["Email inbox", "/email", ""],
       ],
     ],
     [
       "es-ES",
       [
-        ["Panel", "/", setupEs["done.description.dashboard"]],
-        [setupEs["done.link.till"], "/app/", setupEs["done.description.till"]],
-        ["Bandeja de correo", "/email", setupEs["done.description.email"]],
+        ["Panel", "/", ""],
+        [setupEs["done.link.till"], "/app/", ""],
+        ["Bandeja de correo", "/email", ""],
       ],
     ],
   ] as const)(
-    "describes each destination under its heading in %s, dashboard first",
+    "shows only destination headings in %s, dashboard first",
     async (locale, expected) => {
       setLocale(locale);
       const el = await mountDone(readySetupRoute, { onboardingIntent: "demo" });
@@ -413,7 +409,7 @@ describe("setup-done-screen", () => {
             .join("")
             .trim(),
         ).toBe(row.textContent!.trim());
-        expect(getComputedStyle(slot.parentElement!).display).not.toBe("none");
+        expect(getComputedStyle(slot.parentElement!).display).toBe("none");
       }
     },
   );
@@ -1543,7 +1539,7 @@ describe("setup-done-screen layout", () => {
       expect(q(el, "[data-test=link-email]") !== null).toBe(intent === "demo");
     },
   );
-  it("offers dashboard, till and email inbox as choice rows with descriptions", async () => {
+  it("offers dashboard, till and email inbox as choice rows without descriptions", async () => {
     const el = await mountDone(readySetupRoute, { onboardingIntent: "demo" });
     await vi.waitFor(() => expect(q(el, "[data-test=link-till]")).not.toBeNull());
     const rows = [...q(el, "[data-test=links]")!.querySelectorAll("wt-choice-row")];
@@ -1553,7 +1549,7 @@ describe("setup-done-screen layout", () => {
       ["Point of Sale", "/app/"],
       ["Email inbox", "/email"],
     ]);
-    expect(rows.every((row) => row.textContent!.trim().length > 0)).toBe(true);
+    expect(rows.every((row) => row.textContent!.trim().length === 0)).toBe(true);
     expect(q(el, "[data-test=links]")!.querySelectorAll("a")).toHaveLength(0);
   });
 
@@ -1707,7 +1703,7 @@ describe("setup-done-screen after a start that failed", () => {
     const links = [...el.shadowRoot!.querySelectorAll("[data-test=links] wt-choice-row")];
     expect(links.map((link) => link.getAttribute("href"))).toEqual(["/"]);
     expect(links[0]!.getAttribute("data-test")).toBe("link-server");
-    expect(links[0]!.textContent?.trim()).toBe("Its page has a button to try starting it again.");
+    expect(links[0]!.textContent?.trim()).toBe("");
   });
 
   /** Answers as the box does: `GONE` from the setup route, and the recovery page's JSON once failed. */
@@ -1853,9 +1849,7 @@ describe("setup-done-screen after a start that failed", () => {
     await vi.waitFor(() =>
       expect(q(el, "[data-test=status]")?.textContent?.trim()).toBe("El servidor no ha arrancado."),
     );
-    expect(q(el, "[data-test=link-server]")?.textContent?.trim()).toBe(
-      setupEs["done.description.server"],
-    );
+    expect(q(el, "[data-test=link-server]")?.textContent?.trim()).toBe("");
   });
 
   it("reports ready when the recovery status read is refused, as on a trading server", async () => {
