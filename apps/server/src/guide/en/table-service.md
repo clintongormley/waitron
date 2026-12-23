@@ -283,10 +283,10 @@ enter the customer details and try again. Paying the order in full issues the in
 
 When you pay the whole bill, save the customer details first. In **Pay**, if email is available,
 choose **Print invoice** or **Email invoice**. For email, check the address before taking payment.
-To change the printer, open **Reader and printer** and choose **Invoice printer**.
+If the bill is already set to print, open **Reader and printer** and choose **Invoice printer**.
 
 If you enter the customer details from the order menu, choose how to send the invoice under
-**Send the invoice**. The printer list shows A4 printers first, then receipt printers.
+**Send the invoice**.
 
 An A4 printer or an email sends the original by itself once the invoice is issued. With a receipt
 printer, the invoice prints when you choose **Print the bill**; otherwise it prints when you

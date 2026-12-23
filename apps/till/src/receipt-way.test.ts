@@ -617,3 +617,24 @@ it("keeps the sideways links on one line and the bar still when Email opens", as
     expect.soft(range.getClientRects().length).toBe(1);
   }
 });
+
+it("saves the invoice before Defer and keeps the invoice bar off An amount", async () => {
+  const saveInvoice = vi.fn().mockResolvedValue(true);
+  const root = await pay({
+    deferredOffered: { state: "offered" },
+    receiptDelivery: { mayPrint: true, emailAvailable: true, saveInvoice },
+    invoice: { name: "Acme", receiptAllowed: true, delivery: { by: "print", printer: "Office" } },
+  });
+  const payDialog = root.host as TillBillPayDialog;
+  const defer = vi.fn();
+  payDialog.addEventListener("bill-pay-deferred", defer);
+  await userEvent.click(segmentedButton(root, ways, "email")!);
+  await userEvent.fill(address(root)!.shadowRoot!.querySelector("input")!, "guest@example.org");
+  await userEvent.click(root.querySelector<HTMLElement>("[data-pay-deferred]")!);
+  await vi.waitFor(() => expect(defer).toHaveBeenCalledOnce());
+  expect(saveInvoice).toHaveBeenCalledWith("guest@example.org");
+  expect(saveInvoice).toHaveBeenCalledBefore(defer);
+  payDialog.way = "contribution";
+  await payDialog.updateComplete;
+  expect(root.querySelector(".invoice-way")).toBeNull();
+});

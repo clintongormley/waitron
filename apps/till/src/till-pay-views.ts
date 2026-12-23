@@ -1,4 +1,4 @@
-import { rowDelivery, printerRow } from "./state/invoice-printer-options.js";
+import { payFullRecipient } from "./state/pay-invoice-printer.js";
 import { tablesTitle } from "./state/floor-today.js";
 import { readRefundBalance } from "./screens/till-bill-refund.js";
 import * as payInvoice from "./state/pay-invoice-choice.js";
@@ -77,23 +77,20 @@ export class TillPayViews {
       });
     }
     const options = this.#offer.options;
+    const customer = full ? payFullRecipient(open, this.options.payInvoiceFacts()) : null;
     return options
       ? {
+          customer: customer && JSON.stringify([customer.taxId, customer.legalName]),
           mayPrint,
           emailAvailable: options.emailAvailable,
           invoicePrinter: options.printers.length > 0,
           saveInvoice: async (email: string | undefined) => {
             const now = this.options.bill.billPayingNow(id);
             if (!now || now.busy) return false;
-            const printer =
-              options.printers.find((p) => p.own === "invoice") ??
-              options.printers.find((p) => p.own === "receipt");
             const delivery =
               email !== undefined
                 ? { medium: "email" as const, recipient: email }
-                : (printer && rowDelivery(options, printerRow(printer))) || {
-                    medium: "receipt" as const,
-                  };
+                : this.options.payPrinter().printDelivery(now, options);
             const saving = this.options.payPrinter().saveDelivery(delivery, (refusal) => {
               const current = this.options.bill.billPayingNow(id);
               if (current) this.options.billPaying = { ...current, refusal };
@@ -389,7 +386,9 @@ export class TillPayViews {
         this.options.opening().openReceiptFromPay(open, receipt, false),
       );
     if (!offered) return;
-    this.options.invoiceRecipient().chooseFromPay(open, whole);
+    this.options
+      .invoiceRecipient()
+      .chooseFromPay(open, whole && (this.#offer?.id !== open.id || this.#offer.options !== null));
   }
   renderPresentedPaying(): TemplateResult | typeof nothing {
     const open = this.options.wholePay().presentedNow();

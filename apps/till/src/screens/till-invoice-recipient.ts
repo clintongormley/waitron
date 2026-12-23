@@ -468,7 +468,7 @@ export class TillInvoiceRecipient {
       billName: bill?.name ?? this.options.counterBillName() ?? this.options.store.label ?? "",
       panelInset: pay ? this.options.payPanelInset(this.options.billPaying()) : orderInset,
       overPay: pay,
-      deliveryOnPay: pay && this.#deliveryOnPay,
+      deliveryOnPay: pay && this.#deliveryOnPay && this.#deliveryOptions?.emailAvailable === true,
       deliveryOptions: this.#deliveryOptions,
       savedDelivery: this.#savedDelivery,
       staged:

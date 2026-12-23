@@ -321,10 +321,9 @@ introduce os datos do cliente e téntao de novo. A factura emítese ao cobrar to
 
 Para cobrar a conta completa, garda primeiro os datos do cliente. En **Cobra**, se podes enviar a
 factura por correo, escolle **Imprime factura** ou **Envía por correo**. Comproba o enderezo antes
-de cobrar. Para cambiar de impresora, abre **Lector e impresora** e escolle **Impresora de facturas**.
+de cobrar. Se a conta xa está gardada para imprimir, abre **Lector e impresora** e escolle **Impresora de facturas**.
 
 Se introduces os datos desde o menú do pedido, escolle como enviar a factura en **Envía a factura**.
-Primeiro aparecen as impresoras A4 e despois as de tíckets.
 
 En canto se emite a factura, o orixinal imprímese en A4 ou envíase por correo automaticamente.
 Cunha impresora de tíckets, a factura imprímese ao escoller **Imprime a conta** ou, se non o fas,

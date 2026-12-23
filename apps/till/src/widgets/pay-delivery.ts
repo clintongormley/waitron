@@ -10,6 +10,7 @@ export interface ReceiptDelivery {
   mayPrint: boolean;
   emailAvailable: boolean;
   invoicePrinter?: boolean;
+  customer?: string | null;
   saveInvoice?: (email: string | undefined) => Promise<boolean>;
 }
 
@@ -21,6 +22,7 @@ export function needsReceiptChoice(mayPrint: boolean, equipment: TillBillPayDial
 }
 
 export class PayDelivery {
+  #customer?: string | null;
   #invoiceEmail?: string;
   #invoiceChosen?: boolean;
   #email = "";
@@ -51,6 +53,11 @@ export class PayDelivery {
 
   invoiceChoice() {
     if (!this.#full) return nothing;
+    const offer = this.pay.receiptDelivery!;
+    const missing =
+      this.#address === undefined &&
+      !offer.invoicePrinter &&
+      needsReceiptChoice(offer.mayPrint, this.pay.equipment);
     return html`<div class="receipt-way invoice-way">
       ${deliveryChoice({
         labels: {
@@ -74,6 +81,7 @@ export class PayDelivery {
           this.pay.requestUpdate();
         },
       })}
+      ${missing ? html`<div class="receipt-unavailable">${t("document.no_receipt_printer_assigned_invoice")}</div>` : nothing}
     </div>`;
   }
 
@@ -148,6 +156,11 @@ export class PayDelivery {
   }
 
   render() {
+    const customer = this.pay.receiptDelivery?.customer;
+    if (this.#customer !== customer) {
+      this.#customer = customer;
+      this.clear();
+    }
     if (this.#mode === "hidden") return nothing;
     if (this.#mode === "none")
       return html`<div class="receipt-unavailable">${t("payment.receipt_no_way")}</div>`;

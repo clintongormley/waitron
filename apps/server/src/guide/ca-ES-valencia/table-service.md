@@ -284,10 +284,9 @@ introduïx les dades del client i torna-ho a provar. Cobrar tota la comanda emet
 
 Per a cobrar tot el compte, guarda primer les dades del client. En **Cobra**, si pots enviar la factura
 per correu, tria **Imprimix factura** o **Envia per correu**. Comprova l’adreça abans de cobrar.
-Per a canviar d’impressora, obri **Lector i impressora** i tria **Impressora de factures**.
+Si el compte ja està guardat per a imprimir, obri **Lector i impressora** i tria **Impressora de factures**.
 
 Si introduïxes les dades des del menú de la comanda, tria com enviar la factura en **Envia la factura**.
-Primer apareixen les impressores A4 i després les de tiquets.
 
 Una impressora A4 o un correu envia l’original per si sol una vegada emesa la factura. Amb una impressora
 de tiquets, la factura s’imprimix quan tries **Imprimix el compte**; si no, s’imprimix quan

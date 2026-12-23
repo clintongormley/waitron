@@ -251,7 +251,12 @@ describe("Pay placement", () => {
 
 describe("Pay's Full invoice instead on the Counter", () => {
   it("saves the full invoice before the payment, and shows its line", async () => {
-    const { el, api } = await retrievedCounterOrder(null, counterPayApi());
+    const { el, api } = await retrievedCounterOrder(null, {
+      ...counterPayApi(),
+      getInvoiceDeliveryOptions: vi
+        .fn()
+        .mockResolvedValue({ printers: [OFFICE], emailAvailable: true }),
+    });
     await openCounterPay(el);
     await vi.waitFor(() => expect(payInvoiceLine(el)?.hidden).toBe(false));
     expect(payInvoiceLine(el)!.invoice).toBeNull();
@@ -268,13 +273,12 @@ describe("Pay's Full invoice instead on the Counter", () => {
     expect(vi.mocked(api.setOrderInvoiceChoice).mock.calls[0]![1]).toMatchObject({
       invoiceType: "F1",
     });
-    await vi.waitFor(() =>
-      expect(lineText(el)).toBe("Full invoice · Example Guest / Printed on Office"),
-    );
+    await vi.waitFor(() => expect(lineText(el)).toBe("Full invoice · Example Guest"));
     await vi.waitFor(() =>
       expect(vi.mocked(api.previewBillPayment).mock.calls.length).toBeGreaterThan(quotes),
     );
 
+    expect(dialog(el)?.invoicePrinter?.name).toBe("Office");
     await takeCash(el, { tendered: "30" });
     await vi.waitFor(() => expect(api.takeBillPayment).toHaveBeenCalledOnce());
     expect(vi.mocked(api.setOrderInvoiceChoice).mock.invocationCallOrder[0]).toBeLessThan(
@@ -611,6 +615,49 @@ describe("Pay's Full invoice instead at a table", () => {
     },
   );
 
+  it.each([true, false])(
+    "returns to the current invoice printer after email (retry %s)",
+    async (retry) => {
+      const back = { ...OFFICE, id: "pp-back", name: "Back office" };
+      const picked = equipmentItem(back.id, back.name, { kind: "a4" });
+      const available = vi
+        .fn()
+        .mockResolvedValue({
+          printers: retry ? [back] : [OFFICE, { ...back, own: null }],
+          emailAvailable: true,
+        });
+      if (retry) available.mockResolvedValueOnce({ printers: [OFFICE], emailAvailable: true });
+      const save = vi
+        .fn()
+        .mockRejectedValue({ code: "invoice_delivery.printer_invalid", status: 422 });
+      const { el } = await openTablePay({
+        getDeviceEquipment: vi
+          .fn()
+          .mockResolvedValue({
+            roles: [roleOf("invoice", retry ? officeItem : picked, [officeItem, picked])],
+          }),
+        getInvoiceDeliveryOptions: available,
+        getPartyBills: vi
+          .fn()
+          .mockResolvedValue([
+            fullBill({ invoiceDelivery: { medium: "email", recipient: "guest@example.org" } }),
+          ]),
+        setOrderInvoiceChoice: save,
+      });
+      const root = dialog(el)!.shadowRoot!;
+      await vi.waitFor(() => expect(root.querySelector('wt-input[name="email"]')).not.toBeNull());
+      await userEvent.click(
+        segmentedButton(root, 'wt-segmented-control[name="delivery"]', "print")!,
+      );
+      for (let i = 0; i < (retry ? 2 : 1); i++) {
+        await vi.waitFor(() => expect(inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(false));
+        await press(el, "[data-quiet-pay-cash]");
+        await vi.waitFor(() => expect(save).toHaveBeenCalledTimes(i + 1));
+      }
+      expect(save.mock.calls.at(-1)![1].delivery).toEqual({ medium: "a4", pagePrinterId: back.id });
+    },
+  );
+
   it("saves Print on the invoice printer before charging the reader", async () => {
     const { el, api } = await openTablePay({
       ...equipment,
@@ -636,6 +683,92 @@ describe("Pay's Full invoice instead at a table", () => {
       medium: "a4",
       pagePrinterId: OFFICE.id,
     });
+  });
+
+  it("drops the typed invoice address when a different customer is saved", async () => {
+    const { el } = await openTablePay({
+      ...equipment,
+      ...billsUntilSaved(
+        fullBill(),
+        fullBill({ revision: 9, recipient: { ...recipient, legalName: "Beta" } }),
+      ),
+      getInvoiceDeliveryOptions: vi
+        .fn()
+        .mockResolvedValue({ printers: [OFFICE], emailAvailable: true }),
+    });
+    const root = dialog(el)!.shadowRoot!;
+    const ways = 'wt-segmented-control[name="delivery"]';
+    await vi.waitFor(() => expect(root.querySelector(ways)).not.toBeNull());
+    await userEvent.click(segmentedButton(root, ways, "email")!);
+    await userEvent.fill(
+      root.querySelector('wt-input[name="email"]')!.shadowRoot!.querySelector("input")!,
+      "first@example.org",
+    );
+    const screen = await openPayInvoice(el);
+    await fill(screen, { legalName: "Beta" });
+    await useFullInvoice(el, screen);
+    await vi.waitFor(() => expect(payInvoiceLine(el)?.invoice?.name).toBe("Beta"));
+    expect(root.querySelector('wt-input[name="email"]')).toBeNull();
+    await userEvent.click(segmentedButton(root, ways, "email")!);
+    expect(
+      root.querySelector('wt-input[name="email"]')?.shadowRoot?.querySelector("input")?.value,
+    ).toBe("");
+  });
+
+  it.each(["other", "local"])(
+    "does not save a withdrawn printer from %s when correcting a customer",
+    async (deviceId) => {
+      const { el, api } = await openTablePay({
+        ...equipment,
+        getInvoiceDeliveryOptions: vi
+          .fn()
+          .mockResolvedValue({ deviceId: "local", printers: [OFFICE], emailAvailable: true }),
+        getPartyBills: vi
+          .fn()
+          .mockResolvedValue([
+            fullBill({ invoiceDelivery: { medium: "a4", pagePrinterId: "pp-old", deviceId } }),
+          ]),
+      });
+      await vi.waitFor(() => expect(payInvoiceLine(el)?.invoice?.name).toBe(recipient.legalName));
+      const screen = await openPayInvoice(el);
+      await fill(screen, { legalName: "Beta" });
+      await useFullInvoice(el, screen);
+      expect(vi.mocked(api.setOrderInvoiceChoice).mock.calls[0]![1].delivery).toEqual({
+        medium: "a4",
+        pagePrinterId: OFFICE.id,
+      });
+    },
+  );
+
+  it("lets staff pick a printer if the saved email is unavailable", async () => {
+    const { el } = await openTablePay({
+      ...options,
+      ...equipment,
+      getPartyBills: vi
+        .fn()
+        .mockResolvedValue([
+          fullBill({ invoiceDelivery: { medium: "email", recipient: "guest@example.org" } }),
+        ]),
+    });
+    await vi.waitFor(() => expect(payInvoiceLine(el)?.invoice?.delivery?.by).toBe("email"));
+    const screen = await openPayInvoice(el);
+    expect(screen.shadowRoot!.querySelector('[name="printer"]')).not.toBeNull();
+  });
+
+  it("shows a missing invoice printer without blocking Cash", async () => {
+    const { el } = await openTablePay({
+      getDeviceEquipment: vi.fn().mockResolvedValue({ roles: [] }),
+      getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({ printers: [], emailAvailable: true }),
+      getPartyBills: vi
+        .fn()
+        .mockResolvedValue([fullBill({ invoiceDelivery: { medium: "receipt" } })]),
+    });
+    const root = dialog(el)!.shadowRoot!;
+    await vi.waitFor(() =>
+      expect(root.querySelector('wt-segmented-control[name="delivery"]')).not.toBeNull(),
+    );
+    expect(root.textContent).toContain(t("document.no_receipt_printer_assigned_invoice"));
+    await vi.waitFor(() => expect(inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(false));
   });
 
   it("reads a printer the equipment does not list as A4", async () => {

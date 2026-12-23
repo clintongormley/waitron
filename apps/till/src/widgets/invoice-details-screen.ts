@@ -222,11 +222,6 @@ export class TillInvoiceDetailsScreen extends LitElement {
   }
 
   #delivery(send: InvoiceSend | undefined): InvoiceDeliveryChoice | undefined {
-    if (this.deliveryOnPay)
-      return (
-        this.savedDelivery ??
-        rowDelivery(this.deliveryOptions, this.#startingMedium()) ?? { medium: "receipt" }
-      );
     if (!this.#sendOffered()) return this.#ownInvoiceReceiptPrinter() ?? this.savedDelivery;
     if (send?.by === "saved") return this.#savedUnoffered();
     const row = send?.by === "print" ? rowDelivery(this.deliveryOptions, send.printer) : undefined;
@@ -283,7 +278,19 @@ export class TillInvoiceDetailsScreen extends LitElement {
     const details = fields.check();
     this.requestUpdate();
     if (details === undefined) return;
-    const delivery = this.#delivery(details.send);
+    const opening = this.#openingSend();
+    const previous = this.savedRecipient;
+    const different =
+      previous &&
+      (previous.taxId !== details.recipient.taxId ||
+        previous.legalName !== details.recipient.legalName);
+    const delivery = this.#delivery(
+      !this.deliveryOnPay
+        ? details.send
+        : different && opening?.by === "email"
+          ? this.#send(this.#startingMedium())
+          : opening,
+    );
     this.confirmedAddress = details.typedAddress;
     this.dispatchEvent(
       new CustomEvent<InvoiceRecipientDetail>("invoice-recipient-confirm", {

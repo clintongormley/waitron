@@ -13,6 +13,7 @@ import type { PayInvoice } from "../widgets/pay-invoice-line.js";
 import type { EquipmentCode } from "./equipment-nfc.js";
 import {
   invoicePrinterOptions,
+  printerRow,
   printerRowOf,
   rowDelivery,
   rowPrinter,
@@ -28,6 +29,7 @@ import { definitelyRefused } from "./write-answer.js";
 
 /** The delivery options read for the bill Pay is open on; null options when the read failed. */
 interface PayInvoiceOptions {
+  dialogId: number | undefined;
   billId: string;
   options: InvoiceDeliveryOptions | null;
 }
@@ -168,10 +170,11 @@ export class PayInvoicePrinter implements ReactiveController {
   /** Reads the rows when the sheet opens over a printed full invoice, and after the box says the
    * chosen printer is no longer offered; only the latest read's answer is kept. */
   async read(billId: string): Promise<void> {
+    const dialogId = this.till.paying()?.id;
     const read = ++this.#reads;
     const answered = this.till.readOptions(billId).then((options) => {
       if (read !== this.#reads || this.till.paying()?.billId !== billId) return;
-      this.#read = { billId, options };
+      this.#read = { dialogId, billId, options };
       this.host.requestUpdate();
     });
     this.#reading = { billId, answered };
@@ -222,6 +225,17 @@ export class PayInvoicePrinter implements ReactiveController {
       this.till.saving((saving) => (saving === note ? null : saving));
       this.host.requestUpdate();
     }
+  }
+
+  printDelivery(open: BillPaying, initial: InvoiceDeliveryOptions): InvoiceDeliveryChoice {
+    const options = (this.#read?.dialogId === open.id && this.#optionsOf(open.billId)) || initial;
+    const picked = this.till.equipment()?.roles.find((role) => role.role === "invoice")
+      ?.resolved?.id;
+    const printer =
+      options.printers.find((p) => p.id === picked) ??
+      options.printers.find((p) => p.own === "invoice") ??
+      options.printers.find((p) => p.own === "receipt");
+    return (printer && rowDelivery(options, printerRow(printer))) ?? { medium: "receipt" };
   }
 
   async saveDelivery(delivery: InvoiceDeliveryChoice, refuse: (error: PayRefusal) => void) {

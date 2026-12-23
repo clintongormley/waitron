@@ -279,10 +279,9 @@ introduce los datos del cliente y vuelve a intentarlo. Al cobrar todo el pedido 
 
 Para cobrar toda la cuenta, guarda primero los datos del cliente. En **Cobrar**, si puedes enviar
 la factura por correo, elige **Imprimir factura** o **Enviar por correo**. Comprueba la dirección
-antes de cobrar. Para cambiar de impresora, abre **Lector e impresora** y elige **Impresora de facturas**.
+antes de cobrar. Si la cuenta ya está guardada para imprimir, abre **Lector e impresora** y elige **Impresora de facturas**.
 
 Si introduces los datos desde el menú del pedido, elige cómo enviar la factura en **Enviar la factura**.
-Primero aparecen las impresoras A4 y después las de tickets.
 
 Una impresora A4 o un correo envía el original por sí solo al emitirse la factura. Con una impresora
 de tickets, la factura se imprime al elegir **Imprimir la cuenta**; si no, se imprime al cerrar
