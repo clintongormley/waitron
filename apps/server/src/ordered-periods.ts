@@ -14,7 +14,7 @@ export async function recordOrderedPeriods(
   const keys = new Set<string>();
   const { at: placedAt } = routing;
   const recordAt = async (at: Date) => {
-    const { periodOccurrenceKey } = await routing.departmentService(context.departmentId, at);
+    const { periodOccurrenceKey } = await routing.departmentService(context, at);
     if (periodOccurrenceKey !== null) keys.add(periodOccurrenceKey);
   };
   // The timetable resolves whole minutes. Several saved dishes can share one lookup.

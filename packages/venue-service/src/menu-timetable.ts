@@ -287,8 +287,17 @@ type ServiceZone = { zoneId: string; counter: boolean };
 type DepartmentDay = Awaited<ReturnType<typeof departmentDay>>;
 type ServicePeriod = DepartmentDay["periods"][number];
 
-function mainMenuForPeriod(period: ServicePeriod, zoneId?: string): string {
+type MenuChoice = Pick<ServicePeriod, "menuId" | "zoneMenus">;
+
+function mainMenuForPeriod(period: MenuChoice, zoneId?: string): string {
   return period.zoneMenus.find((choice) => choice.zoneId === zoneId)?.menuId ?? period.menuId;
+}
+
+export function periodMainMenus(period: MenuChoice, zone?: ServiceZone) {
+  const main = mainMenuForPeriod(period, zone?.zoneId);
+  return zone?.counter
+    ? [...new Set([main, period.menuId, ...period.zoneMenus.map((choice) => choice.menuId)])]
+    : [main];
 }
 
 export function serviceForDay(
@@ -304,12 +313,8 @@ export function serviceForDay(
   const staff = collection ? [] : day.staff;
   const menusOf = (periodId: string): string[] => {
     const period = periods.find((entry) => entry.id === periodId)!;
-    const main = mainMenuForPeriod(period, zone?.zoneId);
-    const mains = zone?.counter
-      ? new Set([main, period.menuId, ...period.zoneMenus.map((choice) => choice.menuId)])
-      : [main];
     return [
-      ...mains,
+      ...periodMainMenus(period, zone),
       ...staff.filter((entry) => entry.periodId === periodId).map((entry) => entry.menuId),
     ];
   };

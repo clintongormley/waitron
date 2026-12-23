@@ -389,7 +389,7 @@ export async function priceOrderLines(
       customBasket?.context ?? (await once(VENUE_SERVICE.resolveZoneContext, tx, zoneId!));
     if (newService)
       closedZone = await once(closedZoneRefusal, tx, context.zoneId, at, zoneConfirmation);
-    service = await routing.departmentService(context.departmentId);
+    service = await routing.departmentService(context);
     for (const menu of service.endedMenus) periodOf.set(menu.menuId, menu);
     const items: { productId: string; variantId: string | null }[] = [];
     type Candidate = Parameters<typeof lastOrderDishes<(typeof requestedLines)[number]>>[2][number];

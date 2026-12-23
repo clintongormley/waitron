@@ -440,6 +440,48 @@ describe("ordering uses period membership while browsing follows the timetable",
     expect(lines).toMatchObject([{ unitPriceGross: 250, menuName: "Breakfast menu" }]);
   });
 
+  it("charges the counter main for shared dishes and the terrace price for a terrace-only dish", async () => {
+    const v = await setupVenue({ timetable: true });
+    at(MONDAY_13_00);
+    const menuId = v.menus["Breakfast menu"];
+    const { periodId, extra } = await withTransaction(suite.db, async (tx) => {
+      await configureZone(tx, {
+        zoneId: v.barZone,
+        departmentId: v.restaurant,
+        orderStart: "counter",
+      });
+      const [period] = await tx
+        .select()
+        .from(menuPeriods)
+        .where(eq(menuPeriods.menuId, v.menus["Midday menu"]));
+      const product = await createProduct(tx, {
+        categoryId: null,
+        name: "Cake",
+        pricingUnit: "each",
+        unitPrice: "5.50",
+      });
+      const extra = await addProductToMenu(tx, { menuId, productId: product.id });
+      await publishWorkingMenu(tx, menuId);
+      await updateMenuPeriod(tx, period!.id, { zoneMenus: [{ zoneId: v.terraceZone, menuId }] });
+      return { periodId: period!.id, extra };
+    });
+    const check = async (item: string, menuName: string, unitPriceGross: number) => {
+      const held = await park(v, v.barZone, item);
+      expect(held.status).toBe(200);
+      expect(await withTransaction(suite.db, (tx) => linesOf(tx, held.id))).toMatchObject([
+        { menuName, unitPriceGross },
+      ]);
+    };
+    await check(v.toast.breakfast, "Midday menu", 400);
+    await check(extra.id, "Breakfast menu", 550);
+    await withTransaction(suite.db, (tx) =>
+      updateMenuPeriod(tx, periodId, {
+        zoneMenus: [v.terraceZone, v.barZone].map((zoneId) => ({ zoneId, menuId })),
+      }),
+    );
+    await check(v.toast.midday, "Breakfast menu", 250);
+  });
+
   it("charges the current main price even for a direct staff menu item", async () => {
     const v = await setupVenue({ timetable: true });
     at(MONDAY_13_00);

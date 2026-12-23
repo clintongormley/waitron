@@ -66,6 +66,7 @@ import {
 import {
   collectionPeriods,
   departmentDay,
+  periodMainMenus,
   serviceRuns,
   serviceForDay,
   placeOpenPeriod,
@@ -868,38 +869,50 @@ export async function liveDocumentsByZone(
 }
 
 async function zonePeriodMembership(tx: Transaction, zoneId?: string) {
-  const where = and(
-    zoneId === undefined ? undefined : eq(floorZones.id, zoneId),
-    eq(menus.active, true),
-    eq(floorZones.active, true),
-  );
-  const customer = await tx
+  const periods = await tx
     .select({
       zoneId: floorZones.id,
+      zoneStart: floorZones.orderStart,
+      departmentStart: departments.orderStart,
       menuId: menuPeriods.menuId,
+      zoneMenus: menuPeriods.zoneMenus,
+      staffMenuIds: menuPeriods.staffMenuIds,
       periodId: menuPeriods.id,
     })
     .from(menuPeriods)
     .innerJoin(floorZones, eq(floorZones.departmentId, menuPeriods.departmentId))
-    .innerJoin(menus, eq(menus.id, menuPeriods.menuId))
-    .where(where)
+    .innerJoin(departments, eq(departments.id, menuPeriods.departmentId))
+    .where(
+      and(
+        zoneId === undefined ? undefined : eq(floorZones.id, zoneId),
+        eq(floorZones.active, true),
+      ),
+    )
     .orderBy(asc(menuPeriods.name), asc(menuPeriods.id));
-  const staff = await tx
-    .select({
-      zoneId: floorZones.id,
-      menuId: sql<string>`staff.value`,
-      periodId: menuPeriods.id,
-    })
-    .from(menuPeriods)
-    .innerJoin(sql`json_each(${menuPeriods.staffMenuIds}) as staff`, sql`true`)
-    .innerJoin(floorZones, eq(floorZones.departmentId, menuPeriods.departmentId))
-    .innerJoin(menus, eq(menus.id, sql`staff.value`))
-    .where(where)
-    .orderBy(asc(menuPeriods.name), asc(menuPeriods.id), sql`staff.key`);
-  return [
-    ...customer.map((row) => ({ ...row, audience: "customer" as const })),
-    ...staff.map((row) => ({ ...row, audience: "staff" as const })),
-  ];
+  const customer = periods.flatMap((period) => {
+    const { zoneId, periodId, zoneStart, departmentStart } = period;
+    const counter = effectiveOrderStart(zoneStart, departmentStart) === "counter";
+    return periodMainMenus(period, { zoneId, counter }).map((menuId) => ({
+      zoneId,
+      periodId,
+      menuId,
+      audience: "customer" as const,
+    }));
+  });
+  const staff = periods.flatMap(({ zoneId, periodId, staffMenuIds }) =>
+    staffMenuIds.map((menuId) => ({ zoneId, periodId, menuId, audience: "staff" as const })),
+  );
+  const rows = [...customer, ...staff];
+  const ids = [...new Set(rows.map((row) => row.menuId))];
+  const active = new Set(
+    (
+      await tx
+        .select({ id: menus.id })
+        .from(menus)
+        .where(and(eq(menus.active, true), inArray(menus.id, ids)))
+    ).map((row) => row.id),
+  );
+  return rows.filter((row) => active.has(row.menuId));
 }
 
 async function zoneMenuIds(tx: Transaction, zoneId: string): Promise<string[]> {
@@ -948,7 +961,13 @@ export async function listZoneOffers(
   const state =
     options.withDefault === false
       ? null
-      : await zoneServiceState(tx, zoneId, context.departmentId, at);
+      : await zoneServiceState(
+          tx,
+          zoneId,
+          context.departmentId,
+          at,
+          context.serviceMode === "table_tab" ? "table" : "counter",
+        );
   const requested = options.menuItemIds === undefined ? undefined : new Set(options.menuItemIds);
   if (requested && options.includeProductMatches) {
     const entries = published.flatMap(({ document }) => documentOffers(document));
@@ -991,7 +1010,7 @@ export async function collectionDay(tx: Transaction, zoneId: string, at: Date) {
 
 export async function collectionOffers(tx: Transaction, zoneId: string, at: Date) {
   const { departmentId } = await resolveZoneContext(tx, zoneId);
-  const state = await zoneServiceState(tx, zoneId, departmentId, at, true);
+  const state = await zoneServiceState(tx, zoneId, departmentId, at, "collection");
   const { service } = state;
   const published = await zoneLiveDocuments(tx, zoneId, [], service.orderableMenuIds);
   const offers = await publishedOffers(tx, published, state);
@@ -1026,13 +1045,11 @@ export async function listZoneSetMenus(
 }
 
 async function orderableMenuIdsAt(tx: Transaction, zoneId: string, at: Date) {
-  const { departmentId } = await resolveZoneContext(tx, zoneId);
-  const service = await resolveDepartmentService(
-    tx,
-    departmentId,
-    at,
-    await readServiceDayPlan(tx, at),
-  );
+  const { departmentId, serviceMode } = await resolveZoneContext(tx, zoneId);
+  const service = await resolveDepartmentService(tx, departmentId, at, {
+    ...(await readServiceDayPlan(tx, at)),
+    zone: { zoneId, counter: serviceMode !== "table_tab" },
+  });
   return service.orderableMenuIds;
 }
 
@@ -1081,8 +1098,13 @@ export async function menuState(
   at: Date = new Date(),
 ): Promise<ZoneMenuState> {
   const [zone] = await tx
-    .select({ departmentId: floorZones.departmentId })
+    .select({
+      departmentId: floorZones.departmentId,
+      zoneStart: floorZones.orderStart,
+      departmentStart: departments.orderStart,
+    })
     .from(floorZones)
+    .innerJoin(departments, eq(departments.id, floorZones.departmentId))
     .where(and(eq(floorZones.id, zoneId), eq(floorZones.active, true)));
   if (zone?.departmentId == null)
     return {
@@ -1105,6 +1127,7 @@ export async function menuState(
     zoneId,
     zone.departmentId,
     at,
+    effectiveOrderStart(zone.zoneStart, zone.departmentStart),
   );
   const published = await zoneLiveDocuments(tx, zoneId);
   const ended = new Map(service.endedMenus.map((menu) => [menu.menuId, menu]));
@@ -1615,10 +1638,15 @@ async function zoneServiceState(
   zoneId: string,
   departmentId: string,
   at: Date,
-  collection = false,
+  mode: OrderStart | "collection",
 ) {
   const prepared = await readServiceDayPlan(tx, at);
-  const service = await resolveDepartmentService(tx, departmentId, at, { ...prepared, collection });
+  const service = await resolveDepartmentService(tx, departmentId, at, {
+    ...prepared,
+    ...(mode === "collection"
+      ? { collection: true }
+      : { zone: { zoneId, counter: mode === "counter" } }),
+  });
   const zoneDay = await zoneClosureDays(tx, [zoneId], at, prepared);
   const zoneOpen = !closedZoneIdsIn(zoneDay).has(zoneId);
   return {

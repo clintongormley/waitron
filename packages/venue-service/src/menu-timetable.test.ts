@@ -2025,6 +2025,42 @@ describe("the offers a zone lists at an instant", () => {
     });
   });
 
+  it("lists and polls the table's own main and all counter mains at the counter's price", async () => {
+    const v = await timed();
+    await scoped(async (tx) => {
+      const { Coffee, Lunch, Drinks } = v.menus;
+      const at = madrid(MONDAY, "13:00");
+      await configureZone(tx, { zoneId: v.bar, departmentId: v.restaurant, orderStart: "counter" });
+      const terrace = { zoneId: v.terrace, menuId: Coffee };
+      await updateMenuPeriod(tx, v.periods.noon, { zoneMenus: [terrace], staffMenuIds: [Drinks] });
+      const check = async (zoneId: string, main: string, ids: string[]) => {
+        const offers = await listZoneOffers(tx, zoneId, { at });
+        expect(offers.defaultMenuId).toBe(main);
+        expect(
+          offers.menus
+            .filter((m) => m.orderable)
+            .map((m) => m.id)
+            .sort(),
+        ).toEqual([...ids].sort());
+        const poll = await menuState(tx, zoneId, at);
+        expect(
+          poll.menus
+            .filter((m) => m.orderable)
+            .map((m) => [m.menuId, m.pricingMenuId])
+            .sort(),
+        ).toEqual(ids.map((id) => [id, main]).sort());
+        return offers.menus.map((m) => m.id);
+      };
+      expect(await check(v.terrace, Coffee, [Coffee, Drinks])).not.toContain(Lunch);
+      expect(await check(v.diningRoom, Lunch, [Lunch, Drinks])).not.toContain(Coffee);
+      await check(v.bar, Lunch, [Coffee, Lunch, Drinks]);
+      await updateMenuPeriod(tx, v.periods.noon, {
+        zoneMenus: [terrace, { zoneId: v.bar, menuId: Coffee }],
+      });
+      await check(v.bar, Coffee, [Coffee, Lunch, Drinks]);
+    });
+  });
+
   it("reads a saved terrace choice for the next and current service only in that zone", async () => {
     const v = await timed();
     await scoped(async (tx) => {
