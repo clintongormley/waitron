@@ -68,6 +68,7 @@ export interface InvoiceCustomerReadmeInput {
   readonly anyTaxRecord: boolean;
   /** Whether any invoice in the download has an email. */
   readonly anyEmail: boolean;
+  readonly hasStaffNotes?: boolean;
 }
 
 export function invoiceCustomerReadme(input: InvoiceCustomerReadmeInput): string {
@@ -82,7 +83,8 @@ export function invoiceCustomerReadme(input: InvoiceCustomerReadmeInput): string
     "",
     w.filesHeading,
   ];
-  if (details) lines.push(`- customer.json: ${own.details}`);
+  if (details)
+    lines.push(`- customer.json: ${own.details}${input.hasStaffNotes ? " " + own.staffNotes : ""}`);
   if (invoices) lines.push(`- invoices.json: ${own.holds} ${own.use}`, `- invoices/: ${own.pdfs}`);
   lines.push(w.machineReadable, own.notFound, "", w.originHeading);
   if (invoices) lines.push(own.origin);

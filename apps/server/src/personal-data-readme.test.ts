@@ -537,6 +537,7 @@ describe("invoiceCustomerReadme", () => {
       const input = { ...jordi, language, anyEmail: false, anyTaxRecord: false };
       const guest = invoiceCustomerReadme({ ...input, files: ["customer.json"] });
       expect(guest).toContain("- customer.json: ");
+      expect(guest).not.toContain("staffNotes");
       expect(guest).not.toContain("invoices/");
       expect(guest).not.toContain("invoices.json");
       const both = invoiceCustomerReadme({ ...input, files: ["customer.json", "invoices.json"] });

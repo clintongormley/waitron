@@ -194,11 +194,12 @@ export function mountInvoiceCustomerDataApi(
             )
           : { files: [], anyTaxRecord: false, anyEmail: false };
       const extra = "bookings" in first.group || "email" in identity || "receipts" in first.group;
+      const notes = "staffNotes" in first.group ? { staffNotes: first.group.staffNotes } : {};
       const files = extra
         ? [
             jsonFile("customer.json", {
               ...details(first.group, first.place.timeZone),
-              ...("staffNotes" in first.group ? { staffNotes: first.group.staffNotes } : {}),
+              ...notes,
               invoices: sales.map((sale) => sale.invoice),
             }),
             ...built.files,
@@ -211,6 +212,7 @@ export function mountInvoiceCustomerDataApi(
         customer,
         date: civilDateOf(at, first.place.timeZone),
         ...(first.privacyNoticeUrl === null ? {} : { privacyNoticeUrl: first.privacyNoticeUrl }),
+        hasStaffNotes: "staffNotes" in notes,
         anyTaxRecord: built.anyTaxRecord,
         files: files.map((file) => file.name),
         anyEmail: built.anyEmail || "receipts" in first.group,
