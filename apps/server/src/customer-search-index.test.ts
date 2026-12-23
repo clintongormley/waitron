@@ -15,6 +15,61 @@ const first = useVenueDb({
   resetPerTest: false,
 });
 
+// Like personal-data-actions.coverage.test.ts, this recognises conventional column names only.
+function checkSearchSources(db: Database) {
+  const indexed = [
+    "sales.counterparty_legal_name",
+    "sales.counterparty_tax_id",
+    "invoice_deliveries.recipient",
+    "collection_schedule.name",
+    "collection_schedule.email",
+    "bill_payments.receipt_email",
+  ];
+  const excluded = [
+    // Staged details and correction instructions are outside issued documents (A739).
+    "working_orders.recipient_tax_id",
+    "working_orders.recipient_legal_name",
+    "working_orders.invoice_delivery",
+    "bill_payments.recipient_tax_id",
+    "bill_payments.recipient_legal_name",
+    "bill_payments.invoice_delivery",
+    "invoice_corrections.delivery",
+    "persons.email",
+    "persons.pending_email",
+    "persons.telephone",
+    "outgoing_mail.recipient",
+    "taxpayer.tax_id",
+    "verifactu_certificates.tax_id",
+    "taxpayer.legal_name",
+    "purchase_invoices.supplier_tax_id",
+    // Bookings are covered by the second part of A2287.
+    "bookings.contact_name",
+    "bookings.contact_phone",
+  ];
+  const fields = db.all<{ field: string }>(sql`
+    select t.name || '.' || c.name as field from sqlite_schema t, pragma_table_info(t.name) c
+    where t.type='table'`);
+  const contacts = fields
+    .map(({ field }) => field)
+    .filter((field) =>
+      /[._](email|phone|telephone|legal_name|tax_id|contact_name|recipient|delivery)$|^collection_schedule\.name$/.test(
+        field,
+      ),
+    );
+  expect.soft(contacts.sort()).toEqual([...indexed, ...excluded].sort());
+  const triggers = db.all<{ tbl_name: string; sql: string }>(
+    sql`select tbl_name, sql from sqlite_temp_schema where type='trigger' and name glob 'customer_search_*'`,
+  );
+  for (const table of new Set(indexed.map((field) => field.split(".")[0]))) {
+    const statements = triggers.filter((row) => row.tbl_name === table).map((row) => row.sql);
+    for (const event of ["insert", "update", "delete"]) {
+      expect
+        .soft(statements, table)
+        .toContainEqual(expect.stringMatching(new RegExp("after " + event, "i")));
+    }
+  }
+}
+
 function matches(db: Database, text: string) {
   return db
     .all<{ source_id: string }>(
@@ -30,6 +85,7 @@ it("rebuilds the writer's private index from an archive and rolls back a new inv
   } = await provisionInvoiceCustomerVenue(db);
   const expected = [j1, j2, j3, p1].sort();
   await buildCustomerSearch(db);
+  checkSearchSources(db);
   expect(db.all(sql`select name from sqlite_temp_schema where name='customer_search'`)).toEqual([
     { name: "customer_search" },
   ]);
