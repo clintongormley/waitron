@@ -9859,7 +9859,7 @@ describe("till-app: giving back a bill payment", () => {
                 id: "r-2",
                 paymentId: card.id,
                 appliedAmount: "2.00",
-                method: switched ? "card" : "cash",
+                ...(!switched && { method: "cash" }),
               }),
             );
           }),
