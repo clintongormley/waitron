@@ -13,12 +13,15 @@ import type { PayInvoice } from "../widgets/pay-invoice-line.js";
 import type { EquipmentCode } from "./equipment-nfc.js";
 import {
   invoicePrinterOptions,
+  printerRow,
   printerRowOf,
   rowDelivery,
   rowPrinter,
 } from "./invoice-printer-options.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "./draft-sync.js";
 import { stickerName } from "./pay-equipment.js";
+import { refusalOf } from "./bill-payment.js";
+import type { PayRefusal } from "../widgets/pay-refusal.js";
 import type { PayInvoiceFacts } from "./pay-invoice-choice.js";
 import type { BillPaying, PayingOrder } from "./table-pay-quote.js";
 import type { WorkingOrderStore } from "./working-order.js";
@@ -26,11 +29,12 @@ import { definitelyRefused } from "./write-answer.js";
 
 /** The delivery options read for the bill Pay is open on; null options when the read failed. */
 interface PayInvoiceOptions {
+  dialogId: number | undefined;
   billId: string;
   options: InvoiceDeliveryOptions | null;
 }
 
-/** Pay's Invoice printer row, while Pay's line names the printer its full invoice prints on. */
+/** Pay's Invoice printer row, for a full invoice saved for printing. */
 export function sheetInvoicePrinter(
   invoice: PayInvoice | null,
   read: InvoiceDeliveryOptions | null,
@@ -166,10 +170,11 @@ export class PayInvoicePrinter implements ReactiveController {
   /** Reads the rows when the sheet opens over a printed full invoice, and after the box says the
    * chosen printer is no longer offered; only the latest read's answer is kept. */
   async read(billId: string): Promise<void> {
+    const dialogId = this.till.paying()?.id;
     const read = ++this.#reads;
     const answered = this.till.readOptions(billId).then((options) => {
       if (read !== this.#reads || this.till.paying()?.billId !== billId) return;
-      this.#read = { billId, options };
+      this.#read = { dialogId, billId, options };
       this.host.requestUpdate();
     });
     this.#reading = { billId, answered };
@@ -222,14 +227,34 @@ export class PayInvoicePrinter implements ReactiveController {
     }
   }
 
+  printDelivery(open: BillPaying, initial: InvoiceDeliveryOptions): InvoiceDeliveryChoice {
+    const options = (this.#read?.dialogId === open.id && this.#optionsOf(open.billId)) || initial;
+    const picked = this.till.equipment()?.roles.find((role) => role.role === "invoice")
+      ?.resolved?.id;
+    const printer =
+      options.printers.find((p) => p.id === picked) ??
+      options.printers.find((p) => p.own === "invoice") ??
+      options.printers.find((p) => p.own === "receipt");
+    return (printer && rowDelivery(options, printerRow(printer))) ?? { medium: "receipt" };
+  }
+
+  async saveDelivery(delivery: InvoiceDeliveryChoice, refuse: (error: PayRefusal) => void) {
+    if (this.#held) return false;
+    return this.#hold(() => this.#move(delivery, refuse));
+  }
+
   /** True once the bill's choice is saved; Pay is read again whatever the answer. */
-  async #move(value: string): Promise<boolean> {
+  async #move(
+    value: string | InvoiceDeliveryChoice,
+    refuse?: (error: PayRefusal) => void,
+  ): Promise<boolean> {
     const { till, store } = this;
     const open = till.paying();
     if (open === null || open.busy) return false;
     const { billId } = open;
     const table = open.surface === "table";
-    const delivery = rowDelivery(this.#optionsOf(billId), value);
+    const delivery =
+      typeof value === "string" ? rowDelivery(this.#optionsOf(billId), value) : value;
     const recipient = payFullRecipient(open, till.facts());
     const bill = till.facts().bills.find((row) => row.workingOrderId === billId);
     const revision = table ? bill?.revision : store.revision;
@@ -239,9 +264,11 @@ export class PayInvoicePrinter implements ReactiveController {
     const still = () => till.paying()?.id === open.id;
     const invoice = { invoiceType: "F1" as const, recipient, delivery };
     till.error(null);
-    const note = { role: "invoice" as const, id: value };
-    this.#note = note;
-    till.saving(() => note);
+    if (typeof value === "string") {
+      const note = { role: "invoice" as const, id: value };
+      this.#note = note;
+      till.saving(() => note);
+    }
     let moved = true;
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
     try {
@@ -256,7 +283,13 @@ export class PayInvoicePrinter implements ReactiveController {
       moved = false;
       const refusal = invoiceRefusalOf(error);
       const gone = refusal.code === "invoice_delivery.printer_invalid";
-      if (still())
+      if (still() && refuse)
+        refuse(
+          definitelyRefused(error)
+            ? refusalOf(error)
+            : { code: "network", text: t("bill_pay.invoice_unanswered") },
+        );
+      else if (still())
         till.error(
           !definitelyRefused(error)
             ? t("bill_pay.invoice_unanswered")

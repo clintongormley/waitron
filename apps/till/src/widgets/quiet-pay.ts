@@ -44,6 +44,9 @@ const quietPanelStyles = css`
   .receipt-unavailable {
     margin-block-start: var(--wt-space-4);
   }
+  .receipt-way.invoice-way {
+    margin-block-start: var(--wt-space-2);
+  }
   .receipt-way {
     display: grid;
     gap: var(--wt-space-2);
@@ -144,6 +147,12 @@ const quietPanelStyles = css`
     }
     .beside-receipt > :is(.receipt-way, .receipt-unavailable) {
       margin-block-start: 0;
+    }
+    .beside-receipt .invoice-way wt-segmented-control::part(choices) {
+      grid-auto-columns: auto;
+    }
+    .beside-receipt .invoice-way wt-segmented-control::part(button) {
+      padding-inline: var(--wt-space-1);
     }
     .beside-receipt + .quiet-pay-controls {
       grid-column: 2;

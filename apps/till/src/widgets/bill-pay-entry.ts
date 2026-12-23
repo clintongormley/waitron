@@ -461,13 +461,15 @@ export class BillPayEntry {
                     this.pay.delivery.blocked ||
                     (!replacement && !checkEntry && checked == null) ||
                     this.charge.heldForEquipment(this.charge.cardOnReader("card")),
-                  run: () => {
-                    if (!this.pay.delivery.valid()) return;
-                    if (replacement) return replace("card");
-                    if (checkEntry) return this.opts.feedback().refuse(this.pay.renderRoot);
-                    this.opts.setMethod("card");
-                    void this.charge.continue();
-                  },
+                  run: () =>
+                    this.pay.delivery.proceed(this.charge, (saved) => {
+                      if (replacement) return replace("card");
+                      if (checkEntry) return this.opts.feedback().refuse(this.pay.renderRoot);
+                      this.opts.setMethod("card");
+                      if (saved && checked?.charged != null)
+                        this.charge.chargeReplacement(checked.charged);
+                      else void this.charge.continue();
+                    }),
                 },
         cash: !this.pay.takesCash
           ? undefined
@@ -476,12 +478,13 @@ export class BillPayEntry {
               disabled:
                 this.pay.delivery.blocked || (!replacement && !checkCash && cashChecked == null),
               run: () =>
-                this.pay.delivery.valid() &&
-                (replacement
-                  ? replace("cash")
-                  : checkCash
-                    ? this.opts.feedback().refuse(this.pay.renderRoot)
-                    : this.opts.quietMethod("cash")),
+                this.pay.delivery.proceed(this.charge, () =>
+                  replacement
+                    ? replace("cash")
+                    : checkCash
+                      ? this.opts.feedback().refuse(this.pay.renderRoot)
+                      : this.opts.quietMethod("cash"),
+                ),
               ...barred,
             },
         manual: !manual
@@ -497,12 +500,13 @@ export class BillPayEntry {
                   this.opts.chosenWay() !== "whole" &&
                   receipt === null),
               run: () =>
-                this.pay.delivery.valid() &&
-                (replacement
-                  ? replace("manual")
-                  : checkEntry
-                    ? this.opts.feedback().refuse(this.pay.renderRoot)
-                    : this.opts.quietMethod("manual")),
+                this.pay.delivery.proceed(this.charge, () =>
+                  replacement
+                    ? replace("manual")
+                    : checkEntry
+                      ? this.opts.feedback().refuse(this.pay.renderRoot)
+                      : this.opts.quietMethod("manual"),
+                ),
               ...barred,
             },
       }),
@@ -704,13 +708,8 @@ export class BillPayEntry {
       this.pay,
       this.opts.chosenWay(),
       () => {
-        if (
-          this.pay.isConnected &&
-          this.opts.active() &&
-          !this.pay.busy &&
-          this.pay.delivery.valid()
-        )
-          this.opts.emit("bill-pay-deferred");
+        if (this.pay.isConnected && this.opts.active() && !this.pay.busy)
+          this.pay.delivery.proceed(this.charge, () => this.opts.emit("bill-pay-deferred"));
       },
       link,
     );

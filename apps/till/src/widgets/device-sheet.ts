@@ -51,11 +51,11 @@ export type DeviceSheetPick =
   | { role: EquipmentRole; id: string; takeOver: boolean; via: "list" }
   | { kind: EquipmentCode["kind"]; id: string; via: "scan" };
 
-/** Pay's Invoice printer row: the printer Pay's line names, and the full invoice screen's Printer
+/** Pay's Invoice printer row: the saved printer, and the full invoice screen's Printer
  * rows, none while they are unread. A pick raises `device-sheet-invoice-pick` with the row. */
 export interface SheetInvoicePrinter {
   name: string;
-  /** The row of the printer Pay's line names, found by its id; null when no row is that printer.
+  /** The row of the saved printer, found by its id; null when no row is that printer.
    * Without it the row is found by `name`. */
   row?: string | null;
   options: InvoicePrinterOption[];

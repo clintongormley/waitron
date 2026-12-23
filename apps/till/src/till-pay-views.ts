@@ -1,3 +1,4 @@
+import { payFullRecipient } from "./state/pay-invoice-printer.js";
 import { tablesTitle } from "./state/floor-today.js";
 import { readRefundBalance } from "./screens/till-bill-refund.js";
 import * as payInvoice from "./state/pay-invoice-choice.js";
@@ -54,13 +55,13 @@ export class TillPayViews {
     options?: Awaited<ReturnType<typeof readInvoiceDeliveryOptions>>;
   };
 
-  #receiptDelivery(open: BillPaying) {
+  #receiptDelivery(open: BillPaying, full: boolean) {
     const { mayPrintReceipt: mayPrint, deviceEquipment } = this.options.bill;
     if (
       !quietPayOf(open) ||
       open.printed ||
       open.paymentsOnly ||
-      !needsReceiptChoice(mayPrint, deviceEquipment)
+      (!full && !needsReceiptChoice(mayPrint, deviceEquipment))
     )
       return null;
     const { id, billId } = open;
@@ -76,11 +77,32 @@ export class TillPayViews {
       });
     }
     const options = this.#offer.options;
+    const customer = full ? payFullRecipient(open, this.options.payInvoiceFacts()) : null;
     return options
       ? {
+          customer: customer && JSON.stringify([customer.taxId, customer.legalName]),
           mayPrint,
           emailAvailable: options.emailAvailable,
           invoicePrinter: options.printers.length > 0,
+          saveInvoice: async (email: string | undefined) => {
+            const now = this.options.bill.billPayingNow(id);
+            if (!now || now.busy) return false;
+            const delivery =
+              email !== undefined
+                ? { medium: "email" as const, recipient: email }
+                : this.options.payPrinter().printDelivery(now, options);
+            const saving = this.options.payPrinter().saveDelivery(delivery, (refusal) => {
+              const current = this.options.bill.billPayingNow(id);
+              if (current) this.options.billPaying = { ...current, refusal };
+            });
+            this.options.billPaying = { ...now, busy: true, refusal: null };
+            try {
+              return (await saving) && this.options.bill.billPayingNow(id) !== null;
+            } finally {
+              const current = this.options.bill.billPayingNow(id);
+              if (current) this.options.billPaying = { ...current, busy: false };
+            }
+          },
         }
       : null;
   }
@@ -236,12 +258,12 @@ export class TillPayViews {
         .tipRates=${this.options.tipRates()}
         .deferredOffered=${this.options.deferredClose().offerFor(open)}
         .ownReceiptOffered=${open.printed !== true}
-        .receiptDelivery=${this.#receiptDelivery(open)}
+        .receiptDelivery=${this.#receiptDelivery(open, takesOrders && choice.invoice !== null)}
         .invoiceChoiceOffered=${takesOrders && choice.offered}
         .invoiceReadOnly=${!takesOrders}
         .invoice=${choice.invoice}
         .savedInvoice=${choice.saved}
-        @pay-choose-invoice=${() => this.#onPayChooseInvoice(open)}
+        @pay-choose-invoice=${(event: Event) => this.#onPayChooseInvoice(open, (event.currentTarget as TillBillPayDialog).delivery.whole())}
         .receiptLanguage=${this.options.receiptLanguage().payLanguage(open)}
         @pay-choose-receipt-language=${() => this.options.receiptLanguage().chooseFromPay(open)}
         @pay-receipt-instead=${() => void this.options.invoiceRecipient().receiptInstead(open)}
@@ -357,14 +379,22 @@ export class TillPayViews {
     this.options.requestLeave(reopen, "navigation", way.agreed === null ? [] : [dialog]);
   }
 
-  #onPayChooseInvoice(open: BillPaying): void {
+  #onPayChooseInvoice(open: BillPaying, whole: boolean): void {
     const { offered, receiptSaleId: receipt } = this.options.payInvoiceChoice(open);
     if (receipt !== undefined)
       return this.options.requestLeave(() =>
         this.options.opening().openReceiptFromPay(open, receipt, false),
       );
     if (!offered) return;
-    this.options.invoiceRecipient().chooseFromPay(open);
+    this.options
+      .invoiceRecipient()
+      .chooseFromPay(
+        open,
+        whole &&
+          (this.#offer?.id !== open.id ||
+            this.#offer.billId !== open.billId ||
+            this.#offer.options?.emailAvailable === true),
+      );
   }
   renderPresentedPaying(): TemplateResult | typeof nothing {
     const open = this.options.wholePay().presentedNow();

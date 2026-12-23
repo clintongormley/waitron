@@ -357,10 +357,14 @@ describe("till-app: a part payer's own full invoice", () => {
         .fn()
         .mockResolvedValue(balanceOf({ total: "5000.00", outstanding: "5000.00" })),
       previewBillPayment: vi.fn(async () => cash(quoted, "0.00")),
-      getInvoiceDeliveryOptions: vi.fn(() => new Promise((resolve) => (answerOptions = resolve))),
+      getInvoiceDeliveryOptions: vi
+        .fn()
+        .mockResolvedValueOnce({ printers: [], emailAvailable: true })
+        .mockImplementation(() => new Promise((resolve) => (answerOptions = resolve))),
     });
+    expect(api.getInvoiceDeliveryOptions).toHaveBeenCalledOnce();
     await pressOnLine(el, "[data-change-invoice]");
-    await vi.waitFor(() => expect(api.getInvoiceDeliveryOptions).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(api.getInvoiceDeliveryOptions).toHaveBeenCalledTimes(2));
     await backToAmount(el);
     quoted = "3500.00";
     await type(el, "amount", "3500");

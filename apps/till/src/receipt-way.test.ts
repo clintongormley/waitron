@@ -617,3 +617,78 @@ it("keeps the sideways links on one line and the bar still when Email opens", as
     expect.soft(range.getClientRects().length).toBe(1);
   }
 });
+
+it("saves the invoice before Defer and keeps the invoice bar off An amount", async () => {
+  const saveInvoice = vi.fn().mockResolvedValue(true);
+  const root = await pay({
+    deferredOffered: { state: "offered" },
+    receiptDelivery: { mayPrint: true, emailAvailable: true, saveInvoice },
+    invoice: { name: "Acme", receiptAllowed: true, delivery: { by: "print", printer: "Office" } },
+  });
+  const payDialog = root.host as TillBillPayDialog;
+  const defer = vi.fn();
+  payDialog.addEventListener("bill-pay-deferred", defer);
+  await userEvent.click(segmentedButton(root, ways, "email")!);
+  await userEvent.fill(address(root)!.shadowRoot!.querySelector("input")!, "guest@example.org");
+  pastEarlyPress();
+  await userEvent.click(root.querySelector<HTMLElement>("[data-pay-deferred]")!);
+  await vi.waitFor(() => expect(defer).toHaveBeenCalledOnce());
+  expect(saveInvoice).toHaveBeenCalledWith("guest@example.org");
+  expect(saveInvoice).toHaveBeenCalledBefore(defer);
+  payDialog.way = "contribution";
+  await payDialog.updateComplete;
+  expect(root.querySelector(".invoice-way")).toBeNull();
+});
+
+it("does not describe an assigned printer as missing when this till may not print", async () => {
+  const root = await pay({
+    equipment: { roles: [roleOf("receipt", BAR_PRINTER, [BAR_PRINTER])] },
+    receiptDelivery: { mayPrint: false, emailAvailable: true, invoicePrinter: false },
+    invoice: { name: "Acme", receiptAllowed: true, delivery: { by: "print", printer: null } },
+  });
+  expect(root.querySelector(".invoice-way")).not.toBeNull();
+  expect(root.querySelector(".receipt-unavailable")).toBeNull();
+});
+
+it("allows Cash without saving an empty invoice address on an email-only device", async () => {
+  const saveInvoice = vi.fn();
+  const root = await pay({
+    receiptDelivery: { mayPrint: false, emailAvailable: true, invoicePrinter: false, saveInvoice },
+    invoice: { name: "Acme", receiptAllowed: true, delivery: { by: "print", printer: null } },
+  });
+  expect(root.querySelector(ways)).toBeNull();
+  expect(address(root)?.hasAttribute("required")).toBe(false);
+  await userEvent.click(root.querySelector<HTMLElement>("[data-quiet-pay-cash]")!);
+  await expect.poll(() => root.querySelector("[data-cash-pay]")).toBeTruthy();
+  expect(saveInvoice).not.toHaveBeenCalled();
+});
+
+it.each([true, false])(
+  "shows the entire sideways invoice address above the foot (saved %s)",
+  async (saved) => {
+    setLocale("ca-ES");
+    await page.viewport(saved ? 844 : 667, 390);
+    const root = await pay({
+      takesManualCard: true,
+      deferredOffered: { state: "offered" },
+      invoice: {
+        name: "Acme",
+        receiptAllowed: true,
+        delivery: saved
+          ? { by: "email", address: "ana@example.org" }
+          : { by: "print", printer: "Office" },
+      },
+    });
+    if (!saved) await userEvent.click(segmentedButton(root, ways, "email")!);
+    for (const way of ["print", "email"]) {
+      const label = document.createRange();
+      label.selectNodeContents(segmentedButton(root, ways, way)!);
+      expect.soft(label.getClientRects().length).toBe(1);
+    }
+    await expect
+      .poll(() => address(root)!.getBoundingClientRect().bottom)
+      .toBeLessThanOrEqual(
+        root.querySelector(".quiet-pay-footer")!.getBoundingClientRect().top + 1,
+      );
+  },
+);

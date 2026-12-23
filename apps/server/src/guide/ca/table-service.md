@@ -281,12 +281,11 @@ completa** a **Cobra**. Si la comanda supera el límit de la factura simplificad
 triïs **Cobra** o **Envia**, o quan intentis sortir de la comanda. Tria-hi **Factura completa**,
 introdueix les dades del client i torna-ho a provar. Quan cobres tota la comanda, s’emet la factura.
 
-A **Envia la factura**, tria **Imprimeix-la** o **Envia-la per correu**. Si el correu no està disponible, només hi veuràs
-**Impressora**. **Impressora** mostra primer les impressores A4 del dispositiu, i després les de tiquets, pel
-nom. Per a una factura completa nova, veuràs seleccionada la impressora de factures del dispositiu, si en té, o la
-de tiquets. Tria’n una altra per imprimir la factura en un altre lloc. **Envia-la per correu** et demana l’adreça electrònica del
-client. Si cobres en una altra caixa o en un altre mòbil, la factura surt per on aquell dispositiu
-imprimeix factures, tal com indica la seva pantalla **Cobra**. Tria-hi **Canvia** per seleccionar una altra impressora.
+Per cobrar tot el compte, desa primer les dades del client. A **Cobra**, si pots enviar la factura
+per correu, tria **Imprimeix la factura** o **Envia la factura**. Comprova l’adreça abans de cobrar.
+Si el compte ja està desat per imprimir, obre **Lector i impressora** i tria **Impressora de factures**.
+
+Si apareix **Envia la factura** al costat de les dades del client, tria allà com enviar-la.
 
 Si tries una impressora A4 o el correu, l’original s’envia automàticament quan s’emet la factura. Si tries una impressora
 de tiquets, la factura s’imprimeix quan tries **Imprimeix el compte** o, si no ho has fet, quan

@@ -92,6 +92,7 @@ export class TillInvoiceRecipient {
   #counterInvoiceOpener?: { menu: HTMLElement; session: number };
   /** The Pay window whose invoice choice opened the screen. */
   #payInvoiceFrom?: number;
+  #deliveryOnPay = false;
   /** Null after a failed or timed-out read. */
   #deliveryOptions: InvoiceDeliveryOptions | null = null;
   #savedDelivery?: InvoiceDeliveryChoice;
@@ -154,7 +155,8 @@ export class TillInvoiceRecipient {
     this.#setReading(false);
   }
 
-  chooseFromPay(open: BillPaying): void {
+  chooseFromPay(open: BillPaying, whole = false): void {
+    this.#deliveryOnPay = whole;
     const bill = this.options.partyBills().find((row) => row.workingOrderId === open.billId);
     this.#payInvoiceFrom = open.id;
     if (open.surface === "counter") this.chooseCounter();
@@ -445,6 +447,7 @@ export class TillInvoiceRecipient {
     const { code, message, field } = invoiceRefusalOf(error);
     this.#setRefusal(message, field);
     if (code !== "invoice_delivery.printer_invalid") return;
+    this.#deliveryOnPay = false;
     const options = await readInvoiceDeliveryOptions(this.options.api(), orderId);
     if (options !== null && current()) this.#setDeliveryOptions(options);
   }
@@ -466,6 +469,7 @@ export class TillInvoiceRecipient {
       billName: bill?.name ?? this.options.counterBillName() ?? this.options.store.label ?? "",
       panelInset: pay ? this.options.payPanelInset(this.options.billPaying()) : orderInset,
       overPay: pay,
+      deliveryOnPay: pay && this.#deliveryOnPay && this.#deliveryOptions?.emailAvailable === true,
       deliveryOptions: this.#deliveryOptions,
       savedDelivery: this.#savedDelivery,
       staged:

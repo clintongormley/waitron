@@ -71,6 +71,7 @@ export class TillInvoiceDetailsScreen extends LitElement {
   @property({ attribute: false }) billName = "";
   /** How far from the left the screen starts: the order's column on the wide till. */
   @property({ attribute: false }) panelInset = 0;
+  @property({ attribute: false }) deliveryOnPay = false;
   @property({ attribute: false }) overPay = false;
 
   @property({ attribute: false }) refusal = "";
@@ -277,7 +278,19 @@ export class TillInvoiceDetailsScreen extends LitElement {
     const details = fields.check();
     this.requestUpdate();
     if (details === undefined) return;
-    const delivery = this.#delivery(details.send);
+    const opening = this.#openingSend();
+    const previous = this.savedRecipient;
+    const different =
+      previous &&
+      (previous.taxId !== details.recipient.taxId ||
+        previous.legalName !== details.recipient.legalName);
+    const delivery = this.#delivery(
+      !this.deliveryOnPay
+        ? details.send
+        : different && opening?.by === "email"
+          ? this.#send(this.#startingMedium())
+          : opening,
+    );
     this.confirmedAddress = details.typedAddress;
     this.dispatchEvent(
       new CustomEvent<InvoiceRecipientDetail>("invoice-recipient-confirm", {
@@ -336,7 +349,7 @@ export class TillInvoiceDetailsScreen extends LitElement {
   }
 
   #fieldsTemplate() {
-    const sendOffered = this.#sendOffered();
+    const sendOffered = !this.deliveryOnPay && this.#sendOffered();
     this.#choiceShown ||= sendOffered;
     return html`<wt-invoice-recipient-fields
       .labels=${invoiceRecipientLabels(t, t)}
