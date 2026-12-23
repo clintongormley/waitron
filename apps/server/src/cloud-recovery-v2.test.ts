@@ -17,7 +17,11 @@ import {
   reportSavedCloudRestore,
   type CloudRecoveryOptions,
 } from "./cloud-recovery.js";
-import { backupVerificationTargetDigests } from "./backup-verification-protocol.js";
+import {
+  backupVerificationTargetDigests,
+  type BackupTargetModule,
+  type BackupVerificationTarget,
+} from "./backup-verification-protocol.js";
 import * as verificationRuntime from "./backup-verification-target.js";
 import * as v2 from "./cloud-recovery-v2.js";
 
@@ -48,8 +52,7 @@ const point = {
   deleting: false,
   deletedAt: null,
 };
-function verification(selected = point) {
-  const t = target();
+function verification(selected = point, t = target()) {
   return {
     protocol: "backup-data-restore/v1",
     target: t,
@@ -59,6 +62,12 @@ function verification(selected = point) {
     archiveBytes: 7,
     pointId: selected.id,
   };
+}
+/** The description of a checker whose database is newer than this box's. */
+function newerTarget() {
+  const t = target();
+  t.modules = [{ ...t.modules[0]!, schema: 3 }];
+  return Object.assign(t, backupVerificationTargetDigests(t));
 }
 const olderId = "715955bb-2dbd-4481-9746-f6d3e95a8651";
 const older = {
@@ -589,7 +598,7 @@ describe("target-bound snapshot recovery v2", () => {
         if (fault === "size") descriptor.archiveBytes = 8;
         if (fault === "policy") descriptor.policyDigest = "2".repeat(64);
         if (fault === "request") descriptor.requestDigest = "bad";
-        if (fault === "target") descriptor.target = target("d".repeat(40));
+        if (fault === "target") Object.assign(descriptor, verification(point, newerTarget()));
         if (fault === "forged-target")
           descriptor.target = {
             ...target(),
@@ -765,22 +774,111 @@ describe("target-bound snapshot recovery v2", () => {
     );
     await expect(v2.readSavedSnapshotRecoveryTarget(f.stateDir)).rejects.toThrow(unavailable);
   });
-  it("compares recomputed complete targets and rejects malformed public comparator inputs", () => {
+  it("accepts this box's own description and refuses a malformed one", () => {
     expect(() =>
       v2.assertSnapshotRecoveryTarget(verification() as v2.SnapshotRecoveryVerification, target()),
     ).not.toThrow();
-    expect(() =>
-      v2.assertSnapshotRecoveryTarget(
-        verification() as v2.SnapshotRecoveryVerification,
-        target("d".repeat(40)),
-      ),
-    ).toThrow(unavailable);
     expect(() =>
       v2.assertSnapshotRecoveryTarget(
         { ...verification(), target: null } as unknown as v2.SnapshotRecoveryVerification,
         target(),
       ),
     ).toThrow(unavailable);
+  });
+  describe("a copy checked by a build whose description is not this box's own", () => {
+    const module = (name: string, over: Partial<BackupTargetModule> = {}): BackupTargetModule => ({
+      ...target().modules[0]!,
+      name,
+      migrationTable: `__${name}`,
+      ...over,
+    });
+    const describedBy = (
+      modules: readonly BackupTargetModule[],
+      runtime = { release: "older", revision: "d".repeat(40), fingerprint: "e".repeat(64) },
+    ): BackupVerificationTarget => ({
+      version: 1,
+      runtime,
+      modules,
+      ...backupVerificationTargetDigests({ runtime, modules }),
+    });
+    const box = describedBy([module("core"), module("payments")], target().runtime);
+    const checkedBy = (
+      core: Partial<BackupTargetModule>,
+      payments: Partial<BackupTargetModule> = {},
+    ) => describedBy([module("core", core), module("payments", payments)]);
+    const accepts = (checker: BackupVerificationTarget) => {
+      try {
+        v2.assertSnapshotRecoveryTarget(
+          verification(point, checker) as v2.SnapshotRecoveryVerification,
+          box,
+        );
+        return true;
+      } catch (error) {
+        expect(error).toMatchObject({ message: unavailable });
+        return false;
+      }
+    };
+
+    it("accepts the same database from another release", () => {
+      expect(accepts(checkedBy({}))).toBe(true);
+    });
+    it("accepts a lower number in one module, whose data checks then differ", () => {
+      expect(accepts(checkedBy({ schema: 1, policyDigest: "c".repeat(64) }))).toBe(true);
+    });
+    it("accepts a module only this box has", () => {
+      expect(accepts(describedBy([module("core")]))).toBe(true);
+    });
+    it("refuses a module this box lacks", () => {
+      expect(accepts(describedBy([module("core"), module("payments"), module("workforce")]))).toBe(
+        false,
+      );
+    });
+    it("refuses a higher number in one module beside a lower one in another", () => {
+      expect(accepts(checkedBy({ schema: 1 }, { schema: 3 }))).toBe(false);
+    });
+    it("refuses other migration contents under the same number beside a lower number in another module", () => {
+      expect(accepts(checkedBy({ schema: 1 }, { migrationDigest: "c".repeat(64) }))).toBe(false);
+    });
+    it("refuses other data checks under the same number", () => {
+      expect(accepts(checkedBy({ policyDigest: "c".repeat(64) }))).toBe(false);
+    });
+    it.each<Partial<BackupTargetModule>>([
+      { packageVersion: "1.2.4" },
+      { requires: { payments: "*" } },
+      { migrationTable: "__renamed" },
+      { semanticsVersion: 2 },
+    ])("refuses %j even under a lower number", (other) => {
+      expect(accepts(checkedBy(other))).toBe(false);
+      expect(accepts(checkedBy({ schema: 1, ...other }))).toBe(false);
+    });
+
+    it("saves the checker's description beside this box's own, signs with this box's own and hands on the checker's", async () => {
+      const f = await fixture();
+      const checker = describedBy([
+        { ...target().modules[0]!, schema: 1, migrationDigest: "c".repeat(64) },
+      ]);
+      const descriptor = verification(point, checker);
+      f.rewrite = (_action, result) =>
+        result.verification ? { ...result, verification: descriptor } : result;
+      const client = createCloudRecoveryClient(f.options);
+      await client.start();
+      await client.select(point.id, point.venueId);
+      const stage = vi.fn(async () => {});
+      await client.restore(stage, point.id);
+      expect(stage).toHaveBeenCalledWith(
+        expect.objectContaining({ snapshotVerification: descriptor }),
+      );
+      const { requestId } = await client.binding();
+      await client.markRestored({ requestId, pointId: point.id });
+      await client.reportRestored();
+      expect(await f.saved()).toMatchObject({
+        target: target(),
+        snapshotVerification: descriptor,
+        phase: "reported",
+      });
+      expect(f.calls.at(-1)!.action).toBe("restored");
+      expect(f.calls.every(({ payload }) => payload.at(-2) === target().digest)).toBe(true);
+    });
   });
   it("admits the bounded complete composition beyond the old v1 state and response limits", async () => {
     const f = await fixture();
@@ -964,8 +1062,7 @@ describe("target-bound snapshot recovery v2", () => {
     if (fault === "point-without-verification") s.pointId = point.id;
     if (fault === "verification-without-point") s.snapshotVerification = verification();
     if (fault === "wrong-verification-target") {
-      const t = target("d".repeat(40));
-      s.snapshotVerification = { ...verification(), target: t, policyDigest: t.policyDigest };
+      s.snapshotVerification = verification(point, newerTarget());
       s.pointId = point.id;
     }
     if (fault === "wrong-verification-point") {

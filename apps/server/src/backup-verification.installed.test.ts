@@ -1,5 +1,5 @@
 import * as fs from "node:fs/promises";
-import { copyFile, readFile, readdir, writeFile } from "node:fs/promises";
+import { readFile, readdir, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -20,7 +20,6 @@ import {
   useBackupVerificationFixture,
   type BackupVerificationFixture,
 } from "./testing/backup-verification-fixture.js";
-import { runCloudArchive } from "./testing/cloud-archive.js";
 
 async function consume(query: BackupQuery, statement: string) {
   const rows = [];
@@ -47,15 +46,12 @@ const cloudKey = "synthetic-cloud-grant-key";
 
 async function captureWithSealedState(f: BackupVerificationFixture, grantKey: string) {
   await writeFile(join(f.stateDir, "backup.env"), `WAITRON_BACKUP_RECOVERY_KEY=${boxKey}\n`);
-  const capture = {
+  const refresher = createSealedStateRefresher({
     db: f.db,
     node: f.node,
     modules: ALL_MODULES,
-    environment: "production" as const,
+    environment: "production",
     stateDir: f.stateDir,
-  };
-  const refresher = createSealedStateRefresher({
-    ...capture,
     nodeId: f.request.sourceNodeId,
     resolvers: {},
     readSealingKey: async () => sealingPublicKey(HELD_MASTER_KEY),
@@ -64,26 +60,7 @@ async function captureWithSealedState(f: BackupVerificationFixture, grantKey: st
     status: { failedSince: null, errorCode: null },
   });
   expect(await refresher.refresh()).toBe("sealed");
-  await runCloudArchive(
-    { ...capture, sourceNodeId: f.request.sourceNodeId },
-    grantKey,
-    f.deps.now(),
-    f.deps.signal,
-    async (grant, file, metadata) => {
-      await copyFile(file, f.deps.artifactPath);
-      f.request.captureId = grant.id;
-      f.request.pointId = grant.id;
-      f.request.venueId = grant.venueId;
-      f.request.sourceInstallationId = grant.installationId;
-      f.request.sourceNodeId = metadata.sourceNodeId;
-      f.request.capturedAt = metadata.capturedAt;
-      f.request.archive.sha256 = metadata.digest;
-      f.request.archive.bytes = metadata.size;
-      f.request.archive.modules = metadata.modules;
-      f.request.backupKey.version = grant.keyVersion;
-      f.deps.recoveryKey = { ...f.request.backupKey, secret: grant.recoveryKey };
-    },
-  );
+  await f.captureToCloud(grantKey);
 }
 
 it.each([

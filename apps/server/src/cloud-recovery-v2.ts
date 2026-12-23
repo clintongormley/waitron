@@ -3,6 +3,8 @@ import { CLOUD_RECOVERY_FILE } from "@waitron/store";
 import { createPrivateKey, createPublicKey } from "node:crypto";
 import { lstat, readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
+import { currentBackupVerificationTarget } from "./backup-verification-target.js";
 import type { DeploymentEnvironment } from "./config.js";
 import {
   validateBackupVerificationTarget,
@@ -109,12 +111,46 @@ export function readSnapshotRecoveryVerification(value: unknown): SnapshotRecove
     pointId: value.pointId,
   });
 }
+/**
+ * Whether `box` can take a copy `checker` checked. The build names in `runtime` are not compared.
+ * A module's checks (`policyDigest`) name its tables, so they may change with its number.
+ */
+function takesCopyCheckedBy(
+  box: BackupVerificationTarget,
+  checker: BackupVerificationTarget,
+): boolean {
+  return checker.modules.every((checked) => {
+    const own = box.modules.find((module) => module.name === checked.name);
+    return (
+      own !== undefined &&
+      own.packageVersion === checked.packageVersion &&
+      own.migrationTable === checked.migrationTable &&
+      own.semanticsVersion === checked.semanticsVersion &&
+      isDeepStrictEqual(own.requires, checked.requires) &&
+      (own.schema > checked.schema ||
+        (own.schema === checked.schema &&
+          own.migrationDigest === checked.migrationDigest &&
+          own.policyDigest === checked.policyDigest))
+    );
+  });
+}
 export function assertSnapshotRecoveryTarget(
   verification: SnapshotRecoveryVerification,
   current: BackupVerificationTarget,
 ): void {
   const admitted = readSnapshotRecoveryVerification(verification);
-  if (admitted.target.digest !== snapshotRecoveryTarget(current).digest) cloudRecoveryUnavailable();
+  if (!takesCopyCheckedBy(snapshotRecoveryTarget(current), admitted.target))
+    cloudRecoveryUnavailable();
+}
+/** Only the build that made the request may stage or place the copy, whoever checked it. */
+function assertRequestedByThisBuild(requested: BackupVerificationTarget): void {
+  let digest: string;
+  try {
+    digest = currentBackupVerificationTarget().digest;
+  } catch {
+    return cloudRecoveryUnavailable();
+  }
+  if (requested.digest !== digest) cloudRecoveryUnavailable();
 }
 export function sameSnapshotRecoveryVerification(
   a: SnapshotRecoveryVerification,
@@ -180,6 +216,7 @@ export async function readSnapshotRecoveryBinding(
     !sameSnapshotRecoveryVerification(state.snapshotVerification, verification)
   )
     cloudRecoveryUnavailable();
+  assertRequestedByThisBuild(state.target);
   return { verification, publicKey: state.publicKey };
 }
 export function assertSnapshotRecoveryArchive(
@@ -260,7 +297,8 @@ export async function readCloudRecoveryState(
       (value.pointId !== undefined && verification === undefined) ||
       (value.phase !== undefined && value.pointId === undefined) ||
       (verification !== undefined &&
-        (verification.pointId !== value.pointId || verification.target.digest !== target.digest))
+        (verification.pointId !== value.pointId ||
+          !takesCopyCheckedBy(target, verification.target)))
     )
       cloudRecoveryUnavailable();
     return {

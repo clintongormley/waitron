@@ -95,10 +95,8 @@ import { removeReplacedResetMarker } from "./replaced-reset.js";
 import { type StagedSecrets, stageSecrets, moduleRecordEntries } from "./restore-secrets.js";
 import "./errors.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
-import { currentBackupVerificationTarget } from "./backup-verification-target.js";
 import {
   assertSnapshotRecoveryArchive,
-  assertSnapshotRecoveryTarget,
   cloudRecoveryUnavailable,
   readSnapshotRecoveryBinding,
   SnapshotPlacementRefused,
@@ -658,7 +656,6 @@ async function restoreOwned(
           deps.artifact?.byteLength ??
           (deps.artifactPath === undefined ? undefined : (await lstat(deps.artifactPath)).size);
         assertSnapshotRecoveryArchive(snapshot.verification, validated.sourceId, bytes);
-        assertSnapshotRecoveryTarget(snapshot.verification, currentBackupVerificationTarget());
       }
     } catch {
       throw new SnapshotPlacementRefused();
