@@ -2194,9 +2194,13 @@ it("says the venue belongs to another business, and Connect again asks before it
     const [left, right] = [cancel!, confirm!].map((b) => b.getBoundingClientRect().left);
     expect(left).toBeLessThan(right!);
     await expectNoA11yViolations(el);
+    const closed = new Promise((resolve) =>
+      modal.addEventListener("wt-close", resolve, { once: true }),
+    );
     await close();
-    await expect.poll(() => root.activeElement).toBe(again());
+    await closed;
     expect(modal.open).toBe(false);
+    await expect.poll(() => root.activeElement).toBe(again());
   }
   expect(sent).toEqual([]);
   click(el, "connect-again");

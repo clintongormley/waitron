@@ -1,18 +1,15 @@
 import { afterEach, expect, it, onTestFinished } from "vitest";
 import { page } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
-import { currentLocale, setLocale } from "../i18n/t.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { DashboardApi } from "../api/client.js";
 import "./cloud-services-screen.js";
 import type { CloudServicesScreen } from "./cloud-services-screen.js";
 afterEach(cleanupWidgets);
 
-it.each([
-  ["en", "Printed QR codes will not open the menu."],
-  ["es-ES", "Los códigos QR impresos no abrirán la carta."],
-])(
+it.each(["en", "es-ES"])(
   "shows the whole question before stopping Cloud access on a phone, and moves focus with it (%s)",
-  async (locale, codes) => {
+  async (locale) => {
     const previous = [window.innerWidth, window.innerHeight] as const;
     const previousLocale = currentLocale();
     onTestFinished(async () => {
@@ -49,6 +46,8 @@ it.each([
     find("#stop-access").click();
     await expect.poll(() => root.activeElement?.id).toBe("cancel-stop");
     const question = find("#connection-actions [role=group] p");
+    const codes = /[^.]*QR[^.]*\./.exec(t("cloud.stop_help_live"))![0].trim();
+    if (locale === "en") expect(codes).toBe("Printed QR codes will not open the menu.");
     const text = document.createTreeWalker(question, NodeFilter.SHOW_TEXT);
     let start = -1;
     while (start < 0 && text.nextNode()) start = text.currentNode.textContent!.indexOf(codes);
