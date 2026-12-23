@@ -568,6 +568,45 @@ describe("till-app: a part payer's own full invoice", () => {
     await vi.waitFor(() => expect(paidScreen(el)).not.toBeNull());
   }
 
+  it.each(["pending", "received"])(
+    "emails once after a lost separate receipt reply when the balance first shows %s",
+    async (state) => {
+      const email = vi.fn().mockResolvedValue({ medium: "email", status: "sent" });
+      const el = await cardSeparateChosen({}, readerWithEmail(email));
+      await emailAna(el);
+      await userEvent.click(await readyBillCharge(el));
+      await expect
+        .poll(() => inDialog(el, "wt-form-actions")?.error ?? "", { timeout: 10_000 })
+        .toBe(t("bill_pay.unconfirmed"));
+      expect(email).not.toHaveBeenCalled();
+      const paid = { ...cardOwn, submissionId: sent()[0]!.submissionId, saleId: "sale-ana" };
+      if (state === "pending") {
+        const pending = {
+          ...cardOwn,
+          submissionId: paid.submissionId,
+          state: "pending" as const,
+          receivedAt: null,
+        };
+        delete pending.hasTicket;
+        vi.mocked(api.getBillBalance).mockResolvedValueOnce(
+          balanceOf({ reserved: "30.00", outstanding: "90.00", payments: [pending] }),
+        );
+        await dialog(el)!.keep!.reread();
+        await expect.poll(() => dialog(el)?.taken?.pending).toBe("30.00");
+        expect(email).not.toHaveBeenCalled();
+      }
+      vi.mocked(api.getBillBalance).mockResolvedValue(
+        balanceOf({ received: "30.00", outstanding: "90.00", payments: [paid] }),
+      );
+      await dialog(el)!.keep!.reread();
+      await dialog(el)!.keep!.reread();
+      await expect.poll(() => dialog(el)?.taken?.paymentId).toBe(paid.id);
+      expect(sent()).toHaveLength(1);
+      expect(email.mock.calls).toEqual([["sale-ana", "ana@example.org", expect.any(String)]]);
+      await expect.poll(() => paidScreen(el)?.receiptLine).toBe("Receipt sent by email.");
+    },
+  );
+
   it("emails the separate receipt once when a second press confirms a lost reader answer", async () => {
     const email = vi.fn().mockResolvedValue({ medium: "email", status: "sent" });
     const el = await cardSeparateChosen({}, readerWithEmail(email));

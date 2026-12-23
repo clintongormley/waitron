@@ -47,6 +47,7 @@ import {
   readPendingTicket,
   receivedContribution,
   receivedPart,
+  recoveredPayment,
   settledTaken,
 } from "./items-paid.js";
 import type { TableTip } from "./agreed-tip.js";
@@ -541,18 +542,17 @@ export class BillPaymentResults {
     this.app.unansweredPayments.delete(billId);
     const open = this.app.billPaying;
     if (open === null || open.billId !== billId) return true;
-    const pending = { change: null, paymentId: payment.id, pending: payment.applied };
-    if (payment.state === "pending") this.#startPendingReread(open.id, payment.id, pending);
-    const outcome: Pick<BillPaying, "taken" | "refusal"> =
-      payment.state === "received"
-        ? { taken: { change: payment.change, paymentId: payment.id }, refusal: null }
-        : payment.state === "pending"
-          ? { taken: pending, refusal: null }
-          : {
-              taken: null,
-              refusal: { code: payment.state === "declined" ? "declined" : "payment_failed" },
-            };
-    this.app.billPaying = { ...open, asked: null, preview: null, ...outcome };
+    const taken = recoveredPayment(payment, entry);
+    if (taken?.pending !== undefined) this.#startPendingReread(open.id, payment.id, taken);
+    this.app.billPaying = {
+      ...open,
+      asked: null,
+      preview: null,
+      taken,
+      refusal: taken
+        ? null
+        : { code: payment.state === "declined" ? "declined" : "payment_failed" },
+    };
     return true;
   }
 

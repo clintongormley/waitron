@@ -2,6 +2,7 @@ import { compareDecimal, decimal } from "@waitron/shared";
 import type { TillApi } from "../api/client.js";
 import type { BillBalance, BillPaymentView } from "../api/payments-api.js";
 import type { PayLine, PayRequest, PayTaken } from "../widgets/bill-pay-dialog.js";
+import type { PendingBillPayment } from "./till-app-types.js";
 import { moneyPlus } from "./bill-payment.js";
 import { portionGroups } from "./portion-groups.js";
 
@@ -101,6 +102,21 @@ export function takenPayment(balance: BillBalance | null, taken: PayTaken | null
 export function receivedContribution(balance: BillBalance | null, taken: PayTaken | null) {
   const payment = takenPayment(balance, taken);
   return payment?.kind === "contribution" && payment.state === "received" ? payment : undefined;
+}
+
+export function recoveredPayment(
+  payment: BillPaymentView,
+  entry: PendingBillPayment,
+): PayTaken | null {
+  const paymentId = payment.id;
+  if (payment.state === "pending") {
+    const taken: PayTaken = { change: null, paymentId, pending: payment.applied };
+    if (entry.request.entry === "reader") taken.onReceipt = entry.onReceipt;
+    return taken;
+  }
+  if (payment.state !== "received") return null;
+  if (payment.hasTicket) entry.onReceipt?.(payment);
+  return { change: payment.change, paymentId };
 }
 
 export function receivedPart(payment: BillPaymentView, taken: PayTaken): PayTaken {
