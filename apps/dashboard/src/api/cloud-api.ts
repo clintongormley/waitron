@@ -61,6 +61,7 @@ export interface CloudConnectionStatus {
   configured: boolean;
   isPrimary: boolean;
   state: "not_connected" | "awaiting_cloud" | "awaiting_local" | "complete";
+  refusal?: "venue_in_other_business";
   code: string;
   openCloudUrl?: string;
   requestId?: string;

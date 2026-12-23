@@ -2040,3 +2040,64 @@ it("focuses the failed status retry when the screen reopens with a previous answ
   await expect.poll(() => retryRead(el)).not.toBeNull();
   await expect.poll(() => el.shadowRoot!.activeElement).toBe(retryRead(el));
 });
+
+const refused = {
+  ...awaitingCloud,
+  environment: "production",
+  openCloudUrl: "https://cloud.example.test/connect",
+  refusal: "venue_in_other_business",
+};
+const refusedLine = (el: CloudServicesScreen) =>
+  el.shadowRoot!.querySelector<HTMLElement>("[data-test=cloud-refusal] [role=alert]");
+
+it("says the venue belongs to another business and offers Connect again under what it does, in five languages", async () => {
+  setLocale("en");
+  const sent: unknown[] = [];
+  const api = new DashboardApi("", async (url, init) => {
+    if (isStatus(url)) return Response.json(awaitingCloud);
+    if (String(url).endsWith("/check")) return Response.json(refused);
+    sent.push([String(url), JSON.parse(String(init?.body))]);
+    return Response.json(awaitingCloud);
+  });
+  const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", { api });
+  const root = el.shadowRoot!;
+  await expect.poll(() => root.querySelector("#check")).not.toBeNull();
+  expect(refusedLine(el)).toBeNull();
+  expect(root.querySelector("#connect-again")).toBeNull();
+  click(el, "check");
+  await expect
+    .poll(() => refusedLine(el)?.textContent?.trim())
+    .toBe("In Waitron Cloud, this venue belongs to a different business from the one chosen.");
+  const help = () =>
+    root.querySelector("#connect-again")?.previousElementSibling?.textContent?.trim();
+  expect(help()).toBe(
+    "Connect again to add this venue to Waitron Cloud as a new venue. QR codes already printed will not open the new venue’s menu.",
+  );
+  expect(root.querySelector(".code")?.textContent).toBe(awaitingCloud.code);
+  expect(root.querySelector(`a[href="${refused.openCloudUrl}"]`)).not.toBeNull();
+  expect(root.querySelector("[data-test=cloud-refusal] + wt-form-actions #check")).not.toBeNull();
+  const lines = new Set([refusedLine(el)!.textContent!.trim()]);
+  for (const locale of ["es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"]) {
+    setLocale(locale);
+    el.requestUpdate();
+    await flush(el);
+    expect(refusedLine(el)?.textContent?.trim()).toBe(t("cloud.other_business"));
+    expect(help()).toBe(`${t("cloud.ended_help")} ${t("cloud.codes_lost")}`);
+    lines.add(t("cloud.other_business"));
+  }
+  expect(lines.size).toBe(5);
+  await expectNoA11yViolations(el);
+  click(el, "connect-again");
+  await expect.poll(() => refusedLine(el)).toBeNull();
+  expect(sent).toEqual([["/management-api/cloud/start", { reconnect: true }]]);
+});
+
+it("says the venue belongs to another business without Connect again on a box that is not the main one", async () => {
+  setLocale("en");
+  const api = new DashboardApi("", async () => Response.json({ ...refused, isPrimary: false }));
+  const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", { api });
+  await expect.poll(() => refusedLine(el)).not.toBeNull();
+  expect(el.shadowRoot!.querySelector("#connect-again")).toBeNull();
+  expect(el.shadowRoot!.textContent).not.toContain(t("cloud.ended_help"));
+  expect(el.shadowRoot!.textContent).not.toContain(t("cloud.codes_lost"));
+});

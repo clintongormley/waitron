@@ -9,7 +9,11 @@ import { AppError } from "@waitron/shared";
 import { cloudArchiveAvailable } from "./cloud-archive-target.js";
 import { installationClient } from "./cloud-installation.js";
 import type { CloudChoice, CloudConnectionStatus } from "./cloud-client.js";
-import type { CloudConnectionOptions, SavedCloudState } from "./cloud-client-types.js";
+import type {
+  CloudConnectionOptions,
+  CloudPairingView,
+  SavedCloudState,
+} from "./cloud-client-types.js";
 import { freshHandoverTunnelKey, readTunnelPublicKey } from "./cloud-tunnel.js";
 
 async function preparation(options: CloudConnectionOptions, checkMenus = true) {
@@ -24,11 +28,34 @@ async function preparation(options: CloudConnectionOptions, checkMenus = true) {
   return source;
 }
 
-/** The ended connection stays saved throughout, so a press after any interruption starts again. */
+type AskStatus = (state: SavedCloudState, action: "status") => Promise<CloudPairingView>;
+type Save = (state: SavedCloudState) => Promise<void>;
+
+/** Whether Cloud still refuses the venue: the business that holds it may have approved since. */
+async function venueRefused(state: SavedCloudState, ask: AskStatus, save: Save): Promise<boolean> {
+  if (!state.view?.refusal) return false;
+  try {
+    state.view = await ask(state, "status");
+  } catch (error) {
+    // Nobody can approve an expired request, so its last answer stands.
+    if (error instanceof AppError && error.code === "cloud.request_unavailable") return true;
+    throw error;
+  }
+  await save(state);
+  return state.view.refusal !== undefined;
+}
+
+/** False, with the pairing kept, unless it has ended or Cloud refuses the venue. The old pairing
+ * stays saved throughout, so a press after any interruption starts again. */
 export async function leaveEndedPairing(
   options: CloudConnectionOptions,
+  state: SavedCloudState,
+  ask: AskStatus,
+  save: Save,
   authorize: () => Promise<void>,
-): Promise<void> {
+): Promise<boolean> {
+  const refused = await venueRefused(state, ask, save);
+  if (!refused && (state.view?.state !== "complete" || !state.lifecycle?.revoked)) return false;
   await authorize();
   if (options.tunnelDir) {
     // Cloud keeps the ended installation's key and refuses it to another. Without an answer in
@@ -37,9 +64,10 @@ export async function leaveEndedPairing(
     // The wait can outlast the person's rights or this box's primary role.
     await authorize();
   }
-  // A real box asks for the same restaurant. Others forget it before the new file is saved: a file
-  // naming a venue id the database no longer holds reads as not connected.
-  if (options.environment !== "production") await options.forgetVenueId();
+  // A real box asks for the same restaurant unless Cloud refuses it. Others forget it before the new
+  // file is saved: a file naming a venue id the database no longer holds reads as not connected.
+  if (refused || options.environment !== "production") await options.forgetVenueId();
+  return true;
 }
 
 export async function newPairing(
