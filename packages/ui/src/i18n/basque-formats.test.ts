@@ -32,7 +32,7 @@ test.each([
   ["short date", () => formatDayAndMonth(day, "eu"), "urt. 15(a)"],
   ["month", () => formatMonthTitle("2026-01", eu), "2026(e)ko urtarrila"],
   ["weekday", () => formatWeekday(day, eu, "narrow"), "O"],
-  ["range", () => formatDateRange(day, "2026-01-17", eu), "2026(e)ko urt. 15–17"],
+  ["range", () => formatDateRange(day, "2026-01-17", eu), "2026(e)ko\u00a0urt.\u00a015–17"],
   ["midnight", () => formatClockTime(day + "T23:05:00Z", "Europe/Madrid", eu), "00:05"],
   [
     "zone",
@@ -53,9 +53,9 @@ test.each([
   ["fraction", () => formatDuration(550, eu), "0,5 segundo"],
   ["count", () => numberFormat(eu, {}).format(1234), "1.234"],
   ["decimal", () => formatDecimalNumber(-2.5, eu, 2), "−2,5"],
-  ["amount", () => formatMoney("43.50", eu), "43,50 €"],
-  ["negative percent", () => formatPercent(-1.5, eu), "−% 1,5"],
-  ["percent", () => formatPercent(21, eu), "% 21"],
+  ["amount", () => formatMoney("43.50", eu), "43,50\u00a0€"],
+  ["negative percent", () => formatPercent(-1.5, eu), "−%\u00a01,5"],
+  ["percent", () => formatPercent(21, eu), "%\u00a021"],
   ["choices", () => disjunctionList(["A", "B", "C"], eu), "A, B edo C"],
 ])("formats a Basque %s in Chromium", (_, read, expected) => expect(read()).toBe(expected));
 

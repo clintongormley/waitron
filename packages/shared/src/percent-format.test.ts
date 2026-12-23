@@ -26,9 +26,9 @@ it("keeps Galician and Basque number patterns without native locale data", () =>
   vi.stubGlobal("Intl", Object.create(Intl, { NumberFormat: { value: NumberFormat } }));
   try {
     expect(formatPercent(1234.5, "gl-ES", 2, 2)).toBe("1\u00a0234,50\u00a0%");
-    expect(formatPercent(-2.5, "eu-ES")).toBe("−% 2,5");
-    expect(formatPercent(21, "eu-ES")).toBe("% 21");
-    expect(formatMoney("1234.50", "eu-ES")).toBe("1.234,50 €");
+    expect(formatPercent(-2.5, "eu-ES")).toBe("−%\u00a02,5");
+    expect(formatPercent(21, "eu-ES")).toBe("%\u00a021");
+    expect(formatMoney("1234.50", "eu-ES")).toBe("1.234,50\u00a0€");
     expect(formatDecimalNumber(-1.5, "eu-ES", 1)).toBe("−1,5");
     expect(formatDuration(90000000, "eu-ES")).toBe("1 egun eta 1 ordu");
     expect(formatDuration(61500, "eu-ES")).toBe("1 minutu eta 1 segundo");
