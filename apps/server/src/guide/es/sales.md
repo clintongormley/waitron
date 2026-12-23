@@ -14,7 +14,7 @@ Al contar el cajón, ten en cuenta que **Efectivo** ya descuenta las **Devolucio
 
 En **Informe de ajustes**, usa **Por persona** para abrir los ajustes de alguien. Para comparar a dos personas, abre una fila en una pestaña nueva desde el menú del enlace del navegador. Si has elegido **Desde / Hasta**, el enlace abre esas fechas. Pulsa **Cerrar la lista** para cerrar los ajustes y mantener las fechas. Si abres la fila en la misma pestaña, también puedes volver atrás en el navegador.
 
-El informe agrupa los ajustes por la jornada en que se abrió la cuenta. La tasa de cada persona es el importe que descontaron sus ajustes como parte de las ventas que se le atribuyen antes de los ajustes.
+El informe cuenta los ajustes de las cuentas abiertas en los días de negocio que elijas. La tasa de cada persona indica qué parte de las ventas que se le atribuyen, antes de los ajustes, se ha descontado con sus ajustes.
 
 Si falla la actualización del informe o de la lista, puedes seguir usando **Mostrar más**.
 
