@@ -487,6 +487,7 @@ describe("ordering uses period membership while browsing follows the timetable",
       expect(await withTransaction(suite.db, (tx) => linesOf(tx, held.id))).toMatchObject([
         { menuName, unitPriceGross },
       ]);
+      return held.id;
     };
     await check(v.toast.breakfast, "Midday menu", 400);
     await check(extra.id, "Breakfast menu", 550);
@@ -495,7 +496,11 @@ describe("ordering uses period membership while browsing follows the timetable",
         zoneMenus: [v.terraceZone, v.barZone].map((zoneId) => ({ zoneId, menuId })),
       }),
     );
-    await check(v.toast.midday, "Breakfast menu", 250);
+    const id = await check(v.toast.midday, "Breakfast menu", 250);
+    const saved = await withTransaction(suite.db, (tx) => linesOf(tx, id));
+    const edit = await editMealLine(v, id, { menuItemId: v.toast.midday, note: "No butter" });
+    expect(edit.status, JSON.stringify(edit.body)).toBe(200);
+    expect(await withTransaction(suite.db, (tx) => linesOf(tx, id))).toEqual(saved);
   });
 
   it("charges the current main price even for a direct staff menu item", async () => {
@@ -741,7 +746,11 @@ const periodEnded = (v: Venue, menu: MenuName, periodName: string, menuItemId: s
   },
 });
 
-async function editMealLine(v: Venue, id: string, patch: { quantity?: string; note?: string }) {
+async function editMealLine(
+  v: Venue,
+  id: string,
+  patch: { quantity?: string; note?: string; menuItemId?: string },
+) {
   const read = await sendAsTill(v, "GET", `/api/working-orders/${id}`);
   expect(read.status).toBe(200);
   const order = read.body as {
