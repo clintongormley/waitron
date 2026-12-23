@@ -56,7 +56,7 @@ export async function onlinePaymentDue(
   return first !== undefined && now.getTime() >= Date.parse(first.at) + HOLD_MS;
 }
 
-async function requestCheckoutCancellation(db: Database, id: string, now: Date) {
+export async function requestCheckoutCancellation(db: Database, id: string, now: Date) {
   await withTransaction(db, (tx) =>
     tx
       .update(payments)
@@ -79,10 +79,10 @@ export async function checkCheckout(
   provider: PolledPaymentProvider,
   now: Date,
   stopped: () => boolean,
-  back = false,
 ): Promise<CheckoutRelease | undefined> {
   const { db } = deps;
-  const due = back || (await onlinePaymentDue(db, row.workingOrderId, now));
+  const due =
+    row.cancelRequestedAt !== null || (await onlinePaymentDue(db, row.workingOrderId, now));
   if (due && !row.cancelRequestedAt) await requestCheckoutCancellation(db, row.id, now);
   if (stopped()) return;
   const checkout = await provider
@@ -99,7 +99,7 @@ export async function checkCheckout(
   const key = { id: row.id, checkoutId: checkout.checkoutId };
   if (checkout.state === "expired") return { ...key, cancelled: false };
   if (
-    (due || row.cancelRequestedAt) &&
+    due &&
     !stopped() &&
     !deps.clockUnconfirmed?.() &&
     (await provider.cancel(checkout.checkoutId).catch(() => null)) === "cancelled"

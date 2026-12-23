@@ -450,7 +450,7 @@ it("keeps the hold after a network error and a missing lookup", async () => {
 });
 
 it.each(["paid", "cancelled"])(
-  "Back waits three seconds and preserves the first final result (%s)",
+  "Back waits half a second and preserves the first final result (%s)",
   async (winner) => {
     const { reserve, deps, workingOrderId } = await customerOrder();
     const { paymentRef } = await reserve();
@@ -476,8 +476,22 @@ it.each(["paid", "cancelled"])(
     const rows = () => venue.db.select().from(payments).where(eq(payments.paymentRef, paymentRef));
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
+      let locked!: () => void;
+      const ready = new Promise<void>((resolve) => {
+        locked = resolve;
+      });
+      const writer = inTx(venue, async () => {
+        locked();
+        await new Promise<void>((resolve) => setTimeout(resolve, 600));
+      });
+      await ready;
       const back = refresh("back");
-      await vi.advanceTimersByTimeAsync(2999);
+      await vi.advanceTimersByTimeAsync(599);
+      const beforeSave = await Promise.race([back, Promise.resolve("saving")]);
+      await vi.advanceTimersByTimeAsync(1);
+      await writer;
+      expect(beforeSave).toBe("saving");
+      await vi.advanceTimersByTimeAsync(499);
       expect(cancel.mock.calls).toEqual([[checkoutId]]);
       expect((await rows())[0]!.cancelRequestedAt).not.toBeNull();
       expect(await Promise.race([back, Promise.resolve("pending")])).toBe("pending");
@@ -487,6 +501,7 @@ it.each(["paid", "cancelled"])(
       release();
       await vi.advanceTimersByTimeAsync(0);
       expect(await refresh("return")).toBe(winner);
+      expect(cancel).toHaveBeenCalledTimes(1);
       expect(await rows()).toMatchObject([{ state: winner === "paid" ? "captured" : "failed" }]);
       expect(fiscalRecordCount(venue, workingOrderId)).toBe(winner === "paid" ? 1 : 0);
     } finally {

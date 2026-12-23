@@ -1,5 +1,6 @@
 import {
   checkCheckout,
+  requestCheckoutCancellation,
   releaseCheckout,
   onlinePaymentDue,
   saveCheckoutResult,
@@ -197,37 +198,41 @@ async function answerWithin<T, W>(work: Promise<T>, ms: number, waiting: W) {
   }
 }
 
-export function refreshOnlinePayment(
+export async function refreshOnlinePayment(
   deps: BillPaymentsLoopDeps,
   provider: PolledPaymentProvider,
   workingOrderId: string,
   paymentRef: string,
   action: "back" | "return",
 ) {
-  const work = refresh();
-  return action === "back" ? answerWithin(work, 3000, "waiting" as const) : work;
+  deps.admission.require();
+  const key = and(
+    eq(payments.provider, ONLINE_PAYMENT_PROVIDER),
+    eq(payments.source, "customer"),
+    eq(payments.workingOrderId, workingOrderId),
+    eq(payments.paymentRef, paymentRef),
+  );
+  const [row] = await deps.db.select().from(payments).where(key);
+  if (!row?.billPaymentId) throw new AppError("working_order.not_found", { workingOrderId });
+  if (row.state === "failed") return "cancelled";
+  if (row.state === "captured") return "paid";
+  if (row.state !== "initiated") return "waiting";
+  const now = deps.clock.now().instant;
+  if (action === "back" && !row.cancelRequestedAt) {
+    await requestCheckoutCancellation(deps.db, row.id, now);
+    row.cancelRequestedAt = now.toISOString();
+  }
+  if (deps.clockUnconfirmed?.()) return "waiting";
+  const work = refresh(row);
+  return action === "back" ? answerWithin(work, 500, "waiting" as const) : work;
 
-  async function refresh() {
-    deps.admission.require();
-    const key = and(
-      eq(payments.provider, ONLINE_PAYMENT_PROVIDER),
-      eq(payments.source, "customer"),
-      eq(payments.workingOrderId, workingOrderId),
-      eq(payments.paymentRef, paymentRef),
-    );
-    const [row] = await deps.db.select().from(payments).where(key);
-    if (!row?.billPaymentId) throw new AppError("working_order.not_found", { workingOrderId });
-    if (row.state === "failed") return "cancelled";
-    if (row.state === "captured") return "paid";
-    if (row.state !== "initiated" || deps.clockUnconfirmed?.()) return "waiting";
-    const now = deps.clock.now().instant;
+  async function refresh(row: typeof payments.$inferSelect) {
     const release = await checkCheckout(
       deps,
       row,
       provider,
       now,
       () => deps.admission.snapshot().state !== "ready",
-      action === "back",
     );
     if (deps.clockUnconfirmed?.()) return "waiting";
     return withIssuanceTransaction(
