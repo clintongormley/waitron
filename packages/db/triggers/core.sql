@@ -612,6 +612,7 @@ BEGIN
       AND new.classification IS old.classification
       AND new.group_id IS old.group_id
       AND new.credited_to IS old.credited_to
+      AND new.phone_id IS old.phone_id
       AND new.cohort_id IS old.cohort_id
       AND new.cohort_ordinal IS old.cohort_ordinal
       AND new.whole_portion IS old.whole_portion
@@ -683,6 +684,7 @@ BEGIN
       AND new.extra_list_id IS old.extra_list_id
       AND new.classification IS old.classification
       AND new.credited_to IS old.credited_to
+      AND new.phone_id IS old.phone_id
       AND new.cohort_id IS old.cohort_id
       AND new.cohort_ordinal IS old.cohort_ordinal
       AND new.whole_portion IS old.whole_portion
@@ -775,6 +777,7 @@ BEGIN
       AND new.classification IS old.classification
       AND new.group_id IS old.group_id
       AND new.credited_to IS old.credited_to
+      AND new.phone_id IS old.phone_id
       AND new.cohort_id IS old.cohort_id
       AND new.cohort_ordinal IS old.cohort_ordinal
       AND new.whole_portion IS old.whole_portion

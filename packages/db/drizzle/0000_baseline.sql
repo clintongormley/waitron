@@ -132,6 +132,7 @@ CREATE TABLE `working_order_lines` (
 	`classification` text,
 	`group_id` text,
 	`credited_to` text,
+	`phone_id` text,
 	`list_unit_price_gross` integer,
 	`a_la_carte_unit_price` integer,
 	`counts_as_course_id` text,
@@ -625,7 +626,7 @@ CREATE TABLE `service_commands` (
 	`fingerprint` text NOT NULL,
 	`result` text NOT NULL,
 	`created_at` text NOT NULL,
-	CONSTRAINT "service_commands_scope_kind_ck" CHECK("service_commands"."scope_kind" in ('party', 'bill'))
+	CONSTRAINT "service_commands_scope_kind_ck" CHECK("service_commands"."scope_kind" in ('party', 'bill', 'guest'))
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `service_commands_scope_submission_key` ON `service_commands` (`scope_kind`,`scope_id`,`submission_id`);--> statement-breakpoint
@@ -3882,6 +3883,7 @@ BEGIN
       AND new.classification IS old.classification
       AND new.group_id IS old.group_id
       AND new.credited_to IS old.credited_to
+      AND new.phone_id IS old.phone_id
       AND new.cohort_id IS old.cohort_id
       AND new.cohort_ordinal IS old.cohort_ordinal
       AND new.whole_portion IS old.whole_portion
@@ -3953,6 +3955,7 @@ BEGIN
       AND new.extra_list_id IS old.extra_list_id
       AND new.classification IS old.classification
       AND new.credited_to IS old.credited_to
+      AND new.phone_id IS old.phone_id
       AND new.cohort_id IS old.cohort_id
       AND new.cohort_ordinal IS old.cohort_ordinal
       AND new.whole_portion IS old.whole_portion
@@ -4045,6 +4048,7 @@ BEGIN
       AND new.classification IS old.classification
       AND new.group_id IS old.group_id
       AND new.credited_to IS old.credited_to
+      AND new.phone_id IS old.phone_id
       AND new.cohort_id IS old.cohort_id
       AND new.cohort_ordinal IS old.cohort_ordinal
       AND new.whole_portion IS old.whole_portion

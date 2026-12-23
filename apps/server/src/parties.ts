@@ -198,9 +198,8 @@ export interface PartyBill {
 }
 
 export type CommandScope =
-  { kind: "party"; partyId: string } | { kind: "bill"; workingOrderId: string };
+  { kind: "party"; partyId: string } | { kind: "bill"; workingOrderId: string } | { kind: "guest" };
 
-/** What a bill action is sent (D19): the party's revision as the caller last read it, and who acts. */
 export interface PartyCommand {
   expectedPartyRevision?: number;
   operatorId: string;
@@ -924,7 +923,7 @@ export function fingerprint(args: Record<string, unknown>): string {
 }
 
 const scopeIdOf = (scope: CommandScope) =>
-  scope.kind === "party" ? scope.partyId : scope.workingOrderId;
+  scope.kind === "guest" ? "guest" : scope.kind === "party" ? scope.partyId : scope.workingOrderId;
 
 const recordedCommand = (scope: CommandScope, submissionId: string) =>
   and(
@@ -947,14 +946,7 @@ export async function isServiceCommandRecorded(
   return recorded !== undefined;
 }
 
-/**
- * Run a service command at most once per submission id in its scope, in the caller's transaction.
- * `args` is the command's path ids and body. A repeat of the same kind and arguments returns the
- * recorded result and runs nothing; the same id with another kind or other arguments is
- * `submission.id_reused`. The replay check comes before anything else the command checks, so a
- * retry is answered even once the party has closed. The result is recorded as JSON, so a replay
- * returns what JSON can carry of it. `requireParty` is what a party must pass, open by default.
- */
+/** Replay before checking party state because a retry can arrive after the table closes. */
 export async function runServiceCommand<R>(
   tx: Transaction,
   scope: CommandScope,

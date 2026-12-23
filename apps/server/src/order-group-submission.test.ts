@@ -1,3 +1,4 @@
+import { readCurrentOrders } from "./order-group-reads.js";
 import { orderGroups, kitchenCourses, products, ticketItems, workingOrderLines } from "@waitron/db";
 import { inArray, eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
@@ -6,6 +7,8 @@ import { readCourseFireNowZones } from "./kitchen.js";
 import { type GroupRelease, recordGroupEvent, startGroup } from "./order-group-records.js";
 import { submitGroups } from "./testing/group-submit-fixture.js";
 import {
+  splitToCheck,
+  submitGrouped,
   setupVenue,
   seated,
   submit,
@@ -61,6 +64,38 @@ describe("per-group submission destinations", () => {
     expect(await db.select().from(orderGroups).where(eq(orderGroups.id, groupId))).toMatchObject([
       { submittedByCustomer: true, submittedBy: null, firedBy: null, firedByDeviceId: null },
     ]);
+  });
+
+  it("marks only the phone dish online in a shared course and keeps the phone private", async () => {
+    const v = await setupVenue();
+    const table = await seated(v);
+    const { partyId } = table;
+    const group = await submitGrouped(v, table, [
+      { release: "hold", lines: [line(v, "steak", "2"), line(v, "fish")] },
+    ]);
+    const [guest, staff] = await linesIn(partyId, group.groups[0]!.id);
+    const phoneId = randomUUID();
+    await inTx(async (tx) => {
+      await tx
+        .update(workingOrderLines)
+        .set({ creditedTo: null, phoneId })
+        .where(eq(workingOrderLines.id, guest!.id));
+    });
+    const orders = await inTx((tx) => readCurrentOrders(tx, partyId));
+    expect(
+      orders.groups[0]!.rows.map(({ lineId, online, takenBy }) => ({ lineId, online, takenBy })),
+    ).toEqual([
+      { lineId: guest!.id, online: true, takenBy: undefined },
+      { lineId: staff!.id, online: undefined, takenBy: ALEX },
+    ]);
+    expect(JSON.stringify(orders)).not.toContain(phoneId);
+    const split = await splitToCheck(v, table, [{ lineNo: guest!.lineNo, quantity: "1" }]);
+    expect(
+      await db
+        .select({ phoneId: workingOrderLines.phoneId })
+        .from(workingOrderLines)
+        .where(eq(workingOrderLines.workingOrderId, split)),
+    ).toEqual([{ phoneId }]);
   });
 
   it("joins one table group from two bills and two owners without moving earlier charges", async () => {

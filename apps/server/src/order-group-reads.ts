@@ -432,6 +432,7 @@ export type CurrentOrderExtra = {
 /** A dish line of the party, on whichever of its bills, a paid one included. */
 export interface CurrentOrderRow {
   takenBy?: string;
+  online?: true;
   billStatus: (typeof workingOrders.$inferSelect)["status"];
   /** Stored dish and extras total, after adjustments. */
   netAmount: string;
@@ -558,6 +559,7 @@ export async function readCurrentOrdersWithState(tx: Transaction, partyId: strin
       workingOrderId: workingOrderLines.workingOrderId,
       billStatus: workingOrders.status,
       takenBy: persons.displayName,
+      online: sql<number>`${workingOrderLines.phoneId} is not null`,
       lineTotal: workingOrderLines.lineTotal,
       unitPriceGross: workingOrderLines.unitPriceGross,
       priceQuantity: workingOrderLines.priceQuantity,
@@ -699,7 +701,7 @@ export async function readCurrentOrdersWithState(tx: Transaction, partyId: strin
       ];
     });
     const row: CurrentOrderRow = {
-      ...(line.takenBy && { takenBy: line.takenBy }),
+      ...(line.online ? { online: true as const } : line.takenBy && { takenBy: line.takenBy }),
       billStatus: line.billStatus,
       netAmount: toScale(
         sumDecimals(familyLines.map((component) => centsToDecimal(component.lineTotal))),

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "4f736f5a-e474-4dcc-8458-11f6dffcb835",
+  "id": "7e13eb08-e74e-4fde-8848-fe14778ac94d",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -879,6 +879,13 @@
         },
         "credited_to": {
           "name": "credited_to",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "phone_id": {
+          "name": "phone_id",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
@@ -4134,7 +4141,7 @@
       "checkConstraints": {
         "service_commands_scope_kind_ck": {
           "name": "service_commands_scope_kind_ck",
-          "value": "\"service_commands\".\"scope_kind\" in ('party', 'bill')"
+          "value": "\"service_commands\".\"scope_kind\" in ('party', 'bill', 'guest')"
         }
       }
     },

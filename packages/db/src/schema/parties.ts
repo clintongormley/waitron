@@ -120,10 +120,10 @@ export const partyTables = table(
   ],
 );
 
-export const serviceCommandScope = enumType(["party", "bill"]);
+export const serviceCommandScope = enumType(["party", "bill", "guest"]);
 
 /**
- * `scope_id` names a party, or under "bill" a working order or a sale, so it carries no key.
+ * Guest retries share one scope because the first send may create the party.
  */
 export const serviceCommands = table(
   "service_commands",

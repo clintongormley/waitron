@@ -363,6 +363,7 @@ export const workingOrderLines = table(
     groupId: id("group_id"),
     // Whose sale the line counts as.
     creditedTo: id("credited_to"),
+    phoneId: id("phone_id"),
     // Stamped by the first comp or discount on every line of the till row it acts on, taken or not:
     // the line's price then, or, on a dish it took out of its set menu, its a la carte price; null
     // on a line none has stamped. Filing reads `unit_price_gross`, never this.

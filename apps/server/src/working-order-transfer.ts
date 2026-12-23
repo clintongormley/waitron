@@ -467,6 +467,7 @@ async function carveLines(
       extraListId: workingOrderLines.extraListId,
       groupId: workingOrderLines.groupId,
       creditedTo: workingOrderLines.creditedTo,
+      phoneId: workingOrderLines.phoneId,
       listUnitPriceGross: workingOrderLines.listUnitPriceGross,
       context: {
         setMenuRole: workingOrderLines.setMenuRole,
@@ -619,6 +620,7 @@ async function carveLines(
         extraListId: row.extraListId,
         groupId: row.groupId,
         creditedTo: row.creditedTo,
+        phoneId: row.phoneId,
         listUnitPriceGross: row.listUnitPriceGross,
       });
       await splitLineServiceState(tx, row.id, splitRowId, movedThousandths, opts.portionState);
