@@ -7191,3 +7191,36 @@ describe("held print pulls", () => {
     expect((await claim.json()).id).toBe((await requested.json()).id);
   });
 });
+
+it("sets the first receipt printer with a drawer as default only on selected profiles", async () => {
+  const [one, two] = await seedDeviceProfiles(suite.db, [
+    { name: "Bar", formFactor: "pos" },
+    { name: "Terrace", formFactor: "pos" },
+  ]);
+  const app = mountApp();
+  const response = await send(app, "POST", "/management-api/printers", {
+    cookie: managerCookie,
+    body: {
+      name: "Bar",
+      transport: "usb",
+      localKey: "bar",
+      profileIds: [one!.id],
+      hasCashDrawer: true,
+    },
+  });
+  expect(response.status).toBe(201);
+  const { id } = (await response.json()) as { id: string };
+  const lists = (profileId: string) =>
+    withTransaction(suite.db, (tx) => readProfilePrinterLists(tx, profileId));
+  expect(await lists(one!.id)).toEqual({
+    receiptPrinterIds: [id],
+    receiptPrinterDefaultId: id,
+    paymentSlipPrinterIds: [id],
+    paymentSlipPrinterDefaultId: id,
+    invoicePrinterIds: [id],
+    invoicePrinterDefaultId: id,
+    cashDrawerPrinterIds: [id],
+    cashDrawerPrinterDefaultId: id,
+  });
+  expect(await lists(two!.id)).toEqual(emptyPrinterLists());
+});

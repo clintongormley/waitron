@@ -1,3 +1,4 @@
+import { assignAddedPrinter } from "./printer-profile-assignments.js";
 import { DEMO_DATA_SETS, DEFAULT_DEMO_DATA_SET_ID } from "@waitron/country-packs/demo";
 import { readProfilesListingPrinter } from "@waitron/layouts";
 import { createJobRunner, type JobRunner } from "./job-runner.js";
@@ -630,3 +631,31 @@ describe("the Demo printer", () => {
     });
   });
 });
+
+it.each([true, false])(
+  "uses the first real printer for the selected till across live startup (added in practice: %s)",
+  async (practice) => {
+    const { deviceId, profileId } = await venue();
+    const demo = (await configureDemoPrinter(suite.db, true))!;
+    if (!practice) await configureDemoPrinter(suite.db, false);
+    const real = await realPrinter("Counter");
+    await withTransaction(suite.db, (tx) => assignAddedPrinter(tx, real, "receipt", [profileId]));
+    const receipt = () =>
+      withTransaction(suite.db, (tx) => resolveDevicePrinterId(tx, deviceId, "receipt"));
+    expect(await receipt()).toBe(real);
+    if (practice) {
+      expect((await profileLists(profileId)).receiptPrinterIds).toEqual([demo.printerId, real]);
+      await configureDemoPrinter(suite.db, false);
+    }
+    expect(await receipt()).toBe(real);
+    expect(await profileLists(profileId)).toEqual({
+      ...emptyPrinterLists(),
+      receiptPrinterIds: [real],
+      receiptPrinterDefaultId: real,
+      paymentSlipPrinterIds: [real],
+      paymentSlipPrinterDefaultId: real,
+      invoicePrinterIds: [real],
+      invoicePrinterDefaultId: real,
+    });
+  },
+);
