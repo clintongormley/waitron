@@ -699,16 +699,14 @@ describe("A1515 a bill left owing less than it was paid", () => {
     const { billId, paymentIds } = await overpaidBill("cash", false, ["8.00", "6.00", "5.00"]);
     const { outcome, closedAt } = await closeBillOnNextDay(venue, billId);
     expect(outcome.kind).toBe("issued");
-    const offer = (await balanceOf(billId)).refundDestinations!.overpaid[0]!;
-    expect(offer).toMatchObject({
-      method: "cash",
-      maximum: "9.00",
-      shares: [
-        { paymentId: paymentIds[0], amount: "8.00" },
-        { paymentId: paymentIds[1], amount: "1.00" },
-      ],
+    const shares = [
+      { paymentId: paymentIds[0]!, amount: "8.00" },
+      { paymentId: paymentIds[1]!, amount: "1.00" },
+    ];
+    expect((await balanceOf(billId)).refundDestinations).toMatchObject({
+      overpaid: [{ method: "cash", maximum: "9.00", shares }],
     });
-    for (const { paymentId, amount } of offer.shares!) {
+    for (const { paymentId, amount } of shares) {
       const answer = await giveBack(billId, paymentId, amount, randomUUID(), {
         at: closedAt.toISOString(),
         overpaid: true,
