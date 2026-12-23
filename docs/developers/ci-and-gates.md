@@ -2629,11 +2629,11 @@ Keep the job log before re-running.
 ### CI does not run every check on every push
 
 When you change a Markdown file under `deploy/`, CI still checks the image.
-Only the deploy and bench documents named in `INERT_ROOT_FILES` in
+Only the deploy and bench documents named in `INERT_FILES` in
 `scripts/changed-scope.mjs` leave package selection alone. UI Core reads
 `deploy/third-party/nutrition-icons/README.md` when it builds, so that file
-still selects all packages. A new README outside a package under `deploy/`
-also selects all packages until you check its readers and list it.
+still selects all packages. A new Markdown file under `deploy/`, or under
+`bench/` outside a package, also selects all packages until you check its readers and list it.
 
 The `changes` job skips the expensive `code`-gated jobs when every changed path is inert —
 documentation, or root config no `code`-gated job reads (`.claude/rules/`, `.codex/`, `.vscode/`, `.impeccable/`,

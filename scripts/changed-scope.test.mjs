@@ -251,7 +251,7 @@ describe("classify", () => {
       expect(classify([file]).code, file).toBe(true);
   });
 
-  it("classifies deploy/ as code, so a Dockerfile change still reaches the image job", () => {
+  it("keeps package checks for Dockerfile and Compose changes", () => {
     expect(classify(["deploy/Dockerfile"]).code).toBe(true);
     expect(classify(["deploy/compose.yml"]).code).toBe(true);
   });

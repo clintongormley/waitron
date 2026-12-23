@@ -578,8 +578,6 @@ describe("formatScope", () => {
     );
   });
 
-  // The third outcome, which the hook reads to skip lint, typecheck and the tests while still
-  // running format:check. It must not be spelled the same as a global run.
   it("deploy prose keeps image smoke without widening package selection", () => {
     const readme = "deploy/README.md";
     for (const pr of [false, true]) {
@@ -603,6 +601,8 @@ describe("formatScope", () => {
     expect(scopeForPaths([readme, "deploy/new.md"], members).kind).toBe("global");
   });
 
+  // The third outcome, which the hook reads to skip lint, typecheck and the tests while still
+  // running format:check. It must not be spelled the same as a global run.
   it("emits its own line for a documentation-only push", () => {
     expect(formatScope(scopeForPaths(["docs/backlog.md"], workspace()))).toBe(
       "code=false\nscope=documentation\npackages=\nroot=false\ndeploy=false",

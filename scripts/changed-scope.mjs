@@ -9,18 +9,10 @@ import { readFileSync } from "node:fs";
 // fixture whose bytes a test asserts against, so treating it as inert by its extension would let an
 // edit to it skip the very test whose purpose is to catch that edit.
 
-/**
- * Repository paths that no `code`-gated job reads — the typecheck, test, build and
- * mutation jobs the documentation route skips.
- *
- * NOT "no gate at all": `format:check` and `lint` read some of these, but CI runs both on EVERY push,
- * ungated. Only the LOCAL pre-push documentation route skips lint.
- *
- * Exact paths matter. The same names inside a package stay code — the conservative route, since the
- * classifier cannot read a package's config to prove it inert.
- */
+// Match directories by prefix and individual files by exact path. A package can
+// read a file with the same name as one of these documents.
 const INERT_ROOT_PREFIXES = [".claude/rules/", ".codex/", ".vscode/", ".impeccable/"];
-const INERT_ROOT_FILES = [
+const INERT_FILES = [
   ".gitignore",
   ".editorconfig",
   "bench/box-installer/README.md",
@@ -262,7 +254,7 @@ export function isImageInputPath(path) {
 export function isInertPath(path) {
   if (path.startsWith("docs/")) return true;
   if (INERT_ROOT_PREFIXES.some((prefix) => path.startsWith(prefix))) return true;
-  if (INERT_ROOT_FILES.includes(path)) return true;
+  if (INERT_FILES.includes(path)) return true;
   // No slash means repository root.
   if (path.endsWith(".md") && !path.includes("/")) return true;
   return false;
