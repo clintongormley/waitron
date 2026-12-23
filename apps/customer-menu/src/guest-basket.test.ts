@@ -674,3 +674,24 @@ it("keeps the photo button behind the section strip when scrolling", async () =>
     customer.shadowRoot!.querySelector(selector)!.getBoundingClientRect();
   expect(bounds("nav").right).toBeGreaterThanOrEqual(bounds(".dish-photo .add-dish").right);
 });
+
+it.each([390, 1280])(
+  "runs the ordering strip to both edges at %i px without photos",
+  async (width) => {
+    customer.standalone = true;
+    customer.style.width = width + "px";
+    customer.place = "Garden";
+    customer.menu = {
+      ...menu,
+      ordering: { edition: "lunch", maxQuantity: 10 },
+      members: [{ kind: "section", name: "Lunch", members: [soup] }],
+    };
+    document.body.append(customer);
+    await customer.updateComplete;
+    const bounds = (selector: string) =>
+      customer.shadowRoot!.querySelector(selector)!.getBoundingClientRect();
+    expect(bounds("nav").left).toBe(bounds("article").left);
+    expect(bounds("nav").right).toBe(bounds("article").right);
+    expect(bounds("nav a").left).toBe(bounds("header").left);
+  },
+);

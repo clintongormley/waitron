@@ -32,7 +32,8 @@ export const customerMenuPageStyles = [
     }
     :host([standalone]) article {
       min-block-size: 100dvb;
-      padding-inline: max(var(--menu-padding), calc((100% - 1040px) / 2));
+      --page-inset: max(var(--menu-padding), calc((100cqi - 1040px) / 2));
+      padding-inline: var(--page-inset);
       border: 0;
       border-radius: 0;
     }
@@ -98,9 +99,9 @@ export const customerMenuPageStyles = [
       border-block-end: 1px solid var(--wt-color-border);
       background: var(--wt-color-bg);
     }
-    nav:has(~ .members .dish-photo .add-dish) {
-      margin-inline: calc(-1 * var(--menu-padding));
-      padding-inline: var(--menu-padding);
+    nav[data-ordering] {
+      margin-inline: calc(-1 * var(--page-inset, var(--menu-padding)));
+      padding-inline: var(--page-inset, var(--menu-padding));
     }
     nav a {
       flex: none;

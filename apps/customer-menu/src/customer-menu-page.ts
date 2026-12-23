@@ -889,7 +889,11 @@ export class CustomerMenuPage extends LitElement {
         </header>
         ${
           sections.length
-            ? html`<nav lang=${words.language} aria-label=${words.text.menuSections!}>
+            ? html`<nav
+                ?data-ordering=${basket !== undefined}
+                lang=${words.language}
+                aria-label=${words.text.menuSections!}
+              >
                 ${sections.map(
                   ({ member, sectionId }) =>
                     html`<a href=${`#${sectionId}`} lang=${menu.language} @click=${this.#jump}
