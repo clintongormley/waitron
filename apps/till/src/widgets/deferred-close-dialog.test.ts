@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { formatMoney } from "@waitron/shared";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { cleanupWidgets, mountWidget, segmentedButton } from "./test-helpers.js";
 import { galicianCorrections } from "../i18n/strings/corrections-gl.js";
 import { es } from "../i18n/strings.js";
 import { catalanCorrections, valencianCorrections } from "../i18n/strings/corrections.js";
@@ -113,21 +113,39 @@ describe("till-deferred-close-dialog", () => {
     },
   );
 
-  it("keeps the full delivery choice above the footer on a sideways phone", async () => {
-    await page.viewport(844, 390);
-    onTestFinished(() => page.viewport(414, 896));
-    const el = await mount({
-      bill: { ...SIMPLIFIED, customer: { legalName: "Levante Catering SL", taxId: "B12345678" } },
-      offer: { mayPrint: true },
-    });
-    const ways = root(el).querySelector("wt-segmented-control")!;
-    await expect
-      .poll(() => {
-        const { x, width, bottom } = ways.getBoundingClientRect();
-        return root(el).elementFromPoint(x + width / 2, bottom - 2) === ways;
-      })
-      .toBe(true);
-  });
+  it.each(["receipt", "invoice"])(
+    "keeps the %s delivery choice and error visible on a sideways phone",
+    async (kind) => {
+      await page.viewport(844, 390);
+      onTestFinished(() => page.viewport(414, 896));
+      const el = await mount({
+        bill:
+          kind === "receipt"
+            ? SIMPLIFIED
+            : { ...SIMPLIFIED, customer: { legalName: "Levante Catering SL", taxId: "B12345678" } },
+        offer: { mayPrint: true },
+      });
+      const ways = root(el).querySelector("wt-segmented-control")!;
+      await expect
+        .poll(() => {
+          const { x, width, bottom } = ways.getBoundingClientRect();
+          return root(el).elementFromPoint(x + width / 2, bottom - 2) === ways;
+        })
+        .toBe(true);
+      segmentedButton(root(el), "wt-segmented-control", "email")!.click();
+      await el.updateComplete;
+      const field = root(el).querySelector("wt-input")!;
+      const visible = () => {
+        const { x, width, bottom } = field.getBoundingClientRect();
+        return root(el).elementFromPoint(x + width / 2, bottom - 2) === field;
+      };
+      await expect.poll(visible).toBe(true);
+      expect(field.getBoundingClientRect().top - ways.getBoundingClientRect().bottom).toBe(8);
+      confirmButton(el).click();
+      await expect.poll(() => field.error).toBe(t("invoice.email_invalid"));
+      await expect.poll(visible).toBe(true);
+    },
+  );
 
   it("sends one confirm however often it is tapped or Enter pressed while busy", async () => {
     const el = await mount();

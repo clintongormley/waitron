@@ -12,6 +12,13 @@ import { payPrinterOf } from "../state/pay-equipment.js";
 import type { BillPayCharge } from "./bill-pay-charge.js";
 import type { TillBillPayDialog } from "./bill-pay-dialog.js";
 
+export function revealDeliveryAddress(row?: Element) {
+  if (row)
+    requestAnimationFrame(() =>
+      row.querySelector("wt-input")?.scrollIntoView({ block: "nearest" }),
+    );
+}
+
 export interface ReceiptDelivery {
   mayPrint: boolean;
   emailAvailable: boolean;
@@ -134,20 +141,13 @@ export class PayDelivery {
       : undefined;
   }
 
-  readonly #revealAddress = (row?: Element) => {
-    if (row)
-      requestAnimationFrame(() =>
-        row.querySelector("wt-input")?.scrollIntoView({ block: "nearest" }),
-      );
-  };
-
   invoiceChoice() {
     this.#syncCustomer();
     if (!this.#full) return nothing;
     const email = this.#address;
     return html`<div
       class="receipt-way invoice-way"
-      ${ref(email === undefined ? undefined : this.#revealAddress)}
+      ${ref(email === undefined ? undefined : revealDeliveryAddress)}
     >
       ${deliveryChoice({
         labels: {
@@ -274,7 +274,7 @@ export class PayDelivery {
       return html`<div class="receipt-unavailable">${t("payment.receipt_no_way")}</div>`;
     return html`<div
       class="receipt-way"
-      ${ref(this.separate() && this.recipient !== undefined ? this.#revealAddress : undefined)}
+      ${ref(this.separate() && this.recipient !== undefined ? revealDeliveryAddress : undefined)}
     >
       ${deliveryChoice({
         labels: {

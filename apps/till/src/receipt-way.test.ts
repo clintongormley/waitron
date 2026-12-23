@@ -814,6 +814,10 @@ it("emails the bill receipt only after the last equal share", async () => {
   await expect.poll(() => paidScreen(el)?.label).toBe("Guest 1 paid");
   await press(el, "[data-pay-next]");
   await expect.poll(email).toBeTruthy();
+  expect(
+    root.querySelector(ways)!.getBoundingClientRect().top -
+      root.querySelector("wt-share-list")!.getBoundingClientRect().bottom,
+  ).toBe(16);
   await userEvent.click(email()!);
   await userEvent.fill(address(root)!.shadowRoot!.querySelector("input")!, "ana@example.org");
   await choosePayMethod(el, "cash");
@@ -901,6 +905,10 @@ it("checks an address chosen for a separate receipt at confirmation", async () =
     inDialog(el, "wt-form-actions")!.getBoundingClientRect().top,
   );
   await answerOwnReceipt(el, "yes");
+  expect(
+    root.querySelector(ways)!.getBoundingClientRect().top -
+      root.querySelector('[name="ownReceipt"]')!.getBoundingClientRect().bottom,
+  ).toBe(24);
   await userEvent.click(segmentedButton(root, ways, "email")!);
   await userEvent.fill(address(root)!.shadowRoot!.querySelector("input")!, "guest-without-at");
   await press(el, "[data-pay-confirm]");

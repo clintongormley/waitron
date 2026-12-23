@@ -250,13 +250,19 @@ export const billPayDialogStyles = css`
     margin-block-start: var(--wt-space-2);
   }
 
-  .quiet-pay-controls > [data-pay-own-receipt] > .receipt-way:not(.invoice-way) {
+  :is(.body, .quiet-pay-controls) > [data-pay-own-receipt] > .receipt-way:not(.invoice-way) {
     margin-block-start: var(--wt-space-5);
   }
 
   .quiet-pay-content
-    > wt-share-list:has(+ .quiet-pay-controls > [data-pay-own-receipt]:first-child) {
+    > wt-share-list:has(
+      + .quiet-pay-controls > :is([data-pay-own-receipt], .receipt-way):first-child
+    ) {
     margin-block-end: 0;
+  }
+
+  wt-share-list + .quiet-pay-controls > .receipt-way:first-child {
+    margin-block-start: var(--wt-space-1);
   }
 
   wt-share-list + .quiet-pay-controls:has(> [data-pay-own-receipt]:first-child) {

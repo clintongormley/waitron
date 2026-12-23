@@ -1,3 +1,5 @@
+import { ref } from "lit/directives/ref.js";
+import { revealDeliveryAddress } from "./pay-delivery.js";
 import { renderDeviceSheet, type PayDeviceSheetInputs } from "./pay-device-sheet.js";
 import { isValidEmail } from "@waitron/shared";
 import { deliveryChoice } from "@waitron/ui/src/components/wt-delivery-choice.js";
@@ -63,7 +65,19 @@ export class TillDeferredCloseDialog extends LitElement {
         border-radius: var(--wt-radius-md);
       }
 
-      .unavailable,
+      .delivery {
+        display: grid;
+        gap: var(--wt-space-2);
+      }
+
+      till-pay-invoice-line {
+        margin-block-start: calc(-1 * var(--wt-space-3));
+      }
+
+      .unavailable {
+        color: var(--wt-color-text-muted);
+      }
+
       .summary dt {
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
@@ -124,7 +138,11 @@ export class TillDeferredCloseDialog extends LitElement {
       return html`<div class="unavailable">${t("payment.receipt_no_way")}</div>`;
     if (!this.offer) return "";
     const full = !!this.bill?.customer;
-    return html`<div ?inert=${this.busy}>
+    return html`<div
+      class="delivery"
+      ?inert=${this.busy}
+      ${ref(this.deliveryEmail === undefined ? undefined : revealDeliveryAddress)}
+    >
       ${deliveryChoice({
         labels: {
           sendHeading: t(full ? "invoice.send_heading" : "document.receipt"),
@@ -178,7 +196,9 @@ export class TillDeferredCloseDialog extends LitElement {
       return;
     if (this.#invalidEmail) {
       this.invalid = true;
-      this.shadowRoot?.querySelector("wt-input")?.focus();
+      const row = this.renderRoot.querySelector(".delivery")!;
+      row.querySelector("wt-input")?.focus();
+      revealDeliveryAddress(row);
       return;
     }
     this.#sent = true;
