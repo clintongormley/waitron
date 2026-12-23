@@ -991,6 +991,43 @@ it("names the same Galician actions in Setup and Dashboard", () => {
   ]);
 });
 
+it.each([
+  ["en", { ...setupEnglish }, { ...dashboardEnglish }],
+  ["es", { ...setupSpanish }, { ...dashboardSpanish }],
+  ["ca-ES", setupCatalogues["ca-ES"]!, regionalDashboardCatalogues["ca-ES"]!],
+  [
+    "ca-ES-valencia",
+    { ...setupCatalogues["ca-ES"], ...setupCatalogues["ca-ES-valencia"] },
+    { ...regionalDashboardCatalogues["ca-ES"], ...regionalDashboardCatalogues["ca-ES-valencia"] },
+  ],
+  ["gl-ES", setupCatalogues["gl-ES"]!, dashboardGalician],
+] as const)(
+  "names on the %s recovery pack the buttons and fields of the screens it sends a person to",
+  (locale, setup: Strings, dashboard: Strings) => {
+    const { steps, continuous, scheduled, cloud, none, fields } = PACK_WORDS[locale].recovery;
+    const named: [string, string[]][] = [
+      [steps[1]!, [setup["connection.join"]!]],
+      [steps[4]!, [setup["restore.preview_action"]!, setup["restore.submit"]!]],
+      [continuous.say, [setup["role.bucket.heading"]!]],
+      [scheduled.say, [setup["role.restore.heading"]!]],
+      [cloud.say, [setup["role.restore.heading"]!, setup["restore.cloud_restore"]!]],
+      [none, [dashboard["nav.backup"]!]],
+    ];
+    for (const [sentence, names] of named)
+      for (const name of names) {
+        const [before, after] = sentence.split(name);
+        expect(before, name).toMatch(/ $/);
+        expect(after, name).toMatch(/^[ ,.]/);
+      }
+    expect(fields).toMatchObject({
+      address: setup["restore_bucket.field.endpoint"],
+      bucket: setup["restore_bucket.field.bucket"],
+      region: setup["restore_bucket.field.region"],
+      folder: setup["restore_bucket.field.prefix"],
+    });
+  },
+);
+
 it("uses Galician series labels on the first setup screen", () => {
   expect(seriesPurposeLabel("standard", "gl-ES")).toBe("Facturas simplificadas (tíckets)");
 });
@@ -3510,13 +3547,15 @@ function galicianDownloadSource(locale: "en" | "gl-ES"): Strings {
 }
 
 function packText(locale: keyof typeof PACK_WORDS): Strings {
-  const { title, heading, masterKeyLabel, masterKeyQr, cloudQr } = PACK_WORDS[locale];
+  const { title, heading, masterKeyLabel, masterKeyQr, cloudQr, recovery } = PACK_WORDS[locale];
   return {
     title,
     heading: heading("{venue}"),
     masterKeyLabel: masterKeyLabel("{keyName}"),
     masterKeyQr,
     cloudQr: cloudQr("{host}"),
+    ...Object.fromEntries(textLeaves("recovery", recovery)),
+    "recovery.places": recovery.places("{day}"),
   };
 }
 

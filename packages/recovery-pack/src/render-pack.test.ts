@@ -6,7 +6,7 @@ import { getDocument, OPS } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { PDFDocument, PDFName, PDFString } from "pdf-lib";
 import { MAX_PACK_PDF, type RecoveryPackFile } from "./pack-file.js";
 import { readRecoveryPackPdf } from "./read-pack-pdf.js";
-import { PACK_WORDS, PART_WORDS } from "./i18n/pack-words.js";
+import { PACK_WORDS, PART_WORDS, type PackCoverLocale } from "./i18n/pack-words.js";
 import {
   packDates,
   renderRecoveryPack,
@@ -110,6 +110,13 @@ async function rendered(bytes: Uint8Array, scale = 0, scanned?: readonly number[
 
 const squash = (text: string) => text.replace(/\s+/g, "");
 
+/** What page 1 says under the codes when no copy was set up. */
+function stepsText(locale: PackCoverLocale, day: string, cloud = false): string {
+  const { heading, spare, cloudStart, steps, places, none } = PACK_WORDS[locale].recovery;
+  const numbered = steps.map((step, index) => `${index + 1}. ${step}`);
+  return [heading, spare, ...(cloud ? [cloudStart] : []), ...numbered, places(day), none].join(" ");
+}
+
 it("starts %PDF- and ends %%EOF, the two marks the dashboard's makeRecoveryPack checks", async () => {
   const bytes = await renderRecoveryPack(input());
   const text = (from: number, to?: number) =>
@@ -119,10 +126,19 @@ it("starts %PDF- and ends %%EOF, the two marks the dashboard's makeRecoveryPack 
 });
 
 describe("the master key's page", () => {
-  it("the pack's first page has the key box with its name, the key's QR code and nothing else", async () => {
+  it("the pack's first page has the key box with its name, the key's QR code, the steps and nothing else", async () => {
     const [page] = await rendered(await renderRecoveryPack(input()), 3, [0]);
     expect(page!.text).toBe(
-      "Waitron recovery pack · Bar Nora Master key · 2026-11-23 · QZJV 88DP 74BA YPVB RRM5 XFV2 WPQY B5M5 Master key",
+      "Waitron recovery pack · Bar Nora Master key · 2026-11-23 · QZJV 88DP 74BA YPVB RRM5 XFV2 WPQY B5M5 Master key " +
+        "If the box has failed or is lost " +
+        "If you have a spare box, scan the QR code on it instead of following these steps. " +
+        "1. Install Waitron on a new box and open its setup page. " +
+        "2. Accept your browser's warning and choose Join or recover. " +
+        "3. Open one of your copies. If there is a continuous copy, try it first. " +
+        "4. When it asks for the master key, type the key above or scan its code. " +
+        "5. Choose Review backup, check it, then choose Restore backup. " +
+        "Where your copies were on 12 Oct 2026 " +
+        "No copies were set up when this pack was made. Once they are, print a new pack from Backups.",
     );
     expect(page!.qr).not.toBeNull();
   });
@@ -141,15 +157,16 @@ describe("the master key's page", () => {
   it("is in Spanish for a Spanish speaker", async () => {
     const pages = await rendered(await renderRecoveryPack(input({ locale: "es" })));
     expect(pages[0]!.text).toBe(
-      "Paquete de recuperación de Waitron · Bar Nora Clave maestra · 2026-11-23 · QZJV 88DP 74BA YPVB RRM5 XFV2 WPQY B5M5 Clave maestra",
+      "Paquete de recuperación de Waitron · Bar Nora Clave maestra · 2026-11-23 · QZJV 88DP 74BA YPVB RRM5 XFV2 WPQY B5M5 Clave maestra " +
+        stepsText("es", "12 oct 2026"),
     );
   });
 
   it.each([
-    ["ca-ES", "Inicia el local a Waitron Cloud"],
-    ["ca-ES-valencia", "Inicia el local en Waitron Cloud"],
-    ["gl-ES", "Inicia o local en Waitron Cloud"],
-  ] as const)("prints and reopens a recovery pack in %s", async (locale, cloud) => {
+    ["ca-ES", "Inicia el local a Waitron Cloud", "12 d’oct. 2026"],
+    ["ca-ES-valencia", "Inicia el local en Waitron Cloud", "12 d’oct. 2026"],
+    ["gl-ES", "Inicia o local en Waitron Cloud", "12 out. 2026"],
+  ] as const)("prints and reopens a recovery pack in %s", async (locale, cloud, day) => {
     const title =
       locale === "gl-ES"
         ? "Paquete de recuperación de Waitron"
@@ -165,7 +182,7 @@ describe("the master key's page", () => {
     const pages = await rendered(bytes);
     expect(pages).toHaveLength(1);
     expect(pages[0]!.text).toBe(
-      `${title} · Bar Nora ${key} · 2026-11-23 · QZJV 88DP 74BA YPVB RRM5 XFV2 WPQY B5M5 ${key} ${cloud} · rescue.venue.example`,
+      `${title} · Bar Nora ${key} · 2026-11-23 · QZJV 88DP 74BA YPVB RRM5 XFV2 WPQY B5M5 ${key} ${cloud} · rescue.venue.example ${stepsText(locale, day, true)}`,
     );
     const pdf = await PDFDocument.load(bytes);
     expect(pdf.getTitle()).toBe(title);
