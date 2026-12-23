@@ -16,6 +16,7 @@ import {
   settlementForPaidBill,
   checkedFoundBill,
 } from "./paid-settlement.js";
+import * as cards from "./settled-cards.js";
 import * as payInvoice from "./pay-invoice-choice.js";
 import * as tillStorage from "./local-storage.js";
 import { shownInvoiceOf } from "./held-invoice.js";
@@ -234,6 +235,8 @@ export class BillPaymentResults {
   ): Promise<void> {
     if (this.app.activeTabId() === billId) this.app.setBillBalance(balance);
     const now = this.app.billPayingNow(id);
+    // Pay just opened from Find a bill still needs the mark, to say that the amount changed.
+    if (!now?.found) cards.settleWindowCards(this.app.unknownCardOutcome, balance.payments);
     if (now !== null) {
       let taken = now.taken;
       if (
@@ -321,6 +324,7 @@ export class BillPaymentResults {
       return;
     this.app.seen(balance.payments);
     reread.retry = false;
+    cards.settleWindowCards(this.app.unknownCardOutcome, balance.payments);
     if (reread.billId === undefined)
       await this.showBillPayingBalance(reread.dialogId, billId, balance, sentAt);
     let ended = false;
@@ -328,8 +332,6 @@ export class BillPaymentResults {
     for (const [id, taken] of [...reread.pending]) {
       const payment = balance.payments.find((shown) => shown.id === id);
       if (payment?.state === "pending") continue;
-      if (payment && this.app.billPayingNow(reread.dialogId)?.found)
-        reader.checkedWindowCard(this.app.unknownCardOutcome, billId, { payment, balance });
       if (payment === undefined || (await this.#onPendingEnded(reread, taken, payment, balance))) {
         reread.pending.delete(id);
         ended = true;
@@ -389,7 +391,7 @@ export class BillPaymentResults {
   #checkRefusal?: PayRefusal;
   #checked(open: BillPaying, result: BillPaymentResult | PayRefusal): result is BillPaymentResult {
     const checked = "payment" in result;
-    reader.checkedWindowCard(this.app.unknownCardOutcome, open.billId, result);
+    cards.noteCheckedCard(this.app.unknownCardOutcome, open.billId, result);
     if (!open.refusal || open.refusal.code === "unread" || open.refusal === this.#checkRefusal) {
       this.#checkRefusal = checked ? undefined : result;
       if (open.refusal || !checked)
@@ -871,9 +873,9 @@ export class BillPaymentResults {
       release();
     };
     const card = asked.pay.method === "card";
-    const markUnknown = (windowCause?: "reader" | "pending") => {
-      const marks = this.app.unknownCardOutcome;
-      marks.set(key, reader.markWindow(marks.get(key), request.submissionId, windowCause));
+    const marks = this.app.unknownCardOutcome;
+    const markUnknown = (cause?: "reader" | "pending", held?: BillBalance) => {
+      marks.set(key, reader.markWindow(marks.get(key), request.submissionId, cause, held));
       this.app.requestUpdate();
     };
     const stripeReader = this.app.cardReader() === "stripe_terminal";
@@ -908,8 +910,8 @@ export class BillPaymentResults {
             ? await readerStop?.answer
             : undefined;
         if (replaced()) throw disconnected;
-        if (card && result.outcome === "timeout") markUnknown("reader");
-        if (card && result.outcome === "pending") markUnknown("pending");
+        if (card && result.outcome === "timeout") markUnknown("reader", result.balance);
+        if (card && result.outcome === "pending") markUnknown("pending", result.balance);
         const cancelled = stoppedOnReader(stopOutcome, stripeReader, result);
         settle(undefined, result.payment.state === "pending");
         this.app.taken(open.billId, asked.choice.kind === "items", result);
@@ -919,8 +921,10 @@ export class BillPaymentResults {
           if (result.invoice) void this.app.printOwedReceipt(result.paidOn ?? open.billId);
           if (open.found && !result.paidOn && result.invoice) this.app.releasePaidBill(open);
           else if (open.found && !result.paidOn) await this.app.refreshCollection(open.billId);
+          if (cards.settleAnsweredCard(marks, result)) this.app.requestUpdate();
           return;
         }
+        cards.settleAnsweredCard(marks, result);
         await this.onBillPaid(open, result, submission, cancelled);
       } catch (cause) {
         const error = replaced() ? disconnected : cause;
@@ -929,7 +933,7 @@ export class BillPaymentResults {
           (keyed.request.submissionId === previous?.request.submissionId || noAnswer) &&
           READER_REFUSED_BEFORE_LOOKUP.has(code);
         const missing = reader.missingCharge(out.checking, code, submission.pendingRefusal);
-        if (missing) reader.clearMissing(this.app.unknownCardOutcome, key, request.submissionId);
+        if (missing) reader.clearMissing(marks, key, request.submissionId);
         else if (card && (noAnswer || previous?.unconfirmed === true))
           markUnknown(reader.refusedCause(error));
         settle(missing ? undefined : error);

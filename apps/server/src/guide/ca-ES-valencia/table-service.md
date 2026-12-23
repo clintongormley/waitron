@@ -1237,7 +1237,8 @@ quan se’n vagen els clients. Per a una altra ronda, toca **Carta** al costat e
 plat en una caixa ampla. La caixa obri un compte buit per a la ronda.
 
 Si no, el peu manté **Cobra** i **Envia**. **Envia** apareix en gris quan no tens res per enviar.
-**Cobra** mostra el que encara deu este compte, inclosos els plats que encara no s’han enviat. Sense
+**Cobra** mostra el que encara deu este compte, inclosos els plats que encara no s’han enviat
+i descomptant els pagaments amb targeta que encara esperen resposta. Sense
 **Cobra pagaments**, **Per pagar** mostra eixe import en lloc de **Cobra**. Quan més d’un compte deu
 diners, busca **Pendent de pagar en esta taula**. Inclou els plats que no has enviat de qualsevol
 compte de la taula. Quan la comanda té botons, el saldo es queda damunt d’ells mentre et desplaces.

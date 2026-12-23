@@ -529,7 +529,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   or a part payment already counted when the bill was reopened. Check the balance
   when you reopen Pay before the reader answers. Check which amount the list names if the
   bill has both an unanswered send and a reader warning. Check how a decline reports a
-  change of balance after Back and on reopening.
+  change of balance after Back. Reopening the bill drops the unanswered card warning without
+  naming the declined card; check whether it should name it.
   Selected dishes and guest shares remain in slice 4.
   Wide Counter weighing stays inline until there is a drawing for the
   [weighing sheet](superpowers/specs/2026-12-09-counter-on-the-new-order-column-design.md#45-other-pieces-on-the-order-screen).

@@ -18,6 +18,7 @@ import { setLocale, t } from "../i18n/t.js";
 import { DraftStore } from "../state/draft-sync.js";
 import { toDraftLineInput } from "../state/draft-lines.js";
 import type { OrderLine } from "../state/working-order.js";
+import type { PartyBill } from "../api/floor-api.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import {
   beer,
@@ -546,6 +547,133 @@ describe("the order foot's Pay", () => {
     await el.updateComplete;
     expect(amount(el)).toBe("€10.00");
     expect(still(el)).toBe("€15.00");
+  });
+
+  describe("while a card waits for its answer", () => {
+    /** A bill of 10.00 holding `reserved` for the card. */
+    const waiting = (reserved: string, outstanding: string) => ({
+      bills: [{ ...footerBill, hasPayments: true }],
+      billBalance: { ...footerBalance, received: "0.00", reserved, outstanding },
+    });
+    const heading = (el: TillTableOrderScreen) =>
+      el.shadowRoot!.querySelector("[data-table-menu]")!.getAttribute("sheet-heading");
+    const orderAmount = (el: TillTableOrderScreen) =>
+      el.shadowRoot!.querySelector("[data-order-amount]");
+    const second = {
+      ...footerBill,
+      workingOrderId: "wo-5",
+      billNumber: 2,
+      total: "5.00",
+      outstanding: "5.00",
+    };
+
+    it("names on Pay and Bill actions what the card leaves to pay", async () => {
+      const { el } = await mountFooter(waiting("4.00", "6.00"));
+      expect.soft(amount(el)).toBe("€6.00");
+      expect.soft(heading(el)).toBe("Bill 1 · €6.00");
+      const asked = capture(el, "bill-pay");
+      await userEvent.click(foot(el, "pay")!);
+      expect(asked).toMatchObject([{ way: "whole" }]);
+    });
+
+    it("adds an unsent dish to what the card leaves to pay", async () => {
+      const { el } = await mountFooter({ ...waiting("4.00", "6.00"), draftStore: unsent() });
+      expect(amount(el)).toBe("€12.50");
+      expect(heading(el)).toBe("Bill 1 · €12.50");
+    });
+
+    const discount: PartyBill["discounts"][number] = {
+      id: "d-10",
+      lines: [],
+      target: { kind: "bill" },
+      action: "discount_percent",
+      percentBp: 1000,
+      amount: null,
+      takes: "1.00",
+      holds: "yes",
+      origin: "given",
+      reasonName: "Regular",
+    };
+
+    it("keeps the bill's own figure as Pay's hidden room while the box prices the unsent dish", async () => {
+      const { el } = await mountFooter({
+        ...waiting("4.00", "6.00"),
+        bills: [{ ...footerBill, hasPayments: true, discounts: [discount] }],
+        draftStore: unsent(),
+        api: { getDraftPreview: () => new Promise<never>(() => {}) } as never,
+      });
+      expect(foot(el, "pay")!.querySelector(".foot-amount-held")!.textContent).toBe("€16.50");
+      expect(heading(el)).toBe("Bill 1");
+    });
+
+    it("says Pay without an amount when the card takes all of it, and still opens the payment", async () => {
+      const { el } = await mountFooter(waiting("10.00", "0.00"));
+      expect.soft(foot(el, "pay")!.querySelector(".foot-amount")).toBeNull();
+      expect
+        .soft(foot(el, "pay")!.querySelector(".foot-amount-held")?.getAttribute("aria-hidden"))
+        .toBe("true");
+      expect.soft(heading(el)).toBe("Bill 1");
+      const asked = capture(el, "bill-pay");
+      await userEvent.click(foot(el, "pay")!);
+      expect(asked).toMatchObject([{ way: "whole" }]);
+    });
+
+    it.each([
+      ["4.00", "6.00"],
+      ["10.00", "0.00"],
+    ])(
+      "repeats no amount beside the totals for a person who may not take payment (%s waiting)",
+      async (reserved, outstanding) => {
+        const { el } = await mountFooter({ ...waiting(reserved, outstanding), canSettle: false });
+        expect(el.shadowRoot!.querySelector("[data-bill-totals]")).not.toBeNull();
+        expect(orderAmount(el)).toBeNull();
+      },
+    );
+
+    it("keeps the overpaid amount on Bill actions", async () => {
+      const { el } = await mountFooter({
+        bills: [{ ...footerBill, hasPayments: true, outstanding: "0.00", overpaid: "5.00" }],
+        billBalance: {
+          ...footerBalance,
+          received: "5.00",
+          reserved: "10.00",
+          outstanding: "-5.00",
+          overpaid: "5.00",
+        },
+      });
+      expect(heading(el)).toBe("Bill 1 · €5.00 overpaid");
+    });
+
+    it.each([
+      ["4.00", "6.00", "€6.00"],
+      ["10.00", "0.00", undefined],
+    ])(
+      "keeps the table's total and gives the bill list Pay's amount (%s waiting)",
+      async (reserved, outstanding, listed) => {
+        const over = waiting(reserved, outstanding);
+        const { el } = await mountFooter({
+          ...over,
+          party: { ...footerParty, outstanding: "15.00", billCount: 2 },
+          bills: [...over.bills, second],
+        });
+        expect(still(el)).toBe("€15.00");
+        expect(
+          el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-menu-row"]>(
+            '[data-switch-bill="wo-4"] wt-menu-row',
+          )!.value,
+        ).toBe(listed);
+      },
+    );
+
+    it("leaves Pay alone for another bill's waiting card", async () => {
+      const over = waiting("4.00", "6.00");
+      const { el } = await mountFooter({
+        ...over,
+        billBalance: { ...over.billBalance, workingOrderId: "wo-5" },
+      });
+      expect(amount(el)).toBe("€10.00");
+      expect(heading(el)).toBe("Bill 1 · €10.00");
+    });
   });
 
   it("leaves the local recovery copy out of Pay and Still to pay", async () => {

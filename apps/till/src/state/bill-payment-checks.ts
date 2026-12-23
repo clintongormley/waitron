@@ -51,6 +51,8 @@ import type { TableBillActionsHost } from "../screens/table-bill-actions.js";
 import type { BillRevisions } from "../api/floor-api.js";
 import type { AllocationPreview, BillBalance } from "../api/payments-api.js";
 import type { BillPaymentInFlight, PendingBillPayment } from "./till-app-types.js";
+import type { CardOutcomeMark } from "./presented-reader.js";
+import { readWindowCards } from "./settled-cards.js";
 
 type Actions = Pick<
   PrintBillHost & TableBillActionsHost & CancelCreditHost & CloseWithoutPayingHost,
@@ -98,7 +100,7 @@ interface Host {
   readonly draftSync: Pick<DraftSync, "expectedEditFor"> | undefined;
   readonly store: Pick<WorkingOrderStore, "loadGeneration" | "revision">;
   readonly unansweredPayments: Pick<Map<string, PendingBillPayment>, "get" | "delete">;
-  readonly unknownCardOutcome: Pick<Set<string>, "has">;
+  readonly unknownCardOutcome: Map<string, CardOutcomeMark>;
   readonly equipmentFlow: Pick<
     TillDeviceEquipment,
     "setPayEquipmentError" | "readForSheet" | "readEquipmentBounded"
@@ -601,6 +603,14 @@ export class BillPaymentChecks {
       this.billPaying = { ...open, lines: this.counterPayLines(open.refunding) };
   }
 
+  /** Dishes whose card was not taken may be back on the bill since it was read. */
+  async #showCardSettled(id: number, order: PayingOrder): Promise<void> {
+    const now = this.actions.billPayingNow(id);
+    if (now === null || now.busy) return;
+    const balance = await this.host.payResults.rereadBillPaying(id, order.billId);
+    if (balance) await this.rereadPayingOrder(order, balance);
+  }
+
   async openBillPaying(
     way: PayWay,
     lines: PayLine[],
@@ -671,7 +681,18 @@ export class BillPaymentChecks {
       const now = this.actions.billPayingNow(open.id);
       return now !== null && !now.busy && !this.billPayLocked(now);
     });
-    const balance = await this.host.payResults.rereadBillPaying(open.id, billId, order, liveRefund);
+    const { unknownCardOutcome: marks, payResults } = this.host;
+    const cardReads = readWindowCards(marks, this.actions.api, billId, [billId]);
+    const balance = await payResults.rereadBillPaying(open.id, billId, order, liveRefund);
+    // One after another: an older read of the bill answering last would show an old amount.
+    let shown = Promise.resolve();
+    for (const read of cardReads)
+      void read.then((changed) => {
+        if (!changed) return;
+        const now = this.actions.billPayingNow(open.id);
+        if (now) this.billPaying = { ...now };
+        shown = shown.then(() => this.#showCardSettled(open.id, order));
+      });
     if (waitForBalance && balance?.reserved === "0.00") {
       const now = this.actions.billPayingNow(open.id);
       // The waiter may have opened a way to pay, and typed in it, while the balance was read.

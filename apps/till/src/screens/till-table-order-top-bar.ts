@@ -121,8 +121,7 @@ export class TableOrderTopBar {
   #billPicker(): TemplateResult | typeof nothing {
     const draft = this.options.draftStore();
     const hideAmount =
-      this.options.pay().payQuoteOut(draft) ||
-      (this.options.pay().billHasUnsent() && overpaidOf(this.options.shownBill() ?? null) !== null);
+      this.options.pay().billHasUnsent() && overpaidOf(this.options.shownBill() ?? null) !== null;
     return billSwitcher({
       balance: this.options.pay().balanceShown(),
       party: this.options.host.party,
@@ -136,7 +135,7 @@ export class TableOrderTopBar {
         this.options.host.party,
         this.options.host.tableHeading,
       ),
-      shownOwes: hideAmount ? null : this.options.pay().payEstimate(draft),
+      shownOwes: hideAmount ? null : this.options.pay().payAmount(draft),
       newBillBusy: this.options.host.newBillBusy,
       place: () => this.options.placeOrderPanels(),
       onSwitch: this.switchBill,

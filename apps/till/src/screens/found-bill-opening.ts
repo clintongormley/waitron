@@ -661,7 +661,7 @@ export class FoundBillOpening {
       if (reopened?.paid) return await showPaid();
       let row;
       try {
-        row = await api.getFindBill(workingOrderId, { signal: paymentRead ?? signal });
+        row = await collection.readFoundBill(h, workingOrderId, paymentRead ?? signal);
       } catch (error) {
         if (!recorded || !isOrderGone(error)) throw error;
         if (!current()) return;

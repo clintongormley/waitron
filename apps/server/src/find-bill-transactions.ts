@@ -310,6 +310,18 @@ async function tipHistory(tx: Transaction, ids: string[]) {
   }
   return history;
 }
+
+/** Those of `saleIds`, each a receipt or a full invoice and none a corrective, that have a
+ * correction and stand at zero. */
+async function cancelledIds(tx: Transaction, saleIds: string[]): Promise<Set<string>> {
+  if (saleIds.length === 0) return new Set();
+  // With no correction the sum is NULL, so a free receipt is not cancelled.
+  const { rows } = await tx.execute<{ id: string }>(sql`select s.id from sales s
+    where s.id in (select value from json_each(${JSON.stringify(saleIds)}))
+      and s.total + (select sum(k.total) from sales k where ${correctivesOf(sql`k`, sql`s.id`)}) = 0`);
+  return new Set(rows.map((row) => row.id));
+}
+
 export async function readFindTransactions(
   tx: Transaction,
   query: TransactionsQuery,
@@ -370,10 +382,15 @@ export async function readFindTransactions(
     tx,
     rows.filter((row) => row.type === "tip").map((row) => row.id),
   );
+  const cancelled = await cancelledIds(
+    tx,
+    rows.filter((row) => row.type === "sale" || row.type === "full-invoice").map((row) => row.id),
+  );
   return {
     rows: rows.map((row) => ({
       ...(query.type === "overpaid" ? { billNumber: row.bill_number } : {}),
       ...(row.type === "tip" ? { keptTips: history.get(row.id)! } : {}),
+      ...(cancelled.has(row.id) ? { cancelled: true as const } : {}),
       transactionId: `${query.type === "overpaid" ? row.type : row.refund_id === null ? "sale" : "refund"}:${row.id}`,
       refundId: row.refund_id,
       saleId: row.sale_id,

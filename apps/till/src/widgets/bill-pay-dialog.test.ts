@@ -1371,6 +1371,23 @@ describe("till-bill-pay-dialog: paying for items", () => {
     expect(root(el).querySelectorAll("[data-quiet-pay-way]")).toHaveLength(4);
   });
 
+  it("keeps the box's last amount for the dishes on Cash when the bill moves", async () => {
+    const el = await mount({ quiet: true, cardReader: "simulator" });
+    await pick(el, "line", "1");
+    await pick(el, "line", "3");
+    await showCardQuote(el, "41.00");
+    await click(el, "[data-items-continue]");
+    await click(el, "[data-quiet-pay-cash]");
+    const due = () => text(root(el).querySelector("[data-cash-pay] [data-quiet-pay-amount]"));
+    expect(due()).toBe("€41.00");
+    for (const outstanding of ["95.00", "40.00"]) {
+      el.balance = { ...el.balance!, total: outstanding, outstanding };
+      el.quoteContext = `bill at ${outstanding}`;
+      await el.updateComplete;
+      expect(due()).toBe("€41.00");
+    }
+  });
+
   it.each([false, true])(
     "returns to Items when a reviewed dish leaves the bill (Cash open: %s)",
     async (cashOpen) => {
@@ -2947,7 +2964,7 @@ describe("till-bill-pay-dialog: on a handheld", () => {
       ["whole", "Toda la cuenta 120,00 €", true],
       ["share", "Dividir a partes iguales entre comensales", false],
       ["items", "Artículos elige los platos", false],
-      ["contribution", "Una cantidad escríbelo", false],
+      ["contribution", "Una cantidad escríbela", false],
     ]);
     expect(text(root(el).querySelector("[data-quiet-pay-card]"))).toBe("Cobrar 120,00 €");
     expect(text(root(el).querySelector("[data-quiet-pay-cash]"))).toBe("Efectivo");

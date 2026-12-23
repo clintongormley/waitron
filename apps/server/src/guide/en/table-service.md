@@ -1178,7 +1178,7 @@ a wide till. The till opens an empty bill for the round.
 
 Otherwise, the foot keeps **Pay** and **Send**. **Send** is grey when you have nothing to send.
 **Pay** shows what this bill still owes,
-including dishes not yet sent. Without **Take payments**, **To pay** shows that amount instead of
+including dishes not yet sent, less any card payment still waiting for an answer. Without **Take payments**, **To pay** shows that amount instead of
 **Pay**. When more than one bill owes money, look for **Still to pay at this table**. It includes
 dishes you haven't sent on any of the table's bills. When the order has buttons, the balance stays
 above them as you scroll. Open **Pay** to choose a receipt language or a full invoice. To enter invoice

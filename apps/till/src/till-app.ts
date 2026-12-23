@@ -3742,6 +3742,7 @@ export class TillApp extends TillStartup {
     hasLeftParty: (...args) => this.#tableChecks.hasLeftParty(...args),
     sentNow: () => this.#tableChecks.sentNow(),
     tableAllergy: this.#tableAllergy,
+    unknownCardOutcome: this.#unknownCardOutcome,
     payResults: this.#payResults,
     tableOpener: this.#tableOpener,
     billRefunding: () => this.billRefunding,

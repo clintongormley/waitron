@@ -395,7 +395,12 @@ describe("Find Transactions SQL paging", () => {
       const bounded = statements.filter((s) => /limit \? offset \?/i.test(s.sql));
       expect(bounded).toHaveLength(1);
       expect(bounded[0]!.params.slice(-2)).toEqual([50, 50]);
-      expect(statements.every((s) => /count\(\*\)|limit \? offset \?/i.test(s.sql))).toBe(true);
+      const pageIds = JSON.stringify(result.rows.map((r) => r.saleId));
+      const ofPage = statements.filter((s) => s.params.length === 1 && s.params[0] === pageIds);
+      expect(ofPage).toHaveLength(1);
+      expect(
+        statements.every((s) => s === ofPage[0] || /count\(\*\)|limit \? offset \?/i.test(s.sql)),
+      ).toBe(true);
       execute.mockRestore();
     });
   });
@@ -1440,6 +1445,64 @@ describe("Find a bill names a corrective leaving nothing owing a cancellation", 
     });
     expect(await typeOf(cancel)).toBe("cancellation");
     expect((await list()).rows.filter((r) => r.refundId === refund.id)).toEqual([]);
+  });
+});
+
+describe("Find a bill marks a receipt or full invoice whose corrections leave nothing owing", () => {
+  const customer = { counterpartyTaxId: "B12345674", counterpartyLegalName: "Customer SL" };
+  const unpaid = (values: Partial<typeof sales.$inferInsert> = {}) => invoice(values, false);
+  const marked = async () =>
+    new Set((await list()).rows.filter((r) => r.cancelled).map((r) => r.transactionId));
+
+  it("marks one cancelled unpaid, and not its cancellation, one corrected in part, one unpaid or a free one", async () => {
+    const receipt = await unpaid();
+    await invoice({ correctsSaleId: receipt, total: -1210 });
+    await settle(receipt);
+    const full = await unpaid(customer);
+    await invoice({ ...customer, correctsSaleId: full, total: -210 });
+    await invoice({ ...customer, correctsSaleId: full, total: -1000 });
+    const part = await unpaid(customer);
+    await invoice({ ...customer, correctsSaleId: part, total: -1209 });
+    const owing = await unpaid(customer);
+    const free = await invoice({ total: 0 });
+    expect(await marked()).toEqual(new Set([`sale:${receipt}`, `sale:${full}`]));
+    const rows = (await list()).rows;
+    for (const id of [part, owing, free]) {
+      const row = rows.find((r) => r.saleId === id);
+      expect(row).toBeDefined();
+      expect(row).not.toHaveProperty("cancelled");
+    }
+  });
+
+  it("marks one replaced, then cancelled through its replacement, and not one only replaced", async () => {
+    const receipt = await unpaid();
+    const replacement = await invoice({ correctsSaleId: receipt, replacesOriginal: true });
+    await invoice({ correctsSaleId: replacement, total: -1210 });
+    await settle(receipt);
+    const replaced = await unpaid(customer);
+    await invoice({ ...customer, correctsSaleId: replaced, replacesOriginal: true });
+    expect(await marked()).toEqual(new Set([`sale:${receipt}`]));
+  });
+
+  it("marks one paid and then wholly refunded, which keeps its way of paying, and not its refund's row", async () => {
+    const receipt = await invoice();
+    await invoice({ correctsSaleId: receipt, total: -1210 });
+    const refund = await returned(receipt, { appliedAmount: 1210, tipAmount: 0 });
+    expect(await marked()).toEqual(new Set([`sale:${receipt}`]));
+    const rows = (await list()).rows;
+    expect(rows.find((r) => r.transactionId === `sale:${receipt}`)?.methods).toEqual([
+      { method: "cash", last4: null },
+    ]);
+    expect(rows.some((r) => r.refundId === refund.id)).toBe(true);
+  });
+
+  it("marks a receipt made a full invoice, and that full invoice, only once the full invoice is cancelled", async () => {
+    const swap = await seedReissuedReceipt(venue, await parked(venue, "Small beer"));
+    expect(await marked()).toEqual(new Set());
+    await invoice({ ...customer, correctsSaleId: swap.fullInvoice.saleId, total: -900 });
+    expect(await marked()).toEqual(
+      new Set([`sale:${swap.receipt.saleId}`, `sale:${swap.fullInvoice.saleId}`]),
+    );
   });
 });
 

@@ -9,6 +9,7 @@ import type { StringKey } from "../i18n/strings.js";
 import { owedChangedWords } from "../state/counter-owed.js";
 import { isOrderGone } from "../state/counter-copies-read.js";
 import { TABLE_REQUEST_LIMIT_MS } from "../state/draft-request.js";
+import { readFoundCards, settleFoundCards } from "../state/settled-cards.js";
 import { withinLimit } from "../state/write-answer.js";
 
 import { foundBillEdit } from "../state/bill-edit.js";
@@ -49,6 +50,21 @@ async function readFoundDebt(api: TillApi, id: string, stop: AbortSignal) {
   return row.stillOwed === "0.00" ? null : row;
 }
 
+/** The bill as Find a bill opens it. What the box says of its marked cards is read first, so the
+ * bill's own amount, read after it, counts any card the box has ended. */
+export async function readFoundBill(h: FoundBillOpeningHost, id: string, signal: AbortSignal) {
+  const api = h.api();
+  const { payments } = await readFoundCards(h.unknownCardOutcome, api, id, signal);
+  const row = await api.getFindBill(id, { signal });
+  if (!signal.aborted && row.stillOwed !== "0.00") settleMarked(h, id, payments);
+  return row;
+}
+
+function settleMarked(h: FoundBillOpeningHost, id: string, payments: BillPaymentView[]) {
+  const payOpen = h.wholePay().presentedNow() !== null;
+  settleFoundCards(h.unknownCardOutcome, h.api(), id, { payments }, payOpen);
+}
+
 // A pending reader can remove the collection options from the reply while the bill still owes.
 function collectionAfterRead(before: Bill, row: Bill, waiting: boolean) {
   return row.pendingReader || waiting
@@ -76,7 +92,7 @@ export async function checkClosedPayment(
   id: string,
   current: () => boolean,
 ) {
-  if (!h.paymentChecks().billPaymentHeld(id) && !h.unknownCardOutcome.get(id)?.windowSubmissionId)
+  if (!h.paymentChecks().billPaymentHeld(id) && !h.unknownCardOutcome.get(id)?.windowCards)
     return false;
   const closed = await closeRefreshedBill(h, id, false);
   if (closed && current()) h.renderRoot().querySelector("till-find-bill-screen")?.readAgain();
@@ -93,7 +109,7 @@ async function closeRefreshedBill(host: FoundBillOpeningHost, id: string, failed
   const checks = host.paymentChecks();
   const session = host.operatorSession();
   const held = checks.billPaymentHeld(id);
-  const readerKey = host.unknownCardOutcome.get(id)?.windowSubmissionId;
+  const readerKey = host.unknownCardOutcome.get(id)?.windowCards?.[0]?.id;
   let warning: StringKey | undefined;
   const paying = checks.billPaying;
   const refusal = paying?.found && paying.billId === id ? paying.refusal : null;
@@ -185,6 +201,7 @@ export async function refreshCollection(
   )
     return;
   const stop = opening.startRead().signal;
+  const { balance, payments } = await readFoundCards(h.unknownCardOutcome, api, billId, stop);
   const row = await readFoundDebt(api, billId, stop);
   const open = checks.billPaying;
   if (
@@ -206,7 +223,8 @@ export async function refreshCollection(
     return;
   }
   if (!before) return;
-  const waiting = !!back?.balance?.payments.some(
+  settleMarked(h, billId, payments);
+  const waiting = !!(back && (balance ?? back.balance))?.payments.some(
     (p) => p.state === "pending" && p.entry === "reader",
   );
   opening.showCollection(
@@ -216,6 +234,6 @@ export async function refreshCollection(
     waiting,
   );
   if (back && row.stillOwed === before.row.stillOwed) return;
-  if (back && mark?.fromWindow) h.setFindBillError({ code: "bill.allocation_changed" });
+  if (back && mark?.windowCards) h.setFindBillError({ code: "bill.allocation_changed" });
   h.renderRoot().querySelector("till-find-bill-screen")?.readAgain();
 }

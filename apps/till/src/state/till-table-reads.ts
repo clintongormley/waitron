@@ -16,6 +16,8 @@ import type { FloorRead } from "./floor-read.js";
 import type { GuestBillLinesRead } from "./guest-bill.js";
 import type { settlementFlow } from "./paid-settlement.js";
 import type { BillPaying } from "./table-pay-quote.js";
+import type { CardOutcomeMark } from "./presented-reader.js";
+import { readWindowCards, settleWindowCards } from "./settled-cards.js";
 import { emptyPrintStatus, type TablePrintStatus } from "./table-print-status.js";
 import type { BillRefunding, OwnBillsHold, SettlementDocument } from "./till-app-types.js";
 import type { TableBillNavigationHost } from "./till-table-bill-navigation.js";
@@ -44,6 +46,7 @@ interface ReadHost {
   hasLeftParty(partyId: string, sent: Sent): boolean;
   sentNow(): Sent;
   tableAllergy: Pick<TableAllergy, "request">;
+  unknownCardOutcome: Map<string, CardOutcomeMark>;
   payResults: Pick<BillPaymentResults, "pendingReread" | "nextTick" | "showBillPayingBalance">;
   tableOpener: Pick<TillTableOpening, "writeTableAddress">;
   billRefunding(): BillRefunding | null;
@@ -699,11 +702,24 @@ export class TillTableReads {
     const paying = this.host.billPaying();
     const open = paying?.surface === "table" && paying.billId === billId;
     const reads = bill?.hasPayments === true || bill?.bookingPaymentWaiting === true;
+    const marks = this.host.unknownCardOutcome;
+    if (billId !== undefined && known === undefined) {
+      // A bill whose only card failed has `hasPayments` false, so the read below is skipped for it.
+      const own = reads || open ? billId : undefined;
+      const watched = this.host.payResults.pendingReread?.billId;
+      // Not awaited: the table's bill is shown without it.
+      for (const read of readWindowCards(marks, this.nav.api(), billId, [own, watched]))
+        void read.then((settled) => {
+          if (settled) this.host.requestUpdate();
+        });
+    }
     if (billId === undefined || (!reads && !open)) {
       this.host.setBillBalance(null);
+      if (known && settleWindowCards(marks, known.payments)) this.host.requestUpdate();
       return true;
     }
     if (known?.workingOrderId === billId) {
+      settleWindowCards(marks, known.payments);
       this.host.setBillBalance(known);
       return true;
     }
@@ -723,7 +739,10 @@ export class TillTableReads {
       if (read === this.#billBalanceRead) {
         if (open)
           await this.host.payResults.showBillPayingBalance(paying.id, billId, balance, sentAt);
-        else this.host.setBillBalance(balance);
+        else {
+          settleWindowCards(marks, balance.payments);
+          this.host.setBillBalance(balance);
+        }
         return true;
       }
     } catch {

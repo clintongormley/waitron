@@ -426,6 +426,117 @@ it("leaves a tip typed for the card on Pay out of Cash", async () => {
   expect(text(find(el, "[data-quiet-pay-amount]"))).toBe(money("80.52"));
 });
 
+/** The bill's balance as another till leaves it, with the new quote context the app gives it. */
+async function billMoves(el: TillBillPayDialog, outstanding: string) {
+  el.balance = { ...el.balance!, total: outstanding, outstanding };
+  el.quoteContext = `table bill at ${outstanding}`;
+  await el.updateComplete;
+}
+const due = (el: TillBillPayDialog) => text(find(el, "[data-quiet-pay-amount]"));
+const tiles = (el: TillBillPayDialog) =>
+  [...root(el).querySelectorAll<HTMLElement & { label: string }>("[data-cash-tile]")].map(
+    (each) => each.label,
+  );
+
+it("Cash follows the whole bill up and down with nothing typed, its tiles too", async () => {
+  const el = await mount();
+  await openCash(el, reads(el));
+
+  await billMoves(el, "85.52");
+  expect(due(el)).toBe(money("85.52"));
+  expect(tiles(el)).toEqual([t("bill_pay.cash_exact"), "€90", "€100", "€150"]);
+  await billMoves(el, "75.52");
+  expect(due(el)).toBe(money("75.52"));
+  tile(el, t("bill_pay.cash_exact"))!.click();
+  await el.updateComplete;
+  expect(chosen(el)).toEqual([t("bill_pay.cash_exact")]);
+});
+
+it("Cash follows a share of the bill up and down with nothing typed", async () => {
+  const el = await mount({ receiptGuests: 2 });
+  const seen = reads(el);
+  find(el, '[data-quiet-pay-way="share"]')!.click();
+  await el.updateComplete;
+  const split = find<LitElement>(el, "till-split-equally")!;
+  await split.updateComplete;
+  split.shadowRoot!.querySelector<HTMLElement>("wt-button[data-split-start]")!.click();
+  await expect.poll(() => seen.at(-1)?.asked.choice).toEqual({ kind: "share", shareOf: 2 });
+  await answer(el, seen.at(-1)!, { preview: cardFigure("40.26") });
+  find(el, "[data-quiet-pay-cash]")!.click();
+  await el.updateComplete;
+  expect(due(el)).toBe(money("40.26"));
+
+  await billMoves(el, "90.00");
+  expect(due(el)).toBe(money("45.00"));
+  await billMoves(el, "60.00");
+  expect(due(el)).toBe(money("30.00"));
+});
+
+it("Cash keeps an amount within the bill, and lowers it to what is still owed", async () => {
+  const el = await mount({ way: "contribution", amount: "40" });
+  const seen = reads(el);
+  await expect.poll(() => seen.length).toBeGreaterThan(0);
+  await answer(el, seen.at(-1)!, { preview: cardFigure("40.00") });
+  find(el, "[data-quiet-pay-cash]")!.click();
+  await el.updateComplete;
+
+  await billMoves(el, "85.52");
+  expect(due(el)).toBe(money("40.00"));
+  await billMoves(el, "30.00");
+  expect(due(el)).toBe(money("30.00"));
+  await billMoves(el, "35.00");
+  expect(due(el)).toBe(money("35.00"));
+});
+
+it("Cash keeps the cash typed when the bill moves, until the box's own figure answers", async () => {
+  const el = await mount();
+  const seen = reads(el);
+  await openCash(el, seen);
+  await pressCashKeys(el, ["9", "0"]);
+  await expect.poll(() => seen.at(-1)?.asked.pay).toEqual({ method: "cash", tendered: "90" });
+  await answer(el, seen.at(-1)!, { preview: cashFigure("80.52", "9.48") });
+
+  await billMoves(el, "85.52");
+  expect(due(el)).toBe(money("85.52"));
+  expect(cashField(el).value).toBe("90");
+  expect(foot(el).disabled).toBe(true);
+  await expect.poll(() => seen.at(-1)?.context).toBe("table bill at 85.52");
+  await answer(el, seen.at(-1)!, { preview: cashFigure("85.50", "4.50") });
+  expect(due(el)).toBe(money("85.50"));
+  expect(giveBack(el)).toBe(`${t("bill_pay.change")} ${money("4.50")}`);
+});
+
+it("Cash keeps Exact's amount as the cash given when the bill goes up, and says it is short", async () => {
+  const el = await mount();
+  const seen = reads(el);
+  await openCash(el, seen);
+  await chooseCash(el, seen, t("bill_pay.cash_exact"), cashFigure("80.52", "0.00"));
+
+  await billMoves(el, "85.52");
+  expect(due(el)).toBe(money("85.52"));
+  expect(chosen(el)).toEqual([]);
+  expect(cashField(el).value).toBe("80.52");
+  await expect.poll(() => seen.at(-1)?.context).toBe("table bill at 85.52");
+  expect(seen.at(-1)!.asked.pay).toEqual({ method: "cash", tendered: "80.52" });
+  await answer(el, seen.at(-1)!, {
+    cash: cardFigure("85.52"),
+    refusal: { code: "management.request_invalid", field: "tendered" },
+  });
+  await pressCashFoot(el);
+  expectCashError(el);
+});
+
+it("Cash being taken keeps its amount while the payment itself lowers the bill", async () => {
+  const el = await mount();
+  const seen = reads(el);
+  await openCash(el, seen);
+  await chooseCash(el, seen, "€90", cashFigure("80.52", "9.48"));
+  el.busy = true;
+  await el.updateComplete;
+  await billMoves(el, "0.00");
+  expect(due(el)).toBe(money("80.52"));
+});
+
 it("asks the box for cash with the amount chosen and shows its change", async () => {
   const el = await mount();
   const seen = reads(el);

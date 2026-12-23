@@ -1,10 +1,5 @@
 import { wholeBillSendUnanswered, type TillApi } from "../api/client.js";
-import type {
-  BillBalance,
-  BillPaymentView,
-  PayOutcome,
-  TillSaleResult,
-} from "../api/payments-api.js";
+import type { BillBalance, PayOutcome, TillSaleResult } from "../api/payments-api.js";
 import type { StringKey } from "../i18n/strings.js";
 import { t } from "../i18n/t.js";
 import { PRESENTED_CARD_REFUSALS } from "../till-app-helpers.js";
@@ -74,8 +69,15 @@ export interface PresentedReaderHost {
   setCaptureWarning(warning: NonNullable<PayOutcome["captureWarning"]> | null): void;
 }
 
+export interface WindowCard {
+  id: string;
+  cause?: Cause;
+  /** The bill the box said holds the card: for chosen dishes, the bill made for them. */
+  billId?: string;
+}
+
 /** A bill whose card outcome is unknown: Pay's card under `submissionId`, the bill-payment
- * window's card (`fromWindow`), or both; each with what the box last said of it. */
+ * window's cards, or both; each with what the box last said of it. */
 export interface CardOutcomeMark {
   submissionId?: string;
   cause?: Cause;
@@ -83,25 +85,39 @@ export interface CardOutcomeMark {
   checkedAgain?: true;
   /** What the box last said of a charge: it records Pay's card once its disk or clock is right. */
   recordedLater?: true;
-  fromWindow?: true;
-  windowCause?: Cause;
-  windowSubmissionId?: string;
-  earlierWindow?: { id: string; cause?: Cause };
+  /** The window's unanswered cards, the last sent first; never empty. */
+  windowCards?: readonly WindowCard[];
 }
 
 export function missingCharge(checking: boolean, code: unknown, pending?: PayRefusal) {
   return checking && code === "not_received" && pending?.code !== CHARGED_NOT_RECORDED;
 }
 
+/** `mark` with only the window's cards `keep` accepts: itself when that is all of them, undefined
+ * once it holds no card, Pay's included. */
+export function keepWindowCards(
+  mark: CardOutcomeMark,
+  keep: (card: WindowCard) => boolean,
+): CardOutcomeMark | undefined {
+  const { windowCards = [], ...rest } = mark;
+  const kept = windowCards.filter(keep);
+  if (kept.length === windowCards.length) return mark;
+  if (kept.length > 0) return { ...rest, windowCards: kept };
+  return rest.submissionId === undefined ? undefined : rest;
+}
+
+/** `mark` with the window's card `id` as the last sent. `held` is the balance the box answered with;
+ * without one, the bill it named before is kept. */
 export function markWindow(
   mark: CardOutcomeMark = {},
   id: string,
-  windowCause?: Cause,
+  cause?: Cause,
+  held?: Pick<BillBalance, "workingOrderId">,
 ): CardOutcomeMark {
-  const prior = mark.windowSubmissionId;
-  const earlierWindow =
-    prior && prior !== id ? { id: prior, cause: mark.windowCause } : mark.earlierWindow;
-  return { ...mark, earlierWindow, fromWindow: true, windowSubmissionId: id, windowCause };
+  const before = mark.windowCards?.find((card) => card.id === id);
+  const others = keepWindowCards(mark, (card) => card.id !== id);
+  const card = { id, cause, billId: held?.workingOrderId ?? before?.billId };
+  return { ...others, windowCards: [card, ...(others?.windowCards ?? [])] };
 }
 
 export function clearMissing(
@@ -110,46 +126,26 @@ export function clearMissing(
   submissionId: string,
 ) {
   const mark = marks.get(id);
-  if (mark?.windowSubmissionId !== submissionId) return;
-  if (mark.earlierWindow) {
-    mark.windowSubmissionId = mark.earlierWindow.id;
-    mark.windowCause = mark.earlierWindow.cause;
-    delete mark.earlierWindow;
-    return;
+  if (mark?.windowCards?.[0]?.id !== submissionId) return;
+  const left = keepWindowCards(mark, (card) => card.id !== submissionId);
+  // A printed bill reopened by Pay for items shares its mark with the bill it became.
+  for (const [billId, each] of marks) {
+    if (each !== mark) continue;
+    if (left) marks.set(billId, left);
+    else marks.delete(billId);
   }
-  if (mark.submissionId) {
-    delete mark.fromWindow;
-    delete mark.windowSubmissionId;
-    delete mark.windowCause;
-  } else marks.delete(id);
-}
-
-export function checkedWindowCard(
-  marks: Map<string, CardOutcomeMark>,
-  id: string,
-  result: { payment: BillPaymentView; balance: BillBalance } | PayRefusal,
-) {
-  const mark = marks.get(id);
-  if (!mark?.fromWindow) return;
-  if ("payment" in result) {
-    if (result.balance.workingOrderId !== id) return;
-    if (result.payment.state === "pending") marks.set(id, { ...mark, windowCause: "pending" });
-    else if (!mark.submissionId && !result.balance.payments.some((p) => p.state === "pending"))
-      marks.delete(id);
-  } else if (result.code === "unread" && mark.windowCause === "reader")
-    marks.set(id, { ...mark, windowCause: undefined });
 }
 
 /** What Find a bill's window says of a marked bill. When both cards are unanswered, Pay's decides. */
 export function unansweredCard(mark: CardOutcomeMark): StringKey {
-  const cause = mark.submissionId === undefined ? mark.windowCause : mark.cause;
+  const cause = mark.submissionId === undefined ? mark.windowCards?.[0]?.cause : mark.cause;
   if (cause === "pending") return "deferred_close.payment_unconfirmed";
   return cause === "reader" ? "find_bill.reader_unanswered" : "sale.unconfirmed";
 }
 
 /** Pay sends a new submission only after the box shows no payment pending on the bill and still
  * owing what Pay showed (`TillApi.pay`'s `owed`), so any answer on Pay clears Pay's part of the
- * mark; the bill-payment window's part (`fromWindow`) is left. `pending` with no `submissionId`: the
+ * mark; the bill-payment window's part (`windowCards`) is left. `pending` with no `submissionId`: the
  * box refused a new one because a payment is pending, which is said of the card Pay marked, if any. */
 export function noteCardOutcome(
   marks: Map<string, CardOutcomeMark>,
@@ -175,7 +171,7 @@ export function noteCardOutcome(
       ...(later ? { recordedLater: true } : {}),
     });
   } else if (mark.submissionId === undefined) return;
-  else if (mark.fromWindow)
+  else if (mark.windowCards)
     marks.set(billId, { ...mark, submissionId: undefined, cause: undefined });
   else marks.delete(billId);
 }

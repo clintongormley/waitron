@@ -1236,7 +1236,7 @@ pedido cuando se vayan los clientes. Para otra ronda, toca **Carta** junto a ese
 toca un plato en una pantalla ancha. Se abre una cuenta vacía para la ronda.
 
 En los demás casos, el pie mantiene **Cobrar** y **Enviar**. **Enviar** aparece en gris cuando no
-tienes nada que enviar. **Cobrar** muestra lo que aún debe esta cuenta, incluidos los platos sin enviar. Sin **Cobrar pagos**, **A pagar** muestra ese importe en
+tienes nada que enviar. **Cobrar** muestra lo que aún debe esta cuenta, incluidos los platos sin enviar y descontados los pagos con tarjeta que aún esperan respuesta. Sin **Cobrar pagos**, **A pagar** muestra ese importe en
 lugar de **Cobrar**. Si queda dinero por pagar en más de una cuenta, consulta **Queda por pagar en la
 mesa**. Incluye los platos sin enviar de cualquiera de las cuentas de la mesa. Cuando el pedido
 tiene botones, el importe sigue encima de ellos mientras te desplazas. Abre **Cobrar** para elegir

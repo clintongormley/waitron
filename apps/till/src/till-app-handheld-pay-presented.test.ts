@@ -1189,6 +1189,31 @@ describe("a presented bill on a handheld", () => {
     expect(cardLabel(el)).toBe(t("bill_pay.retry"));
   });
 
+  it("a live read of a table's bill with only Pay's card unconfirmed asks for no balance, and Pay's card stays unconfirmed", async () => {
+    const stream = liveReadFixture();
+    const getPartyBills = vi.fn().mockResolvedValue([placedBill]);
+    const getBillBalance = vi.fn(async () => balanceOf());
+    const { el } = await openPresented({
+      pay: readerSend("timeout"),
+      readLiveEvents: stream.read,
+      getPartyBills,
+      getBillBalance,
+    });
+    stream.event("ready");
+    await flush(el);
+    await takeOnReader(el);
+    expect(tenders(el)).toEqual(["on", "greyed", "greyed"]);
+    getBillBalance.mockClear();
+    const reads = getPartyBills.mock.calls.length;
+
+    stream.event("change", '[{"type":"bill_payments"}]');
+    await expect.poll(() => getPartyBills.mock.calls.length).toBeGreaterThan(reads);
+    await flush(el, 6);
+
+    expect(getBillBalance).not.toHaveBeenCalled();
+    expect(tenders(el)).toEqual(["on", "greyed", "greyed"]);
+  });
+
   it.each(["cash", "manual"])(
     "after a reader timeout the presented Pay shows Check again and no link, and greyed %s sends nothing and says why",
     async (way) => {

@@ -1683,7 +1683,9 @@ describe("till-app: the three ways to pay part of a bill", () => {
     ]);
 
     expect(
-      vi.mocked(api.previewItemPayment).mock.calls.filter(([, ask]) => ask.method === "cash"),
+      vi
+        .mocked(api.previewItemPayment)
+        .mock.calls.filter(([, ask]) => ask.method === "cash" && ask.tendered !== "5"),
     ).toEqual(
       ["the Cash screen's read", "the press's check"].map(() => [
         "wo-4",
@@ -8387,6 +8389,8 @@ describe("till-app: a bill payment on the card reader", () => {
     const terminal = equipmentItem(readers[1]!.id, readers[1]!.name, { provider: "stripe" });
     const el = await takeOnReader(
       vi.fn(async () => {
+        const { submissionId } = sent()[0]!;
+        for (const row of [payment, pending, held.payment]) row.submissionId = submissionId;
         latest = held.balance;
         return { ...held, outcome: "timeout" };
       }),
