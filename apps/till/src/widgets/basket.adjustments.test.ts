@@ -542,13 +542,15 @@ describe("till-basket: a stored counter order", () => {
     ]);
   });
 
-  it("keeps Cancel and × in place during a round save and never offers Cancel on Bacon", async () => {
+  it.each([undefined, "daily"])("keeps Cancel on dish only, %s", async (setMenuId) => {
+    const store = storedOrder();
+    if (setMenuId) store.lines[2]!.setMenuId = setMenuId;
     const sent = {
       ...stored,
       lines: listed.map((row) => ({ ...row, sentAt: "2026-09-30T09:00:00.000Z" })),
     };
     const { el } = await mountWidget<TillBasket>("till-basket", {
-      store: storedOrder(),
+      store,
       storedLines: sent,
       counterTicket: true,
       counterRound: true,
