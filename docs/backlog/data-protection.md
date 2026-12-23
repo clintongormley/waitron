@@ -157,7 +157,7 @@ by the answers):
 - **A supplier found by tax number is not in the invoice customer's download.** A purchase invoice
   from a supplier who is a sole trader carries that person's name and tax number
   (`purchase_invoices.supplier_tax_id`, `packages/db/src/schema/purchase-invoices.ts`; design
-  §2.2), and the S3 search reads only issued sales. The README tells the customer that anything
+  §2.2), and the customer search excludes purchase invoices. The README tells the customer that anything
   else the venue holds, such as an invoice they sent the venue, is not in the copy and to ask the
   venue for it. Ask the owner whether a supplier's request gets a download of its own when that work
   starts.
