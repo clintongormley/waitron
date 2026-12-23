@@ -1,3 +1,5 @@
+import type { PayEquipmentPick } from "../widgets/pay-equipment.js";
+import type { EquipmentCode } from "../state/equipment-nfc.js";
 import type { InvoiceDeliveryChoice, InvoiceDeliveryOptions } from "../api/invoice-delivery-api.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import { definitelyRefused } from "../state/write-answer.js";
@@ -52,6 +54,10 @@ import "../widgets/deferred-close-dialog.js";
 import type { HistoricalReceiptOpening } from "./till-document-delivery.js";
 
 interface DeferredCloseOptions {
+  devices(inset: number): TillDeferredCloseDialog["devices"];
+  pick: (event: CustomEvent<PayEquipmentPick>) => void;
+  sticker: (event: CustomEvent<EquipmentCode>) => void;
+  askNfc(): void;
   invoicePrinter(options: InvoiceDeliveryOptions): InvoiceDeliveryChoice;
   print(): { mayPrint: boolean; missing: boolean };
   email(id: string, address: string, session: number): void;
@@ -138,6 +144,10 @@ export class TillDeferredClose {
     this.options.redraw();
   }
 
+  get sheetKey() {
+    return this.#closing ? `deferred:${this.#closing.id}` : undefined;
+  }
+
   get isOpen(): boolean {
     return this.#closing !== null;
   }
@@ -176,8 +186,13 @@ export class TillDeferredClose {
   render(): TemplateResult | typeof nothing {
     const open = this.#closing;
     if (open === null) return nothing;
+    const inset = this.options.panelInset(open);
     return html`<till-deferred-close-dialog
-      .panelInset=${this.options.panelInset(open)}
+      .panelInset=${inset}
+      .devices=${this.options.devices(inset)}
+      @pay-equipment-pick=${this.options.pick}
+      @pay-equipment-sticker=${this.options.sticker}
+      @pay-equipment-nfc=${this.options.askNfc}
       .open=${true}
       .bill=${deferredView(open)}
       .offer=${this.#offer}

@@ -1931,6 +1931,26 @@ export class TillApp extends TillStartup {
   @state() private overpaidBusy = false;
   @state() private billPaying: BillPaying | null = null;
   readonly #deferredClose = new TillDeferredClose({
+    devices: (panelInset) => {
+      const reason = this.#equipmentFlow.payReaderReason();
+      return {
+        panelInset,
+        equipment: this.deviceEquipment,
+        capabilities: this.capabilities,
+        equipmentSaving: this.payEquipmentSaving,
+        equipmentErrors: this.payEquipmentErrors,
+        notice: this.nfcNotice,
+        nfcPermission: this.nfcPermission,
+        nfcUnavailable: this.#equipmentFlow.nfcUnavailable,
+        readerReason: reason?.line ?? null,
+        readerHint: reason?.hint ?? null,
+        fixedReader: this.#fixedPayReader(),
+        invoicePrinter: null,
+      };
+    },
+    pick: (event) => void this.#equipmentFlow.onPayEquipmentPick(event.detail),
+    sticker: (event) => void this.#equipmentFlow.pickUpSticker(event.detail),
+    askNfc: () => this.#equipmentFlow.askNfc(),
     invoicePrinter: (options) => this.#payPrinter.printDelivery(null, options),
     print: () => ({
       mayPrint: this.#mayPrintReceipt,
@@ -3540,6 +3560,7 @@ export class TillApp extends TillStartup {
   #paySheetWasOpen = false;
 
   #paySheetKey(): string | undefined {
+    if (this.#deferredClose.isOpen) return this.#deferredClose.sheetKey;
     if (this.billPaying !== null) return `bill:${this.billPaying.id}`;
     const presented = this.#wholePay.presentedNow();
     return presented === null ? undefined : `presented:${presented.id}`;

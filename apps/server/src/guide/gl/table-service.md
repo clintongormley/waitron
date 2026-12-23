@@ -2303,6 +2303,7 @@ sen confirmar no pedido, o menú indica por que non podes adialo. Nun dispositiv
 **Busca unha conta ou tícket** abre directamente **Cobra** para un pedido de mostrador aparcado,
 escolle aí **Adía o pagamento**.
 
+Para escoller unha impresora de tíckets antes de confirmar, preme o botón ao lado de **Adía o pagamento**.
 Se escolliches o correo en **Cobra** ou **Adía o pagamento**, Waitron envía o tícket cando confirmes o adiamento.
 
 Nunha conta de mesa, abre **Cobra** e escolle **Adía o pagamento**. Se aparece **Conta enteira**,

@@ -2222,6 +2222,7 @@ Si la cuenta ya tiene un pago, Waitron lo conserva, y el total que se muestra es
 Una cuenta pendiente de pago, o una cuyos clientes se fueron sin pagar, también puedes abrirla en
 **Buscar cuenta o ticket** y elegir **Aplazar el pago** allí.
 
+Para elegir una impresora de tickets antes de confirmar, pulsa el botón junto a **Aplazar el pago**.
 Si elegiste el correo en **Cobrar** o **Aplazar el pago**, Waitron envía el ticket al confirmar el aplazamiento.
 
 El perfil **Mostrador** con el que empieza un local nuevo permite aplazar el pago, y también un

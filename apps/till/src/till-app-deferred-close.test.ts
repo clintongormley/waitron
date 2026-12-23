@@ -1,3 +1,4 @@
+import { BAR_PRINTER, receiptPrinterEquipment, roleOf } from "../test/pay-equipment-fixtures.js";
 import { BillPaymentChecks } from "./state/bill-payment-checks.js";
 import { invoiceScreen } from "../test/invoice-screen.js";
 import { appRefusal } from "../test/order-refusal.js";
@@ -182,6 +183,27 @@ it.each([
     );
   },
 );
+
+it("selects a receipt printer from the Defer payment title before closing", async () => {
+  const api = deferredApi({
+    getDeviceEquipment: vi
+      .fn()
+      .mockResolvedValue({ roles: [roleOf("receipt", null, [BAR_PRINTER])] }),
+    setDeviceEquipment: vi.fn().mockResolvedValue(receiptPrinterEquipment()),
+  });
+  const { el } = await mountWidget<TillApp>("till-app", { api });
+  const root = (await openClosing(el)).shadowRoot!;
+  const sheet = root.querySelector("till-device-sheet")?.shadowRoot;
+  expect(sheet?.querySelector("[data-printer-off]")).toBeTruthy();
+  const trigger = sheet!
+    .querySelector("wt-row-actions")!
+    .shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!;
+  await userEvent.click(trigger);
+  const printer = sheet!.querySelector('[data-device-sheet-row="receipt"] wt-combobox')!;
+  printer.dispatchEvent(new CustomEvent("wt-change", { detail: { value: BAR_PRINTER.id } }));
+  await expect.poll(() => sheet!.querySelector("[data-printer-off]")).toBeNull();
+  expect(closing(el)?.open).toBe(true);
+});
 
 it("closes the bill and opens the documents window for its receipt", async () => {
   const api = deferredApi();

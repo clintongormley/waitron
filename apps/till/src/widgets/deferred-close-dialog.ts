@@ -1,3 +1,4 @@
+import { renderDeviceSheet, type PayDeviceSheetInputs } from "./pay-device-sheet.js";
 import { isValidEmail } from "@waitron/shared";
 import { deliveryChoice } from "@waitron/ui/src/components/wt-delivery-choice.js";
 import { state } from "lit/decorators.js";
@@ -35,6 +36,13 @@ export class TillDeferredCloseDialog extends LitElement {
     baseStyles,
     helpAnchorStyles,
     css`
+      wt-dialog::part(heading-row) {
+        width: 100%;
+        align-items: center;
+        justify-content: space-between;
+        padding-inline-end: 0;
+      }
+
       .body {
         display: flex;
         flex-direction: column;
@@ -86,6 +94,7 @@ export class TillDeferredCloseDialog extends LitElement {
 
   readonly #phone = new MediaQueryController(this, PHONE_WIDTH);
 
+  @property({ attribute: false }) devices?: PayDeviceSheetInputs;
   @property({ attribute: false }) panelInset = 0;
 
   @property({ type: Boolean }) open = false;
@@ -186,6 +195,7 @@ export class TillDeferredCloseDialog extends LitElement {
       .dismissible=${!this.busy}
       @wt-close=${(event: Event) => this.#close(event)}
     >
+      ${this.devices ? html`<div slot="help">${renderDeviceSheet(this, this.devices, this.busy)}</div>` : ""}
       <div class="body">
         ${
           bill === null

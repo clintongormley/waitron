@@ -2104,6 +2104,7 @@ If the bill already holds a payment, Waitron keeps it, and the total shown is wh
 For a bill waiting for payment, or one whose guests left without paying, you can also open it in
 **Find a bill or receipt** and choose **Defer payment** there.
 
+To choose a receipt printer before you confirm, use the button next to **Defer payment**.
 If you chose email in **Pay** or **Defer payment**, Waitron sends the receipt when you confirm the deferred payment.
 
 The **Counter** profile a new venue starts with allows **Defer payment**, and so does a profile you

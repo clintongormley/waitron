@@ -2274,6 +2274,7 @@ Si el compte ja té un pagament, Waitron el conserva, i el total que es mostra �
 Per a un compte que espera el pagament, o un compte els clients del qual se n’han anat sense pagar,
 també el pots obrir en **Busca un compte o tiquet** i triar-hi **Ajorna el pagament**.
 
+Per a triar una impressora de tiquets abans de confirmar, prem el botó al costat de **Ajorna el pagament**.
 Si has triat el correu en **Cobra** o **Ajorna el pagament**, Waitron envia el tiquet quan confirmes l’ajornament.
 
 El perfil **Taulell** amb què comença un local nou permet **Ajorna el pagament**, i també un perfil que
