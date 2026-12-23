@@ -1,3 +1,7 @@
+import { startManagementSession } from "@waitron/identity";
+import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
+import { saveCollection } from "@waitron/orders-sales/collection.js";
+import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { seedModuleSettings } from "../test/module-settings.js";
 import { seedVenueSettings, seedBusinessDay } from "@waitron/db/testing/seed.js";
@@ -369,6 +373,15 @@ async function seedMirrorIdentity(
 describe("promote: mirror → primary, in-process, restart-into-primary", () => {
   it("exposes promoteMirrorToPrimary, promotes, and leaves the trading.env its join wrote untouched", async () => {
     const seed = await seedMirrorIdentity(mirrorDb, mirrorNode);
+    const at = new Date("2026-12-23T12:00:00Z");
+    await mirrorDb.execute(sql`insert into working_orders (id, source, order_number, opened_at, dining)
+      values ('guest-order', 'operator_script', 1, ${at.toISOString()}, 'eat_in')`);
+    await saveCollection(
+      mirrorDb,
+      "guest-order",
+      { wantedAt: at, lastOrdersAt: at },
+      { name: "Robin Reed", email: "robin@example.test", language: "en" },
+    );
     const port = await freePort();
     const stateDir = await mkdtemp(join(tmpdir(), "waitron-promote-mirror-state-"));
 
@@ -430,6 +443,22 @@ describe("promote: mirror → primary, in-process, restart-into-primary", () => 
       // The read-only gate has lifted, so a write route mounted on the mirror answers its own
       // refusal; the agent routes boot left unmounted on the mirror stay absent until a restart.
       const base = `http://127.0.0.1:${httpPort()}`;
+      const token = await withTransaction(mirrorDb, async (tx) => {
+        const session = await startManagementSession(tx, {
+          method: "password",
+          personId: manager.personId,
+        });
+        await setFreshManagementSignIn(tx, session.token);
+        return session.token;
+      });
+      const found = await fetch(`${base}/management-api/invoice-customers/personal-data`, {
+        method: "POST",
+        headers: { cookie: `${MANAGEMENT_COOKIE}=${token}` },
+        body: JSON.stringify("reed"),
+      });
+      expect(await found.json()).toMatchObject({
+        customers: [{ email: "robin@example.test", orders: [{ orderNumber: 1 }] }],
+      });
       const write = await fetch(`${base}/management-api/menus`, {
         method: "POST",
         body: "{}",
