@@ -291,7 +291,7 @@ describe.each([
     expect(find).toHaveBeenCalledExactlyOnceWith("alex@");
     await type(el, "a@example.org b@example.org");
     await press(el);
-    expect(taxField(el).error).toBe(words["invoice_customer.document_number_invalid"]);
+    expect(taxField(el).error).toBe(words["invoice_customer.multiple_at"]);
     expect(find).toHaveBeenCalledTimes(1);
   });
 
@@ -305,6 +305,11 @@ describe.each([
     await type(el, "guest@site.test");
     await press(el);
     await expect.poll(() => downloadButton(el)).not.toBeNull();
+    const announcements = () =>
+      Array.from(el.shadowRoot!.querySelectorAll("[role=status]"), (node) =>
+        node.textContent?.trim(),
+      );
+    expect.soft(announcements()).toEqual([words["invoice_customer.results_one"]]);
     const more = () => el.shadowRoot!.querySelector<WtButton>("[data-test=more-customers]");
     expect.soft(more()?.textContent?.trim()).toBe(words["invoice_customer.more_results"]);
     more()!.click();
@@ -315,6 +320,7 @@ describe.each([
     more()!.click();
     const buttons = () => el.shadowRoot!.querySelectorAll<WtButton>("[data-test=download]");
     await expect.poll(() => buttons().length).toBe(2);
+    expect(announcements()).toEqual([words["invoice_customer.results"].replace("{count}", "2")]);
     expect(find).toHaveBeenLastCalledWith("guest@site.test", 1);
     expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelectorAll("h3")[1]);
     expect(more()).toBeNull();
@@ -334,7 +340,7 @@ describe.each([
         await expect.poll(() => bottomText(el)).toBe(words["invoice_customer.search_failed"]);
       else
         await expect
-          .poll(() => el.shadowRoot!.querySelector('[role="status"]')?.textContent?.trim())
+          .poll(() => el.shadowRoot!.querySelector('p[role="status"]')?.textContent?.trim())
           .toBe(words[`invoice_customer.search_${state}`]);
       expect(el.shadowRoot!.querySelector("[data-test=none]")).toBeNull();
       expect(downloadButton(el)).toBeNull();
@@ -417,7 +423,7 @@ describe.each([
     await press(el);
     await expect
       .poll(() => el.shadowRoot!.querySelector("[data-test=count]")?.textContent?.trim())
-      .toBe(words["invoice_customer.count"].replace("{count}", "3"));
+      .toBe(words["invoice_customer.count"].replace("{count}", "3").replace(" ", "\u00a0"));
     const days = locale === "en-GB" ? ["30 Sep", "2 Mar", "19 May"] : ["30 sep", "2 mar", "19 may"];
     expect(await rows(el)).toEqual(
       THREE.invoices.map((row, index) => [
@@ -446,7 +452,7 @@ describe.each([
     await press(el);
     await expect
       .poll(() => el.shadowRoot!.querySelector("[data-test=count]")?.textContent?.trim())
-      .toBe(words["invoice_customer.count_one"]);
+      .toBe(words["invoice_customer.count_one"].replace(" ", "\u00a0"));
   });
 
   it("clears the list and the download once the field is edited after a search", async () => {
