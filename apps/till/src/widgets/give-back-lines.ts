@@ -1,3 +1,5 @@
+import type { BillPaymentView, RefundDestination } from "../api/payments-api.js";
+import { codeMessage } from "../i18n/codes.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { centsToDecimal, compareDecimal, decimal, formatMoney } from "@waitron/shared";
 import { groupError, type WtDialog } from "@waitron/ui";
@@ -11,11 +13,8 @@ import type {
   GiveBackLine,
   GiveBackPurpose,
   GiveBackView,
-  GiveBackWaitReason,
-  GiveBackWay,
 } from "../api/give-back-types.js";
-import { payoutAvailable, refundsCancellationFirst, startOf } from "./give-back-draft.js";
-import { wayName } from "./give-back-steps.js";
+import { refundsCancellationFirst, startOf } from "./give-back-draft.js";
 import { lineName } from "../screens/till-ticket-view.js";
 import { dishQuantityText, unservedDishText } from "./dish-format.js";
 
@@ -161,53 +160,47 @@ export function dishLines(view: GiveBackView, options: DishLinesOptions) {
   </fieldset>`;
 }
 
-/** "Payment to refund": each payment, up to what it holds for `purpose`, or why it must wait. */
+export interface RefundWayRow {
+  id: string;
+  name: string;
+  detail: string;
+  most: string;
+  reason?: string;
+  choose: () => void;
+}
+
 export function wayLines(
-  ways: readonly GiveBackWay[],
-  options: {
-    purpose: GiveBackPurpose;
-    chosen: string;
-    onChoose: (way: GiveBackWay) => void;
-    underChosen?: TemplateResult;
-    reasonText: (reason: GiveBackWaitReason) => string;
-  },
+  rows: readonly RefundWayRow[],
+  chosen: string,
+  {
+    heading,
+    underChosen,
+    busy = false,
+  }: { heading?: string; underChosen?: TemplateResult; busy?: boolean } = {},
 ) {
-  return html`<fieldset data-how>
-    <legend>${t("give_back.back_to")}</legend>
-    ${ways.map((way) => {
-      const upTo = formatMoney(
-        options.purpose === "extra" ? way.extraLeft : way.moneyLeft,
-        currentLocale(),
-      );
-      const label = wayName(way);
-      const reason = payoutAvailable(way)
-        ? ""
-        : way.reason === null
-          ? t("give_back.way_not_here")
-          : options.reasonText(way.reason);
-      return html`<wt-choice-tile
-          check-position="hidden"
-          data-way=${way.way}
-          .label=${label}
-          .hint=${fill(t("give_back.method_limit"), { amount: upTo })}
-          .selected=${way.way === options.chosen}
-          ?disabled=${!payoutAvailable(way)}
-          @click=${() => {
-            if (payoutAvailable(way)) options.onChoose(way);
-          }}
-          ><span slot="detail"
-            >${t(
-              way.way === "cash"
-                ? "give_back.way_cash"
-                : way.manual
-                  ? "give_back.way_terminal"
-                  : "give_back.way_reader",
-            )}</span
-          ></wt-choice-tile
-        >
-        ${reason === "" ? nothing : html`<p class="reason" data-way-reason=${way.way}>${reason}</p>`}
-        ${way.way === options.chosen ? (options.underChosen ?? nothing) : nothing}`;
-    })}
+  return html`<fieldset
+    class="choice"
+    data-how
+    aria-label=${heading ? nothing : t("give_back.how")}
+  >
+    ${heading ? html`<legend>${heading}</legend>` : nothing}
+    ${rows.map(
+      (row) =>
+        html`<wt-choice-tile
+            check-position="hidden"
+            data-way=${row.id}
+            .label=${row.name}
+            .hint=${fill(t("give_back.method_limit"), { amount: formatMoney(row.most, currentLocale()) })}
+            .selected=${row.id === chosen}
+            ?disabled=${busy || !!row.reason}
+            @click=${() => {
+              if (!busy && !row.reason) row.choose();
+            }}
+            ><span slot="detail">${row.detail}</span></wt-choice-tile
+          >
+          ${row.reason ? html`<p class="reason" data-way-reason=${row.id}>${row.reason}</p>` : nothing}
+          ${row.id === chosen ? (underChosen ?? nothing) : nothing}`,
+    )}
   </fieldset>`;
 }
 
@@ -243,4 +236,51 @@ export async function focusFirstControl(root: ShadowRoot): Promise<void> {
     await (control as HTMLElementTagNameMap["wt-choice-tile"]).updateComplete;
     control.shadowRoot?.querySelector("button")?.focus();
   } else control?.focus();
+}
+
+/** A direct footer row hands its refusal to the dialog, above the refund notes. */
+export function refundFooter(actions: TemplateResult): TemplateResult {
+  return html`<div
+    slot="footer"
+    style="width: 100%; --wt-form-message-margin: 0 0 var(--wt-space-3)"
+  >
+    ${actions}
+  </div>`;
+}
+
+export function refundChoices(
+  offers: readonly RefundDestination[],
+  payments: readonly BillPaymentView[],
+  chosen: string,
+  busy: boolean,
+  choose: (offer: RefundDestination) => void,
+  requested?: string | null,
+) {
+  const rows = offers.map((offer) => {
+    const cash = offer.method === "cash";
+    const payment = payments.find((p) => p.id === offer.paymentId);
+    return {
+      id: cash ? "cash" : offer.paymentId!,
+      name: cash
+        ? t("tender.cash")
+        : payment?.cardLast4
+          ? fill(t("bill_refund.card_digits"), { last4: payment.cardLast4 })
+          : t("tender.card"),
+      detail: t(
+        cash
+          ? "give_back.way_cash"
+          : payment?.entry === "manual"
+            ? "give_back.way_terminal"
+            : "give_back.way_reader",
+      ),
+      most:
+        requested && compareDecimal(decimal(requested), decimal(offer.maximum)) < 0
+          ? requested
+          : offer.maximum,
+      reason: offer.available ? undefined : codeMessage(offer.reason?.code ?? ""),
+      choose: () => choose(offer),
+    };
+  });
+  if (rows.length === 1 && !rows[0]!.reason) return html`<p>${rows[0]!.name}</p>`;
+  return wayLines(rows, chosen, { busy });
 }

@@ -230,8 +230,6 @@ export const en = {
   "find_page.history_card": "Refunded to the card",
   "find_page.history_digits": "Refunded to card {card}",
   "find_page.tip_changed": "The refundable tip has changed.",
-  "find_page.tip_permission":
-    "A cash refund needs Give cash refunds, or a PIN from someone who has it.",
 
   "tender_refund.refresh_failed":
     "The refund was recorded, but the payment balances could not be refreshed.",
@@ -3005,7 +3003,6 @@ export const en = {
   "refund_payout.cash": "In cash instead",
   "refund_payout.card": "To the card",
   "refund_payout.pin": "Enter a PIN with Give cash refunds permission",
-  "refund_payout.pin_hint": "Needs a PIN with Give cash refunds permission.",
   "refund_payout.amount": "{amount} will be refunded in cash.",
   "refund_payout.drawer":
     "The cash drawer opens. The day's totals count it as a cash refund for a card payment.",
@@ -3415,8 +3412,6 @@ export const es: Record<StringKey, string> = {
   "find_page.history_card": "Devuelto a la tarjeta",
   "find_page.history_digits": "Devuelto a la tarjeta {card}",
   "find_page.tip_changed": "Ha cambiado la propina que se puede devolver.",
-  "find_page.tip_permission":
-    "Una devolución en efectivo requiere Dar devoluciones en efectivo, o el PIN de alguien que lo tenga.",
   "tender_refund.refresh_failed":
     "La devolución se ha registrado, pero no se han podido actualizar los saldos.",
   "tender_refund.read_failed": "No se pudieron cargar los pagos que se pueden devolver.",
@@ -6195,7 +6190,6 @@ export const es: Record<StringKey, string> = {
   "refund_payout.cash": "En efectivo",
   "refund_payout.card": "A la tarjeta",
   "refund_payout.pin": "Introduce un PIN con permiso para dar devoluciones en efectivo",
-  "refund_payout.pin_hint": "Hace falta un PIN con permiso para dar devoluciones en efectivo.",
   "refund_payout.amount": "Se devuelven {amount} en efectivo.",
   "refund_payout.drawer":
     "Se abre el cajón. Los totales del día lo cuentan como efectivo devuelto por un pago con tarjeta.",

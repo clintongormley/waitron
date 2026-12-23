@@ -1,29 +1,21 @@
-import { css, html, nothing } from "lit";
+import type { RefundRight } from "../state/bill-state.js";
+import { centsToDecimal, stringToCents } from "@waitron/shared";
+import type { BillPaymentView, RefundDestination } from "../api/payments-api.js";
+import {
+  refundSubmissionFor,
+  type RefundAsk,
+  type RefundSubmission,
+} from "../state/bill-payment.js";
+import { html } from "lit";
 import { compareDecimal, decimal, formatMoney, type Decimal } from "@waitron/shared";
 import type { GiveBackPurpose, GiveBackWay } from "../api/give-back-types.js";
-import type { BillPaymentView } from "../api/payments-api.js";
 import type { StringKey } from "../i18n/strings.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
-import { refundableOf } from "../state/bill-payment.js";
-
-export const cashPayoutStyles = css`
-  .payout-hint {
-    display: block;
-    color: var(--wt-color-text-muted);
-    font-size: var(--wt-font-size-sm);
-  }
-`;
 
 export function refundPayout(
   cashInstead: boolean,
   onChoice: (cash: boolean) => void,
-  {
-    disabled = false,
-    cardAllowed = true,
-    cashAllowed = true,
-    legend = t("give_back.how"),
-    cashHint = "",
-  } = {},
+  { disabled = false, cardAllowed = true, cashAllowed = true, legend = t("give_back.how") } = {},
 ) {
   const option = (cash: boolean, enabled: boolean) =>
     html`<label class="option">
@@ -35,10 +27,7 @@ export function refundPayout(
         .disabled=${!enabled}
         @change=${() => onChoice(cash)}
       />
-      <span>
-        ${t(cash ? "refund_payout.cash" : "refund_payout.card")}
-        ${cash && cashHint ? html`<span class="payout-hint">${cashHint}</span>` : nothing}
-      </span>
+      <span> ${t(cash ? "refund_payout.cash" : "refund_payout.card")} </span>
     </label>`;
   return html`<fieldset class="choice" ?disabled=${disabled}>
     <legend>${legend}</legend>
@@ -63,14 +52,6 @@ function wholePayout(card: boolean, held: string, amount: Decimal): RefundPayout
   return card ? "card" : "cash";
 }
 
-export function overpaidPayout(
-  payment: BillPaymentView | undefined,
-  excess: string,
-): RefundPayout | undefined {
-  if (payment === undefined || payment.method === "booking_advance") return undefined;
-  return wholePayout(payment.method === "card", refundableOf(payment).applied, decimal(excess));
-}
-
 export function extraPayout(
   purpose: GiveBackPurpose | null,
   way: GiveBackWay | undefined,
@@ -90,4 +71,48 @@ export function refundText(amount: string, payout: RefundPayout | undefined, pla
         ? "give_back.uw_card_any"
         : "give_back.uw_cash";
   return fill(t(key), { amount });
+}
+
+export function missingRefundRight(
+  rights: (RefundRight | undefined)[],
+  permissions: readonly string[],
+) {
+  return (["sale.refund", "payment.take"] as const).find(
+    (right) => rights.includes(right) && !permissions.includes(right),
+  );
+}
+
+export function payoutParts(
+  payments: BillPaymentView[],
+  offer: RefundDestination,
+  amount = offer.maximum,
+) {
+  const shares = offer.shares ?? [{ paymentId: offer.paymentId!, amount: offer.maximum }];
+  let left = stringToCents(amount);
+  return shares
+    .map((share) => ({
+      payment: payments.find((p) => p.id === share.paymentId)!,
+      amount: share.amount,
+    }))
+    .sort((a, b) => Number(a.payment.method === "card") - Number(b.payment.method === "card"))
+    .flatMap(({ payment, amount }) => {
+      const cents = Math.min(left, stringToCents(amount));
+      left -= cents;
+      return cents ? [{ payment, amount: centsToDecimal(cents) }] : [];
+    });
+}
+
+// Returning from the loop on refusal or uncertainty leaves that payment first for a retry.
+export function* refundSubmissions<T extends { paymentId: string }>(
+  bill: string,
+  parts: T[],
+  ask: (part: T) => RefundAsk,
+  previous: RefundSubmission | null,
+) {
+  while (parts.length) {
+    const part = parts[0]!;
+    yield { part, submission: refundSubmissionFor(bill, part.paymentId, ask(part), previous) };
+    parts.shift();
+    previous = null;
+  }
 }

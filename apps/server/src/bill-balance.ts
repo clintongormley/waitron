@@ -178,6 +178,7 @@ interface RefundDestination {
   method: "cash" | "card";
   /** Cash spanning several payments has no single refund URL. */
   paymentId?: string;
+  shares?: { paymentId: string; amount: Decimal }[];
   maximum: Decimal;
   available: boolean;
   reason: { code: string } | null;
@@ -278,11 +279,11 @@ async function refundDestinations(
   function choices(shares: Map<string, number>): RefundDestination[] {
     const result: RefundDestination[] = [];
     let total = 0;
-    let first: string | undefined;
+    const parts: { paymentId: string; amount: Decimal }[] = [];
     for (const { row } of sources) {
       const cents = shares.get(row.id) ?? 0;
       if (cents <= 0) continue;
-      first ??= row.id;
+      parts.push({ paymentId: row.id, amount: centsToDecimal(cents) });
       total += cents;
       if (row.method === "card")
         result.push({
@@ -293,10 +294,10 @@ async function refundDestinations(
           reason: null,
         });
     }
-    if (first)
+    if (parts.length)
       result.unshift({
         method: "cash",
-        ...(shares.get(first) === total ? { paymentId: first } : {}),
+        ...(parts.length === 1 ? { paymentId: parts[0]!.paymentId } : { shares: parts }),
         maximum: centsToDecimal(total),
         available: true,
         reason: null,

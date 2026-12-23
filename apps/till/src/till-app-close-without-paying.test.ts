@@ -1022,6 +1022,7 @@ describe("a bill cancelled while it holds money", () => {
     );
     await flush(el);
     const card = refundDialog(el)!.payment.method === "card";
+    if (card) inRefund(el, `[data-way="${refundDialog(el)!.payment.id}"]`)!.click();
     inRefund(el, "[data-refund-continue]")!.click();
     await flush(el);
     if (card) inRefund(el, "[data-refund-terminal-done]")!.click();

@@ -547,6 +547,11 @@ Refund alone still applies to the table screens until lane H adds the buttons. [
 and [section 11](#11-for-the-builder) apply here too. If the guest paid €50 for a €40 bill and
 the corrected total is €45, you can still keep or refund €5. At €50 there is nothing left to decide.
 
+> 22 December 2026 · [A2256](../plans/2026-12-22-a2256-refunds.md) updates the button wording.
+> The bill, Finish, Handed over and Find show **Refund €9.50**. You choose where the money goes
+> in the refund window.
+
+
 The owner's reasoning, 20 December: a tip kept in Waitron is recorded and taxed, while a cash
 refund takes the money out of Waitron. A refund in cash is also how a waiter could take money, which
 is why it needs a permission. So staff should always be able to say what the guest wants, and the

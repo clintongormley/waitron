@@ -333,6 +333,8 @@ d’eixa, de la més antiga a la més recent, siga quin siga el dia en què es v
 
 Per a trobar imports pagats de més, tria **Tipus** i després **Pagat de més**.
 La busca inclou totes les dates. Obri la fila **Propina** per a vore qui la va registrar i quan.
+Tria **Retorna** per a vore com pots retornar els diners.
+Si està disponible, **Efectiu** ja està seleccionat. Tria una targeta per a vore quant hi pots retornar. Pots retornar diners a una sola targeta cada volta.
 Si la propina era de 3 € en efectiu i 2 € amb targeta, pots retornar 5 € en efectiu o 2 € a la targeta.
 Per a retornar efectiu necessites **Fes devolucions en efectiu** o el PIN d’algú que tinga este permís,
 fins i tot el mateix dia. L’historial conserva tant la propina com la devolució.
@@ -525,6 +527,8 @@ finestra **Retorna un pagament** et demana quant vols retornar i per què. Per a
 l’**Import per retornar** en el teclat numèric. Tria el **Motiu** de la llista. Un motiu que necessita
 una nota et demana que l’escrigues, i la nota queda registrada com a motiu.
 
+Si està disponible, **Efectiu** ja està seleccionat. Per a retornar els diners a la targeta, tria-la.
+
 Mentre el compte no té factura, o una vegada que la seua factura ha descomptat eixe pagament,
 **Fes una devolució** al costat d’un pagament que té el seu propi tiquet o factura obri
 [Retorna diners des d’un tiquet](table-service.md#give-money-back) en eixe tiquet o factura.
@@ -537,8 +541,7 @@ Utilitza el botó o el gest Enrere del navegador per a eixir de la sol·licitud 
 al mateix import i motiu.
 
 Si un compte obert mostra més diners dels que suma, tria **Retorna** amb l’import de més en eixe
-compte. La finestra de devolució tria un pagament. Si es pot retornar un altre pagament, el pots
-triar allí.
+compte. Si està disponible, **Efectiu** ja està seleccionat. Per a retornar els diners a una targeta, tria-la i comprova l’import de **Retorna** abans de prémer el botó.
 
 Si un canvi deixara el compte per davall del total dels pagaments amb tiquet o factura propis,
 [retorna la diferència en eixos documents](table-service.md#give-money-back) abans de tornar a
@@ -2042,13 +2045,12 @@ els passos d’[Usa un altre datàfon](table-service.md#outside-card).
 
 **Un compte cobrat per damunt del seu import.** Un compte pot rebre més del que suma, per exemple
 una aportació seguida de plats cobrats en un compte propi. Aleshores indica quant de més ha rebut i
-oferix **Retorna 5,00 €**. La finestra de devolució proposa un import i tria un pagament. Fes servir
-el mitjà, l’import i l’hora per a reconéixer el pagament. Si el lector ha proporcionat els quatre
-últims dígits de la targeta, també els veus. En un mòbil, la finestra s’obri des de baix. Tanca-la
+oferix **Retorna 5,00 €**. Si està disponible, **Efectiu** ja està seleccionat. Per a retornar els diners a una targeta, tria-la i comprova l’import de **Retorna** abans de prémer el botó.
+En un mòbil, la finestra s’obri des de baix. Tanca-la
 amb la creu, **Cancel·la**, Esc o el botó Enrere o el gest de tornar arrere del navegador per a tornar
 al compte o a la llista de pagaments que hi ha davall de la finestra. Tanca la llista o torna arrere
 una altra vegada per a tornar al compte o a la comanda de **Taulell**.
-Tria un altre pagament si el client ho demana. Quan ja s’ha emés la factura del compte, pots retornar
+Quan ja s’ha emés la factura del compte, pots retornar
 com a màxim l’excés. Abans d’emetre-la, si introduïxes més que l’excés, tria un motiu.
 Obri **Mostra els pagaments** en el compte o en la comanda de **Taulell** per a vore cada pagament, cada import deixat de propina i cada devolució, i consultar els justificants de devolucions anteriors. En un compte reobert, **Descompte** mostra la suma de les devolucions anteriors que reduïxen l’import pendent. Cada devolució continua en l’historial de pagaments.
 Després d’obrir la finestra de devolució del compte des de **Mostra els pagaments**, fes servir el

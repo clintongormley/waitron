@@ -501,7 +501,6 @@ export const galicianCorrections = {
   "refund_payout.for_card": "Para esta tarxeta",
   "refund_payout.no_drawer": "Este dispositivo non ten ningún caixón asignado.",
   "refund_payout.pin": "Introduce un PIN con permiso para facer devolucións en efectivo",
-  "refund_payout.pin_hint": "Precísase un PIN con permiso para facer devolucións en efectivo.",
   "refund.provider_balance_unavailable":
     "O provedor da tarxeta aínda non pode facer esta devolución.",
   "reprint.error": "Non se puido volver imprimir o tícket.",

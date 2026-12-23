@@ -891,6 +891,10 @@ In the till’s More menu, set `FloorMenuLayer.parent` when Back should open ano
 For example, the counter list returns to **This device**. Mark the current choice with
 `selected`, including **Ask each time** when you have no saved counter.
 
+For a bill or Find, pass `refundChoices` the offers, payments, selected id, busy flag and selection callback. Use `cash` for Cash and the payment id for a card. Pass the requested amount to cap the displayed limits. A single available method appears as text when it is the only offer.
+
+For refund choices, pass [`wayLines(rows, chosen, options)`](../../apps/till/src/widgets/give-back-lines.ts) the rows in display order and the selected row’s id. Give each row a name, detail, maximum amount (`most`) and `choose` callback. A reason disables that row and appears beneath it. Omit `heading` for a spoken group name only. Use `underChosen` for controls that belong to the selected payment.
+
 `wt-choice-tile` exposes its own pressed state and native click, so a group can allow one choice or
 several without changing the tile. For a plain tile with the tick at the end, `centered` keeps the
 label in the middle and reserves equal space on both sides. Whole words count towards the tile's

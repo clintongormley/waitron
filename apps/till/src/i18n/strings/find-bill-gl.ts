@@ -68,8 +68,6 @@ export const galicianFindBill = {
   "find_page.history_card": "Devolto á tarxeta",
   "find_page.history_digits": "Devolto á tarxeta {card}",
   "find_page.tip_changed": "Cambiou a propina que se pode devolver.",
-  "find_page.tip_permission":
-    "Para devolver cartos en efectivo cómpre o permiso Fai devolucións en efectivo ou o PIN de quen o teña.",
   "find_page.staff_chip": "{staff}, escolle a persoa",
   "find_page.kind_chip": "{kind}, escolle o tipo",
   "find_page.refunds_under_way": "{n} devolucións en curso",

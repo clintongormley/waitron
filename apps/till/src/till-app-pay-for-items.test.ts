@@ -4704,6 +4704,7 @@ describe("till-app: giving back money just taken on this bill", () => {
       expect(refundDialog(el)!.suggested).toBe(overpaid);
     }
     await flush(el);
+    inRefund(el, `[data-way="${keyed.id}"]`)!.click();
     inRefund(el, "[data-refund-continue]")!.click();
     await flush(el);
     return el;

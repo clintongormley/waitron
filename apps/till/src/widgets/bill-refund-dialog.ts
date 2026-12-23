@@ -10,7 +10,14 @@ import {
   type TemplateResult,
 } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { MONEY_SCALE, compareDecimal, decimal, formatMoney, toScale } from "@waitron/shared";
+import {
+  MONEY_SCALE,
+  compareDecimal,
+  decimal,
+  formatMoney,
+  subtractDecimal,
+  toScale,
+} from "@waitron/shared";
 import {
   baseStyles,
   FormFeedback,
@@ -32,12 +39,13 @@ import { choiceStackStyles } from "./choice-styles.js";
 import { trackDialog } from "./track-dialog.js";
 import { amountEntry, typedAmountEntryStyles } from "./till-amount-entry.js";
 import { PHONE_WIDTH } from "./chooser-styles.js";
-import { DialogKeysFit } from "./compact-keys.js";
+import { COMPACT_KEYS, DialogKeysFit } from "./compact-keys.js";
 import { pressIfEnabled } from "../state/pad-keys.js";
 import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
-import type { AdjustmentReason, BillPaymentView } from "../api/payments-api.js";
-import { cashPayoutRefusal, cashPayoutStyles, refundPayout } from "./refund-payout.js";
+import type { AdjustmentReason, BillPaymentView, RefundDestination } from "../api/payments-api.js";
+import { refundChoices, refundFooter } from "./give-back-lines.js";
+import { cashPayoutRefusal } from "./refund-payout.js";
 import { reasonPicker, voidReasons } from "./reason-picker.js";
 import {
   REASON_MAX,
@@ -84,9 +92,13 @@ export class TillBillRefundDialog extends LitElement {
     paymentTakenStyles,
     choiceStackStyles,
     firstReadNoticeStyles,
-    cashPayoutStyles,
     billRefundSheetTitleStyles,
     css`
+      [data-how] {
+        display: grid;
+        gap: var(--wt-space-2);
+      }
+
       .body {
         display: flex;
         flex-direction: column;
@@ -103,6 +115,40 @@ export class TillBillRefundDialog extends LitElement {
       @media not all and ${unsafeCSS(PHONE_WIDTH)} {
         wt-dialog .body[data-compact] {
           gap: var(--wt-space-1);
+        }
+      }
+
+      @media ${unsafeCSS(COMPACT_KEYS)} {
+        wt-step-sheet .body[data-compact]:has([data-refund-reason]) {
+          gap: var(--refund-gap, var(--wt-space-1));
+        }
+        wt-step-sheet:has([data-pay-refunded]) {
+          --refund-gap: calc(var(--wt-space-1) / 2);
+          --wt-field-height: var(--wt-tap-min);
+          --wt-menu-sheet-handle-gap: var(--wt-space-1);
+        }
+        [slot="footer"]:has([data-pay-refunded]) {
+          margin-block: calc(-1 * var(--wt-space-2)) calc(-1 * var(--wt-space-1));
+        }
+        [slot="footer"]:has([data-pay-refunded]) [data-left] {
+          margin-bottom: var(--wt-space-1);
+        }
+        wt-step-sheet:has([data-pay-refunded]) wt-price-input::part(amount),
+        wt-step-sheet:has([data-pay-refunded]) wt-price-input::part(currency) {
+          padding-top: var(--wt-space-3);
+        }
+        wt-step-sheet:has([data-refund-reason]) .sheet-title {
+          margin-block: 0;
+        }
+        wt-step-sheet .body:has([data-refund-reason]) [data-how] {
+          gap: var(--wt-space-1);
+        }
+        wt-step-sheet .body:has([data-refund-reason]) wt-choice-tile::part(button) {
+          min-block-size: var(--wt-tap-min);
+        }
+        wt-step-sheet .body:has([data-refund-reason]) till-numeric-pad[compact] {
+          --wt-till-keypad-row-height: var(--wt-tap-min);
+          --wt-till-keypad-gap: calc(var(--wt-space-1) / 2);
         }
       }
 
@@ -197,6 +243,11 @@ export class TillBillRefundDialog extends LitElement {
         color: var(--wt-color-text-muted);
       }
 
+      [data-left] {
+        margin: 0 0 var(--wt-space-2);
+        text-align: center;
+      }
+
       .instruction {
         font-weight: var(--wt-font-weight-bold);
         overflow-wrap: anywhere;
@@ -221,6 +272,7 @@ export class TillBillRefundDialog extends LitElement {
     excess: string;
     bill: string;
     payments: readonly BillPaymentView[];
+    destinations?: readonly RefundDestination[];
     excessOnly?: boolean;
   };
   /** Whether giving back to the card, or in cash, asks an approver's PIN next. */
@@ -340,7 +392,9 @@ export class TillBillRefundDialog extends LitElement {
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
-    const switched = this.#paymentId !== this.payment.id;
+    const switched =
+      this.#paymentId === undefined ||
+      (!this.overpaid?.destinations && this.#paymentId !== this.payment.id);
     if (switched) {
       this.#scope?.dispose();
       this.#scope = undefined;
@@ -352,7 +406,9 @@ export class TillBillRefundDialog extends LitElement {
       this.#amountTyped = false;
       this.reasonId = "";
       this.note = "";
-      this.cashInstead = false;
+      this.cashInstead = this.overpaid?.destinations
+        ? this.#offers()[0]?.method === "cash"
+        : this.takesCash && this.payment.method === "card";
       this.#feedback.reset();
       this.active = true;
     }
@@ -362,7 +418,7 @@ export class TillBillRefundDialog extends LitElement {
         this.#appliedLimit = typedAmount(this.refusal.applied);
     }
     const prefill = this.overpaid
-      ? switched
+      ? switched || (changed.has("suggested") && !!this.overpaid.destinations)
       : changed.has("suggested") && this.suggested !== null && this.#canGivePart(this.suggested);
     if (prefill) {
       this.howMuch = "part";
@@ -404,6 +460,7 @@ export class TillBillRefundDialog extends LitElement {
 
   #left(): { applied: string; tip: string; total: string } {
     const left = refundableOf(this.payment);
+    if (this.overpaid?.destinations) left.applied = this.overpaid.excess;
     if (this.overpaid?.excessOnly) {
       if (compareDecimal(decimal(left.applied), decimal(this.overpaid.excess)) > 0)
         left.applied = this.overpaid.excess;
@@ -425,7 +482,7 @@ export class TillBillRefundDialog extends LitElement {
   }
 
   /** The part typed, at the money scale, or null when it is not a part this payment can give. */
-  #partAmount(): string | null {
+  #requested(): string | null {
     const typed = typedAmount(this.typedAmountValue);
     if (typed === null) return null;
     const amount = decimal(typed);
@@ -435,6 +492,30 @@ export class TillBillRefundDialog extends LitElement {
     )
       return null;
     return toScale(amount, MONEY_SCALE);
+  }
+
+  #offers() {
+    return (this.overpaid?.destinations ?? []).filter(
+      (offer) => offer.method === "card" || this.takesCash,
+    );
+  }
+
+  #selected() {
+    return this.#offers().find((offer) =>
+      this.cashInstead && this.takesCash
+        ? offer.method === "cash"
+        : offer.method === "card" && offer.paymentId === this.payment.id,
+    );
+  }
+
+  #partAmount(): string | null {
+    const requested = this.#requested();
+    if (!this.overpaid?.destinations || !requested) return requested;
+    const offer = this.#selected();
+    if (!offer?.available) return null;
+    return compareDecimal(decimal(requested), decimal(offer.maximum)) > 0
+      ? offer.maximum
+      : requested;
   }
 
   #reason(): AdjustmentReason | undefined {
@@ -474,10 +555,11 @@ export class TillBillRefundDialog extends LitElement {
 
   #nextStep(): TemplateResult | typeof nothing {
     const approval = this.#approval();
-    if (this.#cashPayout())
-      return this.overpaid || !approval
-        ? nothing
-        : html`<p class="muted" data-refund-next>${t("refund_payout.pin")}</p>`;
+    if (
+      this.#cashPayout() ||
+      (this.takesCash && this.payment.method === "card" && this.payment.entry !== "manual")
+    )
+      return nothing;
     const keyed = this.payment.entry === "manual";
     if (!approval && !keyed) return nothing;
     const key = !keyed
@@ -583,8 +665,8 @@ export class TillBillRefundDialog extends LitElement {
         ?data-compact=${this.#keys.compactKeys && !this.terminal && this.howMuch === "part"}
         @keydown=${(event: KeyboardEvent) => this.#enter(event)}
       >
-        ${refundNotice(this.previous)}
-        ${this.overpaid ? this.#payments(this.overpaid.payments) : this.#summary(this.payment)}
+        ${this.overpaid && !this.terminal ? nothing : refundNotice(this.previous)}
+        ${this.overpaid ? (this.overpaid.destinations ? nothing : this.#payments(this.overpaid.payments)) : this.#summary(this.payment)}
         ${step.fields}
       </div>
     `;
@@ -675,7 +757,7 @@ export class TillBillRefundDialog extends LitElement {
 
   #cancelButton(): TemplateResult {
     return html`<wt-button
-      slot=${this.overpaid ? "secondary" : "cancel"}
+      slot="cancel"
       variant="secondary"
       data-refund-close
       .disabled=${this.busy}
@@ -683,6 +765,38 @@ export class TillBillRefundDialog extends LitElement {
     >
       ${t("action.cancel")}
     </wt-button>`;
+  }
+
+  #paymentMethods(most: string) {
+    const destinations = this.overpaid?.destinations;
+    const offers: RefundDestination[] = destinations
+      ? this.#offers()
+      : [
+          { method: "cash", maximum: most, available: true, reason: null },
+          {
+            method: "card",
+            paymentId: this.payment.id,
+            maximum: most,
+            available: true,
+            reason: null,
+          },
+        ];
+    const requested = destinations ? this.#requested() : null;
+    return refundChoices(
+      offers,
+      this.overpaid?.payments ?? [this.payment],
+      this.cashInstead && this.takesCash ? "cash" : this.payment.id,
+      this.busy,
+      (offer) => {
+        this.cashInstead = offer.method === "cash";
+        this.#appliedLimit = null;
+        this.shownRefusal = null;
+        const payment = this.overpaid?.payments.find((p) => p.id === offer.paymentId);
+        if (payment && payment.id !== this.payment.id) this.#emit("bill-refund-payment", payment);
+        this.#scope?.changed();
+      },
+      requested,
+    );
   }
 
   #form(): { fields: TemplateResult; actions: TemplateResult } {
@@ -719,31 +833,35 @@ export class TillBillRefundDialog extends LitElement {
     const amount = this.howMuch === "part" ? this.#amountEntry(errors.get("amount")) : undefined;
     const fields = html`${this.#howMuch()} ${this.overpaid ? amount?.field : nothing} ${reason}
     ${
-      this.takesCash && this.payment.method === "card"
-        ? refundPayout(
-            this.#cashPayout(),
-            (cash) => {
-              this.cashInstead = cash;
-              this.shownRefusal = null;
-              this.#scope?.changed();
-            },
-            {
-              disabled: this.busy,
-              cashHint: this.overpaid && this.needsApproval.cash ? t("refund_payout.pin_hint") : "",
-            },
-          )
+      this.overpaid?.destinations || (this.takesCash && this.payment.method === "card")
+        ? this.#paymentMethods(giving ?? left.applied)
         : nothing
     }
     ${fixedReason ? html`<p data-refund-reason><span class="muted">${t("adjust.reason")}:</span> ${t("bill_pay.overpaid")}</p>` : nothing}
-    ${this.#nextStep()} ${this.overpaid ? nothing : amount?.field}${amount?.pad}`;
-    const actions = html`<wt-form-actions slot="footer" .error=${this.#bottomMessage()}
-      >${recoveryLink(this.shownRefusal)} ${this.#cancelButton()}
+    ${this.overpaid?.destinations ? nothing : this.#nextStep()}
+    ${this.overpaid ? nothing : amount?.field}${amount?.pad}`;
+    const noCash = this.overpaid?.destinations && !this.#offers().length;
+    const actions = html`<wt-form-actions
+      slot=${this.overpaid ? nothing : "footer"}
+      .error=${noCash ? t("give_back.uw_no_cash") : this.#bottomMessage()}
+    >
+      ${this.overpaid && this.previous ? html`<div slot="above">${refundNotice(this.previous)}</div>` : nothing}
+      ${
+        this.overpaid?.destinations &&
+        giving &&
+        compareDecimal(decimal(giving), decimal(this.overpaid.excess)) < 0
+          ? html`<p slot="above" class="muted" data-left>
+              ${fill(t("give_back.uw_left"), { amount: this.#money(subtractDecimal(decimal(this.overpaid.excess), decimal(giving))) })}
+            </p>`
+          : nothing
+      }
+      ${recoveryLink(this.shownRefusal)} ${this.#cancelButton()}
       <wt-button
         variant=${fixedReason || (this.#reason() && !this.reasonsLoading) ? "primary" : "secondary"}
         data-refund-continue
         ${ignoreEarlyPress()}
         .loading=${this.busy}
-        .disabled=${this.busy || own.size > 0}
+        .disabled=${noCash || this.busy || own.size > 0}
         @click=${() => void this.#continue()}
       >
         ${
@@ -753,7 +871,7 @@ export class TillBillRefundDialog extends LitElement {
         }
       </wt-button>
     </wt-form-actions>`;
-    return { fields, actions };
+    return { fields, actions: this.overpaid ? refundFooter(actions) : actions };
   }
 
   #enter(event: KeyboardEvent): void {

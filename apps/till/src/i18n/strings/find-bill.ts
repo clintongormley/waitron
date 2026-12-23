@@ -68,8 +68,6 @@ export const catalanFindBill = {
   "find_page.history_card": "Retornat a la targeta",
   "find_page.history_digits": "Retornat a la targeta {card}",
   "find_page.tip_changed": "Ha canviat la propina que es pot retornar.",
-  "find_page.tip_permission":
-    "Per retornar diners en efectiu cal el permís Fes devolucions en efectiu o el PIN d’algú que el tingui.",
   "find_page.staff_chip": "{staff}, tria la persona",
   "find_page.kind_chip": "{kind}, tria el tipus",
   "find_page.refunds_under_way": "{n} devolucions en curs",
@@ -223,8 +221,6 @@ export const catalanFindBill = {
 
 export const valencianFindBill = {
   "find_page.tip_changed": "Ha canviat la propina que es pot retornar.",
-  "find_page.tip_permission":
-    "Per a retornar diners en efectiu cal el permís Fes devolucions en efectiu o el PIN d’algú que el tinga.",
   "find_bill.receipt_gone": "Este tiquet ja no està disponible.",
   "find_page.today": "Hui",
   "find_bill.kind": "Busca",
