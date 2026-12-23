@@ -181,6 +181,7 @@ export class TillDeferredClose {
     });
   }
 
+  #deliveryState: TillDeferredCloseDialog["deliveryState"];
   #offer?: TillDeferredCloseDialog["offer"] & { printer: InvoiceDeliveryChoice };
 
   render(): TemplateResult | typeof nothing {
@@ -195,6 +196,7 @@ export class TillDeferredClose {
       @pay-equipment-nfc=${this.options.askNfc}
       .open=${true}
       .bill=${deferredView(open)}
+      .deliveryState=${this.#deliveryState}
       .offer=${this.#offer}
       .busy=${open.busy}
       .refusal=${open.refusal}
@@ -331,6 +333,7 @@ export class TillDeferredClose {
   }
 
   #openDeferred(open: Omit<Parameters<typeof openedDeferred>[0], "id">): void {
+    this.#deliveryState = undefined;
     this.#offer = undefined;
     const id = ++this.#deferredCloses;
     this.#closing = openedDeferred({ ...open, id });
@@ -343,8 +346,14 @@ export class TillDeferredClose {
         : !this.options.capabilities().includes("take-orders") || open.from === "presented"
     )
       return;
+    this.#deliveryState = "reading";
     void readInvoiceDeliveryOptions(this.options.api(), bill.workingOrderId).then((options) => {
-      if (!options?.emailAvailable || !this.#deferredNow(id)) return;
+      if (!this.#deferredNow(id)) return;
+      this.#deliveryState = undefined;
+      if (!options?.emailAvailable) {
+        if (options && bill.invoiceType === "F2") this.#deliveryState = "unavailable";
+        return this.options.redraw();
+      }
       const saved = bill.invoiceDelivery;
       const printer = this.options.invoicePrinter(options);
       const assigned =

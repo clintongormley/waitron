@@ -63,6 +63,7 @@ export class TillDeferredCloseDialog extends LitElement {
         border-radius: var(--wt-radius-md);
       }
 
+      .unavailable,
       .summary dt {
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
@@ -105,6 +106,7 @@ export class TillDeferredCloseDialog extends LitElement {
 
   /** A confirm has been sent and not yet answered: the app's `busy` may not have arrived yet. */
   #sent = false;
+  @property({ attribute: false }) deliveryState?: "reading" | "unavailable";
   @property({ attribute: false }) offer?: { mayPrint: boolean; saved?: string };
   @state() private address?: string;
   @state() private email?: boolean;
@@ -118,6 +120,8 @@ export class TillDeferredCloseDialog extends LitElement {
   }
 
   #choice() {
+    if (this.deliveryState === "unavailable")
+      return html`<div class="unavailable">${t("payment.receipt_no_way")}</div>`;
     if (!this.offer) return "";
     const full = !!this.bill?.customer;
     return html`<div ?inert=${this.busy}>
@@ -164,7 +168,14 @@ export class TillDeferredCloseDialog extends LitElement {
   }
 
   #confirm(): void {
-    if (!this.open || this.busy || this.#sent || this.bill === null) return;
+    if (
+      !this.open ||
+      this.busy ||
+      this.deliveryState === "reading" ||
+      this.#sent ||
+      this.bill === null
+    )
+      return;
     if (this.#invalidEmail) {
       this.invalid = true;
       this.shadowRoot?.querySelector("wt-input")?.focus();
@@ -246,7 +257,7 @@ export class TillDeferredCloseDialog extends LitElement {
           data-deferred-close-confirm
           ${ignoreEarlyPress()}
           .loading=${this.busy}
-          .disabled=${this.busy || this.invalid}
+          .disabled=${this.busy || this.deliveryState === "reading" || this.invalid}
           @click=${() => this.#confirm()}
         >
           ${t(bill?.issued === true ? "deferred_close.close" : bill?.customer ? "deferred_close.issue_and_close" : "deferred_close.issue_receipt")}

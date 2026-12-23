@@ -1919,3 +1919,29 @@ it("prints a deferred invoice on the office printer when staff switch from email
     AbortSignal,
   );
 });
+
+it("waits for receipt options then allows closing without a printer or email", async () => {
+  let answer!: (options: { printers: never[]; emailAvailable: boolean }) => void;
+  const { api, el } = await counterOrder({
+    getDeviceEquipment: vi.fn().mockResolvedValue({ roles: [] }),
+    getInvoiceDeliveryOptions: vi.fn(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    ),
+  });
+  deferredButton(el)!.click();
+  await flush(el);
+  const root = closing(el)!.shadowRoot!;
+  const submit = root.querySelector("[data-deferred-close-confirm]");
+  expect(submit).toHaveProperty("disabled", true);
+  await confirm(el);
+  expect(api.closeDeferred).not.toHaveBeenCalled();
+  answer({ printers: [], emailAvailable: false });
+  await flush(el);
+  expect(root.textContent).toContain(t("payment.receipt_no_way"));
+  expect(submit).toHaveProperty("disabled", false);
+  await confirm(el);
+  expect(api.closeDeferred).toHaveBeenCalledOnce();
+});
