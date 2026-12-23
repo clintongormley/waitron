@@ -1056,11 +1056,14 @@ it("shows Connect to Cloud beside the refusal when Confirm finds no saved reques
 });
 
 it.each([
-  ["en", "Another box is still connected to Waitron Cloud for this venue."],
-  ["es", "Otro servidor sigue conectado a Waitron Cloud para este local."],
-  ["ca-ES", "Un altre servidor continua connectat a Waitron Cloud per a aquest local."],
-  ["ca-ES-valencia", "Un altre servidor continua connectat a Waitron Cloud per a este local."],
-  ["gl-ES", "Outro servidor segue conectado a Waitron Cloud para este local."],
+  ["en", "Waitron Cloud says another box is still connected for this venue."],
+  ["es", "Waitron Cloud indica que otro servidor sigue conectado para este local."],
+  ["ca-ES", "Waitron Cloud indica que un altre servidor continua connectat per a aquest local."],
+  [
+    "ca-ES-valencia",
+    "Waitron Cloud indica que un altre servidor continua connectat per a este local.",
+  ],
+  ["gl-ES", "Waitron Cloud indica que outro servidor segue conectado para este local."],
 ] as const)(
   "%s: says another box is still connected, and the same press works once Cloud accepts it",
   async (locale, sentence) => {

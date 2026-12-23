@@ -322,6 +322,9 @@ Si el local usa Waitron Cloud, vuelve a conectar el servidor recuperado:
 - Si el servidor muestra un código, elige **Abrir Cloud** y pide al propietario de Cloud que
   apruebe allí la solicitud. De vuelta en el servidor, elige **Comprobar conexión** y después
   **Conectar este local**.
+- Si en su lugar aparece **Solicitar reconexión**, elige esa opción y después **Abrir Cloud**. Pide
+  al propietario de Cloud que apruebe allí la solicitud con el código que muestra el servidor. De
+  vuelta en el servidor, elige **Comprobar reconexión**.
 - Si el acceso remoto está desactivado, elige **Activar el acceso remoto**.
 
 ## Un conflicto de facturación en un servidor en marcha {#invoice-conflict}

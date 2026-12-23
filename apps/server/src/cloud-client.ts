@@ -49,9 +49,7 @@ import type {
   SavedEmergencyHints,
   CloudRegistration,
 } from "./cloud-client-types.js";
-
 import { customerMenuAdmitted, projectCustomerMenuCloudStatus } from "./cloud-customer-menu.js";
-
 export { loadCloudOrigin, loadCloudSignInCallback } from "./cloud-origin.js";
 
 export interface CloudConnectionStatus extends Partial<Omit<CloudPairingView, "state">> {
@@ -200,7 +198,6 @@ export function createCloudConnection(options: CloudConnectionOptions) {
     else delete state.emergencyHints;
     return hints;
   }
-
   async function readState(): Promise<SavedCloudState | CloudSignInState | undefined> {
     try {
       const value = await readPrivateCloudState(path);
@@ -802,8 +799,12 @@ export function createCloudConnection(options: CloudConnectionOptions) {
         }
       }, true);
     },
-    /** `pressed`: a person asked, so a tunnel key Cloud refused may be replaced. */
-    async refresh(signal?: AbortSignal, onTunnelError?: (error: unknown) => void, pressed = false) {
+    /** `authorize`: a person asked, so a tunnel key Cloud refused may be replaced while it passes. */
+    async refresh(
+      signal?: AbortSignal,
+      onTunnelError?: (error: unknown) => void,
+      authorize?: () => Promise<void>,
+    ) {
       return run(async () => {
         let state: SavedCloudState | undefined;
         try {
@@ -833,14 +834,13 @@ export function createCloudConnection(options: CloudConnectionOptions) {
           await client.refresh(signal);
           await resumeGoLive(state, options, writeState, project, true);
           if (options.tunnelDir && !state.lifecycle?.revoked && remoteAccessEnabledFor(state)) {
-            const key = await client.unplacedTunnelKey(options.tunnelDir, pressed, signal);
-            if (key !== undefined) {
-              await client.provisionTunnel(key, signal).catch((error: unknown) => {
-                if (options.environment !== "production" || !onTunnelError || signal?.aborted)
-                  throw error;
-                onTunnelError(error);
-              });
-            }
+            const key = await client.unplacedTunnelKey(options.tunnelDir, authorize, signal);
+            if (key === undefined) return project(state);
+            await client.provisionTunnel(key, signal).catch((error: unknown) => {
+              if (options.environment !== "production" || !onTunnelError || signal?.aborted)
+                throw error;
+              onTunnelError(error);
+            });
           }
           return project(state);
         } finally {

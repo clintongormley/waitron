@@ -509,7 +509,7 @@ el servidor rechaza el cambio. Si Cloud ya lo ha aceptado pero se pierde la resp
 **Comprobar conexión**. **Servicios Cloud** indica qué cartas modificadas quedaron sin publicar.
 Las demás cartas publicadas conservan sus direcciones impresas.
 
-Después de restaurar una copia en otro servidor, [conecta ese servidor con Cloud](backup-recovery.md#after-recovery), aunque la copia se hiciera con el local conectado.
+Después de restaurar una copia, [conecta el servidor con Cloud](backup-recovery.md#after-recovery), aunque la copia se hiciera con el local conectado.
 
 Si alguien detiene el acceso a Cloud en el servidor o elimina el local en Waitron Cloud, **Servicios Cloud** indica que el acceso ha terminado. Cuando aparece **Volver a conectar** en el servidor principal, esa opción añade el local a Waitron Cloud como un local nuevo. Si después aparece **Iniciar sesión en Waitron Cloud**, elige esa opción para terminar.
 

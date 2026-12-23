@@ -342,9 +342,12 @@ Si el local fa servir Waitron Cloud, torna a connectar el servidor recuperat:
 
 - A **Sistema → Serveis al núvol**, tria **Connecta’t a Cloud** o **Inicia sessió a Waitron Cloud**,
   l’opció que aparega.
-- Si el servidor mostra un codi, tria **Obre Cloud** i demana al propietari de Cloud que hi
+- Si el servidor mostra un codi, tria **Obri Cloud** i demana al propietari de Cloud que hi
   aprove la sol·licitud. De tornada al servidor, tria **Comprova la connexió** i després **Connecta
   este local**.
+- Si en canvi hi apareix **Sol·licita la reconnexió**, tria esta opció i després **Obri Cloud**.
+  Demana al propietari de Cloud que hi aprove la sol·licitud amb el codi que mostra el servidor. De
+  tornada al servidor, tria **Comprova la reconnexió**.
 - Si l’accés remot està desactivat, tria **Activa l’accés remot**.
 
 ## Conflicte de facturació en un servidor en funcionament {#invoice-conflict}

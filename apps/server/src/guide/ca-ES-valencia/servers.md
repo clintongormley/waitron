@@ -497,7 +497,7 @@ reals, el servidor rebutja el canvi. Si Cloud ja l’ha acceptat però es perd l
 comprova la connexió a **Serveis al núvol**. Hi veuràs quins menús modificats han quedat
 sense publicar. Els altres menús publicats conserven les adreces impreses.
 
-Després de restaurar una còpia en un altre servidor, [connecta’l a Cloud](backup-recovery.md#after-recovery),
+Després de restaurar una còpia, [connecta el servidor a Cloud](backup-recovery.md#after-recovery),
 encara que la còpia es fera amb el local connectat.
 
 Si algú atura l’accés a Cloud al servidor o elimina el local de Waitron Cloud, **Serveis al núvol**

@@ -207,7 +207,7 @@ Para activar o acceso remoto, pídeche a [confirmación de identidade compartida
 
 Se cambias unha carta importada ou o seu enderezo web antes de que Cloud acepte o paso a vendas reais, o servidor rexeita o cambio. Se Cloud xa o aceptou pero se perde a resposta, escolle **Comproba a conexión**. **Servizos na nube** indica cada carta modificada que o servidor deixou sen publicar. As demais cartas publicadas conservan os seus enderezos impresos.
 
-Despois de restaurar unha copia noutro servidor, [conecta ese servidor con Cloud](backup-recovery.md#after-recovery), aínda que a copia se fixese co local conectado.
+Despois de restaurar unha copia, [conecta o servidor con Cloud](backup-recovery.md#after-recovery), aínda que a copia se fixese co local conectado.
 
 Se alguén detén o acceso a Cloud no servidor ou elimina o local en Waitron Cloud, **Servizos na nube** indica que o acceso rematou. Cando aparece **Volve conectar** no principal, esa opción engade o local a Waitron Cloud como un local novo. Se despois aparece **Inicia sesión en Waitron Cloud**, escolle esa opción para rematar.
 

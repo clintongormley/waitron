@@ -295,6 +295,7 @@ export const catalanCloudAndEmail = {
 export const valencianCloudAndEmail = {
   "cloud.intro":
     "Connecta este local al teu compte de Waitron Cloud. Després de restaurar una còpia, torna a connectar-lo.",
+  "cloud.open": "Obri Cloud",
   "cloud.replacement_reissue": "Obtín una nova sol·licitud de reconnexió",
   "cloud.replacement_intro":
     "Torna a connectar este servidor de prova restaurat al seu local de Cloud.",

@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { mkdir, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it, onTestFinished, vi } from "vitest";
+import { AppError } from "@waitron/shared";
 import { installationFixture } from "../test/cloud-installation-fixture.js";
 import { settleOrRelease } from "../test/settle-or-release.js";
 import { createCloudConnection } from "./cloud-client.js";
@@ -190,7 +191,7 @@ it("keeps a failed turn-on off and saves off before a failed peer removal", asyn
   try {
     await f.client.refresh();
     await f.client.setRemoteAccess(false, async () => {});
-    await writeFile(join(f.directory, "public-key"), randomBytes(32).toString("base64"));
+    await writeFile(join(f.directory, "public-key"), "invalid");
     await expect(f.client.setRemoteAccess(true, async () => {})).rejects.toMatchObject({
       code: "cloud.tunnel_unavailable",
     });
@@ -327,7 +328,7 @@ async function publishFreshKey(directory: string) {
 
 it("asks Cloud once with a fresh key on each press after a refusal, and never from the minute's job", async () => {
   const f = await fixture();
-  const press = () => f.client.refresh(undefined, undefined, true);
+  const press = () => f.client.refresh(undefined, undefined, async () => {});
   const job = cloudConnectionJob({ connection: f.client, isPrimary: () => true });
   const pass = () => job.pass({ now: new Date(), signal: new AbortController().signal });
   const submitted = () => f.submissions().map((v) => JSON.parse(String(v[7])).peerPublicKey);
@@ -368,9 +369,9 @@ it("keeps the conflict when the tunnel program does not answer a press, and a la
     f.mode("conflict");
     await expect(f.client.refresh()).rejects.toMatchObject(conflict);
     const stop = new AbortController();
-    const unanswered = expect(f.client.refresh(stop.signal, undefined, true)).rejects.toMatchObject(
-      conflict,
-    );
+    const unanswered = expect(
+      f.client.refresh(stop.signal, undefined, async () => {}),
+    ).rejects.toMatchObject(conflict);
     await vi.waitFor(() => stat(join(f.directory, "rotate-key")));
     stop.abort();
     await unanswered;
@@ -381,11 +382,109 @@ it("keeps the conflict when the tunnel program does not answer a press, and a la
     await expect(f.client.refresh()).rejects.toMatchObject(conflict);
     expect(f.submissions()).toHaveLength(1);
 
-    const accepted = f.client.refresh(undefined, undefined, true);
+    const accepted = f.client.refresh(undefined, undefined, async () => {});
     f.placement.peerPublicKey = await publishFreshKey(f.directory);
     await accepted;
     expect((await f.saved()).lifecycle.tunnelConflict).toBeUndefined();
     expect(f.submissions()).toHaveLength(2);
+  } finally {
+    await f.close();
+  }
+});
+
+it.each([
+  ["no placement", false],
+  ["an older placement", true],
+])(
+  "submits nothing when the box stops being primary while the tunnel program makes a key and Cloud lists %s",
+  async (_listed, older) => {
+    const f = await fixture();
+    let primary = true;
+    try {
+      if (older) await configuredRemote(f, "ready", randomBytes(32).toString("base64"));
+      f.mode("conflict");
+      await expect(f.client.refresh()).rejects.toMatchObject({ code: "cloud.tunnel_conflict" });
+      const refused = expect(
+        f.client.refresh(undefined, undefined, async () => {
+          if (!primary) throw new AppError("cloud.not_primary", {});
+        }),
+      ).rejects.toMatchObject({ code: "cloud.not_primary" });
+      await vi.waitFor(() => stat(join(f.directory, "rotate-key")));
+      primary = false;
+      await publishFreshKey(f.directory);
+      await refused;
+      expect(f.submissions()).toHaveLength(1);
+      expect((await f.saved()).lifecycle.tunnelConflict).toBe(true);
+    } finally {
+      await f.close();
+    }
+  },
+);
+
+it("reports a second refusal as a conflict while Cloud still lists an older placement", async () => {
+  const f = await fixture();
+  const conflict = { code: "cloud.tunnel_conflict" };
+  const peer = join(f.directory, "peer.json");
+  try {
+    await configuredRemote(f, "ready", randomBytes(32).toString("base64"));
+    await writeFile(peer, "{}");
+    f.mode("conflict");
+    await expect(f.client.refresh()).rejects.toMatchObject(conflict);
+    await expect(stat(peer)).rejects.toMatchObject({ code: "ENOENT" });
+
+    const refused = expect(
+      f.client.refresh(undefined, undefined, async () => {}),
+    ).rejects.toMatchObject(conflict);
+    const fresh = await publishFreshKey(f.directory);
+    await refused;
+    expect(f.submissions()).toHaveLength(2);
+    expect((await f.saved()).lifecycle.tunnelConflict).toBe(true);
+    await expect(stat(peer)).rejects.toMatchObject({ code: "ENOENT" });
+
+    f.placement.port = 1;
+    await configuredRemote(f, "ready", fresh);
+    await expect(f.client.refresh()).rejects.toMatchObject({ code: "cloud.tunnel_unavailable" });
+  } finally {
+    await f.close();
+  }
+});
+
+it("turns remote access back on after a conflict while Cloud lists an older placement, and a press sends a fresh key", async () => {
+  const f = await fixture();
+  try {
+    await configuredRemote(f, "ready", randomBytes(32).toString("base64"));
+    f.mode("conflict");
+    await expect(f.client.refresh()).rejects.toMatchObject({ code: "cloud.tunnel_conflict" });
+    await f.client.setRemoteAccess(false, async () => {});
+    expect(await f.client.setRemoteAccess(true, async () => {})).toMatchObject({
+      remoteAccessEnabled: true,
+    });
+    expect((await f.saved()).remoteAccessEnabled).toBe(true);
+
+    f.mode("ok");
+    const accepted = f.client.refresh(undefined, undefined, async () => {});
+    const fresh = await publishFreshKey(f.directory);
+    f.placement.peerPublicKey = fresh;
+    await accepted;
+    expect(f.submissions().map((v) => JSON.parse(String(v[7])).peerPublicKey)).toEqual([
+      f.publicKey,
+      fresh,
+    ]);
+    expect(JSON.parse(await readFile(join(f.directory, "peer.json"), "utf8")).address).toBe(
+      f.placement.address,
+    );
+  } finally {
+    await f.close();
+  }
+});
+
+it("reports a failure when Cloud accepts the key but answers with a placement for another", async () => {
+  const f = await fixture();
+  try {
+    f.placement.peerPublicKey = randomBytes(32).toString("base64");
+    await expect(f.client.refresh()).rejects.toMatchObject({ code: "cloud.tunnel_unavailable" });
+    expect(f.submissions()).toHaveLength(1);
+    await expect(stat(join(f.directory, "peer.json"))).rejects.toMatchObject({ code: "ENOENT" });
   } finally {
     await f.close();
   }

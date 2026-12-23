@@ -1029,8 +1029,9 @@ it.each([
     }
   },
 );
-it("makes a fresh tunnel key when Refresh status is pressed after a saved refusal", async () => {
+async function refusedTunnelRoute() {
   const keys: string[] = [];
+  let primary = true;
   const f = await installationFixture(undefined, {
     tunnel: async (values, _saved, _req, res) => {
       keys.push(JSON.parse(String(values[7])).peerPublicKey);
@@ -1038,34 +1039,42 @@ it("makes a fresh tunnel key when Refresh status is pressed after a saved refusa
       res.end(JSON.stringify({ error: "placement_conflict" }));
     },
   });
-  try {
-    const manager = await person("manager"),
-      tunnelDir = join(f.stateDir, "tunnel"),
-      first = Buffer.alloc(32, 1).toString("base64"),
-      fresh = Buffer.alloc(32, 2).toString("base64");
-    await mkdir(tunnelDir);
-    await writeFile(join(tunnelDir, "public-key"), first);
-    const app = new Hono();
-    mountCloudApi(
-      app,
-      {
-        db: suite.db,
-        connection: createCloudConnection({ ...f.options, tunnelDir }),
-        managementOrigin: "https://venue.test",
-        isPrimary: () => true,
+  const manager = await person("manager"),
+    tunnelDir = join(f.stateDir, "tunnel"),
+    first = Buffer.alloc(32, 1).toString("base64");
+  await mkdir(tunnelDir);
+  await writeFile(join(tunnelDir, "public-key"), first);
+  const app = new Hono();
+  mountCloudApi(
+    app,
+    {
+      db: suite.db,
+      connection: createCloudConnection({ ...f.options, tunnelDir }),
+      managementOrigin: "https://venue.test",
+      isPrimary: () => primary,
+    },
+    () => {},
+  );
+  const press = () =>
+    app.request("/management-api/cloud/refresh", {
+      method: "POST",
+      headers: {
+        cookie: manager.cookie,
+        origin: "https://venue.test",
+        "content-type": "application/json",
       },
-      () => {},
-    );
-    const press = () =>
-      app.request("/management-api/cloud/refresh", {
-        method: "POST",
-        headers: {
-          cookie: manager.cookie,
-          origin: "https://venue.test",
-          "content-type": "application/json",
-        },
-        body: "{}",
-      });
+      body: "{}",
+    });
+  const stepDown = async () => {
+    primary = false;
+  };
+  return { ...f, manager, keys, first, tunnelDir, press, stepDown };
+}
+it("makes a fresh tunnel key when Refresh status is pressed after a saved refusal", async () => {
+  const f = await refusedTunnelRoute();
+  const { keys, first, tunnelDir, press } = f;
+  try {
+    const fresh = Buffer.alloc(32, 2).toString("base64");
     expect((await press()).status).toBe(409);
     expect(keys).toEqual([first]);
     const pressed = press();
@@ -1078,6 +1087,36 @@ it("makes a fresh tunnel key when Refresh status is pressed after a saved refusa
     await f.close();
   }
 });
+it("leaves a refused tunnel key alone when the person loses the manager role during the Cloud read", async () => {
+  const f = await refusedTunnelRoute();
+  try {
+    expect((await f.press()).status).toBe(409);
+    f.delay(() => setBuiltInRoleForTest(suite.db, f.manager.id, "staff"));
+    const answer = await f.press();
+    expect(answer.status).toBe(403);
+    expect(await answer.json()).toMatchObject({ error: { code: "authorization.not_permitted" } });
+    await expect(stat(join(f.tunnelDir, "rotate-key"))).rejects.toMatchObject({ code: "ENOENT" });
+    expect(f.keys).toEqual([f.first]);
+  } finally {
+    await f.close();
+  }
+}, 15_000);
+it("leaves a refused tunnel key alone when the box stops being primary during the Cloud read", async () => {
+  const f = await refusedTunnelRoute();
+  try {
+    expect((await f.press()).status).toBe(409);
+    f.delay(f.stepDown);
+    const answer = await f.press();
+    expect(answer.status).toBe(409);
+    expect(await answer.json()).toEqual({ error: { code: "cloud.not_primary", params: {} } });
+    await expect(stat(join(f.tunnelDir, "rotate-key"))).rejects.toMatchObject({ code: "ENOENT" });
+    expect(f.keys).toEqual([f.first]);
+    const saved = JSON.parse(await readFile(join(f.stateDir, "cloud/connection.json"), "utf8"));
+    expect(saved.lifecycle.tunnelConflict).toBe(true);
+  } finally {
+    await f.close();
+  }
+}, 15_000);
 it("requires a live manager, correct Origin and serving primary; status reads are passive", async () => {
   const f = await cloudFixture();
   try {
@@ -1372,6 +1411,53 @@ it("Cloud complete answers 400 when no request is saved, and 409 when another re
     expect(other.status).toBe(409);
     expect(await other.json()).toEqual({ error: { code: "cloud.binding_conflict", params: {} } });
     expect(f.requests.some((v) => v[2] === "complete")).toBe(false);
+  } finally {
+    await f.close();
+  }
+});
+it("Cloud complete answers 409 when another box is still registered for the venue", async () => {
+  const f = await cloudFixture();
+  try {
+    const manager = await person("manager");
+    const connection = createCloudConnection(f.options);
+    const app = new Hono();
+    mountCloudApi(
+      app,
+      { db: suite.db, connection, managementOrigin: "https://venue.test", isPrimary: () => true },
+      () => {},
+    );
+    await connection.start();
+    f.approve();
+    const { requestId } = await connection.check();
+    const send = globalThis.fetch;
+    const cloud = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async (url, init) =>
+        String(url).endsWith("/complete")
+          ? Response.json({ error: "registration_conflict" }, { status: 400 })
+          : send(url, init),
+      );
+    try {
+      const answer = await app.request("/management-api/cloud/complete", {
+        method: "POST",
+        headers: {
+          cookie: manager.cookie,
+          origin: "https://venue.test",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          requestId,
+          organisationId: f.organisationId,
+          legalBusinessId: f.legalBusinessId,
+        }),
+      });
+      expect(answer.status).toBe(409);
+      expect(await answer.json()).toEqual({
+        error: { code: "cloud.registration_conflict", params: {} },
+      });
+    } finally {
+      cloud.mockRestore();
+    }
   } finally {
     await f.close();
   }

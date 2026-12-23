@@ -11,7 +11,12 @@ import type {
   CloudRegistration,
   CloudInstallationCredentials,
 } from "./cloud-client-types.js";
-import { freshHandoverTunnelKey, readTunnelPublicKey, remoteAccessListed } from "./cloud-tunnel.js";
+import {
+  freshHandoverTunnelKey,
+  placedForAnotherKey,
+  readTunnelPublicKey,
+  remoteAccessListed,
+} from "./cloud-tunnel.js";
 import "./errors.js";
 type Action = "renew" | "configuration" | "report" | "revoke";
 interface Envelope {
@@ -521,13 +526,21 @@ export function installationClient<T extends CloudInstallationCredentials>(
     await save(state);
   }
   return {
-    async unplacedTunnelKey(directory: string, pressed: boolean, signal?: AbortSignal) {
+    async unplacedTunnelKey(
+      directory: string,
+      authorize?: () => Promise<void>,
+      signal?: AbortSignal,
+    ) {
       const saved = await readTunnelPublicKey(directory);
       const remote = c.view?.services.find((s) => s.service === "remote_access");
       if (saved !== undefined && saved === remote?.configuration.peerPublicKey) return;
-      if (!pressed || !c.tunnelConflict) return saved;
+      if (!authorize) return saved;
+      await authorize();
+      if (!c.tunnelConflict) return saved;
       const fresh = await freshHandoverTunnelKey(directory, signal ?? AbortSignal.timeout(8000));
       if (fresh === undefined) throw new AppError("cloud.tunnel_conflict", {});
+      // The wait for the key can outlast the person's rights or this box's primary role.
+      await authorize();
       delete c.tunnelConflict;
       return fresh;
     },
@@ -542,6 +555,13 @@ export function installationClient<T extends CloudInstallationCredentials>(
         lease: JSON.stringify(c.lease),
         body: JSON.stringify({ peerPublicKey }),
       });
+      const remote = c.view?.services.find((s) => s.service === "remote_access");
+      if (
+        remote &&
+        remoteAccessListed(state) &&
+        placedForAnotherKey(remote.configuration, peerPublicKey)
+      )
+        throw new AppError("cloud.tunnel_unavailable", {});
     },
     async refresh(signal?: AbortSignal) {
       if (c.revoked) return;

@@ -420,7 +420,10 @@ export function mountCloudApi(app: Hono, deps: CloudApiDeps, log: Logger): void 
           await requireConfirmation(c);
         const result =
           action === "refresh"
-            ? await client.refresh(undefined, undefined, true)
+            ? await client.refresh(undefined, undefined, async () => {
+                await authorize(c, true);
+                primary();
+              })
             : action === "revoke"
               ? await client.revoke(async () => {
                   await authorize(c, true);

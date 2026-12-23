@@ -787,7 +787,7 @@ export const en = {
 
   "nav.cloud": "Cloud services",
   "cloud.intro":
-    "Connect this venue to your Waitron Cloud account. After restoring a backup, connect it again.",
+    "Connect this venue to your Waitron Cloud account. After restoring a backup, connect the venue again.",
   "cloud.replacement_intro": "Reconnect this restored test box to its existing Cloud venue.",
   "cloud.replacement_request": "Request reconnection",
   "cloud.replacement_reissue": "Get a fresh reconnection request",

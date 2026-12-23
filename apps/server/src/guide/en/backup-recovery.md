@@ -298,6 +298,9 @@ If the venue uses Waitron Cloud, connect the recovered box again:
   whichever appears.
 - If the box shows a code, choose **Open Cloud** and ask the Cloud owner to approve the request
   there. Back on the box, choose **Check connection** and then **Connect this venue**.
+- If **Request reconnection** appears instead, choose it, then **Open Cloud**. Ask the Cloud owner
+  to approve the request there with the code the box shows. Back on the box, choose **Check
+  reconnection**.
 - If remote access is off, choose **Turn on remote access**.
 
 ## An invoice conflict on a running box {#invoice-conflict}

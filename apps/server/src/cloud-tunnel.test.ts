@@ -135,7 +135,6 @@ it.each([
   { installationId: randomUUID() },
   { venueId: randomUUID() },
   { version: 2 },
-  { peerPublicKey: randomBytes(32).toString("base64") },
   { gatewayPublicKey: "invalid" },
   { address: "192.168.1.2" },
   { address: "10.77.17.1" },
@@ -155,6 +154,18 @@ it.each([
     await f.client.refresh();
     f.configure(patch);
     await expect(f.client.refresh()).rejects.toMatchObject({ code: "cloud.tunnel_unavailable" });
+    await expect(readFile(f.peer)).rejects.toMatchObject({ code: "ENOENT" });
+  } finally {
+    await f.close();
+  }
+});
+
+it("removes the old peer and reports why Cloud gave no placement when it lists another key", async () => {
+  const f = await fixture();
+  try {
+    await f.client.refresh();
+    f.configure({ peerPublicKey: randomBytes(32).toString("base64") });
+    await expect(f.client.refresh()).rejects.toMatchObject({ code: "cloud.unavailable" });
     await expect(readFile(f.peer)).rejects.toMatchObject({ code: "ENOENT" });
   } finally {
     await f.close();
