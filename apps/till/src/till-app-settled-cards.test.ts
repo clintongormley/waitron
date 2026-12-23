@@ -399,6 +399,93 @@ it("the card for chosen dishes settling while Pay sends another payment reads no
   expect(getBillBalance).not.toHaveBeenCalled();
 });
 
+/** A second card for a chosen dish, on `wo-8`, left waiting beside the one on `wo-9`, with Pay closed. */
+async function twoDishesWaiting(over: Record<string, unknown> = {}) {
+  const box = await dishesWaiting(over, { pay: widePay });
+  const { el, api } = box;
+  let id = "";
+  vi.mocked(api.payForItems).mockImplementation(async (_bill, request) => {
+    id = request.submissionId;
+    const balance = second("pending");
+    return {
+      billId: "wo-8",
+      payment: { outcome: "timeout", payment: balance.payments[0]!, balance },
+      sourceBalance: box.onTable(),
+    };
+  });
+  const second = (state: BillPaymentView["state"]) =>
+    balanceOf({
+      workingOrderId: "wo-8",
+      ...(state === "pending" ? { reserved: "30.00", outstanding: "0.00" } : {}),
+      payments: [cardPaymentOf({ submissionId: id, applied: "30.00", state, receivedAt: null })],
+    });
+  await closeBillPay(el);
+  await openDialog(el, "rest");
+  await flush(el, 6);
+  await choosePayWay(el, "items");
+  await pressPayDish(el, 1);
+  await takeBillPaymentFromDialog(el);
+  await expect.poll(() => id).not.toBe("");
+  await expect.poll(() => dialog(el)?.busy).toBe(false);
+  await closeBillPay(el);
+  return { ...box, second };
+}
+
+it("Pay shows one card's dishes back while the read of another card's bill hangs", async () => {
+  const { el, ends, getBillBalance, onDishes, onTable } = await twoDishesWaiting();
+  let tableRead = false;
+  getBillBalance.mockImplementation(async (bill) => {
+    if (bill === "wo-8") return new Promise<never>(() => {});
+    if (bill === "wo-9") {
+      await expect.poll(() => tableRead).toBe(true);
+      ends("failed");
+      return onDishes();
+    }
+    const now = onTable();
+    tableRead = true;
+    return now;
+  });
+
+  await openDialog(el, "rest");
+
+  await expect.poll(() => dialog(el)?.balance?.outstanding).toBe("120.00");
+  expect(deferredReason(el)).toBe(t("deferred_close.payment_unconfirmed"));
+});
+
+it("Pay keeps the newer amount when two cards settle and the first one's read of the bill is slow", async () => {
+  const { el, getBillBalance, ends, onDishes, second } = await twoDishesWaiting();
+  const owing = (outstanding: string) => balanceOf({ total: outstanding, outstanding });
+  let releaseSecond = () => {};
+  const heldSecond = new Promise<void>((resolve) => (releaseSecond = resolve));
+  let releaseTable = () => {};
+  const heldTable = new Promise<void>((resolve) => (releaseTable = resolve));
+  let tableReads = 0;
+  ends("failed");
+  getBillBalance.mockImplementation(async (bill) => {
+    if (bill === "wo-9") return onDishes();
+    if (bill === "wo-8") {
+      await heldSecond;
+      return second("failed");
+    }
+    tableReads += 1;
+    if (tableReads === 1) return owing("60.00");
+    if (tableReads > 2) return owing("120.00");
+    await heldTable;
+    return owing("90.00");
+  });
+  await openDialog(el, "rest");
+  await expect.poll(() => tableReads).toBe(2);
+
+  releaseSecond();
+  await expect.poll(() => deferredReason(el)).toBe("");
+  await flush(el, 6);
+  releaseTable();
+
+  await expect.poll(() => tableReads).toBe(3);
+  await flush(el, 6);
+  expect(dialog(el)?.balance?.outstanding).toBe("120.00");
+});
+
 it.each([
   ["is still waiting", null],
   ["cannot be read", new TypeError("Failed to fetch")],

@@ -606,9 +606,7 @@ export class BillPaymentChecks {
   /** Dishes whose card was not taken may be back on the bill since it was read. */
   async #showCardSettled(id: number, order: PayingOrder): Promise<void> {
     const now = this.actions.billPayingNow(id);
-    if (now === null) return;
-    this.billPaying = { ...now };
-    if (now.busy) return;
+    if (now === null || now.busy) return;
     const balance = await this.host.payResults.rereadBillPaying(id, order.billId);
     if (balance) await this.rereadPayingOrder(order, balance);
   }
@@ -686,9 +684,14 @@ export class BillPaymentChecks {
     const { unknownCardOutcome: marks, payResults } = this.host;
     const cardReads = readWindowCards(marks, this.actions.api, billId, [billId]);
     const balance = await payResults.rereadBillPaying(open.id, billId, order, liveRefund);
+    // One after another: an older read of the bill answering last would show an old amount.
+    let shown = Promise.resolve();
     for (const read of cardReads)
       void read.then((changed) => {
-        if (changed) void this.#showCardSettled(open.id, order);
+        if (!changed) return;
+        const now = this.actions.billPayingNow(open.id);
+        if (now) this.billPaying = { ...now };
+        shown = shown.then(() => this.#showCardSettled(open.id, order));
       });
     if (waitForBalance && balance?.reserved === "0.00") {
       const now = this.actions.billPayingNow(open.id);
