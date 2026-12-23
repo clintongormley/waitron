@@ -263,7 +263,13 @@ export function sendCounterRound(
               lines.map((line) => line.id),
             );
             const routing = routingOnce(tx, new Date());
-            await lateUnsentDishes(tx, id, lines, { ask: request.lateSend }, routing);
+            await lateUnsentDishes(
+              tx,
+              id,
+              lines,
+              { ask: request.lateSend, zoneConfirmation: request.zoneConfirmation },
+              routing,
+            );
             await fireLines(tx, cfg, id, lines, { routing });
           }
           const edited =

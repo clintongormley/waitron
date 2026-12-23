@@ -63,6 +63,7 @@ export async function saveCounterAdditions(options: CounterPlacementOptions, par
     if (!(await options.counterKitchenNote.flush()) || !current()) return false;
     const saved = await options.counterRound.send(api, store, {
       saveOnly: true,
+      ...options.menuOffers.closedCounter.confirmation,
       expectedEdit: options.counterExpectedEdit(id),
       ...options.customItemApproval(),
     });
@@ -232,6 +233,7 @@ export async function askCounterDeadEnds(
         ? api.askSaleDeadEnds(
             indexes.map((index) => wire[index]!),
             id,
+            ...(closedOrder ? [closedOrder] : []),
           )
         : api.askSaleDeadEnds({
             ...(closedOrder && { closedOrder }),

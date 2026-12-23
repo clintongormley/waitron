@@ -72,6 +72,7 @@ export function basketEdit(
 ) {
   return {
     expectedEdit: options.counterExpectedEdit(id),
+    ...options.menuOffers.closedCounter.confirmation,
     lines,
     label,
     revision: options.store.revision,

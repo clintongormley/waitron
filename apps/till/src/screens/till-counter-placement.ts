@@ -693,6 +693,7 @@ export class TillCounterPlacement {
           expectedEdit: options.counterExpectedEdit(id),
           lateSend,
           closedZoneId,
+          ...options.menuOffers.closedCounter.confirmation,
           ...options.customItemApproval(),
         });
         if (!current()) return;

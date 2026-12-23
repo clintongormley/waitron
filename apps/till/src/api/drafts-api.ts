@@ -386,11 +386,14 @@ export class DraftsApi extends PaymentsApi {
         })
       | (SaleLine & { workingOrderLineId?: string })[],
     workingOrderId?: string,
+    closedOrder?: import("@waitron/module").ClosedZoneConfirmation["closedOrder"],
   ): Promise<SaleDeadEndAnswer> {
     return this.#request(
       "/api/dead-ends/sale",
       "POST",
-      Array.isArray(request) ? { step: "edit", lines: request, workingOrderId } : request,
+      Array.isArray(request)
+        ? { step: "edit", lines: request, workingOrderId, closedOrder }
+        : request,
     );
   }
   setMakeAt(

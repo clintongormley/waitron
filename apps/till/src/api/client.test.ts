@@ -3334,6 +3334,7 @@ describe("TillApi", () => {
     );
   });
 
+  const closedOrder = { zoneId: "z", occurrenceKey: "a" };
   it.each([
     [
       "getInvoiceDeliveryOptions",
@@ -3351,10 +3352,10 @@ describe("TillApi", () => {
     ],
     [
       "askSaleDeadEnds for an edit",
-      (api: TillApi) => api.askSaleDeadEnds([], "wo1"),
+      (api: TillApi) => api.askSaleDeadEnds([], "wo1", closedOrder),
       "/api/dead-ends/sale",
       "POST",
-      { step: "edit", lines: [], workingOrderId: "wo1" },
+      { step: "edit", lines: [], workingOrderId: "wo1", closedOrder },
     ],
     [
       "askSaleDeadEnds for a payment",

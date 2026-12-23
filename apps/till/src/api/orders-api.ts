@@ -254,6 +254,7 @@ export interface CounterRoundRequest {
   lines: SaleLine[];
   lateSend?: LateSend;
   closedZoneId?: string;
+  closedOrder?: import("@waitron/module").ClosedZoneConfirmation["closedOrder"];
   customItemApproval?: CustomItemApproval;
 }
 /** One dish line's edit. An absent field keeps the line's own; a null `note` clears it; `options` and
@@ -400,6 +401,7 @@ export class OrdersApi extends FloorApi {
       dining: Dining;
       lateSend?: LateSend;
       closedZoneId?: string;
+      closedOrder?: import("@waitron/module").ClosedZoneConfirmation["closedOrder"];
       customItemApproval?: CustomItemApproval;
     } & ChangedDishFields,
   ): Promise<{ revision: number; invoice?: TillSaleResult }> {

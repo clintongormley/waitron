@@ -105,6 +105,7 @@ files:
 - apps/till/src/state/ended-menus.ts
 - apps/till/src/state/last-orders-read.ts
 - apps/till/src/state/counter-round.ts
+- apps/till/src/state/counter-round.test.ts
 - apps/till/src/state/till-table-opening.ts
 - apps/till/src/state/till-table-draft.ts
 - apps/till/src/state/table-draft-preview.ts
