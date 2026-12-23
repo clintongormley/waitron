@@ -3,7 +3,7 @@ import { kitchenStations, products, readVenueClock, type Transaction } from "@wa
 import { effectiveProductColumns, parentJoin, parentProducts } from "@waitron/menu";
 import { readStoredSpecialDayPlan, resolveDepartmentsDays } from "./day-resolver.js";
 import { LAST_ORDER_MINUTES } from "./menu-timetable-rules.js";
-import type { LastOrderChoice, LastOrderDraftMenus, ZoneMenu } from "./menu-timetable-types.js";
+import type { LastOrderChoice, LastOrderDraftMenus } from "./menu-timetable-types.js";
 import { effectiveOrderStart } from "./zone-order-start.js";
 import { periodMainMenus, serviceRuns } from "./menu-timetable.js";
 import { periodProductIds } from "./routing-periods.js";
@@ -16,7 +16,6 @@ import { readServiceZones } from "./zone-closed-times.js";
 
 type PeriodMenus = Omit<LastOrderDraftMenus, "periodId"> & {
   id: string;
-  zoneMenus?: ZoneMenu[];
 };
 type Zone = Awaited<ReturnType<typeof readServiceZones>>[number];
 

@@ -848,6 +848,7 @@ const en = {
   "period.column.period": "Period",
   "period.load_error": "Periods could not be loaded.",
   "period.painted_in_error": "The seasons and special days of each period could not be loaded.",
+  "period.zone_menus": "Menu by zone",
   "period.customer_menu": "Customer menu",
   "period.online_menu": "Online menu",
   "period.online_customer": "Use the customer menu",
@@ -1942,6 +1943,7 @@ const es: Record<keyof typeof en, string> = {
   "period.load_error": "No se pudieron cargar los periodos.",
   "period.painted_in_error":
     "No se pudieron cargar las temporadas y los días especiales de cada periodo.",
+  "period.zone_menus": "Carta por zona",
   "period.customer_menu": "Carta de clientes",
   "period.online_menu": "Carta en línea",
   "period.online_customer": "Usar la carta de clientes",
@@ -2907,6 +2909,7 @@ const ca = {
   "period.load_error": "No s’han pogut carregar els períodes.",
   "period.painted_in_error":
     "No s’han pogut carregar les temporades i els dies especials de cada període.",
+  "period.zone_menus": "Carta per zona",
   "period.customer_menu": "Carta per als clients",
   "period.online_menu": "Carta en línia",
   "period.online_customer": "Fes servir la carta per als clients",
@@ -4039,6 +4042,7 @@ const gl = {
   "period.column.period": "Período",
   "period.load_error": "Non se puideron cargar os períodos.",
   "period.painted_in_error": "Non se puido consultar onde están pintados os períodos.",
+  "period.zone_menus": "Carta por zona",
   "period.customer_menu": "Carta para a clientela",
   "period.online_menu": "Carta en liña",
   "period.online_customer": "Usa a carta para a clientela",

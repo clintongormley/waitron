@@ -1436,3 +1436,49 @@ it.each(["ca-ES", "ca-ES-valencia"] as const)(
     expect(value.scrollWidth).toBeLessThanOrEqual(value.clientWidth);
   },
 );
+
+it("keeps table and counter choices separate, restores on cancel and sends an empty list to clear", async () => {
+  const terrace = { zoneId: "outside", menuId: "drinks" };
+  const el = await mount(true, (dialog) => {
+    dialog.departmentId = "restaurant";
+    dialog.zoneDepartments = [
+      {
+        id: "restaurant",
+        zones: [
+          { id: "outside", name: "Terrace" },
+          { id: "counter", name: "Bar" },
+        ],
+      },
+    ];
+    dialog.period = { ...period, zoneMenus: [terrace] };
+  });
+  const writes: unknown[] = [];
+  el.addEventListener("period-save", (event) => writes.push((event as CustomEvent).detail.input));
+  expect(field(el, "zone-outside").value).toBe("drinks");
+  expect(field(el, "zone-counter").options).toEqual([
+    expect.objectContaining({ value: "", inherited: true, valueLabel: "Lunch" }),
+    { value: "drinks", label: "Drinks" },
+  ]);
+  await change(el, "zone-outside", { value: "" });
+  await el.requestClose();
+  el.open = false;
+  await el.updateComplete;
+  el.open = true;
+  await el.updateComplete;
+  expect(writes).toEqual([]);
+  expect(field(el, "zone-outside").value).toBe("drinks");
+  await change(el, "zone-counter", { value: "drinks" });
+  save(el).click();
+  expect(writes).toEqual([
+    expect.objectContaining({ zoneMenus: [terrace, { zoneId: "counter", menuId: "drinks" }] }),
+  ]);
+  await change(el, "zone-counter", { value: "" });
+  expect(save(el).disabled).toBe(true);
+  await change(el, "zone-outside", { value: "" });
+  save(el).click();
+  expect(writes.at(-1)).toMatchObject({ zoneMenus: [] });
+  await change(el, "zone-counter", { value: "drinks" });
+  await change(el, "menuId", { value: "drinks" });
+  expect(field(el, "zone-counter").value).toBe("");
+  expect(field(el, "zone-counter").options[0]).toMatchObject({ valueLabel: "Drinks" });
+});

@@ -287,7 +287,7 @@ type ServiceZone = { zoneId: string; counter: boolean } | "all";
 type DepartmentDay = Awaited<ReturnType<typeof departmentDay>>;
 type ServicePeriod = DepartmentDay["periods"][number];
 
-type MenuChoice = Pick<ServicePeriod, "menuId" | "zoneMenus">;
+type MenuChoice = { menuId: string; zoneMenus: Readonly<ServicePeriod["zoneMenus"]> };
 
 function mainMenuForPeriod(period: MenuChoice, zoneId?: string): string {
   return period.zoneMenus.find((choice) => choice.zoneId === zoneId)?.menuId ?? period.menuId;
