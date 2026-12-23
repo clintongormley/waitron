@@ -56,7 +56,6 @@ import {
   pickedTotal,
   refundLimit,
   refundRequest,
-  payoutAvailable,
   positive,
   tickDish,
   usable,
@@ -271,11 +270,7 @@ export class TillGiveBackDialog extends LitElement {
   }
   #way(): GiveBackWay | undefined {
     if (!this.purpose) return undefined;
-    return this.#offered(this.purpose).find(
-      (way) =>
-        way.way === this.draft.way &&
-        (this.draft.cashInstead ? way.cashInstead?.available : usable(way)),
-    );
+    return this.#offered(this.purpose).find((way) => way.way === this.draft.way && usable(way));
   }
   #limit(details = false) {
     const extra = details && this.purpose === "extra" ? this.#offered("extra") : undefined;
@@ -311,7 +306,7 @@ export class TillGiveBackDialog extends LitElement {
   }
   #choose(purpose: GiveBackPurpose, filled: Partial<Draft> = {}): void {
     const offered = this.#offered(purpose);
-    const way = offered.find(usable) ?? offered.find(payoutAvailable);
+    const way = offered.find(usable);
     this.purpose = purpose;
     this.choosingWay = false;
     this.pendingStatus = "";
@@ -321,7 +316,6 @@ export class TillGiveBackDialog extends LitElement {
     this.draft = {
       ...blank(),
       way: way?.way ?? "",
-      cashInstead: way !== undefined && !usable(way),
       amount: purpose === "extra" && way !== undefined ? way.extraLeft : "",
       ...filled,
     };
@@ -364,7 +358,7 @@ export class TillGiveBackDialog extends LitElement {
   }
   #chooseWay(way: GiveBackWay): void {
     if (way.way === this.draft.way) return;
-    const change: Partial<Draft> = { way: way.way, cashInstead: !usable(way) };
+    const change: Partial<Draft> = { way: way.way };
     if (this.purpose === "extra" && !this.amountTyped) change.amount = way.extraLeft;
     if (!positive(way.extraLeft)) change.extraOn = false;
     this.#set(change);
@@ -779,20 +773,13 @@ export class TillGiveBackDialog extends LitElement {
             ? t("give_back.changed_while_checking")
             : "";
     return {
-      body: html`${refundWays(
-        this.#offered(purpose),
-        {
-          purpose,
-          requested: this.amountTyped ? amount : null,
-          chosen: this.draft.way,
-          onChoose: (way) => this.#chooseWay(way),
-          reasonText: this.#waitText,
-          takesCash: this.capabilities.includes("take-cash"),
-        },
-        this.draft.cashInstead,
-        (cashInstead) => this.#set({ cashInstead }),
-        this.confirming || this.sending,
-      )}
+      body: html`${refundWays(this.#offered(purpose), {
+        purpose,
+        requested: this.amountTyped ? amount : null,
+        chosen: this.draft.way,
+        onChoose: (way) => this.#chooseWay(way),
+        reasonText: this.#waitText,
+      })}
       ${refundTip(purpose, this.#way(), this.draft.extraOn, (extraOn) => this.#set({ extraOn }))}
       ${correctiveLine(
         answer?.corrective,
@@ -813,7 +800,7 @@ export class TillGiveBackDialog extends LitElement {
         this.confirming || this.sending,
         !this.#chosen() || invalidAmount,
         () => void this.#confirm(),
-        extraPayout(purpose, this.#way(), this.draft.cashInstead, total),
+        extraPayout(purpose, this.#way(), total),
         left,
       ),
     };

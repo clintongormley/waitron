@@ -284,9 +284,6 @@ export const catalanCorrections = {
     "No s’ha pogut carregar la llista de persones que ho poden aprovar.",
   "bill_refund.unconfirmed": "No hi ha hagut resposta i pot ser que la devolució s’hagi fet.",
   "refund_payout.no_drawer": "Aquest dispositiu no té cap calaix assignat.",
-  "refund_payout.for_card": "Per a aquesta targeta",
-  "refund_payout.cash": "En efectiu",
-  "refund_payout.card": "A la targeta",
   "refund_payout.pin": "Introdueix un PIN amb permís per fer devolucions en efectiu",
   "refund_payout.amount": "Es retornaran {amount} en efectiu.",
   "refund_payout.drawer":
@@ -630,7 +627,6 @@ export const valencianCorrections = {
   "bill_refund.terminal_done": "Retornat en el datàfon",
   "bill_refund.unconfirmed": "No hi ha hagut resposta i pot ser que la devolució s’haja fet.",
   "refund_payout.no_drawer": "Este dispositiu no té cap calaix assignat.",
-  "refund_payout.for_card": "Per a esta targeta",
   "refund_payout.pin": "Introduïx un PIN amb permís per a fer devolucions en efectiu",
   "refund_payout.drawer":
     "S’obri el calaix. En els totals del dia consta una devolució en efectiu d’un pagament amb targeta.",

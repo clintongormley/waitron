@@ -494,11 +494,8 @@ export const galicianCorrections = {
   "invoice_correction.split": "IVE {rate}\u00a0%: base {base}, IVE {tax}",
   "receipt.error": "Non se puido imprimir o tícket.",
   "refund_payout.amount": "Devolveranse {amount} en efectivo.",
-  "refund_payout.card": "Á tarxeta",
-  "refund_payout.cash": "En efectivo",
   "refund_payout.drawer":
     "Ábrese o caixón. Nos totais do día consta como unha devolución en efectivo dun pagamento con tarxeta.",
-  "refund_payout.for_card": "Para esta tarxeta",
   "refund_payout.no_drawer": "Este dispositivo non ten ningún caixón asignado.",
   "refund_payout.pin": "Introduce un PIN con permiso para facer devolucións en efectivo",
   "refund.provider_balance_unavailable":

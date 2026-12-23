@@ -50,9 +50,6 @@ export const giveBackStyles = css`
   .terminal-confirmation {
     display: grid;
   }
-  .payout-method {
-    padding-inline-start: var(--wt-space-4);
-  }
   .body-step {
     display: flex;
     flex-direction: column;

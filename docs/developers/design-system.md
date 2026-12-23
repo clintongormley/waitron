@@ -893,7 +893,7 @@ For example, the counter list returns to **This device**. Mark the current choic
 
 For a bill or Find, pass `refundChoices` the offers, payments, selected id, busy flag and selection callback. Use `cash` for Cash and the payment id for a card. Pass the requested amount to cap the displayed limits. A single available method appears as text when it is the only offer.
 
-For refund choices, pass [`wayLines(rows, chosen, options)`](../../apps/till/src/widgets/give-back-lines.ts) the rows in display order and the selected row’s id. Give each row a name, detail, maximum amount (`most`) and `choose` callback. A reason disables that row and appears beneath it. The group has a spoken name only. Pass `label` to replace the default Refund method. Use `underChosen` for controls that belong to the selected payment.
+For refund choices, pass [`wayLines(rows, chosen, options)`](../../apps/till/src/widgets/give-back-lines.ts) the rows in display order and the selected row’s id. Give each row a name, detail, maximum amount (`most`) and `choose` callback. A reason disables that row and appears beneath it. The group has a spoken name only. Pass `label` to replace the default Refund method. Pass `busy` to disable all choices while submitting.
 
 `wt-choice-tile` exposes its own pressed state and native click, so a group can allow one choice or
 several without changing the tile. For a plain tile with the tick at the end, `centered` keeps the

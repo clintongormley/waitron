@@ -2999,9 +2999,6 @@ export const en = {
   "refund_payout.no_drawer": "This device has no cash drawer assigned.",
   "bill_pay.choose_refund_payment":
     "Ask the guests who gets it. One payment at a time: anything left over still shows on the bill.",
-  "refund_payout.for_card": "For this card",
-  "refund_payout.cash": "In cash instead",
-  "refund_payout.card": "To the card",
   "refund_payout.pin": "Enter a PIN with Give cash refunds permission",
   "refund_payout.amount": "{amount} will be refunded in cash.",
   "refund_payout.drawer":
@@ -6186,9 +6183,6 @@ export const es: Record<StringKey, string> = {
   "refund_payout.no_drawer": "Este dispositivo no tiene un cajón asignado.",
   "bill_pay.choose_refund_payment":
     "Pregunta a los clientes quién recibe la devolución. Devuelve un pago cada vez. Si sobra algo, seguirá apareciendo en la cuenta.",
-  "refund_payout.for_card": "Para esta tarjeta",
-  "refund_payout.cash": "En efectivo",
-  "refund_payout.card": "A la tarjeta",
   "refund_payout.pin": "Introduce un PIN con permiso para dar devoluciones en efectivo",
   "refund_payout.amount": "Se devuelven {amount} en efectivo.",
   "refund_payout.drawer":

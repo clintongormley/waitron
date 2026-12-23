@@ -6,34 +6,10 @@ import {
   type RefundAsk,
   type RefundSubmission,
 } from "../state/bill-payment.js";
-import { html } from "lit";
 import { compareDecimal, decimal, formatMoney, type Decimal } from "@waitron/shared";
 import type { GiveBackPurpose, GiveBackWay } from "../api/give-back-types.js";
 import type { StringKey } from "../i18n/strings.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
-
-export function refundPayout(
-  cashInstead: boolean,
-  onChoice: (cash: boolean) => void,
-  { disabled = false, cardAllowed = true, cashAllowed = true, legend = t("give_back.how") } = {},
-) {
-  const option = (cash: boolean, enabled: boolean) =>
-    html`<label class="option">
-      <input
-        type="radio"
-        name="refundPayout"
-        value=${cash ? "cash" : "card"}
-        .checked=${cashInstead === cash}
-        .disabled=${!enabled}
-        @change=${() => onChoice(cash)}
-      />
-      <span> ${t(cash ? "refund_payout.cash" : "refund_payout.card")} </span>
-    </label>`;
-  return html`<fieldset class="choice" ?disabled=${disabled}>
-    <legend>${legend}</legend>
-    <div class="options">${option(false, cardAllowed)}${option(true, cashAllowed)}</div>
-  </fieldset>`;
-}
 
 export function cashPayoutAmountText(amount: string) {
   return fill(t("refund_payout.amount"), { amount: formatMoney(amount, currentLocale()) });
@@ -55,11 +31,10 @@ function wholePayout(card: boolean, held: string, amount: Decimal): RefundPayout
 export function extraPayout(
   purpose: GiveBackPurpose | null,
   way: GiveBackWay | undefined,
-  cashInstead: boolean,
   amount: Decimal | null,
 ): RefundPayout | undefined {
   if (purpose !== "extra" || way === undefined || amount === null) return undefined;
-  return wholePayout(way.way !== "cash" && !cashInstead, way.extraLeft, amount);
+  return wholePayout(way.way !== "cash", way.extraLeft, amount);
 }
 
 /** `plain` when where the money goes is not known. */

@@ -172,11 +172,7 @@ export interface RefundWayRow {
 export function wayLines(
   rows: readonly RefundWayRow[],
   chosen: string,
-  {
-    label = t("give_back.how"),
-    underChosen,
-    busy = false,
-  }: { label?: string; underChosen?: TemplateResult; busy?: boolean } = {},
+  { label = t("give_back.how"), busy = false }: { label?: string; busy?: boolean } = {},
 ) {
   return html`<fieldset class="choice" data-how aria-label=${label}>
     ${rows.map(
@@ -193,8 +189,7 @@ export function wayLines(
             }}
             ><span slot="detail">${row.detail}</span></wt-choice-tile
           >
-          ${row.reason ? html`<p class="reason" data-way-reason=${row.id}>${row.reason}</p>` : nothing}
-          ${row.id === chosen ? (underChosen ?? nothing) : nothing}`,
+          ${row.reason ? html`<p class="reason" data-way-reason=${row.id}>${row.reason}</p>` : nothing}`,
     )}
   </fieldset>`;
 }

@@ -140,7 +140,7 @@ describe("Refund names the receipt's action in English", () => {
     ["refund_ack.total", "Total refunded"],
     ["tender_refund.completed", "The money was refunded. The original invoice is unchanged."],
     ["tender_refund.failed", "The refund failed. No money was refunded by this attempt."],
-    ["refund_payout.card", "To the card"],
+    ["bill_refund.card_digits", "Card ending {last4}"],
     ["find_page.corrections", "Refunds under way"],
     ["give_back.done_card_any", "{amount} is refunded to the card."],
     ["bill_pay.given_back", "Refunded: {amount}"],

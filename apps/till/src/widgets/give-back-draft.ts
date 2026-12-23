@@ -16,7 +16,6 @@ export type Draft = {
   amount: string;
   extraOn: boolean;
   way: string;
-  cashInstead: boolean;
   reasonId: string;
   note: string;
   /** Where staff chose to send the corrective full invoice; null for the way it goes anyway. */
@@ -36,7 +35,6 @@ export const blank = (): Draft => ({
   amount: "",
   extraOn: false,
   way: "",
-  cashInstead: false,
   reasonId: "",
   note: "",
   corrective: null,
@@ -55,8 +53,6 @@ export const amountRefusal = (refusal: { code: string; field?: string } | null):
     (refusal.code === "management.request_invalid" && refusal.field === "amount"));
 /** A payment this device's profile does not take is held, as the preview refuses it. */
 export const usable = (way: GiveBackWay) => way.reason === null && way.allowedHere;
-export const payoutAvailable = (way: GiveBackWay) =>
-  usable(way) || way.cashInstead?.available === true;
 export const positive = (value: string) => compareDecimal(decimal(value), decimal("0")) > 0;
 /** What ticking `line` starts the amount at: a cancel's money still owed, otherwise what is left. */
 export function startOf(line: GiveBackLine, count?: number): string {
@@ -146,7 +142,7 @@ export function refundLimit(
   if (purpose === "extra") {
     const amount = extraOffers
       ? extraOffers
-          .filter(payoutAvailable)
+          .filter(usable)
           .reduce(
             (largest, payment) =>
               compareDecimal(decimal(payment.extraLeft), decimal(largest)) > 0
@@ -177,7 +173,6 @@ export function comparable(value: Draft) {
     amount: typedMoney(value.amount) ?? value.amount,
     extraOn: value.extraOn,
     way: value.way,
-    cashInstead: value.cashInstead,
     reasonId: value.reasonId,
     note: value.note.trim(),
     corrective: value.corrective,
@@ -232,7 +227,7 @@ export function refundRequest(
     amount: typedMoney(draft.amount)!,
     extra,
     way: draft.way,
-    ...((combined || draft.cashInstead) && { cashInstead: true }),
+    ...(combined && { cashInstead: true }),
     ...(fromCancel === undefined ? {} : { fromCancel }),
   };
 }

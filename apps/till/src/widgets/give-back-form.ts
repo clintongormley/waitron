@@ -14,7 +14,7 @@ import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { moneyPlus, typedMoney } from "../state/bill-payment.js";
 import { refundFoot, type RefundFoot } from "./give-back-result.js";
-import { payoutAvailable, positive, usable, type Draft, type Field } from "./give-back-draft.js";
+import { positive, usable, type Draft, type Field } from "./give-back-draft.js";
 import {
   dishLines,
   refundMaximum,
@@ -24,7 +24,7 @@ import {
 } from "./give-back-lines.js";
 import { helpBadge } from "./help-badge.js";
 import { amountEntry } from "./till-amount-entry.js";
-import { refundPayout, refundText, type RefundPayout } from "./refund-payout.js";
+import { refundText, type RefundPayout } from "./refund-payout.js";
 import { reasonPicker, type ReasonPicker } from "./reason-picker.js";
 import { ignoreEarlyPress } from "./reason-steps.js";
 
@@ -310,26 +310,8 @@ export function refundWays(
     chosen: string;
     onChoose: (way: GiveBackWay) => void;
     reasonText: (reason: GiveBackWaitReason) => string;
-    takesCash: boolean;
   },
-  cashInstead: boolean,
-  change: (cash: boolean) => void,
-  disabled: boolean,
 ) {
-  const way = ways.find((row) => row.way === options.chosen);
-  const cash = options.takesCash ? way?.cashInstead : undefined;
-  const underChosen =
-    way === undefined || cash === undefined
-      ? undefined
-      : html`<div class="payout-method">
-          ${refundPayout(cashInstead, change, {
-            disabled,
-            cardAllowed: usable(way),
-            cashAllowed: cash.available,
-            legend: t("refund_payout.for_card"),
-          })}
-          ${cash.reason === null ? nothing : html`<p class="reason">${options.reasonText(cash.reason)}</p>`}
-        </div>`;
   const rows = ways.map((payment) => ({
     id: payment.way,
     name: refundMethodName(payment.way === "cash", payment.last4),
@@ -344,12 +326,12 @@ export function refundWays(
       options.purpose === "extra" ? payment.extraLeft : payment.moneyLeft,
       options.requested,
     ),
-    reason: payoutAvailable(payment)
+    reason: usable(payment)
       ? ""
       : payment.reason === null
         ? t("give_back.way_not_here")
         : options.reasonText(payment.reason),
     choose: () => options.onChoose(payment),
   }));
-  return wayLines(rows, options.chosen, { label: t("give_back.back_to"), underChosen });
+  return wayLines(rows, options.chosen, { label: t("give_back.back_to") });
 }
