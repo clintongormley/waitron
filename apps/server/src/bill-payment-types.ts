@@ -43,6 +43,7 @@ export interface CounterPaymentBasket {
   label?: string;
   zoneId?: string;
   closedZoneId?: string;
+  closedOrder?: import("@waitron/module").ClosedZoneConfirmation["closedOrder"];
   kitchenNote?: string | null;
   invoiceType?: unknown;
   recipient?: unknown;

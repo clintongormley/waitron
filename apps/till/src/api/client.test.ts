@@ -1570,6 +1570,42 @@ describe("TillApi", () => {
     },
   );
 
+  it("puts the service choice inside both fresh Counter payment baskets", async () => {
+    const fetchStub = wholeBillReplies("open", "5.00");
+    const api = new TillApi("", fetchStub);
+    const lines = [{ menuItemId: "toast", quantity: "1" }];
+    const closedOrder = { zoneId: "bar", occurrenceKey: "breakfast" };
+    await api.recordSale(
+      lines,
+      { method: "cash", amount: "5.00" },
+      "wo1",
+      "bar",
+      undefined,
+      undefined,
+      undefined,
+      null,
+      "eat_in",
+      null,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      closedOrder,
+    );
+    await api.pay({
+      id: "wo2",
+      lines,
+      zoneId: "bar",
+      expectedEdit: null,
+      shownInvoice: null,
+      closedOrder,
+    });
+    expect(postedBodies(fetchStub).map((body) => body.basket)).toEqual([
+      { lines, zoneId: "bar", closedOrder },
+      { lines, zoneId: "bar", closedOrder },
+    ]);
+  });
+
   it("keeps the Counter submission when confirming a closure and retrying a lost reply", async () => {
     const ticket = { invoiceNumber: "A/1", tender: { method: "cash" } };
     const fetchStub = vi

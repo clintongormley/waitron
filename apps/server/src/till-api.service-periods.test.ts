@@ -1959,7 +1959,13 @@ describe("a dish whose period ended earlier today", () => {
       ["cash", { method: "cash", tendered: "5.00" }],
       ["reader", { method: "card", entry: "reader", simulationOutcome: "captured" }],
     ] as const;
-    const pay = (v: Venue, id: string, tender: (typeof routes)[number][1], lateSend?: unknown) =>
+    const pay = (
+      v: Venue,
+      id: string,
+      tender: (typeof routes)[number][1],
+      lateSend?: unknown,
+      closedOrder?: unknown,
+    ) =>
       sendAsTill(v, "POST", `/api/working-orders/${id}/payments`, {
         dining: "eat_in",
         submissionId: id,
@@ -1969,10 +1975,25 @@ describe("a dish whose period ended earlier today", () => {
         basket: {
           zoneId: v.diningZone,
           lines: [{ menuItemId: v.toast.midday, quantity: "1" }],
+          closedOrder,
           lateSend,
         },
       });
     const filingRows = async () => (await suite.db.select().from(verifactuRecords)).length;
+
+    it.each(routes)("charges an early Lunch basket once by %s", async (_, tender) => {
+      at(mondayAt("10:00"));
+      const v = await mealVenue([1], true);
+      const zoneId = v.diningZone;
+      const state = await sendAsTill(v, "GET", `/api/menu-state?zoneId=${zoneId}`);
+      const { occurrenceKey } = (
+        state.body as { service: { closedOrder: { occurrenceKey: string } } }
+      ).service.closedOrder;
+      const id = randomUUID();
+      const paid = await pay(v, id, tender, undefined, { zoneId, occurrenceKey });
+      expect(paid).toMatchObject({ status: 200, body: { invoice: { total: "4.00" } } });
+      expect(await pay(v, id, tender)).toEqual(withoutRefundNeeds(paid));
+    });
 
     it("refuses an unconfirmed cash sale at 14:05 and writes no order", async () => {
       const v = await counterVenue();

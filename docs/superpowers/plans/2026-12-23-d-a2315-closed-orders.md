@@ -17,7 +17,7 @@
 
 ## One PR after plan review and watcher clearance
 
-Watcher conditions (23 Dec, 18:32 and 18:58) · Cap product additions at 450 lines and report the costliest path before exceeding it. Keep the day-off search result per department and business day across polls. Time menu-state before and after. Report any sale-path read change in the PR. Keep the choice inside the existing confirmation and leave pass-through files alone. No activity entry.
+Watcher conditions (23 Dec, 18:32, 18:58 and 23:00) · Cap product additions at 510 lines and report the costliest path before exceeding it. Keep the day-off search result per department and business day across polls. Time menu-state before and after. Report any sale-path read change in the PR. Keep the choice inside the existing confirmation and leave pass-through files alone. No activity entry.
 
 Run each case failing then passing, one file at a time in its package (`pnpm exec vitest run <file> --maxWorkers=2`). Keep the till selection and box validation in their respective `closed-order.ts` helpers so capped files only delegate. Build on #6967 for its existing main prices.
 
@@ -33,8 +33,8 @@ Run each case failing then passing, one file at a time in its package (`pnpm exe
 
 ```text
 Land-check:
-product: 360-450
-tests: 320-490
+product: 360-510
+tests: 320-570
 files:
 - apps/server/src/closed-zone-refusal.ts
 - apps/server/src/guide/ca-ES-valencia/going-live.md
@@ -75,6 +75,7 @@ files:
 - apps/server/src/placement-lines.ts
 - apps/server/src/move-bill.ts
 - apps/server/src/bill-payment-types.ts
+- apps/server/src/bill-payment-fingerprint.ts
 - apps/server/src/bill-payments-api.ts
 - apps/server/src/bill-payments.ts
 - apps/server/src/till-draft-routes.ts
@@ -91,6 +92,7 @@ files:
 - apps/server/src/guide/gl/table-service.md
 - apps/till/src/api/menu-api.ts
 - apps/till/src/api/client.ts
+- apps/till/src/api/client.test.ts
 - apps/till/src/api/orders-api.ts
 - apps/till/src/api/drafts-api.ts
 - apps/till/src/api/floor-api.ts

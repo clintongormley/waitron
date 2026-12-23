@@ -255,8 +255,14 @@ export class TillCounterTender {
       const invoice = this.invoiceChoice?.orderId === id ? this.invoiceChoice.invoice : undefined;
       const language = this.host.receiptLanguage.chosen(id);
       const { customItemApproval } = this.customItemApproval();
-      const trailing: [closedZoneId?: string, approval?: CustomItemApproval] =
-        customItemApproval !== undefined
+      const { closedOrder } = this.placement.menuOffers.closedCounter.confirmation;
+      const trailing: [
+        closedZoneId?: string,
+        approval?: CustomItemApproval,
+        choice?: typeof closedOrder,
+      ] = closedOrder
+        ? [closedZoneId, customItemApproval, closedOrder]
+        : customItemApproval !== undefined
           ? [closedZoneId, customItemApproval]
           : closedZoneId === undefined
             ? []
@@ -281,8 +287,10 @@ export class TillCounterTender {
       this.host.saleSendEnded(id);
       if (session !== this.placement.operatorSession()) return;
       this.placement.setResult(result);
-      if (this.placement.store.id === id && basketVisit === this.placement.store.loadGeneration)
+      if (this.placement.store.id === id && basketVisit === this.placement.store.loadGeneration) {
         this.placement.commitBasket(payload);
+        this.placement.menuOffers.closedCounter.clear();
+      }
       this.placement.showTicket(id, true, settlementForTicket("counter", result));
       paid = true;
     } catch (error) {
@@ -533,6 +541,7 @@ export class TillCounterTender {
               ...(detail.readerId === undefined ? {} : { readerId: detail.readerId }),
               ...(lateSend === undefined ? {} : { lateSend }),
               ...(closedZoneId === undefined ? {} : { closedZoneId }),
+              ...this.placement.menuOffers.closedCounter.confirmation,
               ...this.customItemApproval(),
             },
             () => id === this.placement.store.id,
@@ -586,8 +595,10 @@ export class TillCounterTender {
       if (out.outcome === "captured") {
         this.placement.setResult(out.ticket);
         void this.host.handOver.afterPayment(id);
-        if (this.placement.store.id === id && basketVisit === this.placement.store.loadGeneration)
+        if (this.placement.store.id === id && basketVisit === this.placement.store.loadGeneration) {
           this.placement.commitBasket(payload);
+          this.placement.menuOffers.closedCounter.clear();
+        }
         const document = settlementForTicket("counter", out.ticket, {
           name: readerName,
           printsSlip: readerMakesSlip,

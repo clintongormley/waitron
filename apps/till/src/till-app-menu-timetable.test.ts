@@ -940,72 +940,87 @@ describe("period service at the counter", () => {
     ]);
   });
 
-  it.each(["clear", "park", "place"])("ends the phone exception on %s", async (end) => {
-    await resizeTestWindow(390);
-    const closed = {
-      ...BAR_OFFERS,
-      service: {
-        ...BAR_OFFERS.service,
-        open: false,
-        periodOccurrenceKey: null,
-        closedOrder: { occurrenceKey: "today", mainMenuId: "breakfast", menuIds: ["breakfast"] },
-      },
-      defaultMenuId: null,
-      menus: BAR_OFFERS.menus.map((menu) => ({ ...menu, orderable: false, isDefault: false })),
-    };
-    const { el } = await mountApp({
-      placeOrder: vi.fn().mockResolvedValue({ id: "wo-1", status: "placed" }),
-      getTill: async () => ({ ...till, capabilities: [...till.capabilities, "take-orders"] }),
-      listDefaultZoneOffers: vi.fn(async () => closed),
-    });
-    await signIn(el);
-    const screen = counter(el);
-    const root = screen.shadowRoot!;
-    const action = root.querySelector<HTMLElement>("[data-draft-pane] .menu-reason wt-button");
-    expect(action?.textContent?.trim()).toBe("Continue anyway");
-    action!.click();
-    await flush(el);
-    expect(
-      root.querySelector<HTMLElement>("[data-menu-sheet] till-menu-browser")?.checkVisibility(),
-    ).toBe(true);
-    expect(screen.service?.open).toBe(false);
-    expect(screen.menus.filter((m) => m.orderable).map((m) => m.id)).toEqual(["breakfast"]);
-    expect(closed.menus.every((m) => !m.orderable)).toBe(true);
-    add(el, LUNCH);
-    add(el, BREAKFAST);
-    await flush(el);
-    expect(screen.store.lines.map((line) => line.product.productId)).toEqual(["Toast"]);
-    if (end === "place") {
-      emit(screen, "place-order");
+  it.each(["clear", "park", "place", "cash", "reader"])(
+    "ends the phone exception on %s",
+    async (end) => {
+      await resizeTestWindow(390);
+      const closed = {
+        ...BAR_OFFERS,
+        service: {
+          ...BAR_OFFERS.service,
+          open: false,
+          periodOccurrenceKey: null,
+          closedOrder: { occurrenceKey: "today", mainMenuId: "breakfast", menuIds: ["breakfast"] },
+        },
+        defaultMenuId: null,
+        menus: BAR_OFFERS.menus.map((menu) => ({ ...menu, orderable: false, isDefault: false })),
+      };
+      const { el } = await mountApp({
+        pay: vi.fn().mockResolvedValue({ outcome: "captured", ticket: saleResult }),
+        placeOrder: vi.fn().mockResolvedValue({ id: "wo-1", status: "placed" }),
+        getTill: async () => ({ ...till, capabilities: [...till.capabilities, "take-orders"] }),
+        listDefaultZoneOffers: vi.fn(async () => closed),
+      });
+      await signIn(el);
+      const screen = counter(el);
+      const root = screen.shadowRoot!;
+      const action = root.querySelector<HTMLElement>("[data-draft-pane] .menu-reason wt-button");
+      expect(action?.textContent?.trim()).toBe("Continue anyway");
+      action!.click();
       await flush(el);
-      expect(api.askSaleDeadEnds).toHaveBeenCalledWith(
-        expect.objectContaining({ closedOrder: { zoneId: "zone-barra", occurrenceKey: "today" } }),
-      );
-      expect(api.placeOrder).toHaveBeenCalledWith(expect.any(String), null, undefined, {
-        zoneId: "zone-barra",
-        occurrenceKey: "today",
-      });
-    } else if (end === "park") {
-      api.parkOrder.mockRejectedValueOnce({ code: "service_zone.closed" });
-      emit(screen, "place-order");
+      expect(
+        root.querySelector<HTMLElement>("[data-menu-sheet] till-menu-browser")?.checkVisibility(),
+      ).toBe(true);
+      expect(screen.service?.open).toBe(false);
+      expect(screen.menus.filter((m) => m.orderable).map((m) => m.id)).toEqual(["breakfast"]);
+      expect(closed.menus.every((m) => !m.orderable)).toBe(true);
+      add(el, LUNCH);
+      add(el, BREAKFAST);
       await flush(el);
-      expect(api.parkOrder.mock.calls[0]?.[0]).toMatchObject({
-        closedOrder: { zoneId: "zone-barra", occurrenceKey: "today" },
-      });
-      await park(el);
-      const request = api.parkOrder.mock.calls[1]?.[0];
-      expect(request).toMatchObject({
-        closedOrder: { zoneId: "zone-barra", occurrenceKey: "today" },
-      });
-      expect(request).not.toHaveProperty("closedZoneId");
-    } else screen.store.clear();
-    await flush(el);
-    expect(screen.menus.some((m) => m.orderable)).toBe(false);
-    add(el, BREAKFAST);
-    if (end === "place")
       expect(screen.store.lines.map((line) => line.product.productId)).toEqual(["Toast"]);
-    else expect(screen.store.lines).toHaveLength(0);
-  });
+      if (end === "place") {
+        emit(screen, "place-order");
+        await flush(el);
+        expect(api.askSaleDeadEnds).toHaveBeenCalledWith(
+          expect.objectContaining({
+            closedOrder: { zoneId: "zone-barra", occurrenceKey: "today" },
+          }),
+        );
+        expect(api.placeOrder).toHaveBeenCalledWith(expect.any(String), null, undefined, {
+          zoneId: "zone-barra",
+          occurrenceKey: "today",
+        });
+      } else if (end === "park") {
+        api.parkOrder.mockRejectedValueOnce({ code: "service_zone.closed" });
+        emit(screen, "place-order");
+        await flush(el);
+        expect(api.parkOrder.mock.calls[0]?.[0]).toMatchObject({
+          closedOrder: { zoneId: "zone-barra", occurrenceKey: "today" },
+        });
+        await park(el);
+        const request = api.parkOrder.mock.calls[1]?.[0];
+        expect(request).toMatchObject({
+          closedOrder: { zoneId: "zone-barra", occurrenceKey: "today" },
+        });
+        expect(request).not.toHaveProperty("closedZoneId");
+      } else if (end === "cash" || end === "reader") {
+        const closedOrder = { zoneId: "zone-barra", occurrenceKey: "today" };
+        if (end === "cash") emit(screen, "confirm-payment", { method: "cash", amount: "20" });
+        else emit(screen, "collect-card", { readerId: "reader" });
+        await flush(el);
+        if (end === "cash") expect(api.recordSale.mock.calls[0]?.[14]).toEqual(closedOrder);
+        else expect(api.pay.mock.calls[0]?.[0]).toMatchObject({ closedOrder });
+        expect(screen.menus.some((m) => m.orderable)).toBe(false);
+        emit(screen, "new-sale");
+      } else screen.store.clear();
+      await flush(el);
+      expect(screen.menus.some((m) => m.orderable)).toBe(false);
+      add(el, BREAKFAST);
+      if (end === "place")
+        expect(screen.store.lines.map((line) => line.product.productId)).toEqual(["Toast"]);
+      else expect(screen.store.lines).toHaveLength(0);
+    },
+  );
 
   it("refreshes closed-order choices even when the published versions stay the same", async () => {
     const choice = { occurrenceKey: "today", mainMenuId: "breakfast", menuIds: ["breakfast"] };
