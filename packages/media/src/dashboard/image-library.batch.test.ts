@@ -463,6 +463,10 @@ it("offers one Upload photos button in the empty drop area and in the header onc
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector('[data-test="empty-library"]')).not.toBeNull(),
   );
+  const area = el.shadowRoot!.querySelector('[data-test="empty-library"]')!;
+  expect(area.querySelector("h2")?.textContent?.trim()).toBe("No photos yet");
+  expect(area.querySelectorAll("p")).toHaveLength(1);
+  expect(area.querySelector("p")?.textContent).toContain("JPEG, PNG or WebP, up to 20 MB.");
   const chooser = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-file-input"]>(
     '[data-test="empty-library"] wt-file-input[multiple]',
   );

@@ -1448,7 +1448,6 @@ export class AdjustmentReasonsScreen extends LitElement {
   override render() {
     const failure = panelReadFailure(this.loadError, this.limitLoadError);
     return html`<h1>${t("adjustments.title")}</h1>
-      <p class="intro">${t("adjustments.intro")}</p>
       ${failure ? firstReadNotice(failure.unreachable ? "unreachable" : { failed: failure.message }, readStateCopy(currentLocale()), () => Promise.all([this.loadError && this.#load(true), this.limitLoadError && this.#loadSettings(true)]), true) : nothing}
       ${!this.reasons && this.loadError ? nothing : html`<div class="toolbar">${this.#renderSearch()}</div>`}
       ${

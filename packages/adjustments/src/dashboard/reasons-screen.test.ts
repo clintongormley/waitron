@@ -771,9 +771,12 @@ describe("the reasons list", () => {
     expect(search.getAttribute("type")).toBe("search");
     expect(search.getAttribute("data-test")).toBe("search");
     expect(el.shadowRoot!.querySelector(".toolbar")!.firstElementChild).toBe(search);
+    expect(
+      el.shadowRoot!.querySelector("h1")!.nextElementSibling?.classList.contains("toolbar"),
+    ).toBe(true);
     const hint = () => text(el.shadowRoot!.querySelector("p.hint")!);
     expect(hint()).toBe(
-      "Drag ⋮⋮ to set the order the till lists them in. Removing the charge of a dish the kitchen has started or served needs Approve discounts.",
+      "Removing the charge of a dish the kitchen has started or served needs Approve discounts.",
     );
 
     await type(el, "search", "compl");
@@ -799,7 +802,7 @@ describe("the reasons list", () => {
       "No reasons yet.",
     ]);
     expect(hint()).toBe(
-      "Drag ⋮⋮ to set the order the till lists them in. Removing the charge of a dish the kitchen has started or served needs Approve discounts.",
+      "Removing the charge of a dish the kitchen has started or served needs Approve discounts.",
     );
   });
 
@@ -1235,11 +1238,11 @@ describe("setting the order", () => {
     expect(alert(el)).toBe("");
   });
 
-  it("disables the grips and hides reorder instructions while searching", async () => {
+  it("disables the grips and hides the approval rule while searching", async () => {
     const el = await mount(orderedApi());
     expect(grips(el).map((button) => button.disabled)).toEqual([false, false, false, false]);
     expect(hint(el)).toBe(
-      "Drag ⋮⋮ to set the order the till lists them in. Removing the charge of a dish the kitchen has started or served needs Approve discounts.",
+      "Removing the charge of a dish the kitchen has started or served needs Approve discounts.",
     );
 
     await type(el, "search", "o");
@@ -1250,13 +1253,13 @@ describe("setting the order", () => {
     await type(el, "search", "   ");
     expect(grips(el).map((button) => button.disabled)).toEqual([false, false, false, false]);
     expect(hint(el)).toBe(
-      "Drag ⋮⋮ to set the order the till lists them in. Removing the charge of a dish the kitchen has started or served needs Approve discounts.",
+      "Removing the charge of a dish the kitchen has started or served needs Approve discounts.",
     );
 
     await type(el, "search", "");
     expect(grips(el).map((button) => button.disabled)).toEqual([false, false, false, false]);
     expect(hint(el)).toBe(
-      "Drag ⋮⋮ to set the order the till lists them in. Removing the charge of a dish the kitchen has started or served needs Approve discounts.",
+      "Removing the charge of a dish the kitchen has started or served needs Approve discounts.",
     );
   });
 

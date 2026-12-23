@@ -1269,12 +1269,9 @@ export class FiscalFilingScreen extends LitElement {
       }
       ${
         cases.length > 0
-          ? html`<p class="muted" data-test="open-to-put-right">
-                ${t("fiscal_filing.cases.open_to_put_right")}
-              </p>
-              <p class="muted" data-test="future-date-fix">
-                ${t("fiscal_filing.cases.future_date")}
-              </p>`
+          ? html`<p class="muted" data-test="future-date-fix">
+              ${t("fiscal_filing.cases.future_date")}
+            </p>`
           : nothing
       }
       <wt-data-table

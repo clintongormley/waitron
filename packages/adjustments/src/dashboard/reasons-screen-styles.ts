@@ -9,10 +9,6 @@ export const reasonsScreenBaseStyles = css`
   h1 {
     margin-top: 0;
   }
-  .intro {
-    margin-top: 0;
-    color: var(--wt-color-text-muted);
-  }
   .required,
   .field-error {
     color: var(--wt-color-danger);

@@ -21,8 +21,6 @@ const en = {
   "image.upload_help":
     "Choose one or more photos. You can check the results and edit a photo after uploading it.",
   "image.empty_library": "No photos yet",
-  "image.empty_library_help":
-    "Add photos of your dishes and drinks. You can then give them to products, menus and the customer menu.",
   "image.actions": "Image actions",
   "image.back": "Back",
   "image.edit": "Edit photo",
@@ -161,8 +159,6 @@ const es: Record<keyof typeof en, string> = {
   "image.upload_help":
     "Elige una o varias fotos. Después de subirlas, puedes consultar el resultado y editar cada foto.",
   "image.empty_library": "Aún no hay fotos",
-  "image.empty_library_help":
-    "Añade fotos de tus platos y bebidas. Después podrás asignarlas a productos, cartas y a la carta para clientes.",
   "image.actions": "Acciones de la imagen",
   "image.back": "Volver",
   "image.edit": "Editar foto",
@@ -300,8 +296,6 @@ const catalanMedia = {
   "image.upload_help":
     "Tria una foto o més. Quan s’hagin pujat, pots veure’n el resultat i editar-les.",
   "image.empty_library": "Encara no hi ha fotos",
-  "image.empty_library_help":
-    "Afegeix fotos dels plats i les begudes. Les pots assignar a productes, cartes i a la carta per als clients.",
   "image.actions": "Accions de la imatge",
   "image.back": "Enrere",
   "image.edit": "Edita la foto",
@@ -429,8 +423,6 @@ const valencianMedia = {
   "image.empty_drop_hint": "També pots amollar les fotos ací.",
   "image.upload_help":
     "Tria una foto o més. Quan s’hagen pujat, pots vore’n el resultat i editar-les.",
-  "image.empty_library_help":
-    "Afig fotos dels plats i les begudes. Les pots assignar a productes, cartes i a la carta per als clients.",
   "image.used_places": "S’usa en {count} llocs",
   "image.used_places_one": "S’usa en 1 lloc",
   "image.nothing_uses": "Encara no s’usa esta foto.",
@@ -481,8 +473,6 @@ const galicianMedia = {
   "image.upload_help":
     "Escolle unha ou varias fotos. Unha vez subidas, podes revisar o resultado e editar cada foto.",
   "image.empty_library": "Aínda non hai fotos",
-  "image.empty_library_help":
-    "Engade fotos dos pratos e das bebidas. Despois poderás usalas nos produtos, nas cartas e na carta para a clientela.",
   "image.actions": "Accións da imaxe",
   "image.back": "Atrás",
   "image.edit": "Edita a foto",

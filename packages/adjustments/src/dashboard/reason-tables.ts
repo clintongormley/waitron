@@ -275,7 +275,6 @@ export function reasonTable({
     ${
       rows.length && !searching
         ? html`<p class="hint">
-            ${t("adjustments.order_note")}
             ${t(discount ? "adjustments.discount_rule" : "adjustments.void_rule")}
           </p>`
         : nothing

@@ -14,7 +14,6 @@ const en = {
   "adjustments.title": "Cancellations and discounts",
   "adjustments.link_unavailable": "This reason is no longer available.",
   "adjustments.close_notice": "Close",
-  "adjustments.intro": "The reasons staff choose when they cancel or discount an item.",
   "adjustments.empty": "No reasons yet.",
   "adjustments.column.name": "Name",
   "adjustments.column.actions": "Actions",
@@ -32,7 +31,6 @@ const en = {
   "adjustments.limit_amount": "Up to {amount} on a bill",
   "adjustments.no_limit": "No limit",
   "adjustments.note_required": "Note required",
-  "adjustments.order_note": "Drag ⋮⋮ to set the order the till lists them in.",
   "adjustments.reorder": "Move reason",
   "adjustments.reordered": "{item} is now {index} of {total}.",
   "adjustments.search": "Search",
@@ -128,8 +126,6 @@ const en = {
   "adjustment_report.link_person_missing": "These dates have no entries for this person.",
   "adjustment_report.link_dates_invalid":
     "The link’s dates aren’t valid, so the report shows the current business day.",
-  "adjustment_report.intro":
-    "Counts cancellations and discounts on bills opened on these business days. A person’s rate is what their adjustments took off, as a share of the sales credited to them before adjustments.",
   "adjustment_report.business_days": "Business days",
   "adjustment_report.this_business_day": "This business day",
   "adjustment_report.custom_dates": "From / To",
@@ -147,7 +143,6 @@ const en = {
   "adjustment_report.figure.rate": "Rate",
   "adjustment_report.figure.cancelled": "List value of cancelled items",
   "adjustment_report.people": "By person",
-  "adjustment_report.people_hint": "Choose a name to list that person's adjustments.",
   "adjustment_report.guests": "Guests",
   "adjustment_report.unknown_person": "Unknown person",
   "adjustment_report.view_entries": "View",
@@ -210,8 +205,6 @@ const es: Record<keyof typeof en, string> = {
   "adjustments.title": "Cancelaciones y descuentos",
   "adjustments.link_unavailable": "Este motivo ya no está disponible.",
   "adjustments.close_notice": "Cerrar",
-  "adjustments.intro":
-    "Los motivos que elige el personal al cancelar un artículo o hacerle un descuento.",
   "adjustments.empty": "Todavía no hay motivos.",
   "adjustments.column.name": "Nombre",
   "adjustments.column.actions": "Acciones",
@@ -229,7 +222,6 @@ const es: Record<keyof typeof en, string> = {
   "adjustments.limit_amount": "Hasta {amount} por cuenta",
   "adjustments.no_limit": "Sin límite",
   "adjustments.note_required": "Nota obligatoria",
-  "adjustments.order_note": "Arrastra ⋮⋮ para fijar el orden en que la caja los muestra.",
   "adjustments.reorder": "Mover motivo",
   "adjustments.reordered": "{item} está ahora en la posición {index} de {total}.",
   "adjustments.search": "Buscar",
@@ -325,8 +317,6 @@ const es: Record<keyof typeof en, string> = {
   "adjustment_report.link_person_missing": "No hay ajustes de esta persona en estas fechas.",
   "adjustment_report.link_dates_invalid":
     "Las fechas del enlace no son válidas y el informe muestra la jornada actual.",
-  "adjustment_report.intro":
-    "Cuenta las cancelaciones y los descuentos de las cuentas abiertas en estas jornadas. La tasa de cada persona es el importe que descontaron sus ajustes como parte de las ventas que se le atribuyen antes de los ajustes.",
   "adjustment_report.business_days": "Días de negocio",
   "adjustment_report.this_business_day": "Este día de negocio",
   "adjustment_report.custom_dates": "Desde / Hasta",
@@ -344,7 +334,6 @@ const es: Record<keyof typeof en, string> = {
   "adjustment_report.figure.rate": "Tasa",
   "adjustment_report.figure.cancelled": "Valor de carta de lo cancelado",
   "adjustment_report.people": "Por persona",
-  "adjustment_report.people_hint": "Elige un nombre para ver los ajustes de esa persona.",
   "adjustment_report.guests": "Clientes",
   "adjustment_report.unknown_person": "Persona desconocida",
   "adjustment_report.view_entries": "Ver",
@@ -412,8 +401,6 @@ const galicianAdjustments = {
   "adjustments.title": reasons,
   "adjustments.link_unavailable": "Este motivo xa non está dispoñible.",
   "adjustments.close_notice": "Pecha",
-  "adjustments.intro":
-    "Motivos que escolle o persoal ao cancelar un artigo ou facerlle un desconto.",
   "adjustments.empty": "Aínda non hai motivos.",
   "adjustments.column.name": name,
   "adjustments.column.actions": "Accións",
@@ -431,7 +418,6 @@ const galicianAdjustments = {
   "adjustments.limit_amount": "Ata {amount} de desconto nunha conta",
   "adjustments.no_limit": "Sen límite",
   "adjustments.note_required": noteRequired,
-  "adjustments.order_note": "Arrastra ⋮⋮ para escoller a orde no punto de venda.",
   "adjustments.reorder": "Move o motivo",
   "adjustments.reordered": "{item} está agora na posición {index} de {total}.",
   "adjustments.search": "Busca",
@@ -528,8 +514,6 @@ const galicianAdjustments = {
   "adjustment_report.link_person_missing": "Non hai rexistros desta persoa nestas datas.",
   "adjustment_report.link_dates_invalid":
     "As datas da ligazón non son válidas. O informe amosa a xornada actual.",
-  "adjustment_report.intro":
-    "Conta as cancelacións e os descontos das contas abertas nestas xornadas. A taxa de cada persoa é o importe que descontou respecto das vendas que se lle atribúen antes dos axustes.",
   "adjustment_report.business_days": "Xornadas",
   "adjustment_report.this_business_day": "Esta xornada",
   "adjustment_report.custom_dates": "Desde / Ata",
@@ -547,7 +531,6 @@ const galicianAdjustments = {
   "adjustment_report.figure.rate": "Taxa",
   "adjustment_report.figure.cancelled": "Prezo de lista dos artigos cancelados",
   "adjustment_report.people": "Por persoa",
-  "adjustment_report.people_hint": "Escolle un nome para ver os axustes desa persoa.",
   "adjustment_report.guests": "Comensais",
   "adjustment_report.unknown_person": "Persoa descoñecida",
   "adjustment_report.view_entries": "Ver",
@@ -610,8 +593,6 @@ const ca = {
   "adjustments.title": "Cancel·lacions i descomptes",
   "adjustments.link_unavailable": "Aquest motiu ja no està disponible.",
   "adjustments.close_notice": "Tanca",
-  "adjustments.intro":
-    "Els motius que tria el personal quan cancel·la un article o hi aplica un descompte.",
   "adjustments.empty": "Encara no hi ha motius.",
   "adjustments.column.name": "Nom",
   "adjustments.column.actions": "Accions",
@@ -629,7 +610,6 @@ const ca = {
   "adjustments.limit_amount": "Fins a {amount} per compte",
   "adjustments.no_limit": "Sense límit",
   "adjustments.note_required": "Nota obligatòria",
-  "adjustments.order_note": "Arrossega ⋮⋮ per ordenar els motius a la caixa.",
   "adjustments.reorder": "Mou el motiu",
   "adjustments.reordered": "{item} ara ocupa la posició {index}/{total}.",
   "adjustments.search": "Cerca",
@@ -727,8 +707,6 @@ const ca = {
     "No hi ha registres d’aquesta persona en aquestes dates.",
   "adjustment_report.link_dates_invalid":
     "Les dates de l’enllaç no són vàlides. L’informe mostra la jornada actual.",
-  "adjustment_report.intro":
-    "Compta les cancel·lacions i els descomptes dels comptes oberts durant aquestes jornades. El percentatge de cada persona indica quina part de les vendes que se li atribueixen abans dels ajustos s’ha descomptat amb els seus ajustos.",
   "adjustment_report.business_days": "Jornades",
   "adjustment_report.this_business_day": "Aquesta jornada",
   "adjustment_report.custom_dates": "Des de / Fins a",
@@ -746,7 +724,6 @@ const ca = {
   "adjustment_report.figure.rate": "Taxa",
   "adjustment_report.figure.cancelled": "Valor a preu de carta dels articles cancel·lats",
   "adjustment_report.people": "Per persona",
-  "adjustment_report.people_hint": "Tria un nom per veure els ajustos d’aquella persona.",
   "adjustment_report.guests": "Comensals",
   "adjustment_report.unknown_person": "Persona desconeguda",
   "adjustment_report.view_entries": "Mostra",
@@ -840,8 +817,6 @@ const valencia = {
   "adjustments.limit.intro":
     "Compta tots els descomptes del compte, siga quin siga el motiu. Si se supera el límit, també cal aprovar el descompte.",
   "adjustment_report.link_person_missing": "No hi ha registres d’esta persona en estes dates.",
-  "adjustment_report.intro":
-    "Compta les cancel·lacions i els descomptes dels comptes oberts durant estes jornades. El percentatge de cada persona indica quina part de les vendes que se li atribuïxen abans dels ajustos s’ha descomptat amb els seus ajustos.",
   "adjustment_report.this_business_day": "Esta jornada",
   "adjustment_report.none": "No hi ha ajustos estos dies.",
   "adjustment_report.no_reasons": "No s’ha fet servir cap motiu estos dies.",

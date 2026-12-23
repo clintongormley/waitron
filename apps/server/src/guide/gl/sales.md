@@ -13,6 +13,8 @@ Ao contar o caixón, lembra que **Efectivo** xa desconta as **Devolucións en ef
 
 No **Informe de axustes**, abre os axustes de cada persoa en **Por persoa**. Para comparar dúas persoas en paralelo, abre unha fila nunha lapela nova desde o menú da ligazón do navegador. Se usas **Desde / Ata**, a ligazón conserva as datas. Escolle **Pecha a lista** para pechar os axustes e conservar as datas. Se abres a fila na mesma lapela, tamén podes pechar os axustes co botón Atrás do navegador.
 
+O informe conta os axustes das contas abertas nas xornadas que escollas. A taxa de cada persoa indica que parte das vendas que se lle atribúen, antes dos axustes, se descontou cos seus axustes.
+
 Se falla a actualización do informe ou da lista, podes seguir usando **Amosa máis**.
 
 ## Ordena as táboas dos informes {#sort-report-tables}
