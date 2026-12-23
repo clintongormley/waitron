@@ -225,12 +225,6 @@ describe("the personal-data downloads in a real start", () => {
       const found = await fetch(invoiceCustomers, { ...search("12345678Z"), headers: adminCookie });
       expect(found.status).toBe(200);
       expect(await found.json()).toEqual({ customers: [] });
-      const guest = await fetch(invoiceCustomers, {
-        ...search("guest@example.org"),
-        headers: adminCookie,
-      });
-      expect(guest.status).toBe(200);
-      expect(await guest.json()).toEqual({ payments: [] });
       const missing = await fetch(download, { headers: adminCookie });
       expect(missing.status).toBe(404);
       expect(await missing.json()).toEqual({
@@ -239,7 +233,6 @@ describe("the personal-data downloads in a real start", () => {
       const managerCookie = { cookie: `${MANAGEMENT_COOKIE}=${managerSession.token}` };
       for (const [target, init] of [
         [invoiceCustomers, search("12345678Z")],
-        [invoiceCustomers, search("guest@example.org")],
         [download, {}],
       ] as const) {
         const managerRefused = await fetch(target, { ...init, headers: managerCookie });

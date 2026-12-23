@@ -1,5 +1,5 @@
 import { setImmediate as nextTurn } from "node:timers/promises";
-import { and, asc, desc, isNull, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { formatInvoiceNumber } from "@waitron/core";
 import {
   invoiceTaxIdForSearch,
@@ -7,15 +7,11 @@ import {
   normaliseInvoiceTaxId,
   type RecipientIdentifierType,
 } from "@waitron/country-packs";
-import { normalizeEmail } from "@waitron/identity";
-import { payments } from "@waitron/payments";
-import { rowAttempt } from "./invoice-delivery-status.js";
-import { refundsOfPayments } from "./closed-bill-money.js";
-import { billPayments, workingOrders, invoiceDeliveries, invoiceSeries, sales } from "@waitron/db";
+import { invoiceDeliveries, invoiceSeries, sales } from "@waitron/db";
 import type { Database, Transaction } from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
 import { jsonFile, type PersonalDataFile } from "@waitron/module";
-import { calendarDateKey, centsToDecimal, saleId as brandSaleId } from "@waitron/shared";
+import { centsToDecimal, saleId as brandSaleId } from "@waitron/shared";
 import { readInvoiceDocument } from "./invoice-document.js";
 import { renderInvoicePdf } from "./invoice-pdf.js";
 import { storedRecipientIdentifier } from "./invoice-selection.js";
@@ -292,124 +288,4 @@ export async function buildInvoiceCustomerFiles(
     anyTaxRecord: read.some((invoice) => invoice.taxRecord),
     anyEmail: read.some((invoice) => invoice.emails.length > 0),
   };
-}
-
-export function guestAddress(value: string) {
-  return normalizeEmail(value.replace(/\s/gu, ""));
-}
-
-export async function findGuestPayments(tx: Transaction, email: string, timeZone: string) {
-  const address = guestAddress(email);
-  const rows = await tx
-    .select({
-      id: billPayments.id,
-      orderNumber: workingOrders.orderNumber,
-      createdAt: payments.createdAt,
-      state: payments.state,
-      amount: payments.amount,
-      saleId: payments.saleId,
-      pending: billPayments.receiptEmail,
-      original: invoiceDeliveries.recipient,
-      issuedAt: sales.issuedAt,
-      code: invoiceSeries.code,
-      number: sales.invoiceNumber,
-    })
-    .from(billPayments)
-    .innerJoin(workingOrders, eq(workingOrders.id, billPayments.workingOrderId))
-    .innerJoin(
-      payments,
-      and(
-        eq(payments.billPaymentId, billPayments.id),
-        eq(payments.workingOrderId, workingOrders.id),
-      ),
-    )
-    .leftJoin(sales, and(eq(sales.id, payments.saleId), eq(sales.workingOrderId, workingOrders.id)))
-    .leftJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
-    .leftJoin(
-      invoiceDeliveries,
-      and(
-        eq(invoiceDeliveries.saleId, sales.id),
-        eq(invoiceDeliveries.requestKey, billPayments.id),
-        isNull(invoiceDeliveries.personId),
-        eq(invoiceDeliveries.medium, "email"),
-        eq(invoiceDeliveries.designation, "original"),
-      ),
-    )
-    .where(eq(billPayments.source, "customer"))
-    .orderBy(desc(payments.createdAt));
-  // A resend can confirm delivery, but only the original request identifies the payer.
-  const matched = rows.filter(
-    (row) => guestAddress((row.saleId === null ? row.pending : row.original) ?? "") === address,
-  );
-  const result = [];
-  for (let start = 0; start < matched.length; start += SALE_LOOKUP_CHUNK) {
-    const group = matched.slice(start, start + SALE_LOOKUP_CHUNK);
-    const refunds = await refundsOfPayments(
-      tx,
-      group.map((row) => row.id),
-    );
-    const saleIds = group.flatMap((row) => (row.saleId === null ? [] : [row.saleId]));
-    const deliveries =
-      saleIds.length === 0
-        ? []
-        : await tx
-            .select()
-            .from(invoiceDeliveries)
-            .where(
-              and(
-                inArray(invoiceDeliveries.saleId, saleIds),
-                eq(invoiceDeliveries.medium, "email"),
-              ),
-            )
-            .orderBy(desc(invoiceDeliveries.generation));
-    for (const {
-      id,
-      orderNumber,
-      createdAt,
-      amount,
-      state,
-      saleId,
-      issuedAt,
-      code,
-      number,
-    } of group) {
-      const refunded = refunds
-        .filter((r) => r.paymentId === id && r.state === "completed")
-        .reduce((sum, r) => sum + r.appliedAmount + r.tipAmount, 0);
-      const mail = deliveries.filter(
-        (d) => d.saleId === saleId && guestAddress(d.recipient ?? "") === address,
-      );
-      const sentAt =
-        mail
-          .map((d) => {
-            const attempt = rowAttempt(d);
-            return attempt.status === "sent"
-              ? attempt.at
-              : attempt.lateSuccess
-                ? d.reportedAt
-                : null;
-          })
-          .filter((t) => t !== null)
-          .sort()
-          .at(-1) ?? null;
-      result.push({
-        orderNumber,
-        createdAt,
-        amount: centsToDecimal(amount),
-        state,
-        refunded: centsToDecimal(refunded),
-        receipt:
-          saleId === null
-            ? null
-            : {
-                saleId,
-                invoice: formatInvoiceNumber(code!, number!),
-                issueDay: calendarDateKey(issuedAt!, timeZone),
-                status: sentAt ? "sent" : mail[0]!.status,
-                sentAt,
-              },
-      });
-    }
-  }
-  return result;
 }

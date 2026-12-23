@@ -75,7 +75,7 @@ describe.each(["light", "dark"] as const)("invoice customer dialog accessibility
     await type(el, "alex@");
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=find]")!.click();
     const field = el.shadowRoot!.querySelector<WtInput>('wt-input[name="taxId"]')!;
-    await expect.poll(() => field.error).toBe(t("receipts.invalid_email"));
+    await expect.poll(() => field.error).toBe(t("invoice_customer.document_number_invalid"));
     await field.updateComplete;
     const native = field.shadowRoot!.querySelector("input")!;
     await expect.poll(() => field.shadowRoot!.activeElement).toBe(native);

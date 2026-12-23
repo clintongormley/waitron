@@ -1,4 +1,3 @@
-import { findGuestPayments } from "./invoice-customer-data.js";
 import { reopenInPlace } from "./testing/split-after-print-fixture.js";
 import { getHeldOrder, listHeldOrders } from "./working-order-held-read.js";
 import { requireEditableOrder } from "./working-order-edit-state.js";
@@ -1267,14 +1266,10 @@ describe("a pass while the start's time is unconfirmed", () => {
   });
 });
 
-function guestPayments(email: string) {
-  return venue.db.withWriteLock(() => findGuestPayments(venue.db, email, "Europe/Madrid"));
-}
-
 async function customerOrder(state: "captured" | "failed" | "initiated", amount = 2500) {
   const id = randomUUID();
   const origin = { source: "customer", deviceId: null } as const;
-  const recipient = `${id}@example.org`;
+  const recipient = "customer@example.org";
   const paymentId = await inTx(venue, async (tx) => {
     await createOpenOrder(
       tx,
@@ -1339,7 +1334,7 @@ it("keeps an unissued customer order off tills even when staff know its id", asy
 });
 
 it("clears the customer address when a confirmed noncharge releases the payment", async () => {
-  const { id, paymentId, recipient } = await customerOrder("failed");
+  const { id, paymentId } = await customerOrder("failed");
   expect(await settle()).toMatchObject({ failed: 1, errors: [] });
   await expect(
     abandonHeldOrder({ db: venue.db }, venue.cfg, id, {
@@ -1350,7 +1345,6 @@ it("clears the customer address when a confirmed noncharge releases the payment"
   expect(
     venue.db.all(sql`select state, receipt_email from bill_payments where id = ${paymentId}`),
   ).toEqual([{ state: "failed", receipt_email: null }]);
-  expect(await guestPayments(recipient)).toEqual([]);
   expect(fiscalRecordCount(venue, id)).toBe(0);
 });
 
@@ -1380,14 +1374,10 @@ it("recovers a captured customer payment once after refused issuance and queues 
   );
   expect(await stateOf(paymentId)).toBe("pending");
   expect(delivery()).toEqual([]);
-  expect(await guestPayments(recipient)).toMatchObject([{ amount: "25.00", receipt: null }]);
   expect(await settle()).toMatchObject({ received: 1, errors: [] });
   expect(await settle()).toMatchObject({ received: 0, errors: [] });
   expect(await waiting()).not.toContainEqual(expect.objectContaining({ billPaymentId: paymentId }));
   expect(fiscalRecordCount(venue, id)).toBe(1);
-  expect(await guestPayments(recipient)).toMatchObject([
-    { amount: "25.00", receipt: { status: "queued" } },
-  ]);
   expect(delivery()).toEqual([
     {
       source: "customer",
@@ -1444,7 +1434,6 @@ it("keeps a short customer capture visible to managers with its receipt address 
   expect(waiting.json).toContainEqual(
     expect.objectContaining({ billPaymentId: paymentId, providerState: "captured" }),
   );
-  expect(await guestPayments(recipient)).toMatchObject([{ amount: "20.00", receipt: null }]);
   expect(await alertsFor(paymentId)).toMatchObject([{ params: { amount: "20.00" } }]);
   expect(fiscalRecordCount(venue, id)).toBe(0);
 });

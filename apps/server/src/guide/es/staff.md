@@ -215,15 +215,15 @@ lista de estas solicitudes, así que anota la solicitud y tu respuesta en los re
 El plazo de un mes para responder y las demás obligaciones del local están en
 [Protección de datos](data-protection.md#who-does-what).
 
-## Buscar las facturas o los pagos en línea de un cliente {#invoice-customer-data}
+## Buscar las facturas de un cliente {#invoice-customer-data}
 
 Cuando un cliente pregunte qué datos suyos tienes, abre **Pedidos** como administrador y pulsa
-**Buscar un cliente**. Escribe el número de documento o la dirección de correo completos y pulsa
+**Buscar un cliente**. Escribe el número de documento completo y pulsa
 **Buscar**. No importan los espacios ni las mayúsculas. En un NIF español también puedes omitir los
 puntos, los guiones y el prefijo ES.
 Los encargados no ven esta acción.
 
-**Número de documento.** Dos documentos pueden tener el mismo número. Comprueba el tipo de
+Dos documentos pueden tener el mismo número. Comprueba el tipo de
 documento, el país emisor y los nombres de las facturas antes de pulsar **Descargar sus datos**
 debajo del grupo correcto. El ZIP incluye todas las facturas completas de ese grupo, incluso las que
 aparecen al pulsar **Mostrar más**. Contiene un PDF por factura, un archivo `invoices.json` y un
@@ -231,10 +231,7 @@ aparecen al pulsar **Mostrar más**. Contiene un PDF por factura, un archivo `in
 de cada factura, el tipo de documento y el país emisor cuando constan y todas las direcciones de
 correo a las que el servidor la envió o intentó enviarla.
 
-**Correo electrónico.** Usa la dirección que dio el cliente para recibir el ticket al pagar en
-línea. En pantalla ves sus pagos, las devoluciones completadas y el estado del envío del ticket. La
-búsqueda por correo no ofrece una descarga. Si tienes acceso a **Facturas**, puedes abrir un ticket
-o una factura en otra pestaña sin cerrar la búsqueda.
+Si tienes acceso a **Facturas**, puedes abrir una factura en otra pestaña sin cerrar la búsqueda.
 
 La búsqueda no incluye reservas. Con el número de documento puedes encontrar la factura completa del
 pago de una reserva.

@@ -201,24 +201,21 @@ keeps no list of these requests, so note the request and your answer in the venu
 For the one-month answer time and the venue's other duties, see
 [Data protection](data-protection.md#who-does-what).
 
-## Find a customer's invoices or online payments {#invoice-customer-data}
+## Find a customer's invoices {#invoice-customer-data}
 
 When a customer asks what data you hold, open **Orders** as an admin and press **Find a customer**.
-Enter the whole document number or email address and press **Find**. Spaces and letter case make no
+Enter the whole document number and press **Find**. Spaces and letter case make no
 difference. For a Spanish tax ID, you can also leave out dots, hyphens and a leading ES.
 Managers don’t see this action.
 
-**Document number.** The same number can appear on different documents. Check the document type,
+The same number can appear on different documents. Check the document type,
 issuing country and names on the invoices before you press **Download their data** under the right
 group. The ZIP includes all full invoices in that group, even those hidden behind **Show more**. It
 contains a PDF of each invoice, an `invoices.json` file and a `README.txt` in the venue’s language.
 The data file lists the name, number and address on each invoice, the document type and issuing
 country when recorded, and every address the box sent or tried to send the invoice to.
 
-**Email address.** Use the address the customer gave for their receipt when paying online. You can
-see their payments, completed refunds and receipt delivery status on screen. There’s no download by
-email. With access to **Invoices**, you can open a receipt or invoice in a new tab and keep the
-search open.
+With access to **Invoices**, you can open an invoice in a new tab and keep the search open.
 
 The search leaves out bookings. You can still find a full invoice for a booking payment by document
 number.

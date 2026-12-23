@@ -9,13 +9,11 @@ import type { FiscalBackend } from "@waitron/fiscal";
 import { authorizeManager } from "@waitron/identity";
 import { readPrivacyContact } from "@waitron/provisioning";
 import { civilDateOf, resolveVenueClock } from "@waitron/reporting";
-import { AppError, calendarDateKey, isValidEmail, resolveActiveLocale } from "@waitron/shared";
+import { AppError, calendarDateKey, resolveActiveLocale } from "@waitron/shared";
 import { readJsonBody, requireManagementSession } from "@waitron/server-kit";
 import { archiveFileName, zipArchiveInTurns } from "./download-archive.js";
 import {
   buildInvoiceCustomerFiles,
-  findGuestPayments,
-  guestAddress,
   findInvoiceCustomerSales,
   findInvoiceCustomers,
   type InvoiceCustomerFilesDeps,
@@ -94,14 +92,9 @@ export function mountInvoiceCustomerDataApi(
         await authorize(token);
         if (new URL(c.req.url).search)
           throw new AppError("management.request_invalid", { field: "query" });
-        if (
-          typeof input !== "string" ||
-          !input.trim() ||
-          (input.includes("@") && !isValidEmail(guestAddress(input)))
-        )
-          throw new AppError("management.request_invalid", { field: "email" });
+        if (typeof input !== "string" || !input.trim() || input.includes("@"))
+          throw new AppError("management.request_invalid", { field: "taxId" });
         const { timeZone } = await resolveVenueClock(tx, deps.tradingContext.nodeId);
-        if (input.includes("@")) return { payments: await findGuestPayments(tx, input, timeZone) };
         const groups = await findInvoiceCustomers(tx, input);
         return {
           customers: groups.map(({ identity, sales }) => ({
