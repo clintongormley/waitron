@@ -4741,7 +4741,7 @@ describe("a give-back still under way", () => {
     const { el } = await mount(api);
     el.corrections = new InvoiceCorrectionSession(SCOPE, api);
     const under = underWay(el)!.shadowRoot!;
-    const cash = () => under.querySelector<HTMLElement>('[data-choice="cash-for-card"]');
+    const cash = () => under.querySelector<HTMLElement>('[data-choice="cash"]');
     await vi.waitFor(() => expect(cash()).not.toBeNull());
     el.capabilities = ["integrated-card-payment"];
     await el.updateComplete;
@@ -4756,9 +4756,7 @@ describe("a give-back still under way", () => {
         "Enter a PIN with Give cash refunds permission",
       ),
     );
-    expect(text(under.querySelector('[data-hint="cash-for-card"]'))).toContain(
-      "The cash drawer opens.",
-    );
+    expect(text(under.querySelector('[data-hint="cash"]'))).toContain("The cash drawer opens.");
     expect(api.giveInvoiceCorrectionCash).toHaveBeenCalledOnce();
     under.querySelector("till-supervisor-override-dialog")!.dispatchEvent(
       new CustomEvent("override-confirm", {
@@ -4769,7 +4767,7 @@ describe("a give-back still under way", () => {
     await vi.waitFor(() =>
       expect(api.giveInvoiceCorrectionCash).toHaveBeenCalledWith("correction-1", {
         submissionId: expect.any(String),
-        tenderId: "card-1",
+        cashInstead: true,
         amount: "4.00",
         override: { personId: "boss", pin: "1234" },
       }),

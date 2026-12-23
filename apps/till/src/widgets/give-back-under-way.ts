@@ -61,7 +61,7 @@ import {
   type TenderRefundSession,
 } from "../state/tender-refund.js";
 import { refusalOf } from "../state/bill-payment.js";
-import { cashPayoutAmountText, cashPayoutRefusal } from "./refund-payout.js";
+import { cashPayoutRefusal } from "./refund-payout.js";
 import { ignoreEarlyPress } from "./reason-steps.js";
 
 export type GiveBackUnderWayApi = Pick<
@@ -614,46 +614,25 @@ export class TillGiveBackUnderWay extends LitElement {
     if (this.fullInvoice && this.refused?.code === "invoice_correction.chain_unsound") return true;
     return fileNow !== null && "refusal" in fileNow && !fileNow.closable;
   }
-  #cashForCards(left: string) {
-    const saved = this.#savedCash();
-    const cards =
-      saved?.tenderId !== undefined
-        ? [{ tenderId: saved.tenderId, amount: saved.amount, last4: null }]
-        : saved === null && positive(left) && this.capabilities.includes("take-cash")
-          ? this.tenders
-              .filter(
-                (row) =>
-                  row.method === "card" &&
-                  row.pendingRefundId === null &&
-                  !row.waiting &&
-                  positive(row.appliedRemaining),
-              )
-              .map(({ tenderId, appliedRemaining, last4 }) => ({
-                tenderId,
-                last4,
-                amount: least(left, appliedRemaining),
-              }))
-          : [];
-    return cards.map(
-      ({ tenderId, amount, last4 }) => html`
-        ${this.#choice(
-          "cash-for-card",
-          [t("refund_payout.cash"), refundCardDigits(last4)].filter(Boolean).join(" · "),
-          [cashPayoutAmountText(amount), t("refund_payout.drawer")].join(" "),
-          () => void this.#run(this.#giveCash({ amount, tenderId }), "give_back.uw_unknown", true),
-          "secondary",
-          saved === null && this.#barred(),
-        )}
-      `,
-    );
-  }
   #cashChoice(left: string) {
     const { now, held } = cashNow(this.tenders);
+    // Combined Cash can draw only on the receipt. Deposits use the plain cash route.
+    const amounts = [decimal(now)];
+    if (this.lostCard === null) {
+      for (const row of this.tenders) {
+        if (row.method !== "card" || row.saleId !== undefined || !positive(row.appliedRemaining))
+          continue;
+        if (row.pendingRefundId !== null || row.waiting) break;
+        amounts.push(decimal(row.appliedRemaining));
+      }
+    }
+    const available = sumDecimals(amounts);
     const allowed = refundMethodAllowed({ method: "cash", manual: false }, this.capabilities);
     const saved = this.#savedCash();
-    if (saved?.tenderId !== undefined) return nothing;
+    const cashInstead = saved === null ? amounts.length > 1 || undefined : saved.cashInstead;
     const amount =
-      saved?.amount ?? (positive(left) && positive(now) && allowed ? least(left, now) : null);
+      saved?.amount ??
+      (positive(left) && positive(available) && allowed ? least(left, available) : null);
     if (amount !== null)
       return this.#choice(
         "cash",
@@ -661,9 +640,9 @@ export class TillGiveBackUnderWay extends LitElement {
         t("give_back.uw_cash_hint"),
         () =>
           void this.#run(
-            this.#giveCash(saved ?? { amount }),
+            this.#giveCash(saved ?? { amount, ...(cashInstead && { cashInstead }) }),
             "give_back.uw_unknown",
-            saved?.cashInstead,
+            cashInstead,
           ),
         "secondary",
         saved === null && this.#barred(),
@@ -875,7 +854,7 @@ export class TillGiveBackUnderWay extends LitElement {
           ? nothing
           : html`<p data-cash-unknown role="status">${t("give_back.uw_unknown")}</p>`
       }
-      ${this.#cashChoice(left)} ${this.lostCard === null ? this.#cashForCards(left) : nothing}
+      ${this.#cashChoice(left)}
       ${this.lostCard === null && positive(left) ? this.#cards().map((row) => this.#cardChoice(row, left)) : nothing}
       ${this.#endChoices(correction)}`;
   }

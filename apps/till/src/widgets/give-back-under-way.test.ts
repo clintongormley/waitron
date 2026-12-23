@@ -849,6 +849,7 @@ describe("cash", () => {
     );
     expect(api.giveInvoiceCorrectionCash.mock.calls[0]![1]).toEqual({
       submissionId: expect.any(String),
+      cashInstead: true,
       amount: "6.05",
     });
     expect(shown(el, "finish")).toBe(true);
@@ -930,6 +931,7 @@ describe("cash", () => {
     await vi.waitFor(() => expect(api.giveInvoiceCorrectionCash).toHaveBeenCalledTimes(2));
     expect(api.giveInvoiceCorrectionCash.mock.calls[1]![1]).toEqual({
       submissionId: expect.any(String),
+      cashInstead: true,
       amount: "6.05",
       override: MANAGER,
     });
@@ -1821,15 +1823,33 @@ describe("an approver is asked only once the box refuses the person", () => {
     expect(root(el).querySelector("till-supervisor-override-dialog")).toBeNull();
   });
 
-  it("gives cash for a card with no PIN step and no approver in the request", async () => {
-    const { el, api } = await mount();
+  it("limits Cash to the payments before a pending card", async () => {
+    const api = fakeApi();
+    api.getRefundableTenders.mockResolvedValue([
+      { ...CARD_ROW, appliedRemaining: "2.00" },
+      { ...CARD_ROW, tenderId: "card-2", pendingRefundId: "pending" },
+      { ...CARD_ROW, tenderId: "card-3" },
+    ]);
+    const { el } = await mount(OPEN, api);
+    expect(text(root(el).querySelector("[data-choice=cash]"))).toContain("€2.00");
+  });
 
-    press(el, "cash-for-card");
+  it("gives cash for a card with no PIN step and no approver in the request", async () => {
+    const api = fakeApi();
+    api.getRefundableTenders.mockResolvedValue([
+      { ...CASH_ROW, appliedRemaining: "3.00" },
+      { ...CARD_ROW, appliedRemaining: "17.00" },
+    ]);
+    const { el } = await mount({ ...OPEN, gross: "20.00", left: "20.00" }, api);
+    expect(shown(el, "cash-for-card")).toBe(false);
+    expect(text(root(el).querySelector("[data-choice=cash]"))).toContain("€20.00");
+
+    press(el, "cash");
 
     await vi.waitFor(() => expect(api.giveInvoiceCorrectionCash).toHaveBeenCalledOnce());
     expect(api.giveInvoiceCorrectionCash.mock.calls[0]).toEqual([
       "correction-1",
-      { submissionId: expect.any(String), tenderId: "card-1", amount: "6.05" },
+      { submissionId: expect.any(String), cashInstead: true, amount: "20.00" },
     ]);
     expect(api.listApprovers).not.toHaveBeenCalled();
     expect(root(el).querySelector("till-supervisor-override-dialog")).toBeNull();
@@ -1840,9 +1860,10 @@ describe("an approver is asked only once the box refuses the person", () => {
     api.giveInvoiceCorrectionCash.mockRejectedValueOnce(
       refused("authorization.not_permitted", { permission: "sale.refund" }),
     );
+    api.getRefundableTenders.mockResolvedValue([CARD_ROW]);
     const { el } = await mount(OPEN, api);
 
-    press(el, "cash-for-card");
+    press(el, "cash");
     const pin = await pinDialog(el);
 
     expect(pin.sheet?.prompt).toBe(t("refund_payout.pin"));
@@ -1853,7 +1874,7 @@ describe("an approver is asked only once the box refuses the person", () => {
     await vi.waitFor(() => expect(api.giveInvoiceCorrectionCash).toHaveBeenCalledTimes(2));
     expect(api.giveInvoiceCorrectionCash.mock.calls[1]).toEqual([
       "correction-1",
-      { submissionId: expect.any(String), tenderId: "card-1", amount: "6.05", override: MANAGER },
+      { submissionId: expect.any(String), cashInstead: true, amount: "6.05", override: MANAGER },
     ]);
   });
 
@@ -1864,9 +1885,10 @@ describe("an approver is asked only once the box refuses the person", () => {
     );
     const rectifiers = [{ personId: "rectifier", displayName: "Rosa" }];
     api.listApprovers.mockResolvedValueOnce(rectifiers);
+    api.getRefundableTenders.mockResolvedValue([CARD_ROW]);
     const { el } = await mount(OPEN, api);
 
-    press(el, "cash-for-card");
+    press(el, "cash");
     const pin = await pinDialog(el);
 
     expect(pin.sheet?.prompt).toBe(t("give_back.approval_prompt"));
@@ -3584,7 +3606,7 @@ describe("a deposit's cash the ticket took off", () => {
   const button = (el: TillGiveBackUnderWay, name: string) =>
     root(el).querySelector<HTMLElementTagNameMap["wt-button"]>(`[data-choice=${name}]`)!;
 
-  it("does not offer the deposit's cash while the ticket's own card still holds money, and says why", async () => {
+  it("does not offer the deposit's cash while the ticket's own card still holds money", async () => {
     const reason = { code: "invoice_correction.own_money_left", params: { money: "39.50" } };
     const api = fakeApi();
     api.getRefundableTenders.mockResolvedValue([
@@ -3595,11 +3617,30 @@ describe("a deposit's cash the ticket took off", () => {
     const { el } = await mount({ ...OPEN, gross: "55.00", moneyBack: "10.00", left: "45.00" }, api);
 
     const cash = button(el, "cash");
+    expect(text(cash)).toContain("€39.50");
+    press(el, "cash");
+    await vi.waitFor(() => expect(api.giveInvoiceCorrectionCash).toHaveBeenCalledOnce());
+    expect(api.giveInvoiceCorrectionCash.mock.calls[0]![1]).toEqual({
+      submissionId: expect.any(String),
+      amount: "39.50",
+      cashInstead: true,
+    });
+  });
+
+  it("says why the deposit waits when the ticket card has a pending refund", async () => {
+    const reason = { code: "invoice_correction.own_money_left", params: { money: "39.50" } };
+    const api = fakeApi();
+    api.getRefundableTenders.mockResolvedValue([
+      { ...CARD_ROW, appliedRemaining: "39.50", pendingRefundId: "pending" },
+      { ...DEPOSIT_CASH, waiting: reason },
+    ]);
+    const { el } = await mount(OPEN, api);
+    const cash = button(el, "cash");
     expect(cash.disabled).toBe(true);
     expect(hint(el, "cash")).toBe(
       `The bill's own payments still hold ${formatMoney("39.50", "en")}.`,
     );
-    expect(button(el, "card").disabled).toBe(false);
+    expect(shown(el, "card")).toBe(false);
     cash.click();
     await el.updateComplete;
     expect(api.giveInvoiceCorrectionCash).not.toHaveBeenCalled();
