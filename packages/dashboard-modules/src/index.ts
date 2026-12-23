@@ -21,6 +21,7 @@ export const DASHBOARD_MODULES: readonly DashboardContribution[] = [
   VERIFACTU_DASHBOARD,
 ];
 
+export { bookingStatusName, bookingText } from "@waitron/bookings/dashboard";
 export { photoHref } from "@waitron/media/dashboard";
 export { reasonHref } from "@waitron/adjustments/dashboard";
 export { CARD_PROVIDER_PANELS } from "./card-providers.js";

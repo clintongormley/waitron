@@ -4,6 +4,8 @@ import { BookingApi, type AddressLookupOperation } from "./client.js";
 import { BOOKINGS_STRINGS } from "./strings.js";
 import "./bookings-screen.js";
 
+export { bookingStatusName, t as bookingText } from "./strings.js";
+
 export const BOOKINGS_DASHBOARD: DashboardContribution & DashboardFurtherScreen = {
   module: "bookings",
   screen: {

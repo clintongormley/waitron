@@ -192,6 +192,7 @@ export const galicianOrders = {
   "invoice_customer.order": "1 pedido para recoller",
   "invoice_customer.collection": "Recollida",
   "invoice_customer.payment": "1 pagamento en liña",
+  "invoice_customer.booking": "Reserva",
   "invoice_customer.document": "1 documento enviado por correo",
   "invoice_customer.sent": "Enviado",
   "invoice_customer.not_delivered": "Sen entregar",

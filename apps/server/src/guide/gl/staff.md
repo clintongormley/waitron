@@ -111,7 +111,7 @@ Como administrador podes descargar unha copia dos datos doutra persoa, por exemp
 ## Busca os datos dun cliente {#invoice-customer-data}
 
 Cando un cliente che pida unha copia dos seus datos, abre **Pedidos** como administrador e preme
-**Busca un cliente**. Escribe parte do nome, do NIF, do número de documento ou do correo electrónico
+**Busca un cliente**. Escribe parte do nome, do NIF, do número de documento, do correo electrónico ou do teléfono
 e preme **Busca**. Usa polo menos tres caracteres sen contar os espazos. Se hai máis resultados, preme
 **Amosa máis resultados** para ver os seguintes 50 resultados.
 
@@ -120,7 +120,7 @@ Nas facturas, comproba tamén o tipo e o número de documento, o país emisor e 
 **Descarga os seus datos** en cada grupo que lle corresponda ao cliente.
 
 Cada ZIP inclúe só ese grupo, tamén as filas que aparecen ao premer **Amosa máis**.
-Abre `README.txt` para ver a lista de ficheiros. En `customer.json` atoparás os datos dos pedidos
+Abre `README.txt` para ver a lista de ficheiros. En `customer.json` atoparás os datos das reservas, dos pedidos
 para recoller, dos pagamentos en liña ou dos envíos por correo electrónico. Para as facturas
 completas, consulta `invoices.json` e o PDF de cada factura.
 

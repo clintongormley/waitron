@@ -2,11 +2,13 @@ import { focusAsHeading } from "@waitron/ui/src/heading-focus.js";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { bookingStatusName, bookingText } from "@waitron/dashboard-modules";
 import { tableNoMatches } from "@waitron/dashboard-kit";
 import { documentCountryNameFor } from "@waitron/country-packs";
 import { live } from "lit/directives/live.js";
 import {
   subscribeLocalDay,
+  formatAbsoluteDate,
   formatMoney,
   formatRecentMinute,
   formatRecentDate,
@@ -388,15 +390,8 @@ export class InvoiceCustomerDialog extends LitElement {
         </div>`
       : nothing;
   }
-  #guestTable(found: InvoiceCustomerSearchDto, title: string) {
-    const order = found.orders?.[0];
-    const payments = found.payments ?? [];
-    const number = (row: { orderNumber: number }) =>
-      fill("orders.order_number", { number: String(row.orderNumber) });
-    const collection = t("invoice_customer.collection");
-    const documents =
-      found.receipts?.filter((row): row is GuestDocument => "issueDay" in row) ?? [];
-    const table = <Row>(
+  #resultTable(title: string) {
+    return <Row>(
       rows: Row[],
       columns: DataTableColumn<Row>[],
       phoneRow: (row: Row) => TablePhoneRow,
@@ -421,6 +416,40 @@ export class InvoiceCustomerDialog extends LitElement {
         .phoneRow=${this.#phone.matches ? phoneRow : undefined}
       ></wt-data-table>`;
     };
+  }
+
+  #bookings(found: InvoiceCustomerSearchDto, title: string) {
+    if (!found.bookings?.length) return nothing;
+    type Visit = NonNullable<InvoiceCustomerSearchDto["bookings"]>[number];
+    const booking = t("invoice_customer.booking");
+    const when = (row: Visit) =>
+      formatAbsoluteDate(row.bookingDate, currentLocale()) + " " + row.bookingTime.slice(0, 5);
+    const guests = (row: Visit) => fill("orders.detail.guests", { count: String(row.partySize) });
+    const state = (row: Visit) => bookingStatusName(row.status, currentLocale());
+    return this.#resultTable(found.receipts?.length ? title + " · " + booking : title)(
+      found.bookings,
+      [
+        { key: "booking", label: booking, cell: when },
+        {
+          key: "guests",
+          label: bookingText("booking.party_size", currentLocale()),
+          cell: (row) => row.partySize,
+        },
+        { key: "status", label: t("orders.status"), cell: state },
+      ],
+      (row) => ({ title: when(row), detail: phoneRowJoined([guests(row), state(row)], " · ") }),
+    );
+  }
+
+  #guestTable(found: InvoiceCustomerSearchDto, title: string) {
+    const order = found.orders?.[0];
+    const payments = found.payments ?? [];
+    const number = (row: { orderNumber: number }) =>
+      fill("orders.order_number", { number: String(row.orderNumber) });
+    const collection = t("invoice_customer.collection");
+    const documents =
+      found.receipts?.filter((row): row is GuestDocument => "issueDay" in row) ?? [];
+    const table = this.#resultTable(title);
     const orderTable = order
       ? table(
           [order],
@@ -447,6 +476,7 @@ export class InvoiceCustomerDialog extends LitElement {
       : nothing;
     if (!payments.length) {
       if (order) return orderTable;
+      if (!documents.length) return nothing;
       const issued = (row: GuestDocument) => documentKind(row) + " · " + minute(row.issuedAt);
       const total = (row: GuestDocument) => formatMoney(row.total, currentLocale());
       const email = t("orders.detail.medium_email");
@@ -550,7 +580,7 @@ export class InvoiceCustomerDialog extends LitElement {
           ]
             .filter(Boolean)
             .join(" · ")
-        : [found.name, found.email].filter(Boolean).join(" · ");
+        : [found.name, found.phone, found.email].filter(Boolean).join(" · ");
       const count = found.invoices.length
         ? countOf("invoice_customer.count", found.invoices.length)
         : found.orders?.[0] && found.payments?.length
@@ -560,7 +590,9 @@ export class InvoiceCustomerDialog extends LitElement {
                 ? "invoice_customer.order"
                 : found.payments
                   ? "invoice_customer.payment"
-                  : "invoice_customer.document",
+                  : found.receipts?.length
+                    ? "invoice_customer.document"
+                    : "invoice_customer.booking",
             );
       const title = label + " · " + count;
       return html`<section>
@@ -600,7 +632,7 @@ export class InvoiceCustomerDialog extends LitElement {
               ></wt-data-table>`
             : this.#guestTable(found, title)
         }
-        ${this.#more(index, found.invoices.length, title)}
+        ${this.#more(index, found.invoices.length, title)} ${this.#bookings(found, title)}
         <div>
           <wt-button
             aria-label=${t("person.download_data") + " · " + title}

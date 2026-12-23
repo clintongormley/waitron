@@ -14,6 +14,13 @@ export interface InvoiceCustomerSearchDto {
   taxId?: string;
   name?: string;
   email?: string;
+  phone?: string | null;
+  bookings?: {
+    bookingDate: string;
+    bookingTime: string;
+    partySize: number;
+    status: string;
+  }[];
   orders?: { orderNumber: number; wantedAt: string; status: OrderStatus }[];
   payments?: {
     saleId?: string;

@@ -212,7 +212,7 @@ Per al termini d’un mes per respondre i les altres obligacions del local, cons
 ## Cerca les dades d’un client {#invoice-customer-data}
 
 Quan un client et demani una còpia de les seves dades, obre **Comandes** com a administrador i prem
-**Cerca un client**. Escriu part del nom, el NIF, el número de document o el correu electrònic
+**Cerca un client**. Escriu part del nom, el NIF, el número de document, el correu electrònic o el telèfon
 i prem **Cerca**. Fes servir almenys tres caràcters sense comptar els espais. Si hi ha més resultats, prem
 **Mostra més resultats** per veure els 50 resultats següents.
 
@@ -222,7 +222,7 @@ A les factures, comprova també el tipus i el número de document, el país emis
 
 Cada ZIP inclou només aquell grup, també les files que apareixen quan prems **Mostra més**.
 Obre `README.txt` per veure la llista de fitxers. A `customer.json` trobaràs les dades de
-comandes per recollir, pagaments en línia o enviaments per correu electrònic. Per a les factures
+reserves, comandes per recollir, pagaments en línia o enviaments per correu electrònic. Per a les factures
 completes, consulta `invoices.json` i el PDF de cada factura.
 
 Si tens accés a **Factures**, pots obrir una factura en una altra pestanya sense tancar la cerca.

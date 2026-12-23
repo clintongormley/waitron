@@ -270,3 +270,54 @@ it.each([390, 1440])(
     }
   },
 );
+
+it("shows a visit on its own and keeps an advance receipt alongside its linked visit", async () => {
+  const visit = {
+    bookingDate: "2020-05-04",
+    bookingTime: "21:30",
+    partySize: 3,
+    status: "completed",
+  };
+  const at = "2020-05-01T10:00:00Z";
+  const customers = [
+    { groupId: "visit", name: "Morgan Reed", phone: "600 111 222", bookings: [visit] },
+    {
+      groupId: "advance",
+      email: "reed@example.org",
+      bookings: [{ ...visit, bookingTime: "18:15", status: "cancelled" }],
+      receipts: [
+        {
+          invoice: "R/74",
+          saleId: "advance",
+          status: "sent",
+          sentAt: at,
+          issueDay: "2020-05-01",
+          issuedAt: at,
+          total: "15.00",
+          fullInvoice: false,
+        },
+      ],
+    },
+  ].map((group) => ({ ...group, invoices: [] }));
+  const { el, download } = await mount(vi.fn().mockResolvedValue({ customers }));
+  await edit(el, "taxId", "reed");
+  await press(el);
+  const root = el.shadowRoot!;
+  await expect.poll(() => root.querySelectorAll("section").length).toBe(2);
+  const [direct, linked] = root.querySelectorAll("section");
+  expect(direct!.querySelector("h3")!.textContent).toContain("Morgan Reed · 600 111 222 · Booking");
+  const rows = async (section: Element) =>
+    Promise.all(
+      [...section.querySelectorAll("wt-data-table")].map(async (table) => {
+        await table.updateComplete;
+        return table.shadowRoot!.querySelector("tr[data-row-key]")?.textContent;
+      }),
+    );
+  expect(await rows(direct!)).toEqual([expect.stringMatching(/4 May 2020.*21:30.*3.*Completed/s)]);
+  expect(await rows(linked!)).toEqual([
+    expect.stringContaining("R/74"),
+    expect.stringMatching(/18:15.*Cancelled/s),
+  ]);
+  direct!.querySelector<HTMLElement>("[data-test=download]")!.click();
+  expect(download).toHaveBeenCalledExactlyOnceWith("reed", "visit");
+});

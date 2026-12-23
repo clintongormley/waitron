@@ -187,6 +187,7 @@ export const catalanOrders = {
   "invoice_customer.order": "1 comanda per recollir",
   "invoice_customer.collection": "Recollida",
   "invoice_customer.payment": "1 pagament en línia",
+  "invoice_customer.booking": "Reserva",
   "invoice_customer.document": "1 document enviat per correu",
   "invoice_customer.sent": "Enviat",
   "invoice_customer.not_delivered": "No lliurat",

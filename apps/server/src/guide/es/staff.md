@@ -218,7 +218,7 @@ El plazo de un mes para responder y las demás obligaciones del local están en
 ## Buscar los datos de un cliente {#invoice-customer-data}
 
 Cuando un cliente te pida una copia de sus datos, abre **Pedidos** como administrador y pulsa
-**Buscar un cliente**. Escribe parte de su nombre, NIF, número de documento o correo electrónico
+**Buscar un cliente**. Escribe parte de su nombre, NIF, número de documento, correo electrónico o teléfono
 y pulsa **Buscar**. Usa al menos tres caracteres sin contar los espacios. Si hay más resultados, pulsa
 **Mostrar más resultados** para ver los siguientes 50 resultados.
 
@@ -228,7 +228,7 @@ En las facturas, comprueba también el tipo y el número de documento, el país 
 
 Cada ZIP incluye solo ese grupo, también las filas que aparecen al pulsar **Mostrar más**.
 Abre `README.txt` para ver la lista de archivos. En `customer.json` encontrarás los datos de
-pedidos para recoger, pagos en línea o envíos por correo electrónico. Para las facturas
+reservas, pedidos para recoger, pagos en línea o envíos por correo electrónico. Para las facturas
 completas, consulta `invoices.json` y el PDF de cada factura.
 
 Si tienes acceso a **Facturas**, puedes abrir una factura en otra pestaña sin cerrar la búsqueda.

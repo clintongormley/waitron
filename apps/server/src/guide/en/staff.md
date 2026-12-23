@@ -204,7 +204,7 @@ For the one-month answer time and the venue's other duties, see
 ## Find a customer’s data {#invoice-customer-data}
 
 When a customer asks for a copy of their data, open **Orders** as an admin and press **Find a customer**.
-Enter part of their name, tax ID, document number or email address and press **Find**. Use at least
+Enter part of their name, tax ID, document number, email address or phone number and press **Find**. Use at least
 three characters, excluding spaces. If there are more matches, choose
 **Show more results** to see the next 50 results.
 
@@ -213,7 +213,7 @@ the document type, number, issuing country and name too. Press **Download their 
 each group that belongs to the customer.
 
 Each ZIP covers just that group, including rows behind **Show more**. Open `README.txt` for the
-list of files. Look in `customer.json` for collection orders, online payments or email delivery
+list of files. Look in `customer.json` for bookings, collection orders, online payments or email delivery
 details. For full invoices, look in `invoices.json` and the PDF for each invoice.
 
 With access to **Invoices**, you can open an invoice in a new tab and keep the search open.
