@@ -233,6 +233,6 @@ export const SERVER_NZ_KEEPS = {
   },
   "apps/till/src/widgets/bill-pay-dialog.test.ts": {
     reason: "Exact payment and invoice wording across receipt locales",
-    findings: 16,
+    findings: 13,
   },
 };
