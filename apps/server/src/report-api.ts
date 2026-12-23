@@ -59,12 +59,9 @@ import { readWrongVatRates } from "./wrong-vat-rates.js";
 import { listFreeItems } from "./free-items.js";
 import { workbookDownloadHeaders } from "./xlsx-workbook.js";
 import { resolveSessionLocale } from "./session-locale.js";
+import { overpaidReport } from "./overpaid-bills.js";
 import { renderDailyReportText } from "./daily-report-text.js";
-import {
-  readDailySalesFigures,
-  readHeldToGiveBack,
-  summariseClosures,
-} from "./daily-sales-figures.js";
+import { readDailySalesFigures, summariseClosures } from "./daily-sales-figures.js";
 import { correctiveNames } from "./corrective-to-zero.js";
 import { readHandoverIntervals } from "./handover-intervals.js";
 import { renderCopiedBillsWorkbook } from "./copied-bills-workbook.js";
@@ -513,13 +510,12 @@ export function mountReportApi(app: Hono, deps: ReportApiDeps, log: Logger): voi
           return renderDailyReportText(tx, input, figures, language);
         }
         const { close, cash, topSellers, closureSummary, outsidePayments } = figures;
-        const heldToGiveBack = await readHeldToGiveBack(tx, input);
         return {
           businessDay,
           vat: close.vat,
           cash,
           outsidePayments,
-          heldToGiveBack,
+          overpaid: await overpaidReport(tx, clock, businessDay),
           timeZone: clock.timeZone,
           closureSummary,
           departmentTakings: close.departmentTakings,
@@ -556,7 +552,7 @@ export function mountReportApi(app: Hono, deps: ReportApiDeps, log: Logger): voi
         // Sequential, not Promise.all: both reads share ONE transaction (see the overview route).
         const vat = await computeVatSummaryForPeriod(tx, common);
         const topSellers = await computeTopSellers(tx, { ...common, limit: 10 });
-        return { from, to, vat, topSellers };
+        return { from, to, vat, topSellers, overpaid: await overpaidReport(tx, clock, from, to) };
       });
       return c.json(result);
     }),

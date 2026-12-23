@@ -5,6 +5,10 @@ In **Drawer close history**, each finished close keeps the count and withdrawal 
 
 If Sales loses its connection to the box, choose **Try again** once to reload the affected reports and drawer counts.
 
+The warning counts all overpaid bills still waiting for a decision. To see which ones you opened on the selected days, look under **Overpaid, not yet settled**.
+
+When you count the drawer, **Cash** already includes the deduction for **Cash refunds for card payments**. Subtracting it again would leave you short.
+
 ## Open someone’s adjustments {#open-adjustment-entries}
 
 In **Adjustment report**, use **By person** to open someone’s entries. To compare two people side by side, open a row in a new tab from the browser’s link menu. A link from **From / To** opens on those dates. Choose **Close the list** to close the entries and keep the dates. When you open a row in place, browser Back closes the entries too.

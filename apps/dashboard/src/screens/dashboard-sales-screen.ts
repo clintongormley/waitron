@@ -1,3 +1,8 @@
+import {
+  renderOverpaidWarning,
+  renderOverpaidBills,
+  renderCashRefunds,
+} from "../widgets/overpaid-bills.js";
 import { isUnreachableReadError } from "@waitron/dashboard-kit";
 import "@waitron/ui/src/components/wt-placeholder.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
@@ -132,6 +137,19 @@ export class SalesScreen extends LitElement {
       wt-data-table + .metric {
         margin-top: var(--wt-space-2);
       }
+      wt-banner[tone="warning"] {
+        border-radius: var(--wt-radius-md);
+        margin-bottom: var(--wt-space-3);
+      }
+      wt-banner [slot="message"] {
+        font-weight: normal;
+      }
+      .cash-refunds {
+        margin-top: var(--wt-space-2);
+      }
+      .cash-refunds .metric {
+        justify-content: space-between;
+      }
       .metric {
         display: flex;
         gap: var(--wt-space-2);
@@ -237,6 +255,7 @@ export class SalesScreen extends LitElement {
 
   @state() private from = today();
   @state() private to = today();
+  @state() private venueWarning?: Pick<DailyCloseDto["overpaid"], "count" | "allIssued">;
   @state() private close: DailyCloseDto | null = null;
   @state() private period: SalesPeriodDto | null = null;
   @state() private errorKey: { error: unknown } | null = null;
@@ -465,11 +484,13 @@ export class SalesScreen extends LitElement {
         this.#queries.release("getSalesPeriod");
         await this.#queries.watch("getDailyClose", [this.from], (value) => {
           this.close = value;
+          this.venueWarning = value.overpaid;
         });
       } else {
         this.#queries.release("getDailyClose");
         await this.#queries.watch("getSalesPeriod", [this.from, this.to], (value) => {
           this.period = value;
+          this.venueWarning = value.overpaid;
         });
       }
     } catch (error) {
@@ -548,6 +569,7 @@ export class SalesScreen extends LitElement {
           this.handoverRetry = failed ? retry : null;
         }}
       ></dashboard-handover-report-warning>
+      ${renderOverpaidWarning(this.venueWarning)}
       <wt-date-range-filter
         class="pickers"
         heading=${t("reports.business_days")}
@@ -778,6 +800,8 @@ export class SalesScreen extends LitElement {
       <div data-test="daily-close">
         ${renderDepartmentTakings(close.departmentTakings, "waitron.sales.departments")}
         ${this.#renderTender(close.cash, close.closureSummary)}
+        ${renderCashRefunds(close.cash.cashGivenBackForCardPayments)}
+        ${renderOverpaidBills(close.overpaid)}
         ${renderOutsidePayments(close.outsidePayments, close.timeZone)}
         ${this.#renderVat(close.vat)}
         <h2>${t("sales.counts_title")}</h2>
@@ -800,7 +824,7 @@ export class SalesScreen extends LitElement {
   #renderPeriod(period: SalesPeriodDto): TemplateResult {
     return html`
       <div data-test="period">
-        ${this.#renderVat(period.vat)}
+        ${renderOverpaidBills(period.overpaid)} ${this.#renderVat(period.vat)}
         <h2>${t("sales.top_sellers_title")}</h2>
         ${renderTopSellers(period.topSellers, this.#topSellerLabels())}
         <p class="muted" data-test="period-note">${t("sales.period_note")}</p>

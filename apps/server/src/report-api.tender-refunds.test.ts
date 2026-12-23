@@ -240,7 +240,7 @@ it("publishes a named negative cash-up once despite the provider evidence, prese
     businessDay: "2026-08-05",
     timeZone: "Europe/Madrid",
     outsidePayments: [],
-    heldToGiveBack: "0.00",
+    overpaid: { count: 0, allIssued: true, rows: [], total: "0.00" },
     vat: { byRate: [], baseTotal: "0.00", taxTotal: "0.00", grossTotal: "0.00" },
     cash: {
       byOrigin: [

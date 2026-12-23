@@ -605,8 +605,8 @@ describe("A1515 a bill left owing less than it was paid", () => {
         const openAlerts = await inTx(venue, (tx) =>
           overpaidBillAlertSource().read({ tx, now: closedAt }),
         );
-        expect(openAlerts.find((a) => a.key === "bill.refund_due:" + billId)).toMatchObject({
-          params: { amount: "5.00" },
+        expect(openAlerts.find((a) => a.key === "bill.overpaid")).toMatchObject({
+          params: { billIds: expect.arrayContaining([billId]) },
         });
         await printingReceipts(true, () =>
           settledBillSteps(() => venue).closeReopenedByPrint(billId),
@@ -654,12 +654,10 @@ describe("A1515 a bill left owing less than it was paid", () => {
           );
       else if (!partial) expect.soft(lines).toContain(`${labels[method]} 50,00 €`);
       const now = new Date(closedAt.getTime() + 60_000);
-      const alerts = await inTx(venue, async (tx) =>
-        (await overpaidBillAlertSource().read({ tx, now })).filter(
-          (a) => a.key === "bill.refund_due:" + billId,
-        ),
-      );
-      expect(alerts).toMatchObject(!partial ? [] : [{ params: { amount: remaining } }]);
+      const alerts = await inTx(venue, (tx) => overpaidBillAlertSource().read({ tx, now }));
+      const ids = alerts.find((a) => a.key === "bill.overpaid")?.params.billIds ?? [];
+      if (partial) expect(ids).toContain(billId);
+      else expect(ids).not.toContain(billId);
       expect(await rows()).toMatchObject(!partial ? [] : [{ amount: remaining }]);
       const refund = (amount: string) =>
         giveBack(billId, paymentId, amount, randomUUID(), {
@@ -715,6 +713,22 @@ describe("A1515 a bill left owing less than it was paid", () => {
       expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     }
     expect((await balanceOf(billId)).overpaid).toBe("0.00");
+  });
+
+  it("leaves a reopened bill out of the dashboard warning after restore", async () => {
+    const { billId } = await overpaidBill();
+    const { outcome, closedAt } = await closeBillOnNextDay(venue, billId);
+    expect(outcome.kind).toBe("issued");
+    const approver = { personId: venue.adminId, pin: "1234" };
+    expect(await reopenInPlace(venue, billId, { approver })).toMatchObject({ status: 200 });
+    const read = () => inTx(venue, (tx) => overpaidBillAlertSource().read({ tx, now: closedAt }));
+    const warning = expect.objectContaining({
+      code: "bill.overpaid",
+      params: expect.objectContaining({ billIds: expect.arrayContaining([billId]) }),
+    });
+    expect(await read()).toContainEqual(warning);
+    venue.db.run(sql`update working_orders set before_restore = 1 where id = ${billId}`);
+    expect(await read()).not.toContainEqual(warning);
   });
 
   it("keeps day-close money on a reopened bill without changing the meal tender", async () => {
@@ -781,8 +795,8 @@ describe("A1515 a bill left owing less than it was paid", () => {
         overpaidBillAlertSource().read({ tx, now: closedAt }),
       );
       expect
-        .soft(alerts.find((a) => a.key === "bill.refund_due:" + billId))
-        .toMatchObject({ params: { amount: "7.00" } });
+        .soft(alerts.find((a) => a.key === "bill.overpaid"))
+        .toMatchObject({ params: { billIds: expect.arrayContaining([billId]) } });
       const limits = amounts.length === 1 ? ["7.00"] : ["7.00", "2.00"];
       const destinations = [destination(paymentIds[0]!, "cash", "7.00")];
       if (method === "card") destinations.push(destination(paymentIds[0]!, "card", "7.00"));

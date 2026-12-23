@@ -327,6 +327,12 @@ it("refreshes the open alerts passively and when incidents change", async () => 
   const api = new DashboardApi("", fetchImpl);
   const query = dashboardQuery(api, "listAlerts", []);
   expect(query.dependencies).toEqual([
+    { type: "bill_payments" },
+    { type: "refunds" },
+    { type: "working_orders" },
+    { type: "working_order_lines" },
+    { type: "bill_kept_tips" },
+    { type: "bill_reopenings" },
     { type: "incidents" },
     { type: "content_suggestion_jobs" },
     { type: "content_suggestions" },
@@ -1572,4 +1578,23 @@ it.each([
 it("reads the venue's printers again when that setting changes", () => {
   const query = dashboardQuery(new DashboardApi(), "getVenuePrinters", []);
   expect(query.dependencies).toEqual([{ type: "settings.venue_printers" }]);
+});
+
+it("refreshes both Sales reports when an outstanding balance changes", () => {
+  const api = new DashboardApi();
+  for (const query of [
+    dashboardQuery(api, "getDailyClose", ["2026-11-22"]),
+    dashboardQuery(api, "getSalesPeriod", ["2026-11-22", "2026-11-23"]),
+  ]) {
+    for (const type of [
+      "bill_payments",
+      "refunds",
+      "working_orders",
+      "working_order_lines",
+      "bill_kept_tips",
+      "bill_reopenings",
+    ]) {
+      expect(query.dependencies).toContainEqual({ type });
+    }
+  }
 });

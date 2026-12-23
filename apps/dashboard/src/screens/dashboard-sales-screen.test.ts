@@ -22,6 +22,7 @@ import type { WtButton } from "@waitron/ui";
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 const close: DailyCloseDto = {
+  overpaid: { count: 0, allIssued: true, rows: [], total: "0.00" },
   outsidePayments: [],
   timeZone: "Europe/Madrid",
   businessDay: "2026-08-29",
@@ -71,6 +72,7 @@ const close: DailyCloseDto = {
 };
 
 const period: SalesPeriodDto = {
+  overpaid: { count: 0, allIssued: true, rows: [], total: "0.00" },
   from: "2026-08-01",
   to: "2026-08-29",
   vat: {
@@ -138,7 +140,7 @@ async function setDate(el: SalesScreen, field: "from" | "to", value: string): Pr
 }
 function reportRoot(
   root: ShadowRoot,
-  report: "tender" | "vat" | "department" | "top-sellers",
+  report: "overpaid" | "tender" | "vat" | "department" | "top-sellers",
 ): ShadowRoot {
   return root.querySelector(`wt-data-table[data-test=${report}-table]`)!.shadowRoot!;
 }
@@ -146,6 +148,7 @@ afterEach(() => {
   cleanupWidgets();
   for (const key of [
     "waitron.sales.tender",
+    "waitron.sales.overpaid",
     "waitron.sales.vat",
     "waitron.sales.outside-payments",
   ]) {
@@ -280,6 +283,9 @@ describe("dashboard-sales-screen", () => {
       const root = el.shadowRoot!;
       const details = root.querySelector('wt-data-table[data-test="outside-payments"]')?.shadowRoot;
       expect(details).toBeDefined();
+      expect(
+        root.querySelector("[data-test=outside-payments]")?.previousElementSibling?.tagName,
+      ).toBe("H2");
       expect(details!.querySelector('[data-sort="time"]')!.textContent!.trim()).toBe(
         locale === "en-GB"
           ? "Paid at (Central European Time)"
@@ -602,6 +608,7 @@ describe("dashboard-sales-screen", () => {
     await flush(el);
     const root = el.shadowRoot!;
 
+    expect(root.querySelector("wt-banner[tone=warning], [data-test=overpaid-table]")).toBeNull();
     // Tender table: a per-device row per method, with the tender + tip totals.
     expect(root.querySelector("[data-test=tender-table]")).not.toBeNull();
     const cashRow = reportRoot(root, "tender").querySelector("[data-row-key=device-1-cash]")!;
@@ -661,6 +668,150 @@ describe("dashboard-sales-screen", () => {
 
     // No per-day note in single-day mode.
     expect(root.querySelector("[data-test=period-note]")).toBeNull();
+  });
+
+  it("keeps the venue warning outside the selected days and shows only the cash refund amount", async () => {
+    setLocale("en-GB");
+    const api = stubApi({
+      getDailyClose: vi.fn().mockResolvedValue({
+        ...close,
+        cash: { ...close.cash, cashGivenBackForCardPayments: "7.00" },
+        overpaid: { ...close.overpaid, count: 1, allIssued: false },
+      }),
+    });
+    const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
+    await flush(el);
+    const root = el.shadowRoot!;
+    const warning = root.querySelector("wt-banner[tone=warning]");
+    await expect.element(page.getByText(/1 bill was overpaid/)).toBeVisible();
+    const action = warning!.querySelector("strong")!;
+    expect(Number(getComputedStyle(action).fontWeight)).toBeGreaterThan(
+      Number(getComputedStyle(action.parentElement!).fontWeight),
+    );
+    expect(warning?.textContent).toContain("1 bill was overpaid");
+    expect(warning?.textContent).not.toContain("receipt was issued");
+    expect(warning?.querySelector("strong")?.textContent).toContain("Settle it in Find a bill");
+    expect(root.querySelector("[data-test=overpaid-table]")).toBeNull();
+    expect(root.textContent).toContain("Cash refunds for card payments");
+    expect(root.querySelector("[data-test=cash-refunds]")?.textContent).toBe("€7.00");
+    expect(root.textContent).not.toContain("Cash from the drawer");
+    expect(
+      reportRoot(root, "tender").querySelector("[data-row-key=device-1-cash]")?.textContent,
+    ).toContain("€80.00");
+  });
+
+  it("keeps the venue warning while new dates load and clears it on a settled report", async () => {
+    let reject!: (error: unknown) => void;
+    const pending = new Promise<SalesPeriodDto>((_, fail) => {
+      reject = fail;
+    });
+    const api = stubApi({
+      getDailyClose: vi
+        .fn()
+        .mockResolvedValue({ ...close, overpaid: { ...close.overpaid, count: 1 } }),
+      getSalesPeriod: vi.fn().mockReturnValueOnce(pending).mockResolvedValue(period),
+    });
+    const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
+    await flush(el);
+    const warning = () => el.shadowRoot!.querySelector("wt-banner[tone=warning]");
+    expect(warning()).not.toBeNull();
+    await setDate(el, "to", "2030-06-15");
+    await flush(el);
+    expect(warning()).not.toBeNull();
+    reject({ code: "report.range" });
+    await flush(el);
+    expect(reportCode(el)).toBe("report.range");
+    expect(warning()).not.toBeNull();
+    await setDate(el, "to", "2030-06-16");
+    await flush(el);
+    expect(el.shadowRoot!.querySelector("[data-test=period]")).not.toBeNull();
+    expect(warning()).toBeNull();
+  });
+
+  it("identifies an unnamed overpaid Counter bill by its order number", async () => {
+    setLocale("en-GB");
+    const rows = [
+      {
+        tableName: null,
+        billName: null,
+        billNumber: null,
+        orderNumber: 23,
+        day: close.businessDay,
+        amount: "4.00",
+      },
+    ];
+    const overpaid = { count: 1, allIssued: true, rows, total: "4.00" };
+    const api = stubApi({ getDailyClose: vi.fn().mockResolvedValue({ ...close, overpaid }) });
+    const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
+    await flush(el);
+    expect(reportRoot(el.shadowRoot!, "overpaid").querySelector("tbody")?.textContent).toContain(
+      "Counter · No. 23",
+    );
+  });
+
+  it("shows overpaid bills by day and period, without explanations under the figures", async () => {
+    setLocale("en-GB");
+    const table = {
+      tableName: "Table 7",
+      billName: null,
+      billNumber: 1,
+      orderNumber: 21,
+      day: "2026-08-29",
+      amount: "10.00",
+    };
+    const counter = {
+      tableName: null,
+      billName: "Ana’s birthday dinner on the terrace",
+      billNumber: null,
+      orderNumber: 20,
+      day: "2026-08-28",
+      amount: "4.00",
+    };
+    const overpaid = { count: 2, allIssued: true, rows: [table], total: "10.00" };
+    const api = stubApi({
+      getDailyClose: vi.fn().mockResolvedValue({ ...close, overpaid }),
+      getSalesPeriod: vi.fn().mockResolvedValue({
+        ...period,
+        overpaid: { ...overpaid, rows: [counter, table], total: "14.00" },
+      }),
+    });
+    const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
+    await flush(el);
+    const root = el.shadowRoot!;
+    expect(root.textContent).toContain("2 bills were overpaid");
+    expect(root.textContent).toContain("Their receipts were issued");
+    expect.soft(root.textContent).not.toContain("Cash and Card include this money");
+    expect.soft(root.textContent).not.toContain("the day it is refunded");
+    expect(root.textContent).not.toContain("Cash refunds for card payments");
+    const daily = reportRoot(root, "overpaid");
+    expect.soft(daily.querySelector(".columns-trigger")).not.toBeNull();
+    expect
+      .soft(getComputedStyle(root.querySelector("wt-banner[tone=warning]")!).borderRadius)
+      .not.toBe("0px");
+    expect(daily.querySelector("tbody")?.textContent).toContain("Table 7 · Bill 1");
+    expect(daily.querySelector("tfoot")?.textContent).toContain("€10.00");
+    await setDate(el, "to", "2030-06-15");
+    await flush(el);
+    const range = reportRoot(root, "overpaid");
+    const report = range.host as HTMLElement;
+    report.style.width = "358px";
+    await document.fonts.ready;
+    const date = document.createRange();
+    date.selectNodeContents(range.querySelector("tbody tr td:nth-child(2)")!);
+    expect(new Set([...date.getClientRects()].map((rect) => Math.round(rect.top))).size).toBe(1);
+    expect(
+      range.querySelector("tbody tr td:last-child")!.getBoundingClientRect().right,
+    ).toBeLessThanOrEqual(report.getBoundingClientRect().right + 1);
+    expect(range.querySelector("tbody")?.textContent).toContain("Ana");
+    expect(range.querySelector("tfoot")?.textContent).toContain("€14.00");
+    expect(root.textContent).not.toContain("Cash and Card include this money");
+    expect(root.textContent).not.toContain("the day it is refunded");
+    await userEvent.click(page.elementLocator(range.querySelector(".columns-trigger")!));
+    await userEvent.click(
+      page.elementLocator(range.querySelector('[data-column-row="day"] .eye-toggle')!),
+    );
+    expect(localStorage.getItem("waitron.sales.overpaid:columns")).toContain("day");
+    expect(range.querySelector("tfoot")?.textContent).toContain("€14.00");
   });
 
   it("sorts Tender by raw amounts and keeps totals under the chosen columns", async () => {

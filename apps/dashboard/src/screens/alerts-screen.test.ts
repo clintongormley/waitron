@@ -1154,9 +1154,9 @@ describe("the alerts at phone width", () => {
           {
             ...ongoing,
             area: "bills",
-            code: "bill.refund_due_issued",
+            code: "bill.overpaid",
             since: "2026-10-22T09:00:00.000Z",
-            params: { table: "Table 7", amount: "5.00", billLabel: "numbered", billNumber: 1 },
+            params: { count: 2, allIssued: true },
           },
           "Advertencia · Cuentas · 22 oct 09:00",
         ],
