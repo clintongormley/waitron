@@ -447,7 +447,16 @@ describe("A1515 a bill left owing less than it was paid", () => {
       expect(balance.refundDestinations).toEqual({
         overpaid: [],
         keptTip: [
-          { method: "cash", maximum: "9.00", available: true, reason: null },
+          {
+            method: "cash",
+            maximum: "9.00",
+            available: true,
+            reason: null,
+            shares: [
+              { paymentId: paymentIds[0], amount: "8.00" },
+              { paymentId: paymentIds[1], amount: "1.00" },
+            ],
+          },
           destination(paymentIds[0]!, "card", "8.00"),
           destination(paymentIds[1]!, "card", "1.00"),
         ],
@@ -685,6 +694,30 @@ describe("A1515 a bill left owing less than it was paid", () => {
         });
     },
   );
+
+  it("returns all the offered cash across payments held at day close", async () => {
+    const { billId, paymentIds } = await overpaidBill("cash", false, ["8.00", "6.00", "5.00"]);
+    const { outcome, closedAt } = await closeBillOnNextDay(venue, billId);
+    expect(outcome.kind).toBe("issued");
+    const offer = (await balanceOf(billId)).refundDestinations!.overpaid[0]!;
+    expect(offer).toMatchObject({
+      method: "cash",
+      maximum: "9.00",
+      shares: [
+        { paymentId: paymentIds[0], amount: "8.00" },
+        { paymentId: paymentIds[1], amount: "1.00" },
+      ],
+    });
+    for (const { paymentId, amount } of offer.shares!) {
+      const answer = await giveBack(billId, paymentId, amount, randomUUID(), {
+        at: closedAt.toISOString(),
+        overpaid: true,
+        asManager: true,
+      });
+      expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    }
+    expect((await balanceOf(billId)).overpaid).toBe("0.00");
+  });
 
   it("keeps day-close money on a reopened bill without changing the meal tender", async () => {
     const { billId, paymentId } = await overpaidBill();
