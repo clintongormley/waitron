@@ -2133,11 +2133,13 @@ describe("setup-done-screen after a restore, when the box stops answering", () =
   /** A box that asks for its time and holds every confirm until the test answers it. */
   async function mountHoldingConfirms() {
     const clock = clockApi();
-    const confirms: (() => void)[] = [];
+    const confirms: ((failure?: Error) => void)[] = [];
     const restoreClock = vi.fn((route: string, body: Record<string, unknown>) =>
       route === "confirm"
-        ? new Promise((resolve) => {
-            confirms.push(() => resolve({ result: "confirmed" }));
+        ? new Promise((resolve, reject) => {
+            confirms.push((failure) =>
+              failure ? reject(failure) : resolve({ result: "confirmed" }),
+            );
           })
         : clock.restoreClock(route, body),
     );
@@ -2184,16 +2186,21 @@ describe("setup-done-screen after a restore, when the box stops answering", () =
     await vi.waitFor(() => expect(statusText(el)).toBe(CONFIRMED_EN));
   });
 
-  it("ignores an abandoned press's late reply while a newer press is pending", async () => {
+  it.each([
+    ["reply", undefined],
+    ["failure", new TypeError("Failed to fetch")],
+  ])("ignores an abandoned press's late %s while a newer press is pending", async (_, failure) => {
     const { el, confirms, button, pressConfirm, goSilentAndAskAgain, holdPolls } =
       await mountHoldingConfirms();
     await pressConfirm();
     await goSilentAndAskAgain();
     await pressConfirm();
     await holdPolls();
-    confirms[0]!();
+    confirms[0]!(failure);
     await afterATimerTurn(el);
     expect(statusText(el)).toBe(WAITING_EN);
+    expect(q(el, "[data-test=clock-note]")).toBeNull();
+    expect(q(el, "[data-test=clock-server]")?.textContent).toBe(SERVER_LABEL);
     expect(button().loading).toBe(true);
     confirms[1]!();
     await vi.waitFor(() => expect(statusText(el)).toBe(CONFIRMED_EN));

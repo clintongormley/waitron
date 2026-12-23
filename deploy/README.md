@@ -226,7 +226,7 @@ Below that address it prints the box's own addresses at the same path, one line 
 waitron.local reaches that box instead. Use this box's own address:". Use one when the name does not
 resolve, or when the venue already has a Waitron box. To join or recover, you do not need to install this box's certificate:
 open its `https://` address (the guide's **Continue to Waitron** link), accept the browser's warning
-once and choose **Join or recover**. When another box answers waitron.local, the guide leads with
+and choose **Join or recover**. When another box answers waitron.local, the guide leads with
 this box's own address. Otherwise, on a box not yet set up, it says in English and Spanish not to
 install this box's certificate if the venue already has a Waitron server, and to switch to the spare
 instead. The

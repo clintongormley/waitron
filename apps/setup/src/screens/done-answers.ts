@@ -41,7 +41,7 @@ export type ClockNote =
   | "done.clock.set_refused"
   | "done.clock.key_refused"
   | "done.clock.unanswered";
-/** No answer to show: the key was refused, the request failed, or the screen left the page. */
+/** No answer to show: the key was refused, the request failed, or the page dropped its clock work. */
 export type ClockMiss = "key_refused" | "failed" | "gone";
 
 /**
