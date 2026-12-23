@@ -4,6 +4,7 @@ import { LitElement, html } from "lit";
 import { applyTokens, LeaveController } from "@waitron/ui";
 import type { InitialSetupActions } from "@waitron/module/src/setup-contract.js";
 
+import { firstHourStrings } from "./first-hour.js";
 import { FISCAL_SETUP } from "@waitron/fiscal-verifactu/setup";
 const instant = Date.parse("2026-10-18T12:30:00Z");
 const clock = {
@@ -473,4 +474,38 @@ it("never displays a second venue review when the wizard callback is absent", as
   await hour.updateComplete;
   expect(hour.shadowRoot!.querySelector("input, [data-test=venue-review]")).toBeNull();
   expect(actionsOf(calls)).not.toContain("candidates");
+});
+
+it.each([
+  ["rangeBlocked", firstHourStrings.es.rangeBlocked],
+  ["releaseBlocked", firstHourStrings.es.blocked],
+] as const)("gives the wizard the reason for a blocked clock (%s)", async (flag, words) => {
+  const selectionFailed = vi.fn();
+  const { calls } = await mount({ decision: { ...clock, [flag]: true }, selectionFailed });
+  await vi.waitFor(() =>
+    expect(selectionFailed).toHaveBeenCalledWith(
+      { code: "sif.allocation_invalid" },
+      expect.any(Function),
+    ),
+  );
+  expect(selectionFailed.mock.calls[0]![1]("es-ES")).toBe(words);
+  expect(actionsOf(calls)).toEqual(["clock-challenge", "compare-clocks"]);
+});
+
+it("checks again after a correction and uses the new internet reading", async () => {
+  let decision = deviceOnly;
+  const { el, calls } = await mount({ decision: () => decision });
+  await pressClock(el, "no");
+  decision = clock;
+  await pressClock(el, "check-again");
+  await vi.waitFor(() => imported(el));
+  expect(calls).toContainEqual({ action: "candidates", value: { comparisonId: "comparison-3" } });
+});
+
+it("returns to the wizard when the operator closes the wait for a second clock", async () => {
+  const { el, api } = await mount({ decision: { ...boxOnly, secondClock: false } });
+  const cancel = vi.fn();
+  api.cancelSelection = cancel;
+  await pressClock(el, "close");
+  expect(cancel).toHaveBeenCalledOnce();
 });

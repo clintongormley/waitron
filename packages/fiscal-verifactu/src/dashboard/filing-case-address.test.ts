@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filingAlertCaseHref } from "./filing-case-address.js";
+import { filingAlertCaseHref, filingIncidentCaseHref } from "./filing-case-address.js";
 
 const singleCaseAlert = {
   code: "fiscal.filing_cases_open",
@@ -28,4 +28,18 @@ describe("filingAlertCaseHref", () => {
   ])("leaves an alert without an unambiguous filing case unlinked (%j)", (alert) => {
     expect(filingAlertCaseHref(alert)).toBeUndefined();
   });
+});
+
+it("links a fiscal event only while its own case is open", () => {
+  const event = {
+    kind: "event",
+    code: "fiscal.registro_rechazado",
+    params: { registroId: "record/1" },
+  } as const;
+  const open = new Set(["record/1"]);
+  expect(filingIncidentCaseHref(event, open)).toBe("/fiscal-filing/case/record%2F1");
+  expect(filingIncidentCaseHref(event, new Set(["record/2"]))).toBeUndefined();
+  expect(filingIncidentCaseHref({ ...event, kind: "ongoing" }, open)).toBeUndefined();
+  expect(filingIncidentCaseHref({ ...event, code: "backup.failed" }, open)).toBeUndefined();
+  expect(filingIncidentCaseHref({ ...event, params: {} }, open)).toBeUndefined();
 });

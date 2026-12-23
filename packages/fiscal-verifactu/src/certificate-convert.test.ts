@@ -1,4 +1,4 @@
-import { X509Certificate } from "node:crypto";
+import { createPrivateKey, X509Certificate } from "node:crypto";
 import forge from "node-forge";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -369,4 +369,19 @@ describe("the opener child's answer", () => {
     expect(answer).toMatchObject({ ok: true });
     expect(answer).not.toHaveProperty("rewritten");
   });
+});
+
+it("prepares the signed connection identity both during conversion and on reopening", async () => {
+  const { pfxBase64, passphrase } = RC2_SIGNED_CANDIDATE;
+  const prepare = async (pfx: string, rewriteOld: boolean) =>
+    JSON.parse(await answerOpener(JSON.stringify({ pfx, passphrase, rewriteOld, prepare: true })));
+  const converted = await prepare(pfxBase64, true);
+  expect(converted.ok).toBe(true);
+  const [leaf, issuer] = converted.identity.chain.map((pem: string) => new X509Certificate(pem));
+  expect(leaf.fingerprint256).toBe(OPENSSL_SIGNED_FINGERPRINT);
+  expect(leaf.checkPrivateKey(createPrivateKey(converted.identity.key))).toBe(true);
+  expect(issuer.fingerprint256).toBe(new X509Certificate(OPENSSL_AUTHORITY.caPem).fingerprint256);
+  const reopened = await prepare(converted.rewritten, false);
+  expect(reopened.identity).toEqual(converted.identity);
+  expect(reopened).not.toHaveProperty("rewritten");
 });
