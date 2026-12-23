@@ -1,19 +1,12 @@
 import { decimal } from "@waitron/shared";
 import { menuItems } from "@waitron/menu";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { publishWorkingMenu } from "./testing/publish-menu.js";
 import { randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
-import {
-  type Transaction,
-  menuPeriods,
-  collectionSchedule,
-  saveSettings,
-  withTransaction,
-  workingOrders,
-} from "@waitron/db";
+import { collectionSchedule, saveSettings, withTransaction, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { createMenu, setTakeawayVatRate, updateProduct } from "@waitron/menu";
+import { setTakeawayVatRate, updateProduct } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import {
   COLLECTION_SETTINGS,
@@ -21,14 +14,9 @@ import {
   replaceZoneClosedWeek,
   readBusinessDayScheduleRevision,
   readCollectionTimes,
-  replaceMenuWeek,
-  resolveZoneContext,
-  saveMenuPeriod,
   setRoutingCell,
 } from "@waitron/venue-service";
-import { provisionBillVenue } from "./testing/bill-venue.js";
-import { offerProducts } from "./testing/zone-offers.js";
-import { collectionPricing } from "./collection-pricing.js";
+import { collectionLunch } from "./testing/collection-lunch.js";
 import {
   checkCollectionAt,
   checkCollectionOrder,
@@ -41,42 +29,7 @@ import { priceStoredOrderForIssuance } from "./stored-order-lines.js";
 
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 
-async function lunch() {
-  const venue = await provisionBillVenue(suite.db);
-  return withTransaction(suite.db, async (tx) => {
-    const { zoneId, menuId } = await offerProducts(tx);
-    const { departmentId } = await resolveZoneContext(tx, zoneId);
-    const inPerson = await createMenu(tx, { name: "In person" });
-    const [always] = await tx
-      .select()
-      .from(menuPeriods)
-      .where(and(eq(menuPeriods.departmentId, departmentId), eq(menuPeriods.menuId, menuId)));
-    await updateMenuPeriod(tx, always!.id, { menuId: inPerson.id, staffMenuIds: [] });
-    const period = await saveMenuPeriod(tx, departmentId, {
-      name: "Lunch",
-      menuId: inPerson.id,
-      onlineMenu: { menuId },
-      staffMenuIds: [],
-      lastOrders: [{ kind: "no_preparation", minutes: -15 }],
-    });
-    const at = (time: string) => new Date(`2026-10-05T${time}:00+02:00`);
-    const wantedAt = at("14:55");
-    await replaceMenuWeek(
-      tx,
-      departmentId,
-      Array.from({ length: 7 }, (_, weekday) => ({
-        weekday,
-        slots: [{ periodId: period.id, startsAt: "12:00", endsAt: "15:00" }],
-      })),
-      wantedAt,
-      await readBusinessDayScheduleRevision(tx),
-    );
-    const read = (tx: Transaction, wanted: Date, current = at("08:00"), preparationMinutes = 11) =>
-      collectionPricing(tx, zoneId, { wantedAt: wanted, preparationMinutes, now: false }, current);
-    const guest = { name: "Sam", email: "sam@example.org", language: "en" };
-    return { venue, zoneId, menuId, period, read, at, wantedAt, guest };
-  });
-}
+const lunch = () => collectionLunch(suite.db);
 
 it("charges the online Lunch set price and takeaway rate when ordered before opening", async () => {
   const { venue, zoneId, menuId, read, wantedAt, guest } = await lunch();

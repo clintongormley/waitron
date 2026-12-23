@@ -34,12 +34,12 @@ async function collection() {
     nodeId,
     trustedOpenedAt: new Date(now).toISOString(),
   });
-  const at = new Date(wanted).toISOString();
+  const before = (minutes: number) => new Date(wanted - minutes * 60_000).toISOString();
   await suite.db.insert(collectionSchedule).values({
     orderId: id,
-    wantedAt: at,
-    countedAt: at,
-    prepareAt: at,
+    wantedAt: before(0),
+    countedAt: before(5),
+    prepareAt: before(20),
     name: "Guest",
     email: "guest@example.com",
     language: "en",

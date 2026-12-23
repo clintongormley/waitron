@@ -12,7 +12,7 @@ import type { ParkOrderRequest } from "./working-order-open.js";
 import { routingOnce } from "./working-order-kitchen-fire.js";
 import { priceOrderLines } from "./working-order-pricing.js";
 
-function only(row: Record<string, unknown>, fields: string[]) {
+export function only(row: Record<string, unknown>, fields: string[]) {
   for (const name of Object.keys(row)) if (!fields.includes(name)) invalid(name);
 }
 const pickFields = ["menuItemId", "variantId", "options", "extras"];
@@ -24,6 +24,12 @@ function pick(row: Record<string, unknown>) {
     extras: readExtraSelections(row.extras),
   };
 }
+
+/** Every guest order's repeat is looked up here; it names no real bill. */
+export const GUEST_ORDER_SCOPE = {
+  kind: "bill",
+  workingOrderId: "00000000-0000-8000-8000-000000000001",
+} as const;
 
 export function guestBasket(value: unknown) {
   const body = object(value, "basket");

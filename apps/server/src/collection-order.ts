@@ -3,9 +3,11 @@ import { collectionPricing, collectionRouting } from "./collection-pricing.js";
 import { guestBasket, quoteGuestBasket, refused } from "./guest-order.js";
 import { saveCollection, type CollectionGuest } from "@waitron/orders-sales/collection.js";
 import type { Transaction } from "@waitron/db";
+import { matchLanguage } from "@waitron/shared";
 import type { readCollectionTimes } from "@waitron/venue-service";
 import type { CollectionPricing } from "./collection-pricing.js";
 import type { TradingContext } from "./trading-context.js";
+import { readOfferedReceiptLanguages } from "./venue-locale.js";
 import { createOpenOrder, type ParkOrderRequest } from "./working-order-open.js";
 
 export async function createCollectionOrder(
@@ -17,13 +19,19 @@ export async function createCollectionOrder(
   pricing: CollectionPricing & { countedAt: string },
   collection: CollectionGuest,
 ) {
+  const receiptLocale = matchLanguage([collection.language], await readOfferedReceiptLanguages(tx));
   const { orderNumber, billNumber } = await createOpenOrder(
     tx,
     { ...cfg, origin: { source: "customer", deviceId: null } },
     orderId,
     lines,
     null,
-    { zoneId, keepDining: "takeaway", collection: pricing },
+    {
+      zoneId,
+      keepDining: "takeaway",
+      collection: pricing,
+      ...(receiptLocale && { receiptLocale }),
+    },
   );
   await saveCollection(tx, orderId, pricing, collection);
   return {
