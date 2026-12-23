@@ -700,7 +700,7 @@ export class InvoiceCustomerDialog extends LitElement {
           data-test="find"
           variant=${ready || this.searching ? "primary" : "secondary"}
           ?loading=${this.searching && !this.found}
-          ?disabled=${!ready || this.searching}
+          ?disabled=${!ready || (this.searching && this.found !== null)}
           @click=${() => void this.#find()}
           >${t("invoice_customer.find")}</wt-button
         >

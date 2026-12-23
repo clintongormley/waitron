@@ -624,6 +624,25 @@ describe.each([
     }
   });
 
+  it("keeps Find focusable while the first page loads", async () => {
+    const answer = pending<InvoiceCustomerSearchDto>();
+    const { el } = await mount(() => answer.promise);
+    await type(el, "12345678Z");
+    const find = findButton(el);
+    find.shadowRoot!.querySelector("button")!.focus();
+    expect(el.shadowRoot!.activeElement).toBe(find);
+    await press(el);
+    await find.updateComplete;
+    await new Promise(requestAnimationFrame);
+    expect(find.loading).toBe(true);
+    taxField(el).focus();
+    expect(el.shadowRoot!.activeElement).toBe(taxField(el));
+    find.shadowRoot!.querySelector("button")!.focus();
+    expect(el.shadowRoot!.activeElement).toBe(find);
+    answer.resolve(THREE);
+    await expect.poll(async () => (await rows(el)).length).toBe(3);
+  });
+
   it("keeps Find's refusal in the bottom message until Find is pressed again", async () => {
     const second = pending<InvoiceCustomerSearchDto>();
     let calls = 0;
