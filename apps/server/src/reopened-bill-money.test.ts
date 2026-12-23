@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   billAdvances,
   billPayments,
+  incidents,
   invoiceCorrections,
   invoiceCorrectionRefunds,
   refunds,
@@ -65,7 +66,7 @@ useVenueDb({
 const venue = () => advanceVenue.venue;
 const { pay, refund, settledCardBill, reopenedWithDiscount, discountDish } =
   settledBillSteps(venue);
-const { seated, advance, giveBack, restId, tenderOf } = advanceBills(() => advanceVenue);
+const { seated, advance, giveBack, restId, tenderOf, sweep } = advanceBills(() => advanceVenue);
 
 const ok = (answer: Answer) => expect(answer.status, JSON.stringify(answer.json)).toBe(200);
 
@@ -419,6 +420,17 @@ describe("the money on a reopened bill", () => {
       tenderRefundId: back!.id,
       requestId: randomUUID(),
     });
+    const filed = fiscalRecordCount(venue());
+    await sweep();
+    expect.soft(fiscalRecordCount(venue())).toBe(filed);
+    expect
+      .soft(
+        await db
+          .select({ code: incidents.code })
+          .from(incidents)
+          .where(eq(incidents.saleId, saleId)),
+      )
+      .not.toContainEqual({ code: "invoice_correction.filing_refused" });
     expect.soft(await balanceOf(billId)).toMatchObject({ overpaid: "5.00" });
     expect(
       await refundAsManager({ ...venue(), cookie: venue().cookie2 }, billId, cashId, "9.00", {

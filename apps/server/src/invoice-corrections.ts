@@ -782,13 +782,18 @@ async function issueAdvanceBill(
   saleId: string,
   operatorId: string,
 ): Promise<void> {
+  const advance = await billOfAdvance(tx, saleId);
+  if (advance === undefined) return;
+  await issueHeldBill(tx, deps, cfg, advance.workingOrderId, operatorId);
+}
+
+export async function billOfAdvance(tx: Transaction, saleId: string) {
   const [advance] = await tx
     .select({ workingOrderId: billPayments.workingOrderId })
     .from(billAdvances)
     .innerJoin(billPayments, eq(billPayments.id, billAdvances.billPaymentId))
     .where(eq(billAdvances.advanceSaleId, saleId));
-  if (advance === undefined) return;
-  await issueHeldBill(tx, deps, cfg, advance.workingOrderId, operatorId);
+  return advance;
 }
 
 /** The money `correction`'s refunds have given back, and its completed refunds in order; refused

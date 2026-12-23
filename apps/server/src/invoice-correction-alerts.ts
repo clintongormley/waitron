@@ -24,7 +24,8 @@ import {
   readCorrectionRow,
 } from "./invoice-correction-legs.js";
 import { correctionFilingHeld } from "./correction-filing-hold.js";
-import { fileCorrectionIn, previewOrRefusal } from "./invoice-corrections.js";
+import { isReopenedIn } from "./reopened-party-guard.js";
+import { billOfAdvance, fileCorrectionIn, previewOrRefusal } from "./invoice-corrections.js";
 import { storedDeviceOrigin } from "./request-config.js";
 import type { TenderRefundDeps } from "./tender-refunds.js";
 import { requireEconomicWrite } from "./trading-admission.js";
@@ -178,6 +179,9 @@ export async function fileCorrectionAutomatically(
   const row = await readCorrectionRow(deps.db, correctionId);
   const { completed, pendingRefundId } = await readCorrectionMoney(deps.db, correctionId);
   if (row.state !== "open" || pendingRefundId !== null || completed !== row.gross) return false;
+  // Only the reopened bill's close may file its advance and bill corrections together.
+  const advance = await billOfAdvance(deps.db, row.originalSaleId);
+  if (advance && (await isReopenedIn(deps.db, null, advance.workingOrderId))) return false;
   const cfg = { ...deps.cfg, origin: storedDeviceOrigin(row) };
   let refusal: AppError | null;
   let filed = false;
