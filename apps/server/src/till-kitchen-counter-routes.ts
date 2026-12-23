@@ -160,11 +160,13 @@ export function mountTillKitchenCounterRoutes(app: Hono, deps: TillApiDeps, log:
     run(c, log, async () => {
       const session = await requireSession(deps, c, { action: "take-orders" });
       const id = requireUuidId(c.req.param("id"), "working_order.not_found");
-      await withTransaction(deps.db, async (tx) => {
+      const missed = await withTransaction(deps.db, async (tx) => {
         const current = await recheckFireSession(tx, session);
         await checkKitchenOrderZone(tx, current, id);
-        await releaseCollection(tx, requestCfg(deps.cfg, current), id, new Date(), "manual", log);
+        return releaseCollection(tx, requestCfg(deps.cfg, current), id, new Date(), "manual", log);
       });
+      // Commit the tickets that did reach a station before reporting the others.
+      if (missed?.refusal) throw missed.refusal;
       return c.body(null, 200);
     }),
   );

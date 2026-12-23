@@ -1062,7 +1062,11 @@ it("offers Start now until the kitchen has received every scheduled dish", async
   };
   const later = { ...paid, collection, canHandOver: false, movableDishes: [] };
   const server = waitingServer([later]);
-  const startCollectionNow = vi.fn().mockResolvedValue(undefined);
+  const pending = held<void>();
+  const startCollectionNow = vi
+    .fn()
+    .mockRejectedValueOnce({ code: "station.no_default", dishes: "Soup" })
+    .mockReturnValue(pending.promise);
   const el = await signedIn({ ...server, startCollectionNow });
   const root = counter(el).shadowRoot!;
   expect(root.querySelector("[data-draft-pane] wt-menu-row")).toMatchObject({
@@ -1071,7 +1075,12 @@ it("offers Start now until the kitchen has received every scheduled dish", async
     value: "€18.00",
     action: false,
   });
+  const right = (node: Element) => node.getBoundingClientRect().right;
+  expect
+    .soft(right(root.querySelector(".collection-summary")!.shadowRoot!.querySelector(".trailing")!))
+    .toBeCloseTo(right(root.querySelector(".row-price")!), 0);
   const start = () => root.querySelector<HTMLButtonElement>('[data-action="start-now"]');
+  expect.soft(start()?.querySelector('wt-icon[name="menu-fire"]')).toBeTruthy();
   expect(start()?.querySelector("wt-menu-row")?.label).toBe("Start now");
   expect(root.querySelector("[data-waiting-hand-over]")).toBeNull();
   await userEvent.click(root.querySelector("wt-row-actions")!.shadowRoot!.querySelector("button")!);
@@ -1079,10 +1088,21 @@ it("offers Start now until the kitchen has received every scheduled dish", async
   await flush(el);
   expect(startCollectionNow).toHaveBeenCalledWith(paid.id, { signal: expect.any(AbortSignal) });
 
+  expect.soft(alert(el)?.textContent).toContain("No prep station can make Soup.");
   const released = { ...paid, collection: { ...collection, releasedAt: collection.prepareAt } };
   listNow(el, [{ ...released, canHandOver: false, unsentLineIds: ["line-1"] }]);
   await flush(el);
   expect(start()).not.toBeNull();
+  start()!.click();
+  await flush(el);
+  expect.soft(start()?.disabled).toBe(true);
+  start()!.click();
+  expect.soft(startCollectionNow).toHaveBeenCalledTimes(2);
+  server.waiting = [released];
+  pending.answer();
+  await flush(el);
+  expect.soft(root.querySelector("till-counter-floor")).toBeTruthy();
+  emit(counter(el), "open-paid-order", { id: paid.id });
   listNow(el, [released]);
   await flush(el);
   expect(start()).toBeNull();
@@ -1115,7 +1135,10 @@ it("asks about only the dishes that missed the kitchen before handing over a col
   expect(handOver()).not.toBeNull();
   await userEvent.click(handOver()!);
   await flush(el);
-  const dialog = root.querySelector("wt-dialog[data-unsent]")!;
+  const dialog = root.querySelector<HTMLElementTagNameMap["wt-dialog"]>("wt-dialog[data-unsent]")!;
+  expect.soft(getComputedStyle(dialog.querySelector("ul")!).paddingInlineStart).toBe("0px");
+  expect.soft(dialog.heading).toBe("Hand over Ana’s order");
+  expect.soft(dialog.textContent).toContain("This dish did not reach the kitchen. Is it ready?");
   expect(dialog.textContent).toContain("Soup");
   expect(dialog.textContent).not.toContain("Fish");
   expect(markCollected).not.toHaveBeenCalled();

@@ -25,6 +25,7 @@ import type { TillCounterScreen } from "./till-counter-screen.js";
 
 export class CounterPaidOrder {
   order: CounterWaitingOrder | undefined;
+  #starting = false;
   #confirming: string[] | undefined;
   #saleId: string | undefined;
   #tab: TabLines | undefined;
@@ -119,6 +120,7 @@ export class CounterPaidOrder {
     this.#read?.abort();
     this.#read = undefined;
     this.order = undefined;
+    this.#starting = false;
     this.#confirming = undefined;
     this.#tab = undefined;
     this.#saleId = undefined;
@@ -143,14 +145,33 @@ export class CounterPaidOrder {
     const saleId = this.#saleId;
     const send = (type: string) =>
       host.dispatchEvent(new CustomEvent(type, { bubbles: true, composed: true, detail: { id } }));
+    const start = () => {
+      if (this.#starting) return;
+      this.#starting = true;
+      host.requestUpdate();
+      const visit = this.#read;
+      const done = (ok: boolean) => {
+        if (visit !== this.#read) return;
+        this.#starting = false;
+        if (ok) this.back();
+        else host.requestUpdate();
+      };
+      host.dispatchEvent(
+        new CustomEvent("start-collection-now", {
+          bubbles: true,
+          composed: true,
+          detail: { id, done },
+        }),
+      );
+    };
     const items = [
       host.canEditKitchenNote &&
       order.collection &&
       (order.collection.releasedAt === null || order.unsentLineIds?.length)
-        ? billActionRow("counter.start_now", () => send("start-collection-now"), {
+        ? billActionRow("counter.start_now", start, {
             action: "start-now",
             direct: true,
-            disabled: host.ordersUnreachable,
+            disabled: this.#starting || host.ordersUnreachable,
           })
         : nothing,
       saleId
@@ -249,10 +270,10 @@ export class CounterPaidOrder {
             ${trackDialog()}
             data-unsent
             .open=${true}
-            .heading=${waitingScope(order)}
+            .heading=${fill(t(order.label ? "waiting.hand_over_named" : "waiting.hand_over_title"), { order: order.label || orderLabelFor(order.orderNumber) })}
             @wt-close=${() => confirm()}
           >
-            <p>${t("counter.unsent_ready")}</p>
+            <p>${t(unsent.length === 1 ? "counter.unsent_ready_one" : "counter.unsent_ready")}</p>
             <div class="order-preview">${orderPreview(unsent)}</div>
             <wt-form-actions slot="footer">
               <wt-button slot="cancel" variant="secondary" @click=${() => confirm()}

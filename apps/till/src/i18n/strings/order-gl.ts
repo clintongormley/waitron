@@ -50,6 +50,7 @@ export const galicianOrderEntry = {
   "counter.floor_preparing": "En preparación",
   "counter.floor_later": "Máis tarde",
   "counter.online": "En liña",
+  "counter.unsent_ready_one": "Este prato non chegou á cociña. Está listo?",
   "counter.unsent_ready": "Estes pratos non chegaron á cociña. Están listos?",
   "counter.start_now": "Comezar agora",
   "custom_item.approval_at_pay":

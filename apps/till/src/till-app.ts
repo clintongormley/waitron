@@ -6163,7 +6163,7 @@ export class TillApp extends TillStartup {
         @place-order=${() => (this.#store.unplaced ? this.renderRoot.querySelector("till-order-destination")?.open() : void this.#counterPlacement.place())}
         @collect-order=${(event: Event) => void this.#counterTender.onCollectOrder(event)}
         @paid-order-receipt=${(event: CustomEvent<Parameters<FoundBillOpening["openPaidReceipt"]>[0]>) => void this.#opening.openPaidReceipt(event.detail)}
-        @start-collection-now=${({ detail }: CustomEvent<{ id: string }>) => void this.#handOver.startNow(detail.id)}
+        @start-collection-now=${({ detail }: CustomEvent<{ id: string; done?: (ok: boolean) => void }>) => void this.#handOver.startNow(detail.id).then(detail.done)}
         @hand-over-order=${({ detail }: CustomEvent<{ id: string; confirmedUnsent?: readonly string[] }>) => void this.#handOver.order(detail.id, false, detail.confirmedUnsent)}
         @edit-waiting-kitchen-note=${(event: CustomEvent<{ id: string }>) => void this.#waitingKitchenNote.openWaitingKitchenNote(event)}
         @pay-waiting-order=${(event: CustomEvent<PayWaitingOrderDetail>) => {

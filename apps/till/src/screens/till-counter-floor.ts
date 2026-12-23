@@ -54,9 +54,15 @@ class TillCounterSections extends LitElement {
       }
       @media ${unsafeCSS(POS_WIDE)} {
         :host {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          grid-template-rows: auto 1fr;
           grid-auto-flow: column;
           grid-auto-columns: minmax(0, 1fr);
           align-content: stretch;
+        }
+        section[aria-labelledby="ready"],
+        section[aria-labelledby="parked"] {
+          grid-row: span 2;
         }
         section + section {
           border-inline-start: var(--wt-field-line-width) solid var(--wt-color-border);

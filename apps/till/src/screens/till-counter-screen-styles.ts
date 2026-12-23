@@ -42,6 +42,12 @@ export const counterScreenStyles = [
     ":host([wide]) .sale-grid",
   ),
   css`
+    [data-unsent] .order-preview > ul {
+      padding-inline-start: 0;
+    }
+    .collection-summary {
+      --wt-menu-row-padding-end: var(--wt-space-2);
+    }
     .collection-summary::part(label) {
       font-weight: var(--wt-font-weight-bold);
     }

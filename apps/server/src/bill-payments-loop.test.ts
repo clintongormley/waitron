@@ -1598,7 +1598,7 @@ it.each([-172_800_000, 600_000])(
       inTx(venue, (tx) =>
         releaseCollection(tx, { ...venue.cfg, clockUnconfirmed: () => waiting }, id, now, "manual"),
       );
-    await start(true);
+    await expect(start(true)).rejects.toMatchObject({ code: "clock.unconfirmed" });
     expect(tickets()).toEqual([]);
     await start(false);
     expect(tickets()).toEqual([{ queued_at: now.toISOString() }]);
@@ -1610,7 +1610,13 @@ it("starts a paid collection early once across a till retry and the due job", as
   const { id, tickets } = await scheduledPayment(due);
   expect(await settle()).toMatchObject({ received: 1, errors: [] });
   expect(tickets()).toEqual([]);
-  const start = () => send(venue.app, venue.cookie, "POST", `/api/orders/${id}/start-now`, {});
+  const start = (app = venue.app) =>
+    send(app, venue.cookie, "POST", `/api/orders/${id}/start-now`, {});
+  expect(await start(venue.appWith({ clockUnconfirmed: () => true }))).toMatchObject({
+    status: 409,
+    json: { code: "clock.unconfirmed" },
+  });
+  expect(tickets()).toEqual([]);
   expect(await start()).toMatchObject({ status: 200 });
   expect(tickets()).toHaveLength(1);
   expect(await start()).toMatchObject({ status: 200 });
@@ -1639,6 +1645,7 @@ it("ignores a late Start now retry after staff handed over an unsent dish", asyn
       confirmedUnsent,
     });
   const refused = { status: 409, json: { code: "ticket.not_fired" } };
+  expect(await confirm([])).toMatchObject(refused);
   expect(await confirm([lineId])).toMatchObject(refused);
   venue.db.run(
     sql`update collection_schedule set released_at=${due.toISOString()} where order_id=${id}`,
@@ -1684,6 +1691,13 @@ it("alerts staff once when a paid collection has no kitchen station at release",
       const pass = () => job.pass({ now, signal: new AbortController().signal });
       await pass();
       await pass();
+      const retry = () => send(venue.app, venue.cookie, "POST", `/api/orders/${id}/start-now`, {});
+      const missed = {
+        status: 409,
+        json: { code: "station.no_default", params: { dishes: "Steak" } },
+      };
+      expect(await retry()).toMatchObject(missed);
+      expect(await retry()).toMatchObject(missed);
       expect(tickets()).toEqual([]);
       expect(
         venue.db.all(sql`select json_extract(params,'$.dishes') as dishes from incidents
@@ -1735,6 +1749,8 @@ it.each(["unpaid", "cancelled", "clock", "retry"])(
       venue.db.run(
         sql`update collection_schedule set cancelled_at=${new Date().toISOString()} where order_id=${id}`,
       );
+    if (reason === "cancelled")
+      expect((await listCounterWaiting({ db: venue.db })).some((row) => row.id === id)).toBe(false);
     const release = (at: Date, waiting = false) =>
       inTx(venue, (tx) =>
         releaseCollection(tx, { ...venue.cfg, clockUnconfirmed: () => waiting }, id, at),

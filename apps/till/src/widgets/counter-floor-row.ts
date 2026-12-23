@@ -3,7 +3,7 @@ import { formatDayLength, formatMoney } from "@waitron/shared";
 import { counterPreparationAlert } from "../state/counter-ready.js";
 import { latenessJob } from "../state/floor-look.js";
 import type { CounterPreparationTiming, CounterWaitingOrder } from "../api/orders-api.js";
-import { clockTime, currentLocale, t } from "../i18n/t.js";
+import { clockDateTime, clockTime, currentLocale, t } from "../i18n/t.js";
 import type { OrderPreviewItem } from "../api/orders-api.js";
 import { dishQuantityText } from "./dish-format.js";
 import { orderNumber } from "./order-number.js";
@@ -20,6 +20,7 @@ interface CounterFloorRowOptions {
   label: string | null;
   open: () => void;
   amount?: string;
+  ready?: boolean;
   collection?: CounterWaitingOrder["collection"];
   outstanding?: string;
   action?: TemplateResult;
@@ -54,30 +55,35 @@ export function counterDishSummary(order: RowOrder) {
 export function counterFloorRow(order: RowOrder, now: number, options: CounterFloorRowOptions) {
   const { label, open, amount, outstanding, action, preview, minutesSince, unpaid } = options;
   const { collection } = options;
-  const lateStart =
+  const due =
     collection &&
-    (collection.releasedAt ? Date.parse(collection.releasedAt) : now) -
-      Math.max(
-        Date.parse(collection.prepareAt),
-        order.settledAt ? Date.parse(order.settledAt) : 0,
-      ) >=
-      60_000;
+    Math.max(Date.parse(collection.prepareAt), order.settledAt ? Date.parse(order.settledAt) : 0);
+  const lateStart =
+    !options.ready &&
+    due !== undefined &&
+    (collection?.releasedAt ? Date.parse(collection.releasedAt) : now) - due >= 60_000;
   const online = collection ? html`<span>${t("counter.online")}${SEPARATOR}</span>` : nothing;
-  const flags =
-    lateStart || collection?.soldOut
-      ? html`<span class="collection-flags" data-preparation-alert="overdue">
-          ${lateStart ? html`<span class="lateness">${t("signal.wait_overdue")}</span>` : nothing}${lateStart && collection?.soldOut ? SEPARATOR : nothing}${collection?.soldOut ? html`<span class="lateness">${t("menu.sold_out")}${SEPARATOR}${collection.soldOut.join(", ")}</span>` : nothing}
-        </span>`
-      : nothing;
+  const flags = collection?.soldOut
+    ? html`<span class="collection-flags" data-preparation-alert="overdue"
+        ><span class="lateness">${t("menu.sold_out")}: ${collection.soldOut.join(", ")}</span></span
+      >`
+    : nothing;
   const dishes = options.detail || preview?.expanded ? null : counterDishLabels(order);
+  const since = minutesSince == null ? undefined : Date.parse(minutesSince);
+  const elapsed = lateStart ? due : since;
   const minutes =
-    minutesSince == null
+    elapsed === undefined
       ? null
-      : formatDayLength(Math.max(0, Math.floor((now - Date.parse(minutesSince)) / 60_000)));
+      : formatDayLength(Math.max(0, Math.floor((now - elapsed) / 60_000)));
   const alert =
-    minutes === null ? undefined : counterPreparationAlert(options.preparationTiming, now);
+    (since === undefined ? undefined : counterPreparationAlert(options.preparationTiming, now)) ??
+    (lateStart ? "overdue" : undefined);
   const lateness =
-    alert === undefined ? undefined : latenessJob(alert, Date.parse(minutesSince!), now);
+    alert === undefined || elapsed === undefined
+      ? undefined
+      : lateStart && new Date(elapsed).toDateString() !== new Date(now).toDateString()
+        ? { text: t("signal.wait_overdue"), time: clockDateTime(elapsed) }
+        : latenessJob(alert, elapsed, now);
   const unpaidText = unpaid ? t("counter.floor_not_paid") : null;
   const notSent = !!options.unsent;
   const hasMeta = unpaidText !== null || notSent || minutes !== null;
@@ -129,7 +135,7 @@ export function counterFloorRow(order: RowOrder, now: number, options: CounterFl
       (amount === undefined
         ? nothing
         : html`<span class="meta" id=${`amount-${order.id}`}>
-            ${collection ? clockTime(Date.parse(collection.wantedAt)) : formatMoney(amount, currentLocale())}${
+            ${collection ? html`<strong>${clockTime(Date.parse(collection.wantedAt))}</strong>` : formatMoney(amount, currentLocale())}${
               outstanding === undefined
                 ? nothing
                 : html`<span class="amount-due"> ${counterBalance(outstanding)} </span>`

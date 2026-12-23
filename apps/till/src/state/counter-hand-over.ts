@@ -1,4 +1,4 @@
-import { HAND_OVER_REFUSALS } from "./refusal-errors.js";
+import { counterError, HAND_OVER_REFUSALS } from "./refusal-errors.js";
 import type { TillApi } from "../api/client.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { CounterError } from "./counter-error.js";
@@ -66,21 +66,21 @@ export class CounterHandOver {
     }
   }
 
-  async startNow(id: string): Promise<void> {
+  async startNow(id: string): Promise<boolean> {
     const session = this.actions.session();
     this.actions.setError(undefined);
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
     try {
       await this.actions.api().startCollectionNow(id, { signal: limit.signal });
     } catch (error) {
-      if (session !== this.actions.session()) return;
-      this.actions.setError({
-        code: (error as { code?: string } | undefined)?.code ?? "server.internal",
-      });
+      if (session === this.actions.session())
+        this.actions.setError(counterError(error, "sale.error"));
+      return false;
     } finally {
       limit.done();
+      if (session === this.actions.session()) await this.actions.refresh("refresh.waiting");
     }
-    if (session === this.actions.session()) await this.actions.refresh("refresh.waiting");
+    return session === this.actions.session();
   }
 
   async order(

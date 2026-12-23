@@ -12,6 +12,7 @@ import {
   type Transaction,
 } from "@waitron/db";
 import {
+  AppError,
   beforeCurrentBusinessDay,
   decimal,
   divideDecimal,
@@ -23,7 +24,12 @@ import { eq } from "drizzle-orm";
 import { raiseDishesNotSent } from "./dish-not-sent-alert.js";
 import type { Logger } from "./logger.js";
 import type { TradingContext } from "./trading-context.js";
-import { fireLines, routingOnce, unsentDishLines } from "./working-order-kitchen-fire.js";
+import {
+  fireLines,
+  noDefaultStation,
+  routingOnce,
+  unsentDishLines,
+} from "./working-order-kitchen-fire.js";
 
 export async function releaseCollection(
   tx: Transaction,
@@ -58,10 +64,13 @@ export async function releaseCollection(
     schedule.collectedAt !== null ||
     (!("customerPayment" in cfg) && schedule.status !== "settled") ||
     (schedule.releasedAt !== null && mode !== "manual") ||
-    schedule.cancelledAt !== null ||
-    cfg.clockUnconfirmed?.()
+    schedule.cancelledAt !== null
   )
     return null;
+  if (cfg.clockUnconfirmed?.()) {
+    if (mode === "manual") throw new AppError("clock.unconfirmed", {});
+    return null;
+  }
   const { prepareAt, wantedAt } = schedule;
   const releasedAt = now.toISOString();
   if (
@@ -78,7 +87,13 @@ export async function releaseCollection(
       lastOrdersAt: new Date(prepareAt),
     }),
   });
-  if (schedule.releasedAt !== null) return null;
+  const missed = unrouted.length
+    ? {
+        productIds: unrouted.map((line) => line.productId!),
+        refusal: mode === "manual" ? await noDefaultStation(tx, unrouted) : undefined,
+      }
+    : null;
+  if (schedule.releasedAt !== null) return missed;
   await tx
     .update(collectionSchedule)
     .set({ releasedAt })
@@ -139,8 +154,7 @@ export async function releaseCollection(
       ),
     });
   }
-  if (!unrouted.length) return null;
-  const missed = { productIds: unrouted.map((line) => line.productId!) };
+  if (!missed) return null;
   if ("customerPayment" in cfg) return missed;
   await raiseDishesNotSent(
     tx,
@@ -151,5 +165,5 @@ export async function releaseCollection(
     now,
     log,
   );
-  return null;
+  return mode === "manual" ? missed : null;
 }
