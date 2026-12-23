@@ -628,7 +628,9 @@ everything appears and goes at once.
   mistake. On the Dashboard and in setup, a line that only describes a page, a choice or a button
   goes, and one that says what will happen, or what is needed first, stays.
   - **Which lines go and which stay:** `~/waitron-campaign-p/receipts/a2317/grey-sentences.md`, line
-    by line for the till and by kind for the Dashboard and setup. A2317 removes them.
+    by line for the till and by kind for the Dashboard and setup. A2317 removes the till's, A2319
+    the Dashboard's, and lane C those still in setup (the finish, Cloud restore, backup location and
+    Join or recover pages).
   - **Owner decisions, 23 Dec 2026:** Sales & takings, 11:40, "Delete the sentences like 'Cash from
     the drawer used to refund....because of it' and 'Cash and Card include...it is refunded'", then
     "Delete all, land it (Recommended)" (#6898); Finish table, 14:03, "Remove all of the grey reason
@@ -1222,7 +1224,7 @@ file alone is in `docs/superpowers/specs/`.
   open, the page's panel moves into the window, under its title and above the warnings, and
   Publish week stays disabled until both reads load. The open-slots menu and the slot picker show
   no panel of their own (the watcher, 18 Dec 2026, 01:10; built in #6415; not an owner decision).
-  Fiscal filing shows its panel under the introduction, 12 px above Refresh and Export, both when
+  Fiscal filing shows its panel under the page heading, 12 px above Refresh and Export, both when
   the first read fails and when a refresh fails; after a failed refresh the last report, its Last
   read time and Export stay at full strength. Venue settings › Business shows one "Can't reach the box." panel under the tabs when the business details, the AEAT certificate or both cannot reach the box, and its Try again reads again only those that could not. A section the panel speaks for is not drawn: the Business card, or the AEAT certificate card including its heading. A section that loaded stays drawn under the panel, and an install or check window already open stays open. When the box refuses the certificate's read for another reason, the AEAT certificate card shows its own panel under its heading in place of its details, and hides the details, Replace certificate or Install certificate, and Diagnose connection until a read succeeds (the card's own panel, the watcher, 18 Dec 2026, 02:46 and 03:09, #6425; the one panel and the undrawn card, A2149, #6571; not an owner decision).
 - **On the till:** the panel is in place, never floating, in these places: on the sign-in screen under Choose your name, above the names, or above the PIN keys, which do not move; at the top of Pass and Stations, under the header; below a merged board's station choices; in the order's foot, above Pay and Send; and in the foot of Paid and Split, above their button. In Give back and the bill refund it sits under the Reason field; in Finish table it takes the Reason row's place until the reasons load (built in #6771, lane H's A2240, and moved in #6856; not an owner decision); when only its amounts cannot be read, the panel sits above its button, and when the reasons fail too, the reasons' panel speaks for both and its Try again repeats both; the amounts' panel is hidden while Finish table is being sent or its answer is not known (#6969; not an owner decision). In the Clock out sheet it sits under the heading, with Clock out and Stay clocked in always usable (the watcher, 22 Dec 2026 03:27, #6760; not an owner decision). On Check your times the panel has no Try again while Answer later is running (lane P's reading, #6760; not an owner decision). The content kept beside it stays ungreyed and usable. When the till's setup and the staff list both fail for their own reasons, one panel shows both sentences and one Try again. When no box answers on the sign-in screen, one "Can't reach the box." panel floats over the names' loading shapes, as on the floor. On the guest bill the panel and Try again are in the guest's language, Skip and the language choice stay, and the total is hidden until the lines load. Pass, Stations and their destinations name what could not load ("The Pass could not be loaded."), and Try again is never paired with "Trying again…".
@@ -3247,6 +3249,10 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   and rows (Refusal line, "Which look") win over `2-review-refused-*`. A reply that cannot be read is
   shown in `wt-text-preview` above the red line, under the muted label "AEAT's reply" («Respuesta de
   la AEAT»), and scrolls inside its own rounded box when long. First setup shows no invoice series.
+  Nothing describes the page or a group: the lines that the frames draw under those headings are left
+  out, and the facts start right under each group's heading (Don't, small grey sentences; owner, 23
+  Dec 2026, 14:39, "Yes, keep the accountant's (Recommended)"; that the rule wins over these four
+  lines, the watcher, 23 Dec 2026 19:16, not an owner decision; A2325, #6988).
 - **First setup's recovery pack (live box):** `5-done-pack-*` in the same folder. Approved 20 Dec
   2026; built in #6708. The line above the key shows the key's own name, not the venue and date
   drawn. Continue appears after Download, Print or Copy. Continue and the Setup complete page after
