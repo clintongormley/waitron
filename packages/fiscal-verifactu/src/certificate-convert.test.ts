@@ -383,6 +383,7 @@ it("prepares the signed connection identity both during conversion and on reopen
   expect(leaf.checkPrivateKey(createPrivateKey(converted.identity.key))).toBe(true);
   expect(issuer.fingerprint256).toBe(new X509Certificate(OPENSSL_AUTHORITY.caPem).fingerprint256);
   const reopened = await prepare(converted.rewritten, false);
+  expect(reopened.details).toEqual(converted.details);
   expect(reopened.identity).toEqual(converted.identity);
   expect(reopened).not.toHaveProperty("rewritten");
 });

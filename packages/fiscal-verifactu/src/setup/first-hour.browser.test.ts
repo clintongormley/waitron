@@ -496,7 +496,7 @@ it("asks again without confirming a rejected time while still offline", async ()
   const { el, calls } = await mount({ decision: deviceOnly });
   await pressClock(el, "no");
   await pressClock(el, "check-again");
-  await vi.waitFor(() => expect(clockButton(el, "yes")).toBeDefined());
+  await vi.waitFor(() => expect(clockButton(el, "yes")?.disabled).toBe(false));
   expect(actionsOf(calls)).not.toContain("candidates");
 });
 
