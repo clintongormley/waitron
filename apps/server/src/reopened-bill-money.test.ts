@@ -1,3 +1,5 @@
+import { testTradingAdmission } from "./testing/trading-admission.js";
+import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import { OVERPAID_REFUND_REASON } from "./i18n/bill-refund.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
@@ -67,7 +69,7 @@ useVenueDb({
 const venue = () => advanceVenue.venue;
 const { pay, refund, settledCardBill, reopenedWithDiscount, discountDish } =
   settledBillSteps(venue);
-const { seated, advance, giveBack, restId, sweep, correctionsOf } = advanceBills(
+const { seated, cardDeposit, advance, giveBack, restId, sweep, correctionsOf } = advanceBills(
   () => advanceVenue,
 );
 
@@ -425,6 +427,59 @@ describe("the money on a reopened bill", () => {
       json: { code: "bill.overpaid_changed", params: { overpaid: "5.00" } },
     });
   });
+
+  it.each(["completed", "failed"] as const)(
+    "settles once after a late card outcome of %s",
+    async (made) => {
+      const billId = await seated("Salad", "Small plate", "Soup bowl");
+      const saleId = await cardDeposit(billId, "20.00", "reader");
+      const cashId = await pay(billId, "cash", "5.00");
+      ok(await reopenInPlace(venue(), billId));
+      ok(await discountDish(billId, "Salad", "9.00"));
+      ok(await refund(billId, cashId, "5.00", { overpaid: true }));
+      const paymentId = (await balanceOf(billId)).payments.find((p) => p.saleId === saleId)!.id;
+      const filed = fiscalRecordCount(venue());
+      const { card, db, backend, clock, cfg, pool, app, cookie, adminId } = venue();
+      card.scriptNextRefund({ made, answer: { kind: "uncertain", reason: "timeout" } });
+      const asked = await refund(billId, paymentId, "4.00", { overpaid: true });
+      expect(asked.json).toMatchObject({ refund: { state: "pending" } });
+      await sweep();
+      expect(fiscalRecordCount(venue())).toBe(filed);
+      await recoverTenderRefunds({
+        admission: testTradingAdmission(),
+        db,
+        backend,
+        clock,
+        cfg,
+        refundProviderFor: (name) => pool.get(name),
+      });
+      if (made === "failed") {
+        expect(await correctionsOf(saleId)).toMatchObject([{ state: "discarded" }]);
+        expect(await balanceOf(billId)).toMatchObject({ overpaid: "4.00" });
+        ok(
+          await send(
+            app,
+            cookie,
+            "POST",
+            `/api/working-orders/${billId}/payments/${paymentId}/refunds`,
+            {
+              submissionId: randomUUID(),
+              appliedAmount: "4.00",
+              tipAmount: "0.00",
+              reason: "Extra",
+              overpaid: true,
+              cashInstead: true,
+              override: { personId: adminId, pin: "1234" },
+            },
+          ),
+        );
+      }
+      expect(await statusOf(venue(), billId)).toBe("settled");
+      await sweep();
+      expect(fiscalRecordCount(venue())).toBe(filed + 2);
+      expect((await correctionsOf(saleId)).filter((c) => c.state === "filed")).toHaveLength(1);
+    },
+  );
 
   it("retries both corrections after the second is refused without paying twice", async () => {
     const billId = await seated("Salad", "Small plate", "Soup bowl");
