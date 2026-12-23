@@ -445,7 +445,10 @@ export async function closedOrderMenus(
   tx: Transaction,
   zoneId: string,
   at: Date,
-  previous?: Map<string, { day: string; run: { periodId: string; occurrenceKey: string } | null }>,
+  previous?: Map<
+    string,
+    { day: string; checkedAt: number; run: { periodId: string; occurrenceKey: string } | null }
+  >,
 ) {
   const { departmentId } = await resolveZoneContext(tx, zoneId);
   const clock = await readVenueClock(tx);
@@ -460,7 +463,9 @@ export async function closedOrderMenus(
 
   // Keep only the previous service identity so menu edits remain visible on each poll.
   const cached = previous?.get(departmentId);
-  let run = cached?.day === moment.businessDay ? cached.run : undefined;
+  const elapsed = at.getTime() - (cached?.checkedAt ?? 0);
+  let run =
+    cached?.day === moment.businessDay && elapsed >= 0 && elapsed < 60_000 ? cached.run : undefined;
   if (run === undefined) {
     run = null;
     for (const [offset, count] of [
@@ -486,7 +491,7 @@ export async function closedOrderMenus(
       }
       if (run) break;
     }
-    previous?.set(departmentId, { day: moment.businessDay, run });
+    previous?.set(departmentId, { day: moment.businessDay, checkedAt: at.getTime(), run });
   }
   const period = day.periods.find((p) => p.id === run?.periodId);
   if (period && run)

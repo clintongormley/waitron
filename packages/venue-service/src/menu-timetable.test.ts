@@ -1020,7 +1020,28 @@ describe("the menu a zone starts on", () => {
     expect((await at("20:00"))?.menuIds).toEqual([v.menus.Dinner]);
   });
 
-  it("looks back once per closed day across the department's tills, including a week without service", async () => {
+  it("refreshes the last service a minute after a day-off poll", async () => {
+    const v = await timed();
+    const previous = new Map();
+    const read = (time: string) =>
+      scoped((tx) => VENUE_SERVICE.closedOrderMenus(tx, v.bar, madrid(MONDAY, time), previous));
+    const change = (start: string) =>
+      scoped((tx) =>
+        replaceMenuWeek(
+          tx,
+          v.restaurant,
+          weekOf((day) => (day === 0 ? [slot(v.periods.noon, start, "17:00")] : [])),
+          AT,
+          1,
+        ),
+      );
+    await change("13:00");
+    expect((await read("10:00"))?.occurrenceKey).toContain('"13:00"');
+    await change("13:30");
+    expect((await read("10:01"))?.occurrenceKey).toContain('"13:30"');
+  });
+
+  it("shares a day-off lookup across the department's tills, including a week without service", async () => {
     const v = await timed();
     await scoped((tx) =>
       replaceMenuWeek(
