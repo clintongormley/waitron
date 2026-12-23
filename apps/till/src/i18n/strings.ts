@@ -1,3 +1,4 @@
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { basqueSignInAndShell } from "./strings/sign-in-eu.js";
 import { basqueFloor } from "./strings/floor-eu.js";
 import { DASHBOARD_NAMES, dietName, NEW_TAB_LINK_LABELS } from "@waitron/shared";
@@ -6423,6 +6424,7 @@ export const catalogues: Record<string, Partial<Record<StringKey, string>>> = {
   "eu-ES": {
     ...basqueSignInAndShell,
     ...basqueFloor,
+    "server.none_answering": readStateCopy("eu-ES").unreachable,
     ...basqueTableAllergies,
     "bill_pay.late_received": "Txartelarekin egindako aurreko ordainketa ({amount}) ondo egin da.",
     "bill_pay.late_not_charged":

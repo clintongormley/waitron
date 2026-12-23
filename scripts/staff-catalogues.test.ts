@@ -333,6 +333,7 @@ function tillRecovery(strings: Partial<Record<string, string>> = {}): Strings {
 }
 
 const tillSharedTableKeys = new Set([
+  "server.none_answering",
   "action.back_to_floor",
   "action.pay",
   "counter.floor_ready",
