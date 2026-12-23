@@ -206,7 +206,7 @@ it("reports the same collection differences on preview and send, saving only a c
       now: false,
       basket: { menuVersionId, dishes: [steak], expectedTotal: "25.00" },
     };
-    const send = { orderId: randomUUID(), guest };
+    const send = { orderId: randomUUID(), guest, countedAt: wantedAt.toISOString() };
     const check = (input: typeof request, place?: typeof send) =>
       checkCollectionOrder(tx, venue.cfg, input, at("08:00"), place);
     const changed = {
