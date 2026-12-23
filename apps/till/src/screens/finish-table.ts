@@ -1,3 +1,4 @@
+import { menuPricing, finishWaitsOn } from "./finish-table-pricing.js";
 import { finishRightLacking } from "./finish-right-lacking.js";
 import { failedTillRead } from "../state/first-read.js";
 import { paidTableFoot } from "./table-order-foot-options.js";
@@ -29,7 +30,6 @@ import {
   owing,
   overpaidOf,
   shownBills,
-  stillToPay,
 } from "../state/bill-state.js";
 import { isPaymentsReceived, isTakePaymentRefusal } from "../state/bill-payment.js";
 import type {
@@ -114,16 +114,6 @@ interface OverpaidFinish {
   refunding: boolean;
   error: string;
   retry: boolean;
-}
-
-/** {@link stillToPay}, or a closed bill a refund left owing: Finish table refuses over either. */
-function finishWaitsOn(bill: PartyBill): boolean {
-  return (
-    stillToPay(bill) ||
-    (bill.status === "settled" &&
-      !bill.leftUnpaid &&
-      compareDecimal(decimal(bill.outstanding), decimal("0")) > 0)
-  );
 }
 
 export class FinishTable {
@@ -427,6 +417,7 @@ export class FinishTable {
     const asked = opening.composition;
     const current = () => this.#finishOpening === opening && this.host.finishCurrent(asked);
     const refunds: Record<string, string> = {};
+    const menuBills = new Set<string>();
     const budgets = new Map<string, ReturnType<typeof decimal>>();
     let refundAtTill = false;
     const consents = new Map<string, CancellationRead>();
@@ -447,10 +438,12 @@ export class FinishTable {
           !sameFinishContext(consent.context, dish.context)
         )
           throw { code: "tab.cancel_context_changed" };
+        const menu = this.host.partyBills.find((b) => b.workingOrderId === dish.billId)?.setMenus
+          ?.dishes.length;
         if (
           consent.alreadyRefunded !== undefined ||
           consent.saleId === undefined ||
-          consent.refundValue === undefined ||
+          (!menu && consent.refundValue === undefined) ||
           this.host.tenderRefundSession === undefined
         )
           continue;
@@ -471,7 +464,14 @@ export class FinishTable {
             sumDecimals(eligible.map((row) => decimal(row.appliedRemaining))),
           );
         }
-        const value = consent.refundValue;
+        if (menu) {
+          if (compareDecimal(budgets.get(consent.saleId)!, decimal("0")) > 0) {
+            menuBills.add(dish.billId);
+            refunds[dish.lineId] = "0.00";
+          }
+          continue;
+        }
+        const value = consent.refundValue!;
         if (compareDecimal(decimal(value.quantity), decimal("0")) <= 0) continue;
         valued.push({ dish, consent, saleId: consent.saleId });
       }
@@ -508,6 +508,7 @@ export class FinishTable {
           alreadyRefunded: consents.get(dish.lineId)?.alreadyRefunded,
         })),
         refunds,
+        menuBills: [...menuBills],
         freeItems: finishFreeItems(observation.dishes, consents),
         refundAtTill,
         reasons: null,
@@ -597,7 +598,7 @@ export class FinishTable {
       return;
     const command = open.command ?? {
       submissionId: crypto.randomUUID(),
-      cancellations: structuredClone(event.detail.cancellations),
+      ...structuredClone(event.detail),
     };
     if (open.unconfirmed && open.retryApproverId !== undefined) {
       this.host.finishingTable = { ...open, command, busy: true, refusal: "" };
@@ -917,6 +918,8 @@ export class FinishTable {
             .table=${this.host.tableTitle()}
             .dishes=${open.dishes}
             .refunds=${open.refunds}
+            .menuBills=${open.menuBills}
+            .preview=${menuPricing(open)}
             .freeItems=${open.freeItems}
             .allowKeepCharge=${open.allowKeepCharge === true}
             .bills=${this.host.partyBills}

@@ -31,6 +31,11 @@ Keep `cancel-sheet.ts` for signed amounts, `packages/shared/src/money-format.ts`
 
 ## Part 1 · Quote what Finish gives back (watcher clearance, 23 December 12:16)
 
+Owner, 23 December 14:03, `desk/done/20261223-1339-h-a2294-drawing.md`:
+“Remove all of the grey reason sentences; then: Yes, build it (Recommended)”.
+Keep the preparation line under each dish and show only the name and amount in each choice.
+The separate Cancel sheet still uses the shared explanations.
+
 1. **Real routes.** First reproduce the failures with `dailyBill` and `specTillApp` in
    `finish-party-discounts.test.ts`. Compare removal before payment, preview, receipt correction
    and refund balance. Expect Hake €8. On the €21 bill expect Soup €0, Sirloin €13, both €19,

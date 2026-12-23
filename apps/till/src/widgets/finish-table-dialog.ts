@@ -1,3 +1,4 @@
+import type { menuPricing } from "../screens/finish-table-pricing.js";
 import type { FinishingTable } from "../state/bill-windows.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
@@ -45,6 +46,7 @@ type Choice = { lineId: string; preparationStarted: boolean | null; refund: bool
 type Draft = { choices: Choice[]; reasonId: string; note: string };
 export interface FinishTableChoice {
   cancellations: FinishCancellation[];
+  expectedRefunds?: { billId: string; overpaid: string }[];
 }
 
 @customElement("till-finish-table-dialog")
@@ -179,6 +181,11 @@ export class TillFinishTableDialog extends LitElement {
   @state() private active = true;
   @state() private sending = false;
   @state() private sentCollect = false;
+  @property({ attribute: false }) menuBills?: string[];
+  @property({ attribute: false }) preview?: ReturnType<typeof menuPricing>;
+  @state() private quote?: Awaited<ReturnType<NonNullable<typeof this.preview>>>;
+  @state() private priceFailed = false;
+  #order: string[] = [];
   #key?: string;
   #baseline?: Draft;
   #scope?: DraftScope<Draft>;
@@ -205,10 +212,11 @@ export class TillFinishTableDialog extends LitElement {
     return this.#busy() && (this.sending ? this.sentCollect : this.collectPending);
   }
   #currentKey(): string {
-    return JSON.stringify([this.dishes, this.refunds, this.freeItems]);
+    return JSON.stringify([this.dishes, this.refunds, this.freeItems, this.menuBills]);
   }
   /** A paid dish whose own refund is €0.00 can still bring back a free item that gives money back. */
   #canRefund(dish: UnservedDish): boolean {
+    if (this.#priced(dish)) return !this.#isFree(dish.lineId);
     const above = (lineId: string) =>
       compareDecimal(decimal(this.refunds[lineId] ?? "0"), decimal("0")) > 0;
     if (this.#isFree(dish.lineId)) return false;
@@ -218,6 +226,35 @@ export class TillFinishTableDialog extends LitElement {
         Object.entries(this.freeItems).some(
           ([free, paid]) => paid.includes(dish.lineId) && above(free),
         ))
+    );
+  }
+  #priced(dish: UnservedDish) {
+    return this.menuBills?.includes(dish.billId) && this.refunds[dish.lineId] !== undefined;
+  }
+  #reprice(reset = false) {
+    if (!this.preview) {
+      this.#order = [];
+      this.quote = undefined;
+      this.priceFailed = false;
+      return;
+    }
+    const ids = this.draft.choices
+      .filter((choice, i) => this.#priced(this.dishes[i]!) && this.#refunding(choice))
+      .map((c) => c.lineId);
+    const order = reset ? [] : this.#order.filter((id) => ids.includes(id));
+    order.push(...ids.filter((id) => !order.includes(id)));
+    if (!reset && !this.priceFailed && JSON.stringify(order) === JSON.stringify(this.#order))
+      return;
+    this.#order = order;
+    this.quote = undefined;
+    this.priceFailed = false;
+    void this.preview(order).then(
+      (quote) => {
+        if (this.#order === order) this.quote = quote;
+      },
+      () => {
+        if (this.#order === order) this.priceFailed = true;
+      },
     );
   }
   #isFree(lineId: string): boolean {
@@ -246,6 +283,7 @@ export class TillFinishTableDialog extends LitElement {
   #valid(): boolean {
     return (
       this.dishes.length > 0 &&
+      (!this.preview || !!this.quote || (this.priceFailed && !this.#order.length)) &&
       this.draft.choices.every((choice) => choice.preparationStarted !== null) &&
       this.#reason() !== undefined &&
       !this.#noteInvalid()
@@ -281,6 +319,7 @@ export class TillFinishTableDialog extends LitElement {
           : "",
         note: "",
       };
+      this.#reprice(true);
       this.#baseline = structuredClone(this.draft);
       this.attempted = false;
       this.sending = false;
@@ -344,6 +383,7 @@ export class TillFinishTableDialog extends LitElement {
     )
       this.refusalCleared = true;
     this.draft = { ...this.draft, ...change };
+    if (change.choices) this.#reprice();
     this.#scope?.changed();
   }
   #dish(dish: FinishingTable["dishes"][number], choice: Choice) {
@@ -351,21 +391,16 @@ export class TillFinishTableDialog extends LitElement {
     const started = dish.context.stage === "started";
     const fired = dish.context.components.find((row) => row.firedAt !== null)?.firedAt;
     const canRefund = this.#canRefund(dish);
-    const amount = decimal(this.refunds[dish.lineId] ?? "0");
-    const tile = (
-      key: string,
-      preparationStarted: boolean,
-      refund: boolean,
-      detail?: string | null,
-      hint = "",
-    ) =>
+    const price = this.#priced(dish) ? this.quote?.prices[dish.lineId] : this.refunds[dish.lineId];
+    const amount = price == null ? undefined : decimal(price);
+    const tile = (key: string, preparationStarted: boolean, refund: boolean, hint = "") =>
       html`<wt-choice-tile
         size="row"
         round-check
         data-answer=${key}
         .label=${t(key as StringKey)}
         .hint=${hint}
-        .disabled=${this.#busy() || this.confirmationLocked}
+        .disabled=${this.#busy() || this.confirmationLocked || (refund && (price === null || (this.#priced(dish) && this.priceFailed)))}
         .selected=${choice.preparationStarted === preparationStarted && choice.refund === refund}
         @click=${() =>
           this.#set({
@@ -373,9 +408,11 @@ export class TillFinishTableDialog extends LitElement {
               row === choice ? { ...row, preparationStarted, refund } : row,
             ),
           })}
-        >${detail ? html`<span slot="detail">${t(detail as StringKey)}</span>` : nothing}</wt-choice-tile
-      >`;
-    const plain = canRefund && !asks && !started && !this.allowKeepCharge;
+      ></wt-choice-tile>`;
+    const keep =
+      this.allowKeepCharge ||
+      (this.#priced(dish) && (this.priceFailed || price === null || !choice.refund));
+    const plain = canRefund && !asks && !started && !keep;
     return html`<section class="dish" data-dish=${dish.lineId} aria-label=${dish.name}>
       <p class="name">${dishQuantityText(dish.name, dish.quantity, dish.unitName)}</p>
       ${
@@ -389,15 +426,15 @@ export class TillFinishTableDialog extends LitElement {
               ${
                 canRefund
                   ? html`<div role="group" aria-label=${asks ? t("table.change_ask") : dish.name}>
-                      ${dishAnswers(asks, started, false, amount).map((answer) => tile(answer.words, answer.preparationStarted!, answer.outcome === "remove_charge", answer.does, answerAmount(answer.amount, answer.outcome)))}
-                      ${this.allowKeepCharge && !started ? tile("cancel.paid_still_charge", false, false, asks ? "table.sent_not_started" : null) : nothing}
+                      ${dishAnswers(asks, started, false, amount).map((answer) => tile(answer.words, answer.preparationStarted!, answer.outcome === "remove_charge", answerAmount(answer.amount, answer.outcome)))}
+                      ${keep && !started && (!asks || this.allowKeepCharge) ? tile("cancel.paid_still_charge", false, false, answerAmount(decimal("0.00"), "keep_charge")) : nothing}
                     </div>`
                   : html`
                       ${asks ? sentChangeQuestion(null, t("table.change_ask"), html`${tile("table.sent_not_started", false, false)}${tile("table.sent_started", true, false)}`, true) : nothing}
                       ${
                         this.#isFree(dish.lineId)
                           ? html`<p>
-                              ${this.#refunding(choice) && compareDecimal(amount, decimal("0")) > 0 ? html`<span class="amount">${answerAmount(amount, "remove_charge")}</span>` : nothing}
+                              ${this.#refunding(choice) && amount && compareDecimal(amount, decimal("0")) > 0 ? html`<span class="amount">${answerAmount(amount, "remove_charge")}</span>` : nothing}
                               <span data-free
                                 >${t(this.#refunding(choice) ? "finish_table.free_refunded" : "finish_table.free_kept")}</span
                               >
@@ -417,7 +454,10 @@ export class TillFinishTableDialog extends LitElement {
     return this.draft.choices.reduce(
       (total, choice) =>
         this.#refunding(choice)
-          ? addDecimal(total, decimal(this.refunds[choice.lineId] ?? "0"))
+          ? addDecimal(
+              total,
+              decimal(this.quote?.prices[choice.lineId] ?? this.refunds[choice.lineId] ?? "0"),
+            )
           : total,
       decimal("0"),
     );
@@ -440,6 +480,9 @@ export class TillFinishTableDialog extends LitElement {
     this.dispatchEvent(
       new CustomEvent<FinishTableChoice>("finish-table-choice", {
         detail: {
+          ...(this.quote?.expectedRefunds.length
+            ? { expectedRefunds: this.quote.expectedRefunds }
+            : {}),
           cancellations: this.dishes.map((dish, index) => {
             const choice = this.draft.choices[index]!;
             return {
@@ -530,7 +573,8 @@ export class TillFinishTableDialog extends LitElement {
       ? fill(t("table.finish_title"), { table: this.table })
       : t("table.finish");
     const action =
-      this.draft.choices.some((choice) => choice.preparationStarted === null) &&
+      ((this.preview && !this.quote && (!this.priceFailed || this.#order.length > 0)) ||
+        this.draft.choices.some((choice) => choice.preparationStarted === null)) &&
       this.dishes.some((dish) => this.#canRefund(dish))
         ? fill(t("cancel_item.refund"), { amount: "" }).trim()
         : compareDecimal(decimal(total), decimal("0")) > 0
@@ -623,7 +667,7 @@ export class TillFinishTableDialog extends LitElement {
       </div>
       <div slot="footer" class="finish-footer" ${ignoreEarlyPress()}>
         <wt-foot-button-bar>
-          ${footLine(message)}
+          ${this.priceFailed && !this.busy ? footLine(t("bill_pay.balance_unavailable"), html`<wt-button slot="secondary" data-price-retry @click=${() => this.#reprice()}>${t("bill_pay.retry")}</wt-button>`) : footLine(message)}
           <wt-button
             data-confirm
             variant=${disabled && !cancelling ? "secondary" : "danger"}

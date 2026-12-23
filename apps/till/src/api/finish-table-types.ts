@@ -24,6 +24,7 @@ export type FinishCancellation = Pick<
 export interface FinishTableResolution {
   submissionId: string;
   cancellations: FinishCancellation[];
+  expectedRefunds?: FinishTableAnswer["refunds"];
   approver?: CancelItemRequest["approver"];
 }
 
