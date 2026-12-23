@@ -4468,11 +4468,12 @@ const decisionCases = [
   "lost",
   "no permission",
   "partial",
+  "no cash",
 ];
 it.each(decisionCases)(
   "decides a day-closed overpayment separately from an ordinary tip: %s",
   async (label) => {
-    const partial = label === "partial";
+    const partial = label === "partial" || label === "no cash";
     let gone = false;
     let kept = false;
     let answer!: (response: Response) => void;
@@ -4575,7 +4576,7 @@ it.each(decisionCases)(
       }),
     );
     el.permissions = label === "no permission" ? [] : ["payment.take"];
-    el.capabilities = ["take-cash", "integrated-card-payment"];
+    el.capabilities = label === "no cash" ? [] : ["take-cash", "integrated-card-payment"];
     await ready(el);
     const item = row(el, "overpaid:order");
     expect(words(item.querySelector("[data-way]"))).toContain(
@@ -4588,6 +4589,7 @@ it.each(decisionCases)(
     const totals = words(sheet()!.querySelector("dl"));
     expect(totals).toContain("Tip €1.00");
     if (partial) {
+      if (label === "no cash") expect(words(sheet())).toContain("This device cannot refund cash.");
       expect(totals).toContain("Paid €14.00");
       const returned = [...sheet()!.querySelectorAll("wt-menu-row")].at(-1)!;
       expect(returned.label).toBe("Refunded to the card");

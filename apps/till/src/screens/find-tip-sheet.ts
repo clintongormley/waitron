@@ -441,8 +441,9 @@ export function tipSheet(
     waiting ||
     refund?.ending?.mark ||
     refund?.ending?.title === "give_back.result_waiting";
+  const destinations = balance?.refundDestinations?.[undecided ? "overpaid" : "keptTip"];
   const offers =
-    balance?.refundDestinations?.[undecided ? "overpaid" : "keptTip"].filter((o) =>
+    destinations?.filter((o) =>
       refundMethodAllowed(
         {
           method: o.method,
@@ -489,6 +490,13 @@ export function tipSheet(
       >${refund.approvalView()}`;
   }
   const first = offers.find((o) => o.available);
+  const noCash =
+    !blocked &&
+    !step &&
+    !first &&
+    destinations?.length === 1 &&
+    destinations[0]!.method === "cash" &&
+    !capabilities.includes("take-cash");
   const action =
     !refund || blocked || !first
       ? nothing
@@ -548,7 +556,7 @@ export function tipSheet(
               }
             </div>`
       }
-      ${formMessage(refusal ?? "")}
+      ${formMessage(refusal ?? (noCash ? t("give_back.uw_no_cash") : ""))}
       <wt-form-actions
         slot="footer"
         .error=${step?.footer.error ?? ""}

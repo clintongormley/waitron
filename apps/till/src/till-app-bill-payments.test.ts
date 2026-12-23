@@ -9763,25 +9763,31 @@ describe("till-app: giving back a bill payment", () => {
     );
   });
 
-  it.each(["success", "second refused", "card only"])(
+  const earlierCard = {
+    ...readerCard,
+    id: "reader",
+    applied: "12.00",
+    receivedAt: "2026-09-30T20:01:00.000Z",
+  };
+  const laterCash = {
+    ...cashPaid,
+    id: "later",
+    applied: "3.00",
+    tendered: "3.00",
+    receivedAt: "2026-09-30T20:06:00.000Z",
+  };
+  it.each(["success", "second refused", "card only", "switch", "lost"])(
     "splits one Cash refund with one PIN or selects the card (%s)",
     async (outcome) => {
+      let offline = outcome === "lost";
+      const switched = outcome === "switch";
       const takesCash = outcome !== "card only";
-      const card = {
-        ...readerCard,
-        id: "reader",
-        applied: "1.00",
-        held: "7.00",
-        receivedAt: "2026-09-30T20:01:00.000Z",
-      };
+      const card = { ...earlierCard, applied: "1.00", held: "7.00" };
       const cash = {
-        ...cashPaid,
-        id: "later",
+        ...laterCash,
         refundNeeds: { inCash: "payment.take" as const },
         applied: "0.00",
         held: "3.00",
-        tendered: "3.00",
-        receivedAt: "2026-09-30T20:06:00.000Z",
       };
       const paid = refundOf({ paymentId: cash.id, appliedAmount: "3.00" });
       const balance = (partial: boolean) =>
@@ -9844,11 +9850,17 @@ describe("till-app: giving back a bill payment", () => {
             return { refund: paid, balance: balance(true) };
           })
           .mockImplementation(async () => {
+            if (offline) throw new TypeError("Failed to fetch");
             if (outcome !== "success" && refunds().length === 2)
               throw { code: "drawer.no_printer", status: 409 };
             return givenBack(
               card,
-              refundOf({ id: "r-2", paymentId: card.id, appliedAmount: "2.00", method: "cash" }),
+              refundOf({
+                id: "r-2",
+                paymentId: card.id,
+                appliedAmount: "2.00",
+                method: switched ? "card" : "cash",
+              }),
             );
           }),
       });
@@ -9881,13 +9893,15 @@ describe("till-app: giving back a bill payment", () => {
       expect(refunds()).toEqual([]);
       await pinPad(el, "1234");
       const override = { personId: "m-1", pin: "1234" };
-      await expect.poll(refunds).toMatchObject([
-        { paymentId: cash.id, request: { appliedAmount: "3.00", overpaid: true, override } },
-        {
-          paymentId: card.id,
-          request: { appliedAmount: "2.00", cashInstead: true, overpaid: true, override },
-        },
-      ]);
+      await expect
+        .poll(() => (offline ? refunds().slice(0, 2) : refunds()))
+        .toMatchObject([
+          { paymentId: cash.id, request: { appliedAmount: "3.00", overpaid: true, override } },
+          {
+            paymentId: card.id,
+            request: { appliedAmount: "2.00", cashInstead: true, overpaid: true, override },
+          },
+        ]);
       expect(refunds()[0]!.request).not.toHaveProperty("cashInstead");
       if (outcome === "success") {
         await expect.poll(() => order.refundOutcome).toBe("Refunded: €5.00. Hand it over in cash.");
@@ -9896,36 +9910,30 @@ describe("till-app: giving back a bill payment", () => {
       await expect
         .poll(() => text(inRefund(el, "[data-pay-refunded]")))
         .toBe("Refunded: €3.00. Hand it over in cash.");
+      offline = false;
+      if (switched) inRefund(el, '[data-way="reader"]')!.click();
       await expect.poll(() => text(submit())).toBe("Refund €2.00");
       submit().click();
       await expect.poll(() => approval(el)).not.toBeNull();
       await pinPad(el, "1234");
-      await expect
-        .poll(() => refunds()[2])
-        .toMatchObject({
-          paymentId: card.id,
-          request: { appliedAmount: "2.00", cashInstead: true, override },
-        });
+      if (switched) {
+        await expect.poll(() => order.refundOutcome).toBe("Refunded: €2.00 to the card.");
+        expect(refunds().at(-1)!.request).not.toHaveProperty("cashInstead");
+        return;
+      }
       await expect.poll(() => order.refundOutcome).toBe("Refunded: €5.00. Hand it over in cash.");
-      expect(refunds()[2]!.request.submissionId).toBe(refunds()[1]!.request.submissionId);
+      expect(refunds().at(-1)).toMatchObject({
+        paymentId: card.id,
+        request: { appliedAmount: "2.00", cashInstead: true, override },
+      });
+      expect(refunds().at(-1)!.request.submissionId).toBe(refunds()[1]!.request.submissionId);
       expect(refunds()[1]!.request.submissionId).not.toBe(refunds()[0]!.request.submissionId);
     },
   );
 
   it("refunds the box's single €5 share in cash from the card despite €3 later cash", async () => {
-    const card = {
-      ...readerCard,
-      id: "reader",
-      applied: "12.00",
-      receivedAt: "2026-09-30T20:01:00.000Z",
-    };
-    const cash = {
-      ...cashPaid,
-      id: "later",
-      applied: "3.00",
-      tendered: "3.00",
-      receivedAt: "2026-09-30T20:06:00.000Z",
-    };
+    const card = earlierCard;
+    const cash = laterCash;
     const due = { total: "10.00", outstanding: "-5.00", overpaid: "5.00" };
     const { el } = await mountApp({
       listApprovers: vi.fn().mockResolvedValue(manager),
