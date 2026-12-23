@@ -366,7 +366,8 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 - **A1523. Terrace prices (owner, 2026-12-22).** Let each zone choose a main menu for each
   period. The box now prices a new staff-menu dish from the period’s main menu when it lists
   the same dish or size. When you choose a table after taking an order, the till and box use
-  the destination’s main menu for matching dishes. Show that full price in every till menu.
+  the destination’s main menu for matching dishes. The till shows the main price on staff
+  menu tiles. Cross-menu search still shows each menu’s own price.
   Keep prices already ordered when guests move. The counter and bulk price drawings await
   the owner’s review.
   [Zone menu plan](superpowers/plans/2026-12-22-g-a1523-zone-menu.md)

@@ -45,3 +45,41 @@ export function indexMenu(
     (id) => copies.some(({ copy }) => copy.menuId === id),
   );
 }
+
+export function pricedTiles(
+  index: MenuIndex,
+  menu: TillZoneMenu,
+  browser: {
+    menus: readonly TillZoneMenu[];
+    servedProducts: TillProduct[];
+    unfilteredServedProducts?: TillProduct[];
+  },
+): MenuIndex {
+  const main = browser.menus.find(
+    (row) => row.orderable && row.isDefault && row.audience === "customer",
+  );
+  if (!main || menu.id === main.id || menu.endedPeriodName !== null) return index;
+  const products = new Map(index.products);
+  const visible = new Map(
+    browser.servedProducts.filter((row) => row.menuId === main.id).map((row) => [row.id, row]),
+  );
+  for (const offer of browser.unfilteredServedProducts ?? browser.servedProducts) {
+    if (offer.menuId !== main.id) continue;
+    const tile = products.get(offer.id);
+    if (!tile) continue;
+    const match = visible.get(offer.id);
+    if (!tile.variants?.length && !offer.variants?.length) {
+      if (match) products.set(offer.id, match);
+      else products.delete(offer.id);
+    } else if (tile.variants?.length && offer.variants?.length) {
+      const variants = tile.variants.flatMap((size) => {
+        if (!offer.variants!.some((row) => row.id === size.id)) return [size];
+        const sold = match?.variants?.find((row) => row.id === size.id);
+        return sold ? [{ ...sold, mainOffer: match }] : [];
+      });
+      if (variants.length) products.set(offer.id, { ...tile, variants });
+      else products.delete(offer.id);
+    }
+  }
+  return { ...index, products };
+}

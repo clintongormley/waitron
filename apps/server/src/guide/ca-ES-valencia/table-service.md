@@ -1089,6 +1089,10 @@ Escriu el nom d’un plat en **Busca en la carta** per a trobar-lo en la carta d
 altres cartes actives ara. Si cap producte coincidix, canvia la busca o esborra-la per a tornar on
 estaves.
 
+Quan òbrigues una carta del personal, fixa’t en el preu del plat. Si la carta principal de la
+teua taula o del taulell oferix el mateix plat o mida, voràs el preu de la carta principal.
+Una mida que només ix en la carta del personal conserva el seu preu.
+
 Obri una secció per a vore tots els seus plats en una pàgina. Toca un nom davall de la ruta per a
 anar a eixa subsecció. Llisca els noms cap als costats per a vore’n més. Toca la casa de la ruta per
 a tornar al principi de la carta, o el nom d’una secció per a tornar a eixa secció.

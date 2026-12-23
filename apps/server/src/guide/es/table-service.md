@@ -1094,6 +1094,10 @@ Escribe el nombre de un plato en **Buscar en la carta** para encontrarlo en la c
 en las demás cartas disponibles ahora. Si ningún producto coincide, cambia la búsqueda o bórrala
 para volver a donde estabas.
 
+Cuando abras una carta de personal, fíjate en el precio del plato. Si la carta principal
+de tu mesa o mostrador ofrece el mismo plato o tamaño, verás el precio de la carta principal.
+Un tamaño que solo aparece en la carta de personal conserva su precio.
+
 Abre una sección para ver todos sus platos en una página. Toca un nombre bajo la ruta
 para ir a esa subsección. Desliza los nombres hacia los lados para ver más. Toca la casa
 en la ruta para volver al principio de la carta o el nombre de una sección para volver a ella.

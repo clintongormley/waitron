@@ -90,6 +90,7 @@ import { countedNameStyles } from "./counted-name.js";
 import { leavingSheet } from "./leaving-sheet.js";
 import {
   indexMenu,
+  pricedTiles,
   listsSetMenu,
   type MenuIndex,
   type SearchResult,
@@ -859,7 +860,8 @@ export class TillMenuBrowser extends LitElement {
     let path: TemplateResult | typeof nothing = nothing;
     if (this.setMenuFolder !== undefined) view = this.#setMenuView(folder);
     else if (menu !== undefined) {
-      const index = this.#index(menu);
+      const own = this.#index(menu);
+      const index = this.query.trim() ? own : pricedTiles(own, menu, this);
       const trail = this.#trailShown;
       if (this.query.trim() !== "") view = this.#results(menu, index);
       else if (trail.length > 0) {
