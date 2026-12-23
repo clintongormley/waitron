@@ -336,16 +336,16 @@ function listedReads(invoiceType?: "R4") {
     actions: { retryOriginal: null, print: null, receiptInstead: null, email },
     history: [current],
   });
-  const getReceiptEmailDeliveries = answers(status(attempt, { designation: "original" }));
+  const reads = answers(status(attempt, { designation: "original" }));
   return {
     getFiledTicket: answers({ ...invoiceOf("120.00"), invoiceType }),
     getReceiptPrintStatus: answers({ status: "done" }),
-    getReceiptEmailDeliveries,
-    getInvoiceDeliveries: getReceiptEmailDeliveries,
+    getReceiptEmailDeliveries: reads,
+    getInvoiceDeliveries: reads,
     requestEmailDelivery: vi.fn(async () => {
       const queued = { ...attempt, id: "d-2", medium: "email", status: "queued" };
-      getReceiptEmailDeliveries.mockResolvedValue(status({ ...queued, status: "sent" }, null));
-      getReceiptEmailDeliveries.mockResolvedValueOnce(status(queued, null));
+      reads.mockResolvedValue(status({ ...queued, status: "sent" }, null));
+      reads.mockRejectedValueOnce(new TypeError()).mockResolvedValueOnce(status(queued, null));
       return queued;
     }),
   };
@@ -380,6 +380,7 @@ it.each([
     await expect.poll(() => inWindow(el, "wt-invoice-email-dialog")).not.toBeNull();
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     emit(documentWindow(el)!, "invoice-email-send", { recipient: ana });
+    await vi.waitFor(() => inWindow(el, "[data-first-read-retry]")!.click());
     const emailed = () => text(inWindow(el, "[data-emailed-to]"));
     await expect.poll(emailed).toBe(`Sending the ${invoiceType ? "invoice" : "receipt"}.`);
     await vi.advanceTimersByTimeAsync(5_000);
@@ -395,8 +396,8 @@ it.each([
 );
 
 const unread = { getInvoiceDeliveryOptions: vi.fn().mockRejectedValue(new TypeError("offline")) };
-const barred = { "Email chosen, Print barred": {}, "nothing asked, Print barred": unread };
-it.each(Object.entries(barred))("says only that it went no way: %s", async (_, options) => {
+const barred = { "The receipt cannot be printed or emailed.": {}, "Receipt not sent": unread };
+it.each(Object.entries(barred))("where Print is barred, says only: %s", async (why, options) => {
   const { el } = await openApp({
     ...listedReads(),
     ...options,
@@ -405,7 +406,7 @@ it.each(Object.entries(barred))("says only that it went no way: %s", async (_, o
   });
   await openRefund(el);
   await pressRefund(el);
-  await expect.poll(() => said(el)).toBe("The receipt cannot be printed or emailed.");
+  await expect.poll(() => said(el)).toBe(why);
   await flush(el);
   expect(inWindow(el, '[data-test="email-invoice"]')).toBeNull();
 });
