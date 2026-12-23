@@ -1,11 +1,17 @@
+import { bookings } from "@waitron/bookings";
+import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { ALL_MODULES, enabledFloorAnnotators } from "./modules.js";
 import { eq, sql } from "drizzle-orm";
 import { beforeEach, expect, it } from "vitest";
-import { CORE_MIGRATIONS, diningTables, floorZones, tableMerges } from "@waitron/db";
-import { seedZone } from "@waitron/db/testing/seed.js";
+import { diningTables, floorZones, tableMerges } from "@waitron/db";
+import { seedZone, seedPerson, seedVenue } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { guestTableHeader } from "./guest-table.js";
 
-const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
+const suite = useVenueDb({
+  migrations: migrationOptionsFor(manifestSets(), null),
+  timeoutMs: 60_000,
+});
 const now = new Date("2026-12-23T12:00:00Z");
 const visit = { tableId: "a", partyId: null as string | null };
 const read = (hours: "open" | "area_closed" | "outside_hours" = "open", seated = false) =>
@@ -47,15 +53,13 @@ it("shows only the booking time when another member of a joined table is due", a
   await db.update(floorZones).set({ tableOrdering: "on_their_own" });
   await db.insert(tableMerges).values({ id: "pair", zoneId: "room", name: "Corner", seats: 4 });
   await db.insert(diningTables).values({ id: "b", label: "Door", zoneId: "room" });
-  await db
-    .update(diningTables)
-    .set({
-      onFloor: true,
-      mergeId: "pair",
-      mergeBeforeX: 1,
-      mergeBeforeY: 1,
-      mergeBeforeRotation: 0,
-    });
+  await db.update(diningTables).set({
+    onFloor: true,
+    mergeId: "pair",
+    mergeBeforeX: 1,
+    mergeBeforeY: 1,
+    mergeBeforeRotation: 0,
+  });
   const writes = () => db.get(sql`select total_changes() as n`);
   const before = writes();
   const header = await guestTableHeader(
@@ -76,4 +80,30 @@ it("shows only the booking time when another member of a joined table is due", a
     .set({ needsClearingSince: now.toISOString() })
     .where(eq(diningTables.id, "b"));
   expect((await read()).ordering.state).toBe("to_clear");
+});
+
+it("uses the enabled seating module at the thirty-minute booking boundary", async () => {
+  const db = suite.db;
+  await seedVenue(db, { timeZone: "Europe/Madrid" });
+  await db.update(floorZones).set({ tableOrdering: "on_their_own" });
+  await db.insert(bookings).values({
+    tableId: "a",
+    bookingDate: "2026-12-23",
+    bookingTime: "13:30",
+    partySize: 2,
+    contactName: "Pat",
+    createdBy: await seedPerson(db),
+    status: "booked",
+  });
+  const scan = (at: Date) =>
+    guestTableHeader(
+      db,
+      visit,
+      at,
+      async () => "open",
+      enabledFloorAnnotators(ALL_MODULES).find((a) => a.seating)?.seating?.read,
+    );
+  expect((await scan(now)).ordering).toEqual({ state: "booked_soon", bookedFor: "13:30" });
+  expect((await scan(new Date(now.getTime() - 60000))).ordering.state).toBe("open");
+  expect((await read()).ordering.state).toBe("open");
 });

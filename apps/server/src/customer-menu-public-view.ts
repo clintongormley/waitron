@@ -1,5 +1,9 @@
 import { checkGuestBasket } from "./guest-order.js";
 import type { TradingContext } from "./trading-context.js";
+import type { KeyRing } from "@waitron/credentials";
+import type { FloorAnnotator } from "@waitron/module";
+import { currentGuestMenu, guestTableHeader } from "./guest-table.js";
+import { openVisit, resolveVisit } from "./guest-visit.js";
 import { prepareMenuAppearance } from "@waitron/customer-menu/appearance";
 import type { CustomerMenuSnapshot } from "@waitron/customer-menu/snapshot";
 import {
@@ -159,20 +163,10 @@ const VIEW_CHANGES = new Set([
 ]);
 
 interface OrderingArea {
+  tables?: { ring: KeyRing; annotators: readonly FloorAnnotator[] };
   visitor?: { code: string; label: string };
   zoneId: string;
   now: () => Date;
-}
-
-export async function currentGuestMenu(tx: Transaction, zoneId: string, at: Date) {
-  const running = await VENUE_SERVICE.resolveZoneMainMenu(tx, zoneId, at);
-  const current = running && (await readLiveDocuments(tx, [running])).get(running);
-  const state = !current
-    ? "outside_hours"
-    : (await VENUE_SERVICE.closedZoneIdsAt(tx, at, [zoneId])).has(zoneId)
-      ? "area_closed"
-      : "open";
-  return { running, current, state } as const;
 }
 
 function readAvailability(db: Database, venueLocale: string, area: OrderingArea) {
@@ -296,6 +290,7 @@ export function createPublicMenuView(
         check: cfg
           ? (body: unknown) => checkGuestBasket(db, cfg, area.zoneId, body, area.now())
           : undefined,
+        ...(area.tables && tableReads(db, area.now, area.tables)),
         read: async () => (await readAvailability(db, venueLocale, area)).live,
         async menu(edition?: string, language?: string) {
           const result = await orderView(edition);
@@ -319,5 +314,40 @@ export function createPublicMenuView(
       return (await photoFor(path)) ? bytes : null;
     },
     close,
+  };
+}
+
+function tableReads(
+  db: Database,
+  now: () => Date,
+  { ring, annotators }: NonNullable<OrderingArea["tables"]>,
+) {
+  const booking = annotators.find((a) => a.seating)?.seating?.read;
+  const summary = async (tx: Transaction, pass: string, at: Date) => {
+    const visit = await resolveVisit(tx, ring, pass, at.getTime());
+    if (visit.error !== undefined) return visit;
+    const header = await guestTableHeader(tx, visit, at, undefined, booking);
+    const menuOnly = header.ordering.state === "menu_only";
+    return {
+      table: {
+        version: 1,
+        at: at.toISOString(),
+        ...header,
+        bills: menuOnly ? [] : visit.bills,
+        movedAlone: !menuOnly && visit.movedAlone,
+      },
+    };
+  };
+  return {
+    visit: (code: string) =>
+      db.withReadTransaction(async (tx) => {
+        const at = now();
+        const scan = await openVisit(tx, ring, code, at.getTime());
+        if ("error" in scan) return null;
+        const result = await summary(tx, scan.pass, at);
+        if ("error" in result) return null;
+        return { pass: scan.pass, endsAt: scan.endsAt, table: result.table };
+      }),
+    table: (pass: string) => db.withReadTransaction((tx) => summary(tx, pass, now())),
   };
 }

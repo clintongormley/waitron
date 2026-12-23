@@ -1,5 +1,6 @@
 import { request as httpRequest } from "node:http";
 import { serve } from "@hono/node-server";
+import { tableCodes } from "./guest-visit.js";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { request } from "node:https";
 import { tmpdir } from "node:os";
@@ -12,12 +13,14 @@ import {
   departments,
   diningTables,
   floorZones,
+  parties,
+  partyTables,
   products,
   installChangeFeed,
   subscribeToChanges,
   withTransaction,
 } from "@waitron/db";
-import { seedPerson, seedVenue, seedZone } from "@waitron/db/testing/seed.js";
+import { seedWorkingOrder, seedPerson, seedVenue, seedZone } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { MEDIA_CHANGE_SOURCES, uploadImage } from "@waitron/media";
 import { samplePreparedImage } from "@waitron/media/testing/sample-image.js";
@@ -1423,4 +1426,92 @@ it("admits a table code exchange only as bounded JSON from the public origin", a
   expect((await post(origin)).status).toBe(503);
   expect(JSON.stringify(log.mock.calls)).not.toContain(tableCode);
   expect(JSON.stringify(log.mock.calls)).not.toContain(result.pass);
+});
+
+it("exchanges a code and refreshes only the current party summary without taking the write lock", async () => {
+  const db = suite.db;
+  await seedVenue(db);
+  const zone = await seedZone(db, { name: "Dining" });
+  const tableId = crypto.randomUUID();
+  await db.insert(diningTables).values({ id: tableId, zoneId: zone.id, label: "Window" });
+  const ring = { current: { version: 1, key: Buffer.alloc(32, 7) } };
+  const tableCode = (await withTransaction(db, (tx) => tableCodes(tx, ring, false))).get(tableId);
+  let at = new Date("2026-12-23T12:00:00Z");
+  const view = createPublicMenuView(db, "en", {
+    zoneId: zone.id,
+    now: () => at,
+    tables: { ring, annotators: [] },
+  });
+  onTestFinished(() => view.close());
+  const origin = "https://guest.example";
+  const app = createCustomerMenuApp(
+    await guestBuild(),
+    view,
+    async () => true,
+    () => {},
+    undefined,
+    async () => origin,
+  );
+  const lock = vi.spyOn(db, "withWriteLock");
+  onTestFinished(() => {
+    lock.mockRestore();
+  });
+  const reply = await app.request("/_order/api/visits", {
+    method: "POST",
+    headers: { Origin: origin, "Content-Type": "application/json" },
+    body: JSON.stringify({ tableCode }),
+  });
+  expect(reply.status).toBe(200);
+  const { pass, table } = await reply.json();
+  expect(table).toEqual({
+    version: 1,
+    at: at.toISOString(),
+    place: zone.id,
+    table: { name: "Window", area: "Dining" },
+    ordering: { state: "menu_only", bookedFor: null },
+    payFirst: false,
+    askGuests: true,
+    call: "not_offered",
+    billRequested: false,
+    bills: [],
+    movedAlone: false,
+  });
+  expect(lock).not.toHaveBeenCalled();
+  const read = (token: string) =>
+    app.request("/_order/api/table", { headers: { Authorization: "Bearer " + token } });
+  expect((await read("invalid")).status).toBe(401);
+  const openedBy = await seedPerson(db);
+  const partyId = crypto.randomUUID();
+  const stamp = at.toISOString();
+  await db.insert(parties).values({
+    id: partyId,
+    openedBy,
+    allergyAnswer: "none",
+    allergyAnsweredBy: openedBy,
+    allergyAnsweredAt: stamp,
+    billRequestedAt: stamp,
+  });
+  await db.insert(partyTables).values({ tableId, partyId, joinedAt: stamp });
+  const billId = crypto.randomUUID();
+  await seedWorkingOrder(db, { id: billId, partyId, billNumber: 1 });
+  lock.mockClear();
+  expect(await (await read(pass)).json()).toEqual(table);
+  expect(lock).not.toHaveBeenCalled();
+  await db
+    .update(floorZones)
+    .set({ tableOrdering: "once_seated" })
+    .where(eq(floorZones.id, zone.id));
+  lock.mockClear();
+  const current = await read(pass);
+  expect(current.headers.get("cache-control")).toBe("no-store");
+  expect(await current.json()).toEqual({
+    ...table,
+    ordering: { state: "outside_hours", bookedFor: null },
+    askGuests: false,
+    billRequested: true,
+    bills: [{ billId, name: null, number: 1, paid: false }],
+  });
+  at = new Date("2026-12-24T00:00:00Z");
+  expect((await read(pass)).status).toBe(410);
+  expect(lock).not.toHaveBeenCalled();
 });

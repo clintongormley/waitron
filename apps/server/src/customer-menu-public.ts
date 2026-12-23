@@ -97,6 +97,7 @@ type PublicView = Pick<
   ) => Promise<PaymentReply | null>;
   ordering?: {
     zoneId: string;
+    table?: NonNullable<ReturnType<typeof createPublicMenuView>["ordering"]>["table"];
     visit?: (code: string) => Promise<{ pass: string; endsAt: string; table: object } | null>;
     visitor?: { code: string; label: string } | undefined;
     read: () => Promise<object>;
@@ -184,6 +185,9 @@ export function createCustomerMenuApp(
     const check = pass && pathname === "/_order/api/check" ? view.ordering?.check : undefined;
     const visit = pathname === VISITS ? view.ordering?.visit : undefined;
     const post = check || visit;
+    const refresh = pathname === "/_order/api/table" ? view.ordering?.table : undefined;
+    if (refresh && method !== "GET")
+      return c.json({ error: { code: "request.method", params: {} } }, 405);
     if (post && method !== "POST")
       return c.json({ error: { code: "request.method", params: {} } }, 405);
     if (!paymentRoute && !post && method !== "GET" && method !== "HEAD") return c.notFound();
@@ -224,25 +228,14 @@ export function createCustomerMenuApp(
         address !== undefined &&
         isCustomerMenuAddress(address) &&
         (language === undefined || /^[a-z0-9-]+$/i.test(language)));
-    if (
-      !paymentRoute &&
-      !post &&
-      !live &&
-      !orderMenu &&
-      !table &&
-      !page &&
-      asset === undefined &&
-      !photo &&
-      !font
-    )
-      return c.notFound();
+    const orderRequest = paymentRoute || refresh || post || live || orderMenu || table;
+    if (!orderRequest && !page && asset === undefined && !photo && !font) return c.notFound();
     const query = url.includes("?");
-    if (query && !paymentRoute && !post && !page && !table && !live && !orderMenu)
-      return c.notFound();
+    if (query && !orderRequest && !page) return c.notFound();
 
     const limits = check
       ? checks
-      : paymentRoute || visit || live || orderMenu || table
+      : orderRequest
         ? ordering
         : view.ordering && asset?.endsWith(".js")
           ? scripts
@@ -420,10 +413,18 @@ export function createCustomerMenuApp(
           throw error;
         }
       }
-      if (live || orderMenu || table) {
+      if (refresh || live || orderMenu || table) {
         const origin = c.req.header("Origin");
         if (origin !== undefined && origin !== (await publicOrigin?.()))
           return c.json({ error: { code: "request.foreign", params: {} } }, 403);
+        if (refresh) {
+          const pass = /^Bearer (.+)$/i.exec(c.req.header("Authorization") ?? "")?.[1];
+          if (!pass) return c.json({ error: { code: "pass.invalid", params: {} } }, 401);
+          const result = await refresh(pass);
+          if ("error" in result)
+            return c.json({ error: { code: result.error, params: {} } }, result.status);
+          return reply(JSON.stringify(result.table), "application/json", "no-store");
+        }
         if (table) {
           const snapshot = await table.menu?.();
           if (!snapshot) return c.notFound();
