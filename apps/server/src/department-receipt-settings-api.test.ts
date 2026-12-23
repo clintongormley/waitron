@@ -862,10 +862,10 @@ describe("replacement department receipt HTTP contract", () => {
       expect(answer.receiptPrinter).toEqual({
         id: terrace.id,
         choices: [
-          { ...bar, active: false },
-          { ...terrace, active: true },
+          { ...bar, active: false, paperWidth: "80mm" },
+          { ...terrace, active: true, paperWidth: "80mm" },
         ].sort((a, b) => a.name.localeCompare(b.name)),
-        venue: { ...bar, active: false },
+        venue: { ...bar, active: false, paperWidth: "80mm" },
       });
     });
 

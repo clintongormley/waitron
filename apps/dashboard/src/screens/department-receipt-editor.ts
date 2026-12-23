@@ -31,6 +31,7 @@ import {
   MAX_RECEIPT_EMAIL_LENGTH,
   MAX_RECEIPT_PHONE_LENGTH,
 } from "@waitron/layouts/src/receipt-limits.js";
+import { departmentReceiptPrinter } from "../widgets/department-receipt-printer.js";
 import { receiptLanguageName } from "../widgets/receipt-language.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
@@ -47,6 +48,7 @@ import type {
   DepartmentReceiptClient,
 } from "../api/department-receipts.js";
 export const departmentReceiptSettingFields = [
+  { name: "receiptPrinterId", labelKey: "printers.venue_receipt", tab: "receipt" },
   { name: "printTradingName", labelKey: "receipts.print_trading_name", tab: "receipt" },
   { name: "printAddress", labelKey: "receipts.print_address", tab: "receipt" },
   { name: "logo", labelKey: "appearance.logo", tab: "receipt" },
@@ -58,7 +60,12 @@ export const departmentReceiptSettingFields = [
 /** How long the preview waits after the last change before it asks the server. */
 export const PREVIEW_DELAY_MS = 300;
 
-function comparableReceipt(value: DepartmentReceiptWrite): DepartmentReceiptWrite {
+type Draft = DepartmentReceiptWrite & { receiptPrinterId: string | null };
+
+const draftOf = ({ receipt, policy, receiptPrinter }: DepartmentReceiptModel): Draft =>
+  structuredClone({ receipt, policy, receiptPrinterId: receiptPrinter.id });
+
+function comparableReceipt(value: Draft): Draft {
   return {
     ...value,
     receipt: { ...value.receipt, printAddress: value.receipt.printAddress === true },
@@ -114,6 +121,11 @@ export class DepartmentReceiptEditor extends LitElement {
       .note {
         color: var(--wt-color-text-muted);
       }
+      .printer-help {
+        margin-block-start: var(--wt-space-1);
+        font-size: var(--wt-font-size-sm);
+        text-wrap: balance;
+      }
     `,
   ];
   @property({ attribute: false }) api!: DepartmentReceiptClient;
@@ -141,9 +153,10 @@ export class DepartmentReceiptEditor extends LitElement {
   @property({ type: Boolean }) requiresDescription = true;
   @state() private department: { id: string } | null = null;
   @state() private model?: DepartmentReceiptModel;
-  @state() private draft: DepartmentReceiptWrite = {
+  @state() private draft: Draft = {
     receipt: {},
     policy: { printTradingName: true },
+    receiptPrinterId: null,
   };
   @property({ attribute: false }) externalActions = false;
   private readonly saveRef = createRef<HTMLElementTagNameMap["wt-button"]>();
@@ -160,9 +173,9 @@ export class DepartmentReceiptEditor extends LitElement {
   @state() private previewLanguage = "";
   @state() private previewWidth: PrintPaperWidth | undefined;
   @state() private focusedField = "";
-  #scope?: DraftScope<DepartmentReceiptWrite>;
+  #scope?: DraftScope<Draft>;
   /** What the draft is compared with: a field edited here keeps the value it was edited from. */
-  #baseline?: DepartmentReceiptWrite;
+  #baseline?: Draft;
   /** The record as last read or written, which a description save sends. */
   #saved?: DepartmentReceiptWrite;
   #opening = 0;
@@ -337,7 +350,7 @@ export class DepartmentReceiptEditor extends LitElement {
   }
   #registerDraft(): void {
     if (this.#scope || !this.#baseline) return;
-    const { scope } = draftScopeFor<DepartmentReceiptWrite>(this, {
+    const { scope } = draftScopeFor<Draft>(this, {
       id: {},
       current: () => this.#body(),
       snapshot: (value) => structuredClone(value),
@@ -418,7 +431,7 @@ export class DepartmentReceiptEditor extends LitElement {
           if (first || (!this.busy && !this.#scope?.isDirty())) {
             const previous = this.#baseline;
             const registered = this.#scope !== undefined;
-            this.draft = structuredClone({ receipt: model.receipt, policy: model.policy });
+            this.draft = draftOf(model);
             this.#baseline = this.#body();
             this.#registerDraft();
             if (
@@ -440,7 +453,7 @@ export class DepartmentReceiptEditor extends LitElement {
   #adoptUntouched(model: DepartmentReceiptModel): void {
     const current = comparableReceipt(this.#body());
     const baseline = comparableReceipt(this.#baseline!);
-    const next = comparableReceipt({ receipt: model.receipt, policy: model.policy });
+    const next = comparableReceipt(draftOf(model));
     const draft = structuredClone(this.draft);
     const saved = structuredClone(this.#baseline!);
     for (const field of [
@@ -485,13 +498,15 @@ export class DepartmentReceiptEditor extends LitElement {
       Object.assign(draft.policy, { [field]: model.policy[field] });
       Object.assign(saved.policy, { [field]: model.policy[field] });
     }
+    if (current.receiptPrinterId === baseline.receiptPrinterId)
+      draft.receiptPrinterId = saved.receiptPrinterId = next.receiptPrinterId;
     this.draft = draft;
     if (!sameValue(comparableReceipt(saved), baseline)) {
       this.#baseline = saved;
       this.#scope!.commit(saved);
     }
   }
-  #body(): DepartmentReceiptWrite {
+  #body(): Draft {
     const body = structuredClone(this.draft);
     for (const field of ["phone", "email"] as const) {
       const value = body.receipt[field]?.trim() ?? "";
@@ -550,6 +565,14 @@ export class DepartmentReceiptEditor extends LitElement {
     if (saveActionState(this.#scope).unchanged) this.actionError = "";
     this.#queuePreview();
   }
+  #pickPrinter(receiptPrinterId: string | null): void {
+    if (this.busy) return;
+    this.draft = { ...this.draft, receiptPrinterId };
+    const errors = { ...this.errors };
+    delete errors.receiptPrinterId;
+    this.errors = errors;
+    this.#scope?.changed();
+  }
   #problems(): Record<string, string> {
     const problems: Record<string, string> = {};
     const receipt = this.#body().receipt;
@@ -572,7 +595,8 @@ export class DepartmentReceiptEditor extends LitElement {
     return problems;
   }
   #previewBody() {
-    const body = this.#body();
+    const { receiptPrinterId, ...body } = this.#body();
+    void receiptPrinterId;
     const problems = this.#problems();
     for (const field of ["phone", "email"] as const) {
       if (problems[field]) delete body.receipt[field];
@@ -639,12 +663,16 @@ export class DepartmentReceiptEditor extends LitElement {
       return;
     }
     const submitted = this.#body();
+    const { receiptPrinterId, ...written } = submitted;
     const opening = this.#opening;
     const scope = this.#scope;
     const id = this.department.id;
     this.busy = true;
     try {
-      await this.api.putDepartmentReceipt(id, submitted);
+      await this.api.putDepartmentReceipt(id, {
+        ...written,
+        ...(receiptPrinterId !== this.#baseline?.receiptPrinterId && { receiptPrinterId }),
+      });
     } catch (error) {
       if (opening !== this.#opening) return;
       this.busy = false;
@@ -663,7 +691,8 @@ export class DepartmentReceiptEditor extends LitElement {
     }
     if (opening !== this.#opening || scope !== this.#scope) return;
     scope.commit(submitted);
-    this.#baseline = this.#saved = submitted;
+    this.#baseline = submitted;
+    this.#saved = written;
     this.draft = structuredClone(submitted);
     this.#feedback.reset();
     this.busy = false;
@@ -789,6 +818,13 @@ export class DepartmentReceiptEditor extends LitElement {
                 this.focusedField = "";
               }}
             >
+              ${departmentReceiptPrinter({
+                printers: this.model.receiptPrinter,
+                value: this.draft.receiptPrinterId,
+                disabled: this.busy,
+                error: errors.receiptPrinterId ?? "",
+                change: (id) => this.#pickPrinter(id),
+              })}
               <div>
                 <wt-switch
                   name="printTradingName"
@@ -946,7 +982,9 @@ function refusal(
               ? t("receipts.invalid_logo")
               : field === "operationDescription"
                 ? t(description)
-                : codeMessage(codeOf(error));
+                : field === "receiptPrinterId"
+                  ? t("printers.venue_switched_off")
+                  : codeMessage(codeOf(error));
   return { key, sentence };
 }
 declare global {

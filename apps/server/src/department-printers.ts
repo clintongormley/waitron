@@ -5,6 +5,7 @@ import {
   isReceiptPrinter,
   printers,
   readSettings,
+  receiptRollColumns,
   saveSettings,
   type Transaction,
 } from "@waitron/db";
@@ -73,6 +74,7 @@ export interface ReceiptPrinterChoice {
   id: string;
   name: string;
   active: boolean;
+  paperWidth: VenueReceiptPrinter["paperWidth"];
 }
 
 /** What the department's Receipts tab shows: its own choice, the printers to choose from and the
@@ -90,7 +92,12 @@ export async function readDepartmentPrinterChoices(
   const compare = createLabelComparator();
   const choices = (
     await tx
-      .select({ id: printers.id, name: printers.name, active: printers.active })
+      .select({
+        id: printers.id,
+        name: printers.name,
+        active: printers.active,
+        paperWidth: receiptRollColumns.paperWidth,
+      })
       .from(printers)
       .where(and(isReceiptPrinter(), isNull(printers.deletedAt)))
   ).sort((a, b) => compare(a.name, b.name) || a.id.localeCompare(b.id));

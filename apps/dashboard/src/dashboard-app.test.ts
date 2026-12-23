@@ -12277,6 +12277,7 @@ describe("mounted public department dialogs", () => {
           languages: ["es-ES"],
           warningLanguages: [],
           venueAddress: [],
+          receiptPrinter: { id: null, choices: [], venue: null },
         })),
         getMe: vi.fn().mockResolvedValue({
           ...meResponse,

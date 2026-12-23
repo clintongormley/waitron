@@ -1016,6 +1016,9 @@ it("scopes department receipt subscriptions by department and refreshes passivel
     { type: "departments" },
     { type: "settings.business_day" },
     { type: "settings.venue" },
+    { type: "printers" },
+    { type: "settings.venue_printers" },
+    { type: "settings.department_printers" },
   ]);
   const other = dashboardQuery(api, "getDepartmentReceipt", ["cafe"]);
   expect(other.key).not.toBe(query.key);

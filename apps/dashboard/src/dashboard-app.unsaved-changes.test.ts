@@ -1011,6 +1011,7 @@ it.each([
           languages: ["en-GB"],
           warningLanguages: [],
           venueAddress: [],
+          receiptPrinter: { id: null, choices: [], venue: null },
         }),
       },
       async (url) => {

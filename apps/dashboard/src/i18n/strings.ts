@@ -1105,6 +1105,7 @@ export const en = {
   "receipts.invalid_email": "Enter an email address such as name@example.com.",
   "receipts.invalid_logo": "Choose an image from the library.",
   "receipts.logo_not_found": "This image is no longer in the library.",
+  "receipts.printer_help": "For bills closed unpaid at day end or on a device with no printer.",
   "receipts.footer_message_hint": "Printed at the bottom, e.g. a thank-you or opening hours",
   "receipts.preview": "Preview",
   "receipts.preview_language": "Preview language",
@@ -6533,6 +6534,8 @@ export const es: Record<StringKey, string> = {
   "receipts.invalid_email": "Introduce un correo electrónico como nombre@ejemplo.com.",
   "receipts.invalid_logo": "Elige una imagen de la biblioteca.",
   "receipts.logo_not_found": "Esta imagen ya no está en la biblioteca.",
+  "receipts.printer_help":
+    "Para cuentas cerradas sin cobrar al final del día o en un dispositivo sin impresora.",
   "receipts.footer_message_hint": "Se imprime al final; p. ej., un agradecimiento o el horario",
   "receipts.preview": "Vista previa",
   "receipts.preview_language": "Idioma de la vista previa",
