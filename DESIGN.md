@@ -2988,6 +2988,19 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   apply (12 Dec).
 - **Menu editor:** `shots/menu-editor-mock-6.png`, `-7.png`, `-9.png`. Spec:
   `2026-11-24-menu-editor-redesign-design.md`. Approved 24 Nov.
+- **Raise all prices (menu editor):** A1523 drawings v4, `action`, `raise`, `percent`, `filled`,
+  `rounded` and `preview`. Approved 23 Dec 2026, "Yes, build it (Recommended)", with "Yes, amount or
+  percentage (Recommended)" for this window. A menu that includes another has "Raise all prices…" in
+  its own ⋮, after the Add rows. A compact window shows the menu's name, muted, under the title, then
+  Amount or Percentage and one Increase field. Apply raises each dish or size price on this menu
+  once, rounded to the cent, and leaves alone a price that would not change. Raised prices are drawn
+  as the menu's own, bold with "usually {price}". The page's Undo bar ("4 prices raised") takes the
+  whole raise back until the next edit or Save. The included menu, set menus and paid extras keep
+  their prices; the window does not say so. A wrong increase shows its reason under the field once
+  the person leaves it; a refusal by Apply is on the red line, and names the dish when a dish is the
+  cause. In Preview, an added dish shows its price after its link, with the source menu beneath. The
+  error's and the refusal's words, leaving unchanged prices alone, the arrow and the "…" are not
+  owner decisions (#6982).
 - **Customer menu tab (sharing, style, photos):** `mockups/2026-11-28-customer-menu-sharing/`
   `sharing-*`; style and print `shots/guest-menu-mock-19.png`, `-20.png`. Spec:
   `2026-11-24-customer-menu-design.md`. Approved 24 Nov; sharing 28 Nov.
