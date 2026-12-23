@@ -1,5 +1,5 @@
 import type { KeyRing } from "@waitron/credentials";
-import { verifyOrderKey } from "./collection-key.js";
+import { authenticateOrderKey } from "./collection-key.js";
 import type { PaymentPress, PaymentReply, PaymentStatus } from "./customer-menu-public.js";
 import { clockUnconfirmedRefusal } from "./bill-payment-failures.js";
 import {
@@ -14,7 +14,7 @@ import {
 } from "./online-payment-result.js";
 import { randomUUID } from "node:crypto";
 import { type BillPaymentsLoopDeps, settleFromProviderRow } from "./bill-payments-loop.js";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { billPayments, workingOrders, withTransaction } from "@waitron/db";
 import { ONLINE_PAYMENT_PROVIDER } from "@waitron/composition";
 import type { PolledPaymentProvider } from "@waitron/payments";
@@ -330,6 +330,7 @@ export function collectionPaymentReturn(
   deps: BillPaymentsLoopDeps,
   provider: PolledPaymentProvider,
 ) {
+  const refreshing = new Map<string, Promise<unknown>>();
   return async (paymentRef: string) => {
     const [row] = await deps.db
       .select({ workingOrderId: payments.workingOrderId })
@@ -342,7 +343,21 @@ export function collectionPaymentReturn(
         ),
       );
     if (!row?.workingOrderId) return null;
-    await refreshOnlinePayment(deps, provider, row.workingOrderId, paymentRef, "return");
+    let work = refreshing.get(paymentRef);
+    if (!work) {
+      work = refreshOnlinePayment(deps, provider, row.workingOrderId, paymentRef, "return")
+        .catch((error: unknown) => {
+          deps.log?.("warn", "payment.checkout_failed", {
+            paymentRef,
+            error: error instanceof Error ? error.name : "unknown",
+          });
+        })
+        .finally(() => {
+          setTimeout(() => refreshing.delete(paymentRef), 2000).unref();
+        });
+      refreshing.set(paymentRef, work);
+    }
+    await answerWithin(work, 500, null);
     return collectionPaymentReader(deps.db)(paymentRef);
   };
 }
@@ -386,7 +401,7 @@ export function collectionPaymentWriter(
 ) {
   return async (key: string, press: PaymentPress, origin: string): Promise<PaymentReply | null> => {
     const order = await withTransaction(deps.db, (tx) =>
-      verifyOrderKey(tx, ring, key, deps.clock.now().instant.getTime()),
+      authenticateOrderKey(tx, ring, key, deps.clock.now().instant.getTime()),
     );
     if ("error" in order) return { status: order.status, error: { code: order.error, params: {} } };
     const { workingOrderId, receiptEmail, payBy } = order;
@@ -405,23 +420,42 @@ export function collectionPaymentWriter(
           ),
         )
         .limit(1);
+    const savedOnly = order.expired || order.copied;
+    if (savedOnly) {
+      const previous = start
+        ? (await findSubmission(deps.db, workingOrderId, press.submissionId)).payment
+        : null;
+      if (!previous) {
+        if (order.expired) return { status: 410, error: { code: "order.closed", params: {} } };
+        if (start) return { status: 409, error: { code: "copied_bill.unanswered", params: {} } };
+      } else if (
+        start &&
+        (previous.source !== "customer" ||
+          previous.workingOrderId !== workingOrderId ||
+          previous.fingerprint !==
+            fingerprint({ applied: decimal(press.expectedTotal), tip: decimal("0"), receiptEmail }))
+      ) {
+        return { status: 409, error: { code: "submission.id_reused", params: {} } };
+      }
+    }
     let result;
     try {
-      result = start
-        ? await startOnlinePayment(
-            deps,
-            deps.cfg,
-            {
-              workingOrderId,
-              receiptEmail,
-              submissionId: press.submissionId,
-              applied: decimal(press.expectedTotal),
-              tip: decimal("0"),
-            },
-            provider,
-            origin,
-          )
-        : undefined;
+      result =
+        start && !savedOnly
+          ? await startOnlinePayment(
+              deps,
+              deps.cfg,
+              {
+                workingOrderId,
+                receiptEmail,
+                submissionId: press.submissionId,
+                applied: decimal(press.expectedTotal),
+                tip: decimal("0"),
+              },
+              provider,
+              origin,
+            )
+          : undefined;
     } catch (error) {
       if (!(error instanceof AppError)) throw error;
       if (hasCode(error, "bill.allocation_changed")) {
@@ -431,40 +465,47 @@ export function collectionPaymentWriter(
           error: { code: "payment.amount_changed", params: { toBill, owed: toBill } },
         };
       }
+      if (error.code === "copied_bill.unanswered")
+        return { status: 409, error: { code: error.code, params: {} } };
       if (error.code === "bill.payments_received" || error.code === "working_order.not_open") {
-        const [pending] = await saved(eq(billPayments.state, "pending"));
+        const [current] = await deps.db
+          .select({ status: workingOrders.status })
+          .from(workingOrders)
+          .where(eq(workingOrders.id, workingOrderId));
+        if (current?.status === "settled")
+          return {
+            status: 409,
+            error: { code: "order.not_payable", params: { state: "paid" } },
+          };
+        const [pending] = await saved(inArray(billPayments.state, ["pending", "received"]));
         if (pending)
           return {
             status: 409,
             error: { code: "payment.in_progress", params: { paymentId: pending.paymentId } },
           };
-        if (error.code === "working_order.not_open") {
-          const [current] = await deps.db
-            .select({ status: workingOrders.status })
-            .from(workingOrders)
-            .where(eq(workingOrders.id, workingOrderId));
-          if (current?.status === "settled")
-            return {
-              status: 409,
-              error: { code: "order.not_payable", params: { state: "paid" } },
-            };
-          if (
-            (current?.status === "open" || current?.status === "abandoned") &&
-            payBy &&
-            Date.parse(payBy) <= deps.clock.now().instant.getTime()
-          )
-            return {
-              status: 409,
-              error: { code: "order.not_payable", params: { state: "expired" } },
-            };
-          if (current?.status === "abandoned")
-            return {
-              status: 409,
-              error: { code: "order.not_payable", params: { state: "cancelled" } },
-            };
-        }
+        if (
+          (current?.status === "open" || current?.status === "abandoned") &&
+          payBy &&
+          Date.parse(payBy) <= deps.clock.now().instant.getTime()
+        )
+          return {
+            status: 409,
+            error: { code: "order.not_payable", params: { state: "expired" } },
+          };
+        if (current?.status === "abandoned")
+          return {
+            status: 409,
+            error: { code: "order.not_payable", params: { state: "cancelled" } },
+          };
       }
-      if (error.code === "submission.id_reused")
+      if (
+        [
+          "submission.id_reused",
+          "invoice_delivery.email_unavailable",
+          "working_order.not_open",
+          "bill.payments_received",
+        ].includes(error.code)
+      )
         return { status: 409, error: { code: error.code, params: {} } };
       throw error;
     }

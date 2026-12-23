@@ -1654,6 +1654,16 @@ it("answers a collection press with the corrected total or the pending payment, 
   try {
     vi.setSystemTime(deadline);
     expect(await pay("25.00")).toEqual(pending);
+    vi.setSystemTime(deadline - 1000);
+    await inTx(venue, (tx) =>
+      tx
+        .update(billPayments)
+        .set({ state: "received", receivedAt: new Date().toISOString() })
+        .where(eq(billPayments.workingOrderId, workingOrderId)),
+    );
+    expect(await pay("25.00")).toEqual(pending);
+    vi.setSystemTime(deadline);
+    expect(await pay("25.00")).toEqual(pending);
   } finally {
     vi.useRealTimers();
   }
@@ -1713,7 +1723,8 @@ it("refuses a new submission for an already paid collection but replays the orig
   vi.useFakeTimers({ toFake: ["Date"] });
   try {
     vi.setSystemTime(Date.parse(wantedAt) + 24 * 60 * 60 * 1000);
-    expect(await pay(request.submissionId)).toEqual({
+    expect(await pay(request.submissionId)).toMatchObject({ payment: { state: "paid" } });
+    expect(await pay(randomUUID())).toEqual({
       status: 410,
       error: { code: "order.closed", params: {} },
     });
@@ -1836,6 +1847,8 @@ it("checks SumUp on return and serves the saved answer without polling SumUp aga
   const back = await app.request("/_order/back/" + paymentRef + "?state=paid&checkoutId=other");
   expect(back.status).toBe(200);
   expect(back.headers.get("cache-control")).toBe("no-store");
+  expect(back.headers.get("referrer-policy")).toBe("no-referrer");
+  expect(back.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
   const html = await back.text();
   expect(JSON.parse(html.split('id="customer-menu-data">')[1]!.split("</script>")[0]!)).toEqual({
     payment: { paymentId: paymentRef, state: "waiting", declined: true },
@@ -1846,5 +1859,78 @@ it("checks SumUp on return and serves the saved answer without polling SumUp aga
     amount: "25.00",
     currency: "EUR",
     checkoutId: page.checkoutId,
+  });
+  expect((await app.request("/_order/back/" + paymentRef)).status).toBe(200);
+  expect(lookup).toHaveBeenCalledTimes(1);
+  await new Promise((resolve) => setTimeout(resolve, 2010));
+  let release!: () => void;
+  lookup.mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        release = () => resolve(page);
+      }),
+  );
+  try {
+    const replies = await Promise.all([1, 2].map(() => app.request("/_order/back/" + paymentRef)));
+    expect(replies.map((r) => r.status)).toEqual([200, 200]);
+    expect(lookup).toHaveBeenCalledTimes(2);
+  } finally {
+    release();
+  }
+});
+
+it("answers a copied Pay from storage and refuses a fresh press without retry", async () => {
+  const { createOrderKey } = await import("./collection-key.js");
+  const ring = loadKeyRing(TRADING_BOOT_KEY_ENV);
+  const { deps, workingOrderId, reserve, request } = await scheduledOrder();
+  const key = await inTx(venue, (tx) => createOrderKey(tx, ring, workingOrderId));
+  const { paymentRef } = await reserve({
+    ...request,
+    applied: decimal("25.00"),
+    tip: decimal("0"),
+  });
+  await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "restore"));
+  const lookup = vi.fn().mockResolvedValue(null);
+  const initiate = vi.fn();
+  const write = collectionPaymentWriter(
+    { ...deps, cfg: venue.cfg, invoiceEmailAvailable: async () => true },
+    ring,
+    { provider: "sumup", initiate, lookup, cancel: vi.fn() },
+  );
+  const pay = (submissionId: string) =>
+    write(key, { submissionId, expectedTotal: "25.00" }, "https://example.org");
+  expect(await pay(request.submissionId)).toMatchObject({
+    payment: { paymentId: paymentRef, payUrl: null },
+  });
+  expect(lookup).not.toHaveBeenCalled();
+  expect(initiate).not.toHaveBeenCalled();
+  expect(await pay(randomUUID())).toEqual({
+    status: 409,
+    error: { code: "copied_bill.unanswered", params: {} },
+  });
+});
+
+it("returns a definite refusal when email is unavailable or the bill has been placed", async () => {
+  const { createOrderKey } = await import("./collection-key.js");
+  const ring = loadKeyRing(TRADING_BOOT_KEY_ENV);
+  const { deps, workingOrderId } = await scheduledOrder();
+  const key = await inTx(venue, (tx) => createOrderKey(tx, ring, workingOrderId));
+  const write = collectionPaymentWriter(
+    { ...deps, cfg: venue.cfg, invoiceEmailAvailable: async () => false },
+    ring,
+    { provider: "sumup", initiate: vi.fn(), lookup: vi.fn(), cancel: vi.fn() },
+  );
+  const pay = () =>
+    write(key, { submissionId: randomUUID(), expectedTotal: "25.00" }, "https://example.org");
+  expect(await pay()).toEqual({
+    status: 409,
+    error: { code: "invoice_delivery.email_unavailable", params: {} },
+  });
+  await inTx(venue, (tx) =>
+    tx.update(workingOrders).set({ status: "placed" }).where(eq(workingOrders.id, workingOrderId)),
+  );
+  expect(await pay()).toEqual({
+    status: 409,
+    error: { code: "working_order.not_open", params: {} },
   });
 });

@@ -23,6 +23,19 @@ export async function verifyOrderKey(
   | { status: 401; error: "pass.invalid" }
   | { status: 410; error: "order.closed" }
 > {
+  const order = await authenticateOrderKey(tx, ring, key, now);
+  if ("error" in order) return order;
+  if (order.expired) return { status: 410, error: "order.closed" };
+  const { workingOrderId, receiptEmail, payBy } = order;
+  return { workingOrderId, receiptEmail, payBy };
+}
+
+export async function authenticateOrderKey(
+  tx: Transaction,
+  ring: KeyRing,
+  key: string,
+  now: number,
+) {
   const invalid = { status: 401, error: "pass.invalid" } as const;
   const body = await verifiedPassBody(tx, ring, "order-key", key);
   if (!body) return invalid;
@@ -41,10 +54,16 @@ export async function verifyOrderKey(
     .innerJoin(workingOrders, eq(workingOrders.id, collectionSchedule.orderId))
     .where(eq(workingOrders.id, workingOrderId));
   if (!order) return invalid;
-  if (now >= Date.parse(order.wantedAt) + lifetime) return { status: 410, error: "order.closed" };
+  const expired = now >= Date.parse(order.wantedAt) + lifetime;
   const payBy =
     order.trustedOpenedAt === null || isUnansweredCopy(order)
       ? null
       : new Date(Date.parse(order.trustedOpenedAt) + ONLINE_PAYMENT_HOLD_MS).toISOString();
-  return { workingOrderId, receiptEmail: order.receiptEmail, payBy };
+  return {
+    workingOrderId,
+    receiptEmail: order.receiptEmail,
+    payBy,
+    expired,
+    copied: isUnansweredCopy(order),
+  };
 }
