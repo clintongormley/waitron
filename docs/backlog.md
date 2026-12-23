@@ -1129,6 +1129,7 @@ For Shared, see the [mutation shard layout](developers/ci-and-gates.md#shared-mu
 For db, Shared, ui-core and ui mutation packing, use their
 [cost-table refresh instructions](developers/ci-and-gates.md#dbs-mutation-shards-are-packed-by-estimated-cost).
 For the nightly start and when to undo the change, see [nightly mutation](developers/ci-and-gates.md#mutation-testing-runs-nightly-at-0023-utc).
+If the UI mutation score falls below 90%, check missed changes in `packages/ui/src/floor-map-caption.ts` and `packages/ui/src/components/wt-report-dialog.ts` first ([#6971](https://github.com/clintongormley/waitron/pull/6971)).
 
 For browser storage checks, inspect the operation's own entry and every write, comparing complete
 values rather than PIN substrings inside random IDs. See the
