@@ -120,8 +120,9 @@ describe("setup-drive-backups", () => {
   it("on the switch, with nothing found, says it reads drives plugged into this spare", async () => {
     setLocale("es-ES");
     const { el } = await mount({ list: lists([]), spare: true });
-    expect(text(el, "none-found")).toBe(
-      "No se ha encontrado ningún archivo de copia. Esta página lee archivos de una memoria USB o un disco conectados a este servidor de reserva.",
+    expect(text(el, "none-found")).toBe(restoreEs["restore.drive.none_found_spare"]);
+    expect(restoreEs["restore.drive.none_found_spare"]).not.toBe(
+      restoreEs["restore.drive.none_found"],
     );
     expect(text(el, "look-again")).toBe(restoreEs["restore.drive.look_again"]);
   });
