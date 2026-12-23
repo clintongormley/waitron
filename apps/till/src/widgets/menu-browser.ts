@@ -28,8 +28,8 @@ import {
   resultGroups,
   resultKey,
   resultsHeading,
+  combineDishes,
   searchedMenus,
-  stoppedDishes,
   stoppedResults,
   unseenResults,
   type ResultGroup,
@@ -90,6 +90,7 @@ import { countedNameStyles } from "./counted-name.js";
 import { leavingSheet } from "./leaving-sheet.js";
 import {
   indexMenu,
+  pricedTiles,
   listsSetMenu,
   type MenuIndex,
   type SearchResult,
@@ -159,8 +160,6 @@ export class TillMenuBrowser extends LitElement {
     lastOrdersNoteStyles,
   ];
 
-  /** The menu as a zone-offers body serves it: its structure and its Device Home Page. Nothing
-   * renders until it is set. */
   @property({ attribute: false }) menu?: OfferedMenu;
   @property({ attribute: false }) firstRead?: FirstReadView;
   @property({ attribute: false }) retryFirstRead?: () => void;
@@ -171,7 +170,6 @@ export class TillMenuBrowser extends LitElement {
   @property({ type: Boolean }) locked = false;
   @property({ attribute: false }) openRoundFor?: (pick: MenuPick) => void;
 
-  /** This menu's offers as till products. */
   @property({ attribute: false }) products: TillProduct[] = [];
   @property({ attribute: false }) filters: MenuFilters = EMPTY_MENU_FILTERS;
 
@@ -179,10 +177,9 @@ export class TillMenuBrowser extends LitElement {
    * and the filtered index does not, is drawn greyed in its place. */
   @property({ attribute: false }) unfilteredProducts?: TillProduct[];
 
-  /** Every menu the device is served in its zone, in the zone's order, the shown one included. */
   @property({ attribute: false }) menus: readonly OfferedMenu[] = [];
 
-  /** Every served menu's offers as till products, through the same diet lens as `products`. */
+  @property({ attribute: false }) pricingProducts?: TillProduct[];
   @property({ attribute: false }) servedProducts: TillProduct[] = [];
   @property({ attribute: false }) unfilteredServedProducts?: TillProduct[];
 
@@ -279,8 +276,6 @@ export class TillMenuBrowser extends LitElement {
     return index;
   }
 
-  /** Another served menu's index, over `servedProducts`: a menu's structure names only its own
-   * offers, so a product on two menus is indexed at each menu's offer. */
   #otherIndex(menu: TillZoneMenu): MenuIndex {
     const cached = this.#otherIndexes.get(menu);
     if (cached?.products === this.servedProducts) return cached.index;
@@ -299,15 +294,16 @@ export class TillMenuBrowser extends LitElement {
   }
 
   #currentInfoOffer(product: TillProduct): TillProduct | undefined {
-    const key = product.menuItemId ?? product.id;
-    return [...this.products, ...this.servedProducts, ...stoppedDishes(this.menus)].find(
-      (candidate) =>
-        (candidate.menuItemId ?? candidate.id) === key &&
-        candidate.ordering !== "not_sold_separately",
-    );
+    if (!this.menu) return;
+    const index = pricedTiles(this.#index(this.menu), this.menu, this);
+    const same = (row: TillProduct) =>
+      (row.menuItemId ?? row.id) === (product.menuItemId ?? product.id);
+    if (!this.query.trim()) return [...index.products.values()].find(same);
+    const { found, matches } = this.#searchResults(this.menu, index);
+    for (const hit of [...found, ...Array.from(matches.values()).flat()])
+      if (hit.kind === "product" && same(hit.product)) return hit.product;
   }
 
-  /** The open section is judged before each render, so a menu that has lost it never draws it. */
   override willUpdate(changed: PropertyValues): void {
     if (changed.has("filters")) this.#indexed = this.#unfilteredIndexed = undefined;
     if (changed.has("setMenuCopies")) {
@@ -340,12 +336,13 @@ export class TillMenuBrowser extends LitElement {
     }
     if (this.infoProduct) this.infoProduct = this.#currentInfoOffer(this.infoProduct);
     if (this.pickerProduct && this.#pickerSetMenu === undefined) {
+      const served = this.pricingProducts ?? this.unfilteredServedProducts ?? this.servedProducts;
       const { menuItemId } = this.pickerProduct;
       const own = (product: TillProduct) => product.menuItemId === menuItemId;
       this.pickerProduct = refreshProductDeclarations(
         this.pickerProduct,
-        (this.unfilteredProducts ?? this.products).find(own) ??
-          (this.unfilteredServedProducts ?? this.servedProducts).find(own),
+        (this.unfilteredProducts ?? this.products).find(own) ?? served.find(own),
+        served,
       );
     }
     if (this.menu === undefined) return;
@@ -784,32 +781,37 @@ export class TillMenuBrowser extends LitElement {
     </section>`;
   }
 
-  /** A menu's group carries no accessible name: two menus may share one, and two same-named
-   * regions fail axe's landmark-unique. */
-  #results(menu: OfferedMenu, index: MenuIndex): TemplateResult {
+  #searchResults(menu: OfferedMenu, index: MenuIndex) {
     const search = searchFor(this.query);
     const found = [
       ...this.#matches(menu, index, this.#unfilteredIndex(menu), search),
-      ...stoppedResults(menu, this.filters, search),
+      ...stoppedResults(menu, this.menus, this.filters, search),
     ];
+    const otherMenus = searchedMenus(this.menus).filter((other) => other.id !== menu.id);
+    const matches = combineDishes(
+      menu.periodName === undefined ? found : [],
+      otherMenus,
+      this.menus,
+      (other) => {
+        const tiles = pricedTiles(this.#otherIndex(other), other, this);
+        return this.#matches(other, tiles, this.#otherUnfilteredIndex(other), search);
+      },
+      this.filters,
+      search,
+    );
+    return { found, matches, otherMenus };
+  }
+
+  /** A menu's group carries no accessible name: two menus may share one, and two same-named
+   * regions fail axe's landmark-unique. */
+  #results(menu: OfferedMenu, index: MenuIndex): TemplateResult {
+    const { found, matches, otherMenus } = this.#searchResults(menu, index);
     const groupTiles = (group: ResultGroup, shown: Set<string>) =>
       group.menus.flatMap((other) =>
-        unseenResults(
-          [
-            ...(other.orderable
-              ? this.#matches(
-                  other,
-                  this.#otherIndex(other),
-                  this.#otherUnfilteredIndex(other),
-                  search,
-                )
-              : []),
-            ...stoppedResults(other, this.filters, search),
-          ],
-          shown,
-        ).map((result) => this.#resultTile(result, other.id)),
+        unseenResults(matches.get(other)!, shown).map((result) =>
+          this.#resultTile(result, other.id),
+        ),
       );
-    const otherMenus = searchedMenus(this.menus).filter((other) => other.id !== menu.id);
     const groups = resultGroups(otherMenus, this.lastOrders);
     const siblings = groups.find(
       (group) => group.period !== undefined && group.period === menu.periodName,
@@ -859,7 +861,8 @@ export class TillMenuBrowser extends LitElement {
     let path: TemplateResult | typeof nothing = nothing;
     if (this.setMenuFolder !== undefined) view = this.#setMenuView(folder);
     else if (menu !== undefined) {
-      const index = this.#index(menu);
+      const own = this.#index(menu);
+      const index = pricedTiles(own, menu, this);
       const trail = this.#trailShown;
       if (this.query.trim() !== "") view = this.#results(menu, index);
       else if (trail.length > 0) {

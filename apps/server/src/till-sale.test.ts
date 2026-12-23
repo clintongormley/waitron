@@ -35,7 +35,6 @@ import {
   createProduct,
   createUnit,
   deleteUnit,
-  listAvailableProducts,
   listMembers,
   menuItems,
   menuReleases,
@@ -53,7 +52,6 @@ import {
   rateLines,
   setTakeawayVatRate,
 } from "@waitron/menu";
-import type { AvailableProduct } from "@waitron/menu";
 import { departments } from "@waitron/venue-service";
 import { VerifactuBackend } from "@waitron/fiscal-verifactu";
 import { verifactuRecords } from "@waitron/fiscal-verifactu";
@@ -163,13 +161,13 @@ function tillConfigFromVenue(venue: VenueResult): TradingContext {
 }
 
 /**
- * A fresh venue with a seeded menu: one `each` product (1.50 gross) and one
+ * A fresh venue with a seeded menu: two drinks and one
  * `weight` product (24.90 €/kg).
  */
 async function setupVenue(options: { variants?: boolean } = {}): Promise<{
   cfg: DeviceRequestConfig;
   seriesId: ReturnType<typeof brandSeriesId>;
-  available: AvailableProduct[];
+  staffDrinkId: string;
   zoneId: string;
   menuId: string;
   waterOfferId: string;
@@ -227,6 +225,12 @@ async function setupVenue(options: { variants?: boolean } = {}): Promise<{
       unitPrice: "1.50",
       kitchenName: "COLD BAR",
     });
+    const staffDrink = await createProduct(tx, {
+      categoryId: drinks.id,
+      name: "Sparkling water",
+      pricingUnit: "each",
+      unitPrice: "1.50",
+    });
     await assignMenuToVenue(tx, cat.id);
     const zone = await tx.execute<{ id: string }>(sql`
       select id from floor_zones
@@ -277,7 +281,7 @@ async function setupVenue(options: { variants?: boolean } = {}): Promise<{
          where is_default))`);
     await publishWorkingMenu(tx, cat.id);
     return {
-      available: (await listAvailableProducts(tx)).products,
+      staffDrinkId: staffDrink.id,
       zoneId: zone.rows[0]!.id,
       menuId: cat.id,
       waterOfferId: offer.id,
@@ -743,12 +747,11 @@ describe("counter basket payment", () => {
   });
 
   it("walk-up: prices the sent basket authoritatively and files a chained immediate cash sale", async () => {
-    const { cfg, available, zoneId, offers } = await setupVenue();
-    const each = available.find((p) => p.pricingUnit === "each")!;
+    const { cfg, staffDrinkId, zoneId, offers } = await setupVenue();
 
     const result = await payCounterCash(
       cfg,
-      { zoneId, lines: [{ menuItemId: offers.offerFor(each.id), quantity: "2" }] },
+      { zoneId, lines: [{ menuItemId: offers.offerFor(staffDrinkId), quantity: "2" }] },
       "5.00",
     );
 
@@ -767,8 +770,7 @@ describe("counter basket payment", () => {
   });
 
   it("ignores a browser-sent price — it only reads menuItemId + quantity", async () => {
-    const { cfg, available, zoneId, offers } = await setupVenue();
-    const each = available.find((p) => p.pricingUnit === "each")!;
+    const { cfg, staffDrinkId, zoneId, offers } = await setupVenue();
 
     // An extra `unitPrice` smuggled past the type must not change the filed total.
     const result = await payCounterCash(
@@ -776,7 +778,11 @@ describe("counter basket payment", () => {
       {
         zoneId,
         lines: [
-          { menuItemId: offers.offerFor(each.id), quantity: "1", unitPrice: "0.01" } as unknown as {
+          {
+            menuItemId: offers.offerFor(staffDrinkId),
+            quantity: "1",
+            unitPrice: "0.01",
+          } as unknown as {
             menuItemId: string;
             quantity: string;
           },
@@ -790,8 +796,7 @@ describe("counter basket payment", () => {
   });
 
   it("rejects an empty basket, an unknown offer, and a shortfall", async () => {
-    const { cfg, available, zoneId, offers } = await setupVenue();
-    const each = available.find((p) => p.pricingUnit === "each")!;
+    const { cfg, staffDrinkId, zoneId, offers } = await setupVenue();
     const UUID_NOT_IN_CAT = "00000000-0000-0000-0000-000000000000";
 
     await expect(payCounterCash(cfg, { zoneId, lines: [] }, "0")).rejects.toMatchObject({
@@ -806,7 +811,7 @@ describe("counter basket payment", () => {
     });
 
     // 1.00 tendered against a 1.50 total.
-    const lines = [{ menuItemId: offers.offerFor(each.id), quantity: "1" }];
+    const lines = [{ menuItemId: offers.offerFor(staffDrinkId), quantity: "1" }];
     await expect(payCounterCash(cfg, { zoneId, lines }, "1.00")).rejects.toMatchObject({
       code: "management.request_invalid",
       params: { field: "tendered" },
@@ -818,8 +823,7 @@ describe("counter basket payment", () => {
   it("returns an empty qr when the fiscal backend offers no verification url", async () => {
     // `FakeFiscalBackend`'s records carry no verification link, so the ticket's `qr` default of ""
     // is exercised.
-    const { cfg, available, zoneId, offers } = await setupVenue();
-    const each = available.find((p) => p.pricingUnit === "each")!;
+    const { cfg, staffDrinkId, zoneId, offers } = await setupVenue();
 
     await FakeFiscalBackend.install(suite.db);
     const fake = new FakeFiscalBackend(suite.db);
@@ -832,7 +836,7 @@ describe("counter basket payment", () => {
       cfg,
       await counterFixtureOperator(suite.db, cfg.origin.deviceId),
       randomUUID(),
-      { zoneId, lines: [{ menuItemId: offers.offerFor(each.id), quantity: "1" }] },
+      { zoneId, lines: [{ menuItemId: offers.offerFor(staffDrinkId), quantity: "1" }] },
       "1.50",
     );
 

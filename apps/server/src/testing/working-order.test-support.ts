@@ -89,7 +89,10 @@ interface SeededVenue {
 export async function passItems(tx: Transaction) {
   return boardItems(await readScopedPassBoard(tx, EVERY));
 }
-export async function setupVenue(orderFlow: OrderFlow = "prepay"): Promise<SeededVenue> {
+export async function setupVenue(
+  orderFlow: OrderFlow = "prepay",
+  mainCoffee = false,
+): Promise<SeededVenue> {
   const eachUnitId = randomUUID();
   const kgUnitId = randomUUID();
   await db.insert(units).values([
@@ -176,6 +179,12 @@ export async function setupVenue(orderFlow: OrderFlow = "prepay"): Promise<Seede
       await offerMenuThroughZone(tx, zoneId, premium.id, {
         displayOrder: 1,
       });
+      // Independent offer prices require the dish to be absent from the main menu.
+      if (!mainCoffee) {
+        const main = await createMenu(tx, { name: "Main" });
+        await offerMenuThroughZone(tx, zoneId, main.id, { makeDefault: true });
+        await publishWorkingMenu(tx, main.id);
+      }
       await publishWorkingMenu(tx, cat.id);
       await publishWorkingMenu(tx, premium.id);
       return {

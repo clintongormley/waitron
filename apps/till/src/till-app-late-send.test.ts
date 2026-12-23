@@ -4569,6 +4569,66 @@ describe("an ended menu still offered to a table that ordered during its period"
       return el;
     }
 
+    it("adds a dish from a held staff menu at the ended main price on a new Counter order", async () => {
+      const { innerWidth, innerHeight } = window;
+      onTestFinished(() => page.viewport(innerWidth, innerHeight));
+      await page.viewport(1280, 800);
+      const main = { id: "morning", name: "Morning", products: ["Coffee"] };
+      const coffee = { ...offer(main, "Coffee"), unitPrice: "1.50" };
+      const read = async (): Promise<ZoneOffers> => {
+        const breakfast = counterMenus.menus[0]!;
+        return {
+          ...counterMenus,
+          menus: [
+            { ...breakfast, audience: "staff", pricingMenuId: main.id },
+            counterMenus.menus[1]!,
+            {
+              ...breakfast,
+              id: main.id,
+              name: main.name,
+              isDefault: false,
+              pricingMenuId: main.id,
+              structure: {
+                members: [{ kind: "product", menuItemId: coffee.id, productId: "Coffee" }],
+              },
+            },
+          ],
+          offers: [...counterMenus.offers, coffee],
+        };
+      };
+      const el = await counterBasket(
+        {
+          lastOrders: aroundTheEnd(BREAKFAST_MENU),
+          listDefaultZoneOffers: read,
+          listZoneOffers: read,
+          menuState: async () => polled(await read()),
+        },
+        { products: [] },
+      );
+      const counter = counterScreen(el);
+      emit(counter.shadowRoot!.querySelector("till-counter-floor")!, "counter-new-order");
+      await flush(el);
+      counter.store.addProduct(
+        menuOfferToTillProduct(offer(BREAKFAST_MENU, "Omelette"), "v1"),
+        "1",
+      );
+      await poll(el);
+      counterMenus = menu("lunch", "zone-bar", "prepay");
+      await poll(el);
+      await flush(el);
+      const browser = counter.shadowRoot!.querySelector<HTMLElement>("till-menu-browser")!;
+      const tiles = browser.shadowRoot!.querySelectorAll<HTMLElement>("wt-button.tile");
+      const tile = tiles[tileNames(browser).indexOf("Coffee")]!;
+      expect(tile.textContent).toContain("1.50");
+      await userEvent.click(tile);
+      await flush(el);
+      expect(counter.store.lines.map(({ product }) => product.menuItemId)).toContain(coffee.id);
+      expect(
+        counter.store.lines.find(({ product }) => product.menuItemId === coffee.id)!.product
+          .unitPrice,
+      ).toBe("1.50");
+    });
+
     it("keeps a Counter order's menu until it is paid and the next sale starts", async () => {
       const el = await heldCounter();
       const counter = counterScreen(el);

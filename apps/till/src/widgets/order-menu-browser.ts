@@ -18,6 +18,7 @@ import type { WorkingOrderStore } from "../state/working-order.js";
 import "./diet-filter.js";
 import "./menu-browser.js";
 import type { MenuPick } from "./menu-browser.js";
+import { pricingProducts } from "./menu-index.js";
 import { menuSwitcher } from "./menu-switcher.js";
 import type { CountWords } from "./menu-tiles.js";
 
@@ -78,6 +79,7 @@ export class OrderMenuBrowser {
       .products=${this.#browserProducts(products, menuId, filters)}
       .unfilteredProducts=${this.#unfilteredProducts(products, menuId, EMPTY_MENU_FILTERS)}
       .menus=${menus}
+      .pricingProducts=${pricingProducts(options)}
       .servedProducts=${visibleProducts(served, "", filters)}
       .unfilteredServedProducts=${visibleProducts(served, "", EMPTY_MENU_FILTERS)}
       .store=${store}

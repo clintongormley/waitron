@@ -4141,6 +4141,7 @@ describe("a handheld's zones", () => {
     "changed quantity",
     "other menu",
     "late repriced",
+    "main repriced",
     "two repriced",
     "two equal",
     "pay first",
@@ -4154,7 +4155,8 @@ describe("a handheld's zones", () => {
       const payFirst = kind.startsWith("pay first");
       const pair = kind.startsWith("two ");
       const secondPrice = kind === "two equal" ? "2.00" : "4.00";
-      const cross = pair || kind === "other menu" || kind === "late repriced";
+      const main = kind === "main repriced";
+      const cross = main || pair || kind === "other menu" || kind === "late repriced";
       const repriced = kind.endsWith("repriced");
       const phone = kind.startsWith("phone");
       if (kind !== "phone-portrait") {
@@ -4219,7 +4221,13 @@ describe("a handheld's zones", () => {
         for (const [i, id] of ["first", "later"].entries())
           screen.store.setLineCourse(i, id, { id, name: id, displayOrder: i, fireNowZoneIds: [] });
       }
-      if (cross)
+      if (main) {
+        const destination = otherMenu(zone, "3.00");
+        const staff = zoneOffers(zone);
+        destination.menus.push({ ...staff.menus[0]!, isDefault: false, audience: "staff" });
+        destination.offers.push(...staff.offers);
+        api.listZoneOffers.mockResolvedValue(destination);
+      } else if (cross)
         api.listZoneOffers.mockResolvedValue(otherMenu(zone, pair && repriced ? "3.00" : "2.00"));
       else if (repriced) {
         const offers = zoneOffers(zone);
@@ -4269,7 +4277,7 @@ describe("a handheld's zones", () => {
         .getByRole("button", {
           name: skip
             ? "No guests"
-            : payFirst || (repriced && (!cross || pair)) || held
+            : payFirst || (repriced && (!cross || pair || main)) || held
               ? "Seat"
               : pair
                 ? "Send 2"

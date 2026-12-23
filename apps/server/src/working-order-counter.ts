@@ -247,7 +247,7 @@ export function sendCounterRound(
             cfg,
             id,
             { ...editable, newWork: "none" },
-            matchBasketLines(additions, request, true),
+            await matchBasketLines(tx, id, additions, request, true),
             operatorId,
             attendance,
             request.lateSend,

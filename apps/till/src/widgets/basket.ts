@@ -55,6 +55,7 @@ import {
   emitBasketAdjustment,
 } from "./basket-adjustment-actions.js";
 import type { Station, TabLine } from "../api/kitchen-api.js";
+import { editableSizes, type SizeZone } from "./menu-index.js";
 import type { TillProduct } from "../api/menu-api.js";
 import { leavingSheet } from "./leaving-sheet.js";
 
@@ -73,6 +74,7 @@ export class TillBasket extends LitElement {
   static override styles = basketStyles;
 
   /** The same working order payment reads. Set before the widget connects and subscribes. */
+  @property({ attribute: false }) zone?: SizeZone;
   @property({ attribute: false }) store!: WorkingOrderStore;
   @property({ attribute: false }) coursePrices?: ReadonlyMap<OrderLine, CoursePrice>;
   @property({ attribute: false }) placedPrice?: (line: OrderLine) => string | undefined;
@@ -252,7 +254,7 @@ export class TillBasket extends LitElement {
   #openModifierPicker(line: OrderLine): void {
     if (!this.lineDetails || this.store.sending || this.orderInFlight) return;
     this.modifierLine = line;
-    this.#modifierProduct = line.product;
+    this.#modifierProduct = editableSizes(line, this.zone);
     this.#modifierSelection = {
       extras: line.extras ?? [],
       options: line.options ?? [],
@@ -421,6 +423,7 @@ export class TillBasket extends LitElement {
       this.#modifierProduct = refreshProductDeclarations(
         this.#modifierProduct,
         this.modifierLine.product,
+        this.zone?.products,
       );
     if (changed.has("nutritionLines") || changed.has("storedLines")) {
       this.#savedLines = indexRecordedBasketLines(

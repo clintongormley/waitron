@@ -5,6 +5,10 @@ import {
   type SectionStep,
 } from "@waitron/shared";
 import type { TillProduct, TillZoneMenu } from "../api/menu-api.js";
+import { pricingMenu } from "../state/zone-offer-index.js";
+import { visibleProducts, type MenuFilters } from "../menu-filter.js";
+import type { OfferedMenu } from "../state/ended-menus.js";
+import type { OrderLine } from "../state/working-order.js";
 import type { OrderingCopy } from "../state/set-menus.js";
 
 export type SectionNode = Extract<DocumentMember, { kind: "section" }>;
@@ -44,4 +48,119 @@ export function indexMenu(
     (id) => offers.get(id),
     (id) => copies.some(({ copy }) => copy.menuId === id),
   );
+}
+
+export function withOtherSizes(first: TillProduct, other: TillProduct): TillProduct {
+  const sizes = first.variants ?? [];
+  const extra = other.variants?.filter((size) => !sizes.some((row) => row.id === size.id));
+  if (!extra?.length) return first;
+  return {
+    ...first,
+    variants: [...sizes, ...extra.map((size) => ({ ...size, sizeOffer: size.sizeOffer ?? other }))],
+  };
+}
+
+export interface SizeZone {
+  products: readonly TillProduct[];
+  menus: readonly Pick<
+    OfferedMenu,
+    "id" | "orderable" | "isDefault" | "audience" | "endedPeriodName" | "pricingMenuId" | "stopped"
+  >[];
+}
+
+export function pricingProducts({ products, menus }: SizeZone): TillProduct[] {
+  return [...products, ...menus.flatMap((menu) => menu.stopped ?? [])];
+}
+
+export function editableSizes(line: OrderLine, zone?: SizeZone): TillProduct {
+  const { product } = line;
+  if (
+    !zone ||
+    !product.variantId ||
+    product.variants?.length === 0 ||
+    line.setMenuId !== undefined ||
+    line.workingOrderLineId !== undefined
+  )
+    return product;
+  const source = zone.menus.find((menu) => menu.id === product.menuId);
+  if (!source) return product;
+  const main = pricingMenu(zone.menus, source);
+  const offers = pricingProducts(zone).filter(
+    (row) =>
+      row.id === product.id &&
+      row.ordering !== "not_sold_separately" &&
+      zone.menus.some(
+        (menu) =>
+          menu.id === row.menuId &&
+          (menu.orderable ||
+            (source.endedPeriodName != null && menu.endedPeriodName === source.endedPeriodName)) &&
+          pricingMenu(zone.menus, menu) === main,
+      ),
+  );
+  const own = offers.find((row) => row.menuItemId === product.menuItemId);
+  if (!own?.variants?.some((size) => size.id === product.variantId)) return product;
+  const preferred = offers.find((row) => row.menuId === main) ?? own;
+  return [preferred, own, ...offers].reduce<TillProduct>(withOtherSizes, {
+    ...product,
+    variants: [],
+  });
+}
+
+export function pricedTiles(
+  index: MenuIndex,
+  menu: TillZoneMenu,
+  browser: {
+    menus: readonly TillZoneMenu[];
+    filters: MenuFilters;
+    pricingProducts?: TillProduct[];
+    servedProducts: TillProduct[];
+    unfilteredServedProducts?: TillProduct[];
+  },
+): MenuIndex {
+  const mainId = pricingMenu(browser.menus, menu);
+  if (!mainId || menu.id === mainId) return index;
+  return {
+    ...index,
+    products: pricedProducts(
+      index.products,
+      mainId,
+      browser.pricingProducts
+        ? visibleProducts(browser.pricingProducts, "", browser.filters)
+        : browser.servedProducts,
+      browser.pricingProducts ?? browser.unfilteredServedProducts,
+    ),
+  };
+}
+
+export function pricedProducts(
+  input: ReadonlyMap<string, TillProduct>,
+  mainId: string,
+  served: TillProduct[],
+  all = served,
+) {
+  const products = new Map(input);
+  const visible = new Map(
+    served
+      .filter((row) => row.menuId === mainId && row.ordering !== "not_sold_separately")
+      .map((row) => [row.id, row]),
+  );
+  for (const offer of all) {
+    if (offer.menuId !== mainId || offer.ordering === "not_sold_separately") continue;
+    const tile = products.get(offer.id);
+    if (!tile) continue;
+    const match = visible.get(offer.id);
+    if (!tile.variants?.length && !offer.variants?.length) {
+      if (match) products.set(offer.id, match);
+      else products.delete(offer.id);
+    } else if (tile.variants?.length && offer.variants?.length) {
+      const variants = tile.variants.flatMap((size) => {
+        if (!offer.variants!.some((row) => row.id === size.id)) return [size];
+        const sold = match?.variants?.find((row) => row.id === size.id);
+        return sold ? [{ ...sold, sizeOffer: match }] : [];
+      });
+      if (variants.length) products.set(offer.id, { ...tile, variants });
+      else products.delete(offer.id);
+    }
+  }
+  return products;
 }

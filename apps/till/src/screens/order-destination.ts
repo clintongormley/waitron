@@ -36,7 +36,7 @@ import { placeDraftLines } from "../state/draft-place.js";
 import type { OrderLine } from "../state/working-order.js";
 import type { TillCourse } from "../api/device-session-api.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
-import { ZoneOfferIndex } from "../state/zone-offer-index.js";
+import { pricingMenu, ZoneOfferIndex } from "../state/zone-offer-index.js";
 import { fromDraftLine, lineKey, toDraftLineInput } from "../state/draft-lines.js";
 import { lineProductName } from "../widgets/product-name.js";
 import { isNetworkFailure } from "../api/client.js";
@@ -214,7 +214,9 @@ export class OrderDestination extends LitElement {
   async #preview(zoneId: string, lines: OrderLine[], named = false) {
     const menus = this.options.menuOffers;
     const offers = new ZoneOfferIndex();
-    offers.load(await menus.readZoneOffers(zoneId));
+    const destination = await menus.readZoneOffers(zoneId);
+    offers.load(destination);
+    const mainMenuId = pricingMenu(destination.menus);
     const versions = offers.versions;
     const before: OrderLine[] = [];
     const after: OrderLine[] = [];
@@ -234,6 +236,7 @@ export class OrderDestination extends LitElement {
         offers.live,
         versions,
         offers.selectable,
+        mainMenuId,
       );
       if (typeof match === "string" || "missingExtra" in match) {
         if (named)

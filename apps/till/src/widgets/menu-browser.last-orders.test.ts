@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { DEFAULT_HOME_ORDER, type DocumentMember } from "@waitron/shared";
+import { formatMoney, DEFAULT_HOME_ORDER, type DocumentMember } from "@waitron/shared";
 import { es } from "../i18n/strings.js";
 import { galicianOrderEntry } from "../i18n/strings/order-gl.js";
 import { currentLocale, fill, setLocale } from "../i18n/t.js";
@@ -493,6 +493,31 @@ describe("search after a period ends", () => {
       headings,
     };
   }
+
+  it("prices a stopped staff dish from its ended period's main menu", async () => {
+    const staff = {
+      ...lunch,
+      audience: "staff" as const,
+      endedPeriodName: "Lunch",
+      pricingMenuId: "main",
+      stopped: [{ ...product("hake", "menu-lunch"), unitPrice: "6.00" }],
+    };
+    const main = {
+      ...lunch,
+      id: "main",
+      endedPeriodName: "Lunch",
+      pricingMenuId: "main",
+      stopped: [{ ...product("hake", "main"), menuItemId: "mi-main", unitPrice: "8.00" }],
+    };
+    const { el } = await searched("hake", [main], { shown: staff });
+    const tile = el.shadowRoot!.querySelector<HTMLElement>('[data-region="results"] .tile')!;
+    expect
+      .soft(tile.querySelector(".price")!.textContent)
+      .toBe(formatMoney("8.00", currentLocale()));
+    tile.click();
+    await el.updateComplete;
+    expect(el.store.lines[0]!.product).toMatchObject({ menuItemId: "mi-main", unitPrice: "8.00" });
+  });
 
   it("lists a stopped dish faded with the clock under the period's name, and tapping adds it", async () => {
     const { el, group, named } = await searched("hake");

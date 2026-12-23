@@ -366,7 +366,6 @@ export class TillMenuOffers {
       Partial<Pick<ZoneOffers, "context" | "defaultMenuId">>,
     loaded = true,
   ): void {
-    const before = this.tableOffers.versions;
     const deferGrid =
       loaded &&
       zoneId === this.host.tableZoneId() &&
@@ -386,7 +385,7 @@ export class TillMenuOffers {
       );
     if (zoneId !== this.host.tableZoneId()) this.host.setTableDining(null);
     this.host.setTableZoneId(zoneId);
-    this.tableOffers.load(zoneOffers, loaded);
+    const pricesMoved = this.tableOffers.load(zoneOffers, loaded);
     if (deferGrid) {
       this.#pendingTableMenus = zoneOffers.menus;
       this.#tableShown.setMenus(
@@ -412,9 +411,7 @@ export class TillMenuOffers {
       this.host.setTableDining(zoneOffers.context.dining ?? null);
     this.#tableShown.setProducts(this.#tableGridOffers.products());
     if (!loaded) return;
-    const { versions } = this.tableOffers;
-    if (versions.size !== before.size || [...versions].some(([id, v]) => before.get(id) !== v))
-      this.#draftRefreshDue = true;
+    if (pricesMoved) this.#draftRefreshDue = true;
     this.reshowDraftOffers();
     const products = this.tableOffers.products();
     this.refreshDraftDeclarations(products);
@@ -531,7 +528,8 @@ export class TillMenuOffers {
   /** Marks each unsaved basket line that cannot be sold as it stands against the counter's offers,
    * and works out whether Pay is held. */
   evaluateBasket(notify = true): void {
-    const versions = this.counterOffers.versions;
+    const stale = (line: OrderLine) =>
+      isStale(line, this.counterOffers.versions, lookup, this.counterOffers.basketOffer(line));
     const lookup = this.#counterSetMenuLookup();
     const store = this.host.store();
     this.#remarkOn(store, () => this.evaluateBasket());
@@ -539,12 +537,10 @@ export class TillMenuOffers {
     store.setBlocked(this.counterOffers.blocks(store.lines, lookup), notify);
     store.setEndedPeriods(this.counterOffers.endedPeriods(store.lines, store.lastOrders), notify);
     const unsaved = this.host.store().lines.filter((line) => line.workingOrderLineId === undefined);
-    this.host.setBasketStale(
-      unsaved.some((line) => line.blocked === undefined && isStale(line, versions, lookup)),
-    );
+    this.host.setBasketStale(unsaved.some((line) => line.blocked === undefined && stale(line)));
     this.host.setBasketHeld(
       this.host.store().editsHeldFor !== "card_unanswered" &&
-        unsaved.some((line) => line.blocked !== undefined || isStale(line, versions, lookup)),
+        unsaved.some((line) => line.blocked !== undefined || stale(line)),
     );
   }
 
@@ -875,7 +871,7 @@ export class TillMenuOffers {
   ): "adopted" | "confirming" {
     const setMenuOffer =
       offers === this.tableOffers ? this.tableSetMenuLookup() : this.#counterSetMenuLookup();
-    const outcome = refreshBasket(store.lines, offers.live, offers.versions, setMenuOffer);
+    const outcome = refreshBasket(store.lines, offers.live, offers.versions, setMenuOffer, offers);
     if (outcome.changed.length === 0 && outcome.blocked.length === 0) {
       if (outcome.adopted.size > 0) store.adoptLines(outcome.adopted);
       return "adopted";

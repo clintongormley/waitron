@@ -812,6 +812,7 @@ export class TillCounterScreen extends LitElement {
             .placedPrice=${placedPrice}
             .coursePrices=${coursePrices}
             .ungroupedSetMenuPrice=${ungroupedPrice}
+            .zone=${this}
             .lineDetails=${true}
             .compactRows=${this.#editsDraft}
             .draftPortionRows=${portions}

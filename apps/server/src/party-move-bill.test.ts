@@ -15,10 +15,16 @@ import {
   updateHeldOrder,
 } from "./testing/order-writer-fixture.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
-import { configureZone, createDepartment, setRoutingCell } from "@waitron/venue-service";
+import {
+  configureZone,
+  createDepartment,
+  menuPeriods,
+  updateMenuPeriod,
+  setRoutingCell,
+} from "@waitron/venue-service";
 import { randomUUID } from "node:crypto";
 import { asc, eq, sql } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
@@ -57,6 +63,7 @@ import {
   cashContribution,
   commandFor,
   counterOrder,
+  departmentOf,
   inTx,
   linesOf,
   nameParty,
@@ -1125,11 +1132,28 @@ describe("move a counter order into a party", () => {
     },
   );
 
+  async function temporaryPrice(zoneId: string, product: string, price: string) {
+    const department = await departmentOf(v, zoneId);
+    const periods = await inTx(v, (tx) =>
+      tx.select().from(menuPeriods).where(eq(menuPeriods.departmentId, department)),
+    );
+    const period = periods.find((p) => p.name === "Always");
+    onTestFinished(async () => {
+      await inTx(v, (tx) =>
+        updateMenuPeriod(tx, period!.id, {
+          menuId: period!.menuId,
+          staffMenuIds: period!.staffMenuIds,
+        }),
+      );
+    });
+    return pricedInZone(v, zoneId, product, price);
+  }
+
   it.each(["1", "2"])(
     "uses the counter offer and price for a room dish on another menu (quantity %s)",
     async (quantity) => {
       const id = randomUUID();
-      const menuItemId = await pricedInZone(v, v.tables.zoneId, "Burger", "10.00");
+      const menuItemId = await temporaryPrice(v.tables.zoneId, "Burger", "10.00");
       const lines = [{ menuItemId, quantity }];
       await parkOrder({ db: v.db }, v.cfg, {
         id,
@@ -1161,6 +1185,7 @@ describe("move a counter order into a party", () => {
   it("seats a counter dish under the table menu entry without sending it", async () => {
     const id = randomUUID();
     const tableId = await v.table("Another menu");
+    await temporaryPrice(v.counter.zoneId, "Water", "2.00");
     const lines = [counterBeer, v.counterItem(BEER)].map((menuItemId) => ({
       menuItemId,
       quantity: "1",
@@ -1187,9 +1212,10 @@ describe("move a counter order into a party", () => {
     expect(await ticketsOf(id)).toEqual([]);
   });
 
-  it("keeps a room order parked when two counter offers match", async () => {
+  it.each([true, false])("two counter matches, one on the main menu: %s", async (onMain) => {
+    if (!onMain) await temporaryPrice(v.counter.zoneId, "Water", "2.00");
     const id = randomUUID();
-    const menuItemId = await pricedInZone(v, v.tables.zoneId, BEER, "2.00");
+    const menuItemId = await temporaryPrice(v.tables.zoneId, BEER, "2.00");
     const lines = [{ menuItemId, quantity: "1" }];
     await parkOrder({ db: v.db }, v.cfg, {
       id,
@@ -1201,6 +1227,12 @@ describe("move a counter order into a party", () => {
     const before = await snapshot([], [id], []);
     const placement = { revision: (await billRow(v, id)).revision, guestCount: null, lines };
     const zoneId = v.counter.zoneId;
+    if (onMain) {
+      await move(id, { counter: { zoneId } }, { partyId: null, otherPartyId: null, placement });
+      expect(await lineRows(id)).toMatchObject([{ menuItemId: counterBeer, unitPriceGross: 350 }]);
+      expect(await ticketsOf(id)).toEqual([]);
+      return;
+    }
     await expect(
       move(id, { counter: { zoneId } }, { partyId: null, otherPartyId: null, placement }),
     ).rejects.toMatchObject({
@@ -1262,7 +1294,7 @@ describe("move a counter order into a party", () => {
     const tableId = await v.table("Table with another menu");
     const id = randomUUID();
     await inTx(v, (tx) => updateProduct(tx, v.productId("Water"), { allergens: { milk: {} } }));
-    const menuItemId = await pricedInZone(v, v.counter.zoneId, "Water", "2.00");
+    const menuItemId = await temporaryPrice(v.counter.zoneId, "Water", "2.00");
     const lines = [{ menuItemId, quantity: "1" }];
     await parkOrder({ db: v.db }, v.cfg, {
       id,
@@ -1288,7 +1320,7 @@ describe("move a counter order into a party", () => {
     const { listId, productId } = await inTx(v, (tx) =>
       addExtraList(tx, v.productId("Flan"), "Cream"),
     );
-    const menuItemId = await pricedInZone(v, v.counter.zoneId, "Flan", "5.00");
+    const menuItemId = await temporaryPrice(v.counter.zoneId, "Flan", "5.00");
     const lines = [
       { menuItemId, quantity: "1", extras: [{ listId, picks: [{ productId, quantity: 1 }] }] },
     ];

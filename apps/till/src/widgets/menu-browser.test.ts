@@ -1947,7 +1947,7 @@ describe("till-menu-browser", () => {
         {
           menu: "menu-drinks",
           heading: "Drinks",
-          names: ["Cola", "Cold brew", "Coconut water"],
+          names: ["Cold brew", "Coconut water"],
           empty: null,
         },
       ]);
@@ -2010,26 +2010,230 @@ describe("till-menu-browser", () => {
       expect(names(entries(el, "results"))).toEqual(["Pancakes"]);
     });
 
-    it("shows a product on two menus once in each, at each menu's price, and rings up the tapped menu's offer", async () => {
-      const { el, store } = await served();
+    it("sells a staff dish the main menu offers only as an extra", async () => {
+      const staff = { ...drinksMenu(), audience: "staff" as const };
+      const main = { ...cola, menuId: "menu-lunch", ordering: "not_sold_separately" as const };
+      const { el } = await served({
+        menu: staff,
+        menus: [staff, lunch()],
+        products: DRINKS_PRODUCTS,
+        servedProducts: [...DRINKS_PRODUCTS, main],
+      });
+      await tap(el, entry(el, "structure", "Soft (EN)"));
+      expect(entry(el, "section", "Cola").querySelector(".price")!.textContent).toBe(
+        formatMoney("2.20", currentLocale()),
+      );
       await search(el, "cola");
-      expect(groups(el).map((group) => [group.menu, group.names])).toEqual([
-        ["menu-lunch", ["Cola"]],
-        ["menu-drinks", ["Cola"]],
-      ]);
-      const price = (tile: Button) => tile.querySelector(".price")!.textContent;
-      expect(price(groupEntry(el, "menu-lunch", "Cola"))).toBe(
-        `${formatMoney("1.50", currentLocale())}`,
-      );
-      expect(price(groupEntry(el, "menu-drinks", "Cola"))).toBe(
-        `${formatMoney("2.20", currentLocale())}`,
-      );
-      await tap(el, groupEntry(el, "menu-drinks", "Cola"));
-      expect(store.lines).toHaveLength(1);
-      expect(store.lines[0]!.product.menuItemId).toBe("mi-drinks-cola");
-      expect(store.lines[0]!.product.menuVersionId).toBe("v-drinks");
-      expect(store.lines[0]!.product.unitPrice).toBe("2.20");
+      await tap(el, entry(el, "results", "Cola"));
+      expect(el.store.lines[0]!.product).toMatchObject({
+        menuItemId: "mi-drinks-cola",
+        unitPrice: "2.20",
+      });
     });
+
+    it("shows and adds the main offer from a remembered staff menu, including a new publication", async () => {
+      const staff = { ...drinksMenu(), audience: "staff" as const };
+      const main = { ...cola, menuId: "menu-lunch" };
+      const { el, store } = await served({
+        menu: staff,
+        menus: [staff, lunch()],
+        products: DRINKS_PRODUCTS,
+        servedProducts: [...DRINKS_PRODUCTS, main],
+      });
+      await tap(el, entry(el, "structure", "Soft (EN)"));
+      const tile = () => entry(el, "section", "Cola");
+      expect(tile().querySelector(".price")!.textContent).toBe(
+        formatMoney("1.50", currentLocale()),
+      );
+      el.servedProducts = [...DRINKS_PRODUCTS, { ...main, menuVersionId: "v2", unitPrice: "1.80" }];
+      await el.updateComplete;
+      expect(tile().querySelector(".price")!.textContent).toBe(
+        formatMoney("1.80", currentLocale()),
+      );
+      await tap(el, tile());
+      expect(store.lines).toMatchObject([
+        { product: { menuItemId: "mi-cola", menuVersionId: "v2", unitPrice: "1.80" } },
+      ]);
+    });
+
+    it.each([
+      ["plain", true],
+      ["plain", false],
+      ["sized", true],
+      ["sized", false],
+    ] as const)(
+      "search keeps the main %s offer when only one menu has sizes (staff open %s)",
+      async (form, staffOpen) => {
+        const staff = { ...drinksMenu(), audience: "staff" as const };
+        const menu = lunch({ structure: { members: [member("cold-brew")] } });
+        const main = product("cold-brew", "Cold brew", {
+          menuId: menu.id,
+          ...(form === "sized"
+            ? { variants: [{ ...coldBrew.variants![0]!, unitPrice: "3.50" }] }
+            : {}),
+        });
+        const other =
+          form === "plain"
+            ? coldBrew
+            : offerOn("drinks", "cold-brew", "Cold brew", { unitPrice: "2.00" });
+        const { el, store } = await served({
+          menu: staffOpen ? staff : menu,
+          menus: [staff, menu],
+          products: staffOpen ? [other] : [main],
+          servedProducts: [other, main],
+        });
+        await search(el, "cold brew");
+        expect(names(entries(el, "results"))).toEqual(["Cold brew"]);
+        const tile = entry(el, "results", "Cold brew");
+        expect(tile.querySelector(".price")!.textContent).toContain(
+          formatMoney(form === "plain" ? "1.50" : "3.50", currentLocale()),
+        );
+        await tap(el, tile);
+        if (form === "plain") expect(store.lines[0]?.product.menuItemId).toBe("mi-cold-brew");
+        else
+          expect(
+            root(el).querySelector("till-modifier-picker")!.product.variants![0]!.unitPrice,
+          ).toBe("3.50");
+      },
+    );
+
+    it.each([
+      ["Large", 0, "mi-cold-brew", "v1", "3.50"],
+      ["Large via information", 0, "mi-cold-brew", "v1", "3.50"],
+      ["Small via search information", 1, "mi-drinks-cold-brew", "v-drinks", "2.00"],
+      ["Small", 1, "mi-drinks-cold-brew", "v-drinks", "2.00"],
+      ["Small via search", 1, "mi-drinks-cold-brew", "v-drinks", "2.00"],
+    ] as const)(
+      "prices %s by size when only Large is on the main menu",
+      async (label, choice, menuItemId, menuVersionId, unitPrice) => {
+        const staff = { ...drinksMenu(), audience: "staff" as const };
+        const large = { ...coldBrew.variants![0]!, allergens: {} };
+        const small = { ...large, id: "small", name: "Small", unitPrice: "2.00" };
+        const both = { ...coldBrew, variants: [large, small] };
+        const main = product("cold-brew", "Cold brew", {
+          menuId: "menu-lunch",
+          variants: [{ ...large, unitPrice: "3.50", allergens: { milk: {} } }],
+        });
+        const menu = lunch({ structure: { members: [member("cold-brew")] } });
+        const searching = label.includes("search");
+        const { el, store } = await served({
+          menu: searching ? menu : staff,
+          menus: [staff, menu],
+          products: searching ? [main] : [both],
+          servedProducts: [both, main],
+        });
+        if (searching) {
+          await search(el, "cold brew");
+          expect(names(entries(el, "results"))).toEqual(["Cold brew"]);
+        }
+        const tile = entry(el, searching ? "results" : "structure", "Cold brew");
+        expect(tile.querySelector(".price")!.textContent).toBe(
+          `${formatMoney("2.00", currentLocale())}–${formatMoney("3.50", currentLocale())}`,
+        );
+        if (label.includes("information")) {
+          tile.dispatchEvent(
+            new KeyboardEvent("keydown", { key: "F10", shiftKey: true, bubbles: true }),
+          );
+          await el.updateComplete;
+          const info = root(el).querySelector("till-product-info")!;
+          await info.updateComplete;
+          await userEvent.click(info.shadowRoot!.querySelector("[data-add]")!);
+          await el.updateComplete;
+        } else await tap(el, tile);
+        const picker = root(el).querySelector("till-modifier-picker")!;
+        await picker.updateComplete;
+        expect
+          .soft(picker.product.variants!.map((size) => size.allergens))
+          .toEqual([{ milk: {} }, {}]);
+        if (label === "Small") {
+          el.servedProducts = [
+            both,
+            { ...main, variants: [{ ...main.variants![0]!, allergens: { fish: {} } }] },
+          ];
+          await el.updateComplete;
+          await picker.updateComplete;
+          expect(picker.product.variants!.map((size) => size.allergens)).toEqual([
+            { fish: {} },
+            {},
+          ]);
+        }
+        const fields = picker.shadowRoot!;
+        fields.querySelectorAll<HTMLElement>('wt-choice-tile[id^="variant-"]')[choice]!.click();
+        await picker.updateComplete;
+        await userEvent.click(fields.querySelector(".confirm")!);
+        expect(store.lines[0]!.product.allergens).toEqual(choice === 0 ? { milk: {} } : {});
+        expect(store.lines).toMatchObject([{ product: { menuItemId, menuVersionId, unitPrice } }]);
+      },
+    );
+
+    it("keeps Lunch prices on a late staff tile, in search and in the basket during Dinner", async () => {
+      const ended = {
+        endedPeriodName: "Lunch",
+        periodName: "Lunch",
+        pricingMenuId: "menu-lunch",
+      };
+      const staff = { ...drinksMenu(), ...ended, audience: "staff" as const };
+      const main = { ...lunch(), ...ended, isDefault: false };
+      const dinner = { ...brunchMenu(), isDefault: true };
+      const { el, store } = await served({
+        menu: staff,
+        menus: [dinner, staff, main],
+        products: DRINKS_PRODUCTS,
+        servedProducts: [
+          ...DRINKS_PRODUCTS,
+          { ...cola, menuId: main.id },
+          offerOn("brunch", "cola", "Cola", { unitPrice: "4.00" }),
+        ],
+      });
+      await tap(el, entry(el, "structure", "Soft (EN)"));
+      const price = formatMoney("1.50", currentLocale());
+      expect(entry(el, "section", "Cola").querySelector(".price")!.textContent).toBe(price);
+      await search(el, "cola");
+      const hit = groupEntry(el, staff.id, "Cola");
+      expect(hit.querySelector(".price")!.textContent).toBe(price);
+      await tap(el, hit);
+      expect(store.lines).toMatchObject([
+        { product: { menuItemId: "mi-cola", menuVersionId: "v1", unitPrice: "1.50" } },
+      ]);
+    });
+
+    it("keeps a filtered main dish off the staff tiles", async () => {
+      const staff = { ...drinksMenu(), audience: "staff" as const };
+      const main = { ...cola, menuId: "menu-lunch", allergens: { milk: {} } };
+      const { el } = await served({
+        menu: staff,
+        menus: [staff, lunch()],
+        products: DRINKS_PRODUCTS,
+        servedProducts: DRINKS_PRODUCTS,
+        unfilteredServedProducts: [...DRINKS_PRODUCTS, main],
+        filters: { diets: [], exclude: { milk: "all" } },
+      });
+      await tap(el, entry(el, "structure", "Soft (EN)"));
+      expect(names(entries(el, "section"))).toEqual(["Coconut water"]);
+    });
+
+    it.each(["menu-lunch", "menu-drinks"])(
+      "search from %s shows one dish and adds the main offer",
+      async (open) => {
+        const staff = { ...drinksMenu(), audience: "staff" as const };
+        const main = lunch();
+        const products = PRODUCTS.map((row) => ({ ...row, menuId: main.id }));
+        const { el, store } = await served({
+          menu: open === main.id ? main : staff,
+          products: open === main.id ? products : DRINKS_PRODUCTS,
+          menus: [main, staff],
+          servedProducts: [...products, ...DRINKS_PRODUCTS],
+        });
+        await search(el, "cola");
+        expect(groups(el).map((group) => [group.menu, group.names])).toEqual([[open, ["Cola"]]]);
+        const hit = groupEntry(el, open, "Cola");
+        expect(hit.querySelector(".price")!.textContent).toBe(formatMoney("1.50", currentLocale()));
+        await tap(el, hit);
+        expect(store.lines).toMatchObject([
+          { product: { menuItemId: "mi-cola", menuVersionId: "v1", unitPrice: "1.50" } },
+        ]);
+      },
+    );
 
     it("opens another menu's product with that menu's choices", async () => {
       const { el, store } = await served();

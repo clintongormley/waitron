@@ -129,7 +129,7 @@ export class EndedMenuOffers {
   offersEnded(product: TillProduct): boolean {
     return this.#shown.some(
       (menu) =>
-        menu.id === product.menuId &&
+        pricesFrom(menu, product) &&
         (menu.until !== undefined || menu.held !== undefined || isStoppedOf(menu, product)),
     );
   }
@@ -184,11 +184,18 @@ function isStoppedOf(menu: OfferedMenu, product: TillProduct): boolean {
   return menu.stopped?.some((dish) => dish.menuItemId === product.menuItemId) === true;
 }
 
+function pricesFrom(menu: OfferedMenu, product: TillProduct): boolean {
+  return (
+    menu.id === product.menuId ||
+    (menu.pricingMenuId !== undefined && menu.pricingMenuId === product.menuId)
+  );
+}
+
 /** Whether `product` can be added from `menus`: its menu is orderable, or it is a stopped dish of
  * an ended menu that search shows. */
 export function sellsFrom(menus: readonly OfferedMenu[], product: TillProduct): boolean {
   return menus.some(
-    (menu) => menu.id === product.menuId && (menu.orderable || isStoppedOf(menu, product)),
+    (menu) => pricesFrom(menu, product) && (menu.orderable || isStoppedOf(menu, product)),
   );
 }
 

@@ -1103,6 +1103,50 @@ describe("till-modifier-picker", () => {
       ]);
     });
 
+    it("uses the chosen size's menu for extras and options", async () => {
+      const store = new WorkingOrderStore();
+      const lunch = {
+        ...burger,
+        menuItemId: "lunch",
+        offeredModifiers: [
+          { ...extrasList, items: [offeredItem("p-bacon", "Bacon", "0.50")] },
+          cookedList,
+        ],
+      };
+      const small = {
+        ...sellingValuesOf(burger),
+        id: "small",
+        name: "Small",
+        unitPrice: "5.00",
+        available: true,
+      };
+      const { el, picker } = await openPicker(
+        {
+          ...burger,
+          offeredModifiers: [extrasList],
+          variants: [
+            small,
+            { ...small, id: "large", name: "Large", unitPrice: "9.00", sizeOffer: lunch },
+          ],
+        },
+        "Burger",
+        store,
+      );
+      radios(picker)[1]!.click();
+      await picker.updateComplete;
+      pickBox(picker, "list-extras", "p-bacon")!.click();
+      await picker.updateComplete;
+      addButton(picker).click();
+      await el.updateComplete;
+      expect(store.lines).toMatchObject([
+        {
+          product: { menuItemId: "lunch", variantId: "large" },
+          extras: [{ productId: "p-bacon", price: "0.50" }],
+          options: [{ listId: "list-cooked", labelId: "label-medium" }],
+        },
+      ]);
+    });
+
     it("rings the chosen variant's price after another is picked", async () => {
       const store = new WorkingOrderStore();
       const { el, picker } = await openPicker(wineProduct, "House wine", store);

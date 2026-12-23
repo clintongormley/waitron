@@ -5,7 +5,6 @@ import {
   type ResolvedExtraList,
   readProductModifiers,
   readOptionListsByIds,
-  menusOfVersions,
   type GrossLines,
   grossBasketWithOptions,
   NO_LIVE_FIELDS,
@@ -59,6 +58,7 @@ import {
   namedPicks,
   buildLineExtras,
 } from "./modifier-selection.js";
+import { basketPriceOffer, readBasketOffers } from "./working-order-offers.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { type RetainedCourseLine, RETAINED_COURSE } from "./retained-course.js";
 import { SET_MENU_DRAFT_LINE, type SetMenuDraftLine } from "./set-menu-bill.js";
@@ -210,48 +210,6 @@ export async function productOptionLists(
       }),
     ]),
   );
-}
-/**
- * The offers `menuItemIds` names from the zone's live menu versions, once every version the basket's
- * lines assert is live (`menu.version_changed` otherwise, before anything is priced or written). An
- * asserted id that is no menu version at all is a malformed request.
- */
-export async function readBasketOffers(
-  tx: Transaction,
-  workingOrderId: string,
-  zoneId: string | undefined,
-  lines: readonly { menuVersionId?: unknown; [SET_MENU_DRAFT_LINE]?: SetMenuDraftLine }[],
-  menuItemIds: readonly unknown[],
-): Promise<ZoneOffers> {
-  if (zoneId === undefined) {
-    throw new AppError("order.service_context_missing", { workingOrderId });
-  }
-  const versionIds = new Set<string>();
-  for (const { menuVersionId, [SET_MENU_DRAFT_LINE]: draft } of lines) {
-    if (menuVersionId === undefined || draft !== undefined) continue;
-    if (typeof menuVersionId !== "string" || !isUuid(menuVersionId)) {
-      throw new AppError("management.request_invalid", { field: "menuVersionId" });
-    }
-    versionIds.add(menuVersionId.toLowerCase());
-  }
-  const named = menuItemIds.filter((id): id is string => typeof id === "string");
-  const offers = await VENUE_SERVICE.listZoneOffers(tx, zoneId, {
-    menuItemIds: named,
-    withDefault: false,
-  });
-  const live = new Set(offers.menus.map((menu) => menu.versionId));
-  const stale = [...versionIds].filter((versionId) => !live.has(versionId));
-  if (stale.length === 0) return offers;
-  // Only a refusal is left: its details name each stale version's menu, which is looked up here.
-  const menus = await menusOfVersions(tx, stale);
-  if (menus.size < stale.length) {
-    throw new AppError("management.request_invalid", { field: "menuVersionId" });
-  }
-  return VENUE_SERVICE.listZoneOffers(tx, zoneId, {
-    asserted: [...menus].map(([versionId, menuId]) => ({ menuId, versionId })),
-    menuItemIds: named,
-    withDefault: false,
-  });
 }
 /**
  * Marks a requested line that only prices extras added to a stored dish: its dish row is discarded,
@@ -507,6 +465,7 @@ export async function priceOrderLines(
   }[] = [];
   const endedDishes: { id: string; productId: string; periodId: string }[] = [];
   const versionOf = new Map(offers.menus.map((menu) => [menu.id, menu.versionId]));
+  const mainOffer = basketPriceOffer(offers, versionOf);
   const lines = requestedLines.map((line, index) => {
     // The wire body is JSON, so a line may still name a product the types no longer carry, or the
     // string spelling of an answer only the server settles.
@@ -521,13 +480,14 @@ export async function priceOrderLines(
     const setMenu = line[SET_MENU_DRAFT_LINE];
     const selected = selectedSetMenu(line);
     const isSetMenu = setMenu !== undefined || line[STORED_SET_MENU_OFFER] !== undefined;
-    const offer = isSetMenu ? selected?.offer : offerById.get(line.menuItemId);
+    let offer = isSetMenu ? selected?.offer : offerById.get(line.menuItemId);
     if (offer === undefined) {
       throw new AppError("service_zone.offer_not_allowed", {
         zoneId: zoneId!,
         menuItemId: line.menuItemId,
       });
     }
+    const requestedOffer = offer;
     const period = ended.get(line);
     const cutoff = cutoffs.get(line);
     if (cutoff !== undefined) {
@@ -583,6 +543,16 @@ export async function priceOrderLines(
     ) {
       throw new AppError("management.request_invalid", { field: "menuVersionId" });
     }
+    if (
+      service &&
+      !isSetMenu &&
+      !line[STORED_RISE] &&
+      !line[ADDED_EXTRAS_ONLY] &&
+      !line[STORED_ROUTE]
+    ) {
+      const main = period?.sourceMenuIds[0] ?? service.customerMenuId;
+      offer = mainOffer(main, offer, line.variantId ?? null, line.menuVersionId !== undefined);
+    }
     if (!offer.available) {
       throw new AppError("product.unavailable", { productId: offer.productId });
     }
@@ -596,10 +566,19 @@ export async function priceOrderLines(
     if (isSetMenu) assertSetMenuPortion(offer, line.variantId ?? null);
     const setMenuOffer =
       selected === undefined ? undefined : { offer, versionId: selected.copy.versionId };
-    let sourceMenuIds = periodOf.get(offer.menuId)?.sourceMenuIds;
+    let sourceMenuIds = period?.sourceMenuIds ?? periodOf.get(offer.menuId)?.sourceMenuIds;
     if (sourceMenuIds !== undefined && cutoff?.run.menuIds.includes(offer.menuId))
       sourceMenuIds = cutoff.run.menuIds;
-    return { ...line, offer, setMenuOffer, holding: selected?.document, sourceMenuIds };
+    // A versioned line switching menus is refused above. A direct unversioned
+    // order keeps the choices published with the entry it named.
+    return {
+      ...line,
+      offer,
+      requestedOffer,
+      setMenuOffer,
+      holding: selected?.document,
+      sourceMenuIds,
+    };
   });
   const setMenuLinks: SetMenuLinks = {
     zoneId,
@@ -692,7 +671,7 @@ export async function priceOrderLines(
   const contentConfig = contentLanguagesOr(savedLanguages, cfg.locale);
 
   const modifiersByOffer = new Map<ZoneMenuOffer, OfferModifiers>();
-  for (const { offer } of lines) {
+  for (const { requestedOffer: offer } of lines) {
     if (!modifiersByOffer.has(offer)) {
       modifiersByOffer.set(offer, offerModifiers(offer, contentConfig));
     }
@@ -791,7 +770,7 @@ export async function priceOrderLines(
       }
     }
 
-    const modifiers = modifiersByOffer.get(offer)!;
+    const modifiers = modifiersByOffer.get(line.requestedOffer)!;
     const built = buildLineExtras(
       {
         extras:
@@ -849,7 +828,7 @@ export async function priceOrderLines(
       ...(draft === undefined ? {} : { setMenuId: draft.setMenuId }),
       productId: selection.productId,
       ...(line.variantId == null ? {} : { variantId: line.variantId }),
-      menuItemId: line.menuItemId,
+      menuItemId: offer.id,
       courseId: line.courseId ?? product.courseId ?? null,
       note,
       makeAt: line.makeAt != null && activeStations.has(line.makeAt) ? line.makeAt : null,
@@ -876,7 +855,7 @@ export async function priceOrderLines(
         kind: "child",
         setMenuOffer: line.setMenuOffer,
         productId: child.productId,
-        menuItemId: line.menuItemId,
+        menuItemId: offer.id,
         extraListId: child.listId,
         unit: child.unitContext,
         ...(mark === undefined ? {} : { late: mark }),

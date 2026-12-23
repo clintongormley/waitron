@@ -740,6 +740,50 @@ describe("frozen answers through a fractional quantity edit", () => {
  * columns that carry that position — `docs/developers/modifiers.md` lists all three.
  */
 describe("what a held-order edit preserves and what it replaces", () => {
+  it.each(["original", "returned"])(
+    "keeps one dish and its option on edit and retry with the %s offer",
+    async (source) => {
+      const { cfg, zoneId, coffeeId, coffeeOfferId, premiumCoffeeOfferId } = await setupVenue(
+        "prepay",
+        true,
+      );
+      const list = await withTransaction(db, async (tx) => {
+        const result = await addOptionList(tx, coffeeId, "Cooking", ["Solo", "Cortado"]);
+        await republishMenus(tx);
+        return result;
+      });
+      const options = (index: number) => [{ listId: list.listId, labelId: list.labelIds[index]! }];
+      const id = randomUUID();
+      await parkOrder({ db }, cfg, {
+        id,
+        zoneId,
+        lines: [{ menuItemId: premiumCoffeeOfferId, quantity: "1", options: options(0) }],
+      });
+      const [saved] = (await getHeldOrder({ db }, id)).lines;
+      expect(saved!.menuItemId).toBe(coffeeOfferId);
+      const workingOrderLineId = saved!.workingOrderLineId!;
+      const menuItemId = source === "original" ? premiumCoffeeOfferId : saved!.menuItemId!;
+      for (const index of [0, 1, 1]) {
+        await updateHeldOrder({ db, admission: testTradingAdmission() }, cfg, id, {
+          revision: await revisionOf(id),
+          lines: [{ workingOrderLineId, menuItemId, quantity: "1", options: options(index) }],
+        });
+        expect(
+          await db.select().from(workingOrderLines).where(eq(workingOrderLines.workingOrderId, id)),
+        ).toMatchObject([
+          {
+            id: workingOrderLineId,
+            menuItemId: coffeeOfferId,
+            unitPriceGross: 250,
+            optionSnapshots: [
+              { labelName: { [CONTENT_LANGUAGE]: index ? "Cortado staff" : "Solo staff" } },
+            ],
+          },
+        ]);
+      }
+    },
+  );
+
   it("keeps the line's id and locked price when two options lists change places", async () => {
     const { cfg, zoneId, coffeeId, premiumCoffeeOfferId } = await setupVenue();
     const seeded = await withTransaction(db, async (tx) => {

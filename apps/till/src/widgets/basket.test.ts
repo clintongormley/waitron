@@ -1178,6 +1178,101 @@ it("opens the details of a line whose only question was its variant on that vari
   expect(choiceSelected(variantTile(picker, "v-small"))).toBe(false);
 });
 
+it("keeps a finished staff menu’s Small off a running main menu’s Large", async () => {
+  const large = sizes[1]!;
+  const main = { ...coffee, menuId: "main", menuItemId: "all-day", variants: [large] };
+  const staff = { ...sizedCoffee, menuId: "staff", menuItemId: "drinks" };
+  const store = new WorkingOrderStore();
+  store.addProduct(productAsVariant(main, large), "1");
+  const zone = {
+    products: [staff, main],
+    menus: [
+      {
+        id: "main",
+        audience: "customer",
+        isDefault: true,
+        orderable: true,
+        endedPeriodName: null,
+        pricingMenuId: "main",
+      },
+      {
+        id: "staff",
+        audience: "staff",
+        isDefault: false,
+        orderable: false,
+        endedPeriodName: "Lunch",
+        pricingMenuId: "main",
+      },
+    ],
+  } as const;
+  const { el } = await mountWidget<TillBasket>("till-basket", { store, lineDetails: true, zone });
+  const picker = await reopenedPicker(el);
+  expect(variantTile(picker, "v-small")).toBeNull();
+});
+
+it.each([
+  ["main", false],
+  ["staff", false],
+  ["main", true],
+  ["staff", true],
+  ["staff", "closed"],
+  ["main", "closed"],
+] as const)("edits an unsent %s size at the other menu's price (late %s)", async (start, late) => {
+  const large = { ...sizes[1]!, unitPrice: "3.50", allergens: { milk: {} } };
+  const main = {
+    ...coffee,
+    menuId: "main",
+    menuItemId: "lunch",
+    menuVersionId: "v1",
+    variants: [large],
+  };
+  const staff = { ...sizedCoffee, menuId: "staff", menuItemId: "drinks", menuVersionId: "v2" };
+  const store = new WorkingOrderStore();
+  store.addProduct(
+    start === "main" ? productAsVariant(main, large) : productAsVariant(staff, sizes[0]!),
+    "1",
+  );
+  const zone = {
+    products: [staff, main],
+    menus: [
+      {
+        id: "staff",
+        audience: "staff",
+        isDefault: false,
+        orderable: late !== "closed",
+        endedPeriodName: late ? "Lunch" : null,
+        pricingMenuId: "main",
+      },
+      {
+        id: "main",
+        audience: "customer",
+        isDefault: true,
+        orderable: late !== "closed",
+        endedPeriodName: late === "closed" ? "Lunch" : null,
+        pricingMenuId: "main",
+      },
+    ],
+  } as const;
+  const { el } = await mountWidget<TillBasket>("till-basket", { store, lineDetails: true, zone });
+  const picker = await reopenedPicker(el);
+  const target = variantTile(picker, start === "main" ? "v-small" : "v-large");
+  expect(target).not.toBeNull();
+  target.click();
+  await picker.updateComplete;
+  picker.shadowRoot!.querySelector<HTMLElement>(".confirm")!.click();
+  expect(store.lines[0]!.product).toMatchObject(
+    start === "main"
+      ? { menuItemId: "drinks", menuVersionId: "v2", unitPrice: "1.50", variantId: "v-small" }
+      : {
+          menuItemId: "lunch",
+          menuVersionId: "v1",
+          unitPrice: "3.50",
+          variantId: "v-large",
+          allergens: { milk: {} },
+        },
+  );
+});
+
 it("saves a variant changed on a reopened line into the line, its price and its name", async () => {
   const store = new WorkingOrderStore();
   store.addProduct(

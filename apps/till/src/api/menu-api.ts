@@ -46,6 +46,8 @@ export interface TillProduct {
   /** Each variant's selling values are its EFFECTIVE ones as the offer resolved them — a line rung
    * up as the variant is sold under these, never the parent's. */
   variants?: (TillSellingValues & {
+    /** A tile can mix sizes sold from different published menus. */
+    sizeOffer?: TillProduct;
     id: string;
     name: string;
     customerName?: Record<string, string> | null;

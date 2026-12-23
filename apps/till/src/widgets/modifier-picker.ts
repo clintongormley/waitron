@@ -198,7 +198,8 @@ export class TillModifierPicker extends LitElement {
     (await this.#leave!.request({ scopes: [this], reason, proceed() {} })) === "proceeded";
 
   get #selections(): ModifierPickerSelections {
-    const { product, initialSelections, inline, filters, picks, answers } = this;
+    const { initialSelections, inline, filters, picks, answers } = this;
+    const product = this.#chosenVariant?.sizeOffer ?? this.product;
     return { product, initialSelections, inline, filters, picks, answers };
   }
 
@@ -330,7 +331,12 @@ export class TillModifierPicker extends LitElement {
         this.answers[answer.listId] = answer.labelId;
       return;
     }
-    this.removedDefaults = offeredListsOf(this.product).flatMap((entry) =>
+    this.variantId = this.#variants.find((variant) => variant.available)?.id ?? "";
+    this.#seedLists([]);
+  }
+
+  #seedLists(previous: string[]): void {
+    this.removedDefaults = offeredListsOf(this.#selections.product).flatMap((entry) =>
       entry.kind === "extras" && !this.inline
         ? entry.items
             .filter(
@@ -339,8 +345,8 @@ export class TillModifierPicker extends LitElement {
             .map((item) => item.name)
         : [],
     );
-    this.variantId = this.#variants.find((variant) => variant.available)?.id ?? "";
     for (const entry of offered(this.#selections)) {
+      if (previous.includes(entry.id)) continue;
       if (entry.kind === "options") {
         if (entry.defaultLabelId !== null) this.answers[entry.id] = entry.defaultLabelId;
         continue;
@@ -706,7 +712,10 @@ export class TillModifierPicker extends LitElement {
                     if (!this.isConnected || !this.active) return;
                     if (!variants.some((variant) => variant.id === variantId && variant.available))
                       return;
+                    const before = this.#selections;
                     this.variantId = variantId;
+                    if (before.product !== this.#selections.product)
+                      this.#seedLists(offered(before).map((entry) => entry.id));
                     this.#scope?.changed();
                   },
                 })

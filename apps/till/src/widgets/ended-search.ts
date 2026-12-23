@@ -1,9 +1,9 @@
 import { foldForSearch, type NameSearch } from "@waitron/shared";
-import type { TillProduct } from "../api/menu-api.js";
 import type { OfferedMenu } from "../state/ended-menus.js";
 import type { LastOrders } from "../state/last-orders.js";
 import { orderableMenus, visibleProducts, type MenuFilters } from "../menu-filter.js";
-import type { SearchResult } from "./menu-index.js";
+import { pricingMenu } from "../state/zone-offer-index.js";
+import { pricedProducts, withOtherSizes, type SearchResult } from "./menu-index.js";
 import { productName } from "./product-name.js";
 
 /** The heading over a menu's search results: an ended menu goes under its period's name. */
@@ -20,21 +20,30 @@ export function searchedMenus(menus: readonly OfferedMenu[]): OfferedMenu[] {
   ];
 }
 
-/** Every ended menu's stopped dishes. */
-export function stoppedDishes(menus: readonly OfferedMenu[]): TillProduct[] {
-  return menus.flatMap((menu) => menu.stopped ?? []);
-}
-
 /** An ended menu's stopped dishes that pass the filters and match the search; the grid leaves them
  * out, so only search finds them. */
 export function stoppedResults(
   menu: OfferedMenu,
+  menus: readonly OfferedMenu[],
   filters: MenuFilters,
   search: NameSearch,
 ): SearchResult[] {
   if (menu.stopped === undefined || menu.stopped.length === 0) return [];
+  const main = pricingMenu(menus, menu);
+  let rows = visibleProducts([...menu.stopped], "", filters);
+  if (main && main !== menu.id) {
+    const stopped = [...(menus.find((row) => row.id === main)?.stopped ?? [])];
+    rows = [
+      ...pricedProducts(
+        new Map(rows.map((row) => [row.id, row])),
+        main,
+        visibleProducts(stopped, "", filters),
+        stopped,
+      ).values(),
+    ];
+  }
   return search(
-    visibleProducts([...menu.stopped], "", filters).map((product): [SearchResult, string] => [
+    rows.map((product): [SearchResult, string] => [
       { kind: "product", product },
       foldForSearch(productName(product)),
     ]),
@@ -88,4 +97,41 @@ export function unseenResults(results: SearchResult[], shown: Set<string>): Sear
   const unseen = results.filter((result) => !shown.has(resultKey(result)));
   for (const result of results) shown.add(resultKey(result));
   return unseen;
+}
+
+/** Combine current offers before drawing the first hit. Ended periods keep their own groups. */
+export function combineDishes(
+  open: SearchResult[],
+  menus: OfferedMenu[],
+  allMenus: readonly OfferedMenu[],
+  matches: (menu: OfferedMenu) => SearchResult[],
+  filters: MenuFilters,
+  search: NameSearch,
+): Map<OfferedMenu, SearchResult[]> {
+  const dishes = new Map<string, Extract<SearchResult, { kind: "product" }>>();
+  const main = pricingMenu(menus);
+  function first(hit: SearchResult): boolean {
+    if (hit.kind !== "product") return true;
+    const { product } = hit;
+    const earlier = dishes.get(product.id);
+    if (!earlier) {
+      dishes.set(product.id, hit);
+      return true;
+    }
+    const sizes = earlier.product.variants ?? [];
+    if (Boolean(sizes.length) !== Boolean(product.variants?.length)) {
+      if (main !== undefined && product.menuId === main) earlier.product = product;
+      return false;
+    }
+    earlier.product = withOtherSizes(earlier.product, product);
+    return false;
+  }
+  open.forEach(first);
+  return new Map(
+    menus.map((menu) => {
+      const hits = menu.orderable ? matches(menu) : [];
+      hits.push(...stoppedResults(menu, allMenus, filters, search));
+      return [menu, menu.periodName === undefined ? hits.filter(first) : hits];
+    }),
+  );
 }

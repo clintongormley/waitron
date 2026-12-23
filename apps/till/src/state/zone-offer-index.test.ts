@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { setMenuCopyOf, type ServedSetMenu } from "@waitron/shared";
 import type { TillZoneMenu } from "../api/menu-api.js";
-import { ZoneOfferIndex } from "./zone-offer-index.js";
+import { menusMoved, ZoneOfferIndex } from "./zone-offer-index.js";
 import { special } from "../../test/set-menu-widgets.js";
 
 function copy(menuId: string, versionIds: string[]): ServedSetMenu {
@@ -117,4 +117,17 @@ it("builds a lookup's set menus once while the bill and the zone are unchanged, 
   expect(index.setMenuLookup(next)(line)?.offer.allergens).toEqual({ milk: {} });
   expect(index.ownSetMenuLookup(next)(line)?.allergens).toEqual({ milk: {} });
   expect(built).toBe(2);
+});
+
+it("reloads an ended staff menu when only its period's main menu changes", () => {
+  const staff = {
+    versionId: "v1",
+    orderable: false,
+    endedPeriodName: "Lunch",
+    pricingMenuId: "a",
+  };
+  const loaded = [{ ...staff, id: "staff" } as TillZoneMenu];
+  const polled = { ...staff, menuId: "staff" };
+  expect(menusMoved(loaded, [polled])).toBe(false);
+  expect(menusMoved(loaded, [{ ...polled, pricingMenuId: "b" }])).toBe(true);
 });

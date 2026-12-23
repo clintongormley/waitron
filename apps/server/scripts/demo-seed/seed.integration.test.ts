@@ -230,7 +230,9 @@ describe("demo seed end-to-end", () => {
     const wholePortions = ({ unit }: (typeof read.products)[number]): boolean =>
       unit.hardwareUnit === null && unit.precision === 0 && unit.measure !== true;
     const casaProduct = casaProducts.find(optionFree) ?? casaProducts[0]!;
-    const diaProduct = diaProducts.find((p) => optionFree(p) && wholePortions(p))!;
+    const diaProduct = diaProducts.find(
+      (p) => casaProducts.includes(p) && optionFree(p) && wholePortions(p),
+    )!;
     expect(diaProduct).toBeDefined();
 
     expect(read.image).not.toBeNull();
@@ -276,7 +278,10 @@ describe("demo seed end-to-end", () => {
     expect(orderNumber).toBeGreaterThan(0);
 
     const held = await getHeldOrder({ db: suite.db }, orderId);
-    // Lines from both menus survived the round-trip, in order — none was dropped as unknown.
+    const mainDish = read.publishedOffers.find(
+      (offer) => offer.menuId === casaMenu && offer.productId === diaProduct.id,
+    )!;
+    expect(mainDish.id).not.toBe(diaOffer);
     expect(held.lines.map((l) => l.productId)).toEqual([
       casaProduct.id,
       diaProduct.id,
@@ -284,8 +289,12 @@ describe("demo seed end-to-end", () => {
     ]);
     expect(held.lines.map((l) => ("menuItemId" in l ? l.menuItemId : null))).toEqual([
       casaOffer,
-      diaOffer,
-      diaOffer,
+      mainDish.id,
+      mainDish.id,
+    ]);
+    expect(held.lines.slice(1).map((line) => line.product?.unitPrice)).toEqual([
+      mainDish.unitPrice,
+      mainDish.unitPrice,
     ]);
     expect(held.lines.map((l) => l.quantity)).toEqual(["1.000", "1.000", "1.000"]);
   });

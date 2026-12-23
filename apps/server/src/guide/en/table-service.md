@@ -1045,6 +1045,10 @@ and you can manage menus in Dashboard, you see **Menus** instead.
 
 Type a dish's name in **Search the menu** to find it in the menu on screen and in the other menus
 on now. If no products match, change your search or clear it to go back to where you were.
+A dish on several current menus appears once in your search.
+
+On a staff menu, you see the price from that period’s main menu if it sells the same dish
+or variant separately. Otherwise you see the staff price.
 
 Open a section to see all its dishes on one page. Tap a name below the path to jump to that
 subsection. Swipe the names sideways to see more. Tap the house in the path to return to the

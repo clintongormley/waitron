@@ -53,6 +53,7 @@ export async function placementLines(
 ) {
   const { menus, offers } = await VENUE_SERVICE.listZoneOffers(tx, zoneId);
   const versions = new Map(menus.map((menu) => [menu.id, menu.versionId]));
+  const mainMenuId = menus.find((menu) => menu.isDefault && menu.audience === "customer")?.id;
   const orderable = new Set(menus.filter((menu) => menu.orderable).map((menu) => menu.id));
   const sources = new Map<string, Set<string>>();
   const documents = await readRecordedDocuments(
@@ -92,7 +93,7 @@ export async function placementLines(
       }));
       const match =
         source && source.productId === sold.productId && !dish.setMenuId
-          ? placementOffer(source, sold.variantId, extras, offers, versions, orderable)
+          ? placementOffer(source, sold.variantId, extras, offers, versions, orderable, mainMenuId)
           : "missing";
       if (typeof match === "string")
         throw new AppError("service_zone.offer_not_allowed", {

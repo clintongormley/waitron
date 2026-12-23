@@ -172,7 +172,7 @@ export function draftSections({
 interface DraftSection {
   courseId: string;
   readOrderSheetInsets: TillBasket["readOrderSheetInsets"];
-  draftParent: LitElement;
+  draftParent: LitElement & Pick<TillTableOrderScreen, "menus" | "products">;
   orderInFlight: boolean;
   openedLine: OrderLine | undefined;
   draftRemoval: NonNullable<TillBasket["draftRemoval"]>;
@@ -206,6 +206,7 @@ export function draftSection({
     <till-basket
       .hideKitchenNote=${true}
       .readOrderSheetInsets=${readOrderSheetInsets}
+      .zone=${draftParent}
       .lineDetails=${true}
       .compactRows=${true}
       .draftParent=${draftParent}
