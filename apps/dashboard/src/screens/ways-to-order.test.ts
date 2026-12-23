@@ -1,9 +1,10 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import type { CollectionView } from "@waitron/dashboard-kit";
 import { cleanupWidgets, dialogClosed, mountWidget } from "../widgets/test-helpers.js";
 import { t } from "../i18n/t.js";
 import "./ways-to-order-dialog.js";
+import "./ways-to-order.js";
 
 afterEach(cleanupWidgets);
 
@@ -76,4 +77,34 @@ it("can switch collection off when its only counter has become table service", a
   expect(submit.disabled).toBe(false);
   await userEvent.click(submit);
   expect(save).toHaveBeenCalledWith(view.doc, 3);
+});
+
+it("shows today's counter and published menu hours to readers and links the row only for editors", async () => {
+  await page.viewport(1280, 800);
+  const current = {
+    ...view,
+    doc: { ...view.doc, enabled: true, zoneId: "bar" },
+    periods: [
+      { menu: "Lunch", startsAt: "12:00", endsAt: "15:00" },
+      { menu: "Dinner", startsAt: "19:00", endsAt: "23:00" },
+    ],
+  };
+  const { el } = await mountWidget<HTMLElementTagNameMap["dashboard-ways-to-order"]>(
+    "dashboard-ways-to-order",
+    { view: current },
+  );
+  const table = el.shadowRoot!.querySelector("wt-data-table")!;
+  await table.updateComplete;
+  const list = table.shadowRoot!;
+  for (const word of ["Bar", "Lunch 12:00–15:00", "Dinner 19:00–23:00", t("collection.on")])
+    expect(list.textContent).toContain(word);
+  expect(list.querySelector("a")).toBeNull();
+  const open = vi.fn();
+  el.edit = { href: "/ways-to-order?way=collection", open };
+  await el.updateComplete;
+  await table.updateComplete;
+  const link = list.querySelector<HTMLAnchorElement>("a")!;
+  expect(link.getAttribute("href")).toBe("/ways-to-order?way=collection");
+  link.click();
+  expect(open).toHaveBeenCalledOnce();
 });
