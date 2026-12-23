@@ -68,6 +68,8 @@ describe("Customer menu page", () => {
     const table = { table: { name: "Patio", area: "Garden" }, bills: [], movedAlone: false };
     const add = page.getByRole("button", { name: "Add Roast pepper" });
     await expect.element(add).toBeVisible();
+    await page.viewport(390, 320);
+    window.scrollTo(0, 240);
     for (const [state, reason] of Object.entries({
       booked_soon: "Reserved for 13:25",
       to_clear: "This table is waiting to be cleared",
@@ -79,6 +81,7 @@ describe("Customer menu page", () => {
       customer.table = { ...table, ordering: { state, bookedFor: "13:25" } };
       await customer.updateComplete;
       expect(add.query(), state).toBeNull();
+      expect(window.scrollY).toBe(0);
       if (reason) {
         await expect.element(page.getByText(reason)).toBeVisible();
         expect(page.getByText("Patio").query()).toBeVisible();

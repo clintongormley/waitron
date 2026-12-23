@@ -1,4 +1,4 @@
-import { tableTabs, tableHeading, type GuestTable } from "./guest-table.js";
+import { tableClosed, tableTabs, tableHeading, type GuestTable } from "./guest-table.js";
 import "@waitron/ui/src/components/wt-notice.js";
 import { GuestBasket, basketRefresh } from "./guest-basket.js";
 import { scrollSource, jumpToMenuHeading } from "@waitron/ui/src/menu-jump.js";
@@ -640,6 +640,7 @@ export class CustomerMenuPage extends LitElement {
 
   protected override updated(changed: Map<PropertyKey, unknown>): void {
     if (
+      tableClosed(this.table, changed) ||
       (changed.has("orderState") && this.orderState === "closed") ||
       (changed.has("menuChanged") && this.menuChanged)
     )
@@ -736,8 +737,7 @@ export class CustomerMenuPage extends LitElement {
           this.standalone,
         );
     }
-    const closed =
-      this.orderState === "closed" || (!!this.table && this.table.ordering.state !== "open");
+    const closed = this.orderState === "closed" || tableClosed(this.table);
     const available = !closed && this.orderState === "open";
     const order = this.#basket?.view(
       (event) =>

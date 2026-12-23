@@ -36,6 +36,13 @@ export interface GuestTable {
   };
 }
 
+export function tableClosed(table?: GuestTable, changes?: Map<PropertyKey, unknown>) {
+  if (!table || table.ordering.state === "open") return false;
+  if (!changes) return true;
+  const previous = changes.get("table") as GuestTable | undefined;
+  return changes.has("table") && table.ordering.state !== previous?.ordering.state;
+}
+
 export function followTable(
   visit: Promise<string | null>,
   language: string,
