@@ -128,7 +128,12 @@ export const tableMessageStyles = css`
   }
 
   .table-loading {
+    block-size: fit-content;
     position: relative;
+  }
+
+  .table-rows[data-refusal] > .table-loading .first-read-notice[data-stage="waiting"] {
+    inset-block: auto calc(var(--wt-space-4) + 1px);
   }
 
   .table-loading .read-list-shapes {

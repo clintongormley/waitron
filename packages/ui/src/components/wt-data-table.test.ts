@@ -668,6 +668,26 @@ test("shows loading shapes and a waiting notice until the read settles", async (
   expect(root.textContent).toContain("Still waiting for the box…");
 });
 
+test("the waiting notice clears the floating refusal after five seconds", async () => {
+  await inWindow(390, 844, async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const el = await table({ loading: true });
+    el.insertAdjacentHTML(
+      "beforeend",
+      `<div slot="row-refusal"><wt-banner variant="floating-dismissible" tone="error"
+      close-label="Close" message="This printer is no longer available."></wt-banner></div>`,
+    );
+    const banner = el.querySelector("wt-banner")!;
+    await banner.updateComplete;
+    await vi.advanceTimersByTimeAsync(5000);
+    vi.useRealTimers();
+    const waiting = el.shadowRoot!.querySelector('[data-stage="waiting"]')!.getBoundingClientRect();
+    expect(banner.getBoundingClientRect().height).toBeGreaterThan(40);
+    expect(waiting.top).toBeGreaterThan(banner.getBoundingClientRect().bottom);
+    expect(waiting.bottom).toBeLessThanOrEqual(el.getBoundingClientRect().bottom);
+  });
+});
+
 test("returns keyboard focus to Try again after a second read failure", async () => {
   const el = await table({ rows: [], searchable: true });
   const retry = () => {
@@ -877,6 +897,10 @@ test.each(
       );
       const close = banner.shadowRoot!.querySelector("wt-icon-button")!;
       expect(places()).toEqual(before);
+      if (side)
+        expect(
+          root.querySelector(".table-body")!.getBoundingClientRect().height,
+        ).toBeGreaterThanOrEqual(400);
       if (side && (shown === "plain error" || shown === "failed read"))
         expect(content.height).toBeLessThan(100);
       const box = banner.getBoundingClientRect();

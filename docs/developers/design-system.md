@@ -1230,7 +1230,7 @@ What each element sends, and what its code does not show at a glance:
 - `wt-data-table`: `wt-search-change` — `{ value }` from its built-in search. Put the floating refusal
   in `row-refusal`. It floats 4 px below the headings, over the top of the empty message or
   loading placeholders, or 8 px below a plain error or a failed-load panel that replaces the rows.
-  Showing it moves nothing. `wt-selection-change` —
+  With the box open, the waiting notice appears over the last placeholder. The table stays in place. `wt-selection-change` —
   `{ selected }`; `wt-filter-change` — `{ filters }` (not
   for a choice restored from storage); `wt-sort-change`; `wt-expand-change` — `{ key, expanded }`
   (not from `setExpanded`); `wt-columns-change` — `{ shown }`. In a tree with static headings,
