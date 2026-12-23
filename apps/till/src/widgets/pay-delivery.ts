@@ -1,3 +1,4 @@
+import { itemsChoiceOf } from "../state/pay-for-items.js";
 import type { EntryOptions } from "./bill-pay-entry.js";
 import type { TillApi } from "../api/client.js";
 import { sendReceiptEmail } from "../state/pay-email.js";
@@ -39,7 +40,7 @@ export class PayDelivery {
 
   constructor(
     private readonly pay: TillBillPayDialog,
-    private readonly options: Pick<EntryOptions, "chosenWay" | "ownReceipt" | "people">,
+    private readonly options: Pick<EntryOptions, "chosenWay" | "ownReceipt" | "people" | "picks">,
   ) {}
 
   whole() {
@@ -144,7 +145,11 @@ export class PayDelivery {
   get #mode() {
     const offer = this.pay.receiptDelivery;
     if (!offer) return "hidden";
-    if (this.separate()) {
+    if (this.options.chosenWay() === "items") {
+      const whole = itemsChoiceOf(this.pay.lines, this.options.picks()).kind === "whole";
+      if (whole ? this.pay.invoice || this.pay.savedInvoice : this.pay.itemsInvoice?.line)
+        return "hidden";
+    } else if (this.separate()) {
       if (this.pay.ownInvoice ? this.pay.ownInvoice.line : this.pay.savedInvoice) return "hidden";
     } else if ((!this.whole() && !this.#lastShare()) || this.pay.invoice || this.pay.savedInvoice)
       return "hidden";

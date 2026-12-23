@@ -544,9 +544,9 @@ export class TillBillPayDialog extends LitElement {
     this.#changedDraft();
   }
 
-  /** Only a tip the waiter typed survives a change of way, and only to Whole bill, where it replaces
-   * the agreed one. */
+  /** Only a typed tip carries over to Whole bill, replacing the agreed tip. */
   #chooseWay(way: PayWay): void {
+    if (way === "items" && this.chosenWay !== way) this.delivery.clear();
     if (way !== this.chosenWay && (way !== "whole" || this.#guests.tippedOn !== null))
       [this.cardTip, this.quietTip] = ["", false];
     if (way === "whole" && way !== this.chosenWay && this.cardTip !== "")
@@ -1332,6 +1332,7 @@ export class TillBillPayDialog extends LitElement {
     if (phase === "items" || phase === "items-review") {
       this.itemsReview = false;
       if (phase === "items-review") {
+        this.delivery.clear();
         void this.#focusButton("wt-top-bar");
         return;
       }

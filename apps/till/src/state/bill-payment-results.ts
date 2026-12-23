@@ -906,7 +906,7 @@ export class BillPaymentResults {
         const cancelled = stoppedOnReader(stopOutcome, stripeReader, result);
         settle(undefined, result.payment.state === "pending");
         if (result.payment.state === "received" && (result.invoice || result.payment.hasTicket))
-          onReceipt(result.payment);
+          onReceipt(result.payment, result.paidOn);
         this.app.taken(open.billId, asked.choice.kind === "items", result);
         if (result.payment.state === "received" && asked.card?.entry === "manual")
           tillStorage.rememberOtherCardMachine(this.app.issuerNif(), asked.card.otherCardMachineId);
@@ -969,7 +969,7 @@ export class BillPaymentResults {
     context: PaidTicketContext,
   ): Promise<void> {
     const { paidOn } = context;
-    if (payment && open.taken?.paymentId === payment.id) open.taken.onReceipt?.();
+    if (payment && open.taken?.paymentId === payment.id) open.taken.onReceipt?.(payment, paidOn);
     const atCounter = payment !== null && this.#showCounterPaid(open, paidOn !== undefined);
     const split = atCounter && paidOn !== undefined;
     if (open.surface === "counter" && open.found === undefined && paidOn === undefined)

@@ -112,14 +112,14 @@ export class TillPayViews {
     const recipient = delivery.recipient;
     const separate = delivery.separate();
     const session = this.options.placement.operatorSession();
-    return (payment?: BillPaymentView) => {
+    return (payment?: BillPaymentView, paidOn?: string) => {
       if (
         recipient &&
         (deferred || this.options.billPaying?.id === open.id) &&
         session === this.options.placement.operatorSession()
       ) {
         if (!separate)
-          this.options.documentDelivery().payEmail.set(open.billId, recipient, session);
+          this.options.documentDelivery().payEmail.set(paidOn ?? open.billId, recipient, session);
         else if (payment?.saleId)
           delivery.sendSeparate(this.options.app.api, payment.id, payment.saleId, recipient);
       }
