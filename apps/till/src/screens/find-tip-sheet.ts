@@ -22,7 +22,7 @@ import type { FailedReadView } from "../state/first-read.js";
 import { billPayBalance, paymentHistory } from "../widgets/bill-payments-list.js";
 import { firstReadNotice } from "../widgets/first-read-notice.js";
 import { trackDialog } from "../widgets/track-dialog.js";
-import { tipTitle } from "./find-bill-row.js";
+import { remainingTip, tipTitle } from "./find-bill-row.js";
 import "@waitron/ui/src/components/wt-step-sheet.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
@@ -443,6 +443,7 @@ export function tipSheet(
   close: () => void,
   retry: () => void,
 ) {
+  const payments = (balance?.payments ?? []).filter((p) => p.state === "received");
   const undecided = row.type === "overpaid";
   const busy = refund?.busy;
   const step = refund?.stepView();
