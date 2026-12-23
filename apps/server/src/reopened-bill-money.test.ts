@@ -1,9 +1,16 @@
+import {
+  chooseFullInvoice,
+  CUSTOMER_TAX_ID,
+  setReceiptContact,
+} from "./testing/full-invoice-give-back.js";
+import { takeTheTillsPrinter } from "./testing/receipt-printing-till.js";
+import { alertsOf } from "./testing/undelivered-alerts.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import { OVERPAID_REFUND_REASON } from "./i18n/bill-refund.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   billAdvances,
   billPayments,
@@ -69,9 +76,8 @@ useVenueDb({
 const venue = () => advanceVenue.venue;
 const { pay, refund, settledCardBill, reopenedWithDiscount, discountDish } =
   settledBillSteps(venue);
-const { seated, cardDeposit, advance, giveBack, restId, sweep, correctionsOf } = advanceBills(
-  () => advanceVenue,
-);
+const { stage, seated, cardDeposit, advance, giveBack, restId, sweep, correctionsOf } =
+  advanceBills(() => advanceVenue);
 
 const ok = (answer: Answer) => expect(answer.status, JSON.stringify(answer.json)).toBe(200);
 
@@ -526,6 +532,69 @@ describe("the money on a reopened bill", () => {
     expect(await db.$count(refunds)).toBe(before + 2);
     expect(await drawers()).toBe(opened);
   });
+
+  it.each(["print", "email", "unavailable"])(
+    "accounts for both documents once after replay (%s)",
+    async (method) => {
+      const billId = await seated("Salad", "Small plate", "Soup bowl");
+      await chooseFullInvoice(venue(), billId);
+      const email = (recipient: string) =>
+        stage(billId, { medium: "email", recipient, personId: venue().operatorId });
+      if (method === "email") {
+        await inTx(venue(), (tx) => setReceiptContact(tx, "venue@example.test"));
+        onTestFinished(() => inTx(venue(), (tx) => setReceiptContact(tx)));
+        await email("advance@example.test");
+      }
+      const saleId = await advance(billId, "20.00");
+      if (method === "email") await email("bill@example.test");
+      const cashId = await pay(billId, "cash", "5.00");
+      const invoice = await restId(billId);
+      ok(await reopenInPlace(venue(), billId));
+      ok(await discountDish(billId, "Salad", "9.00"));
+      ok(await refund(billId, cashId, "5.00", { overpaid: true }));
+      const paymentId = (await balanceOf(billId)).payments.find((p) => p.saleId === saleId)!.id;
+      if (method === "unavailable") await takeTheTillsPrinter(venue());
+      const app = venue().appWith({
+        invoiceEmailAvailable: () => Promise.resolve(method === "email"),
+      });
+      const request = { app, submissionId: randomUUID(), overpaid: true as const };
+      ok(await refund(billId, paymentId, "4.00", request));
+      ok(await refund(billId, paymentId, "4.00", request));
+      await sweep();
+      for (const original of [saleId, invoice]) {
+        const corrections = await venue()
+          .db.select({ id: sales.id, customer: sales.counterpartyTaxId })
+          .from(sales)
+          .where(eq(sales.correctsSaleId, original));
+        expect(corrections).toHaveLength(1);
+        expect(corrections[0]!.customer).toBe(CUSTOMER_TAX_ID);
+        const id = corrections[0]!.id;
+        expect
+          .soft(
+            venue().db.all(
+              sql`select kind, receipt_copy as copy from print_jobs where sale_id = ${id}`,
+            ),
+            original,
+          )
+          .toEqual(method === "print" ? [{ kind: "document", copy: 0 }] : []);
+        expect
+          .soft(await alertsOf(venue(), id), original)
+          .toEqual(method === "unavailable" ? ["failed"] : []);
+        expect
+          .soft(
+            venue().db.all(
+              sql`select recipient from invoice_deliveries where sale_id = ${id} and medium = 'email'`,
+            ),
+            original,
+          )
+          .toEqual(
+            method === "email"
+              ? [{ recipient: original === saleId ? "advance@example.test" : "bill@example.test" }]
+              : [],
+          );
+      }
+    },
+  );
 
   it("refuses to leave €6 to return from €5 cash, then files €4 and €5 together", async () => {
     const billId = await seated("Salad", "Small plate", "Soup bowl");
