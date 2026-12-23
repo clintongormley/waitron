@@ -5573,20 +5573,23 @@ it.each(["card", "manual"] as const)(
   },
 );
 
-it.each(["old revision", "lost reply", "failed invoice read"])(
+it.each(["old revision", "lost reply", "failed invoice read", "issued elsewhere"])(
   "A2298 invoice save recovery after %s",
   async (reason) => {
     const offline = new TypeError("Failed to fetch");
     const save = vi.fn().mockResolvedValue({ revision: 19 });
     const read = vi.fn().mockResolvedValueOnce({ id: "wo-52", revision: 17, invoiceType: "F2" });
     const window = placedWindow();
+    const pending = deferred<unknown>();
     if (reason === "old revision") {
       save.mockRejectedValueOnce({ code: "working_order.out_of_date", status: 409, revision: 18 });
-      read.mockResolvedValueOnce({ id: "wo-52", revision: 18, invoiceType: "F2" });
+      read.mockReturnValueOnce(pending.promise);
     } else if (reason === "lost reply") {
       save.mockRejectedValueOnce(offline);
       window.getFindBill.mockResolvedValueOnce(placedCounter).mockRejectedValueOnce(offline);
-    } else read.mockRejectedValueOnce(offline);
+    } else if (reason === "issued elsewhere")
+      window.getFindBill.mockResolvedValueOnce(placedCounter).mockResolvedValue(found);
+    else read.mockRejectedValueOnce(offline);
     read.mockResolvedValue({
       ...full(19, SPANISH_CUSTOMER.legalName),
       recipient: SPANISH_CUSTOMER,
@@ -5603,16 +5606,29 @@ it.each(["old revision", "lost reply", "failed invoice read"])(
     const form = await openPayInvoice(el);
     await fill(form, SPANISH_CUSTOMER);
     await useFullInvoice(el, form);
-    if (reason === "failed invoice read") {
+    if (reason === "issued elsewhere") {
+      await expect.poll(() => shown.invoiceChoiceOffered).toBe(false);
+      expect(redLine(shown)).not.toContain(t("held.reread_failed"));
+    } else if (reason === "failed invoice read") {
       await expect.poll(() => redLine(shown)).toContain(t("held.reread_failed"));
     } else {
       await expect.poll(() => form.refusal).not.toBe("");
+      if (reason === "old revision") {
+        const button =
+          form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+            "[data-invoice-save]",
+          )!;
+        expect(button.loading).toBe(true);
+        pending.resolve({ id: "wo-52", revision: 18, invoiceType: "F2" });
+        await expect.poll(() => button.loading).toBe(false);
+      }
       await useFullInvoice(el, form);
       expect(save.mock.calls.map(([, body]) => body.revision)).toEqual([
         17,
         reason === "old revision" ? 18 : 17,
       ]);
       await expect.poll(() => shown.savedInvoice?.name).toBe(SPANISH_CUSTOMER.legalName);
+      expect(redLine(shown)).not.toContain(t("held.reread_failed"));
     }
     expect(posts).toEqual([]);
   },

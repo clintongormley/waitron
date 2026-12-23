@@ -159,7 +159,9 @@ export function openBillPay(
   });
 }
 
-export async function readPayInvoice(
+const OPEN_INVOICE_WAIT_MS = 3000;
+
+async function readPayInvoice(
   h: FoundBillOpeningHost,
   opening: FoundBillOpening,
   row: Bill,
@@ -189,12 +191,13 @@ export async function readPayInvoice(
   if (dialog) dialog.invoiceLookup = stop;
   const order = await withinLimit(
     (signal) => api.retrievePlacedOrder(row.workingOrderId, { signal }),
-    signal ? TABLE_REQUEST_LIMIT_MS : 3000,
+    signal ? TABLE_REQUEST_LIMIT_MS : OPEN_INVOICE_WAIT_MS,
     stop,
   ).catch(() => undefined);
   if (dialog?.invoiceLookup === stop) dialog.invoiceLookup = undefined;
   if (stop.aborted || api !== h.api()) return null;
-  if (!order || order.id !== row.workingOrderId || order.invoiced || order.unplaced) return;
+  if (!order || order.id !== row.workingOrderId) return signal ? null : undefined;
+  if (order.invoiced || order.unplaced) return;
   const { revision, invoiceType, recipient, invoiceDelivery } = order;
   return {
     revision,
@@ -278,11 +281,15 @@ export async function refreshCollection(
     return;
   if (afterSave && row === undefined) return checks.refreshFoundInvoice(invoice.afterSave);
   if (row && invoicePayId !== undefined)
-    checks.refreshFoundInvoice(invoicePayId, {
-      invoice: row,
-      payInvoice: payInvoice ?? undefined,
-      expectedEdit: foundBillEdit(row),
-    });
+    checks.refreshFoundInvoice(
+      invoicePayId,
+      {
+        invoice: row,
+        payInvoice: payInvoice ?? undefined,
+        expectedEdit: foundBillEdit(row),
+      },
+      payInvoice === null,
+    );
   const mark = h.unknownCardOutcome.get(billId);
   if (!row) {
     if (await closeRefreshedBill(h, billId, row === undefined)) opening.refreshPaidBill(billId);
