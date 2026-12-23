@@ -270,6 +270,24 @@ describe("the backup location's page before", () => {
     expect(fieldMessages(el)).toEqual([]);
   });
 
+  it.each([
+    [
+      "restore.stream_only_backup_files",
+      "This location holds backup files, not a continuous copy.",
+    ],
+    ["restore.stream_pointer_missing", "No copy was found at this location."],
+  ])(
+    "says above Review backup why the location has no copy to review (%s)",
+    async (code, words) => {
+      const { el, previewBucketRestore } = await mountFilled();
+      previewBucketRestore.mockRejectedValueOnce({ code, params: {} });
+      press(el);
+      await vi.waitFor(async () => expect(await bottomOf(el)).toBe(words));
+      expect(fieldMessages(el)).toEqual([]);
+      expect(q<WtButton>(el, "[data-test=review]")!.disabled).toBe(false);
+    },
+  );
+
   it("shows the server's refusal above Review backup until the next press", async () => {
     const { el } = await mount({ errorMessage: "No copy was found here." });
     expect(await bottomOf(el)).toBe("No copy was found here.");
@@ -518,8 +536,10 @@ describe("the backup location's check page", () => {
     await checkShown(el);
   });
 
-  it("a copy without a master key opens the cannot-restore page, which leads back to the details", async () => {
-    const { el, previewBucketRestore } = await mountFilled();
+  it("a copy without a master key opens the cannot-restore page, whose button leaves the location page", async () => {
+    const { el, host, previewBucketRestore } = await mountFilled();
+    const another = vi.fn();
+    host.addEventListener("choose-another-backup", another);
     previewBucketRestore.mockResolvedValueOnce({
       ...RESTORABLE_PREVIEW,
       nodeRecoveryKeyName: null,
@@ -529,7 +549,7 @@ describe("the backup location's check page", () => {
     expect(text(inCheck(el, "h1"))).toBe("This box cannot restore this backup");
     expect(inCheck(el, "[data-test=restore]")).toBeNull();
     inCheck(el, "[data-test=another]")!.click();
-    await vi.waitFor(() => expect(q(el, "[data-test=review]")).not.toBeNull());
+    expect(another).toHaveBeenCalledOnce();
   });
 
   it("opens the location with the master key from a pack without a bucket code", async () => {

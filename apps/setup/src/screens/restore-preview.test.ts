@@ -173,11 +173,13 @@ it("discards a late response after leaving the screen", async () => {
   await preview.updateComplete;
   expect(preview.shadowRoot!.textContent).not.toContain("Amber Hill");
 });
-it("a filing backup that holds no master key opens the cannot-restore page with that reason, in both languages, and Choose another backup goes back", async () => {
+it("a filing backup that holds no master key opens the cannot-restore page with that reason, in both languages, and Choose another backup leaves the page", async () => {
   stubRestoreDrives(DRIVE_BACKUP);
-  const { el } = await mount(
+  const { el, host } = await mount(
     async () => new Response(JSON.stringify({ ...filing, nodeRecoveryKeyName: null })),
   );
+  const another = vi.fn();
+  host.addEventListener("choose-another-backup", another);
   await fill(el);
   review(el);
   await vi.waitFor(() => expect(check(el)).not.toBeNull());
@@ -193,10 +195,7 @@ it("a filing backup that holds no master key opens the cannot-restore page with 
   await check(el)!.updateComplete;
   expect(inPage("[data-test=cannot-reason]")).toBe("Esta copia no contiene ninguna clave maestra.");
   check(el)!.shadowRoot!.querySelector<HTMLElement>("[data-test=another]")!.click();
-  await vi.waitFor(() => expect(check(el)).toBeNull());
-  await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("[data-test=file]")).not.toBeNull();
-  expect(await reviewLine(el)).toBe("");
+  expect(another).toHaveBeenCalledOnce();
 });
 it("names the backup's master key in English and Spanish", async () => {
   const { el } = await mount(

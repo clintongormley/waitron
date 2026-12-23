@@ -58,17 +58,12 @@ export const startGl: Record<keyof typeof startEn, string> = {
   "connection.join": "Incorpórate ou recupera",
   "connection.join_hint": "Para incorporarte ou recuperar non fai falta o certificado.",
   "role.heading": "Incorpórate a un restaurante existente ou recupérao",
-  "role.intro":
-    "Restaura unha copia de seguridade neste servidor cando non haxa outro servidor funcionando con datos máis recentes do restaurante, ou reconstrúeo desde a copia continua do teu propio almacenamento cando o servidor anterior xa non estea. Unha réplica só pode sustituír ao servidor principal despois de incorporarse a un servidor principal en marcha.",
   "role.mirror.heading": "Engade un nodo réplica",
-  "role.mirror.copy":
-    "Este servidor incorpórase ao principal e garda unha copia dos datos do restaurante. Cando remata de incorporarse, pode sustituilo: cun traspaso desde a páxina Servidores do principal, ou cun cambio de emerxencia se o principal falla. Un servidor novo non pode incorporarse a un principal que xa non está: para recuperar o restaurante nese caso, escolle Restaura desde unha copia de seguridade ou Restaura desde a miña localización das copias de seguridade.",
+  "role.mirror.copy": "Para un restaurante co servidor principal aínda en marcha.",
   "role.restore.heading": "Restaura desde unha copia de seguridade",
-  "role.restore.copy":
-    "Recupera o restaurante neste servidor novo desde unha copia de seguridade cifrada de Waitron cando non haxa ningún outro servidor funcionando con datos máis recentes do restaurante.",
+  "role.restore.copy": "Un ficheiro de copia de seguridade ou unha copia de Waitron Cloud.",
   "role.bucket.heading": "Restaura desde a miña localización das copias de seguridade",
-  "role.bucket.copy":
-    "Reconstrúe o restaurante neste servidor novo a partir da copia continua do teu propio almacenamento, cando o servidor anterior xa non estea. Necesitas os seus datos, as chaves de acceso e a chave mestra.",
+  "role.bucket.copy": "A copia continua do teu propio almacenamento.",
   "role.back": "Volve",
   "connect.heading": "Incorpórate ao servidor principal",
   "connect.intro":

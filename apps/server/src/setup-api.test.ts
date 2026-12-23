@@ -3478,6 +3478,7 @@ describe("POST /setup-api/restore-bucket", () => {
       [new AppError("restore.copy_changed", {}), 409],
       [new AppError("restore.manifest_invalid", { reason: "invalid" }), 422],
       [new AppError("restore.stream_pointer_missing", {}), 422],
+      [new AppError("restore.stream_only_backup_files", {}), 422],
       [new AppError("restore.stream_pointer_unverified", { reason: "signature" }), 422],
       [new AppError("backup.stream_pointer_invalid", { reason: "not_json" }), 422],
       [new AppError("restore.stream_integrity_failed", {}), 422],

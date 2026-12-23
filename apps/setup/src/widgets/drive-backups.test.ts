@@ -108,16 +108,16 @@ describe("setup-drive-backups", () => {
     ).toEqual(["3,4 GB", "1 GB", "1 GB"]);
   });
 
-  it("with nothing found, shows the plug-in sentence and Look again", async () => {
+  it("with nothing found, says which drives were searched, and shows Look again", async () => {
     const { el } = await mount({ list: lists([]) });
     expect(rows(el)).toEqual([]);
     expect(text(el, "none-found")).toBe(
-      "No backup files found. Plug the USB stick or drive with the backup into this box, then press Look again.",
+      "No backup files found on USB sticks or drives plugged into this box.",
     );
     expect(text(el, "look-again")).toBe("Look again");
   });
 
-  it("on the switch, with nothing found, asks for the drive in this spare", async () => {
+  it("on the switch, with nothing found, says it searched drives plugged into this spare", async () => {
     setLocale("es-ES");
     const { el } = await mount({ list: lists([]), spare: true });
     expect(text(el, "none-found")).toBe(restoreEs["restore.drive.none_found_spare"]);

@@ -44,7 +44,7 @@ Se a configuración xa rematou ou se a súa base de datos contén unha factura o
 
 Se o propio rexistro da configuración está danado, a páxina pode ofrecer **Comeza de novo** ou **Recupera unha copia de seguridade** cun aviso, despois de comprobar que a base de datos non contén vendas nin rexistros fiscais. Waitron non pode saber se esa configuración chegou á AEAT. Calquera das dúas opcións borra a base de datos da configuración, incluídos os datos das cartas e do persoal, cando marcas a confirmación e volves premer o mesmo botón. Escolle **Cancela** para conservalo todo. Despois de **Recupera unha copia de seguridade**, escolle a copia que a vai substituír.
 
-Cando se borra a configuración, o servidor reiníciase. Despois de **Recupera unha copia de seguridade**, **Volve conectar** abre «Incorpórate a un restaurante existente ou recupérao». Escolle **Restaura desde unha copia de seguridade** ou **Restaura desde a miña localización das copias de seguridade**, como nun servidor novo. Para restaurar, precisas a chave mestra da copia e, se restauras desde a localización das copias de seguridade, os datos de almacenamento e as chaves de acceso. Despois de **Comeza de novo**, **Volve conectar** abre «Configura este servidor», onde escolles como configuralo. Se recargas a páxina antes de premer **Volve conectar**, a páxina esquece a opción que escolliches e abre a primeira pantalla. Se esa pantalla pregunta «É segura esta páxina?», escolle **Incorpórate ou recupera** para restaurar.
+Cando se borra a configuración, o servidor reiníciase. Despois de **Recupera unha copia de seguridade**, **Volve conectar** abre «Incorpórate a un restaurante existente ou recupérao». Escolle **Restaura desde a miña localización das copias de seguridade** ou **Restaura desde unha copia de seguridade**, como nun servidor novo. Para restaurar, precisas a chave mestra da copia e, se restauras desde a localización das copias de seguridade, os datos de almacenamento e as chaves de acceso. Despois de **Comeza de novo**, **Volve conectar** abre «Configura este servidor», onde escolles como configuralo. Se recargas a páxina antes de premer **Volve conectar**, a páxina esquece a opción que escolliches e abre a primeira pantalla. Se esa pantalla pregunta «É segura esta páxina?», escolle **Incorpórate ou recupera** para restaurar.
 
 Se a páxina indica «Borrado interrompido» despois de **Comeza de novo** ou de **Recupera unha copia de seguridade**, recárgaa para continuar.
 
@@ -56,11 +56,13 @@ Apaga o servidor anterior e coordínate cos demais locais. Só unha persoa debe 
 
 ## Escolle a túa copia {#source}
 
-Nun servidor novo podes aceptar o aviso do navegador e escoller **Incorpórate ou recupera** na primeira pantalla, sen instalar o certificado. En «Incorpórate a un restaurante existente ou recupérao», escolle **Restaura desde unha copia de seguridade** para restaurar un ficheiro, ou **Restaura desde a miña localización das copias de seguridade** para restaurar a copia continua no teu propio almacenamento. Para unha copia de Waitron Cloud, escolle **Restaura desde unha copia de seguridade** e despois **Restaura desde Waitron Cloud**.
+Nun servidor novo podes aceptar o aviso do navegador e escoller **Incorpórate ou recupera** na primeira pantalla, sen instalar o certificado. En «Incorpórate a un restaurante existente ou recupérao», escolle **Restaura desde a miña localización das copias de seguridade** para restaurar a copia continua no teu propio almacenamento, ou **Restaura desde unha copia de seguridade** para restaurar un ficheiro. Para unha copia de Waitron Cloud, escolle **Restaura desde unha copia de seguridade** e despois **Restaura desde Waitron Cloud**.
 
 **Engade un nodo réplica** incorpora este servidor ao principal e garda unha copia dos datos do restaurante. Cando remata de incorporarse, pode substituílo. Consulta [Traspasa o local a un servidor de reserva](servers.md#hand-over) e [Comeza aquí se fallou o servidor principal](servers.md#emergency). Un servidor novo non pode incorporarse a un principal que xa non está dispoñible. Nese caso, escolle unha opción de restauración.
 
 Para restaurar un ficheiro, conecta ao servidor a memoria USB ou a unidade que o contén. Escólleo en **Ficheiro de copia de seguridade** e escribe a súa chave mestra en **Chave mestra** ou escolle o paquete de recuperación que a contén.
+
+Se tes unha copia programada no almacenamento fóra do servidor, entra na conta do teu provedor desde outro ordenador. Abre o cartafol que escolliches para as copias programadas e descarga nunha memoria USB o ficheiro máis recente cuxo nome comece por `waitron-` e remate en `.backup.enc`. Despois, restáurao como ficheiro.
 
 Para restaurar desde a localización das copias de seguridade, cubre **Nome do depósito**, **Rexión**, **Cartafol**, **Identificador da chave de acceso** e **Chave de acceso secreta** cos datos do teu provedor. Se o provedor é distinto de Amazon S3, introduce tamén o **Enderezo de almacenamento**. Introduce a **Chave mestra** da copia ou escolle o seu paquete de recuperación. Se o cartafol indicado non contén ningunha copia, **Revisa a copia** busca nos cartafoles que hai directamente dentro del. Se atopa varias copias, escolle o cartafol que usaba o servidor anterior e volve revisar a copia.
 
@@ -84,7 +86,7 @@ En **Antes de restaurar**, marca cada afirmación só cando saibas que se cumpre
 
 Escolle **Restaura a copia**. Se ves «É posible que o servidor anterior siga funcionando», comproba que está apagado definitivamente antes de marcar a caixa adicional. Se usas a localización das copias de seguridade, esta pregunta pode aparecer xa ao escoller **Revisa a copia**.
 
-Se ves «Este servidor non pode restaurar esta copia», **Escolle outra copia** lévate de volta ao ficheiro ou aos datos da localización. Para Waitron Cloud, **Volve ao ficheiro de copia de seguridade** lévate á páxina do ficheiro.
+Se ves «Este servidor non pode restaurar esta copia», **Escolle outra copia** lévate de volta a «Incorpórate a un restaurante existente ou recupérao». Para Waitron Cloud, **Volve ao ficheiro de copia de seguridade** lévate á páxina do ficheiro.
 
 Conserva os paquetes de recuperación anteriores. Pode que precises unha das súas chaves mestras para abrir unha copia.
 

@@ -2154,6 +2154,8 @@ declare module "@waitron/shared" {
     "restore.database_set_aside": { folder: string };
     /** The owner's bucket holds no current pointer to rebuild from. */
     "restore.stream_pointer_missing": Record<string, never>;
+    /** As `restore.stream_pointer_missing`, and the folder asked for holds scheduled backups' files. */
+    "restore.stream_only_backup_files": Record<string, never>;
     "restore.stream_folder_required": { folders: string[] };
     /** The file or bucket copy a restore found is not the one the person reviewed (setup sends
      * the reviewed copy's `selectedSourceId`); nothing was staged. */

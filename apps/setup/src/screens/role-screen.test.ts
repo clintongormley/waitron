@@ -22,34 +22,27 @@ afterEach(() => {
 });
 
 describe("setup-role-screen", () => {
-  it("renders every way to join or recover an existing restaurant", async () => {
+  it("offers the continuous copy first, then a backup file, then a mirror", async () => {
     const { el } = await mountWidget<SetupRoleScreen>("setup-role-screen", {});
-    expect(q(el, "[data-test=choose-mirror]")).not.toBeNull();
-    expect(q(el, "[data-test=choose-restore]")).not.toBeNull();
-    expect(q(el, "[data-test=choose-restore-bucket]")).not.toBeNull();
+    expect(
+      [...el.shadowRoot!.querySelectorAll<HTMLElement>("wt-choice-row")].map(
+        (row) => row.dataset.test,
+      ),
+    ).toEqual(["choose-restore-bucket", "choose-restore", "choose-mirror"]);
   });
 
-  it.each([
-    [
-      "en-GB",
-      "A mirror can take over only after it has joined a running primary.",
-      "This box joins the primary and keeps a copy of the restaurant's data. Once it has joined, it can take over: by a handover from the primary's Servers page, or by an emergency switch if the primary fails. A new box cannot join a primary that is already gone: to recover then, choose Restore from backup or Restore from my backup location.",
-    ],
-    [
-      "es-ES",
-      "Una réplica solo puede sustituir al principal después de unirse a un principal en marcha.",
-      "Este servidor se une al principal y guarda una copia de los datos del restaurante. Cuando termina de unirse, puede sustituirlo: con un traspaso desde la página Servidores del principal, o con un cambio de emergencia si el principal falla. Un servidor nuevo no puede unirse a un principal que ya no está: para recuperar el restaurante en ese caso, elige Restaurar desde una copia de seguridad o Restaurar desde mi ubicación de la copia de seguridad.",
-    ],
-  ] as const)(
-    "says a mirror keeps a copy and can take over once it has joined (%s)",
-    async (locale, intro, copy) => {
-      setLocale(locale);
-      const { el } = await mountWidget<SetupRoleScreen>("setup-role-screen", {});
-      const text = (node: Element) => node.textContent!.replace(/\s+/g, " ").trim();
-      expect(text(q(el, ".intro")!).endsWith(` ${intro}`)).toBe(true);
-      expect(text(q(el, "[data-test=choose-mirror]")!)).toBe(copy);
-    },
-  );
+  it("gives each choice one short line, with no paragraph above them", async () => {
+    const { el } = await mountWidget<SetupRoleScreen>("setup-role-screen", {});
+    expect(el.shadowRoot!.querySelectorAll("p")).toHaveLength(0);
+    expect(q(el, "h1")!.nextElementSibling!.className).toBe("choices");
+    expect(
+      [...el.shadowRoot!.querySelectorAll("wt-choice-row")].map((row) => row.textContent!.trim()),
+    ).toEqual([
+      "The continuous copy in your own storage.",
+      "A backup file, or a copy in Waitron Cloud.",
+      "For a restaurant whose main box is still working.",
+    ]);
+  });
 
   it("navigates to restore-bucket on the bucket choice", async () => {
     const { el, host } = await mountWidget<SetupRoleScreen>("setup-role-screen", {});
@@ -98,15 +91,15 @@ describe("setup-role-screen in Spanish", () => {
     expect(text(q(el, "h1")!)).toBe("Unirse a un restaurante existente o recuperarlo");
     expect(row(el, "choose-mirror")).toEqual({
       heading: "Añadir un nodo réplica",
-      copy: "Este servidor se une al principal y guarda una copia de los datos del restaurante. Cuando termina de unirse, puede sustituirlo: con un traspaso desde la página Servidores del principal, o con un cambio de emergencia si el principal falla. Un servidor nuevo no puede unirse a un principal que ya no está: para recuperar el restaurante en ese caso, elige Restaurar desde una copia de seguridad o Restaurar desde mi ubicación de la copia de seguridad.",
+      copy: "Para un restaurante cuyo servidor principal sigue funcionando.",
     });
     expect(row(el, "choose-restore")).toEqual({
       heading: "Restaurar desde una copia de seguridad",
-      copy: "Recupera el restaurante en este servidor nuevo desde una copia de seguridad cifrada de Waitron cuando no haya ningún otro servidor funcionando con datos más recientes del restaurante.",
+      copy: "Un archivo de copia o una copia de Waitron Cloud.",
     });
     expect(row(el, "choose-restore-bucket")).toEqual({
       heading: "Restaurar desde mi ubicación de la copia de seguridad",
-      copy: "Reconstruye el restaurante en este servidor nuevo a partir de la copia continua de tu propio almacenamiento, cuando el servidor anterior ya no esté. Necesitas sus datos, las claves de acceso y la clave maestra.",
+      copy: "La copia continua de tu propio almacenamiento.",
     });
     expect(text(q(el, "[data-test=back]")!)).toBe("Volver");
   });

@@ -4298,10 +4298,11 @@ describe("restore from my bucket", () => {
     "setup.request_invalid": "prefix",
   };
   it.each([
+    ["restore.stream_pointer_missing", undefined, "No copy was found at this location."],
     [
-      "restore.stream_pointer_missing",
+      "restore.stream_only_backup_files",
       undefined,
-      "No copy was found at the selected backup location.",
+      "This location holds backup files, not a continuous copy.",
     ],
     ["restore.manifest_invalid", undefined, shellEn["shell.restore.manifest_invalid"]],
     ["box_host.unavailable", undefined, shellEn["shell.disk_master_key.unavailable"]],

@@ -27,6 +27,7 @@ import {
   type StoreCall,
 } from "@waitron/stream";
 import type { ArchiveEntry } from "./backup-archive.js";
+import { BACKUP_KEY_PREFIX, parseBackupArchiveKey } from "./backup-keys.js";
 import { withinBucketReadLimit } from "./bounded-store.js";
 import { parseEnvFile } from "./env-file.js";
 import { checkCopyIntegrity } from "./handover-integrity.js";
@@ -425,9 +426,26 @@ async function locateBucketCopy(
       folders: copies.map((copy) => copy.bucket.prefix),
     });
   }
-  if (copies[0] === undefined)
-    throw childRefusal ?? new AppError("restore.stream_pointer_missing", {});
-  return copies[0];
+  if (copies[0] !== undefined) return copies[0];
+  if (childRefusal !== undefined) throw childRefusal;
+  throw new AppError(
+    (await holdsBackupFiles(store, signal))
+      ? "restore.stream_only_backup_files"
+      : "restore.stream_pointer_missing",
+    {},
+  );
+}
+
+/** Whether scheduled backups' files lie directly in the store's folder; false if the listing fails or
+ * reaches the bucket read limit. A cancelled call rejects. */
+async function holdsBackupFiles(store: ObjectStore, signal?: AbortSignal): Promise<boolean> {
+  const listed = await withinBucketReadLimit((limit) =>
+    store.list(BACKUP_KEY_PREFIX, {
+      signal: signal === undefined ? limit : AbortSignal.any([signal, limit]),
+    }),
+  ).catch(() => []);
+  signal?.throwIfAborted();
+  return listed.some(({ key }) => parseBackupArchiveKey(key) !== null);
 }
 
 async function openBucketCopy(

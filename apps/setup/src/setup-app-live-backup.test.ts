@@ -235,16 +235,61 @@ it("Back returns to the file's check page with its warning and nothing ticked, t
   expect(api.previewBucketRestore).toHaveBeenCalledTimes(2);
 });
 
-it("Choose another backup, when the live backup cannot be restored, returns to the file", async () => {
-  const { app, api, check } = await mountNewer();
-  api.previewBucketRestore.mockImplementation(async () => ({
-    ...structuredClone(RESTORABLE_PREVIEW),
-    nodeRecoveryKeyName: null,
-  }));
-  await userEvent.click(inside(check, "use-live")!);
-  const cannot = await locationCheck(app);
+const CANNOT = { ...RESTORABLE_PREVIEW, nodeRecoveryKeyName: null };
+const LIVE = { writtenAt: WRITTEN, bucket: { ...BUCKET } };
+
+/** Presses Choose another backup, then opens both restore pages from Join or recover. */
+async function expectStartsAgain(app: SetupApp, cannot: SetupRestoreCheck): Promise<void> {
+  expect(inside(cannot, "cannot-reason")).not.toBeNull();
   await userEvent.click(inside(cannot, "another")!);
-  await expectFileCheck(app);
+  await expect.poll(() => shown(app)).toBe("role");
+  await app.updateComplete;
+  expect(warning(app).open).toBe(false);
+  expect(closingAsks()).toBe(false);
+  expect(secretHeld(app)).toBe(false);
+  const choose = (name: string) =>
+    userEvent.click(inside(app.shadowRoot!.querySelector("setup-role-screen"), name)!);
+  await choose("choose-restore");
+  await expect.poll(() => inside(fileScreen(app), "review")).not.toBeNull();
+  await fileScreen(app)!.updateComplete;
+  expect(keyShown(fileScreen(app))).toBe("");
+  await userEvent.click(inside(fileScreen(app), "back")!);
+  await expect.poll(() => shown(app)).toBe("role");
+  await app.updateComplete;
+  await choose("choose-restore-bucket");
+  await expect.poll(() => inside(locationScreen(app), "review")).not.toBeNull();
+  const page = locationScreen(app)!;
+  await page.updateComplete;
+  for (const field of FIELDS)
+    expect(inside(page, field)!.shadowRoot!.querySelector("input")!.value, field).toBe("");
+  expect(keyShown(page)).toBe("");
+  expect(page.shadowRoot!.textContent).toContain("Enter your backup location");
+}
+
+it("Choose another backup, when the live backup cannot be restored, starts again at Join or recover", async () => {
+  const { app, api, check } = await mountNewer();
+  api.previewBucketRestore.mockImplementation(async () => structuredClone(CANNOT));
+  await userEvent.click(inside(check, "use-live")!);
+  await expectStartsAgain(app, await locationCheck(app));
+});
+
+it("Choose another backup, when a file cannot be restored, starts again at Join or recover", async () => {
+  const { app, api, check } = await mountNewer();
+  api.previewRestore.mockImplementation(async () => ({
+    ...structuredClone(CANNOT),
+    liveLocation: LIVE,
+  }));
+  await userEvent.click(inside(check, "back")!);
+  await expect.poll(() => inside(fileScreen(app), "review")).not.toBeNull();
+  await userEvent.click(inside(fileScreen(app), "review")!);
+  await expectStartsAgain(app, await fileCheck(app));
+});
+
+it("Choose another backup, when a typed location's copy cannot be restored, starts again at Join or recover", async () => {
+  const { app, api } = await mountNewer();
+  api.previewBucketRestore.mockImplementation(async () => structuredClone(CANNOT));
+  await openTypedLocation(app);
+  await expectStartsAgain(app, await locationCheck(app));
 });
 
 it("Back to a file whose live backup the box no longer finds shows the page without the warning", async () => {
@@ -426,8 +471,8 @@ it("another setup holding the box ends the route and drops the storage keys", as
   expect(shown(app)).toBe("provisioning");
 });
 
-it("Back on the check page of a location the person entered returns to that location's page", async () => {
-  const { app } = await mountNewer();
+/** Opens the location's page by itself, types every detail and reviews it. */
+async function openTypedLocation(app: SetupApp): Promise<SetupRestoreBucketScreen> {
   Object.assign(app, { screen: "restore-bucket" });
   await app.updateComplete;
   const page = locationScreen(app)!;
@@ -436,6 +481,12 @@ it("Back on the check page of a location the person entered returns to that loca
     await userEvent.fill(inside(page, field)!.shadowRoot!.querySelector("input")!, BUCKET[field]);
   await typeMasterKey(page, KEY);
   await userEvent.click(inside(page, "review")!);
+  return page;
+}
+
+it("Back on the check page of a location the person entered returns to that location's page", async () => {
+  const { app } = await mountNewer();
+  const page = await openTypedLocation(app);
   await userEvent.click(inside(await locationCheck(app), "back")!);
   await expect.poll(() => inside(page, "review")).not.toBeNull();
   await new Promise((resolve) => setTimeout(resolve, 50));

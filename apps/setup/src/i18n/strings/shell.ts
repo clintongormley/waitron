@@ -126,7 +126,8 @@ export const shellEn = {
     "The copy in the backup location was made by a different version of Waitron. This box's version cannot restore it.",
   "shell.remote.copy_changed": "The backup changed after you reviewed it.",
   "shell.bucket.key_or_access": "The backup location refused this copy.",
-  "shell.bucket.pointer_missing": "No copy was found at the selected backup location.",
+  "shell.bucket.pointer_missing": "No copy was found at this location.",
+  "shell.bucket.only_backup_files": "This location holds backup files, not a continuous copy.",
   "shell.bucket.pointer_unverified": "The copy’s signature could not be verified.",
   "shell.bucket.venue_unconfirmed":
     "The copy in the backup location names no business tax id, so it cannot be confirmed or restored.",
@@ -325,7 +326,9 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
   "shell.remote.copy_changed": "La copia ha cambiado después de revisarla.",
   "shell.bucket.key_or_access":
     "La ubicación de la copia de seguridad rechazó el acceso a esta copia.",
-  "shell.bucket.pointer_missing": "No se ha encontrado ninguna copia en la ubicación seleccionada.",
+  "shell.bucket.pointer_missing": "No se ha encontrado ninguna copia en esta ubicación.",
+  "shell.bucket.only_backup_files":
+    "Esta ubicación contiene archivos de copia, no una copia continua.",
   "shell.bucket.pointer_unverified": "No se ha podido verificar la firma de la copia.",
   "shell.bucket.venue_unconfirmed":
     "La copia de la ubicación de la copia de seguridad no indica ningún NIF del negocio, así que no se puede confirmar ni restaurar.",
@@ -528,7 +531,9 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
     "La còpia de la ubicació de la còpia de seguretat prové d’una altra versió de Waitron i la versió instal·lada al servidor no la pot restaurar.",
   "shell.remote.copy_changed": "La còpia ha canviat després de revisar-la.",
   "shell.bucket.key_or_access": "La ubicació de la còpia de seguretat ha rebutjat la còpia.",
-  "shell.bucket.pointer_missing": "No s’ha trobat cap còpia a la ubicació seleccionada.",
+  "shell.bucket.pointer_missing": "No s’ha trobat cap còpia en aquesta ubicació.",
+  "shell.bucket.only_backup_files":
+    "Aquesta ubicació conté fitxers de còpia de seguretat, no una còpia contínua.",
   "shell.bucket.pointer_unverified": "No s’ha pogut verificar la signatura de la còpia.",
   "shell.bucket.venue_unconfirmed":
     "La còpia de la ubicació de la còpia de seguretat no indica cap identificador fiscal de l’empresa. No es pot confirmar ni restaurar.",
@@ -636,4 +641,7 @@ export const shellValencia = {
   "shell.bucket.state_missing":
     "La còpia de la ubicació de la còpia de seguretat no conté la configuració bloquejada del servidor antic. No es pot fer servir per a reconstruir el servidor.",
   "shell.cloud.environment_mismatch": "Esta còpia és d’un local en un altre mode.",
+  "shell.bucket.pointer_missing": "No s’ha trobat cap còpia en esta ubicació.",
+  "shell.bucket.only_backup_files":
+    "Esta ubicació conté fitxers de còpia de seguretat, no una còpia contínua.",
 } satisfies Partial<typeof shellCa>;

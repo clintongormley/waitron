@@ -220,6 +220,9 @@ describe("SetupRestoreScreen", () => {
     expect(picker.querySelector("wt-help-tooltip[slot=help]")!.getAttribute("aria-label")).toBe(
       "Help with backup file",
     );
+    expect(words(picker.querySelector("wt-help-tooltip"))).toMatch(
+      /If the backup is in off-box storage, download the file to a USB stick first\.$/,
+    );
     await vi.waitFor(() =>
       expect(picker.shadowRoot!.querySelector("[data-test=looking]")).toBeNull(),
     );
