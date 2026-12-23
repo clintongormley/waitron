@@ -153,8 +153,8 @@ export async function stationsWithoutOutput(tx: Transaction, now: Date) {
   );
   for (const views of screens.values()) {
     for (const view of views) {
-      if (view.kind !== "station" || !view.available) continue;
-      for (const slot of view.stations) if (slot.available) missing.delete(slot.id);
+      if (view.kind !== "station") continue;
+      for (const slot of view.stations) missing.delete(slot.id);
     }
   }
   if (!missing.size) return [];

@@ -408,7 +408,7 @@ it("names the box in the Basque clock notice", () => {
 it("names the station with no output", () => {
   setLocale("en-GB");
   expect(staffNoticeText({ code: "station.no_output", params: { station: "Bar" } })).toEqual({
-    main: "Bar has no active printer or station screen",
+    main: "Bar has no printer or station screen in use",
     hint: "",
   });
 });

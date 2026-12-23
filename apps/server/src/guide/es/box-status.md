@@ -88,6 +88,7 @@ Cuando no pasa nada, cada fila dice:
   Abre la página **Servidores** para comprobar el par. Al cambiar, primero se pone al día la copia de este
   servidor de reserva. La campana avisa si hay cambios pendientes durante más de un minuto o no se puede contactar con el servidor de reserva durante dos minutos.
 - **Impresoras**: **Sin problemas**, y los nombres de las impresoras configuradas.
+  Aquí y en la campana verás el nombre de la estación si un plato enviado en las últimas 24 horas no tiene ticket impreso y la estación no tiene impresora ni pantalla de estación en uso.
 - **Lectores de tarjetas**: **Sin problemas**, y los nombres de los lectores configurados. Un
   lector que su proveedor de tarjetas da como sin conexión aparece aquí, como **«Barra» está sin
   conexión.** Mientras la campana o esta página están abiertas, el servidor pregunta al proveedor como
