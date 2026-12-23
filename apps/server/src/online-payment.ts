@@ -162,7 +162,6 @@ export async function startOnlinePayment(
   provider: PolledPaymentProvider,
   redirectUrl: string,
 ) {
-  const deadline = performance.now() + 500;
   const { paymentRef, created } = await reserveOnlinePayment(deps, cfg, request);
   const waiting = { state: "waiting" } as const;
 
@@ -214,7 +213,7 @@ export async function startOnlinePayment(
     return waiting;
   }
 
-  return answerWithin(checkout(), deadline - performance.now(), waiting);
+  return answerWithin(checkout(), 500, waiting);
 }
 
 async function answerWithin<T, W>(work: Promise<T>, ms: number, waiting: W) {

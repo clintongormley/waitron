@@ -678,6 +678,27 @@ it.each([
   }
 });
 
+it("gives SumUp half a second after a slow reservation to return the payment page", async () => {
+  const { checkout } = await customerOrder();
+  const checkoutId = randomUUID();
+  const url = "https://checkout.sumup.com/pay/c-" + checkoutId;
+  const initiate = async () => {
+    await new Promise<void>((resolve) => setTimeout(resolve, 450));
+    return { state: "pending" as const, checkoutId, url, declined: false };
+  };
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+  try {
+    const writer = inTx(venue, () => new Promise<void>((resolve) => setTimeout(resolve, 600)));
+    await vi.advanceTimersByTimeAsync(0);
+    const start = checkout({ provider: "sumup", initiate, lookup: vi.fn(), cancel: vi.fn() })();
+    await vi.advanceTimersByTimeAsync(1050);
+    await writer;
+    expect(await start).toEqual({ state: "pending", url, declined: false });
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it("returns the checkout link and resumes by saved id after a decline", async () => {
   const { checkout, workingOrderId } = await customerOrder();
   const checkoutId = randomUUID();
