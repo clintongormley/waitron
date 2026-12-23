@@ -63,6 +63,7 @@ export type GuestMember =
           menuItemId?: string;
           productId?: string;
           variantId?: string | null;
+          modifiers?: GuestModifier[];
           countsAsCourseId?: string;
         })[];
       }[];
@@ -230,15 +231,57 @@ export function publicGuestMenu(
     unit: unit(offer.unit),
     ...declarations(offer.allergens, offer.dietaryDeclarations),
   });
+  const modifiers = (offer: FrozenOffer): GuestModifier[] =>
+    offer.offeredModifiers.map((modifier) =>
+      modifier.kind === "options"
+        ? {
+            kind: "options",
+            ...(typeof mode === "object" && {
+              listId: modifier.id,
+              labelIds: modifier.labels.map((l) => l.id),
+              defaultLabelId: modifier.defaultLabelId,
+            }),
+            name: text(modifier.customerName, modifier.name),
+            labels: modifier.labels.map((label) => text(label.customerName, label.name)),
+          }
+        : {
+            kind: "extras",
+            ...(typeof mode === "object" && {
+              listId: modifier.id,
+              minPicks: modifier.minPicks,
+              maxPicks: modifier.maxPicks,
+            }),
+            name: text(modifier.customerName, modifier.name),
+            items: modifier.items.map((extra) => {
+              const p = extra.presentation;
+              const parent = text(p.customerName, p.name);
+              const { id, measure, hardwareUnit, name, staffName } = extra.unit;
+              const serving = id !== eachUnitId && measure === false && hardwareUnit === null;
+              return {
+                name:
+                  p.variantName === null
+                    ? parent
+                    : `${parent} (${text(p.variantCustomerName, p.variantName)})`,
+                ...(typeof mode === "object" && {
+                  productId: extra.productId,
+                  maxQuantity: extra.maxQuantity,
+                }),
+                price: extra.price,
+                portion: extra.portion,
+                preselected: extra.preselected,
+                unit: unit(extra.unit),
+                ...(serving ? { servingUnit: text(name, staffName) } : {}),
+                ...declarations(extra.addAllergens, extra.suitableFor),
+              };
+            }),
+          },
+    );
   const setMenu = (set: PublishedSetMenu, setMenuId: string): GuestMember => {
-    let orderable = typeof mode === "object";
     const choices = set.root.members.flatMap(
       (member): { course: string; choice: GuestChoice }[] => {
         if (member.kind !== "product") return [];
         const offer = set.offers[member.menuItemId]!;
         if (offer.ordering === "staff_only") return [];
-        // The guest must be able to answer every question before adding the set.
-        if (offer.offeredModifiers.length) orderable = false;
         const name = text(offer.customerName, offer.name);
         const pick = (course: string, value: GuestChoice, variantId: string | null) => ({
           course,
@@ -248,6 +291,7 @@ export function publicGuestMenu(
               menuItemId: member.menuItemId,
               productId: member.productId,
               variantId,
+              modifiers: modifiers(offer),
               countsAsCourseId: course,
             }),
           },
@@ -265,7 +309,7 @@ export function publicGuestMenu(
     );
     return {
       kind: "set_menu",
-      ...(orderable && { setMenuId }),
+      ...(typeof mode === "object" && { setMenuId }),
       name: text(set.terms.names, set.name),
       price: set.terms.price,
       lines: set.terms.lines.map(({ count, courseIds }) => ({
@@ -335,50 +379,7 @@ export function publicGuestMenu(
             ...choice(v, text(v.customerName, v.name)),
             ...(typeof mode === "object" && { variantId: v.id }),
           })),
-          modifiers: offer.offeredModifiers.map((modifier) =>
-            modifier.kind === "options"
-              ? {
-                  kind: "options",
-                  ...(typeof mode === "object" && {
-                    listId: modifier.id,
-                    labelIds: modifier.labels.map((l) => l.id),
-                    defaultLabelId: modifier.defaultLabelId,
-                  }),
-                  name: text(modifier.customerName, modifier.name),
-                  labels: modifier.labels.map((label) => text(label.customerName, label.name)),
-                }
-              : {
-                  kind: "extras",
-                  ...(typeof mode === "object" && {
-                    listId: modifier.id,
-                    minPicks: modifier.minPicks,
-                    maxPicks: modifier.maxPicks,
-                  }),
-                  name: text(modifier.customerName, modifier.name),
-                  items: modifier.items.map((extra) => {
-                    const p = extra.presentation;
-                    const parent = text(p.customerName, p.name);
-                    const { id, measure, hardwareUnit, name, staffName } = extra.unit;
-                    const serving = id !== eachUnitId && measure === false && hardwareUnit === null;
-                    return {
-                      name:
-                        p.variantName === null
-                          ? parent
-                          : `${parent} (${text(p.variantCustomerName, p.variantName)})`,
-                      ...(typeof mode === "object" && {
-                        productId: extra.productId,
-                        maxQuantity: extra.maxQuantity,
-                      }),
-                      price: extra.price,
-                      portion: extra.portion,
-                      preselected: extra.preselected,
-                      unit: unit(extra.unit),
-                      ...(serving ? { servingUnit: text(name, staffName) } : {}),
-                      ...declarations(extra.addAllergens, extra.suitableFor),
-                    };
-                  }),
-                },
-          ),
+          modifiers: modifiers(offer),
         },
       ];
     });

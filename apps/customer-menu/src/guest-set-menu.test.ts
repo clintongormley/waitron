@@ -46,7 +46,12 @@ const soup = () => page.getByRole("radio", { name: /^Soup\b/ });
 const radio = (name: string) => page.getByRole("radio", { name, exact: true });
 let customer: HTMLElementTagNameMap["customer-menu-page"];
 afterEach(() => customer.remove());
-async function open(count = 1, soldOut: string[] = [], orderable = true) {
+async function open(
+  count = 1,
+  soldOut: string[] = [],
+  orderable = true,
+  modifiers: Extract<GuestMember, { kind: "product" }>["modifiers"] = [],
+) {
   customer = document.createElement("customer-menu-page");
   customer.menu = {
     ...published().menu,
@@ -55,7 +60,16 @@ async function open(count = 1, soldOut: string[] = [], orderable = true) {
       {
         ...lunch,
         setMenuId: orderable ? lunch.setMenuId : undefined,
-        lines: [{ ...lunch.lines[0]!, count }, lunch.lines[1]!],
+        lines: [
+          {
+            ...lunch.lines[0]!,
+            count,
+            choices: lunch.lines[0]!.choices.map((item) =>
+              item.name === "Salad" ? { ...item, modifiers } : item,
+            ),
+          },
+          lunch.lines[1]!,
+        ],
       },
     ],
   };
@@ -274,4 +288,84 @@ it("adds two separate lunches with both supplements and respects the quantity li
   await button("Add €42.00").click();
   await button("Add Lunch").click();
   await expect.element(button("Maximum 5")).toBeDisabled();
+});
+
+const dressing = {
+  kind: "options" as const,
+  listId: "dressing",
+  name: "Dressing",
+  labels: ["Oil", "Lemon"],
+  labelIds: ["oil", "lemon"],
+  defaultLabelId: null,
+};
+const toppings = {
+  kind: "extras" as const,
+  listId: "top",
+  name: "Toppings",
+  minPicks: 1,
+  maxPicks: 2,
+  items: [
+    {
+      ...plain,
+      productId: "nuts",
+      name: "Nuts",
+      portion: "1",
+      price: "1.25",
+      maxQuantity: 2,
+      preselected: false,
+    },
+  ],
+};
+
+it("asks separately for each serving and adds each serving’s extras once", async () => {
+  await open(2, [], true, [dressing, toppings]);
+  await radio("Pasta").click();
+  await button("Increase Salad").click();
+  await button("Increase Salad").click();
+  expect(radio("Oil").all()).toHaveLength(2);
+  await radio("Oil").first().click();
+  await button("Increase Nuts").first().click();
+  await button("Choose Dressing").click();
+  expect(customer.shadowRoot!.activeElement?.textContent).toContain("Lemon");
+  await radio("Lemon").last().click();
+  await button("Choose Toppings").click();
+  expect(customer.shadowRoot!.activeElement?.textContent).toContain("Nuts");
+  await button("Increase Nuts").last().click();
+  await button("Increase Nuts").last().click();
+  await expect.element(button("Increase Nuts").last()).toBeDisabled();
+  await expect.element(radio("Oil").first()).toBeChecked();
+  await button("Add €17.75").click();
+  await button("View order (1) €17.75").click();
+  const row = customer.shadowRoot!.querySelector(".order-line")!.textContent!;
+  expect(row).toContain("Salad (Oil, Nuts)");
+  expect(row).toContain("Salad (Lemon, 2 × Nuts)");
+});
+
+it("keeps the first portion’s answers and starts a replacement with the defaults", async () => {
+  await open(2, [], true, [{ ...dressing, defaultLabelId: "oil" }]);
+  await button("Increase Salad").click();
+  expect(radio("Oil").query()).not.toBeNull();
+  await radio("Lemon").click();
+  await button("Increase Salad").click();
+  await radio("Lemon").last().click();
+  await button("Decrease Salad").click();
+  await expect.element(radio("Lemon")).toBeChecked();
+  await button("Increase Salad").click();
+  await expect.element(radio("Oil").last()).toBeChecked();
+  await radio("Pasta").click();
+  await button("Add €14.00").click();
+  await button("View order (1) €14.00").click();
+  expect(customer.shadowRoot!.querySelector(".order-line")!.textContent).toContain(
+    "Salad (Lemon), Salad (Oil), Pasta",
+  );
+});
+
+it("takes the guest to the course named on the button even with an unanswered starter", async () => {
+  await open(1, [], true, [dressing]);
+  await radio("Salad").click();
+  await button("Choose Main").click();
+  expect(customer.shadowRoot!.activeElement?.textContent).toContain("Pasta");
+  await radio("Pasta").click();
+  await button("Choose Dressing").click();
+  expect(customer.shadowRoot!.activeElement?.textContent).toContain("Oil");
 });

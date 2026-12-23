@@ -366,9 +366,23 @@ it("projects set-menu choices from their published courses, supplements and decl
       labels: [{ id: "rare", name: "Rare", kitchenName: null, customerName: null }],
     },
   ];
-  expect(prepareGuestMenu(doc, config, "es", eachUnitId, ordering).members[0]).not.toHaveProperty(
-    "setMenuId",
-  );
+  expect(prepareGuestMenu(doc, config, "es", eachUnitId, ordering).members[0]).toMatchObject({
+    setMenuId: "fixed",
+    lines: [
+      {
+        choices: [
+          {
+            menuItemId: "bread",
+            modifiers: [
+              { kind: "options", listId: "cooking", labels: ["Rare"], labelIds: ["rare"] },
+            ],
+          },
+          { menuItemId: "soup" },
+        ],
+      },
+      { courseIds: ["dessert"] },
+    ],
+  });
   expect(publicGuestMenu(doc, config, "es").members).toEqual([
     {
       kind: "set_menu",
