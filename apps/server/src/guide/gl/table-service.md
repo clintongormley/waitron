@@ -2157,6 +2157,8 @@ Nun dispositivo de man, nunha conta xa presentada ou na confirmación, abre **Le
 e usa **Cambia** ou **QR**. Comproba o importe de **Cobra** antes de premer.
 Para usar un datáfono á parte, consulta [Cobrar con outro datáfono](table-service.md#outside-card).
 
+Se **Cobra** aparece en gris no dispositivo de man porque non hai ningún lector listo, preme o botón para ver o motivo.
+
 Se o local acepta propinas, escolle **Introduce a propina** en Cobra antes de iniciar o lector
 ou abrir **Outro datáfono**. Para quitar a propina antes de iniciar o pagamento, tanto se a
 escolliches ti como se a escolleu o cliente, toca **Retira a propina** ao seu carón.

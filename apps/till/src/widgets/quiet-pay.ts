@@ -483,6 +483,8 @@ export function quietTenderActions(
             ${ignoreEarlyPress()}
             .loading=${busy}
             .disabled=${busy || card.disabled === true}
+            .unavailable=${card.unavailable !== undefined}
+            aria-description=${card.unavailable ?? nothing}
             @click=${card.run}
             >${card.checkAgain ? nothing : cardIcon}${
               card.retry

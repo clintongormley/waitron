@@ -5679,6 +5679,21 @@ function payWithPrinters(integrated = true) {
   });
 }
 
+it("explains Charge without sending a card when only printers are available", async () => {
+  const el = await payWithPrinters();
+  const paid = capture(el, "bill-pay-confirm");
+  await showCardQuote(el, "120.00");
+  const card = button(el, "[data-quiet-pay-card]");
+  expect(card.disabled).toBe(false);
+  expect(card).toHaveProperty("unavailable", true);
+  await userEvent.click(card);
+  expect(actions(el).error).toBe(t("bill_pay.reader_not_shown"));
+  expect(paid).toEqual([]);
+  el.equipment = equipmentWith(SECOND_READER);
+  await el.updateComplete;
+  expect(actions(el).error).toBe("");
+});
+
 it.each([false, true])(
   "printers alone leave Cash visible with integrated cards %s",
   async (integrated) => {

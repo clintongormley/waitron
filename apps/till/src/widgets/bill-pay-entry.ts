@@ -306,7 +306,19 @@ export class BillPayEntry {
     const barred = waiting
       ? { unavailable, disabled: false, run: () => this.opts.feedback().dismiss("refusal") }
       : {};
-    const line = html`${this.opts.warnings("message")}${this.#footLine(feedback || warning || unavailable)}`;
+    const held = this.charge.heldForEquipment(this.charge.cardOnReader("card"));
+    const missing =
+      card &&
+      held &&
+      this.pay.equipment !== null &&
+      !this.pay.equipmentBusy &&
+      !this.pay.busy &&
+      !waiting &&
+      !replacement &&
+      checked != null
+        ? t("bill_pay.reader_not_shown")
+        : undefined;
+    const line = html`${this.opts.warnings("message")}${this.#footLine((this.pay.readerMissing && missing) || feedback || warning || unavailable)}`;
     const review = () => {
       if (this.pay.busy || this.charge.openingQuote() !== quote || !quoted) return;
       this.opts.setItemsReview(true);
@@ -460,8 +472,13 @@ export class BillPayEntry {
                   disabled:
                     this.pay.delivery.blocked ||
                     (!replacement && !checkEntry && checked == null) ||
-                    this.charge.heldForEquipment(this.charge.cardOnReader("card")),
-                  run: () =>
+                    (held && !missing),
+                  unavailable: missing,
+                  run: () => {
+                    if (missing) {
+                      this.pay.readerMissing = true;
+                      return;
+                    }
                     this.pay.delivery.proceed(this.charge, (saved) => {
                       if (replacement) return replace("card");
                       if (checkEntry) return this.opts.feedback().refuse(this.pay.renderRoot);
@@ -469,7 +486,8 @@ export class BillPayEntry {
                       if (saved && checked?.charged != null)
                         this.charge.chargeReplacement(checked.charged);
                       else void this.charge.continue();
-                    }),
+                    });
+                  },
                 },
         cash: !this.pay.takesCash
           ? undefined

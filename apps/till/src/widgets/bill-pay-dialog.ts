@@ -209,6 +209,7 @@ export class TillBillPayDialog extends LitElement {
   @property({ type: Boolean }) nfcUnavailable = false;
   @property({ attribute: false }) capabilities: readonly CapabilityFlag[] = [];
   @property({ type: Boolean }) equipmentBusy = false;
+  @state() readerMissing = false;
   @property({ attribute: false }) fixedReader: FixedReader | null = null;
   @property({ type: Boolean }) autoPicking = false;
   @property({ attribute: false }) deferredOffered: DeferredOffer = { state: "hidden" };
@@ -270,8 +271,7 @@ export class TillBillPayDialog extends LitElement {
   @state() private shareWays = false;
   #rowWanted = false;
   #run = new ShareRun();
-  /** The app's own, so a tip agreed on a bill, and the language its guests last picked, outlast Pay
-   * closing. */
+  /** The app keeps the agreed tip and guest language across Pay windows. */
   @property({ attribute: false }) tableTip = new TableTip();
   readonly #guests = new ShareGuests(() => this.tableTip);
   /** The bill this Pay last showed: one the box has since replaced it with may already hold the
@@ -578,6 +578,8 @@ export class TillBillPayDialog extends LitElement {
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
+    if (!this.#active || this.busy || changed.has("equipment") || changed.has("fixedReader"))
+      this.readerMissing = false;
     if (this.cardReader !== "simulator" || this.busy || this.confirmationLocked)
       this.#demoReader.clear();
     if (changed.has("preview") || changed.has("checkedQuote")) this.#demoReader.cancel();

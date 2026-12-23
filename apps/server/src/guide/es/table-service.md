@@ -2076,6 +2076,8 @@ En un dispositivo de mano, en una cuenta ya presentada o en la confirmación, ab
 botón **Cobrar** antes de pulsarlo. Para usar otra máquina, sigue
 [Usar otro datáfono](table-service.md#outside-card).
 
+Si **Cobrar** aparece en gris en el dispositivo de mano porque no hay ningún lector listo, pulsa el botón para ver el motivo.
+
 Si el local acepta propinas, pulsa **Introducir propina** en Cobrar antes de iniciar el lector
 o abrir **Otro datáfono**. Para retirar la propina antes de iniciar el pago, la hayas elegido tú o el
 cliente, pulsa **Quitar propina** a su lado.

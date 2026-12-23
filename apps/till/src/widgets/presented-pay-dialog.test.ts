@@ -255,17 +255,19 @@ describe("till-presented-pay-dialog: by card on the reader", () => {
     expect(paid).toEqual([{ method: "card", readerId: "r3" }]);
   });
 
-  it("with no reader, opens the row and disables Take payment on Card; cash needs no reader", async () => {
+  it("with no reader, opens the row and explains Charge after dismissal; cash needs no reader", async () => {
     const el = await mount({ equipment: equipmentWith(null) });
     const paid = capture(el, "presented-pay");
 
     await expect.poll(() => opened(el)).toBe(true);
-    expect(charge(el).disabled).toBe(true);
-    await take(el);
-    expect(paid).toEqual([]);
-
     row(el)!.hide();
     await expect.poll(() => opened(el)).toBe(false);
+    expect(charge(el).disabled).toBe(false);
+    expect(charge(el)).toHaveProperty("unavailable", true);
+    pastEarlyPress();
+    await pick(el, "card");
+    expect(actions(el).error).toBe(t("bill_pay.reader_not_shown"));
+    expect(paid).toEqual([]);
     await pick(el, "cash");
     await type(el, "tendered", "70");
     expect(cashFoot(el).disabled).toBe(false);
@@ -315,7 +317,7 @@ describe("till-presented-pay-dialog: by card on the reader", () => {
 
     back(el);
     await expect.poll(() => opened(el)).toBe(true);
-    expect(charge(el).disabled).toBe(true);
+    expect(charge(el)).toHaveProperty("unavailable", true);
   });
 
   it("opens the row when the reader goes while it is shown, and only the waiter closes it", async () => {
