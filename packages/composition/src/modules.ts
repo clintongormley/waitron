@@ -103,6 +103,7 @@ import {
   WORKFORCE_PERSONAL_DATA,
 } from "@waitron/workforce";
 import {
+  COLLECTION_SETTINGS,
   VENUE_SERVICE,
   VENUE_SERVICE_ALERTS,
   VENUE_SERVICE_BACKUP_VERIFICATION,
@@ -217,6 +218,7 @@ export const ALL_MODULES: readonly WaitronModule[] = [
     tablesIn: "core",
     backup: { verification: VENUE_SERVICE_BACKUP_VERIFICATION },
     changes: VENUE_SERVICE_CHANGE_SOURCES,
+    settings: [COLLECTION_SETTINGS],
     venueService: VENUE_SERVICE,
     configurationTransfer: VENUE_SERVICE_CONFIGURATION_TRANSFER,
     provisioning: VENUE_SERVICE_PROVISIONING,

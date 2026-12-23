@@ -1,3 +1,4 @@
+import { readCollectionSettings } from "./collection-settings.js";
 import { firstUnusedCalendarColour } from "@waitron/shared";
 import {
   writeHours,
@@ -622,9 +623,7 @@ export async function updateMenuPeriod(
   });
 }
 
-const collectionAvailable = false;
-
-async function menuDeleteChanges(tx: Transaction, menuId: string, collection: boolean) {
+async function menuDeleteChanges(tx: Transaction, menuId: string) {
   const periods = (await readActivePeriods(tx)).filter(
     (period) =>
       period.menuId === menuId ||
@@ -632,6 +631,7 @@ async function menuDeleteChanges(tx: Transaction, menuId: string, collection: bo
       period.onlineMenu?.menuId === menuId,
   );
   if (periods.length === 0) return [];
+  const collection = (await readCollectionSettings(tx)).doc.enabled;
   const departmentNames = new Map((await readActiveDepartments(tx)).map((d) => [d.id, d.name]));
   const fullMenus = await tx
     .select({ id: menus.id, name: menus.name })
@@ -679,18 +679,16 @@ async function menuDeleteChanges(tx: Transaction, menuId: string, collection: bo
 export async function readMenuDeletePeriods(
   tx: Transaction,
   menuId: string,
-  collection: boolean = collectionAvailable,
 ): Promise<MenuDeletePeriod[]> {
-  return (await menuDeleteChanges(tx, menuId, collection)).map(({ impact }) => impact);
+  return (await menuDeleteChanges(tx, menuId)).map(({ impact }) => impact);
 }
 
 export async function replaceDeletedPeriodMenus(
   tx: Transaction,
   menuId: string,
   replacements: Readonly<Record<string, string>>,
-  collection: boolean = collectionAvailable,
 ): Promise<void> {
-  const changes = await menuDeleteChanges(tx, menuId, collection);
+  const changes = await menuDeleteChanges(tx, menuId);
   for (const periodId of Object.keys(replacements))
     if (!changes.some(({ impact }) => impact.id === periodId && impact.replacement !== null))
       throw new AppError("menu_period.delete_replacement", { periodId });
@@ -845,7 +843,7 @@ export async function readOpeningHoursModel(tx: Transaction, at: Date): Promise<
   }
   return {
     ...status,
-    collectionAvailable,
+    collectionAvailable: (await readCollectionSettings(tx)).doc.enabled,
     timeZone: clock.timeZone,
     clockReadable: moment !== null,
     dayCutover: cutover,

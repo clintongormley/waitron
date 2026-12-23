@@ -1,3 +1,5 @@
+import { readCollectionSettings } from "./collection-settings.js";
+import { saveCollectionSettings } from "./collection-management.js";
 import { VENUE_SERVICE } from "./service.js";
 import { stampFixtureLineContexts } from "./testing/zone-menus.js";
 import { readSettings, VENUE_SETTINGS } from "@waitron/db";
@@ -217,6 +219,45 @@ describe("deleting a period menu", () => {
     });
   });
 
+  it("only enables collection on a counter and keeps the latest saved choices", async () => {
+    const v = await venue();
+    await scoped(async (tx) => {
+      const doc = {
+        enabled: true,
+        zoneId: v.counter,
+        preparationMinutes: 20,
+        intervalMinutes: 10,
+        limit: 4,
+      };
+      const save = (changes: Partial<typeof doc>) =>
+        saveCollectionSettings(tx, {
+          doc: { ...doc, ...changes },
+          expectedRevision: 0,
+          personId: "person-1",
+        });
+      expect(await readCollectionSettings(tx)).toMatchObject({
+        revision: 0,
+        doc: { enabled: false },
+      });
+      for (const changes of [
+        { zoneId: v.diningRoom },
+        { zoneId: "missing" },
+        { preparationMinutes: -1 },
+        { intervalMinutes: 0 },
+        { limit: 1.5 },
+      ]) {
+        await expect(save(changes)).rejects.toMatchObject({
+          code: "settings.invalid",
+          params: { field: Object.keys(changes)[0] },
+        });
+      }
+      await save({});
+      await expect(save({ limit: 9 })).rejects.toMatchObject({ code: "settings.out_of_date" });
+      expect(await readCollectionSettings(tx)).toMatchObject({ revision: 1, doc });
+      expect((await readOpeningHoursModel(tx, AT)).collectionAvailable).toBe(true);
+    });
+  });
+
   it.each([false, true])(
     "protects fixed and inherited online sales with collection available = %s",
     async (enabled) => {
@@ -247,7 +288,18 @@ describe("deleting a period menu", () => {
           await replaceDeletedPeriodMenus(tx, Lunch, { [mornings]: Dinner, [noon]: Dinner });
           return;
         }
-        const impacts = await readMenuDeletePeriods(tx, Lunch, true);
+        await saveCollectionSettings(tx, {
+          doc: {
+            enabled: true,
+            zoneId: v.counter,
+            preparationMinutes: 15,
+            intervalMinutes: 10,
+            limit: 5,
+          },
+          expectedRevision: 0,
+          personId: "person-1",
+        });
+        const impacts = await readMenuDeletePeriods(tx, Lunch);
         for (const id of [mornings, noon]) {
           expect(impacts.find((period) => period.id === id)).toMatchObject({
             requiresSellable: true,
@@ -255,10 +307,10 @@ describe("deleting a period menu", () => {
           });
         }
         await expect(
-          replaceDeletedPeriodMenus(tx, Lunch, { [mornings]: Dinner, [noon]: Dinner }, true),
+          replaceDeletedPeriodMenus(tx, Lunch, { [mornings]: Dinner, [noon]: Dinner }),
         ).rejects.toMatchObject({ code: "menu_period.delete_replacement" });
         await updateMenuPeriod(tx, noon, { onlineMenu: { menuId: null } });
-        await replaceDeletedPeriodMenus(tx, Lunch, { [mornings]: Breakfast, [noon]: Dinner }, true);
+        await replaceDeletedPeriodMenus(tx, Lunch, { [mornings]: Breakfast, [noon]: Dinner });
       });
     },
   );
