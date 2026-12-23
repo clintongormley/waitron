@@ -396,6 +396,7 @@ describe("runSpareSettings", () => {
 
   /** This box's "Change the backup key", over a stand-in TLS socket as its HTTPS listener hands it on. */
   async function keyChange(): Promise<(masterKey: string) => Promise<Response>> {
+    await seedVenue(mainBox.db);
     const { token } = await openManagementSession(mainBox.db);
     await withTransaction(mainBox.db, (tx) => setFreshManagementSignIn(tx, token));
     const mainApp = new Hono();
