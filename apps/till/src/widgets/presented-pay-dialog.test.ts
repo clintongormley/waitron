@@ -255,6 +255,21 @@ describe("till-presented-pay-dialog: by card on the reader", () => {
     expect(paid).toEqual([{ method: "card", readerId: "r3" }]);
   });
 
+  it("warns that the earlier card may have gone through when Charge has no reader", async () => {
+    const el = await mount({
+      amount: "80.00",
+      cardUnanswered: true,
+      equipment: equipmentWith(null),
+    });
+    await expect.poll(() => opened(el)).toBe(true);
+    row(el)!.hide();
+    await expect.poll(() => opened(el)).toBe(false);
+    pastEarlyPress();
+    await pick(el, "card");
+    expect(actions(el).error).toBe(t("bill_pay.reader_not_shown_unknown"));
+    expect(charge(el).getAttribute("aria-description")).toBe(actions(el).error);
+  });
+
   it("with no reader, opens the row and explains Charge after dismissal; cash needs no reader", async () => {
     const el = await mount({ equipment: equipmentWith(null) });
     const paid = capture(el, "presented-pay");

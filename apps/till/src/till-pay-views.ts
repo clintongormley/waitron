@@ -296,6 +296,7 @@ export class TillPayViews {
         .canScan=${canFilm()}
         .fixedReader=${this.options.fixedPayReader()}
         .autoPicking=${this.options.payAutoPicking()}
+        .cardUnanswered=${this.options.unknownCardOutcome().has(open.billId)}
         .readerReason=${reason?.line ?? null}
         .readerHint=${reason?.hint ?? null}
         .equipmentBusy=${this.options.equipmentBusy() || this.options.payPrinter().busy}
@@ -440,6 +441,7 @@ export class TillPayViews {
       .nfcUnavailable=${this.options.equipmentFlow().nfcUnavailable}
       .fixedReader=${this.options.fixedPayReader()}
       .autoPicking=${this.options.payAutoPicking()}
+      .cardUnanswered=${this.options.unknownCardOutcome().has(open.billId)}
       .readerReason=${reason?.line ?? null}
       .readerHint=${reason?.hint ?? null}
       .equipmentBusy=${this.options.equipmentBusy()}

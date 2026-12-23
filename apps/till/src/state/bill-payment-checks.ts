@@ -1,3 +1,4 @@
+import { readerNotShown } from "./pay-equipment.js";
 import type { PendingDiscountView } from "@waitron/shared";
 import type { CounterPlacementOptions } from "../screens/till-counter-placement.js";
 import type { BillPayDetail } from "../screens/till-table-order-screen.js";
@@ -410,15 +411,9 @@ export class BillPaymentChecks {
     const unknown = this.host.unknownCardOutcome.has(billId);
     this.host.equipmentFlow.setPayEquipmentError(
       "card_terminal",
-      t(
-        unsent
-          ? unknown
-            ? "bill_pay.reader_not_shown_unknown"
-            : "bill_pay.reader_not_shown"
-          : unknown
-            ? "bill_pay.reader_not_held_unknown"
-            : "bill_pay.reader_not_held",
-      ),
+      unsent
+        ? readerNotShown(unknown)
+        : t(unknown ? "bill_pay.reader_not_held_unknown" : "bill_pay.reader_not_held"),
     );
     // Opened now, not on the re-read's answer, which may never come.
     this.actions

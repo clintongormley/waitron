@@ -209,11 +209,11 @@ export class TillBillPayDialog extends LitElement {
   @property({ type: Boolean }) nfcUnavailable = false;
   @property({ attribute: false }) capabilities: readonly CapabilityFlag[] = [];
   @property({ type: Boolean }) equipmentBusy = false;
+  @property({ attribute: false }) cardUnanswered = false;
   @state() readerMissing = false;
   @property({ attribute: false }) fixedReader: FixedReader | null = null;
   @property({ type: Boolean }) autoPicking = false;
   @property({ attribute: false }) deferredOffered: DeferredOffer = { state: "hidden" };
-
   @state() private chosenWay: PayWay = "whole";
   @state() private itemsReview = false;
   @state() private picks = new Map<number, number>();

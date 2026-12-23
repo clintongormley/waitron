@@ -1,4 +1,5 @@
 import { focusIn } from "./focus-in.js";
+import { readerNotShown } from "../state/pay-equipment.js";
 import { heldRemainder, watchReaderChoice } from "../state/pending-card-watch.js";
 import type { BillBalance } from "../api/payments-api.js";
 import type { GuestBillView } from "../state/guest-bill.js";
@@ -316,7 +317,7 @@ export class BillPayEntry {
       !waiting &&
       !replacement &&
       checked != null
-        ? t("bill_pay.reader_not_shown")
+        ? readerNotShown(this.pay.cardUnanswered)
         : undefined;
     const line = html`${this.opts.warnings("message")}${this.#footLine((this.pay.readerMissing && missing) || feedback || warning || unavailable)}`;
     const review = () => {

@@ -58,6 +58,7 @@ import type { DeferredOffer } from "../state/deferred-close.js";
 import {
   heldForEquipment,
   payNeedsReader,
+  readerNotShown,
   readerChoices,
   readyPayReader,
   type FixedReader,
@@ -186,6 +187,7 @@ export class TillPresentedPayDialog extends LitElement {
   readonly invoicePrinter = null;
   /** An equipment change is out: nothing is taken until it is answered. */
   @property({ type: Boolean }) equipmentBusy = false;
+  @property({ attribute: false }) cardUnanswered = false;
   @state() readerMissing = false;
   @property({ attribute: false }) fixedReader: FixedReader | null = null;
   @property({ attribute: false }) pendingSimulationOutcome?: SimulationOutcome;
@@ -627,7 +629,7 @@ export class TillPresentedPayDialog extends LitElement {
       !this.busy &&
       !this.equipmentBusy &&
       payNeedsReader(this)
-        ? t("bill_pay.reader_not_shown")
+        ? readerNotShown(this.cardUnanswered)
         : undefined;
     const barred = this.readerOnly ? { unavailable: t(UNCONFIRMED) } : {};
     const noMethod = offered
