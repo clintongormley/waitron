@@ -110,13 +110,13 @@ export function readOnce(): ReadOnce {
   };
 }
 
-export function routingOnce(tx: Transaction, at: Date): RoutingOnce {
+export function routingOnce(tx: Transaction, at: Date, routeAt = at): RoutingOnce {
   let opened: Promise<MakerResolver> | undefined;
   const services = new Map<string, ReturnType<typeof VENUE_SERVICE.resolveDepartmentService>>();
-  return Object.assign(() => (opened ??= VENUE_SERVICE.routingAt(tx, at)), {
+  return Object.assign(() => (opened ??= VENUE_SERVICE.routingAt(tx, routeAt)), {
     at,
     opened: () => opened,
-    departmentService({ departmentId, zoneId, serviceMode }: OrderServiceContext, when = at) {
+    departmentService({ departmentId, zoneId, serviceMode }: OrderServiceContext, when = routeAt) {
       const key = `${departmentId}/${zoneId}/${Math.floor(when.getTime() / 60_000)}`;
       let service = services.get(key);
       if (service === undefined) {

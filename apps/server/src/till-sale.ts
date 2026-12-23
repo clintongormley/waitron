@@ -1,4 +1,4 @@
-import { collectionSchedule } from "@waitron/db";
+import { releaseCollection } from "./collection-release.js";
 import { outsideCardDetails } from "./outside-card.js";
 import type { TenderBlock, TillSaleResult } from "@waitron/orders-sales/receipt-sale-types.js";
 import { readReceiptPresentation } from "./receipt-presentation.js";
@@ -467,11 +467,8 @@ export async function fireDishesAtPayment(
   partyId?: string | null,
 ): Promise<DishesNotSent | null> {
   if ("customerPayment" in cfg) {
-    const [schedule] = await tx
-      .select()
-      .from(collectionSchedule)
-      .where(eq(collectionSchedule.orderId, workingOrderId));
-    if (schedule && schedule.prepareAt > new Date().toISOString()) return null;
+    const result = await releaseCollection(tx, cfg, workingOrderId, new Date());
+    if (result !== undefined) return result;
   }
   const serviceContext = await VENUE_SERVICE.findOrderContext(tx, workingOrderId);
   if (serviceContext?.tablePayFirst === true) return releasePaidTableRound(tx, cfg, workingOrderId);

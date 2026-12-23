@@ -2,6 +2,7 @@ import { reopenInPlace } from "./testing/split-after-print-fixture.js";
 import { getHeldOrder, listHeldOrders } from "./working-order-held-read.js";
 import { requireEditableOrder } from "./working-order-edit-state.js";
 import { abandonHeldOrder } from "./working-order-held-write.js";
+import { releaseCollection } from "./collection-release.js";
 import { saveCollection } from "@waitron/orders-sales/collection.js";
 import { managementPayments } from "./testing/later-sale-date-fixture.js";
 import { billRefundFields } from "./testing/bill-payment-fixture.js";
@@ -1396,11 +1397,8 @@ it("recovers a captured customer payment once after refused issuance and queues 
   ).toHaveLength(1);
 });
 
-it("emails a Later order at payment without sending dishes or printing early", async () => {
+async function scheduledPayment(lastOrdersAt: Date) {
   const { id, recipient } = await customerOrder(true);
-  const jobs = () => venue.db.all(sql`select id from print_jobs order by id`);
-  const before = jobs();
-  const lastOrdersAt = new Date(Date.now() + 600_000);
   await inTx(venue, (tx) =>
     saveCollection(
       tx,
@@ -1409,16 +1407,68 @@ it("emails a Later order at payment without sending dishes or printing early", a
       { name: "Sam", email: recipient, language: "en" },
     ),
   );
+  const tickets = () =>
+    venue.db.all(sql`select t.queued_at from ticket_items t
+    join working_order_lines l on l.id=t.working_order_line_id where l.working_order_id=${id}`);
+  return { id, recipient, tickets };
+}
+
+it.each(["unpaid", "cancelled", "clock", "retry"])(
+  "guards a scheduled send: %s",
+  async (reason) => {
+    const due = new Date(Date.now() + 600_000);
+    const { id, tickets } = await scheduledPayment(due);
+    if (reason !== "unpaid") expect(await settle()).toMatchObject({ received: 1, errors: [] });
+    if (reason === "cancelled")
+      venue.db.run(
+        sql`update collection_schedule set cancelled_at=${new Date().toISOString()} where order_id=${id}`,
+      );
+    const release = (at: Date, waiting = false) =>
+      inTx(venue, (tx) =>
+        releaseCollection(tx, { ...venue.cfg, clockUnconfirmed: () => waiting }, id, at),
+      );
+    await release(due, reason === "clock");
+    if (reason === "unpaid") expect(await settle()).toMatchObject({ received: 1, errors: [] });
+    if (reason !== "retry") expect(tickets()).toEqual([]);
+    if (reason === "clock" || reason === "retry") {
+      const later = new Date(+due + 1000);
+      await release(later);
+      const queued_at = (reason === "retry" ? due : later).toISOString();
+      expect(tickets()).toEqual([{ queued_at }]);
+      expect(
+        venue.db.all(sql`select released_at from collection_schedule where order_id=${id}`),
+      ).toEqual([{ released_at: queued_at }]);
+    }
+  },
+);
+
+it("sends Now at payment and stamps the send time, not the pickup time", async () => {
+  const { id, tickets } = await scheduledPayment(new Date());
+  expect(await settle()).toMatchObject({ received: 1, errors: [] });
+  const [stamp] = venue.db.all<{ released_at: string }>(
+    sql`select released_at from collection_schedule where order_id=${id}`,
+  );
+  expect(stamp!.released_at).toBeTypeOf("string");
+  expect(stamp!.released_at <= new Date().toISOString()).toBe(true);
+  expect(tickets()).toEqual([{ queued_at: stamp!.released_at }]);
+});
+
+it("keeps a capture from a previous business day out of the kitchen", async () => {
+  const { tickets } = await scheduledPayment(new Date(Date.now() - 172_800_000));
+  expect(await settle()).toMatchObject({ received: 1, errors: [] });
+  expect(tickets()).toEqual([]);
+});
+
+it("emails a Later order at payment without sending dishes or printing early", async () => {
+  const { id, recipient, tickets } = await scheduledPayment(new Date(Date.now() + 600_000));
+  const jobs = () => venue.db.all(sql`select id from print_jobs order by id`);
+  const before = jobs();
   expect(await settle()).toMatchObject({ received: 1, errors: [] });
   expect(
     venue.db.all(sql`select d.recipient from invoice_deliveries d
     join outgoing_mail m on m.subject_id = d.id and m.kind = 'invoice' join sales s on s.id=d.sale_id where s.working_order_id=${id}`),
   ).toEqual([{ recipient }]);
-  expect(
-    venue.db.all(
-      sql`select t.id from ticket_items t join working_order_lines l on l.id=t.working_order_line_id where l.working_order_id=${id}`,
-    ),
-  ).toEqual([]);
+  expect(tickets()).toEqual([]);
   expect(jobs()).toEqual(before);
 });
 
