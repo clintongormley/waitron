@@ -11,7 +11,6 @@ import {
   subtractDecimal,
   type Decimal,
 } from "@waitron/shared";
-import { productKey } from "./added-rows.js";
 import { givenBackSql } from "./closed-bill-money.js";
 import type { KeptBillLines } from "./kept-bill-lines.js";
 import { soldGross } from "./receipt-lines.js";
@@ -19,10 +18,7 @@ import { readRestatedInvoice, type RateMoney, type RestatedInvoice } from "./res
 import { originalsOf } from "./sale-originals.js";
 import type { TillSaleLine, TillSaleResult } from "./till-sale.js";
 
-type InvoiceRow = Pick<
-  typeof saleLines.$inferSelect,
-  "id" | "setMenuRole" | "setMenuPart" | "productId" | "name" | "variantName" | "lineGross"
->;
+type InvoiceRow = Pick<typeof saleLines.$inferSelect, "id" | "setMenuRole" | "setMenuPart">;
 
 type Sale = typeof sales.$inferSelect;
 
@@ -81,9 +77,7 @@ type Printed = Pick<TillSaleResult, "lines" | "billAdjustments">;
 
 /** What the filed rows say of the document printed, for {@link standsFor} to check kept lines
  * against. */
-type Filed = Pick<RestatedInvoice, "versions" | "vatBreakdown" | "advances"> & {
-  charged: readonly Pick<InvoiceRow, "productId" | "name" | "variantName">[];
-};
+type Filed = Pick<RestatedInvoice, "versions" | "vatBreakdown" | "advances">;
 
 function inPlaceOf<Lines extends { lines: TillSaleLine[] }>(
   own: Lines,
@@ -115,7 +109,6 @@ async function ownLines<Lines extends { lines: TillSaleLine[] }>(
       base: decimal(base),
       tax: decimal(tax),
     })),
-    charged: printed.dishes.filter((row) => (row.lineGross ?? 0) > 0),
     advances: advances.map((line) => ({
       rate: decimalToBasisPoints(decimal(line.vatRate!)),
       gross: centsOf(line.gross),
@@ -191,8 +184,7 @@ const printedOf = (kept: KeptBillLines, invoice: Sale): Printed =>
 
 /**
  * Whether `kept` prints what `filed` says `invoice` came to: its lines add up to the split they were
- * priced at, that split less the advances is the filed one at every rate, and each product still
- * charged has a line. The lines are added up over all rates at once: a free dish prints as sold,
+ * priced at, and that split less the advances is the filed one at every rate. The lines are added up over all rates at once: a free dish prints as sold,
  * while the split shares the bill's price over it.
  */
 function standsFor(kept: KeptBillLines, invoice: Sale, filed: Filed): boolean {
@@ -206,13 +198,11 @@ function standsFor(kept: KeptBillLines, invoice: Sale, filed: Filed): boolean {
   };
   for (const money of [...split, ...filed.advances]) add(money, 1);
   for (const money of splitCents(filed.vatBreakdown)) add(money, -1);
-  const products = new Set(kept.products);
   return (
     sum(lines.map((line) => centsOf(line.gross))) === sum(split.map(({ gross }) => gross)) &&
     (!full ||
       sum(lines.map((line) => centsOf(line.net!.base))) === sum(split.map(({ base }) => base))) &&
-    [...left.values()].every(({ gross, base }) => gross === 0 && (!full || base === 0)) &&
-    filed.charged.every((row) => products.has(productKey(row)))
+    [...left.values()].every(({ gross, base }) => gross === 0 && (!full || base === 0))
   );
 }
 

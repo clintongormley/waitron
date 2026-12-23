@@ -1,5 +1,4 @@
 import type { Transaction } from "@waitron/db";
-import { productKey } from "./added-rows.js";
 import type { ReopenedBillChange } from "./bill-reopen-change.js";
 import { pricedReceiptLines } from "./receipt-adjustments.js";
 import type { TillSaleResult } from "./till-sale.js";
@@ -15,8 +14,6 @@ type PrintedBillLines = Pick<TillSaleResult, "lines" | "billAdjustments">;
  */
 export interface KeptBillLines {
   version: 1;
-  /** The {@link productKey} of each line of either form, in their order. */
-  products: string[];
   receipt: PrintedBillLines;
   invoice: PrintedBillLines;
   /** What the lines came to at each rate, before any advance, for the reader to check. */
@@ -30,7 +27,6 @@ export async function billLinesToKeep(
 ): Promise<KeptBillLines> {
   return {
     version: 1,
-    products: invoice.priced.lines.map(productKey),
     receipt: await pricedReceiptLines(tx, invoice, false),
     invoice: await pricedReceiptLines(tx, invoice, true),
     vatBreakdown: invoice.meal.vatBreakdown,

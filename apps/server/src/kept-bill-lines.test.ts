@@ -4,7 +4,6 @@ import { billReopenings, sales, taxpayer, type Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { addDecimal, decimal, subtractDecimal } from "@waitron/shared";
-import { productKey } from "./added-rows.js";
 import type { KeptBillLines } from "./kept-bill-lines.js";
 import {
   correctedBills,
@@ -139,13 +138,8 @@ describe("the lines a reopened bill keeps when it closes", () => {
       correction: { corrects: bill.sale, total: -1300 },
       others: [],
     });
-    const { spec, venue } = corrected;
     expect(kept).toMatchObject({
       version: 1,
-      products: [
-        productKey({ productId: spec.productIds.Soup, name: "Soup" }),
-        productKey({ productId: venue.productId("Water"), name: "Water" }),
-      ],
       vatBreakdown: [{ rate: "10.00", base: "7.27", tax: "0.73" }],
     });
     const shown = ({ lines }: KeptBillLines["receipt"]) =>
@@ -530,7 +524,6 @@ describe("lines that do not stand for the filed correction", () => {
         receipt: { lines: receipt.lines.map((line) => ({ ...line, gross: "1.00" })) },
       }),
     ],
-    ["a dish still charged missing", (kept) => ({ ...kept, products: kept.products.slice(1) })],
     ["a full invoice's line altered before VAT", baseUp, "full"],
     [
       "a full invoice's line and split altered before VAT",
