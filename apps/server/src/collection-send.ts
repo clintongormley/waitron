@@ -7,6 +7,7 @@ import { createOrderKey } from "./collection-key.js";
 import { checkCollectionAt } from "./collection-order.js";
 import { GUEST_ORDER_SCOPE, guestBasket, only } from "./guest-order.js";
 import { invalid, object } from "./menu-request-fields.js";
+import { isIsoTime } from "./mirror-bundle-fetch.js";
 import { runServiceCommand } from "./parties.js";
 import type { TradingContext } from "./trading-context.js";
 import "./errors.js";
@@ -53,27 +54,28 @@ async function answer<T>(work: () => Promise<T>): Promise<T | CollectionRefusal>
 
 function parse(value: unknown, sending: boolean) {
   const body = object(value, "body");
-  const { submissionId, collection, ...basket } = body;
+  const { submissionId, collection, ...rest } = body;
   const { at, name, email, language, ...unknown } = object(collection, "collection");
   only(unknown, []);
-  guestBasket(basket);
+  const basket = guestBasket(rest);
   const needed = (given: unknown) => sending || given !== undefined;
   if (
     needed(submissionId) &&
     (typeof submissionId !== "string" || !isUuid(submissionId) || /[A-F]/.test(submissionId))
   )
     invalid("submissionId");
-  if (at !== null && (typeof at !== "string" || !at.endsWith("Z") || Number.isNaN(Date.parse(at))))
-    invalid("at");
-  const trimmed = typeof name === "string" ? name.trim() : "";
-  if (needed(name) && (!trimmed || trimmed.length > 80)) invalid("name");
-  if (needed(email) && (typeof email !== "string" || !isValidEmail(email))) invalid("email");
-  if (typeof language !== "string" || !language || language.length > 35) invalid("language");
+  const wantedAt = typeof at === "string" ? at.replace(/(:\d\d)Z$/, "$1.000Z") : at;
+  if (wantedAt !== null && !isIsoTime(wantedAt)) invalid("at");
+  const trimmed = (text: unknown) => (typeof text === "string" ? text.trim() : "");
+  const guest = { name: trimmed(name), email: trimmed(email) };
+  if (needed(name) && (!guest.name || guest.name.length > 80)) invalid("name");
+  if (needed(email) && (guest.email.length > 320 || !isValidEmail(guest.email))) invalid("email");
+  if (typeof language !== "string" || !/^[a-zA-Z0-9-]{2,35}$/.test(language)) invalid("language");
   return {
     body,
     submissionId: submissionId as string,
-    input: { wantedAt: at === null ? null : new Date(at).toISOString(), basket },
-    guest: { name: trimmed, email: email as string, language },
+    input: { wantedAt, basket },
+    guest: { ...guest, language },
   };
 }
 
@@ -84,11 +86,11 @@ async function quote(
   send?: Parameters<typeof checkCollectionAt>[5],
 ) {
   const at = now();
-  const day = await readCollectionTimes(tx, at, { productIds: [] });
-  if (!day || !(day.times.length || day.full.length))
+  const day = await readCollectionTimes(tx, at, { live: false });
+  if (!day.times.length && !day.full.length)
     refuse(409, "ordering.not_open", {
-      state: day ? "closed" : "off",
-      opensAt: day?.reopensAt ?? null,
+      state: day.enabled ? "closed" : "off",
+      opensAt: day.reopensAt,
     });
   return checkCollectionAt(tx, cfg, day, input, at, send);
 }

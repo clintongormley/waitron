@@ -12,7 +12,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { writeContentLanguages } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { payments, type PolledPaymentProvider } from "@waitron/payments";
-import { decimal } from "@waitron/shared";
+import { AppError, decimal } from "@waitron/shared";
 import { COLLECTION_SETTINGS } from "@waitron/venue-service";
 import { verifyOrderKey } from "./collection-key.js";
 import { checkCollection, placeCollectionOrder } from "./collection-send.js";
@@ -159,14 +159,22 @@ function payment(workingOrderId: string, initiate: PolledPaymentProvider["initia
 }
 
 it("saves the order for the time asked and answers with its key", async () => {
-  const body = order("2026-10-05T11:00:00Z", { name: "  Sam " });
+  const body = order("2026-10-05T11:00:00Z", { name: "  Sam ", email: " sam@example.org " });
   const { workingOrderId, orderKey } = await placed(body);
   expect(
     await withTransaction(suite.db, (tx) => verifyOrderKey(tx, ring, orderKey, Date.now())),
   ).toMatchObject({ workingOrderId, receiptEmail: "sam@example.org" });
   expect(await saved()).toMatchObject({
     orders: [{ id: workingOrderId, source: "customer", dining: "takeaway" }],
-    times: [{ orderId: workingOrderId, wantedAt: one, name: "Sam", language: "en" }],
+    times: [
+      {
+        orderId: workingOrderId,
+        wantedAt: one,
+        name: "Sam",
+        email: "sam@example.org",
+        language: "en",
+      },
+    ],
     commands: [
       {
         scopeId: GUEST_ORDER_SCOPE.workingOrderId,
@@ -187,6 +195,7 @@ it.each([
   expect(loser).toMatchObject(changed(change("time_full")));
   const { orders, times, commands } = await saved();
   expect([orders.length, times.length, commands.length]).toEqual([1, 1, 1]);
+  expect(times[0]!.countedAt).toBe(at("12:45").toISOString());
 });
 
 it("answers a repeat with the same key after the place fills, the invoice limit drops, Now moves on and collection stops", async () => {
@@ -324,7 +333,7 @@ it("makes one order, reservation and checkout from two sends and two payment sta
   expect([orders.length, times.length, commands.length]).toEqual([1, 1, 1]);
 });
 
-it("refuses a send that was waiting for the lock when the box stopped serving", async () => {
+async function whileLocked(change: () => void, ...sent: Parameters<typeof send>) {
   let release!: () => void;
   let held!: () => void;
   const holding = new Promise<void>((resolve) => (held = resolve));
@@ -333,16 +342,38 @@ it("refuses a send that was waiting for the lock when the box stopped serving", 
     return new Promise<void>((resolve) => (release = resolve));
   });
   await holding;
-  let serving = true;
-  const reply = send(order(), { serving: () => serving });
-  serving = false;
+  const reply = send(...sent);
+  change();
   release();
   await blocker;
-  expect(await reply).toEqual({
+  return reply;
+}
+
+it("refuses a send that was waiting for the lock when the box stopped serving", async () => {
+  let serving = true;
+  const stop = () => (serving = false);
+  expect(await whileLocked(stop, order(), { serving: () => serving })).toEqual({
     status: 503,
     error: { code: "venue.unavailable", params: {} },
   });
   expect(await saved()).toEqual(nothing);
+});
+
+it("refuses a time that became too soon while the send waited for the lock", async () => {
+  vi.setSystemTime(at("12:33"));
+  const body = order(at("12:45").toISOString());
+  expect(await checkCollection(deps, body)).toMatchObject({ differences: [] });
+  const later = () => vi.setSystemTime(at("12:35"));
+  expect(await whileLocked(later, body)).toMatchObject(changed(change("time_closed")));
+  expect(await saved()).toEqual(nothing);
+});
+
+it("throws an error it has no answer for", async () => {
+  const error = new AppError("cloud.unavailable", {});
+  const serving = () => {
+    throw error;
+  };
+  await expect(send(order(), { serving })).rejects.toBe(error);
 });
 
 it("accepts Now a minute after the guest read the times", async () => {
@@ -368,16 +399,24 @@ it("names the field of a request that is not in the agreed shape or is over the 
     [guest({ name: undefined }), "name"],
     [guest({ email: "sam" }), "email"],
     [guest({ email: undefined }), "email"],
+    [guest({ email: `${"a".repeat(309)}@example.org` }), "email"],
     [guest({ language: "" }), "language"],
+    [guest({ language: "e" }), "language"],
+    [guest({ language: "a".repeat(36) }), "language"],
+    [guest({ language: "en_GB" }), "language"],
     [guest({ language: undefined }), "language"],
     [guest({ at: "soon" }), "at"],
     [guest({ at: "2026-10-05T13:00:00" }), "at"],
+    [guest({ at: "1Z" }), "at"],
+    [guest({ at: "2026-02-30T11:00:00Z" }), "at"],
+    [guest({ at: "Mon, 5 Oct 2026 11:00:00 Z" }), "at"],
     [guest({ at: undefined }), "at"],
     [guest({ phone: "600000000" }), "phone"],
     [rest, "collection"],
     [{ ...body, table: {} }, "table"],
     [{ ...body, dishes: [] }, "dishes"],
     [{ ...body, dishes: [{ ...body.dishes[0], options: "none" }] }, "optionSelections"],
+    [{ ...body, dishes: [{ ...body.dishes[0], extras: "x" }] }, "extraSelections"],
     [null, "body"],
   ] as const)
     expect(await send(bad), field).toEqual({
@@ -392,7 +431,13 @@ it("names the field of a request that is not in the agreed shape or is over the 
   expect(await send(body, { cfg })).toEqual(overLimit);
   expect(await checkCollection({ ...deps, cfg }, body)).toEqual(overLimit);
   expect(await saved()).toEqual(nothing);
-  await placed(guest({ name: ` ${"a".repeat(80)} ` }));
+  await placed(
+    guest({
+      name: ` ${"a".repeat(80)} `,
+      email: `${"a".repeat(308)}@example.org`,
+      language: "a".repeat(35),
+    }),
+  );
 });
 
 it("says collection is off or closed, but calls a fully booked day full", async () => {

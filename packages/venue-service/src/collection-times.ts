@@ -22,10 +22,8 @@ export interface CollectionOptions {
   settings: { preparationMinutes: number; intervalMinutes: number; limit: number };
   closed: readonly ClosedRange[];
   counts: ReadonlyMap<string, number>;
-  /** Null for a dish no station makes: it stops when its period ends. */
+  /** Times are offered until the last route stops; null, for no station, stops as its period ends. */
   routes: ReadonlyMap<string, readonly (PreparationRoute | null)[]>;
-  /** Offer times until the last of `routes` stops, not the first. */
-  live?: boolean;
 }
 
 export interface CollectionDay {
@@ -46,7 +44,7 @@ export function collectionTimes(
   options: CollectionOptions,
   full: CollectionTime[] = [],
 ): CollectionTime[] {
-  const { settings, closed, counts, routes, live } = options;
+  const { settings, closed, counts, routes } = options;
   const at = Date.parse(service.clock.at);
   const ready = at + settings.preparationMinutes * 60000;
   if (!Number.isSafeInteger(settings.intervalMinutes) || settings.intervalMinutes < 1)
@@ -93,7 +91,7 @@ export function collectionTimes(
     const stops = (routes.get(run.periodId) ?? []).map((route) =>
       Date.parse(stopInstant(service, run, route)),
     );
-    const cutoff = Math.min(end, ...(live && stops.length ? [Math.max(...stops)] : stops));
+    const cutoff = stops.length ? Math.min(end, Math.max(...stops)) : end;
     const offer = (wanted: number, counted: number, now: boolean) => {
       const starts = wanted - settings.preparationMinutes * 60000;
       const countedAt = new Date(counted).toISOString();
@@ -114,27 +112,16 @@ export function collectionTimes(
   return times;
 }
 
+/** With `live`, leaves out the times too late for every dish a guest can order. */
 export async function readCollectionTimes(
   tx: Transaction,
   at: Date,
-  options: { live: true },
-): Promise<CollectionDay>;
-export async function readCollectionTimes(
-  tx: Transaction,
-  at: Date,
-  options: { productIds: readonly string[] },
-): Promise<CollectionDay | null>;
-export async function readCollectionTimes(
-  tx: Transaction,
-  at: Date,
-  options: { live: true } | { productIds: readonly string[] },
-): Promise<CollectionDay | null> {
+  { live }: { live: boolean },
+): Promise<CollectionDay> {
   const { doc: settings } = await readCollectionSettings(tx);
   const { zoneId, preparationMinutes } = settings;
-  const live = "live" in options;
   const counter = zoneId !== null && (await isCollectionCounter(tx, zoneId));
   const enabled = settings.enabled && counter;
-  if (!enabled && !live) return null;
   const full: CollectionTime[] = [];
   const base = { enabled, zoneId, preparationMinutes, full };
   if (!counter) return { ...base, times: [], menu: null, menus: [], reopensAt: null };
@@ -159,26 +146,22 @@ export async function readCollectionTimes(
     const menu = menus.find(({ menuId }) => menuId === current?.menuIds[0]) ?? null;
     if (!service || !enabled) return { times: [], endAt, menus, menu };
     const routes = new Map<string, (PreparationRoute | null)[]>();
-    if (live || options.productIds.length) {
+    if (live) {
       let resolver;
       for (const run of service.runs) {
         if (routes.has(run.periodId) || !run.offsets.some(({ minutes }) => minutes < 0)) continue;
         resolver ??= await routingAt(tx, when, { runningPeriod: async () => null });
-        let productIds;
-        if (live) {
-          productIds = guestProductIds(menus, run.menuIds[0]);
-        } else {
-          const sold = await resolver.productsSoldIn(run.menuIds);
-          productIds = options.productIds.filter((id) => sold.has(id));
-        }
+        const productIds = guestProductIds(menus, run.menuIds[0]);
         const makers = await resolver.makers(zoneId, productIds, run.periodId);
-        routes.set(
-          run.periodId,
-          [...makers.values()].map((maker) => (maker.kind === "made" ? maker.route : null)),
-        );
+        const distinct = new Map<string | undefined, PreparationRoute | null>();
+        for (const maker of makers.values()) {
+          const route = maker.kind === "made" ? maker.route : null;
+          distinct.set(route?.kind === "station" ? route.stationId : route?.kind, route);
+        }
+        routes.set(run.periodId, [...distinct.values()]);
       }
     }
-    const inputs = { counts, routes, settings, closed, live };
+    const inputs = { counts, routes, settings, closed };
     const times = collectionTimes(service, inputs, day === today ? full : []);
     return { times, endAt, menus, menu };
   };

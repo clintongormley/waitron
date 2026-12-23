@@ -1,6 +1,6 @@
 import { priceStoredOrderForIssuance } from "./stored-order-lines.js";
 import { collectionPricing, collectionRouting } from "./collection-pricing.js";
-import { guestBasket, quoteGuestBasket, refused } from "./guest-order.js";
+import { quoteGuestBasket, refused, type guestBasket } from "./guest-order.js";
 import { saveCollection, type CollectionGuest } from "@waitron/orders-sales/collection.js";
 import type { Transaction } from "@waitron/db";
 import { matchLanguage } from "@waitron/shared";
@@ -47,14 +47,13 @@ export async function checkCollectionOrder(
   cfg: TradingContext,
   input: Parameters<typeof collectionPricing>[2] & {
     zoneId: string;
-    basket: unknown;
+    basket: ReturnType<typeof guestBasket>;
     problem?: "time_full" | "time_closed" | null;
   },
   at: Date,
   send?: { orderId: string; guest: CollectionGuest; countedAt: string },
 ) {
-  const basket = guestBasket(input.basket);
-  const { zoneId, problem } = input;
+  const { zoneId, basket, problem } = input;
   const pricing = await collectionPricing(tx, zoneId, input, at);
   if (!pricing || !pricing.offers.defaultMenuId)
     return { quote: refused("time_closed"), order: null };
@@ -94,18 +93,17 @@ export async function checkCollectionOrder(
 export async function checkCollectionAt(
   tx: Transaction,
   cfg: TradingContext,
-  day: NonNullable<Awaited<ReturnType<typeof readCollectionTimes>>>,
-  input: { wantedAt: string | null; basket: unknown },
+  day: Awaited<ReturnType<typeof readCollectionTimes>>,
+  input: { wantedAt: string | null; basket: ReturnType<typeof guestBasket> },
   at: Date,
   send?: { orderId: string; guest: CollectionGuest },
 ) {
   const { zoneId, preparationMinutes, times, full, menus } = day;
-  const { menuVersionId } = guestBasket(input.basket);
   const chosen = ({ now, wantedAt }: (typeof times)[number]) =>
     input.wantedAt === null ? now : !now && wantedAt === input.wantedAt;
   const offered = times.find(chosen);
   const taken = full.find(chosen);
-  const menuId = menus.find(({ versionId }) => versionId === menuVersionId)?.menuId;
+  const menuId = menus.find(({ versionId }) => versionId === input.basket.menuVersionId)?.menuId;
   const time = offered ?? taken ?? times.find((left) => left.menuId === menuId);
   if (!zoneId || !time) return { quote: refused("time_closed"), order: null };
   return checkCollectionOrder(

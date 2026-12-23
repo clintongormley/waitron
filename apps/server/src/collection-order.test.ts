@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
 import { collectionSchedule, saveSettings, withTransaction, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { setTakeawayVatRate, updateProduct } from "@waitron/menu";
+import { createMenu, setTakeawayVatRate, updateProduct } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import {
   COLLECTION_SETTINGS,
@@ -14,6 +14,9 @@ import {
   replaceZoneClosedWeek,
   readBusinessDayScheduleRevision,
   readCollectionTimes,
+  replaceMenuWeek,
+  resolveZoneContext,
+  saveMenuPeriod,
   setRoutingCell,
 } from "@waitron/venue-service";
 import { collectionLunch } from "./testing/collection-lunch.js";
@@ -22,6 +25,7 @@ import {
   checkCollectionOrder,
   createCollectionOrder,
 } from "./collection-order.js";
+import { guestBasket } from "./guest-order.js";
 import { setMenuOnFullMenu } from "./testing/set-menu-bill-fixture.js";
 import { parseSetMenuWireLines } from "./set-menu-wire-lines.js";
 import { issueMoment } from "./issue-moment.js";
@@ -168,7 +172,13 @@ it("reports the same collection differences on preview and send, saving only a c
     };
     const send = { orderId: randomUUID(), guest, countedAt: wantedAt.toISOString() };
     const check = (input: typeof request, place?: typeof send) =>
-      checkCollectionOrder(tx, venue.cfg, input, at("08:00"), place);
+      checkCollectionOrder(
+        tx,
+        venue.cfg,
+        { ...input, basket: guestBasket(input.basket) },
+        at("08:00"),
+        place,
+      );
     const changed = {
       ...request,
       preparationMinutes: 10,
@@ -239,7 +249,11 @@ it("quotes and returns the saved set price for both a separate steak and an expl
         wantedAt,
         preparationMinutes: 11,
         now: false,
-        basket: { menuVersionId: set.versionId, dishes: [dish], expectedTotal: "14.00" },
+        basket: guestBasket({
+          menuVersionId: set.versionId,
+          dishes: [dish],
+          expectedTotal: "14.00",
+        }),
       };
       const sendOrder = { orderId: randomUUID(), guest, countedAt: wantedAt.toISOString() };
       const check = (send?: typeof sendOrder) =>
@@ -283,7 +297,7 @@ it("applies the simplified invoice limit to both checks before writing", async (
         wantedAt,
         preparationMinutes: 11,
         now: false,
-        basket: { menuVersionId, dishes, expectedTotal },
+        basket: guestBasket({ menuVersionId, dishes, expectedTotal }),
       };
       const sendOrder = { orderId: randomUUID(), guest, countedAt: wantedAt.toISOString() };
       for (const send of [undefined, sendOrder]) {
@@ -309,7 +323,7 @@ it("applies the simplified invoice limit to both checks before writing", async (
 });
 
 it("prices what remains of a basket when its time is full or closed, or a dish is refused", async () => {
-  const { venue, zoneId, read, at, wantedAt, guest } = await lunch();
+  const { venue, zoneId, period, read, at, wantedAt, guest } = await lunch();
   await withTransaction(suite.db, async (tx) => {
     const now = at("08:00");
     const { offers } = (await read(tx, wantedAt))!;
@@ -327,14 +341,37 @@ it("prices what remains of a basket when its time is full or closed, or a dish i
     await updateProduct(tx, offers.offers.find((o) => o.id === cake.menuItemId)!.productId, {
       available: false,
     });
+    // Its times come first in the day, on a menu the basket was not made from.
+    const { departmentId } = await resolveZoneContext(tx, zoneId);
+    const breakfastMenu = await createMenu(tx, { name: "Breakfast" });
+    await publishWorkingMenu(tx, breakfastMenu.id);
+    const breakfast = await saveMenuPeriod(tx, departmentId, {
+      name: "Breakfast",
+      menuId: breakfastMenu.id,
+      staffMenuIds: [],
+    });
+    const slots = [
+      { periodId: breakfast.id, startsAt: "09:00", endsAt: "11:00" },
+      { periodId: period.id, startsAt: "12:00", endsAt: "15:00" },
+    ];
+    await replaceMenuWeek(
+      tx,
+      departmentId,
+      Array.from({ length: 7 }, (_, weekday) => ({ weekday, slots })),
+      now,
+      await readBusinessDayScheduleRevision(tx),
+    );
     await saveSettings(tx, COLLECTION_SETTINGS, {
       personId: null,
       expectedRevision: 0,
       doc: { enabled: true, zoneId, preparationMinutes: 11, intervalMinutes: 15, limit: 1 },
     });
+    const first = (await readCollectionTimes(tx, now, { live: false })).times[0];
+    expect(first?.menuId).toBe(breakfastMenu.id);
     const place = async (wantedAt: string | null, dishes: object[], expectedTotal: string) => {
-      const day = (await readCollectionTimes(tx, now, { productIds: [] }))!;
-      const basket = { menuVersionId: offers.menus[0]!.versionId, dishes, expectedTotal };
+      const day = await readCollectionTimes(tx, now, { live: false });
+      const { versionId: menuVersionId } = offers.menus[0]!;
+      const basket = guestBasket({ menuVersionId, dishes, expectedTotal });
       const send = { orderId: randomUUID(), guest };
       const input = { wantedAt, basket };
       const checked = await checkCollectionAt(tx, venue.cfg, day, input, now);
@@ -379,7 +416,7 @@ it("prices what remains of a basket when its time is full or closed, or a dish i
     });
     expect((await place(slot, [cake], "6.00")).quote).toMatchObject({ total: "0.00", lines: [] });
 
-    const day = (await readCollectionTimes(tx, now, { productIds: [] }))!;
+    const day = await readCollectionTimes(tx, now, { live: false });
     const version = offers.menus[0]!.versionId;
     for (const { left, menuVersionId } of [
       { left: { ...day, times: [] }, menuVersionId: version },
@@ -393,7 +430,7 @@ it("prices what remains of a basket when its time is full or closed, or a dish i
             left,
             {
               wantedAt: null,
-              basket: { menuVersionId, dishes: [cake], expectedTotal: "6.00" },
+              basket: guestBasket({ menuVersionId, dishes: [cake], expectedTotal: "6.00" }),
             },
             now,
           )
@@ -434,11 +471,11 @@ it("prices the dishes left when several lines share the option that was refused"
         wantedAt,
         preparationMinutes: 11,
         now: false,
-        basket: {
+        basket: guestBasket({
           menuVersionId: set.versionId,
           dishes: [line("a", options), line("b", options), line("c", [])],
           expectedTotal: "42.00",
-        },
+        }),
       },
       at("08:00"),
     );
