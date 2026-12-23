@@ -1,3 +1,4 @@
+import { readOrderDetail } from "./orders-detail.js";
 import { readCurrentOrders } from "./order-group-reads.js";
 import { orderGroups, kitchenCourses, products, ticketItems, workingOrderLines } from "@waitron/db";
 import { inArray, eq } from "drizzle-orm";
@@ -89,6 +90,12 @@ describe("per-group submission destinations", () => {
       { lineId: staff!.id, online: undefined, takenBy: ALEX },
     ]);
     expect(JSON.stringify(orders)).not.toContain(phoneId);
+    const detail = await inTx((tx) => readOrderDetail(tx, table.tabId, "all", false));
+    expect(detail.lines.map(({ online, creditedTo }) => [online, creditedTo])).toEqual([
+      [true, null],
+      [undefined, ALEX],
+    ]);
+    expect(JSON.stringify(detail)).not.toContain(phoneId);
     const split = await splitToCheck(v, table, [{ lineNo: guest!.lineNo, quantity: "1" }]);
     expect(
       await db

@@ -63,6 +63,7 @@ export interface OrderLine {
   unitName?: Record<string, string>;
   total: Decimal;
   listUnitPrice: Decimal | null;
+  online?: true;
   creditedTo: string | null;
 }
 
@@ -309,6 +310,7 @@ async function readBillLines(tx: Transaction, billId: string): Promise<OrderLine
       ...staffUnitColumns,
       total: workingOrderLines.lineTotal,
       listUnitPrice: workingOrderLines.listUnitPriceGross,
+      online: sql<number>`${workingOrderLines.phoneId} is not null`,
       creditedTo: workingOrderLines.creditedTo,
     })
     .from(workingOrderLines)
@@ -335,6 +337,7 @@ async function readBillLines(tx: Transaction, billId: string): Promise<OrderLine
     ...(line.unitName === null ? {} : { unitName: line.unitName }),
     total: centsToDecimal(line.total),
     listUnitPrice: line.listUnitPrice === null ? null : centsToDecimal(line.listUnitPrice),
+    ...(line.online ? { online: true as const } : {}),
     creditedTo: line.creditedTo,
   }));
 }
@@ -355,6 +358,7 @@ interface StoredBillLine {
   /** Of the line's portion; null on an extra and on a dish bound to none. */
   measured: boolean | null;
   listUnitPrice: number | null;
+  online: number;
   creditedTo: string | null;
   quantity: number;
   total: number;
@@ -380,6 +384,7 @@ function foldIdenticalPortions<L extends StoredBillLine>(lines: readonly L[]): L
       line.note,
       line.unitPriceGross,
       line.listUnitPrice,
+      line.online,
       line.creditedTo,
       line.courseId,
       line.sentAt !== null,

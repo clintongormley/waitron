@@ -122,6 +122,31 @@ afterEach(() => {
   setLocale(receivedLocale);
 });
 
+it("labels only the guest dish Online and leaves an unknown sender blank", async () => {
+  setLocale("en-GB");
+  const staff = detail.lines[0]!;
+  const shown: OrderDetailDto = {
+    ...detail,
+    lines: [
+      staff,
+      { ...staff, lineNo: 2, name: "Fish", creditedTo: null, online: true },
+      { ...staff, lineNo: 3, name: "Rice", creditedTo: null },
+    ],
+  };
+  const { el } = await mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
+    api: { getOrder: async () => shown, liveData: new LiveData() } as unknown as DashboardApi,
+    orderId: "bill-1",
+  });
+  await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Fish"));
+  const items = [...el.shadowRoot!.querySelectorAll("li")].map((row) => row.textContent);
+  expect(items.filter((text) => text.includes("Online"))).toEqual([
+    expect.stringContaining("Fish"),
+  ]);
+  expect(items.filter((text) => text.includes("Served by"))).toEqual([
+    expect.stringMatching(/Soup.*Served by Ana/),
+  ]);
+});
+
 it("shows the bill's items, invoices, payments, party, departure and copies", async () => {
   setLocale("en-GB");
   const api = {
