@@ -222,6 +222,7 @@ it("forced expiry clears export credentials and cancels an unanswered leave deci
 const packStatus: RecoveryPackStatus = {
   latest: null,
   cloudMissing: false,
+  copiesChanged: false,
   keep: null,
   backupsUseOlderKey: false,
   masterKey: { name: "2026-09-02 · QZJV", pack: null },

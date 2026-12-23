@@ -338,6 +338,7 @@ function stubApi(
 const NO_PACK: RecoveryPackStatus = {
   latest: null,
   cloudMissing: false,
+  copiesChanged: false,
   keep: null,
   backupsUseOlderKey: false,
   masterKey: null,

@@ -32,6 +32,7 @@ function status(overrides: Partial<RecoveryPackStatus> = {}): RecoveryPackStatus
   return {
     latest: null,
     cloudMissing: false,
+    copiesChanged: false,
     keep: null,
     backupsUseOlderKey: false,
     masterKey: { name: "2026-09-02 · QZJV", pack: null },

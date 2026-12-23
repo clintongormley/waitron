@@ -16,6 +16,7 @@ const MADE_AT = "2026-10-12T10:00:00.000Z";
 const BASE: RecoveryPackStatus = {
   latest: null,
   cloudMissing: false,
+  copiesChanged: false,
   keep: null,
   backupsUseOlderKey: false,
   masterKey: null,

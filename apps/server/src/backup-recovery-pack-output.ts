@@ -8,12 +8,13 @@ import {
 } from "@waitron/db";
 import type { MadeMasterKey } from "@waitron/provisioning";
 import {
-  renderRecoveryPack,
+  renderPlacedRecoveryPack,
   SETUP_PACK_MODE,
   type PackCoverLocale,
   type RenderPackInput,
 } from "@waitron/recovery-pack";
 import { isAppError } from "@waitron/shared";
+import type { CopyPlaces } from "./backup-copy-places.js";
 import { loadRecoveryPackFonts } from "./invoice-font.js";
 import type { Logger } from "./logger.js";
 
@@ -29,17 +30,18 @@ export async function nextPackNumber(
 
 /**
  * `cloudAddress` is given only by packs that could print the Cloud QR code: `null` records that this
- * one did not.
+ * one did not. `copiesDigest` is answered only when the pack printed `places`.
  */
 export async function drawRecoveryPack(
-  input: Omit<RenderPackInput, "parts" | "file" | "cloudAddress">,
-  details: { masterKey: MadeMasterKey; cloudAddress?: string | null },
-): Promise<{ pdf: Uint8Array<ArrayBuffer>; cloudQr: boolean }> {
+  input: Omit<RenderPackInput, "parts" | "file" | "cloudAddress" | "copies">,
+  details: { masterKey: MadeMasterKey; cloudAddress?: string | null; places?: CopyPlaces },
+): Promise<{ pdf: Uint8Array<ArrayBuffer>; cloudQr: boolean; copiesDigest?: string }> {
   const { number, madeAt } = input.pack;
-  const { cloudAddress } = details;
-  const pdf = await renderRecoveryPack({
+  const { cloudAddress, places } = details;
+  const { pdf, placesPrinted } = await renderPlacedRecoveryPack({
     ...input,
     ...(typeof cloudAddress === "string" ? { cloudAddress } : {}),
+    copies: places?.copies,
     parts: [],
     file: {
       kind: "waitron-recovery-pack",
@@ -52,7 +54,11 @@ export async function drawRecoveryPack(
       masterKeyHeldBy: null,
     },
   });
-  return { pdf, cloudQr: typeof cloudAddress === "string" };
+  return {
+    pdf,
+    cloudQr: typeof cloudAddress === "string",
+    copiesDigest: placesPrinted ? places?.digest : undefined,
+  };
 }
 
 /** A drawn setup pack, and the record the master key's transaction saves under `revision`. */

@@ -18,12 +18,22 @@ export interface PackRecord {
   madeBy: string | null;
   cloudQr: boolean;
   masterKeyPack: number;
+  /** SHA-256 of the places the latest pack printed for the copies; absent when it named none. */
+  copiesDigest?: string;
 }
 
 // Setup can save the key even when drawing its PDF fails.
 type PackSettings = (PackRecord & { pending?: true }) | { pending: true };
 
-const FIELDS = new Set(["pending", "number", "madeAt", "madeBy", "cloudQr", "masterKeyPack"]);
+const FIELDS = new Set([
+  "pending",
+  "number",
+  "madeAt",
+  "madeBy",
+  "cloudQr",
+  "masterKeyPack",
+  "copiesDigest",
+]);
 
 function isCount(value: unknown): value is number {
   return Number.isSafeInteger(value) && (value as number) >= 1;
@@ -50,7 +60,7 @@ export const RECOVERY_PACK_SETTINGS = defineSettingsDocument<PackSettings>({
     if ("pending" in value && value.pending !== true) return { ok: false, field: "pending" };
     if (value.pending && Object.keys(value).length === 1)
       return { ok: true, doc: { pending: true } };
-    const { number, madeAt, madeBy, cloudQr, masterKeyPack } = value;
+    const { number, madeAt, madeBy, cloudQr, masterKeyPack, copiesDigest } = value;
     if (!isCount(number)) return { ok: false, field: "number" };
     if (!isIsoTime(madeAt)) return { ok: false, field: "madeAt" };
     if (madeBy !== null && !(typeof madeBy === "string" && isUuid(madeBy)))
@@ -58,7 +68,19 @@ export const RECOVERY_PACK_SETTINGS = defineSettingsDocument<PackSettings>({
     if (typeof cloudQr !== "boolean") return { ok: false, field: "cloudQr" };
     if (!isCount(masterKeyPack) || masterKeyPack > number)
       return { ok: false, field: "masterKeyPack" };
-    const record = { number, madeAt, madeBy, cloudQr, masterKeyPack };
+    if (
+      copiesDigest !== undefined &&
+      !(typeof copiesDigest === "string" && /^[0-9a-f]{64}$/.test(copiesDigest))
+    )
+      return { ok: false, field: "copiesDigest" };
+    const record = {
+      number,
+      madeAt,
+      madeBy,
+      cloudQr,
+      masterKeyPack,
+      ...(copiesDigest === undefined ? {} : { copiesDigest }),
+    };
     return { ok: true, doc: value.pending ? { ...record, pending: true } : record };
   },
 });
@@ -74,8 +96,18 @@ export async function readPackRecordForSave(
   const saved = await readSettings(db, RECOVERY_PACK_SETTINGS);
   if (saved.revision === 0 || !("number" in saved.doc))
     return { record: null, revision: saved.revision };
-  const { number, madeAt, madeBy, cloudQr, masterKeyPack } = saved.doc;
-  return { record: { number, madeAt, madeBy, cloudQr, masterKeyPack }, revision: saved.revision };
+  const { number, madeAt, madeBy, cloudQr, masterKeyPack, copiesDigest } = saved.doc;
+  return {
+    record: {
+      number,
+      madeAt,
+      madeBy,
+      cloudQr,
+      masterKeyPack,
+      ...(copiesDigest === undefined ? {} : { copiesDigest }),
+    },
+    revision: saved.revision,
+  };
 }
 
 /** Refused with `settings.out_of_date` when the record changed since `revision` was read; with no

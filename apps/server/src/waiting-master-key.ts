@@ -11,6 +11,8 @@ export interface WaitingMasterKey {
   readonly madeAt: string;
   /** Whether the pack printed Cloud's emergency-start QR code. */
   readonly cloudQr: boolean;
+  /** What the pack said of where the copies are, when it said it. */
+  readonly copiesDigest?: string;
   /** The backup key number the pack printed. */
   readonly backupKeyNumber: number;
 }

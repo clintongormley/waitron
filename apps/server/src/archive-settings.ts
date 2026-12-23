@@ -160,7 +160,7 @@ export function parseSchedule(raw: unknown, invalid: () => AppError): BackupSche
 
 const BUCKET_FIELDS = ["region", "bucket", "prefix", "accessKeyId", "secretAccessKey"] as const;
 
-function parseStoredBucket(raw: unknown): BucketConfig {
+export function parseStoredBucket(raw: unknown): BucketConfig {
   const invalid = () => settingsInvalid("bucket");
   if (!isRecord(raw) || !hasExactKeys(raw, BUCKET_FIELDS, ["endpoint"])) throw invalid();
   const { endpoint, region, bucket, prefix, accessKeyId, secretAccessKey } = raw;
