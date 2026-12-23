@@ -12538,6 +12538,38 @@ describe("A773 unsent-dish payment refusal", () => {
   );
 });
 
+describe("a payment refused over another bill its dishes came from", () => {
+  const overpaid = "This bill has been paid more than it comes to.";
+  it.each([
+    ["preview", "bill.overpaid", "wo-5", `Bill 2: ${overpaid}`],
+    ["take", "bill.overpaid", "wo-5", `Bill 2: ${overpaid}`],
+    [
+      "take",
+      "sale.correction_exceeds_total",
+      "wo-5",
+      "Bill 2: That is more than is left of this receipt after the money already refunded.",
+    ],
+    ["take", "bill.overpaid", "wo-4", overpaid],
+    ["take", "bill.overpaid", "wo-unlisted", overpaid],
+  ])("at the %s, %s naming %s says so", async (stage, code, workingOrderId, said) => {
+    const refusal = { code, status: 409, workingOrderId };
+    const { el } = await mountApp({
+      getPartyBills: vi
+        .fn()
+        .mockResolvedValue([billOf(), billOf({ workingOrderId: "wo-5", billNumber: 2 })]),
+      ...(stage === "preview"
+        ? { previewBillPayment: refusingCash(refusal) }
+        : { takeBillPayment: vi.fn().mockRejectedValue(refusal) }),
+    });
+    await openTable(el);
+    await openDialog(el, "contribution");
+    await type(el, "amount", "40.00");
+    await type(el, "tendered", "40.00");
+    await press(el, "[data-pay-continue]");
+    await expect.poll(() => inDialog(el, "wt-form-actions")?.error, { timeout: 10_000 }).toBe(said);
+  });
+});
+
 it("A773 keeps the approved refusal when the refused payment's follow-up balance read fails", async () => {
   const { el } = await mountApp({
     getBillBalance: vi

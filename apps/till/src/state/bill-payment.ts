@@ -302,6 +302,7 @@ export function refusalOf(error: unknown, changes = true): PayRefusal {
     advances?: unknown;
     mealTotal?: unknown;
     dishName?: unknown;
+    workingOrderId?: unknown;
   };
   const unsent = billUnsentOf(error);
   const discounts = discountsOf(error);
@@ -326,6 +327,9 @@ export function refusalOf(error: unknown, changes = true): PayRefusal {
     ...(typeof refused.advances === "string" ? { advances: refused.advances } : {}),
     ...(typeof refused.mealTotal === "string" ? { mealTotal: refused.mealTotal } : {}),
     ...(typeof refused.dishName === "string" ? { dishName: refused.dishName } : {}),
+    ...(typeof refused.workingOrderId === "string"
+      ? { workingOrderId: refused.workingOrderId }
+      : {}),
     ...(discounts === null ? {} : { discounts }),
   };
 }

@@ -8,7 +8,7 @@ import { opensOverPay } from "../till-history-steps.js";
 import { NO_DISCOUNTS } from "../widgets/bill-discount-row.js";
 import type { CopiedBillQuestion } from "./copied-bill-question.js";
 import type { CounterSetMenuBill } from "./till-menu-offers.js";
-import type { storedInvoiceOf } from "./bill-state.js";
+import { billLabel, type storedInvoiceOf } from "./bill-state.js";
 import type { BillPaymentResults } from "./bill-payment-results.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import type { TillDeviceEquipment } from "../screens/till-device-equipment.js";
@@ -241,11 +241,21 @@ export class BillPaymentChecks {
     const now = this.actions.billPayingNow(open.id);
     if (!current(now)) return;
     if (error === undefined) {
+      this.#nameOtherBill(quote.refusal, now.billId);
       if (!(await this.#checkDiscounts(now, quote.refusal))) this.billPaying = { ...now, quote };
       return;
     }
     this.billPaying = { ...now, quote };
     await this.onBillPayRefused(now.id, error, request.asked, "preview");
+  }
+
+  /** Labels `refusal` with the bill it names, when that is another of the party's than `paying`:
+   * its words say "this bill". */
+  #nameOtherBill(refusal: PayRefusal | null, paying: string): void {
+    const named = refusal?.workingOrderId;
+    const bill = this.actions.partyBills.find((each) => each.workingOrderId === named);
+    if (refusal !== null && bill !== undefined && named !== paying)
+      refusal.billLabel = billLabel(bill);
   }
 
   /** A refusal because discounts on the bill no longer apply closes Pay for their question. */
@@ -363,6 +373,7 @@ export class BillPaymentChecks {
     if (now.found && refusal.code === "bill.payments_received")
       refusal.text = t("bill.pay_with_bill_payments");
     if (asked.pay.method === "card" && asked.card?.entry === "manual") refusal.manualCard = true;
+    this.#nameOtherBill(refusal, now.billId);
     if (refusal.unsent !== undefined && refusal.unsent.billId !== now.billId)
       refusal.billLabel = this.host.paymentBillLabel(refusal.unsent.billId);
     const { preview } = error as { preview?: unknown };

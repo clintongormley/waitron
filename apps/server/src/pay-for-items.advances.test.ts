@@ -409,6 +409,23 @@ describe("paying a second bill for dishes from a reopened bill that holds an adv
     },
   );
 
+  it.each(WAYS)("names the first when its receipt cannot be corrected, paid by %s", async (way) => {
+    const firstId = await bills.seated("Tasting menu", "Salad bowl");
+    await bills.advance(firstId, "100.00");
+    steps.ok(await bills.cash(firstId, "40.00"));
+    await bills.giveBack(await bills.restId(firstId), "30.00");
+    await steps.reopen(firstId);
+    const secondId = await moveOff(firstId, "Salad bowl");
+    await steps.discount(firstId, "Tasting menu", "15.00");
+
+    const said = {
+      status: 409,
+      json: { code: "sale.correction_exceeds_total", params: { workingOrderId: firstId } },
+    };
+    expect(await pay(secondId, "20.00", way, true)).toMatchObject(said);
+    expect(await pay(secondId, "20.00", way)).toMatchObject(said);
+  });
+
   it("keeps the first at its advance while the reader waits for the second", async () => {
     const { firstId, secondId } = await twoBills("0.50");
     const { finish } = await atReader(() => pay(secondId, "10.00", "reader"));

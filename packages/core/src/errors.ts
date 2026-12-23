@@ -113,8 +113,14 @@ declare module "@waitron/shared" {
     /** Thrown by `recordCorrection` when a negative correction would take the invoice below zero:
      * `remaining` is the invoice's total net of the corrections already recorded against it, and
      * `correction` is the amount the row would store, rounded to the cent. A correction down to
-     * exactly zero, and any positive one, is accepted. Refused before a number is allocated. */
-    "sale.correction_exceeds_total": { saleId: string; remaining: string; correction: string };
+     * exactly zero, and any positive one, is accepted. Refused before a number is allocated.
+     * `workingOrderId` is the reopened bill whose close was refused so, when it was one. */
+    "sale.correction_exceeds_total": {
+      saleId: string;
+      remaining: string;
+      correction: string;
+      workingOrderId?: string;
+    };
     /** Thrown by `recordCorrection` for a whole-invoice credit (`wholeInvoice`) whose `correction`,
      * at the cent, is not minus `invoiceTotal` net of its `correctionCount` corrective invoices;
      * when there are any, also when that is zero or the lines differ from `standingCredit`'s in

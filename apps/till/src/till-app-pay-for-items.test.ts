@@ -1389,6 +1389,51 @@ describe("till-app: Pay for items on a bill of their own", () => {
     expect(api.payForItems).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["wo-5", "Bill 2: This bill has been paid more than it comes to."],
+    ["wo-4", "This bill has been paid more than it comes to."],
+  ])("a bill paid too much is named when it is another one: %s", async (workingOrderId, said) => {
+    const { el } = await mountApp({
+      getPartyBills: vi
+        .fn()
+        .mockResolvedValue([billOf(), billOf({ workingOrderId: "wo-5", billNumber: 2 })]),
+      previewItemPayment: vi
+        .fn()
+        .mockRejectedValue({ code: "bill.overpaid", status: 409, workingOrderId }),
+    });
+    await chooseItems(el, [4]);
+    await expect.poll(() => formError(el)).toBe(said);
+    expect(inDialog(el, "[data-items-continue]")?.disabled).toBe(true);
+  });
+
+  it("another bill's discount that no longer applies is named, and its sheet is not opened on this one", async () => {
+    const { el } = await mountApp({
+      getPartyBills: vi
+        .fn()
+        .mockResolvedValue([billOf(), billOf({ workingOrderId: "wo-5", billNumber: 2 })]),
+      previewItemPayment: vi.fn().mockRejectedValue({
+        code: "adjustment.no_longer_applies",
+        status: 409,
+        workingOrderId: "wo-5",
+        discounts: [
+          {
+            discountId: "d-50",
+            why: "set_menu_gone",
+            on: { kind: "set_menu", targetName: "Set lunch" },
+            action: "discount_percent",
+            percentBp: 5000,
+            amount: null,
+          },
+        ],
+      }),
+    });
+    await chooseItems(el, [4]);
+    await expect
+      .poll(() => formError(el))
+      .toBe(`Bill 2: ${codeMessage("adjustment.no_longer_applies")}`);
+    expect(el.shadowRoot!.querySelector("till-discounts-check-dialog")).toBeNull();
+  });
+
   it("the advances refusal names its amount", async () => {
     const { el } = await mountApp({
       previewItemPayment: vi

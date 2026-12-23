@@ -25,6 +25,7 @@ import {
   AppError,
   centsToDecimal,
   diskFullIn,
+  hasCode,
   isAppError,
   saleId as brandSaleId,
   seriesId as brandSeriesId,
@@ -149,7 +150,10 @@ export async function closeReopenedBill(
     change === null
       ? await fileWholeCredit(tx, deps, cfg, billId, reopening.id)
       : change.changed
-        ? await fileChange(tx, deps, cfg, change, reopening.id)
+        ? await fileChange(tx, deps, cfg, change, reopening.id).catch((error: unknown) => {
+            if (!isAppError(error) || !hasCode(error, "sale.correction_exceeds_total")) throw error;
+            throw new AppError(error.code, { ...error.params, workingOrderId: billId });
+          })
         : null;
 
   // While the bill is still open, which is the only status whose revision moves.
