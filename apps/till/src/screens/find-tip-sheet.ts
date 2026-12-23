@@ -452,9 +452,9 @@ export function tipSheet(
         capabilities,
       ),
     ) ?? [];
+  const total = undecided ? balance?.overpaid : remainingTip(row);
   const selected = refund?.choice;
-  if (refund && balance && selected && !step && !blocked) {
-    const total = undecided ? balance.overpaid! : remainingTip(row);
+  if (refund && balance && total && selected && !step && !blocked) {
     const left = subtractDecimal(decimal(total), decimal(selected.maximum));
     const back = () => {
       if (!refund.busy) refund.choose();
@@ -472,13 +472,15 @@ export function tipSheet(
         @wt-step-sheet-back=${back}
         @wt-step-sheet-dismiss=${back}
       >
-        <h2 slot="heading">${t("give_back.how")}</h2>
-        <div class="tip-actions">
-          ${formMessage(refusal ?? "")}
-          ${refundChoices(offers, payments, selected.method === "cash" ? "cash" : selected.paymentId!, refund.busy, (o) => refund.choose(o))}
-          ${!isZeroDecimal(left) ? html`<p data-left>${fill(t("give_back.uw_left"), { amount: money(left) })}</p>` : nothing}
+        <div slot="heading">
+          <h2>${t("give_back.how")}</h2>
+          <span data-refund-total>${t("give_back.title")} · ${money(total)}</span>
         </div>
-        <wt-form-actions slot="footer">
+        <div class="tip-actions">
+          ${refundChoices(offers, payments, selected.method === "cash" ? "cash" : selected.paymentId!, refund.busy, (o) => refund.choose(o))}
+        </div>
+        <wt-form-actions slot="footer" .error=${refusal ?? ""}>
+          ${!isZeroDecimal(left) ? html`<p slot="above" data-left>${fill(t("give_back.uw_left"), { amount: money(left) })}</p>` : nothing}
           <wt-button
             variant="primary"
             .loading=${refund.busy}
@@ -498,10 +500,13 @@ export function tipSheet(
     destinations[0]!.method === "cash" &&
     !capabilities.includes("take-cash");
   const action =
-    !refund || blocked || !first
+    !refund || blocked || !first || !total
       ? nothing
-      : html`<wt-button ?disabled=${busy} @click=${() => refund.choose(first)}
-          >${fill(t("bill_refund.continue"), { amount: money(first.maximum) })}</wt-button
+      : html`<wt-button
+          variant=${undecided ? "secondary" : "primary"}
+          ?disabled=${busy}
+          @click=${() => refund.choose(first)}
+          >${fill(t("bill_refund.continue"), { amount: money(total) })}</wt-button
         >`;
   return html`<wt-step-sheet
       ${trackDialog()}
@@ -537,12 +542,11 @@ export function tipSheet(
             </div>`)
       }
       ${
-        step
+        step || !undecided
           ? nothing
           : html`<div class="tip-actions">
               ${action}
               ${
-                undecided &&
                 refund?.canKeep &&
                 !blocked &&
                 balance?.overpaid &&
@@ -567,7 +571,8 @@ export function tipSheet(
             ? html`${step.footer.others} ${step.footer.main}`
             : html`<wt-button slot="cancel" variant="secondary" ?disabled=${busy} @click=${close}
                   >${t("bill_pay.close")}</wt-button
-                >${refund?.checkAgain(waiting)}`
+                >
+                ${undecided ? nothing : action}${refund?.checkAgain(waiting)}`
         }
       </wt-form-actions> </wt-step-sheet
     >${refund?.approvalView()}`;

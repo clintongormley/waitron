@@ -9,6 +9,7 @@ import {
   mountWidget,
   pageAt,
   resetPage,
+  sizeActionsAsTheTill,
   usePhoneFont,
 } from "./test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
@@ -197,7 +198,7 @@ it("resets the overpaid refund when changing payments, and only returns the amou
     root(el).querySelector('[data-way="cash"]')!.getBoundingClientRect().width,
   ).toBeGreaterThanOrEqual(20);
   expect(root(el).textContent).not.toContain("Needs a PIN with Give cash refunds permission.");
-  expect(button(el, "[data-refund-close]").slot).toBe("secondary");
+  expect(button(el, "[data-refund-close]").slot).toBe("cancel");
   expect(
     field(el, "amount")!.compareDocumentPosition(root(el).querySelector("[data-refund-reason]")!) &
       Node.DOCUMENT_POSITION_FOLLOWING,
@@ -330,6 +331,7 @@ describe("the overpaid refund's main button names only the amount", () => {
         ],
       },
     });
+    sizeActionsAsTheTill(el);
     const asks = capture<RefundAsk>(el, "bill-refund-continue");
     el.addEventListener("bill-refund-payment", (event) => {
       el.payment = (event as CustomEvent<BillPaymentView>).detail;
@@ -351,6 +353,8 @@ describe("the overpaid refund's main button names only the amount", () => {
     await measured();
     const remainder = root(el).querySelector("[data-left]")!.getBoundingClientRect();
     const button = root(el).querySelector("[data-refund-continue]")!.getBoundingClientRect();
+    const rows = root(el).querySelector("wt-step-sheet")!.shadowRoot!.querySelector("[part=rows]")!;
+    expect(root(el).querySelector(".body")!.clientHeight).toBeLessThanOrEqual(rows.clientHeight);
     expect(remainder.bottom).toBeLessThan(button.top);
     await click(el, "[data-refund-continue]");
     expect(asks).toEqual([

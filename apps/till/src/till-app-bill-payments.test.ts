@@ -9908,7 +9908,7 @@ describe("till-app: giving back a bill payment", () => {
         return;
       }
       await expect
-        .poll(() => text(inRefund(el, "[data-pay-refunded]")))
+        .poll(() => text(inRefund(el, "[slot=footer] [data-pay-refunded]")))
         .toBe("Refunded: €3.00. Hand it over in cash.");
       offline = false;
       if (switched) inRefund(el, '[data-way="reader"]')!.click();

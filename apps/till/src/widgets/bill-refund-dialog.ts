@@ -39,7 +39,7 @@ import { choiceStackStyles } from "./choice-styles.js";
 import { trackDialog } from "./track-dialog.js";
 import { amountEntry, typedAmountEntryStyles } from "./till-amount-entry.js";
 import { PHONE_WIDTH } from "./chooser-styles.js";
-import { DialogKeysFit } from "./compact-keys.js";
+import { COMPACT_KEYS, DialogKeysFit } from "./compact-keys.js";
 import { pressIfEnabled } from "../state/pad-keys.js";
 import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -115,6 +115,16 @@ export class TillBillRefundDialog extends LitElement {
       @media not all and ${unsafeCSS(PHONE_WIDTH)} {
         wt-dialog .body[data-compact] {
           gap: var(--wt-space-1);
+        }
+      }
+
+      @media ${unsafeCSS(COMPACT_KEYS)} {
+        wt-step-sheet .body[data-compact]:has([data-refund-reason]) {
+          gap: var(--wt-space-1);
+        }
+        wt-step-sheet till-numeric-pad[compact] {
+          --wt-till-keypad-row-height: var(--wt-tap-min);
+          --wt-till-keypad-gap: var(--wt-space-1);
         }
       }
 
@@ -631,7 +641,7 @@ export class TillBillRefundDialog extends LitElement {
         ?data-compact=${this.#keys.compactKeys && !this.terminal && this.howMuch === "part"}
         @keydown=${(event: KeyboardEvent) => this.#enter(event)}
       >
-        ${refundNotice(this.previous)}
+        ${this.overpaid && !this.terminal ? nothing : refundNotice(this.previous)}
         ${this.overpaid ? (this.overpaid.destinations ? nothing : this.#payments(this.overpaid.payments)) : this.#summary(this.payment)}
         ${step.fields}
       </div>
@@ -723,7 +733,7 @@ export class TillBillRefundDialog extends LitElement {
 
   #cancelButton(): TemplateResult {
     return html`<wt-button
-      slot=${this.overpaid ? "secondary" : "cancel"}
+      slot="cancel"
       variant="secondary"
       data-refund-close
       .disabled=${this.busy}
@@ -811,6 +821,7 @@ export class TillBillRefundDialog extends LitElement {
       slot="footer"
       .error=${noCash ? t("give_back.uw_no_cash") : this.#bottomMessage()}
     >
+      ${this.overpaid && this.previous ? html`<div slot="above">${refundNotice(this.previous)}</div>` : nothing}
       ${
         this.overpaid?.destinations &&
         giving &&

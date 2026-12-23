@@ -163,12 +163,15 @@ export class TillFindBillScreen extends LitElement {
         padding-block-start: 0;
       }
       ${tipActionStyles}
-      .tip-actions [data-left] {
-        text-wrap: balance;
-        text-align: center;
+      [data-refund-total] {
         font-size: var(--wt-font-size-sm);
         color: var(--wt-color-text-muted);
-        margin: 0;
+      }
+      [data-tip] [data-left] {
+        text-wrap: balance;
+        text-align: center;
+        color: var(--wt-color-text-muted);
+        margin: 0 0 var(--wt-space-2);
       }
       ${historyStyles}
       .more {

@@ -4051,7 +4051,7 @@ it.each(tipActionCases)(
       expect(sheet()?.querySelector("[data-check-again]")).toBeTruthy();
     }
     if (mode.startsWith("pending")) {
-      await userEvent.click(sheet()!.querySelector<HTMLElement>(".tip-actions wt-button")!);
+      await userEvent.click(actions()[0]!);
       await userEvent.click(sheet()!.querySelector<HTMLElement>('[data-way="first"]')!);
       expect(actions().map((b) => words(b))).toEqual(["Refund €1.00"]);
       await userEvent.click(actions()[0]!);
@@ -4095,7 +4095,7 @@ it.each(tipActionCases)(
       }
     }
     expect(actions().map((b) => words(b))).toEqual(
-      mode === "cash only" ? ["Refund €2.00"] : mode === "reader only" ? ["Refund €1.00"] : [],
+      mode === "cash only" || mode === "reader only" ? ["Refund €2.00"] : [],
     );
   },
 );
@@ -4215,29 +4215,17 @@ it.each(tipRefundScenarios)(
               refundNeeds: mode.startsWith("approval")
                 ? { inCash: "sale.refund", tipInCash: "sale.refund" }
                 : undefined,
-              keptTip: twoCards
-                ? id === "older"
-                  ? "0.00"
-                  : "5.00"
+              ...(id === "older"
+                ? { keptTip: "0.00", applied: "12.00", tip: "0.00" }
                 : id === "cash"
-                  ? "3.00"
-                  : "2.00",
-              applied: twoCards
-                ? id === "older"
-                  ? "12.00"
-                  : "7.00"
-                : id === "card"
-                  ? "10.00"
-                  : "0.00",
-              tip: twoCards
-                ? id === "older"
-                  ? "0.00"
-                  : "5.00"
-                : id === "cash"
-                  ? "3.00"
-                  : mode === "ordinary"
-                    ? "8.00"
-                    : "2.00",
+                  ? { keptTip: "3.00", applied: "0.00", tip: "3.00" }
+                  : twoCards
+                    ? { keptTip: "5.00", applied: "7.00", tip: "5.00" }
+                    : {
+                        keptTip: "2.00",
+                        applied: "10.00",
+                        tip: mode === "ordinary" ? "8.00" : "2.00",
+                      }),
               receivedAt: id === "older" ? "2026-12-01T21:40:00Z" : keptAt,
             })),
           });
@@ -4251,6 +4239,7 @@ it.each(tipRefundScenarios)(
         if (retrying && pathname.endsWith("/card/refunds") && !failed) {
           failed = true;
           tip.keptTips![0]!.refundable = "0.00";
+          tip.keptTips![0]!.remaining = "0.00";
           if (mode === "gateway-lost") return json({ error: { code: "server.unavailable" } }, 503);
           if (mode === "server-lost") return json({ error: { code: "server.internal" } }, 500);
           if (mode === "lost" || mode === "cancel-lost") throw new TypeError("disconnected");
@@ -4285,15 +4274,20 @@ it.each(tipRefundScenarios)(
       expect(card!.description).toContain("Includes €6.00 tip");
       expect(cash!.description).not.toContain("Includes");
     }
-    expect(words(sheet()?.querySelector("[slot=footer]"))).toBe("Close");
-    expect(sheet()!.querySelector<HTMLElement>(".tip-actions wt-button")!.offsetHeight).toBe(52);
-    await userEvent.click(sheet()!.querySelector<HTMLElement>(".tip-actions wt-button")!);
+    expect(words(sheet()?.querySelector("[slot=footer]"))).toBe("Close Refund €5.00");
+    expect(
+      sheet()!.querySelector<HTMLElement>("[slot=footer] [variant=primary]")!.offsetHeight,
+    ).toBe(52);
+    await userEvent.click(sheet()!.querySelector<HTMLElement>("[slot=footer] [variant=primary]")!);
     expect(words(sheet()?.querySelector("h2"))).toBe("Refund method");
+    expect(words(sheet()?.querySelector("[slot=heading]"))).toContain("Refund · €5.00");
     if (mode === "card") {
       await userEvent.click(sheet()!.shadowRoot!.querySelector<HTMLElement>("[part=back]")!);
       await el.updateComplete;
       expect(words(sheet()?.querySelector("h2"))).toBe("T3");
-      await userEvent.click(sheet()!.querySelector<HTMLElement>(".tip-actions wt-button")!);
+      await userEvent.click(
+        sheet()!.querySelector<HTMLElement>("[slot=footer] [variant=primary]")!,
+      );
     }
     const tiles = [...sheet()!.querySelectorAll<HTMLElement>("[data-way]")];
     expect(tiles.map((tile) => tile.dataset.way)).toEqual(["cash", "card"]);
@@ -4324,12 +4318,14 @@ it.each(tipRefundScenarios)(
         ),
       );
       expect(leave()).toBeNull();
-      expect(sheet()!.querySelector(".tip-actions wt-button")).toBeNull();
+      expect(words(sheet())).not.toContain("Refund €");
       failed = false;
       pastEarlyPress();
       await userEvent.click(sheet()!.querySelector<HTMLElement>("[data-check-again]")!);
       await vi.waitFor(() => expect(words(sheet())).toContain("Refund €5.00"));
-      await userEvent.click(sheet()!.querySelector<HTMLElement>(".tip-actions wt-button")!);
+      await userEvent.click(
+        sheet()!.querySelector<HTMLElement>("[slot=footer] [variant=primary]")!,
+      );
       await userEvent.click(sheet()!.querySelector<HTMLElement>('[data-way="card"]')!);
       expect(words(sheet())).toContain(label);
       expect(fetcher.mock.calls.filter(([url]) => String(url).endsWith("/refunds"))).toHaveLength(
@@ -4351,7 +4347,9 @@ it.each(tipRefundScenarios)(
       await userEvent.click(record());
     }
     if (mode === "approval-error") {
-      await expect.poll(() => words(sheet())).toContain("Could not read who can approve this.");
+      await expect
+        .poll(() => sheet()?.querySelector("wt-form-actions")?.error)
+        .toBe("Could not read who can approve this.");
       return;
     }
     if (mode === "approval") {
@@ -4657,7 +4655,7 @@ it.each(decisionCases)(
     if (!keep) {
       await userEvent.click(sheet()!.querySelector<HTMLElement>(".tip-actions wt-button")!);
       await userEvent.click(sheet()!.querySelector<HTMLElement>('[data-way="card"]')!);
-      expect(words(sheet()!.querySelector("[data-left]"))).toContain("€3.00");
+      expect(words(sheet()!.querySelector("[slot=footer] [data-left]"))).toContain("€3.00");
     }
     await userEvent.click(
       [...sheet()!.querySelectorAll("wt-button")].find((b) => words(b) === label)!,
