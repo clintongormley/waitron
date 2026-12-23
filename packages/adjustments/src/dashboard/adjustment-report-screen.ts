@@ -145,8 +145,7 @@ export class AdjustmentReportScreen extends LitElement {
         margin: var(--wt-space-6) 0 var(--wt-space-2);
         font-size: var(--wt-font-size-md);
       }
-      .intro,
-      .hint {
+      .intro {
         margin-top: 0;
         color: var(--wt-color-text-muted);
       }
@@ -997,7 +996,6 @@ export class AdjustmentReportScreen extends LitElement {
   #people(report: AdjustmentReport): TemplateResult {
     return html`<section>
       <h2 id="people-heading">${t("adjustment_report.people")}</h2>
-      <p class="hint">${t("adjustment_report.people_hint")}</p>
       <wt-data-table
         data-test="people"
         aria-label=${t("adjustment_report.people")}
@@ -1206,7 +1204,6 @@ export class AdjustmentReportScreen extends LitElement {
       error: field === "to" && backwards ? t("adjustment_report.range_backwards") : "",
     });
     return html`<h1 data-test="heading">${t("adjustment_report.title")}</h1>
-      <p class="intro" data-test="intro">${t("adjustment_report.intro")}</p>
       <wt-date-range-filter
         class="pickers"
         heading=${t("adjustment_report.business_days")}

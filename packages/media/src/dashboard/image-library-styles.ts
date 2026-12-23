@@ -167,10 +167,6 @@ export const imageLibraryStyles = css`
     margin: 0;
     font-size: var(--wt-font-size-lg);
   }
-  .empty-library-help {
-    max-inline-size: 52ch;
-    font-size: var(--wt-font-size-md);
-  }
   .picker-header {
     justify-content: end;
   }

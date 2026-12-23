@@ -1302,8 +1302,7 @@ export class ImageLibrary extends LitElement {
           ${
             empty
               ? html`<wt-icon name="image" aria-hidden="true"></wt-icon>
-                  <h2>${t("image.empty_library")}</h2>
-                  <p class="empty-library-help">${t("image.empty_library_help")}</p>`
+                  <h2>${t("image.empty_library")}</h2>`
               : nothing
           }
           <div class="upload-actions">

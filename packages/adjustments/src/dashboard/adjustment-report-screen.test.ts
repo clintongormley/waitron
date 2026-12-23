@@ -214,11 +214,10 @@ describe("the adjustment report", () => {
     },
   );
 
-  it("says which bills are counted and what the rate measures", async () => {
+  it("keeps the dates and By person table free of explanatory paragraphs", async () => {
     const el = await mount(fakeApi());
-    expect(text(part(el, "intro"))).toBe(
-      "Counts cancellations and discounts on bills opened on these business days. A person’s rate is what their adjustments took off, as a share of the sales credited to them before adjustments.",
-    );
+    expect(el.shadowRoot!.querySelector("p.intro")).toBeNull();
+    expect(part(el, "people")!.previousElementSibling?.id).toBe("people-heading");
   });
 
   it("shows the day's totals, with the cancelled items' list value apart from what was taken off", async () => {

@@ -37,9 +37,7 @@ describe("ADJUSTMENTS_DASHBOARD", () => {
       "Cancellations and discounts",
       "Cancellations and discounts",
     ]);
-    expect(en["adjustments.intro"]).toBe(
-      "The reasons staff choose when they cancel or discount an item.",
-    );
+    expect(en).not.toHaveProperty(["adjustments.intro"]);
     expect(es["nav.adjustment_reasons"]).toBe(es["adjustments.title"]);
     expect(es["nav.adjustment_reasons"]).not.toBe(en["nav.adjustment_reasons"]);
   });

@@ -1112,19 +1112,6 @@ describe("vf-fiscal-filing-screen", () => {
     expect(details.querySelector("[data-test=total]") === null).toBe(tipoRegistro === "anulacion");
   });
 
-  it("says once, while there are cases, to open one to see whether it can be put right", async () => {
-    const { screen } = await mount(vi.fn(async () => overview()));
-    expect(screen.shadowRoot!.querySelectorAll("[data-test=open-to-put-right]")).toHaveLength(1);
-    expect(text(screen, "[data-test=cases] [data-test=open-to-put-right]")).toBe(
-      "Open a case to see whether Waitron can put it right.",
-    );
-
-    const { screen: empty } = await mount(
-      vi.fn(async () => overview({ cases: [], totalCases: 0 })),
-    );
-    expect(empty.shadowRoot!.querySelector("[data-test=open-to-put-right]")).toBeNull();
-  });
-
   it("says the list is the newest 200 when there are more", async () => {
     const cases = Array.from({ length: 200 }, (_, i) =>
       conflictCase(`rec-${i}`, "2026-11-03T11:02:00.000Z"),
@@ -1954,6 +1941,7 @@ describe("replacing a simplified invoice AEAT refused for a future date", () => 
 
   it("says on the page, while there are cases, that such an invoice can be put right", async () => {
     const { screen } = await mount(vi.fn(async () => overview()));
+    expect(text(screen, "[data-test=cases]")).not.toContain("Open a case to see");
     expect(text(screen, "[data-test=cases] [data-test=future-date-fix]")).toBe(
       "Waitron can put right a simplified or full invoice AEAT refused for a future date: you give the day the sale really happened.",
     );
