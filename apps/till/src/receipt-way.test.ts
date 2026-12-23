@@ -907,3 +907,34 @@ it("checks an address chosen for a separate receipt at confirmation", async () =
   expect(saveInvoice).toHaveBeenCalledWith("ana@example.org", "own");
   expect(takeBillPayment).not.toHaveBeenCalled();
 });
+
+it("shows the receipt choice beside three guests sideways and reveals the email address", async () => {
+  await page.viewport(844, 390);
+  resetBillPayDrafts();
+  const { el } = await openTablePay({
+    getDeviceEquipment: vi.fn().mockResolvedValue({ roles: [] }),
+    getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({ printers: [], emailAvailable: true }),
+    previewBillPayment: vi.fn().mockResolvedValue(cash("40.00", "0.00")),
+  });
+  const root = dialog(el)!.shadowRoot!;
+  await expect.poll(() => segmentedButton(root, ways, "email")).toBeTruthy();
+  await choosePayWay(el, "share");
+  await splitAmong(el, 3);
+  await expect
+    .poll(() => inDialog(el, "[data-pay-own-receipt] wt-segmented-control"))
+    .not.toBeNull();
+  await answerOwnReceipt(el, "yes");
+  const email = segmentedButton(root, ways, "email")!;
+  const foot = root.querySelector(".quiet-pay-footer")!.getBoundingClientRect().top;
+  expect(email.getBoundingClientRect().bottom).toBeLessThanOrEqual(foot);
+  expect(email.getBoundingClientRect().right).toBeLessThanOrEqual(
+    root.querySelector("wt-share-list")!.getBoundingClientRect().left,
+  );
+  email.click();
+  await expect
+    .poll(() => address(root)?.shadowRoot?.querySelector("input")?.getBoundingClientRect().bottom)
+    .toBeLessThanOrEqual(foot);
+  expect(root.querySelector("wt-share-list")!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    root.querySelector("wt-top-bar")!.getBoundingClientRect().bottom,
+  );
+});

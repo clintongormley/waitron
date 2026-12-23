@@ -128,9 +128,7 @@ const quietPanelStyles = css`
       inset-block-start: 0;
     }
 
-    /* Only the share's Pay lists the guests, and it offers no ways to pay: the guests take the
-     * column the ways would, beside the amount, with what is left under them. */
-    .quiet-pay-content:has(> wt-share-list) > wt-amount-block {
+    .quiet-pay-content:has(> wt-share-list):not(:has(> .beside-receipt)) > wt-amount-block {
       grid-row: 1 / span 2;
     }
 
@@ -163,9 +161,20 @@ const quietPanelStyles = css`
       grid-row: 1;
     }
 
-    .quiet-pay-content:has(> wt-share-list) > .quiet-pay-controls {
+    .quiet-pay-content:has(> .beside-receipt + wt-share-list) > wt-amount-block {
+      padding-block: var(--wt-space-1) 0;
+    }
+    .beside-receipt [data-pay-own-receipt] .receipt-way {
+      margin-block-start: var(--wt-space-2);
+    }
+    .beside-receipt [data-pay-own-receipt] wt-input {
+      scroll-margin-block-end: var(--wt-space-2);
+    }
+    .beside-receipt + wt-share-list {
+      grid-row: 1 / span 2;
+    }
+    wt-share-list + .quiet-pay-controls {
       grid-column: 2;
-      grid-row: 2;
     }
 
     /* Charge and Cash share a row with the link beside them, and the foot's bottom padding

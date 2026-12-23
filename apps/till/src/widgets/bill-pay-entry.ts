@@ -345,10 +345,14 @@ export class BillPayEntry {
           ${this.#wayFields(errors, itemsUnpriced)}`,
         actions: itemsContinue(pickedCount, base, this.pay.busy || !quoted, review, line),
       });
+    const choice = ownReceipt
+      ? this.charge.ownReceiptChoice(receipt.applied, this.pay.receiptLanguage)
+      : nothing;
+    const besideGuests = sharePay && ownReceipt && this.opts.landscape().matches;
     const beside =
       this.opts.landscape().matches && this.pay.delivery.visible && !this.pay.delivery.separate();
     return quietPay({
-      belowAmount: beside ? this.#invoiceLine(null) : nothing,
+      belowAmount: besideGuests ? choice : beside ? this.#invoiceLine(null) : nothing,
       crowded: this.opts.payFit().crowded,
       title: partItems
         ? itemsTitle(pickedCount)
@@ -451,7 +455,7 @@ export class BillPayEntry {
       ${beside || (ownReceipt && this.opts.ownReceipt() && this.pay.ownInvoice) ? nothing : this.#invoiceLine(partItems ? receipt : null)}
       ${reviewItems || reviewingAmount ? nothing : this.#wayFields(errors, itemsUnpriced)}
       ${receipt === null || partItems ? nothing : itemsReceiptWarning(receipt, this.pay)}
-      ${ownReceipt ? this.charge.ownReceiptChoice(receipt.applied, this.pay.receiptLanguage) : nothing}
+      ${besideGuests ? nothing : choice}
       ${this.pay.deferredOffered.state === "off" ? this.#deferred() : nothing}
       ${pendingFirst ? nothing : sharePay && !holdsOtherPayments(this.pay.balance, this.opts.run()) ? pendingRows(this.pay, waiting?.submissionId) : this.payments(waiting?.submissionId)}
       ${!this.pay.takesCash && (card || manual) ? html`<p class="muted cash-at-till">${t("tender.cash_at_till")}</p>` : nothing}

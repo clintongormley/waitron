@@ -270,7 +270,10 @@ export class PayDelivery {
     if (this.#mode === "hidden") return nothing;
     if (this.#mode === "none")
       return html`<div class="receipt-unavailable">${t("payment.receipt_no_way")}</div>`;
-    return html`<div class="receipt-way">
+    return html`<div
+      class="receipt-way"
+      ${ref(this.separate() && this.recipient !== undefined ? this.#revealAddress : undefined)}
+    >
       ${deliveryChoice({
         labels: {
           sendHeading: t("document.receipt"),
