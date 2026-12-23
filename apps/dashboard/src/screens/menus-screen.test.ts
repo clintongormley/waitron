@@ -6333,6 +6333,97 @@ describe("the Structure tree", () => {
       return { client, el: await mountLunch(client) };
     }
 
+    it("offers no bulk increase without an included menu", async () => {
+      const el = await mountLunch();
+      expect(rootAdds(el)!.querySelector('[data-test="raise-top"]')).toBeNull();
+    });
+
+    it("cancels a bulk increase, undoes an amount and saves a percentage with a manual edit", async () => {
+      const { el, client } = await mountWithWines({
+        priceRows: vi.fn(async (id: string) =>
+          id === "wine"
+            ? [
+                {
+                  ...lunchPrices()[2]!,
+                  menuItemId: "wine-chips",
+                  productId: "p-chips",
+                  name: "Chips",
+                  placements: [[]],
+                  combined: combinedFixture("p-chips", "8.00", [], "8.00", "2.00"),
+                  effectivePrice: "8.00",
+                  override: "8.00",
+                },
+              ]
+            : lunchPrices(),
+        ),
+        listLibraryProducts: vi.fn().mockResolvedValue(
+          products.map((item) =>
+            item.id === "p-burger"
+              ? { ...item, unitPrice: "12.00" }
+              : item.id === "p-lemonade"
+                ? {
+                    ...item,
+                    variants: [{ id: "v-large", name: "Large", unitPrice: "3.75", active: true }],
+                  }
+                : item,
+          ),
+        ),
+      });
+      const open = async () => {
+        expect(rootAdds(el)!.querySelector('[data-test="raise-top"]')).not.toBeNull();
+        await rowAction(el, "", "raise");
+        const dialog = modal(el, "raise-prices");
+        await dialog.updateComplete;
+        expect(dialog.shadowRoot!.querySelector("dialog")!.open).toBe(true);
+        return dialog;
+      };
+      const enter = async (dialog: HTMLElement, value: string) => {
+        const input = dialog.querySelector("wt-price-input")!.shadowRoot!.querySelector("input")!;
+        input.value = value;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        await el.updateComplete;
+      };
+      const press = async (dialog: HTMLElement, action: string) => {
+        dialog.querySelector<HTMLElement>(`[data-test="${action}"]`)!.click();
+        await settleStructure(el);
+      };
+      const burger = () => rowOf(el, "m-burger")!.querySelector("wt-price-input")!.value;
+      const before = burger();
+      const cancel = await open();
+      await enter(cancel, "1");
+      await press(cancel, "raise-cancel");
+      expect(burger()).toBe(before);
+      const amount = await open();
+      await enter(amount, "0");
+      await press(amount, "raise-apply");
+      expect(amount.querySelector("wt-form-actions")!.error).toBe(t("menus.raise_failed"));
+      expect(burger()).toBe(before);
+      await enter(amount, "1,00");
+      await press(amount, "raise-apply");
+      expect(burger()).toBe("13.00");
+      expect(q<HTMLElementTagNameMap["wt-toast"]>(el, ".structure-undo")!.message).toContain("4");
+      q<HTMLElement>(el, ".structure-undo button")!.click();
+      await settleStructure(el);
+      expect(burger()).toBe(before);
+      const percent = await open();
+      emit(percent.querySelector("wt-segmented-control")!, "wt-change", { value: "percent" });
+      await el.updateComplete;
+      expect(percent.querySelector("wt-price-input")!.unit).toBe("%");
+      await enter(percent, "10");
+      await press(percent, "raise-apply");
+      expect(burger()).toBe("13.20");
+      emit(structure(el), "wt-structure-price", { productId: "p-burger", value: "13.50" });
+      await el.updateComplete;
+      await saveStructure(el);
+      expect(structureWrite(client).prices).toEqual(
+        expect.arrayContaining([
+          { productId: "p-burger", price: "13.50" },
+          { productId: "p-lemonade", variantId: "v-large", price: "4.13" },
+          { productId: "p-chips", price: "8.80" },
+        ]),
+      );
+    });
+
     it("opens for browsing, and offers Edit product while keeping its rows fixed", async () => {
       const { el } = await mountWithWines();
       await pressMode(el);

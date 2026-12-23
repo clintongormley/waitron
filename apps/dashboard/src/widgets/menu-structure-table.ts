@@ -1541,12 +1541,18 @@ export class MenuStructureTable extends LitElement {
   }
 
   #actionsCell(row: TableRow) {
-    if (row.kind === "root")
+    if (row.kind === "root") {
+      const raise = () => this.#send("wt-raise-prices", {});
       return html`<wt-row-actions
         data-test="actions-root"
         label=${`${t("members.actions")}: ${row.name}`}
-        >${this.#adds([], "top")}</wt-row-actions
+        >${this.#adds([], "top")}${
+          this.pricing?.draft.directIncludes.length
+            ? this.#button("raise-top", t("menus.raise"), "secondary", raise, "menu-add")
+            : nothing
+        }</wt-row-actions
       >`;
+    }
     if (row.readOnly && row.node.ref.kind !== "product") return nothing;
     return html`<wt-row-actions
       data-test=${`actions-${row.key}`}

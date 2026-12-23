@@ -21,6 +21,7 @@ import {
   structureEditorInputsChanged,
   type StructureProductEdit,
 } from "../widgets/menu-structure-product-editor.js";
+import { MenuRaisePrices } from "../widgets/menu-raise-prices.js";
 import { MenuStructureSave } from "../widgets/menu-structure-save.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -636,6 +637,7 @@ export class MenusScreen extends LitElement {
     | null = null;
   #windowShut = false;
   #removalNotice = { key: "", name: "", count: 0 };
+  readonly #raise = new MenuRaisePrices(this);
   readonly #structureSave = new MenuStructureSave(
     this,
     () => {
@@ -1260,6 +1262,7 @@ export class MenusScreen extends LitElement {
     this.editingSection = null;
     this.editingInclude = null;
     this.deletingSection = null;
+    this.#raise.close();
     this.#structureSave.reset();
     this.structureReview = false;
     this.structure = null;
@@ -2336,6 +2339,7 @@ export class MenusScreen extends LitElement {
             : [key]}
         menuName=${this.#menuName()}
         .menuImage=${structure.root?.image ?? null}
+        @wt-raise-prices=${() => this.#raise.open()}
         @wt-structure-price=${(
           event: CustomEvent<{ productId: string; variantId?: string; value: string }>,
         ) => {
@@ -3258,17 +3262,20 @@ export class MenusScreen extends LitElement {
       .open=${draft.canUndoRemoval}
       .duration=${0}
       .message=${
-        count === 1
-          ? fill("menus.removed_one", { name })
-          : fill("menus.removed_many", { count: String(count) })
+        draft.raisedCount
+          ? this.#raise.notice(draft.raisedCount)
+          : count === 1
+            ? fill("menus.removed_one", { name })
+            : fill("menus.removed_many", { count: String(count) })
       }
     >
       <button
         slot="action"
         type="button"
         @click=${() => {
+          const raised = draft.raisedCount;
           draft.undoRemoval();
-          this.#returnFocusTo(key.split("/"), true);
+          if (!raised) this.#returnFocusTo(key.split("/"), true);
           this.#structureSave.changed();
         }}
       >
@@ -3475,6 +3482,7 @@ export class MenusScreen extends LitElement {
         save: (input) => this.#saveInclude(input),
         cancel: () => void this.#closeIncludeEditor(),
       })}
+      ${this.#raise.render(this.#structureSave, this.products, this.#menuName())}
       ${this.#renderAddProducts()} ${this.#renderShortcutPicker()}
       ${this.#productEditor.render(this.#canOpenProduct && this.view === "structure")}`;
   }
