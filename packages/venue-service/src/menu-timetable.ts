@@ -581,6 +581,8 @@ async function menuDeleteChanges(tx: Transaction, menuId: string) {
       (starting || period.staffMenuIds.includes(menuId)) &&
       sellable(menuId) &&
       !(starting ? staffMenuIds : [period.menuId, ...staffMenuIds]).some(sellable);
+    const sellsOnline = online || (starting && period.onlineMenu === null);
+    const requiresSellable = losesLastChoice || (sellsOnline && sellable(menuId));
     let replacement: MenuDeletePeriod["replacement"] = online ? "online" : null;
     if (starting) replacement = online ? "starting_online" : "starting";
     else if (losesLastChoice) replacement = online ? "staff_online" : "staff";
@@ -590,8 +592,8 @@ async function menuDeleteChanges(tx: Transaction, menuId: string) {
       departmentName: departmentNames.get(period.departmentId)!,
       starting,
       replacement,
-      requiresSellable: losesLastChoice,
-      choices: fullMenus.filter(({ id }) => id !== menuId && (!losesLastChoice || sellable(id))),
+      requiresSellable,
+      choices: fullMenus.filter(({ id }) => id !== menuId && (!requiresSellable || sellable(id))),
     };
     return { period, staffMenuIds, impact };
   });
