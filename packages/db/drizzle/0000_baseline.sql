@@ -235,6 +235,8 @@ CREATE TABLE `working_orders` (
 	`invoice_delivery` text,
 	`receipt_locale` text,
 	`party_id` text,
+	`moved_from_party_id` text,
+	`merged_into_bill_id` text,
 	`allergy_answer` text,
 	`allergy_answered_by` text,
 	`allergy_answered_at` text,
@@ -255,6 +257,8 @@ CREATE TABLE `working_orders` (
 	FOREIGN KEY (`editor_id`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`node_id`) REFERENCES `nodes`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`party_id`) REFERENCES `parties`(`id`) ON UPDATE no action ON DELETE no action,
+	FOREIGN KEY (`moved_from_party_id`) REFERENCES `parties`(`id`) ON UPDATE no action ON DELETE no action,
+	FOREIGN KEY (`merged_into_bill_id`) REFERENCES `working_orders`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`items_paid_from`) REFERENCES `working_orders`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`reopened_from`) REFERENCES `working_orders`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`parked_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
@@ -389,6 +393,10 @@ CREATE TABLE `dining_tables` (
 	`short_name_key` text,
 	`zone_id` text NOT NULL,
 	`created_at` text NOT NULL,
+	`order_code_generation` integer DEFAULT 0 NOT NULL,
+	`order_code_hash` text,
+	`calling_at` text,
+	`on_my_way_at` text,
 	`needs_clearing_since` text,
 	`plan_table_id` text,
 	`on_floor` integer DEFAULT false NOT NULL,
@@ -427,6 +435,7 @@ CREATE TABLE `dining_tables` (
 );
 --> statement-breakpoint
 CREATE INDEX `dining_tables_merge_idx` ON `dining_tables` (`merge_id`);--> statement-breakpoint
+CREATE UNIQUE INDEX `dining_tables_order_code_hash_uq` ON `dining_tables` (`order_code_hash`);--> statement-breakpoint
 CREATE UNIQUE INDEX `dining_tables_short_name_key_uq` ON `dining_tables` (`short_name_key`);--> statement-breakpoint
 CREATE UNIQUE INDEX `dining_tables_plan_table_key` ON `dining_tables` (`plan_table_id`);--> statement-breakpoint
 CREATE UNIQUE INDEX `dining_tables_label_key` ON `dining_tables` (`label`);--> statement-breakpoint
@@ -549,6 +558,8 @@ CREATE TABLE `parties` (
 	`closed_at` text,
 	`closed_by` text,
 	`merged_into_party_id` text,
+	`sat_down_at` text,
+	`allergy_job_at` text,
 	`bill_requested_at` text,
 	`no_order_snoozed_until` text,
 	`quiet_activity_at` text,
@@ -4233,6 +4244,8 @@ BEGIN
         AND new.recipient_identifier_country_code IS old.recipient_identifier_country_code
         AND new.invoice_delivery IS old.invoice_delivery
         AND new.receipt_locale IS old.receipt_locale
+        AND new.merged_into_bill_id IS old.merged_into_bill_id
+        AND new.moved_from_party_id IS old.moved_from_party_id
         AND new.items_paid_from IS old.items_paid_from
         AND new.set_menus_exact IS old.set_menus_exact
         AND new.reopened_from IS old.reopened_from
@@ -4252,6 +4265,10 @@ BEGIN
         AND new.settled_at IS old.settled_at
         AND new.collected_at IS old.collected_at
         AND new.dining IS old.dining
+        AND new.merged_into_bill_id IS old.merged_into_bill_id
+        AND (new.moved_from_party_id IS old.moved_from_party_id
+          OR (old.party_id IS NOT NULL AND new.party_id IS NOT old.party_id
+            AND new.moved_from_party_id IS old.party_id))
         AND new.items_paid_from IS old.items_paid_from
         AND new.set_menus_exact IS old.set_menus_exact
         AND new.reopened_from IS old.reopened_from
@@ -4315,6 +4332,8 @@ BEGIN
         AND new.zone_id IS old.zone_id
         AND new.department_id IS old.department_id
         AND new.service_mode IS old.service_mode
+        AND new.merged_into_bill_id IS old.merged_into_bill_id
+        AND new.moved_from_party_id IS old.moved_from_party_id
         AND new.items_paid_from IS old.items_paid_from
         AND new.set_menus_exact IS old.set_menus_exact
         AND new.reopened_from IS old.reopened_from)
@@ -4351,6 +4370,8 @@ BEGIN
         AND new.recipient_identifier_country_code IS old.recipient_identifier_country_code
         AND new.invoice_delivery IS old.invoice_delivery
         AND new.receipt_locale IS old.receipt_locale
+        AND new.merged_into_bill_id IS old.merged_into_bill_id
+        AND new.moved_from_party_id IS old.moved_from_party_id
         AND new.items_paid_from IS old.items_paid_from
         AND new.set_menus_exact IS old.set_menus_exact
         AND new.reopened_from IS old.reopened_from
@@ -4412,6 +4433,8 @@ BEGIN
         AND new.recipient_identifier_country_code IS old.recipient_identifier_country_code
         AND new.invoice_delivery IS old.invoice_delivery
         AND new.receipt_locale IS old.receipt_locale
+        AND new.merged_into_bill_id IS old.merged_into_bill_id
+        AND new.moved_from_party_id IS old.moved_from_party_id
         AND new.items_paid_from IS old.items_paid_from
         AND new.set_menus_exact IS old.set_menus_exact
         AND new.reopened_from IS old.reopened_from
@@ -4442,6 +4465,8 @@ BEGIN
         AND new.recipient_identifier_country_code IS old.recipient_identifier_country_code
         AND new.invoice_delivery IS old.invoice_delivery
         AND new.receipt_locale IS old.receipt_locale
+        AND new.merged_into_bill_id IS old.merged_into_bill_id
+        AND new.moved_from_party_id IS old.moved_from_party_id
         AND new.items_paid_from IS old.items_paid_from
         AND new.set_menus_exact IS old.set_menus_exact
         AND new.reopened_from IS old.reopened_from
@@ -4480,6 +4505,8 @@ BEGIN
         AND new.recipient_identifier_country_code IS old.recipient_identifier_country_code
         AND new.invoice_delivery IS old.invoice_delivery
         AND new.receipt_locale IS old.receipt_locale
+        AND new.merged_into_bill_id IS old.merged_into_bill_id
+        AND new.moved_from_party_id IS old.moved_from_party_id
         AND new.items_paid_from IS old.items_paid_from
         AND new.set_menus_exact IS old.set_menus_exact
         AND new.reopened_from IS old.reopened_from
@@ -4517,6 +4544,8 @@ BEGIN
         AND new.recipient_identifier_country_code IS old.recipient_identifier_country_code
         AND new.invoice_delivery IS old.invoice_delivery
         AND new.receipt_locale IS old.receipt_locale
+        AND new.merged_into_bill_id IS old.merged_into_bill_id
+        AND new.moved_from_party_id IS old.moved_from_party_id
         AND new.items_paid_from IS old.items_paid_from
         AND new.set_menus_exact IS old.set_menus_exact
         AND new.reopened_from IS old.reopened_from
@@ -4558,6 +4587,8 @@ BEGIN
         AND new.recipient_identifier_country_code IS old.recipient_identifier_country_code
         AND new.invoice_delivery IS old.invoice_delivery
         AND new.receipt_locale IS old.receipt_locale
+        AND new.merged_into_bill_id IS old.merged_into_bill_id
+        AND new.moved_from_party_id IS old.moved_from_party_id
         AND new.items_paid_from IS old.items_paid_from
         AND new.set_menus_exact IS old.set_menus_exact
         AND new.reopened_from IS old.reopened_from

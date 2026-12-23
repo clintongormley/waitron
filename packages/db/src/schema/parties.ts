@@ -34,6 +34,8 @@ export const parties = table(
     closedAt: tsString("closed_at"),
     closedBy: id("closed_by"),
     mergedIntoPartyId: id("merged_into_party_id"),
+    satDownAt: tsString("sat_down_at"),
+    allergyJobAt: tsString("allergy_job_at"),
     billRequestedAt: tsString("bill_requested_at"),
     noOrderSnoozedUntil: tsString("no_order_snoozed_until"),
     quietActivityAt: tsString("quiet_activity_at"),

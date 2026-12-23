@@ -291,6 +291,10 @@ export const CORE_CONFIGURATION_TRANSFER = {
       name: "dining_tables",
       omit: [
         "needs_clearing_since",
+        "calling_at",
+        "on_my_way_at",
+        "order_code_generation",
+        "order_code_hash",
         "short_name_key",
         "on_floor",
         "today_seats",

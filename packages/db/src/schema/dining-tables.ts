@@ -22,6 +22,10 @@ export const diningTables = table(
     shortNameKey: label("short_name_key"),
     zoneId: id("zone_id").notNull(),
     createdAt: tsString("created_at").notNull().$defaultFn(nowIso),
+    orderCodeGeneration: count("order_code_generation").notNull().default(0),
+    orderCodeHash: label("order_code_hash"),
+    callingAt: tsString("calling_at"),
+    onMyWayAt: tsString("on_my_way_at"),
     needsClearingSince: tsString("needs_clearing_since"),
     // The master table this live table follows.
     planTableId: id("plan_table_id").references((): AnySQLiteColumn => floorPlanTables.id),
@@ -66,6 +70,7 @@ export const diningTables = table(
     ),
     check("dining_tables_label_ck", sql`trim(${t.label}) <> ''`),
     unique("dining_tables_label_key").on(t.label),
+    uniqueIndex("dining_tables_order_code_hash_uq").on(t.orderCodeHash),
     uniqueIndex("dining_tables_short_name_key_uq").on(t.shortNameKey),
     uniqueIndex("dining_tables_plan_table_key").on(t.planTableId),
     foreignKey({

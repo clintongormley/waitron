@@ -4169,6 +4169,9 @@ it("leaves a table's clearing state behind", async () => {
       zoneId: [await seedZone(tx, { name: "Clearing tables" })][0]!.id,
       id: "eeeeeeee-bbbb-bbbb-bbbb-eeeeeeeeeeee",
       label: "T9",
+      orderCodeGeneration: 3,
+      orderCodeHash: "a".repeat(64),
+      callingAt: "2026-09-29T10:01:00.000Z",
     });
     await tx
       .update(diningTables)
@@ -4192,6 +4195,10 @@ it("leaves a table's clearing state behind", async () => {
   expect(rows.map((row) => row.label)).toContain("T9");
   for (const row of rows) {
     expect(row).not.toHaveProperty("needs_clearing_since");
+    expect(row).not.toHaveProperty("order_code_generation");
+    expect(row).not.toHaveProperty("order_code_hash");
+    expect(row).not.toHaveProperty("calling_at");
+    expect(row).not.toHaveProperty("on_my_way_at");
   }
 });
 

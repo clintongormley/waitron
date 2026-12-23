@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "53d37e91-4b89-487f-9d51-7ee484c4437f",
+  "id": "084c85e8-14f0-47de-95a5-1d174a0140c8",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -1492,6 +1492,20 @@
           "notNull": false,
           "autoincrement": false
         },
+        "moved_from_party_id": {
+          "name": "moved_from_party_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "merged_into_bill_id": {
+          "name": "merged_into_bill_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "allergy_answer": {
           "name": "allergy_answer",
           "type": "text",
@@ -1729,6 +1743,32 @@
           "tableTo": "parties",
           "columnsFrom": [
             "party_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "working_orders_moved_from_party_fk": {
+          "name": "working_orders_moved_from_party_fk",
+          "tableFrom": "working_orders",
+          "tableTo": "parties",
+          "columnsFrom": [
+            "moved_from_party_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "working_orders_merged_into_bill_fk": {
+          "name": "working_orders_merged_into_bill_fk",
+          "tableFrom": "working_orders",
+          "tableTo": "working_orders",
+          "columnsFrom": [
+            "merged_into_bill_id"
           ],
           "columnsTo": [
             "id"
@@ -2535,6 +2575,35 @@
           "notNull": true,
           "autoincrement": false
         },
+        "order_code_generation": {
+          "name": "order_code_generation",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 0
+        },
+        "order_code_hash": {
+          "name": "order_code_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "calling_at": {
+          "name": "calling_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "on_my_way_at": {
+          "name": "on_my_way_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "needs_clearing_since": {
           "name": "needs_clearing_since",
           "type": "text",
@@ -2672,6 +2741,13 @@
             "merge_id"
           ],
           "isUnique": false
+        },
+        "dining_tables_order_code_hash_uq": {
+          "name": "dining_tables_order_code_hash_uq",
+          "columns": [
+            "order_code_hash"
+          ],
+          "isUnique": true
         },
         "dining_tables_short_name_key_uq": {
           "name": "dining_tables_short_name_key_uq",
@@ -3597,6 +3673,20 @@
         },
         "merged_into_party_id": {
           "name": "merged_into_party_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "sat_down_at": {
+          "name": "sat_down_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "allergy_job_at": {
+          "name": "allergy_job_at",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

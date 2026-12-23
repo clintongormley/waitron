@@ -124,6 +124,8 @@ export const workingOrders = table(
     receiptLocale: label("receipt_locale"),
     // The seated party this bill belongs to; a counter order has none.
     partyId: id("party_id"),
+    movedFromPartyId: id("moved_from_party_id"),
+    mergedIntoBillId: id("merged_into_bill_id"),
     allergyAnswer: enumType(["none", "allergies"])("allergy_answer"),
     allergyAnsweredBy: id("allergy_answered_by"),
     allergyAnsweredAt: tsString("allergy_answered_at"),
@@ -184,6 +186,16 @@ export const workingOrders = table(
       name: "working_orders_party_fk",
     }),
     index("working_orders_party_idx").on(t.partyId),
+    foreignKey({
+      columns: [t.movedFromPartyId],
+      foreignColumns: [parties.id],
+      name: "working_orders_moved_from_party_fk",
+    }),
+    foreignKey({
+      columns: [t.mergedIntoBillId],
+      foreignColumns: [t.id],
+      name: "working_orders_merged_into_bill_fk",
+    }),
     foreignKey({
       columns: [t.itemsPaidFrom],
       foreignColumns: [t.id],
