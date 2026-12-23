@@ -9,7 +9,7 @@ import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
 import { cleanupWidgets, mountWidget, startCounterBasket } from "./widgets/test-helpers.js";
 import type { TillApp } from "./till-app.js";
 import "./till-app.js";
-import { setLocale, t } from "./i18n/t.js";
+import { clockTime, setLocale, t } from "./i18n/t.js";
 import type { TillLockScreen } from "./screens/till-lock-screen.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import type { TillCounterWaiting } from "./widgets/counter-waiting.js";
@@ -1065,6 +1065,12 @@ it("offers Start now until the kitchen has received every scheduled dish", async
   const startCollectionNow = vi.fn().mockResolvedValue(undefined);
   const el = await signedIn({ ...server, startCollectionNow });
   const root = counter(el).shadowRoot!;
+  expect(root.querySelector("[data-draft-pane] wt-menu-row")).toMatchObject({
+    label: clockTime(Date.parse(collection.wantedAt)),
+    description: "Online · paid",
+    value: "€18.00",
+    action: false,
+  });
   const start = () => root.querySelector<HTMLButtonElement>('[data-action="start-now"]');
   expect(start()?.querySelector("wt-menu-row")?.label).toBe("Start now");
   expect(root.querySelector("[data-waiting-hand-over]")).toBeNull();

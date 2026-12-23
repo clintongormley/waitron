@@ -42,6 +42,13 @@ export const counterScreenStyles = [
     ":host([wide]) .sale-grid",
   ),
   css`
+    .collection-summary::part(label) {
+      font-weight: var(--wt-font-weight-bold);
+    }
+    .collection-summary::part(trailing) {
+      color: inherit;
+    }
+
     :host {
       display: block;
       box-sizing: border-box;
