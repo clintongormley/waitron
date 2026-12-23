@@ -57,6 +57,30 @@ it("does not shift Now to a later slot when the closest time is full", () => {
   ]);
 });
 
+it("counts earlier bookings once against the nearest current times on their business day", () => {
+  const counts = new Map([
+    [time("23:55"), 1],
+    [time("00:04"), 1],
+    [time("00:12"), 1],
+    ["2026-12-24T23:59:00.000Z", 2],
+  ]);
+  expect(collectionTimes(service, { ...options, counts }).map((t) => t.wantedAt)).toEqual([
+    time("00:15"),
+  ]);
+});
+
+it("counts Now against the nearest slot even when the next menu starts there", () => {
+  const run = service.runs[0]!;
+  const runs = [
+    { ...run, end: 1200, offsets: [] },
+    { ...run, start: 1200, periodId: "late" },
+  ];
+  expect(collectionTimes({ ...service, runs }, options)[0]).toMatchObject({
+    now: true,
+    countedAt: time("00:00"),
+  });
+});
+
 it("offers later times before opening, skipping the counter's closure", () => {
   const before = { ...service, minute: 1080, clock: { ...service.clock, at: time("22:00") } };
   const closed = [{ startsAt: "23:45", endsAt: "00:15" }];

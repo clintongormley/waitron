@@ -65,7 +65,7 @@ it("counts Now against the nearest slot while keeping the actual estimate and im
     await saveCollection(
       tx,
       order.id,
-      { ...times, countedAt: "2026-12-23T12:30:00.000Z" },
+      { ...times, countedAt: "2026-12-23T13:30:00+01:00" },
       { name: "Sam", email: "sam@example.org", language: "en" },
     );
     expect(await tx.select().from(collectionSchedule)).toMatchObject([

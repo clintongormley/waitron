@@ -46,11 +46,31 @@ export function collectionTimes(
   const openNow =
     open(at) && service.runs.some((run) => run.start <= service.minute && service.minute < run.end);
   const times: CollectionTime[] = [];
-  for (const run of service.runs) {
+  const runs = service.runs.map((run) => ({
+    run,
+    start: instant(run.start),
+    end: instant(run.end),
+  }));
+  const slots: number[] = [];
+  for (const { run, start, end } of runs) {
+    if (!run.menuIds[0]) continue;
+    for (let slot = start; slot < end; slot += step) if (open(slot)) slots.push(slot);
+  }
+  if (!slots.length) return [];
+  const nearest = (when: number) =>
+    slots.reduce((best, slot) => (Math.abs(slot - when) <= Math.abs(best - when) ? slot : best));
+  const booked = new Map<number, number>();
+  const from = instant(0);
+  const until = instant(service.dayEnd);
+  for (const [saved, orders] of counts) {
+    const when = Date.parse(saved);
+    if (when < from || when >= until) continue;
+    const slot = nearest(when);
+    booked.set(slot, (booked.get(slot) ?? 0) + orders);
+  }
+  for (const { run, start, end } of runs) {
     const menuId = run.menuIds[0];
     if (!menuId) continue;
-    const start = instant(run.start);
-    const end = instant(run.end);
     if (ready >= end) continue;
     const cutoff = Math.min(
       end,
@@ -61,8 +81,7 @@ export function collectionTimes(
     const offer = (wanted: number, counted: number, now: boolean) => {
       const starts = wanted - settings.preparationMinutes * 60000;
       const countedAt = new Date(counted).toISOString();
-      if (starts >= cutoff || !open(wanted) || (counts.get(countedAt) ?? 0) >= settings.limit)
-        return;
+      if (starts >= cutoff || !open(wanted) || (booked.get(counted) ?? 0) >= settings.limit) return;
       times.push({
         now,
         menuId,
@@ -71,13 +90,7 @@ export function collectionTimes(
         countedAt,
       });
     };
-    if (start <= ready && openNow) {
-      const nearest = Math.min(
-        Math.round((ready - start) / step),
-        Math.ceil((end - start) / step) - 1,
-      );
-      offer(ready, start + nearest * step, true);
-    }
+    if (start <= ready && openNow) offer(ready, nearest(ready), true);
     for (let wanted = start; wanted < end; wanted += step) {
       if (wanted > ready || (wanted === ready && !openNow)) offer(wanted, wanted, false);
     }
@@ -93,8 +106,8 @@ export async function readCollectionTimes(
   const { doc: settings } = await readCollectionSettings(tx);
   const { zoneId } = settings;
   if (!settings.enabled || !zoneId || !(await isCollectionCounter(tx, zoneId))) return null;
-  // Now can count against a slot just before the current time.
-  const earliest = new Date(at.getTime() - settings.intervalMinutes * 60000).toISOString();
+  const today = await collectionDay(tx, zoneId, at);
+  const earliest = today.service ? lastOrdersInstant(today.service, 0) : at.toISOString();
   const slots = await tx
     .select({ slot: collectionSchedule.countedAt, orders: count() })
     .from(collectionSchedule)
@@ -108,15 +121,20 @@ export async function readCollectionTimes(
     )
     .groupBy(collectionSchedule.countedAt);
   const counts = new Map(slots.map(({ slot, orders }) => [slot, orders]));
-  const read = async (when: Date) => {
-    const { service, closed, endAt, menus } = await collectionDay(tx, zoneId, when);
+  const read = async (when: Date, day = today) => {
+    const { service, closed, endAt, menus } = day;
     const routes = new Map<string, PreparationRoute[]>();
     if (service && options.productIds.length) {
       let resolver;
       for (const run of service.runs) {
         if (routes.has(run.periodId) || !run.offsets.some(({ minutes }) => minutes < 0)) continue;
         resolver ??= await routingAt(tx, when, { runningPeriod: async () => null });
-        const makers = await resolver.makers(zoneId, options.productIds, run.periodId);
+        const sold = await resolver.productsSoldIn(run.menuIds);
+        const makers = await resolver.makers(
+          zoneId,
+          options.productIds.filter((id) => sold.has(id)),
+          run.periodId,
+        );
         routes.set(
           run.periodId,
           [...makers.values()].flatMap((maker) => (maker.kind === "made" ? [maker.route] : [])),
@@ -131,7 +149,8 @@ export async function readCollectionTimes(
   let reopensAt: string | null = null;
   if (!times.length) {
     for (let i = 0; i < 7 && next && !reopensAt; i++) {
-      const later = await read(new Date(next));
+      const when = new Date(next);
+      const later = await read(when, await collectionDay(tx, zoneId, when));
       reopensAt = later.times[0]?.wantedAt ?? null;
       next = later.endAt;
     }

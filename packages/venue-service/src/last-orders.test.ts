@@ -32,9 +32,9 @@ import { assertZoneTakesNewOrders, replaceZoneClosedWeek } from "./zone-closed-t
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
 const week = <T>(entry: T) => Array.from({ length: 7 }, (_, weekday) => ({ weekday, ...entry }));
 
-async function mealtimes(tx: Transaction) {
+async function mealtimes(tx: Transaction, shareLunch = true) {
   const venue = await setMenuFixture(tx);
-  await venue.place(venue.dinner);
+  if (shareLunch) await venue.place(venue.dinner);
   await venue.publish(venue.dinner);
   await venue.publish();
   const { departmentId } = await resolveZoneContext(tx, venue.zoneId);
@@ -578,26 +578,31 @@ it("checks preparation against the pickup station even when the bar still takes 
     expect(await decide("14:46")).toMatchObject({ stopped: true, route });
   }));
 
-it("uses the dinner station's last orders when choosing collection times at lunch", async () =>
-  withTransaction(suite.db, async (tx) => {
-    const v = await mealtimes(tx);
-    await tx.update(floorZones).set({ orderStart: "counter" });
-    await saveCollectionSettings(tx, {
-      personId: v.publisher,
-      expectedRevision: 0,
-      doc: {
-        enabled: true,
-        zoneId: v.zoneId,
-        preparationMinutes: 15,
-        intervalMinutes: 15,
-        limit: 2,
-      },
-    });
-    await updateMenuPeriod(tx, v.dinner, {
-      lastOrders: [{ kind: "station", stationId: v.bar, minutes: -30 }],
-    });
-    const result = await readCollectionTimes(tx, v.midday, {
-      productIds: [v.sirloin],
-    });
-    expect(result?.times.at(-1)?.wantedAt).toBe("2026-10-05T20:30:00.000Z");
-  }));
+it.each([true, false])(
+  "limits dinner times only for dishes it sells (shared: %s)",
+  async (shared) =>
+    withTransaction(suite.db, async (tx) => {
+      const v = await mealtimes(tx, shared);
+      await tx.update(floorZones).set({ orderStart: "counter" });
+      await saveCollectionSettings(tx, {
+        personId: v.publisher,
+        expectedRevision: 0,
+        doc: {
+          enabled: true,
+          zoneId: v.zoneId,
+          preparationMinutes: 15,
+          intervalMinutes: 15,
+          limit: 2,
+        },
+      });
+      await updateMenuPeriod(tx, v.dinner, {
+        lastOrders: [{ kind: "station", stationId: v.bar, minutes: -30 }],
+      });
+      const result = await readCollectionTimes(tx, v.midday, {
+        productIds: [v.sirloin],
+      });
+      expect(result?.times.at(-1)?.wantedAt).toBe(
+        shared ? "2026-10-05T20:30:00.000Z" : "2026-10-05T20:45:00.000Z",
+      );
+    }),
+);

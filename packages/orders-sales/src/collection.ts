@@ -34,7 +34,7 @@ export async function saveCollection(
     email: collection.email,
     language: collection.language,
     wantedAt: pricing.wantedAt.toISOString(),
-    countedAt: pricing.countedAt,
+    countedAt: new Date(pricing.countedAt).toISOString(),
     prepareAt: pricing.lastOrdersAt.toISOString(),
   });
 }
