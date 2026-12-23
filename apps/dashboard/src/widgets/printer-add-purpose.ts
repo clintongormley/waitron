@@ -182,12 +182,6 @@ export const printerPurposeStyles = css`
       outline-offset: 2px;
     }
   }
-  .printer-purpose-choice small {
-    display: block;
-    margin-block-start: var(--wt-space-1);
-    color: var(--wt-color-text-muted);
-    font-size: var(--wt-font-size-sm);
-  }
   .printer-purpose-field {
     position: relative;
     margin-inline-start: calc(var(--printer-purpose-checkbox-size) + var(--wt-space-2));
@@ -199,9 +193,6 @@ export const printerPurposeStyles = css`
     position: absolute;
     inset: 0;
     height: 100%;
-  }
-  .printer-calibration-hint {
-    text-wrap: balance;
   }
 `;
 
@@ -239,7 +230,6 @@ export function renderPrinterPurpose({
       : kind === "office"
         ? t("printers.use_invoice")
         : t("printers.purpose_receipts");
-    const hint = kitchen ? t("printers.purpose_kitchen_hint") : t("printers.purpose_profiles_hint");
     const name = kitchen
       ? "print-kitchen-tickets"
       : kind === "office"
@@ -257,7 +247,7 @@ export function renderPrinterPurpose({
           ?disabled=${disabled}
           @change=${(event: Event) => change(field, (event.target as HTMLInputElement).checked ? [] : null)}
         />
-        <span><strong>${title}</strong><small>${hint}</small></span>
+        <strong>${title}</strong>
       </label>
       ${
         ids === null || choices.failures[field]

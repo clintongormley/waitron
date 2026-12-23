@@ -2,7 +2,6 @@ import type { StringKey } from "../strings.js";
 
 export const catalanPrinters = {
   "printers.add_agent": "Afegeix un agent",
-  "printers.agents_intro": "Els agents d’impressió connecten Waitron amb les teves impressores.",
   "printers.agents_help":
     "Un agent d’impressió envia treballs d’impressió de Waitron a les teves impressores. El servidor principal i el de reserva ja en tenen un, així que la majoria de locals no n’afegeixen mai cap. Afegeix-ne un només si connectes una impressora a un altre ordinador o tauleta. Una impressora USB o Bluetooth fa servir l’agent de l’ordinador o la tauleta a què està connectada. Qualsevol agent pot fer servir una impressora de tiquets en xarxa. Una impressora d’oficina fa servir l’agent que vas triar en afegir-la.",
   "printers.agent_runs_on": "S’executa a",
@@ -31,8 +30,6 @@ export const catalanPrinters = {
   "printers.actions": "Accions",
   "printers.row_actions": "Accions per a {name}",
   "printers.pending_jobs": "Treballs pendents",
-  "printers.list_lead":
-    "Les impressores que fan servir les teves caixes i estacions de preparació, i si funciona cadascuna.",
   "printers.list_last_printed": "Última impressió",
   "printers.list_prints": "Imprimeix",
   "printers.list_reached_through": "Connexió a través de",
@@ -138,7 +135,6 @@ export const catalanPrinters = {
   "printers.details_help":
     "Tria «Edita» per canviar el nom de la impressora, la configuració del paper, el calaix de caixa o l’ús portàtil. Si la impressora és de xarxa, també en pots canviar l’adreça. Tria «Calibra la impressora» per mesurar el paper o provar el calaix.",
   "printers.connection_direct": "Directa (sense agent)",
-  "printers.jobs_limit": "Comandes i tiquets pendents d’imprimir i els més recents.",
   "printers.move_one": "Imprimeix en una altra impressora",
   "printers.move_print": "Imprimeix",
   "printers.move_stuck_one": "Hi ha 1 {printouts} a {printer}.",
@@ -187,10 +183,7 @@ export const catalanPrinters = {
   "printers.purpose_still_looking": "Encara cercant…",
   "printers.purpose_receipts": "Tiquets i comprovants de pagament",
   "printers.purpose_kitchen": "Comandes de cuina",
-  "printers.purpose_profiles_hint": "A les caixes que triïs.",
   "printers.used_by_stations": "Estacions de preparació",
-  "printers.purpose_kitchen_hint": "Per a les estacions de preparació que triïs.",
-  "printers.purpose_calibration": "Després, calibra la impressora amb una pàgina de prova.",
   "printers.probe_title": "Afegeix-ne una per l’adreça de xarxa",
   "printers.probe_host": "Adreça IP",
   "printers.probe_host_invalid": "Cal una adreça IPv4 o IPv6 sense URL, port ni sufix de zona",
@@ -227,8 +220,6 @@ export const catalanPrinters = {
   "printers.preview_graphics_omitted": "No s’han pogut mostrar algunes imatges.",
   "printers.preview_incomplete": "No s’ha pogut mostrar part del contingut.",
   "printers.preview_empty": "Aquest treball no té contingut per imprimir.",
-  "printers.discovery_hint":
-    "Impressores que Waitron ha trobat a la teva xarxa o per USB o Bluetooth.",
   "printers.bluetooth_unavailable": "{agent}: {reason}",
   "printers.bluetooth_unavailable.no_controller": "No s’ha trobat cap adaptador Bluetooth.",
   "printers.bluetooth_unavailable.not_enabled": "El Bluetooth està desactivat.",
@@ -285,8 +276,6 @@ export const catalanPrinters = {
   "printers.delete_agent_heading": "Vols eliminar {name}?",
   "printers.delete_agent_hint":
     "Les impressores que només es connecten a través d’aquest agent no podran imprimir fins que el tornis a afegir. Continuaran a la llista. Si tornes a afegir el mateix agent, es poden imprimir els treballs que tenia a la cua.",
-  "printers.agent_setup_hint":
-    "Fes servir un agent d’impressió separat per accedir a les impressores connectades a un altre ordinador.",
   "printers.title": "Impressores",
   "printers.agents_title": "Agents d’impressió",
   "printers.agents_tab": "Agents",
@@ -573,11 +562,7 @@ export const valencianPrinters = {
   "printers.delete_irreversible": "Esta acció no es pot desfer.",
   "printers.purpose_add": "Afig la impressora",
   "printers.purpose_still_looking": "Encara buscant…",
-  "printers.purpose_profiles_hint": "A les caixes que tries.",
-  "printers.purpose_kitchen_hint": "Per a les estacions de preparació que tries.",
   "printers.probe_title": "Afig-ne una per l’adreça de xarxa",
-  "printers.list_lead":
-    "Les impressores que usen les teues caixes i estacions de preparació, i si funciona cadascuna.",
   "printers.list_prints": "Imprimix",
   "printers.list_prints_nothing_phone": "Encara no imprimix res",
   "printers.queue_help":
@@ -591,7 +576,6 @@ export const valencianPrinters = {
   "printers.list_resume_printer": "Reprén la impressió des de la impressora",
   "printers.list_show_attention": "Mostra només estes",
   "printers.add_agent": "Afig un agent",
-  "printers.agents_intro": "Els agents d’impressió connecten Waitron amb les teues impressores.",
   "printers.agents_help":
     "Un agent d’impressió envia treballs d’impressió de Waitron a les teues impressores. El servidor principal i el de reserva ja en tenen un, així que la majoria de locals no n’afigen mai cap. Afig-ne un només si connectes una impressora a un altre ordinador o tauleta. Una impressora USB o Bluetooth utilitza l’agent de l’ordinador o la tauleta a què està connectada. Qualsevol agent pot utilitzar una impressora de tiquets en xarxa. Una impressora d’oficina utilitza l’agent que vas triar en afegir-la.",
   "printers.agent_this_box": "Este servidor",
@@ -616,8 +600,6 @@ export const valencianPrinters = {
   "printers.poll_hint":
     "Identifica una impressora connectada al núvol que arreplega els seus treballs d’impressió.",
   "printers.preview_empty": "Este treball no té contingut per a imprimir.",
-  "printers.discovery_hint":
-    "Impressores que Waitron ha trobat a la teua xarxa o per USB o Bluetooth.",
   "printers.add_help":
     "Waitron mostra les impressores que troben els agents d’impressió. Si no hi veus la teua, comprova que estiga encesa. Si és de xarxa, escriu-ne l’adreça en «Comprova una adreça coneguda».",
   "printers.delete_unpair_remove": "Es desfà l’aparellament i es trau {targets}.",
@@ -636,8 +618,6 @@ export const valencianPrinters = {
     "Afig només un agent en què encara confies. Si el tornes a afegir, es poden imprimir els treballs que tenia a la cua.",
   "printers.delete_agent_hint":
     "Les impressores que només es connecten a través d’este agent no podran imprimir fins que el tornes a afegir. Continuaran en la llista. Si tornes a afegir el mateix agent, es poden imprimir els treballs que tenia a la cua.",
-  "printers.agent_setup_hint":
-    "Usa un agent d’impressió separat per a accedir a les impressores connectades a un altre ordinador.",
   "printers.pairing_hint":
     "Els agents d’impressió nous poden demanar d’aparellar-se mentre esta finestra està oberta.",
   "printers.join_dialog_title": "Aparella este agent d’impressió",

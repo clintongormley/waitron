@@ -20,16 +20,17 @@ import {
 import { printerTime } from "./printer-list-presentation.js";
 import "../widgets/status-dot.js";
 
-export function printQueueIntro() {
+export function printQueueHelp() {
   return html`<wt-help-tooltip
-      mode="help-mode"
-      data-test="queue-help"
-      aria-label=${fill("help.badge_label", { part: t("printers.jobs_title") })}
-      guide-href=${guideHref("printers.print-queue")}
-      guide-label=${t("help.guide_link")}
-      >${t("printers.queue_help")}</wt-help-tooltip
-    >
-    <p class="hint">${t("printers.jobs_limit")}</p>`;
+    mode="help-mode"
+    slot="toolbar-start"
+    placement="inline"
+    data-test="queue-help"
+    aria-label=${fill("help.badge_label", { part: t("printers.jobs_title") })}
+    guide-href=${guideHref("printers.print-queue")}
+    guide-label=${t("help.guide_link")}
+    >${t("printers.queue_help")}</wt-help-tooltip
+  >`;
 }
 
 export function printQueuePagination(

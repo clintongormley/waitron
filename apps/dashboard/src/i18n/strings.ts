@@ -1313,7 +1313,6 @@ export const en = {
   "delete.deleted": "deleted",
   "action.add": "Add",
   "printers.add_agent": "Add an agent",
-  "printers.agents_intro": "Print agents connect Waitron to your printers.",
   "printers.agents_help":
     "A print agent sends print jobs from Waitron to your printers. The main box and any spare box already have one, so most venues never add one. Add one only if a printer is connected to another computer or tablet. A USB or Bluetooth printer uses the agent on the computer or tablet it connects to. Any agent can reach a network receipt printer. An office printer uses the agent you picked when you added it.",
   "printers.agent_runs_on": "Runs on",
@@ -1389,7 +1388,6 @@ export const en = {
   "printers.details_help":
     "Choose Edit to change the printer’s name, paper settings, cash drawer or portability. For a network printer, you can also change its address. Use Calibrate printer to measure the paper or test the drawer.",
   "printers.connection_direct": "Direct (no agent)",
-  "printers.jobs_limit": "Tickets and receipts waiting to print, and recent ones.",
   "printers.move_one": "Print on another printer",
   "printers.move_print": "Print",
   "printers.move_stuck_one": "1 {printouts} is stuck on {printer}.",
@@ -1437,10 +1435,7 @@ export const en = {
   "printers.purpose_still_looking": "Still looking…",
   "printers.purpose_receipts": "Receipts and payment slips",
   "printers.purpose_kitchen": "Kitchen tickets",
-  "printers.purpose_profiles_hint": "On the tills you choose.",
   "printers.used_by_stations": "Prep stations",
-  "printers.purpose_kitchen_hint": "For the prep stations you choose.",
-  "printers.purpose_calibration": "Next: calibrate it, which prints a test page.",
   "printers.probe_title": "Add one by its network address",
   "printers.probe_host": "IP address",
   "printers.probe_host_invalid": "Enter an IPv4 or IPv6 address without a URL, port or zone suffix",
@@ -1476,7 +1471,6 @@ export const en = {
   "printers.preview_graphics_omitted": "Some images could not be shown.",
   "printers.preview_incomplete": "Some content could not be previewed.",
   "printers.preview_empty": "This job has no printable content.",
-  "printers.discovery_hint": "Printers Waitron found on your network or over USB or Bluetooth.",
   "printers.bluetooth_unavailable": "{agent}: {reason}",
   "printers.bluetooth_unavailable.no_controller": "No Bluetooth adapter found.",
   "printers.bluetooth_unavailable.not_enabled": "Bluetooth not enabled.",
@@ -2520,8 +2514,6 @@ export const en = {
   "printers.delete_agent_heading": "Delete {name}?",
   "printers.delete_agent_hint":
     "Printers reached only through this agent cannot print until you add it again. They stay listed. Adding this same agent again may print queued jobs.",
-  "printers.agent_setup_hint":
-    "Use a separate print agent to reach printers connected to another computer.",
   "printers.title": "Printers",
   "printers.agents_title": "Print agents",
   "printers.agents_tab": "Print agents",
@@ -2545,8 +2537,6 @@ export const en = {
   "printers.join_match_prompt": "Tap the number the print agent is showing.",
   "printers.join_choice_label": "Number {number}",
   "printers.list_title": "Printers",
-  "printers.list_lead":
-    "The printers your tills and prep stations print on, and whether each one is working.",
   "printers.list_last_printed": "Last printed",
   "printers.list_prints": "Prints",
   "printers.list_reached_through": "Reached through",
@@ -6748,7 +6738,6 @@ export const es: Record<StringKey, string> = {
   "delete.deleted": "eliminado",
   "action.add": "Añadir",
   "printers.add_agent": "Añadir un agente",
-  "printers.agents_intro": "Los agentes de impresión conectan Waitron con tus impresoras.",
   "printers.agents_help":
     "Un agente de impresión lleva los trabajos de impresión de Waitron a tus impresoras. El servidor principal y el de reserva ya tienen uno, así que la mayoría de los locales nunca añaden ninguno. Añade uno solo si conectas una impresora a otro ordenador o tableta. Una impresora USB o Bluetooth usa el agente del ordenador o la tableta donde está conectada. Cualquier agente puede usar una impresora de tickets en red. Una impresora de oficina usa el agente que elegiste al añadirla.",
   "printers.agent_runs_on": "Se ejecuta en",
@@ -6825,7 +6814,6 @@ export const es: Record<StringKey, string> = {
   "printers.details_help":
     "Elige Editar para cambiar el nombre, el papel, el cajón o la portabilidad de la impresora. Si es de red, también puedes cambiar su dirección. Elige Calibrar impresora para medir el papel o probar el cajón.",
   "printers.connection_direct": "Directa (sin agente)",
-  "printers.jobs_limit": "Comandas y tickets pendientes de imprimir y los más recientes.",
   "printers.move_one": "Imprimir en otra impresora",
   "printers.move_print": "Imprimir",
   "printers.move_stuck_one": "Hay 1 {printouts} en {printer}.",
@@ -6874,10 +6862,7 @@ export const es: Record<StringKey, string> = {
   "printers.purpose_still_looking": "Sigue buscando…",
   "printers.purpose_receipts": "Tickets y justificantes de pago",
   "printers.purpose_kitchen": "Comandas de cocina",
-  "printers.purpose_profiles_hint": "En las cajas que elijas.",
   "printers.used_by_stations": "Estaciones de preparación",
-  "printers.purpose_kitchen_hint": "Para las estaciones de preparación que elijas.",
-  "printers.purpose_calibration": "Después, calibra la impresora con una página de prueba.",
   "printers.probe_title": "Añadir una por su dirección de red",
   "printers.probe_host": "Dirección IP",
   "printers.probe_host_invalid":
@@ -6915,8 +6900,6 @@ export const es: Record<StringKey, string> = {
   "printers.preview_graphics_omitted": "No se han podido mostrar algunas imágenes.",
   "printers.preview_incomplete": "No se ha podido mostrar parte del contenido.",
   "printers.preview_empty": "Este trabajo no contiene contenido imprimible.",
-  "printers.discovery_hint":
-    "Impresoras que Waitron ha encontrado en tu red o por USB o Bluetooth.",
   "printers.bluetooth_unavailable": "{agent}: {reason}",
   "printers.bluetooth_unavailable.no_controller": "No se ha encontrado ningún adaptador Bluetooth.",
   "printers.bluetooth_unavailable.not_enabled": "Bluetooth no activado.",
@@ -7981,8 +7964,6 @@ export const es: Record<StringKey, string> = {
   "printers.delete_agent_heading": "¿Eliminar {name}?",
   "printers.delete_agent_hint":
     "Las impresoras accesibles solo a través de este agente no pueden imprimir hasta que lo añadas de nuevo. Siguen en la lista. Al añadir este mismo agente de nuevo pueden imprimirse trabajos pendientes.",
-  "printers.agent_setup_hint":
-    "Usa otro agente de impresión para acceder a las impresoras conectadas a otro ordenador.",
   "printers.title": "Impresoras",
   "printers.agents_title": "Agentes de impresión",
   "printers.agents_tab": "Agentes",
@@ -8007,8 +7988,6 @@ export const es: Record<StringKey, string> = {
   "printers.join_match_prompt": "Pulsa el número que muestra el agente de impresión.",
   "printers.join_choice_label": "Número {number}",
   "printers.list_title": "Impresoras",
-  "printers.list_lead":
-    "Las impresoras que usan tus cajas y estaciones de preparación, y si funciona cada una.",
   "printers.list_last_printed": "Última impresión",
   "printers.list_prints": "Imprime",
   "printers.list_reached_through": "Conexión a través de",

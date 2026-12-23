@@ -55,7 +55,6 @@ export const galicianPrinters = {
   "printers.details_help":
     "Escolle «Edita» para cambiar o nome, o papel, o caixón ou o uso portátil da impresora. Se é unha impresora de rede, tamén podes cambiar o seu enderezo. Escolle «Calibra a impresora» para medir o papel ou probar o caixón.",
   "printers.connection_direct": "Directa (sen axente)",
-  "printers.jobs_limit": "Tíckets de cociña e de venda pendentes de imprimir e os máis recentes.",
   "printers.move_one": "Imprime noutra impresora",
   "printers.move_print": "Imprime",
   "printers.move_stuck_one": "Hai 1 {printouts} sen imprimir en {printer}.",
@@ -103,11 +102,7 @@ export const galicianPrinters = {
   "printers.purpose_still_looking": "Aínda buscando…",
   "printers.purpose_receipts": "Tíckets e xustificantes de pagamento",
   "printers.purpose_kitchen": "Tíckets de cociña",
-  "printers.purpose_profiles_hint": "Nos puntos de venda que escollas.",
   "printers.used_by_stations": "Estacións de preparación",
-  "printers.purpose_kitchen_hint": "Nas estacións de preparación que escollas.",
-  "printers.purpose_calibration":
-    "A seguir, calibra a impresora. Imprimirase unha páxina de proba.",
   "printers.probe_title": "Engade unha polo seu enderezo de rede",
   "printers.probe_host": "Enderezo IP",
   "printers.probe_host_invalid":
@@ -145,8 +140,6 @@ export const galicianPrinters = {
   "printers.preview_graphics_omitted": "Non se puideron amosar algunhas imaxes.",
   "printers.preview_incomplete": "Non se puido amosar parte do contido na vista previa.",
   "printers.preview_empty": "Este traballo non ten contido que se poida imprimir.",
-  "printers.discovery_hint":
-    "Impresoras que Waitron atopou na túa rede ou mediante USB ou Bluetooth.",
   "printers.add_help":
     "Waitron amosa as impresoras que atopan os seus axentes de impresión. Se non aparece a túa, comproba que está acesa. Se é de rede, escribe o seu enderezo en «Engade unha polo seu enderezo de rede».",
   "printers.delete_named": "Queres eliminar {name}?",
@@ -196,8 +189,6 @@ export const galicianPrinters = {
   "printers.title": galicianSignInAndShell["nav.printers"],
   "printers.status_active": "Activa",
   "printers.list_title": galicianSignInAndShell["nav.printers"],
-  "printers.list_lead":
-    "As impresoras que usan os teus puntos de venda e estacións de preparación, e se funciona cada unha.",
   "printers.list_last_printed": "Última impresión",
   "printers.list_prints": "Imprime",
   "printers.list_reached_through": "Conexión a través de",
@@ -340,7 +331,6 @@ export const galicianPrinters = {
   "printers.pickup_none": "Ningún",
   "printers.pickup_both": "Tíckets e xustificantes de pagamento",
   "printers.holder": "Lévaa",
-  "printers.agents_intro": "Os axentes de impresión conectan Waitron coas túas impresoras.",
   "printers.agents_help":
     "Un axente de impresión envía os traballos de Waitron ás túas impresoras. O servidor principal e os de reserva xa teñen un, polo que a maioría dos locais non precisan engadir ningún. Engade un só se a impresora está conectada a outro ordenador ou tableta. Unha impresora USB ou Bluetooth usa o axente do ordenador ou da tableta á que está conectada. Calquera axente pode usar unha impresora de tíckets en rede. Unha impresora de oficina usa o axente que escolliches ao engadila.",
   "printers.agent_runs_on": "Execútase en",
@@ -359,8 +349,6 @@ export const galicianPrinters = {
   "demo_printer.empty": "Aínda non se imprimiu nada.",
   "demo_printer.load_failed": "Non se puideron cargar as impresións.",
   "demo_printer.drawer_opened": "Abriuse o caixón.",
-  "printers.agent_setup_hint":
-    "Usa un axente de impresión adicional para acceder ás impresoras conectadas a outro ordenador.",
   "printers.agents_title": "Axentes de impresión",
   "printers.agents_tab": "Axentes de impresión",
   "printers.calibrate_named": "Calibra {name}",
