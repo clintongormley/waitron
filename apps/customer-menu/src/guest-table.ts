@@ -17,6 +17,7 @@ export interface GuestTable {
   call?: "none" | "calling" | "coming" | "not_offered";
   billRequested?: boolean;
   callFailed?: boolean;
+  sending?: string;
   ordering: { state: string; bookedFor?: string | null };
   bill?: BillLabel & {
     owed?: string;
@@ -62,7 +63,16 @@ export function followTable(
   let issued = 0;
   let applied = 0;
   let pending: string | undefined;
-  return async (signal: AbortSignal, selection?: string, what?: string) => {
+  let sending: AbortSignal | undefined;
+  return async function refresh(
+    signal: AbortSignal,
+    selection?: string,
+    what?: string,
+  ): Promise<void> {
+    if (sending && !sending.aborted) {
+      if (selection) pending = selection;
+      return;
+    }
     const turn = ++issued;
     if (selection) {
       pending = selection;
@@ -81,6 +91,9 @@ export function followTable(
       });
     try {
       if (what && current) {
+        sending = signal;
+        applied = turn - 1;
+        display({ ...current, sending: what, callFailed: false }, false);
         const response = await fetch("/_order/api/call", {
           method: "POST",
           headers: {
@@ -116,7 +129,12 @@ export function followTable(
       pending = undefined;
     } catch {
       if (what && current && !signal.aborted && turn === issued)
-        display({ ...current, callFailed: true }, false);
+        display({ ...current, sending: undefined, callFailed: true }, false);
+    } finally {
+      if (what && sending === signal) {
+        sending = undefined;
+        if (pending && !signal.aborted) await refresh(signal, pending);
+      }
     }
   };
 }
@@ -126,7 +144,7 @@ export function waiterAction(
   { text }: ReturnType<typeof guestMenuWords>,
 ) {
   if (!table?.call || table.call === "not_offered") return nothing;
-  return html`${table.call === "none" ? html`<wt-button variant="secondary" data-call="waiter">${text.waiter}</wt-button>` : html`<wt-lozenge wrap tone="current" role="status">${text[table.call]}</wt-lozenge>`}
+  return html`${table.call === "none" ? html`<wt-button variant="secondary" data-call="waiter" ?loading=${table.sending === "waiter"} ?disabled=${table.sending === "bill"}>${text.waiter}</wt-button>` : html`<wt-lozenge wrap tone="current" role="status">${text[table.call]}</wt-lozenge>`}
   ${table.callFailed ? html`<wt-notice duration="0">${text.callFailed}</wt-notice>` : nothing}`;
 }
 
@@ -248,7 +266,7 @@ export function tableTabs(
               ><span>${money(bill.total)}</span></strong
             >`
       }
-      ${table.call && table.call !== "not_offered" && Number(bill.owed) > 0 ? (table.billRequested ? html`<wt-lozenge lang=${language} tone="current" role="status">${text.requestedBill}</wt-lozenge>` : html`<wt-button lang=${language} data-call="bill">${text.askBill}</wt-button>`) : nothing}
+      ${table.call && table.call !== "not_offered" && Number(bill.owed) > 0 ? (table.billRequested ? html`<wt-lozenge lang=${language} tone="current" role="status">${text.requestedBill}</wt-lozenge>` : html`<wt-button lang=${language} data-call="bill" ?loading=${table.sending === "bill"} ?disabled=${table.sending === "waiter"}>${text.askBill}</wt-button>`) : nothing}
     </div>
   </wt-tabs>`;
 }

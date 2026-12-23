@@ -1007,6 +1007,10 @@ it("chooses by number and name, reopens from the table and follows a moved bill 
   vi.spyOn(window, "fetch").mockImplementation(async (url, init) => {
     if (url === "/_order/api/call") {
       posts.push(init!);
+      if (posts.length <= 2)
+        await new Promise<void>((resolve) => {
+          replies.push(resolve);
+        });
       if (posts.length === 1) return new Response(null, { status: 503 });
       if (posts.length === 2) call = "calling";
       else billRequested = true;
@@ -1095,8 +1099,13 @@ it("chooses by number and name, reopens from the table and follows a moved bill 
   const waiter = page.getByRole("button", { name: "Call waiter" });
   await expect.element(waiter, { timeout: 2000 }).toBeVisible();
   await waiter.click();
+  await page.getByRole("tab", { name: "Our order" }).click();
+  await expect.element(waiter, { timeout: 1000 }).toHaveAttribute("aria-busy", "true");
+  replies[2]!();
   await expect.element(page.getByText("Request unsuccessful, please try again.")).toBeVisible();
   await waiter.click();
+  await vi.advanceTimersByTimeAsync(10000);
+  replies[3]!();
   await expect.element(page.getByText("Calling", { exact: true })).toBeVisible();
   expect(posts[1]?.method).toBe("POST");
   expect(new Headers(posts[1]?.headers).get("Authorization")).toBe("Bearer " + code);
