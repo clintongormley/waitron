@@ -86,7 +86,10 @@ export const customerMenuPageStyles = [
       grid-column: 1 / -1;
       font-size: var(--wt-font-size-sm);
     }
-    wt-input::part(field) {
+    .order-summary + wt-input {
+      margin-block-start: var(--wt-space-4);
+    }
+    search wt-input::part(field) {
       border-radius: var(--wt-radius-full);
       background: var(--wt-color-surface);
     }

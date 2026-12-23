@@ -357,12 +357,14 @@ export class GuestBasket {
       availableLines.every((line) => prices.has(String(lines.indexOf(line))));
     const expectedTotal = toScale(sumDecimals(availableLines.map(price)), 2);
     const total = money(expectedTotal);
-    const pay = collectionAt !== undefined && sameBasket && result?.what === "checked";
+    const pay = collectionAt !== undefined;
     const name = this.#contact.name.trim();
     const email = this.#contact.email.trim();
+    const invalid = !name ? "name" : !isValidEmail(email) ? "email" : undefined;
     const contactField = (field: "name" | "email", label: string, error: string) =>
       html` <wt-input
         required
+        ?readonly=${result?.what === "checking"}
         name=${field}
         autocomplete=${field}
         type=${field === "email" ? "email" : "text"}
@@ -794,13 +796,17 @@ export class GuestBasket {
         ${
           (pass || collectionAt !== undefined) && !closed && availableLines.length
             ? html`<wt-foot-button-bar class="order-bar" lang=${language}>
-                ${sameBasket && result?.what === "checked" ? html`<wt-notice slot="message" duration="0">${text.orderChecked}</wt-notice>` : formMessage(message ?? "", "message")}
+                ${!pay && sameBasket && result?.what === "checked" ? html`<wt-notice slot="message" duration="0">${text.orderChecked}</wt-notice>` : formMessage(message ?? "", "message")}
                 <wt-button
                   variant="primary"
                   ?loading=${result?.what === "checking"}
-                  @click=${() => {
-                    if (pay && (!name || !isValidEmail(email))) {
+                  ?disabled=${pay && this.#validate && !!invalid}
+                  @click=${(event: MouseEvent) => {
+                    if (pay && invalid) {
                       this.#validate = true;
+                      ((event.currentTarget as HTMLElement).getRootNode() as ShadowRoot)
+                        .querySelector<HTMLElement>(`wt-input[name="${invalid}"]`)
+                        ?.focus();
                       this.refresh();
                       return;
                     }
@@ -813,7 +819,8 @@ export class GuestBasket {
                               collection: {
                                 at: collectionAt,
                                 language,
-                                ...(pay ? { name, email } : {}),
+                                name,
+                                email,
                               },
                             }
                           : {}),

@@ -894,7 +894,7 @@ it("keeps the checked prices but drops stale messages and sets late dishes aside
   expect(root.querySelector(".order-summary")?.textContent).toContain("€7.00");
 });
 
-async function checkedCollection(at: string | null) {
+async function collectionBasket(at: string | null) {
   atPath("/_order/collect");
   onTestFinished(() => {
     sessionStorage.removeItem(JSON.stringify(["guest-basket", location.pathname, "lunch"]));
@@ -921,11 +921,7 @@ async function checkedCollection(at: string | null) {
             { error: { code: "order.changed", params: { lines: [], differences } } },
             { status: 409 },
           )
-        : Response.json(
-            url === "/_order/api/check"
-              ? { lines: differences.length ? [] : [{ key: "0", price: "6.50" }], differences }
-              : live,
-          ),
+        : Response.json(live),
     );
   const dish = { ...shareableDish, counted: true, productId: "pepper", menuItemId: "roast" };
   const main = openMenu(
@@ -941,31 +937,35 @@ async function checkedCollection(at: string | null) {
   await expect.poll(card).toContain(at ? "Collect at 21:00" : "Now · ready about 20:45");
   await page.getByRole("button", { name: "Add Roast pepper" }).click();
   await page.getByRole("button", { name: /View order/ }).click();
-  const check = page.getByRole("button", { name: "Check order" });
-  expect(check.query()).toBeTruthy();
-  await check.click();
-  const request = read.mock.calls.find(([url]) => url === "/_order/api/check")![1];
-  expect(new Headers(request?.headers).has("Authorization")).toBe(false);
-  expect(JSON.parse(String(request?.body))).toMatchObject({
-    collection: { at, language: "en" },
-    menuVersionId: "lunch",
-    expectedTotal: "6.50",
-  });
-  await expect.element(page.getByText("Order checked")).toBeVisible();
-  return { read, request, differences, main, check };
+  expect(page.getByRole("button", { name: "Check order" }).query()).toBeNull();
+  expect(page.getByRole("button", { name: /Pay.*6[.,]50/ }).query()).toBeTruthy();
+  return { read, differences, main };
+}
+
+async function fillContact() {
+  await page.getByRole("textbox", { name: /^Name/ }).fill("Sam");
+  await page.getByRole("textbox", { name: /Email/ }).fill("sam@example.org");
 }
 
 it.each([null, "2026-12-23T12:00:00.000Z"])(
   "checks collection at %s without a table pass",
   async (at) => {
-    const { check, differences, main } = await checkedCollection(at);
+    const { read, differences, main } = await collectionBasket(at);
     await page.getByRole("button", { name: "Roast pepper (1)" }).click();
     await page.getByRole("button", { name: "Increase Roast pepper" }).click();
     differences.push(
       { key: null, what: at ? "time_full" : "time_closed" },
       { key: "0", what: "sold_out" },
     );
-    await check.click();
+    await fillContact();
+    await page.getByRole("button", { name: /Pay.*13/ }).click();
+    const request = read.mock.calls.find(([url]) => url === "/_order/api/orders")![1];
+    expect(new Headers(request?.headers).has("Authorization")).toBe(false);
+    expect(JSON.parse(String(request?.body))).toMatchObject({
+      collection: { at, language: "en" },
+      menuVersionId: "lunch",
+      expectedTotal: "13.00",
+    });
     const root = main.querySelector("customer-menu-page")!.shadowRoot!;
     expect.soft(root.textContent).toContain("That collection time is no longer available.");
     expect(root.querySelector(".order-line strong")?.textContent).toBe("Sold out");
@@ -975,22 +975,40 @@ it.each([null, "2026-12-23T12:00:00.000Z"])(
 
 it("checks receipt details before Pay and shows all changes refused at submission", async () => {
   const at = "2026-12-23T12:00:00.000Z";
-  const { read, request, differences, main } = await checkedCollection(at);
+  const { read, differences, main } = await collectionBasket(at);
   const pay = page.getByRole("button", { name: /Pay.*6[.,]50/ });
   expect(pay.query()).toBeTruthy();
   const email = page.getByRole("textbox", { name: /Email/ });
+  const field = (email.element().getRootNode() as ShadowRoot).querySelector(".field")!;
+  expect.soft(getComputedStyle(field).borderBottomLeftRadius).toBe("0px");
   await email.fill("sam@invalid");
   await pay.click();
   await expect.element(page.getByText("Name is required.")).toBeVisible();
   await expect.element(page.getByText("Invalid email address.")).toBeVisible();
   expect(read.mock.calls.some(([url]) => url === "/_order/api/orders")).toBe(false);
+  const nameInput = page.getByRole("textbox", { name: /^Name/ }).element();
+  expect((nameInput.getRootNode() as ShadowRoot).activeElement).toBe(nameInput);
+  await expect.element(pay).toBeDisabled();
   await page.getByRole("textbox", { name: /^Name/ }).fill(" Sam ");
+  await expect.element(pay).toBeDisabled();
   await email.fill("sam@example.org");
   differences.push({ key: null, what: "time_full" }, { key: "0", what: "sold_out" });
   await pay.click();
   const sent = read.mock.calls.find(([url]) => url === "/_order/api/orders")![1];
   expect(JSON.parse(String(sent?.body))).toEqual({
-    ...JSON.parse(String(request?.body)),
+    menuVersionId: "lunch",
+    expectedTotal: "6.50",
+    dishes: [
+      {
+        kind: "dish",
+        key: "0",
+        quantity: 1,
+        menuItemId: "roast",
+        variantId: null,
+        options: [],
+        extras: [],
+      },
+    ],
     collection: { at, language: "en", name: "Sam", email: "sam@example.org" },
     submissionId: expect.any(String),
   });
@@ -1000,8 +1018,37 @@ it("checks receipt details before Pay and shows all changes refused at submissio
   expect(root.textContent).not.toContain("Online orders are closed");
 });
 
+it("keeps contact and the Pay total visible but locked while sending", async () => {
+  const { read } = await collectionBasket(null);
+  await fillContact();
+  let finish!: (response: Response) => void;
+  const reply = new Promise<Response>((resolve) => {
+    finish = resolve;
+  });
+  const respond = read.getMockImplementation()!;
+  read.mockImplementation((url, init) =>
+    url === "/_order/api/orders" ? reply : respond(url, init),
+  );
+  const pay = page.getByRole("button", { name: /Pay.*6/ });
+  await pay.click();
+  try {
+    expect(pay.query()?.getAttribute("aria-busy")).toBe("true");
+    for (const [label, value] of [
+      ["Name", "Sam"],
+      ["Email", "sam@example.org"],
+    ] as const) {
+      const field = page.getByRole("textbox", { name: new RegExp(label) });
+      expect((field.element() as HTMLInputElement).value).toBe(value);
+      expect((field.element() as HTMLInputElement).readOnly).toBe(true);
+    }
+  } finally {
+    finish(new Response(null, { status: 400 }));
+  }
+  await expect.element(page.getByText("Request unsuccessful, please try again.")).toBeVisible();
+});
+
 it("resumes a lost collection reply on remount and keeps Pay off the pending order", async () => {
-  const { read, main } = await checkedCollection(null);
+  const { read, main } = await collectionBasket(null);
   await page.getByRole("textbox", { name: /^Name/ }).fill("Sam");
   await page.getByRole("textbox", { name: /Email/ }).fill("sam@example.org");
   const bodies: unknown[] = [];
@@ -1098,8 +1145,7 @@ it("switches the basket to the menu for the chosen collection time", async () =>
     ordering: { edition: "evening", maxQuantity: 4 },
   };
   const read = vi.spyOn(window, "fetch").mockImplementation(async (url) => {
-    if (url === "/_order/api/check")
-      return Response.json({ lines: [{ key: "0", price: "8.00" }], differences: [] });
+    if (url === "/_order/api/orders") return new Response(null, { status: 400 });
     if (url === "/_order/api/menu/evening/en" || url === "/_order/api/menu/lunch/en")
       return Response.json({
         menu: url.includes("evening") ? evening : lunch,
@@ -1123,15 +1169,16 @@ it("switches the basket to the menu for the chosen collection time", async () =>
   await expect.poll(() => root.querySelector(".place")?.textContent).toContain("Collect at 21:00");
   await page.getByRole("button", { name: /View order/ }).click();
   await expect.poll(() => root.querySelector(".order-summary")?.textContent).toContain("€8.00");
-  await page.getByRole("button", { name: "Check order" }).click();
-  const request = read.mock.calls.find(([url]) => url === "/_order/api/check")![1];
+  await fillContact();
+  await page.getByRole("button", { name: /Pay.*8/ }).click();
+  const request = read.mock.calls.find(([url]) => url === "/_order/api/orders")![1];
   expect(JSON.parse(String(request?.body))).toMatchObject({
     collection: { at },
     menuVersionId: "evening",
     expectedTotal: "8.00",
   });
 
-  await expect.element(page.getByText("Order checked")).toBeVisible();
+  await expect.element(page.getByText("Request unsuccessful, please try again.")).toBeVisible();
   live.times.pop();
   document.dispatchEvent(new Event("visibilitychange"));
   await expect
@@ -1139,11 +1186,11 @@ it("switches the basket to the menu for the chosen collection time", async () =>
     .toContain("That collection time is no longer available.");
   expect(root.querySelector(".order-summary")?.textContent).toContain("€8.00");
   expect(root.textContent).not.toContain("Order checked");
-  expect(page.getByRole("button", { name: "Check order" }).query()).toBeNull();
+  expect(page.getByRole("button", { name: /Pay/ }).query()).toBeNull();
   await choose.click();
   await page.getByRole("button", { name: "20:50" }).click();
   await expect.poll(() => root.querySelector(".order-summary")?.textContent).toContain("€6.50");
-  expect(page.getByRole("button", { name: "Check order" }).query()).toBeTruthy();
+  expect(page.getByRole("button", { name: /Pay/ }).query()).toBeTruthy();
 });
 
 it("shows the paid order in venue time when payment clears after returning", async () => {
