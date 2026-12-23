@@ -1407,6 +1407,10 @@ it("refreshes Last orders when a terrace menu is chosen and cleared", async () =
   const dialog = await edit(el, "p1");
   await change(dialog, "zone-outside", "drinks");
   await expect.poll(() => reads.at(-1), { timeout: 1000 }).toEqual(["outside:drinks"]);
+  await change(dialog, "menuId", "drinks");
+  await expect.poll(() => reads.at(-1)).toEqual([]);
+  await change(dialog, "menuId", "lunch");
+  await expect.poll(() => reads.at(-1)).toEqual(["outside:drinks"]);
   await change(dialog, "zone-outside", "");
   await expect.poll(() => reads.at(-1)).toEqual([]);
 });

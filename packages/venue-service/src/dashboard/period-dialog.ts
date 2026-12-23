@@ -292,6 +292,19 @@ export class PeriodDialog extends LitElement {
       this.refusal = undefined;
       this.submitted = undefined;
     }
+    const zones = this.zones;
+    const keepCurrentZones = (draft: Draft) => {
+      const choices = draft.zoneMenus?.filter((choice) =>
+        zones.some((zone) => zone.id === choice.zoneId),
+      );
+      return choices?.length === draft.zoneMenus?.length ? draft : { ...draft, zoneMenus: choices };
+    };
+    this.draft = keepCurrentZones(this.draft);
+    const saved = keepCurrentZones(this.baseline!);
+    if (saved !== this.baseline) {
+      this.baseline = saved;
+      this.scope?.commit(saved);
+    }
     if (this.isConnected && !this.scope) {
       const { coordinator, scope } = draftScopeFor(this, {
         id: this.identity,
@@ -393,18 +406,10 @@ export class PeriodDialog extends LitElement {
   }
   private get input(): Draft {
     const { zoneMenus, menuId } = this.draft;
-    const zones = this.zones;
     return {
       ...this.draft,
       name: this.draft.name.trim(),
-      ...(zoneMenus
-        ? {
-            zoneMenus: zoneMenus.filter(
-              (choice) =>
-                choice.menuId !== menuId && zones.some((zone) => zone.id === choice.zoneId),
-            ),
-          }
-        : {}),
+      ...(zoneMenus ? { zoneMenus: zoneMenus.filter((choice) => choice.menuId !== menuId) } : {}),
     };
   }
   private get shownColourUsers(): readonly ColourUser[] {
@@ -587,6 +592,11 @@ export class PeriodDialog extends LitElement {
     const departmentId = this.choosesDepartment ? this.draft.departmentId : this.departmentId;
     return this.zoneDepartments.find((dept) => dept.id === departmentId)?.zones ?? [];
   }
+  private zoneError(menuId?: string) {
+    if (this.refusal?.code === "menu.not_found" && this.refusal.params?.menuId !== menuId)
+      return "";
+    return this.error("zoneMenus");
+  }
   private zoneFields(current: () => boolean) {
     const zones = this.zones;
     if (!zones.length) return nothing;
@@ -609,7 +619,7 @@ export class PeriodDialog extends LitElement {
             label=${name}
             inherited-suffix=${t("routing.inherited")}
             .options=${options}
-            .error=${this.refusal?.code === "menu.not_found" && !zoneMenus.some((choice) => choice.zoneId === zoneId && choice.menuId === this.refusal?.params?.menuId) ? "" : this.error("zoneMenus")}
+            .error=${this.zoneError(zoneMenus.find((choice) => choice.zoneId === zoneId)?.menuId)}
             .value=${zoneMenus.find((choice) => choice.zoneId === zoneId)?.menuId ?? ""}
             ?disabled=${this.busy}
             @wt-change=${(event: CustomEvent<{ value: string }>) => {
