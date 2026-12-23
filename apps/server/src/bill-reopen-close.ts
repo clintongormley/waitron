@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import {
   correctionTargetFor,
   correctionTargetNamesACustomer,
@@ -19,16 +19,18 @@ import {
   workingOrders,
   type Transaction,
 } from "@waitron/db";
-import { prepareIssueClock, type FiscalBackend, type TrustedClock } from "@waitron/fiscal";
+import { prepareIssueClock } from "@waitron/fiscal";
+import { payments } from "@waitron/payments";
 import {
   AppError,
+  diskFullIn,
   isAppError,
   saleId as brandSaleId,
   seriesId as brandSeriesId,
   type SaleId,
+  type SaleOrigin,
 } from "@waitron/shared";
 import { fileCorrectionIn } from "./invoice-corrections.js";
-import { refuseDiscountsNotHolding } from "./bill-discounts-crystallise.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { fullInvoiceCorrectionFields } from "./bill-reopen-full-invoice.js";
 import {
@@ -36,7 +38,6 @@ import {
   dishLinesStillCharged,
   productsChargedBeyondHeld,
   readLastClosed,
-  refuseGoodwillGivenAway,
   type ReopenedBillChange,
 } from "./bill-reopen-change.js";
 import { readOrderInvoice, wholeCreditOf } from "./cancel-credit.js";
@@ -63,15 +64,26 @@ import { recordReceiptUndelivered } from "./receipt-undelivered.js";
 import { readReceiptCopies, receiptDocumentsOf } from "./receipt-version.js";
 import { filedOrCurrentOperationDescription } from "./sale-operation-description.js";
 import { requireEconomicWrite } from "./trading-admission.js";
-import type { DeviceRequestConfig, SaleOriginConfig, TradingContext } from "./trading-context.js";
+import type { DeviceRequestConfig, TradingContext } from "./trading-context.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
-import { withTransactionUndone } from "./undone-write.js";
+import { withTransactionUndone, withWriteUndone } from "./undone-write.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 import { bumpRevisionKeepingPayment, refusePaymentInFlight } from "./working-order-edit-state.js";
 import "./errors.js";
 
 /** How a reopening was closed, as `bill_reopenings.closed_how` records it. */
 export type ReopenCloseHow = "unchanged" | "printed" | "emailed" | "day_close" | "split";
+
+/** How a payment closes the reopened bills its dishes came from. */
+export interface SourceClosing {
+  /** False once a card is captured: a discount that no longer holds is written as it stands
+   * (`crystalliseBillDiscounts`) instead of refused. */
+  asked?: boolean;
+  /** The one bill whose discounts are written so even when `asked`. */
+  discountsUnheldOn?: string;
+  /** Closes without sending what the close files, for a close about to be undone. */
+  unsent?: true;
+}
 
 /**
  * Closes the open reopening of `billId`: files what changed since the bill was last closed as one
@@ -83,8 +95,6 @@ export type ReopenCloseHow = "unchanged" | "printed" | "emailed" | "day_close" |
  * A bill holding no dish files a whole credit of its invoice. Every other reopened bill
  * {@link nextSource} finds closes first ({@link closeReopenedSourcesFirst}), but those in
  * `closingAbove`.
- * `asked` false, once a card is captured, writes a discount that no longer holds as it stands
- * (`crystalliseBillDiscounts`) instead of refusing.
  *
  * Filing and closing are one transaction: core cannot tell a correction already filed under an
  * open reopening from a new one until `corrective_sale_id` names it.
@@ -97,7 +107,7 @@ export async function closeReopenedBill(
   closing: ReopenCloseHow | ((changed: boolean) => Promise<ReopenCloseHow>),
   operator: { personId: string | null },
   closingAbove: ReadonlySet<string> = new Set(),
-  asked = true,
+  sources: SourceClosing = {},
 ): Promise<{ reopeningId: string; correctiveSaleId: SaleId | null }> {
   await requireEconomicWrite(tx, cfg, deps.admission);
   await deps.backend.refuseUntilRecordable(tx, deps.clock.now());
@@ -108,7 +118,7 @@ export async function closeReopenedBill(
     deps,
     cfg,
     billId,
-    { personId: operator.personId, asked },
+    { ...sources, personId: operator.personId },
     closingAbove,
   );
   const waiting = await waitingAdvanceCorrections(tx, billId);
@@ -122,6 +132,7 @@ export async function closeReopenedBill(
       operator.personId,
       cfg.origin,
     );
+  const asked = sources.asked !== false && sources.discountsUnheldOn !== billId;
   // Pricing a bill with no dish for issue is refused (`sale.empty_basket`).
   const change = (await holdsADish(tx, billId))
     ? await changeSinceLastClose(tx, deps, cfg, billId, { asked })
@@ -194,7 +205,7 @@ export async function closeAndDeliverReopenedBill(
   personId: string | null,
   howFor: (changed: boolean, emailing: boolean) => ReopenCloseHow,
   closingAbove: ReadonlySet<string> = new Set(),
-  asked = true,
+  sources: SourceClosing = {},
 ): Promise<void> {
   let emailTo = null as string | null;
   const chosen = cfg.receiptWay?.billId === billId ? cfg.receiptWay : undefined;
@@ -219,7 +230,7 @@ export async function closeAndDeliverReopenedBill(
     },
     { personId },
     closingAbove,
-    asked,
+    sources,
   );
   if (correctiveSaleId === null) return;
   if (emailTo !== null && personId !== null) {
@@ -622,59 +633,99 @@ async function fileCorrection(
  * so no dish is charged on two live receipts once `billId` issues, delivering each correction as {@link closeAndDeliverReopenedBill} does. Bills in
  * `closing` are being closed further up the same call and are left to it. Refuses `bill.reopened`
  * for such a bill when `cfg` is not a device's: its close is filed under the device that asks.
- * `operator.asked` false, once a card is captured, writes a discount that no longer holds as it
- * stands (`closeReopenedBill`'s `asked`).
  */
 export async function closeReopenedSourcesFirst(
   tx: Transaction,
   deps: TillSaleDeps,
-  cfg: SaleOriginConfig,
+  cfg: TradingContext & { origin: SaleOrigin },
   billId: string,
-  operator: { personId: string | null; asked?: boolean },
+  { personId, ...how }: SourceClosing & { personId: string | null },
   closing: ReadonlySet<string> = new Set(),
 ): Promise<void> {
   const excluded = new Set([...closing, billId]);
   for await (const source of reopenedSources(tx, billId, excluded)) {
     if (cfg.origin.source !== "device")
       throw new AppError("bill.reopened", { workingOrderId: source });
-    // Closes `source`'s own sources first, through this function.
-    await closeAndDeliverReopenedBill(
-      tx,
-      deps,
-      { ...cfg, origin: cfg.origin },
-      source,
-      operator.personId,
-      () => "split",
-      excluded,
-      operator.asked ?? true,
-    );
+    const device = { ...cfg, origin: cfg.origin };
+    // Either closes `source`'s own sources first, through this function.
+    if (how.unsent)
+      await closeReopenedBill(tx, deps, device, source, "split", { personId }, excluded, how);
+    else
+      await closeAndDeliverReopenedBill(
+        tx,
+        deps,
+        device,
+        source,
+        personId,
+        () => "split",
+        excluded,
+        how,
+      );
   }
 }
 
 /**
- * Refuses, writing nothing, what closing each still-reopened bill {@link closeReopenedSourcesFirst}
- * would close for `billId` would refuse over its discounts or its give-backs, so a payment that
- * closes them is refused before any money moves: `adjustment.no_longer_applies`
- * ({@link refuseDiscountsNotHolding}), except for `discountsUnheldOn`, and
- * `bill.dish_holds_goodwill` ({@link refuseGoodwillGivenAway}).
+ * Refuses what {@link closeReopenedSourcesFirst} would for `billId`, leaving nothing written, so a
+ * payment that closes those bills is refused before any money moves: it closes them as the payment
+ * would, but for sending their corrections, and undoes it.
  */
 export async function refuseSourcesNotClosing(
   tx: Transaction,
-  deps: { clock: TrustedClock; backend: FiscalBackend },
-  cfg: TradingContext,
+  deps: TillSaleDeps,
+  cfg: TradingContext & { origin: SaleOrigin },
   billId: string,
-  discountsUnheldOn?: string,
+  how: Pick<SourceClosing, "asked" | "discountsUnheldOn"> = {},
 ): Promise<void> {
-  const excluded = new Set([billId]);
-  const refuse = async (bill: string): Promise<void> => {
-    for await (const source of reopenedSources(tx, bill, excluded)) {
-      // Closing `source` closes its own sources first, leaving out those in `excluded`.
-      await refuse(source);
-      if (source !== discountsUnheldOn) await refuseDiscountsNotHolding(tx, source);
-      await refuseGoodwillGivenAway(tx, deps, cfg, source);
+  await withWriteUndone(tx, () =>
+    closeReopenedSourcesFirst(tx, { ...deps, log: undefined }, cfg, billId, {
+      ...how,
+      personId: null,
+      unsent: true,
+    }),
+  );
+}
+
+/**
+ * Refuses `order.payment_in_flight` when the reopened bill `billId`, as it now stands, would stop a
+ * payment whose card may yet be charged from closing it first ({@link closeReopenedSourcesFirst}).
+ * A card already charged refuses nothing here: only a change to the bill can let it complete.
+ */
+export async function refuseStoppingPendingPayment(
+  tx: Transaction,
+  deps: TillSaleDeps,
+  cfg: DeviceRequestConfig,
+  billId: string,
+): Promise<void> {
+  const paying = await tx
+    .selectDistinct({ id: billPayments.workingOrderId })
+    .from(billPayments)
+    .leftJoin(payments, eq(payments.billPaymentId, billPayments.id))
+    .where(
+      and(
+        eq(billPayments.state, "pending"),
+        or(isNull(payments.id), inArray(payments.state, ["initiated", "attempting"])),
+      ),
+    );
+  for (const { id } of paying) {
+    if (id === billId || !(await closesBefore(tx, id, new Set([id]))).has(billId)) continue;
+    try {
+      await refuseSourcesNotClosing(tx, deps, cfg, id, { asked: false });
+    } catch (error) {
+      if (!isAppError(error) || diskFullIn(error)) throw error;
+      throw new AppError("order.payment_in_flight", { workingOrderId: billId });
     }
-  };
-  await refuse(billId);
+  }
+}
+
+/** `found` with every reopened bill closing `billId`'s sources would close, their own included. */
+async function closesBefore(
+  tx: Transaction,
+  billId: string,
+  found: Set<string>,
+): Promise<ReadonlySet<string>> {
+  for await (const source of reopenedSources(tx, billId, found))
+    await closesBefore(tx, source, found);
+  return found;
 }
 
 /**

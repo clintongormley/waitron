@@ -140,9 +140,9 @@ export async function reserveOnlinePayment(
         (await readPaymentsSettings(tx)).doc,
         { applied, tip },
       );
-      await checkCoveringPayment(tx, deps, cfg, workingOrderId, advances, figures);
-      await prepareIssueClock(tx, cfg, pinnedAt(deps.clock, reading));
       const origin = { source: "customer", deviceId: null } as const;
+      await checkCoveringPayment(tx, deps, { ...cfg, origin }, workingOrderId, advances, figures);
+      await prepareIssueClock(tx, cfg, pinnedAt(deps.clock, reading));
       const [hold] = await tx
         .insert(billPayments)
         .values({

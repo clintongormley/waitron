@@ -4,12 +4,7 @@ import { isUnansweredCopy } from "./copied-bill-mark.js";
 import { reopenedColumn } from "./reopened-party-guard.js";
 import { outsideCardDetails, resolveOtherCardMachine } from "./outside-card.js";
 import { withIssuanceTransaction } from "@waitron/core";
-import {
-  prepareIssueClock,
-  type FiscalBackend,
-  type TrustedClock,
-  type TrustedReading,
-} from "@waitron/fiscal";
+import { prepareIssueClock, type TrustedReading } from "@waitron/fiscal";
 import { requireEconomicWrite } from "./trading-admission.js";
 import { requireOrderBillEditor } from "./bill-editing.js";
 import { readSaleOperationDescription } from "./sale-operation-description.js";
@@ -37,7 +32,7 @@ import {
   decimalToCents,
   sumDecimals,
 } from "@waitron/shared";
-import type { Decimal, Dining } from "@waitron/shared";
+import type { Decimal, Dining, SaleOrigin } from "@waitron/shared";
 import { refuseOtherDining } from "./order-dining.js";
 import { readPaymentsSettings, recordManualCardPayment } from "@waitron/payments";
 import { confirmAllocation, invalid, previewAllocation, ZERO } from "./bill-allocation.js";
@@ -575,8 +570,8 @@ export function coversBill(
  * leaving out the discounts of `discountsUnheldOn`. */
 export async function checkCoveringPayment(
   tx: Transaction,
-  deps: { clock: TrustedClock; backend: FiscalBackend },
-  cfg: TradingContext,
+  deps: TillSaleDeps,
+  cfg: TradingContext & { origin: SaleOrigin },
   workingOrderId: string,
   advances: HeldMoney["advances"],
   figures: BillFigures,
@@ -585,7 +580,7 @@ export async function checkCoveringPayment(
   if (advances.credits.has(workingOrderId))
     await refuseWhileAdvanceCorrectionOpen(tx, workingOrderId);
   await refuseDiscountsNotHolding(tx, workingOrderId, figures.discounts);
-  await refuseSourcesNotClosing(tx, deps, cfg, workingOrderId, discountsUnheldOn);
+  await refuseSourcesNotClosing(tx, deps, cfg, workingOrderId, { discountsUnheldOn });
 }
 
 /** Refuses `advance.correction_open` for a payment that would pay off a printed bill. Asked by the
