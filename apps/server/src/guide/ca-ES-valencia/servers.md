@@ -521,7 +521,7 @@ comprova quin gestiona el local abans de tornar a connectar-t’hi.
 
 Per impedir que el personal entre al tauler des de fora del local, obri **Serveis al núvol**
 a **Sistema** del principal i desactiva l’accés remot. Si fas servir l’adreça del
-personal, confirma la desactivació per desconnectar-te també o para el canvi
+personal, confirma la desactivació per desconnectar-te també o tria **Cancel·la**
 per mantenir l’accés. Tingues a mà l’adreça local del servidor. Es mantenen la vinculació
 i els altres serveis de Cloud. Si comparteixes menús públics, mantín l’accés remot activat.
 Activa l’accés remot perquè el servidor es puga tornar a connectar.

@@ -141,6 +141,12 @@ it.each(["approve", "refuse"] as const)(
     await expect
       .poll(() => f.find("recovery-dialog").shadowRoot!.querySelector("dialog")?.open)
       .toBe(true);
+    expect(f.find("recovery-dialog").getAttribute("size")).toBe("compact");
+    expect(f.find("recovery-cancel").parentElement?.localName).toBe("wt-form-actions");
+    expect(f.find("recovery-cancel").slot).toBe("cancel");
+    expect(f.find("recovery-confirm").getAttribute("variant")).toBe(
+      action === "refuse" ? "danger" : "primary",
+    );
     await userEvent.click(f.find("recovery-confirm"));
     await expect.poll(() => f.calls.length).toBe(3);
     expect(f.calls).toEqual([
@@ -270,7 +276,7 @@ it("keeps administrator sign-in inside a refused decision's modal", async () => 
   await userEvent.click(f.find("recovery-confirm"));
   const dialog = f.find("recovery-dialog");
   await expect
-    .poll(() => dialog.textContent)
+    .poll(() => dialog.shadowRoot!.querySelector("[role=alert]")?.textContent)
     .toContain("Loading or deciding a recovery request requires a signed-in box administrator.");
   await expect.poll(() => dialog.querySelector("#recovery-sign-in")).not.toBeNull();
   let signIn = 0;
@@ -301,7 +307,7 @@ it("refuses foreign request details before showing saved organisation labels", a
   expect(f.find("recovery-approve")).toBeNull();
 });
 
-it("keeps Cancel and Escape from suggesting withdrawal while a decision sends", async () => {
+it("keeps Cancel, Escape and a second press from acting while a decision sends", async () => {
   const f = await fixture();
   await expect.poll(() => f.find("recovery-load")).not.toBeNull();
   await userEvent.click(f.find("recovery-load"));
@@ -318,6 +324,11 @@ it("keeps Cancel and Escape from suggesting withdrawal while a decision sends", 
   await userEvent.click(f.find("recovery-confirm"));
   await expect.poll(() => f.calls.length).toBe(2);
   try {
+    const confirm = f.find("recovery-confirm") as HTMLElementTagNameMap["wt-button"];
+    expect(confirm.loading).toBe(true);
+    expect(f.el.shadowRoot!.activeElement).toBe(confirm);
+    await userEvent.keyboard("{Enter}");
+    expect(f.calls).toHaveLength(2);
     expect((f.find("recovery-cancel") as unknown as { disabled: boolean }).disabled).toBe(true);
     await userEvent.keyboard("{Escape}{Escape}");
     expect(f.find("recovery-dialog").shadowRoot!.querySelector("dialog")?.open).toBe(true);
@@ -346,7 +357,7 @@ it("clears a decision failure on a fresh load and offers administrator sign-in",
   await userEvent.click(f.find("recovery-approve"));
   await userEvent.click(f.find("recovery-confirm"));
   await expect
-    .poll(() => f.find("recovery-dialog").textContent)
+    .poll(() => f.find("recovery-dialog").shadowRoot!.querySelector("[role=alert]")?.textContent)
     .toContain(codeMessage("cloud.unavailable"));
   const closed = new Promise((resolve) =>
     f.find("recovery-dialog").addEventListener("wt-close", resolve, { once: true }),

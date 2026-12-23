@@ -33,6 +33,8 @@ export interface CloudConnectionStatus {
   isRemote?: boolean;
   remoteAccessEnabled?: boolean;
   remoteAccessPlanRequired?: true;
+  /** The last press ends the preparation box's connection. */
+  replacesPreparation?: true;
   replacementEligible?: boolean;
   replacementPending?: boolean;
   replacementError?: string | null;

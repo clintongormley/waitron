@@ -1034,7 +1034,9 @@ it("keeps Start again after an unavailable request when the status is read again
 it("shows Connect to Cloud beside the refusal when Confirm finds no saved request", async () => {
   setLocale("en");
   let saved = true;
+  const checks: string[] = [];
   const api = new DashboardApi("", async (url) => {
+    if (String(url).endsWith("/check")) checks.push(String(url));
     if (String(url).endsWith("/complete")) {
       saved = false;
       return Response.json(
@@ -1061,6 +1063,7 @@ it("shows Connect to Cloud beside the refusal when Confirm finds no saved reques
   await expect.poll(() => el.shadowRoot!.querySelector("#connect")).not.toBeNull();
   expect(cloudError(el)?.textContent?.trim()).toBe(codeMessage("cloud.request_not_found"));
   expect(el.shadowRoot!.textContent).not.toContain("Sun SL");
+  expect(checks).toEqual([]);
 });
 
 it.each([

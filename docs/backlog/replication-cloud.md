@@ -1063,7 +1063,7 @@ till shows when the box is checking its backup. The
 shutdown choices and checking for replacement through Cloud. Other evidence that a box was replaced
 still needs a decision.
 A1557 (2026-11-20) added [the shared backup operation](../../apps/server/src/backup-supervisor.ts)
-for scheduled and manual backups. A standalone main box with Cloud off can save
+for scheduled and manual backups. A standalone main box that does not send backups to Waitron Cloud can save
 and check a final copy at every saved backup destination before it records the next-start hold.
 With no saved destination and a numbered backup key, an administrator can download the checked
 final copy and confirm saving it before the box records the next-start hold.

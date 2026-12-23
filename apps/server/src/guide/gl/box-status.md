@@ -452,7 +452,7 @@ o provedor de tarxetas. Comproba o cargo no panel do provedor.
 
 ## Apaga este servidor {#shutdown}
 
-Nun servidor principal independente con Cloud desactivado, podes apagar o servidor se tes as copias
+Nun servidor principal independente que non envía copias a Waitron Cloud, podes apagar o servidor se tes as copias
 activadas e polo menos un destino gardado. Se tes unha chave de copia numerada e non gardaches axustes
 de copia, podes descargar a copia. Abre **Estado do servidor** e escolle **Apaga este servidor**.
 Introduce o contrasinal de administrador cando se che pida. Se precisas un contrasinal, establece

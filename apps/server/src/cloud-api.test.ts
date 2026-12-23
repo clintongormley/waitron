@@ -2318,6 +2318,7 @@ it.each([
         if (scenario === "no storage") {
           expect(reload).not.toHaveBeenCalled();
           expect(JSON.parse(await readFile(file, "utf8")).goLive).toBeDefined();
+          expect(await connection.status()).not.toHaveProperty("replacesPreparation");
           storage = true;
           await connection.refresh();
           expect(JSON.parse(await readFile(file, "utf8")).goLive).toBeUndefined();

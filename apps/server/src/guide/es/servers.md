@@ -521,7 +521,7 @@ Si Cloud indica que otro servidor tomó el control y este no pudo confirmarlo, c
 
 Para impedir que el personal abra el panel desde fuera del local, abre **Servicios Cloud** en **Sistema**
 en el servidor principal y elige **Desactivar el acceso remoto**. Si usas la dirección del personal,
-confirma **Desactivar el acceso remoto** para desconectarte también, o elige **Detener** para mantenerlo activado. Ten a mano la dirección local del servidor. La vinculación con
+confirma **Desactivar el acceso remoto** para desconectarte también, o elige **Cancelar** para mantenerlo activado. Ten a mano la dirección local del servidor. La vinculación con
 Cloud y los demás servicios de Cloud se mantienen. Mantén el acceso remoto activado si compartes
 cartas públicas. Elige **Activar el acceso remoto** para que el servidor vuelva a conectarse.
 
