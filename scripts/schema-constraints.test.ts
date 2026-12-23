@@ -906,6 +906,7 @@ const EXPECTED_CHECK_CONSTRAINTS = [
   "bill_reopenings_status_before_ck",
   "bill_reopenings_closed_how_ck",
   "bill_reopenings_closed_ck",
+  "bill_reopenings_printed_lines_ck",
   "bill_reopenings_unchanged_ck",
   "working_order_lines_cohort_ck",
   "working_order_lines_hardware_unit_ck",

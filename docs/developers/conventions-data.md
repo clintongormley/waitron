@@ -1146,7 +1146,8 @@ deletes an abandoned bill's rows, and its foreign keys delete a deleted line's r
 `packages/core/src/record-customer-reissue.ts` (`recordCustomerReissue`, Change customer's reissue of a full invoice)
 and `packages/fiscal-verifactu/src/handover-return.ts` (`receiveReturnedOriginals`, which copies a
 returned row). `copied_bill_answers` is written only in `apps/server/src/copied-bill-answer.ts`.
-`bill_reopenings` is written only in `apps/server/src/bill-reopen.ts`.
+`bill_reopenings` is written only in `apps/server/src/bill-reopen.ts` and
+`apps/server/src/bill-reopen-close.ts`.
 `returned_sale_bills` is written only in `packages/fiscal-verifactu/src/handover-return.ts`
 (`receiveReturnedOriginals`).
 
