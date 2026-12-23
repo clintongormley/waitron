@@ -79,6 +79,7 @@ it.each(["cash", "card"] as const)(
         allIssued: true,
         rows: [
           {
+            billId,
             day: "2026-11-22",
             billNumber: 1,
             billName: null,
@@ -263,7 +264,7 @@ it("counts the whole venue but totals only the selected opening days after a par
   };
   const first = await close("20.00");
   vi.setSystemTime(new Date("2026-11-23T12:00:00Z"));
-  await close("14.00");
+  const second = await close("14.00");
   const report = await dailyReport(venue);
   expect(await report("2026-11-24")).toMatchObject({ overpaid: { ...settled, count: 2 } });
   expect(await report("2026-11-23")).toMatchObject({
@@ -290,8 +291,8 @@ it("counts the whole venue but totals only the selected opening days after a par
     overpaid: {
       count: 2,
       rows: [
-        { day: "2026-11-22", amount: "8.00" },
-        { day: "2026-11-23", amount: "4.00" },
+        { billId: first.tabId, day: "2026-11-22", amount: "8.00" },
+        { billId: second.tabId, day: "2026-11-23", amount: "4.00" },
       ],
       total: "12.00",
     },
