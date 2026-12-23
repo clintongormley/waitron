@@ -618,8 +618,7 @@ export class PeriodsList extends LitElement {
       ${this.address === null ? nothing : pagePanel}
       <div class="periods" ?hidden=${this.address !== null}>
         <p class="intro">
-          ${t("period.intro")} ${t("period.calendar_before")}<a href=${hoursPath()}
-            >${t("period.calendar_link")}</a
+          ${t("period.calendar_before")}<a href=${hoursPath()}>${t("period.calendar_link")}</a
           >${t("period.calendar_after")}
         </p>
         ${this.address === null ? pagePanel : nothing}

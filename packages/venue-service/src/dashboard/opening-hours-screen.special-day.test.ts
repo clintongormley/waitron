@@ -556,6 +556,9 @@ describe("Select days", () => {
     expect(toggle(el).querySelector(".toggle-pill-tick")).toBeNull();
     expect(getComputedStyle(toggle(el)).backgroundColor).toBe("rgb(247, 248, 249)");
     await userEvent.click(toggle(el));
+    expect(el.shadowRoot!.querySelector(".selection-hint")?.textContent).toBe(
+      "The ticks stay while you move between Year, Month and Week.",
+    );
     const on = getComputedStyle(toggle(el));
     expect(toggle(el).getAttribute("aria-pressed")).toBe("true");
     expect(on.backgroundColor).toBe("rgb(4, 5, 6)");

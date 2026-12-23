@@ -215,9 +215,7 @@ export function paintRow(options: PaintRowOptions) {
       ></wt-number-stepper>
       <span class="hint" data-test="hint"
         >${
-          options.noRolesHere
-            ? t("staffing.painter.no_eligible_roles")
-            : catalogueText("painter.hint").split(" · ")[0]
+          options.noRolesHere ? t("staffing.painter.no_eligible_roles") : t("staffing.painter.hint")
         }</span
       >
       <span class="hint" data-test="guide-hint">${options.guideText}</span>
