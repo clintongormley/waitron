@@ -257,10 +257,10 @@ describe("bill money notices", () => {
     expect(host.querySelector("[role=status]")).toBeNull();
   });
 
-  it("offers Refund and hides Keep on a settled bill with an overpayment", () => {
+  it("offers Refund and Keep on a settled bill with an overpayment", () => {
     overpaid({ balance: balance({ status: "settled" }) });
     expect(text(host.querySelector("[data-give-back]"))).toBe(`Refund ${money("5.00")}`);
-    expect(host.querySelector("[data-keep-as-tip]")).toBeNull();
+    expect(host.querySelector("[data-keep-as-tip]")?.textContent?.trim()).toBe("Keep €5.00 as tip");
   });
 
   it("offers both choices for a mixed bill", () => {

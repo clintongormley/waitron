@@ -1892,7 +1892,7 @@ traballando como de costume.
 
 En **Todas as zonas**, escolle un mostrador polo nome en **Mostradores**. Tamén podes gardalo
 como a zona que **Ábrese primeiro**. En **Listos para entregar**, toca **Entregado** cando o
-cliente recolla un pedido pagado. Se a conta segue aberta e o cliente pagou, por exemplo,
+cliente recolla un pedido pagado. Se o cliente pagou, por exemplo,
 5,00 € de máis, escolle **Devolve 5,00 €** ou **Deixa 5,00 € de propina**.
 Para cobrar e entregar un pedido nun só paso, toca **Cobra**
 e cobra o importe enteiro. Toca un pedido en **En preparación** para ver todos os pratos e as

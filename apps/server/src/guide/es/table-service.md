@@ -1271,8 +1271,7 @@ sin pagar.** encima del pie. **Cobrar esta cuenta** pone en pantalla
 una cuenta sin pagar para que la cobres. **Imprimir la cuenta**, cuando aparece, pone esa cuenta
 en pantalla y la imprime, o muestra los platos aún sin servir.
 
-Si una cuenta abierta se ha pagado de más, elige **Devolver** o **Dejar de propina** en **Cerrar mesa**.
-Si la cuenta ya está cerrada y lo pagado de más se puede devolver, elige **Devolver**.
+Si has cobrado de más, elige **Devolver** o **Dejar de propina** en **Cerrar mesa**.
 Al dejar de propina todo lo pagado de más, quedan registrados tu nombre y la hora.
 Cuando hayas resuelto todas las cuentas, elige **Cerrar mesa** de nuevo.
 
@@ -1836,7 +1835,7 @@ la mesa, sigues trabajando como siempre.
 Elige el mostrador por su nombre en **Mostradores**, en **Todas las zonas**. También puedes guardar un
 mostrador como la zona que **Abre primero**. En **Listos para entregar**, toca **Entregado** cuando
 el cliente recoja un pedido pagado.
-Si la cuenta sigue abierta y el cliente ha pagado de más, elige **Devolver** o **Dejar de propina** para la diferencia.
+Si el cliente ha pagado de más, elige **Devolver** o **Dejar de propina** para la diferencia.
 Para cobrar y entregar un pedido en un solo paso, toca
 **Cobrar** y cobra el importe total. Abre un pedido desde **En preparación** para ver todos sus
 platos, consultar las acciones disponibles o cobrarlo antes de que esté listo.

@@ -64,13 +64,12 @@ export class TillScreenBodies {
             close();
             this.options.refundCounter(excess);
           },
-          keep:
-            balance.status !== "settled" && this.options.bill.permissions.includes("payment.take")
-              ? () => {
-                  close();
-                  void this.options.keepCounter({ overpaid: excess });
-                }
-              : undefined,
+          keep: this.options.bill.permissions.includes("payment.take")
+            ? () => {
+                close();
+                void this.options.keepCounter({ overpaid: excess });
+              }
+            : undefined,
         },
       ],
     });

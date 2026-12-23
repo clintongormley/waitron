@@ -1272,8 +1272,7 @@ compte d’esta taula per pagar.** damunt del peu. **Cobra** posa en pantalla un
 perquè en pugues cobrar el pagament. **Imprimix el compte**, quan apareix, posa eixe compte en
 pantalla i l’imprimix, o mostra els plats que encara no s’han servit.
 
-Si has cobrat de més en un compte obert, tria **Retorna** o **Conserva com a propina** a **Tanca la taula**.
-Si el compte ja està tancat i l’excés es pot retornar, tria **Retorna**.
+Si has cobrat de més, tria **Retorna** o **Conserva com a propina** a **Tanca la taula**.
 Quan conserves tot el que has cobrat de més com a propina, es registren el teu nom i l’hora.
 Quan cada compte estiga resolt, torna a triar **Tanca la taula**.
 
@@ -1868,7 +1867,7 @@ treballant com sempre.
 Tria un taulell pel nom en el selector de zones de **Taules**. També pots guardar un taulell com la
 zona que **S’obri primer**. En **A punt per lliurar**, toca **Lliurada** quan un client recull una
 comanda cobrada.
-Si el compte continua obert i el client ha pagat de més, tria **Retorna** o **Conserva com a propina** per a la diferència.
+Si el client ha pagat de més, tria **Retorna** o **Conserva com a propina** per a la diferència.
 Per a cobrar i lliurar una comanda pendent de cobrar en un sol pas, toca **Cobra** i
 cobra l’import complet. Toca una comanda en **En preparació** per a vore la llista completa de plats i
 les accions disponibles, o per a cobrar-la abans.
