@@ -121,7 +121,10 @@ describe.each(["light", "dark"] as const)("till-shell a11y (%s theme)", (theme) 
     await expectNoA11yViolations(host);
     await openTillMore(el, "you");
     await page.getByRole("button", { name: new RegExp(`^${t("shell.language")}`) }).click();
-    await expect.element(page.getByRole("radiogroup", { name: t("shell.language") })).toBeVisible();
+    await page
+      .getByRole("button", { name: new RegExp(`^${t("shell.language")} `), expanded: false })
+      .click();
+    await expect.element(page.getByRole("menuitemradio").first()).toBeVisible();
     await expectNoA11yViolations(host);
   });
 

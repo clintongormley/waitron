@@ -270,7 +270,10 @@ it("picking a theme in the person's menu with an unsent order open asks nothing 
   await openTillMore(shell, "you");
   await page.getByRole("button", { name: new RegExp(`^${t("shell.language")}`) }).click();
   const otherLanguage = currentLocale() === "es-ES" ? "English" : "Spanish";
-  await page.getByRole("radio", { name: otherLanguage, exact: true }).click();
+  await page
+    .getByRole("button", { name: new RegExp(`^${t("shell.language")} `), expanded: false })
+    .click();
+  await page.getByRole("menuitemradio", { name: otherLanguage, exact: true }).click();
   await expect.poll(() => question.open).toBe(true);
   expect(counter.store.lines.map((line) => line.product.id)).toEqual(["cafe"]);
   expect(staged).toBe("Typed");

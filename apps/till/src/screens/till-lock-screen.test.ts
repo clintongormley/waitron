@@ -961,8 +961,8 @@ describe("till-lock-screen", () => {
     const tillLanguage = vi.fn();
     el.addEventListener("wt-locale-selected", tillLanguage);
     await page.getByRole("button", { name: /^Language/ }).click();
-    await page.getByRole("button", { name: "English", exact: true }).click();
-    await page.getByText("Spanish").click();
+    await page.getByRole("button", { name: "Language English", exact: true }).click();
+    await page.getByRole("menuitemradio", { name: "Spanish", exact: true }).click();
     await expect.element(page.getByRole("button", { name: "Cambiar PIN" })).toBeVisible();
     expect(requests).toContainEqual(["/api/session/locale", { locale: "es-ES" }]);
     expect(tillLanguage).not.toHaveBeenCalled();

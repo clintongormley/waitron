@@ -4070,9 +4070,12 @@ it("keeps More reachable below the scrolling counter and Language in You", async
     );
     await openMore(el, "you");
     await page.getByRole("button", { name: new RegExp(`^${t("shell.language")}`) }).click();
-    const language = page.getByRole("radiogroup", { name: t("shell.language") });
-    await expect.element(language).toBeVisible();
-    await vi.waitFor(() => expect(language.getByRole("radio").elements()).toHaveLength(2));
+    await page
+      .getByRole("button", { name: new RegExp(`^${t("shell.language")} `), expanded: false })
+      .click();
+    const language = page.getByRole("menuitemradio");
+    await expect.element(language.first()).toBeVisible();
+    await vi.waitFor(() => expect(language.elements()).toHaveLength(2));
   } finally {
     await page.viewport(width, height);
   }

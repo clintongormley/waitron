@@ -4223,7 +4223,10 @@ describe("till-app fits the page it is given", () => {
     expectChooserOnPage(more.shadowRoot!.querySelector("button")!.getBoundingClientRect(), pageBox);
     await openTillMore(shell(el)!, "you");
     await page.getByRole("button", { name: new RegExp(`^${t("shell.language")}`) }).click();
-    const chooser = page.getByRole("radiogroup", { name: t("shell.language"), exact: true });
+    const chooser = page.getByRole("button", {
+      name: new RegExp(`^${t("shell.language")} `),
+      expanded: false,
+    });
     await expect.element(chooser).toBeVisible();
     expect(el.getBoundingClientRect().bottom).toBe(pageBottom);
     expect(shell(el)!.getBoundingClientRect().bottom).toBe(pageBottom);

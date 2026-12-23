@@ -3105,7 +3105,13 @@ describe("till-app", () => {
       await openMore(el, "you");
       await page.getByRole("button", { name: /^Idioma/ }).click();
       await expect
-        .element(page.getByRole("button", { name: spanishLocaleLabel, exact: true }))
+        .element(
+          page.getByRole("button", {
+            name: `${t("shell.language")} ${spanishLocaleLabel}`,
+            exact: true,
+            expanded: false,
+          }),
+        )
         .toBeVisible();
     });
 
@@ -3117,10 +3123,22 @@ describe("till-app", () => {
       await openCounterFloor(el);
       await openMore(el, "you");
       await page.getByRole("button", { name: /^Idioma/ }).click();
-      await page.getByRole("button", { name: spanishLocaleLabel, exact: true }).click();
+      await page
+        .getByRole("button", {
+          name: `${t("shell.language")} ${spanishLocaleLabel}`,
+          exact: true,
+          expanded: false,
+        })
+        .click();
       const english = page.getByRole("menuitemradio", { name: /English/ });
       await expect.element(english).toBeVisible();
-      const trigger = page.getByRole("button", { name: spanishLocaleLabel, exact: true }).element();
+      const trigger = page
+        .getByRole("button", {
+          name: `${t("shell.language")} ${spanishLocaleLabel}`,
+          exact: true,
+          expanded: true,
+        })
+        .element();
       const popup = english
         .element()
         .closest("wt-row-actions")!
