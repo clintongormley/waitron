@@ -19,17 +19,20 @@ No fiscal writes or changes, repricing, refund or delivery changes, till work, p
 
 ## Test first
 
-- [ ] In `restated-invoice.test.ts` add “Reprint keeps the advance outside Discount”. Reuse `advanceBills`, `settledBillSteps` and `reopenInPlace`. Pay €20 ahead and the rest in cash, reopen, take €9 off a dish, refund €5 cash then €4 from the advance. **After both refunds**, use `readTicket` and `printed(ticket, true)` on the original sale (`restId`) and its bill correction (`correctivesAgainst`). Check −€20 (€18.18 base + €1.82 VAT) then −€16 (€14.54 + €1.46), with the same advance number and date.
-- [ ] On €25 keep the +€20 reversal and −€16 deduction on the −€5 correction. On €35 expect one −€16 advance, only €9 off the dish and €10 total, also through `readReceiptEmailDocument`. Run `pnpm --filter @waitron/server exec vitest run src/restated-invoice.test.ts`. Check whether the €35 case fails because the €16 appears as a reduction and the summary says the advance was removed.
-- [ ] In `restated-invoice.ts` count replacement deductions separately from added dishes and reductions. Keep whole reversal checks, including later reversals of replacements. In `restated-receipt-lines.ts` reuse `linesOf(version)` and match the filed deduction by line ID and order. Omit reversed rows. In `invoice-typing.ts` omit the optional removal explanation when the same correction replaces that advance.
-- [ ] Rerun with `src/restated-advance-invoice.test.ts` alongside. Check both suites pass, including complete removal and invalid reversals.
+Owner, 17 Dec 09:45, “Advance first (Recommended)” (desk/done/20261216-1855-f-advance-order.md). Claude reviewed the plan on 23 Dec. #6828 covers payment history, which stays unchanged.
+
+- [ ] Use `reopened-bill-money.test.ts` instead of the parent’s `restated-invoice.test.ts` for its advance venue and refund helpers. Pay €20 ahead and the rest in cash, reopen, cancel Soup bowl (€9), refund €5 cash then €4 from the advance. After both refunds, check the original and correction with `readTicket` and the existing print formatter. Match advance number and date. The original shows −€20 (€18.18 base + €1.82 VAT). No Discount.
+- [ ] On €25 check both +€20 (€18.18 + €1.82) and −€16 (€14.54 + €1.46) on the −€5 correction. If the reversal shows the €16 split, use the reversed line’s original sale for its cutoff in `receipt-adjustments.ts`.
+- [ ] On €35 check the €10 restatement shows one −€16 deduction, no removal explanation, no €25 reduction and no Discount. Run `pnpm --filter @waitron/server exec vitest run src/reopened-bill-money.test.ts --maxWorkers=2` before any fix. Change only what fails.
+- [ ] If the replacement appears as goodwill, count it in `restated-invoice.ts` among rows, deductions and remaining total, including later reversals. In `restated-receipt-lines.ts` keep it out of added dishes and match by filed line ID from `linesOf(version)` after dishes. Suppress the removal explanation in `backsOutIn` only for a replaced advance. Rerun, then run `restated-advance-invoice.test.ts` and `restated-invoice.test.ts` separately with the same limit.
 
 Land-check:
-product: 65-115
-tests: 55-95
+product: 0-115
+tests: 45-95
 files:
+- apps/server/src/receipt-adjustments.ts
 - apps/server/src/restated-invoice.ts
 - apps/server/src/restated-receipt-lines.ts
 - packages/orders-sales/src/invoice-typing.ts
-- apps/server/src/restated-invoice.test.ts
+- apps/server/src/reopened-bill-money.test.ts
 - docs/superpowers/plans/2026-12-23-f-advance-reprint.md
