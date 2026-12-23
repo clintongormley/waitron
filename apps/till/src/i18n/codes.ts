@@ -2119,7 +2119,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Non se pode rexistrar: a hora do servidor é incorrecta.",
   },
   "clock.unconfirmed": {
-    "eu-ES": "Ezin da erregistratu, Waitron zerbitzaria bere ordua baieztatu zain dagoelako.",
+    "eu-ES": "Ezin da erregistratu, Waitron zerbitzaria bere ordua baieztatzeko zain dagoelako.",
     en: "Can't be recorded: the box is waiting for its time to be confirmed.",
     es: "No se puede registrar: el servidor espera a que se confirme su hora.",
     "ca-ES": "No s’ha pogut registrar perquè el servidor espera que se’n confirmi l’hora.",
@@ -2157,7 +2157,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   },
   "handover.stepping_down": {
     "eu-ES":
-      "Waitron zerbitzari honek ekintza baztertu du, lokala beste zerbitzari bati eskualdatzen ari zaiolako edo dagoeneko eskualdatu diolako. Salmenta-puntuko terminala zerbitzari nagusira konektatuko da hark salmentak onartzen dituenean.",
+      "Waitron zerbitzari honek ekintza baztertu du, lokala beste Waitron zerbitzari bati eskualdatzen ari zaiolako edo dagoeneko eskualdatu diolako. Salmenta-puntuko terminala Waitron zerbitzari nagusira konektatuko da hark salmentak onartzen dituenean.",
     en: "This box is handing over or has handed over the venue, so it refused this action. The till follows the main box once that box is taking sales.",
     es: "Este servidor está traspasando el local o ya lo ha traspasado, así que ha rechazado esta acción. La caja seguirá al servidor principal cuando ese servidor acepte ventas.",
     "ca-ES":

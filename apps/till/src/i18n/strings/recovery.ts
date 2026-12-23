@@ -493,7 +493,7 @@ export const basqueRecovery = {
   "server.try_again": "Saiatu berriro",
   "server.switch_to_spare": "Aldatu ordezko Waitron zerbitzarira",
   "server.main_still_answering":
-    "Waitron zerbitzari nagusiak oraindik erantzuten duenez, salmenta-puntuko terminala ezin da ordezko zerbitzarira aldatu.",
+    "Waitron zerbitzari nagusiak oraindik erantzuten duenez, salmenta-puntuko terminala ezin da ordezko Waitron zerbitzarira aldatu.",
   "cloud_emergency.start": "Abiarazi lokala hodeian",
   "cloud_emergency.main_answering": "Waitron zerbitzari nagusiak berriro erantzuten du.",
   "cloud_emergency.master_key": "Uneko gako nagusiaren kopia bat beharko duzu.",
@@ -510,7 +510,7 @@ export const basqueRecovery = {
     "Ezin da salmentarik erregistratu, Waitron zerbitzariaren ordua okerra baita",
   "staff_notice.storage.space_low": "Leku gutxi geratzen da Waitron zerbitzarian",
   "staff_notice.card.not_charged":
-    "Ez da {amount} kobratu txartelean. Oraindik {difference} falta da ordaintzeko.",
+    "Ez da {amount} kobratu txartelean. Oraindik {difference} falta dira ordaintzeko.",
   "staff_notice.card.overpaid": "Behar baino {difference} gehiago ordaindu da.",
   "staff_notice.clock.check_time": "Waitron zerbitzariaren ordua egiaztatu behar da",
   "staff_notice.clock.device_wrong": "Gailu honen ordua okerra da",
@@ -528,7 +528,7 @@ export const basqueRecovery = {
   "staff_notice.printer.ticket_failed": "«{printer}» inprimagailuak ezin izan du tiketa inprimatu",
   "staff_notice.since": "{time} orduaz geroztik",
   "staff_notice.unknown": "Waitron zerbitzariak arreta behar du",
-  "staff_notice.tell_manager": "Jakinarazi arduradunari",
+  "staff_notice.tell_manager": "Abisatu arduradun bati",
   "staff_notice.check_fiscal_filing": "Baliteke erregistro batzuk berrikusteko atxikita egotea",
   "staff_notice.check_time": "Egiaztatu ordua",
   "staff_notice.retried": "Automatikoki saiatzen da berriro",

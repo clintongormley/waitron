@@ -14,7 +14,7 @@ their full text.
   [C125 spec](../superpowers/specs/2026-11-30-c125-regional-languages.md) has the receipt wording
   sources and the remaining work for setup, dashboard and till.
 
-- **Basque staff screens (A2236).** Preview sign-in, Tables, shared dates, numbers, loading messages and till recovery locally. Check the names for the till and card reader and the manager instructions with a Basque reader. A guest requesting Basque sees the venue’s menu language when supported, otherwise English, including the allergy warning. Check the allergy and diet names with a Basque reader and finish the [remaining screen families](../superpowers/plans/2026-12-23-d-a2236-basque-screens.md) before offering Basque to staff.
+- **Basque staff screens (A2236).** Preview sign-in, Tables, shared dates, numbers, loading messages and till recovery locally. Ask a Basque reader to check the till and card terminal (datafonoa), the manager instructions and whether “fakturen zenbaketa berria” conveys new invoice numbering in the clock notice. A guest requesting Basque sees the venue’s menu language when supported, otherwise English, including the allergy warning. Check the allergy and diet names with a Basque reader and finish the [remaining screen families](../superpowers/plans/2026-12-23-d-a2236-basque-screens.md) before offering Basque to staff.
 
 - **Printer checks before release (A2243).** In Catalan, Valencian and Galician, compare the
   printed ruler and QR questions with the Dashboard. Check that the drawer close and category

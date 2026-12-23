@@ -50,7 +50,8 @@ export const offlineBasque: OfflineWords = {
   "offline.network": "Gailu hau lokaleko sarearen bidez konektatzen da Waitron zerbitzarira.",
   "offline.already_connected":
     "Gailu hau dagoeneko sarera konektatuta badago, baliteke Waitron zerbitzaria itzalita egotea edo haren ziurtagiria berriro instalatu behar izatea.",
-  "offline.opens_itself": "Waitron automatikoki irekiko da zerbitzariak erantzuten duenean.",
+  "offline.opens_itself":
+    "Waitron zerbitzariak erantzuten duenean, Waitron automatikoki irekiko da.",
   "trust.open_setup": "Erakutsi nola",
 };
 
