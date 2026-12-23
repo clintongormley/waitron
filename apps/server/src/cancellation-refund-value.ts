@@ -87,8 +87,11 @@ export interface ShareHolder extends PaidDish {
 const NO_HOLDERS: { free: ShareHolder[]; paid: PaidDish[] } = { free: [], paid: [] };
 
 /** A dish line charged €0 whose menu price is above €0: given free. */
-export const isFree = (line: Stored) =>
+export const isFree = (line: Pick<Stored, "parentLineId" | "lineTotal" | "listUnitPriceGross">) =>
   line.parentLineId === null && line.lineTotal === 0 && (line.listUnitPriceGross ?? 0) > 0;
+export function automaticFree(line: Parameters<typeof isFree>[0] & Pick<Stored, "setMenuRole">) {
+  return line.setMenuRole === null && isFree(line);
+}
 
 /**
  * A settled bill's free items holding a share of what its sale filed (plan 2026-11-19 §4.3.1), each

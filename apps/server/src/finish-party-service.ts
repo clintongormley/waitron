@@ -30,7 +30,7 @@ import { enqueueServiceCancellation, serviceCancellationFamilies } from "./line-
 import {
   freeItemRefusal,
   freeItemsLeft,
-  isFree,
+  automaticFree,
   lastPaidDishes,
   readShareHolders,
 } from "./cancellation-refund-value.js";
@@ -137,10 +137,6 @@ export async function finishPartyService(
     run,
     cfg.madeHereSink,
   );
-}
-
-export function automaticFree(line: typeof workingOrderLines.$inferSelect) {
-  return line.setMenuRole === null && isFree(line);
 }
 
 async function finish(
