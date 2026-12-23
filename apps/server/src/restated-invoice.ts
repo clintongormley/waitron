@@ -43,8 +43,21 @@ export interface RestatedInvoice {
   backedOut: string[];
   /** Each version prints its advances after the dishes, including reversals. */
   deductionIds: Map<string, string[]>;
+  /** The versions counted, newest first. */
+  versions: string[];
+  /** Of `rows`, those the corrected bill still charges above 0.00, no advance among them. */
+  charged: StoredLine[];
+  /** In cents, what each advance the corrected bill still takes off comes to, below zero. */
+  advances: RateMoney[];
   total: Decimal;
   vatBreakdown: VatBreakdownLine[];
+}
+
+/** An amount at one rate, in basis points and cents. */
+export interface RateMoney {
+  rate: number;
+  gross: number;
+  base: number;
 }
 
 type PrintedVersion = Pick<
@@ -252,6 +265,8 @@ export async function readRestatedInvoice(
 
   let remaining = 0;
   const backedOut: string[] = [];
+  const charged: StoredLine[] = [];
+  const advances: RateMoney[] = [];
   const rows = lines.map((line) => {
     const gross = decimalToCents(grossOf.get(line.id)!);
     const reversals = reversed.get(line.id);
@@ -275,6 +290,9 @@ export async function readRestatedInvoice(
     const discount = clamp(sold, Math.max(gross - share, 0));
     const setMenuPartTaken = clamp(part, share);
     remaining += gross - discount - setMenuPartTaken;
+    if (line.advanceRole === "deduction")
+      advances.push({ rate: line.vatRate, gross, base: line.lineTotal });
+    else if (gross - discount - setMenuPartTaken > 0) charged.push(line);
     return {
       line,
       discount: centsToDecimal(discount),
@@ -282,12 +300,13 @@ export async function readRestatedInvoice(
       baseTaken: centsToDecimal(base),
     };
   });
-  for (const { row, charged, gross, base } of added.values()) {
-    if (charged !== 0 && gross === 0) continue;
+  for (const { row, charged: was, gross, base } of added.values()) {
+    if (was !== 0 && gross === 0) continue;
     remaining += gross;
+    if (gross > 0) charged.push(row);
     rows.push({
       line: row,
-      discount: centsToDecimal(charged - gross),
+      discount: centsToDecimal(was - gross),
       setMenuPartTaken: ZERO,
       baseTaken: centsToDecimal(row.lineTotal - base),
     });
@@ -310,6 +329,9 @@ export async function readRestatedInvoice(
     reductions,
     backedOut,
     deductionIds,
+    versions: [...versions.keys()],
+    charged,
+    advances,
     total: centsToDecimal(sale.restatedTotal),
     vatBreakdown: sale.restatedVatBreakdown.map((group) => ({
       rate: decimal(group.rate),

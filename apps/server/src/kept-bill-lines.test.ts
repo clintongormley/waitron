@@ -1,8 +1,9 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { billReopenings, sales, taxpayer, type Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { addDecimal, decimal, subtractDecimal } from "@waitron/shared";
 import { productKey } from "./added-rows.js";
 import type { KeptBillLines } from "./kept-bill-lines.js";
 import {
@@ -12,11 +13,12 @@ import {
   type CorrectedBillVenue,
   type OrderedDish,
 } from "./testing/corrected-bills.js";
-import { specLineId } from "./testing/set-menu-spec-fixture.js";
+import { paperOf } from "./testing/corrected-rows.js";
+import { compSpecLine, discountSpecLine, specLineId } from "./testing/set-menu-spec-fixture.js";
 import "./errors.js";
 
 const adjusted = vi.hoisted(() => ({
-  fault: null as ((tx: Transaction) => Promise<never>) | null,
+  fault: null as ((tx: Transaction) => Promise<KeptBillLines["receipt"]>) | null,
 }));
 vi.mock("./receipt-adjustments.js", async (original) => {
   const own = await original<typeof import("./receipt-adjustments.js")>();
@@ -48,9 +50,10 @@ beforeEach(() => {
 
 const one = (...names: string[]): OrderedDish[] => names.map((name) => ({ name, quantity: "1" }));
 
-/** A printed bill of one of each of `names`, and its receipt. */
-async function printed(names: string[]): Promise<Bill & { sale: string }> {
+/** A printed bill of one of each of `names`; its receipt, or its full invoice when `full`. */
+async function printed(names: string[], full?: "full"): Promise<Bill & { sale: string }> {
   const bill = await steps.bill(one(...names));
+  if (full !== undefined) await steps.chooseFullInvoice(bill);
   return { ...bill, sale: await steps.print(bill) };
 }
 
@@ -70,6 +73,41 @@ async function corrections(bill: Bill) {
     .where(eq(billReopenings.workingOrderId, bill.tabId))
     .orderBy(sql`${billReopenings}.rowid`);
   return rows.map((row) => ({ ...row, kept: row.kept as KeptBillLines | null }));
+}
+
+/** The corrections closing the bill's reopenings filed, in the order they were written. */
+async function correctionIds(bill: Bill): Promise<string[]> {
+  const rows = await corrected.venue.db
+    .select({ id: billReopenings.correctiveSaleId })
+    .from(billReopenings)
+    .where(
+      and(
+        eq(billReopenings.workingOrderId, bill.tabId),
+        isNotNull(billReopenings.correctiveSaleId),
+      ),
+    )
+    .orderBy(sql`rowid`);
+  return rows.map(({ id }) => id!);
+}
+
+const latest = async (bill: Bill) => (await correctionIds(bill)).at(-1)!;
+
+/** The document this box wrote last. */
+const newest = () =>
+  corrected.venue.db.all<{ id: string }>(sql`select id from sales order by rowid desc limit 1`)[0]!
+    .id;
+
+/** What `saleId` prints: each line's name, gross and what is beneath it, having checked that they
+ * add up. */
+async function paper(saleId: string) {
+  const ticket = await steps.ticketOf(saleId);
+  const { rows, drawn, against } = paperOf(ticket);
+  expect({ rows, drawn }).toEqual({ rows: ticket.total, drawn: against });
+  return ticket.lines.map((line) => [
+    line.advance === undefined ? Object.values(line.descriptions)[0] : "advance",
+    line.gross,
+    ...(line.adjustments ?? []).map(({ kind, amount }) => `${kind} ${amount}`),
+  ]);
 }
 
 describe("the lines a reopened bill keeps when it closes", () => {
@@ -110,7 +148,8 @@ describe("the lines a reopened bill keeps when it closes", () => {
     expect(corrected.logged).toEqual([]);
   });
 
-  it.each<[string, (tx: Transaction) => Promise<never>]>([
+  it.each<[string, NonNullable<typeof adjusted.fault>]>([
+    ["gives lines that do not add up", () => Promise.resolve({ lines: [] })],
     ["throws", () => Promise.reject(new Error("no lines"))],
     [
       "writes and is then refused by the database",
@@ -135,4 +174,247 @@ describe("the lines a reopened bill keeps when it closes", () => {
       ).toEqual([{ at: "Calle Fiscal 8, 28001 Madrid" }]);
     },
   );
+});
+
+describe("a corrected receipt prints the lines kept when the bill was closed", () => {
+  it("lists each dish still on the bill once, and none that left", async () => {
+    const bill = await printed(["Soup", "Sirloin", "Water"]);
+    await payFor(bill, "Sirloin");
+    const correction = await latest(bill);
+    const rows = [
+      ["Soup", "6.00"],
+      ["Agua mineral", "2.00"],
+    ];
+    expect(await paper(correction)).toEqual(rows);
+
+    const full = await steps.makeFullInvoice(bill.sale);
+    expect(await paper(full)).toEqual(rows);
+    expect(await paper(correction)).toEqual(rows);
+    expect(await paper(await steps.replace(full))).toEqual(rows);
+    expect(corrected.logged).toEqual([]);
+  });
+
+  it("carries the lines to the invoice a changed customer is given", async () => {
+    const bill = await printed(["Soup", "Sirloin", "Water"], "full");
+    await payFor(bill, "Sirloin");
+    expect(await paper(await steps.changeCustomer(bill.sale))).toEqual([
+      ["Soup", "6.00"],
+      ["Agua mineral", "2.00"],
+    ]);
+  });
+
+  it("carries the lines to the correction of the customer's name", async () => {
+    const bill = await printed(["Soup", "Sirloin", "Water"], "full");
+    await payFor(bill, "Sirloin");
+    expect(await paper(await steps.fixCustomer(bill.sale))).toEqual([
+      ["Soup", "6.00"],
+      ["Agua mineral", "2.00"],
+    ]);
+  });
+
+  it("prints a replacement of the invoice for its own amount from the filed rows", async () => {
+    const bill = await printed(["Cake", "Olives", "Coffee"], "full");
+    await payFor(bill, "Coffee");
+    expect(await paper(await steps.replace(bill.sale))).toEqual([
+      ["Cake", "4.95"],
+      ["Olives", "3.35"],
+      ["Coffee", "1.45"],
+    ]);
+  });
+
+  it("prints a replacement for the amount before a discount without the discount", async () => {
+    const bill = await printed(["Cake", "Olives"], "full");
+    await steps.reopen(bill);
+    await discountSpecLine(corrected.spec, bill.tabId, null, 1000);
+    await steps.payRest(bill);
+    expect(await paper(await latest(bill))).toEqual([
+      ["Cake", "4.45"],
+      ["Olives", "3.02"],
+    ]);
+    expect(await paper(await steps.replace(bill.sale))).toEqual([
+      ["Cake", "4.95"],
+      ["Olives", "3.35"],
+    ]);
+  });
+
+  it("prints a replacement with its own dish when another of the same price took its place", async () => {
+    const bill = await printed(["Cake", "Olives"], "full");
+    await steps.reopen(bill);
+    await steps.order(bill, one("Figs"));
+    await payFor(bill, "Olives");
+    expect(await paper(await latest(bill))).toEqual([
+      ["Cake", "4.95"],
+      ["Figs", "3.35"],
+    ]);
+    expect(await paper(await steps.replace(bill.sale))).toEqual([
+      ["Cake", "4.95"],
+      ["Olives", "3.35"],
+    ]);
+  });
+
+  it("prices a dish that joined a set menu at its supplement", async () => {
+    const bill = await printed(["Soup", "Hake", "Ham"]);
+    await payFor(bill, "Hake");
+    expect(await paper(await latest(bill))).toEqual([
+      ["Soup", "0.00"],
+      ["Ham", "3.00"],
+      ["Daily menu", "14.00"],
+    ]);
+  });
+
+  it("prints a free dish as sold on a takeaway at two rates", async () => {
+    const bill = await steps.bill(one("Soup", "Soup", "Lemonade", "Cake"), "takeaway");
+    await compSpecLine(
+      corrected.spec,
+      bill.tabId,
+      await specLineId(corrected.spec, bill.tabId, "Soup"),
+    );
+    await steps.print(bill);
+    await payFor(bill, "Cake");
+    expect(await paper(await latest(bill))).toEqual([
+      ["Soup", "0.00", "comp 6.00"],
+      ["Soup", "6.00"],
+      ["Lemonade", "3.50"],
+    ]);
+  });
+
+  it("follows the correction written last when the clock steps back between two", async () => {
+    const bill = await printed(["Cake", "Olives", "Coffee"]);
+    corrected.clock.ahead = 3_600_000;
+    await payFor(bill, "Coffee");
+    corrected.clock.ahead = 0;
+    await steps.reopen(bill);
+    // At the price of the Olives: only the dishes tell the two papers apart.
+    await steps.order(bill, one("Figs"));
+    await payFor(bill, "Olives");
+    const papers = [];
+    for (const id of await correctionIds(bill)) papers.push(await paper(id));
+    expect(papers).toEqual([
+      [
+        ["Cake", "4.95"],
+        ["Olives", "3.35"],
+      ],
+      [
+        ["Cake", "4.95"],
+        ["Figs", "3.35"],
+      ],
+    ]);
+  });
+
+  it("takes a payment on account off after the lines, on a receipt and on its full invoice", async () => {
+    const bill = await steps.bill(one("Cake", "Olives", "Coffee"), "takeaway");
+    await steps.payOnAccount(bill, "2.00");
+    const sale = await steps.print(bill);
+    await payFor(bill, "Coffee");
+    const rows = [
+      ["Cake", "4.95"],
+      ["Olives", "3.35"],
+      ["advance", "-2.00"],
+    ];
+    expect(await paper(await latest(bill))).toEqual(rows);
+    expect(await paper(await steps.makeFullInvoice(sale))).toEqual(rows);
+  });
+});
+
+describe("a paper that counts money given back", () => {
+  it.each(["receipt", "full"] as const)(
+    "prints from the filed rows, before and after a later correction, on a %s",
+    async (kind) => {
+      const bill = await printed(["Cake", "Olives", "Coffee"], kind === "full" ? kind : undefined);
+      await payFor(bill, "Coffee");
+      await steps.payRest(bill);
+      const olives = (await steps.dishesToGiveBack(bill.sale)).find(
+        ({ descriptions }) => Object.values(descriptions)[0] === "Olives",
+      )!;
+      await steps.giveBack(bill.sale, olives.left, olives.id);
+      const rows = [
+        ["Cake", "4.95"],
+        ["Olives", "0.00", "comp 3.35"],
+        ["Coffee", "0.00", "comp 1.45"],
+      ];
+      expect(await paper(newest())).toEqual(rows);
+
+      await steps.reopen(bill);
+      await steps.order(bill, one("Figs"));
+      await steps.payRest(bill);
+      expect(await paper(await latest(bill))).toEqual([...rows, ["Figs", "3.35"]]);
+      expect(corrected.logged).toEqual([]);
+    },
+  );
+});
+
+describe("lines that do not stand for the filed correction", () => {
+  /** The paper of a correction whose kept lines were changed, which its trigger refuses. */
+  async function paperWith(change: (kept: KeptBillLines) => unknown, full?: "full") {
+    const bill = await printed(["Cake", "Olives", "Coffee"], full);
+    await payFor(bill, "Coffee");
+    const id = await latest(bill);
+    expect(await paper(id)).toHaveLength(2);
+    const [filed] = await corrections(bill);
+    const { db } = corrected.venue;
+    const [guard] = db.all<{ sql: string }>(
+      sql`select sql from sqlite_master where name = 'bill_reopenings_guard_update'`,
+    );
+    db.run(sql`drop trigger bill_reopenings_guard_update`);
+    await db
+      .update(billReopenings)
+      .set({ printedLines: change(filed!.kept!) })
+      .where(eq(billReopenings.correctiveSaleId, id));
+    db.run(sql.raw(guard!.sql));
+    return paper(id);
+  }
+
+  /** `kept` with the first line of its full invoice a cent up before VAT. */
+  const baseUp = ({ invoice, ...kept }: KeptBillLines) => {
+    const [first, ...rest] = invoice.lines;
+    const base = addDecimal(decimal(first!.net!.base), decimal("0.01"));
+    return { ...kept, invoice: { lines: [{ ...first!, net: { ...first!.net!, base } }, ...rest] } };
+  };
+
+  it.each<[string, (kept: KeptBillLines) => unknown, "full"?]>([
+    ["a version it does not know", (kept) => ({ ...kept, version: 2 })],
+    [
+      "a price altered",
+      ({ receipt, ...kept }) => ({
+        ...kept,
+        receipt: { lines: receipt.lines.map((line) => ({ ...line, gross: "1.00" })) },
+      }),
+    ],
+    ["a full invoice's line altered before VAT", baseUp, "full"],
+    [
+      "a full invoice's line and split altered before VAT",
+      (kept) => ({
+        ...baseUp(kept),
+        vatBreakdown: kept.vatBreakdown.map(({ rate, base, tax }) => ({
+          rate,
+          base: addDecimal(decimal(base), decimal("0.01")),
+          tax: subtractDecimal(decimal(tax), decimal("0.01")),
+        })),
+      }),
+      "full",
+    ],
+  ])("are not printed: %s", async (_, change, full) => {
+    expect(await paperWith(change, full)).toEqual([
+      ["Cake", "4.95"],
+      ["Olives", "3.35"],
+      ["Coffee", "0.00", "comp 1.45"],
+    ]);
+  });
+
+  it("are not looked for behind the last correction, which kept none", async () => {
+    const bill = await printed(["Cake", "Olives", "Figs", "Coffee"]);
+    await payFor(bill, "Coffee");
+    await steps.reopen(bill);
+    // The Olives, at the price of the Figs, leave the lines kept before matching the filed rows.
+    await steps.order(bill, one("Olives"));
+    adjusted.fault = () => Promise.reject(new Error("no lines"));
+    await payFor(bill, "Figs");
+    expect(await paper(await latest(bill))).toEqual([
+      ["Cake", "4.95"],
+      ["Olives", "3.35"],
+      ["Figs", "0.00", "comp 3.35"],
+      ["Coffee", "0.00", "comp 1.45"],
+      ["Olives", "3.35"],
+    ]);
+  });
 });

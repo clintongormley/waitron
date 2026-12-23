@@ -70,6 +70,7 @@ import {
 import { recordReceiptUndelivered } from "./receipt-undelivered.js";
 import { hasInvoice } from "./sent-order-open.js";
 import { readReceiptCopies, receiptDocumentsOf } from "./receipt-version.js";
+import { correctionPrints } from "./restated-receipt-lines.js";
 import { filedOrCurrentOperationDescription } from "./sale-operation-description.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 import type { DeviceRequestConfig, SaleOriginConfig, TradingContext } from "./trading-context.js";
@@ -526,8 +527,9 @@ export async function ownSaleOf(tx: Transaction, billId: string): Promise<string
   return own!.id;
 }
 
-/** The lines of `change` to keep for the paper of its correction `saleId`; null and logged, its
- * writes undone, when building them fails: a card may already have been charged. */
+/** The lines of `change` to keep for the paper of its correction `saleId`; null and logged when that
+ * paper would not print them or when building or checking them fails, any writes of theirs undone: a
+ * card may already have been charged. */
 async function linesToKeep(
   tx: Transaction,
   deps: Pick<TillSaleDeps, "log">,
@@ -535,14 +537,21 @@ async function linesToKeep(
   change: ReopenedBillChange,
   saleId: SaleId,
 ): Promise<KeptBillLines | null> {
-  return withRecoverableWrite(
+  let failure: { error?: string } = {};
+  const kept = await withRecoverableWrite(
     tx,
-    () => billLinesToKeep(tx, change),
+    async () => {
+      const built = await billLinesToKeep(tx, change);
+      return (await correctionPrints(tx, saleId, built)) ? built : null;
+    },
     (error) => {
-      warnOfClose(deps, "bill.receipt_lines_not_kept", { billId, saleId, error: String(error) });
+      failure = { error: String(error) };
       return null;
     },
   );
+  if (kept === null)
+    warnOfClose(deps, "bill.receipt_lines_not_kept", { billId, saleId, ...failure });
+  return kept;
 }
 
 async function openReopeningOf(tx: Transaction, billId: string) {
