@@ -62,7 +62,14 @@ import {
   type ServedSetMenuOffer,
 } from "@waitron/shared";
 import { markNewestOnSale, serveSetMenuCopy, setMenuCopyKey } from "./set-menu-copies.js";
-import { placeOpenPeriod, resolveDepartmentService, servedDefault } from "./menu-timetable.js";
+import {
+  collectionPeriods,
+  departmentDay,
+  serviceRuns,
+  placeOpenPeriod,
+  resolveDepartmentService,
+  servedDefault,
+} from "./menu-timetable.js";
 import { readStarterStaffLanguage } from "./starter-language.js";
 import { profilesBlockedByZoneChange, readProfileZones } from "./profile-access.js";
 import "./errors.js";
@@ -933,6 +940,28 @@ export async function listZoneOffers(
       ? null
       : await zoneServiceState(tx, zoneId, context.departmentId, at);
   return publishedOffers(tx, published, state, membership, options.menuItemIds);
+}
+
+export async function collectionDay(tx: Transaction, zoneId: string, at: Date) {
+  const { departmentId } = await resolveZoneContext(tx, zoneId);
+  const prepared = await readServiceDayPlan(tx, at);
+  const { moment, clock, plan } = prepared;
+  const day = await departmentDay(tx, departmentId, moment ?? null, clock, plan);
+  const choices = new Map(collectionPeriods(day).map(({ id, menuId }) => [id, menuId]));
+  const runs = serviceRuns(day.ranges).flatMap(({ periodId, startsAt, endsAt }) => {
+    const menuId = choices.get(periodId);
+    return menuId === undefined ? [] : [{ periodId, startsAt, endsAt, menuId }];
+  });
+  const ids = [...new Set(runs.map((run) => run.menuId))];
+  const menus = await zoneLiveDocuments(tx, zoneId, [], ids);
+  const published = new Set(menus.map((menu) => menu.menuId));
+  const closures = await zoneClosureDays(tx, [zoneId], at, prepared);
+  return {
+    businessDay: moment?.businessDay ?? null,
+    periods: runs.filter((run) => published.has(run.menuId)),
+    menus,
+    closed: closures.zones.get(zoneId)?.ranges ?? [],
+  };
 }
 
 export async function collectionOffers(tx: Transaction, zoneId: string, at: Date) {

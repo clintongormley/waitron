@@ -256,6 +256,13 @@ function keepOpenSubject(
   };
 }
 
+export function collectionPeriods(day: Awaited<ReturnType<typeof departmentDay>>) {
+  return day.periods.flatMap((period) => {
+    const menuId = period.onlineMenu === null ? period.menuId : period.onlineMenu.menuId;
+    return menuId === null ? [] : [{ ...period, menuId }];
+  });
+}
+
 export async function resolveDepartmentService(
   tx: Transaction,
   departmentId: string,
@@ -266,12 +273,7 @@ export async function resolveDepartmentService(
   const clock = prepared?.clock ?? (await readVenueClock(tx));
   const moment = serviceMomentAt(at, clock);
   const day = await departmentDay(tx, departmentId, moment, clock, prepared?.plan);
-  const periods = prepared?.collection
-    ? day.periods.flatMap((period) => {
-        const menuId = period.onlineMenu === null ? period.menuId : period.onlineMenu.menuId;
-        return menuId === null ? [] : [{ ...period, menuId }];
-      })
-    : day.periods;
+  const periods = prepared?.collection ? collectionPeriods(day) : day.periods;
   const staff = prepared?.collection ? [] : day.staff;
   const menusOf = (periodId: string): string[] => {
     const period = periods.find((entry) => entry.id === periodId)!;

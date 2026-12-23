@@ -1,4 +1,6 @@
-import { newId, type Database } from "@waitron/db";
+import { refuseOverSimplifiedLimit } from "@waitron/core";
+import { groupCollectionPrices } from "./collection-grouping.js";
+import { newId, type Database, type Transaction } from "@waitron/db";
 import { readExtraSelections, readOptionSelections } from "@waitron/menu";
 import { takesExtras } from "@waitron/menu/src/unit-extras.js";
 import { AppError, centsToDecimal, fitSetMenus, setMenuOfferOf } from "@waitron/shared";
@@ -6,6 +8,7 @@ import { bodyId, invalid, nullOrUuid, object } from "./menu-request-fields.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { SET_MENU_DRAFT_LINE } from "./set-menu-bill.js";
 import type { TradingContext } from "./trading-context.js";
+import type { ParkOrderRequest } from "./working-order-open.js";
 import { routingOnce } from "./working-order-kitchen-fire.js";
 import { priceOrderLines } from "./working-order-pricing.js";
 
@@ -22,7 +25,7 @@ function pick(row: Record<string, unknown>) {
   };
 }
 
-function basket(value: unknown) {
+export function guestBasket(value: unknown) {
   const body = object(value, "basket");
   only(body, ["menuVersionId", "dishes", "expectedTotal"]);
   const menuVersionId = bodyId(body.menuVersionId, "menuVersionId");
@@ -68,7 +71,7 @@ function basket(value: unknown) {
   return { menuVersionId, expectedTotal, lines };
 }
 
-function refused(
+export function refused(
   what: "time_closed" | "not_on_menu" | "choice" | "sold_out",
   key: string | null = null,
 ) {
@@ -82,16 +85,37 @@ export async function checkGuestBasket(
   value: unknown,
   time?: Date,
 ) {
-  const { menuVersionId, expectedTotal, lines } = basket(value);
+  const input = guestBasket(value);
   return db.withReadTransaction(async (tx) => {
     const at = time ?? new Date();
     const menuId = await VENUE_SERVICE.resolveZoneMainMenu(tx, zoneId, at);
     if (menuId === null) return refused("time_closed");
     const offers = await VENUE_SERVICE.listZoneOffers(tx, zoneId, { at });
-    if (!offers.menus.some((m) => m.id === menuId && m.versionId === menuVersionId))
-      return refused("not_on_menu");
+    return (await quoteGuestBasket(tx, cfg, zoneId, input, menuId, offers, routingOnce(tx, at)))
+      .quote;
+  });
+}
 
-    const requested: Parameters<typeof priceOrderLines>[3] = [];
+export async function quoteGuestBasket(
+  tx: Transaction,
+  cfg: TradingContext,
+  zoneId: string,
+  input: ReturnType<typeof guestBasket>,
+  menuId: string,
+  offers: Awaited<ReturnType<typeof VENUE_SERVICE.listZoneOffers>>,
+  routing: ReturnType<typeof routingOnce>,
+  collection = false,
+) {
+  const { menuVersionId, expectedTotal, lines } = input;
+  const basketLines: ParkOrderRequest["lines"] = [];
+  if (!offers.menus.some((m) => m.id === menuId && m.versionId === menuVersionId))
+    return { quote: refused("not_on_menu"), requested: [] };
+
+  async function price(
+    lines: typeof input.lines,
+    requested: ParkOrderRequest["lines"] = [],
+    fullCollection = false,
+  ) {
     const amounts = lines.map(() => 0);
     const parents: number[] = [];
     for (const [i, { key, quantity, setMenuId, picks }] of lines.entries()) {
@@ -155,25 +179,27 @@ export async function checkGuestBasket(
       }
     }
     try {
-      const { lineRows } = await priceOrderLines(
+      const billId = newId();
+      const priced = await priceOrderLines(
         tx,
         cfg,
-        newId(),
+        billId,
         requested,
         zoneId,
         offers,
         "refuse",
         "added",
         undefined,
-        routingOnce(tx, at),
+        routing,
       );
       let parent = -1;
-      for (const row of lineRows) {
+      for (const row of priced.lineRows) {
         if (row.parentLineId === null) parent++;
         const i = parents[parent]!;
         if (row.parentLineId !== null || lines[i]!.setMenuId === null)
           amounts[i] = amounts[i]! + row.lineTotal;
       }
+      if (fullCollection) await groupCollectionPrices(tx, billId, priced, parents, amounts);
     } catch (error) {
       if (error instanceof AppError) {
         const { menuItemId, menuItemIds, productId, optionListId, extraListId } = error.params;
@@ -215,6 +241,7 @@ export async function checkGuestBasket(
       throw error;
     }
     const total = centsToDecimal(amounts.reduce((sum, n) => sum + n, 0));
+    if (fullCollection) refuseOverSimplifiedLimit(cfg.simplifiedInvoiceLimit, total);
     return {
       total,
       lines: lines.map(({ key }, i) => ({ key, price: centsToDecimal(amounts[i]!) })),
@@ -222,5 +249,33 @@ export async function checkGuestBasket(
         total === expectedTotal ? [] : [{ key: null, what: "price" as const, now: total }],
       warnings: [],
     };
-  });
+  }
+
+  const quote = await price(lines, basketLines, collection);
+  if (!collection || !quote.differences.some((d) => d.what !== "price"))
+    return { quote, requested: basketLines };
+
+  const differences: ReturnType<typeof refused>["differences"] = [];
+  let remaining = lines;
+  let result: Awaited<ReturnType<typeof price>> = quote;
+  while (remaining.length) {
+    const refusedLines: typeof differences = [];
+    for (const difference of result.differences)
+      if (difference.what !== "price") refusedLines.push(difference);
+    if (!refusedLines.length) break;
+    if (remaining.length > 1 && refusedLines.some((d) => d.key === null)) {
+      // A shared option or product can leave the refusal without a line key.
+      for (const line of remaining) {
+        for (const difference of (await price([line])).differences)
+          if (difference.what !== "price") differences.push(difference);
+      }
+      break;
+    }
+    differences.push(...refusedLines);
+    const keys = new Set(refusedLines.map((d) => d.key));
+    remaining = remaining.filter((line) => !keys.has(line.key));
+    if (remaining.length < 1 || refusedLines.some((d) => d.key === null)) break;
+    result = await price(remaining);
+  }
+  return { quote: differences.length ? { ...quote, differences } : quote, requested: [] };
 }

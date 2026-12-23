@@ -1,6 +1,7 @@
 import { applyCounterAllergyPatch } from "./party-allergy.js";
 import type { AllergyPatch, ClosedZoneConfirmation } from "@waitron/module";
 import "./errors.js";
+import { collectionRouting, type CollectionPricing } from "./collection-pricing.js";
 import { refuseOverSimplifiedLimit } from "@waitron/core";
 import {
   type Transaction,
@@ -128,6 +129,7 @@ export async function createOpenOrder(
   label: string | null,
   // `creditedTo` is the operator creating the order, whose sale its lines count as.
   placement: {
+    collection?: CollectionPricing;
     kitchenNote?: string | null;
     deliveryTableId?: string | null;
     zoneId?: string;
@@ -161,7 +163,9 @@ export async function createOpenOrder(
   identities: OrderLineIdentity[];
   lineRows: WorkingOrderLineInsert[];
 }> {
-  const routing = routingOnce(tx, new Date());
+  const routing = placement.collection
+    ? collectionRouting(tx, placement.collection)
+    : routingOnce(tx, new Date());
   const choice = placement.invoiceChoice;
   if (
     choice?.invoiceType !== undefined &&
@@ -235,7 +239,7 @@ export async function createOpenOrder(
     id,
     lines,
     effectiveZoneId,
-    undefined,
+    placement.collection?.offers,
     placement.invalidMakeAt ?? "refuse",
     "added",
     placement.lateSend,
