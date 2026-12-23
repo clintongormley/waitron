@@ -342,12 +342,14 @@ describe("what is back and what is left", () => {
   it("offers only the payments this device may give back to", async () => {
     const { el } = await mount(OPEN, fakeApi(), ["take-cash"]);
     expect(shown(el, "cash")).toBe(true);
+    expect.soft(text(root(el).querySelector("p[data-way=cash]"))).toBe("Cash");
     expect(shown(el, "card")).toBe(false);
 
     el.capabilities = ["integrated-card-payment"];
     await el.updateComplete;
     expect(shown(el, "cash")).toBe(false);
     expect(text(root(el).querySelector("[data-no-cash]"))).toBe(t("give_back.uw_no_cash"));
+    expect(text(root(el).querySelector("p[data-way=card-1]"))).toBe("Card ending 0042");
     expect(shown(el, "card")).toBe(true);
   });
 });
@@ -3511,8 +3513,9 @@ describe("a deposit's card the ticket took off", () => {
     expect(api.getRefundableTenders).toHaveBeenCalledWith("sale-1", {
       invoiceCorrectionId: "correction-1",
     });
-    expect(offered(el, "card")).toBe("Card ending 0077 up to €5.50");
-    press(el, "card");
+    expect(text(root(el).querySelector("p[data-way=deposit-card]"))).toBe("Card ending 0077");
+    expect(offered(el, "card")).toBe("Refund €5.50");
+    press(el, "refund");
     await vi.waitFor(() => expect(api.refundTransaction).toHaveBeenCalledOnce());
     expect(api.refundTransaction.mock.calls[0]).toEqual([
       "deposit-sale",

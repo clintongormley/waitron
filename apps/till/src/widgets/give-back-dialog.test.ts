@@ -1660,7 +1660,8 @@ describe("the extra paid on top", () => {
     await reason(el, "complaint");
     await openRefundMethod(el);
     expect(way(el, "cash")).toBeNull();
-    expect(wayText(el, "card-1")).toBe("Card ending 4242 · up to €3.00");
+    expect(text(way(el, "card-1"))).toBe("Card ending 4242");
+    expect(text(submit(el))).toBe("Refund €3.00");
     expect(root(el).querySelector("wt-switch[name=extra]")).toBeNull();
     await vi.waitFor(() =>
       expect(api.previewGiveBack).toHaveBeenLastCalledWith("sale-1", {
@@ -1696,6 +1697,7 @@ describe("the extra paid on top", () => {
 
   it("shows the amount alone on Refund for cash payments", async () => {
     const el = await extraWay([{ ...CASH, extraLeft: "9.50" }], "cash");
+    expect(text(root(el).querySelector("p[data-way=cash]"))).toBe("Cash");
     expect(text(submit(el))).toBe("Refund €9.50");
   });
 
@@ -2105,7 +2107,8 @@ describe("choosing and changing", () => {
     await reason(el, "complaint");
     await type(el, "5");
     await openRefundMethod(el);
-    expect(wayText(el, "card-1")).toBe("Card · up to €5.00");
+    expect(text(way(el, "card-1"))).toBe("Card");
+    expect(text(submit(el))).toBe("Refund €5.00");
   });
 
   it("keeps Refund ready when an older preview answers late", async () => {
@@ -4050,7 +4053,8 @@ describe("sending", () => {
     await reason(el, "complaint");
     await type(el, "5");
     await openRefundMethod(el);
-    expect(way(el, "cash")!.selected).toBe(true);
+    expect(text(way(el, "cash"))).toBe("Cash");
+    expect(text(submit(el))).toBe("Refund €5.00");
     await vi.waitFor(() =>
       expect(api.previewGiveBack.mock.lastCall?.[1]).toMatchObject({ cashInstead: true }),
     );

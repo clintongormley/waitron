@@ -694,9 +694,7 @@ export class TillGiveBackUnderWay extends LitElement {
       ${
         rows.length === 0
           ? nothing
-          : rows.length === 1 && selected?.id === "cash"
-            ? html`<p data-way="cash">${selected.name} · ${selected.detail}</p>`
-            : wayLines(rows, selected?.id ?? "", { busy: this.busy || barred })
+          : wayLines(rows, selected?.id ?? "", { busy: this.busy || barred })
       }
       ${rest && positive(rest) ? html`<p data-remainder>${t("give_back.uw_left").replace("{amount}", this.#money(rest))}</p>` : nothing}
       ${

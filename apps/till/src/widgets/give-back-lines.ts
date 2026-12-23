@@ -180,6 +180,8 @@ export function wayLines(
   chosen: string,
   { label = t("give_back.how"), busy = false }: { label?: string; busy?: boolean } = {},
 ) {
+  if (rows.length === 1 && !rows[0]!.reason)
+    return html`<p data-way=${rows[0]!.id}>${rows[0]!.name}</p>`;
   return html`<fieldset class="choice" data-how aria-label=${label}>
     ${rows.map(
       (row) =>
@@ -303,6 +305,5 @@ export function refundChoices(
       choose: () => choose(offer),
     };
   });
-  if (rows.length === 1 && !rows[0]!.reason) return html`<p>${rows[0]!.name}</p>`;
   return wayLines(rows, chosen, { busy });
 }
