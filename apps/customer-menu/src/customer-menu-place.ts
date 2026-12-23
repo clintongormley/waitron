@@ -1,3 +1,4 @@
+import { registerIcons } from "@waitron/ui/src/components/wt-icon.js";
 import { styleMap } from "lit/directives/style-map.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
 import "@waitron/ui/src/components/wt-step-sheet.js";
@@ -13,43 +14,58 @@ export type CollectionAvailability = {
   menus: { menuVersionId: string; names: Record<string, string> }[];
 };
 
+registerIcons({
+  bag: "M5 4a3 3 0 0 1 6 0h2.5l1 11h-13l1-11H5Zm1.5 0h3a1.5 1.5 0 0 0-3 0ZM5 5.5H3.9l-.7 8h9.6l-.7-8H11v2H9.5v-2h-3v2H5Z",
+});
+
+function menuName(page: CustomerMenuPage, names: Record<string, string>) {
+  return names[page.menu!.language] ?? names[page.defaultLanguage] ?? Object.values(names)[0];
+}
+
 export function orderPlace(page: CustomerMenuPage, words: ReturnType<typeof guestMenuWords>) {
   const closed = page.orderState === "closed";
   const collection = page.collection;
-  const ready = page.collectionAt === null ? collection?.now?.readyAt : page.collectionAt;
-  const timing = closed
-    ? collection?.ordering.opensAt &&
-      words.text.collectionOpens!.replace(
-        "{time}",
-        formatAbsoluteTime(collection.ordering.opensAt, words.language, {
-          timeZone: collection.timeZone,
-        }),
-      )
-    : collection && page.collectionAt === undefined
-      ? words.text.collectionTimeUnavailable
-      : collection &&
-        ready &&
-        (page.collectionAt === null ? words.text.collectNow! : words.text.collectAt!).replace(
-          "{time}",
-          formatClockTime(ready, collection.timeZone, words.language),
-        );
+  if (collection && !closed) {
+    const ready = page.collectionAt === null ? collection.now?.readyAt : page.collectionAt;
+    const names = collection.menus?.find(
+      (m) => m.menuVersionId === page.menu!.ordering?.edition,
+    )?.names;
+    const time = ready && formatClockTime(ready, collection.timeZone, words.language);
+    const label =
+      time && (page.collectionAt === null ? words.text.collectNow!.replace("{time}", time) : time);
+    return html`<button
+      type="button"
+      class="place"
+      aria-haspopup="dialog"
+      @click=${() => {
+        page.choosingTime = true;
+      }}
+    >
+      <wt-icon name="bag" size="lg" aria-hidden="true"></wt-icon>
+      <span
+        ><strong>${words.text.collect}</strong>
+        <span
+          >${label ? label + " · " + (names ? menuName(page, names) : page.menu!.name) : words.text.collectionTimeUnavailable}</span
+        ></span
+      >
+      <wt-icon name="chevron-right" size="lg" aria-hidden="true"></wt-icon>
+    </button>`;
+  }
+  const timing =
+    closed &&
+    collection?.ordering.opensAt &&
+    words.text.collectionOpens!.replace(
+      "{time}",
+      formatAbsoluteTime(collection.ordering.opensAt, words.language, {
+        timeZone: collection.timeZone,
+      }),
+    );
   return html`<div class="place" role="status" ?data-closed=${closed}>
     <wt-icon name="menu-map" size="lg" aria-hidden="true"></wt-icon>
     <div>
       <strong>${closed ? words.text.ordersClosed : page.place}</strong
       >${timing ? html`<div>${timing}</div>` : nothing}${!closed && page.area ? html`<div>${page.area}</div>` : nothing}
     </div>
-    ${
-      collection && !closed
-        ? html`<wt-button
-            variant="ghost"
-            @click=${() => {
-              page.choosingTime = true;
-            }}
-            >${words.text.chooseTime}</wt-button
-          >`
-        : nothing
-    }
   </div>`;
 }
 
@@ -70,8 +86,7 @@ export function collectionSheet(page: CustomerMenuPage, words: ReturnType<typeof
     open
     modal
     focus-sheet
-    .heading=${words.text.chooseTime}
-    .closeLabel=${words.text.closeFilters}
+    .heading=${words.text.whenCollect}
     @wt-step-sheet-dismiss=${() => {
       page.choosingTime = false;
     }}
@@ -80,9 +95,7 @@ export function collectionSheet(page: CustomerMenuPage, words: ReturnType<typeof
     ${collection.menus.map(({ menuVersionId, names }) => {
       const times = collection.times.filter((time) => time.menuVersionId === menuVersionId);
       return times.length
-        ? html`<h3>
-              ${names[page.menu!.language] ?? names[page.defaultLanguage] ?? Object.values(names)[0]}
-            </h3>
+        ? html`<h3>${menuName(page, names)}</h3>
             <div class="collection-times">
               ${times.map(({ at }) => tile(at, formatClockTime(at, collection.timeZone, words.language)))}
             </div>`

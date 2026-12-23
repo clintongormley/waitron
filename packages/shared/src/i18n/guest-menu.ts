@@ -32,7 +32,8 @@ paidTotal|{price} paid|{price} pagados|{price} pagats|{price} pagados
 payTotal|Pay {price}|Pagar {price}|Paga {price}|Pagar {price}
 chooseTime|Choose a time|Elige una hora|Tria una hora|Escolle unha hora
 collectNow|Now · ready about {time}|Ahora · listo sobre las {time}|Ara · a punt cap a les {time}|Agora · listo sobre as {time}
-collectAt|Collect at {time}|Recogida a las {time}|Recollida a les {time}|Recollida ás {time}
+collect|Collect|Recoger|Recollir|Recoller
+whenCollect|When will you collect?|¿Cuándo lo recoges?|Quan ho recolliràs?|Cando o recolles?
 collectionOpens|Opens {time}|Abre el {time}|Obre el {time}|Abre o {time}
 collectionTimeUnavailable|That collection time is no longer available.|Esa hora de recogida ya no está disponible.|Aquesta hora de recollida ja no està disponible.|Esa hora de recollida xa non está dispoñible.
 ordersClosed|Online orders are closed|Los pedidos en línea están cerrados|Les comandes en línia estan tancades|Os pedidos en liña están pechados

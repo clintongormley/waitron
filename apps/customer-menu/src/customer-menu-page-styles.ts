@@ -199,7 +199,17 @@ export const customerMenuPageStyles = [
       grid-template-columns: repeat(auto-fit, minmax(5rem, 1fr));
       gap: var(--wt-space-2);
     }
-    .place wt-button {
+    button.place {
+      width: 100%;
+      background: transparent;
+      text-align: start;
+      font: inherit;
+      cursor: pointer;
+    }
+    button.place strong {
+      display: block;
+    }
+    button.place wt-icon:last-child {
       margin-inline-start: auto;
     }
     .place {

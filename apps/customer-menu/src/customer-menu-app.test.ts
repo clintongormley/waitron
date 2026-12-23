@@ -936,7 +936,7 @@ async function collectionBasket(at: string | null) {
   );
   const card = () =>
     main.querySelector("customer-menu-page")!.shadowRoot!.querySelector(".place")?.textContent;
-  await expect.poll(card).toContain(at ? "Collect at 21:00" : "Now · ready about 20:45");
+  await expect.poll(card).toContain(at ? "21:00 · Lunch for guests" : "Now · ready about 20:45");
   await page.getByRole("button", { name: "Add Roast pepper" }).click();
   await page.getByRole("button", { name: /View order/ }).click();
   expect(page.getByRole("button", { name: "Check order" }).query()).toBeNull();
@@ -1187,13 +1187,20 @@ it("switches the basket to the menu for the chosen collection time", async () =>
   const initial = data.textContent;
   let root = main.querySelector("customer-menu-page")!.shadowRoot!;
   await page.getByRole("button", { name: "Add Roast pepper" }).click();
-  const choose = page.getByRole("button", { name: "Choose a time" });
-  expect(choose.query()).toBeTruthy();
+  const choose = page.getByRole("button", { name: /^Collect / });
+  await expect.element(choose).toHaveAccessibleName(/Collect Now · ready about 20:45 · Lunch menu/);
+  expect(
+    root.querySelector('.place wt-icon[name="bag"]')?.shadowRoot?.querySelector("svg path"),
+  ).toBeTruthy();
+  expect(root.querySelector('.place wt-icon[name="chevron-right"]')).toBeTruthy();
   await choose.click();
+  await expect.element(page.getByText("When will you collect?")).toBeVisible();
   await expect.element(page.getByText("Lunch menu", { exact: true })).toBeVisible();
   await expect.element(page.getByText("Evening menu", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "21:00" }).click();
-  await expect.poll(() => root.querySelector(".place")?.textContent).toContain("Collect at 21:00");
+  await expect
+    .poll(() => root.querySelector(".place")?.textContent)
+    .toContain("21:00 · Evening menu");
   await page.getByRole("button", { name: /View order/ }).click();
   await expect.poll(() => root.querySelector(".order-summary")?.textContent).toContain("€8.00");
   await fillContact();
@@ -1202,7 +1209,7 @@ it("switches the basket to the menu for the chosen collection time", async () =>
   root = main.querySelector("customer-menu-page")!.shadowRoot!;
   await expect
     .poll(() => root.querySelector(".place")?.textContent, { timeout: 1500 })
-    .toContain("Collect at 21:00");
+    .toContain("21:00 · Evening menu");
   await page.getByRole("button", { name: /View order/ }).click();
   await expect.element(page.getByRole("textbox", { name: /^Name/ })).toHaveValue("Sam");
   await expect.element(page.getByRole("textbox", { name: /Email/ })).toHaveValue("sam@example.org");
