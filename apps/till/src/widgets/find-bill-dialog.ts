@@ -507,7 +507,6 @@ export class TillFindBillDialog extends LitElement {
                       check-position="none"
                       chevron
                       .label=${t("invoice.full_instead")}
-                      .hint=${t("full_invoice.make_hint")}
                       .disabled=${this.busy || this.unconfirmed || this.tenderUnanswered}
                       @click=${() => this.#back({ saleId })}
                       ><wt-icon slot="leading" name="page"></wt-icon

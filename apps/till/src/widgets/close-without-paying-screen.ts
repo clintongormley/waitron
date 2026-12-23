@@ -85,8 +85,7 @@ export class TillCloseWithoutPaying extends LitElement {
         padding-block: var(--wt-space-3) var(--wt-space-5);
       }
 
-      .status,
-      .group-note {
+      .status {
         margin: 0;
         padding-inline: var(--wt-space-4);
         font-size: var(--wt-font-size-sm);
@@ -129,10 +128,6 @@ export class TillCloseWithoutPaying extends LitElement {
       .coming-off .group-total {
         color: var(--wt-color-text-muted);
         font-weight: var(--wt-font-weight-medium);
-      }
-
-      .group-note {
-        padding-block-end: var(--wt-space-2);
       }
 
       ul {
@@ -300,7 +295,7 @@ export class TillCloseWithoutPaying extends LitElement {
     </li>`;
   }
 
-  #group(name: GroupName, group: CloseGroup, cancelSlip: boolean): TemplateResult | typeof nothing {
+  #group(name: GroupName, group: CloseGroup): TemplateResult | typeof nothing {
     if (group.dishes.length === 0) return nothing;
     const comingOff = name !== "served";
     const total = comingOff ? negateDecimal(decimal(group.total)) : group.total;
@@ -318,13 +313,6 @@ export class TillCloseWithoutPaying extends LitElement {
           ${t(comingOff ? "close_without_paying.comes_off" : "close_without_paying.served_stays")}</span
         ><span slot="end" class="group-total">${money(total)}</span></wt-course-heading
       >
-      ${
-        cancelSlip
-          ? html`<p class="group-note" data-cancel-slip>
-              ${t("close_without_paying.cancel_slip")}
-            </p>`
-          : nothing
-      }
       <ul>
         ${group.dishes.map((dish, index) => this.#dish(dish, comingOff, changed[index] === true))}
       </ul>
@@ -449,9 +437,8 @@ export class TillCloseWithoutPaying extends LitElement {
             ? nothing
             : html`<div class="body">
                 ${status === "" ? nothing : html`<p class="status" data-close-status>${status}</p>`}
-                ${this.#group("served", view.served, false)}
-                ${this.#group("sent", view.sent, view.sent.cancelSlip)}
-                ${this.#group("held", view.held, false)} ${this.#totals(view)}
+                ${this.#group("served", view.served)} ${this.#group("sent", view.sent)}
+                ${this.#group("held", view.held)} ${this.#totals(view)}
               </div>`
         }
         ${this.#foot(view)}

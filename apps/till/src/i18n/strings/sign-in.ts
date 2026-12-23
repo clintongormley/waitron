@@ -57,8 +57,6 @@ export const catalanSignInAndShell = {
     "Obre el tauler en un ordinador o un mòbil, ves a {devices} i prem {add}.",
   "device.join_dashboard_status": "Esperant el tauler…",
   "device.join_dashboard_title": "Ara obre el tauler",
-  "device.join_name_hint":
-    "Posa-li un nom que el personal reconegui i prem «Demana l’aparellament».",
   "device.join_name_label": "Nom",
   "device.join_name_title": "Configura aquest dispositiu",
   "device.join_number_label": "Número de verificació {number}",
@@ -77,9 +75,7 @@ export const catalanSignInAndShell = {
   "find_bill.open": "Cerca un compte o tiquet",
   "floor.all_zones": "Totes les zones",
   "floor.menu_device": "Aquest dispositiu",
-  "floor.menu_device_subtitle": "Tema, configuració, informa d’un problema",
   "floor.menu_you": "Tu",
-  "visit.kitchen": "Fitxar, les teves hores, PIN",
   "floor.zones": "Zones",
   "form.name_required": "Introdueix un nom.",
   "login.enter_pin": "Introdueix el teu PIN",
@@ -165,8 +161,6 @@ export const valencianSignInAndShell = {
   "device.join_dashboard_hint":
     "Obri el tauler en un ordinador o un mòbil, ves a {devices} i prem {add}.",
   "device.join_dashboard_title": "Ara obri el tauler",
-  "device.join_name_hint":
-    "Posa-li un nom que el personal reconega i prem «Demana l’aparellament».",
   "device.join_name_title": "Configura este dispositiu",
   "device.join_waiting_hint": "En el tauler, prem {pair} al costat de {name} i toca este número.",
   "find_bill.open": "Busca un compte o tiquet",
@@ -235,8 +229,6 @@ export const galicianSignInAndShell = {
     "Abre o panel nun ordenador ou nun móbil, vai a {devices} e preme {add}.",
   "device.join_dashboard_status": "Agardando polo panel…",
   "device.join_dashboard_title": "Agora abre o panel",
-  "device.join_name_hint":
-    "Ponlle un nome que o persoal recoñeza e preme «Solicita o emparellamento».",
   "device.join_name_label": "Nome",
   "device.join_name_title": "Configura este dispositivo",
   "device.join_number_label": "Número de verificación {number}",
@@ -261,9 +253,7 @@ export const galicianSignInAndShell = {
   "find_bill.open": "Busca unha conta ou tícket",
   "floor.all_zones": "Todas as zonas",
   "floor.menu_device": "Este dispositivo",
-  "floor.menu_device_subtitle": "Tema, axustes, comunica un problema",
   "floor.menu_you": "Ti",
-  "visit.kitchen": "Fichar, as túas horas, PIN",
   "floor.zones": "Zonas",
   "form.name_required": "Introduce un nome.",
   "login.enter_pin": "Introduce o teu PIN",

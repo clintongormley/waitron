@@ -825,7 +825,7 @@ describe("till-app: Pay's device sheet on a phone", () => {
   it.each([
     ["working", true],
     ["failed to start", false],
-  ] as const)("offers NFC in the sheet's hint only while NFC is %s", async (_, working) => {
+  ] as const)("keeps the sheet free of instructions when NFC is %s", async (_, working) => {
     installNfc("granted");
     if (!working)
       FakeNdefReader.scanResult = () =>
@@ -833,8 +833,7 @@ describe("till-app: Pay's device sheet on a phone", () => {
     const { el } = await phonePay();
     await flush(el);
 
-    const hint = text(deviceSheet(el)!.shadowRoot!.querySelector("[data-device-sheet-hint]"));
-    expect(hint.includes(t("device_sheet.hint_nfc"))).toBe(working);
+    expect(deviceSheet(el)!.shadowRoot!.querySelector("[data-device-sheet-hint]")).toBeNull();
   });
 
   it("a printer's sticker clears a refusal left under Payment slip printer", async () => {

@@ -150,11 +150,7 @@ describe("A737 post-invoice refund integration", () => {
       const root = dialog.shadowRoot!;
       const extra = () => root.querySelector("[data-choice=extra]");
       await expect.poll(extra).not.toBeNull();
-      expect
-        .soft(extra()!.textContent)
-        .toContain(
-          t("give_back.extra_hint").replace("{amount}", formatMoney("5.00", currentLocale())),
-        );
+      expect.soft(extra()!.textContent!.trim()).toBe(formatMoney("5.00", currentLocale()));
       expect(extra()!.hasAttribute("disabled")).toBe(true);
       expect(root.textContent).toContain(codeMessage("bill.refund_in_progress"));
       root.querySelector<HTMLElement>("[data-check-pending]")!.click();

@@ -600,6 +600,7 @@ describe("A773 pass screen: app", () => {
       }
       const you = menu.querySelector("[data-kitchen-you]");
       expect(you).toHaveProperty("label", es["floor.menu_you"]);
+      expect(you!.hasAttribute("description")).toBe(false);
       expect.soft(you!.nextElementSibling?.localName).toBe("hr");
       expect.soft(you!.nextElementSibling?.nextElementSibling).toBe(language);
       el.parentElement!.setAttribute("data-theme", "dark");

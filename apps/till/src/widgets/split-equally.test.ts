@@ -82,16 +82,14 @@ describe("till-split-equally", () => {
     expect(amounts(el)).toEqual(["€36.65", "€36.65"]);
   });
 
-  it("notes the extra cent only while the shares differ", async () => {
+  it("shows uneven and even shares without a note", async () => {
     const el = await mount({ startCount: 3 });
-    expect(note(el)?.textContent?.trim()).toBe(
-      "Shares differ by a cent where the bill does not divide evenly.",
-    );
+    expect(note(el)).toBeNull();
     await press(el, -1);
     expect(note(el)).toBeNull();
   });
 
-  it("notes the extra cent when a paid guest's share is the cent more than those left", async () => {
+  it("shows no note when a paid guest's share is the cent more than those left", async () => {
     const el = await mount({
       left: "48.86",
       taken: true,
@@ -99,12 +97,10 @@ describe("till-split-equally", () => {
       paid: [{ amount: "24.44", method: "card", tip: "0.00", state: "received" }],
     });
     expect(amounts(el)).toEqual(["€24.44", "€24.43", "€24.43"]);
-    expect(note(el)?.textContent?.trim()).toBe(
-      "Shares differ by a cent where the bill does not divide evenly.",
-    );
+    expect(note(el)).toBeNull();
   });
 
-  it("notes no cent when the shares left are equal and a paid share differs by more", async () => {
+  it("shows no note when the shares left are equal and a paid share differs by more", async () => {
     const el = await mount({
       left: "0.02",
       taken: true,
@@ -118,7 +114,7 @@ describe("till-split-equally", () => {
     expect(note(el)).toBeNull();
   });
 
-  it("notes the extra cent when the shares left differ, whatever a paid share holds", async () => {
+  it("shows no note when the shares left differ, whatever a paid share holds", async () => {
     const el = await mount({
       left: "48.86",
       taken: true,
@@ -126,7 +122,7 @@ describe("till-split-equally", () => {
       paid: [{ amount: "24.44", method: "card", tip: "0.00", state: "received" }],
     });
     expect(amounts(el)).toEqual(["€24.44", "€16.29", "€16.29", "€16.28"]);
-    expect(note(el)).not.toBeNull();
+    expect(note(el)).toBeNull();
   });
 
   it("goes no lower than 2 and no higher than the cents left", async () => {
@@ -254,7 +250,7 @@ describe("till-split-equally", () => {
     expect(startButton(el).disabled).toBe(true);
   });
 
-  it("notes no cent when no shares are left to list, whatever the paid ones hold", async () => {
+  it("shows no note when no shares are left to list, whatever the paid ones hold", async () => {
     const el = await mount({
       left: "0.01",
       taken: true,

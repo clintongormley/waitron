@@ -114,6 +114,9 @@ function capture<T>(el: TillBillPayDialog, type: string): T[] {
 describe("till-bill-pay-dialog: Split equally on a table's Pay", () => {
   it("opens the Split equally screen at the table's guest count, and Back returns to the ways", async () => {
     const el = await mount({ receiptGuests: 4 });
+    for (const way of ["share", "items", "contribution"]) {
+      expect(root(el).querySelector(`[data-quiet-pay-way="${way}"]`)).toHaveProperty("hint", "");
+    }
     await choose(el, "share");
 
     expect(root(el).querySelector("[data-quiet-pay]")).toBeNull();

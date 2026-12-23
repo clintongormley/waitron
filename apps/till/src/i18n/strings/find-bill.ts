@@ -160,7 +160,6 @@ export const catalanFindBill = {
   "equipment.invoice": "Impressora de factures",
   "equipment.none_printer": "Cap",
   "full_invoice.make": "Passa a factura completa",
-  "full_invoice.make_hint": "per a una empresa",
   "full_invoice.show": "Obre la factura completa",
   "give_back.title": "Devolució",
   "invoice.print_on": "Imprimeix a {printer}",

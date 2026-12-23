@@ -86,7 +86,7 @@ it("reads the staged Galician pairing and shell wording", () => {
   const locale = "gl-ES";
   const action = t("device.join_submit", locale);
   expect(action).toBe("Solicita o emparellamento");
-  expect(t("device.join_name_hint", locale)).toContain(`«${action}»`);
+  expect(catalogues[locale]).not.toHaveProperty(["device.join_name_hint"]);
   expect(t("device.join_dashboard_hint", locale).match(/\{\w+\}/g)).toEqual(["{devices}", "{add}"]);
   expect(t("device.join_waiting_hint", locale).match(/\{\w+\}/g)).toEqual(["{pair}", "{name}"]);
   expect(fill(t("device.paired_title", locale), { name: "Bar 1" })).toBe("Emparellouse Bar 1");
@@ -156,11 +156,11 @@ it("distinguishes this box from the main box the till follows in Galician", () =
 });
 
 it.each(["ca-ES", "ca-ES-valencia"])(
-  "names the pairing action in the instructions in %s",
+  "names the pairing action without repeating the instructions in %s",
   (locale) => {
     const action = t("device.join_submit", locale);
     expect(action).toBe("Demana l’aparellament");
-    expect(t("device.join_name_hint", locale)).toContain(`«${action}»`);
+    expect(catalogues[locale]).not.toHaveProperty(["device.join_name_hint"]);
   },
 );
 
@@ -170,7 +170,6 @@ it("uses the Valencian verb when asking staff to open the Dashboard", () => {
 });
 
 it.each([
-  ["bill_pay.zero_menu_confirm", "n’obri el tiquet"],
   ["paid.open_delivery", "Obri les opcions de lliurament"],
   ["menu.opens", "obri a les {time}"],
 ] as const)("uses the Valencian verb for the message %s", (key, wording) => {
@@ -463,7 +462,7 @@ it("uses the Valencian wording for an overpaid order at handover", () => {
 
 it("reads Basque pairing instructions and the PIN refusal", () => {
   expect(t("device.join_submit", "eu-ES")).toBe("Eskatu parekatzea");
-  expect(t("device.join_name_hint", "eu-ES")).toContain("«Eskatu parekatzea»");
+  expect(catalogues["eu-ES"]).not.toHaveProperty(["device.join_name_hint"]);
   expect(t("pin.invalid", "eu-ES")).toBe("PINa ez da zuzena.");
   expect(t("pin_recovery.forgot", "eu-ES")).toBe("PINa ahaztu duzu?");
   expect(codeMessage("device.unauthorized", "eu-ES")).toBe(

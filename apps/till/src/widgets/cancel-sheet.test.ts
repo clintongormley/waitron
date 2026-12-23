@@ -197,10 +197,14 @@ it("lines up every answer's amount, a chevron's room kept on the answer without 
   for (const right of rights) expect(right).toBeCloseTo(rights[1]!, 0);
 });
 
-it("each answer shows what it does to the bill", async () => {
+it("the amounts stand alone under the three kitchen answers", async () => {
   const { el } = await mount();
   const row = root(el).querySelector(answer("cancel.started_charge"))!;
-  expect(row.getAttribute("description")).toBe(t("cancel.started_charge_says"));
+  expect(
+    [...root(el).querySelectorAll("[data-answer]")].map((answer) =>
+      answer.getAttribute("description"),
+    ),
+  ).toEqual(["", "", ""]);
   expect(row.getAttribute("amount")).toBe("€0.00");
 });
 

@@ -110,7 +110,7 @@ describe("till-close-without-paying", () => {
     expect(bar.backLabel).toBe("No. 41");
   });
 
-  it("lists served, sent and held dishes, each group with its total, the sent one saying a cancel slip is sent", async () => {
+  it("lists served, sent and held dishes, each group with its total, without a cancel slip note", async () => {
     const el = await mount();
 
     expect(headings(el)).toEqual([
@@ -118,10 +118,7 @@ describe("till-close-without-paying", () => {
       "Sent · comes off | −€18.00",
       "Held · comes off | −€6.00",
     ]);
-    expect(text(root(el).querySelector('[data-group="sent"] [data-cancel-slip]'))).toBe(
-      "A cancel slip is sent.",
-    );
-    expect(root(el).querySelectorAll("[data-cancel-slip]")).toHaveLength(1);
+    expect(root(el).querySelector("[data-cancel-slip]")).toBeNull();
     expect(rows(el, "served").map(rowText)).toEqual(["Steak €22.00", "Beer €2.50"]);
   });
 

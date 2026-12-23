@@ -394,20 +394,15 @@ describe("till-device-sheet", () => {
     }
   });
 
-  it("without a camera, keeps the NFC hint inset and the camera refusal above Done", async () => {
+  it("without a camera, keeps only the camera refusal above Done even with NFC", async () => {
     Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: undefined });
     try {
       const { el } = await mountSheet({ nfcPermission: "granted" });
       await open(el);
-      const hint = el.shadowRoot!.querySelector<HTMLElement>("[data-device-sheet-hint]")!;
-      await expect.poll(() => hint.textContent!.trim()).toBe(t("device_sheet.hint_nfc"));
-
+      await expect.poll(() => scanner(el)?.hasAttribute("data-refused")).toBe(true);
+      expect(el.shadowRoot!.querySelector("[data-device-sheet-hint]")).toBeNull();
       const line = el.shadowRoot!.querySelector<HTMLElement>(".done .form-message")!;
-      const content = el.shadowRoot!.querySelector(".content")!.getBoundingClientRect();
-      const inset = (each: HTMLElement) =>
-        each.getBoundingClientRect().left + parseFloat(getComputedStyle(each).paddingLeft);
       expect(scanner(el)!.getBoundingClientRect().height).toBe(0);
-      expect(inset(hint) - content.left).toBe(20);
       expect(
         el.shadowRoot!.querySelector("[data-device-sheet-done]")!.getBoundingClientRect().top -
           line.getBoundingClientRect().bottom,
@@ -421,12 +416,12 @@ describe("till-device-sheet", () => {
     }
   });
 
-  it("offers the list again once a camera that was refused is back, on the next opening", async () => {
+  it("shows the camera again without a hint on reopening after refusal", async () => {
     Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: undefined });
     const { el } = await mountSheet();
     try {
       await open(el);
-      await expect.poll(() => el.shadowRoot!.querySelector("[data-device-sheet-hint]")).toBeNull();
+      await expect.poll(() => scanner(el)?.hasAttribute("data-refused")).toBe(true);
       el.hide();
       await expect.poll(() => scanner(el)).toBeNull();
     } finally {
@@ -434,9 +429,8 @@ describe("till-device-sheet", () => {
     }
     film();
     await open(el);
-    await expect
-      .poll(() => el.shadowRoot!.querySelector("[data-device-sheet-hint]")?.textContent?.trim())
-      .toBe(t("device_sheet.hint"));
+    await expect.poll(() => scanner(el)?.hasAttribute("data-refused")).toBe(false);
+    expect(el.shadowRoot!.querySelector("[data-device-sheet-hint]")).toBeNull();
   });
 
   it("puts the caption on one line at 390 px, in English and Spanish", async () => {
@@ -473,15 +467,6 @@ describe("till-device-sheet", () => {
       document.fonts.delete(face);
       await page.viewport(viewport.width, viewport.height);
     }
-  });
-
-  it("draws the hint's lines at the frame's spacing, about 1.4 times the text", async () => {
-    const { el } = await mountSheet();
-    const hint = el.shadowRoot!.querySelector<HTMLElement>("[data-device-sheet-hint]")!;
-    const style = getComputedStyle(hint);
-    const ratio = parseFloat(style.lineHeight) / parseFloat(style.fontSize);
-    expect(ratio).toBeGreaterThanOrEqual(1.35);
-    expect(ratio).toBeLessThanOrEqual(1.5);
   });
 
   it("asks for a reader in general words, so a lost reader's line is not said twice", async () => {
@@ -653,19 +638,15 @@ describe("till-device-sheet", () => {
     expect(cashOnly.el.shadowRoot!.querySelector("[data-pay-reader-reason]")).toBeNull();
   });
 
-  it("adds the NFC sentence where the browser supports NFC, and drops it once NFC proved unavailable", async () => {
-    const hint = (el: TillDeviceSheet) =>
-      el.shadowRoot!.querySelector("[data-device-sheet-hint]")!.textContent!.trim();
+  it("keeps sticker feedback without instructions about NFC or the list", async () => {
     const { el } = await mountSheet();
-    expect(hint(el)).toBe(t("device_sheet.hint"));
-
+    expect(el.shadowRoot!.querySelector("[data-device-sheet-hint]")).toBeNull();
     el.nfcPermission = "granted";
     await el.updateComplete;
-    expect(hint(el)).toBe(`${t("device_sheet.hint")} ${t("device_sheet.hint_nfc")}`);
-
+    expect(el.shadowRoot!.querySelector("[data-device-sheet-hint]")).toBeNull();
     el.nfcUnavailable = true;
     await el.updateComplete;
-    expect(hint(el)).toBe(t("device_sheet.hint"));
+    expect(el.shadowRoot!.querySelector("[data-device-sheet-hint]")).toBeNull();
 
     el.notice = { message: "Picked up Reader 3", tone: "info" };
     await el.updateComplete;

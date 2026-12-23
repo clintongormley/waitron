@@ -72,6 +72,9 @@ it("shows a plain Devices path before asking and names the device beside the pai
     const { el } = await mountWidget<TillEnrolScreen>("till-enrol-screen", { api: stubApi() });
     await flush(el);
     const guidance = () => query(el, "[data-approval-guide]") as HTMLAnchorElement | null;
+    expect(query(el, ".hint")?.textContent?.trim().replace(/\s+/g, " ")).toBe(
+      "A manager pairs it from the dashboard, under Hardware → Devices.",
+    );
     expect(query(el, "strong")?.textContent).toBe("Hardware → Devices");
     expect(guidance()).toBeNull();
     await knock(el);

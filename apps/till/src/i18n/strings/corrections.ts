@@ -71,12 +71,9 @@ export const catalanCorrections = {
   "give_back.read_failed": "No s’ha pogut carregar el tiquet. No ha canviat res.",
   "give_back.what_for": "Què es retorna?",
   "give_back.dishes": "Plats",
-  "give_back.dishes_hint": "Algun plat no ha arribat o no estava bé.",
   "give_back.goodwill": "Un import",
-  "give_back.goodwill_hint": "Per exemple, per una queixa.",
   "give_back.extra": "Pagat de més",
   "give_back.day_close": "{total} pagats de més: {held} en tancar el dia i {extra} després.",
-  "give_back.extra_hint": "Una part o tot l’import de {amount} pagat de més.",
   "give_back.which": "Quins plats?",
   "give_back.use_cancel":
     "Si el plat no s’ha servit, fes servir Cancel·la a la comanda quan estigui disponible.",
@@ -231,7 +228,6 @@ export const catalanCorrections = {
   "give_back.uw_card_waiting":
     "Una devolució anterior a la targeta d’aquest tiquet encara espera resposta. No s’ha enviat res.",
   "give_back.uw_finish": "Acaba",
-  "give_back.uw_finish_hint": "Es registra l’import retornat de {amount}.",
   "give_back.uw_stop": "Atura’t aquí",
   "give_back.uw_stop_hint": "Es manté l’import de {amount} ja retornat. No es retorna res més.",
   "give_back.uw_cancel": "Cancel·la aquesta devolució",
@@ -493,7 +489,6 @@ export const catalanCorrections = {
   "close_without_paying.sent": "Enviat",
   "close_without_paying.held": "En espera",
   "close_without_paying.comes_off": "es retira",
-  "close_without_paying.cancel_slip": "S’envia un avís d’anul·lació.",
   "close_without_paying.total_served": "Servit",
   "close_without_paying.total_paid": "Pagat",
   "close_without_paying.total_unpaid": "Sense pagar",

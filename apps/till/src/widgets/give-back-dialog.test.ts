@@ -180,10 +180,13 @@ describe("the choice", () => {
         "wt-choice-tile[data-choice]",
       ),
     ];
+    expect(
+      rows.filter((row) => row.querySelector('[slot="detail"]')).map((row) => row.dataset.choice),
+    ).toEqual(["extra"]);
     expect(rows.map((row) => [row.dataset.choice, row.label, text(row)])).toEqual([
-      ["dishes", "Dishes", "Something never came, or was not right."],
-      ["goodwill", "An amount", "For example, for a complaint."],
-      ["extra", "Overpaid", "Some or all of the €3.00 paid on top of the bill."],
+      ["dishes", "Dishes", ""],
+      ["goodwill", "An amount", ""],
+      ["extra", "Overpaid", "€3.00"],
     ]);
   });
 
@@ -197,7 +200,7 @@ describe("the choice", () => {
         extraPaid: "9.50",
       }),
     );
-    expect(text(choice(el, "extra"))).toBe("Some or all of the €9.50 paid on top of the bill.");
+    expect(text(choice(el, "extra"))).toBe("€9.50");
   });
 
   it("says once, on the red line under the choices, why Dishes and An amount both wait for an overpayment", async () => {
@@ -215,8 +218,8 @@ describe("the choice", () => {
     );
     expect(choice(el, "dishes")!.disabled).toBe(true);
     expect(choice(el, "goodwill")!.disabled).toBe(true);
-    expect(text(choice(el, "dishes"))).toBe("Something never came, or was not right.");
-    expect(text(choice(el, "goodwill"))).toBe("For example, for a complaint.");
+    expect(text(choice(el, "dishes"))).toBe("");
+    expect(text(choice(el, "goodwill"))).toBe("");
     expect(bottom(el)).toBe(
       "This bill was paid €9.50 over its total; that overpayment comes back first.",
     );
@@ -244,7 +247,7 @@ describe("the choice", () => {
     const goodwill = choice(el, "goodwill")!;
     expect(goodwill.disabled).toBe(true);
     expect(bottom(el)).toBe("This invoice has no filing record, so it cannot be corrected.");
-    expect(text(goodwill)).toBe("For example, for a complaint.");
+    expect(text(goodwill)).toBe("");
     await choose(el, "goodwill");
     expect(root(el).querySelector("wt-price-input[name=amount]")).toBeNull();
     await choose(el, "extra");
@@ -385,7 +388,7 @@ describe("the choice", () => {
       withView({ choices: { ...VIEW.choices, dishes: { available: false, reason: null } } }),
     );
     expect(choice(el, "dishes")!.disabled).toBe(true);
-    expect(text(choice(el, "dishes"))).toBe("Something never came, or was not right.");
+    expect(text(choice(el, "dishes"))).toBe("");
     expect(bottom(el)).toBe("");
   });
 
@@ -2005,7 +2008,7 @@ describe("in Spanish", () => {
         ),
       ].map((row) => row.label),
     ).toEqual([said("give_back.dishes"), said("give_back.goodwill"), said("give_back.extra")]);
-    expect(text(choice(el, "extra"))).toBe(said("give_back.extra_hint", "3.00"));
+    expect(text(choice(el, "extra"))).toBe(formatMoney("3.00", "es-ES").replace(/\s+/g, " "));
     await choose(el, "dishes");
     expect(text(root(el).querySelector("[data-which]"))).toBe(said("give_back.which"));
     expect(text(root(el))).toContain(said("give_back.use_cancel"));

@@ -755,9 +755,7 @@ export class TillGiveBackUnderWay extends LitElement {
               ? t("give_back.uw_stop_hint").replace("{amount}", () =>
                   this.#withEarlier(correction.moneyBack),
                 )
-              : t("give_back.uw_finish_hint").replace("{amount}", () =>
-                  this.#money(correction.moneyBack),
-                ),
+              : "",
             end(split),
             positive(left) || this.lostCard !== null ? "secondary" : "primary",
           )

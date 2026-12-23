@@ -215,7 +215,7 @@ export function billExtraRow(
           held: formatMoney(bill.held, currentLocale()),
           extra: formatMoney(extra, currentLocale()),
         })
-      : fill(t("give_back.extra_hint"), { amount: total });
+      : total;
   return choiceRow(
     "extra",
     hint,
@@ -238,7 +238,7 @@ export function choiceRow(
     @click=${() => {
       if (available) onChoose();
     }}
-    ><p slot="detail">${hint}</p>
+    >${hint ? html`<p slot="detail">${hint}</p>` : nothing}
   </wt-choice-tile>`;
 }
 

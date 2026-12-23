@@ -159,7 +159,6 @@ export const galicianFindBill = {
   "equipment.invoice": "Impresora de facturas",
   "equipment.none_printer": "Ningunha",
   "full_invoice.make": "Convérteo en factura completa",
-  "full_invoice.make_hint": "para unha empresa",
   "full_invoice.show": "Abre a factura completa",
   "give_back.title": "Devolución",
   "invoice.print_on": "Imprime en {printer}",
