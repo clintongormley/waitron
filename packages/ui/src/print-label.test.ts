@@ -122,6 +122,11 @@ describe("table code sheets", () => {
 
   it("keeps each table's image and caption together on the sheet", async () => {
     const view = await printed([first, second]);
+    view.frameElement!.setAttribute("style", "width:190mm");
+    const [left, right] = [...view.document.querySelectorAll("section p:first-of-type")].map((p) =>
+      p.getBoundingClientRect(),
+    );
+    expect(right!.left - left!.right).toBeGreaterThan(10);
     expect(
       [...view.document.body.children].map((label) => [
         label.textContent,

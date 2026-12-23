@@ -56,7 +56,7 @@ export function printEquipmentLabel(
     const style = doc.createElement("style");
     style.textContent =
       "body{margin:0;font-family:var(--wt-font-family);font-size:var(--wt-font-size-md);text-align:center}" +
-      "section{display:inline-block;vertical-align:top;width:48%;padding:4mm 0;break-inside:avoid}" +
+      "section{display:inline-block;vertical-align:top;width:48%;box-sizing:border-box;padding:4mm;break-inside:avoid}" +
       "img{width:40mm;height:40mm}p{margin:2mm 0;overflow-wrap:anywhere}p:first-of-type{font-size:var(--wt-font-size-xl);font-weight:var(--wt-font-weight-bold)}" +
       "section p:nth-of-type(2):not(:last-child){font-size:calc(2 * var(--wt-font-size-xl));font-weight:var(--wt-font-weight-bold)}";
     doc.head.append(style);

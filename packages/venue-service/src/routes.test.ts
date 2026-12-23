@@ -4303,6 +4303,15 @@ describe("table ordering", () => {
     const enable = () =>
       send(fx.app, "PUT", url + "/" + fx.zoneId, fx.managerCookie, { mode: "once_seated" });
     const read = async () => (await send(fx.app, "GET", url, fx.managerCookie)).json();
+    expect((await enable()).status).toBe(204);
+    const conflict = await policy("table", true);
+    expect(conflict.status).toBe(400);
+    expect(await conflict.json()).toMatchObject({
+      error: { params: { field: "tablePayFirst", reason: "tableOrdering" } },
+    });
+    expect(
+      (await send(fx.app, "PUT", url + "/" + fx.zoneId, fx.managerCookie, { mode: "off" })).status,
+    ).toBe(204);
     expect((await policy("table", true)).status).toBe(204);
     expect((await enable()).status).toBe(400);
     expect(await read()).toEqual([expect.objectContaining({ mode: "off", tablePayFirst: true })]);

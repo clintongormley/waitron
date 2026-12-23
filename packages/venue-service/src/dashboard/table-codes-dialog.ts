@@ -46,7 +46,7 @@ export class TableCodesDialog extends LitElement {
         padding-bottom: 0;
       }
       .name {
-        flex: 1 1 8rem;
+        flex: 1 1 calc(var(--wt-space-6) * 4);
         overflow-wrap: anywhere;
       }
       wt-segmented-control {
@@ -136,6 +136,7 @@ export class TableCodesDialog extends LitElement {
     );
   };
   private save() {
+    if (!this.draft || this.busy || saveActionState(this.draft.scope).unchanged) return;
     void this.run("save", async () => {
       for (const [id, mode] of this.modes) {
         if (this.saved.get(id) === mode) continue;
@@ -143,8 +144,7 @@ export class TableCodesDialog extends LitElement {
         this.saved.set(id, mode);
         this.draft!.scope.commit(this.saved);
       }
-      this.closed = true;
-      this.dispatchEvent(new CustomEvent("wt-close", { bubbles: true, composed: true }));
+      this.renderRoot.querySelector("wt-modal")?.closeAfter("saved");
     });
   }
   override render() {

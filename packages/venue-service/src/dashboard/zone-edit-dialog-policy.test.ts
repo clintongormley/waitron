@@ -521,3 +521,18 @@ it.each([
     expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
   },
 );
+
+it("explains why Pay before sending cannot be switched on with table ordering", async () => {
+  await mount("z2");
+  el.api = settingsApi(async () => {
+    throw {
+      code: "management.request_invalid",
+      params: { field: "tablePayFirst", reason: "tableOrdering" },
+    };
+  });
+  const control = el.shadowRoot!.querySelector("wt-switch[name=tablePayFirst]")!;
+  await userEvent.click(control.shadowRoot!.querySelector("input")!);
+  await userEvent.click(button("save-editor"));
+  const error = () => el.shadowRoot!.querySelector("[data-field-error=tablePayFirst]")?.textContent;
+  await expect.poll(error).toBe("Guests can order from their phones in this area.");
+});

@@ -296,7 +296,9 @@ export class ZoneEditDialog extends LitElement {
         this.refused = {
           [field]:
             counter ??
-            t(code === "zone.name_taken" ? "venue.zone_name_taken" : "venue.field_refused"),
+            (field === "tablePayFirst" && refusalOf(error).params?.reason === "tableOrdering"
+              ? t("table_codes.ordering_active")
+              : t(code === "zone.name_taken" ? "venue.zone_name_taken" : "venue.field_refused")),
         };
         void this.updateComplete.then(() => {
           if (this.current(id, generation)) focusFirstInvalid(this.shadowRoot!);

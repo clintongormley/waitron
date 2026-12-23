@@ -842,7 +842,11 @@ export async function saveZoneServiceSettings(
       ),
     )
     .returning({ id: floorZones.id });
-  if (!saved) throw new AppError("management.request_invalid", { field: "tablePayFirst" });
+  if (!saved)
+    throw new AppError("management.request_invalid", {
+      field: "tablePayFirst",
+      reason: "tableOrdering",
+    });
 }
 
 async function assertNoTablesWaitingForPayment(tx: Transaction, zoneId: string): Promise<void> {
