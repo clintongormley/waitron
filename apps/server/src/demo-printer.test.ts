@@ -1,3 +1,4 @@
+import { assignAddedPrinter } from "./printer-profile-assignments.js";
 import { DEMO_DATA_SETS, DEFAULT_DEMO_DATA_SET_ID } from "@waitron/country-packs/demo";
 import { readProfilesListingPrinter } from "@waitron/layouts";
 import { createJobRunner, type JobRunner } from "./job-runner.js";
@@ -629,4 +630,83 @@ describe("the Demo printer", () => {
       expect(pass).toHaveBeenCalledTimes(2);
     });
   });
+});
+
+it.each([true, false])(
+  "uses the first real printer for the selected till across live startup (added in practice: %s)",
+  async (practice) => {
+    const { deviceId, profileId } = await venue();
+    const demo = (await configureDemoPrinter(suite.db, true))!;
+    if (!practice) await configureDemoPrinter(suite.db, false);
+    const real = await realPrinter("Counter");
+    await withTransaction(suite.db, (tx) => assignAddedPrinter(tx, real, "receipt", [profileId]));
+    const receipt = () =>
+      withTransaction(suite.db, (tx) => resolveDevicePrinterId(tx, deviceId, "receipt"));
+    expect(await receipt()).toBe(real);
+    if (practice) {
+      expect((await profileLists(profileId)).receiptPrinterIds).toEqual([demo.printerId, real]);
+      await configureDemoPrinter(suite.db, false);
+    }
+    expect(await receipt()).toBe(real);
+    expect(await profileLists(profileId)).toEqual({
+      ...emptyPrinterLists(),
+      receiptPrinterIds: [real],
+      receiptPrinterDefaultId: real,
+      paymentSlipPrinterIds: [real],
+      paymentSlipPrinterDefaultId: real,
+    });
+  },
+);
+
+it("the first receipt printer on a profile follows a kitchen printer and keeps its A4 invoice default", async () => {
+  const { profileId, deviceId } = await venue();
+  await realPrinter("Kitchen");
+  const office = await pagePrinter("Office");
+  await withTransaction(suite.db, (tx) =>
+    setProfilePrinterLists(tx, profileId, {
+      ...emptyPrinterLists(),
+      invoicePrinterIds: [office],
+      invoicePrinterDefaultId: office,
+    }),
+  );
+  const counter = await realPrinter("Counter");
+  await withTransaction(suite.db, (tx) => assignAddedPrinter(tx, counter, "receipt", [profileId]));
+  expect(
+    await withTransaction(suite.db, (tx) => resolveDevicePrinterId(tx, deviceId, "receipt")),
+  ).toBe(counter);
+  expect(await profileLists(profileId)).toMatchObject({
+    invoicePrinterIds: [office],
+    invoicePrinterDefaultId: office,
+    paymentSlipPrinterDefaultId: counter,
+  });
+});
+
+it("keeps a switched-off default and does not refill a cleared choice on a repeat Add", async () => {
+  const { profileId, deviceId } = await venue();
+  const old = await realPrinter("Previous");
+  await withTransaction(suite.db, (tx) =>
+    setProfilePrinterLists(tx, profileId, {
+      ...emptyPrinterLists(),
+      receiptPrinterIds: [old],
+      receiptPrinterDefaultId: old,
+    }),
+  );
+  await suite.db.update(printers).set({ active: false }).where(eq(printers.id, old));
+  const counter = await realPrinter("Counter");
+  const add = () =>
+    withTransaction(suite.db, (tx) => assignAddedPrinter(tx, counter, "receipt", [profileId]));
+  await add();
+  expect(
+    await withTransaction(suite.db, (tx) => resolveDevicePrinterId(tx, deviceId, "receipt")),
+  ).toBe(old);
+  const lists = await profileLists(profileId);
+  expect(lists).toMatchObject({
+    receiptPrinterDefaultId: old,
+    paymentSlipPrinterDefaultId: counter,
+  });
+  await withTransaction(suite.db, (tx) =>
+    setProfilePrinterLists(tx, profileId, { ...lists, paymentSlipPrinterDefaultId: null }),
+  );
+  await add();
+  expect((await profileLists(profileId)).paymentSlipPrinterDefaultId).toBeNull();
 });

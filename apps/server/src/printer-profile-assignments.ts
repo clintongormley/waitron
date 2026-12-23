@@ -1,4 +1,6 @@
 import "./errors.js";
+import { listPrinters } from "@waitron/printing";
+import { DEMO_PRINTER_KEY } from "./demo-printer.js";
 import type { Transaction } from "@waitron/db";
 import { authorizeManager } from "@waitron/identity";
 import {
@@ -37,15 +39,31 @@ export async function assignAddedPrinter(
   if (profileIds.some((id) => !eligible.has(id))) {
     throw new AppError("management.request_invalid", { field: "profileIds" });
   }
+  const printers = kind === "receipt" ? await listPrinters(tx) : [];
+  const demo = printers.find((p) => p.localKey === DEMO_PRINTER_KEY);
+  const fixed = new Set(
+    printers.filter((p) => p.active && !p.portable && p.id !== demo?.id).map((p) => p.id),
+  );
   const keys =
     kind === "a4"
       ? (["invoicePrinterIds"] as const)
       : (["receiptPrinterIds", "paymentSlipPrinterIds"] as const);
   for (const id of profileIds) {
     const lists = await readProfilePrinterLists(tx, id);
+    const first =
+      fixed.has(printerId) &&
+      ![...lists.receiptPrinterIds, ...lists.paymentSlipPrinterIds].some((other) =>
+        fixed.has(other),
+      );
     const missing = keys.filter((key) => !lists[key].includes(printerId));
     if (missing.length === 0) continue;
     for (const key of missing) lists[key].push(printerId);
+    if (first) {
+      const useFirst = (current: string | null) => current === null || current === demo?.id;
+      if (useFirst(lists.receiptPrinterDefaultId)) lists.receiptPrinterDefaultId = printerId;
+      if (useFirst(lists.paymentSlipPrinterDefaultId))
+        lists.paymentSlipPrinterDefaultId = printerId;
+    }
     await setProfilePrinterLists(tx, id, lists);
   }
 }
