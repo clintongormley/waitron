@@ -279,6 +279,16 @@ describe("till-guest-bill", () => {
     expect(rows).toEqual(["1 Daily menu €14.00", "1 Beef burger +€2.00"]);
   });
 
+  it("shows a Basque guest yesterday, the amount and the rate in the selected language", async () => {
+    vi.setSystemTime(new Date(2026, 10, 27, 8));
+    onTestFinished(() => void vi.useRealTimers());
+    const el = await mount(view({ languages: ["en-GB", "eu-ES"] }));
+    await pick(el, "eu-ES");
+    expect.soft(text(el, "[data-guest-when]")).toBe("4 · Atzo 20:58");
+    expect.soft(cells(el, "[data-guest-row]")).toBe("3 Beef burger 43,50 €");
+    expect(text(el, "[data-guest-discount]")).toContain("% 10");
+  });
+
   it("redraws the guest's words and money in the language picked, keeping Skip in the staff's", async () => {
     setLocale("es");
     vi.setSystemTime(new Date(2026, 10, 27, 8));

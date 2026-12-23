@@ -1,4 +1,3 @@
-import { numberFormat } from "@waitron/shared";
 import { css, html, type LitElement, type ReactiveController } from "lit";
 
 export const pickedValuesStyles = css`
@@ -59,12 +58,9 @@ function inheritedLanguage(element: Element): string | undefined {
 
 function listFormat(language: string | undefined) {
   try {
-    return { format: new Intl.ListFormat(language, { type: "unit", style: "short" }), language };
+    return new Intl.ListFormat(language, { type: "unit", style: "short" });
   } catch {
-    return {
-      format: new Intl.ListFormat("en-GB", { type: "unit", style: "short" }),
-      language: "en-GB",
-    };
+    return new Intl.ListFormat("en-GB", { type: "unit", style: "short" });
   }
 }
 
@@ -73,9 +69,7 @@ export class PickedValues implements ReactiveController {
   #names: string[] = [];
   #language?: string;
   #separator = ", ";
-  #count: Pick<Intl.NumberFormat, "format"> = new Intl.NumberFormat(undefined, {
-    signDisplay: "always",
-  });
+  #count = new Intl.NumberFormat(undefined, { signDisplay: "always" });
   #namesChanged = false;
   #frame = 0;
   readonly #resized = new ResizeObserver(() => {
@@ -94,10 +88,10 @@ export class PickedValues implements ReactiveController {
       names.length !== this.#names.length ||
       names.some((name, index) => name !== this.#names[index])
     ) {
-      const { format, language: requested } = listFormat(language);
+      const format = listFormat(language);
       this.#names = names;
       this.#language = language;
-      this.#count = numberFormat(requested ?? format.resolvedOptions().locale, {
+      this.#count = new Intl.NumberFormat(format.resolvedOptions().locale, {
         signDisplay: "always",
       });
       // The separator between the first two of three names leaves out the final conjunction.

@@ -41,7 +41,6 @@ import { codeMessage, currentLocale, readFailure } from "@waitron/dashboard-kit"
 import {
   formatAbsoluteDate,
   formatInvalidFieldsMessage,
-  numberFormat,
   formatMoney,
   localToday,
 } from "@waitron/shared";
@@ -127,7 +126,7 @@ export function guestsText(count: number, locale = currentLocale()): string {
     new Intl.PluralRules(locale).select(count) === "one"
       ? "payment.guests_one"
       : "payment.guests_other";
-  return t(key).replace("{count}", () => numberFormat(locale, {}).format(count));
+  return t(key).replace("{count}", () => new Intl.NumberFormat(locale).format(count));
 }
 
 @customElement("dashboard-booking-payment-dialog")

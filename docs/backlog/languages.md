@@ -129,7 +129,7 @@ the first two in Valencian, which inherits them from Catalan. Check them with th
   For attendance and monthly hours, check the venue fallback for Galician and Basque preferences and that the Dashboard Hours tab
   matches «Hores» in both monthly reminders.
 
-- Check Basque guest bill dates and money on venue tablets. Playwright Chromium 160.0.8195.19 returned no `eu-ES` support from `Intl.DateTimeFormat.supportedLocalesOf` or `Intl.NumberFormat.supportedLocalesOf` and showed €43.50 (A2109).
+- Check Basque guest bill dates and money on venue tablets (A2109). In the Chromium guest bill test, choosing Basque now shows `Atzo`, `43,50 €` and `% 10` even without native Basque data. At b3429e21ff the same test showed `Yesterday`, `€43.50` and `10%`.
 
 - **Catalan, Valencian, Galician and Basque — the receipt's words checked, and the whole app in all
   four (C125) — off hold (owner, 2026-11-08); Valencian is a variant of Catalan.**

@@ -7,7 +7,6 @@ import {
   compareDecimal,
   decimal,
   formatAbsoluteDate,
-  numberFormat,
   formatMoney,
   subtractDecimal,
   toScale,
@@ -57,7 +56,7 @@ function bookingLine(payment: WaitingBookingPayment): string {
     payment.partySize === 1
       ? t("bill_pay.booking_guest_one")
       : fill(t("bill_pay.booking_guests"), {
-          n: numberFormat(currentLocale(), {}).format(payment.partySize),
+          n: new Intl.NumberFormat(currentLocale()).format(payment.partySize),
         });
   return fill(t("bill_pay.booking_for"), {
     date: formatAbsoluteDate(payment.bookingDate, currentLocale()),

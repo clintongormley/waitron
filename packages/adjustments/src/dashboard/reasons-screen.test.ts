@@ -275,6 +275,14 @@ function helpTip(el: AdjustmentReasonsScreen, name: string): HTMLElement {
 }
 
 describe("the reasons list", () => {
+  it("joins a reason’s alternative methods in Basque", async () => {
+    setLocale("eu-ES");
+    const el = await mount(fakeApi());
+    expect(text(table(el, "comp").querySelector('tr[data-reason="c"] .reason-detail')!)).toContain(
+      " edo ",
+    );
+  });
+
   /** Each reason's translations differ from its staff name, so a cell reading either shows which. */
   const reason = (fields: Partial<AdjustmentReason> & Pick<AdjustmentReason, "id" | "name">) =>
     ({
