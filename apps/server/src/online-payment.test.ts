@@ -1403,7 +1403,7 @@ async function scheduledOrder() {
       language: "en",
     }),
   );
-  return { ...order, deadline };
+  return { ...order, deadline, wantedAt };
 }
 
 async function orderState(id: string) {
@@ -1662,7 +1662,7 @@ it("reports an expired collection at the payment deadline before and after the s
 it("refuses a new submission for an already paid collection but replays the original", async () => {
   const { createOrderKey } = await import("./collection-key.js");
   const ring = loadKeyRing(TRADING_BOOT_KEY_ENV);
-  const { workingOrderId, deps, reserve, request } = await scheduledOrder();
+  const { workingOrderId, deps, reserve, request, wantedAt } = await scheduledOrder();
   const key = await inTx(venue, (tx) => createOrderKey(tx, ring, workingOrderId));
   await reserve({ ...request, applied: decimal("25.00"), tip: decimal("0") });
   const paid = { state: "paid" as const, checkoutId: randomUUID(), externalRef: randomUUID() };
@@ -1680,6 +1680,42 @@ it("refuses a new submission for an already paid collection but replays the orig
     error: { code: "order.not_payable", params: { state: "paid" } },
   });
   expect(await pay(request.submissionId)).toMatchObject({ payment: { state: "paid" } });
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    vi.setSystemTime(Date.parse(wantedAt) + 24 * 60 * 60 * 1000);
+    expect(await pay(request.submissionId)).toEqual({
+      status: 410,
+      error: { code: "order.closed", params: {} },
+    });
+  } finally {
+    vi.useRealTimers();
+  }
   expect(initiate).not.toHaveBeenCalled();
   expect(fiscalRecordCount(venue, workingOrderId)).toBe(1);
+});
+
+it("reports a collection cancelled before its payment deadline without starting checkout", async () => {
+  const { createOrderKey } = await import("./collection-key.js");
+  const ring = loadKeyRing(TRADING_BOOT_KEY_ENV);
+  const { workingOrderId, deps } = await scheduledOrder();
+  const key = await inTx(venue, (tx) => createOrderKey(tx, ring, workingOrderId));
+  await inTx(venue, (tx) =>
+    tx
+      .update(workingOrders)
+      .set({ status: "abandoned" })
+      .where(eq(workingOrders.id, workingOrderId)),
+  );
+  const initiate = vi.fn();
+  const write = collectionPaymentWriter(
+    { ...deps, cfg: venue.cfg, invoiceEmailAvailable: async () => true },
+    ring,
+    { provider: "sumup", initiate, lookup: vi.fn(), cancel: vi.fn() },
+  );
+  expect(
+    await write(key, { submissionId: randomUUID(), expectedTotal: "25.00" }, "https://example.org"),
+  ).toEqual({
+    status: 409,
+    error: { code: "order.not_payable", params: { state: "cancelled" } },
+  });
+  expect(initiate).not.toHaveBeenCalled();
 });

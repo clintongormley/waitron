@@ -403,6 +403,11 @@ export function collectionPaymentWriter(
               status: 409,
               error: { code: "order.not_payable", params: { state: "expired" } },
             };
+          if (current?.status === "abandoned")
+            return {
+              status: 409,
+              error: { code: "order.not_payable", params: { state: "cancelled" } },
+            };
         }
       }
       if (error.code === "submission.id_reused")
