@@ -166,6 +166,20 @@ it("marks another person's unsent order once, even under a ready job", () => {
 });
 
 describe("mapLook", () => {
+  it("counts minutes from the call even on a free table", () => {
+    const row = table({
+      party: null,
+      state: "free",
+      condition: "free",
+      signals: [{ kind: "calling", dueAt: inMinutes(-2) }],
+    });
+    expect(mapLook([row], now)).toMatchObject({
+      fill: "warning",
+      job: { text: "Calling", time: "2 min ago", compactTime: "2′" },
+    });
+    expect(nextMapJobMinute(row, now)).toBe(now + 60000);
+  });
+
   const startLocale = currentLocale();
   afterEach(() => setLocale(startLocale));
 
@@ -1209,6 +1223,9 @@ describe("topTabKind", () => {
       "overdue",
       "unavailable",
       "fire",
+      "calling",
+      "sat_down",
+      "allergy",
       "bill",
       "table-warning",
       "delivery",

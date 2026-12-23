@@ -31,7 +31,7 @@ export const KEY_COLOURS: readonly KeyRow<Exclude<FloorMapFill, "plain">>[] = [
     fill: "warning",
     label: "floor.key_needs_you",
     detail: "floor.key_needs_you_detail",
-    kinds: ["fire", "unavailable", "table-warning"],
+    kinds: ["fire", "unavailable", "calling", "sat_down", "allergy", "table-warning"],
   },
   { fill: "danger", label: "floor.forgotten", pulse: "forgotten", kinds: ["forgotten"] },
 ];
