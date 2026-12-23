@@ -1857,10 +1857,14 @@ it("routes the dish and extra by pickup period but stamps both at release", asyn
     });
     const {
       listId,
-      productIds: [chips],
+      productIds: [chips, cheese],
     } = await addExtras(tx, venue.cfg, dish.id, [
       { name: "Chips", customerName: "Hand-cut fries", kitchenName: "FRIES" },
+      { name: "Cheese", customerName: "Mature cheddar", kitchenName: "CHED" },
     ]);
+    await tx.execute(sql`update products set unit_id=(select id from units where seed_key='g'),
+      unit_price=0 where id=${cheese!}`);
+    await tx.execute(sql`update extra_list_items set portion=50000 where product_id=${cheese!}`);
     const prep = await createOptionList(
       tx,
       {
@@ -1918,6 +1922,11 @@ it("routes the dish and extra by pickup period but stamps both at release", asyn
     };
     await route(dish.id, "Afternoon grill");
     const fryer = await route(chips!, "Afternoon fryer");
+    await setRoutingCell(
+      tx,
+      { zoneId, row: { kind: "product", productId: cheese! } },
+      { kind: "no_preparation" },
+    );
     const pricing = await collectionPricing(
       tx,
       zoneId,
@@ -1934,7 +1943,15 @@ it("routes the dish and extra by pickup period but stamps both at release", asyn
           menuItemId: offerFor(dish.id),
           quantity: "2",
           options: [{ listId: prep.id, labelId: prep.labels[0]!.id }],
-          extras: [{ listId, picks: [{ productId: chips!, quantity: 1 }] }],
+          extras: [
+            {
+              listId,
+              picks: [
+                { productId: chips!, quantity: 1 },
+                { productId: cheese!, quantity: 1 },
+              ],
+            },
+          ],
         },
         ...parseSetMenuWireLines([
           {
@@ -1972,11 +1989,12 @@ it("routes the dish and extra by pickup period but stamps both at release", asyn
       .select()
       .from(printJobs)
       .where(eq(printJobs.printerId, printer.id));
-    expect(decodeTicket(job!.payload).split("\n").slice(-6)).toEqual([
+    expect(decodeTicket(job!.payload).split("\n").slice(-7)).toEqual([
       "2 × Beef burger with caramelised onions",
       "    and mustard",
       "  + Preparation: Medium",
       "  + Hand-cut fries",
+      "  + 50 g Mature cheddar",
       "1 × Valencian rice",
       "",
     ]);

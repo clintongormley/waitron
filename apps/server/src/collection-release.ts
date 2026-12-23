@@ -14,6 +14,8 @@ import {
 import {
   beforeCurrentBusinessDay,
   decimal,
+  divideDecimal,
+  QUANTITY_SCALE,
   joinCustomerPresentationText,
   resolveSnapshotText,
 } from "@waitron/shared";
@@ -99,12 +101,17 @@ export async function releaseCollection(
       const parent = line.parentLineNo;
       if (parent == null) continue;
       const labels = extras.get(parent) ?? [];
+      const dishes = decimal(lines[parent - 1]!.locked.quantity);
+      const quantity = decimal(line.quantity);
+      const unit =
+        line.unitName == null ? undefined : resolveSnapshotText(line.unitName, locale, locale);
       labels.push(
         extraLabel(
           nameOf(line),
-          decimal(line.quantity),
-          decimal(lines[parent - 1]!.locked.quantity),
+          unit === undefined ? quantity : divideDecimal(quantity, dishes, QUANTITY_SCALE),
+          dishes,
           locale,
+          unit,
         ),
       );
       extras.set(parent, labels);
