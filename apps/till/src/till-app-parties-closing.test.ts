@@ -1397,14 +1397,22 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       )!;
     expect(remove("soup")?.hint ?? "").toContain("€0.00");
     await userEvent.click(remove("sirloin"));
-    expect(remove("soup").hint).toBe("");
+    await expect
+      .poll(() => remove("soup").shadowRoot!.querySelector("wt-placeholder"))
+      .not.toBeNull();
     expect(root.querySelector("wt-button[data-confirm]")!.textContent).not.toContain("13.00");
     await userEvent.click(remove("soup"));
     await flush(el);
     expect(root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-confirm]")!.disabled).toBe(
       true,
     );
-    await userEvent.click(root.querySelector<HTMLElement>("[data-price-retry]")!);
+    expect(root.querySelector("[data-first-read-failed]")?.textContent).toContain(
+      "The amounts could not be loaded.",
+    );
+    expect(
+      root.querySelector("[data-first-read-failed]")!.getBoundingClientRect().bottom,
+    ).toBeLessThan(root.querySelector("[data-confirm]")!.getBoundingClientRect().top);
+    await userEvent.click(root.querySelector<HTMLElement>("[data-first-read-retry]")!);
     await flush(el);
     pending.answer.settle({ overpaid: "13.00", prices: { soup: "6.00", sirloin: "13.00" } });
     await flush(el);

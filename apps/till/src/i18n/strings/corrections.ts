@@ -45,6 +45,7 @@ export const catalanCorrections = {
   "refund.provider_balance_unavailable":
     "El proveïdor de la targeta encara no pot fer la devolució.",
   "reprint.error": "No s’ha pogut tornar a imprimir el tiquet.",
+  "finish_table.amounts_error": "No s’han pogut carregar els imports.",
   "finish_table.unserved": "{n} plats sense servir",
   "finish_table.unserved_one": "{n} plat sense servir",
   "finish_table.already_refunded": "Ja s’han retornat {amount}",

@@ -167,6 +167,7 @@ export const galicianCorrections = {
   "finish_table.unsent": "Sen enviar á cociña · retírao da conta",
   "finish_table.on_bill": "{dishes} na {billInText}",
   "finish_table.preparation_required": "Indica se xa comezou a preparación",
+  "finish_table.amounts_error": "Non se puideron cargar os importes.",
   "finish_table.unserved": "{n} pratos sen servir",
   "finish_table.unserved_one": "{n} prato sen servir",
   "full_invoice.made":

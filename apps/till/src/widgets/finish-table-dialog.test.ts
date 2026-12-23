@@ -222,6 +222,23 @@ it("keeps Still charge available when the box cannot price a held menu dish", as
   expect(button(el).textContent!.trim()).toBe("Cancel");
 });
 
+it("keeps the charge for sent Soup that cannot be priced without saying it started", async () => {
+  const el = await mount({
+    dishes: [dish("soup", "fired")],
+    refunds: { soup: "0.00" },
+    menuBills: ["bill-soup"],
+    defaultReasonId: "house",
+    preview: async () => ({ prices: { soup: null }, expectedRefunds: [] }),
+  });
+  const calls = collect(el);
+  await el.updateComplete;
+  expect(root(el).querySelector("[data-answer='cancel.paid_still_charge']")).not.toBeNull();
+  await click(el, "[data-answer='cancel.paid_still_charge']");
+  await click(el, "[data-confirm]");
+  expect(calls).toMatchObject([{ cancellations: [{ lineId: "soup", preparationStarted: false }] }]);
+  expect(calls[0]).not.toHaveProperty("cancellations.0.refundHandoff");
+});
+
 it("shows the price after undo and reselection on approval", async () => {
   const el = await mount({
     table: "7",
