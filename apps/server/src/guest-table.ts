@@ -148,7 +148,7 @@ async function guestCourses(
 ) {
   const { locale: fallback, invoiceLocales } = await readReceiptLanguage(tx);
   const locale = matchLocale(parseAcceptLanguage(language), invoiceLocales, fallback);
-  const lines = await readBillLines(tx, billId, locale, phoneId);
+  const lines = await readBillLines(tx, billId, locale, phoneId, "guest");
   if (!lines.length) return { courses: [], setMenus: [], discount: "0.00" };
   const sets = await readBillSetMenus(tx, billId);
   const byId = new Map(lines.map((line) => [line.id, line]));

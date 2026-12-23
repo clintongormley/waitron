@@ -1,7 +1,7 @@
 import { COMP_BILL_REASON, reasonIdOf } from "./testing/cancel-line.js";
 import { billWith, lineIdOf, provisionAdjustmentVenue } from "./testing/adjustment-venue.js";
 import { holdDiscount } from "./testing/bill-discounts.js";
-import { lineServiceCancellations, workingOrderLines } from "@waitron/db";
+import { kitchenCourses, lineServiceCancellations, workingOrderLines } from "@waitron/db";
 import { seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { eq } from "drizzle-orm";
 import { saveSetMenuDraft } from "./testing/set-menu-bill-fixture.js";
@@ -18,6 +18,7 @@ import {
 } from "./testing/bill-venue.js";
 import { seedPendingCardPayment } from "./testing/bill-payment-fixture.js";
 import { setTipsForTest } from "./testing/payment-settings.js";
+import { readBillLines } from "./stored-order-lines.js";
 import { guestBillBalance } from "./guest-table.js";
 
 const suite = useVenueDb({
@@ -97,6 +98,27 @@ it("keeps a held dish separate from dishes sent without a kitchen screen", async
   expect(await readBill(billId, venue.zoneId)).toMatchObject({
     courses: [{ dishes: [{ state: "held", name: customerNameOf("Small beer") }] }],
   });
+});
+
+it("names the waiting course and its predecessor for the guest", async () => {
+  const db = suite.db;
+  const venue = await provisionBillVenue(db);
+  const { tabId } = await seatedHeldWith(venue, "Small beer", "Octopus");
+  await seedVenueSettings(db, { invoiceLocales: ["es-ES", "en-GB"] });
+  await db.insert(kitchenCourses).values([
+    { id: "first", name: "Bar", customerNames: { "en-GB": "Drinks" }, displayOrder: 1 },
+    { id: "second", name: "Mains", displayOrder: 2 },
+  ]);
+  for (const [index, courseId] of ["first", "second"].entries()) {
+    const id = await lineIdOf(venue, tabId, index + 1);
+    await db.update(workingOrderLines).set({ courseId }).where(eq(workingOrderLines.id, id));
+  }
+  expect((await readBill(tabId, venue.zoneId, "en")).courses).toMatchObject([
+    { name: "Drinks" },
+    { name: "Mains", after: "Drinks" },
+  ]);
+  const staff = await db.withReadTransaction((tx) => readBillLines(tx, tabId, "en-GB"));
+  expect(staff.find((line) => line.courseId === "first")?.course?.name).toBe("Bar");
 });
 
 it("shows the set price once and links its dish to that set", async () => {
