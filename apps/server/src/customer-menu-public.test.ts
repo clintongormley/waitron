@@ -1011,6 +1011,10 @@ async function collectionApp() {
   const { view } = await fixture();
   const origin = "https://guest.example";
   const collection = {
+    order: async (key: string) =>
+      key === "correct"
+        ? { order: { number: 42 } }
+        : ({ status: 410, error: "order.closed" } as const),
     live: async () => ({ times: [] }),
     check: vi.fn(async (): Promise<object> => ({ total: "14.00" })),
     send: vi.fn(async (): Promise<object> => ({ orderKey: "key" })),
@@ -1794,3 +1798,20 @@ it.each(["Pay", "Return"])(
     }
   },
 );
+
+it("serves the private order only with a bearer key and never caches it", async () => {
+  const { app } = await collectionApp();
+  const url = "/_order/api/order";
+  const headers = { Authorization: "Bearer correct" };
+  const response = await app.request(url, { headers });
+  expect(response.status).toBe(200);
+  expect(response.headers.get("cache-control")).toBe("no-store");
+  expect(await response.json()).toEqual({ number: 42 });
+  expect((await app.request(url + "?key=correct")).status).toBe(401);
+  expect(
+    (await app.request(url, { headers: { ...headers, Origin: "https://other.example" } })).status,
+  ).toBe(403);
+  const closed = await app.request(url, { headers: { Authorization: "Bearer old" } });
+  expect(closed.status).toBe(410);
+  expect(await closed.json()).toEqual({ error: { code: "order.closed", params: {} } });
+});

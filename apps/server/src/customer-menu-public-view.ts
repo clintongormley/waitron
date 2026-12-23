@@ -1,5 +1,6 @@
 import { checkTableOrder, placeTableOrder } from "./guest-send.js";
 import { answer, checkCollection, placeCollectionOrder } from "./collection-send.js";
+import { verifyOrderKey } from "./collection-key.js";
 import { collectionOrderView } from "./collection-view.js";
 import { checkGuestBasket } from "./guest-order.js";
 import type { TradingContext } from "./trading-context.js";
@@ -410,6 +411,15 @@ function collectionRoutes(
   const deps = { db, cfg, now, ring };
   return {
     live: collectionLive(db, venueLocale, now),
+    order: (key: string) =>
+      db.withReadTransaction(async (tx) => {
+        const at = now();
+        const proof = await verifyOrderKey(tx, ring, key, at.getTime());
+        if ("error" in proof) return proof;
+        return {
+          order: await collectionOrderView(tx, proof.workingOrderId, { now: at, payment: null }),
+        };
+      }),
     check: (body: unknown) => checkCollection(deps, body),
     async send(body: unknown, serving: () => boolean) {
       const sent = await placeCollectionOrder({ ...deps, serving }, body);

@@ -112,6 +112,7 @@ type PublicView = Pick<
     menu?: NonNullable<ReturnType<typeof createPublicMenuView>["ordering"]>["menu"];
     collection?:
       | {
+          order: (key: string) => Promise<{ order: object } | { status: 401 | 410; error: string }>;
           live: () => Promise<object>;
           check: (body: unknown) => Promise<object | CollectionRefusal>;
           send: (body: unknown, serving: () => boolean) => Promise<object | CollectionRefusal>;
@@ -252,6 +253,8 @@ export function createCustomerMenuApp(
       method === "GET" && view.ordering && pathname === "/_order/api/live/" + view.ordering.zoneId
         ? zoneLive
         : undefined;
+    const readOrder =
+      method === "GET" && pathname === "/_order/api/order" ? collection?.order : undefined;
     const collectionLive =
       method === "GET" && pathname === "/_order/api/live/collect" ? collection?.live : undefined;
     const orderMenu =
@@ -288,7 +291,7 @@ export function createCustomerMenuApp(
         isCustomerMenuAddress(address) &&
         (language === undefined || /^[a-z0-9-]+$/i.test(language)));
     const orderRequest =
-      paymentRoute || refresh || post || live || collectionLive || orderMenu || table;
+      paymentRoute || readOrder || refresh || post || live || collectionLive || orderMenu || table;
     if (!orderRequest && !page && asset === undefined && !photo && !font) return c.notFound();
     const query = url.includes("?");
     if (query && !orderRequest && !page) return c.notFound();
@@ -486,16 +489,22 @@ export function createCustomerMenuApp(
           places.active--;
         }
       }
-      if (refresh || live || collectionLive || orderMenu || table) {
+      if (refresh || readOrder || live || collectionLive || orderMenu || table) {
         const origin = c.req.header("Origin");
         if (origin !== undefined && origin !== (await publicOrigin?.()))
           return c.json({ error: { code: "request.foreign", params: {} } }, 403);
-        if (refresh) {
+        if (refresh || readOrder) {
           const pass = token;
           if (!pass) return c.json({ error: { code: "pass.invalid", params: {} } }, 401);
+          if (readOrder) {
+            const result = await readOrder(pass);
+            if ("error" in result)
+              return c.json({ error: { code: result.error, params: {} } }, result.status);
+            return reply(JSON.stringify(result.order), "application/json", "no-store");
+          }
           const wait = waitForPass(pass, true);
           if (wait) return busy(wait);
-          const result = await refresh(pass, tableRead?.[1], c.req.header("Accept-Language"));
+          const result = await refresh!(pass, tableRead?.[1], c.req.header("Accept-Language"));
           if ("error" in result)
             return c.json(
               {
