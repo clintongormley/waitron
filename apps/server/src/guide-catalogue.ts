@@ -25,6 +25,7 @@ export const GUIDE_PAGES = [
   "time-zone",
   "opening-hours",
   "servers",
+  "going-live",
   "printers",
   "devices",
   "card-readers",

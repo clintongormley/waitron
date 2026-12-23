@@ -57,6 +57,8 @@ Se o teu servidor independente non arranca e a páxina de recuperación ofrece *
 
 Nun servidor en modo Preparación, descarga antes unha [exportación da configuración](backups.md#configuration-export) se queres reutilizala. O restablecemento borra os datos do local, as copias de seguridade locais e a conexión con Waitron Cloud. Garda a exportación nun lugar ao que poidas acceder despois do restablecemento.
 
+Para abrir o restaurante de verdade coa configuración coa que practicaches, segue [Pasa a vendas reais](going-live.md).
+
 Escribe a palabra que aparece, escolle **Restablece este servidor** e volve iniciar sesión se se che pide. O servidor conserva o certificado. Agarda a que se abra a configuración inicial e escolle como queres configuralo.
 
 ## Comeza aquí se fallou o servidor principal {#emergency}

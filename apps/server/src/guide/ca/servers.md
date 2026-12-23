@@ -112,6 +112,8 @@ Si vols reutilitzar la configuració d’un servidor de preparació,
 [exporta-la](backups.md#configuration-export) abans i desa el fitxer on puguis accedir-hi després.
 El restabliment esborra les dades del local, les còpies locals i la connexió amb Waitron Cloud.
 
+Per obrir el restaurant de debò amb la configuració amb què has practicat, segueix [Passa a vendes reals](going-live.md).
+
 Escriu la paraula indicada, tria **Restableix aquest servidor** i torna a iniciar sessió si t’ho
 demana. Es conserva el certificat. Espera que s’obri la
 configuració inicial i tria com vols configurar el servidor.

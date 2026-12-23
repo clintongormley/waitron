@@ -98,6 +98,8 @@ If your standalone box fails to start and the recovery page offers **Reset this 
 
 On a Preparation box, download a [configuration export](backups.md#configuration-export) first if you want to reuse your setup. Reset erases the venue’s data, local backups and the Waitron Cloud connection. Keep the export somewhere you can reach after the reset.
 
+To open the real restaurant with the setup you practised with, follow [Going live](going-live.md).
+
 Type the word shown, choose **Reset this box** and sign in again if asked. The box keeps its certificate. Wait for Setup to open, then choose how you want to set up the box.
 
 ## Start here when the main box has failed {#emergency}
