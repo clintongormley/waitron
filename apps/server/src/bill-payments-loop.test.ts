@@ -1585,6 +1585,25 @@ it.each([-172_800_000, 600_000])(
   },
 );
 
+it("starts a paid collection early once across a till retry and the due job", async () => {
+  const due = new Date(Date.now() + 600_000);
+  const { id, tickets } = await scheduledPayment(due);
+  expect(await settle()).toMatchObject({ received: 1, errors: [] });
+  expect(tickets()).toEqual([]);
+  const start = () => send(venue.app, venue.cookie, "POST", `/api/orders/${id}/start-now`, {});
+  expect(await start()).toMatchObject({ status: 200 });
+  expect(tickets()).toHaveLength(1);
+  expect(await start()).toMatchObject({ status: 200 });
+  const job = collectionReleaseJob({
+    db: venue.db,
+    cfg: venue.cfg,
+    isPrimary: () => true,
+    now: () => due,
+  });
+  await job.pass({ now: due, signal: new AbortController().signal });
+  expect(tickets()).toHaveLength(1);
+});
+
 it("ignores a late Start now retry after staff handed over an unsent dish", async () => {
   const due = new Date(Date.now() + 600_000);
   const { id, tickets } = await scheduledPayment(due);

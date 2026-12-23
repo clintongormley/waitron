@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import type { Hono } from "hono";
 import { assertRunsPass, recheckFireSession, readyCommand } from "./till-order-commands.js";
 import { asObject, submissionIdOf } from "./bill-payments-api.js";
+import { releaseCollection } from "./collection-release.js";
 import { reprintOrderTickets } from "./kitchen-ticket-reprint.js";
 import type { TicketState } from "./kitchen-ticket-state.js";
 import { listStationsToday } from "./kitchen.js";
@@ -152,6 +153,19 @@ export function mountTillKitchenCounterRoutes(app: Hono, deps: TillApiDeps, log:
       const session = await requireSession(deps, c);
       const waiting = await listCounterWaiting({ db: deps.db });
       return c.json(await visiblePickupOrders(deps, session, waiting));
+    }),
+  );
+
+  app.post("/api/orders/:id/start-now", (c) =>
+    run(c, log, async () => {
+      const session = await requireSession(deps, c, { action: "take-orders" });
+      const id = requireUuidId(c.req.param("id"), "working_order.not_found");
+      await withTransaction(deps.db, async (tx) => {
+        const current = await recheckFireSession(tx, session);
+        await checkKitchenOrderZone(tx, current, id);
+        await releaseCollection(tx, requestCfg(deps.cfg, current), id, new Date(), "manual", log);
+      });
+      return c.body(null, 200);
     }),
   );
 
