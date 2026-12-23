@@ -1,3 +1,5 @@
+import { request as httpRequest } from "node:http";
+import { serve } from "@hono/node-server";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { request } from "node:https";
 import { tmpdir } from "node:os";
@@ -1141,3 +1143,185 @@ it("reports only the area's live menu and availability without taking the write 
   }
   expect(lock).not.toHaveBeenCalled();
 });
+
+it("returns only the verified payment state to a different browser", async () => {
+  const { view } = await fixture();
+  const id = "77777777-7777-4777-8777-777777777777";
+  const url = "/_order/api/payments/" + id;
+  const root = await guestBuild();
+  expect((await ask(cloudApp(root, view), url)).status).toBe(404);
+  const readPayment = async (ref: string) =>
+    ref === id
+      ? { state: "waiting" as const, declined: true, amount: "27.00", email: "private@example.org" }
+      : null;
+  const app = cloudApp(root, { ...view, readPayment });
+  const reply = await ask(app, url + "?state=paid");
+  expect(reply.status).toBe(200);
+  expect(reply.headers.get("cache-control")).toBe("no-store");
+  expect(await reply.json()).toEqual({ version: 1, state: "waiting", declined: true });
+  const missing = await ask(app, url.slice(0, -1) + "8");
+  expect(missing.status).toBe(404);
+  expect(await missing.json()).toEqual({ error: { code: "payment.unknown", params: {} } });
+  expect((await app.request(url, { method: "HEAD" })).status).toBe(405);
+});
+
+it("keeps menu capacity during payment reads and withholds their results after stepdown", async () => {
+  const { view } = await fixture();
+  const url = "/_order/api/payments/77777777-7777-4777-8777-777777777777";
+  let serving = true;
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  const readPayment = vi.fn(async () => {
+    await held;
+    return { state: "paid" as const, declined: false };
+  });
+  const app = createCustomerMenuApp(
+    await guestBuild(),
+    { ...view, readPayment },
+    async () => true,
+    () => {},
+    () => serving,
+  );
+  const reads = Array.from({ length: 8 }, () => ask(app, url));
+  try {
+    await vi.waitFor(() => expect(readPayment).toHaveBeenCalledTimes(8));
+    const busy = await ask(app, url);
+    expect(busy.status).toBe(429);
+    expect(await busy.json()).toEqual({ error: { code: "limit.reached", params: {} } });
+    expect((await ask(app, "/lunch/en")).status).toBe(200);
+  } finally {
+    serving = false;
+    release();
+  }
+  for (const reply of await Promise.all(reads)) {
+    expect(reply.status).toBe(503);
+    expect(reply.headers.get("retry-after")).toBe("1");
+    expect(await reply.json()).toEqual({ error: { code: "venue.unavailable", params: {} } });
+  }
+});
+
+it("accepts collection payment presses only from the public site with the order pass", async () => {
+  const { view } = await fixture();
+  const root = await guestBuild();
+  const origin = "https://guest.example.org";
+  const url = "/_order/api/payments";
+  const submissionId = "77777777-7777-4777-8777-777777777777";
+  const paymentId = "88888888-8888-4888-8888-888888888888";
+  const stop = url + "/" + paymentId + "/stop";
+  const body = JSON.stringify({ submissionId, collection: { expectedTotal: "12.30" } });
+  const headers = {
+    origin,
+    authorization: "Bearer key-123456789012",
+    "content-type": "application/json",
+  };
+  const start = { method: "POST", headers, body };
+  expect((await cloudApp(root, view).request(url, start)).status).toBe(404);
+  const payment = {
+    paymentId,
+    state: "waiting" as const,
+    declined: false,
+    payUrl: "https://example.org/pay",
+    amount: "12.30",
+    toBill: "12.30",
+    tip: "0.00",
+    stopsAt: null,
+  };
+  const writePayment = vi.fn(
+    async (): ReturnType<NonNullable<Parameters<typeof cloudApp>[1]["writePayment"]>> => ({
+      payment,
+    }),
+  );
+  const app = cloudApp(root, { ...view, writePayment }, undefined, async () => origin);
+  const post = (changes: RequestInit, target = url) =>
+    app.request(target, { ...start, ...changes });
+  expect((await post({ headers: { ...headers, origin: "null" } })).status).toBe(403);
+  expect((await post({ headers: { ...headers, authorization: "" } })).status).toBe(401);
+  expect((await post({ headers: { ...headers, "content-type": "text/plain" } })).status).toBe(400);
+  const oversized = await post({ headers: { ...headers, "content-length": "65537" } });
+  expect(oversized.status).toBe(413);
+  expect((await post({ body: " ".repeat(65537) })).status).toBe(413);
+  expect((await post({ body: "{" })).status).toBe(400);
+  expect((await post({ body: body.replace("12.30", "12.3") })).status).toBe(400);
+  expect((await post({ body: body.replace("{", '{"workingOrderId":"other",') })).status).toBe(400);
+  expect((await post({}, stop)).status).toBe(400);
+  expect((await app.request(stop, { method: "OPTIONS" })).status).toBe(405);
+  expect(writePayment).not.toHaveBeenCalled();
+  expect(await (await post({})).json()).toEqual({ payment });
+  expect(writePayment).toHaveBeenCalledWith(
+    "key-123456789012",
+    { submissionId, expectedTotal: "12.30" },
+    origin,
+  );
+  writePayment.mockResolvedValueOnce(null);
+  const busy = await post({ body: "{}" }, stop);
+  expect(busy.status).toBe(503);
+  expect(busy.headers.get("retry-after")).toBe("1");
+  expect(writePayment).toHaveBeenLastCalledWith("key-123456789012", { paymentId }, origin);
+  const error = { code: "payment.amount_changed", params: {} };
+  writePayment.mockResolvedValueOnce({ status: 409, error });
+  const refused = await post({});
+  expect(refused.status).toBe(409);
+  expect(await refused.json()).toEqual({ error });
+  for (let i = 3; i < 20; i++) expect((await post({})).status).toBe(200);
+  expect((await post({})).status).toBe(429);
+  expect(
+    (await post({ headers: { ...headers, authorization: "Bearer Key-123456789012" } })).status,
+  ).toBe(200);
+  const clock = vi.spyOn(performance, "now").mockReturnValue(performance.now() + 60001);
+  onTestFinished(() => clock.mockRestore());
+  expect((await post({})).status).toBe(200);
+});
+
+it.each(["fixed", "chunked"])(
+  "frees all eight slots after interrupted payment uploads (%s)",
+  async (format) => {
+    const { view } = await fixture();
+    const origin = "https://guest.example.org";
+    const writePayment = vi.fn(async () => null);
+    const app = cloudApp(
+      await guestBuild(),
+      { ...view, writePayment },
+      undefined,
+      async () => origin,
+    );
+    const server = serve({ fetch: app.fetch, hostname: "127.0.0.1", port: 0 });
+    onTestFinished(() => {
+      server.close();
+    });
+    await new Promise<void>((resolve) => server.once("listening", resolve));
+    const address = server.address();
+    if (!address || typeof address === "string") throw new Error("Missing port");
+    const url = "/_order/api/payments";
+    const headers = {
+      origin,
+      authorization: "Bearer key-123456789012",
+      "content-type": "application/json",
+    };
+    const upload = () =>
+      new Promise<number>((resolve, reject) => {
+        const req = httpRequest(
+          {
+            host: "127.0.0.1",
+            port: address.port,
+            path: url,
+            method: "POST",
+            headers: format === "fixed" ? { ...headers, "content-length": 100 } : headers,
+          },
+          (res) => {
+            res.resume();
+            resolve(res.statusCode!);
+          },
+        );
+        req.on("error", reject);
+        req.setTimeout(6500, () => req.destroy(new Error("No upload deadline")));
+        req.write("{");
+        onTestFinished(() => {
+          req.destroy();
+        });
+      });
+    expect(await Promise.all(Array.from({ length: 8 }, upload))).toEqual(Array(8).fill(503));
+    expect((await app.request(url, { method: "POST", headers, body: "{}" })).status).toBe(400);
+    expect(writePayment).not.toHaveBeenCalled();
+  },
+  10000,
+);
