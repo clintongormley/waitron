@@ -41,7 +41,7 @@ export const finishEn = {
   "done.heading_rebuilt": "Rebuilt from your backup",
   "done.heading_restored": "Restored from your backup",
   "done.restored_open":
-    "The box may be ready now. Open it here; your browser may warn you again. If it does not open, it is not ready yet.",
+    "The box may be ready now. Open it here; your browser may warn you again. If it does not open, try again in a few minutes.",
   "done.restored_not_found":
     "This page still cannot find the box. Open it here. If it does not open, check that it is switched on and connected to the network.",
   "done.new_tab": NEW_TAB_LINK_LABELS.en,
@@ -176,7 +176,7 @@ export const finishEs: Record<keyof typeof finishEn, string> = {
   "done.heading_rebuilt": "Reconstruido desde tu copia de seguridad",
   "done.heading_restored": "Restaurado desde tu copia de seguridad",
   "done.restored_open":
-    "Puede que el servidor ya esté listo. Ábrelo desde aquí; el navegador puede volver a avisarte. Si no se abre, aún no está listo.",
+    "Puede que el servidor ya esté listo. Ábrelo desde aquí; el navegador puede volver a avisarte. Si no se abre, inténtalo de nuevo en unos minutos.",
   "done.restored_not_found":
     "Esta página sigue sin encontrar el servidor. Ábrelo desde aquí. Si no se abre, comprueba que esté encendido y conectado a la red.",
   "done.new_tab": NEW_TAB_LINK_LABELS.es,
@@ -317,7 +317,7 @@ export const finishCa: Record<keyof typeof finishEn, string> = {
   "done.heading_rebuilt": "Reconstruït des de la còpia de seguretat",
   "done.heading_restored": "Restaurat des de la còpia de seguretat",
   "done.restored_open":
-    "Potser el servidor ja està a punt. Obre’l aquí; el navegador et pot tornar a avisar. Si no s’obre, encara no està a punt.",
+    "Potser el servidor ja està a punt. Obre’l aquí; el navegador et pot tornar a avisar. Si no s’obre, torna-ho a provar d’aquí a uns minuts.",
   "done.restored_not_found":
     "Aquesta pàgina encara no troba el servidor. Obre’l aquí. Si no s’obre, comprova que estigui encès i connectat a la xarxa.",
   "done.new_tab": NEW_TAB_LINK_LABELS.ca,
@@ -445,7 +445,7 @@ export const finishValencia = {
     "No s’ha pogut confirmar el correu del personal de Waitron Cloud.",
   "done.cloud_staff_email_link": "Obri Sistema → Correu",
   "done.restored_open":
-    "Potser el servidor ja està a punt. Obri’l ací; el navegador et pot tornar a avisar. Si no s’obri, encara no està a punt.",
+    "Potser el servidor ja està a punt. Obri’l ací; el navegador et pot tornar a avisar. Si no s’obri, torna-ho a provar d’ací a uns minuts.",
   "done.restored_not_found":
     "Esta pàgina encara no troba el servidor. Obri’l ací. Si no s’obri, comprova que estiga encés i connectat a la xarxa.",
   "done.new_tab": NEW_TAB_LINK_LABELS.valencia,

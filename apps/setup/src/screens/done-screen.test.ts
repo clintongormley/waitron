@@ -1930,7 +1930,7 @@ describe("setup-done-screen after a start that failed", () => {
 
 describe("setup-done-screen after a restore, when the box stops answering", () => {
   const OPEN_EN =
-    "The box may be ready now. Open it here; your browser may warn you again. If it does not open, it is not ready yet.";
+    "The box may be ready now. Open it here; your browser may warn you again. If it does not open, try again in a few minutes.";
   const offline = () => Promise.reject(new TypeError("Failed to fetch"));
   const statusText = (el: SetupDoneScreen) => q(el, "[data-test=status]")!.textContent!.trim();
   const rows = (el: SetupDoneScreen) =>
