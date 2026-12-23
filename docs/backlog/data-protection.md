@@ -151,10 +151,9 @@ by the answers):
   `bill_payments_no_delete` stops the row being deleted, so they stay even on a payment that failed
   or was declined and issued no invoice. The README says the
   box keeps such details and to ask the venue for them. Waits for the owner's answer below.
-  Separately, Receipt Email keeps the destination in `invoice_deliveries.recipient` for a simplified
-  receipt, and a give-back keeps the address its corrective full invoice was to go to in
-  `invoice_corrections.delivery`, never cleared, even when nothing was sent; the customer search does not read
-  that field. Include it when deciding how to handle this download gap in A739.
+  A give-back also keeps the destination of its corrective full invoice in
+  `invoice_corrections.delivery`, even when nothing was sent. The customer search
+  does not read that field. Include it when deciding how to handle this download gap in A739.
 - **A supplier found by tax number is not in the invoice customer's download.** A purchase invoice
   from a supplier who is a sole trader carries that person's name and tax number
   (`purchase_invoices.supplier_tax_id`, `packages/db/src/schema/purchase-invoices.ts`; design
