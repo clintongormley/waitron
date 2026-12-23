@@ -357,6 +357,7 @@ it.each(["mirror", "primary"] as const)(
             grossTotal: amount,
           },
           topSellers: [],
+          overpaid: { count: 0, allIssued: true, rows: [], total: "0.00" },
         });
       }
       const probe = await fetch(`${base}/api/node`);
