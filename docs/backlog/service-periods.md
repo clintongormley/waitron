@@ -33,12 +33,16 @@ which reads years 0–99 as 1900–1999, so it refuses every date in those years
 and `weekdayOf`). Changing it would change which dates the server accepts from outside (menu
 publication dates, imports), so it needs a decision.
 
-## A painted whole day depends on the day start it was saved under (found in A2301)
+## Imported opening hours depend on the day start they were saved under (found in A2301)
 
 A day painted from one business-day start to the next is stored as equal times, such as
 `04:00–04:00`. A venue file holding one, imported into a venue whose day starts at another time,
 reads as closed that day, with no message. Moving the venue's own day start is refused until the day
-is repainted. A new venue's 10:00–24:00 is not affected.
+is repainted.
+
+Any imported range that crosses the new day start is affected too, because import checks the hours
+against the old start. That includes a new venue's 10:00–24:00 when Live setup is given a start after
+10:00 and before midnight.
 
 ## Loose ends left by A720.
 
@@ -56,8 +60,8 @@ is repainted. A new venue's 10:00–24:00 is not affected.
 - **A2301, owner 2026-12-23.** A new venue starts open 10:00–24:00, seven days a week. Moving its
   business-day start to or from midnight is refused until those hours are changed, because they end
   at 00:00 (`transition_strip` in `packages/venue-service/src/business-day-schedule.ts`), as for any
-  venue that closes at midnight. From 10:00, seating a table warns about any booking later that day,
-  until the venue sets its own hours.
+  venue that closes at midnight. From 10:00, seating a table warns about any booking later in
+  that business day, until the venue sets its own hours.
 
 - **A876, watcher 2026-11-23.** When a later business-day start creates a day longer than 24 hours,
   Calendar cuts the season's opening hours and zone closures at hour 24 if the date has a special
