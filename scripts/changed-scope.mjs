@@ -10,17 +10,30 @@ import { readFileSync } from "node:fs";
 // edit to it skip the very test whose purpose is to catch that edit.
 
 /**
- * Root directories and root files that no `code`-gated job reads — the typecheck, test, build and
+ * Repository paths that no `code`-gated job reads — the typecheck, test, build and
  * mutation jobs the documentation route skips.
  *
  * NOT "no gate at all": `format:check` and `lint` read some of these, but CI runs both on EVERY push,
  * ungated. Only the LOCAL pre-push documentation route skips lint.
  *
- * ROOT-ONLY. The same names inside a package stay code — the conservative route, since the
+ * Exact paths matter. The same names inside a package stay code — the conservative route, since the
  * classifier cannot read a package's config to prove it inert.
  */
 const INERT_ROOT_PREFIXES = [".claude/rules/", ".codex/", ".vscode/", ".impeccable/"];
-const INERT_ROOT_FILES = [".gitignore", ".editorconfig"];
+const INERT_ROOT_FILES = [
+  ".gitignore",
+  ".editorconfig",
+  "bench/box-installer/README.md",
+  "bench/real-upgrade/README.md",
+  "deploy/README.md",
+  "deploy/tunnel/README.md",
+  "deploy/third-party/README.md",
+  "deploy/third-party/iosevka/README.md",
+  "deploy/third-party/iosevka/LICENSE.md",
+  "deploy/third-party/noto-sans/README.md",
+  "deploy/third-party/noto-sans-mono/README.md",
+  "deploy/third-party/unicode-cldr/README.md",
+];
 
 /**
  * The repository's own machinery. Code — a wrong classifier breaks every gating decision — but it

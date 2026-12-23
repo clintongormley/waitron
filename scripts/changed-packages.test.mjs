@@ -580,6 +580,29 @@ describe("formatScope", () => {
 
   // The third outcome, which the hook reads to skip lint, typecheck and the tests while still
   // running format:check. It must not be spelled the same as a global run.
+  it("deploy prose keeps image smoke without widening package selection", () => {
+    const readme = "deploy/README.md";
+    for (const pr of [false, true]) {
+      expect(formatScope(scopeForPaths([readme], workspace(), pr))).toBe(
+        "code=false\nscope=documentation\npackages=\nroot=false\ndeploy=true",
+      );
+    }
+    const members = () => [
+      ...WORKSPACE,
+      { name: "@waitron/bench-sqlite-failover", dir: "bench/sqlite-failover" },
+    ];
+    for (const dir of ["packages/db", "bench/sqlite-failover"]) {
+      const file = dir + "/README.md";
+      expect(scopeForPaths([readme, file], members)).toMatchObject({
+        kind: "packages",
+        packages: [members().find((m) => m.dir === dir).name],
+        deploy: true,
+      });
+    }
+    expect(scopeForPaths([readme, ".husky/pre-push"], members).kind).toBe("root");
+    expect(scopeForPaths([readme, "deploy/new.md"], members).kind).toBe("global");
+  });
+
   it("emits its own line for a documentation-only push", () => {
     expect(formatScope(scopeForPaths(["docs/backlog.md"], workspace()))).toBe(
       "code=false\nscope=documentation\npackages=\nroot=false\ndeploy=false",
@@ -975,6 +998,15 @@ describe("brand selection", () => {
     name: `@waitron/${name}`,
     dir: name === "ui" ? "packages/ui" : `apps/${name}`,
   }));
+  it("keeps all brand readers alongside deploy prose", () => {
+    expect(
+      scopeForPaths(["packages/ui/brand/README.md", "deploy/README.md"], () => packages),
+    ).toMatchObject({
+      kind: "brand",
+      packages: readers.map((name) => "@waitron/" + name),
+      deploy: true,
+    });
+  });
   it.each(["png/waitron-mark.png", "public/icon.ico", "logo.svg", "README.md"])(
     "narrows %s with or without documentation",
     (file) => {

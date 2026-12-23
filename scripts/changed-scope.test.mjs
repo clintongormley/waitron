@@ -229,8 +229,28 @@ describe("classify", () => {
     );
   });
 
-  // `code` is NECESSARY for the `image` job — its `if` is `code && (push || deploy)` — so an entry
-  // added to isInertPath for `deploy/` would stop the box image being built.
+  it("only audited prose skips package checks", () => {
+    for (const file of [
+      "bench/box-installer/README.md",
+      "bench/real-upgrade/README.md",
+      "deploy/README.md",
+      "deploy/tunnel/README.md",
+      "deploy/third-party/README.md",
+      "deploy/third-party/iosevka/README.md",
+      "deploy/third-party/iosevka/LICENSE.md",
+      "deploy/third-party/noto-sans/README.md",
+      "deploy/third-party/noto-sans-mono/README.md",
+      "deploy/third-party/unicode-cldr/README.md",
+    ])
+      expect(classify([file]).code, file).toBe(false);
+    for (const file of [
+      "deploy/third-party/nutrition-icons/README.md",
+      "deploy/new/README.md",
+      "bench/new/README.md",
+    ])
+      expect(classify([file]).code, file).toBe(true);
+  });
+
   it("classifies deploy/ as code, so a Dockerfile change still reaches the image job", () => {
     expect(classify(["deploy/Dockerfile"]).code).toBe(true);
     expect(classify(["deploy/compose.yml"]).code).toBe(true);
