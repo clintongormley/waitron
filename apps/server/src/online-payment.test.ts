@@ -20,7 +20,12 @@ import {
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { CheckoutAmountMismatch, payments, type PolledPaymentProvider } from "@waitron/payments";
+import {
+  claimAbandonedCapture,
+  CheckoutAmountMismatch,
+  payments,
+  type PolledPaymentProvider,
+} from "@waitron/payments";
 import { decimal } from "@waitron/shared";
 import {
   send,
@@ -1087,3 +1092,73 @@ it("blocks staff changes to a discount on an unpaid guest order", async () => {
   );
   expect(reply.json.code).toBe("working_order.not_open");
 });
+
+it.each(["expired", "cancelled"] as const)(
+  "claims only the released checkout once after it was %s",
+  async (release) => {
+    const { reserve, request, workingOrderId, deps } = await customerOrder();
+    const { paymentRef } = await reserve();
+    const checkoutId = randomUUID();
+    const externalRef = randomUUID();
+    const lookup = vi
+      .fn<PolledPaymentProvider["lookup"]>()
+      .mockResolvedValue(
+        release === "expired"
+          ? { state: "expired", checkoutId }
+          : { state: "pending", checkoutId, declined: false },
+      );
+    const provider = {
+      provider: "sumup",
+      initiate: vi.fn(),
+      lookup,
+      cancel: vi.fn<PolledPaymentProvider["cancel"]>().mockResolvedValue("cancelled"),
+    };
+    const refresh = (ref: string, action: "back" | "return") =>
+      refreshOnlinePayment({ ...deps, cfg: venue.cfg }, provider, workingOrderId, ref, action);
+    expect(await refresh(paymentRef, release === "expired" ? "return" : "back")).toBe("cancelled");
+    if (release === "expired") {
+      const retry = await reserve({ ...request, submissionId: randomUUID() });
+      lookup.mockResolvedValue({
+        state: "paid",
+        checkoutId: randomUUID(),
+        externalRef: randomUUID(),
+      });
+      expect(await refresh(retry.paymentRef, "return")).toBe("paid");
+    }
+    const now = venue.clock.now().instant;
+    const verified = {
+      provider: "sumup",
+      paymentRef,
+      checkoutId,
+      externalRef,
+      amount: decimal("27.00"),
+      at: now,
+      settledAt: now,
+    };
+    const claim = (input = verified) => inTx(venue, (tx) => claimAbandonedCapture(tx, input));
+    const order = () =>
+      venue.db.select().from(workingOrders).where(eq(workingOrders.id, workingOrderId));
+    const rows = () =>
+      venue.db.select().from(payments).where(eq(payments.workingOrderId, workingOrderId));
+    const before = await order();
+    const other = (await rows()).filter((row) => row.paymentRef !== paymentRef);
+    expect(await claim({ ...verified, checkoutId: randomUUID() })).toBeUndefined();
+    expect(await claim({ ...verified, amount: decimal("25.00") })).toBeUndefined();
+    const claimed = await Promise.all([claim(), claim()]);
+    expect(claimed.filter(Boolean)).toMatchObject([
+      { paymentRef, externalRef, workingOrderStatus: before[0]!.status },
+    ]);
+    const after = await rows();
+    expect(after.find((row) => row.paymentRef === paymentRef)).toMatchObject({
+      state: "captured",
+      resolutionOutcome: "failed",
+      checkoutId,
+      externalRef,
+      reconcileRemediatedAt: now.toISOString(),
+      saleId: null,
+    });
+    expect(after.filter((row) => row.paymentRef !== paymentRef)).toEqual(other);
+    expect(await order()).toEqual(before);
+    expect(fiscalRecordCount(venue, workingOrderId)).toBe(release === "expired" ? 1 : 0);
+  },
+);
