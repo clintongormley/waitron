@@ -729,6 +729,7 @@ describe("A803 pay scope", () => {
         await frame();
         const at = () => JSON.stringify(controls()[index]!.getBoundingClientRect());
         const before = at();
+        pastEarlyPress();
         await userEvent.click(controls()[index]!);
         await el.updateComplete;
         await frame();

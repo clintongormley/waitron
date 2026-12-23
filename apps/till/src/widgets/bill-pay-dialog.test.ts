@@ -872,6 +872,7 @@ it("checks the amount again after Remove tip before starting Charge", async () =
   const untippedQuote = { ...el.checkedQuote!, request, preview: withoutTip };
   el.checkedQuote = untippedQuote;
   await el.updateComplete;
+  pastEarlyPress();
   await userEvent.click(charge);
   await click(el, "[data-demo-reader-captured]");
   expect(previews).toEqual([]);
