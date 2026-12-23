@@ -33,8 +33,9 @@ import {
   writeContentLanguages,
 } from "@waitron/menu";
 import * as menuPackage from "@waitron/menu";
-import { AppError, type CustomerMenuPhotoSize } from "@waitron/shared";
+import { AppError, guestMenuWords, type CustomerMenuPhotoSize } from "@waitron/shared";
 import { eq } from "drizzle-orm";
+import { chromium } from "playwright";
 import sharp from "sharp";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { createCustomerMenuApp, startCustomerMenuListener } from "./customer-menu-public.js";
@@ -253,6 +254,31 @@ it("renders only the exact public photo recipe and withdraws it when photos are 
   );
   expect(await view.readPhoto(path)).toBeNull();
 });
+
+async function putDinnerOnline(person: string, names?: { en: string }) {
+  await withTransaction(suite.db, async (tx) => {
+    const dinner = await createMenu(tx, { name: "Dinner", names });
+    await publishMenu(tx, dinner.id, (await previewMenu(tx, dinner.id)).hash, person);
+    await saveCustomerMenuOnlineSettings(tx, dinner.id, { ...online, address: "dinner" });
+  });
+}
+
+const cloudOrigin = "https://cloud.example";
+const cloudApp = (
+  root: string,
+  view: Parameters<typeof createCustomerMenuApp>[1],
+  cloudOrigin?: string,
+  publicOrigin?: () => Promise<string | undefined>,
+) =>
+  createCustomerMenuApp(
+    root,
+    view,
+    async () => true,
+    () => {},
+    undefined,
+    publicOrigin,
+    cloudOrigin,
+  );
 
 async function guestBuild(index = guestIndex) {
   const root = await mkdtemp(join(tmpdir(), "wt-customer-build-"));
@@ -647,11 +673,7 @@ it("serves the guest build's icons with a short cache and nothing else beside th
 
 it("lists every published menu on the front page, and finds nothing for an unknown one", async () => {
   const { person, view } = await fixture();
-  await withTransaction(suite.db, async (tx) => {
-    const dinner = await createMenu(tx, { name: "Dinner", names: { en: "Dinner & <late>" } });
-    await publishMenu(tx, dinner.id, (await previewMenu(tx, dinner.id)).hash, person);
-    await saveCustomerMenuOnlineSettings(tx, dinner.id, { ...online, address: "dinner" });
-  });
+  await putDinnerOnline(person, { en: "Dinner & <late>" });
   const app = createCustomerMenuApp(
     await guestBuild(),
     view,
@@ -669,6 +691,93 @@ it("lists every published menu on the front page, and finds nothing for an unkno
   );
   for (const path of ["/supper", "/supper/en", "/_customer-menu/photos/v1/missing.webp"])
     expect((await ask(app, path)).status, path).toBe(404);
+});
+
+it.each([
+  ["en", "en"],
+  ["es", "es"],
+  ["ca", "es"],
+  ["ca-ES-valencia", "es"],
+  ["gl", "es"],
+])("ends the front page's list with the report link in %s", async (language, lang) => {
+  const words = guestMenuWords(language, "en").text.reportContent!;
+  const { person, view } = await fixture();
+  await withTransaction(suite.db, (tx) =>
+    writeContentLanguages(tx, { defaultLanguage: language, languages: [language] }),
+  );
+  await putDinnerOnline(person);
+  const root = await guestBuild();
+  const publicOrigin = vi.fn(async () => "https://guest.example");
+  const front = async (cloudOrigin?: string) =>
+    (
+      await cloudApp(root, view, cloudOrigin, publicOrigin).request("https://staff.example/")
+    ).text();
+  expect(await front()).toMatch(/<\/ul>\s*<\/main>/);
+  expect(await front()).not.toContain("report");
+  expect(publicOrigin).not.toHaveBeenCalled();
+  const html = await front(cloudOrigin);
+  expect(html).not.toContain("staff.example");
+  expect(html).toMatch(
+    new RegExp(
+      `</ul><a class="report-link" lang="[a-z]+" href="https://cloud\\.example/report#menu=https%3A%2F%2Fguest\\.example%2F&amp;lang=${lang}" target="_top">${words}</a>\\s*</main>`,
+    ),
+  );
+});
+
+it.each([
+  ["is absent", undefined],
+  ["has no answer", async () => undefined],
+  ["fails", () => Promise.reject(new Error("No route"))],
+])("leaves the address out of the list's report link when the public one %s", async (_, origin) => {
+  const { person, view } = await fixture();
+  await putDinnerOnline(person);
+  const app = cloudApp(await guestBuild(), view, cloudOrigin, origin);
+  const response = await app.request("https://staff.example/");
+  expect(response.status).toBe(200);
+  const html = await response.text();
+  expect(html).toContain('href="https://cloud.example/report#lang=en"');
+  expect(html).not.toContain("staff.example");
+});
+
+it("draws the front page's report link small, muted and easy to tap", async () => {
+  const { person, view } = await fixture();
+  await putDinnerOnline(person);
+  const app = cloudApp(await guestBuild(), view, cloudOrigin);
+  const html = await (await ask(app, "/")).text();
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await page.setContent(html);
+    const look = (name: string) =>
+      page.getByRole("link", { name }).evaluate((element) => {
+        const { fontSize, color, textDecorationLine } = getComputedStyle(element);
+        const { height, left } = element.getBoundingClientRect();
+        return { fontSize: parseFloat(fontSize), color, textDecorationLine, height, left };
+      });
+    const report = await look("Report illegal content");
+    const menu = await look("Dinner");
+    expect(report.height).toBeGreaterThanOrEqual(44);
+    expect(report.textDecorationLine).toBe("underline");
+    expect(report.fontSize).toBeLessThan(menu.fontSize);
+    expect(report.color).not.toBe(menu.color);
+    expect(report.left).toBe(
+      await page.locator(".box-page-header").evaluate((el) => el.getBoundingClientRect().left),
+    );
+  } finally {
+    await browser.close();
+  }
+});
+
+it("gives the guest page the Cloud address only where the box has one", async () => {
+  const { view } = await fixture();
+  const root = await guestBuild();
+  const snapshot = async (cloudOrigin?: string) => {
+    const app = cloudApp(root, view, cloudOrigin);
+    const body = await (await ask(app, "/lunch/en")).text();
+    return JSON.parse(/id="customer-menu-data">(.*?)<\/script>/.exec(body)![1]!) as object;
+  };
+  expect(await snapshot(cloudOrigin)).toHaveProperty("cloudOrigin", cloudOrigin);
+  expect(await snapshot()).not.toHaveProperty("cloudOrigin");
 });
 
 it("finds no front page when no menu is online", async () => {

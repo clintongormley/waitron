@@ -260,6 +260,7 @@ async function expectGuestBoot(environment: (typeof deployments)[number], guestC
         'property="og:url" content="https://menu.example.test/lunch/en"',
       ),
     });
+    expect((await read()).body).toContain(`"cloudOrigin":"${f.options.origin}"`);
     expect((await read("/management-api/session/me")).status).toBe(404);
     if (production) await expect(stat(staff)).rejects.toMatchObject({ code: "ENOENT" });
 

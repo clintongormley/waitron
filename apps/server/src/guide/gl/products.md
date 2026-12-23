@@ -558,6 +558,8 @@ na nube, ábrea para comprobar o axuste indicado na mensaxe.
 Para compartir un prato, ábreo na carta pública e copia o enderezo do navegador. Para compartilo
 noutro idioma, cambia de idioma co prato aberto e copia o novo enderezo.
 
+Cada carta pública remata con **Denunciar contido ilegal**. As denuncias chegan a Waitron, non a ti.
+
 Se desactivas unha carta publicada ou cambias o seu enderezo, substitúe as ligazóns e os códigos
 QR impresos que usaban o enderezo anterior.
 

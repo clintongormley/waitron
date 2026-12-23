@@ -1,6 +1,7 @@
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { page } from "vitest/browser";
 import {
+  DEFAULT_CUSTOMER_MENU_PRINT,
   contentLanguageDisplayName,
   guestMenuWords,
   type CustomerMenuAppearance,
@@ -9,8 +10,9 @@ import {
 } from "@waitron/shared";
 import { expectNoA11yViolations } from "@waitron/ui/src/a11y-helpers.js";
 import { WAITRON_DEFAULTS } from "@waitron/ui-core/theme/waitron";
-import { menuAppearances } from "../test/published-menu.js";
+import { menuAppearances, published } from "../test/published-menu.js";
 import { prepareMenuAppearance } from "./customer-menu-appearance.js";
+import { renderPrintMenu } from "./customer-menu-print.js";
 import { mountCustomerMenu } from "./main.js";
 import "./main.css";
 
@@ -45,18 +47,24 @@ function openMenu(
   published = menu,
   appearance?: unknown,
   logoUrl?: string,
+  {
+    address = "lunch",
+    cloudOrigin,
+    defaultLanguage = "en",
+  }: { address?: string; cloudOrigin?: string; defaultLanguage?: string } = {},
 ) {
   const data = document.createElement("script");
   data.type = "application/json";
   data.id = "customer-menu-data";
   data.textContent = JSON.stringify({
-    address: "lunch",
-    defaultLanguage: "en",
+    address,
+    defaultLanguage,
     photos,
     menu: published,
     photoUrls,
     logoUrl,
     appearance,
+    cloudOrigin,
   });
   const main = document.createElement("main");
   main.id = "customer-menu";
@@ -391,3 +399,153 @@ it.each(["light", "dark"] as const)(
     await expect.element(heading).toBeVisible();
   },
 );
+
+const cloudOrigin = "https://cloud.example";
+const reportPage = (path: string, lang: string) =>
+  `${cloudOrigin}/report#menu=${encodeURIComponent(location.origin + path)}&lang=${lang}`;
+const courseMenu = published().menu.members.find((member) => member.kind === "set_menu")!;
+const reportMenu = (language: string): PublicGuestMenu => ({
+  ...menu,
+  language,
+  members: [
+    shareableDish,
+    courseMenu,
+    {
+      ...courseMenu,
+      name: "Plain set",
+      lines: [{ ...courseMenu.lines[0]!, choices: [] }],
+    },
+  ],
+});
+const reportLinks = (root: ParentNode, name: string) =>
+  [...root.querySelectorAll("a")].filter(
+    (link) => link.textContent?.trim() === name && link.checkVisibility(),
+  );
+
+it.each([
+  ["en", "en"],
+  ["es", "es"],
+  ["ca-ES", "es"],
+  ["ca-ES-valencia", "es"],
+  ["gl", "es"],
+])("ends the menu, a dish and a set menu with the report link in %s", async (language, lang) => {
+  const { text } = guestMenuWords(language, "en");
+  const name = text.reportContent!;
+  const back = text.backToMenu!;
+  await page.viewport(390, 844);
+  const menuPath = `/lunch/${language}`;
+  atPath(menuPath);
+  const main = openMenu("none", {}, reportMenu(language), undefined, undefined, { cloudOrigin });
+  const shadow = main.querySelector("customer-menu-page")!.shadowRoot!;
+  const link = page.getByRole("link", { name, exact: true });
+  const isLastLine = async (path: string) => {
+    await expect.element(link).toHaveAttribute("href", reportPage(path, lang));
+    const element = link.element() as HTMLElement;
+    const box = element.getBoundingClientRect();
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    const article = shadow.querySelector("article")!;
+    const style = getComputedStyle(article);
+    expect(box.left).toBe(article.getBoundingClientRect().left + parseFloat(style.paddingLeft));
+    const lines = [
+      ...shadow.querySelectorAll("p, li, h2, footer, .declarations, .set-menu"),
+    ].filter((item) => item.checkVisibility());
+    expect(lines.length).toBeGreaterThan(0);
+    for (const item of lines)
+      expect(item.getBoundingClientRect().bottom).toBeLessThanOrEqual(box.top);
+    expect(element.closest("[lang]")).toHaveAttribute(
+      "lang",
+      guestMenuWords(language, "en").language,
+    );
+    expect(getComputedStyle(element).textDecorationLine).toBe("underline");
+    expect(element).toHaveAttribute("target", "_top");
+  };
+  await isLastLine(menuPath);
+
+  await page.getByRole("link", { name: "Roast pepper", exact: true }).click();
+  await isLastLine(`${menuPath}/dish/${dishId}`);
+  await page.getByRole("button", { name: back }).click();
+  for (const set of [courseMenu.name, "Plain set"]) {
+    await page.getByRole("button", { name: set, exact: true }).click();
+    await expect.element(page.getByRole("heading", { level: 1, name: set })).toBeVisible();
+    await isLastLine(menuPath);
+    await page.getByRole("button", { name: back }).click();
+    await expect.element(page.getByRole("link", { name: "Roast pepper" })).toBeVisible();
+  }
+});
+
+it("opens the report form in the language of the link's words", async () => {
+  atPath("/lunch/eu");
+  openMenu("none", {}, reportMenu("eu"), undefined, undefined, {
+    cloudOrigin,
+    defaultLanguage: "es",
+  });
+  await expect
+    .element(page.getByRole("link", { name: "Denunciar contenido ilegal", exact: true }))
+    .toHaveAttribute("href", reportPage("/lunch/eu", "es"));
+});
+
+it("keeps a menu address that needs encoding whole in the report link", async () => {
+  const path = "/bar%20%26%20grill/en";
+  atPath(path);
+  openMenu("none", {}, reportMenu("en"), undefined, undefined, {
+    address: "bar & grill",
+    cloudOrigin,
+  });
+  const link = page.getByRole("link", { name: "Report illegal content" });
+  await expect.element(link).toHaveAttribute("href", reportPage(path, "en"));
+  const { hash } = new URL((link.element() as HTMLAnchorElement).href);
+  expect(new URLSearchParams(hash.slice(1)).get("menu")).toBe(location.origin + path);
+});
+
+it("has no report link without a Cloud address", async () => {
+  atPath("/lunch/en");
+  const name = "Report illegal content";
+  const main = openMenu("none", {}, reportMenu("en"));
+  const customer = main.querySelector("customer-menu-page")!;
+  await customer.updateComplete;
+  expect(reportLinks(customer.shadowRoot!, name)).toEqual([]);
+  await page.getByRole("link", { name: "Roast pepper", exact: true }).click();
+  await expect.element(page.getByRole("heading", { level: 1, name: "Roast pepper" })).toBeVisible();
+  expect(reportLinks(customer.shadowRoot!, name)).toEqual([]);
+  customer.cloudOrigin = cloudOrigin;
+  await customer.updateComplete;
+  expect(reportLinks(customer.shadowRoot!, name)).toHaveLength(1);
+});
+
+it("leaves the report link off the printed menu", async () => {
+  atPath("/lunch/en");
+  const name = "Report illegal content";
+  const main = openMenu("none", {}, reportMenu("en"), undefined, undefined, { cloudOrigin });
+  const customer = main.querySelector("customer-menu-page")!;
+  await customer.updateComplete;
+  expect(customer.shadowRoot!.textContent).toContain(name);
+  const frame = document.createElement("iframe");
+  onTestFinished(() => frame.remove());
+  document.body.append(frame);
+  const paper = frame.contentDocument!;
+  await renderPrintMenu(paper, {
+    menuId: "lunch",
+    menu: reportMenu("en"),
+    defaults: WAITRON_DEFAULTS,
+    preferences: DEFAULT_CUSTOMER_MENU_PRINT,
+    defaultLanguage: "en",
+  });
+  expect(paper.body.textContent).toContain("Roast pepper");
+  expect(paper.body.textContent).not.toContain(name);
+  expect(paper.querySelectorAll("a")).toHaveLength(0);
+});
+
+it.each(["light", "dark"] as const)("draws an accessible report link in %s", async (theme) => {
+  await page.viewport(390, 844);
+  atPath("/lunch/en");
+  const main = openMenu(
+    "none",
+    {},
+    reportMenu("en"),
+    prepareMenuAppearance(WAITRON_DEFAULTS, menuAppearances[theme]),
+    undefined,
+    { cloudOrigin },
+  );
+  await expect.element(page.getByRole("link", { name: "Report illegal content" })).toBeVisible();
+  await expectNoA11yViolations(main);
+});

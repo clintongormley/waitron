@@ -558,6 +558,8 @@ segueix-lo per comprovar l’ajust que indica el missatge.
 Per compartir un plat, obre’l a la carta pública i copia l’adreça del navegador.
 Per compartir el mateix plat en un altre idioma, canvia d’idioma amb el plat obert i copia l’adreça nova.
 
+Cada carta pública acaba amb **Denuncia contingut il·legal**. Les denúncies arriben a Waitron, no a tu.
+
 Quan desactives una carta en línia o en canvies l’adreça, substitueix els enllaços i els codis QR impresos que
 feien servir l’adreça anterior.
 

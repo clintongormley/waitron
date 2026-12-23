@@ -287,3 +287,74 @@ it("removes the plus for unknown allergens when the guest excludes fish", async 
     .toBeVisible();
   expect(button("Add Soup").query()).toBeNull();
 });
+
+async function openReportableMenu() {
+  vi.spyOn(history, "pushState").mockImplementation(() => {});
+  customer.standalone = true;
+  customer.publicMenuPath = "/table/en";
+  customer.cloudOrigin = "https://cloud.example";
+  customer.menu = {
+    ...menu,
+    ordering: { edition: "lunch", maxQuantity: 4 },
+    members: [
+      ...Array.from({ length: 30 }, (_, i) => ({
+        ...soup,
+        name: `Soup ${i}`,
+        menuItemId: `soup-${i}`,
+        dishId: `dish-${i}`,
+        description: "Slowly cooked with vegetables from the garden. ".repeat(40),
+      })),
+      published().menu.members[0]!,
+    ],
+  };
+  customer.place = "Table 7";
+  document.body.append(customer);
+  await customer.updateComplete;
+  await button("Add Soup 0").click();
+}
+const reportLink = page.getByRole("link", { name: "Report illegal content", exact: true });
+
+it("keeps the report link clear of the order bar at the end of the menu, a dish and a set menu", async () => {
+  const size = [innerWidth, innerHeight] as const;
+  try {
+    await page.viewport(390, 500);
+    await openReportableMenu();
+    const expectTappableAtTheEnd = async () => {
+      await expect.element(reportLink).toBeVisible();
+      scrollTo(0, document.documentElement.scrollHeight);
+      expect(scrollY).toBeGreaterThan(0);
+      const link = reportLink.element();
+      const box = link.getBoundingClientRect();
+      expect(box.top).toBeGreaterThanOrEqual(0);
+      expect(box.bottom).toBeLessThanOrEqual(innerHeight);
+      for (const y of [box.top + 1, box.bottom - 1])
+        expect(customer.shadowRoot!.elementFromPoint(box.left + box.width / 2, y)).toBe(link);
+      return box;
+    };
+    const box = await expectTappableAtTheEnd();
+    await expect.element(button("View order (1) €4.15")).toBeVisible();
+    const bar = customer.shadowRoot!.querySelector(".order-bar")!.getBoundingClientRect();
+    expect(box.bottom).toBeLessThanOrEqual(bar.top);
+
+    await page.getByRole("link", { name: "Soup 0", exact: true }).click();
+    await expect.element(page.getByRole("heading", { level: 1, name: "Soup 0" })).toBeVisible();
+    await expectTappableAtTheEnd();
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    await button("Two courses").click();
+    await expect
+      .element(page.getByRole("heading", { level: 1, name: "Two courses" }))
+      .toBeVisible();
+    await page.viewport(390, 240);
+    await expectTappableAtTheEnd();
+  } finally {
+    await page.viewport(...size);
+  }
+});
+
+it("leaves the report link off Your order", async () => {
+  await openReportableMenu();
+  await expect.element(reportLink).toBeVisible();
+  await button("View order (1) €4.15").click();
+  await expect.element(page.getByRole("heading", { name: "Your order" })).toBeVisible();
+  expect(reportLink.query()).toBeNull();
+});

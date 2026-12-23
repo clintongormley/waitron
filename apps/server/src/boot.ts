@@ -4568,7 +4568,7 @@ async function bootServer(
   const startCustomer = () =>
     customerConfig && customerView && cloudConnection
       ? startCustomerMenuListener(
-          { ...customerConfig, stateDir: config.stateDir },
+          { ...customerConfig, stateDir: config.stateDir, cloudOrigin },
           customerView,
           log,
           config.environment === "production"
