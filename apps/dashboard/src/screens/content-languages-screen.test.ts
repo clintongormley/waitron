@@ -276,6 +276,9 @@ describe("content languages screen", () => {
   it("sorts the other languages by their English names in English", async () => {
     setLocale("en-GB");
     const el = await mount(api());
+    expect(q(el, "[slot=intro]")!.textContent!.trim()).toBe(
+      "A blank name shows in Catalan, your main language.",
+    );
     expect(shown(el)).toEqual(["Catalan", "English", "German"]);
   });
 

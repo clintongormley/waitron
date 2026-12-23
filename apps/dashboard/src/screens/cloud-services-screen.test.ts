@@ -229,6 +229,14 @@ it.each(["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"])(
       api,
     });
     await flush(el);
+    if (locale === "en") {
+      expect(el.shadowRoot!.textContent).toContain(
+        "After restoring a backup, connect the venue again.",
+      );
+      expect(el.shadowRoot!.textContent).not.toContain(
+        "Connect this venue to your Waitron Cloud account.",
+      );
+    }
     click(el, "connect");
     const link = () => cloudError(el)?.querySelector<HTMLAnchorElement>("a");
     await expect.poll(() => link()?.getAttribute("href")).toBe(address);

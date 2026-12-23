@@ -796,8 +796,7 @@ export const en = {
   "folders.close_named": "Close {name}",
 
   "nav.cloud": "Cloud services",
-  "cloud.intro":
-    "Connect this venue to your Waitron Cloud account. After restoring a backup, connect the venue again.",
+  "cloud.intro": "After restoring a backup, connect the venue again.",
   "cloud.replacement_intro": "Reconnect this restored test box to its existing Cloud venue.",
   "cloud.replacement_request": "Request reconnection",
   "cloud.replacement_reissue": "Get a fresh reconnection request",
@@ -1163,8 +1162,7 @@ export const en = {
   "content_languages.title": "Translations",
   "content_languages.load_error": "Languages could not be loaded.",
   "content_languages.retry": "Try again",
-  "content_languages.help":
-    "The names customers see, in each language you offer. A blank name shows in {main}, your main language.",
+  "content_languages.help": "A blank name shows in {main}, your main language.",
   "content_languages.default": "Main language",
   "content_languages.enabled": "Enabled languages",
   "content_languages.inherits": "Blank names use {language}",
@@ -4790,8 +4788,7 @@ export const en = {
     "Version {number} of {menu} goes live at the date and time you choose, on the venue's clock ({zone}).",
   "menu_publications.move_action": "Change time",
   "add_to_menus.heading": "Add {name} to menus",
-  "add_to_menus.intro":
-    "{name} is saved. Choose where it goes on your menus, or skip this and add it later from Menus.",
+  "add_to_menus.intro": "{name} is saved.",
   "add_to_menus.top_level": "Top level",
   "add_to_menus.place_top_level": "Top level of {menu}",
   "add_to_menus.shared": "Also on {menus}",
@@ -5423,7 +5420,7 @@ export const en = {
   "box_status.restart_help": "Use it when an alert says to. Tills stop selling until it is back.",
   "box_status.restart_help_guide": "More about restarting the box",
   "box_status.fillers":
-    "Choose how many archives to keep on Backups. Older archives are removed only after a new backup succeeds, or before a backup that is short of room; this cannot free a full disk now. Leave without changes to stop. Keep your database, backup encryption key and saved backups.",
+    "Choose how many archives to keep on Backups. Older archives are removed only after a new backup succeeds, or before a backup that is short of room; this cannot free a full disk now. Keep your database, backup encryption key and saved backups.",
   "box_status.checks_unavailable":
     "Some checks could not be made, so this page may not show every problem.",
   "box_status.other_alerts": "{count} other alerts",
@@ -6158,8 +6155,7 @@ export const es: Record<StringKey, string> = {
   "folders.close_named": "Cerrar {name}",
 
   "nav.cloud": "Servicios Cloud",
-  "cloud.intro":
-    "Conecta este local con tu cuenta de Waitron Cloud. Después de restaurar una copia, vuelve a conectarlo.",
+  "cloud.intro": "Después de restaurar una copia, vuelve a conectarlo.",
   "cloud.replacement_intro":
     "Vuelve a conectar este servidor de prueba restaurado con su local existente en Cloud.",
   "cloud.replacement_request": "Solicitar reconexión",
@@ -6540,8 +6536,7 @@ export const es: Record<StringKey, string> = {
   "content_languages.title": "Traducciones",
   "content_languages.load_error": "No se pudieron cargar los idiomas.",
   "content_languages.retry": "Reintentar",
-  "content_languages.help":
-    "Los nombres que ven los clientes en cada idioma que ofreces. Los nombres en blanco se muestran en {main}, tu idioma principal.",
+  "content_languages.help": "Los nombres en blanco se muestran en {main}, tu idioma principal.",
   "content_languages.default": "Idioma principal",
   "content_languages.enabled": "Idiomas disponibles",
   "content_languages.inherits": "Los nombres en blanco usan {language}",
@@ -10255,8 +10250,7 @@ export const es: Record<StringKey, string> = {
     "La versión {number} de {menu} se publica en la fecha y la hora que elijas, según el reloj del local ({zone}).",
   "menu_publications.move_action": "Cambiar la hora",
   "add_to_menus.heading": "Añadir {name} a las cartas",
-  "add_to_menus.intro":
-    "{name} está guardado. Elige dónde va en tus cartas, u omite este paso y añádelo más tarde desde Cartas.",
+  "add_to_menus.intro": "{name} está guardado.",
   "add_to_menus.top_level": "Nivel principal",
   "add_to_menus.place_top_level": "Nivel principal de {menu}",
   "add_to_menus.shared": "También en {menus}",
@@ -10916,7 +10910,7 @@ export const es: Record<StringKey, string> = {
     "Úsalo cuando una alerta lo indique. Las cajas no pueden vender hasta que vuelva.",
   "box_status.restart_help_guide": "Más sobre reiniciar el servidor",
   "box_status.fillers":
-    "Elige cuántas copias conservar en Copias de seguridad. Las antiguas solo se borran después de guardar una nueva, o antes de una copia si falta sitio; esto no libera espacio de inmediato en un disco lleno. Sal sin hacer cambios para parar. Conserva la base de datos, la clave de cifrado de copias y las copias guardadas.",
+    "Elige cuántas copias conservar en Copias de seguridad. Las antiguas solo se borran después de guardar una nueva, o antes de una copia si falta sitio; esto no libera espacio de inmediato en un disco lleno. Conserva la base de datos, la clave de cifrado de copias y las copias guardadas.",
   "box_status.checks_unavailable":
     "Algunas comprobaciones no se han podido hacer, así que esta página puede no mostrar todos los problemas.",
   "box_status.other_alerts": "{count} avisos más",

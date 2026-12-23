@@ -65,8 +65,7 @@ export const galicianLanguageSettings = {
   "venue_languages.blank_names": "Nomes en branco",
   "venue_languages.blank_change": "noutros idiomas amósanse en {language} en vez de en {old}.",
   "content_languages.title": "Traducións",
-  "content_languages.help":
-    "Os nomes que ve a clientela en cada idioma que ofreces. Se un nome queda en branco, amósase en {main}, o idioma principal.",
+  "content_languages.help": "Se un nome queda en branco, amósase en {main}, o idioma principal.",
   "content_languages.default": "Idioma principal",
   "content_languages.enabled": "Idiomas activados",
   "content_languages.inherits": "Os nomes en branco amósanse en {language}",

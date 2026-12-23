@@ -286,8 +286,7 @@ export const galicianProducts = {
   "product.ordering_not_sold_separately_hint": "Só como extra doutro prato.",
   "product.filter_ordering_all": "Calquera opción de pedido",
   "add_to_menus.heading": "Engade {name} ás cartas",
-  "add_to_menus.intro":
-    "Gardouse {name}. Escolle onde vai nas cartas ou omite este paso e engádeo máis adiante desde «Cartas».",
+  "add_to_menus.intro": "Gardouse {name}.",
   "add_to_menus.top_level": "Nivel superior",
   "add_to_menus.place_top_level": "Nivel superior de {menu}",
   "add_to_menus.shared": "Tamén en {menus}",

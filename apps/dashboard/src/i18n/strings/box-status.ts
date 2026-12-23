@@ -307,7 +307,7 @@ export const catalanBoxStatus = {
     "Reinicia’l quan ho indiqui un avís. Les caixes deixen de vendre fins que torni.",
   "box_status.restart_help_guide": "Més informació sobre com reiniciar el servidor",
   "box_status.fillers":
-    "Tria quants arxius vols conservar a «Còpies de seguretat». Els arxius antics només s’eliminen quan acaba bé una còpia nova o abans d’una còpia que necessita més espai. Això no allibera un disc que ja és ple. Per aturar-te, surt sense fer canvis. Conserva la base de dades, la clau de xifratge i les còpies desades.",
+    "Tria quants arxius vols conservar a «Còpies de seguretat». Els arxius antics només s’eliminen quan acaba bé una còpia nova o abans d’una còpia que necessita més espai. Això no allibera un disc que ja és ple. Conserva la base de dades, la clau de xifratge i les còpies desades.",
   "box_status.checks_unavailable":
     "No s’han pogut fer algunes comprovacions. Pot ser que la pàgina no mostri tots els problemes.",
   "box_status.other_alerts": "{count} avisos més",
@@ -479,7 +479,7 @@ export const valencianBoxStatus = {
   "box_status.restart_help":
     "Reinicia’l quan ho indique un avís. Les caixes deixen de vendre fins que torne.",
   "box_status.fillers":
-    "Tria quants arxius vols conservar a «Còpies de seguretat». Els arxius antics només s’eliminen quan acaba bé una còpia nova o abans d’una còpia que necessita més espai. Això no allibera un disc que ja està ple. Per a parar, ix sense fer canvis. Conserva la base de dades, la clau de xifratge i les còpies guardades.",
+    "Tria quants arxius vols conservar a «Còpies de seguretat». Els arxius antics només s’eliminen quan acaba bé una còpia nova o abans d’una còpia que necessita més espai. Això no allibera un disc que ja està ple. Conserva la base de dades, la clau de xifratge i les còpies guardades.",
   "box_status.checks_unavailable":
     "No s’han pogut fer algunes comprovacions. Pot ser que la pàgina no mostre tots els problemes.",
   "box_status.alerts_unavailable": "No s’han pogut carregar els avisos.",

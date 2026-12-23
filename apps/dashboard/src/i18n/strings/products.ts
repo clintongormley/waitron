@@ -287,8 +287,7 @@ export const catalanProducts = {
   "product.ordering_not_sold_separately_hint": "Només com a extra d’un altre plat.",
   "product.filter_ordering_all": "Qualsevol opció de comanda",
   "add_to_menus.heading": "Afegeix {name} a les cartes",
-  "add_to_menus.intro":
-    "S’ha desat {name}. Tria on va a les cartes o omet aquest pas i afegeix-lo més endavant des de «Cartes».",
+  "add_to_menus.intro": "S’ha desat {name}.",
   "add_to_menus.top_level": "Nivell superior",
   "add_to_menus.place_top_level": "Nivell superior de {menu}",
   "add_to_menus.shared": "També a {menus}",
@@ -427,8 +426,7 @@ export const valencianProducts = {
   "product.saved_hidden": "S’ha guardat {name}, però la busca o els filtres l’amaguen.",
   "product.change_takeaway_vat": "Canvia l’IVA per a emportar",
   "add_to_menus.heading": "Afig {name} a les cartes",
-  "add_to_menus.intro":
-    "S’ha guardat {name}. Tria on va a les cartes o omet este pas i afig-lo més avant des de «Cartes».",
+  "add_to_menus.intro": "S’ha guardat {name}.",
   "add_to_menus.shared_note":
     "Si afiges un producte ací, també s’afig a totes les cartes que inclouen esta carta.",
   "add_to_menus.load_error": "S’ha guardat {name}, però no s’ha afegit a cap carta.",
