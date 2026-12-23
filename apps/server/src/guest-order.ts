@@ -116,6 +116,14 @@ export async function checkGuestBasket(
         if ((offer.variants.length > 0 || p.variantId !== undefined) && !variant)
           return refused("choice", key);
         if (!takesExtras(variant?.unit ?? offer.unit)) return refused("choice", key);
+        for (const { listId, picks } of p.extras) {
+          const list = offer.offeredModifiers.find((entry) => entry.id === listId);
+          if (list?.kind !== "extras") continue;
+          for (const { productId } of picks) {
+            if (list.items.find((item) => item.productId === productId)?.available === false)
+              return refused("sold_out", key);
+          }
+        }
         dishes.push({
           id: String(dishes.length),
           productId: offer.productId,

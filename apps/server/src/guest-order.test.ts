@@ -286,3 +286,22 @@ it("bounds lines, set picks and quantities and accepts only guest fields", async
     await expect(check(lines)).rejects.toMatchObject({ code: "management.request_invalid" });
   }
 });
+it("marks only the line with a sold-out extra", async () => {
+  const available = (available: boolean) =>
+    inTx(spec.venue, (tx) => updateProduct(tx, spec.bread.picks[0]!.productId, { available }));
+  try {
+    await available(false);
+    await expect(check([dish()], "12.00")).resolves.toMatchObject({
+      total: "12.00",
+      differences: [],
+    });
+    await expect(
+      check([dish(), { ...dish(), key: "c", extras: [spec.bread] }]),
+    ).resolves.toMatchObject({
+      lines: [],
+      differences: [{ key: "c", what: "sold_out" }],
+    });
+  } finally {
+    await available(true);
+  }
+});
