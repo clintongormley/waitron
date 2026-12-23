@@ -12,7 +12,7 @@ Read: `widgets/sent-orders.ts`, `widgets/sent-row-open.ts`, `widgets/leaving-she
 
 | Need | Already there | Use |
 |---|---|---|
-| Close a sheet whose content has gone | `heldAsItLeaves(content, true)`, used by the draft dishes (`till-table-order-draft-panel.ts:280`) | First choice; see the caution below |
+| Close a sheet whose content has gone | `heldAsItLeaves(content, true)`, used by the draft dishes (`till-table-order-draft-panel.ts:280`) | Not used: it closes too early when portions are on separate lines, see part 1 |
 | Money a bill's waiting cards hold | `fundsOf(...).reserved` in `bill-payment-rows.ts`, sent as a balance's `reserved` | Used as it is |
 | What Pay says with a card waiting | `#besideCards` in `till-table-order-pay-summary.ts` (A2303) | Used for the shown bill |
 
@@ -30,21 +30,35 @@ Read: `widgets/sent-orders.ts`, `widgets/sent-row-open.ts`, `widgets/leaving-she
 press **Serve 1**. An empty sheet stays over a blurred order for ten seconds. Pay, Tables, Bill actions and
 Undo cannot be pressed.
 
-*Cause, read in the code, to be shown by the failing test:* once the dish is served, `sheet()`
+*Cause, shown by running it in the plan's review:* once the dish is served, `sheet()`
 (`till-table-order-sent-dishes.ts:703`) finds no line for the choices it was showing and returns `nothing`.
 `sentOpenControls` (`sent-row-open.ts:255`) passes that to `heldAsItLeaves` without `closes`, so nobody closes
 the sheet until the served course moves to Done, when the row is no longer drawn.
 
-*Change:* the sheet closes once a serve leaves nothing on the row to serve. With some left (Serve 1 of 3) it
-stays, as now. The Undo strip stays as it is, for Serve 1 and Serve all.
+When another portion of the dish was served earlier, or the portion belongs to an unfolded row, the row moves
+to the served one and `updated()` in `sent-orders.ts` opens the sheet again there, over Undo.
 
-*Caution:* the content is also `nothing` for a moment when a sheet has just opened and its line is not known
-yet. The sheet must not close then. If `closes` cannot tell the two apart, close it from the serve instead.
+*Change:* in `TillSentOrders.willUpdate`, straight after the open row is followed (`#open.keep`): when the row
+had something left to serve as it was opened or last served from (`Opened.left`), and the row it now stands in
+has nothing left, hide the sheet, close the open row and do not show it again. This also closes it when another
+till serves the dish. A served dish opened on purpose had nothing left, so it stays. After a keyboard serve, set
+`#focusing` around the hide and hold `#focusAfterServe` until the list is no longer busy: the row's button is
+disabled until then (`sent-row.ts:188`). Do not use `heldAsItLeaves(…, true)`: with portions on separate lines
+it closes the sheet with one still to serve, and it misses the sheet that opens again on the served row.
 
-*Tests, in a real browser:* one portion, Serve 1: the sheet has gone and Undo can be pressed, at 390 and
-1280 px; two of three left: it stays and Serve still works; Serve {N}: it closes; a refused serve: it stays
-with its choices; opening a dish, and opening a served dish, still shows the sheet; served from the keyboard,
-focus lands on the dish's row, not on the page.
+`sent-orders.ts` has 999 lines of 1,000: put the closing rule in `sent-row-open.ts`, and move an existing piece
+out first if needed.
+
+*Existing tests:* about 14 in `sent-row-open.test.ts` (5) and `sent-row-unfold.test.ts` (9) expect the sheet to
+stay after the last serve. The queue item changes exactly that. Change only that expectation, keep what each says
+about the row staying unfolded, Undo and focus, and list each in the pull request.
+
+*Tests, at the app or order-screen level in a real browser* (in the sent list alone a served dish's sheet is
+always empty): one portion, Serve 1: the sheet has gone and Undo can be pressed, at 390 and 1280 px; Serve {N}:
+closes; two portions on separate lines: the first Serve 1 keeps the sheet and the second closes it; the last
+portion with one served earlier; one portion of an unfolded row; a refused serve: stays with its choices; a dish
+just opened, and a served dish opened: the sheet shows; served from the keyboard on separate lines: focus ends on
+the dish's row, not on the page.
 
 ## 2. The table's total and the other bills' rows say what Pay says
 
@@ -56,20 +70,26 @@ so that the bills add up alike.
 
 *Change:*
 - The box adds `reserved` to a party bill when cards are waiting on it (same meaning as a balance's
-  `reserved`, absent at zero), from the payments that read already holds; no extra query.
-  `parties.ts` is at its limit of 1,000 lines: put new code in another file.
-- On the till, one function gives what a bill leaves to pay beside its waiting cards, never below zero. It is
-  used by the table's total (`billsOwed`), whether that total shows, and the amount on another bill's row.
-  The shown bill's part is Pay's own figure.
-- `stillOwed`, `outstanding` and every other reader of them stay as they are: closing, deferring, refunds,
-  Pay and the floor plan must still count money that has not arrived. A bill whose cards take all of it still
-  counts as open and unpaid.
-- The till must read the bills again when `reserved` changes, or the figure goes stale: check `billsSeen` and
-  `outstandingAmountsSeen` (`bill-state.ts:334`, `:346`), and what tells a second till.
+  `reserved`, absent at zero), with `fundsOf` over the payments `readPartyBills` already holds, that bill's only;
+  no extra query. `parties.ts` is at its limit of 1,000 lines and needs the field and the call, so it must give
+  up lines first.
+- On the till, one function gives what a bill leaves to pay: owed + unsent − waiting, then never below zero.
+  It is used by the table's total (`billsOwed`), whether that total shows, the amount on another bill's row, and
+  the next bill offered after paying (`settlement-document-dialog.ts:571`, the shown amount only). The shown
+  bill's part is Pay's own figure (`#payEstimate`); correct the comments this makes false.
+- When waiting cards take all of a bill, its row shows no amount, as Pay does, and it does not count towards
+  whether "Still to pay at this table" shows. It is still open and unpaid everywhere else.
+- `stillOwed`, `outstanding`, `owesPayment`, `nextPaidBill`, `billsSeen` and `outstandingAmountsSeen` stay as
+  they are: closing, deferring, refunds, Pay and the floor plan must still count money that has not arrived.
+  A second till needs no change: a change to `bill_payments` already makes it read the bills again.
 
-*Tests:* on the box: waiting, received, declined, two cards, none. On the till: Bill 1's row and the table's
-total, seen from Bill 1 and from Bill 2; all of one bill waiting; with an unsent dish; the card then fails and
-the old figures come back; no card waiting, unchanged.
+*Existing test:* "keeps the table's total and gives the bill list Pay's amount" (from A2303) expects 15.00; it
+becomes 11.00 with 4.00 waiting, and no line with 10.00 waiting. The queue item asks for that.
+
+*Tests:* on the box: cards waiting on both of a party's bills, received, declined, two cards on one, a "replace"
+one left out, none. On the till: Bill 1's row and the table's total, seen from Bill 1 and from Bill 2; all of one
+bill waiting; with an unsent dish; a new bills read with another `reserved` changes both figures; no card
+waiting, unchanged; the next bill offered after paying.
 
 ## How it is built
 
@@ -84,6 +104,7 @@ files:
 - apps/till/src/**
 - apps/server/src/part*
 - apps/server/src/bill-payment-rows*
+- apps/server/src/till-api.parties.test.ts
 - apps/server/src/guide/*/table-service.md
 - docs/backlog*
 - docs/superpowers/plans/2026-12-23-o-a2311-serve-and-table-total.md
