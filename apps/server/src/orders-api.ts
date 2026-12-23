@@ -1,4 +1,6 @@
 import "./errors.js";
+import { mountOrderMoneyApi } from "./order-money-api.js";
+import { visibleOrderPerson } from "./orders-api-visibility.js";
 import type { Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { and, asc, eq } from "drizzle-orm";
@@ -29,7 +31,6 @@ import {
   FILTER_TEXT_MAX,
   ORDER_STATUS_FILTERS,
   listOrderStaff,
-  listOrders,
   listOrdersTablePage,
   optionalSearch,
   orderScope,
@@ -148,27 +149,7 @@ export interface OrdersApiDeps {
 }
 
 export function mountOrdersApi(app: Hono, deps: OrdersApiDeps, log: Logger): void {
-  /** The session's person; without `report.view`, only once their Orders list shows the order. */
-  const visibleOrderPerson = async (
-    tx: Transaction,
-    sessionId: string,
-    id: string,
-  ): Promise<string> => {
-    const { personId, authority } = await resolveManagementSession(tx, sessionId);
-    if (!holds(authority, "report.view")) {
-      const clock = await resolveVenueClock(tx, deps.cfg.nodeId);
-      const { rows } = await listOrders(tx, {
-        status: "all",
-        dates: "any",
-        credited: false,
-        limit: 1,
-        only: id,
-        scope: orderScope(authority, clock),
-      });
-      if (rows.length === 0) throw new AppError("working_order.not_found", { workingOrderId: id });
-    }
-    return personId;
-  };
+  mountOrderMoneyApi(app, deps, log);
 
   /** For a read: a failed check reads as no mail. */
   const readEmailTransport = (): Promise<boolean> =>
@@ -316,7 +297,7 @@ export function mountOrdersApi(app: Hono, deps: OrdersApiDeps, log: Logger): voi
       const printerId = requireBodyUuid(body.printerId, "printerId").toLowerCase();
       await assertDeviceCapability(deps, c, "print-receipt", "reprint");
       const queued = await withTransaction(deps.db, async (tx) => {
-        const personId = await visibleOrderPerson(tx, sessionId, id);
+        const personId = await visibleOrderPerson(deps.cfg.nodeId, tx, sessionId, id);
         return reprintOrderReceipt(tx, deps, id, printerId, personId);
       });
       return c.json(queued, 202);
@@ -362,7 +343,7 @@ export function mountOrdersApi(app: Hono, deps: OrdersApiDeps, log: Logger): voi
       const printerId = requireBodyUuid(body.printerId, "printerId").toLowerCase();
       await assertDeviceCapability(deps, c, "print-receipt", "invoice_delivery");
       const attempt = await withTransaction(deps.db, async (tx) => {
-        const personId = await visibleOrderPerson(tx, sessionId, id);
+        const personId = await visibleOrderPerson(deps.cfg.nodeId, tx, sessionId, id);
         const sale = await saleOfOrder(tx, id);
         const print = ({ saleId, readTicket }: ReceiptCopy) =>
           requestPrintDelivery(
