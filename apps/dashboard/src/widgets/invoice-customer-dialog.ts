@@ -255,11 +255,25 @@ export class InvoiceCustomerDialog extends LitElement {
     this.refusal = null;
     const sent = this.searchText;
     try {
-      const found =
+      let found =
         page === undefined
           ? await this.api.findCustomers(sent)
           : await this.api.findCustomers(sent, page);
       if (generation !== this.#generation) return;
+      if (previous) {
+        // The page prefix locates a download. The digest identifies the same group across pages.
+        const key = ({ groupId }: InvoiceCustomerSearchDto) => groupId.replace(/^\d+\./u, "");
+        const shown = new Set(previous.map(key));
+        while ("customers" in found) {
+          const customers = found.customers.filter((group) => !shown.has(key(group)));
+          if (customers.length || found.nextPage === undefined) {
+            found = { ...found, customers };
+            break;
+          }
+          found = await this.api.findCustomers(sent, found.nextPage);
+          if (generation !== this.#generation) return;
+        }
+      }
       this.#scope?.commit(sent);
       if (previous && "customers" in found) {
         this.found = { ...found, customers: [...previous, ...found.customers] };
