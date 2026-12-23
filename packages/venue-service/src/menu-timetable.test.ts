@@ -64,6 +64,7 @@ import {
   listDepartments,
   listZoneOffers,
   collectionOffers,
+  collectionDay,
   menuState,
   listVenueReadiness,
   resolveZoneContext,
@@ -3304,5 +3305,52 @@ it("uses only the online menu for collection offers and last orders", async () =
     expect(off.offers.menus).toEqual([]);
     expect(off.service.orderableMenuIds).toEqual([]);
     expect(off.service.lastOrders?.runs.some((run) => run.periodId === mornings)).toBe(false);
+  });
+});
+
+it("lists published collection periods for the whole day before opening", async () => {
+  const v = await timed({ unpublished: ["Nightcaps"] });
+  const { mornings, noon, supper } = v.periods;
+  const { Dinner, Lunch, Nightcaps } = v.menus;
+  await scoped(async (tx) => {
+    await updateMenuPeriod(tx, mornings, { onlineMenu: { menuId: Dinner }, staffMenuIds: [Lunch] });
+    await updateMenuPeriod(tx, supper, { onlineMenu: { menuId: null } });
+    const read = () => collectionDay(tx, v.diningRoom, madrid(MONDAY, "08:00"));
+    const day = await read();
+    expect(day.periods).toEqual([
+      { periodId: mornings, startsAt: "09:00", endsAt: "12:00", menuId: Dinner },
+      { periodId: noon, startsAt: "12:00", endsAt: "16:00", menuId: Lunch },
+    ]);
+    expect(day.menus.map((menu) => menu.menuId)).toEqual([Dinner, Lunch]);
+    await updateMenuPeriod(tx, mornings, { onlineMenu: { menuId: Nightcaps } });
+    expect((await read()).periods).toEqual([day.periods[1]]);
+  });
+});
+
+it("reports the counter's closed times alongside its collection hours", async () => {
+  const v = await timed();
+  await scoped(async (tx) => {
+    const closed = [{ startsAt: "13:00", endsAt: "13:30" }];
+    await replaceZoneClosedWeek(
+      tx,
+      v.counter,
+      [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+        weekday,
+        ranges: weekday === 1 ? closed : [],
+      })),
+      1,
+      AT,
+    );
+    const day = await collectionDay(tx, v.counter, madrid(MONDAY, "08:00"));
+    expect(day.businessDay).toBe(MONDAY);
+    expect(day.closed).toEqual(closed);
+    expect(day.periods).toEqual([
+      {
+        periodId: v.periods.deliMidday,
+        startsAt: "12:00",
+        endsAt: "15:00",
+        menuId: v.menus["Deli takeaway"],
+      },
+    ]);
   });
 });
