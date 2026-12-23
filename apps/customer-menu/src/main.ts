@@ -8,6 +8,7 @@ export function mountCustomerMenu(doc: Document): void {
   if (!data || !main) return;
   const {
     address,
+    order,
     defaultLanguage,
     photos,
     menu,
@@ -34,6 +35,10 @@ export function mountCustomerMenu(doc: Document): void {
   page.publicMenuPath = languagePath(menu.language);
   page.cloudOrigin = cloudOrigin;
   page.menu = menu;
+  if (order && menu.ordering && location.pathname.startsWith("/_order/")) {
+    page.place = order.label;
+    watchAvailability(page, order.place);
+  }
   page.defaultLanguage = defaultLanguage;
   page.photos = photos;
   page.appearance = prepared;
@@ -71,6 +76,54 @@ export function mountCustomerMenu(doc: Document): void {
     page.append(languages);
   }
   main.replaceChildren(page);
+}
+
+function watchAvailability(page: HTMLElementTagNameMap["customer-menu-page"], place: string) {
+  const doc = page.ownerDocument;
+  let timer: number | undefined;
+  let request: AbortController | undefined;
+  async function refresh() {
+    request?.abort();
+    request = new AbortController();
+    const { signal } = request;
+    try {
+      const response = await fetch("/_order/api/live/" + encodeURIComponent(place), { signal });
+      if (!response.ok) return;
+      const live = (await response.json()) as { soldOut: { products: string[] } };
+      const menu = page.menu;
+      if (!signal.aborted && menu?.ordering) {
+        page.menu = { ...menu, ordering: { ...menu.ordering, soldOut: live.soldOut.products } };
+      }
+    } catch {
+      // Keep the last availability until the next successful read.
+    }
+  }
+  function stop() {
+    window.clearInterval(timer);
+    request?.abort();
+  }
+  function visibilityChanged() {
+    stop();
+    if (doc.visibilityState === "visible") {
+      void refresh();
+      timer = window.setInterval(() => void refresh(), 10_000);
+    }
+  }
+  function pressed() {
+    if (doc.visibilityState === "visible") void refresh();
+  }
+  page.addController({
+    hostConnected() {
+      page.addEventListener("click", pressed, true);
+      doc.addEventListener("visibilitychange", visibilityChanged);
+      visibilityChanged();
+    },
+    hostDisconnected() {
+      page.removeEventListener("click", pressed, true);
+      doc.removeEventListener("visibilitychange", visibilityChanged);
+      stop();
+    },
+  });
 }
 
 mountCustomerMenu(document);
