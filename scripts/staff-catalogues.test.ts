@@ -825,7 +825,7 @@ it.each(["gl-ES", "eu-ES"])("translates %s till shell help", (locale) => {
   checkWords(tillHelpEnglish, translated);
 });
 
-it.each(["ca-ES", "ca-ES-valencia", "gl-ES"])(
+it.each(["ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"])(
   "translates order-entry and kitchen help in %s",
   (locale) => {
     for (const key of Object.keys(tillHelpEnglish) as (keyof typeof tillHelpEnglish)[]) {
@@ -834,6 +834,32 @@ it.each(["ca-ES", "ca-ES-valencia", "gl-ES"])(
     }
   },
 );
+
+it("translates the amount due and dish details shown while taking a Basque order", () => {
+  for (const key of [
+    "bill_pay.quiet_amount",
+    "action.remove_question",
+    "product_info.add",
+    "product_info.dietary",
+    "product_info.not_reviewed",
+  ] as const) {
+    expect(tillCatalogues["eu-ES"][key], key).toBeTruthy();
+    expect(tillCatalogues["eu-ES"][key], key).not.toBe(tillEnglish[key]);
+  }
+});
+
+it("names the Basque order and kitchen controls in their help", () => {
+  const words = tillCatalogues["eu-ES"];
+  for (const [topic, actions] of [
+    ["help.order.send", ["action.send", "table.group_fire"]],
+    ["help.kitchen.card", ["station.start", "station.state.ready", "expo.undo"]],
+    ["help.pass.card", ["pass.fire", "pass.waiting_for_pass"]],
+  ] as const) {
+    for (const action of actions) {
+      expect(tillHelpText(topic, "eu-ES"), action).toContain(`«${words[action]}»`);
+    }
+  }
+});
 
 it("uses the Galician order-entry labels in help", () => {
   const keys = ["help.menu.dishes", "help.order.send"] as const;
@@ -1537,6 +1563,41 @@ const topics: {
     english: localizedCodeText(tillCounterChangeCodes, "en"),
     base: localizedCodeText(tillCounterChangeCodes, "gl-ES"),
   },
+  {
+    name: "Basque till Counter and kitchen",
+    english: tillKitchen(tillEnglish),
+    base: tillKitchen(tillCatalogues["eu-ES"]),
+  },
+  {
+    name: "Basque till kitchen refusals",
+    english: localizedCodeText(tillKitchenCodes, "en"),
+    base: localizedCodeText(tillKitchenCodes, "eu-ES"),
+  },
+  {
+    name: "Basque till Counter refresh, Send and excess",
+    english: tillCounterChanges(tillEnglish),
+    base: tillCounterChanges(tillCatalogues["eu-ES"]),
+  },
+  {
+    name: "Basque till Counter refusals",
+    english: localizedCodeText(tillCounterChangeCodes, "en"),
+    base: localizedCodeText(tillCounterChangeCodes, "eu-ES"),
+  },
+  {
+    name: "Basque till order entry",
+    english: tillOrderEntry(tillEnglish),
+    base: tillOrderEntry(tillCatalogues["eu-ES"]),
+  },
+  {
+    name: "Basque till order-entry refusals",
+    english: localizedCodeText(tillOrderCodes, "en"),
+    base: localizedCodeText(tillOrderCodes, "eu-ES"),
+  },
+  ...["DINING_FIXED", "NAMED_STATION_MESSAGES"].map((table) => ({
+    name: "Basque till order-entry refusals (" + table + ")",
+    english: localizedCodeText(tillCodeTables[table], "en"),
+    base: localizedCodeText(tillCodeTables[table], "eu-ES"),
+  })),
   {
     name: "Basque till Tables",
     english: tillTables(tillEnglish),
