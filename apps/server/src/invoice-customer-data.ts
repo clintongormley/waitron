@@ -94,6 +94,20 @@ type Hit = {
   country: string | null;
 };
 
+// Use the same link when counting groups and when loading the selected orders.
+// Once issued, only the original guest delivery identifies the payer.
+const collectionPayments = sql`
+  from ${payments} p
+  join bill_payments b on b.id=p.bill_payment_id and b.working_order_id=p.working_order_id
+  join collection_schedule c on c.order_id=p.working_order_id
+  left join sales issued on issued.id=p.sale_id and issued.working_order_id=c.order_id
+  left join invoice_deliveries original on original.sale_id=issued.id
+    and original.request_key=b.id and original.person_id is null
+    and original.designation='original' and not original.made_by_retry and original.medium='email'
+  where b.source='customer' and (
+    (p.sale_id is null and b.receipt_email=c.email) or
+    (issued.counterparty_tax_id is null and original.recipient=c.email))`;
+
 // A page counts people and separate recipients, not individual invoice or retry rows.
 function pageHits(tx: Transaction, query: SQL, page: number, email?: string) {
   const seen = new Set<string>();
@@ -117,6 +131,10 @@ function pageHits(tx: Transaction, query: SQL, page: number, email?: string) {
         and (f.kind!='payment' or exists (
           select 1 from bill_payments b join ${payments} p on p.bill_payment_id=b.id
           where b.id=f.source_id and p.working_order_id=b.working_order_id and p.sale_id is null))
+        and (f.kind not in ('payment','delivery') or not exists (
+          select 1 ${collectionPayments}
+          and p.bill_payment_id=case when f.kind='payment' then f.source_id else d.request_key end
+          and (f.kind='payment' or original.id=d.id)))
       order by f.rowid limit 128`);
     for (const row of rows) {
       cursor = row.cursor;
@@ -185,23 +203,61 @@ export async function customerPage(tx: Transaction, input: string, page = 0) {
   const ids = (kind: string) => hits.filter((hit) => hit.kind === kind).map((hit) => hit.sourceId);
   const saleIds = hits.flatMap((hit) => (hit.taxId !== null ? [hit.saleId ?? hit.sourceId] : []));
   const groups = saleIds.length ? await invoiceMatches(tx, saleIds) : [];
+  const orders = await collectionMatches(tx, ids("collection"));
+  const links = orders.length
+    ? tx.all<{
+        orderId: string;
+        paymentId: string;
+        saleId: string | null;
+        recipient: string | null;
+      }>(sql`
+    select c.order_id as orderId, b.id as paymentId, p.sale_id as saleId, original.recipient
+    ${collectionPayments} and p.working_order_id in ${selectedIds(ids("collection"))}`)
+    : [];
   const { recipients, namedReceipts } = await deliveryMatches(
     tx,
-    hits.filter((hit) => hit.kind === "delivery" && hit.taxId === null),
+    [
+      ...hits.filter((hit) => hit.kind === "delivery" && hit.taxId === null),
+      ...links.filter((link) => link.saleId !== null),
+    ],
     groups.flatMap((group) => group.sales.map((sale) => sale.saleId)),
   );
   const invoices = groups.map((group) => {
     const receipts = group.sales.flatMap((sale) => namedReceipts.get(sale.saleId) ?? []);
     return receipts.length ? { ...group, receipts } : group;
   });
-  const orders = await collectionMatches(tx, ids("collection"));
-  const pending = await paymentMatches(tx, ids("payment"));
+  const pending = await paymentMatches(tx, [
+    ...ids("payment"),
+    ...links.filter((link) => link.saleId === null).map((link) => link.paymentId),
+  ]);
+  const separate = new Set(recipients);
+  const collections = orders.map((order) => {
+    const linked = links.filter((link) => link.orderId === order.sourceId);
+    const issued = recipients.find((row) =>
+      linked.some(
+        (link) => link.saleId === row.receipts[0]!.saleId && link.recipient === row.identity.email,
+      ),
+    );
+    if (issued) separate.delete(issued);
+    const payments = linked.flatMap((link) => {
+      const row = pending.get(link.paymentId);
+      if (!row) return [];
+      pending.delete(link.paymentId);
+      return [row.payment];
+    });
+    payments.push(...(issued?.payments ?? []));
+    return {
+      ...order,
+      ...(issued ? { receipts: issued.receipts } : {}),
+      ...(payments.length ? { payments } : {}),
+    };
+  });
   const payers = [...pending].flatMap(([sourceId, { email, saleId, payment }]) =>
     email && saleId === null
       ? [{ sourceId, identity: { email }, sales: [], payments: [payment] }]
       : [],
   );
-  const customers = [...invoices, ...recipients, ...orders, ...payers];
+  const customers = [...invoices, ...separate, ...collections, ...payers];
   return { customers, nextPage };
 }
 
@@ -299,7 +355,11 @@ type Receipt = {
   sentAt: string | null;
 };
 
-async function deliveryMatches(tx: Transaction, selected: Hit[], saleIds: string[]) {
+async function deliveryMatches(
+  tx: Transaction,
+  selected: Pick<Hit, "saleId" | "recipient">[],
+  saleIds: string[],
+) {
   const namedReceipts = new Map<string, (Receipt & { email: string })[]>();
   if (!selected.length && !saleIds.length) return { recipients: [], namedReceipts };
   const hits = new Set(selected.map((hit) => JSON.stringify([hit.saleId, hit.recipient])));
