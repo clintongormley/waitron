@@ -37,6 +37,7 @@ async function press(el: InvoiceCustomerDialog) {
 }
 it("keeps matched passports separate for expansion and download", async () => {
   const customers = ["Ab-09 /xy", "AB-09/XY"].map((taxId, i) => ({
+    groupId: "passport-" + i,
     taxId,
     identifierType: "passport",
     identifierCountryCode: "FR",
@@ -69,10 +70,7 @@ it("keeps matched passports separate for expansion and download", async () => {
   const button = root.querySelectorAll<HTMLElement>("[data-test=download]")[1]!;
   expect(button.getAttribute("aria-label")).toContain("AB-09/XY");
   button.click();
-  expect(download).toHaveBeenCalledExactlyOnceWith("AB-09/XY", {
-    identifierType: "passport",
-    identifierCountryCode: "FR",
-  });
+  expect(download).toHaveBeenCalledExactlyOnceWith(" ab-09 /xy ", "passport-1");
   await el.updateComplete;
   await expect
     .poll(() => root.querySelector("[data-test=refusal]")?.closest("section"))
@@ -80,6 +78,7 @@ it("keeps matched passports separate for expansion and download", async () => {
   download.mockReturnValueOnce(new Promise(() => {}));
   const first = root.querySelector<HTMLElement>("[data-test=download]")!;
   first.click();
+  expect(download).toHaveBeenLastCalledWith(" ab-09 /xy ", "passport-0");
   await el.updateComplete;
   const progress = root.querySelector<HTMLElement>("[data-test=preparing]")!;
   expect(progress.closest("section")).toBe(first.closest("section"));

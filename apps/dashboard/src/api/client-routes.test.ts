@@ -2682,7 +2682,7 @@ it.each([[" Ab& /xy ", { customers: [] }]] as const)(
   },
 );
 
-it("downloads an invoice customer's data by tax number with the server's file name", async () => {
+it("downloads an invoice customer's data by selected group with the server's file name", async () => {
   const fetchImpl = vi.fn().mockResolvedValue(
     new Response(new Uint8Array([0x50, 0x4b, 0x05, 0x06]), {
       status: 200,
@@ -2694,13 +2694,14 @@ it("downloads an invoice customer's data by tax number with the server's file na
   );
   const api = new DashboardApi("", fetchImpl);
 
-  const out = await api.downloadInvoiceCustomerData("12345678Z");
+  const out = await api.downloadInvoiceCustomerData("12345678Z", "selected");
 
   expect(out.fileName).toBe("invoice-customer-12345678Z-2026-10-26.zip");
   expect([...new Uint8Array(await out.blob.arrayBuffer())]).toEqual([0x50, 0x4b, 0x05, 0x06]);
   const [[url, init]] = fetchImpl.mock.calls as [string, RequestInit][];
-  expect(url).toBe("/management-api/invoice-customers/personal-data/export?taxId=12345678Z");
-  expect(init.method).toBe("GET");
+  expect(url).toBe("/management-api/invoice-customers/personal-data/export");
+  expect(init.method).toBe("POST");
+  expect(init.body).toBe(JSON.stringify({ text: "12345678Z", groupId: "selected" }));
   expect(new Headers(init.headers).has("x-waitron-live")).toBe(false);
 });
 
@@ -2715,12 +2716,12 @@ it("finds and downloads an invoice customer by an identifier that is not a Spani
     );
   const api = new DashboardApi("", fetchImpl);
 
-  await api.findCustomers("X 1");
-  await api.downloadInvoiceCustomerData("X 1", { identifierType: "vat-number" });
+  await api.findCustomers("X 12");
+  await api.downloadInvoiceCustomerData("X 12", "vat-group");
 
   expect((fetchImpl.mock.calls as [string, RequestInit][]).map(([url]) => url)).toEqual([
     "/management-api/invoice-customers/personal-data",
-    "/management-api/invoice-customers/personal-data/export?taxId=X%201&identifierType=vat-number&identifierCountryCode=",
+    "/management-api/invoice-customers/personal-data/export",
   ]);
 });
 

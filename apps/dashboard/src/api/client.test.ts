@@ -3489,36 +3489,16 @@ it("saves both reader fields through the authenticated reader PATCH", async () =
   );
 });
 
-it("encodes each identity query component for download", async () => {
-  const fetchImpl = vi.fn().mockResolvedValue(
-    new Response(JSON.stringify({ taxId: " Ab& /xy ", invoices: [] }), {
-      status: 200,
-      headers: { "Content-Type": "application/json" },
-    }),
-  );
-  const api = new DashboardApi("", fetchImpl);
-  await api.downloadInvoiceCustomerData(" Ab& /xy ", {
-    identifierType: "passport",
-    identifierCountryCode: "FR",
-  });
-
-  expect(fetchImpl.mock.calls[0]![0]).toBe(
-    `/management-api/invoice-customers/personal-data/export?taxId=%20Ab%26%20%2Fxy%20&identifierType=passport&identifierCountryCode=FR`,
-  );
-});
-
-it("keeps a malformed issuer in one query value for server validation", async () => {
+it.each([
+  [" Ab& /xy ", "passport-group"],
+  ["P123", "FR&taxId=OTHER"],
+])("keeps %s and the selection separate and out of the download URL", async (text, groupId) => {
   const fetchImpl = vi.fn().mockResolvedValue(new Response(new Uint8Array([1])));
   const api = new DashboardApi("", fetchImpl);
-  const issuer = "FR&taxId=OTHER";
-  await api.downloadInvoiceCustomerData("P123", {
-    identifierType: "passport",
-    identifierCountryCode: issuer,
-  });
-  const url = new URL(String(fetchImpl.mock.calls[0]![0]), "https://box.example");
-  expect(url.searchParams.getAll("taxId")).toEqual(["P123"]);
-  expect(url.searchParams.getAll("identifierCountryCode")).toEqual([issuer]);
-  expect(url.searchParams.getAll("identifierType")).toEqual(["passport"]);
+  await api.downloadInvoiceCustomerData(text, groupId);
+  const [[url, init]] = fetchImpl.mock.calls as [string, RequestInit][];
+  expect(url).toBe("/management-api/invoice-customers/personal-data/export");
+  expect(init.body).toBe(JSON.stringify({ text, groupId }));
 });
 
 it("a DashboardApi action uses the shared gate but its background read never prompts", async () => {

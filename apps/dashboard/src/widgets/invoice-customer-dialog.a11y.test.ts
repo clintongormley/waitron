@@ -16,6 +16,7 @@ afterEach(() => {
 });
 
 const THREE: InvoiceCustomerSearchDto = {
+  groupId: "invoice-group",
   taxId: "12345678Z",
   invoices: [
     {
@@ -60,7 +61,11 @@ describe.each(["light", "dark"] as const)("invoice customer dialog accessibility
     const load = modules["./invoice-customer-dialog.ts"];
     expect(load).toBeTypeOf("function");
     await load!();
-    let answer: InvoiceCustomerSearchDto = { taxId: "12345678Z", invoices: [] };
+    let answer: InvoiceCustomerSearchDto = {
+      groupId: "invoice-group",
+      taxId: "12345678Z",
+      invoices: [],
+    };
     const api = {
       findCustomers: async () => ({ customers: answer.invoices.length ? [answer] : [] }),
     } as unknown as DashboardApi;
