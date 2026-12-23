@@ -9,6 +9,8 @@ import { Hono } from "hono";
 import { sql, eq, inArray } from "drizzle-orm";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import {
+  diningTables,
+  parties,
   billPayments,
   invoiceDeliveries,
   sales,
@@ -174,6 +176,7 @@ import { setStationsWaitForPass } from "./testing/pass-waiting.js";
  * | POST /api/tables/:id/move-delivery                      | order, source, target  | refuses POST /api/tables/:id/move-delivery           |
  * | POST /api/tables/:id/warnings/:kind/snooze | table | refuses POST /api/tables/:id/warnings/:kind/snooze |
  * | POST /api/tables/:id/warnings/quiet_table/checked | table | refuses POST /api/tables/:id/warnings/quiet_table/checked |
+ * | POST /api/tables/:id/guest-job/answer | table | refuses POST /api/tables/:id/guest-job/answer |
  * | POST /api/tables/:id/cleared                            | table                  | refuses POST /api/tables/:id/cleared                 |
  * | POST /api/tables/:id/today/move                         | table                  | refuses POST /api/tables/:id/today/move              |
  * | POST /api/tables/:id/today/rotate                       | table                  | refuses POST /api/tables/:id/today/rotate            |
@@ -862,6 +865,13 @@ const ROUTES: readonly Row[] = [
     "POST",
     (x) => `/api/tables/${x.restFreeTable}/move-delivery`,
     (x) => ({ orderId: id, targetId: x.deliTable }),
+    deliTableZone,
+  ],
+  [
+    "POST /api/tables/:id/guest-job/answer",
+    "POST",
+    (x) => `/api/tables/${x.deliTable}/guest-job/answer`,
+    () => ({ kind: "calling", dueAt: new Date().toISOString() }),
     deliTableZone,
   ],
   [
@@ -2130,6 +2140,49 @@ describe("a profile with no department row", () => {
 });
 
 describe("a Restaurant profile in its own zones", () => {
+  it("answers only the call shown, even at a free table", async () => {
+    const dueAt = new Date().toISOString();
+    const table = eq(diningTables.id, f.restFreeTable);
+    await suite.db.update(diningTables).set({ callingAt: dueAt }).where(table);
+    const answer = (at: string) =>
+      send(restaurant, "POST", `/api/tables/${f.restFreeTable}/guest-job/answer`, {
+        kind: "calling",
+        dueAt: at,
+      });
+    const read = () =>
+      suite.db
+        .select({ call: diningTables.callingAt, coming: diningTables.onMyWayAt })
+        .from(diningTables)
+        .where(table);
+    expect((await answer(new Date(0).toISOString())).status).toBe(204);
+    expect(await read()).toEqual([{ call: dueAt, coming: null }]);
+    expect((await answer(dueAt)).status).toBe(204);
+    expect(await read()).toEqual([{ call: null, coming: expect.any(String) }]);
+  });
+
+  it("keeps the allergy job when staff acknowledge seating", async () => {
+    const dueAt = new Date().toISOString();
+    const party = eq(parties.id, f.restParty);
+    await suite.db.update(parties).set({ satDownAt: dueAt, allergyJobAt: dueAt }).where(party);
+    const answer = (kind: string, partyId = f.restParty) =>
+      send(restaurant, "POST", `/api/tables/${f.restTable}/guest-job/answer`, {
+        kind,
+        dueAt,
+        partyId,
+      });
+    const read = () =>
+      suite.db
+        .select({ sat: parties.satDownAt, allergy: parties.allergyJobAt })
+        .from(parties)
+        .where(party);
+    expect((await answer("sat_down", f.deliParty)).status).toBe(204);
+    expect(await read()).toEqual([{ sat: dueAt, allergy: dueAt }]);
+    expect((await answer("sat_down")).status).toBe(204);
+    expect(await read()).toEqual([{ sat: null, allergy: dueAt }]);
+    expect((await answer("allergy")).status).toBe(204);
+    expect(await read()).toEqual([{ sat: null, allergy: null }]);
+  });
+
   it("starts at the profile's starting zone and lists only its own counter zones", async () => {
     const answer = await send(restaurant, "GET", "/api/default-service-zone/offers");
     expect(answer.status).toBe(200);
