@@ -30,6 +30,7 @@ import {
 } from "@waitron/ui";
 import { sameValue } from "../widgets/product-editor-model.js";
 import "@waitron/ui/src/components/wt-button.js";
+import { pageToast, pageToastStyles, syncPageToast } from "../widgets/page-toast.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-switch.js";
@@ -100,8 +101,6 @@ function archivePayload(value: ArchiveDraft): unknown {
   };
 }
 
-/** A box's text as the number `Number()` reads from it, when that is a safe integer above 0
- * (so `7.0` is 7 and `1e2` is 100); `null` for a blank box and for anything else. */
 function parseRetention(text: string): number | null {
   const n = Number(text);
   return Number.isSafeInteger(n) && n > 0 ? n : null;
@@ -154,6 +153,7 @@ export class BackupScreen extends LitElement {
     formMessageStyles,
     FirstListRead.styles,
     dashboardReadNoticeStyles,
+    pageToastStyles,
     pageTitleStyles,
     css`
       :host {
@@ -323,6 +323,7 @@ export class BackupScreen extends LitElement {
   readonly #feedback = new FormFeedback(this);
   @state() private retentionRefused = false;
 
+  @state() private backupRequested = false;
   @state() private submitting = false;
   @state() private configurationPassphrase = "";
   @state() private configurationConfirm = "";
@@ -416,6 +417,7 @@ export class BackupScreen extends LitElement {
   }
 
   protected override updated(changed: PropertyValues): void {
+    syncPageToast(this.renderRoot.querySelector("wt-toast.page-toast"));
     this.#trackArchive();
     if (
       [
@@ -457,6 +459,7 @@ export class BackupScreen extends LitElement {
 
   override disconnectedCallback(): void {
     this.#generation++;
+    this.backupRequested = false;
     this.#archiveScope?.dispose();
     this.#archiveScope = undefined;
     this.#archiveMode = undefined;
@@ -712,14 +715,9 @@ export class BackupScreen extends LitElement {
 
   async #runNow(): Promise<void> {
     const status = this.status;
-    if (
-      !this.canManage ||
-      !status?.enabled ||
-      !status.isPrimary ||
-      status.activeRun ||
-      this.submitting
-    )
-      return;
+    if (!this.canManage || !status?.enabled || !status.isPrimary) return;
+    if (status.activeRun || this.submitting) return;
+    this.backupRequested = false;
     this.#disarmTurnOff();
     this.actionFailure = null;
     this.refreshError = null;
@@ -727,6 +725,7 @@ export class BackupScreen extends LitElement {
     const generation = this.#generation;
     try {
       await this.api.runBackupNow();
+      if (generation === this.#generation) this.backupRequested = true;
     } catch (error) {
       if (generation === this.#generation)
         this.actionFailure = { code: codeOf(error), action: "run" };
@@ -1002,6 +1001,7 @@ export class BackupScreen extends LitElement {
     return html`
       <h1 class="title">${t("backup.title")}</h1>
       <p><a class="guide" href=${guideHref("backups.overview")}>${t("backup.guide")}</a></p>
+      ${pageToast(this.backupRequested, t("backup.requested"), () => (this.backupRequested = false))}
       ${this.#reads.notice()} ${s ? notice : nothing}
       ${this.canManage ? html`<div class="card recovery-pack"><dashboard-recovery-pack-card .hideReadFailure=${this.#reads.hides("pack")} @backup-read-failure=${this.#reads.listen.pack} .openRequested=${new URL(location.href).searchParams.get("recovery-pack") === "make"} .api=${this.api} .canManage=${this.canManage} @recovery-pack-make=${() => this.#disarmTurnOff()}></dashboard-recovery-pack-card></div>` : nothing}
       ${this.onboardingIntent === "prepare" || this.onboardingIntent === "live" ? this.#renderConfigurationExport() : nothing}

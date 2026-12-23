@@ -1092,6 +1092,7 @@ What each element sends, and what its code does not show at a glance:
   open. An info notice has a thin border all round; an error notice also has a wide red starting edge.
   `variant="bar"` is the Undo bar, with `duration=0` for caller-controlled expiry. Station, Pass Ready and Pass Fire use `duration=5000` and clear the offer on `wt-close`. Positioning
   belongs to the consumer. `wt-activate` — `{}`; `wt-close` — `{}`.
+- For a dashboard confirmation, render `pageToast(open, message, dismiss)` with `pageToastStyles`. Call `syncPageToast` on the toast in `updated()`. Clear the open flag in `dismiss`, which handles `wt-close`.
 - `wt-notice`: the host takes `role="status"` unless given a role, hides itself (`hidden`) when its
   time is up and paints no colour of its own. `wt-notice-gone` — `{}`, not `wt-close`, which a dialog
   around it sends.

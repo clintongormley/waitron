@@ -2923,6 +2923,7 @@ export const en = {
   "backup.configuration.request_error": "The configuration export could not be created.",
   "backup.status.state": "Backups",
   "backup.run_now": "Back up now",
+  "backup.requested": "Backup requested",
   "backup.status.manual_running": "Manual backup in progress (started {time})",
   "backup.status.scheduled_running": "Scheduled backup in progress (started {time})",
   "backup.status.stopped_space_low":
@@ -8383,6 +8384,7 @@ export const es: Record<StringKey, string> = {
   "backup.configuration.request_error": "No se pudo crear la exportación de configuración.",
   "backup.status.state": "Copias de seguridad",
   "backup.run_now": "Hacer copia ahora",
+  "backup.requested": "Copia de seguridad solicitada",
   "backup.status.manual_running": "Copia manual en curso (inicio: {time})",
   "backup.status.scheduled_running": "Copia programada en curso (inicio: {time})",
   "backup.status.stopped_space_low":

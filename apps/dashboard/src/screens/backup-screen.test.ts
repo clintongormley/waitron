@@ -673,6 +673,27 @@ describe("backup-screen", () => {
     expect(on.shadowRoot!.textContent).toContain("/mnt/usb/waitron");
   });
 
+  it("acknowledges an accepted manual backup even when the status stays the same", async () => {
+    const { innerWidth: width, innerHeight: height } = window;
+    onTestFinished(() => page.viewport(width, height));
+    await page.viewport(390, 820);
+    const request = deferred<void>();
+    const api = stubApi({ runBackupNow: () => request.promise }, ENABLED);
+    const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
+      api,
+      canManage: true,
+    });
+    await flush(el);
+    const button = q(el, "[data-test=run-now]")!;
+    button.scrollIntoView({ block: "end" });
+    button.click();
+    const notice = page.getByText("Copia de seguridad solicitada");
+    expect(notice.query()).toBeNull();
+    request.resolve();
+    await expect.element(notice).toBeVisible();
+    expect(notice.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight);
+  });
+
   it("starts one manual backup and follows live status to the destination result", async () => {
     vi.setSystemTime(new Date("2026-11-20T20:01:00Z"));
     onTestFinished(() => {
