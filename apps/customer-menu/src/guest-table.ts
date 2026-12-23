@@ -149,6 +149,7 @@ export function tableHeading(
 export function tableTabs(
   tableName: string,
   bill: NonNullable<GuestTable["bill"]>,
+  menuLanguage: string,
   { text, language }: ReturnType<typeof guestMenuWords>,
   money: (value: string) => string,
   menu: TemplateResult,
@@ -170,11 +171,11 @@ export function tableTabs(
       { key: "order", label: text.ourOrder },
     ]}
   >
-    <div slot="menu">${menu}</div>
-    <div slot="order" class="guest-order" lang=${language}>
+    <div slot="menu" lang=${menuLanguage}>${menu}</div>
+    <div slot="order" class="guest-order" lang=${menuLanguage}>
       ${bill.courses.map(
         (course) => html`
-          ${course.name ? html`<h2 class="subheading order-summary">${course.name} ${course.after ? html`<small>${text.afterCourse!.replace("{course}", course.after)}</small>` : nothing}</h2>` : nothing}
+          ${course.name ? html`<h2 class="subheading order-summary">${course.name} ${course.after ? html`<small lang=${language}>${text.afterCourse!.replace("{course}", course.after)}</small>` : nothing}</h2>` : nothing}
           <ul role="list">
             ${course.dishes.map(
               (dish) =>
@@ -183,12 +184,12 @@ export function tableTabs(
                   <div>
                     <span>${dish.name}</span
                     >${dish.choices.length ? html`<span class="description">${dish.choices.join(", ")}</span>` : nothing}
-                    ${dish.setMenu === null ? nothing : html`<span class="description">${text.inSet!.replace("{set}", () => sets.get(dish.setMenu!)!)}</span>`}
+                    ${dish.setMenu === null ? nothing : html`<span class="description" lang=${language}>${text.inSet!.replace("{set}", () => sets.get(dish.setMenu!)!)}</span>`}
                   </div>
                   <div class="dish-state">
                     ${dish.setMenu === null || dish.price !== "0.00" ? html`<span>${dish.setMenu === null ? "" : "+"}${money(dish.price)}</span>` : nothing}
-                    ${dish.cancelledQuantity > 0 ? html`<wt-lozenge wrap tone="neutral">${dish.cancelledQuantity === dish.quantity ? text.cancelled : text.cancelledCount!.replace("{n}", quantity(dish.cancelledQuantity, dish.unit))}</wt-lozenge>` : nothing}
-                    ${dish.cancelledQuantity === dish.quantity || (dish.state === "held" && course.after) ? nothing : html`<wt-lozenge wrap tone=${dish.state === "ready" ? "success" : dish.state === "preparing" ? "current" : "neutral"}>${text["dish." + dish.state]}</wt-lozenge>`}
+                    ${dish.cancelledQuantity > 0 ? html`<wt-lozenge lang=${language} wrap tone="neutral">${dish.cancelledQuantity === dish.quantity ? text.cancelled : text.cancelledCount!.replace("{n}", quantity(dish.cancelledQuantity, dish.unit))}</wt-lozenge>` : nothing}
+                    ${dish.cancelledQuantity === dish.quantity || (dish.state === "held" && course.after) ? nothing : html`<wt-lozenge lang=${language} wrap tone=${dish.state === "ready" ? "success" : dish.state === "preparing" ? "current" : "neutral"}>${text["dish." + dish.state]}</wt-lozenge>`}
                   </div>
                 </li>`,
             )}
@@ -196,12 +197,13 @@ export function tableTabs(
         `,
       )}
       ${bill.setMenus.map((set) => html`<div class="order-summary"><span>${set.name}</span><span>${money(set.price)}</span></div>`)}
-      ${bill.discount !== "0.00" ? html`<div class="order-summary"><span>${text.discount}</span><span>${money("-" + bill.discount)}</span></div>` : nothing}
+      ${bill.discount !== "0.00" ? html`<div class="order-summary"><span lang=${language}>${text.discount}</span><span>${money("-" + bill.discount)}</span></div>` : nothing}
       ${
         empty
-          ? text.emptyBill
+          ? html`<span lang=${language}>${text.emptyBill}</span>`
           : html`<strong class="order-summary"
-              ><span>${text.orderTotal}</span><span>${money(bill.total)}</span></strong
+              ><span lang=${language}>${text.orderTotal}</span
+              ><span>${money(bill.total)}</span></strong
             >`
       }
     </div>

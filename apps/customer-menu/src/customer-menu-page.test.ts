@@ -94,7 +94,7 @@ describe("Customer menu page", () => {
 
   it("switches between the menu and the shared bill with one price per set", async () => {
     const { customer } = await openMenu(
-      { ...published().menu, ordering: { edition: "lunch", maxQuantity: 4 } },
+      { ...published("en-GB").menu, ordering: { edition: "lunch", maxQuantity: 4 } },
       "light",
       true,
     );
@@ -152,7 +152,8 @@ describe("Customer menu page", () => {
     const item = salad.closest("li");
     expect(item?.parentElement?.tagName).toBe("UL");
     expect(item).toHaveTextContent("In Lunch special");
-    expect(item?.closest("[lang]")).toHaveAttribute("lang", "en");
+    expect(salad.closest("[lang]")).toHaveAttribute("lang", "en-GB");
+    expect(item?.querySelector("wt-lozenge")?.closest("[lang]")).toHaveAttribute("lang", "en");
     for (const [name, state] of [
       ["Soup", "Not started"],
       ["Bread", "Sent"],
@@ -173,9 +174,8 @@ describe("Customer menu page", () => {
       "€19.00",
     ])
       await expect.element(page.getByText(word, { exact: true })).toBeVisible();
-    await expect
-      .element(page.getByRole("heading", { name: /Mains.*After Starters/ }))
-      .toBeVisible();
+    const mains = page.getByRole("heading", { name: /Mains.*After Starters/ });
+    await expect.element(mains).toBeVisible();
     expect(page.getByText("€0.00").query()).toBeNull();
     await expect.element(page.getByText("Roast pepper", { exact: true })).not.toBeVisible();
     expect(page.getByText("Discount", { exact: true }).query()).toBeNull();

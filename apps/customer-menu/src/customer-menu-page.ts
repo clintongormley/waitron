@@ -977,7 +977,7 @@ export class CustomerMenuPage extends LitElement {
           </div>
           ${place}${notice} ${bill ? nothing : search}
         </header>
-        ${bill ? tableTabs(this.table!.table.name, bill, words, money, html`${search}${list}`) : list}
+        ${bill ? tableTabs(this.table!.table.name, bill, menu.language, words, money, html`${search}${list}`) : list}
         ${order?.bar}
       </div>
     </article>`;
