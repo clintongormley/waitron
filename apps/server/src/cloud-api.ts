@@ -66,6 +66,7 @@ export function mountCloudApi(app: Hono, deps: CloudApiDeps, log: Logger): void 
       "cloud.request_unavailable": 409,
       "cloud.state_invalid": 409,
       "cloud.binding_conflict": 409,
+      "cloud.registration_conflict": 409,
       "cloud.menu_changed": 409,
       "cloud.busy": 409,
       "cloud.not_primary": 409,
@@ -419,7 +420,10 @@ export function mountCloudApi(app: Hono, deps: CloudApiDeps, log: Logger): void 
           await requireConfirmation(c);
         const result =
           action === "refresh"
-            ? await client.refresh()
+            ? await client.refresh(undefined, undefined, async () => {
+                await authorize(c, true);
+                primary();
+              })
             : action === "revoke"
               ? await client.revoke(async () => {
                   await authorize(c, true);

@@ -123,6 +123,13 @@ export function remoteCertificateHostnameFrom(
     : undefined;
 }
 
+export function placedForAnotherKey(
+  { peerPublicKey }: Record<string, unknown>,
+  publicKey: string,
+): boolean {
+  return key(peerPublicKey) && peerPublicKey !== publicKey;
+}
+
 export function tunnelPlacement(
   p: unknown,
   { installationId, venueId }: { installationId: string; venueId: string },
@@ -191,6 +198,10 @@ export async function writeTunnelConfiguration(
     }
     const configuration = service!.configuration;
     if (configuration.version !== 1) throw new Error();
+    if (placedForAnotherKey(configuration, publicKey)) {
+      await rm(path, { force: true });
+      return;
+    }
     const placement = tunnelPlacement(configuration, state.view.registration, publicKey);
     if (!placement) throw new Error();
     peer = placement;

@@ -18,6 +18,11 @@ code, enter the one shown locally. Then approve the business in Cloud. Return to
 the organisation and business, then choose **Connect this venue**. The server checks
 your local permission and its primary role again before signing the final request.
 
+If another box is still registered for the venue, Cloud refuses that final request with
+`registration_conflict` and the box reports `cloud.registration_conflict`: “Waitron Cloud says
+another box is still connected for this venue.” The approved request stays saved, so **Check
+connection** and **Connect this venue** can both be used again until the request expires.
+
 Connected means the installation is registered. Remote access and backups remain
 unconfigured until provisioned. Local remote-access operator setup is implemented;
 managed backup setup follows separately. The screen shows configuration
@@ -50,10 +55,14 @@ writer and runtime apply the returned placement separately.
 
 A lost reply is retried with the same saved key and a fresh request identifier. A
 `placement_conflict` refusal is remembered in `cloud/connection.json` as `tunnelConflict: true`, so
-restarting does not keep submitting a key Cloud has refused. The caller neither replaces the
-container key nor rotates the Cloud placement. A later configuration that already matches the
-saved key needs no new submission, including while its service reports a failure. A tunnel refusal
-leaves the successful Cloud control read available to the other services. A `remote_plan_required`
+neither the minute's job nor a restart submits again. Pressing **Refresh status** asks the
+container for a fresh key and submits it once. If Cloud refuses that key too, the conflict is saved
+again. If the container publishes no key within eight seconds, the press reports the conflict and
+submits nothing. The box checks the person's permission and its own primary role again before asking
+for the key and before submitting it. A press with no saved conflict keeps the container's key. A
+public key file the box cannot read reports `cloud.tunnel_unavailable` and asks for no new key. A
+later configuration that already matches the saved key needs no new submission, including while its
+service reports a failure. A tunnel refusal leaves the successful Cloud control read available to the other services. A `remote_plan_required`
 refusal appears when you open **Cloud services** and tells you to start the venue’s free trial in
 Waitron Cloud Billing. After that, choose **Refresh status** to try again immediately.
 
@@ -195,9 +204,10 @@ refuses any `configuration` body other than `{}` as an invalid proof (401) (Clou
 (the `invalid_proof` branch of `exchange` in `apps/server/src/cloud-installation.ts`). Cloud must therefore support version 2 before
 any box running this code talks to it, including a box paired before it was upgraded to this version. Stopping access permanently retires the key. A stop
 request waits for the local worker, rechecks your permission, and saves the stop intent before
-contacting Cloud. Do not delete the state file to reconnect: pairing again with a new key does
-not take over the existing venue. A box restored from a Cloud snapshot reconnects to its
-venue through the steps in
+contacting Cloud. Do not delete the state file to reconnect: while the old installation is still
+registered, Cloud refuses a new key with `registration_conflict`. A box restored from a backup file
+or a backup location connects as described at the top of this page. A box restored from a Cloud
+snapshot reconnects to its venue through the steps in
 [Reconnect a restored box to its Cloud venue](#reconnect-a-restored-box-to-its-cloud-venue)
 instead.
 
@@ -332,7 +342,9 @@ provisioning command remains available for manual setup. The writer consumes the
 placement from the signed response without another Cloud request.
 
 A Cloud outage retains the last usable placement. A missing registration, revoked installation,
-unconfigured or failed service, saved remote access off, missing peer key or invalid placement removes the peer file.
+unconfigured or failed service, saved remote access off, missing peer key, invalid placement or a
+placement for another box key removes the peer file. The last is not an error: the next refresh
+submits this box's key, unless Cloud has already refused it.
 A rejected saved connection also removes the peer. Startup clears a stale peer even without a
 Cloud origin. When the worker is secondary, it reconciles locally recorded state without calling Cloud.
 An authorised **Stop Cloud access** tries local removal before sending the revoke request. A local

@@ -499,8 +499,8 @@ reals, el servidor rebutja el canvi. Si Cloud ja l’ha acceptat però es perd l
 comprova la connexió a **Serveis al núvol**. Hi veuràs quins menús modificats han quedat
 sense publicar. Els altres menús publicats conserven les adreces impreses.
 
-Si restaures una còpia anterior a la connexió amb Cloud, obri **Serveis al núvol** a **Sistema**
-i tria **Connecta’t a Cloud** o **Inicia sessió a Waitron Cloud**, l’opció que aparega.
+Després de restaurar una còpia, [connecta el servidor a Cloud](backup-recovery.md#after-recovery),
+encara que la còpia es fera amb el local connectat.
 
 Si algú atura l’accés a Cloud al servidor o elimina el local de Waitron Cloud, **Serveis al núvol**
 indica que l’accés ha acabat. Quan aparega l’opció de tornar a connectar al principal, esta opció

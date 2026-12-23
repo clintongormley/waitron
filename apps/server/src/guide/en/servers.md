@@ -457,7 +457,7 @@ the box refuses the switch. If Cloud has already accepted it but the reply is lo
 **Check connection**. **Cloud services** names each changed menu the box skipped. The other
 published menus keep their printed addresses.
 
-If you restore a backup made before connecting to Cloud, open **Cloud services** in **System** and choose **Connect to Cloud** or **Sign in to Waitron Cloud**, whichever appears.
+After you restore a backup, [connect the box to Cloud](backup-recovery.md#after-recovery), even if the backup was made while the venue was connected.
 
 If someone stops Cloud access on the box or removes the venue in Waitron Cloud, **Cloud services** says access has ended. When **Connect again** appears on the main box, it adds the venue to Waitron Cloud as a new venue. If **Sign in to Waitron Cloud** then appears, choose it to finish.
 

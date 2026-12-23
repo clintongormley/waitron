@@ -787,7 +787,7 @@ export const en = {
 
   "nav.cloud": "Cloud services",
   "cloud.intro":
-    "Connect this venue to your Waitron Cloud account. If you restored a backup made before connecting, connect again.",
+    "Connect this venue to your Waitron Cloud account. After restoring a backup, connect the venue again.",
   "cloud.replacement_intro": "Reconnect this restored test box to its existing Cloud venue.",
   "cloud.replacement_request": "Request reconnection",
   "cloud.replacement_reissue": "Get a fresh reconnection request",
@@ -6187,7 +6187,7 @@ export const es: Record<StringKey, string> = {
 
   "nav.cloud": "Servicios Cloud",
   "cloud.intro":
-    "Conecta este local con tu cuenta de Waitron Cloud. Si has restaurado una copia hecha antes de conectarlo, vuelve a conectarlo.",
+    "Conecta este local con tu cuenta de Waitron Cloud. Después de restaurar una copia, vuelve a conectarlo.",
   "cloud.replacement_intro":
     "Vuelve a conectar este servidor de prueba restaurado con su local existente en Cloud.",
   "cloud.replacement_request": "Solicitar reconexión",

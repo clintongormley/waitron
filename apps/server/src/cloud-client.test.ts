@@ -535,6 +535,43 @@ it("rejects changed binding, malformed state, and mismatched replies without ove
   }
 });
 
+it("says another box is still connected, keeps the approved request, and connects on a later press", async () => {
+  const f = await fixture();
+  try {
+    const client = createCloudConnection(f.options);
+    await client.start();
+    f.approve();
+    const approved = await client.check();
+    const choice = {
+      requestId: approved.requestId!,
+      organisationId: f.organisationId,
+      legalBusinessId: f.legalBusinessId,
+    };
+    const path = join(f.stateDir, "cloud/connection.json");
+    const saved = await readFile(path, "utf8");
+    const send = globalThis.fetch;
+    const cloud = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async (url, init) =>
+        String(url).endsWith("/complete")
+          ? Response.json({ error: "registration_conflict" }, { status: 400 })
+          : send(url, init),
+      );
+    try {
+      await expect(client.complete(choice, async () => {})).rejects.toMatchObject({
+        code: "cloud.registration_conflict",
+      });
+    } finally {
+      cloud.mockRestore();
+    }
+    expect(await readFile(path, "utf8")).toBe(saved);
+    expect((await client.check()).state).toBe("awaiting_local");
+    expect((await client.complete(choice, async () => {})).state).toBe("complete");
+  } finally {
+    await f.close();
+  }
+});
+
 it("recovers a committed completion with a lost reply and refuses overlapping local operations", async () => {
   const f = await fixture();
   try {
