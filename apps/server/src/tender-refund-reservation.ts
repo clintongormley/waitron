@@ -356,7 +356,10 @@ export async function reserveTenderRefund(
   correctionRead?: CorrectionRead,
   /** O14: a refund of a settled bill's payment may leave the bill owing, so it is not held to what
    * the sale could give back without a correction. */
-  { mayLeaveOwing = false }: { mayLeaveOwing?: boolean } = {},
+  {
+    mayLeaveOwing = false,
+    reopenedAdvance = false,
+  }: { mayLeaveOwing?: boolean; reopenedAdvance?: boolean } = {},
 ): Promise<{
   refund: typeof refunds.$inferSelect;
   replayed: boolean;
@@ -419,6 +422,7 @@ export async function reserveTenderRefund(
   // invoice while an advance's correction is open (`advance.correction_open`): a guard for one missed.
   if (correctionLink === undefined) await refuseWhileCorrectionOpen(tx, saleId);
   else if (
+    !reopenedAdvance &&
     (correctionRead?.correction ?? (await readCorrectionRow(tx, correctionLink.id)))
       .originalSaleId === saleId
   )

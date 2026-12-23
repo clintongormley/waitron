@@ -173,10 +173,12 @@ export function givenBackCentsSql(sale: SQL): SQL {
       where ${correctivesOf(sql`gc`, sale)} and ${givenBackSql(sql`gc`)})`;
 }
 
-/** What the bill owes on its sale, in cents: the sale's total and its correctives', each without
- * the advance deductions it reverses, less {@link keptCentsSql}. */
+/** What the bill owes on its sale, in cents: the sale's total and its correctives', excluding advance reversals
+ * outside a reopening. A reopened bill already refunds those on the advance itself. Subtract {@link keptCentsSql}. */
 function beforeHeldSql(sale: SQL, bill: SQL): SQL {
-  return sql`(select os.total + coalesce((select sum(oc.total + ${deductedBySql(sql`oc.id`)})
+  return sql`(select os.total + coalesce((select sum(oc.total +
+      case when exists(select 1 from bill_reopenings brc where brc.corrective_sale_id = oc.id)
+        then 0 else ${deductedBySql(sql`oc.id`)} end)
       from sales oc where ${correctivesOf(sql`oc`, sql`os.id`)}), 0) - ${keptCentsSql(sale, bill)}
     from sales os where os.id = ${sale})`;
 }

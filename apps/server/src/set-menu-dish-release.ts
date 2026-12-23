@@ -89,6 +89,7 @@ export async function refuseAdjustedTotal(
     tx,
     orderId,
     async () => after ?? (await storedOrderTotal(tx, orderId)),
+    "adjustment",
   );
   await refuseOrderOverSimplifiedLimit(tx, cfg, orderId, before, after);
 }

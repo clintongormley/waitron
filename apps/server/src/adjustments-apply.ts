@@ -705,7 +705,7 @@ export async function previewAdjustment(
     (plan.asked !== null
       ? { before: plan.asked.now, after: plan.asked.after }
       : (shown ?? rowsTotalLess(plan.rows, reduction)));
-  await refuseBelowAdvances(tx, ask.orderId, async () => billTotal.after);
+  await refuseBelowAdvances(tx, ask.orderId, async () => billTotal.after, "adjustment");
   if (ask.action !== "cancel") {
     await refuseOrderOverSimplifiedLimit(tx, cfg, ask.orderId, billTotal.before, billTotal.after);
   }

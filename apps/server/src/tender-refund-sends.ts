@@ -30,6 +30,9 @@ import {
   type Attestation,
 } from "./bill-payment-settlement.js";
 import { claimLive, perDatabase } from "./live-in-process.js";
+import { correctionOfLeg } from "./tender-refund-reservation.js";
+import { billOfAdvance, closeInvoiceCorrection } from "./invoice-corrections.js";
+import { openCorrectionOf } from "./invoice-correction-legs.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
 import { toTenderRefundView, type TenderRefundDeps } from "./tender-refunds.js";
 import "./errors.js";
@@ -315,6 +318,21 @@ async function recordOutcomeIn(
     })
     .where(eq(refunds.id, id))
     .returning();
+  if (outcome === "failed" && refund.saleId !== null) {
+    const id = await correctionOfLeg(tx, refund.id);
+    if (id && id === (await openCorrectionOf(tx, refund.saleId))) {
+      const advance = await billOfAdvance(tx, refund.saleId);
+      if (advance && (await isReopenedIn(tx, null, advance.workingOrderId))) {
+        await closeInvoiceCorrection(
+          tx,
+          deps,
+          { ...deps.cfg, origin: storedDeviceOrigin(refund) },
+          id,
+          { personId: refund.requestedBy },
+        );
+      }
+    }
+  }
   if (outcome === "completed")
     await recordRefund(tx, {
       provider: refund.provider!,

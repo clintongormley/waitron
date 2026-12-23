@@ -1,6 +1,9 @@
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { correctionTargetFor, recordCorrection, type RestatementRequest } from "@waitron/core";
 import {
+  billAdvances,
+  billPayments,
+  invoiceCorrections,
   billReopenings,
   correctivesOf,
   invoiceDeliveries,
@@ -12,6 +15,7 @@ import {
 } from "@waitron/db";
 import { prepareIssueClock } from "@waitron/fiscal";
 import { AppError, seriesId as brandSeriesId, type SaleId } from "@waitron/shared";
+import { fileCorrectionIn } from "./invoice-corrections.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { fullInvoiceCorrectionFields } from "./bill-reopen-full-invoice.js";
 import {
@@ -78,6 +82,17 @@ export async function closeReopenedBill(
   const reopening = await openReopeningOf(tx, billId);
   await refuseUnansweredCopiedBill(tx, [billId]);
   await closeReopenedSourcesFirst(tx, deps, cfg, billId, operator, closingAbove);
+  const waiting = await waitingAdvanceCorrections(tx, billId);
+  for (const approval of waiting)
+    await fileCorrectionIn(
+      tx,
+      deps,
+      cfg,
+      approval.advanceCorrectionId,
+      approval,
+      operator.personId,
+      cfg.origin,
+    );
   // Pricing a bill with no dish for issue is refused (`sale.empty_basket`).
   const change = (await holdsADish(tx, billId))
     ? await changeSinceLastClose(tx, deps, cfg, billId)
@@ -580,4 +595,16 @@ async function nextSource(
     if (linked.some(({ dish }) => charged.has(dish))) return id;
   }
   return undefined;
+}
+
+export function waitingAdvanceCorrections(tx: Transaction, billId: string) {
+  return tx
+    .select({ advanceCorrectionId: invoiceCorrections.id, billPaymentId: billPayments.id })
+    .from(billPayments)
+    .innerJoin(billAdvances, eq(billAdvances.billPaymentId, billPayments.id))
+    .innerJoin(
+      invoiceCorrections,
+      eq(invoiceCorrections.originalSaleId, billAdvances.advanceSaleId),
+    )
+    .where(and(eq(billPayments.workingOrderId, billId), eq(invoiceCorrections.state, "open")));
 }

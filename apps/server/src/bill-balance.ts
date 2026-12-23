@@ -524,7 +524,7 @@ export async function readBillBalance(
     (await isReopenedIn(tx, null, workingOrderId))
       ? await reopenedMoneyAt(tx, workingOrderId, due)
       : undefined;
-  const alreadyRefunded = reopened && money(subtractDecimal(due, centsToDecimal(reopened.due)));
+  const alreadyRefunded = reopened && money(centsToDecimal(reopened.givenBack));
   const owed =
     order.status === "settled"
       ? (await closedBillMoney(tx, [workingOrderId])).get(workingOrderId)?.owed

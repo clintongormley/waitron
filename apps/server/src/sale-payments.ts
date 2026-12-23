@@ -1,4 +1,5 @@
-import { and, eq, inArray, isNotNull, ne, notExists, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, ne, notExists, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
 import {
   billReopenings,
   invoiceCorrectionRefunds,
@@ -96,9 +97,10 @@ async function refundsListedOnReissue(
 
 /** The advances the sale `receiptId` (a receipt made a full invoice, or a full invoice Change
  * customer moved) took off whose deduction line a filed corrective of it, or of its replacement,
- * reversed: it no longer takes them off. A link's credit is left out, as `correctivesOf` leaves it
+ * reversed without deducting the same advance again. A link's credit is left out, as `correctivesOf` leaves it
  * out: the link's new invoice takes the advance off again. */
 async function advancesBackedOut(tx: Transaction, receiptId: SaleId): Promise<SaleId[]> {
+  const retained = alias(saleLines, "retained");
   const rows = await tx
     .selectDistinct({ advanceId: saleLines.deductsSaleId })
     .from(sales)
@@ -108,6 +110,18 @@ async function advancesBackedOut(tx: Transaction, receiptId: SaleId): Promise<Sa
         ownCorrectivesOf(sql`${sales}`, sql`${receiptId}`),
         isNotNull(saleLines.deductsSaleId),
         isNotNull(saleLines.correctsLineId),
+        notExists(
+          tx
+            .select({ id: retained.id })
+            .from(retained)
+            .where(
+              and(
+                eq(retained.saleId, sales.id),
+                eq(retained.deductsSaleId, saleLines.deductsSaleId),
+                isNull(retained.correctsLineId),
+              ),
+            ),
+        ),
         notExists(
           tx
             .select({ id: saleReissues.id })

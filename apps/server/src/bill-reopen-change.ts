@@ -35,6 +35,9 @@ import {
   type SaleId,
 } from "@waitron/shared";
 import type { TradingContext } from "./trading-context.js";
+import type { AdvanceCredit } from "./advance-deduction.js";
+import { readBillAdvances } from "./bill-advances.js";
+import { reversedLines } from "./cancel-credit.js";
 import { givenBackSql } from "./closed-bill-money.js";
 import { lowerAdded, productKey, unusable } from "./added-rows.js";
 import { shareOfPortion, type BillFiling } from "./cancellation-refund-value.js";
@@ -123,7 +126,7 @@ interface Draft {
  * none, by name. A row charged less, the invoice's or one an earlier reopening added, is named by a
  * line taking the difference; anything charged more or for the first time is added by a line naming
  * none. Where a rate's split moved though no row is charged differently, the rows whose base moved
- * are taken off and charged again as priced. The invoice's advances are left as they are.
+ * are taken off and charged again as priced.
  *
  * Throws a plain `Error` for a bill not reopened. Refuses `sale.correction_unsupported` for one
  * whose invoice is not the one corrections of its own sale are filed against
@@ -139,13 +142,28 @@ export async function changeSinceLastClose(
   billId: string,
 ): Promise<ReopenedBillChange> {
   const { invoiceId: correctsSaleId, ownId } = await invoiceReopened(tx, billId);
+  const advances = await readBillAdvances(tx, [billId]);
   const invoice = await priceForIssuance(tx, deps.clock, deps.backend, cfg, billId, {
     asked: true,
+    advances,
+  }).catch((error: unknown) => {
+    if (
+      isAppError(error) &&
+      error.code === "advance.exceeds_bill" &&
+      !advances.credits.get(billId)?.some((c) => c.booking)
+    )
+      throw new AppError("bill.overpaid", { workingOrderId: billId });
+    throw error;
   });
   const closed = await readClosed(tx, correctsSaleId, ownId);
   const slots = slotsOf(closed, invoice);
 
-  const { total, vatBreakdown } = restate(invoice.priced, {
+  const { priced, deductions } = changedDeductions(
+    closed.deductions,
+    invoice,
+    advances.credits.get(billId) ?? [],
+  );
+  const { total, vatBreakdown } = restate(priced, {
     total: negateDecimal(closed.figures.total),
     vatBreakdown: closed.figures.vatBreakdown.map(({ rate, base, tax }) => ({
       rate,
@@ -156,8 +174,10 @@ export async function changeSinceLastClose(
   const rates = new Set(vatBreakdown.map((group) => decimalToBasisPoints(group.rate)));
   let drafts = draftsOf(slots, new Set(), billId);
   // Core refuses a split that moves at a rate holding no line (`checkPartialCorrectionBreakdown`).
-  const bare = new Set([...rates].filter((rate) => !drafts.some((draft) => draft.rate === rate)));
+  const represented = new Set([...drafts, ...deductions].map((draft) => draft.rate));
+  const bare = new Set([...rates].filter((rate) => !represented.has(rate)));
   if (bare.size > 0) drafts = draftsOf(slots, bare, billId);
+  drafts.push(...deductions);
   const split = [
     ...vatBreakdown,
     // Core wants a group at every rate a line holds, though its lines there come to nothing.
@@ -189,6 +209,58 @@ export async function changeSinceLastClose(
       closed.dishLines,
     ),
   };
+}
+
+function changedDeductions(
+  previous: ChargedRow[],
+  invoice: PricedInvoice,
+  credits: readonly AdvanceCredit[],
+) {
+  // A corrected advance keeps the split actually filed, even when rounding the
+  // meal less the advance to zero would move a cent between base and tax.
+  const deductions: Draft[] = [];
+  let priced = invoice.priced;
+  for (const entry of previous) {
+    const { row } = entry;
+    const credit = credits.find((c) => c.saleId === row.deductsSaleId);
+    if (!credit || decimalToCents(credit.gross) === -entry.gross) continue;
+    const rate = row.vatRate;
+    deductions.push({
+      rate,
+      gross: -entry.gross,
+      base: -entry.base,
+      source: row.id,
+      parent: null,
+      dishLineIds: [],
+      line: reversedLines([row])[0]!,
+    });
+    const next = invoice.deductionLines.find((line) => line.deductsSaleId === credit.saleId);
+    if (!next) continue;
+    const base = negateDecimal(
+      credit.groups.find((group) => decimalToBasisPoints(group.rate) === rate)!.base,
+    );
+    deductions.push({
+      rate,
+      gross: decimalToCents(next.lineGross),
+      base: decimalToCents(base),
+      source: credit.saleId,
+      parent: null,
+      dishLineIds: [],
+      line: { ...next, unitPrice: base },
+    });
+    priced = {
+      ...priced,
+      ...restate(
+        priced,
+        figuresOf({
+          ...entry,
+          gross: 0,
+          base: decimalToCents(base) - decimalToCents(decimal(next.lineTotal)),
+        }),
+      ),
+    };
+  }
+  return { priced, deductions };
 }
 
 async function onlyMovedOff(
@@ -376,7 +448,10 @@ async function readClosed(tx: Transaction, invoiceId: SaleId, ownId: SaleId) {
         dishLineIds: dishLines.get(line.id) ?? [],
         goodwill: 0,
       };
-      if (line.saleId === invoiceId) {
+      if (
+        line.saleId === invoiceId ||
+        (line.advanceRole === "deduction" && line.correctsLineId === null)
+      ) {
         receipt.set(line.id, charged);
         continue;
       }
@@ -404,6 +479,10 @@ async function readClosed(tx: Transaction, invoiceId: SaleId, ownId: SaleId) {
   if (ownId !== invoiceId) figures = await keepEarlierGivenBack(tx, ownId, receipt, figures);
   return {
     figures,
+    deductions: [...receipt.values()].filter(
+      ({ row, gross, goodwill }) =>
+        row.advanceRole === "deduction" && gross !== 0 && goodwill === 0,
+    ),
     receipt: [...receipt.values()].filter(({ row }) => row.advanceRole === null),
     added: [...added.values()],
     dishLines,

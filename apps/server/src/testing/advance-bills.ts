@@ -47,11 +47,16 @@ const DISHES: {
   { name: "Bread roll", price: "1.05", takeawayVatRate: "10.00" },
   { name: "Salad bowl", price: "20.00", takeawayVatRate: "10.00" },
   { name: "Seafood platter", price: "30.05", takeawayVatRate: "10.00" },
+  { name: "Snack", price: "4.00", takeawayVatRate: "10.00" },
+  { name: "Side", price: "6.00", takeawayVatRate: "10.00" },
+  { name: "Wine box", price: "25.00", takeawayVatRate: "21.00" },
+  { name: "Wine", price: "10.00", takeawayVatRate: "21.00" },
   { name: "Wine case", price: "80.00", takeawayVatRate: "21.00" },
   { name: "Grill for two", price: "72.00", takeawayVatRate: "10.00" },
   { name: "Burger", price: "16.50", takeawayVatRate: "10.00" },
   { name: "Salad", price: "11.00", takeawayVatRate: "10.00" },
   { name: "Bottle of wine", price: "22.00", takeawayVatRate: "21.00" },
+  { name: "Soup bowl", price: "9.00", takeawayVatRate: "10.00" },
   { name: "Small plate", price: "5.00", takeawayVatRate: "10.00" },
 ];
 
