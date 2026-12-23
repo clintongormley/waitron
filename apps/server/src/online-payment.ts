@@ -377,13 +377,28 @@ export function collectionPaymentWriter(
           error: { code: "payment.amount_changed", params: { toBill, owed: toBill } },
         };
       }
-      if (error.code === "bill.payments_received") {
+      if (error.code === "bill.payments_received" || error.code === "working_order.not_open") {
         const [pending] = await saved(eq(billPayments.state, "pending"));
         if (pending)
           return {
             status: 409,
             error: { code: "payment.in_progress", params: { paymentId: pending.paymentId } },
           };
+        if (
+          error.code === "working_order.not_open" &&
+          payBy &&
+          Date.parse(payBy) <= deps.clock.now().instant.getTime()
+        ) {
+          const [current] = await deps.db
+            .select({ status: workingOrders.status })
+            .from(workingOrders)
+            .where(eq(workingOrders.id, workingOrderId));
+          if (current?.status === "open" || current?.status === "abandoned")
+            return {
+              status: 409,
+              error: { code: "order.not_payable", params: { state: "expired" } },
+            };
+        }
       }
       if (error.code === "submission.id_reused")
         return { status: 409, error: { code: error.code, params: {} } };

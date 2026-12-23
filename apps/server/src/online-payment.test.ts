@@ -1593,7 +1593,7 @@ it("binds Pay and Stop to the collection key even when two orders use the same s
 it("answers a collection press with the corrected total or the pending payment, without another checkout", async () => {
   const { createOrderKey } = await import("./collection-key.js");
   const ring = loadKeyRing(TRADING_BOOT_KEY_ENV);
-  const { workingOrderId, deps } = await scheduledOrder();
+  const { workingOrderId, deps, deadline } = await scheduledOrder();
   const key = await inTx(venue, (tx) => createOrderKey(tx, ring, workingOrderId));
   const initiate = vi.fn().mockResolvedValue({
     state: "pending",
@@ -1615,9 +1615,46 @@ it("answers a collection press with the corrected total or the pending payment, 
   expect(initiate).not.toHaveBeenCalled();
   const started = await pay("25.00");
   if (!started || !("payment" in started)) throw new Error("Missing payment");
-  expect(await pay("25.00")).toEqual({
+  const pending = {
     status: 409,
     error: { code: "payment.in_progress", params: { paymentId: started.payment.paymentId } },
-  });
+  };
+  expect(await pay("25.00")).toEqual(pending);
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    vi.setSystemTime(deadline);
+    expect(await pay("25.00")).toEqual(pending);
+  } finally {
+    vi.useRealTimers();
+  }
   expect(initiate).toHaveBeenCalledTimes(1);
+});
+
+it("reports an expired collection at the payment deadline before and after the sweep", async () => {
+  const { createOrderKey } = await import("./collection-key.js");
+  const ring = loadKeyRing(TRADING_BOOT_KEY_ENV);
+  const { workingOrderId, deps, deadline } = await scheduledOrder();
+  const key = await inTx(venue, (tx) => createOrderKey(tx, ring, workingOrderId));
+  const initiate = vi.fn();
+  const write = collectionPaymentWriter(
+    { ...deps, cfg: venue.cfg, invoiceEmailAvailable: async () => true },
+    ring,
+    { provider: "sumup", initiate, lookup: vi.fn(), cancel: vi.fn() },
+  );
+  const pay = () =>
+    write(key, { submissionId: randomUUID(), expectedTotal: "25.00" }, "https://example.org");
+  const expired = {
+    status: 409,
+    error: { code: "order.not_payable", params: { state: "expired" } },
+  };
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    vi.setSystemTime(deadline);
+    expect(await pay()).toEqual(expired);
+    await inTx(venue, (tx) => abandonExpiredOrders(tx, new Date(deadline)));
+    expect(await pay()).toEqual(expired);
+    expect(initiate).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
 });
