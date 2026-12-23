@@ -135,6 +135,8 @@ export const catalanSignInAndShell = {
   "nav.email_inbox": "Safata d’entrada",
   "nav.group.configuration": "Sistema",
   "nav.group.hardware": "Equipament",
+  "nav.group.online": "Comandes en línia",
+  "nav.ways": "Formes de demanar",
   "collection.title": "Recollida",
   "collection.way": "Forma de demanar",
   "collection.payment": "Pagament",

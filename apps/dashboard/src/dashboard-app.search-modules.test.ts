@@ -1221,3 +1221,59 @@ it("goes Back from a staffing day link to the same Month and area", async () => 
   await new Promise(requestAnimationFrame);
   expect(rota()?.querySelector("wt-banner")).toBeNull();
 });
+
+it.each([false, true])(
+  "opens collection from its address only with edit rights (edit %s)",
+  async (edit) => {
+    let view = {
+      revision: 3,
+      doc: { enabled: true, zoneId: "bar", preparationMinutes: 20, intervalMinutes: 15, limit: 6 },
+      counters: [{ id: "bar", name: "Bar", departmentName: "Deli" }],
+      periods: [],
+    };
+    const { el } = await mount({
+      path: "/ways-to-order/way/collection",
+      permissions: edit ? ["venue.view", "venue.configure"] : ["venue.view"],
+      request: (async (url, method, body, options) => {
+        if (!url.endsWith("/venue-service/collection")) return request(url, method, body, options);
+        if (method === "PUT") view = { ...view, revision: 4, doc: (body as typeof view).doc };
+        return view;
+      }) as DashboardRequest,
+      waitForScreen: "dashboard-ways-to-order",
+    });
+    const root = el.shadowRoot!;
+    expect(root.querySelector("[data-test=nav-ways-to-order]")?.textContent).toContain(
+      "Ways to order",
+    );
+    const list = root.querySelector("dashboard-ways-to-order")!;
+    await expect.poll(() => list.view?.doc.zoneId).toBe("bar");
+    expect(!!list.edit).toBe(edit);
+    const editor = () =>
+      list
+        .shadowRoot!.querySelector("dashboard-collection-dialog")
+        ?.shadowRoot?.querySelector("wt-dialog");
+    if (!edit) {
+      expect(editor()).toBeFalsy();
+      return;
+    }
+    await expect.poll(() => editor()?.open).toBe(true);
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => location.pathname).toBe("/ways-to-order");
+    const row = list.shadowRoot!.querySelector("wt-data-table")!.shadowRoot!.querySelector("a")!;
+    await userEvent.click(row);
+    await expect.poll(() => editor()?.open).toBe(true);
+    expect(location.pathname).toBe("/ways-to-order/way/collection");
+    const minutes = () => editor()!.querySelector("wt-number-stepper")!;
+    await userEvent.fill(minutes().shadowRoot!.querySelector("input")!, "25");
+    await userEvent.click(editor()!.querySelector<HTMLElement>("[data-test=save]")!);
+    await expect.poll(() => list.view?.doc.preparationMinutes).toBe(25);
+    await expect.poll(() => location.pathname).toBe("/ways-to-order");
+    await userEvent.click(
+      list.shadowRoot!.querySelector("wt-data-table")!.shadowRoot!.querySelector("a")!,
+    );
+    await expect.poll(() => minutes()?.value).toBe("25");
+    history.back();
+    await expect.poll(() => location.pathname).toBe("/ways-to-order");
+    await expect.poll(editor).toBeFalsy();
+  },
+);

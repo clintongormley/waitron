@@ -10785,12 +10785,14 @@ describe("dashboard-app: remaining faces and shell controls", () => {
       "nav-group-reports",
       "nav-group-team",
       "nav-group-menu",
+      "nav-group-online",
       "nav-group-operations",
       "nav-group-hardware",
       "nav-group-purchasing",
       "nav-group-configuration",
     ]);
     expect(items("overview")).toEqual(["nav-overview", "nav-bookings"]);
+    expect(items("online")).toEqual(["nav-ways-to-order"]);
     expect(items("operations")).toEqual([
       "nav-venue-operations",
       "nav-opening-hours",

@@ -161,6 +161,7 @@ export class CollectionDialog extends LitElement {
       @wt-close=${(event: Event) => {
         event.stopPropagation();
         this.#close();
+        this.dispatchEvent(new Event("closed"));
       }}
     >
       <div
