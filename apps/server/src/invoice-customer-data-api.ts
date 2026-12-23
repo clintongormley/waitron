@@ -125,36 +125,6 @@ export function mountInvoiceCustomerDataApi(
     lookup(c, false),
   );
 
-  app.get(SEARCH_PATH, (c) =>
-    withPersonalDataErrors(c, log, async () => {
-      refuseOnMirror();
-      const token = requireManagementSession(c);
-      const found = await deps.db.withWriteLock(async () => {
-        // Permission before the query: a refused caller gets one answer whatever they typed.
-        await authorize(token);
-        const identity = queriedIdentifier(c);
-        const { timeZone } = await resolveVenueClock(tx, deps.tradingContext.nodeId);
-        return {
-          identity,
-          timeZone,
-          sales: await findInvoiceCustomerSales(tx, identity.taxId, identity),
-        };
-      });
-      c.header("Cache-Control", "no-store");
-      return c.json({
-        ...found.identity,
-        invoices: found.sales.map(({ invoice, saleId, issuedAt, name, total }) => ({
-          invoice,
-          saleId,
-          issueDay: calendarDateKey(issuedAt, found.timeZone),
-          issuedAt,
-          name,
-          total,
-        })),
-      });
-    }),
-  );
-
   app.get(DOWNLOAD_PATH, (c) =>
     withPersonalDataErrors(c, log, async () => {
       refuseOnMirror();

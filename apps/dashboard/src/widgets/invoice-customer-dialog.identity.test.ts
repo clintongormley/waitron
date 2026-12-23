@@ -1,9 +1,9 @@
-import { documentCountryNameFor } from "@waitron/country-packs";
+import { page } from "vitest/browser";
 import { afterEach, expect, it, vi } from "vitest";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { setLocale } from "../i18n/t.js";
-import { DashboardApi } from "../api/client.js";
-import { type InvoiceCustomerSearchDto } from "../api/orders-api.js";
+import type { DashboardApi } from "../api/client.js";
+import type { GuestPaymentDto } from "../api/orders-api.js";
 import type { InvoiceCustomerDialog } from "./invoice-customer-dialog.js";
 import "./invoice-customer-dialog.js";
 
@@ -12,11 +12,11 @@ afterEach(() => {
   vi.restoreAllMocks();
   setLocale("en-GB");
 });
-async function mount(find = vi.fn().mockResolvedValue({ taxId: " Ab-09 /xy ", invoices: [] })) {
+async function mount(find: ReturnType<typeof vi.fn>) {
   setLocale("en-GB");
-  const download = vi.fn();
+  const download = vi.fn().mockRejectedValue({ code: "authorization.not_permitted" });
   const api = {
-    findInvoiceCustomer: find,
+    findCustomers: find,
     downloadInvoiceCustomerData: download,
   } as unknown as DashboardApi;
   const { el } = await mountWidget<InvoiceCustomerDialog>("dashboard-invoice-customer-dialog", {
@@ -37,148 +37,104 @@ async function press(el: InvoiceCustomerDialog) {
   el.shadowRoot!.querySelector<HTMLElement>("[data-test=find]")!.click();
   await el.updateComplete;
 }
-it("searches using exact foreign document text and explicit identity", async () => {
-  const { el, find } = await mount();
-  await edit(el, "identifierType", "passport");
-  await edit(el, "identifierCountryCode", "FR");
-  await edit(el, "taxId", " Ab-09 /xy ");
+it("keeps matched passports separate for expansion and download", async () => {
+  const customers = ["Ab-09 /xy", "AB-09/XY"].map((taxId, i) => ({
+    taxId,
+    identifierType: "passport",
+    identifierCountryCode: "FR",
+    invoices: Array.from({ length: 4 }, (_, j) => ({
+      invoice: "F/" + i + j,
+      saleId: "sale" + i + j,
+      issuedAt: "2026-10-10T12:30:00Z",
+      issueDay: "2026-10-10",
+      name: "Guest",
+      total: "10.00",
+    })),
+  }));
+  const { el, find, download } = await mount(vi.fn().mockResolvedValue({ customers }));
+  await edit(el, "taxId", " ab-09 /xy ");
   await press(el);
-  expect(find).toHaveBeenCalledExactlyOnceWith(" Ab-09 /xy ", {
+  expect(find).toHaveBeenCalledExactlyOnceWith(" ab-09 /xy ");
+  const root = el.shadowRoot!;
+  const tables = () => Array.from(root.querySelectorAll("wt-data-table"));
+  expect(tables().map((t) => t.getAttribute("aria-label"))).toEqual([
+    "Passport · France · Ab-09 /xy · 4 full invoices",
+    "Passport · France · AB-09/XY · 4 full invoices",
+  ]);
+  expect(tables().map((t) => t.rows.length)).toEqual([3, 3]);
+  root.querySelector<HTMLElement>("[data-test=more]")!.click();
+  await el.updateComplete;
+  expect(tables().map((t) => t.rows.length)).toEqual([4, 3]);
+  const button = root.querySelectorAll<HTMLElement>("[data-test=download]")[1]!;
+  expect(button.getAttribute("aria-label")).toContain("AB-09/XY");
+  button.click();
+  expect(download).toHaveBeenCalledExactlyOnceWith("AB-09/XY", {
     identifierType: "passport",
     identifierCountryCode: "FR",
   });
-});
-it.each(["identifierType", "identifierCountryCode", "taxId"])(
-  "discards delayed search replies after a %s edit",
-  async (field) => {
-    let resolve!: (v: InvoiceCustomerSearchDto) => void;
-    const find = vi.fn(
-      () =>
-        new Promise<InvoiceCustomerSearchDto>((r) => {
-          resolve = r;
-        }),
-    );
-    const { el } = await mount(find);
-    await edit(el, "identifierType", "passport");
-    await edit(el, "identifierCountryCode", "FR");
-    await edit(el, "taxId", "P123");
-    await press(el);
-    await edit(
-      el,
-      field,
-      field === "identifierType"
-        ? "other-document"
-        : field === "identifierCountryCode"
-          ? "GB"
-          : " P123 ",
-    );
-    resolve({ taxId: "P123", invoices: [] });
-    await el.updateComplete;
-    await Promise.resolve();
-    await el.updateComplete;
-    expect(el.shadowRoot!.querySelector("[data-test=none]")).toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-test=download]")).toBeNull();
-  },
-);
-it("keeps document validation local and field-specific without normalizing foreign punctuation", async () => {
-  const { el, find } = await mount();
-  await edit(el, "identifierType", "passport");
-  await edit(el, "taxId", "P-123");
-  await press(el);
-  expect(find).not.toHaveBeenCalled();
-  expect(
-    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
-      "[name=identifierCountryCode]",
-    )!.error,
-  ).not.toBe("");
-  await edit(el, "identifierCountryCode", "ES");
-  await press(el);
-  expect(find).toHaveBeenCalledExactlyOnceWith("P-123", {
-    identifierType: "passport",
-    identifierCountryCode: "ES",
-  });
+  await edit(el, "taxId", "a@example.org");
+  expect(tables()).toHaveLength(0);
+  expect(root.querySelector("[data-test=download]")).toBeNull();
 });
 
-it.each(["identifierType", "identifierCountryCode", "taxId"])(
-  "drops a completed download after a %s edit",
-  async (field) => {
-    let resolve!: (v: { blob: Blob; fileName: string }) => void;
-    const { el, find, download } = await mount(
-      vi.fn().mockResolvedValue({
-        taxId: "P123",
-        invoices: [
-          {
-            invoice: "F1-1",
-            saleId: "sale-1",
-            issueDay: "2026-10-28",
-            issuedAt: "2026-10-28T10:00:00Z",
-            name: "Guest",
-            total: "1.00",
-          },
-        ],
-      }),
-    );
-    download.mockImplementation(
-      () =>
-        new Promise((r) => {
-          resolve = r;
-        }),
-    );
-    const objectUrl = vi.spyOn(URL, "createObjectURL");
-    await edit(el, "identifierType", "passport");
-    await edit(el, "identifierCountryCode", "FR");
-    await edit(el, "taxId", " Ab-09 /xy ");
-    await press(el);
-    await expect.poll(() => el.shadowRoot!.querySelector("[data-test=download]")).not.toBeNull();
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=download]")!.click();
-    await el.updateComplete;
-    expect(find).toHaveBeenCalledExactlyOnceWith(" Ab-09 /xy ", {
-      identifierType: "passport",
-      identifierCountryCode: "FR",
-    });
-    expect(download).toHaveBeenCalledExactlyOnceWith(" Ab-09 /xy ", {
-      identifierType: "passport",
-      identifierCountryCode: "FR",
-    });
-    await edit(
-      el,
-      field,
-      field === "identifierType"
-        ? "other-document"
-        : field === "identifierCountryCode"
-          ? "GB"
-          : " Ab-09 /xy  ",
-    );
-    resolve({ blob: new Blob(["zip"]), fileName: "old.zip" });
-    await Promise.resolve();
-    await el.updateComplete;
-    expect(objectUrl).not.toHaveBeenCalled();
-    expect(el.shadowRoot!.querySelector("[data-test=download]")).toBeNull();
-  },
-);
-
-it("explains that foreign no-match searches preserve exact document text", async () => {
-  const { el } = await mount();
-  await edit(el, "identifierType", "passport");
-  await edit(el, "identifierCountryCode", "FR");
-  await edit(el, "taxId", "P123");
-  await press(el);
-  await expect
-    .poll(() => el.shadowRoot!.querySelector("[data-test=none]")?.textContent)
-    .toContain("exact number");
-  expect(el.shadowRoot!.querySelector("[data-test=none]")!.textContent).not.toContain(
-    "make no difference",
-  );
-});
 it.each([
-  ["en-GB", "European Central Bank"],
-  ["es-ES", documentCountryNameFor("XB", "es")],
-])("names AEAT's European Central Bank issuing code in %s", async (locale, name) => {
-  const { el } = await mount();
-  setLocale(locale);
-  await edit(el, "identifierType", "passport");
-  const issuer = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
-    "[name=identifierCountryCode]",
-  )!;
-  expect(issuer.options.find(({ value }) => value === "XB")?.label).toBe(name);
-});
+  [true, 1440],
+  [false, 1440],
+  [true, 390],
+  [false, 390],
+] as const)(
+  "shows the payment and refund, linking only the issued receipt with access %s at %i",
+  async (canInspect, width) => {
+    await page.viewport(width, 844);
+    const pending: GuestPaymentDto = {
+      orderNumber: 48,
+      createdAt: "2026-12-01T10:00:00Z",
+      amount: "12.00",
+      refunded: "0.00",
+      state: "initiated",
+      receipt: null,
+    };
+    const payments: GuestPaymentDto[] = [
+      pending,
+      {
+        ...pending,
+        orderNumber: 35,
+        amount: "25.00",
+        refunded: "9.00",
+        state: "partially_refunded",
+        receipt: {
+          saleId: "sale35",
+          invoice: "S/35",
+          issueDay: "2026-12-01",
+          status: "sent",
+          sentAt: "2026-12-01T10:03:00Z",
+        },
+      },
+    ];
+    const { el, find } = await mount(vi.fn().mockResolvedValue({ payments }));
+    el.canInspectInvoices = canInspect;
+    await edit(el, "taxId", "Alex@example.org");
+    el.shadowRoot!.querySelector("wt-input")!
+      .shadowRoot!.querySelector("input")!
+      .dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, composed: true }));
+    await expect.poll(() => el.shadowRoot!.querySelector("wt-data-table")).not.toBeNull();
+    expect(find).toHaveBeenCalledExactlyOnceWith("Alex@example.org");
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    await table.updateComplete;
+    expect(table.getAttribute("aria-label")).toBe("2 online payments");
+    const rows = table.shadowRoot!.querySelectorAll("tbody tr");
+    expect(rows[0]!.textContent).toContain("Payment pending");
+    if (width === 1440) expect(rows[0]!.textContent).toContain("—");
+    else expect(rows[0]!.querySelector('[part="phone-row"]')).not.toBeNull();
+    expect(rows[1]!.textContent).toContain("Refund €9.00");
+    expect(rows[1]!.textContent).toContain("€25.00");
+    expect(rows[1]!.textContent).toContain("Sent");
+    expect(rows[1]!.textContent!.split("S/35")).toHaveLength(2);
+    expect(
+      Array.from(table.shadowRoot!.querySelectorAll("a.row-activate"), (a) =>
+        a.getAttribute("href"),
+      ),
+    ).toEqual(canInspect ? ["/invoices/from/2026-12-01/to/2026-12-01/invoice/sale35"] : []);
+    expect(el.shadowRoot!.querySelector("[data-test=download]")).toBeNull();
+  },
+);

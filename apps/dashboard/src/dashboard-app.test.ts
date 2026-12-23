@@ -12834,16 +12834,20 @@ it("opens a customer search result over dated Invoices and returns to Orders wit
     getMe: vi
       .fn()
       .mockResolvedValue(venueViewer(["report.view", "personal_data.export", "invoice.inspect"])),
-    findInvoiceCustomer: vi.fn().mockResolvedValue({
-      taxId: "12345678Z",
-      invoices: [
+    findCustomers: vi.fn().mockResolvedValue({
+      customers: [
         {
-          saleId,
-          invoice: "A/12",
-          issueDay: "2026-09-30",
-          issuedAt: "2026-09-29T22:30:00Z",
-          name: "Customer",
-          total: "30.00",
+          taxId: "12345678Z",
+          invoices: [
+            {
+              saleId,
+              invoice: "A/12",
+              issueDay: "2026-09-30",
+              issuedAt: "2026-09-29T22:30:00Z",
+              name: "Customer",
+              total: "30.00",
+            },
+          ],
         },
       ],
     }),

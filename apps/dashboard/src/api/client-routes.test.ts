@@ -2682,19 +2682,6 @@ it.each([
   expect(headers.has("x-waitron-live")).toBe(false);
 });
 
-it("finds an invoice customer by the typed tax number, not passively", async () => {
-  const answer = { taxId: "12345678Z", invoices: [] };
-  const fetchImpl = vi.fn().mockResolvedValue(Response.json(answer));
-  const api = new DashboardApi("", fetchImpl);
-
-  expect(await api.findInvoiceCustomer("es 12/345")).toEqual(answer);
-
-  const [[url, init]] = fetchImpl.mock.calls as [string, RequestInit][];
-  expect(url).toBe("/management-api/invoice-customers/personal-data?taxId=es%2012%2F345");
-  expect(init.method).toBe("GET");
-  expect(new Headers(init.headers).has("x-waitron-live")).toBe(false);
-});
-
 it("downloads an invoice customer's data by tax number with the server's file name", async () => {
   const fetchImpl = vi.fn().mockResolvedValue(
     new Response(new Uint8Array([0x50, 0x4b, 0x05, 0x06]), {
@@ -2720,7 +2707,7 @@ it("downloads an invoice customer's data by tax number with the server's file na
 it("finds and downloads an invoice customer by an identifier that is not a Spanish tax number", async () => {
   const fetchImpl = vi
     .fn()
-    .mockResolvedValueOnce(Response.json({ taxId: "X1", invoices: [] }))
+    .mockResolvedValueOnce(Response.json({ customers: [] }))
     .mockResolvedValueOnce(
       new Response(new Uint8Array([1]), {
         headers: { "content-disposition": 'attachment; filename="customer.zip"' },
@@ -2728,11 +2715,11 @@ it("finds and downloads an invoice customer by an identifier that is not a Spani
     );
   const api = new DashboardApi("", fetchImpl);
 
-  await api.findInvoiceCustomer("X 1", {});
+  await api.findCustomers("X 1");
   await api.downloadInvoiceCustomerData("X 1", { identifierType: "vat-number" });
 
   expect((fetchImpl.mock.calls as [string, RequestInit][]).map(([url]) => url)).toEqual([
-    "/management-api/invoice-customers/personal-data?taxId=X%201&identifierType=&identifierCountryCode=",
+    "/management-api/invoice-customers/personal-data",
     "/management-api/invoice-customers/personal-data/export?taxId=X%201&identifierType=vat-number&identifierCountryCode=",
   ]);
 });

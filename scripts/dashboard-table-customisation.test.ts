@@ -107,10 +107,7 @@ const allowed = new Map<string, Reason>([
     "nothing to offer",
   ],
   ['apps/dashboard/src/screens/units-screen.ts | ${t("units.in_use_title")}', "dialog"],
-  [
-    'apps/dashboard/src/widgets/invoice-customer-dialog.ts | ${t("invoice_customer.heading")}',
-    "dialog",
-  ],
+  ["apps/dashboard/src/widgets/invoice-customer-dialog.ts | ${title}", "dialog"],
   [
     'apps/dashboard/src/widgets/menu-document-tree.ts | ${t("menus.tree_heading")}',
     "nothing to offer",

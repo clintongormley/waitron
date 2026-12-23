@@ -61,7 +61,9 @@ describe.each(["light", "dark"] as const)("invoice customer dialog accessibility
     expect(load).toBeTypeOf("function");
     await load!();
     let answer: InvoiceCustomerSearchDto = { taxId: "12345678Z", invoices: [] };
-    const api = { findInvoiceCustomer: async () => answer } as unknown as DashboardApi;
+    const api = {
+      findCustomers: async () => ({ customers: answer.invoices.length ? [answer] : [] }),
+    } as unknown as DashboardApi;
     const { el, host } = await mountWidget<InvoiceCustomerDialog>(
       "dashboard-invoice-customer-dialog",
       { api, open: true },
@@ -70,10 +72,10 @@ describe.each(["light", "dark"] as const)("invoice customer dialog accessibility
     await el.shadowRoot!.querySelector("wt-dialog")!.updateComplete;
     await expectNoA11yViolations(host);
 
-    await type(el, "12/34");
+    await type(el, "alex@");
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=find]")!.click();
     const field = el.shadowRoot!.querySelector<WtInput>('wt-input[name="taxId"]')!;
-    await expect.poll(() => field.error).toBe(t("invoice_customer.tax_id_invalid"));
+    await expect.poll(() => field.error).toBe(t("receipts.invalid_email"));
     await field.updateComplete;
     const native = field.shadowRoot!.querySelector("input")!;
     await expect.poll(() => field.shadowRoot!.activeElement).toBe(native);
@@ -101,7 +103,7 @@ describe.each(["light", "dark"] as const)("invoice customer dialog accessibility
     await load!();
     let refuse!: (error: unknown) => void;
     const api = {
-      findInvoiceCustomer: async () => THREE,
+      findCustomers: async () => ({ customers: [THREE] }),
       downloadInvoiceCustomerData: () =>
         new Promise((_, reject) => {
           refuse = reject;
@@ -133,7 +135,7 @@ describe.each(["light", "dark"] as const)("invoice customer dialog accessibility
     expect(load).toBeTypeOf("function");
     await load!();
     const api = {
-      findInvoiceCustomer: () => Promise.reject({ code: "authorization.not_permitted" }),
+      findCustomers: () => Promise.reject({ code: "authorization.not_permitted" }),
     } as unknown as DashboardApi;
     const { el, host } = await mountWidget<InvoiceCustomerDialog>(
       "dashboard-invoice-customer-dialog",
@@ -149,39 +151,3 @@ describe.each(["light", "dark"] as const)("invoice customer dialog accessibility
     await expectNoA11yViolations(host);
   });
 });
-
-for (const theme of ["light", "dark"] as const) {
-  it(`foreign document fields and errors are accessible in ${theme}`, async () => {
-    setLocale("en-GB");
-    await modules["./invoice-customer-dialog.ts"]!();
-    const { el, host } = await mountWidget<InvoiceCustomerDialog>(
-      "dashboard-invoice-customer-dialog",
-      { open: true, api: {} as DashboardApi },
-      theme,
-    );
-    el.shadowRoot!.querySelector("[name=identifierType]")!.dispatchEvent(
-      new CustomEvent("wt-change", {
-        detail: { value: "passport" },
-        bubbles: true,
-        composed: true,
-      }),
-    );
-    await el.updateComplete;
-    await expectNoA11yViolations(host);
-    el.shadowRoot!.querySelector("[name=taxId]")!.dispatchEvent(
-      new CustomEvent("wt-change", { detail: { value: "P123" }, bubbles: true, composed: true }),
-    );
-    await el.updateComplete;
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=find]")!.click();
-    await el.updateComplete;
-    await expect
-      .poll(
-        () =>
-          el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
-            "[name=identifierCountryCode]",
-          )!.error,
-      )
-      .not.toBe("");
-    await expectNoA11yViolations(host);
-  });
-}

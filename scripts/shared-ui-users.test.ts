@@ -6,6 +6,7 @@ import { expect, test } from "vitest";
 const ROOT = join(import.meta.dirname, "..");
 const UI = "packages/ui";
 const UI_CORE = "packages/ui-core";
+const INVOICE_ENTRY = join(ROOT, UI, "src/components/wt-invoice-recipient-fields.ts");
 const HELPERS = {
   cancelPasskeyAuthentication: "passkey-sign-in",
   Gestures: "gestures",
@@ -134,7 +135,12 @@ function usedHelpers(files: string[]): Set<string> {
         const module = HELPERS[name as keyof typeof HELPERS];
         const from = statement.moduleSpecifier.text;
         if (specifier.isTypeOnly || !module) continue;
-        if (from !== "@waitron/ui" && from !== `@waitron/ui/src/${module}.js`) continue;
+        const invoiceEntry =
+          file.fileName === INVOICE_ENTRY &&
+          name === "invoiceIdentifierFields" &&
+          from === "../invoice-identifier-fields.js";
+        if (!invoiceEntry && from !== "@waitron/ui" && from !== `@waitron/ui/src/${module}.js`)
+          continue;
         const binding = checker.getSymbolAtLocation(specifier.name);
         if (binding) imports.set(binding, name);
       }
@@ -154,7 +160,7 @@ function usedHelpers(files: string[]): Set<string> {
 
 const definitions = new Map<string, string>(Object.keys(HELPERS).map((name) => [name, UI]));
 const uses = new Map<string, Set<string>>();
-const helperFiles: string[] = [];
+const helperFiles: string[] = [INVOICE_ENTRY];
 const reportCopies: string[] = [];
 const passkeyCopies: string[] = [];
 const previewCopies: string[] = [];
@@ -284,15 +290,18 @@ test("invoice email adapters use the shared window and field", () => {
   }
 });
 
-test("invoice entry and customer lookup use the shared identifier fields", () => {
-  for (const file of [
-    "apps/dashboard/src/widgets/invoice-customer-dialog.ts",
-    "packages/ui/src/components/wt-invoice-recipient-fields.ts",
-  ]) {
-    const source = readFileSync(join(ROOT, file), "utf8");
-    expect(source, file).toMatch(/\binvoiceIdentifierFields\(/);
-    expect(source, file).not.toMatch(/\bname="(?:taxId|identifierType|identifierCountryCode)"/);
-  }
+test("invoice entry uses shared identifiers and customer lookup uses a single field", () => {
+  const entry = readFileSync(INVOICE_ENTRY, "utf8");
+  expect(entry).toMatch(/\binvoiceIdentifierFields\(/);
+  expect(entry).not.toMatch(/\bname="(?:taxId|identifierType|identifierCountryCode)"/);
+  const lookup = readFileSync(
+    join(ROOT, "apps/dashboard/src/widgets/invoice-customer-dialog.ts"),
+    "utf8",
+  );
+  expect(lookup.match(/<wt-input\b/g)).toHaveLength(1);
+  expect(lookup).not.toMatch(
+    /invoiceIdentifierFields\(|<wt-combobox|name="(?:identifierType|identifierCountryCode)"/,
+  );
   const dashboardWidgets = sourceFilesIn(join(ROOT, "apps/dashboard/src/widgets"));
   expect(dashboardWidgets.some((file) => file.endsWith("/invoice-tax-id.ts"))).toBe(false);
 });

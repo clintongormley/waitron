@@ -2,15 +2,15 @@ import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { tableNoMatches } from "@waitron/dashboard-kit";
+import { documentCountryNameFor } from "@waitron/country-packs";
+import { live } from "lit/directives/live.js";
 import {
-  documentCountryNameFor,
-  invoiceTaxIdForSearch,
-  normaliseInvoiceTaxId,
-  recipientIdentifierResult,
-  RECIPIENT_IDENTIFIER_POLICY,
-  type RecipientIdentifierType,
-} from "@waitron/country-packs";
-import { subscribeLocalDay, formatMoney, formatRecentDate } from "@waitron/shared";
+  subscribeLocalDay,
+  isValidEmail,
+  formatRecentMinute,
+  formatMoney,
+  formatRecentDate,
+} from "@waitron/shared";
 import {
   ChangeObserver,
   MediaQueryController,
@@ -24,6 +24,7 @@ import {
   navigationGuardFor,
   submitOnEnter,
   rowLinkColumn,
+  rowLinkChevron,
   type DataTableColumn,
   type DraftScope,
   type LeaveCoordinator,
@@ -35,10 +36,14 @@ import "@waitron/ui/src/components/wt-data-table.js";
 import { phoneRowJoined } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
-import { invoiceIdentifierFields } from "@waitron/ui/src/invoice-identifier-fields.js";
+import "@waitron/ui/src/components/wt-input.js";
 import { DRAWER_BREAKPOINT } from "../sidebar-fold.js";
 import type { DashboardApi } from "../api/client.js";
-import type { InvoiceCustomerSearchDto } from "../api/orders-api.js";
+import type {
+  InvoiceCustomerSearchDto,
+  CustomerSearchDto,
+  GuestPaymentDto,
+} from "../api/orders-api.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { invoicePreviewAddress } from "../navigation.js";
@@ -46,14 +51,33 @@ import { LocaleChangeController } from "../state/locale-controller.js";
 import { countOf } from "./count-text.js";
 
 type FoundInvoice = InvoiceCustomerSearchDto["invoices"][number];
-const previewAddress = ({ issueDay, saleId }: FoundInvoice) =>
+const previewAddress = ({ issueDay, saleId }: Pick<FoundInvoice, "issueDay" | "saleId">) =>
   invoicePreviewAddress(issueDay, issueDay, saleId);
-type Draft = {
-  taxId: string;
-  identifierType: RecipientIdentifierType;
-  identifierCountryCode: string;
-};
-type Refusal = { code: string; action: "find" | "download" };
+const bill = (row: GuestPaymentDto) =>
+  fill("orders.order_number", { number: String(row.orderNumber) });
+const minute = (value: string) => formatRecentMinute(value, currentLocale());
+function paymentStatus({ state }: GuestPaymentDto) {
+  switch (state) {
+    case "initiated":
+    case "attempting":
+      return t("orders.detail.payment_state_pending");
+    case "failed":
+      return t("orders.detail.payment_state_failed");
+    case "voided":
+      return t("orders.status.voided");
+    default:
+      return t("orders.detail.payment_state_received");
+  }
+}
+function delivery(receipt: NonNullable<GuestPaymentDto["receipt"]>) {
+  const { status, sentAt } = receipt;
+  if (status === "sent")
+    return [t("invoice_customer.sent"), sentAt && minute(sentAt)].filter(Boolean).join(" · ");
+  return t(`orders.detail.outcome_${status === "sending" ? "queued" : status}`);
+}
+type Refusal =
+  | { code: string; action: "find" }
+  | { code: string; action: "download"; group: InvoiceCustomerSearchDto };
 
 @customElement("dashboard-invoice-customer-dialog")
 export class InvoiceCustomerDialog extends LitElement {
@@ -78,6 +102,24 @@ export class InvoiceCustomerDialog extends LitElement {
         width: var(--wt-form-max-width);
         max-width: 100%;
       }
+      section {
+        display: grid;
+        min-width: 0;
+        gap: var(--wt-space-2);
+        margin-block-start: var(--wt-space-2);
+      }
+      h3 {
+        margin: 0;
+        font-size: inherit;
+        overflow-wrap: anywhere;
+      }
+      .more {
+        margin-block-start: var(--wt-space-2);
+      }
+      wt-data-table::part(customer-detail) {
+        font-size: 0.875em;
+        color: var(--wt-color-text-muted);
+      }
       p {
         margin: 0;
         overflow-wrap: anywhere;
@@ -95,11 +137,9 @@ export class InvoiceCustomerDialog extends LitElement {
   @property({ attribute: false }) api!: DashboardApi;
   @property({ attribute: false }) canInspectInvoices = false;
   @state() private taxId = "";
-  @state() private identifierType: RecipientIdentifierType = "tax-number";
-  @state() private identifierCountryCode = "";
-  @state() private refusedField = "taxId";
+  @state() private expanded = new Set<number>();
   @state() private searching = false;
-  @state() private found: InvoiceCustomerSearchDto | null = null;
+  @state() private found: CustomerSearchDto | null = null;
   @state() private downloading = false;
   @state() private fieldRefusal = "";
   @state() private refusal: Refusal | null = null;
@@ -107,7 +147,7 @@ export class InvoiceCustomerDialog extends LitElement {
   readonly #feedback = new FormFeedback(this);
   #generation = 0;
   #download = 0;
-  #scope?: DraftScope<Draft>;
+  #scope?: DraftScope<string>;
   #leave?: LeaveCoordinator;
 
   #clearOutcome(): void {
@@ -116,6 +156,7 @@ export class InvoiceCustomerDialog extends LitElement {
     this.searching = false;
     this.downloading = false;
     this.found = null;
+    this.expanded = new Set();
     this.fieldRefusal = "";
     this.refusal = null;
   }
@@ -126,8 +167,6 @@ export class InvoiceCustomerDialog extends LitElement {
     this.#scope = undefined;
     this.#leave = undefined;
     this.taxId = "";
-    this.identifierType = "tax-number";
-    this.identifierCountryCode = "";
     this.#feedback.reset();
   }
 
@@ -136,43 +175,27 @@ export class InvoiceCustomerDialog extends LitElement {
     if (this.open && this.isConnected && this.#scope === undefined) this.#track();
   }
 
-  #value(): Draft {
-    return {
-      taxId: this.taxId,
-      identifierType: this.identifierType,
-      identifierCountryCode: this.identifierCountryCode,
-    };
-  }
-
-  #identity(draft = this.#value()) {
-    return draft.identifierType === "tax-number"
-      ? undefined
-      : {
-          identifierType: draft.identifierType,
-          identifierCountryCode: draft.identifierCountryCode,
-        };
+  protected override updated(changed: PropertyValues<this>): void {
+    if (changed.has("open") && this.open)
+      void this.shadowRoot!.querySelector("wt-dialog")!.updateComplete.then(() => {
+        if (this.open) this.shadowRoot!.querySelector("wt-input")?.focus();
+      });
   }
 
   #track(): void {
-    const { coordinator, scope } = draftScopeFor<Draft>(this, {
+    const { coordinator, scope } = draftScopeFor<string>(this, {
       id: this,
-      current: () => this.#value(),
-      snapshot: (value) => ({ ...value }),
-      equal: (a, b) =>
-        a.identifierType === b.identifierType &&
-        (a.identifierType === "tax-number" ||
-          a.identifierCountryCode === b.identifierCountryCode) &&
-        (a.identifierType === "tax-number"
-          ? normaliseInvoiceTaxId(a.taxId) === normaliseInvoiceTaxId(b.taxId)
-          : a.taxId === b.taxId),
+      current: () => this.taxId,
+      snapshot: (value) => value,
+      equal: (a, b) => a === b,
       restore: (value) => {
         this.#clearOutcome();
-        Object.assign(this, value);
+        this.taxId = value;
       },
     });
     this.#scope = scope;
     this.#leave = coordinator;
-    scope.commit(this.#value());
+    scope.commit(this.taxId);
   }
 
   override disconnectedCallback(): void {
@@ -181,44 +204,20 @@ export class InvoiceCustomerDialog extends LitElement {
     super.disconnectedCallback();
   }
 
-  #edit(field: keyof Draft, event: CustomEvent<{ value: string }>): void {
+  #edit(event: CustomEvent<{ value: string }>): void {
     event.stopPropagation();
     this.#clearOutcome();
-    if (field === "identifierType")
-      this.identifierType = event.detail.value as RecipientIdentifierType;
-    else this[field] = event.detail.value;
+    this.taxId = event.detail.value;
     this.#scope?.changed();
   }
-
-  #awaitingInput(): boolean {
-    return (
-      (this.identifierType === "tax-number"
-        ? normaliseInvoiceTaxId(this.taxId)
-        : this.taxId.trim()) === ""
-    );
+  #awaitingInput() {
+    return !this.taxId.trim();
   }
-
-  #ownErrors(): Partial<Record<keyof Draft, string>> {
-    if (this.identifierType === "tax-number") {
-      return invoiceTaxIdForSearch(this.taxId) === undefined
-        ? { taxId: t("invoice_customer.tax_id_invalid") }
-        : {};
-    }
-    const result = recipientIdentifierResult({ ...this.#value() });
-    if (result.valid) return {};
-    const key =
-      result.field === "identifierType"
-        ? "invoice_customer.document_type_invalid"
-        : result.field === "identifierCountryCode"
-          ? "invoice_customer.document_country_required"
-          : "invoice_customer.document_number_invalid";
-    return { [result.field]: t(key) };
+  #ownProblem() {
+    return this.taxId.includes("@") && !isValidEmail(this.taxId.replace(/\s/gu, "").toLowerCase())
+      ? t("receipts.invalid_email")
+      : "";
   }
-
-  #ownProblem(): string {
-    return Object.values(this.#ownErrors()).join(" ");
-  }
-
   async #find(): Promise<void> {
     if (this.searching || this.downloading || this.#awaitingInput()) return;
     this.#feedback.press();
@@ -229,34 +228,20 @@ export class InvoiceCustomerDialog extends LitElement {
     const generation = ++this.#generation;
     this.searching = true;
     this.found = null;
+    this.expanded = new Set();
     this.fieldRefusal = "";
     this.refusal = null;
-    const sent = this.#value();
+    const sent = this.taxId;
     try {
-      const identity = this.#identity(sent);
-      const found = await (identity === undefined
-        ? this.api.findInvoiceCustomer(sent.taxId)
-        : this.api.findInvoiceCustomer(sent.taxId, identity));
+      const found = await this.api.findCustomers(sent);
       if (generation !== this.#generation) return;
       this.found = found;
       this.#scope?.commit(sent);
     } catch (error) {
       if (generation !== this.#generation) return;
       const field = (error as { params?: { field?: string } } | null)?.params?.field;
-      if (
-        codeOf(error) === "management.request_invalid" &&
-        (field === "taxId" || field === "identifierType" || field === "identifierCountryCode")
-      ) {
-        this.refusedField = field;
-        this.fieldRefusal = t(
-          field === "taxId"
-            ? this.identifierType === "tax-number"
-              ? "invoice_customer.tax_id_invalid"
-              : "invoice_customer.document_number_invalid"
-            : field === "identifierType"
-              ? "invoice_customer.document_type_invalid"
-              : "invoice_customer.document_country_required",
-        );
+      if (codeOf(error) === "management.request_invalid" && field === "email") {
+        this.fieldRefusal = t("receipts.invalid_email");
       } else this.refusal = { code: codeOf(error), action: "find" };
     } finally {
       if (generation === this.#generation) this.searching = false;
@@ -268,23 +253,23 @@ export class InvoiceCustomerDialog extends LitElement {
     }
   }
 
-  async #downloadData(): Promise<void> {
+  async #downloadData(group: InvoiceCustomerSearchDto): Promise<void> {
     if (this.downloading || this.found === null) return;
     const download = ++this.#download;
-    const sent = this.#value();
+    const sent = this.taxId;
     this.downloading = true;
     this.refusal = null;
     try {
-      const identity = this.#identity(sent);
-      const file = await (identity === undefined
-        ? this.api.downloadInvoiceCustomerData(sent.taxId)
-        : this.api.downloadInvoiceCustomerData(sent.taxId, identity));
+      const { taxId, identifierType, identifierCountryCode } = group;
+      const file = await (identifierType === undefined
+        ? this.api.downloadInvoiceCustomerData(taxId)
+        : this.api.downloadInvoiceCustomerData(taxId, { identifierType, identifierCountryCode }));
       if (download !== this.#download) return;
       saveFile(file.blob, file.fileName ?? "invoice-customer-data.zip");
       this.#scope?.commit(sent);
     } catch (error) {
       if (download !== this.#download) return;
-      this.refusal = { code: codeOf(error), action: "download" };
+      this.refusal = { code: codeOf(error), action: "download", group };
     } finally {
       if (download === this.#download) this.downloading = false;
     }
@@ -330,63 +315,154 @@ export class InvoiceCustomerDialog extends LitElement {
     ];
   }
 
-  #renderFound() {
-    const found = this.found;
-    if (found === null) return nothing;
-    if (found.invoices.length === 0)
-      return html`<div data-test="none">
-        ${emptyReadMessage(t(this.identifierType === "tax-number" ? "invoice_customer.none" : "invoice_customer.none_document"))}
-      </div>`;
-    return html`<p role="status" data-test="count">
-        ${countOf("invoice_customer.count", found.invoices.length)}
-      </p>
+  #more(index: number, length: number, title: string) {
+    return length > 3 && !this.expanded.has(index)
+      ? html`<div class="more">
+          <wt-button
+            variant="secondary"
+            aria-label=${t("invoice_customer.more") + " · " + title}
+            data-test="more"
+            @click=${() => {
+              this.expanded = new Set(this.expanded).add(index);
+            }}
+          >
+            ${t("invoice_customer.more")}</wt-button
+          >
+        </div>`
+      : nothing;
+  }
+  #payments(rows: GuestPaymentDto[]) {
+    const title = countOf("invoice_customer.payments", rows.length);
+    const refund = (row: GuestPaymentDto) =>
+      row.refunded === "0.00"
+        ? ""
+        : fill("orders.detail.refund", { amount: formatMoney(row.refunded, currentLocale()) });
+    const amount = (row: GuestPaymentDto) => formatMoney(row.amount, currentLocale());
+    const detail = (text: string) =>
+      text ? html`<div part="customer-detail">${text}</div>` : nothing;
+    const columns: DataTableColumn<GuestPaymentDto>[] = [
+      {
+        key: "bill",
+        label: t("orders.col.bill"),
+        cell: (r) => html`${bill(r)}${detail(minute(r.createdAt))}`,
+      },
+      {
+        key: "status",
+        label: t("orders.status"),
+        cell: (r) => html`${paymentStatus(r)}${detail(refund(r))}`,
+      },
+      { key: "amount", label: t("sales.amount"), numeric: true, cell: amount },
+      {
+        key: "receipt",
+        label: t("orders.print_document.receipt"),
+        cell: ({ receipt }) =>
+          receipt ? html`${receipt.invoice}${detail(delivery(receipt))}` : "—",
+      },
+    ];
+    const links = this.canInspectInvoices && rows.some((r) => r.receipt);
+    if (links)
+      columns.push({
+        ...rowLinkColumn<GuestPaymentDto>(t("orders.view")),
+        cell: (r) => (r.receipt ? rowLinkChevron() : html`<span part="row-link-chevron"></span>`),
+      });
+    return html`<section>
+      <h3 role="status">${title}</h3>
       <wt-data-table
-        aria-label=${t("invoice_customer.heading")}
+        aria-label=${title}
         noMatchesMessage=${tableNoMatches()}
-        .rows=${found.invoices}
-        .columns=${this.#columns()}
-        .phoneRow=${
-          this.#phone.matches
-            ? (row: FoundInvoice) => ({
-                title: row.invoice,
-                end: formatMoney(row.total, currentLocale()),
-                detail: phoneRowJoined(
-                  [formatRecentDate(row.issuedAt, currentLocale()), row.name],
-                  " · ",
-                ),
-              })
-            : undefined
-        }
-        .rowKey=${(row: FoundInvoice) => row.invoice}
-        .rowHref=${this.canInspectInvoices ? previewAddress : undefined}
+        .columns=${columns}
+        .rows=${this.expanded.has(0) ? rows : rows.slice(0, 3)}
+        .phoneRow=${this.#phone.matches ? (r: GuestPaymentDto) => ({ title: bill(r), end: amount(r), detail: html`${minute(r.createdAt)} · ${paymentStatus(r)}${refund(r) ? html`<br />${refund(r)}` : nothing}${r.receipt ? html`<br />${t("orders.print_document.receipt")} ${r.receipt.invoice} · ${delivery(r.receipt)}` : nothing}` }) : undefined}
+        .rowActivation=${(r: GuestPaymentDto) => (links && r.receipt ? "click" : "none")}
+        .rowHref=${links ? (r: GuestPaymentDto) => (r.receipt ? previewAddress(r.receipt) : null) : undefined}
         .rowClick=${
-          this.canInspectInvoices
-            ? (row: FoundInvoice) => void navigationGuardFor(window)?.write(previewAddress(row))
+          links
+            ? (r: GuestPaymentDto) => {
+                if (r.receipt) void navigationGuardFor(window)?.write(previewAddress(r.receipt));
+              }
             : undefined
         }
-        .rowClickLabel=${(row: FoundInvoice) => fill("tax_office.open_label", { number: row.invoice })}
-      ></wt-data-table>
-      <div>
-        <wt-button
-          variant="primary"
-          data-test="download"
-          ?disabled=${this.downloading}
-          @click=${() => void this.#downloadData()}
-          >${t("person.download_data")}</wt-button
-        >
-      </div>
-      ${
-        this.refusal?.action === "download"
-          ? html`<div class="refusal" data-test="refusal">
-              ${formMessage(this.#refusalText(this.refusal))} ${this.#renderSignIn(this.refusal)}
-            </div>`
-          : nothing
-      }
-      ${
-        this.downloading
-          ? html`<p role="status" data-test="preparing">${t("invoice_customer.preparing")}</p>`
-          : nothing
-      }`;
+        .rowClickLabel=${(r: GuestPaymentDto) => fill("tax_office.open_label", { number: r.receipt?.invoice ?? "" })}
+      ></wt-data-table
+      >${this.#more(0, rows.length, title)}
+    </section>`;
+  }
+  #renderFound() {
+    const result = this.found;
+    if (!result) return nothing;
+    if ("payments" in result ? !result.payments.length : !result.customers.length)
+      return html`<div data-test="none">${emptyReadMessage(t("invoice_customer.none"))}</div>`;
+    if ("payments" in result) return this.#payments(result.payments);
+    return html`${result.customers.map((found, index) => {
+      const { identifierType, identifierCountryCode } = found;
+      const repeated = result.customers.some(
+        (other) =>
+          other !== found &&
+          other.identifierType === identifierType &&
+          other.identifierCountryCode === identifierCountryCode,
+      );
+      const label = [
+        t(`invoice_customer.identifier.${identifierType ?? "tax-number"}`),
+        identifierCountryCode && documentCountryNameFor(identifierCountryCode, currentLocale()),
+        repeated && found.taxId,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      const count = countOf("invoice_customer.count", found.invoices.length);
+      const title = label + " · " + count;
+      return html`<section>
+        <h3>${label} · <span role="status" data-test="count">${count}</span></h3>
+        <wt-data-table
+          aria-label=${title}
+          noMatchesMessage=${tableNoMatches()}
+          .rows=${this.expanded.has(index) ? found.invoices : found.invoices.slice(0, 3)}
+          .columns=${this.#columns()}
+          .phoneRow=${
+            this.#phone.matches
+              ? (row: FoundInvoice) => ({
+                  title: row.invoice,
+                  end: formatMoney(row.total, currentLocale()),
+                  detail: phoneRowJoined(
+                    [formatRecentDate(row.issuedAt, currentLocale()), row.name],
+                    " · ",
+                  ),
+                })
+              : undefined
+          }
+          .rowKey=${(row: FoundInvoice) => row.invoice}
+          .rowHref=${this.canInspectInvoices ? previewAddress : undefined}
+          .rowClick=${
+            this.canInspectInvoices
+              ? (row: FoundInvoice) => void navigationGuardFor(window)?.write(previewAddress(row))
+              : undefined
+          }
+          .rowClickLabel=${(row: FoundInvoice) => fill("tax_office.open_label", { number: row.invoice })}
+        ></wt-data-table>
+        ${this.#more(index, found.invoices.length, title)}
+        <div>
+          <wt-button
+            aria-label=${t("person.download_data") + " · " + title}
+            variant="secondary"
+            data-test="download"
+            ?disabled=${this.downloading}
+            @click=${() => void this.#downloadData(found)}
+            >${t("person.download_data")}</wt-button
+          >
+        </div>
+        ${
+          this.refusal?.action === "download" && this.refusal.group === found
+            ? html`<div class="refusal" data-test="refusal">
+                ${formMessage(this.#refusalText(this.refusal))} ${this.#renderSignIn(this.refusal)}
+              </div>`
+            : nothing
+        }
+      </section>`;
+    })}
+    ${
+      this.downloading
+        ? html`<p role="status" data-test="preparing">${t("invoice_customer.preparing")}</p>`
+        : nothing
+    }`;
   }
 
   readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> =>
@@ -401,9 +477,6 @@ export class InvoiceCustomerDialog extends LitElement {
 
   override render() {
     const ownProblem = this.#feedback.attempted && !this.#awaitingInput() ? this.#ownProblem() : "";
-    const errors = this.#feedback.attempted ? this.#ownErrors() : {};
-    const fieldError = (field: keyof Draft) =>
-      errors[field] || (this.refusedField === field ? this.fieldRefusal : "");
     const ready = !this.#awaitingInput() && ownProblem === "" && !this.downloading;
     const findRefusal = this.refusal?.action === "find" ? this.#refusalText(this.refusal) : "";
     const dialog = () => this.shadowRoot!.querySelector<WtDialog>("wt-dialog");
@@ -426,28 +499,19 @@ export class InvoiceCustomerDialog extends LitElement {
                   this.shadowRoot!.querySelector<HTMLElement>("[data-test=find]"),
                 )}
             >
-              ${invoiceIdentifierFields({
-                values: this.#value(),
-                numberLabel: t(
-                  this.identifierType === "tax-number"
-                    ? "invoice_customer.tax_id"
-                    : "invoice_customer.document_number",
-                ),
-                typeLabel: t("invoice_customer.identifier_type"),
-                countryLabel: t("invoice_customer.identifier_country"),
-                numberHint:
-                  this.identifierType === "tax-number" ? t("invoice_customer.tax_id_hint") : "",
-                // This parameter rejects a shared choice that the country package retires.
-                documentLabel: (type: RecipientIdentifierType) =>
-                  t(`invoice_customer.identifier.${type}`),
-                countryOptions: () =>
-                  RECIPIENT_IDENTIFIER_POLICY.documentCountryCodes.map((value) => ({
-                    value,
-                    label: documentCountryNameFor(value, currentLocale()),
-                  })),
-                error: fieldError,
-                change: (field, event) => this.#edit(field, event),
-              })}
+              <wt-input
+                name="taxId"
+                required
+                autocomplete="off"
+                autocapitalize="none"
+                autocorrect="off"
+                spellcheck="false"
+                .label=${t("invoice_customer.tax_id")}
+                .placeholder=${t("invoice_customer.tax_id_hint")}
+                .value=${live(this.taxId)}
+                .error=${ownProblem || this.fieldRefusal}
+                @wt-change=${this.#edit}
+              ></wt-input>
               ${this.#renderFound()}
               ${this.refusal?.action === "find" ? this.#renderSignIn(this.refusal) : nothing}
             </div>`
