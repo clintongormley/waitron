@@ -8,6 +8,8 @@ import {
 } from "@waitron/db";
 import { beforeCurrentBusinessDay } from "@waitron/shared";
 import { eq } from "drizzle-orm";
+import { raiseDishesNotSent } from "./dish-not-sent-alert.js";
+import type { Logger } from "./logger.js";
 import type { TradingContext } from "./trading-context.js";
 import { fireLines, routingOnce, unsentDishLines } from "./working-order-kitchen-fire.js";
 
@@ -16,6 +18,8 @@ export async function releaseCollection(
   cfg: TradingContext,
   orderId: string,
   now: Date,
+  mode: "automatic" | "manual" = "automatic",
+  log?: Logger,
 ) {
   const [schedule] = await tx
     .select({
@@ -44,7 +48,10 @@ export async function releaseCollection(
     return null;
   const { prepareAt, wantedAt } = schedule;
   const releasedAt = now.toISOString();
-  if (prepareAt > releasedAt || beforeCurrentBusinessDay(await readVenueClock(tx), prepareAt, now))
+  if (
+    mode === "automatic" &&
+    (prepareAt > releasedAt || beforeCurrentBusinessDay(await readVenueClock(tx), prepareAt, now))
+  )
     return null;
 
   const unsent = await unsentDishLines(tx, orderId);
@@ -56,5 +63,17 @@ export async function releaseCollection(
     .update(collectionSchedule)
     .set({ releasedAt })
     .where(eq(collectionSchedule.orderId, orderId));
-  return unrouted.length ? { productIds: unrouted.map((line) => line.productId!) } : null;
+  if (!unrouted.length) return null;
+  const missed = { productIds: unrouted.map((line) => line.productId!) };
+  if ("customerPayment" in cfg) return missed;
+  await raiseDishesNotSent(
+    tx,
+    { origin: { source: "customer", deviceId: null } },
+    schedule.paid,
+    orderId,
+    missed,
+    now,
+    log,
+  );
+  return null;
 }

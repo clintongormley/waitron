@@ -447,6 +447,7 @@ import { menuActivationJob } from "./menu-activation.js";
 import { owedReceiptJob } from "./owed-receipts.js";
 import { dailyReportMail } from "./daily-report-mail.js";
 import { monthlyHoursReminderMail } from "./monthly-hours-reminder.js";
+import { collectionReleaseJob } from "./collection-release-job.js";
 import { closeOfDayJob } from "./close-of-day.js";
 import { housekeepingJob } from "./housekeeping.js";
 import { listBoxIpv4 } from "./box-reach.js";
@@ -4516,9 +4517,6 @@ async function bootServer(
   const server = startTradingListener(config, app, now, log);
   undoOnFailure.push(() => closeListener(server));
 
-  // The change feed is in-process: the transaction that wrote the change hands it over once it has
-  // committed (`@waitron/db`'s `withTransaction`). Nothing connects, so nothing can drop and there
-  // is no batch of changes to miss, which is why no snapshot refresh is broadcast on startup.
   const unsubscribeFromChanges = subscribeToChanges(changeSubscriber(liveEvents, log));
   undoOnFailure.push(async () => liveEvents.close());
   undoOnFailure.push(async () => unsubscribeFromChanges());
@@ -4552,6 +4550,9 @@ async function bootServer(
       isPrimary: () => holders.singletonRole.current === "primary",
       log,
     }),
+  );
+  jobRunner.add(
+    collectionReleaseJob({ db, cfg: tradingContext, isPrimary: cloudPrimary, now, log }),
   );
   jobRunner.add(
     closeOfDayJob({

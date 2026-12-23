@@ -13,6 +13,7 @@ describe("job catalogue", () => {
       "cloud.error_reports",
       "cloud.problem_reports",
       "cloud.suggestions",
+      "collection.release",
       "demo.printer",
       "fiscal.certificate_reminders",
       "fiscal.drain",

@@ -2,6 +2,7 @@ import { reopenInPlace } from "./testing/split-after-print-fixture.js";
 import { getHeldOrder, listHeldOrders } from "./working-order-held-read.js";
 import { requireEditableOrder } from "./working-order-edit-state.js";
 import { abandonHeldOrder } from "./working-order-held-write.js";
+import { collectionReleaseJob } from "./collection-release-job.js";
 import { releaseCollection } from "./collection-release.js";
 import { saveCollection } from "@waitron/orders-sales/collection.js";
 import { managementPayments } from "./testing/later-sale-date-fixture.js";
@@ -1412,6 +1413,117 @@ async function scheduledPayment(lastOrdersAt: Date) {
     join working_order_lines l on l.id=t.working_order_line_id where l.working_order_id=${id}`);
   return { id, recipient, tickets };
 }
+
+it("catches up paid collections after restart only on a primary with confirmed time", async () => {
+  const due = new Date(Date.now() + 600_000);
+  const { tickets } = await scheduledPayment(due);
+  expect(await settle()).toMatchObject({ received: 1, errors: [] });
+  let primary = true;
+  let waiting = false;
+  let now = new Date(+due - 1);
+  const pass = (signal = new AbortController().signal) =>
+    collectionReleaseJob({
+      db: venue.db,
+      cfg: { ...venue.cfg, clockUnconfirmed: () => waiting },
+      isPrimary: () => primary,
+      now: () => now,
+    }).pass({ now, signal });
+  await pass();
+  expect(tickets()).toEqual([]);
+  now = new Date(+due + 1000);
+  primary = false;
+  await pass();
+  expect(tickets()).toEqual([]);
+  primary = true;
+  await pass(AbortSignal.abort());
+  expect(tickets()).toEqual([]);
+  waiting = true;
+  await pass();
+  expect(tickets()).toEqual([]);
+  waiting = false;
+  await pass();
+  await pass();
+  expect(tickets()).toEqual([{ queued_at: now.toISOString() }]);
+});
+
+it("rolls back a failed send, sends the next collection and retries only the first", async () => {
+  const now = new Date(Date.now() + 600_000);
+  const first = await scheduledPayment(new Date(+now - 1000));
+  const second = await scheduledPayment(now);
+  expect(await settle()).toMatchObject({ received: 2, errors: [] });
+  const job = collectionReleaseJob({
+    db: venue.db,
+    cfg: venue.cfg,
+    isPrimary: () => true,
+    now: () => now,
+  });
+  const pass = () => job.pass({ now, signal: new AbortController().signal });
+  venue.db.run(
+    sql.raw(`create temporary trigger reject_release before update of released_at
+    on collection_schedule when old.order_id = '${first.id}' begin select raise(abort, 'release'); end`),
+  );
+  try {
+    await expect(pass()).rejects.toThrow("release");
+    expect(first.tickets()).toEqual([]);
+    expect(second.tickets()).toHaveLength(1);
+  } finally {
+    venue.db.run(sql`drop trigger reject_release`);
+  }
+  await pass();
+  expect(first.tickets()).toHaveLength(1);
+  expect(second.tickets()).toHaveLength(1);
+});
+
+it.each([-172_800_000, 600_000])(
+  "only staff can start a missed or future collection (%i) with confirmed time",
+  async (offset) => {
+    const now = new Date();
+    const { id, tickets } = await scheduledPayment(new Date(+now + offset));
+    expect(await settle()).toMatchObject({ received: 1, errors: [] });
+    const start = (waiting: boolean) =>
+      inTx(venue, (tx) =>
+        releaseCollection(tx, { ...venue.cfg, clockUnconfirmed: () => waiting }, id, now, "manual"),
+      );
+    await start(true);
+    expect(tickets()).toEqual([]);
+    await start(false);
+    expect(tickets()).toEqual([{ queued_at: now.toISOString() }]);
+  },
+);
+
+it("alerts staff once when a paid collection has no kitchen station at release", async () => {
+  const now = new Date(Date.now() + 600_000);
+  const { id, tickets } = await scheduledPayment(now);
+  expect(await settle()).toMatchObject({ received: 1, errors: [] });
+  const closed = await inTx(venue, (tx) =>
+    tx
+      .update(kitchenStations)
+      .set({ active: false })
+      .where(eq(kitchenStations.active, true))
+      .returning({ id: kitchenStations.id }),
+  );
+  try {
+    const job = collectionReleaseJob({
+      db: venue.db,
+      cfg: venue.cfg,
+      isPrimary: () => true,
+      now: () => now,
+    });
+    const pass = () => job.pass({ now, signal: new AbortController().signal });
+    await pass();
+    await pass();
+    expect(tickets()).toEqual([]);
+    expect(
+      venue.db.all(sql`select json_extract(params,'$.dishes') as dishes from incidents
+      where code = 'route.dish_not_sent' and json_extract(params,'$.workingOrderId') = ${id}`),
+    ).toEqual([{ dishes: "Steak" }]);
+  } finally {
+    for (const station of closed)
+      await inTx(venue, (tx) =>
+        tx.update(kitchenStations).set({ active: true }).where(eq(kitchenStations.id, station.id)),
+      );
+  }
+});
 
 it.each(["unpaid", "cancelled", "clock", "retry"])(
   "guards a scheduled send: %s",

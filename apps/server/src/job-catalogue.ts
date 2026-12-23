@@ -16,6 +16,7 @@ export const JOB_CATALOGUE = {
   "menu.activation": stop,
   "receipt.owed": stop,
   "bills.close_of_day": stop,
+  "collection.release": stop,
   "fiscal.tamper_watch": {
     kind: "job",
     stepdown: {
