@@ -69,7 +69,11 @@ function signature(saved: Record<string, string>, kind: PassKind, body: string) 
 async function freeForScan(tx: Transaction, partyId: string, phoneId: string) {
   const bills = await readFamilyBills(tx, await partyFamily(tx, partyId));
   const lastMoved = tx.get(
-    sql`select 1 from bill_departures where party_id = ${partyId} and kind = 'last_move'`,
+    sql`select 1 from bill_departures where party_id = ${partyId} and kind = 'last_move'
+        and number > coalesce((
+          select max(d.number) from parties p join bill_departures d on d.party_id = p.id
+          where p.merged_into_party_id = ${partyId} and d.kind = 'move'
+        ), 0)`,
   );
   if (
     !lastMoved &&
@@ -181,7 +185,6 @@ export async function resolveVisit(
   if (!party) return ended;
   const partyId = party.merged ? await survivingParty(tx, party.merged) : first;
   // A destination's earlier moves do not end visits joining it later.
-  // Combining parties records the departing party's bills before closing it.
   const last = tx.get<{ number: number }>(sql`
     with recursive joined(id, arrived) as (
       select ${first}, ${visit.departureNumber}

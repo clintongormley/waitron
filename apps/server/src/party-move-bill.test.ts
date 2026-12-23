@@ -1,3 +1,4 @@
+import { createPartyBill } from "./parties.js";
 import { guestBillBalance } from "./guest-table.js";
 import { settleEmptyBill } from "./settle-empty-bill.js";
 import { scanTable } from "./testing/guest-scan.js";
@@ -466,6 +467,16 @@ describe("what a move refuses, changing nothing", () => {
     await seedPendingCardPayment(v.db, placed);
     const read = await scanTable(v.db, tableId);
     expect(await read(placed)).toMatchObject({ partyId, billId: placed });
+    expect(
+      await inTx(v, (tx) =>
+        guestBillBalance(
+          tx,
+          { billId: placed, number: 2, name: null },
+          new Date(),
+          v.tables.zoneId,
+        ),
+      ),
+    ).toMatchObject({ waiting: "0.01" });
     const command = await commandFor(v, partyId);
     await expect(inTx(v, (tx) => finishTable(tx, { partyId, ...command }))).rejects.toMatchObject({
       code: "party.bill_outstanding",
@@ -503,8 +514,13 @@ describe("what a move refuses, changing nothing", () => {
 
   it.each(["empty", "issued"])("hides an %s settlement only from later scans", async (kind) => {
     const tableId = await v.table(kind);
-    const { tabId } = await seat(v, tableId);
-    const bill = kind === "empty" ? tabId : await placedCounterOrder("Burger");
+    const { tabId, partyId } = await seat(v, tableId);
+    await order(v, tabId, "Flan");
+    const command = await commandFor(v, partyId);
+    const bill =
+      kind === "empty"
+        ? (await inTx(v, (tx) => createPartyBill(tx, v.cfg, partyId, command))).billId
+        : await placedCounterOrder("Burger");
     if (kind === "issued") await move(bill, { tableId });
     const before = await scanTable(v.db, tableId);
     if (kind === "empty")
@@ -514,12 +530,14 @@ describe("what a move refuses, changing nothing", () => {
       bills: expect.arrayContaining([expect.objectContaining({ billId: bill, paid: true })]),
     });
     const after = await scanTable(v.db, tableId);
+    expect(await after()).toMatchObject({ partyId, bills: [{ billId: tabId }] });
     expect(await after(bill)).toMatchObject({ status: 400, field: "billId" });
   });
 
   it("keeps the scanned bill when joining a table whose last bill already left", async () => {
     const p = await twoParties("Joining later");
     const read = await scanTable(v.db, p.annaTable);
+    await move(p.second, { tableId: await v.table("First stop") });
     await move(p.lewis.tabId, { tableId: await v.table("Elsewhere") });
     await inTx(v, (tx) =>
       combineParties(tx, v.cfg, {
@@ -533,6 +551,28 @@ describe("what a move refuses, changing nothing", () => {
     expect(await read(p.lewis.tabId)).toMatchObject({ status: 400, field: "billId" });
   });
 
+  it("keeps a new scan with an empty party joining a table whose last bill left", async () => {
+    const tableId = await v.table("Joining empty");
+    const first = await seat(v, tableId);
+    const destination = await seat(v, await v.table("Old move"));
+    await order(v, destination.tabId, "Burger");
+    await move(destination.tabId, { tableId: await v.table("Moved out") });
+    await inTx(v, (tx) =>
+      combineParties(tx, v.cfg, {
+        from: first.partyId,
+        into: destination.partyId,
+        tables: "join",
+        operatorId: OPERATOR,
+      }),
+    );
+    const read = await scanTable(v.db, tableId);
+    await orderForParty(v, destination.partyId, ["Flan"], first.tabId);
+    expect(await read(first.tabId)).toMatchObject({
+      partyId: destination.partyId,
+      billId: first.tabId,
+    });
+  });
+
   it("follows the old id of a merged bill through two moves without showing neighbours", async () => {
     const p = await twoParties("Merged twice moved");
     const read = await scanTable(v.db, p.annaTable);
@@ -544,6 +584,31 @@ describe("what a move refuses, changing nothing", () => {
       billId: p.anna.tabId,
       bills: [{ billId: p.anna.tabId }],
     });
+    expect(await read(p.lewis.tabId)).toMatchObject({ status: 400, field: "billId" });
+  });
+
+  it("finds the merged bill by its old id after two joins", async () => {
+    const p = await twoParties("Two joins");
+    const read = await scanTable(v.db, p.annaTable);
+    const command = await commandFor(v, p.anna.partyId);
+    await inTx(v, (tx) => mergeBills(tx, v.cfg, p.anna.tabId, p.second, command));
+    const third = await seat(v, await v.table("Third party"));
+    const join = (from: string, into: string) =>
+      inTx(v, (tx) =>
+        combineParties(tx, v.cfg, { from, into, tables: "join", operatorId: OPERATOR }),
+      );
+    await join(p.anna.partyId, p.lewis.partyId);
+    await join(p.lewis.partyId, third.partyId);
+    expect(await read(p.second)).toMatchObject({ partyId: third.partyId, billId: p.anna.tabId });
+  });
+
+  it("refuses a neighbour’s old id after their bill merges into the moved bill", async () => {
+    const p = await twoParties("Merged neighbour");
+    const read = await scanTable(v.db, p.annaTable);
+    await move(p.second, { tableId: p.lewisTable });
+    const command = await commandFor(v, p.lewis.partyId);
+    await inTx(v, (tx) => mergeBills(tx, v.cfg, p.second, p.lewis.tabId, command));
+    expect(await read(p.second)).toMatchObject({ billId: p.second });
     expect(await read(p.lewis.tabId)).toMatchObject({ status: 400, field: "billId" });
   });
 
