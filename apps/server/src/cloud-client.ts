@@ -11,6 +11,7 @@ import { createCloudClientSignIn } from "./cloud-client-sign-in.js";
 import { readCloudResponseBytes, signCloudPayload } from "./cloud-signed-request.js";
 import { mkdirDurable, writeFileDurable } from "@waitron/provisioning";
 import { CLOUD_DIR, CLOUD_CONNECTION_FILE } from "@waitron/store";
+import { isCloudDemo, projectCloudConnection } from "./cloud-connection-status.js";
 import { leaveEndedPairing, newPairing, pairingBytes, resumeGoLive } from "./cloud-pairing.js";
 import {
   reserveCloudCapture,
@@ -20,7 +21,6 @@ import {
 import {
   installationClient,
   pendingRequest,
-  projectCloudInstallation,
   readCloudInstallation,
   type CloudInstallationStatus,
   type CloudObservation,
@@ -161,9 +161,6 @@ export async function discardHeldSetupAdmin(stateDir: string): Promise<void> {
 }
 
 const connectionTurns = new Map<string | symbol, Promise<void>>();
-function isCloudDemo(state: SavedCloudState): boolean {
-  return state.demo === true || state.lifecycle?.view?.demoExpiresAt !== undefined;
-}
 
 /** One server process owns a node state directory. */
 export function createCloudConnection(options: CloudConnectionOptions) {
@@ -329,42 +326,7 @@ export function createCloudConnection(options: CloudConnectionOptions) {
     await save(state);
     await resumeGoLive(state, options, writeState, project);
   }
-  function project(state: SavedCloudState): CloudConnectionStatus {
-    const installation = projectCloudInstallation(state);
-    const remoteAccessEnabled = remoteAccessEnabledFor(state);
-    const planRequired =
-      remoteAccessEnabled &&
-      installation?.state === "active" &&
-      state.lifecycle?.tunnelPlanRequired &&
-      state.lifecycle.pending?.action !== "revoke" &&
-      !installation.services.some(
-        (s) => s.service === "remote_access" && s.state !== "unconfigured",
-      );
-    return {
-      state: "awaiting_cloud",
-      requestId: state.requestId,
-      environment: state.environment,
-      ...state.view,
-      venueId: state.venueId,
-      code: state.view?.state === "complete" ? "" : state.code,
-      ...(state.signedIn
-        ? {}
-        : {
-            openCloudUrl: `${options.origin}/connect#request=${state.requestId}${(state.view?.state ?? "awaiting_cloud") === "awaiting_cloud" ? `&code=${state.code}` : ""}`,
-          }),
-      ...(state.view?.registration
-        ? {
-            installation,
-            ...(isCloudDemo(state) ? { demo: true } : {}),
-            remoteAccessEnabled,
-            ...(planRequired ? { remoteAccessPlanRequired: true } : {}),
-            ...(installation?.state === "revoked"
-              ? {}
-              : { accountUrl: `${options.origin}/account` }),
-          }
-        : { signupUrl: `${options.origin}/signup` }),
-    };
-  }
+  const project = (state: SavedCloudState) => projectCloudConnection(state, options);
   async function exchange(
     state: SavedCloudState,
     action: "start" | "status" | "complete",

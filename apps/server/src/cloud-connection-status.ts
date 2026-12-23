@@ -1,0 +1,44 @@
+import type { CloudConnectionStatus } from "./cloud-client.js";
+import type { CloudConnectionOptions, SavedCloudState } from "./cloud-client-types.js";
+import { projectCloudInstallation } from "./cloud-installation.js";
+import { remoteAccessEnabledFor } from "./cloud-tunnel.js";
+
+export function isCloudDemo(state: SavedCloudState): boolean {
+  return state.demo === true || state.lifecycle?.view?.demoExpiresAt !== undefined;
+}
+
+export function projectCloudConnection(
+  state: SavedCloudState,
+  options: Pick<CloudConnectionOptions, "origin">,
+): CloudConnectionStatus {
+  const installation = projectCloudInstallation(state);
+  const remoteAccessEnabled = remoteAccessEnabledFor(state);
+  const planRequired =
+    remoteAccessEnabled &&
+    installation?.state === "active" &&
+    state.lifecycle?.tunnelPlanRequired &&
+    state.lifecycle.pending?.action !== "revoke" &&
+    !installation.services.some((s) => s.service === "remote_access" && s.state !== "unconfigured");
+  return {
+    state: "awaiting_cloud",
+    requestId: state.requestId,
+    environment: state.environment,
+    ...state.view,
+    venueId: state.venueId,
+    code: state.view?.state === "complete" ? "" : state.code,
+    ...(state.signedIn
+      ? {}
+      : {
+          openCloudUrl: `${options.origin}/connect#request=${state.requestId}${(state.view?.state ?? "awaiting_cloud") === "awaiting_cloud" ? `&code=${state.code}` : ""}`,
+        }),
+    ...(state.view?.registration
+      ? {
+          installation,
+          ...(isCloudDemo(state) ? { demo: true } : {}),
+          remoteAccessEnabled,
+          ...(planRequired ? { remoteAccessPlanRequired: true } : {}),
+          ...(installation?.state === "revoked" ? {} : { accountUrl: `${options.origin}/account` }),
+        }
+      : { signupUrl: `${options.origin}/signup` }),
+  };
+}
