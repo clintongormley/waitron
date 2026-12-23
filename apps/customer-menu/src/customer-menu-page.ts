@@ -1,3 +1,5 @@
+import "@waitron/ui/src/components/wt-notice.js";
+
 import { GuestBasket } from "./guest-basket.js";
 import { scrollSource, jumpToMenuHeading } from "@waitron/ui/src/menu-jump.js";
 import { menuFontFamily, menuFontSource } from "./customer-menu-appearance.js";
@@ -368,6 +370,8 @@ export class CustomerMenuPage extends LitElement {
 
   @property({ attribute: false }) place?: string;
   @property({ attribute: false }) area?: string;
+  @property({ attribute: false }) orderState: "pending" | "open" | "closed" = "open";
+  @property({ attribute: false }) menuChanged = false;
   #basket?: GuestBasket;
 
   @state() private query = "";
@@ -618,15 +622,27 @@ export class CustomerMenuPage extends LitElement {
   }
 
   protected override willUpdate() {
+    if (!this.detail || !this.#basket) return;
+    const { member } = this.detail;
     if (
-      (this.detail?.member.kind === "set_menu" || this.detail?.member.kind === "basket") &&
-      this.#basket &&
-      (!this.place || this.#basket.edition !== this.menu?.ordering?.edition)
-    )
-      this.#returnToMenu(this.detail);
+      !this.place ||
+      !this.menu?.ordering ||
+      (!this.menuChanged && this.#basket.edition !== this.menu.ordering.edition)
+    ) {
+      if (member.kind === "set_menu" || member.kind === "basket") this.#returnToMenu(this.detail);
+    } else if (this.#basket.edition !== this.menu.ordering.edition && member.kind !== "basket") {
+      const current = this.#basket.currentMember(this.menu, member);
+      if (current) this.detail = { ...this.detail, member: current };
+      else this.#returnToMenu(this.detail);
+    }
   }
 
-  protected override updated(): void {
+  protected override updated(changed: Map<PropertyKey, unknown>): void {
+    if (
+      (changed.has("orderState") && this.orderState === "closed") ||
+      (changed.has("menuChanged") && this.menuChanged)
+    )
+      this.#scroller()?.scrollTo(0, 0);
     const root = this.renderRoot.querySelector<HTMLElement>("article");
     if (root && !root.hasAttribute("data-wt-theme-root")) applyTokens(root);
     this.#jumpedAt = undefined;
@@ -708,35 +724,38 @@ export class CustomerMenuPage extends LitElement {
     const words = guestMenuWords(menu.language, this.defaultLanguage);
     if (!this.place || !menu.ordering) this.#basket = undefined;
     else if (this.#basket?.edition !== menu.ordering.edition) {
-      this.#basket = new GuestBasket(
-        menu.ordering.edition,
-        (empty) => {
-          if (empty && this.detail?.member.kind === "basket") this.#returnToMenu(this.detail);
-          this.requestUpdate();
-        },
-        menu,
-        this.standalone && location.pathname.startsWith("/_order/")
-          ? JSON.stringify([
-              "guest-basket",
-              location.pathname.split("/dish/")[0],
-              menu.ordering.edition,
-            ])
-          : undefined,
-      );
+      if (this.#basket && this.menuChanged) this.#basket.changeEdition(menu.ordering.edition);
+      else
+        this.#basket = new GuestBasket(
+          menu.ordering.edition,
+          (empty) => {
+            if (empty && this.detail?.member.kind === "basket") this.#returnToMenu(this.detail);
+            this.requestUpdate();
+          },
+          menu,
+          this.standalone,
+        );
     }
-    const basket = this.#basket?.view(
+    const closed = this.orderState === "closed";
+    const order = this.#basket?.view(
       (event) =>
         this.#openDetail({ kind: "basket", name: words.text.yourOrder! }, event, undefined),
       (dish, event) => this.#openDetail(dish, event, this.#dishPath(dish)),
       menu,
       words,
+      this.orderState !== "open",
     );
+    const basket = this.orderState === "open" ? order : undefined;
     const hasQuery = this.query.trim() !== "";
-    const place = basket
-      ? html`<div class="place">
+    const notice = this.menuChanged
+      ? html`<wt-notice duration="0" lang=${words.language}>${words.text.menuChanged}</wt-notice>`
+      : nothing;
+    const place = order
+      ? html`<div class="place" role="status" ?data-closed=${closed}>
           <wt-icon name="menu-map" size="lg" aria-hidden="true"></wt-icon>
           <div>
-            <strong>${this.place}</strong>${this.area ? html`<div>${this.area}</div>` : nothing}
+            <strong>${closed ? words.text.ordersClosed : this.place}</strong
+            >${!closed && this.area ? html`<div>${this.area}</div>` : nothing}
           </div>
         </div>`
       : nothing;
@@ -891,7 +910,7 @@ export class CustomerMenuPage extends LitElement {
                 ${detailImage ? html`<img src=${detailImage} alt="" />` : nothing}
               </div>
               ${staticHtml`<${titleTag} class="menu-title" tabindex="-1">${detail.member.name}</${titleTag}>`}
-              ${detail.member.kind === "basket" ? html`${place}${basket?.order}` : html`${detailContent(subtitleTag, detail.member, words, menu.language, this.excluded, filtered, choices, detailSoldOut, setChoices)}${this.#reportLink(words, detail.member)}`}
+              ${detail.member.kind === "basket" ? html`${place}${notice}${order?.order}` : html`${closed ? place : nothing}${notice}${detailContent(subtitleTag, detail.member, words, menu.language, this.excluded, filtered, choices, detailSoldOut, setChoices)}${this.#reportLink(words, detail.member)}`}
               ${choices?.foot ?? setChoices?.foot}
             </div>`
           : nothing
@@ -906,7 +925,7 @@ export class CustomerMenuPage extends LitElement {
             }</${titleTag}>`}
             ${detail ? nothing : html`<slot name="header-actions"></slot>`}
           </div>
-          ${place}
+          ${place}${notice}
           <search lang=${words.language}>
             <wt-input
               name="dish-search"
@@ -956,7 +975,7 @@ export class CustomerMenuPage extends LitElement {
           ${noResults ? emptyMessage : nothing}
         </div>
         ${members(visible, this.standalone ? 2 : 3)} ${legend(subtitleTag, words)}
-        ${this.#reportLink(words)} ${this.#filterDialog(words)} ${basket?.bar}
+        ${this.#reportLink(words)} ${this.#filterDialog(words)} ${order?.bar}
       </div>
     </article>`;
   }

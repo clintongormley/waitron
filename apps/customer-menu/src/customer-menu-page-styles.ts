@@ -199,6 +199,9 @@ export const customerMenuPageStyles = [
       border-radius: var(--wt-radius-md);
       color: var(--wt-color-text-muted);
     }
+    .place[data-closed] {
+      border-color: var(--wt-color-border);
+    }
     .place wt-icon {
       color: var(--wt-color-primary-text);
     }

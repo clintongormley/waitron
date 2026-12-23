@@ -567,13 +567,28 @@ it("refreshes the area's sold-out dishes every ten seconds only while visible", 
   let products: string[] = [];
   let state = "open";
   let menuVersionId = "lunch";
-  const read = vi.spyOn(window, "fetch").mockImplementation(async () =>
-    Response.json({
+  const read = vi.spyOn(window, "fetch").mockImplementation(async (url) => {
+    if (url === "/_order/api/menu/dinner/en" || url === "/_order/api/menu/supper/en") {
+      const members =
+        menuVersionId === "dinner" ? [{ ...dish, price: { min: "8.00", max: "8.00" } }] : [];
+      return Response.json({
+        menu: {
+          ...menu,
+          name: "Evening",
+          members,
+          ordering: { edition: menuVersionId, maxQuantity: 4 },
+        },
+        defaultLanguage: "en",
+        photos: "none",
+        photoUrls: {},
+      });
+    }
+    return Response.json({
       menuVersionId,
       ordering: { state },
       soldOut: { products, optionLabels: ["oil"] },
-    }),
-  );
+    });
+  });
   onTestFinished(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
@@ -628,24 +643,47 @@ it("refreshes the area's sold-out dishes every ten seconds only while visible", 
   products = [];
   state = "closed";
   await vi.advanceTimersByTimeAsync(10000);
+  const closed = page.getByRole("status").getByText("Online orders are closed", { exact: true });
+  await expect.element(closed, { timeout: 2500 }).toBeVisible();
+  expect(customer.shadowRoot!.querySelector(".order-line")?.textContent).toContain("€6.50");
+  await page.getByRole("button", { name: "Roast pepper (1)" }).click();
+  await expect.element(page.getByRole("button", { name: "Increase Roast pepper" })).toBeDisabled();
+  await expect.element(page.getByRole("button", { name: "Decrease Roast pepper" })).toBeEnabled();
+  await page.getByRole("button", { name: "Back to menu" }).click();
   await expect.element(page.getByRole("link", { name: "Roast pepper" })).toBeVisible();
+  await expect.element(closed).toBeVisible();
   expect(add.query()).toBeNull();
   const bar = page.getByRole("button", { name: /View order/ });
-  expect(bar.query()).toBeNull();
+  await expect.element(bar).toBeVisible();
   state = "open";
   menuVersionId = "dinner";
-  const closedMenu = customer.menu;
+  for (const edition of ["dinner", "supper"]) {
+    const key = JSON.stringify(["guest-basket", location.pathname, edition]);
+    onTestFinished(() => sessionStorage.removeItem(key));
+  }
   await vi.advanceTimersByTimeAsync(10000);
-  await expect.poll(() => customer.menu).not.toBe(closedMenu);
-  await customer.updateComplete;
+  await expect.poll(() => customer.menu?.name, { timeout: 2500 }).toBe("Evening");
+  const notice = page.getByText("The menu has changed", { exact: true });
+  await expect.element(notice).toBeVisible();
+  expect(closed.query()).toBeNull();
+  await page.getByRole("button", { name: "View order (1) €8.00" }).click();
+  await expect.element(page.getByRole("heading", { name: "Your order" })).toBeVisible();
+  expect(notice.query()).toBeNull();
+  expect(customer.shadowRoot!.querySelector(".order-line")?.textContent).toContain("€8.00");
+  menuVersionId = "supper";
+  await vi.advanceTimersByTimeAsync(10000);
+  await expect.element(page.getByRole("status").getByText("The menu has changed")).toBeVisible();
+  expect(customer.shadowRoot!.querySelector(".order-line")?.textContent).toContain("Sold out");
+  expect(customer.shadowRoot!.querySelector(".guest-order")?.textContent).toContain("€0.00");
+  await page.getByRole("button", { name: "Roast pepper (1)" }).click();
+  await page.getByRole("button", { name: "Decrease Roast pepper" }).click();
+  await expect.element(page.getByRole("heading", { name: "Evening" })).toBeVisible();
   expect(bar.query()).toBeNull();
   expect(add.query()).toBeNull();
-  menuVersionId = "lunch";
-  await vi.advanceTimersByTimeAsync(10000);
-  await expect.element(bar).toBeVisible();
+  const calls = read.mock.calls.length;
   main.remove();
   await vi.advanceTimersByTimeAsync(10000);
-  expect(read).toHaveBeenCalledTimes(8);
+  expect(read).toHaveBeenCalledTimes(calls);
 });
 
 it("reopens the ordering dish in the linked language without leaving its table", async () => {
@@ -715,6 +753,9 @@ it("shows a slow availability reply while the next press is still waiting", asyn
     { order: { place: "garden", label: "Garden" } },
   );
   const customer = main.querySelector("customer-menu-page")!;
+  await customer.updateComplete;
+  expect(customer.shadowRoot!.querySelector(".place")?.textContent).toContain("Garden");
+  expect(page.getByRole("button", { name: "Add Roast pepper" }).query()).toBeNull();
   customer.click();
   const reply = (products: string[]) =>
     Response.json({

@@ -34,28 +34,7 @@ export function mountCustomerMenu(doc: Document): void {
 }
 
 function showMenu(doc: Document, main: HTMLElement, snapshot: CustomerMenuSnapshot) {
-  const {
-    address,
-    order,
-    defaultLanguage,
-    photos,
-    menu,
-    photoUrls,
-    logoUrl,
-    fontUrls,
-    appearance,
-    cloudOrigin,
-  } = snapshot;
-  doc.documentElement.lang = menu.language;
-  doc.title = menu.name;
-  const prepared =
-    appearance?.scheme === "light" || appearance?.scheme === "dark" ? appearance : undefined;
-  doc.documentElement.style.colorScheme = prepared?.scheme ?? "light";
-  for (const hash of prepared?.fontHashes ?? []) {
-    const url = fontUrls?.[hash];
-    if (url) addMenuFont(doc, hash, url);
-  }
-
+  const { address, order, menu, defaultLanguage, cloudOrigin } = snapshot;
   const page = doc.createElement("customer-menu-page");
   page.standalone = true;
   const languagePath = (language: string) =>
@@ -64,7 +43,7 @@ function showMenu(doc: Document, main: HTMLElement, snapshot: CustomerMenuSnapsh
       : `/${encodeURIComponent(address)}/${encodeURIComponent(language)}`;
   page.publicMenuPath = languagePath(menu.language);
   page.cloudOrigin = cloudOrigin;
-  page.menu = menu;
+  applySnapshot(page, snapshot);
   if (order && menu.ordering && location.pathname.startsWith("/_order/")) {
     watchAvailability(page, order);
     const changeLanguage = () => {
@@ -76,11 +55,6 @@ function showMenu(doc: Document, main: HTMLElement, snapshot: CustomerMenuSnapsh
       hostDisconnected: () => window.removeEventListener("hashchange", changeLanguage),
     });
   }
-  page.defaultLanguage = defaultLanguage;
-  page.photos = photos;
-  page.appearance = prepared;
-  page.photoSource = (reference, use) => (use === "logo" ? logoUrl : photoUrls[reference]?.[use]);
-
   if (menu.languages.length > 1) {
     const words = guestMenuWords(menu.language, defaultLanguage);
     const chooser = doc.createElement("nav");
@@ -115,11 +89,36 @@ function showMenu(doc: Document, main: HTMLElement, snapshot: CustomerMenuSnapsh
   main.replaceChildren(page);
 }
 
+function applySnapshot(
+  page: HTMLElementTagNameMap["customer-menu-page"],
+  snapshot: CustomerMenuSnapshot,
+) {
+  const doc = page.ownerDocument;
+  page.menu = snapshot.menu;
+  const { defaultLanguage, photos, menu, photoUrls, logoUrl, fontUrls, appearance } = snapshot;
+  doc.documentElement.lang = menu.language;
+  doc.title = menu.name;
+  const prepared =
+    appearance?.scheme === "light" || appearance?.scheme === "dark" ? appearance : undefined;
+  doc.documentElement.style.colorScheme = prepared?.scheme ?? "light";
+  for (const hash of prepared?.fontHashes ?? []) {
+    const url = fontUrls?.[hash];
+    if (url) addMenuFont(doc, hash, url);
+  }
+
+  page.defaultLanguage = defaultLanguage;
+  page.photos = photos;
+  page.appearance = prepared;
+  page.photoSource = (reference, use) => (use === "logo" ? logoUrl : photoUrls[reference]?.[use]);
+}
+
 function watchAvailability(
   page: HTMLElementTagNameMap["customer-menu-page"],
   { place, label }: NonNullable<CustomerMenuSnapshot["order"]>,
 ) {
   const doc = page.ownerDocument;
+  page.place = label;
+  page.orderState = "pending";
   let timer: number | undefined;
   let request: AbortController | undefined;
   let issued = 0;
@@ -139,13 +138,31 @@ function watchAvailability(
         ordering: { state: string };
         soldOut: MenuUnavailable;
       };
+      const edition = live.menuVersionId;
+      if (signal.aborted || sequence <= applied) return;
+      if (edition && edition !== page.menu?.ordering?.edition) {
+        const response = await fetch(
+          "/_order/api/menu/" + edition + "/" + encodeURIComponent(page.menu!.language),
+          { signal, cache: "no-store" },
+        );
+        const next = response.ok ? ((await response.json()) as CustomerMenuSnapshot) : undefined;
+        if (signal.aborted || sequence <= applied) return;
+        if (next?.menu.ordering?.edition !== edition) {
+          page.orderState = "pending";
+          applied = sequence;
+          return;
+        }
+        applySnapshot(page, next);
+        page.menuChanged = true;
+        doc.getElementById("customer-menu-data")!.textContent = JSON.stringify({
+          ...next,
+          order: { place, label },
+        });
+      }
       const menu = page.menu;
-      if (!signal.aborted && sequence > applied && menu?.ordering) {
+      if (menu?.ordering) {
         applied = sequence;
-        page.place =
-          live.ordering.state === "open" && live.menuVersionId === menu.ordering.edition
-            ? label
-            : undefined;
+        page.orderState = live.ordering.state === "open" && edition ? "open" : "closed";
         page.menu = {
           ...menu,
           ordering: {
@@ -172,6 +189,7 @@ function watchAvailability(
     }
   }
   function pressed() {
+    page.menuChanged = false;
     if (doc.visibilityState === "visible") void refresh();
   }
   page.addController({

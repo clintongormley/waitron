@@ -62,11 +62,12 @@ export class GuestBasket {
   #inOrder = false;
 
   constructor(
-    readonly edition: string,
+    public edition: string,
     private readonly refresh: (empty?: boolean) => void,
     menu: PublicGuestMenu,
-    private readonly storageKey?: string,
+    private readonly standalone: boolean,
   ) {
+    const storageKey = this.storageKey;
     if (!storageKey) return;
     try {
       const entries = JSON.parse(sessionStorage.getItem(storageKey) ?? "[]") as SavedEntry[];
@@ -94,6 +95,27 @@ export class GuestBasket {
     }
   }
 
+  #previous = new Map<string, { dish: Dish | GuestSet; description: string }>();
+
+  private get storageKey() {
+    return this.standalone && location.pathname.startsWith("/_order/")
+      ? JSON.stringify(["guest-basket", location.pathname.split("/dish/")[0], this.edition])
+      : undefined;
+  }
+
+  currentMember(menu: PublicGuestMenu, member: GuestMember) {
+    if (member.kind === "product" && member.menuItemId)
+      return findGuestDish(menu.members, (dish) => dish.menuItemId === member.menuItemId);
+    if (member.kind === "set_menu" && member.setMenuId)
+      return findSet(menu.members, member.setMenuId);
+  }
+
+  changeEdition(edition: string) {
+    this.edition = edition;
+    this.#selection = this.#draft = undefined;
+    this.#save();
+  }
+
   #save() {
     if (!this.storageKey) return;
     try {
@@ -115,6 +137,7 @@ export class GuestBasket {
     if (count) this.#counts.set(id, { offer, picks, count });
     else {
       this.#counts.delete(id);
+      this.#previous.delete(id);
       this.#editing = undefined;
     }
     this.#save();
@@ -126,6 +149,7 @@ export class GuestBasket {
     openDish: (dish: Dish, event: MouseEvent) => void,
     menu: PublicGuestMenu,
     { text, language }: ReturnType<typeof guestMenuWords>,
+    closed: boolean,
   ) {
     const soldOut = (item: { productId?: string; variantId?: string | null }) =>
       !!menu.ordering!.soldOut?.some((id) => id === item.productId || id === item.variantId);
@@ -174,7 +198,11 @@ export class GuestBasket {
     for (const [id, entry] of this.#counts) {
       if (entry instanceof SetSelection) {
         const set = findSet(menu.members, entry.menu.setMenuId!);
-        const line = set && entry.line(set);
+        const line =
+          set &&
+          set.lines.length === entry.picks.length &&
+          set.lines.every((course, i) => course.count === entry.picks[i]!.length) &&
+          entry.line(set);
         if (line && set) {
           lines.push({ ...line, id });
           const names = set.lines.flatMap((course, index) =>
@@ -190,12 +218,22 @@ export class GuestBasket {
         }
       } else {
         const dish = findGuestDish(menu.members, (d) => d.menuItemId === entry.offer);
-        if (dish) {
-          lines.push(lineFor(dish, entry.picks, entry.count));
+        const current = dish && orderable(dish) && lineFor(dish, entry.picks, entry.count);
+        if (dish && current && !current.missing && current.id === id) {
+          lines.push(current);
           const names = unavailable(dish.modifiers, entry.picks);
           const variant = dish.variants.find((v) => v.variantId === entry.picks.variant);
           if (variant && soldOut(variant)) names.push(variant.name);
           if (soldOut(dish) || names.length) unavailableLines.set(id, names);
+        }
+      }
+      const latest = lines.at(-1);
+      if (latest?.id === id) this.#previous.set(id, latest);
+      else {
+        const previous = this.#previous.get(id);
+        if (previous) {
+          lines.push({ ...previous, id, count: entry.count, amount: sumDecimals([]) });
+          unavailableLines.set(id, []);
         }
       }
     }
@@ -250,7 +288,7 @@ export class GuestBasket {
             count,
             undefined,
             0,
-            dish.kind === "set_menu" || unavailableLines.has(id)
+            closed || dish.kind === "set_menu" || unavailableLines.has(id)
               ? count
               : menu.ordering!.maxQuantity,
           )}</span
