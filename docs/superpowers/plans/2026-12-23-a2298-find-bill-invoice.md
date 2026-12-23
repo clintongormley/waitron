@@ -28,10 +28,11 @@ From **Find a bill → Pay → Whole bill**, choose **Full invoice instead**, sa
 ```
 Land-check:
 product: 90-180
-tests: 130-240
+tests: 130-450
 files:
 - apps/till/src/screens/found-bill-refresh.ts
 - apps/till/src/screens/found-bill-opening.ts
+- apps/till/src/screens/invoice-details-view.ts
 - apps/till/src/state/found-bill-pay.ts
 - apps/till/src/state/held-invoice.ts
 - apps/till/src/screens/till-invoice-recipient.ts
@@ -40,6 +41,9 @@ files:
 - apps/till/src/state/pay-invoice-printer.ts
 - apps/till/src/state/table-pay-quote.ts
 - apps/till/src/till-app.ts
+- apps/till/src/till-pay-views.ts
+- apps/till/src/widgets/find-bill-dialog.ts
+- apps/till/src/widgets/invoice-details-screen.ts
 - apps/till/src/till-app-find-bill-pay.test.ts
 - apps/server/src/guide/ca/table-service.md
 - apps/server/src/guide/ca-ES-valencia/table-service.md
