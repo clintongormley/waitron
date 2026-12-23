@@ -148,6 +148,7 @@ afterEach(() => {
   cleanupWidgets();
   for (const key of [
     "waitron.sales.tender",
+    "waitron.sales.overpaid",
     "waitron.sales.vat",
     "waitron.sales.outside-payments",
   ]) {
@@ -757,6 +758,10 @@ describe("dashboard-sales-screen", () => {
     expect(root.textContent).toContain("Cash and Card include this money on the day it was paid.");
     expect(root.textContent).not.toContain("Cash refunds for card payments");
     const daily = reportRoot(root, "overpaid");
+    expect.soft(daily.querySelector(".columns-trigger")).not.toBeNull();
+    expect
+      .soft(getComputedStyle(root.querySelector("wt-banner[tone=warning]")!).borderRadius)
+      .not.toBe("0px");
     expect(daily.querySelector("tbody")?.textContent).toContain("Table 7 · Bill 1");
     expect(daily.querySelector("tfoot")?.textContent).toContain("€10.00");
     await setDate(el, "to", "2030-06-15");
@@ -766,6 +771,12 @@ describe("dashboard-sales-screen", () => {
     expect(range.querySelector("tfoot")?.textContent).toContain("€14.00");
     expect(root.textContent).not.toContain("Cash and Card include this money");
     expect(root.textContent).toContain("the day it is refunded");
+    await userEvent.click(page.elementLocator(range.querySelector(".columns-trigger")!));
+    await userEvent.click(
+      page.elementLocator(range.querySelector('[data-column-row="day"] .eye-toggle')!),
+    );
+    expect(localStorage.getItem("waitron.sales.overpaid:columns")).toContain("day");
+    expect(range.querySelector("tfoot")?.textContent).toContain("€14.00");
   });
 
   it("sorts Tender by raw amounts and keeps totals under the chosen columns", async () => {

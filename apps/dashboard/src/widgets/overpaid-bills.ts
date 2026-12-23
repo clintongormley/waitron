@@ -43,6 +43,7 @@ export function renderOverpaidBills(report: OverpaidReport, daily: boolean) {
     { key: "bill", label: t("sales.bill"), rowHeader: true, cell: bill, sortValue: bill },
     {
       key: "day",
+      choosable: "shown",
       label: t("sales.day"),
       cell: (row) => formatBusinessDate(row.day, locale),
       sortValue: (row) => row.day,
@@ -60,12 +61,25 @@ export function renderOverpaidBills(report: OverpaidReport, daily: boolean) {
       report
       data-test="overpaid-table"
       aria-label=${title}
+      wrap-to-fit
+      viewKey="waitron.sales.overpaid"
+      customiseColumnsLabel=${t("table.customise_columns")}
+      customiseLabel=${t("table.customise")}
+      restoreColumnsLabel=${t("table.restore_columns")}
+      doneLabel=${t("table.done")}
+      moveColumnLabel=${t("table.move_column")}
+      showColumnLabel=${t("table.show_column")}
+      hideColumnLabel=${t("table.hide_column")}
+      alwaysShownColumnLabel=${t("table.column_always_shown")}
+      lastShownColumnLabel=${t("table.column_last_shown")}
+      columnPositionLabel=${t("table.column_position")}
       .rows=${report.rows}
       .columns=${columns}
       .rowKey=${(row: Row) => String(row.orderNumber)}
       .totalsRows=${[{ label: t("sales.total"), cells: { amount: formatMoney(report.total, locale) } }]}
     ></wt-data-table>
     <p class="muted">
-      ${daily ? t("sales.overpaid_paid") : nothing} ${t("sales.overpaid_refund")}
+      ${daily ? t("sales.overpaid_paid") : nothing}
+      ${daily ? t("sales.overpaid_refund") : t("sales.overpaid_range_refund")}
     </p>`;
 }

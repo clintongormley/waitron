@@ -45,7 +45,9 @@ export const galicianSales = {
   "sales.overpaid": "Pagado de máis",
   "sales.overpaid_paid": "Efectivo e Tarxeta inclúen estes cartos o día en que se cobraron.",
   "sales.overpaid_refund":
-    "Se se devolven máis tarde, descóntanse dos cobros do día da devolución.",
+    "Se se devolven máis tarde, descóntanse dos cobramentos do día da devolución.",
+  "sales.overpaid_range_refund":
+    "Se estes cartos se devolven máis tarde, descóntanse dos cobramentos do día da devolución.",
   "sales.tender_title": "Cobramentos por dispositivo",
   "sales.device": "Dispositivo",
   "sales.method": "Forma de pagamento",

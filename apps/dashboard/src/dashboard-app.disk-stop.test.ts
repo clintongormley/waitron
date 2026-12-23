@@ -109,6 +109,7 @@ function stubApi(overrides: Record<string, unknown> = {}): DashboardApi {
       topSellers: [],
     }),
     getDailyClose: vi.fn().mockResolvedValue({
+      overpaid: { count: 0, allIssued: true, rows: [], total: "0.00" },
       outsidePayments: [],
       timeZone: "Europe/Madrid",
       businessDay: "2026-08-30",
@@ -124,6 +125,7 @@ function stubApi(overrides: Record<string, unknown> = {}): DashboardApi {
       topSellers: [],
     }),
     getSalesPeriod: vi.fn().mockResolvedValue({
+      overpaid: { count: 0, allIssued: true, rows: [], total: "0.00" },
       from: "2026-08-30",
       to: "2026-08-30",
       vat: { byRate: [], baseTotal: "0.00", taxTotal: "0.00", grossTotal: "0.00" },

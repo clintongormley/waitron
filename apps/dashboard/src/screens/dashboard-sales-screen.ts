@@ -138,6 +138,7 @@ export class SalesScreen extends LitElement {
         margin-top: var(--wt-space-2);
       }
       wt-banner[tone="warning"] {
+        border-radius: var(--wt-radius-md);
         margin-bottom: var(--wt-space-3);
       }
       wt-banner [slot="message"] {

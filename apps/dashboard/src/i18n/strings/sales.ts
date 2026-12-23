@@ -36,6 +36,8 @@ export const catalanSales = {
   "sales.overpaid_paid": "Efectiu i Targeta inclouen aquests diners el dia que es van cobrar.",
   "sales.overpaid_refund":
     "Si es retornen més endavant, es descompten dels cobraments del dia de la devolució.",
+  "sales.overpaid_range_refund":
+    "Si aquests diners es retornen més endavant, es descompten dels cobraments del dia de la devolució.",
   "sales.tender_title": "Cobraments per dispositiu",
   "sales.device": "Dispositiu",
   "sales.method": "Mètode",

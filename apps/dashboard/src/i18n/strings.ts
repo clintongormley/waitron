@@ -3616,6 +3616,8 @@ export const en = {
   "sales.overpaid_paid": "Cash and Card include this money on the day it was paid.",
   "sales.overpaid_refund":
     "If it is refunded later, it comes off the takings of the day it is refunded.",
+  "sales.overpaid_range_refund":
+    "If this money is refunded later, it comes off the takings of the day it is refunded.",
   "sales.tender_title": "Tender by device",
   "sales.device": "Device",
   "sales.method": "Method",
@@ -9107,6 +9109,8 @@ export const es: Record<StringKey, string> = {
   "sales.overpaid_paid": "Efectivo y Tarjeta incluyen este dinero el día en que se cobró.",
   "sales.overpaid_refund":
     "Si se devuelve más tarde, se descuenta de los cobros del día en que se devuelve.",
+  "sales.overpaid_range_refund":
+    "Si este dinero se devuelve más tarde, se descuenta de los cobros del día en que se devuelve.",
   "sales.tender_title": "Cobros por dispositivo",
   "sales.device": "Dispositivo",
   "sales.method": "Método",
