@@ -360,9 +360,9 @@ hora que indica su primera línea cuando indica una. Reiniciar este servidor no 
 aparta entonces las bases de datos de este servidor en lugar de borrarlas, así que cualquier hora
 anterior también se conserva en ellas.
 
-Tras un traspaso de emergencia, si los servidores discrepan sobre un pago de la misma factura y la devolución de datos puede terminar, el nuevo servidor conserva sus cifras. En **Diferencias de pago** puedes comparar los registros o descargar la hoja de cálculo. Si ambos servidores pidieron abrir el cajón por la misma devolución en efectivo, verás las dos anotaciones, pero la devolución cuenta una sola vez.
+Tras un traspaso de emergencia, si los servidores discrepan sobre un pago de la misma factura y la devolución de datos puede terminar, el nuevo servidor conserva sus cifras. En **Intervalos del traspaso**, abre **Diferencias de pago** para comparar los registros o descargar la hoja de cálculo. Si ambos servidores pidieron abrir el cajón por la misma devolución en efectivo, verás las dos anotaciones, pero la devolución cuenta una sola vez.
 
-Tras confirmar el borrado, la comparación conserva solo los datos del informe, sin referencias del proveedor ni el lote firmado. Si el servidor principal no puede confirmar la devolución de datos, el envío automático se detiene. Puedes descargar los datos en el servidor detenido.
+Tras confirmar el borrado, la comparación conserva solo los datos del informe, sin referencias del proveedor ni los datos originales firmados por el servidor anterior. Si el servidor principal no puede confirmar la devolución de datos, el envío automático se detiene. Puedes descargar los datos en el servidor detenido.
 
 Si la página avisa de una diferencia de reloj, comprueba los relojes de ambos servidores y manténlos
 encendidos mientras se vuelve a intentar la devolución. No borres el servidor anterior.

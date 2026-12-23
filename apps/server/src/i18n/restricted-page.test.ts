@@ -28,15 +28,30 @@ describe("stepped-down page wording", () => {
     expect(RESTRICTED_RETURN_WORDS[locale].clock).toContain(clocks);
   });
   it.each([
-    ["ca-ES", "Mantén aquest servidor encès", "accepti la diferència", "només"],
-    ["ca-ES-valencia", "Mantín este servidor encés", "accepte la diferència", "només"],
-    ["gl-ES", "Mantén este servidor acendido", "acepte a diferenza", "só está nel"],
+    [
+      "ca-ES",
+      "Mantén aquest servidor encès",
+      "El servidor principal no ha pogut confirmar el retorn.",
+      "només",
+    ],
+    [
+      "ca-ES-valencia",
+      "Mantín este servidor encés",
+      "El servidor principal no ha pogut confirmar el retorn.",
+      "només",
+    ],
+    [
+      "gl-ES",
+      "Mantén este servidor acendido",
+      "O servidor principal non puido confirmar a devolución.",
+      "só está nel",
+    ],
   ] as const)(
     "keeps the conditions for returning records in %s",
-    (locale, power, payments, record) => {
+    (locale, power, unconfirmed, record) => {
       const text = RESTRICTED_RETURN_WORDS[locale];
       expect(text["needs-attention"]).toContain(power);
-      expect(text.clash).toContain(payments);
+      expect(text.clash).toBe(unconfirmed);
       expect(text["record-clash"]).toContain(record);
     },
   );

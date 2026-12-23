@@ -47,11 +47,13 @@ files:
 
 Run changed suites including `append-only-triggers` and `alert-codes`, plus `classification-complete`, `schema-conformance`, `schema-constraints`, `append-only-migration-sets`, `composition`, `behavioural-triggers`, `starting-migrations`, `guide-content`, `errors-reachable`, `product-file-size` and unchanged `write-path.e2e` and `inmutabilidad`. Lane P checks English/Spanish at 390/1440px in both themes. Owner lands.
 
-Measured on 23 December against b4c8538d33. The additions below exclude 108 generated lines and documentation. The branch removes 590 product lines, 451 test lines, two test support lines and four generated lines.
+Measured on 23 December against cac2b7c317. The additions below exclude 108 generated lines and documentation. The branch removes 592 product lines, 458 test lines, two test support lines and four generated lines.
+
+Lane P passed cdd9b4a172 on 23 December. The watcher cleared the fixed comparison exception at 03:14. After switching the phone width to the shared spacing token, all 30 report and alert pictures matched the passed images byte for byte. Other changes cover tests, guides and documentation.
 
 Land-check:
-product: 697-697
-tests: 699-699
+product: 698-698
+tests: 738-738
 files:
 - packages/db/src/schema/handover/payment-differences.ts
 - packages/db/src/schema/handover/index.ts
@@ -87,6 +89,8 @@ files:
 - apps/server/src/i18n/restricted-page.ts
 - apps/server/src/errors.ts
 - apps/server/src/alerts-api.test.ts
+- apps/server/src/alerts.test.ts
+- apps/server/src/i18n/restricted-page.test.ts
 - apps/server/src/report-api.ts
 - apps/server/src/report-api.copied-bills.test.ts
 - apps/server/src/copied-bills-*.ts
@@ -105,6 +109,8 @@ files:
 - apps/dashboard/src/i18n/strings.ts
 - apps/dashboard/src/i18n/strings/handover-intervals*.ts
 - apps/dashboard/src/i18n/strings/users-and-access-roles*.ts
+- scripts/dashboard-table-customisation.test.ts
+- docs/developers/design-system.md
 - scripts/append-only-triggers.test.ts
 - scripts/peer-route-inventory.test.ts
 - scripts/alert-codes.test.ts

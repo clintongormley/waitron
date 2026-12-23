@@ -1713,6 +1713,7 @@ Dashboard main lists offer remembered column choices. `scripts/dashboard-table-c
 checks literal table tags for a preference key and chooser label. It is weaker than a rendered check:
 it cannot see dynamically built tags or determine whether the runtime columns offer a choice. Its
 file-and-label exceptions cover dialogs, pickers, the owner's Servers and Departments/zones choices,
+the fixed Old box and New box comparison in Payment differences,
 and tables with fewer than two movable columns. Browser tests check each added chooser.
 
 For a dashboard list, give the table a `phoneRow(row, context)` callback that returns `title` and optional

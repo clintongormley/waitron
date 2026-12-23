@@ -324,7 +324,7 @@ this box's databases aside instead of deleting them, so any earlier hours are ke
 
 After an emergency switch, the new box keeps its figures when the two boxes disagree about a payment on the same invoice and the return can finish. Open **Payment differences** in **Handover intervals** to compare the two entries or download the spreadsheet. If both boxes asked to open a drawer for the same cash refund, the report shows both entries but the refund counts once.
 
-After a confirmed wipe, the comparison keeps only the report fields, without provider references or the signed batch. If the main box cannot confirm the return, you can download the stopped box’s data there. The automatic return has stopped.
+After a confirmed wipe, the comparison keeps only the report fields, without provider references or the original data signed by the old box. If the main box cannot confirm the return, you can download the stopped box’s data there. The automatic return has stopped.
 
 If the page reports a clock difference, check the clocks on both boxes and keep both running
 while the return retries. Do not wipe the old box.

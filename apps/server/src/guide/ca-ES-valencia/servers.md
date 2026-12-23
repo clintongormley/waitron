@@ -355,9 +355,9 @@ Després d’un canvi d’emergència, la pestanya d’hores treballades inclou 
 servidor a partir del moment indicat a la primera línia, si hi consta. Reiniciar-lo no ho resol.
 Quan s’esborre, apartarà les bases de dades i també hi conservarà les hores anteriors.
 
-Després d’un traspàs d’emergència, si els servidors discrepen sobre un pagament de la mateixa factura i el retorn pot acabar, el servidor nou conserva les seues xifres. A **Diferències de pagament** pots comparar els registres o descarregar el full de càlcul. Si tots dos servidors han demanat obrir el calaix per la mateixa devolució en efectiu, veuràs els dos apunts, però la devolució compta una sola vegada.
+Després d’un traspàs d’emergència, si els servidors discrepen sobre un pagament de la mateixa factura i el retorn pot acabar, el servidor nou conserva les seues xifres. A **Intervals del traspàs**, obri **Diferències de pagament** per comparar els registres o descarregar el full de càlcul. Si tots dos servidors han demanat obrir el calaix per la mateixa devolució en efectiu, veuràs els dos apunts, però la devolució compta una sola vegada.
 
-Una volta confirmat l’esborrament, la comparació conserva només les dades de l’informe, sense referències del proveïdor ni el lot signat. Si el servidor principal no pot confirmar el retorn, l’enviament automàtic s’atura. Pots descarregar les dades al servidor aturat.
+Una volta confirmat l’esborrament, la comparació conserva només les dades de l’informe, sense referències del proveïdor ni les dades originals signades pel servidor anterior. Si el servidor principal no pot confirmar el retorn, l’enviament automàtic s’atura. Pots descarregar les dades al servidor aturat.
 
 Si hi ha una diferència d’hora, comprova els dos rellotges i deixa tots dos servidors en marxa
 mentre es torna a intentar el retorn. No esborris l’antic.

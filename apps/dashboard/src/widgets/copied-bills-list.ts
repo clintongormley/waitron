@@ -28,7 +28,7 @@ export class CopiedBillsList extends LitElement {
     css`
       @media (max-width: 48rem) {
         wt-data-table::part(figure) {
-          inline-size: 11rem;
+          inline-size: calc(11 * var(--wt-space-4));
         }
       }
       h3 {

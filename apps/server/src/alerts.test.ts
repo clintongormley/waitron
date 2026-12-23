@@ -127,7 +127,8 @@ describe("claims", () => {
   it("is visible to a session holding any claim or source permission, including diagnostics", () => {
     expect(alertsVisible(registry, new Set(["hardware.manage"]))).toBe(true);
     expect(alertsVisible(registry, new Set(["system.manage"]))).toBe(true);
-    expect(alertsVisible(registry, new Set(["report.view"]))).toBe(false);
+    expect(alertsVisible(registry, new Set(["report.view"]))).toBe(true);
+    expect(alertsVisible(registry, new Set(["report.export"]))).toBe(false);
   });
 });
 
