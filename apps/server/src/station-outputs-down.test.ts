@@ -1180,12 +1180,22 @@ it("warns after going live with only a pass, even after collection, until a till
     sql`update working_orders set collected_at = ${at.toISOString()} where id = ${order}`,
   );
   expect(await missingOutputs()).toMatchObject([{ stationId: grill }]);
-  await stationScreenDevice({
+  const till = await stationScreenDevice({
     stationId: grill,
     label: "Till",
+    lastSeenAt: null,
     tokenHash: randomUUID(),
     deviceProfileId: await profile(suite.db, "pos"),
   });
+  expect(await missingOutputs()).toMatchObject([{ stationId: grill }]);
+  const seen = (hours: number) =>
+    suite.db
+      .update(devices)
+      .set({ lastSeenAt: new Date(at.getTime() - hours * 3600000).toISOString() })
+      .where(eq(devices.id, till));
+  await seen(25);
+  expect(await missingOutputs()).toMatchObject([{ stationId: grill }]);
+  await seen(23);
   expect(await missingOutputs()).toEqual([]);
 });
 

@@ -132,10 +132,24 @@ export async function stationsWithoutOutput(tx: Transaction, now: Date) {
   const missing = new Set(stations.map((s) => s.id));
   for (const pair of await printerMappings(tx, [...missing])) missing.delete(pair.stationId);
   if (!missing.size) return [];
-  const active = await tx.select({ id: devices.id }).from(devices).where(eq(devices.active, true));
+  const since = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
+  const active = await tx
+    .select({
+      id: devices.id,
+      lastSeenAt: devices.lastSeenAt,
+      formFactor: deviceProfiles.formFactor,
+    })
+    .from(devices)
+    .innerJoin(deviceProfiles, eq(deviceProfiles.id, devices.deviceProfileId))
+    .where(eq(devices.active, true));
   const screens = await VENUE_SERVICE.readDevicesKitchenScreens(
     tx,
-    active.map((d) => d.id),
+    active
+      .filter(
+        (d) =>
+          d.formFactor === "kds" || (lastDeviceSighting(tx, d.id, d.lastSeenAt) ?? "") >= since,
+      )
+      .map((d) => d.id),
   );
   for (const views of screens.values()) {
     for (const view of views) {
@@ -144,7 +158,6 @@ export async function stationsWithoutOutput(tx: Transaction, now: Date) {
     }
   }
   if (!missing.size) return [];
-  const since = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
   const rows = await tx
     .select({
       stationId: kitchenStations.id,
