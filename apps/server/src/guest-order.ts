@@ -178,7 +178,11 @@ export async function checkGuestBasket(
         )
           return refused("time_closed");
         if (error.code === "product.unavailable") return refused("sold_out");
-        if (error.code.startsWith("options.") || error.code.startsWith("extras."))
+        if (
+          error.code === "product.variant_required" ||
+          error.code.startsWith("options.") ||
+          error.code.startsWith("extras.")
+        )
           return refused("choice");
       }
       throw error;

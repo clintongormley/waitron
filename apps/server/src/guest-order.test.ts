@@ -254,6 +254,15 @@ it("rejects stale menus, staff dishes, stale picks and incomplete sets", async (
     });
   }
 });
+it("reports an invalid choice when an extra names a product requiring a size", async () => {
+  const extras = [
+    { listId: spec.bread.listId, picks: [{ productId: coffee.productId, quantity: 1 }] },
+  ];
+  await expect(check([{ ...dish(), extras }])).resolves.toMatchObject({
+    lines: [],
+    differences: [{ what: "choice" }],
+  });
+});
 it("bounds lines, set picks and quantities and accepts only guest fields", async () => {
   for (const extra of [
     { price: "0.01" },
