@@ -5,6 +5,7 @@ import {
   HELD_BACKUP_KEY,
   HELD_MASTER_KEY,
   HELD_MASTER_KEY_TEXT,
+  openUnderHeldKey,
 } from "./testing/recovery-key.js";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -29,15 +30,21 @@ import { buildManifest } from "./backup-manifest.js";
 import {
   encryptArtifact,
   decryptArtifact,
+  decryptArtifactUnderBackupKey,
   encryptArtifactUnderBackupKey,
+  parseArtifactHeader,
 } from "./artifact-cipher.js";
+import { cloudCopyKeyEntry } from "./archive-entries.js";
+import { openingKeyFor } from "./backup-file-key.js";
+import { backupKeyFrameInput } from "./backup-key-record.js";
+import { heldBackupKey } from "./testing/backup-key.js";
 import { backupKey, masterKeyId, sealingPublicKey } from "@waitron/credentials";
-import { packArchive, unpackArchive } from "./backup-archive.js";
+import { packArchive, unpackArchive, type ArchiveEntry } from "./backup-archive.js";
 import { makeMasterKey } from "@waitron/credentials";
 import { mintMasterKey, WRONG_MASTER_KEY } from "./testing/master-key.js";
 import { sealNodeState } from "./sealed-state.js";
 import { mintSelfSignedServerCert } from "./self-signed-cert.js";
-import { X509Certificate } from "node:crypto";
+import { createCipheriv, createDecipheriv, randomBytes, X509Certificate } from "node:crypto";
 import { validateArtifactFile, restoreFromArtifactFile, type RestoreFileDeps } from "./restore.js";
 import { captureCloudArchive } from "./testing/cloud-archive.js";
 import { validateArtifact } from "./restore.js";
@@ -51,7 +58,7 @@ import {
 } from "./restore-request.js";
 import { readRestoreFlowPhase } from "@waitron/provisioning";
 import { runRestore } from "./restore-command.js";
-import { AppError } from "@waitron/shared";
+import { AppError, encodeMasterKeyCode } from "@waitron/shared";
 const guard = vi.hoisted(() => ({ forbidden: new Set<string>() }));
 vi.mock("node:fs/promises", async (original) => {
   const actual = await original<typeof import("node:fs/promises")>();
@@ -612,3 +619,221 @@ it("derives once for preview and staging and once after a fresh-process restart"
     derive.mockRestore();
   }
 }, 100_000);
+
+const COPY_KEY = "restore-key.json";
+interface CopyKey {
+  masterKeyId: string;
+  masterKeyDay: string;
+  keyNumber: number;
+  salt: string;
+  key: string;
+}
+function copyKeyIn(entries: readonly ArchiveEntry[]): CopyKey {
+  const held = entries.filter(({ name }) => name === COPY_KEY);
+  expect(held).toHaveLength(1);
+  return JSON.parse(Buffer.from(held[0]!.bytes).toString()) as CopyKey;
+}
+async function boxState(): Promise<string> {
+  const { stateDir } = await fixture();
+  await mkdir(join(stateDir, "tls"));
+  for (const rel of RECOVERY_FILES) await writeFile(join(stateDir, rel), `${rel}-content`);
+  await writeFile(join(stateDir, "trading.env"), `WAITRON_NODE_ID=${ids.node}\n`);
+  return stateDir;
+}
+/** A copy as Cloud reads it with its own key. */
+async function cloudCopy(environment: "preproduction" | "production" = "preproduction") {
+  const { bytes } = await captureCloudArchive(
+    {
+      db: suite.db,
+      node: suite.node,
+      modules: ALL_MODULES,
+      environment,
+      stateDir: await boxState(),
+    },
+    "cloud key",
+    new Date("2026-12-23T00:00:00Z"),
+    new AbortController().signal,
+  );
+  const packed = gunzipSync(decryptArtifact(bytes, "cloud key"));
+  const entries = unpackArchive(packed);
+  return { packed, entries, held: copyKeyIn(entries) };
+}
+/** A version 2 file as the Cloud portal writes it: the copy's own salt, a fresh nonce. */
+function portalFile(plaintext: Uint8Array, held: CopyKey): Buffer {
+  const number = Buffer.alloc(4);
+  number.writeUInt32BE(held.keyNumber);
+  const nonce = randomBytes(12);
+  const header = Buffer.concat([
+    Buffer.from("WBK1\x02"),
+    Buffer.from(held.masterKeyId, "hex"),
+    number,
+    Buffer.from(held.masterKeyDay),
+    Buffer.from(held.salt, "base64url"),
+    nonce,
+  ]);
+  const cipher = createCipheriv("aes-256-gcm", Buffer.from(held.key, "base64url"), nonce);
+  cipher.setAAD(header);
+  const body = Buffer.concat([cipher.update(plaintext), cipher.final()]);
+  return Buffer.concat([header, cipher.getAuthTag(), body]);
+}
+/** What the restore page passes on for this file and typed master key. */
+async function restorePage(file: Uint8Array, masterKey = HELD_MASTER_KEY_TEXT) {
+  const f = await fixture();
+  await writeFile(f.artifactPath, file);
+  return { ...f, masterKey, recoveryKey: await openingKeyFor(f, masterKey) };
+}
+async function filesUnder(folder: string): Promise<Buffer[]> {
+  const found = await readdir(folder, { recursive: true, withFileTypes: true });
+  return Promise.all(
+    found.filter((f) => f.isFile()).map((f) => readFile(join(f.parentPath, f.name))),
+  );
+}
+const holdsKey = (files: Buffer[], { key }: CopyKey) =>
+  files.some((bytes) => bytes.includes(key) || bytes.includes(COPY_KEY));
+
+it.each(["preproduction", "production"] as const)(
+  "restores a file the portal writes from a %s Cloud copy, leaving the copy's key nowhere on the box",
+  async (environment) => {
+    const { packed, held } = await cloudCopy(environment);
+    expect(held).toEqual({
+      version: 1,
+      masterKeyId: Buffer.from(HELD_BACKUP_FRAME.masterKeyId).toString("hex"),
+      masterKeyDay: HELD_BACKUP_FRAME.masterKeyDay,
+      keyNumber: HELD_BACKUP_FRAME.keyNumber,
+      salt: expect.any(String),
+      key: expect.any(String),
+    });
+    const page = await restorePage(portalFile(packed, held));
+    await restoreFromArtifactFile({ ...page, environment });
+    const opened = await openVenueDatabase(page.venueDir);
+    try {
+      expect((await opened.venue.select().from(taxpayer))[0].legalName).toBe("File roundtrip");
+    } finally {
+      await opened.close();
+    }
+    expect(await readFile(join(page.stateDir, "secrets.env"), "utf8")).toBe("secrets.env-content");
+    const left = [...(await filesUnder(page.stateDir)), ...(await filesUnder(page.venueDir))];
+    expect(left.length).toBeGreaterThan(RECOVERY_FILES.length);
+    expect(holdsKey(left, held)).toBe(false);
+  },
+);
+
+it("gives each Cloud copy a key that opens that copy's file only and is not the backup key", async () => {
+  const [one, two] = [await cloudCopy(), await cloudCopy()];
+  expect(two.held.salt).not.toBe(one.held.salt);
+  expect(two.held.key).not.toBe(one.held.key);
+  const mixed = portalFile(one.packed, { ...one.held, key: two.held.key });
+  await expect(validateArtifactFile(await restorePage(mixed))).rejects.toMatchObject({
+    code: "recovery.passphrase_invalid",
+  });
+  const other = portalFile(two.packed, two.held);
+  const header = parseArtifactHeader(other, 2);
+  const openOther = (key: string) => {
+    const decipher = createDecipheriv("aes-256-gcm", Buffer.from(key, "base64url"), header.iv);
+    decipher.setAAD(header.authenticated).setAuthTag(header.tag);
+    return [decipher.update(other.subarray(header.bytes.length)), decipher.final()];
+  };
+  expect(() => openOther(two.held.key)).not.toThrow();
+  expect(() => openOther(one.held.key)).toThrow();
+  for (const file of [portalFile(one.packed, one.held), other]) {
+    expect(() => openUnderHeldKey(file)).not.toThrow();
+    expect(() =>
+      decryptArtifactUnderBackupKey(file, Buffer.from(one.held.key, "base64url")),
+    ).toThrow(expect.objectContaining({ code: "recovery.passphrase_invalid" }));
+  }
+});
+
+it("refuses a portal file under another venue's key or master key, damaged, or cut short", async () => {
+  const { packed, held } = await cloudCopy();
+  const otherKey = makeMasterKey();
+  const otherText = encodeMasterKeyCode(otherKey);
+  const frame = backupKeyFrameInput(heldBackupKey(otherKey));
+  const foreign = portalFile(packed, copyKeyIn([cloudCopyKeyEntry(frame)]));
+  const file = portalFile(packed, held);
+  const wrongKey = { code: "promotion.break_glass_invalid" };
+  await expect(restorePage(foreign)).rejects.toMatchObject(wrongKey);
+  await expect(validateArtifactFile(await restorePage(foreign, otherText))).rejects.toMatchObject({
+    code: "backup.artifact_invalid",
+    params: { reason: "sealed_key_mismatch" },
+  });
+  await expect(restorePage(file, otherText)).rejects.toMatchObject(wrongKey);
+  const damaged = Buffer.from(file);
+  damaged[damaged.length - 20]! ^= 1;
+  for (const bad of [damaged, file.subarray(0, file.length - 1000)])
+    await expect(validateArtifactFile(await restorePage(bad))).rejects.toMatchObject({
+      code: "recovery.passphrase_invalid",
+    });
+});
+
+it("ignores a missing or misshapen copy key, and refuses a second as it does a second sealed.wsp", async () => {
+  const { entries, held } = await cloudCopy();
+  const rest = entries.filter(({ name }) => name !== COPY_KEY);
+  const pageFor = (packed: ArchiveEntry[]) => restorePage(portalFile(packArchive(packed), held));
+  for (const added of [[], [{ name: COPY_KEY, bytes: Buffer.from("not JSON") }]]) {
+    const copy = await validateArtifactFile(await pageFor([...rest, ...added]));
+    expect(copy.secretEntries.map(({ name }) => name)).toContain("secrets/secrets.env");
+    await copy.discard();
+  }
+  for (const name of [COPY_KEY, "sealed.wsp"]) {
+    const page = await pageFor([...entries, entries.find((entry) => entry.name === name)!]);
+    await expect(restoreFromArtifactFile(page)).rejects.toMatchObject({
+      code: "restore.unsafe_entry_path",
+      params: { name },
+    });
+    await expect(stat(page.venueDir)).rejects.toMatchObject({ code: "ENOENT" });
+    expect(await readdir(page.stateDir)).toEqual([]);
+  }
+});
+
+it.each([false, true])(
+  "keeps the copy key out of the box's own file, folders and logs (Cloud upload fails: %s)",
+  async (fails) => {
+    const stateDir = await boxState();
+    const store = join(stateDir, "..", "store");
+    const logged: unknown[] = [];
+    let sent: ArchiveEntry[] = [];
+    await runOnce({
+      nodeId: ids.node,
+      db: suite.db,
+      node: suite.node,
+      modules: ALL_MODULES,
+      environment: "preproduction",
+      stateDir,
+      stagingDir: join(stateDir, "scratch/backup"),
+      backends: [new LocalFsBackend("file", store)],
+      cloud: {
+        target: {
+          id: "cloud",
+          roomNeeded: async () => 0,
+          store: async (input) => {
+            const chunks = [];
+            for await (const chunk of input.entries()) chunks.push(chunk);
+            sent = unpackArchive(Buffer.concat(chunks));
+            if (fails) throw new Error("upload failed");
+            return { stored: true, errorCode: null };
+          },
+        },
+        readClock: async () => ({ timeZone: "UTC", dayCutover: "00:00", cutoverChanges: [] }),
+      },
+      resolvers: {},
+      retain: 3,
+      retainDays: 30,
+      destinationTimeoutMs: 60_000,
+      signal: new AbortController().signal,
+      archive: (path) => suite.db.archiveTo(path),
+      backupKey: HELD_BACKUP_FRAME,
+      log: (...line) => logged.push(line),
+      onDestinationResult: (result) => logged.push(result),
+    });
+    const held = copyKeyIn(sent);
+    const files = await filesUnder(store);
+    expect(files).toHaveLength(1);
+    const own = gunzipSync(openUnderHeldKey(files[0]!));
+    expect(unpackArchive(own).map(({ name }) => name)).toEqual(
+      sent.map(({ name }) => name).filter((name) => name !== COPY_KEY),
+    );
+    expect(logged.length).toBeGreaterThan(0);
+    const kept = [own, Buffer.from(JSON.stringify(logged)), ...(await filesUnder(stateDir))];
+    expect(holdsKey(kept, held)).toBe(false);
+  },
+);

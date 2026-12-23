@@ -563,6 +563,31 @@ describe("runOnce (fan-out)", () => {
     });
   });
 
+  it("asks for room for the packed Cloud copy, its key entry included", async () => {
+    const roomNeeded = vi.fn(async () => 0);
+    let packed = 0;
+    await runOnce({
+      ...deps([]),
+      stagingEstimateBytes: async () => 1,
+      spaceFloorBytes: 0,
+      spaceAimBytes: 0,
+      statfs: async () => ({ bavail: 1_000_000, frsize: 1 }),
+      cloud: {
+        target: {
+          id: "cloud",
+          roomNeeded,
+          store: async (input) => {
+            for await (const chunk of input.entries()) packed += chunk.length;
+            return { stored: true, errorCode: null };
+          },
+        },
+        readClock: async () => cloudClock,
+      },
+    });
+    expect(packed).toBeGreaterThan(0);
+    expect(roomNeeded).toHaveBeenLastCalledWith(packed);
+  });
+
   it("stores the local backup and reports the refused Cloud destination on every run", async () => {
     const dir = join(stateDir, "local-backups");
     const local = new LocalFsBackend("local", dir);
