@@ -1,4 +1,4 @@
-import type { BillUnsent } from "../api/payments-api.js";
+import type { UnsentRefusal } from "./bill-unsent.js";
 import type { SentItemRefusal } from "../i18n/sent-item-refusal.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { PartyChange } from "./party-change.js";
@@ -64,7 +64,7 @@ export type CounterError =
    * `fullInvoice` when the refusal offers Full invoice; `byBox` when the box refused the save. */
   | { orderOverLimit: string; fullInvoice?: true; byBox?: true }
   | { clockUnusable: { clockAt: string; offsetMinutes: number } }
-  | { unsentBill: BillUnsent }
+  | UnsentRefusal
   | { takenOver: string; unsent?: true }
   /** Renaming a bill refused because another person's unsent dishes hold it: their name. */
   | { billNameTakenOver: string }

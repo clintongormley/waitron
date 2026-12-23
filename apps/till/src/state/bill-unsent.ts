@@ -12,8 +12,11 @@ export function billUnsentOf(error: unknown): BillUnsent | undefined {
   return { billId: refused.billId };
 }
 
-export function billUnsentText(label?: string): string {
-  return [label, t("bill_pay.unsent")].filter(Boolean).join(". ");
+export type UnsentRefusal = { unsentBill: BillUnsent; manualCard?: true };
+
+export function billUnsentText(label?: string, manualCard = false): string {
+  const reason = [label, t("bill_pay.unsent")].filter(Boolean).join(". ");
+  return manualCard ? `${reason} ${t("recovery.manual_card")}` : reason;
 }
 
 /** A dish in the New order drawn for the bill, or in another person's draft of it drawn with its

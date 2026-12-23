@@ -10,6 +10,7 @@ import {
   isTakePaymentRefusal,
   refusedBeforeRoute,
 } from "./bill-payment.js";
+import { billUnsentOf, type UnsentRefusal } from "./bill-unsent.js";
 import type { CounterError } from "./counter-error.js";
 import {
   MEAL_END_REFUSALS,
@@ -119,9 +120,14 @@ export function saleRefusalOf(
       | "sale.charged_clock_unconfirmed"
       | "sale.clock_unconfirmed"
     >
+  | UnsentRefusal
   | { code: string; recoveryUrl?: string; manualCard?: true }
   | { clockUnusable: { clockAt: string; offsetMinutes: number } }
   | undefined {
+  if (tender.manualCard) {
+    const unsentBill = billUnsentOf(error);
+    if (unsentBill) return { unsentBill, manualCard: true };
+  }
   const recovery = recoveryRefusalOf(error);
   if (recovery !== undefined)
     return { ...recovery, ...(tender.manualCard ? { manualCard: true as const } : {}) };
