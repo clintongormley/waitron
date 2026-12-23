@@ -35,6 +35,16 @@ it("rebuilds the writer's private index from an archive and rolls back a new inv
   ]);
   expect(db.get(sql`pragma temp_store`)).toEqual({ temp_store: 2 });
   expect(matches(db, "name:Puig")).toEqual(expected);
+  expect
+    .soft(db.get(sql`select v from customer_search_config where k='secure-delete'`))
+    .toEqual({ v: 1 });
+  // Check registration without changing issued sales or deleting a payment.
+  const triggers = db.all<{ name: string }>(
+    sql`select name from sqlite_temp_schema where type='trigger'`,
+  );
+  for (const event of ["sales_update", "sales_delete", "bill_payments_delete"]) {
+    expect.soft(triggers).toContainEqual({ name: "customer_search_" + event });
+  }
   const [original] = await db.select().from(sales).where(eq(sales.id, j1));
   await expect(
     db.withWriteLock(async () => {
@@ -105,6 +115,15 @@ it("tracks new and corrected collection details, payer address release and deliv
   expect(matches(db, "Robin")).toEqual([order]);
   expect(matches(db, "payer")).toEqual(["payer"]);
   expect(matches(db, "later")).toEqual(["mail"]);
+  await db.withWriteLock(async () => {
+    db.run(sql`update invoice_deliveries set recipient='revised@example.test' where id='mail'`);
+  });
+  expect.soft(matches(db, "later")).toEqual([]);
+  expect.soft(matches(db, "revised")).toEqual(["mail"]);
+  await db.withWriteLock(async () => {
+    db.run(sql`delete from invoice_deliveries where id='mail'`);
+  });
+  expect(matches(db, "later OR revised")).toEqual([]);
   await db.withWriteLock(async () => {
     db.run(
       sql`update collection_schedule set name='Chris',email='other@example.test' where order_id=${order}`,
