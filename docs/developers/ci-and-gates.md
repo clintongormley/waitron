@@ -3205,20 +3205,24 @@ on the branch's current head before you land it.
 
 ### Typecheck memory targets
 
-On macOS, package typechecks and the pre-push hook share two compiler slots per account
-across updated Waitron checkouts. Run each package's typecheck from its package folder.
+On macOS, package typechecks and the pre-push hook share up to three compiler slots per
+account across updated Waitron checkouts. Run each package's typecheck from its package folder.
 The launcher reads that folder's package.json, even when you pass a different project with `-p`.
 
-- `@waitron/server` keeps `~/Library/Caches/waitron-typecheck.lock`. Older checkouts with
-  the single-slot launcher still use this file for every package.
+- `@waitron/server` tries `~/Library/Caches/waitron-typecheck.lock` first. Older checkouts
+  still use this file for Server, and single-slot checkouts use it for every package.
+- If the first slot is busy, Server tries `waitron-typecheck.lock.second` in the same folder
+  only when the free percentage from `memory_pressure -Q` multiplied by physical memory
+  comes to at least 24 GiB. If the reading is unavailable, only the first slot qualifies.
+  A waiting Server retries about once a second, checking the first slot and memory again.
+  If access to the second file is denied, it waits on the first file alone.
 - All other packages share `~/Library/Caches/waitron-typecheck.lock.other`. One can run
-  alongside Server.
+  alongside both Server checks.
 
-Keep both files in place. The compiler holds its slot until it exits. A waiting check prints
-the file's location. Update older checkouts to get both slots. Checkouts that predate the
-locking launcher take no lock. Server checks exclude one another when started from the
-Server package folder through the launcher with access to the lock.
-If a sandbox denies access, the launcher warns and runs the compiler without the lock.
+Keep all three files in place. The compiler holds its slot until it exits. A waiting check
+prints the location of its first choice. Checkouts that predate the locking launcher take
+no lock. If a sandbox denies access to the first choice, the launcher warns and runs the
+compiler without the lock.
 
 The Mac compiler uses an 8 GiB Go memory target unless you set `GOMEMLIMIT` for the check. In the
 A1645 Server measurements with TypeScript 7.0.2, peak resident memory went from 11.70–11.74 GiB at
