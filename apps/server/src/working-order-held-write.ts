@@ -1,4 +1,5 @@
 import "./errors.js";
+import { mainMenuOffers } from "@waitron/venue-service";
 import { refuseReopenedBills } from "./reopened-party-guard.js";
 import { deleteDiscountsHeldOn } from "@waitron/adjustments";
 import { giveAmountSharesBack } from "./bill-discounts-moves.js";
@@ -181,7 +182,7 @@ export async function saveHeldOrderIn(
     cfg,
     id,
     order,
-    matchBasketLines(order.parents, req),
+    await matchBasketLines(tx, id, order.parents, req),
     req.operatorId,
     attendance,
     req.lateSend,
@@ -202,11 +203,40 @@ export async function saveHeldOrderIn(
   return { revision, changed: edited, at };
 }
 
-export function matchBasketLines(
+async function heldOfferResolver(
+  tx: Transaction,
+  orderId: string,
+  lines: UpdateHeldOrderRequest["lines"],
+) {
+  const context = await VENUE_SERVICE.findOrderContext(tx, orderId);
+  if (!context) return;
+  const at = new Date();
+  const service = await VENUE_SERVICE.resolveDepartmentService(tx, context.departmentId, at);
+  const { offers } = await VENUE_SERVICE.listZoneOffers(tx, context.zoneId, {
+    menuItemIds: lines.flatMap((line) => ("menuItemId" in line ? [line.menuItemId] : [])),
+    includeProductMatches: true,
+    withDefault: false,
+    at,
+  });
+  const byId = new Map(offers.map((offer) => [offer.id, offer]));
+  const resolve = mainMenuOffers(offers);
+  return (id: string, variant: string | null) => {
+    const offer = byId.get(id);
+    if (!offer) return;
+    const ended = service.endedMenus.find((menu) => menu.menuId === offer.menuId);
+    if (!ended && !service.orderableMenuIds.includes(offer.menuId)) return;
+    return resolve(ended?.sourceMenuIds[0] ?? service.customerMenuId, offer, variant).id;
+  };
+}
+
+export async function matchBasketLines(
+  tx: Transaction,
+  orderId: string,
   parents: EditableParent[],
   req: UpdateHeldOrderRequest,
   counter = false,
-): LineEditPlan {
+): Promise<LineEditPlan> {
+  let resolve: Awaited<ReturnType<typeof heldOfferResolver>>;
   const byId = new Map(parents.map((parent) => [parent.id, parent]));
   const claimed = new Set<string>();
   const edits: { parent: EditableParent; intent: LineIntent }[] = [];
@@ -258,8 +288,14 @@ export function matchBasketLines(
     claimed.add(parent.id);
     // An offer line sells the variant it names, else the offer's own product. A line naming a
     // product or carrying a settled answer goes to the new-line path, which refuses it.
+    // An unversioned retry can still name the staff entry after the box saved the main entry.
+    let sameOffer = parent.menuItemId === line.menuItemId;
+    if (!sameOffer && parent.menuItemId && line.menuVersionId === undefined) {
+      resolve ??= await heldOfferResolver(tx, orderId, req.lines);
+      sameOffer = resolve?.(line.menuItemId, line.variantId ?? null) === parent.menuItemId;
+    }
     const sameItem =
-      parent.menuItemId === line.menuItemId &&
+      sameOffer &&
       !Object.hasOwn(line, "productId") &&
       !Object.hasOwn(line, "frozenOptions") &&
       !Object.hasOwn(line, "frozenExtras") &&
