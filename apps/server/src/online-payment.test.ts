@@ -52,6 +52,7 @@ import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { createOpenOrder } from "./working-order-open.js";
 import {
   refreshOnlinePayment,
+  collectionPaymentWriter,
   reserveOnlinePayment,
   startOnlinePayment,
 } from "./online-payment.js";
@@ -1517,4 +1518,74 @@ it("refuses a first payment when correcting a fast clock moved opening back ten 
       .where(eq(workingOrders.id, workingOrderId)),
   );
   await expect(reserve()).rejects.toMatchObject({ code: "working_order.not_open" });
+});
+
+it("binds Pay and Stop to the collection key even when two orders use the same submission", async () => {
+  const { createOrderKey } = await import("./collection-key.js");
+  const ring = loadKeyRing(TRADING_BOOT_KEY_ENV);
+  const a = await scheduledOrder();
+  const b = await scheduledOrder();
+  const key = (id: string) => inTx(venue, (tx) => createOrderKey(tx, ring, id));
+  const first = await key(a.workingOrderId);
+  const second = await key(b.workingOrderId);
+  const page = {
+    state: "pending" as const,
+    checkoutId: randomUUID(),
+    declined: false,
+    url: "https://example.org/pay",
+  };
+  const cancel = vi.fn().mockResolvedValue("cancelled");
+  const initiate = vi
+    .fn()
+    .mockResolvedValueOnce(page)
+    .mockResolvedValueOnce({ ...page, checkoutId: randomUUID() });
+  const write = collectionPaymentWriter(
+    { ...a.deps, cfg: venue.cfg, invoiceEmailAvailable: async () => true },
+    ring,
+    {
+      provider: "sumup",
+      initiate,
+      lookup: async () => page,
+      cancel,
+    },
+  );
+  const origin = "https://example.org";
+  const press = { submissionId: randomUUID(), expectedTotal: "25.00" };
+  expect(await write("invalid", press, origin)).toEqual({
+    status: 401,
+    error: { code: "pass.invalid", params: {} },
+  });
+  const result = await write(first, press, origin);
+  expect(result).toEqual({
+    payment: {
+      paymentId: expect.any(String),
+      state: "waiting",
+      declined: false,
+      payUrl: page.url,
+      amount: "25.00",
+      toBill: "25.00",
+      tip: "0.00",
+      stopsAt: new Date(a.deadline).toISOString(),
+    },
+  });
+  if (!result || !("payment" in result)) throw new Error("Missing payment");
+  const stop = { paymentId: result.payment.paymentId };
+  expect(await write(second, stop, origin)).toMatchObject({
+    status: 401,
+    error: { code: "pass.invalid" },
+  });
+  expect(cancel).not.toHaveBeenCalled();
+  expect(await write(second, press, origin)).toMatchObject({
+    status: 409,
+    error: { code: "submission.id_reused" },
+  });
+  expect(await write(first, { ...press, expectedTotal: "24.00" }, origin)).toMatchObject({
+    status: 409,
+    error: { code: "submission.id_reused" },
+  });
+  expect(initiate).toHaveBeenCalledTimes(1);
+  expect(await write(first, stop, origin)).toMatchObject({
+    payment: { ...stop, state: "stopped", payUrl: null },
+  });
+  expect(cancel).toHaveBeenCalledWith(page.checkoutId);
 });

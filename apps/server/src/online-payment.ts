@@ -1,3 +1,6 @@
+import type { KeyRing } from "@waitron/credentials";
+import { verifyOrderKey } from "./collection-key.js";
+import type { PaymentPress, PaymentReply } from "./customer-menu-public.js";
 import { clockUnconfirmedRefusal } from "./bill-payment-failures.js";
 import {
   checkCheckout,
@@ -11,11 +14,18 @@ import {
 import { randomUUID } from "node:crypto";
 import { type BillPaymentsLoopDeps, settleFromProviderRow } from "./bill-payments-loop.js";
 import { and, eq } from "drizzle-orm";
-import { billPayments, workingOrders } from "@waitron/db";
+import { billPayments, workingOrders, withTransaction } from "@waitron/db";
 import { ONLINE_PAYMENT_PROVIDER } from "@waitron/composition";
 import type { PolledPaymentProvider } from "@waitron/payments";
 import { insertInitiated, payments, readPaymentsSettings } from "@waitron/payments";
-import { AppError, addDecimal, decimalToCents, isValidEmail } from "@waitron/shared";
+import {
+  AppError,
+  decimal,
+  centsToDecimal,
+  addDecimal,
+  decimalToCents,
+  isValidEmail,
+} from "@waitron/shared";
 import {
   checkTradingFor,
   checkIssuable,
@@ -74,6 +84,15 @@ export async function reserveOnlinePayment(
           .where(eq(payments.billPaymentId, row.id));
         return { paymentRef: saved!.paymentRef, created: false };
       }
+      // Guest submission ids belong to one press across all order keys.
+      const [used] = await tx
+        .select({ id: billPayments.id })
+        .from(billPayments)
+        .where(
+          and(eq(billPayments.source, "customer"), eq(billPayments.submissionId, submissionId)),
+        )
+        .limit(1);
+      if (used) throw new AppError("submission.id_reused", { submissionId });
       const reading = deps.clock.now();
       await checkTradingFor(tx, deps, cfg, reading);
       const [order] = await tx
@@ -303,4 +322,75 @@ export async function refreshOnlinePayment(
       deps.log,
     );
   }
+}
+
+export function collectionPaymentWriter(
+  deps: BillPaymentsLoopDeps,
+  ring: KeyRing,
+  provider: PolledPaymentProvider,
+) {
+  return async (key: string, press: PaymentPress, origin: string): Promise<PaymentReply | null> => {
+    const order = await withTransaction(deps.db, (tx) =>
+      verifyOrderKey(tx, ring, key, deps.clock.now().instant.getTime()),
+    );
+    if ("error" in order) return { status: order.status, error: { code: order.error, params: {} } };
+    const { workingOrderId, receiptEmail, payBy } = order;
+    const start = "submissionId" in press;
+    let result;
+    try {
+      result = start
+        ? await startOnlinePayment(
+            deps,
+            deps.cfg,
+            {
+              workingOrderId,
+              receiptEmail,
+              submissionId: press.submissionId,
+              applied: decimal(press.expectedTotal),
+              tip: decimal("0"),
+            },
+            provider,
+            origin,
+          )
+        : undefined;
+    } catch (error) {
+      if (error instanceof AppError && error.code === "submission.id_reused")
+        return { status: 409, error: { code: error.code, params: {} } };
+      throw error;
+    }
+    if (result === null) return null;
+    const [row] = await deps.db
+      .select({ paymentId: payments.paymentRef, amount: payments.amount })
+      .from(payments)
+      .innerJoin(billPayments, eq(payments.billPaymentId, billPayments.id))
+      .where(
+        and(
+          eq(payments.provider, ONLINE_PAYMENT_PROVIDER),
+          eq(payments.source, "customer"),
+          eq(payments.workingOrderId, workingOrderId),
+          start
+            ? eq(billPayments.submissionId, press.submissionId)
+            : eq(payments.paymentRef, press.paymentId),
+        ),
+      );
+    if (!row) return { status: 401, error: { code: "pass.invalid", params: {} } };
+    const state = result
+      ? result.state
+      : await refreshOnlinePayment(deps, provider, workingOrderId, row.paymentId, "back");
+    if (state === null) return null;
+    const amount = centsToDecimal(row.amount);
+    const pending = result?.state === "pending" ? result : null;
+    return {
+      payment: {
+        paymentId: row.paymentId,
+        state: state === "cancelled" ? "stopped" : state === "pending" ? "waiting" : state,
+        declined: pending?.declined ?? false,
+        payUrl: pending?.url ?? null,
+        amount,
+        toBill: amount,
+        tip: "0.00",
+        stopsAt: payBy,
+      },
+    };
+  };
 }
