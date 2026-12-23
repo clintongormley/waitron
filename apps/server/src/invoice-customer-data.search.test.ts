@@ -382,7 +382,7 @@ it("follows only the guest payment and its original recipient on a staff bill", 
     identity: { email: guest },
     sales: [],
     receipts: [receipt],
-    payments: [{ ...details, amount: "10.00", state: "captured", refunded: "1.25" }],
+    payments: [{ ...details, saleId, amount: "10.00", state: "captured", refunded: "1.25" }],
   };
   expect(await lookup("uest@EXAMPLE")).toEqual([expected]);
   await saveCollection(

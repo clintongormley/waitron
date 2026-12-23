@@ -188,6 +188,7 @@ export const galicianOrders = {
   "invoice_customer.count": "{count} facturas completas",
   "invoice_customer.count_one": "1 factura completa",
   "invoice_customer.order": "1 pedido para recoller",
+  "invoice_customer.collection": "Recollida",
   "invoice_customer.payment": "1 pagamento en liña",
   "invoice_customer.document": "1 documento por correo",
   "invoice_customer.sent": "Enviado",

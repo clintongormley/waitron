@@ -17,6 +17,7 @@ export interface InvoiceCustomerSearchDto {
   email?: string;
   orders?: { orderNumber: number; wantedAt: string; status: OrderStatus }[];
   payments?: {
+    saleId?: string;
     orderNumber: number;
     createdAt: string;
     state:

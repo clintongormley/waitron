@@ -183,6 +183,7 @@ export const catalanOrders = {
   "invoice_customer.count": "{count} factures completes",
   "invoice_customer.count_one": "1 factura completa",
   "invoice_customer.order": "1 comanda per recollir",
+  "invoice_customer.collection": "Recollida",
   "invoice_customer.payment": "1 pagament en línia",
   "invoice_customer.document": "1 document per correu",
   "invoice_customer.sent": "Enviat",
