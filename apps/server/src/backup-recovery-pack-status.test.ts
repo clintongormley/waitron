@@ -83,16 +83,19 @@ describe("where the copies are", () => {
     ["named, none now", there, none, true],
     ["not named, some now", undefined, now(there), true],
     ["not named, none now", undefined, none, false],
-    ["named, unreadable now", there, { copies: "unreadable" as const }, false],
-    ["not named, unreadable now", undefined, { copies: "unreadable" as const }, false],
+    ["named, unreadable now", there, { copies: "unreadable" as const }, null],
+    ["not named, unreadable now", undefined, { copies: "unreadable" as const }, null],
   ])("%s", async (_label, copiesDigest, places, changed) => {
     const answer = await status({ record: { ...RECORD, copiesDigest }, places });
     expect(answer.copiesChanged).toBe(changed);
   });
 
-  it("have not changed with no record", async () => {
-    expect((await status({ record: null, places: now(there) })).copiesChanged).toBe(false);
-  });
+  it.each([now(there), { copies: "unreadable" as const }])(
+    "have not changed with no record (%j)",
+    async (places) => {
+      expect((await status({ record: null, places })).copiesChanged).toBe(false);
+    },
+  );
 });
 
 describe("keeping the pack with the earlier master key", () => {

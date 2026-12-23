@@ -218,18 +218,28 @@ describe("places a pack cannot print", () => {
   ])("still give a pack and a status when %s", async (_name, damage) => {
     await print();
     damage();
-    expect(await status()).toMatchObject({ copiesChanged: false, canCheckBackup: false });
+    expect(await status()).toMatchObject({ copiesChanged: null, canCheckBackup: false });
     expect(await firstPageText(await print())).toContain(
       "The places could not be read when this pack was made.",
     );
     expect(await digest()).toBeUndefined();
-    expect(await changed()).toBe(false);
+    expect(await changed()).toBeNull();
   });
 
-  it("give a pack and no digest when they are too long, so the pack stays out of date", async () => {
-    await saveStream({ prefix: "f".repeat(9000) });
-    expect(await firstPageText(await print())).toContain("The places are too long to print.");
-    expect(await digest()).toBeUndefined();
-    expect(await changed()).toBe(true);
-  });
+  it.each([
+    ["are too long", "f".repeat(9000), "The places are too long to print."],
+    [
+      "have a character the paper cannot show",
+      "東京",
+      "The places have characters that cannot be printed here.",
+    ],
+  ])(
+    "give a pack and no digest when they %s, so the pack stays out of date",
+    async (_name, prefix, notice) => {
+      await saveStream({ prefix });
+      expect(await firstPageText(await print())).toContain(notice);
+      expect(await digest()).toBeUndefined();
+      expect(await changed()).toBe(true);
+    },
+  );
 });

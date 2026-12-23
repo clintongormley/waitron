@@ -59,6 +59,7 @@ type RecoveryWords = {
   none: string;
   unreadable: string;
   tooLong: string;
+  unprintable: string;
   fields: Record<"storage" | "address" | "bucket" | "region" | "folder", string>;
 };
 
@@ -120,6 +121,7 @@ const shippedPackWords: Record<PackLocale, Words> = {
       none: "No copies were set up when this pack was made. Once they are, print a new pack from Backups.",
       unreadable: "The places could not be read when this pack was made.",
       tooLong: "The places are too long to print.",
+      unprintable: "The places have characters that cannot be printed here.",
       fields: {
         storage: "Storage",
         address: "Storage address",
@@ -175,6 +177,7 @@ const shippedPackWords: Record<PackLocale, Words> = {
       none: "Cuando se hizo este paquete no había copias configuradas. Cuando las haya, imprime un paquete nuevo desde Copias de seguridad.",
       unreadable: "No se pudieron leer las ubicaciones cuando se hizo este paquete.",
       tooLong: "Las ubicaciones son demasiado largas para imprimirlas.",
+      unprintable: "Las ubicaciones tienen caracteres que no se pueden imprimir aquí.",
       fields: {
         storage: "Almacenamiento",
         address: "Dirección de almacenamiento",
@@ -227,6 +230,7 @@ const packCa: Words = {
     none: "Quan es va fer aquest paquet no hi havia còpies configurades. Quan n’hi hagi, imprimeix un paquet nou des de Còpies de seguretat.",
     unreadable: "No es van poder llegir les ubicacions quan es va fer aquest paquet.",
     tooLong: "Les ubicacions són massa llargues per imprimir-les.",
+    unprintable: "Les ubicacions tenen caràcters que no es poden imprimir aquí.",
     fields: {
       storage: "Emmagatzematge",
       address: "Adreça d’emmagatzematge",
@@ -280,6 +284,7 @@ export const PACK_WORDS = {
       none: "Cando se fixo este paquete non había copias configuradas. Cando as haxa, imprime un paquete novo desde Copias de seguridade.",
       unreadable: "Non se puideron ler as localizacións cando se fixo este paquete.",
       tooLong: "As localizacións son demasiado longas para imprimilas.",
+      unprintable: "As localizacións teñen caracteres que non se poden imprimir aquí.",
       fields: {
         storage: "Almacenamento",
         address: "Enderezo de almacenamento",

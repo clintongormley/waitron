@@ -1286,6 +1286,31 @@ describe.each(["en-GB", "es-ES"] as const)(
   },
 );
 
+describe.each([
+  [
+    "en-GB",
+    "Recovery pack 3, made on 12 Oct: the box cannot read where your copies are now.",
+    "Recovery pack 3, made on 12 Oct, is out of date: it has no Waitron Cloud QR code. Print the recovery pack.",
+  ],
+  [
+    "es-ES",
+    pack3InSpanish(es["recovery_pack.copies_unreadable"]),
+    `${pack3InSpanish(es["recovery_pack.out_of_date_cloud"])} ${es["recovery_pack.make_new"]}`,
+  ],
+] as const)("a box that cannot read where the copies are (%s)", (locale, unreadable, cloud) => {
+  it.each([
+    ["says so, and not that the pack is up to date", false, unreadable],
+    ["says only that the Cloud QR code is missing when it is", true, cloud],
+  ])("%s", async (_name, cloudMissing, expected) => {
+    setLocale(locale);
+    const el = await mount(
+      stubApi(status({ latest: latest(), cloudMissing, copiesChanged: null })),
+    );
+    expect(line(el)).toBe(expected);
+    expect(el.shadowRoot!.querySelector("[data-test=pack-status]")!.classList).toContain("warn");
+  });
+});
+
 it("the line about the copies comes when the backup settings change and goes after a print", async () => {
   const api = stubApi(STATES["up to date"]);
   const el = await mount(api);

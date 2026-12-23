@@ -21,7 +21,7 @@ describe("pack cover locales", () => {
   });
 });
 
-it("says in Spanish what the owner approved", () => {
+it("says these recovery words, and no others, in Spanish", () => {
   const { places, ...words } = PACK_WORDS.es.recovery;
   expect(places("23 dic 2026")).toBe("Dónde estaban tus copias el 23 dic 2026");
   expect(words).toEqual({
@@ -55,6 +55,7 @@ it("says in Spanish what the owner approved", () => {
     none: "Cuando se hizo este paquete no había copias configuradas. Cuando las haya, imprime un paquete nuevo desde Copias de seguridad.",
     unreadable: "No se pudieron leer las ubicaciones cuando se hizo este paquete.",
     tooLong: "Las ubicaciones son demasiado largas para imprimirlas.",
+    unprintable: "Las ubicaciones tienen caracteres que no se pueden imprimir aquí.",
     fields: {
       storage: "Almacenamiento",
       address: "Dirección de almacenamiento",

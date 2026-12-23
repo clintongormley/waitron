@@ -28,7 +28,9 @@ export async function readBackupDocument(tx: Transaction): Promise<BackupDocumen
 }
 
 function locationOf({ endpoint, region, bucket, prefix }: BucketConfig): CopyLocation {
-  const folder = normalisePrefix(prefix).slice(0, -1);
+  const bare = normalisePrefix(prefix).slice(0, -1);
+  // The restore form refuses outer spaces, so there the slashes stay on.
+  const folder = bare === bare.trim() ? bare : `/${bare}/`;
   return {
     ...(endpoint === undefined ? {} : { address: endpoint }),
     bucket,
@@ -43,21 +45,17 @@ function streamLocation({ endpoint, ...stream }: StoredStream): CopyLocation {
   );
 }
 
-function scheduledPlaces(archive: StoredArchive): { copies: PackCopies; dirs: string[] } {
-  if (archive.enabled === false) return { copies: {}, dirs: [] };
+function scheduledPlaces(archive: StoredArchive): PackCopies {
+  if (archive.enabled === false) return {};
   const hasBucket =
     Array.isArray(archive.destinations) &&
     archive.destinations.some((d) => isRecord(d) && d.kind === "s3");
   const { cloud, destinations } = parseArchiveSettings(archive, hasBucket ? STAND_IN : null);
   const own = destinations.find((d) => d.kind === "s3");
-  const dirs = destinations.flatMap((d) => (d.kind === "local-fs" ? [d.dir] : [])).sort();
   return {
-    copies: {
-      ...(own === undefined ? {} : { scheduled: locationOf(own.bucket) }),
-      ...(cloud ? { cloud } : {}),
-      ...(dirs.length === 0 ? {} : { boxFolder: true }),
-    },
-    dirs,
+    ...(own === undefined ? {} : { scheduled: locationOf(own.bucket) }),
+    ...(cloud ? { cloud } : {}),
+    ...(destinations.some((d) => d.kind === "local-fs") ? { boxFolder: true } : {}),
   };
 }
 
@@ -65,14 +63,12 @@ function scheduledPlaces(archive: StoredArchive): { copies: PackCopies; dirs: st
 export function copyPlaces(doc: BackupDocument | null): CopyPlaces {
   if (doc === null) return { copies: "unreadable" };
   try {
-    const { copies: scheduled, dirs } =
-      doc.archive === null ? { copies: {}, dirs: [] } : scheduledPlaces(doc.archive);
     const copies: PackCopies = {
       ...(doc.stream === null ? {} : { continuous: streamLocation(doc.stream) }),
-      ...scheduled,
+      ...(doc.archive === null ? {} : scheduledPlaces(doc.archive)),
     };
     if (Object.keys(copies).length === 0) return { copies };
-    const digest = createHash("sha256").update(canonicalJson({ copies, dirs })).digest("hex");
+    const digest = createHash("sha256").update(canonicalJson(copies)).digest("hex");
     return { copies, digest };
   } catch (error) {
     if (isAppError(error) && hasCode(error, "backup.archive_settings_invalid"))

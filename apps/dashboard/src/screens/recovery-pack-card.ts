@@ -424,6 +424,8 @@ export class RecoveryPackCard extends LitElement {
             ? "recovery_pack.make_new_master_key"
             : "recovery_pack.make_new";
         lines.push(html`<strong>${fill(outOfDate, pack)}</strong> ${t(next)}`);
+      } else if (status.copiesChanged === null) {
+        lines.push(fill("recovery_pack.copies_unreadable", pack));
       } else {
         warn = false;
         lines.push(

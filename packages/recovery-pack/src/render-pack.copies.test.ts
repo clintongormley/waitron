@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import PDFDocument from "pdfkit";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import type { RecoveryPackFile } from "./pack-file.js";
 import { PACK_WORDS, type PackCoverLocale } from "./i18n/pack-words.js";
@@ -308,7 +309,65 @@ describe("places that are long", () => {
   });
 });
 
-it("shows a character the font lacks in a value as its code point", async () => {
-  const { typed } = await placesOf({ continuous: { bucket: "copias-🍷" } });
-  expect(typed).toContain("copias-[U+1F377]");
+describe("a place the paper cannot show letter for letter", () => {
+  it.each<[string, PackCopies]>([
+    ["an emoji", { continuous: { bucket: "copias-🍷" } }],
+    ["letters the font lacks", { scheduled: { ...own, folder: "東京" } }],
+    ["one bad place of two", { continuous: own, scheduled: { ...own, address: "https://東京" } }],
+    ["a bad region", { continuous: { ...own, region: "東" } }],
+    ["a character nobody can see", { continuous: { ...own, folder: "shop\u200b" } }],
+    ["a space that is not the space bar's", { continuous: { ...own, folder: "my\u00a0shop" } }],
+    ["an accent typed apart from its letter", { continuous: { ...own, folder: "cafe\u0301" } }],
+  ])("prints no places and says why, for %s", async (_name, copies) => {
+    const { places, typed, placesPrinted } = await placesOf(copies);
+    expect(places).toBe(`${HEADING} The places have characters that cannot be printed here.`);
+    expect(typed).toEqual([]);
+    expect(placesPrinted).toBe(false);
+  });
+
+  it("still prints accents, symbols and spaces the font has", async () => {
+    const folder = "/ café ñ·ç Ω_~%&+=@ /";
+    const { typed, placesPrinted } = await placesOf({ continuous: { ...own, folder } });
+    expect(squash(typed.at(-1)!)).toBe(squash(folder));
+    expect(placesPrinted).toBe(true);
+  });
+
+  it.each(LOCALES)("says why in %s", async (locale) => {
+    const page = await placesOf({ continuous: { bucket: "東京" } }, { locale });
+    expect(page.text.endsWith(PACK_WORDS[locale].recovery.unprintable)).toBe(true);
+  });
+});
+
+describe("the work a long place takes", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  async function workOf(length: number) {
+    const addPage = vi.spyOn(PDFDocument.prototype, "addPage");
+    const widthOfString = vi.spyOn(PDFDocument.prototype, "widthOfString");
+    const folder = "restaurant-folder/".repeat(length / 18 + 1).slice(0, length);
+    const { placesPrinted } = await renderPlacedRecoveryPack(
+      input({ continuous: { ...own, folder } }),
+    );
+    const work = {
+      placesPrinted,
+      pages: addPage.mock.calls.length,
+      measured: widthOfString.mock.calls.reduce((sum, [text]) => sum + String(text).length, 0),
+    };
+    vi.restoreAllMocks();
+    return work;
+  }
+
+  it("stops a trial size as soon as it runs onto a second sheet", async () => {
+    const { placesPrinted, pages } = await workOf(90_000);
+    expect(placesPrinted).toBe(false);
+    // Two sheets at most for each of the six sizes, then the page without places twice.
+    expect(pages).toBeLessThanOrEqual(6 * 2 + 2);
+  });
+
+  it("measures a value that fits in proportion to its length", async () => {
+    const [short, long] = [await workOf(100), await workOf(900)];
+    expect(long.placesPrinted).toBe(true);
+    // Each of the 800 more characters is measured a few times on the scratch page and the real one.
+    expect(long.measured - short.measured).toBeLessThan(800 * 12);
+  });
 });

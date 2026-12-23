@@ -3,7 +3,10 @@ import { sql } from "drizzle-orm";
 import { withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { normalisePrefix } from "@waitron/shared";
+import { readBucketConfig } from "@waitron/stream";
 import { copyPlaces, readBackupDocument } from "./backup-copy-places.js";
+import type { PackCopies } from "@waitron/recovery-pack";
 import type { StoredArchive, StoredStream } from "./backup-settings-document.js";
 import { storeArchivePart } from "./testing/backup-settings.js";
 
@@ -61,6 +64,34 @@ describe("the places a recovery pack names", () => {
     expect(copies).toStrictEqual({ continuous: { bucket: "live-bucket", region: "eu-west-1" } });
   });
 
+  it.each(["shop", "/shop//", "/ shop /", "// shop", "/shop /", "/ /", "/a / b/"])(
+    "name the saved folder %j so that typing it opens the same one",
+    (prefix) => {
+      const { copies } = copyPlaces({ stream: { ...STREAM, prefix }, archive: null });
+      const printed = (copies as PackCopies).continuous!.folder;
+      const typed = readBucketConfig(
+        { region: "r", bucket: "b", prefix: printed, accessKeyId: "k", secretAccessKey: "s" },
+        (field) => {
+          throw new Error(`the restore form refuses the ${field}`);
+        },
+      );
+      expect(normalisePrefix(typed.prefix)).toBe(normalisePrefix(prefix));
+    },
+  );
+
+  it("keep a folder's outer slashes only where they hold outer spaces", () => {
+    const printed = (prefix: string) =>
+      (copyPlaces({ stream: { ...STREAM, prefix }, archive: null }).copies as PackCopies)
+        .continuous!.folder;
+    expect(["/shop//", "// shop", "/shop /", "/ /", "/a / b/"].map(printed)).toEqual([
+      "shop",
+      "/ shop/",
+      "/shop /",
+      "/ /",
+      "a / b",
+    ]);
+  });
+
   it.each([
     ["nothing is saved", null],
     ["scheduled backups are off", archive({ enabled: false, cloud: true })],
@@ -94,11 +125,12 @@ describe("the digest of the places", () => {
     ).toBe(base);
   });
 
-  it("does not change with the order of two folders of the box", () => {
-    const two = (...dirs: string[]) =>
+  it("does not change with which folders of the box are used, or how many, as none is printed", () => {
+    const at = (...dirs: string[]) =>
       scheduled({ destinations: dirs.map((dir) => folder(dir, `at-${dir}`)) }).digest;
-    expect(two("/a", "/b")).toBe(two("/b", "/a"));
-    expect(two("/a", "/b")).not.toBe(two("/a"));
+    expect(at("/a")).toMatch(/^[0-9a-f]{64}$/);
+    expect(at("/b")).toBe(at("/a"));
+    expect(at("/a", "/b")).toBe(at("/a"));
   });
 
   it("differs for every place, each detail of it and its kind", () => {
@@ -111,7 +143,6 @@ describe("the digest of the places", () => {
       own({ region: "eu-west-1" }),
       own({ bucket: "other" }),
       own({ prefix: "" }),
-      scheduled({ destinations: [folder("/b"), OWN] }),
       scheduled({ destinations: [OWN] }),
       scheduled({ destinations: [folder("/a"), OWN], cloud: true }),
       // The same text split elsewhere between two details, then as another kind.

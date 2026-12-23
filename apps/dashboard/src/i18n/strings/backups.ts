@@ -214,6 +214,8 @@ export const catalanBackups = {
     "El paquet de recuperació {number}, fet el {date}, no està al dia: no diu on són ara les teves còpies.",
   "recovery_pack.out_of_date_cloud_copies":
     "El paquet de recuperació {number}, fet el {date}, no està al dia: no té el codi QR de Waitron Cloud ni diu on són ara les teves còpies.",
+  "recovery_pack.copies_unreadable":
+    "Paquet de recuperació {number}, fet el {date}: el servidor no pot llegir on són ara les teves còpies.",
   "recovery_pack.make_new": "Imprimeix el paquet de recuperació.",
   "recovery_pack.make_new_master_key": "Crea una clau mestra nova.",
   "recovery_pack.older_key":
@@ -331,9 +333,11 @@ export const valencianBackups = {
   "recovery_pack.keep":
     "Guarda el paquet amb la clau mestra {name} i tots els paquets anteriors mentres conserves alguna còpia de seguretat que puga necessitar alguna d’estes claus.",
   "recovery_pack.out_of_date_copies":
-    "El paquet de recuperació {number}, fet el {date}, no està al dia: no diu on són ara les teues còpies.",
+    "El paquet de recuperació {number}, fet el {date}, no està al dia: no diu on estan ara les teues còpies.",
   "recovery_pack.out_of_date_cloud_copies":
-    "El paquet de recuperació {number}, fet el {date}, no està al dia: no té el codi QR de Waitron Cloud ni diu on són ara les teues còpies.",
+    "El paquet de recuperació {number}, fet el {date}, no està al dia: no té el codi QR de Waitron Cloud ni diu on estan ara les teues còpies.",
+  "recovery_pack.copies_unreadable":
+    "Paquet de recuperació {number}, fet el {date}: el servidor no pot llegir on estan ara les teues còpies.",
   "recovery_pack.make_new": "Imprimix el paquet de recuperació.",
   "recovery_pack.make": "Imprimix el paquet de recuperació",
   "recovery_pack.ready":

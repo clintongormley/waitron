@@ -16,8 +16,8 @@ export type PackStatusInput = {
 export type PackStatus = {
   latest: null | { number: number; madeAt: string; madeByName: string | null };
   cloudMissing: boolean;
-  /** Also true when the pack names a place no longer used; false while the places are unreadable. */
-  copiesChanged: boolean;
+  /** Also true when the pack names a place no longer used; null while the places are unreadable. */
+  copiesChanged: boolean | null;
   masterKey: null | { name: string; pack: number | null };
   keep: null | { keyName: string };
   backupsUseOlderKey: boolean;
@@ -39,6 +39,7 @@ async function keepOf(input: PackStatusInput): Promise<PackStatus["keep"]> {
 
 export async function packStatus(input: PackStatusInput): Promise<PackStatus> {
   const { record, places } = input;
+  const unreadable = places.copies === "unreadable";
   const cloudMissing = input.cloudOpen && record !== null && !record.cloudQr;
   return {
     latest:
@@ -47,7 +48,7 @@ export async function packStatus(input: PackStatusInput): Promise<PackStatus> {
         : { number: record.number, madeAt: record.madeAt, madeByName: input.madeByName },
     cloudMissing,
     copiesChanged:
-      record !== null && places.copies !== "unreadable" && places.digest !== record.copiesDigest,
+      record === null ? false : unreadable ? null : places.digest !== record.copiesDigest,
     masterKey:
       input.masterKey === null
         ? null

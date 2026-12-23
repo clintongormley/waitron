@@ -26,8 +26,9 @@ export interface RecoveryPackStatus {
   latest: null | { number: number; madeAt: string; madeByName: string | null };
   /** Cloud's emergency start is open and the last pack has no Waitron Cloud QR code. */
   cloudMissing: boolean;
-  /** The last pack does not say where the copies are now, or names a place no longer used. */
-  copiesChanged: boolean;
+  /** The last pack does not say where the copies are now, or names a place no longer used; null when
+   * the box cannot read where they are. False with no pack. */
+  copiesChanged: boolean | null;
   /** The pack with the master key before the current one. */
   keep: null | { keyName: string };
   backupsUseOlderKey: boolean;

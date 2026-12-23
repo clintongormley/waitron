@@ -44,6 +44,7 @@ const STATES: Record<string, RecoveryPackStatus> = {
     backupsUseOlderKey: true,
   },
   "copies moved": { ...BASE, latest: LATEST, cloudMissing: true, copiesChanged: true },
+  "copies unreadable": { ...BASE, latest: LATEST, copiesChanged: null },
   keep: {
     ...BASE,
     latest: { ...LATEST, number: 4 },

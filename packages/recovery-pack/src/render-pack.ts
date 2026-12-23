@@ -106,6 +106,12 @@ function codePoint(c: string): string {
   return `[U+${c.codePointAt(0)!.toString(16).toUpperCase()}]`;
 }
 
+/** Combining, invisible and odd-space characters: a reader would type something else for them. */
+const MISREAD = /[\p{M}\p{C}]|(?! )\p{Z}/u;
+
+/** Thrown to abandon a trial drawing that ran onto another sheet. */
+const SECOND_SHEET = Symbol("second sheet");
+
 function hostOf(address: string): string {
   const host = URL.canParse(address) ? new URL(address).hostname : "";
   if (host === "" || address !== `https://${host}/`) refuse("cloudAddress");
@@ -126,7 +132,7 @@ export async function renderRecoveryPack(input: RenderPackInput): Promise<Uint8A
  * Draws the pack: the master key's page, then one A4 page for each part that is included or
  * failed. The attached file is the only embedded file, and the Info key `WaitronRecoveryDigest` is
  * its SHA-256. `placesPrinted` is false when page 1 names no copy: none was set up, the settings
- * could not be read, or the places are too long to print whole.
+ * could not be read, or a place is too long to print whole or cannot be shown letter for letter.
  */
 export async function renderPlacedRecoveryPack(
   input: RenderPackInput,
@@ -171,8 +177,10 @@ export async function renderPlacedRecoveryPack(
   });
   // Each page is drawn here first, to find the largest text size at which it fits on one sheet.
   const scratch = new PDFDocument(layout);
-  let scratchPages = 0;
-  scratch.on("pageAdded", () => scratchPages++);
+  let trialPages = 0;
+  scratch.on("pageAdded", () => {
+    if (++trialPages > 1) throw SECOND_SHEET;
+  });
   let realPages = 0;
   real.on("pageAdded", () => realPages++);
   for (const document of [real, scratch]) {
@@ -305,12 +313,18 @@ export async function renderPlacedRecoveryPack(
       pdf = scratch;
       scale = size;
       cut = false;
-      const before = scratchPages;
-      scratch.addPage(page);
-      if (chromed) chrome(drawn + 1);
-      draw();
-      pdf = real;
-      return scratchPages === before + 1 && (!cut || index === scales.length - 1);
+      trialPages = 0;
+      try {
+        scratch.addPage(page);
+        if (chromed) chrome(drawn + 1);
+        draw();
+      } catch (error) {
+        if (error !== SECOND_SHEET) throw error;
+        return false;
+      } finally {
+        pdf = real;
+      }
+      return !cut || index === scales.length - 1;
     });
     if (fitting === undefined) return false;
     scale = fitting;
@@ -413,24 +427,39 @@ export async function renderPlacedRecoveryPack(
   const rows = (["continuous", "scheduled", "cloud", "boxFolder"] as const).filter(
     (kind) => copies[kind] !== undefined,
   );
-  let placesPrinted = rows.length > 0;
+  const unprintable = rows.some((kind) => {
+    const at = copies[kind];
+    return (
+      typeof at === "object" &&
+      Array.from(`${at.address ?? ""}${at.bucket}${at.region ?? ""}${at.folder ?? ""}`).some(
+        (c) => MISREAD.test(c) || !fonts.mono.hasGlyphForCodePoint(c.codePointAt(0)!),
+      )
+    );
+  });
+  let placesPrinted = rows.length > 0 && !unprintable;
   /** A stored value, whole, starting `indent` into its first line. */
   const typed = (value: string, x: number, width: number, indent: number) => {
     face(true);
-    let rest = Array.from(safe(value));
+    const chars = Array.from(value);
+    let start = 0;
     let left = indent;
-    while (rest.length > 0) {
+    while (start < chars.length) {
       const room = width - left;
-      let most = 1;
-      while (most < rest.length && pdf.widthOfString(rest.slice(0, most + 1).join("")) <= room)
-        most++;
+      // The equal-width face has no kerning, so a line is as wide as its characters together.
+      let used = pdf.widthOfString(chars[start]!);
+      let most = start + 1;
+      while (most < chars.length && (used += pdf.widthOfString(chars[most]!)) <= room) most++;
       // A hyphen or space where a line breaks would not read as part of the value.
       let end = most;
-      while (end > 0 && end < rest.length && (/[- ]/.test(rest[end - 1]!) || rest[end] === " "))
+      while (
+        end > start &&
+        end < chars.length &&
+        (/[- ]/.test(chars[end - 1]!) || chars[end] === " ")
+      )
         end--;
-      if (end === 0) end = most;
-      pdf.text(rest.slice(0, end).join(""), x + left, pdf.y, { width: room + 1 });
-      rest = rest.slice(end);
+      if (end === start) end = most;
+      pdf.text(chars.slice(start, end).join(""), x + left, pdf.y, { width: room + 1 });
+      start = end;
       left = 0;
     }
     face();
@@ -517,7 +546,13 @@ export async function renderPlacedRecoveryPack(
     write(recovery.places(day), 13, "black", 4, true);
     if (!placesPrinted) {
       const why =
-        input.copies === "unreadable" ? "unreadable" : rows.length > 0 ? "tooLong" : "none";
+        input.copies === "unreadable"
+          ? "unreadable"
+          : rows.length === 0
+            ? "none"
+            : unprintable
+              ? "unprintable"
+              : "tooLong";
       write(recovery[why], 10.5, "black", 0);
       return;
     }
