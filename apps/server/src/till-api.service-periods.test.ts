@@ -480,6 +480,10 @@ describe("ordering uses period membership while browsing follows the timetable",
     const check = async (item: string, menuName: string, unitPriceGross: number) => {
       const held = await park(v, v.barZone, item);
       expect(held.status).toBe(200);
+      await withTransaction(suite.db, async (tx) => {
+        await lateUnsentDishes(tx, held.id, await unsentDishLines(tx, held.id), "mark");
+      });
+      expect(await marksOf(held.id)).toMatchObject([{ latePeriodName: null }]);
       expect(await withTransaction(suite.db, (tx) => linesOf(tx, held.id))).toMatchObject([
         { menuName, unitPriceGross },
       ]);
@@ -2662,6 +2666,70 @@ describe("a dish whose period ended earlier today", () => {
         ),
       ).toEqual([expect.objectContaining({ afterPeriod: "Lunch", afterPeriodUnasked: true })]);
     });
+
+    it.each([true, false])(
+      "moves a held Lunch dish without marking it late (from terrace %s)",
+      async (outside) => {
+        at(mondayAt("13:50"));
+        const v = await mealVenue();
+        const lunch = await lunchId(v);
+        const zoneId = outside ? v.diningZone : v.terraceZone;
+        const table = await withTransaction(suite.db, async (tx) => {
+          await updateMenuPeriod(tx, lunch, {
+            zoneMenus: [{ zoneId: v.terraceZone, menuId: v.menus["Breakfast menu"] }],
+          });
+          await configureZone(tx, { zoneId, departmentId: v.restaurant, orderStart: "table" });
+          const { id: stationId } = await createStation(tx, { name: "Kitchen" });
+          for (const zoneId of [v.terraceZone, v.diningZone])
+            await setRoutingCell(
+              tx,
+              { row: { kind: "all" }, zoneId },
+              { kind: "station", stationId },
+            );
+          return createTable(tx, { label: "Destination", zoneId });
+        });
+        const held = await park(
+          v,
+          outside ? v.terraceZone : v.diningZone,
+          outside ? v.toast.breakfast : v.toast.midday,
+        );
+        expect(held.status, JSON.stringify(held.body)).toBe(200);
+        const moved = await sendAsTill(v, "POST", `/api/bills/${held.id}/move`, {
+          to: { tableId: table.id },
+          partyId: null,
+          otherPartyId: null,
+          expectedEdits: [await withTransaction(suite.db, (tx) => readBillEditState(tx, held.id))],
+          submissionId: randomUUID(),
+          allergy: { party: { answer: "none", guests: [] }, ticks: [] },
+        });
+        expect(moved.status, JSON.stringify(moved.body)).toBe(200);
+        expect((await sentState(held.id)).lines).toEqual([{ sentAt: expect.any(String) }]);
+        expect(await marksOf(held.id)).toEqual([
+          { unitPriceGross: outside ? 250 : 400, latePeriodName: null, lateConfirmedBy: null },
+        ]);
+        const { partyId } = moved.body as { partyId: string };
+        const [party] = await suite.db
+          .select({ revision: parties.revision })
+          .from(parties)
+          .where(eq(parties.id, partyId));
+        const added = await sendAsTill(v, "POST", `/api/parties/${partyId}/groups`, {
+          expectedEdit: await withTransaction(suite.db, (tx) => readBillEditState(tx, held.id)),
+          expectedPartyRevision: party!.revision,
+          submissionId: randomUUID(),
+          allergy: { party: { answer: "none", guests: [] }, ticks: [] },
+          groups: [
+            {
+              lines: [{ menuItemId: outside ? v.toast.midday : v.toast.breakfast, quantity: "1" }],
+              release: "fire",
+            },
+          ],
+        });
+        expect(added.status, JSON.stringify(added.body)).toBe(200);
+        expect((await marksOf(held.id)).map((line) => line.unitPriceGross).sort()).toEqual([
+          250, 400,
+        ]);
+      },
+    );
 
     it.each(["open", "placed"] as const)(
       "is sent when its %s bill moves to a table at 14:05 without asking, marked with no confirmer",

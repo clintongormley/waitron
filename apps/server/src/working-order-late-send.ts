@@ -262,7 +262,7 @@ export async function judgeLateUnsent(
   if (pending.length === 0) return null;
   const { at: now } = routing;
   const zone = await VENUE_SERVICE.resolveZoneContext(tx, order.zoneId);
-  const service = await VENUE_SERVICE.resolveDepartmentService(tx, zone.departmentId, now);
+  const service = await routing.departmentService(zone);
   const periodOf = new Map(service.endedMenus.map((menu) => [menu.menuId, menu]));
   const contexts = await VENUE_SERVICE.listLineContexts(tx, orderId);
   const contextOf = new Map(contexts.map((context) => [context.workingOrderLineId, context]));
