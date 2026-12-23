@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { expect, it, vi } from "vitest";
-import { billPayments } from "@waitron/db";
+import { billPayments, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { payments, type PolledPaymentProvider } from "@waitron/payments";
@@ -136,6 +136,144 @@ it.each(["clock", "stepdown"])("defers issuance when %s stops a lookup in flight
   expect(await settlePendingBillPayments(loop)).toMatchObject({ received: 1, errors: [] });
   expect(fiscalRecordCount(venue, workingOrderId)).toBe(1);
 });
+
+it.each([true, false])(
+  "keeps the original order deadline after early expiry (retry %s)",
+  async (retry) => {
+    const { reserve, request, deps } = await customerOrder();
+    const first = await reserve();
+    const [row] = await venue.db
+      .select()
+      .from(payments)
+      .where(eq(payments.paymentRef, first.paymentRef));
+    const start = Date.parse(row!.createdAt);
+    const cancel = vi.fn<PolledPaymentProvider["cancel"]>().mockResolvedValue("cancelled");
+    const lookup = vi
+      .fn<PolledPaymentProvider["lookup"]>()
+      .mockResolvedValueOnce({ state: "expired", checkoutId: randomUUID() })
+      .mockResolvedValue({ state: "pending", checkoutId: randomUUID(), declined: false });
+    const pass = () =>
+      settlePendingBillPayments({
+        ...deps,
+        cfg: venue.cfg,
+        onlineProvider: async () => ({ provider: "sumup", initiate: vi.fn(), lookup, cancel }),
+      });
+    const next = () => reserve({ ...request, submissionId: randomUUID() });
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(start + 300000);
+      expect(await pass()).toMatchObject({ failed: 1, errors: [] });
+      expect(cancel).not.toHaveBeenCalled();
+      if (retry) expect((await next()).paymentRef).not.toBe(first.paymentRef);
+      vi.setSystemTime(start + 600000);
+      if (retry) {
+        expect(await pass()).toMatchObject({ failed: 1, errors: [] });
+        expect(cancel).toHaveBeenCalledTimes(1);
+      }
+      await expect(next()).rejects.toMatchObject({ code: "working_order.not_open" });
+    } finally {
+      vi.useRealTimers();
+    }
+  },
+);
+
+it("issues a payment made while the box was off before trying to cancel it", async () => {
+  const { reserve, deps, workingOrderId } = await customerOrder();
+  const { paymentRef } = await reserve();
+  const row = async () =>
+    (await venue.db.select().from(payments).where(eq(payments.paymentRef, paymentRef)))[0]!;
+  const started = Date.parse((await row()).createdAt);
+  const checkoutId = randomUUID();
+  const cancel = vi.fn();
+  const lookup = vi
+    .fn<PolledPaymentProvider["lookup"]>()
+    .mockResolvedValueOnce({ state: "pending", checkoutId, declined: false })
+    .mockImplementationOnce(async () => {
+      vi.setSystemTime(started + 1802000);
+      return { state: "paid", checkoutId, externalRef: randomUUID() };
+    });
+  const pass = () =>
+    settlePendingBillPayments({
+      ...deps,
+      cfg: venue.cfg,
+      onlineProvider: async () => ({ provider: "sumup", initiate: vi.fn(), lookup, cancel }),
+    });
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    vi.setSystemTime(started + 120000);
+    expect(await pass()).toMatchObject({ pending: 1, errors: [] });
+    vi.setSystemTime(started + 1800000);
+    expect(await pass()).toMatchObject({ received: 1, errors: [] });
+    expect(cancel).not.toHaveBeenCalled();
+    expect(fiscalRecordCount(venue, workingOrderId)).toBe(1);
+    expect((await row()).settledAt).toBe(new Date().toISOString());
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it.each(["cancelled", "expired", "paid"])(
+  "checks before cancelling at ten minutes and honours %s after a bank check",
+  async (outcome) => {
+    const { reserve, deps, workingOrderId } = await customerOrder();
+    const { paymentRef } = await reserve();
+    const row = async () =>
+      (await venue.db.select().from(payments).where(eq(payments.paymentRef, paymentRef)))[0]!;
+    const started = Date.parse((await row()).createdAt);
+    const checkoutId = randomUUID();
+    const pending = { state: "pending" as const, checkoutId, declined: true };
+    const lookup = vi.fn<PolledPaymentProvider["lookup"]>().mockResolvedValue(pending);
+    const cancel = vi
+      .fn<PolledPaymentProvider["cancel"]>()
+      .mockResolvedValueOnce("unresolved")
+      .mockResolvedValue("cancelled");
+    const pass = () =>
+      settlePendingBillPayments({
+        ...deps,
+        cfg: venue.cfg,
+        onlineProvider: async () => ({ provider: "sumup", initiate: vi.fn(), lookup, cancel }),
+      });
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(started + 599999);
+      expect(await pass()).toMatchObject({ checkoutPending: true, errors: [] });
+      expect(cancel).not.toHaveBeenCalled();
+      vi.setSystemTime(started + 600000);
+      expect(await pass()).toMatchObject({ checkoutPending: true, errors: [] });
+      expect(cancel.mock.calls).toEqual([[checkoutId]]);
+      expect(await row()).toMatchObject({
+        state: "initiated",
+        cancelRequestedAt: new Date().toISOString(),
+      });
+      vi.setSystemTime(started + 1800000);
+      if (outcome === "paid")
+        lookup.mockResolvedValue({ state: "paid", checkoutId, externalRef: randomUUID() });
+      if (outcome === "expired") lookup.mockResolvedValue({ state: "expired", checkoutId });
+      expect(await pass()).toMatchObject({ pending: 0, errors: [] });
+      expect(lookup).toHaveBeenCalledTimes(3);
+      expect(cancel).toHaveBeenCalledTimes(outcome === "cancelled" ? 2 : 1);
+      expect(fiscalRecordCount(venue, workingOrderId)).toBe(outcome === "paid" ? 1 : 0);
+      if (outcome === "paid") return;
+      expect(await row()).toMatchObject({
+        state: "failed",
+        resolutionOutcome: "failed",
+        resolvedBy: null,
+        resolutionCancelledAtProvider: outcome === "cancelled",
+      });
+      expect(
+        await venue.db
+          .select()
+          .from(billPayments)
+          .where(eq(billPayments.workingOrderId, workingOrderId)),
+      ).toMatchObject([{ state: "failed", receiptEmail: null }]);
+      expect(
+        await venue.db.select().from(workingOrders).where(eq(workingOrders.id, workingOrderId)),
+      ).toMatchObject([{ status: "abandoned" }]);
+    } finally {
+      vi.useRealTimers();
+    }
+  },
+);
 
 it.each([
   [{ applied: decimal("24") }, "bill.allocation_changed"],

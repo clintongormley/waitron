@@ -1,4 +1,4 @@
-import { saveCheckoutResult } from "./online-payment-result.js";
+import { onlinePaymentDue, saveCheckoutResult } from "./online-payment-result.js";
 import { randomUUID } from "node:crypto";
 import { settleFromProviderRow } from "./bill-payments-loop.js";
 import { and, eq } from "drizzle-orm";
@@ -73,6 +73,8 @@ export async function reserveOnlinePayment(
       if (order?.source !== "customer")
         throw new AppError("working_order.not_found", { workingOrderId });
       await requireOpenBill(tx, workingOrderId);
+      if (await onlinePaymentDue(tx, workingOrderId, reading.instant))
+        throw new AppError("working_order.not_open", { workingOrderId });
       await refuseBillHoldingMoney(tx, [workingOrderId]);
       if (!isValidEmail(receiptEmail)) throw invalid("delivery.recipient");
       if (!emailAvailable) throw new AppError("invoice_delivery.email_unavailable", {});

@@ -1,6 +1,13 @@
-import { and, eq } from "drizzle-orm";
-import { type Database, withTransaction } from "@waitron/db";
-import { payments, type CheckoutResult } from "@waitron/payments";
+import type { BillPaymentsLoopDeps } from "./bill-payments-loop.js";
+import { centsToDecimal } from "@waitron/shared";
+import { and, eq, isNull } from "drizzle-orm";
+import { type Database, type Transaction, withTransaction, workingOrders } from "@waitron/db";
+import {
+  payments,
+  type CheckoutResult,
+  type PolledPaymentProvider,
+  recordAttemptResolution,
+} from "@waitron/payments";
 import { ONLINE_PAYMENT_PROVIDER } from "@waitron/composition";
 
 export async function saveCheckoutResult(
@@ -31,4 +38,95 @@ export async function saveCheckoutResult(
       .returning({ id: payments.billPaymentId }),
   );
   return changed;
+}
+
+export async function onlinePaymentDue(
+  db: Database | Transaction,
+  workingOrderId: string,
+  now: Date,
+) {
+  const [first] = await db
+    .select({ at: payments.createdAt })
+    .from(payments)
+    .where(and(eq(payments.workingOrderId, workingOrderId), eq(payments.source, "customer")))
+    .orderBy(payments.createdAt)
+    .limit(1);
+  return first !== undefined && now.getTime() >= Date.parse(first.at) + 600_000;
+}
+
+async function requestCheckoutCancellation(db: Database, id: string, now: Date) {
+  await withTransaction(db, (tx) =>
+    tx
+      .update(payments)
+      .set({ cancelRequestedAt: now.toISOString() })
+      .where(
+        and(
+          eq(payments.id, id),
+          eq(payments.state, "initiated"),
+          isNull(payments.cancelRequestedAt),
+        ),
+      ),
+  );
+}
+
+export type CheckoutRelease = { id: string; checkoutId: string; cancelled: boolean };
+
+export async function checkCheckout(
+  deps: Pick<BillPaymentsLoopDeps, "db" | "clock" | "clockUnconfirmed">,
+  row: typeof payments.$inferSelect,
+  provider: PolledPaymentProvider,
+  now: Date,
+  stopped: () => boolean,
+): Promise<CheckoutRelease | undefined> {
+  const { db } = deps;
+  const due = await onlinePaymentDue(db, row.workingOrderId, now);
+  if (due && !row.cancelRequestedAt) await requestCheckoutCancellation(db, row.id, now);
+  if (stopped()) return;
+  const checkout = await provider
+    .lookup({
+      paymentRef: row.paymentRef,
+      amount: centsToDecimal(row.amount),
+      currency: "EUR",
+      ...(row.checkoutId && { checkoutId: row.checkoutId }),
+    })
+    .catch(() => null);
+  if (!checkout || stopped()) return;
+  const changed = await saveCheckoutResult(db, row.paymentRef, checkout, deps.clock.now().instant);
+  if (!changed || checkout.state === "paid") return;
+  const key = { id: row.id, checkoutId: checkout.checkoutId };
+  if (checkout.state === "expired") return { ...key, cancelled: false };
+  if (
+    (due || row.cancelRequestedAt) &&
+    !stopped() &&
+    !deps.clockUnconfirmed?.() &&
+    (await provider.cancel(checkout.checkoutId).catch(() => null)) === "cancelled"
+  )
+    return { ...key, cancelled: true };
+}
+
+export async function releaseCheckout(tx: Transaction, release: CheckoutRelease, now: Date) {
+  const [failed] = await tx
+    .update(payments)
+    .set({ state: "failed", updatedAt: now.toISOString() })
+    .where(
+      and(
+        eq(payments.id, release.id),
+        eq(payments.checkoutId, release.checkoutId),
+        eq(payments.state, "initiated"),
+      ),
+    )
+    .returning();
+  if (!failed) return;
+  await recordAttemptResolution(tx, failed, {
+    personId: null,
+    outcome: "failed",
+    cancelledAtProvider: release.cancelled,
+    providerStatus: release.cancelled ? null : "EXPIRED",
+    resolvedAt: now,
+  });
+  if (failed.cancelRequestedAt)
+    await tx
+      .update(workingOrders)
+      .set({ status: "abandoned" })
+      .where(and(eq(workingOrders.id, failed.workingOrderId), eq(workingOrders.status, "open")));
 }

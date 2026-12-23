@@ -6,10 +6,10 @@ import { billPayments, sales, withTransaction, workingOrders } from "@waitron/db
 import type { Transaction } from "@waitron/db";
 import { recordIncidentOnce } from "@waitron/core";
 import { codeOf } from "@waitron/server-kit";
-import { saveCheckoutResult } from "./online-payment-result.js";
+import { checkCheckout, releaseCheckout, type CheckoutRelease } from "./online-payment-result.js";
 import { ONLINE_PAYMENT_PROVIDER } from "@waitron/composition";
 import { payments, type PolledPaymentProvider, findPaymentByBillPayment } from "@waitron/payments";
-import { centsToDecimal, AppError, jobOrigin } from "@waitron/shared";
+import { AppError, jobOrigin } from "@waitron/shared";
 import { billPaymentIsLive } from "./bill-reader-payment.js";
 import { clockUnconfirmedRefusal } from "./bill-payment-failures.js";
 import { paymentStaffId, storedDeviceOrigin } from "./request-config.js";
@@ -146,6 +146,7 @@ export async function settlePendingBillPayments(
     if (deps.clockUnconfirmed?.() === true || stopSignal?.aborted === true) break;
     const now = deps.clock.now().instant;
     try {
+      let release: CheckoutRelease | undefined;
       if (source === "customer" && deps.onlineProvider) {
         const [row] = await deps.db
           .select()
@@ -160,26 +161,24 @@ export async function settlePendingBillPayments(
         if (row) {
           const provider = await deps.onlineProvider();
           if (stopSignal?.aborted || deps.clockUnconfirmed?.()) break;
-          const checkout = await provider
-            .lookup({
-              paymentRef: row.paymentRef,
-              amount: centsToDecimal(row.amount),
-              currency: "EUR",
-              ...(row.checkoutId && { checkoutId: row.checkoutId }),
-            })
-            .catch(() => null);
-          if (checkout && !stopSignal?.aborted)
-            await saveCheckoutResult(deps.db, row.paymentRef, checkout, deps.clock.now().instant);
+          release = await checkCheckout(
+            deps,
+            row,
+            provider,
+            now,
+            () => stopSignal?.aborted === true,
+          );
           if (deps.clockUnconfirmed?.()) break;
         }
       }
       const result = await withIssuanceTransaction(
         deps.db,
         // The stop can arrive while this waits for the write lock.
-        (tx): Promise<SettledFromRow | { settled: "stopped" }> =>
-          stopSignal?.aborted === true
-            ? Promise.resolve({ settled: "stopped" })
-            : settleFromProviderRow(tx, deps, id, now),
+        async (tx): Promise<SettledFromRow | { settled: "stopped" }> => {
+          if (stopSignal?.aborted === true) return { settled: "stopped" };
+          if (release) await releaseCheckout(tx, release, now);
+          return settleFromProviderRow(tx, deps, id, now);
+        },
         deps.log,
       );
       const { settled } = result;
