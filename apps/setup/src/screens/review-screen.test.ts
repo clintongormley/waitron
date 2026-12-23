@@ -200,7 +200,7 @@ it("shows the example report beside the choice, wrapping, and nothing in demo", 
     count: 2,
     logs: [],
   });
-  const { el } = await mountWidget<SetupReviewScreen>("setup-review-screen", {
+  const { el, host } = await mountWidget<SetupReviewScreen>("setup-review-screen", {
     draft: { ...fullDraft(), mode: "prepare" },
     errorReportExample: body,
   });
@@ -211,6 +211,8 @@ it("shows the example report beside the choice, wrapping, and nothing in demo", 
   const label = q(el, "wt-text-preview")!.previousElementSibling!;
   expect(label.matches("p.group-help")).toBe(true);
   expect(label.textContent!.trim()).toBe("Example report");
+  host.style.setProperty("--wt-color-text-muted", "rgb(7, 8, 9)");
+  expect(getComputedStyle(label).color).toBe("rgb(7, 8, 9)");
   expect(getComputedStyle(label).marginTop).toBe("12px");
   expect(getComputedStyle(q(el, "wt-text-preview")!).marginTop).toBe("4px");
   expect(el.shadowRoot!.querySelectorAll("h3")).toHaveLength(0);

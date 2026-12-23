@@ -128,7 +128,7 @@ export const restoreGl: Record<keyof typeof restoreEn, string> = {
   "live_source.show_passphrase": "Amosa o contrasinal de exportación",
   "live_source.hide_passphrase": "Oculta o contrasinal de exportación",
   "live_source.import": "Revisa a configuración",
-  "live_source.start_empty": "Comeza de novo",
+  "live_source.start_empty": "Comeza desde cero",
   "live_source.back": "Volve",
   "config_preview.heading": "Revisa a configuración",
   "config_preview.copy_heading": "Configuración que se copia",

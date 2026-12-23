@@ -1,6 +1,7 @@
 import { page } from "vitest/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { WtFileInput } from "@waitron/ui";
+import { initialOwnerWords } from "../i18n/initial-owner-strings.js";
 import { setLocale } from "../i18n/t.js";
 import { chooseFiles, fileControl } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
@@ -246,6 +247,18 @@ describe("SetupLiveSourceScreen", () => {
     await passphrase.updateComplete;
     expect(native.type).toBe("text");
   });
+});
+
+it("distinguishes starting empty from erasing setup progress in Galician", async () => {
+  setLocale("gl-ES");
+  try {
+    const { el } = await mountWidget<SetupLiveSourceScreen>("setup-live-source-screen", {});
+    const label = q(el, "[data-test=empty]")!.textContent!.trim();
+    expect(label).not.toBe(initialOwnerWords("gl-ES").startAgain);
+    expect(label).toBe(q(el, "h2")!.textContent!.trim());
+  } finally {
+    setLocale("en-GB");
+  }
 });
 
 describe("SetupLiveSourceScreen in Spanish", () => {

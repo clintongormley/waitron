@@ -5,7 +5,7 @@ export const startEn = {
   "admin.pin.held_hint": "Leave blank to keep your PIN.",
   "admin.cloud_expired": "The box no longer holds your administrator credentials.",
   "cloud_sign_in.heading": "Connect to Waitron Cloud",
-  "cloud_sign_in.copy": "Waitron will connect this box when you save the venue.",
+  "cloud_sign_in.copy": "Sign in or create an account to connect this box when you save the venue.",
   "cloud_sign_in.sign_in": "Sign in to Waitron Cloud",
   "cloud_sign_in.skip": "Skip",
   "cloud_sign_in.error": "Cloud sign-in didn’t finish.",
@@ -217,7 +217,8 @@ export const startEs: Record<keyof typeof startEn, string> = {
   "admin.pin.held_hint": "Déjalo en blanco para conservar tu PIN.",
   "admin.cloud_expired": "El servidor ya no conserva tus credenciales de administrador.",
   "cloud_sign_in.heading": "Conecta con Waitron Cloud",
-  "cloud_sign_in.copy": "Waitron conectará este servidor cuando guardes el local.",
+  "cloud_sign_in.copy":
+    "Inicia sesión o crea una cuenta para conectar este servidor cuando guardes el local.",
   "cloud_sign_in.sign_in": "Iniciar sesión en Waitron Cloud",
   "cloud_sign_in.skip": "Omitir",
   "cloud_sign_in.error": "No se ha completado el inicio de sesión en Cloud.",
@@ -437,7 +438,8 @@ export const startCa: Record<keyof typeof startEn, string> = {
   "admin.pin.held_hint": "Si deixes el camp en blanc, conservaràs el PIN.",
   "admin.cloud_expired": "El servidor ja no conserva les credencials d’administració.",
   "cloud_sign_in.heading": "Connecta’t a Waitron Cloud",
-  "cloud_sign_in.copy": "Waitron connectarà el servidor quan guardis el local.",
+  "cloud_sign_in.copy":
+    "Inicia sessió o crea un compte per connectar el servidor quan guardis el local.",
   "cloud_sign_in.sign_in": "Inicia sessió a Waitron Cloud",
   "cloud_sign_in.skip": "Omet",
   "cloud_sign_in.error": "No s’ha completat l’inici de sessió al Cloud.",
@@ -661,7 +663,8 @@ export const startCa: Record<keyof typeof startEn, string> = {
 };
 
 export const startValencia = {
-  "cloud_sign_in.copy": "Waitron connectarà el servidor quan guardes el local.",
+  "cloud_sign_in.copy":
+    "Inicia sessió o crea un compte per connectar el servidor quan guardes el local.",
   "admin.cloud_expired": "El servidor ja no conserva les credencials d’administració.",
   "emergency.authenticator":
     "Necessites una aplicació d’autenticació configurada a Waitron abans de l’avaria del servidor. Ací no la pots configurar.",

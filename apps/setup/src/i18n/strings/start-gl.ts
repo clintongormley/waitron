@@ -5,7 +5,8 @@ export const startGl: Record<keyof typeof startEn, string> = {
   "admin.pin.held_hint": "Déixao en branco para conservar o teu PIN.",
   "admin.cloud_expired": "O servidor xa non conserva as túas credenciais de administrador.",
   "cloud_sign_in.heading": "Conecta con Waitron Cloud",
-  "cloud_sign_in.copy": "Waitron conectará este servidor cando gardes o local.",
+  "cloud_sign_in.copy":
+    "Inicia sesión ou crea unha conta para conectar este servidor cando gardes o local.",
   "cloud_sign_in.sign_in": "Inicia sesión en Waitron Cloud",
   "cloud_sign_in.skip": "Omite",
   "cloud_sign_in.error": "Non se completou o inicio de sesión en Cloud.",
