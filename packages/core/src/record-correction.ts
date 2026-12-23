@@ -198,7 +198,8 @@ export interface RecordCorrectionInput {
  * `partialVatBreakdown` is refused with `sale.correction_breakdown_invalid` first when it disagrees
  * with the correction's own total or lines, and after `sale.correction_line_not_on_invoice`, before
  * the number, with the same code when it disagrees with the invoice or the corrections already
- * recorded against it (including a replacement deduction differing from its advance),
+ * recorded against it (including a replacement deduction differing from its advance, and, closing a
+ * reopened bill, a deduction reversed and not replaced while its advance stands above zero),
  * or with `sale.correction_history_unusable` when what is stored about them
  * cannot be checked (`checkPartialCorrectionHistory`). A partial correction's lines may name a line
  * or not; without `partialVatBreakdown` they may name the same one, but none that an earlier
@@ -434,8 +435,17 @@ export async function recordCorrection(
     );
   }
 
+  const replaces = (line: RecordSaleLine) =>
+    line.advanceRole === "deduction" && line.correctsLineId == null;
+  const replaced = new Set(lines.filter(replaces).map((line) => line.deductsSaleId));
   for (const line of lines) {
-    if (line.advanceRole !== "deduction" || line.correctsLineId != null) continue;
+    // Closing a reopened bill stops taking an advance off only once that advance stands at nothing.
+    const dropped =
+      partial !== undefined &&
+      "reopeningId" in input.authz &&
+      line.advanceRole === "deduction" &&
+      !replaced.has(line.deductsSaleId);
+    if (!dropped && !replaces(line)) continue;
     if (!partial || !line.deductsSaleId)
       throw new AppError("sale.correction_breakdown_invalid", {});
     // A correction by differences matches the corrected advance's filed figures. Pricing
@@ -448,6 +458,10 @@ export async function recordCorrection(
       (sum, row) => restate(sum, storedFigures(row)),
       storedFigures(sale),
     );
+    if (dropped) {
+      if (compareDecimal(standing.total, ZERO) === 0) continue;
+      throw new AppError("sale.correction_breakdown_invalid", {});
+    }
     const [group] = standing.vatBreakdown;
     if (
       standing.vatBreakdown.length !== 1 ||

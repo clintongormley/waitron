@@ -663,6 +663,152 @@ describe("what closing a reopened bill may file that no other correction may (A1
     },
   );
 
+  describe.each(["10.00", "21.00"])(
+    "when only the €6 advance of a €16 meal changed, the meal at %s percent",
+    (rate) => {
+      const split = (base: string, tax: string) => [
+        { rate: decimal("10.00"), base: decimal(base), tax: decimal(tax) },
+      ];
+
+      async function mealWithAdvance() {
+        const advance = await sell(
+          [{ ...row(1, "Advance", "5.45", "6.00"), advanceRole: "payment_on_account" }],
+          "6.00",
+          [["10.00", "5.45", "0.55"]],
+        );
+        const deduction = {
+          ...row(2, "Advance", "-5.45", "-6.00"),
+          unitPrice: "-5.45",
+          advanceRole: "deduction" as const,
+          deductsSaleId: advance.saleId,
+        };
+        const bill = await sell(
+          [
+            { ...row(1, "Meal", rate === "10.00" ? "14.55" : "13.22", "16.00"), vatRate: rate },
+            deduction,
+          ],
+          "10.00",
+          rate === "10.00"
+            ? [["10.00", "9.10", "0.90"]]
+            : [
+                ["10.00", "-5.45", "-0.55"],
+                ["21.00", "13.22", "2.78"],
+              ],
+        );
+        const reversal = {
+          ...deduction,
+          lineNo: 1,
+          quantity: "-1",
+          correctsLineId: bill.ids[1]!,
+          lineTotal: "5.45",
+          lineGross: "6.00",
+        };
+        const back = (base: string, gross: string) =>
+          fileFromTill(
+            draft(
+              advance,
+              [[0, "Advance", base, gross]],
+              [base, `-${(Number(base) - Number(gross)).toFixed(2)}`],
+            ),
+          );
+        return {
+          bill,
+          deduction,
+          back,
+          alone: {
+            ...draft(bill, [], ["0.00", "0.00"]),
+            total: "6.00",
+            lines: [reversal],
+            partialVatBreakdown: split("5.45", "0.55"),
+          },
+        };
+      }
+
+      it("files the advance's line reversed alone once the advance stands at nothing", async () => {
+        const { bill, back, alone } = await mealWithAdvance();
+        await back("-5.45", "-6.00");
+        expect(await refusedFromTill(alone)).toMatchObject(INVALID);
+        expect(await filedAsReopening(bill, alone)).toMatchObject({
+          total: 600,
+          vatBreakdown: [{ rate: "10.00", base: "5.45", tax: "0.55" }],
+          restatedTotal: 1600,
+        });
+      });
+
+      it.each(["whole", "in part"])(
+        "refuses the advance's line reversed alone while the advance still stands %s",
+        async (stands) => {
+          const { bill, back, alone } = await mealWithAdvance();
+          if (stands === "in part") await back("-1.82", "-2.00");
+          expect(await refusedAsReopening(bill, alone)).toMatchObject(INVALID);
+        },
+      );
+
+      it("files the advance's line reversed and charged again at what the advance still holds", async () => {
+        const { bill, deduction, back, alone } = await mealWithAdvance();
+        await back("-1.82", "-2.00");
+        const less = { unitPrice: "-3.63", lineTotal: "-3.63", lineGross: "-4.00" };
+        expect(
+          await filedAsReopening(bill, {
+            ...alone,
+            total: "2.00",
+            lines: [...alone.lines, { ...deduction, ...less }],
+            partialVatBreakdown: split("1.82", "0.18"),
+          }),
+        ).toMatchObject({ total: 200 });
+      });
+
+      it("credits the invoice whole, the advance's line with it, while the advance stands", async () => {
+        const { bill, alone } = await mealWithAdvance();
+        const base = rate === "10.00" ? "-14.55" : "-13.22";
+        const meal = {
+          ...row(1, "Meal", base, "-16.00"),
+          vatRate: rate,
+          quantity: "-1",
+          correctsLineId: bill.ids[0]!,
+        };
+        expect(
+          await filedAsReopening(bill, {
+            ...alone,
+            partialVatBreakdown: undefined,
+            total: "-10.00",
+            lines: [meal, { ...alone.lines[0]!, lineNo: 2 }],
+            wholeInvoice: true,
+          }),
+        ).toMatchObject({ total: -1000 });
+      });
+
+      it("still refuses a dish charged more, a deduction charged alone, and a line reversed in part", async () => {
+        const { bill, deduction, back, alone } = await mealWithAdvance();
+        await back("-5.45", "-6.00");
+        const [reversal] = alone.lines;
+        const reopeningId = await reopen(bill.billId, bill.saleId);
+        const refuses = (change: Partial<RecordCorrectionInput>) =>
+          expect(
+            withTransaction(suite.db, (tx) =>
+              recordCorrection(tx, backend, { ...alone, ...change, authz: { reopeningId } }),
+            ),
+          ).rejects.toMatchObject(INVALID);
+        await refuses({
+          lines: [{ ...reversal!, correctsLineId: bill.ids[0]!, vatRate: rate }],
+          partialVatBreakdown: [
+            { rate: decimal(rate), base: decimal("5.45"), tax: decimal("0.55") },
+          ],
+        });
+        await refuses({
+          total: "-6.00",
+          lines: [{ ...deduction, lineNo: 1 }],
+          partialVatBreakdown: split("-5.45", "-0.55"),
+        });
+        await refuses({
+          total: "3.00",
+          lines: [{ ...reversal!, lineTotal: "2.73", lineGross: "3.00" }],
+          partialVatBreakdown: split("2.73", "0.27"),
+        });
+      });
+    },
+  );
+
   describe("goodwill once a reopening has taken a dish off a bill with an advance", () => {
     /** Three Salads at 20.00 and a Roll at 1.05, less 19.00 paid on account: 42.05. */
     async function saladsAndRoll() {
