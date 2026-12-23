@@ -16,7 +16,6 @@ import { AppError, decimal } from "@waitron/shared";
 import { COLLECTION_SETTINGS, readCollectionTimes } from "@waitron/venue-service";
 import { verifyOrderKey } from "./collection-key.js";
 import { checkCollection, placeCollectionOrder } from "./collection-send.js";
-import { GUEST_ORDER_SCOPE } from "./guest-order.js";
 import { refreshOnlinePayment, startOnlinePayment } from "./online-payment.js";
 import { abandonExpiredOrders } from "./online-payment-result.js";
 import { runServiceCommand } from "./parties.js";
@@ -178,7 +177,7 @@ it("saves the order for the time asked and answers with its key", async () => {
     ],
     commands: [
       {
-        scopeId: GUEST_ORDER_SCOPE.workingOrderId,
+        scopeKind: "guest",
         submissionId: body.submissionId,
         kind: "guest.collection",
         result: { value: { workingOrderId } },
@@ -262,7 +261,7 @@ it("refuses a repeat whose name, email, language, dish or time changed, or anoth
   await withTransaction(suite.db, (tx) =>
     runServiceCommand(
       tx,
-      GUEST_ORDER_SCOPE,
+      { kind: "guest" },
       table.submissionId,
       "guest.table",
       table,

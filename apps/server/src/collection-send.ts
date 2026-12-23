@@ -5,7 +5,7 @@ import { readCollectionTimes } from "@waitron/venue-service";
 
 import { createOrderKey } from "./collection-key.js";
 import { checkCollectionAt } from "./collection-order.js";
-import { GUEST_ORDER_SCOPE, guestBasket, only } from "./guest-order.js";
+import { guestBasket, only } from "./guest-order.js";
 import { invalid, object } from "./menu-request-fields.js";
 import { isIsoTime } from "./mirror-bundle-fetch.js";
 import { runServiceCommand } from "./parties.js";
@@ -117,7 +117,7 @@ export function placeCollectionOrder(
       if (!deps.serving()) refuse(503, "venue.unavailable", {});
       const { workingOrderId } = await runServiceCommand(
         tx,
-        GUEST_ORDER_SCOPE,
+        { kind: "guest" },
         submissionId,
         "guest.collection",
         body,

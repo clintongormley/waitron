@@ -25,12 +25,6 @@ function pick(row: Record<string, unknown>) {
   };
 }
 
-/** The scope every guest's send is looked up and recorded under; it names no real bill. */
-export const GUEST_ORDER_SCOPE = {
-  kind: "bill",
-  workingOrderId: "00000000-0000-8000-8000-000000000001",
-} as const;
-
 export function guestBasket(value: unknown) {
   const body = object(value, "basket");
   only(body, ["menuVersionId", "dishes", "expectedTotal"]);
