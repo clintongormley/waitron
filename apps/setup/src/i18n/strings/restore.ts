@@ -52,14 +52,14 @@ export const restoreEn = {
   "restore.backup_file": "Backup file",
   "restore.backup_file_help_label": "Help with backup file",
   "restore.backup_file_help":
-    "The list shows the backup files on USB sticks or drives plugged into this box. Choose the backup from the box you are recovering.",
+    "The list shows the backup files on USB sticks or drives plugged into this box. Choose the backup from the box you are recovering. If the backup is in your own storage, download the file to a USB stick first.",
   "restore.backup_file_missing": "Choose a backup file.",
   "restore.drive.look_again": "Look again",
   "restore.drive.looking": "Looking for backup files…",
   "restore.drive.none_found":
-    "No backup files found. Plug the USB stick or drive with the backup into this box, then press Look again.",
+    "No backup files found. This page reads files from a USB stick or drive plugged into this box, or from Waitron Cloud.",
   "restore.drive.none_found_spare":
-    "No backup files found. Plug the USB stick or drive with the backup into this spare, then press Look again.",
+    "No backup files found. This page reads files from a USB stick or drive plugged into this spare.",
   "restore.drive.busy": "This box is busy with another request.",
   "restore.drive.unavailable": "This box cannot read USB drives.",
   "restore.drive.failed": "The box could not read its USB drives.",
@@ -215,14 +215,14 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore.backup_file": "Archivo de copia de seguridad",
   "restore.backup_file_help_label": "Ayuda sobre el archivo de copia de seguridad",
   "restore.backup_file_help":
-    "La lista muestra los archivos de copia de seguridad de las memorias USB o discos conectados a este servidor. Elige la copia del servidor que estás recuperando.",
+    "La lista muestra los archivos de copia de seguridad de las memorias USB o discos conectados a este servidor. Elige la copia del servidor que estás recuperando. Si la copia está en tu propio almacenamiento, descarga antes el archivo a una memoria USB.",
   "restore.backup_file_missing": "Elige un archivo de copia de seguridad.",
   "restore.drive.look_again": "Buscar de nuevo",
   "restore.drive.looking": "Buscando archivos de copia…",
   "restore.drive.none_found":
-    "No se ha encontrado ningún archivo de copia. Conecta a este servidor la memoria USB o el disco con la copia y pulsa Buscar de nuevo.",
+    "No se ha encontrado ningún archivo de copia. Esta página lee archivos de una memoria USB o un disco conectados a este servidor, o de Waitron Cloud.",
   "restore.drive.none_found_spare":
-    "No se ha encontrado ningún archivo de copia. Conecta a este servidor de reserva la memoria USB o el disco con la copia y pulsa Buscar de nuevo.",
+    "No se ha encontrado ningún archivo de copia. Esta página lee archivos de una memoria USB o un disco conectados a este servidor de reserva.",
   "restore.drive.busy": "Este servidor está atendiendo otra petición.",
   "restore.drive.unavailable": "Este servidor no puede leer unidades USB.",
   "restore.drive.failed": "El servidor no ha podido leer las memorias USB.",
@@ -382,14 +382,14 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore.backup_file": "Fitxer de còpia de seguretat",
   "restore.backup_file_help_label": "Ajuda sobre el fitxer de còpia de seguretat",
   "restore.backup_file_help":
-    "La llista mostra les còpies de les memòries USB o les unitats connectades a aquest servidor. Tria la còpia del servidor que vols recuperar.",
+    "La llista mostra les còpies de les memòries USB o les unitats connectades a aquest servidor. Tria la còpia del servidor que vols recuperar. Si la còpia és al teu emmagatzematge, baixa abans el fitxer a una memòria USB.",
   "restore.backup_file_missing": "Tria un fitxer de còpia de seguretat.",
   "restore.drive.look_again": "Torna a cercar",
   "restore.drive.looking": "S’estan cercant còpies de seguretat…",
   "restore.drive.none_found":
-    "No s’ha trobat cap còpia de seguretat. Connecta la memòria USB o la unitat amb la còpia a aquest servidor i prem Torna a cercar.",
+    "No s’ha trobat cap fitxer de còpia de seguretat. Aquesta pàgina llegeix fitxers d’una memòria USB o una unitat connectades a aquest servidor, o de Waitron Cloud.",
   "restore.drive.none_found_spare":
-    "No s’ha trobat cap còpia de seguretat. Connecta la memòria USB o la unitat amb la còpia a aquest servidor de reserva i prem Torna a cercar.",
+    "No s’ha trobat cap fitxer de còpia de seguretat. Aquesta pàgina llegeix fitxers d’una memòria USB o una unitat connectades a aquest servidor de reserva.",
   "restore.drive.busy": "El servidor està atenent una altra sol·licitud.",
   "restore.drive.unavailable": "El servidor no pot llegir les unitats USB.",
   "restore.drive.failed": "El servidor no ha pogut llegir les unitats USB.",
@@ -506,11 +506,11 @@ export const restoreValencia = {
   "restore.preview_no_master_key": "Esta còpia no conté cap clau mestra.",
   "restore.replace_warning": "La restauració substituïx la base de dades que ja hi ha al servidor.",
   "restore.backup_file_help":
-    "La llista mostra les còpies de les memòries USB o les unitats connectades a este servidor. Tria la còpia del servidor que vols recuperar.",
+    "La llista mostra les còpies de les memòries USB o les unitats connectades a este servidor. Tria la còpia del servidor que vols recuperar. Si la còpia és al teu emmagatzematge, baixa abans el fitxer a una memòria USB.",
   "restore.drive.none_found":
-    "No s’ha trobat cap còpia de seguretat. Connecta la memòria USB o la unitat amb la còpia a este servidor i prem Torna a cercar.",
+    "No s’ha trobat cap fitxer de còpia de seguretat. Esta pàgina llig fitxers d’una memòria USB o una unitat connectades a este servidor, o de Waitron Cloud.",
   "restore.drive.none_found_spare":
-    "No s’ha trobat cap còpia de seguretat. Connecta la memòria USB o la unitat amb la còpia a este servidor de reserva i prem Torna a cercar.",
+    "No s’ha trobat cap fitxer de còpia de seguretat. Esta pàgina llig fitxers d’una memòria USB o una unitat connectades a este servidor de reserva.",
   "restore.master_key_missing": "Introduïx la clau mestra.",
   "restore.acknowledge_help":
     "Un servidor encara en funcionament pot tindre dades més recents que la còpia.",

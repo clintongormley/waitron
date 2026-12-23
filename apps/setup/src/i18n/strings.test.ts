@@ -108,8 +108,22 @@ it.each(["ca-ES", "ca-ES-valencia"])(
   (locale) => {
     expect(t("shell.reset.resetting", locale)).toContain(t("provisioning.reset", locale));
     expect(t("shell.reset.resetting", locale)).toContain(t("reset.submit", locale));
-    expect(t("restore.drive.none_found", locale)).toContain(t("restore.drive.look_again", locale));
     expect(t("restore.heading", locale)).toBe(t("role.restore.heading", locale));
+  },
+);
+
+it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
+  "with no backup file found, only the restore page names Waitron Cloud, and neither says what to press, in %s",
+  (locale) => {
+    const [box, spare] = (
+      ["restore.drive.none_found", "restore.drive.none_found_spare"] as const
+    ).map((key) => t(key, locale));
+    expect(box).toContain("Waitron Cloud");
+    expect(spare).not.toContain("Cloud");
+    for (const words of [box, spare]) {
+      expect(words).toContain("USB");
+      expect(words).not.toContain(t("restore.drive.look_again", locale));
+    }
   },
 );
 

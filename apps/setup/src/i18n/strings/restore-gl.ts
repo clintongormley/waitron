@@ -54,14 +54,14 @@ export const restoreGl: Record<keyof typeof restoreEn, string> = {
   "restore.backup_file": "Ficheiro de copia de seguridade",
   "restore.backup_file_help_label": "Axuda sobre o ficheiro de copia de seguridade",
   "restore.backup_file_help":
-    "A lista amosa os ficheiros de copia de seguridade das memorias USB ou discos conectados a este servidor. Escolle a copia do servidor que estás recuperando.",
+    "A lista amosa os ficheiros de copia de seguridade das memorias USB ou discos conectados a este servidor. Escolle a copia do servidor que estás recuperando. Se a copia está no teu propio almacenamento, descarga antes o ficheiro a unha memoria USB.",
   "restore.backup_file_missing": "Escolle un ficheiro de copia de seguridade.",
   "restore.drive.look_again": "Busca de novo",
   "restore.drive.looking": "Buscando ficheiros de copia…",
   "restore.drive.none_found":
-    "Non se atopou ningún ficheiro de copia. Conecta a este servidor a memoria USB ou o disco coa copia e preme Busca de novo.",
+    "Non se atopou ningún ficheiro de copia. Esta páxina le ficheiros dunha memoria USB ou dun disco conectados a este servidor, ou de Waitron Cloud.",
   "restore.drive.none_found_spare":
-    "Non se atopou ningún ficheiro de copia. Conecta a este servidor de reserva a memoria USB ou o disco coa copia e preme Busca de novo.",
+    "Non se atopou ningún ficheiro de copia. Esta páxina le ficheiros dunha memoria USB ou dun disco conectados a este servidor de reserva.",
   "restore.drive.busy": "Este servidor está atendendo outra petición.",
   "restore.drive.unavailable": "Este servidor non pode ler unidades USB.",
   "restore.drive.failed": "O servidor non puido ler as memorias USB.",
