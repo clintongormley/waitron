@@ -442,11 +442,7 @@ export function takesPayments(device: DeviceBinding): boolean {
 
 /** Whether `device` takes orders or any payment; `null` (no device) counts as one that does. */
 export function takesOrdersOrPayment(device: DeviceBinding | null): boolean {
-  return (
-    device === null ||
-    profileAllows(device, "take-orders") ||
-    takesPayments(device)
-  );
+  return device === null || profileAllows(device, "take-orders") || takesPayments(device);
 }
 
 /** Whether `device` may email a sale's document on the till's delivery routes (`/deliveries` and its
