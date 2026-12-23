@@ -159,6 +159,10 @@ Waitron hi imprimeix els tiquets del departament quan emet un compte al final de
 tries **Tanca sense cobrar** o **Dona per pagat** en un dispositiu que no pot imprimir tiquets. **Ajorna el pagament** no fa servir
 aquesta impressora.
 
+En les comandes en línia per recollir, la impressora de tiquets del departament del taulell imprimeix
+una nota per a la bossa quan la comanda passa a cuina. Abans de lliurar-la, comprova el número de comanda,
+el nom, l’hora de recollida i els plats.
+
 ## Cua d’impressió {#print-queue}
 
 Obre la **Cua d’impressió** per saber per què espera un treball. Filtra per impressora

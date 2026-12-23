@@ -143,6 +143,10 @@ Waitron imprime ahí los tickets del departamento cuando emite una cuenta al ter
 cuando eliges **Cerrar sin cobrar** o **Dar por pagado** en un dispositivo que no puede imprimir tickets. **Aplazar el pago** no usa
 esta impresora.
 
+En los pedidos en línea para recoger, la impresora de tickets del departamento del mostrador imprime
+una nota para la bolsa cuando el pedido pasa a cocina. Antes de entregarlo, comprueba el número de pedido,
+el nombre, la hora de recogida y los platos.
+
 ## Cola de impresión {#print-queue}
 
 Abre **Cola de impresión** para ver por qué espera un trabajo. Filtra por impresora para ver juntos sus trabajos. Para añadir o eliminar un ordenador que imprime, consulta [Agentes de impresión](printers.md#print-agents). Si ningún agente ve una impresora

@@ -1,3 +1,4 @@
+import { renderSavedPrintJobDocument } from "./print-job-document.js";
 import { describe, expect, it } from "vitest";
 import { formatOrderNumberSlip } from "./order-number-slip.js";
 import { kitchenTicketWords } from "./i18n/kitchen-ticket.js";
@@ -57,3 +58,34 @@ describe("A964 collection language", () => {
     },
   );
 });
+
+it.each(["58mm", "80mm"] as const)(
+  "reprints a collection bag on %s with the wanted time in Madrid",
+  (paperWidth) => {
+    const input = {
+      orderNumber: 213,
+      language: "en",
+      bag: {
+        name: "Sam",
+        wantedAt: "2026-03-29T01:15:00Z",
+        timeZone: "Europe/Madrid",
+        dishes: ["2 × Glass of lager", "1 × Roast chicken"],
+      },
+    };
+    const printer = { paperWidth, resolution: "203dpi" } as const;
+    const bytes = formatOrderNumberSlip(input, printer);
+    expect(printedLines(bytes).map((line) => line.trim())).toEqual([
+      kitchenTicketWords("en").collectionOrder,
+      "213",
+      "Sam",
+      "03:15",
+      "2 × Glass of lager",
+      "1 × Roast chicken",
+      "",
+    ]);
+    expect(opensDrawer(bytes)).toBe(false);
+    expect(
+      renderSavedPrintJobDocument({ version: 1, builder: "collection_ticket", input }, printer),
+    ).toEqual(bytes);
+  },
+);

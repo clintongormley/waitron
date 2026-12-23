@@ -2,7 +2,7 @@ import { readKitchenLanguage } from "./kitchen-language.js";
 import { and, eq, gt, isNull, lte } from "drizzle-orm";
 import { printJobs, type Transaction } from "@waitron/db";
 import { enqueuePrintJob, PRINT_RETRY_MAX_WAIT_MS, type EscSetting } from "@waitron/printing";
-import { formatOrderNumberSlip } from "./order-number-slip.js";
+import { formatOrderNumberSlip, type CollectionBag } from "./order-number-slip.js";
 import type { PrintJobDocument } from "./print-job-document.js";
 
 export function collectionInput(value: unknown) {
@@ -86,9 +86,10 @@ export async function queueCollectionNumber(
   printer: EscSetting & { id: string },
   orderNumber: number,
   joinSale?: string,
+  bag?: CollectionBag,
 ) {
   const language = await readKitchenLanguage(tx);
-  const input = { orderNumber, language };
+  const input = { orderNumber, language, ...(bag && { bag }) };
   const reprintDocument: PrintJobDocument = { version: 1, builder: "collection_ticket", input };
   const bytes = formatOrderNumberSlip(input, printer);
   if (joinSale !== undefined) {
@@ -101,6 +102,7 @@ export async function queueCollectionNumber(
   }
   await enqueuePrintJob(tx, printer.id, bytes, "collection_ticket", {
     reprintDocument,
+    whileSwitchedOff: bag !== undefined,
     id: joinSale,
     nextAttemptAt:
       joinSale === undefined

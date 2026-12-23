@@ -1,3 +1,6 @@
+import { readSaleDepartmentPrinter } from "./department-printers.js";
+import { queueCollectionNumber } from "./joined-receipt.js";
+import { readTabLines } from "./stored-order-lines.js";
 import {
   collectionSchedule,
   sales,
@@ -6,7 +9,7 @@ import {
   readVenueClock,
   type Transaction,
 } from "@waitron/db";
-import { beforeCurrentBusinessDay } from "@waitron/shared";
+import { beforeCurrentBusinessDay, formatQuantityName } from "@waitron/shared";
 import { eq } from "drizzle-orm";
 import { raiseDishesNotSent } from "./dish-not-sent-alert.js";
 import type { Logger } from "./logger.js";
@@ -23,6 +26,8 @@ export async function releaseCollection(
 ) {
   const [schedule] = await tx
     .select({
+      name: collectionSchedule.name,
+      orderNumber: workingOrders.orderNumber,
       prepareAt: collectionSchedule.prepareAt,
       wantedAt: collectionSchedule.wantedAt,
       releasedAt: collectionSchedule.releasedAt,
@@ -63,6 +68,17 @@ export async function releaseCollection(
     .update(collectionSchedule)
     .set({ releasedAt })
     .where(eq(collectionSchedule.orderId, orderId));
+  const printer = await readSaleDepartmentPrinter(tx, schedule.paid);
+  if (printer) {
+    const { timeZone } = await readVenueClock(tx);
+    const lines = await readTabLines(tx, orderId);
+    await queueCollectionNumber(tx, printer, schedule.orderNumber, undefined, {
+      name: schedule.name,
+      wantedAt,
+      timeZone,
+      dishes: lines.map((line) => formatQuantityName(line.quantity, line.customerName)),
+    });
+  }
   if (!unrouted.length) return null;
   const missed = { productIds: unrouted.map((line) => line.productId!) };
   if ("customerPayment" in cfg) return missed;

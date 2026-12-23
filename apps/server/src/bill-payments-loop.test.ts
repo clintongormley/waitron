@@ -1,3 +1,6 @@
+import { chooseVenuePrinters, receiptPrinter as newPrinter } from "./testing/venue-printing.js";
+import { setRoutingCell } from "@waitron/venue-service";
+import { listCounterWaiting, markCollected } from "./working-order-counter.js";
 import { reopenInPlace } from "./testing/split-after-print-fixture.js";
 import { getHeldOrder, listHeldOrders } from "./working-order-held-read.js";
 import { requireEditableOrder } from "./working-order-edit-state.js";
@@ -1269,7 +1272,11 @@ describe("a pass while the start's time is unconfirmed", () => {
   });
 });
 
-async function customerOrder(state: "captured" | "failed" | "initiated", amount = 2500) {
+async function customerOrder(
+  state: "captured" | "failed" | "initiated",
+  amount = 2500,
+  beer = false,
+) {
   const id = randomUUID();
   const origin = { source: "customer", deviceId: null } as const;
   const recipient = "customer@example.org";
@@ -1278,7 +1285,7 @@ async function customerOrder(state: "captured" | "failed" | "initiated", amount 
       tx,
       { ...venue.cfg, origin },
       id,
-      [{ menuItemId: venue.offerFor("Steak"), quantity: "1" }],
+      [{ menuItemId: venue.offerFor(beer ? "Small beer" : "Steak"), quantity: "1" }],
       null,
     );
     const [payment] = await tx
@@ -1290,7 +1297,7 @@ async function customerOrder(state: "captured" | "failed" | "initiated", amount 
         fingerprint: "order",
         kind: "contribution",
         method: "card",
-        applied: 2500,
+        applied: beer ? 300 : 2500,
         tip: 0,
         state: "pending",
         receiptEmail: recipient,
@@ -1398,8 +1405,8 @@ it("recovers a captured customer payment once after refused issuance and queues 
   ).toHaveLength(1);
 });
 
-async function scheduledPayment(lastOrdersAt: Date) {
-  const { id, recipient } = await customerOrder("captured");
+async function scheduledPayment(lastOrdersAt: Date, beer = false) {
+  const { id, recipient } = await customerOrder("captured", beer ? 300 : 2500, beer);
   await inTx(venue, (tx) =>
     saveCollection(
       tx,
@@ -1413,6 +1420,65 @@ async function scheduledPayment(lastOrdersAt: Date) {
     join working_order_lines l on l.id=t.working_order_line_id where l.working_order_id=${id}`);
   return { id, recipient, tickets };
 }
+
+it("keeps a released drinks-only collection ready until handover without a kitchen ticket", async () => {
+  const due = new Date(Date.now() + 600_000);
+  const { id, tickets } = await scheduledPayment(due, true);
+  const [line] = venue.db.all<{ product_id: string }>(
+    sql`select product_id from working_order_lines where working_order_id=${id}`,
+  );
+  await inTx(venue, (tx) =>
+    setRoutingCell(
+      tx,
+      { row: { kind: "product", productId: line!.product_id }, zoneId: null },
+      { kind: "no_preparation" },
+    ),
+  );
+  expect(await settle()).toMatchObject({ received: 1, errors: [] });
+  const waiting = async () =>
+    (await listCounterWaiting({ db: venue.db })).find((order) => order.id === id);
+  const collect = () => markCollected({ db: venue.db }, venue.cfg, id);
+  expect(await waiting()).toBeUndefined();
+  await expect(collect()).rejects.toMatchObject({ code: "ticket.not_fired" });
+  await inTx(venue, (tx) => releaseCollection(tx, venue.cfg, id, due));
+  expect(tickets()).toEqual([]);
+  expect(await waiting()).toMatchObject({
+    canHandOver: true,
+    readyAt: due.toISOString(),
+    counts: { ready: 1, unsent: 0 },
+  });
+  await collect();
+  expect(await waiting()).toBeUndefined();
+  await expect(collect()).rejects.toMatchObject({ code: "working_order.already_collected" });
+});
+
+it("prints one bag slip on the inherited receipt printer only at release", async () => {
+  const printer = await newPrinter(venue, true);
+  await chooseVenuePrinters(venue, { receiptPrinterId: printer.id, invoicePrinterId: null });
+  try {
+    const due = new Date("2030-07-01T10:20:00Z");
+    const { id } = await scheduledPayment(due, true);
+    const jobs = () => venue.db.select().from(printJobs).where(eq(printJobs.printerId, printer.id));
+    expect(await settle()).toMatchObject({ received: 1, errors: [] });
+    expect(await jobs()).toEqual([]);
+    for (let i = 0; i < 2; i++)
+      await inTx(venue, (tx) => releaseCollection(tx, venue.cfg, id, due));
+    const slips = await jobs();
+    expect(slips).toHaveLength(1);
+    expect(slips[0]).toMatchObject({
+      printoutKind: "collection_ticket",
+      saleId: null,
+      kind: "document",
+    });
+    const text = decodeTicket(slips[0]!.payload);
+    expect(text).toContain("Sam");
+    expect(text).toContain("12:30");
+    expect(text).toContain("Glass of lager");
+    expect(text).not.toContain("Small beer");
+  } finally {
+    await chooseVenuePrinters(venue, { receiptPrinterId: null, invoicePrinterId: null });
+  }
+});
 
 it("catches up paid collections after restart only on a primary with confirmed time", async () => {
   const due = new Date(Date.now() + 600_000);
