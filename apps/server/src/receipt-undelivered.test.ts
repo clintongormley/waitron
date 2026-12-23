@@ -731,7 +731,7 @@ describe("a payer's own receipt", () => {
     expect(await deliveriesOf(saleId)).toEqual([]);
   });
 
-  it("waits for a switched-off receipt printer, and is not listed", async () => {
+  it("is listed while queued at a switched-off receipt printer, not before", async () => {
     await printerSwitched(false);
     const { saleId } = await ownReceipt();
 
@@ -739,6 +739,7 @@ describe("a payer's own receipt", () => {
     expect(await deliveriesOf(saleId)).toEqual([]);
     expect(await alertsOf(venue, saleId)).toEqual([]);
     expect((await owedPass()).queued).toContain(saleId);
+    expect(await alertsOf(venue, saleId)).toEqual(["failed"]);
     expect(await receiptsOf(saleId)).toMatchObject([{ printerId, copy: false }]);
   });
 
@@ -1174,7 +1175,7 @@ describe("a bill closed as a deferred payment", () => {
   });
 
   it.each([true, false])(
-    "is left to the later job on a till with a receipt printer, and not listed (switched on: %s)",
+    "is left to the later job on a till with a receipt printer, listed only once queued at a switched-off one (switched on: %s)",
     async (on) => {
       await printerSwitched(on);
       const { sale } = await deferred();
@@ -1182,6 +1183,7 @@ describe("a bill closed as a deferred payment", () => {
       expect(await deliveriesOf(sale.id)).toEqual([]);
       expect(await alertsOf(venue, sale.id)).toEqual([]);
       expect((await owedPass()).queued).toContain(sale.id);
+      expect(await alertsOf(venue, sale.id)).toEqual(on ? [] : ["failed"]);
       expect(await receiptsOf(sale.id)).toMatchObject([{ printerId, copy: false }]);
     },
   );
