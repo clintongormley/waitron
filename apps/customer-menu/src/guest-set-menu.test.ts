@@ -326,6 +326,10 @@ it("asks separately for each serving and adds each serving’s extras once", asy
   const portions = customer.shadowRoot!.querySelectorAll(".portion");
   expect(portions[0]!.textContent).toContain("Salad · 1");
   expect(portions[1]!.textContent).toContain("Salad · 2");
+  const title = portions[1]!.querySelector("div > :first-child")!;
+  expect.soft(getComputedStyle(title).color).toBe(getComputedStyle(portions[1]!).color);
+  const lastAnswer = portions[1]!.querySelector("ul:last-child > li:last-child")!;
+  expect.soft(getComputedStyle(lastAnswer).borderBlockEndWidth).toBe("0px");
   await radio("Oil").first().click();
   await button("Increase Nuts").first().click();
   await button("Choose Dressing").click();

@@ -293,6 +293,7 @@ export const customerMenuPageStyles = [
       text-transform: uppercase;
     }
     .entry-name,
+    .portion-title,
     .set-price {
       font-size: var(--wt-font-size-lg);
       font-weight: var(--wt-menu-entry-weight);
@@ -483,6 +484,9 @@ export const customerMenuPageStyles = [
       font-size: var(--wt-font-size-md);
       display: block;
     }
+    .portion-title {
+      margin: var(--wt-space-2) 0 0;
+    }
     .choices li.portion {
       display: block;
       padding-inline-start: var(--wt-space-4);
@@ -538,6 +542,7 @@ export const customerMenuPageStyles = [
         background: var(--wt-color-on-primary);
       }
     }
+    .portion .choices:last-child > li:last-child,
     .detail:has(.order-bar) .choices:has(+ .allergen-notice) li:last-child {
       border: 0;
     }

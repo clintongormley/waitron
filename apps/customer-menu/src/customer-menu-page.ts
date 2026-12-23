@@ -287,7 +287,7 @@ function detailContent(
                               (answers, i) =>
                                 html`<li class="portion" role="none">
                                   <div>
-                                    ${line.count === 1 ? nothing : subheading(tag, choice.name + " · " + (i + 1))}
+                                    ${line.count === 1 ? nothing : staticHtml`<${tag} class="portion-title">${choice.name} · ${i + 1}</${tag}>`}
                                     ${modifierRows(choice.modifiers!, answers, line.count === 1 ? choice.name : choice.name + " · " + (i + 1))}
                                   </div>
                                 </li>`,
