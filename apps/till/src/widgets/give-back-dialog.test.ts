@@ -1276,6 +1276,41 @@ describe("Refund method", () => {
     },
   );
 
+  it("shows only the money going back now and clears the remainder on returning to Cash", async () => {
+    const api = withView({
+      ways: [
+        { ...CASH, moneyLeft: "3.00" },
+        { ...CARD, extraLeft: "0.00" },
+      ],
+      refundDestinations: {
+        goodwill: [
+          { way: "cash", maximum: "20.00", available: true, reason: null },
+          { way: "card-1", maximum: "17.00", available: true, reason: null },
+        ],
+        dishes: [],
+        extra: [],
+      },
+    });
+    api.previewGiveBack.mockImplementation(async (_, request) => ({
+      ...previewFor(request),
+      parts: [{ kind: "correction", amount: "20.00", way: request.way, lineIds: [] }],
+      leftUnderWay: request.way === "cash" ? "0.00" : "3.00",
+    }));
+    const { el } = await mount(api);
+    await choose(el, "goodwill");
+    await reason(el, "complaint");
+    await type(el, "20");
+    await openRefundMethod(el);
+    expect(way(el, "cash")!.selected).toBe(true);
+    expect(text(submit(el))).toBe("Refund €20.00");
+    way(el, "card-1")!.click();
+    await vi.waitFor(() => expect(text(submit(el))).toBe("Refund €17.00"));
+    expect(text(root(el).querySelector("[data-left]"))).toBe("€3.00 left to refund.");
+    way(el, "cash")!.click();
+    await vi.waitFor(() => expect(text(submit(el))).toBe("Refund €20.00"));
+    expect(root(el).querySelector("[data-left]")).toBeNull();
+  });
+
   it("opens a cash-only card payment and sends it with a refund PIN", async () => {
     const api = withView({
       ways: [

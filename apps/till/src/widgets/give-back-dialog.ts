@@ -108,6 +108,7 @@ import {
   resendRefused,
   savedStep,
   sendRefusalOf,
+  sentNow,
   signInEnded,
   stillStarting,
   terminalStep,
@@ -762,7 +763,9 @@ export class TillGiveBackDialog extends LitElement {
     const refusal = this.#refusal();
     const sent = this.sendRefusal;
     const amount = typedMoney(this.draft.amount);
-    const total = amount === null ? null : moneyPlus(amount, this.#extra());
+    const left = answer && positive(answer.leftUnderWay) ? answer.leftUnderWay : null;
+    let total = amount === null ? null : moneyPlus(amount, this.#extra());
+    if (left && answer) total = sentNow({ expected: answer.parts, leftUnderWay: left });
     const ownAmountError = this.#errors().get("amount");
     const invalidAmount = ownAmountError !== undefined || amountRefusal(refusal);
     const onCorrective = correctiveError(answer?.corrective, this.draft.corrective, sent);
@@ -810,6 +813,7 @@ export class TillGiveBackDialog extends LitElement {
         !this.#chosen() || invalidAmount,
         () => void this.#confirm(),
         extraPayout(purpose, this.#way(), this.draft.cashInstead, total),
+        left,
       ),
     };
   }

@@ -203,7 +203,7 @@ export const recoveryLinkOf = (refused: Refused) => recoveryLink(recoveryOf(refu
 
 type SentNow = Pick<GiveBackAsk, "expected" | "leftUnderWay">;
 /** What a press sends now: its parts, less what the preview left under way. */
-const sentNow = (ask: SentNow) =>
+export const sentNow = (ask: SentNow) =>
   subtractDecimal(
     decimal(sumOf(ask.expected.map((part) => part.amount))),
     decimal(ask.leftUnderWay ?? "0.00"),

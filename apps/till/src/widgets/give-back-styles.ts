@@ -38,6 +38,10 @@ export const giveBackStyles = css`
     font-weight: var(--wt-font-weight-bold);
     margin-bottom: var(--wt-space-2);
   }
+  [data-left] {
+    margin: 0 0 var(--wt-space-2);
+    text-align: center;
+  }
   .muted,
   .reason {
     color: var(--wt-color-text-muted);

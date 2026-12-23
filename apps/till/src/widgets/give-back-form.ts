@@ -226,9 +226,19 @@ export function refundMethodActions(
   busy: boolean,
   disabled: boolean,
   submit: () => void,
-  payout?: RefundPayout,
+  payout: RefundPayout | undefined,
+  left: string | null,
 ) {
-  return html`<wt-form-actions .error=${error}>${recovery}</wt-form-actions>
+  return html`<wt-form-actions .error=${error}>
+      ${
+        left
+          ? html`<p slot="above" class="muted" data-left>
+              ${fill(t("give_back.uw_left"), { amount: formatMoney(left, currentLocale()) })}
+            </p>`
+          : nothing
+      }
+      ${recovery}
+    </wt-form-actions>
     <wt-button
       data-submit
       ${ignoreEarlyPress()}
