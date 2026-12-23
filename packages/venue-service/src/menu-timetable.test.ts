@@ -1944,6 +1944,27 @@ describe("the offers a zone lists at an instant", () => {
     });
   });
 
+  it("reads a saved terrace choice for the next and current service only in that zone", async () => {
+    const v = await timed();
+    await scoped(async (tx) => {
+      const menuId = v.menus["Christmas brunch"];
+      await updateMenuPeriod(tx, v.periods.noon, {
+        zoneMenus: [v.terrace, v.bar].map((zoneId) => ({ zoneId, menuId })),
+      });
+      const at = madrid(MONDAY, "13:00");
+      expect(await VENUE_SERVICE.resolveZoneMainMenu(tx, v.terrace, at)).toBe(menuId);
+      expect(await VENUE_SERVICE.resolveZoneMainMenu(tx, v.diningRoom, at)).toBe(v.menus.Lunch);
+      expect(
+        await VENUE_SERVICE.resolveNextDepartmentMenu(
+          tx,
+          v.restaurant,
+          madrid(MONDAY, "11:59"),
+          v.terrace,
+        ),
+      ).toMatchObject({ menuId });
+    });
+  });
+
   it("returns the zone's customer menu only during the running period", async () => {
     const v = await timed();
     await scoped(async (tx) => {

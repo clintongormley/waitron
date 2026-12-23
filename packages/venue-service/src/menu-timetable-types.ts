@@ -19,7 +19,10 @@ export interface LastOrderDraftMenus {
 
 export type OnlineMenu = { menuId: string | null } | null;
 
+export type ZoneMenu = { zoneId: string; menuId: string };
+
 export interface MenuPeriodInput {
+  zoneMenus?: readonly ZoneMenu[];
   onlineMenu?: OnlineMenu;
   name: string;
   colour?: CalendarColour;
@@ -96,6 +99,7 @@ export interface OpeningHoursModel extends BusinessDayScheduleStatus {
     }[];
     periods: readonly {
       onlineMenu?: OnlineMenu;
+      zoneMenus?: readonly ZoneMenu[];
       id: string;
       name: string;
       colour: CalendarColour;

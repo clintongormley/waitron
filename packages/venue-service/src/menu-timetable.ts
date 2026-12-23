@@ -196,13 +196,15 @@ export async function departmentDay(
       name: menuPeriods.name,
       menuId: menuPeriods.menuId,
       onlineMenu: menuPeriods.onlineMenu,
+      zoneMenus: menuPeriods.zoneMenus,
       staffMenuIds: menuPeriods.staffMenuIds,
       lastOrders: menuPeriods.lastOrders,
     })
     .from(menuPeriods)
     .where(eq(menuPeriods.departmentId, departmentId))
     .orderBy(asc(menuPeriods.name), asc(menuPeriods.id));
-  const periods = rows.map(({ id, name, menuId, onlineMenu, lastOrders }) => ({
+  const periods = rows.map(({ id, name, menuId, onlineMenu, zoneMenus, lastOrders }) => ({
+    zoneMenus,
     onlineMenu,
     id,
     name,
@@ -271,21 +273,21 @@ export async function resolveDepartmentService(
   tx: Transaction,
   departmentId: string,
   at: Date,
-  prepared?: { clock?: BusinessDayClock; plan?: DayPlan; collection?: boolean },
+  prepared?: { clock?: BusinessDayClock; plan?: DayPlan; collection?: boolean; zone?: ServiceZone },
 ): Promise<DepartmentService> {
   await assertDepartment(tx, departmentId);
   const clock = prepared?.clock ?? (await readVenueClock(tx));
   const moment = serviceMomentAt(at, clock);
   const day = await departmentDay(tx, departmentId, moment, clock, prepared?.plan);
-  return serviceForDay(departmentId, at, clock, moment, day, prepared?.collection);
+  return serviceForDay(departmentId, at, clock, moment, day, prepared?.collection, prepared?.zone);
 }
 
-type ZoneMenu = { zoneId: string; menuId: string };
+type ServiceZone = { zoneId: string; counter: boolean };
 type DepartmentDay = Awaited<ReturnType<typeof departmentDay>>;
-type ServicePeriod = DepartmentDay["periods"][number] & { zoneMenus?: readonly ZoneMenu[] };
+type ServicePeriod = DepartmentDay["periods"][number];
 
 function mainMenuForPeriod(period: ServicePeriod, zoneId?: string): string {
-  return period.zoneMenus?.find((choice) => choice.zoneId === zoneId)?.menuId ?? period.menuId;
+  return period.zoneMenus.find((choice) => choice.zoneId === zoneId)?.menuId ?? period.menuId;
 }
 
 export function serviceForDay(
@@ -293,9 +295,9 @@ export function serviceForDay(
   at: Date,
   clock: BusinessDayClock,
   moment: ServiceMoment | null,
-  day: Omit<DepartmentDay, "periods"> & { periods: ServicePeriod[] },
+  day: DepartmentDay,
   collection = false,
-  zone?: { zoneId: string; counter: boolean },
+  zone?: ServiceZone,
 ): DepartmentService {
   const periods: ServicePeriod[] = collection ? collectionPeriods(day) : day.periods;
   const staff = collection ? [] : day.staff;
@@ -303,7 +305,7 @@ export function serviceForDay(
     const period = periods.find((entry) => entry.id === periodId)!;
     const main = mainMenuForPeriod(period, zone?.zoneId);
     const mains = zone?.counter
-      ? new Set([main, period.menuId, ...(period.zoneMenus ?? []).map((choice) => choice.menuId)])
+      ? new Set([main, period.menuId, ...period.zoneMenus.map((choice) => choice.menuId)])
       : [main];
     return [
       ...mains,
@@ -426,7 +428,9 @@ export function servedDefault(
 
 async function zoneService(tx: Transaction, zoneId: string, at: Date): Promise<DepartmentService> {
   const zone = await resolveZoneContext(tx, zoneId);
-  return resolveDepartmentService(tx, zone.departmentId, at);
+  return resolveDepartmentService(tx, zone.departmentId, at, {
+    zone: { zoneId, counter: zone.serviceMode !== "table_tab" },
+  });
 }
 
 export async function resolveZoneMainMenu(
@@ -471,7 +475,10 @@ export async function resolveNextDepartmentMenu(
       ).ranges) {
         if (start >= end || (businessDay === moment.businessDay && start <= moment.minute))
           continue;
-        const menuId = periods.find((period) => period.id === periodId)!.menuId;
+        const menuId = mainMenuForPeriod(
+          periods.find((period) => period.id === periodId)!,
+          zoneId,
+        );
         if (published && !published.has(menuId)) continue;
         const opens = serviceMinuteInstant(
           clock.timeZone,
@@ -526,10 +533,23 @@ async function writeMenuPeriod(
     throw new AppError("menu_period.invalid", { field: "staffMenuIds" });
   if (staffMenuIds.includes(period.menuId) || new Set(staffMenuIds).size !== staffMenuIds.length)
     throw new AppError("menu_period.invalid", { field: "staffMenuIds" });
+  const zoneMenus = period.zoneMenus ?? [];
+  const seen = new Set<string>();
+  for (const { zoneId, menuId } of zoneMenus) {
+    if (
+      seen.has(zoneId) ||
+      menuId === period.menuId ||
+      staffMenuIds.includes(menuId) ||
+      (await resolveZoneContext(tx, zoneId)).departmentId !== departmentId
+    )
+      throw new AppError("menu_period.invalid", { field: "zoneMenus" });
+    seen.add(zoneId);
+  }
   const onlineId = period.onlineMenu?.menuId;
   for (const menuId of new Set([
     period.menuId,
     ...staffMenuIds,
+    ...zoneMenus.map((choice) => choice.menuId),
     ...(onlineId == null ? [] : [onlineId]),
   ])) {
     const [menu] = await tx
@@ -579,6 +599,7 @@ async function writeMenuPeriod(
     menuId: period.menuId,
     onlineMenu: period.onlineMenu,
     staffMenuIds,
+    zoneMenus: [...zoneMenus],
     colour,
     floorPlanSetId,
     ...(lastOrders === undefined ? {} : { lastOrders }),
@@ -620,11 +641,16 @@ export async function updateMenuPeriod(
 ): Promise<void> {
   const stored = await requirePeriod(tx, periodId);
   const [appearance] = await tx
-    .select({ colour: menuPeriods.colour, staffMenuIds: menuPeriods.staffMenuIds })
+    .select({
+      colour: menuPeriods.colour,
+      zoneMenus: menuPeriods.zoneMenus,
+      staffMenuIds: menuPeriods.staffMenuIds,
+    })
     .from(menuPeriods)
     .where(eq(menuPeriods.id, periodId));
   await writeMenuPeriod(tx, stored.departmentId, periodId, {
     onlineMenu: period.onlineMenu,
+    zoneMenus: period.zoneMenus ?? appearance!.zoneMenus,
     name: period.name === undefined ? stored.name : period.name,
     menuId: period.menuId === undefined ? stored.menuId : period.menuId,
     colour: period.colour === undefined ? appearance!.colour : period.colour,
@@ -811,6 +837,7 @@ export async function readActivePeriods(tx: Transaction) {
       menuId: menuPeriods.menuId,
       floorPlanSetId: menuPeriods.floorPlanSetId,
       onlineMenu: menuPeriods.onlineMenu,
+      zoneMenus: menuPeriods.zoneMenus,
       staffMenuIds: menuPeriods.staffMenuIds,
       lastOrders: menuPeriods.lastOrders,
     })
@@ -885,6 +912,7 @@ export async function readOpeningHoursModel(tx: Transaction, at: Date): Promise<
               colour,
               menuId,
               onlineMenu,
+              zoneMenus,
               floorPlanSetId,
               staffMenuIds,
               lastOrders,
@@ -893,6 +921,7 @@ export async function readOpeningHoursModel(tx: Transaction, at: Date): Promise<
               name,
               colour,
               menuId,
+              ...(zoneMenus.length ? { zoneMenus } : {}),
               ...(onlineMenu === null ? {} : { onlineMenu }),
               floorPlanSetId,
               staffMenuIds,

@@ -29,6 +29,7 @@ export const menuPeriods = table(
     // Menus are only deactivated.
     // Null inherits the customer menu. An explicit null menu ID closes collection.
     onlineMenu: json<{ menuId: string | null }>("online_menu"),
+    zoneMenus: json<{ zoneId: string; menuId: string }[]>("zone_menus").notNull().default([]),
     staffMenuIds: json<string[]>("staff_menu_ids").notNull().default([]),
     // Service-period saves and configuration imports check the station ids inside this array.
     lastOrders: json<
@@ -59,6 +60,7 @@ export const menuPeriods = table(
       "menu_periods_online_menu_ck",
       sql`${t.onlineMenu} is null or ${jsonShapeCheck(t.onlineMenu, "object")}`,
     ),
+    check("menu_periods_zone_menus_ck", jsonShapeCheck(t.zoneMenus, "array")),
     check("menu_periods_staff_menu_ids_ck", jsonShapeCheck(t.staffMenuIds, "array")),
     check("menu_periods_last_orders_ck", jsonShapeCheck(t.lastOrders, "array")),
   ],
