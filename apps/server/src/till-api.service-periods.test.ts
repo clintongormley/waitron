@@ -1672,7 +1672,7 @@ describe("a dish whose period ended earlier today", () => {
     expect(state.body.menus).toContainEqual(
       expect.objectContaining({
         menuId: v.menus["Coffee menu"],
-        endedMainMenuId: v.menus["Midday menu"],
+        pricingMenuId: v.menus["Midday menu"],
       }),
     );
     const offers = await sendAsTill(v, "GET", `/api/service-zones/${v.barZone}/offers`);
@@ -1680,7 +1680,7 @@ describe("a dish whose period ended earlier today", () => {
       expect.objectContaining({
         id: v.menus["Coffee menu"],
         endedPeriodName: "Lunch",
-        endedMainMenuId: v.menus["Midday menu"],
+        pricingMenuId: v.menus["Midday menu"],
       }),
     );
     const held = await parkWith(v, item, { lateSend: { menuIds: [v.menus["Coffee menu"]] } });
@@ -2974,6 +2974,7 @@ describe("menu-state follows department service periods", () => {
           {
             menuId: v.menus[menu],
             versionId: v.versions[menu],
+            pricingMenuId: v.menus[menu],
             orderable: true,
             endedPeriodName: null,
           },
@@ -2998,14 +2999,14 @@ describe("menu-state follows department service periods", () => {
         versionId: v.versions["Coffee menu"],
         orderable: false,
         endedPeriodName: "Afternoon",
-        endedMainMenuId: v.menus["Coffee menu"],
+        pricingMenuId: v.menus["Coffee menu"],
       },
       {
         menuId: v.menus["Midday menu"],
         versionId: v.versions["Midday menu"],
         orderable: false,
         endedPeriodName: "Lunch",
-        endedMainMenuId: v.menus["Midday menu"],
+        pricingMenuId: v.menus["Midday menu"],
       },
       {
         menuId: v.menus["Breakfast menu"],
@@ -3018,7 +3019,7 @@ describe("menu-state follows department service periods", () => {
         versionId: v.versions["Drinks menu"],
         orderable: false,
         endedPeriodName: "Lunch",
-        endedMainMenuId: v.menus["Midday menu"],
+        pricingMenuId: v.menus["Midday menu"],
       },
     ]);
   });

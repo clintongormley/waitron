@@ -930,7 +930,7 @@ export interface ServiceZoneOffers extends ZoneOffers {
     readonly audience: "customer" | "staff";
     readonly orderable: boolean;
     readonly endedPeriodName: string | null;
-    readonly endedMainMenuId?: string;
+    readonly pricingMenuId?: string;
   })[];
 }
 
@@ -1036,7 +1036,11 @@ async function publishedOffers(
             membership.find((row) => row.menuId === menuId))!.audience,
     orderable: isOrderable(menuId),
     endedPeriodName: ended.get(menuId)?.periodName ?? null,
-    endedMainMenuId: ended.get(menuId)?.sourceMenuIds[0],
+    pricingMenuId:
+      ended.get(menuId)?.sourceMenuIds[0] ??
+      (service?.orderableMenuIds.includes(menuId)
+        ? (service.customerMenuId ?? undefined)
+        : undefined),
     versionId,
     structure: document.root,
     home: document.home,
@@ -1249,7 +1253,11 @@ export async function menuState(
       versionId,
       orderable: service.orderableMenuIds.includes(menuId),
       endedPeriodName: ended.get(menuId)?.periodName ?? null,
-      endedMainMenuId: ended.get(menuId)?.sourceMenuIds[0],
+      pricingMenuId:
+        ended.get(menuId)?.sourceMenuIds[0] ??
+        (service?.orderableMenuIds.includes(menuId)
+          ? (service.customerMenuId ?? undefined)
+          : undefined),
     })),
     ...live,
     lastOrdersRevision: await lastOrdersRevision(tx, service.lastOrders),

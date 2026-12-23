@@ -784,12 +784,13 @@ export class TillMenuBrowser extends LitElement {
     const search = searchFor(this.query);
     const found = [
       ...this.#matches(menu, index, this.#unfilteredIndex(menu), search),
-      ...stoppedResults(menu, this.filters, search),
+      ...stoppedResults(menu, this.menus, this.filters, search),
     ];
     const otherMenus = searchedMenus(this.menus).filter((other) => other.id !== menu.id);
     const matches = combineDishes(
       menu.periodName === undefined ? found : [],
       otherMenus,
+      this.menus,
       (other) => {
         const tiles = pricedTiles(this.#otherIndex(other), other, this);
         return this.#matches(other, tiles, this.#otherUnfilteredIndex(other), search);

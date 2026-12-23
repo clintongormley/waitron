@@ -5,6 +5,7 @@ import {
   type SectionStep,
 } from "@waitron/shared";
 import type { TillProduct, TillZoneMenu } from "../api/menu-api.js";
+import { pricingMenu } from "../state/zone-offer-index.js";
 import type { OrderLine } from "../state/working-order.js";
 import type { OrderingCopy } from "../state/set-menus.js";
 
@@ -61,7 +62,7 @@ export interface SizeZone {
   products: readonly TillProduct[];
   menus: readonly Pick<
     TillZoneMenu,
-    "id" | "orderable" | "isDefault" | "audience" | "endedPeriodName" | "endedMainMenuId"
+    "id" | "orderable" | "isDefault" | "audience" | "endedPeriodName" | "pricingMenuId"
   >[];
 }
 
@@ -75,18 +76,15 @@ export function editableSizes(line: OrderLine, zone?: SizeZone): TillProduct {
   )
     return product;
   const source = zone.menus.find((menu) => menu.id === product.menuId);
-  if (!source?.orderable) return product;
-  const main = mainFor(source, zone.menus);
+  if (!source) return product;
+  const main = pricingMenu(zone.menus, source);
   const offers = zone.products.filter(
     (row) =>
       row.id === product.id &&
       row.ordering !== "not_sold_separately" &&
       zone.menus.some(
         (menu) =>
-          menu.id === row.menuId &&
-          menu.orderable &&
-          menu.endedPeriodName === source.endedPeriodName &&
-          mainFor(menu, zone.menus) === main,
+          menu.id === row.menuId && menu.orderable && pricingMenu(zone.menus, menu) === main,
       ),
   );
   const own = offers.find((row) => row.menuItemId === product.menuItemId);
@@ -98,12 +96,6 @@ export function editableSizes(line: OrderLine, zone?: SizeZone): TillProduct {
   });
 }
 
-function mainFor(menu: SizeZone["menus"][number], menus: SizeZone["menus"]) {
-  return menu.endedPeriodName !== null
-    ? menu.endedMainMenuId
-    : menus.find((row) => row.orderable && row.isDefault && row.audience === "customer")?.id;
-}
-
 export function pricedTiles(
   index: MenuIndex,
   menu: TillZoneMenu,
@@ -113,16 +105,33 @@ export function pricedTiles(
     unfilteredServedProducts?: TillProduct[];
   },
 ): MenuIndex {
-  const mainId = mainFor(menu, browser.menus);
+  const mainId = pricingMenu(browser.menus, menu);
   if (!mainId || menu.id === mainId) return index;
-  const products = new Map(index.products);
+  return {
+    ...index,
+    products: pricedProducts(
+      index.products,
+      mainId,
+      browser.servedProducts,
+      browser.unfilteredServedProducts,
+    ),
+  };
+}
+
+export function pricedProducts(
+  input: ReadonlyMap<string, TillProduct>,
+  mainId: string,
+  served: TillProduct[],
+  all = served,
+) {
+  const products = new Map(input);
   const visible = new Map(
-    browser.servedProducts
+    served
       .filter((row) => row.menuId === mainId && row.ordering !== "not_sold_separately")
       .map((row) => [row.id, row]),
   );
-  for (const offer of browser.unfilteredServedProducts ?? browser.servedProducts) {
-    if (offer.menuId !== mainId) continue;
+  for (const offer of all) {
+    if (offer.menuId !== mainId || offer.ordering === "not_sold_separately") continue;
     const tile = products.get(offer.id);
     if (!tile) continue;
     const match = visible.get(offer.id);
@@ -139,5 +148,5 @@ export function pricedTiles(
       else products.delete(offer.id);
     }
   }
-  return { ...index, products };
+  return products;
 }

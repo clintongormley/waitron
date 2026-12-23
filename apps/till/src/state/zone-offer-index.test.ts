@@ -124,10 +124,10 @@ it("reloads an ended staff menu when only its period's main menu changes", () =>
     versionId: "v1",
     orderable: false,
     endedPeriodName: "Lunch",
-    endedMainMenuId: "a",
+    pricingMenuId: "a",
   };
   const loaded = [{ ...staff, id: "staff" } as TillZoneMenu];
   const polled = { ...staff, menuId: "staff" };
   expect(menusMoved(loaded, [polled])).toBe(false);
-  expect(menusMoved(loaded, [{ ...polled, endedMainMenuId: "b" }])).toBe(true);
+  expect(menusMoved(loaded, [{ ...polled, pricingMenuId: "b" }])).toBe(true);
 });

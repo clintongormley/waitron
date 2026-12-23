@@ -1178,7 +1178,12 @@ it("opens the details of a line whose only question was its variant on that vari
   expect(choiceSelected(variantTile(picker, "v-small"))).toBe(false);
 });
 
-it.each(["main", "staff"])("edits an unsent %s size at the other menu's price", async (start) => {
+it.each([
+  ["main", false],
+  ["staff", false],
+  ["main", true],
+  ["staff", true],
+] as const)("edits an unsent %s size at the other menu's price (late %s)", async (start, late) => {
   const large = { ...sizes[1]!, unitPrice: "3.50", allergens: { milk: {} } };
   const main = {
     ...coffee,
@@ -1196,7 +1201,14 @@ it.each(["main", "staff"])("edits an unsent %s size at the other menu's price", 
   const zone = {
     products: [staff, main],
     menus: [
-      { id: "staff", audience: "staff", isDefault: false, orderable: true, endedPeriodName: null },
+      {
+        id: "staff",
+        audience: "staff",
+        isDefault: false,
+        orderable: true,
+        endedPeriodName: late ? "Lunch" : null,
+        pricingMenuId: "main",
+      },
       { id: "main", audience: "customer", isDefault: true, orderable: true, endedPeriodName: null },
     ],
   } as const;

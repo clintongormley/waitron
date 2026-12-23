@@ -1233,7 +1233,15 @@ describe("GET /api/menu-state", () => {
           running: true,
         },
       },
-      menus: [{ menuId: v.menuId, versionId: v1, orderable: true, endedPeriodName: null }],
+      menus: [
+        {
+          menuId: v.menuId,
+          versionId: v1,
+          orderable: true,
+          endedPeriodName: null,
+          pricingMenuId: v.menuId,
+        },
+      ],
       unavailable: nothing,
       defaultMenuId: v.menuId,
       dining: { policy: "eat_in", startsAs: "eat_in" },
@@ -1260,7 +1268,15 @@ describe("GET /api/menu-state", () => {
           running: true,
         },
       },
-      menus: [{ menuId: v.menuId, versionId: v1, orderable: true, endedPeriodName: null }],
+      menus: [
+        {
+          menuId: v.menuId,
+          versionId: v1,
+          orderable: true,
+          endedPeriodName: null,
+          pricingMenuId: v.menuId,
+        },
+      ],
       unavailable: { ...nothing, products: [v.burger.productId] },
       defaultMenuId: v.menuId,
       dining: { policy: "eat_in", startsAs: "eat_in" },
@@ -1299,7 +1315,13 @@ describe("GET /api/menu-state", () => {
     const v = await setupLunch();
     const v1 = await publish(v.menuId);
     expect((await state(v, "")).menus).toEqual([
-      { menuId: v.menuId, versionId: v1, orderable: true, endedPeriodName: null },
+      {
+        menuId: v.menuId,
+        versionId: v1,
+        orderable: true,
+        endedPeriodName: null,
+        pricingMenuId: v.menuId,
+      },
     ]);
     const unknown = await send(v, "GET", `/api/menu-state?zoneId=${randomUUID()}`);
     expect(unknown.status).toBe(404);
@@ -1353,6 +1375,7 @@ describe("the Device Home Page each menu serves", () => {
       audience: "customer",
       orderable: true,
       endedPeriodName: null,
+      pricingMenuId: v.menuId,
       versionId,
       structure: {
         members: [
@@ -1380,7 +1403,13 @@ describe("the Device Home Page each menu serves", () => {
     for (const path of [zonePath, "/api/default-service-zone/offers"])
       expect((await served(v, path, v.sessionCookie)).menus).toEqual([lunch]);
     expect(await menuState(v)).toEqual([
-      { menuId: v.menuId, versionId, orderable: true, endedPeriodName: null },
+      {
+        menuId: v.menuId,
+        versionId,
+        orderable: true,
+        endedPeriodName: null,
+        pricingMenuId: v.menuId,
+      },
     ]);
   });
 
@@ -1399,7 +1428,13 @@ describe("the Device Home Page each menu serves", () => {
       expect(menu).toMatchObject({ versionId: published, home: before });
     }
     expect(await menuState(v)).toEqual([
-      { menuId: v.menuId, versionId: published, orderable: true, endedPeriodName: null },
+      {
+        menuId: v.menuId,
+        versionId: published,
+        orderable: true,
+        endedPeriodName: null,
+        pricingMenuId: v.menuId,
+      },
     ]);
     const republished = await publish(v.menuId);
     expect(republished).not.toBe(published);
@@ -1412,7 +1447,13 @@ describe("the Device Home Page each menu serves", () => {
       expect(menu).toMatchObject({ versionId: republished, home: after });
     }
     expect(await menuState(v)).toEqual([
-      { menuId: v.menuId, versionId: republished, orderable: true, endedPeriodName: null },
+      {
+        menuId: v.menuId,
+        versionId: republished,
+        orderable: true,
+        endedPeriodName: null,
+        pricingMenuId: v.menuId,
+      },
     ]);
   });
 });

@@ -1090,8 +1090,8 @@ altres cartes actives ara. Si cap producte coincidix, canvia la busca o esborra-
 estaves.
 Si un plat ix en diverses cartes actives, només el voràs una vegada en la busca.
 
-En la carta del personal, si el plat o la variant també ix en la carta principal de la teua taula
-o del taulell, voràs el preu de la carta principal. Si només ix en la del personal, conserva el seu preu.
+En la carta del personal veus el preu de la carta principal d’eixe servici si ven el
+mateix plat o variant per separat. Si no, veus el preu de la carta del personal.
 
 Obri una secció per a vore tots els seus plats en una pàgina. Toca un nom davall de la ruta per a
 anar a eixa subsecció. Llisca els noms cap als costats per a vore’n més. Toca la casa de la ruta per

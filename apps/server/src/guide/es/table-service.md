@@ -1095,8 +1095,8 @@ en las demás cartas disponibles ahora. Si ningún producto coincide, cambia la 
 para volver a donde estabas.
 Si un plato aparece en varias cartas activas, lo verás una sola vez en la búsqueda.
 
-En una carta de personal, si el plato o la variante también figura en la carta principal de tu mesa
-o mostrador, verás el precio de la carta principal. Si solo figura en la de personal, conserva su precio.
+En la carta de personal ves el precio de la carta principal de ese servicio si vende el
+mismo plato o variante por separado. Si no, ves el precio de la carta de personal.
 
 Abre una sección para ver todos sus platos en una página. Toca un nombre bajo la ruta
 para ir a esa subsección. Desliza los nombres hacia los lados para ver más. Toca la casa

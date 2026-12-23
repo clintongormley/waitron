@@ -2010,7 +2010,7 @@ describe("till-menu-browser", () => {
       expect(names(entries(el, "results"))).toEqual(["Pancakes"]);
     });
 
-    it("omits a staff dish the main menu sells only as an extra", async () => {
+    it("sells a staff dish the main menu offers only as an extra", async () => {
       const staff = { ...drinksMenu(), audience: "staff" as const };
       const main = { ...cola, menuId: "menu-lunch", ordering: "not_sold_separately" as const };
       const { el } = await served({
@@ -2020,9 +2020,15 @@ describe("till-menu-browser", () => {
         servedProducts: [...DRINKS_PRODUCTS, main],
       });
       await tap(el, entry(el, "structure", "Soft (EN)"));
-      expect(names(entries(el, "section"))).not.toContain("Cola");
+      expect(entry(el, "section", "Cola").querySelector(".price")!.textContent).toBe(
+        formatMoney("2.20", currentLocale()),
+      );
       await search(el, "cola");
-      expect(names(entries(el, "results"))).not.toContain("Cola");
+      await tap(el, entry(el, "results", "Cola"));
+      expect(el.store.lines[0]!.product).toMatchObject({
+        menuItemId: "mi-drinks-cola",
+        unitPrice: "2.20",
+      });
     });
 
     it("shows and adds the main offer from a remembered staff menu, including a new publication", async () => {
@@ -2164,7 +2170,7 @@ describe("till-menu-browser", () => {
       const ended = {
         endedPeriodName: "Lunch",
         periodName: "Lunch",
-        endedMainMenuId: "menu-lunch",
+        pricingMenuId: "menu-lunch",
       };
       const staff = { ...drinksMenu(), ...ended, audience: "staff" as const };
       const main = { ...lunch(), ...ended, isDefault: false };

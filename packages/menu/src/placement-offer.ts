@@ -1,17 +1,20 @@
 import type { FrozenOffer, LiveOffer, ProductAllergens } from "@waitron/shared";
 
 type Extra = { listId: string; productId: string };
-type Offer = Pick<LiveOffer, "id" | "menuId" | "productId" | "available" | "allergens"> & {
-  variants: readonly Pick<LiveOffer["variants"][number], "id" | "available" | "allergens">[];
-  offeredModifiers: readonly (
-    | { kind: "options" }
-    | {
-        kind: "extras";
-        id: string;
-        items: readonly { productId: string; addAllergens: ProductAllergens | null }[];
-      }
-  )[];
-};
+type Offer = { ordering?: string } & Pick<
+  LiveOffer,
+  "id" | "menuId" | "productId" | "available" | "allergens"
+> & {
+    variants: readonly Pick<LiveOffer["variants"][number], "id" | "available" | "allergens">[];
+    offeredModifiers: readonly (
+      | { kind: "options" }
+      | {
+          kind: "extras";
+          id: string;
+          items: readonly { productId: string; addAllergens: ProductAllergens | null }[];
+        }
+    )[];
+  };
 
 function declarations(value: ProductAllergens | null | undefined) {
   if (value == null) return value;
@@ -47,6 +50,7 @@ export function placementOffer(
     offers.find(
       (offer) =>
         offer.menuId === mainMenuId &&
+        offer.ordering !== "not_sold_separately" &&
         offer.productId === source.productId &&
         (variantId === null ? offer.variants.length === 0 : variant(offer) !== undefined),
     );
@@ -56,6 +60,7 @@ export function placementOffer(
   const candidates = (main ? [main] : offers).filter(
     (offer) =>
       offer.productId === source.productId &&
+      offer.ordering !== "not_sold_separately" &&
       offer.available &&
       orderable.has(offer.menuId) &&
       (variantId === null ||
@@ -80,10 +85,16 @@ export const offeredKey = (productId: string, variantId: string | null): string 
   `${productId}:${variantId ?? ""}`;
 
 export function mainMenuOffers<
-  T extends { menuId: string; productId: string; variants: readonly { id: string }[] },
+  T extends {
+    ordering?: string;
+    menuId: string;
+    productId: string;
+    variants: readonly { id: string }[];
+  },
 >(offers: readonly T[]) {
   const byMenu = new Map<string, Map<string, T>>();
   for (const offer of offers) {
+    if (offer.ordering === "not_sold_separately") continue;
     const entries = byMenu.get(offer.menuId) ?? new Map<string, T>();
     byMenu.set(offer.menuId, entries);
     if (offer.variants.length === 0) entries.set(offeredKey(offer.productId, null), offer);

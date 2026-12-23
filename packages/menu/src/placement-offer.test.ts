@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { placementOffer } from "./placement-offer.js";
+import { mainMenuOffers, placementOffer } from "./placement-offer.js";
 
 const versions = new Map([["lunch", "v2"]]);
 const source = {
@@ -124,5 +124,16 @@ it.each([
   ).toEqual({
     menuItemId: source.id,
     menuVersionId: "v2",
+  });
+});
+
+it("keeps a staff dish when the main menu lists it only as an extra", () => {
+  const staff = { ...source, menuId: "staff" };
+  const extra = { ...other, ordering: "not_sold_separately" as const };
+  const live = new Map([...versions, ["staff", "staff-v1"] as const]);
+  expect.soft(mainMenuOffers([staff, extra])("lunch", staff, null)).toBe(staff);
+  expect(placementOffer(staff, null, [], [staff, extra], live, live, "lunch")).toEqual({
+    menuItemId: staff.id,
+    menuVersionId: "staff-v1",
   });
 });

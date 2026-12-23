@@ -3047,6 +3047,7 @@ describe("each served menu's structure and Device Home Page", () => {
         audience: "staff",
         orderable: true,
         endedPeriodName: null,
+        pricingMenuId: venue.menuId,
         versionId: venue.dinnerVersionId,
         structure: {
           members: [
@@ -3077,12 +3078,14 @@ describe("each served menu's structure and Device Home Page", () => {
           versionId: venue.versionId,
           orderable: true,
           endedPeriodName: null,
+          pricingMenuId: venue.menuId,
         },
         {
           menuId: venue.dinner,
           versionId: venue.dinnerVersionId,
           orderable: true,
           endedPeriodName: null,
+          pricingMenuId: venue.menuId,
         },
       ]);
     });

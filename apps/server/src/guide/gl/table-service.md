@@ -1161,8 +1161,8 @@ Escribe o nome dun prato en **Busca na carta** para atopalo na carta da pantalla
 cartas dispoñibles agora. Se non atopas ningún produto, cambia a busca ou bórraa para volver a onde estabas.
 Se un prato aparece en varias cartas activas, só o verás unha vez na busca.
 
-Na carta do persoal, se o prato ou a variante tamén figura na carta principal da túa mesa ou do
-teu mostrador, verás o prezo da carta principal. Se só figura na do persoal, conserva o seu prezo.
+Na carta do persoal ves o prezo da carta principal dese servizo se vende o mesmo prato
+ou variante por separado. Se non, ves o prezo da carta do persoal.
 
 Abre unha sección para ver todos os seus pratos nunha páxina. Toca un nome baixo a ruta para ir
 a esa subsección. Desliza os nomes cara a un lado para ver máis. Toca a casa da ruta para volver

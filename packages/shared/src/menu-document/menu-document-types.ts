@@ -447,7 +447,7 @@ export interface ServedMenu {
    * period offers it; else null, and null on a read that resolves no service period
    * (`withDefault: false`). */
   readonly endedPeriodName: string | null;
-  readonly endedMainMenuId?: string;
+  readonly pricingMenuId?: string;
   readonly audience: "customer" | "staff";
   versionId: string;
   /** The live document's `root`. */
@@ -488,7 +488,7 @@ export interface MenuState {
     /** The period that ended earlier this business day whose menu this is, while no running
      * period offers it; else null. */
     readonly endedPeriodName: string | null;
-    readonly endedMainMenuId?: string;
+    readonly pricingMenuId?: string;
   }[];
   unavailable: MenuUnavailable;
   /** Moves when today's periods, their last orders, the Routes, the category tree, or the stations'

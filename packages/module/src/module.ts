@@ -361,7 +361,7 @@ export interface ZoneMenu {
    * period offers it; else null, and null on a read that resolves no service period
    * (`withDefault: false`). */
   readonly endedPeriodName: string | null;
-  readonly endedMainMenuId?: string;
+  readonly pricingMenuId?: string;
   readonly audience: "customer" | "staff";
   readonly versionId: string;
   readonly structure: { readonly members: readonly ZoneMenuMember[] };
@@ -428,7 +428,7 @@ export interface ZoneMenuState {
     /** The period that ended earlier this business day whose menu this is, while no running
      * period offers it; else null. */
     readonly endedPeriodName: string | null;
-    readonly endedMainMenuId?: string;
+    readonly pricingMenuId?: string;
   }[];
   readonly unavailable: ZoneUnavailable;
   /** Digest of current course, reporting category, deleted modifier lists and

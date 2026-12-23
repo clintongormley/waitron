@@ -26,9 +26,23 @@ export function menusMoved(loaded: readonly TillZoneMenu[], polled: MenuState["m
         own?.versionId !== menu.versionId ||
         own.orderable !== menu.orderable ||
         own.endedPeriodName !== menu.endedPeriodName ||
-        own.endedMainMenuId !== menu.endedMainMenuId
+        own.pricingMenuId !== menu.pricingMenuId
       );
     })
+  );
+}
+
+type PriceMenu = Pick<
+  TillZoneMenu,
+  "id" | "orderable" | "isDefault" | "audience" | "endedPeriodName" | "pricingMenuId"
+>;
+
+export function pricingMenu(menus: readonly PriceMenu[], source?: PriceMenu) {
+  if (source?.pricingMenuId || source?.endedPeriodName != null) return source.pricingMenuId;
+  const running = menus.filter((row) => row.orderable && row.endedPeriodName === null);
+  return (
+    running.find((row) => row.pricingMenuId)?.pricingMenuId ??
+    running.find((row) => row.isDefault && row.audience === "customer")?.id
   );
 }
 
@@ -77,11 +91,8 @@ export class ZoneOfferIndex {
   ): boolean {
     const previous = this.#mainByMenu;
     const versions = this.versions;
-    const main = zoneOffers.menus.find(
-      (menu) => menu.orderable && menu.isDefault && menu.audience === "customer",
-    )?.id;
     this.#mainByMenu = new Map(
-      zoneOffers.menus.map((menu) => [menu.id, menu.orderable ? main : menu.endedMainMenuId]),
+      zoneOffers.menus.map((menu) => [menu.id, pricingMenu(zoneOffers.menus, menu)]),
     );
     this.selectable = new Set(
       zoneOffers.menus.filter((menu) => menu.orderable).map((menu) => menu.id),
