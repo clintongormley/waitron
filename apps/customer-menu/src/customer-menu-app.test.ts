@@ -802,7 +802,7 @@ it("checks only on request, shows the box price and clears it on editing", async
   const check = page.getByRole("button", { name: "Check order" });
   expect(check.query()).toBeTruthy();
   await check.click();
-  const lastRequest = () => read.mock.calls.findLast(([url]) => url === "/_order/api/check")![1];
+  const lastRequest = () => read.mock.calls.filter(([u]) => u === "/_order/api/check").at(-1)![1];
   const request = lastRequest();
   expect(request?.method).toBe("POST");
   expect(new Headers(request?.headers).get("Authorization")).toBe("Bearer visitor");
