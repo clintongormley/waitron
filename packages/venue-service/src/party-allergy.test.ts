@@ -63,7 +63,10 @@ it("keeps earlier guests when another phone answers and lets staff correct the l
     answer: "allergies",
     changedBy: null,
     revision: 0,
-    guests: [{ ...guest, id: first.guests[0]!.id }, second],
+    guests: [
+      { ...guest, id: first.guests[0]!.id, position: 0 },
+      { ...second, position: 1 },
+    ],
   });
   expect(await save({ answer: "none", guests: [] })).toMatchObject({
     changedBy: actor,
@@ -433,6 +436,18 @@ it("moves a draft tick to its corresponding working dish and keeps unsubmitted t
   );
   await tx((t) => t.delete(orderDraftLines).where(eq(orderDraftLines.id, a)));
   expect((await read()).ticks).toHaveLength(2);
+});
+
+it("credits the waiter with the combined list from two guest answers", async () => {
+  const [other] = await suite.db.insert(parties).values({ openedBy: actor }).returning();
+  const answer = { answer: "allergies", guests: [guest] };
+  await tx(async (t) => {
+    await allergy.writePartyAllergy(t, partyId, answer, customer);
+    await allergy.writePartyAllergy(t, other!.id, answer, customer);
+    await allergy.mergePartyAllergies(t, other!.id, partyId, actor);
+  });
+  expect(await read()).toMatchObject({ changedBy: actor, guests: [guest, guest] });
+  expect((await read(other!.id)).answer).toBeNull();
 });
 
 it("merges guests with identical Who labels without losing ids or ticks", async () => {

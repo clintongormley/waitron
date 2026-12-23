@@ -801,11 +801,27 @@ describe("extras lines follow their dish", () => {
         parentLineId: workingOrderLines.parentLineId,
         groupId: workingOrderLines.groupId,
         creditedTo: workingOrderLines.creditedTo,
+        phoneId: workingOrderLines.phoneId,
       })
       .from(workingOrderLines)
       .where(eq(workingOrderLines.workingOrderId, tabId))
       .orderBy(workingOrderLines.lineNo);
   }
+
+  it("keeps the guest phone on an extra Mia adds to a held dish", async () => {
+    const v = await setupVenue();
+    const s = await seated(v);
+    await submit(v, s.partyId, [{ release: "hold", lines: [line(v, "steak")] }]);
+    const [steak] = await linesOfBill(s.tabId);
+    const phoneId = randomUUID();
+    await db
+      .update(workingOrderLines)
+      .set({ creditedTo: null, phoneId })
+      .where(eq(workingOrderLines.id, steak!.id));
+    const patch = { portionLineNos: [], extras: steakWithSauce(v).extras! };
+    await changeLine(v, s.tabId, steak!.lineNo, patch, MIA);
+    expect((await allLinesOf(s.tabId))[1]).toMatchObject({ phoneId, creditedTo: null });
+  });
 
   it("puts a submitted dish's extras in its group, credited to the same operator", async () => {
     const v = await setupVenue();

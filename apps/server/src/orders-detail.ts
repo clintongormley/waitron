@@ -311,6 +311,7 @@ async function readBillLines(tx: Transaction, billId: string): Promise<OrderLine
       ...staffUnitColumns,
       total: workingOrderLines.lineTotal,
       listUnitPrice: workingOrderLines.listUnitPriceGross,
+      setMenuLineId: workingOrderLines.setMenuLineId,
       online: sql<number>`${workingOrderLines.phoneId} is not null`,
       creditedTo: workingOrderLines.creditedTo,
       creditedToName: persons.displayName,
@@ -324,8 +325,15 @@ async function readBillLines(tx: Transaction, billId: string): Promise<OrderLine
     stored.map((line) => line.id),
   );
   const unitNames = await readStaffDishUnits(tx, stored);
+  // The first dish supplies the label only. Its phone does not own the whole set.
+  const menuOnline = new Map<string, number>();
+  for (const { setMenuLineId, online } of stored) {
+    if (setMenuLineId !== null && !menuOnline.has(setMenuLineId))
+      menuOnline.set(setMenuLineId, online);
+  }
   const lines = stored.map((line) => ({
     ...line,
+    online: menuOnline.get(line.id) ?? line.online,
     unitName: unitNames.get(line.id) ?? null,
     measured: line.wholePortion === null ? null : !line.wholePortion,
     sentNutrition: saved.get(line.id) ?? null,

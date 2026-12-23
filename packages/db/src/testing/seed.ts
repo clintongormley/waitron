@@ -500,7 +500,12 @@ export async function clearPartyAllergyForTest(
   await db.delete(partyAllergyGuests).where(eq(partyAllergyGuests.partyId, partyId));
   await db
     .update(parties)
-    .set({ allergyAnswer: null, allergyAnsweredBy: null, allergyAnsweredAt: null })
+    .set({
+      allergyAnswer: null,
+      allergyAnsweredByCustomer: false,
+      allergyAnsweredBy: null,
+      allergyAnsweredAt: null,
+    })
     .where(eq(parties.id, partyId));
 }
 

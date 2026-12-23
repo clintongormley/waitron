@@ -132,6 +132,7 @@ export interface EditableLine {
   groupId: string | null;
   groupState: string | null;
   creditedTo: string | null;
+  phoneId: string | null;
   /** A comp or discount has stamped it (`list_unit_price_gross` is set), or one is held on it. */
   adjusted: boolean;
   /** A discount is held on this row itself, not only on its extras. */
@@ -396,6 +397,7 @@ export async function readEditableOrder(tx: Transaction, orderId: string): Promi
       groupId: workingOrderLines.groupId,
       groupState: orderGroups.state,
       creditedTo: workingOrderLines.creditedTo,
+      phoneId: workingOrderLines.phoneId,
       ticketId: ticketItems.id,
       requestedAt: ticketItems.requestedAt,
       holdPaperQueued: ticketItems.holdPaperQueued,
@@ -446,6 +448,7 @@ export async function readEditableOrder(tx: Transaction, orderId: string): Promi
       groupId: row.groupId,
       groupState: row.groupState,
       creditedTo: row.creditedTo,
+      phoneId: row.phoneId,
       adjusted: row.listUnitPriceGross !== null || row.holdsDiscount === 1,
       holdsDiscount: row.holdsDiscount === 1,
       ticket:
