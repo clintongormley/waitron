@@ -507,11 +507,8 @@ export const catalanPrinters = {
   "equipment_profiles.reader_paired": "S’ha aparellat {name}",
   "equipment_profiles.reader_heading": "Quins perfils de dispositiu hi cobren amb targeta?",
   "equipment_profiles.printer_heading": "Quins perfils de dispositiu la poden fer servir?",
-  "equipment_profiles.receipt": "Per a tiquets i comprovants de pagament.",
-  "equipment_profiles.office": "Per a factures.",
   "equipment_profiles.reader_unavailable":
     "Els pagaments amb targeta estan desactivats en aquest perfil",
-  "equipment_profiles.reader_later": "Pots canviar-ho més endavant a Perfils de dispositiu.",
   "equipment_profiles.add_another_reader": "Afegeix un altre lector",
   "equipment_profiles.empty": "No hi ha cap perfil de dispositiu disponible.",
   "equipment_profiles.leave": "Deixa sense assignar",
@@ -721,7 +718,6 @@ export const valencianPrinters = {
   "demo_printer.empty": "Encara no s’ha imprés res.",
   "equipment_profiles.reader_unavailable":
     "Els pagaments amb targeta estan desactivats en este perfil",
-  "equipment_profiles.reader_later": "Pots canviar-ho més avant en Perfils de dispositiu.",
   "equipment_profiles.add_another_reader": "Afig un altre lector",
   "equipment_profiles.printer_heading": "Quins perfils de dispositiu la poden usar?",
   "equipment_profiles.save": "Guarda els perfils",

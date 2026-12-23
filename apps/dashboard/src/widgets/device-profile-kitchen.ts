@@ -217,12 +217,8 @@ export function renderTillKitchenChoice({
     ),
   }));
   const hint =
-    selected === "station"
-      ? t(
-          kitchenDisplay
-            ? "device_profiles.kitchen_hint.station"
-            : "device_profiles.till.kitchen_hint.station",
-        )
+    selected === "station" && !kitchenDisplay
+      ? t("device_profiles.till.kitchen_hint.station")
       : selected === "pass_monitor"
         ? t("device_profiles.till.kitchen_hint.pass_monitor")
         : "";

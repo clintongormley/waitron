@@ -1,4 +1,4 @@
-import { LitElement, css, html, nothing } from "lit";
+import { LitElement, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   baseStyles,
@@ -38,16 +38,6 @@ export class EquipmentProfilePicker extends LitElement {
     dashboardReadNoticeStyles,
     tickListStyles,
     pairedHeadingStyles,
-    css`
-      .hint {
-        display: block;
-        color: var(--wt-color-text-muted);
-      }
-      .later {
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-md);
-      }
-    `,
   ];
 
   @property({ attribute: false }) assignment!: EquipmentProfileAssignment;
@@ -155,7 +145,7 @@ export class EquipmentProfilePicker extends LitElement {
         reader
           ? html`${pairedHeadingTick}
               <p>${t("equipment_profiles.reader_heading")}</p>`
-          : html`<p>${name}<span class="hint">${t(`equipment_profiles.${kind}`)}</span></p>`
+          : html`<p>${name}</p>`
       }
       ${
         this.choices === undefined
@@ -185,7 +175,6 @@ export class EquipmentProfilePicker extends LitElement {
                 })}
               </fieldset>`
       }
-      ${reader ? html`<p class="later">${t("equipment_profiles.reader_later")}</p>` : nothing}
       <wt-form-actions
         slot="footer"
         .error=${failed || this.error === null ? "" : codeMessage(codeOf(this.error.cause))}

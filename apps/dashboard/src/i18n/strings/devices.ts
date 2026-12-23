@@ -116,14 +116,6 @@ export const catalanDevices = {
   "device_profiles.purpose.waiter": "Telèfon o tauleta de cambrer",
   "device_profiles.purpose.station": "Pantalla d’estació de cuina",
   "device_profiles.purpose.pass": "Pantalla del passe",
-  "device_profiles.purpose_detail.counter":
-    "Una caixa fixa a la barra o al taulell. Pren comandes, cobra en efectiu i amb targeta, imprimeix rebuts i obre el calaix.",
-  "device_profiles.purpose_detail.waiter":
-    "Per dur per la sala. Pren comandes a taula i cobra amb targeta.",
-  "device_profiles.purpose_detail.station":
-    "Una pantalla en una estació de cuina. Mostra els plats de l’estació per marcar-los com a llestos.",
-  "device_profiles.purpose_detail.pass":
-    "Una pantalla al passe. Mostra els plats de totes les estacions per enviar-los a preparar i donar-los sortida.",
   "device_profiles.purpose_note":
     "No podràs canviar el tipus més endavant. Per passar d’un perfil de caixa a un de cuina, afegeix un perfil nou.",
   "device_profiles.purpose_next": "Següent",
@@ -189,8 +181,6 @@ export const catalanDevices = {
   "device_profiles.capability.close-deferred": "Tanca comptes per cobrar-los més endavant",
   "device_profiles.printers_loading": "Carregant les impressores…",
   "device_profiles.kitchen_question": "Quina pantalla mostra",
-  "device_profiles.kitchen_hint.station":
-    "Mostra els plats de les seves estacions perquè el personal de cuina els marqui com a preparats.",
   "device_profiles.kitchen_action.move": "Mou plats a una altra estació",
   "device_profiles.scope_no_kitchen_screen": "Cap pantalla",
   "device_profiles.kitchen_choice.station": "Estació",
@@ -215,7 +205,7 @@ export const catalanDevices = {
   "device_profiles.printer_default": "Predeterminada",
   "device_profiles.printer_make_default": "Fes-la predeterminada",
   "device_profiles.printer_jobs_hint":
-    "Marca què fa cada impressora per a aquesta caixa. Si dues impressores fan la mateixa tasca, la caixa fa servir la marcada com a Predeterminada i ofereix l’altra.",
+    "Si dues impressores fan la mateixa tasca, la caixa fa servir la marcada com a Predeterminada i ofereix l’altra.",
   "device_profiles.printer_invoice_only": "Només factures",
   "device_profiles.err_printer_default_not_listed":
     "La impressora predeterminada no està assignada a aquesta tasca.",
@@ -253,8 +243,7 @@ export const catalanDevices = {
   "device_profiles.till.pass_requires_ready": "També cal «Marca els plats com a preparats».",
   "device_profiles.till.kitchen_question": "Quina pantalla de cuina pot obrir aquesta caixa?",
   "device_profiles.till.kitchen_none": "Cap",
-  "device_profiles.till.kitchen_hint.station":
-    "Mostra els plats de les seves estacions. Durant el servei, s’obre en un dispositiu de mà.",
+  "device_profiles.till.kitchen_hint.station": "Durant el servei, s’obre en un dispositiu de mà.",
   "device_profiles.till.kitchen_hint.pass_monitor":
     "Mostra el passe sense les accions de donar sortida ni de marcar com a preparat.",
   "device_profiles.till.stored_pass_actions": "Les accions del passe continuen activades.",
@@ -368,14 +357,6 @@ export const valencianDevices = {
   "device_profiles.purpose.waiter": "Telèfon o tauleta de cambrer",
   "device_profiles.purpose.station": "Pantalla d’estació de cuina",
   "device_profiles.purpose.pass": "Pantalla del passe",
-  "device_profiles.purpose_detail.counter":
-    "Una caixa fixa a la barra o al taulell. Pren comandes, cobra en efectiu i amb targeta, imprimix rebuts i obri el calaix.",
-  "device_profiles.purpose_detail.waiter":
-    "Per a portar per la sala. Pren comandes a taula i cobra amb targeta.",
-  "device_profiles.purpose_detail.station":
-    "Una pantalla en una estació de cuina. Mostra els plats de l’estació per a marcar-los com a llestos.",
-  "device_profiles.purpose_detail.pass":
-    "Una pantalla al passe. Mostra els plats de totes les estacions per a enviar-los a preparar i donar-los eixida.",
   "device_profiles.purpose_note":
     "No podràs canviar el tipus més avant. Per a passar d’un perfil de caixa a un de cuina, afig un perfil nou.",
   "device_profiles.purpose_next": "Següent",
@@ -414,13 +395,10 @@ export const valencianDevices = {
   "device_profiles.till.pass_actions":
     "Marca les comandes com a preparades i envia els ordres de plat pendents del passe",
   "device_profiles.till.kitchen_question": "Quina pantalla de cuina pot obrir esta caixa?",
-  "device_profiles.till.kitchen_hint.station":
-    "Mostra els plats de les seues estacions. Durant el servici, s’obri en un dispositiu de mà.",
+  "device_profiles.till.kitchen_hint.station": "Durant el servici, s’obri en un dispositiu de mà.",
   "device_profiles.till.kitchen_hint.pass_monitor":
     "Mostra el passe sense les accions de donar eixida ni de marcar com a preparat.",
   "device_profiles.till.stored_opening": "La pantalla inicial guardada no està disponible.",
-  "device_profiles.kitchen_hint.station":
-    "Mostra els plats de les seues estacions perquè el personal de cuina els marque com a preparats.",
   "device_profiles.err_department_required":
     "Este perfil no té cap departament per a prendre comandes.",
   "device_profiles.err_department":

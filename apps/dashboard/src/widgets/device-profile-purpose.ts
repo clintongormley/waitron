@@ -25,16 +25,10 @@ export const profilePurposeStyles = css`
     margin-block-end: var(--wt-space-5);
   }
   .purpose-options wt-choice-tile::part(button) {
-    align-items: start;
     block-size: 100%;
-    min-block-size: 120px;
     padding: var(--wt-space-4) var(--wt-space-5);
     background: var(--wt-color-surface);
     font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
-  }
-  .purpose-options wt-choice-tile::part(detail) {
-    margin-block-start: var(--wt-space-1);
-    font-size: var(--wt-font-size-md);
   }
   .profile-purpose wt-form-actions {
     margin-block-start: auto;
@@ -67,10 +61,7 @@ export function renderProfilePurpose(
             .label=${t(`device_profiles.purpose.${purpose}`)}
             .selected=${purpose === selected}
             @click=${() => select(purpose)}
-            ><span slot="detail"
-              >${t(`device_profiles.purpose_detail.${purpose}`)}</span
-            ></wt-choice-tile
-          >`,
+          ></wt-choice-tile>`,
       )}
     </div>
     <p>${t("device_profiles.purpose_note")}</p>

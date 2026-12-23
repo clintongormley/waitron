@@ -2678,10 +2678,7 @@ export const en = {
   "equipment_profiles.reader_paired": "{name} is paired",
   "equipment_profiles.reader_heading": "Which device profiles take card payments on it?",
   "equipment_profiles.printer_heading": "Which device profiles can use it?",
-  "equipment_profiles.receipt": "For receipts and payment slips.",
-  "equipment_profiles.office": "For invoices.",
   "equipment_profiles.reader_unavailable": "Card payments are off in this profile",
-  "equipment_profiles.reader_later": "You can change this later in Device profiles.",
   "equipment_profiles.add_another_reader": "Add another reader",
   "equipment_profiles.empty": "No device profiles available.",
   "equipment_profiles.leave": "Leave unassigned",
@@ -3703,14 +3700,6 @@ export const en = {
   "device_profiles.purpose.waiter": "Waiter's phone or tablet",
   "device_profiles.purpose.station": "Kitchen station screen",
   "device_profiles.purpose.pass": "Pass screen",
-  "device_profiles.purpose_detail.counter":
-    "A fixed till at the bar or counter. Takes orders, cash and cards, prints receipts, opens the drawer.",
-  "device_profiles.purpose_detail.waiter":
-    "Carried around the floor. Takes orders at the table and payment by card.",
-  "device_profiles.purpose_detail.station":
-    "A screen at a cooking station. Shows that station's dishes to mark ready.",
-  "device_profiles.purpose_detail.pass":
-    "A screen at the pass. Shows every station's dishes to fire and send out.",
   "device_profiles.purpose_note":
     "You can't change this later. To make a kitchen version of a till profile, add a new one.",
   "device_profiles.purpose_next": "Next",
@@ -3777,8 +3766,6 @@ export const en = {
   "device_profiles.capability.close-deferred": "Closes bills as deferred payments",
   "device_profiles.printers_loading": "Loading printers…",
   "device_profiles.kitchen_question": "Which screen it shows",
-  "device_profiles.kitchen_hint.station":
-    "Shows the dishes for its stations; cooks mark them ready.",
   "device_profiles.kitchen_action.move": "Moves dishes to another station",
   "device_profiles.scope_no_kitchen_screen": "No screen",
   "device_profiles.kitchen_choice.station": "Station",
@@ -3803,7 +3790,7 @@ export const en = {
   "device_profiles.printer_default": "Default",
   "device_profiles.printer_make_default": "Make default",
   "device_profiles.printer_jobs_hint":
-    "Tick what each printer does for this till. Where two printers do the same job, the till uses the one marked Default and offers the other.",
+    "Where two printers do the same job, the till uses the one marked Default and offers the other.",
   "device_profiles.printer_invoice_only": "Invoices only",
   "device_profiles.err_printer_default_not_listed":
     "The default printer is not assigned to this job.",
@@ -3838,8 +3825,7 @@ export const en = {
   "device_profiles.till.pass_requires_ready": "Also needs Marks dishes ready.",
   "device_profiles.till.kitchen_question": "Which kitchen screen can this till open?",
   "device_profiles.till.kitchen_none": "None",
-  "device_profiles.till.kitchen_hint.station":
-    "Shows dishes for its stations. In service, it opens on a handheld.",
+  "device_profiles.till.kitchen_hint.station": "In service, it opens on a handheld.",
   "device_profiles.till.kitchen_hint.pass_monitor": "Shows the pass without Fire or Ready.",
   "device_profiles.till.stored_pass_actions": "Pass actions are still switched on.",
   "device_profiles.till.stored_opening": "The saved opening screen is unavailable.",
@@ -8131,11 +8117,8 @@ export const es: Record<StringKey, string> = {
   "equipment_profiles.reader_paired": "Se ha emparejado {name}",
   "equipment_profiles.reader_heading": "¿Qué perfiles de dispositivo cobran con tarjeta en él?",
   "equipment_profiles.printer_heading": "¿Qué perfiles de dispositivo pueden usarla?",
-  "equipment_profiles.receipt": "Para recibos y justificantes de pago.",
-  "equipment_profiles.office": "Para facturas.",
   "equipment_profiles.reader_unavailable":
     "Los pagos con tarjeta están desactivados en este perfil",
-  "equipment_profiles.reader_later": "Puedes cambiarlo más adelante en Perfiles de dispositivo.",
   "equipment_profiles.add_another_reader": "Añadir otro lector",
   "equipment_profiles.empty": "No hay perfiles de dispositivo disponibles.",
   "equipment_profiles.leave": "Dejar sin asignar",
@@ -9189,14 +9172,6 @@ export const es: Record<StringKey, string> = {
   "device_profiles.purpose.waiter": "Teléfono o tableta de camarero",
   "device_profiles.purpose.station": "Pantalla de estación de cocina",
   "device_profiles.purpose.pass": "Pantalla del pase",
-  "device_profiles.purpose_detail.counter":
-    "Una caja fija en la barra o el mostrador. Toma pedidos, cobra en efectivo y con tarjeta, imprime recibos y abre el cajón.",
-  "device_profiles.purpose_detail.waiter":
-    "Para llevar por el local. Toma pedidos en la mesa y cobra con tarjeta.",
-  "device_profiles.purpose_detail.station":
-    "Una pantalla en una estación de cocina. Muestra los platos de la estación para marcarlos como listos.",
-  "device_profiles.purpose_detail.pass":
-    "Una pantalla en el pase. Muestra los platos de todas las estaciones para mandar a preparar y dar salida.",
   "device_profiles.purpose_note":
     "No podrás cambiar el tipo más adelante. Para pasar de un perfil de caja a uno de cocina, añade un perfil nuevo.",
   "device_profiles.purpose_next": "Siguiente",
@@ -9263,8 +9238,6 @@ export const es: Record<StringKey, string> = {
   "device_profiles.capability.close-deferred": "Cierra cuentas como pago aplazado",
   "device_profiles.printers_loading": "Cargando impresoras…",
   "device_profiles.kitchen_question": "Qué pantalla muestra",
-  "device_profiles.kitchen_hint.station":
-    "Muestra los platos de sus estaciones para que el personal de cocina los marque como listos.",
   "device_profiles.kitchen_action.move": "Mueve platos a otra estación",
   "device_profiles.scope_no_kitchen_screen": "Sin pantalla",
   "device_profiles.kitchen_choice.station": "Estación",
@@ -9289,7 +9262,7 @@ export const es: Record<StringKey, string> = {
   "device_profiles.printer_default": "Predeterminada",
   "device_profiles.printer_make_default": "Hacer predeterminada",
   "device_profiles.printer_jobs_hint":
-    "Marca qué hace cada impresora para esta caja. Si dos impresoras hacen la misma tarea, la caja usa la marcada como Predeterminada y ofrece la otra.",
+    "Si dos impresoras hacen la misma tarea, la caja usa la marcada como Predeterminada y ofrece la otra.",
   "device_profiles.printer_invoice_only": "Solo facturas",
   "device_profiles.err_printer_default_not_listed":
     "La impresora predeterminada no está asignada a esta tarea.",
@@ -9326,7 +9299,7 @@ export const es: Record<StringKey, string> = {
   "device_profiles.till.kitchen_question": "¿Qué pantalla de cocina puede abrir esta caja?",
   "device_profiles.till.kitchen_none": "Ninguna",
   "device_profiles.till.kitchen_hint.station":
-    "Muestra los platos de sus estaciones. Durante el servicio, se abre en un dispositivo de mano.",
+    "Durante el servicio, se abre en un dispositivo de mano.",
   "device_profiles.till.kitchen_hint.pass_monitor":
     "Muestra el pase sin las acciones de dar salida o marcar como listo.",
   "device_profiles.till.stored_pass_actions": "Las acciones del pase siguen activadas.",

@@ -67,10 +67,7 @@ it("names the step after the paired reader, with a tick, and asks which profiles
   const paragraphs = [...root().querySelectorAll("wt-dialog > p")].map((p) =>
     p.textContent?.trim(),
   );
-  expect(paragraphs).toEqual([
-    t("equipment_profiles.reader_heading"),
-    t("equipment_profiles.reader_later"),
-  ]);
+  expect(paragraphs).toEqual([t("equipment_profiles.reader_heading")]);
   expect(tick("deli").checked).toBe(true);
   expect(tick("kitchen").disabled).toBe(true);
   expect(root().querySelector("#equipment-profile-kitchen-description")?.textContent).toBe(
