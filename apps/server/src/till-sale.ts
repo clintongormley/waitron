@@ -1,3 +1,4 @@
+import { collectionSchedule } from "@waitron/db";
 import { outsideCardDetails } from "./outside-card.js";
 import type { TenderBlock, TillSaleResult } from "@waitron/orders-sales/receipt-sale-types.js";
 import { readReceiptPresentation } from "./receipt-presentation.js";
@@ -465,6 +466,13 @@ export async function fireDishesAtPayment(
   // The order's party as the caller already read it in `tx`; omitted, it is read here.
   partyId?: string | null,
 ): Promise<DishesNotSent | null> {
+  if ("customerPayment" in cfg) {
+    const [schedule] = await tx
+      .select()
+      .from(collectionSchedule)
+      .where(eq(collectionSchedule.orderId, workingOrderId));
+    if (schedule && schedule.prepareAt > new Date().toISOString()) return null;
+  }
   const serviceContext = await VENUE_SERVICE.findOrderContext(tx, workingOrderId);
   if (serviceContext?.tablePayFirst === true) return releasePaidTableRound(tx, cfg, workingOrderId);
   if ((serviceContext?.serviceMode ?? "prepay") !== "prepay") {

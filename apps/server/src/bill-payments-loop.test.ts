@@ -2,6 +2,7 @@ import { reopenInPlace } from "./testing/split-after-print-fixture.js";
 import { getHeldOrder, listHeldOrders } from "./working-order-held-read.js";
 import { requireEditableOrder } from "./working-order-edit-state.js";
 import { abandonHeldOrder } from "./working-order-held-write.js";
+import { saveCollection } from "@waitron/orders-sales/collection.js";
 import { managementPayments } from "./testing/later-sale-date-fixture.js";
 import { billRefundFields } from "./testing/bill-payment-fixture.js";
 import { ordersWithUnfiledPayment } from "./till-sale.js";
@@ -1393,6 +1394,32 @@ it("recovers a captured customer payment once after refused issuance and queues 
       sql`select t.id from ticket_items t join working_order_lines l on t.working_order_line_id = l.id where l.working_order_id = ${id}`,
     ),
   ).toHaveLength(1);
+});
+
+it("emails a Later order at payment without sending dishes or printing early", async () => {
+  const { id, recipient } = await customerOrder(true);
+  const jobs = () => venue.db.all(sql`select id from print_jobs order by id`);
+  const before = jobs();
+  const lastOrdersAt = new Date(Date.now() + 600_000);
+  await inTx(venue, (tx) =>
+    saveCollection(
+      tx,
+      id,
+      { wantedAt: new Date(+lastOrdersAt + 600_000), lastOrdersAt },
+      { name: "Sam", email: recipient, language: "en" },
+    ),
+  );
+  expect(await settle()).toMatchObject({ received: 1, errors: [] });
+  expect(
+    venue.db.all(sql`select d.recipient from invoice_deliveries d
+    join outgoing_mail m on m.subject_id = d.id and m.kind = 'invoice' join sales s on s.id=d.sale_id where s.working_order_id=${id}`),
+  ).toEqual([{ recipient }]);
+  expect(
+    venue.db.all(
+      sql`select t.id from ticket_items t join working_order_lines l on l.id=t.working_order_line_id where l.working_order_id=${id}`,
+    ),
+  ).toEqual([]);
+  expect(jobs()).toEqual(before);
 });
 
 it("prints a staff copy of the customer's emailed receipt", async () => {
