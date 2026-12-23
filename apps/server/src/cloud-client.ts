@@ -38,7 +38,6 @@ import { join, resolve } from "node:path";
 import { AppError } from "@waitron/shared";
 import {
   freshHandoverTunnelKey,
-  readTunnelPublicKey,
   remoteAccessEnabledFor,
   writeTunnelConfiguration,
 } from "./cloud-tunnel.js";
@@ -379,6 +378,7 @@ export function createCloudConnection(options: CloudConnectionOptions) {
       state.privateKey,
       (value) => readView(value, state),
       state.goLive !== undefined,
+      true,
     );
   }
   async function requestPairing<T>(
@@ -387,6 +387,7 @@ export function createCloudConnection(options: CloudConnectionOptions) {
     privateKey: string,
     readReply: (value: unknown) => T,
     reportBindingConflict = false,
+    byCode = false,
   ): Promise<T> {
     const signature = signCloudPayload(bytes, privateKey);
     try {
@@ -403,6 +404,9 @@ export function createCloudConnection(options: CloudConnectionOptions) {
         if (record(value)) {
           if (value.error === "pairing_unavailable")
             throw new AppError("cloud.request_unavailable", {});
+          // When signing in, the same refusal concerns the account, not another box.
+          if (byCode && value.error === "registration_conflict")
+            throw new AppError("cloud.registration_conflict", {});
           if (
             reportBindingConflict &&
             (value.error === "business_match_ambiguous" ||
@@ -798,7 +802,8 @@ export function createCloudConnection(options: CloudConnectionOptions) {
         }
       }, true);
     },
-    async refresh(signal?: AbortSignal, onTunnelError?: (error: unknown) => void) {
+    /** `pressed`: a person asked, so a tunnel key Cloud refused may be replaced. */
+    async refresh(signal?: AbortSignal, onTunnelError?: (error: unknown) => void, pressed = false) {
       return run(async () => {
         let state: SavedCloudState | undefined;
         try {
@@ -828,13 +833,9 @@ export function createCloudConnection(options: CloudConnectionOptions) {
           await client.refresh(signal);
           await resumeGoLive(state, options, writeState, project, true);
           if (options.tunnelDir && !state.lifecycle?.revoked && remoteAccessEnabledFor(state)) {
-            const peerPublicKey = await readTunnelPublicKey(options.tunnelDir);
-            if (peerPublicKey === undefined) return project(state);
-            const remote = state.lifecycle?.view?.services.find(
-              (s) => s.service === "remote_access",
-            );
-            if (remote?.configuration.peerPublicKey !== peerPublicKey) {
-              await client.provisionTunnel(peerPublicKey, signal).catch((error: unknown) => {
+            const key = await client.unplacedTunnelKey(options.tunnelDir, pressed, signal);
+            if (key !== undefined) {
+              await client.provisionTunnel(key, signal).catch((error: unknown) => {
                 if (options.environment !== "production" || !onTunnelError || signal?.aborted)
                   throw error;
                 onTunnelError(error);

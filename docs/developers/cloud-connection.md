@@ -18,6 +18,11 @@ code, enter the one shown locally. Then approve the business in Cloud. Return to
 the organisation and business, then choose **Connect this venue**. The server checks
 your local permission and its primary role again before signing the final request.
 
+If another box is still registered for the venue, Cloud refuses that final request with
+`registration_conflict` and the box reports `cloud.registration_conflict`: “Another box is still
+connected to Waitron Cloud for this venue.” The approved request stays saved, so **Check
+connection** and **Connect this venue** can both be used again until the request expires.
+
 Connected means the installation is registered. Remote access and backups remain
 unconfigured until provisioned. Local remote-access operator setup is implemented;
 managed backup setup follows separately. The screen shows configuration
@@ -50,8 +55,10 @@ writer and runtime apply the returned placement separately.
 
 A lost reply is retried with the same saved key and a fresh request identifier. A
 `placement_conflict` refusal is remembered in `cloud/connection.json` as `tunnelConflict: true`, so
-restarting does not keep submitting a key Cloud has refused. The caller neither replaces the
-container key nor rotates the Cloud placement. A later configuration that already matches the
+neither the minute's job nor a restart submits again. Pressing **Refresh status** asks the
+container for a fresh key and submits it once. If Cloud refuses that key too, the conflict is saved
+again. If the container publishes no key within eight seconds, the press reports the conflict and
+submits nothing. A press with no saved conflict keeps the container's key. A later configuration that already matches the
 saved key needs no new submission, including while its service reports a failure. A tunnel refusal
 leaves the successful Cloud control read available to the other services. A `remote_plan_required`
 refusal appears when you open **Cloud services** and tells you to start the venue’s free trial in

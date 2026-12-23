@@ -338,6 +338,15 @@ l’AEAT i que este servidor no ha emès apareixeran a **Factures que té l’AE
 **Exporta estos casos per a l’assessor fiscal** i dona-li el fitxer. No tornes a introduir estes vendes. L’AEAT ja les
 té.
 
+Si el local fa servir Waitron Cloud, torna a connectar el servidor recuperat:
+
+- A **Sistema → Serveis al núvol**, tria **Connecta’t a Cloud** o **Inicia sessió a Waitron Cloud**,
+  l’opció que aparega.
+- Si el servidor mostra un codi, tria **Obre Cloud** i demana al propietari de Cloud que hi
+  aprove la sol·licitud. De tornada al servidor, tria **Comprova la connexió** i després **Connecta
+  este local**.
+- Si l’accés remot està desactivat, tria **Activa l’accés remot**.
+
 ## Conflicte de facturació en un servidor en funcionament {#invoice-conflict}
 
 Si el servidor conserva les comandes i els pagaments però deixa d’emetre factures per un conflicte d’identitat, fes

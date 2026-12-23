@@ -315,6 +315,15 @@ tiene y que este servidor no emitió aparecerán entonces en **Facturas que la
 AEAT tiene y este servidor no emitió**. Elige **Exportar estos casos para tu asesor fiscal** y
 entrégale el archivo. No vuelvas a registrar esas ventas: la AEAT ya las tiene.
 
+Si el local usa Waitron Cloud, vuelve a conectar el servidor recuperado:
+
+- En **Sistema → Servicios Cloud**, elige **Conectar con Cloud** o **Iniciar sesión en Waitron
+  Cloud**, la opción que aparezca.
+- Si el servidor muestra un código, elige **Abrir Cloud** y pide al propietario de Cloud que
+  apruebe allí la solicitud. De vuelta en el servidor, elige **Comprobar conexión** y después
+  **Conectar este local**.
+- Si el acceso remoto está desactivado, elige **Activar el acceso remoto**.
+
 ## Un conflicto de facturación en un servidor en marcha {#invoice-conflict}
 
 Si el servidor conserva tus pedidos y pagos pero deja de emitir facturas por un conflicto de

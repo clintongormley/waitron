@@ -204,6 +204,22 @@ it("persists the fresh Demo signing key before Start and reuses it after cancell
   }
 });
 
+it("does not blame another box when Cloud refuses a sign-in's registration", async () => {
+  const f = await installedSignInFixture(true);
+  const cloud = vi
+    .spyOn(globalThis, "fetch")
+    .mockResolvedValue(Response.json({ error: "registration_conflict" }, { status: 400 }));
+  try {
+    await expect(
+      f.client().startSignIn({ ...f.binding, kind: "setup" }, f.authorize, () => setupAdmin),
+    ).rejects.toMatchObject({ code: "cloud.unavailable" });
+    expect(cloud).toHaveBeenCalledOnce();
+  } finally {
+    cloud.mockRestore();
+    await f.close();
+  }
+});
+
 it("uses one key when Demo is chosen first and Prepare second", async () => {
   for (const freshKey of [false, true]) {
     const f = await installedSignInFixture(true, false, freshKey);

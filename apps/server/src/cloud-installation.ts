@@ -11,7 +11,7 @@ import type {
   CloudRegistration,
   CloudInstallationCredentials,
 } from "./cloud-client-types.js";
-import { remoteAccessListed } from "./cloud-tunnel.js";
+import { freshHandoverTunnelKey, readTunnelPublicKey, remoteAccessListed } from "./cloud-tunnel.js";
 import "./errors.js";
 type Action = "renew" | "configuration" | "report" | "revoke";
 interface Envelope {
@@ -521,6 +521,16 @@ export function installationClient<T extends CloudInstallationCredentials>(
     await save(state);
   }
   return {
+    async unplacedTunnelKey(directory: string, pressed: boolean, signal?: AbortSignal) {
+      const saved = await readTunnelPublicKey(directory);
+      const remote = c.view?.services.find((s) => s.service === "remote_access");
+      if (saved !== undefined && saved === remote?.configuration.peerPublicKey) return;
+      if (!pressed || !c.tunnelConflict) return saved;
+      const fresh = await freshHandoverTunnelKey(directory, signal ?? AbortSignal.timeout(8000));
+      if (fresh === undefined) throw new AppError("cloud.tunnel_conflict", {});
+      delete c.tunnelConflict;
+      return fresh;
+    },
     async provisionTunnel(peerPublicKey: string, signal?: AbortSignal) {
       if (c.tunnelConflict) {
         throw new AppError("cloud.tunnel_conflict", {});

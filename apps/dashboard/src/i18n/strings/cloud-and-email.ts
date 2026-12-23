@@ -3,7 +3,7 @@ import { catalanSignInAndShell } from "./sign-in-shell.js";
 
 export const catalanCloudAndEmail = {
   "cloud.intro":
-    "Connecta aquest local al teu compte de Waitron Cloud. Si has restaurat una còpia anterior a la connexió, torna a connectar-lo.",
+    "Connecta aquest local al teu compte de Waitron Cloud. Després de restaurar una còpia, torna a connectar-lo.",
   "cloud.replacement_intro":
     "Torna a connectar aquest servidor de prova restaurat al seu local de Cloud.",
   "cloud.replacement_request": "Sol·licita la reconnexió",
@@ -294,7 +294,7 @@ export const catalanCloudAndEmail = {
 
 export const valencianCloudAndEmail = {
   "cloud.intro":
-    "Connecta este local al teu compte de Waitron Cloud. Si has restaurat una còpia anterior a la connexió, torna a connectar-lo.",
+    "Connecta este local al teu compte de Waitron Cloud. Després de restaurar una còpia, torna a connectar-lo.",
   "cloud.replacement_reissue": "Obtín una nova sol·licitud de reconnexió",
   "cloud.replacement_intro":
     "Torna a connectar este servidor de prova restaurat al seu local de Cloud.",

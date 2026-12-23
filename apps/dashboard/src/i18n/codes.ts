@@ -392,6 +392,13 @@ export const CODE_MESSAGES: Readonly<
     es: "Los datos de conexión han cambiado o la solicitud anterior sigue activa.",
     "gl-ES": "Os datos da conexión cambiaron ou a solicitude anterior segue activa.",
   },
+  "cloud.registration_conflict": {
+    "ca-ES": "Un altre servidor continua connectat a Waitron Cloud per a aquest local.",
+    "ca-ES-valencia": "Un altre servidor continua connectat a Waitron Cloud per a este local.",
+    en: "Another box is still connected to Waitron Cloud for this venue.",
+    es: "Otro servidor sigue conectado a Waitron Cloud para este local.",
+    "gl-ES": "Outro servidor segue conectado a Waitron Cloud para este local.",
+  },
   "cloud.busy": {
     "ca-ES": "Hi ha una operació de connexió en curs.",
     en: "A connection operation is in progress.",

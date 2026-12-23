@@ -1055,6 +1055,50 @@ it("shows Connect to Cloud beside the refusal when Confirm finds no saved reques
   expect(el.shadowRoot!.textContent).not.toContain("Sun SL");
 });
 
+it.each([
+  ["en", "Another box is still connected to Waitron Cloud for this venue."],
+  ["es", "Otro servidor sigue conectado a Waitron Cloud para este local."],
+  ["ca-ES", "Un altre servidor continua connectat a Waitron Cloud per a aquest local."],
+  ["ca-ES-valencia", "Un altre servidor continua connectat a Waitron Cloud per a este local."],
+  ["gl-ES", "Outro servidor segue conectado a Waitron Cloud para este local."],
+] as const)(
+  "%s: says another box is still connected, and the same press works once Cloud accepts it",
+  async (locale, sentence) => {
+    setLocale(locale);
+    let accepts = false;
+    const waiting = {
+      ...awaitingCloud,
+      state: "awaiting_local",
+      organisationId,
+      legalBusinessId,
+      organisationName: "Sun Cafe",
+      legalBusinessName: "Sun SL",
+    };
+    const api = new DashboardApi("", async (url) => {
+      if (!String(url).endsWith("/complete")) return Response.json(waiting);
+      return accepts
+        ? Response.json({ ...waiting, state: "complete" })
+        : Response.json(
+            { error: { code: "cloud.registration_conflict", params: {} } },
+            { status: 409 },
+          );
+    });
+    const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", {
+      api,
+    });
+    await expect.poll(() => el.shadowRoot!.querySelector("#confirm")).not.toBeNull();
+    click(el, "confirm");
+    await expect.poll(() => cloudError(el)?.textContent?.trim()).toBe(sentence);
+    for (const id of ["check", "confirm"])
+      expect(
+        el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(`#${id}`)!.disabled,
+      ).toBe(false);
+    accepts = true;
+    click(el, "confirm");
+    await expect.poll(() => el.shadowRoot!.textContent).toContain(t("cloud.connected"));
+  },
+);
+
 it("does not move focus to a failure of a status read made in the background", async () => {
   setLocale("en");
   let reachable = true;

@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { installationFixture } from "../test/cloud-installation-fixture.js";
@@ -311,6 +311,81 @@ it("stops retrying a placement conflict across refreshes and restarts", async ()
     expect((await f.client.status()).installation?.state).toBe("unavailable");
     f.online();
     expect((await f.client.revoke(async () => {})).installation?.state).toBe("revoked");
+  } finally {
+    await f.close();
+  }
+});
+
+/** Stands in for the tunnel container, which publishes a new key when asked for one. */
+async function publishFreshKey(directory: string) {
+  const fresh = randomBytes(32).toString("base64");
+  await vi.waitFor(() => stat(join(directory, "rotate-key")));
+  await writeFile(join(directory, "public-key"), fresh + "\n");
+  await rm(join(directory, "rotate-key"));
+  return fresh;
+}
+
+it("asks Cloud once with a fresh key on each press after a refusal, and never from the minute's job", async () => {
+  const f = await fixture();
+  const press = () => f.client.refresh(undefined, undefined, true);
+  const job = cloudConnectionJob({ connection: f.client, isPrimary: () => true });
+  const pass = () => job.pass({ now: new Date(), signal: new AbortController().signal });
+  const submitted = () => f.submissions().map((v) => JSON.parse(String(v[7])).peerPublicKey);
+  const conflict = { code: "cloud.tunnel_conflict" };
+  try {
+    f.mode("conflict");
+    await expect(press()).rejects.toMatchObject(conflict);
+    expect(submitted()).toEqual([f.publicKey]);
+    await expect(pass()).rejects.toMatchObject(conflict);
+    await expect(pass()).rejects.toMatchObject(conflict);
+    expect(submitted()).toEqual([f.publicKey]);
+    expect(await readFile(join(f.directory, "public-key"), "utf8")).toBe(f.publicKey + "\n");
+
+    const refused = expect(press()).rejects.toMatchObject(conflict);
+    const second = await publishFreshKey(f.directory);
+    await refused;
+    expect((await f.saved()).lifecycle.tunnelConflict).toBe(true);
+    await expect(pass()).rejects.toMatchObject(conflict);
+    expect(submitted()).toEqual([f.publicKey, second]);
+
+    f.mode("ok");
+    const accepted = press();
+    const third = await publishFreshKey(f.directory);
+    f.placement.peerPublicKey = third;
+    expect((await accepted).installation?.state).toBe("active");
+    expect((await f.saved()).lifecycle.tunnelConflict).toBeUndefined();
+    await pass();
+    expect(submitted()).toEqual([f.publicKey, second, third]);
+  } finally {
+    await f.close();
+  }
+});
+
+it("keeps the conflict when the tunnel program does not answer a press, and a later press can clear it", async () => {
+  const f = await fixture();
+  const conflict = { code: "cloud.tunnel_conflict" };
+  try {
+    f.mode("conflict");
+    await expect(f.client.refresh()).rejects.toMatchObject(conflict);
+    const stop = new AbortController();
+    const unanswered = expect(f.client.refresh(stop.signal, undefined, true)).rejects.toMatchObject(
+      conflict,
+    );
+    await vi.waitFor(() => stat(join(f.directory, "rotate-key")));
+    stop.abort();
+    await unanswered;
+    expect((await f.saved()).lifecycle.tunnelConflict).toBe(true);
+
+    f.mode("ok");
+    await publishFreshKey(f.directory);
+    await expect(f.client.refresh()).rejects.toMatchObject(conflict);
+    expect(f.submissions()).toHaveLength(1);
+
+    const accepted = f.client.refresh(undefined, undefined, true);
+    f.placement.peerPublicKey = await publishFreshKey(f.directory);
+    await accepted;
+    expect((await f.saved()).lifecycle.tunnelConflict).toBeUndefined();
+    expect(f.submissions()).toHaveLength(2);
   } finally {
     await f.close();
   }

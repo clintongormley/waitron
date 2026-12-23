@@ -23,7 +23,7 @@ import { mintBoxAuthority } from "./testing/box-authority.js";
 import { chromium } from "playwright";
 import { mountCloudSignInCallback } from "./cloud-sign-in-callback.js";
 import { retainHttpListener } from "./testing/retained-http-listener.js";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { seedVenueSettings, seedTaxpayer } from "@waitron/db/testing/seed.js";
 import { eq, sql } from "drizzle-orm";
@@ -1029,6 +1029,55 @@ it.each([
     }
   },
 );
+it("makes a fresh tunnel key when Refresh status is pressed after a saved refusal", async () => {
+  const keys: string[] = [];
+  const f = await installationFixture(undefined, {
+    tunnel: async (values, _saved, _req, res) => {
+      keys.push(JSON.parse(String(values[7])).peerPublicKey);
+      res.writeHead(409);
+      res.end(JSON.stringify({ error: "placement_conflict" }));
+    },
+  });
+  try {
+    const manager = await person("manager"),
+      tunnelDir = join(f.stateDir, "tunnel"),
+      first = Buffer.alloc(32, 1).toString("base64"),
+      fresh = Buffer.alloc(32, 2).toString("base64");
+    await mkdir(tunnelDir);
+    await writeFile(join(tunnelDir, "public-key"), first);
+    const app = new Hono();
+    mountCloudApi(
+      app,
+      {
+        db: suite.db,
+        connection: createCloudConnection({ ...f.options, tunnelDir }),
+        managementOrigin: "https://venue.test",
+        isPrimary: () => true,
+      },
+      () => {},
+    );
+    const press = () =>
+      app.request("/management-api/cloud/refresh", {
+        method: "POST",
+        headers: {
+          cookie: manager.cookie,
+          origin: "https://venue.test",
+          "content-type": "application/json",
+        },
+        body: "{}",
+      });
+    expect((await press()).status).toBe(409);
+    expect(keys).toEqual([first]);
+    const pressed = press();
+    await vi.waitFor(() => stat(join(tunnelDir, "rotate-key")));
+    await writeFile(join(tunnelDir, "public-key"), fresh);
+    await rm(join(tunnelDir, "rotate-key"));
+    expect((await pressed).status).toBe(409);
+    expect(keys).toEqual([first, fresh]);
+  } finally {
+    await f.close();
+  }
+});
 it("requires a live manager, correct Origin and serving primary; status reads are passive", async () => {
   const f = await cloudFixture();
   try {
