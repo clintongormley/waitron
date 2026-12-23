@@ -284,6 +284,53 @@ test("never offers a direct send when local saving is absent", async () => {
   expect(el.shadowRoot!.textContent).toContain(copy.scope);
 });
 
+test("keeps a failed save editable and saves the revised report before offering Send", async () => {
+  const { el } = await cloudReady();
+  const root = el.shadowRoot!;
+  const pending = deferred<void>();
+  const save = vi
+    .fn<NonNullable<ReportDialogCloud["saveProblemReport"]>>()
+    .mockReturnValueOnce(pending.promise)
+    .mockResolvedValue(undefined);
+  el.cloud!.saveProblemReport = save;
+  const saved: CustomEvent[] = [],
+    edits: CustomEvent[] = [];
+  el.addEventListener("wt-description-saved", (e) => saved.push(e as CustomEvent));
+  el.addEventListener("wt-description-change", (e) => edits.push(e as CustomEvent));
+  const button = root.querySelector<WtButton>("[data-save]")!;
+  const field = root.querySelector<WtTextarea>("wt-textarea")!;
+  button.click();
+  await settle(el);
+  expect(button.loading).toBe(true);
+  expect(field.disabled).toBe(true);
+  pending.reject(new Error("offline"));
+  await pending.promise.catch(() => undefined);
+  await settle(el);
+  expect(await messageText(el)).toBe(localReportCopy.failed);
+  expect(field.disabled).toBe(false);
+  expect(sendButton(el)).toBeNull();
+  expect(saved).toEqual([]);
+
+  const input = field.shadowRoot!.querySelector("textarea")!;
+  input.value = "Printer jam";
+  input.dispatchEvent(new InputEvent("input", { bubbles: true, composed: true }));
+  expect(edits.map((e) => e.detail)).toEqual([{ value: "Printer jam", afterFailure: true }]);
+  el.description = input.value;
+  await settle(el);
+  expect(await messageText(el)).toBeFalsy();
+  await saveLocal(el);
+  expect(save).toHaveBeenLastCalledWith(
+    { reportId: "file", text: el.preview, description: "Printer jam" },
+    expect.any(AbortSignal),
+  );
+  expect(saved.map((e) => [e.detail, e.bubbles, e.composed])).toEqual([
+    [{ value: "Printer jam" }, true, true],
+  ]);
+  expect(root.querySelector(".words")?.textContent).toBe("Printer jam");
+  expect(root.querySelector('[slot="cancel"]')?.textContent?.trim()).toBe(localReportCopy.close);
+  expect(sendButton(el)).not.toBeNull();
+});
+
 test("loads the Cloud preview once on opening and shows the Cloud copy around it", async () => {
   const { el, cloud } = await cloudReady();
   expect(cloud.previewProblemReport).toHaveBeenCalledTimes(1);
