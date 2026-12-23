@@ -7,7 +7,16 @@ import {
   normaliseInvoiceTaxId,
   type RecipientIdentifierType,
 } from "@waitron/country-packs";
-import { invoiceDeliveries, invoiceSeries, sales } from "@waitron/db";
+import { refundsOfPayments } from "./closed-bill-money.js";
+import { payments } from "@waitron/payments";
+import {
+  billPayments,
+  collectionSchedule,
+  workingOrders,
+  invoiceDeliveries,
+  invoiceSeries,
+  sales,
+} from "@waitron/db";
 import type { Database, Transaction } from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
 import { jsonFile, type PersonalDataFile } from "@waitron/module";
@@ -79,7 +88,97 @@ export async function findInvoiceCustomers(tx: Transaction, input: string) {
   const saleIds = new Set(ids("sale"));
   const recipients = await deliveryMatches(tx, ids("delivery"), saleIds);
   const invoices = saleIds.size ? await invoiceMatches(tx, [...saleIds]) : [];
-  return [...invoices, ...recipients];
+  const orders = await collectionMatches(tx, ids("collection"));
+  const pending = await paymentMatches(tx, ids("payment"));
+  const payers = [...pending.values()].flatMap(({ email, saleId, payment }) =>
+    email && saleId === null ? [{ identity: { email }, sales: [], payments: [payment] }] : [],
+  );
+  return [...invoices, ...recipients, ...orders, ...payers];
+}
+
+async function paymentMatches(tx: Transaction, ids: string[]) {
+  const rows =
+    ids.length === 0
+      ? []
+      : await tx
+          .select({
+            id: billPayments.id,
+            saleId: payments.saleId,
+            orderId: workingOrders.id,
+            email: billPayments.receiptEmail,
+            orderNumber: workingOrders.orderNumber,
+            amount: payments.amount,
+            createdAt: payments.createdAt,
+            state: payments.state,
+          })
+          .from(billPayments)
+          .innerJoin(workingOrders, eq(workingOrders.id, billPayments.workingOrderId))
+          .innerJoin(
+            payments,
+            and(
+              eq(payments.billPaymentId, billPayments.id),
+              eq(payments.workingOrderId, workingOrders.id),
+            ),
+          )
+          .where(
+            and(inArray(billPayments.id, selectedIds(ids)), eq(billPayments.source, "customer")),
+          )
+          .orderBy(asc(payments.createdAt));
+  const totals = new Map<string, number>();
+  for (let start = 0; start < rows.length; start += SALE_LOOKUP_CHUNK) {
+    const chunk = rows.slice(start, start + SALE_LOOKUP_CHUNK);
+    for (const refund of await refundsOfPayments(
+      tx,
+      chunk.map((row) => row.id),
+    )) {
+      if (refund.state !== "completed") continue;
+      const { paymentId, appliedAmount, tipAmount } = refund;
+      totals.set(paymentId, (totals.get(paymentId) ?? 0) + appliedAmount + tipAmount);
+    }
+  }
+  return new Map(
+    rows.map(
+      ({ id, email, saleId, orderId, amount, ...details }) =>
+        [
+          id,
+          {
+            email,
+            saleId,
+            orderId,
+            payment: {
+              ...details,
+              amount: centsToDecimal(amount),
+              refunded: centsToDecimal(totals.get(id) ?? 0),
+            },
+          },
+        ] as const,
+    ),
+  );
+}
+
+function selectedIds(ids: string[]) {
+  return sql`(select value from json_each(${JSON.stringify(ids)}))`;
+}
+
+async function collectionMatches(tx: Transaction, ids: string[]) {
+  if (!ids.length) return [];
+  const rows = await tx
+    .select({
+      name: collectionSchedule.name,
+      email: collectionSchedule.email,
+      wantedAt: collectionSchedule.wantedAt,
+      orderNumber: workingOrders.orderNumber,
+      status: workingOrders.status,
+    })
+    .from(collectionSchedule)
+    .innerJoin(workingOrders, eq(workingOrders.id, collectionSchedule.orderId))
+    .where(inArray(collectionSchedule.orderId, selectedIds(ids)))
+    .orderBy(asc(workingOrders.orderNumber));
+  return rows.map(({ name, email, ...order }) => ({
+    identity: { name, email },
+    sales: [],
+    orders: [order],
+  }));
 }
 
 async function deliveryMatches(tx: Transaction, ids: string[], saleIds: Set<string>) {
@@ -89,14 +188,13 @@ async function deliveryMatches(tx: Transaction, ids: string[], saleIds: Set<stri
       delivery: invoiceDeliveries,
       code: invoiceSeries.code,
       number: sales.invoiceNumber,
+      orderId: sales.workingOrderId,
       taxId: sales.counterpartyTaxId,
     })
     .from(invoiceDeliveries)
     .innerJoin(sales, eq(sales.id, invoiceDeliveries.saleId))
     .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
-    .where(
-      inArray(invoiceDeliveries.id, sql`(select value from json_each(${JSON.stringify(ids)}))`),
-    )
+    .where(inArray(invoiceDeliveries.id, selectedIds(ids)))
     .orderBy(asc(invoiceDeliveries.generation));
   type Receipt = {
     saleId: string;
@@ -105,10 +203,28 @@ async function deliveryMatches(tx: Transaction, ids: string[], saleIds: Set<stri
     sentAt: string | null;
   };
   const receipts = new Map<string, { email: string; named: boolean; receipt: Receipt }>();
-  for (const { delivery, code, number, taxId } of deliveries) {
+  const originals = new Map<string, string>();
+  const candidates = await paymentMatches(
+    tx,
+    deliveries.flatMap(({ delivery }) =>
+      delivery.designation === "original" && !delivery.madeByRetry && delivery.personId === null
+        ? [delivery.requestKey]
+        : [],
+    ),
+  );
+  for (const { delivery, code, number, taxId, orderId } of deliveries) {
     const { saleId, recipient } = delivery;
     if (!recipient) continue;
     const key = JSON.stringify([saleId, recipient]);
+    const payer = candidates.get(delivery.requestKey);
+    if (
+      payer?.saleId === saleId &&
+      payer.orderId === orderId &&
+      delivery.personId === null &&
+      delivery.designation === "original" &&
+      !delivery.madeByRetry
+    )
+      originals.set(key, delivery.requestKey);
     const prior = receipts.get(key);
     const named =
       prior?.named ||
@@ -131,13 +247,18 @@ async function deliveryMatches(tx: Transaction, ids: string[], saleIds: Set<stri
           };
     receipts.set(key, { email: recipient, named, receipt });
   }
-  return [...receipts.values()]
-    .filter((row) => !row.named)
-    .map(({ email, receipt }) => ({
-      identity: { email },
-      sales: [],
-      receipts: [receipt],
-    }));
+  return [...receipts]
+    .filter(([, row]) => !row.named)
+    .map(([key, { email, receipt }]) => {
+      const request = originals.get(key);
+      const payer = request && candidates.get(request);
+      return {
+        identity: { email },
+        sales: [],
+        receipts: [receipt],
+        ...(payer ? { payments: [payer.payment] } : {}),
+      };
+    });
 }
 
 async function invoiceMatches(tx: Transaction, ids: string[]) {

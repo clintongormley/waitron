@@ -7,7 +7,16 @@ import { eq, sql } from "drizzle-orm";
 import { getCountryPack } from "@waitron/country-packs";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { invoiceDeliveries, withTransaction, withFoldedPersonChanges } from "@waitron/db";
+import { parked } from "./testing/order-venue.js";
+import { saveCollection } from "@waitron/orders-sales/collection.js";
+import { payments } from "@waitron/payments";
+import {
+  workingOrders,
+  billPayments,
+  invoiceDeliveries,
+  withTransaction,
+  withFoldedPersonChanges,
+} from "@waitron/db";
 import {
   endManagementSession,
   hashSessionToken,
@@ -141,6 +150,76 @@ const lookup = (
   });
 
 describe("the invoice customer search", () => {
+  it("keeps the collection guest and pending payer separate even with the same address", async () => {
+    const { venue } = fixture;
+    const db = suite.db;
+    const workingOrderId = await parked(venue, "Small beer");
+    const [order] = await db
+      .select()
+      .from(workingOrders)
+      .where(eq(workingOrders.id, workingOrderId));
+    const orderNumber = order!.orderNumber;
+    const email = "shared@household.test";
+    const name = "Álex Reed";
+    const at = new Date("2026-12-23T12:00:00Z");
+    const wantedAt = at.toISOString();
+    await saveCollection(
+      db,
+      workingOrderId,
+      { wantedAt: at, lastOrdersAt: at },
+      { name, email, language: "en" },
+    );
+    const collection = {
+      name,
+      email,
+      invoices: [],
+      orders: [{ orderNumber, wantedAt, status: "open" }],
+    };
+    expect(await (await lookup("alex")).json()).toEqual({ customers: [collection] });
+
+    const origin = { workingOrderId, source: "customer", deviceId: null } as const;
+    await db.insert(billPayments).values({
+      ...origin,
+      id: "guest-card",
+      submissionId: "guest-submission",
+      fingerprint: "order",
+      kind: "contribution",
+      method: "card",
+      applied: 1250,
+      state: "pending",
+      receiptEmail: email,
+    });
+    await db.insert(payments).values({
+      ...origin,
+      createdAt: wantedAt,
+      billPaymentId: "guest-card",
+      paymentRef: "guest-ref",
+      provider: "sumup",
+      nodeId: venue.cfg.nodeId,
+      amount: 1000,
+      state: "initiated",
+    });
+    expect(await (await lookup("red@house")).json()).toEqual({
+      customers: [
+        collection,
+        {
+          email,
+          invoices: [],
+          payments: [
+            {
+              orderNumber,
+              createdAt: wantedAt,
+              amount: "10.00",
+              state: "initiated",
+              refunded: "0.00",
+            },
+          ],
+        },
+      ],
+    });
+    expect(await (await lookup("REED")).json()).toEqual({ customers: [collection] });
+  });
+
   it("finds separate customers by a shared name and all invoices by a fragment", async () => {
     const { j1, j2, j3 } = fixture.sales;
     const jordi = { taxId: "12345678Z", invoices: [j3, j2, j1].map((saleId) => ({ saleId })) };

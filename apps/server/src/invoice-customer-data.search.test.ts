@@ -4,7 +4,12 @@ import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { sales } from "@waitron/db";
+import { billPayments, invoiceDeliveries, refunds, workingOrders, sales } from "@waitron/db";
+import { parked } from "./testing/order-venue.js";
+import { settleSale } from "@waitron/core";
+import { saleId as brandSaleId } from "@waitron/shared";
+import { payments } from "@waitron/payments";
+import { billRefundFields } from "./testing/bill-payment-fixture.js";
 import type { Transaction } from "@waitron/db";
 import { findInvoiceCustomers, findInvoiceCustomerSales } from "./invoice-customer-data.js";
 import {
@@ -270,4 +275,128 @@ describe("foreign identity matching", () => {
       await search("AB09", { identifierType: "passport", identifierCountryCode: "IE" }),
     ).toEqual([]);
   });
+});
+
+it("follows only the guest payment and its original recipient on a staff bill", async () => {
+  const { venue } = fixture;
+  const db = suite.db;
+  const workingOrderId = await parked(venue, "Small beer");
+  const [order] = await db.select().from(workingOrders).where(eq(workingOrders.id, workingOrderId));
+  const orderNumber = order!.orderNumber;
+  const origin = { workingOrderId, source: "customer", deviceId: null } as const;
+  const at = "2026-12-22T12:00:00Z";
+  const saleId = brandSaleId(randomUUID());
+  const [template] = await db.select().from(sales).where(eq(sales.id, fixture.sales.s1));
+  await db.insert(sales).values({
+    ...template!,
+    ...origin,
+    id: saleId,
+    invoiceNumber: 900005,
+    operatorId: null,
+    total: 1000,
+    issuedAt: at,
+  });
+  const details = { orderNumber, createdAt: at };
+  const guest = "Guest@example.org";
+  const lookup = (email: string) => db.withWriteLock(() => findInvoiceCustomers(db, email));
+  expect(await lookup(guest)).toEqual([]);
+  async function pay(receiptEmail: string) {
+    const id = randomUUID();
+    await db.insert(billPayments).values({
+      ...origin,
+      id,
+      receiptEmail,
+      submissionId: randomUUID(),
+      fingerprint: "order",
+      kind: "contribution",
+      method: "card",
+      applied: 1250,
+      state: "received",
+      receivedAt: at,
+    });
+    await db.insert(payments).values({
+      ...origin,
+      createdAt: at,
+      billPaymentId: id,
+      paymentRef: randomUUID(),
+      provider: "sumup",
+      nodeId: venue.cfg.nodeId,
+      amount: 1000,
+      state: "captured",
+      saleId,
+      settledAt: at,
+    });
+    return id;
+  }
+  const id = await pay(guest);
+  const other = await pay("another@example.org");
+  for (const [billPaymentId, state] of [
+    [id, "completed"],
+    [id, "failed"],
+    [id, "pending"],
+    [other, "completed"],
+  ] as const) {
+    await db.insert(refunds).values({
+      billPaymentId,
+      ...billRefundFields(db, venue.cfg.nodeId, billPaymentId),
+      submissionId: randomUUID(),
+      fingerprint: "f",
+      appliedAmount: billPaymentId === id ? 100 : 300,
+      tipAmount: 25,
+      reason: "error",
+      authorizedBy: venue.operatorId,
+      requestedBy: venue.operatorId,
+      source: "device",
+      deviceId: venue.device2Id,
+      state,
+      completedAt: state === "completed" ? at : null,
+      failedAt: state === "failed" ? at : null,
+    });
+  }
+  const delivery = { saleId, medium: "email", designation: "original", recipient: guest } as const;
+  await settleSale(db, {
+    saleId,
+    tenders: [
+      {
+        billPaymentId: id,
+        method: "card",
+        amount: "10.00",
+        tipAmount: "0.00",
+        settledAt: new Date(at),
+      },
+    ],
+  });
+  await db
+    .insert(invoiceDeliveries)
+    .values({ ...delivery, generation: 1, requestKey: id, status: "failed" });
+  await db.update(billPayments).set({ receiptEmail: null }).where(eq(billPayments.id, id));
+  const receipt = {
+    saleId,
+    invoice: expect.stringMatching(/900005$/),
+    status: "failed",
+    sentAt: null,
+  };
+  const expected = {
+    identity: { email: guest },
+    sales: [],
+    receipts: [receipt],
+    payments: [{ ...details, amount: "10.00", state: "captured", refunded: "1.25" }],
+  };
+  expect(await lookup("uest@EXAMPLE")).toEqual([expected]);
+  await db.insert(invoiceDeliveries).values({
+    ...delivery,
+    generation: 2,
+    personId: venue.operatorId,
+    requestKey: other,
+    recipient: "else@example.org",
+    status: "sent",
+    completedAt: at,
+  });
+  expect(await lookup("else@exam")).toEqual([
+    {
+      identity: { email: "else@example.org" },
+      sales: [],
+      receipts: [{ ...receipt, status: "sent", sentAt: at }],
+    },
+  ]);
 });
