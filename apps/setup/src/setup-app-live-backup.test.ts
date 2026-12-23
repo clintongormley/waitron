@@ -22,6 +22,7 @@ import {
 } from "./widgets/test-helpers.js";
 
 afterEach(() => {
+  vi.restoreAllMocks();
   cleanupWidgets();
   setLocale("en-GB");
 });
@@ -336,9 +337,13 @@ it("Back on the check page of changed location details keeps them on their page"
   const region = () => inside(page, "region")!.shadowRoot!.querySelector("input")!;
   await userEvent.fill(region(), "eu-south-2");
   await userEvent.click(inside(page, "review")!);
-  await userEvent.click(inside(await locationCheck(app), "back")!);
+  const changed = await locationCheck(app);
+  const left = vi.fn();
+  app.shadowRoot!.addEventListener("setup-goto", left, { capture: true });
+  await userEvent.click(inside(changed, "back")!);
   await expect.poll(() => inside(page, "review")).not.toBeNull();
   await expect.poll(() => region().value).toBe("eu-south-2");
+  expect(left).not.toHaveBeenCalled();
   expect(shown(app)).toBe("restore-bucket");
   await userEvent.click(inside(page, "back")!);
   await expect.poll(() => warning(app).open).toBe(true);
@@ -390,7 +395,6 @@ it("leaving the route drops the storage keys, and nothing puts them in the addre
     logged.map((spy) => spy.mock.calls.map((call) => call.map(String))),
   ]);
   expect(kept).not.toContain(SECRET);
-  vi.restoreAllMocks();
 });
 
 it("the backup location opened by itself afterwards is empty, and its Back leads to Join or recover", async () => {

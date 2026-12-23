@@ -17,7 +17,12 @@ import "@waitron/ui/src/components/wt-master-key-input.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { actionsStyles, errorStyles, fieldStyles } from "../form-styles.js";
-import { type KeptRestoreRequest, dispatchRestoreRequested, dispatchSetupGoto } from "../events.js";
+import {
+  type KeptRestoreRequest,
+  dispatchLiveBackupRequested,
+  dispatchRestoreRequested,
+  dispatchSetupGoto,
+} from "../events.js";
 import type { RestoreCheckConfirmedDetail } from "./restore-check.js";
 import { invalidFieldsMessage, t } from "../i18n/t.js";
 import { masterKeyFieldWords, refusedKeyName } from "../i18n/master-key-words.js";
@@ -34,7 +39,6 @@ import "../widgets/drive-backups.js";
 import type { RecoveryEntryField } from "./recovery-entry.js";
 import "./recovery-copy.js";
 import { RestoreReturn } from "./restore-return.js";
-import { dispatchLiveBackupRequested } from "../live-backup.js";
 
 interface RestoreForm {
   file?: DriveFileChoice;
@@ -73,7 +77,8 @@ export class SetupRestoreScreen extends LitElement {
   @property({ attribute: false }) otherKey?: { keyName?: string };
   /** Set by the shell when the send was refused because the replacement box was not confirmed off. */
   @property({ type: Boolean }) successorRefused = false;
-  /** The request the shell last sent, returned with a refusal so the owner's entries are kept. */
+  /** The entries the shell hands this page: a refused request's, or, with no `selectedSourceId`,
+   * ones not yet sent, which it reviews at once. */
   @property({ attribute: false }) request?: KeptRestoreRequest;
   @state() private file?: DriveFileChoice;
   @state() private masterKey = "";
@@ -212,7 +217,7 @@ export class SetupRestoreScreen extends LitElement {
     return undefined;
   }
 
-  /** A refused send that names neither the file nor the key goes back to the check page. */
+  /** A request goes to the check page unless its refusal names the file or the key. */
   get #reviewsAgain(): boolean {
     return (
       this.request !== undefined &&

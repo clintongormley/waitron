@@ -12,8 +12,8 @@ interface RestoreReturnOptions {
 
 /**
  * A restore page's way to its check page and back, for a screen that draws `setup-recovery-copy`
- * and, while no backup is reviewed, its own fields with a `[data-test=review]` button. A refused
- * send the screen sends back to the check page is reviewed again by itself.
+ * and, while no backup is reviewed, its own fields with a `[data-test=review]` button. A request
+ * that `arrive` sends to the check page is reviewed by itself.
  */
 export class RestoreReturn implements ReactiveController {
   readonly #host: LitElement;
@@ -31,7 +31,8 @@ export class RestoreReturn implements ReactiveController {
     host.addController(this);
   }
 
-  /** The check page is the one a refused send came back to, until the person leaves it or edits. */
+  /** `arrive` asked for the check page, which has not been left since, nor anything edited. Stays
+   * true when the review that started is refused. */
   get returned(): boolean {
     return this.#returned;
   }

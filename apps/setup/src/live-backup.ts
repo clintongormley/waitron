@@ -24,13 +24,3 @@ export const fileToReview = ({ file, masterKey }: LiveBackup): KeptRestoreReques
   masterKey,
   oldBoxGone: false,
 });
-
-export function dispatchLiveBackupRequested(el: EventTarget, detail: LiveBackup): void {
-  el.dispatchEvent(
-    new CustomEvent<LiveBackup>("live-backup-requested", {
-      detail,
-      bubbles: true,
-      composed: true,
-    }),
-  );
-}

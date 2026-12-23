@@ -473,14 +473,14 @@ export class SetupRestoreCheck extends LitElement {
       </fieldset>`;
   }
 
-  /** The file's own backup location, when it was written after the file was made. */
+  /** The file's own backup location, when the box reports it as newer than the file. */
   get #liveBackup(): RecoveryBackupPreview["liveLocation"] {
     return this.source === "file" ? this.preview?.liveLocation : undefined;
   }
 
   /**
-   * `answer`, or that the live backup is newer when nothing said since the last change stands. A
-   * question below the ticks brings its own red sentence, and the page shows one at a time.
+   * `answer`, or that the live backup is newer when nothing said since the last change stands.
+   * While a question below the ticks shows its own red sentence, the live backup's stays away.
    */
   #redLine(answer: string): string {
     const questioned = this.#askingOldBox || this.preview?.successorNodeId !== undefined;

@@ -312,8 +312,8 @@ export interface RecoveryBackupPreview {
   /** A backup location's newest write, ISO; absent for a backup file. */
   readonly locationWrittenAt?: string;
   /**
-   * A backup file's own backup location, only when it was written after the file was made; its
-   * settings only over the owner's secure page.
+   * A backup file's own backup location, only when the box reports it as newer than the
+   * file; its settings only over the owner's secure page.
    */
   readonly liveLocation?: { readonly writtenAt: string; readonly bucket?: RecoveryBucket };
   environment: "production" | "preproduction";

@@ -3,7 +3,7 @@ import { userEvent } from "vitest/browser";
 import type { LitElement } from "lit";
 import type { WtButton } from "@waitron/ui";
 import type { RecoveryBackupPreview } from "../api/client.js";
-import { localTime, setLocale } from "../i18n/t.js";
+import { localTime, setLocale, t } from "../i18n/t.js";
 import {
   REVIEWED_BUCKET,
   checkPreview,
@@ -69,7 +69,7 @@ it("a file older than its live backup shows the date under Backup made, the red 
   expect(button(el, "restore")!.disabled).toBe(false);
 });
 
-it("puts Back at the left, Restore backup beside the live backup's button, and that one at the right edge", async () => {
+it("puts Back at the left, Restore backup above the live backup's button on a phone, and that one at the right edge", async () => {
   await phoneScreen(900);
   const el = await mount();
   const box = (name: string) => button(el, name)!.getBoundingClientRect();
@@ -81,37 +81,20 @@ it("puts Back at the left, Restore backup beside the live backup's button, and t
   expect(box("back").right).toBeLessThanOrEqual(box("use-live").left);
 });
 
-it.each([
-  [
-    "es-ES",
-    "Copia en directo",
-    "La copia en directo se actualizó después de crear este archivo.",
-    "Usar la copia en directo",
-  ],
-  [
-    "ca-ES",
-    "Còpia en directe",
-    "La còpia en directe es va actualitzar després de crear aquest fitxer.",
-    "Fes servir la còpia en directe",
-  ],
-  [
-    "ca-ES-valencia",
-    "Còpia en directe",
-    "La còpia en directe es va actualitzar després de crear este fitxer.",
-    "Fes servir la còpia en directe",
-  ],
-  [
-    "gl-ES",
-    "Copia en directo",
-    "A copia en directo actualizouse despois de crear este ficheiro.",
-    "Usa a copia en directo",
-  ],
-])("says it in %s", async (locale, row, sentence, action) => {
+it.each(["es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])("says it in %s", async (locale) => {
+  const words = (
+    ["restore.facts.live_backup", "restore.review.live_newer", "restore.review.use_live"] as const
+  ).map((key) => {
+    expect(t(key, locale), key).not.toBe(t(key, "en-GB"));
+    return t(key, locale);
+  });
   setLocale(locale);
   const el = await mount();
-  expect(labels(el)[3]).toBe(row);
-  expect(await redLines(el)).toEqual([sentence]);
-  expect(button(el, "use-live")!.textContent!.trim()).toBe(action);
+  expect([
+    labels(el)[3],
+    ...(await redLines(el)),
+    button(el, "use-live")!.textContent!.trim(),
+  ]).toEqual(words);
 });
 
 it("without a newer live backup there is no row, line or button, and Restore backup stays primary", async () => {

@@ -105,7 +105,8 @@ export class SetupRestoreBucketScreen extends LitElement {
   @property({ attribute: false }) otherKey?: { keyName?: string };
   /** The send was refused because the replacement box was not confirmed off. */
   @property({ type: Boolean }) successorRefused = false;
-  /** The request the shell last sent, returned with a refusal so the owner's entries are kept. */
+  /** The entries the shell hands this page: a refused request's, or, with no `selectedSourceId`,
+   * ones not yet sent, which it reviews at once. */
   @property({ attribute: false }) request?: KeptBucketRestoreRequest;
   /** The backup file's page filled this one in, and Back returns there. */
   @property({ attribute: false }) fromFile?: BucketCopy;

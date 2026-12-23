@@ -6,6 +6,7 @@ import type {
 import type { DeepPartial, Screen } from "./setup-app.js";
 import type { ProvisionBody } from "./api/client.js";
 import type { OldBoxLive } from "./restore-refusal.js";
+import type { LiveBackup } from "./live-backup.js";
 
 /** Typed dispatchers for the events the wizard screens emit up to the shell. */
 
@@ -74,7 +75,7 @@ export interface RestoreRequestDetail extends RecoveryRestoreCredentials {
  * What the shell keeps, in page memory only, of a refused request to draw it again: never its
  * recovery operation or a second master key typed for the authorisation. It keeps the master key
  * that opens the file, so the form can be sent again. `selectedSourceId` is absent when nothing
- * was sent and the request only fills in the page.
+ * was sent: the page is filled in and reviewed at once.
  */
 export type KeptRestoreRequest = Kept<RestoreRequestDetail>;
 
@@ -113,6 +114,16 @@ export function dispatchBucketRestoreRequested(
   el.dispatchEvent(
     new CustomEvent<BucketRestoreRequested>("bucket-restore-requested", {
       detail: { request, ...(answered === undefined ? {} : { answered }) },
+      bubbles: true,
+      composed: true,
+    }),
+  );
+}
+
+export function dispatchLiveBackupRequested(el: EventTarget, detail: LiveBackup): void {
+  el.dispatchEvent(
+    new CustomEvent<LiveBackup>("live-backup-requested", {
+      detail,
       bubbles: true,
       composed: true,
     }),

@@ -44,8 +44,9 @@ export interface RecoveryBackupPreview {
   readonly createdAt: string;
   /** The generation's newest object, ISO, on the location's own clock; absent when none was read. */
   readonly locationWrittenAt?: string;
-  /** The file's own backup location, only when it was written after the file was made. `bucket` holds
-   * the storage secret, so the route sends it only over the owner's connection. */
+  /** The file's own backup location, only when it was written more than `NEWER_LOCATION_MS` after
+   * the file was made. `bucket` holds the storage secret, so the route sends it only over the
+   * owner's connection. */
   readonly liveLocation?: { readonly writtenAt: string; readonly bucket?: BucketConfig };
   readonly environment: "preproduction" | "production";
   readonly nodeId: string;

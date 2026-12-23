@@ -11,7 +11,7 @@ export function restoreFacts(
   preview: RecoveryBackupPreview,
   options: {
     lossLine: boolean;
-    /** When the file's own backup location was last written, if after the file was made. */
+    /** When the file's own backup location was last written, if the box reports it as newer. */
     liveBackupAt?: string;
     /**
      * A backup location's copy, with the old box's last write as the box gave it when it refused.
