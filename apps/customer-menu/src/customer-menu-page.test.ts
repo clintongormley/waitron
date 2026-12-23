@@ -79,7 +79,10 @@ describe("Customer menu page", () => {
       customer.table = { ...table, ordering: { state, bookedFor: "13:25" } };
       await customer.updateComplete;
       expect(add.query(), state).toBeNull();
-      if (reason) await expect.element(page.getByText(reason)).toBeVisible();
+      if (reason) {
+        await expect.element(page.getByText(reason)).toBeVisible();
+        expect(page.getByText("Patio").query()).toBeVisible();
+      }
       await expect.element(page.getByText("Roast pepper", { exact: true })).toBeVisible();
     }
     customer.table = { ...table, ordering: { state: "open" } };
@@ -139,6 +142,7 @@ describe("Customer menu page", () => {
     await search.fill("");
     const order = page.getByRole("tab", { name: "Our order" });
     expect(order.query()).toBeTruthy();
+    expect(page.getByRole("tablist", { name: "Patio" }).query()).toBeVisible();
     await order.click();
     await expect.element(page.getByText("Salad", { exact: true })).toBeVisible();
     for (const [name, state] of [

@@ -1046,6 +1046,7 @@ it("chooses by number and name, reopens from the table and follows a moved bill 
   const question = page.getByText("Which bill is yours?");
   await expect.element(page.getByText("Patio")).toBeVisible();
   expect(question.query()).not.toBeNull();
+  expect(question.element().tagName).toBe("H2");
   expect(page.getByRole("button", { name: /Patio/ }).query()).toBeNull();
   expect(reads).toEqual(["/_order/api/table"]);
   await expect.element(page.getByText("Bill 2")).toBeVisible();
@@ -1055,7 +1056,18 @@ it("chooses by number and name, reopens from the table and follows a moved bill 
   expect(reads.at(2)).toBe("/_order/api/table/b");
   replies[0]!();
   await expect.element(question).not.toBeInTheDocument();
-  await page.getByRole("button", { name: /Patio/ }).click();
+  const picker = page.getByRole("button", { name: /Patio/ });
+  expect(picker.element()).toHaveAttribute("aria-expanded", "false");
+  await picker.click();
+  await expect.element(picker).toHaveAttribute("aria-expanded", "true");
+  expect(page.getByRole("button", { name: /Sam/ }).element()).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  expect(page.getByRole("button", { name: /Alex/ }).element()).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
   await page.getByText("Alex").click();
   await expect.element(page.getByText("Window")).toBeVisible();
   replies[1]!();

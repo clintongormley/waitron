@@ -85,7 +85,7 @@ export function followTable(
 }
 
 export function tableHeading(
-  { text }: ReturnType<typeof guestMenuWords>,
+  { text, language }: ReturnType<typeof guestMenuWords>,
   place: string | undefined,
   area: string | undefined,
   closed: boolean,
@@ -100,21 +100,23 @@ export function tableHeading(
     state === "booked_soon"
       ? text.bookedSoon!.replace("{time}", table!.ordering.bookedFor!)
       : (text["table." + state] ?? text.ordersClosed);
-  const card = html`<div class="place" role="status" ?data-closed=${closed}>
+  const card = html`<div class="place" lang=${language} role="status" ?data-closed=${closed}>
     <wt-icon name="menu-map" size="lg" aria-hidden="true"></wt-icon>
     <div>
-      <strong>${closed ? reason : place}</strong
-      >${!closed && area ? html`<div>${area}</div>` : nothing}
+      <strong>${place}</strong>${area ? html`<div>${area}</div>` : nothing}
+      ${closed ? html`<div>${reason}</div>` : nothing}
     </div>
   </div>`;
   if (table?.bills.length && !table.movedAlone) {
     const bill = table.bill;
-    return html`<div class="bill-list">
+    return html`<div class="bill-list" lang=${language}>
       ${
         bill
           ? html`<wt-choice-tile
               size="row"
               check-position="none"
+              chevron
+              aria-expanded=${String(choosing)}
               .label=${place!}
               .hint=${billLabel(bill)}
               @click=${toggle}
@@ -127,8 +129,8 @@ export function tableHeading(
       ${bill && closed ? html`<wt-notice duration="0">${reason}</wt-notice>` : nothing}
       ${
         !bill || choosing
-          ? html`<h3>${text.whichBill}</h3>
-              ${table.bills.map((item) => html`<wt-choice-tile size="row" check-position="none" chevron .label=${billLabel(item)} data-bill-id=${item.billId}>${item.name ? html`<span slot="detail">${item.name}</span>` : nothing}</wt-choice-tile>`)}`
+          ? html`<h2>${text.whichBill}</h2>
+              ${table.bills.map((item) => html`<wt-choice-tile size="row" .selected=${item.billId === bill?.billId} .label=${billLabel(item)} data-bill-id=${item.billId}>${item.name ? html`<span slot="detail">${item.name}</span>` : nothing}</wt-choice-tile>`)}`
           : nothing
       }
     </div>`;
@@ -137,13 +139,15 @@ export function tableHeading(
 }
 
 export function tableTabs(
+  tableName: string,
   bill: NonNullable<GuestTable["bill"]>,
-  { text }: ReturnType<typeof guestMenuWords>,
+  { text, language }: ReturnType<typeof guestMenuWords>,
   money: (value: string) => string,
   menu: TemplateResult,
 ) {
   return html`<wt-tabs
-    label=${text.ourOrder!}
+    label=${tableName}
+    lang=${language}
     .items=${[
       { key: "menu", label: text.menu },
       { key: "order", label: text.ourOrder },

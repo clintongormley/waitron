@@ -195,6 +195,9 @@ export const customerMenuPageStyles = [
       display: grid;
       gap: var(--wt-space-3);
     }
+    .bill-list wt-choice-tile[aria-expanded]::part(chevron) {
+      rotate: 90deg;
+    }
     .place {
       display: flex;
       align-items: center;
