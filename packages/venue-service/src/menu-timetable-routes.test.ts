@@ -181,6 +181,30 @@ async function answers(response: Response, status: number, error?: Record<string
 }
 
 describe("the opening-hours routes", () => {
+  it("round trips a fixed online menu, disabled orders and inheritance", async () => {
+    const r = await routed();
+    const onlineMenu = { menuId: r.coffeeMenu };
+    const created = await r.send("POST", `/departments/${r.restaurant}/menu-periods`, r.manager, {
+      name: "Evening",
+      menuId: r.lunchMenu,
+      staffMenuIds: [],
+      onlineMenu,
+    });
+    expect(created.status).toBe(201);
+    const { id } = (await created.json()) as { id: string };
+    const read = async () => restaurantOf(await r.model(), r).periods.find((p) => p.id === id)!;
+    expect((await read()).onlineMenu).toEqual(onlineMenu);
+    const patch = (value: unknown) =>
+      r.send("PATCH", `/menu-periods/${id}`, r.manager, { onlineMenu: value });
+    for (const invalid of [false, {}, { menuId: "bad" }, { ...onlineMenu, extra: true }])
+      await answers(await patch(invalid), 400);
+    expect((await read()).onlineMenu).toEqual(onlineMenu);
+    await answers(await patch({ menuId: null }), 204);
+    expect((await read()).onlineMenu).toEqual({ menuId: null });
+    await answers(await patch(null), 204);
+    expect((await read()).onlineMenu).toBeUndefined();
+  });
+
   it("refuse an end offset on a period create or update, changing nothing", async () => {
     const r = await routed();
     const before = await r.model();

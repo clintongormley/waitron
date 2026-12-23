@@ -3124,6 +3124,18 @@ describe("placeOpenPeriod", () => {
   });
 });
 
+it("keeps an online-only menu out of the till and the table’s default", async () => {
+  const v = await timed();
+  await scoped(async (tx) => {
+    await updateMenuPeriod(tx, v.periods.mornings, { onlineMenu: { menuId: v.menus.Lunch } });
+    const offers = await listZoneOffers(tx, v.diningRoom, { at: madrid(MONDAY, "10:00") });
+    expect(offers.defaultMenuId).toBe(v.menus.Breakfast);
+    expect(offers.menus.filter((menu) => menu.orderable).map((menu) => menu.id)).toEqual([
+      v.menus.Breakfast,
+    ]);
+  });
+});
+
 it("keeps a fixed online menu across customer edits and distinguishes off from inheritance", async () => {
   const v = await venue();
   const { mornings } = v.periods!;
