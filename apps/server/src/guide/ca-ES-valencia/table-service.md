@@ -548,8 +548,9 @@ Si un compte obert mostra més diners dels que suma, tria **Retorna** amb l’im
 compte. Si està disponible, **Efectiu** ja està seleccionat. Per a retornar els diners a una targeta, tria-la i comprova l’import de **Retorna** abans de prémer el botó.
 
 Si esta devolució corregix un tiquet i la finestra oferix les dos opcions, tria
-**Imprimix el tiquet** o **Envia per correu**. Si el tiquet ja es va enviar per correu, l’adreça ja
-apareix escrita. Si el tiquet corregit no es pot imprimir ni enviar, apareix en **Avisos** del tauler.
+**Imprimix el tiquet** o **Envia per correu**. Si l’últim tiquet es va enviar per correu i no es va
+imprimir, l’adreça ja apareix escrita. Si el tiquet corregit no s’imprimix ni s’envia, apareix en
+**Avisos** del tauler.
 
 Si un canvi deixara el compte per davall del total dels pagaments amb tiquet o factura propis,
 [retorna la diferència en eixos documents](table-service.md#give-money-back) abans de tornar a
