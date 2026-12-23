@@ -1,5 +1,4 @@
 import { foldForSearch, type NameSearch } from "@waitron/shared";
-import type { TillProduct } from "../api/menu-api.js";
 import type { OfferedMenu } from "../state/ended-menus.js";
 import type { LastOrders } from "../state/last-orders.js";
 import { orderableMenus, visibleProducts, type MenuFilters } from "../menu-filter.js";
@@ -18,11 +17,6 @@ export function searchedMenus(menus: readonly OfferedMenu[]): OfferedMenu[] {
     ...orderableMenus(menus),
     ...menus.filter((menu) => !menu.orderable && menu.stopped !== undefined),
   ];
-}
-
-/** Every ended menu's stopped dishes. */
-export function stoppedDishes(menus: readonly OfferedMenu[]): TillProduct[] {
-  return menus.flatMap((menu) => menu.stopped ?? []);
 }
 
 /** An ended menu's stopped dishes that pass the filters and match the search; the grid leaves them

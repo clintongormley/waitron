@@ -1093,10 +1093,10 @@ publicada y puedes gestionar las cartas en el panel, verás **Cartas**.
 Escribe el nombre de un plato en **Buscar en la carta** para encontrarlo en la carta en pantalla y
 en las demás cartas disponibles ahora. Si ningún producto coincide, cambia la búsqueda o bórrala
 para volver a donde estabas.
+Si un plato aparece en varias cartas activas, lo verás una sola vez en la búsqueda.
 
-Cuando abras una carta de personal, fíjate en el precio del plato. Si la carta principal
-de tu mesa o mostrador ofrece el mismo plato o tamaño, verás el precio de la carta principal.
-Un tamaño que solo aparece en la carta de personal conserva su precio.
+En una carta de personal, si el plato o la variante también figura en la carta principal de tu mesa
+o mostrador, verás el precio de la carta principal. Si solo figura en la de personal, conserva su precio.
 
 Abre una sección para ver todos sus platos en una página. Toca un nombre bajo la ruta
 para ir a esa subsección. Desliza los nombres hacia los lados para ver más. Toca la casa

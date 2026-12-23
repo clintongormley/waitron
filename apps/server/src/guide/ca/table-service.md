@@ -1033,10 +1033,10 @@ publicada i pots gestionar les cartes al tauler, veuràs **Cartes**.
 
 Escriu el nom d’un plat a **Cerca a la carta** per trobar-lo a la carta de la pantalla i a les altres cartes
 actives. Si no hi ha cap producte que hi coincideixi, canvia la cerca o esborra-la per tornar on eres.
+Si un plat surt a diverses cartes actives, només el veuràs un cop a la cerca.
 
-Quan obris una carta del personal, fixa’t en el preu del plat. Si la carta principal de la
-teva taula o del taulell ofereix el mateix plat o mida, veuràs el preu de la carta principal.
-Una mida que només surt a la carta del personal conserva el seu preu.
+A la carta del personal, si el plat o la variant també surt a la carta principal de la teva taula
+o del taulell, veuràs el preu de la carta principal. Si només surt a la del personal, conserva el seu preu.
 
 Obre una secció per veure’n tots els plats en una sola pàgina. Toca un nom a sota del camí de navegació per anar a la
 subsecció. Llisca els noms de costat per veure’n més. Toca la icona de casa al camí de navegació per tornar

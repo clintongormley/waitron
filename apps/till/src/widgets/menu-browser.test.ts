@@ -2037,21 +2037,23 @@ describe("till-menu-browser", () => {
 
     it.each([
       ["Large", 0, "mi-cold-brew", "v1", "3.50"],
+      ["Large via information", 0, "mi-cold-brew", "v1", "3.50"],
+      ["Small via search information", 1, "mi-drinks-cold-brew", "v-drinks", "2.00"],
       ["Small", 1, "mi-drinks-cold-brew", "v-drinks", "2.00"],
       ["Small via search", 1, "mi-drinks-cold-brew", "v-drinks", "2.00"],
     ] as const)(
       "prices %s by size when only Large is on the main menu",
       async (label, choice, menuItemId, menuVersionId, unitPrice) => {
         const staff = { ...drinksMenu(), audience: "staff" as const };
-        const large = coldBrew.variants![0]!;
+        const large = { ...coldBrew.variants![0]!, allergens: {} };
         const small = { ...large, id: "small", name: "Small", unitPrice: "2.00" };
         const both = { ...coldBrew, variants: [large, small] };
         const main = product("cold-brew", "Cold brew", {
           menuId: "menu-lunch",
-          variants: [{ ...large, unitPrice: "3.50" }],
+          variants: [{ ...large, unitPrice: "3.50", allergens: { milk: {} } }],
         });
         const menu = lunch({ structure: { members: [member("cold-brew")] } });
-        const searching = label === "Small via search";
+        const searching = label.includes("search");
         const { el, store } = await served({
           menu: searching ? menu : staff,
           menus: [staff, menu],
@@ -2066,13 +2068,38 @@ describe("till-menu-browser", () => {
         expect(tile.querySelector(".price")!.textContent).toBe(
           `${formatMoney("2.00", currentLocale())}–${formatMoney("3.50", currentLocale())}`,
         );
-        await tap(el, tile);
+        if (label.includes("information")) {
+          tile.dispatchEvent(
+            new KeyboardEvent("keydown", { key: "F10", shiftKey: true, bubbles: true }),
+          );
+          await el.updateComplete;
+          const info = root(el).querySelector("till-product-info")!;
+          await info.updateComplete;
+          await userEvent.click(info.shadowRoot!.querySelector("[data-add]")!);
+          await el.updateComplete;
+        } else await tap(el, tile);
         const picker = root(el).querySelector("till-modifier-picker")!;
         await picker.updateComplete;
+        expect
+          .soft(picker.product.variants!.map((size) => size.allergens))
+          .toEqual([{ milk: {} }, {}]);
+        if (label === "Small") {
+          el.servedProducts = [
+            both,
+            { ...main, variants: [{ ...main.variants![0]!, allergens: { fish: {} } }] },
+          ];
+          await el.updateComplete;
+          await picker.updateComplete;
+          expect(picker.product.variants!.map((size) => size.allergens)).toEqual([
+            { fish: {} },
+            {},
+          ]);
+        }
         const fields = picker.shadowRoot!;
         fields.querySelectorAll<HTMLElement>('wt-choice-tile[id^="variant-"]')[choice]!.click();
         await picker.updateComplete;
         await userEvent.click(fields.querySelector(".confirm")!);
+        expect(store.lines[0]!.product.allergens).toEqual(choice === 0 ? { milk: {} } : {});
         expect(store.lines).toMatchObject([{ product: { menuItemId, menuVersionId, unitPrice } }]);
       },
     );

@@ -372,6 +372,7 @@ export function setMenuDish(
 export function refreshProductDeclarations(
   product: TillProduct,
   live: TillProduct | undefined,
+  served?: readonly TillProduct[],
 ): TillProduct {
   if (live?.menuItemId === undefined || live.menuItemId !== product.menuItemId) return product;
   const own =
@@ -410,7 +411,11 @@ export function refreshProductDeclarations(
     ...product,
     ...(own === undefined ? {} : declarations(own)),
     variants: product.variants?.map((variant) => {
-      const current = live.variants?.find((candidate) => candidate.id === variant.id);
+      const source =
+        variant.sizeOffer && variant.sizeOffer.menuItemId !== live.menuItemId
+          ? served?.find((offer) => offer.menuItemId === variant.sizeOffer!.menuItemId)
+          : live;
+      const current = source?.variants?.find((candidate) => candidate.id === variant.id);
       return current === undefined ? variant : { ...variant, ...declarations(current) };
     }),
     offeredModifiers: modifiers(product.offeredModifiers),
