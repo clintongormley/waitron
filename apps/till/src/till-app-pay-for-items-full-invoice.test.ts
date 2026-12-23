@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { ungroupedItemsBill } from "../test/bill-pay-fixtures.js";
+import { page, userEvent } from "vitest/browser";
 import {
   dialog,
   balanceOf,
@@ -20,6 +21,7 @@ import {
   takeBillPaymentFromDialog,
   takenOf,
   tableOrder,
+  tarta,
   text,
   orderTakingTill,
   till,
@@ -576,7 +578,12 @@ describe("till-app: Pay for items on a printed full invoice", () => {
     });
   });
 
-  it("changes the inherited email for the selected dishes alone in Pay", async () => {
+  it("changes the inherited email for the selected dishes alone in Pay", async ({
+    onTestFinished,
+  }) => {
+    const { innerWidth, innerHeight } = window;
+    onTestFinished(() => page.viewport(innerWidth, innerHeight));
+    await page.viewport(844, 390);
     const { el, api } = await payForTarta(
       [
         billOf({
@@ -585,6 +592,13 @@ describe("till-app: Pay for items on a printed full invoice", () => {
         }),
       ],
       {
+        previewItemPayment: vi.fn().mockResolvedValue({
+          total: "12.00",
+          applied: "12.00",
+          tip: "0.00",
+          change: "38.00",
+          bill: { ...ungroupedItemsBill, lines: [tarta] },
+        }),
         getInvoiceDeliveryOptions: vi
           .fn()
           .mockResolvedValue({ printers: [], emailAvailable: true }),
@@ -595,6 +609,14 @@ describe("till-app: Pay for items on a printed full invoice", () => {
         "wt-input[name=email]",
       );
     await expect.poll(() => email()?.value, { timeout: 1500 }).toBe("accounts@example.com");
+    await flush(el);
+    const warning = inDialog(el, "[data-pay-own-bill]");
+    expect(text(warning)).toBe(
+      "This cancels the invoice to Example Trading SL and reopens the bill.",
+    );
+    expect(warning!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      inDialog(el, "[data-items-review]")!.getBoundingClientRect().bottom,
+    );
     await userEvent.fill(email()!.shadowRoot!.querySelector("input")!, "guest@example.org");
     await payCash(el);
     expect(vi.mocked(api.payForItems).mock.calls[0]![1]).toMatchObject({

@@ -454,7 +454,7 @@ export class BillPayEntry {
       ${reviewItems ? this.#wayFields(errors, reviewUnpriced, true, reviewQuote) : nothing}
       ${beside || (ownReceipt && this.opts.ownReceipt() && this.pay.ownInvoice) ? nothing : this.#invoiceLine(partItems ? receipt : null)}
       ${reviewItems || reviewingAmount ? nothing : this.#wayFields(errors, itemsUnpriced)}
-      ${receipt === null || partItems ? nothing : itemsReceiptWarning(receipt, this.pay)}
+      ${receipt === null || (partItems && !beside) ? nothing : itemsReceiptWarning(receipt, this.pay)}
       ${besideGuests ? nothing : choice}
       ${this.pay.deferredOffered.state === "off" ? this.#deferred() : nothing}
       ${pendingFirst ? nothing : sharePay && !holdsOtherPayments(this.pay.balance, this.opts.run()) ? pendingRows(this.pay, waiting?.submissionId) : this.payments(waiting?.submissionId)}
