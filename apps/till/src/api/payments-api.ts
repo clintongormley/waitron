@@ -465,6 +465,7 @@ export interface KeepAsTipAsk {
 export interface RefundDestination {
   method: "cash" | "card";
   paymentId?: string;
+  shares?: { paymentId: string; amount: string }[];
   maximum: string;
   available: boolean;
   reason: { code: string } | null;

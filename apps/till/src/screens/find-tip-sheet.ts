@@ -1,5 +1,5 @@
 import { refundChoices } from "../widgets/give-back-lines.js";
-import { cashParts, refundSubmissions } from "../widgets/refund-payout.js";
+import { missingRefundRight, payoutParts, refundSubmissions } from "../widgets/refund-payout.js";
 import { overpaidActions } from "./bill-money-notice.js";
 import { codeMessage } from "../i18n/codes.js";
 import { formMessage } from "@waitron/ui";
@@ -17,7 +17,6 @@ import type { TransactionRow } from "../api/find-bill-types.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { BillBalance, RefundDestination } from "../api/payments-api.js";
 import { refundMethodAllowed } from "../state/tender-refund.js";
-import { moneyPlus } from "../state/bill-payment.js";
 import type { FailedReadView } from "../state/first-read.js";
 import { billPayBalance, paymentHistory } from "../widgets/bill-payments-list.js";
 import { firstReadNotice } from "../widgets/first-read-notice.js";
@@ -78,23 +77,7 @@ type TipPayout = {
 function payouts(row: TransactionRow, balance: BillBalance, offer: RefundDestination): TipPayout[] {
   const cash = offer.method === "cash";
   const overpaid = row.type === "overpaid";
-  const payments = balance.payments.filter(
-    (p) => p.state === "received" && !p.hasTicket && p.method !== "booking_advance",
-  );
-  const parts = offer.paymentId
-    ? [{ payment: payments.find((p) => p.id === offer.paymentId)!, amount: offer.maximum }]
-    : cashParts(
-        payments.sort((a, b) => Number(a.method === "card") - Number(b.method === "card")),
-        balance.refundDestinations![overpaid ? "overpaid" : "keptTip"],
-        offer.maximum,
-        overpaid
-          ? undefined
-          : (id) =>
-              (row.keptTips ?? [])
-                .filter((s) => s.paymentId === id)
-                .reduce<string>((total, s) => moneyPlus(total, s.refundable), "0.00"),
-      );
-  return parts.map(({ payment, amount }) => ({
+  return payoutParts(balance.payments, offer).map(({ payment, amount }) => ({
     cash,
     overpaid,
     right: refundNeed(payment, cash, !overpaid),
@@ -212,7 +195,10 @@ export class TipRefund {
     } else this.#send();
   }
   #missing() {
-    return this.#parts.find((p) => p.right && !this.permissions.includes(p.right))?.right;
+    return missingRefundRight(
+      this.#parts.map((p) => p.right),
+      this.permissions,
+    );
   }
   #lost = false;
   refreshFailed = false;
@@ -411,10 +397,6 @@ export class TipRefund {
       }
       this.approval = undefined;
       this.terminal = undefined;
-      if (this.#parts[1]?.manual) {
-        this.#parts.shift();
-        return this.#next();
-      }
     }
     if (!this.signal.aborted) await this.#finish();
   }
@@ -491,6 +473,7 @@ export function tipSheet(
       >
         <h2 slot="heading">${t("give_back.how")}</h2>
         <div class="tip-actions">
+          ${formMessage(refusal ?? "")}
           ${refundChoices(offers, payments, selected.method === "cash" ? "cash" : selected.paymentId!, refund.busy, (o) => refund.choose(o))}
           ${!isZeroDecimal(left) ? html`<p data-left>${fill(t("give_back.uw_left"), { amount: money(left) })}</p>` : nothing}
         </div>

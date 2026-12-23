@@ -9770,13 +9770,16 @@ describe("till-app: giving back a bill payment", () => {
       const card = {
         ...readerCard,
         id: "reader",
-        applied: "3.00",
+        applied: "1.00",
+        held: "7.00",
         receivedAt: "2026-09-30T20:01:00.000Z",
       };
       const cash = {
         ...cashPaid,
         id: "later",
-        applied: "3.00",
+        refundNeeds: { inCash: "payment.take" as const },
+        applied: "0.00",
+        held: "3.00",
         tendered: "3.00",
         receivedAt: "2026-09-30T20:06:00.000Z",
       };
@@ -9784,24 +9787,31 @@ describe("till-app: giving back a bill payment", () => {
       const balance = (partial: boolean) =>
         balanceOf({
           total: "1.00",
-          received: partial ? "3.00" : "6.00",
-          outstanding: partial ? "-2.00" : "-5.00",
-          overpaid: partial ? "2.00" : "5.00",
+          received: "1.00",
+          outstanding: partial ? "-7.00" : "-10.00",
+          overpaid: partial ? "7.00" : "10.00",
           payments: [card, partial ? { ...cash, refunds: [paid] } : cash],
           refundDestinations: {
             keptTip: [],
             overpaid: [
               {
                 method: "cash",
-                ...(partial && { paymentId: card.id }),
-                maximum: partial ? "2.00" : "5.00",
+                ...(partial
+                  ? { paymentId: card.id }
+                  : {
+                      shares: [
+                        { paymentId: card.id, amount: "7.00" },
+                        { paymentId: cash.id, amount: "3.00" },
+                      ],
+                    }),
+                maximum: partial ? "7.00" : "10.00",
                 available: true,
                 reason: null,
               },
               {
                 method: "card",
                 paymentId: card.id,
-                maximum: "2.00",
+                maximum: "7.00",
                 available: true,
                 reason: null,
               },
@@ -9820,8 +9830,8 @@ describe("till-app: giving back a bill payment", () => {
         getPartyBills: vi.fn(async () => [
           billOf({
             hasPayments: true,
-            outstanding: partial ? "-2.00" : "-5.00",
-            overpaid: partial ? "2.00" : "5.00",
+            outstanding: partial ? "-7.00" : "-10.00",
+            overpaid: partial ? "7.00" : "10.00",
           }),
         ]),
         getBillBalance: vi.fn(async () => balance(partial)),
@@ -9834,19 +9844,27 @@ describe("till-app: giving back a bill payment", () => {
             return { refund: paid, balance: balance(true) };
           })
           .mockImplementation(async () => {
-            if (outcome !== "success") throw { code: "drawer.no_printer", status: 409 };
+            if (outcome !== "success" && refunds().length === 2)
+              throw { code: "drawer.no_printer", status: 409 };
             return givenBack(
               card,
               refundOf({ id: "r-2", paymentId: card.id, appliedAmount: "2.00", method: "cash" }),
             );
           }),
       });
-      const order = await openTable(el);
+      const order = await openTable(el, takesCash ? [] : ["payment.take"]);
       const button = () => order.shadowRoot!.querySelector<HTMLElement>("[data-give-back]");
       await expect.poll(button).not.toBeNull();
       button()!.click();
       await expect.poll(() => refundDialog(el)).not.toBeNull();
       const submit = () => inRefund(el, "[data-refund-continue]")!;
+      expect(text(submit())).toBe(takesCash ? "Refund €10.00" : "Refund €7.00");
+      const input = inRefund(el, 'wt-price-input[name="amount"]')!.shadowRoot!.querySelector(
+        "input",
+      )!;
+      input.value = takesCash ? "5.00" : "2.00";
+      input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+      await refundDialog(el)!.updateComplete;
       if (!takesCash) {
         expect(text(submit())).toBe("Refund €2.00");
         submit().click();
@@ -9859,6 +9877,7 @@ describe("till-app: giving back a bill payment", () => {
       expect(text(submit())).toBe("Refund €5.00");
       submit().click();
       await expect.poll(() => approval(el)).not.toBeNull();
+      expect(vi.mocked(api.listApprovers).mock.calls[0]![0]).toBe("sale.refund");
       expect(refunds()).toEqual([]);
       await pinPad(el, "1234");
       const override = { personId: "m-1", pin: "1234" };
@@ -9887,6 +9906,7 @@ describe("till-app: giving back a bill payment", () => {
           paymentId: card.id,
           request: { appliedAmount: "2.00", cashInstead: true, override },
         });
+      await expect.poll(() => order.refundOutcome).toBe("Refunded: €5.00. Hand it over in cash.");
       expect(refunds()[2]!.request.submissionId).toBe(refunds()[1]!.request.submissionId);
       expect(refunds()[1]!.request.submissionId).not.toBe(refunds()[0]!.request.submissionId);
     },

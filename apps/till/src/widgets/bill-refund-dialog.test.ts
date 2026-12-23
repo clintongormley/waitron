@@ -356,6 +356,8 @@ describe("the overpaid refund's main button names only the amount", () => {
     expect(asks).toEqual([
       { appliedAmount: "17.00", tipAmount: "0.00", reason: "Overpaid", overpaid: true },
     ]);
+    el.refusal = { code: "bill.refund_exceeds_payment", applied: "1.00" };
+    await el.updateComplete;
     await click(el, '[data-way="cash"]');
     expect(continueText(el)).toBe("Refund €20.00");
     expect(root(el).querySelector("[data-left]")).toBeNull();
@@ -394,6 +396,25 @@ describe("the overpaid refund's main button names only the amount", () => {
       ]);
     },
   );
+
+  it("explains why this device cannot give the only refund offered", async () => {
+    const payment = paymentOf();
+    const el = await mount({
+      payment,
+      takesCash: false,
+      suggested: "5.00",
+      overpaid: {
+        excess: "5.00",
+        bill: "Bill",
+        payments: [payment],
+        destinations: [
+          { method: "cash", paymentId: payment.id, maximum: "5.00", available: true, reason: null },
+        ],
+      },
+    });
+    expect(actions(el).error).toBe("This device cannot refund cash.");
+    expect(button(el, "[data-refund-continue]").disabled).toBe(true);
+  });
 
   it("keeps the amount alone for a cash payment", async () => {
     expect(continueText(await overpaid(paymentOf({ applied: "30.00", tendered: "30.00" })))).toBe(

@@ -3937,7 +3937,13 @@ it.each(tipActionCases)(
           : {
               overpaid: [],
               keptTip: [
-                { method: "cash", maximum: "2.00", available: true, reason: null },
+                {
+                  method: "cash",
+                  maximum: "2.00",
+                  available: true,
+                  reason: null,
+                  shares: ids.map((paymentId) => ({ paymentId, amount: "1.00" })),
+                },
                 ...ids.map((paymentId) => ({
                   method: "card",
                   paymentId,
@@ -4100,6 +4106,7 @@ const tipRefundScenarios = [
   "card",
   "manual",
   "approval",
+  "approval-error",
   "retry",
   "lost",
   "ordinary",
@@ -4157,7 +4164,9 @@ it.each(tipRefundScenarios)(
         if (pathname.endsWith("options")) return json(billOptions);
         if (pathname === "/api/bills") return json(listPage([]));
         if (pathname.startsWith("/api/adjustment-approvers"))
-          return json([{ personId: "manager", displayName: "Sam" }]);
+          return mode === "approval-error"
+            ? json({}, 500)
+            : json([{ personId: "manager", displayName: "Sam" }]);
         if (
           failed &&
           (mode === "refused-list" ||
@@ -4179,7 +4188,14 @@ it.each(tipRefundScenarios)(
                   maximum: failed ? "2.00" : limited ? "4.00" : "5.00",
                   available: true,
                   reason: null,
-                  paymentId: failed || twoCards ? "card" : undefined,
+                  ...(failed || twoCards
+                    ? { paymentId: "card" }
+                    : {
+                        shares: [
+                          { paymentId: "cash", amount: "3.00" },
+                          { paymentId: "card", amount: limited ? "1.00" : "2.00" },
+                        ],
+                      }),
                 },
                 {
                   method: "card",
@@ -4196,10 +4212,9 @@ it.each(tipRefundScenarios)(
               method: id === "cash" ? "cash" : "card",
               entry: id === "cash" ? null : manual ? "manual" : "reader",
               state: "received",
-              refundNeeds:
-                mode === "approval"
-                  ? { inCash: "sale.refund", tipInCash: "sale.refund" }
-                  : undefined,
+              refundNeeds: mode.startsWith("approval")
+                ? { inCash: "sale.refund", tipInCash: "sale.refund" }
+                : undefined,
               keptTip: twoCards
                 ? id === "older"
                   ? "0.00"
@@ -4334,6 +4349,10 @@ it.each(tipRefundScenarios)(
       await el.updateComplete;
       pastEarlyPress();
       await userEvent.click(record());
+    }
+    if (mode === "approval-error") {
+      await expect.poll(() => words(sheet())).toContain("Could not read who can approve this.");
+      return;
     }
     if (mode === "approval") {
       const approval = () => el.shadowRoot!.querySelector("till-supervisor-override-dialog");
@@ -4480,7 +4499,16 @@ it.each(decisionCases)(
                     },
                   ]
                 : [
-                    { method: "cash", maximum: "5.00", available: true, reason: null },
+                    {
+                      method: "cash",
+                      maximum: "5.00",
+                      available: true,
+                      reason: null,
+                      shares: [
+                        { paymentId: "cash", amount: "3.00" },
+                        { paymentId: "card", amount: "2.00" },
+                      ],
+                    },
                     {
                       method: "card",
                       paymentId: "card",

@@ -755,6 +755,7 @@ export class TillBillRefundDialog extends LitElement {
       this.busy,
       (offer) => {
         this.cashInstead = offer.method === "cash";
+        this.#appliedLimit = null;
         this.shownRefusal = null;
         const payment = this.overpaid?.payments.find((p) => p.id === offer.paymentId);
         if (payment && payment.id !== this.payment.id) this.#emit("bill-refund-payment", payment);
@@ -805,7 +806,11 @@ export class TillBillRefundDialog extends LitElement {
     ${fixedReason ? html`<p data-refund-reason><span class="muted">${t("adjust.reason")}:</span> ${t("bill_pay.overpaid")}</p>` : nothing}
     ${this.overpaid?.destinations ? nothing : this.#nextStep()}
     ${this.overpaid ? nothing : amount?.field}${amount?.pad}`;
-    const actions = html`<wt-form-actions slot="footer" .error=${this.#bottomMessage()}>
+    const noCash = this.overpaid?.destinations && !this.#offers().length;
+    const actions = html`<wt-form-actions
+      slot="footer"
+      .error=${noCash ? t("give_back.uw_no_cash") : this.#bottomMessage()}
+    >
       ${
         this.overpaid?.destinations &&
         giving &&
@@ -821,7 +826,7 @@ export class TillBillRefundDialog extends LitElement {
         data-refund-continue
         ${ignoreEarlyPress()}
         .loading=${this.busy}
-        .disabled=${this.busy || own.size > 0}
+        .disabled=${noCash || this.busy || own.size > 0}
         @click=${() => void this.#continue()}
       >
         ${

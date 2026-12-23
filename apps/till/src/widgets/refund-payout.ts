@@ -1,7 +1,7 @@
+import type { RefundRight } from "../state/bill-state.js";
 import { centsToDecimal, stringToCents } from "@waitron/shared";
 import type { BillPaymentView, RefundDestination } from "../api/payments-api.js";
 import {
-  refundableOf,
   refundSubmissionFor,
   type RefundAsk,
   type RefundSubmission,
@@ -73,36 +73,33 @@ export function refundText(amount: string, payout: RefundPayout | undefined, pla
   return fill(t(key), { amount });
 }
 
-// Each card offer names its share. Only the rest of the combined Cash offer comes from cash payments.
-export function cashParts(
-  payments: BillPaymentView[],
-  offers: RefundDestination[],
-  amount: string,
-  keptCash?: (paymentId: string) => string,
+export function missingRefundRight(
+  rights: (RefundRight | undefined)[],
+  permissions: readonly string[],
 ) {
-  const cards = new Map(
-    offers.filter((o) => o.method === "card").map((o) => [o.paymentId, stringToCents(o.maximum)]),
+  return (["sale.refund", "payment.take"] as const).find(
+    (right) => rights.includes(right) && !permissions.includes(right),
   );
-  let cash = stringToCents(offers[0]!.maximum);
-  for (const share of cards.values()) cash -= share;
+}
+
+export function payoutParts(
+  payments: BillPaymentView[],
+  offer: RefundDestination,
+  amount = offer.maximum,
+) {
+  const shares = offer.shares ?? [{ paymentId: offer.paymentId!, amount: offer.maximum }];
   let left = stringToCents(amount);
-  return payments.flatMap((payment) => {
-    const limit =
-      payment.method === "cash"
-        ? Math.min(
-            cash,
-            keptCash
-              ? stringToCents(keptCash(payment.id))
-              : stringToCents(payment.refundableWithoutOwing ?? refundableOf(payment).applied) -
-                  stringToCents(payment.refundable?.tip ?? "0"),
-          )
-        : (cards.get(payment.id) ?? 0);
-    const cents = Math.min(left, limit);
-    if (cents <= 0) return [];
-    if (payment.method === "cash") cash -= cents;
-    left -= cents;
-    return [{ payment, amount: centsToDecimal(cents) }];
-  });
+  return shares
+    .map((share) => ({
+      payment: payments.find((p) => p.id === share.paymentId)!,
+      amount: share.amount,
+    }))
+    .sort((a, b) => Number(a.payment.method === "card") - Number(b.payment.method === "card"))
+    .flatMap(({ payment, amount }) => {
+      const cents = Math.min(left, stringToCents(amount));
+      left -= cents;
+      return cents ? [{ payment, amount: centsToDecimal(cents) }] : [];
+    });
 }
 
 // Returning from the loop on refusal or uncertainty leaves that payment first for a retry.
