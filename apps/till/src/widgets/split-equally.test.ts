@@ -97,6 +97,7 @@ describe("till-split-equally", () => {
       paid: [{ amount: "24.44", method: "card", tip: "0.00", state: "received" }],
     });
     expect(amounts(el)).toEqual(["€24.44", "€24.43", "€24.43"]);
+    expect(root(el).textContent).not.toContain("Shares differ by a cent");
   });
 
   it("splits the two remaining cents between the unpaid guests", async () => {
