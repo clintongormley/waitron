@@ -1,4 +1,4 @@
-import { ClosedCounterOrder } from "./closed-order.js";
+import { ClosedOrder } from "./closed-order.js";
 import type { TillApi } from "../api/client.js";
 import type { PartyBill, TableParty } from "../api/floor-api.js";
 import type {
@@ -42,7 +42,7 @@ export type BasketRefreshDialogState = BasketRefresh & {
   lines: readonly OrderLine[];
 };
 
-interface TillMenuOffersHost {
+export interface TillMenuOffersHost {
   api(): TillApi;
   operatorSession(): number;
   counterOfferRequest(): number;
@@ -102,9 +102,11 @@ interface TillMenuOffersHost {
 
 export class TillMenuOffers {
   constructor(private readonly host: TillMenuOffersHost) {
-    this.closedCounter = new ClosedCounterOrder(host, this.#counterShown, this.counterOffers);
+    this.closedCounter = new ClosedOrder(host, false, this.#counterShown, this.counterOffers);
+    this.closedTable = new ClosedOrder(host, true, this.#tableShown, this.tableOffers);
   }
-  readonly closedCounter: ClosedCounterOrder;
+  readonly closedTable: ClosedOrder;
+  readonly closedCounter: ClosedOrder;
   /** Live offers drive refusal and refresh checks; a boundary's grid waits for an empty order. */
   readonly counterOffers = new ZoneOfferIndex();
   readonly #counterCopiesRead = new CounterCopiesRead();
@@ -181,7 +183,6 @@ export class TillMenuOffers {
   readonly #polledOccurrences = new Map<string, string | null>();
   readonly #polledDefaults = new Map<string, string | null>();
 
-  /** Menu selection filters the product grid without changing the working order or browser history. */
   onMenuSelected(event: CustomEvent<{ id: string }>): void {
     if (this.host.tableMenuActive()) {
       this.#selectTableMenu(event.detail.id);
@@ -224,10 +225,7 @@ export class TillMenuOffers {
       this.#counterOffersDue = true;
       return;
     }
-    zoneOffers = {
-      ...zoneOffers,
-      menus: this.closedCounter.load(zoneOffers.menus, loaded ? zoneOffers.service : null),
-    };
+    zoneOffers = this.closedCounter.load(zoneOffers, loaded);
     const { menus, service } = zoneOffers;
     const changeMenu =
       collectionZoneId !== undefined &&
@@ -391,6 +389,7 @@ export class TillMenuOffers {
       );
     if (zoneId !== this.host.tableZoneId()) this.host.setTableDining(null);
     this.host.setTableZoneId(zoneId);
+    zoneOffers = this.closedTable.load(zoneOffers, loaded);
     const pricesMoved = this.tableOffers.load(zoneOffers, loaded);
     if (deferGrid) {
       this.#pendingTableMenus = zoneOffers.menus;
@@ -586,7 +585,7 @@ export class TillMenuOffers {
       }
       const serviceMoved = menuServiceChanged(state.service, this.host.tableService());
       if (
-        !menusMoved(this.#tableShown.menus, state.menus) &&
+        !menusMoved(this.closedTable.original ?? this.#tableShown.menus, state.menus) &&
         state.liveFields === this.tableOffers.liveFields &&
         !serviceMoved
       ) {
@@ -716,6 +715,7 @@ export class TillMenuOffers {
   }
 
   followTableMenu(): void {
+    if (this.closedTable.expired) this.closedTable.clear();
     if (!this.#tableMenuBusy() && this.#pendingTableMenus !== undefined) {
       this.#tableShown.setMenus(this.#pendingTableMenus);
       this.#pendingTableMenus = undefined;
@@ -974,6 +974,7 @@ export class TillMenuOffers {
 
   resetPolledMenus(): void {
     this.closedCounter.clear();
+    this.closedTable.clear();
     this.#polledDefaults.clear();
     this.#polledOccurrences.clear();
     this.#counterMenuPending = false;

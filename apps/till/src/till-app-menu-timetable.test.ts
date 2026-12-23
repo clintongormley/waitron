@@ -1501,6 +1501,55 @@ describe("an open table's order", () => {
     },
   });
 
+  it("offers Breakfast for one closed table visit and asks again on reopening", async () => {
+    const zone = {
+      ...DINING_ROOM_OFFERS,
+      defaultMenuId: null,
+      service: {
+        ...DINING_ROOM_OFFERS.service,
+        open: false,
+        periodOccurrenceKey: null,
+        closedOrder: { occurrenceKey: "today", mainMenuId: "breakfast", menuIds: ["breakfast"] },
+      },
+      menus: DINING_ROOM_OFFERS.menus.map((menu) => ({
+        ...menu,
+        orderable: false,
+        isDefault: false,
+      })),
+    };
+    const el = await openRememberedTable(() => zone, {
+      getTill: async () => ({ ...till, capabilities: [...till.capabilities, "take-orders"] }),
+    });
+    const action = () =>
+      tableScreen(el).shadowRoot!.querySelector<HTMLElement>(".menu-reason wt-button");
+    expect(action()?.textContent?.trim()).toBe("Continue anyway");
+    action()!.click();
+    await flush(el);
+    expect(tableScreen(el).selectedMenuId).toBe("breakfast");
+    expect(
+      tableScreen(el)
+        .menus.filter((m) => m.orderable)
+        .map((m) => m.id),
+    ).toEqual(["breakfast"]);
+    expect(
+      tableScreen(el)
+        .shadowRoot!.querySelector("till-menu-browser")
+        ?.shadowRoot?.querySelector(".name")
+        ?.textContent?.trim(),
+    ).toBe("Toast");
+    expect(zone.menus.some((m) => m.orderable)).toBe(false);
+    emit(tableScreen(el), "back-to-floor");
+    await waitForTableExit(el);
+    await flush(el);
+    emit(el.shadowRoot!.querySelector("till-floor-screen")!, "open-table", {
+      tableId: "t2",
+      seated: true,
+    });
+    await flush(el);
+    expect(action()?.textContent?.trim()).toBe("Continue anyway");
+    expect(tableScreen(el).menus.some((m) => m.orderable)).toBe(false);
+  });
+
   it("keeps the table grid through a boundary until its draft clears", async () => {
     let current = runningTable();
     const el = await openRememberedTable(() => current);

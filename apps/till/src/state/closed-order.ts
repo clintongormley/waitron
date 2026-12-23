@@ -1,5 +1,5 @@
 import type { MenuState } from "../api/client.js";
-import type { TillZoneMenu } from "../api/menu-api.js";
+import type { TillZoneMenu, ZoneOffers } from "../api/menu-api.js";
 import type { EndedMenuOffers } from "./ended-menus.js";
 import type { ZoneOfferIndex } from "./zone-offer-index.js";
 
@@ -17,47 +17,45 @@ export function chosenWhileClosed(
   );
 }
 
-export class ClosedCounterOrder {
-  #choice?: { id: string; zone: string; session: number; key: string };
+export class ClosedOrder {
+  #choice?: { scope: string; key: string };
   original?: TillZoneMenu[];
 
   constructor(
-    private readonly host: {
-      store(): { id: string };
-      counterServiceZoneId(): string;
-      operatorSession(): number;
-      counterService(): MenuState["service"] | null;
-      setSelectedMenuId(id: string): void;
-    },
+    private readonly host: import("./till-menu-offers.js").TillMenuOffersHost,
+    private readonly table: boolean,
     private readonly shown: EndedMenuOffers,
     private readonly index: ZoneOfferIndex,
   ) {}
 
   get expired() {
-    const c = this.#choice;
-    return (
-      !!c &&
-      (c.id !== this.host.store().id ||
-        c.zone !== this.host.counterServiceZoneId() ||
-        c.session !== this.host.operatorSession())
+    return !!this.#choice && this.#choice.scope !== this.#scope();
+  }
+
+  #scope() {
+    const h = this.host;
+    return JSON.stringify(
+      this.table
+        ? [h.operatorSession(), h.tableZoneId(), h.tableOfferRequest(), h.activeTabId()]
+        : [h.operatorSession(), h.counterServiceZoneId(), h.store().id],
     );
   }
 
   readonly start = () => {
-    const service = this.host.counterService();
+    const service = this.table ? this.host.tableService() : this.host.counterService();
     const choice = service?.closedOrder;
     if (!choice || !service.zoneOpen || service.open) return;
-    this.#choice = {
-      id: this.host.store().id,
-      zone: this.host.counterServiceZoneId(),
-      session: this.host.operatorSession(),
-      key: choice.occurrenceKey,
-    };
-    this.#apply(this.load(this.shown.menus, service));
-    this.host.setSelectedMenuId(choice.mainMenuId);
+    this.#choice = { scope: this.#scope(), key: choice.occurrenceKey };
+    this.#apply(this.#menus(this.shown.menus, service));
+    if (this.table) this.host.setTableSelectedMenuId(choice.mainMenuId);
+    else this.host.setSelectedMenuId(choice.mainMenuId);
   };
 
-  load(menus: TillZoneMenu[], service: MenuState["service"] | null) {
+  load<T extends Pick<ZoneOffers, "menus" | "service">>(offers: T, loaded: boolean): T {
+    return { ...offers, menus: this.#menus(offers.menus, loaded ? offers.service : null) };
+  }
+
+  #menus(menus: TillZoneMenu[], service: MenuState["service"] | null) {
     const choice = service?.closedOrder;
     if (
       this.expired ||
