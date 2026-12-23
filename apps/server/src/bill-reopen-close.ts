@@ -150,9 +150,10 @@ export async function closeSettledReopenedBill(
 
 /**
  * Closes the open reopening of `billId` as `howFor` names it, then delivers the correction the
- * close filed, if any: emailed to the recipient {@link readCloseDelivery} names when this box can
- * email it now and `personId` is known, else printed where {@link correctiveReceiptPrints} says it
- * prints, else, or when that print cannot be queued, listed as not delivered and logged.
+ * close filed, if any: emailed to the address `cfg.receiptWay` chooses for this bill, or with no
+ * choice to the recipient {@link readCloseDelivery} names, when this box can email it now and
+ * `personId` is known, else printed where {@link correctiveReceiptPrints} says it prints, else, or
+ * when that print cannot be queued, listed as not delivered and logged.
  */
 export async function closeAndDeliverReopenedBill(
   tx: Transaction,
@@ -164,6 +165,7 @@ export async function closeAndDeliverReopenedBill(
   closingAbove: ReadonlySet<string> = new Set(),
 ): Promise<void> {
   let emailTo = null as string | null;
+  const chosen = cfg.receiptWay?.billId === billId ? cfg.receiptWay : undefined;
   const { reopeningId, correctiveSaleId } = await closeReopenedBill(
     tx,
     deps,
@@ -171,7 +173,7 @@ export async function closeAndDeliverReopenedBill(
     billId,
     // Read before the correction is filed, which is then the newest document itself.
     async (changed) => {
-      if (changed && personId !== null) emailTo = await readEmailTo(tx, deps, billId);
+      if (changed && personId !== null) emailTo = await readEmailTo(tx, deps, billId, chosen);
       return howFor(changed, emailTo !== null);
     },
     { personId },
@@ -254,15 +256,18 @@ export async function closeReopenedBillFirst(
   await closeSettledReopenedBill(tx, deps, cfg, billId, personId);
 }
 
-/** The address {@link readCloseDelivery} names, when this box can email it now. */
+/** The address `chosen` names, or with no choice {@link readCloseDelivery}'s, when this box can
+ * email it now. */
 async function readEmailTo(
   tx: Transaction,
   deps: Pick<TillSaleDeps, "invoiceEmailAvailable">,
   billId: string,
+  chosen?: { email: string | null },
 ): Promise<string | null> {
   const { newest, emailedTo } = (await readCloseDelivery(tx, billId))!;
-  if (emailedTo === null) return null;
-  return (await readEmailNow(tx, deps, newest)).emailAvailable ? emailedTo : null;
+  const address = chosen === undefined ? emailedTo : chosen.email;
+  if (address === null) return null;
+  return (await readEmailNow(tx, deps, newest)).emailAvailable ? address : null;
 }
 
 /** Logs `event` about a close. */
