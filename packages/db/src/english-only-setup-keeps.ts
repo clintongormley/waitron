@@ -20,7 +20,7 @@ export const SETUP_KEEPS = {
   "apps/setup/src/screens/restore-preview.test.ts": { reason: SETUP_WORDING, findings: 2 },
   "apps/setup/src/screens/restore-screen.test.ts": { reason: SETUP_WORDING, findings: 7 },
   "apps/setup/src/screens/review-screen.test.ts": { reason: SETUP_WORDING, findings: 17 },
-  "apps/setup/src/screens/role-screen.test.ts": { reason: SETUP_WORDING, findings: 7 },
+  "apps/setup/src/screens/role-screen.test.ts": { reason: SETUP_WORDING, findings: 2 },
   "apps/setup/src/screens/venue-screen.address-lookup.test.ts": {
     reason: "checks local street prefixes that must not trigger a lookup and the Spanish refusal",
     findings: 3,

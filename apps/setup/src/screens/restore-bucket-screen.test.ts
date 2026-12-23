@@ -275,7 +275,7 @@ describe("the backup location's page before", () => {
       "restore.stream_only_backup_files",
       "This location holds backup files, not a continuous copy.",
     ],
-    ["restore.stream_pointer_missing", "No copy was found at the selected backup location."],
+    ["restore.stream_pointer_missing", "No copy was found at this location."],
   ])(
     "says above Review backup why the location has no copy to review (%s)",
     async (code, words) => {

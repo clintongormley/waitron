@@ -112,16 +112,24 @@ it.each(["ca-ES", "ca-ES-valencia"])(
   },
 );
 
-it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
-  "with no backup file found, only the restore page names Waitron Cloud, and neither says what to press, in %s",
-  (locale) => {
+it.each([
+  ["en-GB", "this box", "this spare"],
+  ["es-ES", "este servidor", "este servidor de reserva"],
+  ["ca-ES", "aquest servidor", "aquest servidor de reserva"],
+  ["ca-ES-valencia", "este servidor", "este servidor de reserva"],
+  ["gl-ES", "este servidor", "este servidor de reserva"],
+] as const)(
+  "with no backup file found, says in one sentence which box's USB drives were searched, naming neither Waitron Cloud nor what to press, in %s",
+  (locale, thisBox, thisSpare) => {
     const [box, spare] = (
       ["restore.drive.none_found", "restore.drive.none_found_spare"] as const
     ).map((key) => t(key, locale));
-    expect(box).toContain("Waitron Cloud");
-    expect(spare).not.toContain("Cloud");
+    expect(box!.endsWith(` ${thisBox}.`)).toBe(true);
+    expect(spare!.endsWith(` ${thisSpare}.`)).toBe(true);
     for (const words of [box, spare]) {
       expect(words).toContain("USB");
+      expect(words!.match(/\./g)).toHaveLength(1);
+      expect(words).not.toContain("Cloud");
       expect(words).not.toContain(t("restore.drive.look_again", locale));
     }
   },

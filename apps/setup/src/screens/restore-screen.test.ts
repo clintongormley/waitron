@@ -221,7 +221,7 @@ describe("SetupRestoreScreen", () => {
       "Help with backup file",
     );
     expect(words(picker.querySelector("wt-help-tooltip"))).toMatch(
-      /If the backup is in your own storage, download the file to a USB stick first\.$/,
+      /If the backup is in off-box storage, download the file to a USB stick first\.$/,
     );
     await vi.waitFor(() =>
       expect(picker.shadowRoot!.querySelector("[data-test=looking]")).toBeNull(),

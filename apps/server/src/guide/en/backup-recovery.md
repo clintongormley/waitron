@@ -67,8 +67,8 @@ Over a plain connection neither works: set up the secure connection first.
 If the setup’s own record is damaged, the page may offer a warned **Start again** or **Recover from backup** after checking that the database holds no sales or fiscal records. Waitron cannot tell whether that setup reached AEAT. Either choice deletes the setup database, including any menu or staff details, once you tick the confirmation and press the same button again. Choose **Cancel** to keep everything. After **Recover from backup**, you choose a backup to replace it.
 
 Once the setup is deleted the box restarts. After **Recover from backup**, **Reconnect** opens "Join
-or recover an existing restaurant", where you choose **Restore from backup** or **Restore from my
-backup location**, as on a new box; restoring needs that backup's master key and, for your backup location, storage details and access keys. After
+or recover an existing restaurant", where you choose **Restore from my backup location**
+or **Restore from backup**, as on a new box; restoring needs that backup's master key and, for your backup location, storage details and access keys. After
 **Start again**, **Reconnect** opens "Set up this box", where you choose how to set up this box. If the page is reloaded before you press **Reconnect**, it does not remember which you
 chose and opens its first screen. If that screen asks "Is this page secure?", choose **Join or recover**
 there to restore.
@@ -105,8 +105,8 @@ only one person should recover this taxpayer at a time.
 ## Choose your copy {#source}
 
 On a new box you do not need to install its certificate: accept your browser's warning and
-choose **Join or recover** on the first screen. On "Join or recover an existing restaurant", choose **Restore from backup** for a backup file, or
-**Restore from my backup location** for the continuous copy in your own storage. For a Waitron Cloud
+choose **Join or recover** on the first screen. On "Join or recover an existing restaurant", choose **Restore from my backup location** for the
+continuous copy in your own storage, or **Restore from backup** for a backup file. For a Waitron Cloud
 copy, choose **Restore from backup** and then **Restore from Waitron Cloud**.
 
 **Add a mirror node**: this box joins the primary and keeps a copy of the restaurant's data.
@@ -118,7 +118,7 @@ For a backup file, plug the USB stick or drive that holds it into the box, then 
 **Backup file**, then type its master key in **Master key** or choose the
 recovery pack that holds it.
 
-If a scheduled backup is in your own storage, sign in to your storage provider on another computer.
+If a scheduled backup is in off-box storage, sign in to your storage provider on another computer.
 Open the folder you chose for scheduled backups and download the newest file whose name starts with
 `waitron-` and ends in `.backup.enc` to a USB stick. Then restore it as a backup file.
 

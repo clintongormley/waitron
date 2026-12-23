@@ -108,16 +108,16 @@ describe("setup-drive-backups", () => {
     ).toEqual(["3,4 GB", "1 GB", "1 GB"]);
   });
 
-  it("with nothing found, says where this page reads files from, and shows Look again", async () => {
+  it("with nothing found, says which drives were searched, and shows Look again", async () => {
     const { el } = await mount({ list: lists([]) });
     expect(rows(el)).toEqual([]);
     expect(text(el, "none-found")).toBe(
-      "No backup files found. This page reads files from a USB stick or drive plugged into this box, or from Waitron Cloud.",
+      "No backup files found on USB sticks or drives plugged into this box.",
     );
     expect(text(el, "look-again")).toBe("Look again");
   });
 
-  it("on the switch, with nothing found, says it reads drives plugged into this spare", async () => {
+  it("on the switch, with nothing found, says it searched drives plugged into this spare", async () => {
     setLocale("es-ES");
     const { el } = await mount({ list: lists([]), spare: true });
     expect(text(el, "none-found")).toBe(restoreEs["restore.drive.none_found_spare"]);

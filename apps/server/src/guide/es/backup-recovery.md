@@ -71,7 +71,7 @@ Si el propio registro de configuración está dañado, la página puede ofrecer 
 
 Cuando se ha borrado la configuración, el servidor se reinicia. Después de **Recuperar desde una
 copia**, **Reconectar** abre «Unirse a un restaurante existente o recuperarlo», donde eliges
-**Restaurar desde una copia de seguridad** o **Restaurar desde mi ubicación de la copia de seguridad**, como en un servidor nuevo;
+**Restaurar desde mi ubicación de la copia de seguridad** o **Restaurar desde una copia de seguridad**, como en un servidor nuevo;
 restaurar necesita la clave maestra de esa copia y, para tu ubicación de la copia de seguridad, los datos de almacenamiento y las claves de acceso. Después de
 **Empezar de nuevo**, **Reconectar** abre «Configura este servidor», donde eliges cómo configurar
 este servidor. Si se recarga la página antes de pulsar **Reconectar**, no recuerda cuál
@@ -112,9 +112,8 @@ Apaga el servidor anterior y coordínate con los otros locales: solo una persona
 
 En un servidor nuevo no hace falta instalar su certificado: acepta el aviso del navegador
 y elige **Unirse o recuperar** en la primera pantalla. En «Unirse a un restaurante existente o
-recuperarlo», elige **Restaurar desde una copia de
-seguridad** para un archivo de copia, o **Restaurar desde mi ubicación de la copia de seguridad** para la copia continua en tu
-propio almacenamiento. Para una copia de Waitron Cloud, elige **Restaurar desde una copia
+recuperarlo», elige **Restaurar desde mi ubicación de la copia de seguridad** para la copia continua en tu
+propio almacenamiento, o **Restaurar desde una copia de seguridad** para un archivo de copia. Para una copia de Waitron Cloud, elige **Restaurar desde una copia
 de seguridad** y después **Restaurar desde Waitron Cloud**.
 
 **Añadir un nodo réplica**: este servidor se une al principal y guarda una copia de los datos del
@@ -127,7 +126,7 @@ Para un archivo de copia, conecta al servidor la memoria USB o el disco que lo c
 en **Archivo de copia de seguridad**, escribe su clave maestra en
 **Clave maestra** o elige el paquete de recuperación que la contiene.
 
-Si tienes una copia programada en tu propio almacenamiento, entra en la cuenta de tu proveedor desde
+Si tienes una copia programada en el almacenamiento fuera del servidor, entra en la cuenta de tu proveedor desde
 otro ordenador. Abre la carpeta que elegiste para las copias programadas y descarga en una memoria USB
 el archivo más reciente cuyo nombre empiece por `waitron-` y termine en `.backup.enc`. Después, restáuralo como archivo de copia.
 

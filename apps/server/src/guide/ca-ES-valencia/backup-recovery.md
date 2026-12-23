@@ -90,8 +90,8 @@ incloses les dades de la carta i del personal. Tria **Cancel·la** per conservar
 còpia de seguretat**, tries la còpia que la substituirà.
 
 Quan s’esborra la configuració, el servidor es reinicia. Després de **Recupera una còpia de seguretat**, **Torna a
-connectar** obri «Unix-te a un restaurant existent o recupera’l». Tria **Restaura des d’una còpia de seguretat** o
-**Restaura des de la meua ubicació de la còpia de seguretat**, com en un servidor nou. Necessites la clau mestra de la
+connectar** obri «Unix-te a un restaurant existent o recupera’l». Tria **Restaura des de la
+meua ubicació de la còpia de seguretat** o **Restaura des d’una còpia de seguretat**, com en un servidor nou. Necessites la clau mestra de la
 còpia i, si fas servir la teua ubicació, les dades d’emmagatzematge i les claus d’accés.
 
 Després de **Torna a començar**, **Torna a connectar** obri «Configura este servidor», on tries com configurar-lo. Si
@@ -133,19 +133,19 @@ mateix contribuent.
 En un servidor nou no cal instal·lar el certificat. Accepta l’avís del navegador i tria **Unix-te o
 recupera** a la primera pantalla. A «Unix-te a un restaurant existent o recupera’l», tria segons on tens la còpia.
 
-Per a un fitxer, tria **Restaura des d’una còpia de seguretat**. Connecta al servidor la memòria USB o la unitat que
-conté el fitxer. Tria’l a **Fitxer de còpia de seguretat**. Escriu la clau a **Clau mestra** o tria el paquet de
-recuperació que la conté.
-
-Si tens una còpia programada al teu emmagatzematge, entra al compte del proveïdor des d’un altre ordinador. Obri la
-carpeta que vas triar per a les còpies programades i baixa a una memòria USB el fitxer més recent amb un nom que
-comence per `waitron-` i acabe en `.backup.enc`. Després, restaura’l com a fitxer.
-
 Per a la còpia contínua al teu emmagatzematge, tria **Restaura des de la meua ubicació de la còpia de seguretat**.
 Ompli **Nom del contenidor**, **Regió** i **Carpeta** i introduïx les dues claus d’accés del proveïdor. Si no fas
 servir Amazon S3, indica també l’adreça d’emmagatzematge. Escriu la **Clau mestra** de la còpia o tria el paquet de
 recuperació. Si a la carpeta no hi ha cap còpia, **Revisa la còpia** busca a les subcarpetes del primer nivell. Si en
 troba diverses, tria la carpeta que feia servir el servidor anterior i torna a revisar la còpia.
+
+Per a un fitxer, tria **Restaura des d’una còpia de seguretat**. Connecta al servidor la memòria USB o la unitat que
+conté el fitxer. Tria’l a **Fitxer de còpia de seguretat**. Escriu la clau a **Clau mestra** o tria el paquet de
+recuperació que la conté.
+
+Si tens una còpia programada a l’emmagatzematge fora del servidor, entra al compte del proveïdor des d’un altre ordinador. Obri la
+carpeta que vas triar per a les còpies programades i baixa a una memòria USB el fitxer més recent amb un nom que
+comence per `waitron-` i acabe en `.backup.enc`. Després, restaura’l com a fitxer.
 
 Per a Waitron Cloud, tria **Restaura des d’una còpia de seguretat** i després **Restaura des de Waitron Cloud**. Tria
 **Inicia la recuperació de Cloud**. Amb **Obri Waitron Cloud**, introduïx al compte de Waitron Cloud el codi que

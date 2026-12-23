@@ -120,7 +120,7 @@ export const shellGl: Record<keyof typeof shellEn, string> = {
   "shell.remote.copy_changed": "A copia cambiou despois de revisala.",
   "shell.bucket.key_or_access":
     "A localización das copias de seguridade rexeitou o acceso a esta copia.",
-  "shell.bucket.pointer_missing": "Non se atopou ningunha copia na localización seleccionada.",
+  "shell.bucket.pointer_missing": "Non se atopou ningunha copia nesta localización.",
   "shell.bucket.only_backup_files":
     "Esta localización contén ficheiros de copia de seguridade, non unha copia continua.",
   "shell.bucket.pointer_unverified": "Non se puido verificar a firma da copia.",

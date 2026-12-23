@@ -4298,11 +4298,7 @@ describe("restore from my bucket", () => {
     "setup.request_invalid": "prefix",
   };
   it.each([
-    [
-      "restore.stream_pointer_missing",
-      undefined,
-      "No copy was found at the selected backup location.",
-    ],
+    ["restore.stream_pointer_missing", undefined, "No copy was found at this location."],
     [
       "restore.stream_only_backup_files",
       undefined,

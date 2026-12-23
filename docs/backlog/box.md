@@ -1892,7 +1892,7 @@ Of the two slices from those answers, 9b, the box sets its own clock from a conf
 ## A1612. Restore a backup
 
 - Move the countdown's time question into **Check the time**, with **Try again** and **Cancel** on one row.
-- Read a scheduled backup straight from the owner's own storage on the restore page. Today the owner downloads the file to a USB stick.
+- Read a scheduled backup straight from off-box storage on the restore page. Today the owner downloads the file to a USB stick.
 
 ## A1323. One master key for the venue
 
