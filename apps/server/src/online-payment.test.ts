@@ -1432,6 +1432,12 @@ it("refuses even the first collection payment at the deadline before the sweep",
 
 it("lets a stopped collection retry and holds that unsettled payment at the original deadline", async () => {
   const { reserve, request, workingOrderId, deps, deadline } = await scheduledOrder();
+  await inTx(venue, (tx) =>
+    tx
+      .update(workingOrders)
+      .set({ openedAt: new Date(deadline - 1800000).toISOString() })
+      .where(eq(workingOrders.id, workingOrderId)),
+  );
   const { paymentRef } = await reserve();
   const provider: PolledPaymentProvider = {
     provider: "sumup",
