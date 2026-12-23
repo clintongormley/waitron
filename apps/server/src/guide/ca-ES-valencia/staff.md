@@ -209,21 +209,31 @@ sol·licitud i la teua resposta als registres propis del local.
 Per al termini d’un mes per a respondre i les altres obligacions del local, consulta
 [Protecció de dades](data-protection.md#who-does-what).
 
-## Descarrega les dades d’un client d’una factura {#invoice-customer-data}
+## Busca les factures o els pagaments en línia d’un client {#invoice-customer-data}
 
-Quan un client pregunta quines dades seues té el local, un administrador pot buscar-ne les factures
-completes per identificador i descarregar-les. A **Comandes**, prem **Busca un client d’una factura**.
-Introduïx el NIF, el NIE o el CIF del client al primer camp, mantín **NIF espanyol** i prem
-**Busca**. En esta cerca, les majúscules i minúscules, els espais, els punts, els guions i un ES
-al principi no hi influïxen. Per a un altre document, tria’n el tipus i el país emissor, i
-introduïx el número al primer camp exactament com es va registrar, amb els espais i les majúscules
-i minúscules. La finestra mostra les factures completes que coincidixen amb la cerca. Si tens
-accés a **Factures**, obri un resultat en una pestanya nova per a mantenir la cerca oberta. Prem
-**Descarrega les seues dades** per a obtenir un ZIP amb una còpia en PDF de cada factura, un fitxer
-`invoices.json` amb el nom, el número fiscal, el tipus de document i el país emissor quan n’hi ha, l’adreça de cada factura i totes les adreces electròniques a les quals el servidor la va enviar o ho va intentar, i un
-`README.txt` en l’idioma del local. Els responsables no veuen esta acció. Una reserva no conté
-cap número fiscal, així que esta cerca no troba reserves; sí que troba la factura completa d’un
-pagament registrat en una reserva, com troba qualsevol altra factura completa. Waitron no guarda cap llista d’estes sol·licituds, així que
+Quan un client et pregunte quines dades seues tens, obri **Comandes** com a administrador i prem
+**Busca un client**. Introduïx el número de document o l’adreça electrònica sencers i prem
+**Busca**. Els espais i les majúscules no hi influïxen. En un NIF espanyol també pots ometre els
+punts, els guionets i el prefix ES.
+Els responsables no veuen esta acció.
+
+**Número de document.** Dos documents poden tenir el mateix número. Comprova el tipus de document,
+el país emissor i els noms de les factures abans de prémer **Descarrega les seues dades** davall del
+grup correcte. El ZIP inclou totes les factures completes del grup, fins i tot les que apareixen
+quan prems **Mostra més**. Conté un PDF per factura, un fitxer `invoices.json` i un `README.txt`
+en l’idioma del local. El fitxer de dades recull el nom, el número i l’adreça de cada factura, el
+tipus de document i el país emissor quan consten i totes les adreces electròniques a les quals el
+servidor la va enviar o ho va intentar.
+
+**Correu electrònic.** Usa l’adreça que va donar el client per a rebre el tiquet en pagar en línia.
+A la pantalla veus els pagaments, els reemborsaments completats i l’estat de l’enviament del tiquet.
+La busca per correu no oferix cap descàrrega. Si tens accés a **Factures**, pots obrir un tiquet o
+una factura en una altra pestanya sense tancar la busca.
+
+La busca no inclou reserves. Amb el número de document pots trobar la factura completa del pagament
+d’una reserva.
+
+Waitron no guarda cap llista d’estes sol·licituds, així que
 anota la sol·licitud i la teua resposta als registres propis del local. Per al termini d’un mes per a
 respondre i les altres obligacions del local, consulta [Protecció de dades](data-protection.md#who-does-what).
 

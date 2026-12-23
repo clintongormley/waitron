@@ -108,13 +108,31 @@ O ficheiro `README.txt` explica o contido de cada ficheiro, quen máis recibe os
 
 Como administrador podes descargar unha copia dos datos doutra persoa, por exemplo se cha pide alguén que xa deixou o traballo. En **Usuarios**, escolle **Calquera estado** en **Estado** se a conta está desactivada. Abre o menú da fila e escolle **Descarga os seus datos**. Recibirás os mesmos ficheiros que recibe a persoa en **Copia dos teus datos**, co `README.txt` no idioma que escolleu ou no do local se non escolleu ningún. Os responsables non ven esta acción. Waitron non garda unha lista destas solicitudes. Anota a solicitude e a resposta nos rexistros do local. Consulta o prazo dun mes para responder e as demais obrigas do local en [Protección de datos](data-protection.md#who-does-what).
 
-## Descarga os datos dun cliente dunha factura {#invoice-customer-data}
+## Busca as facturas ou os pagamentos en liña dun cliente {#invoice-customer-data}
 
-Cando un cliente pregunta que datos ten o local sobre el, un administrador pode buscar as súas facturas completas polo documento de identidade e descargalas. En **Pedidos**, preme **Busca un cliente dunha factura**. Introduce o NIF, NIE ou CIF no primeiro campo, mantén **NIF español** e preme **Busca**. Nesta busca dá igual usar maiúsculas ou minúsculas, espazos, puntos, guións ou ES ao principio. Para outro documento, escolle o tipo e o país emisor e introduce no primeiro campo o número tal como se rexistrou, cos mesmos espazos, maiúsculas e minúsculas.
+Cando un cliente pregunte que datos tes del, abre **Pedidos** como administrador e preme **Busca un
+cliente**. Escribe o número de documento ou o enderezo de correo completos e preme **Busca**. Non
+importan os espazos nin as maiúsculas. Nun NIF español tamén podes omitir os puntos, os guións e o
+prefixo ES.
+Os responsables non ven esta acción.
 
-A xanela amosa as facturas completas que coinciden coa busca. Se tes acceso a **Facturas**, abre un resultado noutra lapela para manter aberta a busca. Preme **Descarga os seus datos** para obter un ZIP cunha copia en PDF de cada factura, un ficheiro `invoices.json` e un `README.txt` no idioma do local. O ficheiro de datos recolle o nome, o número fiscal, o tipo de documento e o país emisor cando consten, o domicilio de cada factura e todos os enderezos de correo aos que o servidor a enviou ou tentou enviala.
+**Número de documento.** Dous documentos poden ter o mesmo número. Comproba o tipo de documento, o
+país emisor e os nomes das facturas antes de premer **Descarga os seus datos** baixo o grupo
+correcto. O ZIP inclúe todas as facturas completas dese grupo, mesmo as que aparecen ao premer
+**Mostra máis**. Contén un PDF por factura, un ficheiro `invoices.json` e un `README.txt` no idioma
+do local. O ficheiro de datos recolle o nome, o número e o domicilio de cada factura, o tipo de
+documento e o país emisor cando consten e todos os enderezos de correo aos que o servidor a enviou
+ou tentou enviala.
 
-Os responsables non ven esta acción. As reservas non gardan o número fiscal, polo que a busca non as atopa. Si atopa a factura completa dun pagamento rexistrado nunha reserva, igual que calquera outra factura completa. Waitron non garda unha lista destas solicitudes. Anota a solicitude e a resposta nos rexistros do local. Consulta o prazo dun mes para responder e as demais obrigas do local en [Protección de datos](data-protection.md#who-does-what).
+**Correo electrónico.** Usa o enderezo que deu o cliente para recibir o tícket ao pagar en liña. Na
+pantalla ves os pagamentos, as devolucións completadas e o estado do envío do tícket. A busca por
+correo non ofrece unha descarga. Se tes acceso a **Facturas**, podes abrir un tícket ou unha factura
+noutra lapela sen pechar a busca.
+
+A busca non inclúe reservas. Co número de documento podes atopar a factura completa do pagamento
+dunha reserva.
+
+Waitron non garda unha lista destas solicitudes. Anota a solicitude e a resposta nos rexistros do local. Consulta o prazo dun mes para responder e as demais obrigas do local en [Protección de datos](data-protection.md#who-does-what).
 
 ## Escolle a cor dun rol do persoal {#staff-role-colour}
 

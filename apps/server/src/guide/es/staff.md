@@ -215,22 +215,30 @@ lista de estas solicitudes, así que anota la solicitud y tu respuesta en los re
 El plazo de un mes para responder y las demás obligaciones del local están en
 [Protección de datos](data-protection.md#who-does-what).
 
-## Descargar los datos de un cliente de factura {#invoice-customer-data}
+## Buscar las facturas o los pagos en línea de un cliente {#invoice-customer-data}
 
-Cuando un cliente pregunta qué datos suyos tiene el local, un administrador puede buscar sus
-facturas completas por su identificador y descargarlas. En **Pedidos**, pulsa **Buscar un cliente
-de factura**. Escribe el NIF, NIE o CIF del cliente en el primer campo, mantén **NIF español** y
-pulsa **Buscar**.
-En esa búsqueda las mayúsculas, los espacios, los puntos, los guiones y un ES al principio no
-cambian nada. Para otro documento, elige su tipo y país emisor e introduce el número en el primer
-campo tal como se guardó, incluidos los espacios y las mayúsculas. La ventana muestra las facturas
-completas que coinciden con la búsqueda. Si tienes acceso a **Facturas**, abre un resultado en una
-pestaña nueva para mantener la búsqueda abierta. Pulsa **Descargar sus datos** para obtener un ZIP con una
-copia en PDF de cada factura, un archivo
-`invoices.json` con el nombre, el identificador, su tipo y país emisor cuando existen y la dirección de cada una y todas las direcciones de correo
-a las que el servidor la envió o intentó enviarla, y un `README.txt` en el idioma del local. Los
-encargados no ven esta acción. Una reserva no lleva NIF, así que esta búsqueda no encuentra reservas; sí encuentra la factura
-completa del pago registrado en una reserva, como cualquier otra factura completa.
+Cuando un cliente pregunte qué datos suyos tienes, abre **Pedidos** como administrador y pulsa
+**Buscar un cliente**. Escribe el número de documento o la dirección de correo completos y pulsa
+**Buscar**. No importan los espacios ni las mayúsculas. En un NIF español también puedes omitir los
+puntos, los guiones y el prefijo ES.
+Los encargados no ven esta acción.
+
+**Número de documento.** Dos documentos pueden tener el mismo número. Comprueba el tipo de
+documento, el país emisor y los nombres de las facturas antes de pulsar **Descargar sus datos**
+debajo del grupo correcto. El ZIP incluye todas las facturas completas de ese grupo, incluso las que
+aparecen al pulsar **Mostrar más**. Contiene un PDF por factura, un archivo `invoices.json` y un
+`README.txt` en el idioma del local. El archivo de datos recoge el nombre, el número y la dirección
+de cada factura, el tipo de documento y el país emisor cuando constan y todas las direcciones de
+correo a las que el servidor la envió o intentó enviarla.
+
+**Correo electrónico.** Usa la dirección que dio el cliente para recibir el ticket al pagar en
+línea. En pantalla ves sus pagos, las devoluciones completadas y el estado del envío del ticket. La
+búsqueda por correo no ofrece una descarga. Si tienes acceso a **Facturas**, puedes abrir un ticket
+o una factura en otra pestaña sin cerrar la búsqueda.
+
+La búsqueda no incluye reservas. Con el número de documento puedes encontrar la factura completa del
+pago de una reserva.
+
 Waitron no guarda una lista de estas solicitudes, así que anota la solicitud y tu respuesta en los
 registros del local. El plazo de un mes para responder y las demás obligaciones del local están en
 [Protección de datos](data-protection.md#who-does-what).
