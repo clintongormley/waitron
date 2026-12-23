@@ -26,6 +26,7 @@ import {
 } from "./bill-payments.js";
 import { confirmAllocation, invalid, MONEY } from "./bill-allocation.js";
 import { fundsOf, readBillFigures, readHeld, refuseBillHoldingMoney } from "./bill-payment-rows.js";
+import { refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
 import { fingerprint } from "./parties.js";
 import { withIssuanceTransaction } from "@waitron/core";
 import { prepareIssueClock } from "@waitron/fiscal";
@@ -82,6 +83,7 @@ export async function reserveOnlinePayment(
       if (order?.source !== "customer")
         throw new AppError("working_order.not_found", { workingOrderId });
       await requireOpenBill(tx, workingOrderId);
+      await refuseUnansweredCopiedBill(tx, [workingOrderId]);
       if (await onlinePaymentDue(tx, workingOrderId, reading.instant))
         throw new AppError("working_order.not_open", { workingOrderId });
       await refuseBillHoldingMoney(tx, [workingOrderId]);

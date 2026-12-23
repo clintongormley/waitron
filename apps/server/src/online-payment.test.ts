@@ -48,6 +48,7 @@ import {
   provisionBillVenue,
   type BillVenue,
 } from "./testing/bill-venue.js";
+import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { createOpenOrder } from "./working-order-open.js";
 import {
   refreshOnlinePayment,
@@ -1481,6 +1482,19 @@ it("counts ten minutes from clock confirmation when the original clock was wrong
   await sweep(deadline + 600000);
   expect(await orderState(workingOrderId)).toBe("abandoned");
 });
+
+it.each(["restore", "emergency_switch"] as const)(
+  "refuses new money after %s but returns a saved reservation",
+  async (marking) => {
+    const unpaid = await scheduledOrder();
+    const started = await scheduledOrder();
+    const { paymentRef } = await started.reserve();
+    await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, marking));
+
+    await expect(started.reserve()).resolves.toEqual({ paymentRef, created: false });
+    await expect(unpaid.reserve()).rejects.toMatchObject({ code: "copied_bill.unanswered" });
+  },
+);
 
 it("keeps a copied collection unanswered when the original box may have taken payment", async () => {
   const { deadline, workingOrderId } = await scheduledOrder();
