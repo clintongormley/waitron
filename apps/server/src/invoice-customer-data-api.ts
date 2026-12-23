@@ -39,7 +39,7 @@ export interface InvoiceCustomerDataDeps {
 const SEARCH_PATH = "/management-api/invoice-customers/personal-data";
 const DOWNLOAD_PATH = "/management-api/invoice-customers/personal-data/export";
 
-function groupId(group: Awaited<ReturnType<typeof findInvoiceCustomers>>[number]) {
+function groupId(group: NonNullable<Awaited<ReturnType<typeof findInvoiceCustomers>>>[number]) {
   return createHash("sha256").update(JSON.stringify(group)).digest("hex");
 }
 
@@ -52,7 +52,7 @@ function validText(input: unknown): input is string {
   );
 }
 
-function details(group: Awaited<ReturnType<typeof findInvoiceCustomers>>[number]) {
+function details(group: NonNullable<Awaited<ReturnType<typeof findInvoiceCustomers>>>[number]) {
   return {
     ...group.identity,
     ...("payments" in group ? { payments: group.payments } : {}),
@@ -94,7 +94,7 @@ export function mountInvoiceCustomerDataApi(
         if (state !== "ready") return { state };
         const { timeZone } = await resolveVenueClock(tx, deps.tradingContext.nodeId);
         const groups = await findInvoiceCustomers(tx, input);
-        if (groups.length > 50) return { state: "too_many" };
+        if (!groups) return { state: "too_many" };
         return {
           customers: groups.map((group) => ({
             groupId: groupId(group),
@@ -133,7 +133,7 @@ export function mountInvoiceCustomerDataApi(
           throw new AppError("management.request_invalid", { field: "query" });
         const groups =
           deps.searchState() === "ready" ? await findInvoiceCustomers(tx, input.text) : [];
-        const group = groups.length <= 50 && groups.find((row) => groupId(row) === input.groupId);
+        const group = groups?.find((row) => groupId(row) === input.groupId);
         if (!group) throw new AppError("invoice_customer.not_found", {});
         return group;
       };

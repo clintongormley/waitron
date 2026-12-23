@@ -401,3 +401,26 @@ it("follows only the guest payment and its original recipient on a staff bill", 
     },
   ]);
 });
+
+it("stops before loading invoice details for more than 50 distinct customers", async () => {
+  const db = suite.db;
+  const [template] = await db.select().from(sales).where(eq(sales.id, fixture.sales.j1));
+  async function add(index: number, number: number) {
+    await db.insert(sales).values({
+      ...template!,
+      id: randomUUID(),
+      workingOrderId: null,
+      invoiceNumber: 930000 + index,
+      counterpartyLegalName: "Frequent visitor",
+      counterpartyTaxId: "VX" + number,
+    });
+  }
+  for (let i = 0; i < 50; i++) await add(i, i);
+  await add(50, 0);
+  expect(await db.withWriteLock(() => findInvoiceCustomers(db, "Frequent"))).toHaveLength(50);
+  await add(51, 50);
+  const { recording, statements } = recordingEveryStatement(db);
+  const result = await db.withWriteLock(() => findInvoiceCustomers(recording, "Frequent"));
+  expect(statements.some(({ sql }) => sql.includes("invoice_series"))).toBe(false);
+  expect(result).toBeNull();
+});
