@@ -20,8 +20,6 @@ export const catalanSignInAndShell = {
   "delete.deleted": "eliminat",
   "account.privacy_notice": "Avís de privadesa",
   "account.offer_passkey": "Vols configurar una clau d’accés?",
-  "account.passkey_optional":
-    "Una clau d’accés et permet iniciar la sessió amb el dispositiu o una clau de seguretat.",
   "account.skip_passkey": "Ara no",
   "account.setup_title": "Configura el teu compte",
   "account.new_password": "Contrasenya nova",
@@ -66,9 +64,6 @@ export const catalanSignInAndShell = {
   "login.reload": "Torna a carregar",
   "login.powered_by": "Amb tecnologia de",
   "login.or": "o",
-  "login.google_hint": "Fes servir un compte de Google que ja hagis vinculat al perfil.",
-  "login.passkey_hint":
-    "Fes servir una clau d’accés desada en aquest dispositiu o en un altre de proper.",
   "login.passkey_unknown": "Aquesta clau d’accés ja no està registrada a Waitron.",
   "login.passkey_forgotten":
     "Aquesta clau d’accés ja no està registrada a Waitron. S’ha demanat al navegador que la suprimeixi.",
@@ -263,9 +258,6 @@ export const valencianSignInAndShell = {
   "login.factor_heading": "Confirma la teua identitat",
   "login.heading": "Inicia la sessió per a continuar",
   "login.remember_email": "Recorda el meu correu en este dispositiu",
-  "login.google_hint": "Fes servir un compte de Google que ja hages vinculat al perfil.",
-  "login.passkey_hint":
-    "Fes servir una clau d’accés guardada en este dispositiu o en un altre de pròxim.",
   "login.passkey_unknown": "Esta clau d’accés ja no està registrada en Waitron.",
   "login.passkey_forgotten":
     "Esta clau d’accés ja no està registrada en Waitron. S’ha demanat al navegador que la suprimisca.",
@@ -360,7 +352,6 @@ export const catalanProfile = {
   "profile.passkey_last_used": "Últim ús: {time}",
   "profile.passkey_never_used": "No s’ha fet servir mai",
   "profile.data_copy": "Còpia de les teves dades",
-  "profile.data_copy_hint": "Un fitxer ZIP amb les teves dades i la finalitat de cada ús.",
   "profile.data_copy_busy": "S’està preparant…",
   "profile.data_copy_help_label": "Què conté la còpia",
   "profile.data_copy_holds":
@@ -399,7 +390,6 @@ export const valencianProfile = {
   "profile.unlink_google": "Trau l’inici de sessió amb Google",
   "profile.passkey_never_used": "No s’ha usat mai",
   "profile.data_copy": "Còpia de les teues dades",
-  "profile.data_copy_hint": "Un fitxer ZIP amb les teues dades i la finalitat de cada ús.",
   "profile.data_copy_holds":
     "El teu perfil, les dades d’inici de sessió, els registres de treball que es conserven ací i algunes accions que has fet o aprovat. El document README.txt explica els fitxers i els teus drets.",
   "profile.data_copy_help_guide": "Més informació sobre les teues dades",

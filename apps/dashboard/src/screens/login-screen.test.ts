@@ -368,6 +368,7 @@ describe("login-screen", () => {
 
   it("shows the already-registered message and keeps the offer open when the device holds a passkey", async () => {
     const { el, api } = await mountPasskeyOffer(passkeyRegistrationStubs());
+    expect(el.shadowRoot!.querySelector(".login-context + p")).toBeNull();
     // The library wraps this in a WebAuthnError whose `.code` must not reach codeOf, or the generic
     // banner shows instead of this message.
     vi.mocked(navigator.credentials.create).mockRejectedValueOnce(
@@ -987,6 +988,7 @@ describe("login-screen", () => {
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector("wt-input[name=password]")).not.toBeNull();
     await openGoogle(el);
+    expect(el.shadowRoot!.querySelector(".alternative-hint")).toBeNull();
     expect(el.shadowRoot!.querySelector("wt-button[variant=primary]")).toBeNull();
     expect(
       [...el.shadowRoot!.querySelectorAll("wt-button.own-way")].map((b) =>
@@ -1490,7 +1492,7 @@ describe("login-screen", () => {
     );
   });
 
-  it("leaves the spacing token between the hint and a refused passkey sign-in's message", async () => {
+  it("leaves the spacing token between the account and a refused passkey sign-in's message", async () => {
     const api = stubApi({
       passkeyAuthVerify: vi.fn().mockRejectedValue({ code: "passkey.challenge_expired" }),
     });
@@ -1499,9 +1501,10 @@ describe("login-screen", () => {
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=passkey-login]")!.click();
     await flush(el);
     el.style.setProperty("--wt-space-4", "23px");
-    const hint = el.shadowRoot!.querySelector(".alternative-hint")!.getBoundingClientRect();
+    expect(el.shadowRoot!.querySelector(".alternative-hint")).toBeNull();
+    const account = el.shadowRoot!.querySelector(".login-context")!.getBoundingClientRect();
     const message = (await bottomMessageOf(el))!.getBoundingClientRect();
-    expect(message.top - hint.bottom).toBeCloseTo(23, 0);
+    expect(message.top - account.bottom).toBeCloseTo(23, 0);
   });
 
   it("names the box's own address, as a link, when the browser refuses a passkey for this page's address", async () => {

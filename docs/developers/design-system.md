@@ -3396,7 +3396,7 @@ text (`printerDetail`) reads
 ([one of each, Round 11](../superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-11--delete-questions-date-filters-a-field-per-language-printer-choosers-a1812)).
 A setting turned off (backups, a toggle) is not a record and keeps its own words.
 
-**Resetting a box.** Use [`resetConfirmation`](../../packages/ui/src/components/wt-reset-confirmation.ts) inside a host with `baseStyles`. Pass `t` for the reset labels, `word` for the current text, `busy` while waiting and `error` for a refusal above the actions. Update the word in `change`. Enter in the field calls `stop`. Check the exact word again in `reset`. The template keeps the footer directly inside `wt-dialog`. Dashboard adds its export link in `beforeInput` and its sign-in note in `afterInput`. Set `boxPage` on the recovery page to put the label above the field and group both buttons at the start of the row.
+**Resetting a box.** Use [`resetConfirmation`](../../packages/ui/src/components/wt-reset-confirmation.ts) inside a host with `baseStyles`. Pass `t` for the reset labels, `word` for the current text, `busy` while waiting and `error` for a refusal above the actions. Update the word in `change`. Enter in the field calls `stop`. Check the exact word again in `reset`. The template keeps the footer directly inside `wt-dialog`. Dashboard adds its export link in `beforeInput`. Set `boxPage` on the recovery page to put the label above the field and group both buttons at the start of the row.
 
 **A confirmed Delete asks with `wt-delete-dialog`.** The screen supplies the record's
 `DeleteImpact` and its wording, and owns the requests: it sets `submitting` inside its

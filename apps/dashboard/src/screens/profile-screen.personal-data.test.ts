@@ -100,9 +100,7 @@ describe("profile-screen copy of your data", () => {
     expect(row(el).querySelector(".text .field-label")!.textContent!.trim()).toBe(
       t("profile.data_copy"),
     );
-    expect(row(el).querySelector(".text .field-value")!.textContent!.trim()).toBe(
-      t("profile.data_copy_hint"),
-    );
+    expect(row(el).querySelector(".text .field-value")).toBeNull();
     expect(download.textContent!.trim()).toBe(t("action.download"));
     expect(download.getAttribute("aria-label")).toBe(t("profile.data_copy_download"));
     expect(download.disabled).toBe(false);
@@ -230,9 +228,7 @@ describe("profile-screen copy of your data", () => {
       expect(row(el).querySelector(".text .field-label")!.textContent!.trim()).toBe(
         t("profile.data_copy"),
       );
-      expect(row(el).querySelector(".text .field-value")!.textContent!.trim()).toBe(
-        t("profile.data_copy_hint"),
-      );
+      expect(row(el).querySelector(".text .field-value")).toBeNull();
       expect(button(el).textContent!.trim()).toBe(t("action.download"));
       expect(button(el).getAttribute("aria-label")).toBe(t("profile.data_copy_download"));
       button(el).click();

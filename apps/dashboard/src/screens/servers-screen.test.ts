@@ -408,11 +408,10 @@ describe("servers screen list", () => {
     });
     expect(api.listServers).toHaveBeenCalledTimes(2);
   });
-  it("introduces the list in one line and shows no machine number on any row", async () => {
+  it("omits the list description and shows no machine number on any row", async () => {
     const el = await mount();
-    expect(el.shadowRoot!.querySelector(".intro")!.textContent!.trim()).toBe(
-      "The boxes that run this venue.",
-    );
+    expect(el.shadowRoot!.querySelector("h1")!.textContent).toBe(t("servers.title"));
+    expect(el.shadowRoot!.querySelector(".intro")).toBeNull();
     for (const id of [SELF, STANDBY, FORMER, REMOVED]) {
       const row = tableRoot(el).querySelector(`tr[data-row-key="${id}"]`)!;
       expect(row.textContent).not.toContain("Machine");
@@ -420,12 +419,11 @@ describe("servers screen list", () => {
     }
   });
 
-  it("introduces the list in Spanish", async () => {
+  it("keeps the Spanish heading without the description", async () => {
     setLocale("es-ES");
     const el = await mount();
-    expect(el.shadowRoot!.querySelector(".intro")!.textContent!.trim()).toBe(
-      "Los servidores que hacen funcionar este local.",
-    );
+    expect(el.shadowRoot!.querySelector("h1")!.textContent).toBe(t("servers.title"));
+    expect(el.shadowRoot!.querySelector(".intro")).toBeNull();
   });
 
   it("names a removable box with no address as having none, on the row menu and in the confirmation", async () => {

@@ -2086,7 +2086,6 @@ export const en = {
   "profile.passkey_last_used": "Last used {time}",
   "profile.passkey_never_used": "Never used",
   "profile.data_copy": "Copy of your data",
-  "profile.data_copy_hint": "A ZIP file with your data and what it is used for.",
   "profile.data_copy_download": "Download a copy of your data",
   "profile.data_copy_busy": "Preparing…",
   "profile.data_copy_help_label": "What the copy holds",
@@ -2094,7 +2093,6 @@ export const en = {
     "Your profile and sign-in details, plus any work records kept here and some actions you took or approved. A README.txt explains the files and your rights.",
   "profile.data_copy_help_guide": "More about your data",
   "account.offer_passkey": "Set up a passkey?",
-  "account.passkey_optional": "A passkey lets you log in using your device or security key.",
   "account.skip_passkey": "Skip for now",
   "login.heading": "Please log in to continue",
   "login.google_heading": "Log in with Google",
@@ -2120,8 +2118,6 @@ export const en = {
   "login.reload": "Reload",
   "login.powered_by": "Powered by",
   "login.or": "or",
-  "login.google_hint": "Use a Google account you have already linked in your profile.",
-  "login.passkey_hint": "Use a passkey saved on this device or another nearby device.",
   "login.passkey_unknown": "This passkey is no longer registered with Waitron.",
   "login.passkey_forgotten":
     "This passkey is no longer registered with Waitron, so this browser has been asked to remove it.",
@@ -2825,7 +2821,6 @@ export const en = {
   ...RESET_BOX.en,
   "servers.handover_sent":
     "The request has been sent. Closing this window does not cancel it. Check progress before starting another handover.",
-  "servers.intro": "The boxes that run this venue.",
   "servers.server": "Box",
   "servers.actions": "Actions",
   "servers.loading": "Loading boxes…",
@@ -2876,7 +2871,6 @@ export const en = {
     "Choose this only if the old main box will not be switched on again with its data, for example because it has been wiped. The last handover stops waiting for its invoice records and working hours. Any it recorded after the copy this main box started from stay only on it; switched on again before you remove it, it still sends them. After a planned handover there are none: the copy was taken after it stopped selling.",
   "servers.abandon_confirm": "Stop waiting for its invoice records and working hours",
   "servers.self_reset_export": "Export your configuration first from",
-  "servers.self_reset_sign_in": "Sign in again if asked to authorise the reset.",
   "servers.self_reset_pending": "A reset is already in progress.",
   "servers.reset_spare": "Wipe and remove",
   "servers.reset_asked":
@@ -7500,7 +7494,6 @@ export const es: Record<StringKey, string> = {
   "profile.passkey_last_used": "Último uso: {time}",
   "profile.passkey_never_used": "Nunca usada",
   "profile.data_copy": "Copia de tus datos",
-  "profile.data_copy_hint": "Un archivo ZIP con tus datos y para qué se usan.",
   "profile.data_copy_download": "Descargar una copia de tus datos",
   "profile.data_copy_busy": "Preparando…",
   "profile.data_copy_help_label": "Qué contiene la copia",
@@ -7508,8 +7501,6 @@ export const es: Record<StringKey, string> = {
     "Tus datos de perfil y de acceso, además de los datos de trabajo que se guarden aquí y algunas acciones que realizaste o autorizaste. Un README.txt explica los archivos y tus derechos.",
   "profile.data_copy_help_guide": "Más sobre tus datos",
   "account.offer_passkey": "¿Configurar una passkey?",
-  "account.passkey_optional":
-    "Una passkey te permite iniciar sesión con tu dispositivo o llave de seguridad.",
   "account.skip_passkey": "Ahora no",
   "login.heading": "Inicia sesión para continuar",
   "login.google_heading": "Iniciar sesión con Google",
@@ -7535,8 +7526,6 @@ export const es: Record<StringKey, string> = {
   "login.reload": "Recargar",
   "login.powered_by": "Con la tecnología de",
   "login.or": "o",
-  "login.google_hint": "Usa una cuenta de Google que ya hayas vinculado en tu perfil.",
-  "login.passkey_hint": "Usa una passkey guardada en este dispositivo o en otro cercano.",
   "login.passkey_unknown": "Esta passkey ya no está registrada en Waitron.",
   "login.passkey_forgotten":
     "Esta passkey ya no está registrada en Waitron, así que se ha pedido a este navegador que la elimine.",
@@ -8254,7 +8243,6 @@ export const es: Record<StringKey, string> = {
   ...RESET_BOX.es,
   "servers.handover_sent":
     "La solicitud se ha enviado. Cerrar esta ventana no la cancela. Consulta el progreso antes de iniciar otro traspaso.",
-  "servers.intro": "Los servidores que hacen funcionar este local.",
   "servers.server": "Servidor",
   "servers.actions": "Acciones",
   "servers.loading": "Cargando servidores…",
@@ -8312,8 +8300,6 @@ export const es: Record<StringKey, string> = {
     "Elige esto solo si el servidor principal anterior no se va a volver a encender con sus datos, por ejemplo porque se ha borrado. El último traspaso deja de esperar sus registros de facturación y horas trabajadas. Los que hizo después de la copia con la que empezó este servidor principal se quedan solo en él; si se vuelve a encender antes de que lo retires, los sigue enviando. Tras un traspaso planificado no hay ninguno: la copia se hizo después de que dejara de vender.",
   "servers.abandon_confirm": "Dejar de esperar sus registros de facturación y horas trabajadas",
   "servers.self_reset_export": "Exporta la configuración primero desde",
-  "servers.self_reset_sign_in":
-    "Si se te pide, vuelve a iniciar sesión para autorizar el restablecimiento.",
   "servers.self_reset_pending": "Ya hay un restablecimiento en curso.",
   "servers.reset_spare": "Borrar y retirar",
   "servers.reset_asked":

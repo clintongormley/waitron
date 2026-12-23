@@ -250,12 +250,6 @@ export class LoginScreen extends LitElement {
         flex-direction: column;
         gap: var(--wt-space-2);
       }
-
-      .alternative-hint {
-        margin: 0;
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-      }
     `,
   ];
 
@@ -1249,7 +1243,6 @@ export class LoginScreen extends LitElement {
             ? html`
                 <h1>${t("account.offer_passkey")}</h1>
                 ${this.#renderLoginContext(false)}
-                <p>${t("account.passkey_optional")}</p>
                 ${
                   this.passkeyFactorRequired
                     ? html`<wt-input
@@ -1322,7 +1315,6 @@ export class LoginScreen extends LitElement {
                 ? html`
                     <h1>${t("login.google_heading")}</h1>
                     ${this.#renderLoginContext()}
-                    <p class="alternative-hint">${t("login.google_hint")}</p>
                     ${this.#methodActions(
                       html`<wt-button
                         class="method google own-way"
@@ -1339,7 +1331,6 @@ export class LoginScreen extends LitElement {
                   ? html`
                       <h1>${t("login.use_passkey_heading")}</h1>
                       ${this.#renderLoginContext()}
-                      <p class="alternative-hint">${t("login.passkey_hint")}</p>
                       ${this.#methodActions(
                         html`<wt-button
                           class="method"
