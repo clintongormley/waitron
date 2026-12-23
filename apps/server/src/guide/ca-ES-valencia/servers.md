@@ -492,7 +492,7 @@ la connexió.
 Per activar l’accés remot cal [confirmar l’inici de sessió](staff.md#account-access).
 Per desactivar-lo no cal tornar-lo a confirmar.
 
-Si una carta importada té canvis sense publicar quan connectes amb Cloud, obri **Revisa i publica**
+Si una carta importada està sense publicar quan connectes amb Cloud, obri **Revisa i publica**
 i tria **Publica ara**. Si hi ha una versió programada, cancel·la-la abans a
 **Versions programades**. L’adreça impresa de la carta obri la versió que has publicat. Si has
 suprimit una carta importada o n’has canviat l’adreça, **Serveis al núvol** la indica després del

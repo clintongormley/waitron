@@ -381,10 +381,10 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Non se pode ler a conexión gardada con Cloud.",
   },
   "cloud.menu_changed": {
-    "ca-ES": "La carta {menu} té canvis sense publicar.",
-    en: "{menu} has unpublished changes.",
-    es: "La carta {menu} tiene cambios sin publicar.",
-    "gl-ES": "A carta {menu} ten cambios sen publicar.",
+    "ca-ES": "{menu} està sense publicar.",
+    en: "{menu} is unpublished.",
+    es: "{menu} está sin publicar.",
+    "gl-ES": "{menu} está sen publicar.",
   },
   "cloud.binding_conflict": {
     "ca-ES": "Les dades de connexió han canviat o la sol·licitud anterior continua activa.",

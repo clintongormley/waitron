@@ -504,7 +504,7 @@ volver a comprobar la conexión.
 Activar el acceso remoto pide la [confirmación de identidad compartida](staff.md#account-access).
 Desactivarlo no pide una nueva confirmación de identidad.
 
-Si una carta importada tiene cambios sin publicar al conectar con Cloud, abre **Revisar y publicar**
+Si una carta importada está sin publicar al conectar con Cloud, abre **Revisar y publicar**
 y elige **Publicar ahora**. Si hay una versión programada, cancélala antes en
 **Versiones programadas**. La dirección impresa de la carta abre la versión que has publicado. Si
 has eliminado una carta importada o has cambiado su dirección, **Servicios Cloud** la nombra después

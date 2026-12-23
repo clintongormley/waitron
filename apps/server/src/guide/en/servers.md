@@ -450,7 +450,7 @@ starting it, choose **Refresh status** to check the connection again.
 Turning remote access on asks for the [shared sign-in confirmation](staff.md#account-access).
 Turning it off needs no new sign-in confirmation.
 
-If an imported menu has unpublished changes when you connect to Cloud, open **Review and publish**
+If an imported menu is unpublished when you connect to Cloud, open **Review and publish**
 and choose **Publish now**. If a version is scheduled, cancel it first under **Scheduled versions**.
 The menu's printed address opens the version you published. If you deleted an imported menu or
 changed its address, **Cloud services** names it after the switch to live sales. To use its printed

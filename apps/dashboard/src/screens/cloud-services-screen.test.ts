@@ -771,8 +771,8 @@ for (const locale of ["en", "es"] as const)
     await flush(el);
     expect(el.shadowRoot!.querySelector("wt-notice")?.textContent).toContain(
       locale === "en"
-        ? "Lunch changed after import, so the switch to live sales did not put it online."
-        : "La carta Lunch cambió después de la importación, así que el paso a ventas reales no la puso",
+        ? "Lunch was changed or deleted after import, so the switch to live sales did not put it online."
+        : "Lunch se cambió o eliminó después de la importación, así que no se puso en línea al pasar a",
     );
     expect(el.shadowRoot!.textContent).toContain(locale === "en" ? "Working" : "Funcionando");
     expect(el.shadowRoot!.textContent).toContain(
@@ -1659,7 +1659,7 @@ it("names an edited imported menu before the Cloud switch", async () => {
   await expect.poll(() => el.shadowRoot!.querySelector("#connect")).not.toBeNull();
   click(el, "connect");
   await expect.poll(() => cloudError(el)).not.toBeNull();
-  expect(cloudError(el)!.textContent).toContain("Lunch has unpublished changes.");
+  expect(cloudError(el)!.textContent).toContain("Lunch is unpublished.");
 });
 
 const menuRefused = {
@@ -1691,7 +1691,7 @@ it.each(["connect", "confirm"] as const)(
   async (id) => {
     const el = await refusedMenu(id, { canManageMenus: true });
     const root = el.shadowRoot!;
-    expect(cloudError(el)!.textContent).toContain("Lunch has unpublished changes.");
+    expect(cloudError(el)!.textContent).toContain("Lunch is unpublished.");
     const review = root.querySelector<HTMLElementTagNameMap["wt-button"]>("wt-button[href]")!;
     await review.updateComplete;
     expect(review.textContent).toBe("Review and publish");
@@ -1716,7 +1716,7 @@ it("offers sign-in to someone without Manage menus", async () => {
       },
     } as CloudServicesScreen["permissionContinuation"],
   });
-  expect(cloudError(el)!.textContent).toContain("Lunch has unpublished changes.");
+  expect(cloudError(el)!.textContent).toContain("Lunch is unpublished.");
   expect(el.shadowRoot!.querySelector("wt-button[href]")).toBeNull();
   click(el, "permission-sign-in");
   expect(requested).toBe("menu.manage");
