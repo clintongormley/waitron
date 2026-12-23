@@ -185,11 +185,14 @@ export async function readPayInvoice(
     return;
   const stop = signal ?? opening.startRead().signal;
   const api = h.api();
+  const dialog = signal ? null : h.renderRoot().querySelector("till-find-bill-dialog");
+  if (dialog) dialog.invoiceLookup = stop;
   const order = await withinLimit(
     (signal) => api.retrievePlacedOrder(row.workingOrderId, { signal }),
-    TABLE_REQUEST_LIMIT_MS,
+    signal ? TABLE_REQUEST_LIMIT_MS : 3000,
     stop,
   ).catch(() => undefined);
+  if (dialog?.invoiceLookup === stop) dialog.invoiceLookup = undefined;
   if (stop.aborted || api !== h.api()) return null;
   if (!order || order.id !== row.workingOrderId || order.invoiced || order.unplaced) return;
   const { revision, invoiceType, recipient, invoiceDelivery } = order;
@@ -239,9 +242,11 @@ export async function refreshCollection(
   h: FoundBillOpeningHost,
   opening: FoundBillOpening,
   billId: string,
-  invoicePayId?: number,
+  invoice?: number | { afterSave: number },
   back?: BillPaying,
 ): Promise<void> {
+  const afterSave = typeof invoice === "object";
+  const invoicePayId = afterSave ? invoice.afterSave : invoice;
   const checks = h.paymentChecks();
   if (!h.findingBill() && invoicePayId === undefined && !back)
     return h.renderRoot().querySelector("till-find-bill-screen")?.readAgain();
@@ -265,12 +270,13 @@ export async function refreshCollection(
     session !== h.operatorSession() ||
     api !== h.api() ||
     (back && open !== null) ||
-    (open?.busy && !(invoicePayId === open.id && open.found?.payInvoice)) ||
+    (open?.busy && !afterSave) ||
     checks.billPaymentSending(billId) ||
     (before && (!h.findingBill() || before !== opening.observation)) ||
     (invoicePayId !== undefined && open?.id !== invoicePayId)
   )
     return;
+  if (afterSave && row === undefined) return checks.refreshFoundInvoice(invoice.afterSave);
   if (row && invoicePayId !== undefined)
     checks.refreshFoundInvoice(invoicePayId, {
       invoice: row,

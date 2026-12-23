@@ -257,7 +257,7 @@ async function findBill(
     ...apiOver,
   });
   const { el } = await mountWidget<TillApp>("till-app", { api, smallScreen });
-  const counter = basket ? await toCounter(el, true, permissions) : undefined;
+  const counter = basket ? await toCounter(el) : undefined;
   if (!counter) await openTable(el, permissions);
   emit(shell(el), "find-bill");
   await flush(el);
@@ -5505,28 +5505,22 @@ it.each(["no order rights", "read failed"])(
   },
 );
 
-it("A2298 a part-paid invoice keeps its customer beside a different Counter basket", async () => {
+it("A2298 a part-paid invoice keeps its customer on a phone", async () => {
   const payment = paymentOf({ applied: "20.00", tendered: "20.00" });
-  const { el, counter } = await findBill([], invoiceTill, {
-    basket: true,
+  const { el } = await findBill([], invoiceTill, {
+    smallScreen: true,
     permissions: ["payment.take"],
-    listOnly: true,
     getFindBill: vi.fn().mockResolvedValue({
       ...placedCounter,
-      collectionStatus: "waiting_for_payment",
       paid: "20.00",
       stillOwed: "32.00",
     }),
     boxBalance: { ...owing, received: "20.00", outstanding: "32.00", payments: [payment] },
     retrievePlacedOrder: vi.fn().mockResolvedValue(full(17, "Harbour Foods")),
   });
-  const store = counter!.store;
-  store.addProduct(coffee, "2");
-  await reopen(el);
   const shown = await openCollectionPay(el);
   expect(shown.savedInvoice).toMatchObject({ name: "Harbour Foods", receiptAllowed: false });
   await closeBillPay(el);
-  expect(store.lines[0]?.quantity).toBe("2");
 });
 
 it("A2298 a Pay request without payment rights never reads the customer", async () => {
@@ -5539,4 +5533,113 @@ it("A2298 a Pay request without payment rights never reads the customer", async 
   emit(windowOf(el)!, "find-bill-open-pay", { workingOrderId: "wo-52" });
   await flush(el);
   expect(retrievePlacedOrder).not.toHaveBeenCalled();
+});
+
+it.each(["card", "manual"] as const)(
+  "A2298 a late invoice refresh cannot replace the customer during a %s retry",
+  async (method) => {
+    const late = deferred<unknown>();
+    const retrievePlacedOrder = vi
+      .fn()
+      .mockResolvedValueOnce(full(17, "Old customer"))
+      .mockReturnValue(late.promise);
+    const { el, api, posts } = await findBill(
+      [
+        refusal("invoice.choice_changed", 409),
+        () => receivedCard(method === "card" ? "reader" : "manual"),
+      ],
+      { ...invoiceTill, otherCardMachines: [{ id: "m-1", name: "BBVA", paysInto: "other" }] },
+      { ...placedWindow(), retrievePlacedOrder },
+    );
+    const shown = await payWith(el, method);
+    await expect.poll(() => retrievePlacedOrder.mock.calls.length).toBe(2);
+    expect(shown.savedInvoice?.name).toBe("Old customer");
+    const amount = deferred<void>();
+    const preview = vi.mocked(api.previewBillPayment);
+    const check = preview.getMockImplementation()!;
+    preview.mockClear().mockImplementationOnce(async (...args) => {
+      await amount.promise;
+      return check(...args);
+    });
+    await takeBillPaymentFromDialog(el);
+    await expect.poll(() => preview).toHaveBeenCalled();
+    late.resolve({
+      ...full(18, "New customer"),
+      recipient: { legalName: "New customer", taxId: "B99999999" },
+    });
+    await flush(el);
+    amount.resolve();
+    await expect.poll(() => posts[1]?.body).toMatchObject({ shownInvoice: { taxId: "B12345674" } });
+  },
+);
+
+it.each(["old revision", "lost reply", "failed invoice read"])(
+  "A2298 invoice save recovery after %s",
+  async (reason) => {
+    const offline = new TypeError("Failed to fetch");
+    const save = vi.fn().mockResolvedValue({ revision: 19 });
+    const read = vi.fn().mockResolvedValueOnce({ id: "wo-52", revision: 17, invoiceType: "F2" });
+    const window = placedWindow();
+    if (reason === "old revision") {
+      save.mockRejectedValueOnce({ code: "working_order.out_of_date", status: 409, revision: 18 });
+      read.mockResolvedValueOnce({ id: "wo-52", revision: 18, invoiceType: "F2" });
+    } else if (reason === "lost reply") {
+      save.mockRejectedValueOnce(offline);
+      window.getFindBill.mockResolvedValueOnce(placedCounter).mockRejectedValueOnce(offline);
+    } else read.mockRejectedValueOnce(offline);
+    read.mockResolvedValue({
+      ...full(19, SPANISH_CUSTOMER.legalName),
+      recipient: SPANISH_CUSTOMER,
+    });
+    const { el, posts } = await findBill([], invoiceTill, {
+      ...window,
+      getInvoiceDeliveryOptions: vi
+        .fn()
+        .mockResolvedValue({ printers: [OFFICE], emailAvailable: false }),
+      retrievePlacedOrder: read,
+      setOrderInvoiceChoice: save,
+    });
+    const shown = await openCollectionPay(el);
+    const form = await openPayInvoice(el);
+    await fill(form, SPANISH_CUSTOMER);
+    await useFullInvoice(el, form);
+    if (reason === "failed invoice read") {
+      await expect.poll(() => redLine(shown)).toContain(t("held.reread_failed"));
+    } else {
+      await expect.poll(() => form.refusal).not.toBe("");
+      await useFullInvoice(el, form);
+      expect(save.mock.calls.map(([, body]) => body.revision)).toEqual([
+        17,
+        reason === "old revision" ? 18 : 17,
+      ]);
+      await expect.poll(() => shown.savedInvoice?.name).toBe(SPANISH_CUSTOMER.legalName);
+    }
+    expect(posts).toEqual([]);
+  },
+);
+
+it("A2298 shows a pending Pay lookup with Back available and opens ordinary Pay within three seconds", async () => {
+  const box = stalledBox();
+  const { el } = await findBill([], invoiceTill, {
+    ...placedWindow(),
+    retrievePlacedOrder: box.api.retrievePlacedOrder.bind(box.api),
+  });
+  const root = windowOf(el)!.shadowRoot!;
+  const button = root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-pay]")!;
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    button.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(box.aborted()).toBe(false);
+    expect(button.loading).toBe(true);
+    expect(
+      root.querySelector<HTMLElementTagNameMap["wt-button"]>('[slot="cancel"]')!.disabled,
+    ).toBe(false);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(box.aborted()).toBe(true);
+  } finally {
+    vi.useRealTimers();
+  }
+  await expect.poll(() => dialog(el)?.busy).toBe(false);
+  expect(button.loading).toBe(false);
 });

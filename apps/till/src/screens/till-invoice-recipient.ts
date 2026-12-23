@@ -404,6 +404,16 @@ export class TillInvoiceRecipient {
     } catch (error) {
       reached &&= !definitelyRefused(error);
       await this.#showInvoiceRefusal(error, bill.orderId, current);
+      if (
+        bill.partyId === null &&
+        current() &&
+        (reached || refusalOf(error).code === "working_order.out_of_date")
+      ) {
+        reached = false;
+        await this.#readPayInvoiceAfterSave(pay, bill.orderId);
+        const placed = this.options.billPaying()?.found?.payInvoice;
+        if (placed && current()) bill.revision = placed.revision;
+      }
     } finally {
       if (this.#lifetime === lifetime) this.#saving = false;
       if (reached) void this.#readPayInvoiceAfterSave(pay, bill.orderId);

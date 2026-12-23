@@ -149,6 +149,7 @@ export class TillFindBillDialog extends LitElement {
 
   @property({ attribute: false }) bill: BillLookupRow | null = null;
   @property({ type: Boolean }) busy = false;
+  @property({ attribute: false }) invoiceLookup?: AbortSignal;
   @property({ type: Boolean }) paymentSending = false;
   @property({ type: Boolean }) unconfirmed = false;
   @property({ type: Boolean }) tenderUnanswered = false;
@@ -569,7 +570,7 @@ export class TillFindBillDialog extends LitElement {
             ? html`<wt-button
                 data-pay
                 variant="primary"
-                .loading=${this.busy}
+                .loading=${this.busy || !!this.invoiceLookup}
                 .disabled=${this.busy}
                 @click=${() => this.#pay()}
                 ${ignoreEarlyPress()}

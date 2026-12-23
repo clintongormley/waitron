@@ -3531,7 +3531,8 @@ export class TillApp extends TillStartup {
   }
 
   async #readPayInvoiceOrder(open: BillPaying): Promise<void> {
-    if (open.found?.payInvoice) await this.#opening.refreshCollection(open.billId, open.id);
+    if (open.found?.payInvoice)
+      await this.#opening.refreshCollection(open.billId, { afterSave: open.id });
     else if (open.surface === "counter")
       await this.#loading.reloadCounterOrder(open.billId, open.visit);
     else await this.#rereadPartyBills();

@@ -867,8 +867,8 @@ export class FoundBillOpening {
     collection.openFoundPay(this.host, this, billId, check);
   }
 
-  refreshCollection(billId: string, invoicePayId?: number) {
-    return collection.refreshCollection(this.host, this, billId, invoicePayId);
+  refreshCollection(billId: string, invoice?: number | { afterSave: number }) {
+    return collection.refreshCollection(this.host, this, billId, invoice);
   }
 
   showCollection(
