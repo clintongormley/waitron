@@ -18,7 +18,7 @@ import {
 } from "@waitron/ui";
 import { isUnreachableReadError, type VenueConnectionFailure } from "@waitron/dashboard-kit";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
-import { subscribeLocalDay, formatAbsoluteTime, isValidEmail } from "@waitron/shared";
+import { numberFormat, subscribeLocalDay, formatAbsoluteTime, isValidEmail } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
@@ -720,7 +720,7 @@ export class EmailScreen extends LitElement {
               </div>`
             : nothing
       }
-      ${feed?.olderCount ? html`<p>${fill("email.failures.more", { count: new Intl.NumberFormat(currentLocale()).format(feed.olderCount) })}</p>` : nothing}
+      ${feed?.olderCount ? html`<p>${fill("email.failures.more", { count: numberFormat(currentLocale(), {}).format(feed.olderCount) })}</p>` : nothing}
     </section>`;
   }
 

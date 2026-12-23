@@ -12,7 +12,8 @@ it.each([
   );
 });
 
-it("matches native Galician date layouts when the runtime lacks Galician date data", () => {
+it.each(["gl", "eu"])("matches native %s date layouts without browser data", (language) => {
+  const region = language + "-ES";
   const day = "2026-03-19";
   const instant = new Date("2026-03-18T23:15:00Z");
   const readings = (locale: string) => ({
@@ -42,19 +43,19 @@ it("matches native Galician date layouts when the runtime lacks Galician date da
     nextMonth: dates.formatDateRange(day, "2026-04-04", locale),
     nextYear: dates.formatDateRange(day, "2027-01-02", locale),
   });
-  expect(Intl.DateTimeFormat.supportedLocalesOf("gl")).toEqual(["gl"]);
-  const expected = readings("gl");
+  expect(Intl.DateTimeFormat.supportedLocalesOf(language)).toEqual([language]);
+  const expected = readings(language);
   const NativeDateTimeFormat = Intl.DateTimeFormat;
   const DateTimeFormat = class extends NativeDateTimeFormat {
     constructor(locale?: string, options?: Intl.DateTimeFormatOptions) {
-      super(locale === "gl-ES" ? "ar-EG" : locale, options);
+      super(locale === region ? "ar-EG" : locale, options);
     }
 
     static override supportedLocalesOf(locales: Intl.LocalesArgument): string[] {
-      return locales === "gl-ES" ? [] : NativeDateTimeFormat.supportedLocalesOf(locales);
+      return locales === region ? [] : NativeDateTimeFormat.supportedLocalesOf(locales);
     }
   };
   vi.stubGlobal("Intl", Object.create(Intl, { DateTimeFormat: { value: DateTimeFormat } }));
 
-  expect(readings("gl-ES")).toEqual(expected);
+  expect(readings(region)).toEqual(expected);
 });

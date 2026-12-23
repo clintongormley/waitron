@@ -4,7 +4,7 @@ export function decimalMark(locale: string): string {
   let mark = decimalMarks.get(locale);
   if (mark === undefined) {
     const language =
-      /^gl(?:-|$)/i.test(locale) && Intl.NumberFormat.supportedLocalesOf(locale).length === 0
+      /^(?:gl|eu)(?:-|$)/i.test(locale) && Intl.NumberFormat.supportedLocalesOf(locale).length === 0
         ? "es-ES"
         : locale;
     mark =

@@ -1,5 +1,18 @@
-import { galicianNumberFormat, lacksGalicianLocale } from "../galician-format.js";
+import { fallbackLanguage } from "../galician-format.js";
+import { numberFormat } from "../number-format.js";
 
+const basqueDays: Partial<Record<number, string>> = {
+  [-2]: "herenegun",
+  [-1]: "atzo",
+  1: "bihar",
+  2: "etzi",
+};
+const basqueCurrent = {
+  day: "gaur",
+  hour: "ordu honetan",
+  minute: "minutu honetan",
+  second: "orain",
+};
 const unitNames = {
   day: ["día", "días"],
   hour: ["hora", "horas"],
@@ -31,15 +44,22 @@ export function formatRelativeTime(
   ) {
     return "hui";
   }
-  if (!lacksGalicianLocale(locale, Intl.RelativeTimeFormat)) {
+  const language = fallbackLanguage(locale, Intl.RelativeTimeFormat);
+  if (!language) {
     return new Intl.RelativeTimeFormat(locale, { numeric }).format(value, unit);
   }
   if (numeric === "auto") {
-    if (value === 0) return currentUnit[unit];
-    if (unit === "day" && relativeDays[value] !== undefined) return relativeDays[value];
+    if (value === 0) return (language === "eu" ? basqueCurrent : currentUnit)[unit];
+    const days = language === "eu" ? basqueDays : relativeDays;
+    if (unit === "day" && days[value] !== undefined) return days[value];
   }
   const count = Math.abs(value);
-  const number = galicianNumberFormat({}).format(count);
+  const past = value < 0 || Object.is(value, -0);
+  if (language === "eu") {
+    const phrase = numberFormat(locale, { style: "unit", unit, unitDisplay: "long" }).format(count);
+    return past ? `duela ${phrase}` : `${phrase} barru`;
+  }
+  const number = numberFormat(locale, {}).format(count);
   const label = unitNames[unit][count === 1 ? 0 : 1];
-  return `${value < 0 || Object.is(value, -0) ? "hai" : "en"} ${number} ${label}`;
+  return `${past ? "hai" : "en"} ${number} ${label}`;
 }

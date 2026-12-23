@@ -2,7 +2,7 @@ import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import { css, html, nothing, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { currentLocale } from "@waitron/dashboard-kit";
-import { formatDecimalNumber, formatMoney } from "@waitron/shared";
+import { disjunctionList, formatDecimalNumber, formatMoney } from "@waitron/shared";
 import {
   pinnedRowLink,
   itemEditLink,
@@ -12,7 +12,6 @@ import {
 } from "@waitron/ui";
 import { reasonHref } from "./reasons-address.js";
 import type { AdjustmentReason, ReasonKind } from "./client.js";
-import { perLocale } from "./per-locale.js";
 import { t, tf } from "./strings.js";
 
 export const reasonTableStyles = css`
@@ -117,10 +116,6 @@ export const reasonTableStyles = css`
   }
 `;
 
-const listFormat = perLocale(
-  (locale) => new Intl.ListFormat(locale === "en" ? "en-GB" : locale, { type: "disjunction" }),
-);
-
 export function alwaysNeedsApproval(reason: AdjustmentReason): boolean {
   return reason.maxPercentBp === 0 || (reason.maxAmount !== null && Number(reason.maxAmount) === 0);
 }
@@ -144,7 +139,7 @@ function methods(reason: AdjustmentReason): string {
     .filter((action) => reason.actions.includes(action))
     .map((action) => t(`adjustments.method.${action}`));
   const locale = currentLocale();
-  const text = listFormat(locale).format(labels);
+  const text = disjunctionList(labels, locale === "en" ? "en-GB" : locale);
   return text.charAt(0).toLocaleUpperCase(locale) + text.slice(1);
 }
 

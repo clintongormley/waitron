@@ -643,6 +643,11 @@ takes priority over `readError`. Use `emptyReadMessage` for the empty list sente
 
 ### Date and time formatting
 
+For a Basque preview, pass `eu-ES` to the shared date, duration, list, money and percentage
+formatters. When Chromium lacks Basque data, you still see `2026 urt. 15(a)`, `43,50 €` and
+`% 21`. Use `readStateCopy("eu-ES")` for the wait, connection failure and retry labels.
+The language stays out of the staff chooser.
+
 Pass `gl-ES` or `gl` to the same shared formatters for Galician. The date fallback reads calendar
 days after they have been projected into the display zone. The shared formatters for money,
 decimal numbers, percentages and file sizes keep native rounding and group Galician digits

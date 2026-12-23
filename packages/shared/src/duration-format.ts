@@ -1,4 +1,5 @@
-import { galicianNumberFormat, lacksGalicianLocale } from "./galician-format.js";
+import { numberFormat } from "./number-format.js";
+import { conjunctionList } from "./list.js";
 import { formatRelativeTime } from "./i18n/relative-time-format.js";
 
 const DURATION_UNITS = [
@@ -18,7 +19,6 @@ export function formatDuration(
 ): string {
   if (typeof value !== "number" || !Number.isFinite(value)) return "—";
   let rest = Math.abs(value);
-  const needsGalicianNumber = lacksGalicianLocale(l, Intl.NumberFormat);
   const unit = (name: string, n: number, digits = 0) => {
     const options = {
       style: "unit",
@@ -26,10 +26,7 @@ export function formatDuration(
       unitDisplay: "long",
       maximumFractionDigits: digits,
     } as const;
-    const formatter = needsGalicianNumber
-      ? galicianNumberFormat(options)
-      : new Intl.NumberFormat(l, options);
-    return formatter.format(n);
+    return numberFormat(l, options).format(n);
   };
   if (rest === 0) return unit(zeroUnit, 0);
   if (rest < 1_000) return unit("second", Math.floor(rest / 100) / 10, 1);
@@ -39,9 +36,7 @@ export function formatDuration(
     rest -= n * ms;
     if (n > 0 && parts.length < 2) parts.push(unit(name, n));
   }
-  return lacksGalicianLocale(l, Intl.ListFormat)
-    ? parts.join(" e ")
-    : new Intl.ListFormat(l, { type: "conjunction" }).format(parts);
+  return conjunctionList(parts, l);
 }
 
 export function formatDayLength(minutes: number): string {
@@ -63,6 +58,7 @@ export function formatElapsedAgo(sinceMs: number, nowMs: number, locale: string)
 /** A duration such as "3 h" as how long ago: "3 h ago", "hace 3 h", "fa 3 h". */
 export function formatAgo(duration: string, locale: string): string {
   const language = new Intl.Locale(locale).language;
+  if (language === "eu") return `duela ${duration}`;
   if (language === "es") return `hace ${duration}`;
   if (language === "gl") return `hai ${duration}`;
   if (language === "ca") return `fa ${duration}`;

@@ -32,3 +32,11 @@ it.each(["en-GB", "und"])("uses English read labels for %s", (locale) => {
     unreachable: "Can't reach the box.",
   });
 });
+
+it("uses Basque while waiting and after a failed read", () => {
+  expect(readStateCopy("eu-ES")).toEqual({
+    waiting: "Waitron zerbitzariaren erantzunaren zain…",
+    retry: "Saiatu berriro",
+    unreachable: "Ezin da Waitron zerbitzariarekin konektatu.",
+  });
+});

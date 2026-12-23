@@ -1,9 +1,9 @@
 import {
-  galicianDateFormat,
+  fallbackDateFormat,
   type DateFormatter,
-  type GalicianDatePattern,
+  type CalendarPattern,
 } from "./i18n/galician-date-format.js";
-import { lacksGalicianLocale } from "./galician-format.js";
+import { fallbackLanguage } from "./galician-format.js";
 import { formatRelativeTime } from "./i18n/relative-time-format.js";
 
 const formatters = new Map<string, DateFormatter>();
@@ -44,16 +44,17 @@ export function subscribeLocalDay(listener: () => void): () => void {
 function dateFormat(
   locale: string,
   options: Intl.DateTimeFormatOptions,
-  galicianPattern?: GalicianDatePattern,
+  pattern?: CalendarPattern,
 ): DateFormatter {
-  const key = `${locale} ${galicianPattern ?? ""} ${JSON.stringify(options)}`;
+  const key = `${locale} ${pattern ?? ""} ${JSON.stringify(options)}`;
   let formatter = formatters.get(key);
   if (formatter === undefined) {
-    if (lacksGalicianLocale(locale, Intl.DateTimeFormat)) {
+    const fallback = fallbackLanguage(locale, Intl.DateTimeFormat);
+    if (fallback) {
       formatter =
-        galicianPattern === undefined
+        pattern === undefined
           ? new Intl.DateTimeFormat("es-ES", options)
-          : galicianDateFormat(galicianPattern, {
+          : fallbackDateFormat(fallback, pattern, {
               month: options.month === "short" ? "short" : "long",
               weekday: options.weekday,
             });
@@ -203,7 +204,7 @@ export function formatClockTime(
   const formatter =
     timeZone === undefined
       ? new Intl.DateTimeFormat(
-          lacksGalicianLocale(language, Intl.DateTimeFormat) ? "es-ES" : language,
+          fallbackLanguage(language, Intl.DateTimeFormat) ? "es-ES" : language,
           options,
         )
       : dateFormat(language, options);
@@ -244,6 +245,10 @@ export function formatZoneName(
   timeZoneName: "short" | "longGeneric" = "short",
 ): string {
   const name = dateParts(new Date(instant), locale, { timeZone, timeZoneName }).timeZoneName!;
+  if (timeZoneName === "longGeneric" && fallbackLanguage(locale, Intl.DateTimeFormat) === "eu") {
+    if (timeZone === "Europe/Madrid") return "Europako erdialdeko ordua";
+    if (timeZone === "Atlantic/Canary") return "Europako mendebaldeko ordua";
+  }
   if (timeZoneName === "longGeneric" && /^gl\b/i.test(locale)) {
     return name.replace(
       /Europa (Central|Occidental)$/u,
@@ -258,6 +263,10 @@ export function formatZoneName(
 
 export function formatNumericMinute(instant: Date, locale: string): string {
   const timeZone = browserTimeZone();
+  if (fallbackLanguage(locale, Intl.DateTimeFormat) === "eu") {
+    const { day, time } = calendarMinute(instant, timeZone);
+    return day.replaceAll("-", "/") + " " + time;
+  }
   const day = dateFormat(locale, { timeZone, day: "2-digit", month: "2-digit", year: "numeric" });
   const time = dateFormat(locale, {
     timeZone,
@@ -296,10 +305,10 @@ function dateParts(
   at: Date,
   locale: string,
   options: Intl.DateTimeFormatOptions,
-  galicianPattern?: GalicianDatePattern,
+  pattern?: CalendarPattern,
 ) {
   return Object.fromEntries(
-    dateFormat(locale, options, galicianPattern)
+    dateFormat(locale, options, pattern)
       .formatToParts(at)
       .map(({ type, value }) => [type, value]),
   );
