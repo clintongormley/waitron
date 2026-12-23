@@ -200,12 +200,12 @@ export interface DashboardSettingsPanel {
   };
 }
 
-/** One period's starting menu and the menus staff can switch to in it. */
 export interface MenuPeriodUsage {
   periodId: string;
   label: string;
   menuId: string;
   staffMenuIds: readonly string[];
+  onlineMenuId?: string;
   href?: string;
 }
 

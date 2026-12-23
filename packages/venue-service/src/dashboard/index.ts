@@ -104,6 +104,7 @@ export const VENUE_SERVICE_DASHBOARD: DashboardContribution & DashboardFurtherSc
                     counts.get(period.name) === 1 ? period.name : `${department}: ${period.name}`,
                   menuId: period.menuId,
                   staffMenuIds: period.staffMenuIds,
+                  ...(period.onlineMenu?.menuId ? { onlineMenuId: period.onlineMenu.menuId } : {}),
                   ...(canEdit ? { href: periodPath(period.id) } : {}),
                 })),
               );

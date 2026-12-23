@@ -499,7 +499,17 @@ describe("menu period usage", () => {
     ...model,
     departments: [
       restaurant,
-      { ...bar, periods: [{ ...bar.periods[0]!, name: "Lunch", staffMenuIds: ["evening"] }] },
+      {
+        ...bar,
+        periods: [
+          {
+            ...bar.periods[0]!,
+            name: "Lunch",
+            onlineMenu: { menuId: "pickup" },
+            staffMenuIds: ["evening"],
+          },
+        ],
+      },
       { ...model.departments[1]!, periods: [{ ...restaurant.periods[1]!, id: "old" }] },
     ],
   };
@@ -534,6 +544,7 @@ describe("menu period usage", () => {
               periodId: "q1",
               label: "Bar: Lunch",
               menuId: "m1",
+              onlineMenuId: "pickup",
               staffMenuIds: ["evening"],
               ...(canEdit ? { href: "/periods/period/q1" } : {}),
             },
