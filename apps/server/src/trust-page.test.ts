@@ -124,16 +124,6 @@ describe("the Spanish guide", () => {
     expect(html).toContain(TRUST_PAGE_WORDS.es.unavailable);
     expect(html).not.toContain('href="/ca.crt"');
   });
-
-  it("puts the Spanish setup warning first and marks the English warning", () => {
-    const html = renderTrustPage({ ...base, locale: "es", notSetUp: true });
-    const warnings = html.match(/<p class="warning-words"[^>]*>[^<]+<\/p>/g);
-    expect(warnings).toEqual([
-      `<p class="warning-words">${NOT_SET_UP_WORDS.es}</p>`,
-      `<p class="warning-words" lang="en">${NOT_SET_UP_WORDS.en}</p>`,
-    ]);
-    expect(html).toContain(`${warnings?.join("")}\n<section><h2>1.`);
-  });
 });
 
 describe("the words at the top", () => {
@@ -401,17 +391,25 @@ describe("a box that is not set up yet", () => {
     },
   );
 
-  it("warns in English and Spanish before the first certificate step", () => {
+  it.each(["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
+    "warns once in %s alone before the first certificate step",
+    (locale) => {
+      const html = renderTrustPage({ ...base, locale, notSetUp: true });
+      const warning = `<p class="warning-words">${NOT_SET_UP_WORDS[locale]}</p>`;
+      expect(html.match(/<p class="warning-words"[^>]*>[^<]+<\/p>/g)).toEqual([warning]);
+      expect(html).toContain(`${warning}\n<section><h2>1.`);
+    },
+  );
+
+  it("warns about real sales by default", () => {
     const html = renderTrustPage({ ...base, notSetUp: true });
-    const en = `<p class="warning-words">${NOT_SET_UP_WORDS.en}</p>`;
-    const es = `<p class="warning-words" lang="es">${NOT_SET_UP_WORDS.es}</p>`;
-    expect(html).toContain(`${en}${es}`);
+    expect(html).toContain(NOT_SET_UP_WORDS.en);
     expect(html).toContain(
       "If this venue already uses Waitron for real sales, do not install this certificate.",
     );
     const stepOne = heading("Remove this box’s previous certificate").exec(html)?.[0];
     expect(stepOne).toBeDefined();
-    expect(html.indexOf(es)).toBeLessThan(html.indexOf(stepOne!));
+    expect(html.indexOf(NOT_SET_UP_WORDS.en)).toBeLessThan(html.indexOf(stepOne!));
   });
 
   it.each([undefined, false])("says nothing of it when notSetUp is %s", (notSetUp) => {
@@ -435,16 +433,8 @@ describe("a box that is not set up yet", () => {
 });
 
 import { CONNECTION_DEVICES } from "./i18n/connection-bootstrap-page.js";
-it.each(["ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
-  "shows %s device steps and warns in Spanish second",
-  (locale) => {
-    const html = renderTrustPage({ ...base, locale, notSetUp: true });
-    expect(html).toContain(TRUST_PAGE_WORDS[locale].heading);
-    expect(html).toContain(NOT_SET_UP_WORDS[locale]);
-    expect(html.indexOf(NOT_SET_UP_WORDS.es)).toBeGreaterThan(
-      html.indexOf(NOT_SET_UP_WORDS[locale]),
-    );
-    for (const id of DEVICE_ORDER)
-      expect(html).toContain(CONNECTION_DEVICES[locale][id].install[0]!);
-  },
-);
+it.each(["ca-ES", "ca-ES-valencia", "gl-ES"] as const)("shows %s device steps", (locale) => {
+  const html = renderTrustPage({ ...base, locale, notSetUp: true });
+  expect(html).toContain(TRUST_PAGE_WORDS[locale].heading);
+  for (const id of DEVICE_ORDER) expect(html).toContain(CONNECTION_DEVICES[locale][id].install[0]!);
+});

@@ -183,10 +183,9 @@ export function renderTrustPage(input: TrustPageInput): string {
     .map((u) => `<li><a href="${escapeHtml(u)}">${escapeHtml(u)}</a></li>`)
     .join("");
 
-  const otherLocale = locale === "es" ? "en" : "es";
   const warning =
     notSetUp && !ownAddress
-      ? `<p class="warning-words">${escapeHtml(NOT_SET_UP_WORDS[locale])}</p><p class="warning-words" lang="${otherLocale}">${escapeHtml(NOT_SET_UP_WORDS[otherLocale])}</p>\n`
+      ? `<p class="warning-words">${escapeHtml(NOT_SET_UP_WORDS[locale])}</p>\n`
       : "";
   const steps = caAvailable
     ? `${warning}${stepsOrTouchSteps(device, input, locale)}`

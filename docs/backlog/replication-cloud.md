@@ -632,8 +632,8 @@ pair from an authority the tills already trust (#141). Each matters only while t
 `waitron.local` (`watchVenueName` in `apps/server/src/mdns.ts`). The owner answered "y" to the watcher's "D plus B": accept the three ways as a deliberate
 limit (D), and warn on the new box's certificate page (B). On 23 December 2026 the watcher narrowed
 the warning to real sales (A2325). On a box with no node identity, the warning tells you not to
-install the certificate if the venue already uses Waitron for real sales. It appears over HTTP
-and HTTPS before the first step of the certificate guide and beside the download on the
+install the certificate if the venue already uses Waitron for real sales. It appears once in the page’s
+language over HTTP and HTTPS before the first step of the certificate guide and beside the download on the
 connection page. In setup, the guide shows the spare instructions instead when another box
 answers `waitron.local` and this box has a numbered address. In recovery the box does not ask,
 so the guide keeps the warning when it offers the certificate
