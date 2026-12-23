@@ -7,11 +7,13 @@ import {
   CORE_CHANGE_SOURCES,
   CORE_MIGRATIONS,
   customerMenuStyles,
+  departments,
+  products,
   installChangeFeed,
   subscribeToChanges,
   withTransaction,
 } from "@waitron/db";
-import { seedPerson, seedVenue } from "@waitron/db/testing/seed.js";
+import { seedPerson, seedVenue, seedZone } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { MEDIA_CHANGE_SOURCES, uploadImage } from "@waitron/media";
 import { samplePreparedImage } from "@waitron/media/testing/sample-image.js";
@@ -34,6 +36,7 @@ import {
 } from "@waitron/menu";
 import * as menuPackage from "@waitron/menu";
 import { AppError, guestMenuWords, type CustomerMenuPhotoSize } from "@waitron/shared";
+import { replaceZoneClosedWeek, replaceMenuWeek, saveMenuPeriod } from "@waitron/venue-service";
 import { eq } from "drizzle-orm";
 import { chromium } from "playwright";
 import sharp from "sharp";
@@ -925,4 +928,186 @@ it("answers 503 when a menu read takes longer than four seconds", async () => {
   expect(settled).toBe(false);
   await vi.advanceTimersByTimeAsync(1);
   expect((await answer).status).toBe(503);
+});
+
+it("shares an area's live read only after admission, apart from browsing traffic", async () => {
+  const { view } = await fixture();
+  const zoneId = crypto.randomUUID();
+  const path = "/_order/api/live/" + zoneId;
+  const origin = "https://guest.example";
+  let releaseBrowsing!: () => void;
+  let releaseLive!: () => void;
+  const browsing = new Promise<void>((resolve) => (releaseBrowsing = resolve));
+  const live = new Promise<void>((resolve) => (releaseLive = resolve));
+  const read = vi.fn(async () => {
+    await live;
+    return { menuVersionId: "lunch" };
+  });
+  const app = createCustomerMenuApp(
+    await guestBuild(),
+    { ...view, ordering: { zoneId, read } },
+    async (request) => {
+      if (new URL(request.url).pathname === "/") await browsing;
+      return true;
+    },
+    () => {},
+    undefined,
+    async () => origin,
+  );
+  expect((await app.request(path, { headers: { Origin: "https://other.example" } })).status).toBe(
+    403,
+  );
+  expect((await ask(app, "/_order/api/live/" + crypto.randomUUID())).status).toBe(404);
+  expect(read).not.toHaveBeenCalled();
+  const pages = Array.from({ length: 8 }, () => ask(app, "/"));
+  try {
+    expect((await ask(app, "/")).status).toBe(429);
+    expect((await ask(app, "/_customer-menu/assets/menu-123.js")).status).toBe(200);
+    const polls = [ask(app, path), app.request(path + "?ignored", { headers: { Origin: origin } })];
+    await vi.waitFor(() => expect(read).toHaveBeenCalledOnce());
+    releaseLive();
+    for (const response of await Promise.all(polls)) {
+      expect(response.headers.get("cache-control")).toBe("public, max-age=5");
+      expect(await response.json()).toEqual({ menuVersionId: "lunch" });
+    }
+    expect(read).toHaveBeenCalledOnce();
+    await ask(app, path);
+    expect(read).toHaveBeenCalledTimes(2);
+  } finally {
+    releaseLive();
+    releaseBrowsing();
+    await Promise.all(pages);
+  }
+});
+
+it("reports only the area's live menu and availability without taking the write lock", async () => {
+  const { menu, productId } = await fixture(true);
+  const zone = await seedZone(suite.db, { name: "Garden" });
+  const at = new Date("2026-12-23T12:00:00Z");
+  await withTransaction(suite.db, async (tx) => {
+    await tx
+      .update(departments)
+      .set({ receiptText: { phone: "922 123 456" } })
+      .where(eq(departments.id, zone.departmentId));
+    await saveCustomerMenuOnlineSettings(tx, menu.id, { ...online, enabled: false, address: null });
+    await tx.update(products).set({ available: false }).where(eq(products.id, productId!));
+    const { id } = await saveMenuPeriod(tx, zone.departmentId, {
+      name: "Lunch",
+      menuId: menu.id,
+      staffMenuIds: [],
+    });
+    const draft = await createMenu(tx, { name: "Dinner" });
+    const dinner = await saveMenuPeriod(tx, zone.departmentId, {
+      name: "Dinner",
+      menuId: draft.id,
+      staffMenuIds: [],
+    });
+    await replaceMenuWeek(
+      tx,
+      zone.departmentId,
+      Array.from({ length: 7 }, (_, weekday) => ({
+        weekday,
+        slots:
+          weekday === 4
+            ? []
+            : [
+                { periodId: id, startsAt: "11:00", endsAt: "15:00" },
+                { periodId: dinner.id, startsAt: "19:00", endsAt: "22:00" },
+              ],
+      })),
+      at,
+      1,
+    );
+    await replaceZoneClosedWeek(
+      tx,
+      zone.id,
+      Array.from({ length: 7 }, (_, weekday) => ({
+        weekday,
+        ranges: [{ startsAt: "14:00", endsAt: "14:30" }],
+      })),
+      1,
+      at,
+    );
+  });
+  const visitor = { code: crypto.randomUUID(), label: "Garden" };
+  const view = createPublicMenuView(suite.db, "en", { zoneId: zone.id, now: () => at, visitor });
+  onTestFinished(() => view.close());
+  const app = createCustomerMenuApp(
+    await guestBuild(),
+    view,
+    async () => true,
+    () => {},
+  );
+  const lock = vi.spyOn(suite.db, "withWriteLock");
+  onTestFinished(() => {
+    lock.mockRestore();
+  });
+  const live = () => ask(app, "/_order/api/live/" + zone.id);
+  const response = await live();
+  expect(response.status).toBe(200);
+  const body = await response.json();
+  expect(body).toEqual({
+    version: 1,
+    at: at.toISOString(),
+    timeZone: "Europe/Madrid",
+    currency: "EUR",
+    venue: { name: 'Venue & "Terrace"', address: null, phone: "922 123 456" },
+    languages: ["en", "es"],
+    defaultLanguage: "en",
+    ordering: { state: "open" },
+    menus: [{ menuVersionId: expect.any(String), names: { en: "Lunch", es: "Menu" } }],
+    menuVersionId: body.menus[0].menuVersionId,
+    now: null,
+    times: [],
+    soldOut: { products: [productId], optionLabels: [] },
+  });
+  const table = "/_order/t/" + visitor.code;
+  const entry = await ask(app, table + "?ignored");
+  expect(entry.status).toBe(200);
+  expect(entry.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
+  expect(entry.headers.get("referrer-policy")).toBe("no-referrer");
+  expect(entry.headers.get("cache-control")).toBe("no-store");
+  const html = await entry.text();
+  expect(html).toContain(JSON.stringify({ place: zone.id, label: "Garden" }));
+  expect(html).toContain(body.menuVersionId);
+  expect(html).not.toContain(visitor.code);
+  expect((await app.request(table, { method: "HEAD" })).status).toBe(200);
+  expect((await ask(app, "/_order/t/" + crypto.randomUUID())).status).toBe(404);
+  const menuPath = "/_order/api/menu/" + body.menuVersionId;
+  for (const language of ["en", "es"]) {
+    const page = await ask(app, menuPath + "/" + language + (language === "es" ? "?ignored" : ""));
+    expect(page.status).toBe(200);
+    expect(page.headers.get("cache-control")).toBe("public, max-age=60");
+    const snapshot = await page.json();
+    expect(snapshot.menu).toMatchObject({
+      language,
+      ordering: { edition: body.menuVersionId, maxQuantity: 50 },
+      members: [{ productId, menuItemId: expect.any(String) }],
+    });
+    const cold = createPublicMenuView(suite.db, "en", { zoneId: zone.id, now: () => at });
+    onTestFinished(() => cold.close());
+    const photo = snapshot.photoUrls[snapshot.menu.members[0].image].list;
+    expect.soft(await cold.readPhoto(photo)).not.toBeNull();
+    expect((await ask(app, photo)).status).toBe(200);
+  }
+  expect((await ask(app, "/")).status).toBe(404);
+  expect((await ask(app, "/lunch/en")).status).toBe(404);
+  expect((await ask(app, menuPath + "/de")).status).toBe(404);
+  const stale = await ask(app, "/_order/api/menu/" + crypto.randomUUID() + "/en");
+  expect(stale.status).toBe(404);
+  expect(await stale.json()).toMatchObject({ error: { code: "menu.not_current" } });
+  at.setUTCHours(13);
+  expect(await (await live()).json()).toMatchObject({
+    ordering: { state: "closed", opensAt: "2026-12-23T13:30:00.000Z" },
+    menuVersionId: body.menuVersionId,
+  });
+  for (const hour of [17, 19]) {
+    at.setUTCHours(hour);
+    expect.soft(await (await live()).json()).toMatchObject({
+      ordering: { state: "closed", opensAt: "2026-12-25T10:00:00.000Z" },
+      menus: body.menus,
+      menuVersionId: body.menuVersionId,
+    });
+  }
+  expect(lock).not.toHaveBeenCalled();
 });

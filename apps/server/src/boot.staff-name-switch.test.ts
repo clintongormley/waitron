@@ -1,21 +1,24 @@
+import { guestOrderHost } from "../scripts/a1751/guest-order-host.js";
 import { installationFixture } from "../test/cloud-installation-fixture.js";
 import { seedModuleSettings } from "../test/module-settings.js";
 import { saveCloudVenueId, stampDeployment, withTransaction } from "@waitron/db";
-import { seedPerson } from "@waitron/db/testing/seed.js";
+import { seedPerson, seedZone } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { sql } from "drizzle-orm";
 import { dirname, join } from "node:path";
 import { mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
-import { get } from "node:https";
+import { request } from "node:https";
 import { checkServerIdentity } from "node:tls";
 import {
+  addProductToMenu,
   createMenu,
   previewMenu,
   publishMenu,
   saveCustomerMenuOnlineSettings,
   writeContentLanguages,
 } from "@waitron/menu";
+import { replaceMenuWeek, saveMenuPeriod } from "@waitron/venue-service";
 import * as cloudClient from "./cloud-client.js";
 import type { Hono } from "hono";
 import { expect, it, vi } from "vitest";
@@ -146,7 +149,15 @@ it("omits the certificate callback in production without a guest socket", async 
   await expectGuestBoot("production", false);
 }, 60_000);
 
-async function expectGuestBoot(environment: (typeof deployments)[number], guestConfigured = true) {
+it("serves live availability over HTTPS for the seeded ordering area", async () => {
+  await expectGuestBoot("preproduction", true, true);
+}, 60_000);
+
+async function expectGuestBoot(
+  environment: (typeof deployments)[number],
+  guestConfigured = true,
+  ordering = false,
+) {
   const production = environment === "production";
   const hostname = "staff.waitron.local";
   let state: "ready" | "unconfigured" = "ready";
@@ -173,12 +184,36 @@ async function expectGuestBoot(environment: (typeof deployments)[number], guestC
     const venue = await setupVenue(suite.db);
     await seedModuleSettings(suite.db, { "fiscal-none": false });
     await stampDeployment(suite.db, environment);
+    const visitor = { code: crypto.randomUUID(), label: "Garden" };
+    const zone = await seedZone(suite.db, { name: "Garden" });
     await withTransaction(suite.db, async (tx) => {
       await saveCloudVenueId(tx, f.venueId);
       const person = await seedPerson(tx);
       await writeContentLanguages(tx, { defaultLanguage: "en", languages: ["en"] });
       const menu = await createMenu(tx, { name: "Lunch" });
+      await addProductToMenu(tx, { menuId: menu.id, productId: venue.coffeeId });
       await publishMenu(tx, menu.id, (await previewMenu(tx, menu.id)).hash, person);
+      if (ordering) {
+        const { id } = await saveMenuPeriod(tx, zone.departmentId, {
+          name: "Lunch",
+          menuId: menu.id,
+          staffMenuIds: [],
+        });
+        const now = new Date();
+        await replaceMenuWeek(
+          tx,
+          zone.departmentId,
+          Array.from({ length: 7 }, (_, weekday) => ({
+            weekday,
+            slots:
+              weekday === (now.getUTCDay() + 3) % 7
+                ? [{ periodId: id, startsAt: "11:00", endsAt: "15:00" }]
+                : [],
+          })),
+          now,
+          1,
+        );
+      }
       await saveCustomerMenuOnlineSettings(tx, menu.id, {
         enabled: true,
         address: "lunch",
@@ -215,7 +250,7 @@ async function expectGuestBoot(environment: (typeof deployments)[number], guestC
       WAITRON_CUSTOMER_MENU_SOCKET: guestConfigured ? guest : "",
       WAITRON_STAFF_SOCKET: staff,
     };
-    running = await startServer(env, env);
+    running = await startServer(env, env, ordering ? guestOrderHost(zone.id, visitor) : {});
     expect(worker).toBeDefined();
     const onCertificate = worker?.onStaffCertificate;
     if (!guestConfigured) {
@@ -232,10 +267,11 @@ async function expectGuestBoot(environment: (typeof deployments)[number], guestC
     expect((await stat(guest).catch(() => undefined))?.isSocket()).toBe(true);
     if (production) await expect(stat(staff)).rejects.toMatchObject({ code: "ENOENT" });
     else expect((await stat(staff)).isSocket()).toBe(true);
-    const read = (path = "/lunch/en") =>
+    const read = (path = "/lunch/en", method = "GET") =>
       new Promise<{ status: number | undefined; body: string }>((resolve, reject) => {
-        const req = get(
+        const req = request(
           {
+            method,
             socketPath: guest,
             path,
             servername: hostname,
@@ -252,7 +288,8 @@ async function expectGuestBoot(environment: (typeof deployments)[number], guestC
         );
         req
           .on("error", reject)
-          .setTimeout(4000, () => req.destroy(new Error("Guest menu timed out")));
+          .setTimeout(4000, () => req.destroy(new Error("Guest menu timed out")))
+          .end();
       });
     expect(await read()).toMatchObject({
       status: 200,
@@ -260,7 +297,19 @@ async function expectGuestBoot(environment: (typeof deployments)[number], guestC
         'property="og:url" content="https://menu.example.test/lunch/en"',
       ),
     });
-    expect((await read()).body).toContain(`"cloudOrigin":"${f.options.origin}"`);
+    const published = await read();
+    expect(published.body).toContain(`"cloudOrigin":"${f.options.origin}"`);
+    expect(published.body).toContain("Coffee");
+    expect(published.body).not.toContain('"ordering":');
+    const table = await read("/_order/t/" + visitor.code);
+    expect(table.status).toBe(ordering ? 200 : 404);
+    if (ordering) expect(table.body).toContain('"label":"Garden"');
+    const availability = await read("/_order/api/live/" + zone.id);
+    if (ordering) {
+      expect(availability.status).toBe(200);
+      expect(JSON.parse(availability.body).ordering.state).toBe("closed");
+    } else expect(availability.status).toBe(404);
+    expect((await read("/_order/api/check", "POST")).status).toBe(404);
     expect((await read("/management-api/session/me")).status).toBe(404);
     if (production) await expect(stat(staff)).rejects.toMatchObject({ code: "ENOENT" });
 

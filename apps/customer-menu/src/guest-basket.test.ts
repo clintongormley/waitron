@@ -713,3 +713,132 @@ it.each([390, 1280])(
     expect(bounds("nav a").left).toBe(bounds("header").left);
   },
 );
+
+it("marks a dish sold out in the menu and an existing order, still allowing removal", async () => {
+  const members = [{ ...soup, productId: "pot" }, menu.members[1]!];
+  const update = async (soldOut: string[]) => {
+    customer.menu = { ...menu, members, ordering: { edition: "lunch", maxQuantity: 4, soldOut } };
+    await customer.updateComplete;
+  };
+  customer.place = "Table 7";
+  document.body.append(customer);
+  await update([]);
+  await button("Add Soup").click();
+  expect(button("View order (1) €4.15").query()).not.toBeNull();
+  await update(["pot"]);
+  expect(button("View order (0) €0.00").query()).not.toBeNull();
+  await button("View order (0) €0.00").click();
+  expect(
+    customer.shadowRoot!.querySelector(".order-line[data-sold-out]")?.textContent,
+  ).not.toContain("€4.15");
+  expect(customer.shadowRoot!.querySelector(".order-line")?.textContent).toContain("Sold out");
+  await button("Soup (1)").click();
+  await button("Decrease Soup").click();
+  await expect.element(button("Add Bread")).toBeVisible();
+  expect(button("Add Soup").query()).toBeNull();
+  expect(customer.shadowRoot!.querySelector(".dish[data-sold-out]")?.textContent).toContain(
+    "Sold out",
+  );
+  await update([]);
+  await expect.element(button("Add Soup")).toBeVisible();
+  expect(customer.shadowRoot!.textContent).not.toContain("Sold out");
+});
+
+it("restores this tab's dishes only for the same ordering address and menu edition", async () => {
+  const original = location.href;
+  const state = history.state;
+  const mount = async (address = "/_order/t/first", edition = "lunch") => {
+    customer.remove();
+    history.replaceState(null, "", address);
+    customer = document.createElement("customer-menu-page");
+    customer.standalone = true;
+    customer.menu = { ...menu, ordering: { edition, maxQuantity: 5 } };
+    customer.place = "Garden";
+    document.body.append(customer);
+    await customer.updateComplete;
+  };
+  try {
+    await mount();
+    await button("Add Soup").click();
+    await mount("/_order/t/second");
+    expect(button("Add Soup").query()).not.toBeNull();
+    await mount(undefined, "evening");
+    expect(button("Add Soup").query()).not.toBeNull();
+    await mount("/_order/t/first/dish/soup");
+    expect(button("Soup (1)").query()).not.toBeNull();
+    await button("Soup (1)").click();
+    await button("Decrease Soup").click();
+    await mount();
+    expect(button("Add Soup").query()).not.toBeNull();
+    await button("Add Soup").click();
+    customer.menuChanged = true;
+    customer.menu = { ...menu, ordering: { edition: "evening", maxQuantity: 5 } };
+    await customer.updateComplete;
+    await mount(undefined, "evening");
+    await button("Soup (1)").click();
+    await button("Decrease Soup").click();
+    await mount();
+    expect(button("Add Soup").query()).not.toBeNull();
+  } finally {
+    history.replaceState(state, "", original);
+  }
+});
+
+it("clears sold-out defaults and keeps the remaining choices usable", async () => {
+  await showDish(choices);
+  customer.menu = {
+    ...customer.menu!,
+    ordering: { ...customer.menu!.ordering!, soldOut: ["small", "herbs"], soldOutLabels: ["hot"] },
+  };
+  await customer.updateComplete;
+  const radio = (name: string) => page.getByRole("radio", { name });
+  expect(radio("Small").element()).toBeDisabled();
+  expect(radio("Hot").element()).toBeDisabled();
+  expect(page.getByRole("checkbox", { name: /Herbs/ }).element()).toBeDisabled();
+  await radio("Large").click();
+  await radio("Cold").click();
+  await button("Increase Bread").click();
+  await button("Add €6.50").click();
+  await expect.element(button("View order (1) €6.50")).toBeVisible();
+  customer.menu = {
+    ...customer.menu!,
+    ordering: { ...customer.menu!.ordering!, soldOutLabels: ["cold"] },
+  };
+  await button("View order (0) €0.00").click();
+  const details = customer.shadowRoot!.querySelectorAll(".order-line .description");
+  expect([...details].map((line) => line.textContent)).toEqual(["Large, Bread", "Cold: Sold out"]);
+});
+
+it.each([
+  { soldOut: ["small", "large"], soldOutLabels: [] },
+  { soldOut: [], soldOutLabels: ["hot", "cold"] },
+  { soldOut: ["herbs", "bread", "salt"], soldOutLabels: [] },
+])(
+  "marks the whole dish sold out when required choices run out $soldOut $soldOutLabels",
+  async (stock) => {
+    await showDish(choices);
+    customer.menu = { ...customer.menu!, ordering: { ...customer.menu!.ordering!, ...stock } };
+    await customer.updateComplete;
+    expect(customer.shadowRoot!.querySelector(".detail .order-bar")).toBeNull();
+    expect(customer.shadowRoot!.querySelector(".detail .choice-caution")?.textContent).toContain(
+      "Sold out",
+    );
+    await button("Back to menu").click();
+    expect(button("Add Soup").query()).toBeNull();
+    expect(customer.shadowRoot!.querySelector(".dish[data-sold-out]")?.textContent).toContain(
+      "Sold out",
+    );
+  },
+);
+
+it("takes the guest back to variants when their size sells out", async () => {
+  await showDish(choices);
+  customer.menu = {
+    ...customer.menu!,
+    ordering: { ...customer.menu!.ordering!, soldOut: ["small"] },
+  };
+  await customer.updateComplete;
+  expect(button("Choose one").query()).not.toBeNull();
+  await button("Choose one").click();
+  expect(customer.shadowRoot!.activeElement?.getAttribute("aria-label")).toBe("Variants");
+});

@@ -2,6 +2,7 @@ import { prepareMenuAppearance } from "@waitron/customer-menu/appearance";
 import type { CustomerMenuSnapshot } from "@waitron/customer-menu/snapshot";
 import {
   menus,
+  readVenueClock,
   readVenueSettings,
   statementChunks,
   subscribeToChanges,
@@ -18,13 +19,16 @@ import {
 import {
   customerMenuAppearanceFor,
   EACH_UNIT_ID,
+  liveVersions,
   nextQueuedMenuActivation,
   readContentLanguages,
   readCustomerMenuFont,
   readLiveDocuments,
+  readLiveState,
 } from "@waitron/menu";
 import { publicGuestMenu, settingsChangeType, type GuestMember } from "@waitron/shared";
 import { and, eq, isNotNull } from "drizzle-orm";
+import { VENUE_SERVICE } from "./modules.js";
 import { SERVER_THEME_DEFAULTS } from "./theme-defaults.js";
 
 export const CUSTOMER_PHOTOS = "/_customer-menu/photos/";
@@ -48,7 +52,11 @@ function admitPhoto(url: string, photos: Map<string, Photo>): string | undefined
   return path;
 }
 
-async function buildView(db: Database, venueLocale: string) {
+async function buildView(
+  db: Database,
+  venueLocale: string,
+  order?: { menuId: string; edition: string },
+) {
   const online = await db
     .select({ id: menus.id, address: menus.onlineAddress, photos: menus.onlinePhotos })
     .from(menus)
@@ -56,8 +64,9 @@ async function buildView(db: Database, venueLocale: string) {
       and(
         eq(menus.active, true),
         eq(menus.kind, "menu"),
-        eq(menus.onlineEnabled, true),
-        isNotNull(menus.onlineAddress),
+        order
+          ? eq(menus.id, order.menuId)
+          : and(eq(menus.onlineEnabled, true), isNotNull(menus.onlineAddress)),
       ),
     )
     .orderBy(menus.onlineAddress);
@@ -73,9 +82,10 @@ async function buildView(db: Database, venueLocale: string) {
   const next = await nextQueuedMenuActivation(db, new Date(), menuIds);
   const languages = await readContentLanguages(db, venueLocale);
   const live = await readLiveDocuments(db, menuIds);
-  for (const { id, address, photos: size } of online) {
+  for (const { id, address: publicAddress, photos: size } of online) {
     const edition = live.get(id);
-    if (!edition || address === null) continue;
+    const address = order ? "" : publicAddress;
+    if (!edition || address === null || (order && order.edition !== edition.versionId)) continue;
     const appearance = prepareMenuAppearance(
       SERVER_THEME_DEFAULTS,
       await customerMenuAppearanceFor(db, id),
@@ -87,7 +97,13 @@ async function buildView(db: Database, venueLocale: string) {
       }),
     );
     const localized = languages.languages.map((language) =>
-      publicGuestMenu(edition.document, languages, language, EACH_UNIT_ID, "shareable"),
+      publicGuestMenu(
+        edition.document,
+        languages,
+        language,
+        EACH_UNIT_ID,
+        order ? { edition: order.edition, maxQuantity: 50 } : "shareable",
+      ),
     );
     const photoUrls: CustomerMenuSnapshot["photoUrls"] = {};
     const dishes = new Set<string>();
@@ -139,15 +155,79 @@ const VIEW_CHANGES = new Set([
   settingsChangeType("venue"),
 ]);
 
-export function createPublicMenuView(db: Database, venueLocale: string) {
+interface OrderingArea {
+  visitor?: { code: string; label: string };
+  zoneId: string;
+  now: () => Date;
+}
+
+function readAvailability(db: Database, venueLocale: string, area: OrderingArea) {
+  return db.withReadTransaction(async (tx) => {
+    const at = area.now();
+    const running = await VENUE_SERVICE.resolveZoneMainMenu(tx, area.zoneId, at);
+    const { departmentId } = await VENUE_SERVICE.resolveZoneContext(tx, area.zoneId);
+    const current = running && (await readLiveDocuments(tx, [running])).get(running);
+    const open =
+      !!current && !(await VENUE_SERVICE.closedZoneIdsAt(tx, at, [area.zoneId])).has(area.zoneId);
+    const next = open
+      ? null
+      : await VENUE_SERVICE.resolveNextDepartmentMenu(
+          tx,
+          departmentId,
+          at,
+          area.zoneId,
+          new Set((await liveVersions(tx, undefined, "metadata")).keys()),
+        );
+    const menuId = current ? running : next?.menuId;
+    const edition =
+      current || (menuId ? (await readLiveDocuments(tx, [menuId])).get(menuId) : undefined);
+    const receipt = await VENUE_SERVICE.readDepartmentReceipt(
+      tx,
+      { receiptLanguages: [] },
+      departmentId,
+    );
+    const { doc } = await readVenueSettings(tx);
+    const { timeZone } = await readVenueClock(tx);
+    const { languages, defaultLanguage } = await readContentLanguages(tx, venueLocale);
+    return {
+      menuId,
+      live: {
+        version: 1,
+        at: at.toISOString(),
+        timeZone,
+        currency: "EUR",
+        venue: { name: doc.name, address: doc.addressLine1, phone: receipt.phone ?? null },
+        languages,
+        defaultLanguage,
+        ordering:
+          open && edition
+            ? { state: "open" }
+            : { state: "closed", opensAt: edition ? (next?.opensAt ?? null) : null },
+        menus: edition
+          ? [{ menuVersionId: edition.versionId, names: edition.document.menuNames }]
+          : [],
+        menuVersionId: edition?.versionId ?? null,
+        now: null,
+        times: [],
+        soldOut: edition
+          ? (await readLiveState(tx, [edition.document], true)).unavailable
+          : { products: [], optionLabels: [] },
+      },
+    };
+  });
+}
+
+export function createPublicMenuView(db: Database, venueLocale: string, area?: OrderingArea) {
   const renditions = new RenditionCache({ maxPending: 7 });
   let revision = 0;
   let ready: Awaited<ReturnType<typeof buildView>> | undefined;
+  let ordered: { edition: string; view: NonNullable<typeof ready>["view"] } | undefined;
   let pending: Promise<void> | undefined;
   const close = subscribeToChanges(({ resources }) => {
     if (resources.some(({ type }) => VIEW_CHANGES.has(type))) {
       revision++;
       ready = undefined;
+      ordered = undefined;
     }
   });
 
@@ -168,22 +248,55 @@ export function createPublicMenuView(db: Database, venueLocale: string) {
     return ready.view;
   }
 
+  async function orderView(requested?: string) {
+    if (!area) return;
+    for (;;) {
+      const building = revision;
+      const { menuId, live } = await readAvailability(db, venueLocale, area);
+      const edition = live.menuVersionId;
+      if (!menuId || !edition || (requested && requested !== edition)) return;
+      if (ordered?.edition !== edition) {
+        const { view } = await buildView(db, venueLocale, { menuId, edition });
+        if (building !== revision) continue;
+        ordered = { edition, view };
+      }
+      return { view: ordered.view, language: live.defaultLanguage };
+    }
+  }
+
+  const assets = async () => ordered?.view ?? (await orderView())?.view;
+  const hasFont = async (hash: string) =>
+    (await assets())?.fonts.has(hash) || (await read()).fonts.has(hash);
+  const photoFor = async (path: string) =>
+    (await assets())?.photos.get(path) ?? (await read()).photos.get(path);
+
   return {
     read,
+    ...(area && {
+      ordering: {
+        zoneId: area.zoneId,
+        visitor: area.visitor,
+        read: async () => (await readAvailability(db, venueLocale, area)).live,
+        async menu(edition?: string, language?: string) {
+          const result = await orderView(edition);
+          return result?.view.menus.get("")?.get(language ?? result.language);
+        },
+      },
+    }),
     async readFont(hash: string) {
-      if (!(await read()).fonts.has(hash)) return null;
+      if (!(await hasFont(hash))) return null;
       const bytes = await readCustomerMenuFont(db, hash);
-      return (await read()).fonts.has(hash) ? (bytes ?? null) : null;
+      return (await hasFont(hash)) ? (bytes ?? null) : null;
     },
     async readPhoto(path: string) {
-      const recipe = (await read()).photos.get(path);
+      const recipe = await photoFor(path);
       if (!recipe) return null;
       const bytes = await renditions.get(path, async () => {
         const source = await readImageBytes(db, recipe.source);
         if (!source) throw new Error("Customer menu photo source missing");
         return renderRendition(source.bytes, recipe.shape, recipe.framing);
       });
-      return (await read()).photos.has(path) ? bytes : null;
+      return (await photoFor(path)) ? bytes : null;
     },
     close,
   };

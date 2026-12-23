@@ -48,16 +48,23 @@ function openMenu(
   appearance?: unknown,
   logoUrl?: string,
   {
+    order,
     address = "lunch",
     cloudOrigin,
     defaultLanguage = "en",
-  }: { address?: string; cloudOrigin?: string; defaultLanguage?: string } = {},
+  }: {
+    order?: { place: string; label: string };
+    address?: string;
+    cloudOrigin?: string;
+    defaultLanguage?: string;
+  } = {},
 ) {
   const data = document.createElement("script");
   data.type = "application/json";
   data.id = "customer-menu-data";
   data.textContent = JSON.stringify({
     address,
+    order,
     defaultLanguage,
     photos,
     menu: published,
@@ -100,6 +107,7 @@ it("reads the published snapshot into the page's main heading and language links
   const current = main.getByRole("link", { name: "English" }).element();
   expect.soft(getComputedStyle(current).textDecorationLine).toBe("none");
   expect(getComputedStyle(current, "::after").content).toContain("✓");
+  expect(page.getByRole("button", { name: "Add Roast pepper" }).query()).toBeNull();
   expect(document.title).toBe("Lunch for guests");
 });
 
@@ -548,4 +556,216 @@ it.each(["light", "dark"] as const)("draws an accessible report link in %s", asy
   );
   await expect.element(page.getByRole("link", { name: "Report illegal content" })).toBeVisible();
   await expectNoA11yViolations(main);
+});
+
+it("refreshes the area's sold-out dishes every ten seconds only while visible", async () => {
+  atPath("/_order/t/guest");
+  const key = JSON.stringify(["guest-basket", location.pathname, "lunch"]);
+  onTestFinished(() => sessionStorage.removeItem(key));
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+  let products: string[] = [];
+  let state = "open";
+  let menuVersionId = "lunch";
+  const read = vi.spyOn(window, "fetch").mockImplementation(async (url) => {
+    if (url === "/_order/api/menu/dinner/en" || url === "/_order/api/menu/supper/en") {
+      const members =
+        menuVersionId === "dinner" ? [{ ...dish, price: { min: "8.00", max: "8.00" } }] : [];
+      return Response.json({
+        menu: {
+          ...menu,
+          name: "Evening",
+          members,
+          ordering: { edition: menuVersionId, maxQuantity: 4 },
+        },
+        defaultLanguage: "en",
+        photos: "none",
+        photoUrls: {},
+      });
+    }
+    return Response.json({
+      menuVersionId,
+      ordering: { state },
+      soldOut: { products, optionLabels: ["oil"] },
+    });
+  });
+  onTestFinished(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+  const dish = { ...shareableDish, counted: true, productId: "pepper", menuItemId: "roast" };
+  const main = openMenu(
+    "none",
+    {},
+    {
+      ...menu,
+      members: [dish],
+      ordering: { edition: "lunch", maxQuantity: 4 },
+    },
+    undefined,
+    undefined,
+    { order: { place: "garden", label: "Garden" } },
+  );
+  const customer = main.querySelector("customer-menu-page")!;
+  await customer.updateComplete;
+  expect(read.mock.calls[0]?.[0]).toBe("/_order/api/live/garden");
+  const add = page.getByRole("button", { name: "Add Roast pepper" });
+  await vi.advanceTimersByTimeAsync(0);
+  await customer.updateComplete;
+  expect(add.element()).toBeVisible();
+  products = ["pepper"];
+  await vi.advanceTimersByTimeAsync(9999);
+  expect(read).toHaveBeenCalledTimes(1);
+  await vi.advanceTimersByTimeAsync(1);
+  await expect.element(page.getByText("Sold out", { exact: true })).toBeVisible();
+  expect(customer.menu!.ordering!.soldOutLabels).toEqual(["oil"]);
+  expect(add.query()).toBeNull();
+  visibility.mockReturnValue("hidden");
+  document.dispatchEvent(new Event("visibilitychange"));
+  products = [];
+  await vi.advanceTimersByTimeAsync(20000);
+  expect(read).toHaveBeenCalledTimes(2);
+  visibility.mockReturnValue("visible");
+  document.dispatchEvent(new Event("visibilitychange"));
+  await expect.element(add).toBeVisible();
+  await add.click();
+  expect(read).toHaveBeenCalledTimes(4);
+  products = ["pepper"];
+  await page.getByRole("button", { name: /View order/ }).click();
+  await expect
+    .poll(() => customer.shadowRoot!.querySelector(".order-line")?.textContent)
+    .toContain("Sold out");
+  await expect
+    .element(customer.shadowRoot!.querySelector<HTMLElement>(".order-line strong"))
+    .toBeVisible();
+  expect(read).toHaveBeenCalledTimes(5);
+
+  products = [];
+  state = "closed";
+  await vi.advanceTimersByTimeAsync(10000);
+  const closed = page.getByRole("status").getByText("Online orders are closed", { exact: true });
+  await expect.element(closed, { timeout: 2500 }).toBeVisible();
+  expect(customer.shadowRoot!.querySelector(".order-line")?.textContent).toContain("€6.50");
+  await page.getByRole("button", { name: "Roast pepper (1)" }).click();
+  await expect.element(page.getByRole("button", { name: "Increase Roast pepper" })).toBeDisabled();
+  await expect.element(page.getByRole("button", { name: "Decrease Roast pepper" })).toBeEnabled();
+  await page.getByRole("button", { name: "Back to menu" }).click();
+  await expect.element(page.getByRole("link", { name: "Roast pepper" })).toBeVisible();
+  await expect.element(closed).toBeVisible();
+  expect(add.query()).toBeNull();
+  const bar = page.getByRole("button", { name: /View order/ });
+  await expect.element(bar).toBeVisible();
+  state = "open";
+  menuVersionId = "dinner";
+  for (const edition of ["dinner", "supper"]) {
+    const key = JSON.stringify(["guest-basket", location.pathname, edition]);
+    onTestFinished(() => sessionStorage.removeItem(key));
+  }
+  await vi.advanceTimersByTimeAsync(10000);
+  await expect.poll(() => customer.menu?.name, { timeout: 2500 }).toBe("Evening");
+  const notice = page.getByText("The menu has changed", { exact: true });
+  await expect.element(notice).toBeVisible();
+  expect(closed.query()).toBeNull();
+  await page.getByRole("button", { name: "View order (1) €8.00" }).click();
+  await expect.element(page.getByRole("heading", { name: "Your order" })).toBeVisible();
+  expect(notice.query()).toBeNull();
+  expect(customer.shadowRoot!.querySelector(".order-line")?.textContent).toContain("€8.00");
+  menuVersionId = "supper";
+  await vi.advanceTimersByTimeAsync(10000);
+  await expect.element(page.getByRole("status").getByText("The menu has changed")).toBeVisible();
+  expect(customer.shadowRoot!.querySelector(".order-line")?.textContent).toContain("Sold out");
+  expect(customer.shadowRoot!.querySelector(".guest-order")?.textContent).toContain("€0.00");
+  await page.getByRole("button", { name: "Roast pepper (1)" }).click();
+  await page.getByRole("button", { name: "Decrease Roast pepper" }).click();
+  await expect.element(page.getByRole("heading", { name: "Evening" })).toBeVisible();
+  expect(bar.query()).toBeNull();
+  expect(add.query()).toBeNull();
+  const calls = read.mock.calls.length;
+  main.remove();
+  await vi.advanceTimersByTimeAsync(10000);
+  expect(read).toHaveBeenCalledTimes(calls);
+});
+
+it("reopens the ordering dish in the linked language without leaving its table", async () => {
+  const table = "/_order/t/guest";
+  atPath(table + "#es/dish/" + dishId);
+  const published = {
+    ...menu,
+    members: [shareableDish],
+    ordering: { edition: "lunch", maxQuantity: 4 },
+  };
+  const read = vi.spyOn(window, "fetch").mockImplementation(async (url) =>
+    String(url).includes("/api/menu/")
+      ? Response.json({
+          address: "",
+          photos: "none",
+          defaultLanguage: "en",
+          photoUrls: {},
+          menu: {
+            ...published,
+            language: "es",
+            members: [{ ...shareableDish, name: "Daily special" }],
+          },
+        })
+      : Response.json({
+          menuVersionId: "lunch",
+          ordering: { state: "open" },
+          soldOut: { products: [], optionLabels: [] },
+        }),
+  );
+  onTestFinished(() => read.mockRestore());
+  const main = openMenu("none", {}, published, undefined, undefined, {
+    address: "",
+    order: { place: "garden", label: "Garden" },
+  });
+  expect(read.mock.calls[0]?.[0]).toBe("/_order/api/menu/lunch/es");
+  await expect
+    .element(page.getByRole("heading", { name: "Daily special", level: 1 }))
+    .toBeVisible();
+  const english = main.querySelector<HTMLAnchorElement>('a[hreflang="en"]')!;
+  expect(english.getAttribute("href")).toBe(table + "#en/dish/" + dishId);
+  english.click();
+  await expect.element(page.getByRole("heading", { name: "Roast pepper", level: 1 })).toBeVisible();
+  expect(location.pathname).toBe(table);
+  expect(location.hash).toBe("#en/dish/" + dishId);
+});
+
+it("shows a slow availability reply while the next press is still waiting", async () => {
+  atPath("/_order/t/guest");
+  const pending: ((response: Response) => void)[] = [];
+  const read = vi.spyOn(window, "fetch").mockImplementation(
+    () =>
+      new Promise<Response>((resolve) => {
+        pending.push(resolve);
+      }),
+  );
+  onTestFinished(() => read.mockRestore());
+  const main = openMenu(
+    "none",
+    {},
+    {
+      ...menu,
+      members: [{ ...shareableDish, counted: true, productId: "pepper", menuItemId: "roast" }],
+      ordering: { edition: "lunch", maxQuantity: 4 },
+    },
+    undefined,
+    undefined,
+    { order: { place: "garden", label: "Garden" } },
+  );
+  const customer = main.querySelector("customer-menu-page")!;
+  await customer.updateComplete;
+  expect(customer.shadowRoot!.querySelector(".place")?.textContent).toContain("Garden");
+  expect(page.getByRole("button", { name: "Add Roast pepper" }).query()).toBeNull();
+  customer.click();
+  const reply = (products: string[]) =>
+    Response.json({
+      menuVersionId: "lunch",
+      ordering: { state: "open" },
+      soldOut: { products, optionLabels: [] },
+    });
+  pending[0]!(reply(["pepper"]));
+  await expect.element(page.getByText("Sold out", { exact: true })).toBeVisible();
+  expect(read.mock.calls[1]?.[1]?.cache).toBe("no-store");
+  pending[1]!(reply([]));
+  await expect.element(page.getByRole("button", { name: "Add Roast pepper" })).toBeVisible();
 });

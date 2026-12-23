@@ -100,6 +100,7 @@ describe("VENUE_SERVICE", () => {
       "resolveExtraMakers",
       "resolveMakers",
       "resolveNewOrderZone",
+      "resolveNextDepartmentMenu",
       "resolveOrderDining",
       "resolveSalePolicy",
       "resolveZoneContext",

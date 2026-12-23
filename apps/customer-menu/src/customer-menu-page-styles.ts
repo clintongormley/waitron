@@ -199,6 +199,9 @@ export const customerMenuPageStyles = [
       border-radius: var(--wt-radius-md);
       color: var(--wt-color-text-muted);
     }
+    .place[data-closed] {
+      border-color: var(--wt-color-border);
+    }
     .place wt-icon {
       color: var(--wt-color-primary-text);
     }
@@ -389,6 +392,9 @@ export const customerMenuPageStyles = [
       font-size: calc(1.4 * var(--wt-font-size-xl));
       margin-block-end: var(--wt-space-1);
     }
+    .detail > :is(.place, wt-notice) {
+      margin-block-end: var(--wt-space-3);
+    }
     .detail .set-price {
       margin: 0;
     }
@@ -477,7 +483,7 @@ export const customerMenuPageStyles = [
     .order-bar wt-button {
       flex: 1;
     }
-    .order-line:has(.description) > span {
+    .order-line:has(.description) > :is(span, strong) {
       align-self: start;
     }
     .order-line .description {
@@ -513,6 +519,23 @@ export const customerMenuPageStyles = [
     .choices li:has(> label input:focus-visible) {
       outline: var(--wt-focus-ring);
     }
+    [data-sold-out] img {
+      opacity: var(--wt-opacity-disabled);
+    }
+    .dish-heading > .choice-caution {
+      display: block;
+      flex-basis: 100%;
+      margin-block-start: var(--wt-space-1);
+    }
+    .order-line[data-sold-out] strong {
+      font-weight: normal;
+    }
+    .order-line[data-sold-out],
+    .order-line[data-sold-out] .add-dish::part(button),
+    .detail[data-sold-out] > .choice-caution,
+    .detail[data-sold-out] .set-price,
+    .set-menu:has(.choice-caution),
+    .dish[data-sold-out],
     .choices li[data-sold-out],
     .choices li:has(> label input:disabled) {
       color: var(--wt-color-text-muted);
@@ -615,6 +638,10 @@ export const customerMenuPageStyles = [
       header > .place {
         grid-column: 1;
         grid-row: 2;
+      }
+      header > wt-notice {
+        grid-column: 1;
+        grid-row: 3;
       }
       header > search {
         align-self: end;

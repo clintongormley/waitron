@@ -859,6 +859,13 @@ export interface VenueServiceContribution {
   /** Null means no running period could be identified. Check zone hours and publication separately.
    * As in resolveZoneContext, an unknown zone or inactive zone or department raises service_zone.not_found. */
   resolveZoneMainMenu(tx: Transaction, zoneId: string, at: Date): Promise<string | null>;
+  resolveNextDepartmentMenu(
+    tx: Transaction,
+    departmentId: string,
+    at: Date,
+    zoneId?: string,
+    published?: ReadonlySet<string>,
+  ): Promise<{ menuId: string; opensAt: string } | null>;
   resolveZoneContext(tx: Transaction, zoneId: string): Promise<OrderServiceContext>;
   closedZoneIdsAt(
     tx: Transaction,

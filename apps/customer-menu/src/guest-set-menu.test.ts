@@ -1,5 +1,5 @@
 import { excludeFish } from "../test/exclude-fish.js";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, onTestFinished } from "vitest";
 import { page } from "vitest/browser";
 import type { GuestMember } from "@waitron/shared";
 import { published } from "../test/published-menu.js";
@@ -51,8 +51,10 @@ async function open(
   soldOut: string[] = [],
   orderable = true,
   modifiers: Extract<GuestMember, { kind: "product" }>["modifiers"] = [],
+  standalone = false,
 ) {
   customer = document.createElement("customer-menu-page");
+  customer.standalone = standalone;
   customer.menu = {
     ...published().menu,
     ordering: { edition: "day", maxQuantity: 5, soldOut },
@@ -179,6 +181,13 @@ it("requires a fresh choice if a pick sells out, and removes Add when no main is
   expect(radio("Pasta").query()).toBeNull();
   await button("Back to menu").click();
   expect(button("Add Lunch").query()).toBeNull();
+  expect(customer.shadowRoot!.querySelector(".set-menu .choice-caution")?.textContent).toContain(
+    "Sold out",
+  );
+  const card = customer.shadowRoot!.querySelector(".set-menu")!;
+  expect(getComputedStyle(card.querySelector(".set-price")!).color).toBe(
+    getComputedStyle(card.querySelector(".description")!).color,
+  );
   await expect.element(button("Lunch")).toBeVisible();
 });
 
@@ -317,6 +326,40 @@ const toppings = {
   ],
 };
 
+it("asks again when a dressing sells out and flags the serving already in the order", async () => {
+  await open(1, [], true, [dressing]);
+  await radio("Salad").click();
+  await radio("Pasta").click();
+  await radio("Oil").click();
+  await button("Add €14.00").click();
+  await button("Lunch").click();
+  await radio("Salad").click();
+  await radio("Pasta").click();
+  await radio("Oil").click();
+  customer.menu = {
+    ...customer.menu!,
+    ordering: { ...customer.menu!.ordering!, soldOutLabels: ["oil"] },
+  };
+  await customer.updateComplete;
+  expect(radio("Oil").element()).toBeDisabled();
+  expect(radio("Oil").element().closest("li")!.textContent?.trim()).toMatch(/Oil\s*Sold out/);
+  expect(button("Choose Dressing").query()).not.toBeNull();
+  await radio("Lemon").click();
+  await button("Add €14.00").click();
+  expect(button("View order (1) €14.00").query()).not.toBeNull();
+  await button("View order (1) €14.00").click();
+  const lines = customer.shadowRoot!.querySelectorAll(".order-line");
+  expect(lines[0]!.textContent).toContain("Sold out");
+  expect(lines[0]!.querySelector(".description:last-child")?.textContent).toContain(
+    "Oil: Sold out",
+  );
+  expect(lines[0]!.lastElementChild?.textContent?.trim()).toBe("Sold out");
+  expect(customer.shadowRoot!.querySelector(".guest-order .order-summary")?.textContent).toContain(
+    "€14.00",
+  );
+  expect(lines[1]!.textContent).not.toContain("Sold out");
+});
+
 it("asks separately for each serving and adds each serving’s extras once", async () => {
   await open(2, [], true, [dressing, toppings]);
   await radio("Pasta").click();
@@ -429,4 +472,46 @@ it("names each portion’s question and counts identical answers together", asyn
   expect(customer.shadowRoot!.querySelector(".order-line")!.textContent).toContain(
     "2 × Salad (Oil), Pasta",
   );
+});
+
+it("restores a set's choices and keeps the next serving separate after reload", async () => {
+  const url = location.href;
+  const state = history.state;
+  onTestFinished(() => history.replaceState(state, "", url));
+  history.replaceState(null, "", "/_order/collect");
+  await open(1, [], true, [], true);
+  await radio("Salad").click();
+  await radio("Steak +€4.00").click();
+  await button("Add €18.00").click();
+  const menu = customer.menu;
+  customer.remove();
+  customer = document.createElement("customer-menu-page");
+  customer.standalone = true;
+  customer.menu = menu;
+  customer.place = "Garden";
+  document.body.append(customer);
+  await customer.updateComplete;
+  expect(button("View order (1) €18.00").query()).not.toBeNull();
+  await button("Lunch").click();
+  await soup().click();
+  await radio("Pasta").click();
+  await button("Add €14.00").click();
+  await button("View order (2) €32.00").click();
+  expect(button("Lunch, Salad, Steak (1)").query()).not.toBeNull();
+  await button("Lunch, Salad, Steak (1)").click();
+  await button("Decrease Lunch, Salad, Steak").click();
+  await button("Lunch, Soup, Pasta (1)").click();
+  await button("Decrease Lunch, Soup, Pasta").click();
+});
+
+it("explains why a set dish with no dressing left is disabled", async () => {
+  await open(1, [], true, [dressing]);
+  customer.menu = {
+    ...customer.menu!,
+    ordering: { ...customer.menu!.ordering!, soldOutLabels: ["oil", "lemon"] },
+  };
+  await customer.updateComplete;
+  expect(radio("Salad").element()).toBeDisabled();
+  expect(radio("Salad").element().closest("li")!.textContent).toContain("Sold out");
+  expect(radio("Pasta").element()).toBeEnabled();
 });
