@@ -126,3 +126,5 @@ files:
 - apps/server/src/find-bill-*
 - apps/till/test/**
 - docs/superpowers/plans/2026-12-23-o-a2303-current-amounts.md
+- docs/backlog.md
+- apps/server/src/guide/*/table-service.md
