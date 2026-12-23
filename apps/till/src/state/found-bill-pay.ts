@@ -236,9 +236,10 @@ export class FoundBillPay {
     if (!pay.balance || row?.workingOrderId !== pay.billId) return;
     const { billId, balance } = pay;
     const mark = marks.get(billId);
+    const last = mark?.windowCards?.[0]?.id;
     if (
-      !mark?.fromWindow ||
-      mark.submissionId ||
+      last === undefined ||
+      mark?.submissionId ||
       balance.payments.some((p) => p.state === "pending")
     )
       return;
@@ -246,8 +247,8 @@ export class FoundBillPay {
     if (marks.has(billId) && balance.status !== "settled") return;
     marks.delete(billId);
     if (balance.status !== "settled" && balance.outstanding === row.stillOwed) return;
-    const payment = balance.payments.find((p) => p.submissionId === mark.windowSubmissionId);
-    close(balance.status === "settled", mark.windowSubmissionId, payment);
+    const payment = balance.payments.find((p) => p.submissionId === last);
+    close(balance.status === "settled", last, payment);
     this.host.paidLate(billId);
     if (balance.status !== "settled")
       void this.#reopenChanged(billId, row.stillOwed, this.host.session(), payment);

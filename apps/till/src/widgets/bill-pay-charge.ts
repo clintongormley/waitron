@@ -65,7 +65,6 @@ export interface ChargeOptions {
   backFromChild(phase: PayChild): boolean;
   beforeManual(): PaymentDraft | undefined;
   cash(): DraftScope<string> | undefined;
-  cashDue(): string | null;
   cashFit(): PanelKeysFit;
   cashScreen(): boolean;
   changed(field: Field): void;
@@ -132,6 +131,7 @@ export class BillPayCharge {
   #sentOwnInvoice?: PayInvoice | null;
   sent: SentCard | null = null;
   #replacement?: { request: TablePayQuoteRequest; amount: string };
+  #cashDue: string | null = null;
   /** What the bill owed when Cash's amount last followed it. */
   #cashOwed?: string;
 
@@ -384,20 +384,28 @@ export class BillPayCharge {
       : null;
   }
 
-  /** Cash's amount: the box's figure once `quote` answers, else what a bill that has moved since now
-   * leaves of the choice. For items only the box knows, so its last figure stays. */
-  cashDueNow(quote: TablePayQuote | null): string | null {
-    const due = this.opts.cashDue();
+  /** Before cash is chosen, To pay is the card's figure without its tip. */
+  openCash(): void {
+    const quote = this.openingQuote();
+    this.#cashDue = (quote?.preview ?? quote?.cash)?.applied ?? null;
+  }
+
+  /** Brings Cash's amount to the box's figure once `quote` answers, else to what a bill that has moved
+   * since now leaves of the choice. For items only the box knows, so its last figure stays. */
+  followBill(quote: TablePayQuote | null): void {
     const owed = this.pay.balance?.outstanding;
     // The payment being taken lowers the bill itself, so a balance read meanwhile moves nothing.
     const moved = this.opts.cashScreen() && !this.pay.busy && owed !== this.#cashOwed;
     if (!this.pay.busy) this.#cashOwed = owed;
     const figure = quote?.preview ?? quote?.cash;
-    if (figure != null) return figure.applied;
+    if (figure != null) {
+      this.#cashDue = figure.applied;
+      return;
+    }
     const chosen = this.opts.quietAmount();
-    if (!moved || owed === undefined || chosen === null) return due;
+    if (!moved || owed === undefined || chosen === null) return;
     const left = amountToPay(owed);
-    return compareDecimal(chosen, decimal(left)) > 0 ? left : chosen;
+    this.#cashDue = compareDecimal(chosen, decimal(left)) > 0 ? left : chosen;
   }
 
   updateQuote(): void {
@@ -609,7 +617,7 @@ export class BillPayCharge {
     };
     return cashPay({
       billName: this.pay.billName,
-      due: this.opts.cashDue() ?? this.opts.quietAmount(),
+      due: this.#cashDue ?? this.opts.quietAmount(),
       tendered: this.opts.tendered(),
       typed: this.opts.cashTyped(),
       change: quote?.preview?.change ?? null,

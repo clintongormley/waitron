@@ -193,19 +193,27 @@ it("a table's bill keeps Defer payment off while its card is still waiting", asy
   expect(deferredReason(el)).toBe(t("deferred_close.payment_unconfirmed"));
 });
 
-it("a table's bill offers Defer payment again once the card for chosen dishes, listed on their own bill, has failed", async () => {
+/** The box's new bill for chosen dishes, their card waiting there with Pay still open. `ends` settles
+ * the card; the table's bill owes 90.00 without the dishes and 120.00 once they are back on it. */
+async function dishesWaiting(over: Record<string, unknown> = {}) {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
   onTestFinished(() => void vi.useRealTimers());
-  const dishes = { workingOrderId: "wo-9", total: "30.00", outstanding: "30.00" };
   let id = "";
-  const onDishes = (state: BillPaymentView["state"]) =>
+  let state: BillPaymentView["state"] = "pending";
+  const onDishes = () =>
     balanceOf({
-      ...dishes,
+      workingOrderId: "wo-9",
+      total: "30.00",
+      outstanding: "30.00",
       ...(state === "pending" ? { reserved: "30.00", outstanding: "0.00" } : {}),
       payments: [cardPaymentOf({ submissionId: id, applied: "30.00", state, receivedAt: null })],
     });
-  let state: BillPaymentView["state"] = "pending";
-  const { el } = await phonePay({
+  const onTable = () =>
+    state === "failed" || state === "declined"
+      ? balanceOf()
+      : balanceOf({ total: "90.00", outstanding: "90.00" });
+  const getBillBalance = vi.fn(async (bill: string) => (bill === "wo-9" ? onDishes() : onTable()));
+  const { el, api } = await phonePay({
     previewItemPayment: vi.fn().mockResolvedValue({
       total: "30.00",
       applied: "30.00",
@@ -219,16 +227,15 @@ it("a table's bill offers Defer payment again once the card for chosen dishes, l
     }),
     payForItems: vi.fn(async (_bill: string, request: { submissionId: string }) => {
       id = request.submissionId;
-      const balance = onDishes("pending");
+      const balance = onDishes();
       return {
         billId: "wo-9",
         payment: { outcome: "timeout", payment: balance.payments[0], balance },
-        sourceBalance: balanceOf(),
+        sourceBalance: onTable(),
       };
     }),
-    getBillBalance: vi.fn(async (bill: string) =>
-      bill === "wo-9" ? onDishes(state) : balanceOf(),
-    ),
+    getBillBalance,
+    ...over,
   });
   await choosePayWay(el, "items");
   for (const lineNo of [4, 5]) await pressPayDish(el, lineNo);
@@ -236,8 +243,21 @@ it("a table's bill offers Defer payment again once the card for chosen dishes, l
   await expect.poll(() => id).not.toBe("");
   await expect.poll(() => dialog(el)?.busy).toBe(false);
   await expect.poll(() => dialog(el)?.taken?.pending).toBe("30.00");
+  return {
+    el,
+    api,
+    getBillBalance,
+    onTable,
+    onDishes,
+    ends: (as: BillPaymentView["state"]) => void (state = as),
+    dishesReads: () => getBillBalance.mock.calls.filter(([bill]) => bill === "wo-9").length,
+  };
+}
 
-  state = "failed";
+it("a table's bill offers Defer payment again once the card for chosen dishes, listed on their own bill, has failed", async () => {
+  const { el, ends } = await dishesWaiting();
+
+  ends("failed");
   await vi.advanceTimersByTimeAsync(5000);
   await expect.poll(() => dialog(el)?.refusal?.code).toBe("payment_failed");
   await closeBillPay(el);
@@ -245,6 +265,93 @@ it("a table's bill offers Defer payment again once the card for chosen dishes, l
 
   expect(inDialog(el, "[data-pay-deferred]")!.disabled).toBe(false);
   expect(deferredReason(el)).toBe("");
+});
+
+it.each([
+  ["failed", "120.00"],
+  ["declined", "120.00"],
+  ["received", "90.00"],
+] as const)(
+  "Pay opened again after the card for chosen dishes ended %s with Pay closed offers Defer payment for %s",
+  async (state, owed) => {
+    const { el, ends } = await dishesWaiting();
+    await closeBillPay(el);
+    ends(state);
+
+    await openDialog(el, "rest");
+
+    await expect.poll(() => deferredReason(el)).toBe("");
+    expect(inDialog(el, "[data-pay-deferred]")!.disabled).toBe(false);
+    await expect.poll(() => dialog(el)?.balance?.outstanding).toBe(owed);
+    expect(dialog(el)?.balance?.workingOrderId).toBe("wo-4");
+  },
+);
+
+it("Pay shows the dishes back on the table's bill when their card fails after that bill was read", async () => {
+  const { el, ends, getBillBalance, onDishes, onTable } = await dishesWaiting();
+  await closeBillPay(el);
+  let tableRead = false;
+  getBillBalance.mockImplementation(async (bill) => {
+    if (bill !== "wo-9") {
+      const now = onTable();
+      tableRead = true;
+      return now;
+    }
+    await expect.poll(() => tableRead).toBe(true);
+    ends("failed");
+    return onDishes();
+  });
+
+  await openDialog(el, "rest");
+
+  await expect.poll(() => deferredReason(el)).toBe("");
+  await expect.poll(() => dialog(el)?.balance?.outstanding).toBe("120.00");
+});
+
+it.each([
+  ["is still waiting", null],
+  ["cannot be read", new TypeError("Failed to fetch")],
+])(
+  "Pay opened again keeps Defer payment off while the card for chosen dishes %s",
+  async (_, error) => {
+    const { el, getBillBalance, onTable, dishesReads } = await dishesWaiting();
+    await closeBillPay(el);
+    if (error)
+      getBillBalance.mockImplementation(async (bill) => {
+        if (bill === "wo-9") throw error;
+        return onTable();
+      });
+    const before = dishesReads();
+
+    await openDialog(el, "rest");
+
+    await expect.poll(dishesReads).toBeGreaterThan(before);
+    await flush(el, 6);
+    expect(deferredReason(el)).toBe(t("deferred_close.payment_unconfirmed"));
+    expect(inDialog(el, "[data-pay-deferred]")!.disabled).toBe(true);
+  },
+);
+
+it("with Pay closed, the next read of the table's bill settles the card for chosen dishes", async () => {
+  const stream = liveReadFixture();
+  const { el, ends, getBillBalance, dishesReads } = await dishesWaiting({
+    readLiveEvents: stream.read,
+  });
+  stream.event("ready");
+  await flush(el);
+  await closeBillPay(el);
+  ends("failed");
+  const before = dishesReads();
+
+  stream.event("change", '[{"type":"bill_payments"}]');
+  await expect.poll(dishesReads).toBeGreaterThan(before);
+  await flush(el, 6);
+  // Pay's own reads as it opens cannot be what settles the card.
+  getBillBalance.mockRejectedValue(new TypeError("Failed to fetch"));
+  await openDialog(el, "rest");
+
+  expect(deferredReason(el)).toBe("");
+  expect(inDialog(el, "[data-pay-deferred]")!.disabled).toBe(false);
 });
 
 it("Pay opened again on a table's bill whose card failed meanwhile offers Defer payment", async () => {
@@ -444,3 +551,27 @@ it("Find a bill reads no balance for a bill with no card unanswered", async () =
   await openFound(el);
   expect(getBillBalance).not.toHaveBeenCalled();
 });
+
+it.each(["opened again", "read again on Back from Pay"])(
+  "Find a bill shows a bill %s without waiting for a balance that never comes, its warning still there",
+  async (how) => {
+    const { el, getBillBalance, getFindBill, again } = await findUnanswered();
+    const back = how !== "opened again";
+    if (back) await openCollectionPay(el);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+    onTestFinished(() => void vi.useRealTimers());
+    getBillBalance.mockImplementation(() => new Promise(() => {}));
+    getBillBalance.mockClear();
+    getFindBill.mockClear();
+
+    const shown = back ? closeBillPay(el) : again();
+    await expect.poll(() => getBillBalance.mock.calls.length).toBe(1);
+    expect(getFindBill).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(5_000);
+
+    await expect.poll(() => getFindBill.mock.calls.length).toBe(1);
+    await shown;
+    expect(said(el)).toBe(t("find_bill.reader_unanswered"));
+    expect(tile(el, "data-close-deferred")!.disabled).toBe(true);
+  },
+);

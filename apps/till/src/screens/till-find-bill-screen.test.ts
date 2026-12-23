@@ -1620,18 +1620,25 @@ it.each(["en-GB", "es-ES"] as const)(
   },
 );
 it.each([
-  ["en-GB", "Cancelled", "Unpaid", "Cash"],
-  ["es-ES", "Anulado", "Sin pagar", "Efectivo"],
-  ["ca-ES", "Anul·lat", "Sense pagar", "Efectiu"],
-  ["ca-ES-valencia", "Anul·lat", "Sense pagar", "Efectiu"],
-  ["gl-ES", "Anulado", "Sen pagar", "Efectivo"],
-  ["eu-ES", "Baliogabetuta", "Ordaindu gabe", null],
+  ["en-GB", "Cancelled", "Cancelled", "Unpaid", "Cash"],
+  ["es-ES", "Anulado", "Anulada", "Sin pagar", "Efectivo"],
+  ["ca-ES", "Anul·lat", "Anul·lada", "Sense pagar", "Efectiu"],
+  ["ca-ES-valencia", "Anul·lat", "Anul·lada", "Sense pagar", "Efectiu"],
+  ["gl-ES", "Anulado", "Anulada", "Sen pagar", "Efectivo"],
+  ["eu-ES", "Baliogabetuta", "Baliogabetuta", "Ordaindu gabe", null],
 ] as const)(
-  "in %s, says %s on a receipt cancelled unpaid, %s on one still unpaid, and how a paid one was paid",
-  async (language, cancelled, unpaid, cash) => {
+  "in %s, says %s on a receipt cancelled unpaid, %s on a full invoice, %s on one still unpaid, and how a paid one was paid",
+  async (language, cancelled, invoice, unpaid, cash) => {
     const { el } = await mount(
       answering([
         transactionRow({ transactionId: "cancelled", type: "sale", methods: [], cancelled: true }),
+        transactionRow({
+          transactionId: "invoice",
+          type: "full-invoice",
+          customerName: null,
+          methods: [],
+          cancelled: true,
+        }),
         transactionRow({ transactionId: "unpaid", type: "sale", methods: [] }),
         transactionRow({
           transactionId: "refunded",
@@ -1646,6 +1653,7 @@ it.each([
     await el.updateComplete;
     const detail = (id: string) => words(row(el, id).querySelector("[data-way] .detail"));
     expect(detail("cancelled")).toBe(`${cancelled} · Alex`);
+    expect(detail("invoice")).toBe(`${invoice} · Alex`);
     expect(detail("unpaid")).toBe(`${unpaid} · Alex`);
     expect(detail("refunded")).toBe(`${cash ?? t("find_page.cash", language)} · Alex`);
   },

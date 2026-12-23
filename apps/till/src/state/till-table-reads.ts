@@ -17,7 +17,7 @@ import type { GuestBillLinesRead } from "./guest-bill.js";
 import type { settlementFlow } from "./paid-settlement.js";
 import type { BillPaying } from "./table-pay-quote.js";
 import type { CardOutcomeMark } from "./presented-reader.js";
-import { readMarkedBill, settleWindowCards } from "./settled-cards.js";
+import { readWindowCards, settleWindowCards } from "./settled-cards.js";
 import { emptyPrintStatus, type TablePrintStatus } from "./table-print-status.js";
 import type { BillRefunding, OwnBillsHold, SettlementDocument } from "./till-app-types.js";
 import type { TableBillNavigationHost } from "./till-table-bill-navigation.js";
@@ -703,11 +703,18 @@ export class TillTableReads {
     const open = paying?.surface === "table" && paying.billId === billId;
     const reads = bill?.hasPayments === true || bill?.bookingPaymentWaiting === true;
     const marks = this.host.unknownCardOutcome;
+    if (billId !== undefined && known === undefined) {
+      // A bill whose only card failed has `hasPayments` false, so the read below is skipped for it.
+      const own = reads || open ? billId : undefined;
+      const watched = this.host.payResults.pendingReread?.billId;
+      // Not awaited: the table's bill is shown without it.
+      void readWindowCards(marks, this.nav.api(), billId, [own, watched]).then((settled) => {
+        if (settled) this.host.requestUpdate();
+      });
+    }
     if (billId === undefined || (!reads && !open)) {
       this.host.setBillBalance(null);
-      // Once its only card has failed the bill lists no payments, so nothing else reads the outcome.
-      const marked = known ?? (billId && (await readMarkedBill(marks, this.nav.api(), billId)));
-      if (marked && settleWindowCards(marks, marked.payments)) this.host.requestUpdate();
+      if (known && settleWindowCards(marks, known.payments)) this.host.requestUpdate();
       return true;
     }
     if (known?.workingOrderId === billId) {

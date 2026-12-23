@@ -1,13 +1,16 @@
 import type { TillApi } from "../api/client.js";
 import type { BillBalance, BillPaymentView } from "../api/payments-api.js";
 import type { PayRefusal } from "../widgets/pay-refusal.js";
-import { TABLE_REQUEST_LIMIT_MS } from "./draft-request.js";
-import { noteCardOutcome, type CardOutcomeMark, type WindowCard } from "./presented-reader.js";
+import { keepWindowCards, noteCardOutcome, type CardOutcomeMark } from "./presented-reader.js";
 import { withinLimit } from "./write-answer.js";
 
 type Marks = Map<string, CardOutcomeMark>;
 type Answer = { payment: BillPaymentView; balance: BillBalance };
+type BalanceApi = Pick<TillApi, "getBillBalance">;
 type Listed = Pick<BillPaymentView, "submissionId" | "state">;
+
+/** How long a read made only to settle a card's mark may hold up the bill it is made for. */
+const MARKED_BILL_LIMIT_MS = 3_000;
 
 const ENDED: ReadonlySet<string> = new Set(["received", "declined", "failed"]);
 
@@ -15,28 +18,18 @@ const hasEnded = (payments: readonly Listed[], submissionId: string | undefined)
   payments.some((sent) => sent.submissionId === submissionId && ENDED.has(sent.state));
 
 /** Takes out of the marks each bill-payment window's card that the box lists, by its own id, as
- * received, declined or failed: a mark dropped sooner would let a guest be charged twice. Every bill
+ * received, declined or failed: a mark dropped sooner could let a guest be charged twice. Every bill
  * is looked at, because a card for chosen dishes is marked on the table's bill and listed on the
  * bill made for them. Pay's whole-bill card stays, for {@link settleCardMark} or
  * {@link settleFoundCards}. Answers whether a mark changed. */
 export function settleWindowCards(marks: Marks, payments: readonly Listed[]): boolean {
   let changed = false;
   for (const [billId, mark] of [...marks]) {
-    const { windowSubmissionId: id, windowCause: cause, earlierWindows = [], ...rest } = mark;
-    if (id === undefined) continue;
-    const cards: WindowCard[] = [{ id, cause }, ...earlierWindows];
-    const [last, ...earlier] = cards.filter((card) => !hasEnded(payments, card.id));
-    if (earlier.length + (last ? 1 : 0) === cards.length) continue;
+    const left = keepWindowCards(mark, (card) => !hasEnded(payments, card.id));
+    if (left === mark) continue;
     changed = true;
-    if (last)
-      marks.set(billId, {
-        ...rest,
-        windowSubmissionId: last.id,
-        windowCause: last.cause,
-        earlierWindows: earlier,
-      });
-    else if (rest.submissionId === undefined) marks.delete(billId);
-    else marks.set(billId, { ...rest, fromWindow: undefined });
+    if (left) marks.set(billId, left);
+    else marks.delete(billId);
   }
   return changed;
 }
@@ -45,33 +38,55 @@ export function settleWindowCards(marks: Marks, payments: readonly Listed[]): bo
 export const settleAnsweredCard = (marks: Marks, { payment, balance }: Answer) =>
   settleWindowCards(marks, [payment, ...balance.payments]);
 
+const readBalance = (api: BalanceApi, billId: string, stop?: AbortSignal) =>
+  withinLimit((signal) => api.getBillBalance(billId, { signal }), MARKED_BILL_LIMIT_MS, stop).catch(
+    () => undefined,
+  );
+
+/** Settles the window's cards marked on `billId` from the balance of that bill and of each bill the
+ * box said holds one, but for the bills in `covered`, which the caller leaves to another read. A bill
+ * not read within {@link MARKED_BILL_LIMIT_MS} keeps its cards. Answers whether a mark changed. */
+export async function readWindowCards(
+  marks: Marks,
+  api: BalanceApi,
+  billId: string,
+  covered: readonly (string | undefined)[],
+): Promise<boolean> {
+  const cards = marks.get(billId)?.windowCards ?? [];
+  const bills = new Set(cards.flatMap((card) => [billId, card.billId ?? billId]));
+  const settled = await Promise.all(
+    [...bills].map(async (id) => {
+      if (covered.includes(id)) return false;
+      const balance = await readBalance(api, id);
+      return balance !== undefined && settleWindowCards(marks, balance.payments);
+    }),
+  );
+  return settled.includes(true);
+}
+
 /** The balance of a bill whose card is unanswered; undefined for any other bill, and when it could not
- * be read. */
+ * be read within {@link MARKED_BILL_LIMIT_MS}. */
 export async function readMarkedBill(
   marks: ReadonlyMap<string, CardOutcomeMark>,
-  api: Pick<TillApi, "getBillBalance">,
+  api: BalanceApi,
   billId: string,
   stop?: AbortSignal,
 ): Promise<BillBalance | undefined> {
-  if (!marks.has(billId)) return undefined;
-  return await withinLimit(
-    (signal) => api.getBillBalance(billId, { signal }),
-    TABLE_REQUEST_LIMIT_MS,
-    stop,
-  ).catch(() => undefined);
+  return marks.has(billId) ? await readBalance(api, billId, stop) : undefined;
 }
 
 /** Takes in the box's answer to a check of one of the bill-payment window's cards on `billId`. */
 export function noteCheckedCard(marks: Marks, billId: string, result: Answer | PayRefusal): void {
   if ("payment" in result) settleAnsweredCard(marks, result);
   const mark = marks.get(billId);
-  if (!mark?.fromWindow) return;
+  const [last, ...earlier] = mark?.windowCards ?? [];
+  if (!last) return;
+  const say = (cause?: "pending") =>
+    marks.set(billId, { ...mark, windowCards: [{ ...last, cause }, ...earlier] });
   if ("payment" in result) {
     const { state, submissionId } = result.payment;
-    if (state === "pending" && submissionId === mark.windowSubmissionId)
-      marks.set(billId, { ...mark, windowCause: "pending" });
-  } else if (result.code === "unread" && mark.windowCause === "reader")
-    marks.set(billId, { ...mark, windowCause: undefined });
+    if (state === "pending" && submissionId === last.id) say("pending");
+  } else if (result.code === "unread" && last.cause === "reader") say();
 }
 
 /** Settles Find a bill's cards from `balance`, for a bill whose amount was read after it: Pay's own

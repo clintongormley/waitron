@@ -874,8 +874,8 @@ export class BillPaymentResults {
     };
     const card = asked.pay.method === "card";
     const marks = this.app.unknownCardOutcome;
-    const markUnknown = (windowCause?: "reader" | "pending") => {
-      marks.set(key, reader.markWindow(marks.get(key), request.submissionId, windowCause));
+    const markUnknown = (cause?: "reader" | "pending", held?: BillBalance) => {
+      marks.set(key, reader.markWindow(marks.get(key), request.submissionId, cause, held));
       this.app.requestUpdate();
     };
     const stripeReader = this.app.cardReader() === "stripe_terminal";
@@ -910,8 +910,8 @@ export class BillPaymentResults {
             ? await readerStop?.answer
             : undefined;
         if (replaced()) throw disconnected;
-        if (card && result.outcome === "timeout") markUnknown("reader");
-        if (card && result.outcome === "pending") markUnknown("pending");
+        if (card && result.outcome === "timeout") markUnknown("reader", result.balance);
+        if (card && result.outcome === "pending") markUnknown("pending", result.balance);
         const cancelled = stoppedOnReader(stopOutcome, stripeReader, result);
         settle(undefined, result.payment.state === "pending");
         this.app.taken(open.billId, asked.choice.kind === "items", result);

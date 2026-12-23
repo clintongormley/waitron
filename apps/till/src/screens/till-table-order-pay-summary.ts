@@ -120,7 +120,7 @@ export class TableOrderPaySummary {
     return {
       pays: this.footPays(),
       payOffered: () => this.payOffered(),
-      payAmount: () => this.#draftBillDue(store) ?? this.payEstimate(store),
+      payAmount: () => this.#draftBillDue(store) ?? this.#payEstimate(store),
       payAmountPending: () => this.payQuoteOut(store) || this.#cardsTakeAll(store),
       payPrimary: () => !this.billHasUnsent(),
       payUnavailable: () => this.#payQuiet("sheet"),
@@ -170,7 +170,7 @@ export class TableOrderPaySummary {
   payAmount(draft: WorkingOrderStore | null): string | null {
     const none =
       this.payQuoteOut(draft) || (this.#cardsTakeAll(draft) && this.#overpaidHere() === null);
-    return none ? null : this.payEstimate(draft);
+    return none ? null : this.#payEstimate(draft);
   }
 
   /** What the unsent dishes of the bill on screen add, as Pay counts them; undefined while Pay could
@@ -186,7 +186,7 @@ export class TableOrderPaySummary {
     );
   }
 
-  payEstimate(draft: WorkingOrderStore | null): string {
+  #payEstimate(draft: WorkingOrderStore | null): string {
     return this.#besideCards(draft) ?? this.#billOwes(draft);
   }
 

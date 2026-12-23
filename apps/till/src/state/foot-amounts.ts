@@ -91,7 +91,8 @@ export function afterLeaving(
   return { bills: kept, reread: kept.length > 1 && (left.unsent || kept !== bills) };
 }
 
-/** Pay's amount: everything ordered on the bill, sent or not, less what is already paid. */
+/** What the bill owes: everything ordered on it, sent or not, less what is already paid. Money a
+ * waiting card holds is not taken off, as Pay's own amount does. */
 export function footPayAmount(
   shown: PartyBill | undefined,
   openTotal: Decimal,
@@ -113,9 +114,9 @@ function aboveZero(owed: Decimal): Decimal[] {
 }
 
 /** What each of the table's bills still owes (open or placed, not left unpaid), each at least zero:
- * the shown bill at `shownOwes` (Pay's amount), a bill not yet in `bills` included, and every other
- * bill at its corrected balance where its invoice was corrected, plus what its saved unsent dishes
- * add as the box quotes them. The shown bill's unsent dishes come from Pay's amount, since this
+ * the shown bill at `shownOwes` ({@link footPayAmount}), a bill not yet in `bills` included, and every
+ * other bill at its corrected balance where its invoice was corrected, plus what its saved unsent
+ * dishes add as the box quotes them. The shown bill's unsent dishes come from `shownOwes`, since this
  * device's copy may be newer than the box's. */
 function billsOwed(
   bills: readonly PartyBill[],

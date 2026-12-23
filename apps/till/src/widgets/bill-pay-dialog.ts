@@ -218,7 +218,6 @@ export class TillBillPayDialog extends LitElement {
   @state() private method: Method = "cash";
   @state() private tendered = "";
   @state() private cashTyped = false;
-  #cashDue: string | null = null;
   #methodBeforeCash: Method = "cash";
   @state() private cardTip = "";
   @state() private externalRef = "";
@@ -296,7 +295,6 @@ export class TillBillPayDialog extends LitElement {
     backFromChild: (phase) => this.#backFromChild(phase),
     beforeManual: () => this.#beforeManual,
     cash: () => this.#cash,
-    cashDue: () => this.#cashDue,
     cashFit: () => this.#cashFit,
     cashScreen: () => this.#cashScreen,
     changed: (field) => this.#changed(field),
@@ -690,7 +688,7 @@ export class TillBillPayDialog extends LitElement {
     if (this.#opening && this.#itemsChild() === "items" && !this.quietEntry)
       this.payHistory?.enterPayChild("items");
     const cashQuote = this.#cashScreen ? this.#charge.openingQuote() : null;
-    this.#cashDue = this.#charge.cashDueNow(cashQuote);
+    this.#charge.followBill(cashQuote);
     const wasPending = (changed.get("taken") as PayTaken | null | undefined)?.pending !== undefined;
     if (changed.has("refusal")) {
       if (chargedOldAmount(this.refusal)) this.#retireTender();
@@ -1219,9 +1217,7 @@ export class TillBillPayDialog extends LitElement {
     if (this.ownReceipt === null && receipt !== null && this.#charge.ownReceiptAsked(receipt))
       this.ownReceipt = false;
     if (method === "cash") {
-      // Before cash is chosen, To pay is the card's figure without its tip.
-      const quote = this.#charge.openingQuote();
-      this.#cashDue = (quote?.preview ?? quote?.cash)?.applied ?? null;
+      this.#charge.openCash();
       this.tendered = "";
       this.cashTyped = false;
       this.#feedback.attempted = false;

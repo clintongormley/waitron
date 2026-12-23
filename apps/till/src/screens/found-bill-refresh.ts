@@ -92,7 +92,7 @@ export async function checkClosedPayment(
   id: string,
   current: () => boolean,
 ) {
-  if (!h.paymentChecks().billPaymentHeld(id) && !h.unknownCardOutcome.get(id)?.windowSubmissionId)
+  if (!h.paymentChecks().billPaymentHeld(id) && !h.unknownCardOutcome.get(id)?.windowCards)
     return false;
   const closed = await closeRefreshedBill(h, id, false);
   if (closed && current()) h.renderRoot().querySelector("till-find-bill-screen")?.readAgain();
@@ -109,7 +109,7 @@ async function closeRefreshedBill(host: FoundBillOpeningHost, id: string, failed
   const checks = host.paymentChecks();
   const session = host.operatorSession();
   const held = checks.billPaymentHeld(id);
-  const readerKey = host.unknownCardOutcome.get(id)?.windowSubmissionId;
+  const readerKey = host.unknownCardOutcome.get(id)?.windowCards?.[0]?.id;
   let warning: StringKey | undefined;
   const paying = checks.billPaying;
   const refusal = paying?.found && paying.billId === id ? paying.refusal : null;
@@ -234,6 +234,6 @@ export async function refreshCollection(
     waiting,
   );
   if (back && row.stillOwed === before.row.stillOwed) return;
-  if (back && mark?.fromWindow) h.setFindBillError({ code: "bill.allocation_changed" });
+  if (back && mark?.windowCards) h.setFindBillError({ code: "bill.allocation_changed" });
   h.renderRoot().querySelector("till-find-bill-screen")?.readAgain();
 }

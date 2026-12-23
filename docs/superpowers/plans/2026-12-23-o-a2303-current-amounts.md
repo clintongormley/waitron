@@ -95,8 +95,7 @@ Order foot (`widgets/order-foot.ts`), Cash page (`widgets/cash-pay.ts`), Find a 
    does) finds those with at least one correction and nothing left owing, and the box adds
    `cancelled: true`. A free receipt of €0.00 with no correction is not cancelled. The row says "Cancelled"
    where it said "Unpaid". A row with payments keeps its payment words, and a receipt really unpaid keeps
-   "Unpaid". The receipt's own page has no such word (it says "Everything on this receipt has been
-   refunded"). New words, following the till's words for a cancelled receipt: en Cancelled, es Anulado,
+   "Unpaid". The receipt's own page has no such word. New words, following the till's words for a cancelled receipt: en Cancelled, es Anulado,
    ca and ca-valencia Anul·lat, gl Anulado, and a Basque word where the neighbouring keys have one.
    Not `station.notice.void`, the kitchen's word.
    *Tests:* on the box: cancelled unpaid, replaced then cancelled, part corrected, paid then wholly

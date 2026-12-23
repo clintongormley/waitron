@@ -5,6 +5,7 @@ import { clearMissing, markWindow, type CardOutcomeMark } from "./presented-read
 import {
   noteCheckedCard,
   readMarkedBill,
+  readWindowCards,
   settleFoundCards,
   settleWindowCards,
 } from "./settled-cards.js";
@@ -80,6 +81,20 @@ it("a card sent again is marked once, so not_received leaves only the other", ()
   expect(stillMarked(marks, "wo-1", "sub-1", "sub-2")).toEqual(["sub-2"]);
 });
 
+it("not_received drops the card from every bill holding the same mark, as after dishes paid from a printed bill reopen it", () => {
+  const mark = windowMark("sub-1", "sub-2");
+  const marks = marksOf(["wo-printed", mark], ["wo-reopened", mark]);
+  clearMissing(marks, "wo-reopened", "sub-2");
+  for (const billId of ["wo-printed", "wo-reopened"])
+    expect(marks.get(billId)).toEqual(windowMark("sub-1"));
+});
+
+it("not_received for a card that is not the last one sent drops nothing", () => {
+  const marks = marksOf(["wo-1", windowMark("sub-1", "sub-2")]);
+  clearMissing(marks, "wo-1", "sub-1");
+  expect(marks.get("wo-1")).toEqual(windowMark("sub-1", "sub-2"));
+});
+
 describe("noteCheckedCard", () => {
   it("drops the checked card though the balance does not list it, and leaves an earlier one", () => {
     const marks = marksOf(["wo-1", windowMark("sub-1", "sub-2")]);
@@ -97,7 +112,7 @@ describe("noteCheckedCard", () => {
   it.each(["unread", "not_checked"])("keeps the card after a check that ended %s", (code) => {
     const marks = marksOf(["wo-1", windowMark("sub-1")]);
     noteCheckedCard(marks, "wo-1", { code });
-    expect(marks.get("wo-1")?.windowSubmissionId).toBe("sub-1");
+    expect(marks.get("wo-1")?.windowCards?.[0]?.id).toBe("sub-1");
   });
 });
 
@@ -109,6 +124,42 @@ describe("readMarkedBill", () => {
     expect(getBillBalance).not.toHaveBeenCalled();
     expect(await readMarkedBill(marks, { getBillBalance }, "wo-1")).toBeUndefined();
     expect(getBillBalance).toHaveBeenCalledOnce();
+  });
+});
+
+describe("readWindowCards", () => {
+  const dishes = { workingOrderId: "wo-9" };
+  const apiOf = (state: BillPaymentView["state"]) => ({
+    getBillBalance: vi.fn(async (billId: string) =>
+      balanceOf({
+        workingOrderId: billId,
+        payments: billId === "wo-9" ? [card("sub-1", state)] : [],
+      }),
+    ),
+  });
+
+  it("reads the bill last named as holding a card, though a later send got no answer", async () => {
+    const named = markWindow(undefined, "sub-1", "reader", dishes);
+    const marks = marksOf(["wo-1", markWindow(named, "sub-1")]);
+    const api = apiOf("failed");
+    expect(await readWindowCards(marks, api, "wo-1", ["wo-1"])).toBe(true);
+    expect(marks.size).toBe(0);
+    expect(api.getBillBalance.mock.calls.map(([billId]) => billId)).toEqual(["wo-9"]);
+  });
+
+  it("keeps a card no bill was named for, when the marked bill does not list it", async () => {
+    const marks = marksOf(["wo-1", windowMark("sub-1")]);
+    const api = apiOf("failed");
+    expect(await readWindowCards(marks, api, "wo-1", [])).toBe(false);
+    expect(marks.get("wo-1")).toEqual(windowMark("sub-1"));
+    expect(api.getBillBalance.mock.calls.map(([billId]) => billId)).toEqual(["wo-1"]);
+  });
+
+  it("reads nothing for Pay's whole-bill card alone", async () => {
+    const api = apiOf("failed");
+    const marks = marksOf(["wo-1", { submissionId: "sub-1" }]);
+    expect(await readWindowCards(marks, api, "wo-1", [])).toBe(false);
+    expect(api.getBillBalance).not.toHaveBeenCalled();
   });
 });
 
