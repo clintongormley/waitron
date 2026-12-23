@@ -280,20 +280,33 @@ export async function resolveDepartmentService(
   return serviceForDay(departmentId, at, clock, moment, day, prepared?.collection);
 }
 
+type ZoneMenu = { zoneId: string; menuId: string };
+type DepartmentDay = Awaited<ReturnType<typeof departmentDay>>;
+type ServicePeriod = DepartmentDay["periods"][number] & { zoneMenus?: readonly ZoneMenu[] };
+
+function mainMenuForPeriod(period: ServicePeriod, zoneId?: string): string {
+  return period.zoneMenus?.find((choice) => choice.zoneId === zoneId)?.menuId ?? period.menuId;
+}
+
 export function serviceForDay(
   departmentId: string,
   at: Date,
   clock: BusinessDayClock,
   moment: ServiceMoment | null,
-  day: Awaited<ReturnType<typeof departmentDay>>,
+  day: Omit<DepartmentDay, "periods"> & { periods: ServicePeriod[] },
   collection = false,
+  zone?: { zoneId: string; counter: boolean },
 ): DepartmentService {
-  const periods = collection ? collectionPeriods(day) : day.periods;
+  const periods: ServicePeriod[] = collection ? collectionPeriods(day) : day.periods;
   const staff = collection ? [] : day.staff;
   const menusOf = (periodId: string): string[] => {
     const period = periods.find((entry) => entry.id === periodId)!;
+    const main = mainMenuForPeriod(period, zone?.zoneId);
+    const mains = zone?.counter
+      ? new Set([main, period.menuId, ...(period.zoneMenus ?? []).map((choice) => choice.menuId)])
+      : [main];
     return [
-      period.menuId,
+      ...mains,
       ...staff.filter((entry) => entry.periodId === periodId).map((entry) => entry.menuId),
     ];
   };
@@ -390,7 +403,7 @@ export function serviceForDay(
             startsAt: next.startsAt,
             endsAt: next.endsAt,
           },
-    customerMenuId: period?.menuId ?? null,
+    customerMenuId: period ? mainMenuForPeriod(period, zone?.zoneId) : null,
     orderableMenuIds,
     keepOpen: keepOpenSubject(ranges, day, moment, context.dayCutover, context),
     endedMenus: collection

@@ -21,6 +21,7 @@ import {
 } from "@waitron/menu";
 import {
   CORE_MIGRATIONS,
+  readVenueClock,
   openingHours,
   menus,
   categories,
@@ -39,11 +40,14 @@ import {
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedNode, seedTaxpayer, seedVenue } from "@waitron/db/testing/seed.js";
+import { serviceMomentAt } from "./service-day.js";
 import { occurrenceKey } from "./floor-layout-due.js";
 import { addDays } from "./hours-rules.js";
 import { CALENDAR_COLOURS } from "./hours-types.js";
 import { localTimeOccurrences } from "./hours-occurrences.js";
 import {
+  departmentDay,
+  serviceForDay,
   replaceDeletedPeriodMenus,
   placeOpenPeriod,
   readOpeningHoursModel,
@@ -1893,6 +1897,51 @@ describe("the offers a zone lists at an instant", () => {
     );
     const fallback = await scoped((tx) => listZoneOffers(tx, unpublished.bar, { at }));
     expect(fallback.defaultMenuId).toBe(unpublished.menus.Drinks);
+  });
+
+  it("uses the area’s Lunch menu for late orders and cutoffs while Dinner inherits", async () => {
+    const v = await timed();
+    await scoped(async (tx) => {
+      const clock = await readVenueClock(tx);
+      const at = madrid(MONDAY, "19:00");
+      const moment = serviceMomentAt(at, clock);
+      const day = await departmentDay(tx, v.restaurant, moment, clock);
+      const terrace = v.menus["Christmas brunch"];
+      const lunch = day.periods.find((p) => p.id === v.periods.noon)!;
+      const zoneMenus = [
+        { zoneId: v.terrace, menuId: terrace },
+        { zoneId: v.bar, menuId: terrace },
+      ];
+      const periods = day.periods.map((p) => (p === lunch ? { ...p, zoneMenus } : p));
+      day.staff.push({ periodId: lunch.id, menuId: v.menus.Drinks });
+      const service = (zoneId: string, counter = false, time = at) =>
+        serviceForDay(
+          v.restaurant,
+          time,
+          clock,
+          serviceMomentAt(time, clock),
+          { ...day, periods },
+          false,
+          { zoneId, counter },
+        );
+      const noon = service(v.bar, true, madrid(MONDAY, "13:00"));
+      expect(noon.customerMenuId).toBe(terrace);
+      expect(noon.orderableMenuIds).toEqual([terrace, v.menus.Lunch, v.menus.Drinks]);
+      for (const [result, ids] of [
+        [service(v.terrace), [terrace, v.menus.Drinks]],
+        [service(v.diningRoom), [v.menus.Lunch, v.menus.Drinks]],
+        [service(v.bar, true), [terrace, v.menus.Lunch, v.menus.Drinks]],
+        [service(v.diningRoom, true), [v.menus.Lunch, terrace, v.menus.Drinks]],
+      ] as const) {
+        expect(result.customerMenuId).toBe(v.menus.Dinner);
+        expect(result.lastOrders?.runs.find((run) => run.periodId === lunch.id)?.menuIds).toEqual(
+          ids,
+        );
+        expect(
+          result.endedMenus.find((entry) => entry.menuId === v.menus.Drinks)?.sourceMenuIds,
+        ).toEqual(ids);
+      }
+    });
   });
 
   it("returns the zone's customer menu only during the running period", async () => {
