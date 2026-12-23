@@ -894,6 +894,8 @@ it("keeps the checked prices but drops stale messages and sets late dishes aside
   expect(root.querySelector(".order-summary")?.textContent).toContain("€7.00");
 });
 
+const emptyBill = { courses: [], setMenus: [], discount: "0.00", total: "0.00" };
+
 it("opens the only bill and follows its move and merge through reload until the visit ends", async () => {
   const code = crypto.randomUUID();
   atPath("/_order/t/" + code);
@@ -927,7 +929,7 @@ it("opens the only bill and follows its move and merge through reload until the 
       place: "garden",
       bills: [{ billId: "first", number: 1, name: null }],
       ...(selected && {
-        bill: { courses: [], setMenus: [], total: "0.00", billId: "merged", number: 1, name: null },
+        bill: { ...emptyBill, billId: "merged", number: 1, name: null },
       }),
     });
   });
@@ -1004,7 +1006,7 @@ it("chooses by number and name, reopens from the table and follows a moved bill 
       place: "garden",
       bills: movedAlone ? [bill] : bills,
       movedAlone,
-      bill: bill && { ...bill, courses: [], setMenus: [], total: "0.00" },
+      bill: bill && { ...bill, ...emptyBill },
     });
   });
   openMenu(

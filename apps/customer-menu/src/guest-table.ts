@@ -17,12 +17,14 @@ export interface GuestTable {
   ordering: { state: string; bookedFor?: string | null };
   bill?: BillLabel & {
     total: string;
+    discount: string;
     setMenus: { id: string; name: string; price: string }[];
     courses: {
       name: string;
       after: string | null;
       dishes: {
         quantity: number;
+        cancelledQuantity: number;
         name: string;
         choices: string[];
         price: string;
@@ -152,14 +154,16 @@ export function tableTabs(
                   >${dish.choices.length ? html`<span class="description">${dish.choices.join(", ")}</span>` : nothing}
                 </div>
                 <div class="dish-state">
-                  ${dish.setMenu === null ? html`<span>${money(dish.price)}</span>` : nothing}
-                  ${dish.state === "held" && course.after ? nothing : html`<wt-lozenge wrap tone=${dish.state === "ready" ? "success" : dish.state === "preparing" ? "current" : "neutral"}>${text["dish." + dish.state]}</wt-lozenge>`}
+                  ${dish.setMenu === null || dish.price !== "0.00" ? html`<span>${money(dish.price)}</span>` : nothing}
+                  ${dish.cancelledQuantity > 0 ? html`<wt-lozenge wrap tone="neutral">${dish.cancelledQuantity === dish.quantity ? text.cancelled : text.cancelledCount!.replace("{n}", String(dish.cancelledQuantity))}</wt-lozenge>` : nothing}
+                  ${dish.cancelledQuantity === dish.quantity || (dish.state === "held" && course.after) ? nothing : html`<wt-lozenge wrap tone=${dish.state === "ready" ? "success" : dish.state === "preparing" ? "current" : "neutral"}>${text["dish." + dish.state]}</wt-lozenge>`}
                 </div>
               </div>`,
           )}
         `,
       )}
       ${bill.setMenus.map((set) => html`<div class="order-summary"><span>${set.name}</span><span>${money(set.price)}</span></div>`)}
+      ${bill.discount !== "0.00" ? html`<div class="order-summary"><span>${text.discount}</span><span>${money("-" + bill.discount)}</span></div>` : nothing}
       <strong class="order-summary"
         ><span>${text.orderTotal}</span><span>${money(bill.total)}</span></strong
       >

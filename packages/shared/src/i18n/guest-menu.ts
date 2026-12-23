@@ -17,6 +17,9 @@ table.area_closed|This area is closed|Esta zona está cerrada|Aquesta zona està
 table.not_seated|This table has not been seated yet|Aún no se ha abierto esta mesa|Encara no s’ha obert aquesta taula|Aínda non se abriu esta mesa
 ourOrder|Our order|Nuestro pedido|La nostra comanda|O noso pedido
 afterCourse|After {course}|Después de {course}|Després de {course}|Despois de {course}
+discount|Discount|Descuento|Descompte|Desconto
+cancelled|Cancelled|Cancelado|Cancel·lat|Cancelado
+cancelledCount|{n} cancelled|Cancelados: {n}|Cancel·lats: {n}|Cancelados: {n}
 dish.held|Held|En espera|En espera|En espera
 dish.not_started|Not started|Sin empezar|Sense començar|Sen comezar
 dish.sent|Sent|Enviado|Enviat|Enviado

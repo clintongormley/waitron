@@ -94,7 +94,7 @@ describe("Customer menu page", () => {
     );
     customer.place = "Patio";
     const label = { billId: "a", number: 1, name: null };
-    const dish = { quantity: 1, price: "0.00", choices: [], setMenu: "set" };
+    const dish = { quantity: 1, cancelledQuantity: 0, price: "0.00", choices: [], setMenu: "set" };
     customer.table = {
       table: { name: "Patio", area: "Garden" },
       bills: [label],
@@ -103,6 +103,7 @@ describe("Customer menu page", () => {
       bill: {
         ...label,
         total: "19.00",
+        discount: "0.00",
         setMenus: [{ id: "set", name: "Lunch special", price: "14.00" }],
         courses: [
           {
@@ -161,6 +162,20 @@ describe("Customer menu page", () => {
       .toBeVisible();
     expect(page.getByText("€0.00").query()).toBeNull();
     await expect.element(page.getByText("Roast pepper", { exact: true })).not.toBeVisible();
+    expect(page.getByText("Discount", { exact: true }).query()).toBeNull();
+    const bill = customer.table.bill!;
+    const dishes = [
+      { ...dish, name: "Steak", price: "2.00", state: "ready" as const, cancelledQuantity: 1 },
+      { ...dish, name: "Soup", quantity: 2, cancelledQuantity: 1, state: "sent" as const },
+    ];
+    const courses = [{ name: "", after: null, dishes }];
+    const updated = { ...bill, total: "13.00", discount: "3.00", courses };
+    customer.table = { ...customer.table, bill: updated };
+    await customer.updateComplete;
+    const amounts = ["€2.00", "Discount", "−\u2060€3.00", "€13.00"];
+    for (const word of [...amounts, "Cancelled", "1 cancelled", "Sent"])
+      await expect.element(page.getByText(word, { exact: true })).toBeVisible();
+    expect(page.getByText("Ready", { exact: true }).query()).toBeNull();
     await page.getByRole("tab", { name: "Menu" }).click();
     await expect.element(page.getByText("Roast pepper", { exact: true })).toBeVisible();
   });
