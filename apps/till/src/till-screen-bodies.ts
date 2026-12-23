@@ -1,7 +1,8 @@
 import { finishOverpaidSheet } from "./widgets/finish-overpaid-sheet.js";
 import { formatMoney } from "@waitron/shared";
 import { orderLabelFor } from "./state/counter-paid-settlement.js";
-import { liveRefundPayments, shownRefundOutcome } from "./screens/till-bill-refund.js";
+import { liveRefundPayments } from "./screens/till-bill-refund.js";
+import { shownRefundOutcome } from "./screens/refund-outcome.js";
 import { type BuiltInScreen } from "./built-in-screens.js";
 import type { Draft as PartyDraft } from "./api/drafts-api.js";
 import { counterPaymentWindow, overpaidOf } from "./state/bill-state.js";

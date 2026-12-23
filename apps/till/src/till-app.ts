@@ -335,11 +335,10 @@ import "./widgets/payments-paused-dialog.js";
 
 import {
   BillRefunds,
-  shownRefundOutcome,
   refundFromRefusal,
   type BillRefundRefusal,
-  type BillRefundOutcome,
 } from "./screens/till-bill-refund.js";
+import { shownRefundOutcome, type BillRefundOutcome } from "./screens/refund-outcome.js";
 import type { ShellAffordance } from "./widgets/till-shell.js";
 import type { StoredLines } from "./widgets/basket.js";
 import { adjustableListing } from "./state/adjust-target.js";
