@@ -1,6 +1,8 @@
 import { readFindBill } from "./find-bill-bills.js";
 import { splitBill } from "./testing/bill-action-fixture.js";
 import {
+  adminTillCookie,
+  makeFullInvoice,
   chooseFullInvoice,
   CUSTOMER_TAX_ID,
   setReceiptContact,
@@ -795,6 +797,26 @@ describe("the money on a reopened bill", () => {
         expect(ticket.lines.filter((line) => line.advance)).toMatchObject([{ gross: "-10.00" }]);
       }
     }
+  });
+
+  it("leaves an advance still deducted off the full invoice’s payments", async () => {
+    const billId = await seated("Salad bowl", "Side", "Soup bowl");
+    const saleId = await advance(billId, "20.00");
+    const cashId = await pay(billId, "cash", "15.00");
+    const invoice = await restId(billId);
+    ok(await reopenInPlace(venue(), billId));
+    await cancelDish(billId, 3);
+    const paymentId = (await balanceOf(billId)).payments.find((p) => p.saleId === saleId)!.id;
+    ok(await refund(billId, cashId, "5.00", { overpaid: true }));
+    ok(await refund(billId, paymentId, "4.00", { overpaid: true }));
+    const cookie = await inTx(venue(), (tx) => adminTillCookie(tx, venue()));
+    const { invoiceSaleId } = await makeFullInvoice(venue().app, cookie, invoice);
+    const ticket = await readTicket(invoiceSaleId);
+    expect(ticket.total).toBe("10.00");
+    expect(ticket.lines.filter((line) => line.advance)).toMatchObject([{ gross: "-16.00" }]);
+    expect(ticket.payments).toMatchObject([
+      { method: "cash", tendered: "15.00", amount: "10.00", refunds: [{ amount: "5.00" }] },
+    ]);
   });
 
   it("corrects both receipts once after cancelling every dish", async () => {
