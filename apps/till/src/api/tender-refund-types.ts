@@ -22,6 +22,7 @@ export interface RefundableTender {
   tipRemaining: string;
   pendingRefundId: string | null;
   manual: boolean;
+  cashInsteadBlocked?: true;
   /** Set on a payment of a deposit the sale took off, listed for the sale's open correction: the
    * deposit's sale, whose refund address a refund on it is sent to. */
   saleId?: string;

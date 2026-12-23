@@ -1844,6 +1844,23 @@ describe("an approver is asked only once the box refuses the person", () => {
     expect(root(el).querySelector("till-supervisor-override-dialog")).toBeNull();
   });
 
+  it("returns only the cash part without a drawer and keeps the card available", async () => {
+    const api = fakeApi();
+    api.getRefundableTenders.mockResolvedValue([
+      { ...CASH_ROW, appliedRemaining: "2.00" },
+      { ...CARD_ROW, appliedRemaining: "8.00", cashInsteadBlocked: true },
+    ]);
+    const { el } = await mount({ ...OPEN, gross: "5.00", left: "5.00" }, api);
+    expect(text(root(el).querySelector("[data-choice=refund]"))).toBe("Refund €2.00");
+    expect(root(el).querySelector("[data-way=card-1]")).not.toBeNull();
+    press(el, "cash");
+    await vi.waitFor(() => expect(api.giveInvoiceCorrectionCash).toHaveBeenCalledOnce());
+    expect(api.giveInvoiceCorrectionCash.mock.calls[0]![1]).toEqual({
+      submissionId: expect.any(String),
+      amount: "2.00",
+    });
+  });
+
   it("limits Cash to the payments before a pending card", async () => {
     const api = fakeApi();
     api.getRefundableTenders.mockResolvedValue([

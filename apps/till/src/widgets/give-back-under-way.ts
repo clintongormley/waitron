@@ -624,7 +624,7 @@ export class TillGiveBackUnderWay extends LitElement {
       for (const row of this.tenders) {
         if (row.method !== "card" || row.saleId !== undefined || !positive(row.appliedRemaining))
           continue;
-        if (row.pendingRefundId !== null || row.waiting) break;
+        if (row.cashInsteadBlocked || row.pendingRefundId !== null || row.waiting) break;
         amounts.push(decimal(row.appliedRemaining));
       }
     }

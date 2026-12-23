@@ -12,6 +12,7 @@ import { assertDeviceCapability } from "./device-session.js";
 import { fileCorrectionAutomatically } from "./invoice-correction-alerts.js";
 import { correctionSaleOf } from "./sale-payments.js";
 import type { Logger } from "./logger.js";
+import { printerLookup, resolveDrawerAssignment } from "./receipt-print.js";
 import { requestCfg } from "./request-config.js";
 import { checkAccess, withTenderRefundAuthorization } from "./tender-refund-authorization.js";
 import { readSaleRefundableTenders } from "./correction-refundable-tenders.js";
@@ -140,7 +141,14 @@ export function mountTenderRefundApi(
       const result = await withTransaction(deps.db, async (tx) => {
         const id = await correctionSaleOf(tx, opened);
         await checkAccess(tx, session, id);
-        return readSaleRefundableTenders(tx, id, c.req.query("invoiceCorrectionId"));
+        const correctionId = c.req.query("invoiceCorrectionId");
+        const rows = await readSaleRefundableTenders(tx, id, correctionId);
+        if (!correctionId || !rows.some((row) => row.method === "card")) return rows;
+        const { origin } = requestCfg(deps.cfg, session);
+        if ((await resolveDrawerAssignment(printerLookup(tx, origin))) !== undefined) return rows;
+        return rows.map((row) =>
+          row.method === "card" ? { ...row, cashInsteadBlocked: true } : row,
+        );
       });
       return c.json(result);
     }),

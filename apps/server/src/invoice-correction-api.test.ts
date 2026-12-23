@@ -1066,6 +1066,18 @@ describe("POST /api/invoice-corrections/:id/cash", () => {
     const [card] = await inTx(venue, (tx) => readRefundableTenders(tx, saleId));
     const device = eq(devices.id, venue.deviceId);
     const [row] = await venue.db.select().from(devices).where(device);
+    const list = async () =>
+      (
+        await send(
+          venue.app,
+          venue.cookie,
+          "GET",
+          `/api/transactions/${saleId}/refundable-tenders?invoiceCorrectionId=${id}`,
+        )
+      ).json;
+    const assigned = await list();
+    expect(assigned).toMatchObject([{ tenderId: card!.tenderId }]);
+    expect(assigned).not.toMatchObject([{ cashInsteadBlocked: true }]);
     await venue.db.update(devices).set({ cashDrawerPrinterId: null }).where(device);
     onTestFinished(async () => {
       await venue.db
@@ -1073,6 +1085,7 @@ describe("POST /api/invoice-corrections/:id/cash", () => {
         .set({ cashDrawerPrinterId: row!.cashDrawerPrinterId })
         .where(device);
     });
+    expect(await list()).toMatchObject([{ tenderId: card!.tenderId, cashInsteadBlocked: true }]);
     const before = counts();
     expect(await giveCash(id, cashBody({ tenderId: card!.tenderId }))).toEqual({
       status: 400,
