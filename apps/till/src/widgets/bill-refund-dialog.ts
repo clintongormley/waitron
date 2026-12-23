@@ -39,7 +39,7 @@ import { choiceStackStyles } from "./choice-styles.js";
 import { trackDialog } from "./track-dialog.js";
 import { amountEntry, typedAmountEntryStyles } from "./till-amount-entry.js";
 import { PHONE_WIDTH } from "./chooser-styles.js";
-import { COMPACT_KEYS, DialogKeysFit } from "./compact-keys.js";
+import { DialogKeysFit } from "./compact-keys.js";
 import { pressIfEnabled } from "../state/pad-keys.js";
 import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -56,6 +56,7 @@ import {
   type RefundAsk,
 } from "../state/bill-payment.js";
 import { ignoreEarlyPress } from "./reason-steps.js";
+import { billRefundCompactStyles } from "./bill-refund-compact.js";
 
 export const billRefundSheetTitleStyles = css`
   .sheet-title {
@@ -115,40 +116,6 @@ export class TillBillRefundDialog extends LitElement {
       @media not all and ${unsafeCSS(PHONE_WIDTH)} {
         wt-dialog .body[data-compact] {
           gap: var(--wt-space-1);
-        }
-      }
-
-      @media ${unsafeCSS(COMPACT_KEYS)} {
-        wt-step-sheet .body[data-compact]:has([data-refund-reason]) {
-          gap: var(--refund-gap, var(--wt-space-1));
-        }
-        wt-step-sheet:has([data-pay-refunded]) {
-          --refund-gap: calc(var(--wt-space-1) / 2);
-          --wt-field-height: var(--wt-tap-min);
-          --wt-menu-sheet-handle-gap: var(--wt-space-1);
-        }
-        [slot="footer"]:has([data-pay-refunded]) {
-          margin-block: calc(-1 * var(--wt-space-2)) calc(-1 * var(--wt-space-1));
-        }
-        [slot="footer"]:has([data-pay-refunded]) [data-left] {
-          margin-bottom: var(--wt-space-1);
-        }
-        wt-step-sheet:has([data-pay-refunded]) wt-price-input::part(amount),
-        wt-step-sheet:has([data-pay-refunded]) wt-price-input::part(currency) {
-          padding-top: var(--wt-space-3);
-        }
-        wt-step-sheet:has([data-refund-reason]) .sheet-title {
-          margin-block: 0;
-        }
-        wt-step-sheet .body:has([data-refund-reason]) [data-how] {
-          gap: var(--wt-space-1);
-        }
-        wt-step-sheet .body:has([data-refund-reason]) wt-choice-tile::part(button) {
-          min-block-size: var(--wt-tap-min);
-        }
-        wt-step-sheet .body:has([data-refund-reason]) till-numeric-pad[compact] {
-          --wt-till-keypad-row-height: var(--wt-tap-min);
-          --wt-till-keypad-gap: calc(var(--wt-space-1) / 2);
         }
       }
 
@@ -253,6 +220,7 @@ export class TillBillRefundDialog extends LitElement {
         overflow-wrap: anywhere;
       }
     `,
+    billRefundCompactStyles,
   ];
 
   @property({ attribute: false }) previous: RefundNotice | null = null;

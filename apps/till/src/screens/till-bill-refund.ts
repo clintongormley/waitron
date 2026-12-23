@@ -1,6 +1,7 @@
 import { missingRefundRight, payoutParts, refundSubmissions } from "../widgets/refund-payout.js";
 import { refusalForDisplay } from "../i18n/codes.js";
 import type { PrintBillHost } from "./print-bill.js";
+import { focusAfterRefundApproval, focusAfterRefundView } from "./bill-refund-focus.js";
 import type { TableBillConflictsHost } from "./table-bill-conflicts.js";
 import type { TillNavigation } from "../till-navigation.js";
 import type { TillDocumentDelivery, BillRefundAcknowledgment } from "./till-document-delivery.js";
@@ -202,50 +203,6 @@ export function billRefunding(
 
 export function refundBalance(open: BillRefunding, paying: BillPaying | null): BillBalance | null {
   return open.live?.balance ?? (paying?.id === open.payId ? paying?.balance : null) ?? null;
-}
-
-export async function focusAfterRefundApproval(host: LitElement): Promise<void> {
-  await host.updateComplete;
-  const refund = host.renderRoot.querySelector("till-bill-refund-dialog");
-  await refund?.updateComplete;
-  refund?.shadowRoot
-    ?.querySelector<HTMLElement>("[data-refund-continue], [data-refund-terminal-done]")
-    ?.focus();
-}
-
-export async function focusAfterRefundView(
-  host: LitElement,
-  action: "refund" | "refund-ack",
-  id: string,
-  direct?: "table" | "counter",
-): Promise<void> {
-  await host.updateComplete;
-  if (direct !== undefined) {
-    const order = host.renderRoot.querySelector(
-      direct === "table" ? "till-table-order-screen" : "till-counter-screen",
-    );
-    await order?.updateComplete;
-    const root = order?.shadowRoot;
-    const target =
-      root?.querySelector<HTMLElement>("[data-give-back]") ??
-      root?.querySelector<HTMLElement>("[data-view-payments]");
-    target?.focus();
-    return;
-  }
-  const dialog = host.renderRoot.querySelector("till-bill-pay-dialog");
-  await dialog?.updateComplete;
-  const root = dialog?.shadowRoot;
-  const top = root?.querySelector("wt-top-bar");
-  await top?.updateComplete;
-  const fallback =
-    action === "refund"
-      ? "wt-form-actions wt-button"
-      : 'wt-price-input[name="tendered"], wt-input[name="externalRef"]';
-  const target =
-    root?.querySelector<HTMLElement>(`[data-payment-${action}="${CSS.escape(id)}"]`) ??
-    root?.querySelector<HTMLElement>(fallback) ??
-    top?.shadowRoot?.querySelector("wt-button");
-  target?.focus();
 }
 
 export function refundReceiptOf(open: BillPaying, payment: BillPaymentView): string | undefined {
