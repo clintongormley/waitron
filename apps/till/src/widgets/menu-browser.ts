@@ -179,6 +179,7 @@ export class TillMenuBrowser extends LitElement {
 
   @property({ attribute: false }) menus: readonly OfferedMenu[] = [];
 
+  @property({ attribute: false }) pricingProducts?: TillProduct[];
   @property({ attribute: false }) servedProducts: TillProduct[] = [];
   @property({ attribute: false }) unfilteredServedProducts?: TillProduct[];
 
@@ -335,7 +336,7 @@ export class TillMenuBrowser extends LitElement {
     }
     if (this.infoProduct) this.infoProduct = this.#currentInfoOffer(this.infoProduct);
     if (this.pickerProduct && this.#pickerSetMenu === undefined) {
-      const served = this.unfilteredServedProducts ?? this.servedProducts;
+      const served = this.pricingProducts ?? this.unfilteredServedProducts ?? this.servedProducts;
       const { menuItemId } = this.pickerProduct;
       const own = (product: TillProduct) => product.menuItemId === menuItemId;
       this.pickerProduct = refreshProductDeclarations(

@@ -1183,6 +1183,8 @@ it.each([
   ["staff", false],
   ["main", true],
   ["staff", true],
+  ["staff", "closed"],
+  ["main", "closed"],
 ] as const)("edits an unsent %s size at the other menu's price (late %s)", async (start, late) => {
   const large = { ...sizes[1]!, unitPrice: "3.50", allergens: { milk: {} } };
   const main = {
@@ -1205,11 +1207,18 @@ it.each([
         id: "staff",
         audience: "staff",
         isDefault: false,
-        orderable: true,
+        orderable: late !== "closed",
         endedPeriodName: late ? "Lunch" : null,
         pricingMenuId: "main",
       },
-      { id: "main", audience: "customer", isDefault: true, orderable: true, endedPeriodName: null },
+      {
+        id: "main",
+        audience: "customer",
+        isDefault: true,
+        orderable: late !== "closed",
+        endedPeriodName: late === "closed" ? "Lunch" : null,
+        pricingMenuId: "main",
+      },
     ],
   } as const;
   const { el } = await mountWidget<TillBasket>("till-basket", { store, lineDetails: true, zone });

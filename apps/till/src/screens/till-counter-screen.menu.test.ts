@@ -1,7 +1,7 @@
 import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { UNDECLARED_DIET } from "@waitron/shared";
+import { formatMoney, UNDECLARED_DIET } from "@waitron/shared";
 import { WorkingOrderStore } from "../state/working-order.js";
 import {
   cleanupWidgets,
@@ -78,6 +78,38 @@ function shownNames(browser: TillMenuBrowser, region: string): string[] {
     ...browser.shadowRoot!.querySelectorAll(`[data-region="${region}"] wt-button[data-kind] .name`),
   ].map((name) => name.textContent!.trim());
 }
+
+it("keeps the stopped main price when the staff menu stays open after Lunch", async () => {
+  const special = dish("salad", "Salad", "drinks", { unitPrice: "6.00" });
+  const ended = { endedPeriodName: "Lunch", periodName: "Lunch", pricingMenuId: "lunch" };
+  const main = { ...lunchMenu, ...ended, orderable: false, stopped: [salad] };
+  const staff = {
+    ...served("drinks", [special, beer], false),
+    ...ended,
+    audience: "staff" as const,
+    held: "Lunch",
+  };
+  const { el, browser } = await mountBrowser({
+    selectedMenuId: "drinks",
+    menus: [staff, main],
+    products: [special, beer, salad, steak],
+  });
+  const root = browser().shadowRoot!;
+  const price = formatMoney("2.00", currentLocale());
+  expect.soft(root.querySelector('[data-region="structure"] .price')!.textContent).toBe(price);
+  const input = root.querySelector("wt-input")!.shadowRoot!.querySelector("input")!;
+  input.value = "salad";
+  input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+  await browser().updateComplete;
+  const hit = root.querySelector<HTMLElement>('[data-region="results"] .tile')!;
+  expect.soft(hit.querySelector(".price")!.textContent).toBe(price);
+  hit.click();
+  await browser().updateComplete;
+  expect(el.store.lines[0]!.product).toMatchObject({
+    menuItemId: salad.menuItemId,
+    unitPrice: "2.00",
+  });
+});
 
 it.each(["ca-ES", "ca-ES-valencia"])(
   "offers Move and Discard last on the open order in %s",

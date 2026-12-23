@@ -6,6 +6,8 @@ import {
 } from "@waitron/shared";
 import type { TillProduct, TillZoneMenu } from "../api/menu-api.js";
 import { pricingMenu } from "../state/zone-offer-index.js";
+import { visibleProducts, type MenuFilters } from "../menu-filter.js";
+import type { OfferedMenu } from "../state/ended-menus.js";
 import type { OrderLine } from "../state/working-order.js";
 import type { OrderingCopy } from "../state/set-menus.js";
 
@@ -61,9 +63,13 @@ export function withOtherSizes(first: TillProduct, other: TillProduct): TillProd
 export interface SizeZone {
   products: readonly TillProduct[];
   menus: readonly Pick<
-    TillZoneMenu,
-    "id" | "orderable" | "isDefault" | "audience" | "endedPeriodName" | "pricingMenuId"
+    OfferedMenu,
+    "id" | "orderable" | "isDefault" | "audience" | "endedPeriodName" | "pricingMenuId" | "stopped"
   >[];
+}
+
+export function pricingProducts({ products, menus }: SizeZone): TillProduct[] {
+  return [...products, ...menus.flatMap((menu) => menu.stopped ?? [])];
 }
 
 export function editableSizes(line: OrderLine, zone?: SizeZone): TillProduct {
@@ -78,13 +84,15 @@ export function editableSizes(line: OrderLine, zone?: SizeZone): TillProduct {
   const source = zone.menus.find((menu) => menu.id === product.menuId);
   if (!source) return product;
   const main = pricingMenu(zone.menus, source);
-  const offers = zone.products.filter(
+  const offers = pricingProducts(zone).filter(
     (row) =>
       row.id === product.id &&
       row.ordering !== "not_sold_separately" &&
       zone.menus.some(
         (menu) =>
-          menu.id === row.menuId && menu.orderable && pricingMenu(zone.menus, menu) === main,
+          menu.id === row.menuId &&
+          (menu.orderable || menu.endedPeriodName !== null) &&
+          pricingMenu(zone.menus, menu) === main,
       ),
   );
   const own = offers.find((row) => row.menuItemId === product.menuItemId);
@@ -101,6 +109,8 @@ export function pricedTiles(
   menu: TillZoneMenu,
   browser: {
     menus: readonly TillZoneMenu[];
+    filters: MenuFilters;
+    pricingProducts?: TillProduct[];
     servedProducts: TillProduct[];
     unfilteredServedProducts?: TillProduct[];
   },
@@ -112,8 +122,10 @@ export function pricedTiles(
     products: pricedProducts(
       index.products,
       mainId,
-      browser.servedProducts,
-      browser.unfilteredServedProducts,
+      browser.pricingProducts
+        ? visibleProducts(browser.pricingProducts, "", browser.filters)
+        : browser.servedProducts,
+      browser.pricingProducts ?? browser.unfilteredServedProducts,
     ),
   };
 }
