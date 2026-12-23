@@ -2,7 +2,7 @@ import { createRequest, setLocale } from "@waitron/dashboard-kit";
 import { expect, it, vi } from "vitest";
 import { VenueServiceApi } from "./client.js";
 import { qrPngDataUrl } from "@waitron/shared/src/qr.js";
-import { tableLabels } from "./table-codes-print.js";
+import { printTableCodes, tableLabels } from "./table-codes-print.js";
 
 it("saves only the chosen area's mode and requests its sheet separately from replacing all codes", async () => {
   const areas = [{ id: "room", name: "Dining room", mode: "off", tablePayFirst: false }];
@@ -49,4 +49,30 @@ it("pairs each table with its own public order link and leaves a missing address
       qr: await qrPngDataUrl("https://garden.example/_order/t/A7", 512),
     },
   ]);
+});
+
+it("prints the selected area's current codes each time and skips empty sheets", async () => {
+  const origin = "https://garden.example";
+  const sheet = (code: string) => Response.json({ origin, tables: [{ label: "Door", code }] });
+  const fetchImpl = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(sheet("D3"))
+    .mockResolvedValueOnce(sheet("B9"))
+    .mockResolvedValueOnce(Response.json({ origin, tables: [] }));
+  const api = new VenueServiceApi(createRequest({ fetchImpl }));
+  const images: string[] = [];
+  const print = (view: Window) => {
+    images.push(view.document.querySelector("section img")!.getAttribute("src")!);
+    view.dispatchEvent(new Event("afterprint"));
+  };
+  for (const code of ["D3", "B9"]) {
+    expect(await printTableCodes(api, "garden", print)).toBe(true);
+    const qr = await qrPngDataUrl(origin + "/_order/t/" + code, 512);
+    await vi.waitFor(() => expect(images.at(-1)).toBe(qr));
+  }
+  expect(await printTableCodes(api, "garden", print)).toBe(false);
+  expect(document.querySelector("iframe")).toBeNull();
+  expect(fetchImpl.mock.calls.map(([url]) => url)).toEqual(
+    Array(3).fill("/management-api/zones/garden/table-codes"),
+  );
 });
