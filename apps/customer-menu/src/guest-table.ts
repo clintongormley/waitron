@@ -130,7 +130,7 @@ export function waiterAction(
   ${table.callFailed ? html`<wt-notice duration="0">${text.callFailed}</wt-notice>` : nothing}`;
 }
 
-export function tableHeading(
+export function heading(
   words: ReturnType<typeof guestMenuWords>,
   place: string | undefined,
   area: string | undefined,

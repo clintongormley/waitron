@@ -754,17 +754,9 @@ export class CustomerMenuPage extends LitElement {
       ? html`<wt-notice duration="0" lang=${words.language}>${words.text.menuChanged}</wt-notice>`
       : nothing;
     const place = order
-      ? guest.tableHeading(
-          words,
-          this.place,
-          this.area,
-          closed,
-          this.table,
-          this.chooseBill,
-          () => {
-            this.chooseBill = !this.chooseBill;
-          },
-        )
+      ? guest.heading(words, this.place, this.area, closed, this.table, this.chooseBill, () => {
+          this.chooseBill = !this.chooseBill;
+        })
       : nothing;
     const { entries: visible, dishes } = filterCustomerMenu(
       menu.members,
