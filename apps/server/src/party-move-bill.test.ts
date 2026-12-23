@@ -514,6 +514,7 @@ describe("what a move refuses, changing nothing", () => {
 
       expect(result).toEqual({ partyId: null, billId: p.anna.tabId });
       expect((await billRow(v, p.anna.tabId)).partyId).toBeNull();
+      expect((await billRow(v, p.anna.tabId)).movedFromPartyId).toBe(p.anna.partyId);
       expect(await billRow(v, p.second)).toEqual(secondBefore);
       expect(await activeTablesOf(v, p.anna.partyId)).toEqual([p.annaTable]);
     },

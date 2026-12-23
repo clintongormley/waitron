@@ -94,7 +94,13 @@ export async function verifyVisit(tx: Transaction, ring: KeyRing, pass: string, 
   return visit;
 }
 
-export async function resolveVisit(tx: Transaction, ring: KeyRing, pass: string, now: number) {
+export async function resolveVisit(
+  tx: Transaction,
+  ring: KeyRing,
+  pass: string,
+  now: number,
+  billId?: string,
+) {
   const visit = await verifyVisit(tx, ring, pass, now);
   if ("error" in visit) return visit;
   let first = visit.partyId;
@@ -103,7 +109,7 @@ export async function resolveVisit(tx: Transaction, ring: KeyRing, pass: string,
     const table = tx.get<{ count: number }>(
       sql`select join_count as count from dining_tables where id = ${visit.tableId}`,
     );
-    if (table?.count === visit.joinCount) return visit;
+    if (table?.count !== visit.joinCount) {
     first =
       tx.get<{ partyId: string }>(sql`
       select party_id as partyId from party_tables
@@ -114,18 +120,65 @@ export async function resolveVisit(tx: Transaction, ring: KeyRing, pass: string,
         and j.value ->> '$.joinNumber' = ${next}
       limit 1`)?.partyId ?? null;
     if (!first) return { status: 410, error: "visit.ended" } as const;
+    }
   }
-  const [party] = await tx
-    .select({ state: parties.state, merged: parties.mergedIntoPartyId })
-    .from(parties)
-    .where(eq(parties.id, first));
-  if (party?.state === "open") return { ...visit, partyId: first };
-  if (!party?.merged) return { status: 410, error: "visit.ended" } as const;
-  const partyId = await survivingParty(tx, party.merged);
-  const [survivor] = await tx
-    .select({ state: parties.state })
-    .from(parties)
-    .where(eq(parties.id, partyId));
-  if (survivor?.state !== "open") return { status: 410, error: "visit.ended" } as const;
-  return { ...visit, partyId };
+  const invalid = { status: 400, error: "request.invalid", field: "billId" } as const;
+  if (!first) return billId === undefined ? visit : invalid;
+  const partyId = await survivingParty(tx, first);
+  const ended = { status: 410, error: "visit.ended" } as const;
+  if (billId !== undefined) {
+    // Check the requested id before following its successor. An unrelated bill may
+    // have merged into the same bill as the phone's own.
+    const bill = tx.get<{
+      id: string;
+      partyId: string | null;
+      status: string;
+      itemsPaidFrom: string | null;
+    }>(sql`
+      with recursive
+      origins(id) as (
+        select ${partyId} union select p.id from parties p join origins o on p.merged_into_party_id = o.id
+      ),
+      inputs(id) as (
+        select ${billId} union select w.id from working_orders w join inputs i on w.merged_into_bill_id = i.id
+      ),
+      successors(id) as (
+        select ${billId} where exists (
+          select 1 from working_orders w join inputs i on w.id = i.id
+          where w.party_id in origins or w.moved_from_party_id in origins
+        )
+        union select w.merged_into_bill_id from working_orders w join successors s on w.id = s.id
+      )
+      select w.id, w.party_id as partyId, w.status, w.items_paid_from as itemsPaidFrom
+      from working_orders w join successors s on w.id = s.id where w.merged_into_bill_id is null`);
+    if (!bill || bill.itemsPaidFrom !== null) return invalid;
+    if (!bill.partyId) return ended;
+    if (bill.status === "abandoned") return { status: 409, error: "bill.closed", billId } as const;
+    const table = await currentTable(tx, bill.partyId, visit.tableId);
+    if (!table) return ended;
+    return {
+      ...visit,
+      partyId: bill.partyId,
+      billId: bill.id,
+      movedAlone: bill.partyId !== partyId,
+      tableId: table.tableId,
+    };
+  }
+  const table = await currentTable(tx, partyId, visit.tableId);
+  return table ? { ...visit, partyId, tableId: table.tableId } : ended;
+}
+
+async function currentTable(tx: Transaction, partyId: string, scanned: string) {
+  const [table] = await tx
+    .select({ tableId: partyTables.tableId })
+    .from(partyTables)
+    .innerJoin(parties, eq(parties.id, partyTables.partyId))
+    .where(and(eq(parties.id, partyId), eq(parties.state, "open"), isNull(partyTables.leftAt)))
+    .orderBy(
+      sql`${partyTables.tableId} = ${scanned} desc`,
+      partyTables.joinedAt,
+      partyTables.tableId,
+    )
+    .limit(1);
+  return table;
 }

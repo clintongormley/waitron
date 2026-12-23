@@ -457,6 +457,7 @@ async function moveBillOnce(
       .update(workingOrders)
       .set({
         partyId: null,
+        movedFromPartyId: path.partyId,
         billNumber: null,
         billName: sql`coalesce(${workingOrders.billName}, ${source.name})`,
         revision: movedRevision,
