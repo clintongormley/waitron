@@ -22,11 +22,13 @@ afterEach(() => {
 });
 
 describe("setup-role-screen", () => {
-  it("renders every way to join or recover an existing restaurant", async () => {
+  it("offers the continuous copy first, then a backup file, then a mirror", async () => {
     const { el } = await mountWidget<SetupRoleScreen>("setup-role-screen", {});
-    expect(q(el, "[data-test=choose-mirror]")).not.toBeNull();
-    expect(q(el, "[data-test=choose-restore]")).not.toBeNull();
-    expect(q(el, "[data-test=choose-restore-bucket]")).not.toBeNull();
+    expect(
+      [...el.shadowRoot!.querySelectorAll<HTMLElement>("wt-choice-row")].map(
+        (row) => row.dataset.test,
+      ),
+    ).toEqual(["choose-restore-bucket", "choose-restore", "choose-mirror"]);
   });
 
   it.each([

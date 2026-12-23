@@ -2950,6 +2950,7 @@ export class SetupApp extends LitElement {
         @bucket-restore-requested=${(e: CustomEvent<BucketRestoreRequested>) =>
           void this.#onBucketRestoreRequested(e)}
         @live-backup-requested=${(e: CustomEvent<LiveBackup>) => this.#onLiveBackupRequested(e)}
+        @choose-another-backup=${() => this.#goto("role")}
         @setup-conflict=${() => this.#endAtReload(say("shell.setup_conflict"))}
         @cloud-restore-action=${(e: CustomEvent<CloudRestoreActionDetail>) => void this.#onCloudRestoreAction(e)}
         @configuration-requested=${(e: CustomEvent<{ request: ConfigurationRequestDetail }>) =>

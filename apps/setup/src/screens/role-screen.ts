@@ -42,10 +42,10 @@ export class SetupRoleScreen extends LitElement {
 
       <div class="choices">
         <wt-choice-row
-          data-test="choose-mirror"
-          heading=${t("role.mirror.heading")}
-          @click=${() => dispatchSetupGoto(this, "connect")}
-          >${t("role.mirror.copy")}</wt-choice-row
+          data-test="choose-restore-bucket"
+          heading=${t("role.bucket.heading")}
+          @click=${() => dispatchSetupGoto(this, "restore-bucket")}
+          >${t("role.bucket.copy")}</wt-choice-row
         >
         <wt-choice-row
           data-test="choose-restore"
@@ -54,10 +54,10 @@ export class SetupRoleScreen extends LitElement {
           >${t("role.restore.copy")}</wt-choice-row
         >
         <wt-choice-row
-          data-test="choose-restore-bucket"
-          heading=${t("role.bucket.heading")}
-          @click=${() => dispatchSetupGoto(this, "restore-bucket")}
-          >${t("role.bucket.copy")}</wt-choice-row
+          data-test="choose-mirror"
+          heading=${t("role.mirror.heading")}
+          @click=${() => dispatchSetupGoto(this, "connect")}
+          >${t("role.mirror.copy")}</wt-choice-row
         >
       </div>
       <div class="actions">

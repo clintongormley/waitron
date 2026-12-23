@@ -194,10 +194,9 @@ Tria **Restaura la còpia**. Si veus «Pot ser que el servidor anterior encara f
 definitivament abans de marcar la casella addicional. Si restaures des de la teva ubicació de la còpia de seguretat,
 pot ser que ja et demani aquesta confirmació en triar **Revisa la còpia**.
 
-Si veus «Aquest servidor no pot restaurar aquesta còpia», **Tria una altra còpia** et torna a la tria del fitxer
-o a les dades de la ubicació. A Waitron Cloud, **Torna al fitxer de còpia de seguretat** et porta a la pàgina
-de restauració des d’un fitxer. Si la pàgina d’un fitxer mostra **Còpia en directe**, pots triar **Fes servir la
-còpia en directe**.
+Si veus «Aquest servidor no pot restaurar aquesta còpia», **Tria una altra còpia** et torna a
+«Uneix-te a un restaurant existent o recupera’l». A Waitron Cloud, **Torna al fitxer de còpia de seguretat** et porta a la pàgina
+de restauració des d’un fitxer.
 
 Conserva els paquets de recuperació anteriors. Potser et caldrà una de les claus mestres per obrir una còpia.
 

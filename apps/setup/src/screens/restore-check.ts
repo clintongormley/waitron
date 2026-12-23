@@ -493,6 +493,10 @@ export class SetupRestoreCheck extends LitElement {
     });
   }
 
+  #chooseAnother(): void {
+    this.dispatchEvent(new CustomEvent("choose-another-backup", { bubbles: true, composed: true }));
+  }
+
   #cannotRestore(preview: RecoveryBackupPreview): TemplateResult {
     // Cloud's approved copy is fixed, so its page before has no other backup to choose.
     const cloud = this.source === "cloud";
@@ -508,7 +512,7 @@ export class SetupRestoreCheck extends LitElement {
           <wt-button
             variant="primary"
             data-test="another"
-            @click=${() => (cloud ? dispatchSetupGoto(this, "restore") : this.#back())}
+            @click=${() => (cloud ? dispatchSetupGoto(this, "restore") : this.#chooseAnother())}
             >${t(cloud ? "restore.cannot.back_to_file" : "restore.cannot.another")}</wt-button
           >
         </wt-form-actions>

@@ -170,9 +170,8 @@ switched off for good before you tick the extra box. For a backup location, you 
 question as early as **Review backup**.
 
 If you see "This box cannot restore this backup", **Choose another backup** takes you back
-to the file or location details. For Waitron Cloud, **Back to backup file** takes you to the
-file page. If the page shows **Live backup** for a file, you can choose **Use the live backup
-instead**.
+to "Join or recover an existing restaurant". For Waitron Cloud, **Back to backup file** takes you to the
+file page.
 
 Keep earlier recovery packs. You may need one of their master keys to open a backup.
 

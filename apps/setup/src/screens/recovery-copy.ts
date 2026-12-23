@@ -85,6 +85,7 @@ export class SetupRecoveryCopy extends LitElement {
     | "version"
     | "changed"
     | "onlyFiles"
+    | "noCopy"
     | "failed";
   /** The check page opened on a file that changed after the person reviewed it. */
   @state() private fileChanged = false;
@@ -438,7 +439,9 @@ export class SetupRecoveryCopy extends LitElement {
                             ? "version"
                             : error?.code === "restore.stream_only_backup_files"
                               ? "onlyFiles"
-                              : "failed";
+                              : error?.code === "restore.stream_pointer_missing"
+                                ? "noCopy"
+                                : "failed";
         this.#notifyRefusal(error);
       }
     } finally {
@@ -459,6 +462,7 @@ export class SetupRecoveryCopy extends LitElement {
       failed: "shell.provision.failed",
       changed: this.#changedKey,
       onlyFiles: "shell.bucket.only_backup_files",
+      noCopy: "shell.bucket.pointer_missing",
       capacity: "shell.restore.archive_resource_limit",
       interrupted: "shell.restore.connection_interrupted",
       unreadable: "shell.restore.drive_file_unreadable",

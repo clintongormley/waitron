@@ -225,9 +225,12 @@ it("a backup the box cannot use offers only another backup", async () => {
   expect(q(el, "wt-button")!.getAttribute("variant")).toBe("primary");
 
   const back = vi.fn();
+  const another = vi.fn();
   el.addEventListener("restore-check-back", back);
+  el.addEventListener("choose-another-backup", another);
   await press(el, "another");
-  expect(back).toHaveBeenCalledOnce();
+  expect(another).toHaveBeenCalledOnce();
+  expect(back).not.toHaveBeenCalled();
 });
 
 it("keeps 12 px between the reason a backup cannot be restored and the button", async () => {

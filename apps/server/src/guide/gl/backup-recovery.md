@@ -86,7 +86,7 @@ En **Antes de restaurar**, marca cada afirmación só cando saibas que se cumpre
 
 Escolle **Restaura a copia**. Se ves «É posible que o servidor anterior siga funcionando», comproba que está apagado definitivamente antes de marcar a caixa adicional. Se usas a localización das copias de seguridade, esta pregunta pode aparecer xa ao escoller **Revisa a copia**.
 
-Se ves «Este servidor non pode restaurar esta copia», **Escolle outra copia** lévate de volta ao ficheiro ou aos datos da localización. Para Waitron Cloud, **Volve ao ficheiro de copia de seguridade** lévate á páxina do ficheiro. Se a páxina dun ficheiro amosa **Copia en directo**, podes escoller **Usa a copia en directo**.
+Se ves «Este servidor non pode restaurar esta copia», **Escolle outra copia** lévate de volta a «Incorpórate a un restaurante existente ou recupérao». Para Waitron Cloud, **Volve ao ficheiro de copia de seguridade** lévate á páxina do ficheiro.
 
 Conserva os paquetes de recuperación anteriores. Pode que precises unha das súas chaves mestras para abrir unha copia.
 

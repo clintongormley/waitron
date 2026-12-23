@@ -183,9 +183,8 @@ comprueba que está apagado para siempre antes de marcar la casilla adicional. S
 ubicación de la copia de seguridad, esta pregunta puede aparecer ya al elegir **Revisar copia**.
 
 Si aparece «Este servidor no puede restaurar esta copia», **Elegir otra copia** te devuelve
-al archivo o a los datos de la ubicación. En Waitron Cloud, **Volver al archivo de copia de
-seguridad** te lleva a la página del archivo. Si la página muestra **Copia en directo** para un archivo,
-puedes elegir **Usar la copia en directo**.
+a «Unirse a un restaurante existente o recuperarlo». En Waitron Cloud, **Volver al archivo de copia de
+seguridad** te lleva a la página del archivo.
 
 Conserva los paquetes de recuperación anteriores. Puede que necesites una de sus claves
 maestras para abrir una copia.
