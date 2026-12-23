@@ -715,6 +715,22 @@ describe("A1515 a bill left owing less than it was paid", () => {
     expect((await balanceOf(billId)).overpaid).toBe("0.00");
   });
 
+  it("leaves a reopened bill out of the dashboard warning after restore", async () => {
+    const { billId } = await overpaidBill();
+    const { outcome, closedAt } = await closeBillOnNextDay(venue, billId);
+    expect(outcome.kind).toBe("issued");
+    const approver = { personId: venue.adminId, pin: "1234" };
+    expect(await reopenInPlace(venue, billId, { approver })).toMatchObject({ status: 200 });
+    const read = () => inTx(venue, (tx) => overpaidBillAlertSource().read({ tx, now: closedAt }));
+    const warning = expect.objectContaining({
+      code: "bill.overpaid",
+      params: expect.objectContaining({ billIds: expect.arrayContaining([billId]) }),
+    });
+    expect(await read()).toContainEqual(warning);
+    venue.db.run(sql`update working_orders set before_restore = 1 where id = ${billId}`);
+    expect(await read()).not.toContainEqual(warning);
+  });
+
   it("keeps day-close money on a reopened bill without changing the meal tender", async () => {
     const { billId, paymentId } = await overpaidBill();
     const { outcome } = await closeBillOnNextDay(venue, billId);

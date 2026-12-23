@@ -44,7 +44,8 @@ export async function outstandingBills(tx: Transaction) {
     cents: number;
   }>(sql`
     select b.bill, wo.trusted_opened_at as opened, b.receipt, b.cents,
-      coalesce(p.name, ${tableNames}) as tableName, coalesce(wo.bill_name, nullif(wo.label,'')) as billName,
+      coalesce(p.name, ${tableNames}) as tableName,
+      coalesce(wo.bill_name, case when wo.party_id is null then nullif(wo.label,'') end) as billName,
       wo.bill_number as billNumber, wo.order_number as orderNumber
     from (${overpaidRelation(open)}) b join working_orders wo on wo.id = b.bill
     left join parties p on p.id = wo.party_id left join dining_tables dt on dt.id = wo.delivery_table_id

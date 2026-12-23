@@ -77,7 +77,15 @@ it.each(["cash", "card"] as const)(
       overpaid: {
         count: 1,
         allIssued: true,
-        rows: [{ day: "2026-11-22", billNumber: 1, tableName: expect.any(String), amount: "5.00" }],
+        rows: [
+          {
+            day: "2026-11-22",
+            billNumber: 1,
+            billName: null,
+            tableName: expect.any(String),
+            amount: "5.00",
+          },
+        ],
         total: "5.00",
       },
       vat: { grossTotal: "30.00" },
