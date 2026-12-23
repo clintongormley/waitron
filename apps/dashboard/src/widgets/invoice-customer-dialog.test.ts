@@ -297,11 +297,14 @@ describe.each([
 
   it("appends the next page without replacing earlier downloads", async () => {
     const { el, find, download } = await mount(async () => THREE);
-    const later = { ...THREE, groupId: "second-page" };
+    const first = { ...THREE, groupId: "0.first" };
+    const repeated = { ...THREE, groupId: "9.first" };
+    const later = { ...THREE, groupId: "3.second" };
     find
-      .mockResolvedValueOnce({ customers: [THREE], nextPage: 1 })
+      .mockResolvedValueOnce({ customers: [first], nextPage: 9 })
       .mockRejectedValueOnce({ code: "node.read_only" })
-      .mockResolvedValueOnce({ customers: [later] });
+      .mockResolvedValueOnce({ customers: [repeated], nextPage: 3 })
+      .mockResolvedValueOnce({ customers: [{ ...first, groupId: "3.first" }, later] });
     await type(el, "guest@site.test");
     await press(el);
     await expect.poll(() => downloadButton(el)).not.toBeNull();
@@ -321,12 +324,13 @@ describe.each([
     const buttons = () => el.shadowRoot!.querySelectorAll<WtButton>("[data-test=download]");
     await expect.poll(() => buttons().length).toBe(2);
     expect(announcements()).toEqual([words["invoice_customer.results"].replace("{count}", "2")]);
-    expect(find).toHaveBeenLastCalledWith("guest@site.test", 1);
+    expect(find).toHaveBeenNthCalledWith(3, "guest@site.test", 9);
+    expect(find).toHaveBeenLastCalledWith("guest@site.test", 3);
     expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelectorAll("h3")[1]);
     expect(more()).toBeNull();
     spyOnSaving();
     buttons()[1]!.click();
-    await expect.poll(() => download.mock.calls).toEqual([["guest@site.test", "second-page"]]);
+    await expect.poll(() => download.mock.calls).toEqual([["guest@site.test", "3.second"]]);
   });
 
   it.each(["preparing", "failed"] as const)(
