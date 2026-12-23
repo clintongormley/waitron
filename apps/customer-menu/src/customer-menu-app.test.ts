@@ -893,3 +893,62 @@ it("keeps the checked prices but drops stale messages and sets late dishes aside
   await check.click();
   expect(root.querySelector(".order-summary")?.textContent).toContain("€7.00");
 });
+
+it.each([null, "2026-12-23T12:00:00.000Z"])(
+  "checks collection at %s without a table pass",
+  async (at) => {
+    atPath("/_order/collect");
+    onTestFinished(() => {
+      sessionStorage.removeItem(JSON.stringify(["guest-basket", location.pathname, "lunch"]));
+      vi.restoreAllMocks();
+    });
+    const live = {
+      menuVersionId: "lunch",
+      ordering: { state: "open" },
+      soldOut: { products: [], optionLabels: [] },
+      now: at === null ? { readyAt: "2026-12-23T11:45:00.000Z", menuVersionId: "lunch" } : null,
+      times: [{ at: "2026-12-23T12:00:00.000Z", menuVersionId: "lunch" }],
+    };
+    const differences: { key: string | null; what: string }[] = [];
+    const read = vi
+      .spyOn(window, "fetch")
+      .mockImplementation(async (url) =>
+        Response.json(
+          url === "/_order/api/check"
+            ? { lines: differences.length ? [] : [{ key: "0", price: "6.50" }], differences }
+            : live,
+        ),
+      );
+    const dish = { ...shareableDish, counted: true, productId: "pepper", menuItemId: "roast" };
+    const main = openMenu(
+      "none",
+      {},
+      { ...menu, members: [dish], ordering: { edition: "lunch", maxQuantity: 4 } },
+      undefined,
+      undefined,
+      { order: { place: "collect", label: "Collection" } },
+    );
+    await page.getByRole("button", { name: "Add Roast pepper" }).click();
+    await page.getByRole("button", { name: /View order/ }).click();
+    const check = page.getByRole("button", { name: "Check order" });
+    expect(check.query()).toBeTruthy();
+    await check.click();
+    const request = read.mock.calls.find(([url]) => url === "/_order/api/check")![1];
+    expect(new Headers(request?.headers).has("Authorization")).toBe(false);
+    expect(JSON.parse(String(request?.body))).toMatchObject({
+      collection: { at, language: "en" },
+      menuVersionId: "lunch",
+      expectedTotal: "6.50",
+    });
+    await expect.element(page.getByText("Order checked")).toBeVisible();
+    differences.push(
+      { key: null, what: at ? "time_full" : "time_closed" },
+      { key: "0", what: "sold_out" },
+    );
+    await check.click();
+    const root = main.querySelector("customer-menu-page")!.shadowRoot!;
+    expect.soft(root.textContent).toContain("That collection time is no longer available.");
+    expect(root.querySelector(".order-line strong")?.textContent).toBe("Sold out");
+    expect(root.textContent).not.toContain("Online orders are closed");
+  },
+);

@@ -150,13 +150,16 @@ export class GuestBasket {
     lines?: { key: string; price: string }[];
   };
 
-  async #verify(pass: string, ids: string[], body: unknown) {
+  async #verify(pass: string | undefined, ids: string[], body: unknown) {
     const current = (this.#check = { ...this.#check, what: "checking" });
     this.refresh();
     try {
       const response = await fetch("/_order/api/check", {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: "Bearer " + pass },
+        headers: {
+          "Content-Type": "application/json",
+          ...(pass ? { Authorization: "Bearer " + pass } : {}),
+        },
         body: JSON.stringify(body),
       });
       if (!response.ok) throw new Error();
@@ -170,7 +173,10 @@ export class GuestBasket {
         if (id && ["sold_out", "choice", "not_on_menu", "time_closed"].includes(what))
           this.#rejected.add(id);
       }
-      Object.assign(current, quote.differences[0] ?? { what: "checked", key: null });
+      const first = quote.differences[0];
+      if (!pass && first?.key === null && ["time_closed", "time_full"].includes(first.what))
+        Object.assign(current, { what: "timeUnavailable", key: null });
+      else Object.assign(current, first ?? { what: "checked", key: null });
       if (quote.lines.length) Object.assign(current, { lines: quote.lines });
     } catch {
       current.what = "failed";
@@ -217,6 +223,7 @@ export class GuestBasket {
     { text, language }: ReturnType<typeof guestMenuWords>,
     closed: boolean,
     pass?: string,
+    collectionAt?: string | null,
   ) {
     const soldOut = (item: { productId?: string; variantId?: string | null }) =>
       !!menu.ordering!.soldOut?.some((id) => id === item.productId || id === item.variantId);
@@ -713,6 +720,7 @@ export class GuestBasket {
           </wt-foot-button-bar>`
         : nothing,
       order: html`<section class="guest-order">
+          ${result?.what === "timeUnavailable" ? formMessage(text.collectionTimeUnavailable!) : nothing}
           ${lines.map((line, i) => {
             const { id, dish, description } = line;
             const missing = unavailableLines.get(id);
@@ -729,7 +737,7 @@ export class GuestBasket {
           >
         </section>
         ${
-          pass && !closed && availableLines.length
+          (pass || collectionAt !== undefined) && !closed && availableLines.length
             ? html`<wt-foot-button-bar class="order-bar" lang=${language}>
                 ${sameBasket && result?.what === "checked" ? html`<wt-notice slot="message" duration="0">${text.orderChecked}</wt-notice>` : formMessage(message ?? "", "message")}
                 <wt-button
@@ -740,6 +748,9 @@ export class GuestBasket {
                       pass,
                       lines.map(({ id }) => id),
                       {
+                        ...(collectionAt !== undefined
+                          ? { collection: { at: collectionAt, language } }
+                          : {}),
                         menuVersionId: this.edition,
                         expectedTotal,
                         dishes: availableLines.map((line) => ({

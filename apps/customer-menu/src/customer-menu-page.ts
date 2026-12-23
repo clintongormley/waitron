@@ -369,6 +369,8 @@ export class CustomerMenuPage extends LitElement {
   @property({ attribute: false }) appearance?: PreparedMenuAppearance;
 
   orderPass?: string;
+  // Null means Now. Undefined means no collection time has been offered.
+  collectionAt?: string | null;
   @property({ attribute: false }) place?: string;
   @property({ attribute: false }) area?: string;
   @property({ attribute: false }) orderState: "pending" | "open" | "closed" = "open";
@@ -745,6 +747,7 @@ export class CustomerMenuPage extends LitElement {
       words,
       this.orderState !== "open",
       this.orderPass,
+      this.collectionAt,
     );
     const basket = this.orderState === "open" ? order : undefined;
     const hasQuery = this.query.trim() !== "";

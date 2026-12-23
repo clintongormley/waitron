@@ -140,6 +140,8 @@ function watchAvailability(
         menuVersionId: string | null;
         ordering: { state: string };
         soldOut: MenuUnavailable;
+        now?: { readyAt: string } | null;
+        times?: { at: string }[];
       };
       const edition = live.menuVersionId;
       if (signal.aborted || sequence <= applied) return;
@@ -165,6 +167,8 @@ function watchAvailability(
       const menu = page.menu;
       if (menu?.ordering) {
         applied = sequence;
+        if (place === "collect" && !page.orderPass && page.collectionAt === undefined)
+          page.collectionAt = live.now ? null : live.times?.[0]?.at;
         page.orderState = live.ordering.state === "open" && edition ? "open" : "closed";
         page.menu = {
           ...menu,
