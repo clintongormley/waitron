@@ -1,3 +1,4 @@
+import { previewFinish } from "./finish-party-pricing.js";
 import { bookingsInWindow } from "./floor-booking-warnings.js";
 import { seatBookingWindow } from "@waitron/venue-service";
 import { withIssuanceTransaction } from "@waitron/core";
@@ -402,6 +403,42 @@ export function mountTillTableRoutes(
         };
       });
       return c.json(result);
+    }),
+  );
+
+  app.post("/api/parties/:id/finish/preview", (c) =>
+    run(c, log, async () => {
+      const session = await requireSession(deps, c, { action: "take-orders" });
+      const partyId = requirePartyParam(c.req.param("id"));
+      const body = await readJsonBody<Record<string, unknown>>(c);
+      return c.json(
+        await withTransaction(deps.db, async (tx) => {
+          await assertStillSignedIn(tx, session);
+          const device = await assertDeviceStillProven(tx, {
+            device: session.device,
+            tokenHash: null,
+          });
+          assertProfileAction(device, "take-orders");
+          if (!(await canUseDeviceProfile(tx, device.deviceProfileId, session.personId)))
+            throw new AppError("device_profile.not_admitted", {});
+          await checkZones(tx, { ...session, device }, [{ partyId }]);
+          return previewFinish(
+            tx,
+            requestCfg(deps.cfg, session),
+            {
+              partyId,
+              operatorId: session.personId,
+              expectedPartyRevision: requireRevision(
+                body.expectedPartyRevision,
+                "expectedPartyRevision",
+              ),
+              expectedEdits: parseBillEditExpecteds(body.expectedEdits),
+            },
+            body,
+            deps.clock.now().instant,
+          );
+        }),
+      );
     }),
   );
 

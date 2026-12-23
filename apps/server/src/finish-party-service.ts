@@ -397,7 +397,7 @@ type FinishStateArgs = Pick<
  * Explicit finish's refusals, in its order, then the family's bills and every paid dish's unserved
  * remainder. Reads only.
  */
-async function readFinishState(tx: Transaction, args: FinishStateArgs) {
+export async function readFinishState(tx: Transaction, args: FinishStateArgs) {
   await requireOpenParty(tx, args.partyId);
   const revision = await partyRevision(tx, args.partyId);
   if (revision !== args.expectedPartyRevision)
