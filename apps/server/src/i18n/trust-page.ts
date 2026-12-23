@@ -39,13 +39,13 @@ const trustCa = {
 };
 export const NOT_SET_UP_WORDS = {
   "gl-ES":
-    "Este servidor aínda non está configurado. Se o local xa usa Waitron para vendas reais, cambia ao servidor de reserva sen instalar este certificado.",
+    "Este servidor aínda non está configurado. Se o local xa usa Waitron para vendas reais, non instales este certificado.",
   "ca-ES":
-    "Aquest servidor encara no està configurat. Si el local ja fa servir Waitron per a vendes reals, canvia al servidor de reserva sense instal·lar aquest certificat.",
+    "Aquest servidor encara no està configurat. Si el local ja fa servir Waitron per a vendes reals, no instal·lis aquest certificat.",
   "ca-ES-valencia":
-    "Este servidor encara no està configurat. Si el local ja usa Waitron per a vendes reals, canvia al servidor de reserva sense instal·lar este certificat.",
-  en: "This box is not set up yet. If this venue already uses Waitron for real sales, switch to the spare without installing this certificate.",
-  es: "Este servidor aún no está configurado. Si el local ya usa Waitron para ventas reales, cambia al servidor de reserva sin instalar este certificado.",
+    "Este servidor encara no està configurat. Si el local ja usa Waitron per a vendes reals, no instal·les este certificat.",
+  en: "This box is not set up yet. If this venue already uses Waitron for real sales, do not install this certificate.",
+  es: "Este servidor aún no está configurado. Si el local ya usa Waitron para ventas reales, no instales este certificado.",
 } as const;
 
 export const CERTIFICATE_WORDS = {

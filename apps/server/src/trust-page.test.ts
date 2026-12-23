@@ -394,7 +394,9 @@ describe("a box that is not set up yet", () => {
     const en = `<p class="warning-words">${NOT_SET_UP_WORDS.en}</p>`;
     const es = `<p class="warning-words" lang="es">${NOT_SET_UP_WORDS.es}</p>`;
     expect(html).toContain(`${en}${es}`);
-    expect(html).toContain("If this venue already uses Waitron for real sales,");
+    expect(html).toContain(
+      "If this venue already uses Waitron for real sales, do not install this certificate.",
+    );
     const stepOne = heading("Remove this box’s previous certificate").exec(html)?.[0];
     expect(stepOne).toBeDefined();
     expect(html.indexOf(es)).toBeLessThan(html.indexOf(stepOne!));
