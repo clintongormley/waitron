@@ -101,7 +101,8 @@ export class BillRefundDelivery {
     return this.#byEmail(draft) ? this.#address(draft).trim() : "";
   }
 
-  /** What the request says; nothing when no choice is drawn, which leaves the way to the box. */
+  /** What staff chose, or `none` when the sheet said it can go no way; undefined when nothing is
+   * drawn, which leaves the way to the box. */
   get choice(): RefundReceiptAnswer | undefined {
     const mode = this.#mode;
     if (mode === "hidden") return undefined;

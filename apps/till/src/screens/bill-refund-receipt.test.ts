@@ -394,9 +394,12 @@ it.each([
   },
 );
 
-it("says only that it went no way when staff chose Email on a till that may not print", async () => {
+const unread = { getInvoiceDeliveryOptions: vi.fn().mockRejectedValue(new TypeError("offline")) };
+const barred = { "Email chosen, Print barred": {}, "nothing asked, Print barred": unread };
+it.each(Object.entries(barred))("says only that it went no way: %s", async (_, options) => {
   const { el } = await openApp({
     ...listedReads(),
+    ...options,
     getTill: mayNotPrint,
     refundBillPayment: answering({ way: "listed" }),
   });
@@ -429,26 +432,22 @@ it.each([
   expect(text(el.shadowRoot!.querySelector("[data-nfc-notice]"))).toBe("");
 });
 
-const anna = "is being emailed to anna@example.com.";
+const anna = "The correction is being emailed to anna@example.com.";
 const done = "Refunded: €10.00. Hand it over in cash.";
 it.each([
-  { shown: ana, says: `${done} The receipt ${anna}` },
-  { shown: ana, says: `${done} The invoice correction ${anna}`, fullInvoice: true },
+  { shown: ana, says: `${done} ${anna}` },
   { shown: "anna@example.com", says: done },
-])(
-  "at a table, emailed to anna@ with $shown on screen, says: $says",
-  async ({ shown, says, fullInvoice = false }) => {
-    const { el } = await openApp({
-      getInvoiceDeliveryOptions: answers(due({ fullInvoice, emailedTo: ana })),
-      refundBillPayment: answering({ way: "emailed", recipient: "anna@example.com" }),
-    });
-    await openRefund(el);
-    await typeAddress(el, shown);
-    await pressRefund(el);
-    const notice = () => tableOrder(el).shadowRoot!.querySelector("[data-refund-outcome]");
-    await expect.poll(() => text(notice())).toBe(says);
-  },
-);
+])("at a table, emailed to anna@ with $shown on screen, says: $says", async ({ shown, says }) => {
+  const { el } = await openApp({
+    getInvoiceDeliveryOptions: answers(known),
+    refundBillPayment: answering({ way: "emailed", recipient: "anna@example.com" }),
+  });
+  await openRefund(el);
+  await typeAddress(el, shown);
+  await pressRefund(el);
+  const notice = () => tableOrder(el).shadowRoot!.querySelector("[data-refund-outcome]");
+  await expect.poll(() => text(notice())).toBe(says);
+});
 
 const counter = (el: TillApp) =>
   el.shadowRoot!.querySelector<HTMLElementTagNameMap["till-counter-screen"]>(
@@ -496,5 +495,5 @@ it("still says where the box emailed it after the Counter's new sale starts", as
   const toast = () =>
     el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-toast"]>("[data-nfc-notice]")!;
   await expect.poll(() => toast().open).toBe(true);
-  expect(toast().message).toBe(`${done} The receipt ${anna}`);
+  expect(toast().message).toBe(`${done} ${anna}`);
 });
