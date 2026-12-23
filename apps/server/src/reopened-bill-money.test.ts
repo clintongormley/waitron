@@ -1,15 +1,8 @@
+import { OVERPAID_REFUND_REASON } from "./i18n/bill-refund.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import {
-  billAdvances,
-  billPayments,
-  incidents,
-  invoiceCorrections,
-  invoiceCorrectionRefunds,
-  refunds,
-  tenders,
-} from "@waitron/db";
+import { billAdvances, billPayments, incidents, refunds, tenders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { createProduct } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -17,7 +10,6 @@ import { decimal } from "@waitron/shared";
 import { readBillBalance } from "./bill-balance.js";
 import { readBillEditState } from "./bill-editing.js";
 import { reopenedBillMoney } from "./reopened-bill-money.js";
-import { refundPrint } from "./tender-refund-reservation.js";
 import { advanceBills, provisionAdvanceVenue, type AdvanceVenue } from "./testing/advance-bills.js";
 import {
   fiscalRecordCount,
@@ -67,7 +59,7 @@ useVenueDb({
 const venue = () => advanceVenue.venue;
 const { pay, refund, settledCardBill, reopenedWithDiscount, discountDish } =
   settledBillSteps(venue);
-const { seated, advance, giveBack, restId, tenderOf, sweep } = advanceBills(() => advanceVenue);
+const { seated, advance, giveBack, restId, sweep } = advanceBills(() => advanceVenue);
 
 const ok = (answer: Answer) => expect(answer.status, JSON.stringify(answer.json)).toBe(200);
 
@@ -379,59 +371,22 @@ describe("the money on a reopened bill", () => {
     const cashId = await pay(billId, "cash", "15.00");
     ok(await reopenInPlace(venue(), billId));
     ok(await discountDish(billId, "Salad bowl", "9.00"));
-    const tenderId = await tenderOf(saleId);
-    const { adminId, deviceId, cfg, db } = venue();
-    const actor = {
-      authorizedBy: adminId,
-      requestedBy: adminId,
-      source: "device" as const,
-      deviceId,
-      nodeId: cfg.nodeId,
-    };
-    const [request] = await db
-      .insert(invoiceCorrections)
-      .values({
-        ...actor,
-        originalSaleId: saleId,
-        submissionId: randomUUID(),
-        fingerprint: "request",
-        gross: 400,
-        reason: "Overpaid",
-        viaOverride: false,
-        state: "open",
-      })
-      .returning();
-    const [back] = await db
-      .insert(refunds)
-      .values({
-        ...actor,
-        saleId,
-        tenderId,
-        submissionId: randomUUID(),
-        fingerprint: refundPrint({
-          saleId,
-          tenderId,
-          appliedAmount: 400,
-          tipAmount: 0,
-          reason: "Overpaid",
-          manualConfirmed: false,
-          invoiceCorrectionId: request!.id,
-        }),
-        appliedAmount: 400,
-        reason: "Overpaid",
-        method: "cash",
-        state: "completed",
-        completedAt: new Date().toISOString(),
-      })
-      .returning();
-    await db.insert(invoiceCorrectionRefunds).values({
-      invoiceCorrectionId: request!.id,
-      tenderRefundId: back!.id,
-      requestId: randomUUID(),
-    });
+    const { db } = venue();
     const filed = fiscalRecordCount(venue());
     const paymentId = (await balanceOf(billId)).payments.find((p) => p.saleId === saleId)!.id;
-    const retry = { submissionId: back!.submissionId, overpaid: true as const };
+    const retry = { submissionId: randomUUID(), overpaid: true as const };
+    const first = await refund(billId, paymentId, "4.00", retry);
+    ok(first);
+    const [back] = await db
+      .select()
+      .from(refunds)
+      .where(eq(refunds.submissionId, retry.submissionId));
+    expect(back).toMatchObject({
+      saleId,
+      appliedAmount: 400,
+      state: "completed",
+      reason: OVERPAID_REFUND_REASON.es,
+    });
     expect(await refund(billId, paymentId, "4.00", retry)).toMatchObject({
       status: 200,
       json: { refund: { id: back!.id, state: "completed", appliedAmount: "4.00" } },
@@ -459,6 +414,21 @@ describe("the money on a reopened bill", () => {
       status: 409,
       json: { code: "bill.overpaid_changed", params: { overpaid: "5.00" } },
     });
+  });
+
+  it("refuses an advance refund that would leave €6 to return from €5 cash", async () => {
+    const billId = await seated("Salad", "Small plate", "Soup bowl");
+    const saleId = await advance(billId, "20.00");
+    await pay(billId, "cash", "5.00");
+    ok(await reopenInPlace(venue(), billId));
+    ok(await discountDish(billId, "Salad", "9.00"));
+    const paymentId = (await balanceOf(billId)).payments.find((p) => p.saleId === saleId)!.id;
+    expect(await refund(billId, paymentId, "3.00", { overpaid: true })).toMatchObject({
+      status: 400,
+      json: { code: "management.request_invalid", params: { field: "appliedAmount" } },
+    });
+    ok(await refund(billId, paymentId, "4.00", { overpaid: true }));
+    expect(await balanceOf(billId)).toMatchObject({ overpaid: "5.00" });
   });
 
   it.each(["cancel", "discount"])(

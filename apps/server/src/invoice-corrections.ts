@@ -166,13 +166,14 @@ async function checkCorrectionOpenable(
   reading: TrustedReading,
   saleId: SaleId,
   selection: CorrectionSelection,
+  reopenedAdvance = false,
 ): Promise<CorrectionPreview & { moneyRefundable: Decimal }> {
   const [settled] = await tx
     .select({ id: saleSettlements.id })
     .from(saleSettlements)
     .where(eq(saleSettlements.saleId, saleId));
   if (settled === undefined) throw new AppError("invoice_correction.not_settled", { saleId });
-  await refuseTakenOffAdvance(tx, saleId);
+  if (!reopenedAdvance) await refuseTakenOffAdvance(tx, saleId);
   await refuseWhileCorrectionOpen(tx, saleId);
   const { sales: paying, tenders: refundable } = await readCorrectionPayments(tx, saleId);
   const pending = pendingRefundRefusal(saleId, refundable);
@@ -395,6 +396,68 @@ export async function openInvoiceCorrection(
   });
   await refuseChangedSplit(tx, saleId, preview, ask.expectedSplit, preview.moneyRefundable);
 
+  const id = await insertCorrection(
+    tx,
+    deps,
+    cfg,
+    saleId,
+    ask,
+    actor,
+    preview,
+    print,
+    (ask.note === null ? reason.name : `${reason.name}: ${ask.note}`).slice(0, 500),
+    reading.instant.toISOString(),
+  );
+  return {
+    correction: await readInvoiceCorrection(tx, deps.backend, cfg, id),
+    replayed: false,
+  };
+}
+
+export async function openReopenedAdvanceCorrection(
+  tx: Transaction,
+  deps: InvoiceCorrectionDeps,
+  cfg: DeviceRequestConfig,
+  saleId: SaleId,
+  ask: { submissionId: string; gross: Decimal; reason: string },
+  actor: { personId: string; authorization: Authorization },
+): Promise<string> {
+  const reading = deps.clock.now();
+  const preview = await checkCorrectionOpenable(
+    tx,
+    deps.backend,
+    cfg,
+    reading,
+    saleId,
+    { gross: ask.gross },
+    true,
+  );
+  return insertCorrection(
+    tx,
+    deps,
+    cfg,
+    saleId,
+    ask,
+    actor,
+    preview,
+    fingerprint(ask),
+    ask.reason,
+    reading.instant.toISOString(),
+  );
+}
+
+async function insertCorrection(
+  tx: Transaction,
+  deps: InvoiceCorrectionDeps,
+  cfg: DeviceRequestConfig,
+  saleId: SaleId,
+  ask: Pick<InvoiceCorrectionAsk, "submissionId" | "lineIds" | "allocation" | "delivery">,
+  actor: { personId: string; authorization: Authorization },
+  preview: CorrectionPreview,
+  print: string,
+  reason: string,
+  createdAt: string,
+) {
   const [row] = await tx
     .insert(invoiceCorrections)
     .values({
@@ -413,7 +476,7 @@ export async function openInvoiceCorrection(
             ? await readShownCorrectiveDelivery(tx, deps, cfg, saleId)
             : null),
       ),
-      reason: (ask.note === null ? reason.name : `${reason.name}: ${ask.note}`).slice(0, 500),
+      reason,
       requestedBy: actor.personId,
       authorizedBy: actor.authorization.authorizedBy,
       viaOverride: actor.authorization.viaOverride,
@@ -421,13 +484,10 @@ export async function openInvoiceCorrection(
       deviceId: cfg.origin.deviceId,
       nodeId: cfg.nodeId,
       state: "open",
-      createdAt: reading.instant.toISOString(),
+      createdAt,
     })
     .returning({ id: invoiceCorrections.id });
-  return {
-    correction: await readInvoiceCorrection(tx, deps.backend, cfg, row!.id),
-    replayed: false,
-  };
+  return row!.id;
 }
 
 /** The corrective `correction` filed, as an answer shows it, marked `cancellation` when Find a bill

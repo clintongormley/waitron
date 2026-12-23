@@ -1,3 +1,6 @@
+import { randomUUID } from "node:crypto";
+import { openCorrectionOf } from "./invoice-correction-legs.js";
+import { openReopenedAdvanceCorrection } from "./invoice-corrections.js";
 import { usedByPayment } from "./closed-bill-money.js";
 import { remainingKeptTip } from "./kept-tip-shares.js";
 import { assertStillSignedIn } from "./till-session.js";
@@ -10,7 +13,14 @@ import { authorize, type PinAttempts } from "@waitron/identity";
 import type { Override } from "@waitron/identity";
 import { MANUAL_PROVIDER, assertReversible, findPaymentByBillPayment } from "@waitron/payments";
 import type { PaymentProvider, RefundRefusalReason } from "@waitron/payments";
-import { AppError, centsToDecimal, decimal, decimalToCents, isAppError } from "@waitron/shared";
+import {
+  AppError,
+  centsToDecimal,
+  decimal,
+  decimalToCents,
+  isAppError,
+  saleId,
+} from "@waitron/shared";
 import { invalid, money, ZERO } from "./bill-allocation.js";
 import { isCancelled } from "./cancelled-bill.js";
 import type { CardProviderPool } from "./card-provider-pool.js";
@@ -332,7 +342,13 @@ export async function refundPayment(
             );
         if (!movesMoney(payment.method))
           return refuseAdvanceRefund(tx, advanceSaleId!, "bill.refund_of_advance", { paymentId });
-        if (advanceSaleId !== null && advanceCorrectionId === undefined)
+        const reopenedAdvance =
+          advanceSaleId !== null &&
+          req.overpaid &&
+          !req.keptTip &&
+          tip === 0 &&
+          (await isReopenedIn(tx, null, workingOrderId));
+        if (advanceSaleId !== null && advanceCorrectionId === undefined && !reopenedAdvance)
           await refuseAdvanceRefund(tx, advanceSaleId, "bill.refund_of_advance", { paymentId });
 
         if (earlier.refund !== undefined) {
@@ -374,7 +390,7 @@ export async function refundPayment(
         let heldLimit: number | undefined;
         if (req.overpaid) {
           const balance =
-            status === "settled" || payment.held > 0
+            status === "settled" || payment.held > 0 || reopenedAdvance
               ? await readBillBalance(tx, workingOrderId, { now: reading.instant })
               : undefined;
           const excess = balance
@@ -396,6 +412,16 @@ export async function refundPayment(
               workingOrderId,
               overpaid: money(excess ?? ZERO),
             });
+          if (reopenedAdvance) {
+            // Each advance can have only one open correction until the bill closes.
+            let left = decimalToCents(excess) - applied;
+            for (const other of balance!.payments) {
+              if (other.id === paymentId || !movesMoney(other.method)) continue;
+              if (other.saleId && (await openCorrectionOf(tx, other.saleId))) continue;
+              left -= decimalToCents(other.refundable.applied);
+            }
+            if (left > 0) throw invalid("appliedAmount");
+          }
         }
 
         // A second till can still show the old Keep after a payout. The
@@ -414,6 +440,21 @@ export async function refundPayment(
             ? { kind: "payment" as const }
             : await refundParentOf(tx, paymentId, req.keptTip);
         if (parent.kind === "tender") {
+          const correctionId =
+            reopenedAdvance && parent.saleId === advanceSaleId
+              ? await openReopenedAdvanceCorrection(
+                  tx,
+                  deps,
+                  cfg,
+                  saleId(parent.saleId),
+                  {
+                    submissionId: randomUUID(),
+                    gross: decimal(req.appliedAmount),
+                    reason: tenderRefundReason(req, cfg.locale),
+                  },
+                  { personId: operator.personId, authorization: approver! },
+                )
+              : undefined;
           const refund = await refundThroughTender(
             tx,
             deps,
@@ -427,6 +468,7 @@ export async function refundPayment(
               viaOverride: approver!.viaOverride,
               reading,
             },
+            correctionId,
           );
           if (refund.state === "completed") {
             if (await isReopenedIn(tx, null, workingOrderId))
@@ -611,6 +653,7 @@ async function refundThroughTender(
     viaOverride: boolean;
     reading: ReturnType<BillRefundDeps["clock"]["now"]>;
   },
+  correctionId?: string,
 ): Promise<RefundRow> {
   const cashInstead = req.cashInstead === true;
   const begun = await reserveTenderRefund(
@@ -620,6 +663,15 @@ async function refundThroughTender(
     {
       submissionId: req.submissionId,
       tenderId: parent.tenderId,
+      ...(correctionId === undefined
+        ? {}
+        : {
+            invoiceCorrection: {
+              id: correctionId,
+              requestId: randomUUID(),
+              cashRoute: true as const,
+            },
+          }),
       appliedAmount: req.appliedAmount,
       tipAmount: req.tipAmount,
       reason: tenderRefundReason(req, cfg.locale),
@@ -630,7 +682,7 @@ async function refundThroughTender(
     by.reading.instant.toISOString(),
     { backend: deps.backend, reading: by.reading },
     undefined,
-    { mayLeaveOwing: true },
+    { mayLeaveOwing: true, reopenedAdvance: correctionId !== undefined },
   ).catch((error: unknown) => {
     throw asBillRefundRefusal(error, bill);
   });
