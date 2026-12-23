@@ -317,6 +317,7 @@ describe("HEAVY_FILES", () => {
         "src/components/wt-step-sheet.ts": 2,
         "src/floor-map-caption.ts": 2,
         "src/icon-button.ts": 2,
+        "src/navigation-guard.ts": 2,
         "src/popup-helpers.ts": 2,
       },
       "ui-core": {},
@@ -405,6 +406,7 @@ describe("shardFiles", () => {
   const stepSheet = "src/components/wt-step-sheet.ts";
   const floorMapCaption = "src/floor-map-caption.ts";
   const iconButton = "src/icon-button.ts";
+  const navigationGuard = "src/navigation-guard.ts";
   const popupHelpers = "src/popup-helpers.ts";
 
   function uiFixture(others) {
@@ -466,6 +468,7 @@ describe("shardFiles", () => {
       [stepSheet, "  #takeOver("],
       [floorMapCaption, "export type NameBeside ="],
       [iconButton, "function forget("],
+      [navigationGuard, "  private read("],
       [popupHelpers, "export function setPopupPosition("],
     ])
       writeFileSync(
@@ -518,6 +521,8 @@ describe("shardFiles", () => {
       `${floorMapCaption}:50-120`,
       `${iconButton}:1-49`,
       `${iconButton}:50-120`,
+      `${navigationGuard}:1-49`,
+      `${navigationGuard}:50-120`,
       `${popupHelpers}:1-49`,
       `${popupHelpers}:50-120`,
     ];
@@ -604,13 +609,13 @@ describe("shardFiles", () => {
 
   it("refuses a shard count that cannot hold the heavy ranges plus the other files", () => {
     const dir = uiFixture(["src/a.ts"]);
-    expect(() => shardFilesOf("ui", 1, 51, dir)).toThrow(
-      /51 shards cannot hold the 51 heavy ranges plus the other files/,
+    expect(() => shardFilesOf("ui", 1, 53, dir)).toThrow(
+      /53 shards cannot hold the 53 heavy ranges plus the other files/,
     );
-    expect(() => shardFilesOf("ui", 1, 50, dir)).toThrow(
-      /50 shards cannot hold the 51 heavy ranges/,
+    expect(() => shardFilesOf("ui", 1, 52, dir)).toThrow(
+      /52 shards cannot hold the 53 heavy ranges/,
     );
-    expect(shardFilesOf("ui", 52, 52, dir)).toEqual(["src/a.ts"]);
+    expect(shardFilesOf("ui", 54, 54, dir)).toEqual(["src/a.ts"]);
   });
 });
 

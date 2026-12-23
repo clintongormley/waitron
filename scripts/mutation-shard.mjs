@@ -48,6 +48,7 @@ export const HEAVY_FILES = {
     "src/components/wt-step-sheet.ts": 2,
     "src/floor-map-caption.ts": 2,
     "src/icon-button.ts": 2,
+    "src/navigation-guard.ts": 2,
     "src/popup-helpers.ts": 2,
   },
   "ui-core": {},
@@ -81,6 +82,7 @@ const UI_RANGE_START_MARKERS = {
   "src/components/wt-step-sheet.ts": [[0, "  #takeOver("]],
   "src/floor-map-caption.ts": [[0, "export type NameBeside ="]],
   "src/icon-button.ts": [[0, "function forget("]],
+  "src/navigation-guard.ts": [[0, "  private read("]],
   "src/popup-helpers.ts": [[0, "export function setPopupPosition("]],
 };
 

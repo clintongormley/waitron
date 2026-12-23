@@ -676,6 +676,66 @@ describe("renderCaption: the job", () => {
     expect(named.querySelector<HTMLElement>('[part="name"] span')?.style.fontSize).toBe("7px");
   });
 
+  it("uses the middle of the circle for the job and the narrower edge for its time", () => {
+    const at = (time?: string) =>
+      shown(
+        renderCaption({
+          ...base,
+          label: "3",
+          cue,
+          round: true,
+          width: 56,
+          height: 56,
+          job: { text: "Order", compact: "Order", ...(time ? { time, compactTime: "4m" } : {}) },
+          metrics: fakeMetrics({ fitsJob: (text, width) => text.length * 8 <= width }),
+        }),
+      );
+    const timed = at("4 min");
+    const caption = timed.querySelector<HTMLElement>('[part="caption"]')!;
+    expect(caption.hasAttribute("data-short-time")).toBe(true);
+    expect(caption.hasAttribute("data-short-inset")).toBe(true);
+    expect(parseFloat(caption.style.maxWidth)).toBeCloseTo(Math.sqrt(56 ** 2 - 12.25 ** 2) - 8, 2);
+    expect(timed.querySelector('[part="time"]')?.textContent).toBe("4 min");
+    expect(at("4 mins").querySelector('[part="time"]')?.textContent).toBe("4m");
+    const untimed = at();
+    expect(untimed.querySelector('[part="job"]')?.textContent).toBe("Order");
+    expect(untimed.querySelector('[part="time"]')).toBeNull();
+  });
+
+  it("fits a short job against a plain circle's edge only while the letters clear it", () => {
+    const at = (
+      size: number,
+      compact: string,
+      over: Partial<typeof base> & { fill?: "seated" } = {},
+    ) =>
+      shown(
+        renderCaption({
+          ...base,
+          label: "3",
+          cue,
+          round: true,
+          width: size,
+          height: size,
+          ...over,
+          job: { text: "Take the order", compact },
+          metrics: fakeMetrics({ fitsJob: (text, width) => text.length * 8 <= width }),
+        }),
+      ).querySelector('[part="cue"]')?.textContent;
+
+    // The 40px word and its 26⅔px band need just over 48px across the circle.
+    expect(at(49, "Order")).toBe("Order");
+    expect(at(48, "Order")).toBeUndefined();
+    expect(at(49, "Order", { height: 50 })).toBeUndefined();
+    expect(at(49, "Order", { outlined: true })).toBeUndefined();
+    expect(at(49, "Order", { allergy: true })).toBeUndefined();
+    expect(at(60, "Finish", { allergy: true })).toBeUndefined();
+    expect(at(49, "Order", { fill: "seated" })).toBeUndefined();
+
+    // The longer word clears the curve first but still needs both 4px insets.
+    expect(at(64, "Collect")).toBe("Collect");
+    expect(at(63, "Collect")).toBeUndefined();
+  });
+
   it("fits a round table's compact job in the wider band through its middle", () => {
     // Height 50: the caption is 50 × √½ ≈ 35 high, under the full job's 40; the band at the compact
     // height 30 is √(1 - (30/50)²) = 0.8 of the width, so "Order 4m" (64px) needs 0.8w - 8 ≥ 64.

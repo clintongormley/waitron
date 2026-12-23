@@ -1745,6 +1745,19 @@ table weight and its seconds in that run, because the table's older nights preda
 growth. That run printed ui's score as 89.31%, below 90; that is A2061's score gap, not this
 layout's.
 
+**UI, 23 December 2026 (A2316).** [Run 51210773704](https://github.com/clintongormley/waitron/actions/runs/51210773704)
+lost jobs 52 and 69 twice at 50 minutes. The 76 jobs now divide into 53 ranges and 23 groups of
+whole files. Cutting navigation before `private read(` gave jobs 50 and 51 the same 246 mutations
+as the whole file in Stryker 10.1.1 (60 and 186). The [22 December reports](https://github.com/clintongormley/waitron/actions/runs/50977667985)
+gave those ranges 3,634 and 2,984 seconds of recorded work.
+
+The whole files use 22 December timings, with 23 December samples for files that changed between
+runs. Job 69 had no report. Only `i18n/search.ts` changed in that group (#6780). A focused run
+marked 26 of its 36 mutations static. Its weight of 6,618.2 borrows the old navigation weight
+from 22 December to put search alone in job 54 until it has a new measurement. The other groups
+weighed up to about 5,100 seconds in a local replay, including estimates for unmeasured files.
+Those sums measure work across workers, not elapsed time.
+
 **Refreshing the browser tables.** Download available reports from several runs into separate
 folders. Set `pkg` to `ui` or `ui-core` in the recipe you run from the repository root. Download
 with `gh run download <run id> -p "mutation-report-$pkg-shard-*" -D <scratch>/<run id>`.
@@ -1754,8 +1767,9 @@ table, and a file the table does not name uses the byte fallback. Files that run
 ranges are packed separately. Use the db-calibrated `scripts/mutation-costs.mjs` only for db. For ui,
 then replay the layout with `node scripts/mutation-shard.mjs ui <job> <total>` for every job, where
 `<total>` is the length of the `mutation-ui` caller's `shards` list in
-`.github/workflows/mutation.yml`, and check that `navigation-guard.ts` stays alone and runs apart
-from `page-language.ts`.
+`.github/workflows/mutation.yml`, and check that the two ranges of `navigation-guard.ts`
+each run alone. Keep the 6,618.2 weight for `i18n/search.ts` until you have a complete
+report from after #6780. Check its time before packing other files with it.
 
 ```js
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";

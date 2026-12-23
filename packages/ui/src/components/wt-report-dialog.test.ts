@@ -1,6 +1,6 @@
 import { localReportCopy } from "../problem-report-test-helpers.js";
-import { afterEach, expect, test, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { afterEach, expect, onTestFinished, test, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
 import { cleanup, mount, formMessageOf } from "../test-helpers.js";
 import type { WtTextarea } from "./wt-textarea.js";
 import type { WtButton } from "./wt-button.js";
@@ -284,9 +284,144 @@ test("never offers a direct send when local saving is absent", async () => {
   expect(el.shadowRoot!.textContent).toContain(copy.scope);
 });
 
+test("keeps a failed save editable and saves the revised report before offering Send", async () => {
+  const { el } = await cloudReady();
+  const root = el.shadowRoot!;
+  const pending = deferred<void>();
+  const save = vi
+    .fn<NonNullable<ReportDialogCloud["saveProblemReport"]>>()
+    .mockReturnValueOnce(pending.promise)
+    .mockResolvedValue(undefined);
+  el.cloud!.saveProblemReport = save;
+  const saved: CustomEvent[] = [],
+    edits: CustomEvent[] = [];
+  el.addEventListener("wt-description-saved", (e) => saved.push(e as CustomEvent));
+  el.addEventListener("wt-description-change", (e) => edits.push(e as CustomEvent));
+  const button = root.querySelector<WtButton>("[data-save]")!;
+  const field = root.querySelector<WtTextarea>("wt-textarea")!;
+  button.click();
+  await settle(el);
+  expect(button.loading).toBe(true);
+  expect(field.disabled).toBe(true);
+  pending.reject(new Error("offline"));
+  await pending.promise.catch(() => undefined);
+  await settle(el);
+  expect(await messageText(el)).toBe(localReportCopy.failed);
+  expect(field.disabled).toBe(false);
+  expect(sendButton(el)).toBeNull();
+  expect(saved).toEqual([]);
+
+  const input = field.shadowRoot!.querySelector("textarea")!;
+  input.value = "Printer jam";
+  input.dispatchEvent(new InputEvent("input", { bubbles: true, composed: true }));
+  expect(edits.map((e) => e.detail)).toEqual([{ value: "Printer jam", afterFailure: true }]);
+  el.description = input.value;
+  await settle(el);
+  expect(await messageText(el)).toBeFalsy();
+  await saveLocal(el);
+  expect(save).toHaveBeenLastCalledWith(
+    { reportId: "file", text: el.preview, description: "Printer jam" },
+    expect.any(AbortSignal),
+  );
+  expect(saved.map((e) => [e.detail, e.bubbles, e.composed])).toEqual([
+    [{ value: "Printer jam" }, true, true],
+  ]);
+  expect(root.querySelector(".words")?.textContent).toBe("Printer jam");
+  expect(root.querySelector('[slot="cancel"]')?.textContent?.trim()).toBe(localReportCopy.close);
+  expect(sendButton(el)).not.toBeNull();
+});
+
+test("keeps Save inside the dialog and saves no report without its id", async () => {
+  const { el } = await cloudReady();
+  const save = vi.fn(async () => {}),
+    click = vi.fn();
+  el.cloud!.saveProblemReport = save;
+  el.reportId = undefined;
+  await settle(el);
+  el.addEventListener("click", click);
+  el.shadowRoot!.querySelector<WtButton>("[data-save]")!.click();
+  expect(save).not.toHaveBeenCalled();
+  expect(click).not.toHaveBeenCalled();
+});
+
+test("keeps a successful retry when the interrupted save fails late", async () => {
+  const { el } = await cloudReady();
+  const pending = deferred<void>();
+  el.cloud!.saveProblemReport = () => pending.promise;
+  el.shadowRoot!.querySelector<WtButton>("[data-save]")!.click();
+  await settle(el);
+  el.cloud = fakeCloud().cloud;
+  await settle(el);
+  await saveLocal(el);
+  pending.reject(new Error("offline"));
+  await pending.promise.catch(() => undefined);
+  await settle(el);
+  expect(el.shadowRoot!.querySelector("wt-modal")?.heading).toBe(localReportCopy.saved);
+  expect(await messageText(el)).toBeFalsy();
+});
+
+test("shows an interrupted save after reconnect and ignores the old answer", async () => {
+  const { el } = await cloudReady();
+  const pending = deferred<void>();
+  el.cloud!.saveProblemReport = () => pending.promise;
+  const saved = vi.fn();
+  el.addEventListener("wt-description-saved", saved);
+  const root = el.shadowRoot!;
+  root.querySelector<WtButton>("[data-save]")!.click();
+  await settle(el);
+  el.cloud = fakeCloud().cloud;
+  await settle(el);
+  expect(await messageText(el)).toBe(localReportCopy.failed);
+  pending.resolve();
+  await pending.promise;
+  await settle(el);
+  expect(saved).not.toHaveBeenCalled();
+  expect(await messageText(el)).toBe(localReportCopy.failed);
+  expect(root.querySelector<WtButton>("[data-save]")!.loading).toBe(false);
+});
+
+test.each(["sent", "queued"] as const)(
+  "keeps a %s report on screen across reconnect",
+  async (delivery) => {
+    const [width, height] = [window.innerWidth, window.innerHeight];
+    onTestFinished(() => page.viewport(width, height));
+    await page.viewport(390, 844);
+    const { el, sends } = await cloudReady();
+    const root = el.shadowRoot!;
+    const actions = root.querySelector("wt-form-actions")!;
+    expect(actions.hasAttribute("stacked")).toBe(true);
+    const modal = root.querySelector<WtModal>("wt-modal")!;
+    expect(modal.size).toBe("standard");
+    root.querySelector<WtButton>("[data-save]")!.focus();
+    await saveLocal(el);
+    const close = root.querySelector('[slot="cancel"]');
+    expect(root.activeElement).toBe(close);
+    expect(actions.hasAttribute("stacked")).toBe(true);
+    expect(root.querySelector(".description-notice")?.textContent).toBe(localReportCopy.saved);
+    expect(root.querySelector("wt-textarea")).toBeNull();
+    expect(root.querySelector("[data-save]")).toBeNull();
+    expect(root.querySelector(".words")).toBeNull();
+    sendButton(el)!.focus();
+    expect(root.activeElement).toBe(sendButton(el));
+    await sendAnswered(el, sends, (p) => p.resolve({ delivery }));
+    expect(root.activeElement).toBe(close);
+    expect(modal.size).toBe("compact");
+    expect(actions.hasAttribute("stacked")).toBe(false);
+    el.cloud = fakeCloud().cloud;
+    await settle(el);
+    expect(statusText(el)).toBe(words[delivery]);
+    expect(sendButton(el)).toBeNull();
+    expect(root.querySelector("[data-save]")).toBeNull();
+  },
+);
+
 test("loads the Cloud preview once on opening and shows the Cloud copy around it", async () => {
+  const [width, height] = [window.innerWidth, window.innerHeight];
+  onTestFinished(() => page.viewport(width, height));
+  await page.viewport(1024, 768);
   const { el, cloud } = await cloudReady();
   expect(cloud.previewProblemReport).toHaveBeenCalledTimes(1);
+  expect(el.shadowRoot!.querySelector("wt-form-actions")!.hasAttribute("stacked")).toBe(false);
   const text = el.shadowRoot!.textContent!;
   expect(text).toContain(cloudCopy.local!.scope);
   expect(text).not.toContain(copy.scope);
