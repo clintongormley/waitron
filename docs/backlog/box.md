@@ -1890,7 +1890,6 @@ Of the two slices from those answers, 9b, the box sets its own clock from a conf
 ## A1612. Restore a backup
 
 - Move the countdown's time question into **Check the time**, with **Try again** and **Cancel** on one row.
-- Show when the backup location holds a newer backup (part 7). The warning is still a line.
 
 ## A1323. One master key for the venue
 

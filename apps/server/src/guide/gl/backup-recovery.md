@@ -74,6 +74,8 @@ Despois escolle **Revisa a copia**. A páxina amosa o local, a empresa, a data d
 
 En «Restaurar esta copia de seguridade?», comproba de cando é a copia. Para a localización das copias de seguridade, **Descoñecida** significa que o servidor non ten a data da última escritura nesa localización. Poden faltar vendas e cambios recentes. A restauración substitúe a base de datos deste servidor. Perderás as vendas e os cambios posteriores á copia.
 
+Se a copia en directo da túa localización das copias de seguridade se actualizou despois de crear o ficheiro que escolliches, a páxina indícao e amosa a súa data en **Copia en directo**. Escolle **Usa a copia en directo** para revisar esa copia, coa localización e a chave mestra xa cubertas. **Volve** lévate de novo ao ficheiro.
+
 En **Antes de restaurar**, marca cada afirmación só cando saibas que se cumpre.
 
 - Ningún outro servidor activo ten vendas máis recentes.

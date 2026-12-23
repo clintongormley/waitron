@@ -1075,7 +1075,8 @@ What each element sends, and what its code does not show at a glance:
   (`MASTER_KEY_FIELD_WORDS`). The field calls `wrongKey(null)` for a mistyped 28-symbol key. A server's refusal of the key goes in `error`, worded by the host and
   cleared on `wt-change`. A test awaits `pdfRead` rather than polling. It stops its scanner's
   `wt-qr-read` and `wt-qr-unavailable` at the scanner, and every inner event. `wt-change` —
-  `{ masterKey? }`, only while the field holds a whole key.
+  `{ masterKey? }`, only while the field holds a whole key. `fill(key)` shows a key the host already
+  holds and counts it as unsaved. Pass `{ openedWith: true }` for a key the form opened with.
 - `wt-qr-scanner`: every word comes from the caller. It keeps reading after every code until
   `stop()`, so a caller that refuses a code sets `message` and lets it go on.
   The shared red line appears below the video. `freeze()` stops it

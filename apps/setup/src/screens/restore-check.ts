@@ -168,6 +168,8 @@ export class SetupRestoreCheck extends LitElement {
   /** The old-box check's refusal, in the shell's words. */
   @state() private checkRefusal?: Message;
   @state() private checking = false;
+  /** The person changed an answer after the page's last red line, so it no longer stands. */
+  @state() private answeredSince = false;
 
   private readonly feedback = new FormFeedback(this);
   readonly #oldBoxPrompt = new OldBoxPrompt();
@@ -229,7 +231,10 @@ export class SetupRestoreCheck extends LitElement {
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
-    if (changed.has("refusal")) this.feedback.newRefusal("refusal");
+    if (changed.has("refusal")) {
+      this.feedback.newRefusal("refusal");
+      this.answeredSince = false;
+    }
     const opensOnKey = changed.has("preview") && this.#keyMissing;
     if (changed.has("preview") || this.#evidenceStale) {
       this.#evidenceStale = false;
@@ -287,6 +292,7 @@ export class SetupRestoreCheck extends LitElement {
 
   #edit(next: Partial<Draft>): void {
     this.draft = { ...this.draft, ...next };
+    this.answeredSince = true;
     this.#scope?.changed();
   }
 
@@ -322,6 +328,7 @@ export class SetupRestoreCheck extends LitElement {
   #pressRestore(preview: RestorablePreview): void {
     this.feedback.press("refusal");
     this.#oldBoxPrompt.press();
+    this.answeredSince = false;
     if (this.checking) return;
     this.checkRefusal = undefined;
     if (this.#invalidCount() > 0) {
@@ -385,6 +392,7 @@ export class SetupRestoreCheck extends LitElement {
       const { keyName } = (event as CustomEvent<{ keyName?: string | null }>).detail;
       this.otherKey = keyName === undefined ? {} : { keyName };
       this.#edit({ otherKey: "" });
+      this.answeredSince = false;
       this.#leaveWaiting("[data-test=other-key]");
     });
     this.entry = entry;
@@ -465,9 +473,22 @@ export class SetupRestoreCheck extends LitElement {
       </fieldset>`;
   }
 
-  #facts(preview: RecoveryBackupPreview, lossLine: boolean): TemplateResult {
+  /** The file's own backup location, when it was written after the file was made. */
+  get #liveBackup(): RecoveryBackupPreview["liveLocation"] {
+    return this.source === "file" ? this.preview?.liveLocation : undefined;
+  }
+
+  /** `answer`, or that the live backup is newer when nothing said since the last change stands. */
+  #redLine(answer: string): string {
+    if (this.#liveBackup === undefined) return answer;
+    const stands = !this.answeredSince && (answer !== "" || this.#askingOldBox);
+    return stands ? answer : t("restore.review.live_newer");
+  }
+
+  #facts(preview: RecoveryBackupPreview, checkPage: boolean): TemplateResult {
     return restoreFacts(preview, {
-      lossLine,
+      lossLine: checkPage,
+      ...(checkPage ? { liveBackupAt: this.#liveBackup?.writtenAt } : {}),
       ...(this.source === "location" ? { location: { lastWriteAt: this.lastWriteAt } } : {}),
     });
   }
@@ -516,6 +537,7 @@ export class SetupRestoreCheck extends LitElement {
     if (!canRestore(preview)) return this.#cannotRestore(preview);
     if (this.entry) return this.#waiting(preview, this.entry);
     const invalid = this.#invalidCount();
+    const offersLive = this.#liveBackup?.bucket !== undefined;
     const bottom = bottomMessage(
       this.checkRefusal
         ? this.checkRefusal()
@@ -536,18 +558,28 @@ export class SetupRestoreCheck extends LitElement {
         onChange: (checked) => this.#edit({ oldBoxGone: checked }),
       })}
       ${this.#oldBoxPrompt.successorQuestion(() => this.#edit({}))}
-      <wt-form-actions .error=${bottom}>
+      <wt-form-actions .error=${this.#redLine(bottom)}>
         <wt-button variant="ghost" slot="cancel" data-test="back" @click=${() => this.#back()}
           >${t("restore.back")}</wt-button
         >
         <wt-button
-          variant="primary"
+          variant=${offersLive ? "secondary" : "primary"}
           data-test="restore"
           ?disabled=${invalid > 0}
           ?loading=${this.checking}
           @click=${() => this.#pressRestore(preview)}
           >${t("restore.submit")}</wt-button
         >
+        ${
+          offersLive
+            ? html`<wt-button
+                variant="primary"
+                data-test="use-live"
+                @click=${() => this.dispatchEvent(new CustomEvent("use-live-backup", { bubbles: true, composed: true }))}
+                >${t("restore.review.use_live")}</wt-button
+              >`
+            : nothing
+        }
       </wt-form-actions>`;
   }
 }

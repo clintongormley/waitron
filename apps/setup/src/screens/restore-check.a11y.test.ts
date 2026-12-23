@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { setLocale } from "../i18n/t.js";
 import {
+  REVIEWED_BUCKET,
   checkPreview as preview,
   cleanupWidgets,
   expectNoA11yViolations,
@@ -24,6 +25,18 @@ const states: [string, Partial<SetupRestoreCheck>, boolean][] = [
   ["old box live", { liveSince: new Date(2026, 11, 12, 20, 14).toISOString(), kept: true }, true],
   ["named replacement", { preview: preview({ successorNodeId: SUCCESSOR }) }, true],
   ["unnamed replacement", { preview: preview({ successorNodeId: null }), kept: true }, false],
+  [
+    "newer live backup",
+    {
+      preview: preview({
+        liveLocation: {
+          writtenAt: new Date(2026, 11, 12, 20, 14).toISOString(),
+          bucket: REVIEWED_BUCKET.bucket,
+        },
+      }),
+    },
+    false,
+  ],
   ["cannot restore", { preview: preview({ fiscalSelection: undefined }) }, false],
 ];
 

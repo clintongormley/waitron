@@ -73,9 +73,16 @@ export interface RestoreRequestDetail extends RecoveryRestoreCredentials {
 /**
  * What the shell keeps, in page memory only, of a refused request to draw it again: never its
  * recovery operation or a second master key typed for the authorisation. It keeps the master key
- * that opens the file, so the form can be sent again.
+ * that opens the file, so the form can be sent again. `selectedSourceId` is absent when nothing
+ * was sent and the request only fills in the page.
  */
-export type KeptRestoreRequest = Omit<RestoreRequestDetail, keyof RecoveryRestoreCredentials>;
+export type KeptRestoreRequest = Kept<RestoreRequestDetail>;
+
+type Kept<T extends RecoveryRestoreCredentials & { selectedSourceId: string }> = Omit<
+  T,
+  keyof RecoveryRestoreCredentials | "selectedSourceId"
+> &
+  Partial<Pick<T, "selectedSourceId">>;
 
 export function dispatchRestoreRequested(el: EventTarget, request: RestoreRequestDetail): void {
   el.dispatchEvent(
@@ -90,10 +97,7 @@ export function dispatchRestoreRequested(el: EventTarget, request: RestoreReques
 export type BucketRestoreRequestDetail = BucketRestoreBody;
 
 /** Kept only in page memory. The separate proof for authorising placement is entered again. */
-export type KeptBucketRestoreRequest = Omit<
-  BucketRestoreRequestDetail,
-  keyof RecoveryRestoreCredentials
->;
+export type KeptBucketRestoreRequest = Kept<BucketRestoreRequestDetail>;
 
 export interface BucketRestoreRequested {
   request: BucketRestoreRequestDetail;

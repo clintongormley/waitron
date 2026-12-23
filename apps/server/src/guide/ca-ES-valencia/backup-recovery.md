@@ -175,6 +175,10 @@ teua ubicació figura com a **Desconeguda**, el servidor no sap quan s’hi van 
 Hi poden faltar vendes i canvis recents. La restauració substituïx la base de dades d’este servidor.
 Perdràs les vendes i els canvis posteriors a la còpia.
 
+Si la còpia en directe de la teua ubicació es va actualitzar després de crear el fitxer que has triat, la pàgina
+ho indica i en mostra la data a **Còpia en directe**. Tria **Fes servir la còpia en directe** per a revisar esta
+còpia, amb la ubicació i la clau mestra ja emplenades. **Enrere** et torna al fitxer.
+
 A **Abans de restaurar**, marca cada casella només quan hages comprovat que l’afirmació és certa.
 
 - Cap altre servidor en funcionament té vendes més recents.

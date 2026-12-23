@@ -34,6 +34,7 @@ import "../widgets/drive-backups.js";
 import type { RecoveryEntryField } from "./recovery-entry.js";
 import "./recovery-copy.js";
 import { RestoreReturn } from "./restore-return.js";
+import { dispatchLiveBackupRequested } from "../live-backup.js";
 
 interface RestoreForm {
   file?: DriveFileChoice;
@@ -243,6 +244,13 @@ export class SetupRestoreScreen extends LitElement {
     });
   }
 
+  #useLiveBackup(): void {
+    const { file, masterKey } = this;
+    const bucket = this.#return.preview?.liveLocation?.bucket;
+    if (file !== undefined && bucket !== undefined)
+      dispatchLiveBackupRequested(this, { file, masterKey, bucket });
+  }
+
   override render(): TemplateResult {
     const shownRefusal = this.otherKey === undefined ? this.#shownRefusal : undefined;
     const refused = this.#refusalUnder(shownRefusal);
@@ -327,7 +335,7 @@ export class SetupRestoreScreen extends LitElement {
     return html`
       ${this.#return.preview === undefined ? pageBefore : nothing}
       <setup-recovery-copy
-        .kept=${this.#return.returned}
+        .kept=${this.#return.returned && this.request?.selectedSourceId !== undefined}
         .errorMessage=${this.#return.returned ? this.errorMessage : undefined}
         .refusal=${this.refusal}
         .liveSince=${this.liveSince}
@@ -341,6 +349,10 @@ export class SetupRestoreScreen extends LitElement {
         @restore-check-confirmed=${(event: CustomEvent<RestoreCheckConfirmedDetail>) => {
           event.stopPropagation();
           this.#confirmed(event.detail);
+        }}
+        @use-live-backup=${(event: Event) => {
+          event.stopPropagation();
+          this.#useLiveBackup();
         }}
         .api=${this.api}
         .boxAddress=${this.boxAddress}

@@ -11,6 +11,8 @@ export function restoreFacts(
   preview: RecoveryBackupPreview,
   options: {
     lossLine: boolean;
+    /** When the file's own backup location was last written, if after the file was made. */
+    liveBackupAt?: string;
     /**
      * A backup location's copy, with the old box's last write as the box gave it when it refused.
      * Its `createdAt` can be older than the last sale, so it never stands in for the last write.
@@ -47,6 +49,16 @@ export function restoreFacts(
               html`${before}<time datetime=${made}>${madeShown}</time>${after}`,
             )}`,
     )}
+    ${
+      options.liveBackupAt === undefined
+        ? nothing
+        : detailRow(
+            t("restore.facts.live_backup"),
+            html`<time class="whole" datetime=${options.liveBackupAt}
+              >${localTime(options.liveBackupAt, "absolute") ?? options.liveBackupAt}</time
+            >`,
+          )
+    }
     ${detailRow(t("restore.facts.mode"), modePill(live ? "live" : "not-live", "mode"))}
   </dl>`;
 }
@@ -95,7 +107,8 @@ export const restoreFactsStyles: CSSResultGroup = [
       display: block;
       margin-top: var(--wt-space-1);
     }
-    .loss time {
+    .loss time,
+    .whole {
       white-space: nowrap;
     }
     .sub {
