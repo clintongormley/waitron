@@ -88,6 +88,8 @@ export function counterReadyZones(zones: readonly CounterZoneSummary[]): Counter
 export function watchCounterOrders(live: TillLiveConnection | undefined, run: () => void) {
   return liveGate(live, {
     types: [
+      "collection_schedule",
+      "products",
       "working_orders",
       "working_order_lines",
       "ticket_items",

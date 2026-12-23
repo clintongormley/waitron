@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import type { LitElement } from "lit";
+import { liveConnectionFixture } from "../../test/live-connection.js";
 import { heldTable } from "../../test/bill-pay-app.js";
 import type { CounterWaitingOrder, HeldOrderSummary } from "../api/orders-api.js";
 import { galicianKitchen } from "../i18n/strings/kitchen.js";
@@ -618,4 +619,41 @@ it("keeps the dish and quantity visible beside a late start in the desktop colum
   expect(dishes.querySelector("span")!.getBoundingClientRect().right).toBeLessThanOrEqual(
     dishes.getBoundingClientRect().right,
   );
+});
+
+it.each(["products", "collection_schedule"])(
+  "refreshes the connected counter on %s",
+  async (type) => {
+    const live = liveConnectionFixture();
+    try {
+      const refresh = vi.fn();
+      await mountWidget<TillCounterFloor>("till-counter-floor", { live: live.connection, refresh });
+      live.ready();
+      await vi.waitFor(() => expect(refresh).toHaveBeenCalled());
+      refresh.mockClear();
+      live.change(type);
+      await vi.waitFor(() => expect(refresh).toHaveBeenCalled());
+    } finally {
+      live.connection.stop();
+    }
+  },
+);
+
+it("does not count the time spent paying as a late kitchen start", async () => {
+  const order = {
+    ...open,
+    settledAt: "2030-07-01T10:21:30.000Z",
+    collection: {
+      wantedAt: "2030-07-01T10:30:00.000Z",
+      prepareAt: "2030-07-01T10:20:00.000Z",
+      releasedAt: "2030-07-01T10:21:31.000Z",
+    },
+  };
+  const { el } = await mountWidget<TillCounterFloor>("till-counter-floor", {
+    zoneId: "zone-counter",
+    waiting: [order],
+  });
+  const row = el.shadowRoot!.querySelector("till-counter-waiting")!.shadowRoot!;
+  expect(row.querySelector(".state")?.textContent).toContain("Croquetas");
+  expect(row.querySelector(".lateness")).toBeNull();
 });

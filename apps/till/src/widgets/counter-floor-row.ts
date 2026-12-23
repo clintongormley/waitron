@@ -11,6 +11,7 @@ import { orderNumber } from "./order-number.js";
 type RowOrder = {
   id: string;
   orderNumber: number;
+  settledAt?: string | null;
   formerNumbers?: number[];
   items: OrderPreviewItem[];
 };
@@ -56,7 +57,10 @@ export function counterFloorRow(order: RowOrder, now: number, options: CounterFl
   const lateStart =
     collection &&
     (collection.releasedAt ? Date.parse(collection.releasedAt) : now) -
-      Date.parse(collection.prepareAt) >=
+      Math.max(
+        Date.parse(collection.prepareAt),
+        order.settledAt ? Date.parse(order.settledAt) : 0,
+      ) >=
       60_000;
   const online = collection ? html`<span>${t("counter.online")}${SEPARATOR}</span>` : nothing;
   const flags =
