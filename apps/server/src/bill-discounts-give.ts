@@ -392,6 +392,7 @@ async function holdDiscount(
       tx,
       orderId,
       async () => figures?.total ?? (await storedOrderTotal(tx, orderId)),
+      "adjustment",
     );
   }
   return {

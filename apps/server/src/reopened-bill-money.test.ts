@@ -363,6 +363,34 @@ describe("the money on a reopened bill", () => {
     expect(read.get(billId)).toEqual({ due: 5000, kept: 5200, owed: -200 });
   });
 
+  it.each(["cancel", "discount"])(
+    "leaves €4 to refund from the advance after a €9 %s and €5 cash refund",
+    async (edit) => {
+      const billId = await seated("Salad", "Small plate", "Soup bowl");
+      await advance(billId, "20.00");
+      const cashId = await pay(billId, "cash", "5.00");
+      ok(await reopenInPlace(venue(), billId));
+      const filed = fiscalRecordCount(venue());
+
+      if (edit === "cancel") {
+        ok(
+          await cancelItemHttp(venue().db, venue().app, venue().cookie, billId, 3, undefined, {
+            reasonId: await inTx(venue(), cancelReasonId),
+            approver: { personId: venue().adminId, pin: "1234" },
+          }),
+        );
+      } else {
+        ok(await discountDish(billId, "Salad", "9.00"));
+      }
+      expect(await balanceOf(billId)).toMatchObject({ total: "16.00", overpaid: "9.00" });
+      ok(await refund(billId, cashId, "5.00", { overpaid: true }));
+      expect(await balanceOf(billId)).toMatchObject({ overpaid: "4.00" });
+      expect(await moneyOf(billId)).toEqual({ due: -400, kept: 0, owed: -400 });
+      expect(await statusOf(venue(), billId)).toBe("open");
+      expect(fiscalRecordCount(venue())).toBe(filed);
+    },
+  );
+
   it("marks the party paid when it closes paid by its advance alone", async () => {
     const billId = await seated("Salad bowl", "Small plate");
     await advance(billId, "20.00");

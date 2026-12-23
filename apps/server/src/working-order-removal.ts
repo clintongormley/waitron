@@ -210,7 +210,12 @@ export async function removeFromLine(
     }
     const regrouped = keepPrices ? 0 : await regroupAfterRemoval(tx, tabId);
     if (!allowBelowAdvances)
-      await refuseBelowAdvances(tx, tabId, () => storedOrderTotal(tx, tabId));
+      await refuseBelowAdvances(
+        tx,
+        tabId,
+        () => storedOrderTotal(tx, tabId),
+        slipKind === "VOID" ? "adjustment" : undefined,
+      );
     await partyAfterEdit(
       tx,
       tabId,
@@ -233,7 +238,13 @@ export async function removeFromLine(
     );
   await reduceLine(tx, target, removed, keptExtrasOf(children, target.quantity));
   const regrouped = keepPrices ? 0 : await regroupAfterRemoval(tx, tabId);
-  if (!allowBelowAdvances) await refuseBelowAdvances(tx, tabId, () => storedOrderTotal(tx, tabId));
+  if (!allowBelowAdvances)
+    await refuseBelowAdvances(
+      tx,
+      tabId,
+      () => storedOrderTotal(tx, tabId),
+      slipKind === "VOID" ? "adjustment" : undefined,
+    );
   await partyAfterEdit(tx, tabId, [], operatorId, attendance);
   return regrouped;
 }
@@ -391,7 +402,13 @@ export async function removePortions(
     operatorId,
   );
   const regrouped = keepPrices ? 0 : await regroupAfterRemoval(tx, tabId);
-  if (!allowBelowAdvances) await refuseBelowAdvances(tx, tabId, () => storedOrderTotal(tx, tabId));
+  if (!allowBelowAdvances)
+    await refuseBelowAdvances(
+      tx,
+      tabId,
+      () => storedOrderTotal(tx, tabId),
+      slipKind === "VOID" ? "adjustment" : undefined,
+    );
   await partyAfterEdit(tx, tabId, groupIds, operatorId, attendance);
   return regrouped;
 }

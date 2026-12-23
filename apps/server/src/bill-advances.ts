@@ -1,3 +1,4 @@
+import { isReopenedIn } from "./reopened-party-guard.js";
 import { paymentStaffId } from "./request-config.js";
 import "./errors.js";
 import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
@@ -391,23 +392,25 @@ function keptCredit(
   return { groups: [{ rate, ...splitGross(applied, rate) }], gross: applied };
 }
 
-/** Refuse (D4) a bill whose `left` total is less than its advances credit; with none, `left` is not
- * worked out. */
+/** A reopened bill can refund an advance after a cancellation or discount. Moving dishes
+ * must still leave enough on the original bill to cover its advances. */
 export async function refuseBelowAdvances(
   tx: Transaction,
   billId: string,
   left: () => Promise<Decimal>,
+  edit?: "adjustment",
 ): Promise<void> {
   const credits = (await readBillAdvances(tx, [billId])).credits.get(billId);
   if (credits === undefined) return;
   const credited = sumDecimals(credits.map((credit) => credit.gross));
   const excess = subtractDecimal(credited, await left());
-  if (compareDecimal(excess, ZERO) > 0)
-    throw new AppError("bill.below_advances", {
-      workingOrderId: billId,
-      advances: money(credited),
-      excess: money(excess),
-    });
+  if (compareDecimal(excess, ZERO) <= 0) return;
+  if (edit === "adjustment" && (await isReopenedIn(tx, null, billId))) return;
+  throw new AppError("bill.below_advances", {
+    workingOrderId: billId,
+    advances: money(credited),
+    excess: money(excess),
+  });
 }
 
 /**
