@@ -25,6 +25,8 @@ export interface PrintAgentRow {
   /** Null when the agent has reported nothing recently. */
   bluetooth: "available" | BluetoothUnavailableReason | null;
   lastSeenAt: string | null;
+  /** Heard from within the box's own silence limit, by the box's clock. */
+  answering: boolean;
   enrolledAt: string;
 }
 /** The agent's reason codes (`BLUETOOTH_UNAVAILABLE_REASONS`, packages/print-agent/src/client.ts),

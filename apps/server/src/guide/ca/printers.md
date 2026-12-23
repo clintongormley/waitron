@@ -84,6 +84,8 @@ desat de la impressora de tiquets.
 
 Si una impressora de xarxa no respon, comprova que estigui encesa i que el cable
 de xarxa estigui connectat. Si és USB o Bluetooth, comprova la connexió amb l’agent.
+Si la línia de sota l’estat diu **L’agent d’impressió no respon**, obre **Agents** per veure on
+s’executa. Comprova que aquell dispositiu estigui encès i connectat a la xarxa.
 
 Per canviar el nom, l’amplada del paper, la resolució, el calaix o l’ús portàtil
 d’una impressora de tiquets, tria **Edita**. Si és de xarxa, també pots canviar
@@ -213,8 +215,8 @@ es poden tornar a imprimir a la impressora original.
 
 Durant set dies pots tornar a imprimir un tiquet de devolució.
 
-Pots traslladar un treball pendent si la impressora està desactivada o no la
-detecta cap agent. Quan el trasllades, la cua en cancel·la la impressió a la primera
+Pots traslladar un treball pendent si la impressora està desactivada, o si és
+USB o Bluetooth i no la detecta cap agent. Quan el trasllades, la cua en cancel·la la impressió a la primera
 impressora. Per buscar més enllà dels últims 100 treballs, tria **Treballs d’impressió més antics**.
 
 Si la cua indica que les dades del document han caducat, obre **Comandes** per

@@ -10,6 +10,7 @@ export const kitchenAgent: PrintAgentRow = {
   spare: null,
   bluetooth: null,
   lastSeenAt: null,
+  answering: false,
   setupUrl: null,
   enrolledAt: "2026-08-20T09:00:00.000Z",
 };

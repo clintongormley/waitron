@@ -123,6 +123,12 @@ export const printerListStyles = css`
   .printer-list {
     container-type: inline-size;
   }
+  @container (inline-size < 1000px) {
+    /* With the dense cell's own padding, leaves the same room as the wider list's cells. */
+    #printers-table:not([phone-rows])::part(printer-status-detail) {
+      margin-block-end: calc(var(--wt-space-3) - var(--wt-table-cell-padding-block));
+    }
+  }
   @container (inline-size >= 1000px) {
     #printers-table {
       --wt-table-cell-padding-inline: var(--wt-space-2);
@@ -204,10 +210,17 @@ export const printerAttentionStatuses: PrinterListStatus[] = [
   ...(Object.keys(HOLD_STATUS) as Hold[]),
 ];
 
+const DEMO_PRINTER_KEY = "WAITRON-DEMO-PRINTER";
+
 function missingLocalReport(facts: StatusFacts): boolean {
   const local = facts.transport === "usb" || facts.transport === "bluetooth";
   // The practice printer has no physical agent reporting its USB key.
-  return local && facts.seenNow === false && facts.localKey !== "WAITRON-DEMO-PRINTER";
+  return local && facts.seenNow === false && facts.localKey !== DEMO_PRINTER_KEY;
+}
+
+/** Neither a printer that fetches its own jobs nor the practice printer prints through an agent. */
+function printsThroughAgent(facts: StatusFacts): boolean {
+  return facts.transport !== "cloud_poll" && facts.localKey !== DEMO_PRINTER_KEY;
 }
 
 export function printerListStatus(facts: StatusFacts): PrinterListStatus {
@@ -218,6 +231,28 @@ export function printerListStatus(facts: StatusFacts): PrinterListStatus {
   if (facts.printerHold) return facts.printerHold;
   if (failure) return "failed";
   return facts.lastPrintAt ? "working" : "unused";
+}
+
+/** `agents` are an office printer's own agent, or every agent for the rest; undefined until read. */
+function listStatus(
+  facts: StatusFacts,
+  agents: PrintAgentRow[] | undefined,
+): Pick<PrinterTableRow, "status" | "agentSilent"> {
+  const status = printerListStatus(facts);
+  const active = agents?.filter((agent) => agent.active);
+  if (
+    active === undefined ||
+    active.some((agent) => agent.answering) ||
+    !(status === "working" || status === "unused" || status === "unreachable") ||
+    !printsThroughAgent(facts)
+  )
+    return { status, agentSilent: false };
+  return { status: "unreachable", agentSilent: active.length > 0 };
+}
+
+/** Why a printer with no failed attempt can't be reached. */
+export function printerUnreachableReason({ agentSilent }: PrinterTableRow): string {
+  return t(agentSilent ? "printers.list_agent_silent" : "printers.list_no_agent_sees");
 }
 
 function isHold(status: PrinterListStatus): status is Hold {
@@ -245,7 +280,7 @@ function printerStatusParts(row: PrinterTableRow) {
   if (status === "unreachable" || isHold(status) || status === "failed") {
     const reason = isHold(status)
       ? t(HOLD_STATUS[status][1])
-      : attempt || (status === "unreachable" ? t("printers.list_no_agent_sees") : "");
+      : attempt || (status === "unreachable" ? printerUnreachableReason(row) : "");
     detail = reason && waiting ? html`${reason}${"\u00a0· "}${waiting}` : reason || waiting;
   }
   if (canAddAgain) detail = t("printers.add_again_hint");
@@ -287,6 +322,8 @@ export type PrinterTableRow = (
   { kind: "receipt"; printer: Printer } | { kind: "a4"; row: PagePrinterRow }
 ) & {
   status: PrinterListStatus;
+  /** Can't be reached: it has active agents and none of them answers. */
+  agentSilent: boolean;
   pending: number | null;
   failureAt: string | null;
 };
@@ -463,6 +500,7 @@ export function printerListRows(
   summaries: ReadonlyMap<string, PagePrinterJobSummary>,
   devices: DiscoveredPrinter[],
   discoveryKnown: boolean,
+  agents?: PrintAgentRow[],
 ): PrinterTableRow[] {
   const seen = new Set(
     devices.filter((report) => report.seenNow).map((report) => report.printerId),
@@ -475,7 +513,7 @@ export function printerListRows(
         printer,
         pending: printer.pendingJobs,
         failureAt: missingLocalReport(facts) ? null : printer.lastDeliveryFailureAt,
-        status: printerListStatus(facts),
+        ...listStatus(facts, agents),
       };
     }),
     ...offices.map((row) => {
@@ -485,7 +523,10 @@ export function printerListRows(
         row,
         pending: summary?.pendingJobs ?? null,
         failureAt: summary?.lastDeliveryFailureAt ?? null,
-        status: printerListStatus({ active: row.active, ...summary }),
+        ...listStatus(
+          { active: row.active, ...summary },
+          agents?.filter(({ id }) => id === row.agentId),
+        ),
       };
     }),
   ];

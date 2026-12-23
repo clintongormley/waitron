@@ -20,6 +20,7 @@ import { settingsRows, type SettingsRow } from "../widgets/settings-card.js";
 import {
   printerAttentionStatuses,
   printerStatusLabel,
+  printerUnreachableReason,
   printerTime,
   PRINTER_USAGE_READS,
   venueUses,
@@ -153,7 +154,7 @@ function renderSummary(row: PrinterTableRow, details: PrinterDetails): TemplateR
           failureAt,
         )
       : status === "unreachable"
-        ? `${t("printers.list_no_agent_sees")}.`
+        ? `${printerUnreachableReason(row)}.`
         : "";
   const latest = lastPrintAt
     ? t(

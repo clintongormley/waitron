@@ -146,6 +146,7 @@ const agents: PrintAgentRow[] = [
     spare: null,
     bluetooth: null,
     lastSeenAt: "2026-08-25T14:30:00.000Z",
+    answering: true,
     setupUrl: null,
     enrolledAt: "2026-08-20T09:00:00.000Z",
   },
@@ -159,6 +160,7 @@ const agents: PrintAgentRow[] = [
     spare: null,
     bluetooth: null,
     lastSeenAt: null,
+    answering: false,
     setupUrl: null,
     enrolledAt: "2026-08-19T09:00:00.000Z",
   },
@@ -18108,6 +18110,112 @@ describe("one table for every printer", () => {
     await expect.poll(() => banner.shadowRoot!.querySelector("wt-button")).toBeNull();
   });
 
+  it("says the print agent isn't answering in the row, the count and the details until it answers again", async () => {
+    const liveData = new LiveData();
+    const lastPrintAt = "2026-11-25T18:00:00Z";
+    const unreachable = t("printers.list_unreachable");
+    const silent = t("printers.list_agent_silent");
+    const working = t("printers.list_working");
+    const waiting = fill("printers.list_waiting", { count: "1" });
+    const { el, api } = await mountTable({
+      liveData,
+      listAgents: vi.fn().mockResolvedValue([{ ...agents[0]!, answering: false }]),
+      listPrinters: vi.fn().mockResolvedValue([{ ...printers[0]!, pendingJobs: 1, lastPrintAt }]),
+      listPagePrinters: vi.fn().mockResolvedValue([]),
+    });
+    const row = () => rowOf(el, "p1").textContent;
+    const attention = () => q(el, "[data-test=printer-attention]")?.textContent;
+    expect(row()).toContain(unreachable);
+    expect(row()).toContain(`${silent}\u00a0· ${waiting}`);
+    expect(attention()).toContain(t("printers.list_attention_one"));
+    await openPrinterDetails(el);
+    const summary = () => q(el, "[data-test=printer-section-status]")!;
+    expect(summary().dataset.tone).toBe("danger");
+    expect(summary().querySelector("h3")?.textContent?.trim()).toBe(unreachable);
+    const sentence = timeSentence(summary().querySelector("p"));
+    expect(sentence.text.startsWith(`${silent}. ${t("printers.summary_printed")}`)).toBe(true);
+    expect(sentence.at).toBe(lastPrintAt);
+
+    vi.mocked(api.listAgents).mockResolvedValue([{ ...agents[0]!, answering: true }]);
+    liveData.invalidate([{ type: "print_agents", id: "a1" }]);
+    await expect.poll(row).toContain(working);
+    expect(row()).toContain(waiting);
+    expect(row()).not.toContain(silent);
+    expect(attention()).toBeUndefined();
+    expect(summary().querySelector("h3")?.textContent?.trim()).toBe(working);
+    expect(summary().textContent).not.toContain(silent);
+  });
+
+  it("does not call the print agent silent when the agents could not be read", async () => {
+    const { el } = await mountTable({
+      listAgents: vi.fn().mockRejectedValue({ code: "server.internal" }),
+      listPrinters: vi
+        .fn()
+        .mockResolvedValue([
+          { ...printers[0]!, pendingJobs: 1, lastPrintAt: "2026-11-25T18:00:00Z" },
+        ]),
+    });
+    expect(rowOf(el, "p1").textContent).toContain(t("printers.list_working"));
+    expect(rowOf(el, "p1").textContent).not.toContain(t("printers.list_agent_silent"));
+  });
+
+  it("does not call the print agent silent before the agents have been read", async () => {
+    const { el } = await mountTable({
+      listAgents: vi.fn(() => new Promise<PrintAgentRow[]>(() => {})),
+      // Another list failing opens the page before the agents answer.
+      listPrinterProfiles: vi.fn().mockRejectedValue({ code: "server.internal" }),
+      listPrinters: vi
+        .fn()
+        .mockResolvedValue([
+          { ...printers[0]!, pendingJobs: 1, lastPrintAt: "2026-11-25T18:00:00Z" },
+        ]),
+    });
+    expect(rowOf(el, "p1").textContent).toContain(t("printers.list_working"));
+    expect(rowOf(el, "p1").textContent).not.toContain(t("printers.list_agent_silent"));
+  });
+
+  it("keeps the failed attempt in a network printer's details while no print agent answers", async () => {
+    const { el } = await mountTable({
+      listAgents: vi.fn().mockResolvedValue([{ ...agents[0]!, answering: false }]),
+      listPrinters: vi.fn().mockResolvedValue([
+        {
+          ...printers[0]!,
+          pendingJobs: 1,
+          lastDeliveryFailure: "print_job.could_not_connect",
+          lastDeliveryFailureAt: "2026-11-25T18:00:00Z",
+        },
+      ]),
+    });
+    await openPrinterDetails(el);
+    const summary = q(el, "[data-test=printer-section-status]")!;
+    expect(summary.querySelector("h3")?.textContent?.trim()).toBe(t("printers.list_unreachable"));
+    expect(summary.textContent).toContain(t("printers.summary_could_not_connect"));
+    expect(summary.textContent).not.toContain(t("printers.list_agent_silent"));
+  });
+
+  it("keeps calling the print agent silent when a later read of the agents fails", async () => {
+    const liveData = new LiveData();
+    const { el, api } = await mountTable({
+      liveData,
+      listAgents: vi.fn().mockResolvedValue([{ ...agents[0]!, answering: false }]),
+      listPrinters: vi
+        .fn()
+        .mockResolvedValue([
+          { ...printers[0]!, pendingJobs: 1, lastPrintAt: "2026-11-25T18:00:00Z" },
+        ]),
+    });
+    const row = () => rowOf(el, "p1").textContent;
+    expect(row()).toContain(t("printers.list_agent_silent"));
+    const reads = vi.mocked(api.listAgents).mock.calls.length;
+    vi.mocked(api.listAgents).mockRejectedValue({ code: "server.internal" });
+    liveData.invalidate([{ type: "print_agents", id: "a1" }]);
+    await expect.poll(() => vi.mocked(api.listAgents).mock.calls.length).toBeGreaterThan(reads);
+    await new Promise((resolve) => setTimeout(resolve)); // the refusal has reached the screen
+    await el.updateComplete;
+    expect(row()).toContain(t("printers.list_agent_silent"));
+    expect(row()).not.toContain(t("printers.list_working"));
+  });
+
   it("keeps the name and status wide when desktop filters open", async () => {
     const before = [innerWidth, innerHeight] as const;
     onTestFinished(() => page.viewport(...before));
@@ -18364,6 +18472,53 @@ describe("one table for every printer", () => {
     }
   });
 
+  it.each([948, 1100])(
+    "leaves room below every two-line status in a list %i px wide",
+    async (width) => {
+      const viewport = [innerWidth, innerHeight] as const;
+      const locale = currentLocale();
+      onTestFinished(async () => {
+        setLocale(locale);
+        await page.viewport(...viewport);
+      });
+      setLocale("es-ES");
+      await page.viewport(1280, 900);
+      const { el } = await mountTable({
+        listAgents: vi.fn().mockResolvedValue([agents[0]!, activeBarAgent]),
+        listPrinters: vi.fn().mockResolvedValue([
+          {
+            ...printers[0]!,
+            id: "tried",
+            pendingJobs: 1,
+            lastDeliveryFailure: "print_job.could_not_connect",
+            lastDeliveryFailureAt: "2026-12-05T18:11:00Z",
+          },
+          { ...printers[2]!, id: "unseen", active: true, localKey: "unseen" },
+          { ...printers[0]!, id: "waiting", pendingJobs: 1, lastPrintAt: "2026-12-05T18:11:00Z" },
+        ]),
+        listPagePrinters: vi
+          .fn()
+          .mockResolvedValue([pageRow({ id: "silent", agentId: activeBarAgent.id })]),
+      });
+      el.style.width = `${width}px`;
+      await document.fonts.ready;
+      const list = el.shadowRoot!.querySelector(".printer-list")!;
+      expect(list.getBoundingClientRect().width).toBe(width);
+      expect(rowOf(el, "silent").textContent).toContain(t("printers.list_agent_silent"));
+      expect(rowOf(el, "unseen").textContent).toContain(t("printers.list_no_agent_sees"));
+      for (const id of ["tried", "unseen", "waiting", "silent"]) {
+        const row = rowOf(el, id);
+        const detail = row.querySelector('[part~="printer-status-detail"]')!;
+        const gap = row.getBoundingClientRect().bottom - detail.getBoundingClientRect().bottom;
+        expect.soft(gap, id).toBeGreaterThanOrEqual(12);
+        expect.soft(gap, id).toBeLessThan(13);
+        const name = textLines(row.querySelector('[part="printer-name"]')!)[0]!;
+        const status = textLines(row.querySelector('[part~="printer-list-status"]')!).at(-1)!;
+        expect.soft(status.top, id).toBeCloseTo(name.top, 0);
+      }
+    },
+  );
+
   it("lists receipt and A4 printers together and shows their chosen optional columns", async () => {
     const { el } = await mountTable();
     const root = table(el).shadowRoot!;
@@ -18546,6 +18701,9 @@ describe("one table for every printer", () => {
     async (column, first, second) => {
       showOptionalPrinterColumns("pending");
       const { el } = await mountTable({
+        listPagePrinters: vi
+          .fn()
+          .mockResolvedValue(PAGE_ROWS.map((row) => ({ ...row, agentId: "a1" }))),
         listPagePrinterSummaries: vi.fn().mockResolvedValue([
           {
             ...PAGE_ROWS[0],

@@ -34,6 +34,7 @@ const agent: PrintAgentRow = {
   spare: null,
   bluetooth: null,
   lastSeenAt: "2026-08-25T14:30:00.000Z",
+  answering: true,
   setupUrl: null,
   enrolledAt: "2026-08-20T09:00:00.000Z",
 };
