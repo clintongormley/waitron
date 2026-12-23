@@ -1429,6 +1429,82 @@ it("says a real box connects again to the same venue", async () => {
   );
   expect(el.shadowRoot!.textContent).not.toContain("as a new venue");
 });
+it.each([
+  ["production", "Connecting again later uses the same venue in Waitron Cloud.", "as a new venue"],
+  [
+    "preproduction",
+    "Connect again later adds the box to Waitron Cloud as a new venue.",
+    "the same venue",
+  ],
+] as const)(
+  "warns before stopping Cloud access what connecting again does on a %s box",
+  async (environment, shown, absent) => {
+    const previous = currentLocale();
+    onTestFinished(() => setLocale(previous));
+    setLocale("en");
+    const api = new DashboardApi("", async () =>
+      Response.json({
+        state: "complete",
+        configured: true,
+        isPrimary: true,
+        environment,
+        code: "",
+        installation: { state: "active", services: [] },
+      }),
+    );
+    const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", {
+      api,
+    });
+    await expect.poll(() => el.shadowRoot!.querySelector("#stop-access")).not.toBeNull();
+    click(el, "stop-access");
+    await flush(el);
+    const warning = el.shadowRoot!.querySelector("#connection-actions [role=group] p");
+    expect(warning?.textContent).toContain(shown);
+    expect(warning?.textContent).not.toContain(absent);
+    const [own, other] =
+      environment === "production"
+        ? (["cloud.stop_help_live", "cloud.stop_help"] as const)
+        : (["cloud.stop_help", "cloud.stop_help_live"] as const);
+    for (const locale of ["es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"]) {
+      setLocale(locale);
+      el.requestUpdate();
+      await flush(el);
+      expect(warning?.textContent?.trim()).toBe(t(own));
+      expect(warning?.textContent?.trim()).not.toBe(t(other));
+    }
+  },
+);
+it.each([
+  ["production", true, "Connect again to use the same venue in Waitron Cloud."],
+  ["production", false, "Connect again to use the same venue in Waitron Cloud."],
+  ["preproduction", true, "Connect again to add this venue to Waitron Cloud as a new venue."],
+  ["preproduction", false, "Connect again to add this venue to Waitron Cloud as a new venue."],
+] as const)(
+  "says what connecting again does only beside its button (%s box, main box: %s)",
+  async (environment, isPrimary, sentence) => {
+    const previous = currentLocale();
+    onTestFinished(() => setLocale(previous));
+    setLocale("en");
+    const api = new DashboardApi("", async () =>
+      Response.json({
+        state: "complete",
+        configured: true,
+        isPrimary,
+        environment,
+        code: "",
+        installation: { state: "revoked", services: [] },
+      }),
+    );
+    const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", {
+      api,
+    });
+    await expect
+      .poll(() => el.shadowRoot!.textContent)
+      .toContain("Cloud access for this box has ended.");
+    expect(el.shadowRoot!.querySelector("#connect-again") !== null).toBe(isPrimary);
+    expect(el.shadowRoot!.textContent!.includes(sentence)).toBe(isPrimary);
+  },
+);
 it("warns that stopping a Cloud Demo permanently ends its Cloud access", async () => {
   const previous = currentLocale();
   onTestFinished(() => setLocale(previous));

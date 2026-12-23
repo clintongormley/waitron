@@ -79,6 +79,8 @@ export const galicianCloudServices = {
     "Isto remata de forma permanente o acceso a Cloud desta demostración. Podes seguir usando a demostración no servidor.",
   "cloud.stop_help":
     "Isto pon fin á conexión actual deste servidor con Cloud, incluído o acceso remoto e as novas copias de seguridade. O local segue funcionando. As copias gardadas e as subscricións quedan neste local de Waitron Cloud. A facturación continúa. Se o conectas de novo, engadirase a Waitron Cloud como un local novo.",
+  "cloud.stop_help_live":
+    "Isto pon fin á conexión actual deste servidor con Cloud, incluído o acceso remoto e as novas copias de seguridade. O local segue funcionando. As copias gardadas e as subscricións quedan neste local de Waitron Cloud. A facturación continúa. Se volves conectar o servidor, usará o mesmo local en Waitron Cloud.",
   "cloud.state_unconfigured": "Sen configurar",
   "cloud.state_provisioning": "Configurando",
   "cloud.state_ready": "Configurado",

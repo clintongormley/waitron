@@ -860,6 +860,8 @@ export const en = {
     "This permanently ends Cloud access for this demo. You can still use the demo on the box.",
   "cloud.stop_help":
     "This ends this box’s current Cloud connection, including remote access and new backups. Local trading continues. Stored backups and subscriptions stay with this venue in Waitron Cloud; this does not cancel billing. Connect again later adds the box to Waitron Cloud as a new venue.",
+  "cloud.stop_help_live":
+    "This ends this box’s current Cloud connection, including remote access and new backups. Local trading continues. Stored backups and subscriptions stay with this venue in Waitron Cloud; this does not cancel billing. Connecting again later uses the same venue in Waitron Cloud.",
   "cloud.state_unconfigured": "Not configured",
   "cloud.state_provisioning": "Setting up",
   "cloud.state_ready": "Configured",
@@ -6268,6 +6270,8 @@ export const es: Record<StringKey, string> = {
     "Esto termina definitivamente el acceso a Cloud de esta demo. Puedes seguir usando la demo en el servidor.",
   "cloud.stop_help":
     "Esto termina la conexión actual de este servidor con Cloud, incluido el acceso remoto y las nuevas copias. La venta local continúa. Las copias guardadas y las suscripciones se quedan con este local en Waitron Cloud; no se cancela la facturación. Si vuelves a conectar más tarde, el servidor se añade a Waitron Cloud como un local nuevo.",
+  "cloud.stop_help_live":
+    "Esto termina la conexión actual de este servidor con Cloud, incluido el acceso remoto y las nuevas copias. La venta local continúa. Las copias guardadas y las suscripciones se quedan con este local en Waitron Cloud; no se cancela la facturación. Si vuelves a conectar más tarde, el servidor usará el mismo local en Waitron Cloud.",
   "cloud.state_unconfigured": "Sin configurar",
   "cloud.state_provisioning": "Configurando",
   "cloud.state_ready": "Configurado",
