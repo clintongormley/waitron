@@ -37,38 +37,47 @@ export interface GuestTable {
 
 export function followTable(
   visit: Promise<string | null>,
+  language: string,
   show: (table: GuestTable | undefined, selected: boolean) => void,
 ) {
   const key = "guest-bill:" + location.pathname.split("/").at(-1);
   let ended = false;
-  let latest = 0;
+  let issued = 0;
+  let applied = 0;
+  let pending: string | undefined;
   return async (signal: AbortSignal, selection?: string) => {
-    const turn = ++latest;
+    const turn = ++issued;
+    if (selection) {
+      pending = selection;
+      applied = turn - 1;
+    }
     const pass = await visit;
     if (!pass || ended || signal.aborted) return;
     const saved = sessionStorage.getItem(key);
-    const chosen = saved?.startsWith(pass + ":") ? saved.slice(pass.length + 1) : undefined;
+    const chosen =
+      pending ?? (saved?.startsWith(pass + ":") ? saved.slice(pass.length + 1) : undefined);
     const read = (id?: string) =>
       fetch("/_order/api/table" + (id ? "/" + encodeURIComponent(id) : ""), {
-        headers: { Authorization: "Bearer " + pass },
+        headers: { Authorization: "Bearer " + pass, "Accept-Language": language },
         cache: "no-store",
         signal,
       });
     try {
-      let response = await read(selection ?? chosen);
-      if ((selection ?? chosen) && (response.status === 409 || response.status === 400))
-        response = await read();
+      let response = await read(chosen);
+      if (chosen && (response.status === 409 || response.status === 400)) response = await read();
       let table = response.ok ? ((await response.json()) as GuestTable) : undefined;
       if (table && !table.bill && table.bills.length === 1) {
         response = await read(table.bills[0]!.billId);
         table = response.ok ? ((await response.json()) as GuestTable) : undefined;
       }
-      if (signal.aborted || turn !== latest) return;
+      if (signal.aborted || ended || turn <= applied) return;
       ended = response.status === 410 || response.status === 401;
       if (!table && !ended) return;
+      applied = turn;
       if (table?.bill) sessionStorage.setItem(key, pass + ":" + table.bill.billId);
-      else sessionStorage.removeItem(key);
-      show(table, !!selection);
+      else if (response.status !== 410) sessionStorage.removeItem(key);
+      show(table, !!pending);
+      pending = undefined;
     } catch {
       // A missed refresh leaves the selection intact for the next visible read.
     }

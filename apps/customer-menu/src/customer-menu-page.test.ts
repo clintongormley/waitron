@@ -93,6 +93,8 @@ describe("Customer menu page", () => {
       true,
     );
     customer.place = "Patio";
+    const search = page.getByRole("searchbox", { name: "Search dishes" });
+    await search.fill("pepper");
     const label = { billId: "a", number: 1, name: null };
     const dish = { quantity: 1, cancelledQuantity: 0, price: "0.00", choices: [], setMenu: "set" };
     customer.table = {
@@ -133,6 +135,8 @@ describe("Customer menu page", () => {
       },
     };
     await customer.updateComplete;
+    await expect.element(search).toHaveValue("pepper");
+    await search.fill("");
     const order = page.getByRole("tab", { name: "Our order" });
     expect(order.query()).toBeTruthy();
     await order.click();

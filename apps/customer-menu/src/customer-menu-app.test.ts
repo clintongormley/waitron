@@ -953,14 +953,14 @@ it("opens the only bill and follows its move and merge through reload until the 
     "/_order/api/table/first",
     expect.objectContaining({
       cache: "no-store",
-      headers: { Authorization: "Bearer " + pass },
+      headers: { Authorization: "Bearer " + pass, "Accept-Language": "en" },
     }),
   );
   await expect.element(page.getByText("Window")).toBeVisible();
   main.remove();
   document.querySelector("#customer-menu-data")!.remove();
   navigation.mockReturnValue("reload");
-  open();
+  const second = open();
   await vi.advanceTimersByTimeAsync(0);
   await expect.poll(() => reads.slice(2)).toEqual(["/_order/api/table/merged"]);
   await expect.element(page.getByText("Window")).toBeVisible();
@@ -972,6 +972,12 @@ it("opens the only bill and follows its move and merge through reload until the 
   await vi.advanceTimersByTimeAsync(10000);
   expect(add.query()).toBeNull();
   expect(reads).toHaveLength(4);
+  second.remove();
+  document.querySelector("#customer-menu-data")!.remove();
+  ended = false;
+  open();
+  await expect.poll(() => reads.slice(4)).toEqual(["/_order/api/table/merged"]);
+  await expect.element(page.getByText("Window")).toBeVisible();
   expect(read.mock.calls.filter(([url]) => url === "/_order/api/visits")).toHaveLength(1);
 });
 
@@ -984,6 +990,12 @@ it("chooses by number and name, reopens from the table and follows a moved bill 
     sessionStorage.removeItem("guest-visit:" + code);
     sessionStorage.removeItem("guest-bill:" + code);
   });
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const replies: (() => void)[] = [];
+  let delayedRead = false;
   const bills = [
     { billId: "a", number: 1, name: "Alex" },
     { billId: "b", number: 2, name: "Sam" },
@@ -998,9 +1010,14 @@ it("chooses by number and name, reopens from the table and follows a moved bill 
         soldOut: { products: [], optionLabels: [] },
       });
     reads.push(String(url));
+    const delayed = reads.length === 3;
+    if (reads.length === 2 || delayed)
+      await new Promise<void>((resolve) => {
+        replies.push(resolve);
+      });
     const bill = bills.find((b) => url === "/_order/api/table/" + b.billId);
     const movedAlone = bill?.billId === "a";
-    return Response.json({
+    const response = Response.json({
       table: { name: movedAlone ? "Window" : "Patio", area: "Garden" },
       ordering: { state: "open" },
       place: "garden",
@@ -1008,6 +1025,15 @@ it("chooses by number and name, reopens from the table and follows a moved bill 
       movedAlone,
       bill: bill && { ...bill, ...emptyBill },
     });
+    if (delayed) {
+      const read = response.json.bind(response);
+      response.json = async () => {
+        const body: unknown = await read();
+        delayedRead = true;
+        return body;
+      };
+    }
+    return response;
   });
   openMenu(
     "none",
@@ -1025,9 +1051,16 @@ it("chooses by number and name, reopens from the table and follows a moved bill 
   await expect.element(page.getByText("Bill 2")).toBeVisible();
   await page.getByText("Sam", { exact: true }).click();
   await expect.poll(() => reads.at(-1)).toBe("/_order/api/table/b");
+  await vi.advanceTimersByTimeAsync(10000);
+  expect(reads.at(2)).toBe("/_order/api/table/b");
+  replies[0]!();
   await expect.element(question).not.toBeInTheDocument();
   await page.getByRole("button", { name: /Patio/ }).click();
   await page.getByText("Alex").click();
+  await expect.element(page.getByText("Window")).toBeVisible();
+  replies[1]!();
+  await expect.poll(() => delayedRead).toBe(true);
+  expect(sessionStorage.getItem("guest-bill:" + code)).toBe(code + ":a");
   await expect.element(page.getByText("Window")).toBeVisible();
   expect(page.getByRole("button", { name: /Window/ }).query()).toBeNull();
   expect(question.query()).toBeNull();

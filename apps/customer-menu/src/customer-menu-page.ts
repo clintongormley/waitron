@@ -1,6 +1,5 @@
 import { tableTabs, tableHeading, type GuestTable } from "./guest-table.js";
 import "@waitron/ui/src/components/wt-notice.js";
-
 import { GuestBasket, basketRefresh } from "./guest-basket.js";
 import { scrollSource, jumpToMenuHeading } from "@waitron/ui/src/menu-jump.js";
 import { menuFontFamily, menuFontSource } from "./customer-menu-appearance.js";
@@ -885,6 +884,7 @@ export class CustomerMenuPage extends LitElement {
     const search = html`<search lang=${words.language}>
       <wt-input
         name="dish-search"
+        .value=${this.query}
         type="search"
         variant="outlined"
         clear-label=${words.text.clearSearch!}

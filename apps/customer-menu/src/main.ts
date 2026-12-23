@@ -125,7 +125,7 @@ function watchAvailability(
   const { place, label } = order;
   page.place = order.visit ? undefined : label;
   const refreshTable = order.visit
-    ? followTable(guestVisit(main), (view, selected) => {
+    ? followTable(guestVisit(main), page.menu!.language, (view, selected) => {
         page.table = view;
         if (selected || !view || view.movedAlone) page.chooseBill = false;
         page.place = view?.table.name;
