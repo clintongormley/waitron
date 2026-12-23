@@ -637,7 +637,7 @@ export class MenusScreen extends LitElement {
     | null = null;
   #windowShut = false;
   #removalNotice = { key: "", name: "", count: 0 };
-  readonly #raise = new MenuRaisePrices(this);
+  readonly #raise = new MenuRaisePrices(this, () => this.#returnFocusTo([], true));
   readonly #structureSave = new MenuStructureSave(
     this,
     () => {
@@ -1401,6 +1401,7 @@ export class MenusScreen extends LitElement {
   // ── Menus ────────────────────────────────────────────────────────────────────────────────────
 
   override disconnectedCallback(): void {
+    this.#raise.close();
     this.#stopUsage?.();
     this.#stopUsage = undefined;
     this.#followedUsage = undefined;
@@ -3275,7 +3276,7 @@ export class MenusScreen extends LitElement {
         @click=${() => {
           const raised = draft.raisedCount;
           draft.undoRemoval();
-          if (!raised) this.#returnFocusTo(key.split("/"), true);
+          this.#returnFocusTo(raised ? [] : key.split("/"), true);
           this.#structureSave.changed();
         }}
       >

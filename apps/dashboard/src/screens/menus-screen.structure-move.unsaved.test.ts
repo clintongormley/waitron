@@ -36,6 +36,7 @@ function client(
   save: () => Promise<unknown> = async () => ({ dropped: [] }),
   current = false,
   variants: Product["variants"] = [],
+  include = false,
 ) {
   const nodes: MenuStructureNode[] = [
     { memberId: "m-burger", ref: { kind: "product", productId: "p-burger" } },
@@ -50,6 +51,15 @@ function client(
       children: [],
     },
   ];
+  if (include)
+    nodes.push({
+      memberId: "extra",
+      ref: { kind: "section", sectionId: "extra-root" },
+      internalName: "Extra",
+      includedMenuId: "extra",
+      ownerMenuId: "extra",
+      children: [],
+    });
   const reads = {
     structure: async () => ({
       rootSectionId: "root",
@@ -548,4 +558,27 @@ it("still asks after the screen was taken out of the page and put back", async (
   const q = await question(app);
   await vi.waitFor(() => expect(q.open).toBe(true));
   expect(window().open).toBe(true);
+});
+
+it("asks before Escape discards a typed menu increase", async () => {
+  history.replaceState(null, "", "/menus/menu/menu/view/structure");
+  const { el: app } = await mountWidget<StructureMoveLeaveApp>("structure-move-leave-test-app", {
+    api: client(undefined, false, [], true),
+  });
+  const screen = app.shadowRoot!.querySelector<MenusScreen>("dashboard-menus-screen")!;
+  const rows = () =>
+    screen
+      .shadowRoot!.querySelector("dashboard-menu-structure-table")!
+      .shadowRoot!.querySelector("wt-data-table")!.shadowRoot!;
+  await vi.waitFor(() => expect(rows().querySelector('[data-test="raise-top"]')).not.toBeNull());
+  rows().querySelector<HTMLElement>('[data-test="raise-top"]')!.click();
+  await screen.updateComplete;
+  const dialog = screen.shadowRoot!.querySelector('[data-test="raise-prices"]')!;
+  const input = dialog.querySelector("wt-price-input")!.shadowRoot!.querySelector("input")!;
+  await userEvent.fill(input, "1.25");
+  await userEvent.keyboard("{Escape}");
+  const q = await question(app);
+  await vi.waitFor(() => expect(q.open).toBe(true));
+  q.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
+  await vi.waitFor(() => expect(app.leave.coordinator.isDirty()).toBe(false));
 });

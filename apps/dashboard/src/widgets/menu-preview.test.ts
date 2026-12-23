@@ -1580,4 +1580,9 @@ it.each([
   const el = await mount({ preview: draft });
   expect(text(q(el, '[data-change-row="added"] a'))).toBe("Drinks › Lemonade");
   expect(items(el, "changes")).toEqual([`Drinks › Lemonade ${amount} Lunch menu`]);
+  el.preview = { ...draft, clashes: [{ ...CLASH, productId: "p-lemonade" }] };
+  await el.updateComplete;
+  expect(items(el, "changes")).toEqual([
+    `Drinks › Lemonade ${t("menu_preview.price_clash")} Lunch menu`,
+  ]);
 });

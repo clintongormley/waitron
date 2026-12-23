@@ -6338,6 +6338,14 @@ describe("the Structure tree", () => {
       expect(rootAdds(el)!.querySelector('[data-test="raise-top"]')).toBeNull();
     });
 
+    it("closes Raise all prices when switching to another menu", async () => {
+      const { el } = await mountWithWines();
+      await rowAction(el, "", "raise");
+      expect(modal(el, "raise-prices").open).toBe(true);
+      await visit(el, DINNER_PATH, "Dinner Menu");
+      expect(q(el, '[data-test="raise-prices"]')).toBeNull();
+    });
+
     it("cancels a bulk increase, undoes an amount and saves a percentage with a manual edit", async () => {
       const { el, client } = await mountWithWines({
         priceRows: vi.fn(async (id: string) =>
@@ -6391,19 +6399,27 @@ describe("the Structure tree", () => {
       const before = burger();
       const cancel = await open();
       await enter(cancel, "1");
-      await press(cancel, "raise-cancel");
+      await userEvent.click(cancel.querySelector<HTMLElement>('[data-test="raise-cancel"]')!);
+      await vi.waitFor(() => expect(rootAdds(el)!.matches(":focus-within")).toBe(true));
       expect(burger()).toBe(before);
       const amount = await open();
       await enter(amount, "0");
+      expect(
+        amount.querySelector<HTMLElementTagNameMap["wt-button"]>('[data-test="raise-apply"]')!
+          .disabled,
+      ).toBe(true);
+      await enter(amount, "9999999990");
       await press(amount, "raise-apply");
-      expect(amount.querySelector("wt-form-actions")!.error).toBe(t("menus.raise_failed"));
+      expect(amount.querySelector("wt-form-actions")!.error).toContain("Burger");
       expect(burger()).toBe(before);
       await enter(amount, "1,00");
       await press(amount, "raise-apply");
+      await vi.waitFor(() => expect(rootAdds(el)!.matches(":focus-within")).toBe(true));
       expect(burger()).toBe("13.00");
       expect(q<HTMLElementTagNameMap["wt-toast"]>(el, ".structure-undo")!.message).toContain("4");
-      q<HTMLElement>(el, ".structure-undo button")!.click();
+      await userEvent.click(q<HTMLElement>(el, ".structure-undo button")!);
       await settleStructure(el);
+      await vi.waitFor(() => expect(rootAdds(el)!.matches(":focus-within")).toBe(true));
       expect(burger()).toBe(before);
       const percent = await open();
       emit(percent.querySelector("wt-segmented-control")!, "wt-change", { value: "percent" });
@@ -6414,6 +6430,7 @@ describe("the Structure tree", () => {
       expect(burger()).toBe("13.20");
       emit(structure(el), "wt-structure-price", { productId: "p-burger", value: "13.50" });
       await el.updateComplete;
+      expect(q<HTMLElementTagNameMap["wt-toast"]>(el, ".structure-undo")?.open).toBeFalsy();
       await saveStructure(el);
       expect(structureWrite(client).prices).toEqual(
         expect.arrayContaining([

@@ -291,6 +291,7 @@ export class MenuStructureDraft {
     amount: string,
     percentage: boolean,
     typePrice: MenuStructureDraft["setPrice"],
+    blocked?: (reason: "clash" | "invalid" | "overflow", productId: string) => void,
   ): number {
     const delta = asPrice(amount);
     const includes = this.directIncludes;
@@ -298,19 +299,30 @@ export class MenuStructureDraft {
       !delta ||
       !stringToCents(delta) ||
       !includes.length ||
-      includes.some((id) => !this.#includes.has(id)) ||
-      this.input().prices.some(({ price }) => !isProductPrice(price))
+      includes.some((id) => !this.#includes.has(id))
     )
       return 0;
+    const invalid = this.input().prices.find(({ price }) => !isProductPrice(price));
+    if (invalid) {
+      blocked?.("invalid", invalid.productId);
+      return 0;
+    }
     const edits: MenuStructurePriceInput[] = [];
     for (const offer of this.offers(products, new Map()).values()) {
       const rows = offer.variants.length
         ? offer.variants
         : [{ variantId: undefined, price: offer.price }];
       for (const { variantId, price } of rows) {
-        if (price.state === "clash") return 0;
+        if (price.state === "clash") {
+          blocked?.("clash", offer.productId);
+          return 0;
+        }
         const next = addDecimal(price.value, percentage ? percentOf(price.value, delta) : delta);
-        if (!isProductPrice(next)) return 0;
+        if (!isProductPrice(next)) {
+          blocked?.("overflow", offer.productId);
+          return 0;
+        }
+        if (stringToCents(next) === stringToCents(price.value)) continue;
         edits.push({ productId: offer.productId, variantId, price: next });
       }
     }
