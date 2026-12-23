@@ -1387,10 +1387,10 @@ it("leaves the online menu alone when collection is unavailable", async () => {
 
 it("reopens and changes a fixed online menu, no orders and the customer default", async () => {
   let onlineMenu: { menuId: string | null } | null = null;
-  for (const [before, value, expected] of [
-    ["customer", "drinks", { menuId: "drinks" }],
-    ["drinks", "off", { menuId: null }],
-    ["off", "customer", null],
+  for (const [before, choice, expected] of [
+    ["customer", "Drinks", { menuId: "drinks" }],
+    ["drinks", "No online orders in this period", { menuId: null }],
+    ["off", "Same as the customer menu", null],
   ] as const) {
     const el = await mount(true, (dialog) => {
       dialog.collectionAvailable = true;
@@ -1398,16 +1398,18 @@ it("reopens and changes a fixed online menu, no orders and the customer default"
     });
     const control = field(el, "onlineMenu");
     expect(control.value).toBe(before);
-    expect(control.options.map((option) => option.label)).toEqual([
+    await userEvent.click(control.shadowRoot!.querySelector<HTMLElement>("[role=combobox]")!);
+    const rows = [...control.shadowRoot!.querySelectorAll<HTMLElement>("[role=option]")];
+    expect(rows.map((row) => row.textContent?.trim())).toEqual([
       "Same as the customer menu",
-      "Lunch",
-      "Drinks",
       "Deli",
+      "Drinks",
+      "Lunch",
       "No online orders in this period",
     ]);
     const writes: unknown[] = [];
     el.addEventListener("period-save", (event) => writes.push((event as CustomEvent).detail.input));
-    await change(el, "onlineMenu", { value });
+    await page.getByRole("option", { name: choice, exact: true }).click();
     save(el).click();
     expect(writes).toMatchObject([
       { menuId: "lunch", staffMenuIds: ["deli"], onlineMenu: expected },
@@ -1416,3 +1418,21 @@ it("reopens and changes a fixed online menu, no orders and the customer default"
     el.remove();
   }
 });
+
+it.each(["ca-ES", "ca-ES-valencia"] as const)(
+  "shows the full no-orders choice on a phone in %s",
+  async (locale) => {
+    const previous = [window.innerWidth, window.innerHeight] as const;
+    onTestFinished(() => page.viewport(...previous));
+    await page.viewport(390, 844);
+    setLocale(locale);
+    const el = await mount(true, (dialog) => {
+      dialog.collectionAvailable = true;
+      dialog.period = { ...period, onlineMenu: { menuId: null } };
+    });
+    const control = field(el, "onlineMenu");
+    const value = control.shadowRoot!.querySelector<HTMLElement>(".value")!;
+    expect(value.textContent?.trim()).toBe(VENUE_SERVICE_STRINGS[locale]["period.online_off"]);
+    expect(value.scrollWidth).toBeLessThanOrEqual(value.clientWidth);
+  },
+);

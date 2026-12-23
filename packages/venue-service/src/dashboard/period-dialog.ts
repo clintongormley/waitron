@@ -785,9 +785,9 @@ export class PeriodDialog extends LitElement {
                 label=${t("period.online_menu")}
                 .value=${this.draft.onlineMenu?.menuId ?? (this.draft.onlineMenu ? "off" : "customer")}
                 .options=${[
-                  { value: "customer", label: t("period.online_customer") },
+                  { value: "customer", label: t("period.online_customer"), fixed: true },
                   ...this.menuOptions(),
-                  { value: "off", label: t("period.online_off") },
+                  { value: "off", label: t("period.online_off"), fixed: true },
                 ]}
                 .error=${this.error("onlineMenu")}
                 ?disabled=${this.busy}
