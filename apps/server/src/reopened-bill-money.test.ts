@@ -2,7 +2,7 @@ import { OVERPAID_REFUND_REASON } from "./i18n/bill-refund.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { billAdvances, billPayments, incidents, refunds, tenders } from "@waitron/db";
+import { billAdvances, billPayments, incidents, refunds, sales, tenders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { createProduct } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -416,10 +416,12 @@ describe("the money on a reopened bill", () => {
     });
   });
 
-  it("refuses an advance refund that would leave €6 to return from €5 cash", async () => {
+  it("refuses to leave €6 to return from €5 cash, then files €4 and €5 together", async () => {
     const billId = await seated("Salad", "Small plate", "Soup bowl");
     const saleId = await advance(billId, "20.00");
-    await pay(billId, "cash", "5.00");
+    const cashId = await pay(billId, "cash", "5.00");
+    const invoice = await restId(billId);
+    const filed = fiscalRecordCount(venue());
     ok(await reopenInPlace(venue(), billId));
     ok(await discountDish(billId, "Salad", "9.00"));
     const paymentId = (await balanceOf(billId)).payments.find((p) => p.saleId === saleId)!.id;
@@ -429,6 +431,30 @@ describe("the money on a reopened bill", () => {
     });
     ok(await refund(billId, paymentId, "4.00", { overpaid: true }));
     expect(await balanceOf(billId)).toMatchObject({ overpaid: "5.00" });
+    await sweep();
+    expect(fiscalRecordCount(venue())).toBe(filed);
+    const second = { overpaid: true as const, submissionId: randomUUID() };
+    const other = { ...venue(), cookie: venue().cookie2 };
+    ok(await refundAsManager(other, billId, cashId, "5.00", second));
+    expect(await statusOf(venue(), billId)).toBe("settled");
+    expect(await moneyOf(billId)).toEqual({ due: 0, kept: 0, owed: 0 });
+    expect(
+      await venue()
+        .db.select({
+          original: sales.correctsSaleId,
+          total: sales.total,
+          split: sales.vatBreakdown,
+        })
+        .from(sales)
+        .where(sql`${sales.correctsSaleId} in (${saleId}, ${invoice})`)
+        .orderBy(sql`${sales}.rowid`),
+    ).toEqual([
+      { original: saleId, total: -400, split: [{ rate: "10.00", base: "-3.64", tax: "-0.36" }] },
+      { original: invoice, total: -500, split: [{ rate: "10.00", base: "-4.54", tax: "-0.46" }] },
+    ]);
+    ok(await refundAsManager(other, billId, cashId, "5.00", second));
+    await sweep();
+    expect(fiscalRecordCount(venue())).toBe(filed + 2);
   });
 
   it.each(["cancel", "discount"])(
