@@ -68,6 +68,7 @@ function signature(saved: Record<string, string>, kind: PassKind, body: string) 
 
 async function freeForScan(tx: Transaction, partyId: string, phoneId: string) {
   const bills = await readFamilyBills(tx, await partyFamily(tx, partyId));
+  // A joining party’s final bill moves mark its arrival at this table.
   const lastMoved = tx.get(
     sql`select 1 from bill_departures where party_id = ${partyId} and kind = 'last_move'
         and number > coalesce((

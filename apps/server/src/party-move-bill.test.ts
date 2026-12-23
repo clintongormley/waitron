@@ -464,6 +464,7 @@ describe("what a move refuses, changing nothing", () => {
     await move(tabId, { tableId: await v.table("Card move") });
     const placed = await placedCounterOrder("Burger");
     await move(placed, { tableId });
+    await cashContribution(v, placed, "11.99");
     await seedPendingCardPayment(v.db, placed);
     const read = await scanTable(v.db, tableId);
     expect(await read(placed)).toMatchObject({ partyId, billId: placed });
@@ -476,7 +477,7 @@ describe("what a move refuses, changing nothing", () => {
           v.tables.zoneId,
         ),
       ),
-    ).toMatchObject({ waiting: "0.01" });
+    ).toMatchObject({ waiting: "0.01", paid: "11.99", owed: "0.00" });
     const command = await commandFor(v, partyId);
     await expect(inTx(v, (tx) => finishTable(tx, { partyId, ...command }))).rejects.toMatchObject({
       code: "party.bill_outstanding",
@@ -554,6 +555,10 @@ describe("what a move refuses, changing nothing", () => {
   it("keeps a new scan with an empty party joining a table whose last bill left", async () => {
     const tableId = await v.table("Joining empty");
     const first = await seat(v, tableId);
+    const command = await commandFor(v, first.partyId);
+    const extra = await inTx(v, (tx) => createPartyBill(tx, v.cfg, first.partyId, command));
+    await orderForParty(v, first.partyId, ["Burger"], extra.billId);
+    await move(extra.billId, { tableId: await v.table("Earlier stop") });
     const destination = await seat(v, await v.table("Old move"));
     await order(v, destination.tabId, "Burger");
     await move(destination.tabId, { tableId: await v.table("Moved out") });
@@ -566,6 +571,7 @@ describe("what a move refuses, changing nothing", () => {
       }),
     );
     const read = await scanTable(v.db, tableId);
+    expect(await read()).toMatchObject({ partyId: destination.partyId });
     await orderForParty(v, destination.partyId, ["Flan"], first.tabId);
     expect(await read(first.tabId)).toMatchObject({
       partyId: destination.partyId,
@@ -603,6 +609,7 @@ describe("what a move refuses, changing nothing", () => {
   });
 
   it("refuses a neighbour’s old id after their bill merges into the moved bill", async () => {
+    // A replacement merged into a returning bill can also name it, since the guest already sees that bill.
     const p = await twoParties("Merged neighbour");
     const read = await scanTable(v.db, p.annaTable);
     await move(p.second, { tableId: p.lewisTable });
