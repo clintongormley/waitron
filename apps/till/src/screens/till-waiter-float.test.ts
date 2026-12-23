@@ -212,9 +212,7 @@ it("reveals the expected cash after saving the blind count and submits only one 
   });
   const closed = vi.fn();
   el.addEventListener("waiter-float-dismiss", closed);
-  await expect
-    .element(page.getByText("Waitron shows what it expected after you save."))
-    .toBeVisible();
+  await expect.element(page.getByText("The cash you hold", { exact: true })).toBeVisible();
   expect(el.shadowRoot!.textContent).not.toContain("€203.40");
   await expect
     .element(
@@ -223,8 +221,12 @@ it("reveals the expected cash after saving the blind count and submits only one 
       }),
     )
     .toBeVisible();
-  const hint = page.getByText("Waitron shows what it expected after you save.").element();
-  expect(getComputedStyle(hint).fontSize).toBe("14px");
+  expect(el.shadowRoot!.textContent).not.toContain(
+    "Waitron shows what it expected after you save.",
+  );
+  expect(el.shadowRoot!.querySelector("[data-float-focus]")!.hasAttribute("aria-describedby")).toBe(
+    false,
+  );
   await userEvent.keyboard("200{Enter}");
   await expect.element(page.getByText("€203.40")).toBeVisible();
   await expect.element(page.getByText("Short by")).toBeVisible();
@@ -493,9 +495,7 @@ it("says the drawer is opening while the count starts, and offers Retry when it 
   await expect.element(page.getByText("The drawer changed.", { exact: true })).toBeVisible();
   await expect.element(page.getByRole("status")).not.toBeInTheDocument();
   await userEvent.click(page.getByRole("button", { name: "Retry read" }));
-  await expect
-    .element(page.getByText("Waitron shows what it expected after you save."))
-    .toBeVisible();
+  await expect.element(page.getByText("The cash you hold", { exact: true })).toBeVisible();
   const [first, second] = api.startWaiterFloatCount.mock.calls.map(([body]) => body);
   expect(second).toEqual(first);
 });
@@ -587,8 +587,8 @@ it.each([
 });
 
 const typing = [
-  ["Take a float", "withdraw", "Amount", ".quick"],
-  ["Settle", "settle", "The cash you hold", "#float-hint"],
+  ["Take a float", "withdraw", "Amount", [".quick"]],
+  ["Settle", "settle", "The cash you hold", []],
 ] as const;
 
 async function mountTyping(mode: "withdraw" | "settle") {
@@ -605,14 +605,14 @@ it.each(
     typing.map(([screen, ...rest]) => [width!, height!, screen, ...rest] as const),
   ),
 )(
-  "at %i × %i draws %s's amount big and centred over what goes with it, in one column with the keypad at the foot",
+  "at %i × %i draws %s's amount big and centred in one column with the keypad at the foot",
   async (width, height, _screen, mode, label, under) => {
     try {
       await pageAt(width, height);
       setLocale("en-GB");
       const el = await mountTyping(mode);
-      await expectBigCentredAmount(el, label, [under]);
-      await expectOneKeypadColumn(el, [under]);
+      await expectBigCentredAmount(el, label, [...under]);
+      await expectOneKeypadColumn(el, [...under]);
     } finally {
       await resetPage();
     }
@@ -638,14 +638,12 @@ it.each([
   },
 );
 
-it("shows a settlement's empty count as a grey zero over its muted, centred note", async () => {
+it("shows a settlement's empty count as a grey zero without an explanation", async () => {
   setLocale("en-GB");
   const el = await mountTyping("settle");
   const muted = tokenColour(el.shadowRoot!, "--wt-color-text-muted");
   expect(await shownAmount(el)).toEqual({ text: "€0.00", colour: muted });
-  const hint = getComputedStyle(el.shadowRoot!.querySelector("#float-hint")!);
-  expect(hint.textAlign).toBe("center");
-  expect(hint.color).toBe(muted);
+  expect(el.shadowRoot!.querySelector("#float-hint")).toBeNull();
 });
 
 /** A settlement whose count is already saved, on its result. */

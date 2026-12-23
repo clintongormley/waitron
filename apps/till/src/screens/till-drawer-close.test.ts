@@ -821,7 +821,7 @@ it.each([
   [390, 844],
   [1024, 768],
 ])(
-  "at %i × %i draws the count as one big centred amount under its label, the hint under it and the keypad at the foot",
+  "at %i × %i draws the count as one big centred amount under its label and the keypad at the foot",
   async (width, height) => {
     setLocale("en-GB");
     const size = { width: window.innerWidth, height: window.innerHeight };
@@ -834,8 +834,12 @@ it.each([
       });
       await vi.waitFor(() => expect(action(el, "count")).toBeTruthy());
       await userEvent.keyboard("412.30");
-      await expectBigCentredAmount(el, "Count all the cash in the drawer", ["#count-note"]);
-      await expectOneKeypadColumn(el, ["#count-note"]);
+      expect(el.shadowRoot!.textContent).not.toContain(
+        "Waitron shows what it expected after you save.",
+      );
+      expect(el.shadowRoot!.querySelector("#count-note, [aria-describedby=count-note]")).toBeNull();
+      await expectBigCentredAmount(el, "Count all the cash in the drawer", []);
+      await expectOneKeypadColumn(el, []);
     } finally {
       await page.viewport(size.width, size.height);
     }
@@ -910,7 +914,6 @@ it.each(
       for (const box of [
         root.querySelector("[data-amount-entry-label]")!.getBoundingClientRect(),
         field.getBoundingClientRect(),
-        root.querySelector(".amount-entry .blind-note")!.getBoundingClientRect(),
         ...keys,
       ]) {
         expect(box.top).toBeGreaterThanOrEqual(top - 0.5);
