@@ -1,5 +1,6 @@
 import { and, count, eq, gte, isNull, ne } from "drizzle-orm";
 import { collectionSchedule, workingOrders, type Transaction } from "@waitron/db";
+import { documentOffers, documentSetMenuOffers } from "@waitron/menu";
 import { isCollectionCounter } from "./collection-management.js";
 import { readCollectionSettings } from "./collection-settings.js";
 import { routingAt } from "./routing-store.js";
@@ -21,14 +22,31 @@ export interface CollectionOptions {
   settings: { preparationMinutes: number; intervalMinutes: number; limit: number };
   closed: readonly ClosedRange[];
   counts: ReadonlyMap<string, number>;
-  routes: ReadonlyMap<string, readonly PreparationRoute[]>;
+  /** Null for a dish no station makes: it stops when its period ends. */
+  routes: ReadonlyMap<string, readonly (PreparationRoute | null)[]>;
+  /** Offer times until the last of `routes` stops, not the first. */
+  live?: boolean;
 }
+
+export interface CollectionDay {
+  enabled: boolean;
+  zoneId: string | null;
+  preparationMinutes: number;
+  times: CollectionTime[];
+  full: CollectionTime[];
+  /** The menu running now, else the next to run; it can be a later day's, so not in `menus`. */
+  menu: CollectionMenu | null;
+  menus: CollectionMenu[];
+  reopensAt: string | null;
+}
+type CollectionMenu = Awaited<ReturnType<typeof collectionDay>>["menus"][number];
 
 export function collectionTimes(
   service: LastOrderService,
   options: CollectionOptions,
+  full: CollectionTime[] = [],
 ): CollectionTime[] {
-  const { settings, closed, counts, routes } = options;
+  const { settings, closed, counts, routes, live } = options;
   const at = Date.parse(service.clock.at);
   const ready = at + settings.preparationMinutes * 60000;
   if (!Number.isSafeInteger(settings.intervalMinutes) || settings.intervalMinutes < 1)
@@ -72,17 +90,15 @@ export function collectionTimes(
     const menuId = run.menuIds[0];
     if (!menuId) continue;
     if (ready >= end) continue;
-    const cutoff = Math.min(
-      end,
-      ...(routes.get(run.periodId) ?? []).map((route) =>
-        Date.parse(stopInstant(service, run, route)),
-      ),
+    const stops = (routes.get(run.periodId) ?? []).map((route) =>
+      Date.parse(stopInstant(service, run, route)),
     );
+    const cutoff = Math.min(end, ...(live && stops.length ? [Math.max(...stops)] : stops));
     const offer = (wanted: number, counted: number, now: boolean) => {
       const starts = wanted - settings.preparationMinutes * 60000;
       const countedAt = new Date(counted).toISOString();
-      if (starts >= cutoff || !open(wanted) || (booked.get(counted) ?? 0) >= settings.limit) return;
-      times.push({
+      if (starts >= cutoff || !open(wanted)) return;
+      ((booked.get(counted) ?? 0) >= settings.limit ? full : times).push({
         now,
         menuId,
         wantedAt: new Date(wanted).toISOString(),
@@ -101,11 +117,27 @@ export function collectionTimes(
 export async function readCollectionTimes(
   tx: Transaction,
   at: Date,
+  options: { live: true },
+): Promise<CollectionDay>;
+export async function readCollectionTimes(
+  tx: Transaction,
+  at: Date,
   options: { productIds: readonly string[] },
-) {
+): Promise<CollectionDay | null>;
+export async function readCollectionTimes(
+  tx: Transaction,
+  at: Date,
+  options: { live: true } | { productIds: readonly string[] },
+): Promise<CollectionDay | null> {
   const { doc: settings } = await readCollectionSettings(tx);
-  const { zoneId } = settings;
-  if (!settings.enabled || !zoneId || !(await isCollectionCounter(tx, zoneId))) return null;
+  const { zoneId, preparationMinutes } = settings;
+  const live = "live" in options;
+  const counter = zoneId !== null && (await isCollectionCounter(tx, zoneId));
+  const enabled = settings.enabled && counter;
+  if (!enabled && !live) return null;
+  const full: CollectionTime[] = [];
+  const base = { enabled, zoneId, preparationMinutes, full };
+  if (!counter) return { ...base, times: [], menu: null, menus: [], reopensAt: null };
   const today = await collectionDay(tx, zoneId, at);
   const earliest = today.service ? lastOrdersInstant(today.service, 0) : at.toISOString();
   const slots = await tx
@@ -123,37 +155,55 @@ export async function readCollectionTimes(
   const counts = new Map(slots.map(({ slot, orders }) => [slot, orders]));
   const read = async (when: Date, day = today) => {
     const { service, closed, endAt, menus } = day;
-    const routes = new Map<string, PreparationRoute[]>();
-    if (service && options.productIds.length) {
+    const current = service?.runs.find(({ end }) => end > service.minute);
+    const menu = menus.find(({ menuId }) => menuId === current?.menuIds[0]) ?? null;
+    if (!service || !enabled) return { times: [], endAt, menus, menu };
+    const routes = new Map<string, (PreparationRoute | null)[]>();
+    if (live || options.productIds.length) {
       let resolver;
       for (const run of service.runs) {
         if (routes.has(run.periodId) || !run.offsets.some(({ minutes }) => minutes < 0)) continue;
         resolver ??= await routingAt(tx, when, { runningPeriod: async () => null });
-        const sold = await resolver.productsSoldIn(run.menuIds);
-        const makers = await resolver.makers(
-          zoneId,
-          options.productIds.filter((id) => sold.has(id)),
-          run.periodId,
-        );
+        let productIds;
+        if (live) {
+          productIds = guestProductIds(menus, run.menuIds[0]);
+        } else {
+          const sold = await resolver.productsSoldIn(run.menuIds);
+          productIds = options.productIds.filter((id) => sold.has(id));
+        }
+        const makers = await resolver.makers(zoneId, productIds, run.periodId);
         routes.set(
           run.periodId,
-          [...makers.values()].flatMap((maker) => (maker.kind === "made" ? [maker.route] : [])),
+          [...makers.values()].map((maker) => (maker.kind === "made" ? maker.route : null)),
         );
       }
     }
-    const times = service ? collectionTimes(service, { counts, routes, settings, closed }) : [];
-    return { times, endAt, menus };
+    const inputs = { counts, routes, settings, closed, live };
+    const times = collectionTimes(service, inputs, day === today ? full : []);
+    return { times, endAt, menus, menu };
   };
-  const { times, endAt, menus } = await read(at);
+  const { times, endAt, menus, ...first } = await read(at);
+  let { menu } = first;
   let next = endAt;
   let reopensAt: string | null = null;
   if (!times.length) {
-    for (let i = 0; i < 7 && next && !reopensAt; i++) {
+    for (let i = 0; i < 7 && next && !(enabled ? reopensAt : menu); i++) {
       const when = new Date(next);
       const later = await read(when, await collectionDay(tx, zoneId, when));
       reopensAt = later.times[0]?.wantedAt ?? null;
+      menu ??= later.menu;
       next = later.endAt;
     }
   }
-  return { times, menus, reopensAt };
+  return { ...base, times, menu, menus, reopensAt };
+}
+
+function guestProductIds(menus: CollectionMenu[], menuId: string | undefined) {
+  const offers = menus
+    .filter((menu) => menu.menuId === menuId)
+    .flatMap(({ document }) => [
+      ...documentOffers(document).filter(({ ordering }) => ordering !== "not_sold_separately"),
+      ...documentSetMenuOffers(document),
+    ]);
+  return offers.flatMap((o) => (o.ordering === "staff_only" ? [] : [o.productId]));
 }

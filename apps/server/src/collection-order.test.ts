@@ -8,6 +8,7 @@ import {
   type Transaction,
   menuPeriods,
   collectionSchedule,
+  saveSettings,
   withTransaction,
   workingOrders,
 } from "@waitron/db";
@@ -15,9 +16,11 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { createMenu, setTakeawayVatRate, updateProduct } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import {
+  COLLECTION_SETTINGS,
   updateMenuPeriod,
   replaceZoneClosedWeek,
   readBusinessDayScheduleRevision,
+  readCollectionTimes,
   replaceMenuWeek,
   resolveZoneContext,
   saveMenuPeriod,
@@ -26,7 +29,11 @@ import {
 import { provisionBillVenue } from "./testing/bill-venue.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import { collectionPricing } from "./collection-pricing.js";
-import { checkCollectionOrder, createCollectionOrder } from "./collection-order.js";
+import {
+  checkCollectionAt,
+  checkCollectionOrder,
+  createCollectionOrder,
+} from "./collection-order.js";
 import { setMenuOnFullMenu } from "./testing/set-menu-bill-fixture.js";
 import { parseSetMenuWireLines } from "./set-menu-wire-lines.js";
 import { issueMoment } from "./issue-moment.js";
@@ -345,5 +352,152 @@ it("applies the simplified invoice limit to both checks before writing", async (
         }
       }
     }
+  });
+});
+
+it("prices what remains of a basket when its time is full or closed, or a dish is refused", async () => {
+  const { venue, zoneId, read, at, wantedAt, guest } = await lunch();
+  await withTransaction(suite.db, async (tx) => {
+    const now = at("08:00");
+    const { offers } = (await read(tx, wantedAt))!;
+    const dish = (key: string, name: string) => ({
+      key,
+      kind: "dish",
+      quantity: 1,
+      menuItemId: venue.offerFor(name),
+      variantId: null,
+      options: [],
+      extras: [],
+    });
+    const steak = dish("steak", "Steak");
+    const cake = dish("cake", "Tarta");
+    await updateProduct(tx, offers.offers.find((o) => o.id === cake.menuItemId)!.productId, {
+      available: false,
+    });
+    await saveSettings(tx, COLLECTION_SETTINGS, {
+      personId: null,
+      expectedRevision: 0,
+      doc: { enabled: true, zoneId, preparationMinutes: 11, intervalMinutes: 15, limit: 1 },
+    });
+    const place = async (wantedAt: string | null, dishes: object[], expectedTotal: string) => {
+      const day = (await readCollectionTimes(tx, now, { productIds: [] }))!;
+      const basket = { menuVersionId: offers.menus[0]!.versionId, dishes, expectedTotal };
+      const send = { orderId: randomUUID(), guest };
+      const input = { wantedAt, basket };
+      const checked = await checkCollectionAt(tx, venue.cfg, day, input, now);
+      const sent = await checkCollectionAt(tx, venue.cfg, day, input, now, send);
+      expect(sent.quote).toEqual(checked.quote);
+      return sent;
+    };
+    const slot = at("13:00").toISOString();
+    expect(await place(slot, [steak], "25.00")).toMatchObject({
+      quote: { total: "25.00", differences: [] },
+      order: { gross: { total: "25.00" } },
+    });
+    expect(await tx.select().from(collectionSchedule)).toMatchObject([
+      { wantedAt: slot, countedAt: slot },
+    ]);
+
+    const remains = { total: "25.00", lines: [{ key: "steak", price: "25.00" }], warnings: [] };
+    const soldOut = { key: "cake", what: "sold_out", now: null };
+    const price = { key: null, what: "price", now: "25.00" };
+    for (const [wanted, what] of [
+      [slot, "time_full"],
+      [at("11:00").toISOString(), "time_closed"],
+      [null, "time_closed"],
+    ] as const) {
+      const time = { key: null, what, now: null };
+      expect(await place(wanted, [cake, steak], "31.00"), what).toEqual({
+        quote: { ...remains, differences: [time, soldOut] },
+        order: null,
+      });
+      expect(await place(wanted, [steak], "20.00"), what).toEqual({
+        quote: { ...remains, differences: [time, price] },
+        order: null,
+      });
+      expect(await place(wanted, [steak], "25.00"), what).toEqual({
+        quote: { ...remains, differences: [time] },
+        order: null,
+      });
+    }
+    expect(await place(at("13:15").toISOString(), [cake, steak], "31.00")).toEqual({
+      quote: { ...remains, differences: [soldOut] },
+      order: null,
+    });
+    expect((await place(slot, [cake], "6.00")).quote).toMatchObject({ total: "0.00", lines: [] });
+
+    const day = (await readCollectionTimes(tx, now, { productIds: [] }))!;
+    const version = offers.menus[0]!.versionId;
+    for (const { left, menuVersionId } of [
+      { left: { ...day, times: [] }, menuVersionId: version },
+      { left: day, menuVersionId: randomUUID() },
+    ])
+      expect(
+        (
+          await checkCollectionAt(
+            tx,
+            venue.cfg,
+            left,
+            {
+              wantedAt: null,
+              basket: { menuVersionId, dishes: [cake], expectedTotal: "6.00" },
+            },
+            now,
+          )
+        ).quote,
+      ).toEqual({
+        total: "0.00",
+        lines: [],
+        differences: [{ key: null, what: "time_closed", now: null }],
+        warnings: [],
+      });
+    expect(await tx.select().from(collectionSchedule)).toHaveLength(1);
+  });
+});
+
+it("prices the dishes left when several lines share the option that was refused", async () => {
+  const { venue, zoneId, menuId, read, at, wantedAt } = await lunch();
+  await withTransaction(suite.db, async (tx) => {
+    const steak = (await read(tx, wantedAt))!.offers.offers.find(
+      (offer) => offer.id === venue.offerFor("Steak"),
+    )!;
+    const set = await setMenuOnFullMenu(tx, menuId, steak.productId);
+    const pick = { variantId: null, options: [], extras: [] };
+    const line = (key: string, options: object[]) => ({
+      ...pick,
+      key,
+      kind: "dish",
+      quantity: 1,
+      menuItemId: venue.offerFor("Steak"),
+      options,
+    });
+    const listId = randomUUID();
+    const options = [{ listId, labelId: randomUUID() }];
+    const { quote } = await checkCollectionOrder(
+      tx,
+      venue.cfg,
+      {
+        zoneId,
+        wantedAt,
+        preparationMinutes: 11,
+        now: false,
+        basket: {
+          menuVersionId: set.versionId,
+          dishes: [line("a", options), line("b", options), line("c", [])],
+          expectedTotal: "42.00",
+        },
+      },
+      at("08:00"),
+    );
+    // The steak alone makes the set menu, as the send would charge it.
+    expect(quote).toEqual({
+      total: "14.00",
+      lines: [{ key: "c", price: "14.00" }],
+      differences: [
+        { key: "a", what: "choice", now: null },
+        { key: "b", what: "choice", now: null },
+      ],
+      warnings: [],
+    });
   });
 });

@@ -259,23 +259,20 @@ export async function quoteGuestBasket(
   let remaining = lines;
   let result: Awaited<ReturnType<typeof price>> = quote;
   while (remaining.length) {
-    const refusedLines: typeof differences = [];
-    for (const difference of result.differences)
-      if (difference.what !== "price") refusedLines.push(difference);
+    const refusals = (from: typeof result) => from.differences.filter((d) => d.what !== "price");
+    let refusedLines = refusals(result);
     if (!refusedLines.length) break;
     if (remaining.length > 1 && refusedLines.some((d) => d.key === null)) {
       // A shared option or product can leave the refusal without a line key.
-      for (const line of remaining) {
-        for (const difference of (await price([line])).differences)
-          if (difference.what !== "price") differences.push(difference);
-      }
-      break;
+      const each: typeof refusedLines = [];
+      for (const line of remaining) each.push(...refusals(await price([line])));
+      if (each.length) refusedLines = each;
     }
     differences.push(...refusedLines);
     const keys = new Set(refusedLines.map((d) => d.key));
     remaining = remaining.filter((line) => !keys.has(line.key));
-    if (remaining.length < 1 || refusedLines.some((d) => d.key === null)) break;
-    result = await price(remaining);
+    if (remaining.length < 1 || keys.has(null)) break;
+    result = await price(remaining, [], true);
   }
-  return { quote: differences.length ? { ...quote, differences } : quote, requested: [] };
+  return { quote: { ...result, differences }, requested: [] };
 }

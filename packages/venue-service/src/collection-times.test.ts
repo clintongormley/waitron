@@ -1,7 +1,18 @@
 import { seedWorkingOrder } from "@waitron/db/testing/seed.js";
-import { CORE_MIGRATIONS, collectionSchedule, floorZones, withTransaction } from "@waitron/db";
+import {
+  CORE_MIGRATIONS,
+  collectionSchedule,
+  floorZones,
+  kitchenStations,
+  menuPeriods,
+  withTransaction,
+} from "@waitron/db";
+import { updateProduct } from "@waitron/menu";
+import { eq } from "drizzle-orm";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { readCollectionManagement, saveCollectionSettings } from "./collection-management.js";
+import { updateMenuPeriod } from "./menu-timetable.js";
+import { setRoutingCell } from "./routing-store.js";
 import { setMenuFixture } from "./testing/set-menu-fixtures.js";
 
 import type { LastOrderService } from "@waitron/module";
@@ -190,4 +201,123 @@ it("offers the saved counter's interval and limit only while collection is on", 
     });
     await tx.update(floorZones).set({ orderStart: "table" });
     expect(await read()).toBeNull();
+  }));
+
+it("reports full times apart from the times still offered, leaving out closed and stopped ones", () => {
+  const counts = new Map([
+    [time("23:45"), 2],
+    [time("00:00"), 2],
+    [time("00:30"), 2],
+  ]);
+  const before = { ...service, minute: 1080, clock: { ...service.clock, at: time("22:00") } };
+  const closed = [{ startsAt: "23:45", endsAt: "00:00" }];
+  const full: ReturnType<typeof collectionTimes> = [];
+  const times = collectionTimes(before, { ...options, closed, counts }, full);
+  expect(times.map((t) => t.wantedAt)).toEqual([time("23:30"), time("00:15")]);
+  expect(full).toEqual([
+    {
+      now: false,
+      menuId: "supper",
+      wantedAt: time("00:00"),
+      startsAt: time("23:45"),
+      countedAt: time("00:00"),
+    },
+  ]);
+});
+
+it("returns a booked-up time as full, with the settings and menus it was worked out from", () =>
+  withTransaction(suite.db, async (tx) => {
+    const v = await setMenuFixture(tx);
+    const [zone] = await tx.update(floorZones).set({ orderStart: "counter" }).returning();
+    await saveCollectionSettings(tx, {
+      personId: v.publisher,
+      expectedRevision: 0,
+      doc: { enabled: true, zoneId: v.zoneId, ...settings, limit: 1 },
+    });
+    const slot = "2026-10-05T18:00:00.000Z";
+    const order = await seedWorkingOrder(tx, {
+      source: "customer",
+      status: "open",
+      zoneId: v.zoneId,
+      departmentId: zone!.departmentId,
+      serviceMode: "prepay",
+      dining: "takeaway",
+    });
+    await tx.insert(collectionSchedule).values({
+      orderId: order.id,
+      countedAt: slot,
+      prepareAt: "2026-10-05T17:45:00.000Z",
+      wantedAt: slot,
+      name: "Sam",
+      email: "sam@example.org",
+      language: "en",
+    });
+    const day = await readCollectionTimes(tx, v.midday, { productIds: [] });
+    expect(day?.full.map((t) => t.wantedAt)).toEqual([slot]);
+    expect(day?.times[0]?.wantedAt).toBe("2026-10-05T18:15:00.000Z");
+    expect(day).toMatchObject({ enabled: true, zoneId: v.zoneId, preparationMinutes: 15 });
+  }));
+
+it("names the menu to read while collection is off, and offers no time", () =>
+  withTransaction(suite.db, async (tx) => {
+    const v = await setMenuFixture(tx);
+    await v.publish();
+    await tx.update(floorZones).set({ orderStart: "counter" });
+    const read = (at: string) =>
+      readCollectionTimes(tx, new Date(`2026-10-${at}:00Z`), { live: true });
+    const none = { enabled: false, times: [], full: [], reopensAt: null };
+    expect(await read("05T11:00")).toMatchObject({ ...none, menu: null });
+    await saveCollectionSettings(tx, {
+      personId: v.publisher,
+      expectedRevision: 0,
+      doc: { enabled: false, zoneId: v.zoneId, ...settings },
+    });
+    for (const [at, menuId] of [
+      ["05T09:00", v.lunch],
+      ["05T11:00", v.lunch],
+      ["05T13:00", v.dinner],
+      ["05T21:00", v.lunch],
+    ] as const)
+      expect(await read(at), at).toMatchObject({ ...none, menu: { menuId } });
+  }));
+
+it("keeps a live time while any station making the menu's guest dishes still takes orders", () =>
+  withTransaction(suite.db, async (tx) => {
+    const v = await setMenuFixture(tx);
+    await v.place(v.dinner);
+    await v.publish(v.dinner);
+    await tx.update(floorZones).set({ orderStart: "counter" });
+    await saveCollectionSettings(tx, {
+      personId: v.publisher,
+      expectedRevision: 0,
+      doc: { enabled: true, zoneId: v.zoneId, ...settings },
+    });
+    const [grill, bar] = await tx
+      .insert(kitchenStations)
+      .values([{ name: "Grill" }, { name: "Bar" }])
+      .returning({ id: kitchenStations.id });
+    const route = (productId: string, stationId: string) =>
+      setRoutingCell(
+        tx,
+        { row: { kind: "product", productId }, zoneId: v.zoneId },
+        { kind: "station", stationId },
+      );
+    await route(v.sirloin, grill!.id);
+    await route(v.soup, bar!.id);
+    const [dinner] = await tx.select().from(menuPeriods).where(eq(menuPeriods.menuId, v.dinner));
+    await updateMenuPeriod(tx, dinner!.id, {
+      lastOrders: [
+        { kind: "station", stationId: grill!.id, minutes: -60 },
+        { kind: "station", stationId: bar!.id, minutes: -30 },
+      ],
+    });
+    const last = async () =>
+      (await readCollectionTimes(tx, v.midday, { live: true })).times.at(-1)?.wantedAt;
+    // No station makes the bravas, so they last until the period ends.
+    expect(await last()).toBe("2026-10-05T20:45:00.000Z");
+    await route(v.bravas, grill!.id);
+    expect(await last()).toBe("2026-10-05T20:30:00.000Z");
+    await updateProduct(tx, v.soup, { ordering: "staff_only" });
+    await v.publish(v.dinner);
+    expect(await last()).toBe("2026-10-05T20:00:00.000Z");
   }));
