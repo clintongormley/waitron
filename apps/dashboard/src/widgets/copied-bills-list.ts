@@ -1,4 +1,4 @@
-import { formatMoney, formatRecentMinute } from "@waitron/shared";
+import { centsToDecimal, formatMoney, formatRecentMinute } from "@waitron/shared";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { formatVenueZone, isUnreachableReadError } from "@waitron/dashboard-kit";
@@ -15,7 +15,7 @@ import "@waitron/ui/src/components/wt-lozenge.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import type { DashboardApi } from "../api/client.js";
-import type { CopiedBillRow } from "../api/reporting-api.js";
+import type { PaymentDifference, CopiedBillRow } from "../api/reporting-api.js";
 import { dashboardReadError } from "./dashboard-read-notice.js";
 
 const money = (value: string) => formatMoney(value, currentLocale());
@@ -26,6 +26,14 @@ export class CopiedBillsList extends LitElement {
     baseStyles,
     formMessageStyles,
     css`
+      @media (max-width: 48rem) {
+        wt-data-table::part(figure) {
+          inline-size: 200px;
+        }
+      }
+      h2.differences {
+        margin-top: var(--wt-space-6);
+      }
       :host {
         display: block;
         min-width: 0;
@@ -59,6 +67,7 @@ export class CopiedBillsList extends LitElement {
   @property({ attribute: false }) api!: DashboardApi;
   @property({ type: Boolean }) canExport = false;
   @property({ attribute: false }) onConnectionFailure?: (failed: boolean) => void;
+  @state() private differences: PaymentDifference[] = [];
   @state() private rows: CopiedBillRow[] = [];
   @state() private timeZone = "";
   @state() private loading = true;
@@ -66,6 +75,11 @@ export class CopiedBillsList extends LitElement {
   @state() private downloading = false;
   @state() private downloadError: string | null = null;
 
+  #focusPending = false;
+  focusDifferences() {
+    this.#focusPending = this.loading;
+    this.renderRoot.querySelector<HTMLElement>(".differences")?.focus();
+  }
   override connectedCallback(): void {
     super.connectedCallback();
     void this.#load();
@@ -76,12 +90,15 @@ export class CopiedBillsList extends LitElement {
     try {
       const result = await this.api.listCopiedBills();
       this.rows = result.rows;
+      this.differences = result.differences ?? [];
       this.timeZone = result.timeZone;
       this.#setError(null);
     } catch (error) {
       this.#setError({ error });
     } finally {
       this.loading = false;
+      await this.updateComplete;
+      if (this.#focusPending) this.focusDifferences();
     }
   }
   #setError(error: { error: unknown } | null): void {
@@ -92,7 +109,7 @@ export class CopiedBillsList extends LitElement {
     return isUnreachableReadError(this.error?.error);
   }
   get hasRows(): boolean {
-    return this.rows.length > 0;
+    return this.rows.length > 0 || this.differences.length > 0;
   }
   retryConnectionRead(): Promise<void> | undefined {
     if (this.#unreachable()) return this.#load();
@@ -207,6 +224,54 @@ export class CopiedBillsList extends LitElement {
       },
     ];
   }
+  #side(box: string, figures: PaymentDifference["oldBox"]) {
+    if (!figures.length)
+      return html`<span part="value figure">${box} · ${t("copied_bills.diff.none")}</span>`;
+    return figures.map(({ method, amount, tip, outcome, at }) => {
+      const label =
+        method === "cash" || method === "card"
+          ? t(`orders.detail.${method}`)
+          : t(`copied_bills.diff.${method}`);
+      const parts = [
+        box,
+        label +
+          (outcome ? " · " + t("copied_bills.diff.refund") : "") +
+          " " +
+          money(centsToDecimal(amount)),
+      ];
+      if (tip) parts.push(t("copied_bills.diff.tip") + " " + money(centsToDecimal(tip)));
+      if (outcome) parts.push(t(`copied_bills.diff.${outcome}`));
+      return html`<span part="value figure">${parts.join(" · ")}</span
+        ><span part="mark">${this.#time(at)}</span>`;
+    });
+  }
+  #comparison() {
+    if (!this.differences.length) return nothing;
+    const columns: DataTableColumn<PaymentDifference>[] = [
+      {
+        key: "invoice",
+        label: t("orders.col.invoice"),
+        pinned: "start",
+        cell: (row) => html`<span part="pinned-label">${row.invoice}</span>`,
+      },
+      {
+        key: "old",
+        label: t("copied_bills.diff.old"),
+        cell: (row) => this.#side(row.sourceName, row.oldBox),
+      },
+      {
+        key: "new",
+        label: t("copied_bills.diff.new"),
+        cell: (row) => this.#side(row.destinationName, row.newBox),
+      },
+    ];
+    return html`<h2 tabindex="-1" class="differences">${t("copied_bills.diff.title")}</h2>
+      <wt-data-table
+        .rows=${this.differences}
+        .columns=${columns}
+        .rowKey=${(_: PaymentDifference, index: number) => String(index)}
+      ></wt-data-table>`;
+  }
   override render() {
     const shownByPage = this.onConnectionFailure !== undefined && this.#unreachable();
     return html`<h2>${t("copied_bills.title")}</h2>
@@ -260,7 +325,7 @@ export class CopiedBillsList extends LitElement {
                     }
               }
             ></wt-data-table>`
-      }`;
+      }${this.#comparison()}`;
   }
 }
 declare global {

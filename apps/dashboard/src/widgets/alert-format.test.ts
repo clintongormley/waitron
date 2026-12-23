@@ -215,6 +215,10 @@ it.each(["ca-ES", "ca-ES-valencia"])(
 
 it("names a destination whose screen name is hyphenated by its navigation label", () => {
   setLocale("en-GB");
+  expect(goToLabel("handover-intervals")).toBe("View payment differences");
+  expect(alertMessage("handover.payment_difference", {}, "en-GB")).toBe(
+    "The boxes recorded different payments after a switch.",
+  );
   expect(goToLabel("translations")).toBe("Go to Translations");
   expect(goToLabel("device-profiles")).toBe("Go to Device profiles");
   expect(goToLabel("box-status")).toBe("Go to Box status");

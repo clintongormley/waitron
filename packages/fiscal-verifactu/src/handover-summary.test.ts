@@ -431,10 +431,10 @@ describe("the return seat", () => {
     expect(others).toEqual([]);
   });
 
-  it("refuses to inspect a batch that is not a returned-records object", async () => {
+  it("refuses to receive a batch that is not a returned-records object", async () => {
     const source = await returningNode();
     await expect(
-      suite.db.transaction((tx) => seat.inspect!(tx, source.nodeId, [])),
+      suite.db.transaction((tx) => seat.receive(tx, source.nodeId, [], new Date(), { own: {} })),
     ).rejects.toMatchObject({ code: "fiscal.return_invalid" });
   });
 });

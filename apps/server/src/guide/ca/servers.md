@@ -355,13 +355,9 @@ Després d’un canvi d’emergència, la pestanya d’hores treballades inclou 
 servidor a partir del moment indicat a la primera línia, si hi consta. Reiniciar-lo no ho resol.
 Quan s’esborri, apartarà les bases de dades i també hi conservarà les hores anteriors.
 
-Si hi ha altres diferències, mantén tots dos servidors en marxa amb les dades intactes.
-L’API interna només permet acceptar certes diferències de pagament. Un administrador pot
-consultar-les amb GET `/management-api/return-clashes` al principal i acceptar-ne una amb
-POST `/management-api/return-clashes/:clashId/accept`, amb `actionKey` i `reason`.
-Encara no hi ha cap pantalla per fer-ho. Apaga i encén el servidor aturat per tornar-ho a provar.
-L’acceptació només val per al grup exacte que has acceptat. Cada lot nou amb conflictes
-requereix una altra acceptació.
+Després d’un traspàs d’emergència, si els servidors discrepen sobre un pagament de la mateixa factura i el retorn pot acabar, el servidor nou conserva les seves xifres. A **Diferències de pagament** pots comparar els registres o descarregar el full de càlcul. Si tots dos servidors han demanat obrir el calaix per la mateixa devolució en efectiu, veuràs els dos apunts, però la devolució compta una sola vegada.
+
+Un cop confirmat l’esborrament, la comparació conserva només les dades de l’informe, sense referències del proveïdor ni el lot signat. Si el servidor principal no pot confirmar el retorn, l’enviament automàtic s’atura. Pots descarregar les dades al servidor aturat.
 
 Si hi ha una diferència d’hora, comprova els dos rellotges i deixa tots dos servidors en marxa
 mentre es torna a intentar el retorn. No esborris l’antic.

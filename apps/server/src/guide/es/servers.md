@@ -360,13 +360,9 @@ hora que indica su primera línea cuando indica una. Reiniciar este servidor no 
 aparta entonces las bases de datos de este servidor en lugar de borrarlas, así que cualquier hora
 anterior también se conserva en ellas.
 
-Si otros datos devueltos difieren, mantén ambos servidores encendidos y conserva sus datos. Solo se
-pueden aceptar diferencias de pago admisibles mediante la API interna. Una persona administradora
-puede consultarlas con GET `/management-api/return-clashes`
-en el principal y aceptar una con POST `/management-api/return-clashes/:clashId/accept`, indicando
-`actionKey` y `reason`. Todavía no hay una pantalla para ello. Después, apaga y enciende el servidor
-detenido para reintentarlo. Cada nuevo lote en conflicto requiere su propia aceptación; solo
-cuenta el grupo exacto aceptado.
+Tras un traspaso de emergencia, si los servidores discrepan sobre un pago de la misma factura y la devolución de datos puede terminar, el nuevo servidor conserva sus cifras. En **Diferencias de pago** puedes comparar los registros o descargar la hoja de cálculo. Si ambos servidores pidieron abrir el cajón por la misma devolución en efectivo, verás las dos anotaciones, pero la devolución cuenta una sola vez.
+
+Tras confirmar el borrado, la comparación conserva solo los datos del informe, sin referencias del proveedor ni el lote firmado. Si el servidor principal no puede confirmar la devolución de datos, el envío automático se detiene. Puedes descargar los datos en el servidor detenido.
 
 Si la página avisa de una diferencia de reloj, comprueba los relojes de ambos servidores y manténlos
 encendidos mientras se vuelve a intentar la devolución. No borres el servidor anterior.

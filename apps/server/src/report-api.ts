@@ -1,3 +1,4 @@
+import { readPaymentDifferences } from "./return-payment-differences.js";
 import { optionalSearch } from "./orders-list.js";
 import { receiptRollColumns, tableInService } from "@waitron/db";
 import "./errors.js";
@@ -308,6 +309,7 @@ export function mountReportApi(app: Hono, deps: ReportApiDeps, log: Logger): voi
       const sessionId = requireManagementSession(c);
       const result = await gated(sessionId, REPORT_VIEW_PERMISSION, async (tx) => ({
         rows: await readCopiedBills(tx, deps.cfg.nodeId),
+        differences: await readPaymentDifferences(tx),
         timeZone: (await resolveVenueClock(tx, deps.cfg.nodeId)).timeZone,
       }));
       c.header("Cache-Control", "no-store");
@@ -318,12 +320,22 @@ export function mountReportApi(app: Hono, deps: ReportApiDeps, log: Logger): voi
   app.get("/management-api/reports/copied-bills/download", (c) =>
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
-      const { rows, timeZone } = await gated(sessionId, REPORT_EXPORT_PERMISSION, async (tx) => ({
-        rows: await readCopiedBills(tx, deps.cfg.nodeId),
-        timeZone: (await resolveVenueClock(tx, deps.cfg.nodeId)).timeZone,
-      }));
+      const { rows, timeZone, differences } = await gated(
+        sessionId,
+        REPORT_EXPORT_PERMISSION,
+        async (tx) => ({
+          rows: await readCopiedBills(tx, deps.cfg.nodeId),
+          differences: await readPaymentDifferences(tx),
+          timeZone: (await resolveVenueClock(tx, deps.cfg.nodeId)).timeZone,
+        }),
+      );
       return c.body(
-        await renderCopiedBillsWorkbook(rows, outputLanguage(deps.venueLocale), timeZone),
+        await renderCopiedBillsWorkbook(
+          rows,
+          outputLanguage(deps.venueLocale),
+          timeZone,
+          differences,
+        ),
         200,
         workbookDownloadHeaders(`copied-bills-${calendarDateKey(new Date(), timeZone)}.xlsx`),
       );

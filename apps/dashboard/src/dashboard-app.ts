@@ -2784,7 +2784,15 @@ export class DashboardApp extends LitElement {
     const { screen, orderId: order } = event.detail;
     if (screen === "orders" && order && this.#permittedScreen(screen) === screen)
       void this.#url.write({ dashboard: screen, order }, false, this.#departingViewQuery(screen));
+    else if (screen === "handover-intervals")
+      this.#selectScreen(screen, () => void this.#focusDifferences());
     else this.#selectScreen(screen);
+  }
+  async #focusDifferences() {
+    await this.updateComplete;
+    const screen = this.renderRoot.querySelector("dashboard-handover-intervals-screen");
+    await screen?.updateComplete;
+    screen?.shadowRoot?.querySelector("dashboard-copied-bills-list")?.focusDifferences();
   }
 
   #onEditProduct(event: CustomEvent<{ productId: string }>): void {

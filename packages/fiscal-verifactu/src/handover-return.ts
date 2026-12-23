@@ -1,5 +1,4 @@
-import { createHash } from "node:crypto";
-import type { ReturnDiscrepancy, ReturnedRecordsOwner } from "@waitron/module";
+import type { ReturnedRecordsOwner } from "@waitron/module";
 import { sql } from "drizzle-orm";
 import {
   allocateOrderNumber,
@@ -320,57 +319,6 @@ function paymentComparison(
   return { incoming, own, records, eligible };
 }
 
-export async function inspectReturnedPayments(
-  tx: Transaction,
-  sourceNodeId: string,
-  returned: ReturnedOriginals,
-): Promise<ReturnDiscrepancy[]> {
-  const matches = (table: string, row: ReturnRow) => matchesReturn(tx, table, row);
-  const outstanding = (
-    [
-      ["verifactu_records", returned.records],
-      ["sales", returned.sales],
-      ["tenders", returned.tenders],
-      ["refunds", returned.refunds],
-      ["payments", returned.captures],
-      ["sale_settlements", returned.settlements],
-      ["sale_voids", returned.voids],
-      ["sale_reissues", returned.reissues],
-    ] as const
-  ).flatMap(([table, rows]) =>
-    rows.filter((row) => !matches(table, row)).map((row) => ({ table, id: row.id! })),
-  );
-  const discrepancies: ReturnDiscrepancy[] = [];
-  for (const sale of returned.sales) {
-    const { incoming, own, records, eligible } = paymentComparison(
-      tx,
-      sourceNodeId,
-      returned,
-      sale,
-    );
-    if (
-      canonicalize(incoming.tenders) === canonicalize(own.tenders) &&
-      canonicalize(incoming.settlements) === canonicalize(own.settlements) &&
-      incoming.refunds.length === own.refunds.length &&
-      incoming.refunds.every((row) => matches("refunds", row))
-    )
-      continue;
-    const original = { sale: normalized("sales", sale), records };
-    discrepancies.push({
-      saleId: String(sale.id),
-      eligible,
-      outstanding,
-      original,
-      incoming,
-      held: own,
-      fingerprint: createHash("sha256")
-        .update(canonicalize({ original, incoming, held: own }))
-        .digest("hex"),
-    });
-  }
-  return discrepancies;
-}
-
 async function restoreStaff(
   tx: Transaction,
   staff: ReturnRow[],
@@ -395,10 +343,9 @@ export async function receiveReturnedOriginals(
   sourceNodeId: string,
   returned: ReturnedOriginals,
   now: Date,
-  owner: ReturnedRecordsOwner = { own: { accepted: [] } },
+  owner: ReturnedRecordsOwner = { own: {} },
 ): Promise<{ complete: boolean; refusal?: "fiscal.return_record_clash" }> {
   const others = owner.others;
-  const accepted = owner.own?.accepted ?? [];
   if (!returnBatchFits(returned))
     throw new AppError("fiscal.return_invalid", { reason: "batch exceeds bounds" });
   if (
@@ -500,12 +447,8 @@ export async function receiveReturnedOriginals(
     });
   }
   const inSavepoint = (write: (part: Transaction) => Promise<void>) => tx.transaction(write);
+  const rejectedGroups = new Set<string>();
   const resolvedRefunds = new Set<ReturnRow>();
-  const acceptedSales = new Set(
-    (accepted.length ? await inspectReturnedPayments(tx, sourceNodeId, returned) : [])
-      .filter((clash) => clash.eligible && accepted.includes(clash.fingerprint))
-      .map((clash) => clash.saleId),
-  );
   // For another box's batch, a sale or payment row that differs from the receiver's leaves the
   // receiver's in place without making the batch incomplete; only its records decide that.
   let inserted = false;
@@ -586,11 +529,79 @@ export async function receiveReturnedOriginals(
           .insert(returnedSaleBills)
           .values({ saleId: String(sale.id), workingOrderId: String(billId) });
     }
-    if (acceptedSales.has(String(sale.id))) continue;
     const recordDifference = owner.own?.recordDifference;
     if (recordDifference) await storeRecords();
     const comparison = recordDifference && paymentComparison(tx, sourceNodeId, returned, sale);
     const disputedRefunds: [ReturnRow, ReturnRow][] = [];
+    const applyRefunds = async (paymentTx: Transaction, rows: ReturnRow[]) => {
+      for (const refund of rows) {
+        const existing = held(paymentTx, "refunds", refund.id);
+        const conflict =
+          existing ??
+          comparison?.own.refunds.find((row) => row.submission_id === refund.submission_id);
+        if (comparison?.eligible && conflict && conflict.sale_id === sale.id) {
+          const bothDrawers =
+            !existing &&
+            refund.drawer_opened_at &&
+            conflict.drawer_opened_at &&
+            conflict.node_id !== refund.node_id;
+          if (bothDrawers || !matchesReturn(paymentTx, "refunds", refund))
+            disputedRefunds.push([refund, conflict]);
+        } else if (!existing && !repeatedCash(paymentTx, refund)) {
+          for (const id of refundStaffIds(refund))
+            await restoreStaff(paymentTx, returned.staff, id, now.toISOString());
+          await insertRow(paymentTx, "refunds", refund);
+        }
+      }
+    };
+    const reportRefunds = async () => {
+      if (recordDifference && comparison?.eligible)
+        for (const [refund, local] of disputedRefunds) {
+          resolvedRefunds.add(refund);
+          await recordDifference({
+            saleId: String(sale.id),
+            differenceKey: `refund:${refund.id}`,
+            oldBox: [refundFigure(refund)],
+            newBox: [refundFigure(local)],
+          });
+        }
+    };
+    const rejectGroup = async () => {
+      if (!recordDifference || !comparison?.eligible) return;
+      const { incoming, own } = comparison;
+      const shared = new Set(
+        incoming.tenders.filter((row) => matchesReturn(tx, "tenders", row)).map((row) => row.id),
+      );
+      const disputed = incoming.refunds.filter((row) => !shared.has(row.tender_id));
+      for (const row of disputed) resolvedRefunds.add(row);
+      await applyRefunds(
+        tx,
+        incoming.refunds.filter((row) => shared.has(row.tender_id)),
+      );
+      const separate = (rows: ReturnRow[]) => rows.filter((row) => !shared.has(row.id));
+      await recordDifference({
+        saleId: String(sale.id),
+        differenceKey: "payment",
+        oldBox: paymentFigures({ tenders: separate(incoming.tenders), refunds: disputed }),
+        newBox: paymentFigures({ tenders: separate(own.tenders), refunds: [] }),
+      });
+      rejectedGroups.add(String(sale.id));
+    };
+    if (
+      recordDifference &&
+      comparison?.eligible &&
+      (["tenders", "settlements"] as const).some((key) =>
+        comparison.incoming[key].some(
+          (row) =>
+            comparison.own[key].some((local) => local.id === row.id) &&
+            !matchesReturn(tx, key === "tenders" ? "tenders" : "sale_settlements", row),
+        ),
+      )
+    ) {
+      await rejectGroup();
+      await reportRefunds();
+      continue;
+    }
     try {
       await inSavepoint(async (paymentTx) => {
         for (const tender of returned.tenders.filter((row) => row.sale_id === sale.id)) {
@@ -642,30 +653,18 @@ export async function receiveReturnedOriginals(
               bill_payment_id: kept(paymentTx, "bill_payments", capture.bill_payment_id),
             });
         }
-        for (const refund of returned.refunds.filter((row) => row.sale_id === sale.id)) {
-          const existing = held(paymentTx, "refunds", refund.id);
-          const conflict =
-            existing ??
-            comparison?.own.refunds.find((row) => row.submission_id === refund.submission_id);
-          if (comparison?.eligible && conflict && conflict.sale_id === sale.id) {
-            const bothDrawers =
-              !existing &&
-              refund.drawer_opened_at &&
-              conflict.drawer_opened_at &&
-              conflict.node_id !== refund.node_id;
-            if (bothDrawers || !matchesReturn(paymentTx, "refunds", refund))
-              disputedRefunds.push([refund, conflict]);
-          } else if (!existing && !repeatedCash(paymentTx, refund)) {
-            for (const id of refundStaffIds(refund))
-              await restoreStaff(paymentTx, returned.staff, id, now.toISOString());
-            await insertRow(paymentTx, "refunds", refund);
-          }
-        }
+        await applyRefunds(
+          paymentTx,
+          returned.refunds.filter((row) => row.sale_id === sale.id),
+        );
       });
     } catch (error) {
       if (
         !refusalOn(error, UNIQUE_VIOLATION, { table: "tenders", columns: ["bill_payment_id"] }) &&
-        !refusalOn(error, UNIQUE_VIOLATION, { table: "sale_settlements", columns: ["sale_id"] }) &&
+        !refusalOn(error, UNIQUE_VIOLATION, {
+          table: "sale_settlements",
+          columns: ["sale_id"],
+        }) &&
         !refusalOn(error, UNIQUE_VIOLATION, {
           table: "refunds",
           columns: ["sale_id", "submission_id"],
@@ -682,26 +681,10 @@ export async function receiveReturnedOriginals(
           columns: ["sale_id", "submission_id"],
         })
       ) {
-        await recordDifference({
-          saleId: String(sale.id),
-          differenceKey: "payment",
-          oldBox: paymentFigures(comparison.incoming),
-          newBox: paymentFigures({ ...comparison.own, refunds: [] }),
-        });
-        acceptedSales.add(String(sale.id));
+        await rejectGroup();
       } else saleRowsDiffer = true;
-      continue;
     }
-    if (recordDifference && comparison?.eligible)
-      for (const [refund, local] of disputedRefunds) {
-        resolvedRefunds.add(refund);
-        await recordDifference({
-          saleId: String(sale.id),
-          differenceKey: `refund:${refund.id}`,
-          oldBox: [refundFigure(refund)],
-          newBox: [refundFigure(local)],
-        });
-      }
+    await reportRefunds();
   }
   await storeRecords(true);
   for (const row of returned.voids) {
@@ -776,8 +759,8 @@ export async function receiveReturnedOriginals(
     if (others && table !== "verifactu_records") continue;
     for (const row of rows) {
       if (
-        ["tenders", "refunds", "sale_settlements"].includes(table) &&
-        acceptedSales.has(String(row.sale_id))
+        ["tenders", "sale_settlements"].includes(table) &&
+        rejectedGroups.has(String(row.sale_id))
       )
         continue;
       if (table === "refunds" && resolvedRefunds.has(row)) continue;

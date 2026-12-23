@@ -59,10 +59,10 @@ export const catalanUsersAndAccessRoles = {
     "Aplica descomptes més enllà dels límits del motiu o del compte, treu el càrrec d’un plat que la cuina ja ha començat o servit i aprova les dues coses per a altres persones amb el teu PIN. El motiu seleccionat continua determinant quines accions pots fer.",
   "permission.report.view": "Consulta els informes",
   "permission.report.view.help":
-    "Consulta els informes de vendes i d’ajustos al tauler. A Comandes pots consultar tot l’historial.",
+    "Consulta els informes de vendes, ajustos i diferències de pagament després d’un traspàs al tauler. A Comandes pots consultar tot l’historial.",
   "permission.report.export": "Exporta els informes",
   "permission.report.export.help":
-    "Descarrega les exportacions per a comptabilitat, les factures i el registre horari de la resta del personal. A Comandes pots enviar factures per correu i veure les adreces que has fet servir. També pots obrir les pàgines de la declaració de l’IVA i d’enviament fiscal.",
+    "Descarrega les exportacions per a comptabilitat, les diferències de pagament, les factures i el registre horari de la resta del personal. A Comandes pots enviar factures per correu i veure les adreces que has fet servir. També pots obrir les pàgines de la declaració de l’IVA i d’enviament fiscal.",
   "permission.fiscal.view": "Consulta els registres fiscals",
   "permission.fiscal.view.help":
     "Consulta les dades del certificat fiscal i els avisos fiscals. Per instal·lar o substituir un certificat et cal el permís «Gestiona el sistema».",

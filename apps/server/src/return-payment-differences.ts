@@ -1,0 +1,55 @@
+import { recordIncidentOnce } from "@waitron/core";
+import { AppError, jobOrigin } from "@waitron/shared";
+import { asc, desc, eq } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
+import {
+  handoverActivations as a,
+  handoverPaymentDifferences as d,
+  nodes,
+  type Transaction,
+} from "@waitron/db";
+import { readInvoiceNumbers } from "./stored-order-lines.js";
+
+export async function savePaymentDifference(
+  tx: Transaction,
+  operationId: string,
+  row: Omit<typeof d.$inferInsert, "operationId">,
+  now: Date,
+) {
+  const inserted = await tx
+    .insert(d)
+    .values({ ...row, operationId })
+    .onConflictDoNothing({ target: [d.operationId, d.saleId, d.differenceKey] })
+    .returning({ id: d.operationId });
+  if (inserted.length)
+    await recordIncidentOnce(tx, {
+      origin: jobOrigin("handover_return"),
+      error: new AppError("handover.payment_difference", {}),
+      severity: "warning",
+      detectedAt: now,
+    });
+}
+
+export async function readPaymentDifferences(tx: Transaction) {
+  const source = alias(nodes, "source");
+  const destination = alias(nodes, "destination");
+  const rows = await tx
+    .select({
+      saleId: d.saleId,
+      sourceName: source.name,
+      destinationName: destination.name,
+      oldBox: d.oldBox,
+      newBox: d.newBox,
+    })
+    .from(d)
+    .innerJoin(a, eq(a.operationId, d.operationId))
+    .innerJoin(source, eq(source.id, a.sourceNodeId))
+    .innerJoin(destination, eq(destination.id, a.destinationNodeId))
+    .orderBy(desc(a.activatedAt), asc(d.operationId), asc(d.saleId), asc(d.differenceKey));
+  const numbers = await readInvoiceNumbers(
+    tx,
+    rows.map((row) => row.saleId),
+  );
+  return rows.map(({ saleId, ...row }) => ({ ...row, invoice: numbers.get(saleId)! }));
+}
+export type PaymentDifference = Awaited<ReturnType<typeof readPaymentDifferences>>[number];

@@ -1,3 +1,7 @@
+import { markIncidentHandled } from "@waitron/core";
+import { mountReportApi } from "./report-api.js";
+import { unzipSync } from "fflate";
+import { sheetNamed, worksheetRows } from "./testing/xlsx-rows.js";
 import { randomUUID } from "node:crypto";
 import { deviceOrigin } from "@waitron/shared";
 import { VerifactuBackend } from "@waitron/fiscal-verifactu";
@@ -22,6 +26,7 @@ import {
   type Database,
   type Transaction,
   handoverActivations,
+  handoverPaymentDifferences,
   withNodeTransaction,
   tenders,
   refunds,
@@ -224,21 +229,42 @@ it("returns a real fiscal tail between isolated boxes and files it through the r
     await setFreshManagementSignIn(tx, session.token);
     return session.token;
   });
-  const listed = await app.request("/management-api/return-clashes", {
-    headers: { cookie: `${MANAGEMENT_COOKIE}=${token}` },
+  const differences = () => current.db.select().from(handoverPaymentDifferences);
+  expect(await differences()).toEqual([]);
+  const operationId = "payment-switch";
+  await current.db.insert(handoverActivations).values({
+    operationId,
+    scenario: "emergency",
+    sourceNodeId: source.nodeId,
+    destinationNodeId: receiverId,
+    evidence: {
+      purpose: "waitron.handover.declaration.v1",
+      body: {},
+      signerNodeId: receiverId,
+      signature: "signature",
+    },
+    personId: await seedPerson(current.db, { id: "person", displayName: "Handover operator" }),
+    activatedAt: "2026-07-20T10:00:00.000Z",
   });
-  expect(listed.status).toBe(200);
-  const listing = (await listed.json()) as { clashes: { clashId: string; eligible: boolean }[] };
-  expect(listing.clashes).toHaveLength(1);
-  expect(listing.clashes[0]!.eligible).toBe(true);
-  const accept = (clashId: string, actionKey: string) =>
-    app.request(`/management-api/return-clashes/${clashId}/accept`, {
-      method: "POST",
-      headers: { cookie: `${MANAGEMENT_COOKIE}=${token}`, "content-type": "application/json" },
-      body: JSON.stringify({ actionKey, reason: "Keep the main's payment facts" }),
-    });
-  const acceptedClash = await accept(listing.clashes[0]!.clashId, "payment-clash");
-  expect(acceptedClash.status, await acceptedClash.clone().text()).toBe(200);
+  expect(await send()).toBe("confirmed");
+  const saved = await differences();
+  expect(saved).toMatchObject([
+    {
+      operationId,
+      saleId,
+      differenceKey: "payment",
+      oldBox: [{ method: "cash", amount: 200 }],
+      newBox: [{ method: "cash", amount: 300 }],
+    },
+  ]);
+  const events = () =>
+    current.db.all<{ id: string }>(
+      sql`select id from incidents where code='handover.payment_difference'`,
+    );
+  expect(events()).toHaveLength(1);
+  await withTransaction(current.db, (tx) =>
+    markIncidentHandled(tx, { id: events()[0]!.id, personId: null, handledAt: now }),
+  );
   const restarted = startReturnRecordsDuty({
     db: old.db,
     node: old.node,
@@ -288,17 +314,39 @@ it("returns a real fiscal tail between isolated boxes and files it through the r
     tipAmount: 1,
     settledAt: now.toISOString(),
   });
-  expect(await send()).toBe("clash");
-  const currentListing = (await (
-    await app.request("/management-api/return-clashes", {
-      headers: { cookie: `${MANAGEMENT_COOKIE}=${token}` },
-    })
-  ).json()) as { clashes: { clashId: string; eligible: boolean; accepted: boolean }[] };
-  const changedClash = currentListing.clashes.find((clash) => clash.eligible && !clash.accepted)!;
-  expect(changedClash).toBeDefined();
-  expect(changedClash.clashId).not.toBe(listing.clashes[0]!.clashId);
-  expect((await accept(changedClash.clashId, "payment-after-rejection")).status).toBe(200);
   expect(await send()).toBe("confirmed");
+  expect(await differences()).toEqual(saved);
+  expect(events()).toHaveLength(1);
+  const reports = new Hono();
+  mountReportApi(
+    reports,
+    { db: current.db, cfg: { nodeId: receiverId }, venueLocale: "en-GB" },
+    () => {},
+  );
+  const report = (suffix = "") =>
+    reports.request("/management-api/reports/copied-bills" + suffix, {
+      headers: { cookie: `${MANAGEMENT_COOKIE}=${token}` },
+    });
+  expect(await (await report()).json()).toMatchObject({
+    rows: [],
+    differences: [
+      {
+        invoice: "GSource/1",
+        sourceName: "Node Source",
+        destinationName: "Test node",
+        oldBox: saved[0]!.oldBox,
+        newBox: saved[0]!.newBox,
+      },
+    ],
+  });
+  const sheet = sheetNamed(
+    unzipSync(new Uint8Array(await (await report("/download")).arrayBuffer())),
+    "Payment differences",
+  );
+  expect(sheet).toBeDefined();
+  expect(worksheetRows(sheet!)[1]).toEqual(
+    expect.arrayContaining(["GSource/1", "Node Source", "Test node", "Cash", "2.00", "3.00"]),
+  );
   expect(await withTransaction(current.db, listFilingCases)).toEqual([filingCase]);
   const remedies = new Hono();
   mountRecordRemedies(

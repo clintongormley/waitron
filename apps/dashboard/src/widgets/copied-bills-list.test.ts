@@ -430,3 +430,36 @@ it("shows its loading state through the page's retry when it has no rows", async
   await el.updateComplete;
   expect(rowOf(el, "asking")).not.toBeNull();
 });
+
+it("shows both payment figures without copied bills, keeping Invoice pinned", async () => {
+  setLocale("en-GB");
+  const el = await mount(
+    stubApi({
+      listCopiedBills: vi.fn().mockResolvedValue({
+        rows: [],
+        timeZone: "Europe/Madrid",
+        differences: [
+          {
+            invoice: "A/1042",
+            sourceName: "Office box",
+            destinationName: "Bar box",
+            oldBox: [{ method: "cash", amount: 2000, tip: 200, at: AT, outcome: null }],
+            newBox: [{ method: "card", amount: 500, tip: 0, at: AT, outcome: "failed" }],
+          },
+        ],
+      }),
+    }),
+  );
+  const comparison = el.shadowRoot!.querySelectorAll("wt-data-table")[1];
+  expect(comparison).toBeDefined();
+  await comparison!.updateComplete;
+  expect(comparison!.columns[0]?.pinned).toBe("start");
+  const cells = [...comparison!.shadowRoot!.querySelectorAll("tbody td, tbody th")].map((cell) =>
+    cell.textContent!.trim(),
+  );
+  expect(cells).toEqual([
+    "A/1042",
+    expect.stringContaining("Office box · Cash €20.00 · Tip €2.00"),
+    expect.stringContaining("Bar box · Card · Refund €5.00 · Refund failed"),
+  ]);
+});

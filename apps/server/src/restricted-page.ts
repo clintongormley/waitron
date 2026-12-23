@@ -116,7 +116,7 @@ export async function readBoxAddresses(
  * (a spare's is "<main box's name> (standby)"), or by its id where the chart has no usable address.
  * It is called the main box when the chart lists it as the serving primary, or lists it as standby
  * (`serving-secondary`, a chart older than the takeover) while this box holds a confirmed return to
- * it: the receiver confirms only while its own chart names it main (`return-clash-acceptance.ts`).
+ * it: the receiver confirms only while its own chart names it main (`return-records-check.ts`).
  * Listed `sell-only` or `evicted`, it gets no role, whatever this box holds.
  */
 export async function readSuccessor(

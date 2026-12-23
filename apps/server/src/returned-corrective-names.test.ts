@@ -56,7 +56,7 @@ async function receive(
 
 async function returnOwn(nodeId: string) {
   const batches = await withTransaction(old.db, (tx) => seat.read(tx, nodeId));
-  await receive(nodeId, batches, { own: { accepted: [] } });
+  await receive(nodeId, batches, { own: {} });
 }
 
 /** Every box's records, sent by a later box that held them. */

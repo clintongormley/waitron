@@ -122,11 +122,6 @@ async function sendOthersPart(
   return othersPartState(others, sent);
 }
 
-/**
- * The earlier boxes' part is done once each batch was accounted or refused as a record clash. A
- * batch the main box took but did not account for cannot be accepted as a clash can for this box's
- * own records, so it needs the person rather than reading as `clash`.
- */
 function othersPartState(others: Batch[] | null, sent: Sent | null): ReturnState {
   if (others === null) return "waiting";
   if (sent === null || sent.state === "confirmed" || sent.state === "record-clash")

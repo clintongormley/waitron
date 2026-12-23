@@ -105,9 +105,9 @@ export const en = {
   "permission.adjustment.approve.help":
     "Apply discounts beyond the reason or bill limits, remove the charge of a dish the kitchen has started or served, and approve both for other staff with your PIN. The selected reason still determines which actions are available.",
   "permission.report.view.help":
-    "View sales reports and the adjustments report in the dashboard. In Orders, browse the full order history.",
+    "View sales reports, adjustments and payment differences after a switch in the dashboard. In Orders, browse the full order history.",
   "permission.report.export.help":
-    "Download accountant exports, invoices and other staff’s working-time records. In Orders, email invoices and see the addresses used. Open the VAT return and Fiscal filing pages too.",
+    "Download accountant exports, payment differences, invoices and other staff’s working-time records. In Orders, email invoices and see the addresses used. Open the VAT return and Fiscal filing pages too.",
   "permission.fiscal.view.help":
     "Read tax-certificate details and see fiscal alerts. Installing or replacing a certificate needs Manage the system.",
   "permission.invoice.inspect.help":
@@ -265,6 +265,18 @@ export const en = {
   "returned_invoices.loading": "Loading returned invoices…",
   "returned_invoices.load_failed": "Returned invoices could not be loaded.",
 
+  "copied_bills.diff.title": "Payment differences",
+  "copied_bills.diff.old": "Old box",
+  "copied_bills.diff.new": "New box",
+  "copied_bills.diff.none": "No payment",
+  "copied_bills.diff.tip": "Tip",
+  "copied_bills.diff.refund": "Refund",
+  "copied_bills.diff.completed": "Refund completed",
+  "copied_bills.diff.failed": "Refund failed",
+  "copied_bills.diff.voucher": "Voucher",
+  "copied_bills.diff.other": "Other",
+  "copied_bills.diff.deferred": "Deferred",
+  "copied_bills.diff.view": "View payment differences",
   "copied_bills.title": "Bills from before a switch or restore",
   "copied_bills.intro":
     "Bills open or printed in the copy this box started from after an emergency switch or a restore, and how each ended. For your accountant: check them against the card provider's statement and the cash drawer.",
@@ -5495,9 +5507,9 @@ export const es: Record<StringKey, string> = {
   "permission.adjustment.approve.help":
     "Aplica descuentos que superan los límites del motivo o de la cuenta, quita el cargo de un plato que la cocina ya ha empezado o servido y aprueba ambas cosas para otros empleados con tu PIN. El motivo elegido sigue determinando las acciones disponibles.",
   "permission.report.view.help":
-    "Consulta los informes de ventas y de ajustes en el panel. En Pedidos, consulta el historial completo.",
+    "Consulta los informes de ventas, ajustes y diferencias de pago tras un traspaso en el panel. En Pedidos, consulta el historial completo.",
   "permission.report.export.help":
-    "Descarga exportaciones contables, facturas y registros horarios de otros empleados. En Pedidos, envía facturas por correo y consulta las direcciones usadas. También abre las páginas de declaración de IVA y Remisión a la AEAT.",
+    "Descarga exportaciones contables, diferencias de pago, facturas y registros horarios de otros empleados. En Pedidos, envía facturas por correo y consulta las direcciones usadas. También abre las páginas de declaración de IVA y Remisión a la AEAT.",
   "permission.fiscal.view.help":
     "Consulta los datos del certificado fiscal y las alertas fiscales. Para instalar o sustituir un certificado necesitas Gestionar el sistema.",
   "permission.invoice.inspect.help":
@@ -5654,6 +5666,18 @@ export const es: Record<StringKey, string> = {
   "returned_invoices.loading": "Cargando facturas devueltas…",
   "returned_invoices.load_failed": "No se pudieron cargar las facturas devueltas.",
 
+  "copied_bills.diff.title": "Diferencias de pago",
+  "copied_bills.diff.old": "Servidor anterior",
+  "copied_bills.diff.new": "Servidor nuevo",
+  "copied_bills.diff.none": "Sin pago",
+  "copied_bills.diff.tip": "Propina",
+  "copied_bills.diff.refund": "Devolución",
+  "copied_bills.diff.completed": "Devolución completada",
+  "copied_bills.diff.failed": "Devolución fallida",
+  "copied_bills.diff.voucher": "Vale",
+  "copied_bills.diff.other": "Otro",
+  "copied_bills.diff.deferred": "Aplazado",
+  "copied_bills.diff.view": "Ver diferencias de pago",
   "copied_bills.title": "Cuentas de antes de un traspaso o una restauración",
   "copied_bills.intro":
     "Cuentas abiertas o impresas en la copia con la que arrancó este servidor tras un traspaso de emergencia o una restauración, y cómo terminó cada una. Para tu gestor: compáralas con el extracto del proveedor de pagos y con la caja.",

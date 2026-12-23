@@ -10,10 +10,10 @@ afterEach(() => {
   cleanupWidgets();
   setLocale(locale);
 });
-it.each([true, false])(
+it.each([true, false, "bell"] as const)(
   "gates navigation and the direct address by report.view (%s)",
   async (allowed) => {
-    history.replaceState(null, "", "/handover-intervals");
+    history.replaceState(null, "", allowed === "bell" ? "/overview" : "/handover-intervals");
     const list = vi.fn().mockResolvedValue({ intervals: [], timeZone: "Europe/Madrid" });
     const api = {
       liveData: new LiveData(),
@@ -34,11 +34,17 @@ it.each([true, false])(
       getVenueTheme: async () => ({ hash: "waitron", css: "", logo: null }),
       getLegalAbout: async () => ({ release: null, build: "test" }),
       getContentLanguages: async () => ({ defaultLanguage: "en", languages: ["en"] }),
-      listAlerts: async () => ({ visible: false, alerts: [] }),
+      listAlerts: async () => ({ visible: allowed === "bell", alerts: [] }),
       getDiskStop: async () => ({ stopped: false, deleted: null }),
       getSalesOverview: () => new Promise(() => {}),
       listHandoverIntervals: list,
-      listCopiedBills: async () => ({ rows: [], timeZone: "Europe/Madrid" }),
+      listCopiedBills: async () => ({
+        rows: [],
+        differences: [
+          { invoice: "A/1", sourceName: "Old", destinationName: "New", oldBox: [], newBox: [] },
+        ],
+        timeZone: "Europe/Madrid",
+      }),
       listReturnedInvoices: async () => ({
         rows: [],
         total: 0,
@@ -49,6 +55,24 @@ it.each([true, false])(
     } as unknown as DashboardApi;
     const { el } = await mountWidget<DashboardApp>("dashboard-app", { api });
     await vi.waitFor(() => expect(el.shadowRoot?.querySelector(".shell")).not.toBeNull());
+    if (allowed === "bell") {
+      const bell = await vi.waitFor(() => {
+        const b = el.shadowRoot!.querySelector("dashboard-alerts-bell");
+        expect(b).toBeTruthy();
+        return b!;
+      });
+      bell.dispatchEvent(
+        new CustomEvent("wt-alert-go-to", { detail: { screen: "handover-intervals" } }),
+      );
+      await vi.waitFor(() =>
+        expect(
+          el
+            .shadowRoot!.querySelector("dashboard-handover-intervals-screen")
+            ?.shadowRoot?.querySelector("dashboard-copied-bills-list")?.shadowRoot?.activeElement
+            ?.textContent,
+        ).toBe("Payment differences"),
+      );
+    }
     if (allowed) {
       await vi.waitFor(() =>
         expect(el.shadowRoot?.querySelector("dashboard-handover-intervals-screen")).not.toBeNull(),

@@ -43,8 +43,6 @@ const modules: WaitronModule[] = [
       returnRecords: {
         read: async () => ["first", "second"],
         receive: async () => true,
-        acceptPermission: "sample.accept",
-        inspect: async () => [],
       },
     },
   },

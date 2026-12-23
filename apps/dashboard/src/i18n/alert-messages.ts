@@ -221,6 +221,13 @@ export const ALERT_MESSAGES: Readonly<
     "ca-ES-valencia":
       "La pantalla del passe (només consulta) {device} té plats pendents i fa més de tres minuts que no es connecta. Revisa-la. Mentrestant, usa la vista del passe de la caixa.",
   },
+  "handover.payment_difference": {
+    en: "The boxes recorded different payments after a switch.",
+    es: "Los servidores registraron pagos distintos tras un traspaso.",
+    "ca-ES": "Els servidors han registrat pagaments diferents després d’un traspàs.",
+    "ca-ES-valencia": "Els servidors han registrat pagaments diferents després d’un traspàs.",
+    "gl-ES": "Os servidores rexistraron pagamentos distintos tras un traspaso.",
+  },
   "backup.destination_overdue": {
     en: "Backups {destination:backup_destination} are overdue, or that destination could not be checked.",
     es: "Las copias de seguridad {destination:backup_destination} están atrasadas o no se ha podido comprobar el destino.",

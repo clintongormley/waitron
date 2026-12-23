@@ -88,12 +88,6 @@ export interface ActivityKindData {
     readonly sendsTo: string | null;
     readonly authorizedBy: string;
   };
-  /** Clash identifiers only; the signed decision, not this history, holds the reason. */
-  readonly "handover.return_clash_accepted": {
-    readonly clashId: string;
-    readonly sourceNodeId: string;
-    readonly module: string;
-  };
   /** The subject is the former main box; ids only. */
   readonly "handover.return_abandoned": {
     readonly operationId: string;
@@ -259,7 +253,6 @@ export const ACTIVITY_KINDS = {
   "zone.closed_action_confirmed": { subject: "zone" },
   "station.closed_for_day": { subject: "station" },
   "station.reopened": { subject: "station" },
-  "handover.return_clash_accepted": { subject: "node" },
   "handover.return_abandoned": { subject: "node" },
   "handover.reset_ordered": { subject: "node" },
   "handover.reset_acknowledged": { subject: "node" },

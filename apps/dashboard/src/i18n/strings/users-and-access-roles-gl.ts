@@ -27,9 +27,9 @@ export const galicianUsersAndAccessRoles = {
   "permission.adjustment.approve.help":
     "Aplica descontos por riba dos límites do motivo ou da conta e retira o cargo dun prato que a cociña xa comezou ou serviu. Tamén o podes autorizar co teu PIN para outras persoas. O motivo segue a determinar as accións dispoñibles.",
   "permission.report.view.help":
-    "Consulta os informes de vendas e de axustes no panel. En «Pedidos», consulta todo o historial.",
+    "Consulta os informes de vendas, axustes e diferenzas de pagamento tras un traspaso no panel. En «Pedidos», consulta todo o historial.",
   "permission.report.export.help":
-    "Descarga as exportacións para a asesoría, as facturas e os rexistros da xornada doutras persoas. En «Pedidos», envía facturas por correo e consulta os enderezos usados. Tamén abre a declaración do IVE e «Envío á AEAT».",
+    "Descarga as exportacións para a asesoría, as diferenzas de pagamento, as facturas e os rexistros da xornada doutras persoas. En «Pedidos», envía facturas por correo e consulta os enderezos usados. Tamén abre a declaración do IVE e «Envío á AEAT».",
   "permission.fiscal.view.help":
     "Consulta os datos do certificado fiscal e os avisos fiscais. Para instalar ou substituír un certificado precisas «Xestiona o sistema».",
   "permission.invoice.inspect.help":

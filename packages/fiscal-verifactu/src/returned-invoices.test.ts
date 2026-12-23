@@ -73,7 +73,7 @@ async function receive(
       node.nodeId,
       batch as unknown as CanonicalValue,
       now,
-      { own: { accepted: [] } },
+      { own: {} },
     ),
   );
 }
@@ -132,7 +132,7 @@ it("marks originals in an incomplete payment batch and rolls back with the calle
         node.nodeId,
         later as unknown as CanonicalValue,
         receivedAt,
-        { own: { accepted: [] } },
+        { own: {} },
       );
       throw aborted;
     }),

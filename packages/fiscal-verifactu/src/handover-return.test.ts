@@ -31,7 +31,6 @@ import { archiveTo, openBackupQuery } from "@waitron/store";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
 import { openSuccessorInstallation, recordTakeover } from "../test/takeover-fixture.js";
 import { withoutIdentityTriggers } from "../test/sif-fixture.js";
-import { inspectReturnedPayments } from "./handover-return.js";
 import { listFilingCases, openFilingCase, recordCaseEvent } from "./filing-cases.js";
 import { appendToChain, readChainHead } from "./chain.js";
 import type { ChainRange } from "./handover-unreturned.js";
@@ -1130,26 +1129,15 @@ it("stops when both boxes independently settled the same sale", async () => {
   ]);
   expect(await withTransaction(receiver.db, listFilingCases)).toEqual([]);
 
-  const inspect = inspectReturnedPayments;
-  const [clash] = await inspect(receiver.db, source.nodeId, returned);
-  expect(clash).toMatchObject({
-    saleId: source.saleId,
-    eligible: true,
-    outstanding: [
-      { table: "tenders", id: "source-tender" },
-      { table: "sale_settlements", id: "source-settlement" },
-    ],
-    incoming: { tenders: returned.tenders, settlements: returned.settlements, refunds: [] },
-    held: {
-      tenders: [expect.objectContaining({ id: "receiver-tender" })],
-      settlements: [expect.objectContaining({ id: "receiver-settlement" })],
-      refunds: [],
-    },
-  });
+  const differences: unknown[] = [];
   const receive = (batch = returned) =>
     withTransaction(receiver.db, (tx) =>
       receiveReturnedOriginals(tx, source.nodeId, batch, now, {
-        own: { accepted: [clash!.fingerprint] },
+        own: {
+          recordDifference: async (row) => {
+            differences.push(row);
+          },
+        },
       }),
     );
   expect(await receive()).toEqual({ complete: true });
@@ -1159,9 +1147,12 @@ it("stops when both boxes independently settled the same sale", async () => {
   expect(receiver.db.all<{ id: string }>(sql`select id from sale_settlements`)).toEqual([
     { id: "receiver-settlement" },
   ]);
+  expect(differences).toMatchObject([
+    { saleId: source.saleId, oldBox: [{ tip: 200 }], newBox: [{ tip: 200 }] },
+  ]);
   const changed = structuredClone(returned);
   changed.tenders[0]!.amount = 201;
-  expect(await receive(changed)).toEqual({ complete: false });
+  expect(await receive(changed)).toEqual({ complete: true });
   const unrelated = structuredClone(returned);
   unrelated.voids.push({ id: "missing-void", sale_id: "missing-sale" });
   expect(await receive(unrelated)).toEqual({ complete: false });
@@ -1176,10 +1167,10 @@ it("stops when both boxes independently settled the same sale", async () => {
   });
   const pending = structuredClone(returned);
   pending.refunds.push({ id: "pending", sale_id: source.saleId, state: "pending" });
-  expect((await inspect(receiver.db, source.nodeId, pending))[0]!.eligible).toBe(false);
+  expect(await receive(pending)).toEqual({ complete: false });
   const withCapture = structuredClone(returned);
   withCapture.captures.push({ id: "capture", sale_id: source.saleId });
-  expect((await inspect(receiver.db, source.nodeId, withCapture))[0]!.eligible).toBe(false);
+  expect(await receive(withCapture)).toEqual({ complete: false });
   await seedRefundActors(receiver.db);
   await receiver.db.insert(refunds).values({
     id: "new-held-refund",
@@ -1199,7 +1190,6 @@ it("stops when both boxes independently settled the same sale", async () => {
     state: "pending",
     createdAt: now.toISOString(),
   });
-  expect((await inspect(receiver.db, source.nodeId, returned))[0]!.eligible).toBe(false);
   expect(await receive()).toEqual({ complete: false });
   expect(await withTransaction(receiver.db, listFilingCases)).toEqual([]);
 });
@@ -1235,7 +1225,6 @@ it("preflights a different-id record clash before importing its orphan sale", as
   expect(receiver.db.all<{ id: string }>(sql`select id from sales`)).toEqual([
     { id: "receiver-sale" },
   ]);
-  expect(await inspectReturnedPayments(receiver.db, source.nodeId, suffix)).toEqual([]);
   expect(receiver.db.all<ReturnRow>(sql`select * from verifactu_records`)).toEqual(
     existing.records,
   );
@@ -2898,7 +2887,7 @@ it("uses the local failure when a pending refund is resent after a replacement",
   ]);
 });
 
-it("allows a manager to accept a failed copy completed on the sending box", async () => {
+it("reports a failed copy completed on the sending box", async () => {
   const { source, refund, read, send } = await keptReturn();
   await suite.db.insert(refunds).values({ ...refund, state: "pending", completedAt: null });
   expect(await send(await read())).toEqual({ complete: true });
@@ -2906,20 +2895,26 @@ it("allows a manager to accept a failed copy completed on the sending box", asyn
   await suite.db.update(refunds).set({ state: "completed", completedAt: refund.createdAt });
   const batch = await read();
   expect(await send(batch)).toEqual({ complete: false });
-  const [clash] = await inspectReturnedPayments(receiver.db, source.nodeId, batch);
-  expect(clash!.eligible).toBe(true);
+  const differences: unknown[] = [];
   expect(
     await withTransaction(receiver.db, (tx) =>
       receiveReturnedOriginals(tx, source.nodeId, batch, new Date(refund.createdAt), {
-        own: { accepted: [clash!.fingerprint] },
+        own: {
+          recordDifference: async (row) => {
+            differences.push(row);
+          },
+        },
       }),
     ),
   ).toEqual({ complete: true });
+  expect(differences).toMatchObject([
+    { oldBox: [{ outcome: "completed" }], newBox: [{ outcome: "failed" }] },
+  ]);
   expect(receiver.db.all(sql`select state from refunds`)).toEqual([{ state: "failed" }]);
 });
 
 it("keeps local completion and lookup times for the same completed refund", async () => {
-  const { source, refund, read, send } = await keptReturn();
+  const { refund, read, send } = await keptReturn();
   await suite.db.insert(refunds).values(refund);
   const batch = await read();
   expect(await send(batch)).toEqual({ complete: true });
@@ -2927,7 +2922,6 @@ it("keeps local completion and lookup times for the same completed refund", asyn
   batch.refunds[0]!.completed_at = later;
   batch.refunds[0]!.last_lookup_at = later;
   expect(await send(batch)).toEqual({ complete: true });
-  expect(await inspectReturnedPayments(receiver.db, source.nodeId, batch)).toEqual([]);
   expect(receiver.db.all(sql`select completed_at from refunds`)).toEqual([
     { completed_at: refund.createdAt },
   ]);
@@ -2935,7 +2929,7 @@ it("keeps local completion and lookup times for the same completed refund", asyn
 
 it("counts a completed cash request once across boxes only with the same fingerprint", async () => {
   const current = await seedNode(suite.db, "Receiver");
-  const { source, refund, read, send } = await keptReturn(1000, "cash");
+  const { refund, read, send } = await keptReturn(1000, "cash");
   await suite.db.insert(refunds).values(refund);
   const batch = await read();
   expect(await send({ ...batch, refunds: [] })).toEqual({ complete: true });
@@ -2954,7 +2948,6 @@ it("counts a completed cash request once across boxes only with the same fingerp
   expect(await send(changed)).toEqual({ complete: false });
   for (let pass = 0; pass < 2; pass++) {
     expect(await send(batch)).toEqual({ complete: true });
-    expect(await inspectReturnedPayments(receiver.db, source.nodeId, batch)).toEqual([]);
     expect(receiver.db.all(sql`select id from refunds`)).toEqual([{ id: "retry" }]);
   }
 });
@@ -3002,7 +2995,6 @@ it("accounts for a rejected payment on the first return of its invoice", async (
     await withTransaction(receiver.db, (tx) =>
       receiveReturnedOriginals(tx, source.nodeId, batch, new Date(settledAt), {
         own: {
-          accepted: [],
           recordDifference: async (difference) => {
             differences.push(difference);
           },
@@ -3052,7 +3044,6 @@ it("reports a repeated cash refund only when both boxes requested a drawer openi
         await withTransaction(receiver.db, (tx) =>
           receiveReturnedOriginals(tx, source.nodeId, batch, new Date(later), {
             own: {
-              accepted: [],
               recordDifference: async (row) => {
                 differences.push(row);
               },
@@ -3106,7 +3097,6 @@ it.each(["failed", "completed"] as const)(
         await withTransaction(receiver.db, (tx) =>
           receiveReturnedOriginals(tx, source.nodeId, batch, new Date(later), {
             own: {
-              accepted: [],
               recordDifference: async (row) => {
                 differences.push(row);
               },
@@ -3131,3 +3121,38 @@ it.each(["failed", "completed"] as const)(
     }
   },
 );
+
+it("imports a compatible refund on a shared tender beside a rejected payment group", async () => {
+  const { source, refund, read, send } = await keptReturn(1000);
+  expect(await send(await read())).toEqual({ complete: true });
+  for (const [db, amount] of [
+    [suite.db, 200],
+    [receiver.db, 300],
+  ] as const)
+    await db.insert(tenders).values({
+      id: "extra",
+      saleId: source.saleId,
+      method: "cash",
+      amount,
+      tipAmount: 0,
+      settledAt: refund.createdAt,
+    });
+  await suite.db.insert(refunds).values(refund);
+  const batch = await read();
+  const differences: unknown[] = [];
+  expect(
+    await withTransaction(receiver.db, (tx) =>
+      receiveReturnedOriginals(tx, source.nodeId, batch, new Date(refund.createdAt), {
+        own: {
+          recordDifference: async (row) => {
+            differences.push(row);
+          },
+        },
+      }),
+    ),
+  ).toEqual({ complete: true });
+  expect(receiver.db.all(sql`select id from refunds`)).toEqual([{ id: "kept" }]);
+  expect(differences).toMatchObject([
+    { oldBox: [{ method: "cash", amount: 200 }], newBox: [{ method: "cash", amount: 300 }] },
+  ]);
+});

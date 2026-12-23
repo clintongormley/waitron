@@ -5,16 +5,6 @@ import type { BackupQuery } from "@waitron/store";
 import type { WaitronModule } from "./module.js";
 import "./errors.js";
 
-export interface ReturnDiscrepancy {
-  saleId: string;
-  fingerprint: string;
-  outstanding: CanonicalValue;
-  eligible: boolean;
-  original: CanonicalValue;
-  incoming: CanonicalValue;
-  held: CanonicalValue;
-}
-
 /** A record this box holds, on any of its chains, that the main box's holdings do not cover. */
 export interface UnreturnedRecord {
   saleId: string;
@@ -37,14 +27,9 @@ export interface UnreturnedChain {
   records: UnreturnedRecord[];
 }
 
-/**
- * Whose records a returned batch holds: the sending box's own, with the payment clashes a person
- * accepted, or other boxes' records sent on to the main box named, for which no clash is accepted.
- */
 export type ReturnedRecordsOwner =
   | {
       readonly own: {
-        readonly accepted: readonly string[];
         readonly recordDifference?: (
           row: Omit<typeof handoverPaymentDifferences.$inferInsert, "operationId">,
         ) => Promise<void>;
@@ -80,12 +65,6 @@ export interface ModuleHandoverContribution {
       destinationNodeId: string,
       mainHoldings: CanonicalValue | undefined,
     ): Promise<CanonicalValue[] | null>;
-    acceptPermission?: string;
-    inspect?(
-      tx: Transaction,
-      sourceNodeId: string,
-      batch: CanonicalValue,
-    ): Promise<ReturnDiscrepancy[]>;
     receive(
       tx: Transaction,
       sourceNodeId: string,
