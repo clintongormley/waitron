@@ -1417,6 +1417,7 @@ file alone is in `docs/superpowers/specs/`.
 - **Exception:** the till's Language choice (You's Language page, the menu before sign-in and the kitchen ☰ menu) is the Dashboard's drop-down list, `wt-language-chooser`: a button with the current language and ⌄ that opens a list, one language to a row at least 44 px tall, a single line between rows, a tick and a pale fill on the chosen one. In a menu it is one row: the label at the left, the button at the right with the language's full name at every width, and the list ending where the button ends. On You's Language page the title is the label, and the list starts where the button starts. In the corner of a screen with no menu, the button shows the short code on a phone. Theme keeps the joined bar. (Owner, 22 Dec 2026, "A drop-down list", and on the built screens, 23 Dec 2026, "Land it when green (Recommended)"; #6873, C125-GL. The label's place, the full name and the alignment are lane P's reads, not an owner decision.)
 - **Exception:** "When it needs approval", in a cancellation or discount reason, is the pick-one bar although its options carry fields: the chosen option's hint and then its fields sit under the bar.
 - **A choice names what it will do now:** when someone pays part of a bill, the bar reads "Part payment | Separate receipt" («Pago parcial | Ticket propio»), or "Part payment | Separate invoice" («Factura propia») while that payment has full invoice details. It starts on Part payment for every payer, and shows no caption or required star; its name, "Receipt for this amount" («Ticket de este importe»), is spoken only. "Receipt instead" clears those details, changes the word back and leaves the choice selected. Pay, its confirmation and the An amount keypad always agree, and Paid uses the same words (owner, 12 Dec 2026 10:48; landed 13 Dec 16:35, desk `done/20261212-2306-e-a1949-separate-invoice.md`, #5781; starting on Part payment with no caption, owner, 13 Dec 2026 16:17, desk `done/20261212-2130-l-a2011-pay-no-printer.md` Q2, A2031, #5960).
+- **Width:** the print-or-email bar and Pay's Part payment bar are as wide as the fields around them, on every device (lane P's read of the drawings; not an owner decision).
 - **Owner decision:** 8 Dec 2026, on lane P's survey of the till's and dashboard's choices; the approval exception, 10 Dec 2026 ([receipts](docs/developers/design-decisions.md#choosing-one)).
 
 ### Expand and collapse
@@ -2293,6 +2294,20 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   follow their labels, so each label stays on one line in every language, and elsewhere they are
   equal halves (not an owner decision). When the box cannot email, the box under the customer's name
   says how the invoice goes, and the choice stays on the customer's page.
+  Where Pay shows the receipt choice, a separate receipt on Split, An amount and the confirmation
+  window shows "Print receipt | Email receipt" 24 px under "Part payment | Separate receipt", then
+  "Full invoice instead". Chosen dishes show it under the dishes. An ordinary part payment asks
+  nothing; the payment that finishes the bill uses the bill's own choice. The confirmation's title
+  names the table, "Pay · Table 4" (drawings `~/waitron-campaign-l/receipts/a2011/drawings/`
+  `d1-split-guest-*`, `d1-amount-*`, `d1-items-no-printer-*` and `d1-confirmation-*`; owner, 22 Dec
+  2026 08:52, "Yes, build them (Recommended)"; the built pages, owner, 23 Dec 2026 16:33, "Land it
+  when green (Recommended)"; A2289, #6959). The drawings' red line is not built: the press takes the
+  money (owner, 22 Dec 2026 20:14, "Take the money (Recommended)").
+  Held sideways, Split's choices sit in the left half under the amount, 8 px apart, beside the
+  guests. The cash confirmation puts its three totals on one row, so the change shows before
+  scrolling to the choices. An address belongs to one payment and is empty for the next guest. Paid
+  says whether the email went, in red when it did not; the payment is kept either way (not owner
+  decisions).
   After a card reader times out on a table bill, the wide till opens Pay directly; the phone first
   offers Take the next. An amount opens the shared keypad screen and keeps a typed amount when the
   earlier card's result arrives: Received shows "Payment taken." above the question; Declined or
@@ -2334,8 +2349,19 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   `bc` 2, and the paid-foot drawings' `A-*` frames and `today/`.
 - **Full invoice printer list on Pay:** `~/waitron-campaign-o/receipts/o6-mockup/`
   `1-phone-all-printers`, `2-phone-receipt-only`, `3-till-1024`. Spec: till redesign §7.4. Approved 30 Nov.
-- **Full invoice on Pay for the whole bill:** `~/waitron-campaign-l/receipts/a2011/drawings/`
-  `d1-pay-full-invoice-*`. Approved 22 Dec. The printer list above stays inside Reader and printer.
+- **Print or email on Pay:** `~/waitron-campaign-l/receipts/a2011/drawings/` `d1-pay-full-invoice-*`
+  (whole bill), `d1-split-guest-*`, `d1-amount-*`, `d1-items-no-printer-*` and `d1-confirmation-*`.
+  Approved 22 Dec, except their red line. The printer list above stays inside Reader and printer.
+- **Defer payment (its window):** `~/waitron-campaign-l/receipts/a2011/drawings/` `defer-confirm-*`.
+  Approved 22 Dec, except their red line; the built window, owner, 23 Dec 2026 16:33, "Land it when
+  green (Recommended)" (#6959). The summary shows Bill and Total. It asks Print or Email where Pay
+  would. A full invoice is Pay's own line above the bar, without Change. The button is "Issue
+  receipt and close" («Emitir ticket y cerrar») or "Issue invoice and close" («Emitir factura y
+  cerrar»). The reader-and-printer button ends the title row and shows a missing printer; nothing is
+  red before a press. Not owner decisions: held sideways, Bill and Total share one row, and the
+  whole address and its red sentence come into view; the main button waits up to five seconds for
+  the box to say how the document can go; a wrong address greys it until valid; a device that can
+  neither print nor email a receipt shows Pay's quiet line and still closes the bill.
 - **Discounts on the bill:** `mockups/2026-11-29-discounts-on-the-till/` `dt-a` to `dt-e`. Spec:
   `2026-11-27-discounts-as-bill-lines-design.md`. Approved 29 Nov.
 - **Counter (its list, its order screen, the one check at Pay or Send, the zone list and All
