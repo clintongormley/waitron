@@ -4,6 +4,7 @@ import { LitElement, html } from "lit";
 import { applyTokens, LeaveController } from "@waitron/ui";
 import type { InitialSetupActions } from "@waitron/module/src/setup-contract.js";
 
+import { firstHourStrings } from "./first-hour.js";
 import { FISCAL_SETUP } from "@waitron/fiscal-verifactu/setup";
 const instant = Date.parse("2026-10-18T12:30:00Z");
 const clock = {
@@ -282,7 +283,28 @@ it("returns a terminal selection refusal to the wizard instead of waiting for an
     },
   });
   await vi.waitFor(() => expect(selectionFailed).toHaveBeenCalledWith(error, expect.any(Function)));
+  expect(selectionFailed.mock.calls[0]![1]("es-ES")).toBe(firstHourStrings.es.later);
 });
+
+it("stops before choosing series when the wizard check fails", async () => {
+  const beforeSelection = vi.fn(async () => false);
+  const { calls } = await mount({ beforeSelection });
+  await vi.waitFor(() => expect(beforeSelection).toHaveBeenCalledOnce());
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(actionsOf(calls)).toEqual(["clock-challenge", "compare-clocks"]);
+});
+
+it("ignores series returned after the operator leaves setup", async () => {
+  let release!: () => void;
+  const reply = new Promise<typeof selected>((resolve) => (release = () => resolve(selected)));
+  const { host, calls, api } = await mount({ select: () => reply });
+  await vi.waitFor(() => expect(actionsOf(calls)).toContain("candidates"));
+  host.remove();
+  release();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(api.importInput).not.toHaveBeenCalled();
+});
+
 it("closes Check the time during the test and keeps Yes on a fresh comparison after 30 seconds", async () => {
   let release!: () => void;
   const beforeSelection = vi.fn(
@@ -474,3 +496,71 @@ it("never displays a second venue review when the wizard callback is absent", as
   expect(hour.shadowRoot!.querySelector("input, [data-test=venue-review]")).toBeNull();
   expect(actionsOf(calls)).not.toContain("candidates");
 });
+
+it.each([
+  ["rangeBlocked", firstHourStrings.es.rangeBlocked],
+  ["releaseBlocked", firstHourStrings.es.blocked],
+] as const)("gives the wizard the reason for a blocked clock (%s)", async (flag, words) => {
+  const selectionFailed = vi.fn();
+  const { calls } = await mount({ decision: { ...clock, [flag]: true }, selectionFailed });
+  await vi.waitFor(() =>
+    expect(selectionFailed).toHaveBeenCalledWith(
+      { code: "sif.allocation_invalid" },
+      expect.any(Function),
+    ),
+  );
+  expect(selectionFailed.mock.calls[0]![1]("es-ES")).toBe(words);
+  expect(actionsOf(calls)).toEqual(["clock-challenge", "compare-clocks"]);
+});
+
+it("asks again without confirming a rejected time while still offline", async () => {
+  const { el, calls } = await mount({ decision: deviceOnly });
+  await pressClock(el, "no");
+  await pressClock(el, "check-again");
+  await vi.waitFor(() => expect(clockButton(el, "yes")?.disabled).toBe(false));
+  expect(actionsOf(calls)).not.toContain("candidates");
+});
+
+it("checks again after a correction and uses the new internet reading", async () => {
+  let decision = deviceOnly;
+  const { el, calls } = await mount({ decision: () => decision });
+  await pressClock(el, "no");
+  decision = clock;
+  await pressClock(el, "check-again");
+  await vi.waitFor(() => imported(el));
+  expect(calls).toContainEqual({ action: "candidates", value: { comparisonId: "comparison-3" } });
+});
+
+it("returns to the wizard when the operator closes the wait for a second clock", async () => {
+  const { el, api } = await mount({ decision: { ...boxOnly, secondClock: false } });
+  const cancel = vi.fn();
+  api.cancelSelection = cancel;
+  await pressClock(el, "close");
+  expect(cancel).toHaveBeenCalledOnce();
+});
+
+it("reports a lost reply when setting the box time without selecting a series", async () => {
+  const selectionFailed = vi.fn();
+  const lost = new TypeError("Connection lost");
+  const box = settableBox({ status: "set" });
+  const { el, calls } = await mount({
+    selectionFailed,
+    prepare: async (proposal) => {
+      if ((proposal as { action: string }).action === "set-clock") throw lost;
+      return box.prepare(proposal);
+    },
+  });
+  await pressClock(el, "device");
+  await vi.waitFor(() => expect(selectionFailed).toHaveBeenCalledWith(lost));
+  expect(actionsOf(calls).at(-1)).toBe("set-clock");
+});
+
+it.each([null, { status: "waiting" }, { ...selected, identity: "0CSQX" }, { status: "unknown" }])(
+  "rejects an unusable series selection %j before importing it",
+  async (reply) => {
+    const selectionFailed = vi.fn();
+    const { calls } = await mount({ selectionFailed, select: async () => reply });
+    await vi.waitFor(() => expect(selectionFailed).toHaveBeenCalledWith(expect.any(Error)));
+    expect(actionsOf(calls).at(-1)).toBe("candidates");
+  },
+);

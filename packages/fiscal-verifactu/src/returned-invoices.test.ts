@@ -430,3 +430,10 @@ it("counts only marked rows, bounds pages and sorts receipt batches before stabl
   for (const value of [latest, first.rows[0]!.saleId])
     expect((await search(value)).rows.some((row) => row.recordId === latest)).toBe(true);
 });
+
+it.each([
+  "[",
+  '[{"BaseImponibleOimporteNoSujeto":"1.00"},{"BaseImponibleOimporteNoSujeto":"bad"}]',
+])("shows no partial base for a damaged breakdown (%s)", (breakdown) =>
+  expect(storedBases(breakdown)).toBeNull(),
+);
