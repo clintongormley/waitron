@@ -286,7 +286,12 @@ export class TillTableWarningBand extends LitElement {
         }))
       : rows;
     const now = Date.now();
-    const next = Math.min(...tables.map((table) => nextMapJobMinute(table, now, "table-warning")));
+    const next = Math.min(
+      ...tables.flatMap((table) => [
+        nextMapJobMinute(table, now, "table-warning"),
+        nextMapJobMinute(table, now, "calling"),
+      ]),
+    );
     if (this.isConnected && Number.isFinite(next))
       this.#timer = setTimeout(() => this.requestUpdate(), delayUntil(next));
     const band = tableWarningBand(
