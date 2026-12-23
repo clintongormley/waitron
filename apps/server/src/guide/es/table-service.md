@@ -580,7 +580,7 @@ Elige **Imprimir** para la primera copia. Puedes reimprimirla desde la **Cola de
 
 ## Cancela un plato de una cuenta guardada del mostrador {#counter-cancel-item}
 
-Usa × para quitar un plato que aún no has enviado. En un plato enviado, × y **Cancelar** abren la
+Toca el plato que aún no has enviado y pulsa **Quitar**. En un plato enviado, **Cancelar** abre la
 hoja **Cancelar**, con el nombre del plato en el título. Ofrece las mismas respuestas que en una
 mesa, descritas en [Cancelar un plato enviado en una mesa](table-service.md#cancel-sent-dish). Sus
 respuestas no tienen **Atrás**: Esc o un toque fuera de la hoja la cierra y deja el plato como estaba. Tras

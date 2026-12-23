@@ -34,8 +34,8 @@ També et cal un dispositiu amb la sessió iniciada al servidor principal amb un
 obrir **Sistema → Servidors**.
 
 Connecta el servidor nou a la xarxa del local i encén-lo. No li cal internet.
-Com que `waitron.local` obre el principal, obre l’adreça que mostra la pantalla del nou després
-de **Use this box's own address**. No cal instal·lar-ne el certificat.
+Com que `waitron.local` obre el principal, obre l’URL amb l’adreça IP que veus a la pantalla
+del servidor nou. No cal instal·lar-ne el certificat.
 Accepta l’avís del navegador una vegada, tria **Uneix-te o recupera** a la primera pantalla
 i després **Afegeix un node rèplica**. Si tries **Continua amb la configuració**, la pantalla
 **Configura aquest servidor** t’avisa si detecta un altre servidor Waitron amb un restaurant

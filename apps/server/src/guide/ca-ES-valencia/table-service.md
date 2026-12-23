@@ -561,7 +561,7 @@ tauler durant set dies.
 
 ## Cancel·la un plat d’un compte guardat del Taulell {#counter-cancel-item}
 
-Utilitza × per a llevar un plat que no has enviat. En un plat enviat, × i **Cancel·la** obrin el full
+Toca el plat que encara no has enviat i tria **Trau**. En un plat enviat, **Cancel·la** obri el full
 **Cancel·la**, amb el nom del plat en el títol. Oferix les mateixes respostes que en una taula,
 descrites en [Cancel·la un plat enviat en una taula](table-service.md#cancel-sent-dish). Les seues
 respostes no tenen **Arrere**: Esc o un toc fora del full el tanca i deixa el plat com estava.

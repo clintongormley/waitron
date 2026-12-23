@@ -632,8 +632,8 @@ Unha vez facturada a conta, podes abrir a devolución en **Busca unha conta ou t
 
 ## Cancelar un prato nunha conta gardada de Mostrador {#counter-cancel-item}
 
-Usa × para quitar un prato que aínda non enviaches. Se xa o enviaches, tanto × como **Cancela**
-abren a ficha **Cancela** co nome do prato na cabeceira. Tes as mesmas opcións ca nunha mesa,
+Toca o prato que aínda non enviaches e escolle **Retira**. Se xa o enviaches, **Cancela**
+abre a ficha **Cancela** co nome do prato na cabeceira. Tes as mesmas opcións ca nunha mesa,
 como se explica en [Cancelar un prato enviado nunha mesa](table-service.md#cancel-sent-dish).
 Aquí as opcións non teñen botón **Atrás**. Con Escape ou cun toque fóra da ficha péchala e deixas
 o prato como estaba. Ao cancelar, a cesta actualízase cos datos da conta gardada.

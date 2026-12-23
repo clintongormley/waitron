@@ -21,7 +21,7 @@ Antes de comezar, comproba dúas cousas no servidor principal.
 
 Tamén precisas un dispositivo cunha sesión aberta no servidor principal cunha conta que poida abrir **Sistema → Servidores**.
 
-Conecta o servidor novo á rede do local e acéndeo. Non precisa conexión a internet. Como `waitron.local` leva ao servidor principal, abre o enderezo que figura na pantalla do servidor novo despois de **Usa o enderezo deste servidor**. Podes aceptar unha vez o aviso do navegador sen instalar o certificado do servidor novo. Escolle **Incorpórate ou recupera** na primeira pantalla e despois **Engade un nodo réplica**. Se escolles **Continúa coa configuración**, «Configura este servidor» avísache se atopa na rede outro servidor Waitron cun restaurante en marcha. Nese caso ofrece primeiro **Engade como reserva**, que abre a mesma páxina de incorporación.
+Conecta o servidor novo á rede do local e acéndeo. Non precisa conexión a internet. Como `waitron.local` leva ao servidor principal, abre o URL co enderezo IP que ves na pantalla do servidor novo. Podes aceptar unha vez o aviso do navegador sen instalar o certificado do servidor novo. Escolle **Incorpórate ou recupera** na primeira pantalla e despois **Engade un nodo réplica**. Se escolles **Continúa coa configuración**, «Configura este servidor» avísache se atopa na rede outro servidor Waitron cun restaurante en marcha. Nese caso ofrece primeiro **Engade como reserva**, que abre a mesma páxina de incorporación.
 
 Introduce o enderezo do servidor principal polo seu nome, `https://waitron.local`, e escolle **Incorpórate**. Non se acepta o seu enderezo IP, como `https://192.168.1.10`. O servidor novo amosa un código de seis cifras e un enlace a Servidores no servidor principal.
 
