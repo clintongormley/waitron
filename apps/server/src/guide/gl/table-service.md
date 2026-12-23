@@ -323,7 +323,7 @@ Para cobrar a conta completa, garda primeiro os datos do cliente. En **Cobra**, 
 factura por correo, escolle **Imprime factura** ou **Envía por correo**. Comproba o enderezo antes
 de cobrar. Se a conta xa está gardada para imprimir, abre **Lector e impresora** e escolle **Impresora de facturas**.
 
-Se introduces os datos desde o menú do pedido, escolle como enviar a factura en **Envía a factura**.
+Se aparece **Envía a factura** xunto aos datos do cliente, escolle aí como enviala.
 
 En canto se emite a factura, o orixinal imprímese en A4 ou envíase por correo automaticamente.
 Cunha impresora de tíckets, a factura imprímese ao escoller **Imprime a conta** ou, se non o fas,

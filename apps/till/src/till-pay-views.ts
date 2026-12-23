@@ -388,7 +388,13 @@ export class TillPayViews {
     if (!offered) return;
     this.options
       .invoiceRecipient()
-      .chooseFromPay(open, whole && (this.#offer?.id !== open.id || this.#offer.options !== null));
+      .chooseFromPay(
+        open,
+        whole &&
+          (this.#offer?.id !== open.id ||
+            this.#offer.billId !== open.billId ||
+            this.#offer.options?.emailAvailable === true),
+      );
   }
   renderPresentedPaying(): TemplateResult | typeof nothing {
     const open = this.options.wholePay().presentedNow();

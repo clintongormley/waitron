@@ -285,8 +285,7 @@ When you pay the whole bill, save the customer details first. In **Pay**, if ema
 choose **Print invoice** or **Email invoice**. For email, check the address before taking payment.
 If the bill is already set to print, open **Reader and printer** and choose **Invoice printer**.
 
-If you enter the customer details from the order menu, choose how to send the invoice under
-**Send the invoice**.
+If **Send the invoice** appears with the customer details, choose how to send it there.
 
 An A4 printer or an email sends the original by itself once the invoice is issued. With a receipt
 printer, the invoice prints when you choose **Print the bill**; otherwise it prints when you

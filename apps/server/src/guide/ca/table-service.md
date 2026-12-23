@@ -285,7 +285,7 @@ Per cobrar tot el compte, desa primer les dades del client. A **Cobra**, si pots
 per correu, tria **Imprimeix factura** o **Envia per correu**. Comprova l’adreça abans de cobrar.
 Si el compte ja està desat per imprimir, obre **Lector i impressora** i tria **Impressora de factures**.
 
-Si introdueixes les dades des del menú de la comanda, tria com enviar la factura a **Envia la factura**.
+Si apareix **Envia la factura** al costat de les dades del client, tria allà com enviar-la.
 
 Si tries una impressora A4 o el correu, l’original s’envia automàticament quan s’emet la factura. Si tries una impressora
 de tiquets, la factura s’imprimeix quan tries **Imprimeix el compte** o, si no ho has fet, quan

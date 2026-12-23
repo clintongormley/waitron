@@ -447,6 +447,7 @@ export class TillInvoiceRecipient {
     const { code, message, field } = invoiceRefusalOf(error);
     this.#setRefusal(message, field);
     if (code !== "invoice_delivery.printer_invalid") return;
+    this.#deliveryOnPay = false;
     const options = await readInvoiceDeliveryOptions(this.options.api(), orderId);
     if (options !== null && current()) this.#setDeliveryOptions(options);
   }

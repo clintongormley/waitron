@@ -638,3 +638,13 @@ it("saves the invoice before Defer and keeps the invoice bar off An amount", asy
   await payDialog.updateComplete;
   expect(root.querySelector(".invoice-way")).toBeNull();
 });
+
+it("does not describe an assigned printer as missing when this till may not print", async () => {
+  const root = await pay({
+    equipment: { roles: [roleOf("receipt", BAR_PRINTER, [BAR_PRINTER])] },
+    receiptDelivery: { mayPrint: false, emailAvailable: true, invoicePrinter: false },
+    invoice: { name: "Acme", receiptAllowed: true, delivery: { by: "print", printer: null } },
+  });
+  expect(root.querySelector(".invoice-way")).not.toBeNull();
+  expect(root.querySelector(".receipt-unavailable")).toBeNull();
+});

@@ -15,7 +15,10 @@ export interface ReceiptDelivery {
 }
 
 export function needsReceiptChoice(mayPrint: boolean, equipment: TillBillPayDialog["equipment"]) {
-  if (!mayPrint) return true;
+  return !mayPrint || missingPrinter(equipment);
+}
+
+function missingPrinter(equipment: TillBillPayDialog["equipment"]) {
   if (!equipment) return false;
   const printer = payPrinterOf(equipment);
   return printer.kind === "unset" || printer.kind === "none_listed";
@@ -55,9 +58,7 @@ export class PayDelivery {
     if (!this.#full) return nothing;
     const offer = this.pay.receiptDelivery!;
     const missing =
-      this.#address === undefined &&
-      !offer.invoicePrinter &&
-      needsReceiptChoice(offer.mayPrint, this.pay.equipment);
+      this.#address === undefined && !offer.invoicePrinter && missingPrinter(this.pay.equipment);
     return html`<div class="receipt-way invoice-way">
       ${deliveryChoice({
         labels: {
