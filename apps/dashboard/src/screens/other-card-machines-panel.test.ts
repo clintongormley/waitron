@@ -546,15 +546,18 @@ it("draws the empty-list line inside the box, above its buttons", async () => {
   );
 });
 
-it("draws the empty-list line in the muted colour of the intro", async () => {
+it("draws the empty-list line in muted text without an introduction", async () => {
   const { el } = await mount(rig({ otherCardMachines: [], revision: 0 }));
   await expect.element(page.getByText("No other card machines yet.")).toBeVisible();
   const root = el.shadowRoot!;
   const empty = [...root.querySelectorAll("p")].find(
     (p) => p.textContent === "No other card machines yet.",
   )!;
-  const intro = root.querySelector("h2 + p")!;
-  expect(getComputedStyle(empty).color).toBe(getComputedStyle(intro).color);
+  expect(root.querySelector("h2 + p")).toBeNull();
+  const probe = document.createElement("span");
+  probe.style.color = "var(--wt-color-text-muted)";
+  empty.append(probe);
+  expect(getComputedStyle(empty).color).toBe(getComputedStyle(probe).color);
   expect(getComputedStyle(empty).color).not.toBe(getComputedStyle(root.querySelector("h2")!).color);
 });
 

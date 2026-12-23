@@ -127,7 +127,6 @@ export const galicianPaymentChecks = {
   "payments.abandoned.load_failed": "Non se puideron cargar as devolucións de pedidos abandonados.",
   "payments.bill.refresh": "Actualiza a lista",
   "payments.held.heading": "Pagamentos retidos: liquidados por outro importe",
-  "payments.held.intro": "Revisa estes pagamentos e rexistra como resolviches cada un.",
   "payments.held.amounts": "Cobráronse {amount} · {provider} liquidou {providerAmount}",
   "payments.held.record": "Rexistra o resultado",
   "payments.held.dialog_heading": "Rexistra o que se fixo",

@@ -1732,7 +1732,6 @@ export const en = {
   "venue_settings.card.privacy": "Privacy",
   "venue_settings.card.payments": "Payments",
   "venue_settings.tips_label": "Offer tips at the till",
-  "venue_settings.tips_hint": "Staff can add a tip when taking a payment at the till.",
   "venue_settings.tip_rates_label": "Suggested tips",
   "venue_settings.tip_rate": "Suggested tip {number}",
   "venue_settings.tip_rate_invalid":
@@ -3936,10 +3935,9 @@ export const en = {
   "payments.add_reader": "Add a card reader",
   "payments.choose_provider": "Choose a card provider",
   "payments.readers_empty": "No card readers yet.",
-  "payments.readers_empty_hint": "Press Add a card reader to pair your first one.",
   "payments.connect_provider_title": "Connect your card provider first",
   "payments.connect_provider_body":
-    "Card readers take card payments at the till. Connect your SumUp or Stripe account, then come back here to add your readers.",
+    "Connect your SumUp or Stripe account, then come back here to add your readers.",
   "payments.connect_provider": "Connect a card provider",
   "payments.reader_unavailable": "Unavailable",
   "payments.reader_unpaired": "Unpaired",
@@ -3994,7 +3992,6 @@ export const en = {
   "payments.already_added": "Already in Waitron",
   "payments.reader_not_in_waitron": "not in Waitron yet",
   "payments.reader_serial": "serial {serial}",
-  "payments.pair_hint": "Not listed? Press Pair a new reader.",
   "payments.pair_new": "Pair a new reader",
   "payments.name_required": "The reader has no name.",
   "payments.connection": "Connection",
@@ -4073,7 +4070,6 @@ export const en = {
   "payments.abandoned.load_failed": "Abandoned-order refunds could not be loaded.",
   "payments.bill.refresh": "Refresh list",
   "payments.held.heading": "Held: paid out at a different amount",
-  "payments.held.intro": "Review these payments and record how you resolved each one.",
   "payments.held.amounts": "Charged {amount} · {provider} paid out {providerAmount}",
   "payments.held.record": "Record outcome",
   "payments.held.dialog_heading": "Record what was done",
@@ -4142,8 +4138,6 @@ export const en = {
   "payments.bill.completed": "Refund completed. The bill has been updated.",
   "payments.bill.failed": "Refund not made. The bill has been updated.",
   "other_card_machines.heading": "Other card machines",
-  "other_card_machines.intro":
-    "Card machines that don't connect to Waitron. Staff record their payments by hand at the till.",
   "other_card_machines.load_failed": "Other card machines could not be loaded.",
   "other_card_machines.empty": "No other card machines yet.",
   "other_card_machines.new_machine": "New machine",
@@ -4887,10 +4881,6 @@ export const en = {
   "equipment.nfc_sticker_dialog": "NFC sticker…",
   "equipment.qr_label_title": "QR label: {name}",
   "equipment.nfc_sticker_title": "NFC sticker: {name}",
-  "equipment.label_hint_printer":
-    "Stick it on the printer. Scanning it on a device picks the printer up.",
-  "equipment.label_hint_reader":
-    "Stick it on the card reader. Scanning it on a device picks the card reader up.",
   "equipment.label_qr_alt": "QR code to scan with a device",
   "equipment.print": "Print",
   "equipment.print_here": "This computer’s printer",
@@ -7087,7 +7077,6 @@ export const es: Record<StringKey, string> = {
   "venue_settings.card.privacy": "Privacidad",
   "venue_settings.card.payments": "Pagos",
   "venue_settings.tips_label": "Ofrecer propina en la caja",
-  "venue_settings.tips_hint": "El personal puede añadir una propina al cobrar en la caja.",
   "venue_settings.tip_rates_label": "Propinas sugeridas",
   "venue_settings.tip_rate": "Propina sugerida {number}",
   "venue_settings.tip_rate_invalid":
@@ -9417,10 +9406,9 @@ export const es: Record<StringKey, string> = {
   "payments.add_reader": "Añadir un lector de tarjetas",
   "payments.choose_provider": "Elige un proveedor de tarjetas",
   "payments.readers_empty": "Todavía no hay lectores de tarjetas.",
-  "payments.readers_empty_hint": "Pulsa Añadir un lector de tarjetas para emparejar el primero.",
   "payments.connect_provider_title": "Conecta primero tu proveedor de tarjetas",
   "payments.connect_provider_body":
-    "Los lectores de tarjetas cobran los pagos con tarjeta en la caja. Conecta tu cuenta de SumUp o Stripe y vuelve aquí para añadir tus lectores.",
+    "Conecta tu cuenta de SumUp o Stripe y vuelve aquí para añadir tus lectores.",
   "payments.connect_provider": "Conectar un proveedor de tarjetas",
   "payments.reader_unavailable": "No disponible",
   "payments.reader_unpaired": "Sin emparejar",
@@ -9477,7 +9465,6 @@ export const es: Record<StringKey, string> = {
   "payments.already_added": "Ya está en Waitron",
   "payments.reader_not_in_waitron": "aún no está en Waitron",
   "payments.reader_serial": "n.º de serie {serial}",
-  "payments.pair_hint": "¿No aparece? Pulsa Emparejar un lector nuevo.",
   "payments.pair_new": "Emparejar un lector nuevo",
   "payments.name_required": "El lector no tiene nombre.",
   "payments.connection": "Conexión",
@@ -9557,7 +9544,6 @@ export const es: Record<StringKey, string> = {
     "No se pudieron cargar las devoluciones de pedidos abandonados.",
   "payments.bill.refresh": "Actualizar lista",
   "payments.held.heading": "Retenidos: liquidados por otro importe",
-  "payments.held.intro": "Revisa estos pagos y registra cómo resolviste cada uno.",
   "payments.held.amounts": "Cobrado {amount} · {provider} liquidó {providerAmount}",
   "payments.held.record": "Registrar resultado",
   "payments.held.dialog_heading": "Registrar qué se hizo",
@@ -9626,8 +9612,6 @@ export const es: Record<StringKey, string> = {
   "payments.bill.completed": "Devolución completada. La cuenta se ha actualizado.",
   "payments.bill.failed": "Devolución no realizada. La cuenta se ha actualizado.",
   "other_card_machines.heading": "Otros datáfonos",
-  "other_card_machines.intro":
-    "Datáfonos que no se conectan a Waitron. El personal registra sus cobros a mano en la caja.",
   "other_card_machines.load_failed": "No se han podido cargar los otros datáfonos.",
   "other_card_machines.empty": "Todavía no hay otros datáfonos.",
   "other_card_machines.new_machine": "Datáfono nuevo",
@@ -10392,10 +10376,6 @@ export const es: Record<StringKey, string> = {
   "equipment.nfc_sticker_dialog": "Pegatina NFC…",
   "equipment.qr_label_title": "Etiqueta QR: {name}",
   "equipment.nfc_sticker_title": "Pegatina NFC: {name}",
-  "equipment.label_hint_printer":
-    "Pégala en la impresora. Al escanearla en un dispositivo, la impresora pasa a ese dispositivo.",
-  "equipment.label_hint_reader":
-    "Pégala en el lector de tarjetas. Al escanearla en un dispositivo, el lector pasa a ese dispositivo.",
   "equipment.label_qr_alt": "Código QR para escanear con un dispositivo",
   "equipment.print": "Imprimir",
   "equipment.print_here": "La impresora de este ordenador",

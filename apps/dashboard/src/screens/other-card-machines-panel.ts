@@ -427,9 +427,8 @@ export class OtherCardMachinesPanel extends LitElement {
   override render() {
     const draft = this.draft;
     const heading = html`<h2 id="other-card-machines-heading">
-        ${t("other_card_machines.heading")}
-      </h2>
-      <p class="muted">${t("other_card_machines.intro")}</p>`;
+      ${t("other_card_machines.heading")}
+    </h2>`;
     const notice =
       this.readError && !(this.onConnectionFailure && isUnreachableReadError(this.readError.error))
         ? dashboardReadNotice(

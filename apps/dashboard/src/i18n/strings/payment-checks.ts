@@ -128,7 +128,6 @@ export const catalanPaymentChecks = {
     "No s’han pogut carregar les devolucions de comandes abandonades.",
   "payments.bill.refresh": "Actualitza la llista",
   "payments.held.heading": "Pagaments retinguts per diferència d’import en la liquidació",
-  "payments.held.intro": "Revisa aquests pagaments i registra com has resolt cadascun.",
   "payments.held.amounts": "Cobrat {amount} · Liquidat per {provider}: {providerAmount}",
   "payments.held.record": "Registra el resultat",
   "payments.held.dialog_heading": "Registra què s’ha fet",
@@ -231,7 +230,6 @@ export const valencianPaymentChecks = {
   "payments.partial.reference_missing":
     "Waitron ha registrat una devolució sense el número de devolució del proveïdor. El pagament no es pot alliberar des d’ací.",
   "payments.tender.check_heading": "Vols comprovar esta devolució amb el proveïdor?",
-  "payments.held.intro": "Revisa estos pagaments i registra com has resolt cadascun.",
   "payments.held.charged_here": "Cobrat ací",
   "payments.bill.payment_attempting": "El lector encara processa este pagament.",
   "payments.bill.payment_copied":

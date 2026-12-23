@@ -519,10 +519,6 @@ export const catalanPrinters = {
   "equipment.nfc_sticker_dialog": "Etiqueta adhesiva NFC…",
   "equipment.qr_label_title": "Etiqueta QR: {name}",
   "equipment.nfc_sticker_title": "Etiqueta adhesiva NFC: {name}",
-  "equipment.label_hint_printer":
-    "Enganxa-la a la impressora. Escaneja-la amb un dispositiu per assignar-li la impressora.",
-  "equipment.label_hint_reader":
-    "Enganxa-la al lector de targetes. Escaneja-la amb un dispositiu per assignar-li el lector.",
   "equipment.label_qr_alt": "Codi QR per escanejar amb un dispositiu",
   "equipment.print_here": "Impressora d’aquest ordinador",
   "equipment.try_again": "Torna-ho a provar",
@@ -721,10 +717,6 @@ export const valencianPrinters = {
   "equipment_profiles.add_another_reader": "Afig un altre lector",
   "equipment_profiles.printer_heading": "Quins perfils de dispositiu la poden usar?",
   "equipment_profiles.save": "Guarda els perfils",
-  "equipment.label_hint_printer":
-    "Apega-la a la impressora. Escaneja-la amb un dispositiu per a assignar-li la impressora.",
-  "equipment.label_hint_reader":
-    "Apega-la al lector de targetes. Escaneja-la amb un dispositiu per a assignar-li el lector.",
   "equipment.label_qr_alt": "Codi QR per a escanejar amb un dispositiu",
   "equipment.print_here": "Impressora d’este ordinador",
   "equipment.nfc_written_printer": "S’ha escrit l’etiqueta. Apega-la a la impressora.",

@@ -5,7 +5,7 @@ import { codeMessage } from "../i18n/codes.js";
 import type { PaymentSettingsView } from "../api/payments-api.js";
 import { setLocale, t } from "../i18n/t.js";
 import { en as english } from "../i18n/strings.js";
-import { cleanupWidgets, expectHintUnderLabel, mountWidget } from "../widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import type { VenuePaymentsPanel } from "./venue-payments-panel.js";
 import "./venue-payments-panel.js";
 
@@ -35,9 +35,9 @@ afterEach(() => {
 it("draws the Payments box with the tips switch alone and keeps Save quiet until it changes", async () => {
   const { el, savePaymentSettings } = await mount();
   await expect.element(page.getByRole("heading", { name: "Payments" })).toBeVisible();
-  await expect
-    .element(page.getByText("Staff can add a tip when taking a payment at the till.").first())
-    .toBeVisible();
+  expect(el.shadowRoot!.textContent).not.toContain(
+    "Staff can add a tip when taking a payment at the till.",
+  );
   expect(el.shadowRoot!.querySelectorAll("wt-switch")).toHaveLength(1);
   expect(el.shadowRoot!.querySelector("[data-test=edit]")).toBeNull();
   const tips = page.getByText("Offer tips at the till", { exact: true });
@@ -146,9 +146,14 @@ it("saves switching tips off even when a hidden rate would be refused", async ()
   await expect.element(page.getByRole("textbox", { name: "Suggested tip 1" })).toHaveValue("5");
 });
 
-it("draws the tips hint under the switch's label, smaller and muted", async () => {
+it("keeps the tips switch label without a repeated spoken description", async () => {
   const { el } = await mount();
-  expectHintUnderLabel(el.shadowRoot!, "Staff can add a tip when taking a payment at the till.");
+  expect(
+    el
+      .shadowRoot!.querySelector("wt-switch")!
+      .shadowRoot!.querySelector("input")!
+      .hasAttribute("aria-describedby"),
+  ).toBe(false);
 });
 
 it("keeps the person's tips change after a newer save", async () => {
@@ -257,5 +262,5 @@ it("uses the Spanish catalogue's words", async () => {
   await expect
     .element(page.getByRole("switch", { name: t("venue_settings.tips_label") }))
     .toBeVisible();
-  await expect.element(page.getByText(t("venue_settings.tips_hint")).first()).toBeVisible();
+  await expect.element(page.getByRole("switch")).toHaveAccessibleDescription("");
 });

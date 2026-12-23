@@ -119,7 +119,6 @@ export const galicianVenueSettings = {
   "venue_settings.card.privacy": "Privacidade",
   "venue_settings.card.payments": "Pagamentos",
   "venue_settings.tips_label": "Ofrece propinas no punto de venda",
-  "venue_settings.tips_hint": "O persoal pode engadir unha propina ao cobrar no punto de venda.",
   "venue_settings.tip_rates_label": "Propinas suxeridas",
   "venue_settings.tip_rate": "Propina suxerida {number}",
   "venue_settings.tip_rate_invalid":

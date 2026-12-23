@@ -370,10 +370,6 @@ export const galicianPrinters = {
   "equipment.nfc_sticker_dialog": "Adhesivo NFC…",
   "equipment.qr_label_title": "Etiqueta QR: {name}",
   "equipment.nfc_sticker_title": "Adhesivo NFC: {name}",
-  "equipment.label_hint_printer":
-    "Pégaa na impresora. Escanéaa co dispositivo para recoller a impresora.",
-  "equipment.label_hint_reader":
-    "Pégaa no lector de tarxetas. Escanéaa co dispositivo para recoller o lector.",
   "equipment.label_qr_alt": "Código QR para escanear co dispositivo",
   "equipment.print": "Imprime",
   "equipment.print_here": "Impresora deste ordenador",

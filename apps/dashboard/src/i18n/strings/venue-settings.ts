@@ -135,7 +135,6 @@ export const catalanVenueSettings = {
   "venue_settings.card.privacy": "Privacitat",
   "venue_settings.card.payments": "Pagaments",
   "venue_settings.tips_label": "Oferir propina a la caixa",
-  "venue_settings.tips_hint": "El personal pot afegir una propina en cobrar a la caixa.",
   "venue_settings.tip_rates_label": "Propines suggerides",
   "venue_settings.tip_rate": "Propina suggerida {number}",
   "venue_settings.tip_rate_invalid":

@@ -57,10 +57,6 @@ export class EquipmentQrLabel extends LitElement {
         overflow-wrap: anywhere;
         color: var(--wt-color-text);
       }
-      .hint {
-        margin: 0 0 var(--wt-space-3);
-        color: var(--wt-color-text-muted);
-      }
       .code {
         display: grid;
         justify-items: center;
@@ -306,9 +302,6 @@ export class EquipmentQrLabel extends LitElement {
       .opener=${this.opener}
       @wt-close=${() => this.#reset()}
     >
-      <p class="hint">
-        ${t(this.kind === "printer" ? "equipment.label_hint_printer" : "equipment.label_hint_reader")}
-      </p>
       <figure>
         ${
           this.qr === ""
