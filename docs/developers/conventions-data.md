@@ -3256,9 +3256,10 @@ download of another person answers on a full disk with a change waiting, and wri
 full disk", all in `apps/server/src/start-full-disk.e2e.test.ts`. This is a stated exception to
 one `withTransaction` per route.
 
-Since A980 S3, an admin's invoice-customer search and download
-(`GET /management-api/invoice-customers/personal-data` and its `/export`, in
-`apps/server/src/invoice-customer-data-api.ts`) read in `withWriteLock` turns with no drain — the
+The customer search sends a document number or email address in the body of
+`POST /management-api/invoice-customers/personal-data`. The ZIP download still uses
+`GET /management-api/invoice-customers/personal-data/export` with the exact document identity.
+Both handlers in `apps/server/src/invoice-customer-data-api.ts` read in `withWriteLock` turns with no drain — the
 search in one; the download in a first turn, which also reads the venue's name and privacy page for
 the README (the page since A980 S1b), one turn per invoice and a last turn that checks the caller
 again, with a turn of the event loop between them — and resolve the session with `touch:
