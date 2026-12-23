@@ -69,11 +69,13 @@ CREATE TABLE `invoice_series` (
 --> statement-breakpoint
 CREATE UNIQUE INDEX `invoice_series_node_code_key` ON `invoice_series` (`node_id`,`code`);--> statement-breakpoint
 CREATE TABLE `bill_departures` (
+	`kind` text DEFAULT 'move' NOT NULL,
 	`number` integer PRIMARY KEY NOT NULL,
 	`bill_id` text NOT NULL,
 	`party_id` text NOT NULL,
 	FOREIGN KEY (`bill_id`) REFERENCES `working_orders`(`id`) ON UPDATE no action ON DELETE no action,
-	FOREIGN KEY (`party_id`) REFERENCES `parties`(`id`) ON UPDATE no action ON DELETE no action
+	FOREIGN KEY (`party_id`) REFERENCES `parties`(`id`) ON UPDATE no action ON DELETE no action,
+	CONSTRAINT "bill_departures_kind_ck" CHECK("bill_departures"."kind" in ('move', 'last_move', 'settlement'))
 );
 --> statement-breakpoint
 CREATE INDEX `bill_departures_party_idx` ON `bill_departures` (`party_id`,`number`);--> statement-breakpoint

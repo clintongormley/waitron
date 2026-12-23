@@ -217,10 +217,9 @@ export async function stationsWithWaitingDishes(
   return new Set((await waitingDishesQuery(tx, now, stationIds)).map((r) => r.stationId));
 }
 
-export async function stationScreensDark(tx: Transaction, now: Date): Promise<DarkScreen[]> {
-  const darkBefore = new Date(now.getTime() - SCREEN_DARK_MS).toISOString();
+export async function stationScreenSightings(tx: Transaction) {
   const screens = await VENUE_SERVICE.readStationScreens(tx);
-  if (screens.length === 0) return [];
+  if (screens.length === 0) return new Map<string, string | null>();
   const seen = new Map(
     (
       await tx
@@ -261,6 +260,12 @@ export async function stationScreensDark(tx: Transaction, now: Date): Promise<Da
       );
     }
   }
+  return lastSeen;
+}
+
+export async function stationScreensDark(tx: Transaction, now: Date): Promise<DarkScreen[]> {
+  const darkBefore = new Date(now.getTime() - SCREEN_DARK_MS).toISOString();
+  const lastSeen = await stationScreenSightings(tx);
   const dark = [...lastSeen].filter(([, at]) => at === null || at < darkBefore);
   if (dark.length === 0) return [];
   const waiting = new Set(

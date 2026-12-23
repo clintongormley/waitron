@@ -209,7 +209,7 @@ export async function mergeCheckedBills(
   await deleteDiscountsHeldOn(tx, fromBillId);
   await tx
     .update(workingOrders)
-    .set({ status: "abandoned" })
+    .set({ status: "abandoned", mergedIntoBillId: intoBillId })
     .where(eq(workingOrders.id, fromBillId));
   await VENUE_SERVICE.withdrawPendingDepartmentTransfers(tx, [fromBillId]);
   await enqueueMovedSlips(tx, cfg, before, intoBillId);

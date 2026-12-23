@@ -1,3 +1,4 @@
+import { scanTable } from "./testing/guest-scan.js";
 import { parseSetMenuWireLines } from "./set-menu-wire-lines.js";
 import { setMenuOnFullMenu } from "./testing/set-menu-bill-fixture.js";
 import { addExtraList } from "./testing/working-order.test-support.js";
@@ -437,6 +438,49 @@ describe("what a move refuses, changing nothing", () => {
     return { anna, lewis, annaTable, lewisTable, second };
   }
 
+  it("hides the replacement bill after the last bill moves", async () => {
+    const table = await v.table("Departing");
+    const anna = await seat(v, table);
+    await order(v, anna.tabId, "Burger");
+    const read = await scanTable(v.db, table);
+    await move(anna.tabId, { tableId: await v.table("Destination") });
+    expect(await (await scanTable(v.db, table))()).toMatchObject({ partyId: null, bills: [] });
+    const { tabId } = await orderForParty(v, anna.partyId, ["Flan"]);
+    expect(await read()).toMatchObject({ status: 410 });
+    expect(await read(tabId)).toMatchObject({ status: 400 });
+    expect(await read(anna.tabId)).toMatchObject({ bills: [{ billId: anna.tabId }] });
+    expect(await (await scanTable(v.db, table))(tabId)).toMatchObject({ billId: tabId });
+  });
+
+  it("keeps a phone with its bill through two moves", async () => {
+    const p = await twoParties("Two moves");
+    const read = await scanTable(v.db, p.annaTable);
+    await move(p.second, { tableId: p.lewisTable });
+    const third = await v.table("Third stop");
+    await move(p.second, { tableId: third });
+    expect(await read(p.second)).toMatchObject({ tableId: third, bills: [{ billId: p.second }] });
+  });
+
+  it("refuses a moved bill to a phone that scanned after it left", async () => {
+    const p = await twoParties("Late scan");
+    await move(p.second, { tableId: p.lewisTable });
+    const read = await scanTable(v.db, p.annaTable);
+    expect(await read(p.second)).toMatchObject({ status: 400, field: "billId" });
+  });
+
+  it("follows a presented bill back from the counter", async () => {
+    const p = await twoParties("Via counter");
+    const read = await scanTable(v.db, p.annaTable);
+    await placeByHand(v, p.second);
+    await move(p.second, { counter: { zoneId: null } });
+    expect(await read(p.second)).toEqual({ status: 410, error: "visit.ended" });
+    await move(p.second, { tableId: p.lewisTable });
+    expect(await read(p.second)).toMatchObject({
+      tableId: p.lewisTable,
+      bills: [{ billId: p.second }],
+    });
+  });
+
   async function refused(
     parties: {
       anna: { partyId: string; tabId: string };
@@ -495,6 +539,7 @@ describe("what a move refuses, changing nothing", () => {
     const p = await twoParties("Table abandoned");
     const command = await commandFor(v, p.anna.partyId);
     await inTx(v, (tx) => mergeBills(tx, v.cfg, p.anna.tabId, p.second, command));
+    expect((await billRow(v, p.second)).mergedIntoBillId).toBe(p.anna.tabId);
     const missing = randomUUID();
 
     const abandoned = await refused(p, [p.second], () => move(p.second, { tableId: p.lewisTable }));
@@ -525,7 +570,8 @@ describe("what a move refuses, changing nothing", () => {
   );
 
   it("keeps the original party when a combined bill moves again", async () => {
-    const { anna, lewis, second } = await twoParties("Combined");
+    const { anna, lewis, second, annaTable } = await twoParties("Combined");
+    const joined = await scanTable(v.db, annaTable);
     await inTx(v, (tx) =>
       combineParties(tx, v.cfg, {
         from: anna.partyId,
@@ -544,6 +590,12 @@ describe("what a move refuses, changing nothing", () => {
       { bill_id: second, party_id: anna.partyId },
       { bill_id: second, party_id: lewis.partyId },
     ]);
+    await move(anna.tabId, { tableId: await v.table("Other") });
+    await move(lewis.tabId, { tableId: await v.table("Away") });
+    const { tabId } = await orderForParty(v, lewis.partyId, ["Flan"]);
+    expect(await joined()).toMatchObject({ status: 410 });
+    expect(await joined(tabId)).toMatchObject({ status: 400 });
+    expect(await joined(anna.tabId)).toMatchObject({ billId: anna.tabId });
   });
 
   it("returns a presented bill from the counter to a table and keeps both departures", async () => {

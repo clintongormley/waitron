@@ -1,0 +1,282 @@
+import { groupBy } from "./group-by.js";
+import { readPaymentsSettings } from "@waitron/payments";
+import { readHeldBillDiscounts } from "./bill-discounts-read.js";
+import { readBillBalance } from "./bill-balance.js";
+import { eq, sql } from "drizzle-orm";
+import { diningTables, parties, floorZones, tableMerges, type Transaction } from "@waitron/db";
+import type { FloorAnnotator } from "@waitron/module";
+import {
+  AppError,
+  matchLocale,
+  parseAcceptLanguage,
+  decimalToCents,
+  stringToThousandths,
+  centsToDecimal,
+  perDishExtraPicks,
+  grossOf,
+  sumDecimals,
+  resolveSnapshotText,
+} from "@waitron/shared";
+import { readBillLines, type TabLine } from "./stored-order-lines.js";
+import { readBillSetMenus } from "./set-menu-bill.js";
+import { SCREEN_DARK_MS, stationScreenSightings } from "./station-outputs-down.js";
+import { asksNoNewAnswer } from "./modifier-selection.js";
+import { offerModifiers } from "./working-order-pricing.js";
+import { readContentLanguages, readLiveDocuments, readReceiptLanguage } from "@waitron/menu";
+import { VENUE_SERVICE } from "./modules.js";
+import { tableCondition } from "./working-order-table-state.js";
+
+export async function currentGuestMenu(tx: Transaction, zoneId: string, at: Date) {
+  const running = await VENUE_SERVICE.resolveZoneMainMenu(tx, zoneId, at);
+  const current = running && (await readLiveDocuments(tx, [running])).get(running);
+  const state = !current
+    ? "outside_hours"
+    : (await VENUE_SERVICE.closedZoneIdsAt(tx, at, [zoneId])).has(zoneId)
+      ? "area_closed"
+      : "open";
+  return { running, current, state } as const;
+}
+
+export async function guestTableHeader(
+  tx: Transaction,
+  visit: { tableId: string; partyId: string | null },
+  at: Date,
+  hours: (zoneId: string) => Promise<"open" | "area_closed" | "outside_hours"> = async (zoneId) =>
+    (await currentGuestMenu(tx, zoneId, at)).state,
+  booking?: NonNullable<FloorAnnotator["seating"]>["read"],
+) {
+  const [row] = await tx
+    .select({
+      allergyAnswer: parties.allergyAnswer,
+      billRequestedAt: parties.billRequestedAt,
+      callingAt: diningTables.callingAt,
+      comingAt: diningTables.onMyWayAt,
+      place: floorZones.id,
+      area: floorZones.name,
+      mode: floorZones.tableOrdering,
+      label: diningTables.label,
+      today: diningTables.todayName,
+      group: tableMerges.name,
+      mergeId: diningTables.mergeId,
+      needsClearingSince: diningTables.needsClearingSince,
+    })
+    .from(diningTables)
+    .innerJoin(floorZones, eq(floorZones.id, diningTables.zoneId))
+    .leftJoin(parties, visit.partyId === null ? sql`false` : eq(parties.id, visit.partyId))
+    .leftJoin(tableMerges, eq(tableMerges.id, diningTables.mergeId))
+    .where(eq(diningTables.id, visit.tableId));
+  if (!row) throw new AppError("table.not_found", { tableId: visit.tableId });
+  const { tablePayFirst } = await VENUE_SERVICE.resolveZoneContext(tx, row.place);
+  const header = (state: string, bookedFor: string | null = null) => ({
+    place: row.place,
+    table: { name: row.group ?? row.today ?? row.label, area: row.area },
+    payFirst: tablePayFirst,
+    askGuests: row.mode === "off" || row.allergyAnswer === null,
+    billRequested: row.mode !== "off" && row.billRequestedAt !== null,
+    call:
+      state === "menu_only" || state === "outside_hours" || state === "area_closed"
+        ? "not_offered"
+        : row.callingAt
+          ? "calling"
+          : row.comingAt
+            ? "coming"
+            : "none",
+    ordering: { state, bookedFor },
+  });
+  if (row.mode === "off") return header("menu_only");
+  const service = await hours(row.place);
+  if (service !== "open") return header(service);
+  const members =
+    row.mergeId === null
+      ? [{ id: visit.tableId, needsClearingSince: row.needsClearingSince }]
+      : await tx
+          .select({ id: diningTables.id, needsClearingSince: diningTables.needsClearingSince })
+          .from(diningTables)
+          .where(eq(diningTables.mergeId, row.mergeId));
+  const times: string[] = [];
+  for (const member of members) {
+    if (tableCondition({ ...member, held: visit.partyId !== null }) === "needs_clearing")
+      return header("to_clear");
+    const due = visit.partyId === null && (await booking?.(tx, at, member.id));
+    if (due) times.push(due.time);
+  }
+  if (times.length) return header("booked_soon", times.sort()[0]);
+  return header(row.mode === "once_seated" && visit.partyId === null ? "not_seated" : "open");
+}
+
+export async function guestBillBalance(
+  tx: Transaction,
+  { billId, number, name }: { billId: string; number: number | null; name: string | null },
+  now: Date,
+  zoneId: string,
+  language?: string,
+) {
+  const { total, received, reserved, outstanding } = await readBillBalance(tx, billId, { now });
+  const { doc } = await readPaymentsSettings(tx);
+  return {
+    billId,
+    number,
+    name,
+    ...(await guestCourses(
+      tx,
+      billId,
+      now,
+      zoneId,
+      Number(outstanding) > 0 ? "owed" : Number(reserved) > 0 ? "being_paid" : "paid",
+      language,
+    )),
+    total,
+    paid: received,
+    waiting: reserved,
+    owed: outstanding,
+    tips: doc.tipsEnabled ? { percents: doc.tipRates.map(Number) } : null,
+    split: null,
+    payments: [],
+  };
+}
+
+async function guestCourses(
+  tx: Transaction,
+  billId: string,
+  now: Date,
+  zoneId: string,
+  money: "owed" | "being_paid" | "paid",
+  language?: string,
+) {
+  const { locale: fallback, invoiceLocales } = await readReceiptLanguage(tx);
+  const locale = matchLocale(parseAcceptLanguage(language), invoiceLocales, fallback);
+  const lines = await readBillLines(tx, billId, locale);
+  if (!lines.length) return { courses: [], setMenus: [], discount: "0.00" };
+  const sets = await readBillSetMenus(tx, billId);
+  const byId = new Map(lines.map((line) => [line.id, line]));
+  const setFor = new Map(sets.dishes.map((d) => [d.lineId, d.setMenuLineId]));
+  const menuIds = new Set(sets.setMenus.map((m) => m.lineId));
+  const { bill, worked } = await readHeldBillDiscounts(tx, billId);
+  const net = new Map<string, number>();
+  let discount = 0;
+  for (const { id, takes, lines: changed } of worked.discounts) {
+    const held = bill!.held.get(id)!;
+    if (held.lineId === null && held.setMenuId === null) discount += takes;
+    else {
+      // Each step already includes earlier reductions on the same row.
+      for (const { lineId, rows } of changed)
+        net.set(
+          lineId,
+          rows.reduce((sum, row) => sum + row.total, 0),
+        );
+    }
+  }
+  const price = (line: TabLine) =>
+    centsToDecimal(
+      net.get(line.id) ??
+        decimalToCents(grossOf(line.unitPriceGross, line.quantity, line.priceQuantity)),
+    );
+  const setMenus = sets.setMenus.map(({ lineId: id }) => {
+    const line = byId.get(id)!;
+    return { id, name: line.customerName, price: price(line) };
+  });
+  const seen = await stationScreenSightings(tx);
+  const darkBefore = new Date(now.getTime() - SCREEN_DARK_MS).toISOString();
+  const extras = groupBy(
+    lines.filter((l) => l.parentLineNo !== null),
+    (l) => l.parentLineNo,
+  );
+  const chargedSets = new Set(setMenus.filter((m) => decimalToCents(m.price) > 0).map((m) => m.id));
+  const dishes = lines
+    .filter((l) => l.parentLineNo === null && !menuIds.has(l.id))
+    .map((line) => {
+      const children = extras.get(line.lineNo) ?? [];
+      const amount = sumDecimals([price(line), ...children.map(price)]);
+      const setMenu = setFor.get(line.id) ?? null;
+      const free = decimalToCents(amount) === 0;
+      if (setMenu && !free) chargedSets.add(setMenu);
+      const cancelled = stringToThousandths(line.cancelledQuantity ?? "0");
+      const quantity = (stringToThousandths(line.quantity) - (free ? cancelled : 0)) / 1000;
+      return {
+        ...line,
+        children,
+        amount,
+        setMenu,
+        shownQuantity: quantity,
+        cancelledQuantity: free ? 0 : cancelled / 1000,
+      };
+    })
+    .filter((line) => line.shownQuantity > 0)
+    .sort((a, b) => (a.course?.displayOrder ?? 0) - (b.course?.displayOrder ?? 0));
+  const menuItemIds = dishes.flatMap((line) =>
+    line.menuItemId && line.optionSnapshots?.length ? [line.menuItemId] : [],
+  );
+  const offers = menuItemIds.length
+    ? (await VENUE_SERVICE.listZoneOffers(tx, zoneId, { menuItemIds, withDefault: false })).offers
+    : [];
+  const languages = offers.length ? await readContentLanguages(tx, locale) : null;
+  const lists = new Map(
+    offers.map((offer) => [offer.id, offerModifiers(offer, languages!).options]),
+  );
+  const groups = [...groupBy(dishes, (l) => l.courseId).values()];
+  const courses = groups.map((group, i) => ({
+    courseId: group[0]!.courseId,
+    name: group[0]!.course?.name ?? "",
+    after: group.every((l) => l.waitsInHeldGroup)
+      ? (groups[i - 1]?.[0]?.course?.name ?? null)
+      : null,
+    dishes: group.map((line) => {
+      const { children, amount, setMenu, shownQuantity, cancelledQuantity } = line;
+      const choices = (line.optionSnapshots ?? []).map((o) =>
+        resolveSnapshotText(o.labelCustomerName ?? o.labelName, locale, locale),
+      );
+      const state = line.servedAt
+        ? "served"
+        : line.waitsInHeldGroup
+          ? "held"
+          : line.state === "ready" || line.state === "preparing"
+            ? line.state
+            : line.stationId && (seen.get(line.stationId) ?? "") >= darkBefore
+              ? "not_started"
+              : "sent";
+      return {
+        lineId: line.id,
+        name: line.customerName,
+        choices: [...choices, ...children.map((c) => c.customerName)],
+        quantity: shownQuantity,
+        cancelledQuantity,
+        price: amount,
+        state,
+        mine: false,
+        canChange: false,
+        moveTo: [],
+        money:
+          decimalToCents(amount) === 0 && !(setMenu && chargedSets.has(setMenu)) ? "paid" : money,
+        setMenu,
+        menuItemId: line.menuItemId,
+        variantId: line.parentProductId ? line.productId : null,
+        options: (line.menuItemId ? (lists.get(line.menuItemId) ?? []) : []).flatMap((list) => {
+          const label = list.labels.find(
+            (candidate) =>
+              candidate.available &&
+              asksNoNewAnswer(
+                [list],
+                [{ listId: list.id, labelId: candidate.id }],
+                line.optionSnapshots ?? [],
+              ),
+          );
+          return label ? [{ listId: list.id, labelId: label.id }] : [];
+        }),
+        extras: [...groupBy(children, (child) => child.listId)].flatMap(([listId, rows]) =>
+          listId
+            ? [
+                {
+                  listId,
+                  picks: rows.map((child) => ({
+                    productId: child.productId!,
+                    quantity: perDishExtraPicks(child.quantity, line.quantity, child.priceQuantity),
+                  })),
+                },
+              ]
+            : [],
+        ),
+      };
+    }),
+  }));
+  return { courses, setMenus, discount: centsToDecimal(discount) };
+}

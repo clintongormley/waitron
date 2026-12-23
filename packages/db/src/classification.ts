@@ -188,7 +188,7 @@ export const CORE_OWN_CLASSIFICATION: readonly ClassifiedTable[] = [
     "state",
     "cancelled service that retains its bill charge; copied to a standby, never drained back",
   ),
-  appendOnly("bill_departures", "state", "parties a bill has left, in departure order"),
+  appendOnly("bill_departures", "state", "bill moves and settlements in scan order"),
   appendOnly(
     "order_amendments",
     "state",

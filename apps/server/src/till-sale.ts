@@ -545,6 +545,12 @@ export async function settleIssuedOwingNothing(
   await settleIssuedOrder(tx, { workingOrderId, saleId }, [], deps.clock.now().instant, deps.log);
 }
 
+export async function recordTableSettlement(tx: Transaction, billId: string) {
+  await tx.run(sql`insert into bill_departures (bill_id, party_id, kind)
+    select id, party_id, 'settlement' from working_orders
+    where id = ${billId} and party_id is not null`);
+}
+
 /**
  * Settle an order's issued sale with these tenders and mark the order settled. `label` is for a
  * sale issued in this transaction: a presented order's label changes only as it settles.
@@ -573,6 +579,7 @@ export async function settleIssuedOrder(
       settledAt: settledAt.toISOString(),
     })
     .where(eq(workingOrders.id, order.workingOrderId));
+  await recordTableSettlement(tx, order.workingOrderId);
   await VENUE_SERVICE.withdrawPendingDepartmentTransfers(tx, [order.workingOrderId]);
   await clearBillRequestIfPaid(
     tx,

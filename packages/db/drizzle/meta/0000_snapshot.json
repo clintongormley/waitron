@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "ffef09a3-8aca-4a36-844e-94ff7af6765e",
+  "id": "8816d95a-4de8-4be5-a04f-45208f945c9f",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -442,6 +442,14 @@
     "bill_departures": {
       "name": "bill_departures",
       "columns": {
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'move'"
+        },
         "number": {
           "name": "number",
           "type": "integer",
@@ -504,7 +512,12 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
-      "checkConstraints": {}
+      "checkConstraints": {
+        "bill_departures_kind_ck": {
+          "name": "bill_departures_kind_ck",
+          "value": "\"bill_departures\".\"kind\" in ('move', 'last_move', 'settlement')"
+        }
+      }
     },
     "bill_ordered_periods": {
       "name": "bill_ordered_periods",

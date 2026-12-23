@@ -453,7 +453,6 @@ export async function splitTable(
   });
   await inheritKitchenNote(tx, cfg, { partyId }, { partyId: newParty }, "copy");
   for (const { billId } of leaving) {
-    await tx.insert(billDepartures).values({ billId, partyId });
     await takeIntoParty(tx, cfg, billId, newParty, table!.zoneId);
     await VENUE_SERVICE.allocateBillNumber(tx, billId, newParty);
   }
@@ -526,7 +525,16 @@ export async function splitTable(
   await copyWaitingGroups(tx, partyId, newParty, waitingLineIds, options.operatorId, activity);
   await copyHeldGroups(tx, partyId, newParty, heldLineIds, options.operatorId, activity);
   await printHoldTickets(tx, cfg, heldGroups);
-  if (leaving.length > 0) await ensureFamilyBill(tx, cfg, partyId);
+  if (leaving.length > 0) {
+    const last = await ensureFamilyBill(tx, cfg, partyId);
+    for (const { billId } of leaving) {
+      await tx.insert(billDepartures).values({
+        billId,
+        partyId,
+        kind: last && billId === leaving.at(-1)!.billId ? "last_move" : "move",
+      });
+    }
+  }
   await leaveMergesRestoring(tx, [tableId]);
   await enqueueMovedSlipsFor(
     tx,

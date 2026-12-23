@@ -595,7 +595,6 @@ async function moveBillOnce(
     result = { partyId, billId };
   }
 
-  if (source !== null) await tx.insert(billDepartures).values({ billId, partyId: source.id });
   await refreshSharedWarnings(
     tx,
     cfg,
@@ -603,7 +602,12 @@ async function moveBillOnce(
   );
   if (result.partyId !== null && expectedEdit.draftId !== null)
     await keepDraftPlaces(tx, expectedEdit.draftId, result.partyId);
-  if (source !== null) await ensureFamilyBill(tx, cfg, source.id);
+  if (source !== null) {
+    const last = await ensureFamilyBill(tx, cfg, source.id);
+    await tx
+      .insert(billDepartures)
+      .values({ billId, partyId: source.id, kind: last ? "last_move" : "move" });
+  }
   await VENUE_SERVICE.withdrawPendingDepartmentTransfers(tx, [billId]);
 
   await printHoldTickets(tx, cfg, held);
@@ -946,21 +950,7 @@ async function adoptZone(
   await fireLines(tx, cfg, billId, unsent, { routing });
 }
 
-export async function moveWouldSend(
-  tx: Transaction,
-  billId: string,
-  toZoneId: string,
-  previousMode?: string,
-): Promise<boolean> {
-  const sourceMode =
-    previousMode ?? (await VENUE_SERVICE.findOrderContext(tx, billId))?.serviceMode ?? "prepay";
-  const target = await VENUE_SERVICE.resolveZoneContext(tx, toZoneId);
-  return (
-    sourceMode !== "table_tab" &&
-    target.serviceMode === "table_tab" &&
-    target.tablePayFirst !== true
-  );
-}
+export { moveWouldSend } from "./move-would-send.js";
 
 export async function moveSplitBill(
   tx: Transaction,

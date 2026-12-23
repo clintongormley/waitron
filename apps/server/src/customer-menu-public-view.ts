@@ -1,5 +1,9 @@
 import { checkGuestBasket } from "./guest-order.js";
 import type { TradingContext } from "./trading-context.js";
+import type { KeyRing } from "@waitron/credentials";
+import type { FloorAnnotator } from "@waitron/module";
+import { currentGuestMenu, guestTableHeader, guestBillBalance } from "./guest-table.js";
+import { openVisit, resolveVisit } from "./guest-visit.js";
 import { prepareMenuAppearance } from "@waitron/customer-menu/appearance";
 import type { CustomerMenuSnapshot } from "@waitron/customer-menu/snapshot";
 import {
@@ -9,6 +13,7 @@ import {
   statementChunks,
   subscribeToChanges,
   type Database,
+  type Transaction,
 } from "@waitron/db";
 import {
   mediaImages,
@@ -158,6 +163,7 @@ const VIEW_CHANGES = new Set([
 ]);
 
 interface OrderingArea {
+  tables?: { ring: KeyRing; annotators: readonly FloorAnnotator[] };
   visitor?: { code: string; label: string };
   zoneId: string;
   now: () => Date;
@@ -166,11 +172,9 @@ interface OrderingArea {
 function readAvailability(db: Database, venueLocale: string, area: OrderingArea) {
   return db.withReadTransaction(async (tx) => {
     const at = area.now();
-    const running = await VENUE_SERVICE.resolveZoneMainMenu(tx, area.zoneId, at);
+    const { running, current, state } = await currentGuestMenu(tx, area.zoneId, at);
     const { departmentId } = await VENUE_SERVICE.resolveZoneContext(tx, area.zoneId);
-    const current = running && (await readLiveDocuments(tx, [running])).get(running);
-    const open =
-      !!current && !(await VENUE_SERVICE.closedZoneIdsAt(tx, at, [area.zoneId])).has(area.zoneId);
+    const open = state === "open";
     const next = open
       ? null
       : await VENUE_SERVICE.resolveNextDepartmentMenu(
@@ -286,6 +290,7 @@ export function createPublicMenuView(
         check: cfg
           ? (body: unknown) => checkGuestBasket(db, cfg, area.zoneId, body, area.now())
           : undefined,
+        ...(area.tables && tableReads(db, area.now, area.tables)),
         read: async () => (await readAvailability(db, venueLocale, area)).live,
         async menu(edition?: string, language?: string) {
           const result = await orderView(edition);
@@ -309,5 +314,54 @@ export function createPublicMenuView(
       return (await photoFor(path)) ? bytes : null;
     },
     close,
+  };
+}
+
+function tableReads(
+  db: Database,
+  now: () => Date,
+  { ring, annotators }: NonNullable<OrderingArea["tables"]>,
+) {
+  const booking = annotators.find((a) => a.seating)?.seating?.read;
+  const summary = async (
+    tx: Transaction,
+    pass: string,
+    at: Date,
+    billId?: string,
+    language?: string,
+  ) => {
+    const visit = await resolveVisit(tx, ring, pass, at.getTime(), billId);
+    if (visit.error !== undefined) return visit;
+    const header = await guestTableHeader(tx, visit, at, undefined, booking);
+    const menuOnly = header.ordering.state === "menu_only";
+    const chosen =
+      !menuOnly && "billId" in visit
+        ? visit.bills.find((b) => b.billId === visit.billId)
+        : undefined;
+    if (billId !== undefined && !chosen)
+      return { status: 400, error: "request.invalid", field: "billId" } as const;
+    return {
+      table: {
+        ...(chosen && { bill: await guestBillBalance(tx, chosen, at, header.place, language) }),
+        version: 1,
+        at: at.toISOString(),
+        ...header,
+        bills: menuOnly ? [] : visit.bills,
+        movedAlone: !menuOnly && visit.movedAlone,
+      },
+    };
+  };
+  return {
+    visit: (code: string) =>
+      db.withReadTransaction(async (tx) => {
+        const at = now();
+        const scan = await openVisit(tx, ring, code, at.getTime());
+        if ("error" in scan) return null;
+        const result = await summary(tx, scan.pass, at);
+        if ("error" in result) return null;
+        return { pass: scan.pass, endsAt: scan.endsAt, table: result.table };
+      }),
+    table: (pass: string, billId?: string, language?: string) =>
+      db.withReadTransaction((tx) => summary(tx, pass, now(), billId, language)),
   };
 }

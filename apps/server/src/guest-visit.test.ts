@@ -1,3 +1,4 @@
+import { seedPendingCardPayment } from "./testing/bill-payment-fixture.js";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -5,6 +6,7 @@ import { eq, sql } from "drizzle-orm";
 import { beforeEach, expect, it } from "vitest";
 import {
   CORE_MIGRATIONS,
+  billPayments,
   diningTables,
   parties,
   partyTables,
@@ -230,3 +232,103 @@ it.each(["finished", "moved", "merged", "removed"])(
       expect(await openVisit(db, ring, code, now + 11000)).toMatchObject({ partyId: "next" });
   },
 );
+
+it("follows a moved bill through a merge without admitting the phone to its neighbours", async () => {
+  const db = suite.db;
+  const openedBy = await seedPerson(db);
+  const codes = await print(db);
+  for (const id of ["inside", "terrace"]) {
+    await db.insert(parties).values({ id, openedBy });
+    await db.insert(partyTables).values({ partyId: id, tableId: id });
+  }
+  const scan = await openVisit(db, ring, codes.get("inside")!, now);
+  if ("error" in scan) throw new Error(scan.error);
+  const read = (id: string) => resolveVisit(db, ring, scan.pass, now, id);
+  const left = (id: string) =>
+    db.run(sql`insert into bill_departures (bill_id, party_id) values (${id}, 'inside')`);
+  await seedWorkingOrder(db, { id: "counter" });
+  await left("counter");
+  await seedWorkingOrder(db, { id: "gone", partyId: "inside", status: "abandoned" });
+  expect(await read("counter")).toEqual({ status: 410, error: "visit.ended" });
+  expect(await read("gone")).toEqual({ status: 409, error: "bill.closed", billId: "gone" });
+  const partyId = "terrace";
+  const destination = await openVisit(db, ring, codes.get("terrace")!, now);
+  if ("error" in destination) throw new Error(destination.error);
+  await seedWorkingOrder(db, {
+    id: "other",
+    partyId,
+    billNumber: 1,
+    billName: "Pat",
+    status: "settled",
+    settledAt: new Date(now).toISOString(),
+  });
+  await seedWorkingOrder(db, { id: "combined", partyId, billNumber: 2 });
+  await seedWorkingOrder(db, {
+    id: "unrelated",
+    partyId,
+    status: "abandoned",
+    mergedIntoBillId: "combined",
+  });
+  await seedWorkingOrder(db, {
+    id: "moved",
+    partyId,
+    status: "abandoned",
+    mergedIntoBillId: "combined",
+  });
+  await left("moved");
+  await db
+    .update(parties)
+    .set({ state: "closed", closedAt: new Date(now).toISOString() })
+    .where(eq(parties.id, "inside"));
+  await withTransaction(db, (tx) => closePartyTables(tx, "inside"));
+  await seedWorkingOrder(db, { id: "items", partyId, billNumber: 3, itemsPaidFrom: "combined" });
+  await seedPendingCardPayment(db, "items");
+  await seedWorkingOrder(db, { id: "returned", partyId, billNumber: 4, itemsPaidFrom: "combined" });
+  const failed = await seedPendingCardPayment(db, "returned");
+  await db
+    .update(billPayments)
+    .set({ state: "failed", failedAt: new Date(now).toISOString() })
+    .where(eq(billPayments.id, failed));
+  await seedWorkingOrder(db, {
+    id: "paid-items",
+    partyId,
+    billNumber: 5,
+    itemsPaidFrom: "combined",
+    status: "settled",
+    settledAt: new Date(now).toISOString(),
+  });
+  const writes = () => db.get(sql`select total_changes() as n`);
+  const before = writes();
+  const combined = { billId: "combined", number: 2, name: null, paid: false };
+  for (const id of ["moved", "combined"])
+    expect(await read(id)).toMatchObject({
+      partyId,
+      billId: "combined",
+      movedAlone: true,
+      bills: [combined],
+      tableId: "terrace",
+    });
+  const local = await resolveVisit(db, ring, destination.pass, now);
+  if ("error" in local) throw new Error(local.error);
+  expect(local.bills).toEqual([
+    { billId: "other", number: 1, name: "Pat", paid: true },
+    combined,
+    { billId: "returned", number: 4, name: null, paid: false },
+  ]);
+  expect(await resolveVisit(db, ring, destination.pass, now, "returned")).toMatchObject({
+    billId: "returned",
+  });
+  for (const id of ["items", "paid-items"])
+    expect(await resolveVisit(db, ring, destination.pass, now, id)).toMatchObject({
+      status: 400,
+      field: "billId",
+    });
+  for (const id of ["other", "unknown", "unrelated"])
+    expect(await read(id)).toEqual({ status: 400, error: "request.invalid", field: "billId" });
+  expect(writes()).toEqual(before);
+  await db
+    .update(parties)
+    .set({ state: "closed", closedAt: new Date(now).toISOString() })
+    .where(eq(parties.id, partyId));
+  expect(await read("combined")).toEqual({ status: 410, error: "visit.ended" });
+});
