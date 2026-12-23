@@ -174,6 +174,19 @@ async function downloadFirst(
 }
 
 describe("the invoice customer search", () => {
+  it("matches an all-short name only in the order typed", async () => {
+    const orderId = await parked(fixture.venue, "Small beer");
+    const at = new Date("2026-12-23T12:00:00Z");
+    await saveCollection(
+      suite.db,
+      orderId,
+      { wantedAt: at, lastOrdersAt: at },
+      { name: "Li Bo", email: "guest@example.test", language: "en" },
+    );
+    expect(await (await lookup("Li Bo")).json()).toMatchObject({ customers: [{ name: "Li Bo" }] });
+    expect(await (await lookup("Bo Li")).json()).toEqual({ customers: [] });
+  });
+
   it("keeps the collection guest and pending payer separate even with the same address", async () => {
     const { venue } = fixture;
     const db = suite.db;
