@@ -540,10 +540,7 @@ describe("A737 post-invoice refund integration", () => {
         way: "card-1",
       });
       await vi.waitFor(() =>
-        expect(
-          inWindow(el, "till-give-back-under-way")?.shadowRoot?.querySelector("[data-left]")
-            ?.textContent,
-        ).toContain(formatMoney("3.00", currentLocale())),
+        expect(inWindow(el, "[data-choice=refund]")?.textContent?.trim()).toBe(refund("3.00")),
       );
     });
 
@@ -815,8 +812,8 @@ describe("A737 post-invoice refund integration", () => {
         await openGiveBack(el);
         const step = <T extends Element = HTMLElement>(selector: string) =>
           inWindow(el, "till-give-back-under-way")?.shadowRoot!.querySelector<T>(selector);
-        await vi.waitFor(() => expect(step("[data-choice=refund]")).toBeTruthy());
-        step("[data-choice=refund]")!.click();
+        await vi.waitFor(() => expect(inWindow(el, "[data-choice=refund]")).toBeTruthy());
+        inWindow(el, "[data-choice=refund]")!.click();
         await vi.waitFor(() => expect(giveInvoiceCorrectionCash).toHaveBeenCalledOnce());
         await fill();
         expect(stop(el)).toBeNull();

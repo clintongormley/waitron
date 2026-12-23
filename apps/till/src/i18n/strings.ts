@@ -390,14 +390,9 @@ export const en = {
   "give_back.cancellation_number": "Cancellation invoice {number}",
   "give_back.uw_back": "{back} refunded so far, of {gross}.",
   "give_back.uw_left": "{amount} left to refund.",
-  "give_back.uw_cash_hint": "The cash drawer opens.",
   "give_back.uw_cash_given": "Give the customer {amount} in cash.",
   "give_back.uw_no_cash": "This device cannot refund cash.",
   "give_back.uw_card": "Refund {amount} to card {card}",
-  "give_back.uw_card_hint": "It is refunded by the card reader.",
-  "give_back.uw_terminal_hint":
-    "You refund it on the separate card terminal, then a supervisor or manager approves recording it with their PIN.",
-  "give_back.uw_terminal_hint_no_pin": "You refund it on the separate card terminal.",
   "give_back.uw_card_unread": "The card's payment could not be read, so nothing was sent.",
   "give_back.uw_card_changed":
     "This card's payment has changed since it was shown, so nothing was sent.",
@@ -3571,14 +3566,9 @@ export const es: Record<StringKey, string> = {
   "give_back.cancellation_number": "Factura de anulación {number}",
   "give_back.uw_back": "Devueltos {back} hasta ahora, de {gross}.",
   "give_back.uw_left": "Quedan {amount} por devolver.",
-  "give_back.uw_cash_hint": "Se abre el cajón.",
   "give_back.uw_cash_given": "Da al cliente {amount} en efectivo.",
   "give_back.uw_no_cash": "Este dispositivo no puede devolver en efectivo.",
   "give_back.uw_card": "Devolver {amount} a la tarjeta {card}",
-  "give_back.uw_card_hint": "Se devuelve con el lector de tarjetas.",
-  "give_back.uw_terminal_hint":
-    "Lo devuelves en el datáfono aparte y luego un responsable o encargado aprueba registrarlo con su PIN.",
-  "give_back.uw_terminal_hint_no_pin": "Lo devuelves en el datáfono aparte.",
   "give_back.uw_card_unread":
     "No se pudo cargar el pago con tarjeta, así que no se ha enviado nada.",
   "give_back.uw_card_changed":

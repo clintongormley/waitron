@@ -708,7 +708,10 @@ describe("the cash to hand over", () => {
   }
   const answered = (el: TillGiveBackDialog, left: string) =>
     vi.waitFor(() => {
-      expect(text(find(el, "[data-left]"))).toContain(left);
+      const euro = (selector: string, fallback = NaN) =>
+        Number(text(find(el, selector)).match(/€([\d.]+)/)?.[1] ?? fallback);
+      const total = euro("[data-choice=refund]") + euro("[data-remainder]", 0);
+      expect(text(find(el, "[data-left]")) || `€${total.toFixed(2)}`).toContain(left);
       expect(find(el, "[data-choice=check]")).toMatchObject({ disabled: false });
     });
   // A deposit card stays separate when Cash returns the receipt’s own €2.
@@ -932,7 +935,7 @@ describe("the cash to hand over", () => {
         .mockResolvedValueOnce(replayed);
       await choose(el, "check");
       await vi.waitFor(() => expect(find(el, "till-supervisor-override-dialog")).not.toBeNull());
-      expect(find(el, "[data-left]")).not.toBeNull();
+      expect(find(el, "[data-back]")).not.toBeNull();
       const override = { personId: "boss", pin: "1234" };
       find(el, "till-supervisor-override-dialog")!.dispatchEvent(
         new CustomEvent("override-confirm", { detail: override }),
@@ -953,7 +956,7 @@ describe("the cash to hand over", () => {
       await vi.waitFor(() =>
         expect(foot(el)!.querySelector("wt-form-actions")?.error).toBe(t("give_back.uw_unknown")),
       );
-      expect(find(el, "[data-left]")).not.toBeNull();
+      expect(find(el, "[data-back]")).not.toBeNull();
       expect(told(el)).toEqual([]);
       await choose(el, "check");
       expect((await shown(el)).heading).toBe("€6.00 refunded");
@@ -1109,11 +1112,11 @@ describe("the cash to hand over", () => {
         "card-1",
         answer([correction("25.00", "pending")], { underWay: LEFT }),
       );
-      await vi.waitFor(() => expect(find(card, "[data-left]")).not.toBeNull());
+      await vi.waitFor(() => expect(find(card, "[data-back]")).not.toBeNull());
       expect(told(card)).toEqual([]);
       cleanupWidgets();
       const el = await mount(fakeGiveBackApi({ ...VIEW, underWay: LEFT }));
-      await vi.waitFor(() => expect(find(el, "[data-left]")).not.toBeNull());
+      await vi.waitFor(() => expect(find(el, "[data-back]")).not.toBeNull());
       expect(told(el)).toEqual([]);
     });
   });
@@ -1142,12 +1145,7 @@ describe("what a press gave back, counted with the correction it left open", () 
       [CASH, { ...CARD, manual }],
     );
     await opened(el);
-    expect(lines(el)).toEqual([
-      "€2.00 refunded so far, of €8.00.",
-      "€6.00 left to refund.",
-      ...cash,
-      "Cash · The cash drawer opens.",
-    ]);
+    expect(lines(el)).toEqual(["€2.00 refunded so far, of €8.00.", ...cash, "Cash"]);
     expect(root(el).querySelector("[data-outcome]")).toBeNull();
     expect(find(el, "[data-back]")!.getAttribute("role")).toBe("status");
     expect(body(el)).not.toContain("€0.00");
@@ -1164,10 +1162,7 @@ describe("what a press gave back, counted with the correction it left open", () 
       }),
     );
     await opened(el);
-    expect(lines(el)).toEqual([
-      ...SPANISH_UNDER_WAY,
-      t("tender.cash") + " · " + t("give_back.uw_cash_hint"),
-    ]);
+    expect(lines(el)).toEqual([...SPANISH_UNDER_WAY, t("tender.cash")]);
   });
 
   it("counts what the correction gave back too, also where Stop here says what it keeps", async () => {
@@ -1185,9 +1180,8 @@ describe("what a press gave back, counted with the correction it left open", () 
     await opened(el);
     expect(lines(el)).toEqual([
       "€20.50 refunded so far, of €25.00.",
-      "€4.50 left to refund.",
       "Give the customer €20.50 in cash.",
-      "Cash · The cash drawer opens.",
+      "Cash",
     ]);
     expect(text(find(el, "[data-hint=stop]"))).toBe(
       "Keeps the €20.50 already refunded; refunds no more.",
@@ -1199,11 +1193,7 @@ describe("what a press gave back, counted with the correction it left open", () 
       fakeGiveBackApi({ ...VIEW, underWay: open({ moneyBack: "0.00", left: "6.00" }) }),
     );
     await opened(el);
-    expect(lines(el)).toEqual([
-      "€0.00 refunded so far, of €6.00.",
-      "€6.00 left to refund.",
-      "Cash · The cash drawer opens.",
-    ]);
+    expect(lines(el)).toEqual(["€0.00 refunded so far, of €6.00.", "Cash"]);
   });
 
   it("has its refusal in the foot, with its recovery link, until the view has a message", async () => {
@@ -1546,7 +1536,7 @@ describe("the foot's buttons", () => {
     [
       "a refund under way",
       () => mount(fakeGiveBackApi({ ...VIEW, underWay: UNDER_WAY })),
-      ["Close"],
+      ["Close", "Refund €4.00"],
     ],
     [
       "the separate terminal of a refund under way",

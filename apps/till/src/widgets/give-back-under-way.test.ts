@@ -144,6 +144,8 @@ const drawFoot = (event: Event) => {
   render(refundFoot((event as CustomEvent<UnderWayNow>).detail.foot!, false), foot);
 };
 const foot = (el: TillGiveBackUnderWay) => feet.get(el)!;
+const refundLabel = (el: TillGiveBackUnderWay) =>
+  text(foot(el).querySelector("[data-choice=refund]"));
 
 beforeEach(() => {
   setLocale("en");
@@ -151,8 +153,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   document.removeEventListener("give-back-busy", drawFoot);
-  for (const button of document.querySelectorAll("body > div > [data-close]"))
-    button.parentElement!.remove();
+  for (const button of document.querySelectorAll("body > div:has([data-close])")) button.remove();
   cleanupWidgets();
   setLocale("en");
   localStorage.clear();
@@ -207,18 +208,18 @@ const selector = (name: string) =>
       ? "[data-way]:not([data-way=cash])"
       : `[data-choice=${name}]`;
 const press = (el: TillGiveBackUnderWay, name: string) => {
-  const button = root(el).querySelector<HTMLElement>(selector(name))!;
+  const button = (name === "refund" ? foot(el) : root(el)).querySelector<HTMLElement>(
+    selector(name),
+  )!;
   button.click();
   if ((name === "cash" || name === "card") && !button.hasAttribute("disabled"))
     void el.updateComplete.then(() =>
-      root(el).querySelector<HTMLElement>("[data-choice=refund]")?.click(),
+      foot(el).querySelector<HTMLElement>("[data-choice=refund]")?.click(),
     );
 };
 const offered = (el: TillGiveBackUnderWay, name: string) => {
   const tile = root(el).querySelector<HTMLElementTagNameMap["wt-choice-tile"]>(selector(name))!;
-  return tile.label
-    ? tile.label + " " + tile.hint
-    : text(root(el).querySelector("[data-choice=refund]"));
+  return tile.label ? tile.label + " " + tile.hint : refundLabel(el);
 };
 const shown = (el: TillGiveBackUnderWay, name: string) =>
   root(el).querySelector(selector(name)) !== null;
@@ -269,16 +270,14 @@ describe("what is back and what is left", () => {
   it("shows the money back so far, what is left, then cash, then each card", async () => {
     const { el, api } = await mount();
 
-    expect(marked(el)).toEqual(["back", "left", "cash", "card"]);
+    expect(marked(el)).toEqual(["back", "cash", "card"]);
     expect(text(root(el).querySelector("[data-back]"))).toBe(
       t("give_back.uw_back").replace("{back}", "€0.00").replace("{gross}", "€6.05"),
     );
-    expect(text(root(el).querySelector("[data-left]"))).toBe(
-      t("give_back.uw_left").replace("{amount}", "€6.05"),
-    );
-    expect(text(root(el).querySelector("[data-choice=refund]"))).toBe("Refund €6.05");
+    expect(root(el).querySelector("[data-left]")).toBeNull();
+    expect(refundLabel(el)).toBe("Refund €6.05");
     expect(offered(el, "card")).toBe("Card ending 0042 up to €6.05");
-    expect(hint(el, "card")).toBe(t("give_back.uw_card_hint"));
+    expect(hint(el, "card")).toBe(t("give_back.way_reader"));
     expect(api.giveInvoiceCorrectionCash).not.toHaveBeenCalled();
     expect(api.refundTransaction).not.toHaveBeenCalled();
   });
@@ -300,9 +299,7 @@ describe("what is back and what is left", () => {
     const { el } = await mount();
     el.correction = { ...OPEN, moneyBack: "5.05", left: "1.00" };
     await el.updateComplete;
-    expect(text(root(el).querySelector("[data-left]"))).toBe(
-      t("give_back.uw_left").replace("{amount}", "€1.00"),
-    );
+    expect(refundLabel(el)).toBe("Refund €1.00");
   });
 
   it("tells the window how each correction it shows ended, once, though the window sets it again", async () => {
@@ -330,11 +327,7 @@ describe("what is back and what is left", () => {
     api.getInvoiceCorrection.mockResolvedValue({ ...OPEN, moneyBack: "2.00", left: "4.05" });
 
     press(el, "check");
-    await vi.waitFor(() =>
-      expect(text(root(el).querySelector("[data-left]"))).toBe(
-        t("give_back.uw_left").replace("{amount}", "€4.05"),
-      ),
-    );
+    await vi.waitFor(() => expect(refundLabel(el)).toBe("Refund €4.05"));
     expect(api.getInvoiceCorrection).toHaveBeenCalledExactlyOnceWith("correction-1", {});
     expect(api.getRefundableTenders).toHaveBeenCalledTimes(reads + 1);
   });
@@ -865,7 +858,7 @@ describe("cash", () => {
     } as never);
     const { el } = await mount(OPEN, api);
 
-    expect(hint(el, "cash")).toBe(t("give_back.uw_cash_hint"));
+    expect(hint(el, "cash")).toBe(t("give_back.way_cash"));
     press(el, "cash");
     await vi.waitFor(() =>
       expect(text(root(el).querySelector("[data-cash-given]"))).toBe(
@@ -928,7 +921,7 @@ describe("cash", () => {
     api.getInvoiceCorrection.mockResolvedValue({ ...OPEN, moneyBack: "2.00", left: "4.05" });
     press(el, "check");
     await vi.waitFor(() => expect(text(root(el).querySelector("[data-left]"))).toContain("€4.05"));
-    expect(text(root(el).querySelector("[data-choice=refund]"))).toBe("Refund €6.05");
+    expect(refundLabel(el)).toBe("Refund €6.05");
     press(el, "cash");
     await vi.waitFor(() => expect(api.giveInvoiceCorrectionCash).toHaveBeenCalledTimes(2));
     const [first, second] = api.giveInvoiceCorrectionCash.mock.calls.map((call) => call[1]);
@@ -1092,7 +1085,11 @@ describe("a card", () => {
     /** The amounts shown: back, of the whole, left and waiting. */
     const amounts = (el: TillGiveBackUnderWay) =>
       ["back", "left", "pending"].flatMap(
-        (name) => text(root(el).querySelector(`[data-${name}]`)).match(/€[\d.]*\d/g) ?? [],
+        (name) =>
+          (
+            text(root(el).querySelector(`[data-${name}]`)) ||
+            (name === "left" ? refundLabel(el) : "")
+          ).match(/€[\d.]*\d/g) ?? [],
       );
     const unreadable = (api: Api) => {
       api.getInvoiceCorrection.mockRejectedValue(lost());
@@ -1426,7 +1423,7 @@ describe("a card", () => {
       refused("authorization.not_permitted", { permission: "sale.refund" }),
     );
     const { el } = await mount(OPEN, api);
-    expect(hint(el, "card")).toBe(t("give_back.uw_terminal_hint"));
+    expect(hint(el, "card")).toBe(t("give_back.way_terminal"));
 
     press(el, "card");
     await vi.waitFor(() => expect(root(el).querySelector("[data-terminal]")).not.toBeNull());
@@ -1469,7 +1466,7 @@ describe("a card", () => {
     const { el } = await mount(OPEN, api, EVERY_METHOD, undefined, {
       permissions: ["payment.take", "sale.refund"],
     });
-    expect(hint(el, "card")).toBe(t("give_back.uw_terminal_hint_no_pin"));
+    expect(hint(el, "card")).toBe(t("give_back.way_terminal"));
 
     press(el, "card");
     await vi.waitFor(() => expect(root(el).querySelector("[data-terminal]")).not.toBeNull());
@@ -1484,7 +1481,7 @@ describe("a card", () => {
     const { el } = await mount(OPEN, api, EVERY_METHOD, undefined, {
       permissions: ["payment.take"],
     });
-    expect(hint(el, "card")).toBe(t("give_back.uw_terminal_hint"));
+    expect(hint(el, "card")).toBe(t("give_back.way_terminal"));
 
     press(el, "card");
     await vi.waitFor(() => expect(root(el).querySelector("[data-terminal]")).not.toBeNull());
@@ -1853,7 +1850,7 @@ describe("an approver is asked only once the box refuses the person", () => {
       { ...CARD_ROW, appliedRemaining: "8.00", cashInsteadBlocked: true },
     ]);
     const { el } = await mount({ ...OPEN, gross: "5.00", left: "5.00" }, api);
-    expect(text(root(el).querySelector("[data-choice=refund]"))).toBe("Refund €2.00");
+    expect(refundLabel(el)).toBe("Refund €2.00");
     expect(root(el).querySelector("[data-way=card-1]")).not.toBeNull();
     press(el, "cash");
     await vi.waitFor(() => expect(api.giveInvoiceCorrectionCash).toHaveBeenCalledOnce());
@@ -1871,7 +1868,7 @@ describe("an approver is asked only once the box refuses the person", () => {
       { ...CARD_ROW, tenderId: "card-3" },
     ]);
     const { el } = await mount(OPEN, api);
-    expect(text(root(el).querySelector("[data-choice=refund]"))).toContain("€2.00");
+    expect(refundLabel(el)).toContain("€2.00");
   });
 
   it("gives cash for a card with no PIN step and no approver in the request", async () => {
@@ -1882,13 +1879,13 @@ describe("an approver is asked only once the box refuses the person", () => {
     ]);
     const { el } = await mount({ ...OPEN, gross: "20.00", left: "20.00" }, api);
     expect(shown(el, "cash-for-card")).toBe(false);
-    const refund = () => text(root(el).querySelector("[data-choice=refund]"));
     expect(root(el).querySelector("[data-way=cash]")).toMatchObject({ selected: true });
-    expect(refund()).toBe("Refund €20.00");
+    expect(refundLabel(el)).toBe("Refund €20.00");
     root(el).querySelector<HTMLElement>("[data-way=card-1]")!.click();
     await el.updateComplete;
-    expect(refund()).toBe("Refund €17.00");
-    expect(text(root(el).querySelector("[data-remainder]"))).toBe("€3.00 left to refund.");
+    expect(refundLabel(el)).toBe("Refund €17.00");
+    expect(text(foot(el).querySelector("[data-remainder]"))).toBe("€3.00 left to refund.");
+    expect(root(el).querySelector("[data-left]")).toBeNull();
     expect(api.refundTransaction).not.toHaveBeenCalled();
 
     press(el, "cash");
@@ -2050,7 +2047,7 @@ describe("only a card's part with no answer counts as lost", () => {
     expect(shown(el, "cancel")).toBe(false);
     api.getInvoiceCorrection.mockResolvedValue({ ...OPEN, moneyBack: "1.00", left: "5.05" });
     foot(el).querySelector<HTMLElement>("[data-send-again]")!.click();
-    await vi.waitFor(() => expect(text(root(el).querySelector("[data-left]"))).toContain("€5.05"));
+    await vi.waitFor(() => expect(refundLabel(el)).toBe("Refund €5.05"));
     expect(api.refundTransaction).toHaveBeenCalledTimes(2);
     expect(api.refundTransaction.mock.calls[1]![1]).toEqual(first);
     expect(foot(el).querySelector("[data-send-again]")).toBeNull();
@@ -2104,7 +2101,7 @@ describe("only a card's part with no answer counts as lost", () => {
     expect(shown(el, "card")).toBe(false);
     api.getInvoiceCorrection.mockResolvedValue({ ...OPEN, moneyBack: "1.00", left: "5.05" });
     foot(el).querySelector<HTMLElement>("[data-send-again]")!.click();
-    await vi.waitFor(() => expect(text(root(el).querySelector("[data-left]"))).toContain("€5.05"));
+    await vi.waitFor(() => expect(refundLabel(el)).toBe("Refund €5.05"));
     expect(api.refundTransaction).toHaveBeenCalledTimes(2);
     expect(api.refundTransaction.mock.calls[1]![1]).toEqual(first);
   });
@@ -2444,7 +2441,7 @@ describe("Check again while a card refund waits for the card company", () => {
       const el = await checkUnread(waitingApi(), [settled({ state: "failed" })]);
       expect(shown(el, "cancel")).toBe(true);
       expect(text(root(el).querySelector("[data-back]"))).toBe("€0.00 refunded so far, of €6.05.");
-      expect(text(root(el).querySelector("[data-left]"))).toBe("€6.05 left to refund.");
+      expect(refundLabel(el)).toBe("Refund €6.05");
       expect(pendingLine(el)).toBe("");
     });
 
@@ -2479,8 +2476,8 @@ describe("Check again while a card refund waits for the card company", () => {
         expect(text(root(el).querySelector("[data-back]"))).toBe(
           `${back} refunded so far, of ${gross}.`,
         );
-        expect(text(root(el).querySelector("[data-left]"))).toBe(`${left} left to refund.`);
-        expect(text(root(el).querySelector("[data-choice=refund]"))).toBe(`Refund ${left}`);
+        expect(root(el).querySelector("[data-left]")).toBeNull();
+        expect(refundLabel(el)).toBe(`Refund ${left}`);
         expect(pendingLine(el)).toBe("");
       },
     );
@@ -2760,17 +2757,16 @@ describe("what still works when a read fails", () => {
       giveInvoiceCorrectionCash: () => Promise.reject(lost()),
     });
     await other.giveCash("correction-1", { amount: "2.00" }).catch(() => {});
-    const cashOffered = (el: TillGiveBackUnderWay) =>
-      text(root(el).querySelector("[data-choice=refund]"));
     const saved = await mount();
-    expect(cashOffered(saved.el)).toBe("Refund €2.00");
+    expect(refundLabel(saved.el)).toBe("Refund €2.00");
+    expect(root(saved.el).querySelector("[data-left]")).toBeNull();
     saved.el.remove();
 
     const key = Object.keys(localStorage).find((k) => k.includes("invoice-correction-cash"))!;
     localStorage.setItem(key, "{not json");
     const { el } = await mount();
 
-    expect(cashOffered(el)).toBe("Refund €6.05");
+    expect(refundLabel(el)).toBe("Refund €6.05");
   });
 
   it("shows why the people who may sign in could not be read, offering no sign-in", async () => {
@@ -3717,7 +3713,7 @@ describe("a deposit's cash the ticket took off", () => {
     ]);
     const { el } = await mount({ ...OPEN, gross: "55.00", left: "55.00" }, api);
 
-    expect(text(root(el).querySelector("[data-choice=refund]"))).toBe("Refund €32.00");
+    expect(refundLabel(el)).toBe("Refund €32.00");
     press(el, "cash");
     await vi.waitFor(() => expect(api.giveInvoiceCorrectionCash).toHaveBeenCalledOnce());
     expect(api.giveInvoiceCorrectionCash.mock.calls[0]![1]).toEqual({
@@ -3748,7 +3744,7 @@ describe("a deposit's cash the ticket took off", () => {
     press(el, "check");
     await vi.waitFor(() => expect(api.getRefundableTenders).toHaveBeenCalledTimes(2));
     await vi.waitFor(() => expect(idle(el)).toBe(true));
-    expect(text(root(el).querySelector("[data-choice=refund]"))).toBe("Refund €32.00");
+    expect(refundLabel(el)).toBe("Refund €32.00");
     press(el, "cash");
     await vi.waitFor(() => expect(api.giveInvoiceCorrectionCash).toHaveBeenCalledTimes(2));
     const [first, second] = api.giveInvoiceCorrectionCash.mock.calls.map((call) => call[1]);
