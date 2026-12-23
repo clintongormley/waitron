@@ -6302,7 +6302,25 @@ export class TillApp extends TillStartup {
         ${changedDishQuestion(this.#changedDish.view)} ${discountApproval(this.#billDiscounts)}
         ${this.#payViews.renderBillPaying()} ${this.#deferredClose.render()}
         ${this.#payViews.renderPresentedPaying()} ${this.#closeWithoutPaying.render()}
-        ${this.#opening.renderGiveBack()} ${this.#cancelCredit.render()}
+        ${
+          this.billRefunding
+            ? nothing
+            : this.#opening.renderGiveBack((billId, excess) => {
+                const receipt = this.givingBack;
+                void this.#refunds.openRefund(
+                  excess,
+                  {
+                    surface: "counter",
+                    billId,
+                    visit: this.#operatorSession,
+                    printed: true,
+                    found: { expectedEdit: null, label: this.result?.invoiceNumber },
+                  },
+                  { stillCurrent: () => this.givingBack === receipt, most: excess },
+                );
+              })
+        }
+        ${this.#cancelCredit.render()}
         ${this.#counterPaid.view() === undefined ? this.#payViews.renderSettlementDocument() : nothing}
         ${leavingSheet(this.#stationChoices.renderMoveStation())}
         ${this.#stationChoices.renderMakeAt()} ${this.#stationChoices.renderEditDeadEnds()}

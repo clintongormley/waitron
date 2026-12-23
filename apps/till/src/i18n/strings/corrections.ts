@@ -75,6 +75,8 @@ export const catalanCorrections = {
   "give_back.goodwill": "Un import",
   "give_back.goodwill_hint": "Per exemple, per una queixa.",
   "give_back.extra": "Pagat de més",
+  "give_back.day_close":
+    "{total} en total. {held} pendents en tancar el dia + {extra} per canvis posteriors.",
   "give_back.extra_hint": "Una part o tot l’import de {amount} pagat de més.",
   "give_back.which": "Quins plats?",
   "give_back.use_cancel":

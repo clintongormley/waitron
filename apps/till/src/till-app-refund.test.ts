@@ -2,7 +2,7 @@ import { appText } from "../test/order-refusal.js";
 import { deferred } from "../test/clock-app.js";
 import { loadedAs } from "../test/page-load.js";
 import { settledAt } from "../test/window-back.js";
-import { pollDiskNotice } from "../test/bill-pay-app.js";
+import { balanceOf, paymentOf, pollDiskNotice } from "../test/bill-pay-app.js";
 import { BAR_PRINTER, roleOf } from "../test/pay-equipment-fixtures.js";
 import type { TillFindBillScreen } from "./screens/till-find-bill-screen.js";
 import { transactionRow, listPage, resolvedDates } from "../test/find-bill-fixtures.js";
@@ -13,7 +13,7 @@ import { formatMoney } from "@waitron/shared";
 import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
 import { mountWidget, startCounterBasket } from "./widgets/test-helpers.js";
 import { TillApp } from "./till-app.js";
-import { currentLocale, t } from "./i18n/t.js";
+import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import type { TillGiveBackDialog } from "./widgets/give-back-dialog.js";
@@ -129,6 +129,65 @@ describe("A737 post-invoice refund integration", () => {
   const appCapabilities = (el: TillApp) =>
     (el as unknown as { capabilities: readonly string[] }).capabilities;
   describe("Give money back", () => {
+    it("offers day-close money once before the remaining tip", async () => {
+      const cashOffer = { method: "cash" as const, paymentId: "pay-1", maximum: "7.00" };
+      const destinations = [{ ...cashOffer, ...VIEW.choices.extra }];
+      const billExtra = { workingOrderId: "wo-4", held: "5.00", overpaid: "7.00", destinations };
+      const balance = balanceOf({
+        status: "settled",
+        saleId: "sale-1",
+        dayClosed: true,
+        overpaid: "7.00",
+        total: "48.00",
+        received: "50.00",
+        outstanding: "-7.00",
+        payments: [paymentOf({ held: "5.00", refundableWithoutOwing: "7.00" })],
+        refundDestinations: { overpaid: destinations, keptTip: [] },
+      });
+      const refundBillPayment = vi.fn(async () => ({
+        balance: { ...balance, overpaid: "0.00", outstanding: "0.00" },
+        refund: {
+          id: "r1",
+          paymentId: "pay-1",
+          method: "cash",
+          appliedAmount: "7.00",
+          tipAmount: "0.00",
+          state: "completed",
+        },
+      }));
+      const api = {
+        getBillBalance: vi.fn(async () => balance),
+        refundBillPayment,
+        readGiveBack: vi.fn(async () =>
+          refundBillPayment.mock.calls.length
+            ? {
+                ...VIEW,
+                billExtra: { ...billExtra, held: "0.00", overpaid: "0.00", destinations: [] },
+              }
+            : { ...VIEW, extraPaid: "5.00", billExtra },
+        ),
+      };
+      const { el } = await open(api, "F2", undefined, ["payment.take", "sale.refund"]);
+      const locale = currentLocale();
+      onTestFinished(() => setLocale(locale));
+      setLocale("en");
+      await openGiveBack(el);
+      const extras = () =>
+        giveBack(el)?.shadowRoot!.querySelectorAll<HTMLElement>("[data-choice=extra]");
+      await expect.poll(() => extras()?.length).toBe(1);
+      const offer = extras()![0]!;
+      expect(offer.textContent).toMatch(/€7\.00.*€5\.00.*€2\.00/s);
+      offer.click();
+      const confirm = () =>
+        el
+          .shadowRoot!.querySelector("till-bill-refund-dialog")
+          ?.shadowRoot!.querySelector<HTMLElement>("[data-refund-continue]");
+      await expect.poll(() => confirm()?.textContent?.trim()).toBe("Refund €7.00");
+      confirm()!.click();
+      await expect.poll(() => extras()?.[0]?.textContent).toContain("€3.00");
+      expect(refundBillPayment).toHaveBeenCalledTimes(1);
+    });
+
     it("opens one window on the receipt, with its sessions", async () => {
       const readGiveBack = vi.fn().mockResolvedValue(VIEW);
       const { el } = await open({ readGiveBack });

@@ -250,6 +250,7 @@ export const en = {
   "give_back.goodwill": "An amount",
   "give_back.goodwill_hint": "For example, for a complaint.",
   "give_back.extra": "Overpaid",
+  "give_back.day_close": "{total} in total. {held} held at day close + {extra} from later changes.",
   "give_back.extra_hint": "Some or all of the {amount} paid on top of the bill.",
   "give_back.which": "Which dishes?",
   "give_back.use_cancel": "For an unserved dish, use Cancel on the order when available.",
@@ -3430,6 +3431,8 @@ export const es: Record<StringKey, string> = {
   "give_back.goodwill": "Un importe",
   "give_back.goodwill_hint": "Por ejemplo, por una queja.",
   "give_back.extra": "Pagado de más",
+  "give_back.day_close":
+    "{total} en total. {held} pendientes al cerrar el día + {extra} por cambios posteriores.",
   "give_back.extra_hint": "Parte o todos los {amount} pagados de más sobre la cuenta.",
   "give_back.which": "¿Qué platos?",
   "give_back.use_cancel": "Para un plato sin servir, usa Cancelar en el pedido si está disponible.",

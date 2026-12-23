@@ -1,7 +1,13 @@
 import type { BillPaymentView, RefundDestination } from "../api/payments-api.js";
 import { codeMessage } from "../i18n/codes.js";
 import { html, nothing, type TemplateResult } from "lit";
-import { centsToDecimal, compareDecimal, decimal, formatMoney } from "@waitron/shared";
+import {
+  centsToDecimal,
+  compareDecimal,
+  decimal,
+  formatMoney,
+  subtractDecimal,
+} from "@waitron/shared";
 import { groupError, type WtDialog } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-dish-pick-row.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
@@ -195,6 +201,26 @@ export function wayLines(
 }
 
 /** One answer to "What is it for?"; why it must wait is the step's red line. */
+export function billExtraRow(
+  bill: NonNullable<GiveBackView["billExtra"]>,
+  refund: (id: string, excess: string) => void,
+) {
+  const hint = fill(t("give_back.day_close"), {
+    total: formatMoney(bill.overpaid, currentLocale()),
+    held: formatMoney(bill.held, currentLocale()),
+    extra: formatMoney(
+      subtractDecimal(decimal(bill.overpaid), decimal(bill.held)),
+      currentLocale(),
+    ),
+  });
+  return choiceRow(
+    "extra",
+    hint,
+    { available: bill.destinations.some((d) => d.available), reason: null },
+    () => refund(bill.workingOrderId, bill.overpaid),
+  );
+}
+
 export function choiceRow(
   purpose: GiveBackPurpose,
   hint: string,

@@ -32,7 +32,7 @@ import type {
   GiveBackWaitReason,
   GiveBackWay,
 } from "../api/give-back-types.js";
-import { choiceRow, focusFirstControl } from "./give-back-lines.js";
+import { billExtraRow, choiceRow, focusFirstControl } from "./give-back-lines.js";
 import { refundReadNotice } from "./give-back-read.js";
 import { extraPayout } from "./refund-payout.js";
 import {
@@ -129,6 +129,7 @@ export type GiveBackCloseDetail = { destination: "find-bill" };
 export class TillGiveBackDialog extends LitElement {
   static override styles = [baseStyles, typedAmountEntryStyles, giveBackDialogStyles];
   @query("wt-dialog") private refundDialog?: WtDialog;
+  @property({ attribute: false }) refundBill!: (id: string, excess: string) => void;
   @property({ attribute: false }) api!: GiveBackApi;
   @property({ attribute: false }) session!: GiveBackSession;
   @property({ attribute: false }) corrections!: InvoiceCorrectionSession;
@@ -278,7 +279,7 @@ export class TillGiveBackDialog extends LitElement {
   }
   #extra(): string {
     const way = this.#way();
-    return this.purpose !== "extra" && this.draft.extraOn && way !== undefined
+    return !this.#billExcess && this.purpose !== "extra" && this.draft.extraOn && way !== undefined
       ? way.extraLeft
       : "0.00";
   }
@@ -675,7 +676,13 @@ export class TillGiveBackDialog extends LitElement {
       }),
     );
   }
+  get #billExcess() {
+    const bill = this.view?.billExtra;
+    return bill && positive(bill.overpaid) ? bill : undefined;
+  }
   #choiceRow(purpose: GiveBackPurpose) {
+    const bill = this.#billExcess;
+    if (purpose === "extra" && bill) return billExtraRow(bill, this.refundBill);
     const hint =
       purpose === "extra"
         ? t("give_back.extra_hint").replace("{amount}", () => money(this.view!.extraPaid))
@@ -684,7 +691,7 @@ export class TillGiveBackDialog extends LitElement {
   }
   #choices(view: GiveBackView) {
     const shown = PURPOSES.filter(
-      (purpose) => purpose !== "extra" || positive(this.view!.extraPaid),
+      (purpose) => purpose !== "extra" || this.#billExcess || positive(view.extraPaid),
     );
     const error = refusalLines(
       this.sendRefusal === null ? "" : this.#sendRefusalText(this.sendRefusal),
@@ -780,7 +787,7 @@ export class TillGiveBackDialog extends LitElement {
         onChoose: (way) => this.#chooseWay(way),
         reasonText: this.#waitText,
       })}
-      ${refundTip(purpose, this.#way(), this.draft.extraOn, (extraOn) => this.#set({ extraOn }))}
+      ${this.#billExcess ? nothing : refundTip(purpose, this.#way(), this.draft.extraOn, (extraOn) => this.#set({ extraOn }))}
       ${correctiveLine(
         answer?.corrective,
         this.draft.corrective,
