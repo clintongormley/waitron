@@ -169,8 +169,7 @@ export const galicianOrders = {
   "orders.refused.staff": "A persoa non figura na lista.",
   "orders.refused.table": "O nome da mesa ten máis de 100 caracteres.",
   "orders.refused.search": "A busca ten máis de 100 caracteres.",
-  "invoice_customer.document_number_invalid":
-    "Introduce o número tal como figura no documento, cun máximo de 20 caracteres.",
+  "invoice_customer.document_number_invalid": "Introduce un NIF ou un número de documento.",
   "invoice_customer.heading": "Busca un cliente",
   "invoice_customer.identifier.tax-number": "NIF español",
   "invoice_customer.identifier.vat-number": "Número de IVE",

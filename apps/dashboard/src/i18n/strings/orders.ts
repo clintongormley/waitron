@@ -165,8 +165,7 @@ export const catalanOrders = {
   "orders.refused.staff": "La persona no és a la llista.",
   "orders.refused.table": "El nom de la taula té més de 100 caràcters.",
   "orders.refused.search": "La cerca té més de 100 caràcters.",
-  "invoice_customer.document_number_invalid":
-    "Introdueix el número tal com figura al document, amb un màxim de 20 caràcters.",
+  "invoice_customer.document_number_invalid": "Introdueix un NIF o un número de document.",
   "invoice_customer.heading": "Cerca un client",
   "invoice_customer.identifier.tax-number": "NIF espanyol",
   "invoice_customer.identifier.vat-number": "Número d’IVA",
@@ -224,8 +223,7 @@ export const valencianOrders = {
   "orders.detail_unavailable": "Esta comanda ja no està disponible.",
   "orders.refused.table": "El nom de la taula té més de 100 caràcters.",
   "orders.refused.search": "La busca té més de 100 caràcters.",
-  "invoice_customer.document_number_invalid":
-    "Introduïx el número tal com figura en el document, amb un màxim de 20 caràcters.",
+  "invoice_customer.document_number_invalid": "Introduïx un NIF o un número de document.",
   "invoice_customer.heading": "Busca un client",
   "invoice_customer.find": "Busca",
   "invoice_customer.col.name": "Nom en la factura",
