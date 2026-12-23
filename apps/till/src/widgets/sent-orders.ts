@@ -181,6 +181,12 @@ export class TillSentOrders extends LitElement {
   readonly #focusMoved = () => {
     if (!this.#focusing) this.#focusAfterServe = undefined;
   };
+  /** Runs `move` without `#focusMoved` ending the hold for the focus it moves. */
+  #keepingHold(move: () => void): void {
+    this.#focusing = true;
+    move();
+    this.#focusing = false;
+  }
   /** A move to an element outside the open row ends the hold; focus dropped to the page, with no
    * element to go to, is what the hold mends. */
   readonly #focusLeft = (event: Event) => {
@@ -312,11 +318,7 @@ export class TillSentOrders extends LitElement {
     const portions = this.#visiblePortions(rows, unfolded);
     const returned = this.#open.keep(opening, rows, portions);
     if (returned) this.#unfolded = rowPortions(returned);
-    if (this.#open.servedOut(rows, portions)) {
-      this.#focusing = true;
-      this.#hideOpen();
-      this.#focusing = false;
-    }
+    if (this.#open.servedOut(rows, portions)) this.#keepingHold(() => this.#hideOpen());
   }
   #closeFoldedRow(open: Element | null, focused: Element | null): void {
     const row = open ?? focused?.closest("li");
@@ -575,11 +577,10 @@ export class TillSentOrders extends LitElement {
       (at as HTMLButtonElement).disabled ||
       at.matches("[data-sent-row], [data-sent-more]")
     ) {
-      const focus = () => {
-        this.#focusing = true;
-        if (target?.isConnected) target.focus();
-        this.#focusing = false;
-      };
+      const focus = () =>
+        this.#keepingHold(() => {
+          if (target?.isConnected) target.focus();
+        });
       // A control drawn by its own element enables its inner button only once it has drawn too.
       if (target instanceof LitElement && target.isUpdatePending)
         void target.updateComplete.then(focus);
@@ -601,9 +602,7 @@ export class TillSentOrders extends LitElement {
     const button = this.renderRoot.querySelectorAll<HTMLElement>(
       "li:not([data-sent-portion]) > [data-sent-dish-sheet] > [data-sent-row]",
     )[index];
-    this.#focusing = true;
-    button?.focus();
-    this.#focusing = false;
+    this.#keepingHold(() => button?.focus());
   }
   #info(row: SentRow): void {
     if (!this.isConnected || this.busy) return;

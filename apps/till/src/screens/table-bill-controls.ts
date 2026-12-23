@@ -7,30 +7,15 @@ import { orderBillSheet, orderBillSheetStyles, billActionRow } from "./order-bil
 import { type TemplateResult, css, html, nothing } from "lit";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
-import { compareDecimal, decimal, formatMoney, isZeroDecimal } from "@waitron/shared";
+import { compareDecimal, decimal, formatMoney } from "@waitron/shared";
 import type { PartyBill, TableParty, TableState } from "../api/floor-api.js";
 import { tablesLabel } from "../widgets/table-targets.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
-import {
-  billLabel,
-  billNumberLabel,
-  leftToPay,
-  overpaidOf,
-  reservedOf,
-  shownBills,
-} from "../state/bill-state.js";
+import { billLabel, billNumberLabel, overpaidOf, payOf, shownBills } from "../state/bill-state.js";
 import { dropdownBoxChevron } from "../widgets/dropdown-box-styles.js";
 import { unsentDescription } from "../state/unsent-description.js";
 import { checkColumnRowStyles } from "./check-column-rows.js";
 import type { AdjustTarget } from "../state/adjust-target.js";
-
-/** What a bill off screen leaves to pay; `null`, as Pay shows no amount, when its waiting cards take
- * all of it. An overpaid bill keeps one: {@link owes} words the overpayment only beside it. */
-function payOf(bill: PartyBill): string | null {
-  const left = leftToPay(bill);
-  const taken = reservedOf(bill) !== null && isZeroDecimal(decimal(left));
-  return taken && overpaidOf(bill) === null ? null : left;
-}
 
 function owes(
   bill: PartyBill,

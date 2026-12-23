@@ -7,10 +7,10 @@ import { failedReadPanel } from "./first-read-notice.js";
 import { deliveryWords } from "../screens/ticket-delivery.js";
 import { TillTicketView } from "../screens/till-ticket-view.js";
 import { clockTime, currentLocale, earlierCardDeclined, fill, t } from "../i18n/t.js";
-import { decimal, formatMoney, isZeroDecimal } from "@waitron/shared";
+import { formatMoney } from "@waitron/shared";
 import { shownRecipientAddress } from "@waitron/country-packs";
 import { paymentSlipButton, paymentSlipStyles, type PaymentSlipAction } from "./pay-equipment.js";
-import { overpaidOf, billLabel, leftToPay } from "../state/bill-state.js";
+import { overpaidOf, billLabel, payOf } from "../state/bill-state.js";
 import type { PaidPayment } from "../state/paid-payment.js";
 import type { PaidTable } from "../state/paid-settlement.js";
 import type { SettlementNext } from "../state/till-app-types.js";
@@ -563,9 +563,9 @@ export class TillSettlementDocumentDialog extends TillTicketView {
         : next === undefined
           ? (this.paidTable?.backLabel ?? back)
           : fill(t("paid.pay_bill"), { bill: billLabel(next) });
-    const owedNext = next === undefined || continuingItems ? null : leftToPay(next);
+    const owedNext = next === undefined || continuingItems ? null : payOf(next);
     const tableBalance =
-      next === undefined || owedNext === null || isZeroDecimal(decimal(owedNext))
+      next === undefined || owedNext === null
         ? nothing
         : html`<div>
             <dt>${fill(t("paid.owed_on_table"), { table })}</dt>

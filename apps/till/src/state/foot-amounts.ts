@@ -114,9 +114,9 @@ function aboveZero(owed: Decimal): Decimal[] {
 }
 
 /** What each of the table's bills leaves to pay (open or placed, not left unpaid), those leaving
- * nothing left out: the shown bill at `shownOwes`, Pay's own figure, a bill not yet in `bills`
- * included, and every other bill at its {@link leftToPay}. The shown bill's unsent dishes come from
- * `shownOwes`, since this device's copy may be newer than the box's. */
+ * nothing left out: the shown bill at `shownOwes`, a bill not yet in `bills` included, and every
+ * other bill at its {@link leftToPay}. The shown bill's unsent dishes come from `shownOwes`, since
+ * this device's copy may be newer than the box's. */
 function billsOwed(
   bills: readonly PartyBill[],
   shownBillId: string | undefined,

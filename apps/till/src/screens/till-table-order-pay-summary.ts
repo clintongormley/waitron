@@ -2,6 +2,7 @@ import {
   addDecimal,
   compareDecimal,
   decimal,
+  subtractDecimal,
   type BillSetMenuState,
   type Decimal,
 } from "@waitron/shared";
@@ -165,11 +166,14 @@ export class TableOrderPaySummary {
     return this.options.payPending && this.billDraftLines(draft).length > 0;
   }
 
-  /** Pay's amount, or `null` while {@link payQuoteOut} or when waiting cards take all of it. An
-   * overpaid bill keeps its amount: Bill actions words the overpayment only beside one. */
+  /** Pay's amount, or `null` while {@link payQuoteOut} or when waiting cards take all of it. A bill
+   * whose overpayment Bill actions words keeps its amount, as it is worded only beside one; a
+   * balance's `overpaid` alone, which counts the waiting cards, is not worded there. */
   payAmount(draft: WorkingOrderStore | null): string | null {
+    const overpaid =
+      cancelledRefundAmount(this.balanceShown()) ?? this.options.shownBill?.overpaid ?? "0";
     const none =
-      this.payQuoteOut(draft) || (this.#cardsTakeAll(draft) && this.#overpaidHere() === null);
+      this.payQuoteOut(draft) || (this.#cardsTakeAll(draft) && overpaidOf({ overpaid }) === null);
     return none ? null : this.#payEstimate(draft);
   }
 
@@ -191,10 +195,14 @@ export class TableOrderPaySummary {
   }
 
   /** What the bill on screen leaves to pay beside the money its waiting cards hold, never below
-   * zero; undefined with no card waiting, or while the box's price is still to come. */
+   * zero; undefined with no card waiting, or while the box's price is still to come. The bill's own
+   * row says what they hold until its balance is read. */
   #besideCards(draft: WorkingOrderStore | null): string | undefined {
     const balance = this.balanceShown();
-    if (balance === null || reservedOf(balance) === null) return undefined;
+    const reserved = reservedOf(balance ?? this.options.shownBill ?? null);
+    if (reserved === null || this.payQuoteOut(draft)) return undefined;
+    if (balance === null)
+      return amountToPay(subtractDecimal(decimal(this.#billOwes(draft)), decimal(reserved)));
     const total = this.#draftBillTotal(draft, balance);
     const due = draftBillDue(balance, total === undefined ? balance.total : total);
     return due && amountToPay(due);

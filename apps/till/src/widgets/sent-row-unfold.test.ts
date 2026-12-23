@@ -107,7 +107,7 @@ const opened = (el: Panel) =>
   ]);
 /** Nothing is open once the last of a dish is served: no sheet, and no row to show it again. */
 async function expectClosed(el: Panel) {
-  await expect.poll(() => opened(el)).toEqual([]);
+  await expect.poll(() => find(el, "[data-sent-dish-sheet][data-open]")).toBeNull();
   expect(find(el, "li[data-open]")).toBeNull();
 }
 /** Each unfolded portion's dish name, its state words and price. */

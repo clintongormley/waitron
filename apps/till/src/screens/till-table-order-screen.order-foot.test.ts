@@ -700,6 +700,82 @@ describe("the order foot's Pay", () => {
       expect(amount(el)).toBe("€10.00");
     });
 
+    /** What the screen says of the bill it shows, `reserved` waiting on it, and of the table: before
+     * its balance is read, and after. */
+    const beforeAndAfterRead = async (
+      reserved: string,
+      outstanding: string,
+      over: Partial<TillTableOrderScreen> = {},
+    ) => {
+      const { bills, billBalance } = waiting(reserved, outstanding);
+      const { el } = await mountFooter({
+        party: { ...footerParty, outstanding: "15.00", billCount: 2 },
+        bills: [{ ...bills[0]!, reserved }, second],
+        billBalance: null,
+        ...over,
+      });
+      const said = () => ({
+        pay: foot(el, "pay")!.querySelector(".foot-amount")?.textContent!.trim(),
+        listed: listedAt(el),
+        heading: heading(el),
+        table: still(el),
+      });
+      const before = said();
+      el.billBalance = billBalance;
+      await el.updateComplete;
+      return { before, after: said() };
+    };
+
+    it.each([
+      ["4.00", "6.00", false, "€6.00", "€11.00"],
+      ["4.00", "6.00", true, "€12.50", "€17.50"],
+      ["10.00", "0.00", false, undefined, null],
+      ["10.00", "0.00", true, "€6.50", "€11.50"],
+    ])(
+      "takes the waiting card off before the bill's balance is read, as after (%s waiting, %s left, unsent dish: %s)",
+      async (reserved, outstanding, withDish, pay, table) => {
+        const { before, after } = await beforeAndAfterRead(
+          reserved,
+          outstanding,
+          withDish ? { draftStore: unsent() } : {},
+        );
+        const expected = {
+          pay,
+          listed: pay,
+          heading: pay === undefined ? "Bill 1" : `Bill 1 · ${pay}`,
+          table,
+        };
+        expect.soft(before).toEqual(expected);
+        expect(after).toEqual(expected);
+      },
+    );
+
+    it("keeps the bill's own figure as Pay's hidden room while the balance is unread and the box prices the unsent dish", async () => {
+      const { el } = await mountFooter({
+        bills: [{ ...footerBill, hasPayments: true, reserved: "4.00", discounts: [discount] }],
+        draftStore: unsent(),
+        api: { getDraftPreview: () => new Promise<never>(() => {}) } as never,
+      });
+      expect(foot(el, "pay")!.querySelector(".foot-amount-held")!.textContent).toBe("€16.50");
+      expect(heading(el)).toBe("Bill 1");
+    });
+
+    it("shows no amount on its own screen or from another bill when more is waiting than the bill owes", async () => {
+      const over = waiting("12.00", "-2.00");
+      const first = { ...over.bills[0]!, reserved: "12.00" };
+      const { el } = await mountFooter({
+        party: { ...footerParty, outstanding: "15.00", billCount: 2 },
+        bills: [first, second],
+        billBalance: { ...over.billBalance, overpaid: "2.00" },
+      });
+      expect.soft(listedAt(el)).toBeUndefined();
+      expect.soft(heading(el)).toBe("Bill 1");
+      el.orderId = "wo-5";
+      el.billBalance = null;
+      await el.updateComplete;
+      expect(listedAt(el)).toBeUndefined();
+    });
+
     it("leaves Pay alone for another bill's waiting card", async () => {
       const over = waiting("4.00", "6.00");
       const { el } = await mountFooter({

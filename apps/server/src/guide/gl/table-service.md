@@ -1304,8 +1304,8 @@ nunha pantalla ancha, toca un prato. Ábrese unha conta baleira para a rolda.
 
 Nos demais casos, ao pé do pedido verás **Cobra** e **Envía**. **Envía** aparece en gris se non
 tes nada que enviar. **Cobra** indica canto queda por pagar nesta conta, incluídos os pratos sen
-enviar e descontando os pagamentos con tarxeta que aínda agardan resposta. Se non tes **Cobra pagamentos**, verás ese importe en **Por pagar**. Se queda diñeiro por
-cobrar en varias contas, mira **Queda por pagar nesta mesa**. Inclúe os pratos que aínda non
+enviar e descontando os pagamentos con tarxeta que aínda agardan resposta. Se non tes **Cobra pagamentos**, verás ese importe en **Por pagar**. Se máis dunha conta ten
+aínda un importe por pagar, mira **Queda por pagar nesta mesa**. Inclúe os pratos que aínda non
 enviaches de calquera conta da mesa e desconta os pagamentos con tarxeta que aínda agardan
 resposta. Se hai botóns, o saldo segue á vista por riba deles ao
 desprazarte polo pedido.

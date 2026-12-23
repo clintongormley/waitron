@@ -109,12 +109,11 @@ export const followRow = (rows: readonly SentRow[], { left, portions }: RowPorti
 interface Opened extends RowPortions {
   opening: string;
   id: string;
-  /** An unfolded row's portion: it stays on its own portion, or moves to the one its serve marked
-   * served, and never follows its line into a folded row. */
+  /** An unfolded row's portion, which never follows its line into a folded row. */
   portion?: string;
   servedPortion?: string;
-  /** The portion a serve sent from an unfolded portion marks served, which the box moves to once
-   * it reads served: a line's portions are told apart only by their place. */
+  /** The portion a serve sent from an unfolded portion marks served: a line's portions are told
+   * apart only by their place. */
   lands?: string;
 }
 
@@ -131,9 +130,9 @@ const opened = (opening: string, row: SentRow, unfolded: boolean, lands?: string
 /**
  * Which sent row is open in place, one at a time. A serve can join a portion to another row and
  * change which line a row starts with, so the open row is followed (`followRow`) by its portions as
- * it stood when opened or last served from. It closes when the bill or party changes or no row
- * qualifies. An open portion of an unfolded row follows `keep`'s rules instead, and closes once it
- * is not drawn, as when its row folds.
+ * it stood when opened or last served from. It closes when the bill or party changes, no row
+ * qualifies, or once nothing is left to serve (`servedOut`). An open portion of an unfolded row
+ * follows `keep`'s rules instead, and also closes once it is not drawn, as when its row folds.
  */
 export class OpenSentRow {
   #open?: Opened;
@@ -169,7 +168,8 @@ export class OpenSentRow {
   }
 
   /** Follows the open row into `rows`, drawn under `opening`, or closes it. An open portion stays
-   * open while `portions` holds it, or moves to the portion its serve marked served. */
+   * open while `portions` holds it; one its serve marked served is followed only so that
+   * `servedOut` can close it. */
   keep(
     opening: string,
     rows: readonly SentRow[],
@@ -181,12 +181,7 @@ export class OpenSentRow {
       const landed = open.lands && portions.get(open.lands);
       const id = landed && landed.state === "served" ? open.lands! : open.portion;
       const row = open.opening === opening ? portions.get(id) : undefined;
-      this.#open = row && {
-        ...open,
-        id: row.id,
-        portion: id,
-        lands: id === open.lands ? undefined : open.lands,
-      };
+      this.#open = row && { ...open, id: row.id, portion: id };
       return;
     }
     const row = open.opening !== opening ? undefined : followRow(rows, open);

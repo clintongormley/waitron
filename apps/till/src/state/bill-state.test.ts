@@ -10,6 +10,7 @@ import {
   billName,
   billToShow,
   finishBlocker,
+  leftToPay,
   paymentsHoldMoney,
   printBillOffered,
   refundNeed,
@@ -440,6 +441,22 @@ describe("stillOwed", () => {
     });
     expect(stillOwed(printed)).toBe("-2.80");
     expect(owesPayment(printed)).toBe(false);
+  });
+});
+
+describe("leftToPay", () => {
+  it.each<[string, Partial<PartyBill>, string]>([
+    ["its outstanding with no card waiting", {}, "10.00"],
+    ["what a waiting card leaves", { reserved: "4.00" }, "6.00"],
+    ["unsent dishes less what a card holds", { unsentAmount: "2.50", reserved: "4.00" }, "8.50"],
+    ["0.00 when more is waiting than is owed", { reserved: "12.00" }, "0.00"],
+    [
+      "the box's still-owed figure less what a card holds",
+      { status: "placed", stillOwed: "7.00", reserved: "4.00" },
+      "3.00",
+    ],
+  ])("reads %s", (_, over, left) => {
+    expect(leftToPay(bill(over))).toBe(left);
   });
 });
 

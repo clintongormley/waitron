@@ -170,14 +170,14 @@ export async function readPaymentsAndRefunds(
           .orderBy(refundRows.createdAt, sql`${refundRows}.rowid`);
   return { rows, refunds, advanced };
 }
+/** A pending payment, one being replaced by another left out. */
+const isReserved = ({ row }: PaymentMoney) =>
+  row.state === "pending" && row.readerChoice !== "replace";
 export function fundsOf(
   workingOrderId: string,
   total: Decimal,
   money: readonly PaymentMoney[],
 ): BillFunds {
-  const pending = money.filter(
-    ({ row }) => row.state === "pending" && row.readerChoice !== "replace",
-  );
   return {
     workingOrderId,
     total,
@@ -186,7 +186,7 @@ export function fundsOf(
         .filter((payment) => payment.row.state === "received")
         .map((payment) => payment.netApplied),
     ),
-    reserved: sumDecimals(pending.map((payment) => centsToDecimal(payment.row.applied))),
+    reserved: sumDecimals(money.filter(isReserved).map(({ row }) => centsToDecimal(row.applied))),
   };
 }
 /** The states in which a payment is held on its bill, one given back in full included. */
@@ -269,12 +269,6 @@ export async function stillOwedOnIssuedBill(
 export function stillOwedOf(money: HeldMoney, workingOrderId: string, amountDue: Decimal): Decimal {
   return owedOf(amountDue, keptByIssuedBill(money, workingOrderId));
 }
-/** What the bill's waiting cards hold of it, as {@link fundsOf} counts it, from the bills' money
- * already read. */
-export function waitingOn(money: HeldMoney, workingOrderId: string): Decimal {
-  const held = money.held.filter(({ row }) => row.workingOrderId === workingOrderId);
-  return fundsOf(workingOrderId, ZERO, held).reserved;
-}
 /** Those of these bills that hold money: a pending payment, or received money not given back. */
 export async function billsHoldingMoney(
   tx: Transaction,
@@ -316,19 +310,22 @@ export async function holdsPayment(tx: Transaction, workingOrderId: string): Pro
 }
 /**
  * For these bills: the net applied money each has received (`received`, for those that have
- * received any), the bills holding a payment as {@link holdsPayment} reads it, those holding money
- * as {@link billsHoldingMoney} reads it, and their payments' {@link HeldMoney} (`money`).
+ * received any), what its waiting cards hold as {@link fundsOf} counts it (`reserved`, for those
+ * with one waiting), the bills holding a payment as {@link holdsPayment} reads it, those holding
+ * money as {@link billsHoldingMoney} reads it, and their payments' {@link HeldMoney} (`money`).
  */
 export async function readPaymentsByBill(
   tx: Transaction,
   workingOrderIds: readonly string[],
 ): Promise<{
   received: Map<string, Decimal>;
+  reserved: Map<string, Decimal>;
   holding: Set<string>;
   holdingMoney: Set<string>;
   money: HeldMoney;
 }> {
   const received = new Map<string, Decimal>();
+  const reserved = new Map<string, Decimal>();
   const holding = new Set<string>();
   const holdingMoney = new Set<string>();
   const money = await readHeld(tx, workingOrderIds);
@@ -338,8 +335,13 @@ export async function readPaymentsByBill(
     if (holdsMoney([payment])) holdingMoney.add(bill);
     if (state === "received")
       received.set(bill, addDecimal(received.get(bill) ?? ZERO, payment.netApplied));
+    if (isReserved(payment))
+      reserved.set(
+        bill,
+        addDecimal(reserved.get(bill) ?? ZERO, centsToDecimal(payment.row.applied)),
+      );
   }
-  return { received, holding, holdingMoney, money };
+  return { received, reserved, holding, holdingMoney, money };
 }
 /**
  * Point the provider row of each of these received card bill payments at the sale, a payment

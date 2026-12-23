@@ -175,14 +175,22 @@ export function amountToPay(outstanding: string): string {
     : outstanding;
 }
 
-/** What `bill` leaves to pay beside the money its waiting cards hold, its saved unsent dishes
- * counted, never below zero. */
+/** What `bill` leaves to pay beside the money its waiting cards hold, never below zero. It counts
+ * the saved unsent dishes the box sent an `unsentAmount` for. */
 export function leftToPay(
   bill: Pick<PartyBill, "outstanding" | "stillOwed" | "unsentAmount" | "reserved">,
 ): string {
   const owed = addDecimal(decimal(stillOwed(bill)), decimal(bill.unsentAmount ?? "0"));
   const left = subtractDecimal(owed, decimal(bill.reserved ?? "0"));
   return amountToPay(toScale(left, MONEY_SCALE));
+}
+
+/** {@link leftToPay} as a person sees it: `null`, for no amount, when waiting cards take all of it.
+ * An overpaid bill keeps one, since the bill list words the overpayment only beside it. */
+export function payOf(bill: PartyBill): string | null {
+  const left = leftToPay(bill);
+  const taken = reservedOf(bill) !== null && isZeroDecimal(decimal(left));
+  return taken && overpaidOf(bill) === null ? null : left;
 }
 
 /**
