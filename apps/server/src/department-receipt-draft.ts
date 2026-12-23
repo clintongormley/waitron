@@ -2,6 +2,7 @@ import { validateDepartmentReceipt } from "@waitron/layouts";
 import {
   AppError,
   isAppError,
+  isUuid,
   type DepartmentReceiptConfig,
   type DepartmentReceiptWrite,
 } from "@waitron/shared";
@@ -17,6 +18,11 @@ function object(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+export interface DepartmentReceiptChange extends DepartmentReceiptWrite {
+  /** Absent leaves the department's saved printer alone; null gives it the venue's. */
+  receiptPrinterId?: string | null;
+}
+
 export async function checkedDepartmentReceiptWrite(
   tx: Transaction,
   departmentId: string,
@@ -25,7 +31,7 @@ export async function checkedDepartmentReceiptWrite(
   validateOperationDescription?: (description: string) => void,
   options: { touch?: boolean; allowEmptyDescription?: boolean } = {},
 ) {
-  await authorizeManager(tx, {
+  const { authorizedBy } = await authorizeManager(tx, {
     managementSessionId,
     permission: "venue.configure",
     touch: options.touch,
@@ -48,7 +54,7 @@ export async function checkedDepartmentReceiptWrite(
       throw new AppError("receipt.invalid", { reason: "invalid_phone", field: "phone" });
     }
   }
-  return { input: checked, scope };
+  return { input: checked, scope, personId: authorizedBy };
 }
 
 export function validateDepartmentReceiptWrite(
@@ -57,14 +63,21 @@ export function validateDepartmentReceiptWrite(
   languages: DepartmentReceiptLanguages,
   validateOperationDescription?: (description: string) => void,
   allowEmptyDescription = false,
-): DepartmentReceiptWrite {
+): DepartmentReceiptChange {
   if (
     !object(input) ||
     !Object.hasOwn(input, "receipt") ||
     !Object.hasOwn(input, "policy") ||
-    Object.keys(input).some((key) => key !== "receipt" && key !== "policy")
+    Object.keys(input).some((key) => !["receipt", "policy", "receiptPrinterId"].includes(key))
   )
     throw new AppError("management.request_invalid", { field: "receipt" });
+  const { receiptPrinterId } = input;
+  if (
+    receiptPrinterId !== undefined &&
+    receiptPrinterId !== null &&
+    !(typeof receiptPrinterId === "string" && isUuid(receiptPrinterId))
+  )
+    throw new AppError("management.request_invalid", { field: "receiptPrinterId" });
   const policy = input.policy;
   if (
     !object(policy) ||
@@ -116,5 +129,6 @@ export function validateDepartmentReceiptWrite(
     policy: {
       printTradingName: policy.printTradingName,
     },
+    ...(receiptPrinterId !== undefined && { receiptPrinterId }),
   };
 }

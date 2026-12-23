@@ -3,6 +3,7 @@ import { eq, inArray, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import {
   CORE_CHANGE_SOURCES,
+  departments,
   deviceProfiles,
   type StoredPrinterLists,
   devices,
@@ -52,6 +53,7 @@ import { resolveDevicePrinterId } from "@waitron/layouts";
 import { deletePrinter, readPrinterDeleteImpact } from "./printer-delete.js";
 import { deleteDevice } from "./device-delete.js";
 import { VENUE_PRINTERS } from "./venue-printers.js";
+import { DEPARTMENT_PRINTERS } from "./department-printers.js";
 import type { TradingContext } from "./trading-context.js";
 
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
@@ -872,6 +874,31 @@ describe("deleting a printer", () => {
     expect((await withTransaction(suite.db, (tx) => readSettings(tx, VENUE_PRINTERS))).doc).toEqual(
       { receiptPrinterId: v.P, invoicePrinterId: null },
     );
+  });
+
+  it("names and clears every department choosing it, keeping another printer's", async () => {
+    const v = await seedVenueWithPrinters();
+    const [terrace, garden, bar] = await suite.db
+      .insert(departments)
+      .values(["Terrace", "Garden", "Bar"].map((name) => ({ name, tradingName: name })))
+      .returning({ id: departments.id, name: departments.name });
+    await withTransaction(suite.db, (tx) =>
+      saveSettings(tx, DEPARTMENT_PRINTERS, {
+        doc: { receiptPrinterIds: { [terrace!.id]: v.Z, [garden!.id]: v.Z, [bar!.id]: v.P } },
+        expectedRevision: 0,
+        personId: null,
+      }),
+    );
+    const removes = [{ key: "department_printers", count: 2, targets: [garden, terrace] }];
+    expect(
+      (await withTransaction(suite.db, (tx) => readPrinterDeleteImpact(tx, v.Z))).removes,
+    ).toEqual(removes);
+    expect((await withTransaction(suite.db, (tx) => deletePrinter(tx, v.Z, NOW))).removes).toEqual(
+      removes,
+    );
+    expect(
+      (await withTransaction(suite.db, (tx) => readSettings(tx, DEPARTMENT_PRINTERS))).doc,
+    ).toEqual({ receiptPrinterIds: { [bar!.id]: v.P } });
   });
 
   it("answers printer.not_found to a second delete and writes nothing", async () => {

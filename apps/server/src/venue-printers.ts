@@ -63,7 +63,14 @@ export interface VenuePrinterSet {
 
 /** The venue's receipt printer and invoice printer, from one read of the choices. */
 export async function readVenuePrinters(tx: Transaction): Promise<VenuePrinterSet> {
-  const { doc } = await readSettings(tx, VENUE_PRINTERS);
+  return readChosenPrinters(tx, (await readSettings(tx, VENUE_PRINTERS)).doc);
+}
+
+/** The printers `doc` names, as `readVenuePrinters` answers them. */
+export async function readChosenPrinters(
+  tx: Transaction,
+  doc: VenuePrinters,
+): Promise<VenuePrinterSet> {
   const ids = FIELDS.flatMap((field) => doc[field] ?? []);
   if (ids.length === 0) return {};
   const rows = await tx
@@ -95,7 +102,8 @@ export async function readVenuePrinters(tx: Transaction): Promise<VenuePrinterSe
   };
 }
 
-async function requireChoosable(
+/** Refuses a new choice that is deleted, switched off or of a kind that does not fit `field`. */
+export async function requireChoosable(
   tx: Transaction,
   field: (typeof FIELDS)[number],
   id: string,

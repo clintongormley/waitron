@@ -158,7 +158,14 @@ export interface FloorDeletion {
     zoneIds: readonly string[],
     now: Date,
   ): Promise<{ refusals: DeleteImpactRefusal[]; removes: DeleteImpactItem[] }>;
-  clear(tx: Transaction, zoneIds: readonly string[], now: Date): Promise<void>;
+  /** `departmentId` is the department being deleted with its zones; its settings held by core go
+   * too. */
+  clear(
+    tx: Transaction,
+    zoneIds: readonly string[],
+    now: Date,
+    departmentId?: string | null,
+  ): Promise<void>;
   /**
    * Deletes the sets' placements, sizes, layouts and rows; a today's record naming one keeps its
    * today's rows and loses its set. The caller first removes the department links and the

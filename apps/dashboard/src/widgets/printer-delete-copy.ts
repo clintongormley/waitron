@@ -9,6 +9,7 @@ const TARGETS = [
   ["device_", "printers.delete_device_name", "printers.delete_device_count"],
   ["profile_", "printers.delete_profile_name", "printers.delete_profile_count"],
   ["station_", "printers.delete_station_name", "printers.delete_station_count"],
+  ["department_", "printers.delete_department_name", "printers.delete_department_count"],
 ] as const;
 
 const JOBS = [

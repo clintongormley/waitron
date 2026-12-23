@@ -6,7 +6,8 @@ import sharp from "sharp";
 import { Hono } from "hono";
 import { eq, sql } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CORE_MIGRATIONS, taxpayer, withTransaction } from "@waitron/db";
+import { CORE_MIGRATIONS, printers, readSettings, taxpayer, withTransaction } from "@waitron/db";
+import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedVenue } from "@waitron/db/testing/seed.js";
 
@@ -29,6 +30,8 @@ import { mountDepartmentReceiptSettingsApi } from "./department-receipt-api.js";
 import * as logoModule from "./receipt-logo.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { moduleCoreServices } from "./parties.js";
+import { DEPARTMENT_PRINTERS } from "./department-printers.js";
+import { chooseVenuePrinters, receiptPrinter } from "./testing/venue-printing.js";
 
 import type { TradingContext } from "./trading-context.js";
 
@@ -208,6 +211,7 @@ describe("replacement department receipt HTTP contract", () => {
       languages: ["gl-ES", "es-ES", "ca-ES"],
       warningLanguages: ["gl-ES", "ca-ES"],
       venueAddress: ["Calle Uno 1", "28013 Madrid"],
+      receiptPrinter: { id: null, choices: [], venue: null },
     });
   });
   it("leaves out of the venue's address a province the taxpayer's country names the city by", async () => {
@@ -809,6 +813,101 @@ describe("replacement department receipt HTTP contract", () => {
     );
     await refusal(await f.put(body()), 403, "authorization.not_permitted", {
       permission: "venue.configure",
+    });
+  });
+
+  describe("the department's receipt printer", () => {
+    const chosen = async () =>
+      (await withTransaction(suite.db, (tx) => readSettings(tx, DEPARTMENT_PRINTERS))).doc
+        .receiptPrinterIds;
+    const switchOff = (id: string) =>
+      suite.db.update(printers).set({ active: false }).where(eq(printers.id, id));
+
+    it("saves its own choice, keeps it when the field is absent and clears it on null", async () => {
+      const f = await fixture();
+      const { id } = await receiptPrinter(suite);
+      const [other] = await suite.db
+        .insert(departments)
+        .values({ name: randomUUID(), tradingName: "Terrace" })
+        .returning();
+      const otherPath = f.path.replace(f.departmentId, other!.id);
+      const put = (path: string, receiptPrinterId: string) =>
+        f.app.request(path, {
+          method: "PUT",
+          headers: f.headers,
+          body: JSON.stringify({ ...body(), receiptPrinterId }),
+        });
+      expect((await put(otherPath, id)).status).toBe(204);
+      expect((await put(f.path, id)).status).toBe(204);
+      expect((await f.put(body())).status).toBe(204);
+      expect(await chosen()).toEqual({ [f.departmentId]: id, [other!.id]: id });
+      expect((await f.put({ ...body(), receiptPrinterId: null })).status).toBe(204);
+      expect(await chosen()).toEqual({ [other!.id]: id });
+    });
+
+    it("answers the choice, the printers to choose from and the venue's own", async () => {
+      const f = await fixture();
+      const bar = await receiptPrinter(suite);
+      const terrace = await receiptPrinter(suite);
+      const deleted = await receiptPrinter(suite);
+      await withTransaction(suite.db, (tx) => insertA4Printer(tx));
+      await chooseVenuePrinters(suite, { receiptPrinterId: bar.id, invoicePrinterId: null });
+      await f.put({ ...body(), receiptPrinterId: terrace.id });
+      await switchOff(bar.id);
+      await suite.db
+        .update(printers)
+        .set({ active: false, deletedAt: "2026-12-23T10:00:00.000Z" })
+        .where(eq(printers.id, deleted.id));
+      const answer = await (await f.app.request(f.path, { headers: f.headers })).json();
+      expect(answer.receiptPrinter).toEqual({
+        id: terrace.id,
+        choices: [
+          { ...bar, active: false },
+          { ...terrace, active: true },
+        ].sort((a, b) => a.name.localeCompare(b.name)),
+        venue: { ...bar, active: false },
+      });
+    });
+
+    it("refuses a new choice that is switched off, not a receipt printer, unknown or malformed, saving nothing", async () => {
+      const f = await fixture();
+      const off = await receiptPrinter(suite);
+      await switchOff(off.id);
+      const office = await withTransaction(suite.db, (tx) => insertA4Printer(tx));
+      const unknown = randomUUID();
+      const before = await rows();
+      const invalid = ["management.request_invalid", { field: "receiptPrinterId" }] as const;
+      for (const id of [off.id, office, "", 7])
+        await refusal(await f.put({ ...body(), receiptPrinterId: id }), 400, ...invalid);
+      await refusal(
+        await f.put({ ...body(), receiptPrinterId: unknown }),
+        404,
+        "printer.not_found",
+        { id: unknown },
+      );
+      expect(await rows()).toEqual(before);
+      expect(await chosen()).toEqual({});
+    });
+
+    it("keeps an unchanged choice since switched off", async () => {
+      const f = await fixture();
+      const { id } = await receiptPrinter(suite);
+      await f.put({ ...body(), receiptPrinterId: id });
+      await switchOff(id);
+      expect((await f.put({ ...body(), receiptPrinterId: id })).status).toBe(204);
+      expect(await chosen()).toEqual({ [f.departmentId]: id });
+    });
+
+    it("refuses a person without venue.configure, saving nothing", async () => {
+      const f = await fixture("staff");
+      const { id } = await receiptPrinter(suite);
+      await refusal(
+        await f.put({ ...body(), receiptPrinterId: id }),
+        403,
+        "authorization.not_permitted",
+        { permission: "venue.configure" },
+      );
+      expect(await chosen()).toEqual({});
     });
   });
 });

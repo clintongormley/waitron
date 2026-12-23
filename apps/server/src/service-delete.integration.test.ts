@@ -24,6 +24,7 @@ import {
   floorZones,
   parties,
   partyTables,
+  readSettings,
   withTransaction,
   workingOrders,
   type Transaction,
@@ -71,6 +72,8 @@ import { paySavedBillInCash } from "./testing/bill-payment-fixture.js";
 import { WorkforceBackend } from "@waitron/workforce";
 import { seedFinishedDrawer } from "./testing/drawer-history-fixture.js";
 import { jobOrigin } from "@waitron/shared";
+import { DEPARTMENT_PRINTERS, saveDepartmentReceiptPrinter } from "./department-printers.js";
+import { receiptPrinter } from "./testing/venue-printing.js";
 
 const NOW = new Date("2026-10-11T12:00:00Z");
 const BOOKABLE_PLACEMENT = { x: 0, y: 0, width: 8, height: 8, shape: "rect", rotation: 0 } as const;
@@ -207,6 +210,21 @@ describe("real module floor deletion", () => {
       plans: await tx.select().from(floorPlans).where(inArray(floorPlans.setId, setIds)),
     }));
     expect(after).toEqual({ periods: [], links: [], sets: [], plans: [] });
+  });
+
+  it("deleting a department removes its receipt printer choice, and deleting a zone does not", async () => {
+    const gone = await target();
+    const kept = await target();
+    const { id } = await receiptPrinter(venue);
+    await run(async (tx) => {
+      for (const { departmentId } of [gone, kept])
+        await saveDepartmentReceiptPrinter(tx, departmentId, id, null);
+    });
+    await run((tx) => deleteDepartment(tx, core().floorDeletion, gone.departmentId, NOW));
+    await run((tx) => deleteZone(tx, core().floorDeletion, kept.zoneId, NOW));
+    expect((await run((tx) => readSettings(tx, DEPARTMENT_PRINTERS))).doc).toEqual({
+      receiptPrinterIds: { [kept.departmentId]: id },
+    });
   });
 
   it("rechecks a booking committed after preview when deletion reaches the write queue", async () => {

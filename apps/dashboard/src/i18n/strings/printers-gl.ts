@@ -159,6 +159,8 @@ export const galicianPrinters = {
   "printers.delete_profile_count": "de {count} perfís",
   "printers.delete_station_name": "da estación {name}",
   "printers.delete_station_count": "de {count} estacións",
+  "printers.delete_department_name": "do departamento {name}",
+  "printers.delete_department_count": "de {count} departamentos",
   "printers.delete_venue_printers": "dos axustes de impresoras do local",
   "printers.venue_heading": "Impresoras do local",
   "printers.venue_receipt": "Impresora de tíckets",

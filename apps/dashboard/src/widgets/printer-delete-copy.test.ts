@@ -114,6 +114,26 @@ describe("printer delete confirmation", () => {
     ).toBe("It will be removed from Clint and the venue’s printer settings.");
   });
 
+  const departmentSentence = () =>
+    printerDeleteCopy("Counter").summary(
+      impact([item("department_printers", [{ id: "dep-terrace", name: "Terrace" }])]),
+    ).sentence;
+
+  it("names the departments whose receipt printer it is in English", () => {
+    setLocale("en-GB");
+    expect(departmentSentence()).toBe("It will be removed from the Terrace department.");
+  });
+
+  it.each(["es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
+    "names the departments whose receipt printer it is in %s, in that language's words",
+    (locale) => {
+      setLocale(locale);
+      const words = t("printers.delete_department_name").replace("{name}", "Terrace");
+      expect(departmentSentence()).toBe(t("printers.delete_remove").replace("{targets}", words));
+      expect(words).not.toBe("the Terrace department");
+    },
+  );
+
   it("names the holder of a portable printer without calling it work that ends", () => {
     setLocale("en");
     expect(printerDeleteCopy("Portable").summary(impact([], [item("portable_holder")]))).toEqual({

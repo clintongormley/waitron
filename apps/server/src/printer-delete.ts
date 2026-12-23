@@ -28,6 +28,7 @@ import {
   readProfilesListingPrinter,
   type ProfilePrinterRole,
 } from "@waitron/layouts";
+import { departmentChoicesNaming } from "./department-printers.js";
 import { named } from "./delete-impact.js";
 import { endInvoicePrintDeliveries } from "./invoice-print.js";
 import { venueChoicesNaming } from "./venue-printers.js";
@@ -37,6 +38,7 @@ type Rules = {
   jobIds: string[];
   invoiceJobIds: string[];
   clearVenueChoices: () => Promise<void>;
+  clearDepartmentChoices: () => Promise<void>;
 };
 
 /** The impact read and the delete both call this, so the delete acts on exactly what it reports. */
@@ -161,6 +163,7 @@ async function printerDeleteRules(tx: Transaction, id: string): Promise<Rules> {
     .where(eq(stationPrinterPairs.printerId, id));
 
   const venue = await venueChoicesNaming(tx, id);
+  const ownedBy = await departmentChoicesNaming(tx, id);
   const ends: DeleteImpactItem[] = [
     { key: "print_jobs", count: jobIds.length, targets: [] },
     { key: "invoice_receipts", count: deliveries.length, targets: [] },
@@ -178,6 +181,7 @@ async function printerDeleteRules(tx: Transaction, id: string): Promise<Rules> {
       named(`device_${role}_default`, inheritingTargets(role)),
     ),
     named("station_printers", stations),
+    ownedBy.removal,
     ...venue.removals,
   ];
   return {
@@ -198,6 +202,7 @@ async function printerDeleteRules(tx: Transaction, id: string): Promise<Rules> {
     jobIds,
     invoiceJobIds,
     clearVenueChoices: venue.clear,
+    clearDepartmentChoices: ownedBy.clear,
   };
 }
 
@@ -224,6 +229,7 @@ export async function deletePrinter(
   await endInvoicePrintDeliveries(tx, rules.invoiceJobIds, now);
   await clearDeletedPrinter(tx, id);
   await rules.clearVenueChoices();
+  await rules.clearDepartmentChoices();
   await removeIdFromJson(tx, kitchenStations.printerIds, id);
   await tx
     .update(printers)

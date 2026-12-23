@@ -136,6 +136,8 @@ export const QUERY_DEPENDENCIES = {
     "device_profiles",
     "kitchen_stations",
     "settings.venue_printers",
+    "settings.department_printers",
+    "departments",
   ],
   getDeviceDeleteImpact: [
     "devices",

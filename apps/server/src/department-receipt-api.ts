@@ -18,6 +18,10 @@ import { drawLogoRasters } from "./receipt-logo.js";
 import type { TradingContext } from "./trading-context.js";
 import { readVenueAddress } from "./venue-address.js";
 import { departmentReceiptLanguages } from "./department-receipt-languages.js";
+import {
+  readDepartmentPrinterChoices,
+  saveDepartmentReceiptPrinter,
+} from "./department-printers.js";
 import { checkedDepartmentReceiptWrite } from "./department-receipt-draft.js";
 
 const run = createErrorBoundary(
@@ -32,6 +36,8 @@ const run = createErrorBoundary(
     "image.changed": 409,
     "shared.invalid_id": 400,
     "department.not_found": 404,
+    "printer.not_found": 404,
+    "settings.invalid": 500,
   },
   "management.failed",
 );
@@ -98,6 +104,7 @@ export function mountDepartmentReceiptSettingsApi(
             languages,
           ),
           venueAddress,
+          receiptPrinter: await readDepartmentPrinterChoices(tx, id),
         };
       });
       return c.json(body);
@@ -140,7 +147,7 @@ export function mountDepartmentReceiptSettingsApi(
           body,
           deps.validateOperationDescription,
         );
-        const { receipt } = checked.input;
+        const { receipt, receiptPrinterId } = checked.input;
         if (receipt.logo !== undefined) {
           const current = (await readPresentations(tx, [receipt.logo]))[receipt.logo];
           if (!current) throw logoNotFound();
@@ -148,6 +155,8 @@ export function mountDepartmentReceiptSettingsApi(
             throw new AppError("image.changed", { imageId: current.id });
         }
         await VENUE_SERVICE.saveDepartmentReceiptSettings(tx, id, checked.input, rasters);
+        if (receiptPrinterId !== undefined)
+          await saveDepartmentReceiptPrinter(tx, id, receiptPrinterId, checked.personId);
       });
       return c.body(null, 204);
     }),
