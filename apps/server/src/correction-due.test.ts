@@ -10,7 +10,7 @@ import {
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { AppError } from "@waitron/shared";
-import { inTx, seatedWith, send, type BillVenue } from "./testing/bill-venue.js";
+import { inTx, seatedWith, send, statusOf, type BillVenue } from "./testing/bill-venue.js";
 import { chooseFullInvoice } from "./testing/full-invoice-give-back.js";
 import {
   provisionReopenedSettleVenue,
@@ -36,8 +36,9 @@ useVenueDb({
 });
 
 const venue = () => v.venue;
-const { pay, discountDish, reopenedWithDiscount, closeReopenedByPrint } = settledBillSteps(venue);
-const { ok, ownSale, email } = reopenedSettleSteps(() => v);
+const { pay, refund, discountDish, reopenedWithDiscount, closeReopenedByPrint } =
+  settledBillSteps(venue);
+const { ok, ownSale, correctivesOf, emailedTo, email } = reopenedSettleSteps(() => v);
 
 const KNOWN = "known@example.test";
 const emailing = (more: Parameters<BillVenue["appWith"]>[0] = {}) =>
@@ -129,11 +130,26 @@ describe("the correction due on a reopened bill, in the invoice delivery options
     expect(await correctionDue(billId)).toBeUndefined();
   });
 
-  it("is absent for a printed bill reopened before it was paid", async () => {
+  it("is due on a printed bill reopened while part paid, whose refund then files it and emails it as chosen", async () => {
     const { tabId } = await printed(venue(), await seatedWith(venue(), "Octopus", "Croquettes"));
+    const paymentId = await pay(tabId, "cash", "25.00");
+    expect(await statusOf(venue(), tabId)).toBe("placed");
     await reopenedWithDiscount(tabId);
+    const due = await correctionDue(tabId);
 
-    expect(await correctionDue(tabId)).toBeUndefined();
+    const refunded = await refund(tabId, paymentId, "4.50", {
+      overpaid: true,
+      app: emailing(),
+      receipt: { medium: "email", recipient: "chosen@example.test" },
+    });
+
+    ok(refunded);
+    expect(refunded.json.receipt).toEqual({ way: "emailed", recipient: "chosen@example.test" });
+    const correctives = correctivesOf(await ownSale(tabId));
+    expect(correctives).toHaveLength(1);
+    expect(await emailedTo(correctives[0]!.id)).toEqual([{ recipient: "chosen@example.test" }]);
+    expect(await statusOf(venue(), tabId)).toBe("settled");
+    expect(due).toEqual({ fullInvoice: false });
   });
 
   it("is due on a bill with no dish left", async () => {
