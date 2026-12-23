@@ -53,7 +53,13 @@ import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import { readRefundableTenders } from "./tender-refund-balance.js";
 import { refundFingerprint, refundPayment, refundProvidersOf } from "./bill-refunds.js";
-import { refundOutcome, resumeBillCardRefund } from "./tender-refund-sends.js";
+import { staffActivity } from "@waitron/workforce";
+import {
+  refundOutcome,
+  resumeBillCardRefund,
+  stopTenderRefundResolvers,
+  startTenderRefundResolvers,
+} from "./tender-refund-sends.js";
 import type { RefundProviderFor } from "./bill-refunds.js";
 import type { Logger } from "./logger.js";
 import { mountOrdersApi } from "./orders-api.js";
@@ -1111,10 +1117,14 @@ it("keeps cash and clock refusals on the dashboard refund route and replays one 
     clock.mockRestore();
   }
   expect(providerRefundsOf(card.id)).toHaveLength(0);
+  const attendance = () =>
+    venue.db.select().from(staffActivity).where(eq(staffActivity.personId, venue.adminId));
+  const before = await attendance();
   const first = await submit();
   expect(first).toMatchObject({ status: 200, json: { refund: { state: "completed" } } });
   expect(await submit()).toMatchObject({ status: 200, json: { refund: first.json.refund } });
   expect(providerRefundsOf(card.id)).toMatchObject([{ amount: 500 }]);
+  expect(await attendance()).toEqual(before);
 });
 
 it("requires the dashboard user's own permission and returns the excess to the card once", async () => {
@@ -1205,6 +1215,25 @@ async function dashboardReservation() {
     );
   return { id, billId, card, clock, check };
 }
+
+it("recovers a dashboard refund when the resolver stops before the provider answers", async () => {
+  const { id, billId, card, clock, check } = await dashboardReservation();
+  const release = venue.card.holdNextRefund();
+  try {
+    const sending = check("retry");
+    await heldSendOf(card.id);
+    expect(await stopTenderRefundResolvers(venue.db)).toEqual([id]);
+    expect((await sending).refund.state).toBe("pending");
+  } finally {
+    release();
+    startTenderRefundResolvers(venue.db);
+  }
+  await runLoop(clock);
+  expect(await onlyRefundOf(card.id)).toMatchObject({ id, state: "completed" });
+  expect(callsFor(id)).toHaveLength(1);
+  expect(providerRefundsOf(card.id)).toMatchObject([{ amount: 500 }]);
+  expect(fiscalRecordCount(venue, billId)).toBe(1);
+});
 
 it("attributes conflicting provider evidence to the dashboard and keeps the refund pending", async () => {
   const { id, check, card } = await dashboardReservation();
