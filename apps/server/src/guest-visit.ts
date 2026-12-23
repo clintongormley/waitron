@@ -18,11 +18,16 @@ import { survivingParty } from "./party-allergy.js";
 
 const ref = { purpose: "ordering.table" } as const;
 
-export async function tableCodes(tx: Transaction, ring: KeyRing, replace: boolean) {
+export async function orderingSecret(tx: Transaction, ring: KeyRing) {
   const saved = await tryGetCredential(tx, ring, ref);
   if (saved) validatePayload(ref.purpose, saved);
   const secret = saved?.secret ?? randomBytes(32).toString("base64url");
   if (!saved) await putCredential(tx, ring, { ...ref, value: { secret }, personId: null });
+  return { secret };
+}
+
+export async function tableCodes(tx: Transaction, ring: KeyRing, replace: boolean) {
+  const { secret } = await orderingSecret(tx, ring);
   const key = createHmac("sha256", secret).update("table-code").digest();
   const codes = new Map<string, string>();
   for (const table of await tx.select().from(diningTables)) {
@@ -53,9 +58,11 @@ interface Visit {
   departureNumber: number;
 }
 
-function signature(saved: Record<string, string>, body: string) {
+type PassKind = "table-visit" | "order-key";
+
+function signature(saved: Record<string, string>, kind: PassKind, body: string) {
   validatePayload(ref.purpose, saved);
-  const key = createHmac("sha256", saved.secret!).update("table-visit").digest();
+  const key = createHmac("sha256", saved.secret!).update(kind).digest();
   return createHmac("sha256", key).update(body).digest("base64url");
 }
 
@@ -83,6 +90,26 @@ async function freeForScan(tx: Transaction, partyId: string, phoneId: string) {
   return readiness.ready;
 }
 
+export function signPass(saved: Record<string, string>, kind: PassKind, body: string) {
+  return body + "." + signature(saved, kind, body);
+}
+
+export async function verifiedPassBody(
+  tx: Transaction,
+  ring: KeyRing,
+  kind: PassKind,
+  pass: string,
+) {
+  const [body, mac, extra] = pass.split(".");
+  if (!body || !mac || extra !== undefined || pass.length > 512) return null;
+  const saved = await tryGetCredential(tx, ring, ref);
+  if (!saved) return null;
+  const expected = Buffer.from(signature(saved, kind, body));
+  const supplied = Buffer.from(mac);
+  if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) return null;
+  return body;
+}
+
 export async function openVisit(tx: Transaction, ring: KeyRing, code: string, now: number) {
   const [table] = await tx
     .select({
@@ -103,21 +130,15 @@ export async function openVisit(tx: Transaction, ring: KeyRing, code: string, no
   const body = Buffer.from(JSON.stringify(visit)).toString("base64url");
   return {
     ...visit,
-    pass: body + "." + signature(await getCredential(tx, ring, ref), body),
+    pass: signPass(await getCredential(tx, ring, ref), "table-visit", body),
     endsAt: new Date(now + lifetime).toISOString(),
   };
 }
 
 // The signature authenticates the scan. The party may have moved or finished since then.
 export async function verifyVisit(tx: Transaction, ring: KeyRing, pass: string, now: number) {
-  const invalid = { status: 401, error: "pass.invalid" } as const;
-  const [body, mac, extra] = pass.split(".");
-  if (!body || !mac || extra !== undefined || pass.length > 512) return invalid;
-  const saved = await tryGetCredential(tx, ring, ref);
-  if (!saved) return invalid;
-  const expected = Buffer.from(signature(saved, body));
-  const supplied = Buffer.from(mac);
-  if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) return invalid;
+  const body = await verifiedPassBody(tx, ring, "table-visit", pass);
+  if (!body) return { status: 401, error: "pass.invalid" } as const;
   const visit = JSON.parse(Buffer.from(body, "base64url").toString()) as Visit;
   if (now >= visit.openedAt + lifetime) return { status: 410, error: "visit.ended" } as const;
   return visit;
