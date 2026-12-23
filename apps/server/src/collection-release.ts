@@ -42,6 +42,7 @@ export async function releaseCollection(
       releasedAt: collectionSchedule.releasedAt,
       cancelledAt: collectionSchedule.cancelledAt,
       status: workingOrders.status,
+      collectedAt: workingOrders.collectedAt,
       paid: saleSettlements.saleId,
     })
     .from(collectionSchedule)
@@ -54,6 +55,7 @@ export async function releaseCollection(
   // At payment the sale settles before the working order does.
   if (
     !schedule.paid ||
+    schedule.collectedAt !== null ||
     (!("customerPayment" in cfg) && schedule.status !== "settled") ||
     (schedule.releasedAt !== null && mode !== "manual") ||
     schedule.cancelledAt !== null ||

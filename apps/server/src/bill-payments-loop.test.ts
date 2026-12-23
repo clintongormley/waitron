@@ -1585,6 +1585,23 @@ it.each([-172_800_000, 600_000])(
   },
 );
 
+it("ignores a late Start now retry after staff handed over an unsent dish", async () => {
+  const due = new Date(Date.now() + 600_000);
+  const { id, tickets } = await scheduledPayment(due);
+  expect(await settle()).toMatchObject({ received: 1, errors: [] });
+  venue.db.run(
+    sql`update collection_schedule set released_at=${due.toISOString()} where order_id=${id}`,
+  );
+  await inTx(venue, (tx) =>
+    tx
+      .update(workingOrders)
+      .set({ collectedAt: due.toISOString() })
+      .where(eq(workingOrders.id, id)),
+  );
+  await inTx(venue, (tx) => releaseCollection(tx, venue.cfg, id, new Date(+due + 1000), "manual"));
+  expect(tickets()).toEqual([]);
+});
+
 it("alerts staff once when a paid collection has no kitchen station at release", async () => {
   const now = new Date(Date.now() + 600_000);
   const { id, tickets } = await scheduledPayment(now);
