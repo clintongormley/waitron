@@ -35,6 +35,7 @@ it("protects edits, prints the chosen area and saves only the changed area", asy
   await host.updateComplete;
   const root = () => host.shadowRoot!.querySelector("dashboard-table-codes")!.shadowRoot;
   await vi.waitFor(() => expect(root()?.querySelectorAll("wt-segmented-control").length).toBe(2));
+  expect(root()!.textContent).toContain("Someone misusing a code?");
   const [bar, room] = root()!.querySelectorAll("wt-segmented-control");
   expect(bar!.disabled).toBe(true);
   expect(room!.value).toBe("off");

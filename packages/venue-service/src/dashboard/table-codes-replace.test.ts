@@ -27,6 +27,9 @@ it("keeps all codes on Stop and replaces them only after the warning is confirme
   expect(host.shadowRoot!.querySelector("wt-dialog")!.textContent).toContain(
     "Printed codes for every table will stop working.",
   );
+  expect(host.shadowRoot!.querySelector("wt-dialog")!.textContent).toContain(
+    "This can't be undone.",
+  );
   button("Stop")!.click();
   await vi.waitFor(() => expect(button("Stop")).toBeUndefined());
   expect(fetchImpl).not.toHaveBeenCalled();

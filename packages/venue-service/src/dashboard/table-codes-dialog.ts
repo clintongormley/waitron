@@ -160,7 +160,7 @@ export class TableCodesDialog extends LitElement {
             </div>`,
         )}
       </wt-card>
-      <strong>${t("table_codes.missing")}</strong>
+      <strong>${t("table_codes.misuse")}</strong>
       <div class="row">
         <span class="name">${t("table_codes.replaces")}</span>
         <dashboard-replace-table-codes

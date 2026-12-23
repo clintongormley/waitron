@@ -52,6 +52,7 @@ export class ReplaceTableCodes extends LitElement {
               }}
             >
               ${t("table_codes.warning")}
+              <div>${t("venue.delete_irreversible")}</div>
               <wt-form-actions slot="footer" .error=${this.error}>
                 <wt-button
                   slot="cancel"
