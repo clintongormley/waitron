@@ -301,6 +301,10 @@ it("follows only the guest payment and its original recipient on a staff bill", 
     return id;
   }
   await pay("Other@example.org", true);
+  await pay("Gü est@example.org", true);
+  expect(await lookup(" GÜEST @example.org ")).toEqual([
+    { ...details, amount: "10.00", state: "initiated", refunded: "0.00", receipt: null },
+  ]);
   expect(await lookup("other@EXAMPLE.org")).toEqual([
     { ...details, amount: "10.00", state: "initiated", refunded: "0.00", receipt: null },
   ]);
@@ -319,6 +323,7 @@ it("follows only the guest payment and its original recipient on a staff bill", 
       submissionId: randomUUID(),
       fingerprint: "f",
       appliedAmount: billPaymentId === id ? 100 : 300,
+      tipAmount: 25,
       reason: "error",
       authorizedBy: venue.operatorId,
       requestedBy: venue.operatorId,
@@ -353,7 +358,7 @@ it("follows only the guest payment and its original recipient on a staff bill", 
     status: "failed",
     sentAt: null,
   };
-  const expected = { ...details, amount: "10.00", state: "captured", refunded: "1.00", receipt };
+  const expected = { ...details, amount: "10.00", state: "captured", refunded: "1.25", receipt };
   expect(await lookup("guest@EXAMPLE.org")).toEqual([expected]);
   const later = "2026-12-22T13:00:00Z";
   await db.insert(invoiceDeliveries).values([

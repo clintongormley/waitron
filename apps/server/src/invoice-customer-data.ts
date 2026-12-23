@@ -4,6 +4,7 @@ import { formatInvoiceNumber } from "@waitron/core";
 import { normaliseInvoiceTaxId, type RecipientIdentifierType } from "@waitron/country-packs";
 import { normalizeEmail } from "@waitron/identity";
 import { payments } from "@waitron/payments";
+import { rowAttempt } from "./invoice-delivery-status.js";
 import { refundsOfPayments } from "./closed-bill-money.js";
 import { billPayments, workingOrders, invoiceDeliveries, invoiceSeries, sales } from "@waitron/db";
 import type { Database, Transaction } from "@waitron/db";
@@ -249,8 +250,12 @@ export async function buildInvoiceCustomerFiles(
   };
 }
 
+export function guestAddress(value: string) {
+  return normalizeEmail(value.replace(/\s/gu, ""));
+}
+
 export async function findGuestPayments(tx: Transaction, email: string, timeZone: string) {
-  const address = normalizeEmail(email);
+  const address = guestAddress(email);
   const rows = await tx
     .select({
       id: billPayments.id,
@@ -290,7 +295,7 @@ export async function findGuestPayments(tx: Transaction, email: string, timeZone
     .orderBy(desc(payments.createdAt));
   // A resend can confirm delivery, but only the original request identifies the payer.
   const matched = rows.filter(
-    (row) => normalizeEmail((row.saleId === null ? row.pending : row.original) ?? "") === address,
+    (row) => guestAddress((row.saleId === null ? row.pending : row.original) ?? "") === address,
   );
   const result = [];
   for (let start = 0; start < matched.length; start += SALE_LOOKUP_CHUNK) {
@@ -304,14 +309,7 @@ export async function findGuestPayments(tx: Transaction, email: string, timeZone
       saleIds.length === 0
         ? []
         : await tx
-            .select({
-              saleId: invoiceDeliveries.saleId,
-              recipient: invoiceDeliveries.recipient,
-              status: invoiceDeliveries.status,
-              completed: invoiceDeliveries.completedAt,
-              reported: invoiceDeliveries.reportedOutcome,
-              reportedAt: invoiceDeliveries.reportedAt,
-            })
+            .select()
             .from(invoiceDeliveries)
             .where(
               and(
@@ -335,13 +333,18 @@ export async function findGuestPayments(tx: Transaction, email: string, timeZone
         .filter((r) => r.paymentId === id && r.state === "completed")
         .reduce((sum, r) => sum + r.appliedAmount + r.tipAmount, 0);
       const mail = deliveries.filter(
-        (d) => d.saleId === saleId && normalizeEmail(d.recipient!) === address,
+        (d) => d.saleId === saleId && guestAddress(d.recipient ?? "") === address,
       );
       const sentAt =
         mail
-          .map((d) =>
-            d.status === "sent" ? d.completed : d.reported === "sent" ? d.reportedAt : null,
-          )
+          .map((d) => {
+            const attempt = rowAttempt(d);
+            return attempt.status === "sent"
+              ? attempt.at
+              : attempt.lateSuccess
+                ? d.reportedAt
+                : null;
+          })
           .filter((t) => t !== null)
           .sort()
           .at(-1) ?? null;

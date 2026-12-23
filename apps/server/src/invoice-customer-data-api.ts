@@ -15,6 +15,7 @@ import { archiveFileName, zipArchiveInTurns } from "./download-archive.js";
 import {
   buildInvoiceCustomerFiles,
   findGuestPayments,
+  guestAddress,
   findInvoiceCustomerSales,
   type InvoiceCustomerFilesDeps,
 } from "./invoice-customer-data.js";
@@ -83,30 +84,26 @@ export function mountInvoiceCustomerDataApi(
     if (deps.onMirror()) throw new AppError("node.read_only", {});
   };
 
-  app.post(
-    SEARCH_PATH,
-    bodyLimit({
-      maxSize: 4096,
-      onError: (c) =>
-        c.json({ error: { code: "management.request_invalid", params: { field: "email" } } }, 400),
-    }),
-    (c) =>
-      withPersonalDataErrors(c, log, async () => {
-        refuseOnMirror();
-        const token = requireManagementSession(c);
-        const input = await readJsonBody<unknown>(c);
-        const payments = await tx.withWriteLock(async () => {
-          await authorize(token);
-          if (new URL(c.req.url).search)
-            throw new AppError("management.request_invalid", { field: "query" });
-          if (typeof input !== "string" || !isValidEmail(input.trim()))
-            throw new AppError("management.request_invalid", { field: "email" });
-          const { timeZone } = await resolveVenueClock(tx, deps.tradingContext.nodeId);
-          return findGuestPayments(tx, input, timeZone);
-        });
-        c.header("Cache-Control", "no-store");
-        return c.json({ payments });
-      }),
+  const lookup = (c: Context, oversized: boolean) =>
+    withPersonalDataErrors(c, log, async () => {
+      refuseOnMirror();
+      const token = requireManagementSession(c);
+      const input = oversized ? null : await readJsonBody<unknown>(c);
+      const payments = await tx.withWriteLock(async () => {
+        await authorize(token);
+        if (new URL(c.req.url).search)
+          throw new AppError("management.request_invalid", { field: "query" });
+        if (typeof input !== "string" || !isValidEmail(guestAddress(input)))
+          throw new AppError("management.request_invalid", { field: "email" });
+        const { timeZone } = await resolveVenueClock(tx, deps.tradingContext.nodeId);
+        return findGuestPayments(tx, input, timeZone);
+      });
+      c.header("Cache-Control", "no-store");
+      return c.json({ payments });
+    });
+
+  app.post(SEARCH_PATH, bodyLimit({ maxSize: 4096, onError: (c) => lookup(c, true) }), (c) =>
+    lookup(c, false),
   );
 
   app.get(SEARCH_PATH, (c) =>
