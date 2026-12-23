@@ -807,7 +807,11 @@ forms before release.
   (`packages/shared/src/quantity.ts`); on the till through `dishQuantityText`
   (`apps/till/src/widgets/dish-format.ts`). The lists:
   - the Dashboard's Order details: `Burger × 2 — €10.00 · Served by Ana`, `Fish 0.35 kg`, and one
-    of a measured dish keeps its amount, `Hake 1 kg`
+    of a measured dish keeps its amount, `Hake 1 kg`. A dish a guest sent says
+    `Fish — €10.00 · Online`, and nothing follows the price when nobody is recorded. A set menu's
+    line says Online when the first dish in it came from a guest. Served by gives the person's name;
+    if it cannot be found it reads `Served by Unknown person` / `Servido por Persona desconocida`,
+    never their id (the watcher, 23 Dec 2026 11:17, 12:35 and 17:44; not an owner decision; #6989)
   - Fire's window: `It goes to the station now: Grilled sea bass 0.375 kg, Bread × 2`
   - the Counter's order preview, and the Counter list's folded summary. A folded summary too long
     for its line is shortened only between dishes, never inside one, so every dish it shows keeps
@@ -2021,7 +2025,14 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
     Cancelled, charged, in the same muted grey as the price, and is left out when nobody is recorded.
     It never names who sent, served or cancelled the dish (owner, 17 Dec 2026: "who took the order
     rather than who sent it to the kitchen or who delivered it… It doesn't need to be very visible";
-    watcher, 17 Dec 2026 09:52 and 10:38; #6251). A fact that fits the column moves to the next line
+    watcher, 17 Dec 2026 09:52 and 10:38; #6251).
+    A dish a guest sent from their phone says **Online** / **En línea** in that place and names
+    nobody, also when a waiter sent the rest of its course. A row of identical dishes names everyone
+    who took one, waiters first and Online last: `Taken by David · Online`. The step that asks
+    whether the kitchen has started it says the same after the time (spec
+    `2026-12-22-online-ordering-design.md` §6, approved by the owner 22 Dec 2026; naming everyone is
+    not an owner decision; A2299, #6989).
+    A fact that fits the column moves to the next line
     whole (`dotParts`, `packages/ui/src/dot-parts.ts`). The order list does not show who took a dish
     (owner, 16 Dec 2026).
   - **Serve buttons:** a sent dish still to serve has Serve 1 and Serve n under the header. The
