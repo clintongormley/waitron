@@ -642,12 +642,14 @@ Unha vez facturada a conta, podes abrir a devolución en **Busca unha conta ou t
 ## Cancelar un prato nunha conta gardada de Mostrador {#counter-cancel-item}
 
 Toca o prato que aínda non enviaches e escolle **Retira**. Se ves un × ao lado do prato, toca o × no seu lugar.
-Se xa o enviaches, **Cancela**
-abre a ficha **Cancela** co nome do prato na cabeceira. Tes as mesmas opcións ca nunha mesa,
+Toca o × ao lado dun prato enviado para abrir a ficha **Cancela**.
+A cabeceira da ficha indica que vas cancelar. Tes as mesmas opcións ca nunha mesa,
 como se explica en [Cancelar un prato enviado nunha mesa](table-service.md#cancel-sent-dish).
 Aquí as opcións non teñen botón **Atrás**. Con Escape ou cun toque fóra da ficha péchala e deixas
 o prato como estaba. Ao cancelar, a cesta actualízase cos datos da conta gardada.
 Se mantés o cobramento dun prato cancelado, cobra a conta.
+
+Se un extra ten o seu propio ×, tócao para cancelar só ese extra.
 
 ## Mover un pedido aparcado a unha mesa {#move-parked-order}
 
@@ -786,7 +788,7 @@ Nun tícket anterior, escolle **Devolve**. En **Que se devolve?** tes tres opci�
   para escoller sobre cantas racións calculas o desconto. En **Devolve** aparece de entrada o
   valor desas racións. Podes reducilo. Cando volvas abrir a devolución, nos pratos que aínda
   teñan importe por devolver verás a cantidade facturada e o desconto aplicado ata ese momento.
-  Para un prato sen servir, usa **Cancela** no pedido se tes esa opción. Se dun prato hai racións
+  Se o prato aínda non se serviu, cancélao no pedido se podes. Se dun prato hai racións
   canceladas e outras servidas, devolve primeiro o importe das canceladas. Abre de novo a
   devolución para aplicar o desconto ás servidas. Se queres devolver máis do que valen os pratos
   que escolliches, escolle **Un importe**.

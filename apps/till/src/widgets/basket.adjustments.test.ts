@@ -304,10 +304,23 @@ describe("till-basket: a stored counter order", () => {
     await el.updateComplete;
     expect(within(el, 0, "data-move-station")).toBeNull();
   });
+  function checkCross(row: Element, label: string) {
+    const controls = row.querySelectorAll(".remove, [data-cancel-line], [data-cancel-extra]");
+    expect(controls).toHaveLength(1);
+    const cross = controls[0]!;
+    expect(cross.textContent?.trim()).toBe("×");
+    const button = cross.shadowRoot!.querySelector("button")!;
+    expect(button.getAttribute("aria-label")).toBe(label);
+    const { width, height } = button.getBoundingClientRect();
+    expect(Math.min(width, height)).toBeGreaterThanOrEqual(44);
+  }
+
   it("routes sent dish remove through Cancel and keeps +", async () => {
     const el = await mount(storedOrder());
 
     expect(within(el, 0, "data-cancel-line")).not.toBeNull();
+    checkCross(rows(el)[0]!.parentElement!, "Cancel · Croquettes");
+    checkCross(rows(el)[1]!, "Remove Beer");
     const remove = rows(el)[0]!.querySelector<HTMLElement>(".remove")!;
     expect(remove).not.toBeNull();
     const heard = adjustments(el);
@@ -556,7 +569,13 @@ describe("till-basket: a stored counter order", () => {
     const row = () => el.cancelControl("l-3")!.closest(".entry")!;
     expect(row().textContent).toContain("Bacon");
     expect(all(el, "[data-cancel-extra]")).toBe(0);
+    checkCross(row(), "Cancel · Hamburger");
     const height = row().getBoundingClientRect().height;
+    const unlock = store.lockEdits();
+    await el.updateComplete;
+    expect(el.cancelControl("l-3")).toHaveProperty("disabled", true);
+    expect(row().querySelector(".remove")).toBe(el.cancelControl("l-3"));
+    unlock();
     el.orderInFlight = true;
     await el.updateComplete;
     expect(el.cancelControl("l-3")).toHaveProperty("disabled", true);
@@ -577,11 +596,33 @@ describe("till-basket: a stored counter order", () => {
           : line,
       ),
     };
-    const el = await mount(storedOrder(), sentBurger);
+    const { el } = await mountWidget<TillBasket>("till-basket", {
+      store: storedOrder(),
+      storedLines: sentBurger,
+      lineDetails: true,
+      allowPickRemoval: true,
+    });
     const heard = adjustments(el);
 
     expect(all(el, "[data-cancel-extra]")).toBe(1);
-    within(el, "2-0", "data-cancel-extra")!.click();
+    const cross = within(el, "2-0", "data-cancel-extra")!;
+    expect(cross.closest(".option")).not.toBeNull();
+    const option = cross.closest(".option")!;
+    expect(option.querySelector("[data-remove-extra]")).toBeNull();
+    for (const width of [390, 320]) {
+      el.parentElement!.style.width = width + "px";
+      checkCross(option, "Cancel · Bacon (with Hamburger)");
+      const name = option.querySelector(".name")!.getBoundingClientRect();
+      const button = cross.getBoundingClientRect();
+      expect(button.top, String(width)).toBeLessThan(name.bottom);
+      expect(button.bottom).toBeGreaterThan(name.top);
+      const price = option.querySelector(".option-total")!.getBoundingClientRect();
+      expect(price.right).toBeCloseTo(
+        rows(el)[2]!.querySelector(".line-total")!.getBoundingClientRect().right,
+      );
+      expect(button.right <= price.left || price.right <= button.left).toBe(true);
+    }
+    cross.click();
 
     expect(heard).toEqual([
       {
@@ -1017,6 +1058,7 @@ describe("A1208 a retrieved row of identical portions", () => {
     };
     const store = rowOfThree();
     const el = await mount(store, lacking);
+    expect(all(el, ".remove")).toBe(0);
 
     expect(all(el, "[data-comp-line], [data-cancel-line], [data-move-station]")).toBe(0);
     expect(all(el, "[data-cancel-extra]")).toBe(0);

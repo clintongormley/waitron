@@ -40,7 +40,7 @@ interface DishRow {
   listExtra: (extra: SelectedExtra) => TabLine | undefined;
   discounts: BillDiscountsView | null;
   discountIds: ReturnType<typeof dishAndExtraLineIds>;
-  adjustable: boolean;
+  cancel?: TemplateResult;
   /** The Cancel sheet is open for this row's dish. */
   cancelling: boolean;
   lineActions?: () => Markup;
@@ -68,13 +68,21 @@ interface DishRow {
   onSetQuantity: (quantity: string) => void;
 }
 
-export function removeDish(name: string, onRemove: () => void, disabled = false) {
+export function removeDish(
+  name: string,
+  onRemove: () => void,
+  disabled = false,
+  cancel?: { line?: string; extra?: string; ids: string[] },
+) {
   return html`<wt-button
     class="remove"
     ?disabled=${disabled}
     variant="ghost"
     size="md"
-    aria-label=${`${t("action.remove")} ${name}`}
+    data-cancel-line=${cancel?.line ?? nothing}
+    data-cancel-extra=${cancel?.extra ?? nothing}
+    data-cancel-dish=${cancel?.ids.join(" ") ?? nothing}
+    aria-label=${cancel ? `${t("table.cancel_line")} · ${name}` : `${t("action.remove")} ${name}`}
     @click=${onRemove}
   >
     <span aria-hidden="true">×</span>
@@ -107,7 +115,7 @@ export function renderBasketDishRow(row: DishRow) {
     listExtra,
     discounts,
     discountIds,
-    adjustable,
+    cancel,
     lineActions,
     extraActions,
     makeAtLabel,
@@ -179,11 +187,12 @@ export function renderBasketDishRow(row: DishRow) {
                 </wt-button>`
           }
           ${
-            (sent && !adjustable) || readOnly || editsLocked
+            cancel ??
+            (sent || readOnly || editsLocked
               ? html`<wt-button class="remove-gap" variant="ghost" size="md" inert
                   ><span aria-hidden="true">×</span></wt-button
                 >`
-              : removeDish(name, onRemove, row.counterRound && rowBlocked)
+              : removeDish(name, onRemove, row.counterRound && rowBlocked))
           }
         </div>
         ${discountsUnder(discounts, discountIds.dish, sent, discountIds.unclaimed)}
@@ -221,14 +230,14 @@ export function renderBasketDishRow(row: DishRow) {
                       >`
                     : nothing
                 }
+                ${
+                  listedExtra === undefined
+                    ? nothing
+                    : (extraActions?.(extra, `${index}-${i}`, listedExtra) ?? nothing)
+                }
               </div>
               ${own ? extraNutrition(own, `option-allergens-${index}-${i}`, `option-diet-${index}-${i}`) : nothing}
               ${discountsUnder(discounts, discountIds.extras[i] ?? [], sent)}
-              ${
-                listedExtra === undefined
-                  ? nothing
-                  : (extraActions?.(extra, `${index}-${i}`, listedExtra) ?? nothing)
-              }
             `;
           },
         )}

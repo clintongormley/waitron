@@ -43,16 +43,15 @@ import { type DraftPortionRow, draftRow, draftRowTap, offeredExtraNutrition } fr
 import { draftLinePrice } from "../state/draft-layout.js";
 import { revealAddedRow } from "./row-text.js";
 import { lineProductName } from "./product-name.js";
-import { dishesTarget, listedDishes, rowCancelling, stationMove } from "./basket-listed-lines.js";
+import { rowCancelling, stationMove } from "./basket-listed-lines.js";
 import { indexRecordedBasketLines } from "./basket-recorded-lines.js";
 import { adjustableListing, billGross, storedListing } from "../state/adjust-target.js";
 import {
-  roundCancellation,
+  dishCancellation,
   basketBillAdjust,
   discountBill,
   basketExtraActions,
   basketLineActions,
-  emitBasketAdjustment,
 } from "./basket-adjustment-actions.js";
 import type { Station, TabLine } from "../api/kitchen-api.js";
 import { editableSizes, type SizeZone } from "./menu-index.js";
@@ -634,13 +633,16 @@ export class TillBasket extends LitElement {
           const ended = line.blocked === undefined ? line.endedPeriod : undefined;
           const discountIds = this.#discountLineIds(line);
           const compactSent = counterSent && (this.readOnly || this.counterRound);
-          const cancel =
+          const cancellable =
             this.counterRound &&
             !this.readOnly &&
-            sent &&
             listing &&
             (busy || listing.revision === store.revision)
-              ? roundCancellation(this, line, index, listing, busy)
+              ? listing
+              : adjustable;
+          const cancel =
+            sent && cancellable
+              ? dishCancellation(this, line, index, cancellable, busy, this.#listedById)
               : undefined;
           if (
             line.custom === undefined &&
@@ -662,7 +664,7 @@ export class TillBasket extends LitElement {
                       product: { ...line.product, unitPrice: previousUnit },
                     }),
               sent: compactSent,
-              ...cancel,
+              remove: cancel,
               cancelling: cancel && rowCancelling(this.cancellingLineId, line, undefined),
               discountIds:
                 this.draftDishSheets && adjustable && listed && !compactSent
@@ -718,7 +720,7 @@ export class TillBasket extends LitElement {
             listExtra: (extra) => this.#listedExtra(listed, extra),
             discounts: this.discounts,
             discountIds,
-            adjustable: adjustable !== null || !!cancel,
+            cancel,
             cancelling: rowCancelling(
               this.cancellingLineId,
               line,
@@ -727,7 +729,7 @@ export class TillBasket extends LitElement {
             lineActions:
               adjustable !== null && listed !== undefined
                 ? () => this.#lineActions(line, index, listed, sent, adjustable)
-                : cancel && (() => cancel.actions),
+                : undefined,
             extraActions:
               adjustable === null
                 ? undefined
@@ -777,19 +779,7 @@ export class TillBasket extends LitElement {
             },
             onRemove: () => {
               if (this.orderInFlight) return;
-              if (sent && listed !== undefined)
-                emitBasketAdjustment(
-                  this,
-                  "cancel",
-                  dishesTarget(
-                    listedDishes(line, (id) =>
-                      id === undefined ? undefined : this.#listedById.get(id),
-                    )!,
-                    this.storedLines!,
-                    lineProductName(line.product),
-                  ),
-                );
-              else if (
+              if (
                 !this.#lineReadOnly(line) &&
                 this.dispatchEvent(
                   new CustomEvent("remove-draft-line", {

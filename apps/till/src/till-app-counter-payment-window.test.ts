@@ -806,11 +806,11 @@ async function sentLunch(onlyDish = false) {
   return { api, el, id, counter, basket, payForItems, collectPath, left };
 }
 
-it.each(["Cancel", "×"])(
-  "opens %s for sent Lunch and keeps the remaining order editable",
-  async (button) => {
-    const { api, el, id, counter, basket } = await sentLunch(button === "Cancel");
-    if (button === "×") {
+it.each(["alone", "with Tea"])(
+  "opens × for sent Lunch %s and keeps the remaining order editable",
+  async (order) => {
+    const { api, el, id, counter, basket } = await sentLunch(order === "alone");
+    if (order === "with Tea") {
       counter.store.addProduct(
         { ...product, id: "tea", menuItemId: "tea", name: "Tea", unitPrice: "1.00" },
         "1",
@@ -819,15 +819,13 @@ it.each(["Cancel", "×"])(
     }
     expect(basket.cancelControl("dish-1")).toBeTruthy();
     expect(basket.shadowRoot!.querySelector("[data-comp-line]")).toBeNull();
-    const control =
-      button === "Cancel"
-        ? basket.cancelControl("dish-1")
-        : basket.shadowRoot!.querySelector<HTMLElement>(".remove");
+    const control = basket.cancelControl("dish-1");
+    expect(control?.textContent?.trim()).toBe("×");
     pastEarlyPress();
     await userEvent.click(control!);
     await flush(el, 8);
     const sheet = el.shadowRoot!.querySelector("till-cancel-sheet")!;
-    expect(sheet?.consent?.billRevision).toBe(button === "×" ? 1 : 0);
+    expect(sheet?.consent?.billRevision).toBe(order === "with Tea" ? 1 : 0);
     const marked = basket.shadowRoot!.querySelectorAll("[data-cancelling]");
     expect(marked).toHaveLength(1);
     expect(marked[0]!.contains(basket.cancelControl("dish-1"))).toBe(true);
@@ -845,9 +843,9 @@ it.each(["Cancel", "×"])(
       expect.anything(),
     );
     expect(counter.store.lines.map((row) => row.workingOrderLineId)).toEqual(
-      button === "×" ? ["dish-2", "tea"] : [],
+      order === "with Tea" ? ["dish-2", "tea"] : [],
     );
-    if (button === "×") {
+    if (order === "with Tea") {
       expect(api.sendCounterRound).toHaveBeenCalledWith(
         id,
         expect.objectContaining({ saveOnly: true }),

@@ -592,7 +592,7 @@ describe("Dishes", () => {
     await choose(el, "dishes");
     expect(text(root(el).querySelector("[data-which]"))).toBe("Which dishes?");
     expect(text(root(el))).toContain(
-      "For an unserved dish, use Cancel on the order when available.",
+      "If a dish has not been served, cancel it on the order if you can.",
     );
     expect(
       ["croquetas", "paella", "salad"].map((id) => [

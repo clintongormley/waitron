@@ -75,8 +75,7 @@ export const catalanCorrections = {
   "give_back.extra": "Pagat de més",
   "give_back.day_close": "{total} pagats de més: {held} en tancar el dia i {extra} després.",
   "give_back.which": "Quins plats?",
-  "give_back.use_cancel":
-    "Si el plat no s’ha servit, fes servir Cancel·la a la comanda quan estigui disponible.",
+  "give_back.use_cancel": "Si el plat encara no s’ha servit, cancel·la’l a la comanda si pots.",
   "give_back.cancel_first": "Retorna primer l’import de les racions cancel·lades.",
   "give_back.discount": "Descompte",
   "give_back.refunding_portions": "Per retornar",
@@ -537,8 +536,7 @@ export const valencianCorrections = {
   "cancel_item.free_served":
     "Ja s’ha servit un plat de franc que anava amb este i no es pot retirar.",
   "cancel_item.unavailable": "Este plat no es pot cancel·lar ací.",
-  "give_back.use_cancel":
-    "Si el plat no s’ha servit, usa Cancel·la en la comanda quan estiga disponible.",
+  "give_back.use_cancel": "Si el plat encara no s’ha servit, cancel·la’l en la comanda si pots.",
   "give_back.dish_limit": "Es pot retornar un màxim de {amount} per a estos plats.",
   "give_back.way_terminal": "En l’altre datàfon",
   "give_back.change_amount": "Este import no es pot retornar així.",

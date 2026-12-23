@@ -569,12 +569,14 @@ Choose **Print** for the first copy. You can reprint it from the dashboard’s *
 ## Cancel a dish on a saved Counter bill {#counter-cancel-item}
 
 Tap an unsent dish and choose **Remove**. If the dish has a × beside it, tap × instead.
-For a sent dish, **Cancel** opens the **Cancel**
-sheet, headed with the dish's name. It offers the same answers as at a table, described in
+Tap × beside a sent dish to open the **Cancel** sheet. The title names the dish.
+It offers the same answers as at a table, described in
 [Cancel a sent dish at a table](table-service.md#cancel-sent-dish). Its answers have no **Back**:
 Escape or a tap outside the sheet closes it and leaves the dish as it is. After a cancel, the basket refreshes
 from the saved bill.
 If you keep a cancelled dish's charge, pay the bill.
+
+If an extra has its own ×, tap it to cancel just that extra.
 
 ## Move a parked order to a table {#move-parked-order}
 
@@ -708,7 +710,7 @@ On a past receipt, choose **Refund**. **What is the refund for?** offers three c
   choose how many portions to base the discount on. **Refund** starts at their value, and you can
   lower it. When you open Refund again, dishes with money left show the billed quantity and the
   discount so far.
-  For an unserved dish, use **Cancel** on the order when available. If a dish has both cancelled and
+  If a dish has not been served, cancel it on the order if you can. If a dish has both cancelled and
   served portions, refund the cancelled portions first. Open Refund again to discount the served ones.
   Choose **An amount** to refund more than the dishes you picked are worth.
 - **An amount**. Type the amount in **Refund** on the keypad, up to the balance shown.

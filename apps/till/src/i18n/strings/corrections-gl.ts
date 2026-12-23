@@ -320,8 +320,7 @@ export const galicianCorrections = {
   "give_back.terminal_required": "Confirma que devolviches o importe no outro datáfono.",
   "give_back.under_way": "Devolución en curso",
   "give_back.up_to": "Pódense devolver ata {amount}.",
-  "give_back.use_cancel":
-    "Se o prato non se serviu, usa «Cancela» no pedido cando estea dispoñible.",
+  "give_back.use_cancel": "Se o prato aínda non se serviu, cancélao no pedido se podes.",
   "give_back.uw_approvers_failed":
     "Non se puido cargar a lista de persoas que o poden autorizar. Non cambiou nada.",
   "give_back.uw_back": "Devolvéronse {back} dun total de {gross}.",

@@ -292,8 +292,12 @@ export const basketStyles = [
       :host([line-details]) .line .name {
         grid-column: 1 / -1;
       }
-      :host([line-details]) .option .name {
-        grid-column: 1 / 3;
+      :host([line-details]) .option:has([data-cancel-extra]) .name {
+        grid-column: 1;
+      }
+      :host([line-details]) .option [data-cancel-extra] {
+        grid-column: 2;
+        grid-row: 1;
       }
       :host([line-details]) .line .qty {
         grid-column: 1 / 3;
@@ -373,9 +377,6 @@ export const basketStyles = [
       display: block;
     }
 
-    /* A pick, and a frozen options answer — indented beneath its dish, name left and any price
-       right, with no quantity column and no remove control (a child is not independently
-       deletable; removing the dish removes it). */
     .option {
       display: grid;
       grid-template-columns: 1fr auto;
