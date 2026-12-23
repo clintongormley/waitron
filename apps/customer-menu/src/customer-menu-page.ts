@@ -368,7 +368,6 @@ export class CustomerMenuPage extends LitElement {
   @property({ reflect: true }) photos: CustomerMenuPhotoSize = "large";
   @property({ attribute: false }) defaultLanguage = "en";
   @property({ attribute: false }) appearance?: PreparedMenuAppearance;
-
   orderPass?: string;
   @property({ attribute: false }) place?: string;
   @property({ attribute: false }) table?: GuestTable;
