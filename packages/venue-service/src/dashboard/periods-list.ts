@@ -58,6 +58,7 @@ type Period = Department["periods"][number];
 type ListedPeriod = Period & {
   kind: "period";
   departmentId: string;
+  zones: Department["zones"];
   hours: PeriodHours[];
   running: boolean;
 };
@@ -404,6 +405,15 @@ export class PeriodsList extends LitElement {
   private swatch(row: ListedPeriod) {
     return html`<span part=${`swatch colour-${row.colour}`} data-colour=${row.colour}></span>`;
   }
+  private mainMenus(row: ListedPeriod): string {
+    return [
+      this.menuName(row.menuId),
+      ...(row.zoneMenus ?? []).map(({ zoneId, menuId }) => {
+        const zone = row.zones.find(({ id }) => id === zoneId);
+        return (zone?.name ?? zoneId) + ": " + this.menuName(menuId);
+      }),
+    ].join(", ");
+  }
   private staffMenus(row: ListedPeriod): string {
     return row.staffMenuIds.map((id) => this.menuName(id)).join(", ");
   }
@@ -470,7 +480,7 @@ export class PeriodsList extends LitElement {
       end: row.running ? this.nowMark(row) : undefined,
       detail: html`${hours === nothing ? nothing : html`<span part="phone-hours">${hours}</span>`}
         <span part="phone-menus"
-          >${phoneRowJoined([this.menuName(row.menuId), this.staffMenus(row)], ", ")}</span
+          >${phoneRowJoined([this.mainMenus(row), this.staffMenus(row)], ", ")}</span
         >
         ${this.paintedInCell(row, true)}`,
     };
@@ -490,6 +500,7 @@ export class PeriodsList extends LitElement {
             ...period,
             kind: "period",
             departmentId: department.id,
+            zones: department.zones,
             hours: periodHours(week, period.id),
             running: model?.clockReadable === true && department.runningPeriodId === period.id,
           })),
@@ -534,7 +545,7 @@ export class PeriodsList extends LitElement {
         key: "customerMenu",
         choosable: "shown",
         label: t("period.customer_menu"),
-        cell: (row) => (row.kind === "period" ? this.menuName(row.menuId) : nothing),
+        cell: (row) => (row.kind === "period" ? this.mainMenus(row) : nothing),
       },
       {
         key: "staffMenus",

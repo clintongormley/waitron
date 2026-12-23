@@ -507,9 +507,11 @@ describe("menu period usage", () => {
       },
       {
         ...bar,
+        zones: [{ id: "outside", name: "Terrace", seasonWeeks: [] }],
         periods: [
           {
             ...bar.periods[0]!,
+            zoneMenus: [{ zoneId: "outside", menuId: "garden" }],
             name: "Lunch",
             onlineMenu: { menuId: "pickup" },
             staffMenuIds: ["evening"],
@@ -556,6 +558,13 @@ describe("menu period usage", () => {
               menuId: "m1",
               ...(collectionAvailable ? { onlineMenuId: "pickup" } : {}),
               staffMenuIds: ["evening"],
+              ...(canEdit ? { href: "/periods/period/q1" } : {}),
+            },
+            {
+              periodId: "q1",
+              label: "Bar: Lunch · Terrace",
+              menuId: "garden",
+              staffMenuIds: [],
               ...(canEdit ? { href: "/periods/period/q1" } : {}),
             },
           ]);
