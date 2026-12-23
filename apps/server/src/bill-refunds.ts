@@ -430,7 +430,18 @@ export async function refundPayment(
             heldLimit =
               decimalToCents(view.refundableWithoutOwing) - decimalToCents(view.refundable.tip);
           }
-          if (excess === undefined || applied > decimalToCents(excess))
+          // A different card may cover the meal while this bill still holds excess.
+          const cardLimit = dashboard
+            ? balance?.refundDestinations?.overpaid.find(
+                (choice) =>
+                  choice.method === "card" && choice.paymentId === paymentId && choice.available,
+              )?.maximum
+            : undefined;
+          if (
+            excess === undefined ||
+            applied > decimalToCents(excess) ||
+            (dashboard && (cardLimit === undefined || applied > decimalToCents(cardLimit)))
+          )
             throw new AppError("bill.overpaid_changed", {
               workingOrderId,
               overpaid: money(excess ?? ZERO),

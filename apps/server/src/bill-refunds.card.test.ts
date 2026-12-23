@@ -937,9 +937,9 @@ it.each([true, false])(
   },
 );
 
-async function dayCloseExcess() {
+async function dayCloseExcess(method: "cash" | "card" | "manual-card" = "card") {
   const { tabId: billId } = await seatedWith(venue, "Croquettes", "Croquettes");
-  const card = await pay(billId, "card", "15.00");
+  const card = await pay(billId, method, "15.00");
   expect(card.answer.status).toBe(200);
   expect(await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, 1)).toMatchObject({
     status: 200,
@@ -969,6 +969,88 @@ function dashboardOrders(clock: ReturnType<typeof clockAtIso>) {
   );
   return app;
 }
+
+it("refuses a dashboard cash payment refund and requires sale.refund for a separate terminal", async () => {
+  const cash = await dayCloseExcess("cash");
+  const terminal = await dayCloseExcess("manual-card");
+  const app = dashboardOrders(
+    clockAtIso(new Date(terminal.closedAt.getTime() + HOUR).toISOString()),
+  );
+  const submit = (cookie: string, { billId, card }: typeof cash, manualConfirmed: boolean) =>
+    send(app, cookie, "POST", `/management-api/orders/${billId}/payments/${card.id}/refunds`, {
+      submissionId: randomUUID(),
+      overpaid: true,
+      appliedAmount: "5.00",
+      tipAmount: "0.00",
+      reason: REASON,
+      manualConfirmed,
+    });
+  expect(await submit(managerCookie, cash, false)).toMatchObject({
+    status: 422,
+    json: { code: "bill.refund_unsupported" },
+  });
+  expect(await refundRowsOf(cash.card.id)).toEqual([]);
+  const cashier = await sessionHolding(venue.db, ["report.view", "payment.take"]);
+  expect(await submit(cashier.cookie, terminal, true)).toMatchObject({
+    status: 403,
+    json: { code: "authorization.not_permitted", params: { permission: "sale.refund" } },
+  });
+  expect(await refundRowsOf(terminal.card.id)).toEqual([]);
+  expect(await submit(managerCookie, terminal, true)).toMatchObject({
+    status: 200,
+    json: { balance: { overpaid: "0.00" } },
+  });
+  expect(await onlyRefundOf(terminal.card.id)).toMatchObject({
+    manual: true,
+    source: "dashboard",
+    state: "completed",
+  });
+  expect(fiscalRecordCount(venue, terminal.billId)).toBe(1);
+});
+
+it.each([false, true])(
+  "returns only the excess offered on each dashboard card (split %s)",
+  async (split) => {
+    const { tabId: billId } = await seatedWith(venue, "Croquettes", "Croquettes");
+    const a = await pay(billId, "card", split ? "8.00" : "9.00");
+    const b = await pay(billId, "card", "6.00");
+    const c = split ? await pay(billId, "card", "5.00") : undefined;
+    expect((await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, 1)).status).toBe(200);
+    const { closedAt } = await closeBillOnNextDay(venue, billId);
+    const app = dashboardOrders(clockAtIso(new Date(closedAt.getTime() + HOUR).toISOString()));
+    const submit = (id: string, appliedAmount: string) =>
+      send(app, managerCookie, "POST", `/management-api/orders/${billId}/payments/${id}/refunds`, {
+        submissionId: randomUUID(),
+        overpaid: true,
+        appliedAmount,
+        tipAmount: "0.00",
+        reason: REASON,
+      });
+    const wrong = c ?? a;
+    expect(await submit(wrong.id, "5.00")).toMatchObject({
+      status: 409,
+      json: { code: "bill.overpaid_changed" },
+    });
+    expect(providerRefundsOf(wrong.id)).toEqual([]);
+    if (split) {
+      expect(await submit(b.id, "2.00")).toMatchObject({
+        status: 409,
+        json: { code: "bill.overpaid_changed" },
+      });
+      expect(await submit(a.id, "8.00")).toMatchObject({
+        status: 200,
+        json: { balance: { overpaid: "1.00", outstanding: "0.00" } },
+      });
+      expect(providerRefundsOf(a.id)).toMatchObject([{ amount: 800 }]);
+    }
+    expect(await submit(b.id, split ? "1.00" : "5.00")).toMatchObject({
+      status: 200,
+      json: { balance: { overpaid: "0.00", outstanding: "0.00" } },
+    });
+    expect(providerRefundsOf(b.id)).toMatchObject([{ amount: split ? 100 : 500 }]);
+    expect(fiscalRecordCount(venue, billId)).toBe(1);
+  },
+);
 
 it("checks a lost card answer only for the matching bill and a permitted cashier", async () => {
   const other = await dayCloseExcess();
