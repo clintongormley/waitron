@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, sql, type SQL, type SQLWrapper } from "drizzle-orm";
+import { and, eq, sql, type SQL, type SQLWrapper } from "drizzle-orm";
 import {
   invoiceSeries,
   originalIsReceipt,
@@ -61,7 +61,7 @@ export interface InvoiceTyping {
    * names the version it replaces, a Q37 replacement the invoice, a correction by differences the
    * latest version. `inFull` when it replaces that version whole, with `rectificationAmount` its
    * change ("0.00" on a replacement, which is the only one marked `replacement`), parted in
-   * `backsOut` when the restatement reversed a deduction line.
+   * `backsOut` when the restatement stopped deducting an advance.
    */
   corrects?: DatedInvoice & {
     inFull?: true;
@@ -281,22 +281,23 @@ async function correctedVersion(
 }
 
 async function backsOutIn(tx: Transaction, sale: TypedSale): Promise<{ backsOut?: BacksOut }> {
-  const reversals = await tx
+  const deductions = await tx
     .select({
       gross: saleLines.lineGross,
+      corrects: saleLines.correctsLineId,
       advanceId: saleLines.deductsSaleId,
       fullInvoiceId: saleReissues.invoiceSaleId,
     })
     .from(saleLines)
     .leftJoin(saleReissues, eq(saleReissues.originalSaleId, saleLines.deductsSaleId))
-    .where(
-      and(
-        eq(saleLines.saleId, sale.id),
-        eq(saleLines.advanceRole, "deduction"),
-        isNotNull(saleLines.correctsLineId),
-      ),
-    )
+    .where(and(eq(saleLines.saleId, sale.id), eq(saleLines.advanceRole, "deduction")))
     .orderBy(saleLines.lineNo);
+  const retained = new Set(
+    deductions.filter((row) => row.corrects === null).map((row) => row.advanceId),
+  );
+  const reversals = deductions.filter(
+    (row) => row.corrects !== null && !retained.has(row.advanceId),
+  );
   if (reversals.length === 0) return {};
   const advances = [];
   let reduction = sale.total;

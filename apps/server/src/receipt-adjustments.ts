@@ -106,6 +106,18 @@ export async function receiptLines(
       advances.map((row) => row.deductsSaleId!),
       saleId,
     ));
+  // A reversal and its replacement can name the same advance at different balances.
+  const reversed = new Map<string, readonly AdvanceGroup[]>();
+  for (const source of new Set(advances.map((row) => row.reversedSaleId))) {
+    if (source === null) continue;
+    const rows = advances.filter((row) => row.reversedSaleId === source);
+    const earlier = await advanceOwnGroups(
+      tx,
+      rows.map((row) => row.deductsSaleId!),
+      source,
+    );
+    for (const row of rows) reversed.set(row.id, earlier.get(row.deductsSaleId!)!.groups);
+  }
   const grosses = receiptGrosses(
     filed!.map((row) => ({
       id: row.id,
@@ -120,12 +132,18 @@ export async function receiptLines(
     lines: [
       ...dishes.lines,
       ...advances.map((row) =>
-        advanceLine(row, grosses.get(row.id)!, fullInvoice, own.get(row.deductsSaleId!)!.groups),
+        advanceLine(
+          row,
+          grosses.get(row.id)!,
+          fullInvoice,
+          reversed.get(row.id) ?? own.get(row.deductsSaleId!)!.groups,
+        ),
       ),
     ],
   };
 }
 
+const reversedLine = alias(saleLines, "reversed_line");
 const advanceSales = alias(sales, "advance_sales");
 const advanceSeries = alias(invoiceSeries, "advance_series");
 const advanceReissues = alias(saleReissues, "advance_reissues");
@@ -154,6 +172,7 @@ async function readFiledLines(tx: Transaction, saleId: string) {
       counterpartyTaxId: sales.counterpartyTaxId,
       vatBreakdown: sales.vatBreakdown,
       reissued: saleReissues.invoiceSaleId,
+      reversedSaleId: reversedLine.saleId,
       advanceRole: saleLines.advanceRole,
       deductsSaleId: saleLines.deductsSaleId,
       advanceTicket: {
@@ -179,6 +198,7 @@ async function readFiledLines(tx: Transaction, saleId: string) {
         and(eq(sales.replacesOriginal, true), eq(saleReissues.invoiceSaleId, sales.correctsSaleId)),
       ),
     )
+    .leftJoin(reversedLine, eq(reversedLine.id, saleLines.correctsLineId))
     .leftJoin(advanceSales, eq(advanceSales.id, saleLines.deductsSaleId))
     .leftJoin(advanceSeries, eq(advanceSeries.id, advanceSales.seriesId))
     .leftJoin(advanceReissues, eq(advanceReissues.originalSaleId, saleLines.deductsSaleId))

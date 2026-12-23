@@ -31,7 +31,14 @@ import { AppError, decimal } from "@waitron/shared";
 import { readBillBalance } from "./bill-balance.js";
 import { readBillEditState } from "./bill-editing.js";
 import { reopenedBillMoney } from "./reopened-bill-money.js";
-import { advanceBills, provisionAdvanceVenue, type AdvanceVenue } from "./testing/advance-bills.js";
+import {
+  advanceBills,
+  printed,
+  ownFigures,
+  spanish,
+  provisionAdvanceVenue,
+  type AdvanceVenue,
+} from "./testing/advance-bills.js";
 import {
   fiscalRecordCount,
   inTx,
@@ -86,6 +93,8 @@ const {
   cardDeposit,
   advance,
   giveBack,
+  caption,
+  advanceFacts,
   readTicket,
   restId,
   sweep,
@@ -768,6 +777,51 @@ describe("the money on a reopened bill", () => {
       }),
     );
   }
+
+  it.each(["5.00", "15.00"])(
+    "reprints the original and corrected advance after €%s cash",
+    async (cash) => {
+      const restated = cash === "15.00";
+      const billId = restated
+        ? await seated("Salad bowl", "Side", "Soup bowl")
+        : await seated("Salad", "Small plate", "Soup bowl");
+      const saleId = await advance(billId, "20.00");
+      const cashId = await pay(billId, "cash", cash);
+      const invoice = await restId(billId);
+      ok(await reopenInPlace(venue(), billId));
+      await cancelDish(billId, 3);
+      const paymentId = (await balanceOf(billId)).payments.find((p) => p.saleId === saleId)!.id;
+      ok(await refund(billId, cashId, "5.00", { overpaid: true }));
+      ok(await refund(billId, paymentId, "4.00", { overpaid: true }));
+
+      const words = await caption(saleId);
+      const original = printed(await readTicket(invoice), true);
+      const [correction] = await correctivesAgainst(invoice);
+      const corrected = printed(await readTicket(correction!.id), true);
+      const deductions = (lines: string[]) =>
+        lines.flatMap((line, i) => (line.includes(words) ? [line, lines[i + 1]] : []));
+      const full = ownFigures("18,18", "10 %", "1,82");
+      const remaining = [`${words} -16,00`, ownFigures("14,54", "10 %", "1,46")];
+      expect(deductions(original)).toEqual([`${words} -20,00`, full]);
+      expect(original.join(" ")).not.toContain(spanish.discount);
+      expect(original.join(" ")).not.toContain(spanish.reduction);
+      expect(corrected.join(" ")).not.toContain(spanish.reduction);
+      if (restated) {
+        expect(corrected).toContain("TOTAL 10,00 €");
+        expect(deductions(corrected)).toEqual(remaining);
+        expect(corrected.filter((line) => line.includes(spanish.discount))).toEqual([
+          `${spanish.discount} 100 % -9,00`,
+        ]);
+        const { invoiceNumber } = await advanceFacts(saleId);
+        expect(corrected.join(" ")).not.toContain(
+          spanish.advanceNoLongerTakenOff.replace("{number}", invoiceNumber),
+        );
+      } else {
+        expect(corrected).toContain("TOTAL -5,00 €");
+        expect(deductions(corrected)).toEqual([`${words} × -1 20,00`, full, ...remaining]);
+      }
+    },
+  );
 
   it("files both corrections on a second refund from the same advance", async () => {
     const billId = await seated("Salad bowl", "Side", "Soup bowl");
