@@ -10,6 +10,11 @@ Have these ready:
 - The tax agency certificate file and its passphrase. See [Choose a certificate that setup can use](aeat-certificate.md).
 - Your mail server’s name, username and password. The export does not carry them. See [Set up a mail server](email.md#set-up).
 
+Before you go on, keep a full backup of the Preparation box and its [recovery pack](backups.md#recovery-pack) somewhere else. With both, you can [restore the backup](backup-recovery.md#source) on an empty box and start again.
+
+- **If you have never set up backups:** open **System → Box status**, choose **Shut down this box** and confirm with your password. Choose **Download checked backup**, then **Cancel and resume work**. The box does not sell until you do.
+- **Otherwise, or if there is no Shut down this box button:** make sure [scheduled backups](backups.md#archives) are on and go to off-box storage. In **Backups**, choose **Back up now** and wait until the page shows the new copy off the box.
+
 Cloud may refuse to connect the new box, for example with **This request is unavailable.** This can happen if the Preparation box has a backup location saved in Waitron Cloud, even with those backups turned off. The venue then cannot be connected yet, and its online menus stay on the Preparation box. If that box is connected to Cloud, use a second box instead of resetting it: after a reset, its menus stay closed until the new setup is connected.
 
 ## Export your setup {#export}
@@ -41,7 +46,7 @@ Leave the imported menus as they are until the new box is connected. Connecting 
 The last step, **Connect this venue**, cannot be undone. When you choose it:
 
 - The Preparation box loses its access to Cloud.
-- Its backups in Waitron Cloud are kept for 30 days after you connect, then deleted.
+- Its backups in Waitron Cloud are deleted.
 - Your menus’ QR codes stop working for a few minutes. Then they open the new box’s menus.
 
 On the new box, open **System → Cloud services**, choose **Connect to Cloud**, then **Open Cloud**. Sign in with the Cloud account that owns the venue, check that Cloud shows the right venue and choose **Approve this venue**. If Cloud asks you to verify your identity, choose it again afterwards.

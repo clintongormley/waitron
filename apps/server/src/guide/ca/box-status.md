@@ -496,7 +496,7 @@ ha comunicat el proveïdor de la targeta. Comprova el càrrec al tauler del prov
 
 ## Com apagar aquest servidor {#shutdown}
 
-Si el servidor principal funciona sol i Cloud està desactivat, pots apagar-lo quan tens les
+Si el servidor principal funciona sol i no envia còpies a Waitron Cloud, pots apagar-lo quan tens les
 còpies activades i almenys una destinació desada. Si tens una clau de còpia numerada i cap
 configuració de còpies desada, pots descarregar la còpia.
 

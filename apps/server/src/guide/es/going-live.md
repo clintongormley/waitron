@@ -10,6 +10,11 @@ Ten a mano:
 - El archivo del certificado para la AEAT y su contraseña. Consulta [Elige un certificado que la configuración pueda usar](aeat-certificate.md).
 - El nombre, el usuario y la contraseña de tu servidor de correo. La exportación no los incluye. Consulta [Configura un servidor de correo](email.md#set-up).
 
+Antes de seguir, guarda en otro sitio una copia de seguridad completa del servidor de preparación y su [paquete de recuperación](backups.md#recovery-pack). Con los dos puedes [restaurar la copia](backup-recovery.md#source) en un servidor vacío y volver a empezar.
+
+- **Si nunca has configurado las copias de seguridad:** abre **Sistema → Estado del servidor**, elige **Apagar este servidor** y confirma con tu contraseña. Elige **Descargar la copia comprobada** y después **Cancelar y reanudar el trabajo**. Hasta entonces, el servidor no vende.
+- **En los demás casos, o si no aparece el botón Apagar este servidor:** comprueba que las [copias programadas](backups.md#archives) están activadas y van a un almacenamiento fuera del servidor. En **Copias de seguridad**, elige **Hacer copia ahora** y espera a que la página muestre la copia nueva fuera del servidor.
+
 Cloud puede negarse a conectar el servidor nuevo, por ejemplo con **Esta solicitud no está disponible.** Puede ocurrir si el servidor de preparación tiene una ubicación de copias guardada en Waitron Cloud, aunque hayas desactivado esas copias. En ese caso, el local todavía no se puede conectar y sus cartas en línea siguen en el servidor de preparación. Si ese servidor está conectado a Cloud, usa un segundo servidor en lugar de restablecerlo: después de restablecerlo, sus cartas quedan cerradas hasta que conectes la configuración nueva.
 
 ## Exportar tu configuración {#export}
@@ -41,7 +46,7 @@ No cambies las cartas importadas hasta que el servidor nuevo esté conectado. Al
 El último paso, **Conectar este local**, no se puede deshacer. Al elegirlo:
 
 - El servidor de preparación pierde el acceso a Cloud.
-- Sus copias de seguridad en Waitron Cloud se conservan 30 días después de conectar y luego se eliminan.
+- Se eliminan sus copias de seguridad en Waitron Cloud.
 - Los códigos QR de tus cartas dejan de funcionar unos minutos. Después abren las cartas del servidor nuevo.
 
 En el servidor nuevo, abre **Sistema → Servicios Cloud**, elige **Conectar con Cloud** y después **Abrir Cloud**. Inicia sesión con la cuenta de Cloud propietaria del local, comprueba que Cloud muestra el local correcto y elige **Aprobar este local**. Si Cloud te pide verificar tu identidad, vuelve a elegirlo después.

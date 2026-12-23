@@ -10,6 +10,11 @@ Tingues a mà:
 - El fitxer del certificat per a l’AEAT i la seva contrasenya. Consulta [Tria un certificat que puguis fer servir durant la configuració](aeat-certificate.md).
 - El nom, l’usuari i la contrasenya del teu servidor de correu. L’exportació no els inclou. Consulta [Configura un servidor de correu](email.md#set-up).
 
+Abans de continuar, desa en un altre lloc una còpia de seguretat completa del servidor de preparació i el seu [paquet de recuperació](backups.md#recovery-pack). Amb tots dos pots [restaurar la còpia](backup-recovery.md#source) en un servidor buit i tornar a començar.
+
+- **Si no has configurat mai les còpies de seguretat:** obre **Sistema → Estat del servidor**, tria **Apaga aquest servidor** i confirma-ho amb la teva contrasenya. Tria **Descarrega la còpia comprovada** i després **Cancel·la i reprèn la feina**. Fins aleshores, el servidor no ven.
+- **En els altres casos, o si no hi ha el botó Apaga aquest servidor:** comprova que les [còpies programades](backups.md#archives) estan activades i van a un emmagatzematge fora del servidor. A **Còpies de seguretat**, tria **Fes una còpia ara** i espera que la pàgina mostri la còpia nova fora del servidor.
+
 Cloud pot negar-se a connectar el servidor nou, per exemple amb **Aquesta sol·licitud no està disponible.** Pot passar si el servidor de preparació té una ubicació de còpies desada a Waitron Cloud, encara que hagis desactivat aquestes còpies. En aquest cas, el local encara no es pot connectar i les seves cartes en línia continuen al servidor de preparació. Si aquest servidor està connectat a Cloud, fes servir un segon servidor en lloc de restablir-lo: després de restablir-lo, les seves cartes queden tancades fins que connectis la configuració nova.
 
 ## Exporta la teva configuració {#export}
@@ -41,7 +46,7 @@ No canviïs les cartes importades fins que el servidor nou estigui connectat. En
 L’últim pas, **Connecta aquest local**, no es pot desfer. Quan el triïs:
 
 - El servidor de preparació perd l’accés a Cloud.
-- Les seves còpies de seguretat a Waitron Cloud es conserven 30 dies després de connectar i després s’eliminen.
+- S’eliminen les seves còpies de seguretat a Waitron Cloud.
 - Els codis QR de les teves cartes deixen de funcionar uns minuts. Després obren les cartes del servidor nou.
 
 Al servidor nou, obre **Sistema → Serveis al núvol**, tria **Connecta’t a Cloud** i després **Obre Cloud**. Inicia sessió amb el compte de Cloud propietari del local, comprova que Cloud mostra el local correcte i tria **Aprobar este local** (en anglès, **Approve this venue**). Si Cloud et demana que verifiquis la identitat, torna a triar-ho després.
