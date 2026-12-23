@@ -274,6 +274,7 @@ export const galicianOrderEntry = {
   "order_counts.waiting": "{n} pendentes",
   "order_counts.waiting_one": "1 pendente",
   "order.was_numbers": "(antes {numbers})",
+  "service.continue_anyway": "Continúa igualmente",
   "service.open": "Aberto",
   "service.open_until": "Aberto · ata as {time}",
   "service.printer_none": "Sen impresora de tíckets",

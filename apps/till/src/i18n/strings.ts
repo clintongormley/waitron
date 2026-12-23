@@ -106,6 +106,7 @@ export const en = {
   "venue.time_zone_confirm": "Trading is stopped until the venue's time zone is confirmed.",
   "venue.time_zone_restart": "The time zone was saved. Wait for restart, then reload.",
 
+  "service.continue_anyway": "Continue anyway",
   "service.open": "Open",
   "service.open_until": "Open · until {time}",
   "service.printer_unknown": "Receipt printer status unknown",
@@ -3241,6 +3242,7 @@ export const es: Record<StringKey, string> = {
   "venue.time_zone_restart":
     "La zona horaria se ha guardado. Espera al reinicio y vuelve a cargar.",
 
+  "service.continue_anyway": "Continuar de todos modos",
   "service.open": "Abierto",
   "service.open_until": "Abierto · hasta las {time}",
   "service.printer_unknown": "Estado de la impresora de tickets desconocido",

@@ -147,20 +147,26 @@ export function menuReason(
   department: string,
   zone: string,
   editor?: MenuEditor,
+  continueOrder?: () => void,
 ) {
   if (!service) return nothing;
   const time = service.nextPeriod?.startsAt;
+  let action: ReturnType<typeof html> | typeof nothing = nothing;
   let message: string;
   if (service.hasPublishedMenu === false) message = t("menu.unpublished");
   else if (!service.zoneOpen)
     message = fill(t("menu.zone_closed"), { zone: service.closedZoneName ?? zone });
-  else if (!service.open && department)
+  else if (!service.open && department) {
+    if (continueOrder && service.closedOrder?.menuIds.length)
+      action = html`<wt-button variant="secondary" @click=${continueOrder}
+        >${t("service.continue_anyway")}</wt-button
+      >`;
     message = time
       ? fill(t("menu.opens"), { department, time })
       : fill(t("menu.closed"), { department });
-  else if (service.hasPublishedMenu && service.open) message = t("menu.no_zone_menu");
+  } else if (service.hasPublishedMenu && service.open) message = t("menu.no_zone_menu");
   else message = t("menu.last_orders_ended") + ".";
   return html`<div class="menu-reason" ?data-last-orders-ended=${service.open}>
-    ${emptyReadMessage(message)}${editorLink(service, editor)}
+    ${emptyReadMessage(message)}${action}${editorLink(service, editor)}
   </div>`;
 }

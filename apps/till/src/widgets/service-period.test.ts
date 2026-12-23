@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { MenuState } from "../api/client.js";
 import { es } from "../i18n/strings.js";
 import { setLocale } from "../i18n/t.js";
-import { servicePeriod } from "./service-period.js";
+import { menuReason, servicePeriod } from "./service-period.js";
 
 const open: MenuState["service"] = {
   open: true,
@@ -63,4 +63,35 @@ describe("servicePeriod's zone name", () => {
       zone: "Dining room",
     });
   });
+});
+
+it("offers one order only in a closed department with an eligible service and an order action", () => {
+  const closed = {
+    ...open,
+    open: false,
+    periodName: null,
+    periodOccurrenceKey: null,
+    closedOrder: { occurrenceKey: "today", mainMenuId: "breakfast", menuIds: ["breakfast"] },
+  };
+  let presses = 0;
+  const proceed = () => presses++;
+  const button = () => host.querySelector<HTMLElement>("wt-button:not([href])");
+  render(menuReason(closed, "Kitchen", "Bar"), host);
+  expect(button()).toBeNull();
+  for (const service of [
+    { ...closed, open: true },
+    { ...closed, zoneOpen: false },
+    { ...closed, hasPublishedMenu: false },
+    { ...closed, closedOrder: { ...closed.closedOrder, menuIds: [] } },
+    { ...open, open: false },
+  ]) {
+    render(menuReason(service, "Kitchen", "Bar", undefined, proceed), host);
+    expect(button()).toBeNull();
+  }
+  const editor = { origin: "https://example.test", permissions: ["venue.configure"] };
+  render(menuReason(closed, "Kitchen", "Bar", editor, proceed), host);
+  expect(host.querySelector("wt-button[href]")).not.toBeNull();
+  expect(button()?.textContent?.trim()).toBe("Continue anyway");
+  button()!.click();
+  expect(presses).toBe(1);
 });

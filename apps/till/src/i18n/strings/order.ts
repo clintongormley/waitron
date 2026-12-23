@@ -293,6 +293,7 @@ export const catalanOrderEntry = {
   "refresh.held": "No s’ha pogut actualitzar la llista de comandes aparcades.",
   "refresh.held_after_move":
     "S’ha mogut el compte, però no s’ha pogut actualitzar la llista de comandes aparcades.",
+  "service.continue_anyway": "Continua igualment",
   "service.open": "Obert",
   "service.open_until": "Obert · fins a les {time}",
   "service.printer_none": "Sense impressora de tiquets",

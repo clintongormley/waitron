@@ -274,6 +274,7 @@ export const basqueOrderEntry = {
   "order_counts.unsent_one": "Bat bidali gabe",
   "order_counts.waiting": "{n} zain",
   "order_counts.waiting_one": "Bat zain",
+  "service.continue_anyway": "Jarraitu hala ere",
   "service.open": "Irekita",
   "service.open_until": "Irekita · {time} arte",
   "service.printer_none": "Ez dago tiket-inprimagailurik",
