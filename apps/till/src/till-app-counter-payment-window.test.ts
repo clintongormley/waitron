@@ -1,3 +1,4 @@
+import { fakeSessionActivity } from "../test/till-app-fixture.js";
 import { navigate } from "../test/floor-navigation.js";
 import { TillNavigation } from "./till-navigation.js";
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
@@ -1488,7 +1489,8 @@ async function sentWaitingOrder(
   });
   if (overpaid || entry === "new" || entry === "moved")
     api.retrieveWorkingOrder = api.retrievePlacedOrder;
-  const { el } = await mountWidget<TillApp>("till-app", { api, smallScreen });
+  const sessionActivity = fakeSessionActivity();
+  const { el } = await mountWidget<TillApp>("till-app", { api, smallScreen, sessionActivity });
   await flush(el);
   emit(lock(el), "logged-in", {
     personId: "p1",
@@ -1527,7 +1529,7 @@ async function sentWaitingOrder(
   } else emit(counter, "pay-waiting-order", { id });
   await flush(el, 6);
   counter = el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!;
-  if (overpaid || additions || entry === "ready-printed") return { el, api };
+  if (overpaid || additions || entry === "ready-printed") return { el, api, sessionActivity };
   if (entry !== "moved") {
     const tender = counter.shadowRoot!.querySelector("till-tender-pay")!;
     await tender.updateComplete;
@@ -1535,7 +1537,7 @@ async function sentWaitingOrder(
   }
   await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
   await flush(el);
-  return { el, api };
+  return { el, api, sessionActivity };
 }
 
 it("offers Refund and Keep at Handed over for a closed overpaid order", async () => {
@@ -4099,6 +4101,8 @@ it.each(["cash", "other-card", "confirm"])(
 it.each([
   ["waiting", "New sale"],
   ["new", "New sale"],
+  ["new", "idle"],
+  ["new", "logout"],
   ["waiting", "browser Back"],
   ["waiting", "Escape"],
 ] as const)(
@@ -4107,7 +4111,7 @@ it.each([
     const zones = deviceZonesFixture(["terrace", "bar-de-abajo"], ["z1"], null);
     zones.zones[1]!.name = "Downstairs bar";
     let settled = false;
-    const { el, api } = await sentWaitingOrder(
+    const { el, api, sessionActivity } = await sentWaitingOrder(
       () => (settled ? "whole" : "no"),
       {
         getDeviceZones: vi.fn().mockResolvedValue({ ...zones, startingZoneId: "z1" }),
@@ -4149,6 +4153,22 @@ it.each([
         ?.shadowRoot?.querySelector<HTMLElement>("[data-pay-next]");
     await expect.poll(() => text(newSale())).toBe(t("action.new_sale"));
     expect(location.pathname).toBe(payPath.replace(/\/pay$/, "/receipt"));
+    if (leave === "idle" || leave === "logout") {
+      const store = el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!.store;
+      expect(store.lineCount).toBe(2);
+      if (leave === "idle")
+        (sessionActivity.configure.mock.calls.at(-1)![0] as { onIdle: () => void }).onIdle();
+      else emit(shell(el), "logout");
+      await expect.poll(() => lock(el)).not.toBeNull();
+      await flush(el);
+      emit(lock(el), "logged-in", { personId: "p1", displayName: "Alex", permissions: [] });
+      await flush(el);
+      expect(lock(el)).toBeNull();
+      expect(store.lineCount).toBe(0);
+      expect(dialog(el)).toBeNull();
+      expect(api.takeBillPayment).toHaveBeenCalledOnce();
+      return;
+    }
     if (leave === "browser Back") history.back();
     else if (leave === "Escape") await userEvent.keyboard("{Escape}");
     else await userEvent.click(newSale()!);
@@ -5057,4 +5077,23 @@ it("Counter close offers a refund when cancelling a printed order holding money"
   expect(
     counterTicketMenu(counter).querySelector('[data-action="close-without-paying"]'),
   ).toBeNull();
+});
+
+it("signing out after paying for one dish keeps the unpaid dish on the Counter order", async () => {
+  let paid: "no" | "items" = "no";
+  const { el } = await sentWaitingOrder(
+    () => paid,
+    oneDishByCard(() => (paid = "items")),
+  );
+  await payOneDishByCard(el);
+  const store = el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!.store;
+  await expect.poll(() => store.lineCount).toBe(1);
+  emit(shell(el), "logout");
+  await expect.poll(() => lock(el)).not.toBeNull();
+  await flush(el);
+  emit(lock(el), "logged-in", { personId: "p1", displayName: "Alex", permissions: [] });
+  await flush(el);
+  expect(lock(el)).toBeNull();
+  expect(store.id).toBe("placed-order");
+  expect(store.lineCount).toBe(1);
 });

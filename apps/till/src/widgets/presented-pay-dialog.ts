@@ -18,7 +18,7 @@ import {
   type CashScreen,
 } from "./cash-pay.js";
 import { quietPay, quietPayFit, quietPayStyles, quietTenderActions } from "./quiet-pay.js";
-import { payDeviceSheet, showPayDeviceSheet } from "./pay-device-sheet.js";
+import { offerReaderChoice, payDeviceSheet, showPayDeviceSheet } from "./pay-device-sheet.js";
 import { SidewaysFoot } from "./sideways-foot.js";
 import { dockedPayPanelStyles } from "../screens/table-action-panel-placement.js";
 import type { CapabilityFlag } from "../layout.js";
@@ -375,7 +375,7 @@ export class TillPresentedPayDialog extends LitElement {
       void focusIn(this, "[data-quiet-pay-manual]");
     }
     if (!this.busy && !this.#cash.shown && !this.manualOpen && this.confirmation === undefined) {
-      const wanted = this.open && !this.autoPicking && payNeedsReader(this);
+      const wanted = this.open && !this.autoPicking && offerReaderChoice(this);
       if (wanted && !this.#rowWanted) this.openEquipmentRow();
       this.#rowWanted = wanted;
     }

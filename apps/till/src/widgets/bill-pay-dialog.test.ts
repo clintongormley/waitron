@@ -33,6 +33,8 @@ import {
   splitAmong,
 } from "../../test/bill-pay-app.js";
 import {
+  BAR_PRINTER,
+  roleOf,
   SECOND_READER,
   THIRD_READER,
   twoReaderEquipment as equipmentWith,
@@ -5656,3 +5658,32 @@ it("a cash-only till checks the contribution before opening Cash", async () => {
   expect(field(el, "amount")!.error).toBe(t("amount.invalid"));
   expect(cash.disabled).toBe(true);
 });
+
+it.each([false, true])(
+  "printers alone leave Cash visible with integrated cards %s",
+  async (integrated) => {
+    const el = await mount({
+      handheld: true,
+      quiet: true,
+      counter: true,
+      way: undefined,
+      takesCash: true,
+      takesReaderCard: integrated,
+      capabilities: integrated ? ["print-receipt", "integrated-card-payment"] : ["print-receipt"],
+      equipment: {
+        roles: [
+          roleOf("receipt", BAR_PRINTER, [BAR_PRINTER]),
+          roleOf("payment_slip", BAR_PRINTER, [BAR_PRINTER]),
+          roleOf("card_terminal", null, []),
+        ],
+      },
+    });
+    const sheet = root(el).querySelector("till-device-sheet")!;
+    await new Promise(requestAnimationFrame);
+    expect(sheet.open).toBe(false);
+    expect(button(el, "[data-quiet-pay-cash]").checkVisibility()).toBe(true);
+    if (integrated) expect(button(el, "[data-quiet-pay-card]").disabled).toBe(true);
+    el.openEquipmentRow();
+    await expect.poll(() => sheet.open).toBe(true);
+  },
+);
