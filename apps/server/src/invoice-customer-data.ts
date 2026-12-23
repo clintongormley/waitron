@@ -119,7 +119,10 @@ function pageHits(tx: Transaction, query: SQL, page: number, email?: string) {
   for (;;) {
     const rows = tx.all<Hit>(sql`
       select f.rowid as cursor, f.kind, f.source_id as sourceId,
-        d.created_at as requestedAt, d.sale_id as saleId, d.recipient, s.counterparty_tax_id as taxId,
+        case when s.counterparty_tax_id is null and d.id is not null then
+          (select max(attempt.created_at) from invoice_deliveries attempt
+           where attempt.sale_id=d.sale_id and attempt.recipient=d.recipient and attempt.medium='email')
+        end as requestedAt, d.sale_id as saleId, d.recipient, s.counterparty_tax_id as taxId,
         s.counterparty_identifier_type as identifierType, s.counterparty_identifier_country_code as country
       from customer_search f
       left join invoice_deliveries d on f.kind='delivery' and d.id=f.source_id
@@ -142,7 +145,16 @@ function pageHits(tx: Transaction, query: SQL, page: number, email?: string) {
         email === undefined
           ? sql`order by f.rowid limit 128`
           : sql`
-        order by coalesce(s.issued_at, d.created_at,
+        order by coalesce(
+          case when s.counterparty_tax_id is not null then (
+            select latest from (
+              select counterparty_tax_id as number, counterparty_identifier_type as kind,
+                counterparty_identifier_country_code as country, max(issued_at) as latest
+              from sales where counterparty_tax_id is not null group by 1, 2, 3
+            ) as customer where customer.number=s.counterparty_tax_id
+              and customer.kind is s.counterparty_identifier_type
+              and customer.country is s.counterparty_identifier_country_code
+          ) end, requestedAt,
           (select wanted_at from collection_schedule where f.kind='collection' and order_id=f.source_id),
           (select created_at from ${payments} where f.kind='payment' and bill_payment_id=f.source_id)
         ) desc, f.rowid limit 128 offset ${offset}`
