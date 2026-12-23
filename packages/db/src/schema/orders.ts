@@ -190,6 +190,9 @@ export const workingOrders = table(
       foreignColumns: [t.id],
       name: "working_orders_merged_into_bill_fk",
     }),
+    index("working_orders_merged_into_bill_idx")
+      .on(t.mergedIntoBillId)
+      .where(sql`${t.mergedIntoBillId} is not null`),
     foreignKey({
       columns: [t.itemsPaidFrom],
       foreignColumns: [t.id],

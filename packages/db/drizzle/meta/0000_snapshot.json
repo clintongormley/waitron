@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "97b14bd1-8cab-4536-b964-7d9a5d1959b8",
+  "id": "6ab38780-78b4-46f3-ab7a-60f9f1e07f9f",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -1727,6 +1727,14 @@
             "party_id"
           ],
           "isUnique": false
+        },
+        "working_orders_merged_into_bill_idx": {
+          "name": "working_orders_merged_into_bill_idx",
+          "columns": [
+            "merged_into_bill_id"
+          ],
+          "isUnique": false,
+          "where": "\"working_orders\".\"merged_into_bill_id\" is not null"
         },
         "working_orders_items_paid_from_idx": {
           "name": "working_orders_items_paid_from_idx",
