@@ -4190,6 +4190,41 @@ describe("till-app: A803 quiet Pay follows the dishes on the screen and leaves a
     expect(vi.mocked(api.previewBillPayment).mock.calls.length).toBe(previews);
   });
 
+  it.each(["before choosing", "on Other card machine", "after the box refused"] as const)(
+    "late unsent dishes warn only after choosing Other card machine (%s)",
+    async (stage) => {
+      const manual = stage !== "before choosing";
+      const sent = stage === "after the box refused";
+      const warning =
+        "This bill cannot be paid while it has unsent dishes. Any charge made on the card terminal still stands.";
+      const { el } = await mountApp({
+        previewBillPayment: vi.fn().mockResolvedValue(wholeCard),
+        takeBillPayment: vi.fn().mockRejectedValue({ code: "bill.unsent_dishes", billId: "wo-4" }),
+      });
+      await openTable(el);
+      await openDialog(el, "rest");
+      await expect.poll(() => inDialog(el, "[data-quiet-pay-manual]")?.disabled).toBe(false);
+      if (manual) {
+        await press(el, "[data-quiet-pay-manual]");
+        await type(el, "externalRef", "op-7");
+      }
+      const message = () => inDialog(el, "wt-form-actions")?.error;
+      if (sent) {
+        await expect.poll(() => inDialog(el, "[data-pay-continue]")?.disabled).toBe(false);
+        await press(el, "[data-pay-continue]");
+        await expect.poll(message).toBe(warning);
+      }
+      const before = dialog(el)!.refusal;
+      drafts.drafts.push(savedDraft("p2", "Luis"));
+      window.dispatchEvent(new Event("focus"));
+      await expect.poll(() => dialog(el)?.refusal, { timeout: 10_000 }).not.toBe(before);
+      await expect
+        .poll(message)
+        .toBe(manual ? warning : "This bill cannot be paid while it has unsent dishes.");
+      expect(api.takeBillPayment).toHaveBeenCalledTimes(sent ? 1 : 0);
+    },
+  );
+
   it.each(["continue", "take"] as const)(
     "starts no payment from a dialog opened before another person's dishes were read (%s)",
     async (step) => {

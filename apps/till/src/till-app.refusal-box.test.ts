@@ -765,6 +765,7 @@ describe("A1976 a refusal goes at the person's next change to a dish", () => {
 
   /** What says what became of a payment, and the start-up failure. */
   const stays: CounterError[] = [
+    { unsentBill: { billId: "wo-4" }, manualCard: true },
     "boot.error",
     "sale.disk_full",
     "sale.disk_full_manual_card",

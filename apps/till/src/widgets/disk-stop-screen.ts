@@ -75,9 +75,8 @@ export function saysPaymentOutcome(refusal: CounterError): boolean {
     OTHER_OUTCOMES.has(refusal) ||
     (typeof refusal === "object" &&
       ("clockUnusable" in refusal ||
+        ("manualCard" in refusal && refusal.manualCard === true) ||
         ("code" in refusal &&
-          (refusal.manualCard === true ||
-            refusal.printedInstead === true ||
-            refusal.code === "fiscal.fingerprint_mismatch"))))
+          (refusal.printedInstead === true || refusal.code === "fiscal.fingerprint_mismatch"))))
   );
 }
