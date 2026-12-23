@@ -925,8 +925,8 @@ it("opens the only bill and follows its move and merge through reload until the 
       table: { name: selected ? "Window" : "Patio", area: "Garden" },
       ordering: { state: "open" },
       place: "garden",
-      bills: [{ billId: "first" }],
-      ...(selected && { bill: { billId: "merged" } }),
+      bills: [{ billId: "first", number: 1, name: null }],
+      ...(selected && { bill: { billId: "merged", number: 1, name: null } }),
     });
   });
   const open = () =>
@@ -962,4 +962,62 @@ it("opens the only bill and follows its move and merge through reload until the 
   await vi.advanceTimersByTimeAsync(10000);
   expect(reads).toHaveLength(4);
   expect(read.mock.calls.filter(([url]) => url === "/_order/api/visits")).toHaveLength(1);
+});
+
+it("chooses by number and name, reopens from the table and follows a moved bill alone", async () => {
+  const code = crypto.randomUUID();
+  atPath("/_order/t/" + code);
+  vi.spyOn(PerformanceNavigationTiming.prototype, "type", "get").mockReturnValue("navigate");
+  onTestFinished(() => {
+    vi.restoreAllMocks();
+    sessionStorage.removeItem("guest-visit:" + code);
+    sessionStorage.removeItem("guest-bill:" + code);
+  });
+  const bills = [
+    { billId: "a", number: 1, name: "Alex" },
+    { billId: "b", number: 2, name: "Sam" },
+  ];
+  const reads: string[] = [];
+  vi.spyOn(window, "fetch").mockImplementation(async (url) => {
+    if (url === "/_order/api/visits") return Response.json({ pass: code });
+    if (url === "/_order/api/live/garden")
+      return Response.json({
+        menuVersionId: "lunch",
+        ordering: { state: "open" },
+        soldOut: { products: [], optionLabels: [] },
+      });
+    reads.push(String(url));
+    const bill = bills.find((b) => url === "/_order/api/table/" + b.billId);
+    const movedAlone = bill?.billId === "a";
+    return Response.json({
+      table: { name: movedAlone ? "Window" : "Patio", area: "Garden" },
+      ordering: { state: "open" },
+      place: "garden",
+      bills: movedAlone ? [bill] : bills,
+      movedAlone,
+      bill,
+    });
+  });
+  openMenu(
+    "none",
+    {},
+    { ...menu, ordering: { edition: "lunch", maxQuantity: 4 } },
+    undefined,
+    undefined,
+    { order: { place: "garden", label: "Original", visit: true } },
+  );
+  const question = page.getByText("Which bill is yours?");
+  await expect.element(page.getByText("Patio")).toBeVisible();
+  expect(question.query()).not.toBeNull();
+  expect(page.getByRole("button", { name: /Patio/ }).query()).toBeNull();
+  expect(reads).toEqual(["/_order/api/table"]);
+  await expect.element(page.getByText("Bill 2")).toBeVisible();
+  await page.getByText("Sam", { exact: true }).click();
+  await expect.poll(() => reads.at(-1)).toBe("/_order/api/table/b");
+  await expect.element(question).not.toBeInTheDocument();
+  await page.getByRole("button", { name: /Patio/ }).click();
+  await page.getByText("Alex").click();
+  await expect.element(page.getByText("Window")).toBeVisible();
+  expect(page.getByRole("button", { name: /Window/ }).query()).toBeNull();
+  expect(question.query()).toBeNull();
 });

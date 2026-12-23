@@ -1,3 +1,4 @@
+import { tableHeading, type GuestTable } from "./guest-table.js";
 import "@waitron/ui/src/components/wt-notice.js";
 
 import { GuestBasket, basketRefresh } from "./guest-basket.js";
@@ -370,6 +371,8 @@ export class CustomerMenuPage extends LitElement {
 
   orderPass?: string;
   @property({ attribute: false }) place?: string;
+  @property({ attribute: false }) table?: GuestTable;
+  @state() chooseBill = false;
   @property({ attribute: false }) area?: string;
   @property({ attribute: false }) orderState: "pending" | "open" | "closed" = "open";
   @property({ attribute: false }) menuChanged = false;
@@ -752,13 +755,9 @@ export class CustomerMenuPage extends LitElement {
       ? html`<wt-notice duration="0" lang=${words.language}>${words.text.menuChanged}</wt-notice>`
       : nothing;
     const place = order
-      ? html`<div class="place" role="status" ?data-closed=${closed}>
-          <wt-icon name="menu-map" size="lg" aria-hidden="true"></wt-icon>
-          <div>
-            <strong>${closed ? words.text.ordersClosed : this.place}</strong
-            >${!closed && this.area ? html`<div>${this.area}</div>` : nothing}
-          </div>
-        </div>`
+      ? tableHeading(words, this.place, this.area, closed, this.table, this.chooseBill, () => {
+          this.chooseBill = !this.chooseBill;
+        })
       : nothing;
     const { entries: visible, dishes } = filterCustomerMenu(
       menu.members,

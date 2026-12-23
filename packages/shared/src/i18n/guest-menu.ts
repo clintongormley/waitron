@@ -11,6 +11,8 @@ modifier.rule_exactly|Choose {n}|Elige {n}|Tria’n {n}|Escolle {n}
 modifier.rule_at_least|Choose at least {n}|Elige al menos {n}|Tria’n almenys {n}|Escolle polo menos {n}
 modifier.rule_between|Choose {min} to {max}|Elige de {min} a {max}|Tria’n de {min} a {max}|Escolle entre {min} e {max}
 menuChanged|The menu has changed|La carta ha cambiado|La carta ha canviat|A carta cambiou
+whichBill|Which bill is yours?|¿Cuál es tu cuenta?|Quin és el teu compte?|Cal é a túa conta?
+billNumber|Bill {n}|Cuenta {n}|Compte {n}|Conta {n}
 ordersClosed|Online orders are closed|Los pedidos en línea están cerrados|Les comandes en línia estan tancades|Os pedidos en liña están pechados
 soldOut|Sold out|Agotado|Esgotat|Esgotado
 maximumDish|Maximum {count}|Máximo {count}|Màxim {count}|Máximo {count}

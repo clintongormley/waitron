@@ -125,7 +125,9 @@ function watchAvailability(
   const { place, label } = order;
   page.place = label;
   const refreshTable = order.visit
-    ? followTable(guestVisit(main), (view) => {
+    ? followTable(guestVisit(main), (view, selected) => {
+        page.table = view;
+        if (selected || !view || view.movedAlone) page.chooseBill = false;
         page.place = view?.table.name ?? label;
         page.area = view?.table.area;
       })
@@ -135,11 +137,11 @@ function watchAvailability(
   let request: AbortController | undefined;
   let issued = 0;
   let applied = 0;
-  async function refresh() {
+  async function refresh(selection?: string) {
     const sequence = ++issued;
     request ??= new AbortController();
     const { signal } = request;
-    void refreshTable?.(signal);
+    void refreshTable?.(signal, selection);
     try {
       const response = await fetch("/_order/api/live/" + encodeURIComponent(place), {
         signal,
@@ -201,9 +203,15 @@ function watchAvailability(
       timer = window.setInterval(() => void refresh(), 10_000);
     }
   }
-  function pressed() {
+  function pressed(event: Event) {
     page.menuChanged = false;
-    if (doc.visibilityState === "visible") void refresh();
+    const choice = event
+      .composedPath()
+      .find(
+        (node): node is HTMLElement =>
+          node instanceof HTMLElement && node.hasAttribute("data-bill-id"),
+      );
+    if (doc.visibilityState === "visible") void refresh(choice?.dataset.billId);
   }
   page.addController({
     hostConnected() {

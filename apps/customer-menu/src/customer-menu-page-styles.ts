@@ -191,6 +191,10 @@ export const customerMenuPageStyles = [
     .set-menu .set-price {
       white-space: nowrap;
     }
+    .bill-list {
+      display: grid;
+      gap: var(--wt-space-3);
+    }
     .place {
       display: flex;
       align-items: center;
@@ -640,7 +644,7 @@ export const customerMenuPageStyles = [
           );
         align-items: center;
       }
-      header > .place {
+      header > :is(.place, .bill-list) {
         grid-column: 1;
         grid-row: 2;
       }
