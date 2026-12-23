@@ -2520,36 +2520,71 @@ describe("a dish whose period ended earlier today", () => {
           .from(printJobs)
           .where(eq(printJobs.printerId, printerId))
       ).map((job) => decodeTicket(job.payload));
-    it.each(["13:00", "17:00"])(
-      "checks shared Drinks parked at %s against the right service",
+    it.each(["13:00", "17:00", "round"])(
+      "checks shared Drinks against the right service (%s)",
       async (time) => {
-        const { v, id, printerId } = await parkedAtLunch(time, async (venue) => {
-          const zoneId = venue.diningZone;
-          const read = await sendAsTill(venue, "GET", `/api/service-zones/${zoneId}/offers`);
-          const offers = read.body.offers as { id: string; menuId: string }[];
-          const water = offers.find((offer) => offer.menuId === venue.menus["Drinks menu"])!;
-          return {
-            lines: [{ menuItemId: water.id, quantity: "1" }],
-            ...(time === "17:00" && {
-              closedOrder: { zoneId, occurrenceKey: await closedServiceKey(venue, zoneId) },
-            }),
-          };
-        });
+        let menuItemId = "";
+        const { v, id, printerId, stationId } = await parkedAtLunch(
+          time === "round" ? "13:00" : time,
+          async (venue) => {
+            const zoneId = venue.diningZone;
+            const read = await sendAsTill(venue, "GET", `/api/service-zones/${zoneId}/offers`);
+            const offers = read.body.offers as { id: string; menuId: string }[];
+            const water = offers.find((offer) => offer.menuId === venue.menus["Drinks menu"])!;
+            menuItemId = water.id;
+            return {
+              lines: [{ menuItemId: water.id, quantity: "1" }],
+              ...(time === "17:00" && {
+                closedOrder: { zoneId, occurrenceKey: await closedServiceKey(venue, zoneId) },
+              }),
+            };
+          },
+        );
+        if (time === "round") expect((await place(v, id)).status).toBe(200);
         at(mondayAt("17:00"));
         const zoneId = v.diningZone;
         const closedOrder = { zoneId, occurrenceKey: await closedServiceKey(v, zoneId) };
-        const result = await place(v, id, { closedOrder });
-        if (time === "13:00") {
-          expect(result).toMatchObject({
-            status: 409,
-            body: { error: { code: "menu_period.ended" } },
+        if (time === "round") {
+          const [order] = await suite.db
+            .select()
+            .from(workingOrders)
+            .where(eq(workingOrders.id, id));
+          const result = await sendAsTill(v, "POST", `/api/working-orders/${id}/rounds`, {
+            revision: order!.revision,
+            expectedEdit: null,
+            lines: [{ menuItemId, quantity: "1" }],
+            submissionId: randomUUID(),
+            closedOrder,
           });
-          expect(await printed(printerId)).toEqual([]);
-        } else {
           expect(result.status).toBe(200);
-          expect(await marksOf(id)).toMatchObject([{ latePeriodName: null }]);
-          expect(await printed(printerId)).toHaveLength(1);
+          expect(await marksOf(id)).toMatchObject([
+            { latePeriodName: null },
+            { latePeriodName: null },
+          ]);
+          expect(await printed(printerId)).toHaveLength(2);
+          return;
         }
+        const lunch = await lunchId(v);
+        await withTransaction(suite.db, (tx) =>
+          updateMenuPeriod(tx, lunch, {
+            lastOrders: [{ kind: "station", stationId, minutes: 60 }],
+          }),
+        );
+        if (time === "17:00")
+          expect(await editMealLine(v, id, { quantity: "2" }, closedOrder)).toMatchObject({
+            status: 409,
+            body: { error: { code: "menu_period.last_orders" } },
+          });
+        expect(await place(v, id, { closedOrder })).toMatchObject({
+          status: 409,
+          body: {
+            error: {
+              code: "menu_period.ended",
+              params: { stations: [{ stationId, stoppedAt: mondayAt("15:00").toISOString() }] },
+            },
+          },
+        });
+        expect(await printed(printerId)).toEqual([]);
       },
     );
 

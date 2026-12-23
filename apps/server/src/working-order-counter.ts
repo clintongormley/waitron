@@ -267,7 +267,11 @@ export function sendCounterRound(
               tx,
               id,
               lines,
-              { ask: request.lateSend, zoneConfirmation: request.zoneConfirmation },
+              {
+                ask: request.lateSend,
+                zoneConfirmation: request.zoneConfirmation,
+                previouslyUnsent: unsent,
+              },
               routing,
             );
             await fireLines(tx, cfg, id, lines, { routing });

@@ -8,7 +8,7 @@
 ## Current design
 
 - [Drawings](../../../DESIGN.md#current-drawings) · dropdown v2 §4 (27 Nov), order `b1` 1–3, `b6` 13 §§1, 10 and Counter `c2` §4 (9 Dec), Home `o3` 9 §5.2 (16 Dec), A2302 `proposal-3.png` (23 Dec 2026, 11:56).
-- **23 Dec 2026, 18:12** · Owner chose “1, this one order (Recommended)” (lane D `questions.md:628–629`, `desk/done/20261223-1722-d-a2315-order-while-closed.md`). Earlier comparison in this file at `014d8e3a9d` and `~/waitron-campaign-d/receipts/a2315/comparison-4.png`, column 1.
+- **23 Dec 2026, 18:12** · Owner chose “1, this one order (Recommended)” (lane D `questions.md:547–548`, `desk/done/20261223-1722-d-a2315-order-while-closed.md`). Earlier comparison in this file at `014d8e3a9d` and `~/waitron-campaign-d/receipts/a2315/comparison-4.png`, column 1.
 
 ## Pieces used
 
@@ -17,14 +17,14 @@
 
 ## One PR after plan review and watcher clearance
 
-Watcher conditions (23 Dec, 18:32, 18:58, 23:00 and 23:26) · Cap product additions at 590 lines for the reviewed fixes and report the costliest path before exceeding it. Keep the day-off search result per department and business day across polls for up to one minute. Time menu-state before and after. Report any sale-path read change in the PR. Keep the choice inside the existing confirmation and leave pass-through files alone. No activity entry.
+Watcher conditions (23 Dec, 18:32, 18:58, 23:00, 23:26 and 23:52) · Cap additions at 620 product lines and 770 test lines for the reviewed fixes and report the costliest path before exceeding it. Keep the day-off search result per department and business day across polls for up to one minute. Time menu-state before and after. Report any sale-path read change in the PR. Keep the choice inside the existing confirmation and leave pass-through files alone. No activity entry.
 
 Run each case failing then passing, one file at a time in its package (`pnpm exec vitest run <file> --maxWorkers=2`). Keep the till selection and box validation in their respective `closed-order.ts` helpers so capped files only delegate. Build on #6967 for its existing main prices.
 
 - [ ] **Next, last, day off** (`menu-timetable.test.ts`). Add `closedOrderMenus(tx, zoneId, at)` beside `resolveDepartmentService`. Reuse `service.lastOrders.runs` for today’s next service, otherwise today’s last. Without either, search `resolveDepartmentDays` backwards including special days, in batches up to `HOURS_RANGE_MAX_DAYS` (366). Stop at the first day with a service. Without a match omit the button. Both offers routes and menu-state add `service.closedOrder` with occurrence key, main ID and published main/staff IDs. Preserve open, default and orderable flags.
 - [ ] **Only this order** (`till-app-menu-timetable.test.ts`). Require `take-orders` here, A2302’s department notice, open zone and eligible menus. Call `openOrderMenu` on phone Counter. Apply choices locally to `menusOffered`, picker, grid, search, set menus and `ZoneOfferIndex` checks. Preserve held menus and caches. Bind to session, zone and Counter basket or table visit/bill through seating, autosave, partial sends and retries. Recheck on poll. Clear when service opens, on leaving, after a successful Park, discard, reset, final Send/Pay or identity change.
 - [ ] **Breakfast coffee costs 2,00 € from either menu** (`till-api.service-periods.test.ts`). This base prices the selected offer (`working-order-pricing.ts:759–772`). Reuse #6967’s `pricingMenuId`, `mainMenuOffers` and `basketPriceOffer` after it lands. Use Drinks’ 1,50 € only when the chosen main lacks that product or size. Compare tile, search, refresh, quote and stored total.
-- [ ] **Early coffee reaches Bar once with Bar configured for Any other time** (`counter-bill-payments.test.ts`). Extend A1626’s `ClosedZoneConfirmation` and parser with an optional service choice (zone and occurrence key). Never set `closedZoneId` from it. Reuse that path for Park, placement, rounds and fresh payment baskets. Carry the choice on station previews too. Keep `lateSend` independent. Recheck destination prices. Check new lines only (basket via `createOpenOrder`, edits via `working-order-line-edit-plan.ts`, moved rounds via `priceTabRound`). Leave saved prices alone. Resolve once in `priceOrderLines` at box time for the actual zone. Relax only `menu_period.not_running` for matching offers. Keep permissions, stock, versions, saved prices and real stops. Before opening there is no station question for a service that has yet to start. At Place exclude matching early/day-off lines from `judgeLateUnsent`’s fallback (`working-order-late-send.ts:330–341`).
+- [ ] **Early coffee reaches Bar once with Bar configured for Any other time** (`counter-bill-payments.test.ts`). Extend A1626’s `ClosedZoneConfirmation` and parser with an optional service choice (zone and occurrence key). Never set `closedZoneId` from it. Reuse that path for Park, placement, rounds and fresh payment baskets. Carry the choice on station previews too. Keep `lateSend` independent. Recheck destination prices. Check new lines only (basket via `createOpenOrder`, edits via `working-order-line-edit-plan.ts`, moved rounds via `priceTabRound`). Leave saved prices alone. Resolve once in `priceOrderLines` at box time for the actual zone. Relax only `menu_period.not_running` for matching offers. Keep permissions, stock, versions, saved prices and real stops. Before opening there is no station question for a service that has yet to start. For shared menus, use the confirmed round’s new dishes and keep the usual station question for ambiguous saved dishes. At Place exclude matching early/day-off lines from `judgeLateUnsent`’s fallback (`working-order-late-send.ts:330–341`).
 - [ ] **Dinner still asks Kitchen** (`till-app-drafts-send.test.ts`, `till-api.service-periods.test.ts`). Pass the service choice through both draft previews and `submitDraft → placeGroups → priceTabRound`. Verify absent/stale choices grant nothing, refusal writes nothing and agreement or PIN followed by retry sends once. Check the next order and second till stay closed. Run `{customer-menu-public,guest-order,collection-order}.test.ts` for guest isolation.
 - [ ] Update picker and `#till-menu` in all five guides. Check both screens and themes at 390/1280 px including Galician. Include `Design rule change:` in the PR. Get lane P’s pass before requesting landing.
 
@@ -33,8 +33,8 @@ Run each case failing then passing, one file at a time in its package (`pnpm exe
 
 ```text
 Land-check:
-product: 360-590
-tests: 320-710
+product: 360-620
+tests: 320-770
 files:
 - apps/server/src/closed-zone-refusal.ts
 - apps/server/src/guide/ca-ES-valencia/going-live.md

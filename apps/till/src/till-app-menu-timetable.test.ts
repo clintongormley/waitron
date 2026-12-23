@@ -1585,6 +1585,17 @@ describe("an open table's order", () => {
     expect(tableScreen(el).closedOrder).toEqual({ zoneId: "zone-comedor", occurrenceKey: "today" });
     expect(browser().store.lines).toHaveLength(1);
     expect(browser().store.lines[0]!.blocked).toBeUndefined();
+    Object.assign(api, answeredPartyAllergy(el));
+    const { store } = browser();
+    emit(tableScreen(el), "submit-draft", {
+      groups: [{ release: "fire", lineIndexes: [0] }],
+      store,
+      sent: [...store.lines],
+    });
+    await vi.waitFor(() => expect(drafts.submitDraft).toHaveBeenCalledOnce());
+    await flush(el);
+    expect(tableScreen(el).closedOrder).toBeUndefined();
+    expect(tableScreen(el).menus.some((menu) => menu.orderable)).toBe(false);
   });
 
   it("shows the early main price on the staff tile shared with an ended service", async () => {

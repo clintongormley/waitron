@@ -14,7 +14,6 @@ import { venueMomentAt } from "@waitron/reporting";
 import { AppError } from "@waitron/shared";
 import {
   lastOrderDishes,
-  lastOrdersInstant,
   offeredKey,
   stopInstant,
   stopInstants,
@@ -174,7 +173,12 @@ export async function confirmLateDishes(
  * the request confirms it, `"mark"` marks it with no confirmer.
  */
 export type LateUnsentMode =
-  { ask: LateSendConfirmation | undefined; zoneConfirmation?: ClosedZoneConfirmation } | "mark";
+  | {
+      ask: LateSendConfirmation | undefined;
+      zoneConfirmation?: ClosedZoneConfirmation;
+      previouslyUnsent?: ReadonlySet<string>;
+    }
+  | "mark";
 /**
  * Judge stored dishes about to fire as entry judges a new one, and mark the late ones before they
  * fire, so their tickets print the mark. A dish already marked was judged when it was entered or by
@@ -193,6 +197,7 @@ export async function lateUnsentDishes(
     lines,
     routing,
     mode === "mark" ? undefined : mode.zoneConfirmation,
+    mode === "mark" ? undefined : mode.previouslyUnsent,
   );
   if (judged === null) return;
   const { departmentId, late } = judged;
@@ -239,6 +244,7 @@ export async function judgeLateUnsent(
   lines: readonly Pick<FireableLine, "id" | "parentLineId">[],
   routing: ReturnType<typeof routingOnce>,
   confirmation?: ClosedZoneConfirmation,
+  previouslyUnsent?: ReadonlySet<string>,
 ): Promise<{ departmentId: string; late: LateUnsentDish[] } | null> {
   if (lines.length === 0) return null;
   const order = await VENUE_SERVICE.findOrderContext(tx, orderId);
@@ -324,37 +330,23 @@ export async function judgeLateUnsent(
   const next =
     service.periodOccurrenceKey === null &&
     hours?.runs.find((run) => run.start > hours.minute && run.start < run.end);
-  let openedAt: string | undefined;
   const cutoffLate: LateUnsentDish[] = [];
   const ended: EndedDish[] = [];
   const unplaced: { line: (typeof pending)[number]; context: LineContext }[] = [];
   for (const line of pending) {
     const context = contextOf.get(line.lineId);
     if (context === undefined) continue;
+    // Only a new dish priced in this round is known to belong to the next service.
     if (
-      hours &&
       next &&
+      previouslyUnsent &&
+      !previouslyUnsent.has(line.dishId) &&
       context.departmentId === zone.departmentId &&
       next.menuIds.includes(context.menuId) &&
-      periodOf.has(context.menuId) &&
-      (!confirmation?.closedOrder ||
-        (confirmation.closedOrder.zoneId === zone.zoneId &&
-          confirmation.closedOrder.occurrenceKey === next.occurrenceKey))
-    ) {
-      // A shared menu alone cannot distinguish a saved lunch from an early dinner.
-      const prior = [...hours.runs]
-        .reverse()
-        .find((run) => run.end <= hours.minute && run.menuIds.includes(context.menuId));
-      if (prior) {
-        openedAt ??= (
-          await tx
-            .select({ at: workingOrders.openedAt })
-            .from(workingOrders)
-            .where(eq(workingOrders.id, orderId))
-        )[0]!.at;
-        if (openedAt >= lastOrdersInstant(hours, prior.end)) continue;
-      }
-    }
+      confirmation?.closedOrder?.zoneId === zone.zoneId &&
+      confirmation.closedOrder.occurrenceKey === next.occurrenceKey
+    )
+      continue;
     const decision = routed.get(line.lineId);
     if (decision !== undefined) {
       if (decision.stopped)
