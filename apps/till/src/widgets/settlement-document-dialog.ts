@@ -779,30 +779,27 @@ export class TillSettlementDocumentDialog extends TillTicketView {
         this.#close();
       }}
     >
-      ${
-        emailed
-          ? html`<p role="status" data-emailed-to>
-              ${
-                unread
-                  ? t(full ? "invoice.delivery_read_failed" : "paid.receipt_read_failed")
-                  : medium === "email" && status === "sent"
-                    ? fill(t("invoice.pay_emailed_to"), { address: this.emailedTo! })
-                    : t(full ? "invoice.delivery_sending" : "paid.receipt_sending")
-              }
-            </p>`
-          : html`<div data-undelivered>${formMessage(reason)}</div>
-              ${this.canPrintReceipt ? this.renderDelivery() : nothing}`
-      }
+      ${emailed ? nothing : html`<div data-undelivered>${formMessage(reason)}</div>`}
       ${
         unread
-          ? html`<wt-button
-              variant="secondary"
-              data-test="refresh-receipt"
-              ?disabled=${this.originalReceiptBusy}
-              @click=${() => this.dispatchEvent(new CustomEvent("refresh-receipt", { bubbles: true, composed: true }))}
-              >${t("find_page.retry")}</wt-button
-            >`
-          : nothing
+          ? failedReadPanel(
+              t(full ? "invoice.delivery_read_failed" : "paid.receipt_read_failed"),
+              () =>
+                void this.dispatchEvent(
+                  new CustomEvent("refresh-receipt", { bubbles: true, composed: true }),
+                ),
+            )
+          : emailed
+            ? html`<p role="status" data-emailed-to>
+                ${
+                  medium === "email" && status === "sent"
+                    ? fill(t("invoice.pay_emailed_to"), { address: this.emailedTo! })
+                    : t(full ? "invoice.delivery_sending" : "paid.receipt_sending")
+                }
+              </p>`
+            : this.canPrintReceipt
+              ? this.renderDelivery()
+              : nothing
       }
       ${renderOpenInvoiceEmailDialog(this, this.emailAction() !== null)}
       <wt-form-actions slot="footer" .error=${this.actionError}>${done}</wt-form-actions>
