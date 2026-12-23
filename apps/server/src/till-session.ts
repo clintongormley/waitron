@@ -369,8 +369,9 @@ export async function assertRequestDevice(
   provenDevices.set(c, session.deviceId);
 }
 
-/** Whether `session`'s device may deliver an invoice from this request: its profile may print
- * receipts and the request proves that device. A request without the proof answers false. */
+/** Whether a delivery status read may show the addresses emailed to and offer an A4 retry: the
+ * profile of `session`'s device may print receipts and the request proves that device. A request
+ * without the proof answers false. */
 export async function mayDeliverInvoice(
   deps: DeviceAuthDeps,
   c: Context,

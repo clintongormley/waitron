@@ -38,7 +38,7 @@ export interface CustomerChangeFlowDeps {
   readOffer(): void;
   /** The receipt the ticket shows now: a new object at each opening. */
   receipt(): object | null;
-  /** Whether this till may print receipts, as Find a bill's resend and reprint of a document ask. */
+  /** Whether this till may print receipts. */
   printsReceipts(): boolean;
   /** The ticket's own latest read of `saleId`'s deliveries, undefined before its first, while the
    * ticket reads that sale's deliveries itself; null otherwise. */

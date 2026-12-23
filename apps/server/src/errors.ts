@@ -83,7 +83,7 @@ declare module "@waitron/shared" {
     /** No ready month file on the box for this person. */
     "tax_office.download_missing": Record<string, never>;
     "invoice_delivery.full_invoice_required": Record<string, never>;
-    /** Find a bill emails a full invoice only when it is a corrective. */
+    /** Find a bill does not email this full invoice. */
     "invoice_delivery.corrective_only": Record<string, never>;
     /** Paper instead of A4 would print nowhere: the till resolves no receipt printer. */
     "invoice_delivery.receipt_unavailable": Record<string, never>;

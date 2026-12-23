@@ -388,13 +388,6 @@ const ROUTES: readonly Row[] = [
     forbidden("invoice_delivery_to_receipt"),
     {},
   ],
-  [
-    "POST",
-    `/api/transactions/${id}/deliveries/${id}/retry`,
-    "print-receipt",
-    forbidden("invoice_delivery_retry"),
-    {},
-  ],
   ordering("POST", `/api/transactions/${id}/full-invoice/preview`),
   ordering("POST", `/api/transactions/${id}/full-invoice`),
   [
@@ -409,13 +402,6 @@ const ROUTES: readonly Row[] = [
     `/api/sales/${id}/deliveries/${id}/to-receipt`,
     "print-receipt",
     forbidden("invoice_delivery_to_receipt"),
-    {},
-  ],
-  [
-    "POST",
-    `/api/sales/${id}/deliveries/${id}/retry`,
-    "print-receipt",
-    forbidden("invoice_delivery_retry"),
     {},
   ],
   ["POST", `/api/sales/${id}/receipt`, "print-receipt", forbidden("receipt"), {}],
@@ -595,7 +581,7 @@ const EXTERNAL_ACTION_ROUTES: readonly RouteGroup[] = [
       "print-receipt",
     ],
     basis:
-      'Take-orders or any payment action, as Reopen; print-receipt as well to print or email it. This file: "closes a reopened bill with no changes on a till with any one of these actions", "refuses closing a reopened bill on a till that neither takes orders nor takes payment, filing nothing", "refuses Print the bill on a reopened bill on a till without print-receipt, filing nothing" and "refuses Email on a reopened bill on a till without print-receipt, filing nothing"',
+      'Take-orders or any payment action, as Reopen; print-receipt as well to print it. This file: "closes a reopened bill with no changes on a till with any one of these actions", "refuses closing a reopened bill on a till that neither takes orders nor takes payment, filing nothing", "refuses Print the bill on a reopened bill on a till without print-receipt, filing nothing" and "passes Email on a reopened bill, on a till without print-receipt but with %s, to the route\'s own checks"',
     routes: ["POST /api/working-orders/:id/close-reopened"],
   },
   {
@@ -704,6 +690,16 @@ const EXTERNAL_ACTION_ROUTES: readonly RouteGroup[] = [
       "POST /api/department-transfers/:id/accept",
       "POST /api/department-transfers/:id/decline",
       "POST /api/department-transfers/:id/withdraw",
+    ],
+  },
+  {
+    proof: "matching request (source)",
+    actions: ["take-orders", "take-cash", "hand-keyed-card-payment", "integrated-card-payment"],
+    basis:
+      'Take-orders or any payment action, and never print-receipt. This file: "refuses %s, an email, on a till that prints but takes neither payments nor orders" and "passes %s, an email, on a till with only %s, to the route\'s own checks"; the POST deliveries routes ask the same for an email and print-receipt for a print',
+    routes: [
+      "POST /api/sales/:id/deliveries/:deliveryId/retry",
+      "POST /api/transactions/:saleId/deliveries/:deliveryId/retry",
     ],
   },
   {
@@ -1214,6 +1210,55 @@ describe("each till route checks the profile action it needs", () => {
       expect({ status: answer.status, error: answer.body.error }).toEqual(expected);
     });
   }
+});
+
+describe("emailing a document needs a till that takes payments or orders, not one that prints", () => {
+  const emailing = [
+    "take-orders",
+    "take-cash",
+    "integrated-card-payment",
+    "hand-keyed-card-payment",
+  ] as const;
+  const email = { medium: "email", recipient: "ana@example.com", requestKey: randomUUID() };
+  const again = { requestKey: randomUUID() };
+  const EMAIL_ROUTES = [
+    [`/api/sales/${id}/deliveries`, email, "invoice_delivery", "working_order.not_found"],
+    [
+      `/api/sales/${id}/deliveries/${id}/retry`,
+      again,
+      "invoice_delivery_retry",
+      "working_order.not_found",
+    ],
+    [`/api/transactions/${id}/deliveries`, email, "invoice_delivery", "sale.not_found"],
+    [
+      `/api/transactions/${id}/deliveries/${id}/retry`,
+      again,
+      "invoice_delivery_retry",
+      "sale.not_found",
+    ],
+  ] as const;
+
+  it.each(EMAIL_ROUTES)(
+    "refuses %s, an email, on a till that prints but takes neither payments nor orders",
+    async (path, body, action) => {
+      const others = CAPABILITY_FLAGS.filter((flag) => !emailing.some((one) => one === flag));
+      expect(others).toContain("print-receipt");
+      const answer = await send((await signIn(others)).cookie, "POST", path, body);
+      expect({ status: answer.status, error: answer.body.error }).toEqual(forbidden(action));
+    },
+  );
+
+  it.each(
+    EMAIL_ROUTES.flatMap(([path, body, , missing]) =>
+      emailing.map((action) => [path, action, body, missing] as const),
+    ),
+  )(
+    "passes %s, an email, on a till with only %s, to the route's own checks",
+    async (path, action, body, missing) => {
+      const answer = await send((await signIn([action])).cookie, "POST", path, body);
+      expect(answer.body.error?.code).toBe(missing);
+    },
+  );
 });
 
 it.each([
@@ -1754,7 +1799,7 @@ describe("the person's permission and the profile's action are both needed", () 
     const billId = await changedReopenedBill();
     const before = reopenWrites();
 
-    for (const how of ["print", "unchanged"] as const) {
+    for (const how of ["print", "unchanged", "email"] as const) {
       const refused = await closeReopened(cookie, billId, how);
       expect({ status: refused.status, error: refused.body.error }, how).toEqual(
         forbidden("take-orders"),
@@ -1777,19 +1822,25 @@ describe("the person's permission and the profile's action are both needed", () 
     expect(reopenWrites()).toEqual(before);
   });
 
-  it("refuses Email on a reopened bill on a till without print-receipt, filing nothing", async () => {
-    const { cookie } = await signIn(["take-cash"]);
-    const billId = await changedReopenedBill();
-    const before = reopenWrites();
+  it.each([
+    "take-orders",
+    "take-cash",
+    "integrated-card-payment",
+    "hand-keyed-card-payment",
+  ] as const)(
+    "passes Email on a reopened bill, on a till without print-receipt but with %s, to the route's own checks",
+    async (action) => {
+      const { cookie } = await signIn([action]);
+      const billId = await changedReopenedBill();
 
-    const refused = await closeReopened(cookie, billId, "email");
+      const answer = await closeReopened(cookie, billId, "email");
 
-    expect({ status: refused.status, error: refused.body.error }).toEqual(
-      forbidden("invoice_delivery"),
-    );
-    expect(await statusOfBill(billId)).toBe("open");
-    expect(reopenWrites()).toEqual(before);
-  });
+      expect(answer.body.error).toEqual({
+        code: "management.request_invalid",
+        params: { field: "recipient" },
+      });
+    },
+  );
 
   it("refuses Reopen naming a table on a till without take-orders, filing nothing", async () => {
     const everything = (await signIn(CAPABILITY_FLAGS)).cookie;

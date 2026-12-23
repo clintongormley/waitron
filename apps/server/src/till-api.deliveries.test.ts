@@ -134,6 +134,14 @@ interface Venue {
 
 let nifCounter = 0;
 const NO_DRAWER = CAPABILITY_FLAGS.filter((flag) => flag !== "open-cash-drawer");
+/** Any one of these lets a till email a sale's document. */
+const EMAILS = [
+  "take-orders",
+  "take-cash",
+  "integrated-card-payment",
+  "hand-keyed-card-payment",
+] as const;
+const NO_EMAIL = NO_DRAWER.filter((flag) => !EMAILS.some((action) => action === flag));
 
 async function venue(): Promise<Venue> {
   nifCounter += 1;
@@ -2205,7 +2213,26 @@ describe("a receipt original that failed before an email original was sent", () 
 });
 
 describe("POST /api/sales/:id/deliveries/:deliveryId/retry (email again)", () => {
-  it("requires a session and the device's print-receipt action, writing nothing", async () => {
+  it.each(["", "?medium=email"])(
+    "is offered, as an email is, only on a till that takes payments or orders (deliveries%s)",
+    async (query) => {
+      const v = await venue();
+      const { orderId } = await invoice(v);
+      await endedEmail(v, orderId, "failed");
+      const offered = async (capabilities: readonly string[]) => {
+        const path = `/api/sales/${orderId}/deliveries${query}`;
+        return (await send(v, "GET", path, undefined, await till(v, capabilities))).body!.actions;
+      };
+
+      expect(await offered(NO_EMAIL)).toMatchObject({ email: null, retryOriginal: null });
+      expect(await offered(["take-orders"])).toMatchObject({
+        email: { designation: "original" },
+        retryOriginal: { medium: "email" },
+      });
+    },
+  );
+
+  it("requires a session and a device that takes payments or orders, writing nothing", async () => {
     const v = await venue();
     const { orderId, saleId } = await invoice(v);
     const failed = await endedEmail(v, orderId, "failed");
@@ -2216,10 +2243,7 @@ describe("POST /api/sales/:id/deliveries/:deliveryId/retry (email again)", () =>
       body: JSON.stringify({ requestKey: randomUUID() }),
     });
     expect(denied.status).toBe(401);
-    const restricted = await till(
-      v,
-      NO_DRAWER.filter((flag) => flag !== "print-receipt"),
-    );
+    const restricted = await till(v, NO_EMAIL);
     expect(await retry(v, orderId, failed, randomUUID(), restricted)).toEqual({
       status: 403,
       body: {

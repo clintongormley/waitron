@@ -265,7 +265,9 @@ Se a mesa segue aberta, escolle a conta pagada e preme **⋮** → **Factura com
 o tícket. Tamén podes abrilo en **Busca unha conta ou tícket**. No tícket, escolle **Convérteo en
 factura completa**. Introduce os datos do cliente, escolle como enviar a factura en **Envía a
 factura** e preme de novo **Convérteo en factura completa**. Waitron emite un abono polo
-tícket, emite no seu lugar a factura completa e ábrea. Se despois fas unha devolución, aplícase
+tícket, emite no seu lugar a factura completa e ábrea. Se algún dos dous non se pode imprimir nin
+enviar por correo, aparece en **Avisos** do panel de control. Se Waitron non enviou ningún nin a unha
+impresora nin por correo, imprime ou envía por correo a factura completa máis tarde desde **Busca unha conta ou tícket** e o abono envíase con ela. Se despois fas unha devolución, aplícase
 á factura completa.
 
 Para cambiar o cliente dunha factura completa, ábrea en **Busca unha conta ou tícket** e escolle
@@ -446,8 +448,8 @@ tíckets para unha copia compacta.
 Desde aí tamén podes enviar por correo unha corrección de factura, unha factura de anulación ou
 unha factura completa feita a partir dun tícket. Escolle **Envía por correo electrónico** ou,
 se fallou o envío, **Volve enviar o correo**, agás se o servidor de correo rexeitou o enderezo.
-Se unha corrección de factura ou unha factura de anulación aínda non chegou ao cliente, tamén
-podes enviala á impresora de tíckets. Mentres agarda na cola da impresora de oficina ou do correo,
+Se unha corrección de factura, unha factura de anulación ou unha factura completa feita a partir dun
+tícket aínda non chegou ao cliente, tamén podes enviala á impresora de tíckets. Mentres agarda na cola da impresora de oficina ou do correo,
 preme **Imprime en {printer}**, onde verás o nome da impresora de tíckets. Se falla a impresión,
 comproba o destino que indica **Volve tentar imprimir o orixinal** ou escolle a impresora de
 tíckets que se indica.
@@ -2095,6 +2097,8 @@ Cando vexas a confirmación da devolución nunha conta que suma 0,00 €, escol
 ten factura, Cobra comeza en **Pagamento parcial**. Se quere un documento propio, escolle a
 opción do lado. Di **Factura propia** se o pagamento ten datos de factura completa e **Tícket
 propio** nos demais casos. En **Un importe**, escolle antes de premer **Cobra**.
+Se o documento non se pode imprimir nin enviar por correo, aparece en **Avisos** do panel de control.
+Ábreo en **Busca unha conta ou tícket** para imprimilo.
 
 Despois de escoller un documento propio, escolle **Usa unha factura completa** para introducir
 os datos do cliente e como enviar a factura. Logo escolle **Usa para este pagamento**.
@@ -2296,6 +2300,8 @@ Nunha conta de mesa, abre **Cobra** e escolle **Adía o pagamento**. Se aparece 
 escóllea primeiro. Comproba a conta, a factura e o total e confirma. Waitron emite a factura
 se aínda non se emitiu e pecha a conta definitivamente. Non rexistra máis pagamentos para a
 conta, nin agora nin máis tarde. Desde ese momento, na conta aparece **Pagamento aprazado**.
+Se a factura non se pode imprimir nin enviar por correo, aparece en **Avisos** do panel de control.
+Imprímea desde **Pedidos**.
 Se a conta xa ten un pagamento, Waitron consérvao e o total que ves é o que queda por pagar.
 Se a conta está pendente de pagamento ou os clientes marcharon sen pagar, tamén podes abrila
 en **Busca unha conta ou tícket** e escoller aí **Adía o pagamento**.

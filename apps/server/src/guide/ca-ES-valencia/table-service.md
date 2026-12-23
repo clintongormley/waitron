@@ -233,7 +233,9 @@ Si la taula continua oberta, selecciona el compte pagat i tria **⋮** → **Fac
 També el pots obrir en **Busca un compte o tiquet**. En el tiquet, tria **Passa a factura completa**.
 Introduïx les dades del client, tria com
 enviar-la en **Envia la factura** i torna a triar **Passa a factura completa**. Waitron emet
-un abonament del tiquet, després la factura completa en el seu lloc, i obri la factura completa. Una devolució
+un abonament del tiquet, després la factura completa en el seu lloc, i obri la factura completa. Si algun dels
+dos no es pot imprimir ni enviar per correu, apareix en **Avisos** del tauler. Si Waitron no n’ha enviat cap ni a una
+impressora ni per correu, imprimix o envia per correu la factura completa més tard des de **Busca un compte o tiquet**, i l’abonament s’envia amb la factura. Una devolució
 feta després va en la factura completa.
 
 Per a canviar el client d’una factura completa, obri-la en **Busca un compte o tiquet** i tria **Canvia el
@@ -383,7 +385,7 @@ Per a una factura completa antiga sense compte, una correcció de factura o una 
 impressora de tiquets per a una còpia compacta.
 Una correcció de factura, una factura d’anul·lació o una factura completa feta a partir d’un tiquet també es poden enviar per correu des d’allí: tria
 **Envia per correu electrònic**, o **Torna a enviar el correu** després d’un enviament fallit, tret que el servidor de correu haja rebutjat
-l’adreça. Una correcció de factura o una factura d’anul·lació que no ha
+l’adreça. Una correcció de factura, una factura d’anul·lació o una factura completa feta a partir d’un tiquet que no ha
 arribat al client també pot eixir per la impressora de tiquets. Mentre encara estiga en cua per a la impressora
 d’oficina o el correu, prem **Imprimix en {printer}**, que nomena la impressora de tiquets. Si la impressió
 falla, comprova la destinació que indica **Torna a provar d’imprimir l’original** o tria en el seu lloc la impressora de tiquets indicada.
@@ -2067,6 +2069,8 @@ Quan veges la confirmació de la devolució en un compte de 0,00 €, tria **Efe
 **Cobra** comença en **Pagament parcial**. Si el client vol el seu propi document, tria l’opció del
 costat. Diu **Factura separada** quan el pagament té dades de factura completa i **Tiquet separat** en
 els altres casos. En **Un import**, tria abans de prémer **Cobra**.
+Si el document no es pot imprimir ni enviar per correu, apareix en **Avisos** del tauler: obri’l en **Busca
+un compte o tiquet** per a imprimir-lo.
 
 Després de triar l’opció separada, tria **Fes una factura completa** per a introduir les dades del
 client i com s’ha d’enviar la factura, i després tria **Fes servir per a este pagament**. **Fes una
@@ -2256,6 +2260,8 @@ tria’l primer).
 Comprova el compte, la factura i el total, i després confirma. Waitron emet la factura si encara no
 s’ha emés i tanca el compte definitivament. No registra cap altre pagament per al compte, ni ara ni
 més tard, i a partir d’eixe moment el compte mostra **Pagament ajornat**.
+Si la factura no es pot imprimir ni enviar per correu, apareix en **Avisos** del tauler: imprimix-la des de
+**Comandes** allí.
 Si el compte ja té un pagament, Waitron el conserva, i el total que es mostra és el que encara es deu.
 Per a un compte que espera el pagament, o un compte els clients del qual se n’han anat sense pagar,
 també el pots obrir en **Busca un compte o tiquet** i triar-hi **Ajorna el pagament**.

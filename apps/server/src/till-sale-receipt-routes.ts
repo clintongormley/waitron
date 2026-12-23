@@ -3,7 +3,11 @@ import { readJsonBody, requireBodyUuid } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
 import { eq } from "drizzle-orm";
 import type { Hono } from "hono";
-import { assertDeviceCapability } from "./device-session.js";
+import {
+  assertDeviceCapability,
+  assertMayEmailDocument,
+  takesOrdersOrPayment,
+} from "./device-session.js";
 import {
   requestPrintDelivery,
   requestEmailDelivery,
@@ -12,7 +16,6 @@ import {
 } from "./invoice-delivery-actions.js";
 import {
   readInvoiceDeliveryState,
-  type OfferedPrinter,
   readReceiptEmailDeliveries,
   readInvoiceDeliveries,
 } from "./invoice-delivery-status.js";
@@ -25,8 +28,8 @@ import {
   saleReceiptLayout,
   type OriginalReceiptPrint,
   readOriginalReceiptPrint,
-  resolveInvoicePrinter,
 } from "./receipt-print.js";
+import { invoicePrinterOffer } from "./reissue-credit-delivery.js";
 import { requestCfg } from "./request-config.js";
 import { requireUuidId, requireRecipient } from "./till-request-fields.js";
 import { run, runBodyIds } from "./till-api-errors.js";
@@ -176,7 +179,7 @@ export function mountTillSaleReceiptRoutes(
     }
     const state = (await readInvoiceDeliveryState(tx, sale.id, {
       emailAvailable: false,
-      printers: () => tillInvoicePrinters(tx, session),
+      printers: invoicePrinterOffer(tx, requestCfg(deps.cfg, session)),
     }))!;
     return { receipt: state.receipt, withdrawn: state.receiptPrinterWithdrawn };
   }
@@ -206,14 +209,6 @@ export function mountTillSaleReceiptRoutes(
     return sale.id;
   }
 
-  async function tillInvoicePrinters(
-    tx: Transaction,
-    session: { deviceId: string },
-  ): Promise<OfferedPrinter[]> {
-    const printer = await resolveInvoicePrinter(tx, requestCfg(deps.cfg, session).origin);
-    return printer === undefined ? [] : [printer];
-  }
-
   app.get("/api/sales/:id/deliveries", (c) =>
     run(c, log, async () => {
       const session = await requireSession(deps, c);
@@ -221,7 +216,7 @@ export function mountTillSaleReceiptRoutes(
       const receiptEmail = c.req.query("medium") === "email";
       const canDeliverInvoice = !receiptEmail && (await mayDeliverInvoice(deps, c, session));
       const read = async (tx: Transaction, saleId: string) => {
-        const transport = await readEmailTransport(tx);
+        const transport = takesOrdersOrPayment(session.device) && (await readEmailTransport(tx));
         if (receiptEmail) {
           return readReceiptEmailDeliveries(tx, saleId, {
             emailAvailable: await canEmailInvoice(tx, { kind: "sale", saleId }, transport),
@@ -232,7 +227,7 @@ export function mountTillSaleReceiptRoutes(
             canEmailInvoice(tx, { kind: "sale", saleId: sale.id }, transport),
           includeInvoiceRecipientEmail: canDeliverInvoice,
           offerA4Retry: canDeliverInvoice,
-          printers: () => tillInvoicePrinters(tx, session),
+          printers: invoicePrinterOffer(tx, requestCfg(deps.cfg, session)),
           testPages: deps.testPages,
         });
       };
@@ -256,15 +251,17 @@ export function mountTillSaleReceiptRoutes(
   app.post("/api/sales/:id/deliveries", (c) =>
     run(c, log, async () => {
       const session = await requireSession(deps, c);
-      await assertDeviceCapability(deps, c, "print-receipt", "invoice_delivery", session.device);
-      await assertRequestDevice(deps, c, session);
-      const id = requireUuidId(c.req.param("id"), "working_order.not_found");
       const body = await readJsonBody<{
         medium?: unknown;
         requestKey?: unknown;
         printerId?: unknown;
         recipient?: unknown;
       }>(c);
+      if (body.medium === "email") assertMayEmailDocument(session.device, "invoice_delivery");
+      else
+        await assertDeviceCapability(deps, c, "print-receipt", "invoice_delivery", session.device);
+      await assertRequestDevice(deps, c, session);
+      const id = requireUuidId(c.req.param("id"), "working_order.not_found");
       if (body.medium !== "print" && body.medium !== "email")
         throw new AppError("management.request_invalid", { field: "medium" });
       const requestKey = requireBodyUuid(body.requestKey, "requestKey");
@@ -278,7 +275,7 @@ export function mountTillSaleReceiptRoutes(
               tx,
               { backend: deps.backend, cfg },
               { id: saleId, readTicket },
-              () => tillInvoicePrinters(tx, session),
+              invoicePrinterOffer(tx, cfg),
               { ...request, printerId, offerA4Retry: true },
             );
           const [version, ...corrections] = await receiptCopiesOf(
@@ -341,7 +338,7 @@ export function mountTillSaleReceiptRoutes(
           tx,
           { backend: deps.backend, cfg },
           { id: saleId, workingOrderId: id },
-          () => tillInvoicePrinters(tx, session),
+          invoicePrinterOffer(tx, cfg),
           deliveryId,
           { requestKey, personId: session.personId },
         );
@@ -353,13 +350,7 @@ export function mountTillSaleReceiptRoutes(
   app.post("/api/sales/:id/deliveries/:deliveryId/retry", (c) =>
     run(c, log, async () => {
       const session = await requireSession(deps, c);
-      await assertDeviceCapability(
-        deps,
-        c,
-        "print-receipt",
-        "invoice_delivery_retry",
-        session.device,
-      );
+      assertMayEmailDocument(session.device, "invoice_delivery_retry");
       await assertRequestDevice(deps, c, session);
       const id = requireUuidId(c.req.param("id"), "working_order.not_found");
       const deliveryId = c.req.param("deliveryId");

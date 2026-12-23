@@ -63,6 +63,7 @@ import {
   reportInvoicePrintJob,
   resendInvoicePrintJob,
 } from "./invoice-print.js";
+import { recordReceiptUndelivered } from "./receipt-undelivered.js";
 import { decodeTicket } from "./testing/decode-ticket.js";
 import { seedReissuedReceipt } from "./testing/reissued-receipt.js";
 import { RECEIPT_OUT_OF_DATE, saleReceiptLayout } from "./receipt-print.js";
@@ -477,6 +478,29 @@ it("answers a repeated Find a bill email and email retry with their attempts whi
   });
   expect(await rows()).toEqual(written);
 });
+it("offers a failed email again, and an email, only to a device that takes payments or orders", async () => {
+  const { sale, app } = await emailableCorrective();
+  const path = `/api/transactions/${sale.id}/deliveries`;
+  const email = { medium: "email", recipient: "ana@example.com", requestKey: randomUUID() };
+  const { json } = await send(app, venue.cookie, "POST", path, email);
+  await inTx(venue, async (tx) => {
+    await startInvoiceEmail(tx, json.id as string);
+    await abandonInvoiceEmail(tx, json.id as string, new Date());
+  });
+  const offered = async (capabilities: string[]) => {
+    const profileId = await profile();
+    await inTx(venue, (tx) =>
+      tx.update(deviceProfiles).set({ capabilities }).where(eq(deviceProfiles.id, profileId)),
+    );
+    return (await send(app, venue.cookie, "GET", path)).json.actions;
+  };
+
+  expect(await offered(["print-receipt"])).toMatchObject({ email: null, retryOriginal: null });
+  expect(await offered(["take-orders"])).toMatchObject({
+    email: { designation: "original" },
+    retryOriginal: { medium: "email" },
+  });
+});
 it.each([
   ["failed", "mail.address_refused", "mail.address_refused"],
   ["failed", "email.test_refused", "email.test_refused"],
@@ -791,6 +815,27 @@ it("the new delivery paths refuse order-linked sales and simplified invoices wit
   }
   expect(await snapshot()).toEqual(before);
   expect(await jobs()).toEqual(printed);
+});
+it("refuses to email a receipt listed as not delivered that belongs to no bill, writing nothing", async () => {
+  const id = await billlessSale(venue);
+  await inTx(venue, (tx) => recordReceiptUndelivered(tx, id, venue.operatorId));
+  const rows = () =>
+    inTx(venue, (tx) =>
+      tx.select().from(invoiceDeliveries).where(eq(invoiceDeliveries.saleId, id)),
+    );
+  const before = await rows();
+  expect(before).toMatchObject([{ medium: "receipt", status: "failed" }]);
+  const path = `/api/transactions/${id}/deliveries`;
+  const refused = { status: 409, json: { code: "invoice_delivery.full_invoice_required" } };
+  expect(await send(venue.app, venue.cookie, "GET", path)).toMatchObject(refused);
+  expect(
+    await send(venue.app, venue.cookie, "POST", path, {
+      medium: "email",
+      recipient: "ana@example.com",
+      requestKey: randomUUID(),
+    }),
+  ).toMatchObject(refused);
+  expect(await rows()).toEqual(before);
 });
 it("orderless writes require device proof while reads and handover need no print capability", async () => {
   const id = (

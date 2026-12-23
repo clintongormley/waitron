@@ -13,7 +13,7 @@ import { reprintJobOn } from "./print-job-reprint.js";
 import { deletePrinter } from "./printer-delete.js";
 import { enqueueOriginalReceipt } from "./receipt-print.js";
 import { advanceBills, type AdvanceVenue } from "./testing/advance-bills.js";
-import { inTx, seatedWith, takeCashContribution } from "./testing/bill-venue.js";
+import { inTx, seatedWith, send, takeCashContribution } from "./testing/bill-venue.js";
 import { bookedParty, provisionBookingVenue } from "./testing/booked-party.js";
 import { setReceiptContact } from "./testing/full-invoice-give-back.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -180,6 +180,36 @@ describe("a booking payment sent to the venue's printer", () => {
     expect(await deliveriesOf(full.advanceSaleId)).toMatchObject([
       { medium: "receipt", status: "failed" },
     ]);
+  });
+
+  it("a listed receipt a bill has since taken off is emailed from Find a bill as the original", async () => {
+    const { billId, advanceSaleId } = await bookedParty(at, "Set dinner", {
+      invoice: "ticket",
+      amount: "40.00",
+    });
+    expect(await alertsOf(venue(), advanceSaleId)).toEqual(["failed"]);
+    const app = venue().appWith({ invoiceEmailAvailable: () => Promise.resolve(true) });
+    const email = () =>
+      send(app, venue().cookie, "POST", `/api/transactions/${advanceSaleId}/deliveries`, {
+        medium: "email",
+        recipient: "ana@example.test",
+        requestKey: randomUUID(),
+      });
+    expect((await email()).json.code).toBe("invoice_delivery.full_invoice_required");
+    const taken = await send(
+      app,
+      venue().cookie,
+      "POST",
+      `/api/working-orders/${billId}/booking-payments`,
+      { submissionId: randomUUID(), advanceSaleId },
+    );
+    expect(taken.status, JSON.stringify(taken.json)).toBe(200);
+
+    expect(await email()).toMatchObject({
+      status: 200,
+      json: { medium: "email", designation: "original", status: "queued" },
+    });
+    expect(await alertsOf(venue(), advanceSaleId)).toEqual([]);
   });
 
   it("with a printer deleted after it was chosen, nothing prints and the receipt is listed as not delivered", async () => {

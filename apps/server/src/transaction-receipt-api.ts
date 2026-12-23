@@ -1,6 +1,7 @@
 import type { Hono } from "hono";
 import { and, eq } from "drizzle-orm";
 import {
+  invoiceDeliveries,
   isReceiptPrinter,
   printers,
   printJobs,
@@ -15,7 +16,12 @@ import { enqueuePrintJob } from "@waitron/printing";
 import { readJsonBody, requireBodyUuid } from "@waitron/server-kit";
 import { AppError, isUuid, saleId as brandSaleId } from "@waitron/shared";
 import { advancesTakenOff } from "./advance-taken-off.js";
-import { assertDeviceCapability, type DeviceBinding } from "./device-session.js";
+import {
+  assertDeviceCapability,
+  assertMayEmailDocument,
+  takesOrdersOrPayment,
+  type DeviceBinding,
+} from "./device-session.js";
 import { readOfferedPrinters } from "./document-printer-offers.js";
 import { resolveTransactionScope } from "./find-bill-transactions.js";
 import type { Logger } from "./logger.js";
@@ -31,7 +37,7 @@ import {
   switchToReceipt,
 } from "./invoice-delivery-actions.js";
 import { readInvoiceDeliveryState } from "./invoice-delivery-status.js";
-import { isRestoredAdvance, owesRestoredAdvance } from "./receipt-undelivered.js";
+import { isUndeliveredAdvance, owesUndeliveredAdvance } from "./receipt-undelivered.js";
 import { canEmailInvoice } from "./invoice-email-contact.js";
 import { deliversAsFullInvoice } from "./invoice-selection.js";
 import { resendInvoicePrintJob } from "./invoice-print.js";
@@ -40,11 +46,15 @@ import {
   enqueueOriginalReceipt,
   enqueueReceiptCopy,
   requireReceiptBytes,
-  resolveInvoicePrinter,
   resolveReceiptPrinter,
   saleReceiptLayout,
   type DevicePrinter,
 } from "./receipt-print.js";
+import {
+  invoicePrinterOffer,
+  owesInvoiceMadeFromReceipt,
+  printOwedCredit,
+} from "./reissue-credit-delivery.js";
 import { requestCfg } from "./request-config.js";
 import { requireRecipient } from "./till-request-fields.js";
 import type { Run } from "./till-api-errors.js";
@@ -58,10 +68,8 @@ import { readOfferedReceiptLanguages } from "./venue-locale.js";
 import { withEmailFailure } from "./unsent-email-cause.js";
 import { checkZones } from "./zone-access.js";
 import "./errors.js";
-/**
- * Find a bill emails a corrective or a full invoice made from a past receipt, never another
- * orderless F1. The status and both email writes ask this.
- */
+/** Whether `sale` is a corrective or a full invoice made from a receipt, which Find a bill may
+ * email. */
 async function emailsFromFindABill(
   tx: Transaction,
   sale: { id: string; correctsSaleId: string | null },
@@ -72,6 +80,17 @@ async function emailsFromFindABill(
     .from(saleReissues)
     .where(eq(saleReissues.invoiceSaleId, sale.id));
   return reissue !== undefined;
+}
+async function deliveryRequested(
+  tx: Transaction,
+  id: string,
+  requestKey: string,
+): Promise<boolean> {
+  const [made] = await tx
+    .select({ id: invoiceDeliveries.id })
+    .from(invoiceDeliveries)
+    .where(and(eq(invoiceDeliveries.saleId, id), eq(invoiceDeliveries.requestKey, requestKey)));
+  return made !== undefined;
 }
 function parsedId(value: string): string {
   if (!isUuid(value)) throw new AppError("sale.not_found", { saleId: value });
@@ -109,14 +128,17 @@ export function mountTransactionReceiptApi(
     return sale;
   }
 
-  /** Email may also carry a simplified invoice, so its routes here check the document first. */
+  /** Email may also carry a simplified invoice, so its routes here check the document first. The
+   * `requestKey` of a delivery already made passes, so its repeat is answered once it has gone. */
   async function emailableSale(
     tx: Transaction,
     session: Parameters<typeof checkZones>[1],
     id: string,
+    requestKey: string,
   ): Promise<string> {
     const sale = await orderlessSale(tx, session, id);
-    if (await owesRestoredAdvance(tx, id)) return id;
+    if (await owesUndeliveredAdvance(tx, id)) return id;
+    if (await deliveryRequested(tx, id, requestKey)) return id;
     if (!deliversAsFullInvoice(sale))
       throw new AppError("invoice_delivery.full_invoice_required", {});
     if (!(await emailsFromFindABill(tx, sale)))
@@ -142,17 +164,14 @@ export function mountTransactionReceiptApi(
     options: { withEmail: boolean; includeInvoiceRecipientEmail?: boolean },
   ) {
     const state = await readInvoiceDeliveryState(tx, id, {
-      includeSimplifiedEmail: await isRestoredAdvance(tx, id),
+      includeSimplifiedEmail: await isUndeliveredAdvance(tx, id),
       emailAvailable: options.withEmail
         ? async (sale) =>
             canEmailInvoice(tx, { kind: "sale", saleId: sale.id }, await readEmailTransport(tx))
         : false,
       includeInvoiceRecipientEmail: options.includeInvoiceRecipientEmail,
       testPages: deps.testPages,
-      printers: async () => {
-        const printer = await resolveInvoicePrinter(tx, requestCfg(deps.cfg, session).origin);
-        return printer === undefined ? [] : [printer];
-      },
+      printers: invoicePrinterOffer(tx, requestCfg(deps.cfg, session)),
     });
     if (state === null) throw new AppError("invoice_delivery.full_invoice_required", {});
     return state;
@@ -160,16 +179,19 @@ export function mountTransactionReceiptApi(
 
   /**
    * The delivery status Find a bill shows. Recipient addresses are shown only when
-   * `canDeliverInvoice`, as `GET /api/sales/:id/deliveries` shows them.
+   * `canDeliverInvoice`, and email is offered only to a device {@link assertMayEmailDocument}
+   * passes, as in `GET /api/sales/:id/deliveries`.
    */
   async function deliveryStatus(
     tx: Transaction,
-    session: { deviceId: string },
+    session: { deviceId: string; device: DeviceBinding },
     sale: { id: string; correctsSaleId: string | null },
     canDeliverInvoice: boolean,
   ) {
     const state = await readState(tx, session, sale.id, {
-      withEmail: (await emailsFromFindABill(tx, sale)) || (await owesRestoredAdvance(tx, sale.id)),
+      withEmail:
+        takesOrdersOrPayment(session.device) &&
+        ((await emailsFromFindABill(tx, sale)) || (await owesUndeliveredAdvance(tx, sale.id))),
       includeInvoiceRecipientEmail: canDeliverInvoice,
     });
     const { current } = state.status;
@@ -281,10 +303,7 @@ export function mountTransactionReceiptApi(
           tx,
           { backend: deps.backend, cfg },
           await orderlessSale(tx, session, id),
-          async () => {
-            const printer = await resolveInvoicePrinter(tx, cfg.origin);
-            return printer === undefined ? [] : [printer];
-          },
+          invoicePrinterOffer(tx, cfg),
           c.req.param("deliveryId"),
           { requestKey, personId: session.personId },
         ),
@@ -325,22 +344,24 @@ export function mountTransactionReceiptApi(
   app.post("/api/transactions/:saleId/deliveries", (c) =>
     run(c, log, async () => {
       const session = await requireSession(deps, c);
-      await assertDeviceCapability(deps, c, "print-receipt", "invoice_delivery", session.device);
-      await assertRequestDevice(deps, c, session);
-      const id = parsedId(c.req.param("saleId"));
       const body = await readJsonBody<{
         medium?: unknown;
         requestKey?: unknown;
         printerId?: unknown;
         recipient?: unknown;
       }>(c);
+      if (body.medium === "email") assertMayEmailDocument(session.device, "invoice_delivery");
+      else
+        await assertDeviceCapability(deps, c, "print-receipt", "invoice_delivery", session.device);
+      await assertRequestDevice(deps, c, session);
+      const id = parsedId(c.req.param("saleId"));
       if (body.medium !== "print" && body.medium !== "email")
         throw new AppError("management.request_invalid", { field: "medium" });
       const requestKey = requireBodyUuid(body.requestKey, "requestKey");
       if (body.medium === "email") {
         const recipient = requireRecipient(body.recipient);
         const attempt = await withTransaction(deps.db, async (tx) =>
-          requestEmailDelivery(tx, await emailableSale(tx, session, id), {
+          requestEmailDelivery(tx, await emailableSale(tx, session, id, requestKey), {
             requestKey,
             personId: session.personId,
             recipient,
@@ -363,10 +384,7 @@ export function mountTransactionReceiptApi(
             },
           },
           sale,
-          async () => {
-            const printer = await resolveInvoicePrinter(tx, cfg.origin);
-            return printer === undefined ? [] : [printer];
-          },
+          invoicePrinterOffer(tx, cfg),
           { requestKey, printerId, personId: session.personId },
         );
       });
@@ -376,23 +394,22 @@ export function mountTransactionReceiptApi(
   app.post("/api/transactions/:saleId/deliveries/:deliveryId/retry", (c) =>
     run(c, log, async () => {
       const session = await requireSession(deps, c);
-      await assertDeviceCapability(
-        deps,
-        c,
-        "print-receipt",
-        "invoice_delivery_retry",
-        session.device,
-      );
+      assertMayEmailDocument(session.device, "invoice_delivery_retry");
       await assertRequestDevice(deps, c, session);
       const id = parsedId(c.req.param("saleId"));
       const body = await readJsonBody<{ requestKey?: unknown }>(c);
       const requestKey = requireBodyUuid(body.requestKey, "requestKey");
       const attempt = await withTransaction(deps.db, async (tx) =>
-        retryEmailDelivery(tx, await emailableSale(tx, session, id), c.req.param("deliveryId"), {
-          requestKey,
-          personId: session.personId,
-          transport: async () => (await deps.invoiceEmailAvailable?.(tx)) === true,
-        }),
+        retryEmailDelivery(
+          tx,
+          await emailableSale(tx, session, id, requestKey),
+          c.req.param("deliveryId"),
+          {
+            requestKey,
+            personId: session.personId,
+            transport: async () => (await deps.invoiceEmailAvailable?.(tx)) === true,
+          },
+        ),
       );
       return c.json(attempt);
     }),
@@ -460,7 +477,11 @@ export function mountTransactionReceiptApi(
           });
           if (!duplicate) return;
           copy = job;
-        } else if (ticket.corrects?.replacement === true || (await owesRestoredAdvance(tx, id))) {
+        } else if (
+          ticket.corrects?.replacement === true ||
+          (await owesUndeliveredAdvance(tx, id)) ||
+          (await owesInvoiceMadeFromReceipt(tx, id))
+        ) {
           const original = await enqueueOriginalReceipt(tx, cfg, ticket, id, {
             printers: async () => printer,
             personId: session.personId,
@@ -468,7 +489,10 @@ export function mountTransactionReceiptApi(
           });
           if (original === "not_queued") return;
           if (original !== "exists") {
-            if (!original.receiptCopy) return;
+            if (!original.receiptCopy) {
+              await printOwedCredit(tx, deps, id, session.personId, printer);
+              return;
+            }
             copy = original;
           }
         }

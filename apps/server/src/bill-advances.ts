@@ -38,6 +38,7 @@ import { money } from "./bill-allocation.js";
 import { pinnedAt, type IssueAdvances } from "./issue-moment.js";
 import { saleReceiptFacts } from "./receipt-guests.js";
 import { enqueueOriginalReceipt, type PrinterLookup } from "./receipt-print.js";
+import { recordUndeliveredUnlessPrintable } from "./receipt-undelivered.js";
 import { readReceiptOrder } from "./receipt-order.js";
 import { optionalDocument } from "./optional-document.js";
 import { readSaleOperationDescription } from "./sale-operation-description.js";
@@ -100,7 +101,7 @@ export async function paymentOnAccountLines(
  * its applied money at the area's dine-in rate on the payment's local day, of the invoice kind and
  * customer stored on the payment, settled by one tender carrying the payment's money and tip, linked
  * to its bill in `bill_advances`, and sent as the payment chose, else queued on the receipt printer
- * `printers` resolves.
+ * `printers` resolves, else recorded as not delivered unless its device can still print it.
  */
 export async function issueAdvance(
   tx: Transaction,
@@ -139,20 +140,19 @@ export async function issueAdvance(
     paidOn,
   );
 
+  const selected = await selectOrderInvoice(
+    tx,
+    deps.backend,
+    cfg,
+    workingOrderId,
+    applied,
+    paymentInvoiceChoice(payment, order!.receiptLocale),
+  );
   const { saleId } = await recordSale(tx, deps.backend, {
     receipt: await saleReceiptFacts(tx, workingOrderId, null, null),
     origin: cfg.origin,
     nodeId: cfg.nodeId,
-    ...(
-      await selectOrderInvoice(
-        tx,
-        deps.backend,
-        cfg,
-        workingOrderId,
-        applied,
-        paymentInvoiceChoice(payment, order!.receiptLocale),
-      )
-    ).sale,
+    ...selected.sale,
     operationDescription:
       (await readSaleOperationDescription(tx, cfg, { kind: "order", orderId: workingOrderId })) ===
       ""
@@ -193,14 +193,23 @@ export async function issueAdvance(
       });
   }
   if ((await reserveStagedInvoiceDelivery(tx, saleId)) === true) return { saleId };
-  await optionalDocument(tx, "enqueueAdvanceReceipt", saleId, async () => {
+  const printed = await optionalDocument(tx, "enqueueAdvanceReceipt", saleId, async () => {
     // Built as Find a bill's copy is, so a duplicate prints what the original printed.
     const ticket = await readTransactionReceipt(deps.backend, tx, cfg, saleId);
-    await enqueueOriginalReceipt(tx, cfg, ticket, saleId, {
+    const made = await enqueueOriginalReceipt(tx, cfg, ticket, saleId, {
       printers: await saleReceiptLookup(tx, cfg, saleId, printers),
       personId: paymentStaffId(payment),
     });
+    return typeof made === "object";
   });
+  if (printed !== true)
+    await recordUndeliveredUnlessPrintable(
+      tx,
+      cfg,
+      { id: saleId, full: selected.invoiceType === "F1" },
+      payment.requestedBy,
+      printers,
+    );
   return { saleId };
 }
 

@@ -435,6 +435,24 @@ const PAYMENT_ACTIONS = [
   "hand-keyed-card-payment",
 ] as const satisfies readonly ProfileAction[];
 
+/** Whether `device` takes orders or any payment; `null` (no device) counts as one that does. */
+export function takesOrdersOrPayment(device: DeviceBinding | null): boolean {
+  return (
+    device === null ||
+    profileAllows(device, "take-orders") ||
+    PAYMENT_ACTIONS.some((action) => profileAllows(device, action))
+  );
+}
+
+/**
+ * On the till's routes, emailing a sale's document needs a profile that takes orders or any
+ * payment; it need not print. `label` is the refusal's `action` param; `null` (no device) passes.
+ */
+export function assertMayEmailDocument(device: DeviceBinding | null, label: string): void {
+  if (!takesOrdersOrPayment(device))
+    throw new AppError("device.forbidden_action", { action: label });
+}
+
 /** Whether a reopen of a printed bill on this device may stop its unserved dishes: no device, or a
  * profile that takes orders. */
 export function mayStopDishes(device: DeviceBinding | null): boolean {
@@ -450,7 +468,6 @@ export function assertMayReopenPrinted(
   device: DeviceBinding | null,
   { stopsDishes }: { stopsDishes: boolean },
 ): void {
-  if (mayStopDishes(device)) return;
-  if (!stopsDishes && PAYMENT_ACTIONS.some((action) => profileAllows(device!, action))) return;
+  if (stopsDishes ? mayStopDishes(device) : takesOrdersOrPayment(device)) return;
   throw new AppError("device.forbidden_action", { action: "take-orders" });
 }
