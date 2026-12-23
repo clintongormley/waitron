@@ -22,6 +22,7 @@ import {
   receiptReprints,
   printJobs,
   isReceiptPrinter,
+  collectionSchedule,
 } from "@waitron/db";
 import {
   type Decimal,
@@ -312,7 +313,10 @@ async function readBillLines(tx: Transaction, billId: string): Promise<OrderLine
       total: workingOrderLines.lineTotal,
       listUnitPrice: workingOrderLines.listUnitPriceGross,
       setMenuLineId: workingOrderLines.setMenuLineId,
-      online: sql<number>`${workingOrderLines.phoneId} is not null`,
+      online: sql<number>`${workingOrderLines.phoneId} is not null or (
+        ${workingOrderLines.creditedTo} is null and exists (
+          select 1 from ${collectionSchedule} c where c.order_id = ${workingOrderLines.workingOrderId}
+        ))`,
       creditedTo: workingOrderLines.creditedTo,
       creditedToName: persons.displayName,
     })

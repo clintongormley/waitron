@@ -17,6 +17,7 @@ import { COLLECTION_SETTINGS, readCollectionTimes } from "@waitron/venue-service
 import { verifyOrderKey } from "./collection-key.js";
 import { checkCollection, placeCollectionOrder } from "./collection-send.js";
 import { refreshOnlinePayment, startOnlinePayment } from "./online-payment.js";
+import { readOrderDetail } from "./orders-detail.js";
 import { abandonExpiredOrders } from "./online-payment-result.js";
 import { runServiceCommand } from "./parties.js";
 import { at, collectionLunch } from "./testing/collection-lunch.js";
@@ -184,6 +185,10 @@ it("saves the order for the time asked and answers with its key", async () => {
       },
     ],
   });
+  const detail = await withTransaction(suite.db, (tx) =>
+    readOrderDetail(tx, workingOrderId, "all", false),
+  );
+  expect(detail).toMatchObject({ lines: [{ online: true, creditedTo: null }] });
 });
 
 it.each([
