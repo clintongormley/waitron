@@ -80,7 +80,7 @@ export async function guestTableHeader(
         ? "not_offered"
         : row.callingAt
           ? "calling"
-          : row.comingAt
+          : row.comingAt && at.getTime() - Date.parse(row.comingAt) < 120_000
             ? "coming"
             : "none",
     ordering: { state, bookedFor },

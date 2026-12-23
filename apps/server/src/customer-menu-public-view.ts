@@ -1,3 +1,4 @@
+import { withTransaction } from "@waitron/db";
 import { checkTableOrder, placeTableOrder } from "./guest-send.js";
 import { answer, checkCollection, placeCollectionOrder } from "./collection-send.js";
 import { collectionOrderView } from "./collection-view.js";
@@ -440,6 +441,8 @@ function tableReads(
         if ("error" in result) return null;
         return { pass: scan.pass, endsAt: scan.endsAt, table: result.table };
       }),
+    call: (pass: string, what: "waiter" | "bill", billId?: string, language?: string) =>
+      withTransaction(db, (tx) => summary(tx, pass, now(), billId, language, what)),
     table: (pass: string, billId?: string, language?: string) =>
       db.withReadTransaction((tx) => summary(tx, pass, now(), billId, language)),
   };
