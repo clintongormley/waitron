@@ -19,7 +19,7 @@ import {
   stillOwed,
   stillToPay,
 } from "./bill-state.js";
-import { owesPayment } from "./paid-payment.js";
+import { nextPaidBill, owesPayment } from "./paid-payment.js";
 
 afterEach(() => setLocale("en"));
 
@@ -457,6 +457,27 @@ describe("leftToPay", () => {
     ],
   ])("reads %s", (_, over, left) => {
     expect(leftToPay(bill(over))).toBe(left);
+  });
+});
+
+describe("nextPaidBill", () => {
+  const first = bill({ workingOrderId: "wo-1", billNumber: 1 });
+  const second = bill({ workingOrderId: "wo-2", billNumber: 2 });
+  const third = bill({ workingOrderId: "wo-3", billNumber: 3 });
+  const waiting = { ...first, hasPayments: true, reserved: "10.00" };
+
+  it("passes over a bill waiting cards take all of for the next one with an amount to pay", () => {
+    expect(nextPaidBill([waiting, second, third], "wo-2")).toBe(third);
+  });
+
+  it("offers the first bill while a waiting card leaves some of it to pay", () => {
+    const partly = { ...waiting, reserved: "4.00" };
+    expect(nextPaidBill([partly, second, third], "wo-2")).toBe(partly);
+  });
+
+  it("offers the first owing bill when waiting cards take all of each", () => {
+    const both = [waiting, second, { ...third, hasPayments: true, reserved: "10.00" }];
+    expect(nextPaidBill(both, "wo-2")).toBe(waiting);
   });
 });
 

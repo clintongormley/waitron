@@ -11,6 +11,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { holdDiscount } from "./testing/bill-discounts.js";
 import type { Logger } from "./logger.js";
 import {
+  cashPayment,
   inTx,
   placedCounterBillMovedTo,
   provisionBillVenue,
@@ -104,7 +105,7 @@ it("reports what a bill's saved unsent dishes add, at a table with two unpaid bi
   expect(unsentOf(bills, first)).toBeUndefined();
 });
 
-it("counts a bill presented for payment towards two unpaid bills", async () => {
+it("reports a bill's unsent dishes beside a bill presented for payment", async () => {
   const party = await seatedWith(venue, "Octopus");
   const presented = await placedCounterBillMovedTo(venue, counterZone, party);
   await saveDraft(party.partyId, party.tabId, ["Small beer"]);
@@ -113,7 +114,7 @@ it("counts a bill presented for payment towards two unpaid bills", async () => {
   expect(unsentOf(bills, party.tabId)).toBe("3.00");
 });
 
-it("does not count a bill left unpaid towards two unpaid bills", async () => {
+it("reports a bill's unsent dishes when the table's other bill was left unpaid", async () => {
   const { partyId, first, second } = await table(true);
   await saveDraft(partyId, second!, ["Small beer"]);
   const departed = await request("POST", `/api/parties/${partyId}/unpaid-departure`, {
@@ -126,10 +127,22 @@ it("does not count a bill left unpaid towards two unpaid bills", async () => {
   expect(departed.status, JSON.stringify(departed.json)).toBe(200);
   const bills = await billList(partyId);
   expect(bills.find(({ workingOrderId }) => workingOrderId === first)?.leftUnpaid).toBe(true);
-  expect(unsentOf(bills, second!)).toBeUndefined();
+  expect(unsentOf(bills, second!)).toBe("3.00");
+  expect(unsentOf(bills, first)).toBeUndefined();
 });
 
-it("reports nothing at a table with one unpaid bill", async () => {
+it("reports a bill's unsent dishes when the table's other bill is paid", async () => {
+  const { partyId, first, second } = await table(true);
+  await saveDraft(partyId, second!, ["Small beer"]);
+  const paid = await cashPayment(venue, venue.cookie, first, "20.00");
+  expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+  const bills = await billList(partyId);
+  expect(bills.find(({ workingOrderId }) => workingOrderId === first)?.status).toBe("settled");
+  expect(unsentOf(bills, second!)).toBe("3.00");
+  expect(unsentOf(bills, first)).toBeUndefined();
+});
+
+it("reports nothing at a table with one bill only", async () => {
   const { partyId, first } = await table(false);
   await saveDraft(partyId, first, ["Small beer"]);
   expect(unsentOf(await billList(partyId), first)).toBeUndefined();

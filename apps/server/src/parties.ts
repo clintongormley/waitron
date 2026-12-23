@@ -193,7 +193,7 @@ export interface PartyBill {
   dining: Dining;
   diningChoice: DiningChoice;
   /** What the dishes saved unsent on an open bill add to its total, as the box quotes them; only
-   * the table's bill list sets it, at a table with two or more unpaid bills. */
+   * the table's bill list sets it, at a table with another bill, paid or not. */
   unsentAmount?: string;
 }
 

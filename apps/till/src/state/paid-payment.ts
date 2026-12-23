@@ -1,7 +1,7 @@
 import { compareDecimal, decimal } from "@waitron/shared";
 import type { PartyBill } from "../api/floor-api.js";
 import type { BillPaymentView } from "../api/payments-api.js";
-import { shownBills, stillOwed, stillToPay } from "./bill-state.js";
+import { payOf, shownBills, stillOwed, stillToPay } from "./bill-state.js";
 import { moneyPlus } from "./bill-payment.js";
 
 export type PaidPayment = Pick<BillPaymentView, "method" | "change" | "tip"> & {
@@ -24,6 +24,10 @@ export function owesPayment(bill: PartyBill): boolean {
   return stillToPay(bill) && compareDecimal(decimal(stillOwed(bill)), decimal("0")) > 0;
 }
 
+/** The first owing bill with an amount to pay, else the first whose waiting cards take all of it. */
 export function nextPaidBill(bills: PartyBill[], paidId?: string) {
-  return shownBills(bills).find((bill) => bill.workingOrderId !== paidId && owesPayment(bill));
+  const owed = shownBills(bills).filter(
+    (bill) => bill.workingOrderId !== paidId && owesPayment(bill),
+  );
+  return owed.find((bill) => payOf(bill) !== null) ?? owed[0];
 }

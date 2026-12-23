@@ -11,7 +11,7 @@ import {
   pageAt,
   resetPage,
 } from "../widgets/test-helpers.js";
-import { setLocale } from "../i18n/t.js";
+import { setLocale, t } from "../i18n/t.js";
 import "./till-table-order-screen.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import type { PartyBill, TableParty, TableState } from "../api/floor-api.js";
@@ -409,24 +409,80 @@ describe("A803 switcher: the table screen's bill switcher", () => {
     }
   });
 
-  it("keeps the amount on one line beside a long name in the phone sheet", async () => {
-    await pageAt(390, 844, 130);
-    try {
-      const billName = "W".repeat(40);
-      const el = await mountScreen([...one, partyBill("wo-2", 2, "1234.56", { billName })], "wo-1");
-      const picker = switcher(el)!;
-      await userEvent.click(picker.shadowRoot!.querySelector("button")!);
-      const row = picker.querySelector('[data-switch-bill="wo-2"] wt-menu-row')!.shadowRoot!;
-      const amount = row.querySelector(".value")!;
-      expect(amount.textContent).toBe("€1,234.56");
-      expect(getComputedStyle(amount).fontSize).toBe("18px");
-      const text = document.createRange();
-      text.selectNodeContents(amount);
-      expect(text.getClientRects()).toHaveLength(1);
-    } finally {
-      await resetPage();
-    }
-  });
+  it.each([
+    ["en", "€1,234.56"],
+    ["es", "1234,56\u00a0€"],
+    ["gl-ES", "1\u00a0234,56\u00a0€"],
+  ])(
+    "in %s, keeps the amount on one line beside a long name in the phone sheet",
+    async (locale, said) => {
+      await pageAt(390, 844, 130);
+      try {
+        setLocale(locale);
+        const billName = "W".repeat(40);
+        const el = await mountScreen(
+          [...one, partyBill("wo-2", 2, "1234.56", { billName })],
+          "wo-1",
+        );
+        const picker = switcher(el)!;
+        await userEvent.click(picker.shadowRoot!.querySelector("button")!);
+        const row = picker.querySelector('[data-switch-bill="wo-2"] wt-menu-row')!.shadowRoot!;
+        const amount = row.querySelector(".value")!;
+        expect(amount.textContent).toBe(said);
+        expect(getComputedStyle(amount).fontSize).toBe("18px");
+        const text = document.createRange();
+        text.selectNodeContents(amount);
+        expect(text.getClientRects()).toHaveLength(1);
+      } finally {
+        await resetPage();
+      }
+    },
+  );
+
+  it.each(["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"])(
+    "in %s, keeps the bill's name clear and whole beside a card payment in progress on a phone",
+    async (locale) => {
+      await pageAt(390, 844, 130);
+      try {
+        setLocale(locale);
+        const waiting = { hasPayments: true, reserved: "54.00" };
+        const billName = "Birthday party by the window";
+        const el = await mountScreen(
+          [
+            ...one,
+            partyBill("wo-2", 2, "54.00", waiting),
+            partyBill("wo-3", 3, "54.00", { ...waiting, billName }),
+          ],
+          "wo-1",
+        );
+        const picker = switcher(el)!;
+        await userEvent.click(picker.shadowRoot!.querySelector("button")!);
+        const sheet = actionSheetPart(picker.shadowRoot!, "sheet");
+        await slidIn(sheet);
+        const textBox = (node: Element) => {
+          const text = document.createRange();
+          text.selectNodeContents(node);
+          return text.getBoundingClientRect();
+        };
+        for (const id of ["wo-2", "wo-3"]) {
+          const choice = picker.querySelector(`[data-switch-bill="${id}"]`)!;
+          const row = choice.querySelector("wt-menu-row")!.shadowRoot!;
+          const name = textBox(row.querySelector(".label")!);
+          const said = textBox(row.querySelector(".value")!);
+          expect.soft(billChoiceText(choice, "value")).toBe(t("bill_pay.reserved"));
+          expect.soft(said.left - name.right).toBeGreaterThanOrEqual(8);
+          expect.soft(name.left).toBeGreaterThanOrEqual(choice.getBoundingClientRect().left);
+          expect.soft(said.right).toBeLessThanOrEqual(sheet.getBoundingClientRect().right);
+          expect.soft(said.bottom).toBeLessThanOrEqual(choice.getBoundingClientRect().bottom);
+          expect
+            .soft(page.getByRole("menuitemradio", { name: t("bill_pay.reserved") }).elements())
+            .toContain(choice);
+        }
+      } finally {
+        await resetPage();
+      }
+    },
+  );
 
   it("paints a named, divided sheet with roomy rows on a phone", async () => {
     await pageAt(390, 844);

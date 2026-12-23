@@ -166,15 +166,18 @@ export class TableOrderPaySummary {
     return this.options.payPending && this.billDraftLines(draft).length > 0;
   }
 
-  /** Pay's amount, or `null` while {@link payQuoteOut} or when waiting cards take all of it. A bill
-   * whose overpayment Bill actions words keeps its amount, as it is worded only beside one; a
-   * balance's `overpaid` alone, which counts the waiting cards, is not worded there. */
+  /** Pay's amount, or `null` while {@link payQuoteOut} or {@link cardsTakePay}. */
   payAmount(draft: WorkingOrderStore | null): string | null {
+    return this.payQuoteOut(draft) || this.cardsTakePay(draft) ? null : this.#payEstimate(draft);
+  }
+
+  /** Waiting cards take all of Pay's amount. A bill whose overpayment Bill actions words keeps its
+   * amount, as it is worded only beside one; a balance's `overpaid` alone, which counts the waiting
+   * cards, is not worded there. */
+  cardsTakePay(draft: WorkingOrderStore | null): boolean {
     const overpaid =
       cancelledRefundAmount(this.balanceShown()) ?? this.options.shownBill?.overpaid ?? "0";
-    const none =
-      this.payQuoteOut(draft) || (this.#cardsTakeAll(draft) && overpaidOf({ overpaid }) === null);
-    return none ? null : this.#payEstimate(draft);
+    return this.#cardsTakeAll(draft) && overpaidOf({ overpaid }) === null;
   }
 
   /** What the unsent dishes of the bill on screen add, as Pay counts them; undefined while Pay could

@@ -136,6 +136,7 @@ export class TableOrderTopBar {
         this.options.host.tableHeading,
       ),
       shownOwes: hideAmount ? null : this.options.pay().payAmount(draft),
+      shownCardsTakeAll: this.options.pay().cardsTakePay(draft),
       newBillBusy: this.options.host.newBillBusy,
       place: () => this.options.placeOrderPanels(),
       onSwitch: this.switchBill,
