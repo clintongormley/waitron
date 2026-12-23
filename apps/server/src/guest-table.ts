@@ -224,6 +224,7 @@ async function guestCourses(
   const offers = menuItemIds.length
     ? (await VENUE_SERVICE.listZoneOffers(tx, zoneId, { menuItemIds, withDefault: false })).offers
     : [];
+  offers.push(...setMenuCopies.flatMap((copy) => copy.offers));
   const byItem = new Map(offers.map((offer) => [offer.id, offer]));
   const lists = new Map(
     offers.map((offer) => [offer.id, offerModifiers(offer, languages).options]),

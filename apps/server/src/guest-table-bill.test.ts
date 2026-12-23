@@ -141,6 +141,10 @@ it("shows the set price once and links its dish to that set", async () => {
     defaultContentLanguage: "es",
   });
   await withTransaction(suite.db, async (tx) => {
+    await tx
+      .update(products)
+      .set({ customerName: { es: "Flan", en: "Caramel pudding" } })
+      .where(eq(products.id, fixture.copy.productId));
     const root = await requireMenuRoot(tx, fixture.copy.menuId);
     await tx
       .update(sections)
@@ -149,9 +153,12 @@ it("shows the set price once and links its dish to that set", async () => {
     fixture.copy.versionId = await publishWorkingMenu(tx, fixture.copy.fullMenuId);
   });
   const { billId, menuLineId, dishId, partyId } = await setMenuBill(fixture);
-  expect((await readBill(billId, fixture.venue.tables.zoneId, "en")).setMenus).toMatchObject([
-    { name: "Lunch special" },
-  ]);
+  const english = await readBill(billId, fixture.venue.tables.zoneId, "en");
+  expect(english.courses[0]!.dishes[0]).toMatchObject({
+    name: "Caramel pudding",
+    setMenu: menuLineId,
+  });
+  expect(english.setMenus).toMatchObject([{ name: "Lunch special" }]);
   await saveSetMenuDraft(
     fixture.venue,
     { partyId, tabId: billId },
