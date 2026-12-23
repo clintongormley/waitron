@@ -1023,7 +1023,7 @@ plat, toca’l per triar-ne una variant i veure’n el preu.
 
 Si no hi ha cap carta disponible, el punt de venda t’indica el motiu. Si el departament
 està tancat i torna a obrir avui, veuràs a quina hora. Si pots entrar al tauler i canviar
-l’horari, **Horari d’obertura** l’obre en una altra pestanya. Si encara no hi ha cap carta
+l’horari, **Horari d’obertura** l’obre en una altra pestanya. Si no hi ha cap carta
 publicada i pots gestionar les cartes al tauler, veuràs **Cartes**.
 
 Escriu el nom d’un plat a **Cerca a la carta** per trobar-lo a la carta de la pantalla i a les altres cartes

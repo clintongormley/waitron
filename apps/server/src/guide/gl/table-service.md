@@ -1151,7 +1151,7 @@ de prezos, toca o prato para escoller unha variante e ver o seu prezo.
 
 Se non hai carta dispoñible, o punto de venda indícache o motivo. Se o departamento
 está pechado e volve abrir hoxe, verás a que hora. Se podes entrar no panel e cambiar
-o horario, **Horario de apertura** ábreo noutra lapela. Se aínda non hai ningunha carta
+o horario, **Horario de apertura** ábreo noutra lapela. Se non hai ningunha carta
 publicada e podes xestionar as cartas no panel, verás **Cartas**.
 
 Escribe o nome dun prato en **Busca na carta** para atopalo na carta da pantalla e nas demais

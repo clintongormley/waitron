@@ -710,6 +710,7 @@ export const valencianOrderEntry = {
   "menu.breadcrumb": "On estàs en la carta",
   "menu.clear_search": "Esborra la busca",
   "menu.no_zone_menu": "No hi ha carta per a esta zona.",
+  "menu.opens": "{department}: tancat, obri a les {time}.",
   "menu.no_results": "No hi ha cap producte que hi coincidisca",
   "menu.no_results_any_menu": "No hi ha cap producte que hi coincidisca en cap carta",
   "menu.no_results_this_menu": "No hi ha cap producte que hi coincidisca en esta carta",

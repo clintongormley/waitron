@@ -172,7 +172,8 @@ it("uses the Valencian verb when asking staff to open the Dashboard", () => {
 it.each([
   ["bill_pay.zero_menu_confirm", "n’obri el tiquet"],
   ["paid.open_delivery", "Obri les opcions de lliurament"],
-] as const)("uses the Valencian verb for the Pay message %s", (key, wording) => {
+  ["menu.opens", "obri a les {time}"],
+] as const)("uses the Valencian verb for the message %s", (key, wording) => {
   expect(t(key, "ca-ES-valencia")).toContain(wording);
 });
 
