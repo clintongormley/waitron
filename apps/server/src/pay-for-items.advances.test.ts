@@ -468,6 +468,136 @@ describe("paying a second bill for dishes from a reopened bill that holds an adv
     steps.ok(await finish());
   });
 
+  /** The second bill's €4.00 at a reader that does not answer, which staff then choose to replace;
+   * `below` first takes €3.00 more off the first, €2.50 under its advance. */
+  async function fourReplaced(below: boolean) {
+    const { firstId, secondId } = await twoBills("0.50");
+    const { finish } = await atReader(() => pay(secondId, "4.00", "reader"));
+    if (below) await steps.discount(firstId, "Soup bowl", "3.00");
+    current.venue.db.run(sql`update bill_payments set reader_choice = 'replace'
+      where working_order_id = ${secondId}`);
+    return { firstId, secondId, finish };
+  }
+
+  it.each(WAYS)(
+    "refuses €6.00 by %s before money moves while a replaced €4.00 could complete the second and the first is €2.50 below its advance",
+    async (way) => {
+      const { secondId, finish } = await fourReplaced(true);
+      const before = await snapshot();
+      const asked = collects();
+
+      const shown = await pay(secondId, "6.00", way, true);
+      const paid = await pay(secondId, "6.00", way);
+
+      expect(refused(shown)).toEqual([409, "bill.overpaid"]);
+      expect(refused(paid)).toEqual([409, "bill.overpaid"]);
+      expect(collects()).toBe(asked);
+      expect(await snapshot()).toEqual(before);
+      expect(steps.ok(await finish()).json).toMatchObject({ outcome: "received" });
+      expect((await steps.balance(secondId)).outstanding).toBe("6.00");
+    },
+  );
+
+  it("refuses €3.00 while two replaced cards of €4.00 and €3.00 could complete the second between them", async () => {
+    const { secondId, finish } = await fourReplaced(true);
+    const three = await atReader(() => pay(secondId, "3.00", "reader"));
+    current.venue.db.run(sql`update bill_payments set reader_choice = 'replace'
+      where working_order_id = ${secondId}`);
+
+    expect(refused(await pay(secondId, "3.00", "cash", true))).toEqual([409, "bill.overpaid"]);
+    expect(refused(await pay(secondId, "3.00", "cash"))).toEqual([409, "bill.overpaid"]);
+
+    steps.ok(await finish());
+    steps.ok(await three.finish());
+  });
+
+  it("takes €5.00 beside a replaced €4.00, which leaves €1.00 of the second unpaid, while the first is below its advance", async () => {
+    const { secondId, finish } = await fourReplaced(true);
+
+    steps.ok(await pay(secondId, "5.00", "cash", true));
+    steps.ok(await pay(secondId, "5.00", "cash"));
+
+    expect(steps.ok(await finish()).json).toMatchObject({ outcome: "received" });
+    expect((await steps.balance(secondId)).outstanding).toBe("1.00");
+  });
+
+  it("takes €2.00 beside €4.00 nobody chose to replace, which leaves €4.00 of the second unpaid, while the first is below its advance", async () => {
+    const { firstId, secondId } = await twoBills("0.50");
+    const { finish } = await atReader(() => pay(secondId, "4.00", "reader"));
+    await steps.discount(firstId, "Soup bowl", "3.00");
+
+    steps.ok(await pay(secondId, "2.00", "cash", true));
+    steps.ok(await pay(secondId, "2.00", "cash"));
+
+    expect(steps.ok(await finish()).json).toMatchObject({ outcome: "received" });
+    expect((await steps.balance(secondId)).outstanding).toBe("4.00");
+  });
+
+  it("refuses €6.00 while a replaced €4.00 has no answer from its provider, and takes it once that card is declined", async () => {
+    const { venue } = current;
+    const { firstId, secondId } = await twoBills("0.50");
+    venue.card.crashNextCollect("attempting");
+    expect((await pay(secondId, "4.00", "reader")).status).toBe(500);
+    await steps.discount(firstId, "Soup bowl", "3.00");
+    venue.db.run(sql`update bill_payments set reader_choice = 'replace'
+      where working_order_id = ${secondId}`);
+
+    expect(refused(await pay(secondId, "6.00", "cash", true))).toEqual([409, "bill.overpaid"]);
+    expect(refused(await pay(secondId, "6.00", "cash"))).toEqual([409, "bill.overpaid"]);
+
+    // The provider's answer, before the pass that ends the bill's own payment.
+    venue.db.run(sql`update payments set state = 'failed' where bill_payment_id in
+      (select id from bill_payments where working_order_id = ${secondId})`);
+    steps.ok(await pay(secondId, "6.00", "cash", true));
+    steps.ok(await pay(secondId, "6.00", "cash"));
+    expect((await steps.balance(secondId)).outstanding).toBe("4.00");
+  });
+
+  it.each(WAYS)(
+    "takes €6.00 by %s beside a replaced €4.00 while the first still covers its advance, and the late card completes the second",
+    async (way) => {
+      const { firstId, secondId, finish } = await fourReplaced(false);
+
+      steps.ok(await pay(secondId, "6.00", way, true));
+      expect(steps.ok(await pay(secondId, "6.00", way)).json).toMatchObject({
+        outcome: "received",
+      });
+      expect((await steps.balance(secondId)).outstanding).toBe("4.00");
+
+      expect(steps.ok(await finish()).json).toMatchObject({ outcome: "received" });
+      expect(await statusOf(current.venue, secondId)).toBe("settled");
+      expect(await statusOf(current.venue, firstId)).toBe("placed");
+      expect(await bills.integrityIssues()).toEqual([]);
+    },
+  );
+
+  it("moves no dish off the second to a bill of its own while a replaced card may still be charged", async () => {
+    const { secondId, finish } = await fourReplaced(false);
+
+    expect(refused(await steps.previewItems(secondId, "Side", "cash"))).toEqual([
+      409,
+      "order.payment_in_flight",
+    ]);
+    expect(refused(await steps.payForItems(secondId, "Side", "cash", "6.00"))).toEqual([
+      409,
+      "order.payment_in_flight",
+    ]);
+
+    steps.ok(await finish());
+  });
+
+  it("records a replaced €4.00 charged after €10.00 in cash completed the second", async () => {
+    const { firstId, secondId, finish } = await fourReplaced(false);
+    steps.ok(await pay(secondId, "10.00", "cash"));
+    expect(await statusOf(current.venue, secondId)).toBe("settled");
+
+    expect(steps.ok(await finish()).json).toMatchObject({ outcome: "received" });
+
+    expect(await steps.balance(secondId)).toMatchObject({ received: "14.00", overpaid: "4.00" });
+    expect(await statusOf(current.venue, firstId)).toBe("placed");
+    expect(await bills.integrityIssues()).toEqual([]);
+  });
+
   it("takes a discount off the first while the reader waits for a reopened second, whose money is kept", async () => {
     const firstId = await bills.seated("Salad bowl", "Soup bowl", "Salad", "Side", "Snack");
     await bills.advance(firstId, "20.00");

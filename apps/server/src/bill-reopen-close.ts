@@ -24,16 +24,18 @@ import { payments } from "@waitron/payments";
 import {
   AppError,
   centsToDecimal,
+  decimalToCents,
   diskFullIn,
   hasCode,
   isAppError,
   saleId as brandSaleId,
   seriesId as brandSeriesId,
+  type Decimal,
   type SaleId,
   type SaleOrigin,
 } from "@waitron/shared";
 import { fileCorrectionIn } from "./invoice-corrections.js";
-import { ZERO } from "./bill-allocation.js";
+import { type BillFunds, ZERO } from "./bill-allocation.js";
 import { coversBill, fundsOf, readBillFigures, readHeld } from "./bill-payment-rows.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { fullInvoiceCorrectionFields } from "./bill-reopen-full-invoice.js";
@@ -693,6 +695,12 @@ export async function refuseSourcesNotClosing(
   );
 }
 
+/** A pending bill payment, joined to its card, whose card may yet be charged. */
+const mayBeCharged = and(
+  eq(billPayments.state, "pending"),
+  or(isNull(payments.id), inArray(payments.state, ["initiated", "attempting"])),
+);
+
 /**
  * Refuses `order.payment_in_flight`, naming the bill the card waits on, when the reopened bill
  * `billId`, as it now stands, would stop a payment whose card may yet be charged, and which would
@@ -713,12 +721,7 @@ export async function refuseStoppingPendingPayment(
     })
     .from(billPayments)
     .leftJoin(payments, eq(payments.billPaymentId, billPayments.id))
-    .where(
-      and(
-        eq(billPayments.state, "pending"),
-        or(isNull(payments.id), inArray(payments.state, ["initiated", "attempting"])),
-      ),
-    );
+    .where(mayBeCharged);
   for (const { id, ...payment } of paying) {
     if (id === billId || !(await closesBefore(tx, id, new Set([id]))).has(billId)) continue;
     if (!(await issuesWhenTaken(tx, id, payment))) continue;
@@ -742,6 +745,33 @@ async function issuesWhenTaken(
   // The funds count every pending payment as reserved but one staff chose to replace.
   const uncounted = payment.readerChoice === "replace" ? centsToDecimal(payment.applied) : ZERO;
   return coversBill({ invoiced: await hasInvoice(tx, id) }, fundsOf(id, meal, held), uncounted);
+}
+
+/**
+ * Whether paying `applied` covers the bill ({@link coversBill}), by itself or with any of the cards
+ * staff chose to replace that may yet be charged, which `funds` do not count.
+ */
+export async function mayCoverBill(
+  tx: Transaction,
+  payable: { invoiced?: boolean },
+  funds: BillFunds,
+  applied: Decimal,
+): Promise<boolean> {
+  if (coversBill(payable, funds, applied)) return true;
+  const replaced = await tx
+    .select({ applied: billPayments.applied })
+    .from(billPayments)
+    .leftJoin(payments, eq(payments.billPaymentId, billPayments.id))
+    .where(
+      and(
+        eq(billPayments.workingOrderId, funds.workingOrderId),
+        eq(billPayments.readerChoice, "replace"),
+        mayBeCharged,
+      ),
+    );
+  const sums = new Set([decimalToCents(applied)]);
+  for (const card of replaced) for (const sum of [...sums]) sums.add(sum + card.applied);
+  return [...sums].some((sum) => coversBill(payable, funds, centsToDecimal(sum)));
 }
 
 /** `found` with every reopened bill closing `billId`'s sources would close, their own included. */

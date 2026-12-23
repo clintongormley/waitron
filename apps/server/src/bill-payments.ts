@@ -10,7 +10,7 @@ import { requireOrderBillEditor } from "./bill-editing.js";
 import { readSaleOperationDescription } from "./sale-operation-description.js";
 import { assertBillHasNoUnsent } from "./bill-unsent.js";
 import { selectOrderInvoice } from "./invoice-selection.js";
-import { refuseSourcesNotClosing } from "./bill-reopen-close.js";
+import { mayCoverBill, refuseSourcesNotClosing } from "./bill-reopen-close.js";
 import { reopenedChainIds } from "./reopened-bills.js";
 import { reopenedOwed } from "./reopened-bill-money.js";
 import { hasInvoice } from "./sent-order-open.js";
@@ -227,7 +227,7 @@ export async function previewBillPayment(
       tipsEnabled: doc.tipsEnabled,
     });
     // A hand-keyed card is charged before its payment is sent, so this is where it is asked.
-    if (coversBill(payable, funds, preview.applied))
+    if (await mayCoverBill(tx, payable, funds, preview.applied))
       await checkCoveringPayment(tx, deps, cfg, workingOrderId, advances, figures);
     await checkPayingOffPrintedBill(tx, workingOrderId, payable, funds, preview.applied);
     return preview;
@@ -732,8 +732,10 @@ export async function beginBillPayment(
     },
   );
   const covers = coversBill(payable, funds, allocation.applied);
-  // Refused before any card is charged: the payment would issue the bill's invoice.
-  if (covers) await checkCoveringPayment(tx, deps, cfg, workingOrderId, advances, figures);
+  // Refused before any card is charged: the payment, or a card it replaces charged late, would issue
+  // the bill's invoice.
+  if (await mayCoverBill(tx, payable, funds, allocation.applied))
+    await checkCoveringPayment(tx, deps, cfg, workingOrderId, advances, figures);
   if (state === "pending")
     await checkPayingOffPrintedBill(tx, workingOrderId, payable, funds, allocation.applied);
   // Checked even when it covers the bill: money pending on another reader may yet be declined.
