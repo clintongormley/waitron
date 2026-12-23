@@ -89,3 +89,43 @@ export function unseenResults(results: SearchResult[], shown: Set<string>): Sear
   for (const result of results) shown.add(resultKey(result));
   return unseen;
 }
+
+/** Combine current offers before drawing the first hit. Ended periods keep their own groups. */
+export function combineDishes(
+  open: SearchResult[],
+  menus: OfferedMenu[],
+  matches: (menu: OfferedMenu) => SearchResult[],
+  filters: MenuFilters,
+  search: NameSearch,
+): Map<OfferedMenu, SearchResult[]> {
+  const dishes = new Map<string, Extract<SearchResult, { kind: "product" }>>();
+  function first(hit: SearchResult): boolean {
+    if (hit.kind !== "product") return true;
+    const { product } = hit;
+    const earlier = dishes.get(product.id);
+    if (!earlier) {
+      dishes.set(product.id, hit);
+      return true;
+    }
+    const sizes = earlier.product.variants ?? [];
+    const extra = product.variants?.filter((size) => !sizes.some((row) => row.id === size.id));
+    if (extra?.length) {
+      earlier.product = {
+        ...earlier.product,
+        variants: [
+          ...sizes,
+          ...extra.map((size) => ({ ...size, sizeOffer: size.sizeOffer ?? product })),
+        ],
+      };
+    }
+    return false;
+  }
+  open.forEach(first);
+  return new Map(
+    menus.map((menu) => {
+      const hits = menu.orderable ? matches(menu) : [];
+      hits.push(...stoppedResults(menu, filters, search));
+      return [menu, menu.periodName === undefined ? hits.filter(first) : hits];
+    }),
+  );
+}

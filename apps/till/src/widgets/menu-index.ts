@@ -75,7 +75,7 @@ export function pricedTiles(
       const variants = tile.variants.flatMap((size) => {
         if (!offer.variants!.some((row) => row.id === size.id)) return [size];
         const sold = match?.variants?.find((row) => row.id === size.id);
-        return sold ? [{ ...sold, mainOffer: match }] : [];
+        return sold ? [{ ...sold, sizeOffer: match }] : [];
       });
       if (variants.length) products.set(offer.id, { ...tile, variants });
       else products.delete(offer.id);

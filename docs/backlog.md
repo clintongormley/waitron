@@ -367,9 +367,9 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
   period. The box now prices a new staff-menu dish from the period’s main menu when it lists
   the same dish or size. When you choose a table after taking an order, the till and box use
   the destination’s main menu for matching dishes. The till shows the main price on staff
-  menu tiles and in both search groups.
-  Keep prices already ordered when guests move. The counter and bulk price drawings await
-  the owner’s review.
+  menu tiles. Search shows each dish once across current menus and keeps staff-only sizes.
+  Keep prices already ordered when guests move. Add **Raise all prices** by amount or
+  percentage (owner, 23 December).
   [Zone menu plan](superpowers/plans/2026-12-22-g-a1523-zone-menu.md)
 
 - **A1517. Accepted allergen changes before go-live (owner, 2026-11-11): go-live.** The owner accepted

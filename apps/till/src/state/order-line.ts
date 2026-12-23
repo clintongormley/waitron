@@ -85,7 +85,7 @@ export function productAsVariant(
   variant: NonNullable<TillProduct["variants"]>[number],
 ): TillProduct {
   return {
-    ...(variant.mainOffer ?? product),
+    ...(variant.sizeOffer ?? product),
     ...sellingValuesOf(variant),
     unitPrice: variant.unitPrice,
     variantId: variant.id,

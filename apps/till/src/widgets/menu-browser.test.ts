@@ -1947,7 +1947,7 @@ describe("till-menu-browser", () => {
         {
           menu: "menu-drinks",
           heading: "Drinks",
-          names: ["Cola", "Cold brew", "Coconut water"],
+          names: ["Cold brew", "Coconut water"],
           empty: null,
         },
       ]);
@@ -2038,9 +2038,10 @@ describe("till-menu-browser", () => {
     it.each([
       ["Large", 0, "mi-cold-brew", "v1", "3.50"],
       ["Small", 1, "mi-drinks-cold-brew", "v-drinks", "2.00"],
+      ["Small via search", 1, "mi-drinks-cold-brew", "v-drinks", "2.00"],
     ] as const)(
       "prices %s by size when only Large is on the main menu",
-      async (_, choice, menuItemId, menuVersionId, unitPrice) => {
+      async (label, choice, menuItemId, menuVersionId, unitPrice) => {
         const staff = { ...drinksMenu(), audience: "staff" as const };
         const large = coldBrew.variants![0]!;
         const small = { ...large, id: "small", name: "Small", unitPrice: "2.00" };
@@ -2049,13 +2050,19 @@ describe("till-menu-browser", () => {
           menuId: "menu-lunch",
           variants: [{ ...large, unitPrice: "3.50" }],
         });
+        const menu = lunch({ structure: { members: [member("cold-brew")] } });
+        const searching = label === "Small via search";
         const { el, store } = await served({
-          menu: staff,
-          menus: [staff, lunch({ structure: { members: [member("cold-brew")] } })],
-          products: [both],
+          menu: searching ? menu : staff,
+          menus: [staff, menu],
+          products: searching ? [main] : [both],
           servedProducts: [both, main],
         });
-        const tile = entry(el, "structure", "Cold brew");
+        if (searching) {
+          await search(el, "cold brew");
+          expect(names(entries(el, "results"))).toEqual(["Cold brew"]);
+        }
+        const tile = entry(el, searching ? "results" : "structure", "Cold brew");
         expect(tile.querySelector(".price")!.textContent).toBe(
           `${formatMoney("2.00", currentLocale())}–${formatMoney("3.50", currentLocale())}`,
         );
@@ -2085,13 +2092,9 @@ describe("till-menu-browser", () => {
       expect(names(entries(el, "section"))).toEqual(["Coconut water"]);
     });
 
-    it.each([
-      ["menu-lunch", "menu-drinks"],
-      ["menu-drinks", "menu-drinks"],
-      ["menu-drinks", "menu-lunch"],
-    ])(
-      "search from %s shows both main prices and adds the main offer from %s",
-      async (open, tapped) => {
+    it.each(["menu-lunch", "menu-drinks"])(
+      "search from %s shows one dish and adds the main offer",
+      async (open) => {
         const staff = { ...drinksMenu(), audience: "staff" as const };
         const main = lunch();
         const products = PRODUCTS.map((row) => ({ ...row, menuId: main.id }));
@@ -2102,17 +2105,10 @@ describe("till-menu-browser", () => {
           servedProducts: [...products, ...DRINKS_PRODUCTS],
         });
         await search(el, "cola");
-        const other = open === main.id ? staff.id : main.id;
-        expect(groups(el).map((group) => [group.menu, group.names])).toEqual([
-          [open, ["Cola"]],
-          [other, ["Cola"]],
-        ]);
-        for (const id of [open, other]) {
-          expect(groupEntry(el, id, "Cola").querySelector(".price")!.textContent).toBe(
-            formatMoney("1.50", currentLocale()),
-          );
-        }
-        await tap(el, groupEntry(el, tapped, "Cola"));
+        expect(groups(el).map((group) => [group.menu, group.names])).toEqual([[open, ["Cola"]]]);
+        const hit = groupEntry(el, open, "Cola");
+        expect(hit.querySelector(".price")!.textContent).toBe(formatMoney("1.50", currentLocale()));
+        await tap(el, hit);
         expect(store.lines).toMatchObject([
           { product: { menuItemId: "mi-cola", menuVersionId: "v1", unitPrice: "1.50" } },
         ]);

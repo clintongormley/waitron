@@ -28,6 +28,7 @@ import {
   resultGroups,
   resultKey,
   resultsHeading,
+  combineDishes,
   searchedMenus,
   stoppedDishes,
   stoppedResults,
@@ -793,24 +794,23 @@ export class TillMenuBrowser extends LitElement {
       ...this.#matches(menu, index, this.#unfilteredIndex(menu), search),
       ...stoppedResults(menu, this.filters, search),
     ];
+    const otherMenus = searchedMenus(this.menus).filter((other) => other.id !== menu.id);
+    const matches = combineDishes(
+      menu.periodName === undefined ? found : [],
+      otherMenus,
+      (other) => {
+        const tiles = pricedTiles(this.#otherIndex(other), other, this);
+        return this.#matches(other, tiles, this.#otherUnfilteredIndex(other), search);
+      },
+      this.filters,
+      search,
+    );
     const groupTiles = (group: ResultGroup, shown: Set<string>) =>
       group.menus.flatMap((other) =>
-        unseenResults(
-          [
-            ...(other.orderable
-              ? this.#matches(
-                  other,
-                  pricedTiles(this.#otherIndex(other), other, this),
-                  this.#otherUnfilteredIndex(other),
-                  search,
-                )
-              : []),
-            ...stoppedResults(other, this.filters, search),
-          ],
-          shown,
-        ).map((result) => this.#resultTile(result, other.id)),
+        unseenResults(matches.get(other)!, shown).map((result) =>
+          this.#resultTile(result, other.id),
+        ),
       );
-    const otherMenus = searchedMenus(this.menus).filter((other) => other.id !== menu.id);
     const groups = resultGroups(otherMenus, this.lastOrders);
     const siblings = groups.find(
       (group) => group.period !== undefined && group.period === menu.periodName,
