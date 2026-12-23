@@ -1,5 +1,6 @@
 import type { Transaction } from "@waitron/db";
 import { sendFiledInvoice } from "./corrective-delivery.js";
+import { readSaleDepartmentPrinter } from "./department-printers.js";
 import type { InvoiceCorrectionDeps } from "./invoice-corrections.js";
 import { optionalDocument } from "./optional-document.js";
 import { enqueueOriginalReceipt } from "./receipt-print.js";
@@ -38,6 +39,23 @@ export async function printOnVenueReceiptPrinter(
     return typeof made === "object";
   });
   if (queued !== true) await recordReceiptUndelivered(tx, saleId, personId);
+}
+
+/**
+ * {@link printOnVenueReceiptPrinter} on the receipt printer of the department `saleId`'s receipt is
+ * headed with, or the venue's.
+ */
+export async function printOnDepartmentReceiptPrinter(
+  tx: Transaction,
+  deps: Pick<InvoiceCorrectionDeps, "backend">,
+  cfg: OriginConfig,
+  saleId: string,
+  personId: string,
+): Promise<void> {
+  const printer = await optionalDocument(tx, "printOnVenuePrinter", saleId, () =>
+    readSaleDepartmentPrinter(tx, saleId),
+  );
+  await printOnVenueReceiptPrinter(tx, deps, cfg, saleId, personId, printer);
 }
 
 /**

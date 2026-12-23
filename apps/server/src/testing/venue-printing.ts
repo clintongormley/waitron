@@ -1,7 +1,17 @@
 import { randomUUID } from "node:crypto";
-import { printAgents, readSettings, saveSettings, withTransaction } from "@waitron/db";
+import { eq } from "drizzle-orm";
+import {
+  departments,
+  printAgents,
+  printers,
+  printJobs,
+  readSettings,
+  saveSettings,
+  withTransaction,
+} from "@waitron/db";
 import { createPrinter, type JobOutcome } from "@waitron/printing";
-import { expect } from "vitest";
+import { expect, onTestFinished } from "vitest";
+import { saveDepartmentReceiptPrinter } from "../department-printers.js";
 import { claimInvoicePrintJobs, reportInvoicePrintJob } from "../invoice-print.js";
 import { VENUE_PRINTERS } from "../venue-printers.js";
 import type { BillVenue } from "./bill-venue.js";
@@ -72,3 +82,30 @@ export async function printNextJob(
   ).toBe(true);
   return jobId;
 }
+
+/** Two new receipt printers until the test ends: the venue's, and, unless `own` is false, one every
+ * department chose. `printsOn` is the one a department's receipts use. */
+export async function useDepartmentPrinters(venue: PrintingVenue, { own = true } = {}) {
+  const ofVenue = await receiptPrinter(venue, true);
+  const ofDepartment = await receiptPrinter(venue, true);
+  const choose = async (venueId: string | null, departmentId: string | null) => {
+    await chooseVenuePrinters(venue, { receiptPrinterId: venueId, invoicePrinterId: null });
+    await withTransaction(venue.db, async (tx) => {
+      for (const { id } of await tx.select({ id: departments.id }).from(departments))
+        await saveDepartmentReceiptPrinter(tx, id, departmentId, null);
+    });
+  };
+  await choose(ofVenue.id, own ? ofDepartment.id : null);
+  onTestFinished(() => choose(null, null));
+  const printsOn = own ? ofDepartment.id : ofVenue.id;
+  return {
+    printsOn,
+    switched: (active: boolean) =>
+      withTransaction(venue.db, (tx) =>
+        tx.update(printers).set({ active }).where(eq(printers.id, printsOn)),
+      ),
+  };
+}
+
+export const drawerJobs = async (venue: PrintingVenue): Promise<number> =>
+  venue.db.$count(printJobs, eq(printJobs.kind, "drawer"));

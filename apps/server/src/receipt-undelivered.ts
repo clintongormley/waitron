@@ -8,7 +8,8 @@ import { neitherVoidedNorReissued, UNDELIVERED_KEY } from "./owed-receipts.js";
 import { deviceMayPrintReceipts, printerLookup, type PrinterLookup } from "./receipt-print.js";
 import { queueOriginal, saleReceiptLookup } from "./staged-invoice-printer.js";
 import { readSettledTicket } from "./till-sale.js";
-import type { DeviceRequestConfig } from "./trading-context.js";
+import type { DeviceRequestConfig, OriginConfig } from "./trading-context.js";
+import { printOnDepartmentReceiptPrinter } from "./venue-print.js";
 
 /**
  * Records that `saleId` went to its customer no way, so the dashboard lists it as
@@ -54,7 +55,31 @@ export async function recordUndeliveredUnlessPrintable(
 }
 
 /**
- * Prints the receipt of a bill left unpaid, on the device that recorded it, a
+ * Prints the original of a bill the day's close issued on its department's receipt printer
+ * ({@link printOnDepartmentReceiptPrinter}), or records it as not delivered; nothing when a delivery
+ * of it is already recorded, even a failed one.
+ */
+export async function deliverDayCloseReceipt(
+  tx: Transaction,
+  backend: FiscalBackend,
+  cfg: OriginConfig,
+  saleId: string,
+  personId: string,
+): Promise<void> {
+  const recorded = await optionalDocument(
+    tx,
+    "recordReceiptUndelivered",
+    saleId,
+    async () => (await deliveryStatuses(tx, saleId)).length > 0,
+  );
+  if (recorded === false)
+    await printOnDepartmentReceiptPrinter(tx, { backend }, cfg, saleId, personId);
+  else await recordReceiptUndelivered(tx, saleId, personId);
+}
+
+/**
+ * Prints the receipt of a bill left unpaid, on the device that recorded it, or, when that device
+ * cannot print it, on its department's receipt printer ({@link printOnDepartmentReceiptPrinter}), a
  * switched-off printer holding it until it is back on; otherwise records it as not delivered. A
  * staged email or A4 delivery stands unless it has already failed. The job that prints owed receipts
  * skips a bill left owing.
@@ -69,13 +94,15 @@ export async function deliverDepartureReceipt(
     personId,
   }: { workingOrderId: string; saleId: string; personId: string },
 ): Promise<void> {
-  const printed = await optionalDocument(tx, "enqueueDepartureReceipt", saleId, async () => {
-    if ((await deliveryStatuses(tx, saleId)).some((status) => status !== "failed")) return false;
+  const delivered = await optionalDocument(tx, "enqueueDepartureReceipt", saleId, async () => {
+    if ((await deliveryStatuses(tx, saleId)).some((status) => status !== "failed")) return true;
     if (!(await deviceMayPrintReceipts(tx, cfg.origin.deviceId))) return false;
     const ticket = await readSettledTicket(backend, tx, cfg, workingOrderId);
     return queueOriginal(tx, cfg, ticket, saleId, personId);
   });
-  if (printed !== true) await recordReceiptUndelivered(tx, saleId, personId);
+  if (delivered === false)
+    await printOnDepartmentReceiptPrinter(tx, { backend }, cfg, saleId, personId);
+  else if (delivered === undefined) await recordReceiptUndelivered(tx, saleId, personId);
 }
 
 async function deliveryStatuses(tx: Transaction, saleId: string) {

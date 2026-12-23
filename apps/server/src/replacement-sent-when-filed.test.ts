@@ -42,6 +42,7 @@ import { replacementDelivery } from "./replacement-delivery.js";
 import { inTx, provisionBillVenue, send, tabWith, type BillVenue } from "./testing/bill-venue.js";
 import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
 import * as fixture from "./testing/full-invoice-give-back.js";
+import { useDepartmentPrinters } from "./testing/venue-printing.js";
 import { ask } from "./testing/full-invoice-give-back.js";
 
 // The narrowest seam that makes the way read throw: this file's own module mock, which passes
@@ -662,6 +663,25 @@ describe("the printer a receipt's replacement prints on", () => {
     const record = await refused(saleId);
     await issuedByTheDayClose(saleId);
     expect(await wentOut(await putRight(record, mailWorks))).toEqual(listed);
+  });
+
+  it.each([
+    ["the issuing till's is switched off too", false],
+    ["the day close issued the receipt", true],
+  ])("is its department's, where it waits while switched off, when %s", async (_why, dayClose) => {
+    const { printsOn, switched } = await useDepartmentPrinters(venue);
+    await switched(false);
+    const saleId = await receipt();
+    const x = await newPrinter();
+    await printJob(saleId, x, "done");
+    await switchPrinter(x, false);
+    await switchPrinter(await tillPrinter(), false);
+    const record = await refused(saleId);
+    if (dayClose) await issuedByTheDayClose(saleId);
+    const answer = await putRight(record, mailWorks);
+    expect(await wentOut(answer)).toEqual({ ...printedOn(printsOn), listed: true });
+    await switched(true);
+    expect(await wentOut(answer)).toEqual(printedOn(printsOn));
   });
 
   it("is never an office printer", async () => {

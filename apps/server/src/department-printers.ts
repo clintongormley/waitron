@@ -10,6 +10,7 @@ import {
 } from "@waitron/db";
 import { createLabelComparator, isUuid, type DeleteImpactItem } from "@waitron/shared";
 import { named } from "./delete-impact.js";
+import { readSaleLetterhead } from "./sale-letterhead.js";
 import {
   readChosenPrinters,
   readVenuePrinters,
@@ -54,6 +55,18 @@ export async function readDepartmentReceiptPrinter(
     invoicePrinterId: null,
   });
   return own.receipt ?? (await readVenuePrinters(tx)).receipt;
+}
+
+/** {@link readDepartmentReceiptPrinter} of the department sale `saleId`'s receipt is headed with; the
+ * venue's when it names none. */
+export async function readSaleDepartmentPrinter(
+  tx: Transaction,
+  saleId: string,
+): Promise<VenueReceiptPrinter | undefined> {
+  const departmentId = (await readSaleLetterhead(tx, saleId))?.departmentId;
+  return departmentId == null
+    ? (await readVenuePrinters(tx)).receipt
+    : readDepartmentReceiptPrinter(tx, departmentId);
 }
 
 export interface ReceiptPrinterChoice {

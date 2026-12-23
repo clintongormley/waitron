@@ -64,6 +64,7 @@ import { provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
 import { BASIC_ACTIONS } from "./testing/session-device.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { closeBillOnNextDay } from "./testing/later-sale-date-fixture.js";
+import { drawerJobs, useDepartmentPrinters } from "./testing/venue-printing.js";
 import { alertsOf } from "./testing/undelivered-alerts.js";
 import "./errors.js";
 
@@ -1135,6 +1136,64 @@ describe("a table gone without paying", () => {
     expect(await receiptsOf(sale.id)).toEqual([]);
     expect(await deliveriesOf(sale.id)).toEqual([notDelivered()]);
     expect(await alertsOf(venue, sale.id)).toEqual(["failed"]);
+  });
+
+  describe("with a receipt printer chosen for its department", () => {
+    it.each([
+      ["its department's printer when the till has none", true, () => withPrinter(false)],
+      ["the venue's when its department has none either", false, () => withPrinter(false)],
+      [
+        "its department's when the till's profile may not print receipts",
+        true,
+        () => withActions(ACTIONS.filter((action) => action !== "print-receipt")),
+      ],
+    ])("prints its receipt once on %s, opening no drawer", async (_which, own, between) => {
+      const { printsOn } = await useDepartmentPrinters(venue, { own });
+      const drawers = await drawerJobs(venue);
+      const { sale } = await depart(between);
+
+      expect(await receiptsOf(sale.id)).toMatchObject([{ printerId: printsOn, copy: false }]);
+      expect(await deliveriesOf(sale.id)).toEqual([]);
+      expect(await alertsOf(venue, sale.id)).toEqual([]);
+      expect(await drawerJobs(venue)).toBe(drawers);
+    });
+
+    it("prints on the till's own while it is switched off", async () => {
+      await useDepartmentPrinters(venue);
+      const { sale } = await depart(() => printerSwitched(false));
+
+      expect(await receiptsOf(sale.id)).toMatchObject([{ printerId, copy: false }]);
+    });
+
+    it("waits at the department's while it is switched off, and is listed until it prints", async () => {
+      const { printsOn, switched } = await useDepartmentPrinters(venue);
+      await switched(false);
+      const { sale } = await depart(() => withPrinter(false));
+
+      const [job] = await receiptsOf(sale.id);
+      expect(job!.printerId).toBe(printsOn);
+      expect(await alertsOf(venue, sale.id)).toEqual(["failed"]);
+      await switched(true);
+      expect(await alertsOf(venue, sale.id)).toEqual([]);
+      await jobGaveUp(job!.id);
+      expect(await alertsOf(venue, sale.id)).toEqual(["failed"]);
+      await jobPrinted(job!.id);
+      expect(await alertsOf(venue, sale.id)).toEqual([]);
+    });
+
+    it("prints nothing beside an email that has not failed", async () => {
+      await useDepartmentPrinters(venue);
+      const { sale } = await depart(async (billId) => {
+        await withPrinter(false);
+        await chooseFullInvoice(venue, billId, {
+          medium: "email",
+          recipient: "guest@example.test",
+        });
+      });
+
+      expect(await receiptsOf(sale.id)).toEqual([]);
+      expect(await deliveriesOf(sale.id)).toMatchObject([{ medium: "email", status: "queued" }]);
+    });
   });
 
   it("prints a full invoice as a tracked original", async () => {
