@@ -157,6 +157,23 @@ describe("till-floor-screen: the signals at a table", () => {
     });
   });
 
+  it("shows the guest alerts together on the unplaced table", async () => {
+    const placed = table({ id: "t9", label: "9", party: null, today: today() });
+    const guestTable = table({
+      signals: [
+        { kind: "calling", dueAt: past },
+        { kind: "sat_down", dueAt: past },
+        { kind: "allergy", dueAt: past },
+      ],
+    });
+    const el = await mountFloor([placed, guestTable]);
+    expect(await tokenChips(el)).toEqual([
+      "Calling · 1 min ago",
+      "Sat down · 2 guests",
+      "Allergy alert",
+    ]);
+  });
+
   it("shows the same chips on an unplaced table's token in the map's tray", async () => {
     const placed = table({ id: "t9", label: "9", party: null, today: today() });
     const el = await mountFloor([placed, table2]);

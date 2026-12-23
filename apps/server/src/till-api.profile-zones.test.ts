@@ -2140,6 +2140,14 @@ describe("a profile with no department row", () => {
 });
 
 describe("a Restaurant profile in its own zones", () => {
+  async function guestJobs(id: string) {
+    const response = await send(restaurant, "GET", "/api/tables/state");
+    const rows = response.body as unknown as { id: string; signals: { kind: string }[] }[];
+    return rows
+      .find((row) => row.id === id)!
+      .signals.filter((signal) => ["calling", "sat_down", "allergy"].includes(signal.kind));
+  }
+
   it("answers only the call shown, even at a free table", async () => {
     const dueAt = new Date().toISOString();
     const table = eq(diningTables.id, f.restFreeTable);
@@ -2156,8 +2164,10 @@ describe("a Restaurant profile in its own zones", () => {
         .where(table);
     expect((await answer(new Date(0).toISOString())).status).toBe(204);
     expect(await read()).toEqual([{ call: dueAt, coming: null }]);
+    expect(await guestJobs(f.restFreeTable)).toEqual([{ kind: "calling", dueAt }]);
     expect((await answer(dueAt)).status).toBe(204);
     expect(await read()).toEqual([{ call: null, coming: expect.any(String) }]);
+    expect(await guestJobs(f.restFreeTable)).toEqual([]);
   });
 
   it("keeps the allergy job when staff acknowledge seating", async () => {
@@ -2177,8 +2187,13 @@ describe("a Restaurant profile in its own zones", () => {
         .where(party);
     expect((await answer("sat_down", f.restFreeTable)).status).toBe(204);
     expect(await read()).toEqual([{ sat: dueAt, allergy: dueAt }]);
+    expect(await guestJobs(f.restTable)).toEqual([
+      { kind: "sat_down", dueAt },
+      { kind: "allergy", dueAt },
+    ]);
     expect((await answer("sat_down")).status).toBe(204);
     expect(await read()).toEqual([{ sat: null, allergy: dueAt }]);
+    expect(await guestJobs(f.restTable)).toEqual([{ kind: "allergy", dueAt }]);
     expect((await answer("allergy")).status).toBe(204);
     expect(await read()).toEqual([{ sat: null, allergy: null }]);
   });
