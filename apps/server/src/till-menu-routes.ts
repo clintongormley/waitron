@@ -1,3 +1,4 @@
+import { parseClosedZoneConfirmation } from "./till-request-fields.js";
 import { pricedDishUnit } from "./staff-unit-names.js";
 import { counterMenuDishes } from "./party-allergy.js";
 import type { AllergyDish, MakerResolver } from "@waitron/module";
@@ -221,6 +222,7 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
       const cfg = requestCfg(deps.cfg, session);
       const body = await readJsonBody<{
         step: "pay" | "place" | "edit";
+        closedOrder?: unknown;
         lines: (
           | (CounterPaymentBasket["lines"][number] & { workingOrderLineId?: string })
           | StoredCustomOrderLine
@@ -385,6 +387,7 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
                   : "none",
                 undefined,
                 routing,
+                parseClosedZoneConfirmation(undefined, session.personId, body.closedOrder),
               )
             : null;
         const parents = priced?.lineRows.filter((line) => line.parentLineId === null) ?? [];

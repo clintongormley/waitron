@@ -202,6 +202,7 @@ export async function askCounterDeadEnds(
   zoneId: string,
   {
     step,
+    closedOrder,
     proceedWithoutAnswer,
     unread,
     clearInactiveChoices,
@@ -209,6 +210,7 @@ export async function askCounterDeadEnds(
     open,
   }: {
     step: "pay" | "place" | "edit";
+    closedOrder?: import("@waitron/module").ClosedZoneConfirmation["closedOrder"];
     proceedWithoutAnswer: boolean;
     unread?: () => void;
     clearInactiveChoices: boolean;
@@ -232,6 +234,7 @@ export async function askCounterDeadEnds(
             id,
           )
         : api.askSaleDeadEnds({
+            ...(closedOrder && { closedOrder }),
             step,
             lines: wire,
             dining: store.dining,
@@ -298,6 +301,7 @@ export async function askCounterDeadEnds(
   for (const index of removed.sort((a, b) => b - a)) store.removeLine(index);
   if (reroute && (round ? hasCounterAdditions(store) : store.lineCount > 0))
     return askCounterDeadEnds(api, store, zoneId, {
+      closedOrder,
       step,
       proceedWithoutAnswer: false,
       unread,

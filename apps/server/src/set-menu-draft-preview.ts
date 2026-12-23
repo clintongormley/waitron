@@ -1,3 +1,4 @@
+import type { ClosedZoneConfirmation } from "@waitron/module";
 import { groupingLine } from "./set-menu-grouping-line.js";
 import { workingOrders, type Transaction } from "@waitron/db";
 import type { GroupingLine } from "@waitron/orders-sales/set-menu-grouping-plan.js";
@@ -19,6 +20,7 @@ export async function readDraftPreview(
   partyId: string,
   billId: string,
   given?: { lines: unknown },
+  confirmation?: ClosedZoneConfirmation,
 ) {
   await requireOpenParty(tx, partyId);
   await requireBillOfParty(tx, partyId, billId);
@@ -42,6 +44,9 @@ export async function readDraftPreview(
           billId,
           draft.lines.map(({ pricing }) => pricing),
           "quote",
+          undefined,
+          undefined,
+          confirmation,
         );
   const linked = round === null ? [] : await newSetMenuVersionsFor(tx, billId, round.setMenuLinks);
   const copies = await readGroupingCopies(tx, billId, linked);

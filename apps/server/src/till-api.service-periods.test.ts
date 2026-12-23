@@ -1624,19 +1624,17 @@ describe("service periods gate only added dishes and added stored quantities", (
         .select({ revision: parties.revision })
         .from(parties)
         .where(eq(parties.id, partyId));
-      const submitted = await sendAsTill(
-        v,
-        "POST",
-        `/api/parties/${partyId}/drafts/${draft.id}/submit`,
-        {
+      const submit = (closedOrder?: { zoneId: string; occurrenceKey: string }) =>
+        sendAsTill(v, "POST", `/api/parties/${partyId}/drafts/${draft.id}/submit`, {
+          closedOrder,
           dining: "eat_in",
           submissionId: randomUUID(),
           draftRevision: draft.revision,
           expectedPartyRevision: party!.revision,
           allergy: { party: { answer: "none", guests: [] }, ticks: [] },
           groups: [{ lineIds: draft.lines.map((line) => line.id), release: "fire" }],
-        },
-      );
+        });
+      const submitted = await submit();
       expect(submitted).toEqual(
         meal === "lunch"
           ? periodEnded(v, "Midday menu", "Lunch", menuItemId)
@@ -1652,6 +1650,26 @@ describe("service periods gate only added dishes and added stored quantities", (
       );
       expect(await sendAsTill(v, "GET", `/api/parties/${partyId}/drafts`)).toEqual(read);
       expect(await withTransaction(suite.db, (tx) => linesOf(tx, tabId))).toEqual([]);
+      if (meal === "dinner") {
+        const zoneId = v.diningZone;
+        const state = await sendAsTill(v, "GET", `/api/menu-state?zoneId=${zoneId}`);
+        const { occurrenceKey } = (
+          state.body as { service: { closedOrder: { occurrenceKey: string } } }
+        ).service.closedOrder;
+        const closedOrder = { zoneId, occurrenceKey };
+        const preview = `/api/parties/${partyId}/bills/${tabId}/draft-preview`;
+        expect
+          .soft(await sendAsTill(v, "GET", `${preview}?${new URLSearchParams(closedOrder)}`))
+          .toMatchObject({ status: 200, body: { total: "2.50" } });
+        expect
+          .soft(await sendAsTill(v, "POST", preview, { lines: draft.lines, closedOrder }))
+          .toMatchObject({ status: 200, body: { total: "2.50" } });
+        expect(await submit({ zoneId, occurrenceKey: "stale" })).toEqual(submitted);
+        expect((await submit(closedOrder)).status).toBe(200);
+        expect(await withTransaction(suite.db, (tx) => linesOf(tx, tabId))).toMatchObject([
+          { unitPriceGross: 250 },
+        ]);
+      }
     },
   );
 
@@ -2510,6 +2528,14 @@ describe("a dish whose period ended earlier today", () => {
           state.body as { service: { closedOrder: { occurrenceKey: string } } }
         ).service.closedOrder;
         closedOrder = { zoneId, occurrenceKey };
+        expect(
+          await sendAsTill(venue, "POST", "/api/dead-ends/sale", {
+            step: "place",
+            zoneId,
+            closedOrder,
+            lines: [{ menuItemId: venue.toast.midday, quantity: "1" }],
+          }),
+        ).toMatchObject({ status: 200, body: { sends: true, deadEnds: [] } });
         return { closedOrder };
       });
       expect(

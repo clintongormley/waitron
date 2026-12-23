@@ -188,6 +188,7 @@ export class TillCounterPlacement {
     check?: (questions: CounterCheck) => Promise<boolean>,
   ) {
     return askCounterDeadEnds(this.options.api(), this.options.store, this.options.counterZone(), {
+      ...this.options.menuOffers.closedCounter.confirmation,
       step,
       proceedWithoutAnswer,
       clearInactiveChoices,

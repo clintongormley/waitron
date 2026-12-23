@@ -977,6 +977,9 @@ describe("period service at the counter", () => {
     if (end === "place") {
       emit(screen, "place-order");
       await flush(el);
+      expect(api.askSaleDeadEnds).toHaveBeenCalledWith(
+        expect.objectContaining({ closedOrder: { zoneId: "zone-barra", occurrenceKey: "today" } }),
+      );
       expect(api.placeOrder).toHaveBeenCalledWith(expect.any(String), null, undefined, {
         zoneId: "zone-barra",
         occurrenceKey: "today",

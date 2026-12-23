@@ -376,6 +376,7 @@ export class DraftsApi extends PaymentsApi {
   askSaleDeadEnds(
     request:
       | ({ step: "pay" | "place"; lines: SaleLine[]; dining?: Dining } & {
+          closedOrder?: import("@waitron/module").ClosedZoneConfirmation["closedOrder"];
           zoneId?: string;
           workingOrderId?: string;
         })
