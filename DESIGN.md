@@ -620,6 +620,16 @@ everything appears and goes at once.
 - **Don't** centre a narrow form beside the sidebar; anchor it to the left like the table screens.
 - **Don't** put text on a coloured fill without that fill's own text colour.
 - **Don't** draw a form field by hand; use the field primitives.
+- **Don't** add a small grey sentence that explains a choice, a figure or a button: the choice is
+  its name and its amount, the figure its heading and its number. One may stay only where a person
+  would do something wrong without it, and the change that adds it says which mistake it prevents.
+  Status lines ("Started · fired 14 min ago"), errors and warnings are not explanations and stay,
+  and so does a sentence this file describes for a named screen, until its entry changes.
+  - **Owner decisions, 23 Dec 2026:** Sales & takings, 11:40, "Delete the sentences like 'Cash from
+    the drawer used to refund....because of it' and 'Cash and Card include...it is refunded'", then
+    "Delete all, land it (Recommended)" (#6898); Finish table, 14:03, "Remove all of the grey reason
+    sentences", which A2294 builds. Making it one rule for every screen is the watcher's, 14:03; the
+    Cancel window keeps the lines under its answers (the watcher, 14:06).
 
 ## Formats
 
@@ -1379,7 +1389,7 @@ file alone is in `docs/superpowers/specs/`.
 ### Tables and their filters
 
 - **Use:** `wt-data-table` for every list and report: white rounded card, small grey headings, lines between rows, a bold Total row under a dark line. A column of numbers or money takes the table's `numeric: true` column option: heading and figures on the right, even-width digits (Products, Set menus and Menu Structure's Price; Orders' Total and Still owed; the Adjustment report, Invoices). Filters live in its Filters panel; each chosen one shows as a tag with ✕ and Clear all. A date filter is the one exception: `wt-date-range-filter`, its own chip at the front of the toolbar, naming the range and listing ready-made ranges and From / To; every other filter goes in the Filters panel, never beside it as a chip (`mockups/2026-12-02-report-tables/option-filters-A.png`). Every dashboard table shows its configured toolbar at every list size, including zero rows. Filters sits at the left, Search comes next, and the column chooser sits at the right; a phone list drawn one row per item drops the chooser (see List rows). The number of filters in use sits inside the Filters button, beside the funnel, in every table with the shared Filters button. Till one-choice filters: `choiceChip`.
-- **No explanatory sentences under a report's figures:** a figure or table in a report stands on its heading, column names and amounts, with no sentence beside it explaining how it was worked out. The owner deleted these sentences from Sales & takings on 23 Dec 2026 at 11:40 (#6898); the general line is the watcher's, 23 Dec 2026 11:40 and 11:52, not an owner decision.
+- **A report's figures:** a figure or table stands on its heading, column names and amounts, with no sentence beside it explaining how it was worked out (Do's and Don'ts).
 - **By department (Overview, Sales & takings):** the department's name stays at the start while the table scrolls sideways, with a dividing line beside it only while there is more to scroll; the table's explanation is in the help bubble beside its heading.
 - **Owner decision, By department:** 11 Dec 2026 ([receipts](docs/developers/design-decisions.md#tables-and-their-filters)).
 - **Payment differences (Handover intervals):** its heading is one level below "Bills from before a switch or restore", at the medium size, 24 px (`--wt-space-5`) under the bills table. The invoice number stays at the start while the table scrolls sideways, with the same dividing line only while the table is wider than its card. Old box always comes before New box, and the table has no column chooser, so neither can be hidden or moved. Up to 48 rem wide each box's column is 200 px (176 px of text, 11 × `--wt-space-4`, and its padding), so the start of the New box column shows at the faded right edge before scrolling; a longer heading, as in Spanish and Galician, may be cut there. Wider screens keep the table's ordinary widths (A2270, #6891; the held column, the order and the next column showing, the watcher, 22 Dec 2026 21:09; no chooser, the watcher, 23 Dec 2026 03:14; the heading and the width are the drawings').
