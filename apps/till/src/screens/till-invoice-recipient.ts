@@ -449,7 +449,8 @@ export class TillInvoiceRecipient {
         ? { code: "network", text: t("bill_pay.invoice_unanswered") }
         : refusalOf(error);
     }
-    if (reached) await this.#readPayInvoiceAfterSave(open.id, billId);
+    if (reached || (found && refusal?.code === "working_order.out_of_date"))
+      await this.#readPayInvoiceAfterSave(open.id, billId);
     const now = this.options.billPayingNow(open.id);
     if (now !== null)
       this.options.setBillPaying({ ...now, busy: false, ...(refusal === null ? {} : { refusal }) });

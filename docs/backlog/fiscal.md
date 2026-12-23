@@ -23,7 +23,7 @@ their full text.
 
 ## A2011: every receipt or invoice Waitron issues is printed or emailed
 
-Whole-bill Pay offers receipt email before payment on a device without a printer. In **Find a bill**, make a full invoice from the receipt after payment until **A2298** adds the choice to Pay. Keep the delivery choice in the table menu until **Print the bill** offers it. Check the remaining final payments and delayed card answers.
+Whole-bill Pay offers receipt email before payment on a device without a printer. In **Find a bill**, you can choose a full invoice for a sent Counter order before taking payment on a till that can take orders and payments. **A2298** remains open for parked, unsent Counter orders on phones. For those orders, an issued receipt or a till without order rights, make the receipt a full invoice after payment. Keep the delivery choice in the table menu until **Print the bill** offers it. Check the remaining final payments and delayed card answers.
 
 The owner lands this fiscal change. Not yet true on every path. A receipt's correction, cancellation
 receipt or credit that a till cannot print (it may not print receipts, has no receipt printer, or the

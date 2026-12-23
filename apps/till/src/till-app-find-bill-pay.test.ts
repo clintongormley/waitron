@@ -5464,3 +5464,33 @@ it("A2298 Print saves the found customer's delivery before the Cash preview", as
     .poll(() => posts.map((post) => post.body))
     .toMatchObject([{ shownInvoice: { taxId: recipient.taxId } }]);
 });
+
+it("A2298 a stale Receipt instead shows the new customer without charging", async () => {
+  const full = (revision: number, legalName: string) => ({
+    id: "wo-52",
+    revision,
+    invoiceType: "F1",
+    recipient: { taxId: "B12345674", legalName },
+  });
+  const { el, posts } = await findBill(
+    [],
+    { fullInvoices: true, capabilities: [...readerTill.capabilities, "take-orders"] },
+    {
+      smallScreen: true,
+      getFindBill: vi.fn().mockResolvedValue(placedCounter),
+      retrievePlacedOrder: vi
+        .fn()
+        .mockResolvedValueOnce(full(17, "Harbour Foods"))
+        .mockResolvedValue(full(18, "Harbour Foods SL")),
+      setOrderInvoiceChoice: vi
+        .fn()
+        .mockRejectedValue({ code: "working_order.out_of_date", status: 409, revision: 18 }),
+    },
+  );
+  const shown = await openCollectionPay(el);
+  await expect.poll(() => shown.savedInvoice?.name).toBe("Harbour Foods");
+  await payReceiptInstead(el);
+  await expect.poll(() => shown.refusal?.code).toBe("working_order.out_of_date");
+  expect(shown.savedInvoice?.name).toBe("Harbour Foods SL");
+  expect(posts).toEqual([]);
+});
