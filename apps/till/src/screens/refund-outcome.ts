@@ -6,12 +6,44 @@ import type { BillRefunding } from "../state/till-app-types.js";
 import { refundedText, type RefundNotice } from "../widgets/payment-taken.js";
 import { receiptPrinterFault } from "./receipt-printer-note.js";
 import { deliversAsFullInvoice } from "./ticket-delivery.js";
+import type { TillDocumentDelivery } from "./till-document-delivery.js";
+
+const chosenAddress = ({ receipt: chosen }: BillRefunding) =>
+  typeof chosen === "object" && chosen.medium === "email" ? chosen.recipient : undefined;
 
 /** Where the box emailed the corrected receipt, unless that is the address staff saw. */
-function emailedElsewhere({ receipt: chosen }: BillRefunding, did: BillRefundResult["receipt"]) {
-  const shown =
-    typeof chosen === "object" && chosen.medium === "email" ? chosen.recipient : undefined;
+function emailedElsewhere(open: BillRefunding, did: BillRefundResult["receipt"]) {
+  const shown = chosenAddress(open);
   return did?.way === "emailed" && did.recipient !== shown ? did.recipient : undefined;
+}
+
+/** What the refund's request says of the choice: the box acts only on a correction it files. */
+export function refundReceiptRequest({ receipt, deliveryOptions }: BillRefunding) {
+  return deliveryOptions?.correctionDue && receipt && receipt !== "none" ? { receipt } : {};
+}
+
+export type Delivered = Promise<BillRefundResult["receipt"]>;
+
+/** Emails or prints what the refund leaves due and the box did not send. Resolves, once an email
+ * is answered, to what became of the document. */
+export async function deliverAfterRefund(
+  open: BillRefunding,
+  prior: BillBalance | null | undefined,
+  { balance, receipt: did }: BillRefundResult,
+  { documentDelivery }: { documentDelivery: TillDocumentDelivery },
+  { operatorSession }: { operatorSession: number },
+): Delivered {
+  const correctionDue = open.deliveryOptions?.correctionDue;
+  if (open.receipt || correctionDue || did) documentDelivery.payEmail.clear(open.billId);
+  const settled = prior && prior.status !== "settled" && balance.status === "settled";
+  const listed = open.found?.receiptListed && ({ way: "listed" } as const);
+  const recipient = correctionDue ? undefined : chosenAddress(open);
+  if (recipient && (settled || listed)) {
+    documentDelivery.payEmail.set(open.billId, recipient, operatorSession);
+    return (await documentDelivery.printOwedReceipt(open.billId)) ? undefined : { way: "listed" };
+  }
+  if (settled) void documentDelivery.printOwedReceipt(open.billId);
+  return listed ?? did;
 }
 
 export function refundNoticeOf(
@@ -30,7 +62,7 @@ export function refundNoticeOf(
   };
 }
 
-/** Whether staff have yet to be told that the box listed the correction as not delivered. */
+/** Whether staff have yet to be told that the document is listed as not delivered. */
 export function tellsUndelivered(
   { receipt: chosen }: BillRefunding,
   did: BillRefundResult["receipt"],
@@ -41,16 +73,16 @@ export function tellsUndelivered(
   return mayPrint || chosen?.medium !== "print";
 }
 
-/** Why the box could not deliver the correction, `ticket` null when it could not be read. */
+/** Why the document was not delivered, `ticket` null when it could not be read. */
 export function undeliveredText(
-  { receipt: chosen, deliveryOptions }: BillRefunding,
+  { receipt: chosen, deliveryOptions, found }: BillRefunding,
   ticket: TillSaleResult | null,
   mayPrint: boolean,
   equipment: DeviceEquipment | null,
 ): string {
   const full = ticket
     ? deliversAsFullInvoice(ticket)
-    : deliveryOptions?.correctionDue?.fullInvoice === true;
+    : (found?.receiptListed ?? deliveryOptions?.correctionDue)?.fullInvoice === true;
   if (!mayPrint) {
     // Asked for no address, the box lists it without trying email.
     if (typeof chosen !== "object")

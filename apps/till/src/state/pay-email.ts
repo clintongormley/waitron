@@ -12,13 +12,14 @@ export class PayEmail {
     if (this.#pending?.id === id) this.#pending = undefined;
   }
 
-  send(api: TillApi, id: string, session: number): Promise<void> | undefined {
+  /** Resolves to whether the box took the email. */
+  send(api: TillApi, id: string, session: number): Promise<boolean> | undefined {
     const pending = this.#pending;
     if (pending?.id !== id) return;
     this.#pending = undefined;
     if (pending.session !== session) return;
     return sendReceiptEmail(api, { id, transaction: false }, pending.recipient).then(
-      () => undefined,
+      ({ status }) => status !== "failed" && status !== "unknown",
     );
   }
 }

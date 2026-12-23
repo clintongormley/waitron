@@ -281,7 +281,7 @@ export class TillDocumentDelivery {
   }
 
   /** Settles, never rejects, once the request has its answer. */
-  askForOwedReceipt(): Promise<void> | undefined {
+  askForOwedReceipt(): Promise<unknown> | undefined {
     const owed = this.callbacks.orderId();
     if (!this.callbacks.settlementOpen() || owed === undefined) return;
     const advance = this.callbacks.result()?.restoredCard?.advanceSaleId;
@@ -314,7 +314,7 @@ export class TillDocumentDelivery {
   }
 
   /** The receipt of a bill whose invoice was issued with no receipt window to close. */
-  printOwedReceipt(billId: string, signedIn = true): Promise<void> | undefined {
+  printOwedReceipt(billId: string, signedIn = true): Promise<boolean | void> | undefined {
     const email = this.payEmail.send(
       this.callbacks.api(),
       billId,

@@ -540,9 +540,9 @@ l’import i el motiu de devolució que havies triat.
 Si un compte obert mostra que has cobrat de més, tria **Retorna** amb l’import sobrant en aquell
 compte. Si està disponible, **Efectiu** ja està seleccionat. Per retornar els diners a una targeta, tria-la i comprova l’import de **Retorna** abans de prémer el botó.
 
-Si aquesta devolució corregeix un tiquet i la finestra ofereix les dues opcions, tria
+Si la finestra de devolució ofereix les dues opcions, tria
 **Imprimeix el tiquet** o **Envia per correu**. Si l’últim tiquet es va enviar per correu i no es va
-imprimir, l’adreça ja surt escrita. Si el tiquet corregit no s’imprimeix ni s’envia, surt a **Avisos**
+imprimir, l’adreça ja surt escrita. Si el tiquet no s’imprimeix ni s’envia, surt a **Avisos**
 al tauler.
 
 Si un canvi deixaria el compte per sota del total dels pagaments amb tiquet o factura propis,
@@ -681,6 +681,7 @@ rectificatiu per correu; si no, l’imprimeix. Si no pot sortir de cap de les du
 impressora de tiquets.
 A **Devolució**, tria un compte amb diners de més per tornar la diferència.
 Si només n’hi ha un, la finestra de devolució s’obre directament.
+Si el tiquet rectificatiu no s’ha imprès ni enviat i la finestra ofereix les dues opcions, tria-hi **Imprimeix el tiquet** o **Envia per correu**.
 
 Si els clients s’esperaran i recolliran el menjar al taulell, tria **Ho recolliran al
 taulell**. L’opció apareix quan almenys un dels plats té una comanda al punt de preparació. No es

@@ -547,9 +547,8 @@ same refund amount and reason.
 If an open bill shows more money than it comes to, choose **Refund** with the extra amount on that
 bill. **Cash** is selected when available. Choose a card to refund that card instead. Check the amount on **Refund** before you press it.
 
-When that refund corrects a receipt and the window offers both, choose **Print receipt** or
-**Email receipt**. If the latest receipt was emailed and not printed, its address is already filled
-in. If the corrected receipt is neither printed nor emailed, **Alerts** on the dashboard lists it.
+When the refund window offers both, choose **Print receipt** or **Email receipt**. If the latest receipt was emailed and not printed, its address is already filled
+in. If the receipt is neither printed nor emailed, **Alerts** on the dashboard lists it.
 
 If an edit would leave the bill below the total of payments with their own receipts or invoices,
 [refund the shortfall on those documents](table-service.md#give-money-back) before trying the edit
@@ -686,7 +685,8 @@ receipt is emailed when the bill's latest receipt was emailed and not printed, a
 email; otherwise it prints. If it can go neither way, **Alerts** on the dashboard lists it until it is
 printed from **Find a bill or receipt** on a till with a receipt printer. A **Refund** window lists
 each bill now paid over; choose one to refund the difference. When there is only one, it opens
-straight away.
+straight away. If the corrected receipt was neither printed nor emailed and the window offers both,
+choose **Print receipt** or **Email receipt** there.
 
 When the guests will wait and take their food from the counter, choose **They'll collect it at the
 counter** instead. It is offered when at least one of the dishes has a station ticket. Nothing is

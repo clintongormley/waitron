@@ -129,7 +129,7 @@ interface ItemCancellationHost {
   rereadAmounts(billId: string, visit: number): Promise<void>;
   releaseCounterOrder(billId: string): void;
   refreshHeldAfterSale(): Promise<void>;
-  printOwedReceipt(billId: string): Promise<void> | undefined;
+  printOwedReceipt(billId: string): Promise<unknown> | undefined;
   requestLeave(proceed: () => void | Promise<void>): void;
   openHistoricalReceipt(
     row: { saleId: string; workingOrderId: string; refundId: null },

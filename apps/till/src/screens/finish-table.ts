@@ -892,6 +892,7 @@ export class FinishTable {
     if (open === null || open.busy || !this.#finishRefundsCurrent(open)) return;
     this.host.finishRefunds = { ...open, busy: true, refusal: "" };
     this.host.errorKey = undefined;
+    const { label, receiptListed } = bill;
     const opened = await this.host.openFoundRefund(
       bill.overpaid,
       {
@@ -899,7 +900,7 @@ export class FinishTable {
         billId: bill.billId,
         visit: open.session,
         printed: true,
-        found: { expectedEdit: null, label: bill.label, table: true },
+        found: { expectedEdit: null, label, table: true, receiptListed },
       },
       () => this.#finishRefundsCurrent(open),
     );

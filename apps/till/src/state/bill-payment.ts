@@ -262,6 +262,7 @@ export function isLatestSend(
 
 export interface DialogRefusal {
   code: string;
+  text?: string;
   field?: string;
   recoveryUrl?: string;
   invoiceNumber?: string;

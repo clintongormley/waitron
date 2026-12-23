@@ -571,9 +571,9 @@ motivo.
 Si una cuenta abierta muestra que se ha pagado de más, elige **Devolver** con el importe que sobra
 en esa cuenta. Si está disponible, **Efectivo** ya está seleccionado. Para devolver el dinero a una tarjeta, elígela y comprueba el importe de **Devolver** antes de pulsar el botón.
 
-Si esa devolución corrige un ticket y la ventana ofrece las dos opciones, elige **Imprimir ticket** o
+Si la ventana de devolución ofrece las dos opciones, elige **Imprimir ticket** o
 **Enviar por correo**. Si el último ticket se envió por correo y no se imprimió, la dirección aparece
-rellenada. Si el ticket corregido no se imprime ni se envía, aparece en **Avisos** del panel.
+rellenada. Si el ticket no se imprime ni se envía, aparece en **Avisos** del panel.
 
 Si un cambio dejara la cuenta por debajo del total de los pagos con ticket o factura propios, [devuelve
 la diferencia en esos documentos](table-service.md#give-money-back) antes de volver a intentarlo.
@@ -710,6 +710,7 @@ el servidor puede enviar correo; si no, se imprime. Si no puede salir de ninguna
 aparece en **Avisos** del panel hasta que se imprime desde **Buscar cuenta o ticket** en una caja con
 impresora de tickets. Una ventana **Devolución** muestra cada una de esas cuentas que ahora está
 pagada de más; elige una para devolver la diferencia. Si solo hay una, se abre directamente.
+Si el ticket corregido no se ha impreso ni enviado y la ventana ofrece las dos opciones, elige en ella **Imprimir ticket** o **Enviar por correo**.
 
 Si los clientes van a esperar y recoger la comida en el mostrador, elige **Lo recogerán en el
 mostrador**. Aparece cuando al menos uno de los platos tiene comanda de estación. No se cancela ni se
