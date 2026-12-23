@@ -559,6 +559,11 @@ describe("the order foot's Pay", () => {
       el.shadowRoot!.querySelector("[data-table-menu]")!.getAttribute("sheet-heading");
     const orderAmount = (el: TillTableOrderScreen) =>
       el.shadowRoot!.querySelector("[data-order-amount]");
+    /** What the bill list says in the place of Bill 1's amount. */
+    const listedAt = (el: TillTableOrderScreen) =>
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-menu-row"]>(
+        '[data-switch-bill="wo-4"] wt-menu-row',
+      )!.value;
     const second = {
       ...footerBill,
       workingOrderId: "wo-5",
@@ -635,33 +640,203 @@ describe("the order foot's Pay", () => {
         bills: [{ ...footerBill, hasPayments: true, outstanding: "0.00", overpaid: "5.00" }],
         billBalance: {
           ...footerBalance,
-          received: "5.00",
-          reserved: "10.00",
-          outstanding: "-5.00",
-          overpaid: "5.00",
+          received: "15.00",
+          reserved: "4.00",
+          outstanding: "-9.00",
+          overpaid: "9.00",
         },
       });
       expect(heading(el)).toBe("Bill 1 · €5.00 overpaid");
     });
 
     it.each([
-      ["4.00", "6.00", "€6.00"],
-      ["10.00", "0.00", undefined],
+      ["4.00", "6.00", "€6.00", "€11.00"],
+      ["10.00", "0.00", "Card payment in progress", null],
     ])(
-      "keeps the table's total and gives the bill list Pay's amount (%s waiting)",
-      async (reserved, outstanding, listed) => {
+      "counts Pay's amount in the table's total and the bill list, which says so when the card takes all of it (%s waiting)",
+      async (reserved, outstanding, listed, table) => {
         const over = waiting(reserved, outstanding);
         const { el } = await mountFooter({
           ...over,
           party: { ...footerParty, outstanding: "15.00", billCount: 2 },
           bills: [...over.bills, second],
         });
-        expect(still(el)).toBe("€15.00");
-        expect(
-          el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-menu-row"]>(
-            '[data-switch-bill="wo-4"] wt-menu-row',
-          )!.value,
-        ).toBe(listed);
+        expect(still(el)).toBe(table);
+        expect(listedAt(el)).toBe(listed);
+      },
+    );
+
+    it("counts another bill as its own Pay would, following each read of the bills", async () => {
+      const over = waiting("4.00", "6.00");
+      const first = over.bills[0]!;
+      const shown = { ...second, total: "10.00", outstanding: "10.00" };
+      const { el } = await mountFooter({
+        orderId: "wo-5",
+        party: { ...footerParty, outstanding: "15.00", billCount: 2 },
+        bills: [first, shown],
+      });
+      const seen: unknown[] = [[listedAt(el), still(el)]];
+      for (const change of [
+        { reserved: "4.00" },
+        { reserved: "7.00" },
+        { reserved: "7.00", unsentAmount: "2.50" },
+        { unsentAmount: "2.50" },
+        { reserved: "10.00" },
+        { reserved: "10.00", outstanding: "0.00", overpaid: "3.00" },
+      ]) {
+        el.bills = [{ ...first, ...change }, shown];
+        await el.updateComplete;
+        seen.push([listedAt(el), still(el)]);
+      }
+      expect(seen).toEqual([
+        ["€10.00", "€20.00"],
+        ["€6.00", "€16.00"],
+        ["€3.00", "€13.00"],
+        ["€5.50", "€15.50"],
+        ["€12.50", "€22.50"],
+        ["Card payment in progress", null],
+        ["€3.00 overpaid", null],
+      ]);
+      expect(amount(el)).toBe("€10.00");
+    });
+
+    /** What the screen says of the bill it shows, `reserved` waiting on it, and of the table: before
+     * its balance is read, and after. */
+    const beforeAndAfterRead = async (
+      reserved: string,
+      outstanding: string,
+      over: Partial<TillTableOrderScreen> = {},
+    ) => {
+      const { bills, billBalance } = waiting(reserved, outstanding);
+      const { el } = await mountFooter({
+        party: { ...footerParty, outstanding: "15.00", billCount: 2 },
+        bills: [{ ...bills[0]!, reserved }, second],
+        billBalance: null,
+        ...over,
+      });
+      const said = () => ({
+        pay: foot(el, "pay")!.querySelector(".foot-amount")?.textContent!.trim(),
+        listed: listedAt(el),
+        heading: heading(el),
+        table: still(el),
+      });
+      const before = said();
+      el.billBalance = billBalance;
+      await el.updateComplete;
+      return { before, after: said() };
+    };
+
+    it.each([
+      ["4.00", "6.00", false, "€6.00", "€11.00"],
+      ["4.00", "6.00", true, "€12.50", "€17.50"],
+      ["10.00", "0.00", false, undefined, null],
+      ["10.00", "0.00", true, "€6.50", "€11.50"],
+    ])(
+      "takes the waiting card off before the bill's balance is read, as after (%s waiting, %s left, unsent dish: %s)",
+      async (reserved, outstanding, withDish, pay, table) => {
+        const { before, after } = await beforeAndAfterRead(
+          reserved,
+          outstanding,
+          withDish ? { draftStore: unsent() } : {},
+        );
+        const expected = {
+          pay,
+          listed: pay ?? "Card payment in progress",
+          heading: pay === undefined ? "Bill 1" : `Bill 1 · ${pay}`,
+          table,
+        };
+        expect.soft(before).toEqual(expected);
+        expect(after).toEqual(expected);
+      },
+    );
+
+    it("keeps the bill's own figure as Pay's hidden room while the balance is unread and the box prices the unsent dish", async () => {
+      const { el } = await mountFooter({
+        bills: [{ ...footerBill, hasPayments: true, reserved: "4.00", discounts: [discount] }],
+        draftStore: unsent(),
+        api: { getDraftPreview: () => new Promise<never>(() => {}) } as never,
+      });
+      expect(foot(el, "pay")!.querySelector(".foot-amount-held")!.textContent).toBe("€16.50");
+      expect(heading(el)).toBe("Bill 1");
+    });
+
+    it("says a card payment is in progress, on its own screen and from another bill, when more is waiting than the bill owes", async () => {
+      const over = waiting("12.00", "-2.00");
+      const first = { ...over.bills[0]!, reserved: "12.00" };
+      const { el } = await mountFooter({
+        party: { ...footerParty, outstanding: "15.00", billCount: 2 },
+        bills: [first, second],
+        billBalance: { ...over.billBalance, overpaid: "2.00" },
+      });
+      expect.soft(listedAt(el)).toBe("Card payment in progress");
+      expect.soft(heading(el)).toBe("Bill 1");
+      el.orderId = "wo-5";
+      el.billBalance = null;
+      await el.updateComplete;
+      expect(listedAt(el)).toBe("Card payment in progress");
+    });
+
+    it("names no card payment on the bill's row while the box prices its unsent dish", async () => {
+      const over = waiting("10.00", "0.00");
+      const { el } = await mountFooter({
+        party: { ...footerParty, outstanding: "15.00", billCount: 2 },
+        bills: [{ ...over.bills[0]!, reserved: "10.00", discounts: [discount] }, second],
+        billBalance: over.billBalance,
+        draftStore: unsent(),
+        api: { getDraftPreview: () => new Promise<never>(() => {}) } as never,
+      });
+      expect(listedAt(el)).toBeUndefined();
+    });
+
+    it.each([
+      [undefined, undefined],
+      ["0.00", "Card payment in progress"],
+    ])(
+      "names a bill's card payment, seen from another bill, only once the box has priced its saved dish (%s)",
+      async (unsentAmount, said) => {
+        const first = { ...waiting("10.00", "0.00").bills[0]!, reserved: "10.00", unsentAmount };
+        const { el } = await mountFooter({
+          orderId: second.workingOrderId,
+          party: {
+            ...footerParty,
+            billCount: 2,
+            unsentDrafts: [
+              {
+                billId: first.workingOrderId,
+                billNumber: 1,
+                ownerId: "another-till",
+                ownerName: "Alex",
+                lineCount: 1,
+                savedAt: "2026-12-23T12:00:00Z",
+              },
+            ],
+          },
+          bills: [first, second],
+          billBalance: null,
+        });
+        expect(listedAt(el)).toBe(said);
+      },
+    );
+
+    it.each<[string, Partial<PartyBill>, string | undefined]>([
+      ["cancelled", { cancelled: true, total: "0.00", outstanding: "0.00" }, undefined],
+      ["paid", { status: "settled", outstanding: "0.00" }, "Paid"],
+      ["closed and still owing", { status: "settled" }, undefined],
+      ["deferred", { status: "settled", deferred: true }, "Deferred payment"],
+      ["left unpaid", { leftUnpaid: true }, "Left unpaid"],
+    ])(
+      "names no card payment on a %s bill's row, on its own screen or from another bill",
+      async (_, change, said) => {
+        const over = waiting("10.00", "0.00");
+        const { el } = await mountFooter({
+          party: { ...footerParty, outstanding: "15.00", billCount: 2 },
+          bills: [{ ...over.bills[0]!, reserved: "10.00", ...change }, second],
+          billBalance: null,
+        });
+        expect.soft(listedAt(el)).toBe(said);
+        el.orderId = "wo-5";
+        await el.updateComplete;
+        expect(listedAt(el)).toBe(said);
       },
     );
 

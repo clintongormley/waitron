@@ -25,7 +25,7 @@ export function overpaidOf(balance: Pick<BillBalance, "overpaid"> | null): strin
 }
 
 /** What cards still in progress hold of the bill, or null when they hold nothing. */
-export function reservedOf(balance: Pick<BillBalance, "reserved"> | null): string | null {
+export function reservedOf(balance: Partial<Pick<BillBalance, "reserved">> | null): string | null {
   const reserved = balance?.reserved;
   return reserved === undefined || compareDecimal(decimal(reserved), decimal("0")) === 0
     ? null
@@ -173,6 +173,24 @@ export function amountToPay(outstanding: string): string {
   return compareDecimal(decimal(outstanding), decimal("0")) < 0
     ? toScale(decimal("0"), MONEY_SCALE)
     : outstanding;
+}
+
+/** What `bill` leaves to pay beside the money its waiting cards hold, never below zero, its
+ * `unsentAmount` counted when it carries one. */
+export function leftToPay(
+  bill: Pick<PartyBill, "outstanding" | "stillOwed" | "unsentAmount" | "reserved">,
+): string {
+  const owed = addDecimal(decimal(stillOwed(bill)), decimal(bill.unsentAmount ?? "0"));
+  const left = subtractDecimal(owed, decimal(bill.reserved ?? "0"));
+  return amountToPay(toScale(left, MONEY_SCALE));
+}
+
+/** {@link leftToPay} as a person sees it: `null`, for no amount, when waiting cards take all of it.
+ * An overpaid bill keeps one, since the bill list words the overpayment only beside it. */
+export function payOf(bill: PartyBill): string | null {
+  const left = leftToPay(bill);
+  const taken = reservedOf(bill) !== null && isZeroDecimal(decimal(left));
+  return taken && overpaidOf(bill) === null ? null : left;
 }
 
 /**

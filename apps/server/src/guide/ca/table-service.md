@@ -1120,6 +1120,8 @@ nom curt de la taula, el compte actual i una fletxa avall. Si has donat un nom a
 
 Toca el títol per veure els comptes per ordre de número. La marca assenyala el compte que tens a la pantalla. Cada fila mostra quant
 queda per pagar, quant s’ha pagat per sobre del total o **Pagat**. Un compte ajornat diu **Pagament ajornat**.
+Mentre un pagament amb targeta pendent cobreix tot el que queda per pagar, la fila diu
+**Pagament amb targeta en curs**.
 A la comanda veus els plats del compte actual. Als altres comptes, la llista indica qui té plats
 per enviar i marca amb **Sense enviar** els que tenen plats teus. Tria
 un compte per obrir-ne la comanda. Tria **Compte nou** al final de la llista o a **⋮** per començar-ne un altre.
@@ -1185,8 +1187,9 @@ una caixa de pantalla ampla. La caixa obre un compte buit per a la tanda.
 Si encara no s’ha cobrat tot o queden plats per enviar, al peu hi ha **Cobra** i **Envia**. **Envia** és gris si no tens res per enviar.
 **Cobra** mostra el que queda per pagar d’aquest compte,
 inclosos els plats encara pendents d’enviar i descomptant els pagaments amb targeta que encara esperen resposta. Si no tens **Cobra pagaments**, l’import apareix a **Per pagar** en lloc de
-**Cobra**. Si més d’un compte té diners pendents, cerca **Pendent de pagar en aquesta taula**. Inclou
-els plats que no has enviat de tots els comptes de la taula. Si la comanda té botons, el saldo es queda
+**Cobra**. Si més d’un compte encara té un import per pagar, cerca **Pendent de pagar en aquesta taula**. Inclou
+els plats que no has enviat de tots els comptes de la taula i descompta els pagaments amb targeta
+que encara esperen resposta. Si la comanda té botons, el saldo es queda
 damunt dels botons quan et desplaces. Obre **Cobra** per triar una llengua per al tiquet o una factura completa. Per introduir
 les dades de la factura abans de cobrar, tria **Factura completa** a **⋮** del compte. En un compte en què has cobrat un
 pagament, comprova **Pagat** i **Queda per pagar** al peu de la comanda. El total inclou els plats de

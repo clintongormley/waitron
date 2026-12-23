@@ -10117,12 +10117,17 @@ describe("till-app: Current orders", () => {
     });
 
     describe("serving from the opened row", () => {
-      /** Table 4 with a fired dish of three, none served, whose list follows each serve. */
-      async function openThree(locale: "en" | "es") {
+      /** Table 4 with a fired dish, of three unless given, none served, whose list follows each
+       * serve. */
+      async function openThree(
+        locale: "en" | "es",
+        quantity = "3.000",
+        over: Parameters<typeof mountApp>[0] = {},
+      ) {
         const state = structuredClone(orders);
         state.reminder = null;
         const row = state.groups[0]!.rows[0]!;
-        row.quantity = "3.000";
+        row.quantity = quantity;
         const served = () => Number(row.servedQuantity);
         const markServed = vi.fn(async (_party: string, items: { quantity: string }[]) => {
           row.servedQuantity = (served() + Number(items[0]!.quantity)).toFixed(3);
@@ -10138,6 +10143,7 @@ describe("till-app: Current orders", () => {
           readCurrentOrders: vi.fn(async () => structuredClone(state)),
           markServed,
           unmarkServed,
+          ...over,
         });
         await toFloor(el);
         setLocale(locale);
@@ -10208,6 +10214,57 @@ describe("till-app: Current orders", () => {
         await expect.poll(split).toEqual(["Wine × 2", "Wine"]);
         expect(markServed).toHaveBeenCalledTimes(2);
         expect(toast.open).toBe(false);
+      });
+
+      /** The dishes whose sheet covers the order, sliding away included. */
+      const openSheets = (panel: TillSentOrders) =>
+        [...panel.renderRoot.querySelectorAll<WtRowActions>("[data-sent-dish-sheet]")]
+          .filter((sheet) => sheet.shadowRoot!.querySelector("[popover]:popover-open") !== null)
+          .map((sheet) => sheet.querySelector<HTMLElement>("[data-sent-row]")!.dataset.sentRow);
+      const serveIn = (panel: TillSentOrders, kind: "one" | "rest") =>
+        panel.renderRoot.querySelector<HTMLElement>(`li[data-open] [data-sent-serve="${kind}"]`)!;
+
+      it.each([390, 1280])(
+        "at %i wide, serving a dish's one portion closes its sheet, and Undo can be pressed",
+        async (width) => {
+          const { innerWidth: oldWidth, innerHeight: oldHeight } = window;
+          onTestFinished(() => page.viewport(oldWidth, oldHeight));
+          await page.viewport(width, 844);
+          const { el, panel, split, serveOne, unmarkServed } = await openThree("en", "1.000", {
+            smallScreen: width === 390,
+          });
+          await userEvent.click(serveOne());
+          await expect.poll(split).toEqual([null, "Wine"]);
+          await expect.poll(() => openSheets(panel)).toEqual([]);
+          await userEvent.click(
+            el.shadowRoot!.querySelector<HTMLElement>("[data-served-toast] [data-undo-served]")!,
+          );
+          await expect.poll(split).toEqual(["Wine", null]);
+          expect(unmarkServed).toHaveBeenCalledOnce();
+          expect(openSheets(panel)).toEqual([]);
+        },
+      );
+
+      it("serving all that is left closes the sheet, and the served dish's own sheet then opens", async () => {
+        const { panel, split } = await openThree("en");
+        await userEvent.click(serveIn(panel, "rest"));
+        await expect.poll(split).toEqual([null, "Wine × 3"]);
+        await expect.poll(() => openSheets(panel)).toEqual([]);
+        const sheet = await openSentDetails(panel, "line-1", "served");
+        await panel.updateComplete;
+        expect(openSheets(panel)).toEqual(["line-1"]);
+        expect(sheet.querySelector("[data-sent-facts]")).toBeVisible();
+      });
+
+      it("keeps the sheet and its Serve buttons when the box refuses the serve", async () => {
+        const { el, panel, split, serveOne } = await openThree("en", "1.000", {
+          markServed: vi.fn().mockRejectedValue({ code: "server.internal" }),
+        });
+        await userEvent.click(serveOne());
+        await flush(el, 6);
+        expect(split()).toEqual(["Wine", null]);
+        expect(openSheets(panel)).toHaveLength(1);
+        expect(serveIn(panel, "one")).toBeVisible();
       });
 
       it("identifies the separate served portion in Spanish", async () => {
@@ -10408,6 +10465,59 @@ describe("till-app: Current orders", () => {
         expect(openRows()).toEqual([["line-3", "Wine", ["Serve 1"]]]);
       });
 
+      it.each(["pointer", "keyboard"] as const)(
+        "by %s, Serve 1 keeps the sheet while another line's portion is left, and closes it on the last",
+        async (by) => {
+          const { panel, markServed } = await threeLines();
+          await openSentRow(panel, "line-2");
+          const serve = async () => {
+            if (by === "pointer") return userEvent.click(serveIn(panel, "one"));
+            serveIn(panel, "one").focus();
+            await userEvent.keyboard("{Enter}");
+          };
+          await serve();
+          await expect.poll(() => panel.busy).toBe(false);
+          await expect
+            .poll(() =>
+              panel.renderRoot
+                .querySelector("li[data-open] [data-sent-row]")
+                ?.getAttribute("data-sent-row"),
+            )
+            .toBe("line-3");
+          await panel.updateComplete;
+          expect(openSheets(panel)).toHaveLength(1);
+          expect(serveIn(panel, "one")).toBeVisible();
+
+          await serve();
+          await expect.poll(() => markServed.mock.calls.length).toBe(2);
+          await expect.poll(() => openSheets(panel)).toEqual([]);
+          await expect.poll(() => panel.busy).toBe(false);
+          const row = panel.renderRoot.querySelector<HTMLElement>("[data-served] [data-sent-row]")!;
+          expect(row).toHaveAccessibleName(/^Wine\s×\s3 /);
+          expect(openSheets(panel)).toEqual([]);
+          if (by === "keyboard")
+            await expect.poll(() => (panel.renderRoot as ShadowRoot).activeElement).toBe(row);
+        },
+      );
+
+      it("closes the sheet of one portion served from an unfolded row", async () => {
+        const { panel } = await threeLines();
+        const root = panel.renderRoot;
+        await userEvent.click(root.querySelector<HTMLElement>('[data-sent-unfold="line-2"]')!);
+        await panel.updateComplete;
+        await userEvent.click(
+          root.querySelector<HTMLElement>('[data-sent-portion] [data-sent-row="line-3"]')!,
+        );
+        await panel.updateComplete;
+        await userEvent.click(serveIn(panel, "one"));
+        await expect.poll(() => openSheets(panel)).toEqual([]);
+        await expect.poll(() => panel.busy).toBe(false);
+        expect(root.querySelector('[data-served-line="line-1"] .row-name')!.textContent).toContain(
+          "2",
+        );
+        expect(openSheets(panel)).toEqual([]);
+      });
+
       it("paints an unfolded dish's box in every frame between Serve 1 and its current orders", async () => {
         // Long enough for the test browser, whose frames come 13 to 120 ms apart, to draw several.
         const { el, order, panel } = await threeLines(500);
@@ -10441,10 +10551,11 @@ describe("till-app: Current orders", () => {
         await expect.poll(() => order.currentOrders?.revision).toBe(4);
         await flush(el);
         await panel.updateComplete;
-        const open = root.querySelector('li[data-open][data-served-line="line-3"]');
-        expect(open).not.toBeNull();
-        expect(open!.querySelector("[data-sent-row]")).toHaveAccessibleName(
-          expect.stringContaining("Served"),
+        await expect.poll(() => openSheets(panel)).toEqual([]);
+        expect(root.querySelector("li[data-open]")).toBeNull();
+        const served = root.querySelector("[data-served-line]:not([data-sent-portion])")!;
+        expect(served.querySelector("[data-sent-row]")).toHaveAccessibleName(
+          /^Wine\s×\s2 .*Served/,
         );
       });
     });

@@ -1250,8 +1250,9 @@ puxeches un nome á conta, verás ese nome.
 
 Toca o título para ver as contas por orde de número. A que tes na pantalla leva unha marca.
 Cada fila indica canto queda por pagar, canto se pagou de máis ou **Pagada**. Se aprazaches o
-pagamento, verás **Pago aprazado**. Os pratos da conta actual están no propio pedido. Nas demais
-contas, a lista indica quen ten pratos por enviar. Se son teus, verás **Sen enviar**.
+pagamento, verás **Pago aprazado**. Mentres un pagamento con tarxeta pendente cobre todo o que
+queda por pagar, a fila di **Pagamento con tarxeta en curso**. Os pratos da conta actual están no
+propio pedido. Nas demais contas, a lista indica quen ten pratos por enviar. Se son teus, verás **Sen enviar**.
 Escolle unha conta para abrir o pedido. Para abrir outra, escolle **Conta nova** ao final da
 lista ou en **⋮**. Podes poñerlle un nome a unha conta pagada. Se ten tícket, podes imprimir
 unha copia ou abrilo con **Factura completa**. Anota os pratos novos noutra conta.
@@ -1312,9 +1313,10 @@ nunha pantalla ancha, toca un prato. Ábrese unha conta baleira para a rolda.
 
 Nos demais casos, ao pé do pedido verás **Cobra** e **Envía**. **Envía** aparece en gris se non
 tes nada que enviar. **Cobra** indica canto queda por pagar nesta conta, incluídos os pratos sen
-enviar e descontando os pagamentos con tarxeta que aínda agardan resposta. Se non tes **Cobra pagamentos**, verás ese importe en **Por pagar**. Se queda diñeiro por
-cobrar en varias contas, mira **Queda por pagar nesta mesa**. Inclúe os pratos que aínda non
-enviaches de calquera conta da mesa. Se hai botóns, o saldo segue á vista por riba deles ao
+enviar e descontando os pagamentos con tarxeta que aínda agardan resposta. Se non tes **Cobra pagamentos**, verás ese importe en **Por pagar**. Se máis dunha conta ten
+aínda un importe por pagar, mira **Queda por pagar nesta mesa**. Inclúe os pratos que aínda non
+enviaches de calquera conta da mesa e desconta os pagamentos con tarxeta que aínda agardan
+resposta. Se hai botóns, o saldo segue á vista por riba deles ao
 desprazarte polo pedido.
 
 Abre **Cobra** para escoller o idioma do tícket ou unha factura completa. Para introducir os

@@ -1014,7 +1014,8 @@ both themes, at 390 and 1280 px. These app checks use a controlled API boundary;
 remain separate. Serve 1 on the
 opened sent row is checked by the "serving from the opened row" cases in the same file: two of three
 served by pressing Serve 1 twice, one request a press, 44 px targets and Undo of the last press, in
-English at one width and theme, plus one Spanish count check. The quantity buttons use the standard size; their previous small setting measured
+English at one width and theme, plus one Spanish count check; and, since A2311, the sheet closing
+after the last serve at 390 and 1280 px. The quantity buttons use the standard size; their previous small setting measured
 32 px high in the earlier serving cases on 2026-10-19.
 
 **2026-11-11:** [R3-owner](https://github.com/clintongormley/waitron/blob/465e5915389b464a5d6f34937b02f777a0305ec0/docs/superpowers/plans/2026-11-11-r3-owner-retire-recall.md)

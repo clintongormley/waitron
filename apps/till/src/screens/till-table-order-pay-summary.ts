@@ -2,6 +2,7 @@ import {
   addDecimal,
   compareDecimal,
   decimal,
+  subtractDecimal,
   type BillSetMenuState,
   type Decimal,
 } from "@waitron/shared";
@@ -165,12 +166,18 @@ export class TableOrderPaySummary {
     return this.options.payPending && this.billDraftLines(draft).length > 0;
   }
 
-  /** Pay's amount, or `null` while {@link payQuoteOut} or when waiting cards take all of it. An
-   * overpaid bill keeps its amount: Bill actions words the overpayment only beside one. */
+  /** Pay's amount, or `null` while {@link payQuoteOut} or {@link cardsTakePay}. */
   payAmount(draft: WorkingOrderStore | null): string | null {
-    const none =
-      this.payQuoteOut(draft) || (this.#cardsTakeAll(draft) && this.#overpaidHere() === null);
-    return none ? null : this.#payEstimate(draft);
+    return this.payQuoteOut(draft) || this.cardsTakePay(draft) ? null : this.#payEstimate(draft);
+  }
+
+  /** Waiting cards take all of Pay's amount. A bill whose overpayment Bill actions words keeps its
+   * amount, as it is worded only beside one; a balance's `overpaid` alone, which counts the waiting
+   * cards, is not worded there. */
+  cardsTakePay(draft: WorkingOrderStore | null): boolean {
+    const overpaid =
+      cancelledRefundAmount(this.balanceShown()) ?? this.options.shownBill?.overpaid ?? "0";
+    return this.#cardsTakeAll(draft) && overpaidOf({ overpaid }) === null;
   }
 
   /** What the unsent dishes of the bill on screen add, as Pay counts them; undefined while Pay could
@@ -191,10 +198,14 @@ export class TableOrderPaySummary {
   }
 
   /** What the bill on screen leaves to pay beside the money its waiting cards hold, never below
-   * zero; undefined with no card waiting, or while the box's price is still to come. */
+   * zero; undefined with no card waiting, or while the box's price is still to come. The bill's own
+   * row says what they hold until its balance is read. */
   #besideCards(draft: WorkingOrderStore | null): string | undefined {
     const balance = this.balanceShown();
-    if (balance === null || reservedOf(balance) === null) return undefined;
+    const reserved = reservedOf(balance ?? this.options.shownBill ?? null);
+    if (reserved === null || this.payQuoteOut(draft)) return undefined;
+    if (balance === null)
+      return amountToPay(subtractDecimal(decimal(this.#billOwes(draft)), decimal(reserved)));
     const total = this.#draftBillTotal(draft, balance);
     const due = draftBillDue(balance, total === undefined ? balance.total : total);
     return due && amountToPay(due);
@@ -205,8 +216,7 @@ export class TableOrderPaySummary {
     return due !== undefined && compareDecimal(decimal(due), decimal("0")) === 0;
   }
 
-  /** The bill's own figure, waiting cards not counted: what the table's total adds up, as the other
-   * bills' figures do not count theirs. */
+  /** The bill's own figure, waiting cards not counted. */
   #billOwes(draft: WorkingOrderStore | null): string {
     return footPayAmount(
       this.options.shownBill,
@@ -252,7 +262,7 @@ export class TableOrderPaySummary {
   stillToPay(draft: WorkingOrderStore | null): TemplateResult | typeof nothing {
     if (
       this.screen.party === null ||
-      !stillToPayShows(this.screen.bills, this.screen.orderId, this.#billOwes(draft))
+      !stillToPayShows(this.screen.bills, this.screen.orderId, this.#payEstimate(draft))
     )
       return nothing;
     const owed = this.tableOwes(draft);
@@ -267,7 +277,7 @@ export class TableOrderPaySummary {
   tableOwes(draft: WorkingOrderStore | null): string | null {
     return this.payQuoteOut(draft)
       ? null
-      : tableStillToPay(this.screen.bills, this.screen.orderId, this.#billOwes(draft));
+      : tableStillToPay(this.screen.bills, this.screen.orderId, this.#payEstimate(draft));
   }
 
   chargeable(): boolean {

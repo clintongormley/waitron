@@ -181,6 +181,9 @@ export interface PartyBill {
   total: string;
   outstanding: string;
   overpaid?: string;
+  /** What cards still waiting hold of it, not taken off `outstanding` or `stillOwed`; absent when
+   * none are waiting. */
+  reserved?: string;
   /** A payment is pending or received on the bill, which the single payment refuses. */
   hasPayments: boolean;
   /** A booking's payment waits at one of the party's tables. */
@@ -216,8 +219,9 @@ export interface PartyBill {
    * the box takes another choice for them; absent on every other bill. */
   itemsStartAsFullInvoice?: true;
   /** What the dishes saved unsent on an open bill add to its total, as the box quotes them; set only
-   * at a table with two or more unpaid bills, and absent when the box could not price them. A bill
-   * this device has just switched away from holds Pay's figure for it until the next bills read. */
+   * at a table with another bill, paid or not, that was not abandoned, and absent when the box could
+   * not price them. A bill this device has just switched away from holds Pay's figure for it until
+   * the next bills read. */
   unsentAmount?: string;
   /** The bill was reopened and has not closed again. The box always sends this and
    * `reopenNeedsRectify`; they are optional here so the screens' bill fixtures need not name them. */

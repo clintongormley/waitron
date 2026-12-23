@@ -1182,8 +1182,9 @@ nom que li vas posar.
 
 Toca el títol per a vore els comptes per número. La marca indica el compte que hi ha en pantalla.
 Cada fila mostra el que encara es deu, el que s’ha pagat de més sobre el total, o **Pagat**. Un
-compte ajornat diu **Pagament ajornat**. En la comanda veus els plats del compte actual. En els altres
-comptes, la llista indica qui té plats per enviar i marca amb **Sense
+compte ajornat diu **Pagament ajornat**. Mentres un pagament amb targeta pendent cobrix tot el que
+queda per pagar, la fila diu **Pagament amb targeta en curs**. En la comanda veus els plats del
+compte actual. En els altres comptes, la llista indica qui té plats per enviar i marca amb **Sense
 enviar** els que tenen plats teus. Tria un compte per a obrir-ne la comanda. Tria **Compte
 nou** al final de la llista o en **⋮** per a començar-ne un altre. Pots posar nom a un compte pagat
 i imprimir-ne una còpia si té tiquet. També pots obrir el tiquet amb **Factura completa**. Posa els plats nous en un compte a part.
@@ -1253,9 +1254,10 @@ plat en una caixa ampla. La caixa obri un compte buit per a la ronda.
 Si no, el peu manté **Cobra** i **Envia**. **Envia** apareix en gris quan no tens res per enviar.
 **Cobra** mostra el que encara deu este compte, inclosos els plats que encara no s’han enviat
 i descomptant els pagaments amb targeta que encara esperen resposta. Sense
-**Cobra pagaments**, **Per pagar** mostra eixe import en lloc de **Cobra**. Quan més d’un compte deu
-diners, busca **Pendent de pagar en esta taula**. Inclou els plats que no has enviat de qualsevol
-compte de la taula. Quan la comanda té botons, el saldo es queda damunt d’ells mentre et desplaces.
+**Cobra pagaments**, **Per pagar** mostra eixe import en lloc de **Cobra**. Quan més d’un compte encara
+té un import per pagar, busca **Pendent de pagar en esta taula**. Inclou els plats que no has enviat de qualsevol
+compte de la taula i descompta els pagaments amb targeta que encara esperen resposta. Quan la
+comanda té botons, el saldo es queda damunt d’ells mentre et desplaces.
 Obri **Cobra** per a triar l’idioma del tiquet o una factura completa. Per a introduir les dades de
 la factura abans de cobrar, tria **Factura completa** en el **⋮** del compte. En un compte que ja ha
 rebut un pagament, comprova **Pagat** i **Pendent de pagar** davall de la comanda. El total inclou

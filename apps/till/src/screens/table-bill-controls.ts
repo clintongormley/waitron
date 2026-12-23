@@ -12,12 +12,12 @@ import type { PartyBill, TableParty, TableState } from "../api/floor-api.js";
 import { tablesLabel } from "../widgets/table-targets.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import {
-  amountToPay,
   billLabel,
   billNumberLabel,
   overpaidOf,
+  owing,
+  payOf,
   shownBills,
-  stillOwed,
 } from "../state/bill-state.js";
 import { dropdownBoxChevron } from "../widgets/dropdown-box-styles.js";
 import { unsentDescription } from "../state/unsent-description.js";
@@ -26,7 +26,7 @@ import type { AdjustTarget } from "../state/adjust-target.js";
 
 function owes(
   bill: PartyBill,
-  amount: string | null = amountToPay(stillOwed(bill)),
+  amount: string | null = payOf(bill),
   balance: BillBalance | null = null,
 ): string | undefined {
   if (bill.deferred === true) return t("table.bill_deferred");
@@ -76,6 +76,14 @@ function othersUnsent(
   );
 }
 
+/** The bill holds saved unsent dishes and carries no price for them. */
+function unsentUnpriced(bill: PartyBill, party: TableParty): boolean {
+  return (
+    bill.unsentAmount === undefined &&
+    party.unsentDrafts.some((draft) => draft.billId === bill.workingOrderId && draft.lineCount > 0)
+  );
+}
+
 function billUnsentDetails(
   bill: PartyBill,
   party: TableParty,
@@ -108,9 +116,10 @@ export interface BillSwitcherOptions {
   personId: string;
   tableName: string;
   /** What Pay shows for the bill on screen, its unsent dishes counted, `null` while Pay shows no
-   * amount; other bills show what the box says they owe, as the till does not know their unsent
-   * dishes' prices. */
+   * amount. */
   shownOwes?: string | null;
+  /** Pay shows no amount because waiting cards take all of the bill on screen. */
+  shownCardsTakeAll?: boolean;
   /** + New bill is out, so it is drawn quiet and a tap on it does nothing. */
   newBillBusy: boolean;
   place(): void;
@@ -126,8 +135,16 @@ export function billSwitcher(options: BillSwitcherOptions): TemplateResult | typ
   const shown = bills.find((bill) => bill.workingOrderId === billId);
   const name =
     shown === undefined ? t("table.bills_title") : (shown.billName ?? billNumberLabel(shown));
-  const owedBy = (bill: PartyBill) =>
-    bill.workingOrderId === billId ? owes(bill, options.shownOwes, options.balance) : owes(bill);
+  const owedBy = (bill: PartyBill) => {
+    const onScreen = bill.workingOrderId === billId;
+    const owed = onScreen ? owes(bill, options.shownOwes, options.balance) : owes(bill);
+    const cardsTakeAll = onScreen
+      ? options.shownCardsTakeAll
+      : payOf(bill) === null && !unsentUnpriced(bill, party);
+    return owed === undefined && cardsTakeAll && owing(bill) && !bill.cancelled
+      ? t("bill_pay.reserved")
+      : owed;
+  };
   const tables = tablesLabel(party.tableIds, options.tables) || party.displayName;
   const heading = `${t("table.bills_title")} · ${tables}`;
   const marked = othersUnsent(bills, party, billId, options.personId);
@@ -285,7 +302,7 @@ export const billControlStyles = css`
     flex: 1000 1 0;
     justify-content: end;
     min-inline-size: calc(100% / 3);
-    white-space: nowrap;
+    overflow-wrap: normal;
   }
   .bill-switcher-menu wt-menu-row::part(check) {
     color: var(--wt-color-text-muted);

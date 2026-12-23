@@ -39,6 +39,7 @@ import {
   type RowPortions,
   type SentServe,
   followRow,
+  openRowFocus,
   rowPortions,
   sentRowControls,
   sentRowDrawn,
@@ -180,6 +181,12 @@ export class TillSentOrders extends LitElement {
   readonly #focusMoved = () => {
     if (!this.#focusing) this.#focusAfterServe = undefined;
   };
+  /** Runs `move` without `#focusMoved` ending the hold for the focus it moves. */
+  #keepingHold(move: () => void): void {
+    this.#focusing = true;
+    move();
+    this.#focusing = false;
+  }
   /** A move to an element outside the open row ends the hold; focus dropped to the page, with no
    * element to go to, is what the hold mends. */
   readonly #focusLeft = (event: Event) => {
@@ -300,7 +307,7 @@ export class TillSentOrders extends LitElement {
     const unfolded = this.#unfoldedRows();
     const oldBox = this.renderRoot.querySelector("li[data-open]");
     const oldFocus = (this.renderRoot as ShadowRoot).activeElement;
-    if (!changedOrder && oldBox !== null) this.#closeFoldedRow(oldBox, oldFocus);
+    if (!changedOrder) this.#closeFoldedRow(oldBox, oldFocus);
     if (
       this.#focusAfterServe === undefined &&
       this.#open.portion() &&
@@ -308,17 +315,20 @@ export class TillSentOrders extends LitElement {
       oldBox?.contains(oldFocus)
     )
       this.#focusAfterServe = { opening, kind: "one", drawn: "", portions: [] };
-    const returned = this.#open.keep(opening, rows, this.#visiblePortions(rows, unfolded));
+    const portions = this.#visiblePortions(rows, unfolded);
+    const returned = this.#open.keep(opening, rows, portions);
     if (returned) this.#unfolded = rowPortions(returned);
+    if (this.#open.servedOut(rows, portions)) this.#keepingHold(() => this.#hideOpen());
   }
-  #closeFoldedRow(row: Element, focused: Element | null): void {
-    const id = row.closest<HTMLElement>("[data-sent-section]")?.dataset.sentSection;
+  #closeFoldedRow(open: Element | null, focused: Element | null): void {
+    const row = open ?? focused?.closest("li");
+    const id = row?.closest<HTMLElement>("[data-sent-section]")?.dataset.sentSection;
     if (id === undefined) return;
     const completed = this.courseCompletion.done.some(({ section }) => courseKey(section) === id);
     if (completed ? this.#doneOpen : (this.#courseOpen.get(id) ?? !this.hasDraft)) return;
     this.#open.close();
-    this.#unfolded = undefined;
-    if (!row.contains(focused)) return;
+    if (open) this.#unfolded = undefined;
+    if (!row?.contains(focused)) return;
     this.#focusAfterServe = undefined;
     const selector = completed
       ? "[data-done]"
@@ -553,35 +563,24 @@ export class TillSentOrders extends LitElement {
     const page = document.activeElement;
     const lost = at === null && (page === null || page === document.body);
     if (box === null || hold.opening !== this.#opening || (!lost && !box.contains(at))) {
-      if (box === null && hold.opening === this.#opening && lost)
+      if (box === null && hold.opening === this.#opening && lost) {
+        // A busy list's rows are disabled and take no focus.
+        if (this.busy) return;
         this.#focusRowHolding(hold.portions);
+      }
       this.#focusAfterServe = undefined;
       return;
     }
-    const usable = (selector: string) =>
-      [...box.querySelectorAll<HTMLElement & { disabled: boolean }>(selector)].filter(
-        (control) => !control.disabled,
-      );
-    const serves = usable("[data-sent-serve]");
-    const sheet = box
-      .querySelector("wt-row-actions")
-      ?.renderRoot.querySelector("wt-step-sheet")
-      ?.renderRoot.querySelector<HTMLElement>('[part="sheet"]');
-    const target =
-      serves.find((control) => control.dataset.sentServe === hold.kind) ??
-      serves[0] ??
-      sheet ??
-      box.querySelector<HTMLElement>("[data-sent-row]");
+    const target = openRowFocus(box, hold.kind);
     if (
       at === null ||
       (at as HTMLButtonElement).disabled ||
       at.matches("[data-sent-row], [data-sent-more]")
     ) {
-      const focus = () => {
-        this.#focusing = true;
-        if (target?.isConnected) target.focus();
-        this.#focusing = false;
-      };
+      const focus = () =>
+        this.#keepingHold(() => {
+          if (target?.isConnected) target.focus();
+        });
       // A control drawn by its own element enables its inner button only once it has drawn too.
       if (target instanceof LitElement && target.isUpdatePending)
         void target.updateComplete.then(focus);
@@ -603,9 +602,7 @@ export class TillSentOrders extends LitElement {
     const button = this.renderRoot.querySelectorAll<HTMLElement>(
       "li:not([data-sent-portion]) > [data-sent-dish-sheet] > [data-sent-row]",
     )[index];
-    this.#focusing = true;
-    button?.focus();
-    this.#focusing = false;
+    this.#keepingHold(() => button?.focus());
   }
   #info(row: SentRow): void {
     if (!this.isConnected || this.busy) return;
@@ -718,11 +715,14 @@ export class TillSentOrders extends LitElement {
   }
   /** Closes the open row and folds the unfolded one, as opening another sent row does. */
   closeOpen(): void {
+    this.#hideOpen();
+    this.#unfolded = undefined;
+    this.requestUpdate();
+  }
+  #hideOpen(): void {
     this.renderRoot.querySelector<WtRowActions>("[data-sent-more][data-open]")?.hide();
     this.#open.close();
     this.#sheetVisible = false;
-    this.#unfolded = undefined;
-    this.requestUpdate();
   }
   /** The open row's More while the open row is `lineId`'s. */
   openMore(lineId: string): WtRowActions | null {

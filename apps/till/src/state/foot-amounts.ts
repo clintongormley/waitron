@@ -9,7 +9,7 @@ import {
   toScale,
 } from "@waitron/shared";
 import type { PartyBill } from "../api/floor-api.js";
-import { owing, paidInPart, stillOwed } from "./bill-state.js";
+import { leftToPay, owing, paidInPart, stillOwed } from "./bill-state.js";
 import { panelTotal } from "./draft-layout.js";
 import type { OrderLine } from "./working-order.js";
 
@@ -113,11 +113,10 @@ function aboveZero(owed: Decimal): Decimal[] {
   return compareDecimal(owed, decimal("0")) > 0 ? [owed] : [];
 }
 
-/** What each of the table's bills still owes (open or placed, not left unpaid), each at least zero:
- * the shown bill at `shownOwes` ({@link footPayAmount}), a bill not yet in `bills` included, and every
- * other bill at its corrected balance where its invoice was corrected, plus what its saved unsent
- * dishes add as the box quotes them. The shown bill's unsent dishes come from `shownOwes`, since this
- * device's copy may be newer than the box's. */
+/** What each of the table's bills leaves to pay (open or placed, not left unpaid), those leaving
+ * nothing left out: the shown bill at `shownOwes`, a bill not yet in `bills` included, and every
+ * other bill at its {@link leftToPay}. The shown bill's unsent dishes come from `shownOwes`, since
+ * this device's copy may be newer than the box's. */
 function billsOwed(
   bills: readonly PartyBill[],
   shownBillId: string | undefined,
@@ -125,15 +124,13 @@ function billsOwed(
 ): Decimal[] {
   const shown = bills.find((bill) => bill.workingOrderId === shownBillId);
   const others = bills.flatMap((bill) =>
-    bill === shown || !counted(bill)
-      ? []
-      : aboveZero(addDecimal(decimal(stillOwed(bill)), decimal(bill.unsentAmount ?? "0"))),
+    bill === shown || !counted(bill) ? [] : aboveZero(decimal(leftToPay(bill))),
   );
   if (shown !== undefined && !counted(shown)) return others;
   return [...aboveZero(decimal(shownOwes)), ...others];
 }
 
-/** What the whole table still owes, counted as {@link billsOwed} counts it. */
+/** What the whole table leaves to pay, counted as {@link billsOwed} counts it. */
 export function tableStillToPay(
   bills: readonly PartyBill[],
   shownBillId: string | undefined,
@@ -142,7 +139,7 @@ export function tableStillToPay(
   return toScale(sumDecimals(billsOwed(bills, shownBillId, shownOwes)), MONEY_SCALE);
 }
 
-/** Still to pay shows only while more than one of the table's bills owes money, counted as
+/** Still to pay shows only while more than one of the table's bills leaves something to pay, as
  * {@link billsOwed} counts them. */
 export function stillToPayShows(
   bills: readonly PartyBill[],

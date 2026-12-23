@@ -109,12 +109,11 @@ export const followRow = (rows: readonly SentRow[], { left, portions }: RowPorti
 interface Opened extends RowPortions {
   opening: string;
   id: string;
-  /** An unfolded row's portion: it stays on its own portion, or moves to the one its serve marked
-   * served, and never follows its line into a folded row. */
+  /** An unfolded row's portion, which never follows its line into a folded row. */
   portion?: string;
   servedPortion?: string;
-  /** The portion a serve sent from an unfolded portion marks served, which the box moves to once
-   * it reads served: a line's portions are told apart only by their place. */
+  /** The portion a serve sent from an unfolded portion marks served: a line's portions are told
+   * apart only by their place. */
   lands?: string;
 }
 
@@ -131,9 +130,9 @@ const opened = (opening: string, row: SentRow, unfolded: boolean, lands?: string
 /**
  * Which sent row is open in place, one at a time. A serve can join a portion to another row and
  * change which line a row starts with, so the open row is followed (`followRow`) by its portions as
- * it stood when opened or last served from. It closes when the bill or party changes or no row
- * qualifies. An open portion of an unfolded row follows `keep`'s rules instead, and closes once it
- * is not drawn, as when its row folds.
+ * it stood when opened or last served from. It closes when the bill or party changes, no row
+ * qualifies, or once the last of it is served (`servedOut`). An open portion of an unfolded row
+ * follows `keep`'s rules instead, and also closes once it is not drawn, as when its row folds.
  */
 export class OpenSentRow {
   #open?: Opened;
@@ -169,7 +168,8 @@ export class OpenSentRow {
   }
 
   /** Follows the open row into `rows`, drawn under `opening`, or closes it. An open portion stays
-   * open while `portions` holds it, or moves to the portion its serve marked served. */
+   * open while `portions` holds it; one its serve marked served is followed only so that
+   * `servedOut` can tell. */
   keep(
     opening: string,
     rows: readonly SentRow[],
@@ -181,12 +181,7 @@ export class OpenSentRow {
       const landed = open.lands && portions.get(open.lands);
       const id = landed && landed.state === "served" ? open.lands! : open.portion;
       const row = open.opening === opening ? portions.get(id) : undefined;
-      this.#open = row && {
-        ...open,
-        id: row.id,
-        portion: id,
-        lands: id === open.lands ? undefined : open.lands,
-      };
+      this.#open = row && { ...open, id: row.id, portion: id };
       return;
     }
     const row = open.opening !== opening ? undefined : followRow(rows, open);
@@ -197,6 +192,34 @@ export class OpenSentRow {
     }
     this.#open = row && { ...open, id: row.id };
   }
+
+  /** Whether the open row, as followed into `rows` or `portions`, has nothing left to serve though
+   * it had when it was opened or last served from. */
+  servedOut(rows: readonly SentRow[], portions: ReadonlyMap<string, SentRow>): boolean {
+    const open = this.#open;
+    if (open === undefined || open.left.length === 0) return false;
+    const { id, portion } = open;
+    const row = portion ? portions.get(portion) : rows.find((each) => each.id === id);
+    return row?.left.length === 0;
+  }
+}
+
+/** Where focus kept in an open row's `box` goes: a Serve of `kind`, else any Serve that can be
+ * pressed, else the sheet itself, else the row's button. */
+export function openRowFocus(box: Element, kind: SentServe["kind"]): HTMLElement | null {
+  const serves = [
+    ...box.querySelectorAll<HTMLElement & { disabled: boolean }>("[data-sent-serve]"),
+  ].filter((control) => !control.disabled);
+  const sheet = box
+    .querySelector("wt-row-actions")
+    ?.renderRoot.querySelector("wt-step-sheet")
+    ?.renderRoot.querySelector<HTMLElement>('[part="sheet"]');
+  return (
+    serves.find((control) => control.dataset.sentServe === kind) ??
+    serves[0] ??
+    sheet ??
+    box.querySelector<HTMLElement>("[data-sent-row]")
+  );
 }
 
 export interface SentOpenView {

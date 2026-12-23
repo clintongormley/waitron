@@ -1130,6 +1130,7 @@ short table name, the current bill and a down arrow. A named bill takes its name
 
 Tap the title to list the bills by number. The check marks the bill on screen. Each row shows what
 is still due, what was paid over its total, or **Paid**. A deferred bill says **Deferred payment**.
+While a waiting card payment covers all that is left, the row says **Card payment in progress**.
 You can see the current bill’s dishes on the order itself. For other bills, the list shows who
 has dishes to send and marks bills with your dishes **Unsent**. Choose
 a bill to open its order. Choose **New bill** at the end of the list or in **⋮** to start another.
@@ -1195,8 +1196,9 @@ a wide till. The till opens an empty bill for the round.
 Otherwise, the foot keeps **Pay** and **Send**. **Send** is grey when you have nothing to send.
 **Pay** shows what this bill still owes,
 including dishes not yet sent, less any card payment still waiting for an answer. Without **Take payments**, **To pay** shows that amount instead of
-**Pay**. When more than one bill owes money, look for **Still to pay at this table**. It includes
-dishes you haven't sent on any of the table's bills. When the order has buttons, the balance stays
+**Pay**. When more than one bill still has an amount to pay, look for **Still to pay at this table**. It includes
+dishes you haven't sent on any of the table's bills, less any card payment still waiting for an
+answer. When the order has buttons, the balance stays
 above them as you scroll. Open **Pay** to choose a receipt language or a full invoice. To enter invoice
 details before paying, choose **Full invoice** from the bill's **⋮**. On a bill that has taken a
 payment, check **Paid** and **Still to pay** below the order. The total includes dishes in

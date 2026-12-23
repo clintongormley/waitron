@@ -1182,8 +1182,9 @@ a la cuenta, aparece ese nombre.
 
 Toca el título para ver las cuentas por orden de número. La marca indica cuál tienes abierta.
 Cada fila muestra lo que queda por pagar, lo que se pagó de más o **Pagada**. Una cuenta aplazada
-dice **Pago aplazado**. En el pedido ves los platos de la cuenta abierta. En las demás
-cuentas, la lista indica quién tiene platos por enviar y marca con **Sin enviar** cada
+dice **Pago aplazado**. Mientras un pago con tarjeta pendiente cubre todo lo que queda por
+pagar, la fila dice **Pago con tarjeta en curso**. En el pedido ves los platos de la cuenta
+abierta. En las demás cuentas, la lista indica quién tiene platos por enviar y marca con **Sin enviar** cada
 cuenta que tiene platos tuyos. Elige una cuenta para abrir su pedido. Usa **Cuenta nueva** al final
 de la lista o en **⋮** para abrir otra. Puedes poner nombre a una cuenta pagada e imprimir una copia
 si tiene ticket. También puedes abrir el ticket con **Factura completa**. Añade los platos nuevos a una cuenta aparte.
@@ -1252,8 +1253,9 @@ toca un plato en una pantalla ancha. Se abre una cuenta vacía para la ronda.
 
 En los demás casos, el pie mantiene **Cobrar** y **Enviar**. **Enviar** aparece en gris cuando no
 tienes nada que enviar. **Cobrar** muestra lo que aún debe esta cuenta, incluidos los platos sin enviar y descontados los pagos con tarjeta que aún esperan respuesta. Sin **Cobrar pagos**, **A pagar** muestra ese importe en
-lugar de **Cobrar**. Si queda dinero por pagar en más de una cuenta, consulta **Queda por pagar en la
-mesa**. Incluye los platos sin enviar de cualquiera de las cuentas de la mesa. Cuando el pedido
+lugar de **Cobrar**. Si más de una cuenta tiene aún un importe por pagar, consulta **Queda por pagar en la
+mesa**. Incluye los platos sin enviar de cualquiera de las cuentas de la mesa y descuenta los pagos
+con tarjeta que aún esperan respuesta. Cuando el pedido
 tiene botones, el importe sigue encima de ellos mientras te desplazas. Abre **Cobrar** para elegir
 el idioma del ticket o una factura completa. Para introducir los datos antes de cobrar, elige
 **Factura completa** en **⋮** junto a la cuenta. Si ya has cobrado algo, consulta **Pagado** y

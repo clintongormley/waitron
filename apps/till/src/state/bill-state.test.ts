@@ -10,6 +10,7 @@ import {
   billName,
   billToShow,
   finishBlocker,
+  leftToPay,
   paymentsHoldMoney,
   printBillOffered,
   refundNeed,
@@ -18,7 +19,7 @@ import {
   stillOwed,
   stillToPay,
 } from "./bill-state.js";
-import { owesPayment } from "./paid-payment.js";
+import { nextPaidBill, owesPayment } from "./paid-payment.js";
 
 afterEach(() => setLocale("en"));
 
@@ -440,6 +441,43 @@ describe("stillOwed", () => {
     });
     expect(stillOwed(printed)).toBe("-2.80");
     expect(owesPayment(printed)).toBe(false);
+  });
+});
+
+describe("leftToPay", () => {
+  it.each<[string, Partial<PartyBill>, string]>([
+    ["its outstanding with no card waiting", {}, "10.00"],
+    ["what a waiting card leaves", { reserved: "4.00" }, "6.00"],
+    ["unsent dishes less what a card holds", { unsentAmount: "2.50", reserved: "4.00" }, "8.50"],
+    ["0.00 when more is waiting than is owed", { reserved: "12.00" }, "0.00"],
+    [
+      "the box's still-owed figure less what a card holds",
+      { status: "placed", stillOwed: "7.00", reserved: "4.00" },
+      "3.00",
+    ],
+  ])("reads %s", (_, over, left) => {
+    expect(leftToPay(bill(over))).toBe(left);
+  });
+});
+
+describe("nextPaidBill", () => {
+  const first = bill({ workingOrderId: "wo-1", billNumber: 1 });
+  const second = bill({ workingOrderId: "wo-2", billNumber: 2 });
+  const third = bill({ workingOrderId: "wo-3", billNumber: 3 });
+  const waiting = { ...first, hasPayments: true, reserved: "10.00" };
+
+  it("passes over a bill waiting cards take all of for the next one with an amount to pay", () => {
+    expect(nextPaidBill([waiting, second, third], "wo-2")).toBe(third);
+  });
+
+  it("offers the first bill while a waiting card leaves some of it to pay", () => {
+    const partly = { ...waiting, reserved: "4.00" };
+    expect(nextPaidBill([partly, second, third], "wo-2")).toBe(partly);
+  });
+
+  it("offers the first owing bill when waiting cards take all of each", () => {
+    const both = [waiting, second, { ...third, hasPayments: true, reserved: "10.00" }];
+    expect(nextPaidBill(both, "wo-2")).toBe(waiting);
   });
 });
 
