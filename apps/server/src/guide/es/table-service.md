@@ -370,7 +370,7 @@ Si la propina fue de 3 € en efectivo y 2 € con tarjeta, puedes devolver 5 �
 Para devolver efectivo necesitas **Dar devoluciones en efectivo** o el PIN de alguien que tenga ese permiso,
 incluso el mismo día. El historial conserva tanto la propina como la devolución.
 
-Abre una fila **Pagado de más** para devolver el importe extra o dejarlo entero de propina. La cuenta se cerró al final del día sin que nadie decidiera qué hacer con ese dinero.
+Abre una fila **Pagado de más** para devolver el importe extra o dejarlo entero de propina.
 
 Si la lista no se carga, pulsa **Reintentar**. Se mantienen la búsqueda y la fecha elegida.
 

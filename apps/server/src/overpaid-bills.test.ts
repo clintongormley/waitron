@@ -1,0 +1,347 @@
+import { randomUUID } from "node:crypto";
+import { sql } from "drizzle-orm";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { readVenueClock, taxpayer } from "@waitron/db";
+import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { createProduct } from "@waitron/menu";
+import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { readBillBalance } from "./bill-balance.js";
+import { readBillEditState } from "./bill-editing.js";
+import { parseTransactionsQuery } from "./find-bill-query.js";
+import { readFindTransactions } from "./find-bill-transactions.js";
+import { overpaidBillAlertSource } from "./overpaid-bill-alert.js";
+import { overpaidReport } from "./overpaid-bills.js";
+import { advanceBills } from "./testing/advance-bills.js";
+import {
+  inTx,
+  provisionBillVenue,
+  refundAsManager,
+  seatedWith,
+  send,
+  takeContribution,
+  tartaByReaderBody,
+  type BillVenue,
+} from "./testing/bill-venue.js";
+import { cancelItemHttp, cancelReasonId } from "./testing/cancel-line.js";
+import { chooseFullInvoice } from "./testing/full-invoice-give-back.js";
+import { issueOrderInvoice } from "./testing/issue-order.js";
+import { closeBillOnNextDay } from "./testing/later-sale-date-fixture.js";
+import { settledBillSteps } from "./testing/settled-bill-fixture.js";
+import * as fixture from "./testing/split-after-print-fixture.js";
+import { testTradingAdmission } from "./testing/trading-admission.js";
+import { offerProducts } from "./testing/zone-offers.js";
+import { placeOrder } from "./working-order-counter.js";
+import { parkOrder } from "./working-order-open.js";
+
+let venue: BillVenue;
+
+useVenueDb({
+  resetPerTest: false,
+  migrations: migrationOptionsFor(manifestSets(), null),
+  timeoutMs: 60_000,
+  setup: async (db) => {
+    const base = await provisionBillVenue(db, { printReceipts: true });
+    const dishes = { Soup: "6.00", Hake: "15.00", "Tasting menu": "120.00", "Salad bowl": "20.00" };
+    const ids = new Map<string, string>();
+    const offers = await inTx(base, async (tx) => {
+      const [{ categoryId }] = await tx.all<{ categoryId: string }>(
+        sql`select category_id as categoryId from products where name = 'Croquettes'`,
+      );
+      for (const [name, unitPrice] of Object.entries(dishes)) {
+        const product = await createProduct(tx, {
+          categoryId: categoryId!,
+          name,
+          customerName: { es: `${name} (customer)` },
+          kitchenName: name.toUpperCase(),
+          pricingUnit: "each",
+          unitPrice,
+        });
+        ids.set(name, product.id);
+      }
+      await tx.update(taxpayer).set({ taxpayerDomicile: "2 Main Street, Madrid" });
+      return offerProducts(tx, { zone: "tables" });
+    });
+    const offerFor = (name: string) =>
+      ids.has(name) ? offers.offerFor(ids.get(name)!) : base.offerFor(name);
+    venue = { ...base, offerFor };
+  },
+});
+
+const OPENED = "2027-01-12";
+const at = (instant: string) => vi.setSystemTime(new Date(instant));
+const nextDay = () => at("2027-01-13T10:00:00.000Z");
+beforeEach(() => at("2027-01-12T12:00:00.000Z"));
+afterEach(() => vi.useRealTimers());
+
+const steps = settledBillSteps(() => venue);
+const adminPin = () => ({ approver: { personId: venue.adminId, pin: "1234" } });
+
+function expectOk(answer: { status: number; json: unknown }) {
+  expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+}
+
+const refund = (billId: string, paymentId: string, amount: string) =>
+  refundAsManager(venue, billId, paymentId, amount, { overpaid: true });
+
+const keepAsTip = (billId: string, overpaid: string) =>
+  send(venue.app, venue.cookie, "POST", `/api/working-orders/${billId}/overpaid/keep-as-tip`, {
+    submissionId: randomUUID(),
+    overpaid,
+  });
+
+/** Pays for the bill's second dish on a bill of its own. */
+async function paySecondDishApart(billId: string, price: string) {
+  const path = `/api/working-orders/${billId}/item-payments`;
+  const body = await tartaByReaderBody(venue, billId, price);
+  expectOk(await send(venue.app, venue.cookie, "POST", path, body));
+}
+
+async function cancelDish(billId: string, lineNo: number) {
+  const { db, app, cookie } = venue;
+  const ask = { reasonId: await inTx(venue, (tx) => cancelReasonId(tx)), ...adminPin() };
+  expectOk(await cancelItemHttp(db, app, cookie, billId, lineNo, undefined, ask));
+}
+
+interface PaidBill {
+  billId: string;
+  payments: string[];
+}
+
+/** A €21.00 bill printed, `amounts` paid towards it, and its €15.00 hake then paid for apart. */
+async function hakePaidApart({
+  method = "cash" as "cash" | "card",
+  amounts = ["15.00"],
+  tip = "0.00",
+  fullInvoice = false,
+} = {}): Promise<PaidBill> {
+  const party = await seatedWith(venue, "Soup", "Hake");
+  const billId = party.tabId;
+  if (fullInvoice) await chooseFullInvoice(venue, billId);
+  await fixture.printed(venue, party);
+  const payments: string[] = [];
+  for (const amount of amounts)
+    payments.push(await takeContribution(venue, billId, amount, { method, tip }));
+  await paySecondDishApart(billId, "15.00");
+  return { billId, payments };
+}
+
+/** A bill of `dishes` with `paid` in cash, reopened and then changed. */
+async function reopenedThen(
+  dishes: string[],
+  paid: string,
+  change: (billId: string) => Promise<void>,
+  print = true,
+): Promise<PaidBill> {
+  const party = await seatedWith(venue, ...dishes);
+  const billId = party.tabId;
+  if (print) await fixture.printed(venue, party);
+  const payment = await takeContribution(venue, billId, paid);
+  expectOk(await fixture.reopenInPlace(venue, billId));
+  await change(billId);
+  return { billId, payments: [payment] };
+}
+
+const discounted = (thenPrint = false) =>
+  reopenedThen(["Octopus", "Croquettes"], "28.00", async (billId) => {
+    expectOk(await steps.discountDish(billId, "Octopus", "9.50"));
+    if (thenPrint) await steps.closeReopenedByPrint(billId);
+  });
+const everyDishCancelled = () =>
+  reopenedThen(["Soup", "Hake"], "15.00", async (billId) => {
+    await cancelDish(billId, 2);
+    await cancelDish(billId, 1);
+  });
+const paidThenSoupCancelled = () =>
+  reopenedThen(["Soup", "Hake"], "21.00", (billId) => cancelDish(billId, 1), false);
+
+async function advanceBesideACard(): Promise<PaidBill> {
+  const party = await seatedWith(venue, "Tasting menu", "Salad bowl");
+  const payment = await takeContribution(venue, party.tabId, "100.00", { method: "card" });
+  await takeContribution(venue, party.tabId, "30.00", { method: "card", ownReceipt: true });
+  await fixture.printed(venue, party);
+  await paySecondDishApart(party.tabId, "20.00");
+  return { billId: party.tabId, payments: [payment] };
+}
+
+async function counterOrder(): Promise<PaidBill> {
+  const billId = randomUUID();
+  const { db, backend, clock, cfg, operatorId } = venue;
+  const deps = { db, backend, clock, admission: testTradingAdmission() };
+  await parkOrder(deps, cfg, {
+    id: billId,
+    lines: ["Octopus", "Croquettes"].map((name) => ({
+      menuItemId: venue.offerFor(name),
+      quantity: "1",
+    })),
+    zoneId: venue.zoneId,
+    operatorId,
+  });
+  await issueOrderInvoice(deps, cfg, billId, operatorId);
+  const edit = await inTx(venue, (tx) => readBillEditState(tx, billId));
+  await placeOrder(deps, cfg, billId, operatorId, edit);
+  const payment = await takeContribution(venue, billId, "28.00");
+  expectOk(await fixture.reopenInPlace(venue, billId));
+  await cancelDish(billId, 2);
+  return { billId, payments: [payment] };
+}
+
+const overpaidRows = parseTransactionsQuery(
+  new URLSearchParams({ preset: "any", type: "overpaid" }),
+);
+
+/** What Find a bill, the alert and Sales & takings each say of the bill now, and the till's own
+ * figure for it. */
+function shown(billId: string) {
+  return inTx(venue, async (tx) => {
+    const now = new Date();
+    const found = (await readFindTransactions(tx, overpaidRows)).rows.filter(
+      (row) => row.workingOrderId === billId && row.type === "overpaid",
+    );
+    const alert = (await overpaidBillAlertSource().read({ tx, now })).find(
+      ({ code }) => code === "bill.overpaid",
+    );
+    const alerted = (alert?.params.billIds ?? []) as string[];
+    const [{ orderNumber }] = venue.db.all<{ orderNumber: number }>(
+      sql`select order_number as orderNumber from working_orders where id = ${billId}`,
+    );
+    const report = await overpaidReport(tx, await readVenueClock(tx), OPENED);
+    return {
+      findABill: found.map((row) => [row.amount, row.businessDay, row.dayClosed ?? false]),
+      alerts: alerted.filter((id) => id === billId).length,
+      sales: report.rows.flatMap((row) => (row.orderNumber === orderNumber ? [row.amount] : [])),
+      till: (await readBillBalance(tx, billId, { now })).overpaid,
+    };
+  });
+}
+const nowhere = (till = "0.00") => ({ findABill: [], alerts: 0, sales: [], till });
+const everywhere = (amount: string, dayClosed = false) => ({
+  findABill: [[amount, OPENED, dayClosed]],
+  alerts: 1,
+  sales: [amount],
+  till: amount,
+});
+
+it.each<[string, () => Promise<PaidBill>, string, "refund" | "keep"]>([
+  ["a dish paid for apart, after cash", () => hakePaidApart(), "9.00", "refund"],
+  ["a dish paid for apart, after a card", () => hakePaidApart({ method: "card" }), "9.00", "keep"],
+  ["a card with a tip", () => hakePaidApart({ method: "card", tip: "2.00" }), "9.00", "refund"],
+  ["a full invoice", () => hakePaidApart({ fullInvoice: true }), "9.00", "keep"],
+  ["a paid bill reopened, a dish cancelled", paidThenSoupCancelled, "6.00", "refund"],
+  ["a discount after reopening", () => discounted(), "7.50", "keep"],
+  ["a discount after reopening, printed again", () => discounted(true), "7.50", "refund"],
+  ["every dish cancelled after paying", everyDishCancelled, "15.00", "refund"],
+  ["a card beside an advance", advanceBesideACard, "10.00", "keep"],
+  ["a Counter order, a dish cancelled", counterOrder, "8.00", "keep"],
+])(
+  "lists what an open bill with its receipt was overpaid from the next business day until settled: %s",
+  async (_name, make, over, settle) => {
+    const { billId, payments } = await make();
+    expect(await shown(billId)).toEqual(nowhere(over));
+    // The venue's day turns at 05:00 in Madrid.
+    at("2027-01-13T03:59:00.000Z");
+    expect(await shown(billId)).toEqual(nowhere(over));
+    at("2027-01-13T04:00:00.000Z");
+    expect(await shown(billId)).toEqual(everywhere(over));
+    nextDay();
+    expectOk(
+      settle === "keep" ? await keepAsTip(billId, over) : await refund(billId, payments[0]!, over),
+    );
+    expect(await shown(billId)).toEqual(nowhere());
+  },
+);
+
+it("offers no more than the €9.00 extra across two payments, and lists what a part refund leaves", async () => {
+  const { billId, payments } = await hakePaidApart({ amounts: ["10.00", "5.00"] });
+  nextDay();
+  expect(await shown(billId)).toEqual(everywhere("9.00"));
+  const balance = await inTx(venue, (tx) => readBillBalance(tx, billId, { now: new Date() }));
+  expect(balance.refundDestinations?.overpaid).toMatchObject([
+    { method: "cash", paymentId: payments[0], maximum: "9.00" },
+  ]);
+  expectOk(await refund(billId, payments[1]!, "4.00"));
+  expect(await shown(billId)).toEqual(everywhere("5.00"));
+  expectOk(await refund(billId, payments[0]!, "5.00"));
+  expect(await shown(billId)).toEqual(nowhere());
+});
+
+it("keeps listing the whole extra while its card refund is still waiting", async () => {
+  const { billId, payments } = await hakePaidApart({ method: "card" });
+  nextDay();
+  venue.card.scriptNextRefund({ made: false, answer: { kind: "uncertain", reason: "timeout" } });
+  const asked = await refund(billId, payments[0]!, "9.00");
+  expect(asked.json).toMatchObject({ refund: { state: "pending" } });
+  expect(await shown(billId)).toEqual(everywhere("9.00"));
+});
+
+it("lists an extra that lies only in an advance", async () => {
+  const party = await seatedWith(venue, "Soup", "Hake");
+  await takeContribution(venue, party.tabId, "15.00", { ownReceipt: true });
+  await fixture.printed(venue, party);
+  expectOk(await fixture.reopenInPlace(venue, party.tabId));
+  // Seeded: the till refuses `bill.below_advances` for a change that leaves a bill below its advance.
+  venue.db.run(sql`update working_order_lines set unit_price_gross = 0, line_total = 0
+    where working_order_id = ${party.tabId} and line_no = 2`);
+  nextDay();
+  expect(await shown(party.tabId)).toEqual(everywhere("9.00"));
+});
+
+it("says the day close issued the receipt of a bill overpaid only on the next day", async () => {
+  const { tabId: billId } = await seatedWith(venue, "Soup", "Hake");
+  await takeContribution(venue, billId, "15.00");
+  expect((await closeBillOnNextDay(venue, billId)).outcome.kind).toBe("issued");
+  nextDay();
+  expect(await shown(billId)).toEqual(nowhere());
+  await paySecondDishApart(billId, "15.00");
+  expect(await shown(billId)).toEqual(everywhere("9.00", true));
+});
+
+it("lists money the day close set aside once, before and after the bill is reopened", async () => {
+  const { tabId: billId } = await seatedWith(venue, "Soup", "Hake");
+  await takeContribution(venue, billId, "20.00");
+  await cancelDish(billId, 1);
+  expect((await closeBillOnNextDay(venue, billId)).outcome.kind).toBe("issued");
+  expect(await shown(billId)).toEqual(everywhere("5.00", true));
+  nextDay();
+  expect(await shown(billId)).toEqual(everywhere("5.00", true));
+  expectOk(await fixture.reopenInPlace(venue, billId, adminPin()));
+  expect(await shown(billId)).toEqual(everywhere("5.00", true));
+});
+
+it("says the day close closed a bill it issued no receipt for", async () => {
+  const { tabId: billId } = await seatedWith(venue, "Soup");
+  await takeContribution(venue, billId, "5.00");
+  await cancelDish(billId, 1);
+  await closeBillOnNextDay(venue, billId);
+  nextDay();
+  expect(await shown(billId)).toEqual(everywhere("5.00", true));
+});
+
+it.each<[string, string[]]>([
+  ["unpaid", []],
+  ["part paid", ["15.00"]],
+  ["paid exactly", ["21.00"]],
+])("never lists a printed bill %s", async (_name, amounts) => {
+  const party = await seatedWith(venue, "Soup", "Hake");
+  await fixture.printed(venue, party);
+  for (const amount of amounts) await takeContribution(venue, party.tabId, amount);
+  nextDay();
+  expect(await shown(party.tabId)).toEqual(nowhere());
+});
+
+it("never lists a goodwill refund on a bill then reopened", async () => {
+  const { tabId: billId, cardId } = await steps.settledCardBill();
+  const { id: saleId } = await fixture.invoiceOf(venue, billId);
+  const { giveBack } = advanceBills(() => ({ venue }) as never);
+  await giveBack(saleId, "10.00", (await steps.tenderOf(cardId)).id);
+  nextDay();
+  expectOk(await fixture.reopenInPlace(venue, billId, adminPin()));
+  expect(await shown(billId)).toEqual(nowhere());
+});
+
+it("hides a printed bill copied by a restore while it is marked as a copy", async () => {
+  const { billId } = await hakePaidApart();
+  nextDay();
+  expect(await shown(billId)).toEqual(everywhere("9.00"));
+  venue.db.run(sql`update working_orders set before_restore = 1 where id = ${billId}`);
+  expect(await shown(billId)).toEqual(nowhere("9.00"));
+});

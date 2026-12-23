@@ -105,6 +105,7 @@ export interface KeptTipShare {
 }
 
 export interface TransactionRow {
+  dayClosed?: true;
   businessDay?: string;
   keptTips?: KeptTipShare[];
   billNumber?: number | null;

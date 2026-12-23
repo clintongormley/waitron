@@ -346,7 +346,7 @@ Si la propina era de 3 € en efectiu i 2 € amb targeta, pots retornar 5 € e
 Per retornar efectiu necessites **Fes devolucions en efectiu** o el PIN d’algú que tingui aquest permís,
 fins i tot el mateix dia. L’historial conserva tant la propina com la devolució.
 
-Obre una fila **Pagat de més** per retornar l’import sobrant o deixar-lo tot de propina. El compte es va tancar al final del dia sense que ningú decidís què fer amb aquests diners.
+Obre una fila **Pagat de més** per retornar l’import sobrant o deixar-lo tot de propina.
 
 Si la llista no es carrega, tria **Torna-ho a provar**. Es conserven la cerca i les dates triades.
 

@@ -4546,6 +4546,7 @@ const decisionCases = [
   "no permission",
   "partial",
   "no cash",
+  "still open",
 ];
 it.each(decisionCases)(
   "decides a day-closed overpayment separately from an ordinary tip: %s",
@@ -4639,6 +4640,7 @@ it.each(decisionCases)(
           ...listPage([
             transactionRow({
               type,
+              ...(kept || label === "still open" ? {} : { dayClosed: true as const }),
               transactionId: type + ":order",
               issuedAt: "2026-12-01T02:59:59.999Z",
               tableName: partial ? null : "T3",
@@ -4656,6 +4658,14 @@ it.each(decisionCases)(
     el.capabilities = label === "no cash" ? [] : ["take-cash", "integrated-card-payment"];
     await ready(el);
     const item = row(el, "overpaid:order");
+    if (label === "still open") {
+      expect.soft(words(item.querySelector("[data-way]"))).toBe("Mon 30 Nov · Not decided");
+      await userEvent.click(item);
+      const line = () => el.shadowRoot!.querySelector("[data-tip] .bill-order-totals p");
+      await vi.waitFor(() => expect(line()).toBeTruthy());
+      expect(words(line())).toBe("Mon 30 Nov · receipt A/1022");
+      return;
+    }
     expect(words(item.querySelector("[data-way]"))).toContain(
       "Not decided, closed at the end of the day",
     );

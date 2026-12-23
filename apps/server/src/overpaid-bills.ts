@@ -10,11 +10,16 @@ import { undecidedCentsSql } from "./closed-bill-money.js";
 import { sql } from "drizzle-orm";
 import type { Transaction } from "@waitron/db";
 
-export async function openExcess(tx: Transaction) {
+/** What each unsettled bill that has its receipt was paid over what it owes, in cents, from the
+ * business day after the one it was opened on; money a day close set aside counts at once. */
+export async function openExcess(tx: Transaction, clock: BusinessDayClock, now: Date) {
+  const dayStartedAt = businessDayBounds(clock, businessDayAt(clock, now)).startAt;
   const { rows } = await tx.execute<{ bill: string }>(sql`
-    select distinct bp.working_order_id as bill from bill_payments bp
-    join bill_reopenings br on br.working_order_id = bp.working_order_id
-    where bp.held > 0 and bp.state = 'received' and br.closed_at is null`);
+    select wo.id as bill from working_orders wo join sales s on s.working_order_id = wo.id
+    where wo.status in ('open', 'placed') and wo.before_restore = 0
+      and exists (select 1 from bill_payments bp
+        where bp.working_order_id = wo.id and bp.state = 'received'
+          and (bp.held > 0 or wo.trusted_opened_at < ${dayStartedAt}))`);
   const money = await reopenedBillMoney(
     tx,
     rows.map(({ bill }) => bill),
@@ -24,10 +29,11 @@ export async function openExcess(tx: Transaction) {
 
 export function overpaidRelation(open: string) {
   return sql`
-    select wo.id as bill, coalesce(wo.settled_at, br.settled_at_before) as closed, s.id as receipt,
+    select wo.id as bill, coalesce(wo.settled_at, br.settled_at_before, wo.trusted_opened_at) as closed, s.source,
       case when wo.status = 'settled' then ${undecidedCentsSql(sql`s.id`, sql`wo.id`)}
         else (select value ->> 'cents' from json_each(${open}) where value ->> 'id' = wo.id) end as cents
-    from (select distinct working_order_id from bill_payments where held > 0 and state = 'received') h
+    from (select working_order_id from bill_payments where held > 0 and state = 'received'
+      union select value ->> 'id' from json_each(${open})) h
     join working_orders wo on wo.id = h.working_order_id
     left join sales s on s.working_order_id = wo.id
     left join bill_reopenings br on br.working_order_id = wo.id and br.closed_at is null`;
@@ -43,10 +49,10 @@ export const keptBillShares = sql`
       sum(k.amount) over (partition by bp.working_order_id) as amount_cents
     from bill_kept_tips k cross join bill_payments bp on bp.id = k.bill_payment_id`;
 
-export async function outstandingBills(tx: Transaction) {
+export async function outstandingBills(tx: Transaction, clock: BusinessDayClock, now: Date) {
   return reportBills(
     tx,
-    sql`select *, null as keptBy from (${overpaidRelation(await openExcess(tx))})`,
+    sql`select *, null as keptBy from (${overpaidRelation(await openExcess(tx, clock, now))})`,
   );
 }
 
@@ -58,11 +64,11 @@ async function reportBills(tx: Transaction, relation: ReturnType<typeof overpaid
     billName: string | null;
     billNumber: number | null;
     orderNumber: number;
-    receipt: string | null;
+    source: string | null;
     cents: number;
     keptBy: string | null;
   }>(sql`
-    select b.bill, wo.trusted_opened_at as opened, b.receipt, b.cents, b.keptBy,
+    select b.bill, wo.trusted_opened_at as opened, b.source, b.cents, b.keptBy,
       coalesce(p.name, ${tableNames}) as tableName,
       coalesce(wo.bill_name, case when wo.party_id is null then nullif(wo.label,'') end) as billName,
       wo.bill_number as billNumber, wo.order_number as orderNumber
@@ -72,17 +78,21 @@ async function reportBills(tx: Transaction, relation: ReturnType<typeof overpaid
   return rows;
 }
 
+/** Whether the day close issued every one of these bills' receipts. */
+export const allIssuedAtDayClose = (bills: { source: string | null }[]) =>
+  bills.every(({ source }) => source === "business_day_close");
+
 export async function overpaidReport(
   tx: Transaction,
   clock: BusinessDayClock,
   from: string,
   to = from,
 ) {
-  const bills = await outstandingBills(tx);
+  const bills = await outstandingBills(tx, clock, new Date());
   const kept = await reportBills(
     tx,
     sql`
-    select k.working_order_id as bill, null as receipt, k.amount_cents as cents, person.display_name as keptBy
+    select k.working_order_id as bill, null as source, k.amount_cents as cents, person.display_name as keptBy
     from (
       ${keptBillShares}
       join working_orders w on w.id = bp.working_order_id
@@ -127,7 +137,7 @@ export async function overpaidReport(
   }
   return {
     count: bills.length,
-    allIssued: bills.every((b) => b.receipt !== null),
+    allIssued: allIssuedAtDayClose(bills),
     rows,
     total: centsToDecimal(total),
   };

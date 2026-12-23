@@ -353,7 +353,7 @@ If the tip was €3 in cash and €2 by card, you can refund €5 in cash or €
 A cash refund needs **Give cash refunds** or the PIN of someone who has it, even on the same day.
 The original tip and the refund both stay in the history.
 
-Open an **Overpaid** row to refund the extra or keep it all as a tip. The bill closed at the end of the day without anyone deciding what to do with the extra.
+Open an **Overpaid** row to refund the extra or keep it all as a tip.
 
 If the list fails to load, choose **Try again**. Your search and date choice stay in place.
 

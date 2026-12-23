@@ -124,7 +124,8 @@ export function keptTipRelation(inZones?: OrderZoneCondition, open = "[]"): SQL 
     select wo.id, wo.id as working_order_id, null as sale_id, null as refund_id,
       k.kept_at as issued_at, sr.code || '/' || s.invoice_number as invoice_number, k.type, null as customer_name,
       k.kept_by as operator_id, person.display_name as staff_name, k.amount_cents,
-      wo.order_number, wo.bill_number, z.name as zone_name, json_array(wo.id) as scope_order_ids,
+      wo.order_number, wo.bill_number, coalesce(s.source, 'business_day_close') as source,
+      z.name as zone_name, json_array(wo.id) as scope_order_ids,
       coalesce(nullif(wo.label,''),p.name,${tableNames}) as table_name,
       wo.order_number || ' ' || coalesce(wo.label,'') || ' ' || coalesce(p.name,'') || ' ' ||
         coalesce(${tableNames},'') as order_search,
@@ -250,6 +251,7 @@ type RawTransaction = {
   staff_name: string | null;
   amount_cents: string;
   bill_number: number | null;
+  source: string | null;
   order_number: number | null;
   zone_name: string | null;
   amount_match: TransactionRow["amountMatch"];
@@ -302,7 +304,8 @@ export async function readFindTransactions(
   inZones?: OrderZoneCondition,
 ): Promise<TransactionsPage> {
   const clock = await readVenueClock(tx);
-  const dates = resolveFindBillDates(clock, query.dates, new Date());
+  const now = new Date();
+  const dates = resolveFindBillDates(clock, query.dates, now);
   const amount = amountSearchCents(query.q);
   const amountMatch =
     amount === null
@@ -327,7 +330,7 @@ export async function readFindTransactions(
         : sql`coalesce(m.word_rank, case when m.amount_match is not null then 1e18 end)`;
   const relation =
     query.type === "overpaid"
-      ? keptTipRelation(inZones, await openExcess(tx))
+      ? keptTipRelation(inZones, await openExcess(tx, clock, now))
       : findTransactionsRelation(inZones);
   const reversed =
     query.type === "overpaid" && amount !== null
@@ -348,7 +351,7 @@ export async function readFindTransactions(
   const { rows } = await tx.execute<RawTransaction>(sql`${ranked}
     select r.id,r.sale_id,r.refund_id,r.working_order_id,r.issued_at,r.invoice_number,r.type,r.table_name,r.customer_name,
       r.operator_id,r.staff_name,cast(r.amount_cents as text) as amount_cents,r.order_number,r.zone_name,
-      ${query.type === "overpaid" ? sql`r.bill_number` : sql`null`} as bill_number,
+      ${query.type === "overpaid" ? sql`r.bill_number,r.source` : sql`null as bill_number,null as source`},
       r.amount_match,r.scope_order_ids,r.methods
     from ranked r where ${where} order by r.search_rank, r.issued_at desc, r.id desc
     limit ${50} offset ${query.page * 50}`);
@@ -374,7 +377,10 @@ export async function readFindTransactions(
       scopeOrderIds: JSON.parse(row.scope_order_ids) as string[],
       issuedAt: row.issued_at,
       ...(row.type === "overpaid"
-        ? { businessDay: businessDayAt(clock, new Date(row.issued_at)) }
+        ? {
+            businessDay: businessDayAt(clock, new Date(row.issued_at)),
+            ...(row.source === "business_day_close" && { dayClosed: true as const }),
+          }
         : {}),
       invoiceNumber: row.invoice_number,
       type: row.type,

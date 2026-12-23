@@ -42,6 +42,10 @@ credited after printing counts at its old amount there
 (`apps/server/src/working-order-table-state.ts`, and the till's own sum in `state/till-table-reads.ts`).
 It also leaves out what a refund left owing on a settled or reopened bill, which the party bills
 read does count.
+An overpaid bill left open with no receipt because a dish was not made is on no list the next day:
+Find a bill, the alert and Sales & takings list an open bill only once it has its receipt. If a bill's
+extra lay only in an advance, they would list it but Keep as tip and Refund would both refuse it, so
+this must be settled before the below-advance refusals go.
 [Design](../superpowers/specs/2026-12-02-overpaid-bills-simpler-design.md);
 [earlier design](../superpowers/specs/2026-11-24-overpaid-open-bills-design.md).
 

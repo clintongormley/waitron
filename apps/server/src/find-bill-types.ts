@@ -88,6 +88,8 @@ export interface KeptTipShare {
 }
 
 export interface TransactionRow {
+  /** Overpaid rows: the day close issued the receipt, or closed the bill with none. */
+  dayClosed?: true;
   businessDay?: string;
   billNumber?: number | null;
   keptTips?: KeptTipShare[];
