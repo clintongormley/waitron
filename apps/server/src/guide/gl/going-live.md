@@ -24,7 +24,7 @@ A exportación non inclúe as vendas, os dispositivos vinculados e a impresora q
 
 Conecta o servidor novo á rede do local e acéndeo. Mentres o de preparación estea aceso, `waitron.local` pode abrir ese, así que usa o enderezo con números que amosa a pantalla do novo, como `http://192.168.1.21/setup/trust`. Un servidor que restableciches séguese abrindo en `waitron.local`.
 
-A páxina do certificado pode dicirche que non o instales se o local xa ten un servidor Waitron. Iso refírese a engadir un servidor de reserva. Aquí comezas un restaurante novo: comproba que o enderezo é o do servidor novo, instala o seu certificado e continúa.
+O aviso do certificado só se aplica «Se o local xa usa Waitron para vendas reais». As vendas do servidor de preparación son de proba. Comproba que o enderezo é o do servidor novo, instala o seu certificado e continúa.
 
 Escolle **Comeza un restaurante novo**. Se a configuración atopou o servidor de preparación, ofrece primeiro **Engade como reserva**: non escollas esa opción. **Comeza un restaurante novo** está debaixo, en **Outras opcións**. Activa **Entendo que non se pode desfacer** e confirma. Desde ese momento, este servidor envía todas as vendas á AEAT.
 
