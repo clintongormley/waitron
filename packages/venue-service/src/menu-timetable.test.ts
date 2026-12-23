@@ -1,4 +1,3 @@
-import { routingAt } from "./routing-store.js";
 import { clearServiceDeleteSettings } from "./service-delete-settings.js";
 import { readCollectionSettings } from "./collection-settings.js";
 import { saveCollectionSettings } from "./collection-management.js";
@@ -2034,13 +2033,17 @@ describe("the offers a zone lists at an instant", () => {
       await configureZone(tx, { zoneId: v.bar, departmentId: v.restaurant, orderStart: "counter" });
       const terrace = { zoneId: v.terrace, menuId: Coffee };
       await updateMenuPeriod(tx, v.periods.noon, { zoneMenus: [terrace], staffMenuIds: [Drinks] });
-      const kitchen = await routingAt(tx, at);
       for (const [zoneId, mains] of [
         [v.terrace, [Coffee]],
         [v.diningRoom, [Lunch]],
         [v.bar, [Lunch, Coffee]],
       ] as const) {
-        const stops = await kitchen.lastOrdersFor(v.restaurant, zoneId);
+        const { lastOrders: stops } = await VENUE_SERVICE.resolveDepartmentService(
+          tx,
+          v.restaurant,
+          at,
+          { zone: { zoneId, counter: zoneId === v.bar } },
+        );
         expect(stops?.runs.find((run) => run.periodId === v.periods.noon)?.menuIds).toEqual([
           ...mains,
           Drinks,

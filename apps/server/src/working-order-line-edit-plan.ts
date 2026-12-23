@@ -1,4 +1,3 @@
-import { VENUE_SERVICE } from "./modules.js";
 import type { AllergyPatch } from "@waitron/module";
 import "./errors.js";
 import type { ChangedDishSettlement } from "./bill-discounts-rewrite.js";
@@ -34,6 +33,7 @@ import {
   editLineOptions,
   editLineExtras,
 } from "./modifier-selection.js";
+import { VENUE_SERVICE } from "./modules.js";
 import { extraQuantityFor } from "./order-line-quantities.js";
 import { type GrowingPortion, readGrowingPortions } from "./order-portions.js";
 import { RETAINED_COURSE } from "./retained-course.js";
@@ -372,11 +372,13 @@ export async function prepareLineEdits(
     tx,
     plan.edits.map(({ parent }) => parent.id),
   );
+  let destination: Awaited<ReturnType<typeof VENUE_SERVICE.resolveZoneContext>> | undefined;
+  let destinationOffers: readonly ZoneMenuOffer[] | undefined;
   // Only a new plate can change price. Both menus must belong to the same
   // running period so the added plate still faces the original cutoff.
   const extraPlate = async (parent: EditableParent, line: RequestedLine) => {
     if (!zoneId || !parent.offerMenuId || parent.setMenuId !== null) return line;
-    const context = await VENUE_SERVICE.resolveZoneContext(tx, zoneId);
+    const context = (destination ??= await VENUE_SERVICE.resolveZoneContext(tx, zoneId));
     if (context.departmentId !== parent.offerDepartmentId) return line;
     const local = await routing.departmentService(context);
     if (!local.customerMenuId || local.orderableMenuIds.includes(parent.offerMenuId)) return line;
@@ -389,11 +391,13 @@ export async function prepareLineEdits(
       )
     )
       return line;
-    const { offers } = await VENUE_SERVICE.listZoneOffers(tx, zoneId, {
-      withDefault: false,
-      at: routing.at,
-    });
-    const match = offers.find(
+    destinationOffers ??= (
+      await VENUE_SERVICE.listZoneOffers(tx, zoneId, {
+        withDefault: false,
+        at: routing.at,
+      })
+    ).offers;
+    const match = destinationOffers.find(
       (offer) =>
         offer.menuId === local.customerMenuId &&
         offer.productId === (parent.parentProductId ?? parent.productId) &&

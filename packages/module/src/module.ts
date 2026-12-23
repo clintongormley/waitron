@@ -253,7 +253,7 @@ export interface StationTodayState {
  *  transaction it was opened on. Use the resolver only inside that transaction. */
 export interface MakerResolver {
   readonly at: Date;
-  lastOrdersFor(departmentId: string, zoneId?: string): Promise<LastOrderService | undefined>;
+  lastOrdersFor(departmentId: string): Promise<LastOrderService | undefined>;
   productsSoldIn(menuIds: readonly string[]): Promise<ReadonlySet<string>>;
   /** Station states from this resolver's rules and moment, including switched-off stations. */
   stations(): Promise<ReadonlyMap<string, StationTodayState>>;
