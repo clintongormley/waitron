@@ -344,7 +344,7 @@ export function mountBackupApi(app: Hono, deps: BackupApiDeps, log: Logger): voi
     delete stream.pruneBlockedSince;
     const cloud = await deps.readCloudStatus?.().catch(() => undefined);
     return {
-      venueName: (await deps.db.withWriteLock(() => readVenueSettings(deps.db))).doc.name,
+      venueName: (await readVenueSettings(deps.db)).doc.name,
       cloudBackups: cloudArchiveAvailable(cloud) ? "available" : "unavailable",
       ...projectStatus(await deps.supervisor.status()),
       ...(key.fileKey === undefined

@@ -600,7 +600,8 @@ En **Carta para clientes**, el enlace y el código QR aparecen debajo de **Direc
 Pulsa **Copiar enlace** para compartir la dirección completa. Pulsa **Descargar** para guardar el
 código QR como imagen o **Imprimir** para ponerlo en un cartel. Para mostrar la carta en tu sitio web,
 abre **Código para insertar**, pulsa **Copiar código** y pégalo donde quieras que aparezca la carta.
-Si un mensaje de **En línea** nombra un ajuste de Cloud, sigue su enlace a **Servicios Cloud** para revisarlo.
+Si un mensaje de **En línea** nombra un ajuste de Cloud y muestra un enlace a **Servicios Cloud**,
+sigue el enlace para revisar el ajuste.
 
 Para compartir un plato, ábrelo en la carta pública y copia la dirección del navegador.
 Para compartir el mismo plato en otro idioma, cambia de idioma con el plato abierto y copia la nueva dirección.

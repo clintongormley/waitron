@@ -12,7 +12,7 @@ import type { RecoveryPackDialog, RecoveryPackMade } from "../widgets/recovery-p
 import "../widgets/recovery-pack-dialog.js";
 import type { BackupKeyDialog } from "../widgets/backup-key-dialog.js";
 import "../widgets/backup-key-dialog.js";
-import { packFullDate, packDate } from "../widgets/recovery-pack-words.js";
+import { packFullDate, packDate, packDownloadName } from "../widgets/recovery-pack-words.js";
 import {
   dashboardReadNotice,
   dashboardReadNoticeStyles,
@@ -277,7 +277,7 @@ export class RecoveryPackCard extends LitElement {
       this.#dropMade();
       this.made = {
         reportUse: made.reportUse,
-        fileName: made.fileName ?? `waitron-recovery-pack-${made.number}.pdf`,
+        fileName: packDownloadName(made),
         url: URL.createObjectURL(made.pdf),
         number: made.number,
         madeAt: made.madeAt,

@@ -553,8 +553,8 @@ When **Online** in **Menus** shows a public address, open it there.
 In **Customer menu**, the link and QR code appear below **Address** when the address is ready. On a phone, open **Settings**.
 Use **Copy link** to share the full address. Choose **Download** to save the QR code as an image,
 or **Print** to put the code on a sign. To show the menu on your website, open **Embed code**, choose
-**Copy code** and paste it where you want the menu to appear. If a message in **Online** names a Cloud setting,
-follow its **Cloud services** link to check it.
+**Copy code** and paste it where you want the menu to appear. If a message in **Online** names a Cloud setting
+and links to **Cloud services**, follow the link to check the setting.
 
 To share one dish, open it in the public menu and copy the address from your browser.
 To share the same dish in another language, switch languages while it is open and copy the new address.

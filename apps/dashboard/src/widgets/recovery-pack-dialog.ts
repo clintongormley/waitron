@@ -1,3 +1,4 @@
+import { packDownloadName } from "./recovery-pack-words.js";
 import { confirmedPack } from "@waitron/dashboard-kit";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -438,7 +439,7 @@ export class RecoveryPackDialog extends LitElement {
         key: made.masterKey.key,
         name: made.masterKey.name,
         url: URL.createObjectURL(made.pdf),
-        fileName: made.fileName ?? `waitron-recovery-pack-${made.number}.pdf`,
+        fileName: packDownloadName(made),
       };
       this.step = confirmed ? "shown" : "not-known";
     }

@@ -259,7 +259,7 @@ export class CalendarNow implements ReactiveController {
             ? format("calendar.opens", { time: next.startsAt })
             : ranges.length === 0 && day.date === this.#moment?.civilDate
               ? t("calendar.closed_today")
-              : t("hours.closed").toLowerCase()
+              : t("calendar.closed")
       }
     </span>`;
   }

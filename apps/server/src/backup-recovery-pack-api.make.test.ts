@@ -567,8 +567,10 @@ describe("a made pack", () => {
   });
 
   it("Print's answer has no master-key headers, and Print makes no master key", async () => {
-    const response = await print(fixture());
+    const { secret } = await mintMasterKey(suite.db, { madeAt: KEY_MADE });
+    const response = await fixture().make(secret, {}, { locale: "es", masterKey: secret });
     expect(response.status).toBe(200);
+    expect(response.headers.get("content-disposition")).toContain("Preparaci%C3%B3n-2026-10-01-");
     expect(response.headers.has("x-waitron-master-key")).toBe(false);
     expect(response.headers.has("x-waitron-master-key-name")).toBe(false);
     expect(await storedMasterKeys()).toHaveLength(1);

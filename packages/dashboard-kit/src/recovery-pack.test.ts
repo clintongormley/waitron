@@ -114,7 +114,7 @@ describe("the recovery pack calls", () => {
         fetchImpl: vi.fn().mockResolvedValue(
           packResponse(body, {
             "Content-Disposition":
-              'attachment; filename="waitron-recovery-pack-Live-2026-11-23-QZJV-4.pdf"',
+              'attachment; filename="waitron-recovery-pack-Preparaci%C3%B3n-2026-11-23-QZJV-4.pdf"',
             "Content-Type": "application/pdf",
             "X-Waitron-Recovery-Pack": "4",
             "X-Waitron-Recovery-Pack-Made-At": "2026-10-30T23:30:00.000Z",
@@ -128,7 +128,7 @@ describe("the recovery pack calls", () => {
       });
 
       expect(made.number).toBe(4);
-      expect(made.fileName).toBe("waitron-recovery-pack-Live-2026-11-23-QZJV-4.pdf");
+      expect(made.fileName).toBe("waitron-recovery-pack-Preparaci\u00f3n-2026-11-23-QZJV-4.pdf");
     },
   );
 });
