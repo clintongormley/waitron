@@ -43,7 +43,7 @@ import {
   type BoxServer,
   type SilentServer,
 } from "./testing/box-authority.js";
-import { freeDualLoopbackPort } from "./testing/free-ports.js";
+import { freeDualLoopbackPort, freePort } from "./testing/free-ports.js";
 import { PAIR_STORE } from "./testing/pair-bundle.js";
 
 vi.mock("node:fs/promises", { spy: true });
@@ -1525,7 +1525,10 @@ describe("a box named on the venue's network is found by asking it", () => {
           { key: authority.keyPem, cert: authority.certPem },
           (_, res) => res.end(authority.caPem),
         );
-        await new Promise<void>((resolve) => server.listen(port, host, resolve));
+        await new Promise<void>((resolve, reject) => {
+          server.once("error", reject);
+          server.listen(port, host, resolve);
+        });
         closers.push(
           () =>
             new Promise<void>((resolve) => {
@@ -1533,9 +1536,9 @@ describe("a box named on the venue's network is found by asking it", () => {
               server.close(() => resolve());
             }),
         );
-        return (server.address() as AddressInfo).port;
       };
-      const port = await listenAt(other, lanAddress, 0);
+      const port = await freePort();
+      await listenAt(other, lanAddress, port);
       await listenAt(self, "127.0.0.1", port);
       const handlers: { response?: (r: { answers: unknown[] }) => void } = {};
       const socket = {
