@@ -46,6 +46,9 @@ async function test(el: SetupEmailScreen) {
 describe("wizard Email step", () => {
   it("requires an accepted test of the current settings before continuing", async () => {
     const { el, host, runEmailTest } = await mount();
+    expect(el.shadowRoot!.querySelector(".intro")?.textContent?.trim()).toBe(
+      "Send a test message to admin@example.com before continuing.",
+    );
     const patch = vi.fn(),
       goto = vi.fn();
     host.addEventListener("setup-patch", patch);

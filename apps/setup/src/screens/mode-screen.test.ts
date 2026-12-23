@@ -100,7 +100,7 @@ describe("setup-mode-screen", () => {
       "A practice box. Nothing is sent to the tax agency, so it is safe to explore and throw away.",
       "Enter your real menus, staff and layouts, then practise with test payments. Nothing is sent to the tax agency.",
       "Every sale is sent to the tax agency (AEAT). You can't change this later.",
-      "Add this box as a spare for a restaurant that's already running, or bring one back from a backup.",
+      "",
     ]);
   });
 
@@ -173,7 +173,7 @@ describe("setup-mode-screen", () => {
       expect(rowsOf(lists[1]!)[3]).toEqual({
         test: "choose-recover",
         heading: "Recover a restaurant",
-        copy: "Bring a restaurant back from a backup.",
+        copy: "",
       });
       const heading = q(el, "h2")!;
       expect(text(heading)).toBe("Other choices");
@@ -379,7 +379,7 @@ describe("setup-mode-screen in Spanish", () => {
       [es["mode.demo.heading"], es["mode.demo.copy"]],
       [es["mode.prepare.heading"], es["mode.prepare.copy"]],
       [es["mode.live.heading"], es["mode.live.copy"]],
-      [es["mode.existing.heading"], es["mode.existing.copy"]],
+      [es["mode.existing.heading"], ""],
     ]);
     const { el: found } = await mountWidget<SetupModeScreen>("setup-mode-screen", {
       environment: "production",
@@ -394,7 +394,8 @@ describe("setup-mode-screen in Spanish", () => {
     expect(q(found, "[data-test=choose-recover]")!.getAttribute("heading")).toBe(
       es["mode.recover.heading"],
     );
-    expect(text(q(found, "[data-test=choose-recover]")!)).toBe(es["mode.recover.copy"]);
+    expect(q(practice, "[data-test=choose-existing]")!.matches(":empty")).toBe(true);
+    expect(q(found, "[data-test=choose-recover]")!.matches(":empty")).toBe(true);
     q(el, "[data-test=choose-live]")!.click();
     await el.updateComplete;
     expect(text(q(el, "h2")!)).toBe(es["mode.confirm.heading"]);

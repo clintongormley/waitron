@@ -172,13 +172,7 @@ export class SetupReviewScreen extends LitElement {
       <dd data-test=${testId}>${value ?? "—"}</dd>`;
   }
 
-  #group(
-    id: string,
-    title: StringKey,
-    help: StringKey,
-    edit: Screen,
-    rows: TemplateResult,
-  ): TemplateResult {
+  #group(id: string, title: StringKey, edit: Screen, rows: TemplateResult): TemplateResult {
     return html`<section class="group" data-group=${id} aria-labelledby=${`group-${id}`}>
       <div class="group-header">
         <h2 id=${`group-${id}`}>${t(title)}</h2>
@@ -190,7 +184,6 @@ export class SetupReviewScreen extends LitElement {
           >${t("review.edit")}</wt-button
         >
       </div>
-      <p class="group-help">${t(help)}</p>
       <dl>${rows}</dl>
     </section>`;
   }
@@ -263,7 +256,6 @@ export class SetupReviewScreen extends LitElement {
     const refusal = this.#refusal();
     return html`
       <h1>${t("review.heading")}</h1>
-      <p>${t("review.intro")}</p>
       <div class="mode">
         ${modePill(mode, "mode-badge")}
         ${mode === "demo" ? html`<p data-test="demo-defaults">${t("review.demo_defaults")}</p>` : nothing}
@@ -272,7 +264,6 @@ export class SetupReviewScreen extends LitElement {
         ${this.#group(
           "business",
           "review.group.business",
-          "review.help.business",
           "venue",
           html`
             ${this.#row("review.legal_name", venue?.legalName, "summary-legalName")}
@@ -301,7 +292,6 @@ export class SetupReviewScreen extends LitElement {
         ${this.#group(
           "venue",
           "review.group.venue",
-          "review.help.venue",
           "venue",
           html`
             ${this.#row("review.venue_name", venue?.name, "summary-name")}
@@ -314,7 +304,6 @@ export class SetupReviewScreen extends LitElement {
         ${this.#group(
           "account",
           "review.group.account",
-          "review.help.account",
           "admin",
           html`
             ${this.#row("review.operator", accountName || "—", "summary-admin-name")}

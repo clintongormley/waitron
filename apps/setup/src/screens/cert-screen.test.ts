@@ -83,6 +83,11 @@ describe("setup-cert-screen", () => {
     const { el } = await mountWidget<SetupCertScreen>("setup-cert-screen", {
       inspect: inspects ? async () => true : undefined,
     });
+    expect(q(el, "p")?.textContent?.trim()).toBe(
+      inspects
+        ? "Waitron uses the certificate to fill your tax ID and legal name where available."
+        : "A live Spanish venue files invoices to AEAT with a certificate.",
+    );
     expect(q(el, "[data-test=certificate-guide]")!.getAttribute("href")).toBe(href);
   });
 

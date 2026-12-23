@@ -19,8 +19,7 @@ export const venueEn = {
   "email.cloud_staff_email": "Send staff email through Waitron Cloud",
   "email.cloud_staff_email_detail":
     "To use Cloud for staff invitations, password resets, email-change codes and selected notices, leave the mail server, sender email, username and password blank. If you set up your own mail server, Waitron uses it for those messages.",
-  "email.intro":
-    "Send a test message to {recipient} before continuing. Use your mail provider’s settings.",
+  "email.intro": "Send a test message to {recipient} before continuing.",
   "email.intro_optional":
     "To add your own mail server, enter its settings and send a test message to {recipient}.",
   "email.server.label": "Mail server",
@@ -60,9 +59,8 @@ export const venueEn = {
   "email.test_help": "Help with the test result",
 
   "venue.heading": "Your shop",
-  "venue.intro": "Enter the business that issues your invoices and the address of this venue.",
   "venue.intro_demo":
-    "Name your demo venue and enter its address. Waitron supplies a made-up business identity and invoice settings; you can review them before setup.",
+    "Waitron supplies a made-up business identity and invoice settings; you can review them before setup.",
   "venue.section.business": "Business",
   "venue.section.venue": "Venue",
 
@@ -164,7 +162,6 @@ export const venueEn = {
   "review.error_reports_example": "Example report",
   "review.error_reports_no_example": "There is no example report for this version of Waitron.",
   "review.heading": "Review and provision",
-  "review.intro": "Check the details below, then provision this box.",
   "review.demo_defaults":
     "The legal name and tax ID below are Waitron's fixed demo values. They are made up. Waitron also supplied the other business and invoice defaults below. Demo does not submit invoices to the tax agency.",
   "review.country": "Country",
@@ -179,10 +176,6 @@ export const venueEn = {
   "review.group.venue": "Venue",
   "review.group.account": "Your account",
   "review.edit": "Edit",
-  "review.help.business": "These details identify the legal business on invoices and tax records.",
-  "review.help.venue":
-    "These details describe the place where sales are made and receipts are issued.",
-  "review.help.account": "This account signs in to manage the venue after setup.",
   "review.operator": "Operator",
   "review.operator_display_name": "Operator display name",
   "review.operator_email": "Operator email",
@@ -202,9 +195,8 @@ export const venueEn = {
 
   "cert.heading": "AEAT certificate",
   "cert.before_venue":
-    "Choose your certificate and enter its passphrase. Waitron uses the certificate to fill your tax ID and legal name where available.",
-  "cert.intro":
-    "A live Spanish venue files invoices to AEAT with a certificate. Upload the certificate file and enter its passphrase.",
+    "Waitron uses the certificate to fill your tax ID and legal name where available.",
+  "cert.intro": "A live Spanish venue files invoices to AEAT with a certificate.",
   "cert.file_label": "Certificate file (.pfx or .p12)",
   "cert.file_help_label": "Help with certificate file",
   "cert.file_help":
@@ -289,8 +281,7 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
   "email.cloud_staff_email": "Enviar el correo del personal a través de Waitron Cloud",
   "email.cloud_staff_email_detail":
     "Para usar Cloud para las invitaciones al personal, los códigos para restablecer contraseñas, los códigos de cambio de correo y algunos avisos, deja en blanco el servidor, el correo del remitente, el nombre de usuario y la contraseña. Si configuras tu propio servidor de correo, Waitron lo usa para esos mensajes.",
-  "email.intro":
-    "Envía un mensaje de prueba a {recipient} antes de continuar. Usa los ajustes de tu proveedor de correo.",
+  "email.intro": "Envía un mensaje de prueba a {recipient} antes de continuar.",
   "email.intro_optional":
     "Para añadir tu propio servidor de correo, introduce sus ajustes y envía un mensaje de prueba a {recipient}.",
   "email.server.label": "Servidor de correo",
@@ -331,10 +322,8 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
   "email.test_help": "Ayuda con el resultado de la prueba",
 
   "venue.heading": "Tu tienda",
-  "venue.intro":
-    "Introduce los datos del negocio que emite tus facturas y la dirección de este local.",
   "venue.intro_demo":
-    "Pon nombre a tu local de demostración e introduce su dirección. Waitron aporta una identidad de negocio inventada y los ajustes de factura; puedes revisarlos antes de la configuración.",
+    "Waitron aporta una identidad de negocio inventada y los ajustes de factura; puedes revisarlos antes de la configuración.",
   "venue.section.business": "Negocio",
   "venue.section.venue": "Local",
 
@@ -436,7 +425,6 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
   "review.error_reports_no_example":
     "No hay ningún ejemplo de informe para esta versión de Waitron.",
   "review.heading": "Revisar y configurar",
-  "review.intro": "Comprueba los datos de abajo y configura este servidor.",
   "review.demo_defaults":
     "La razón social y el número de identificación fiscal de abajo son los valores fijos de demostración de Waitron. Son inventados. Waitron también ha puesto los demás valores del negocio y de factura de abajo. La demostración no envía facturas a la Agencia Tributaria.",
   "review.country": "País",
@@ -451,12 +439,6 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
   "review.group.venue": "Local",
   "review.group.account": "Tu cuenta",
   "review.edit": "Editar",
-  "review.help.business":
-    "Estos datos identifican al negocio en las facturas y los registros fiscales.",
-  "review.help.venue":
-    "Estos datos describen el lugar donde se hacen las ventas y se emiten los recibos.",
-  "review.help.account":
-    "Con esta cuenta iniciarás sesión para gestionar el local después de configurarlo.",
   "review.operator": "Operador",
   "review.operator_display_name": "Nombre visible del operador",
   "review.operator_email": "Correo del operador",
@@ -475,10 +457,8 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
   "review.provision": "Configurar este servidor",
 
   "cert.heading": "Certificado de la AEAT",
-  "cert.before_venue":
-    "Elige tu certificado e introduce su contraseña. Waitron rellena el NIF y el nombre legal si figuran en el certificado.",
-  "cert.intro":
-    "Un local real en España envía sus facturas a la AEAT con un certificado. Sube el archivo del certificado e introduce su contraseña.",
+  "cert.before_venue": "Waitron rellena el NIF y el nombre legal si figuran en el certificado.",
+  "cert.intro": "Un local real en España envía sus facturas a la AEAT con un certificado.",
   "cert.file_label": "Archivo del certificado (.pfx o .p12)",
   "cert.file_help_label": "Ayuda sobre el archivo del certificado",
   "cert.file_help":
@@ -566,8 +546,7 @@ export const venueCa: Record<keyof typeof venueEn, string> = {
   "email.cloud_staff_email": "Envia el correu del personal a través de Waitron Cloud",
   "email.cloud_staff_email_detail":
     "Si vols enviar per Cloud les invitacions al personal, els missatges de restabliment de contrasenya, els codis de canvi d’adreça electrònica i alguns avisos, deixa en blanc el servidor de correu, l’adreça del remitent, el nom d’usuari i la contrasenya. Si configures el teu servidor de correu, Waitron l’utilitzarà per als missatges indicats.",
-  "email.intro":
-    "Envia un missatge de prova a {recipient} abans de continuar. Fes servir els paràmetres del teu proveïdor de correu.",
+  "email.intro": "Envia un missatge de prova a {recipient} abans de continuar.",
   "email.intro_optional":
     "Si vols afegir el teu servidor de correu, indica’n els paràmetres i envia un missatge de prova a {recipient}.",
   "email.server.label": "Servidor de correu",
@@ -609,9 +588,8 @@ export const venueCa: Record<keyof typeof venueEn, string> = {
   "email.test_help": "Ajuda sobre el resultat de la prova",
 
   "venue.heading": "La teva botiga",
-  "venue.intro": "Indica les dades del negoci que emet les factures i l’adreça del local.",
   "venue.intro_demo":
-    "Posa un nom al local de demostració i indica’n l’adreça. Waitron hi posa unes dades fictícies del negoci i uns paràmetres de facturació. Els pots revisar abans d’acabar la configuració.",
+    "Waitron posa unes dades fictícies del negoci i uns paràmetres de facturació. Els pots revisar abans d’acabar la configuració.",
   "venue.section.business": "Negoci",
   "venue.section.venue": "Local",
 
@@ -712,7 +690,6 @@ export const venueCa: Record<keyof typeof venueEn, string> = {
   "review.error_reports_no_example":
     "No hi ha cap exemple d’informe per a aquesta versió de Waitron.",
   "review.heading": "Revisa i activa el servidor",
-  "review.intro": "Revisa les dades de més avall i activa aquest servidor.",
   "review.demo_defaults":
     "El nom legal i el número d’identificació fiscal són dades fictícies que Waitron fa servir en totes les demostracions. Waitron també ha emplenat la resta de dades del negoci i de la facturació. La demostració no envia factures a l’Agència Tributària.",
   "review.country": "País",
@@ -727,11 +704,6 @@ export const venueCa: Record<keyof typeof venueEn, string> = {
   "review.group.venue": "Local",
   "review.group.account": "El teu compte",
   "review.edit": "Edita",
-  "review.help.business":
-    "Les factures i els registres fiscals identifiquen el negoci amb les dades del resum.",
-  "review.help.venue": "Les dades del local indiquen on es fan les vendes i s’emeten els tiquets.",
-  "review.help.account":
-    "Després de la configuració, amb aquest compte podràs iniciar sessió i gestionar el local.",
   "review.operator": "Operador",
   "review.operator_display_name": "Nom visible de l’operador",
   "review.operator_email": "Correu electrònic de l’operador",
@@ -750,10 +722,9 @@ export const venueCa: Record<keyof typeof venueEn, string> = {
   "review.provision": "Activa aquest servidor",
 
   "cert.heading": "Certificat de l’AEAT",
-  "cert.before_venue":
-    "Tria el certificat i indica’n la contrasenya. Waitron emplena el NIF i el nom legal si consten al certificat.",
+  "cert.before_venue": "Waitron emplena el NIF i el nom legal si consten al certificat.",
   "cert.intro":
-    "A Espanya, els locals en funcionament envien els registres de facturació a l’AEAT amb un certificat. Carrega el fitxer del certificat i indica’n la contrasenya.",
+    "A Espanya, els locals en funcionament envien els registres de facturació a l’AEAT amb un certificat.",
   "cert.file_label": "Fitxer del certificat (.pfx o .p12)",
   "cert.file_help_label": "Ajuda sobre el fitxer del certificat",
   "cert.file_help":
@@ -840,9 +811,6 @@ export const venueValencia = {
   "venue.help.day_cutover":
     "Les vendes fetes abans d’esta hora compten per al dia comercial anterior. Tria una hora en què el local estiga tancat. Quan arriba esta hora, Waitron emet el tiquet dels comptes de taula que encara estan oberts sense imprimir-lo.",
   "venue.error.postal_code": "Indica un codi postal vàlid que corresponga a la província.",
-  "review.intro": "Revisa les dades de més avall i activa este servidor.",
-  "review.help.account":
-    "Després de la configuració, amb este compte podràs iniciar sessió i gestionar el local.",
   "review.provision": "Activa este servidor",
   "cert.refusal.too_large": "El fitxer és massa gran per a ser un certificat.",
   "cert.refusal.setup_stopped": "La configuració s’ha parat. No s’ha emés cap factura.",

@@ -554,9 +554,8 @@ describe("setup-admin-screen layout", () => {
     expect(top(el, "pin")).toBeGreaterThan(top(el, "password"));
   });
 
-  it("shows the intro in the muted text colour", async () => {
-    const { el, host } = await mountWidget<SetupAdminScreen>("setup-admin-screen", {});
-    host.style.setProperty("--wt-color-text-muted", "rgb(7, 8, 9)");
-    expect(getComputedStyle(q(el, ".intro")!).color).toBe("rgb(7, 8, 9)");
+  it("opens without an introductory paragraph", async () => {
+    const { el } = await mountWidget<SetupAdminScreen>("setup-admin-screen", {});
+    expect(q(el, ".intro")).toBeNull();
   });
 });
