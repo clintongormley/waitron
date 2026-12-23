@@ -469,7 +469,7 @@ If Cloud says another box took over and this box could not confirm it, check whi
 
 To stop staff reaching your dashboard from outside the venue, open **Cloud services** in **System**
 on the main box and choose **Turn off remote access**. If you are using the staff address,
-confirm **Turn off remote access** to disconnect yourself too, or choose **Stop** to keep it on. Keep the box's local address available. Your Cloud pairing and other
+confirm **Turn off remote access** to disconnect yourself too, or choose **Cancel** to keep it on. Keep the box's local address available. Your Cloud pairing and other
 Cloud services stay in place. Keep remote access on if you share public customer menus.
 Choose **Turn on remote access** to let the box reconnect.
 

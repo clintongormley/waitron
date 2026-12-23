@@ -250,6 +250,7 @@ it("requires explicit bound local confirmation and checks authority again after 
     f.approve();
     const approved = await client.check();
     expect(approved.state).toBe("awaiting_local");
+    expect(approved).not.toHaveProperty("replacesPreparation");
     expect(approved.openCloudUrl).toBe(`${f.options.origin}/connect#request=${approved.requestId}`);
     const approvedPath = join(f.stateDir, "cloud/connection.json");
     const approvedFile = await readFile(approvedPath, "utf8");
@@ -1072,9 +1073,13 @@ it.each(["check", "complete"] as const)(
       const client = createCloudConnection(options);
       const begun = await client.start();
       expect(begun.venueId).toBe(f.venueId);
+      expect(begun).not.toHaveProperty("replacesPreparation");
       expect(await options.readVenueId()).toBeNull();
       f.approve();
-      await client.check();
+      const waiting = await client.check();
+      expect(waiting).toMatchObject({ state: "awaiting_local", replacesPreparation: true });
+      expect(JSON.stringify(waiting)).not.toContain(source.installationId);
+      expect(JSON.stringify(waiting)).not.toContain(nodeId);
       const choice = {
         requestId: begun.requestId!,
         organisationId: f.organisationId,
@@ -1114,6 +1119,10 @@ it.each(["check", "complete"] as const)(
       });
       expect(finish).not.toHaveBeenCalled();
       const restarted = createCloudConnection(options);
+      expect(await restarted.status()).toMatchObject({
+        state: "awaiting_local",
+        replacesPreparation: true,
+      });
       const recovered =
         retry === "check"
           ? await restarted.check()
@@ -1126,6 +1135,7 @@ it.each(["check", "complete"] as const)(
       expect(
         JSON.parse(await readFile(join(f.stateDir, "cloud/connection.json"), "utf8")),
       ).not.toHaveProperty("goLive");
+      expect(recovered).not.toHaveProperty("replacesPreparation");
       expect(recovered.remoteAccessEnabled).toBe(source.remoteAccess);
       expect(recovered.registration?.installationId).toBe(f.installationId);
       expect(await options.readVenueId()).toBe(f.venueId);

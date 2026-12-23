@@ -277,7 +277,7 @@ for (const [isPrimary, state] of [
     expect(el.shadowRoot!.textContent!.includes(t("cloud.ended"))).toBe(state === "revoked");
   });
 
-it("confirms remote off with Stop before disconnecting, while remote on stays direct", async () => {
+it("asks before turning remote access off, and Cancel keeps it on, while turning it on stays direct", async () => {
   let enabled = true;
   const writes: unknown[] = [];
   const status = () => ({
@@ -308,11 +308,15 @@ it("confirms remote off with Stop before disconnecting, while remote on stays di
   await expect.poll(() => dialog()?.open).toBe(true);
   expect(writes).toEqual([]);
   expect(dialog()!.textContent).toContain(t("cloud.remote_help"));
+  expect(dialog()!.getAttribute("size")).toBe("compact");
+  const cancel = dialog()!.querySelector("wt-form-actions[slot=footer] > [slot=cancel]");
+  expect(cancel?.id).toBe("remote-off-cancel");
+  expect(cancel?.textContent).toBe(t("action.cancel"));
   await expectNoA11yViolations(host);
   const stopped = new Promise((resolve) =>
     dialog()!.addEventListener("wt-close", resolve, { once: true }),
   );
-  el.shadowRoot!.querySelector<HTMLElement>("#remote-off-stop")!.click();
+  el.shadowRoot!.querySelector<HTMLElement>("#remote-off-cancel")!.click();
   await stopped;
   expect(writes).toEqual([]);
   el.shadowRoot!.querySelector<HTMLElement>("#remote-access")!.click();

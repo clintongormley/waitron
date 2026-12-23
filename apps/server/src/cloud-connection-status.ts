@@ -26,6 +26,9 @@ export function projectCloudConnection(
     ...state.view,
     venueId: state.venueId,
     code: state.view?.state === "complete" ? "" : state.code,
+    ...(state.goLive && state.view?.state === "awaiting_local"
+      ? { replacesPreparation: true }
+      : {}),
     ...(state.signedIn
       ? {}
       : {

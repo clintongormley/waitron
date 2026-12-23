@@ -27,7 +27,6 @@ export const catalanCloudAndEmail = {
   "cloud.recovery_expires": "La sol·licitud caduca",
   "cloud.recovery_approve": "Aprova la recuperació",
   "cloud.recovery_refuse": "Rebutja la recuperació",
-  "cloud.recovery_cancel": "Cancel·la",
   "cloud.recovery_approve_help":
     "Si ho aproves, aquest compte podrà recuperar l’accés a l’organització. Acaba el procés a la mateixa pàgina de recuperació de Cloud i torna a configurar l’inici de sessió. Si cancel·les, no s’envia cap decisió.",
   "cloud.recovery_refuse_help":
@@ -48,6 +47,8 @@ export const catalanCloudAndEmail = {
   "cloud.check": "Comprova la connexió",
   "cloud.confirm": "Connecta aquest local",
   "cloud.confirm_help": "Comprova l’organització i l’empresa abans de connectar aquest local.",
+  "cloud.switch_ends":
+    "En connectar, el servidor de preparació es queda sense Cloud i els codis QR de la carta deixen de funcionar uns minuts.",
   "cloud.organisation": "Organització",
   "cloud.business": "Empresa",
   "cloud.connected": "Connectat",
@@ -113,7 +114,6 @@ export const catalanCloudAndEmail = {
     "Si ho desactives, es desconnectarà el personal que hi accedeix a distància, inclosa la teva sessió si fas servir l’adreça del personal. Tingues a mà l’adreça local per tornar-ho a activar. L’ús local i els altres serveis de Cloud continuen. Mantén l’accés remot activat si comparteixes cartes públiques.",
   "cloud.remote_menu_help":
     "Si ho desactives, les cartes compartides deixaran d’estar en línia. L’ús local i els altres serveis de Cloud continuen. Per compartir les cartes també cal el certificat del servidor per a la carta dels clients.",
-  "cloud.remote_stop": "Atura",
   "cloud.remote_turn_on": "Activa l’accés remot",
   "cloud.remote_turn_off": "Desactiva l’accés remot",
   "cloud.expires": "El codi caduca",

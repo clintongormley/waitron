@@ -41,7 +41,7 @@ Leave the imported menus as they are until the new box is connected. Connecting 
 The last step, **Connect this venue**, cannot be undone. When you choose it:
 
 - The Preparation box loses its access to Cloud.
-- Its backups in Waitron Cloud are deleted.
+- Its backups in Waitron Cloud are kept for 30 days after you connect, then deleted.
 - Your menus’ QR codes stop working for a few minutes. Then they open the new box’s menus.
 
 On the new box, open **System → Cloud services**, choose **Connect to Cloud**, then **Open Cloud**. Sign in with the Cloud account that owns the venue, check that Cloud shows the right venue and choose **Approve this venue**. If Cloud asks you to verify your identity, choose it again afterwards.

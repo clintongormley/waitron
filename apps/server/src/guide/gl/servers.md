@@ -219,7 +219,7 @@ Se **Servizos na nube** indica **Caducou a demostración de Cloud**, podes segui
 
 Se Cloud indica que outro servidor se fixo cargo do local e este non puido confirmalo, comproba cal está a prestar servizo antes de volver conectar.
 
-Para impedir que o persoal abra o panel desde fóra do local, abre **Servizos na nube** en **Sistema** no servidor principal e escolle **Desactiva o acceso remoto**. Se estás a usar o enderezo do persoal, confirma **Desactiva o acceso remoto** para desconectarte tamén ou escolle **Detén** para mantelo activado. Ten á man o enderezo local do servidor. A vinculación con Cloud e os outros servizos de Cloud seguen activos. Mantén o acceso remoto activado se compartes cartas públicas. Escolle **Activa o acceso remoto** para que o servidor volva conectar.
+Para impedir que o persoal abra o panel desde fóra do local, abre **Servizos na nube** en **Sistema** no servidor principal e escolle **Desactiva o acceso remoto**. Se estás a usar o enderezo do persoal, confirma **Desactiva o acceso remoto** para desconectarte tamén ou escolle **Cancela** para mantelo activado. Ten á man o enderezo local do servidor. A vinculación con Cloud e os outros servizos de Cloud seguen activos. Mantén o acceso remoto activado se compartes cartas públicas. Escolle **Activa o acceso remoto** para que o servidor volva conectar.
 
 O estado a carón do botón indica a opción que gardaches. Para comprobar se podes conectar, abre o enderezo do persoal. Se falla un cambio, comproba a opción gardada e escolle **Actualiza o estado** para volver tentar a conexión. **Detén o acceso a Cloud** é a opción que detén todos os servizos de Cloud.
 

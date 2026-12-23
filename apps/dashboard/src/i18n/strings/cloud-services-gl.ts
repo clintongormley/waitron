@@ -27,7 +27,6 @@ export const galicianCloudServices = {
   "cloud.recovery_expires": "A solicitude caduca",
   "cloud.recovery_approve": "Aproba a recuperación",
   "cloud.recovery_refuse": "Rexeita a recuperación",
-  "cloud.recovery_cancel": "Cancela",
   "cloud.recovery_approve_help":
     "Ao aprobar, permites que esta conta recupere o acceso á organización. Remata na mesma páxina de recuperación en Cloud e configura de novo o inicio de sesión. Cancelar non envía ningunha decisión.",
   "cloud.recovery_refuse_help":
@@ -48,6 +47,8 @@ export const galicianCloudServices = {
   "cloud.check": "Comproba a conexión",
   "cloud.confirm": "Conecta este local",
   "cloud.confirm_help": "Revisa a organización e a empresa antes de conectar este local.",
+  "cloud.switch_ends":
+    "Ao conectar, o servidor de preparación queda sen Cloud e os códigos QR da carta deixan de funcionar uns minutos.",
   "cloud.organisation": "Organización",
   "cloud.business": "Empresa titular",
   "cloud.connected": "Conectado",
@@ -111,7 +112,6 @@ export const galicianCloudServices = {
     "Ao desactivalo, o persoal perderá o acceso remoto, ti tamén se usas o enderezo do persoal. Conserva o enderezo local para activalo de novo. O uso local e os demais servizos de Cloud continúan. Mantén activo o acceso remoto se compartes cartas públicas.",
   "cloud.remote_menu_help":
     "Ao desactivalo, as cartas compartidas deixan de estar dispoñibles en liña. O uso local e os demais servizos de Cloud continúan. Para compartir cartas tamén cómpre o certificado de cartas públicas do servidor.",
-  "cloud.remote_stop": "Detén",
   "cloud.remote_turn_on": "Activa o acceso remoto",
   "cloud.remote_turn_off": "Desactiva o acceso remoto",
   "cloud.expires": "O código caduca",

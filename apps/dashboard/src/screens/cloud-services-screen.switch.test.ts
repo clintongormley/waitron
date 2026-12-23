@@ -1,0 +1,247 @@
+import { afterEach, beforeEach, expect, it } from "vitest";
+import { userEvent } from "vitest/browser";
+import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
+import { codeMessage } from "../i18n/codes.js";
+import { DashboardApi } from "../api/client.js";
+import type { CloudConnectionStatus } from "../api/cloud-api.js";
+import type { CloudServicesScreen } from "./cloud-services-screen.js";
+import "./cloud-services-screen.js";
+
+const opening = currentLocale();
+beforeEach(() => setLocale("en"));
+afterEach(() => {
+  cleanupWidgets();
+  setLocale(opening);
+});
+
+const choice = {
+  requestId: "11111111-1111-4111-8111-111111111111",
+  organisationId: "22222222-2222-4222-8222-222222222222",
+  legalBusinessId: "33333333-3333-4333-8333-333333333333",
+};
+const waiting: CloudConnectionStatus = {
+  ...choice,
+  state: "awaiting_local",
+  configured: true,
+  isPrimary: true,
+  code: "",
+  expiresAt: "2099-01-01T12:00:00Z",
+  organisationName: "Sun Cafe",
+  legalBusinessName: "Sun SL",
+};
+const refusal = (code: string, params = {}) =>
+  Response.json({ error: { code, params } }, { status: 409 });
+
+async function fixture(status: Partial<CloudConnectionStatus> = { replacesPreparation: true }) {
+  let current: CloudConnectionStatus = { ...waiting, ...status };
+  const completions: unknown[] = [];
+  const connect = async () => {
+    current = { ...current, replacesPreparation: undefined, state: "complete" };
+    return Response.json(current);
+  };
+  let complete: () => Promise<Response> = connect;
+  let check = async () => Response.json(current);
+  const api = new DashboardApi("", async (url, init) => {
+    if (String(url).endsWith("/complete")) {
+      completions.push(JSON.parse(String(init!.body)));
+      return complete();
+    }
+    if (/billing|emergency/.test(String(url))) return refusal("cloud.unavailable");
+    if (String(url).endsWith("/check")) return check();
+    if (/\/(refresh|error-reports)$/.test(String(url))) return refusal("cloud.unavailable");
+    return Response.json(current);
+  });
+  const { el, host } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", {
+    api,
+  });
+  const find = <T extends HTMLElement = HTMLElement>(selector: string) =>
+    el.shadowRoot!.querySelector<T>(selector);
+  await expect.poll(() => find("#check")).not.toBeNull();
+  return {
+    el,
+    host,
+    api,
+    completions,
+    find,
+    show: (next: Partial<CloudConnectionStatus>) => {
+      current = { ...current, ...next };
+      api.liveData.refresh();
+    },
+    pageError: () => find("[data-test=cloud-error]")?.textContent?.trim(),
+    answer: (next: (connectBox: typeof connect) => Promise<Response>) => {
+      complete = () => next(connect);
+    },
+    answerCheck: (next: () => Promise<Response>) => {
+      check = next;
+    },
+    button: (id: "confirm" | "check") => find<HTMLElementTagNameMap["wt-button"]>(`#${id}`)!,
+    idle: () =>
+      expect.poll(() => find<HTMLElementTagNameMap["wt-button"]>("#confirm")!.loading).toBe(false),
+    press: () => userEvent.click(find("#confirm")!),
+  };
+}
+
+it("says, between the business and the buttons, what the press that takes over ends", async () => {
+  const f = await fixture();
+  const [names, line, irreversible, buttons] = [
+    ...f.find("#confirm")!.parentElement!.parentElement!.children,
+  ].filter((node) => node.matches("dl, dl ~ p, wt-form-actions"));
+  expect(names?.localName).toBe("dl");
+  expect(line?.textContent).toBe(t("cloud.switch_ends"));
+  expect(irreversible?.querySelector("strong")?.textContent).toBe(
+    t("printers.delete_irreversible"),
+  );
+  expect(buttons).toBe(f.find("#confirm")!.parentElement);
+  await expectNoA11yViolations(f.host);
+});
+
+it.each([
+  ["an ordinary first connection", {}],
+  ["a box that is not the primary", { replacesPreparation: true, isPrimary: false }],
+] as const)("says none of it on %s", async (_, status) => {
+  const f = await fixture(status);
+  expect(f.el.shadowRoot!.textContent).toContain("Sun SL");
+  expect(f.el.shadowRoot!.textContent).not.toContain(t("cloud.switch_ends"));
+  expect(f.el.shadowRoot!.textContent).not.toContain(t("printers.delete_irreversible"));
+});
+
+it("one press sends one request", async () => {
+  const f = await fixture();
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  f.answer(async () => {
+    await held;
+    return Response.json({ ...waiting, state: "complete" });
+  });
+  await f.press();
+  try {
+    await expect.poll(() => f.button("confirm").loading).toBe(true);
+    expect(f.button("confirm").disabled).toBe(false);
+    expect(f.el.shadowRoot!.activeElement).toBe(f.button("confirm"));
+    expect(f.button("check").disabled).toBe(true);
+    await userEvent.keyboard("{Enter}");
+    await f.press();
+    expect(f.completions).toEqual([choice]);
+  } finally {
+    release();
+  }
+  await expect.poll(() => f.el.shadowRoot!.textContent).toContain(t("cloud.connected"));
+  expect(f.completions).toEqual([choice]);
+});
+
+it("greys the connecting button, without a spinner, while the connection is checked", async () => {
+  const f = await fixture();
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  f.answerCheck(async () => {
+    await held;
+    return Response.json(waiting);
+  });
+  await userEvent.click(f.button("check"));
+  try {
+    await expect.poll(() => f.button("confirm").disabled).toBe(true);
+    expect(f.button("confirm").loading).toBe(false);
+  } finally {
+    release();
+  }
+  await expect.poll(() => f.button("confirm").disabled).toBe(false);
+  expect(f.completions).toEqual([]);
+});
+
+it("sends the request the page shows, not one that arrives with the press", async () => {
+  const f = await fixture();
+  const next = { ...choice, requestId: "44444444-4444-4444-8444-444444444444" };
+  const screen = f.el as unknown as { status: CloudConnectionStatus };
+  screen.status = { ...screen.status, ...next };
+  f.find("#confirm")!.click();
+  await expect.poll(() => f.completions).toEqual([choice]);
+});
+
+it("keeps the words beside a refusal, and the next press sends again", async () => {
+  const f = await fixture();
+  f.answer(async () => refusal("cloud.unavailable"));
+  await f.press();
+  await expect.poll(f.pageError).toBe(codeMessage("cloud.unavailable"));
+  expect(f.el.shadowRoot!.textContent).toContain(t("cloud.switch_ends"));
+  await f.idle();
+  await expect
+    .poll(() => (f.el.shadowRoot!.activeElement as HTMLElement | null)?.dataset.test)
+    .toBe("cloud-error");
+  await f.press();
+  await expect.poll(() => f.completions).toEqual([choice, choice]);
+});
+
+const connected = { state: "complete", replacesPreparation: undefined } as const;
+const lost = async () =>
+  Response.json({ error: { code: "cloud.unavailable", params: {} } }, { status: 503 });
+
+async function showsOnlyConnected(f: Awaited<ReturnType<typeof fixture>>) {
+  await expect.poll(() => f.el.shadowRoot!.textContent).toContain(t("cloud.connected"));
+  expect(f.pageError()).toBeUndefined();
+  expect(f.find("#refresh")).not.toBeNull();
+}
+
+it("asks Cloud after a lost answer, and shows the connection alone", async () => {
+  const f = await fixture({ replacesPreparation: true, errorReportsEnabled: false });
+  f.answer(lost);
+  f.answerCheck(async () => Response.json({ ...waiting, ...connected }));
+  await f.press();
+  await showsOnlyConnected(f);
+  expect(f.find("#error-reports-toggle")).not.toBeNull();
+  expect(f.completions).toEqual([choice]);
+});
+
+it("shows the connection the box made when its reply is lost and Cloud cannot be asked", async () => {
+  const f = await fixture();
+  f.answer(async (connectBox) => {
+    await connectBox();
+    throw new TypeError("Failed to fetch");
+  });
+  f.answerCheck(lost);
+  await f.press();
+  await showsOnlyConnected(f);
+  expect(f.completions).toEqual([choice]);
+});
+
+it("keeps the failure while Cloud cannot be asked, until a later read says the request connected", async () => {
+  const f = await fixture();
+  f.answer(lost);
+  f.answerCheck(lost);
+  await f.press();
+  await expect.poll(f.pageError).toBe(codeMessage("cloud.unavailable"));
+  await f.idle();
+  f.show(connected);
+  await showsOnlyConnected(f);
+  expect(f.completions).toEqual([choice]);
+});
+
+it("keeps the refusal when a different request connected", async () => {
+  const f = await fixture();
+  f.answer(async () => refusal("cloud.binding_conflict"));
+  f.answerCheck(async () =>
+    Response.json({
+      ...waiting,
+      ...connected,
+      requestId: "44444444-4444-4444-8444-444444444444",
+    }),
+  );
+  await f.press();
+  await expect.poll(() => f.el.shadowRoot!.textContent).toContain(t("cloud.connected"));
+  expect(f.pageError()).toBe(codeMessage("cloud.binding_conflict"));
+});
+
+it.each([
+  ["made while connected", "#refresh", { state: "complete" }],
+  ["of another action before connecting", "#error-reports-toggle", {}],
+] as const)("keeps a failure %s when a later read says connected", async (_, button, status) => {
+  const f = await fixture({ errorReportsEnabled: false });
+  f.show(status);
+  await expect.poll(() => f.find(button)).not.toBeNull();
+  await userEvent.click(f.find(button)!);
+  await expect.poll(f.pageError).toBe(codeMessage("cloud.unavailable"));
+  f.show({ state: "complete", legalBusinessName: "Moon SL" });
+  await expect.poll(() => f.el.shadowRoot!.textContent).toContain("Moon SL");
+  await expect.poll(() => f.el.shadowRoot!.textContent).toContain(t("cloud.connected"));
+  expect(f.pageError()).toBe(codeMessage("cloud.unavailable"));
+});

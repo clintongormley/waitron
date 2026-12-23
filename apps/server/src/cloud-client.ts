@@ -58,6 +58,8 @@ export interface CloudConnectionStatus extends Partial<Omit<CloudPairingView, "s
   demo?: true;
   configured?: false;
   remoteAccessPlanRequired?: true;
+  /** This connection takes over from the preparation box, and waits only for its last press. */
+  replacesPreparation?: true;
   state: "not_connected" | "awaiting_cloud" | "awaiting_local" | "complete";
   code: string;
   installation?: CloudInstallationStatus;

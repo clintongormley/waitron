@@ -41,7 +41,7 @@ Non cambies as cartas importadas ata que o servidor novo estea conectado. Ao con
 O último paso, **Conecta este local**, non se pode desfacer. Ao escollelo:
 
 - O servidor de preparación perde o acceso a Cloud.
-- Elimínanse as súas copias de seguridade en Waitron Cloud.
+- As súas copias de seguridade en Waitron Cloud consérvanse 30 días despois de conectar e logo elimínanse.
 - Os códigos QR das túas cartas deixan de funcionar uns minutos. Despois abren as cartas do servidor novo.
 
 No servidor novo, abre **Sistema → Servizos na nube**, escolle **Conecta con Cloud** e despois **Abre Cloud**. Inicia sesión coa conta de Cloud propietaria do local, comproba que Cloud amosa o local correcto e escolle **Aprobar este local** (en inglés, **Approve this venue**). Se Cloud che pide verificar a túa identidade, volve escollelo despois.
