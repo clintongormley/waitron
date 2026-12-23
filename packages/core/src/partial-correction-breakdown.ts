@@ -56,9 +56,10 @@ interface Group {
  * base within nothing and that gross and its unit price at or below zero (`checkDeductionReversals`
  * checks one naming a deduction reverses it whole; `checkPartialCorrectionHistory` refuses one
  * naming a dish). A line naming none is a dish added, its quantity, unit price and gross above
- * zero and its base within nothing and that gross, a dish row as above, or a reopened bill’s replacement deduction. The total is below zero
- * unless a reversal or a line naming none stands beside. Only a correction closing a reopened bill
- * may hold deductions reversed and nothing else.
+ * zero and its base within nothing and that gross, a dish row as above, or a reopened bill’s
+ * replacement deduction. The total is below zero unless the correction holds a reversal or a line
+ * naming none. Only a correction closing a reopened bill may hold deductions reversed and nothing
+ * else.
  */
 export function checkPartialCorrectionBreakdown(
   total: string,

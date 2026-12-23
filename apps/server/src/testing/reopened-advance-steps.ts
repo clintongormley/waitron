@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { expect } from "vitest";
 import { readBillBalance } from "../bill-balance.js";
 import type { AdvanceVenue } from "./advance-bills.js";
-import { inTx, send, type Answer } from "./bill-venue.js";
+import { inTx, type Answer } from "./bill-venue.js";
 import { cancelItemHttp, cancelReasonId } from "./cancel-line.js";
 import { settledBillSteps } from "./settled-bill-fixture.js";
 import * as fixture from "./split-after-print-fixture.js";
@@ -10,9 +10,7 @@ import * as fixture from "./split-after-print-fixture.js";
 /** The steps on a reopened bill that holds advances, on the venue `current()` answers. */
 export function reopenedAdvanceSteps(current: () => AdvanceVenue) {
   const venue = () => current().venue;
-  const { refund } = settledBillSteps(venue);
-  const post = (path: string, body: unknown): Promise<Answer> =>
-    send(venue().app, venue().cookie, "POST", path, body);
+  const { refund, closeReopenedByPrint } = settledBillSteps(venue);
   const ok = (answer: Answer): Answer => {
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     return answer;
@@ -30,11 +28,6 @@ export function reopenedAdvanceSteps(current: () => AdvanceVenue) {
     )!;
 
   const reopen = async (billId: string) => ok(await fixture.reopenInPlace(venue(), billId));
-  const close = async (billId: string, how: "print" | "unchanged" = "print") =>
-    post(`/api/working-orders/${billId}/close-reopened`, {
-      how,
-      expectedRevision: await fixture.billRevisionOf(venue(), billId),
-    });
   const cancel = async (billId: string, dish: string) =>
     ok(
       await cancelItemHttp(
@@ -66,7 +59,7 @@ export function reopenedAdvanceSteps(current: () => AdvanceVenue) {
     );
 
   /** What every invoice filed for the party's bills, their advances and their corrections come to,
-   * in cents by VAT rate. */
+   * in cents by VAT rate; an invoice the tax office refused and its replacement count once. */
   function filedByRate(billId: string): Record<string, number> {
     const rows = venue().db.all<{ vat: string }>(sql`
       with recursive bills(id) as (select id from working_orders where party_id = ${partyOf(billId)}),
@@ -76,7 +69,8 @@ export function reopenedAdvanceSteps(current: () => AdvanceVenue) {
         union select s.id from sales s join filed on s.corrects_sale_id = filed.id
         union select r.credit_sale_id from sale_reissues r join filed on r.original_sale_id = filed.id
         union select r.invoice_sale_id from sale_reissues r join filed on r.original_sale_id = filed.id)
-      select vat_breakdown as vat from sales where id in (select id from filed)`);
+      select vat_breakdown as vat from sales
+        where id in (select id from filed) and replaces_original = 0`);
     const totals = new Map<string, number>();
     for (const { vat } of rows)
       for (const { rate, base, tax } of JSON.parse(vat) as Record<string, string>[])
@@ -91,7 +85,7 @@ export function reopenedAdvanceSteps(current: () => AdvanceVenue) {
     ok,
     balance,
     reopen,
-    close,
+    closeReopenedByPrint,
     cancel,
     refund,
     refundAdvance,

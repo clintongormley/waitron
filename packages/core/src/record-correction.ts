@@ -439,7 +439,8 @@ export async function recordCorrection(
     line.advanceRole === "deduction" && line.correctsLineId == null;
   const replaced = new Set(lines.filter(replaces).map((line) => line.deductsSaleId));
   for (const line of lines) {
-    // Closing a reopened bill stops taking an advance off only once that advance stands at nothing.
+    // A partial correction closing a reopened bill stops taking an advance off only once that
+    // advance stands at nothing.
     const dropped =
       partial !== undefined &&
       "reopeningId" in input.authz &&

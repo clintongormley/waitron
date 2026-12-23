@@ -664,7 +664,7 @@ describe("what closing a reopened bill may file that no other correction may (A1
   );
 
   describe.each(["10.00", "21.00"])(
-    "when only the €6 advance of a €16 meal changed, the meal at %s percent",
+    "a €16 meal less a €6 advance, the meal at %s percent",
     (rate) => {
       const split = (base: string, tax: string) => [
         { rate: decimal("10.00"), base: decimal(base), tax: decimal(tax) },
