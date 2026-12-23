@@ -800,7 +800,7 @@ export class TillMenuBrowser extends LitElement {
             ...(other.orderable
               ? this.#matches(
                   other,
-                  this.#otherIndex(other),
+                  pricedTiles(this.#otherIndex(other), other, this),
                   this.#otherUnfilteredIndex(other),
                   search,
                 )
@@ -861,7 +861,7 @@ export class TillMenuBrowser extends LitElement {
     if (this.setMenuFolder !== undefined) view = this.#setMenuView(folder);
     else if (menu !== undefined) {
       const own = this.#index(menu);
-      const index = this.query.trim() ? own : pricedTiles(own, menu, this);
+      const index = pricedTiles(own, menu, this);
       const trail = this.#trailShown;
       if (this.query.trim() !== "") view = this.#results(menu, index);
       else if (trail.length > 0) {

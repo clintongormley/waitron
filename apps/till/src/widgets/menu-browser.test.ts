@@ -2085,26 +2085,39 @@ describe("till-menu-browser", () => {
       expect(names(entries(el, "section"))).toEqual(["Coconut water"]);
     });
 
-    it("shows a product on two menus once in each, at each menu's price, and rings up the tapped menu's offer", async () => {
-      const { el, store } = await served();
-      await search(el, "cola");
-      expect(groups(el).map((group) => [group.menu, group.names])).toEqual([
-        ["menu-lunch", ["Cola"]],
-        ["menu-drinks", ["Cola"]],
-      ]);
-      const price = (tile: Button) => tile.querySelector(".price")!.textContent;
-      expect(price(groupEntry(el, "menu-lunch", "Cola"))).toBe(
-        `${formatMoney("1.50", currentLocale())}`,
-      );
-      expect(price(groupEntry(el, "menu-drinks", "Cola"))).toBe(
-        `${formatMoney("2.20", currentLocale())}`,
-      );
-      await tap(el, groupEntry(el, "menu-drinks", "Cola"));
-      expect(store.lines).toHaveLength(1);
-      expect(store.lines[0]!.product.menuItemId).toBe("mi-drinks-cola");
-      expect(store.lines[0]!.product.menuVersionId).toBe("v-drinks");
-      expect(store.lines[0]!.product.unitPrice).toBe("2.20");
-    });
+    it.each([
+      ["menu-lunch", "menu-drinks"],
+      ["menu-drinks", "menu-drinks"],
+      ["menu-drinks", "menu-lunch"],
+    ])(
+      "search from %s shows both main prices and adds the main offer from %s",
+      async (open, tapped) => {
+        const staff = { ...drinksMenu(), audience: "staff" as const };
+        const main = lunch();
+        const products = PRODUCTS.map((row) => ({ ...row, menuId: main.id }));
+        const { el, store } = await served({
+          menu: open === main.id ? main : staff,
+          products: open === main.id ? products : DRINKS_PRODUCTS,
+          menus: [main, staff],
+          servedProducts: [...products, ...DRINKS_PRODUCTS],
+        });
+        await search(el, "cola");
+        const other = open === main.id ? staff.id : main.id;
+        expect(groups(el).map((group) => [group.menu, group.names])).toEqual([
+          [open, ["Cola"]],
+          [other, ["Cola"]],
+        ]);
+        for (const id of [open, other]) {
+          expect(groupEntry(el, id, "Cola").querySelector(".price")!.textContent).toBe(
+            formatMoney("1.50", currentLocale()),
+          );
+        }
+        await tap(el, groupEntry(el, tapped, "Cola"));
+        expect(store.lines).toMatchObject([
+          { product: { menuItemId: "mi-cola", menuVersionId: "v1", unitPrice: "1.50" } },
+        ]);
+      },
+    );
 
     it("opens another menu's product with that menu's choices", async () => {
       const { el, store } = await served();
