@@ -880,6 +880,7 @@ it("keeps Guest 1 paid when their separate receipt email fails and clears it for
 });
 
 it("checks an address chosen for a separate receipt at confirmation", async () => {
+  await page.viewport(844, 390);
   resetBillPayDrafts();
   const takeBillPayment = vi.fn().mockRejectedValue({ code: "probe.refused", status: 409 });
   const { el } = await openTablePay({
@@ -896,6 +897,9 @@ it("checks an address chosen for a separate receipt at confirmation", async () =
   await type(el, "tendered", "50");
   await press(el, "[data-pay-continue]");
   await expect.poll(() => inDialog(el, "[data-pay-confirm]")).not.toBeNull();
+  expect(inDialog(el, "[data-pay-change]")!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    inDialog(el, "wt-form-actions")!.getBoundingClientRect().top,
+  );
   await answerOwnReceipt(el, "yes");
   await userEvent.click(segmentedButton(root, ways, "email")!);
   await userEvent.fill(address(root)!.shadowRoot!.querySelector("input")!, "guest-without-at");

@@ -1,5 +1,6 @@
 import { paymentTakenStyles } from "./payment-taken.js";
-import { css } from "lit";
+import { css, unsafeCSS } from "lit";
+import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { baseStyles } from "@waitron/ui";
 import { dockedPayPanelStyles } from "../screens/table-action-panel-placement.js";
 import { cardWaitingStyles } from "./card-waiting.js";
@@ -122,6 +123,16 @@ export const billPayDialogStyles = css`
     padding: var(--wt-space-3);
     border: 1px solid var(--wt-color-border);
     border-radius: var(--wt-radius-md);
+  }
+
+  @media ${unsafeCSS(LANDSCAPE_PHONE)} {
+    .body:has(> .figure-rows > [data-pay-change]) > .balance {
+      display: flex;
+      flex-wrap: wrap;
+    }
+    .body:has(> .figure-rows > [data-pay-change]) > .balance div {
+      flex: 1 0 auto;
+    }
   }
 
   .balance div {

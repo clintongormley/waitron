@@ -617,6 +617,15 @@ describe("till-app: Pay for items on a printed full invoice", () => {
     expect(warning!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
       inDialog(el, "[data-items-review]")!.getBoundingClientRect().bottom,
     );
+    await page.viewport(390, 844);
+    await flush(el);
+    const review = inDialog(el, "[data-items-review]")!;
+    const dish = review
+      .querySelector("till-set-menu-bill-view")!
+      .shadowRoot!.querySelector("[data-bill-dish] .name")!;
+    expect(dish.getBoundingClientRect().left).toBe(
+      review.querySelector("legend")!.getBoundingClientRect().left,
+    );
     await userEvent.fill(email()!.shadowRoot!.querySelector("input")!, "guest@example.org");
     await payCash(el);
     expect(vi.mocked(api.payForItems).mock.calls[0]![1]).toMatchObject({
