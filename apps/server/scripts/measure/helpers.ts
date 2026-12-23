@@ -31,6 +31,7 @@ export function fromEnvFile(envFile: string, name: EnvironmentVariableName): str
 }
 
 export interface EnrolledDevices {
+  profileId: string;
   personId: string;
   pin: string;
   cookies: string[];
@@ -62,7 +63,7 @@ export async function enrolTills(envFile: string, names: string[]): Promise<Enro
       const device = await enrolDeviceForTest(db, cfg, { name, profileId });
       cookies.push(`${DEVICE_COOKIE}=${device.deviceId}.${device.token}`);
     }
-    return { personId, pin: ADMIN_PIN, cookies };
+    return { personId, profileId, pin: ADMIN_PIN, cookies };
   } finally {
     await store.close();
   }

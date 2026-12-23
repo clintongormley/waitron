@@ -1,0 +1,226 @@
+import { newId, type Database } from "@waitron/db";
+import { readExtraSelections, readOptionSelections } from "@waitron/menu";
+import { takesExtras } from "@waitron/menu/src/unit-extras.js";
+import { AppError, centsToDecimal, fitSetMenus, setMenuOfferOf } from "@waitron/shared";
+import { bodyId, invalid, nullOrUuid, object } from "./menu-request-fields.js";
+import { VENUE_SERVICE } from "./modules.js";
+import { SET_MENU_DRAFT_LINE } from "./set-menu-bill.js";
+import type { TradingContext } from "./trading-context.js";
+import { routingOnce } from "./working-order-kitchen-fire.js";
+import { priceOrderLines } from "./working-order-pricing.js";
+
+function only(row: Record<string, unknown>, fields: string[]) {
+  for (const name of Object.keys(row)) if (!fields.includes(name)) invalid(name);
+}
+const pickFields = ["menuItemId", "variantId", "options", "extras"];
+function pick(row: Record<string, unknown>) {
+  return {
+    menuItemId: bodyId(row.menuItemId, "menuItemId"),
+    variantId: nullOrUuid(row.variantId, "variantId") ?? undefined,
+    options: readOptionSelections(row.options),
+    extras: readExtraSelections(row.extras),
+  };
+}
+
+function basket(value: unknown) {
+  const body = object(value, "basket");
+  only(body, ["menuVersionId", "dishes", "expectedTotal"]);
+  const menuVersionId = bodyId(body.menuVersionId, "menuVersionId");
+  const { expectedTotal, dishes } = body;
+  if (typeof expectedTotal !== "string" || !/^\d+\.\d{2}$/.test(expectedTotal))
+    invalid("expectedTotal");
+  if (!Array.isArray(dishes) || !dishes.length || dishes.length > 50) invalid("dishes");
+  const keys = new Set<string>();
+  let count = 0;
+  const lines = dishes.map((value) => {
+    const row = object(value, "dish");
+    const { key, quantity, picks } = row;
+    if (typeof key !== "string" || !key.length || key.length > 16 || keys.has(key)) invalid("key");
+    keys.add(key);
+    if (row.kind === "dish") {
+      only(row, ["kind", "key", "quantity", ...pickFields]);
+      if (
+        typeof quantity !== "number" ||
+        !Number.isInteger(quantity) ||
+        quantity < 1 ||
+        quantity > 50
+      )
+        invalid("quantity");
+      count++;
+      return { key, quantity, setMenuId: null, picks: [pick(row)] };
+    }
+    if (row.kind !== "set_menu") invalid("kind");
+    only(row, ["kind", "key", "setMenuId", "picks"]);
+    if (!Array.isArray(picks) || !picks.length || picks.length > 200) invalid("picks");
+    count += picks.length;
+    return {
+      key,
+      quantity: 1,
+      setMenuId: bodyId(row.setMenuId, "setMenuId"),
+      picks: picks.map((value) => {
+        const row = object(value, "pick");
+        only(row, pickFields);
+        return pick(row);
+      }),
+    };
+  });
+  if (count > 200) invalid("dishes");
+  return { menuVersionId, expectedTotal, lines };
+}
+
+function refused(
+  what: "time_closed" | "not_on_menu" | "choice" | "sold_out",
+  key: string | null = null,
+) {
+  return { total: "0.00", lines: [], differences: [{ key, what, now: null }], warnings: [] };
+}
+
+export async function checkGuestBasket(
+  db: Database,
+  cfg: TradingContext,
+  zoneId: string,
+  value: unknown,
+  time?: Date,
+) {
+  const { menuVersionId, expectedTotal, lines } = basket(value);
+  return db.withReadTransaction(async (tx) => {
+    const at = time ?? new Date();
+    const menuId = await VENUE_SERVICE.resolveZoneMainMenu(tx, zoneId, at);
+    if (menuId === null) return refused("time_closed");
+    const offers = await VENUE_SERVICE.listZoneOffers(tx, zoneId, { at });
+    if (!offers.menus.some((m) => m.id === menuId && m.versionId === menuVersionId))
+      return refused("not_on_menu");
+
+    const requested: Parameters<typeof priceOrderLines>[3] = [];
+    const amounts = lines.map(() => 0);
+    const parents: number[] = [];
+    for (const [i, { key, quantity, setMenuId, picks }] of lines.entries()) {
+      const copy = offers.setMenus.find(
+        (m) => m.menuId === setMenuId && m.versionIds.includes(menuVersionId),
+      );
+      const dishes = [];
+      for (const p of picks) {
+        const offer =
+          setMenuId === null
+            ? offers.offers.find((o) => o.menuId === menuId && o.id === p.menuItemId)
+            : copy?.offers.find((o) => o.id === p.menuItemId);
+        if (
+          !offer ||
+          offer.ordering === "staff_only" ||
+          (!copy && offer.ordering === "not_sold_separately")
+        )
+          return refused(copy ? "choice" : "not_on_menu", key);
+        if (!offer.available) return refused("sold_out", key);
+        const variant = offer.variants.find((v) => v.id === p.variantId);
+        if (variant?.available === false) return refused("sold_out", key);
+        if ((offer.variants.length > 0 || p.variantId !== undefined) && !variant)
+          return refused("choice", key);
+        if (!takesExtras(variant?.unit ?? offer.unit)) return refused("choice", key);
+        for (const { listId, picks } of p.extras) {
+          const list = offer.offeredModifiers.find((entry) => entry.id === listId);
+          if (list?.kind !== "extras") continue;
+          for (const { productId } of picks) {
+            if (list.items.find((item) => item.productId === productId)?.available === false)
+              return refused("sold_out", key);
+          }
+        }
+        dishes.push({
+          id: String(dishes.length),
+          productId: offer.productId,
+          variantId: p.variantId ?? null,
+          pinnedTo: null,
+        });
+        parents.push(i);
+        requested.push({
+          ...p,
+          quantity: String(quantity),
+          menuVersionId,
+          ...(setMenuId !== null && {
+            [SET_MENU_DRAFT_LINE]: { position: requested.length, setMenuId },
+          }),
+        });
+      }
+      if (copy) {
+        const offer = setMenuOfferOf(copy);
+        if (offer.lines.reduce((n, line) => n + line.count, 0) !== picks.length)
+          return refused("choice", key);
+        const fit = fitSetMenus({
+          offers: [offer],
+          setMenus: [{ id: key, fixedOfferId: offer.id }],
+          dishes,
+          previous: null,
+        });
+        if (fit.kind !== "fitted") return refused("choice", key);
+        amounts[i] = fit.totalCents;
+      }
+    }
+    try {
+      const { lineRows } = await priceOrderLines(
+        tx,
+        cfg,
+        newId(),
+        requested,
+        zoneId,
+        offers,
+        "refuse",
+        "added",
+        undefined,
+        routingOnce(tx, at),
+      );
+      let parent = -1;
+      for (const row of lineRows) {
+        if (row.parentLineId === null) parent++;
+        const i = parents[parent]!;
+        if (row.parentLineId !== null || lines[i]!.setMenuId === null)
+          amounts[i] = amounts[i]! + row.lineTotal;
+      }
+    } catch (error) {
+      if (error instanceof AppError) {
+        const { menuItemId, menuItemIds, productId, optionListId, extraListId } = error.params;
+        const matching = lines.filter(({ picks }) =>
+          picks.some(
+            (p) =>
+              p.menuItemId === menuItemId ||
+              (Array.isArray(menuItemIds) && menuItemIds.includes(p.menuItemId)) ||
+              p.options.some((o) => o.listId === optionListId) ||
+              p.extras.some(
+                (e) =>
+                  e.listId === extraListId || e.picks.some((item) => item.productId === productId),
+              ),
+          ),
+        );
+        const key =
+          matching.length === 1 ? matching[0]!.key : lines.length === 1 ? lines[0]!.key : null;
+        if (error.code === "service_zone.closed" || error.code === "menu_period.not_running")
+          return refused("time_closed");
+        if (error.code === "menu_period.ended" || error.code === "menu_period.last_orders") {
+          if (!matching.length) return refused("choice");
+          return {
+            ...refused("time_closed"),
+            differences: matching.map(({ key }) => ({
+              key,
+              what: "time_closed" as const,
+              now: null,
+            })),
+          };
+        }
+        if (error.code === "product.unavailable") return refused("sold_out", key);
+        if (
+          error.code === "product.variant_required" ||
+          error.code.startsWith("options.") ||
+          error.code.startsWith("extras.")
+        )
+          return refused("choice", key);
+      }
+      throw error;
+    }
+    const total = centsToDecimal(amounts.reduce((sum, n) => sum + n, 0));
+    return {
+      total,
+      lines: lines.map(({ key }, i) => ({ key, price: centsToDecimal(amounts[i]!) })),
+      differences:
+        total === expectedTotal ? [] : [{ key: null, what: "price" as const, now: total }],
+      warnings: [],
+    };
+  });
+}

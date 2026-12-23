@@ -267,7 +267,12 @@ async function expectGuestBoot(
     expect((await stat(guest).catch(() => undefined))?.isSocket()).toBe(true);
     if (production) await expect(stat(staff)).rejects.toMatchObject({ code: "ENOENT" });
     else expect((await stat(staff)).isSocket()).toBe(true);
-    const read = (path = "/lunch/en", method = "GET") =>
+    const read = (
+      path = "/lunch/en",
+      method = "GET",
+      headers: Record<string, string> = {},
+      payload?: string,
+    ) =>
       new Promise<{ status: number | undefined; body: string }>((resolve, reject) => {
         const req = request(
           {
@@ -278,7 +283,7 @@ async function expectGuestBoot(
             ca: chain.caCertPem,
             agent: false,
             checkServerIdentity: (_name, cert) => checkServerIdentity(hostname, cert),
-            headers: { Host: hostname },
+            headers: { Host: hostname, ...headers },
           },
           async (res) => {
             let body = "";
@@ -289,7 +294,7 @@ async function expectGuestBoot(
         req
           .on("error", reject)
           .setTimeout(4000, () => req.destroy(new Error("Guest menu timed out")))
-          .end();
+          .end(payload);
       });
     expect(await read()).toMatchObject({
       status: 200,
@@ -309,7 +314,43 @@ async function expectGuestBoot(
       expect(availability.status).toBe(200);
       expect(JSON.parse(availability.body).ordering.state).toBe("closed");
     } else expect(availability.status).toBe(404);
-    expect((await read("/_order/api/check", "POST")).status).toBe(404);
+    const check = "/_order/api/check";
+    if (ordering) {
+      const pass = /"pass":"([^"]+)"/.exec(table.body)?.[1];
+      expect(pass).toBeTruthy();
+      expect(pass).not.toBe(visitor.code);
+      const headers = {
+        Origin: "https://menu.example.test",
+        Authorization: "Bearer " + pass,
+        "Content-Type": "application/json",
+      };
+      const payload = JSON.stringify({
+        menuVersionId: crypto.randomUUID(),
+        expectedTotal: "0.01",
+        dishes: [
+          {
+            kind: "dish",
+            key: "a",
+            quantity: 1,
+            menuItemId: crypto.randomUUID(),
+            variantId: null,
+            options: [],
+            extras: [],
+          },
+        ],
+      });
+      const post = (body: string, changes = {}) =>
+        read(check, "POST", { ...headers, ...changes }, body);
+      expect((await read(check, "POST")).status).toBe(403);
+      expect((await post(payload, { Origin: "null" })).status).toBe(403);
+      expect((await post(payload, { Authorization: "Bearer " + visitor.code })).status).toBe(401);
+      expect((await post(payload, { "Content-Type": "text/plain" })).status).toBe(400);
+      expect((await post(payload.padEnd(65537))).status).toBe(413);
+      expect(JSON.parse((await post("{}")).body).error.code).toBe("request.invalid");
+      const quote = await post(payload.padEnd(65536));
+      expect(quote.status).toBe(200);
+      expect(JSON.parse(quote.body).differences[0].what).toBe("time_closed");
+    } else expect((await read(check, "POST")).status).toBe(404);
     expect((await read("/management-api/session/me")).status).toBe(404);
     if (production) await expect(stat(staff)).rejects.toMatchObject({ code: "ENOENT" });
 

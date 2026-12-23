@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
 import sharp from "sharp";
-import { openVenueDatabase, saveCloudVenueId, withTransaction } from "@waitron/db";
+import { openVenueDatabase, readVenueClock, saveCloudVenueId, withTransaction } from "@waitron/db";
 import { DEFAULT_MAX_UPLOAD_BYTES, prepareImage, uploadImage } from "@waitron/media";
 import {
   addProductToMenu,
@@ -17,6 +17,7 @@ import {
   saveCustomerMenuOnlineSettings,
 } from "@waitron/menu";
 import { CLOUD_DIR, CLOUD_STAFF_CERT_FILE, CLOUD_STAFF_KEY_FILE } from "@waitron/store";
+import { resolveNewOrderZone, replaceMenuWeek, saveMenuPeriod } from "@waitron/venue-service";
 import { CUSTOMER_PHOTOS } from "../../src/customer-menu-public-view.js";
 import { mintSelfSignedServerCert } from "../../src/self-signed-cert.js";
 import { publishWorkingMenu } from "../../src/testing/publish-menu.js";
@@ -40,7 +41,10 @@ const DISHES = 200;
 const PHOTO = { width: 1600, height: 1200 };
 const ADDRESS = "flood";
 
+const guest = () => process.env.FLOOD_MEASURE_MODE === "guest";
 interface Seeded {
+  zoneId?: string;
+  visitor?: { code: string; label: string };
   personId: string;
   pin: string;
   seller: string;
@@ -89,7 +93,9 @@ async function seed(
   await writeFile(join(stateDir, CLOUD_STAFF_KEY_FILE), material.serverKeyPem, { mode: 0o600 });
   await writeFile(join(stateDir, CLOUD_STAFF_CERT_FILE), material.serverCertPem);
 
+  const { personId, profileId, pin, cookies } = await enrolTills(envFile, ["Flood seller"]);
   const store = await openVenueDatabase(fromEnvFile(envFile, "WAITRON_VENUE_DIR"));
+  let zoneId: string | undefined;
   let storedBytes = 0;
   try {
     const db = store.venue;
@@ -115,6 +121,27 @@ async function seed(
     }
     await withTransaction(db, async (tx) => {
       await publishWorkingMenu(tx, menu.id);
+      if (guest()) {
+        const counter = await resolveNewOrderZone(tx, { profileId });
+        const { departmentId } = counter;
+        zoneId = counter.zoneId;
+        const { id: periodId } = await saveMenuPeriod(tx, departmentId, {
+          name: "Guests",
+          menuId: menu.id,
+          staffMenuIds: [],
+        });
+        const { dayCutover } = await readVenueClock(tx);
+        await replaceMenuWeek(
+          tx,
+          departmentId,
+          Array.from({ length: 7 }, (_, weekday) => ({
+            weekday,
+            slots: [{ periodId, startsAt: dayCutover, endsAt: dayCutover }],
+          })),
+          new Date(),
+          1,
+        );
+      }
       await saveCustomerMenuOnlineSettings(tx, menu.id, {
         enabled: true,
         address: ADDRESS,
@@ -130,8 +157,8 @@ async function seed(
       `${Math.round(storedBytes / DISHES / 1000)} kB each as stored`,
   );
 
-  const { personId, pin, cookies } = await enrolTills(envFile, ["Flood seller"]);
   const seeded: Seeded = {
+    ...(zoneId && { zoneId, visitor: { code: crypto.randomUUID(), label: "Garden" } }),
     personId,
     pin,
     seller: cookies[0]!,
@@ -167,22 +194,39 @@ function keepAliveClient(target: Target) {
         rejectUnauthorized: false,
       }
     : { host: "127.0.0.1", port: target.port };
-  const get = (path: string) =>
+  const get = (path: string, check?: Check) =>
     new Promise<Answer>((resolve, reject) => {
-      const req = send({ ...options, agent, path }, (res) => {
-        const chunks: Buffer[] = [];
-        res.on("data", (chunk: Buffer) => chunks.push(chunk));
-        res.on("end", () =>
-          resolve({
-            status: res.statusCode ?? 0,
-            headers: res.headers,
-            body: Buffer.concat(chunks),
-          }),
-        );
-        res.on("error", reject);
-      });
+      const req = send(
+        {
+          ...options,
+          agent,
+          path,
+          ...(check &&
+            tls && {
+              method: "POST",
+              headers: {
+                host: target.hostname,
+                origin: "https://" + target.hostname,
+                authorization: "Bearer " + check.pass,
+                "content-type": "application/json",
+              },
+            }),
+        },
+        (res) => {
+          const chunks: Buffer[] = [];
+          res.on("data", (chunk: Buffer) => chunks.push(chunk));
+          res.on("end", () =>
+            resolve({
+              status: res.statusCode ?? 0,
+              headers: res.headers,
+              body: Buffer.concat(chunks),
+            }),
+          );
+          res.on("error", reject);
+        },
+      );
       req.on("error", reject);
-      req.end();
+      req.end(check?.body);
     });
   return { get, close: () => agent.destroy() };
 }
@@ -232,7 +276,36 @@ async function customerMenu(socketPath: string, seeded: Seeded) {
     const dishes = dishIds(snapshot.menu.members);
     if (images.length !== seeded.dishes || dishes.length !== seeded.dishes)
       throw new Error(`the snapshot has ${dishes.length} dishes and ${images.length} photos`);
-    return { pagePath, snapshot, images, dishes };
+    let check: Check | undefined;
+    let menuItemId: string | undefined;
+    if (seeded.visitor) {
+      const table = await customer.get("/_order/t/" + seeded.visitor.code);
+      const data = snapshotOf(table.body.toString("utf8")) as Snapshot & {
+        order: { pass: string };
+        menu: { ordering: { edition: string }; members: { menuItemId: string }[] };
+      };
+      menuItemId = data.menu.members[0]?.menuItemId;
+      if (!menuItemId || !data.order.pass) throw new Error("Missing guest dish or visitor pass");
+      check = {
+        pass: data.order.pass,
+        body: JSON.stringify({
+          menuVersionId: data.menu.ordering.edition,
+          expectedTotal: "5.00",
+          dishes: [
+            {
+              kind: "dish",
+              key: "a",
+              quantity: 1,
+              menuItemId,
+              variantId: null,
+              options: [],
+              extras: [],
+            },
+          ],
+        }),
+      };
+    }
+    return { pagePath, snapshot, images, dishes, check, menuItemId, zoneId: seeded.zoneId };
   } finally {
     customer.close();
   }
@@ -317,6 +390,7 @@ async function windowStep(name: string, seededFile: string, socketPath: string, 
   const item: CounterSale = counterSale(
     await seller.request("GET", "/api/default-service-zone/offers"),
   );
+  if (menu.menuItemId) item.menuItemId = menu.menuItemId;
   const tillPictures = menu.images.map(
     (image) =>
       `/media/renditions/${menu.snapshot.photoUrls[image]!.detail.slice(CUSTOMER_PHOTOS.length)}`,
@@ -388,18 +462,27 @@ function interleave(menu: Awaited<ReturnType<typeof customerMenu>>) {
     return [list, detail];
   });
   const pages = [menu.pagePath, ...menu.dishes.map((id) => `${menu.pagePath}/dish/${id}`)];
-  const requests: { kind: string; path: string }[] = [];
+  const requests: FloodPlan["requests"] = [];
   photos.forEach((path, i) => {
     requests.push({ kind: "photo", path });
+    if (menu.check && i % 10 === 0)
+      requests.push(
+        { kind: "live", path: "/_order/api/live/" + menu.zoneId },
+        { kind: "check", path: "/_order/api/check", check: menu.check },
+      );
     if (i % 2 === 1) requests.push({ kind: "page", path: pages[(i - 1) / 2]! });
   });
   for (const path of pages.slice(photos.length / 2)) requests.push({ kind: "page", path });
   return requests;
 }
 
+interface Check {
+  pass: string;
+  body: string;
+}
 interface FloodPlan {
   target: Target;
-  requests: { kind: string; path: string }[];
+  requests: { kind: string; path: string; check?: Check }[];
   clients: number;
 }
 
@@ -468,9 +551,14 @@ async function flood(planFile: string, resultFile: string) {
   let stopping = false;
   const loop = async () => {
     while (!stopping) {
-      const { kind, path } = plan.requests[next++ % plan.requests.length]!;
+      const { kind, path, check } = plan.requests[next++ % plan.requests.length]!;
       try {
-        const { status, headers } = await client.get(path);
+        const { status, headers, body } = await client.get(path, check);
+        if (check && status === 200) {
+          const quote = JSON.parse(body.toString("utf8"));
+          if (quote.total !== "5.00" || quote.differences.length)
+            throw new Error("Unexpected quote " + body.toString("utf8"));
+        }
         const at = Date.now();
         if (stopping) return;
         if (within(at)) {
@@ -577,7 +665,15 @@ function report(outDir: string) {
           result: judge(f50 <= q50 + 10),
         });
       }
-    const answered = Object.values(flooded.ok).reduce((sum, n) => sum + n, 0);
+    const answered = (flooded.ok.page ?? 0) + (flooded.ok.photo ?? 0);
+    if (guest())
+      for (const kind of ["live", "check"])
+        valid(
+          loud.name + " successful " + kind,
+          flooded.ok[kind] ?? 0,
+          "> 0",
+          (flooded.ok[kind] ?? 0) > 0,
+        );
     const span = wholeFlood
       ? "over the whole flood (file predates in-window counts)"
       : "within the window";
@@ -687,7 +783,7 @@ function report(outDir: string) {
   const loud = windows[1]!.flood!;
   const header = {
     ...machine(),
-    mode: control() ? "control" : "default",
+    mode: control() ? "control" : guest() ? "guest" : "default",
     clients: loud.clients,
     floodTarget: control()
       ? `${loud.photos} original photos on the trading port`

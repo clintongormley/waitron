@@ -1,9 +1,11 @@
 import { choiceControlRowStyles } from "@waitron/ui/src/choice-control-row.js";
-import { baseStyles } from "@waitron/ui/src/base-styles.js";
+import { formMessageStyles } from "@waitron/ui-core/components/wt-form-actions";
+import { baseStyles, visuallyHiddenStyles } from "@waitron/ui/src/base-styles.js";
 import { css } from "lit";
 
 export const customerMenuPageStyles = [
   baseStyles,
+  formMessageStyles,
   choiceControlRowStyles,
   css`
     :host {
@@ -526,6 +528,9 @@ export const customerMenuPageStyles = [
       display: block;
       flex-basis: 100%;
       margin-block-start: var(--wt-space-1);
+    }
+    .order-announcement {
+      ${visuallyHiddenStyles}
     }
     .order-line[data-sold-out] strong {
       font-weight: normal;

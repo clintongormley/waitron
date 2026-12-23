@@ -1,6 +1,6 @@
 import "@waitron/ui/src/components/wt-notice.js";
 
-import { GuestBasket } from "./guest-basket.js";
+import { GuestBasket, basketRefresh } from "./guest-basket.js";
 import { scrollSource, jumpToMenuHeading } from "@waitron/ui/src/menu-jump.js";
 import { menuFontFamily, menuFontSource } from "./customer-menu-appearance.js";
 import "./customer-menu-font.css";
@@ -368,6 +368,7 @@ export class CustomerMenuPage extends LitElement {
   @property({ attribute: false }) defaultLanguage = "en";
   @property({ attribute: false }) appearance?: PreparedMenuAppearance;
 
+  orderPass?: string;
   @property({ attribute: false }) place?: string;
   @property({ attribute: false }) area?: string;
   @property({ attribute: false }) orderState: "pending" | "open" | "closed" = "open";
@@ -728,10 +729,9 @@ export class CustomerMenuPage extends LitElement {
       else
         this.#basket = new GuestBasket(
           menu.ordering.edition,
-          (empty) => {
-            if (empty && this.detail?.member.kind === "basket") this.#returnToMenu(this.detail);
-            this.requestUpdate();
-          },
+          basketRefresh(this, () => {
+            if (this.detail?.member.kind === "basket") this.#returnToMenu(this.detail);
+          }),
           menu,
           this.standalone,
         );
@@ -744,6 +744,7 @@ export class CustomerMenuPage extends LitElement {
       menu,
       words,
       this.orderState !== "open",
+      this.orderPass,
     );
     const basket = this.orderState === "open" ? order : undefined;
     const hasQuery = this.query.trim() !== "";

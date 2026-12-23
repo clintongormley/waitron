@@ -21,6 +21,11 @@ increaseDish|Increase {dish}|Aumentar {dish}|Augmenta {dish}|Aumentar {dish}
 decreaseDish|Decrease {dish}|Reducir {dish}|Redueix {dish}|Reducir {dish}
 viewOrder|View order|Ver pedido|Veure comanda|Ver pedido
 yourOrder|Your order|Tu pedido|La teva comanda|O teu pedido
+checkOrder|Check order|Comprobar pedido|Comprova la comanda|Comprobar pedido
+orderChecked|Order checked|Pedido comprobado|Comanda comprovada|Pedido comprobado
+priceChanged|The total has changed to {price}.|El total ha cambiado a {price}.|El total ha canviat a {price}.|O total cambiou a {price}.
+choiceChanged|A dish in your order is no longer available.|Un plato de tu pedido ya no está disponible.|Un plat de la teva comanda ja no està disponible.|Un prato do teu pedido xa non está dispoñible.
+checkFailed|Request unsuccessful, please try again.|No se pudo completar la solicitud. Inténtalo de nuevo.|No s’ha pogut completar la sol·licitud. Torna-ho a provar.|Non se puido completar a solicitude. Téntao de novo.
 orderTotal|Total|Total|Total|Total
 languages|Languages|Idiomas|Idiomes|Idiomas
 searchDishes|Search dishes|Buscar platos|Cerca plats|Buscar pratos

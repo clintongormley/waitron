@@ -16,7 +16,10 @@ if (stateDir === undefined || hostname === undefined || readyFile === undefined)
 process.on("unhandledRejection", (error) => console.error("stand-in refused a request:", error));
 
 const f = await installationFixture(undefined, {
-  remoteAccess: () => ({ state: "ready", configuration: { staffHostname: hostname } }),
+  remoteAccess: () => ({
+    state: "ready",
+    configuration: { staffHostname: hostname, publicHostname: hostname },
+  }),
 });
 await f.client.refresh();
 // The box and the fixture must read one saved state, as `boot.fiscal-retry.test.ts` arranges.

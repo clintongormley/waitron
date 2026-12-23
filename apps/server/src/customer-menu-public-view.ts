@@ -1,3 +1,5 @@
+import { checkGuestBasket } from "./guest-order.js";
+import type { TradingContext } from "./trading-context.js";
 import { prepareMenuAppearance } from "@waitron/customer-menu/appearance";
 import type { CustomerMenuSnapshot } from "@waitron/customer-menu/snapshot";
 import {
@@ -217,7 +219,12 @@ function readAvailability(db: Database, venueLocale: string, area: OrderingArea)
   });
 }
 
-export function createPublicMenuView(db: Database, venueLocale: string, area?: OrderingArea) {
+export function createPublicMenuView(
+  db: Database,
+  venueLocale: string,
+  area?: OrderingArea,
+  cfg?: TradingContext,
+) {
   const renditions = new RenditionCache({ maxPending: 7 });
   let revision = 0;
   let ready: Awaited<ReturnType<typeof buildView>> | undefined;
@@ -276,6 +283,9 @@ export function createPublicMenuView(db: Database, venueLocale: string, area?: O
       ordering: {
         zoneId: area.zoneId,
         visitor: area.visitor,
+        check: cfg
+          ? (body: unknown) => checkGuestBasket(db, cfg, area.zoneId, body, area.now())
+          : undefined,
         read: async () => (await readAvailability(db, venueLocale, area)).live,
         async menu(edition?: string, language?: string) {
           const result = await orderView(edition);
