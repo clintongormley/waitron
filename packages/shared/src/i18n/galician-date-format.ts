@@ -87,7 +87,7 @@ const basque = {
     monthAndYear: "{year}(e)ko {month}",
     shortDate: "{month} {day}(a)",
     shortDateWithYear: "{year} {month} {day}(a)",
-    businessDate: "{month} {day}(a), {weekday}",
+    businessDate: "{weekday}{day}{month}",
     spokenDate: "{month}ren {day}(a), {weekday}",
     spokenDateWithYear: "{year}(e)ko {month}ren {day}(a), {weekday}",
   },

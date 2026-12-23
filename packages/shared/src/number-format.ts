@@ -46,11 +46,7 @@ function basqueNumberFormat(options: Intl.NumberFormatOptions): NumberFormatter 
     // Spanish supplies the percent scaling and rounding. Basque puts the sign after the minus.
     if (options.style === "percent") {
       const sign = parts.splice(-2);
-      parts.splice(
-        parts[0]?.type === "minusSign" || parts[0]?.type === "plusSign" ? 1 : 0,
-        0,
-        ...sign.reverse(),
-      );
+      parts.splice(parts[0]?.type === "minusSign" ? 1 : 0, 0, ...sign.reverse());
     }
     return parts;
   };

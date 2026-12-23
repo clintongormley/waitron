@@ -31,6 +31,12 @@ it.each(["gl", "eu"])("matches native %s date layouts without browser data", (la
     numeric: dates.formatNumericMinute(instant, locale),
     day: dates.formatDayNumber(day, locale),
     short: dates.formatDayAndMonth(day, locale),
+    zones: ["Europe/Madrid", "Atlantic/Canary"].map((zone) =>
+      dates.formatZoneName(instant, locale, zone, "longGeneric"),
+    ),
+    week: Array.from({ length: 7 }, (_, i) =>
+      dates.formatWeekday(new Date(Date.UTC(2026, 0, i + 1)), locale, "long"),
+    ),
     weekdays: (["narrow", "short", "long"] as const).map((style) =>
       dates.formatWeekday(instant, locale, style),
     ),
