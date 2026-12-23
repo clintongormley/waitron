@@ -15,10 +15,9 @@ describe("cutToOwnDay", () => {
       range("07:00", "08:00"),
     );
   });
-  it("cuts a whole day from the start in force to the day's own whole day", () => {
-    expect(cutToOwnDay(range("05:00", "05:00"), day("03:00"), "05:00")).toEqual(
-      range("05:00", "03:00"),
-    );
+  it("returns a whole day from the start in force as the same object", () => {
+    const whole = range("05:00", "05:00");
+    expect(cutToOwnDay(whole, day("03:00"), "05:00")).toBe(whole);
   });
   it("returns a range fitting the day's own start as the same object", () => {
     const fitting = range("09:00", "17:00");

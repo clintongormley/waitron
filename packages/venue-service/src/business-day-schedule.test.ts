@@ -305,8 +305,11 @@ const check = (time: string) =>
   withTransaction(suite.db, (tx) => assertBusinessDayClockChange(tx, before, candidate(time), E));
 
 describe("business-day schedule compatibility", () => {
-  it.each(["03:00", "07:00"])("refuses an equal-endpoint all-day range under %s", async (time) => {
-    const v = await fixture([range("05:00", "05:00")]);
+  it.each([
+    ["03:00", "22:00", "04:30"],
+    ["07:00", "05:00", "08:00"],
+  ])("refuses under %s a range from %s to %s across it", async (time, startsAt, endsAt) => {
+    const v = await fixture([range(startsAt, endsAt)]);
     await expect(check(time)).rejects.toMatchObject({
       code: "venue.business_day_hours_conflict",
       params: {
@@ -317,7 +320,7 @@ describe("business-day schedule compatibility", () => {
             periodId: v.periodId,
             weekday: 3,
             rangeIndex: 0,
-            reason: "all_day",
+            reason: "range",
           },
         ],
       },
@@ -367,7 +370,7 @@ describe("business-day schedule compatibility", () => {
     { closed: true, date: "2026-12-25" },
     { zone: true, disabled: true },
   ])("reads dormant raw ranges %j", async (options) => {
-    const v = await fixture([range("05:00", "05:00")], options);
+    const v = await fixture([range("05:00", "08:00")], options);
     await expect(check("07:00")).rejects.toMatchObject({
       code: "venue.business_day_hours_conflict",
       params: {
@@ -381,9 +384,9 @@ describe("business-day schedule compatibility", () => {
     });
   });
   it("ignores past one-off ranges but validates future dates", async () => {
-    await fixture([range("05:00", "05:00")], { date: "2026-10-10" });
+    await fixture([range("05:00", "08:00")], { date: "2026-10-10" });
     await expect(check("07:00")).resolves.toBeUndefined();
-    await fixture([range("05:00", "05:00")], { date: E });
+    await fixture([range("05:00", "08:00")], { date: E });
     await expect(check("07:00")).rejects.toMatchObject({
       code: "venue.business_day_hours_conflict",
     });
@@ -686,27 +689,11 @@ describe("a waiting change checks the hours written while it waits", () => {
     await expect(writeWeek(v, 6, [range("21:00", "04:30")])).resolves.toBeUndefined();
     expect(await stored(v)).toEqual(["6 21:00:00-04:30:00"]);
   });
-  it("refuses a whole-day range while a change waits, naming it as all day, and writes nothing", async () => {
+  it("stores a whole-day range while a change waits", async () => {
     const v = await fixture([]);
     await waiting(v);
-    await expect(writeWeek(v, 3, [range("05:00", "05:00")])).rejects.toMatchObject({
-      code: "hours.clock_change_conflict",
-      params: {
-        dayCutover: "03:00",
-        timeZone: "Europe/Madrid",
-        startsAt: "2026-11-04T02:00:00.000Z",
-        conflictCount: 1,
-        conflicts: [
-          expect.objectContaining({
-            weekday: 3,
-            startsAt: "05:00",
-            endsAt: "05:00",
-            reason: "all_day",
-          }),
-        ],
-      },
-    });
-    expect(await stored(v)).toEqual([]);
+    await expect(writeWeek(v, 3, [range("05:00", "05:00")])).resolves.toBeUndefined();
+    expect(await stored(v)).toEqual(["3 05:00:00-05:00:00"]);
   });
   it("with two changes waiting, refuses a week crossing only the second, naming it, and stores one fitting both", async () => {
     const v = await fixture([]);
@@ -2126,7 +2113,7 @@ it("rechecks a time writer queued before a clock change commits", async () => {
 it.each([false, true])(
   "identifies conflicting period and zone schedules with names and recorded ranges (zone: %s)",
   async (zone) => {
-    const v = await fixture([range("05:00", "05:00")], { zone, date: E });
+    const v = await fixture([range("22:00", "04:30")], { zone, date: E });
     const result = await withTransaction(suite.db, (tx) =>
       businessDayClockConflicts(tx, before, candidate("03:00"), E),
     );
@@ -2138,10 +2125,10 @@ it.each([false, true])(
         date: E,
         specialDayId: v.specialDayId,
         specialDayName: "Named day",
-        startsAt: "05:00",
-        endsAt: "05:00",
+        startsAt: "22:00",
+        endsAt: "04:30",
         rangeIndex: 0,
-        reason: "all_day",
+        reason: "range",
         ...(zone
           ? { zoneId: v.zoneId, zoneName: "Zone" }
           : { periodId: v.periodId, periodName: "Service" }),
@@ -2785,4 +2772,75 @@ it("lists the same conflicts for many yearly special days", async () => {
     "Department 0 | Special 27 | 2026-04-14 | Dinner 0 | 20:00-03:30 | 1 | transition_strip",
     "Department 0 | Special 28 | 2026-05-01 | Dinner 0 | 20:00-03:30 | 0 | transition_strip",
   ]);
+});
+
+describe("a week of whole days when the day's start moves", () => {
+  const everyDay = [0, 1, 2, 3, 4, 5, 6];
+  async function openAllWeek() {
+    const v = await fixture([]);
+    await withTransaction(suite.db, (tx) =>
+      replaceMenuWeek(
+        tx,
+        v.departmentId,
+        everyDay.map((weekday) => ({
+          weekday,
+          slots: [{ periodId: v.periodId, ...range("05:00", "05:00") }],
+        })),
+        at,
+        1,
+      ),
+    );
+    const move = async (effectiveBusinessDay: string, dayCutover: string) =>
+      withTransaction(suite.db, async (tx) => {
+        const clock = await readVenueClock(tx);
+        const change = { effectiveBusinessDay, dayCutover };
+        await assertBusinessDayClockChange(
+          tx,
+          clock,
+          { ...clock, cutoverChanges: [...clock.cutoverChanges, change] },
+          effectiveBusinessDay,
+        );
+        await tx
+          .insert(dayCutoverChanges)
+          .values({ effectiveBusinessDay, dayCutover: `${dayCutover}:00` });
+      });
+    const service = (instant: Date | string) =>
+      withTransaction(suite.db, (tx) =>
+        resolveDepartmentService(tx, v.departmentId, new Date(instant)),
+      );
+    return { v, move, service };
+  }
+
+  it("stays open with one menu at every half hour as the start moves later, then earlier", async () => {
+    const { move, service } = await openAllWeek();
+    await move(E, "07:00");
+    await move("2026-11-06", "03:00");
+    const shut: string[] = [];
+    for (
+      let instant = Date.parse("2026-11-03T12:15:00Z");
+      instant < Date.parse("2026-11-07T12:00:00Z");
+      instant += 30 * 60_000
+    ) {
+      const { open, orderableMenuIds, endedMenus } = await service(new Date(instant));
+      if (!open || orderableMenuIds.length !== 1 || endedMenus.length > 0)
+        shut.push(new Date(instant).toISOString());
+    }
+    expect(shut).toEqual([]);
+  });
+
+  it("keeps the rest of the day open around a special day's closed hours, and a whole-day closure closed", async () => {
+    const { v, move, service } = await openAllWeek();
+    const close = (date: string, startsAt: string, endsAt: string) =>
+      withTransaction(suite.db, (tx) =>
+        paintedDay(tx, v, { name: date, date, ranges: [{ periodId: null, startsAt, endsAt }] }),
+      );
+    await close("2026-11-10", "14:00", "16:00");
+    await close("2026-11-11", "05:00", "05:00");
+    await move(E, "07:00");
+    const open = async (instant: string) => (await service(instant)).open;
+    expect(await open("2026-11-10T12:00:00Z")).toBe(true);
+    expect(await open("2026-11-10T14:00:00Z")).toBe(false);
+    expect(await open("2026-11-10T20:00:00Z")).toBe(true);
+    expect(await open("2026-11-11T12:00:00Z")).toBe(false);
+  });
 });

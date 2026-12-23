@@ -29,7 +29,6 @@ import { occurrenceKey } from "./floor-layout-due.js";
 import {
   parseServiceDayWithPositions,
   rangeInForce,
-  rangeSpan,
   rangeSpanInDay,
   serviceMinuteInstant,
   serviceMomentAt,
@@ -317,12 +316,8 @@ export async function resolveDepartmentService(
   const orderableMenuIds = [
     ...new Set(
       runs.flatMap((range) => {
-        const span = rangeSpan(range, context.dayCutover);
-        const boundaryEnd = range.endsAt === context.dayCutover && context.endMinute === 1440;
-        return moment.minute >= span.start &&
-          (boundaryEnd || moment.minute < Math.min(span.end, context.endMinute))
-          ? menusOf(range.periodId)
-          : [];
+        const { start, end } = rangeSpanInDay(range, context);
+        return start <= moment.minute && moment.minute < end ? menusOf(range.periodId) : [];
       }),
     ),
   ];

@@ -11,6 +11,7 @@ import { seasonOn, type Season } from "./season-rules.js";
 import { readDepartmentSeasonWeeks, readZoneSeasonWeeks, type SeasonDays } from "./season-weeks.js";
 import { readSeasons } from "./seasons.js";
 import {
+  onDay,
   rangeSpan,
   serviceMomentAt,
   type ClosedRange,
@@ -34,6 +35,9 @@ function fromChangeover<T extends { startsAt: string; endsAt: string }>(
 ): T[] {
   return [...ranges].sort((a, b) => rangeSpan(a, cutover).start - rangeSpan(b, cutover).start);
 }
+
+const fromStart = <T extends ClosedRange>(ranges: readonly T[] | undefined, cutover: string): T[] =>
+  (ranges ?? []).map((range) => onDay(range, cutover));
 
 /** Each day's season ranges as {@link cutToOwnDay} draws them, `anchor` being the start in force
  *  when the days are read. */
@@ -76,10 +80,11 @@ function resolveDayRanges<T extends ClosedRange>(
   special: SpecialDayOccurrence | null | undefined,
   wall: ReturnType<typeof cutDays>,
   day: LocalDate,
+  cutover: string,
   overlay: (season: readonly T[], special: SpecialDayOccurrence) => T[],
 ): readonly T[] {
   if (special?.closedAllDay) return [];
-  const season = cutSeason(seasonRanges, wall, day, special != null);
+  const season = cutSeason(fromStart(seasonRanges, cutover), wall, day, special != null);
   return special == null ? season : overlay(season, special);
 }
 
@@ -259,7 +264,9 @@ export async function resolveDepartmentsDays(
         plan.special.get(day),
         wall,
         day,
-        (season, special) => layerPaint(season, special.paint.get(departmentId) ?? [], cutover),
+        cutover,
+        (season, special) =>
+          layerPaint(season, fromStart(special.paint.get(departmentId), cutover), cutover),
       );
       days.set(day, { businessDay: day, seasonId, ranges: fromChangeover(ranges, cutover) });
     }
@@ -304,7 +311,9 @@ export async function resolveZoneClosedDays(
         plan.special.get(day),
         wall,
         day,
-        (season, special) => layerZonePaint(season, special.zonePaint.get(zoneId) ?? [], cutover),
+        cutover,
+        (season, special) =>
+          layerZonePaint(season, fromStart(special.zonePaint.get(zoneId), cutover), cutover),
       );
       days.set(day, fromChangeover(ranges, cutover));
     }

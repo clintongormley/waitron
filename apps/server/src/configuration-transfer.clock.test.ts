@@ -1,14 +1,23 @@
 import { eq } from "drizzle-orm";
 import { expect, it } from "vitest";
-import { settings, deviceProfiles, withTransaction } from "@waitron/db";
+import {
+  dayCutoverChanges,
+  departments,
+  deviceProfiles,
+  menuPeriods,
+  readBusinessDayRevision,
+  settings,
+  withTransaction,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { getDeviceProfile, profileAllows } from "@waitron/layouts";
 import { persons } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { planVenue, type VenueRequest } from "@waitron/provisioning";
 import { applyAllocatedTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
+import { replaceMenuWeek, resolveDepartmentService } from "@waitron/venue-service";
 import { ALL_MODULES } from "./modules.js";
-import { createClockVenue } from "./testing/clock-venue.js";
+import { createClockVenue, type ClockVenue } from "./testing/clock-venue.js";
 import { schemaVersionsByModule } from "./backup-manifest.js";
 import {
   buildConfigurationBundle,
@@ -19,9 +28,31 @@ import {
 const source = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 const target = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 
-it("round-trips the clock-in capability and still refuses a shared display", async () => {
-  const at = new Date("2026-01-05T09:00:00Z");
-  const venue = await createClockVenue(source.db, () => at);
+const importRequest: VenueRequest = {
+  country: "ES",
+  taxId: "B20202020",
+  legalName: "Imported SL",
+  name: "Imported venue",
+  fiscalTerritory: "ES-common",
+  invoiceLocales: ["es-ES"],
+  addressLine1: "Calle Mayor 2",
+  addressLine2: null,
+  postalCode: "28013",
+  city: "Madrid",
+  province: "Madrid",
+  timeZone: "Europe/Madrid",
+  dayCutover: "05:00",
+  seriesCode: "A",
+  correctiveSeriesCode: "R",
+  admin: {
+    displayName: "Owner",
+    pinHash: "scrypt$00$00",
+    passwordHash: "scrypt$00$00",
+    email: "owner@example.test",
+  },
+};
+
+async function exportedBundle(venue: ClockVenue, at: Date) {
   const versions = await schemaVersionsByModule(
     { venue: source.db, node: source.node },
     ALL_MODULES,
@@ -41,30 +72,14 @@ it("round-trips the clock-in capability and still refuses a shared display", asy
     )),
     ...exported,
   };
-  const request: VenueRequest = {
-    country: "ES",
-    taxId: "B20202020",
-    legalName: "Imported SL",
-    name: "Imported venue",
-    fiscalTerritory: "ES-common",
-    invoiceLocales: ["es-ES"],
-    addressLine1: "Calle Mayor 2",
-    addressLine2: null,
-    postalCode: "28013",
-    city: "Madrid",
-    province: "Madrid",
-    timeZone: "Europe/Madrid",
-    dayCutover: "05:00",
-    seriesCode: "A",
-    correctiveSeriesCode: "R",
-    admin: {
-      displayName: "Owner",
-      pinHash: "scrypt$00$00",
-      passwordHash: "scrypt$00$00",
-      email: "owner@example.test",
-    },
-  };
-  await applyVenue(planVenue(request, ALL_MODULES), {
+  return { bundle, versions };
+}
+
+it("round-trips the clock-in capability and still refuses a shared display", async () => {
+  const at = new Date("2026-01-05T09:00:00Z");
+  const venue = await createClockVenue(source.db, () => at);
+  const { bundle, versions } = await exportedBundle(venue, at);
+  await applyVenue(planVenue(importRequest, ALL_MODULES), {
     db: target.db,
     modules: ALL_MODULES,
     beforeCommit: (tx) => importConfigurationTables(tx, bundle, ALL_MODULES, versions),
@@ -154,3 +169,37 @@ it.each(["request", "artifact"] as const)(
     });
   },
 );
+
+it("keeps whole days open all day under another day start, in the file and in the venue importing it", async () => {
+  const at = new Date("2026-01-05T09:00:00Z");
+  const venue = await createClockVenue(source.db, () => at);
+  await withTransaction(source.db, async (tx) => {
+    const [period] = await tx.select().from(menuPeriods);
+    const slots = [{ periodId: period!.id, startsAt: "05:00", endsAt: "05:00" }];
+    await replaceMenuWeek(
+      tx,
+      period!.departmentId,
+      [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, slots })),
+      at,
+      await readBusinessDayRevision(tx),
+    );
+    await tx
+      .insert(dayCutoverChanges)
+      .values({ effectiveBusinessDay: "2026-01-02", dayCutover: "07:00:00" });
+  });
+  const { bundle, versions } = await exportedBundle(venue, at);
+  expect(bundle.venue.dayCutover).toBe("07:00:00");
+  await applyVenue(planVenue({ ...importRequest, dayCutover: "04:00" }, ALL_MODULES), {
+    db: target.db,
+    modules: ALL_MODULES,
+    beforeCommit: (tx) => importConfigurationTables(tx, bundle, ALL_MODULES, versions),
+  });
+  await withTransaction(target.db, async (tx) => {
+    const [department] = await tx.select({ id: departments.id }).from(departments);
+    for (const time of ["02:59", "03:30", "12:00", "20:00"])
+      expect(
+        await resolveDepartmentService(tx, department!.id, new Date(`2026-01-10T${time}:00Z`)),
+        time,
+      ).toMatchObject({ open: true, orderableMenuIds: [expect.any(String)] });
+  });
+});

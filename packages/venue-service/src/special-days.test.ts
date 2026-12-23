@@ -73,7 +73,7 @@ type Venue = Awaited<ReturnType<typeof venue>>;
 
 const save = (id: string | null, input: unknown, at = AT, revision = 1) =>
   scoped((tx) => saveSpecialDay(tx, id, input, at, revision));
-const read = (id: string) => scoped((tx) => readSpecialDay(tx, id));
+const read = (id: string) => scoped((tx) => readSpecialDay(tx, id, AT));
 const refusal = async (promise: Promise<unknown>) => {
   try {
     await promise;
@@ -1145,6 +1145,53 @@ describe("saveSpecialDay", () => {
       expect(renamed.name).toBe("Renamed");
       expect(renamed.paint).toEqual(saved.paint);
     });
+  });
+
+  it("edits a whole-day closure, and switches it to and from Every year, while a later start waits and once it is in force", async () => {
+    const v = await venue();
+    const whole = (time: string) => ({ startsAt: time, endsAt: time });
+    const days = ["2030-10-08", "2030-12-24"];
+    const day = await save(null, {
+      name: "Works",
+      repeatsYearly: false,
+      dates: dates(days),
+      paint: days.map((date) => ({
+        departmentId: v.restaurant,
+        date,
+        ranges: [{ periodId: null, ...whole("06:00") }],
+      })),
+      zonePaint: days.map((date) => ({
+        zoneId: v.sala,
+        date,
+        ranges: [{ kind: "closed", ...whole("06:00") }],
+      })),
+    });
+    await db
+      .insert(dayCutoverChanges)
+      .values({ effectiveBusinessDay: "2030-10-10", dayCutover: "08:00:00" });
+    const edit = async (name: string, repeatsYearly: boolean, at: Date) => {
+      const { paint, zonePaint } = await save(
+        day.id,
+        { name, repeatsYearly, dates: dates(days) },
+        at,
+      );
+      const starts = paint.map(({ ranges }) => ranges[0]!.startsAt);
+      expect(paint.map(({ ranges }) => ranges)).toEqual(
+        starts.map((start) => [{ periodId: null, ...whole(start) }]),
+      );
+      expect(zonePaint.map(({ ranges }) => ranges)).toEqual(
+        starts.map((start) => [{ kind: "closed", ...whole(start) }]),
+      );
+      return starts;
+    };
+    const own = ["06:00", "08:00"];
+    expect(await edit("Repairs", false, AT)).toEqual(own);
+    expect(await edit("Repairs", true, AT)).toEqual(["06:00", "06:00"]);
+    expect(await edit("Repairs", false, AT)).toEqual(own);
+    const after = new Date("2030-10-14T10:00:00Z");
+    expect(await edit("Works", false, after)).toEqual(own);
+    expect(await edit("Works", true, after)).toEqual(["08:00", "08:00"]);
+    expect(await edit("Works", false, after)).toEqual(own);
   });
 
   describe("a retained changeover change (03:00 from 2031)", () => {

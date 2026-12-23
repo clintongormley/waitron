@@ -13,6 +13,7 @@ import {
 } from "@waitron/db";
 import { AppError, isUuid, type BusinessDayClock, type ErrorParams } from "@waitron/shared";
 import { assertBusinessDayScheduleWrite, writeHours } from "./business-day-schedule.js";
+import { calendarCutAnchor } from "./calendar-cut.js";
 import type { PaintRange, ZonePaint } from "./day-paint.js";
 import { isReadableClock, venueLocalMoment } from "./hours-clock.js";
 import { isLocalDate } from "./hours-rules.js";
@@ -41,6 +42,7 @@ import { joinTouching } from "./season-weeks.js";
 import { inForceClock, scheduleCutovers, settledClock } from "./service-day-context.js";
 import {
   clockTimeSkippedInDay,
+  onDay,
   parseRanges,
   type ClosedRange,
   type AtPosition,
@@ -386,7 +388,7 @@ function parseEntries<T extends ClosedRange>(
  *  owner and date the request does not paint — parsed as the save's own paint is. The request never
  *  sent it, so a refusal names the list and the owner and date instead of a request path. */
 function retainedEntries<T extends ClosedRange>(
-  stored: readonly { ownerId: string; date: LocalDate; ranges: readonly unknown[] }[],
+  stored: readonly { ownerId: string; date: LocalDate; ranges: readonly ClosedRange[] }[],
   list: "paint" | "zonePaint",
   ownerKey: "departmentId" | "zoneId",
   supplied: readonly ParsedEntry<unknown>[],
@@ -400,10 +402,11 @@ function retainedEntries<T extends ClosedRange>(
     .map(({ ownerId, date, ranges }) => {
       const refuse = (_path: string, extra: Refusal): never =>
         invalid(list, { [ownerKey]: ownerId, date, ...extra });
+      const own = ranges.map((range) => onDay(range, cutoversOf(date)[0]!));
       return {
         ownerId,
         date,
-        ranges: parseOwnRanges(ranges, list, cutoversOf, date, refuse, read),
+        ranges: parseOwnRanges(own, list, cutoversOf, date, refuse, read),
         refuse,
       };
     });
@@ -632,7 +635,13 @@ export async function listSpecialDays(tx: Transaction): Promise<SpecialDaySummar
     .orderBy(asc(specialDays.name), asc(specialDays.id));
 }
 
-export async function readSpecialDay(tx: Transaction, id: string): Promise<SpecialDayDetail> {
+/** A whole day is given from its column's start: a one-off date's own, a yearly day's the one in
+ *  force at `at`. */
+export async function readSpecialDay(
+  tx: Transaction,
+  id: string,
+  at: Date,
+): Promise<SpecialDayDetail> {
   const day = await requireSpecialDay(tx, id);
   const dates = await tx
     .select({
@@ -654,6 +663,8 @@ export async function readSpecialDay(tx: Transaction, id: string): Promise<Speci
     zonePaint: [],
   };
   if (dates.length === 0) return detail;
+  const clock = await readVenueClock(tx);
+  const inForce = calendarCutAnchor(clock, at);
   const dateIds = [...dateOf.keys()];
   const paint = await tx
     .select({
@@ -679,14 +690,17 @@ export async function readSpecialDay(tx: Transaction, id: string): Promise<Speci
     .from(openingHours)
     .where(and(isNotNull(openingHours.zoneId), inArray(openingHours.specialDayDateId, dateIds)))
     .orderBy(asc(openingHours.zoneId), asc(openingHours.startsAt));
-  const group = <T>(rows: readonly { dateId: string | null; ownerId: string; range: T }[]) => {
+  const group = <T extends ClosedRange>(
+    rows: readonly { dateId: string | null; ownerId: string; range: T }[],
+  ) => {
     const byKey = new Map<string, { ownerId: string; date: LocalDate; ranges: T[] }>();
     for (const row of rows) {
       const date = dateOf.get(row.dateId!)!;
       const key = `${date}|${row.ownerId}`;
       const entry = byKey.get(key) ?? { ownerId: row.ownerId, date, ranges: [] };
       byKey.set(key, entry);
-      entry.ranges.push(row.range);
+      const cutover = day.repeatsYearly ? inForce : scheduleCutovers(clock, date)[0]!;
+      entry.ranges.push(onDay(row.range, cutover));
     }
     return [...byKey.values()].sort((a, b) =>
       a.date === b.date ? (a.ownerId < b.ownerId ? -1 : 1) : a.date < b.date ? -1 : 1,
@@ -724,7 +738,7 @@ export async function saveSpecialDay(
   expectedClockRevision: number,
 ): Promise<SpecialDayDetail> {
   const read = async () => {
-    const stored = id === null ? null : await readSpecialDay(tx, id);
+    const stored = id === null ? null : await readSpecialDay(tx, id, at);
     const clock = await readVenueClock(tx);
     const inForce = inForceClock(clock, at);
     return {
@@ -751,7 +765,7 @@ export async function saveSpecialDay(
     { at, clock, changeKind: timed ? "time" : "metadata", expectedClockRevision },
     () => writeSpecialDay(tx, id, at, clock, stored, parsed),
   );
-  return readSpecialDay(tx, specialDayId);
+  return readSpecialDay(tx, specialDayId, at);
 }
 
 async function writeSpecialDay(
