@@ -366,6 +366,7 @@ export async function priceOrderLines(
           menuVersionId: line.menuVersionId ?? null,
         });
   };
+  let closedMenus: readonly string[] = [];
   let service: Awaited<ReturnType<typeof VENUE_SERVICE.resolveDepartmentService>> | null = null;
   let closedZone: AppError<"service_zone.closed"> | undefined;
   // Dishes and extras added to sent dishes can be marked when their menu ended earlier today.
@@ -390,6 +391,14 @@ export async function priceOrderLines(
     if (newService)
       closedZone = await once(closedZoneRefusal, tx, context.zoneId, at, zoneConfirmation);
     service = await routing.departmentService(context);
+    const choice = zoneConfirmation?.closedOrder;
+    if (
+      choice?.zoneId === context.zoneId &&
+      !(await VENUE_SERVICE.closedZoneIdsAt(tx, at, [context.zoneId])).has(context.zoneId)
+    ) {
+      const run = await VENUE_SERVICE.closedOrderMenus(tx, context.zoneId, at);
+      if (run?.occurrenceKey === choice.occurrenceKey) closedMenus = run.menuIds;
+    }
     for (const menu of service.endedMenus) periodOf.set(menu.menuId, menu);
     const items: { productId: string; variantId: string | null }[] = [];
     type Candidate = Parameters<typeof lastOrderDishes<(typeof requestedLines)[number]>>[2][number];
@@ -530,6 +539,7 @@ export async function priceOrderLines(
       selected?.fromRecordedCopy !== true &&
       line[ADDED_EXTRAS_ONLY] !== true &&
       !line[STORED_ROUTE] &&
+      !closedMenus.includes(offer.menuId) &&
       !service.orderableMenuIds.includes(offer.menuId)
     ) {
       throw new AppError("menu_period.not_running", {
@@ -552,7 +562,10 @@ export async function priceOrderLines(
       !line[ADDED_EXTRAS_ONLY] &&
       !line[STORED_ROUTE]
     ) {
-      const main = period?.sourceMenuIds[0] ?? service.customerMenuId;
+      const main =
+        (closedMenus.includes(offer.menuId) ? closedMenus[0] : undefined) ??
+        period?.sourceMenuIds[0] ??
+        service.customerMenuId;
       offer = mainOffer(main, offer, line.variantId ?? null, line.menuVersionId !== undefined);
     }
     if (!offer.available) {

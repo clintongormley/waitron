@@ -95,6 +95,7 @@ export function mountTillWorkingOrderRoutes(
         label?: string;
         kitchenNote?: string | null;
         closedZoneId?: unknown;
+        closedOrder?: unknown;
         lateSend?: unknown;
         customItemApproval?: unknown;
         dining?: unknown;
@@ -137,7 +138,11 @@ export function mountTillWorkingOrderRoutes(
             label: body.label,
             kitchenNote: body.kitchenNote,
             operatorId: personId,
-            zoneConfirmation: parseClosedZoneConfirmation(body.closedZoneId, personId),
+            zoneConfirmation: parseClosedZoneConfirmation(
+              body.closedZoneId,
+              personId,
+              body.closedOrder,
+            ),
             lateSend: late,
             dining,
             customItemConfirmation,

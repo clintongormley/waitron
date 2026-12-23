@@ -503,6 +503,46 @@ describe("ordering uses period membership while browsing follows the timetable",
     expect(await withTransaction(suite.db, (tx) => linesOf(tx, id))).toEqual(saved);
   });
 
+  it("parks a staff dish at the early Breakfast price only for this zone and service", async () => {
+    const v = await setupVenue({ timetable: true });
+    at(new Date("2026-10-05T08:40:00+02:00"));
+    await withTransaction(suite.db, (tx) =>
+      replacePeriodMembership(tx, v.restaurant, [
+        v.menus["Breakfast menu"],
+        v.menus["Midday menu"],
+      ]),
+    );
+    const zoneId = v.barZone;
+    const state = await sendAsTill(v, "GET", `/api/menu-state?zoneId=${zoneId}`);
+    const { occurrenceKey } = (
+      state.body as { service: { closedOrder: { occurrenceKey: string } } }
+    ).service.closedOrder;
+    const save = async (closedOrder?: { zoneId: string; occurrenceKey: string }) => {
+      const id = randomUUID();
+      const result = await sendAsTill(v, "POST", "/api/working-orders", {
+        dining: "eat_in",
+        id,
+        zoneId,
+        closedOrder,
+        lines: [{ menuItemId: v.toast.midday, quantity: "1" }],
+      });
+      return { ...result, lines: await withTransaction(suite.db, (tx) => linesOf(tx, id)) };
+    };
+    expect(await save({ zoneId, occurrenceKey })).toMatchObject({
+      status: 200,
+      lines: [{ menuName: "Breakfast menu", unitPriceGross: 250 }],
+    });
+    for (const choice of [
+      undefined,
+      { zoneId: randomUUID(), occurrenceKey },
+      { zoneId, occurrenceKey: "stale" },
+    ])
+      expect(await save(choice)).toMatchObject({
+        body: { error: { code: "menu_period.not_running" } },
+        lines: [],
+      });
+  });
+
   it("charges the current main price even for a direct staff menu item", async () => {
     const v = await setupVenue({ timetable: true });
     at(MONDAY_13_00);

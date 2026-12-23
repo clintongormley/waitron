@@ -306,6 +306,7 @@ export interface DepartmentTransfer {
 }
 
 export interface ClosedZoneConfirmation {
+  closedOrder?: { zoneId: string; occurrenceKey: string };
   zoneId?: string;
   personId: string;
 }

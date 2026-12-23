@@ -15,10 +15,21 @@ import "./errors.js";
 export function parseClosedZoneConfirmation(
   value: unknown,
   personId: string,
+  choice?: unknown,
 ): ClosedZoneConfirmation {
   const zoneId =
     value === undefined ? undefined : requireBodyUuid(value, "closedZoneId").toLowerCase();
-  return { zoneId, personId };
+  if (choice === undefined) return { zoneId, personId };
+  if (!hasExactly(choice, ["zoneId", "occurrenceKey"]) || typeof choice.occurrenceKey !== "string")
+    throw new AppError("management.request_invalid", { field: "closedOrder" });
+  return {
+    zoneId,
+    personId,
+    closedOrder: {
+      zoneId: requireBodyUuid(choice.zoneId, "closedOrder").toLowerCase(),
+      occurrenceKey: choice.occurrenceKey,
+    },
+  };
 }
 
 /** A malformed id is refused with the code the route gives an absent or wrong-state order. */
