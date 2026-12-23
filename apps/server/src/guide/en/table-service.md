@@ -336,7 +336,7 @@ check how much the guest still owes before taking payment.
 To find money paid over the bill total, choose **Any kind**, then **Overpaid**.
 This searches all dates. Open the **Tip** row to see who kept it and when.
 Choose **Refund** to see where the money can go.
-When available, **Cash** is already selected. Choose a card to see how much can go back to it. Each press of **Refund** returns money to one card.
+When available, **Cash** is already selected. Choose a card to see how much can go back to it. A card refund goes to one card at a time.
 If the tip was €3 in cash and €2 by card, you can refund €5 in cash or €2 to the card.
 A cash refund needs **Give cash refunds** or the PIN of someone who has it, even on the same day.
 The original tip and the refund both stay in the history.
@@ -522,6 +522,8 @@ In the bill's payment window, choose **Refund** beside the payment. The **Refund
 window asks how much to refund and why. For **Part of it**, type the **Amount to refund** on the keypad. Choose
 the **Reason** from the list. A reason that needs a note, such as **Other**, asks you to type one,
 and the note is recorded as the reason.
+
+When available, **Cash** is already selected. Choose the card to refund the card instead.
 
 While the bill has no invoice, or once its invoice has taken that payment off, **Refund** beside a
 payment that has a receipt or invoice of its own opens [Refund from a receipt](table-service.md#give-money-back)

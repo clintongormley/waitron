@@ -352,7 +352,7 @@ correo electrónico. Si no se realizó, comprueba cuánto queda por cobrar antes
 Para buscar importes pagados de más, elige **Tipo** y luego **Pagado de más**.
 La búsqueda abarca todas las fechas. Abre la fila **Propina** para ver quién la registró y cuándo.
 Elige **Devolver** para ver cómo puedes devolver el dinero.
-Si está disponible, **Efectivo** ya está seleccionado. Elige una tarjeta para ver cuánto puedes devolverle. Cada vez que pulsas **Devolver**, devuelves dinero a una sola tarjeta.
+Si está disponible, **Efectivo** ya está seleccionado. Elige una tarjeta para ver cuánto puedes devolverle. Puedes devolver dinero a una sola tarjeta por vez.
 Si la propina fue de 3 € en efectivo y 2 € con tarjeta, puedes devolver 5 € en efectivo o 2 € a la tarjeta.
 Para devolver efectivo necesitas **Dar devoluciones en efectivo** o el PIN de alguien que tenga ese permiso,
 incluso el mismo día. El historial conserva tanto la propina como la devolución.
@@ -545,6 +545,8 @@ disponible para devolver.
 En la ventana de pagos de la cuenta, elige **Devolver** junto al pago. La ventana **Devolver un
 pago** te pide cuánto se devuelve y por qué. Para **Una parte**, escribe el **Importe a devolver** en el teclado numérico.
 Elige el **Motivo** de la lista. Un motivo que necesita una nota te pide que la escribas, y la nota queda registrada como motivo.
+
+Si está disponible, **Efectivo** ya está seleccionado. Para devolver el dinero a la tarjeta, elígela.
 
 Mientras la cuenta no tenga factura, o cuando su factura ya ha descontado ese pago, **Devolver**
 junto a un pago que tiene su propio ticket o factura abre [Devolución desde un ticket](table-service.md#give-money-back)

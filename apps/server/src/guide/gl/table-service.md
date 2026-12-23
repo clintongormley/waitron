@@ -383,7 +383,7 @@ pagar ao cliente antes de cobrar.
 
 Para atopar os importes pagados de máis, escolle **Tipo** e logo **Pago de máis**. A busca abrangue todas as datas. Abre a fila **Propina** para ver quen
 deixou a propina e cando. Escolle **Devolve** para ver como podes devolver os cartos.
-Se está dispoñible, **Efectivo** xa está seleccionado. Escolle unha tarxeta para ver canto podes devolverlle. Cada vez que premes **Devolve**, devolves cartos a unha soa tarxeta.
+Se está dispoñible, **Efectivo** xa está seleccionado. Escolle unha tarxeta para ver canto podes devolverlle. Podes devolver cartos a unha soa tarxeta de cada vez.
 Se foron 3 € en efectivo e 2 € con tarxeta, podes devolver 5 € en
 efectivo ou 2 € á tarxeta. Para devolver cartos en efectivo cómpre o permiso **Fai devolucións
 en efectivo** ou o PIN de quen o teña, mesmo no día do pagamento. No historial quedan tanto
@@ -594,6 +594,8 @@ Na xanela de pagamento da conta, escolle **Devolve** a carón do pagamento. A xa
 pagamento** pregúntache canto queres devolver e por que. Se escolles **Unha parte**, introduce
 co teclado o **Importe que se devolve**. Escolle o **Motivo** na lista. Se o motivo precisa unha
 nota, como no caso de **Outro**, pedirache que a escribas. A nota queda rexistrada como motivo.
+
+Se está dispoñible, **Efectivo** xa está seleccionado. Para devolver os cartos á tarxeta, escóllea.
 
 Se o pagamento ten un tícket ou unha factura de seu, **Devolve** a carón do pagamento abre
 [Devolver diñeiro desde un tícket](table-service.md#give-money-back) nese documento mentres a

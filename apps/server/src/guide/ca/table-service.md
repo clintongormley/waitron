@@ -327,7 +327,7 @@ sobre, de més antigues a més recents, sigui quin sigui el dia en què es van f
 Per trobar imports pagats de més, tria **Tipus** i després **Pagat de més**.
 La cerca inclou totes les dates. Obre la fila **Propina** per veure qui la va registrar i quan.
 Tria **Retorna** per veure com pots retornar els diners.
-Si està disponible, **Efectiu** ja està seleccionat. Tria una targeta per veure quant hi pots retornar. Cada cop que prems **Retorna**, retornes diners a una sola targeta.
+Si està disponible, **Efectiu** ja està seleccionat. Tria una targeta per veure quant hi pots retornar. Pots retornar diners a una sola targeta cada vegada.
 Si la propina era de 3 € en efectiu i 2 € amb targeta, pots retornar 5 € en efectiu o 2 € a la targeta.
 Per retornar efectiu necessites **Fes devolucions en efectiu** o el PIN d’algú que tingui aquest permís,
 fins i tot el mateix dia. L’historial conserva tant la propina com la devolució.
@@ -513,6 +513,8 @@ A la finestra de pagament del compte, tria **Retorna** al costat del pagament. L
 et demana quant vols tornar i per què. Si tries **Una part**, introdueix l’**Import per retornar** al teclat numèric. Tria
 el **Motiu** de la llista. Si el motiu necessita una nota, com ara **Altres**, te la demana
 i la registra com a motiu.
+
+Si està disponible, **Efectiu** ja està seleccionat. Per retornar els diners a la targeta, tria-la.
 
 Mentre el compte no té cap factura, o quan la factura ja ha descomptat el pagament, **Retorna** al costat d’un
 pagament amb tiquet o factura propis obre [Retorna diners des d’un tiquet](table-service.md#give-money-back)
