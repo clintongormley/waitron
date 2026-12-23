@@ -1402,40 +1402,9 @@ it("says Cloud access has ended and connects again from the start on the primary
   ]);
   expect(el.shadowRoot!.textContent).not.toContain("has ended");
 });
-it("says a real box connects again to the same venue", async () => {
-  const previous = currentLocale();
-  onTestFinished(() => setLocale(previous));
-  setLocale("en");
-  const api = new DashboardApi("", async () =>
-    Response.json({
-      state: "complete",
-      configured: true,
-      isPrimary: true,
-      environment: "production",
-      code: "",
-      installation: {
-        state: "revoked",
-        revision: 2,
-        lastContactAt: null,
-        leaseExpiresAt: null,
-        services: [],
-      },
-    }),
-  );
-  const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", { api });
-  await expect.poll(() => el.shadowRoot!.querySelector("#connect-again")).not.toBeNull();
-  expect(el.shadowRoot!.textContent).toContain(
-    "Connect again to use the same venue in Waitron Cloud.",
-  );
-  expect(el.shadowRoot!.textContent).not.toContain("as a new venue");
-});
 it.each([
   ["production", "Connecting again later uses the same venue in Waitron Cloud.", "as a new venue"],
-  [
-    "preproduction",
-    "Connect again later adds the box to Waitron Cloud as a new venue.",
-    "the same venue",
-  ],
+  ["test", "Connect again later adds the box to Waitron Cloud as a new venue.", "the same venue"],
 ] as const)(
   "warns before stopping Cloud access what connecting again does on a %s box",
   async (environment, shown, absent) => {
@@ -1477,8 +1446,8 @@ it.each([
 it.each([
   ["production", true, "Connect again to use the same venue in Waitron Cloud."],
   ["production", false, "Connect again to use the same venue in Waitron Cloud."],
-  ["preproduction", true, "Connect again to add this venue to Waitron Cloud as a new venue."],
-  ["preproduction", false, "Connect again to add this venue to Waitron Cloud as a new venue."],
+  ["test", true, "Connect again to add this venue to Waitron Cloud as a new venue."],
+  ["test", false, "Connect again to add this venue to Waitron Cloud as a new venue."],
 ] as const)(
   "says what connecting again does only beside its button (%s box, main box: %s)",
   async (environment, isPrimary, sentence) => {
@@ -1503,6 +1472,8 @@ it.each([
       .toContain("Cloud access for this box has ended.");
     expect(el.shadowRoot!.querySelector("#connect-again") !== null).toBe(isPrimary);
     expect(el.shadowRoot!.textContent!.includes(sentence)).toBe(isPrimary);
+    if (environment === "production")
+      expect(el.shadowRoot!.textContent).not.toContain("as a new venue");
   },
 );
 it("warns that stopping a Cloud Demo permanently ends its Cloud access", async () => {

@@ -17,7 +17,8 @@ The app sees the public key and connection settings through `tunnel_control`. Re
 retains the box key. The terminal command `waitron.sh reset` clears both tunnel volumes.
 A reset from Servers keeps the volumes and writes `rotate-key` in `tunnel_control`. So do the
 switch from preparation to live sales, a preproduction box preparing to take over in a planned
-handover, and **Refresh status** after Cloud has refused the saved key.
+handover, **Connect again** after Cloud access has ended, and **Refresh status** after Cloud has
+refused the saved key.
 The companion stops the old connection, generates a new key and removes the request after
 publishing the new public key.
 

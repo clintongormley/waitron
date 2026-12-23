@@ -516,7 +516,7 @@ activa **En línea** y guarda. Si se pierde la respuesta al paso, elige **Compro
 
 Después de restaurar una copia, [conecta el servidor con Cloud](backup-recovery.md#after-recovery), aunque la copia se hiciera con el local conectado.
 
-Si alguien detiene el acceso a Cloud en el servidor o elimina el local en Waitron Cloud, **Servicios Cloud** indica que el acceso ha terminado. Cuando aparece **Volver a conectar** en el servidor principal, esa opción pide a Waitron Cloud el mismo local. En un servidor en modo Demostración o Preparación, añade el local a Waitron Cloud como un local nuevo. Si después aparece **Iniciar sesión en Waitron Cloud**, elige esa opción para terminar.
+Si alguien detiene el acceso a Cloud en el servidor o elimina el local en Waitron Cloud, **Servicios Cloud** indica que el acceso ha terminado. Cuando aparece **Volver a conectar** en el servidor principal, esa opción pide a Waitron Cloud el mismo local. Pide al propietario de Cloud que apruebe la solicitud. De vuelta en el servidor, elige **Comprobar conexión** y después **Conectar este local**. Si el acceso remoto está desactivado, elige **Activar el acceso remoto**. En un servidor en modo Demostración o Preparación, **Volver a conectar** añade el local a Waitron Cloud como un local nuevo. Si después aparece **Iniciar sesión en Waitron Cloud**, elige esa opción para terminar.
 
 Si **Servicios Cloud** indica **La demo de Cloud ha caducado**, puedes seguir usando la demo en el servidor.
 

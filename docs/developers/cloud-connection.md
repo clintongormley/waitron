@@ -67,8 +67,9 @@ refusal appears when you open **Cloud services** and tells you to start the venu
 Waitron Cloud Billing. After that, choose **Refresh status** to try again immediately.
 
 You can still choose **Stop Cloud access**. This revokes the current registration; it does not
-repair the conflicting placement or replace the container key. A bad public-key file is reported
-separately from an unreadable saved Cloud connection.
+repair the conflicting placement or replace the container key. **Connect again** afterwards asks the
+tunnel program for a fresh key, even when the old key file cannot be read. A bad public-key file is
+reported separately from an unreadable saved Cloud connection.
 
 ## Refresh or stop Cloud access
 
@@ -90,8 +91,8 @@ of pairing by code. Remote access stays off if it was off; on a production box i
 way.
 
 If the tunnel program does not answer within eight seconds, pairing goes ahead. The request for a
-fresh tunnel key stays in the control directory, and once the tunnel program has made the key, the
-minute's refresh offers it.
+fresh tunnel key stays in the control directory. Once the tunnel program has made the key, the box
+is connected and remote access is on, the minute's refresh offers it.
 
 Cloud refuses a business that does not own the named venue when a person approves the request in
 the Cloud portal. The box is not told: its request stays unapproved until it expires.

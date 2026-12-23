@@ -656,7 +656,7 @@ does the same on its connection page, as its certificate guide already did. Prod
 spares never ask; a spare answers the name only while its main box is silent. A box in its waiting
 start answers the name without asking, in either environment.
 
-**`cloud/replacement.json` and `cloud/recovery.json` stay until a reset (owner, 2026-11-09).** They are not deleted when the replacement flow ends: every start resumes a completed replacement, and a later stop is recorded in it. The owner's answer: "option A — move the files only; both stay until a reset, as today." Since 2026-11-20 (CLOUD-RECONNECT-AFTER-REMOVAL, lane C's choice; kept by the watcher 2026-11-24, not asked): **Connect again** moves a completed `cloud/replacement.json` to a second name in the same folder (`replacement.json.set-aside-<time>`), so the next start does not bring back the forgotten Cloud venue; its contents still stay until a reset.
+**`cloud/replacement.json` and `cloud/recovery.json` stay until a reset (owner, 2026-11-09).** They are not deleted when the replacement flow ends: every start resumes a completed replacement, and a later stop is recorded in it. The owner's answer: "option A — move the files only; both stay until a reset, as today." Since 2026-11-20 (CLOUD-RECONNECT-AFTER-REMOVAL, lane C's choice; kept by the watcher 2026-11-24, not asked): **Connect again** moves a completed `cloud/replacement.json` to a second name in the same folder (`replacement.json.set-aside-<time>`), so the next start does not import the old connection; its contents still stay until a reset.
 
 **Restore and conflict recovery use the venue master key.** The key reader in
 `apps/server/src/operation-authentication.ts` decodes the printed code.

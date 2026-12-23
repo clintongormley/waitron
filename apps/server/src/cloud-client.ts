@@ -878,7 +878,7 @@ export function createCloudConnection(options: CloudConnectionOptions) {
         return project(state);
       });
     },
-    /** `reconnect` is Connect again: given, a revoked installation is left. */
+    /** `reconnect` is Connect again: given, a new pairing replaces a revoked installation. */
     async start(restart = false, reconnect?: () => Promise<void>) {
       return run(async () => {
         const saved = await readState();
