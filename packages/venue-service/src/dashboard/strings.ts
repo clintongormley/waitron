@@ -9,6 +9,15 @@ export const CHANGES_LABELS = {
 } as const satisfies Record<ChangesAfterSending, string>;
 
 const en = {
+  "table_codes.title": "Table QR codes",
+  "table_codes.guests": "Guests can order",
+  "table_codes.off": "Off",
+  "table_codes.seated": "Once seated",
+  "table_codes.print": "Print codes…",
+  "table_codes.missing": "Someone missing a code?",
+  "table_codes.replaces": "New codes replace the printed ones.",
+  "table_codes.unprintable": "No codes to print for this area.",
+  "table_codes.empty": "No seating areas.",
   "table_codes.order": "Order from your phone",
   "table_codes.make": "Make new codes…",
   "table_codes.confirm": "Make new codes",
@@ -1068,6 +1077,15 @@ const en = {
 } as const;
 
 const es: Record<keyof typeof en, string> = {
+  "table_codes.title": "Códigos QR de las mesas",
+  "table_codes.guests": "Los clientes pueden pedir",
+  "table_codes.off": "No",
+  "table_codes.seated": "Una vez sentados",
+  "table_codes.print": "Imprimir códigos…",
+  "table_codes.missing": "¿Falta algún código?",
+  "table_codes.replaces": "Los códigos nuevos sustituyen a los impresos.",
+  "table_codes.unprintable": "No hay códigos para imprimir en esta zona.",
+  "table_codes.empty": "No hay zonas de mesas.",
   "table_codes.order": "Pide desde tu móvil",
   "table_codes.make": "Crear códigos nuevos…",
   "table_codes.confirm": "Crear códigos nuevos",
@@ -2163,6 +2181,15 @@ const es: Record<keyof typeof en, string> = {
 };
 
 const ca = {
+  "table_codes.title": "Codis QR de les taules",
+  "table_codes.guests": "Els clients poden demanar",
+  "table_codes.off": "No",
+  "table_codes.seated": "Un cop asseguts",
+  "table_codes.print": "Imprimeix els codis…",
+  "table_codes.missing": "Falta algun codi?",
+  "table_codes.replaces": "Els codis nous substitueixen els impresos.",
+  "table_codes.unprintable": "No hi ha codis per imprimir en aquesta zona.",
+  "table_codes.empty": "No hi ha zones de taules.",
   "table_codes.order": "Demana des del mòbil",
   "table_codes.make": "Crea codis nous…",
   "table_codes.confirm": "Crea codis nous",
@@ -3249,6 +3276,15 @@ const ca = {
 } satisfies Partial<Record<keyof typeof en, string>>;
 
 const valencian = {
+  "table_codes.title": "Codis QR de les taules",
+  "table_codes.guests": "Els clients poden demanar",
+  "table_codes.off": "No",
+  "table_codes.seated": "Una vegada asseguts",
+  "table_codes.print": "Imprimix els codis…",
+  "table_codes.missing": "Falta algun codi?",
+  "table_codes.replaces": "Els codis nous substituïxen els impresos.",
+  "table_codes.unprintable": "No hi ha codis per a imprimir en esta zona.",
+  "table_codes.empty": "No hi ha zones de taules.",
   "table_codes.order": "Demana des del mòbil",
   "table_codes.make": "Crea codis nous…",
   "table_codes.confirm": "Crea codis nous",
@@ -3601,6 +3637,15 @@ const valencian = {
 } satisfies Partial<Record<keyof typeof en, string>>;
 
 const gl = {
+  "table_codes.title": "Códigos QR das mesas",
+  "table_codes.guests": "Os clientes poden pedir",
+  "table_codes.off": "Non",
+  "table_codes.seated": "Unha vez sentados",
+  "table_codes.print": "Imprimir códigos…",
+  "table_codes.missing": "Falta algún código?",
+  "table_codes.replaces": "Os códigos novos substitúen os impresos.",
+  "table_codes.unprintable": "Non hai códigos para imprimir nesta zona.",
+  "table_codes.empty": "Non hai zonas de mesas.",
   "table_codes.order": "Pide desde o móbil",
   "table_codes.make": "Crear códigos novos…",
   "table_codes.confirm": "Crear códigos novos",
