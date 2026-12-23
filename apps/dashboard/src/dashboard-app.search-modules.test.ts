@@ -1252,7 +1252,11 @@ it.each([false, true])(
       permissions: edit ? ["venue.view", "venue.configure"] : ["venue.view"],
       request: (async (url, method, body, options) => {
         if (!url.endsWith("/venue-service/collection")) return request(url, method, body, options);
-        if (method === "PUT") view = { ...view, revision: 4, doc: (body as typeof view).doc };
+        if (method === "PUT") {
+          if ((body as { expectedRevision: number }).expectedRevision !== view.revision)
+            throw { code: "settings.out_of_date" };
+          view = { ...view, revision: 5, doc: (body as typeof view).doc };
+        }
         return view;
       }) as DashboardRequest,
       waitForScreen: "dashboard-ways-to-order",
@@ -1280,7 +1284,10 @@ it.each([false, true])(
     await expect.poll(() => editor()?.open).toBe(true);
     expect(location.pathname).toBe("/ways-to-order/way/collection");
     const minutes = () => editor()!.querySelector("wt-number-stepper")!;
+    view = { ...view, revision: 4, doc: { ...view.doc, limit: 10 } };
     await userEvent.fill(minutes().shadowRoot!.querySelector("input")!, "25");
+    await userEvent.click(editor()!.querySelector<HTMLElement>("[data-test=save]")!);
+    await expect.poll(() => editor()?.querySelectorAll("wt-number-stepper")[2]?.value).toBe("10");
     await userEvent.click(editor()!.querySelector<HTMLElement>("[data-test=save]")!);
     await expect.poll(() => list.view?.doc.preparationMinutes).toBe(25);
     await expect.poll(() => location.pathname).toBe("/ways-to-order");

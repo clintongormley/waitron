@@ -9,12 +9,14 @@ export const collection: NonNullable<DashboardContribution["collection"]> = {
   create({ request, liveData }) {
     const watches = new ModelWatches(liveData);
     const url = "/management-api/venue-service/collection";
+    const read = () => request<CollectionView>(url, "GET", undefined, { passive: true });
     return {
+      read,
       watch: (publish) =>
         watches.watch(
           "venue-service:collection",
           QUERY_DEPENDENCIES.collection,
-          () => request<CollectionView>(url, "GET", undefined, { passive: true }),
+          read,
           publish,
           (error) => publish(null, error),
           () => {},

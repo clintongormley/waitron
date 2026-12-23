@@ -15,14 +15,14 @@ const view: CollectionView = {
   periods: [],
 };
 
-it("requires a counter and whole minutes, keeps the opened revision on conflict, and reopens saved values", async () => {
+it("requires a counter and whole minutes, merges untouched fields on conflict, and reopens saved values", async () => {
   const save = vi
     .fn()
     .mockRejectedValueOnce({ code: "settings.out_of_date" })
     .mockResolvedValue(undefined);
   const { el, host } = await mountWidget<HTMLElementTagNameMap["dashboard-collection-dialog"]>(
     "dashboard-collection-dialog",
-    { save },
+    { save, read: async () => ({ ...view, revision: 4, doc: { ...view.doc, limit: 9 } }) },
   );
   el.show(view, host);
   await el.updateComplete;
@@ -34,8 +34,11 @@ it("requires a counter and whole minutes, keeps the opened revision on conflict,
   await userEvent.click(
     dialog.querySelector("wt-segmented-control")!.shadowRoot!.querySelector("button")!,
   );
-  expect(submit.disabled).toBe(true);
   const counter = dialog.querySelector("wt-combobox")!;
+  expect(counter.invalid).toBe(false);
+  expect(submit.disabled).toBe(false);
+  await userEvent.click(submit);
+  expect(submit.disabled).toBe(true);
   await expect.poll(() => counter.invalid).toBe(true);
   counter.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "bar" } }));
   const minutes = dialog.querySelector("wt-number-stepper")!;
@@ -50,13 +53,36 @@ it("requires a counter and whole minutes, keeps the opened revision on conflict,
     .toBe(t("printers.venue_stale"));
   const doc = { ...view.doc, enabled: true, zoneId: "bar", preparationMinutes: 25 };
   expect(save).toHaveBeenCalledWith(doc, 3);
+  expect(dialog.querySelectorAll("wt-number-stepper")[2]!.value).toBe("9");
   const closed = dialogClosed(dialog);
   await userEvent.click(submit);
   await closed;
-  el.show({ ...view, doc, revision: 4 }, host);
+  const merged = { ...doc, limit: 9 };
+  expect(save).toHaveBeenLastCalledWith(merged, 4);
+  el.show({ ...view, doc: merged, revision: 5 }, host);
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector("wt-number-stepper")!.value).toBe("25");
   expect(el.shadowRoot!.querySelector("wt-combobox")!.value).toBe("bar");
+});
+
+it("marks a counter refused at save and offers its replacement", async () => {
+  const { el, host } = await mountWidget<HTMLElementTagNameMap["dashboard-collection-dialog"]>(
+    "dashboard-collection-dialog",
+    {
+      save: vi.fn().mockRejectedValue({ code: "settings.invalid", params: { field: "zoneId" } }),
+      read: async () => ({ ...view, counters: [{ ...view.counters[0]!, id: "new" }] }),
+    },
+  );
+  el.show({ ...view, doc: { ...view.doc, zoneId: "bar" } }, host);
+  await el.updateComplete;
+  const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
+  await userEvent.click(
+    dialog.querySelector("wt-segmented-control")!.shadowRoot!.querySelector("button")!,
+  );
+  await userEvent.click(dialog.querySelector<HTMLElement>("[data-test=save]")!);
+  const counter = dialog.querySelector("wt-combobox")!;
+  await expect.poll(() => counter.invalid).toBe(true);
+  expect(counter.options.map((o) => o.value)).toEqual(["new"]);
 });
 
 it("can switch collection off when its only counter has become table service", async () => {

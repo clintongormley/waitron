@@ -4,7 +4,7 @@ import type { CollectionProvider, CollectionView } from "@waitron/dashboard-kit"
 import {
   baseStyles,
   draftScopeFor,
-  focusFirstInvalid,
+  FormFeedback,
   saveActionState,
   submitOnEnter,
   type LeaveReason,
@@ -15,7 +15,7 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-segmented-control.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-number-stepper.js";
-import { codeMessage, codeOf } from "../i18n/codes.js";
+import { codeMessage, codeOf, fieldOf } from "../i18n/codes.js";
 import { fill, t } from "../i18n/t.js";
 
 const numbers = ["preparationMinutes", "intervalMinutes", "limit"] as const;
@@ -46,27 +46,23 @@ export class CollectionDialog extends LitElement {
       }
     `,
   ];
+  @property({ attribute: false }) read!: CollectionProvider["read"];
   @property({ attribute: false }) save!: CollectionProvider["save"];
   @state() private draft?: Draft;
   @state() private saving = false;
 
   @state() private error = "";
+  readonly #feedback = new FormFeedback(this);
   #view!: CollectionView;
   #opener!: HTMLElement;
   #leave?: ReturnType<typeof draftScopeFor<Draft>>;
 
   show(view: CollectionView, opener: HTMLElement) {
     if (this.draft) return;
+    this.#feedback.reset();
     this.#view = view;
     this.#opener = opener;
-    const doc = view.doc;
-    this.draft = {
-      enabled: doc.enabled,
-      zoneId: view.counters.find((c) => c.id === doc.zoneId)?.id ?? "",
-      preparationMinutes: String(doc.preparationMinutes),
-      intervalMinutes: String(doc.intervalMinutes),
-      limit: String(doc.limit),
-    };
+    this.draft = this.#draft(view);
     this.#leave = draftScopeFor(this, {
       id: this,
       current: () => this.draft!,
@@ -78,6 +74,17 @@ export class CollectionDialog extends LitElement {
         this.error = "";
       },
     });
+  }
+
+  #draft(view: CollectionView): Draft {
+    const doc = view.doc;
+    return {
+      enabled: doc.enabled,
+      zoneId: view.counters.find((c) => c.id === doc.zoneId)?.id ?? "",
+      preparationMinutes: String(doc.preparationMinutes),
+      intervalMinutes: String(doc.intervalMinutes),
+      limit: String(doc.limit),
+    };
   }
 
   #close() {
@@ -118,9 +125,9 @@ export class CollectionDialog extends LitElement {
     const scope = this.#leave?.scope;
     if (!scope || !d || this.saving || saveActionState(scope).unchanged) return;
 
+    this.#feedback.press();
     if (Object.values(this.#invalid(d)).some(Boolean)) {
-      await this.updateComplete;
-      await focusFirstInvalid(this.renderRoot);
+      await this.#feedback.focus(this.renderRoot);
       return;
     }
     this.saving = true;
@@ -141,15 +148,38 @@ export class CollectionDialog extends LitElement {
       this.renderRoot.querySelector("wt-dialog")?.closeAfter("saved");
     } catch (error) {
       if (scope !== this.#leave?.scope) return;
-      this.saving = false;
       const code = codeOf(error);
-      this.error = code === "settings.out_of_date" ? t("printers.venue_stale") : codeMessage(code);
+      const stale = code === "settings.out_of_date";
+      if (stale || (code === "settings.invalid" && fieldOf(error) === "zoneId")) {
+        try {
+          const fresh = await this.read();
+          if (scope !== this.#leave?.scope) return;
+          const before = this.#draft(this.#view);
+          this.#view = fresh;
+          const base = this.#draft(fresh);
+          const merged = { ...base };
+          for (const key of ["enabled", "zoneId", ...numbers] as const)
+            if (d[key] !== before[key]) Object.assign(merged, { [key]: d[key] });
+          if (!fresh.counters.some((c) => c.id === merged.zoneId)) merged.zoneId = "";
+          this.draft = merged;
+          scope.commit(base);
+          scope.changed();
+          this.error = stale ? t("printers.venue_stale") : "";
+        } catch (failure) {
+          if (scope !== this.#leave?.scope) return;
+          this.error = codeMessage(codeOf(failure));
+        }
+      } else this.error = codeMessage(code);
+      this.saving = false;
+      await this.#feedback.focus(this.renderRoot);
     }
   }
   override render() {
     const d = this.draft;
     if (!d) return nothing;
-    const invalid = this.#invalid(d);
+    const invalid: Partial<Record<keyof Draft, boolean>> = this.#feedback.attempted
+      ? this.#invalid(d)
+      : {};
     const action = saveActionState(this.#leave?.scope);
     return html`<wt-dialog
       open

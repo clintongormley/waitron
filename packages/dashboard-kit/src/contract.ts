@@ -216,6 +216,7 @@ export interface CollectionView {
 }
 
 export interface CollectionProvider {
+  read(): Promise<CollectionView>;
   watch(publish: (view: CollectionView | null, error?: unknown) => void): () => void;
   save(doc: CollectionDraft, expectedRevision: number): Promise<void>;
 }

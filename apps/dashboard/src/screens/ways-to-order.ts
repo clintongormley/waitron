@@ -97,6 +97,7 @@ export class WaysToOrder extends LitElement {
       >${
         this.provider && this.address && this.selected
           ? html`<dashboard-collection-dialog
+              .read=${this.provider.read}
               .save=${this.provider.save}
               @closed=${() => {
                 this.selected = false;
