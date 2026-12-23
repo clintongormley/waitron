@@ -236,9 +236,14 @@ export class MenuDeleteDialog extends LitElement {
       <div class="body">
         ${impact?.periods.map((period) => {
           const name = `${period.departmentName} · ${period.name}`;
-          const warning = period.removesStaffMenu
-            ? html`<p>${fill("menus.delete_remove_staff", { name })}</p>`
-            : nothing;
+          const warning = html`
+            ${period.zones?.map((zone) => html`<p>${fill("menus.delete_zone_menu", { name, zone: zone.name })}</p>`)}
+            ${
+              period.removesStaffMenu
+                ? html`<p>${fill("menus.delete_remove_staff", { name })}</p>`
+                : nothing
+            }
+          `;
           if (period.replacement === null) return warning;
           if (period.choices.length === 0)
             return html`${warning}

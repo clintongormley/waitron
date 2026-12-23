@@ -1,4 +1,7 @@
-import { clearServiceDeleteSettings } from "./service-delete-settings.js";
+import {
+  clearServiceDeleteSettings,
+  readServiceDeleteSettings,
+} from "./service-delete-settings.js";
 import { readCollectionSettings } from "./collection-settings.js";
 import { saveCollectionSettings } from "./collection-management.js";
 import { VENUE_SERVICE } from "./service.js";
@@ -1953,6 +1956,11 @@ describe("the offers a zone lists at an instant", () => {
       const choices = async () =>
         (await tx.select().from(menuPeriods).where(eq(menuPeriods.id, v.periods.noon)))[0]!
           .zoneMenus;
+      expect(await readServiceDeleteSettings(tx, [v.terrace], null)).toContainEqual({
+        key: "zone_menus",
+        count: 1,
+        targets: [{ id: v.periods.noon, name: "Noon" }],
+      });
       for (const orderStart of ["counter", "table"] as const) {
         await configureZone(tx, { zoneId: v.bar, departmentId: v.restaurant, orderStart });
         expect(await choices()).toEqual(zoneMenus);

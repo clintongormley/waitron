@@ -10,6 +10,7 @@ const itemKeys = {
   today_joins: ["venue.delete_item_today_joins", "venue.delete_item_today_joins_one"],
   reset_targets: ["venue.delete_item_reset_targets", "venue.delete_item_reset_targets_one"],
   routing_rules: ["venue.delete_item_routing_rules", "venue.delete_item_routing_rules_one"],
+  zone_menus: ["venue.delete_item_zone_menus"],
   routing_periods: ["venue.delete_item_routing_periods", "venue.delete_item_routing_periods_one"],
   profile_zones: ["venue.delete_item_profile_zones", "venue.delete_item_profile_zones_one"],
   profile_starting_zones: [

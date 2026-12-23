@@ -277,7 +277,18 @@ export async function readServiceDeleteSettings(
   zoneIds: readonly string[],
   departmentId: string | null,
 ): Promise<DeleteImpactItem[]> {
-  return (await settings(tx, zoneIds, departmentId)).removes;
+  const selected = await settings(tx, zoneIds, departmentId);
+  if (selected.departmentId === null && selected.zoneIds.length) {
+    const periods = await tx
+      .select({ id: menuPeriods.id, name: menuPeriods.name, zoneMenus: menuPeriods.zoneMenus })
+      .from(menuPeriods);
+    const targets = periods
+      .filter(({ zoneMenus }) => zoneMenus.some(({ zoneId }) => selected.zoneIds.includes(zoneId)))
+      .map(({ id, name }) => ({ id, name }));
+    if (targets.length)
+      selected.removes.push({ key: "zone_menus", count: targets.length, targets });
+  }
+  return selected.removes;
 }
 
 export async function clearZoneMenus(tx: Transaction, zoneIds: readonly string[]): Promise<void> {

@@ -62,6 +62,38 @@ const impact: MenuDeleteImpact = {
   defaultChoices: [{ id: "spring", name: "Spring" }],
 };
 
+it("names the area returning to the main menu even without a replacement", async () => {
+  const locale = currentLocale();
+  setLocale("en-GB");
+  onTestFinished(() => setLocale(locale));
+  await mountWidget<HTMLElementTagNameMap["dashboard-menu-delete-dialog"]>(
+    "dashboard-menu-delete-dialog",
+    {
+      menu: { id: "winter", name: "Winter", kind: "menu" },
+      api: {
+        deleteMenu: vi.fn(),
+        getMenuDeleteImpact: async (): Promise<MenuDeleteImpact> => ({
+          ...impact,
+          defaultChoices: null,
+          periods: [
+            {
+              ...impact.periods[0]!,
+              starting: false,
+              replacement: null,
+              zones: [{ id: "outside", name: "Terrace" }],
+            },
+          ],
+        }),
+      },
+    },
+  );
+  await expect
+    .element(page.getByText("Terrace will use the main menu for Dining · Evening."), {
+      timeout: 1500,
+    })
+    .toBeVisible();
+});
+
 it.each([
   ["online", "New online menu", false],
   ["online", "New online menu", true],

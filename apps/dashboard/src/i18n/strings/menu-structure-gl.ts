@@ -58,6 +58,7 @@ export const galicianMenuStructure = {
   "menus.delete_online": "Nova carta en liña para {name}",
   "menus.delete_starting_online": "Nova carta principal e en liña para {name}",
   "menus.delete_staff_online": "Nova carta do persoal e en liña para {name}",
+  "menus.delete_zone_menu": "{zone} usará a carta principal de {name}.",
   "menus.delete_remove_staff": "O persoal de {name} xa non poderá cambiar a esta carta.",
   "menus.delete_period_blocked": "Non hai ningunha carta de substitución dispoñible para {name}.",
   "menus.delete_period_publish": "Non hai outra carta completa publicada para {name}.",
