@@ -364,7 +364,11 @@ it("a refused send returns to the live backup's check page with its ticks, and B
   expect(inside(returned, "old-box-heading")).not.toBeNull();
   expect(closingAsks()).toBe(false);
   await userEvent.click(inside(returned, "back")!);
-  await expectFileCheck(app);
+  const file = await expectFileCheck(app);
+  await userEvent.click(inside(file, "use-live")!);
+  expect(ticks(await locationCheck(app))).toEqual([false, false, false]);
+  // Each second argument skips the old-box check; the answer given before Back no longer does.
+  expect(api.previewBucketRestore.mock.calls.map(([, skip]) => skip)).toEqual([false, true, false]);
 });
 
 it("leaving the route drops the storage keys, and nothing puts them in the address or the browser's storage", async () => {
