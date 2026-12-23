@@ -46,6 +46,7 @@ import {
   paymentTaken,
   readPendingTicket,
   receivedContribution,
+  receivedPart,
   settledTaken,
 } from "./items-paid.js";
 import type { TableTip } from "./agreed-tip.js";
@@ -239,7 +240,7 @@ export class BillPaymentResults {
       ) {
         // A timeout ends the equal split, so Pay shows a received share from its row without opening An amount’s Paid screen.
         const payment = receivedContribution(balance, taken);
-        if (payment) taken = settledTaken(payment, taken);
+        if (payment) taken = receivedPart(payment, taken);
       }
       this.app.billPaying = { ...now, balance, taken };
       this.#shownBalanceAt = Math.max(this.#shownBalanceAt, sentAt);
@@ -440,7 +441,6 @@ export class BillPaymentResults {
     } else await this.#rereadAfterPaid(open);
     this.#rereadWaitingFor(open);
   }
-
   async #onPendingEnded(
     reread: Pick<PendingReread, "dialogId" | "billId">,
     taken: PayTaken,
@@ -487,7 +487,7 @@ export class BillPaymentResults {
         preview: null,
         ...(payment.state === "received"
           ? {
-              taken: settledTaken(payment, taken),
+              taken: receivedPart(payment, taken),
               refusal: null,
             }
           : {

@@ -1,3 +1,4 @@
+import type { BillPaymentView } from "../api/payments-api.js";
 import { css, html, nothing, type TemplateResult } from "lit";
 import { compareDecimal, decimal, formatMoney } from "@waitron/shared";
 import { currentLocale, fill, t } from "../i18n/t.js";
@@ -31,9 +32,9 @@ export interface PayTaken {
   slipBillId?: string;
   items?: PaidItems;
   pending?: string;
-  onReceipt?: () => void;
+  onReceipt?: (payment?: BillPaymentView) => void;
   check?: () => Promise<void>;
-  separatePayment?: import("../api/payments-api.js").BillPaymentView;
+  separatePayment?: BillPaymentView;
   settled?: true;
   reader?: string;
   charged?: string;

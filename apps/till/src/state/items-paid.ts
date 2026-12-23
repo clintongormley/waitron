@@ -103,6 +103,11 @@ export function receivedContribution(balance: BillBalance | null, taken: PayTake
   return payment?.kind === "contribution" && payment.state === "received" ? payment : undefined;
 }
 
+export function receivedPart(payment: BillPaymentView, taken: PayTaken): PayTaken {
+  if (payment.hasTicket) taken.onReceipt?.(payment);
+  return settledTaken(payment, taken);
+}
+
 export function settledTaken(payment: BillPaymentView, taken: PayTaken): PayTaken {
   return {
     change: payment.change,
