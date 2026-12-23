@@ -43,6 +43,26 @@ compliance”.
   finished print-job month choice remains subject to audit/replay dependencies. The wider privacy
   programme remains open under “The advisor gap”.
 
+## A2330 — a restaurant's Cloud backups stop at two sizes it never chose
+
+- A Cloud backup fails once it passes either of two limits, although the restaurant did nothing
+  wrong. The watcher asked for this entry on 23 December 2026.
+  - **512 MiB compressed, in Cloud** (`MAX_OBJECT_BYTES`, `packages/backups/src/object-transfer.ts`
+    in the Cloud repository): after about 6 months. The box's own limit on the compressed file is
+    2 GiB (`apps/server/src/cloud-backup-limits.ts:1`, enforced at `cloud-archive-target.ts:283`).
+  - **4 GiB uncompressed, on the box** (`apps/server/src/cloud-backup-limits.ts:2`, enforced at
+    `cloud-archive-target.ts:334`): after about 15 months. The program Cloud runs
+    to check a copy has the same limit (`backup-verification-archive.ts:56`), but by default Cloud
+    gives it only 256 MiB of working space (`packages/backups/src/bound-container-verifier.ts` in
+    the Cloud repository), so a smaller copy can be stored and still not pass its check.
+
+  The months are an estimate for about 250 bills a day. They assume the backup grows evenly from
+  nothing to the size of the synthetic representative year in
+  [the measurements](setup.md#qualify-year-sized-cloud-backups-and-revisit-incremental-copies-with-venue-measurements):
+  3,305,828,352 bytes compacted and 1,001,932,236 after gzip. No real venue has been measured.
+  An email to Waitron when a backup reaches 256 MB is planned in Cloud (D760). What happens at
+  the limits is not decided. A664 above is what would stop the data growing.
+
 ## libvips is LGPL-3.0-or-later
 
 - **libvips is LGPL-3.0-or-later** and ships in the box image with its notices and a written

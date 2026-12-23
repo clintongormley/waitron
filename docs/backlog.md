@@ -1256,6 +1256,11 @@ _Formerly entries spread across the old sections._
   Stays in the backlog until the advisers answer; question 48 is the owner's to send (owner, 2026-11-09).
   [Detail and audit](backlog/data-protection.md#a664--archive-or-delete-a-venues-old-data-once-it-no-longer-has-to-be-kept)
 
+- **A2330 — a restaurant's Cloud backups stop at two sizes it never chose.** Cloud takes at most
+  512 MiB compressed (about 6 months at 250 bills a day) and the box at most 4 GiB uncompressed
+  (about 15 months); past either, new backups there fail. An email to Waitron at 256 MB is planned (D760).
+  [Detail](backlog/data-protection.md#a2330--a-restaurants-cloud-backups-stop-at-two-sizes-it-never-chose)
+
 
 - **Send the lawyer's page for the Waitron Cloud pilot (the owner's own task; "i'll deal with the lawyer later", 2026-12-22).**
   Santet is the first venue. Before its customers can order through Cloud, a lawyer has to settle the data agreement and the terms of
