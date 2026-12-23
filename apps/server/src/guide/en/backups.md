@@ -8,7 +8,7 @@ If you missed the pack during setup, sign in to the dashboard as an administrato
 
 Choose **Print the recovery pack**, type your master key, then choose **Print the recovery pack** and complete the sign-in it asks for. Use **Download PDF** or **Open to print**, then keep the pack locked away, off the box.
 
-The first page holds the master key, five short steps for when the box has failed or is lost, and where each of your copies was on the day you made the pack. It never holds your storage password or access keys, so keep those somewhere safe too, away from the box.
+The first page holds the master key, five short steps for when the box has failed or is lost, and where each of your copies was on the day you made the pack. If the box could not read or print those places, the page says so. It never holds your storage password or access keys, so keep those somewhere safe too, away from the box.
 
 The pack from first setup can't name any copies, because you set up backups afterwards. Print a new pack once your backups are set up, and again whenever you change where they are kept. Until you do, the **Recovery pack** card says the pack is out of date.
 

@@ -882,9 +882,10 @@ command against it treat that entrypoint differently:
 
 - **A restore takes one of two sources.** `restore <backup-file>` restores an encrypted backup
   file, such as an archive you download from the bucket yourself, signed in at your storage
-  provider. The recovery pack gives the storage address, region, bucket name and folder as they were
-  when it was printed, but never how to sign in, so keep your own way to sign in to that bucket away
-  from the box. The box writes each archive directly inside the bucket folder chosen on the
+  provider. A recovery pack printed from Backups gives the bucket name, region and folder, and the
+  storage address unless it is Amazon S3, as they were when it was printed; if they could not be
+  read or printed, it says so. The pack from first setup names no copies. No pack says how to sign
+  in, so keep your own way to sign in to that bucket away from the box. The box writes each archive directly inside the bucket folder chosen on the
   dashboard's Backups screen, named `waitron-<UTC time>-<node id>-<nonce>.backup.enc` with the time
   to the second, so the names sort oldest first; the order of two taken in the same second means
   nothing. The file opens with the master key, set in `WAITRON_MASTER_KEY` or given with `--master-key-file <path>`, where `<path>` is a

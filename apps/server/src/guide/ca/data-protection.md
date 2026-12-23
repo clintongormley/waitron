@@ -585,7 +585,8 @@ administrador obre **Configuració del compte**, tria **Desactiva** al costat d�
 d’autenticació** i la torna a configurar.
 
 **Pèrdua del paquet de recuperació.** Cada paquet conté la clau mestra. Per recuperar les dades
-calen la clau mestra i l’accés a una còpia. El paquet no dona accés a la ubicació de la còpia de
+calen la clau mestra i l’accés a una còpia. El paquet pot dir on són les teves còpies.
+No dona accés a la ubicació de la còpia de
 seguretat, però qui el tingui pot obrir qualsevol fitxer de còpia o còpia contínua a què també
 tingui accés. Pot desxifrar les contrasenyes i les claus que conté, incloses les d’accés a la
 ubicació de la còpia i la que protegeix els secrets del segon factor. Tria també **Restableix

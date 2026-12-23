@@ -2,7 +2,7 @@
 
 The recovery pack is one PDF holding what you need when the box fails. Its first page holds the
 master key, with its name and QR code, five short steps for when the box has failed or is lost, and
-where each copy of the venue's data was on the day the pack was made. It never holds a storage
+where each copy of the venue's data was on the day the pack was made, or a line saying that those places could not be read or printed. It never holds a storage
 password or access key. The pack from first setup names no copies, because none are set up yet:
 print a new one once backups are set up, and again when a copy moves. When emergency start in Cloud is
 available, the first page also holds a QR code for the venue's Cloud address. Printing another copy
@@ -72,8 +72,8 @@ and its dialogs [recovery-pack-dialog.ts](../../apps/dashboard/src/widgets/recov
 and [backup-key-dialog.ts](../../apps/dashboard/src/widgets/backup-key-dialog.ts).
 The server's [recovery pack routes](../../apps/server/src/backup-recovery-pack-api.ts) check
 `system.manage`, the secure connection and a fresh sign-in, check a typed master key before printing, make a new master key when asked
-and take it only when the browser sends it back with its pack's receipt, and keep a record of the venue's latest pack and each master key's name and check value, never the
-key itself or the pack's contents. [Route tests](../../apps/server/src/backup-recovery-pack-api.make.test.ts)
+and take it only when the browser sends it back with its pack's receipt, and keep a record of the venue's latest pack, with a digest of the places it printed, and each master key's name and check value, never the
+key itself, the places or the rest of the pack's contents. [Route tests](../../apps/server/src/backup-recovery-pack-api.make.test.ts), [copy place tests](../../apps/server/src/backup-recovery-pack-api.copies.test.ts)
 and [confirm tests](../../apps/server/src/backup-recovery-pack-api.backup-key.test.ts) cover the request boundary; [dialog tests](../../apps/dashboard/src/widgets/recovery-pack-dialog.test.ts)
 and [card tests](../../apps/dashboard/src/screens/recovery-pack-card.test.ts) cover the actions.
 This procedure grants no restore or fiscal activation authority.
