@@ -1371,3 +1371,68 @@ it.each(["pending", "refused", "outdated"] as const)(
     }
   },
 );
+
+it("leaves the online menu alone when collection is unavailable", async () => {
+  const el = await mount(true, (dialog) => {
+    dialog.period = { ...period, onlineMenu: { menuId: "drinks" } };
+  });
+  expect(el.shadowRoot!.querySelector("[name=onlineMenu]")).toBeNull();
+  const writes: unknown[] = [];
+  el.addEventListener("period-save", (event) => writes.push((event as CustomEvent).detail.input));
+  await change(el, "name", { value: "Late lunch" });
+  save(el).click();
+  expect(writes).toHaveLength(1);
+  expect(writes[0]).not.toHaveProperty("onlineMenu");
+});
+
+it("reopens and changes a fixed online menu, no orders and the customer default", async () => {
+  let onlineMenu: { menuId: string | null } | null = null;
+  for (const [before, choice, expected] of [
+    ["customer", "Drinks", { menuId: "drinks" }],
+    ["drinks", "No online orders in this period", { menuId: null }],
+    ["off", "Use the customer menu", null],
+  ] as const) {
+    const el = await mount(true, (dialog) => {
+      dialog.collectionAvailable = true;
+      dialog.period = { ...period, onlineMenu };
+    });
+    const control = field(el, "onlineMenu");
+    expect(control.value).toBe(before);
+    await userEvent.click(control.shadowRoot!.querySelector<HTMLElement>("[role=combobox]")!);
+    const rows = [...control.shadowRoot!.querySelectorAll<HTMLElement>("[role=option]")];
+    expect(rows.map((row) => row.textContent?.trim())).toEqual([
+      "Use the customer menu",
+      "Deli",
+      "Drinks",
+      "Lunch",
+      "No online orders in this period",
+    ]);
+    const writes: unknown[] = [];
+    el.addEventListener("period-save", (event) => writes.push((event as CustomEvent).detail.input));
+    await page.getByRole("option", { name: choice, exact: true }).click();
+    save(el).click();
+    expect(writes).toMatchObject([
+      { menuId: "lunch", staffMenuIds: ["deli"], onlineMenu: expected },
+    ]);
+    onlineMenu = expected;
+    el.remove();
+  }
+});
+
+it.each(["ca-ES", "ca-ES-valencia"] as const)(
+  "shows the full no-orders choice on a phone in %s",
+  async (locale) => {
+    const previous = [window.innerWidth, window.innerHeight] as const;
+    onTestFinished(() => page.viewport(...previous));
+    await page.viewport(390, 844);
+    setLocale(locale);
+    const el = await mount(true, (dialog) => {
+      dialog.collectionAvailable = true;
+      dialog.period = { ...period, onlineMenu: { menuId: null } };
+    });
+    const control = field(el, "onlineMenu");
+    const value = control.shadowRoot!.querySelector<HTMLElement>(".value")!;
+    expect(value.textContent?.trim()).toBe(VENUE_SERVICE_STRINGS["ca-ES"]["period.online_off"]);
+    expect(value.scrollWidth).toBeLessThanOrEqual(value.clientWidth);
+  },
+);

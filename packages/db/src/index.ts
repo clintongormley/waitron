@@ -99,6 +99,7 @@ export {
 } from "./schema/origin.js";
 export { invoiceSeries } from "./schema/series.js";
 export {
+  collectionSchedule,
   billOrderedPeriods,
   workingOrderLines,
   workingOrders,

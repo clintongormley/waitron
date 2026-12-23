@@ -183,13 +183,15 @@ export async function departmentDay(
       id: menuPeriods.id,
       name: menuPeriods.name,
       menuId: menuPeriods.menuId,
+      onlineMenu: menuPeriods.onlineMenu,
       staffMenuIds: menuPeriods.staffMenuIds,
       lastOrders: menuPeriods.lastOrders,
     })
     .from(menuPeriods)
     .where(eq(menuPeriods.departmentId, departmentId))
     .orderBy(asc(menuPeriods.name), asc(menuPeriods.id));
-  const periods = rows.map(({ id, name, menuId, lastOrders }) => ({
+  const periods = rows.map(({ id, name, menuId, onlineMenu, lastOrders }) => ({
+    onlineMenu,
     id,
     name,
     menuId,
@@ -250,13 +252,19 @@ export async function resolveDepartmentService(
   tx: Transaction,
   departmentId: string,
   at: Date,
-  prepared?: { clock?: BusinessDayClock; plan?: DayPlan },
+  prepared?: { clock?: BusinessDayClock; plan?: DayPlan; collection?: boolean },
 ): Promise<DepartmentService> {
   await assertDepartment(tx, departmentId);
   const clock = prepared?.clock ?? (await readVenueClock(tx));
   const moment = serviceMomentAt(at, clock);
   const day = await departmentDay(tx, departmentId, moment, clock, prepared?.plan);
-  const { periods, staff } = day;
+  const periods = prepared?.collection
+    ? day.periods.flatMap((period) => {
+        const menuId = period.onlineMenu === null ? period.menuId : period.onlineMenu.menuId;
+        return menuId === null ? [] : [{ ...period, menuId }];
+      })
+    : day.periods;
+  const staff = prepared?.collection ? [] : day.staff;
   const menusOf = (periodId: string): string[] => {
     const period = periods.find((entry) => entry.id === periodId)!;
     return [
@@ -276,6 +284,7 @@ export async function resolveDepartmentService(
     endedMenus: [],
     keepOpen: null,
   };
+  if (moment === null && prepared?.collection) return closed;
   if (moment === null)
     return {
       ...closed,
@@ -284,7 +293,9 @@ export async function resolveDepartmentService(
     };
 
   const context = serviceDayContext(clock, moment.businessDay);
-  const ranges = day.ranges;
+  const ranges = prepared?.collection
+    ? day.ranges.filter((range) => periods.some((period) => period.id === range.periodId))
+    : day.ranges;
   const runs = serviceRuns(ranges);
   const running = rangeInForce(runs, moment.minute, context.dayCutover, context);
   const next = runs.find((run) => {
@@ -357,9 +368,11 @@ export async function resolveDepartmentService(
     customerMenuId: period?.menuId ?? null,
     orderableMenuIds,
     keepOpen: keepOpenSubject(ranges, day, moment, context.dayCutover, context),
-    endedMenus: [...endedPeriod]
-      .filter(([menuId]) => !orderableMenuIds.includes(menuId))
-      .map(([menuId, ended]) => ({ menuId, ...ended })),
+    endedMenus: prepared?.collection
+      ? []
+      : [...endedPeriod]
+          .filter(([menuId]) => !orderableMenuIds.includes(menuId))
+          .map(([menuId, ended]) => ({ menuId, ...ended })),
   };
 }
 
@@ -425,7 +438,12 @@ async function writeMenuPeriod(
     throw new AppError("menu_period.invalid", { field: "staffMenuIds" });
   if (staffMenuIds.includes(period.menuId) || new Set(staffMenuIds).size !== staffMenuIds.length)
     throw new AppError("menu_period.invalid", { field: "staffMenuIds" });
-  for (const menuId of [period.menuId, ...staffMenuIds]) {
+  const onlineId = period.onlineMenu?.menuId;
+  for (const menuId of new Set([
+    period.menuId,
+    ...staffMenuIds,
+    ...(onlineId == null ? [] : [onlineId]),
+  ])) {
     const [menu] = await tx
       .select({ id: menus.id })
       .from(menus)
@@ -471,6 +489,7 @@ async function writeMenuPeriod(
   const values = {
     name,
     menuId: period.menuId,
+    onlineMenu: period.onlineMenu,
     staffMenuIds,
     colour,
     floorPlanSetId,
@@ -517,6 +536,7 @@ export async function updateMenuPeriod(
     .from(menuPeriods)
     .where(eq(menuPeriods.id, periodId));
   await writeMenuPeriod(tx, stored.departmentId, periodId, {
+    onlineMenu: period.onlineMenu,
     name: period.name === undefined ? stored.name : period.name,
     menuId: period.menuId === undefined ? stored.menuId : period.menuId,
     colour: period.colour === undefined ? appearance!.colour : period.colour,
@@ -528,9 +548,14 @@ export async function updateMenuPeriod(
   });
 }
 
-async function menuDeleteChanges(tx: Transaction, menuId: string) {
+const collectionAvailable = false;
+
+async function menuDeleteChanges(tx: Transaction, menuId: string, collection: boolean) {
   const periods = (await readActivePeriods(tx)).filter(
-    (period) => period.menuId === menuId || period.staffMenuIds.includes(menuId),
+    (period) =>
+      period.menuId === menuId ||
+      period.staffMenuIds.includes(menuId) ||
+      period.onlineMenu?.menuId === menuId,
   );
   if (periods.length === 0) return [];
   const departmentNames = new Map((await readActiveDepartments(tx)).map((d) => [d.id, d.name]));
@@ -553,17 +578,25 @@ async function menuDeleteChanges(tx: Transaction, menuId: string) {
   return periods.map((period) => {
     const starting = period.menuId === menuId;
     const staffMenuIds = period.staffMenuIds.filter((id) => id !== menuId);
+    const online = period.onlineMenu?.menuId === menuId;
     const losesLastChoice =
+      (starting || period.staffMenuIds.includes(menuId)) &&
       sellable(menuId) &&
       !(starting ? staffMenuIds : [period.menuId, ...staffMenuIds]).some(sellable);
+    const sellsOnline = online || (starting && period.onlineMenu === null);
+    const requiresSellable = losesLastChoice || (collection && sellsOnline && sellable(menuId));
+    let replacement: MenuDeletePeriod["replacement"] = online ? "online" : null;
+    if (starting) replacement = online ? "starting_online" : "starting";
+    else if (losesLastChoice) replacement = online ? "staff_online" : "staff";
     const impact: MenuDeletePeriod = {
       id: period.id,
       name: period.name,
       departmentName: departmentNames.get(period.departmentId)!,
       starting,
-      replacement: starting ? "starting" : losesLastChoice ? "staff" : null,
-      requiresSellable: losesLastChoice,
-      choices: fullMenus.filter(({ id }) => id !== menuId && (!losesLastChoice || sellable(id))),
+      replacement,
+      removesStaffMenu: period.staffMenuIds.includes(menuId) && !losesLastChoice,
+      requiresSellable,
+      choices: fullMenus.filter(({ id }) => id !== menuId && (!requiresSellable || sellable(id))),
     };
     return { period, staffMenuIds, impact };
   });
@@ -572,16 +605,18 @@ async function menuDeleteChanges(tx: Transaction, menuId: string) {
 export async function readMenuDeletePeriods(
   tx: Transaction,
   menuId: string,
+  collection: boolean = collectionAvailable,
 ): Promise<MenuDeletePeriod[]> {
-  return (await menuDeleteChanges(tx, menuId)).map(({ impact }) => impact);
+  return (await menuDeleteChanges(tx, menuId, collection)).map(({ impact }) => impact);
 }
 
 export async function replaceDeletedPeriodMenus(
   tx: Transaction,
   menuId: string,
   replacements: Readonly<Record<string, string>>,
+  collection: boolean = collectionAvailable,
 ): Promise<void> {
-  const changes = await menuDeleteChanges(tx, menuId);
+  const changes = await menuDeleteChanges(tx, menuId, collection);
   for (const periodId of Object.keys(replacements))
     if (!changes.some(({ impact }) => impact.id === periodId && impact.replacement !== null))
       throw new AppError("menu_period.delete_replacement", { periodId });
@@ -590,10 +625,11 @@ export async function replaceDeletedPeriodMenus(
     if (impact.replacement !== null && !impact.choices.some((choice) => choice.id === selected))
       throw new AppError("menu_period.delete_replacement", { periodId: period.id });
     await updateMenuPeriod(tx, period.id, {
+      onlineMenu: period.onlineMenu?.menuId === menuId ? { menuId: selected! } : undefined,
       menuId: impact.starting ? selected : period.menuId,
       staffMenuIds: impact.starting
         ? staffMenuIds.filter((id) => id !== selected)
-        : selected === undefined
+        : selected === undefined || impact.replacement === "online"
           ? staffMenuIds
           : [...staffMenuIds, selected],
     });
@@ -689,6 +725,7 @@ export async function readActivePeriods(tx: Transaction) {
       colour: menuPeriods.colour,
       menuId: menuPeriods.menuId,
       floorPlanSetId: menuPeriods.floorPlanSetId,
+      onlineMenu: menuPeriods.onlineMenu,
       staffMenuIds: menuPeriods.staffMenuIds,
       lastOrders: menuPeriods.lastOrders,
     })
@@ -734,6 +771,7 @@ export async function readOpeningHoursModel(tx: Transaction, at: Date): Promise<
   }
   return {
     ...status,
+    collectionAvailable,
     timeZone: clock.timeZone,
     clockReadable: moment !== null,
     dayCutover: cutover,
@@ -755,15 +793,27 @@ export async function readOpeningHoursModel(tx: Transaction, at: Date): Promise<
           .map(({ id, name, seasonWeeks }) => ({ id, name, seasonWeeks })),
         periods: periods
           .filter((period) => period.departmentId === department.id)
-          .map(({ id, name, colour, menuId, floorPlanSetId, staffMenuIds, lastOrders }) => ({
-            id,
-            name,
-            colour,
-            menuId,
-            floorPlanSetId,
-            staffMenuIds,
-            ...(lastOrders.length ? { lastOrders } : {}),
-          })),
+          .map(
+            ({
+              id,
+              name,
+              colour,
+              menuId,
+              onlineMenu,
+              floorPlanSetId,
+              staffMenuIds,
+              lastOrders,
+            }) => ({
+              id,
+              name,
+              colour,
+              menuId,
+              ...(onlineMenu === null ? {} : { onlineMenu }),
+              floorPlanSetId,
+              staffMenuIds,
+              ...(lastOrders.length ? { lastOrders } : {}),
+            }),
+          ),
         seasonWeeks: weeks.map((entry) => ({
           seasonId: entry.seasonId,
           week: shape(entry.week),

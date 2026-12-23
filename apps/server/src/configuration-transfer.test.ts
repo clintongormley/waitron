@@ -7513,6 +7513,7 @@ it("round-trips service periods with colours, staff menus, Last orders and busin
     const station = await createStation(tx, { name: "Night Bar" });
     const period = await saveMenuPeriod(tx, department.id, {
       name: "Night transfer",
+      onlineMenu: { menuId: staff[1]!.id },
       colour: "blue",
       menuId: customer.id,
       staffMenuIds: staff.map((menu) => menu.id),
@@ -7564,13 +7565,20 @@ it("round-trips service periods with colours, staff menus, Last orders and busin
     beforeCommit: (tx) => importConfigurationTables(tx, decoded, ALL_MODULES, versions),
   });
   const importedStaff = (
-    await targetSuite.db.execute<{ staff_menu_ids: string; last_orders: string }>(sql`
-    select staff_menu_ids, last_orders from menu_periods where name = 'Night transfer'`)
+    await targetSuite.db.execute<{
+      online_menu: string;
+      staff_menu_ids: string;
+      last_orders: string;
+    }>(sql`
+    select online_menu, staff_menu_ids, last_orders from menu_periods where name = 'Night transfer'`)
   ).rows[0]!;
   const importedMenus = (
     await targetSuite.db.execute<{ id: string; name: string }>(sql`
     select id, name from menus where name like 'Period staff %'`)
   ).rows;
+  expect(JSON.parse(importedStaff.online_menu)).toEqual({
+    menuId: importedMenus.find((menu) => menu.name === "Period staff second")!.id,
+  });
   expect(JSON.parse(importedStaff.staff_menu_ids)).toEqual(
     ["Period staff first", "Period staff second", "Period staff third"].map(
       (name) => importedMenus.find((menu) => menu.name === name)!.id,

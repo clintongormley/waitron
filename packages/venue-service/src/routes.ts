@@ -247,6 +247,15 @@ function requireName(value: unknown, field: string): string {
   return name;
 }
 
+function onlineMenuField(body: Record<string, unknown>) {
+  if (!Object.hasOwn(body, "onlineMenu")) return {};
+  const value = body.onlineMenu;
+  if (value === null) return { onlineMenu: null };
+  if (!isRecord(value)) throw new AppError("management.request_invalid", { field: "onlineMenu" });
+  onlyKeys(value, ["menuId"]);
+  return { onlineMenu: { menuId: requireNullableBodyUuid(value.menuId, "onlineMenu") } };
+}
+
 /** Absent keeps the period's set; null empties it. */
 function floorPlanSetField(body: Record<string, unknown>): { floorPlanSetId?: string | null } {
   if (!Object.hasOwn(body, "floorPlanSetId")) return {};
@@ -999,6 +1008,7 @@ export const VENUE_SERVICE_ROUTES: ModuleRoutes = {
           "colour",
           "menuId",
           "staffMenuIds",
+          "onlineMenu",
           "floorPlanSetId",
           "lastOrders",
         ]);
@@ -1009,6 +1019,7 @@ export const VENUE_SERVICE_ROUTES: ModuleRoutes = {
           menuId,
           ...(body.colour === undefined ? {} : { colour: requirePeriodColour(body.colour) }),
           staffMenuIds: requireStaffMenuIds(body.staffMenuIds),
+          ...onlineMenuField(body),
           ...floorPlanSetField(body),
           ...(Object.hasOwn(body, "lastOrders")
             ? { lastOrders: parseLastOrders(body.lastOrders) }
@@ -1026,12 +1037,15 @@ export const VENUE_SERVICE_ROUTES: ModuleRoutes = {
         const menuId = requireUuidParam(c.req.query("menuId") ?? "", "MenuId");
         const asked = c.req.query("periodId");
         const periodId = asked === undefined ? undefined : requireUuidParam(asked, "MenuPeriodId");
+        const onlineId = c.req.query("onlineMenuId");
+        const onlineMenu =
+          onlineId === undefined ? null : { menuId: requireUuidParam(onlineId, "MenuId") };
         const staffMenuIds = (c.req.queries("staffMenuId") ?? []).map((id) =>
           requireUuidParam(id, "MenuId"),
         );
         return c.json(
           await viewed(sessionId, (tx) =>
-            readLastOrderChoices(tx, { departmentId, menuId, periodId, staffMenuIds }),
+            readLastOrderChoices(tx, { departmentId, menuId, periodId, staffMenuIds, onlineMenu }),
           ),
         );
       }),
@@ -1090,6 +1104,7 @@ export const VENUE_SERVICE_ROUTES: ModuleRoutes = {
           "colour",
           "menuId",
           "staffMenuIds",
+          "onlineMenu",
           "floorPlanSetId",
           "lastOrders",
         ]);
@@ -1102,6 +1117,7 @@ export const VENUE_SERVICE_ROUTES: ModuleRoutes = {
           ...(body.staffMenuIds === undefined
             ? {}
             : { staffMenuIds: requireStaffMenuIds(body.staffMenuIds) }),
+          ...onlineMenuField(body),
           ...floorPlanSetField(body),
           ...(Object.hasOwn(body, "lastOrders")
             ? { lastOrders: parseLastOrders(body.lastOrders) }

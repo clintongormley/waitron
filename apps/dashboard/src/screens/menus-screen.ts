@@ -131,6 +131,7 @@ import {
   menuPhoneRow,
   menuStatusCell,
   PERIOD_LABELS,
+  PERIOD_ROLES,
   type MenuListContext,
   type MenuRow,
   type PeriodUse,
@@ -1865,12 +1866,13 @@ export class MenusScreen extends LitElement {
         }
         const grouped = new Map<string, PeriodUses>();
         const add = (id: string, role: PeriodUse, row: MenuPeriodUsage) => {
-          const uses = grouped.get(id) ?? { starts: [], staff: [] };
+          const uses = grouped.get(id) ?? { starts: [], staff: [], collection: [] };
           uses[role].push(row);
           grouped.set(id, uses);
         };
         for (const row of rows) {
           add(row.menuId, "starts", row);
+          if (row.onlineMenuId) add(row.onlineMenuId, "collection", row);
           for (const id of row.staffMenuIds) add(id, "staff", row);
         }
         this.periodUses = grouped;
@@ -1884,9 +1886,12 @@ export class MenusScreen extends LitElement {
 
   #listColumns(): DataTableColumn<MenuRow>[] {
     const columns = this.menuPeriodUsage ? this.#usageColumns : this.#columns;
-    return this.menuCloud?.status === "ready"
-      ? columns
-      : columns.filter(({ key }) => key !== "online");
+    const fixed =
+      this.periodUses && [...this.periodUses.values()].some((uses) => uses.collection.length);
+    return columns.filter(
+      ({ key }) =>
+        (key !== "online" || this.menuCloud?.status === "ready") && (key !== "collection" || fixed),
+    );
   }
 
   #buildColumns(withUsage = false): DataTableColumn<MenuRow>[] {
@@ -1919,7 +1924,7 @@ export class MenusScreen extends LitElement {
         cell: (menu) => customerMenuLink(menu.onlineUrl, true),
       },
       ...(withUsage
-        ? (["starts", "staff"] as const).map((role) => ({
+        ? PERIOD_ROLES.map((role) => ({
             key: role,
             label: t(PERIOD_LABELS[role]),
             choosable: "shown" as const,
@@ -2143,8 +2148,9 @@ export class MenusScreen extends LitElement {
           sortKey="name"
           sortDirection="ascending"
           .rows=${this.#rows}
-          .columns=${guard([this.menuPeriodUsage, this.menuCloud?.status === "ready"], () =>
-            this.#listColumns(),
+          .columns=${guard(
+            [this.menuPeriodUsage, this.periodUses, this.menuCloud?.status === "ready"],
+            () => this.#listColumns(),
           )}
           .phoneRow=${(menu: MenuRow) => menuPhoneRow(menu, this.#listContext)}
           .rowKey=${(menu: MenuRow) => menu.id}

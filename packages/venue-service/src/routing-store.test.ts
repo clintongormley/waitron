@@ -3193,6 +3193,20 @@ describe("saving a cell's period choices", () => {
       expect(await storedLines(tx)).toEqual([]);
     }));
 
+  it("lets a kitchen route cover a dish offered only on the online menu", async () =>
+    scoped(async (tx) => {
+      const f = await choicesFixture(tx);
+      await updateMenuPeriod(tx, f.brunch, { onlineMenu: { menuId: f.lunchMenu } });
+      const read = async () =>
+        (await routingModel(tx, at)).periods.find((p) => p.id === f.brunch)!.productIds;
+      expect(await read()).toContain(f.mojito);
+      await setRoutingCell(tx, everyZone(f), station(f.upstairs), [
+        line(f.brunch, station(f.downstairs)),
+      ]);
+      await updateMenuPeriod(tx, f.brunch, { onlineMenu: { menuId: null } });
+      expect(await read()).not.toContain(f.mojito);
+    }));
+
   it("reads plain folder routing without period products while full reads keep warnings", async () =>
     scoped(async (tx) => {
       const f = await choicesFixture(tx);

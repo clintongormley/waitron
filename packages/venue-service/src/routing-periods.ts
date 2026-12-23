@@ -1,6 +1,7 @@
 import { asc, desc, eq, inArray, isNotNull } from "drizzle-orm";
 import { departments, menuPeriods, products, type Transaction } from "@waitron/db";
 import { loadSectionGraph, reachableFrom, reachableProducts } from "@waitron/menu";
+import type { OnlineMenu } from "./menu-timetable-types.js";
 import type { RoutingPeriod } from "./routing-types.js";
 import { readDepartmentSeasonWeeks } from "./season-weeks.js";
 import { rangeSpan } from "./service-day.js";
@@ -8,6 +9,7 @@ import { rangeSpan } from "./service-day.js";
 type PeriodRow = Omit<RoutingPeriod, "productIds" | "departmentInactive"> & {
   menuId: string;
   staffMenuIds: readonly string[];
+  onlineMenu: OnlineMenu;
   departmentActive: boolean;
 };
 
@@ -24,6 +26,7 @@ export async function readPeriods(tx: Transaction, ids?: readonly string[]): Pro
       colour: menuPeriods.colour,
       menuId: menuPeriods.menuId,
       staffMenuIds: menuPeriods.staffMenuIds,
+      onlineMenu: menuPeriods.onlineMenu,
     })
     .from(menuPeriods)
     .innerJoin(departments, eq(departments.id, menuPeriods.departmentId))
@@ -31,17 +34,25 @@ export async function readPeriods(tx: Transaction, ids?: readonly string[]): Pro
 }
 
 /**
- * The products each period's customer menu and staff-only menus reach, variants by their parent's
- * id, as routing names them.
+ * Routing names variants by their parent’s id.
  */
 export async function periodProductIds(
   tx: Transaction,
-  periods: readonly { id: string; menuId: string; staffMenuIds: readonly string[] }[],
+  periods: readonly {
+    id: string;
+    menuId: string;
+    staffMenuIds: readonly string[];
+    onlineMenu?: OnlineMenu;
+  }[],
 ): Promise<Map<string, string[]>> {
   const found = new Map<string, string[]>();
   if (periods.length === 0) return found;
   const menusOf = new Map(
-    periods.map((period) => [period.id, [period.menuId, ...period.staffMenuIds]]),
+    periods.map(({ id, menuId, staffMenuIds, onlineMenu }) => {
+      const ids = new Set([menuId, ...staffMenuIds]);
+      if (onlineMenu?.menuId) ids.add(onlineMenu.menuId);
+      return [id, ids] as const;
+    }),
   );
   const graph = await loadSectionGraph(tx);
   const rootOf = new Map(graph.roots().map((root) => [root.menuId, root.sectionId]));

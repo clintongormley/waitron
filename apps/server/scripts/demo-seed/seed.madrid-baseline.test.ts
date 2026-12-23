@@ -456,6 +456,7 @@ const SET_MENU_TABLES = [
 ] as const;
 
 const ADDED_TABLES = [
+  "collection_schedule",
   "bill_ordered_periods",
   "verifactu_history",
   "sign_in_challenges",
@@ -3357,8 +3358,14 @@ for (const locale of ["en", "es"] as const) {
         columns: {},
         collect: { from: "menu_id", into: "staff_menu_ids", orderBy: "display_order" },
       };
-      function withLastOrders(semantics: CanonicalMadridSemantics) {
+      function withPeriodSettings(semantics: CanonicalMadridSemantics) {
         const menuPeriods = semantics.tables.menu_periods!;
+        menuPeriods.columns.splice(
+          menuPeriods.columns.findIndex((column) => column.name === "staff_menu_ids"),
+          0,
+          { name: "online_menu", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
+        );
+        for (const period of Object.values(menuPeriods.rows)) period.online_menu = null;
         menuPeriods.columns.push({
           name: "last_orders",
           type: "TEXT",
@@ -3441,7 +3448,7 @@ for (const locale of ["en", "es"] as const) {
         };
         const beforeOffers = madridWithDroppedColumns(
           madridWithPhotos(
-            withLastOrders(madridWithFoldedTables(expected.seeded, [staffMenuFold])),
+            withPeriodSettings(madridWithFoldedTables(expected.seeded, [staffMenuFold])),
           ),
           { products: ["catalogue_id", "name_key", "manual_allergens", "diet"] },
         );
@@ -3656,7 +3663,9 @@ for (const locale of ["en", "es"] as const) {
       phases[phase] = byName(phases[phase]!);
 
       if (phase !== "seeded")
-        expected[phase] = withLastOrders(madridWithFoldedTables(expected[phase], [staffMenuFold]));
+        expected[phase] = withPeriodSettings(
+          madridWithFoldedTables(expected[phase], [staffMenuFold]),
+        );
       delete phases[phase]!.menu_period_staff_menus;
 
       for (const table of ["payment_resolutions", "payment_holds", "payment_hold_outcomes"]) {

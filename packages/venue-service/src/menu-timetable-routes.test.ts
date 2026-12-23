@@ -181,6 +181,30 @@ async function answers(response: Response, status: number, error?: Record<string
 }
 
 describe("the opening-hours routes", () => {
+  it("round trips a fixed online menu, disabled orders and inheritance", async () => {
+    const r = await routed();
+    const onlineMenu = { menuId: r.coffeeMenu };
+    const created = await r.send("POST", `/departments/${r.restaurant}/menu-periods`, r.manager, {
+      name: "Evening",
+      menuId: r.lunchMenu,
+      staffMenuIds: [],
+      onlineMenu,
+    });
+    expect(created.status).toBe(201);
+    const { id } = (await created.json()) as { id: string };
+    const read = async () => restaurantOf(await r.model(), r).periods.find((p) => p.id === id)!;
+    expect((await read()).onlineMenu).toEqual(onlineMenu);
+    const patch = (value: unknown) =>
+      r.send("PATCH", `/menu-periods/${id}`, r.manager, { onlineMenu: value });
+    for (const invalid of [false, {}, { menuId: "bad" }, { ...onlineMenu, extra: true }])
+      await answers(await patch(invalid), 400);
+    expect((await read()).onlineMenu).toEqual(onlineMenu);
+    await answers(await patch({ menuId: null }), 204);
+    expect((await read()).onlineMenu).toEqual({ menuId: null });
+    await answers(await patch(null), 204);
+    expect((await read()).onlineMenu).toBeUndefined();
+  });
+
   it("refuse an end offset on a period create or update, changing nothing", async () => {
     const r = await routed();
     const before = await r.model();
@@ -206,6 +230,7 @@ describe("the opening-hours routes", () => {
     expect(read.status).toBe(200);
     const body = (await read.json()) as OpeningHoursModel;
     expect(body).toEqual(JSON.parse(JSON.stringify(await r.model())));
+    expect(body.collectionAvailable).toBe(false);
     expect(restaurantOf(body, r).periods.map((period) => period.name)).toEqual(["Morning service"]);
     await answers(await r.send("GET", "/opening-hours", r.staff), 403);
   });
@@ -596,6 +621,10 @@ describe("the opening-hours period API", () => {
     const response = await r.send("GET", route, r.supervisor);
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual([{ kind: "no_preparation", name: null }]);
+    const online = route.replace("staffMenuId", "onlineMenuId");
+    expect(await (await r.send("GET", online, r.supervisor)).json()).toEqual([
+      { kind: "no_preparation", name: null },
+    ]);
     await answers(await r.send("GET", route, r.staff), 403);
   });
 

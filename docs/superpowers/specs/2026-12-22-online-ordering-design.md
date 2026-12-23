@@ -124,7 +124,7 @@ seat.
   both sell and marks the rest.
 - **Each period can have its own online menu** (`d3`; **owner**: "we may have a different menu for online ordering (for collection or
   delivery) and for in person ordering"). Menus belong to a department's periods today, never to a zone: one customer
-  menu and any staff-only ones. The period editor's Menus card gains **Online menu**: **Same as the customer menu** (to start), a
+  menu and any staff-only ones. The period editor's Menus card gains **Online menu**: **Use the customer menu** (to start), a
   menu, or **No online orders in this period**, which offers no times in it. Prices are the menu's own, so they can differ online.
   It is a kind of its own: never offered on a till, and never refused there as a menu that is not running. Collection and
   delivery use it. **Table codes use the table's own menu**: the one a waiter there would sell from, at the same prices. Today that is the period's customer menu;

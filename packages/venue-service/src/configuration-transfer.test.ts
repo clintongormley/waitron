@@ -206,6 +206,7 @@ describe("the menu timetable rows of a bundle", () => {
       VENUE_SERVICE_CONFIGURATION_TRANSFER.tables.find((table) => table.name === "menu_periods"),
     ).toMatchObject({
       jsonReferences: [
+        { column: "online_menu", paths: [["menuId"]] },
         { column: "staff_menu_ids", paths: [["*"]] },
         { column: "last_orders", paths: [["*", "stationId"]] },
       ],
@@ -228,6 +229,13 @@ describe("the menu timetable rows of a bundle", () => {
   });
 
   it.each([
+    [
+      "an online menu the bundle lacks",
+      (t: Tables) => {
+        t.menu_periods![0]!.online_menu = '{"menuId":"missing"}';
+      },
+      "menu_periods.online_menu",
+    ],
     [
       "a period of a department the bundle lacks",
       (t: Tables) => {

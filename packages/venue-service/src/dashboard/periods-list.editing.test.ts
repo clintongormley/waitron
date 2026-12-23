@@ -1366,3 +1366,17 @@ it("wraps a long single-word period heading within a phone's page", async () => 
     await page.viewport(...old);
   }
 });
+
+it("refreshes Last orders for a fixed online menu and drops it when disabled", async () => {
+  const reads: (string | null)[] = [];
+  const el = await mount((async (url: string) => {
+    if (!url.includes("/last-order-choices?")) return { ...model(), collectionAvailable: true };
+    reads.push(new URL(url, location.origin).searchParams.get("onlineMenuId"));
+    return [];
+  }) as DashboardRequest);
+  const dialog = await edit(el, "p1");
+  await change(dialog, "onlineMenu", "drinks");
+  await expect.poll(() => reads.at(-1)).toBe("drinks");
+  await change(dialog, "onlineMenu", "off");
+  await expect.poll(() => reads.at(-1)).toBeNull();
+});

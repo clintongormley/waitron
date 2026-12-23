@@ -63,6 +63,7 @@ import {
   createDepartment,
   listDepartments,
   listZoneOffers,
+  collectionOffers,
   menuState,
   listVenueReadiness,
   resolveZoneContext,
@@ -132,6 +133,48 @@ const weekOf = (fill: (weekday: number) => MenuSlot[]): MenuWeekDay[] =>
   [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, slots: fill(weekday) }));
 
 describe("deleting a period menu", () => {
+  it("replaces a fixed online menu only in the roles that used it", async () => {
+    const v = await venue();
+    const { Breakfast, Lunch, Dinner } = v.menus;
+    const { mornings, noon, supper } = v.periods!;
+    await scoped(async (tx) => {
+      const onlineMenu = { menuId: Lunch };
+      await updateMenuPeriod(tx, mornings, { onlineMenu });
+      await updateMenuPeriod(tx, noon, { onlineMenu });
+      await updateMenuPeriod(tx, supper, { onlineMenu, staffMenuIds: [Lunch] });
+      expect(await readMenuDeletePeriods(tx, Lunch)).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ id: mornings, replacement: "online", removesStaffMenu: false }),
+          expect.objectContaining({ id: noon, replacement: "starting_online" }),
+          expect.objectContaining({ id: supper, replacement: "online", removesStaffMenu: true }),
+        ]),
+      );
+      await expect(
+        replaceDeletedPeriodMenus(tx, Lunch, { [noon]: Dinner, [supper]: Breakfast }),
+      ).rejects.toMatchObject({
+        code: "menu_period.delete_replacement",
+        params: { periodId: mornings },
+      });
+      await replaceDeletedPeriodMenus(tx, Lunch, {
+        [mornings]: Dinner,
+        [noon]: Dinner,
+        [supper]: Breakfast,
+      });
+      for (const [id, menuId, replacement] of [
+        [mornings, Breakfast, Dinner],
+        [noon, Dinner, Dinner],
+        [supper, Dinner, Breakfast],
+      ] as const) {
+        const [stored] = await tx.select().from(menuPeriods).where(eq(menuPeriods.id, id));
+        expect(stored).toMatchObject({
+          menuId,
+          staffMenuIds: [],
+          onlineMenu: { menuId: replacement },
+        });
+      }
+    });
+  });
+
   it("promotes a staff choice and removes the retired menu from other periods", async () => {
     const v = await venue();
     const { Breakfast, Lunch, Dinner } = v.menus;
@@ -172,6 +215,52 @@ describe("deleting a period menu", () => {
       ).rejects.toMatchObject({ code: "menu_period.delete_replacement", params: { periodId } });
     });
   });
+
+  it.each([false, true])(
+    "protects fixed and inherited online sales with collection available = %s",
+    async (enabled) => {
+      const v = await venue({ unpublished: ["Dinner"] });
+      const { Breakfast, Lunch, Dinner } = v.menus;
+      const { mornings, noon } = v.periods!;
+      await scoped(async (tx) => {
+        const tea = await createProduct(tx, {
+          name: "Tea",
+          categoryId: null,
+          unitId: null,
+          unitPrice: "2.00",
+        });
+        for (const menuId of [Breakfast, Lunch]) {
+          await addProductToMenu(tx, { menuId, productId: tea.id });
+          await publish(tx, menuId);
+        }
+        await updateMenuPeriod(tx, mornings, { onlineMenu: { menuId: Lunch } });
+        await updateMenuPeriod(tx, noon, { staffMenuIds: [Breakfast] });
+        if (!enabled) {
+          const impacts = await readMenuDeletePeriods(tx, Lunch);
+          for (const id of [mornings, noon]) {
+            expect(impacts.find((period) => period.id === id)).toMatchObject({
+              requiresSellable: false,
+              choices: expect.arrayContaining([expect.objectContaining({ id: Dinner })]),
+            });
+          }
+          await replaceDeletedPeriodMenus(tx, Lunch, { [mornings]: Dinner, [noon]: Dinner });
+          return;
+        }
+        const impacts = await readMenuDeletePeriods(tx, Lunch, true);
+        for (const id of [mornings, noon]) {
+          expect(impacts.find((period) => period.id === id)).toMatchObject({
+            requiresSellable: true,
+            choices: [{ id: Breakfast }],
+          });
+        }
+        await expect(
+          replaceDeletedPeriodMenus(tx, Lunch, { [mornings]: Dinner, [noon]: Dinner }, true),
+        ).rejects.toMatchObject({ code: "menu_period.delete_replacement" });
+        await updateMenuPeriod(tx, noon, { onlineMenu: { menuId: null } });
+        await replaceDeletedPeriodMenus(tx, Lunch, { [mornings]: Breakfast, [noon]: Dinner }, true);
+      });
+    },
+  );
 
   it("requires a sellable staff choice if the starting menu is still a draft", async () => {
     const v = await venue({ unpublished: ["Breakfast", "Dinner"] });
@@ -227,7 +316,22 @@ describe("deleting a period menu", () => {
       await publish(tx, Lunch);
       await addProductToMenu(tx, { menuId: Breakfast, productId: dish!.id });
       await publish(tx, Breakfast);
-      await replaceDeletedPeriodMenus(tx, Breakfast, { [periodId]: Lunch });
+      await updateMenuPeriod(tx, v.periods!.supper, {
+        staffMenuIds: [Breakfast],
+        onlineMenu: { menuId: Breakfast },
+      });
+      expect(await readMenuDeletePeriods(tx, Breakfast)).toContainEqual(
+        expect.objectContaining({ id: v.periods!.supper, replacement: "staff_online" }),
+      );
+      await replaceDeletedPeriodMenus(tx, Breakfast, {
+        [periodId]: Lunch,
+        [v.periods!.supper]: Lunch,
+      });
+      const [evening] = await tx
+        .select()
+        .from(menuPeriods)
+        .where(eq(menuPeriods.id, v.periods!.supper));
+      expect(evening).toMatchObject({ staffMenuIds: [Lunch], onlineMenu: { menuId: Lunch } });
       const [stored] = await tx.select().from(menuPeriods).where(eq(menuPeriods.id, periodId));
       expect(stored?.menuId).toBe(Lunch);
     });
@@ -3121,5 +3225,71 @@ describe("placeOpenPeriod", () => {
         .from(menuPeriods)
         .where(eq(menuPeriods.departmentId, v.restaurant)),
     ).toEqual([{ name: STARTER_PERIOD_NAMES.Open.es }]);
+  });
+});
+
+it("keeps an online-only menu out of the till and the table’s default", async () => {
+  const v = await timed();
+  await scoped(async (tx) => {
+    await updateMenuPeriod(tx, v.periods.mornings, { onlineMenu: { menuId: v.menus.Lunch } });
+    const offers = await listZoneOffers(tx, v.diningRoom, { at: madrid(MONDAY, "10:00") });
+    expect(offers.defaultMenuId).toBe(v.menus.Breakfast);
+    expect(offers.menus.filter((menu) => menu.orderable).map((menu) => menu.id)).toEqual([
+      v.menus.Breakfast,
+    ]);
+  });
+});
+
+it("keeps a fixed online menu across customer edits and distinguishes off from inheritance", async () => {
+  const v = await venue();
+  const { mornings } = v.periods!;
+  const { Breakfast, Lunch } = v.menus;
+  await scoped(async (tx) => {
+    const read = async () =>
+      (await readOpeningHoursModel(tx, AT)).departments
+        .find((d) => d.id === v.restaurant)!
+        .periods.find((p) => p.id === mornings)!;
+    await updateMenuPeriod(tx, mornings, { onlineMenu: { menuId: Breakfast } });
+    await updateMenuPeriod(tx, mornings, { menuId: Lunch });
+    expect(await read()).toMatchObject({ menuId: Lunch, onlineMenu: { menuId: Breakfast } });
+    await updateMenuPeriod(tx, mornings, { onlineMenu: { menuId: null } });
+    expect((await read()).onlineMenu).toEqual({ menuId: null });
+    await updateMenuPeriod(tx, mornings, { onlineMenu: null });
+    expect((await read()).onlineMenu).toBeUndefined();
+    expect(
+      await tx
+        .select({ onlineMenu: menuPeriods.onlineMenu })
+        .from(menuPeriods)
+        .where(eq(menuPeriods.id, mornings)),
+    ).toEqual([{ onlineMenu: null }]);
+    await expect(
+      updateMenuPeriod(tx, mornings, { onlineMenu: { menuId: randomUUID() } }),
+    ).rejects.toMatchObject({ code: "menu.not_found" });
+  });
+});
+
+it("uses only the online menu for collection offers and last orders", async () => {
+  const v = await timed();
+  const { Breakfast, Lunch, Dinner } = v.menus;
+  const { mornings } = v.periods;
+  await scoped(async (tx) => {
+    const read = () => collectionOffers(tx, v.diningRoom, madrid(MONDAY, "10:00"));
+    await updateMenuPeriod(tx, mornings, { staffMenuIds: [Dinner] });
+    expect((await read()).offers.menus.map((m) => m.id)).toEqual([Breakfast]);
+    const offsets = [{ kind: "no_preparation" as const, minutes: 25 }];
+    await updateMenuPeriod(tx, mornings, { onlineMenu: { menuId: Lunch }, lastOrders: offsets });
+    const { service, offers } = await read();
+    expect(offers.defaultMenuId).toBe(Lunch);
+    expect(offers.menus.map((m) => m.id)).toEqual([Lunch]);
+    expect(service.orderableMenuIds).toEqual([Lunch]);
+    expect(service.lastOrders?.runs.find((run) => run.periodId === mornings)).toMatchObject({
+      menuIds: [Lunch],
+      offsets,
+    });
+    await updateMenuPeriod(tx, mornings, { onlineMenu: { menuId: null } });
+    const off = await read();
+    expect(off.offers.menus).toEqual([]);
+    expect(off.service.orderableMenuIds).toEqual([]);
+    expect(off.service.lastOrders?.runs.some((run) => run.periodId === mornings)).toBe(false);
   });
 });

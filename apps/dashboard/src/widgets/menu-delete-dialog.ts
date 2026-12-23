@@ -160,6 +160,7 @@ export class MenuDeleteDialog extends LitElement {
       placeholder=${t("menus.choose_menu")}
       variant="boxed"
       label-above
+      ?wrap-label=${key !== "default"}
       search="auto"
       required
       ?disabled=${this.busy}
@@ -235,22 +236,36 @@ export class MenuDeleteDialog extends LitElement {
       <div class="body">
         ${impact?.periods.map((period) => {
           const name = `${period.departmentName} · ${period.name}`;
-          if (period.replacement === null)
-            return html`<p>${fill("menus.delete_remove_staff", { name })}</p>`;
+          const warning = period.removesStaffMenu
+            ? html`<p>${fill("menus.delete_remove_staff", { name })}</p>`
+            : nothing;
+          if (period.replacement === null) return warning;
           if (period.choices.length === 0)
-            return html`<p>
-              ${fill(
-                period.requiresSellable
-                  ? "menus.delete_period_publish"
-                  : "menus.delete_period_blocked",
-                { name },
-              )}
-            </p>`;
-          return this.choice(
+            return html`${warning}
+              <p>
+                ${fill(
+                  period.requiresSellable
+                    ? "menus.delete_period_publish"
+                    : "menus.delete_period_blocked",
+                  { name },
+                )}
+              </p>`;
+          return html`${warning}${this.choice(
             period.id,
-            fill(period.starting ? "menus.delete_starting" : "menus.delete_staff", { name }),
+            fill(
+              (
+                {
+                  starting: "menus.delete_starting",
+                  staff: "menus.delete_staff",
+                  online: "menus.delete_online",
+                  starting_online: "menus.delete_starting_online",
+                  staff_online: "menus.delete_staff_online",
+                } as const
+              )[period.replacement],
+              { name },
+            ),
             period.choices,
-          );
+          )}`;
         })}
         ${
           impact?.defaultChoices != null
