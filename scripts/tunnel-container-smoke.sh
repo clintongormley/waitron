@@ -8,7 +8,7 @@ stack() {
 }
 cleanup() {
   if [ -f "$scratch/override.yml" ]; then stack down --volumes --remove-orphans >/dev/null 2>&1 || :; fi
-  for part in peer gateway staff customer; do docker rm -f "$name-$part" >/dev/null 2>&1 || :; done
+  for part in peer gateway previous staff customer; do docker rm -f "$name-$part" >/dev/null 2>&1 || :; done
   for part in control keys; do docker volume rm "$name-$part" >/dev/null 2>&1 || :; done
   docker network rm "$name" >/dev/null 2>&1 || :
   if [ "$image" = "$name:local" ]; then docker image rm "$image" >/dev/null 2>&1 || :; fi
@@ -106,8 +106,8 @@ configure_gateway() {
 ' sh "$peer_key"
 }
 configure_gateway
-printf '{"address":"10.77.17.2","gatewayPublicKey":"%s","endpoint":"%s:51820"}\n' "$gateway_key" "$gateway_ip" > "$scratch/peer.json"
-sed "s/$gateway_ip:51820/unresolvable.invalid:51820/" "$scratch/peer.json" > "$scratch/unavailable.json"
+printf '{"address":"10.77.17.2","gatewayPublicKey":"%s","endpoint":"%s:51820"}\n' "$gateway_key" "$name-gateway" > "$scratch/peer.json"
+sed "s/$name-gateway:51820/unresolvable.invalid:51820/" "$scratch/peer.json" > "$scratch/unavailable.json"
 docker cp "$scratch/unavailable.json" "$name-peer:/control/peer.json" >/dev/null
 failed_endpoint() { docker logs "$name-peer" > "$scratch/failure.log" 2>&1 || return 1; grep -q unresolvable.invalid "$scratch/failure.log"; }
 wait_for failed_endpoint
@@ -159,6 +159,28 @@ elapsed=$(($(date +%s) - replaced_at))
 [ "$elapsed" -le 90 ]
 [ "$(docker exec "$name-peer" cat /sys/class/net/wg-cloud/ifindex)" = "$peer_ifindex" ]
 printf '%s\n' "PASS idle peer recovered the staff stream in ${elapsed}s with the original interface"
+docker rename "$name-gateway" "$name-previous"
+docker exec "$name-previous" ip link del wg-cloud
+docker run -d --name "$name-gateway" --network "$name" --cap-add NET_ADMIN \
+  --entrypoint sleep "$image" infinity >/dev/null
+new_ip=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$name-gateway")
+[ "$new_ip" != "$gateway_ip" ]
+docker exec "$name-previous" cat /keys/gateway.key |
+  docker exec -i "$name-gateway" sh -ec 'umask 077; cat > /keys/gateway.key'
+configure_gateway
+moved_at=$(date +%s)
+until has_handshake; do
+  if [ "$(($(date +%s) - moved_at))" -ge 270 ]; then
+    docker exec "$name-peer" wg show wg-cloud endpoints >&2
+    printf '%s\n' "FAIL no handshake at $new_ip after moving the gateway from $gateway_ip" >&2
+    exit 1
+  fi
+  sleep 3
+done
+connected
+[ "$(docker exec "$name-peer" cat /sys/class/net/wg-cloud/ifindex)" = "$peer_ifindex" ]
+[ "$(docker inspect -f '{{.RestartCount}}' "$name-peer")" = 0 ]
+printf '%s\n' "PASS staff traffic followed the gateway from $gateway_ip to $new_ip without restarting"
 docker exec "$name-gateway" ip address add 10.77.17.3/32 dev wg-cloud
 if docker exec "$name-gateway" sh -c 'printf denied | timeout 3 socat - TCP4:10.77.17.2:443,bind=10.77.17.3,connect-timeout=1'; then exit 1; fi
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=staff.example.test \

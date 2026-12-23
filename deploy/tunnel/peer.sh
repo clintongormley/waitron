@@ -59,6 +59,20 @@ configure() {
   ip link set wg-cloud up || return 1
   ip route add "$gateway/32" dev wg-cloud || return 1
 }
+refresh_endpoint() {
+  handshake=$(wg show wg-cloud latest-handshakes | awk '{print $2}')
+  [ -n "$handshake" ] || return 0
+  # Zero means the peer has never answered. Give the first handshake the same grace period.
+  if [ "$handshake" = 0 ]; then handshake=$configured_at; fi
+  if [ "$(($(date +%s) - handshake))" -ge 180 ]; then
+    # Allow a fallback resolver to answer, but bound the delay to the next pairing check.
+    if ! timeout 8 wg set wg-cloud peer "$gateway_key" endpoint "$endpoint" 2>/dev/null &&
+      [ -z "$lookup_failed" ]; then
+      printf '%s\n' tunnel.lookup_failed >&2
+      lookup_failed=yes
+    fi
+  fi
+}
 trap 'stop; exit 0' TERM INT
 trap stop EXIT
 while :; do
@@ -96,7 +110,9 @@ while :; do
       endpoint=$(printf '%s' "$next" | jq -r .endpoint)
       active=$next
       if configure; then
+        configured_at=$(date +%s)
         probe_ticks=0
+        lookup_failed=
         probe_failed=
         printf '%s\n' tunnel.configured
       else
@@ -127,9 +143,11 @@ while :; do
     fi
     # A data packet starts WireGuard's missing-reply timer when a gateway loses its session.
     if [ "$probe_ticks" -eq 0 ]; then
+      refresh_endpoint
       if ! printf x | timeout 1 socat -u - "UDP4-SENDTO:$gateway:9,bind=$address" 2>/dev/null &&
         [ -z "$probe_failed" ]; then
         printf '%s\n' tunnel.probe_failed >&2
+        lookup_failed=
         probe_failed=yes
       fi
     fi
