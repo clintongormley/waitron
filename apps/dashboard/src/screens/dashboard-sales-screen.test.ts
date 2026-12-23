@@ -754,7 +754,7 @@ describe("dashboard-sales-screen", () => {
     const root = el.shadowRoot!;
     expect(root.textContent).toContain("2 bills were overpaid");
     expect(root.textContent).toContain("Their receipts were issued");
-    expect(root.textContent).toContain("Cash and Card rows above");
+    expect(root.textContent).toContain("Cash and Card include this money on the day it was paid.");
     expect(root.textContent).not.toContain("Cash refunds for card payments");
     const daily = reportRoot(root, "overpaid");
     expect(daily.querySelector("tbody")?.textContent).toContain("Table 7 · Bill 1");
@@ -764,7 +764,7 @@ describe("dashboard-sales-screen", () => {
     const range = reportRoot(root, "overpaid");
     expect(range.querySelector("tbody")?.textContent).toContain("Ana");
     expect(range.querySelector("tfoot")?.textContent).toContain("€14.00");
-    expect(root.textContent).not.toContain("rows above");
+    expect(root.textContent).not.toContain("Cash and Card include this money");
     expect(root.textContent).toContain("the day it is refunded");
   });
 

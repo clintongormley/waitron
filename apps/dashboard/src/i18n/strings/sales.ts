@@ -33,8 +33,7 @@ export const catalanSales = {
   "sales.bill": "Compte",
   "sales.day": "Dia",
   "sales.overpaid": "Pagat de més",
-  "sales.overpaid_paid":
-    "Aquests diners ja s’han cobrat i s’inclouen a les files d’Efectiu i Targeta de més amunt.",
+  "sales.overpaid_paid": "Efectiu i Targeta inclouen aquests diners el dia que es van cobrar.",
   "sales.overpaid_refund":
     "Si es retornen més endavant, es descompten dels cobraments del dia de la devolució.",
   "sales.tender_title": "Cobraments per dispositiu",

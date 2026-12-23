@@ -43,8 +43,7 @@ export const galicianSales = {
   "sales.bill": "Conta",
   "sales.day": "Día",
   "sales.overpaid": "Pagado de máis",
-  "sales.overpaid_paid":
-    "Estes cartos xa se cobraron e están incluídos nas filas de Efectivo e Tarxeta de arriba.",
+  "sales.overpaid_paid": "Efectivo e Tarxeta inclúen estes cartos o día en que se cobraron.",
   "sales.overpaid_refund":
     "Se se devolven máis tarde, descóntanse dos cobros do día da devolución.",
   "sales.tender_title": "Cobramentos por dispositivo",
