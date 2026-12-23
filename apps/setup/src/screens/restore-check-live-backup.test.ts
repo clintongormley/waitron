@@ -208,7 +208,20 @@ it("the old-box question's sentence replaces the line, and the row and both butt
   expect(button(el, "use-live")!.variant).toBe("primary");
   expect(button(el, "restore")!.variant).toBe("secondary");
   await press(el, "[data-test=old-box-gone]");
-  expect(await redLines(el)).toEqual([NEWER]);
+  expect(q(el, "[data-test=old-box-reason]")).not.toBeNull();
+  expect(await redLines(el)).toEqual([]);
+});
+
+it("the question about the replacement box, with its own sentence, keeps the line away", async () => {
+  const el = await mount({
+    preview: checkPreview({ liveLocation: LIVE, successorNodeId: null }),
+  });
+  expect(q(el, "#successor-reason")).not.toBeNull();
+  expect(await redLines(el)).toEqual([]);
+  expect(labels(el)).toContain("Live backup");
+  expect(button(el, "use-live")!.variant).toBe("primary");
+  await press(el, "#restore-before-newer");
+  expect(await redLines(el)).toEqual([]);
 });
 
 it("leaves the row and the button off the waiting page and the page of a backup it cannot restore", async () => {

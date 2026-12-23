@@ -233,6 +233,18 @@ it("Back returns to the file's check page with its warning and nothing ticked, t
   expect(api.previewBucketRestore).toHaveBeenCalledTimes(2);
 });
 
+it("Choose another backup, when the live backup cannot be restored, returns to the file", async () => {
+  const { app, api, check } = await mountNewer();
+  api.previewBucketRestore.mockImplementation(async () => ({
+    ...structuredClone(RESTORABLE_PREVIEW),
+    nodeRecoveryKeyName: null,
+  }));
+  await userEvent.click(inside(check, "use-live")!);
+  const cannot = await locationCheck(app);
+  await userEvent.click(inside(cannot, "another")!);
+  await expectFileCheck(app);
+});
+
 it("Back to a file whose live backup the box no longer finds shows the page without the warning", async () => {
   const { app, api } = await useLive();
   const check = await locationCheck(app);

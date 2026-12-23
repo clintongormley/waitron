@@ -478,11 +478,14 @@ export class SetupRestoreCheck extends LitElement {
     return this.source === "file" ? this.preview?.liveLocation : undefined;
   }
 
-  /** `answer`, or that the live backup is newer when nothing said since the last change stands. */
+  /**
+   * `answer`, or that the live backup is newer when nothing said since the last change stands. A
+   * question below the ticks brings its own red sentence, and the page shows one at a time.
+   */
   #redLine(answer: string): string {
-    if (this.#liveBackup === undefined) return answer;
-    const stands = !this.answeredSince && (answer !== "" || this.#askingOldBox);
-    return stands ? answer : t("restore.review.live_newer");
+    const questioned = this.#askingOldBox || this.preview?.successorNodeId !== undefined;
+    if (this.#liveBackup === undefined || questioned) return answer;
+    return answer !== "" && !this.answeredSince ? answer : t("restore.review.live_newer");
   }
 
   #facts(preview: RecoveryBackupPreview, checkPage: boolean): TemplateResult {
