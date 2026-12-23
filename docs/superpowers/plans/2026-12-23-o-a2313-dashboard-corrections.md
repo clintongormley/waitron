@@ -109,6 +109,24 @@ files:
 
 ## PR 1b · Settle an overpaid bill: Keep as tip and card refunds
 
+Before building, bring in PR 1a and current main. Check the refund paths against #6918.
+The watcher confirmed the till's refund rights on 23 December at 19:06
+(`~/waitron-campaign-o/questions.md`). The owner's 19:15 answer covers PR 1d only.
+
+- Extract `visibleOrderPerson` from `mountOrdersApi` for both route files. Keep the
+  visibility check on each request, including Check again. Retry a lost answer with
+  the same submission id. For a provider check from a newly opened bill, reuse
+  the existing resolver after checking the bill and refund together and checking
+  permissions. The manager route in `payments-refunds-routes.ts:204` takes a refund
+  id and checks for a stuck refund. It has no bill parameter.
+- Keep issuing on the till path. For a dashboard refund of settled excess, skip
+  issuing both immediately and on recovery. Test that confirmation records the
+  refund once without creating another receipt. Keep the reopened-bill refusal.
+- Share the offer mapping from `give-back-lines.ts` (`refundChoices`,
+  `refundMethodName`, `refundMaximum`) with the dashboard alongside `wayLines`.
+  Leave the till's method descriptions on the till. Give staged choices and
+  terminal confirmation a `draftScopeFor` scope and test leaving with unsaved changes.
+
 Settled bills only. Only cards are offered until PR 1c, so a single card is plain text, not a choice, and with two the first listed is chosen, as on the till when Cash is not offered (`give-back-dialog.ts:309-320`). Until PR 1c a bill paid only in cash shows Keep as tip alone (03n), and the warning keeps "Settle them in Find a bill or receipt on a till". If it passes 900 product lines, the box's half goes first as its own PR.
 
 - [ ] **Who is acting.** New `acting-person.ts`: a till session or a dashboard login, with one check that they are still signed in and one for a permission. `refundPayment` and `keepOverpaidAsTip` take it and accept the dashboard as origin. Till behaviour and its tests stay unchanged.
@@ -123,7 +141,7 @@ Settled bills only. Only cards are offered until PR 1c, so a single card is plai
 - [ ] `Design rule change:` (places are in DESIGN.md at `9db77ec32e`, here and in the later PRs)
   - A new pattern between lines 1786 and 1788, "### A closed bill's money (Dashboard)": "View details is 576 px wide, with the table, the bill and when it opened under its title. It starts with the bill's totals and payments, drawn as on the till. An overpaid bill has Refund €5.00 and Keep €5.00 as tip, two outlined buttons, each the window's width. While a card refund waits, both go and Check again is the main button at the right of the foot. A table the day close closed reads 'closed Today 05:00 when the day closed'."
   - Line 1363: after "under a closed receipt" add "and in the Dashboard's View details", with the pieces' new path.
-  - After line 2900: a new entry, "A closed bill (View details, Refund)", naming the approved pictures.
+  - After line 2900 add "A closed bill (View details, Refund)" with drawings 02 and 03. Record approval only once the owner gives it.
   - Line 2751: after "the same on a day and on a range." add "Each bill is a link that opens it over the page."
 
 Land-check:
@@ -177,6 +195,7 @@ files:
 - apps/till/src/screens/find-tip-sheet.ts
 - apps/till/src/widgets/bill-refund-dialog.ts
 - apps/till/src/widgets/give-back-dialog.ts
+- apps/till/src/widgets/give-back-lines.ts
 - apps/till/src/widgets/give-back-steps.ts
 - apps/till/src/widgets/give-back-under-way.ts
 - apps/till/src/widgets/till-amount-entry.ts
