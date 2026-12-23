@@ -1,10 +1,23 @@
+import {
+  cancelItemHttp,
+  compWholeBill,
+  reasonIdOf,
+  COMP_BILL_REASON,
+} from "./testing/cancel-line.js";
 import { randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { and, isNull, eq, sql } from "drizzle-orm";
 import { beforeEach, expect, it, vi } from "vitest";
-import { incidents, billPayments, openVenueDatabase, workingOrders } from "@waitron/db";
+import {
+  billDiscounts,
+  deviceProfiles,
+  incidents,
+  billPayments,
+  openVenueDatabase,
+  workingOrders,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { CheckoutAmountMismatch, payments, type PolledPaymentProvider } from "@waitron/payments";
@@ -899,4 +912,91 @@ it("keeps a released payment failed when a paid lookup returns late", async () =
     await venue.db.select().from(payments).where(eq(payments.paymentRef, paymentRef)),
   ).toMatchObject([{ state: "failed", externalRef: null }]);
   expect(fiscalRecordCount(venue, workingOrderId)).toBe(0);
+});
+
+it("blocks staff changes to an unpaid guest order through adjustments, cancellation and deferred close", async () => {
+  const { workingOrderId: id } = await customerOrder();
+  const check = async (action: string, fields: Record<string, unknown>) => {
+    const { workingOrderId } = await customerOrder();
+    const url = "/api/working-orders/" + workingOrderId + "/";
+    const reply = await send(venue.app, venue.cookie, "POST", url + action, {
+      expectedRevision: 0,
+      expectedEdit: null,
+      ...fields,
+    });
+    expect.soft(reply.json.code, action).toBe("working_order.not_open");
+  };
+  await check("adjustments", {
+    submissionId: randomUUID(),
+    lineId: null,
+    note: null,
+    action: "discount_percent",
+    percentBp: 1000,
+    reasonId: await inTx(venue, (tx) => reasonIdOf(tx, COMP_BILL_REASON)),
+  });
+  const cancel = await cancelItemHttp(venue.db, venue.app, venue.cookie, id, 1);
+  expect.soft(cancel.json.code, "cancel-item").toBe("working_order.not_open");
+  await inTx(venue, (tx) =>
+    tx
+      .update(deviceProfiles)
+      .set({ capabilities: ["close-deferred"] })
+      .where(eq(deviceProfiles.name, "Counter till")),
+  );
+  await check("close-deferred", {
+    submissionId: randomUUID(),
+    expectedTotal: "25.00",
+    invoiceType: "F2",
+    recipient: null,
+    delivery: null,
+    receiptLanguage: "es-ES",
+    partyFinish: null,
+  });
+});
+
+it("blocks staff changes to a copied unpaid guest order", async () => {
+  const { workingOrderId: id } = await customerOrder();
+  await inTx(venue, (tx) =>
+    tx.update(workingOrders).set({ beforeRestore: true }).where(eq(workingOrders.id, id)),
+  );
+  const reply = await send(
+    venue.app,
+    venue.cookie,
+    "POST",
+    "/api/working-orders/" + id + "/copied-bill-answer",
+    { expectedRevision: 0, expectedEdit: null, answer: "normal" },
+  );
+  expect(reply.json.code).toBe("working_order.not_open");
+});
+
+it("blocks staff changes to a discount on an unpaid guest order", async () => {
+  const id = randomUUID();
+  await inTx(venue, (tx) =>
+    createOpenOrder(
+      tx,
+      venue.cfg,
+      id,
+      [{ menuItemId: venue.offerFor("Steak"), quantity: "1" }],
+      null,
+    ),
+  );
+  await compWholeBill(venue, id, 1000);
+  const [discount] = await venue.db
+    .select()
+    .from(billDiscounts)
+    .where(eq(billDiscounts.workingOrderId, id));
+  const [order] = await inTx(venue, (tx) =>
+    tx
+      .update(workingOrders)
+      .set({ source: "customer", deviceId: null })
+      .where(eq(workingOrders.id, id))
+      .returning(),
+  );
+  const reply = await send(
+    venue.app,
+    venue.cookie,
+    "DELETE",
+    "/api/working-orders/" + id + "/discounts/" + discount!.id,
+    { submissionId: randomUUID(), expectedRevision: order!.revision, expectedEdit: null },
+  );
+  expect(reply.json.code).toBe("working_order.not_open");
 });
