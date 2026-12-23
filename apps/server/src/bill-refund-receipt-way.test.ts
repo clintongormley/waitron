@@ -1,9 +1,16 @@
 import { randomUUID } from "node:crypto";
-import { sql, type SQL } from "drizzle-orm";
+import { eq, sql, type SQL } from "drizzle-orm";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
-import { taxpayer } from "@waitron/db";
+import {
+  adjustments,
+  billDiscounts,
+  taxpayer,
+  workingOrderLines,
+  workingOrders,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { AppError } from "@waitron/shared";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import {
   fiscalRecordCount,
@@ -13,6 +20,7 @@ import {
   send,
   statusOf,
   type Answer,
+  type BillVenue,
 } from "./testing/bill-venue.js";
 import { observedBillActionBody } from "./testing/bill-action-fixture.js";
 import { chooseFullInvoice } from "./testing/full-invoice-give-back.js";
@@ -22,7 +30,12 @@ import {
   type ReopenedSettleVenue,
 } from "./testing/reopened-settle-venue.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
-import { billRevisionOf, dishesOf, reopenInPlace } from "./testing/split-after-print-fixture.js";
+import {
+  billRevisionOf,
+  dishesOf,
+  printed,
+  reopenInPlace,
+} from "./testing/split-after-print-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { alertsOf } from "./testing/undelivered-alerts.js";
 import "./errors.js";
@@ -49,6 +62,7 @@ const {
   settledTwoCardBill,
   discountDish,
   reopenedWithDiscount,
+  closeReopenedByPrint,
   tenderRefundsOf,
 } = settledBillSteps(venue);
 const { ok, ownSale, correctivesOf, reopeningsOf, printersOf, emailedTo, email, printOnFirstTill } =
@@ -58,9 +72,11 @@ const KNOWN = "known@example.test";
 const CHOSEN = "chosen@example.test";
 const PRINT = { medium: "print" };
 const toEmail = (recipient: string) => ({ medium: "email", recipient });
+const TO_CHOSEN = toEmail(` ${CHOSEN} `);
 
 const invoiceEmailAvailable = () => Promise.resolve(true);
-const emailing = () => venue().appWith({ invoiceEmailAvailable });
+const emailing = (more: Parameters<BillVenue["appWith"]>[0] = {}) =>
+  venue().appWith({ invoiceEmailAvailable, ...more });
 
 /** `bill`, its receipt emailed to the known address, reopened and €9.50 overpaid. */
 async function overpaid<B extends { tabId: string }>(bill: B) {
@@ -109,63 +125,87 @@ function tillMayNotPrint() {
   );
 }
 
+const tillHasNoPrinter = () =>
+  untilTestEnds(
+    sql`update devices set receipt_printer_id = null where id = ${venue().deviceId}`,
+    sql`update devices set receipt_printer_id = ${v.printer1} where id = ${venue().deviceId}`,
+  );
+
+const options = (billId: string, { app = emailing(), cookie = venue().cookie } = {}) =>
+  send(app, cookie, "GET", `/api/invoice-delivery-options?orderId=${billId}`);
+
+/** What the till is told about the correction due on the bill. */
+async function correctionDue(billId: string, asked?: Parameters<typeof options>[1]) {
+  const answer = await options(billId, asked);
+  ok(answer);
+  return answer.json.correctionDue;
+}
+
+/** The till that may not print receipts takes no payment either until the test ends. */
+function cashTillTakesNoPayment() {
+  const { capabilities } = venue().db.get<{ capabilities: string }>(
+    sql`select capabilities from device_profiles where name = 'Cash till'`,
+  )!;
+  expect(capabilities).not.toContain("print-receipt");
+  const set = (value: string) =>
+    sql`update device_profiles set capabilities = ${value} where name = 'Cash till'`;
+  untilTestEnds(set(JSON.stringify(["take-orders"])), set(capabilities));
+}
+
+/** The bill's stored rows that pricing it for a correction can write. */
+const storedRows = (billId: string) =>
+  inTx(venue(), async (tx) => ({
+    bill: await tx.select().from(workingOrders).where(eq(workingOrders.id, billId)),
+    lines: await tx
+      .select()
+      .from(workingOrderLines)
+      .where(eq(workingOrderLines.workingOrderId, billId)),
+    held: await tx.select().from(billDiscounts).where(eq(billDiscounts.workingOrderId, billId)),
+    given: await tx.select().from(adjustments).where(eq(adjustments.workingOrderId, billId)),
+  }));
+
 describe("a refund that closes a reopened bill, with a choice for the corrected receipt", () => {
-  it("emails it to the address chosen, not the one the box knows", async () => {
-    const bill = await overpaidCashBill();
-
-    const receipt = receiptIn(await refundExtra(bill, toEmail(` ${CHOSEN} `)));
-
-    const [corrective] = correctivesOf(bill.saleId);
-    expect(await emailedTo(corrective!.id)).toEqual([{ recipient: CHOSEN }]);
-    expect(printersOf(corrective!.id)).toEqual([]);
-    expect(receipt).toEqual({ way: "emailed", recipient: CHOSEN });
-  });
-
-  it("prints it when Print is chosen, though the box knows an address", async () => {
-    const bill = await overpaidCashBill();
-
-    const receipt = receiptIn(await refundExtra(bill, PRINT));
-
-    const [corrective] = correctivesOf(bill.saleId);
-    expect(printersOf(corrective!.id)).toEqual([{ printerId: v.printer1 }]);
-    expect(await emailedTo(corrective!.id)).toEqual([]);
-    expect(receipt).toEqual({ way: "printed" });
-  });
-
-  it("lists it under Alerts when Print is chosen on a till that may not print", async () => {
-    const bill = await overpaidCashBill();
-    tillMayNotPrint();
+  it.each([
+    { what: "an address, not the known one", receipt: TO_CHOSEN },
+    { what: "Print, though an address is known", receipt: PRINT },
+    { what: "an address, for a full invoice", receipt: TO_CHOSEN, full: true },
+    { what: "Print, for a full invoice", receipt: PRINT, full: true },
+    {
+      what: "Print, on a till that may not print",
+      receipt: PRINT,
+      setUp: tillMayNotPrint,
+      way: "listed",
+    },
+    { what: "an email the box cannot send", receipt: TO_CHOSEN, canEmail: false },
+    {
+      what: "that email, on a till with no printer",
+      receipt: TO_CHOSEN,
+      canEmail: false,
+      setUp: tillHasNoPrinter,
+      way: "listed",
+    },
+  ])("delivers it: $what", async ({ receipt, full = false, canEmail = true, setUp, way }) => {
+    const bill = await overpaidCashBill(full);
+    setUp?.();
+    const emailed = receipt === TO_CHOSEN && canEmail;
+    const said = emailed ? { way: "emailed", recipient: CHOSEN } : { way: way ?? "printed" };
+    const app = canEmail ? emailing() : venue().app;
     const submissionId = randomUUID();
 
-    const receipt = receiptIn(await refundExtra(bill, PRINT, { submissionId }));
+    expect(receiptIn(await refundExtra(bill, receipt, { app, submissionId }))).toEqual(said);
 
-    const [corrective] = correctivesOf(bill.saleId);
-    expect(printersOf(corrective!.id)).toEqual([]);
-    expect(await emailedTo(corrective!.id)).toEqual([]);
-    expect(await alertsOf(venue(), corrective!.id)).toEqual(["failed"]);
-    expect(receipt).toEqual({ way: "listed" });
-    await printOnFirstTill(corrective!.id);
-    expect(receiptIn(await refundExtra(bill, PRINT, { submissionId }))).toEqual({ way: "listed" });
-  });
-
-  it.each([
-    ["prints it", true, "printed"],
-    ["lists it at a till with no printer", false, "listed"],
-  ])("%s when an email is chosen that the box cannot send", async (_name, printer, way) => {
-    const bill = await overpaidCashBill();
-    if (!printer)
-      untilTestEnds(
-        sql`update devices set receipt_printer_id = null where id = ${venue().deviceId}`,
-        sql`update devices set receipt_printer_id = ${v.printer1} where id = ${venue().deviceId}`,
-      );
-
-    const answer = await refundExtra(bill, toEmail(CHOSEN), { app: venue().app });
-
-    expect(receiptIn(answer)).toEqual({ way });
-    const [corrective] = correctivesOf(bill.saleId);
-    expect(await emailedTo(corrective!.id)).toEqual([]);
-    expect(printersOf(corrective!.id)).toHaveLength(printer ? 1 : 0);
+    const { id } = correctivesOf(bill.saleId)[0]!;
+    const { customer } = venue().db.get<{ customer: string | null }>(
+      sql`select counterparty_tax_id as customer from sales where id = ${id}`,
+    )!;
+    expect(customer !== null).toBe(full);
+    expect(await emailedTo(id)).toEqual(emailed ? [{ recipient: CHOSEN }] : []);
+    expect(printersOf(id)).toEqual(said.way === "printed" ? [{ printerId: v.printer1 }] : []);
+    expect(await alertsOf(venue(), id)).toEqual(said.way === "listed" ? ["failed"] : []);
     expect(await statusOf(venue(), bill.tabId)).toBe("settled");
+    if (said.way !== "listed") return;
+    await printOnFirstTill(id);
+    expect(receiptIn(await refundExtra(bill, receipt, { app, submissionId }))).toEqual(said);
   });
 
   it("refuses a choice it cannot read before anything is written", async () => {
@@ -208,11 +248,7 @@ describe("a refund that closes a reopened bill, with a choice for the corrected 
   it("files and emails one correction for a refund spread over two payments, at the last", async () => {
     const { tabId, cardA, cardB, saleId } = await overpaid(await settledTwoCardBill());
     const part = (paymentId: string, amount: string) =>
-      refund(tabId, paymentId, amount, {
-        overpaid: true,
-        app: emailing(),
-        receipt: toEmail(CHOSEN),
-      });
+      refund(tabId, paymentId, amount, { overpaid: true, app: emailing(), receipt: TO_CHOSEN });
 
     const first = await part(cardA, "4.00");
     expect(correctivesOf(saleId)).toEqual([]);
@@ -343,24 +379,104 @@ describe("a refund that closes a reopened bill, with a choice for the corrected 
 
     expect(await emailedTo(correctivesOf(saleId)[0]!.id)).toEqual([{ recipient: KNOWN }]);
   });
+});
 
+describe("the correction due on a reopened bill, in the invoice delivery options", () => {
   it.each([
-    ["emails it to the address chosen", toEmail(CHOSEN), [CHOSEN], 0],
-    ["prints it on the receipt printer when Print is chosen", PRINT, [], 1],
-  ])("of a full invoice, %s", async (_name, receipt, recipients, prints) => {
-    const bill = await overpaidCashBill(true);
+    ["a receipt", false],
+    ["a full invoice", true],
+  ])(
+    "names the address the box would email %s's to, leaving the bill's rows as they were",
+    async (_name, fullInvoice) => {
+      const { tabId } = await overpaidCashBill(fullInvoice);
+      const before = await storedRows(tabId);
 
-    ok(await refundExtra(bill, receipt));
+      expect(await correctionDue(tabId)).toEqual({ fullInvoice, emailedTo: KNOWN });
 
-    const [corrective] = correctivesOf(bill.saleId);
-    expect(
-      venue().db.get<{ customer: string | null }>(
-        sql`select counterparty_tax_id as customer from sales where id = ${corrective!.id}`,
-      )!.customer,
-    ).not.toBeNull();
-    expect((await emailedTo(corrective!.id)).map(({ recipient }) => recipient)).toEqual(recipients);
-    expect(printersOf(corrective!.id)).toEqual(
-      Array.from({ length: prints }, () => ({ printerId: v.printer1 })),
-    );
+      expect(await storedRows(tabId)).toEqual(before);
+    },
+  );
+
+  it("is absent for a bill closed overpaid or reopened unchanged, and names no address after a print", async () => {
+    const { tabId } = await overpaidCashBill();
+    await closeReopenedByPrint(tabId);
+
+    expect(await correctionDue(tabId)).toBeUndefined();
+    ok(await reopenInPlace(venue(), tabId));
+    expect(await correctionDue(tabId)).toBeUndefined();
+    ok(await discountDish(tabId, "Croquettes", "2.00"));
+    expect(await correctionDue(tabId)).toEqual({ fullInvoice: false });
+  });
+
+  it("is due on a printed bill reopened while part paid, whose refund then files it and emails it as chosen", async () => {
+    const { tabId } = await printed(venue(), await seatedWith(venue(), "Octopus", "Croquettes"));
+    const paymentId = await pay(tabId, "cash", "25.00");
+    expect(await statusOf(venue(), tabId)).toBe("placed");
+    await reopenedWithDiscount(tabId);
+    const due = await correctionDue(tabId);
+
+    const refunded = await refund(tabId, paymentId, "4.50", {
+      overpaid: true,
+      app: emailing(),
+      receipt: TO_CHOSEN,
+    });
+
+    ok(refunded);
+    expect(refunded.json.receipt).toEqual({ way: "emailed", recipient: CHOSEN });
+    const correctives = correctivesOf(await ownSale(tabId));
+    expect(correctives).toHaveLength(1);
+    expect(await emailedTo(correctives[0]!.id)).toEqual([{ recipient: CHOSEN }]);
+    expect(await statusOf(venue(), tabId)).toBe("settled");
+    expect(due).toEqual({ fullInvoice: false });
+  });
+
+  it("is due on a bill with no dish left", async () => {
+    const { tabId: billId } = await overpaidCashBill();
+    const { tabId: other } = await seatedWith(venue(), "Octopus");
+    // Written directly: the till's moves refuse to empty a bill that still holds its payment.
+    venue().db.run(sql`update working_order_lines
+      set working_order_id = ${other}, line_no = line_no + 100 where working_order_id = ${billId}`);
+    expect((await storedRows(billId)).lines).toEqual([]);
+
+    expect(await correctionDue(billId)).toEqual({ fullInvoice: false, emailedTo: KNOWN });
+  });
+
+  it("names the address only to a till that takes payments, proves its device, and can email it", async () => {
+    const { tabId } = await overpaidCashBill();
+    const mayNotPrint = { cookie: venue().cookieNoCard };
+    const unproven = { cookie: venue().cookie.split("; ")[0]! };
+
+    expect(await correctionDue(tabId, mayNotPrint)).toEqual({
+      fullInvoice: false,
+      emailedTo: KNOWN,
+    });
+    for (const asked of [unproven, { app: venue().app }])
+      expect(await correctionDue(tabId, asked)).toEqual({ fullInvoice: false });
+    cashTillTakesNoPayment();
+    expect(await correctionDue(tabId, mayNotPrint)).toEqual({ fullInvoice: false });
+  });
+
+  it("is left out when working it out is refused, and any other failure surfaces", async () => {
+    const { tabId: billId } = await overpaidCashBill();
+    const failing = (error: Error) =>
+      emailing({
+        backend: Object.create(venue().backend, {
+          assertRecordableAt: {
+            value: () => {
+              throw error;
+            },
+          },
+        }) as BillVenue["backend"],
+      });
+
+    const { correctionDue: due, ...rest } = (await options(billId)).json;
+    expect(due).toBeDefined();
+    const refused = await options(billId, {
+      app: failing(new AppError("sale.correction_unsupported", { saleId: billId })),
+    });
+
+    ok(refused);
+    expect(refused.json).toEqual(rest);
+    expect((await options(billId, { app: failing(new Error("broken")) })).status).toBe(500);
   });
 });
