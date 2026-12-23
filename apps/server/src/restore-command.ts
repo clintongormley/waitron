@@ -90,7 +90,7 @@ const clock = (): Date => new Date();
  * Each restore form words these as one message of its own. A version 1 file names no key, so a
  * wrong key and a damaged file are not told apart there. A version 2 file's header names its master
  * key's id, which anyone can compute from a candidate key, and `headerOpeningKey` refuses a key that
- * does not match it before decrypting; a refusal here under a matching key is a damaged file.
+ * does not match it before decrypting.
  */
 const DECRYPT_PHASE_CODES: ReadonlySet<string> = new Set([
   "recovery.passphrase_invalid",
@@ -215,7 +215,7 @@ async function restoreArtifact(
       deps.out(
         opening.underMasterKey
           ? BACKUP_FILE_DAMAGED
-          : "restore failed: wrong recovery key or corrupt artifact",
+          : "restore failed: wrong recovery key, or the backup is damaged or was changed after it was made",
       );
     } else {
       deps.out(

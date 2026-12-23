@@ -43,7 +43,8 @@ import type { BackupVerificationRequest } from "../backup-verification-protocol.
 import { mintSelfSignedServerCert } from "../self-signed-cert.js";
 import type { BackupVerificationDeps } from "../backup-verification.js";
 import { mintMasterKey } from "./master-key.js";
-import { HELD_MASTER_KEY } from "./recovery-key.js";
+import { remarked } from "./backup-mark.js";
+import { HELD_BACKUP_FRAME, HELD_MASTER_KEY } from "./recovery-key.js";
 import { sealNodeState } from "../sealed-state.js";
 
 export const verificationNode = {
@@ -375,7 +376,10 @@ export function useBackupVerificationFixture() {
       now: () => new Date(verificationTime),
     };
     async function seal(next: readonly ArchiveEntry[] = entries) {
-      const bytes = await encryptArtifactAsync(packArchive([...next]), key);
+      const bytes = await encryptArtifactAsync(
+        packArchive(remarked(next, HELD_BACKUP_FRAME.backupKey)),
+        key,
+      );
       await writeFile(deps.artifactPath, bytes);
       request.archive.sha256 = createHash("sha256").update(bytes).digest("hex");
       request.archive.bytes = bytes.length;

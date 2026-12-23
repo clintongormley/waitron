@@ -9,7 +9,12 @@ describes its inputs, private scratch folder, deadline and cleanup requirements.
 
 Build from the selected source revision. It must include `COPY_KEY_ENTRY`
 (`apps/server/src/archive-entries.ts`): a build without it refuses every Cloud copy that holds
-`restore-key.json`, as `archive_invalid` when nothing else about the copy is refused first. Read
+`restore-key.json`, as `archive_invalid` when nothing else about the copy is refused first. It must
+also include `BACKUP_MARK_ENTRY` (`apps/server/src/archive-entries.ts`), because a build without it
+refuses, in the same way, every copy that holds `backup-mark.json`. A build with it refuses a copy
+that has no mark or a malformed one. It cannot tell whether the mark matches the copy, so a passed
+check does not show that a copy is unchanged; the restore
+[checks that](../developers/conventions-data.md#a-restore-refuses-a-backup-changed-after-it-was-made). Read
 `currentBackupVerificationTarget()` and `BACKUP_VERIFICATION_MODULES` from that build's
 `backup-verification.js`; use the image's `/app/drizzle` migrations. Do not reconstruct the
 target from a saved table of digests. Record the source revision, runtime fingerprint, complete

@@ -1,5 +1,6 @@
 import { allocationRows } from "@waitron/fiscal-verifactu/test/allocation-rows.js";
 import { WRONG_MASTER_KEY } from "./testing/master-key.js";
+import { remarked } from "./testing/backup-mark.js";
 import { seriesWithNextNumber, advanceSeriesTo } from "@waitron/db/testing/seed.js";
 import {
   external,
@@ -24,7 +25,8 @@ import {
 } from "../test/hour-recovery-host.js";
 import { recoverySelectPastWaits, selectPastWaits } from "./testing/hour-test-clock.js";
 import { Agent } from "undici";
-import { loadKeyRing } from "@waitron/credentials";
+import { backupKey, loadKeyRing } from "@waitron/credentials";
+import { decodeMasterKeyCode } from "@waitron/shared";
 import { establishNodeIdentity } from "./node-identity.js";
 import { ensureBoxSecrets } from "./box-secrets.js";
 import { startServer, type StartedServer } from "./boot.js";
@@ -806,7 +808,10 @@ describe("selected-hour admission before archive placement", () => {
     manifest.bytes = Buffer.from(JSON.stringify(metadata));
     const copy = await validateArtifact({
       ...f.restore,
-      artifact: encryptArtifact(packArchive(entries), "archive password"),
+      artifact: encryptArtifact(
+        packArchive(remarked(entries, backupKey(decodeMasterKeyCode(f.restore.masterKey), 1))),
+        "archive password",
+      ),
     });
     try {
       await expect(

@@ -13,7 +13,12 @@ import { packArchive, type ArchiveEntry } from "./backup-archive.js";
 import { encryptArtifact, encryptArtifactUnderBackupKey } from "./artifact-cipher.js";
 import { backupKeyFrameInput } from "./backup-key-record.js";
 import { packSealedArchive } from "./testing/master-key-archive.js";
-import { HELD_BACKUP_KEY, HELD_MASTER_KEY_TEXT } from "./testing/recovery-key.js";
+import { markUnder } from "./testing/backup-mark.js";
+import {
+  HELD_BACKUP_FRAME,
+  HELD_BACKUP_KEY,
+  HELD_MASTER_KEY_TEXT,
+} from "./testing/recovery-key.js";
 import { validateArtifactFile } from "./restore.js";
 import * as fileIo from "./artifact-file-io.js";
 import { validateBackupArtifactFile as validate } from "./backup-verification-archive.js";
@@ -53,6 +58,7 @@ async function fixture() {
     },
     { name: "secrets/secrets.env", bytes: Buffer.from("private-vault-input") },
   ];
+  entries.push(markUnder(entries, HELD_BACKUP_FRAME.backupKey));
   const archive = {
     sha256: "a".repeat(64),
     bytes: 1,
@@ -94,6 +100,26 @@ async function refuses(f: Fixture, expected: Record<string, unknown> = invalid) 
 }
 
 describe("authenticated verification archive", () => {
+  it.each([
+    ["no mark", "mark_missing", () => []],
+    ["two marks", "mark_invalid", (mark: ArchiveEntry) => [mark, mark]],
+    [
+      "a mark with a bad key number",
+      "mark_invalid",
+      (mark: ArchiveEntry) => [
+        {
+          ...mark,
+          bytes: Buffer.from(Buffer.from(mark.bytes).toString().replace(':1,"mac', ':0,"mac')),
+        },
+      ],
+    ],
+  ])("refuses a copy with %s", async (_mode, reason, marks) => {
+    const f = await fixture();
+    const mark = f.entries.pop()!;
+    f.entries.push(...marks(mark));
+    await seal(f);
+    await refuses(f, { code: "backup.archive_invalid", params: { reason } });
+  });
   it("owns a protected extracted database, retains ciphertext and exposes no stream source identity", async () => {
     const f = await fixture();
     const encrypted = await seal(f);

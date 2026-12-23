@@ -23,7 +23,8 @@ import { packArchive, type ArchiveEntry } from "./backup-archive.js";
 import { encryptArtifact } from "./artifact-cipher.js";
 import { buildManifest } from "./backup-manifest.js";
 import { validateBackupArtifactFile } from "./backup-verification-archive.js";
-import { HELD_MASTER_KEY } from "./testing/recovery-key.js";
+import { remarked } from "./testing/backup-mark.js";
+import { HELD_BACKUP_FRAME, HELD_MASTER_KEY } from "./testing/recovery-key.js";
 import { sealingPublicKey } from "@waitron/credentials";
 import { sealNodeState } from "./sealed-state.js";
 import { placeBackupData, placeBackupDatabase } from "./backup-data-placement.js";
@@ -204,7 +205,10 @@ async function fixture() {
 }
 type Fixture = Awaited<ReturnType<typeof fixture>>;
 async function seal(f: Fixture) {
-  const bytes = encryptArtifact(packArchive(f.entries), f.recoveryKey);
+  const bytes = encryptArtifact(
+    packArchive(remarked(f.entries, HELD_BACKUP_FRAME.backupKey)),
+    f.recoveryKey,
+  );
   await writeFile(f.artifactPath, bytes);
   return bytes;
 }

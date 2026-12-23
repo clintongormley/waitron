@@ -5829,19 +5829,60 @@ or throws; the returned database copy keeps its own cleanup. Capacity refusals u
 bytes and 16 MiB total; database chunks are 64 KiB and `db.dump` has no metadata size cap.
 
 A backup archive holds `manifest.json`, `db.dump`, `node.dump`, any module state files,
-`secrets/trading.env` and `sealed.wsp`, the other recovery files sealed to the venue's master key.
+`secrets/trading.env`, `sealed.wsp` (the other recovery files sealed to the venue's master key) and
+`backup-mark.json`, [the mark](#a-restore-refuses-a-backup-changed-after-it-was-made).
 The copy sent to Waitron Cloud has one more, `restore-key.json` (`cloudCopyKeyEntry`,
 `apps/server/src/archive-entries.ts`): version 1, the master key's id and day, the backup key's
 number, and the salt and frame key of one version 2 backup file. Each copy gets a new salt, so its
 key does not open another backup. With it Cloud can write that copy as a file the restore page opens
 with the venue's master key. Whatever writes the file must keep the salt, because the key fits only
 that salt, and must make a fresh random nonce for every file: two files under one key and one nonce
-break the encryption. Whoever holds the entry can also write a changed file that the master key
-opens. The entry counts towards the metadata limits above. Restore does not use its contents, and
-refuses a second one as it does any repeated name (`restore.unsafe_entry_path`). A build that lacks
-only this entry's name refuses a copy that has it (`restore.unexpected_entry`), so the verifier that
-checks Cloud copies has to be built from a revision that knows the entry. The box's own backup files
-never hold it.
+break the encryption. Whoever holds the entry can also change the other entries in a file that the
+master key opens, but cannot make the mark for them, so a restore refuses that file. The entry
+counts towards the metadata limits above. Restore does not use its contents, and refuses a
+second one as it does any repeated name (`restore.unsafe_entry_path`). A build that lacks only this entry's name refuses a copy that has it (`restore.unexpected_entry`), so the verifier that
+checks Cloud copies has to be built from a revision that knows this entry and `backup-mark.json`. The
+box's own backup files never hold `restore-key.json`.
+
+### A restore refuses a backup changed after it was made
+
+`backup-mark.json` (`apps/server/src/backup-mark.ts`) holds `version` (1), `keyNumber` (the backup
+key's number) and `mac`: an HMAC-SHA-256, in hex, over a JSON list of `[name, SHA-256, length]` for
+every other entry, in the archive's order. Its key is derived from the backup key with the label
+`waitron.backup-mark.v1`. The mark covers what the backup holds and not its encryption, so the same
+mark is good in the box's own file, in Cloud's copy and in the file Cloud's portal writes from that
+copy, as long as the entries are passed on unchanged and in order. `restore-key.json` is not
+covered: only Cloud's copy has it, and a restore uses nothing in it.
+
+`validateArtifactFile` (`apps/server/src/restore.ts`) checks the mark before it returns the copy, so
+before anything is migrated or put in place. Unpacking, the manifest and entry checks, and opening
+the sealed recovery files come first. The key it checks with is the first of these it has:
+
+1. backup key `keyNumber` of the master key the person typed;
+2. a backup key the caller passes as `markKey`, which only Cloud's test fixture does;
+3. the backup key that opened a version 2 file.
+
+It never takes a key from inside the file, because `sealed.wsp` is sealed with a public key anyone
+who can read the database can use. Cloud's own copy is opened with Cloud's key, which is none of the
+three, so without a master key or `markKey` it is refused. The exception is a staged restore after
+its restart: the box no longer holds the master key, and the sealed files it opened before the
+restart are accepted only with a file of the same SHA-256, whose mark was checked then.
+
+Each refusal is `backup.archive_invalid`, with the reason `mark_missing`, `mark_invalid` (not JSON,
+a bad field, or two marks), `mark_mismatch` or `mark_unchecked` (no key to check with). Every backup
+file needs a mark, wherever it came from (signing: owner, 2026-12-23; every file, not only Cloud's:
+watcher, 2026-12-23), because the holder of a Cloud copy's key can write a file
+in the same form as the box's own.
+
+The verifier that checks Cloud copies has no key for the mark. It refuses a copy without exactly one
+well-formed mark, and does not detect a mark that does not match. The mark also does not stop an
+old, unchanged backup being offered as the newest, or a backup made by somebody who has the master
+key or any backup key derived from it. A new backup key does not shut out the holder of an old one,
+because the mark names its own key number; a new master key does, except in a restore where the old
+master key is typed. The continuous copy has no mark.
+
+`apps/server/src/backup-mark.test.ts` tries the changes, as a file in the box's form and in Cloud's
+own wrapping.
 
 The real SQLite roundtrip in `apps/server/src/restore-artifact-file.test.ts` captures through the
 scheduled sweep, stores and retrieves through the local file backend, then runs default placement,
@@ -5929,6 +5970,8 @@ handles to close and scratch to be removed; uncertain cleanup returns `unavailab
 You can run this entry with programs and worker threads denied. Placement writes the venue and
 node database copies inside the verification scratch folder. The verifier checks the archive's
 readable trading identity and looks up the sealed packet's recipient in the copy's `master_keys`.
+It refuses a copy without a well-formed [mark](#a-restore-refuses-a-backup-changed-after-it-was-made)
+but cannot tell whether the mark matches.
 It checks and places the database without opening the packet. Module checks compare opaque
 credential rows and check their stored shape, references and public evidence. Use a test restore to check whether the
 credentials, TLS keys and fiscal certificate work. Venue-store opens on the copy take the

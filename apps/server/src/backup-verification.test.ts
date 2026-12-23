@@ -34,7 +34,8 @@ import {
 import * as entry from "./backup-verification-entry.js";
 import * as archiveReaders from "./backup-verification-archive.js";
 import { mintMasterKey } from "./testing/master-key.js";
-import { HELD_MASTER_KEY } from "./testing/recovery-key.js";
+import { remarked } from "./testing/backup-mark.js";
+import { HELD_BACKUP_FRAME, HELD_MASTER_KEY } from "./testing/recovery-key.js";
 import { sealNodeState } from "./sealed-state.js";
 
 vi.mock("node:fs/promises", async (original) => {
@@ -183,7 +184,10 @@ async function fixture(source = { db: suite.db, node: suite.node, modules }) {
 }
 type Fixture = Awaited<ReturnType<typeof fixture>>;
 async function seal(f: Fixture) {
-  const bytes = await encryptArtifactAsync(packArchive(f.entries), key);
+  const bytes = await encryptArtifactAsync(
+    packArchive(remarked(f.entries, HELD_BACKUP_FRAME.backupKey)),
+    key,
+  );
   await writeFile(f.deps.artifactPath, bytes);
   f.request.archive.sha256 = createHash("sha256").update(bytes).digest("hex");
   f.request.archive.bytes = bytes.length;

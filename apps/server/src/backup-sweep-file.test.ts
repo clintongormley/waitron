@@ -1,5 +1,5 @@
 import { BACKUP_NODE_ID } from "./testing/backup-node.js";
-import { chmod, mkdir, mkdtemp, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { gunzipSync } from "node:zlib";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -119,6 +119,7 @@ it("streams capture once to independent file destinations and leaves no staging 
     "node.dump",
     "secrets/trading.env",
     "sealed.wsp",
+    "backup-mark.json",
   ]);
   expect(Buffer.from(entries[1].bytes).toString()).toBe("DATABASE");
   expect(await readdir(f.stagingDir)).toEqual([]);
@@ -141,6 +142,7 @@ it("keeps recovery files sealed even when a reader has the numbered archive key"
     "node.dump",
     "secrets/trading.env",
     "sealed.wsp",
+    "backup-mark.json",
   ]);
   expect(byName.get("secrets/trading.env")?.toString()).toBe("trading.env-contents");
   expect(
@@ -212,6 +214,40 @@ it("refuses excessive metadata before archiving and publishes no destination", a
   });
   expect(archive).not.toHaveBeenCalled();
   expect(await backend.list("waitron-", call)).toEqual([]);
+});
+it("counts the mark before copying the database, and still takes the largest backup that fits", async () => {
+  const f = await fixture();
+  const dir = join(f.root, "a");
+  const backend = new LocalFsBackend("a", dir);
+  const settings = join(f.stateDir, "backup.env");
+  const metadataSizes = async () => {
+    const key = await storedKey(dir);
+    const entries = unpackArchive(gunzipSync(openUnderHeldKey(await readFile(join(dir, key)))));
+    await rm(join(dir, key));
+    const mark = entries.find(({ name }) => name === "backup-mark.json")!.bytes.length;
+    const all = entries
+      .filter(({ name }) => name !== "db.dump")
+      .reduce((sum, { bytes }) => sum + bytes.length, 0);
+    return { mark, all };
+  };
+  await writeFile(settings, "");
+  await runOnce(deps(f, [backend]));
+  const { mark, all } = await metadataSizes();
+  const fitsWithMark = ARCHIVE_MAX_METADATA_BYTES - all;
+
+  for (const size of [fitsWithMark + mark, fitsWithMark + 1]) {
+    await writeFile(settings, Buffer.alloc(size));
+    const archive = vi.fn(deps(f, []).archive);
+    await expect(runOnce({ ...deps(f, [backend]), archive })).rejects.toMatchObject({
+      code: "backup.archive_invalid",
+      params: { reason: "metadata_too_large" },
+    });
+    expect(archive).not.toHaveBeenCalled();
+  }
+
+  await writeFile(settings, Buffer.alloc(fitsWithMark));
+  await runOnce(deps(f, [backend]));
+  expect(await metadataSizes()).toEqual({ mark, all: ARCHIVE_MAX_METADATA_BYTES });
 });
 it("removes partial ciphertext when a staged database becomes unreadable", async () => {
   const f = await fixture();
