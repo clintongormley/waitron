@@ -566,9 +566,15 @@ describe("the money on a reopened bill", () => {
       expectedRevision: await billRevisionOf(venue(), billId),
     });
 
-  it.each(["before", "after"])("returns an excess after goodwill %s Print", async (when) => {
-    const { bill, deposit, invoice, first } = await partlyRefundedAdvance("cash");
-    await giveBack(invoice, "12.00");
+  it.each([
+    ["before", "cash"],
+    ["after", "cash"],
+    ["before", "card"],
+    ["after", "card"],
+  ] as const)("returns an excess after goodwill %s Print by %s", async (when, method) => {
+    const { bill, deposit, invoice, first } = await partlyRefundedAdvance(method);
+    await giveBack(invoice, "12.00", method === "cash" ? "cash" : await tenderOf(invoice));
+    if (method === "card") await depositCardRefund(invoice, deposit, "2.00");
     await sweep();
     ok(await reopenInPlace(venue(), bill));
     ok(await discountDish(bill, "Small plate", "3.00"));

@@ -121,8 +121,7 @@ export function deductedBySql(sale: SQL): SQL {
  * The applied money, in cents, the bill `bill` has kept on its sale `sale`: the sale's tenders
  * less their tips; less what the sale's filed corrections gave back, from its own tenders or from
  * an advance's it took off; less each completed refund of its own tenders made for no correction;
- * less plain refunds of advances after reopening (an unpaid Counter order already accounts
- * for its plain refunds at settlement);
+ * less plain refunds of advances after the bill’s give-back;
  * plus each received bill payment no tender names and that paid no advance, net of its completed
  * refunds. A refund made for a correction that has not filed is still counted as kept, as the
  * sale's total still holds it. An advance's money sits on the advance's own sale, which the sale's
@@ -135,6 +134,8 @@ export function keptCentsSql(sale: SQL, bill: SQL): SQL {
   // keeps the planner off `refunds_recovery_idx`, through which it reads every completed refund.
   // A tender freezes the tip at settlement. For a later Keep, use the payment,
   // whose applied amount still includes refunds made before settlement.
+  // Settlement already counts a Counter refund made before payment. Compare refund order
+  // with the bill’s give-back because the clock can step back.
   return sql`((select coalesce(sum(case when kt.bill_payment_id is not null
       then (select min(kt.amount - kt.tip_amount, ${receivedBeforeTip(sql`bp`)} - coalesce((select sum(br.applied_amount) from refunds br
         where br.bill_payment_id = bp.id and +br.state = 'completed'), 0))
@@ -153,7 +154,11 @@ export function keptCentsSql(sale: SQL, bill: SQL): SQL {
       join bill_advances aa on aa.bill_payment_id = ab.id
       join refunds ar on ar.sale_id = aa.advance_sale_id
       where ab.working_order_id = ${bill} and +ar.state = 'completed'
-        and exists(select 1 from bill_reopenings br where br.working_order_id = ${bill})
+        and exists(select 1 from invoice_corrections ac
+          join invoice_correction_refunds af on af.invoice_correction_id = ac.id
+          join refunds prior on prior.id = af.tender_refund_id
+          where ac.original_sale_id = ${sale} and ac.state = 'filed'
+            and +prior.state = 'completed' and prior.rowid < ar.rowid)
         and not exists(select 1 from invoice_correction_refunds al where al.tender_refund_id = ar.id))
     + (select coalesce(sum(kp.applied - coalesce((
       select sum(kb.applied_amount) from refunds kb
