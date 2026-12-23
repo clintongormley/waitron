@@ -4,7 +4,7 @@ import { BACKUP_NODE_ID, OTHER_BACKUP_NODE_ID } from "./testing/backup-node.js";
 import { mkdir, mkdtemp, readdir, readFile, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { withTransaction, type NodeDatabase } from "@waitron/db";
 import { setupVenue } from "./testing/venue-fixtures.js";
 import { seedBusinessDay } from "@waitron/db/testing/seed.js";
@@ -13,6 +13,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { gunzipSync } from "node:zlib";
 import { HELD_BACKUP_FRAME, HELD_MASTER_KEY, openUnderHeldKey } from "./testing/recovery-key.js";
+import * as archiveEntries from "./archive-entries.js";
 import { unpackArchive } from "./backup-archive.js";
 import type { BackupManifest } from "./backup-manifest.js";
 import type { ClockStep } from "@waitron/fiscal";
@@ -561,6 +562,64 @@ describe("runOnce (fan-out)", () => {
       uploadErrorCode: "backup.staging_space_low",
       pruneErrorCode: null,
     });
+  });
+
+  it("asks for room for the packed Cloud copy, its key entry included", async () => {
+    const roomNeeded = vi.fn(async () => 0);
+    let packed = 0;
+    await runOnce({
+      ...deps([]),
+      stagingEstimateBytes: async () => 1,
+      spaceFloorBytes: 0,
+      spaceAimBytes: 0,
+      statfs: async () => ({ bavail: 1_000_000, frsize: 1 }),
+      cloud: {
+        target: {
+          id: "cloud",
+          roomNeeded,
+          store: async (input) => {
+            for await (const chunk of input.entries()) packed += chunk.length;
+            return { stored: true, errorCode: null };
+          },
+        },
+        readClock: async () => cloudClock,
+      },
+    });
+    expect(packed).toBeGreaterThan(0);
+    expect(roomNeeded).toHaveBeenLastCalledWith(packed);
+  });
+
+  it("reports a Cloud failure, not a stopped run, when the Cloud copy's key entry cannot be made", async () => {
+    const keyEntry = vi.spyOn(archiveEntries, "cloudCopyKeyEntry").mockImplementationOnce(() => {
+      throw new Error("no key entry");
+    });
+    onTestFinished(() => keyEntry.mockRestore());
+    const box = new FakeBackend("box");
+    const store = vi.fn(async () => ({ stored: true, errorCode: null }));
+    const outcomes: BackupOutcomeHolder = { failed: new Map() };
+    const onDestinationResult = vi.fn();
+    const run = runOnce({
+      ...deps([box]),
+      cloud: {
+        target: { id: "cloud", roomNeeded: async () => 0, store },
+        readClock: async () => cloudClock,
+      },
+      outcomes,
+      onDestinationResult,
+    });
+    await expect(run).resolves.toBeUndefined();
+    expect(keyEntry).toHaveBeenCalledOnce();
+    expect(entriesOf(box).get("db.dump")!.toString()).toBe("DUMP-BYTES");
+    expect(outcomes.runStopped).toBeUndefined();
+    expect([...outcomes.failed.keys()]).toEqual(["cloud"]);
+    expect(onDestinationResult).toHaveBeenLastCalledWith({
+      id: "cloud",
+      stored: false,
+      uploadErrorCode: "unknown",
+      pruneErrorCode: null,
+    });
+    expect(store).not.toHaveBeenCalled();
+    expect(await readdir(join(stateDir, "scratch"))).toEqual([]);
   });
 
   it("stores the local backup and reports the refused Cloud destination on every run", async () => {

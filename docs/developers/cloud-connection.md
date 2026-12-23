@@ -651,8 +651,9 @@ verification. A trusted Cloud worker checks the restored archive separately.
 Keep the same UUID, archive bytes and metadata until publication succeeds. When you enable Cloud
 as a destination, it follows the venue's archive schedule, which must be at least daily. The
 backup run uses the same staged database copy for all destinations and encrypts the Cloud archive
-with the key from the upload grant. It keeps the encrypted archive on disk until publication
-succeeds. The next scheduled run first finishes a pending capture, then stores its fresh copy.
+with the key from the upload grant. The Cloud archive alone also holds `restore-key.json`
+([what it is](conventions-data.md#local-backup-and-restore-pass-database-files)). The box keeps
+the encrypted archive on disk until publication succeeds. The next scheduled run first finishes a pending capture, then stores its fresh copy.
 The first capture of each month in the venue's time zone is labelled monthly. An active production
 or preparation installation with retained storage configured can enable Cloud backups. Demo leaves
 them off.

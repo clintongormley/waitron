@@ -6,11 +6,20 @@ import type { BackupManifest } from "./backup-manifest.js";
 import { OPTIONAL_BACKUP_STATE, collectOptionalStateFiles } from "./backup-optional-state.js";
 import { collectModuleNonDbState } from "./backup-sources.js";
 import { collectStateSecrets } from "./state-secrets.js";
-import { readModulePreparationHistory, readModuleRecord } from "@waitron/provisioning";
+import {
+  ARTIFACT_TAG_BYTES,
+  parseArtifactHeader,
+  readModulePreparationHistory,
+  readModuleRecord,
+  startBackupKeyFrame,
+  type BackupKeyFrameInput,
+} from "@waitron/provisioning";
 import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 
 export const SEALED_RECOVERY_ENTRY = "sealed.wsp";
+/** In a Waitron Cloud copy only. A restore ignores its contents. */
+export const COPY_KEY_ENTRY = "restore-key.json";
 export const TRADING_ENV_ENTRY = `secrets/${TRADING_ENV_FILE}`;
 
 /** Everything a backup archive carries besides its manifest and the database copy, read off disk. */
@@ -111,4 +120,27 @@ export function assembleArchiveEntries(
       bytes: sealRecovery(stateEntries.filter(({ name }) => name !== TRADING_ENV_ENTRY)),
     },
   ];
+}
+
+/** The header fields and frame key of one version 2 backup file under a fresh salt, for Waitron
+ * Cloud to write that file. Every file written with it needs a fresh nonce. Whoever holds it can
+ * also write a changed file that the venue's master key opens. */
+export function cloudCopyKeyEntry(backupKey: BackupKeyFrameInput): ArchiveEntry {
+  const { authenticated, key } = startBackupKeyFrame(backupKey);
+  const { salt } = parseArtifactHeader(
+    Buffer.concat([authenticated, Buffer.alloc(ARTIFACT_TAG_BYTES)]),
+  );
+  return {
+    name: COPY_KEY_ENTRY,
+    bytes: Buffer.from(
+      JSON.stringify({
+        version: 1,
+        masterKeyId: Buffer.from(backupKey.masterKeyId).toString("hex"),
+        masterKeyDay: backupKey.masterKeyDay,
+        keyNumber: backupKey.keyNumber,
+        salt: salt.toString("base64url"),
+        key: key.toString("base64url"),
+      }),
+    ),
+  };
 }

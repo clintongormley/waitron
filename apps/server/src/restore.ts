@@ -64,7 +64,7 @@ import { parseEnvFile } from "./env-file.js";
 import { isUnset } from "./env-value.js";
 import { errnoOf } from "./errno.js";
 import { type ArchiveEntry } from "./backup-archive.js";
-import { SEALED_RECOVERY_ENTRY, TRADING_ENV_ENTRY } from "./archive-entries.js";
+import { COPY_KEY_ENTRY, SEALED_RECOVERY_ENTRY, TRADING_ENV_ENTRY } from "./archive-entries.js";
 import {
   openArchiveRecovery,
   SEALED_NAMES,
@@ -348,6 +348,7 @@ async function validateEntryMetadata(
     else if (entry.name === DB_DUMP_NAME) dumpEntry ??= entry;
     else if (entry.name === NODE_DUMP_NAME) nodeEntry ??= entry;
     else if (entry.name === SEALED_RECOVERY_ENTRY) sealedRecovery ??= entry.bytes;
+    else if (entry.name === COPY_KEY_ENTRY) continue;
     else if (
       entry.name.startsWith(SECRETS_PREFIX) &&
       !isFirstSetupHostPath(posix.normalize(entry.name.slice(SECRETS_PREFIX.length)))

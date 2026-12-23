@@ -5828,6 +5828,21 @@ or throws; the returned database copy keeps its own cleanup. Capacity refusals u
 `restore.archive_resource_limit`, distinct from malformed-archive refusals. Metadata reads share limits of 4096 entries, 4096 UTF-8 name
 bytes and 16 MiB total; database chunks are 64 KiB and `db.dump` has no metadata size cap.
 
+A backup archive holds `manifest.json`, `db.dump`, `node.dump`, any module state files,
+`secrets/trading.env` and `sealed.wsp`, the other recovery files sealed to the venue's master key.
+The copy sent to Waitron Cloud has one more, `restore-key.json` (`cloudCopyKeyEntry`,
+`apps/server/src/archive-entries.ts`): version 1, the master key's id and day, the backup key's
+number, and the salt and frame key of one version 2 backup file. Each copy gets a new salt, so its
+key does not open another backup. With it Cloud can write that copy as a file the restore page opens
+with the venue's master key. Whatever writes the file must keep the salt, because the key fits only
+that salt, and must make a fresh random nonce for every file: two files under one key and one nonce
+break the encryption. Whoever holds the entry can also write a changed file that the master key
+opens. The entry counts towards the metadata limits above. Restore does not use its contents, and
+refuses a second one as it does any repeated name (`restore.unsafe_entry_path`). A build that lacks
+only this entry's name refuses a copy that has it (`restore.unexpected_entry`), so the verifier that
+checks Cloud copies has to be built from a revision that knows the entry. The box's own backup files
+never hold it.
+
 The real SQLite roundtrip in `apps/server/src/restore-artifact-file.test.ts` captures through the
 scheduled sweep, stores and retrieves through the local file backend, then runs default placement,
 migrations and hooks and checks rows and secrets. Its CLI and boot cases forbid whole-artifact

@@ -19,7 +19,8 @@ import { readVenue, openVenueDatabase } from "@waitron/db";
 import { loadBackupKey } from "../src/backup-config.js";
 import { backupKeyFrameInput } from "../src/backup-key-record.js";
 import { loadBoxEnv } from "../src/box-env.js";
-import { decryptArtifactUnderBackupKey, encryptArtifact } from "../src/artifact-cipher.js";
+import { encryptArtifact } from "../src/artifact-cipher.js";
+import { compressArchive } from "../src/backup-compression.js";
 import { runOnce } from "../src/backup-sweep.js";
 import { validateArtifact, writeValidated } from "../src/restore.js";
 import { ALL_MODULES } from "../src/modules.js";
@@ -83,64 +84,51 @@ if (request.command === "capture") {
   // No lock: Cloud's runner captures while the fixture server on this folder is still running.
   const store = await openVenueDatabase(join(root, VENUE_DIR_NAME), { exclusive: false });
   try {
-    // A Cloud copy is frame version 1 under Cloud's key. The real Cloud target flushes with fsync,
-    // which the permission model refuses, so the sweep's archive is sealed again as one.
     const held = loadBackupKey(await loadBoxEnv({}, stateDir));
     assert(held, "Source box has no numbered backup key");
-    const sweepKey = backupKeyFrameInput(held);
-    let swept: Uint8Array | undefined;
+    let artifact: Uint8Array | undefined;
+    let errorCode: string | null = null;
     await runOnce({
       nodeId: readVariable(
         parseEnvFile(await readFile(join(stateDir, TRADING_ENV_FILE), "utf8")),
         "WAITRON_NODE_ID",
       )!,
-      backends: [
-        {
-          id: "cloud-test-capture",
-          async put(_key, bytes) {
-            swept = bytes;
+      backends: [],
+      cloud: {
+        // The real target flushes with fsync, which the permission model refuses, so this one
+        // compresses and seals the entries in memory.
+        target: {
+          id: "cloud",
+          roomNeeded: async () => 0,
+          async store({ entries, signal }) {
+            const chunks: Uint8Array[] = [];
+            for await (const chunk of compressArchive(entries(), signal)) chunks.push(chunk);
+            artifact = encryptArtifact(Buffer.concat(chunks), request.recoveryKey);
+            return { stored: true, errorCode: null };
           },
-          async putFile(_key, path) {
-            swept = await readFile(path);
-          },
-          async getFile() {
-            throw new Error("Capture does not read from its destination");
-          },
-          async get() {
-            throw new Error("Capture does not read from its destination");
-          },
-          async list() {
-            return [];
-          },
-          async delete() {
-            throw new Error("Capture does not prune Cloud retention");
-          },
-          async deleteMany() {
-            throw new Error("Capture does not prune Cloud retention");
-          },
-          close() {},
         },
-      ],
+        readClock: async () => ({ timeZone: "UTC", dayCutover: "04:00", cutoverChanges: [] }),
+      },
       db: store.venue,
       node: store.node,
       modules: ALL_MODULES,
       environment: "preproduction",
       resolvers: {},
       stateDir,
-      backupKey: sweepKey,
+      backupKey: backupKeyFrameInput(held),
       stagingDir: validation.stagingDir,
       retain: 100,
       retainDays: 3650,
       destinationTimeoutMs: 15 * 60 * 1000,
       signal: new AbortController().signal,
       log: () => {},
+      onDestinationResult: (result) => {
+        errorCode = result.uploadErrorCode;
+      },
       archive: (file) => store.venue.archiveTo(file),
     });
-    assert(swept, "Waitron did not capture an archive");
-    const artifact = encryptArtifact(
-      decryptArtifactUnderBackupKey(swept, sweepKey.backupKey),
-      request.recoveryKey,
-    );
+    // The sweep reports a Cloud failure instead of throwing it.
+    assert(artifact, `Waitron did not capture a Cloud copy (${errorCode})`);
     const checked = await validateArtifact({ ...validation, artifact, skipSecrets: true });
     try {
       assert(checked.sealedRecovery, "Captured archive has no sealed recovery files");

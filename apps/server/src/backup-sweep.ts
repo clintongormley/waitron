@@ -8,6 +8,7 @@ import type { FileUploadCall } from "@waitron/stream";
 import type { WaitronModule } from "@waitron/module";
 import {
   assembleArchiveEntries,
+  cloudCopyKeyEntry,
   collectStateParts,
   snapshotNodeDatabase,
 } from "./archive-entries.js";
@@ -382,15 +383,17 @@ async function stageBackup(
       if (room && copies > 0) await room((await stat(ciphertext)).size * copies);
     }
     // WBA1 has a 9-byte header and 12 bytes of length fields per entry.
-    const plaintextBytes = entries.reduce(
-      (size, entry) =>
-        size +
-        12 +
-        (entry.kind === "file"
-          ? Buffer.byteLength(entry.name) + stagedSize
-          : Buffer.byteLength(entry.entry.name) + entry.entry.bytes.length),
-      9,
-    );
+    const packedBytes = (packed: readonly ArchiveInputEntry[]) =>
+      packed.reduce(
+        (size, entry) =>
+          size +
+          12 +
+          (entry.kind === "file"
+            ? Buffer.byteLength(entry.name) + stagedSize
+            : Buffer.byteLength(entry.entry.name) + entry.entry.bytes.length),
+        9,
+      );
+    const plaintextBytes = packedBytes(entries);
     if ("downloadPath" in deps) return plaintextBytes;
     const key = backupArchiveKey(stamp, { nodeId: deps.nodeId });
     if (deps.outcomes?.runStopped) {
@@ -465,6 +468,8 @@ async function stageBackup(
     }
     if (!deps.cloud || deps.signal.aborted) return;
     const { target, readClock } = deps.cloud;
+    let cloudEntries: ArchiveInputEntry[];
+    let cloudBytes: number;
     const report = (result: Awaited<ReturnType<CloudArchiveTarget["store"]>>) => {
       if (!result.stored && deps.signal.aborted) return;
       if (deps.outcomes)
@@ -486,8 +491,10 @@ async function stageBackup(
       encryptedDir = undefined;
     }
     try {
+      cloudEntries = [...entries, { kind: "bytes", entry: cloudCopyKeyEntry(backupKey) }];
+      cloudBytes = packedBytes(cloudEntries);
       if (room) {
-        const neededBytes = await target.roomNeeded(plaintextBytes);
+        const neededBytes = await target.roomNeeded(cloudBytes);
         if (neededBytes > 0)
           await checkStagingSpace(
             deps,
@@ -512,12 +519,12 @@ async function stageBackup(
           result = await target.store({
             async *entries() {
               try {
-                yield* packArchiveStream(entries);
+                yield* packArchiveStream(cloudEntries);
               } finally {
                 await discardCopy();
               }
             },
-            plaintextBytes,
+            plaintextBytes: cloudBytes,
             modules: manifest.modules,
             at: stamp,
             clock: await readClock(),
