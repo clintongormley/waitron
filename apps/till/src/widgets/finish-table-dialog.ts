@@ -1,5 +1,6 @@
 import type { menuPricing } from "../screens/finish-table-pricing.js";
 import type { FinishingTable } from "../state/bill-windows.js";
+import { isPartyOutOfDate } from "../state/refusal-errors.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -100,7 +101,11 @@ export class TillFinishTableDialog extends LitElement {
         flex-direction: column;
         gap: var(--wt-space-3);
       }
+      .finish-footer > .first-read-notice[data-stage="waiting"] {
+        inset-block-start: var(--wt-space-1);
+      }
       .finish-footer {
+        position: relative;
         display: grid;
         gap: var(--wt-space-2);
         width: 100%;
@@ -184,6 +189,7 @@ export class TillFinishTableDialog extends LitElement {
   @state() private sending = false;
   @state() private sentCollect = false;
   @property({ attribute: false }) menuBills?: string[];
+  @property({ attribute: false }) changedTable?: (error: unknown) => Promise<void>;
   @property({ attribute: false }) preview?: ReturnType<typeof menuPricing>;
   @state() private quote?: Awaited<ReturnType<NonNullable<typeof this.preview>>>;
   @state() private priceFailure?: FailedReadView;
@@ -281,6 +287,11 @@ export class TillFinishTableDialog extends LitElement {
       },
       (error: unknown) => {
         if (this.#order !== order) return;
+        if (
+          isPartyOutOfDate(error) ||
+          (error as { code?: string } | null)?.code === "party.not_open"
+        )
+          return this.changedTable?.(error);
         this.#unavailable = new Set(
           this.dishes.filter((d) => this.#priced(d)).map((d) => d.lineId),
         );
@@ -710,7 +721,7 @@ export class TillFinishTableDialog extends LitElement {
           this.priceFailure && !this.reasonsFailure
             ? firstReadNotice(this.priceFailure, () => this.#reprice(false, true), true)
             : this.#priceRead.view === "waiting" && this.#reasonRead.view !== "waiting"
-              ? firstReadNotice("waiting", undefined, true)
+              ? firstReadNotice("waiting")
               : nothing
         }
         <wt-foot-button-bar>

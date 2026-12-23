@@ -139,6 +139,16 @@ export class FinishTable {
       this.closeFinishTable();
   }
 
+  async #changedTable(asked: BillComposition, error: unknown) {
+    if (this.host.finishingTable?.composition !== asked || !this.host.finishCurrent(asked)) return;
+    this.closeFinishTable();
+    await this.host.onTableRefusal(
+      error,
+      () => this.host.api === asked.api && this.host.operatorSession === asked.session,
+    );
+    if (this.host.finishCurrent(asked)) await this.host.refreshBillDraft();
+  }
+
   closeFinishTable(): void {
     this.#finishOpening?.controller.abort();
     this.#finishOpening = undefined;
@@ -717,12 +727,7 @@ export class FinishTable {
       const code = (error as { code?: string })?.code ?? "server.internal";
       const lacking = finishRightLacking(error);
       if (isPartyOutOfDate(error) || code === "party.not_open") {
-        this.closeFinishTable();
-        await this.host.onTableRefusal(
-          error,
-          () => this.host.api === asked.api && this.host.operatorSession === asked.session,
-        );
-        if (this.host.finishCurrent(asked)) await this.host.refreshBillDraft();
+        await this.#changedTable(asked, error);
       } else if (code === "party.bill_outstanding" || isPaymentsReceived(error)) {
         this.closeFinishTable();
         if (code === "party.bill_outstanding") await this.#openOverpaid(asked, true);
@@ -920,6 +925,7 @@ export class FinishTable {
             .refunds=${open.refunds}
             .menuBills=${open.menuBills}
             .preview=${menuPricing(open)}
+            .changedTable=${(error: unknown) => this.#changedTable(open.composition, error)}
             .freeItems=${open.freeItems}
             .allowKeepCharge=${open.allowKeepCharge === true}
             .bills=${this.host.partyBills}

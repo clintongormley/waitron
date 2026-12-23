@@ -1354,24 +1354,9 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     row.context.components[0]!.servedQuantity = "0.000";
     return row;
   }
-  it("prices menu removals in tap order and ignores the earlier price after retry", async () => {
-    const rows = ["soup", "sirloin"].map(unserved);
-    for (const row of rows) row.context.stage = "started";
-    const pending = held();
-    const both = { overpaid: "19.00", prices: { soup: "6.00", sirloin: "13.00" } };
-    const previewFinish = vi
-      .fn()
-      .mockResolvedValueOnce({ overpaid: "0.00", prices: { soup: "0.00", sirloin: "13.00" } })
-      .mockImplementationOnce(() => pending.call())
-      .mockRejectedValueOnce(new Error())
-      .mockResolvedValue(both);
-    const finishTable = vi
-      .fn()
-      .mockRejectedValueOnce(refusal(rows))
-      .mockResolvedValue(closedOverpaid(["wo-4", "19.00"]));
-    const { el } = await mountFinish({
-      finishTable,
-      previewFinish,
+  async function mountMenuFinish(rows: Dish[], overrides: Record<string, unknown>) {
+    return mountFinish({
+      ...overrides,
       getPartyBills: vi.fn().mockResolvedValue([
         {
           ...tabBill,
@@ -1390,6 +1375,41 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       })),
       getBillBalance: balances({ "wo-4": "19.00" }),
     });
+  }
+
+  it("refreshes the table when menu prices are for an old revision", async () => {
+    const rows = ["soup", "sirloin"].map(unserved);
+    let changed = false;
+    const { el } = await mountMenuFinish(rows, {
+      finishTable: vi.fn().mockRejectedValue(refusal(rows)),
+      previewFinish: async () => {
+        changed = true;
+        throw { code: "party.out_of_date", partyId: "v1", revision: 4 };
+      },
+      getTablesState: async () =>
+        changed ? [seated({}, { revision: 4 }), table7, table9] : [table4, table7, table9],
+    });
+    await openFinish(el);
+    expect(finishDialog(el)).toBeNull();
+    expect(tableOrder(el)?.party?.revision).toBe(4);
+  });
+
+  it("prices menu removals in tap order and ignores the earlier price after retry", async () => {
+    const rows = ["soup", "sirloin"].map(unserved);
+    for (const row of rows) row.context.stage = "started";
+    const pending = held();
+    const both = { overpaid: "19.00", prices: { soup: "6.00", sirloin: "13.00" } };
+    const previewFinish = vi
+      .fn()
+      .mockResolvedValueOnce({ overpaid: "0.00", prices: { soup: "0.00", sirloin: "13.00" } })
+      .mockImplementationOnce(() => pending.call())
+      .mockRejectedValueOnce(new Error())
+      .mockResolvedValue(both);
+    const finishTable = vi
+      .fn()
+      .mockRejectedValueOnce(refusal(rows))
+      .mockResolvedValue(closedOverpaid(["wo-4", "19.00"]));
+    const { el } = await mountMenuFinish(rows, { finishTable, previewFinish });
     const root = (await openFinish(el))!.shadowRoot!;
     const remove = (id: string) =>
       root.querySelector<HTMLElementTagNameMap["wt-choice-tile"]>(

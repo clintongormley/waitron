@@ -85,9 +85,11 @@ async function dailyBill(
         expectedRevision: await inTx(venue, (tx) => readOrderRevision(tx, tabId)),
         lineId,
         reasonId: await inTx(venue, (tx) => reasonIdOf(tx, REASONS.house)),
-        ...(typeof value === "string"
-          ? { action: "discount_amount", amount: value }
-          : { action: "discount_percent", percentBp: value }),
+        ...(value === "comp"
+          ? { action: "comp" }
+          : typeof value === "string"
+            ? { action: "discount_amount", amount: value }
+            : { action: "discount_percent", percentBp: value }),
         note: null,
       }),
     });
@@ -290,7 +292,7 @@ it.each([true, false])(
   },
 );
 
-it("keeps regrouping printed unpaid bills (known wrong €0.10 reduction, see A2294)", async () => {
+it("keeps regrouping printed unpaid bills (known wrong €0.10 reduction)", async () => {
   const { venue, app, cookie, water, tabId } = await reopenedDaily(1000, null);
   const saved = await cancelItemHttp(venue.db, app, cookie, tabId, water.lineNo, undefined, {
     reasonId: await inTx(venue, cancelReasonId),
@@ -401,15 +403,13 @@ it("prices unserved menu dishes in selection order without changing the paid bil
   expect(await venue.db.select().from(sales)).toHaveLength(1);
 });
 
-it("leaves an unpriceable discounted Soup out of the refund without losing Sirloin", async () => {
+async function menuQuote(daily: number, paid: string, dish: string | number) {
   const { venue, app, cookie, partyId, tabId, rows, spec, water } = await dailyBill(
-    1000,
+    daily,
     0,
-    "19.10",
-    0,
-    {
-      allMissing: true,
-    },
+    paid,
+    dish,
+    { allMissing: true },
   );
   const soup = rows.find((row) => row.productId === spec.productIds.Soup)!.id;
   const steak = rows.find((row) => row.productId === spec.productIds.Sirloin)!.id;
@@ -422,9 +422,14 @@ it("leaves an unpriceable discounted Soup out of the refund without losing Sirlo
   };
   const preview = (patch: object) =>
     send(app, cookie, "POST", `/api/parties/${partyId}/finish/preview`, { ...body, ...patch });
-  expect((await preview({})).json).toMatchObject({ prices: { [soup]: null, [steak]: "11.10" } });
   const quote = async (...ids: string[]) =>
     (await preview({ selected: ids.map((lineId) => ({ lineId, quantity: "1.000" })) })).json;
+  return { venue, app, cookie, partyId, tabId, water, soup, steak, body, quote, preview };
+}
+
+it("leaves an unpriceable discounted Soup out of the refund without losing Sirloin", async () => {
+  const { body, preview, quote, water, soup, steak } = await menuQuote(1000, "19.10", 0);
+  expect((await preview({})).json).toMatchObject({ prices: { [soup]: null, [steak]: "11.10" } });
   expect.soft(await quote(steak)).toMatchObject({ prices: { [soup]: null }, overpaid: "11.10" });
   expect.soft(await quote(water.id)).toMatchObject({ prices: { [soup]: null }, overpaid: "2.00" });
   expect
@@ -438,4 +443,34 @@ it("leaves an unpriceable discounted Soup out of the refund without losing Sirlo
     "party.out_of_date",
   );
   expect((await preview({ selected: [{ lineId: steak, quantity: "2.000" }] })).status).toBe(400);
+});
+
+it("quotes and refunds Sirloin without charging again for a kept free Water", async () => {
+  const { venue, app, cookie, partyId, tabId, water, soup, steak, body, quote } = await menuQuote(
+    0,
+    "19.00",
+    "comp",
+  );
+  expect.soft(await quote()).toMatchObject({ prices: { [steak]: "13.00", [soup]: "0.00" } });
+  expect.soft(await quote(steak)).toMatchObject({ overpaid: "13.00" });
+  const reasonId = await inTx(venue, cancelReasonId);
+  const cancellations = await Promise.all(
+    [steak, soup, water.id].map(async (lineId) => ({
+      lineId,
+      quantity: "1.000",
+      preparationStarted: false,
+      refundHandoff: lineId === steak,
+      reasonId,
+      expectedBillRevision: body.expectedBillRevision,
+      expectedContext: await readCancellationContext(venue.db, partyId, lineId),
+    })),
+  );
+  const expectedRefunds = [{ billId: tabId, overpaid: "13.00" }];
+  const result = await send(app, cookie, "POST", `/api/parties/${partyId}/finish`, {
+    ...body,
+    submissionId: randomUUID(),
+    cancellations,
+    expectedRefunds,
+  });
+  expect(result.json).toEqual({ state: "closed", refunds: expectedRefunds });
 });
