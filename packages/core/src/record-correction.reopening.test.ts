@@ -778,6 +778,32 @@ describe("what closing a reopened bill may file that no other correction may (A1
         ).toMatchObject({ total: -1000 });
       });
 
+      it("files the advance's line reversed beside the meal from a till, no reopening, while the advance stands", async () => {
+        const { bill, alone } = await mealWithAdvance();
+        const [base, tax] = rate === "10.00" ? ["-14.55", "-1.45"] : ["-13.22", "-2.78"];
+        const meal = {
+          ...row(1, "Meal", base, "-16.00"),
+          vatRate: rate,
+          quantity: "-1",
+          correctsLineId: bill.ids[0]!,
+        };
+        const filed = await fileFromTill({
+          ...alone,
+          total: "-10.00",
+          lines: [meal, { ...alone.lines[0]!, lineNo: 2 }],
+          partialVatBreakdown:
+            rate === "10.00"
+              ? split("-9.10", "-0.90")
+              : [
+                  ...split("5.45", "0.55"),
+                  { rate: decimal(rate), base: decimal(base), tax: decimal(tax) },
+                ],
+        });
+        expect(await suite.db.select().from(sales).where(eq(sales.id, filed.saleId))).toMatchObject(
+          [{ total: -1000 }],
+        );
+      });
+
       it("still refuses a dish charged more, a deduction charged alone, and a line reversed in part", async () => {
         const { bill, deduction, back, alone } = await mealWithAdvance();
         await back("-5.45", "-6.00");
