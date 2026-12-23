@@ -267,6 +267,28 @@ describe("till-menu-switcher", () => {
     expect(menuBoxRows(el)).toHaveLength(0);
   });
 
+  it("lists only this order's exception alongside the actual closed hours", async () => {
+    setLocale("en-GB");
+    const dinner = { ...barMenu[0]!, closedOrderKey: "tonight" };
+    const { el } = await mountWidget<TillMenuSwitcher>("till-menu-switcher", {
+      menus: [dinner, ...twoMenus],
+      selectedId: dinner.id,
+      service: {
+        ...closedService,
+        closedOrder: { occurrenceKey: "tonight", mainMenuId: dinner.id, menuIds: [dinner.id] },
+      },
+    });
+    expect(menuBoxName(el)).toBe("Bar menu");
+    await openMenuBox(el);
+    expect(text(el.shadowRoot!.querySelector("dl"))).toBe(
+      "Now Closed no period on Next Dinner 20:00–23:30",
+    );
+    expect(menuBoxRows(el)).toHaveLength(1);
+    el.service = closedService;
+    await el.updateComplete;
+    expect(menuBoxName(el)).toBe("No menu on");
+  });
+
   it("lists an ended menu still offered after the menus on now, with its until, its name alone when chosen", async () => {
     setLocale("en-GB");
     const lunch = {

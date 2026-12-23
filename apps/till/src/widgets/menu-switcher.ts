@@ -12,6 +12,7 @@ import type { MenuState } from "../api/client.js";
 import { clockTime, fill, t } from "../i18n/t.js";
 import { orderableMenus } from "../menu-filter.js";
 import { scrollAncestors } from "@waitron/ui/src/reorder-table.js";
+import { chosenWhileClosed } from "../state/closed-order.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { menuPeriod, type MenuPeriodRow } from "../state/menu-period.js";
 import { dropdownBoxChevron, dropdownBoxStyles } from "./dropdown-box-styles.js";
@@ -19,6 +20,7 @@ import { dropdownBoxChevron, dropdownBoxStyles } from "./dropdown-box-styles.js"
 interface SwitcherMenu {
   id: string;
   name: string;
+  closedOrderKey?: string;
   isDefault: boolean;
   orderable: boolean;
   audience: "customer" | "staff";
@@ -28,11 +30,17 @@ interface SwitcherMenu {
   held?: string;
 }
 
-/** The menus on now, then the ended menus still offered or held; with no period running, those alone. */
-function listed(menus: readonly SwitcherMenu[], open: boolean): SwitcherMenu[] {
+function listed(
+  menus: readonly SwitcherMenu[],
+  service: MenuState["service"] | null,
+): SwitcherMenu[] {
   const orderable = orderableMenus(menus);
   const ended = orderable.filter((menu) => menu.until !== undefined || menu.held !== undefined);
-  return open ? [...orderable.filter((menu) => !ended.includes(menu)), ...ended] : ended;
+  const current = orderable.filter(
+    (menu) =>
+      !ended.includes(menu) && (service?.open !== false || chosenWhileClosed(service, menu)),
+  );
+  return [...current, ...ended];
 }
 
 function rowName(menu: SwitcherMenu): string {
@@ -251,7 +259,7 @@ export class TillMenuSwitcher extends LitElement {
   }
 
   override render() {
-    const menus = listed(this.menus, this.service?.open !== false);
+    const menus = listed(this.menus, this.service);
     const name =
       menus.length === 0
         ? t("menu.none_on")
