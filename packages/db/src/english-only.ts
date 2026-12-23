@@ -432,11 +432,11 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
   },
   "packages/staffing/src/dashboard/staffing-season-painter.test.ts": {
     reason: "Spanish season staffing instructions and actions",
-    findings: 7,
+    findings: 6,
   },
   "packages/staffing/src/dashboard/staffing-special-day-painter.test.ts": {
     reason: "Spanish special day edits and discarded changes",
-    findings: 8,
+    findings: 7,
   },
   "packages/staffing/src/dashboard/strings.test.ts": {
     reason: "Spanish staffing catalogue wording and plural forms",
