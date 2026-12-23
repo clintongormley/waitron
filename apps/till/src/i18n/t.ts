@@ -57,8 +57,6 @@ export function t(key: StringKey, l: string = locale): string {
   return staffCatalogueText(l, (tag) => catalogues[tag]?.[key]) ?? en[key];
 }
 
-/** `text` with each `{slot}` named in `values` filled in, in one pass: a value holding a slot's
- * spelling is printed as it is, never filled in itself. A slot `values` does not name is left. */
 export { fill };
 
 export function earlierCardDeclined(amount: string, difference?: string): string {

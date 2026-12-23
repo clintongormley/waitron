@@ -65,7 +65,9 @@ export function overpaidOf(balance: Pick<BillMoneyBalance, "overpaid"> | null): 
 }
 
 /** What cards still in progress hold of the bill, or null when they hold nothing. */
-export function reservedOf(balance: Partial<Pick<BillMoneyBalance, "reserved">> | null): string | null {
+export function reservedOf(
+  balance: Partial<Pick<BillMoneyBalance, "reserved">> | null,
+): string | null {
   const reserved = balance?.reserved;
   return reserved === undefined || compareDecimal(decimal(reserved), decimal("0")) === 0
     ? null

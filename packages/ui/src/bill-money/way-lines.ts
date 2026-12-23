@@ -1,7 +1,7 @@
-import { html, nothing } from "lit";
+import { css, html, nothing } from "lit";
 import { formatMoney } from "@waitron/shared";
 import "../components/wt-choice-tile.js";
-import { billMoneyWords } from "../i18n/bill-money-strings.js";
+import { billMoneyWords, fill } from "../i18n/bill-money-strings.js";
 
 export interface RefundWayRow {
   id: string;
@@ -30,7 +30,7 @@ export function wayLines(
             check-position="hidden"
             data-way=${row.id}
             .label=${row.name}
-            .hint=${billMoneyWords(locale)["give_back.method_limit"].replace("{amount}", formatMoney(row.most, locale))}
+            .hint=${fill(billMoneyWords(locale)["give_back.method_limit"], { amount: formatMoney(row.most, locale) })}
             .selected=${row.id === chosen}
             ?disabled=${busy || !!row.reason}
             @click=${() => {
@@ -42,3 +42,45 @@ export function wayLines(
     )}
   </fieldset>`;
 }
+
+export const wayLinesStyles = css`
+  p[data-way],
+  [data-way-reason] {
+    overflow-wrap: anywhere;
+    margin: 0;
+  }
+  [data-way-reason] {
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-sm);
+  }
+  fieldset[data-how] {
+    margin: 0;
+    padding: 0;
+    border: none;
+    min-width: 0;
+  }
+  .choice {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wt-space-1);
+  }
+
+  wt-choice-tile {
+    display: block;
+    margin-block-end: var(--wt-space-2);
+  }
+
+  wt-choice-tile[data-choice]:last-child {
+    margin-block-end: 0;
+  }
+
+  wt-choice-tile::part(button) {
+    padding-block: var(--wt-space-2);
+  }
+
+  [data-how] wt-choice-tile::part(hint) {
+    color: var(--wt-color-text);
+    font-weight: var(--wt-font-weight-bold);
+    font-variant-numeric: tabular-nums;
+  }
+`;
