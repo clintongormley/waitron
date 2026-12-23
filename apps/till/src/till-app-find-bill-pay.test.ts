@@ -5457,26 +5457,35 @@ it("A2298 a stale Receipt instead shows the new customer without charging", asyn
   expect(posts).toEqual([]);
 });
 
-it("A2298 Back cancels the placed read and reopening shows only the new customer", async () => {
-  const late = deferred<unknown>();
-  const retrievePlacedOrder = vi
-    .fn()
-    .mockReturnValueOnce(late.promise)
-    .mockResolvedValue(full(18, "New customer"));
-  const { el, posts } = await findBill([], invoiceTill, { ...placedWindow(), retrievePlacedOrder });
-  windowOf(el)!.shadowRoot!.querySelector<HTMLElement>("[data-pay]")!.click();
-  await expect.poll(() => retrievePlacedOrder.mock.calls.length).toBe(1);
-  const signal = retrievePlacedOrder.mock.calls[0]![1].signal as AbortSignal;
-  await closeWindow(el);
-  expect(signal.aborted).toBe(true);
-  await reopen(el);
-  const shown = await openCollectionPay(el);
-  late.resolve(full(17, "Old customer"));
-  await flush(el);
-  expect(dialog(el)).toBe(shown);
-  expect(shown.savedInvoice?.name).toBe("New customer");
-  expect(posts).toHaveLength(0);
-});
+it.each(["Back", "Pay again"])(
+  "A2298 %s cancels the old lookup and only the new customer appears",
+  async (action) => {
+    const late = deferred<unknown>();
+    const retrievePlacedOrder = vi
+      .fn()
+      .mockReturnValueOnce(late.promise)
+      .mockResolvedValue(full(18, "New customer"));
+    const { el, posts } = await findBill([], invoiceTill, {
+      ...placedWindow(),
+      retrievePlacedOrder,
+    });
+    windowOf(el)!.shadowRoot!.querySelector<HTMLElement>("[data-pay]")!.click();
+    await expect.poll(() => retrievePlacedOrder.mock.calls.length).toBe(1);
+    const signal = retrievePlacedOrder.mock.calls[0]![1].signal as AbortSignal;
+    if (action === "Back") {
+      await closeWindow(el);
+      expect(signal.aborted).toBe(true);
+      await reopen(el);
+    }
+    const shown = await openCollectionPay(el);
+    if (action !== "Back") expect(signal.aborted).toBe(true);
+    late.resolve(full(17, "Old customer"));
+    await flush(el);
+    expect(dialog(el)).toBe(shown);
+    expect(shown.savedInvoice?.name).toBe("New customer");
+    expect(posts).toHaveLength(0);
+  },
+);
 
 it.each(["no order rights", "read failed"])(
   "A2298 ordinary Cash stays available with %s",
