@@ -122,9 +122,18 @@ export class TillBillRefundDialog extends LitElement {
         wt-step-sheet .body[data-compact]:has([data-refund-reason]) {
           gap: var(--wt-space-1);
         }
-        wt-step-sheet till-numeric-pad[compact] {
+        wt-step-sheet:has([data-refund-reason]) .sheet-title {
+          margin-block: 0;
+        }
+        wt-step-sheet .body:has([data-refund-reason]) [data-how] {
+          gap: var(--wt-space-1);
+        }
+        wt-step-sheet .body:has([data-refund-reason]) wt-choice-tile::part(button) {
+          min-block-size: var(--wt-tap-min);
+        }
+        wt-step-sheet .body:has([data-refund-reason]) till-numeric-pad[compact] {
           --wt-till-keypad-row-height: var(--wt-tap-min);
-          --wt-till-keypad-gap: var(--wt-space-1);
+          --wt-till-keypad-gap: calc(var(--wt-space-1) / 2);
         }
       }
 
