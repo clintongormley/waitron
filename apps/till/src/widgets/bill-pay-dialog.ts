@@ -271,7 +271,6 @@ export class TillBillPayDialog extends LitElement {
   @state() private shareWays = false;
   #rowWanted = false;
   #run = new ShareRun();
-  /** The app keeps the agreed tip and guest language across Pay windows. */
   @property({ attribute: false }) tableTip = new TableTip();
   readonly #guests = new ShareGuests(() => this.tableTip);
   /** The bill this Pay last showed: one the box has since replaced it with may already hold the
@@ -777,8 +776,6 @@ export class TillBillPayDialog extends LitElement {
     );
   }
 
-  /** A card in progress, shown as `taken`, ended after the sheet moved on. Charged, the run no
-   * longer waits on it; not charged, the run loses that guest. */
   cardEnded(taken: PayTaken, charged: boolean): void {
     if (!this.#run.counts(taken)) return;
     this.requestUpdate();
@@ -1115,7 +1112,6 @@ export class TillBillPayDialog extends LitElement {
     if (!open) focusPayWay(this);
   }
 
-  /** `guests` counts the guests the record has paid, so the share is among the rest. */
   #startSplit(guests: number): void {
     this.#run.regroup(guests);
     this.people = String(guests - this.#run.paidCount);
