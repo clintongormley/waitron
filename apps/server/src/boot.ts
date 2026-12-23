@@ -3365,6 +3365,7 @@ async function bootServer(
   mountOrdersApi(
     app,
     {
+      money: { admission: tradingAdmission, clock: tillClock },
       db,
       backend: nodeBackend,
       cfg: { nodeId: dataNodeId },

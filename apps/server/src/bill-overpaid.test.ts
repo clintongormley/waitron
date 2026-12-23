@@ -1,9 +1,12 @@
+import { Hono } from "hono";
+import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
+import { mountOrdersApi } from "./orders-api.js";
 import { receiptLabelsFor } from "@waitron/country-packs";
 import { printedLines } from "./testing/decode-ticket.js";
 import { overpaidBillAlertSource } from "./alert-sources.js";
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { activityLog, billPayments, printJobs, refunds, sales, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedNode, seedWorkingOrder } from "@waitron/db/testing/seed.js";
@@ -13,7 +16,7 @@ import { readReceiptPayments } from "./receipt-payments.js";
 import { personHolding } from "./testing/session-holding.js";
 import { startManagementSession } from "@waitron/identity";
 import { keepOverpaidAsTip } from "./bill-overpaid.js";
-import { centsToDecimal, jobOrigin, saleId as brandSaleId } from "@waitron/shared";
+import { AppError, centsToDecimal, jobOrigin, saleId as brandSaleId } from "@waitron/shared";
 import {
   findPaymentByBillPayment,
   payments,
@@ -943,6 +946,60 @@ describe("A1515 a bill left owing less than it was paid", () => {
       outstanding: "0.00",
       overpaid: "0.00",
     });
+  });
+
+  it("checks the dashboard amount and trading gates before competing with the till for one tip", async () => {
+    const { billId, paymentId } = await overpaidBill();
+    await closeBillOnNextDay(venue, billId);
+    const { token } = await inTx(venue, (tx) =>
+      startManagementSession(tx, { method: "password", personId: venue.adminId }),
+    );
+    const app = new Hono();
+    const admission = testTradingAdmission();
+    mountOrdersApi(
+      app,
+      {
+        db: venue.db,
+        backend: venue.backend,
+        cfg: venue.cfg,
+        tradingContext: venue.cfg,
+        money: { admission, clock: venue.clock },
+        invoiceEmailAvailable: async () => false,
+      },
+      () => {},
+    );
+    const keep = (overpaid = "5.00") =>
+      send(
+        app,
+        `${MANAGEMENT_COOKIE}=${token}`,
+        "POST",
+        `/management-api/orders/${billId}/overpaid/keep-as-tip`,
+        { submissionId: randomUUID(), overpaid },
+      );
+    expect(await keep("4.00")).toMatchObject({
+      status: 409,
+      json: { code: "bill.overpaid_changed" },
+    });
+    admission.requireRestart();
+    expect(await keep()).toMatchObject({
+      status: 409,
+      json: { code: "venue.time_zone_not_ready" },
+    });
+    admission.admit();
+    const clock = vi
+      .spyOn(venue.backend, "refuseUntilRecordable")
+      .mockRejectedValueOnce(new AppError("clock.unconfirmed", {}));
+    try {
+      expect(await keep()).toMatchObject({ status: 409, json: { code: "clock.unconfirmed" } });
+    } finally {
+      clock.mockRestore();
+    }
+    const answers = await Promise.all([keep(), keepAsTip(billId, "5.00")]);
+    expect(answers.map((answer) => answer.status).sort()).toEqual([200, 409]);
+    expect(await paymentOf(paymentId)).toEqual({ applied: "10.00", tip: "5.00" });
+    expect(
+      venue.db.all(sql`select amount from bill_kept_tips where bill_payment_id = ${paymentId}`),
+    ).toEqual([{ amount: 500 }]);
   });
 
   it("keeps the excess only after settlement for the signed-in dashboard user", async () => {

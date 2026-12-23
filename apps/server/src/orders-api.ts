@@ -1,3 +1,4 @@
+import type { TillSaleDeps } from "./working-order-context.js";
 import "./errors.js";
 import { mountOrderMoneyApi } from "./order-money-api.js";
 import { visibleOrderPerson } from "./orders-api-visibility.js";
@@ -138,6 +139,7 @@ export function parseOrdersQuery(query: (name: string) => string | undefined): {
 }
 
 export interface OrdersApiDeps {
+  money?: Pick<TillSaleDeps, "admission" | "clock">;
   db: Database;
   backend: FiscalBackend;
   cfg: { nodeId: string };
