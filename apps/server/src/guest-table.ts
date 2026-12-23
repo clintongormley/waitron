@@ -69,24 +69,27 @@ export async function guestTableHeader(
     .where(eq(diningTables.id, visit.tableId));
   if (!row) throw new AppError("table.not_found", { tableId: visit.tableId });
   const { tablePayFirst } = await VENUE_SERVICE.resolveZoneContext(tx, row.place);
+  const service = row.mode === "off" ? "menu_only" : await hours(row.place);
+  const staffed =
+    service === "open" ||
+    (service === "outside_hours" &&
+      visit.partyId !== null &&
+      !(await VENUE_SERVICE.closedZoneIdsAt(tx, at, [row.place])).has(row.place));
   const header = (state: string, bookedFor: string | null = null) => ({
     place: row.place,
     table: { name: row.group ?? row.today ?? row.label, area: row.area },
     payFirst: tablePayFirst,
     askGuests: row.mode === "off" || row.allergyAnswer === null,
     billRequested: row.mode !== "off" && row.billRequestedAt !== null,
-    call:
-      state === "menu_only" || state === "outside_hours" || state === "area_closed"
-        ? "not_offered"
-        : row.callingAt
-          ? "calling"
-          : row.comingAt && at.getTime() - Date.parse(row.comingAt) < 120_000
-            ? "coming"
-            : "none",
+    call: !staffed
+      ? "not_offered"
+      : row.callingAt
+        ? "calling"
+        : row.comingAt && at.getTime() - Date.parse(row.comingAt) < 120_000
+          ? "coming"
+          : "none",
     ordering: { state, bookedFor },
   });
-  if (row.mode === "off") return header("menu_only");
-  const service = await hours(row.place);
   if (service !== "open") return header(service);
   const members =
     row.mergeId === null
