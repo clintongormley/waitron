@@ -77,10 +77,10 @@ describe.each(["light", "dark"] as const)("invoice customer dialog accessibility
     await el.shadowRoot!.querySelector("wt-dialog")!.updateComplete;
     await expectNoA11yViolations(host);
 
-    await type(el, "alex@");
+    await type(el, "a b");
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=find]")!.click();
     const field = el.shadowRoot!.querySelector<WtInput>('wt-input[name="taxId"]')!;
-    await expect.poll(() => field.error).toBe(t("invoice_customer.document_number_invalid"));
+    await expect.poll(() => field.error).toBe(t("invoice_customer.too_short"));
     await field.updateComplete;
     const native = field.shadowRoot!.querySelector("input")!;
     await expect.poll(() => field.shadowRoot!.activeElement).toBe(native);

@@ -7,7 +7,8 @@ import {
 import type { AllergenDeclaration as AllergenEntry, PendingDiscountView } from "@waitron/shared";
 import { ReportingApi } from "./reporting-api.js";
 
-export type CustomerSearchDto = { customers: InvoiceCustomerSearchDto[] };
+export type CustomerSearchDto =
+  { state: "preparing" | "failed" | "too_many" } | { customers: InvoiceCustomerSearchDto[] };
 export interface InvoiceCustomerSearchDto {
   groupId: string;
   taxId: string;

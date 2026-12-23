@@ -103,7 +103,7 @@ export class InvoiceCustomerDialog extends LitElement {
   @property({ type: Boolean }) open = false;
   @property({ attribute: false }) api!: DashboardApi;
   @property({ attribute: false }) canInspectInvoices = false;
-  @state() private taxId = "";
+  @state() private searchText = "";
   @state() private expanded = new Set<number>();
   @state() private searching = false;
   @state() private found: CustomerSearchDto | null = null;
@@ -133,7 +133,7 @@ export class InvoiceCustomerDialog extends LitElement {
     this.#scope?.dispose();
     this.#scope = undefined;
     this.#leave = undefined;
-    this.taxId = "";
+    this.searchText = "";
     this.#feedback.reset();
   }
 
@@ -152,17 +152,17 @@ export class InvoiceCustomerDialog extends LitElement {
   #track(): void {
     const { coordinator, scope } = draftScopeFor<string>(this, {
       id: this,
-      current: () => this.taxId,
+      current: () => this.searchText,
       snapshot: (value) => value,
       equal: (a, b) => a === b,
       restore: (value) => {
         this.#clearOutcome();
-        this.taxId = value;
+        this.searchText = value;
       },
     });
     this.#scope = scope;
     this.#leave = coordinator;
-    scope.commit(this.taxId);
+    scope.commit(this.searchText);
   }
 
   override disconnectedCallback(): void {
@@ -174,14 +174,17 @@ export class InvoiceCustomerDialog extends LitElement {
   #edit(event: CustomEvent<{ value: string }>): void {
     event.stopPropagation();
     this.#clearOutcome();
-    this.taxId = event.detail.value;
+    this.searchText = event.detail.value;
     this.#scope?.changed();
   }
   #awaitingInput() {
-    return !this.taxId.trim();
+    return !this.searchText.trim();
   }
   #ownProblem() {
-    return this.taxId.includes("@") ? t("invoice_customer.document_number_invalid") : "";
+    if ([...this.searchText.replace(/\s/gu, "")].length < 3) return t("invoice_customer.too_short");
+    return this.searchText.indexOf("@") !== this.searchText.lastIndexOf("@")
+      ? t("invoice_customer.document_number_invalid")
+      : "";
   }
   async #find(): Promise<void> {
     if (this.searching || this.downloading || this.#awaitingInput()) return;
@@ -196,7 +199,7 @@ export class InvoiceCustomerDialog extends LitElement {
     this.expanded = new Set();
     this.fieldRefusal = "";
     this.refusal = null;
-    const sent = this.taxId;
+    const sent = this.searchText;
     try {
       const found = await this.api.findCustomers(sent);
       if (generation !== this.#generation) return;
@@ -221,7 +224,7 @@ export class InvoiceCustomerDialog extends LitElement {
   async #downloadData(group: InvoiceCustomerSearchDto): Promise<void> {
     if (this.downloading || this.found === null) return;
     const download = ++this.#download;
-    const sent = this.taxId;
+    const sent = this.searchText;
     this.downloading = group;
     this.refusal = null;
     try {
@@ -300,6 +303,8 @@ export class InvoiceCustomerDialog extends LitElement {
   #renderFound() {
     const result = this.found;
     if (!result) return nothing;
+    if ("state" in result)
+      return html`<p role="status">${t(`invoice_customer.search_${result.state}`)}</p>`;
     if (!result.customers.length)
       return html`<div data-test="none">${emptyReadMessage(t("invoice_customer.none"))}</div>`;
     return html`${result.customers.map((found, index) => {
@@ -410,6 +415,7 @@ export class InvoiceCustomerDialog extends LitElement {
             >
               <wt-input
                 name="taxId"
+                wrap-label
                 required
                 autocomplete="off"
                 autocapitalize="none"
@@ -417,7 +423,7 @@ export class InvoiceCustomerDialog extends LitElement {
                 spellcheck="false"
                 .label=${t("invoice_customer.tax_id")}
                 .placeholder=${t("invoice_customer.tax_id_hint")}
-                .value=${live(this.taxId)}
+                .value=${live(this.searchText)}
                 .error=${ownProblem || this.fieldRefusal}
                 @wt-change=${this.#edit}
               ></wt-input>
