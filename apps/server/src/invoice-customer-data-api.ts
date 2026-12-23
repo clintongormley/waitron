@@ -108,6 +108,8 @@ export function mountInvoiceCustomerDataApi(
         return {
           customers: groups.map((group) => ({
             ...group.identity,
+            ...("payments" in group ? { payments: group.payments } : {}),
+            ...("orders" in group ? { orders: group.orders } : {}),
             ...("receipts" in group ? { receipts: group.receipts } : {}),
             invoices: group.sales.map(({ invoice, saleId, issuedAt, name, total }) => ({
               invoice,
