@@ -1048,14 +1048,14 @@ describe("Customer menu page", () => {
       const included = page.getByText("Side salad", { exact: true });
       await expect.element(included).toBeVisible();
       expect(included.element().closest("li")!.textContent?.trim()).toBe("Side salad");
-      const surcharge = page.getByText("+ €2.50", { exact: true });
+      const surcharge = page.getByText("+€2.50", { exact: true });
       await expect.element(surcharge).toBeVisible();
       const row = surcharge.element().closest("li")!;
       const choice = page.getByText("Noodles (Large)", { exact: true });
       await expect
         .element(choice.getByRole("img", { name: "Eggs", exact: true }), { timeout: 1000 })
         .toBeVisible();
-      expect(row.textContent?.replace(/\s+/g, " ").trim()).toBe("Noodles (Large) + €2.50");
+      expect(row.textContent?.replace(/\s+/g, " ").trim()).toBe("Noodles (Large) +€2.50");
       expect(getComputedStyle(row).borderBottomWidth).toBe("1px");
       expect(surcharge.element().getBoundingClientRect().right).toBeCloseTo(
         row.getBoundingClientRect().right,

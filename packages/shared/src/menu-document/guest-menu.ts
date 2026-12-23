@@ -52,9 +52,20 @@ export type GuestMember =
     }
   | {
       kind: "set_menu";
+      setMenuId?: string;
       name: string;
       price: string;
-      lines: { count: number; courses: string[]; choices: GuestChoice[] }[];
+      lines: {
+        count: number;
+        courses: string[];
+        courseIds?: string[];
+        choices: (GuestChoice & {
+          menuItemId?: string;
+          productId?: string;
+          variantId?: string | null;
+          countsAsCourseId?: string;
+        })[];
+      }[];
     }
   | (GuestDeclarations & {
       kind: "product";
@@ -71,7 +82,7 @@ export type GuestMember =
       modifiers: GuestModifier[];
     });
 export interface PublicGuestMenu {
-  ordering?: { edition: string; maxQuantity: number };
+  ordering?: { edition: string; maxQuantity: number; soldOut?: readonly string[] };
   name: string;
   language: string;
   languages: string[];
@@ -219,27 +230,47 @@ export function publicGuestMenu(
     unit: unit(offer.unit),
     ...declarations(offer.allergens, offer.dietaryDeclarations),
   });
-  const setMenu = (set: PublishedSetMenu): GuestMember => {
+  const setMenu = (set: PublishedSetMenu, setMenuId: string): GuestMember => {
+    let orderable = typeof mode === "object";
     const choices = set.root.members.flatMap(
       (member): { course: string; choice: GuestChoice }[] => {
         if (member.kind !== "product") return [];
         const offer = set.offers[member.menuItemId]!;
         if (offer.ordering === "staff_only") return [];
+        // The guest must be able to answer every question before adding the set.
+        if (offer.offeredModifiers.length) orderable = false;
         const name = text(offer.customerName, offer.name);
+        const pick = (course: string, value: GuestChoice, variantId: string | null) => ({
+          course,
+          choice: {
+            ...value,
+            ...(typeof mode === "object" && {
+              menuItemId: member.menuItemId,
+              productId: member.productId,
+              variantId,
+              countsAsCourseId: course,
+            }),
+          },
+        });
         return offer.variants.length
-          ? offer.variants.map((variant) => ({
-              course: variant.countsAsCourseId,
-              choice: choice(variant, `${name} (${text(variant.customerName, variant.name)})`),
-            }))
-          : [{ course: offer.countsAsCourseId!, choice: choice(offer, name) }];
+          ? offer.variants.map((variant) =>
+              pick(
+                variant.countsAsCourseId,
+                choice(variant, `${name} (${text(variant.customerName, variant.name)})`),
+                variant.id,
+              ),
+            )
+          : [pick(offer.countsAsCourseId!, choice(offer, name), null)];
       },
     );
     return {
       kind: "set_menu",
+      ...(orderable && { setMenuId }),
       name: text(set.terms.names, set.name),
       price: set.terms.price,
       lines: set.terms.lines.map(({ count, courseIds }) => ({
         count,
+        ...(typeof mode === "object" && { courseIds }),
         courses: courseIds.map((id) => text(set.courses[id]!.names, set.courses[id]!.name)),
         choices: choices
           .filter(({ course }) => courseIds.includes(course))
@@ -249,7 +280,7 @@ export function publicGuestMenu(
   };
   const languages = [...config.languages];
   if ("set" in document) {
-    const member = setMenu(document.set);
+    const member = setMenu(document.set, document.setId);
     return {
       name: member.name,
       language,
@@ -279,7 +310,7 @@ export function publicGuestMenu(
       }
       if (member.kind === "set_menu") {
         const set = document.setMenus?.[member.menuId];
-        return set === undefined ? [] : [setMenu(set)];
+        return set === undefined ? [] : [setMenu(set, member.menuId)];
       }
       const offer = document.offers[member.menuItemId]!;
       if (offer.ordering !== undefined && offer.ordering !== "public") return [];

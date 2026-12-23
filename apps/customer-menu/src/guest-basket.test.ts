@@ -1,7 +1,8 @@
+import { excludeFish } from "../test/exclude-fish.js";
 import { expectNoA11yViolations } from "@waitron/ui/src/a11y-helpers.js";
 import { guestMenuWords, type PublicGuestMenu } from "@waitron/shared";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { page } from "vitest/browser";
 import { published } from "../test/published-menu.js";
 import "./customer-menu-page.js";
 
@@ -317,6 +318,23 @@ async function openReportableMenu() {
 }
 const reportLink = page.getByRole("link", { name: "Report illegal content", exact: true });
 
+it("keeps View order at the foot of a short standalone menu", async () => {
+  const size = [innerWidth, innerHeight] as const;
+  try {
+    await page.viewport(1024, 1000);
+    customer.standalone = true;
+    customer.menu = { ...menu, ordering: { edition: "lunch", maxQuantity: 4 } };
+    customer.place = "Table 7";
+    document.body.append(customer);
+    await customer.updateComplete;
+    await button("Add Soup").click();
+    const bar = customer.shadowRoot!.querySelector(".order-bar")!.getBoundingClientRect();
+    expect(bar.bottom).toBe(innerHeight);
+  } finally {
+    await page.viewport(...size);
+  }
+});
+
 it("keeps the report link clear of the order bar at the end of the menu, a dish and a set menu", async () => {
   const size = [innerWidth, innerHeight] as const;
   try {
@@ -338,6 +356,7 @@ it("keeps the report link clear of the order bar at the end of the menu, a dish 
     await expect.element(button("View order (1) €4.15")).toBeVisible();
     const bar = customer.shadowRoot!.querySelector(".order-bar")!.getBoundingClientRect();
     expect(box.bottom).toBeLessThanOrEqual(bar.top);
+    expect(Math.abs(innerHeight - bar.bottom)).toBeLessThan(1);
 
     await page.getByRole("link", { name: "Soup 0", exact: true }).click();
     await expect.element(page.getByRole("heading", { level: 1, name: "Soup 0" })).toBeVisible();
@@ -617,14 +636,6 @@ it("takes a tap near the price edge and keeps lines differing in just one choice
   expect(customer.shadowRoot!.querySelectorAll(".order-line")).toHaveLength(4);
 });
 
-async function excludeFish() {
-  await button("Allergies and diets").click();
-  await page.getByRole("combobox", { name: "Exclude allergens" }).click();
-  await page.getByRole("option", { name: "Fish", exact: true }).click();
-  await userEvent.keyboard("{Escape}");
-  await button("Close").click();
-}
-
 it("hides a dish when exclusions make a required list impossible", async () => {
   const sauce = { ...topping, preselected: false, allergens: { fish: {} } };
   customer.menu = {
@@ -660,3 +671,45 @@ it("explains the remaining limit after changing variant", async () => {
   await page.getByRole("radio", { name: "Small" }).click();
   expect(button("Maximum 5").query()).toBeTruthy();
 });
+
+it("keeps the photo button behind the section strip when scrolling", async () => {
+  customer.menu = {
+    ...menu,
+    ordering: { edition: "lunch", maxQuantity: 10 },
+    members: [
+      {
+        kind: "section",
+        name: "Lunch",
+        members: [{ ...soup, image: "a".repeat(64) + ".webp" }],
+      },
+    ],
+  };
+  customer.place = "Garden";
+  customer.photoSource = () => "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E";
+  document.body.append(customer);
+  await customer.updateComplete;
+  const bounds = (selector: string) =>
+    customer.shadowRoot!.querySelector(selector)!.getBoundingClientRect();
+  expect(bounds("nav").right).toBeGreaterThanOrEqual(bounds(".dish-photo .add-dish").right);
+});
+
+it.each([390, 1280])(
+  "runs the ordering strip to both edges at %i px without photos",
+  async (width) => {
+    customer.standalone = true;
+    customer.style.width = width + "px";
+    customer.place = "Garden";
+    customer.menu = {
+      ...menu,
+      ordering: { edition: "lunch", maxQuantity: 10 },
+      members: [{ kind: "section", name: "Lunch", members: [soup] }],
+    };
+    document.body.append(customer);
+    await customer.updateComplete;
+    const bounds = (selector: string) =>
+      customer.shadowRoot!.querySelector(selector)!.getBoundingClientRect();
+    expect(bounds("nav").left).toBe(bounds("article").left);
+    expect(bounds("nav").right).toBe(bounds("article").right);
+    expect(bounds("nav a").left).toBe(bounds("header").left);
+  },
+);

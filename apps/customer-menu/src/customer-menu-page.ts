@@ -127,6 +127,7 @@ function choiceRow(
   excluded: readonly string[],
   showAllergenIcons = false,
   control?: TemplateResult,
+  soldOut = false,
 ) {
   const { allergens, diets } = declarationLabels(value, words);
   const labels = (showAllergenIcons ? diets : [...allergens, ...diets]).map(({ label }) => label);
@@ -142,13 +143,14 @@ function choiceRow(
     }
   </span>`;
   const cost = price ? html`<span class="choice-price">${price}</span>` : nothing;
-  return html`<li role=${control ? "none" : nothing}>
+  return html`<li ?data-sold-out=${soldOut} role=${control ? "none" : nothing}>
     ${control ? html`<label>${control}${caption}${cost}</label>` : html`${caption}${cost}`}
     ${
       labels.length
         ? html`<span class="description" lang=${words.language}>${labels.join(", ")}</span>`
         : nothing
     }
+    ${soldOut ? html`<strong class="choice-caution" lang=${words.language}>${words.text.soldOut}</strong>` : nothing}
     ${caution ? html`<strong class="choice-caution" lang=${words.language}>${words.text[caution]}</strong>` : nothing}
   </li>`;
 }
@@ -161,6 +163,7 @@ function detailContent(
   excluded: readonly string[],
   filtered: boolean,
   choices?: ReturnType<ReturnType<GuestBasket["view"]>["detail"]>,
+  setChoices?: ReturnType<ReturnType<GuestBasket["view"]>["setDetail"]>,
 ) {
   const money = (value: string) => formatMoney(value, language);
   const heading = (name: string, lang?: string, min?: number, max?: number | null) =>
@@ -183,19 +186,26 @@ function detailContent(
       </p>
       ${filtered ? html`<p class="description" lang=${words.language}>${words.text.askAboutSetMenu}</p>` : nothing}
       ${member.lines.map(
-        (line) =>
+        (line, index) =>
           html`${subheading(tag, courseLabel(line, language))}
           ${
-            line.choices.length
-              ? html`<ul class="choices" role="list">
+            line.choices.length || setChoices
+              ? html`<ul
+                  class="choices"
+                  role=${setChoices?.possible ? (line.count === 1 ? "radiogroup" : "group") : "list"}
+                  aria-label=${setChoices ? courseLabel(line, language) : nothing}
+                  tabindex=${setChoices?.possible && setChoices.missing === line ? -1 : nothing}
+                >
                   ${line.choices.map((choice) =>
                     choiceRow(
                       choice.name,
-                      choice.price === "0.00" ? "" : `+ ${money(choice.price)}`,
+                      choice.price === "0.00" ? "" : `+${money(choice.price)}`,
                       choice,
                       words,
                       excluded,
                       true,
+                      setChoices?.possible ? setChoices.control(index, choice) : undefined,
+                      setChoices?.soldOut(choice),
                     ),
                   )}
                 </ul>`
@@ -573,6 +583,15 @@ export class CustomerMenuPage extends LitElement {
     </${tag}>`;
   }
 
+  protected override willUpdate() {
+    if (
+      this.detail?.member.kind === "set_menu" &&
+      this.#basket &&
+      this.#basket.edition !== this.menu?.ordering?.edition
+    )
+      this.#returnToMenu(this.detail);
+  }
+
   protected override updated(): void {
     const root = this.renderRoot.querySelector<HTMLElement>("article");
     if (root && !root.hasAttribute("data-wt-theme-root")) applyTokens(root);
@@ -728,6 +747,18 @@ export class CustomerMenuPage extends LitElement {
                   }
                 </div>
                 <strong class="set-price">${money(member.price)}</strong>
+                ${
+                  basket?.canChoose(member, this.excluded)
+                    ? html`<wt-button
+                        class="add-dish"
+                        shape="round"
+                        icon="menu-add"
+                        variant="secondary"
+                        aria-label=${words.text.addDish!.replace("{dish}", member.name)}
+                        @click=${(event: MouseEvent) => this.#openDetail(member, event, undefined)}
+                      ></wt-button>`
+                    : nothing
+                }
               </div>`;
             case "product": {
               const image = this.#photo(member.image, "list");
@@ -769,6 +800,11 @@ export class CustomerMenuPage extends LitElement {
       this.excluded,
       () => this.#returnToMenu(detail!),
     );
+    const setChoices = basket?.setDetail(
+      detail?.member.kind === "set_menu" ? detail.member : undefined,
+      this.excluded,
+      () => this.#returnToMenu(detail!),
+    );
     const photo = detail?.member.kind === "product" ? detail.member.image : null;
     const detailImage = this.#photo(photo, "detail");
     const logoImage = this.appearance?.logoImage;
@@ -806,8 +842,8 @@ export class CustomerMenuPage extends LitElement {
                 ${detailImage ? html`<img src=${detailImage} alt="" />` : nothing}
               </div>
               ${staticHtml`<${titleTag} class="menu-title" tabindex="-1">${detail.member.name}</${titleTag}>`}
-              ${detail.member.kind === "basket" ? html`${place}${basket?.order}` : html`${detailContent(subtitleTag, detail.member, words, menu.language, this.excluded, filtered, choices)}${this.#reportLink(words, detail.member)}`}
-              ${choices?.foot}
+              ${detail.member.kind === "basket" ? html`${place}${basket?.order}` : html`${detailContent(subtitleTag, detail.member, words, menu.language, this.excluded, filtered, choices, setChoices)}${this.#reportLink(words, detail.member)}`}
+              ${choices?.foot ?? setChoices?.foot}
             </div>`
           : nothing
       }
@@ -853,7 +889,11 @@ export class CustomerMenuPage extends LitElement {
         </header>
         ${
           sections.length
-            ? html`<nav lang=${words.language} aria-label=${words.text.menuSections!}>
+            ? html`<nav
+                ?data-ordering=${basket !== undefined}
+                lang=${words.language}
+                aria-label=${words.text.menuSections!}
+              >
                 ${sections.map(
                   ({ member, sectionId }) =>
                     html`<a href=${`#${sectionId}`} lang=${menu.language} @click=${this.#jump}

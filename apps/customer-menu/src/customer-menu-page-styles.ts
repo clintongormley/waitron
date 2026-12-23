@@ -32,7 +32,8 @@ export const customerMenuPageStyles = [
     }
     :host([standalone]) article {
       min-block-size: 100dvb;
-      padding-inline: max(var(--menu-padding), calc((100% - 1040px) / 2));
+      --page-inset: max(var(--menu-padding), calc((100cqi - 1040px) / 2));
+      padding-inline: var(--page-inset);
       border: 0;
       border-radius: 0;
     }
@@ -97,6 +98,10 @@ export const customerMenuPageStyles = [
       margin: var(--wt-space-2) 0 var(--wt-space-4);
       border-block-end: 1px solid var(--wt-color-border);
       background: var(--wt-color-bg);
+    }
+    nav[data-ordering] {
+      margin-inline: calc(-1 * var(--page-inset, var(--menu-padding)));
+      padding-inline: var(--page-inset, var(--menu-padding));
     }
     nav a {
       flex: none;
@@ -177,6 +182,10 @@ export const customerMenuPageStyles = [
       border-radius: var(--wt-radius-md);
       background: var(--wt-color-surface);
     }
+    .set-menu:has(.add-dish) {
+      border-color: var(--wt-color-border);
+      grid-template-columns: minmax(0, 1fr) auto auto;
+    }
     .set-menu .set-price {
       white-space: nowrap;
     }
@@ -213,9 +222,11 @@ export const customerMenuPageStyles = [
       position: absolute;
       inset-inline-end: 0;
       inset-block-start: 0;
+    }
+    :is(.dish, .set-menu) .add-dish {
       --wt-action-icon-color: var(--wt-color-primary-text);
     }
-    .dish .add-dish::part(button) {
+    :is(.dish, .set-menu) .add-dish::part(button) {
       box-shadow: var(--wt-shadow-1);
       font-size: var(--wt-font-size-lg);
     }
@@ -230,6 +241,7 @@ export const customerMenuPageStyles = [
       margin-block-start: var(--wt-space-3);
     }
     .order-bar {
+      margin-block-start: auto;
       position: sticky;
       inset-block-end: 0;
       margin-inline: calc(-1 * var(--menu-padding));
@@ -438,16 +450,15 @@ export const customerMenuPageStyles = [
     .choices .description {
       grid-column: 1;
     }
-    :host([standalone]) article:has(.detail .order-bar) {
+    :host([standalone]) article:has(> div:not([hidden]) > .order-bar) {
       padding-block-end: 0;
     }
-    :host([standalone]) .detail:has(.order-bar) {
+    :host([standalone]) article > div:not([hidden]):has(> .order-bar) {
       display: flex;
       flex-direction: column;
       min-block-size: calc(100dvb - var(--menu-padding));
     }
     .detail .order-bar {
-      margin-block-start: auto;
       padding-block-start: var(--wt-space-4);
     }
     .order-bar wt-button[disabled] {
@@ -494,6 +505,7 @@ export const customerMenuPageStyles = [
     .choices li:has(input:focus-visible) {
       outline: var(--wt-focus-ring);
     }
+    .choices li[data-sold-out],
     .choices li:has(input:disabled) {
       color: var(--wt-color-text-muted);
     }
@@ -527,6 +539,10 @@ export const customerMenuPageStyles = [
     }
     .choices li:has(input, wt-stepper) :is(.description, .choice-caution) {
       grid-column: 2 / -1;
+    }
+    .choices li:has(wt-stepper) :is(.description, .choice-caution) {
+      grid-column: 1 / -1;
+      order: 2;
     }
     .choice-price {
       text-align: end;

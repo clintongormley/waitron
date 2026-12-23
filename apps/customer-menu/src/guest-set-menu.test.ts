@@ -1,0 +1,277 @@
+import { excludeFish } from "../test/exclude-fish.js";
+import { afterEach, expect, it } from "vitest";
+import { page } from "vitest/browser";
+import type { GuestMember } from "@waitron/shared";
+import { published } from "../test/published-menu.js";
+import "./customer-menu-page.js";
+
+const plain = { allergens: {}, dietary: [], unit: "" };
+function pick(name: string, course: string, price = "0.00", variantId: string | null = null) {
+  return {
+    name,
+    menuItemId: "offer-" + name,
+    productId: "product-" + name,
+    variantId,
+    countsAsCourseId: course,
+    price,
+    ...plain,
+  };
+}
+const lunch = {
+  kind: "set_menu",
+  setMenuId: "fixed",
+  name: "Lunch",
+  price: "14.00",
+  lines: [
+    {
+      count: 1,
+      courses: ["Starter", "Side"],
+      courseIds: ["starter", "side"],
+      choices: [
+        { ...pick("Soup", "starter"), allergens: { fish: {} } },
+        pick("Salad", "side"),
+        pick("Bread", "side", "1.50"),
+      ],
+    },
+    {
+      count: 1,
+      courses: ["Main"],
+      courseIds: ["main"],
+      choices: [pick("Pasta", "main"), pick("Steak", "main", "4.00", "large")],
+    },
+  ],
+} satisfies GuestMember;
+const button = (name: string) => page.getByRole("button", { name, exact: true });
+const soup = () => page.getByRole("radio", { name: /^Soup\b/ });
+const radio = (name: string) => page.getByRole("radio", { name, exact: true });
+let customer: HTMLElementTagNameMap["customer-menu-page"];
+afterEach(() => customer.remove());
+async function open(count = 1, soldOut: string[] = [], orderable = true) {
+  customer = document.createElement("customer-menu-page");
+  customer.menu = {
+    ...published().menu,
+    ordering: { edition: "day", maxQuantity: 5, soldOut },
+    members: [
+      {
+        ...lunch,
+        setMenuId: orderable ? lunch.setMenuId : undefined,
+        lines: [{ ...lunch.lines[0]!, count }, lunch.lines[1]!],
+      },
+    ],
+  };
+  customer.place = "Garden";
+  document.body.append(customer);
+  await customer.updateComplete;
+  if (orderable) {
+    expect(button("Add Lunch").query()).not.toBeNull();
+    await button("Add Lunch").click();
+  } else await button("Lunch").click();
+}
+
+it("keeps each diner’s courses together and charges only their supplement", async () => {
+  await open();
+  expect(radio("Salad").query()).not.toBeNull();
+  await radio("Salad").click();
+  await button("Choose Main").click();
+  expect(customer.shadowRoot!.activeElement?.textContent).toContain("Pasta");
+  await radio("Pasta").click();
+  await expect.element(button("Add €14.00")).toBeVisible();
+  await radio("Steak +€4.00").click();
+  await button("Add €18.00").click();
+  for (let i = 0; i < 2; i++) {
+    await button("Lunch").click();
+    await expect.element(radio("Salad")).not.toBeChecked();
+    await soup().click();
+    await radio("Pasta").click();
+    await button("Add €14.00").click();
+  }
+  await button("View order (3) €46.00").click();
+  const rows = () => [...customer.shadowRoot!.querySelectorAll(".order-line")];
+  expect(rows()).toHaveLength(3);
+  expect(rows()[0]!.textContent).toContain("Salad, Steak");
+  expect(rows()[1]!.textContent).toContain("Soup, Pasta");
+  await button("Lunch, Salad, Steak (1)").click();
+  await button("Decrease Lunch, Salad, Steak").click();
+  expect(rows()).toHaveLength(2);
+  expect(customer.shadowRoot!.querySelector(".guest-order strong")?.textContent).toContain(
+    "€28.00",
+  );
+});
+
+it("requires every portion before adding the set", async () => {
+  await open(2);
+  await radio("Pasta").click();
+  await button("Increase Soup").click();
+  expect(button("Add €14.00").query()).toBeNull();
+  await button("Increase Soup").click();
+  await expect.element(button("Increase Salad")).toBeDisabled();
+  await button("Add €14.00").click();
+  await button("View order (1) €14.00").click();
+  expect(customer.shadowRoot!.querySelector(".order-line")?.textContent).toContain(
+    "2 × Soup, Pasta",
+  );
+});
+
+it("disables sold-out products and variants but leaves alternatives available", async () => {
+  await open(1, ["product-Soup", "large"]);
+  expect((soup().element() as HTMLInputElement).disabled).toBe(true);
+  await expect.element(radio("Steak +€4.00")).toBeDisabled();
+  expect(page.getByText("Sold out").all()).toHaveLength(2);
+  await radio("Salad").click();
+  await radio("Pasta").click();
+  await expect.element(button("Add €14.00")).toBeVisible();
+});
+
+it("dims an unavailable counted choice and keeps the alternative usable", async () => {
+  await open(2, ["product-Soup"]);
+  await expect.element(button("Increase Soup")).toBeDisabled();
+  const rows = customer.shadowRoot!.querySelectorAll(".choices li");
+  const left = (row: Element) => row.querySelector("wt-stepper")!.getBoundingClientRect().left;
+  expect(left(rows[0]!)).toBeCloseTo(left(rows[1]!), 0);
+  expect(getComputedStyle(rows[0]!).color).not.toBe(getComputedStyle(rows[1]!).color);
+  await button("Increase Salad").click();
+  await button("Increase Salad").click();
+  await radio("Pasta").click();
+  await expect.element(button("Add €14.00")).toBeVisible();
+});
+
+it("leaves a set without an ordering ID readable but offers no way to add it", async () => {
+  await open(1, [], false);
+  expect(page.getByRole("radio").query()).toBeNull();
+  expect(customer.shadowRoot!.querySelector(".order-bar")).toBeNull();
+  await expect.element(page.getByText("Steak", { exact: true })).toBeVisible();
+  await button("Back to menu").click();
+  expect(button("Add Lunch").query()).toBeNull();
+  customer.place = undefined;
+  await button("Lunch").click();
+  expect(button("Back to menu").query()).not.toBeNull();
+});
+
+it("requires a fresh choice if a pick sells out, and removes Add when no main is left", async () => {
+  await open();
+  await radio("Salad").click();
+  await radio("Steak +€4.00").click();
+  await expect.element(button("Add €18.00")).toBeVisible();
+  const update = async (soldOut: string[]) => {
+    customer.menu = { ...customer.menu!, ordering: { ...customer.menu!.ordering!, soldOut } };
+    await customer.updateComplete;
+  };
+  await update(["large"]);
+  expect(button("Add €18.00").query()).toBeNull();
+  await radio("Pasta").click();
+  await expect.element(button("Add €14.00")).toBeVisible();
+  await update(["large", "product-Pasta"]);
+  expect(customer.shadowRoot!.querySelector(".detail .order-bar")).toBeNull();
+  expect(radio("Pasta").query()).toBeNull();
+  await button("Back to menu").click();
+  expect(button("Add Lunch").query()).toBeNull();
+  await expect.element(button("Lunch")).toBeVisible();
+});
+
+it("still draws the menu when a replacement lacks a chosen dish", async () => {
+  await open();
+  await soup().click();
+  await radio("Pasta").click();
+  await button("Add €14.00").click();
+  customer.menu = {
+    ...customer.menu!,
+    members: [
+      {
+        ...lunch,
+        name: "Dinner",
+        lines: [lunch.lines[0]!, { ...lunch.lines[1]!, choices: [lunch.lines[1]!.choices[1]!] }],
+      },
+    ],
+  };
+  await customer.updateComplete;
+  await expect.element(button("Dinner")).toBeVisible();
+  expect(button("View order (1) €14.00").query()).toBeNull();
+});
+
+it("drops the open set on an edition change", async () => {
+  await open();
+  customer.menu = {
+    ...customer.menu!,
+    ordering: { edition: "evening", maxQuantity: 4 },
+    members: [],
+  };
+  await customer.updateComplete;
+  expect(customer.shadowRoot!.querySelector(".detail")).toBeNull();
+});
+
+it("keeps a mixed order in the order added and stays open until both kinds are removed", async () => {
+  await open();
+  await radio("Salad").click();
+  await radio("Pasta").click();
+  await button("Add €14.00").click();
+  const tea = {
+    kind: "product" as const,
+    name: "Tea",
+    description: "",
+    menuItemId: "tea",
+    counted: true,
+    price: { min: "2.00", max: "2.00" },
+    ...plain,
+    image: null,
+    variants: [],
+    modifiers: [],
+  };
+  customer.menu = { ...customer.menu!, members: [lunch, tea] };
+  await customer.updateComplete;
+  const plus = (card: string, part = "button") => {
+    const host = customer.shadowRoot!.querySelector(card + " .add-dish")!;
+    return getComputedStyle(host.shadowRoot!.querySelector(part)!);
+  };
+  const set = plus(".set-menu");
+  const dish = plus(".dish");
+  expect.soft(set.boxShadow).toBe(dish.boxShadow);
+  expect.soft(set.fontSize).toBe(dish.fontSize);
+  expect.soft(plus(".set-menu", "wt-icon").color).toBe(plus(".dish", "wt-icon").color);
+  const border = (selector: string) =>
+    getComputedStyle(customer.shadowRoot!.querySelector(selector)!).borderColor;
+  expect.soft(border(".set-menu")).not.toBe(border(".place"));
+  await button("Add Tea").click();
+  await button("View order (2) €16.00").click();
+  const total = () => customer.shadowRoot!.querySelector(".guest-order strong")?.textContent;
+  expect(customer.shadowRoot!.querySelector(".order-line")?.textContent).toContain("Lunch");
+  await button("Tea (1)").click();
+  await button("Decrease Tea").click();
+  expect(total()).toContain("€14.00");
+  await button("Back to menu").click();
+  await button("Add Tea").click();
+  await button("View order (2) €16.00").click();
+  await button("Lunch, Salad, Pasta (1)").click();
+  await button("Decrease Lunch, Salad, Pasta").click();
+  expect(total()).toContain("€2.00");
+});
+
+it("keeps excluded choices out of the set", async () => {
+  await open();
+  await button("Back to menu").click();
+  await excludeFish();
+  await button("Add Lunch").click();
+  expect((soup().element() as HTMLInputElement).disabled).toBe(true);
+  await expect.element(radio("Salad")).toBeEnabled();
+});
+
+it("adds two separate lunches with both supplements and respects the quantity limit", async () => {
+  await open();
+  expect(button("Increase Lunch").query()).not.toBeNull();
+  await radio("Bread +€1.50").click();
+  await radio("Steak +€4.00").click();
+  await expect.element(button("Add €19.50")).toBeVisible();
+  await button("Increase Lunch").click();
+  await button("Add €39.00").click();
+  await button("View order (2) €39.00").click();
+  expect(customer.shadowRoot!.querySelectorAll(".order-line")).toHaveLength(2);
+  await button("Back to menu").click();
+  await button("Add Lunch").click();
+  await button("Increase Lunch").click();
+  await button("Increase Lunch").click();
+  await expect.element(button("Increase Lunch")).toBeDisabled();
+  await radio("Salad").click();
+  await radio("Pasta").click();
+  await button("Add €42.00").click();
+  await button("Add Lunch").click();
+  await expect.element(button("Maximum 5")).toBeDisabled();
+});
