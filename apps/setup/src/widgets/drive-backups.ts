@@ -120,7 +120,7 @@ export class SetupDriveBackups extends LitElement {
    */
   @property({ attribute: false }) list?: (signal: AbortSignal) => Promise<DriveBackupList>;
   @property({ attribute: false }) file?: DriveFileChoice;
-  /** The emergency switch: nothing found asks for the drive in "this spare". */
+  /** The emergency switch: nothing found says "this spare" and leaves out Waitron Cloud. */
   @property({ type: Boolean }) spare = false;
   @property({ type: Boolean }) required = false;
   /** Locked, the list never changes the choice: a read under way is dropped, keeping its rows. */

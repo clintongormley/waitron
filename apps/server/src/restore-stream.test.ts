@@ -77,6 +77,18 @@ vi.mock("node:fs/promises", async (importOriginal) => {
   };
 });
 
+const bucketReadLimit = vi.hoisted((): { ms: number | undefined } => ({ ms: undefined }));
+vi.mock("./bounded-store.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./bounded-store.js")>();
+  return {
+    ...actual,
+    withinBucketReadLimit: <T>(
+      read: (signal: AbortSignal) => Promise<T>,
+      timeoutMs = bucketReadLimit.ms,
+    ) => actual.withinBucketReadLimit(read, timeoutMs),
+  };
+});
+
 const suite = useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
   resetPerTest: false,
@@ -577,6 +589,56 @@ describe("prepareStreamRestore", () => {
       const deps = await prepareDeps(store, { signal: controller.signal });
       await expect(prepareStreamRestore(deps)).rejects.toBe(reason);
     });
+
+    it("keeps a cancellation when the listing still answers with files", async () => {
+      const controller = new AbortController();
+      const reason = new Error("request closed");
+      const store: ObjectStore = {
+        ...createMemoryObjectStore(),
+        list: async () => {
+          controller.abort(reason);
+          return FILES.map((key) => ({ key, lastModified: NOW }));
+        },
+      };
+      const deps = await prepareDeps(store, { signal: controller.signal });
+      await expect(prepareStreamRestore(deps)).rejects.toBe(reason);
+    });
+
+    it("passes a cancellation to a listing still waiting", async () => {
+      const controller = new AbortController();
+      const reason = new Error("request closed");
+      const store: ObjectStore = {
+        ...createMemoryObjectStore(),
+        list: (_prefix, call) =>
+          new Promise((_resolve, reject) => {
+            call?.signal?.addEventListener("abort", () => reject(new Error("cancelled")));
+            controller.abort(reason);
+          }),
+      };
+      const deps = await prepareDeps(store, { signal: controller.signal });
+      await expect(prepareStreamRestore(deps)).rejects.toBe(reason);
+    }, 10_000);
+
+    it("finds no copy, and cancels the listing, once an unanswered listing reaches its limit", async () => {
+      const signals: (AbortSignal | undefined)[] = [];
+      const store: ObjectStore = {
+        ...createMemoryObjectStore(),
+        list: (_prefix, call) => {
+          signals.push(call?.signal);
+          return new Promise(() => {});
+        },
+      };
+      const deps = await prepareDeps(store, { signal: new AbortController().signal });
+      bucketReadLimit.ms = 50;
+      try {
+        await expect(prepareStreamRestore(deps)).rejects.toMatchObject({
+          code: "restore.stream_pointer_missing",
+        });
+      } finally {
+        bucketReadLimit.ms = undefined;
+      }
+      expect(signals.map((signal) => signal?.aborted)).toEqual([true]);
+    }, 10_000);
 
     it("keeps the refusal of a folder below the files, without listing them", async () => {
       const parent = await putAll(createMemoryObjectStore(), FILES);

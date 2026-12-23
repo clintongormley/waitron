@@ -129,7 +129,7 @@ en **Archivo de copia de seguridad**, escribe su clave maestra en
 
 Si tienes una copia programada en tu propio almacenamiento, entra en la cuenta de tu proveedor desde
 otro ordenador. Abre la carpeta que elegiste para las copias programadas y descarga en una memoria USB
-el archivo más reciente cuyo nombre empiece por `waitron-`. Después, restáuralo como archivo de copia.
+el archivo más reciente cuyo nombre empiece por `waitron-` y termine en `.backup.enc`. Después, restáuralo como archivo de copia.
 
 Para tu ubicación de la copia de seguridad, introduce el nombre del bucket, la región, la carpeta y las dos claves de acceso que te indica
 el proveedor. Introduce la dirección de almacenamiento si usas un proveedor distinto de Amazon S3.

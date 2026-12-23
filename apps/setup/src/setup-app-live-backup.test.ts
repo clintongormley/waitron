@@ -260,7 +260,8 @@ async function expectStartsAgain(app: SetupApp, cannot: SetupRestoreCheck): Prom
   await expect.poll(() => inside(locationScreen(app), "review")).not.toBeNull();
   const page = locationScreen(app)!;
   await page.updateComplete;
-  for (const field of FIELDS) expect(inside<HTMLInputElement>(page, field)!.value, field).toBe("");
+  for (const field of FIELDS)
+    expect(inside(page, field)!.shadowRoot!.querySelector("input")!.value, field).toBe("");
   expect(keyShown(page)).toBe("");
   expect(page.shadowRoot!.textContent).toContain("Enter your backup location");
 }

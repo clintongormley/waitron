@@ -436,15 +436,16 @@ async function locateBucketCopy(
   );
 }
 
-/** Whether scheduled backups' files lie directly in the store's folder; false if it cannot be listed. */
+/** Whether scheduled backups' files lie directly in the store's folder; false if the listing fails or
+ * reaches the bucket read limit. A cancelled call rejects. */
 async function holdsBackupFiles(store: ObjectStore, signal?: AbortSignal): Promise<boolean> {
-  try {
-    const listed = await store.list(BACKUP_KEY_PREFIX, { signal });
-    return listed.some(({ key }) => parseBackupArchiveKey(key) !== null);
-  } catch {
-    signal?.throwIfAborted();
-    return false;
-  }
+  const listed = await withinBucketReadLimit((limit) =>
+    store.list(BACKUP_KEY_PREFIX, {
+      signal: signal === undefined ? limit : AbortSignal.any([signal, limit]),
+    }),
+  ).catch(() => []);
+  signal?.throwIfAborted();
+  return listed.some(({ key }) => parseBackupArchiveKey(key) !== null);
 }
 
 async function openBucketCopy(

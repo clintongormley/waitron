@@ -139,7 +139,7 @@ recuperació que la conté.
 
 Si tens una còpia programada al teu emmagatzematge, entra al compte del proveïdor des d’un altre ordinador. Obre la
 carpeta que vas triar per a les còpies programades i baixa a una memòria USB el fitxer més recent amb un nom que
-comenci per `waitron-`. Després, restaura’l com a fitxer.
+comenci per `waitron-` i acabi en `.backup.enc`. Després, restaura’l com a fitxer.
 
 Per a la còpia contínua al teu emmagatzematge, tria **Restaura des de la meva ubicació de la còpia de seguretat**.
 Omple **Nom del contenidor**, **Regió** i **Carpeta** i introdueix les dues claus d’accés del proveïdor. Si no fas

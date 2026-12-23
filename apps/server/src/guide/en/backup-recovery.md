@@ -120,7 +120,7 @@ recovery pack that holds it.
 
 If a scheduled backup is in your own storage, sign in to your storage provider on another computer.
 Open the folder you chose for scheduled backups and download the newest file whose name starts with
-`waitron-` to a USB stick. Then restore it as a backup file.
+`waitron-` and ends in `.backup.enc` to a USB stick. Then restore it as a backup file.
 
 For your backup location, enter the bucket name, region, folder and both access keys from your storage
 provider. Enter its storage address if you use a provider other than Amazon S3. Enter the backup’s

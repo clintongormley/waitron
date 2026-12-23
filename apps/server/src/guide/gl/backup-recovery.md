@@ -62,7 +62,7 @@ Nun servidor novo podes aceptar o aviso do navegador e escoller **Incorpórate o
 
 Para restaurar un ficheiro, conecta ao servidor a memoria USB ou a unidade que o contén. Escólleo en **Ficheiro de copia de seguridade** e escribe a súa chave mestra en **Chave mestra** ou escolle o paquete de recuperación que a contén.
 
-Se tes unha copia programada no teu propio almacenamento, entra na conta do teu provedor desde outro ordenador. Abre o cartafol que escolliches para as copias programadas e descarga nunha memoria USB o ficheiro máis recente cuxo nome comece por `waitron-`. Despois, restáurao como ficheiro.
+Se tes unha copia programada no teu propio almacenamento, entra na conta do teu provedor desde outro ordenador. Abre o cartafol que escolliches para as copias programadas e descarga nunha memoria USB o ficheiro máis recente cuxo nome comece por `waitron-` e remate en `.backup.enc`. Despois, restáurao como ficheiro.
 
 Para restaurar desde a localización das copias de seguridade, cubre **Nome do depósito**, **Rexión**, **Cartafol**, **Identificador da chave de acceso** e **Chave de acceso secreta** cos datos do teu provedor. Se o provedor é distinto de Amazon S3, introduce tamén o **Enderezo de almacenamento**. Introduce a **Chave mestra** da copia ou escolle o seu paquete de recuperación. Se o cartafol indicado non contén ningunha copia, **Revisa a copia** busca nos cartafoles que hai directamente dentro del. Se atopa varias copias, escolle o cartafol que usaba o servidor anterior e volve revisar a copia.
 

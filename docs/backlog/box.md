@@ -1567,9 +1567,11 @@ From SQLite slice 2 Task 9b (#642, `waitron-restore restore --from-bucket`):
   codes. Decided by the campaign watcher on 2026-11-07 (A1390 question 2).** 15 seconds and
   `restore.pointer_unreadable` for the read that holds a restored box's first start (it is tried
   again at the next start); 60 seconds and `backup.stream_request_failed` for each bucket call of a
-  restore an operator starts. Neither number was measured (`BUCKET_READ_TIMEOUT_MS`,
-  `apps/server/src/rebuild-first-start.ts`; `BUCKET_CALL_TIMEOUT_MS`,
-  `apps/server/src/bounded-store.ts`).
+  restore an operator starts. Neither number was measured (`BUCKET_READ_TIMEOUT_MS`
+  and `BUCKET_CALL_TIMEOUT_MS`, `apps/server/src/bounded-store.ts`). Two looks in an operator's
+  restore take the 15 seconds instead, and their failure is not reported: when the location a backup
+  file names was last written (`archiveLocationLastWrite`), and whether a location with no
+  continuous copy holds backup files (`holdsBackupFiles`, both `apps/server/src/restore-stream.ts`).
   A1418 slice 2 keeps the 15-second limit for the pointer and generation folder listing together.
 - **A restore that fails at the migration or module step, after the database is placed, keeps the
   restored database with the old identity set aside; there is no second undo path. Default taken
