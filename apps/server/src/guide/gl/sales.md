@@ -5,6 +5,10 @@ No **Historial de peches de caixón**, cada peche rematado conserva o reconto e 
 
 Se Vendas perde a conexión co servidor, escolle **Téntao de novo** unha vez para volver cargar os informes e os recontos de caixón afectados.
 
+O aviso conta todas as contas pagadas de máis que seguen pendentes. En **Pagado de máis, sen resolver** podes ver as que abriches nos días seleccionados.
+
+Ao contar o caixón, lembra que **Efectivo** xa desconta as **Devolucións en efectivo de pagamentos con tarxeta**. Se as restas outra vez, contarás de menos.
+
 ## Consulta os axustes dunha persoa {#open-adjustment-entries}
 
 No **Informe de axustes**, abre os axustes de cada persoa en **Por persoa**. Para comparar dúas persoas en paralelo, abre unha fila nunha lapela nova desde o menú da ligazón do navegador. Se usas **Desde / Ata**, a ligazón conserva as datas. Escolle **Pecha a lista** para pechar os axustes e conservar as datas. Se abres a fila na mesma lapela, tamén podes pechar os axustes co botón Atrás do navegador.

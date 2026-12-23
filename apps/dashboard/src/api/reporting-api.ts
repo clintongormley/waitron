@@ -194,6 +194,7 @@ export interface OriginCashUpRow {
 }
 
 export interface CashUpDto {
+  cashGivenBackForCardPayments?: string;
   byOrigin: OriginCashUpRow[];
   tenderTotal: string;
   tipTotal: string;
@@ -262,7 +263,22 @@ export interface OutsidePaymentDto {
   refunded: string;
 }
 
+export interface OverpaidReport {
+  count: number;
+  allIssued: boolean;
+  total: string;
+  rows: {
+    day: string;
+    tableName: string | null;
+    billName: string | null;
+    billNumber: number | null;
+    orderNumber: number;
+    amount: string;
+  }[];
+}
+
 export interface DailyCloseDto {
+  overpaid: OverpaidReport;
   timeZone: string;
   outsidePayments: OutsidePaymentDto[];
   businessDay: string;
@@ -275,6 +291,7 @@ export interface DailyCloseDto {
 }
 
 export interface SalesPeriodDto {
+  overpaid: OverpaidReport;
   from: string;
   to: string;
   vat: VatSummaryDto;

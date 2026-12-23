@@ -1,3 +1,8 @@
+import {
+  renderOverpaidWarning,
+  renderOverpaidBills,
+  renderCashRefunds,
+} from "../widgets/overpaid-bills.js";
 import { isUnreachableReadError } from "@waitron/dashboard-kit";
 import "@waitron/ui/src/components/wt-placeholder.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
@@ -131,6 +136,18 @@ export class SalesScreen extends LitElement {
       }
       wt-data-table + .metric {
         margin-top: var(--wt-space-2);
+      }
+      wt-banner[tone="warning"] {
+        margin-bottom: var(--wt-space-3);
+      }
+      wt-banner [slot="message"] {
+        font-weight: normal;
+      }
+      .cash-refunds {
+        margin-top: var(--wt-space-2);
+      }
+      .cash-refunds .metric {
+        justify-content: space-between;
       }
       .metric {
         display: flex;
@@ -548,6 +565,7 @@ export class SalesScreen extends LitElement {
           this.handoverRetry = failed ? retry : null;
         }}
       ></dashboard-handover-report-warning>
+      ${renderOverpaidWarning((this.close ?? this.period)?.overpaid)}
       <wt-date-range-filter
         class="pickers"
         heading=${t("reports.business_days")}
@@ -778,6 +796,8 @@ export class SalesScreen extends LitElement {
       <div data-test="daily-close">
         ${renderDepartmentTakings(close.departmentTakings, "waitron.sales.departments")}
         ${this.#renderTender(close.cash, close.closureSummary)}
+        ${renderCashRefunds(close.cash.cashGivenBackForCardPayments)}
+        ${renderOverpaidBills(close.overpaid, true)}
         ${renderOutsidePayments(close.outsidePayments, close.timeZone)}
         ${this.#renderVat(close.vat)}
         <h2>${t("sales.counts_title")}</h2>
@@ -800,7 +820,7 @@ export class SalesScreen extends LitElement {
   #renderPeriod(period: SalesPeriodDto): TemplateResult {
     return html`
       <div data-test="period">
-        ${this.#renderVat(period.vat)}
+        ${renderOverpaidBills(period.overpaid, false)} ${this.#renderVat(period.vat)}
         <h2>${t("sales.top_sellers_title")}</h2>
         ${renderTopSellers(period.topSellers, this.#topSellerLabels())}
         <p class="muted" data-test="period-note">${t("sales.period_note")}</p>

@@ -26,6 +26,7 @@ import "./dashboard-sales-screen.js";
 useLocale("es-ES");
 
 const close: DailyCloseDto = {
+  overpaid: { count: 0, allIssued: true, rows: [], total: "0.00" },
   timeZone: "Europe/Madrid",
   outsidePayments: [],
   businessDay: "2026-08-29",
@@ -41,6 +42,7 @@ const close: DailyCloseDto = {
   topSellers: [],
 };
 const period: SalesPeriodDto = {
+  overpaid: { count: 0, allIssued: true, rows: [], total: "0.00" },
   from: "2026-08-01",
   to: "2026-08-29",
   vat: { byRate: [], baseTotal: "0.00", taxTotal: "0.00", grossTotal: "0.00" },

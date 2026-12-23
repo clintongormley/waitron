@@ -49,6 +49,7 @@ function stubApi(): DashboardApi {
     })),
     getDailyClose: vi.fn().mockResolvedValue({
       timeZone: "Europe/Madrid",
+      overpaid: { count: 0, allIssued: true, rows: [], total: "0.00" },
       outsidePayments: [],
       businessDay: "2026-08-29",
       vat: empty,
@@ -62,9 +63,13 @@ function stubApi(): DashboardApi {
       counts: { sales: 0, corrections: 0, voids: 0 },
       topSellers: [],
     }),
-    getSalesPeriod: vi
-      .fn()
-      .mockResolvedValue({ from: "2026-08-01", to: "2026-08-29", vat: empty, topSellers: [] }),
+    getSalesPeriod: vi.fn().mockResolvedValue({
+      overpaid: { count: 0, allIssued: true, rows: [], total: "0.00" },
+      from: "2026-08-01",
+      to: "2026-08-29",
+      vat: empty,
+      topSellers: [],
+    }),
     getCategorySales: vi.fn().mockResolvedValue(report),
     getReportPrinters: vi.fn().mockResolvedValue([]),
     printCategorySales: vi.fn(),

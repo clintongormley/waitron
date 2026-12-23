@@ -3606,6 +3606,16 @@ export const en = {
   "sales.outside_voided": "Voided",
   "sales.outside_partially_refunded": "Partially refunded",
   "sales.outside_failed": "Failed",
+  "sales.cash_refunds": "Cash refunds for card payments",
+  "sales.cash_refunds_note":
+    "Cash from the drawer used to refund card payments. The Cash row above is already {amount} lower because of it.",
+  "sales.overpaid_title": "Overpaid, not yet settled",
+  "sales.bill": "Bill",
+  "sales.day": "Day",
+  "sales.overpaid": "Overpaid",
+  "sales.overpaid_paid": "This money was paid, so it is included in the Cash and Card rows above.",
+  "sales.overpaid_refund":
+    "If it is refunded later, it comes off the takings of the day it is refunded.",
   "sales.tender_title": "Tender by device",
   "sales.device": "Device",
   "sales.method": "Method",
@@ -9087,6 +9097,17 @@ export const es: Record<StringKey, string> = {
   "sales.outside_voided": "Anulado",
   "sales.outside_partially_refunded": "Reembolsado parcialmente",
   "sales.outside_failed": "Fallido",
+  "sales.cash_refunds": "Devoluciones en efectivo de pagos con tarjeta",
+  "sales.cash_refunds_note":
+    "Efectivo del cajón usado para devolver pagos con tarjeta. La fila de Efectivo de arriba ya es {amount} más baja por ello.",
+  "sales.overpaid_title": "Pagado de más, sin resolver",
+  "sales.bill": "Cuenta",
+  "sales.day": "Día",
+  "sales.overpaid": "Pagado de más",
+  "sales.overpaid_paid":
+    "Este dinero se cobró, así que está incluido en las filas de Efectivo y Tarjeta de arriba.",
+  "sales.overpaid_refund":
+    "Si se devuelve más tarde, se descuenta de los cobros del día en que se devuelve.",
   "sales.tender_title": "Cobros por dispositivo",
   "sales.device": "Dispositivo",
   "sales.method": "Método",

@@ -7,6 +7,10 @@ i la retirada que vas desar.
 Si no es carrega un informe, tria **Torna-ho a provar**. Si tampoc no es carreguen els recomptes,
 tria **Torna-ho a provar** a **Historial de tancaments de calaix** per tornar-los a consultar.
 
+L’avís compta tots els comptes pagats de més que encara estan pendents. A **Pagat de més, pendent de resoldre** pots veure els que vas obrir els dies seleccionats.
+
+Quan comptis el calaix, recorda que **Efectiu** ja descompta les **Devolucions en efectiu de pagaments amb targeta**. Si les tornes a restar, comptaràs de menys.
+
 ## Obre els ajustos d’una persona {#open-adjustment-entries}
 
 A **Informe d’ajustos**, tria **Per persona** per obrir els ajustos d’algú. Per comparar dues

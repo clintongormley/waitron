@@ -14,6 +14,7 @@ import { today } from "../date-utils.js";
 import { t } from "../i18n/t.js";
 
 const close: DailyCloseDto = {
+  overpaid: { count: 0, allIssued: true, rows: [], total: "0.00" },
   timeZone: "Europe/Madrid",
   outsidePayments: [
     {
@@ -84,6 +85,7 @@ const close: DailyCloseDto = {
 };
 
 const period: SalesPeriodDto = {
+  overpaid: { count: 0, allIssued: true, rows: [], total: "0.00" },
   from: "2026-08-01",
   to: "2026-08-29",
   vat: {

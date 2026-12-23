@@ -26,6 +26,17 @@ export const catalanSales = {
   "sales.outside_voided": "Anul·lat",
   "sales.outside_partially_refunded": "Retornat parcialment",
   "sales.outside_failed": "Ha fallat",
+  "sales.cash_refunds": "Devolucions en efectiu de pagaments amb targeta",
+  "sales.cash_refunds_note":
+    "Efectiu del calaix utilitzat per retornar pagaments amb targeta. La fila d’Efectiu de més amunt ja mostra {amount} menys per aquest motiu.",
+  "sales.overpaid_title": "Pagat de més, pendent de resoldre",
+  "sales.bill": "Compte",
+  "sales.day": "Dia",
+  "sales.overpaid": "Pagat de més",
+  "sales.overpaid_paid":
+    "Aquests diners ja s’han cobrat i s’inclouen a les files d’Efectiu i Targeta de més amunt.",
+  "sales.overpaid_refund":
+    "Si es retornen més endavant, es descompten dels cobraments del dia de la devolució.",
   "sales.tender_title": "Cobraments per dispositiu",
   "sales.device": "Dispositiu",
   "sales.method": "Mètode",

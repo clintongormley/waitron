@@ -36,6 +36,17 @@ export const galicianSales = {
   "sales.outside_voided": "Anulado",
   "sales.outside_partially_refunded": "Devolto en parte",
   "sales.outside_failed": "Fallou",
+  "sales.cash_refunds": "Devolucións en efectivo de pagamentos con tarxeta",
+  "sales.cash_refunds_note":
+    "Efectivo do caixón usado para devolver pagamentos con tarxeta. A fila de Efectivo de arriba xa mostra {amount} menos por este motivo.",
+  "sales.overpaid_title": "Pagado de máis, sen resolver",
+  "sales.bill": "Conta",
+  "sales.day": "Día",
+  "sales.overpaid": "Pagado de máis",
+  "sales.overpaid_paid":
+    "Estes cartos xa se cobraron e están incluídos nas filas de Efectivo e Tarxeta de arriba.",
+  "sales.overpaid_refund":
+    "Se se devolven máis tarde, descóntanse dos cobros do día da devolución.",
   "sales.tender_title": "Cobramentos por dispositivo",
   "sales.device": "Dispositivo",
   "sales.method": "Forma de pagamento",
