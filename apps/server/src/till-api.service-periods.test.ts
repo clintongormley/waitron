@@ -1991,6 +1991,9 @@ describe("a dish whose period ended earlier today", () => {
       const id = randomUUID();
       const paid = await pay(v, id, tender, undefined, { zoneId, occurrenceKey });
       expect(paid).toMatchObject({ status: 200, body: { invoice: { total: "4.00" } } });
+      expect(await marksOf(id)).toEqual([
+        { unitPriceGross: 400, latePeriodName: null, lateConfirmedBy: null },
+      ]);
       expect(await pay(v, id, tender)).toEqual(withoutRefundNeeds(paid));
     });
 
@@ -2535,6 +2538,27 @@ describe("a dish whose period ended earlier today", () => {
       ).toEqual({ status: 200, body: { id, status: "placed" } });
       expect(await printed(printerId)).toEqual([expect.stringContaining(lunchMark)]);
     });
+
+    it.each(["pay", "place"])(
+      "recalls early Lunch for %s without a late warning",
+      async (action) => {
+        const { v, id, printerId } = await parkedAtLunch("10:00", async (venue) => ({
+          closedOrder: {
+            zoneId: venue.diningZone,
+            occurrenceKey: await closedServiceKey(venue, venue.diningZone),
+          },
+        }));
+        const result = action === "pay" ? await payHeldCash(v, id, "4.00") : await place(v, id);
+        expect(result.status).toBe(200);
+        const tickets = await printed(printerId);
+        expect(tickets).toHaveLength(1);
+        expect(tickets[0]).not.toContain(unaskedLunchMark);
+        expect(tickets[0]).not.toContain(lunchMark);
+        expect(await marksOf(id)).toEqual([
+          { unitPriceGross: 400, latePeriodName: null, lateConfirmedBy: null },
+        ]);
+      },
+    );
 
     it("places early Lunch once without a late mark only for the chosen service", async () => {
       let closedOrder: { zoneId: string; occurrenceKey: string } | undefined;

@@ -318,7 +318,7 @@ export async function judgeLateUnsent(
       for (const [id, decision] of decisions) routed.set(id, decision);
     }
   }
-  const closedMenus = await confirmedClosedMenus(tx, zone.zoneId, now, confirmation);
+  let closedMenus: readonly string[] | undefined;
   const cutoffLate: LateUnsentDish[] = [];
   const ended: EndedDish[] = [];
   const unplaced: { line: (typeof pending)[number]; context: LineContext }[] = [];
@@ -343,8 +343,13 @@ export async function judgeLateUnsent(
     if (service.orderableMenuIds.includes(context.menuId)) continue;
     const period = periodOf.get(context.menuId);
     if (period === undefined) {
-      if (context.departmentId === zone.departmentId && closedMenus.includes(context.menuId))
-        continue;
+      if (context.departmentId === zone.departmentId) {
+        // Payment and recall judge already accepted lines after Park clears the choice.
+        closedMenus ??= confirmation?.closedOrder
+          ? await confirmedClosedMenus(tx, zone.zoneId, now, confirmation)
+          : ((await VENUE_SERVICE.closedOrderMenus(tx, zone.zoneId, now))?.menuIds ?? []);
+        if (closedMenus.includes(context.menuId)) continue;
+      }
       unplaced.push({ line, context });
     } else
       ended.push({
