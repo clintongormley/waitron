@@ -260,6 +260,7 @@ export const galicianCorrections = {
   "give_back.done_card_any": "Devolvéronse {amount} á tarxeta.",
   "give_back.extra": "Pago de máis",
   "give_back.extra_amount": "Importe pagado de máis que se devolve",
+  "give_back.day_close": "{total} pagados de máis: {held} ao pechar o día e {extra} despois.",
   "give_back.extra_hint": "Unha parte ou todo o importe de {amount} que se pagou de máis.",
   "give_back.extra_too": "Devolve tamén o importe pagado de máis ({amount})",
   "give_back.given_free": "De balde",
@@ -330,21 +331,16 @@ export const galicianCorrections = {
   "give_back.uw_cancel": "Cancela esta devolución",
   "give_back.uw_cancel_hint": "Aínda non se devolveu nada.",
   "give_back.uw_cancel_rest_hint": "Mantense o que xa se devolveu. Non se devolve nada máis.",
-  "give_back.uw_card": "Devolve {amount} á tarxeta {card}",
-  "give_back.uw_card_any": "Devolve {amount} á tarxeta",
   "give_back.uw_card_changed":
     "O pagamento con tarxeta cambiou desde que se mostrou. Non se enviou nada.",
   "give_back.uw_card_failed":
     "O provedor da tarxeta non completou a devolución. Non se devolveu ese importe.",
-  "give_back.uw_card_hint": "Devólvese co lector de tarxetas.",
   "give_back.uw_card_refused":
     "Rexeitouse unha devolución á tarxeta deste tícket. Non se devolveu nada.",
   "give_back.uw_card_unread": "Non se puido cargar o pagamento con tarxeta. Non se enviou nada.",
   "give_back.uw_card_waiting":
     "Unha devolución anterior á tarxeta deste tícket segue pendente de resposta. Non se enviou nada.",
-  "give_back.uw_cash": "Devolve {amount} en efectivo",
   "give_back.uw_cash_given": "Entrégalle {amount} en efectivo ao cliente.",
-  "give_back.uw_cash_hint": "Ábrese o caixón.",
   "give_back.uw_close": "Pecha",
   "give_back.uw_finish": "Remata",
   "give_back.uw_finish_hint": "Rexístrase o importe devolto de {amount}.",
@@ -354,9 +350,6 @@ export const galicianCorrections = {
   "give_back.uw_rest_cancelled": "Cancelouse o resto da devolución.",
   "give_back.uw_stop": "Para aquí",
   "give_back.uw_stop_hint": "Mantéñense os {amount} xa devoltos. Non se devolve nada máis.",
-  "give_back.uw_terminal_hint":
-    "Fai a devolución no outro datáfono. Despois, unha persoa responsable autoriza o rexistro co seu PIN.",
-  "give_back.uw_terminal_hint_no_pin": "Fai a devolución no outro datáfono.",
   "give_back.uw_unknown":
     "O servidor non respondeu e non se sabe se se completou a solicitude. Unha mesma solicitude só pode devolver o importe unha vez.",
   "give_back.uw_unknown_end": "O servidor non respondeu e non se sabe se se pechou a devolución.",
@@ -493,12 +486,6 @@ export const galicianCorrections = {
   "invoice.tax_id_invalid": "Introduce un identificador fiscal español válido.",
   "invoice_correction.split": "IVE {rate}\u00a0%: base {base}, IVE {tax}",
   "receipt.error": "Non se puido imprimir o tícket.",
-  "refund_payout.amount": "Devolveranse {amount} en efectivo.",
-  "refund_payout.card": "Á tarxeta",
-  "refund_payout.cash": "En efectivo",
-  "refund_payout.drawer":
-    "Ábrese o caixón. Nos totais do día consta como unha devolución en efectivo dun pagamento con tarxeta.",
-  "refund_payout.for_card": "Para esta tarxeta",
   "refund_payout.no_drawer": "Este dispositivo non ten ningún caixón asignado.",
   "refund_payout.pin": "Introduce un PIN con permiso para facer devolucións en efectivo",
   "refund.provider_balance_unavailable":

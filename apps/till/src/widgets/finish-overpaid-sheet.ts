@@ -126,13 +126,7 @@ export function finishOverpaidBlocks(
         waiting: waiting !== "",
         busy: options.disabled || waiting !== "",
         refund: refund ? options.ask(id, excess, "refund") : undefined,
-        keep:
-          refund &&
-          options.takesPayment &&
-          bill.status !== "settled" &&
-          balance?.status !== "settled"
-            ? options.ask(id, excess, "keep")
-            : undefined,
+        keep: refund && options.takesPayment ? options.ask(id, excess, "keep") : undefined,
       },
     ];
   });

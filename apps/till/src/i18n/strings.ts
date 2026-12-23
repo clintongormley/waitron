@@ -250,6 +250,7 @@ export const en = {
   "give_back.goodwill": "An amount",
   "give_back.goodwill_hint": "For example, for a complaint.",
   "give_back.extra": "Overpaid",
+  "give_back.day_close": "{total} overpaid: {held} when the day closed and {extra} since.",
   "give_back.extra_hint": "Some or all of the {amount} paid on top of the bill.",
   "give_back.which": "Which dishes?",
   "give_back.use_cancel": "For an unserved dish, use Cancel on the order when available.",
@@ -389,16 +390,8 @@ export const en = {
   "give_back.cancellation_number": "Cancellation invoice {number}",
   "give_back.uw_back": "{back} refunded so far, of {gross}.",
   "give_back.uw_left": "{amount} left to refund.",
-  "give_back.uw_cash": "Refund {amount} in cash",
-  "give_back.uw_cash_hint": "The cash drawer opens.",
   "give_back.uw_cash_given": "Give the customer {amount} in cash.",
   "give_back.uw_no_cash": "This device cannot refund cash.",
-  "give_back.uw_card": "Refund {amount} to card {card}",
-  "give_back.uw_card_any": "Refund {amount} to the card",
-  "give_back.uw_card_hint": "It is refunded by the card reader.",
-  "give_back.uw_terminal_hint":
-    "You refund it on the separate card terminal, then a supervisor or manager approves recording it with their PIN.",
-  "give_back.uw_terminal_hint_no_pin": "You refund it on the separate card terminal.",
   "give_back.uw_card_unread": "The card's payment could not be read, so nothing was sent.",
   "give_back.uw_card_changed":
     "This card's payment has changed since it was shown, so nothing was sent.",
@@ -3006,13 +2999,7 @@ export const en = {
   "refund_payout.no_drawer": "This device has no cash drawer assigned.",
   "bill_pay.choose_refund_payment":
     "Ask the guests who gets it. One payment at a time: anything left over still shows on the bill.",
-  "refund_payout.for_card": "For this card",
-  "refund_payout.cash": "In cash instead",
-  "refund_payout.card": "To the card",
   "refund_payout.pin": "Enter a PIN with Give cash refunds permission",
-  "refund_payout.amount": "{amount} will be refunded in cash.",
-  "refund_payout.drawer":
-    "The cash drawer opens. The day's totals count it as a cash refund for a card payment.",
   "bill_refund.done_cash": "Refunded: {amount}. Hand it over in cash.",
   "bill_refund.done_card": "Refunded: {amount} to the card.",
   "bill_refund.done_terminal": "The refund of {amount} on the card terminal is recorded.",
@@ -3441,6 +3428,7 @@ export const es: Record<StringKey, string> = {
   "give_back.goodwill": "Un importe",
   "give_back.goodwill_hint": "Por ejemplo, por una queja.",
   "give_back.extra": "Pagado de más",
+  "give_back.day_close": "{total} pagados de más: {held} al cerrar el día y {extra} después.",
   "give_back.extra_hint": "Parte o todos los {amount} pagados de más sobre la cuenta.",
   "give_back.which": "¿Qué platos?",
   "give_back.use_cancel": "Para un plato sin servir, usa Cancelar en el pedido si está disponible.",
@@ -3582,16 +3570,8 @@ export const es: Record<StringKey, string> = {
   "give_back.cancellation_number": "Factura de anulación {number}",
   "give_back.uw_back": "Devueltos {back} hasta ahora, de {gross}.",
   "give_back.uw_left": "Quedan {amount} por devolver.",
-  "give_back.uw_cash": "Devolver {amount} en efectivo",
-  "give_back.uw_cash_hint": "Se abre el cajón.",
   "give_back.uw_cash_given": "Da al cliente {amount} en efectivo.",
   "give_back.uw_no_cash": "Este dispositivo no puede devolver en efectivo.",
-  "give_back.uw_card": "Devolver {amount} a la tarjeta {card}",
-  "give_back.uw_card_any": "Devolver {amount} a la tarjeta",
-  "give_back.uw_card_hint": "Se devuelve con el lector de tarjetas.",
-  "give_back.uw_terminal_hint":
-    "Lo devuelves en el datáfono aparte y luego un responsable o encargado aprueba registrarlo con su PIN.",
-  "give_back.uw_terminal_hint_no_pin": "Lo devuelves en el datáfono aparte.",
   "give_back.uw_card_unread":
     "No se pudo cargar el pago con tarjeta, así que no se ha enviado nada.",
   "give_back.uw_card_changed":
@@ -6201,13 +6181,7 @@ export const es: Record<StringKey, string> = {
   "refund_payout.no_drawer": "Este dispositivo no tiene un cajón asignado.",
   "bill_pay.choose_refund_payment":
     "Pregunta a los clientes quién recibe la devolución. Devuelve un pago cada vez. Si sobra algo, seguirá apareciendo en la cuenta.",
-  "refund_payout.for_card": "Para esta tarjeta",
-  "refund_payout.cash": "En efectivo",
-  "refund_payout.card": "A la tarjeta",
   "refund_payout.pin": "Introduce un PIN con permiso para dar devoluciones en efectivo",
-  "refund_payout.amount": "Se devuelven {amount} en efectivo.",
-  "refund_payout.drawer":
-    "Se abre el cajón. Los totales del día lo cuentan como efectivo devuelto por un pago con tarjeta.",
   "bill_refund.done_cash": "Devuelto: {amount}. Entrégalo en efectivo.",
   "bill_refund.done_card": "Devuelto: {amount} a la tarjeta.",
   "bill_refund.done_terminal": "La devolución de {amount} en el datáfono queda registrada.",

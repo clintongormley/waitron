@@ -16,7 +16,6 @@ export type Draft = {
   amount: string;
   extraOn: boolean;
   way: string;
-  cashInstead: boolean;
   reasonId: string;
   note: string;
   /** Where staff chose to send the corrective full invoice; null for the way it goes anyway. */
@@ -36,7 +35,6 @@ export const blank = (): Draft => ({
   amount: "",
   extraOn: false,
   way: "",
-  cashInstead: false,
   reasonId: "",
   note: "",
   corrective: null,
@@ -55,8 +53,6 @@ export const amountRefusal = (refusal: { code: string; field?: string } | null):
     (refusal.code === "management.request_invalid" && refusal.field === "amount"));
 /** A payment this device's profile does not take is held, as the preview refuses it. */
 export const usable = (way: GiveBackWay) => way.reason === null && way.allowedHere;
-export const payoutAvailable = (way: GiveBackWay) =>
-  usable(way) || way.cashInstead?.available === true;
 export const positive = (value: string) => compareDecimal(decimal(value), decimal("0")) > 0;
 /** What ticking `line` starts the amount at: a cancel's money still owed, otherwise what is left. */
 export function startOf(line: GiveBackLine, count?: number): string {
@@ -103,25 +99,63 @@ export function copyDraft(value: Draft): Draft {
   return { ...value, lineIds: [...value.lineIds], portionCounts: { ...value.portionCounts } };
 }
 
+export function offeredWays(
+  view: GiveBackView,
+  purpose: GiveBackPurpose,
+  takesCash: boolean,
+): GiveBackWay[] {
+  const destinations = view.refundDestinations;
+  if (!destinations)
+    return view.ways.filter((way) => positive(purpose === "extra" ? way.extraLeft : way.moneyLeft));
+  const offers = destinations[purpose];
+  const rows = offers
+    .filter((row) => takesCash || row.way !== "cash")
+    .map((offer) => {
+      const payment = view.ways.find((row) => row.way === offer.way);
+      const extra = destinations.extra.find((row) => row.way === offer.way && row.available);
+      return {
+        way: offer.way,
+        last4: payment?.last4 ?? null,
+        manual: payment?.manual ?? false,
+        pending: payment?.pending ?? false,
+        moneyLeft: offer.maximum,
+        extraLeft: purpose === "extra" ? offer.maximum : (extra?.maximum ?? "0.00"),
+        allowedHere: offer.available,
+        reason: offer.reason,
+      };
+    });
+  // Cash from an advance belongs to the earlier receipt and uses plain cash.
+  if (takesCash && purpose !== "extra" && !offers.some((row) => row.way === "cash")) {
+    const deposit = view.ways.find((row) => row.way === "cash" && positive(row.moneyLeft));
+    if (deposit) rows.unshift(deposit);
+  }
+  return rows;
+}
+
+export function exceedsOffer(amount: string | null, way: GiveBackWay | undefined): boolean {
+  return (
+    amount !== null &&
+    way !== undefined &&
+    compareDecimal(decimal(amount), decimal(way.moneyLeft)) > 0
+  );
+}
+
 export function refundLimit(
   purpose: GiveBackPurpose | null,
   view: GiveBackView,
-  way: GiveBackWay | undefined,
   draft: Draft,
-  details: boolean,
+  extraOffers: GiveBackWay[],
 ): { amount: string; forDishes: boolean } {
   if (purpose === "extra") {
-    const amount = details
-      ? view.ways
-          .filter(payoutAvailable)
-          .reduce(
-            (largest, payment) =>
-              compareDecimal(decimal(payment.extraLeft), decimal(largest)) > 0
-                ? payment.extraLeft
-                : largest,
-            "0.00",
-          )
-      : (way?.extraLeft ?? "0.00");
+    const amount = extraOffers
+      .filter(usable)
+      .reduce(
+        (largest, payment) =>
+          compareDecimal(decimal(payment.extraLeft), decimal(largest)) > 0
+            ? payment.extraLeft
+            : largest,
+        "0.00",
+      );
     return { amount, forDishes: false };
   }
   const left = sumDecimals(view.ways.map((way) => decimal(way.moneyLeft)));
@@ -144,7 +178,6 @@ export function comparable(value: Draft) {
     amount: typedMoney(value.amount) ?? value.amount,
     extraOn: value.extraOn,
     way: value.way,
-    cashInstead: value.cashInstead,
     reasonId: value.reasonId,
     note: value.note.trim(),
     corrective: value.corrective,
@@ -177,8 +210,11 @@ export function refundRequest(
   extra: string,
   fill: GiveBackFill | null,
   filledLines: readonly string[],
-  lines: readonly GiveBackLine[],
+  view: GiveBackView,
 ): GiveBackRequest {
+  const { lines, refundDestinations } = view;
+  const combined =
+    draft.way === "cash" && refundDestinations?.[purpose].some((row) => row.way === "cash");
   const portionCounts = refundsCancellationFirst(lines, draft.lineIds) ? {} : draft.portionCounts;
   const fromCancel =
     purpose === "dishes" &&
@@ -196,7 +232,7 @@ export function refundRequest(
     amount: typedMoney(draft.amount)!,
     extra,
     way: draft.way,
-    ...(draft.cashInstead && { cashInstead: true }),
+    ...(combined && { cashInstead: true }),
     ...(fromCancel === undefined ? {} : { fromCancel }),
   };
 }

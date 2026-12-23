@@ -114,6 +114,17 @@ it("refuses a different amount of cash on the same correction while one waits fo
   expect(h.api.giveInvoiceCorrectionCash).toHaveBeenCalledTimes(1);
 });
 
+it("keeps combined Cash distinct from plain cash when retrying a lost correction", async () => {
+  const h = harness([lost(), ok]);
+  const ask = { amount: "5.00", cashInstead: true } as const;
+  await expect(h.session.giveCash("correction-1", ask)).rejects.toThrow("Failed to fetch");
+  const reopened = h.reopen();
+  await expect(send(reopened)).rejects.toMatchObject({ kind: "locked" });
+  await reopened.giveCash("correction-1", ask);
+  const request = { ...ask, submissionId: h.sent[0]!.submissionId };
+  expect(h.sent).toEqual([request, request]);
+});
+
 it("is wiped with the refund journal when its person signs out", async () => {
   const h = harness([lost()]);
   await expect(send(h.session)).rejects.toThrow();

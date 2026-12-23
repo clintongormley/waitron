@@ -284,3 +284,28 @@ export async function openRefundMethod(dialog: TillGiveBackDialog): Promise<void
 export function refundBackButton(dialog: TillGiveBackDialog): HTMLElementTagNameMap["wt-button"] {
   return dialog.shadowRoot!.querySelector("wt-top-bar")!.shadowRoot!.querySelector("wt-button")!;
 }
+
+export function splitRefundApi() {
+  const api = fakeGiveBackApi({
+    ...VIEW,
+    extraPaid: "0.00",
+    ways: [
+      { ...CASH, moneyLeft: "3.00" },
+      { ...CARD, extraLeft: "0.00" },
+    ],
+    refundDestinations: {
+      goodwill: [
+        { way: "cash", maximum: "20.00", available: true, reason: null },
+        { way: "card-1", maximum: "17.00", available: true, reason: null },
+      ],
+      dishes: [],
+      extra: [],
+    },
+  });
+  api.previewGiveBack.mockImplementation(async (_, request) => ({
+    ...previewFor(request),
+    parts: [{ kind: "correction", amount: "20.00", way: request.way, lineIds: [] }],
+    leftUnderWay: request.way === "cash" ? "0.00" : "3.00",
+  }));
+  return api;
+}

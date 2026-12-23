@@ -152,10 +152,7 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
   const reason = refundPending
     ? codeMessage("bill.refund_in_progress")
     : overpaidChoiceReason(balance, payments);
-  const keep =
-    notice.takesPayment && balance.status !== "settled" && !refundPending
-      ? notice.onKeepAsTip
-      : undefined;
+  const keep = notice.takesPayment && !refundPending ? notice.onKeepAsTip : undefined;
   return html`<div class="bill-order-totals" ?data-overpaid=${shownExcess !== null}>
     <dl data-bill-totals>
       ${total === null ? nothing : html`<div>${billTotalPair(t("bill_pay.total"), total)}</div>`}

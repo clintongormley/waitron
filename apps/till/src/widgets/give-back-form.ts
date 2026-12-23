@@ -13,13 +13,19 @@ import type {
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { moneyPlus, typedMoney } from "../state/bill-payment.js";
-import { refundFoot, type RefundFoot } from "./give-back-result.js";
-import { wayName } from "./give-back-steps.js";
-import { payoutAvailable, positive, usable, type Draft, type Field } from "./give-back-draft.js";
-import { dishLines, wayLines, type DishLinesOptions } from "./give-back-lines.js";
+import { refusalLines, refundFoot, type RefundFoot } from "./give-back-result.js";
+import { positive, usable, type Draft, type Field } from "./give-back-draft.js";
+import {
+  dishLines,
+  refundMaximum,
+  refundMethodName,
+  wayLines,
+  type DishLinesOptions,
+} from "./give-back-lines.js";
 import { helpBadge } from "./help-badge.js";
 import { amountEntry } from "./till-amount-entry.js";
-import { refundPayout, refundText, type RefundPayout } from "./refund-payout.js";
+import { codeMessage } from "../i18n/codes.js";
+import { cashPayoutRefusal, refundText } from "./refund-payout.js";
 import { reasonPicker, type ReasonPicker } from "./reason-picker.js";
 import { ignoreEarlyPress } from "./reason-steps.js";
 
@@ -76,15 +82,23 @@ export function refundPanel(
 export function refundChoices(
   rows: TemplateResult[],
   status: string,
-  error: readonly string[],
+  errors: readonly string[],
   recovery: TemplateResult | symbol,
+  bill: GiveBackView["billExtra"],
   checkAgain: (() => void) | null,
   sending: boolean,
 ): { body: TemplateResult; footer?: RefundFoot } {
+  const reason = bill?.destinations.find((offer) => offer.reason)?.reason;
+  const refusal =
+    !bill?.pending && reason && !bill?.destinations.some((offer) => offer.available)
+      ? (cashPayoutRefusal(reason.code) ?? codeMessage(reason.code))
+      : "";
+  const error = refusalLines(errors, refusal);
   return {
-    body: html`<p class="heading" data-what-for>${t("give_back.what_for")}</p>
+    body: html`${status ? html`<p data-pending-status role="status">${status}</p>` : nothing}
+      <p class="heading" data-what-for>${t("give_back.what_for")}</p>
       <div>${rows}</div>
-      ${status ? html`<p data-pending-status role="status">${status}</p>` : nothing}
+      ${bill?.pending ? html`<p role="status">${codeMessage("bill.refund_in_progress")}</p>` : nothing}
       ${
         checkAgain === null
           ? html`<wt-form-actions .error=${error}>${recovery}</wt-form-actions>`
@@ -226,9 +240,18 @@ export function refundMethodActions(
   busy: boolean,
   disabled: boolean,
   submit: () => void,
-  payout?: RefundPayout,
+  left: string | null,
 ) {
-  return html`<wt-form-actions .error=${error}>${recovery}</wt-form-actions>
+  return html`<wt-form-actions .error=${error}>
+      ${
+        left
+          ? html`<p slot="above" data-left>
+              ${fill(t("give_back.uw_left"), { amount: formatMoney(left, currentLocale()) })}
+            </p>`
+          : nothing
+      }
+      ${recovery}
+    </wt-form-actions>
     <wt-button
       data-submit
       ${ignoreEarlyPress()}
@@ -236,7 +259,7 @@ export function refundMethodActions(
       .loading=${busy}
       .disabled=${busy || disabled}
       @click=${submit}
-      >${amount === null ? t("give_back.submit_any") : refundText(amount, payout, "give_back.submit")}</wt-button
+      >${amount === null ? t("give_back.submit_any") : refundText(amount)}</wt-button
     >`;
 }
 
@@ -291,33 +314,16 @@ export function refundWays(
   ways: readonly GiveBackWay[],
   options: {
     purpose: GiveBackPurpose;
+    requested: string | null;
+    includeExtra: boolean;
     chosen: string;
     onChoose: (way: GiveBackWay) => void;
     reasonText: (reason: GiveBackWaitReason) => string;
-    takesCash: boolean;
   },
-  cashInstead: boolean,
-  change: (cash: boolean) => void,
-  disabled: boolean,
-  pinNeeded: boolean,
 ) {
-  const way = ways.find((row) => row.way === options.chosen);
-  const cash = options.takesCash ? way?.cashInstead : undefined;
-  const underChosen =
-    way === undefined || cash === undefined
-      ? undefined
-      : html`<div class="payout-method">
-          ${refundPayout(cashInstead, change, {
-            disabled,
-            cardAllowed: usable(way),
-            cashAllowed: cash.available,
-            legend: t("refund_payout.for_card"),
-          })}
-          ${cash.reason === null ? nothing : html`<p class="reason">${options.reasonText(cash.reason)}</p>`}
-        </div>`;
   const rows = ways.map((payment) => ({
     id: payment.way,
-    name: wayName(payment),
+    name: refundMethodName(payment.way === "cash", payment.last4),
     detail: t(
       payment.way === "cash"
         ? "give_back.way_cash"
@@ -325,14 +331,19 @@ export function refundWays(
           ? "give_back.way_terminal"
           : "give_back.way_reader",
     ),
-    most: options.purpose === "extra" ? payment.extraLeft : payment.moneyLeft,
-    reason: payoutAvailable(payment)
+    most:
+      options.purpose === "extra"
+        ? refundMaximum(payment.extraLeft, options.requested)
+        : moneyPlus(
+            refundMaximum(payment.moneyLeft, options.requested),
+            options.includeExtra ? payment.extraLeft : "0.00",
+          ),
+    reason: usable(payment)
       ? ""
       : payment.reason === null
         ? t("give_back.way_not_here")
         : options.reasonText(payment.reason),
     choose: () => options.onChoose(payment),
   }));
-  return html`${wayLines(rows, options.chosen, { heading: t("give_back.back_to"), underChosen })}
-  ${cashInstead && pinNeeded ? html`<p class="muted">${t("refund_payout.pin")}</p>` : nothing}`;
+  return wayLines(rows, options.chosen, { label: t("give_back.back_to") });
 }

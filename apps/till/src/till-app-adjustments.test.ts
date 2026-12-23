@@ -4167,9 +4167,7 @@ describe("till-app: service cancellation consent", () => {
         inForm<HTMLElementTagNameMap["wt-combobox"]>(el, "wt-combobox[name=reason]")!.value,
       ).toBe("r-unserved");
       await openRefundMethod(giving(el)!);
-      expect(
-        inForm<HTMLElementTagNameMap["wt-choice-tile"]>(el, '[data-way="cash"]')!.selected,
-      ).toBe(true);
+      expect(inForm(el, 'p[data-way="cash"]')!.textContent).toBe(t("tender.cash"));
       await giveBackNow(el);
       await expect.poll(() => gaveBack()).toHaveLength(1);
       expect(gaveBack()[0]).toMatchObject({

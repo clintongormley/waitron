@@ -390,7 +390,7 @@ describe.each(["light", "dark"] as const)("give money back accessibility (%s)", 
     el.capabilities = ["take-cash"];
     const view = el.shadowRoot!.querySelector("till-give-back-under-way")!;
     await vi.waitFor(() =>
-      expect(view.shadowRoot!.querySelector("[data-choice=cash]")).not.toBeNull(),
+      expect(view.shadowRoot!.querySelector("[data-way=cash]")).not.toBeNull(),
     );
     expect(view.shadowRoot!.querySelector("[data-choice=stop]")).not.toBeNull();
     await expectNoA11yViolations(host);

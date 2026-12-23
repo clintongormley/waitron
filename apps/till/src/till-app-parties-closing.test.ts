@@ -2316,7 +2316,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     const refund = () => el.shadowRoot!.querySelector("till-bill-refund-dialog");
     await expect.poll(() => button("[data-give-back]")?.disabled).toBe(false);
     expect(sheet()!.textContent).not.toContain(t("bill_refund.no_eligible_payment"));
-    expect(button("[data-keep-as-tip]")).toBeNull();
+    expect(button("[data-keep-as-tip]")?.textContent?.trim()).toBe("Keep €2.00 as tip");
     expect(sheet()!.querySelectorAll("wt-menu-row")).toHaveLength(0);
     button("[data-give-back]")!.click();
     await expect.poll(() => refund()?.payment.id).toBe("card");
@@ -2911,7 +2911,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     { read: "the balance", listed: "open", balance: "settled" },
     { read: "the table's list", listed: "settled", balance: "open" },
   ] as const)(
-    "offers Refund and hides Keep in Finish when only $read says the bill has closed",
+    "offers Refund and Keep in Finish when only $read says the bill has closed",
     async ({ listed, balance }) => {
       const { el } = await mountFinish({
         finishTable: vi.fn().mockRejectedValue({ code: "party.bill_outstanding" }),
@@ -2940,7 +2940,9 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       await expect
         .poll(() => sheet()?.querySelector("[data-give-back]")?.textContent?.trim())
         .toBe("Refund €5.00");
-      expect(sheet()!.querySelector("[data-keep-as-tip]")).toBeNull();
+      expect(sheet()!.querySelector("[data-keep-as-tip]")?.textContent?.trim()).toBe(
+        "Keep €5.00 as tip",
+      );
     },
   );
 
@@ -2970,8 +2972,9 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     expect(sheet()!.querySelector("[data-keep-as-tip]")).toBeNull();
   });
 
-  it("offers the whole mixed overpayment for either action in Finish", async () => {
+  it.each(["open", "settled"] as const)("keeps the mixed excess in Finish (%s)", async (status) => {
     const balance = balanceOf({
+      status,
       total: "14.00",
       received: "19.00",
       outstanding: "-5.00",

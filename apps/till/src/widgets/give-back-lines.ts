@@ -1,7 +1,13 @@
 import type { BillPaymentView, RefundDestination } from "../api/payments-api.js";
 import { codeMessage } from "../i18n/codes.js";
 import { html, nothing, type TemplateResult } from "lit";
-import { centsToDecimal, compareDecimal, decimal, formatMoney } from "@waitron/shared";
+import {
+  centsToDecimal,
+  compareDecimal,
+  decimal,
+  formatMoney,
+  subtractDecimal,
+} from "@waitron/shared";
 import { groupError, type WtDialog } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-dish-pick-row.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
@@ -172,18 +178,11 @@ export interface RefundWayRow {
 export function wayLines(
   rows: readonly RefundWayRow[],
   chosen: string,
-  {
-    heading,
-    underChosen,
-    busy = false,
-  }: { heading?: string; underChosen?: TemplateResult; busy?: boolean } = {},
+  { label = t("give_back.how"), busy = false }: { label?: string; busy?: boolean } = {},
 ) {
-  return html`<fieldset
-    class="choice"
-    data-how
-    aria-label=${heading ? nothing : t("give_back.how")}
-  >
-    ${heading ? html`<legend>${heading}</legend>` : nothing}
+  if (rows.length === 1 && !rows[0]!.reason)
+    return html`<p data-way=${rows[0]!.id}>${rows[0]!.name}</p>`;
+  return html`<fieldset class="choice" data-how aria-label=${label}>
     ${rows.map(
       (row) =>
         html`<wt-choice-tile
@@ -198,13 +197,33 @@ export function wayLines(
             }}
             ><span slot="detail">${row.detail}</span></wt-choice-tile
           >
-          ${row.reason ? html`<p class="reason" data-way-reason=${row.id}>${row.reason}</p>` : nothing}
-          ${row.id === chosen ? (underChosen ?? nothing) : nothing}`,
+          ${row.reason ? html`<p class="reason" data-way-reason=${row.id}>${row.reason}</p>` : nothing}`,
     )}
   </fieldset>`;
 }
 
-/** One answer to "What is it for?"; why it must wait is the step's red line. */
+export function billExtraRow(
+  bill: NonNullable<GiveBackView["billExtra"]>,
+  refund: (id: string, excess: string) => void,
+) {
+  const total = formatMoney(bill.overpaid, currentLocale());
+  const extra = subtractDecimal(decimal(bill.overpaid), decimal(bill.held));
+  const hint =
+    positive(bill.held) && positive(extra)
+      ? fill(t("give_back.day_close"), {
+          total,
+          held: formatMoney(bill.held, currentLocale()),
+          extra: formatMoney(extra, currentLocale()),
+        })
+      : fill(t("give_back.extra_hint"), { amount: total });
+  return choiceRow(
+    "extra",
+    hint,
+    { available: bill.destinations.some((d) => d.available), reason: null },
+    () => refund(bill.workingOrderId, bill.overpaid),
+  );
+}
+
 export function choiceRow(
   purpose: GiveBackPurpose,
   hint: string,
@@ -248,6 +267,17 @@ export function refundFooter(actions: TemplateResult): TemplateResult {
   </div>`;
 }
 
+export function refundMethodName(cash: boolean, last4?: string | null) {
+  if (cash) return t("tender.cash");
+  return last4 ? fill(t("bill_refund.card_digits"), { last4 }) : t("tender.card");
+}
+
+export function refundMaximum(maximum: string, requested?: string | null) {
+  return requested && compareDecimal(decimal(requested), decimal(maximum)) < 0
+    ? requested
+    : maximum;
+}
+
 export function refundChoices(
   offers: readonly RefundDestination[],
   payments: readonly BillPaymentView[],
@@ -261,11 +291,7 @@ export function refundChoices(
     const payment = payments.find((p) => p.id === offer.paymentId);
     return {
       id: cash ? "cash" : offer.paymentId!,
-      name: cash
-        ? t("tender.cash")
-        : payment?.cardLast4
-          ? fill(t("bill_refund.card_digits"), { last4: payment.cardLast4 })
-          : t("tender.card"),
+      name: refundMethodName(cash, payment?.cardLast4),
       detail: t(
         cash
           ? "give_back.way_cash"
@@ -273,14 +299,10 @@ export function refundChoices(
             ? "give_back.way_terminal"
             : "give_back.way_reader",
       ),
-      most:
-        requested && compareDecimal(decimal(requested), decimal(offer.maximum)) < 0
-          ? requested
-          : offer.maximum,
+      most: refundMaximum(offer.maximum, requested),
       reason: offer.available ? undefined : codeMessage(offer.reason?.code ?? ""),
       choose: () => choose(offer),
     };
   });
-  if (rows.length === 1 && !rows[0]!.reason) return html`<p>${rows[0]!.name}</p>`;
   return wayLines(rows, chosen, { busy });
 }

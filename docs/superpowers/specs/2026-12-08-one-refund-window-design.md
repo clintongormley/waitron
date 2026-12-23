@@ -349,6 +349,10 @@ with Overpaid) for the owner's approval before PR 3-i-a builds them.
 whole overpayment as a tip, including money set aside at day close. The 22 December note about
 Refund alone still applies to the table screens until lane H adds the buttons. [Keep after closing again](../plans/2026-12-22-a2256-keep.md).
 
+_23 December 2026 (A2256 H2). With Take payments, you can now keep the whole overpayment
+as a tip wherever the bill, Finish table or Handed over offers Refund after closing again.
+[Refund choices](../plans/2026-12-22-a2256-refunds.md)._
+
 - Picker: **Bill 1 · €9.50 overpaid** (today's tag).
 - No basket. Discounted dish as in frame 2.
 - Totals: Total, Paid with View payments, Overpaid (the 2 December block).

@@ -1538,7 +1538,7 @@ async function sentWaitingOrder(
   return { el, api };
 }
 
-it("offers Refund and hides Keep at Handed over for a closed overpaid order", async () => {
+it("offers Refund and Keep at Handed over for a closed overpaid order", async () => {
   const { el, api } = await sentWaitingOrder(
     () => "no",
     {
@@ -1561,7 +1561,7 @@ it("offers Refund and hides Keep at Handed over for a closed overpaid order", as
   expect(sheet).toBeVisible();
   expect(sheet!.querySelector("[data-give-back]")).toBeVisible();
   expect(sheet!.querySelector("[data-give-back]")!.textContent!.trim()).toBe("Refund €5.00");
-  expect(sheet!.querySelector("[data-keep-as-tip]")).toBeNull();
+  expect(sheet!.querySelector("[data-keep-as-tip]")?.textContent?.trim()).toBe("Keep €5.00 as tip");
 });
 
 it("asks about the excess before handing over an overpaid Ready order", async () => {

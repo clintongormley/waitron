@@ -55,6 +55,13 @@ export interface GiveBackView {
   ways: GiveBackWay[];
   /** Every way's `extraLeft` together, a closed bill's overpayment counted once. */
   extraPaid: string;
+  billExtra?: {
+    pending: boolean;
+    workingOrderId: string;
+    held: string;
+    overpaid: string;
+    destinations: import("./payments-api.js").RefundDestination[];
+  };
   underWay: InvoiceCorrectionView | null;
   choices: Record<GiveBackPurpose, GiveBackAvailability>;
   /** For cash deposits use ordinary cash from ways, even when this list is empty. */

@@ -2,7 +2,7 @@ import { appText } from "../test/order-refusal.js";
 import { deferred } from "../test/clock-app.js";
 import { loadedAs } from "../test/page-load.js";
 import { settledAt } from "../test/window-back.js";
-import { pollDiskNotice } from "../test/bill-pay-app.js";
+import { balanceOf, paymentOf, pollDiskNotice } from "../test/bill-pay-app.js";
 import { BAR_PRINTER, roleOf } from "../test/pay-equipment-fixtures.js";
 import type { TillFindBillScreen } from "./screens/till-find-bill-screen.js";
 import { transactionRow, listPage, resolvedDates } from "../test/find-bill-fixtures.js";
@@ -13,7 +13,7 @@ import { formatMoney } from "@waitron/shared";
 import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
 import { mountWidget, startCounterBasket } from "./widgets/test-helpers.js";
 import { TillApp } from "./till-app.js";
-import { currentLocale, t } from "./i18n/t.js";
+import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import type { TillGiveBackDialog } from "./widgets/give-back-dialog.js";
@@ -23,6 +23,7 @@ import { InvoiceCorrectionSession } from "./state/invoice-correction.js";
 import { TenderRefundSession } from "./state/tender-refund.js";
 import {
   APPROVERS,
+  splitRefundApi,
   CARD,
   REASONS,
   UNDER_WAY,
@@ -118,6 +119,7 @@ describe("A737 post-invoice refund integration", () => {
   }
   const giveBack = (el: TillApp) =>
     el.shadowRoot!.querySelector<TillGiveBackDialog>("till-give-back-dialog");
+  const errors = (el: TillApp) => giveBack(el)?.shadowRoot!.querySelector("wt-form-actions")?.error;
   async function openGiveBack(el: TillApp) {
     expect(giveBackButton(el), "the paid receipt offers Give money back").not.toBeNull();
     await userEvent.click(page.elementLocator(giveBackButton(el)!));
@@ -128,6 +130,114 @@ describe("A737 post-invoice refund integration", () => {
   const appCapabilities = (el: TillApp) =>
     (el as unknown as { capabilities: readonly string[] }).capabilities;
   describe("Give money back", () => {
+    it("checks a pending day-close refund again and explains a disabled cash offer", async () => {
+      const bill = { workingOrderId: "wo-4", held: "5.00", overpaid: "5.00" };
+      const cash = {
+        method: "cash",
+        maximum: "5.00",
+        available: false,
+        reason: { code: "drawer.no_printer" },
+      };
+      const readGiveBack = vi
+        .fn()
+        .mockResolvedValueOnce({ ...VIEW, billExtra: { ...bill, pending: true, destinations: [] } })
+        .mockResolvedValue({
+          ...VIEW,
+          billExtra: { ...bill, pending: false, destinations: [cash] },
+        });
+      const { el } = await open({ readGiveBack });
+      const dialog = await openGiveBack(el);
+      const root = dialog.shadowRoot!;
+      const extra = () => root.querySelector("[data-choice=extra]");
+      await expect.poll(extra).not.toBeNull();
+      expect
+        .soft(extra()!.textContent)
+        .toContain(
+          t("give_back.extra_hint").replace("{amount}", formatMoney("5.00", currentLocale())),
+        );
+      expect(extra()!.hasAttribute("disabled")).toBe(true);
+      expect(root.textContent).toContain(codeMessage("bill.refund_in_progress"));
+      root.querySelector<HTMLElement>("[data-check-pending]")!.click();
+      await expect.poll(() => errors(el)).toContain(t("refund_payout.no_drawer"));
+      expect(root.querySelector("[data-check-pending]")).toBeNull();
+      expect(extra()!.hasAttribute("disabled")).toBe(true);
+    });
+
+    it("offers day-close money once before the remaining tip", async () => {
+      const cashOffer = { method: "cash" as const, paymentId: "pay-1", maximum: "7.00" };
+      const destinations = [{ ...cashOffer, ...VIEW.choices.extra }];
+      const billExtra = {
+        workingOrderId: "wo-4",
+        held: "5.00",
+        overpaid: "7.00",
+        pending: false,
+        destinations,
+      };
+      const balance = balanceOf({
+        status: "settled",
+        saleId: "sale-1",
+        dayClosed: true,
+        overpaid: "7.00",
+        total: "48.00",
+        received: "50.00",
+        outstanding: "-7.00",
+        payments: [paymentOf({ held: "5.00", refundableWithoutOwing: "7.00" })],
+        refundDestinations: { overpaid: destinations, keptTip: [] },
+      });
+      const refundBillPayment = vi.fn(async () => ({
+        balance: { ...balance, overpaid: "0.00", outstanding: "0.00" },
+        refund: {
+          id: "r1",
+          paymentId: "pay-1",
+          method: "cash",
+          appliedAmount: "7.00",
+          tipAmount: "0.00",
+          state: "completed",
+        },
+      }));
+      const api = {
+        getBillBalance: vi.fn(async () => balance),
+        refundBillPayment,
+        readGiveBack: vi.fn(async () =>
+          refundBillPayment.mock.calls.length
+            ? {
+                ...VIEW,
+                billExtra: { ...billExtra, held: "0.00", overpaid: "0.00", destinations: [] },
+              }
+            : { ...VIEW, extraPaid: "5.00", billExtra },
+        ),
+      };
+      const { el } = await open(api, "F2", undefined, ["payment.take", "sale.refund"]);
+      const locale = currentLocale();
+      onTestFinished(() => setLocale(locale));
+      setLocale("en");
+      await openGiveBack(el);
+      const extras = () =>
+        giveBack(el)?.shadowRoot!.querySelectorAll<HTMLElement>("[data-choice=extra]");
+      await expect.poll(() => extras()?.length).toBe(1);
+      const offer = extras()![0]!;
+      expect(offer.textContent).toMatch(/€7\.00.*€5\.00.*€2\.00/s);
+      api.getBillBalance.mockRejectedValueOnce(new Error("unread"));
+      expect
+        .soft(offer.textContent)
+        .toContain("€7.00 overpaid: €5.00 when the day closed and €2.00 since.");
+      offer.click();
+      const message = () => giveBack(el)?.shadowRoot!.querySelector("[role=status]")?.textContent;
+      await expect.poll(() => errors(el)).toContain(t("bill_pay.balance_unavailable"));
+      expect(message()).toBeUndefined();
+      offer.click();
+      const confirm = () =>
+        el
+          .shadowRoot!.querySelector("till-bill-refund-dialog")
+          ?.shadowRoot!.querySelector<HTMLElement>("[data-refund-continue]");
+      await expect.poll(() => confirm()?.textContent?.trim()).toBe("Refund €7.00");
+      confirm()!.click();
+      await expect.poll(() => extras()?.[0]?.textContent).toContain("€3.00");
+      expect(message()).toBe("Refunded: €7.00. Hand it over in cash.");
+      expect(errors(el)).not.toContain(t("bill_pay.balance_unavailable"));
+      expect(refundBillPayment).toHaveBeenCalledTimes(1);
+    });
+
     it("opens one window on the receipt, with its sessions", async () => {
       const readGiveBack = vi.fn().mockResolvedValue(VIEW);
       const { el } = await open({ readGiveBack });
@@ -370,8 +480,7 @@ describe("A737 post-invoice refund integration", () => {
     });
     const inWindow = <T extends Element = HTMLElement>(el: TillApp, selector: string) =>
       giveBack(el)!.shadowRoot!.querySelector<T>(selector);
-    /** Opens Give money back and presses Give back on €5.00 of goodwill in cash. */
-    async function pressGoodwill(el: TillApp) {
+    async function goodwillMethod(el: TillApp, amount: string) {
       const window = await openGiveBack(el);
       await vi.waitFor(() => expect(inWindow(el, "[data-choice=goodwill]")).not.toBeNull());
       inWindow(el, "[data-choice=goodwill]")!.click();
@@ -384,7 +493,7 @@ describe("A737 post-invoice refund integration", () => {
         "wt-price-input[name=amount]",
       )!;
       await field.updateComplete;
-      await userEvent.fill(page.elementLocator(field.shadowRoot!.querySelector("input")!), "5");
+      await userEvent.fill(page.elementLocator(field.shadowRoot!.querySelector("input")!), amount);
       await window.updateComplete;
       await userEvent.click(page.elementLocator(inWindow(el, "[data-next]")!));
       await window.updateComplete;
@@ -393,6 +502,53 @@ describe("A737 post-invoice refund integration", () => {
           "primary",
         ),
       );
+      return window;
+    }
+
+    it("sends the €20 correction to the selected €17 card and shows €3 still open", async () => {
+      const api = splitRefundApi();
+      const correction = {
+        ...UNDER_WAY,
+        gross: "20.00",
+        moneyBack: "17.00",
+        left: "3.00",
+        fileNow: null,
+      };
+      api.getInvoiceCorrection.mockResolvedValue(correction);
+      api.giveBack.mockResolvedValue({
+        parts: [
+          { kind: "correction", amount: "20.00", state: "pending", correctionId: correction.id },
+        ],
+        refusal: null,
+        underWay: correction,
+        rest: null,
+      });
+      const { el } = await open(giving(api));
+      await goodwillMethod(el, "20");
+      const button = () => inWindow(el, "[data-submit]")!;
+      const refund = (amount: string) =>
+        t("give_back.submit").replace("{amount}", formatMoney(amount, currentLocale()));
+      expect(button().textContent?.trim()).toBe(refund("20.00"));
+      const card = inWindow<HTMLElementTagNameMap["wt-choice-tile"]>(el, '[data-way="card-1"]')!;
+      expect(card.label).toBe(t("bill_refund.card_digits").replace("{last4}", "4242"));
+      card.click();
+      await vi.waitFor(() => expect(button().textContent?.trim()).toBe(refund("17.00")));
+      pastEarlyPress();
+      await userEvent.click(page.elementLocator(button()));
+      await vi.waitFor(() => expect(api.giveBack).toHaveBeenCalledOnce());
+      expect(api.giveBack.mock.lastCall![1].request).toEqual({
+        purpose: "goodwill",
+        amount: "20.00",
+        extra: "0.00",
+        way: "card-1",
+      });
+      await vi.waitFor(() =>
+        expect(inWindow(el, "[data-choice=refund]")?.textContent?.trim()).toBe(refund("3.00")),
+      );
+    });
+
+    async function pressGoodwill(el: TillApp) {
+      const window = await goodwillMethod(el, "5");
       pastEarlyPress();
       await userEvent.click(page.elementLocator(inWindow(el, "[data-submit]")!));
       await flush(el);
@@ -659,8 +815,8 @@ describe("A737 post-invoice refund integration", () => {
         await openGiveBack(el);
         const step = <T extends Element = HTMLElement>(selector: string) =>
           inWindow(el, "till-give-back-under-way")?.shadowRoot!.querySelector<T>(selector);
-        await vi.waitFor(() => expect(step("[data-choice=cash]")).toBeTruthy());
-        step("[data-choice=cash]")!.click();
+        await vi.waitFor(() => expect(inWindow(el, "[data-choice=refund]")).toBeTruthy());
+        inWindow(el, "[data-choice=refund]")!.click();
         await vi.waitFor(() => expect(giveInvoiceCorrectionCash).toHaveBeenCalledOnce());
         await fill();
         expect(stop(el)).toBeNull();

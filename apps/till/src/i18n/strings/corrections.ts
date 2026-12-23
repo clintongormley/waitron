@@ -75,6 +75,7 @@ export const catalanCorrections = {
   "give_back.goodwill": "Un import",
   "give_back.goodwill_hint": "Per exemple, per una queixa.",
   "give_back.extra": "Pagat de més",
+  "give_back.day_close": "{total} pagats de més: {held} en tancar el dia i {extra} després.",
   "give_back.extra_hint": "Una part o tot l’import de {amount} pagat de més.",
   "give_back.which": "Quins plats?",
   "give_back.use_cancel":
@@ -217,16 +218,8 @@ export const catalanCorrections = {
   "give_back.cancellation_number": "Factura d’anul·lació {number}",
   "give_back.uw_back": "S’han retornat {back} d’un total de {gross}.",
   "give_back.uw_left": "Queden {amount} per retornar.",
-  "give_back.uw_cash": "Retorna {amount} en efectiu",
-  "give_back.uw_cash_hint": "S’obre el calaix.",
   "give_back.uw_cash_given": "Dona {amount} en efectiu al client.",
   "give_back.uw_no_cash": "Aquest dispositiu no pot fer devolucions en efectiu.",
-  "give_back.uw_card": "Retorna {amount} a la targeta {card}",
-  "give_back.uw_card_any": "Retorna {amount} a la targeta",
-  "give_back.uw_card_hint": "Es retorna amb el lector de targetes.",
-  "give_back.uw_terminal_hint":
-    "Fes la devolució a l’altre datàfon. Després, un responsable o encarregat autoritza que es registri amb el seu PIN.",
-  "give_back.uw_terminal_hint_no_pin": "Fes la devolució a l’altre datàfon.",
   "give_back.uw_card_unread": "No s’ha pogut carregar el pagament amb targeta. No s’ha enviat res.",
   "give_back.uw_card_changed":
     "El pagament amb targeta ha canviat des que s’ha mostrat. No s’ha enviat res.",
@@ -284,13 +277,7 @@ export const catalanCorrections = {
     "No s’ha pogut carregar la llista de persones que ho poden aprovar.",
   "bill_refund.unconfirmed": "No hi ha hagut resposta i pot ser que la devolució s’hagi fet.",
   "refund_payout.no_drawer": "Aquest dispositiu no té cap calaix assignat.",
-  "refund_payout.for_card": "Per a aquesta targeta",
-  "refund_payout.cash": "En efectiu",
-  "refund_payout.card": "A la targeta",
   "refund_payout.pin": "Introdueix un PIN amb permís per fer devolucions en efectiu",
-  "refund_payout.amount": "Es retornaran {amount} en efectiu.",
-  "refund_payout.drawer":
-    "S’obre el calaix. Als totals del dia hi consta una devolució en efectiu d’un pagament amb targeta.",
   "bill_refund.done_cash": "Devolució registrada. Dona {amount} en efectiu al client.",
   "bill_refund.done_card": "S’han retornat {amount} a la targeta.",
   "bill_refund.done_terminal": "S’ha registrat la devolució de {amount} feta al datàfon.",
@@ -605,11 +592,7 @@ export const valencianCorrections = {
     "La factura d’anul·lació per a {customer} ({amount}) està pendent en la impressora d’oficina.",
   "give_back.rest":
     "Queden pendents de retornar {amount} fins que responga el proveïdor de la targeta.",
-  "give_back.uw_cash_hint": "S’obri el calaix.",
   "give_back.uw_no_cash": "Este dispositiu no pot fer devolucions en efectiu.",
-  "give_back.uw_terminal_hint":
-    "Fes la devolució en l’altre datàfon. Després, un responsable o encarregat autoritza que es registre amb el seu PIN.",
-  "give_back.uw_terminal_hint_no_pin": "Fes la devolució en l’altre datàfon.",
   "give_back.uw_card_failed":
     "El proveïdor de la targeta no ha fet la devolució. No s’han retornat estos diners.",
   "give_back.uw_card_waiting":
@@ -630,10 +613,7 @@ export const valencianCorrections = {
   "bill_refund.terminal_done": "Retornat en el datàfon",
   "bill_refund.unconfirmed": "No hi ha hagut resposta i pot ser que la devolució s’haja fet.",
   "refund_payout.no_drawer": "Este dispositiu no té cap calaix assignat.",
-  "refund_payout.for_card": "Per a esta targeta",
   "refund_payout.pin": "Introduïx un PIN amb permís per a fer devolucions en efectiu",
-  "refund_payout.drawer":
-    "S’obri el calaix. En els totals del dia consta una devolució en efectiu d’un pagament amb targeta.",
   "bill_refund.done_terminal": "S’ha registrat la devolució de {amount} feta en el datàfon.",
   "bill_refund.pending":
     "La devolució de {amount} a la targeta està pendent del proveïdor de la targeta. Fins que no acabe, el compte no admet cobraments ni devolucions i no se’n pot canviar l’import. Encara pots enviar plats a la cuina i demanar que els preparen.",

@@ -7,7 +7,8 @@ import {
   subtractDecimal,
   sumDecimals,
 } from "@waitron/shared";
-import { baseStyles } from "@waitron/ui";
+import { UPRIGHT_PHONE } from "./chooser-styles.js";
+import { baseStyles, MediaQueryController } from "@waitron/ui";
 import "./supervisor-override-dialog.js";
 import { leavingSheet } from "./leaving-sheet.js";
 import {
@@ -24,7 +25,6 @@ import {
   readApprovers,
   recoveryLinkOf,
   recoveryText,
-  refundCardDigits,
   sendAgain,
   sentCorrectiveLines,
   signInEnded,
@@ -53,7 +53,7 @@ import type {
   InvoiceCorrectionView,
 } from "../api/invoice-correction-types.js";
 import type { RefundableTender, TenderRefundView } from "../api/tender-refund-types.js";
-import type { InvoiceCorrectionSession } from "../state/invoice-correction.js";
+import type { CashAsk, InvoiceCorrectionSession } from "../state/invoice-correction.js";
 import {
   TenderRefundAttemptError,
   refundMethodAllowed,
@@ -61,7 +61,8 @@ import {
   type TenderRefundSession,
 } from "../state/tender-refund.js";
 import { refusalOf } from "../state/bill-payment.js";
-import { cashPayoutAmountText, cashPayoutRefusal } from "./refund-payout.js";
+import { refundMethodName, wayLines, type RefundWayRow } from "./give-back-lines.js";
+import { cashPayoutRefusal, refundText } from "./refund-payout.js";
 import { ignoreEarlyPress } from "./reason-steps.js";
 
 export type GiveBackUnderWayApi = Pick<
@@ -198,6 +199,8 @@ export class TillGiveBackUnderWay extends LitElement {
   #retry?: Retry;
   #approverRight?: GiveBackRight;
   #lastHeld = false;
+  readonly #phone = new MediaQueryController(this, UPRIGHT_PHONE);
+  #stacked = false;
   #printerAtFiling?: RoleEquipment;
   #focused = false;
 
@@ -240,9 +243,14 @@ export class TillGiveBackUnderWay extends LitElement {
       ["busy", "current", "message", "refused", "terminal", "lostCard", "receiptPrinter"].some(
         (key) => changed.has(key),
       ) ||
-      held !== this.#lastHeld
+      changed.has("selectedWay") ||
+      changed.has("tenders") ||
+      changed.has("capabilities") ||
+      held !== this.#lastHeld ||
+      this.#stacked !== this.#phone.matches
     ) {
       this.#lastHeld = held;
+      this.#stacked = this.#phone.matches;
       this.dispatchEvent(
         new CustomEvent<UnderWayNow>("give-back-busy", {
           detail: {
@@ -334,7 +342,7 @@ export class TillGiveBackUnderWay extends LitElement {
     // An ended correction never opens again, so the box pays nothing for this: it answers what the
     // lost press paid, or refuses. While that is still unknown, the refund stays shown as under way.
     if (lost !== null)
-      await this.#giveCash(lost.amount, lost.tenderId)().catch((error: unknown) => {
+      await this.#giveCash(lost)().catch((error: unknown) => {
         if (this.#savedCash() === null) return;
         this.#asked = true;
         throw error;
@@ -475,13 +483,10 @@ export class TillGiveBackUnderWay extends LitElement {
       return null;
     }
   }
-  #giveCash(amount: string, tenderId?: string): Step {
+  #giveCash(ask: CashAsk): Step {
+    const { amount } = ask;
     return async () => {
-      const given = await this.corrections.giveCash(
-        this.current.id,
-        { amount, ...(tenderId === undefined ? {} : { tenderId }) },
-        this.#override,
-      );
+      const given = await this.corrections.giveCash(this.current.id, ask, this.#override);
       this.cashGiven = amount;
       this.#cashTotal = sumOf([this.#cashTotal, amount]);
       this.#answered(given.correction);
@@ -548,6 +553,7 @@ export class TillGiveBackUnderWay extends LitElement {
   }
   /** `ours`: this till sent the refund as part of this correction. */
   #cardDone(result: TenderRefundView, ours = false): void {
+    this.selectedWay = "";
     this.lostCard = this.#lostCard();
     this.terminal = null;
     this.cardAnswered = true;
@@ -617,90 +623,102 @@ export class TillGiveBackUnderWay extends LitElement {
     if (this.fullInvoice && this.refused?.code === "invoice_correction.chain_unsound") return true;
     return fileNow !== null && "refusal" in fileNow && !fileNow.closable;
   }
-  #cashForCards(left: string) {
-    const saved = this.#savedCash();
-    const cards =
-      saved?.tenderId !== undefined
-        ? [{ tenderId: saved.tenderId, amount: saved.amount, last4: null }]
-        : saved === null && positive(left) && this.capabilities.includes("take-cash")
-          ? this.tenders
-              .filter(
-                (row) =>
-                  row.method === "card" &&
-                  row.pendingRefundId === null &&
-                  !row.waiting &&
-                  positive(row.appliedRemaining),
-              )
-              .map(({ tenderId, appliedRemaining, last4 }) => ({
-                tenderId,
-                last4,
-                amount: least(left, appliedRemaining),
-              }))
-          : [];
-    return cards.map(
-      ({ tenderId, amount, last4 }) => html`
-        ${this.#choice(
-          "cash-for-card",
-          [t("refund_payout.cash"), refundCardDigits(last4)].filter(Boolean).join(" · "),
-          [cashPayoutAmountText(amount), t("refund_payout.drawer")].join(" "),
-          () => void this.#run(this.#giveCash(amount, tenderId), "give_back.uw_unknown", true),
-          "secondary",
-          saved === null && this.#barred(),
-        )}
-      `,
-    );
-  }
-  #cashChoice(left: string) {
-    const { now, held } = cashNow(this.tenders);
+  @state() private selectedWay = "";
+  #payout(left: string) {
+    const { now, held: deferred } = cashNow(this.tenders);
+    let held = deferred;
+    // Combined Cash can draw only on the receipt. Deposits use the plain cash route.
+    const amounts = [decimal(now)];
+    if (this.lostCard === null) {
+      for (const row of this.tenders) {
+        if (row.method !== "card" || row.saleId !== undefined || !positive(row.appliedRemaining))
+          continue;
+        if (row.cashInsteadBlocked) {
+          held = { amount: row.appliedRemaining, reason: { code: "drawer.no_printer" } };
+          break;
+        }
+        if (row.pendingRefundId !== null || row.waiting) break;
+        amounts.push(decimal(row.appliedRemaining));
+      }
+    }
+    const available = sumDecimals(amounts);
     const allowed = refundMethodAllowed({ method: "cash", manual: false }, this.capabilities);
     const saved = this.#savedCash();
-    if (saved?.tenderId !== undefined) return nothing;
+    const cashInstead = saved === null ? amounts.length > 1 || undefined : saved.cashInstead;
     const amount =
-      saved?.amount ?? (positive(left) && positive(now) && allowed ? least(left, now) : null);
-    if (amount !== null)
-      return this.#choice(
-        "cash",
-        t("give_back.uw_cash").replace("{amount}", () => this.#money(amount)),
-        t("give_back.uw_cash_hint"),
-        () => void this.#run(this.#giveCash(amount), "give_back.uw_unknown"),
-        "secondary",
-        saved === null && this.#barred(),
-      );
-    if (positive(left) && held !== null && allowed)
-      return this.#choice(
-        "cash",
-        t("give_back.uw_cash").replace("{amount}", () => this.#money(least(left, held.amount))),
-        codeMessage(held.reason.code, currentLocale(), held.reason.params),
-        () => {},
-        "secondary",
-        true,
-      );
-    return positive(left) && (positive(now) || held !== null)
-      ? html`<p data-no-cash>${t("give_back.uw_no_cash")}</p>`
-      : nothing;
-  }
-  #cardChoice(row: RefundableTender, left: string) {
-    const amount = this.#money(least(left, row.appliedRemaining));
-    return this.#choice(
-      "card",
-      row.last4
-        ? t("give_back.uw_card")
-            .replace("{amount}", () => amount)
-            .replace("{card}", () => refundCardDigits(row.last4))
-        : t("give_back.uw_card_any").replace("{amount}", () => amount),
-      row.waiting
-        ? codeMessage(row.waiting.code, currentLocale(), row.waiting.params)
-        : t(
-            !row.manual
-              ? "give_back.uw_card_hint"
-              : this.#terminalNeeds().length > 0
-                ? "give_back.uw_terminal_hint"
-                : "give_back.uw_terminal_hint_no_pin",
+      saved?.amount ??
+      (positive(left) && positive(available) && allowed ? least(left, available) : null);
+    const rows: (RefundWayRow & { send: () => void })[] = [];
+    const barred = this.#barred();
+    if (amount !== null || (positive(left) && held !== null && allowed)) {
+      rows.push({
+        id: "cash",
+        name: refundMethodName(true),
+        most: amount ?? least(left, held!.amount),
+        detail: t("give_back.way_cash"),
+        reason:
+          amount === null
+            ? (cashPayoutRefusal(held!.reason.code) ??
+              codeMessage(held!.reason.code, currentLocale(), held!.reason.params))
+            : undefined,
+        choose: () => {
+          this.selectedWay = "cash";
+        },
+        send: () =>
+          void this.#run(
+            this.#giveCash(saved ?? { amount: amount!, ...(cashInstead && { cashInstead }) }),
+            "give_back.uw_unknown",
+            cashInstead,
           ),
-      () => void this.#card(row),
-      "secondary",
-      this.#barred() || Boolean(row.waiting),
-    );
+      });
+    }
+    if (this.lostCard === null && positive(left)) {
+      for (const row of this.#cards()) {
+        rows.push({
+          id: row.tenderId,
+          name: refundMethodName(false, row.last4),
+          most: least(left, row.appliedRemaining),
+          detail: t(row.manual ? "give_back.way_terminal" : "give_back.way_reader"),
+          reason: row.waiting
+            ? codeMessage(row.waiting.code, currentLocale(), row.waiting.params)
+            : undefined,
+          choose: () => {
+            this.selectedWay = row.tenderId;
+          },
+          send: () => void this.#card(row),
+        });
+      }
+    }
+    const selected =
+      rows.find((row) => !row.reason && row.id === this.selectedWay) ??
+      rows.find((row) => !row.reason);
+    const rest = selected && subtractDecimal(decimal(left), decimal(selected.most));
+    const refund =
+      selected &&
+      html`${rest && positive(rest) ? html`<p slot=${this.lostCard ? "message" : "above"} data-remainder>${t("give_back.uw_left").replace("{amount}", this.#money(rest))}</p>` : nothing}<wt-button
+          variant=${this.lostCard === null ? "primary" : "secondary"}
+          data-choice="refund"
+          ${ignoreEarlyPress()}
+          .disabled=${this.busy || (barred && saved === null)}
+          @click=${selected.send}
+          >${refundText(this.#money(selected.most))}</wt-button
+        >`;
+    return {
+      refund,
+      showLeft: !selected || compareDecimal(decimal(selected.most), decimal(left)) > 0,
+      body: html`
+        ${
+          amount === null && !allowed && positive(left) && (positive(now) || held !== null)
+            ? html`<p data-no-cash>${t("give_back.uw_no_cash")}</p>`
+            : nothing
+        }
+        ${
+          rows.length === 0
+            ? nothing
+            : wayLines(rows, selected?.id ?? "", { busy: this.busy || barred })
+        }
+      `,
+    };
   }
   #endChoices(correction: InvoiceCorrectionView) {
     const { fileNow, left } = correction;
@@ -794,7 +812,9 @@ export class TillGiveBackUnderWay extends LitElement {
         : this.lostCard !== null
           ? { error: t(this.#refusedOnly() ? "give_back.uw_card_refused" : "give_back.lost") }
           : this.earlier?.foot;
+    const { refund } = this.#payout(this.#sinceRead().now.left);
     const close = html`<wt-button
+      slot=${refund && !this.lostCard ? "cancel" : nothing}
       variant="secondary"
       data-close
       .disabled=${this.busy}
@@ -802,8 +822,19 @@ export class TillGiveBackUnderWay extends LitElement {
       >${t("give_back.uw_close")}</wt-button
     >`;
     return this.lostCard === null
-      ? { ...said, main: close }
-      : { ...said, main: sendAgain(this.busy, () => this.#resendCard()), others: [close] };
+      ? refund
+        ? {
+            ...said,
+            main: html`<wt-form-actions ?stacked=${this.#stacked}
+              >${close}${refund}</wt-form-actions
+            >`,
+          }
+        : { ...said, main: close }
+      : {
+          ...said,
+          main: sendAgain(this.busy, () => this.#resendCard()),
+          others: refund ? [close, refund] : [close],
+        };
   }
   /** The card refunds of this correction answered here since `current` was read, and `current`
    * itself with each counted as its answer says: the same object while that changes no amount. */
@@ -842,13 +873,14 @@ export class TillGiveBackUnderWay extends LitElement {
   #open() {
     const { now: correction, answers } = this.#sinceRead();
     const { left, pending } = correction;
+    const payout = this.#payout(left);
     const outcomes = answers.filter(({ state }) => state !== "pending");
     return html`<p data-back role="status">
         ${t("give_back.uw_back")
           .replace("{back}", () => this.#withEarlier(correction.moneyBack))
           .replace("{gross}", () => this.#withEarlier(correction.gross))}
       </p>
-      <p data-left>${t("give_back.uw_left").replace("{amount}", () => this.#money(left))}</p>
+      ${!payout.showLeft ? nothing : html`<p data-left>${t("give_back.uw_left").replace("{amount}", () => this.#money(left))}</p>`}
       ${
         this.cashGiven === null
           ? nothing
@@ -873,9 +905,7 @@ export class TillGiveBackUnderWay extends LitElement {
           ? nothing
           : html`<p data-cash-unknown role="status">${t("give_back.uw_unknown")}</p>`
       }
-      ${this.#cashChoice(left)} ${this.lostCard === null ? this.#cashForCards(left) : nothing}
-      ${this.lostCard === null && positive(left) ? this.#cards().map((row) => this.#cardChoice(row, left)) : nothing}
-      ${this.#endChoices(correction)}`;
+      ${payout.body} ${this.#endChoices(correction)}`;
   }
   #terminalNeeds(): GiveBackRight[] {
     return this.permissions.includes("sale.refund") ? [] : ["sale.refund"];

@@ -757,7 +757,7 @@ Si tanques la finestra abans de retornar tots els diners, toca la franja de devo
 **Retorna** al tiquet per continuar. Si hi és, tria’l a **Cerca un compte o tiquet** per
 continuar:
 
-- **Retorna … en efectiu** o **Retorna … a la targeta** retorna el que queda amb el mitjà triat.
+- Tria **Efectiu** o una targeta i prem **Retorna** per l’import indicat. Si queden diners per retornar, tria com retornar la resta.
 - **Acaba** registra el que s’ha retornat. Si està disponible quan no es pot registrar la
   devolució, l’acaba i conserva l’import ja retornat. Si es rebutja el registre i
   **Acaba** no està disponible, la finestra desactiva les devolucions noves mentre duri el rebuig. Tria
@@ -1203,8 +1203,7 @@ en aquesta taula.** damunt del peu. **Cobra** mostra un compte
 impagat a la pantalla perquè el puguis cobrar. **Imprimeix el compte**, quan apareix, posa el compte a la
 pantalla i l’imprimeix, o llista els plats encara pendents de servir.
 
-Si has cobrat de més en un compte obert, tria **Retorna** o **Conserva com a propina** a **Tanca la taula**.
-Si el compte ja està tancat i l’excés es pot retornar, tria **Retorna**.
+Si has cobrat de més, tria **Retorna** o **Conserva com a propina** a **Tanca la taula**.
 Quan conserves tot el que has cobrat de més com a propina, es registren el teu nom i l’hora.
 Quan hagis liquidat tots els comptes, torna a triar **Tanca la taula**.
 
@@ -1739,7 +1738,7 @@ treballant com sempre.
 
 Tria un taulell pel nom al selector de zones de Taules. També pots desar un taulell com a zona que
 **S’obre primer**. A **A punt per lliurar**, toca **Lliurada** quan un client reculli una comanda pagada.
-Si el compte continua obert i el client ha pagat de més, tria **Retorna** o **Conserva com a propina** per a la diferència.
+Si el client ha pagat de més, tria **Retorna** o **Conserva com a propina** per a la diferència.
 Per cobrar i lliurar una comanda impagada en un sol pas, toca **Cobra** i cobra tot l’import. Toca una
 comanda a **En preparació** per veure’n la llista sencera de plats i les accions disponibles, o per cobrar abans.
 Quan el client hagi pagat, encara pots obrir la comanda i fer servir **⋮** per afegir-hi una **Nota de cuina**.

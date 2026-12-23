@@ -783,7 +783,7 @@ dalt de **Busca un compte o tiquet** i busca-hi el tiquet. Si no hi és, la devo
 dispositiu: torna a obrir **Devolució** en el tiquet per a continuar. Si hi és, tria’l en **Busca un
 compte o tiquet** per a continuar:
 
-- **Retorna … en efectiu** o **Retorna … a la targeta** retorna d’eixa manera el que queda.
+- Tria **Efectiu** o una targeta i prem **Retorna** per l’import indicat. Si queden diners per retornar, tria com retornar la resta.
 - **Acaba** registra el que s’ha retornat. Si està disponible quan no es pot registrar la
   devolució, acaba la devolució i conserva els diners ja retornats. Si es rebutja el registre i
   **Acaba** no està disponible, la finestra desactiva les devolucions noves mentres dure el rebuig.
@@ -1274,8 +1274,7 @@ compte d’esta taula per pagar.** damunt del peu. **Cobra** posa en pantalla un
 perquè en pugues cobrar el pagament. **Imprimix el compte**, quan apareix, posa eixe compte en
 pantalla i l’imprimix, o mostra els plats que encara no s’han servit.
 
-Si has cobrat de més en un compte obert, tria **Retorna** o **Conserva com a propina** a **Tanca la taula**.
-Si el compte ja està tancat i l’excés es pot retornar, tria **Retorna**.
+Si has cobrat de més, tria **Retorna** o **Conserva com a propina** a **Tanca la taula**.
 Quan conserves tot el que has cobrat de més com a propina, es registren el teu nom i l’hora.
 Quan cada compte estiga resolt, torna a triar **Tanca la taula**.
 
@@ -1870,7 +1869,7 @@ treballant com sempre.
 Tria un taulell pel nom en el selector de zones de **Taules**. També pots guardar un taulell com la
 zona que **S’obri primer**. En **A punt per lliurar**, toca **Lliurada** quan un client recull una
 comanda cobrada.
-Si el compte continua obert i el client ha pagat de més, tria **Retorna** o **Conserva com a propina** per a la diferència.
+Si el client ha pagat de més, tria **Retorna** o **Conserva com a propina** per a la diferència.
 Per a cobrar i lliurar una comanda pendent de cobrar en un sol pas, toca **Cobra** i
 cobra l’import complet. Toca una comanda en **En preparació** per a vore la llista completa de plats i
 les accions disponibles, o per a cobrar-la abans.
