@@ -1,12 +1,20 @@
 import { OVERPAID_REFUND_REASON } from "./i18n/bill-refund.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
-import { billAdvances, billPayments, incidents, refunds, sales, tenders } from "@waitron/db";
+import { describe, expect, it, vi } from "vitest";
+import {
+  billAdvances,
+  billPayments,
+  incidents,
+  printJobs,
+  refunds,
+  sales,
+  tenders,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { createProduct } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { decimal } from "@waitron/shared";
+import { AppError, decimal } from "@waitron/shared";
 import { readBillBalance } from "./bill-balance.js";
 import { readBillEditState } from "./bill-editing.js";
 import { reopenedBillMoney } from "./reopened-bill-money.js";
@@ -59,7 +67,9 @@ useVenueDb({
 const venue = () => advanceVenue.venue;
 const { pay, refund, settledCardBill, reopenedWithDiscount, discountDish } =
   settledBillSteps(venue);
-const { seated, advance, giveBack, restId, sweep } = advanceBills(() => advanceVenue);
+const { seated, advance, giveBack, restId, sweep, correctionsOf } = advanceBills(
+  () => advanceVenue,
+);
 
 const ok = (answer: Answer) => expect(answer.status, JSON.stringify(answer.json)).toBe(200);
 
@@ -414,6 +424,52 @@ describe("the money on a reopened bill", () => {
       status: 409,
       json: { code: "bill.overpaid_changed", params: { overpaid: "5.00" } },
     });
+  });
+
+  it("retries both corrections after the second is refused without paying twice", async () => {
+    const billId = await seated("Salad", "Small plate", "Soup bowl");
+    const saleId = await advance(billId, "20.00");
+    const cashId = await pay(billId, "cash", "5.00");
+    ok(await reopenInPlace(venue(), billId));
+    ok(await discountDish(billId, "Salad", "9.00"));
+    const { db, backend } = venue();
+    const filed = fiscalRecordCount(venue());
+    const paymentId = (await balanceOf(billId)).payments.find((p) => p.saleId === saleId)!.id;
+    const before = await db.$count(refunds);
+    ok(await refund(billId, cashId, "5.00", { overpaid: true }));
+    const record = backend.recordCorrection.bind(backend);
+    const refusal = vi
+      .spyOn(backend, "recordCorrection")
+      .mockImplementationOnce(record)
+      .mockRejectedValueOnce(new AppError("clock.unconfirmed", {}));
+    try {
+      ok(await refund(billId, paymentId, "4.00", { overpaid: true }));
+      expect(refusal).toHaveBeenCalledTimes(2);
+    } finally {
+      refusal.mockRestore();
+    }
+    const drawers = () => db.$count(printJobs, eq(printJobs.kind, "drawer"));
+    const opened = await drawers();
+    expect(await db.$count(refunds)).toBe(before + 2);
+    expect(await moneyOf(billId)).toEqual({ due: 0, kept: 0, owed: 0 });
+    expect(await statusOf(venue(), billId)).toBe("open");
+    expect(fiscalRecordCount(venue())).toBe(filed);
+    expect(await correctionsOf(saleId)).toMatchObject([{ state: "open", correctiveSaleId: null }]);
+    expect
+      .soft(
+        await db
+          .select({ code: incidents.code })
+          .from(incidents)
+          .where(eq(incidents.saleId, saleId)),
+      )
+      .toContainEqual({ code: "invoice_correction.filing_refused" });
+    await Promise.all([sweep(), sweep()]);
+    await sweep();
+    expect(await statusOf(venue(), billId)).toBe("settled");
+    expect(await correctionsOf(saleId)).toMatchObject([{ state: "filed" }]);
+    expect(fiscalRecordCount(venue())).toBe(filed + 2);
+    expect(await db.$count(refunds)).toBe(before + 2);
+    expect(await drawers()).toBe(opened);
   });
 
   it("refuses to leave €6 to return from €5 cash, then files €4 and €5 together", async () => {

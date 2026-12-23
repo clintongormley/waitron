@@ -82,15 +82,7 @@ export async function closeReopenedBill(
   const reopening = await openReopeningOf(tx, billId);
   await refuseUnansweredCopiedBill(tx, [billId]);
   await closeReopenedSourcesFirst(tx, deps, cfg, billId, operator, closingAbove);
-  const waiting = await tx
-    .select({ advanceCorrectionId: invoiceCorrections.id, billPaymentId: billPayments.id })
-    .from(billPayments)
-    .innerJoin(billAdvances, eq(billAdvances.billPaymentId, billPayments.id))
-    .innerJoin(
-      invoiceCorrections,
-      eq(invoiceCorrections.originalSaleId, billAdvances.advanceSaleId),
-    )
-    .where(and(eq(billPayments.workingOrderId, billId), eq(invoiceCorrections.state, "open")));
+  const waiting = await waitingAdvanceCorrections(tx, billId);
   for (const approval of waiting)
     await fileCorrectionIn(
       tx,
@@ -604,4 +596,16 @@ async function nextSource(
     if (linked.some(({ dish }) => charged.has(dish))) return id;
   }
   return undefined;
+}
+
+export function waitingAdvanceCorrections(tx: Transaction, billId: string) {
+  return tx
+    .select({ advanceCorrectionId: invoiceCorrections.id, billPaymentId: billPayments.id })
+    .from(billPayments)
+    .innerJoin(billAdvances, eq(billAdvances.billPaymentId, billPayments.id))
+    .innerJoin(
+      invoiceCorrections,
+      eq(invoiceCorrections.originalSaleId, billAdvances.advanceSaleId),
+    )
+    .where(and(eq(billPayments.workingOrderId, billId), eq(invoiceCorrections.state, "open")));
 }

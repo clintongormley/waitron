@@ -8,6 +8,7 @@ import {
   type Transaction,
 } from "@waitron/db";
 import {
+  recordIncidentOnce,
   previewCorrectionAmounts,
   type CorrectionPreview,
   type CorrectionSelection,
@@ -17,6 +18,8 @@ import { SQL_VARIABLE_LIMIT } from "@waitron/store";
 import {
   AppError,
   centsToDecimal,
+  jobOrigin,
+  saleId as asSaleId,
   decimalToCents,
   shareByWeight,
   hasCode,
@@ -357,4 +360,24 @@ export async function linkRefundToCorrection(
   },
 ): Promise<void> {
   await tx.insert(invoiceCorrectionRefunds).values(link);
+}
+
+export function recordFilingRefusal(
+  tx: Transaction,
+  row: InvoiceCorrectionRow,
+  refused: AppError,
+  detectedAt: Date,
+) {
+  return recordIncidentOnce(tx, {
+    origin: jobOrigin("payment_check"),
+    saleId: asSaleId(row.originalSaleId),
+    error: new AppError("invoice_correction.filing_refused", {
+      correctionId: row.id,
+      saleId: row.originalSaleId,
+      moneyBack: centsToDecimal(row.gross),
+      refusal: refused.code,
+    }),
+    severity: "error",
+    detectedAt,
+  });
 }

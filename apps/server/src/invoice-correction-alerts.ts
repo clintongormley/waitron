@@ -11,7 +11,6 @@ import {
 import { authorizeApproval } from "@waitron/identity";
 import {
   AppError,
-  centsToDecimal,
   jobOrigin,
   rawCentsToDecimal,
   saleId,
@@ -19,11 +18,13 @@ import {
   type DeviceOrigin,
 } from "@waitron/shared";
 import {
+  recordFilingRefusal,
   correctionSelection,
   readCorrectionMoney,
   readCorrectionRow,
 } from "./invoice-correction-legs.js";
 import { correctionFilingHeld } from "./correction-filing-hold.js";
+import { settleReopenedBill } from "./reopened-bill-settle.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
 import { billOfAdvance, fileCorrectionIn, previewOrRefusal } from "./invoice-corrections.js";
 import { storedDeviceOrigin } from "./request-config.js";
@@ -181,8 +182,27 @@ export async function fileCorrectionAutomatically(
   if (row.state !== "open" || pendingRefundId !== null || completed !== row.gross) return false;
   // Only the reopened bill's close may file its advance and bill corrections together.
   const advance = await billOfAdvance(deps.db, row.originalSaleId);
-  if (advance && (await isReopenedIn(deps.db, null, advance.workingOrderId))) return false;
   const cfg = { ...deps.cfg, origin: storedDeviceOrigin(row) };
+  if (advance && (await isReopenedIn(deps.db, null, advance.workingOrderId))) {
+    return withTransaction(deps.db, async (tx) => {
+      if (
+        (await readCorrectionRow(tx, correctionId)).state !== "open" ||
+        !(await isReopenedIn(tx, null, advance.workingOrderId))
+      )
+        return false;
+      const result = await settleReopenedBill(
+        tx,
+        deps,
+        cfg,
+        advance.workingOrderId,
+        row.requestedBy,
+        {
+          unattended: true,
+        },
+      );
+      return result.closedReopened === true;
+    });
+  }
   let refusal: AppError | null;
   let filed = false;
   try {
@@ -221,18 +241,7 @@ export async function fileCorrectionAutomatically(
     return false;
   const refused = refusal;
   await withTransaction(deps.db, (tx) =>
-    recordIncidentOnce(tx, {
-      origin: ORIGIN,
-      saleId: saleId(row.originalSaleId),
-      error: new AppError("invoice_correction.filing_refused", {
-        correctionId,
-        saleId: row.originalSaleId,
-        moneyBack: centsToDecimal(completed),
-        refusal: refused.code,
-      }),
-      severity: "error",
-      detectedAt: deps.clock.now().instant,
-    }),
+    recordFilingRefusal(tx, row, refused, deps.clock.now().instant),
   );
   return false;
 }

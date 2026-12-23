@@ -5,7 +5,16 @@ import { readBillAdvances } from "./bill-advances.js";
 import { ZERO } from "./bill-allocation.js";
 import { advancesTakenOff, type BillFigures, readBillFigures } from "./bill-payment-rows.js";
 import { refuseGoodwillGivenAway } from "./bill-reopen-change.js";
-import { closeSettledReopenedBill, warnOfClose } from "./bill-reopen-close.js";
+import {
+  recordFilingRefusal,
+  readCorrectionMoney,
+  readCorrectionRow,
+} from "./invoice-correction-legs.js";
+import {
+  waitingAdvanceCorrections,
+  closeSettledReopenedBill,
+  warnOfClose,
+} from "./bill-reopen-close.js";
 import { clearBillRequestIfPaid } from "./bill-request.js";
 import { billHasUnsent } from "./bill-unsent.js";
 import { clockUnusableAt } from "./clock-unusable.js";
@@ -117,6 +126,12 @@ async function reportRefusedClose(
   billId: string,
   refused: AppError,
 ): Promise<void> {
+  for (const { advanceCorrectionId: id } of await waitingAdvanceCorrections(tx, billId)) {
+    const row = await readCorrectionRow(tx, id);
+    const { completed, pendingRefundId } = await readCorrectionMoney(tx, id);
+    if (pendingRefundId === null && completed === row.gross)
+      await recordFilingRefusal(tx, row, refused, deps.clock.now().instant);
+  }
   if (refused instanceof IssuanceRefusal)
     await recordIncidentOnce(tx, {
       origin: refused.incident.origin,
