@@ -44,6 +44,8 @@ it("keeps the menu available and distinguishes seating, service hours and cleari
     expect((await read(reason, true)).ordering.state).toBe(reason);
   await db.update(diningTables).set({ needsClearingSince: now.toISOString() });
   expect((await read()).ordering.state).toBe("to_clear");
+  await db.update(floorZones).set({ orderStart: "table", tablePayFirst: true });
+  expect((await read()).payFirst).toBe(true);
   await db.update(floorZones).set({ active: false });
   await expect(read()).rejects.toMatchObject({ code: "service_zone.not_found" });
 });

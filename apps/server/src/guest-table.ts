@@ -4,11 +4,19 @@ import { readBillBalance } from "./bill-balance.js";
 import { eq, sql } from "drizzle-orm";
 import { diningTables, parties, floorZones, tableMerges, type Transaction } from "@waitron/db";
 import type { FloorAnnotator } from "@waitron/module";
-import { AppError, grossOf, sumDecimals, resolveSnapshotText } from "@waitron/shared";
+import {
+  AppError,
+  perDishExtraPicks,
+  grossOf,
+  sumDecimals,
+  resolveSnapshotText,
+} from "@waitron/shared";
 import { readBillLines, type TabLine } from "./stored-order-lines.js";
 import { readBillSetMenus } from "./set-menu-bill.js";
 import { SCREEN_DARK_MS, stationScreenSightings } from "./station-outputs-down.js";
-import { readLiveDocuments, readReceiptLanguage } from "@waitron/menu";
+import { asksNoNewAnswer } from "./modifier-selection.js";
+import { offerModifiers } from "./working-order-pricing.js";
+import { readContentLanguages, readLiveDocuments, readReceiptLanguage } from "@waitron/menu";
 import { VENUE_SERVICE } from "./modules.js";
 import { tableCondition } from "./working-order-table-state.js";
 
@@ -94,6 +102,7 @@ export async function guestBillBalance(
   tx: Transaction,
   { billId, number, name }: { billId: string; number: number | null; name: string | null },
   now: Date,
+  zoneId: string,
 ) {
   const { total, received, reserved, outstanding } = await readBillBalance(tx, billId, { now });
   const { doc } = await readPaymentsSettings(tx);
@@ -105,6 +114,7 @@ export async function guestBillBalance(
       tx,
       billId,
       now,
+      zoneId,
       Number(outstanding) > 0 ? "owed" : Number(reserved) > 0 ? "being_paid" : "paid",
     )),
     total,
@@ -121,6 +131,7 @@ async function guestCourses(
   tx: Transaction,
   billId: string,
   now: Date,
+  zoneId: string,
   money: "owed" | "being_paid" | "paid",
 ) {
   const { locale } = await readReceiptLanguage(tx);
@@ -144,6 +155,16 @@ async function guestCourses(
   const dishes = lines
     .filter((l) => l.parentLineNo === null && !menuIds.has(l.id))
     .sort((a, b) => (a.course?.displayOrder ?? 0) - (b.course?.displayOrder ?? 0));
+  const menuItemIds = dishes.flatMap((line) =>
+    line.menuItemId && line.optionSnapshots?.length ? [line.menuItemId] : [],
+  );
+  const offers = menuItemIds.length
+    ? (await VENUE_SERVICE.listZoneOffers(tx, zoneId, { menuItemIds, withDefault: false })).offers
+    : [];
+  const languages = offers.length ? await readContentLanguages(tx, locale) : null;
+  const lists = new Map(
+    offers.map((offer) => [offer.id, offerModifiers(offer, languages!).options]),
+  );
   const groups = [...groupBy(dishes, (l) => l.courseId).values()];
   const courses = groups.map((group, i) => ({
     courseId: group[0]!.courseId,
@@ -179,8 +200,31 @@ async function guestCourses(
         setMenu: setFor.get(line.id) ?? null,
         menuItemId: line.menuItemId,
         variantId: line.parentProductId ? line.productId : null,
-        options: [],
-        extras: [],
+        options: (line.menuItemId ? (lists.get(line.menuItemId) ?? []) : []).flatMap((list) => {
+          const label = list.labels.find(
+            (candidate) =>
+              candidate.available &&
+              asksNoNewAnswer(
+                [list],
+                [{ listId: list.id, labelId: candidate.id }],
+                line.optionSnapshots ?? [],
+              ),
+          );
+          return label ? [{ listId: list.id, labelId: label.id }] : [];
+        }),
+        extras: [...groupBy(children, (child) => child.listId)].flatMap(([listId, rows]) =>
+          listId
+            ? [
+                {
+                  listId,
+                  picks: rows.map((child) => ({
+                    productId: child.productId!,
+                    quantity: perDishExtraPicks(child.quantity, line.quantity, child.priceQuantity),
+                  })),
+                },
+              ]
+            : [],
+        ),
       };
     }),
   }));

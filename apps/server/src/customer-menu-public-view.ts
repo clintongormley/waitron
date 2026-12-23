@@ -336,7 +336,7 @@ function tableReads(
       return { status: 400, error: "request.invalid", field: "billId" } as const;
     return {
       table: {
-        ...(chosen && { bill: await guestBillBalance(tx, chosen, at) }),
+        ...(chosen && { bill: await guestBillBalance(tx, chosen, at, header.place) }),
         version: 1,
         at: at.toISOString(),
         ...header,
