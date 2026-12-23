@@ -34,13 +34,7 @@ type Save = (state: SavedCloudState) => Promise<void>;
 /** Whether Cloud still refuses the venue: the business that holds it may have approved since. */
 async function venueRefused(state: SavedCloudState, ask: AskStatus, save: Save): Promise<boolean> {
   if (!state.view?.refusal) return false;
-  try {
-    state.view = await ask(state, "status");
-  } catch (error) {
-    // Nobody can approve an expired request, so its last answer stands.
-    if (error instanceof AppError && error.code === "cloud.request_unavailable") return true;
-    throw error;
-  }
+  state.view = await ask(state, "status");
   await save(state);
   return state.view.refusal !== undefined;
 }

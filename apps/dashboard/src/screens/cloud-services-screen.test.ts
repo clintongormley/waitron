@@ -2057,7 +2057,8 @@ it("says the venue belongs to another business and offers Connect again under wh
     if (isStatus(url)) return Response.json(awaitingCloud);
     if (String(url).endsWith("/check")) return Response.json(refused);
     sent.push([String(url), JSON.parse(String(init?.body))]);
-    return Response.json(awaitingCloud);
+    const error = { code: "cloud.request_unavailable", params: {} };
+    return Response.json({ error }, { status: 409 });
   });
   const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", { api });
   const root = el.shadowRoot!;
@@ -2088,15 +2089,24 @@ it("says the venue belongs to another business and offers Connect again under wh
   expect(lines.size).toBe(5);
   await expectNoA11yViolations(el);
   click(el, "connect-again");
-  await expect.poll(() => refusedLine(el)).toBeNull();
+  await expect.poll(() => root.querySelector("#restart")).not.toBeNull();
+  expect(cloudError(el)?.textContent?.trim()).toBe(codeMessage("cloud.request_unavailable"));
+  expect(refusedLine(el)).toBeNull();
+  expect(root.querySelector("#connect-again")).toBeNull();
   expect(sent).toEqual([["/management-api/cloud/start", { reconnect: true }]]);
 });
 
-it("says the venue belongs to another business without Connect again on a box that is not the main one", async () => {
+it.each([
+  ["says the venue belongs to another business", "on a box that is not the main one", false],
+  ["offers only Start again", "once the refused request has expired", true],
+])("%s, without Connect again, %s", async (_, _when, expired) => {
   setLocale("en");
-  const api = new DashboardApi("", async () => Response.json({ ...refused, isPrimary: false }));
+  const patch = expired ? { expiresAt: "2020-01-01T12:00:00Z" } : { isPrimary: false };
+  const api = new DashboardApi("", async () => Response.json({ ...refused, ...patch }));
   const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", { api });
-  await expect.poll(() => refusedLine(el)).not.toBeNull();
+  await expect.poll(() => el.shadowRoot!.querySelector("#check")).not.toBeNull();
+  expect(refusedLine(el) === null).toBe(expired);
+  expect(el.shadowRoot!.querySelector("#restart") !== null).toBe(expired);
   expect(el.shadowRoot!.querySelector("#connect-again")).toBeNull();
   expect(el.shadowRoot!.textContent).not.toContain(t("cloud.ended_help"));
   expect(el.shadowRoot!.textContent).not.toContain(t("cloud.codes_lost"));

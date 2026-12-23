@@ -36,7 +36,7 @@ import { linkedCodeMessage } from "../passkey-errors.js";
 import { lastIncludedDay } from "./cloud-billing-day.js";
 import { cloudEndingMenus, cloudEndingMenusStyles } from "./cloud-ending-menus.js";
 import { cloudRefusalAction } from "./cloud-refusal-action.js";
-import { cloudVenueRefused, cloudVenueRefusedAction } from "./cloud-venue-refused.js";
+import { cloudRequestAction, cloudVenueRefused } from "./cloud-venue-refused.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
 import {
   dashboardReadError,
@@ -1192,14 +1192,13 @@ export class CloudServicesScreen extends LitElement {
                                 <dd>${s.legalBusinessName}</dd>
                               </dl>`
                       }
-                      ${cloudEndingMenus(s)} ${cloudVenueRefused(s)} ${this.#errorLine(error)}
+                      ${cloudEndingMenus(s)} ${cloudVenueRefused(s, this.requestUnavailable)} ${this.#errorLine(error)}
                       <wt-form-actions
                         >${button("check", t("cloud.check"), () => this.api.checkCloudConnection())}
                         ${s.state === "awaiting_local" && s.isPrimary ? html`<wt-button id="confirm" variant="primary" .disabled=${this.busy} @click=${() => this.#complete()}>${t("cloud.confirm")}</wt-button>` : nothing}
                       </wt-form-actions>
                       ${s.isPrimary && !s.expiresAt ? button("retry-start", t("cloud.retry_start"), () => this.api.startCloudConnection()) : nothing}
-                      ${cloudVenueRefusedAction(s, button, this.api)}
-                      ${s.isPrimary && (this.requestUnavailable || (!!s.expiresAt && Date.parse(s.expiresAt) < Date.now())) ? button("restart", t("cloud.restart"), () => this.api.startCloudConnection(true)) : nothing}
+                      ${cloudRequestAction(s, this.requestUnavailable, button, this.api)}
                     `
             }`
       }
