@@ -602,6 +602,37 @@ describe("Split tables… on a group with guests seated", () => {
     expect((await tableRow(v, table.bar!)).needsClearingSince).toBeNull();
   });
 
+  it.each(["callingAt", "onMyWayAt"] as const)(
+    "keeps the party's %s after releasing tables",
+    async (field) => {
+      const { table } = await guestsAtGroup();
+      const earlier = "2026-12-23T12:00:00.000Z";
+      const later = "2026-12-23T12:01:00.000Z";
+      await inTx(v, async (tx) => {
+        await tx
+          .update(diningTables)
+          .set({ [field]: "2026-12-23T12:00:30.000Z" })
+          .where(eq(diningTables.id, table.c3!));
+        await tx
+          .update(diningTables)
+          .set({ [field]: earlier })
+          .where(eq(diningTables.id, table.c4!));
+        await tx
+          .update(diningTables)
+          .set({ [field]: later })
+          .where(eq(diningTables.id, table.c5!));
+      });
+
+      await ok(splitOff(table.bar!, [table.c4!, table.c5!], 6));
+
+      const kept = await Promise.all([table.bar!, table.c3!].map((id) => tableRow(v, id)));
+      expect(kept.flatMap((row) => row[field] ?? [])).toEqual([
+        field === "callingAt" ? earlier : later,
+      ]);
+      for (const id of [table.c4!, table.c5!]) expect((await tableRow(v, id))[field]).toBeNull();
+    },
+  );
+
   it("the bill keeps its lines and its party", async () => {
     const { table, guests } = await guestsAtGroup();
     const lines = await linesOf(v, guests.tabId);

@@ -8,11 +8,12 @@ import { withMovedSlips } from "./moved-slips.js";
 import {
   checkAndBumpParty,
   holdersOf,
+  memberTables,
   partiesHoldingOnly,
   partyRevision,
   refuseMovedParty,
 } from "./parties.js";
-import { leaveForClearing } from "./party-close.js";
+import { carryGuestCall, leaveForClearing } from "./party-close.js";
 import type { TradingContext } from "./trading-context.js";
 import "./errors.js";
 
@@ -86,6 +87,12 @@ async function splitGroup(
           partyId,
           expectedParties.find((party) => party.id === partyId)!.revision,
           "open",
+        );
+        const held = await memberTables(tx, partyId);
+        await carryGuestCall(
+          tx,
+          held,
+          held.filter((id) => !ticked.has(id)),
         );
       }
       if (leaving.length > 0) await leaveForClearing(tx, leaving, nowIso());
