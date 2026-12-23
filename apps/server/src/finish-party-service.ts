@@ -190,7 +190,7 @@ async function finish(
   await checkFreeItemPairing(
     tx,
     dishes,
-    new Set(requested.filter((item) => item.refundHandoff).map((item) => item.lineId)),
+    new Set(requested.filter((item) => item.refundHandoff === true).map((item) => item.lineId)),
   );
   for (const dish of dishes) {
     const item = byLine.get(dish.lineId)!;

@@ -2145,14 +2145,13 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   reads "Cancel" when nothing comes back. On a paid bill with a set menu, each "don't charge" card
   shows what taking that dish off gives back after the dishes already chosen, so the guest ends up
   paying what they would have paid without it (owner, 23 Dec 2026, 11:36, "Same as before paying
-  (Recommended)"). Amounts follow the order staff choose. Taking a choice back prices the
-  remaining choices again in that order, and a dish chosen
+  (Recommended)"). Amounts follow the order staff choose, after any free dish that comes back with
+  them. Taking a choice back prices the remaining choices again in that order, and a dish chosen
   again goes last (the watcher, 23 Dec 2026, 12:16 and 16:08; not an owner decision). A dish that
   gives nothing back can still be chosen and reads €0.00 (drawing approved by the owner, 23 Dec
-  2026, 14:03, "Yes, build it (Recommended)"). A fully free dish stays free after service. If it holds a
-  share of the price and has been served, choosing all the paid dishes shows why they cannot all
-  be refunded here (watcher, 23 Dec 2026, 22:20). Two limits remain. A partly discounted served
-  dish can still leave the guest with a smaller refund than before payment. A dish
+  2026, 14:03, "Yes, build it (Recommended)"). Two limits stand until A2294 part 2. Where a free
+  dish of the menu was already served, the card can show less than that rule gives, and the refund
+  is the amount shown (owner, 23 Dec 2026, 19:51, "Land it, part 2 follows (Recommended)"). A dish
   of a discounted menu that cannot be priced on its own can only stay charged, also after another
   dish of that menu is chosen, and its "don't charge" cards are grey with no amount (the watcher, 23
   Dec 2026, 14:45; not an owner decision). While the box works the amounts out they are hidden and

@@ -488,9 +488,10 @@ it.each([
   [false, "13.00", true, false, undefined],
   [false, "13.00", true, true, undefined],
   [true, "19.00", false, false, undefined],
+  ["paid", "19.00", false, false, undefined],
   [true, "19.00", true, false, undefined],
   [true, "19.00", true, true, "served"],
-  [true, "19.00", false, true, "not_listed"],
+  ["paid", "19.00", false, true, "not_listed"],
   [true, "19.00", false, true, undefined],
 ] as const)(
   "quotes and refunds Sirloin with free Water, both %s for %s, served %s, takeaway %s, refusal %s",
@@ -504,7 +505,17 @@ it.each([
     );
     expect.soft(await quote()).toMatchObject({ prices: { [steak]: "13.00", [soup]: "0.00" } });
     const missing = servedWater ? [soup, steak] : [soup, steak, water.id];
-    const selected = reason === "not_listed" ? [soup, steak] : all ? missing : [steak];
+    if (takeaway && !servedWater && !reason) {
+      const read = await send(
+        app,
+        cookie,
+        "GET",
+        `/api/parties/${partyId}/lines/${water.id}/cancellation`,
+      );
+      expect(read.json.givenFree).toBe(true);
+      expect([...(read.json.comesBackWith as string[])].sort()).toEqual([soup, steak].sort());
+    }
+    const selected = all === "paid" ? [soup, steak] : all ? missing : [steak];
     const refusal = { code: "tab.free_item_with_dish", params: { reason } };
     if (reason) expect.soft(await quote(...selected)).toMatchObject(refusal);
     else expect.soft(await quote(...selected)).toMatchObject({ overpaid });

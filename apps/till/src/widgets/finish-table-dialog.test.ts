@@ -1231,7 +1231,32 @@ it("explains a served free dish and lets staff keep a charge", async () => {
     "A dish given free on this bill has been served",
   );
   expect(root(el).querySelector("[data-first-read-retry]")).toBeNull();
+  const calls = collections(el);
+  await click(el, "[data-collect]");
+  expect(calls).toHaveLength(1);
+  el.refusal = "Counter unavailable";
+  await el.updateComplete;
+  expect((await formMessageOf(actions))?.textContent).toContain(el.refusal);
   await click(el, '[data-answer="cancel.started_charge"]');
   expect(button(el).disabled).toBe(false);
   expect(await formMessageOf(actions)).toBeNull();
+});
+
+it("keeps both unstarted dishes editable after a served free dish refusal", async () => {
+  const el = await mount({
+    defaultReasonId: "house",
+    menuBills: ["bill-flan"],
+    dishes: [unsentDessert(), { ...dish("soup", "fired"), billId: "bill-flan" }],
+    refunds: { flan: "0.00", soup: "0.00" },
+    preview: async (order) => {
+      if (order.length === 2) throw { code: "tab.free_item_with_dish", reason: "served" };
+      return { prices: { flan: "13.00", soup: "6.00" }, expectedRefunds: [] };
+    },
+  });
+  await click(el, '[data-answer="table.sent_not_started"]');
+  const keep = '[data-answer="cancel.paid_still_charge"]';
+  expect(root(el).querySelectorAll(keep)).toHaveLength(2);
+  await click(el, '[data-dish="flan"] ' + keep);
+  expect(root(el).querySelectorAll(keep)).toHaveLength(2);
+  expect(button(el).disabled).toBe(false);
 });

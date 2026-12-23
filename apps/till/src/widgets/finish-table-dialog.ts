@@ -246,9 +246,13 @@ export class TillFinishTableDialog extends LitElement {
   #priced(dish: UnservedDish) {
     return this.menuBills?.includes(dish.billId) && this.refunds[dish.lineId] !== undefined;
   }
+  #servedRefusal = false;
   #unavailable = new Set<string>();
   #reprice(reset = false, retry = false) {
-    if (reset) this.#unavailable.clear();
+    if (reset) {
+      this.#unavailable.clear();
+      this.#servedRefusal = false;
+    }
     if (!this.preview) {
       this.priceRefusal = undefined;
       this.#order = [];
@@ -298,7 +302,9 @@ export class TillFinishTableDialog extends LitElement {
         )
           return this.changedTable?.(error);
         if ((error as { code?: string } | null)?.code === "tab.free_item_with_dish") {
-          this.priceRefusal = freeItemAtFinishMessage((error as { reason?: unknown }).reason);
+          const { reason } = error as { reason?: unknown };
+          if (reason === "served") this.#servedRefusal = true;
+          this.priceRefusal = freeItemAtFinishMessage(reason);
           return;
         }
         this.#unavailable = new Set(
@@ -434,7 +440,10 @@ export class TillFinishTableDialog extends LitElement {
     )
       this.refusalCleared = true;
     this.draft = { ...this.draft, ...change };
-    if (change.choices) this.#reprice();
+    if (change.choices) {
+      if (this.sentCollect && this.priceRefusal) this.refusalCleared = true;
+      this.#reprice();
+    }
     this.#scope?.changed();
   }
   #dish(dish: FinishingTable["dishes"][number], choice: Choice) {
@@ -467,7 +476,8 @@ export class TillFinishTableDialog extends LitElement {
     const keep =
       this.allowKeepCharge ||
       (this.#priced(dish) &&
-        (this.#unavailable.has(dish.lineId) ||
+        (this.#servedRefusal ||
+          this.#unavailable.has(dish.lineId) ||
           (choice.preparationStarted === false && !choice.refund)));
     const plain = canRefund && !asks && !started && !keep;
     return html`<section class="dish" data-dish=${dish.lineId} aria-label=${dish.name}>
@@ -642,8 +652,8 @@ export class TillFinishTableDialog extends LitElement {
               formatMoney(decimal(total), currentLocale()),
             )
           : t("table.cancel_line");
-    const message =
-      this.priceRefusal ?? (serverField === null && !this.refusalCleared ? this.refusal : "");
+    const refusal = serverField === null && !this.refusalCleared ? this.refusal : "";
+    const message = this.sentCollect && refusal ? refusal : (this.priceRefusal ?? refusal);
     const locked = this.#busy() || this.confirmationLocked;
     const reasonError =
       serverField === "reason" ? this.refusal : invalidReason ? t("adjust.reason_required") : "";
