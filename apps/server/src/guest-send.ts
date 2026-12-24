@@ -1,4 +1,5 @@
 import { ensureToday } from "./floor-today-store.js";
+import { TABLE_APPROVAL_SETTINGS } from "@waitron/venue-service";
 import { refuseOverSimplifiedLimit } from "@waitron/core";
 import { seatGuests } from "./guest-seat.js";
 import { totalBeforeEdit, refuseOrderOverSimplifiedLimit } from "./stored-order-lines.js";
@@ -7,10 +8,11 @@ import { refreshSharedWarnings } from "./kitchen-allergy.js";
 import { listCourses } from "./kitchen.js";
 import { readCurrentOrders, readGroups } from "./order-group-reads.js";
 import { placeGuestGroups } from "./order-group-submission.js";
-import { parties, withTransaction, type Transaction } from "@waitron/db";
+import { parties, readSettings, withTransaction, type Transaction } from "@waitron/db";
 import {
   addDecimal,
   decimal,
+  decimalToCents,
   validateAllergens,
   allergenKinds,
   draftPlacementContext,
@@ -380,4 +382,19 @@ export function placeTableOrder(
       });
     }),
   );
+}
+
+export async function tableApproval(
+  tx: Transaction,
+  order: Awaited<ReturnType<typeof quoteTableOrder>>,
+  previous: { dishes: number; cents: number },
+) {
+  const dishes = order.requested.reduce((sum, line) => sum + Number(line.quantity), 0);
+  const cents = decimalToCents(decimal(order.quote.total));
+  const { doc } = await readSettings(tx, TABLE_APPROVAL_SETTINGS);
+  let reason: "first" | "dishes" | "cents" | null = null;
+  if (!order.partyId) reason = "first";
+  else if (previous.dishes + dishes > doc.dishes) reason = "dishes";
+  else if (previous.cents + cents > doc.cents) reason = "cents";
+  return { dishes, cents, reason };
 }

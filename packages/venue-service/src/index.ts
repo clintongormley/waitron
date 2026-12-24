@@ -166,3 +166,4 @@ export {
   readCollectionSettings,
 } from "./collection-settings.js";
 export { VENUE_SERVICE_HANDOVER } from "./collection-return.js";
+export { TABLE_APPROVAL_SETTINGS } from "./table-approval-settings.js";

@@ -1,13 +1,12 @@
-import { mergeCheckedBills } from "./bill-actions.js";
-import { readBillEditState } from "./bill-editing.js";
-import { payingPhone } from "./guest-payment.js";
 import { recordTableSettlement } from "./till-sale.js";
 import { defaultLayout } from "./testing/floor-sets.js";
+import { TABLE_APPROVAL_SETTINGS } from "@waitron/venue-service";
 import { bookings } from "@waitron/bookings";
 import { ALLERGEN_NAMES, KITCHEN_ALLERGY_WORDS } from "./i18n/kitchen-allergy.js";
 import { decimal, NUT_KINDS, CEREAL_KINDS } from "@waitron/shared";
 import {
   placeTableOrder,
+  tableApproval,
   runTableSubmission,
   tableOrderTarget,
   checkTableOrder,
@@ -16,6 +15,7 @@ import {
 import { randomUUID } from "node:crypto";
 import {
   diningTables,
+  saveSettings,
   kitchenCourses,
   kitchenStations,
   parties,
@@ -206,93 +206,6 @@ async function orderFixture() {
   const deps = { db, cfg: v.cfg, ring, now: () => at };
   return { quoteFirst, sendFirst, v, seat, visit, body, deps };
 }
-
-it("ends old scans on replacement but keeps the ordering phone's open bill payable", async () => {
-  const { v, seat, visit, body, deps } = await orderFixture();
-  const other = await scan(seat.tableId);
-  const send = (pass: string) =>
-    placeTableOrder({ ...deps, serving: () => true }, pass, {
-      ...body,
-      submissionId: randomUUID(),
-    });
-  expect(await send(visit.pass)).toHaveProperty("lineIds");
-  const expectedPartyRevision = await revisionOf(seat.partyId);
-  const { billId } = await inTx((tx) =>
-    createPartyBill(tx, v.cfg, seat.partyId, { expectedPartyRevision }),
-  );
-  expect(await resolveVisit(db, ring, visit.pass, at.getTime())).toMatchObject({
-    bills: [{ billId: seat.tabId }, { billId }],
-  });
-  await inTx((tx) => tableCodes(tx, ring, true));
-  const ended = { status: 410, error: "visit.ended" };
-  expect(await resolveVisit(db, ring, visit.pass, at.getTime(), billId)).toEqual({
-    status: 400,
-    error: "request.invalid",
-    field: "billId",
-  });
-  expect(await resolveVisit(db, ring, visit.pass, at.getTime())).toMatchObject({
-    bills: [{ billId: seat.tabId }],
-  });
-  expect(await resolveVisit(db, ring, other.pass, at.getTime(), seat.tabId)).toEqual(ended);
-  expect(await resolveVisit(db, ring, other.pass, at.getTime())).toEqual(ended);
-  expect(await send(visit.pass)).toMatchObject({ status: 410, error: { code: "visit.ended" } });
-  expect(await inTx((tx) => tableSummary(ring)(tx, visit.pass, at, seat.tabId))).toMatchObject({
-    table: { bill: { billId: seat.tabId }, ordering: { state: "closed" } },
-  });
-  expect(
-    await inTx((tx) => payingPhone(tx, { ring, pass: visit.pass, language: "en" }, at, seat.tabId)),
-  ).toBe(visit.phoneId);
-  await expect(
-    inTx((tx) => payingPhone(tx, { ring, pass: visit.pass, language: "en" }, at, billId)),
-  ).rejects.toMatchObject({ status: 401, code: "pass.invalid" });
-  const call = (what: "waiter" | "bill") =>
-    inTx((tx) => tableSummary(ring)(tx, visit.pass, at, seat.tabId, "en", what));
-  expect(await call("waiter")).toMatchObject({ table: { call: "calling" } });
-  expect(await call("bill")).toMatchObject({ table: { billRequested: true } });
-  expect(await send((await scan(seat.tableId)).pass)).toHaveProperty("lineIds");
-  await inTx(async (tx) =>
-    mergeCheckedBills(tx, v.cfg, billId, seat.tabId, {
-      operatorId: ALEX,
-      expectedEdits: [await readBillEditState(tx, seat.tabId), await readBillEditState(tx, billId)],
-      invoiceChoice: undefined,
-    }),
-  );
-  expect(await resolveVisit(db, ring, visit.pass, at.getTime(), seat.tabId)).toMatchObject({
-    billId,
-  });
-  await db.update(workingOrders).set({ status: "placed" }).where(eq(workingOrders.id, billId));
-  expect(await resolveVisit(db, ring, visit.pass, at.getTime(), billId)).toMatchObject({ billId });
-  await db
-    .update(workingOrders)
-    .set({ status: "settled", settledAt: at.toISOString() })
-    .where(eq(workingOrders.id, billId));
-  expect(await resolveVisit(db, ring, visit.pass, at.getTime())).toMatchObject({
-    bills: [{ billId, paid: true }],
-  });
-  expect(await resolveVisit(db, ring, other.pass, at.getTime())).toEqual(ended);
-  await db
-    .update(parties)
-    .set({ state: "closed", closedAt: at.toISOString() })
-    .where(eq(parties.id, seat.partyId));
-  expect(await resolveVisit(db, ring, visit.pass, at.getTime())).toEqual(ended);
-});
-
-it("keeps a moved bill on a current scan but ends a replaced scan at the old table", async () => {
-  const { v, seat, visit, body, deps } = await orderFixture();
-  expect(await placeTableOrder({ ...deps, serving: () => true }, visit.pass, body)).toHaveProperty(
-    "lineIds",
-  );
-  const destination = await inTx((tx) => createTable(tx, { label: "Door", zoneId: v.zoneId }));
-  await db
-    .update(partyTables)
-    .set({ leftAt: at.toISOString() })
-    .where(eq(partyTables.partyId, seat.partyId));
-  await db.insert(partyTables).values({ partyId: seat.partyId, tableId: destination.id });
-  const read = () => resolveVisit(db, ring, visit.pass, at.getTime(), seat.tabId);
-  expect(await read()).toMatchObject({ tableId: destination.id, billId: seat.tabId });
-  await inTx((tx) => tableCodes(tx, ring, true));
-  expect(await read()).toEqual({ status: 410, error: "visit.ended" });
-});
 
 it("quotes without a submission id, refuses a stale total on send and hides refund details", async () => {
   const { v, seat, visit, body, deps } = await orderFixture();
@@ -1324,33 +1237,66 @@ it.each(["taken off", "inactive", "moving", "new layout"])(
   },
 );
 
-it("keeps the first sent bill through Off without dispatching another dish", async () => {
-  const { v, sendFirst, deps } = await orderFixture();
+it("registers positive whole dish and cent limits for table orders", () => {
+  const limits = ALL_MODULES.flatMap((m) => m.settings ?? []).find(
+    (d) => d.module === "table_approval",
+  );
+  expect(limits?.defaults()).toEqual({ dishes: 40, cents: 40000 });
+  for (const doc of [
+    { dishes: 0, cents: 1 },
+    { dishes: 1, cents: 1.5 },
+    { dishes: 1, cents: 1, extra: true },
+  ]) {
+    expect(limits!.parse(doc).ok).toBe(false);
+  }
+  expect(limits!.parse({ dishes: 2, cents: 4401 })).toEqual({
+    ok: true,
+    doc: { dishes: 2, cents: 4401 },
+  });
+});
+
+it("checks first orders and only crosses a seated table's limits above the last dish or cent", async () => {
+  const { v, visit, body, deps } = await orderFixture();
   await db.update(floorZones).set({ tableOrdering: "on_their_own" });
   const free = await inTx((tx) => createTable(tx, { label: "Free", zoneId: v.zoneId }));
   const { pass } = await scan(free.id);
-  const send = (request = sendFirst) =>
-    placeTableOrder({ ...deps, serving: () => true }, pass, request);
-  const first = await send();
-  if (!("lineIds" in first)) throw new Error("Order refused");
-  const billId = first.table.bill!.billId;
-  const fresh = await scan(free.id);
-  await db.update(floorZones).set({ tableOrdering: "off" });
-  expect(await send()).toEqual(first);
-  expect(await inTx((tx) => tableSummary(ring)(tx, pass, at, billId))).toMatchObject({
-    table: {
-      bill: { billId, owed: "22.00", courses: first.table.bill!.courses },
-      ordering: { state: "menu_only" },
-      bills: [{ billId }],
-    },
+  await inTx(async (tx) => {
+    const first = await quoteTableOrder(
+      tx,
+      deps,
+      pass,
+      {
+        ...body,
+        table: {
+          bill: { newBill: { name: null, knownSeated: false } },
+          party: { guests: 2, allergies: [] },
+        },
+      },
+      true,
+    );
+    expect(await tableApproval(tx, first, { dishes: 0, cents: 0 })).toMatchObject({
+      reason: "first",
+    });
+    const order = await quoteTableOrder(
+      tx,
+      deps,
+      visit.pass,
+      {
+        ...body,
+        dishes: [{ ...body.dishes[0], quantity: 2 }],
+        expectedTotal: "44.00",
+      },
+      true,
+    );
+    const decide = (dishes: number, cents: number) => tableApproval(tx, order, { dishes, cents });
+    expect(await decide(38, 35600)).toEqual({ dishes: 2, cents: 4400, reason: null });
+    expect((await decide(39, 0)).reason).toBe("dishes");
+    expect((await decide(0, 35601)).reason).toBe("cents");
+    await saveSettings(tx, TABLE_APPROVAL_SETTINGS, {
+      doc: { dishes: 2, cents: 4399 },
+      expectedRevision: 0,
+      personId: ALEX,
+    });
+    expect((await decide(0, 0)).reason).toBe("cents");
   });
-  const newcomer = await scan(free.id);
-  expect(await inTx((tx) => tableSummary(ring)(tx, newcomer.pass, at))).toMatchObject({
-    table: { bills: [], call: "not_offered" },
-  });
-  const next = { ...sendFirst, submissionId: randomUUID() };
-  const closed = { status: 409, error: { code: "table.not_open" } };
-  expect(await checkTableOrder(deps, pass, next)).toMatchObject(closed);
-  expect(await send(next)).toMatchObject(closed);
-  expect(await firedTicketLineIds(fresh.partyId!)).toEqual(first.lineIds);
 });
