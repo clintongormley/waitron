@@ -42,7 +42,7 @@ Tria els dies i l’hora, quantes còpies vols conservar i quina antiguitat màx
 
 Si no s’ha pogut carregar la configuració guardada i veus **Activa les còpies**, torna a triar esta opció per tornar-ho a provar.
 
-Si pots triar **Waitron Cloud**, les còpies utilitzen la connexió del servidor a Cloud. Tria **Cada dia** perquè Cloud puga rebre les còpies segons l’horari del local. Waitron Cloud decidix quan caduquen les còpies antigues que conserva.
+Si pots triar **Waitron Cloud**, les còpies utilitzen la connexió del servidor a Cloud. Tria **Cada dia** perquè Cloud puga rebre les còpies segons l’horari del local. Waitron Cloud decidix quan caduquen les còpies antigues que conserva. Cloud crea i conserva la clau que obri la base de dades d’estes còpies, i per tant pot llegir les vendes, el personal, les reserves i les notes d’al·lèrgies.
 
 Una vegada activades les còpies, tria **Canvia la destinació o la programació** per ajustar-les i després **Guarda els canvis**. Comprova el dia i l’hora de l’última còpia de cada destinació i resol els errors que hi apareguen.
 
@@ -50,7 +50,7 @@ Si Cloud deixa d’estar disponible, obri **Canvia la destinació o la programac
 
 ## Conserva les claus {#keys}
 
-La clau mestra de la primera pàgina del paquet de recuperació obri els fitxers de còpia de seguretat i les còpies contínues i n’autoritza la restauració. Per a cada còpia, conserva el paquet que conté la clau mestra que necessita.
+La clau mestra de la primera pàgina del paquet de recuperació obri els fitxers de còpia de seguretat i les còpies contínues i n’autoritza la restauració. En una còpia guardada a Waitron Cloud, obri el certificat i les contrasenyes i claus dels teus proveïdors; Cloud conserva la clau que obri la base de dades. Per a cada còpia, conserva el paquet que conté la clau mestra que necessita.
 
 Per canviar la clau de les còpies, tria **Canvia la clau de les còpies** a la targeta **Paquet de recuperació** i escriu la clau mestra. Les còpies noves utilitzaran la clau de les còpies següent, que un servidor que hages eliminat no pot llegir.
 

@@ -165,7 +165,8 @@ tenen al·lèrgies. Per a cada col·lectiu, la llei demana que hi indiques els p
 - Per què utilitzes les dades i la base jurídica de cada ús.
 - Si invoques un interés legítim, quin interés perseguixes tu o un tercer.
 - Qui rep les dades o quines categories de destinataris hi ha, si escau. Per exemple, l’Agència
-  Tributària per a les factures i els proveïdors de correu i d’emmagatzematge de còpies. Si el
+  Tributària per a les factures i els proveïdors de correu i d’emmagatzematge de còpies. Si tens
+  còpies a Waitron Cloud, inclou-lo com a destinatari de tot el contingut de la base de dades. Si el
   personal busca adreces de clients per facturar, inclou Waitron Cloud i Google Maps com a
   destinataris del text de busca i del suggeriment triat. Si pot enviar informes de problemes,
   inclou Waitron com a destinatari a través de Waitron Cloud. Rep els codis d’error, els orígens, la
@@ -250,10 +251,14 @@ gestoria. Hi ha dos punts comuns a totes les entrades.
 
 - Waitron no xifra la base de dades al disc del servidor. Per a la còpia contínua, envia al
   proveïdor d’emmagatzematge una clau diferent derivada de la clau de xifratge de les còpies de
-  seguretat. Xifra les còpies programades amb la clau de xifratge de les còpies de seguretat. El
-  servidor conserva estes claus. Accedir-hi també pot exposar les còpies.
+  seguretat. Xifra les còpies programades en una carpeta o en emmagatzematge fora del servidor amb la
+  clau de xifratge de les còpies de seguretat. El servidor conserva estes claus. Accedir-hi també
+  pot exposar estes còpies. Waitron Cloud crea i conserva la clau que obri la base de dades de les
+  còpies que hi tens. El certificat per a l’Agència Tributària i les contrasenyes i claus dels
+  proveïdors que contenen estes còpies continuen tancats sense la teua clau mestra.
 - La còpia a la teua ubicació de la còpia de seguretat conté tota la base de dades. El proveïdor
-  d’emmagatzematge rep totes les dades que s’indiquen a continuació. Les transferències a tercers
+  d’emmagatzematge rep totes les dades que s’indiquen a continuació. Si tens còpies a Waitron
+  Cloud, també les rep totes. Les transferències a tercers
   països depenen dels proveïdors que tries. Waitron no comprova on guarden les dades. Pregunta-ho a
   cadascun.
 
@@ -435,7 +440,7 @@ altre local.
   laborals, incloses la retribució i la disponibilitat. Mai no conté PIN, contrasenyes, claus
   d’accés personals, secrets del segon factor, codis de recuperació ni vincles amb Google.
 - Destinataris — el proveïdor d’emmagatzematge de còpies, qualsevol altre proveïdor d’emmagatzematge
-  fora del servidor on envies còpies programades i qui reba el fitxer de configuració. Les còpies
+  fora del servidor on envies còpies programades, Waitron Cloud, si hi tens còpies, i qui reba el fitxer de configuració. Les còpies
   programades guardades a **Una carpeta d’este servidor** es queden on siga la carpeta.
 - Conservació — les dades esborrades de la base de dades solen quedar a la còpia contínua com a
   màxim unes quatre setmanes. Cada vegada que guarda una còpia programada en una destinació, Waitron
@@ -451,7 +456,10 @@ altre local.
   clau de xifratge de les còpies de seguretat. El proveïdor rep la base de dades i la clau de
   xifratge. Les contrasenyes i les claus dels proveïdors també es guarden xifrades dins la base de
   dades. El servidor conserva la clau de xifratge de les còpies de seguretat, amb què xifra cada
-  còpia programada. Mentre la fa, escriu al disc una còpia sense xifrar de la base de dades.
+  còpia programada en una carpeta o en emmagatzematge fora del servidor. Waitron Cloud crea i conserva
+  la clau que obri la base de dades de les còpies que hi tens. El certificat per a l’Agència Tributària
+  i les contrasenyes i claus dels proveïdors que contenen estes còpies continuen tancats sense la
+  clau mestra del local. Mentre fa una còpia programada, el servidor escriu al disc una còpia sense xifrar de la base de dades.
   L’esborra en acabar o, si s’atura durant la còpia, a l’arrencada següent. L’exportació de
   configuració es xifra amb una frase de pas de 12 caràcters com a mínim. La seguretat depén de la
   frase. Conserva els paquets de les còpies antigues que encara pugues necessitar. Guarda tots els
@@ -498,7 +506,8 @@ l’assessor si l’excepció s’aplica quan també pot haver quedat exposada l
 còpia programada i la clau de xifratge de les còpies o quan es pot haver filtrat la frase de pas
 d’una exportació de configuració. Inclou la còpia contínua en esta valoració. La clau de xifratge
 deriva de la de les còpies de seguretat i el proveïdor d’emmagatzematge rep tant la base de dades
-com la clau derivada. L’eina Comunica-Brecha RGPD de l’AEPD t’ajuda a decidir si informes les
+com la clau derivada. Inclou-hi també les còpies que tingues a Waitron Cloud, que conserva la clau que
+n’obri la base de dades. L’eina Comunica-Brecha RGPD de l’AEPD t’ajuda a decidir si informes les
 persones afectades.
 
 Tu decidixes amb l’assessor si l’incident s’ha de comunicar a l’AEPD i si s’ha d’informar les
@@ -578,7 +587,8 @@ utilitza les contrasenyes i les claus dels proveïdors, com les del servidor de 
 ningú introduïsca cap clau. Considera-les exposades i canvia-les a cada proveïdor, incloses les
 claus d’accés a la ubicació de la còpia de seguretat. També hi ha el certificat per enviar els
 registres de factures a l’Agència Tributària i la seua frase de pas. Consulta amb l’assessor com
-substituir-lo. El servidor conserva la clau de xifratge que obri les còpies programades i la que
+substituir-lo. El servidor conserva la clau de xifratge que obri les còpies programades en
+carpetes i en emmagatzematge fora del servidor i la que
 protegix els secrets del segon factor. Tria **Restablix l’accés** per a cada persona que fa servir
 dos factors. Waitron ho rebutja per a l’únic administrador actiu amb accés al tauler. Este
 administrador obri **Configuració del compte**, tria **Desactiva** al costat d’**Aplicació

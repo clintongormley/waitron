@@ -42,7 +42,7 @@ Escolle os días e a hora, cantas copias queres conservar e que antigüidade má
 
 Se a mensaxe por riba dos controis indica que o servidor non puido cargar a configuración nova e **Activa as copias de seguridade** está dispoñible, volve escoller esa opción.
 
-Se podes escoller **Waitron Cloud**, esa opción usa a conexión do servidor con Cloud. Selecciona **Todos os días** para que Cloud reciba as copias segundo o horario do teu local. Waitron Cloud decide cando caducan as súas copias antigas.
+Se podes escoller **Waitron Cloud**, esa opción usa a conexión do servidor con Cloud. Selecciona **Todos os días** para que Cloud reciba as copias segundo o horario do teu local. Waitron Cloud decide cando caducan as súas copias antigas. Cloud crea e garda a chave que abre a base de datos destas copias, polo que pode ler as vendas, o persoal, as reservas e as notas de alerxias.
 
 Coas copias activadas, usa **Cambia o destino ou o horario** e **Garda os cambios** para axustalas. Comproba o día e a hora da última copia de cada destino e atende os fallos que aparezan.
 
@@ -50,7 +50,7 @@ Se Cloud deixa de estar dispoñible, abre **Cambia o destino ou o horario** e es
 
 ## Garda as túas chaves {#keys}
 
-A chave mestra, na primeira páxina do paquete de recuperación, abre os ficheiros de copia de seguridade e as copias continuas e autoriza a súa restauración. Conserva o paquete coa chave mestra que precisa cada copia.
+A chave mestra, na primeira páxina do paquete de recuperación, abre os ficheiros de copia de seguridade e as copias continuas e autoriza a súa restauración. Nunha copia gardada en Waitron Cloud, abre o certificado e os contrasinais e chaves dos teus provedores; Cloud garda a chave que abre a base de datos. Conserva o paquete coa chave mestra que precisa cada copia.
 
 Para cambiar a chave das copias, escolle **Cambia a chave das copias de seguridade** na tarxeta **Paquete de recuperación** e escribe a chave mestra. As copias novas usan a seguinte chave, que un servidor que retiraches non pode ler.
 

@@ -175,7 +175,8 @@ y los que tienen alergias. Para cada grupo, la ley pide que el aviso diga:
 - cuando un uso se basa en intereses legítimos, los intereses que persigues tú o un tercero;
 - quién recibe los datos, o qué categorías de destinatarios, si alguien los recibe, como la Agencia
   Tributaria para las facturas, tu proveedor de correo y el proveedor de tu almacenamiento de copias
-  de seguridad. Si el personal busca la dirección de un cliente para una factura, incluye a
+  de seguridad. Si guardas copias en Waitron Cloud, inclúyelo como destinatario de todo el contenido
+  de la base de datos. Si el personal busca la dirección de un cliente para una factura, incluye a
   Waitron Cloud y Google Maps como destinatarios del texto de la búsqueda y la sugerencia
   seleccionada. Si tu personal puede enviar informes sobre problemas, incluye a Waitron como
   destinatario a través de Waitron Cloud. Recibe los códigos de error, sus orígenes, la versión de
@@ -266,10 +267,13 @@ entradas, así que no se repiten en cada una:
 
 - Waitron no cifra la base de datos en el disco del servidor. Para la copia continua,
   envía al proveedor de almacenamiento una clave de cifrado independiente derivada de tu clave
-  de cifrado de copias. Las copias programadas van cifradas con la clave de cifrado de copias.
-  El servidor guarda estas claves, así que el acceso al servidor también puede exponer las copias.
+  de cifrado de copias. Las copias programadas en una carpeta o en almacenamiento fuera del
+  servidor van cifradas con la clave de cifrado de copias. El servidor guarda estas claves, así que
+  el acceso al servidor también puede exponer esas copias. Waitron Cloud crea y guarda la clave que
+  abre la base de datos de las copias que tienes allí. El certificado para la Agencia Tributaria y las
+  contraseñas y claves de tus proveedores que contienen esas copias siguen cerrados sin tu clave maestra.
 - La copia de tu ubicación de la copia de seguridad contiene toda la base de datos, así que tu proveedor de almacenamiento de
-  copias de seguridad recibe todo lo siguiente. Que algún dato vaya a un tercer país depende de los
+  copias de seguridad recibe todo lo siguiente. Si guardas copias en Waitron Cloud, también recibe todo lo siguiente. Que algún dato vaya a un tercer país depende de los
   proveedores que elegiste, y Waitron no comprueba dónde guardan los datos, así que consúltalo con
   cada proveedor.
 
@@ -461,8 +465,8 @@ configuración para poner en marcha otro local.
   teléfono, rol y estado, y sus datos de contrato con la tarifa de pago y la disponibilidad. Nunca
   contiene un PIN, una contraseña, una llave de acceso, un secreto de verificación en dos pasos, un
   código de recuperación ni un vínculo con Google.
-- Destinatarios: tu proveedor de almacenamiento de copias de seguridad, y el proveedor de cualquier
-  otro almacenamiento fuera del servidor al que envíes copias programadas; quien reciba de ti un archivo de exportación de la
+- Destinatarios: tu proveedor de almacenamiento de copias de seguridad, el proveedor de cualquier
+  otro almacenamiento fuera del servidor al que envíes copias programadas y Waitron Cloud, si guardas copias allí; quien reciba de ti un archivo de exportación de la
   configuración. Las copias programadas guardadas en **Una carpeta de este servidor** quedan donde esté
   esa carpeta.
 - Plazo de conservación: lo que se borra de la base de datos suele seguir en la copia continua como mucho unas cuatro semanas. Cada vez que Waitron
@@ -477,7 +481,11 @@ configuración para poner en marcha otro local.
 - Seguridad: Waitron pide al proveedor de almacenamiento que cifre la copia continua con una
   clave derivada de tu clave de cifrado de copias. El proveedor recibe la base de datos y la clave de
   cifrado. Las contraseñas y claves que Waitron guarda para tus proveedores también van cifradas
-  dentro de la base de datos. Cada copia programada va cifrada con la clave de cifrado de copias, que guarda el servidor. Mientras la hace, el servidor escribe una copia sin cifrar de la
+  dentro de la base de datos. Cada copia programada en una carpeta o en almacenamiento fuera del servidor va
+  cifrada con la clave de cifrado de copias, que guarda el servidor. Waitron Cloud crea y guarda la
+  clave que abre la base de datos de las copias que tienes allí. El certificado para la Agencia Tributaria
+  y las contraseñas y claves de los proveedores que contienen esas copias siguen cerrados sin la clave
+  maestra del local. Mientras hace una copia programada, el servidor escribe una copia sin cifrar de la
   base de datos en su propio disco y la borra al terminar la copia, o en el siguiente arranque si se
   detuvo durante la copia. La exportación de la configuración va cifrada con una frase de paso de al
   menos 12 caracteres, así que es tan segura como esa frase.
@@ -523,7 +531,8 @@ cifrado. Si eso se mantiene cuando la clave también puede haber quedado expuest
 programada cuando también se perdió la clave de cifrado de copias, o una exportación de la configuración
 cuya frase de paso puede haberse filtrado, es una pregunta para tu asesor. Incluye la copia
 continua en esa evaluación: su clave de cifrado se deriva de la clave de cifrado de copias, y el proveedor
-de almacenamiento recibe la base de datos y esa clave. La
+de almacenamiento recibe la base de datos y esa clave. Incluye también las copias que tengas en Waitron
+Cloud: Cloud guarda la clave que abre su base de datos. La
 herramienta Comunica-Brecha RGPD de la AEPD te ayuda a decidir si debes comunicarlo a las personas
 afectadas.
 
@@ -608,7 +617,7 @@ correo, sin que nadie escriba una clave, así que trátalas también como expues
 proveedor, incluidas las claves de acceso de tu ubicación de la copia de seguridad. Entre ellas están el certificado con el que
 el servidor envía los registros de facturación a la Agencia Tributaria y su contraseña, así que
 pregunta a tu asesor cómo sustituirlo. El servidor también guarda la clave de cifrado de copias, que abre
-tus copias programadas. La clave que protege los secretos de la verificación en dos pasos también
+tus copias programadas en carpetas y en almacenamiento fuera del servidor. La clave que protege los secretos de la verificación en dos pasos también
 está en el servidor, así que elige **Restablecer acceso** para cada persona que use la verificación en
 dos pasos. Waitron no permite **Restablecer acceso** para el único administrador activo que pueda entrar al panel, que en su
 lugar abre **Configuración de la cuenta**, elige **Desactivar** junto a **Aplicación de

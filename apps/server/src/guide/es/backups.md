@@ -42,7 +42,7 @@ Elige los días y la hora y establece cuántas copias guardar y qué antigüedad
 
 Si el aviso sobre los controles de las copias indica que el servidor no ha podido cargar los ajustes nuevos y puedes elegir **Activar las copias**, vuelve a seleccionarlo.
 
-Si puedes elegir **Waitron Cloud**, usa la conexión del servidor con Cloud. Selecciona **Todos los días** para que Cloud reciba las copias según la programación de tu local. Waitron Cloud decide cuándo caducan sus copias antiguas.
+Si puedes elegir **Waitron Cloud**, usa la conexión del servidor con Cloud. Selecciona **Todos los días** para que Cloud reciba las copias según la programación de tu local. Waitron Cloud decide cuándo caducan sus copias antiguas. Cloud crea y guarda la clave que abre la base de datos de estas copias, así que puede leer tus ventas, personal, reservas y notas de alergias.
 
 Con las copias activadas, usa **Cambiar el destino o la programación** y **Guardar cambios** para ajustarlas. Revisa el día y la hora de la última copia de cada destino y atiende los fallos que muestre.
 
@@ -50,7 +50,7 @@ Si Cloud deja de estar disponible, abre **Cambiar el destino o la programación*
 
 ## Guarda tus claves {#keys}
 
-La clave maestra, en la primera página de tu paquete de recuperación, abre un archivo de copia y autoriza su restauración. Conserva el paquete con la clave maestra que necesita cada copia.
+La clave maestra, en la primera página de tu paquete de recuperación, abre un archivo de copia y autoriza su restauración. En una copia guardada en Waitron Cloud, abre el certificado y las contraseñas y claves de tus proveedores; Cloud guarda la clave que abre la base de datos. Conserva el paquete con la clave maestra que necesita cada copia.
 
 Para cambiar la clave de las copias, elige **Cambiar la clave de las copias** en la tarjeta **Paquete de recuperación** y escribe la clave maestra. Las copias nuevas usan entonces la clave siguiente, que un servidor que hayas quitado no puede leer.
 
