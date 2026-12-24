@@ -658,6 +658,19 @@ describe("disposable server routing", () => {
   });
 
   it.each([
+    ["false", ["1"]],
+    ["true", ["1", "2", "3"]],
+  ])("database jobs match the selected coverage mode full=%s", (full, shards) => {
+    const context = routingContext("heavy");
+    context.needs.changes.outputs.full = full;
+    const body = job("test-heavy").body;
+    const row = watchFamilies(context).find(({ id }) => id === "test-heavy");
+    expect(row).toMatchObject({ count: shards.length, matrix: true, enabled: true });
+    expect(matrixShards(body, full)).toEqual(shards);
+    expect(shardDenominator(body, full)).toBe(shards.length);
+  });
+
+  it.each([
     ["false", 6],
     ["true", 7],
   ])("splits Dashboard full=%s into %i parts with six server slots", (full, count) => {

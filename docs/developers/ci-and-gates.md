@@ -2,6 +2,9 @@
 
 ## Scoped tests and full verification
 
+On 24 December 2026, GitHub step times for 744 jobs across 20 PR runs (51467862845–51492401417) put checkout, setup, builds and uploads at 26,748 of 136,619 assigned seconds.
+Preparation exceeded testing in 37 of 600 successful timed test jobs. Only db moves to one job per PR. Every run had a checkout over ten seconds, so savings remain unknown.
+
 Pull requests run selected packages without collecting package-wide coverage. Ordinary main
 pushes run the change classifier, lint, root guards and their coverage, and code-selected typechecks
 and bundle builds/smoke. The two typecheck jobs cover the whole workspace when selected. Main pushes start
@@ -2054,7 +2057,7 @@ on the actual CI head to check those.
 For nightly, manual and release full verification, check the selected head’s coverage results.
 PR runs use the scoped mode described above; ordinary main pushes run quick checks without package tests. Run `pnpm --filter <pkg> test:coverage`
 locally when investigating a failure. There is no single `test`
-job: `.github/workflows/ci.yml` runs `test-heavy` (`packages/db`) and `test-server`
+job: on full runs, `.github/workflows/ci.yml` runs `test-heavy` (`packages/db`) and `test-server`
 (`apps/server`) as three-way and twenty-four-way file shards, each with a `-merge` job that enforces the thresholds on
 the merged blob (#216) — the files that need either downloaded binary (the stream loop and pause tests, the S3 rehearsal
 scenarios, the rehearsal's send gate and interrupt suites, and the S3 test server's suite) run in `test-server-stream` instead, whose
