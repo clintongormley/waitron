@@ -2782,15 +2782,23 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   a refund waits: the watcher, 22 Dec 2026 01:11; the waiting words and Check again, 02:02 and
   03:02; hiding the button while the list cannot be read, 03:27; A2209, #6756.) (One Refund button
   in place of two: owner, 22 Dec 2026 10:10; A2257, built in A2256, #6893.)
-  A bill the day close closed with its extra money undecided is a row with a red Overpaid badge,
-  "Mon 30 Nov · Not decided, closed at the end of the day" and the amount still undecided. The date is
-  the business day of the meal. Its window shows the receipt issued when the day closed, the
-  bill's totals, "Not decided at the table.", its payments (Patterns), "Refund €5.00" and, for
+  A bill with extra money undecided is a row with a red Overpaid badge, "Mon 30 Nov · Not decided"
+  and the amount still undecided. Only while the bill is closed, and staff have not reopened it
+  since the day close closed it, the row says "Mon 30 Nov · Not decided, closed at the end of the
+  day". A bill that has its receipt or invoice and is still open is listed from the business day
+  after it was opened; money the day close set aside is listed at once. An open bill is left out
+  while a card paying for one of its dishes on another bill has no answer, unless staff counted that
+  card as paid. The date is the business day of the meal, the day the bill was opened, and the date
+  filter finds the row by it. Its window shows the receipt, with "issued when the day closed" only
+  when the day close issued it, the bill's totals, its payments (Patterns), "Refund €5.00" and, for
   someone with Take payments, "Keep €5.00 as tip", two equal outlined buttons under the payments,
-  with Close alone in the foot.
-  (The row, the window, its buttons and words: owner, 20 Dec 2026, §13, frames `2-find-bill` and
-  `4-settle-not-decided`.) A Counter order says "Not decided" (the watcher, 22 Dec 2026 09:01). Paid is
-  less any refund. A refused Keep shows why on the red line and leaves any choices that still apply.
+  with Close alone in the foot. The window does not repeat "Not decided". (The row, the window, its
+  buttons and words: owner, 20 Dec 2026, §13, frames `2-find-bill` and `4-settle-not-decided`, whose
+  "Not decided at the table." is set aside: the watcher, 23 Dec 2026 23:20. Listing open bills from
+  the next day, here, in Alerts and in Sales & takings: owner, 23 Dec 2026 11:22, "Wait for the
+  missing part", and 24 Dec 2026 10:13, "Yes, land all four (Recommended)". Which open bills, and
+  the date filter: lane L's plan and lane P's reads, not owner decisions; #7029.) Paid is less any
+  refund. A refused Keep shows why on the red line and leaves any choices that still apply.
   When someone else has already dealt with the money, the window stays open with its title, the date
   and receipt line, "What this bill was paid over its total has changed." on the red line and Close,
   without figures or choices (the watcher, 22 Dec 2026 09:24 and 09:43). With no answer, the line says
@@ -3021,19 +3029,22 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   table (23 Dec 2026 11:40, "Delete all"). The warning is `wt-banner tone="warning"` with medium
   corners, above the date chip: the shared triangle and amber words in place of the frame's round
   mark and dark words, the last sentence in bold, naming "Find a bill or receipt". It counts every
-  unsettled bill in the venue whatever dates are chosen, and leaves out the receipt sentence when
-  any of them has no receipt. The Overpaid table sits directly under the warning, above the date
+  unsettled bill in the venue whatever dates are chosen, the open bills Find a bill lists under
+  Overpaid included, and leaves out the receipt sentence unless the day close issued the receipt of
+  every one of them. The Overpaid table sits directly under the warning, above the date
   chip, and is the same on a day and on a range; it stays in place, with the dates it was read for,
   while new dates load, when they cannot be read, and while From is after To. Its drawings are
   `~/waitron-campaign-o/receipts/a2313/` `01` to `01e`, which replace `7-sales` for this table. Each
   bill is a link that opens it over the page, its name underlined in the link colour, with no › at
   the row's end. Its Status filter starts on Not settled each time the page opens or reloads; only
-  the column choices are remembered. Not settled lists every unsettled bill whatever dates are
-  chosen. Kept as tip lists the bills of the chosen dates whose extra was kept, with who kept it and
-  how much is still kept (€0.00 once it has all gone back), and names the dates: "Kept as tip · 22 –
-  23 Dec 2026". All lists both, with a total for each, never added together, and its Kept as tip
-  total names the dates. A bill with money kept and more still waiting has a row for each. With none
-  under the chosen filter it says "Nothing matches your search or filters." It wraps long names so
+  the column choices are remembered. Not settled lists every unsettled bill, closed or still
+  open, whatever dates are chosen. Kept as tip lists the bills of the chosen dates whose extra was
+  kept, with who kept it and how much is still kept (€0.00 once it has all gone back), and names the
+  dates: "Kept as tip · 22 – 23 Dec 2026". All lists both, with a total for each, never added
+  together, and its Kept as tip total names the dates. A bill with money kept and more still waiting
+  has a row for each. With none under the chosen filter it says "Nothing matches your search or
+  filters."
+  It wraps long names so
   the amount stays in view on a phone, keeps the day on one line, and is left out when none is
   waiting and none was kept on the chosen dates. On a phone its cells have 4 px at the sides, where
   the page's other tables have 12, and at every width a total's label runs across the empty columns
