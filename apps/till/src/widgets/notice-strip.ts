@@ -181,6 +181,14 @@ export class TillNoticeStrip extends LitElement {
         color: var(--wt-color-notice-text);
       }
 
+      .strip[data-pin] .line {
+        padding-block: 0;
+      }
+
+      .strip[data-pin] .body {
+        flex-wrap: nowrap;
+      }
+
       .strip .line .hint {
         color: var(--wt-color-notice-hint);
       }
@@ -314,7 +322,7 @@ export class TillNoticeStrip extends LitElement {
             >${t("table.review_after_take_over")}</wt-button
           >
         </span>`;
-    return html`<div class="strip" data-order-strip>
+    return html`<div class="strip" data-order-strip ?data-pin=${first.room === undefined}>
       <div class="line" data-notice-tone="warning">
         ${row(first)}
         ${this.orders.length > 1 ? this.#toggle(this.orders.length - 1, "warning", "order-list", this.ordersOpen, () => (this.ordersOpen = !this.ordersOpen)) : nothing}

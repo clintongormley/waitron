@@ -139,6 +139,24 @@ describe("till-lock-screen", () => {
     await expect(play.mock.results[1]!.value).resolves.toBeUndefined();
   });
 
+  it("shows all of Review above the PIN keys on a short phone", async () => {
+    onTestFinished(resetPage);
+    await pageAt(390, 667);
+    const { el } = await mountWidget<TillLockScreen>("till-lock-screen", {
+      api: stubApi(),
+      deviceId: "till",
+    });
+    await flush(el);
+    click(el, '[data-person="p1"]');
+    await flush(el);
+    el.waitingTables = ["Table 12"];
+    await flush(el);
+    const button = query(el, "till-notice-strip")!.shadowRoot!.querySelector("wt-button")!;
+    expect(button.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      query(el, ".pin-notices")!.getBoundingClientRect().bottom,
+    );
+  });
+
   it("keeps the keys still while typing a PIN", async () => {
     onTestFinished(resetPage);
     await pageAt(390, 844);
