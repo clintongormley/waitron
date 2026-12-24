@@ -1,4 +1,4 @@
-import { refreshOnlinePayment } from "./online-payment.js";
+import { stopPhonePayment } from "./online-payment.js";
 import { closeMissingCharge } from "./missing-reader-charge.js";
 import { mountRestoredCard } from "./bill-payments-restored.js";
 import { issueCountedBill } from "./meal-end.js";
@@ -854,12 +854,7 @@ export function mountBillPaymentsApi(
       const submissionId = submissionIdOf({ submissionId: c.req.param("submissionId") });
       const { payment } = await findSubmission(deps.db, id, submissionId);
       if (payment?.phoneId && payment.workingOrderId === id && payment.state === "pending") {
-        const row = await withTransaction(deps.db, (tx) =>
-          findPaymentByBillPayment(tx, payment.id),
-        );
-        if (!row) return c.json({ outcome: "unavailable" });
-        const result = await refreshOnlinePayment(deps, undefined, id, row.paymentRef, "back");
-        return c.json({ outcome: result === "waiting" ? "requested" : "unavailable" });
+        return c.json({ outcome: await stopPhonePayment(deps, id, payment.id) });
       }
       const active = readerStops.get(`${id}/${submissionId}`);
       if (active?.sessionId !== session.sessionId || active.deviceId !== session.deviceId)

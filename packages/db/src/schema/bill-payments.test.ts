@@ -342,9 +342,11 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
     });
   }
 
-  it("refuses a staff tender alongside a collection payment for a guest email", async () => {
+  it.each([null, "phone"])("refuses mixed email before closing (%s)", async (phoneId) => {
     const recipient = "payer@example.org";
     const payment = await receivedPayment({
+      phoneId,
+      remainingAfter: 500,
       receiptEmail: recipient,
       source: "customer",
       deviceId: null,
@@ -882,6 +884,7 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
       ["the method", `method = 'cash', tendered = 2000`],
       ["the bill", `working_order_id = '${"__OTHER__"}'`],
       ["the submission id", `submission_id = 'moved'`],
+      ["the paying phone", "phone_id = 'another'"],
       ["the fingerprint", `fingerprint = 'other'`],
       ["who took it", `requested_by = '${MANAGER}'`],
       ["the device", `device_id = '__DEVICE2__'`],

@@ -1,3 +1,4 @@
+import { seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
 import { drawerOpens, invoiceDeliveries, saleLines, sales } from "@waitron/db";
@@ -5,6 +6,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { decimal } from "@waitron/shared";
 import {
+  inTx,
   provisionBillVenue,
   seatedWith,
   takeCashContribution,
@@ -25,6 +27,9 @@ it("cash then online sends one itemised receipt", async () => {
   const venue = await provisionBillVenue(db);
   const { tableId, tabId: workingOrderId } = await seatedWith(venue, "Octopus");
   await takeCashContribution(venue, workingOrderId, "3.50");
+  await inTx(venue, (tx) =>
+    seedVenueSettings(tx, { defaultContentLanguage: "es", contentLanguages: ["es", "ca"] }),
+  );
   const openings = await db.select().from(drawerOpens);
   const { ring, pass } = await scanTable(db, tableId);
   const request = {
@@ -33,7 +38,7 @@ it("cash then online sends one itemised receipt", async () => {
     applied: decimal("16.50"),
     tip: decimal("0.00"),
     receiptEmail: "payer@example.org",
-    visit: { ring, pass, language: "en" },
+    visit: { ring, pass, language: "ca-ES" },
   };
   const paid = { state: "paid" as const, checkoutId: randomUUID(), externalRef: randomUUID() };
   const pay = () =>
@@ -63,7 +68,7 @@ it("cash then online sends one itemised receipt", async () => {
   ]);
   const id = receipts[0]!.saleId;
   expect(await db.select().from(sales)).toMatchObject([
-    { id, source: "customer", operatorId: null, deviceId: null },
+    { id, locale: "ca-ES", source: "customer", operatorId: null, deviceId: null },
   ]);
   expect(await db.select().from(saleLines)).toMatchObject([{ saleId: id, name: "Octopus" }]);
   expect(

@@ -1,12 +1,25 @@
+import { readBillEditState } from "./bill-editing.js";
+import { reopenInPlace, revisionOf } from "./testing/split-after-print-fixture.js";
+import { saveDraftForTest } from "./testing/draft-command-fixture.js";
 import { randomUUID } from "node:crypto";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { createPublicMenuView } from "./customer-menu-public-view.js";
 import { billPayments, floorZones } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { payments } from "@waitron/payments";
 import { decimal } from "@waitron/shared";
-import { provisionBillVenue, seatedWith, takeCashContribution } from "./testing/bill-venue.js";
+import {
+  cashPayment,
+  send,
+  inTx,
+  strandedPending,
+  takeContribution,
+  refundAsManager,
+  provisionBillVenue,
+  seatedWith,
+  takeCashContribution,
+} from "./testing/bill-venue.js";
 import { scanTable } from "./testing/guest-scan.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { collectionPaymentWriter, reserveOnlinePayment } from "./online-payment.js";
@@ -85,18 +98,19 @@ it("two phones press Everything after a waiter takes cash", async () => {
   });
 });
 
-it("only the payer sees the checkout link and can stop the payment", async () => {
+async function checkout(toBill = "20.00") {
   const db = suite.db;
   const venue = await provisionBillVenue(db);
-  const { tableId, tabId: billId } = await seatedWith(venue, "Octopus");
+  const { tableId, tabId: billId, partyId } = await seatedWith(venue, "Octopus");
   const payer = await scanTable(db, tableId);
-  const other = await scanTable(db, tableId);
+
   const page = {
     state: "pending" as const,
     checkoutId: randomUUID(),
     declined: false,
     url: "https://example.org/pay",
   };
+  const initiate = vi.fn(async () => page);
   const write = collectionPaymentWriter(
     {
       db,
@@ -109,7 +123,7 @@ it("only the payer sees the checkout link and can stop the payment", async () =>
     payer.ring,
     {
       provider: "sumup",
-      initiate: async () => page,
+      initiate,
       lookup: async () => page,
       cancel: async () => "cancelled",
     },
@@ -120,11 +134,17 @@ it("only the payer sees the checkout link and can stop the payment", async () =>
     table: {
       billId,
       what: { kind: "everything" },
-      toBill: "20.00",
+      toBill,
       tip: "0.00",
       receipt: { kind: "email", email: "first@example.org", language: "en" },
     },
   } as const;
+  return { db, venue, tableId, billId, partyId, payer, write, origin, press, page, initiate };
+}
+
+it("only the payer sees the checkout link and can stop the payment", async () => {
+  const { db, venue, tableId, billId, payer, write, origin, press, page } = await checkout();
+  const other = await scanTable(db, tableId);
   const result = await write(payer.pass, press, origin);
   expect(result).toMatchObject({
     payment: { state: "waiting", payUrl: page.url, amount: "20.00", stopsAt: expect.any(String) },
@@ -162,3 +182,51 @@ it("only the payer sees the checkout link and can stop the payment", async () =>
     payment: { ...stop, state: "stopped", payUrl: null },
   });
 });
+
+it.each([
+  ["reader", "16.50", "order.payment_in_flight"],
+  ["refund", "10.00", "bill.refund_in_progress"],
+  ["reopened", "20.00", "bill.closed"],
+  ["draft", "20.00", "bill.unsent_dishes"],
+] as const)(
+  "refuses Everything before calling the provider for a bill with %s",
+  async (kind, toBill, code) => {
+    const { venue, billId, partyId, payer, write, origin, press, initiate } =
+      await checkout(toBill);
+    const line = { menuItemId: venue.offerFor("Octopus"), quantity: "1" };
+    if (kind === "reader") await strandedPending(venue, billId, 350);
+    if (kind === "refund") {
+      const id = await takeContribution(venue, billId, "10.00", { method: "card" });
+      venue.card.scriptNextRefund({
+        made: "completed",
+        answer: { kind: "uncertain", reason: "timeout" },
+      });
+      await refundAsManager(venue, billId, id, "5.00");
+    }
+    if (kind === "reopened") {
+      expect((await cashPayment(venue, venue.cookie, billId, "20.00")).status).toBe(200);
+      expect((await reopenInPlace(venue, billId)).status).toBe(200);
+      expect(
+        (
+          await send(venue.app, venue.cookie, "POST", `/api/parties/${partyId}/groups`, {
+            expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, billId)),
+            submissionId: randomUUID(),
+            expectedPartyRevision: revisionOf(venue, partyId),
+            groups: [{ lines: [line], release: "fire" }],
+          })
+        ).status,
+      ).toBe(200);
+    }
+    if (kind === "draft")
+      await inTx(venue, (tx) =>
+        saveDraftForTest(tx, partyId, venue.operatorId, {
+          billId,
+          draftId: null,
+          revision: 0,
+          lines: [{ ...line, options: [], extras: [], note: null, courseId: null, makeAt: null }],
+        }),
+      );
+    expect(await write(payer.pass, press, origin)).toMatchObject({ status: 409, error: { code } });
+    expect(initiate).not.toHaveBeenCalled();
+  },
+);
