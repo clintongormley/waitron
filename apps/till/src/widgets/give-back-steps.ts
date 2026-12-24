@@ -1,3 +1,4 @@
+import { terminalStep as sharedTerminalStep } from "@waitron/ui";
 import { html, nothing, type TemplateResult } from "lit";
 import { decimal, negateDecimal, subtractDecimal } from "@waitron/shared";
 import { currentLocale, fill, t } from "../i18n/t.js";
@@ -221,58 +222,16 @@ export function terminalStep(
   on: { confirm: (checked: boolean) => void; back: () => void; record: () => void },
   cancelSlot?: "cancel",
 ): { body: TemplateResult; footer: RefundFoot } {
-  const total = money(sentNow(ask));
-  const missing = state.attempted && !state.confirmed;
-  const body = html`<div class="body-step" data-terminal>
-    <p class="heading">${t("give_back.terminal_heading")}</p>
-    <p class="total">${total}</p>
-    <p>${t("give_back.terminal_explain").replace("{amount}", () => total)}</p>
-    <div class="terminal-confirmation">
-      <wt-switch
-        name="terminal-done"
-        required
-        .label=${t("give_back.terminal_done").replace("{amount}", () => total)}
-        .checked=${state.confirmed}
-        .disabled=${state.sending}
-        @wt-change=${(event: CustomEvent<{ checked: boolean }>) => {
-          event.stopPropagation();
-          on.confirm(event.detail.checked);
-        }}
-      ></wt-switch>
-      ${
-        missing
-          ? html`<p class="error" data-terminal-error role="alert">
-              ${t("give_back.terminal_required")}
-            </p>`
-          : nothing
-      }
-    </div>
-    ${state.needs.length > 0 ? html`<p class="muted">${t("give_back.terminal_pin")}</p>` : nothing}
-  </div>`;
-  return {
-    body,
-    footer: {
-      main: html`<wt-button
-        variant="primary"
-        data-record
-        ${ignoreEarlyPress()}
-        .loading=${state.sending}
-        .disabled=${state.sending || missing}
-        @click=${on.record}
-        >${t("give_back.terminal_record")}</wt-button
-      >`,
-      others: [
-        html`<wt-button
-          variant="secondary"
-          slot=${cancelSlot ?? nothing}
-          data-terminal-back
-          .disabled=${state.sending}
-          @click=${on.back}
-          >${t("action.back")}</wt-button
-        >`,
-      ],
-    },
-  };
+  return sharedTerminalStep({
+    ...on,
+    ...state,
+    locale: currentLocale(),
+    total: money(sentNow(ask)),
+    backLabel: t("action.back"),
+    pinHint: state.needs.length ? t("give_back.terminal_pin") : undefined,
+    pressGuard: ignoreEarlyPress(),
+    cancelSlot,
+  });
 }
 
 export const refundCardDigits = (last4: string | null | undefined): string =>

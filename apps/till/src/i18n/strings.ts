@@ -298,14 +298,7 @@ export const en = {
     "The box could not be reached to check this refund. Nothing has been refunded.",
   "give_back.way_not_here": "This device's profile does not refund this way.",
   "give_back.changed_while_checking": "The refund changed while it was being checked.",
-  "give_back.terminal_heading": "Refund it on the separate card terminal",
-  "give_back.terminal_explain":
-    "This card was keyed on a separate card terminal, so Waitron cannot refund it itself. Refund {amount} on that terminal now, then confirm it here.",
-  "give_back.terminal_done": "I have refunded {amount} on the separate card terminal",
-  "give_back.terminal_required":
-    "Confirm you have refunded the money on the separate card terminal.",
   "give_back.terminal_pin": "A supervisor or manager then approves recording it with their PIN.",
-  "give_back.terminal_record": "Record the refund",
   "give_back.sending": "Refunding…",
   "give_back.approvers_failed":
     "The people who can approve this could not be read. Nothing has been refunded.",
@@ -3447,13 +3440,7 @@ export const es: Record<StringKey, string> = {
     "No se pudo contactar con el servidor para comprobar esta devolución. No se ha devuelto nada.",
   "give_back.way_not_here": "El perfil de este dispositivo no permite devolver dinero así.",
   "give_back.changed_while_checking": "La devolución cambió mientras se comprobaba.",
-  "give_back.terminal_heading": "Devuélvelo en el datáfono aparte",
-  "give_back.terminal_explain":
-    "Esta tarjeta se cobró en un datáfono aparte, así que Waitron no puede devolverla por sí mismo. Devuelve ahora {amount} en ese datáfono y luego confírmalo aquí.",
-  "give_back.terminal_done": "He devuelto {amount} en el datáfono aparte",
-  "give_back.terminal_required": "Confirma que has devuelto el dinero en el datáfono aparte.",
   "give_back.terminal_pin": "Después, un responsable o encargado aprueba registrarlo con su PIN.",
-  "give_back.terminal_record": "Registrar la devolución",
   "give_back.sending": "Devolviendo el dinero…",
   "give_back.approvers_failed":
     "No se pudo cargar la lista de personas que pueden aprobarlo. No se ha devuelto nada.",

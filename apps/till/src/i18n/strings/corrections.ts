@@ -131,14 +131,8 @@ export const catalanCorrections = {
     "No s’ha pogut contactar amb el servidor per comprovar la devolució. No s’ha retornat res.",
   "give_back.way_not_here": "El perfil d’aquest dispositiu no permet fer la devolució així.",
   "give_back.changed_while_checking": "La devolució ha canviat mentre es comprovava.",
-  "give_back.terminal_heading": "Fes la devolució a l’altre datàfon",
-  "give_back.terminal_explain":
-    "El pagament amb targeta es va fer en un altre datàfon i Waitron no el pot retornar. Retorna {amount} en aquell datàfon i confirma-ho aquí.",
-  "give_back.terminal_done": "He retornat {amount} a l’altre datàfon",
-  "give_back.terminal_required": "Confirma que has retornat els diners a l’altre datàfon.",
   "give_back.terminal_pin":
     "Després, un responsable o encarregat autoritza que es registri la devolució amb el seu PIN.",
-  "give_back.terminal_record": "Registra la devolució",
   "give_back.sending": "S’està fent la devolució…",
   "give_back.approvers_failed":
     "No s’ha pogut carregar la llista de persones que ho poden aprovar. No s’ha retornat res.",
@@ -508,6 +502,10 @@ export const catalanCorrections = {
 export const valencianCorrections = {
   "give_back.reopened_bill": "El compte continua obert. No s’ha emés el document de devolució.",
   "bill_pay.balance": billMoneyWords("ca-ES-valencia")["bill_pay.balance"],
+  "give_back.terminal_heading": billMoneyWords("ca-ES-valencia")["give_back.terminal_heading"],
+  "give_back.terminal_explain": billMoneyWords("ca-ES-valencia")["give_back.terminal_explain"],
+  "give_back.terminal_done": billMoneyWords("ca-ES-valencia")["give_back.terminal_done"],
+  "give_back.terminal_required": billMoneyWords("ca-ES-valencia")["give_back.terminal_required"],
   "finish_table.unsent": "Sense enviar a cuina · trau-lo del compte",
   "invoice.email_note":
     "Vos enviarem el tiquet a esta adreça. Podeu demanar una còpia en paper en qualsevol moment.",
@@ -554,11 +552,6 @@ export const valencianCorrections = {
   "give_back.cancellation_not_sent":
     "Factura d’anul·lació: disponible en «Busca un compte o tiquet», sense enviar",
   "give_back.way_not_here": "El perfil d’este dispositiu no permet fer la devolució així.",
-  "give_back.terminal_heading": "Fes la devolució en l’altre datàfon",
-  "give_back.terminal_explain":
-    "El pagament amb targeta es va fer en un altre datàfon i Waitron no el pot retornar. Retorna {amount} en aquell datàfon i confirma-ho ací.",
-  "give_back.terminal_done": "He retornat {amount} en l’altre datàfon",
-  "give_back.terminal_required": "Confirma que has retornat els diners en l’altre datàfon.",
   "give_back.terminal_pin":
     "Després, un responsable o encarregat autoritza que es registre la devolució amb el seu PIN.",
   "give_back.storage":

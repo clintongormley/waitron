@@ -308,14 +308,8 @@ export const galicianCorrections = {
     "Este dispositivo non puido gardar a devolución antes de enviala. Non se devolveu nada.",
   "give_back.submit": "Devolve {amount}",
   "give_back.submit_any": "Devolve",
-  "give_back.terminal_done": "Devolvín {amount} no outro datáfono",
-  "give_back.terminal_explain":
-    "O pagamento fíxose noutro datáfono e Waitron non o pode devolver. Devolve {amount} nese datáfono e confírmao aquí.",
-  "give_back.terminal_heading": "Devolve o importe no outro datáfono",
   "give_back.terminal_pin":
     "Despois, unha persoa responsable autoriza o rexistro da devolución co seu PIN.",
-  "give_back.terminal_record": "Rexistra a devolución",
-  "give_back.terminal_required": "Confirma que devolviches o importe no outro datáfono.",
   "give_back.under_way": "Devolución en curso",
   "give_back.up_to": "Pódense devolver ata {amount}.",
   "give_back.use_cancel": "Se o prato aínda non se serviu, cancélao no pedido se podes.",

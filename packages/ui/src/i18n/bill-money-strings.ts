@@ -3,6 +3,12 @@ export function billMoneyWords(locale: string) {
     case "es":
     case "es-ES":
       return {
+        "give_back.terminal_heading": "Devuélvelo en el datáfono aparte",
+        "give_back.terminal_explain":
+          "Esta tarjeta se cobró en un datáfono aparte, así que Waitron no puede devolverla por sí mismo. Devuelve ahora {amount} en ese datáfono y luego confírmalo aquí.",
+        "give_back.terminal_done": "He devuelto {amount} en el datáfono aparte",
+        "give_back.terminal_required": "Confirma que has devuelto el dinero en el datáfono aparte.",
+        "give_back.terminal_record": "Registrar la devolución",
         "bill_pay.method_booking": "Pago de la reserva",
         "bill_pay.refund_failed_row": "No se completó",
         "bill_pay.refund_waiting": "Esperando al proveedor de pagos",
@@ -35,9 +41,15 @@ export function billMoneyWords(locale: string) {
         "give_back.how": "Cómo devolver",
         "give_back.method_limit": "hasta {amount}",
       };
-    case "ca-ES":
     case "ca-ES-valencia":
+    case "ca-ES":
       return {
+        "give_back.terminal_heading": "Fes la devolució a l’altre datàfon",
+        "give_back.terminal_explain":
+          "El pagament amb targeta es va fer en un altre datàfon i Waitron no el pot retornar. Retorna {amount} en aquell datàfon i confirma-ho aquí.",
+        "give_back.terminal_done": "He retornat {amount} a l’altre datàfon",
+        "give_back.terminal_required": "Confirma que has retornat els diners a l’altre datàfon.",
+        "give_back.terminal_record": "Registra la devolució",
         "bill_pay.method_booking": "Pagament de la reserva",
         "bill_pay.refund_failed_row": "No s’ha completat",
         "bill_pay.refund_waiting": "Pendent de resposta del proveïdor de la targeta",
@@ -69,9 +81,25 @@ export function billMoneyWords(locale: string) {
         "give_back.discount": "Descompte",
         "give_back.how": "Com retornar",
         "give_back.method_limit": "fins a {amount}",
+        ...(locale === "ca-ES-valencia"
+          ? {
+              "give_back.terminal_heading": "Fes la devolució en l’altre datàfon",
+              "give_back.terminal_explain":
+                "El pagament amb targeta es va fer en un altre datàfon i Waitron no el pot retornar. Retorna {amount} en aquell datàfon i confirma-ho ací.",
+              "give_back.terminal_done": "He retornat {amount} en l’altre datàfon",
+              "give_back.terminal_required":
+                "Confirma que has retornat els diners en l’altre datàfon.",
+            }
+          : {}),
       };
     case "gl-ES":
       return {
+        "give_back.terminal_done": "Devolvín {amount} no outro datáfono",
+        "give_back.terminal_explain":
+          "O pagamento fíxose noutro datáfono e Waitron non o pode devolver. Devolve {amount} nese datáfono e confírmao aquí.",
+        "give_back.terminal_heading": "Devolve o importe no outro datáfono",
+        "give_back.terminal_record": "Rexistra a devolución",
+        "give_back.terminal_required": "Confirma que devolviches o importe no outro datáfono.",
         "bill_pay.method_booking": "Pagamento da reserva",
         "bill_pay.refund_failed_row": "Non se completou",
         "bill_pay.refund_waiting": "Á espera do provedor de tarxetas",
@@ -106,6 +134,13 @@ export function billMoneyWords(locale: string) {
       };
     default:
       return {
+        "give_back.terminal_heading": "Refund it on the separate card terminal",
+        "give_back.terminal_explain":
+          "This card was keyed on a separate card terminal, so Waitron cannot refund it itself. Refund {amount} on that terminal now, then confirm it here.",
+        "give_back.terminal_done": "I have refunded {amount} on the separate card terminal",
+        "give_back.terminal_required":
+          "Confirm you have refunded the money on the separate card terminal.",
+        "give_back.terminal_record": "Record the refund",
         "bill_pay.method_booking": "Booking payment",
         "bill_pay.refund_failed_row": "Did not go through",
         "bill_pay.refund_waiting": "Waiting for the card provider",
