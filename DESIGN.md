@@ -2557,6 +2557,24 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
     shows only while the venue has an active receipt printer (the watcher, 24 Dec 2026 07:04 and
     07:20). The built list, with its late marks and the bag slip line: owner, 24 Dec 2026 09:37,
     "Yes, land it (Recommended)" (A2279, #7066).
+  - **The list's title bar, and Pause online orders** (`mockups/2026-12-22-online-ordering/` `c3`,
+    first and second phones; spec `2026-12-22-online-ordering-design.md` §5, approved by the owner
+    22 Dec 2026; built in #7034): every counter's list has `wt-top-bar` over it at every width, edge
+    to edge, with the counter's name in the centre. It is there from the first draw, and at ordinary
+    text size it stays 56 px with or without its second line, so the list does not move. On the
+    counter that takes online orders, ⋮ sits at its right in the order screen's outlined box, once
+    the box has said so; other counters have no ⋮. It opens **Pause online orders** («Pausar pedidos
+    en línea»): For 15 minutes, For 30 minutes, For 1 hour, Until I turn it back on. One tap pauses
+    new online orders; orders already placed carry on. While paused, the bar's second line says
+    "Online orders paused until 13:45" («Pedidos en línea pausados hasta las 13:45»), in the venue's
+    time, or "Online orders paused" with no end time, and the same ⋮ opens one row, **Resume online
+    orders** («Reanudar pedidos en línea»), under the counter's name. Both menus are
+    `wt-row-actions bottom-sheet`: a sheet from the bottom on a phone, a panel under ⋮ on a wide
+    till, with the heading of the order's own ⋮ (18 px bold, ordinary ink, never capitals). While it
+    saves, the menu stays open with its rows off; a failed save is the red line under the last row,
+    level with the rows' text, and the focus returns to the row that was pressed. The bar on every
+    counter and the paused line: owner, 24 Dec 2026 09:52, "Yes, land it (Recommended)". Not owner
+    decisions: the wide panel, the Resume menu, the outlined box and the failed save.
   - **A paid order** (paid first, or paid early on a counter that takes payment at collection)
     opens the order column read-only (`apps/till/src/screens/counter-paid-order.ts`): the order
     title and the same sent dishes as the order screen, with no Park, Pay or Menu. A set menu is
