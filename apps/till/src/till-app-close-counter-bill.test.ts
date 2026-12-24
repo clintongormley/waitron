@@ -585,6 +585,34 @@ it.each([
   },
 );
 
+it.each([true, false])(
+  "emails the receipt of an order left before its close lost its answer, if it closed (closed: %s)",
+  async (closed) => {
+    const lost = deferred<never>();
+    const requestEmailDelivery = vi.fn().mockResolvedValue({ status: "queued" });
+    const { el, api } = await openCounter({ sent: true, api: { requestEmailDelivery } });
+    await ready(el);
+    vi.mocked(api.closeZeroBill).mockImplementationOnce(() => lost.promise);
+    press(el, "email");
+    await expect.poll(() => emailWindow(el)).not.toBeNull();
+    void emailWindow(el)!.send!(ANA);
+    await expect.poll(() => closes(api).length).toBe(1);
+    const { app } = counter(el).paidBill as unknown as { app: TillApp["viewOptions"] };
+    Object.assign(app, { activeTab: () => "floor" });
+    const read = vi.mocked(api.getBillBalance);
+    read.mockClear();
+    if (closed) read.mockResolvedValue(balanceOf({ workingOrderId: ID, status: "settled" }));
+    lost.reject(new TypeError("Failed to fetch"));
+    await expect.poll(() => read.mock.calls.length).toBeGreaterThan(0);
+    await expect.poll(() => counter(el)?.store.editsLocked ?? false).toBe(false);
+    await flush(el);
+    expect(closes(api)).toHaveLength(closed ? 2 : 1);
+    expect(requestEmailDelivery.mock.calls).toEqual(closed ? [[ID, ANA, expect.any(String)]] : []);
+    expect(documentWindow(el)).toBeUndefined();
+    expect(text(appRefusal(el)) || "").toBe("");
+  },
+);
+
 it("asks about an order copied from the old box instead of refusing it", async () => {
   const cause = { code: "copied_bill.unanswered", status: 409, workingOrderId: ID };
   const { el } = await openCounter({

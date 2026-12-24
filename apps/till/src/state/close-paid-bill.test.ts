@@ -75,6 +75,7 @@ function setUp({
     printReceipt: vi.fn().mockResolvedValue(undefined),
     requestEmailDelivery: vi.fn().mockResolvedValue({ status: "queued" }),
     getInvoiceDeliveries: vi.fn().mockResolvedValue({ history: [emailAttempt("queued")] }),
+    getBillBalance: vi.fn().mockResolvedValue(balanceOf({ outstanding: "0.00" })),
     ...over,
   };
   const host = { addController() {}, requestUpdate: vi.fn() };
@@ -273,6 +274,7 @@ describe("a close the box refuses or does not answer", () => {
     expect(till.till.say.mock.calls).toEqual([[undefined], [said]]);
     expect(till.till.refused.mock.calls).toEqual([[BILL, cause]]);
     expect(till.till.closed).not.toHaveBeenCalled();
+    expect(till.api.getBillBalance).not.toHaveBeenCalled();
     expect(till.api.printReceipt).not.toHaveBeenCalled();
     expect(till.flow.buttons(BILL).waiting).toBe(false);
   });
@@ -326,6 +328,51 @@ describe("a close the box refuses or does not answer", () => {
       expect(closeZeroBill).toHaveBeenCalledTimes(signsOut ? 1 : 2);
       expect(till.till.say.mock.lastCall).toEqual(["deferred_close.unanswered"]);
       expect(till.till.closed).not.toHaveBeenCalled();
+    }
+  });
+
+  it.each<[string, Partial<ReturnType<typeof balanceOf>>, number]>([
+    ["closed", { status: "settled", saleId: "sale-1" }, 1],
+    ["still open", { status: "open" }, 0],
+    ["reopened since", { status: "open", saleId: "sale-1" }, 0],
+  ])(
+    "emails the receipt of a bill left before its lost answer only if it is closed: %s",
+    async (_, balance, emails) => {
+      const lost = deferred<never>();
+      const closeZeroBill = vi
+        .fn()
+        .mockImplementationOnce(() => lost.promise)
+        .mockResolvedValue(receipt);
+      const getBillBalance = vi.fn().mockResolvedValue(balanceOf(balance));
+      const till = setUp({ api: { closeZeroBill, getBillBalance } });
+      const sent = email(till);
+      await expect.poll(() => closeZeroBill).toHaveBeenCalledOnce();
+      till.leave();
+      till.flow.leave();
+      lost.reject(new TypeError("Failed to fetch"));
+      await sent;
+      expect(getBillBalance.mock.calls).toEqual([[BILL, { signal: expect.any(AbortSignal) }]]);
+      expect(closeZeroBill).toHaveBeenCalledTimes(1 + emails);
+      expect(till.api.requestEmailDelivery).toHaveBeenCalledTimes(emails);
+      expect(till.api.printReceipt).not.toHaveBeenCalled();
+      expect(till.till.say.mock.calls).toEqual([[undefined]]);
+      expect(till.till.closed.mock.calls).toEqual(emails ? [[BILL, receipt, undefined]] : []);
+    },
+  );
+
+  it("does not send a left bill's close again when it cannot be read, or for the next person", async () => {
+    for (const signsOut of [false, true]) {
+      const closeZeroBill = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+      const getBillBalance = vi.fn(async () => {
+        if (!signsOut) throw new TypeError("Failed to fetch");
+        till.signOut();
+        return balanceOf({ status: "settled" });
+      });
+      const till = setUp({ api: { closeZeroBill, getBillBalance } });
+      till.leave();
+      await press(till);
+      expect(getBillBalance).toHaveBeenCalledOnce();
+      expect(closeZeroBill).toHaveBeenCalledOnce();
     }
   });
 

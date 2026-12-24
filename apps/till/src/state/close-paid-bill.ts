@@ -303,9 +303,15 @@ export class PaidBillClose {
       if (view.emailing) this.#update(view, { refusal: emailRefusalOf(closing) });
       else if (shown) this.till.say(closing.refusal);
       const { again, cause } = closing;
-      const closed = await this.till.refused(billId, cause);
-      if (!closed || !isNetworkFailure(cause) || view.session !== this.till.operatorSession())
-        return;
+      let closed = await this.till.refused(billId, cause);
+      if (!isNetworkFailure(cause)) return;
+      if (!closed && !this.till.shows(billId)) {
+        const read = (signal: AbortSignal) => this.till.api().getBillBalance(billId, { signal });
+        const balance = await withinLimit(read, READ_LIMIT_MS).catch(() => undefined);
+        // A settled bill answers a second close with its receipt; an open one would be closed by it.
+        closed = balance?.status === "settled";
+      }
+      if (!closed || view.session !== this.till.operatorSession()) return;
       const answer = await again?.();
       if (answer === undefined || "refusal" in answer) return;
       if (this.till.shows(billId)) this.till.say(undefined);
