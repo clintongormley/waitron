@@ -153,7 +153,15 @@ export class GuestBasket {
     if (!collecting) return;
     try {
       const last = JSON.parse(localStorage.getItem("collection-last") ?? "null");
-      if (Array.isArray(last?.entries)) this.#last = last;
+      if (Array.isArray(last?.entries)) {
+        this.#last = last;
+        if (
+          !collectionValue("collection-contact") &&
+          typeof last.name === "string" &&
+          typeof last.email === "string"
+        )
+          this.#contact = { name: last.name, email: last.email };
+      }
     } catch {
       return;
     }
@@ -889,7 +897,6 @@ export class GuestBasket {
               @click=${(event: MouseEvent) => {
                 this.#restore(menu, last.entries, this.#counts);
                 this.#removed = this.#counts.size !== last.entries.length;
-                this.#contact = { name: last.name, email: last.email };
                 sessionStorage.setItem("collection-contact", JSON.stringify(this.#contact));
                 this.#save();
                 this.refresh();
