@@ -7,6 +7,7 @@ import { eq, sql } from "drizzle-orm";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
   collectionSchedule,
+  floorZones,
   openVenueDatabase,
   saveSettings,
   serviceCommands,
@@ -72,7 +73,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const settings = (doc: { enabled?: boolean; intervalMinutes?: number }) =>
+const settings = (doc: { enabled?: boolean; intervalMinutes?: number; zoneId?: string }) =>
   withTransaction(suite.db, (tx) =>
     saveSettings(tx, COLLECTION_SETTINGS, {
       personId: null,
@@ -276,6 +277,53 @@ it("keeps an indefinite pause on reopening and resumes only at the configured co
   } finally {
     await reopened.close();
   }
+});
+
+it("keeps the pause when collection moves and the resume when it moves back", async () => {
+  const { app, cookie } = lunch.venue;
+  const [first] = await suite.db.select().from(floorZones).where(eq(floorZones.id, lunch.zoneId));
+  const zoneId = randomUUID();
+  await suite.db
+    .insert(floorZones)
+    .values({ id: zoneId, name: "Deli", departmentId: first!.departmentId, orderStart: "counter" });
+  const route = "/api/orders/collection/pause";
+  await till(app, cookie, "POST", route, { zoneId: lunch.zoneId, minutes: null });
+  await settings({ zoneId });
+  expect((await till(app, cookie, "GET", `${route}/${zoneId}`)).json).toMatchObject({
+    paused: true,
+  });
+  expect((await till(app, cookie, "POST", route, { zoneId, minutes: 0 })).status).toBe(200);
+  await settings({});
+  expect((await till(app, cookie, "GET", `${route}/${lunch.zoneId}`)).json).toMatchObject({
+    enabled: true,
+    paused: false,
+  });
+});
+
+it("stops offering a pause when the counter becomes a table area", async () => {
+  const { app, cookie } = lunch.venue;
+  await suite.db
+    .update(floorZones)
+    .set({ orderStart: "table" })
+    .where(eq(floorZones.id, lunch.zoneId));
+  const route = "/api/orders/collection/pause";
+  const read = await till(app, cookie, "GET", `${route}/${lunch.zoneId}`);
+  expect.soft(read.json).toEqual({ enabled: false, paused: false });
+  const write = await till(app, cookie, "POST", route, { zoneId: lunch.zoneId, minutes: 15 });
+  expect(write.status).toBe(400);
+});
+
+it("gives guests the next opening when a pause runs past closing", async () => {
+  vi.setSystemTime(at("14:50"));
+  const { app, cookie } = lunch.venue;
+  const reply = await till(app, cookie, "POST", "/api/orders/collection/pause", {
+    zoneId: lunch.zoneId,
+    minutes: 60,
+  });
+  expect(reply.json).toEqual({ paused: true, opensAt: at("15:50").toISOString() });
+  const paused = { state: "paused", opensAt: "2026-10-06T10:00:00.000Z" };
+  expect(await collectionLive(suite.db, "en", deps.now)()).toMatchObject({ ordering: paused });
+  expect(await checkCollection(deps, order())).toMatchObject({ error: { params: paused } });
 });
 
 it("does not restart a timed pause when a copy is opened after expiry", async () => {

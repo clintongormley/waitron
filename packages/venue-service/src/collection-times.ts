@@ -140,8 +140,7 @@ export function collectionTimes(
 /**
  * With `live`, leaves out the times past last orders for every dish on their menu that a guest may
  * order; today, dishes inactive or sold out, whole or in every size, are skipped while any other is
- * left. Without `live`, `menu` and `menus` are empty while collection is off, and no later day is
- * read while today has a time, even a full one.
+ * left. Without `live`, a disabled or paused counter returns no menus.
  */
 export async function readCollectionTimes(
   tx: Transaction,
@@ -153,7 +152,12 @@ export async function readCollectionTimes(
   const counter = zoneId !== null && (await isCollectionCounter(tx, zoneId));
   const enabled = settings.enabled && counter;
   const full: CollectionTime[] = [];
-  const pause = enabled ? await collectionPause(tx, zoneId, at) : null;
+  const pause = enabled ? await collectionPause(tx, at) : null;
+  if (pause?.opensAt) {
+    // At its end the same pause is expired in this transaction. Service may still be closed.
+    const after = await readCollectionTimes(tx, new Date(pause.opensAt), { live: true });
+    if (!after.times.length) pause.opensAt = after.reopensAt;
+  }
   const base = {
     ...(pause ? { pause } : {}),
     enabled,

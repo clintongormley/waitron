@@ -208,6 +208,8 @@ export class TillCounterFloor extends LitElement {
   @state() private saving = false;
   @state() private failed = false;
   #readAt?: number;
+  #pauseRead = 0;
+  #menuOpen = false;
 
   @property({ type: String }) zoneId = "";
   @property({ attribute: false }) waiting: CounterWaitingOrder[] = [];
@@ -256,6 +258,7 @@ export class TillCounterFloor extends LitElement {
       this.paused = undefined;
       this.failed = false;
       this.#readAt = undefined;
+      this.#menuOpen = false;
     }
     if (this.isConnected && this.#readAt !== this.#clock.now && !this.saving)
       void this.#readPause();
@@ -270,10 +273,10 @@ export class TillCounterFloor extends LitElement {
     const { api, zoneId } = this;
     this.#readAt = this.#clock.now;
     if (!zoneId || !api?.collectionPause) return;
-    const readAt = this.#readAt;
+    const read = ++this.#pauseRead;
     try {
       const result = await api.collectionPause(zoneId);
-      if (zoneId === this.zoneId && readAt === this.#readAt && !this.saving) {
+      if (zoneId === this.zoneId && read === this.#pauseRead && !this.#menuOpen) {
         this.paused = result.enabled ? result.paused : undefined;
         if (result.enabled) {
           this.opensAt = result.opensAt;
@@ -288,6 +291,7 @@ export class TillCounterFloor extends LitElement {
   async #changePause(minutes: number | null, row: HTMLElement) {
     const { api, zoneId } = this;
     if (!api || this.saving) return;
+    this.#pauseRead++;
     this.saving = true;
     this.failed = false;
     try {
@@ -323,7 +327,10 @@ export class TillCounterFloor extends LitElement {
       iconSize="lg"
       .label=${heading}
       .sheetHeading=${this.paused ? this.zoneName : heading}
-      @wt-row-actions-toggle=${() => (this.failed = false)}
+      @wt-row-actions-toggle=${(event: CustomEvent<{ open: boolean }>) => {
+        this.#menuOpen = event.detail.open;
+        if (!this.#menuOpen) this.failed = false;
+      }}
     >
       ${(this.paused ? [0] : [15, 30, 60, null]).map(
         (minutes) =>
