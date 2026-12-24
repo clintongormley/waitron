@@ -36,14 +36,16 @@ For one card refund, `tender-refund-reservation.ts` passes the cancellation flag
 
 The watcher cleared lane P’s corrections at 02:44 on 24 December. After lane C’s fiscal review the watcher cleared the following at 03:16 in lane D’s questions.md. Refuse reopening a cancelled collection in the shared reopening check and reuse the till’s cancellation sentence. Test a handover between the initial check and reservation, and explain how to finish an open refund in each guide.
 
-On 24 December at 03:34 the watcher cleared showing the balance after **Check again** reports a decline, with the size ranges below. Lane C took the fiscal review in place of lane L at the watcher’s request (02:40).
+On 24 December at 03:34 the watcher cleared showing the balance after **Check again** reports a decline, with a product estimate of 280–500 added lines. Lane C took the fiscal review in place of lane L at the watcher’s request (02:40).
+
+On 24 December the product count rose from 499 to 505 added lines. The extra six in `partial-corrective.ts` keep the correction email limited to original receipt recipients, excluding anyone who received only a copy.
 
 <details>
 <summary>Files and size</summary>
 
 ```text
 Land-check:
-product: 280-500
+product: 280-505
 tests: 260-725
 files:
 - apps/server/src/bill-reopen.ts
