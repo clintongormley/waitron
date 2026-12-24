@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "e315ddc1-7861-47ac-8e17-e8358444cbb2",
+  "id": "a06e1cb2-d340-4e0d-ab36-e8bac47bad32",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -10430,6 +10430,13 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "printed_lines": {
+          "name": "printed_lines",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         }
       },
       "indexes": {
@@ -10550,6 +10557,10 @@
         "bill_reopenings_closed_ck": {
           "name": "bill_reopenings_closed_ck",
           "value": "(\"bill_reopenings\".\"closed_at\" is null and \"bill_reopenings\".\"closed_by\" is null and \"bill_reopenings\".\"closed_how\" is null\n          and \"bill_reopenings\".\"corrective_sale_id\" is null)\n        or (\"bill_reopenings\".\"closed_at\" is not null and \"bill_reopenings\".\"closed_how\" is not null)"
+        },
+        "bill_reopenings_printed_lines_ck": {
+          "name": "bill_reopenings_printed_lines_ck",
+          "value": "\"bill_reopenings\".\"printed_lines\" is null\n        or (\"bill_reopenings\".\"corrective_sale_id\" is not null and json_valid(\"bill_reopenings\".\"printed_lines\") and json_type(\"bill_reopenings\".\"printed_lines\") = 'object')"
         },
         "bill_reopenings_unchanged_ck": {
           "name": "bill_reopenings_unchanged_ck",
