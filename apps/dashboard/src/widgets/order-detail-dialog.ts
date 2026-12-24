@@ -390,9 +390,13 @@ export class OrderDetailDialog extends LitElement {
         return;
       }
       if ("refund" in request) this.#unanswered.delete(request.id);
-      if (code === "bill.overpaid_changed" || code === "bill.not_overpaid") {
+      const tipChanged =
+        "target" in request &&
+        request.target.kind === "keptTip" &&
+        code === "bill.refund_exceeds_payment";
+      if (tipChanged || code === "bill.overpaid_changed" || code === "bill.not_overpaid") {
         this.api.liveData.invalidate([{ type: "refunds" }]);
-        return this.#balanceChanged("refund" in request, code);
+        return this.#balanceChanged("refund" in request, code, tipChanged);
       }
       this.refusal = codeMessage(code);
     } finally {

@@ -203,7 +203,6 @@ export class PaymentsScreen extends LitElement {
   @property({ attribute: false }) canChangeProfiles = false;
 
   @property({ attribute: false }) permissionContinuation?: DashboardPermissionContinuation;
-  /** Without it the checks surface reads and draws the stuck refunds alone. */
   @property({ attribute: false }) canViewReport = false;
   @property({ attribute: false }) canManageHardware = true;
 

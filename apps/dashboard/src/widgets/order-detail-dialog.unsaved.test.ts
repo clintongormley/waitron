@@ -530,3 +530,40 @@ it("stops a tip refund if sign-in reveals an equal overpayment instead", async (
     .toBe("The refundable tip has changed.");
   expect(refundOrderOverpayment).not.toHaveBeenCalled();
 });
+
+it("keeps the meal refund reason when the refund also includes a kept tip", async () => {
+  const { root, el, balance } = await openCardRefund("reader", false, true);
+  const payment = balance.payments[0]!;
+  Object.assign(payment, {
+    refunds: [
+      {
+        state: "completed",
+        reason: "Cold food",
+        appliedAmount: "10.00",
+        tipAmount: "5.00",
+        keptTipAmount: "5.00",
+        createdAt: payment.createdAt,
+        completedAt: payment.createdAt,
+      },
+    ],
+  });
+  Object.assign(balance.refundDestinations, { keptTip: [] });
+  el.api.liveData.invalidate([{ type: "refunds" }]);
+  await expect
+    .poll(
+      () =>
+        [...root.querySelectorAll("wt-menu-row")].find((row) => row.value === "−€15.00")
+          ?.description,
+    )
+    .toContain("Reason: Cold food");
+});
+
+it("retires the tip offer when another refund wins before the live update", async () => {
+  const { root, refundOrderOverpayment } = await openCardRefund("reader", false, true);
+  refundOrderOverpayment.mockRejectedValueOnce({ code: "bill.refund_exceeds_payment" });
+  root.querySelector<HTMLElement>("[data-send-card]")!.click();
+  await expect
+    .poll(() => root.querySelectorAll("wt-dialog")[1]?.querySelector("wt-form-actions")?.error)
+    .toBe("The refundable tip has changed.");
+  expect(root.querySelector("[data-send-card]")).toBeNull();
+});
