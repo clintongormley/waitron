@@ -1693,6 +1693,41 @@ it("reports an offline time choice until the box confirms the new time", async (
     .toBeVisible();
 });
 
+it("keeps the basket locked until Menu gets a confirmed stop", async () => {
+  const { read, main } = await collectionBasket(null);
+  await fillContact();
+  const respond = read.getMockImplementation()!;
+  const paymentId = crypto.randomUUID();
+  const endpoint = "/_order/api/payments/" + paymentId;
+  onTestFinished(() => sessionStorage.removeItem("collection-payment:" + paymentId));
+  let state = "waiting";
+  read.mockImplementation(async (url, init) => {
+    if (url === "/_order/api/orders") return Response.json({ orderKey: "private" });
+    if (url === "/_order/api/order")
+      return Response.json({
+        state: "waiting_for_payment",
+        at: "2026-12-24T11:00:00Z",
+        payBy: "2026-12-24T11:01:00Z",
+      });
+    if (url === "/_order/api/payments" || url === endpoint + "/stop")
+      return Response.json({ payment: { paymentId, state, declined: true, payUrl: "#en" } });
+    if (url === endpoint) return Response.json({ version: 1, state, declined: true });
+    return respond(url, init);
+  });
+  await page.getByRole("button", { name: /Pay.*6/ }).click();
+  await expect.element(page.getByText("Card declined")).toBeVisible();
+  await page.getByRole("button", { name: /Menu/ }).click();
+  await expect.poll(() => read.mock.calls.some(([url]) => url === endpoint)).toBe(true);
+  expect(main.textContent).toContain("Waiting for payment");
+  expect(page.getByRole("button", { name: /Try again|Pay|View order/ }).query()).toBeNull();
+  state = "stopped";
+  document.dispatchEvent(new Event("visibilitychange"));
+  await page.getByRole("button", { name: /View order/ }).click();
+  await expect.element(page.getByRole("button", { name: /Pay.*6/ })).toBeVisible();
+  await expect.element(page.getByRole("textbox", { name: /Name/ })).toHaveValue("Sam");
+  await expect.element(page.getByRole("textbox", { name: /Email/ })).toHaveValue("sam@example.org");
+});
+
 it.each(["stopped", "expired", "paid", "waiting"])(
   "checks the order after Back on a declined checkout (%s)",
   async (outcome) => {
@@ -1717,7 +1752,14 @@ it.each(["stopped", "expired", "paid", "waiting"])(
     });
     let pressed = false;
     const read = vi.spyOn(window, "fetch").mockImplementation(async (url) => {
-      const state = !pressed ? "waiting" : outcome === "expired" ? "stopped" : outcome;
+      const state =
+        outcome === "stopped"
+          ? "stopped"
+          : !pressed
+            ? "waiting"
+            : outcome === "expired"
+              ? "stopped"
+              : outcome;
       if (url === endpoint) return Response.json({ version: 1, state, declined: !pressed });
       if (url === endpoint + "/stop") {
         pressed = true;
@@ -1750,15 +1792,17 @@ it.each(["stopped", "expired", "paid", "waiting"])(
       undefined,
       { order: { place: "collect", label: "Collection" } },
     );
-    await expect.poll(() => main.textContent, { timeout: 1000 }).toContain("Card declined");
-    expect(page.getByRole("button", { name: "Back to menu" }).query()).toBeNull();
-    await page.getByRole("button", { name: "Back", exact: true }).click();
-    await expect.poll(() => main.textContent).not.toContain("Card declined");
-    expect(read).toHaveBeenCalledWith(endpoint + "/stop", {
-      method: "POST",
-      body: "{}",
-      headers: { Authorization: "Bearer private", "Content-Type": "application/json" },
-    });
+    if (outcome !== "stopped") {
+      await expect.poll(() => main.textContent, { timeout: 1000 }).toContain("Card declined");
+      expect(page.getByRole("button", { name: "Back to menu" }).query()).toBeNull();
+      await page.getByRole("button", { name: "‹ Menu", exact: true }).click();
+      await expect.poll(() => main.textContent).not.toContain("Card declined");
+      expect(read).toHaveBeenCalledWith(endpoint + "/stop", {
+        method: "POST",
+        body: "{}",
+        headers: { Authorization: "Bearer private", "Content-Type": "application/json" },
+      });
+    }
     const pay = page.getByRole("button", { name: /Pay.*6/ });
     if (outcome === "stopped") {
       await pay.click();
@@ -1833,7 +1877,7 @@ it.each([
   await expect.poll(() => main.textContent, { timeout: 1000 }).toContain(message);
   expect(posts).toHaveLength(1);
   expect(page.getByRole("button", { name: "Try again" }).query()).toBeNull();
-  expect(page.getByRole("button", { name: "Back", exact: true }).query()).toBeNull();
+  expect(page.getByRole("button", { name: "‹ Menu", exact: true }).query()).toBeNull();
   if (code === "payment.amount_changed") {
     expect(main.querySelector("[role=alert]")?.textContent ?? main.textContent).toContain("8.75");
     await page.getByRole("button", { name: /Pay.*8.75/ }).click();

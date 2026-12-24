@@ -11,7 +11,15 @@ export function prepareCheckout(orderKey: string, body: string) {
   ) as Pick<Checkout, "entries" | "draftKey">;
   sessionStorage.setItem(
     storage,
-    JSON.stringify({ orderKey, expectedTotal, name, email, entries, draftKey }),
+    JSON.stringify({
+      orderKey,
+      expectedTotal,
+      name,
+      email,
+      entries,
+      draftKey,
+      time: sessionStorage.getItem("collection-time"),
+    }),
   );
 }
 
@@ -67,6 +75,8 @@ type Checkout = {
   submissionId?: string;
   paymentId?: string;
   statusOnly?: boolean;
+  time?: string;
+  stopping?: boolean;
 };
 
 export type PaymentStatus = {
@@ -95,6 +105,7 @@ export async function readPayment(id: string, signal: AbortSignal) {
 }
 
 export async function stopPayment(key: string, id: string) {
+  sessionStorage.setItem(storage, JSON.stringify({ ...checkoutFor(key), stopping: true }));
   const response = await postCollection(
     "/_order/api/payments/" + encodeURIComponent(id) + "/stop",
     "{}",
