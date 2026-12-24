@@ -2149,6 +2149,49 @@ describe("till-app session activity", () => {
     expect(card).not.toMatch(/0[.,]5 kg/);
   });
 
+  it("says a kept entry's coded weight in grams and drops an entry whose code is no unit", async () => {
+    const weighed = {
+      name: "Cheese",
+      quantity: "0.250",
+      unitName: { en: "kg" },
+      soldInEach: false,
+      optionSnapshots: [],
+      extras: [],
+      note: null,
+    };
+    const extra = { name: "Ham", quantity: "0.050", amountPerDish: "0.050", perDish: 1 };
+    const kg = { unitName: { en: "kg" }, soldInEach: false };
+    localStorage.setItem(
+      "waitron.makeNow.till-dev",
+      JSON.stringify([
+        {
+          ...weighed,
+          lineId: "coded",
+          hardwareUnit: "kg",
+          extras: [{ ...extra, ...kg, hardwareUnit: "kg" }],
+        },
+        { ...weighed, lineId: "uncoded", name: "Olives" },
+        { ...weighed, lineId: "bad", name: "Cider", hardwareUnit: "stone" },
+        {
+          ...weighed,
+          lineId: "bad-extra",
+          name: "Soup",
+          extras: [{ ...extra, ...kg, hardwareUnit: 1 }],
+        },
+      ]),
+    );
+    const { el } = await mountApp();
+    await flush(el);
+    const card = el
+      .shadowRoot!.querySelector("till-make-now")!
+      .shadowRoot!.textContent.replace(/\s+/g, " ");
+    expect(card).toContain("250 g Cheese");
+    expect(card).toContain("+ 50 g Ham");
+    expect(card).toMatch(/0[.,]25 kg Olives/);
+    expect(card).not.toContain("Cider");
+    expect(card).not.toContain("Soup");
+  });
+
   it("keeps Done usable when site data methods throw", async () => {
     const getItem = Storage.prototype.getItem;
     const get = vi.spyOn(Storage.prototype, "getItem").mockImplementation(function (

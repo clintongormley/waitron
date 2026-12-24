@@ -376,6 +376,56 @@ describe("till-station-queue", () => {
     );
   });
 
+  it("says a dish's, its extra's, a notice's and another station's kilograms in grams", async () => {
+    const kg = { unitName: { es: "kg" }, hardwareUnit: "kg" as const, soldInEach: false };
+    const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
+      groups: [
+        {
+          ...groupA,
+          items: [
+            {
+              ...groupA.items[0]!,
+              ...kg,
+              quantity: "0.375",
+              modifiers: [{ name: "Cheese", amount: "0.050", ...kg }],
+              crossRefs: [
+                { kind: "with", name: "Aioli", amount: "0.030", ...kg, stationName: "Bar" },
+              ],
+            },
+          ],
+          elsewhere: [{ ...withElsewhere.elsewhere![2]!, ...kg }],
+        },
+      ],
+      stationId: "st-1",
+      notices: [
+        {
+          id: "kn-1",
+          stationId: "st-1",
+          workingOrderId: "wo-1",
+          orderLabel: "#5",
+          kind: "void",
+          lineName: "Octopus",
+          ...kg,
+          quantity: "0.500",
+          note: null,
+          wasStarted: false,
+          movedTo: null,
+          reroutedTo: null,
+          direction: null,
+          cancelledExtra: null,
+          createdAt: "2026-08-17T10:10:00.000Z",
+        },
+      ],
+    });
+    const text = (selector: string) =>
+      el.shadowRoot!.querySelector(selector)!.textContent!.replace(/\s+/g, " ");
+    expect(text('[data-item="ti-1"]')).toContain("375 g Paella");
+    expect(text('[data-item="ti-1"]')).toContain("+ 50 g Cheese");
+    expect(text("[data-crossref]")).toContain("30 g Aioli");
+    expect(text(".notice-line")).toContain("500 g Octopus");
+    expect(text('[data-elsewhere-item="other-steak"]')).toContain("750 g Steak");
+  });
+
   it("leaves out the unit of a line sold in Each, and keeps every other unit's", async () => {
     const counted: StationQueueGroup = {
       ...groupA,
