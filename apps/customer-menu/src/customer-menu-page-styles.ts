@@ -216,6 +216,9 @@ export const customerMenuPageStyles = [
       color: var(--wt-color-text-muted);
       overflow-wrap: anywhere;
     }
+    .collection-times wt-choice-tile::part(button) {
+      padding-inline: calc(var(--wt-space-2) - var(--wt-choice-border-width));
+    }
     .collection-times {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
