@@ -214,6 +214,18 @@ it.each([
   expect((await suite.db.execute(sql`select * from zz_children`)).rows).toEqual([]);
 });
 
+it("refuses a settings document naming no row when the file is staged", () => {
+  const module: WaitronModule = { ...scratchModule, settings: [VENUE_PRINTERS] };
+  const bundle = bundleOf({ zz_parents: [{ id: A }], zz_children: [] });
+  const stage = (invoicePrinterId: string) => {
+    const doc = { receiptPrinterId: A, invoicePrinterId };
+    bundle.settings = { venue_printers: { version: 1, doc } };
+    validateConfigurationBundle(bundle, [module], bundle.modules);
+  };
+  expect(() => stage(A)).not.toThrow();
+  expect(() => stage(B)).toThrow(expect.objectContaining(refused("settings.venue_printers")));
+});
+
 it("refuses an import that ends with a settings document naming a row a module removed", async () => {
   const module: WaitronModule = {
     ...moduleWith([PARENTS, CHILDREN], async (tx) => {
