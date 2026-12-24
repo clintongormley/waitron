@@ -43,6 +43,7 @@ function refused(
     receiptCredit: false,
     receiptAndInvoiceHeld: false,
     everyFilingRefused: true,
+    correction: false,
     creditOf: null,
     madeFromReceipt: null,
   };
@@ -102,6 +103,21 @@ describe("putRightFor, code 1112 (issue date in the future)", () => {
   });
   it.each(["R1", "R5"])("offers nothing yet for a refused corrective %s", (tipoFactura) => {
     expect(putRightFor(refused(1112, { tipoFactura }))).toEqual({ kind: "none", why: "not-yet" });
+  });
+});
+
+describe("putRightFor, a correction AEAT refused", () => {
+  const correction = (code: number, tipoFactura = "R5") => ({
+    ...refused(code, { tipoFactura }),
+    correction: true,
+  });
+  it.each(["R1", "R4", "R5"])("offers to issue a %s refused 1112 again", (tipoFactura) => {
+    expect(putRightFor(correction(1112, tipoFactura))).toEqual({ kind: "repeat-correction" });
+  });
+  it("offers nothing once AEAT took in an earlier version of it, or for another code", () => {
+    const none = { kind: "none", why: "not-yet" };
+    expect(putRightFor({ ...correction(1112), everyFilingRefused: false })).toEqual(none);
+    expect(putRightFor(correction(1105))).toEqual(none);
   });
 });
 

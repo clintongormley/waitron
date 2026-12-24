@@ -270,6 +270,10 @@ export const gl: Record<AeatCertificateKey, string> = {
     "A AEAT rexeitou esta factura simplificada porque tiña unha data futura. Indica o día real da venda e Waitron emitirá un tícket rectificativo por substitución.",
   "fiscal_filing.put_right.replace.intro_full":
     "A AEAT rexeitou esta factura completa porque tiña unha data futura. Indica o día real da venda e Waitron emitirá unha factura rectificativa por substitución a nome do mesmo cliente.",
+  "fiscal_filing.put_right.replace.intro_correction":
+    "A AEAT rexeitou esta rectificación porque tiña unha data futura. Waitron volverá emitila, con data de hoxe.",
+  "fiscal_filing.put_right.replace.confirm_correction":
+    "Waitron volverá emitir a rectificación {number} do {date}, con data do {today}.",
   "fiscal_filing.put_right.replace.day": "Día real da venda",
   "fiscal_filing.put_right.replace.day_after_today": "O día non pode ser posterior a hoxe.",
   "fiscal_filing.put_right.replace.day_after_invoice":

@@ -89,6 +89,7 @@ export async function readFilingOverview(
       receiptCredit: found.receiptCredit,
       receiptAndInvoiceHeld: found.receiptAndInvoiceHeld,
       everyFilingRefused: found.everyFilingRefused,
+      correction: found.correction,
       creditOf:
         found.creditReceipt === null || found.creditInvoice === null
           ? null

@@ -2379,6 +2379,47 @@ describe("replacing a full invoice AEAT refused for a future date", () => {
     }
   });
 
+  it.each([
+    ["R5", "Enviar el rectificativo", "Rectificativo emitido. Para imprimirlo, ábrelo"],
+    ["R1", "Enviar la factura rectificativa", "Factura rectificativa emitida, sin imprimir ni"],
+  ])(
+    "asks no day and shows no amount for a refused correction (%s), and names its kind of paper",
+    async (tipoFactura, button, result) => {
+      setLocale("es");
+      const found = futureCase("2026-11-21");
+      const request = replacementServer(
+        { ...found, correction: true, record: { ...found.record, tipoFactura } },
+        async () => ({ sent: null }),
+      );
+      const { screen } = await mountFull(request);
+      const details = await openDetails(screen);
+      const panel = flat(details.querySelector(".put-right"));
+      expect(panel).toContain(
+        "La AEAT rechazó esta rectificación porque su fecha era futura. Waitron la emite de nuevo, con fecha de hoy.",
+      );
+      expect(panel).toContain(
+        `Waitron emitirá de nuevo la rectificación T1/41 del ${calendar("2026-11-21")}, con fecha ${calendar(deviceDay())}.`,
+      );
+      expect(panel).not.toContain("€");
+      expect(details.querySelector("wt-input")).toBeNull();
+      expect(flat(action(details))).toBe(button);
+      expect(action(details).disabled).toBe(false);
+      expect(action(details).getAttribute("variant")).toBe("primary");
+
+      action(details).click();
+      await vi.waitFor(() => expect(remedyCalls(request)).toHaveLength(1));
+      expect(remedyCalls(request)[0]![2]).toEqual({
+        kind: "repeat-correction",
+        registroId: "rec-1",
+        actionKey: expect.stringMatching(/.+/),
+        reason: "AEAT refused the correction with code 1112; Waitron issues it again.",
+      });
+      await vi.waitFor(() =>
+        expect(text(screen, "[data-test=replacement-issued]")).toContain(result),
+      );
+    },
+  );
+
   it("keeps the simplified invoice's intro for a simplified invoice", async () => {
     const { screen } = await mountFull(replacementServer(futureCase("2026-11-03")));
     const details = await openDetails(screen);

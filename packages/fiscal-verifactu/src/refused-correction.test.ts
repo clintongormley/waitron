@@ -26,7 +26,9 @@ import { TEST_MIGRATIONS } from "../test/migrations.js";
 import { acceptedByAeat, saleInput, steadyClock } from "../test/write-path-fixtures.js";
 import { VerifactuBackend } from "./backend.js";
 import { openFilingCase } from "./filing-cases.js";
+import { readFilingOverview } from "./filing-overview.js";
 import { FISCAL_PERMISSIONS } from "./permissions.js";
+import { putRightFor } from "./put-right.js";
 import { mountRecordRemedies } from "./record-remedy-routes.js";
 import { verifactuRecords } from "./schema/verifactu-records.js";
 import { verifactuSubmissions } from "./schema/verifactu-submissions.js";
@@ -218,6 +220,44 @@ async function recordOf(saleId: string) {
   return record!;
 }
 
+/** The fix the Fiscal filing page offers for the refused `saleId`, its case open. */
+async function offered(saleId: SaleId) {
+  const registroId = await refused(saleId);
+  const { cases } = await withTransaction(suite.db, (tx) =>
+    readFilingOverview(tx, { nodeId: null, limit: null }),
+  );
+  return putRightFor(cases.find((each) => each.registroId === registroId)!).kind;
+}
+
+/** Changes only the name of the full invoice `billed`'s customer. */
+async function rename(billed: SaleId, at: Date) {
+  const { saleId } = await withTransaction(suite.db, (tx) =>
+    recordCustomerCorrection(tx, backend, {
+      origin: deviceOrigin(node.deviceId),
+      operationDescription: "Food and drink",
+      nodeId: node.nodeId,
+      seriesId: series.RF,
+      correctsSaleId: billed,
+      counterparty: { ...ANA, legalName: "Ana Garcia Lopez" },
+      recipientAddress: ADDRESS,
+      authz: { managementSessionId: token },
+      clock: clockAt(at),
+    }),
+  );
+  return saleId;
+}
+
+/** Puts right the refused invoice `saleId` with a replacement AEAT accepts. */
+async function replaceBill(saleId: SaleId) {
+  const res = await send(await refused(saleId), {
+    kind: "replacement-invoice",
+    operationDate: "2026-02-28",
+  });
+  const { saleId: replacement } = (await res.json()) as { saleId: SaleId };
+  await acceptedByAeat(suite.db, replacement);
+  return replacement;
+}
+
 /** Presses Send for the refused `saleId`: the new sale and the record filed for it. */
 async function repeat(saleId: SaleId) {
   const res = await send(await refused(saleId));
@@ -283,6 +323,65 @@ describe("sending a refused correction again", () => {
     expect(chain.issues).toEqual([]);
   });
 
+  it.each([
+    ["AEAT holds the bill", null],
+    ["the bill was refused too and put right first", "before"],
+    ["the bill was refused too and put right last", "after"],
+  ])("is offered again when AEAT refuses the new one too, and %s", async (_, billPutRight) => {
+    const billed = await invoice();
+    const first = await takeOff(billed, 1, TOMORROW);
+    if (billPutRight === "before") await replaceBill(billed);
+    expect(await offered(first)).toBe("repeat-correction");
+    // Issued again without the remedy that would resolve the first one's case.
+    const second = await takeOff(billed, 1, TODAY, { repeats: first, total: "0.00", lines: [] });
+    if (billPutRight === "after") await replaceBill(billed);
+    expect(await offered(first)).toBe("none");
+    expect(await offered(second)).toBe("repeat-correction");
+    expect((await repeat(second)).sale.repeatsSaleId).toBe(second);
+  });
+
+  it("is offered for a change of VAT alone after the bill was put right", async () => {
+    const billed = await invoice();
+    const line = {
+      name: "Coffee",
+      descriptions: { "es-ES": "Coffee" },
+      quantity: "1",
+      vatRate: "10.00",
+      unitPrice: "5.50",
+      lineTotal: "5.50",
+      lineGross: "6.05",
+    };
+    const [coffee] = await suite.db.select().from(saleLines).where(eq(saleLines.saleId, billed));
+    const moved = await takeOff(billed, 1, TOMORROW, {
+      total: "0.00",
+      lines: [
+        {
+          ...line,
+          lineNo: 1,
+          quantity: "-1",
+          vatRate: "21.00",
+          unitPrice: "5.00",
+          lineTotal: "-5.00",
+          lineGross: "-6.05",
+          correctsLineId: coffee!.id,
+        },
+        { ...line, lineNo: 2 },
+      ],
+    });
+    await replaceBill(billed);
+    expect(await offered(moved)).toBe("repeat-correction");
+  });
+
+  it("offers a change of customer until the bill's own replacement names that customer", async () => {
+    const billed = await invoice({ full: true });
+    const renamed = await rename(billed, TOMORROW);
+    expect(await offered(renamed)).toBe("repeat-correction");
+    expect(await offered(billed)).toBe("replacement-invoice");
+    const replacement = await replaceBill(billed);
+    expect(await offered(renamed)).toBe("none");
+    expect(await offered(replacement)).toBe("none");
+  });
+
   it("files only the change when everything was given back", async () => {
     const first = await takeOff(await invoice(), 2, TOMORROW);
     expect((await repeat(first)).record).toMatchObject({
@@ -297,20 +396,7 @@ describe("sending a refused correction again", () => {
   it("files the full invoice as it stands after a later correction, for the customer it names now", async () => {
     const billed = await invoice({ full: true });
     const first = await takeOff(billed, 1, TOMORROW, { fullInvoice: true, reason: "other" });
-    const { saleId: renamed } = await withTransaction(suite.db, (tx) =>
-      recordCustomerCorrection(tx, backend, {
-        origin: deviceOrigin(node.deviceId),
-        operationDescription: "Food and drink",
-        nodeId: node.nodeId,
-        seriesId: series.RF,
-        correctsSaleId: billed,
-        counterparty: { ...ANA, legalName: "Ana Garcia Lopez" },
-        recipientAddress: ADDRESS,
-        authz: { managementSessionId: token },
-        clock: clockAt(TODAY),
-      }),
-    );
-    await acceptedByAeat(suite.db, renamed);
+    await acceptedByAeat(suite.db, await rename(billed, TODAY));
     expect((await repeat(first)).record).toMatchObject({
       tipoFactura: "R4",
       tipoRectificativa: "S",

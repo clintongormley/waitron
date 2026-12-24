@@ -270,6 +270,10 @@ const en = {
     "AEAT refused this simplified invoice because its date was in the future. Give the day the sale really happened, and Waitron issues a replacement corrective receipt for it.",
   "fiscal_filing.put_right.replace.intro_full":
     "AEAT refused this full invoice because its date was in the future. Give the day the sale really happened, and Waitron issues a replacement corrective invoice for it, naming the same customer.",
+  "fiscal_filing.put_right.replace.intro_correction":
+    "AEAT refused this correction because its date was in the future. Waitron issues it again, dated today.",
+  "fiscal_filing.put_right.replace.confirm_correction":
+    "Waitron will issue correction {number} of {date} again, dated {today}.",
   "fiscal_filing.put_right.replace.day": "Day the sale really happened",
   "fiscal_filing.put_right.replace.day_after_today": "Choose a day no later than today.",
   "fiscal_filing.put_right.replace.day_after_invoice":
@@ -697,6 +701,10 @@ const es: Record<AeatCertificateKey, string> = {
     "La AEAT rechazó esta factura simplificada porque su fecha era futura. Indica el día en que se hizo de verdad la venta y Waitron emite un ticket rectificativo que la sustituye.",
   "fiscal_filing.put_right.replace.intro_full":
     "La AEAT rechazó esta factura completa porque su fecha era futura. Indica el día en que se hizo de verdad la venta y Waitron emite una factura rectificativa que la sustituye, a nombre del mismo cliente.",
+  "fiscal_filing.put_right.replace.intro_correction":
+    "La AEAT rechazó esta rectificación porque su fecha era futura. Waitron la emite de nuevo, con fecha de hoy.",
+  "fiscal_filing.put_right.replace.confirm_correction":
+    "Waitron emitirá de nuevo la rectificación {number} del {date}, con fecha {today}.",
   "fiscal_filing.put_right.replace.day": "Día en que se hizo de verdad la venta",
   "fiscal_filing.put_right.replace.day_after_today": "Elige un día que no sea posterior a hoy.",
   "fiscal_filing.put_right.replace.day_after_invoice":
