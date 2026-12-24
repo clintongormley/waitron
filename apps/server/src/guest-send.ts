@@ -43,6 +43,7 @@ export function runTableSubmission<T>(
   pass: string,
   value: unknown,
   place: (body: Record<string, unknown>) => Promise<T>,
+  requestPath = "/_order/api/orders",
 ) {
   const body = object(value, "body");
   const submissionId = submission(body.submissionId);
@@ -52,7 +53,7 @@ export function runTableSubmission<T>(
     { kind: "guest" },
     submissionId,
     "guest.table",
-    { path: "/_order/api/orders", pass, body },
+    { path: requestPath, pass, body },
     () => place(body),
   );
 }
@@ -120,7 +121,7 @@ export async function tableOrderTarget(
   return { partyId: visit.partyId, phoneId: visit.phoneId, billId, header, menu: selection.menu };
 }
 
-type TableDeps = CollectionDeps & {
+export type TableDeps = CollectionDeps & {
   ring: KeyRing;
   removals?: Parameters<typeof ensureToday>[1] | undefined;
   booking?: Parameters<typeof tableSummary>[1];

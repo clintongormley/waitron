@@ -29,11 +29,12 @@ export interface PartyFireArgs extends PartyCommandArgs {
 export type MovedFirer =
   (Firer & { submittedByCustomer?: boolean }) | { personId: null; submittedByCustomer: true };
 export type Firer = { personId: string } | { deviceId: string };
+export type GroupSender = string | Extract<OrderOrigin, { source: "customer" }>;
 export async function startGroup(
   tx: Transaction,
   partyId: string,
   release: GroupRelease,
-  sender: string | Extract<OrderOrigin, { source: "customer" }>,
+  sender: GroupSender,
   requestKind: OrderGroupRequestKind,
   fired?: { at: string; by: MovedFirer },
 ): Promise<string> {
@@ -78,7 +79,7 @@ export async function startGroupBeside(
   tx: Transaction,
   partyId: string,
   anchorId: string,
-  sender: Parameters<typeof startGroup>[3],
+  sender: GroupSender,
   side: "before" | "after",
 ): Promise<string> {
   await requireHeldGroup(tx, partyId, anchorId);
@@ -102,14 +103,13 @@ export async function startGroupBeside(
   return groupId;
 }
 /**
- * Mark `removed`, with a `removed` event naming the operator, each of these groups that is held and
- * has no line left on any bill. A fired group stays as it is.
+ * A held group can span bills. Remove it only when its last dish on any bill is gone.
  */
 export async function removeEmptiedHeldGroups(
   tx: Transaction,
   partyId: string,
   groupIds: readonly string[],
-  operatorId: string | undefined,
+  sender: GroupSender | undefined,
   attendance?: { recorder: AttendanceRecorder; at: string },
 ): Promise<void> {
   if (groupIds.length === 0) return;
@@ -138,7 +138,7 @@ export async function removeEmptiedHeldGroups(
     ).map((group) => group.id),
   );
   if (emptied.size === 0) return;
-  const actorId = requireOperator(operatorId);
+  const actorId = typeof sender === "object" ? null : requireOperator(sender);
   await tx
     .update(orderGroups)
     .set({ state: "removed", remindAt: null })
@@ -147,7 +147,13 @@ export async function removeEmptiedHeldGroups(
     if (!emptied.has(groupId)) continue;
     await recordGroupEvent(
       tx,
-      { partyId, groupId, kind: "group.removed", actorId, detail: {} },
+      {
+        partyId,
+        groupId,
+        kind: "group.removed",
+        actorId,
+        detail: typeof sender === "object" ? sender : {},
+      },
       attendance,
     );
   }

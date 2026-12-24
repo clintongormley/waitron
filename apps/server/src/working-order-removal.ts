@@ -49,7 +49,7 @@ import {
   correctHoldTickets,
 } from "./order-group-hold-paper.js";
 import { refreshKitchenAllergyClashes } from "./kitchen-allergy.js";
-import { removeEmptiedHeldGroups } from "./order-group-records.js";
+import { type GroupSender, removeEmptiedHeldGroups } from "./order-group-records.js";
 import {
   keptExtrasOf,
   type KeptExtra,
@@ -125,12 +125,13 @@ export async function removeFromLine(
   tabId: string,
   target: VoidTarget,
   removed: number | null,
-  operatorId: string | undefined,
+  sender: GroupSender | undefined,
   attendance?: { recorder: AttendanceRecorder; at: string },
   preparationStarted = false,
   slipKind: CorrectionSlipKind = "VOID",
   { allowBelowAdvances = false, kitchenTold = false }: RemovalOptions = {},
 ): Promise<number> {
+  const operatorId = typeof sender === "object" ? undefined : sender;
   const recalled = slipKind === "RECALLED" ? { recalled: true as const } : {};
   const wasStarted = preparationStarted || isStarted(target.state);
   const extra =
@@ -221,7 +222,7 @@ export async function removeFromLine(
       tx,
       tabId,
       target.groupId === null ? [] : [target.groupId],
-      operatorId,
+      sender,
       attendance,
     );
     return regrouped;
@@ -537,12 +538,12 @@ export async function partyAfterEdit(
   tx: Transaction,
   orderId: string,
   leftGroups: readonly string[],
-  operatorId: string | undefined,
+  sender: GroupSender | undefined,
   attendance?: { recorder: AttendanceRecorder; at: string },
 ): Promise<void> {
   const partyId = await partyOfOrder(tx, orderId);
   if (partyId === null) return;
-  await removeEmptiedHeldGroups(tx, partyId, leftGroups, operatorId, attendance);
+  await removeEmptiedHeldGroups(tx, partyId, leftGroups, sender, attendance);
   await bumpPartyRevision(tx, partyId);
 }
 /** Each child's quantity and total follow its dish to `dishQuantity`, at the child's stored gross

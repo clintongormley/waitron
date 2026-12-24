@@ -1,3 +1,4 @@
+import type { DishEdit } from "./guest-dish.js";
 import {
   findGuestDish,
   grossOf,
@@ -92,4 +93,14 @@ export function restoreBasket(
     }
   }
   return nextSet;
+}
+
+export function savedPicks(edit: DishEdit): Picks {
+  return {
+    variant: edit.variantId ?? undefined,
+    answers: Object.fromEntries(edit.options.map((o) => [o.listId, o.labelId])),
+    extras: Object.fromEntries(
+      edit.extras.flatMap((g) => g.picks.map((p) => [g.listId + "/" + p.productId, p.quantity])),
+    ),
+  };
 }

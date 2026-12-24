@@ -86,6 +86,22 @@ export function refused(
   return { total: "0.00", lines: [], differences: [{ key, what, now: null }], warnings: [] };
 }
 
+function pastLastOrders(error: AppError) {
+  return error.code === "menu_period.ended" || error.code === "menu_period.last_orders";
+}
+
+export function guestChoiceDifference(error: AppError, key: string | null) {
+  if (pastLastOrders(error)) return refused("time_closed", key);
+  if (error.code === "product.unavailable") return refused("sold_out", key);
+  if (
+    error.code === "product.variant_required" ||
+    error.code.startsWith("options.") ||
+    error.code.startsWith("extras.")
+  )
+    return refused("choice", key);
+  return null;
+}
+
 export async function checkGuestBasket(
   db: Database,
   cfg: TradingContext,
@@ -260,7 +276,7 @@ export async function quoteGuestBasket(
           matching.length === 1 ? matching[0]!.key : lines.length === 1 ? lines[0]!.key : null;
         if (error.code === "service_zone.closed" || error.code === "menu_period.not_running")
           return refused("time_closed");
-        if (error.code === "menu_period.ended" || error.code === "menu_period.last_orders") {
+        if (pastLastOrders(error)) {
           if (!matching.length) return refused("choice");
           return {
             ...refused("time_closed"),
@@ -271,13 +287,8 @@ export async function quoteGuestBasket(
             })),
           };
         }
-        if (error.code === "product.unavailable") return refused("sold_out", key);
-        if (
-          error.code === "product.variant_required" ||
-          error.code.startsWith("options.") ||
-          error.code.startsWith("extras.")
-        )
-          return refused("choice", key);
+        const difference = guestChoiceDifference(error, key);
+        if (difference) return difference;
       }
       throw error;
     }

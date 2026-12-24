@@ -1,0 +1,273 @@
+import { AppError } from "@waitron/shared";
+import { billRefundFields, seedPendingCardPayment } from "./testing/bill-payment-fixture.js";
+import { guestBillBalance } from "./guest-table.js";
+
+import { createCustomerMenuApp } from "./customer-menu-public.js";
+import { createPublicMenuView } from "./customer-menu-public-view.js";
+import { guestBuild } from "./testing/guest-build.js";
+import { closePartyTables } from "./party-close.js";
+
+import { randomUUID } from "node:crypto";
+import { openVisit, tableCodes } from "./guest-visit.js";
+import { changeGuestDish } from "./guest-dish.js";
+
+import { eq } from "drizzle-orm";
+import { expect, it, onTestFinished } from "vitest";
+import {
+  refunds,
+  workingOrders,
+  workingOrderLines,
+  parties,
+  floorZones,
+  orderEvents,
+  orderGroups,
+  withTransaction,
+} from "@waitron/db";
+import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { readRows } from "./adjustment-rows.js";
+import {
+  takeCashContribution,
+  seatedWith,
+  provisionBillVenue,
+  seatedHeldWith,
+} from "./testing/bill-venue.js";
+
+const suite = useVenueDb({
+  migrations: migrationOptionsFor(manifestSets(), null),
+  timeoutMs: 60_000,
+});
+
+async function cancellation(held = true, ...more: string[]) {
+  const db = suite.db;
+  const venue = await provisionBillVenue(db);
+  const {
+    partyId,
+    tableId,
+    tabId: billId,
+  } = await (held ? seatedHeldWith : seatedWith)(venue, "Octopus", ...more);
+  await db.update(floorZones).set({ tableOrdering: "once_seated" });
+  const ring = { current: { version: 1, key: Buffer.alloc(32, 7) } };
+  const now = () => new Date();
+  const code = (await withTransaction(db, (tx) => tableCodes(tx, ring, false))).get(tableId)!;
+  const visit = await openVisit(db, ring, code, now().getTime());
+  if ("error" in visit) throw new Error(visit.error);
+  const [dish] = await withTransaction(db, (tx) => readRows(tx, billId));
+  const body = { submissionId: randomUUID(), billId, change: { kind: "cancel" } };
+  const send = (id = dish!.id, value = body) =>
+    changeGuestDish({ db, ring, now, cfg: venue.cfg, serving: () => true }, visit.pass, id, value);
+  return {
+    partyId,
+    venue,
+    billId,
+    send,
+    body,
+    lineId: dish!.id,
+    ring,
+    now,
+    pass: visit.pass,
+    code,
+  };
+}
+
+it("returns the saved bill after cancellation only for the same dish path", async () => {
+  const db = suite.db;
+  const { send, body, partyId, venue, billId } = await cancellation();
+  const first = await send();
+  expect(first).toMatchObject({ table: { bill: { courses: [], total: "0.00" } } });
+  expect(await send()).toEqual(first);
+  expect(await withTransaction(db, (tx) => readRows(tx, billId))).toEqual([]);
+  const [group] = await db.select().from(orderGroups).where(eq(orderGroups.partyId, partyId));
+  expect(group).toMatchObject({ state: "removed", submittedBy: venue.operatorId });
+  expect(
+    await db.select().from(orderEvents).where(eq(orderEvents.kind, "group.removed")),
+  ).toMatchObject([
+    { groupId: group!.id, actorId: null, actorDeviceId: null, detail: { source: "customer" } },
+  ]);
+  expect(await send(randomUUID())).toMatchObject({
+    status: 409,
+    error: { code: "submission.id_reused" },
+  });
+  expect(await send(undefined, { ...body, submissionId: randomUUID() })).toMatchObject({
+    status: 409,
+    error: { code: "dish.gone" },
+  });
+});
+
+it("rechecks dispatch without a kitchen screen", async () => {
+  const { send } = await cancellation(false);
+  expect(await send()).toMatchObject({
+    status: 409,
+    error: { code: "dish.started", params: { state: "sent" } },
+  });
+});
+
+it("rolls back cancellation below the cash already received", async () => {
+  const { venue, billId, send } = await cancellation();
+  await takeCashContribution(venue, billId, "3.50");
+  expect(await send()).toMatchObject({ status: 409, error: { code: "bill.covered" } });
+  expect(await withTransaction(suite.db, (tx) => readRows(tx, billId))).toHaveLength(1);
+  expect(
+    await suite.db.select().from(orderEvents).where(eq(orderEvents.kind, "group.removed")),
+  ).toEqual([]);
+});
+
+it("allows cancellation down to the amount already paid", async () => {
+  const { venue, billId, send } = await cancellation(true, "Octopus");
+  await takeCashContribution(venue, billId, "20.00");
+  expect(await send()).toMatchObject({
+    table: { bill: { total: "20.00", paid: "20.00", owed: "0.00" } },
+  });
+});
+
+async function cancellationRoute() {
+  const db = suite.db;
+  const { venue, partyId, lineId, body, ring, now, pass, code } = await cancellation();
+  const view = createPublicMenuView(
+    db,
+    "en",
+    { zoneId: venue.zoneId, now, tables: { ring, annotators: [] } },
+    venue.cfg,
+  );
+  onTestFinished(() => view.close());
+  const origin = "https://guest.example";
+  const app = createCustomerMenuApp(
+    await guestBuild(),
+    view,
+    async () => true,
+    () => {},
+    undefined,
+    async () => origin,
+  );
+  const post = (from = origin, token = pass, value = body) =>
+    app.request("/_order/api/dishes/" + lineId, {
+      method: "POST",
+      headers: {
+        ...(from && { Origin: from }),
+        Authorization: "Bearer " + token,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(value),
+    });
+  return { view, post, body, partyId, code, origin, pass, now };
+}
+
+it("reports a missing kitchen destination on a dish change as ordering closed", async () => {
+  const { view, post } = await cancellationRoute();
+  view.ordering!.tableOrder = async () => {
+    throw new AppError("station.no_default", { dishes: "Octopus" });
+  };
+  const reply = await post();
+  expect(reply.status).toBe(409);
+  expect(await reply.json()).toEqual({
+    error: { code: "ordering.not_open", params: { state: "off", opensAt: null } },
+  });
+});
+
+it("requires the guest origin and visit, then replays a lost cancellation reply after Finish", async () => {
+  const db = suite.db;
+  const { view, post, body, partyId, code, origin, pass, now } = await cancellationRoute();
+  expect((await post("")).status).toBe(403);
+  expect((await post("https://other.example")).status).toBe(403);
+  expect((await post(origin, "invalid")).status).toBe(401);
+  expect(await withTransaction(db, (tx) => readRows(tx, body.billId))).toHaveLength(1);
+  const other = (await view.ordering!.visit!(code))!.pass;
+  const first = await post();
+  expect(first.status).toBe(200);
+  const saved = await first.json();
+  expect(saved).toMatchObject({ table: { bill: { courses: [], total: "0.00" } } });
+  await withTransaction(db, async (tx) => {
+    await tx
+      .update(parties)
+      .set({ state: "closed", closedAt: now().toISOString() })
+      .where(eq(parties.id, partyId));
+    await closePartyTables(tx, partyId);
+  });
+  expect(await (await post()).json()).toEqual(saved);
+  for (const response of [
+    await post(origin, other),
+    await post(origin, pass, { ...body, billId: randomUUID() }),
+  ])
+    expect(await response.json()).toMatchObject({ error: { code: "submission.id_reused" } });
+  expect(
+    await db.select().from(orderEvents).where(eq(orderEvents.kind, "group.removed")),
+  ).toHaveLength(1);
+});
+
+it.each([
+  ["printed", "bill.closed"],
+  ["card", "bill.payment_in_progress"],
+  ["refund", "bill.refund_in_progress"],
+  ["paid", "bill.closed"],
+] as const)(
+  "withdraws Change and refuses an older cancellation on a %s bill",
+  async (state, code) => {
+    const { venue, billId, send } = await cancellation();
+    const db = suite.db;
+    const dish = async () => {
+      const bill = await db.withReadTransaction((tx) =>
+        guestBillBalance(tx, { billId, number: 1, name: null }, new Date(), venue.zoneId),
+      );
+      return bill.courses[0]!.dishes[0]!;
+    };
+    expect((await dish()).canChange).toBe(true);
+    if (state === "printed")
+      await db.update(workingOrders).set({ status: "placed" }).where(eq(workingOrders.id, billId));
+    else if (state === "card") await seedPendingCardPayment(db, billId);
+    else if (state === "paid") await takeCashContribution(venue, billId, "20.00");
+    else {
+      const billPaymentId = await takeCashContribution(venue, billId, "1.00");
+      await db.insert(refunds).values({
+        billPaymentId,
+        ...billRefundFields(db, venue.cfg.nodeId, billPaymentId),
+        submissionId: randomUUID(),
+        fingerprint: "pending refund",
+        appliedAmount: 100,
+        reason: "error",
+        authorizedBy: venue.operatorId,
+        requestedBy: venue.operatorId,
+        source: venue.cfg.origin.source,
+        deviceId: venue.cfg.origin.deviceId,
+        state: "pending",
+      });
+    }
+    expect((await dish()).canChange).toBe(false);
+    expect(await send()).toMatchObject({ status: 409, error: { code } });
+    expect(await withTransaction(db, (tx) => readRows(tx, billId))).toHaveLength(1);
+  },
+);
+
+it("refuses a reduction below a payment with its own receipt and keeps both portions", async () => {
+  const { venue, billId, pass, ring, lineId, now } = await cancellation();
+  const db = suite.db;
+  await db
+    .update(workingOrderLines)
+    .set({ quantity: 2000, lineTotal: 4000 })
+    .where(eq(workingOrderLines.id, lineId));
+  await takeCashContribution(venue, billId, "25.00", true);
+  const result = await changeGuestDish(
+    { db, cfg: venue.cfg, ring, now, serving: () => true },
+    pass,
+    lineId,
+    {
+      submissionId: randomUUID(),
+      billId,
+      change: {
+        kind: "edit",
+        saved: { quantity: 2, options: [], extras: [] },
+        quantity: 1,
+        options: [],
+        extras: [],
+        expectedPrice: "20.00",
+        courseId: null,
+      },
+    },
+  );
+  expect(result).toMatchObject({ status: 409, error: { code: "bill.covered" } });
+  expect(
+    await db
+      .select({ quantity: workingOrderLines.quantity })
+      .from(workingOrderLines)
+      .where(eq(workingOrderLines.id, lineId)),
+  ).toEqual([{ quantity: 2000 }]);
+});

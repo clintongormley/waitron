@@ -3426,6 +3426,264 @@ it("keeps the unpaid refund on the menu when the newer order expires", async () 
   await expect.element(page.getByRole("heading", { name: "Order cancelled" })).toBeVisible();
 });
 
+const sharedEdits = [
+  ["7.00", ""],
+  ["7.01", ""],
+  ["13.00", ""],
+  ["12.00", ""],
+  ["6.50", ""],
+  ["6.49", ""],
+  ["15.00", "egg"],
+  ["13.00", "pepper"],
+  ["13.00", "option"],
+] as const;
+it.each(sharedEdits)("edits a shared dish with %s owed and %s sold out", async (owed, sold) => {
+  const single = owed.startsWith("7.");
+  const extras =
+    sold === "egg" ? [{ listId: "side", picks: [{ productId: "egg", quantity: 1 }] }] : [];
+  const code = crypto.randomUUID();
+  atPath("/_order/t/" + code);
+  vi.spyOn(PerformanceNavigationTiming.prototype, "type", "get").mockReturnValue("navigate");
+  onTestFinished(() => {
+    vi.restoreAllMocks();
+    for (const prefix of ["guest-visit:", "guest-bill:", "guest-dish:"])
+      sessionStorage.removeItem(prefix + code);
+  });
+  const dish = {
+    ...shareableDish,
+    counted: true,
+    price: { min: "8.00", max: "8.00" },
+    productId: "pepper",
+    menuItemId: "roast",
+    modifiers: [
+      {
+        kind: "options" as const,
+        listId: "heat",
+        name: "Heat",
+        labels: ["Mild", "Hot"],
+        labelIds: ["a", "b"],
+        defaultLabelId: "a",
+      },
+      ...(extras.length || owed === "12.00"
+        ? [
+            {
+              kind: "extras" as const,
+              listId: "side",
+              name: "Sides",
+              minPicks: 0,
+              maxPicks: 1,
+              items: [
+                {
+                  name: "Egg",
+                  unit: "",
+                  productId: "egg",
+                  price: "1.00",
+                  portion: "1",
+                  maxQuantity: 1,
+                  preselected: false,
+                  allergens: {},
+                  dietary: [],
+                },
+              ],
+            },
+          ]
+        : []),
+    ],
+  };
+  const ordering = { state: "open" };
+  const line = {
+    ...dish,
+    lineId: "line",
+    canChange: true,
+    variantId: null,
+    options: [{ listId: "heat", labelId: "b" }],
+    extras,
+    choices: ["Hot"],
+    quantity: single ? 1 : 2,
+    cancelledQuantity: 0,
+    state: "held",
+    price: single ? owed : extras.length ? "15.00" : "13.00",
+    setMenu: null,
+  };
+  const label = { billId: "ours", number: 1, name: null };
+  let cancelled = false;
+  let finish!: (response: Response) => void;
+  const cancellation = new Promise<Response>((resolve) => {
+    finish = resolve;
+  });
+  const writes: unknown[] = [];
+  vi.spyOn(window, "fetch").mockImplementation(async (url, init) => {
+    if (url === "/_order/api/visits") return Response.json({ pass: code });
+    if (url === "/_order/api/live/garden")
+      return Response.json({
+        menuVersionId: "lunch",
+        ordering,
+        soldOut: { products: sold ? [sold] : [], optionLabels: sold ? ["b"] : [] },
+      });
+    if (url === "/_order/api/dishes/line") {
+      writes.push(JSON.parse(String(init?.body)));
+      if (owed === "12.00") {
+        const params = {
+          total: "7.25",
+          lines: [{ key: "line", price: "7.25" }],
+          differences: [{ key: "line", what: "price", now: "7.25" }],
+        };
+        return Response.json({ error: { code: "order.changed", params } }, { status: 409 });
+      }
+      if (writes.length === 1)
+        return Response.json(
+          {
+            error: single
+              ? { code: owed === "7.00" ? "bill.closed" : "bill.payment_in_progress" }
+              : {
+                  code: "order.changed",
+                  params: { differences: [{ what: "choice", key: "line" }] },
+                },
+          },
+          { status: 409 },
+        );
+      if (sold && writes.length === 2)
+        return new Promise<Response>((_, reject) => {
+          init!.signal!.addEventListener("abort", () => reject(new TypeError("timeout")));
+        });
+      return cancellation;
+    }
+    return Response.json({
+      table: { name: "Patio", area: "Garden" },
+      ordering,
+      bills: [label],
+      bill: {
+        ...label,
+        ...emptyBill,
+        total: cancelled ? "0.00" : line.price,
+        owed,
+        courses: cancelled ? [] : [{ name: "Main", after: null, dishes: [line] }],
+      },
+    });
+  });
+  openMenu(
+    "none",
+    {},
+    { ...menu, members: [dish], ordering: { edition: "lunch", maxQuantity: 4 } },
+    undefined,
+    undefined,
+    { order: { place: "garden", label: "Patio", visit: true } },
+  );
+  await page.getByRole("tab", { name: "Our order" }).click();
+  const button = (name: string | RegExp) => page.getByRole("button", { name });
+  await expect.element(button("Change Roast pepper"), { timeout: 1500 }).toBeVisible();
+  const push = vi.spyOn(history, "pushState");
+  await button("Change Roast pepper").click();
+  if (single) {
+    await expect.element(button("Cancel dish")).toBeVisible();
+    expect(button("Decrease Roast pepper").query()).toBeNull();
+    await button("Save €" + owed).click();
+    await expect
+      .element(page.getByRole("alert"))
+      .toHaveTextContent(
+        owed === "7.00"
+          ? "This bill can no longer be changed."
+          : "This dish can no longer be changed.",
+      );
+    await expect.element(button("Cancel dish")).toBeDisabled();
+    await expect.element(button("Save €" + owed)).toBeDisabled();
+    return;
+  }
+  await expect
+    .element(button(extras.length ? /Save.*15.00/ : /Save.*13.00/), { timeout: 1000 })
+    .toBeVisible();
+  await button("Decrease Roast pepper").click();
+  await expect.element(button("Cancel 2 dishes"), { timeout: 500 }).toBeVisible();
+  const bar = document
+    .querySelector("customer-menu-page")!
+    .shadowRoot!.querySelector(".detail wt-foot-button-bar")!;
+  expect(bar.textContent).toContain("Cancel 2 dishes");
+  expect(bar.textContent).toContain("Save");
+  expect(bar.textContent).toContain(extras.length ? "€7.50" : "€6.50");
+  expect(push).toHaveBeenCalledOnce();
+  await expect.element(button("Our order")).toBeVisible();
+  if (owed !== line.price) {
+    await expect.element(button("Cancel 2 dishes")).toBeDisabled();
+    if (owed === "6.49") {
+      await expect.element(button(/Save.*6.50/), { timeout: 1500 }).toBeDisabled();
+      return;
+    }
+  }
+  if (owed === "12.00") {
+    const egg = page.getByRole("checkbox", { name: /Egg/ });
+    await egg.click();
+    await button(/Save.*7.50/).click();
+    await expect
+      .element(page.getByRole("alert"))
+      .toHaveTextContent("The total has changed to €7.25.");
+    expect(writes).toHaveLength(1);
+    await egg.click();
+    await expect.element(button(/Save.*6.50/)).toBeVisible();
+    await egg.click();
+    await button(/Save.*7.25/).click();
+    await expect.poll(() => writes[1]).toMatchObject({ change: { expectedPrice: "7.25" } });
+    return;
+  }
+  await button(extras.length ? /Save.*7.50/ : /Save.*6.50/).click();
+  await expect
+    .element(page.getByRole("alert"))
+    .toHaveTextContent("That choice is no longer available.");
+  expect(writes[0]).toMatchObject({
+    billId: "ours",
+    change: {
+      kind: "edit",
+      saved: { quantity: 2, options: line.options, extras },
+      quantity: 1,
+      options: line.options,
+      extras,
+      expectedPrice: extras.length ? "7.50" : "6.50",
+      courseId: null,
+    },
+  });
+  if (owed !== "13.00") return;
+  if (sold) vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    await button("Cancel 2 dishes").click();
+    if (sold) {
+      await vi.advanceTimersByTimeAsync(9999);
+      expect(button("Try again").query()).toBeNull();
+      await vi.advanceTimersByTimeAsync(1);
+    }
+  } finally {
+    if (sold) vi.useRealTimers();
+  }
+  if (sold) {
+    await expect.element(button("Try again"), { timeout: 1000 }).toBeVisible();
+    if (sold === "option") {
+      history.back();
+      await expect.element(page.getByRole("tab", { name: "Our order" })).toBeVisible();
+      await expect.element(button("Try again"), { timeout: 1000 }).toBeVisible();
+    }
+    await button("Try again").click();
+    expect(writes).toHaveLength(3);
+    expect(writes[2]).toEqual(writes[1]);
+  }
+  if (sold === "pepper") history.back();
+  if (!sold) await button("Our order").click();
+  await expect.element(page.getByRole("tab", { name: "Our order" })).toBeVisible();
+  await expect.element(button("Change Roast pepper"), { timeout: 1000 }).toBeDisabled();
+  if (sold) {
+    finish(Response.json({ error: { code: "dish.started" } }, { status: 409 }));
+    await expect
+      .element(page.getByRole("alert"))
+      .toHaveTextContent("This dish can no longer be changed.");
+    await expect.element(button("Change Roast pepper")).toBeEnabled();
+    await expect.element(button("Close"), { timeout: 750 }).toBeVisible();
+    await button("Close").click();
+    expect(page.getByRole("alert").query()).toBeNull();
+    return;
+  }
+  cancelled = true;
+  finish(Response.json({ table: {} }));
+  await expect.element(page.getByText("Nothing ordered yet")).toBeVisible();
+  expect(writes[1]).toMatchObject({ billId: "ours", change: { kind: "cancel" } });
+});
+
 async function seatedBasket(
   questions: { askGuests: boolean; guests?: number },
   refusal?: string,

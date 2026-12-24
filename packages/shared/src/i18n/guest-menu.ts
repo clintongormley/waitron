@@ -15,6 +15,19 @@ bookedSoon|Reserved for {time}|Reservada para las {time}|Reservada per a les {ti
 table.to_clear|This table is waiting to be cleared|Esta mesa está pendiente de recoger|Aquesta taula està pendent de recollir|Esta mesa está pendente de recoller
 table.area_closed|This area is closed|Esta zona está cerrada|Aquesta zona està tancada|Esta zona está pechada
 table.not_seated|This table has not been seated yet|Aún no se ha abierto esta mesa|Encara no s’ha obert aquesta taula|Aínda non se abriu esta mesa
+change|Change|Cambiar|Canvia|Cambiar
+changeDish|Change {dish}|Cambiar {dish}|Canvia {dish}|Cambiar {dish}
+save|Save|Guardar|Desa|Gardar
+close|Close|Cerrar|Tanca|Pechar
+cancelDishes|Cancel {n} dishes|Cancelar {n} platos|Cancel·la {n} plats|Cancelar {n} pratos
+dish.choice|That choice is no longer available.|Esa opción ya no está disponible.|Aquesta opció ja no està disponible.|Esa opción xa non está dispoñible.
+bill.closed|This bill can no longer be changed.|Esta cuenta ya no se puede cambiar.|Aquest compte ja no es pot canviar.|Esta conta xa non se pode cambiar.
+bill.covered|This change would take the bill below what has been paid.|Con este cambio, la cuenta quedaría por debajo de lo ya pagado.|Amb aquest canvi, el compte quedaria per sota del que ja s'ha pagat.|Con este cambio, a conta quedaría por debaixo do xa pagado.
+cancelDish|Cancel dish|Cancelar plato|Cancel·la el plat|Cancelar prato
+order.changed|The order has changed.|El pedido ha cambiado.|La comanda ha canviat.|O pedido cambiou.
+dish.started|This dish can no longer be changed.|Ya no se puede cambiar este plato.|Aquest plat ja no es pot canviar.|Xa non se pode cambiar este prato.
+dish.gone|This dish is no longer on the bill.|Este plato ya no está en la cuenta.|Aquest plat ja no és al compte.|Este prato xa non está na conta.
+dish.paid|This dish has already been paid for.|Este plato ya está pagado.|Aquest plat ja està pagat.|Este prato xa está pagado.
 ourOrder|Our order|Nuestro pedido|La nostra comanda|O noso pedido
 afterCourse|After {course}|Después de {course}|Després de {course}|Despois de {course}
 discount|Discount|Descuento|Descompte|Desconto

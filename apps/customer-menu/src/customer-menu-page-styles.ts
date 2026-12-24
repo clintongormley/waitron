@@ -593,12 +593,24 @@ export const customerMenuPageStyles = [
       flex-direction: column;
       min-block-size: calc(100dvb - var(--menu-padding));
     }
-    wt-tabs[data-showing-order] + .order-bar:not([data-bill-bar]),
+    wt-tabs[data-showing-order] + .order-bar:not([data-bill-bar], [data-dish-retry]),
     wt-tabs:not([data-showing-order]) ~ [data-bill-bar] {
       display: none;
     }
     .detail .order-bar {
       padding-block-start: var(--wt-space-4);
+    }
+    [slot="order"] .order-line wt-button {
+      display: block;
+      width: fit-content;
+      margin-block-start: var(--wt-space-2);
+    }
+    .order-bar .order-summary {
+      align-items: center;
+    }
+    .order-bar wt-button[variant="secondary"]:not([disabled]) {
+      --wt-action-text: var(--wt-color-primary-text);
+      --wt-action-border-color: var(--wt-color-primary-text);
     }
     .order-bar wt-button[disabled] {
       --wt-action-background: var(--wt-color-border);

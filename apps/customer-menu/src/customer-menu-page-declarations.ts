@@ -1,6 +1,7 @@
+import { choiceCaution, type extraCaution } from "./customer-menu-filters.js";
 import type { GuestDeclarations, guestMenuWords } from "@waitron/shared";
-import { html, nothing } from "lit";
-import { allergenLabels } from "./customer-menu-dish.js";
+import { html, nothing, type TemplateResult } from "lit";
+import { allergenLabels, declarationLabels } from "./customer-menu-dish.js";
 type Words = ReturnType<typeof guestMenuWords>;
 export function icon(name: string, label: string) {
   return html`<wt-icon name=${name} role="img" aria-label=${label} title=${label}></wt-icon>`;
@@ -33,4 +34,41 @@ export function dishWarning(
         >${soldOut ? words.text.soldOut : words.text.measuredUnavailable}</strong
       >`
     : nothing;
+}
+
+export function choiceRow(
+  name: string,
+  price: string,
+  value: GuestDeclarations,
+  words: Words,
+  excluded: readonly string[],
+  showAllergenIcons = false,
+  control?: TemplateResult,
+  soldOut = false,
+  extraWarning?: ReturnType<typeof extraCaution>,
+) {
+  const { allergens, diets } = declarationLabels(value, words);
+  const labels = (showAllergenIcons ? diets : [...allergens, ...diets]).map(({ label }) => label);
+  const caution = choiceCaution(value, excluded) ?? extraWarning;
+  const caption = html`<span>
+    ${name}
+    ${
+      showAllergenIcons && allergens.length
+        ? html`<span class="declarations" lang=${words.language}>
+            ${allergens.map(({ icon: glyph, label }) => icon(glyph, label))}
+          </span>`
+        : nothing
+    }
+  </span>`;
+  const cost = price ? html`<span class="choice-price">${price}</span>` : nothing;
+  return html`<li ?data-sold-out=${soldOut} role=${control ? "none" : nothing}>
+    ${control ? html`<label>${control}${caption}${cost}</label>` : html`${caption}${cost}`}
+    ${
+      labels.length
+        ? html`<span class="description" lang=${words.language}>${labels.join(", ")}</span>`
+        : nothing
+    }
+    ${soldOut ? html`<strong class="choice-caution" lang=${words.language}>${words.text.soldOut}</strong>` : nothing}
+    ${caution ? html`<strong class="choice-caution" lang=${words.language}>${words.text[caution]}</strong>` : nothing}
+  </li>`;
 }

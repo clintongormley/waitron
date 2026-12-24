@@ -18,6 +18,7 @@ import {
 import type { FloorAnnotator } from "@waitron/module";
 import {
   AppError,
+  allowsChangeAfterSending,
   decimalToCents,
   stringToThousandths,
   centsToDecimal,
@@ -149,7 +150,14 @@ export async function guestBillBalance(
   phoneId?: string,
   db?: Database,
 ) {
-  const { total, received, reserved, outstanding, payments } = await readBillBalance(tx, billId, {
+  const {
+    status: billStatus,
+    total,
+    received,
+    reserved,
+    outstanding,
+    payments,
+  } = await readBillBalance(tx, billId, {
     now,
   });
   const { doc } = await readPaymentsSettings(tx);
@@ -163,6 +171,9 @@ export async function guestBillBalance(
       now,
       zoneId,
       Number(outstanding) > 0 ? "owed" : Number(reserved) > 0 ? "being_paid" : "paid",
+      billStatus === "open" &&
+        Number(reserved) === 0 &&
+        !payments.some((p) => p.refunds.some((r) => r.state === "pending")),
       language,
       phoneId,
     )),
@@ -185,6 +196,7 @@ async function guestCourses(
   now: Date,
   zoneId: string,
   money: "owed" | "being_paid" | "paid",
+  changesAllowed: boolean,
   language?: string,
   phoneId?: string,
 ) {
@@ -281,15 +293,42 @@ async function guestCourses(
         guest,
       );
       const options = offer ? lists.get(offer.id)! : [];
+      const parts = [line, ...children];
+      const screensLive = parts.every(
+        (part) =>
+          part.stationId === null ||
+          part.firedAt === null ||
+          (seen.get(part.stationId) ?? "") >= darkBefore,
+      );
       const state = line.servedAt
         ? "served"
         : line.waitsInHeldGroup
           ? "held"
           : line.state === "ready" || line.state === "preparing"
             ? line.state
-            : line.stationId && (seen.get(line.stationId) ?? "") >= darkBefore
+            : line.stationId && screensLive
               ? "not_started"
               : "sent";
+      const canChange =
+        changesAllowed &&
+        money === "owed" &&
+        decimalToCents(amount) > 0 &&
+        !setMenu &&
+        !line.custom &&
+        !!offer &&
+        (state === "held" || state === "not_started") &&
+        screensLive &&
+        parts.every(
+          (part) =>
+            !part.servedAt &&
+            !part.cancelledQuantity &&
+            part.listUnitPriceGross === undefined &&
+            !net.has(part.id) &&
+            (part.stationId === null ||
+              (part.state === "queued" &&
+                part.changesAfterSending !== null &&
+                allowsChangeAfterSending(part.changesAfterSending, part.firedAt !== null))),
+        );
       return {
         lineId: line.id,
         name: names.name,
@@ -300,7 +339,7 @@ async function guestCourses(
         price: amount,
         state,
         mine: line.mine === true,
-        canChange: false,
+        canChange,
         moveTo: [],
         money:
           decimalToCents(amount) === 0 && !(setMenu && chargedSets.has(setMenu)) ? "paid" : money,

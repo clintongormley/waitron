@@ -1,6 +1,6 @@
 import { orderBill } from "./guest-first-order.js";
 import { formMessage } from "@waitron/ui-core/components/wt-form-actions";
-import { icon, declarations, dishWarning } from "./customer-menu-page-declarations.js";
+import { icon, declarations, dishWarning, choiceRow } from "./customer-menu-page-declarations.js";
 import * as guest from "./guest-table.js";
 import * as placeCard from "./customer-menu-place.js";
 import "@waitron/ui/src/components/wt-notice.js";
@@ -19,7 +19,6 @@ import {
   guestMenuWords,
   reportContentUrl,
   type CustomerMenuPhotoSize,
-  type GuestDeclarations,
   type GuestMember,
   type PublicGuestMenu,
 } from "@waitron/shared";
@@ -44,12 +43,7 @@ import {
 } from "./customer-menu-dish.js";
 import { customerMenuPageStyles } from "./customer-menu-page-styles.js";
 import { customElement, property, state } from "lit/decorators.js";
-import {
-  choiceCaution,
-  extraCaution,
-  filterCustomerMenu,
-  hasCautionedChoice,
-} from "./customer-menu-filters.js";
+import { extraCaution, filterCustomerMenu, hasCautionedChoice } from "./customer-menu-filters.js";
 registerIcons(NUTRITION_ICONS);
 
 type Words = ReturnType<typeof guestMenuWords>;
@@ -86,43 +80,6 @@ function detailDeclarations(
         </div>
       </div>`
     : nothing;
-}
-
-function choiceRow(
-  name: string,
-  price: string,
-  value: GuestDeclarations,
-  words: Words,
-  excluded: readonly string[],
-  showAllergenIcons = false,
-  control?: TemplateResult,
-  soldOut = false,
-  extraWarning?: ReturnType<typeof extraCaution>,
-) {
-  const { allergens, diets } = declarationLabels(value, words);
-  const labels = (showAllergenIcons ? diets : [...allergens, ...diets]).map(({ label }) => label);
-  const caution = choiceCaution(value, excluded) ?? extraWarning;
-  const caption = html`<span>
-    ${name}
-    ${
-      showAllergenIcons && allergens.length
-        ? html`<span class="declarations" lang=${words.language}>
-            ${allergens.map(({ icon: glyph, label }) => icon(glyph, label))}
-          </span>`
-        : nothing
-    }
-  </span>`;
-  const cost = price ? html`<span class="choice-price">${price}</span>` : nothing;
-  return html`<li ?data-sold-out=${soldOut} role=${control ? "none" : nothing}>
-    ${control ? html`<label>${control}${caption}${cost}</label>` : html`${caption}${cost}`}
-    ${
-      labels.length
-        ? html`<span class="description" lang=${words.language}>${labels.join(", ")}</span>`
-        : nothing
-    }
-    ${soldOut ? html`<strong class="choice-caution" lang=${words.language}>${words.text.soldOut}</strong>` : nothing}
-    ${caution ? html`<strong class="choice-caution" lang=${words.language}>${words.text[caution]}</strong>` : nothing}
-  </li>`;
 }
 
 function detailContent(
@@ -266,7 +223,7 @@ function detailContent(
   }
   const { allergens, diets } = declarationLabels(member, words);
   return html`
-    <p class="set-price"><strong>${dishPrice(member, language)}</strong></p>
+    <p class="set-price"><strong>${choices?.editTotal ?? dishPrice(member, language)}</strong></p>
     ${warning}
     ${member.description ? html`<p class="description">${member.description}</p>` : nothing}
     ${
@@ -364,6 +321,15 @@ export class CustomerMenuPage extends LitElement {
     void this.#showDetail({ kind: "basket", name: text.yourOrder! });
   }
 
+  sendDish?: (request: guest.DishRequest) => void;
+  @state() private edit?: guest.DishEdit;
+  @state() private progress?: guest.DishProgress;
+  dishResult(result: guest.DishResult, request = this.progress?.request) {
+    this.progress = request && new guest.DishProgress(request, result, this.sendDish!);
+    if (!this.edit) return;
+    if (result === "saved" && this.detail) this.#returnToMenu(this.detail);
+    else this.edit = { ...this.edit, result, progress: this.progress };
+  }
   @state() private query = "";
   @state() private excluded: string[] = [];
   @state() private diet = "";
@@ -488,6 +454,8 @@ export class CustomerMenuPage extends LitElement {
       event.preventDefault();
       history.pushState({ customerMenuDish: path }, "", path);
       this.#dishOpener = button;
+    } else if (this.publicMenuPath && this.edit) {
+      history.pushState({ customerMenuEdit: true }, "");
     } else if (this.publicMenuPath && member.kind !== "product") {
       // No address of its own: the box and Cloud's gateway serve only menu and dish pages.
       history.pushState(
@@ -529,6 +497,7 @@ export class CustomerMenuPage extends LitElement {
   }
 
   #returnToMenu(detail: OpenDetail): void {
+    if (this.edit && history.state?.customerMenuEdit) return history.back();
     if (this.publicMenuPath && detail.member.kind === "product" && detail.member.dishId) {
       if (history.state?.customerMenuDish === this.#dishPath(detail.member)) {
         history.back();
@@ -546,6 +515,8 @@ export class CustomerMenuPage extends LitElement {
   }
 
   async #closeDetail(detail?: OpenDetail): Promise<void> {
+    if (!this.progress?.locked) this.progress = undefined;
+    this.edit = undefined;
     this.detail = undefined;
     this.onDishChange?.();
     if (this.publicMenuPath && this.menu) this.ownerDocument.title = this.menu.name;
@@ -866,6 +837,7 @@ export class CustomerMenuPage extends LitElement {
       detail?.member.kind === "product" ? detail.member : undefined,
       this.excluded,
       () => this.#returnToMenu(detail!),
+      this.edit,
     );
     const setChoices = basket?.setDetail(
       detail?.member.kind === "set_menu" ? detail.member : undefined,
@@ -881,6 +853,14 @@ export class CustomerMenuPage extends LitElement {
         ? this.photoSource?.(logoImage, "logo")
         : undefined;
     const bill = this.table?.bill;
+    const change =
+      bill && basket && this.sendDish
+        ? basket.changeButton((dish, event, line) => {
+            this.progress = undefined;
+            this.edit = { ...line, billId: bill.billId, send: this.sendDish! };
+            this.#openDetail(dish, event, undefined);
+          }, this.progress)
+        : undefined;
     const search = html`<search lang=${words.language}>
       <wt-input
         name="dish-search"
@@ -949,9 +929,9 @@ export class CustomerMenuPage extends LitElement {
                     variant=${detailImage ? "secondary" : "ghost"}
                     icon="chevron-left"
                     lang=${words.language}
-                    aria-label=${words.text.backToMenu!}
+                    aria-label=${this.edit ? words.text.ourOrder! : words.text.backToMenu!}
                     @click=${() => this.#returnToMenu(detail)}
-                    >${words.text.menu}</wt-button
+                    >${this.edit ? words.text.ourOrder : words.text.menu}</wt-button
                   >
                   ${
                     detail.member.kind === "product" && detail.member.dishId
@@ -979,8 +959,9 @@ export class CustomerMenuPage extends LitElement {
           </div>
           ${place}${detail ? nothing : notice} ${bill ? nothing : search}
         </header>
-        ${bill ? guest.tableTabs(this.table!, bill, menu.language, words, money, html`${search}${list}`, this) : list}
-        ${order?.bar}${guest.callBar(this.table, words)}
+        ${bill ? guest.tableTabs(this.table!, bill, menu.language, words, money, html`${search}${list}`, this, change) : list}
+        ${!detail && this.progress?.notice(words.text, () => (this.progress = undefined))}
+        ${this.progress?.result === "retry" ? nothing : html`${order?.bar}${guest.callBar(this.table, words)}`}
       </div>
       ${guest.callStatus(this.table, words)} ${placeCard.collectionSheet(this, words)}
     </article>`;

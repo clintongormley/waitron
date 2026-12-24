@@ -1,0 +1,187 @@
+import "@waitron/ui/src/components/wt-banner.js";
+import { html, nothing, type TemplateResult } from "lit";
+import { formMessage } from "@waitron/ui-core/components/wt-form-actions";
+import { type guestMenuWords, centsToDecimal, stringToCents } from "@waitron/shared";
+
+export type DishResult = string | { price: string; selection: string };
+
+function selectionKey({ quantity, options, extras }: Record<string, unknown>) {
+  return JSON.stringify([quantity, options, extras]);
+}
+
+export function editPrice(
+  edit: DishEdit,
+  selection: Record<string, unknown>,
+  count: number,
+  difference: number,
+) {
+  const quote = edit.result;
+  if (typeof quote === "object" && quote.selection === selectionKey(selection))
+    return { amount: centsToDecimal(stringToCents(quote.price)), revised: true };
+  const saved = Math.round((stringToCents(edit.price) * count) / edit.quantity);
+  return { amount: centsToDecimal(Math.max(0, saved + difference)), revised: false };
+}
+
+export interface SavedDish {
+  price: string;
+  minimumCents?: number;
+  lineId: string;
+  menuItemId: string;
+  variantId: string | null;
+  options: { listId: string; labelId: string }[];
+  extras: { listId: string; picks: { productId: string; quantity: number }[] }[];
+  quantity: number;
+}
+export interface DishEdit extends SavedDish {
+  billId: string;
+  send: (request: DishRequest) => void;
+  result?: DishResult;
+  progress?: DishProgress;
+}
+
+export interface DishRequest {
+  lineId: string;
+  billId: string;
+  change: { kind: "cancel" } | ({ kind: "edit" } & Record<string, unknown>);
+}
+
+export class DishProgress {
+  constructor(
+    readonly request: DishRequest,
+    readonly result: DishResult,
+    readonly send: DishEdit["send"],
+  ) {}
+  get busy() {
+    return this.result === "pending";
+  }
+  get locked() {
+    return this.busy || this.result === "retry";
+  }
+  notice(text: ReturnType<typeof guestMenuWords>["text"], close?: () => void) {
+    if (this.busy || this.result === "saved") return nothing;
+    const message = typeof this.result === "string" ? text[this.result] : text["order.changed"];
+    if (this.result === "retry")
+      return html`<wt-foot-button-bar class="order-bar" data-dish-retry>
+        ${formMessage(text.checkFailed!, "message")}
+        <wt-button variant="primary" @click=${() => this.send(this.request)}
+          >${text.tryAgain}</wt-button
+        >
+      </wt-foot-button-bar>`;
+    return html`<wt-banner
+      variant="floating-dismissible"
+      tone="error"
+      style="position:fixed;inset:1rem 1rem auto;z-index:10"
+      .closeLabel=${text.close!}
+      @wt-close=${close}
+      ><span slot="message">${message ?? text.checkFailed!}</span></wt-banner
+    >`;
+  }
+}
+
+export async function sendDish(
+  pass: string,
+  language: string,
+  signal: AbortSignal,
+  request: DishRequest | undefined,
+  saved: string | null,
+  started?: (request: DishRequest) => void,
+) {
+  const key = "guest-dish:" + pass;
+  const deadline = new AbortController();
+  const timer = window.setTimeout(() => deadline.abort(), 10_000);
+  try {
+    const entry =
+      saved ??
+      JSON.stringify({
+        lineId: request!.lineId,
+        body: JSON.stringify({
+          submissionId: crypto.randomUUID(),
+          billId: request!.billId,
+          change: request!.change,
+        }),
+      });
+    if (!saved) sessionStorage.setItem(key, entry);
+    const { lineId, body } = JSON.parse(entry) as { lineId: string; body: string };
+    started?.({ lineId, ...(JSON.parse(body) as Pick<DishRequest, "billId" | "change">) });
+    const reply = await fetch("/_order/api/dishes/" + encodeURIComponent(lineId), {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + pass,
+        "Accept-Language": language,
+        "Content-Type": "application/json",
+      },
+      body,
+      signal: AbortSignal.any([signal, deadline.signal]),
+    });
+    const result = (await reply.json()) as {
+      table?: unknown;
+      error?: {
+        code: string;
+        params?: { differences?: { what: string; key: string; now: string }[] };
+      };
+    };
+    if (
+      reply.ok
+        ? !result.table
+        : !result.error || ![400, 401, 403, 404, 409, 410, 413].includes(reply.status)
+    )
+      return "retry";
+    if (sessionStorage.getItem(key) === entry) sessionStorage.removeItem(key);
+    if (result.error?.code === "bill.payment_in_progress") return "dish.started";
+    if (result.error?.code === "order.changed") {
+      if (
+        result.error.params?.differences?.some((d) => d.what === "choice" || d.what === "sold_out")
+      )
+        return "dish.choice";
+      const price = result.error.params?.differences?.find(
+        (d) => d.what === "price" && d.key === lineId,
+      )?.now;
+      if (price)
+        return {
+          price,
+          selection: selectionKey((JSON.parse(body) as { change: Record<string, unknown> }).change),
+        };
+    }
+    return reply.ok ? "saved" : result.error!.code;
+  } catch {
+    return sessionStorage.getItem(key) ? "retry" : "failed";
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+export function editControls(
+  edit: DishEdit,
+  text: ReturnType<typeof guestMenuWords>["text"],
+  count: TemplateResult,
+  total: string,
+  revised: boolean,
+  cancel: () => void,
+) {
+  const { result, progress, quantity } = edit;
+  const message = revised
+    ? text.priceChanged!.replace("{price}", total)
+    : typeof result === "string" && result !== "pending"
+      ? (text[result] ?? text.checkFailed!)
+      : "";
+  return html`<div slot="message" class="order-summary">
+      <span>${quantity > 1 ? count : nothing}</span><strong>${total}</strong>
+    </div>
+    ${formMessage(message, "message")}
+    <wt-button
+      variant="secondary"
+      ?loading=${progress?.busy && progress.request.change.kind === "cancel"}
+      ?disabled=${editLocked(edit) || (edit.minimumCents ?? 0) > 0}
+      @click=${cancel}
+      >${quantity === 1 ? text.cancelDish : text.cancelDishes!.replace("{n}", String(quantity))}</wt-button
+    >`;
+}
+
+export function editLocked(edit?: DishEdit) {
+  return (
+    typeof edit?.result === "string" &&
+    ["pending", "retry", "dish.started", "dish.paid", "dish.gone", "bill.closed"].includes(
+      edit.result,
+    )
+  );
+}
