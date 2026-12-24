@@ -656,9 +656,9 @@ pots retornar l’import.
 Si es manté el cobrament, respon a la pregunta sobre la preparació quan aparegui.
 
 Un sol **Motiu** s’aplica a tots els plats. D’entrada hi ha **No servit** si el local conserva aquest
-motiu. Quan treus tots els plats pagats, també es treuen els plats **De franc**.
+motiu. Quan treus tots els plats pagats, també es treuen els plats **De franc** que encara no hagis servit.
 
-Si no tens **Cobra pagaments**, després del rebuig pots triar **Cancel·la, es cobra** que encara no hagis servit. El plat es queda al compte.
+Si no tens **Cobra pagaments**, després del rebuig pots triar **Cancel·la, es cobra**. El plat es queda al compte.
 
 Si ja has retornat una part o tot l’import d’un plat, veuràs l’import retornat en lloc de les
 opcions. Tanca la taula i retorna la resta des del tiquet.
