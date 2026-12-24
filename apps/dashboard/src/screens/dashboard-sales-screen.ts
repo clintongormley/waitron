@@ -22,6 +22,7 @@ import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
+  tableTextLinkStyles,
   saveFile,
   baseStyles,
   formMessage,
@@ -81,6 +82,7 @@ export class SalesScreen extends LitElement {
   }
 
   static override styles = [
+    tableTextLinkStyles,
     baseStyles,
     formMessageStyles,
     pageTitleStyles,
@@ -105,6 +107,20 @@ export class SalesScreen extends LitElement {
       }
       .read-kept {
         --wt-floating-refusal-offset: calc(var(--wt-space-4) + 1lh + var(--wt-space-2));
+      }
+      wt-data-table[viewKey="waitron.sales.overpaid"]::part(table-text-link) {
+        text-decoration: underline;
+      }
+      wt-data-table::part(overpaid-status) {
+        overflow-wrap: anywhere;
+      }
+      @media (max-width: 600px) {
+        wt-data-table[viewKey="waitron.sales.overpaid"] {
+          --wt-table-cell-padding-inline: var(--wt-space-1);
+        }
+      }
+      wt-data-table + .pickers {
+        margin-top: var(--wt-space-5);
       }
       .pickers {
         margin-bottom: var(--wt-space-4);
@@ -259,7 +275,7 @@ export class SalesScreen extends LitElement {
 
   @state() private from = today();
   @state() private to = today();
-  @state() private venueWarning?: Pick<DailyCloseDto["overpaid"], "count" | "allIssued">;
+  @state() private overpaidReport?: { report: DailyCloseDto["overpaid"]; from: string; to: string };
   @state() private close: DailyCloseDto | null = null;
   @state() private period: SalesPeriodDto | null = null;
   @state() private errorKey: { error: unknown } | null = null;
@@ -478,24 +494,27 @@ export class SalesScreen extends LitElement {
       this.close = null;
       this.period = null;
     }
-    if (this.#rangeRunsBackwards()) {
-      this.drawerRetry = null;
+    const backwards = this.#rangeRunsBackwards();
+    if (backwards) this.drawerRetry = null;
+    const range = backwards ? this.overpaidReport : { from: this.from, to: this.to };
+    if (!range) {
       this.#queries.release("getDailyClose");
       this.#queries.release("getSalesPeriod");
       return;
     }
+    const { from, to } = range;
     try {
-      if (this.from === this.to) {
+      if (from === to) {
         this.#queries.release("getSalesPeriod");
-        await this.#queries.watch("getDailyClose", [this.from], (value) => {
-          this.close = value;
-          this.venueWarning = value.overpaid;
+        await this.#queries.watch("getDailyClose", [from], (value) => {
+          if (!this.#rangeRunsBackwards()) this.close = value;
+          this.overpaidReport = { report: value.overpaid, from, to };
         });
       } else {
         this.#queries.release("getDailyClose");
-        await this.#queries.watch("getSalesPeriod", [this.from, this.to], (value) => {
-          this.period = value;
-          this.venueWarning = value.overpaid;
+        await this.#queries.watch("getSalesPeriod", [from, to], (value) => {
+          if (!this.#rangeRunsBackwards()) this.period = value;
+          this.overpaidReport = { report: value.overpaid, from, to };
         });
       }
     } catch (error) {
@@ -574,7 +593,8 @@ export class SalesScreen extends LitElement {
           this.handoverRetry = failed ? retry : null;
         }}
       ></dashboard-handover-report-warning>
-      ${renderOverpaidWarning(this.venueWarning)}
+      ${renderOverpaidWarning(this.overpaidReport?.report)}
+      ${this.overpaidReport && renderOverpaidBills(this.#overpaid, this.overpaidReport.report, this.overpaidReport.from, this.overpaidReport.to)}
       <wt-date-range-filter
         class="pickers"
         heading=${t("reports.business_days")}
@@ -807,7 +827,6 @@ export class SalesScreen extends LitElement {
         ${renderDepartmentTakings(close.departmentTakings, "waitron.sales.departments")}
         ${this.#renderTender(close.cash, close.closureSummary)}
         ${renderCashRefunds(close.cash.cashGivenBackForCardPayments)}
-        ${renderOverpaidBills(this.#overpaid, close.overpaid)}
         ${renderOutsidePayments(close.outsidePayments, close.timeZone)}
         ${this.#renderVat(close.vat)}
         <h2>${t("sales.counts_title")}</h2>
@@ -830,7 +849,7 @@ export class SalesScreen extends LitElement {
   #renderPeriod(period: SalesPeriodDto): TemplateResult {
     return html`
       <div data-test="period">
-        ${renderOverpaidBills(this.#overpaid, period.overpaid)} ${this.#renderVat(period.vat)}
+        ${this.#renderVat(period.vat)}
         <h2>${t("sales.top_sellers_title")}</h2>
         ${renderTopSellers(period.topSellers, this.#topSellerLabels())}
       </div>

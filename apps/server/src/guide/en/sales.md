@@ -5,7 +5,7 @@ In **Drawer close history**, each finished close keeps the count and withdrawal 
 
 If Sales loses its connection to the box, choose **Try again** once to reload the affected reports and drawer counts.
 
-The warning counts all overpaid bills still waiting for a decision. To see which ones you opened on the selected days, look under **Overpaid, not yet settled**.
+**Overpaid** opens on **Not settled** and lists every bill still waiting, whatever dates you choose. Filter by **Status** to see **Kept as tip** for meals on the selected days, including who kept the tip and how much remains after refunds. Choose **All** to see both lists with separate totals.
 
 Open a closed bill in that list to keep the whole extra amount as a tip or refund some or all of it to a card. Refund one card at a time. If you used a separate card terminal, make the refund on that terminal before you confirm it here. For a cash refund, use the till.
 

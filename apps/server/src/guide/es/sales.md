@@ -6,7 +6,7 @@ retirada que guardaste.
 
 Si Ventas pierde la conexión con el servidor, pulsa **Reintentar** una vez para volver a cargar los informes y recuentos de caja afectados.
 
-El aviso cuenta todas las cuentas pagadas de más que siguen pendientes. En **Pagado de más, sin resolver** puedes ver las que abriste en los días seleccionados.
+**Pagado de más** se abre en **Sin resolver** y muestra todas las cuentas pendientes, independientemente de las fechas que elijas. En **Estado**, elige **Dejado de propina** para ver quién dejó el importe de más como propina y cuánto queda tras las devoluciones en las cuentas de los días seleccionados. Elige **Todos** para ver ambos grupos con totales separados.
 
 Abre una cuenta cerrada de esa lista para dejar todo el importe pagado de más como propina o devolver una parte o todo a una tarjeta. Haz la devolución a una tarjeta cada vez. Si usaste un datáfono independiente, haz la devolución en ese datáfono antes de confirmarla aquí. Para devolver efectivo, usa la caja.
 

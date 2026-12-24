@@ -283,6 +283,7 @@ export interface OverpaidReport {
   allIssued: boolean;
   total: string;
   rows: {
+    keptBy?: string;
     billId: string;
     day: string;
     tableName: string | null;

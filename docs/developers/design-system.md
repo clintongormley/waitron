@@ -1779,8 +1779,9 @@ that shows it.
 
 Give a report without row selection or row controls `totalsRows` to show the report's supplied
 totals below the detail. Use a single heading row in a tree report with totals. Each total row has a
-`label` for the first column and `cells` keyed by column. A total cell accepts text, numbers or Lit
-markup.
+`label` for the first column and `cells` keyed by column. A label accepts text or Lit markup. A total cell accepts text, numbers or Lit
+markup. Set `spanEmptyColumns: true` on a total row to let its label use the space up to the
+first visible column with a key in `cells`. The table follows the current column order.
 
 `wt-data-table` draws a toolbar if `searchable` is set, it offers Filters, a column is `choosable` and
 the columns hold at least two movable ones (every column but the first and a `pinned: "end"` one), a

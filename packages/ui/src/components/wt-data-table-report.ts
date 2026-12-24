@@ -2,7 +2,8 @@ import { css, html, nothing, type TemplateResult } from "lit";
 import type { DataTableColumn } from "./wt-data-table.js";
 
 export interface DataTableTotalsRow {
-  label: string;
+  label: string | TemplateResult;
+  spanEmptyColumns?: boolean;
   cells: Readonly<Record<string, string | number | TemplateResult>>;
 }
 
@@ -54,24 +55,29 @@ export function renderTableTotals<Row>(
   tree = false,
 ) {
   return html`<tfoot role=${tree ? "rowgroup" : nothing}>
-    ${rows.map(
-      ({ label, cells }) =>
-        html`<tr role=${tree ? "row" : nothing}>
-          <th scope="row" role=${tree ? "rowheader" : nothing}>${label}</th>
-          ${columns
-            .slice(1)
-            .map(
-              (column) =>
-                html`<td
-                  role=${tree ? "gridcell" : nothing}
-                  data-align=${column.numeric ? "end" : (column.align ?? "start")}
-                  ?data-numeric=${column.numeric}
-                >
-                  ${cells[column.key] ?? nothing}
-                </td>`,
-            )}
-        </tr>`,
-    )}
+    ${rows.map(({ label, cells, spanEmptyColumns }) => {
+      let span = 1;
+      if (spanEmptyColumns) {
+        while (span < columns.length && !(columns[span]!.key in cells)) span++;
+      }
+      return html`<tr role=${tree ? "row" : nothing}>
+        <th scope="row" colspan=${span > 1 ? span : nothing} role=${tree ? "rowheader" : nothing}>
+          ${label}
+        </th>
+        ${columns
+          .slice(span)
+          .map(
+            (column) =>
+              html`<td
+                role=${tree ? "gridcell" : nothing}
+                data-align=${column.numeric ? "end" : (column.align ?? "start")}
+                ?data-numeric=${column.numeric}
+              >
+                ${cells[column.key] ?? nothing}
+              </td>`,
+          )}
+      </tr>`;
+    })}
   </tfoot>`;
 }
 

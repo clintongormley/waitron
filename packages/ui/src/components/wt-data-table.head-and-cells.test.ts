@@ -122,6 +122,30 @@ test("keeps a native totals row under sorted report rows and follows column choi
   expect(root.querySelector("tfoot tr")?.textContent).toContain("€24.00");
 });
 
+test("only spans empty columns before the first supplied total when requested", async () => {
+  const cells = { amount: 0 };
+  const el = await table({
+    report: true,
+    columns: [
+      nameColumn,
+      statusColumn,
+      { key: "amount", label: "Amount", cell: () => 0 },
+      { key: "detail", label: "Details", cell: () => "" },
+    ],
+    totalsRows: [
+      { label: "Short", cells },
+      { label: "Long", cells, spanEmptyColumns: true },
+    ],
+  });
+  const [short, long] = el.shadowRoot!.querySelectorAll("tfoot tr");
+  expect(short!.children).toHaveLength(4);
+  expect(long!.querySelector("th")!.colSpan).toBe(2);
+  expect([...long!.querySelectorAll("td")].map((cell) => cell.textContent!.trim())).toEqual([
+    "0",
+    "",
+  ]);
+});
+
 test("keeps a tree report total below sorted branches and exposes their row headings", async () => {
   const el = await table({
     report: true,

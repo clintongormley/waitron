@@ -1,11 +1,12 @@
-import { html, nothing } from "lit";
-import { formatBusinessDate } from "@waitron/dashboard-kit";
-import { formatMoney } from "@waitron/shared";
+import { html, nothing, type TemplateResult } from "lit";
+import { ref } from "lit/directives/ref.js";
+import { formatBusinessDate, tableNoMatches } from "@waitron/dashboard-kit";
+import { centsToDecimal, stringToCents, formatDateRange, formatMoney } from "@waitron/shared";
 import { DialogEntryHistory, UrlStateController, type DataTableColumn } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-banner.js";
 import type { OverpaidReport } from "../api/reporting-api.js";
 import { overpaidNotice } from "../i18n/alerts.js";
-import { currentLocale, t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import { dashboardPath, orderDetailPath } from "../navigation.js";
 import "./order-detail-dialog.js";
 import { billLabel } from "./order-money.js";
@@ -40,6 +41,22 @@ export class OverpaidBills {
     this.#history = new DialogEntryHistory(this.#url, "order");
   }
 
+  #opened = false;
+  status = "waiting";
+  readonly start = (node?: Element) => {
+    if (!node) return;
+    const table = node as HTMLElementTagNameMap["wt-data-table"];
+    void table.updateComplete.then(() => {
+      if (this.#opened) table.chooseFilter("status", this.status ? [this.status] : []);
+      else table.resetColumnView("status", "day");
+      this.#opened = true;
+    });
+  };
+  readonly changed = (event: CustomEvent<{ filters: Record<string, string> }>) => {
+    this.status = event.detail.filters.status ?? "waiting";
+    this.host.requestUpdate();
+  };
+
   dialog() {
     const id = this.#url.read("dashboard") === "sales" ? this.#url.read("order") : null;
     return html`<dashboard-order-detail-dialog
@@ -67,16 +84,54 @@ export class OverpaidBills {
   };
 }
 
-export function renderOverpaidBills(links: OverpaidBills, report: OverpaidReport) {
-  if (!report.rows.length) return nothing;
+export function renderOverpaidBills(
+  links: OverpaidBills,
+  report: OverpaidReport | undefined,
+  from: string,
+  to: string,
+) {
+  if (!report?.rows.length) return nothing;
   const locale = currentLocale();
   const title = t("sales.overpaid_title");
+  const waitingLabel = t("sales.waiting");
+  const keptLabel = t("sales.kept") + " · ";
+  const dates = formatDateRange(from, to, locale);
+  const stateOf = (row: Row) => (row.keptBy === undefined ? "waiting" : "kept");
+  const kept = report.rows.filter((row) => stateOf(row) === "kept");
+  const keptTotal = centsToDecimal(kept.reduce((sum, row) => sum + stringToCents(row.amount), 0));
+  const total = (label: string | TemplateResult, amount: string) => ({
+    label,
+    spanEmptyColumns: true,
+    cells: { amount: formatMoney(amount, locale) },
+  });
+  const totals =
+    links.status === ""
+      ? [
+          total(waitingLabel, report.total),
+          total(
+            html`${keptLabel}<span style="display:inline-block;max-width:100%">${dates}</span>`,
+            keptTotal,
+          ),
+        ]
+      : links.status === "kept"
+        ? kept.length
+          ? [total(t("sales.total"), keptTotal)]
+          : []
+        : report.count
+          ? [total(t("sales.total"), report.total)]
+          : [];
   const bill = (row: Row) => {
     const label = billLabel(row.billName, row.billNumber, row.orderNumber);
     return (row.tableName ?? t("orders.counter")) + " · " + label;
   };
   const columns: DataTableColumn<Row>[] = [
-    { key: "bill", label: t("sales.bill"), rowHeader: true, cell: bill, sortValue: bill },
+    {
+      key: "bill",
+      label: t("sales.bill"),
+      rowHeader: true,
+      cell: (row) => html`<span part="table-text-link">${bill(row)}</span>`,
+      sortValue: bill,
+    },
     {
       key: "day",
       choosable: "shown",
@@ -84,6 +139,28 @@ export function renderOverpaidBills(links: OverpaidBills, report: OverpaidReport
       cell: (row) =>
         html`<span style="white-space: nowrap">${formatBusinessDate(row.day, locale)}</span>`,
       sortValue: (row) => row.day,
+    },
+    {
+      key: "status",
+      choosable: "shown",
+      label: t("orders.status"),
+      cell: (row) =>
+        row.keptBy === undefined
+          ? waitingLabel
+          : html`<span part="overpaid-status"
+              >${fill("sales.kept_by", { name: row.keptBy })}</span
+            >`,
+      filter: {
+        label: t("orders.status"),
+        allLabel: t("orders.status.all"),
+        initial: "waiting",
+        preserveOrder: true,
+        value: stateOf,
+        options: [
+          { value: "waiting", label: waitingLabel },
+          { value: "kept", label: keptLabel + dates },
+        ],
+      },
     },
     {
       key: "amount",
@@ -96,6 +173,13 @@ export function renderOverpaidBills(links: OverpaidBills, report: OverpaidReport
   return html`<h2>${title}</h2>
     <wt-data-table
       report
+      ${ref(links.start)}
+      @wt-filter-change=${links.changed}
+      noMatchesMessage=${tableNoMatches()}
+      filtersLabel=${t("table.filters")}
+      filteredColumnLabel=${t("table.filtered_column")}
+      filtersClearAllLabel=${t("table.filters_clear_all")}
+      filtersCloseLabel=${t("table.filters_close")}
       data-test="overpaid-table"
       aria-label=${title}
       wrap-to-fit
@@ -112,10 +196,10 @@ export function renderOverpaidBills(links: OverpaidBills, report: OverpaidReport
       columnPositionLabel=${t("table.column_position")}
       .rows=${report.rows}
       .columns=${columns}
-      .rowKey=${(row: Row) => row.billId}
+      .rowKey=${(row: Row) => stateOf(row) + ":" + row.billId}
       .rowHref=${links.href}
       .rowClickLabel=${(row: Row) => t("orders.view") + ": " + bill(row)}
       .rowClick=${links.open}
-      .totalsRows=${[{ label: t("sales.total"), cells: { amount: formatMoney(report.total, locale) } }]}
+      .totalsRows=${totals}
     ></wt-data-table>`;
 }

@@ -7,6 +7,8 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { startManagementSession } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
+import { mountOrdersApi } from "./orders-api.js";
+import { testTradingAdmission } from "./testing/trading-admission.js";
 import { mountReportApi } from "./report-api.js";
 import {
   provisionBillVenue,
@@ -16,6 +18,7 @@ import {
   type BillVenue,
 } from "./testing/bill-venue.js";
 import { cancelItemHttp } from "./testing/cancel-line.js";
+import { reopenInPlace } from "./testing/split-after-print-fixture.js";
 import { closeBillOnNextDay, clockAtIso } from "./testing/later-sale-date-fixture.js";
 
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
@@ -220,10 +223,42 @@ it.each(["keep", "refund"])("counts the mixed payment before a later %s", async 
     { submissionId: randomUUID(), overpaid: "10.00" },
   );
   expect(kept.status).toBe(200);
-  expect(await report("2026-11-22")).toEqual({ ...opening, overpaid: settled });
+  const keptRow = {
+    ...opening.overpaid.rows[0],
+    keptBy: expect.any(String),
+  };
+  expect(await report("2026-11-22")).toEqual({
+    ...opening,
+    overpaid: { ...settled, rows: [keptRow] },
+  });
+  expect((await report("2026-11-23")).overpaid).toEqual(settled);
   expect(await report("2026-11-23")).toMatchObject({
     cash: { tenderTotal: "0.00", tipTotal: "10.00" },
   });
+  for (const [tipAmount, remaining] of [
+    ["3.00", "7.00"],
+    ["7.00", "0.00"],
+  ] as const) {
+    const refund = await send(
+      venue.appAt(clockAtIso("2026-11-23T13:00:00.000Z")),
+      venue.cookie,
+      "POST",
+      `/api/working-orders/${id}/payments/${paymentId}/refunds`,
+      {
+        submissionId: randomUUID(),
+        keptTip: true,
+        appliedAmount: "0.00",
+        tipAmount,
+        reason: "Tip",
+        override: { personId: venue.adminId, pin: "1234" },
+      },
+    );
+    expect(refund.json).toMatchObject({ refund: { state: "completed" } });
+    expect((await report("2026-11-21", "2026-11-22")).overpaid).toEqual({
+      ...settled,
+      rows: [{ ...keptRow, amount: remaining }],
+    });
+  }
 });
 
 it("leaves advances and underpaid bills out of the extra held at cutover", async () => {
@@ -249,10 +284,59 @@ it("leaves advances and underpaid bills out of the extra held at cutover", async
     { submissionId: randomUUID(), overpaid: "6.00" },
   );
   expect(kept.status, JSON.stringify(kept.json)).toBe(200);
-  expect(await report("2026-11-22")).toMatchObject({ overpaid: settled });
+  expect(await report("2026-11-22")).toMatchObject({
+    overpaid: { ...settled, rows: [{ billId, amount: "6.00", keptBy: expect.any(String) }] },
+  });
 });
 
-it("counts the whole venue but totals only the selected opening days after a partial refund", async () => {
+it("moves a Dashboard Keep from all waiting days to the day of the meal", async () => {
+  vi.setSystemTime(new Date("2026-11-22T12:00:00Z"));
+  const venue = await provisionBillVenue(suite.db);
+  const { tabId: billId } = await seatedWith(venue, "Croquettes", "Croquettes");
+  // The extra must span payments whichever one the box applies first.
+  for (let i = 0; i < 12; i++) await takeCashContribution(venue, billId, "1.00");
+  expect(await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, 2)).toMatchObject({
+    status: 200,
+  });
+  expect((await closeBillOnNextDay(venue, billId)).outcome).toMatchObject({ kind: "issued" });
+  const report = await dailyReport(venue);
+  expect((await report("2026-11-23")).overpaid).toMatchObject({ count: 1, total: "2.00" });
+  const { token } = await withTransaction(venue.db, (tx) =>
+    startManagementSession(tx, { method: "password", personId: venue.adminId }),
+  );
+  const app = new Hono();
+  mountOrdersApi(
+    app,
+    {
+      db: venue.db,
+      backend: venue.backend,
+      cfg: venue.cfg,
+      tradingContext: venue.cfg,
+      money: { admission: testTradingAdmission(), clock: clockAtIso("2026-11-23T12:00:00.000Z") },
+      invoiceEmailAvailable: async () => false,
+    },
+    () => {},
+  );
+  const kept = await send(
+    app,
+    `${MANAGEMENT_COOKIE}=${token}`,
+    "POST",
+    `/management-api/orders/${billId}/overpaid/keep-as-tip`,
+    { submissionId: randomUUID(), overpaid: "2.00" },
+  );
+  expect(kept.status, JSON.stringify(kept.json)).toBe(200);
+  expect((await report("2026-11-21")).overpaid).toEqual(settled);
+  expect((await report("2026-11-23")).overpaid).toEqual(settled);
+  expect((await report("2026-11-22")).overpaid).toMatchObject({
+    ...settled,
+    rows: [{ billId, amount: "2.00", keptBy: expect.any(String) }],
+  });
+  const reopened = await reopenInPlace(venue, billId);
+  expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
+  expect((await report("2026-11-22")).overpaid).toEqual(settled);
+});
+
+it("lists and totals all waiting bills regardless of opening day after a partial refund", async () => {
   vi.setSystemTime(new Date("2026-11-22T12:00:00Z"));
   const venue = await provisionBillVenue(suite.db);
   const close = async (amount: string) => {
@@ -266,10 +350,17 @@ it("counts the whole venue but totals only the selected opening days after a par
   vi.setSystemTime(new Date("2026-11-23T12:00:00Z"));
   const second = await close("14.00");
   const report = await dailyReport(venue);
-  expect(await report("2026-11-24")).toMatchObject({ overpaid: { ...settled, count: 2 } });
-  expect(await report("2026-11-23")).toMatchObject({
-    overpaid: { count: 2, rows: [{ day: "2026-11-23", amount: "4.00" }], total: "4.00" },
-  });
+  for (const date of ["2026-11-24", "2026-11-23"]) {
+    expect((await report(date)).overpaid).toMatchObject({
+      count: 2,
+      allIssued: true,
+      rows: [
+        { billId: first.tabId, day: "2026-11-22", amount: "10.00" },
+        { billId: second.tabId, day: "2026-11-23", amount: "4.00" },
+      ],
+      total: "14.00",
+    });
+  }
   const range = () => report("2026-11-22", "2026-11-23");
   expect(await range()).toMatchObject({ overpaid: { count: 2, total: "14.00" } });
   const answer = await send(

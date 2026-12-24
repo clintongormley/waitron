@@ -5,7 +5,7 @@ No **Historial de peches de caixón**, cada peche rematado conserva o reconto e 
 
 Se Vendas perde a conexión co servidor, escolle **Téntao de novo** unha vez para volver cargar os informes e os recontos de caixón afectados.
 
-O aviso conta todas as contas pagadas de máis que seguen pendentes. En **Pagado de máis, sen resolver** podes ver as que abriches nos días seleccionados.
+**Pago de máis** ábrese en **Sen resolver** e mostra todas as contas pendentes, sexan cales sexan as datas que elixas. En **Estado**, escolle **Deixado de propina** para ver quen deixou o importe de máis como propina e canto queda tras as devolucións nas contas dos días seleccionados. Escolle **Todos** para ver os dous grupos con totais separados.
 
 Abre unha conta pechada da lista para deixar todo o importe pagado de máis como propina ou devolver unha parte ou todo a unha tarxeta. Fai a devolución a unha tarxeta de cada vez. Se usaches un datáfono independente, fai a devolución nese datáfono antes de confirmala aquí. Para devolver cartos en efectivo, usa a caixa.
 
