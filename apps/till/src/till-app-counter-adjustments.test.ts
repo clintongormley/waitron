@@ -3492,6 +3492,74 @@ describe("till-app: comping a stored counter order", () => {
       return { ...opening, getCancellation };
     }
 
+    const sheetSays = (el: TillApp) => {
+      const sheet = cancelSheet(el)?.shadowRoot!.querySelector("wt-step-sheet");
+      return sheet == null ? null : sheetRefusal(sheet);
+    };
+    const waitsElsewhere = {
+      code: "order.payment_in_flight",
+      status: 409,
+      workingOrderId: "wo-elsewhere",
+    };
+
+    it("keeps the sheet open naming the other bill a cancel waits for, once the order is read again", async () => {
+      const { el, getCancellation } = await refusedThen(waitsElsewhere, {
+        consent: counterCancellationRead(),
+        order: heldOrder(4),
+        lines: listing(4),
+      });
+      await expect.poll(() => getCancellation.mock.calls.length).toBe(2);
+      await flush(el, 8);
+      expect(sheetSays(el)).toBe(
+        "Another bill: This order already has a card payment in progress.",
+      );
+    });
+
+    it("leaves the sheet saying what a cancel waits for when the order cannot be read again", async () => {
+      const { el, sheet } = await opened({
+        cancelItem: vi.fn().mockRejectedValue(waitsElsewhere),
+        retrieveWorkingOrder: vi
+          .fn()
+          .mockResolvedValueOnce(heldOrder(4))
+          .mockRejectedValue(new TypeError("Failed to fetch")),
+      });
+      emit(sheet, "cancel-item-choice", {
+        lineId: "l-1",
+        quantity: "1",
+        outcome: "remove_charge",
+        consent: sheet.consent,
+      });
+      await expect.poll(() => banner(el)?.textContent).toContain(t("held.reread_failed"));
+      await flush(el, 8);
+      expect(sheetSays(el)).toBe(
+        "Another bill: This order already has a card payment in progress.",
+      );
+    });
+
+    it("closes the sheet, saying the order is gone, when another till has paid it", async () => {
+      const { el, sheet } = await opened({
+        cancelItem: vi.fn().mockRejectedValue({
+          code: "order.payment_in_flight",
+          status: 409,
+          workingOrderId: "wo-9",
+        }),
+        retrieveWorkingOrder: vi
+          .fn()
+          .mockResolvedValueOnce(heldOrder(4))
+          .mockRejectedValue({ code: "working_order.not_found", status: 404 }),
+      });
+      emit(sheet, "cancel-item-choice", {
+        lineId: "l-1",
+        quantity: "1",
+        outcome: "remove_charge",
+        consent: sheet.consent,
+      });
+      await expect.poll(() => banner(el)?.textContent).toContain(t("held.stale"));
+      await flush(el, 8);
+      expect(cancelSheet(el)).toBeNull();
+      expect(banner(el)?.textContent?.trim()).toBe("That order is no longer available.");
+    });
+
     it("after a refusal for a changed dish, shows no amount when the cancellation is read at a later revision than the order", async () => {
       const { el } = await refusedThen(
         { code: "tab.cancel_context_changed", status: 409 },
@@ -6677,6 +6745,20 @@ describe("till-app: an extra's Cancel on the Counter", () => {
       { orderId: "wo-9", command: { ...cancelAsk, submissionId: expect.any(String) } },
     ]);
     expect(extraSheet(el)).toBeNull();
+  });
+
+  it("names another bill when that is the one an extra's cancel waits for", async () => {
+    const { el } = await opened({
+      applyAdjustment: vi.fn().mockRejectedValue({
+        code: "order.payment_in_flight",
+        status: 409,
+        workingOrderId: "wo-elsewhere",
+      }),
+    });
+    await tapExtra(el, '[data-reason="r-mistake"]');
+    await expect
+      .poll(() => sheetRefusal(extraSheet(el)!.shadowRoot!.querySelector("wt-step-sheet")!))
+      .toBe("Another bill: This order already has a card payment in progress.");
   });
 
   it("cancels on one tap when the held list does not hold the order and the box says nothing is taken", async () => {

@@ -92,7 +92,8 @@ declare module "@waitron/shared" {
     /** The invoice cannot take the correction asked for. Without `fullInvoice`, the invoice names
      * a customer. With `fullInvoice`, the invoice names nobody, is not an F1 or the replacement
      * of one, or a whole-invoice credit states no `reason`. With or without it, a `reason` that is
-     * neither "article_80" nor "other", "other" on a receipt's correction, or "other" on a full
+     * none of "article_80", "other" and "other_if_restated"; "other" or "other_if_restated" on a
+     * receipt's correction; or "other" on a full
      * invoice's correction that is not a whole credit and files no restatement. From `recordCustomerCorrection`, the invoice names nobody or its latest version
      * stands at zero. */
     "sale.correction_unsupported": { saleId: string };
@@ -112,8 +113,14 @@ declare module "@waitron/shared" {
     /** Thrown by `recordCorrection` when a negative correction would take the invoice below zero:
      * `remaining` is the invoice's total net of the corrections already recorded against it, and
      * `correction` is the amount the row would store, rounded to the cent. A correction down to
-     * exactly zero, and any positive one, is accepted. Refused before a number is allocated. */
-    "sale.correction_exceeds_total": { saleId: string; remaining: string; correction: string };
+     * exactly zero, and any positive one, is accepted. Refused before a number is allocated.
+     * `workingOrderId` is the reopened bill whose close was refused so, when it was one. */
+    "sale.correction_exceeds_total": {
+      saleId: string;
+      remaining: string;
+      correction: string;
+      workingOrderId?: string;
+    };
     /** Thrown by `recordCorrection` for a whole-invoice credit (`wholeInvoice`) whose `correction`,
      * at the cent, is not minus `invoiceTotal` net of its `correctionCount` corrective invoices;
      * when there are any, also when that is zero or the lines differ from `standingCredit`'s in

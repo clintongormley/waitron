@@ -24,11 +24,8 @@ import { paymentRefunds } from "@waitron/payments/src/schema/payment-refunds.js"
 import { AppError, centsToDecimal, isAppError, jobOrigin } from "@waitron/shared";
 import { raiseRefundOutcomeConflict, raiseTenderRefundConflict } from "./bill-refund-alerts.js";
 import { alertOrigin, storedDeviceOrigin, type AlertOrigin } from "./request-config.js";
-import {
-  attestationColumns,
-  issueIfFullyPaid,
-  type Attestation,
-} from "./bill-payment-settlement.js";
+import { issueIfFullyPaid } from "./bill-payment-settlement.js";
+import { type Attestation, attestationColumns } from "./payment-attestation.js";
 import { claimLive, perDatabase } from "./live-in-process.js";
 import { correctionOfLeg } from "./tender-refund-reservation.js";
 import { advancesTakenOff } from "./advance-taken-off.js";

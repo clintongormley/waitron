@@ -37,6 +37,7 @@ import { inheritKitchenNote } from "./order-kitchen-note.js";
 import { guardParty, refuseMovedParty, requireBillOfParty } from "./parties.js";
 import { guardReopenedBillParty, refuseReopenedBills } from "./reopened-party-guard.js";
 import { readGivenDiscountDishIds } from "./set-menu-freeze.js";
+import { holdReceiptDiscountsAgain } from "./split-after-print-discounts.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
 import type { OriginConfig, TradingContext } from "./trading-context.js";
 import {
@@ -392,6 +393,9 @@ export async function moveDishes(
     await requireBillOfParty(tx, path.partyId, toBillId);
     await assertServiceModesMatch(tx, fromBillId, toBillId);
   }
+  // A move regroups set menus and re-homes shares, which read held discounts, not printed prices.
+  for (const billId of toBillId === null ? [fromBillId] : [fromBillId, toBillId])
+    await holdReceiptDiscountsAgain(tx, billId);
   const { transfers } = await resolveMoveLines(tx, fromBillId, lineIds);
   const empties = await takesEveryDish(tx, fromBillId, transfers);
   let invoices =

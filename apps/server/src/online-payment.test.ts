@@ -9,7 +9,7 @@ import {
 import { TRADING_BOOT_KEY_ENV } from "./testing/boot-trading-fixture.js";
 import { loadKeyRing, putCredential } from "@waitron/credentials";
 import { synchronisedBoxHost } from "./testing/synchronised-box-host.js";
-import { reopenInPlace } from "./testing/split-after-print-fixture.js";
+import { dishesOf, printed, reopenInPlace } from "./testing/split-after-print-fixture.js";
 import {
   cancelItemHttp,
   compWholeBill,
@@ -48,6 +48,7 @@ import {
   send,
   cashPayment,
   capturedPendingPayment,
+  seatedWith,
   tabWith,
   fiscalRecordCount,
   inTx,
@@ -159,6 +160,28 @@ it.each(["back", "return"] as const)(
     ).toMatchObject([{ state: "initiated", cancelRequestedAt: null }]);
   },
 );
+
+// No device asks for an online payment, so nothing could file the close under one.
+it("refuses, reserving nothing, an order holding a dish a reopened bill's receipt still charges", async () => {
+  venue.db
+    .run(sql`update device_profiles set capabilities = json_insert(capabilities, '$[#]', 'print-receipt')
+    where name = 'Counter till'`);
+  const table = await printed(venue, await seatedWith(venue, "Steak", "Steak"));
+  expect((await reopenInPlace(venue, table.tabId)).status).toBe(200);
+  const { reserve, workingOrderId } = await customerOrder();
+  const [dish] = await dishesOf(venue, table.tabId);
+  // The database lets the dish be moved; no route is asked to.
+  venue.db.run(sql`delete from working_order_lines where working_order_id = ${workingOrderId}`);
+  venue.db.run(sql`update working_order_lines set working_order_id = ${workingOrderId}
+    where id = ${dish!.id}`);
+
+  await expect(reserve()).rejects.toMatchObject({
+    code: "bill.reopened",
+    params: { workingOrderId: table.tabId },
+  });
+
+  expect(await venue.db.select().from(payments)).toEqual([]);
+});
 
 it("recovers a declined checkout from disk and issues once across repeated starts", async () => {
   const { request, deps, workingOrderId } = await customerOrder();

@@ -21,6 +21,7 @@ import {
 import {
   waitingAdvanceCorrections,
   closeSettledReopenedBill,
+  refuseStoppingPendingPayment,
   warnOfClose,
 } from "./bill-reopen-close.js";
 import { clearBillRequestIfPaid } from "./bill-request.js";
@@ -72,8 +73,8 @@ async function settledMoney(
  * is settled and the box may file now, answering its figures read after the close. Answers no
  * figures but `figures` when it closes nothing. A domain refusal from the close undoes only the
  * close, so the payment or refund that settled the bill stands and the bill stays reopened.
- * Refuses as {@link refuseGoodwillGivenAway} does first, unless the press moved money, which a
- * refusal would leave unrecorded.
+ * Refuses as {@link refuseGoodwillGivenAway} and {@link refuseStoppingPendingPayment} do first,
+ * unless the press moved money, which a refusal would leave unrecorded.
  */
 export async function settleReopenedBill(
   tx: Transaction,
@@ -92,7 +93,10 @@ export async function settleReopenedBill(
   const notYet = { invoice: null, figures: options.figures };
   const moneyMoved =
     options.received !== undefined || options.moneyMoved === true || options.unattended === true;
-  if (!moneyMoved) await refuseGoodwillGivenAway(tx, deps, cfg, billId);
+  if (!moneyMoved) {
+    await refuseGoodwillGivenAway(tx, deps, cfg, billId);
+    await refuseStoppingPendingPayment(tx, deps, cfg, billId);
+  }
   const money = await settledMoney(tx, billId, options.figures);
   if (money === undefined) return notYet;
   // The start's wait is in the seat's wrapper, not in its own check, so it is asked here first.

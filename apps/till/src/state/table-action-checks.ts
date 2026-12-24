@@ -13,7 +13,12 @@ import type { BillComposition, PartyComposition, Sent } from "./bill-windows.js"
 import type { CounterError } from "./counter-error.js";
 import type { FloorJobSettled } from "./floor-job-actions.js";
 import { describePartyChange, partyOf } from "./party-change.js";
-import { isPartyOutOfDate, refusedBillIn, tableWriteError } from "./refusal-errors.js";
+import {
+  isPartyOutOfDate,
+  lineWriteError,
+  refusedBillIn,
+  tableWriteError,
+} from "./refusal-errors.js";
 import { tableBillRequests } from "./table-bill-request.js";
 import { DESTINATION_REFUSALS } from "./table-refusals.js";
 import type { TableBillNavigationHost } from "./till-table-bill-navigation.js";
@@ -25,7 +30,7 @@ import type { TableBillNavigationHost } from "./till-table-bill-navigation.js";
 export function otherBillRefused(
   error: unknown,
   onScreen: string | undefined,
-  bills: readonly PartyBill[],
+  bills: readonly Pick<PartyBill, "workingOrderId" | "billNumber" | "billName">[],
   {
     codes = DESTINATION_REFUSALS,
     among,
@@ -43,6 +48,19 @@ export function otherBillRefused(
   const bill = bills.find((each) => each.workingOrderId === workingOrderId);
   if (bill !== undefined) return billLabel(bill);
   return among === undefined ? t("table.sent_other_bill") : undefined;
+}
+
+/** {@link lineWriteError}, under the label of the bill it names when that is not `onScreen`. */
+export function namedLineError(
+  error: unknown,
+  onScreen: string | undefined,
+  bills: readonly PartyBill[],
+): CounterError {
+  const said = lineWriteError(error);
+  const bill = otherBillRefused(error, onScreen, bills);
+  return bill !== undefined && typeof said === "object" && "code" in said
+    ? { ...said, bill }
+    : said;
 }
 
 type Actions = Pick<

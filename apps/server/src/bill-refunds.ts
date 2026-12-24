@@ -36,6 +36,7 @@ import { withIssuanceTransaction } from "@waitron/core";
 import { findSubmission, requireRefundableBill } from "./bill-payments.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { wasReopened } from "./receipt-version.js";
+import { refuseStoppingPendingPayment } from "./bill-reopen-close.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
 import { reopenedOverpaid } from "./reopened-bill-money.js";
 import { readBillBalance, toRefundView } from "./bill-balance.js";
@@ -520,6 +521,7 @@ export async function refundPayment(
               ),
             };
           }
+          await refuseStoppingPendingPayment(tx, deps, cfg, workingOrderId);
           release = claimTenderRefund(deps.db, refund.id);
           return { kind: "send" as const, refundId: refund.id, provider: undefined };
         }
@@ -620,6 +622,7 @@ export async function refundPayment(
           };
         }
 
+        await refuseStoppingPendingPayment(tx, deps, cfg, workingOrderId);
         // Inside the transaction, so no loop pass runs between the insert and the claim.
         release = claimTenderRefund(deps.db, refund.id);
         return { kind: "send" as const, refundId: refund.id, provider: provider! };

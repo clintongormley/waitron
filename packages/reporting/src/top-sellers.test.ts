@@ -1121,6 +1121,43 @@ describe("computeTopSellers", () => {
     ]);
   });
 
+  it("returns only the portions of a free row each correction names, and the rest once", async () => {
+    const id = randomUUID();
+    const line = {
+      vatRate: "10.00",
+      lineTotal: "0.00",
+      lineGross: "0.00",
+      name: toastName,
+      descriptions: toastText,
+    };
+    const invoice = await seedSale(suite.db, venue, {
+      invoiceNumber: 1,
+      issuedAt: noonUtc,
+      total: "0.00",
+      lines: [{ ...line, id, quantity: "3.000" }],
+    });
+    // The last is a whole credit, which names the row's own quantity whatever left before.
+    for (const [invoiceNumber, businessDay, quantity] of [
+      [2, "2026-08-05", "-1.000"],
+      [3, "2026-08-06", "-1.000"],
+      [4, "2026-08-07", "-3.000"],
+    ] as const) {
+      await seedSale(suite.db, venue, {
+        invoiceNumber,
+        issuedAt: `${businessDay}T10:00:00.000Z`,
+        total: "0.00",
+        correctsSaleId: invoice,
+        lines: [{ ...line, quantity, correctsLineId: id }],
+      });
+    }
+    const day = (date: string) => run({ fromBusinessDay: date, toBusinessDay: date });
+
+    expect(await day(DAY)).toMatchObject([{ quantity: "3.000", total: "0.00" }]);
+    for (const date of ["2026-08-05", "2026-08-06", "2026-08-07"]) {
+      expect(await day(date)).toMatchObject([{ quantity: "-1.000", total: "0.00" }]);
+    }
+  });
+
   it("returns a dish with a whole-invoice credit of a line that stored no gross", async () => {
     const line = randomUUID();
     const invoice = await seedSale(suite.db, venue, {

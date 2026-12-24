@@ -29,6 +29,19 @@ export async function insertPendingDiscount(
   return inserted!.id;
 }
 
+/** Moves each of the discounts `ids` `by` positions later. */
+export async function shiftPendingDiscounts(
+  tx: Transaction,
+  ids: readonly string[],
+  by: number,
+): Promise<void> {
+  if (ids.length === 0 || by === 0) return;
+  await tx
+    .update(billDiscounts)
+    .set({ position: sql`${billDiscounts.position} + ${by}` })
+    .where(inArray(billDiscounts.id, [...ids]));
+}
+
 /**
  * Deletes the rows `ids`. Each row shared from one of them, and not deleted with it, is first
  * linked to the row that one was shared from instead.

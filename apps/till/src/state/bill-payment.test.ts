@@ -550,7 +550,11 @@ describe("refusalOf", () => {
         workingOrderId: "wo-4",
         discounts: [discount, "not a discount"],
       }),
-    ).toEqual({ code: "adjustment.no_longer_applies", discounts: [discount] });
+    ).toEqual({
+      code: "adjustment.no_longer_applies",
+      workingOrderId: "wo-4",
+      discounts: [discount],
+    });
     expect(refusalOf({ code: "adjustment.no_longer_applies", discounts: "d-50" })).toEqual({
       code: "adjustment.no_longer_applies",
     });

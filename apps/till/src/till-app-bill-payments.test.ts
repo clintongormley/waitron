@@ -11340,6 +11340,29 @@ describe("till-app: giving back a bill payment", () => {
     );
   });
 
+  it.each([
+    ["wo-5", "Bill 2: This order already has a card payment in progress."],
+    ["wo-unlisted", "Another bill: This order already has a card payment in progress."],
+    ["wo-4", "This order already has a card payment in progress."],
+  ])(
+    "names the bill a refund waits for when it is another one: %s",
+    async (workingOrderId, said) => {
+      const el = await askRefund(
+        {
+          getPartyBills: vi
+            .fn()
+            .mockResolvedValue([partly, billOf({ workingOrderId: "wo-5", billNumber: 2 })]),
+          refundBillPayment: vi
+            .fn()
+            .mockRejectedValue({ code: "order.payment_in_flight", status: 409, workingOrderId }),
+        },
+        cashPaid,
+      );
+
+      expect(inRefund(el, "wt-form-actions")!.error).toBe(said);
+    },
+  );
+
   it.each(["en-GB", "es-ES"])(
     "says a refund was refused by a box handing over, in %s",
     async (locale) => {
@@ -12536,6 +12559,64 @@ describe("A773 unsent-dish payment refusal", () => {
       expect(inDialog(el, "[data-pay-confirm]")).toBeNull();
     },
   );
+});
+
+describe("a payment refused over another bill its dishes came from", () => {
+  const overpaid = "This bill has been paid more than it comes to.";
+  it.each([
+    ["preview", "bill.overpaid", "wo-5", `Bill 2: ${overpaid}`],
+    ["take", "bill.overpaid", "wo-5", `Bill 2: ${overpaid}`],
+    [
+      "take",
+      "sale.correction_exceeds_total",
+      "wo-5",
+      "Bill 2: That is more than is left of this receipt after the money already refunded.",
+    ],
+    ["take", "bill.overpaid", "wo-4", overpaid],
+    ["preview", "bill.overpaid", "wo-unlisted", `Another bill: ${overpaid}`],
+    ["take", "bill.overpaid", "wo-unlisted", `Another bill: ${overpaid}`],
+  ])("at the %s, %s naming %s says so", async (stage, code, workingOrderId, said) => {
+    const refusal = { code, status: 409, workingOrderId };
+    const { el } = await mountApp({
+      getPartyBills: vi
+        .fn()
+        .mockResolvedValue([billOf(), billOf({ workingOrderId: "wo-5", billNumber: 2 })]),
+      ...(stage === "preview"
+        ? { previewBillPayment: refusingCash(refusal) }
+        : { takeBillPayment: vi.fn().mockRejectedValue(refusal) }),
+    });
+    await openTable(el);
+    await openDialog(el, "contribution");
+    await type(el, "amount", "40.00");
+    await type(el, "tendered", "40.00");
+    await press(el, "[data-pay-continue]");
+    await expect.poll(() => inDialog(el, "wt-form-actions")?.error, { timeout: 10_000 }).toBe(said);
+  });
+});
+
+it("a payment that may have been made is said of the bill being paid, though its resend was refused over another", async () => {
+  const { el } = await mountApp({
+    getPartyBills: vi
+      .fn()
+      .mockResolvedValue([billOf(), billOf({ workingOrderId: "wo-5", billNumber: 2 })]),
+    takeBillPayment: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
+  });
+  await openTable(el);
+  await openDialog(el, "contribution");
+  await type(el, "amount", "40.00");
+  await type(el, "tendered", "40.00");
+  await press(el, "[data-pay-continue]");
+  const said = () => inDialog(el, "wt-form-actions")?.error;
+  await expect.poll(said, { timeout: 10_000 }).toBe(t("bill_pay.unconfirmed"));
+
+  const take = vi.mocked(api.takeBillPayment);
+  take.mockClear();
+  take.mockRejectedValue({ code: "bill.overpaid", status: 409, workingOrderId: "wo-5" });
+  await press(el, "[data-pay-confirm]");
+  await expect.poll(() => take.mock.calls.length).toBe(1);
+  await flush(el, 6);
+
+  expect(said()).toBe(t("bill_pay.unconfirmed"));
 });
 
 it("A773 keeps the approved refusal when the refused payment's follow-up balance read fails", async () => {

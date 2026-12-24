@@ -2798,9 +2798,9 @@ export const en = {
     "The card payment limit is {amount} because this venue does not take tips.",
   "bill_pay.items_set_menu_dish":
     "{dishName}’s discount means it can only be paid for with its set menu.",
-  "bill_pay.items_own_bill_printed": "This cancels the existing receipt and reopens the bill.",
+  "bill_pay.items_own_bill_printed": "This corrects the existing receipt and reopens the bill.",
   "bill_pay.items_own_bill_printed_full":
-    "This cancels the invoice to {customer} and reopens the bill.",
+    "This corrects the invoice to {customer} and reopens the bill.",
   "bill_pay.items_invoice_save": "Use for this payment",
   "bill_pay.items_recipient_invalid": "The customer's details for this full invoice are invalid.",
   "bill_pay.card_declined": "The card was declined.",
@@ -5947,8 +5947,9 @@ export const es: Record<StringKey, string> = {
     "El límite de pago con esta tarjeta es de {amount} porque este local no acepta propinas.",
   "bill_pay.items_set_menu_dish":
     "Por su descuento, {dishName} solo se puede pagar junto con su menú.",
-  "bill_pay.items_own_bill_printed": "Esto anula el ticket y reabre la cuenta.",
-  "bill_pay.items_own_bill_printed_full": "Esto anula la factura a {customer} y reabre la cuenta.",
+  "bill_pay.items_own_bill_printed": "Esto corrige el ticket y reabre la cuenta.",
+  "bill_pay.items_own_bill_printed_full":
+    "Esto corrige la factura a {customer} y reabre la cuenta.",
   "bill_pay.items_invoice_save": "Usar en este cobro",
   "bill_pay.items_recipient_invalid":
     "Los datos del cliente para esta factura completa no son válidos.",

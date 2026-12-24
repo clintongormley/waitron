@@ -160,6 +160,14 @@ export async function reopenInPlace(
   });
 }
 
+/** Closes the bill's open reopening by printing it, as the till's Print does on a reopened bill. */
+export async function printReopened(venue: BillVenue, billId: string): Promise<Answer> {
+  return send(venue.app, venue.cookie, "POST", `/api/working-orders/${billId}/close-reopened`, {
+    how: "print",
+    expectedRevision: await billRevisionOf(venue, billId),
+  });
+}
+
 /** Closes the bill's open reopening as a close writes it: the reopening's row first, then the
  * bill back to the status and settled time it had. */
 export function closeReopening(venue: BillVenue, billId: string): void {
@@ -207,6 +215,37 @@ export async function invoiceOf(venue: BillVenue, billId: string) {
     tx.select().from(sales).where(eq(sales.workingOrderId, billId)),
   );
   return row!;
+}
+
+/** The rowid of the latest sale, for {@link salesSince}. */
+export function lastSaleRowid(venue: BillVenue): number {
+  const [row] = venue.db.all<{ rowid: number }>(
+    sql`select coalesce(max(rowid), 0) as rowid from sales`,
+  );
+  return row!.rowid;
+}
+
+/** Every sale filed after `rowid`, oldest first, as [its bill, the receipt it corrects, total]. */
+export function salesSince(
+  venue: BillVenue,
+  rowid: number,
+): [string | null, string | null, number][] {
+  return venue.db
+    .all<{ billId: string | null; corrects: string | null; total: number }>(
+      sql`select working_order_id as billId, corrects_sale_id as corrects, total from sales
+        where rowid > ${rowid} order by rowid`,
+    )
+    .map((sale) => [sale.billId, sale.corrects, sale.total]);
+}
+
+/** How each reopening of the bill closed, oldest first: `null` while it is open. */
+export function reopeningsOf(venue: BillVenue, billId: string): (string | null)[] {
+  return venue.db
+    .all<{ how: string | null }>(
+      sql`select closed_how as how from bill_reopenings where working_order_id = ${billId}
+        order by reopened_at, rowid`,
+    )
+    .map((row) => row.how);
 }
 
 /** Everything a split would write: the corrective and its record, the copied bill and dishes, and

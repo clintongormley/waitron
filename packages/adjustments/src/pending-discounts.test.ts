@@ -19,6 +19,7 @@ import {
   copyPendingDiscountsToParts,
   deleteDiscountsHeldOn,
   deletePendingDiscounts,
+  shiftPendingDiscounts,
   insertPendingDiscount,
   moveShare,
   placeBillDiscount,
@@ -278,6 +279,34 @@ describe("pending-discounts: the store's writer of bill_discounts", () => {
     expect((await held([order])).map(({ id }) => id)).toEqual([kept]);
     await inTx((tx) => deletePendingDiscounts(tx, []));
     expect((await held([order])).map(({ id }) => id)).toEqual([kept]);
+  });
+
+  it("moves the rows named later by the positions given, and no others", async () => {
+    const order = await bill();
+    const moved = await give({ workingOrderId: order, position: 1 });
+    const kept = await give({ workingOrderId: order, position: 2 });
+    const positions = async () =>
+      new Map(
+        (await inTx((tx) => readPendingDiscounts(tx, [order]))).map(({ id, position }) => [
+          id,
+          position,
+        ]),
+      );
+    await inTx((tx) => shiftPendingDiscounts(tx, [moved], 2));
+    expect(await positions()).toEqual(
+      new Map([
+        [moved, 3],
+        [kept, 2],
+      ]),
+    );
+    await inTx((tx) => shiftPendingDiscounts(tx, [], 2));
+    await inTx((tx) => shiftPendingDiscounts(tx, [moved], 0));
+    expect(await positions()).toEqual(
+      new Map([
+        [moved, 3],
+        [kept, 2],
+      ]),
+    );
   });
 
   it("records who approved the rows named and no others", async () => {

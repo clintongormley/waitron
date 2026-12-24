@@ -1230,6 +1230,35 @@ describe("till-app table ordering: refused and failed table actions", () => {
   );
 
   it.each([
+    ["submit-draft", "submitDraft", "wo-8", "Cuenta 2: "],
+    ["submit-draft", "submitDraft", "wo-unlisted", "Otra cuenta: "],
+    ["submit-draft", "submitDraft", "wo-7", ""],
+    ["send-lines", "sendLines", "wo-8", "Cuenta 2: "],
+  ] as const)(
+    "a %s refused over a card payment names its bill when it is another one (%s refused over %s)",
+    async (type, method, workingOrderId, label) => {
+      const bills = floorPartyBills();
+      const { el } = await mountApp({
+        ...seatedFloor(),
+        getPartyBills: vi.fn(async (partyId: string) => {
+          const [bill] = await bills(partyId);
+          return [bill, { ...bill, workingOrderId: "wo-8", billNumber: 2 }];
+        }),
+        [method]: vi
+          .fn()
+          .mockRejectedValue({ code: "order.payment_in_flight", status: 409, workingOrderId }),
+      });
+      const screen = await toTableOrder(el);
+
+      emit(screen, type, type === "submit-draft" ? await ringCoffee(el, screen) : { lineNos: [1] });
+
+      await expect
+        .poll(() => banner(el)?.textContent?.trim())
+        .toBe(`${label}${codeMessage("order.payment_in_flight")}`);
+    },
+  );
+
+  it.each([
     ["send-lines", "sendLines"],
     ["submit-draft", "submitDraft"],
   ] as const)("a %s refused because no station can make a dish says so", async (type, method) => {

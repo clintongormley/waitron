@@ -4,21 +4,23 @@ import {
   type BillSetMenuState,
   type PendingDiscountView,
 } from "@waitron/shared";
-import { cancelRefusal, readSelected, type CancelSelection } from "./cancel-selected.js";
+import {
+  cancelRefusal,
+  cancelSaid,
+  closingBill,
+  readSelected,
+  type CancelSelection,
+} from "./cancel-selected.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import type { StoredLines } from "../widgets/basket.js";
 import { isNetworkFailure, type TillApi } from "../api/client.js";
 import type { StaffMember } from "../api/device-session-api.js";
 import type { PartyBill, TableParty } from "../api/floor-api.js";
 import type { CurrentOrders, TabLine } from "../api/kitchen-api.js";
-import type {
-  CancellationRead,
-  CancelItemRequest,
-  CancelWouldClose,
-} from "../api/line-cancel-types.js";
+import type { CancellationRead, CancelItemRequest } from "../api/line-cancel-types.js";
 import type { TillSaleResult } from "../api/payments-api.js";
 import type { RefundableTender } from "../api/tender-refund-types.js";
-import { codeMessage, refusalForDisplay, isMoney } from "../i18n/codes.js";
+import { codeMessage, refusalForDisplay } from "../i18n/codes.js";
 import { failedTillRead } from "../state/first-read.js";
 import {
   counterCancelAmounts,
@@ -49,16 +51,6 @@ export type CancelItemDetail = Pick<CancellingItem, "lineId" | "lineIds" | "prep
   amountsKnown?: true;
   selection?: CancelSelection;
 };
-
-/** The bill's total before and after, when the box refused a cancel because it would close the
- * bill (`CancelWouldClose`). */
-function closingBill(error: unknown): CancelWouldClose["billTotal"] | null {
-  const refused = error as Partial<CancelWouldClose> | undefined;
-  const bill = refused?.billTotal;
-  return refused?.code === "bill.cancel_would_close" && isMoney(bill?.before) && isMoney(bill.after)
-    ? { before: bill.before, after: bill.after }
-    : null;
-}
 
 type CancellationScope = Pick<
   CancellingItem,
@@ -749,13 +741,16 @@ export class ItemCancellation {
    * the row, its amounts worked out again, saying `refusal`; closed, saying the dish changed, when
    * none of it is left to cancel on this order.
    * "row", a refusal of the row's lines: as on a table, it counts as the dish having changed only
-   * when the order, read again, lists fewer of the row's dishes. */
+   * when the order, read again, lists fewer of the row's dishes.
+   * `shown`: the sheet says `refusal` already, and is left so when the order cannot be read. */
   async #reopenCounter(
     open: CancellingItem,
-    refusal: { code: string; said?: string } | "row",
+    refusal: { code: string; said?: string; shown?: true } | "row",
   ): Promise<void> {
-    this.host.cancellingItem = { ...open, busy: true, approval: undefined, refusal: "" };
+    const kept = refusal !== "row" && refusal.shown === true;
+    if (!kept) this.host.cancellingItem = { ...open, busy: true, approval: undefined, refusal: "" };
     const read = await this.host.reloadCounterOrder(open.billId, open.session);
+    if (kept && read === "unread") return;
     const shown = this.host.cancellingItem;
     if (this.host.cancelItemRead !== undefined || (shown !== null && shown.id !== open.id)) return;
     const subject = open.lineIds ?? [open.lineId];
@@ -818,11 +813,10 @@ export class ItemCancellation {
         ? "tab.cancel_context_changed"
         : "server.internal";
     const reason = refused?.reason;
-    const display = refusalForDisplay(code, stage === "approved");
-    const said =
-      code === "tab.free_item_with_dish"
-        ? codeMessage(code, undefined, { reason })
-        : codeMessage(outOfDate ? "working_order.out_of_date" : display);
+    const shown = outOfDate
+      ? "working_order.out_of_date"
+      : refusalForDisplay(code, stage === "approved");
+    const said = cancelSaid(error, shown, open.billId, this.host.partyBills);
     const checking = this.host.billDiscounts.ask(error, {
       counter: open.counter !== undefined,
       wording: checkWording("cancel"),
@@ -991,7 +985,7 @@ export class ItemCancellation {
         this.cancellationCurrent(open)
       ) {
         if (open.counter !== undefined)
-          await this.host.reloadCounterOrder(open.billId, open.session);
+          await this.#reopenCounter(open, { code, said, shown: true });
         else await this.host.rereadAmounts(open.billId, open.visit);
       }
       if (DRAFT_REFUSALS.has(code)) await this.host.refreshBillDraft();

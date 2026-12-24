@@ -138,6 +138,8 @@ export class TillDiscountSheet extends LitElement {
   @property({ attribute: false }) received: string | null | undefined = undefined;
   /** The code of the last request's refusal. */
   @property() refusal: string | null = null;
+  /** The label of the bill the refusal names, when that is not the one being adjusted. */
+  @property({ attribute: false }) refusalBill: string | undefined = undefined;
   /** While a preview or the apply is out. */
   @property({ type: Boolean }) busy = false;
   /** What Back on the reasons is named for, on a sent dish; no Back there without it. */
@@ -241,6 +243,7 @@ export class TillDiscountSheet extends LitElement {
         target,
         reason: this.reason ?? undefined,
         oneTap: this.#asked?.oneTap === true,
+        bill: this.refusalBill,
       });
       this.shownRefusal = message;
       this.shownRefusalStep = step;

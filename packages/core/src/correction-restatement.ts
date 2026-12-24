@@ -1,22 +1,11 @@
 import "./errors.js";
 import { eq } from "drizzle-orm";
-import { saleLines, sales } from "@waitron/db";
+import { saleLines } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import type { VatBreakdownLine } from "@waitron/fiscal";
-import {
-  AppError,
-  centsToDecimal,
-  decimalToBasisPoints,
-  decimalToCents,
-  stringToCents,
-} from "@waitron/shared";
+import { AppError, centsToDecimal, decimalToBasisPoints, decimalToCents } from "@waitron/shared";
 import type { SaleId } from "@waitron/shared";
-import {
-  correctionTargetFor,
-  earlierCorrectionsOf,
-  latestVersionOf,
-  type EarlierCorrections,
-} from "./correction-target.js";
+import type { EarlierCorrections } from "./correction-target.js";
 import { checkPartialCorrectionBreakdown } from "./partial-correction-breakdown.js";
 import { deriveVatBreakdown, type RecordSaleLine } from "./record-sale.js";
 import {
@@ -74,34 +63,6 @@ export function correctionSplit(request: RestatementRequest): VatBreakdownLine[]
   return request.wholeInvoice === true
     ? undefined
     : deriveVatBreakdown(request.total, request.lines);
-}
-
-/**
- * Whether `recordCorrection` would file `request` as a restatement: through the same
- * {@link restatementFor}, from the same stored invoice. A whole credit never is. It throws what
- * `recordCorrection` would throw on the way there: `sale.not_found`, a split it refuses, or
- * `sale.correction_history_unusable` or `sale.correction_breakdown_invalid` from the figures.
- */
-export async function canRestateCorrection(
-  tx: Transaction,
-  request: RestatementRequest,
-): Promise<boolean> {
-  const vatBreakdown = correctionSplit(request);
-  if (vatBreakdown === undefined) return false;
-  const correctsSaleId = await correctionTargetFor(tx, request.correctsSaleId);
-  const [invoice] = await tx
-    .select({ total: sales.total, vatBreakdown: sales.vatBreakdown })
-    .from(sales)
-    .where(eq(sales.id, correctsSaleId));
-  if (invoice === undefined) throw new AppError("sale.not_found", { saleId: correctsSaleId });
-  const basis: RestatementBasis = {
-    correctsSaleId,
-    rectifiesSaleId: await latestVersionOf(tx, correctsSaleId),
-    invoice,
-    earlier: await earlierCorrectionsOf(tx, correctsSaleId),
-  };
-  const change = { totalCents: stringToCents(request.total), lines: request.lines, vatBreakdown };
-  return (await restatementFor(tx, basis, change)) !== null;
 }
 
 /**

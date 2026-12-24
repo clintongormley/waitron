@@ -1,10 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { saleLines, sales, workingOrderLines, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { decimal, negateDecimal } from "@waitron/shared";
 import { insertPartyBill } from "./parties.js";
 import { payForItems, previewPayForItems, type ItemPick } from "./pay-for-items.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
@@ -12,6 +11,7 @@ import { parkOrder } from "./working-order-open.js";
 import { markServed } from "./working-order-serving.js";
 import { moveDishes } from "./testing/bill-action-fixture.js";
 import { takeBillPayment } from "./testing/bill-payment-fixture.js";
+import { expectZeroSubstitution } from "./testing/zero-substitution.js";
 import { crystallised, discountRowsHeldOn, holdDiscount } from "./testing/bill-discounts.js";
 import { COMP_BILL_REASON, reasonIdOf } from "./testing/cancel-line.js";
 import { placeGroups } from "./testing/group-submit-fixture.js";
@@ -689,8 +689,7 @@ describe("Pay for items of set menus on a printed bill, whose dishes the payment
     const newBill = await pay(bill, picks, "19.00");
 
     expect(await totalOf(newBill)).toBe("19.00");
-    const [reopened] = await reopenedFrom(bill.tabId);
-    expect(await totalOf(reopened!)).toBe("6.00");
+    expect(await totalOf(bill.tabId)).toBe("6.00");
   });
 
   it("takes a comped dish without the Soup its set menu held, which the reopened bill keeps at 6.00", async () => {
@@ -713,8 +712,7 @@ describe("Pay for items of set menus on a printed bill, whose dishes the payment
       { what: "Sirloin", price: 0, in: null },
       { what: "Water", price: 200, in: null },
     ]);
-    const [reopened] = await reopenedFrom(bill.tabId);
-    expect((await specGrouping(spec, reopened!)).rows).toEqual([
+    expect((await specGrouping(spec, bill.tabId)).rows).toEqual([
       { what: "Soup", price: 600, in: null },
     ]);
   });
@@ -753,10 +751,18 @@ describe("Pay for items of set menus on a printed bill, whose dishes the payment
       preview: openPreview,
       paid: await totalOf(openPaid),
     });
-    expect(await reopenedFrom(printedBill.bill.tabId)).toHaveLength(1);
+    // Reopened in place, the move would break the Daily's 10%, which the till cannot yet remove.
+    expect(
+      venue.db.all(sql`select closed_how as how from bill_reopenings
+        where working_order_id = ${printedBill.bill.tabId}`),
+    ).toEqual([]);
+    expect(
+      venue.db.all(sql`select count(*) as copies from working_orders
+        where reopened_from = ${printedBill.bill.tabId}`),
+    ).toEqual([{ copies: 1 }]);
   });
 
-  it("pays stopped Soup on its own and credits the original printed bill", async () => {
+  it("pays stopped Soup on its own and files a 0.00 substitution of the original printed bill", async () => {
     const bill = await seatedBill("Soup", "Hake");
     const soup = await specLineId(spec, bill.tabId, "Soup");
     await cancelSpecLineKeepingCharge(spec, bill.tabId, soup);
@@ -781,23 +787,8 @@ describe("Pay for items of set menus on a printed bill, whose dishes the payment
       .innerJoin(sales, eq(sales.id, saleLines.saleId))
       .where(eq(sales.workingOrderId, paid));
     expect(paidLines).toEqual([{ name: "Soup", gross: 600 }]);
-    const [reopened] = await reopenedFrom(bill.tabId);
-    expect(await totalOf(reopened!)).toBe("14.00");
-    const [issued] = await venue.db.select().from(sales).where(eq(sales.id, original.saleId));
-    const credits = await venue.db
-      .select({ total: sales.total, vat: sales.vatBreakdown })
-      .from(sales)
-      .where(eq(sales.correctsSaleId, original.saleId));
-    expect(credits).toEqual([
-      {
-        total: -1400,
-        vat: issued!.vatBreakdown.map(({ rate, base, tax }) => ({
-          rate,
-          base: negateDecimal(decimal(base)),
-          tax: negateDecimal(decimal(tax)),
-        })),
-      },
-    ]);
+    expect(await totalOf(bill.tabId)).toBe("14.00");
+    await expectZeroSubstitution(venue.db, original.saleId, paid, [["Soup", 1000]]);
   });
 
   it("refuses every dish chosen one by one, and reopens nothing", async () => {

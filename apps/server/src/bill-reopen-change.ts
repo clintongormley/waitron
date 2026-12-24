@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import {
   correctionTargetFor,
   receiptGrosses,
@@ -83,6 +83,9 @@ interface ChargedRow extends Charge {
   dishLineIds: string[];
   /** In cents, what give-backs took off the row ({@link readClosed}); no change line may take it. */
   goodwill: number;
+  /** On a row the invoice charged 0.00, in thousandths, how much of it no 0.00 line has named
+   * yet; null on any other row, and on one copied from a row charged above 0.00. */
+  zeroLeft: number | null;
 }
 
 /** One priced row's share that falls to one {@link Slot}. */
@@ -145,14 +148,14 @@ export async function changeSinceLastClose(
   deps: { clock: TrustedClock; backend: FiscalBackend },
   cfg: TradingContext,
   billId: string,
-  options: { dishesOnly?: true } = {},
+  options: { dishesOnly?: true; asked?: boolean } = {},
 ): Promise<ReopenedBillChange> {
   const { invoiceId: correctsSaleId, ownId } = await invoiceReopened(tx, billId);
   const advances: BillAdvances = options.dishesOnly
     ? { credits: new Map(), payments: new Map() }
     : await readBillAdvances(tx, [billId]);
   const invoice = await priceForIssuance(tx, deps.clock, deps.backend, cfg, billId, {
-    asked: !options.dishesOnly,
+    asked: options.asked ?? !options.dishesOnly,
     offSaleToo: options.dishesOnly,
     advances,
   }).catch((error: unknown) => {
@@ -173,6 +176,14 @@ export async function changeSinceLastClose(
       )
     : closed.figures;
   const slots = slotsOf(closed, invoice);
+  const onBill = new Map(
+    (
+      await tx
+        .select({ id: workingOrderLines.id, quantity: workingOrderLines.quantity })
+        .from(workingOrderLines)
+        .where(eq(workingOrderLines.workingOrderId, billId))
+    ).map(({ id, quantity }) => [id, quantity]),
+  );
 
   const { priced, deductions } = changedDeductions(
     closed.deductions,
@@ -188,11 +199,11 @@ export async function changeSinceLastClose(
     })),
   });
   const rates = new Set(vatBreakdown.map((group) => decimalToBasisPoints(group.rate)));
-  let drafts = draftsOf(slots, new Set(), billId);
+  let drafts = draftsOf(slots, new Set(), billId, onBill);
   // Core refuses a split that moves at a rate holding no line (`checkPartialCorrectionBreakdown`).
   const represented = new Set([...drafts, ...deductions].map((draft) => draft.rate));
   const bare = new Set([...rates].filter((rate) => !represented.has(rate)));
-  if (bare.size > 0) drafts = draftsOf(slots, bare, billId);
+  if (bare.size > 0) drafts = draftsOf(slots, bare, billId, onBill);
   drafts.push(...deductions);
   const split = [
     ...vatBreakdown,
@@ -218,11 +229,10 @@ export async function changeSinceLastClose(
     split,
     identities: drafts.map(({ dishLineIds }) => ({ dishLineIds })),
     changed: split.length > 0,
-    onlyMovedOff: await onlyMovedOff(
-      tx,
-      billId,
+    onlyMovedOff: onlyMovedOff(
       lines.map((line) => line.correctsLineId ?? null),
       closed.dishLines,
+      onBill,
     ),
   };
 }
@@ -279,21 +289,12 @@ function changedDeductions(
   return { priced, deductions };
 }
 
-async function onlyMovedOff(
-  tx: Transaction,
-  billId: string,
+function onlyMovedOff(
   named: readonly (string | null)[],
   dishLinesOf: ReadonlyMap<string, string[]>,
-): Promise<boolean> {
+  onBill: ReadonlyMap<string, number>,
+): boolean {
   if (named.length === 0 || named.includes(null)) return false;
-  const onBill = new Set(
-    (
-      await tx
-        .select({ id: workingOrderLines.id })
-        .from(workingOrderLines)
-        .where(eq(workingOrderLines.workingOrderId, billId))
-    ).map(({ id }) => id),
-  );
   return named.every((row) => {
     const dishes = dishLinesOf.get(row!) ?? [];
     return dishes.length > 0 && dishes.every((dish) => !onBill.has(dish));
@@ -338,18 +339,71 @@ export async function refuseGoodwillGivenAway(
   if (isAppError(refused) && refused.code === "bill.dish_holds_goodwill") throw refused;
 }
 
+/** A reopened bill as last closed, read as {@link changeSinceLastClose} reads it. */
+export type LastClosed = { billId: string; closed: Awaited<ReturnType<typeof readClosed>> };
+
 /**
- * The dish lines the reopened bill `billId` charges as last closed, read as
- * {@link changeSinceLastClose} reads them: those of a row still charged above 0.00.
- * Throws as it does for a bill whose invoice it cannot read.
+ * The reopened bill `billId` as last closed. Throws as {@link changeSinceLastClose} does for a bill
+ * whose invoice it cannot read.
  */
-export async function dishLinesStillCharged(tx: Transaction, billId: string): Promise<Set<string>> {
+export async function readLastClosed(tx: Transaction, billId: string): Promise<LastClosed> {
   const { invoiceId, ownId } = await invoiceReopened(tx, billId);
-  const closed = await readClosed(tx, invoiceId, ownId);
+  return { billId, closed: await readClosed(tx, invoiceId, ownId) };
+}
+
+/**
+ * The dish lines the reopened bill charges as last closed: those of a row still charged above
+ * 0.00, or of a receipt row charged 0.00 that 0.00 lines have not named whole, unless it was copied
+ * from a row charged above 0.00.
+ */
+export function dishLinesStillCharged({ closed }: LastClosed): Set<string> {
   return new Set(
-    [...closed.receipt, ...closed.added]
-      .filter(({ gross }) => gross > 0)
-      .flatMap(({ dishLineIds }) => dishLineIds),
+    [
+      ...closed.receipt.filter(({ gross, zeroLeft }) => gross === 0 && (zeroLeft ?? 0) > 0),
+      ...[...closed.receipt, ...closed.added].filter(({ gross }) => gross > 0),
+    ].flatMap(({ dishLineIds }) => dishLineIds),
+  );
+}
+
+/**
+ * The products (`productKey`) that rows of the reopened bill as last closed linking no dish line
+ * still charge more of than the bill holds in lines no such row links: by quantity, a priced row in
+ * proportion to the money left of it, a row charged 0.00 by what no 0.00 line has named.
+ */
+export async function productsChargedBeyondHeld(
+  tx: Transaction,
+  { billId, closed }: LastClosed,
+): Promise<Set<string>> {
+  const charged = new Map<string, number>();
+  for (const { row, gross, dishLineIds, zeroLeft } of [...closed.receipt, ...closed.added]) {
+    if (dishLineIds.length > 0) continue;
+    const quantity =
+      row.lineGross === 0
+        ? (zeroLeft ?? 0)
+        : gross <= 0
+          ? 0
+          : row.lineGross === null
+            ? row.quantity
+            : Math.round((row.quantity * gross) / row.lineGross);
+    const key = productKey(row);
+    charged.set(key, (charged.get(key) ?? 0) + quantity);
+  }
+  const linked = new Set([...closed.dishLines.values()].flat());
+  const held = new Map<string, number>();
+  for (const line of await tx
+    .select({
+      id: workingOrderLines.id,
+      productId: workingOrderLines.productId,
+      name: workingOrderLines.name,
+      variantName: workingOrderLines.variantName,
+      quantity: workingOrderLines.quantity,
+    })
+    .from(workingOrderLines)
+    .where(eq(workingOrderLines.workingOrderId, billId)))
+    if (!linked.has(line.id))
+      held.set(productKey(line), (held.get(productKey(line)) ?? 0) + line.quantity);
+  return new Set(
+    [...charged].filter(([key, quantity]) => quantity > (held.get(key) ?? 0)).map(([key]) => key),
   );
 }
 
@@ -417,12 +471,20 @@ async function invoiceReopened(
 /** The bill as last closed: what stands of the invoice at each rate, and its rows, the advances
  * taken off left out, with what its corrections took off each and added. A give-back's correction
  * is left out of both, but for an advance deduction it reversed, and each row says what give-backs
- * took off it. */
+ * took off it. A replacement is read with the corrections of the invoice it replaced, as core's
+ * `earlierCorrectionsOf` counts them: it repeats that invoice whole. */
 async function readClosed(tx: Transaction, invoiceId: SaleId, ownId: SaleId) {
   const [invoice] = await tx
-    .select({ total: sales.total, vatBreakdown: sales.vatBreakdown })
+    .select({
+      total: sales.total,
+      vatBreakdown: sales.vatBreakdown,
+      replacedId: sql<
+        string | null
+      >`case when ${sales.replacesOriginal} = 1 then ${sales.correctsSaleId} end`,
+    })
     .from(sales)
     .where(eq(sales.id, invoiceId));
+  const replacedId = invoice!.replacedId;
   // A give-back leaves the bill charging its dishes in full, whether or not it named them, so it is
   // not a change to charge back: the guest keeps it.
   const corrections = await tx
@@ -433,7 +495,7 @@ async function readClosed(tx: Transaction, invoiceId: SaleId, ownId: SaleId) {
       givenBack: givenBackSql(sql`${sales}`),
     })
     .from(sales)
-    .where(correctivesOf(sql`${sales}`, sql`${invoiceId}`));
+    .where(correctivesOf(sql`${sales}`, sql`${replacedId ?? invoiceId}`));
   const givenBack = new Set(corrections.filter((row) => row.givenBack).map(({ id }) => id));
   let figures = corrections
     .filter(({ id }) => !givenBack.has(id))
@@ -444,8 +506,14 @@ async function readClosed(tx: Transaction, invoiceId: SaleId, ownId: SaleId) {
     .from(saleLines)
     .innerJoin(sales, eq(sales.id, saleLines.saleId))
     .where(inArray(sales.id, saleIds))
-    // As this box wrote them: a line taking an added dish off follows the one that added it.
-    .orderBy(sql`${sales}.rowid`, asc(saleLines.lineNo));
+    // The invoice's own rows, then as this box wrote them: a line taking an added dish off follows
+    // the one that added it, and a replacement after the replaced invoice's corrections.
+    .orderBy(sql`${sales.id} <> ${invoiceId}`, sql`${sales}.rowid`, asc(saleLines.lineNo));
+  const copyOf = await copiesOfReplaced(
+    tx,
+    replacedId,
+    rows.filter(({ line }) => line.saleId === invoiceId).map(({ line }) => line),
+  );
   const dishLines = await dishLinesOfRows(
     tx,
     ownId,
@@ -468,7 +536,9 @@ async function readClosed(tx: Transaction, invoiceId: SaleId, ownId: SaleId) {
         part: Math.max(line.setMenuPart ?? 0, 0),
         dishLineIds: dishLines.get(line.id) ?? [],
         goodwill: 0,
+        zeroLeft: null,
       };
+      if (line.saleId === invoiceId && charged.gross === 0) charged.zeroLeft = line.quantity;
       if (
         line.saleId === invoiceId ||
         (line.advanceRole === "deduction" && line.correctsLineId === null)
@@ -482,7 +552,12 @@ async function readClosed(tx: Transaction, invoiceId: SaleId, ownId: SaleId) {
         continue;
       }
       const addition = added.get(line.correctsLineId);
-      const named = addition ?? receipt.get(line.correctsLineId) ?? unusable();
+      const named =
+        addition ??
+        receipt.get(copyOf.get(line.correctsLineId) ?? line.correctsLineId) ??
+        unusable();
+      named.zeroLeft =
+        named.zeroLeft === null || charged.gross !== 0 ? null : named.zeroLeft + line.quantity;
       if (givenBack.has(line.saleId)) {
         named.goodwill -= charged.gross;
         // An advance it put back on the bill is not money given away: the bill no longer deducts it.
@@ -497,7 +572,10 @@ async function readClosed(tx: Transaction, invoiceId: SaleId, ownId: SaleId) {
       named.part += line.setMenuPart ?? 0;
     }
   }
-  if (ownId !== invoiceId) figures = await keepEarlierGivenBack(tx, ownId, receipt, figures);
+  if (ownId !== invoiceId) {
+    figures = await keepEarlierGivenBack(tx, ownId, receipt, figures);
+    await leaveOutEarlierLeft(tx, ownId, receipt, copyOf);
+  }
   return {
     figures,
     deductions: [...receipt.values()].filter(
@@ -508,6 +586,71 @@ async function readClosed(tx: Transaction, invoiceId: SaleId, ownId: SaleId) {
     added: [...added.values()],
     dishLines,
   };
+}
+
+/** By the row of the replaced invoice `replacedId`, the row of `replacement` of its number, which
+ * repeats it; none when nothing was replaced. */
+async function copiesOfReplaced(
+  tx: Transaction,
+  replacedId: string | null,
+  replacement: readonly StoredLine[],
+): Promise<Map<string, string>> {
+  if (replacedId === null) return new Map();
+  const byNumber = new Map(replacement.map(({ lineNo, id }) => [lineNo, id]));
+  const rows = await tx
+    .select({ id: saleLines.id, lineNo: saleLines.lineNo })
+    .from(saleLines)
+    .where(eq(saleLines.saleId, replacedId));
+  return new Map(rows.map(({ id, lineNo }) => [id, byNumber.get(lineNo)!]));
+}
+
+/**
+ * Lowers `zeroLeft` of the rows of an invoice copied from the bill's own sale `ownId` by what 0.00
+ * lines named before the copy, which repeats every row in its whole quantity; null for a row copied
+ * from one charged above 0.00.
+ */
+async function leaveOutEarlierLeft(
+  tx: Transaction,
+  ownId: SaleId,
+  receipt: ReadonlyMap<string, ChargedRow>,
+  copyOf: ReadonlyMap<string, string>,
+) {
+  const zeros = [...receipt.values()].filter(({ zeroLeft }) => zeroLeft !== null);
+  if (zeros.length === 0) return;
+  const named = await tx
+    .select({ row: sql<string>`${saleLines.correctsLineId}`, quantity: saleLines.quantity })
+    .from(saleLines)
+    .innerJoin(billReopenings, eq(billReopenings.correctiveSaleId, saleLines.saleId))
+    .innerJoin(sales, eq(sales.workingOrderId, billReopenings.workingOrderId))
+    .where(
+      and(eq(sales.id, ownId), eq(saleLines.lineGross, 0), isNotNull(saleLines.correctsLineId)),
+    );
+  // Those naming an invoice row, or the replaced invoice's, `readClosed` has counted.
+  const earlier = named.filter(({ row }) => !receipt.has(row) && !copyOf.has(row));
+  const sourceOf = await copiedRowSources(tx, ownId, [
+    ...zeros.map(({ row }) => row.id),
+    ...earlier.map(({ row }) => row),
+  ]);
+  const free = await tx
+    .select({ id: saleLines.id })
+    .from(saleLines)
+    .where(
+      and(
+        inArray(
+          saleLines.id,
+          zeros.map(({ row }) => sourceOf.get(row.id)!),
+        ),
+        eq(saleLines.lineGross, 0),
+      ),
+    );
+  for (const entry of zeros) {
+    const source = sourceOf.get(entry.row.id)!;
+    entry.zeroLeft = free.some(({ id }) => id === source)
+      ? earlier
+          .filter(({ row }) => sourceOf.get(row) === source)
+          .reduce((left, { quantity }) => left + quantity, entry.zeroLeft!)
+      : null;
+  }
 }
 
 /**
@@ -557,7 +700,15 @@ async function keepEarlierGivenBack(
       let copy = copyOf.get(source);
       if (copy === undefined) {
         const row = sourceRows.find(({ id }) => id === source)!;
-        copy = { row, gross: 0, base: 0, part: 0, dishLineIds: dishesOf.get(row.id)!, goodwill: 0 };
+        copy = {
+          row,
+          gross: 0,
+          base: 0,
+          part: 0,
+          dishLineIds: dishesOf.get(row.id)!,
+          goodwill: 0,
+          zeroLeft: null,
+        };
         copyOf.set(source, copy);
         receipt.set(row.id, copy);
       }
@@ -654,13 +805,23 @@ function sharesOf(
 /** The change lines of `slots`: the receipt's rows charged less in their order, then added rows
  * charged less, then what is charged more or for the first time in the bill's order. A slot at one
  * of `regroup`'s rates charged the same but on rows whose base differs is taken off whole and
- * charged again. Refuses `bill.dish_holds_goodwill` when a row would give up what give-backs took
+ * charged again. A receipt row charged 0.00 whose dish lines the bill (`onBill`, their quantities
+ * by id) holds fewer of than 0.00 lines have left of it is named by a 0.00 line for the difference. Refuses `bill.dish_holds_goodwill` when a row would give up what give-backs took
  * off it. */
-function draftsOf(slots: readonly Slot[], regroup: ReadonlySet<number>, billId: string): Draft[] {
+function draftsOf(
+  slots: readonly Slot[],
+  regroup: ReadonlySet<number>,
+  billId: string,
+  onBill: ReadonlyMap<string, number>,
+): Draft[] {
   const named: { lineNo: number; draft: Draft }[] = [];
   const lowered: Draft[] = [];
   const raised: { lineNo: number; draft: Draft }[] = [];
   for (const slot of slots) {
+    for (const entry of slot.receipt) {
+      const draft = leftAtZero(slot, entry, onBill);
+      if (draft !== null) named.push({ lineNo: entry.row.lineNo, draft });
+    }
     const now = sum(slot.priced);
     const was = sum([...slot.receipt, ...slot.added]);
     if (was.gross < 0) unusable();
@@ -709,6 +870,32 @@ function draftsOf(slots: readonly Slot[], regroup: ReadonlySet<number>, billId: 
   const inOrder = (drafts: { lineNo: number; draft: Draft }[]) =>
     drafts.sort((a, b) => a.lineNo - b.lineNo).map(({ draft }) => draft);
   return [...inOrder(named), ...lowered, ...inOrder(raised)];
+}
+
+/** The 0.00 line naming `entry` when it was charged 0.00 and the bill holds less of its dish lines
+ * than 0.00 lines have left of it, for the difference; else null. */
+function leftAtZero(
+  slot: Slot,
+  entry: ChargedRow,
+  onBill: ReadonlyMap<string, number>,
+): Draft | null {
+  const held = entry.dishLineIds.reduce((sum, id) => sum + (onBill.get(id) ?? 0), 0);
+  const gone = (entry.zeroLeft ?? 0) - held;
+  if (entry.gross !== 0 || entry.dishLineIds.length === 0 || gone <= 0) return null;
+  return {
+    rate: slot.rate,
+    gross: 0,
+    base: 0,
+    source: entry.row.id,
+    parent: entry.row.parentLineId,
+    dishLineIds: [],
+    line: {
+      ...storedLineFacts(entry.row),
+      quantity: thousandthsToDecimal(-gone),
+      correctsLineId: entry.row.id,
+      setMenuPart: null,
+    },
+  };
 }
 
 /** How much of `off`, taken from `entry`, comes off the divided set menu's part it holds, when the

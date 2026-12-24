@@ -1,30 +1,28 @@
 import { and, eq, isNull } from "drizzle-orm";
-import {
-  canRestateCorrection,
-  correctionTargetNamesACustomer,
-  type RestatementRequest,
-} from "@waitron/core";
+import { correctionTargetNamesACustomer } from "@waitron/core";
 import { billReopenings, workingOrders, type Transaction } from "@waitron/db";
-import { saleId as brandSaleId } from "@waitron/shared";
+import { saleId as brandSaleId, type SaleId } from "@waitron/shared";
 import { invoicedCustomer } from "./split-after-print.js";
 
 /**
  * What a reopened bill's correction of `request.correctsSaleId` adds when that invoice is a full
  * invoice; nothing for a receipt. A whole credit says `other` (an R4 to zero). A change that only
  * takes off rows whose dishes all moved to other bills (`onlyMovedOff`, as
- * `ReopenedBillChange` reads it) says `other` (an R4 by substitution) when core would file it as a
- * restatement, and every other change `article_80` (an R1), so core never meets `other` on a
- * correction it would file by differences.
+ * `ReopenedBillChange` reads it) says `other_if_restated`, so core files an R4 by substitution when
+ * it restates and an R1 by differences otherwise; every other change says `article_80` (an R1).
  */
 export async function fullInvoiceCorrectionFields(
   tx: Transaction,
-  request: RestatementRequest,
+  request: { correctsSaleId: SaleId; wholeInvoice?: boolean },
   onlyMovedOff: boolean,
-): Promise<{ fullInvoice: true; reason: "article_80" | "other" } | null> {
+): Promise<{
+  fullInvoice: true;
+  reason: "article_80" | "other" | "other_if_restated";
+} | null> {
   if (!(await correctionTargetNamesACustomer(tx, request.correctsSaleId))) return null;
-  const other =
-    request.wholeInvoice === true || (onlyMovedOff && (await canRestateCorrection(tx, request)));
-  return { fullInvoice: true, reason: other ? "other" : "article_80" };
+  const reason =
+    request.wholeInvoice === true ? "other" : onlyMovedOff ? "other_if_restated" : "article_80";
+  return { fullInvoice: true, reason };
 }
 
 /**

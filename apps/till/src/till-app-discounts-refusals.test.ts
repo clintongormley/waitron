@@ -39,6 +39,7 @@ import {
 import {
   menuGone,
   refused,
+  refusingPreview,
   heldMenu,
   sheet,
   inSheet,
@@ -571,7 +572,7 @@ async function placedCounter(over: Record<string, unknown> = {}) {
       .mockResolvedValue(
         balanceOf({ workingOrderId: "wo-42", total: "10.80", outstanding: "10.80" }),
       ),
-    previewBillPayment: vi.fn().mockRejectedValue(refused(tenCut)),
+    previewBillPayment: refusingPreview(tenCut),
     listAdjustmentReasons: vi.fn().mockResolvedValue(reasons),
     ...over,
   });

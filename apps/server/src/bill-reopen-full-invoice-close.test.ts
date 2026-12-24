@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { eq, or, sql } from "drizzle-orm";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { correctionTargetFor } from "@waitron/core";
@@ -33,20 +33,6 @@ import {
   revisionOf,
 } from "./testing/split-after-print-fixture.js";
 import { offerProducts } from "./testing/zone-offers.js";
-
-// Each answer the close's pre-check gives, to compare with what core then filed.
-const preChecks = vi.hoisted(() => [] as boolean[]);
-vi.mock("@waitron/core", async (importOriginal) => {
-  const real = await importOriginal<typeof import("@waitron/core")>();
-  return {
-    ...real,
-    canRestateCorrection: async (...args: Parameters<typeof real.canRestateCorrection>) => {
-      const answer = await real.canRestateCorrection(...args);
-      preChecks.push(answer);
-      return answer;
-    },
-  };
-});
 
 let venue: OrderVenue;
 
@@ -192,27 +178,11 @@ async function dishesOnTwoLiveDocuments(...billIds: string[]) {
   return [...docsOf].filter(([, docs]) => docs.size > 1).map(([dish]) => ({ dish }));
 }
 
-/** Checks what each pre-check answered since `from` against what core filed for `filed`. */
-function expectPreCheckAgrees(
-  from: number,
-  filed: { reason: string | null; restatesSaleId: string | null; recordType: string },
-) {
-  const answers = preChecks.slice(from);
-  expect(answers).toHaveLength(1);
-  if (answers[0]) {
-    expect(filed).toMatchObject({ reason: "other", recordType: "R4" });
-    expect(filed.restatesSaleId).not.toBeNull();
-  } else {
-    expect(filed).toMatchObject({ reason: "article_80", recordType: "R1", restatesSaleId: null });
-  }
-}
-
 describe("closing a reopened full invoice", () => {
   it("files one R1 by substitution when an amount changed and no dish moved", async () => {
     const { billId, invoiceId } = await reopenedFullInvoice("Steak", "House salad");
     await giveAway(billId, "House salad");
     const before = lastSaleRowid();
-    const asked = preChecks.length;
 
     ok(await closeReopened(billId));
 
@@ -227,7 +197,6 @@ describe("closing a reopened full invoice", () => {
       }),
     ]);
     expect(filed[0]!.restatesSaleId).not.toBeNull();
-    expect(preChecks.length).toBe(asked);
     expect(reopeningOf(billId)).toEqual({ closedHow: "printed", corrective: filed[0]!.id });
     expect(
       venue.db.all(sql`select sale_id as id from print_jobs where sale_id = ${filed[0]!.id}`),
@@ -238,7 +207,6 @@ describe("closing a reopened full invoice", () => {
     const { party, billId, invoiceId } = await reopenedFullInvoice("Steak", "House salad", "Tarta");
     const other = await moveToNewBill(party, "Tarta");
     const before = lastSaleRowid();
-    const asked = preChecks.length;
 
     ok(await printBill(venue, party, other));
 
@@ -246,8 +214,11 @@ describe("closing a reopened full invoice", () => {
     expect(filed).toEqual([
       expect.objectContaining({
         correctsSaleId: invoiceId,
+        restatesSaleId: invoiceId,
         reason: "other",
         customer: customerOf(invoiceId),
+        total: -1800,
+        restatedTotal: 3700,
         recordType: "R4",
         correctionKind: "S",
       }),
@@ -255,10 +226,11 @@ describe("closing a reopened full invoice", () => {
         workingOrderId: other,
         correctsSaleId: null,
         customer: customerOf(invoiceId),
+        total: 1800,
         recordType: "F1",
       }),
     ]);
-    expectPreCheckAgrees(asked, filed[0]!);
+    expect(linesOf(filed[0]!.id)).toEqual([{ name: "Tarta", gross: -1800 }]);
     expect(reopeningOf(billId)).toEqual({ closedHow: "split", corrective: filed[0]!.id });
     expect(await dishesOnTwoLiveDocuments(billId, other)).toEqual([]);
   });
@@ -347,7 +319,6 @@ describe("closing a reopened full invoice", () => {
     const { party, billId, invoiceId } = await reopenedFullInvoiceCorrectedByDifferences();
     const other = await moveToNewBill(party, "Tarta");
     const before = lastSaleRowid();
-    const asked = preChecks.length;
 
     ok(await printBill(venue, party, other));
 
@@ -356,13 +327,21 @@ describe("closing a reopened full invoice", () => {
       expect.objectContaining({
         correctsSaleId: invoiceId,
         reason: "article_80",
+        customer: customerOf(invoiceId),
+        total: -1300,
         restatesSaleId: null,
+        restatedTotal: null,
         recordType: "R1",
         correctionKind: "I",
       }),
-      expect.objectContaining({ workingOrderId: other, recordType: "F1" }),
+      expect.objectContaining({
+        workingOrderId: other,
+        customer: customerOf(invoiceId),
+        total: 1800,
+        recordType: "F1",
+      }),
     ]);
-    expectPreCheckAgrees(asked, filed[0]!);
+    expect(linesOf(filed[0]!.id)).toEqual([{ name: "Tarta", gross: -1300 }]);
     expect(await dishesOnTwoLiveDocuments(billId, other)).toEqual([]);
   });
 
@@ -430,7 +409,6 @@ describe("closing a reopened full invoice another document replaced", () => {
     ok(await reopenInPlace(venue, party.tabId));
     const other = await moveToNewBill(party, "Tarta");
     const before = lastSaleRowid();
-    const asked = preChecks.length;
 
     ok(await printBill(venue, party, other));
 
@@ -438,6 +416,7 @@ describe("closing a reopened full invoice another document replaced", () => {
     expect(filed).toEqual([
       expect.objectContaining({
         correctsSaleId: movedId,
+        restatesSaleId: movedId,
         reason: "other",
         customer: LIGHTHOUSE.taxId,
         total: -1800,
@@ -453,7 +432,6 @@ describe("closing a reopened full invoice another document replaced", () => {
       }),
     ]);
     expect(linesOf(filed[0]!.id)).toEqual([{ name: "Tarta", gross: -1800 }]);
-    expectPreCheckAgrees(asked, filed[0]!);
     expect(reopeningOf(party.tabId)).toEqual({ closedHow: "split", corrective: filed[0]!.id });
     expect(await dishesOnTwoLiveDocuments(party.tabId, other)).toEqual([]);
   });
@@ -481,7 +459,6 @@ describe("closing a reopened full invoice another document replaced", () => {
     const { party, replacementId } = await reopenedReplacement();
     const other = await moveToNewBill(party, "Tarta");
     const before = lastSaleRowid();
-    const asked = preChecks.length;
 
     ok(await printBill(venue, party, other));
 
@@ -489,6 +466,7 @@ describe("closing a reopened full invoice another document replaced", () => {
     expect(filed).toEqual([
       expect.objectContaining({
         correctsSaleId: replacementId,
+        restatesSaleId: replacementId,
         reason: "other",
         customer: customerOf(replacementId),
         total: -1800,
@@ -504,7 +482,6 @@ describe("closing a reopened full invoice another document replaced", () => {
       }),
     ]);
     expect(linesOf(filed[0]!.id)).toEqual([{ name: "Tarta", gross: -1800 }]);
-    expectPreCheckAgrees(asked, filed[0]!);
     expect(reopeningOf(party.tabId)).toEqual({ closedHow: "split", corrective: filed[0]!.id });
     expect(await dishesOnTwoLiveDocuments(party.tabId, other)).toEqual([]);
   });
@@ -513,7 +490,6 @@ describe("closing a reopened full invoice another document replaced", () => {
     const { party, invoiceId } = await reopenedMadeFullInvoice();
     const other = await moveToNewBill(party, "Tarta");
     const before = lastSaleRowid();
-    const asked = preChecks.length;
 
     ok(await printBill(venue, party, other));
 
@@ -521,6 +497,7 @@ describe("closing a reopened full invoice another document replaced", () => {
     expect(filed).toEqual([
       expect.objectContaining({
         correctsSaleId: invoiceId,
+        restatesSaleId: invoiceId,
         reason: "other",
         customer: fixture.CUSTOMER_TAX_ID,
         total: -1800,
@@ -536,7 +513,6 @@ describe("closing a reopened full invoice another document replaced", () => {
       }),
     ]);
     expect(linesOf(filed[0]!.id)).toEqual([{ name: "Tarta", gross: -1800 }]);
-    expectPreCheckAgrees(asked, filed[0]!);
     expect(reopeningOf(party.tabId)).toEqual({ closedHow: "split", corrective: filed[0]!.id });
     expect(await dishesOnTwoLiveDocuments(party.tabId, other)).toEqual([]);
   });
@@ -657,7 +633,6 @@ describe("Change customer on a reopened full invoice whose dishes changed", () =
     const { party, billId, invoiceId } = await reopenedFullInvoice("Steak", "House salad", "Tarta");
     const other = await moveToNewBill(party, "Tarta");
     const before = lastSaleRowid();
-    const asked = preChecks.length;
 
     const newInvoiceId = await moveTo({ venue }, invoiceId);
 
@@ -689,7 +664,6 @@ describe("Change customer on a reopened full invoice whose dishes changed", () =
     ]);
     expect(linesOf(filed[0]!.id)).toEqual([{ name: "Tarta", gross: -1800 }]);
     expect(linesOf(newInvoiceId).map((line) => line.name)).toEqual(["Steak", "House salad"]);
-    expectPreCheckAgrees(asked, filed[0]!);
     expect(reopeningOf(billId)).toEqual({ closedHow: "printed", corrective: filed[0]!.id });
 
     const changed = lastSaleRowid();

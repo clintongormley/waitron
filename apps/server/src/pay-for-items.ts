@@ -30,14 +30,13 @@ import {
   checkCoveringPayment,
   checkIssuable,
   checkTradingFor,
-  coversBill,
   diskFullBeforePayment,
   takeBillPaymentIn,
 } from "./bill-payments.js";
 import { namedAsHeld } from "./bill-discounts-crystallise.js";
 import { discountViewsOf } from "./bill-discounts-list.js";
 import { readHeldBillDiscounts } from "./bill-discounts-read.js";
-import { fundsOf } from "./bill-payment-rows.js";
+import { coversBill, fundsOf } from "./bill-payment-rows.js";
 import {
   beginReaderBillPayment,
   collectBegunReaderPayment,
@@ -64,17 +63,24 @@ import type { BillEditExpected } from "./order-drafts.js";
 import { fingerprint, partyRevision } from "./parties.js";
 import { keptCancelledDishIds } from "./kept-cancelled-dishes.js";
 import { lastReopenedBill } from "./reopened-bills.js";
-import { refuseReopenedBills } from "./reopened-party-guard.js";
 import { sentCounterOrderWithoutReceipt, withSentOrderOpen } from "./sent-order-open.js";
 import { renamingByOrigin, setMenusHeldWhole } from "./bill-discounts-moves.js";
 import { readBillSetMenus } from "./set-menu-bill.js";
 import { refuseMovingDiscountedDishes } from "./set-menu-moves.js";
-import { reopenToSplitIn } from "./split-after-print.js";
+import { mealEndOf, reopenToSplitIn } from "./split-after-print.js";
+import { reopenBill, reopenWantsRectify, type ReopenOperator } from "./bill-reopen.js";
+import type { Override } from "@waitron/identity";
+import { billReopenRefusal, isLeftUnpaid } from "./bill-reopen-state.js";
+import { refuseSourcesNotClosing } from "./bill-reopen-close.js";
+import {
+  receiptDiscountsUnheld,
+  withReceiptDiscountsHeldOnRefusal,
+} from "./split-after-print-discounts.js";
 import { readTabLines, type TabLine } from "./stored-order-lines.js";
 import type { TillSaleResult } from "./till-sale.js";
 import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
 import type { DeviceRequestConfig, OriginConfig } from "./trading-context.js";
-import { withTransactionUndone } from "./undone-write.js";
+import { withTransactionUndone, withWriteUndone } from "./undone-write.js";
 import {
   assertDistinctTransferLines,
   checkLinePart,
@@ -82,8 +88,8 @@ import {
   type PartLine,
   type SplitRow,
 } from "./working-order-transfer.js";
-import { type TillSaleDeps } from "./working-order-context.js";
-import type { BillRead } from "./working-order-counter.js";
+import { readOrderRevision, type TillSaleDeps } from "./working-order-context.js";
+import { lockPlacedOrder, type BillRead } from "./working-order-counter.js";
 import { refuseChangedInvoice, type InvoiceIdentity } from "./merge-invoice.js";
 import {
   applyItemsInvoice,
@@ -406,6 +412,12 @@ export async function earlierItemsBill(
     : { billId: row.billId, sourceId: await lastReopenedBill(tx, row.sourceId!) };
 }
 
+/** Who pays for the items. `approver`: a holder of `sale.rectify` approving, by PIN, the reopen of a
+ * bill printed on an earlier trading day ({@link reopenBill}). */
+export interface ItemsOperator extends ReopenOperator {
+  approver?: Override;
+}
+
 /** The bill the items move from, and the move's party read and picks, as the till sent them. */
 interface ItemsSource {
   fromBillId: string;
@@ -415,19 +427,19 @@ interface ItemsSource {
 }
 
 /**
- * A printed bill reopened (PR4-D7), its party read and edit state checked first against
- * what the till read: the items then move from the reopened bill, each pick naming its line's copy,
- * under the party's revision and the edit state as the reopen left them. Any other bill is answered
- * as sent. Runs in the caller's transaction, as the reopen files a credit note: the item payment's
- * issuance transaction, or the preview's, which is undone whole. `read` is the bill as the caller
- * has read it in this transaction, when it has.
+ * A printed bill reopened in place ({@link reopenBill}), its party read and edit state checked first
+ * against what the till read: the items then move from it under the party's revision and the edit
+ * state as the reopen left them, and paying for them closes it first, as a split. Any other bill is
+ * answered as sent. Runs in the caller's transaction: the item payment's issuance transaction, or
+ * the preview's, which is undone whole. `read` is the bill as the caller has read it in this
+ * transaction, when it has.
  */
 async function reopenIfPrinted(
   tx: Transaction,
   deps: TillSaleDeps,
   cfg: DeviceRequestConfig,
   sent: ItemsSource,
-  operator: { personId: string; sessionId: string },
+  operator: ItemsOperator,
   device: DeviceBinding | null,
   read?: BillRead,
 ): Promise<ItemsSource & { sentOrder: boolean; mealEndedBy?: string }> {
@@ -448,13 +460,103 @@ async function reopenIfPrinted(
   assertMayReopenPrinted(device, { stopsDishes: false });
   await guardBillParty(tx, bill, { operatorId: operator.personId, ...sent.party }, { bump: false });
   await requireBillEditors(tx, [sent.fromBillId], operator.personId, sent.expectedEdits);
+  // A bill left unpaid is not reopened in place until Reopen takes it (plan A1950, Task 3.8a),
+  // nor one whose refusal would leave its discount where the till cannot yet remove it, nor an
+  // earlier day's for staff without `sale.rectify`, the till sending no holder's PIN yet (plan
+  // A1950, PR 3-i-a).
+  if (
+    (await isLeftUnpaid(tx, sent.fromBillId)) ||
+    (await reopenWantsRectify(tx, deps, sent.fromBillId, operator.sessionId, operator.approver)) ||
+    (await breaksInPlace(tx, deps, cfg, sent, operator, bill))
+  )
+    return reopenedAsCopy(tx, deps, cfg, sent, operator, device, bill);
+  return reopenedInPlace(tx, deps, cfg, sent, operator, bill);
+}
+
+/** {@link reopenIfPrinted}'s bill reopened in place, its party and edit state read again. */
+async function reopenedInPlace(
+  tx: Transaction,
+  deps: TillSaleDeps,
+  cfg: DeviceRequestConfig,
+  sent: ItemsSource,
+  operator: ItemsOperator,
+  bill: BillRead,
+): Promise<ItemsSource & { sentOrder: boolean; mealEndedBy?: string }> {
+  const { partyId, invoice } = await lockPlacedOrder(tx, deps, cfg, sent.fromBillId, bill);
+  const refusal = await billReopenRefusal(tx, sent.fromBillId, partyId, invoice?.id, "unnamed");
+  if (refusal !== undefined) throw refusal;
+  const revision = await readOrderRevision(tx, sent.fromBillId);
+  await reopenBill(tx, deps, cfg, sent.fromBillId, revision, operator, operator.approver);
+  return {
+    ...sent,
+    party: { partyId: partyId!, expectedPartyRevision: await partyRevision(tx, partyId!) },
+    expectedEdits: [await readBillEditState(tx, sent.fromBillId)],
+    sentOrder: false,
+    mealEndedBy: await mealEndOf(tx, invoice!.id),
+  };
+}
+
+/**
+ * Whether closing `sent`'s printed bill, reopened in place with the items moved off, would refuse
+ * over a discount or a goodwill refund: tried, then undone. Any other refusal is thrown.
+ */
+async function breaksInPlace(
+  tx: Transaction,
+  deps: TillSaleDeps,
+  cfg: DeviceRequestConfig,
+  sent: ItemsSource,
+  operator: ItemsOperator,
+  bill: BillRead,
+): Promise<boolean> {
+  return withWriteUndone(tx, async () => {
+    const source = await reopenedInPlace(tx, deps, cfg, sent, operator, bill);
+    const { billId } = await moveItemsToNewBill(
+      tx,
+      cfg,
+      source.fromBillId,
+      source.picks,
+      {
+        operatorId: operator.personId,
+        ...source.party,
+        expectedEdits: source.expectedEdits,
+        admission: deps.admission,
+      },
+      { deps, cfg },
+      { holdSourceInvoice: true },
+    );
+    return refuseSourcesNotClosing(tx, deps, cfg, billId).then(
+      () => false,
+      (error: unknown) => {
+        if (
+          isAppError(error) &&
+          (hasCode(error, "adjustment.no_longer_applies") ||
+            hasCode(error, "bill.dish_holds_goodwill"))
+        )
+          return true;
+        throw error;
+      },
+    );
+  });
+}
+
+/** The printed bill credited whole and its dishes copied to a new open bill
+ * ({@link reopenToSplitIn}), each pick naming its line's copy. */
+async function reopenedAsCopy(
+  tx: Transaction,
+  deps: TillSaleDeps,
+  cfg: DeviceRequestConfig,
+  sent: ItemsSource,
+  operator: { personId: string; sessionId: string },
+  device: DeviceBinding | null,
+  read: BillRead,
+): Promise<ItemsSource & { sentOrder: boolean; mealEndedBy?: string }> {
   const { billId, party, lineCopies, mealEndedBy } = await reopenToSplitIn(
     tx,
     deps,
     cfg,
     sent.fromBillId,
     operator,
-    { read: bill, stop: { stopUnserved: false, mayStop: mayStopDishes(device) } },
+    { read, stop: { stopUnserved: false, mayStop: mayStopDishes(device) } },
   );
   const picks = sent.picks.map((pick) => {
     const copy = lineCopies.get(pick.lineId);
@@ -482,7 +584,7 @@ async function itemsMove(
   deps: BillPaymentDeps,
   cfg: DeviceRequestConfig,
   sent: ItemsSource,
-  operator: { personId: string; sessionId: string },
+  operator: ItemsOperator,
   device: DeviceBinding | null,
   holdSourceInvoice: boolean,
   invoice: { choice?: ItemsInvoiceChoice; emailAvailable: boolean },
@@ -492,7 +594,6 @@ async function itemsMove(
   mealEndedBy?: string;
   move: () => Promise<{ billId: string }>;
 }> {
-  await refuseReopenedBills(tx, [sent.fromBillId]);
   // As `PUT /invoice-choice` does, on an open bill as on a printed one.
   if (invoice.choice !== undefined) assertProfileAction(device, "take-orders");
   const chosen =
@@ -535,12 +636,26 @@ async function itemsMove(
  * a profile that takes orders or any payment ({@link assertMayReopenPrinted}); an `invoice` choice
  * needs `take-orders`.
  */
-export async function payForItems(
+export function payForItems(
   deps: BillPaymentDeps | ReaderBillPaymentDeps,
   cfg: DeviceRequestConfig,
   fromBillId: string,
   req: PayForItemsRequest,
-  operator: { personId: string; sessionId: string },
+  operator: ItemsOperator,
+  device: DeviceBinding | null,
+  invoiceEmailAvailable?: (tx: Transaction) => Promise<boolean>,
+): ReturnType<typeof payForItemsOnce> {
+  return withReceiptDiscountsHeldOnRefusal(deps.db, fromBillId, () =>
+    payForItemsOnce(deps, cfg, fromBillId, req, operator, device, invoiceEmailAvailable),
+  );
+}
+
+async function payForItemsOnce(
+  deps: BillPaymentDeps | ReaderBillPaymentDeps,
+  cfg: DeviceRequestConfig,
+  fromBillId: string,
+  req: PayForItemsRequest,
+  operator: ItemsOperator,
   device: DeviceBinding | null,
   invoiceEmailAvailable?: (tx: Transaction) => Promise<boolean>,
 ): Promise<{ billId: string; payment: BillPaymentResult; sourceBalance: BillBalance }> {
@@ -782,6 +897,9 @@ async function previewIn(
     .from(workingOrders)
     .where(eq(workingOrders.id, fromBillId));
   if (bill === undefined) throw new AppError("tab.not_open", { tabId: fromBillId });
+  // Its discounts would be held again only in this undone transaction, so a refusal over them
+  // would name discounts Remove cannot find: the payment holds them again and names them.
+  const unheld = (await receiptDiscountsUnheld(tx, fromBillId)) ? fromBillId : undefined;
   // The bill as it is now: one changed since the till read it is the payment's to refuse.
   const { sourceId, move } = await itemsMove(
     tx,
@@ -836,7 +954,7 @@ async function previewIn(
       { tipsEnabled: doc.tipsEnabled },
     );
     if (coversBill(payable, funds, allocated.applied))
-      await checkCoveringPayment(tx, billId, advances, figures);
+      await checkCoveringPayment(tx, deps, cfg, billId, advances, figures, unheld);
     const discounts = figures.discounts;
     return {
       total: money(total),

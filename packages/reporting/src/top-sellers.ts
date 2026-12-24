@@ -20,6 +20,11 @@ function lineMoney(row: SQL): SQL {
   end`;
 }
 
+// What a correction takes of the row it names: money, or portions when the row was charged nothing.
+function lineBalance(row: SQL): SQL {
+  return sql`case when ${lineMoney(sql`il`)} = 0 then ${row}.quantity else ${lineMoney(row)} end`;
+}
+
 // The largest portions cost one extra cent each. Count the fewest portions covering
 // the balance, largest first. A discount worth a portion looks like a return.
 function kept(balance: SQL): SQL {
@@ -36,6 +41,11 @@ function kept(balance: SQL): SQL {
 
 function originalInvoice(invoice: SQL): SQL {
   return sql`case when ${invoice}.replaces_original = 1 then ${invoice}.corrects_sale_id else ${invoice}.id end`;
+}
+
+function freeClosing(reopening: SQL): SQL {
+  return sql`not exists (select 1 from sale_lines z
+    where z.sale_id = ${reopening}.corrective_sale_id and z.line_gross is not 0)`;
 }
 
 // The bill only holds its latest dishes. Its change belongs to one day and box
@@ -99,8 +109,10 @@ async function closedBills(
  * its own quantity, signed. For bills selected by closedBills, the change in dishes
  * replaces the quantities on closing corrections, leaving their money intact.
  * Other linked corrections count the change in portions kept at issue time,
- * excluding corrections already void then. Measured or fractional quantities
- * round to the nearest thousandth, halves away from zero. A later void reverses that change.
+ * excluding corrections already void then. A row charged nothing loses the portions each
+ * correction names, never more than it had. A closing correction of 0.00 adds no row of 0 sold.
+ * Measured or fractional quantities round to the nearest thousandth, halves away from zero. A
+ * later void reverses that change.
  * Voiding an earlier correction does not recalculate later ones, so their rounded changes
  * can leave the wrong count. The till voids the bill's invoice (cancelBill), not corrections.
  * Outside covered dishes, a missing correction gross counts as zero against a stored gross.
@@ -124,7 +136,10 @@ export async function computeTopSellers(
   }
   const nodeClause = nodeScopeClause(input.nodeIds);
   const bills = await closedBills(tx, input, window);
-  const originalSale = originalInvoice(sql`dt`);
+  // A full invoice made from a receipt, or for another customer, repeats a row's whole quantity, the
+  // portions already gone included, so a copied row is read as the row it repeats. A dish added after
+  // the receipt was printed is not matched when that receipt becomes a full invoice.
+  const originalSale = sql`coalesce(made.original_sale_id, ${originalInvoice(sql`dt`)})`;
   // Every sum is taken by the engine over integer counts (cents, thousandths) and handed over as
   // TEXT, so a parent's figures are exact and never re-added here. One row per (parent, variant
   // group); the group with no variant name carries the parent's own sales and is not a nested row.
@@ -138,7 +153,7 @@ export async function computeTopSellers(
   }>(sql`
     with bills as (select value as id from json_each(${JSON.stringify(bills)})),
     closing_sales as (
-      select b.corrective_sale_id as id from bills
+      select b.corrective_sale_id as id, ${freeClosing(sql`b`)} as free from bills
       join bill_reopenings b on b.working_order_id = bills.id
       where b.corrective_sale_id is not null
     ),
@@ -203,7 +218,7 @@ export async function computeTopSellers(
         and r.sale_id in (select owner_sale from moved_totals)
     ),
     shares as (
-      select mn.name, t.sign,
+      select t.sale_id, mn.name, t.sign,
         t.net * mn.upto / mn.whole - t.net * (mn.upto - mn.price) / mn.whole as line_total
       from moved_totals t
       join menus mn on mn.sale_id = t.owner_sale
@@ -213,15 +228,15 @@ export async function computeTopSellers(
       select l.sale_id, l.name, l.variant_name, l.sign, l.quantity,
         l.line_total - coalesce(m.net, 0) as line_total,
         il.quantity as line_quantity, il.unit_precision,
-        ${lineMoney(sql`il`)} as line_money,
-        ${lineMoney(sql`l`)} as own,
+        ${lineBalance(sql`il`)} as line_balance,
+        ${lineBalance(sql`l`)} as own,
         case when il.id is not null then (
-          select sum(${lineMoney(sql`cl`)})
+          select sum(${lineBalance(sql`cl`)})
           from sales cs
           join sale_lines cl on cl.sale_id = cs.id
-          where (cs.corrects_sale_id = ds.corrects_sale_id or cs.corrects_sale_id = dt.corrects_sale_id)
+          where (cs.corrects_sale_id = ds.corrects_sale_id or cs.corrects_sale_id = ${originalSale})
             and ${correctivesOf(sql`cs`, originalSale)}
-            and (cl.corrects_line_id = il.id or cl.corrects_line_id = original.id)
+            and (cl.corrects_line_id = named.id or cl.corrects_line_id = original.id)
             and (cs.issued_at, cs.invoice_number, cs.id, cl.line_no)
               < (ds.issued_at, ds.invoice_number, ds.id, l.line_no)
             and not exists (
@@ -230,56 +245,82 @@ export async function computeTopSellers(
         ) end as earlier
       from lines l
       left join moved m on m.id = l.id and m.sign = l.sign
-      left join sale_lines il on il.id = l.corrects_line_id
+      left join sale_lines named on named.id = l.corrects_line_id
       left join sales ds on ds.id = l.sale_id
       left join sales dt on dt.id = ds.corrects_sale_id
-      -- Only copied rows change ID. A reopening's additions keep their own IDs.
-      left join sale_lines original on dt.replaces_original = 1 and il.sale_id = dt.id
-        and original.sale_id = ${originalSale} and original.line_no = il.line_no
+      left join sale_reissues made on made.invoice_sale_id = dt.id
+      -- Change customer numbers the rows again; its credit's row of that number names the one copied.
+      left join sale_lines credited on credited.sale_id = made.credit_sale_id
+        and named.sale_id = dt.id and credited.line_no = named.line_no
+      left join sale_lines original on named.sale_id = dt.id and dt.id <> ${originalSale}
+        and (original.id = credited.corrects_line_id or credited.corrects_line_id is null
+          and original.sale_id = ${originalSale} and original.line_no = named.line_no
+          and original.name = named.name)
+      left join sale_lines il on il.id = coalesce(original.id, named.id)
     ),
     balances as (
-      select *, abs(line_money) as price,
-        abs(line_money) / (abs(line_quantity) / 1000) as portion,
-        abs(line_money) % (abs(line_quantity) / 1000) as extra,
-        abs(line_money) + sign(line_money) * coalesce(earlier, 0) as prior,
-        abs(line_money) + sign(line_money) * (coalesce(earlier, 0) + own) as remaining
+      select *, abs(line_balance) as price,
+        abs(line_balance) / (abs(line_quantity) / 1000) as portion,
+        abs(line_balance) % (abs(line_quantity) / 1000) as extra,
+        abs(line_balance) + sign(line_balance) * coalesce(earlier, 0) as prior,
+        abs(line_balance) + sign(line_balance) * (coalesce(earlier, 0) + own) as remaining
       from counted
     ),
     scoped as (
-      select name, variant_name,
+      select sale_id, name, variant_name,
         sign * case
           when sale_id in (select id from closing_sales) then 0
-          when line_money is null then quantity
-          when line_money = 0 then case when earlier is null then -line_quantity else 0 end
+          when line_balance is null then quantity
           else ${kept(sql`remaining`)} - ${kept(sql`prior`)}
         end as quantity,
         sign * line_total as line_total
       from balances
       union all
-      select name, variant_name, sum(quantity), 0 from changes
+      select null, name, variant_name, sum(quantity), 0 from changes
       group by id, name, variant_name having sum(quantity) <> 0
       union all
-      select name, null, 0, sign * line_total
+      select sale_id, name, null, 0, sign * line_total
       from shares
     ),
-    ranked as (
-      select name, sum(quantity) as quantity, sum(line_total) as total
+    figures as (
+      select name, variant_name, sum(quantity) as quantity, sum(line_total) as total
       from scoped
-      group by name
-      order by sum(quantity) desc, name asc
+      group by name, variant_name
+    ),
+    -- A finished row of 0 sold for 0.00 is left out when each sale behind it is a 0.00 closing
+    -- correction, or belongs to an unpaid, unnamed bill whose closing corrections are all 0.00.
+    ranked as (
+      select f.name, sum(f.quantity) as quantity, sum(f.total) as total
+      from figures f
+      group by f.name
+      having max(f.quantity <> 0 or f.total <> 0) or exists (
+        select 1 from scoped sc where sc.name = f.name and (sc.sale_id is null or not (
+          sc.sale_id in (select id from closing_sales where free)
+          or exists (
+            select 1 from sales s join sales own on own.id = coalesce(s.corrects_sale_id, s.id)
+            where s.id = sc.sale_id and own.counterparty_tax_id is null
+              and (select min(${freeClosing(sql`b`)}) from bill_reopenings b
+                where b.working_order_id = own.working_order_id
+                  and b.corrective_sale_id is not null)
+              and not exists (select 1 from bill_payments p
+                where p.working_order_id = own.working_order_id
+                  and p.state in ('pending', 'received'))
+          )
+        ))
+      )
+      order by sum(f.quantity) desc, f.name asc
       limit ${input.limit}
     )
     select
       r.name as name,
       cast(r.quantity as text) as parent_quantity,
       cast(r.total as text) as parent_total,
-      sc.variant_name as variant_name,
-      cast(sum(sc.quantity) as text) as quantity,
-      cast(sum(sc.line_total) as text) as total
+      f.variant_name as variant_name,
+      cast(f.quantity as text) as quantity,
+      cast(f.total as text) as total
     from ranked r
-    join scoped sc on sc.name = r.name
-    group by r.name, r.quantity, r.total, sc.variant_name
-    order by r.quantity desc, r.name asc, sum(sc.quantity) desc, sc.variant_name asc
+    join figures f on f.name = r.name
+    order by r.quantity desc, r.name asc, f.quantity desc, f.variant_name asc
   `);
   const sellers = new Map<string, TopSeller>();
   for (const row of rows) {

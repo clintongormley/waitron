@@ -189,6 +189,17 @@ export function fundsOf(
     reserved: sumDecimals(money.filter(isReserved).map(({ row }) => centsToDecimal(row.applied))),
   };
 }
+/** Whether paying `applied` leaves a bill with no invoice yet paid in full, so issues its invoice. */
+export function coversBill(
+  payable: { invoiced?: boolean },
+  funds: { total: Decimal; received: Decimal; reserved: Decimal },
+  applied: Decimal,
+): boolean {
+  return (
+    !payable.invoiced &&
+    compareDecimal(sumDecimals([funds.received, funds.reserved, applied]), funds.total) === 0
+  );
+}
 /** The states in which a payment is held on its bill, one given back in full included. */
 export const HOLDING_STATES: readonly PaymentRow["state"][] = ["pending", "received"];
 /** One bill's {@link HeldMoney}, by how much it is paid over its total (undefined when it is

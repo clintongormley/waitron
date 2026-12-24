@@ -29,6 +29,11 @@ import {
 import { REASONS } from "./testing/adjustment-venue.js";
 import { observedBillActionBody } from "./testing/bill-action-fixture.js";
 import { adminTillCookie, ask, giveBackBody } from "./testing/full-invoice-give-back.js";
+import {
+  refuseCorrectionEmails,
+  sentHow,
+  takeTheTillsPrinter,
+} from "./testing/receipt-printing-till.js";
 import { alertsOf } from "./testing/undelivered-alerts.js";
 import { clockAt } from "./testing/deferred-close-fixture.js";
 import { cancelItemHttp, cancelReasonId, reasonIdOf } from "./testing/cancel-line.js";
@@ -737,6 +742,37 @@ describe("where a settle close sends the corrected receipt", () => {
     ]);
     expect(await emailedTo(corrective!.id)).toEqual([]);
   });
+
+  it.each([
+    ["prints", true],
+    ["lists", false],
+  ])(
+    "takes the payment, closes the bill and %s the correction whose email cannot be written",
+    async (_, prints) => {
+      const { tabId, partyId, saleId } = await reopenedCardBill();
+      await email(saleId, "guest@example.test");
+      await sendDish(partyId, tabId);
+      if (!prints) await takeTheTillsPrinter(venue());
+      refuseCorrectionEmails(venue(), "after");
+
+      await payThrough(emailing(), tabId, "6.50");
+
+      expect(await statusOf(venue(), tabId)).toBe("settled");
+      const [corrective, ...more] = correctivesOf(saleId);
+      expect(more).toEqual([]);
+      expect(sentHow(venue(), corrective!.id)).toEqual(
+        prints
+          ? { deliveries: [], prints: [v.printer1] }
+          : {
+              deliveries: [
+                { medium: "receipt", recipient: null, printerId: null, status: "failed" },
+              ],
+              prints: [],
+            },
+      );
+      expect(await alertsOf(venue(), corrective!.id)).toEqual(prints ? [] : ["failed"]);
+    },
+  );
 
   it("still takes the payment and closes the bill at a till with no receipt printer", async () => {
     const logged: [string, unknown][] = [];

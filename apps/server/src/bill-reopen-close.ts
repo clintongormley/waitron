@@ -1,9 +1,9 @@
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import {
   correctionTargetFor,
   correctionTargetNamesACustomer,
   recordCorrection,
-  type RestatementRequest,
+  type RecordCorrectionInput,
 } from "@waitron/core";
 import {
   billAdvances,
@@ -14,28 +14,48 @@ import {
   invoiceDeliveries,
   readLiveSeriesIdTx,
   sales,
+  withRecoverableWrite,
   workingOrderLines,
   workingOrders,
   type Transaction,
 } from "@waitron/db";
 import { prepareIssueClock } from "@waitron/fiscal";
-import { AppError, isAppError, seriesId as brandSeriesId, type SaleId } from "@waitron/shared";
+import { payments } from "@waitron/payments";
+import {
+  AppError,
+  centsToDecimal,
+  decimalToCents,
+  diskFullIn,
+  hasCode,
+  isAppError,
+  saleId as brandSaleId,
+  seriesId as brandSeriesId,
+  type Decimal,
+  type SaleId,
+  type SaleOrigin,
+} from "@waitron/shared";
 import { fileCorrectionIn } from "./invoice-corrections.js";
+import { type BillFunds, ZERO } from "./bill-allocation.js";
+import { coversBill, fundsOf, readBillFigures, readHeld } from "./bill-payment-rows.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { fullInvoiceCorrectionFields } from "./bill-reopen-full-invoice.js";
 import {
   changeSinceLastClose,
   dishLinesStillCharged,
+  productsChargedBeyondHeld,
+  readLastClosed,
   type ReopenedBillChange,
 } from "./bill-reopen-change.js";
 import { readOrderInvoice, wholeCreditOf } from "./cancel-credit.js";
 import { refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
-import { readEmailNow } from "./corrective-delivery.js";
+import { readEmailNow, readShownCorrectiveDelivery } from "./corrective-delivery.js";
 import { groupBy } from "./group-by.js";
+import { productKey } from "./added-rows.js";
 import { requestEmailDelivery } from "./invoice-delivery-actions.js";
+import { deliversAsFullInvoice } from "./invoice-selection.js";
 import { optionalDocument } from "./optional-document.js";
 import { linkSaleDishes } from "./order-portions.js";
-import { correctiveReceiptPrints } from "./partial-corrective.js";
+import { correctiveReceiptPrints, deliverPartialCorrective } from "./partial-corrective.js";
 import { bumpPartyRevision } from "./parties.js";
 import { refuseOtherEditor } from "./bill-editing.js";
 import { assertBillHasNoUnsent } from "./bill-unsent.js";
@@ -47,18 +67,30 @@ import {
   resolveReceiptPrinter,
 } from "./receipt-print.js";
 import { recordReceiptUndelivered } from "./receipt-undelivered.js";
+import { hasInvoice } from "./sent-order-open.js";
 import { readReceiptCopies, receiptDocumentsOf } from "./receipt-version.js";
 import { filedOrCurrentOperationDescription } from "./sale-operation-description.js";
 import { requireEconomicWrite } from "./trading-admission.js";
-import type { DeviceRequestConfig, SaleOriginConfig } from "./trading-context.js";
+import type { DeviceRequestConfig, SaleOriginConfig, TradingContext } from "./trading-context.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
-import { withTransactionUndone } from "./undone-write.js";
+import { withTransactionUndone, withWriteUndone } from "./undone-write.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 import { bumpRevisionKeepingPayment, refusePaymentInFlight } from "./working-order-edit-state.js";
 import "./errors.js";
 
 /** How a reopening was closed, as `bill_reopenings.closed_how` records it. */
 export type ReopenCloseHow = "unchanged" | "printed" | "emailed" | "day_close" | "split";
+
+/** How a payment closes the reopened bills its dishes came from. */
+export interface SourceClosing {
+  /** False once a card is captured: a discount that no longer holds is written as it stands
+   * (`crystalliseBillDiscounts`) instead of refused. */
+  asked?: boolean;
+  /** The one bill whose discounts are written so even when `asked`. */
+  discountsUnheldOn?: string;
+  /** Closes without sending what the close files, for a close about to be undone. */
+  unsent?: true;
+}
 
 /**
  * Closes the open reopening of `billId`: files what changed since the bill was last closed as one
@@ -67,9 +99,9 @@ export type ReopenCloseHow = "unchanged" | "printed" | "emailed" | "day_close" |
  * `unchanged` refuses `bill.changed_since_last_close` when there is something to file; every other
  * `how` files what there is, or nothing. A `closing` function is asked before anything is filed.
  * A bill whose copied-bill question is unanswered is refused (`copied_bill.unanswered`).
- * A bill holding no dish files a whole credit of its invoice. Every other reopened bill a dish on
- * this one came from, while it still charges that dish, closes first
- * ({@link closeReopenedSourcesFirst}), but those in `closingAbove`.
+ * A bill holding no dish files a whole credit of its invoice. Every other reopened bill
+ * {@link nextSource} finds closes first ({@link closeReopenedSourcesFirst}), but those in
+ * `closingAbove`.
  *
  * Filing and closing are one transaction: core cannot tell a correction already filed under an
  * open reopening from a new one until `corrective_sale_id` names it.
@@ -82,12 +114,20 @@ export async function closeReopenedBill(
   closing: ReopenCloseHow | ((changed: boolean) => Promise<ReopenCloseHow>),
   operator: { personId: string | null },
   closingAbove: ReadonlySet<string> = new Set(),
+  sources: SourceClosing = {},
 ): Promise<{ reopeningId: string; correctiveSaleId: SaleId | null }> {
   await requireEconomicWrite(tx, cfg, deps.admission);
   await deps.backend.refuseUntilRecordable(tx, deps.clock.now());
   const reopening = await openReopeningOf(tx, billId);
   await refuseUnansweredCopiedBill(tx, [billId]);
-  await closeReopenedSourcesFirst(tx, deps, cfg, billId, operator, closingAbove);
+  await closeReopenedSourcesFirst(
+    tx,
+    deps,
+    cfg,
+    billId,
+    { ...sources, personId: operator.personId },
+    closingAbove,
+  );
   const waiting = await waitingAdvanceCorrections(tx, billId);
   for (const approval of waiting)
     await fileCorrectionIn(
@@ -99,9 +139,10 @@ export async function closeReopenedBill(
       operator.personId,
       cfg.origin,
     );
+  const asked = sources.asked !== false && sources.discountsUnheldOn !== billId;
   // Pricing a bill with no dish for issue is refused (`sale.empty_basket`).
   const change = (await holdsADish(tx, billId))
-    ? await changeSinceLastClose(tx, deps, cfg, billId)
+    ? await changeSinceLastClose(tx, deps, cfg, billId, { asked })
     : null;
   const changed = change === null || change.changed;
   const how = typeof closing === "function" ? await closing(changed) : closing;
@@ -111,7 +152,10 @@ export async function closeReopenedBill(
     change === null
       ? await fileWholeCredit(tx, deps, cfg, billId, reopening.id)
       : change.changed
-        ? await fileChange(tx, deps, cfg, change, reopening.id)
+        ? await fileChange(tx, deps, cfg, change, reopening.id).catch((error: unknown) => {
+            if (!isAppError(error) || !hasCode(error, "sale.correction_exceeds_total")) throw error;
+            throw new AppError(error.code, { ...error.params, workingOrderId: billId });
+          })
         : null;
 
   // While the bill is still open, which is the only status whose revision moves.
@@ -158,8 +202,10 @@ export async function closeSettledReopenedBill(
  * Closes the open reopening of `billId` as `howFor` names it, then delivers the correction the
  * close filed, if any: emailed to the address `cfg.receiptWay` chooses for this bill, or with no
  * choice to the recipient {@link readCloseDelivery} names, when this box can email it now and
- * `personId` is known, else printed where {@link correctiveReceiptPrints} says it prints, else, or
- * when that print cannot be queued, listed as not delivered and logged.
+ * `personId` is known. When it is not emailed so, a `split` close whose `personId` is known sends it
+ * by {@link deliverSplitCorrection}; any other prints it where {@link correctiveReceiptPrints} says
+ * it prints, else lists it as not delivered and logs that. A failure to choose or send never undoes
+ * the close, nor the payment or refund it is part of.
  */
 export async function closeAndDeliverReopenedBill(
   tx: Transaction,
@@ -169,9 +215,11 @@ export async function closeAndDeliverReopenedBill(
   personId: string | null,
   howFor: (changed: boolean, emailing: boolean) => ReopenCloseHow,
   closingAbove: ReadonlySet<string> = new Set(),
+  sources: SourceClosing = {},
 ): Promise<void> {
   let emailTo = null as string | null;
   const chosen = cfg.receiptWay?.billId === billId ? cfg.receiptWay : undefined;
+  let how = null as ReopenCloseHow | null;
   const { reopeningId, correctiveSaleId } = await closeReopenedBill(
     tx,
     deps,
@@ -179,34 +227,92 @@ export async function closeAndDeliverReopenedBill(
     billId,
     // Read before the correction is filed, which is then the newest document itself.
     async (changed) => {
-      if (changed && personId !== null) emailTo = await readEmailTo(tx, deps, billId, chosen);
-      return howFor(changed, emailTo !== null);
+      if (changed && personId !== null)
+        emailTo = await withRecoverableWrite(
+          tx,
+          () => readEmailTo(tx, deps, billId, chosen),
+          () => {
+            warnOfClose(deps, "bill.reopened_close_email_unread", { billId });
+            return null;
+          },
+        );
+      return (how = howFor(changed, emailTo !== null));
     },
     { personId },
     closingAbove,
+    sources,
   );
   if (correctiveSaleId === null) return;
-  if (emailTo !== null) {
-    await emailClosedBill(tx, billId, correctiveSaleId, {
-      recipient: emailTo,
-      requestKey: reopeningId,
-      personId: personId!,
-      // Already answered for this close: asked again, a no would undo the close.
-      transport: () => Promise.resolve(true),
-    });
-    return;
+  if (emailTo !== null && personId !== null) {
+    const recipient = emailTo;
+    const emailed = await optionalDocument(
+      tx,
+      "emailCorrectiveReceipt",
+      correctiveSaleId,
+      async () => {
+        await emailClosedBill(tx, billId, correctiveSaleId, {
+          recipient,
+          requestKey: reopeningId,
+          personId,
+          // Already answered for this close.
+          transport: () => Promise.resolve(true),
+        });
+        return true;
+      },
+    );
+    if (emailed === true) return;
   }
+  if (how === "split" && personId !== null)
+    return deliverSplitCorrection(tx, deps, cfg, correctiveSaleId, personId, emailTo !== null);
   const printed = await optionalDocument(
     tx,
     "enqueueCorrectiveReceipt",
     correctiveSaleId,
-    async () =>
-      (await correctiveReceiptPrints(tx, cfg)) &&
-      (await queueCorrection(tx, deps, cfg, correctiveSaleId, personId)) !== "not_queued",
+    async () => {
+      if (!(await correctiveReceiptPrints(tx, cfg))) return false;
+      return (await queueCorrection(tx, deps, cfg, correctiveSaleId, personId)) !== "not_queued";
+    },
   );
   if (printed === true) return;
   await recordReceiptUndelivered(tx, correctiveSaleId, personId);
   warnOfClose(deps, "bill.reopened_close_not_sent", { billId, saleId: correctiveSaleId });
+}
+
+/**
+ * Sends `saleId`, the correction a `split` close filed, by {@link deliverPartialCorrective}: a full
+ * invoice's the way {@link readShownCorrectiveDelivery} answers, email left out once `emailFailed`.
+ * It is listed as not delivered when that leaves no record of an attempt.
+ */
+async function deliverSplitCorrection(
+  tx: Transaction,
+  deps: TillSaleDeps,
+  cfg: DeviceRequestConfig,
+  saleId: SaleId,
+  personId: string,
+  emailFailed: boolean,
+): Promise<void> {
+  // `saleId` itself has no way yet, so the read passes over it.
+  const full = await optionalDocument(tx, "sendFiledCorrective", saleId, async () => {
+    const [filed] = await tx
+      .select({
+        counterpartyTaxId: sales.counterpartyTaxId,
+        corrects: sales.correctsSaleId,
+      })
+      .from(sales)
+      .where(eq(sales.id, saleId));
+    if (!deliversAsFullInvoice(filed!)) return null;
+    const target = brandSaleId(filed!.corrects!);
+    const email = emailFailed ? {} : deps;
+    return { way: await readShownCorrectiveDelivery(tx, email, cfg, target, target) };
+  });
+  await deliverPartialCorrective(
+    tx,
+    deps,
+    cfg,
+    { saleId, fullInvoice: full != null },
+    { id: saleId, requestedBy: personId, delivery: full?.way ?? null, personAsked: true },
+  );
+  if (full != null) await recordReceiptUndelivered(tx, saleId, personId);
 }
 
 /**
@@ -500,7 +606,10 @@ async function fileCorrection(
   tx: Transaction,
   deps: Pick<TillSaleDeps, "backend" | "clock">,
   cfg: DeviceRequestConfig,
-  request: RestatementRequest & { authz: { reopeningId: string } },
+  request: Pick<
+    RecordCorrectionInput,
+    "correctsSaleId" | "total" | "lines" | "wholeInvoice" | "partialVatBreakdown"
+  > & { authz: { reopeningId: string } },
   described: { saleId: SaleId; target?: SaleId },
   onlyMovedOff: boolean,
 ): Promise<SaleId> {
@@ -530,34 +639,158 @@ async function fileCorrection(
 }
 
 /**
- * Closes, as `split`, every still-reopened bill that, as last closed, still charges a dish line now
- * on `billId` (`dishLinesStillCharged`), so that dish is never charged on two live receipts once `billId` issues, delivering
- * each correction as {@link closeAndDeliverReopenedBill} does. Bills in
+ * Closes, as `split`, every still-reopened bill {@link nextSource} finds for `billId`, oldest first,
+ * so no dish is charged on two live receipts once `billId` issues, delivering each correction as {@link closeAndDeliverReopenedBill} does. Bills in
  * `closing` are being closed further up the same call and are left to it. Refuses `bill.reopened`
  * for such a bill when `cfg` is not a device's: its close is filed under the device that asks.
  */
 export async function closeReopenedSourcesFirst(
   tx: Transaction,
   deps: TillSaleDeps,
-  cfg: SaleOriginConfig,
+  cfg: TradingContext & { origin: SaleOrigin },
   billId: string,
-  operator: { personId: string | null },
+  { personId, ...how }: SourceClosing & { personId: string | null },
   closing: ReadonlySet<string> = new Set(),
 ): Promise<void> {
   const excluded = new Set([...closing, billId]);
-  // Read again after each close: closing one may close another this bill also took dishes from.
-  for (let source = await nextSource(tx, billId, excluded); source !== undefined;) {
+  for await (const source of reopenedSources(tx, billId, excluded)) {
     if (cfg.origin.source !== "device")
       throw new AppError("bill.reopened", { workingOrderId: source });
-    await closeAndDeliverReopenedBill(
-      tx,
-      deps,
-      { ...cfg, origin: cfg.origin },
-      source,
-      operator.personId,
-      () => "split",
-      excluded,
+    const device = { ...cfg, origin: cfg.origin };
+    // Either closes `source`'s own sources first, through this function.
+    if (how.unsent)
+      await closeReopenedBill(tx, deps, device, source, "split", { personId }, excluded, how);
+    else
+      await closeAndDeliverReopenedBill(
+        tx,
+        deps,
+        device,
+        source,
+        personId,
+        () => "split",
+        excluded,
+        how,
+      );
+  }
+}
+
+/**
+ * Refuses what {@link closeReopenedSourcesFirst} would for `billId`, leaving nothing written, so a
+ * payment that closes those bills is refused before any money moves: it closes them as the payment
+ * would, but for sending their corrections, and undoes it.
+ */
+export async function refuseSourcesNotClosing(
+  tx: Transaction,
+  deps: TillSaleDeps,
+  cfg: TradingContext & { origin: SaleOrigin },
+  billId: string,
+  how: Pick<SourceClosing, "asked" | "discountsUnheldOn"> = {},
+): Promise<void> {
+  await withWriteUndone(tx, () =>
+    closeReopenedSourcesFirst(tx, { ...deps, log: undefined }, cfg, billId, {
+      ...how,
+      personId: null,
+      unsent: true,
+    }),
+  );
+}
+
+/** A pending bill payment, joined to its card, whose card may yet be charged. */
+const mayBeCharged = and(
+  eq(billPayments.state, "pending"),
+  or(isNull(payments.id), inArray(payments.state, ["initiated", "attempting"])),
+);
+
+/**
+ * Refuses `order.payment_in_flight`, naming the bill the card waits on, when the reopened bill
+ * `billId`, as it now stands, would stop payments whose cards may yet be charged, and which could
+ * issue their own bill's invoice, from closing it first ({@link closeReopenedSourcesFirst}). A card
+ * already charged refuses nothing here: only a change to the bill can let it complete.
+ */
+export async function refuseStoppingPendingPayment(
+  tx: Transaction,
+  deps: TillSaleDeps,
+  cfg: SaleOriginConfig,
+  billId: string,
+): Promise<void> {
+  const paying = await tx
+    .selectDistinct({ id: billPayments.workingOrderId })
+    .from(billPayments)
+    .leftJoin(payments, eq(payments.billPaymentId, billPayments.id))
+    .where(mayBeCharged);
+  for (const { id } of paying) {
+    if (id === billId || !(await closesBefore(tx, id, new Set([id]))).has(billId)) continue;
+    if (!(await issuesWhenTaken(tx, id))) continue;
+    try {
+      await refuseSourcesNotClosing(tx, deps, cfg, id, { asked: false });
+    } catch (error) {
+      if (!isAppError(error) || diskFullIn(error)) throw error;
+      throw new AppError("order.payment_in_flight", { workingOrderId: id });
+    }
+  }
+}
+
+/** Whether the cards bill `id` waits on may leave it paid in full once taken ({@link mayCoverBill}). */
+async function issuesWhenTaken(tx: Transaction, id: string): Promise<boolean> {
+  const { held, advances } = await readHeld(tx, [id]);
+  const { meal } = await readBillFigures(tx, id, advances);
+  return mayCoverBill(tx, { invoiced: await hasInvoice(tx, id) }, fundsOf(id, meal, held), ZERO);
+}
+
+/**
+ * Whether paying `applied` covers the bill ({@link coversBill}), by itself or with any of the cards
+ * staff chose to replace that may yet be charged, which `funds` do not count.
+ */
+export async function mayCoverBill(
+  tx: Transaction,
+  payable: { invoiced?: boolean },
+  funds: BillFunds,
+  applied: Decimal,
+): Promise<boolean> {
+  if (coversBill(payable, funds, applied)) return true;
+  const replaced = await tx
+    .select({ applied: billPayments.applied })
+    .from(billPayments)
+    .leftJoin(payments, eq(payments.billPaymentId, billPayments.id))
+    .where(
+      and(
+        eq(billPayments.workingOrderId, funds.workingOrderId),
+        eq(billPayments.readerChoice, "replace"),
+        mayBeCharged,
+      ),
     );
+  const left =
+    decimalToCents(funds.total) - decimalToCents(funds.received) - decimalToCents(funds.reserved);
+  const sums = new Set([decimalToCents(applied)]);
+  for (const card of replaced)
+    for (const sum of [...sums]) if (sum + card.applied <= left) sums.add(sum + card.applied);
+  return [...sums].some((sum) => coversBill(payable, funds, centsToDecimal(sum)));
+}
+
+/** `found` with every reopened bill closing `billId`'s sources would close, their own included. */
+async function closesBefore(
+  tx: Transaction,
+  billId: string,
+  found: Set<string>,
+): Promise<ReadonlySet<string>> {
+  for await (const source of reopenedSources(tx, billId, found))
+    await closesBefore(tx, source, found);
+  return found;
+}
+
+/**
+ * Each still-reopened bill {@link nextSource} finds for `billId` outside `excluded`, added to
+ * `excluded` as it is yielded; read again after the caller is done with each, as closing one may
+ * close another this bill also took dishes from.
+ */
+async function* reopenedSources(
+  tx: Transaction,
+  billId: string,
+  excluded: Set<string>,
+): AsyncGenerator<string> {
+  for (let source = await nextSource(tx, billId, excluded); source !== undefined;) {
+    excluded.add(source);
+    yield source;
     source = await nextSource(tx, billId, excluded);
   }
 }
@@ -567,26 +800,77 @@ async function nextSource(
   billId: string,
   excluded: ReadonlySet<string>,
 ): Promise<string | undefined> {
-  // Every reopened bill whose receipt or a corrective of it ever linked a dish now on `billId`;
-  // one counts only while it still charges such a dish, as its own close would read it.
-  const { rows } = await tx.execute<{ id: string; dish: string }>(sql`
-    select r.working_order_id as id, dish.id as dish
-    from bill_reopenings r
-    join sales own on own.working_order_id = r.working_order_id
-    join working_order_lines dish on dish.working_order_id = ${billId}
-    where r.closed_at is null
-      and r.working_order_id not in (select value from json_each(${JSON.stringify([...excluded])}))
-      and exists (
-        select 1 from sale_line_dishes link
-        join sale_lines sl on sl.id = link.sale_line_id
-        join sales filed on filed.id = sl.sale_id
-        where link.dish_line_id = dish.id
-          and (filed.id = own.id or ${correctivesOf(sql`filed`, sql`own.id`)})
+  // Every reopened bill, oldest reopening first, that still charges, as its own close would read
+  // it, a dish now on `billId` or one a dish there was split off, where its receipt or a
+  // corrective of it linked that dish; or, by product, a dish there that none of its rows links,
+  // where the bill is of the same party, `billId` holds items paid for from it, or it holds a line
+  // one on `billId` was split off. Nothing records where a line moved whole came from, so a
+  // reopened bill of the same party charging a product beyond what it holds closes first. So does
+  // the bill `billId`, with no receipt yet, holds items paid for from: a dish whose own row was
+  // taken off when it joined a set menu is still charged there, in the menu's price.
+  const open = sql`r.closed_at is null
+    and r.working_order_id not in (select value from json_each(${JSON.stringify([...excluded])}))`;
+  const family = sql`(filed.id = own.id or ${correctivesOf(sql`filed`, sql`own.id`)})`;
+  const { rows } = await tx.execute<{ id: string; dish: string | null; paid: number }>(sql`
+    with recursive dish(id) as (
+      select id from working_order_lines where working_order_id = ${billId}
+      union
+      select line.split_from from working_order_lines line join dish on line.id = dish.id
+      where line.split_from is not null
+    )
+    select r.working_order_id as id, dish.id as dish, r.rowid as seq, 0 as paid
+    from bill_reopenings r join sales own on own.working_order_id = r.working_order_id join dish
+    where ${open} and exists (
+      select 1 from sale_line_dishes link
+      join sale_lines sl on sl.id = link.sale_line_id
+      join sales filed on filed.id = sl.sale_id
+      where link.dish_line_id = dish.id and ${family})
+    union all
+    select r.working_order_id, null, r.rowid, 1
+    from bill_reopenings r join working_orders bill on bill.items_paid_from = r.working_order_id
+    where ${open} and bill.id = ${billId}
+      and not exists (select 1 from sales where working_order_id = bill.id)
+    union all
+    select r.working_order_id, null, r.rowid, 0
+    from bill_reopenings r join sales own on own.working_order_id = r.working_order_id
+    join working_orders source on source.id = r.working_order_id
+    join working_orders bill on bill.id = ${billId}
+    where ${open} and (source.party_id = bill.party_id or bill.items_paid_from = source.id
+      or exists (select 1 from dish join working_order_lines line on line.id = dish.id
+        where line.working_order_id = source.id))
+    and exists (
+      select 1 from sale_lines sl join sales filed on filed.id = sl.sale_id
+      join working_order_lines held on held.working_order_id = ${billId}
+        and held.product_id is sl.product_id and held.name = sl.name
+        and held.variant_name is sl.variant_name
+      where ${family} and sl.corrects_line_id is null
+        and not exists (select 1 from sale_line_dishes link where link.sale_line_id = sl.id))
+    order by seq`);
+  const products = rows.some(({ dish }) => dish === null)
+    ? new Set(
+        (
+          await tx
+            .select({
+              productId: workingOrderLines.productId,
+              name: workingOrderLines.name,
+              variantName: workingOrderLines.variantName,
+            })
+            .from(workingOrderLines)
+            .where(eq(workingOrderLines.workingOrderId, billId))
+        ).map(productKey),
       )
-    order by r.rowid`);
-  for (const [id, linked] of groupBy(rows, (row) => row.id)) {
-    const charged = await dishLinesStillCharged(tx, id);
-    if (linked.some(({ dish }) => charged.has(dish))) return id;
+    : new Set<string>();
+  for (const [id, lines] of groupBy(rows, (row) => row.id)) {
+    const lastClosed = await readLastClosed(tx, id);
+    if (lines.some(({ paid }) => paid === 1)) return id;
+    const dishes = lines.flatMap(({ dish }) => (dish === null ? [] : [dish]));
+    if (dishes.length > 0) {
+      const charged = dishLinesStillCharged(lastClosed);
+      if (dishes.some((dish) => charged.has(dish))) return id;
+    }
+    if (dishes.length < lines.length)
+      for (const product of await productsChargedBeyondHeld(tx, lastClosed))
+        if (products.has(product)) return id;
   }
   return undefined;
 }

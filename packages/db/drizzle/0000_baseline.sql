@@ -126,6 +126,7 @@ CREATE TABLE `working_order_lines` (
 	`course_id` text,
 	`make_at_station_id` text,
 	`parent_line_id` text,
+	`split_from` text,
 	`note` text,
 	`sent_at` text,
 	`extra_list_id` text,
@@ -3889,6 +3890,7 @@ BEGIN
       AND new.course_id IS old.course_id
       AND new.make_at_station_id IS old.make_at_station_id
       AND new.parent_line_id IS old.parent_line_id
+      AND new.split_from IS old.split_from
       AND new.note IS old.note
       AND new.sent_at IS old.sent_at
       AND new.extra_list_id IS old.extra_list_id
@@ -3962,6 +3964,7 @@ BEGIN
       AND new.course_id IS old.course_id
       AND new.make_at_station_id IS old.make_at_station_id
       AND new.parent_line_id IS old.parent_line_id
+      AND new.split_from IS old.split_from
       AND new.note IS old.note
       AND new.sent_at IS old.sent_at
       AND new.extra_list_id IS old.extra_list_id
@@ -4055,6 +4058,7 @@ BEGIN
       AND new.course_id IS old.course_id
       AND new.make_at_station_id IS old.make_at_station_id
       AND new.parent_line_id IS old.parent_line_id
+      AND new.split_from IS old.split_from
       AND new.note IS old.note
       AND new.extra_list_id IS old.extra_list_id
       AND new.classification IS old.classification

@@ -1783,6 +1783,12 @@ for (const locale of ["en", "es"] as const) {
         { name: "counts_as_course_id", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
       );
       for (const row of Object.values(orderLines.rows)) row.counts_as_course_id = null;
+      orderLines.columns.splice(
+        orderLines.columns.findIndex((column) => column.name === "parent_line_id") + 1,
+        0,
+        { name: "split_from", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
+      );
+      for (const row of Object.values(orderLines.rows)) row.split_from = null;
       products.columns = products.columns.filter(
         (column) => !["recipe_derivation", "diet_derivation"].includes(column.name),
       );

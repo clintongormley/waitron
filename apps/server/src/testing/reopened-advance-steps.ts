@@ -1,16 +1,27 @@
+import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { expect } from "vitest";
 import { readBillBalance } from "../bill-balance.js";
+import { readBillEditState } from "../bill-editing.js";
 import type { AdvanceVenue } from "./advance-bills.js";
-import { inTx, type Answer } from "./bill-venue.js";
+import { inTx, partyRevisionOf, send, type Answer } from "./bill-venue.js";
 import { cancelItemHttp, cancelReasonId } from "./cancel-line.js";
 import { settledBillSteps } from "./settled-bill-fixture.js";
 import * as fixture from "./split-after-print-fixture.js";
 
+export type Way = "cash" | "keyed card" | "reader";
+
+const wayBody = (way: Way, tendered: string) =>
+  way === "cash"
+    ? { method: "cash", tendered }
+    : { method: "card", ...(way === "reader" ? { entry: "reader" } : {}) };
+
 /** The steps on a reopened bill that holds advances, on the venue `current()` answers. */
 export function reopenedAdvanceSteps(current: () => AdvanceVenue) {
   const venue = () => current().venue;
-  const { refund, closeReopenedByPrint } = settledBillSteps(venue);
+  const { refund, closeReopenedByPrint, discountDish } = settledBillSteps(venue);
+  const post = (path: string, body: unknown): Promise<Answer> =>
+    send(venue().app, venue().cookie, "POST", path, body);
   const ok = (answer: Answer): Answer => {
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     return answer;
@@ -27,7 +38,14 @@ export function reopenedAdvanceSteps(current: () => AdvanceVenue) {
       (line) => line.name === dish && line.lineTotal > 0,
     )!;
 
+  const print = (billId: string) =>
+    fixture.printed(venue(), { partyId: partyOf(billId), tabId: billId });
   const reopen = async (billId: string) => ok(await fixture.reopenInPlace(venue(), billId));
+  const close = async (billId: string, how: "print" | "unchanged" = "print") =>
+    post(`/api/working-orders/${billId}/close-reopened`, {
+      how,
+      expectedRevision: await fixture.billRevisionOf(venue(), billId),
+    });
   const cancel = async (billId: string, dish: string) =>
     ok(
       await cancelItemHttp(
@@ -49,6 +67,27 @@ export function reopenedAdvanceSteps(current: () => AdvanceVenue) {
   async function refundAdvance(billId: string, advanceSaleId: string, amount: string) {
     const payment = (await balance(billId)).payments.find((row) => row.saleId === advanceSaleId)!;
     return refund(billId, payment.id, amount, { overpaid: true });
+  }
+
+  async function previewItems(billId: string, dish: string, way: Way): Promise<Answer> {
+    return post(`/api/working-orders/${billId}/item-payments/preview`, {
+      picks: [{ lineId: (await lineOf(billId, dish)).id }],
+      ...wayBody(way, "50.00"),
+    });
+  }
+
+  /** Pay for items of `dish`, for `total`. */
+  async function payForItems(billId: string, dish: string, way: Way, total: string) {
+    return post(`/api/working-orders/${billId}/item-payments`, {
+      submissionId: randomUUID(),
+      picks: [{ lineId: (await lineOf(billId, dish)).id }],
+      partyId: partyOf(billId),
+      expectedPartyRevision: await partyRevisionOf(venue(), billId),
+      expectedEdits: [await inTx(venue(), (tx) => readBillEditState(tx, billId))],
+      applied: total,
+      tip: "0.00",
+      ...wayBody(way, total),
+    });
   }
 
   /** Each correction filed against `saleId`, in cents: what it changes and what it leaves. */
@@ -84,11 +123,17 @@ export function reopenedAdvanceSteps(current: () => AdvanceVenue) {
   return {
     ok,
     balance,
+    print,
     reopen,
+    close,
     closeReopenedByPrint,
     cancel,
+    discount: async (billId: string, dish: string, amount: string) =>
+      ok(await discountDish(billId, dish, amount)),
     refund,
     refundAdvance,
+    previewItems,
+    payForItems,
     correctionsAgainst,
     filedByRate,
   };

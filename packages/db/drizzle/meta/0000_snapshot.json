@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "9d397c4d-57d4-47af-a5f7-55345238a47d",
+  "id": "547b162f-36a4-43d7-94ce-a9bf33764588",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -837,6 +837,13 @@
         },
         "parent_line_id": {
           "name": "parent_line_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "split_from": {
+          "name": "split_from",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

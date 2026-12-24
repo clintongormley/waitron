@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
-import { sales, workingOrderLines, workingOrders } from "@waitron/db";
+import { saleLines, sales, workingOrderLines, workingOrders } from "@waitron/db";
 import { createProduct } from "@waitron/menu";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -12,6 +12,7 @@ import {
   refusedByAeat,
 } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
 import { readBillEditState } from "./bill-editing.js";
+import { readTransactionReceipt } from "./transaction-receipt.js";
 import {
   inTx,
   paymentRows,
@@ -23,19 +24,30 @@ import {
 import { provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
 import * as fixture from "./testing/split-after-print-fixture.js";
 import { takeOver } from "./testing/taken-over.js";
-import { placeGrouped } from "./testing/adjustment-venue.js";
+import { placeGrouped, REASONS } from "./testing/adjustment-venue.js";
 import { offerProducts, type ZoneOffers } from "./testing/zone-offers.js";
 import "./errors.js";
 import { withoutRefundNeeds } from "./testing/refund-advice.js";
 import { markDelivered, setReceiptContact } from "./testing/full-invoice-give-back.js";
-import { takeTheTillsPrinter } from "./testing/receipt-printing-till.js";
+import {
+  forgetPrints,
+  letTheTillPrintReceipts,
+  refuseCorrectionEmails,
+  refuseSalePrints,
+  sentHow,
+  takeTheTillsPrinter,
+} from "./testing/receipt-printing-till.js";
 import { alertsOf } from "./testing/undelivered-alerts.js";
+import { failEmailContactReads } from "./testing/unreadable-email-contact.js";
+import { CANCEL_REASON, cancelItemHttp, reasonIdOf } from "./testing/cancel-line.js";
+import { expectNoDishOnTwoLiveReceipts } from "./testing/live-receipts.js";
+import { receiptDiscountsUnheld } from "./split-after-print-discounts.js";
 
 // Pay for items on a printed bill (A1515-1 PR4-D7): the bill is reopened, the chosen
 // dishes move to a bill of their own and the payment is taken there, in one step.
 let venue: OrderVenue;
 let offers: ZoneOffers;
-let ids: Record<"soup" | "hake" | "beer" | "tasting" | "salad", string>;
+let ids: Record<"soup" | "hake" | "beer" | "tasting" | "salad" | "ham", string>;
 
 useVenueDb({
   resetPerTest: false,
@@ -50,14 +62,18 @@ useVenueDb({
       const [{ categoryId }] = await tx.all<{ categoryId: string }>(
         sql`select category_id as categoryId from products where name = 'Tarta'`,
       );
-      const product = async (name: string, unitPrice: string) =>
+      const product = async (
+        name: string,
+        unitPrice: string,
+        pricingUnit: "each" | "weight" = "each",
+      ) =>
         (
           await createProduct(tx, {
             categoryId: categoryId!,
             name,
             customerName: { es: `${name} (customer)` },
             kitchenName: name.toUpperCase(),
-            pricingUnit: "each",
+            pricingUnit,
             unitPrice,
           })
         ).id;
@@ -67,6 +83,7 @@ useVenueDb({
         beer: await product("Beer", "2.50"),
         tasting: await product("Tasting menu", "120.00"),
         salad: await product("Salad bowl", "20.00"),
+        ham: await product("Ham", "30.00", "weight"),
       };
       offers = await offerProducts(tx, { zone: "tables" });
     });
@@ -121,6 +138,35 @@ async function threeBeersOnOneLine(): Promise<Party> {
 
 const printed = (party: Party) => fixture.printed(venue, party);
 
+/** The filed lines of the correction of the receipt `receiptId`: quantity and gross. */
+async function correctionLines(receiptId: string): Promise<[number, number | null][]> {
+  return (
+    await venue.db
+      .select({ quantity: saleLines.quantity, gross: saleLines.lineGross })
+      .from(saleLines)
+      .innerJoin(sales, eq(sales.id, saleLines.saleId))
+      .where(eq(sales.correctsSaleId, receiptId))
+  ).map(({ quantity, gross }) => [quantity, gross]);
+}
+
+/** What the correction of the receipt `receiptId` prints, row by row: name, quantity, gross and
+ * adjustments. */
+async function correctedRows(receiptId: string) {
+  const [own] = await venue.db
+    .select({ id: sales.id })
+    .from(sales)
+    .where(eq(sales.correctsSaleId, receiptId));
+  const ticket = await inTx(venue, (tx) =>
+    readTransactionReceipt(venue.backend, tx, venue.cfg, own!.id),
+  );
+  return ticket.lines.map((row) => [
+    Object.values(row.descriptions)[0],
+    row.quantity,
+    row.gross,
+    ...(row.adjustments ?? []).map(({ kind, amount }) => `${kind} ${amount}`),
+  ]);
+}
+
 async function lineOf(billId: string, dish: Dish): Promise<string> {
   const [row] = await inTx(venue, (tx) =>
     tx
@@ -159,8 +205,8 @@ const cashFor = (applied: string, tendered = applied) => ({
   tendered,
 });
 
-function payItems(billId: string, body: unknown): Promise<Answer> {
-  return send(venue.app, venue.cookie, "POST", `/api/working-orders/${billId}/item-payments`, body);
+function payItems(billId: string, body: unknown, cookie = venue.cookie): Promise<Answer> {
+  return send(venue.app, cookie, "POST", `/api/working-orders/${billId}/item-payments`, body);
 }
 
 function preview(billId: string, body: unknown): Promise<Answer> {
@@ -225,10 +271,11 @@ async function ticketsOf(billId: string): Promise<number[]> {
 const balanceOf = (billId: string) => fixture.balanceOf(venue, billId);
 
 describe("Pay for items on a printed bill", () => {
-  it("cash pays for chosen items on a printed bill", async () => {
+  it("cash pays for chosen items on a printed bill: one substitution on the first bill when the second is paid, not a whole credit at the start", async () => {
     const party = await printed(await seated("soup", "hake"));
     const original = await fixture.invoiceOf(venue, party.tabId);
     expect(original.total).toBe(2100);
+    const before = fixture.lastSaleRowid(venue);
 
     const paid = await payItems(
       party.tabId,
@@ -240,18 +287,18 @@ describe("Pay for items on a printed bill", () => {
     );
 
     expect(paid.status, JSON.stringify(paid.json)).toBe(200);
-    expect((await fixture.creditsOf(venue, original.id)).map((credit) => credit.total)).toEqual([
-      -2100,
-    ]);
-    expect(await statusOf(venue, party.tabId)).toBe("abandoned");
     const itemsBill = paid.json.billId as string;
+    expect(fixture.salesSince(venue, before)).toEqual([
+      [null, original.id, -1500],
+      [itemsBill, null, 1500],
+    ]);
+    expect(fixture.reopeningsOf(venue, party.tabId)).toEqual(["split"]);
+    expect(await statusOf(venue, party.tabId)).toBe("placed");
+    expect(await dishes(party.tabId)).toEqual([["Soup", "1.000", "6.00"]]);
     expect(await statusOf(venue, itemsBill)).toBe("settled");
-    expect(await ticketsOf(itemsBill)).toEqual([1500]);
     expect(await dishes(itemsBill)).toEqual([["Hake", "1.000", "15.00"]]);
-    const [reopened] = await reopenedFrom(party.tabId);
-    expect(await statusOf(venue, reopened!)).toBe("open");
-    expect(await dishes(reopened!)).toEqual([["Soup", "1.000", "6.00"]]);
-    expect(await itemsBillsOf([reopened!])).toEqual([itemsBill]);
+    expect(await reopenedFrom(party.tabId)).toEqual([]);
+    expect(await itemsBillsOf([party.tabId])).toEqual([itemsBill]);
   });
 
   it("on a part-paid printed bill the paid money stays with the table's bill", async () => {
@@ -265,32 +312,31 @@ describe("Pay for items on a printed bill", () => {
     );
 
     expect(paid.status, JSON.stringify(paid.json)).toBe(200);
-    const [reopened] = await reopenedFrom(party.tabId);
-    expect(await dishes(reopened!)).toEqual([["Soup", "1.000", "6.00"]]);
-    expect((await balanceOf(reopened!)).json).toMatchObject({
-      status: "open",
+    expect(await dishes(party.tabId)).toEqual([["Soup", "1.000", "6.00"]]);
+    expect((await balanceOf(party.tabId)).json).toMatchObject({
+      status: "placed",
       total: "6.00",
       received: "10.00",
       overpaid: "4.00",
     });
-    expect(await ticketsOf(reopened!)).toEqual([]);
+    expect(await ticketsOf(party.tabId)).toEqual([2100]);
 
     const kept = await send(
       venue.app,
       venue.cookie,
       "POST",
-      `/api/working-orders/${reopened}/overpaid/keep-as-tip`,
+      `/api/working-orders/${party.tabId}/overpaid/keep-as-tip`,
       { submissionId: randomUUID(), overpaid: "4.00", tip: "4.00" },
     );
 
     expect(kept.status, JSON.stringify(kept.json)).toBe(200);
-    expect(await statusOf(venue, reopened!)).toBe("settled");
-    expect(await ticketsOf(reopened!)).toEqual([600]);
+    expect(await statusOf(venue, party.tabId)).toBe("settled");
+    expect(await ticketsOf(party.tabId)).toEqual([2100]);
     const [credit] = await fixture.creditsOf(venue, original.id);
     const hake = await ticketsOf(paid.json.billId as string);
     expect(hake).toEqual([1500]);
     // Paid 10.00 and 15.00, of which 4.00 kept as a tip: the tickets standing come to 21.00.
-    expect(original.total + credit!.total + hake[0]! + 600).toBe(1000 + 1500 - 400);
+    expect(original.total + credit!.total + hake[0]!).toBe(1000 + 1500 - 400);
   });
 
   it("the same request twice reopens once", async () => {
@@ -309,9 +355,8 @@ describe("Pay for items on a printed bill", () => {
     expect(again.status, JSON.stringify(again.json)).toBe(200);
     expect(again.json).toEqual(withoutRefundNeeds(first.json));
     expect(await fixture.creditsOf(venue, original.id)).toHaveLength(1);
-    const reopened = await reopenedFrom(party.tabId);
-    expect(reopened).toHaveLength(1);
-    expect(await itemsBillsOf(reopened)).toEqual([first.json.billId]);
+    expect(fixture.reopeningsOf(venue, party.tabId)).toEqual(["split"]);
+    expect(await itemsBillsOf([party.tabId])).toEqual([first.json.billId]);
   });
 
   it.each([
@@ -360,6 +405,119 @@ describe("Pay for items on a printed bill", () => {
     expect(await alertsOf(venue, credit!.id)).toEqual(alerts);
   });
 
+  it.each([
+    ["cash", cashFor("15.00")],
+    ["a reader card", { method: "card", entry: "reader", applied: "15.00" }],
+  ])("takes %s and lists the correction whose print the box cannot write", async (_, pay) => {
+    const party = await printed(await seated("soup", "hake"));
+    const original = await fixture.invoiceOf(venue, party.tabId);
+    await letTheTillPrintReceipts(venue);
+    refuseSalePrints(venue);
+
+    const paid = await payItems(
+      party.tabId,
+      await itemsBody(party, [{ lineId: await lineOf(party.tabId, "hake") }], pay),
+    );
+
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    expect(paid.json.payment).toMatchObject({ outcome: "received" });
+    const [correction, ...more] = await fixture.creditsOf(venue, original.id);
+    expect(more).toEqual([]);
+    expect(await alertsOf(venue, correction!.id)).toEqual(["failed"]);
+    expect(await statusOf(venue, party.tabId)).toBe("placed");
+  });
+
+  /** A printed bill for a Soup and a Hake whose receipt was only ever emailed, on a box that can
+   * email. */
+  async function emailedOnly() {
+    const party = await printed(await seated("soup", "hake"));
+    const original = await fixture.invoiceOf(venue, party.tabId);
+    await inTx(venue, (tx) => setReceiptContact(tx, "venue@example.test"));
+    onTestFinished(() => inTx(venue, (tx) => setReceiptContact(tx)));
+    forgetPrints(venue, original.id);
+    await markDelivered(venue, original.id, { medium: "email", recipient: "guest@example.test" });
+    return { party, original };
+  }
+
+  /** Pays for the Hake on `party`'s printed bill with `pay`, on a box that can email. */
+  const payForHake = async (party: Party, pay: Record<string, unknown>) =>
+    send(
+      venue.appWith({ invoiceEmailAvailable: () => Promise.resolve(true) }),
+      venue.cookie,
+      "POST",
+      `/api/working-orders/${party.tabId}/item-payments`,
+      await itemsBody(party, [{ lineId: await lineOf(party.tabId, "hake") }], pay),
+    );
+
+  const READER = { method: "card", entry: "reader", applied: "15.00" };
+
+  it("emails the correction of a receipt only emailed, printing it nowhere, on a till with a receipt printer", async () => {
+    const { party, original } = await emailedOnly();
+    await letTheTillPrintReceipts(venue);
+
+    const paid = await payForHake(party, cashFor("15.00"));
+
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    const [correction, ...more] = await fixture.creditsOf(venue, original.id);
+    expect(more).toEqual([]);
+    expect(sentHow(venue, correction!.id)).toEqual({
+      deliveries: [
+        { medium: "email", recipient: "guest@example.test", printerId: null, status: "queued" },
+      ],
+      prints: [],
+    });
+  });
+
+  it.each([
+    ["cash", "prints", cashFor("15.00")],
+    ["a reader card", "prints", READER],
+    ["cash", "lists", cashFor("15.00")],
+    ["a reader card", "lists", READER],
+  ])(
+    "takes %s and %s the correction of a receipt only emailed when its email cannot be written",
+    async (_, then, pay) => {
+      const { party, original } = await emailedOnly();
+      const printer = then === "prints" ? await letTheTillPrintReceipts(venue) : undefined;
+      if (printer === undefined) await takeTheTillsPrinter(venue);
+      refuseCorrectionEmails(venue, "after");
+
+      const paid = await payForHake(party, pay);
+
+      expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+      expect(paid.json.payment).toMatchObject({ outcome: "received" });
+      const [correction, ...more] = await fixture.creditsOf(venue, original.id);
+      expect(more).toEqual([]);
+      expect(sentHow(venue, correction!.id)).toEqual(
+        printer === undefined
+          ? {
+              deliveries: [
+                { medium: "receipt", recipient: null, printerId: null, status: "failed" },
+              ],
+              prints: [],
+            }
+          : { deliveries: [], prints: [printer.id] },
+      );
+      expect(await alertsOf(venue, correction!.id)).toEqual(
+        printer === undefined ? ["failed"] : [],
+      );
+    },
+  );
+
+  it("takes a reader card and prints the correction when the box cannot read whether it can email", async () => {
+    const { party, original } = await emailedOnly();
+    const printer = await letTheTillPrintReceipts(venue);
+    const failedReads = failEmailContactReads();
+
+    const paid = await payForHake(party, READER);
+
+    expect(failedReads()).toBeGreaterThan(0);
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    expect(paid.json.payment).toMatchObject({ outcome: "received" });
+    const [correction, ...more] = await fixture.creditsOf(venue, original.id);
+    expect(more).toEqual([]);
+    expect(sentHow(venue, correction!.id)).toEqual({ deliveries: [], prints: [printer.id] });
+  });
+
   it("a replay on a printed bill carries the reopened bill", async () => {
     const party = await printed(await seated("soup", "hake"));
     const body = await itemsBody(
@@ -373,8 +531,12 @@ describe("Pay for items on a printed bill", () => {
 
     expect(first.status, JSON.stringify(first.json)).toBe(200);
     expect(again.status, JSON.stringify(again.json)).toBe(200);
-    const [reopened] = await reopenedFrom(party.tabId);
-    const left = { workingOrderId: reopened, status: "open", total: "6.00", outstanding: "6.00" };
+    const left = {
+      workingOrderId: party.tabId,
+      status: "placed",
+      total: "6.00",
+      outstanding: "6.00",
+    };
     expect(first.json.sourceBalance).toMatchObject(left);
     expect(again.json.sourceBalance).toMatchObject(left);
   });
@@ -388,16 +550,13 @@ describe("Pay for items on a printed bill", () => {
     );
     const first = await payItems(party.tabId, firstBody);
     expect(first.status, JSON.stringify(first.json)).toBe(200);
-    const [firstReopen] = await reopenedFrom(party.tabId);
-    const next = { partyId: party.partyId, tabId: firstReopen! };
-    const reprinted = await fixture.printBill(venue, next, next.tabId);
-    expect(reprinted.status, JSON.stringify(reprinted.json)).toBe(200);
+    expect(await statusOf(venue, party.tabId)).toBe("placed");
     const second = await payItems(
-      next.tabId,
-      await itemsBody(next, [{ lineId: await lineOf(next.tabId, "beer") }], cashFor("2.50")),
+      party.tabId,
+      await itemsBody(party, [{ lineId: await lineOf(party.tabId, "beer") }], cashFor("2.50")),
     );
     expect(second.status, JSON.stringify(second.json)).toBe(200);
-    const [current] = await reopenedFrom(firstReopen!);
+    expect(fixture.reopeningsOf(venue, party.tabId)).toEqual(["split", "split"]);
 
     const replay = await payItems(party.tabId, firstBody);
 
@@ -405,8 +564,8 @@ describe("Pay for items on a printed bill", () => {
     expect(replay.json.billId).toBe(first.json.billId);
     expect(replay.json.payment).toEqual(withoutRefundNeeds(first.json.payment));
     expect(replay.json.sourceBalance).toMatchObject({
-      workingOrderId: current,
-      status: "open",
+      workingOrderId: party.tabId,
+      status: "placed",
       outstanding: "6.00",
     });
   });
@@ -428,16 +587,14 @@ describe("Pay for items on a printed bill", () => {
 
     expect(paid.status, JSON.stringify(paid.json)).toBe(200);
     expect(paid.json.payment).toMatchObject({ outcome: "declined" });
-    expect((await fixture.creditsOf(venue, original.id)).map((credit) => credit.total)).toEqual([
-      -2100,
-    ]);
-    const [reopened] = await reopenedFrom(party.tabId);
-    expect(await statusOf(venue, reopened!)).toBe("open");
-    expect(await dishes(reopened!)).toEqual([
+    expect(await fixture.creditsOf(venue, original.id)).toEqual([]);
+    expect(fixture.reopeningsOf(venue, party.tabId)).toEqual([null]);
+    expect(await statusOf(venue, party.tabId)).toBe("open");
+    expect(await dishes(party.tabId)).toEqual([
       ["Soup", "1.000", "6.00"],
       ["Hake", "1.000", "15.00"],
     ]);
-    expect((await balanceOf(reopened!)).json).toMatchObject({
+    expect((await balanceOf(party.tabId)).json).toMatchObject({
       total: "21.00",
       received: "10.00",
       outstanding: "11.00",
@@ -473,8 +630,7 @@ describe("Pay for items on a printed bill", () => {
 
     const paying = payItems(party.tabId, body);
     await atReader;
-    const [reopened] = await reopenedFrom(party.tabId);
-    const reprinted = await fixture.printBill(venue, party, reopened!).finally(release);
+    const reprinted = await fixture.printReopened(venue, party.tabId).finally(release);
     const paid = await paying;
 
     expect(reprinted.status, JSON.stringify(reprinted.json)).toBe(200);
@@ -486,7 +642,8 @@ describe("Pay for items on a printed bill", () => {
     });
     expect(await statusOf(venue, itemsBill)).toBe("open");
     expect(await dishes(itemsBill)).toEqual([["Hake", "1.000", "15.00"]]);
-    expect(await dishes(reopened!)).toEqual([["Soup", "1.000", "6.00"]]);
+    expect(await dishes(party.tabId)).toEqual([["Soup", "1.000", "6.00"]]);
+    expect(await statusOf(venue, party.tabId)).toBe("placed");
   });
 
   it("Cancel payment at the reader leaves every dish on the reopened bill, as a declined card does", async () => {
@@ -528,17 +685,15 @@ describe("Pay for items on a printed bill", () => {
     expect(cancel.json).toEqual({ outcome: "requested" });
     expect(paid.status, JSON.stringify(paid.json)).toBe(200);
     expect(paid.json.payment).toMatchObject({ outcome: "declined" });
-    expect((await fixture.creditsOf(venue, original.id)).map((credit) => credit.total)).toEqual([
-      -2100,
-    ]);
-    const [reopened] = await reopenedFrom(party.tabId);
-    expect(await statusOf(venue, reopened!)).toBe("open");
-    expect(await dishes(reopened!)).toEqual([
+    expect(await fixture.creditsOf(venue, original.id)).toEqual([]);
+    expect(fixture.reopeningsOf(venue, party.tabId)).toEqual([null]);
+    expect(await statusOf(venue, party.tabId)).toBe("open");
+    expect(await dishes(party.tabId)).toEqual([
       ["Soup", "1.000", "6.00"],
       ["Hake", "1.000", "15.00"],
     ]);
     expect(paid.json.sourceBalance).toMatchObject({
-      workingOrderId: reopened,
+      workingOrderId: party.tabId,
       outstanding: "21.00",
     });
   });
@@ -618,7 +773,7 @@ describe("Pay for items on a printed bill", () => {
     expect(await reopenedFrom(party.tabId)).toEqual([]);
   });
 
-  it("a ticket AEAT refused and that nothing replaced is credited and reopened", async () => {
+  it("a ticket AEAT refused and that nothing replaced is reopened and corrected", async () => {
     const party = await printed(await seated("soup", "hake"));
     const original = await fixture.invoiceOf(venue, party.tabId);
     await inTx(venue, (tx) => refusedByAeat(tx, original.id));
@@ -632,13 +787,13 @@ describe("Pay for items on a printed bill", () => {
 
     expect(paid.status, JSON.stringify(paid.json)).toBe(200);
     expect((await fixture.creditsOf(venue, original.id)).map((credit) => credit.total)).toEqual([
-      -2100,
+      -1500,
     ]);
     expect(await statusOf(venue, paid.json.billId as string)).toBe("settled");
-    expect(await reopenedFrom(party.tabId)).toHaveLength(1);
+    expect(fixture.reopeningsOf(venue, party.tabId)).toEqual(["split"]);
   });
 
-  it("a ticket another box issued whose filing is held from sending is credited and reopened", async () => {
+  it("a ticket another box issued whose filing is held from sending is reopened and corrected", async () => {
     const party = await printed(await seated("soup", "hake"));
     const original = await fixture.invoiceOf(venue, party.tabId);
     await inTx(venue, (tx) => heldFromSending(tx, original.id));
@@ -661,10 +816,10 @@ describe("Pay for items on a printed bill", () => {
 
     expect(paid.status, JSON.stringify(paid.json)).toBe(200);
     expect((await fixture.creditsOf(venue, original.id)).map((credit) => credit.total)).toEqual([
-      -2100,
+      -1500,
     ]);
     expect(await statusOf(venue, paid.json.billId as string)).toBe("settled");
-    expect(await reopenedFrom(party.tabId)).toHaveLength(1);
+    expect(fixture.reopeningsOf(venue, party.tabId)).toEqual(["split"]);
   });
 
   it("a stale party revision is refused before the reopen", async () => {
@@ -726,37 +881,10 @@ describe("Pay for items on a printed bill", () => {
     expect(await statusOf(venue, other.tabId)).toBe("placed");
   });
 
-  it("a bill reopened in place is refused before anything is written: no bill created, no payment taken", async () => {
-    const party = await printed(await seated("soup", "hake"));
-    const reopened = await fixture.reopenInPlace(venue, party.tabId);
-    expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
-    const counts = () =>
-      venue.db.all(
-        sql`select (select count(*) from working_orders) as bills,
-          (select count(*) from bill_payments) as payments, (select count(*) from sales) as sales`,
-      );
-    const before = counts();
-    const body = await itemsBody(
-      party,
-      [{ lineId: await lineOf(party.tabId, "hake") }],
-      cashFor("15.00"),
-    );
-
-    const answer = await payItems(party.tabId, body);
-
-    expect({ status: answer.status, code: answer.json.code, params: answer.json.params }).toEqual({
-      status: 409,
-      code: "bill.reopened",
-      params: { workingOrderId: party.tabId },
-    });
-    expect(counts()).toEqual(before);
-    expect(await itemsBillsOf([party.tabId])).toEqual([]);
-    expect(await paymentRows(venue, party.tabId)).toEqual([]);
-    expect(await statusOf(venue, party.tabId)).toBe("open");
-  });
-
   it("part of a line on a printed bill", async () => {
     const party = await printed(await threeBeersOnOneLine());
+    const original = await fixture.invoiceOf(venue, party.tabId);
+    const before = fixture.lastSaleRowid(venue);
 
     const paid = await payItems(
       party.tabId,
@@ -768,13 +896,201 @@ describe("Pay for items on a printed bill", () => {
     );
 
     expect(paid.status, JSON.stringify(paid.json)).toBe(200);
-    const [reopened] = await reopenedFrom(party.tabId);
-    expect(await dishes(reopened!)).toEqual([["Beer", "2.000", "5.00"]]);
+    expect(await dishes(party.tabId)).toEqual([["Beer", "2.000", "5.00"]]);
     expect(await dishes(paid.json.billId as string)).toEqual([["Beer", "1.000", "2.50"]]);
     expect(await ticketsOf(paid.json.billId as string)).toEqual([250]);
+    // The beer that left is taken off the first receipt before the new receipt charges it.
+    expect(fixture.salesSince(venue, before)).toEqual([
+      [null, original.id, -250],
+      [paid.json.billId, null, 250],
+    ]);
+    expect(await correctionLines(original.id)).toEqual([[-3000, -250]]);
+    expect(await correctedRows(original.id)).toEqual([
+      ["Beer (customer)", "3", "5.00", "discount 2.50"],
+    ]);
   });
 
-  it("printed on the 9th, its soup paid and the hake paid for on the 10th: the soup's receipt files the 9th", async () => {
+  it("a whole line of a printed bill whose order holds no bound portion: the first receipt is corrected first", async () => {
+    const seat = await seatedWith(venue);
+    await inTx(venue, (tx) =>
+      placeGrouped(
+        tx,
+        venue.cfg,
+        seat,
+        [
+          { menuItemId: offers.offerFor(ids.beer), quantity: "3" },
+          { menuItemId: offers.offerFor(ids.soup), quantity: "2" },
+        ],
+        "fire",
+        venue.operatorId,
+      ),
+    );
+    const party = await printed(seat);
+    const original = await fixture.invoiceOf(venue, party.tabId);
+    const before = fixture.lastSaleRowid(venue);
+    const paid = await payItems(
+      party.tabId,
+      await itemsBody(party, [{ lineId: await lineOf(party.tabId, "beer") }], cashFor("7.50")),
+    );
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    expect(fixture.salesSince(venue, before)).toEqual([
+      [null, original.id, -750],
+      [paid.json.billId, null, 750],
+    ]);
+  });
+
+  it("part of a line moved off a printed bill reopened: printing the new bill corrects the first receipt first", async () => {
+    const party = await printed(await threeBeersOnOneLine());
+    const original = await fixture.invoiceOf(venue, party.tabId);
+    const reopened = await fixture.reopenInPlace(venue, party.tabId);
+    expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
+    const moved = await send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/bills/${party.tabId}/move-dishes`,
+      {
+        partyId: party.partyId,
+        expectedPartyRevision: fixture.revisionOf(venue, party.partyId),
+        lineIds: [await lineOf(party.tabId, "beer")],
+        part: { lineId: await lineOf(party.tabId, "beer"), quantity: "1", state: "served" },
+        toBillId: null,
+        expectedEdits: [await inTx(venue, (tx) => readBillEditState(tx, party.tabId))],
+      },
+    );
+    expect(moved.status, JSON.stringify(moved.json)).toBe(200);
+    const before = fixture.lastSaleRowid(venue);
+
+    const print = await fixture.printBill(venue, party, moved.json.billId as string);
+
+    expect(print.status, JSON.stringify(print.json)).toBe(200);
+    expect(fixture.salesSince(venue, before)).toEqual([
+      [null, original.id, -250],
+      [moved.json.billId, null, 250],
+    ]);
+    expect(await correctionLines(original.id)).toEqual([[-3000, -250]]);
+    expect(await correctedRows(original.id)).toEqual([
+      ["Beer (customer)", "3", "5.00", "discount 2.50"],
+    ]);
+  });
+
+  it("the rest of a weighed line Pay for items took part of is cancelled, the part paid for staying on its bill", async () => {
+    const party = await seated(["ham", "2"]);
+    const paid = await payItems(
+      party.tabId,
+      await itemsBody(
+        party,
+        [{ lineId: await lineOf(party.tabId, "ham"), quantity: "1" }],
+        cashFor("30.00"),
+      ),
+    );
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    const itemsBill = paid.json.billId as string;
+    expect(await statusOf(venue, itemsBill)).toBe("settled");
+    const [rest] = await fixture.dishesOf(venue, party.tabId);
+
+    const cancelled = await cancelItemHttp(
+      venue.db,
+      venue.app,
+      venue.supervisorTill,
+      party.tabId,
+      rest!.lineNo,
+      undefined,
+      { reasonId: await inTx(venue, (tx) => reasonIdOf(tx, CANCEL_REASON)) },
+    );
+
+    expect(cancelled.status, JSON.stringify(cancelled.json)).toBe(200);
+    expect(await dishes(party.tabId)).toEqual([]);
+    expect(await dishes(itemsBill)).toEqual([["Ham", "1.000", "30.00"]]);
+    expect(await ticketsOf(itemsBill)).toEqual([3000]);
+  });
+
+  it("a weighed part Pay for items paid for with a Soup, moved off its bill reopened: printing the new bill corrects that bill's receipt first", async () => {
+    const party = await seated(["ham", "2"], "soup");
+    const paid = await payItems(
+      party.tabId,
+      await itemsBody(
+        party,
+        [
+          { lineId: await lineOf(party.tabId, "ham"), quantity: "1" },
+          { lineId: await lineOf(party.tabId, "soup") },
+        ],
+        cashFor("36.00"),
+      ),
+    );
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    const itemsBill = paid.json.billId as string;
+    const receipt = await fixture.invoiceOf(venue, itemsBill);
+    expect(receipt.total).toBe(3600);
+    const reopened = await fixture.reopenInPlace(venue, itemsBill);
+    expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
+    const itemsParty = { partyId: party.partyId, tabId: itemsBill };
+    const moved = await send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/bills/${itemsBill}/move-dishes`,
+      {
+        partyId: party.partyId,
+        expectedPartyRevision: fixture.revisionOf(venue, party.partyId),
+        lineIds: [await lineOf(itemsBill, "ham")],
+        toBillId: null,
+        expectedEdits: [await inTx(venue, (tx) => readBillEditState(tx, itemsBill))],
+      },
+    );
+    expect(moved.status, JSON.stringify(moved.json)).toBe(200);
+    const before = fixture.lastSaleRowid(venue);
+
+    const print = await fixture.printBill(venue, itemsParty, moved.json.billId as string, true);
+
+    expect(print.status, JSON.stringify(print.json)).toBe(200);
+    expect(fixture.salesSince(venue, before)).toEqual([
+      [null, receipt.id, -3000],
+      [moved.json.billId, null, 3000],
+    ]);
+    expect(fixture.reopeningsOf(venue, itemsBill)).toEqual(["split"]);
+    await inTx(venue, (tx) =>
+      expectNoDishOnTwoLiveReceipts(tx, itemsBill, moved.json.billId as string),
+    );
+  });
+
+  it("a bill of the party reopened still holding every beer its receipt charges stays reopened while the party's other bill, with a beer of its own, prints", async () => {
+    const party = await seatedWith(venue);
+    await inTx(venue, (tx) =>
+      placeGrouped(
+        tx,
+        venue.cfg,
+        party,
+        [
+          { menuItemId: offers.offerFor(ids.beer), quantity: "2" },
+          { menuItemId: offers.offerFor(ids.soup), quantity: "1" },
+        ],
+        "fire",
+        venue.operatorId,
+      ),
+    );
+    const paid = await payItems(
+      party.tabId,
+      await itemsBody(
+        party,
+        [{ lineId: await lineOf(party.tabId, "beer"), quantity: "1" }],
+        cashFor("2.50"),
+      ),
+    );
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    const itemsBill = paid.json.billId as string;
+    const reopened = await fixture.reopenInPlace(venue, itemsBill);
+    expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
+    const before = fixture.lastSaleRowid(venue);
+
+    const print = await fixture.printBill(venue, party, party.tabId, true);
+
+    expect(print.status, JSON.stringify(print.json)).toBe(200);
+    expect(fixture.salesSince(venue, before)).toEqual([[party.tabId, null, 850]]);
+    expect(fixture.reopeningsOf(venue, itemsBill)).toEqual([null]);
+  });
+
+  it("printed on the 9th, its soup paid and the hake paid for on the 10th: the soup stays on the 9th's receipt, corrected on the 10th", async () => {
     // Every clock the venue reads, its fiscal one included, reads `Date`; Europe/Madrid is UTC+1.
     const clockAt = (time: string) => {
       vi.setSystemTime(new Date(`2026-11-${time}:00.000+01:00`));
@@ -786,25 +1102,118 @@ describe("Pay for items on a printed bill", () => {
     const party = await seated("soup", "hake");
     clockAt("09T13:00");
     await printed(party);
+    const original = await fixture.invoiceOf(venue, party.tabId);
     clockAt("10T13:00");
     await payInCash(party.tabId, "6.00");
     clockAt("10T14:00");
+    const before = fixture.lastSaleRowid(venue);
 
     const paid = await payItems(
       party.tabId,
       await itemsBody(party, [{ lineId: await lineOf(party.tabId, "hake") }], cashFor("15.00")),
+      venue.supervisorTill,
     );
 
     expect(paid.status, JSON.stringify(paid.json)).toBe(200);
-    const [reopened] = await reopenedFrom(party.tabId);
-    expect(await statusOf(venue, reopened!)).toBe("settled");
-    const { id } = await fixture.invoiceOf(venue, reopened!);
-    expect(filedInvoiceOf(venue.db, id)).toMatchObject({ kind: "F2", total: "6.00" });
-    const { operationDate, issuedOn } = filedInvoiceOf(venue.db, id);
-    expect({ operationDate, issuedOn }).toEqual({
-      operationDate: "09-11-2026",
-      issuedOn: "10-11-2026",
+    expect(await statusOf(venue, party.tabId)).toBe("settled");
+    const filed = fixture.salesSince(venue, before);
+    expect(filed.map(([billId, corrects, total]) => [billId === null, corrects, total])).toEqual([
+      [true, original.id, -1500],
+      [false, null, 1500],
+    ]);
+    const [correction] = await fixture.creditsOf(venue, original.id);
+    expect(filedInvoiceOf(venue.db, correction!.id)).toMatchObject({ issuedOn: "10-11-2026" });
+  });
+
+  /** Soup and hake printed on the 9th, unpaid; on the 10th, the body paying for the hake in cash. */
+  async function hakeOnThe10th() {
+    const clockAt = (time: string) => {
+      vi.setSystemTime(new Date(`2026-11-${time}:00.000+01:00`));
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
+    };
+    clockAt("09T12:00");
+    const party = await seated("soup", "hake");
+    clockAt("09T13:00");
+    await printed(party);
+    clockAt("10T14:00");
+    const body = await itemsBody(
+      party,
+      [{ lineId: await lineOf(party.tabId, "hake") }],
+      cashFor("15.00"),
+    );
+    return { party, body };
+  }
+
+  it("printed on the 9th, Pay for items on the 10th by staff who may not issue corrective receipts credits the whole receipt and pays on a copied bill, reopening nothing", async () => {
+    const { party, body } = await hakeOnThe10th();
+    const original = await fixture.invoiceOf(venue, party.tabId);
+    const before = fixture.lastSaleRowid(venue);
+
+    const paid = await payItems(party.tabId, body);
+
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    expect(fixture.salesSince(venue, before)).toEqual([
+      [null, original.id, -2100],
+      [paid.json.billId, null, 1500],
+    ]);
+    expect(await statusOf(venue, paid.json.billId as string)).toBe("settled");
+    const [copied] = await reopenedFrom(party.tabId);
+    expect(await statusOf(venue, copied!)).toBe("open");
+    expect(await dishes(copied!)).toEqual([["Soup", "1.000", "6.00"]]);
+    expect(fixture.reopeningsOf(venue, party.tabId)).toEqual([]);
+  });
+
+  it("printed on the 9th, previewing Pay for items on the 10th by staff who may not issue corrective receipts prices the hake, leaving nothing behind", async () => {
+    const { party } = await hakeOnThe10th();
+    const before = fixture.written(venue);
+
+    const answer = await preview(party.tabId, {
+      picks: [{ lineId: await lineOf(party.tabId, "hake") }],
+      method: "cash",
+      tendered: "20.00",
     });
+
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(answer.json).toMatchObject({ total: "15.00", applied: "15.00", change: "5.00" });
+    expect(fixture.written(venue)).toEqual(before);
+    expect(await statusOf(venue, party.tabId)).toBe("placed");
+  });
+
+  it("printed on the 9th, Pay for items on the 10th by staff on a holder's PIN pays, the reopening recording who approved", async () => {
+    const { party, body } = await hakeOnThe10th();
+    const original = await fixture.invoiceOf(venue, party.tabId);
+    const before = fixture.lastSaleRowid(venue);
+
+    const paid = await payItems(party.tabId, {
+      ...body,
+      approver: { personId: venue.supervisorId, pin: "7777" },
+    });
+
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    expect(fixture.salesSince(venue, before)).toEqual([
+      [null, original.id, -1500],
+      [paid.json.billId, null, 1500],
+    ]);
+    expect(
+      venue.db.all(sql`select reopened_by as reopenedBy, authorized_by as authorizedBy
+        from bill_reopenings where working_order_id = ${party.tabId}`),
+    ).toEqual([{ reopenedBy: venue.operatorId, authorizedBy: venue.supervisorId }]);
+  });
+
+  it("printed on the 9th, Pay for items on the 10th on a wrong PIN is refused before anything is written", async () => {
+    const { party, body } = await hakeOnThe10th();
+
+    await fixture.expectRefused(
+      venue,
+      party.tabId,
+      () =>
+        payItems(party.tabId, { ...body, approver: { personId: venue.supervisorId, pin: "0000" } }),
+      { status: 401, code: "pin.invalid" },
+    );
+
+    expect(fixture.reopeningsOf(venue, party.tabId)).toEqual([]);
   });
 
   it.each([
@@ -828,6 +1237,7 @@ describe("Pay for items on a printed bill", () => {
       const paid = await payItems(
         party.tabId,
         await itemsBody(party, [{ lineId: await lineOf(party.tabId, "hake") }], pay),
+        venue.supervisorTill,
       );
 
       expect(paid.status, JSON.stringify(paid.json)).toBe(200);
@@ -857,7 +1267,7 @@ describe("Pay for items on a printed bill with an advance", () => {
     return { party, advancePayment, receipt };
   }
 
-  it("pays for a dish: the reopened bill keeps the advance, 30.00 received of 120.00", async () => {
+  it("pays for a dish: the table's bill keeps the advance, 30.00 received of 120.00", async () => {
     const { party, advancePayment, receipt } = await advancedAndPrinted();
 
     const paid = await payItems(
@@ -867,23 +1277,22 @@ describe("Pay for items on a printed bill with an advance", () => {
 
     expect(paid.status, JSON.stringify(paid.json)).toBe(200);
     expect((await fixture.creditsOf(venue, receipt.id)).map((credit) => credit.total)).toEqual([
-      -11000,
+      -2000,
     ]);
-    expect(await statusOf(venue, party.tabId)).toBe("abandoned");
+    expect(await statusOf(venue, party.tabId)).toBe("placed");
     const itemsBill = paid.json.billId as string;
     expect(await statusOf(venue, itemsBill)).toBe("settled");
     expect(await ticketsOf(itemsBill)).toEqual([2000]);
-    const [reopened] = await reopenedFrom(party.tabId);
-    expect(await dishes(reopened!)).toEqual([["Tasting menu", "1.000", "120.00"]]);
-    expect((await paymentRows(venue, reopened!)).map((row) => row.id)).toEqual([advancePayment]);
-    expect((await balanceOf(reopened!)).json).toMatchObject({
-      status: "open",
+    expect(await dishes(party.tabId)).toEqual([["Tasting menu", "1.000", "120.00"]]);
+    expect((await paymentRows(venue, party.tabId)).map((row) => row.id)).toEqual([advancePayment]);
+    expect((await balanceOf(party.tabId)).json).toMatchObject({
+      status: "placed",
       total: "120.00",
       received: "30.00",
       outstanding: "90.00",
     });
     expect(paid.json.sourceBalance).toMatchObject({
-      workingOrderId: reopened,
+      workingOrderId: party.tabId,
       outstanding: "90.00",
     });
   });
@@ -908,7 +1317,7 @@ describe("Pay for items on a printed bill with an advance", () => {
     );
   });
 
-  it("a part payment and then an advance, the bill printed: the reopened bill is overpaid, 130.00 of 120.00, and Keep as tip takes none from the advance, the newest payment", async () => {
+  it("a part payment and then an advance, the bill printed: the table's bill is overpaid, 130.00 of 120.00, and Keep as tip takes none from the advance, the newest payment", async () => {
     const party = await seated("tasting", "salad");
     const partPayment = await payByCard(party.tabId, "100.00");
     const advancePayment = await payByCard(party.tabId, "30.00", true);
@@ -925,9 +1334,8 @@ describe("Pay for items on a printed bill with an advance", () => {
     );
 
     expect(paid.status, JSON.stringify(paid.json)).toBe(200);
-    const [reopened] = await reopenedFrom(party.tabId);
-    expect((await balanceOf(reopened!)).json).toMatchObject({
-      status: "open",
+    expect((await balanceOf(party.tabId)).json).toMatchObject({
+      status: "placed",
       total: "120.00",
       received: "130.00",
       overpaid: "10.00",
@@ -937,13 +1345,13 @@ describe("Pay for items on a printed bill with an advance", () => {
       venue.app,
       venue.cookie,
       "POST",
-      `/api/working-orders/${reopened}/overpaid/keep-as-tip`,
+      `/api/working-orders/${party.tabId}/overpaid/keep-as-tip`,
       { submissionId: randomUUID(), overpaid: "10.00", tip: "10.00" },
     );
 
     expect(kept.status, JSON.stringify(kept.json)).toBe(200);
-    expect(await statusOf(venue, reopened!)).toBe("settled");
-    const money = (await paymentRows(venue, reopened!)).map((row) => [
+    expect(await statusOf(venue, party.tabId)).toBe("settled");
+    const money = (await paymentRows(venue, party.tabId)).map((row) => [
       row.id,
       centsToDecimal(row.applied),
       centsToDecimal(row.tip),
@@ -952,7 +1360,7 @@ describe("Pay for items on a printed bill with an advance", () => {
       [partPayment, "90.00", "10.00"],
       [advancePayment, "30.00", "0.00"],
     ]);
-    expect(await ticketsOf(reopened!)).toEqual([9000]);
+    expect(await ticketsOf(party.tabId)).toEqual([11000]);
   });
 });
 
@@ -979,21 +1387,21 @@ describe("previewing Pay for items on a printed bill", () => {
     expect(await statusOf(venue, party.tabId)).toBe("placed");
   });
 
-  it("the preview says Reopen bill's refusal before any money", async () => {
+  it("the preview prices a printed bill with a dish not served, as Reopen bill reopens one, leaving nothing behind", async () => {
     const unserved = await seated("soup", "hake");
     const ticket = await fixture.printBill(venue, unserved, unserved.tabId, true);
     expect(ticket.status, JSON.stringify(ticket.json)).toBe(200);
+    const before = fixture.written(venue);
 
-    await fixture.expectRefused(
-      venue,
-      unserved.tabId,
-      async () =>
-        preview(unserved.tabId, {
-          picks: [{ lineId: await lineOf(unserved.tabId, "hake") }],
-          method: "card",
-        }),
-      { status: 409, code: "bill.unserved_dishes" },
-    );
+    const answer = await preview(unserved.tabId, {
+      picks: [{ lineId: await lineOf(unserved.tabId, "hake") }],
+      method: "card",
+    });
+
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(answer.json).toMatchObject({ total: "15.00", applied: "15.00" });
+    expect(fixture.written(venue)).toEqual(before);
+    expect(await statusOf(venue, unserved.tabId)).toBe("placed");
   });
 
   it("the preview prices a ticket AEAT refused, leaving nothing behind", async () => {
@@ -1047,5 +1455,104 @@ describe("the dishes Pay > Items lists on a printed bill", () => {
       code: "tab.not_open",
     });
     expect(await statusOf(venue, party.tabId)).toBe("placed");
+  });
+});
+
+describe("previewing Pay for items on a bill reopened with its receipt's discounts not held again", () => {
+  it("still refuses for another reopened bill of the party whose discount no longer holds, and prices once it is removed", async () => {
+    const party = await seatedWith(venue);
+    await inTx(venue, (tx) =>
+      placeGrouped(
+        tx,
+        venue.cfg,
+        party,
+        [
+          { menuItemId: offers.offerFor(ids.beer), quantity: "2" },
+          { menuItemId: offers.offerFor(ids.beer), quantity: "1" },
+          { menuItemId: offers.offerFor(ids.soup), quantity: "1" },
+          { menuItemId: offers.offerFor(ids.hake), quantity: "1" },
+        ],
+        "fire",
+        venue.operatorId,
+      ),
+    );
+    const lines = await fixture.dishesOf(venue, party.tabId);
+    const twoBeers = lines.find((line) => line.name === "Beer" && line.quantity === 2000)!;
+    const oneBeer = lines.find((line) => line.name === "Beer" && line.quantity === 1000)!.id;
+    const soup = lines.find((line) => line.name === "Soup")!.id;
+    const moved = await send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/bills/${party.tabId}/move-dishes`,
+      {
+        partyId: party.partyId,
+        expectedPartyRevision: fixture.revisionOf(venue, party.partyId),
+        lineIds: [oneBeer, soup],
+        toBillId: null,
+        expectedEdits: [await inTx(venue, (tx) => readBillEditState(tx, party.tabId))],
+      },
+    );
+    expect(moved.status, JSON.stringify(moved.json)).toBe(200);
+    const paidFrom = { partyId: party.partyId, tabId: moved.json.billId as string };
+    const reasonId = await inTx(venue, (tx) => reasonIdOf(tx, REASONS.complaint));
+    const discount = async (billId: string, lineId: string, amount: string) =>
+      send(venue.app, venue.cookie, "POST", `/api/working-orders/${billId}/adjustments`, {
+        submissionId: randomUUID(),
+        expectedRevision: await fixture.billRevisionOf(venue, billId),
+        expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, billId)),
+        lineId,
+        reasonId,
+        action: "discount_amount",
+        amount,
+        note: null,
+      });
+    expect((await discount(paidFrom.tabId, soup, "1.00")).status).toBe(200);
+    await printed(paidFrom);
+    await printed(party);
+    for (const billId of [paidFrom.tabId, party.tabId]) {
+      const reopened = await fixture.reopenInPlace(venue, billId);
+      expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
+    }
+    // 4.00 off two beers, one of which is then cancelled: the other bill's close would refuse it.
+    expect((await discount(party.tabId, twoBeers.id, "4.00")).status).toBe(200);
+    const cancelled = await cancelItemHttp(
+      venue.db,
+      venue.app,
+      venue.supervisorTill,
+      party.tabId,
+      twoBeers.lineNo,
+      "1",
+      { reasonId: await inTx(venue, (tx) => reasonIdOf(tx, CANCEL_REASON)) },
+    );
+    expect(cancelled.status, JSON.stringify(cancelled.json)).toBe(200);
+    expect(await inTx(venue, (tx) => receiptDiscountsUnheld(tx, paidFrom.tabId))).toBe(true);
+    const body = { picks: [{ lineId: oneBeer }], method: "cash", tendered: "100.00" };
+
+    const refused = await preview(paidFrom.tabId, body);
+
+    expect(refused.status, JSON.stringify(refused.json)).toBe(409);
+    const [held] = venue.db.all<{ id: string }>(
+      sql`select id from bill_discounts where line_id = ${twoBeers.id}`,
+    );
+    expect(refused.json).toMatchObject({
+      code: "adjustment.no_longer_applies",
+      params: { discounts: [{ discountId: held!.id, amount: "4.00", why: "cut_down" }] },
+    });
+    const removed = await send(
+      venue.app,
+      venue.cookie,
+      "DELETE",
+      `/api/working-orders/${party.tabId}/discounts/${held!.id}`,
+      {
+        submissionId: randomUUID(),
+        expectedRevision: await fixture.billRevisionOf(venue, party.tabId),
+        expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, party.tabId)),
+      },
+    );
+    expect(removed.status, JSON.stringify(removed.json)).toBe(200);
+    const priced = await preview(paidFrom.tabId, body);
+    expect(priced.status, JSON.stringify(priced.json)).toBe(200);
+    expect(priced.json.total).toBe("2.50");
   });
 });

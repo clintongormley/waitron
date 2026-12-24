@@ -132,9 +132,9 @@ export const galicianPay = {
   "bill_pay.items_many": "Cobra {count} pratos",
   "bill_pay.items_none": "Non hai pratos que escoller nesta conta.",
   "bill_pay.items_one": "Cobra 1 prato",
-  "bill_pay.items_own_bill_printed": "Isto anula o tícket existente e volve abrir a conta.",
+  "bill_pay.items_own_bill_printed": "Isto corrixe o tícket existente e volve abrir a conta.",
   "bill_pay.items_own_bill_printed_full":
-    "Isto anula a factura a nome de {customer} e volve abrir a conta.",
+    "Isto corrixe a factura a nome de {customer} e volve abrir a conta.",
   "bill_pay.items_question": "Toca os pratos que paga este comensal",
   "bill_pay.items_recipient_invalid":
     "Os datos do cliente para esta factura completa non son válidos.",

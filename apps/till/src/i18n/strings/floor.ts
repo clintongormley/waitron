@@ -3,9 +3,9 @@ import type { StringKey } from "../strings.js";
 export const catalanFloor = {
   "action.back_to_floor": "Torna a Taules",
   "action.pay": "Cobra",
-  "bill_pay.items_own_bill_printed": "S’anul·la el tiquet i es torna a obrir el compte.",
+  "bill_pay.items_own_bill_printed": "Es corregeix el tiquet i es torna a obrir el compte.",
   "bill_pay.items_own_bill_printed_full":
-    "S’anul·la la factura ({customer}) i es torna a obrir el compte.",
+    "Es corregeix la factura ({customer}) i es torna a obrir el compte.",
   "copied_bill.heading": "La taula ja ha pagat?",
   "copied_bill.guest": "El client va pagar al servidor anterior?",
   "copied_bill.sumup": "Si el client ha pagat en línia, el pagament és a SumUp.",
@@ -379,6 +379,9 @@ export const catalanFloor = {
 
 export const valencianFloor = {
   "copied_bill.answer_late": "La comanda ha canviat. La teua resposta ha arribat massa tard.",
+  "bill_pay.items_own_bill_printed": "Es corregix el tiquet i es torna a obrir el compte.",
+  "bill_pay.items_own_bill_printed_full":
+    "Es corregix la factura ({customer}) i es torna a obrir el compte.",
   "floor.destination_extra": "{extra} no s’oferix amb {dish} a la carta d’esta taula.",
   "floor.counter_extra": "{extra} no s’oferix amb {dish} a la carta d’este taulell.",
   "copied_bill.body":

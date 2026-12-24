@@ -49,10 +49,16 @@ async function leftUnpaidPartyClosed(
   return departure !== undefined && departure.partyState !== "open";
 }
 
-export async function refuseLeftUnpaid(tx: Transaction, billId: string): Promise<void> {
+/** Whether an unpaid departure was recorded for the bill. */
+export async function isLeftUnpaid(tx: Transaction, billId: string): Promise<boolean> {
   const [departure] = await tx
     .select({ id: unpaidDepartures.id })
     .from(unpaidDepartures)
     .where(eq(unpaidDepartures.workingOrderId, billId));
-  if (departure !== undefined) throw new AppError("bill.left_unpaid", { workingOrderId: billId });
+  return departure !== undefined;
+}
+
+export async function refuseLeftUnpaid(tx: Transaction, billId: string): Promise<void> {
+  if (await isLeftUnpaid(tx, billId))
+    throw new AppError("bill.left_unpaid", { workingOrderId: billId });
 }

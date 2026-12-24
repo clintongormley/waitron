@@ -25,6 +25,7 @@ import {
   setupPartyVenue,
   type PartyVenue,
 } from "./testing/party-venue.js";
+import { setTipsForTest } from "./testing/payment-settings.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { offerProducts, type ZoneOffers } from "./testing/zone-offers.js";
 import type { TabRoundLine } from "./working-order-open.js";
@@ -115,7 +116,7 @@ async function request(
   partyId: string,
   billId: string,
   picks: ItemPick[],
-  pay: Pick<PayForItemsRequest, "method" | "applied" | "tip" | "tendered">,
+  pay: Pick<PayForItemsRequest, "method" | "applied" | "tip" | "addedTip" | "tendered">,
 ): Promise<PayForItemsRequest> {
   return {
     submissionId: randomUUID(),
@@ -368,6 +369,27 @@ describe("A1515 pay for items: cash and hand-keyed card", () => {
     });
     expect(await billsNaming(billId)).toEqual([]);
     expect(await lineTotals(billId)).toEqual(["6.00", "15.00"]);
+  });
+
+  it.each([
+    ["bill.allocation_changed", { applied: "14.00", tip: "0.00" }],
+    ["bill.tip_not_allowed", { applied: "15.00", tip: "1.00", addedTip: "1.00" }],
+  ])("%s names the items' new bill, which the refusal undid", async (code, money) => {
+    const { partyId, billId } = await seatedBill({ product: "soup" }, { product: "hake" });
+    const picks = [{ lineId: await lineOf(billId, "hake") }];
+    const req = await request(partyId, billId, picks, { method: "card", ...money });
+
+    await setTipsForTest(v.db, false);
+    const refusal = await payForItems(deps(), v.cfg, billId, req, v.operator, null)
+      .then(
+        () => undefined,
+        (error: { code: string; params: { workingOrderId: string } }) => error,
+      )
+      .finally(() => setTipsForTest(v.db, true));
+
+    expect(refusal).toMatchObject({ code, params: { workingOrderId: expect.any(String) } });
+    const named = eq(workingOrders.id, refusal!.params.workingOrderId);
+    expect(await v.db.select().from(workingOrders).where(named)).toEqual([]);
   });
 
   it("the preview prices the chosen items as their own bill would", async () => {

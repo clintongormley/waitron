@@ -7226,17 +7226,22 @@ describe("A1515 pay for items over HTTP", () => {
     });
     expect(paid.status, JSON.stringify(paid.json)).toBe(200);
     const sourceId = (paid.json.sourceBalance as { workingOrderId: string }).workingOrderId;
-    expect(sourceId).not.toBe(billId);
+    const newBill = paid.json.billId as string;
+    expect(sourceId).toBe(billId);
+    expect(newBill).not.toBe(billId);
+    expect(await lineTotals(billId)).toEqual(["24.00", "35.00"]);
+    expect(await lineTotals(newBill)).toEqual(["12.00"]);
     const checked = await request(
       "POST",
       `/api/working-orders/${billId}/payments/${submissionId}/check`,
     );
     expect(checked.json).toEqual({
       outcome: "received",
-      billId: paid.json.billId,
-      sourceId,
+      billId: newBill,
+      sourceId: billId,
     });
-    expect(await lineTotals(sourceId)).toEqual(["24.00", "35.00"]);
+    expect(await lineTotals(billId)).toEqual(["24.00", "35.00"]);
+    expect(await lineTotals(newBill)).toEqual(["12.00"]);
   });
 
   it("refuses a tip on a cash payment for items, moving no dish, though card takes it", async () => {

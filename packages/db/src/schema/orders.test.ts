@@ -1060,6 +1060,56 @@ describe("working_order_lines", () => {
     expect(changed).toEqual({ sentAt: AT, extraListId: listId });
   });
 
+  it("stores the line a line was split off, unset at first, even one that names no line", async () => {
+    const id = await openOrder(db);
+    const [line] = await db
+      .insert(workingOrderLines)
+      .values({ ...LINE, productId: productA, workingOrderId: id })
+      .returning({ id: workingOrderLines.id, splitFrom: workingOrderLines.splitFrom });
+    expect(line.splitFrom).toBeNull();
+    const gone = randomUUID();
+    await db
+      .update(workingOrderLines)
+      .set({ splitFrom: gone })
+      .where(eq(workingOrderLines.id, line.id));
+    const [changed] = await db
+      .select({ splitFrom: workingOrderLines.splitFrom })
+      .from(workingOrderLines)
+      .where(eq(workingOrderLines.id, line.id));
+    expect(changed.splitFrom).toBe(gone);
+  });
+
+  it("keeps the line a line was split off fixed while service is recorded on a placed bill", async () => {
+    const bill = await openOrder(db);
+    const [from] = await db
+      .insert(workingOrderLines)
+      .values({ ...LINE, productId: productA, workingOrderId: bill })
+      .returning({ id: workingOrderLines.id });
+    const [line] = await db
+      .insert(workingOrderLines)
+      .values({
+        ...LINE,
+        lineNo: LINE.lineNo + 1,
+        productId: productA,
+        workingOrderId: bill,
+        splitFrom: from.id,
+      })
+      .returning({ id: workingOrderLines.id });
+    await db.update(workingOrders).set({ status: "placed" }).where(eq(workingOrders.id, bill));
+    const serve = (change: ReturnType<typeof sql>) =>
+      db.execute(
+        sql`update working_order_lines set served_quantity = 1000${change} where id = ${line.id}`,
+      );
+    const error = await captureError(() => serve(sql`, split_from = null`));
+    expect(triggerRaised(error, "lines may only be written while the order is open")).toBe(true);
+    await serve(sql``);
+    const [read] = await db
+      .select({ splitFrom: workingOrderLines.splitFrom })
+      .from(workingOrderLines)
+      .where(eq(workingOrderLines.id, line.id));
+    expect(read.splitFrom).toBe(from.id);
+  });
+
   it("carries a nullable note column (KDS-only, NON-FISCAL)", async () => {
     // `lower(type)`: the pragma reports `TEXT` in upper case where the DDL declares `text`.
     const meta = await rows<{ name: string; type: string; notnull: number }>(

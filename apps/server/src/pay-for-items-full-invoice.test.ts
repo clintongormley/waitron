@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { eq, sql } from "drizzle-orm";
-import { describe, expect, it, vi } from "vitest";
-import { taxpayer, withTransaction, workingOrders } from "@waitron/db";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { deviceProfiles, devices, taxpayer, withTransaction, workingOrders } from "@waitron/db";
+import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedDepartmentReceipt } from "@waitron/db/testing/seed.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -15,7 +16,21 @@ import { departments } from "@waitron/venue-service";
 import type { Hono } from "hono";
 import { readBillEditState } from "./bill-editing.js";
 import { readPartyBills } from "./parties.js";
-import { chooseFullInvoice, CUSTOMER_TAX_ID } from "./testing/full-invoice-give-back.js";
+import {
+  chooseFullInvoice,
+  CUSTOMER_TAX_ID,
+  markDelivered,
+} from "./testing/full-invoice-give-back.js";
+import { listInvoicePrinter } from "./testing/invoice-printer.js";
+import {
+  forgetPrints,
+  letTheTillPrintReceipts,
+  refuseCorrectionEmails,
+  sentHow,
+  takeTheTillsPrinter,
+} from "./testing/receipt-printing-till.js";
+import { alertsOf } from "./testing/undelivered-alerts.js";
+import { failEmailContactReads } from "./testing/unreadable-email-contact.js";
 import {
   inTx,
   seatedWith,
@@ -241,20 +256,22 @@ describe("the bill list's mark and the invoice choice follow what Pay for items 
 });
 
 describe("Pay for items on a printed full invoice", () => {
-  it("reopens the bill with an R4 to zero and issues a full invoice to the same customer", async () => {
+  it("corrects the invoice down by an R4 substitution and issues a full invoice to the same customer", async () => {
     const party = await printedFull("Tarta", "House salad");
     const invoice = await fixture.invoiceOf(venue, party.tabId);
+    const salad = await dishOf(party.tabId, "House salad");
 
     const paid = await payItems(party.tabId, await itemBody(party, party.tabId, "House salad"));
 
     expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    expect(salad.lineTotal).toBeLessThan(invoice.total);
     expect(correctiveRecordsOf(venue.db, invoice.id)).toEqual([
       {
         type: "R4",
-        by: "differences",
+        by: "replacement",
         purpose: "full_corrective",
         customer: CUSTOMER_TAX_ID,
-        total: -invoice.total,
+        total: -salad.lineTotal,
       },
     ]);
     expect(await ticketOf(paid.json.billId as string)).toEqual({
@@ -679,6 +696,159 @@ describe("Pay for items on a printed full invoice", () => {
         app,
       );
       expect(asFull.status, JSON.stringify(asFull.json)).toBe(200);
+    });
+  });
+});
+
+describe("where Pay for items sends the correction of a printed full invoice", () => {
+  const mailApp = () => venue.appWith({ invoiceEmailAvailable: () => Promise.resolve(true) });
+
+  /** A full invoice for a Tarta and a House salad sent only as `way`. */
+  async function sentOnly(...way: [Parameters<typeof markDelivered>[2], ("sent" | "failed")?]) {
+    const party = await printedFull("Tarta", "House salad");
+    const invoice = await fixture.invoiceOf(venue, party.tabId);
+    forgetPrints(venue, invoice.id);
+    await markDelivered(venue, invoice.id, ...way);
+    return { party, invoice };
+  }
+
+  /** The till's receipt printer, a new one, or none until the case ends. */
+  async function receiptPrinter(there: boolean): Promise<string | undefined> {
+    if (there) return (await letTheTillPrintReceipts(venue)).id;
+    await takeTheTillsPrinter(venue);
+    return undefined;
+  }
+
+  /** Pays for the House salad and answers how its one correction was sent. */
+  async function paidCorrection(
+    { party, invoice }: Awaited<ReturnType<typeof sentOnly>>,
+    method: "cash" | "card" = "cash",
+  ) {
+    const paid = await payItems(
+      party.tabId,
+      await itemBody(
+        party,
+        party.tabId,
+        "House salad",
+        method === "cash" ? {} : { method, entry: "reader", tendered: undefined },
+      ),
+      mailApp(),
+    );
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    expect(paid.json.payment).toMatchObject({ outcome: "received" });
+    const [correction, ...more] = await fixture.creditsOf(venue, invoice.id);
+    expect(more).toEqual([]);
+    return {
+      ...sentHow(venue, correction!.id),
+      alerts: await alertsOf(venue, correction!.id),
+    };
+  }
+
+  const UNSENT = { medium: "receipt", recipient: null, printerId: null, status: "failed" };
+
+  it.each([
+    ["with no receipt printer", false],
+    ["with a receipt printer too", true],
+  ])("on the A4 printer the invoice went to, at a till %s", async (_, roll) => {
+    const officeId = await inTx(venue, async (tx) => {
+      const id = await insertA4Printer(tx, { host: `${randomUUID()}.local` });
+      const [till] = await tx
+        .select({ profileId: deviceProfiles.id, lists: deviceProfiles.printerLists })
+        .from(devices)
+        .innerJoin(deviceProfiles, eq(deviceProfiles.id, devices.deviceProfileId))
+        .where(eq(devices.id, venue.deviceId));
+      onTestFinished(async () => {
+        await venue.db
+          .update(deviceProfiles)
+          .set({ printerLists: till!.lists })
+          .where(eq(deviceProfiles.id, till!.profileId));
+      });
+      await listInvoicePrinter(tx, {
+        profileId: till!.profileId,
+        pagePrinterId: id,
+        isDefault: false,
+      });
+      return id;
+    });
+    const sent = await sentOnly({ medium: "a4", pagePrinterId: officeId });
+    await receiptPrinter(roll);
+
+    expect(await paidCorrection(sent)).toEqual({
+      deliveries: [{ medium: "a4", recipient: null, printerId: officeId, status: "queued" }],
+      prints: [officeId],
+      alerts: [],
+    });
+  });
+
+  it("by email when the invoice was only emailed", async () => {
+    const sent = await sentOnly({ medium: "email", recipient: "accounts@harbour.example" });
+    await receiptPrinter(true);
+
+    expect(await paidCorrection(sent)).toEqual({
+      deliveries: [
+        {
+          medium: "email",
+          recipient: "accounts@harbour.example",
+          printerId: null,
+          status: "queued",
+        },
+      ],
+      prints: [],
+      alerts: [],
+    });
+  });
+
+  it.each([
+    ["cash", "prints"],
+    ["card", "prints"],
+    ["cash", "lists"],
+    ["card", "lists"],
+  ] as const)(
+    "an invoice only emailed whose correction's email cannot be written: %s is taken and the box %s it",
+    async (method, then) => {
+      const sent = await sentOnly({ medium: "email", recipient: "accounts@harbour.example" });
+      const roll = await receiptPrinter(then === "prints");
+      refuseCorrectionEmails(venue, "delivery");
+
+      expect(await paidCorrection(sent, method)).toEqual(
+        roll === undefined
+          ? { deliveries: [UNSENT], prints: [], alerts: ["failed"] }
+          : {
+              deliveries: [
+                { medium: "receipt", recipient: null, printerId: null, status: "queued" },
+              ],
+              prints: [roll],
+              alerts: [],
+            },
+      );
+    },
+  );
+
+  it("on the receipt printer when the box cannot read whether it can email", async () => {
+    const sent = await sentOnly({ medium: "email", recipient: "accounts@harbour.example" });
+    const roll = await receiptPrinter(true);
+    const failedReads = failEmailContactReads();
+
+    expect(await paidCorrection(sent, "card")).toEqual({
+      deliveries: [],
+      prints: [roll],
+      alerts: [],
+    });
+    expect(failedReads()).toBeGreaterThan(0);
+  });
+
+  it("lists it once when the invoice's email had failed and no email attempt can be written", async () => {
+    const sent = await sentOnly(
+      { medium: "email", recipient: "accounts@harbour.example" },
+      "failed",
+    );
+    await receiptPrinter(false);
+    refuseCorrectionEmails(venue, "delivery");
+
+    expect(await paidCorrection(sent, "card")).toEqual({
+      deliveries: [UNSENT],
+      prints: [],
+      alerts: ["failed"],
     });
   });
 });

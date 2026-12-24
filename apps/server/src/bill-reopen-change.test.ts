@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, eq, max } from "drizzle-orm";
+import { and, eq, max, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import type { RecordSaleLine } from "@waitron/core";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -9,6 +9,7 @@ import type { VatBreakdownLine } from "@waitron/fiscal";
 import { loginWithPin } from "@waitron/identity";
 import { setTakeawayVatRate } from "@waitron/menu";
 import { decimal, saleId as brandSaleId } from "@waitron/shared";
+import { correctiveRecordsOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { readRestatedInvoice } from "./restated-invoice.js";
 import { takeBillPayment } from "./testing/bill-payment-fixture.js";
 import { addTabRound } from "./testing/order-writer-fixture.js";
@@ -447,6 +448,131 @@ describe("rows filed from several rates", () => {
         line("Soup", "1", "10.00", "5.45", "6.00", { dishes: ["Soup"] }),
       ],
       restated: { total: "6.00", split: [["10.00", "5.45", "0.55"]] },
+    });
+  });
+});
+
+describe("a set-menu dish leaving at an unchanged price", () => {
+  let ordinary: Awaited<ReturnType<typeof addSpecDishesToFullMenu>> | undefined;
+  /** A printed bill of a Soup and a Hake from the full menu, one 14.00 set menu, reopened. */
+  async function reopenedDaily() {
+    ordinary ??= await addSpecDishesToFullMenu(current.spec);
+    const venue = current.spec.venue;
+    const { partyId, tabId: billId } = await seatWithNoAllergies(
+      venue,
+      await venue.table(randomUUID()),
+    );
+    await run((tx) =>
+      addTabRound(tx, venue.cfg, billId, [
+        { menuItemId: ordinary!.Soup, quantity: "1" },
+        { menuItemId: ordinary!.Hake, quantity: "1" },
+      ]),
+    );
+    const receiptId = await print(billId);
+    await reopen(billId);
+    return { partyId, billId, receiptId };
+  }
+  const SOUP_LEFT = line("Soup", "-1", "10.00", "0.00", "0.00", { of: "Soup" });
+  const ZERO_AT_10 = [{ rate: decimal("10.00"), base: decimal("0.00"), tax: decimal("0.00") }];
+
+  it("names the Soup row, charged 0.00, by a 0.00 line when the Soup moves off", async () => {
+    const { partyId, billId, receiptId } = await reopenedDaily();
+    await moveToNewBill(current.spec.venue, partyId, billId, [
+      (await dishOf(billId, "Soup")).lineNo,
+    ]);
+
+    expect(await change(billId)).toEqual({
+      changed: true,
+      correctsSaleId: receiptId,
+      total: "0.00",
+      lines: [SOUP_LEFT],
+      split: ZERO_AT_10,
+    });
+    expect(await closedRestating(billId, receiptId)).toMatchObject({
+      total: "0.00",
+      lines: [SOUP_LEFT],
+      restated: { total: "14.00", split: [["10.00", "12.73", "1.27"]] },
+    });
+  });
+
+  it("files nothing at a later reopening left unchanged", async () => {
+    const { partyId, billId, receiptId } = await reopenedDaily();
+    await moveToNewBill(current.spec.venue, partyId, billId, [
+      (await dishOf(billId, "Soup")).lineNo,
+    ]);
+    await closedRestating(billId, receiptId);
+    await reopen(billId);
+
+    expect(await change(billId)).toEqual({ ...UNCHANGED, correctsSaleId: receiptId });
+    expect((await close(billId)).saleId).toBeNull();
+  });
+
+  it("files the 0.00 line by differences after an earlier correction by differences", async () => {
+    const { partyId, billId, receiptId } = await reopenedDaily();
+    expect((await close(billId)).saleId).toBeNull();
+    // The set menu charged twice over and then once again: a line raising a receipt row is one core
+    // files by differences, and so is every correction after it.
+    // The set menu's own row: the Daily, or the Lunch menu once an earlier case has added it.
+    const [menu] = await run((tx) =>
+      tx
+        .select({ id: saleLines.id, name: saleLines.name })
+        .from(saleLines)
+        .where(and(eq(saleLines.saleId, receiptId), eq(saleLines.lineGross, 1400))),
+    );
+    const of = { name: menu!.name, correctsLineId: menu!.id };
+    const earlierId = await correctAsAdmin(receiptId, {
+      ...of,
+      quantity: "1",
+      unitPrice: "12.73",
+      lineTotal: "12.73",
+      lineGross: "14.00",
+    });
+    const laterId = await correctAsAdmin(
+      receiptId,
+      { ...of, quantity: "-1", unitPrice: "12.73", lineTotal: "-12.73", lineGross: "-14.00" },
+      [{ rate: decimal("10.00"), base: decimal("-12.73"), tax: decimal("-1.27") }],
+    );
+    expect([(await corrective(earlierId)).restates, (await corrective(laterId)).restates]).toEqual([
+      null,
+      null,
+    ]);
+    await reopen(billId);
+    await moveToNewBill(current.spec.venue, partyId, billId, [
+      (await dishOf(billId, "Soup")).lineNo,
+    ]);
+
+    const { saleId } = await close(billId);
+    expect(await corrective(saleId!)).toEqual({
+      restates: null,
+      corrects: receiptId,
+      total: "0.00",
+      restated: null,
+      lines: [SOUP_LEFT],
+    });
+    // The 0/0 group is the record's Desglose: an R5 "I" of all zeros.
+    expect(
+      current.spec.venue.db.all(sql`select desglose, importe_total as total
+        from verifactu_records where sale_id = ${saleId}`),
+    ).toEqual([
+      {
+        desglose: JSON.stringify([
+          {
+            ClaveRegimen: "01",
+            TipoImpositivo: "10.00",
+            BaseImponibleOimporteNoSujeto: "0.00",
+            CuotaRepercutida: "0.00",
+            CalificacionOperacion: "S1",
+          },
+        ]),
+        total: "0.00",
+      },
+    ]);
+    expect(correctiveRecordsOf(current.spec.venue.db, receiptId).at(-1)).toEqual({
+      type: "R5",
+      by: "differences",
+      purpose: "corrective",
+      customer: null,
+      total: 0,
     });
   });
 });

@@ -15,7 +15,6 @@ import {
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { hashPin, loginWithPin } from "@waitron/identity";
-import { canRestateCorrection } from "./correction-restatement.js";
 import { recordCorrection, type RecordCorrectionInput } from "./record-correction.js";
 import { recordSale, type RecordSaleInput, type RecordSaleLine } from "./record-sale.js";
 import { clockAt, seedCorrectiveSeries, seedTaxpayer } from "../test/fixtures.js";
@@ -136,7 +135,7 @@ function input(
   correctsSaleId: SaleId,
   fullInvoice: boolean,
   change: Pick<RecordCorrectionInput, "total" | "lines">,
-  reason: "article_80" | "other",
+  reason: RecordCorrectionInput["reason"],
 ): RecordCorrectionInput {
   return {
     operationDescription: "Sale on the premises",
@@ -154,10 +153,6 @@ function input(
 
 function correct(request: RecordCorrectionInput) {
   return withTransaction(suite.db, (tx) => recordCorrection(tx, backend, request));
-}
-
-function canRestate(request: RecordCorrectionInput) {
-  return withTransaction(suite.db, (tx) => canRestateCorrection(tx, request));
 }
 
 async function next(seriesId: SeriesId): Promise<number | undefined> {
@@ -272,58 +267,95 @@ describe("recordCorrection — reason other on part of a full invoice", () => {
   });
 });
 
-describe("canRestateCorrection", () => {
-  it("answers true for a full invoice no correction has changed yet", async () => {
-    const invoiceId = await sell(true);
+describe('recordCorrection — reason "other_if_restated"', () => {
+  /** What `request` filed: its stored reason and the version it restates, if any. */
+  async function filedFor(request: RecordCorrectionInput) {
+    const { saleId } = await correct(request);
+    const [row] = await suite.db
+      .select({ reason: sales.correctionReason, restatesSaleId: sales.restatesSaleId })
+      .from(sales)
+      .where(eq(sales.id, saleId));
+    return row;
+  }
 
-    expect(await canRestate(input(invoiceId, true, await oneCoffeeOff(invoiceId), "other"))).toBe(
-      true,
-    );
+  it("files an R4 restatement for a full invoice no correction has changed yet", async () => {
+    const invoiceId = await sell(true);
+    const filing = vi.spyOn(backend, "recordCorrection");
+
+    expect(
+      await filedFor(input(invoiceId, true, await oneCoffeeOff(invoiceId), "other_if_restated")),
+    ).toEqual({ reason: "other", restatesSaleId: invoiceId });
+    expect(filing.mock.calls[0]![2]).toMatchObject({
+      reason: "other",
+      restatement: { restated: { total: "8.36" } },
+    });
   });
 
-  it("answers true for a full invoice only restatements have changed", async () => {
+  it("files an R4 restatement for a full invoice only restatements have changed", async () => {
     const invoiceId = await sell(true);
     await waterRestatedTwice(invoiceId);
 
-    expect(await canRestate(input(invoiceId, true, await oneCoffeeOff(invoiceId), "other"))).toBe(
-      true,
-    );
+    expect(
+      await filedFor(input(invoiceId, true, await oneCoffeeOff(invoiceId), "other_if_restated")),
+    ).toEqual({ reason: "other", restatesSaleId: expect.any(String) });
   });
 
-  it("answers false after a correction by differences", async () => {
+  it("files an R1 by differences after a correction by differences", async () => {
     const invoiceId = await sell(true);
     await changedByDifferences(invoiceId);
+    const filing = vi.spyOn(backend, "recordCorrection");
 
-    expect(await canRestate(input(invoiceId, true, await oneCoffeeOff(invoiceId), "other"))).toBe(
-      false,
-    );
+    expect(
+      await filedFor(input(invoiceId, true, await oneCoffeeOff(invoiceId), "other_if_restated")),
+    ).toEqual({ reason: "article_80", restatesSaleId: null });
+    expect(filing.mock.calls[0]![2]).toMatchObject({ reason: "article_80" });
+    expect(filing.mock.calls[0]![2]).not.toHaveProperty("restatement");
   });
 
-  it("answers false where the restated figures would leave VAT below zero at a rate", async () => {
+  it("files an R1 by differences where the restated figures would leave VAT below zero at a rate", async () => {
     const invoiceId = await sell(true);
     await waterRestatedTwice(invoiceId);
 
     expect(
-      await canRestate(input(invoiceId, true, await waterOff(invoiceId, "0.15", "-0.17"), "other")),
-    ).toBe(false);
+      await filedFor(
+        input(invoiceId, true, await waterOff(invoiceId, "0.15", "-0.17"), "other_if_restated"),
+      ),
+    ).toEqual({ reason: "article_80", restatesSaleId: null });
   });
 
-  it("refuses a sale that does not exist with sale.not_found", async () => {
-    const missing = "00000000-0000-0000-0000-000000000000" as SaleId;
-
-    await expect(
-      canRestate(input(missing, true, { total: "-1.21", lines: [] }, "other")),
-    ).rejects.toMatchObject({ code: "sale.not_found", params: { saleId: missing } });
-  });
-
-  it("answers false for a whole credit", async () => {
+  it("files a whole credit, which never restates, as article 80", async () => {
     const invoiceId = await sell(true);
 
     expect(
-      await canRestate({
-        ...input(invoiceId, true, { total: "-14.41", lines: [] }, "other"),
+      await filedFor({
+        ...input(
+          invoiceId,
+          true,
+          {
+            total: "-14.41",
+            lines: [
+              {
+                ...line(1, "Coffee", "-2", "5.00", "21.00"),
+                correctsLineId: await lineIdOf(invoiceId, 1),
+              },
+              {
+                ...line(2, "Water", "-1", "2.10", "10.00"),
+                correctsLineId: await lineIdOf(invoiceId, 2),
+              },
+            ],
+          },
+          "other_if_restated",
+        ),
         wholeInvoice: true,
       }),
-    ).toBe(false);
+    ).toEqual({ reason: "article_80", restatesSaleId: null });
+  });
+
+  it("refuses it on a receipt", async () => {
+    const receiptId = await sell(false);
+
+    await expectRefusedUnwritten(
+      input(receiptId, false, await oneCoffeeOff(receiptId), "other_if_restated"),
+    );
   });
 });

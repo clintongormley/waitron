@@ -9,7 +9,15 @@ import {
   workingOrders,
   type Transaction,
 } from "@waitron/db";
-import { authorize, type Override, type Permission, type PinAttempts } from "@waitron/identity";
+import {
+  authorize,
+  holds,
+  readPersonAuthority,
+  signedInPerson,
+  type Override,
+  type Permission,
+  type PinAttempts,
+} from "@waitron/identity";
 import { AppError, saleId as brandSaleId } from "@waitron/shared";
 import { approverOf } from "./approver-pin.js";
 import { refuseLeftUnpaid } from "./bill-reopen-state.js";
@@ -169,6 +177,30 @@ async function openCheckedBill(
   await bumpRevisionKeepingPayment(tx, [billId]);
   if (bill.partyId !== null) await bumpPartyRevision(tx, bill.partyId);
   return { partyId: bill.partyId };
+}
+
+/**
+ * Whether {@link reopenBill} would refuse `billId` for want of `sale.rectify`: its receipt is from
+ * before the current trading day, no `approver` is sent, and the session's person does not hold it.
+ */
+export async function reopenWantsRectify(
+  tx: Transaction,
+  deps: Pick<TillSaleDeps, "clock">,
+  billId: string,
+  sessionId: string,
+  approver: Override | undefined,
+): Promise<boolean> {
+  if (approver !== undefined) return false;
+  const [sale] = await tx
+    .select({ issuedAt: sales.issuedAt })
+    .from(sales)
+    .where(eq(sales.workingOrderId, billId));
+  if (
+    sale === undefined ||
+    !(await receivedOnEarlierDay(tx, sale.issuedAt, deps.clock.now().instant))
+  )
+    return false;
+  return !holds(await readPersonAuthority(tx, await signedInPerson(tx, sessionId)), "sale.rectify");
 }
 
 interface ClosedBill {

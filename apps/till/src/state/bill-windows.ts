@@ -142,6 +142,8 @@ export interface Adjusting {
   choice: AdjustmentChoice | null;
   preview: AdjustmentPreview | null;
   refusal: string | null;
+  /** The label of the bill `refusal` names, when that is not the one being adjusted. */
+  refusalBill?: string | undefined;
   busy: boolean;
   replacesDiscountId?: string;
   /** What the box said the bill had taken when last asked while the sheet was open. */

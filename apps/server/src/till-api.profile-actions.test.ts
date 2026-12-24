@@ -13,6 +13,7 @@ import {
   floorZones,
   personRoles,
   roles,
+  sales,
   taxpayer,
   workingOrderLines,
   workingOrders,
@@ -49,6 +50,7 @@ import { enrolDeviceForTest } from "./testing/enrol.js";
 import { printOrderForTest } from "./testing/issue-order.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import { serveLine } from "./testing/serve-line.js";
+import { clockAt } from "./testing/deferred-close-fixture.js";
 import {
   OPERATOR,
   counterOrder,
@@ -153,8 +155,8 @@ async function passDisplay(capabilities: readonly string[]): Promise<string> {
 
 const allBut = (flag: CapabilityFlag) => CAPABILITY_FLAGS.filter((f) => f !== flag);
 
-async function send(cookie: string, method: string, path: string, body?: unknown) {
-  const response = await app.request(path, {
+async function send(cookie: string, method: string, path: string, body?: unknown, on = app) {
+  const response = await on.request(path, {
     method,
     headers: { cookie, ...(body === undefined ? {} : { "content-type": "application/json" }) },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -495,19 +497,16 @@ const ROUTES: readonly Row[] = [
   ordering("POST", `/api/bills/${id}/move`),
 ];
 
-const sessions = new Map<ProfileAction, string>();
-const displayCookies = new Map<ProfileAction, string>();
-
-beforeAll(async () => {
-  v = await setupPartyVenue(suite.db);
-  app = new Hono();
+/** The till's routes, reading the time from `clock`. */
+function tillApp(clock: PartyVenue["clock"]): Hono {
+  const mounted = new Hono();
   mountTillApi(
-    app,
+    mounted,
     {
       admission: testTradingAdmission(),
       db: suite.db,
       backend: v.backend,
-      clock: v.clock,
+      clock,
       cfg: v.cfg,
       secureCookies: false,
       venueLocale: v.cfg.locale,
@@ -515,6 +514,15 @@ beforeAll(async () => {
     },
     noopLog,
   );
+  return mounted;
+}
+
+const sessions = new Map<ProfileAction, string>();
+const displayCookies = new Map<ProfileAction, string>();
+
+beforeAll(async () => {
+  v = await setupPartyVenue(suite.db);
+  app = tillApp(v.clock);
   mountDeviceApi(
     app,
     { db: suite.db, cfg: v.cfg, secureCookies: false, pairingMode: createPairingMode() },
@@ -1434,6 +1442,7 @@ describe("the person's permission and the profile's action are both needed", () 
     path = "item-payments",
     invoice?: unknown,
     cookie = sessions.get("take-orders")!,
+    on = app,
   ) {
     const [line] = await suite.db
       .select({ id: workingOrderLines.id })
@@ -1473,6 +1482,7 @@ describe("the person's permission and the profile's action are both needed", () 
             tendered: "3.00",
             ...(invoice === undefined ? {} : { invoice }),
           },
+      on,
     );
   }
 
@@ -1480,6 +1490,14 @@ describe("the person's permission and the profile's action are both needed", () 
   const filed = () =>
     suite.db.all(sql`select (select count(*) from working_orders) as bills,
       (select count(*) from sales) as sales`)[0];
+
+  const reopeningsOf = (billId: string) =>
+    suite.db
+      .all<{ how: string | null }>(
+        sql`select closed_how as how from bill_reopenings where working_order_id = ${billId}
+          order by reopened_at, rowid`,
+      )
+      .map((row) => row.how);
 
   async function statusOfBill(billId: string) {
     const [bill] = await suite.db
@@ -1514,9 +1532,26 @@ describe("the person's permission and the profile's action are both needed", () 
     const paid = await payFirstDishWithoutTakeOrders(billId);
 
     expect(paid.status, JSON.stringify(paid.body)).toBe(200);
-    expect(await statusOfBill(billId)).toBe("abandoned");
-    // The corrective and the item's ticket.
+    expect(await statusOfBill(billId)).toBe("placed");
+    expect(reopeningsOf(billId)).toEqual(["split"]);
+    // The first receipt's substitution and the item's receipt.
     expect((filed() as { sales: number }).sales).toBe(before.sales + 2);
+  });
+
+  it("pays for a served dish of today's printed bill on a till without take-orders, its unserved dishes left on the reopened bill", async () => {
+    const billId = await unservedBill();
+    const before = reopenWrites();
+
+    const paid = await payFirstDishWithoutTakeOrders(billId);
+
+    expect(paid.status, JSON.stringify(paid.body)).toBe(200);
+    expect(await statusOfBill(billId)).toBe("placed");
+    expect(reopeningsOf(billId)).toEqual(["split"]);
+    expect(reopenWrites()).toMatchObject({
+      sales: before.sales + 2,
+      stops: before.stops,
+      voids: before.voids,
+    });
   });
 
   it("previews it the same way, writing nothing", async () => {
@@ -1660,17 +1695,49 @@ describe("the person's permission and the profile's action are both needed", () 
       code: "bill.unserved_dishes",
       canStop: false,
     });
-    expect(unserved(await payFirstDishWithoutTakeOrders(billId))).toEqual({
-      status: 409,
-      code: "bill.unserved_dishes",
-      canStop: false,
-    });
     expect(await reopen(CAPABILITY_FLAGS)).toEqual({
       status: 409,
       code: "bill.unserved_dishes",
       canStop: true,
     });
     expect(await statusOfBill(billId)).toBe("placed");
+  });
+
+  it("tells a till without take-orders that Pay for items cannot stop an earlier day's printed bill's unserved dishes", async () => {
+    // Staff without `sale.rectify`, and no approver, credit an earlier day's printed bill whole,
+    // which asks to stop its unserved dishes; a bill of today is reopened in place and keeps them.
+    const billId = await unservedBill();
+    const [receipt] = await suite.db
+      .select({ issuedAt: sales.issuedAt })
+      .from(sales)
+      .where(eq(sales.workingOrderId, billId));
+    const nextDay = tillApp(clockAt(Date.parse(receipt!.issuedAt) + 30 * 3600_000));
+    const before = reopenWrites();
+    const pay = async (capabilities: readonly string[]) => {
+      const { cookie } = await signIn(capabilities, "staff");
+      const paid = await payFirstDishWithoutTakeOrders(
+        billId,
+        "item-payments",
+        undefined,
+        cookie,
+        nextDay,
+      );
+      const error = paid.body.error as { code: string; params: { canStop: unknown } };
+      return { status: paid.status, code: error.code, canStop: error.params.canStop };
+    };
+
+    expect(await pay(allBut("take-orders"))).toEqual({
+      status: 409,
+      code: "bill.unserved_dishes",
+      canStop: false,
+    });
+    expect(await pay(CAPABILITY_FLAGS)).toEqual({
+      status: 409,
+      code: "bill.unserved_dishes",
+      canStop: true,
+    });
+    expect(await statusOfBill(billId)).toBe("placed");
+    expect(reopenWrites()).toEqual(before);
   });
 
   it("refuses Stop these dishes and reopen on a till without take-orders, writing nothing", async () => {

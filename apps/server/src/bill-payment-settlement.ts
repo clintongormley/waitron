@@ -33,6 +33,7 @@ import { eq, and, sql } from "drizzle-orm";
 import type { AdvanceCredit } from "./advance-deduction.js";
 import { issueAdvance, advanceWithOpenCorrection } from "./bill-advances.js";
 import { ZERO, money } from "./bill-allocation.js";
+import { type Attestation, attestationColumns } from "./payment-attestation.js";
 import { crystalliseBillDiscounts } from "./bill-discounts-crystallise.js";
 import {
   type HeldMoney,
@@ -455,8 +456,9 @@ async function issueOrSettleWhenFullyPaid(
     return { invoice: null, figures };
   }
 
+  const asked = options.moneyMoved !== true && options.unattended !== true;
   await crystalliseBillDiscounts(tx, cfg, workingOrderId, {
-    asked: options.moneyMoved !== true && options.unattended !== true,
+    asked,
     discounts: figures.discounts,
   });
   // A card already captured cannot be undone by refusing its invoice, so a line whose product has
@@ -507,6 +509,7 @@ async function issueOrSettleWhenFullyPaid(
   if (!("customerPayment" in cfg))
     await closeReopenedSourcesFirst(tx, { ...deps, clock }, cfg, workingOrderId, {
       personId: operatorId ?? null,
+      asked,
     });
   const { saleId, fiscal } = await recordSale(tx, deps.backend, {
     receipt,
@@ -677,16 +680,6 @@ export async function issueHeldBill(
     completing === undefined ? operatorId : paymentStaffId(completing),
     { moneyMoved: true, datedByLatestAcceptance: true, ...options },
   );
-}
-/** Who confirmed a payment's or a refund's outcome by hand, and their note. */
-export interface Attestation {
-  attestedBy: string;
-  note: string;
-}
-export function attestationColumns(attestation: Attestation | undefined) {
-  return attestation === undefined
-    ? {}
-    : { attestedBy: attestation.attestedBy, attestationNote: attestation.note };
 }
 export async function recordBillDrawerPayment(
   tx: Transaction,

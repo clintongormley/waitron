@@ -49,6 +49,7 @@ import {
 import {
   menuGone,
   refused,
+  refusingPreview,
   heldMenu,
   sheet,
   inSheet,
@@ -277,7 +278,7 @@ describe("the pay paths ask Check the discount when the box refuses because one 
 
   it("the counter's Pay: the sheet", async () => {
     const { api, el, id } = await counterPay([], {
-      previewBillPayment: vi.fn().mockRejectedValue(refused(menuGone)),
+      previewBillPayment: refusingPreview(menuGone),
     });
 
     expect(api.previewBillPayment).toHaveBeenCalledWith(id, expect.anything(), expect.anything());
@@ -312,7 +313,7 @@ describe("the pay paths ask Check the discount when the box refuses because one 
         return el;
       },
       counter: async () => {
-        const previewBillPayment = vi.fn().mockRejectedValue(refused(menuGone));
+        const previewBillPayment = refusingPreview(menuGone);
         return (await counterPay([heldMenu], { ...needsApprover, previewBillPayment })).el;
       },
     };
@@ -648,11 +649,10 @@ describe("answering the sheet", () => {
       { asked = tooBig, held = heldTooBig }: { asked?: object; held?: PendingDiscountView } = {},
     ) {
       const { api, el, id } = await counterPay([held, ...others], {
-        previewBillPayment: vi
-          .fn()
-          .mockRejectedValue(
-            refused(asked, ...others.map((one) => (one.id === "d-five" ? tooBigFive : one))),
-          ),
+        previewBillPayment: refusingPreview(
+          asked,
+          ...others.map((one) => (one.id === "d-five" ? tooBigFive : one)),
+        ),
         listAdjustmentReasons: vi.fn().mockResolvedValue(reasons),
         previewAdjustment: vi.fn().mockResolvedValue({
           reduction: "3.00",

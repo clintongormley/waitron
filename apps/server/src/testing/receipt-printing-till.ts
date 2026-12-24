@@ -80,3 +80,43 @@ export function refuseSalePrints(venue: { db: Database }) {
     venue.db.run(sql`drop trigger if exists refuse_document`);
   });
 }
+
+/** Makes the box refuse to queue any email of a correction until the case ends: at its delivery
+ * row or, `after` that row is written, at its outgoing mail. */
+export function refuseCorrectionEmails(venue: { db: Database }, at: "delivery" | "after") {
+  venue.db.run(
+    at === "delivery"
+      ? sql`create trigger refuse_correction_email before insert on invoice_deliveries
+          when new.medium = 'email' and exists (select 1 from sales
+            where id = new.sale_id and corrects_sale_id is not null)
+          begin select raise(abort, 'refused'); end`
+      : sql`create trigger refuse_correction_email before insert on outgoing_mail
+          when exists (select 1 from invoice_deliveries d join sales s on s.id = d.sale_id
+            where d.id = new.subject_id and s.corrects_sale_id is not null)
+          begin select raise(abort, 'refused'); end`,
+  );
+  onTestFinished(() => {
+    venue.db.run(sql`drop trigger refuse_correction_email`);
+  });
+}
+
+/** Deletes `saleId`'s prints and deliveries, as if it had never been sent. */
+export function forgetPrints(venue: { db: Database }, saleId: string) {
+  venue.db.run(sql`delete from invoice_deliveries where sale_id = ${saleId}`);
+  venue.db.run(sql`delete from print_jobs where sale_id = ${saleId}`);
+}
+
+/** How the box sent `saleId`: its delivery attempts, and the printers its prints wait on. */
+export function sentHow(venue: { db: Database }, saleId: string) {
+  return {
+    deliveries: venue.db.all(
+      sql`select medium, recipient, printer_id as printerId, status from invoice_deliveries
+        where sale_id = ${saleId} order by generation`,
+    ),
+    prints: venue.db
+      .all<{ printerId: string }>(
+        sql`select printer_id as printerId from print_jobs where sale_id = ${saleId}`,
+      )
+      .map(({ printerId }) => printerId),
+  };
+}

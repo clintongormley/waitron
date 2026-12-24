@@ -352,6 +352,12 @@ export const workingOrderLines = table(
     makeAtStationId: id("make_at_station_id"),
     // The dish line an extras pick belongs to; a top-level line leaves it NULL.
     parentLineId: id("parent_line_id"),
+    // The line this one was split off, as a part of its quantity: a receipt row linking that line
+    // also charged this part. No key: the line it names may be deleted while this part sits on a
+    // bill no longer open, whose lines the database refuses to change, so a key's `set null` would
+    // refuse the delete and a `no action` key would refuse it too. Readers climbing it stop at a
+    // line that is gone.
+    splitFrom: id("split_from"),
     note: label("note"),
     sentAt: tsString("sent_at"),
     // On a child extras line, the list the pick was taken from. No key: a list can be deleted while
