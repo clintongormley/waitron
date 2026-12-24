@@ -301,6 +301,11 @@ export async function cancelItem(
           : await tx.select().from(orderGroups).where(inArray(orderGroups.id, groupIds));
       const groupOf = (dish: Line) => groups.find((group) => group.id === dish.groupId);
       if (ask.outcome === "remove_charge") {
+        const refuseUncoveredPayment = async () => {
+          const { excess, held } = await readBillExcess(tx, bill!.id);
+          if (excess !== undefined && held.some(({ row }) => row.state === "pending"))
+            throw new AppError("order.payment_in_flight", { workingOrderId: bill!.id });
+        };
         if (!started && ask.atFinish !== true) {
           await whileOpen(async () => {
             await assertTabOpen(tx, bill!.id);
@@ -352,9 +357,7 @@ export async function cancelItem(
                 "VOID",
                 { paymentMode: "fixed-online-allowed" },
               );
-            const { excess, held } = await readBillExcess(tx, bill!.id);
-            if (excess !== undefined && held.some(({ row }) => row.state === "pending"))
-              throw new AppError("order.payment_in_flight", { workingOrderId: bill!.id });
+            await refuseUncoveredPayment();
             if (attendance !== undefined)
               await captureOrderEdit(
                 tx,
@@ -427,12 +430,14 @@ export async function cancelItem(
               approver: ask.approver,
               preparationStarted: ask.preparationStarted,
               recordedPreparationStarted: started,
+              paymentMode: "fixed-online-allowed",
               ...(ask.atFinish === true && { kitchenTold: true as const }),
             },
             policy.fallbackLocale,
             attendance,
           ),
         );
+        await refuseUncoveredPayment();
         invoice = await policy.completeAdjustment?.(bill!.id);
       } else {
         let reason = null;

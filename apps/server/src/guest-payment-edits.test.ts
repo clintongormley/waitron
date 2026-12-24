@@ -1,4 +1,4 @@
-import { cancelItemHttp } from "./testing/cancel-line.js";
+import { cancelItemHttp, cancelReasonId } from "./testing/cancel-line.js";
 import { placeTableOrder } from "./guest-send.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { randomUUID } from "node:crypto";
@@ -15,6 +15,7 @@ import {
   inTx,
   provisionBillVenue,
   seatedHeldWith,
+  seatedWith,
   send,
   takeCashContribution,
 } from "./testing/bill-venue.js";
@@ -27,10 +28,10 @@ const suite = useVenueDb({
   timeoutMs: 60_000,
 });
 
-it("keeps cash and the first phone's reservation covered when a waiter adds food and another phone cancels", async () => {
+async function checkout(seat: typeof seatedWith) {
   const db = suite.db;
   const venue = await provisionBillVenue(db);
-  const { tableId, partyId, tabId: billId } = await seatedHeldWith(venue, "Octopus");
+  const { tableId, partyId, tabId: billId } = await seat(venue, "Octopus");
   await db.update(floorZones).set({ tableOrdering: "once_seated" });
   await takeCashContribution(venue, billId, "3.50");
   const first = await scanTable(db, tableId);
@@ -55,6 +56,28 @@ it("keeps cash and the first phone's reservation covered when a waiter adds food
   );
   const rows = () => inTx(venue, (tx) => readRows(tx, billId));
   const [original] = await rows();
+  const removeStarted = async (lineNo: number) =>
+    cancelItemHttp(db, venue.app, venue.cookie, billId, lineNo, undefined, {
+      preparationStarted: true,
+      outcome: "remove_charge",
+      reasonId: await inTx(venue, cancelReasonId),
+      approver: { personId: venue.adminId, pin: "1234" },
+    });
+  return { db, venue, partyId, billId, other, rows, original, removeStarted };
+}
+
+it("refuses even an approved started cancellation that would leave the phone payment uncovered", async () => {
+  const { rows, original, removeStarted } = await checkout(seatedWith);
+  expect(await removeStarted(original!.lineNo)).toMatchObject({
+    status: 409,
+    json: { code: "order.payment_in_flight" },
+  });
+  expect(await rows()).toEqual([original]);
+});
+
+it("keeps cash and the first phone's reservation covered when a waiter adds food and another phone cancels", async () => {
+  const { db, venue, partyId, billId, other, rows, original, removeStarted } =
+    await checkout(seatedHeldWith);
   const courseId = randomUUID();
   await db.insert(kitchenCourses).values({ id: courseId, name: "Dessert", displayOrder: 1 });
   const add = async (release: "hold" | "fire") =>
@@ -142,6 +165,12 @@ it("keeps cash and the first phone's reservation covered when a waiter adds food
   });
   const removed = await waiterCancel(later.lineNo);
   expect(removed.status, JSON.stringify(removed.json)).toBe(200);
+  expect((await rows()).map((row) => row.id)).toEqual([original!.id]);
+
+  expect((await add("fire")).status).toBe(200);
+  const fired = (await rows()).find((row) => row.id !== original!.id)!;
+  const cancelled = await removeStarted(fired.lineNo);
+  expect(cancelled.status, JSON.stringify(cancelled.json)).toBe(200);
   expect((await rows()).map((row) => row.id)).toEqual([original!.id]);
 
   expect((await add("fire")).status).toBe(200);

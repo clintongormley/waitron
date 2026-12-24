@@ -136,6 +136,7 @@ export interface AdjustmentArgs extends AdjustmentAsk {
   preparationStarted?: boolean;
   /** What a cancel row records as started; unlike `preparationStarted`, it touches no notice. */
   recordedPreparationStarted?: boolean;
+  paymentMode?: "fixed-online-allowed";
   /** A cancel's caller already queued the kitchen's slips and notices for it. */
   kitchenTold?: true;
   /** Someone the plan's approval admits ({@link approves}). */
@@ -344,7 +345,7 @@ function rowsTotalLess(rows: readonly Row[], drop: Decimal): { before: Decimal; 
 export async function planAdjustment(
   tx: Transaction,
   cfg: TradingContext | null,
-  ask: AdjustmentAsk & Pick<AdjustmentArgs, "recordedPreparationStarted">,
+  ask: AdjustmentAsk & Pick<AdjustmentArgs, "recordedPreparationStarted" | "paymentMode">,
   fallbackLocale: string,
   giving?: Giving,
 ): Promise<Plan> {
@@ -356,7 +357,12 @@ export async function planAdjustment(
     throw new AppError("working_order.out_of_date", { workingOrderId: orderId, revision });
   }
   await refuseRefundInProgress(tx, [orderId]);
-  await refusePendingPartPayment(tx, [orderId], "any");
+  await refusePendingPartPayment(
+    tx,
+    [orderId],
+    "any",
+    ask.action === "cancel" ? ask.paymentMode : undefined,
+  );
   await requireOrderBillEditor(tx, orderId, ask);
   const reason = await findAdjustmentReason(tx, ask.reasonId);
   const read = await readRows(tx, orderId);
@@ -740,12 +746,12 @@ async function previewDiscountedTotal(
 function cancelPlanned(
   tx: Transaction,
   cfg: TradingContext,
-  args: AdjustmentAsk & Pick<AdjustmentArgs, "preparationStarted" | "kitchenTold">,
+  args: AdjustmentAsk & Pick<AdjustmentArgs, "preparationStarted" | "kitchenTold" | "paymentMode">,
   plan: Plan,
   activity?: Parameters<typeof removeFromLine>[6],
 ): Promise<number> {
   const { orderId, operatorId, preparationStarted } = args;
-  const options = { kitchenTold: args.kitchenTold === true };
+  const options = { kitchenTold: args.kitchenTold === true, paymentMode: args.paymentMode };
   return plan.portions === null
     ? removeFromLine(
         tx,
