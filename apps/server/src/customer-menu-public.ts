@@ -270,7 +270,8 @@ export function createCustomerMenuApp(
       method === "GET" && view.ordering?.menu
         ? /^\/_order\/api\/menu\/([a-f0-9-]{36})\/([a-zA-Z0-9-]{2,35})$/.exec(pathname)
         : null;
-    const collect = !!collection && pathname === "/_order/collect";
+    const orderLink = /^\/_order\/o\/[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}$/.test(pathname);
+    const collect = !!collection && (pathname === "/_order/collect" || orderLink);
     const table =
       view.ordering?.visitor &&
       (view.ordering.visit
@@ -349,7 +350,7 @@ export function createCustomerMenuApp(
           "Content-Type": contentType,
           "Cache-Control": cache,
           "X-Content-Type-Options": "nosniff",
-          ...((table || collect || returning) && {
+          ...((table || collect || returning || orderLink) && {
             "Referrer-Policy": "no-referrer",
             "Content-Security-Policy":
               "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",

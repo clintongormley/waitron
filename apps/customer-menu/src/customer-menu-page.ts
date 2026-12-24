@@ -776,9 +776,9 @@ export class CustomerMenuPage extends LitElement {
     const money = (value: string) => formatMoney(value, menu.language);
     let firstPhoto = true;
     let dishIndex = 0;
-
     const members = (items: PageMember[], level: number): TemplateResult =>
       html` <div class="members">
+        ${items === visible && !hasQuery && !filtered ? basket?.again : nothing}
         ${items.map(({ member, sectionId }) => {
           switch (member.kind) {
             case "section":
