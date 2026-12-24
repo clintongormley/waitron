@@ -22,8 +22,9 @@ duties include these:
 - Keep a written record of how you use personal data.
 - Act if personal data is lost or exposed, and decide with your adviser whether to tell the AEPD,
   Spain's data-protection authority, and the people affected.
-- Check the terms of the providers you chose. Your email provider and the provider of your backup
-  storage handle data for you, so ask your adviser what contract you need with each. Card payment
+- Check the terms of the providers you chose. Your email provider, the provider of your backup
+  storage and, if you keep copies there, Waitron Cloud handle data for you, so ask your adviser what
+  contract you need with each. Card payment
   providers may act for you or answer for themselves, so check each one's terms.
 
 Waitron helps with requests from people in these ways:
@@ -253,11 +254,13 @@ one:
 - Waitron does not encrypt the database on the box's disk. For the continuous copy, it
   sends your storage provider a separate encryption key derived from your backup encryption key. Scheduled
   backups in a folder or off-box storage are encrypted with the backup encryption key. The box keeps
-  these keys, so access to the box can expose those copies too. Waitron Cloud makes and keeps the key
-  that opens the database in the copies there. The certificate for the Tax Agency and your providers'
-  passwords and keys in those copies stay closed without your master key.
+  these keys, so access to the box can expose all these copies too. If you keep copies in Waitron
+  Cloud, it makes and keeps the key to the database in them, so it can read that data. In those
+  copies, the certificate for the Tax Agency and your providers' passwords and keys cannot be opened
+  without your master key.
 - The copy in your backup location holds the whole database, so your backup storage provider receives
-  everything below. If you keep copies in Waitron Cloud, it receives everything below too. Whether any data goes to a third country depends on the providers you chose, and
+  everything below. So does Waitron Cloud, if you keep copies there. Whether any data goes to a
+  third country depends on the providers you chose, and
   Waitron does not check where they keep data, so check with each provider.
 
 For your backup location, use an access key limited to it and leave public access blocked. Turn on
@@ -432,19 +435,23 @@ own, can also make scheduled backups, and can export your setup to start another
   **A folder on this box** stay wherever that folder is.
 - How long: something deleted from the database usually stays in the continuous copy no more than about four weeks. Each time Waitron stores a scheduled backup in
   a folder or off-box storage, it deletes from that place any backup beyond the newest 7 and any older than 30 days,
-  unless you change those settings. Waitron Cloud decides when its copies expire. Before a backup, whenever the box's disk falls under about 2 GB free, or as the box starts with
+  unless you change those settings. If you keep copies in Waitron Cloud, daily ones are deleted
+  after about 30 days and monthly ones after about 12 months, but the last good copy is always kept.
+  Before a backup, whenever the box's disk falls under about 2 GB free, or as the box starts with
   its disk full, the box can also delete its oldest backups in folders on that disk, never the newest in each. For a
   while after the box sets its own clock, it keeps some of the backups dated by the wrong clock or
   deletes them last ([Box status](box-status.md#free-space) explains). Turning off
   the continuous copy or the scheduled backups leaves what is already stored, so delete it at your
-  provider, or from the folder, when you no longer need it. Anything else: _set with your adviser_.
+  provider, or from the folder, when you no longer need it. You cannot delete copies in Waitron
+  Cloud yourself. Anything else: _set with your adviser_.
 - Security: Waitron asks your storage provider to encrypt the continuous copy with a key derived from
   your backup encryption key. The provider receives the database and the encryption key. The passwords and
   keys Waitron keeps for your providers are also encrypted inside the database. Each scheduled
   backup in a folder or off-box storage is encrypted with the backup encryption key, which
-  the box keeps. Waitron Cloud makes and keeps the key that opens the database in the copies there. The
-  certificate for the Tax Agency and the providers' passwords and keys in those copies stay closed
-  without the venue's master key. While it makes a scheduled backup, the box writes an unencrypted copy of the database on its own
+  the box keeps. If you keep copies in Waitron Cloud, it makes and keeps the key to the database in
+  them, so it can read that data. In those copies, the certificate for the Tax Agency and your
+  providers' passwords and keys cannot be opened without your master key. While it makes a scheduled
+  backup, the box writes an unencrypted copy of the database on its own
   disk and deletes it when the backup ends, or at its next start if it stopped during a backup. The
   configuration export is encrypted under a passphrase of at least 12 characters, so it is as safe
   as that passphrase.
@@ -488,8 +495,8 @@ anyone not allowed to see it, such as encryption. Whether that holds when the ke
 exposed too, as with a scheduled backup when the backup encryption key was lost as well, or a configuration
 export whose passphrase may have leaked, is a question for your adviser. Include the continuous copy
 in that assessment: its encryption key is derived from the backup encryption key, and your storage provider
-receives the database and that key. Include any copies in Waitron Cloud too: Cloud keeps the key that
-opens the database in them. The AEPD's
+receives the database and that key. Include any copies in Waitron Cloud too, as it keeps the key to
+the database in them. The AEPD's
 Comunica-Brecha RGPD tool helps you decide whether to tell the people affected.
 
 Whether an incident must be notified to the AEPD, and whether the people affected must be told, is

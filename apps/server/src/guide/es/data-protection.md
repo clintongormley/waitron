@@ -25,8 +25,9 @@ cumplir algunas de ellas. Entre tus obligaciones están estas:
 - Llevar por escrito un registro de cómo usas los datos personales.
 - Actuar si se pierden o quedan expuestos datos personales, y decidir con tu asesor si lo comunicas
   a la AEPD, la autoridad de protección de datos de España, y a las personas afectadas.
-- Revisar las condiciones de los proveedores que elegiste. Tu proveedor de correo y el proveedor
-  de tu almacenamiento de copias de seguridad tratan datos por cuenta tuya, así que pregunta a tu
+- Revisar las condiciones de los proveedores que elegiste. Tu proveedor de correo, el proveedor de
+  tu almacenamiento de copias de seguridad y Waitron Cloud, si guardas copias allí, tratan datos por
+  cuenta tuya, así que pregunta a tu
   asesor qué contrato necesitas con cada uno. Los proveedores de pago con tarjeta pueden actuar por
   cuenta tuya o responder por sí mismos, así que revisa las condiciones de cada uno.
 
@@ -269,11 +270,13 @@ entradas, así que no se repiten en cada una:
   envía al proveedor de almacenamiento una clave de cifrado independiente derivada de tu clave
   de cifrado de copias. Las copias programadas en una carpeta o en almacenamiento fuera del
   servidor van cifradas con la clave de cifrado de copias. El servidor guarda estas claves, así que
-  el acceso al servidor también puede exponer esas copias. Waitron Cloud crea y guarda la clave que
-  abre la base de datos de las copias que tienes allí. El certificado para la Agencia Tributaria y las
-  contraseñas y claves de tus proveedores que contienen esas copias siguen cerrados sin tu clave maestra.
+  el acceso al servidor también puede exponer todas estas copias. Si guardas copias en Waitron
+  Cloud, Cloud crea y guarda la clave de la base de datos que contienen, así que puede leer esos
+  datos. En esas copias, el certificado para la Agencia Tributaria y las contraseñas y claves de tus
+  proveedores no se pueden abrir sin tu clave maestra.
 - La copia de tu ubicación de la copia de seguridad contiene toda la base de datos, así que tu proveedor de almacenamiento de
-  copias de seguridad recibe todo lo siguiente. Si guardas copias en Waitron Cloud, también recibe todo lo siguiente. Que algún dato vaya a un tercer país depende de los
+  copias de seguridad recibe todo lo siguiente. Waitron Cloud también lo recibe todo si guardas
+  copias allí. Que algún dato vaya a un tercer país depende de los
   proveedores que elegiste, y Waitron no comprueba dónde guardan los datos, así que consúltalo con
   cada proveedor.
 
@@ -471,21 +474,25 @@ configuración para poner en marcha otro local.
   esa carpeta.
 - Plazo de conservación: lo que se borra de la base de datos suele seguir en la copia continua como mucho unas cuatro semanas. Cada vez que Waitron
   guarda una copia programada en una carpeta o en almacenamiento fuera del servidor, borra de ese destino las copias que pasen de las 7 más
-  recientes y las de más de 30 días, salvo que cambies esos ajustes. Waitron Cloud decide cuándo caducan sus copias. Antes de una copia, cuando
+  recientes y las de más de 30 días, salvo que cambies esos ajustes. Si guardas copias en Waitron
+  Cloud, las diarias se borran a los 30 días aproximadamente y las mensuales a los 12 meses, pero
+  siempre se conserva la última copia válida. Antes de una copia, cuando
   al disco del servidor le quedan menos de unos 2 GB libres, o al arrancar con el disco lleno, también puede borrar sus copias más antiguas de las carpetas
   de ese disco, nunca la más reciente de cada una. Durante un tiempo después de que el servidor ponga
   su propio reloj en hora, conserva algunas de las copias fechadas con el reloj equivocado o las borra las
   últimas (lo explica [Estado del servidor](box-status.md#free-space)). Desactivar la copia continua o las copias
   programadas deja lo que ya está guardado, así que bórralo en tu proveedor, o de la carpeta, cuando
-  ya no lo necesites. Todo lo demás: _fijar con tu asesor_.
+  ya no lo necesites. Las copias de Waitron Cloud no puedes borrarlas tú. Todo lo demás: _fijar con
+  tu asesor_.
 - Seguridad: Waitron pide al proveedor de almacenamiento que cifre la copia continua con una
   clave derivada de tu clave de cifrado de copias. El proveedor recibe la base de datos y la clave de
   cifrado. Las contraseñas y claves que Waitron guarda para tus proveedores también van cifradas
   dentro de la base de datos. Cada copia programada en una carpeta o en almacenamiento fuera del servidor va
-  cifrada con la clave de cifrado de copias, que guarda el servidor. Waitron Cloud crea y guarda la
-  clave que abre la base de datos de las copias que tienes allí. El certificado para la Agencia Tributaria
-  y las contraseñas y claves de los proveedores que contienen esas copias siguen cerrados sin la clave
-  maestra del local. Mientras hace una copia programada, el servidor escribe una copia sin cifrar de la
+  cifrada con la clave de cifrado de copias, que guarda el servidor. Si guardas copias en Waitron
+  Cloud, Cloud crea y guarda la clave de la base de datos que contienen, así que puede leer esos
+  datos. En esas copias, el certificado para la Agencia Tributaria y las contraseñas y claves de tus
+  proveedores no se pueden abrir sin tu clave maestra. Mientras hace una copia programada, el
+  servidor escribe una copia sin cifrar de la
   base de datos en su propio disco y la borra al terminar la copia, o en el siguiente arranque si se
   detuvo durante la copia. La exportación de la configuración va cifrada con una frase de paso de al
   menos 12 caracteres, así que es tan segura como esa frase.
@@ -531,8 +538,8 @@ cifrado. Si eso se mantiene cuando la clave también puede haber quedado expuest
 programada cuando también se perdió la clave de cifrado de copias, o una exportación de la configuración
 cuya frase de paso puede haberse filtrado, es una pregunta para tu asesor. Incluye la copia
 continua en esa evaluación: su clave de cifrado se deriva de la clave de cifrado de copias, y el proveedor
-de almacenamiento recibe la base de datos y esa clave. Incluye también las copias que tengas en Waitron
-Cloud: Cloud guarda la clave que abre su base de datos. La
+de almacenamiento recibe la base de datos y esa clave. Incluye también las copias que tengas en
+Waitron Cloud, que guarda la clave de su base de datos. La
 herramienta Comunica-Brecha RGPD de la AEPD te ayuda a decidir si debes comunicarlo a las personas
 afectadas.
 

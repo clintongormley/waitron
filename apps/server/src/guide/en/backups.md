@@ -42,7 +42,7 @@ Choose the days and time, then set how many backups to keep and how old they may
 
 If the message above the backup controls says the box could not load the new settings and **Turn on backups** is available, select it again to retry.
 
-If you can choose **Waitron Cloud**, it uses the box’s Cloud connection. Select **Every day** so Cloud can receive backups on your venue's schedule. Waitron Cloud decides when its old copies expire. Cloud makes and keeps the key that opens the database in these copies, so it can read your sales, staff, bookings and allergy notes.
+If you can choose **Waitron Cloud**, it uses the box’s Cloud connection. Waitron Cloud can read the sales, staff and customer details, bookings and allergy notes in these copies, because it keeps the key to their database. Select **Every day** so Cloud can receive backups on your venue's schedule. Waitron Cloud decides when its old copies expire.
 
 Once backups are on, use **Change destination or schedule** and **Save changes** to adjust them. Check the day and time of the last backup for each destination and act on any failure shown there.
 
@@ -50,9 +50,9 @@ If Cloud becomes unavailable, open **Change destination or schedule** and choose
 
 ## Keep your keys {#keys}
 
-The master key, on the first page of your recovery pack, opens backup files and continuous copies and authorises their restore. In a copy kept in Waitron Cloud, it opens the certificate and your providers' passwords and keys; Cloud keeps the key that opens the database. Keep the pack that holds the master key each backup needs.
+The master key, on the first page of your recovery pack, opens backup files and continuous copies and authorises their restore. You also need it to restore a copy from Waitron Cloud. Keep the pack that holds the master key each backup needs.
 
-To change the backup key, choose **Change the backup key** on the **Recovery pack** card and type the master key. New backups then use the next backup key, which a box you removed can't read.
+To change the backup key, choose **Change the backup key** on the **Recovery pack** card and type the master key. New backups in a folder or off-box storage then use the next backup key, which a box you removed can't read.
 
 Keep older keys and packs for the backups you still hold. See [Prove access to the selected backup](backup-recovery.md#proof) for what you need when restoring.
 

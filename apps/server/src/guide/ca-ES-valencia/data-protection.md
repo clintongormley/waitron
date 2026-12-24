@@ -24,8 +24,9 @@ t’ajuda a complir-ne algunes. Entre altres coses, has de fer el següent.
 - Deixa constància per escrit de com fas servir les dades personals.
 - Actua si es perden o queden exposades i decidix amb l’assessor si ho comuniques a l’Agència
   Espanyola de Protecció de Dades (AEPD) i a les persones afectades.
-- Revisa les condicions dels proveïdors que has triat. Els de correu i d’emmagatzematge de còpies
-  tracten dades per compte teu. Consulta amb l’assessor quin contracte necessites amb cadascun. Els
+- Revisa les condicions dels proveïdors que has triat. Els de correu i d’emmagatzematge de còpies, i
+  Waitron Cloud si hi tens còpies, tracten dades per compte teu. Consulta amb l’assessor quin
+  contracte necessites amb cadascun. Els
   de pagaments amb targeta poden actuar per compte teu o sota la seua responsabilitat. Comprova les
   condicions de cadascun.
 
@@ -253,12 +254,13 @@ gestoria. Hi ha dos punts comuns a totes les entrades.
   proveïdor d’emmagatzematge una clau diferent derivada de la clau de xifratge de les còpies de
   seguretat. Xifra les còpies programades en una carpeta o en emmagatzematge fora del servidor amb la
   clau de xifratge de les còpies de seguretat. El servidor conserva estes claus. Accedir-hi també
-  pot exposar estes còpies. Waitron Cloud crea i conserva la clau que obri la base de dades de les
-  còpies que hi tens. El certificat per a l’Agència Tributària i les contrasenyes i claus dels
-  proveïdors que contenen estes còpies continuen tancats sense la teua clau mestra.
+  pot exposar totes estes còpies. Si tens còpies a Waitron Cloud, Cloud crea i conserva la clau de
+  la base de dades que contenen, i per tant pot llegir estes dades. En estes còpies, el certificat
+  per a l’Agència Tributària i les contrasenyes i claus dels proveïdors no es poden obrir sense la
+  teua clau mestra.
 - La còpia a la teua ubicació de la còpia de seguretat conté tota la base de dades. El proveïdor
-  d’emmagatzematge rep totes les dades que s’indiquen a continuació. Si tens còpies a Waitron
-  Cloud, també les rep totes. Les transferències a tercers
+  d’emmagatzematge rep totes les dades que s’indiquen a continuació. Waitron Cloud també les rep
+  totes si hi tens còpies. Les transferències a tercers
   països depenen dels proveïdors que tries. Waitron no comprova on guarden les dades. Pregunta-ho a
   cadascun.
 
@@ -445,21 +447,25 @@ altre local.
 - Conservació — les dades esborrades de la base de dades solen quedar a la còpia contínua com a
   màxim unes quatre setmanes. Cada vegada que guarda una còpia programada en una carpeta o en emmagatzematge
   fora del servidor, Waitron hi esborra les que no siguen les 7 més recents i les de més de 30 dies,
-  tret que canvies estos valors. Waitron Cloud decidix quan caduquen les seues còpies. Abans d’una còpia, quan queden menys d’uns 2 GB lliures o en arrencar amb el disc ple, el
+  tret que canvies estos valors. Si tens còpies a Waitron Cloud, les diàries s’esborren al cap d’uns
+  30 dies i les mensuals al cap d’uns 12 mesos, però sempre es conserva l’última còpia vàlida. Abans
+  d’una còpia, quan queden menys d’uns 2 GB lliures o en arrencar amb el disc ple, el
   servidor també pot esborrar les còpies més antigues de les carpetes del disc, però mai la més
   recent de cada carpeta. Durant un temps després d’ajustar el rellotge, el servidor conserva
   algunes còpies amb data incorrecta o les esborra en últim lloc. Consulta [Estat del
   servidor](box-status.md#free-space). Desactivar la còpia contínua o les programades deixa intactes
-  les còpies guardades. Esborra-les al proveïdor o a la carpeta quan ja no les necessites. Per a la
+  les còpies guardades. Esborra-les al proveïdor o a la carpeta quan ja no les necessites. Les
+  còpies de Waitron Cloud no les pots esborrar tu. Per a la
   resta, _acorda el termini amb l’assessor_.
 - Seguretat — Waitron demana al proveïdor que xifre la còpia contínua amb una clau derivada de la
   clau de xifratge de les còpies de seguretat. El proveïdor rep la base de dades i la clau de
   xifratge. Les contrasenyes i les claus dels proveïdors també es guarden xifrades dins la base de
   dades. El servidor conserva la clau de xifratge de les còpies de seguretat, amb què xifra cada
-  còpia programada en una carpeta o en emmagatzematge fora del servidor. Waitron Cloud crea i conserva
-  la clau que obri la base de dades de les còpies que hi tens. El certificat per a l’Agència Tributària
-  i les contrasenyes i claus dels proveïdors que contenen estes còpies continuen tancats sense la
-  clau mestra del local. Mentre fa una còpia programada, el servidor escriu al disc una còpia sense xifrar de la base de dades.
+  còpia programada en una carpeta o en emmagatzematge fora del servidor. Si tens còpies a Waitron
+  Cloud, Cloud crea i conserva la clau de la base de dades que contenen, i per tant pot llegir estes
+  dades. En estes còpies, el certificat per a l’Agència Tributària i les contrasenyes i claus dels
+  proveïdors no es poden obrir sense la teua clau mestra. Mentre fa una còpia programada, el
+  servidor escriu al disc una còpia sense xifrar de la base de dades.
   L’esborra en acabar o, si s’atura durant la còpia, a l’arrencada següent. L’exportació de
   configuració es xifra amb una frase de pas de 12 caràcters com a mínim. La seguretat depén de la
   frase. Conserva els paquets de les còpies antigues que encara pugues necessitar. Guarda tots els

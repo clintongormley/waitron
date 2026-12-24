@@ -42,7 +42,7 @@ Elige los días y la hora y establece cuántas copias guardar y qué antigüedad
 
 Si el aviso sobre los controles de las copias indica que el servidor no ha podido cargar los ajustes nuevos y puedes elegir **Activar las copias**, vuelve a seleccionarlo.
 
-Si puedes elegir **Waitron Cloud**, usa la conexión del servidor con Cloud. Selecciona **Todos los días** para que Cloud reciba las copias según la programación de tu local. Waitron Cloud decide cuándo caducan sus copias antiguas. Cloud crea y guarda la clave que abre la base de datos de estas copias, así que puede leer tus ventas, personal, reservas y notas de alergias.
+Si puedes elegir **Waitron Cloud**, usa la conexión del servidor con Cloud. Waitron Cloud puede leer las ventas, los datos del personal y de los clientes, las reservas y las notas de alergias de estas copias, porque guarda la clave de su base de datos. Selecciona **Todos los días** para que Cloud reciba las copias según la programación de tu local. Waitron Cloud decide cuándo caducan sus copias antiguas.
 
 Con las copias activadas, usa **Cambiar el destino o la programación** y **Guardar cambios** para ajustarlas. Revisa el día y la hora de la última copia de cada destino y atiende los fallos que muestre.
 
@@ -50,9 +50,9 @@ Si Cloud deja de estar disponible, abre **Cambiar el destino o la programación*
 
 ## Guarda tus claves {#keys}
 
-La clave maestra, en la primera página de tu paquete de recuperación, abre un archivo de copia y autoriza su restauración. En una copia guardada en Waitron Cloud, abre el certificado y las contraseñas y claves de tus proveedores; Cloud guarda la clave que abre la base de datos. Conserva el paquete con la clave maestra que necesita cada copia.
+La clave maestra, en la primera página de tu paquete de recuperación, abre los archivos de copia y las copias continuas y autoriza su restauración. También la necesitas para restaurar una copia de Waitron Cloud. Conserva el paquete con la clave maestra que necesita cada copia.
 
-Para cambiar la clave de las copias, elige **Cambiar la clave de las copias** en la tarjeta **Paquete de recuperación** y escribe la clave maestra. Las copias nuevas usan entonces la clave siguiente, que un servidor que hayas quitado no puede leer.
+Para cambiar la clave de las copias, elige **Cambiar la clave de las copias** en la tarjeta **Paquete de recuperación** y escribe la clave maestra. Las copias nuevas en una carpeta o en almacenamiento fuera del servidor usan entonces la clave siguiente, que un servidor que hayas quitado no puede leer.
 
 Conserva las claves y los paquetes antiguos de las copias que aún guardes. Consulta [Identifícate ante la copia elegida](backup-recovery.md#proof) para saber qué necesitas al restaurar.
 
