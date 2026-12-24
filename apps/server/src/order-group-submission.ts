@@ -1,3 +1,4 @@
+import { refuseUncoveredPayment } from "./bill-payment-rows.js";
 import type { ClosedZoneConfirmation } from "@waitron/module";
 import "./errors.js";
 import { type Transaction, workingOrderLines } from "@waitron/db";
@@ -348,6 +349,8 @@ async function writeGroups(
   }));
   const inserted = round === null ? [] : await insertTabRound(tx, cfg, round, rows);
   if (round !== null) {
+    // Adding a dish can make a cheaper set menu apply to the whole bill.
+    await refuseUncoveredPayment(tx, tabId);
     await recordOrderedPeriods(tx, tabId, routing, input.draftAddTimes);
   }
   const portionsOfLine: string[][] = lines.map(() => []);

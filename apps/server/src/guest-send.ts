@@ -183,6 +183,8 @@ function tableAnswer<T>(work: () => Promise<T>) {
     try {
       return await work();
     } catch (error) {
+      if (error instanceof AppError && error.code === "order.payment_in_flight")
+        refuse(409, "bill.payment_in_progress", {});
       if (error instanceof AppError && error.code === "sale.total_exceeds_simplified_limit")
         refuse(409, "bill.limit_reached", {});
       throw error;

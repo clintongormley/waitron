@@ -214,6 +214,11 @@ export async function readBillExcess(tx: Transaction, workingOrderId: string): P
     total,
   };
 }
+export async function refuseUncoveredPayment(tx: Transaction, workingOrderId: string) {
+  const { excess, held } = await readBillExcess(tx, workingOrderId);
+  if (excess !== undefined && held.some(({ row }) => row.state === "pending"))
+    throw new AppError("order.payment_in_flight", { workingOrderId });
+}
 /** The tips the received payments still hold, one for each payment. */
 export function tipsHeld(held: readonly PaymentMoney[]): Decimal[] {
   return held.filter(({ row }) => row.state === "received").map(({ netTip }) => netTip);
