@@ -198,6 +198,7 @@ files:
 - apps/dashboard/src/widgets/overpaid-bills*.ts
 - apps/server/src/guide/*/sales.md
 - apps/server/src/guide/*/table-service.md
+- apps/till/src/i18n/codes.ts
 - apps/till/src/i18n/strings.ts
 - apps/till/src/i18n/strings/corrections*.ts
 - apps/till/src/screens/find-tip-sheet.ts

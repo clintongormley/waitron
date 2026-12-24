@@ -146,3 +146,39 @@ export function billMoneyWords(locale: string) {
 export function fill(text: string, values: Record<string, string>): string {
   return text.replace(/\{(\w+)\}/g, (whole, key: string) => values[key] ?? whole);
 }
+
+export const billSettlementMessages = {
+  "bill.not_overpaid": {
+    en: "This bill has nothing paid over what it comes to.",
+    es: "Esta cuenta no tiene nada pagado de más.",
+    "ca-ES": "Al compte no hi ha cap import pagat de més.",
+    "gl-ES": "Nesta conta non se pagou nada de máis.",
+  },
+  "bill.overpaid_changed": {
+    en: "What this bill was paid over its total has changed.",
+    es: "Lo pagado de más en esta cuenta ha cambiado.",
+    "ca-ES": "L’import pagat de més ha canviat.",
+    "gl-ES": "Cambiou o importe pagado de máis nesta conta.",
+  },
+  "bill.refund_exceeds_payment": {
+    en: "That is more than can be refunded from this payment. A tip is refunded only with the whole payment",
+    es: "Es más de lo que se puede devolver de este pago. La propina solo se devuelve con el pago entero",
+    "ca-ES":
+      "L’import supera el que es pot retornar del pagament. La propina només es pot retornar amb el pagament sencer.",
+    "gl-ES":
+      "O importe supera o que se pode devolver deste pagamento. A propina só se devolve co pagamento enteiro.",
+  },
+  "tender.refund_in_progress": {
+    en: "A card refund of this payment is still waiting for the card company's answer.",
+    es: "Una devolución a tarjeta de este pago aún espera la respuesta de la compañía de la tarjeta.",
+    "ca-ES":
+      "La devolució amb targeta encara està pendent de resposta del proveïdor de la targeta.",
+    "gl-ES": "Unha devolución con tarxeta deste pagamento segue á espera do provedor da tarxeta.",
+  },
+  "bill.refund_unsupported": {
+    en: "This card payment can't be refunded automatically.",
+    es: "Este pago con tarjeta no se puede devolver automáticamente.",
+    "ca-ES": "El pagament amb targeta no es pot retornar automàticament.",
+    "gl-ES": "Este pagamento con tarxeta non se pode devolver automaticamente.",
+  },
+} as const;

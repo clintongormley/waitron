@@ -1782,3 +1782,18 @@ it.each(["ca-ES", "ca-ES-valencia", "gl-ES"])("uses the time zone page wording i
     t("zone_repair.not_needed", locale),
   );
 });
+
+it.each([
+  ["bill.not_overpaid", "nothing paid over"],
+  ["bill.overpaid_changed", "has changed"],
+  ["bill.refund_exceeds_payment", "more than can be refunded"],
+  ["bill.refund_unsupported", "can't be refunded automatically"],
+  ["tender.refund_in_progress", "still waiting for the card company's answer"],
+])("explains the settlement refusal %s in each dashboard language", (code, reason) => {
+  expect(codeMessage(code, "en")).toContain(reason);
+  for (const locale of ["es", "ca-ES", "ca-ES-valencia", "gl-ES"]) {
+    const message = codeMessage(code, locale);
+    expect(message).not.toBe(codeMessage("unknown", locale));
+    expect(message).not.toBe(codeMessage(code, "en"));
+  }
+});
