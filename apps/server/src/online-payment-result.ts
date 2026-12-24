@@ -141,7 +141,7 @@ function scheduled(db: Database | Transaction) {
   );
 }
 
-function paymentDue(db: Database | Transaction, now: Date) {
+function paymentDue(db: Database | Transaction, now: Date, paymentId?: string) {
   const cutoff = new Date(now.getTime() - ONLINE_PAYMENT_HOLD_MS).toISOString();
   return or(
     and(lte(workingOrders.trustedOpenedAt, cutoff), scheduled(db)),
@@ -155,6 +155,8 @@ function paymentDue(db: Database | Transaction, now: Date) {
             and(
               eq(payments.workingOrderId, workingOrders.id),
               eq(payments.source, "customer"),
+              // Collection holds the order. A table holds only the current checkout.
+              or(isNull(workingOrders.partyId), paymentId ? eq(payments.id, paymentId) : undefined),
               lte(payments.createdAt, cutoff),
             ),
           ),
@@ -167,11 +169,12 @@ export async function onlinePaymentDue(
   db: Database | Transaction,
   workingOrderId: string,
   now: Date,
+  paymentId?: string,
 ) {
   const [due] = await db
     .select({ id: workingOrders.id })
     .from(workingOrders)
-    .where(and(eq(workingOrders.id, workingOrderId), paymentDue(db, now)));
+    .where(and(eq(workingOrders.id, workingOrderId), paymentDue(db, now, paymentId)));
   return due !== undefined;
 }
 
@@ -232,7 +235,7 @@ export async function checkCheckout(
   if (row.externalRef !== null) return;
   const { db } = deps;
   const due =
-    row.cancelRequestedAt !== null || (await onlinePaymentDue(db, row.workingOrderId, now));
+    row.cancelRequestedAt !== null || (await onlinePaymentDue(db, row.workingOrderId, now, row.id));
   if (due && !row.cancelRequestedAt) await requestCheckoutCancellation(db, row.id, now);
   if (stopped()) return;
   const provider = await getProvider();
@@ -307,6 +310,7 @@ export async function releaseCheckout(tx: Transaction, release: CheckoutRelease,
 async function abandonOrAlert(tx: Transaction, eligible: SQL, now: Date) {
   const open = and(
     eligible,
+    isNull(workingOrders.partyId),
     eq(workingOrders.status, "open"),
     eq(workingOrders.source, "customer"),
   );

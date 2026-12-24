@@ -212,7 +212,8 @@ export async function startOnlinePayment(
       return { state: await captureStatus(deps.db, saved!.billPaymentId!) };
     if (saved!.state !== "initiated" || saved!.externalRef !== null || saved!.cancelRequestedAt)
       return waiting;
-    const due = () => onlinePaymentDue(deps.db, request.workingOrderId, deps.clock.now().instant);
+    const due = () =>
+      onlinePaymentDue(deps.db, request.workingOrderId, deps.clock.now().instant, saved!.id);
     if (await due()) return waiting;
     const input = { paymentRef, amount: addDecimal(request.applied, request.tip), currency: "EUR" };
     const result = await (

@@ -46,6 +46,7 @@ import {
   send,
   cashPayment,
   capturedPendingPayment,
+  seatedWith,
   tabWith,
   fiscalRecordCount,
   inTx,
@@ -90,7 +91,7 @@ function paymentDisk() {
   });
 }
 
-async function customerOrder() {
+async function customerOrder(partyId?: string) {
   const workingOrderId = randomUUID();
   await inTx(venue, (tx) =>
     createOpenOrder(
@@ -99,6 +100,7 @@ async function customerOrder() {
       workingOrderId,
       [{ menuItemId: venue.offerFor("Steak"), quantity: "1" }],
       null,
+      { partyId },
     ),
   );
   const request = {
@@ -439,6 +441,50 @@ it.each(["clock", "stepdown"])("defers issuance when %s stops a lookup in flight
   holds = false;
   expect(await settlePendingBillPayments(loop)).toMatchObject({ received: 1, errors: [] });
   expect(fiscalRecordCount(venue, workingOrderId)).toBe(1);
+});
+
+it("a stopped table checkout leaves ten minutes for the next attempt", async () => {
+  const { partyId } = await seatedWith(venue, "Steak");
+  const { reserve, request, workingOrderId, deps } = await customerOrder(partyId);
+  const provider = {
+    provider: "sumup",
+    initiate: vi.fn(),
+    lookup: vi
+      .fn<PolledPaymentProvider["lookup"]>()
+      .mockResolvedValueOnce({ state: "pending", checkoutId: randomUUID(), declined: false })
+      .mockResolvedValue({ state: "pending", checkoutId: randomUUID(), declined: false }),
+    cancel: vi.fn<PolledPaymentProvider["cancel"]>().mockResolvedValue("cancelled"),
+  };
+  const pass = () =>
+    settlePendingBillPayments({ ...deps, cfg: venue.cfg, onlineProvider: async () => provider });
+  const order = () =>
+    venue.db.select().from(workingOrders).where(eq(workingOrders.id, workingOrderId));
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    const start = Date.now();
+    const first = await reserve();
+    vi.setSystemTime(start + 300000);
+    expect(
+      await refreshOnlinePayment(
+        { ...deps, cfg: venue.cfg },
+        provider,
+        workingOrderId,
+        first.paymentRef,
+        "back",
+      ),
+    ).toBe("cancelled");
+    expect(await order()).toMatchObject([{ status: "open" }]);
+    await reserve({ ...request, submissionId: randomUUID() });
+    vi.setSystemTime(start + 899999);
+    expect(await pass()).toMatchObject({ failed: 0, errors: [] });
+    expect(provider.cancel).toHaveBeenCalledTimes(1);
+    vi.setSystemTime(start + 900000);
+    expect(await pass()).toMatchObject({ failed: 1, errors: [] });
+    expect(provider.cancel).toHaveBeenCalledTimes(2);
+    expect(await order()).toMatchObject([{ status: "open" }]);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it.each([true, false])(
