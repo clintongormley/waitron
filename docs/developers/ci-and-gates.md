@@ -765,6 +765,15 @@ it fails (no remote, no network, no `main` there, or the limit), the hook says s
 main's commits out of the sign-off range. A new branch's range still starts at its merge base with the local
 `origin/main`, so for a new branch a failed refresh leaves open the hole the next section describes. For a ref the remote already has, [After a rebase](#after-a-rebase-onto-a-freshly-fetched-main-the-hook-checks-only-the-branchs-own-changes) says which files are checked. Tests and coverage, including root guards, run in CI. CI also runs mutation testing and `bundle-smoke`.
 
+After formatting, the hook runs `scripts/claude-md-pointers.test.ts` once if the changed
+paths include the root `CLAUDE.md`, a Markdown file directly in `.claude/rules/` or any file
+directly in `docs/developers/`. This includes documentation-only pushes. The directory
+match lets the check add topics without a second list in the hook.
+
+The check reads your working tree. An untracked file can hide a missing target, and pushing
+a different commit can check the wrong content. Changes outside those paths alone, even
+deleting a link target, and unknown push ranges skip this step.
+
 For package, machinery and documentation scopes, formatting and lint receive only changed files
 that still exist as regular files, excluding symlinks. Each tool keeps a content cache under
 `node_modules/.cache/waitron-pre-push/`; its own ignores and file support still apply. Empty
@@ -967,8 +976,8 @@ A machinery-only push (`scripts/`, `.husky/`, `.github/`) is `scope=root` and st
 names, or a file `GLOBAL_ROOT_FILES` there names (the test-progress reporter every CI test command
 loads). A `ROOT_SCOPE_CONSUMERS` file selects the members listed against it (those that read it, or
 whose CI test job runs it): the hook typechecks them with their dependents, and CI tests them
-without. A `GLOBAL_ROOT_FILES` file typechecks the whole workspace here and runs every package in CI. A documentation-only push stops after formatting. Deletion-only pushes run no
-checks. Unknown ranges keep the full local gate, including workspace typechecking.
+without. A `GLOBAL_ROOT_FILES` file typechecks the whole workspace here and runs every package in CI. A documentation-only push stops after formatting and any applicable pointer check.
+Deleting only refs runs no checks. Unknown ranges keep workspace formatting, lint and typechecking.
 
 The hook no longer runs `pnpm reap`, and what is left to run it by hand FOR has narrowed to one of
 its two halves. `pnpm reap` (`scripts/reap-testcontainers.mjs`) removes stale containers and, as a

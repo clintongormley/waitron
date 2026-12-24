@@ -283,6 +283,62 @@ describe("pre-push fast checks", () => {
       expect(result.checks).toEqual(cheap("scripts/helper.mjs"));
     });
   });
+  const pointers = [
+    "exec",
+    "vitest",
+    "run",
+    "--maxWorkers=2",
+    "scripts/claude-md-pointers.test.ts",
+  ];
+  const topic = "docs/developers/conventions-data.md";
+  it.each([
+    topic,
+    "docs/developers/products.md",
+    "docs/developers/example.txt",
+    "CLAUDE.md",
+    ".claude/rules/ci.md",
+  ])("checks pointers once on a docs-only push to main changing %s", (file) => {
+    fixture(file, ({ invoke, head, base }) => {
+      const result = invoke(`refs/heads/main ${head} refs/heads/main ${base}\n`);
+      expect(result.status, result.stdout + result.stderr).toBe(0);
+      expect(result.checks).toEqual([...cheap(file).slice(0, 2), pointers]);
+      expect(result.stdout).not.toContain("and tests skipped");
+    });
+  });
+  it("blocks a failed pointer check", () => {
+    fixture(topic, ({ invoke, head, base }) => {
+      const result = invoke(`refs/heads/main ${head} refs/heads/main ${base}\n`, {
+        PUSH_FAIL: "root-tests",
+      });
+      expect(result.status).toBe(1);
+      expect(result.stdout).toContain("pre-push BLOCKED: 'document pointers' failed");
+      expect(result.stdout).toContain(`pnpm ${pointers.join(" ")}`);
+    });
+  });
+  it("checks pointers once before lint on a machinery push with multiple documents", () => {
+    fixture("scripts/helper.mjs", ({ invoke, git, dir, ref }) => {
+      mkdirSync(join(dir, ".claude/rules"), { recursive: true });
+      writeFileSync(join(dir, ".claude/rules/ci.md"), "rule");
+      writeFileSync(join(dir, "CLAUDE.md"), "root");
+      git("add", ".claude/rules/ci.md", "CLAUDE.md");
+      git("commit", "-qs", "-m", "Update rules");
+      const result = invoke(ref(git("rev-parse", "HEAD")));
+      expect(result.status, result.stdout + result.stderr).toBe(0);
+      const [, format, lint] = cheap(".claude/rules/ci.md", "CLAUDE.md", "scripts/helper.mjs");
+      expect(result.checks).toEqual([install, format, pointers, lint]);
+      expect(result.stdout).not.toContain("and tests skipped");
+    });
+  });
+  it.each(["docs/developers/sub/test.md", ".claude/rules/sub/test.md", "docs/CLAUDE.md"])(
+    "skips pointer checks for unrelated document %s",
+    (file) => {
+      fixture(file, ({ invoke }) => {
+        const result = invoke();
+        expect(result.status, result.stdout + result.stderr).toBe(0);
+        expect(result.checks).toEqual(cheap(file).slice(0, 2));
+      });
+    },
+  );
   it("checks the install and formatting for documentation", () => {
     fixture("docs/guide.md", ({ invoke }) => {
       const result = invoke();

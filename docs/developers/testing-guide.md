@@ -4889,6 +4889,8 @@ These excerpts retain the root instruction receipts from `CLAUDE.md` at
 
 ### Whole-tree guards and the root-guards job
 
+**2026-12-24 (A2342).** The hook also runs the document pointer guard on [selected paths](ci-and-gates.md#the-pre-push-hook).
+
 2026-11-08: the hook no longer runs root guards, and pull-request results are no longer reused (#2557); see [the current pre-push checks](ci-and-gates.md#the-pre-push-hook) and [scoped tests and full verification](ci-and-gates.md#scoped-tests-and-full-verification).
 
 - **A guard that reads the whole tree belongs in the ROOT Vitest project**, which the

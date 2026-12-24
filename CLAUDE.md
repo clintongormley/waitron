@@ -89,7 +89,8 @@ Do not add a whole-workspace local run solely to finish a branch. Broader local 
 for investigating failures or behavior across packages. Required CI checks must pass on the current head.
 
 The pre-push hook (`.husky/pre-push`) checks sign-offs, frozen install, changed-file formatting,
-lint and English, and scoped package types. Global or unknown scopes keep whole-repository
+lint and English, scoped package types and, when a push changes `CLAUDE.md`, a rule file or a file
+directly in `docs/developers/`, the pointer check. Global or unknown scopes keep whole-repository
 formatting and lint.
 Which pushes stop early, and which keep the full gate: [ci-and-gates.md](docs/developers/ci-and-gates.md).
 
