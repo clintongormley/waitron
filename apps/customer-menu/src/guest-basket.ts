@@ -83,7 +83,7 @@ export class GuestBasket {
   readonly #counts = new Map<string, DishEntry | SetSelection>();
   #nextSet = 0;
   #selection?: SetSelection;
-  #draft?: { dish: Dish; picks: Picks; count: number };
+  #draft?: { dish: Dish; picks: Picks; count: number; courseId?: string | null };
   #editing?: string;
   #inOrder = false;
 
@@ -683,6 +683,26 @@ export class GuestBasket {
             !!edit || soldOut(item) || !!choiceCaution(item, excluded),
           ),
         ...controls(picks, excluded, ""),
+        course: edit?.moveTo?.length
+          ? html`<ul class="choices" role="radiogroup" aria-label=${text.bringWith}>
+              ${[{ courseId: null, name: text.keepCourse! }, ...edit.moveTo].map(
+                ({ courseId, name }) =>
+                  html`<li role="none">
+                    <label
+                      >${radio(
+                        "bring-with",
+                        name,
+                        (draft.courseId ?? null) === courseId,
+                        () => {
+                          draft.courseId = courseId;
+                        },
+                        pending,
+                      )}<span>${name}</span></label
+                    >
+                  </li>`,
+              )}
+            </ul>`
+          : undefined,
         cancel: edit
           ? html`<wt-button
                 lang=${language}
@@ -720,7 +740,7 @@ export class GuestBasket {
                   options: line.selection.options,
                   extras: line.selection.extras,
                   expectedPrice: line.amount,
-                  courseId: null,
+                  courseId: draft.courseId ?? null,
                 });
               this.#set(line.id, current + draft.count, dish.menuItemId, picks);
               this.#draft = undefined;

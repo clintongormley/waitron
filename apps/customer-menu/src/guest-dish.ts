@@ -1,4 +1,5 @@
 export interface SavedDish {
+  moveTo?: { courseId: string; name: string }[];
   lineId: string;
   menuItemId: string;
   variantId: string | null;

@@ -1,3 +1,7 @@
+import { fireHeldLine } from "./order-group-release.js";
+import { currentRevision } from "./order-group-records.js";
+import { parties } from "@waitron/db";
+import { placeGuestGroups } from "./order-group-submission.js";
 import { kitchenNotices } from "@waitron/venue-service";
 import { randomUUID } from "node:crypto";
 import { changeGuestDish } from "./guest-dish.js";
@@ -11,7 +15,14 @@ import { republishMenus } from "./testing/publish-menu.js";
 import { routeProductTo } from "./testing/zone-offers.js";
 import { createStation } from "./kitchen.js";
 import { expect, it } from "vitest";
-import { floorZones, products, withTransaction } from "@waitron/db";
+import {
+  kitchenCourses,
+  ticketItems,
+  workingOrderLines,
+  floorZones,
+  products,
+  withTransaction,
+} from "@waitron/db";
 import { guestBillBalance } from "./guest-table.js";
 import { advanceTicketItem } from "./working-order-kitchen-service.js";
 import { openPartyTab, serveLine } from "./testing/serve-line.js";
@@ -268,3 +279,129 @@ it.each([true, false])("requires price agreement (hold=%s)", async (hold) => {
     table: { bill: { total: "2.00", courses: [{ dishes: [{ options, extras, quantity: 1 }] }] } },
   });
 });
+
+it.each([
+  [true, false],
+  [false, false],
+  [false, true],
+])(
+  "brings a dish and its extra with a waiting course (hold=%s, released=%s)",
+  async (hold, released) => {
+    const { cfg, coffeeId } = await setupVenue();
+    const ring = { current: { version: 1, key: Buffer.alloc(32, 7) } };
+    const courseId = randomUUID();
+    const { billId, partyId, station, bar, code, zoneId } = await withTransaction(
+      db,
+      async (tx) => {
+        const station = await createStation(tx, { name: "Kitchen", isDefault: true });
+        const { listId, productId } = await addExtraList(tx, coffeeId, "Syrup");
+        const bar = await createStation(tx, { name: "Bar" });
+        await routeProductTo(tx, productId, bar.id);
+        await republishMenus(tx);
+        const tableId = await makeTable(tx);
+        await tx.update(floorZones).set({ tableOrdering: "once_seated" });
+        const { tabId: billId, partyId } = await openPartyTab(tx, cfg, { tableId });
+        await tx.insert(kitchenCourses).values({ id: courseId, name: "Dessert", displayOrder: 1 });
+        const offers = await tableOffers(tx);
+        await placeGuestGroups(tx, cfg, partyId, billId, randomUUID(), [
+          {
+            release: hold ? "hold" : "fire",
+            lines: offers.toOfferLines([
+              {
+                productId: coffeeId,
+                quantity: "1",
+                extras: [{ listId, picks: [{ productId, quantity: 1 }] }],
+              },
+            ]),
+          },
+          {
+            release: "hold",
+            lines: offers.toOfferLines([{ productId: coffeeId, quantity: "1", courseId }]),
+          },
+        ]);
+        return {
+          billId,
+          partyId,
+          station,
+          bar,
+          code: (await tableCodes(tx, ring, false)).get(tableId)!,
+          zoneId: (await tableOffers(tx)).zoneId,
+        };
+      },
+    );
+    const now = () => new Date();
+    await screen(station.id, now());
+    await screen(bar.id, now());
+    const visit = await openVisit(db, ring, code, now().getTime());
+    if ("error" in visit) throw new Error(visit.error);
+    const bill = await db.withReadTransaction((tx) =>
+      guestBillBalance(tx, { billId, name: null, number: 1 }, now(), zoneId),
+    );
+    const dish = bill.courses.flatMap((c) => c.dishes).find((d) => d.extras.length)!;
+    expect(dish.moveTo).toEqual([{ courseId, name: "Dessert" }]);
+    const send = (
+      target: string,
+      expectedPrice: string = dish.price,
+      submissionId = randomUUID(),
+    ) =>
+      changeGuestDish({ db, ring, now, cfg, serving: () => true }, visit.pass, dish.lineId, {
+        submissionId,
+        billId,
+        change: {
+          kind: "edit",
+          quantity: 1,
+          options: [],
+          extras: dish.extras,
+          expectedPrice,
+          courseId: target,
+        },
+      });
+    expect(await send(randomUUID())).toMatchObject({ status: 409, error: { code: "course.sent" } });
+    expect(await send(courseId, "0.01")).toMatchObject({
+      status: 409,
+      error: { code: "order.changed" },
+    });
+    if (released) {
+      const dessert = bill.courses.find((c) => c.courseId === courseId)!.dishes[0]!;
+      await withTransaction(db, async (tx) => {
+        const [party] = await tx.select().from(parties).where(eq(parties.id, partyId));
+        await fireHeldLine(tx, cfg, partyId, dessert.lineId, {
+          submissionId: randomUUID(),
+          expectedPartyRevision: await currentRevision(tx, partyId),
+          operatorId: party!.openedBy!,
+        });
+      });
+      expect(await send(courseId)).toMatchObject({ status: 409, error: { code: "course.sent" } });
+      expect(
+        await db.select().from(kitchenNotices).where(eq(kitchenNotices.workingOrderId, billId)),
+      ).toEqual([]);
+      return;
+    }
+    const id = randomUUID();
+    const result = await send(courseId, dish.price, id);
+    expect(result).toMatchObject({
+      table: {
+        bill: {
+          total: bill.total,
+          courses: [{ courseId, dishes: [{ state: "held" }, { state: "held" }] }],
+        },
+      },
+    });
+    expect(await send(courseId, dish.price, id)).toEqual(result);
+    const rows = await db
+      .select()
+      .from(workingOrderLines)
+      .where(eq(workingOrderLines.workingOrderId, billId));
+    expect(rows).toHaveLength(3);
+    expect(new Set(rows.map((r) => r.groupId)).size).toBe(1);
+    for (const row of rows) {
+      expect(row.courseId).toBe(courseId);
+      expect(
+        await db.select().from(ticketItems).where(eq(ticketItems.workingOrderLineId, row.id)),
+      ).toMatchObject([{ courseId, firedAt: null }]);
+    }
+    expect(
+      await db.select().from(kitchenNotices).where(eq(kitchenNotices.workingOrderId, billId)),
+    ).toHaveLength(hold ? 0 : 2);
+  },
+);

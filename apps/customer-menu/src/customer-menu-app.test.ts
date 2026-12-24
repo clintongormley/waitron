@@ -1150,7 +1150,7 @@ it("chooses by number and name, reopens from the table and follows a moved bill 
   expect(page.getByRole("button", { name: "Pay" }).query()).toBeNull();
 });
 
-it("edits a shared dish with its saved choices, keeps a refusal in place and cancels", async () => {
+it.each([null, "later"])("edits a shared dish (course=%s)", async (courseId) => {
   const code = crypto.randomUUID();
   atPath("/_order/t/" + code);
   vi.spyOn(PerformanceNavigationTiming.prototype, "type", "get").mockReturnValue("navigate");
@@ -1180,6 +1180,7 @@ it("edits a shared dish with its saved choices, keeps a refusal in place and can
     ...dish,
     lineId: "line",
     canChange: true,
+    moveTo: [{ courseId: "later", name: "Dessert" }],
     variantId: null,
     options: [{ listId: "heat", labelId: "b" }],
     extras: [],
@@ -1236,6 +1237,8 @@ it("edits a shared dish with its saved choices, keeps a refusal in place and can
   await expect.element(button("Change Roast pepper"), { timeout: 1500 }).toBeVisible();
   await button("Change Roast pepper").click();
   await button("Decrease Roast pepper").click();
+  await expect.element(page.getByRole("radio", { name: "Keep this course" })).toBeChecked();
+  if (courseId) await page.getByRole("radio", { name: "Dessert" }).click();
   await button(/Save.*6.50/).click();
   await expect.element(page.getByRole("alert")).toHaveTextContent("The order has changed.");
   expect(writes[0]).toMatchObject({
@@ -1246,7 +1249,7 @@ it("edits a shared dish with its saved choices, keeps a refusal in place and can
       options: line.options,
       extras: [],
       expectedPrice: "6.50",
-      courseId: null,
+      courseId,
     },
   });
   await button("Cancel dish").click();

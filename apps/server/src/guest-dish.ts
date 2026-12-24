@@ -1,5 +1,8 @@
-import { eq } from "drizzle-orm";
-import { saleLineDishes, withTransaction } from "@waitron/db";
+import { dishKitchenItems } from "./dish-kitchen.js";
+import { enqueueCorrectionSlips } from "./kitchen-ticket-corrections.js";
+import { correctHoldTickets, correctJoin } from "./order-group-hold-paper.js";
+import { eq, or, inArray } from "drizzle-orm";
+import { ticketItems, workingOrderLines, saleLineDishes, withTransaction } from "@waitron/db";
 import { readExtraSelections, readOptionSelections } from "@waitron/menu";
 import { readEditableOrder, bumpRevision } from "./working-order-edit-state.js";
 import { applyLineEdits } from "./working-order-line-edits.js";
@@ -9,10 +12,10 @@ import { voidTargetOf } from "./adjustments-apply.js";
 import { answer, refuse } from "./collection-send.js";
 import { guestChoiceDifference, only } from "./guest-order.js";
 import { runTableSubmission, tableOrderTarget, type TableDeps } from "./guest-send.js";
-import { guestBillBalance } from "./guest-table.js";
+import { heldCourseGroups, guestBillBalance } from "./guest-table.js";
 import { tableSummary } from "./guest-visit.js";
 import { bodyId, invalid, object } from "./menu-request-fields.js";
-import { removeFromLine } from "./working-order-removal.js";
+import { holdCancellations, partyAfterEdit, removeFromLine } from "./working-order-removal.js";
 
 export function changeGuestDish(
   deps: TableDeps & { serving: () => boolean },
@@ -38,7 +41,7 @@ export function changeGuestDish(
             if (change.kind !== "cancel") invalid("change.kind");
           }
           const at = deps.now();
-          const { billId, header } = await tableOrderTarget(
+          const { billId, header, partyId } = await tableOrderTarget(
             tx,
             deps.ring,
             pass,
@@ -79,7 +82,59 @@ export function changeGuestDish(
               invalid("quantity");
             if (typeof expectedPrice !== "string" || !/^\d+\.\d{2}$/.test(expectedPrice))
               invalid("expectedPrice");
-            if (change.courseId !== null) invalid("courseId");
+            const moving = change.courseId !== null;
+            if (moving) {
+              const courseId = bodyId(change.courseId, "courseId");
+              const groupId = (await heldCourseGroups(tx, partyId)).get(courseId);
+              if (!groupId || !dish.moveTo.some((c) => c.courseId === courseId))
+                refuse(409, "course.sent", {});
+              const row = (await readRows(tx, billId)).find((r) => r.id === lineId);
+              if (!row) refuse(409, "dish.gone", {});
+              const target = voidTargetOf(row);
+              const work = await dishKitchenItems(tx, [lineId]);
+              const items = work.get(lineId) ?? [];
+              await enqueueCorrectionSlips(
+                tx,
+                deps.cfg,
+                billId,
+                items
+                  .filter((i) => i.firedAt !== null)
+                  .map((i) => ({
+                    workingOrderLineId: i.workingOrderLineId,
+                    stationId: i.stationId,
+                    quantity: i.firedQuantity,
+                    wasStarted: false,
+                  })),
+                "RECALLED",
+              );
+              await correctHoldTickets(
+                tx,
+                deps.cfg,
+                await holdCancellations(tx, billId, [target], work),
+                { kind: "HOLD CHANGED", direction: "removed" },
+              );
+              await tx
+                .update(workingOrderLines)
+                .set({ courseId, groupId })
+                .where(
+                  or(eq(workingOrderLines.id, lineId), eq(workingOrderLines.parentLineId, lineId)),
+                );
+              if (items.length)
+                await tx
+                  .update(ticketItems)
+                  .set({ courseId, firedAt: null, requestedAt: null, holdPaperQueued: false })
+                  .where(
+                    inArray(
+                      ticketItems.id,
+                      items.map((i) => i.ticketItemId),
+                    ),
+                  );
+              await correctJoin(tx, deps.cfg, [{ groupId, lineIds: [lineId] }]);
+              await partyAfterEdit(tx, billId, target.groupId ? [target.groupId] : [], {
+                source: "customer",
+                deviceId: null,
+              });
+            }
             const order = await readEditableOrder(tx, billId);
             const parent = order.parents.find((p) => p.id === lineId);
             if (!parent) refuse(409, "dish.gone", {});
@@ -111,7 +166,7 @@ export function changeGuestDish(
               }
               throw error;
             });
-            if (changed) await bumpRevision(tx, [billId]);
+            if (changed || moving) await bumpRevision(tx, [billId]);
           } else {
             const row = (await readRows(tx, billId)).find((r) => r.id === lineId);
             if (!row) refuse(409, "dish.gone", {});
