@@ -1,3 +1,4 @@
+import { sumupClient } from "@waitron/payments-sumup";
 import { scanTable } from "./testing/guest-scan.js";
 import { guestBuild } from "./testing/guest-build.js";
 import { createCustomerMenuApp } from "./customer-menu-public.js";
@@ -472,6 +473,70 @@ it.each(["clock", "stepdown"])("defers issuance when %s stops a lookup in flight
   holds = false;
   expect(await settlePendingBillPayments(loop)).toMatchObject({ received: 1, errors: [] });
   expect(fiscalRecordCount(venue, workingOrderId)).toBe(1);
+});
+
+it.each(["table", "collection"])(
+  "releases a %s payment when SumUp page creation is refused",
+  async (kind) => {
+    const seat = kind === "table" ? await seatedWith(venue, "Steak") : undefined;
+    const { request, deps, reserve } = await customerOrder(seat?.partyId);
+    const visit = seat
+      ? { ...(await scanTable(venue.db, seat.tableId)), language: "en" }
+      : undefined;
+    const input = { ...request, ...(visit && { visit }) };
+    const fetch = vi.fn(async () => Response.json({ error_code: "INVALID" }, { status: 400 }));
+    const { hosted } = sumupClient({ apiKey: "test", merchantCode: "MC", fetch });
+    const reply = await startOnlinePayment(
+      { ...deps, invoiceEmailAvailable: async () => true },
+      venue.cfg,
+      input,
+      hosted,
+      "https://example.org",
+    );
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(reply).toEqual({ state: "cancelled" });
+    expect(await venue.db.select().from(payments)).toMatchObject([
+      { state: "failed", resolutionOutcome: "failed" },
+    ]);
+    await reserve({ ...input, submissionId: randomUUID() });
+  },
+);
+
+it("keeps a lost SumUp page reply reserved even when a retry is refused", async () => {
+  const { checkout } = await customerOrder();
+  const fetch = vi
+    .fn<typeof globalThis.fetch>()
+    .mockRejectedValueOnce(new Error("lost"))
+    .mockResolvedValueOnce(Response.json([]))
+    .mockResolvedValueOnce(Response.json({}, { status: 400 }));
+  const { hosted } = sumupClient({ apiKey: "test", merchantCode: "MC", fetch });
+  const start = checkout(hosted);
+  expect(await start()).toEqual({ state: "waiting" });
+  expect(await start()).toEqual({ state: "waiting" });
+  expect(fetch).toHaveBeenCalledTimes(3);
+  expect(await venue.db.select().from(payments)).toMatchObject([{ state: "initiated" }]);
+});
+
+it("does not create another SumUp page while the first answer is outstanding", async () => {
+  const { checkout } = await customerOrder();
+  let lose!: () => void;
+  const first = new Promise<Response>((_, reject) => {
+    lose = () => reject(new Error("lost"));
+  });
+  const fetch = vi
+    .fn<typeof globalThis.fetch>()
+    .mockReturnValueOnce(first)
+    .mockResolvedValueOnce(Response.json([]))
+    .mockResolvedValueOnce(Response.json({}, { status: 400 }));
+  const { hosted } = sumupClient({ apiKey: "test", merchantCode: "MC", fetch });
+  const start = checkout(hosted);
+  try {
+    expect(await start()).toEqual({ state: "waiting" });
+    expect(await start()).toEqual({ state: "waiting" });
+    expect(fetch.mock.calls.map(([, options]) => options?.method)).toEqual(["POST", "GET"]);
+  } finally {
+    lose();
+  }
 });
 
 it("keeps a late table link hidden after Stop and settles once on restart without callbacks", async () => {
