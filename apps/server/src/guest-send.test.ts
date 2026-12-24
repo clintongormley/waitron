@@ -7,6 +7,7 @@ import { ALLERGEN_NAMES, KITCHEN_ALLERGY_WORDS } from "./i18n/kitchen-allergy.js
 import { decimal, NUT_KINDS, CEREAL_KINDS } from "@waitron/shared";
 import {
   placeTableOrder,
+  acceptTableOrder,
   tableApproval,
   runTableSubmission,
   tableOrderTarget,
@@ -16,6 +17,7 @@ import {
 import { randomUUID } from "node:crypto";
 import {
   diningTables,
+  guestTableOrders,
   saveSettings,
   kitchenCourses,
   kitchenStations,
@@ -531,7 +533,7 @@ it("fires the starter first, holds the main and replays the saved bill even afte
     error: { code: "venue.unavailable", params: {} },
   });
   const first = await send();
-  if ("error" in first) throw new Error(JSON.stringify(first));
+  if (!("lineIds" in first)) throw new Error(JSON.stringify(first));
   expect(first.lineIds).toHaveLength(2);
   expect(first.table.bill).toMatchObject({ billId: seat.tabId, total: "30.00" });
   expect(await firedTicketLineIds(seat.partyId)).toEqual([first.lineIds[0]]);
@@ -587,7 +589,8 @@ it("waits for starters on another bill and marks only the ordering phone's dishe
     });
   const first = await send(visit.pass);
   const second = await send(other.pass);
-  if ("error" in first || "error" in second) throw new Error(JSON.stringify({ first, second }));
+  if (!("lineIds" in first) || !("lineIds" in second))
+    throw new Error(JSON.stringify({ first, second }));
   expect(second.table.bill?.courses.flatMap((c) => c.dishes)).toEqual(
     expect.arrayContaining([
       expect.objectContaining({ lineId: first.lineIds[0], mine: false, state: "held" }),
@@ -999,21 +1002,40 @@ it.each([false, true])(
     const attempts = [first, second].map(({ pass }) => ({ pass, id: randomUUID() }));
     const replies = await Promise.all(attempts.map(({ pass, id }) => send(pass, id)));
     expect.soft(await see()).toMatchObject({ table: { call: "calling" } });
-    const winner = replies.findIndex((reply) => "lineIds" in reply);
-    const result = replies[winner]!;
+    const winner = replies.findIndex((reply) => "state" in reply && reply.state === "waiting");
+    expect(winner).toBeGreaterThanOrEqual(0);
+    const { pass, id } = attempts[winner]!;
+    expect(replies[winner]).toEqual({ state: "waiting", submissionId: id });
+    expect(replies[1 - winner]).toMatchObject({ status: 409, error: { code: "table.waiting" } });
+    expect(await send(pass, id)).toEqual(replies[winner]);
+    expect((await scan(other.id)).partyId).toBeNull();
+    expect(await db.select().from(workingOrderLines)).toEqual([]);
+    expect(await printed(v)).toEqual([]);
+    const held = await db.select().from(guestTableOrders);
+    expect(held).toMatchObject([
+      {
+        submissionId: id,
+        reason: "first",
+        pending: {
+          visit: { phoneId: [first, second][winner]!.phoneId },
+          body: { table: { party: { guests: 2, allergies: ["milk"] } } },
+        },
+      },
+    ]);
+    expect(JSON.stringify(held)).not.toContain(pass);
+    const result = await acceptTableOrder(deps, id);
     expect(result).toMatchObject({
       table: { guests: 2, bills: [expect.anything()] },
       lineIds: [expect.any(String)],
     });
     if (!("lineIds" in result)) throw new Error("Order refused");
-    const { pass, id } = attempts[winner]!;
-    expect(await send(pass, id)).toEqual(result);
+    expect(await send(pass, id)).toEqual(replies[winner]);
     const fresh = await scan(other.id);
     expect(await db.select().from(parties).where(eq(parties.id, fresh.partyId!))).toMatchObject([
       {
         openedBy: null,
         openedByCustomer: true,
-        satDownAt: at.toISOString(),
+        satDownAt: null,
         allergyJobAt: at.toISOString(),
         guestCount: 2,
       },
@@ -1023,10 +1045,6 @@ it.each([false, true])(
       .from(workingOrders)
       .where(eq(workingOrders.partyId, fresh.partyId!));
     expect(bills).toMatchObject([{ source: "customer", deviceId: null }]);
-    expect(replies[1 - winner]).toMatchObject({
-      status: 409,
-      error: { code: "table.seated", params: { guests: 2, bills: [{ billId: bills[0]!.id }] } },
-    });
     const history = (id: string) => inTx((tx) => readOrderDetail(tx, id, "all", false));
     expect((await history(bills[0]!.id)).party).toMatchObject({ openedByCustomer: true });
     expect(await firedTicketLineIds(fresh.partyId!)).toEqual(result.lineIds);
@@ -1167,7 +1185,8 @@ it.each(["served", "moved", "still waiting"])(
     expect(fresh.partyId).toBeNull();
     expect(
       await placeTableOrder({ ...deps, serving: () => true }, fresh.pass, start),
-    ).toHaveProperty("lineIds");
+    ).toMatchObject({ state: "waiting" });
+    expect(await acceptTableOrder(deps, start.submissionId)).toHaveProperty("lineIds");
     const read = (billId?: string) =>
       inTx((tx) => resolveVisit(tx, ring, visit.pass, at.getTime(), billId));
     expect(await read()).toMatchObject({ status: 410, error: "visit.ended" });
@@ -1315,4 +1334,32 @@ it("counts a retried send once across joined tables and drops it at ten minutes"
   await db.insert(partyTables).values({ partyId: seat.partyId, tableId: other.id });
   expect(await totals(599999)).toEqual({ dishes: 1, cents: 2200 });
   expect(await totals(600000)).toEqual({ dishes: 0, cents: 0 });
+});
+
+it("holds the second concurrent phone order when their combined price exceeds the limit", async () => {
+  const { seat, visit, body, deps } = await orderFixture();
+  const other = await scan(seat.tableId);
+  await inTx((tx) =>
+    saveSettings(tx, TABLE_APPROVAL_SETTINGS, {
+      doc: { dishes: 40, cents: 4399 },
+      expectedRevision: 0,
+      personId: ALEX,
+    }),
+  );
+  const replies = await Promise.all(
+    [visit, other].map(({ pass }) =>
+      placeTableOrder({ ...deps, serving: () => true }, pass, {
+        ...body,
+        submissionId: randomUUID(),
+      }),
+    ),
+  );
+  expect(replies).toContainEqual({ state: "waiting", submissionId: expect.any(String) });
+  expect(await firedTicketLineIds(seat.partyId)).toHaveLength(1);
+  const totals = () => inTx(async (tx) => recentTableOrders(tx, seat.tableId, at));
+  expect(await totals()).toEqual({ dishes: 1, cents: 2200 });
+  const pending = replies.find((reply) => "state" in reply)!;
+  await Promise.all([1, 2].map(() => acceptTableOrder(deps, pending.submissionId)));
+  expect(await firedTicketLineIds(seat.partyId)).toHaveLength(2);
+  expect(await totals()).toEqual({ dishes: 2, cents: 4400 });
 });

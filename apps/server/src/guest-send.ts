@@ -1,4 +1,5 @@
 import { ensureToday } from "./floor-today-store.js";
+import { recentTableOrders } from "./guest-approval.js";
 import { TABLE_APPROVAL_SETTINGS } from "@waitron/venue-service";
 import { refuseOverSimplifiedLimit } from "@waitron/core";
 import { seatGuests } from "./guest-seat.js";
@@ -37,7 +38,7 @@ import { insertPartyBill, requireBillOfParty, runServiceCommand } from "./partie
 import type { KeyRing } from "@waitron/credentials";
 import { answer, refuse, type CollectionDeps } from "./collection-send.js";
 import { currentGuestMenu, guestTableHeader } from "./guest-table.js";
-import { resolveVisit, tableSummary } from "./guest-visit.js";
+import { resolveVisit, tableSummary, verifyVisit, visitPass } from "./guest-visit.js";
 import { refuseRefundInProgress, refusePendingPartPayment } from "./working-order-edit-state.js";
 import { guestBasket, only, quoteGuestBasket, refused } from "./guest-order.js";
 import { VENUE_SERVICE } from "./modules.js";
@@ -329,78 +330,120 @@ export function placeTableOrder(
       const at = deps.now();
       return runTableSubmission(tx, pass, value, async (body) => {
         const order = await quoteTableOrder(tx, { ...deps, now: () => at }, pass, body, true);
-        const { phoneId, header, party, guestPosition, requested, courses } = order;
-        const { partyId, billId: existing } =
-          !order.partyId && party?.guests != null
-            ? await seatGuests(tx, deps.cfg, order.tableId, order.previous, party.guests, at)
-            : order;
-        if (!partyId) invalid("table.bill");
-        const billId =
-          existing ??
-          (await insertPartyBill(
-            tx,
-            { ...deps.cfg, origin: { source: "customer", deviceId: null } },
-            partyId,
-          ));
-        if (order.billName) await VENUE_SERVICE.setBillName(tx, billId, order.billName);
-        if (party) {
-          if (party.guests !== null)
-            await tx
-              .update(parties)
-              .set({ guestCount: party.guests })
-              .where(and(eq(parties.id, partyId), isNull(parties.guestCount)));
-          const { allergens } = party;
-          const added = Object.keys(allergens).length > 0;
-          await VENUE_SERVICE.writePartyAllergy(
-            tx,
-            partyId,
-            added
-              ? { answer: "allergies", guests: [{ who: "Online " + guestPosition, allergens }] }
-              : { answer: "none", guests: [] },
-            { source: "customer", deviceId: null },
-          );
-          if (added) {
-            await tx
-              .update(parties)
-              .set({ allergyJobAt: at.toISOString() })
-              .where(eq(parties.id, partyId));
-            await refreshSharedWarnings(tx, deps.cfg, { partyId });
-          }
+        const submissionId = submission(body.submissionId);
+        const { tableId, phoneId, partyId } = order;
+        const waiting = await tx
+          .select({ id: guestTableOrders.submissionId })
+          .from(guestTableOrders)
+          .where(and(eq(guestTableOrders.tableId, tableId), isNull(guestTableOrders.sentAt)))
+          .get();
+        if (waiting) refuse(409, "table.waiting", {});
+        const amounts = await tableApproval(tx, order, recentTableOrders(tx, tableId, at));
+        const row = { submissionId, tableId, phoneId, ...amounts };
+        if (amounts.reason) {
+          const visit = await verifyVisit(tx, deps.ring, pass, at.getTime());
+          if ("error" in visit) refuse(visit.status, visit.error, {});
+          await tx.insert(guestTableOrders).values({ ...row, pending: { visit, body, partyId } });
+          return { state: "waiting", submissionId } as const;
         }
-        const groups = await readGroups(tx, partyId);
-        const lines = courses.map((product) => ({ product }));
-        const context = draftPlacementContext(
-          [],
-          await listCourses(tx),
-          header.place,
-          await readCurrentOrders(tx, partyId),
-          groups,
-        );
-        placeDraftLines(context, new Map(), lines);
-
-        const lineIds = await placeGuestGroups(
-          tx,
-          deps.cfg,
-          partyId,
-          billId,
-          phoneId,
-          sendAllGroups(lines, groups, () => true).map(({ indexes, ...group }) => ({
-            ...group,
-            lines: indexes.map((i) => requested[i]!),
-          })),
-        );
-        const result = await tableSummary(deps.ring)(tx, pass, at, billId, language);
-        if ("error" in result) refuse(409, "bill.closed", { billId });
-        await tx.insert(guestTableOrders).values({
-          submissionId: submission(body.submissionId),
-          tableId: order.tableId,
-          sentAt: at.toISOString(),
-          ...orderAmounts(order),
-        });
-        return { table: result.table, lineIds };
+        const result = await sendQuoted(tx, deps, order, pass, at, language);
+        await tx.insert(guestTableOrders).values({ ...row, sentAt: at.toISOString() });
+        return result;
       });
     }),
   );
+}
+
+export function acceptTableOrder(deps: TableDeps, submissionId: string) {
+  return tableAnswer(() =>
+    withTransaction(deps.db, async (tx) => {
+      const key = eq(guestTableOrders.submissionId, submissionId);
+      const row = await tx.select().from(guestTableOrders).where(key).get();
+      if (!row?.pending) refuse(409, "order.not_waiting", {});
+      const { visit, body, partyId } = row.pending;
+      const pass = await visitPass(tx, deps.ring, visit);
+      const at = deps.now();
+      const order = await quoteTableOrder(tx, { ...deps, now: () => at }, pass, body, true);
+      if (order.partyId !== partyId || order.tableId !== row.tableId)
+        refuse(410, "visit.ended", {});
+      const result = await sendQuoted(tx, deps, order, pass, at);
+      await tx.update(guestTableOrders).set({ sentAt: at.toISOString(), pending: null }).where(key);
+      return result;
+    }),
+  );
+}
+
+async function sendQuoted(
+  tx: Transaction,
+  deps: TableDeps,
+  order: Awaited<ReturnType<typeof quoteTableOrder>>,
+  pass: string,
+  at: Date,
+  language?: string,
+) {
+  const { phoneId, header, party, guestPosition, requested, courses } = order;
+  const { partyId, billId: existing } =
+    !order.partyId && party?.guests != null
+      ? await seatGuests(tx, deps.cfg, order.tableId, order.previous, party.guests)
+      : order;
+  if (!partyId) invalid("table.bill");
+  const billId =
+    existing ??
+    (await insertPartyBill(
+      tx,
+      { ...deps.cfg, origin: { source: "customer", deviceId: null } },
+      partyId,
+    ));
+  if (order.billName) await VENUE_SERVICE.setBillName(tx, billId, order.billName);
+  if (party) {
+    if (party.guests !== null)
+      await tx
+        .update(parties)
+        .set({ guestCount: party.guests })
+        .where(and(eq(parties.id, partyId), isNull(parties.guestCount)));
+    const { allergens } = party;
+    const added = Object.keys(allergens).length > 0;
+    await VENUE_SERVICE.writePartyAllergy(
+      tx,
+      partyId,
+      added
+        ? { answer: "allergies", guests: [{ who: "Online " + guestPosition, allergens }] }
+        : { answer: "none", guests: [] },
+      { source: "customer", deviceId: null },
+    );
+    if (added) {
+      await tx
+        .update(parties)
+        .set({ allergyJobAt: at.toISOString() })
+        .where(eq(parties.id, partyId));
+      await refreshSharedWarnings(tx, deps.cfg, { partyId });
+    }
+  }
+  const groups = await readGroups(tx, partyId);
+  const lines = courses.map((product) => ({ product }));
+  const context = draftPlacementContext(
+    [],
+    await listCourses(tx),
+    header.place,
+    await readCurrentOrders(tx, partyId),
+    groups,
+  );
+  placeDraftLines(context, new Map(), lines);
+
+  const lineIds = await placeGuestGroups(
+    tx,
+    deps.cfg,
+    partyId,
+    billId,
+    phoneId,
+    sendAllGroups(lines, groups, () => true).map(({ indexes, ...group }) => ({
+      ...group,
+      lines: indexes.map((i) => requested[i]!),
+    })),
+  );
+  const result = await tableSummary(deps.ring)(tx, pass, at, billId, language);
+  if ("error" in result) refuse(409, "bill.closed", { billId });
+  return { table: result.table, lineIds };
 }
 
 export async function tableApproval(

@@ -151,6 +151,15 @@ export const serviceCommands = table(
   ],
 );
 
+export interface GuestTableVisit {
+  tableId: string;
+  partyId: string | null;
+  phoneId: string;
+  openedAt: number;
+  joinCount: number;
+  departureNumber: number;
+}
+
 export const guestTableOrders = table(
   "guest_table_orders",
   {
@@ -159,6 +168,13 @@ export const guestTableOrders = table(
     dishes: count("dishes").notNull(),
     cents: money("cents").notNull(),
     sentAt: tsString("sent_at"),
+    phoneId: label("phone_id").notNull(),
+    reason: label("reason"),
+    pending: json<{
+      visit: GuestTableVisit;
+      body: Record<string, unknown>;
+      partyId: string | null;
+    }>("pending"),
   },
   (t) => [
     foreignKey({

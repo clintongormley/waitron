@@ -139,6 +139,7 @@ export {
   partyState,
   partyTables,
   guestTableOrders,
+  type GuestTableVisit,
   serviceCommands,
   serviceCommandScope,
 } from "./schema/parties.js";

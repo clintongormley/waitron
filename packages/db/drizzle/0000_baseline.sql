@@ -579,6 +579,9 @@ CREATE TABLE `guest_table_orders` (
 	`dishes` integer NOT NULL,
 	`cents` integer NOT NULL,
 	`sent_at` text,
+	`phone_id` text NOT NULL,
+	`reason` text,
+	`pending` text,
 	FOREIGN KEY (`table_id`) REFERENCES `dining_tables`(`id`) ON UPDATE no action ON DELETE no action
 );
 --> statement-breakpoint
