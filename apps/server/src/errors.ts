@@ -1876,9 +1876,10 @@ declare module "@waitron/shared" {
     /** An alert source failed while being read. Its alerts are replaced by this one, under the
      * source's own area and permission. Built as data, never thrown. */
     "alert.source_unavailable": { area: string };
-    /** A backup destination's newest good backup is older than the stale threshold, it holds no
-     * archive, or it could not be listed. `destination` is the backend id (never a secret). Built as
-     * data by the backups alert source, never thrown. */
+    /** A backup destination's newest good backup is overdue (`isOverdue` in `backup-status.ts`; the
+     * Waitron Cloud copy by the two-day limit alone), it holds no archive, or it could not be
+     * listed. `destination` is the backend id (never a secret). Built as data by the backups alert
+     * source, never thrown. */
     "backup.destination_overdue": { destination: string };
     /** A backup destination's most recent attempt failed. `destination` is the backend id (never a
      * secret). Built as data by the backups alert source, never thrown. */
