@@ -351,8 +351,7 @@ export async function hadPaidMenu(tx: Transaction, billId: string): Promise<bool
   return menu !== undefined;
 }
 
-// A paid menu can absorb the tax share of a served free item. Any waiting portions
-// still have to come back with the last paid dishes.
+// Waiting free portions share the price and must come back with the last paid dishes.
 export async function checkFreeItemPairing(
   tx: Transaction,
   dishes: readonly Pick<UnservedDish, "lineId" | "billId" | "quantity">[],

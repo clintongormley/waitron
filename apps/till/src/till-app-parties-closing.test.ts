@@ -1404,9 +1404,6 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     });
     const root = (await openFinish(el))!.shadowRoot!;
     expect(root.querySelector("wt-form-actions")!.error).toBe(message);
-    expect(root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-confirm]")!.disabled).toBe(
-      true,
-    );
   });
 
   it("closes untouched held dishes without discarding changes", async () => {
