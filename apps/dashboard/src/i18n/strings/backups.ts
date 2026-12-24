@@ -233,7 +233,7 @@ export const catalanBackups = {
   "recovery_pack.change_backup_key": "Canvia la clau de les còpies",
   "recovery_pack.make": "Imprimeix el paquet de recuperació",
   "recovery_pack.ready":
-    "El paquet de recuperació {number}, fet el {date}, està a punt. Imprimeix-lo o desa’l i guarda’l sota clau, lluny del servidor.",
+    "El paquet de recuperació {number}, fet el {date}, està a punt. Imprimeix-lo dues vegades i guarda cada un sota clau en un lloc diferent, lluny del servidor.",
   "recovery_pack.download": "Descarrega el PDF",
   "recovery_pack.print": "Obre per imprimir",
   "recovery_pack.load_failed": "No s’ha pogut carregar el paquet de recuperació.",
@@ -339,7 +339,7 @@ export const valencianBackups = {
   "recovery_pack.make_new": "Imprimix el paquet de recuperació.",
   "recovery_pack.make": "Imprimix el paquet de recuperació",
   "recovery_pack.ready":
-    "El paquet de recuperació {number}, fet el {date}, està a punt. Imprimix-lo o guarda’l i conserva’l tancat amb clau, lluny del servidor.",
+    "El paquet de recuperació {number}, fet el {date}, està a punt. Imprimix-lo dos vegades i guarda cada un tancat amb clau en un lloc diferent, lluny del servidor.",
   "recovery_pack.print": "Obri per a imprimir",
   "recovery_pack.master_key_in": "{name}, en el paquet {number}",
 } satisfies Partial<Record<StringKey, string>>;

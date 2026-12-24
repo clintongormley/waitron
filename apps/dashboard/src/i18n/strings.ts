@@ -2123,7 +2123,7 @@ export const en = {
   "backup_check.last": "Last checked with the master key",
   "recovery_pack.change_backup_key": "Change the backup key",
   "backup_key_dialog.text":
-    "New backups will use backup key {number}. A box you removed can't read them. Older backups still open with your master key.",
+    "New backups in a folder or off-box storage will use backup key {number}. A box you removed can't read them. Older backups still open with your master key.",
   "backup_key_dialog.done": "Backups now use backup key {number}.",
   "master_key_refusal.no_master_key": "This venue has no master key yet.",
   "backup_key_dialog.saved_not_loaded": "Saved, but the box could not load the new settings.",
@@ -2131,7 +2131,7 @@ export const en = {
     "Backup key {number} is saved, but the box could not confirm that backups use it.",
   "recovery_pack.make": "Print the recovery pack",
   "recovery_pack.ready":
-    "Recovery pack {number}, made on {date}, is ready. Print it or save it, and keep it locked away, off the box.",
+    "Recovery pack {number}, made on {date}, is ready. Print it twice and keep each one locked away in a different place, off the box.",
   "recovery_pack.download": "Download PDF",
   "recovery_pack.print": "Open to print",
   "recovery_pack.load_failed": "The recovery pack could not be loaded.",
@@ -7616,7 +7616,7 @@ export const es: Record<StringKey, string> = {
   "backup_check.last": "Última comprobación con la clave maestra",
   "recovery_pack.change_backup_key": "Cambiar la clave de las copias",
   "backup_key_dialog.text":
-    "Las copias nuevas usarán la clave de las copias número {number}. Un servidor que hayas quitado no podrá leerlas. Las copias anteriores se siguen abriendo con tu clave maestra.",
+    "Las copias nuevas en una carpeta o en almacenamiento fuera del servidor usarán la clave de las copias número {number}. Un servidor que hayas quitado no podrá leerlas. Las copias anteriores se siguen abriendo con tu clave maestra.",
   "backup_key_dialog.done": "Las copias usan ahora la clave número {number}.",
   "master_key_refusal.no_master_key": "Este local aún no tiene clave maestra.",
   "backup_key_dialog.saved_not_loaded":
@@ -7625,7 +7625,7 @@ export const es: Record<StringKey, string> = {
     "La clave de las copias número {number} está guardada, pero el servidor no ha podido confirmar que las copias la usen.",
   "recovery_pack.make": "Imprimir el paquete de recuperación",
   "recovery_pack.ready":
-    "El paquete de recuperación {number}, hecho el {date}, está listo. Imprímelo o guárdalo, y guárdalo bajo llave, lejos del servidor.",
+    "El paquete de recuperación {number}, hecho el {date}, está listo. Imprímelo dos veces y guarda cada uno bajo llave en un lugar distinto, lejos del servidor.",
   "recovery_pack.download": "Descargar PDF",
   "recovery_pack.print": "Abrir para imprimir",
   "recovery_pack.load_failed": "No se ha podido cargar el paquete de recuperación.",

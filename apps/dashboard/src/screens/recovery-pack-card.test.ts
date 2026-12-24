@@ -9,6 +9,7 @@ import { LiveData } from "@waitron/dashboard-kit";
 import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { en, es } from "../i18n/strings.js";
+import { packReadyExpectedText } from "../i18n/backup-expected-words.js";
 import { cleanupWidgets, dialogClosed, mountWidget } from "../widgets/test-helpers.js";
 import type { RecoveryPackDialog } from "../widgets/recovery-pack-dialog.js";
 import type { RecoveryPackCard } from "./recovery-pack-card.js";
@@ -955,7 +956,9 @@ describe("making a pack", () => {
         .not.toBeNull();
       await expect
         .poll(() => words(el.shadowRoot!.querySelector("[data-test=pack-ready]")))
-        .toBe(fill("recovery_pack.ready", { number: "4", date: day }));
+        .toBe(
+          `Recovery pack 4, made on ${day}, is ready. Print it twice and keep each one locked away in a different place, off the box.`,
+        );
     },
   );
 
@@ -982,9 +985,24 @@ describe("making a pack", () => {
       .not.toBeNull();
     await settle(el);
     expect(words(el.shadowRoot!.querySelector("[data-test=pack-ready]"))).toBe(
-      fill("recovery_pack.ready", { number: "4", date: "28 Feb" }),
+      "Recovery pack 4, made on 28 Feb, is ready. Print it twice and keep each one locked away in a different place, off the box.",
     );
   });
+
+  it.each(Object.entries(packReadyExpectedText))(
+    "asks for two printed packs once one is made (%s)",
+    async (locale, text) => {
+      setLocale(locale);
+      const api = stubApi(status());
+      api.makeRecoveryPack.mockResolvedValue({ pdf: pdf(), number: 4, madeAt: MADE_AT });
+      const el = await mount(api);
+      const { make } = await openDialog(el);
+      make();
+      await expect
+        .poll(() => words(el.shadowRoot!.querySelector("[data-test=pack-ready]")))
+        .toBe(text);
+    },
+  );
 
   it("drops the make's answer when the screen hands it another api while it is out", async () => {
     const api = stubApi(STATES.none);

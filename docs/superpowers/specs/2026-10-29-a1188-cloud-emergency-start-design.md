@@ -1,5 +1,9 @@
 # A1188: starting the venue in the cloud when the box has died
 
+> **2026-12-24, A2380:** "Cloud's machines can open the venue's secrets, at all times" is no longer
+> true. Cloud's key opens the database in the daily copies; the secrets open only with the master
+> key, and Cloud keeps no spare of it.
+>
 > **2026-11-07, A1418:** for a box with no other machine in its chart, the wait for a person after an
 > unplanned stop is replaced by a bounded wait of about a minute, then selling; after a deliberate
 > shutdown it still waits for a person. [A1418 design](2026-11-07-a1418-box-stop-intent-design.md) §3

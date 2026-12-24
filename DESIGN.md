@@ -3976,7 +3976,10 @@ size="row"`), each with only its name and its amount (owner, 23 Dec 2026, 14:03,
   are now." and asks for no print; when the Cloud code is missing too, only the Cloud sentence
   shows. With no copies set up now, the copies are never a reason for "out of date". The out-of-date
   line: owner, 24 Dec 2026 13:26, "Yes, land it (Recommended)"; the rest: lane P's reads, not an
-  owner decision (A2309).
+  owner decision (A2309). Once a pack has been made, the line above Download PDF and Open
+  to print says to print it twice and keep each one locked away in a different place. No standing
+  sentence on the card mentions a second pack. That the box suggests one: owner, 24 Dec 2026 18:01,
+  "No spare (Recommended)"; where and in which words: lane P's read, not an owner decision (A2380).
 - **Form fields:** `mockups/2026-11-29-field-look/1-underlines.png` column b,
   `2-fill-variants.png` variant 3. Spec: `2026-11-29-field-look-design.md`. Approved 29 Nov.
 - **Report a problem, saved on the box, and Problem reports on Diagnostics:**

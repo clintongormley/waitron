@@ -7,6 +7,7 @@ import type { BackupWriteAnswer, RecoveryPackStatus } from "../api/backup-api.js
 import { codeMessage } from "../i18n/codes.js";
 import { fill, setLocale, t } from "../i18n/t.js";
 import { es } from "../i18n/strings.js";
+import { backupKeyExpectedText } from "../i18n/backup-expected-words.js";
 import { MASTER_KEY_FIELD_WORDS } from "@waitron/recovery-pack/src/i18n/master-key-field.js";
 import { createFreshSignInGate } from "../api/fresh-sign-in.js";
 import { DashboardApi } from "../api/client.js";
@@ -85,15 +86,10 @@ async function type(el: BackupKeyDialog, text: string) {
 }
 
 describe.each([
-  [
-    "en-GB",
-    "New backups will use backup key 4. A box you removed can't read them. Older backups still open with your master key.",
-    "Change the backup key",
-    "Cancel",
-  ],
+  ["en-GB", backupKeyExpectedText["en-GB"], "Change the backup key", "Cancel"],
   [
     "es-ES",
-    es["backup_key_dialog.text"].replace("{number}", "4"),
+    backupKeyExpectedText["es-ES"],
     es["recovery_pack.change_backup_key"],
     es["action.cancel"],
   ],
@@ -130,13 +126,7 @@ it.each(["ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
   },
 );
 
-it.each([
-  [
-    "en-GB",
-    "New backups will use backup key 4. A box you removed can't read them. Older backups still open with your master key.",
-  ],
-  ["es-ES", es["backup_key_dialog.text"].replace("{number}", "4")],
-] as const)(
+it.each(Object.entries(backupKeyExpectedText))(
   "the Change the backup key dialog says older backups open with the master key (%s)",
   async (locale, text) => {
     setLocale(locale);
