@@ -1,7 +1,8 @@
-import { readThemeLogo, type MailLogo } from "./mail-brand.js";
-import { noticeEmail, unavailableLogo } from "./text-email.js";
+import type { MailLogo } from "./mail-brand.js";
+import { noticeEmail, readNoticeLogo } from "./text-email.js";
 import type { BackupEmailFacts } from "./backup-stopped-email.js";
-import type { RegionalMailLocale } from "./i18n/mail-words.js";
+import { BACKUP_STOPPED_EMAIL_WORDS } from "./i18n/box-emails.js";
+import { mailWords, type RegionalMailLocale } from "./i18n/mail-words.js";
 import { eq } from "drizzle-orm";
 import { cancelMail, incidents, persons, readVenue } from "@waitron/db";
 import {
@@ -175,7 +176,7 @@ export function boxAlertMail(deps: {
           language: recipient.language,
           regionalLocale: recipient.regionalLocale,
           venue: venue.name,
-          logo: await readThemeLogo(tx).catch(unavailableLogo(deps.log)),
+          logo: await readNoticeLogo(tx, deps.log),
           timeZone: venue.timeZone,
           params,
         },
@@ -186,7 +187,7 @@ export function boxAlertMail(deps: {
       const params = linked ? { ...words.params, backupsUrl } : words.params;
       const facts = cloudFacts(words.code, params);
       const language = words.regionalLocale ?? words.language;
-      const message = boxEmailMessage(words.code, language, words.venue, params);
+      const message = boxEmailMessage(words.code, language, words.venue, words.params);
       return {
         ...(await noticeEmail(
           words.venue,
@@ -194,7 +195,12 @@ export function boxAlertMail(deps: {
           message,
           words.logo,
           deps.log,
-          linked ? backupsUrl : undefined,
+          linked
+            ? {
+                url: backupsUrl,
+                label: mailWords(BACKUP_STOPPED_EMAIL_WORDS, language).link.slice(0, -1),
+              }
+            : undefined,
         )),
         ...(facts && {
           staffNotice: {

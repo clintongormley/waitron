@@ -1,7 +1,7 @@
 import type { Logger } from "./logger.js";
 import { renderEmail } from "@waitron/ui-core/email";
 import { SERVER_THEME_DEFAULTS } from "./theme-defaults.js";
-import { mailLogo, type MailLogo } from "./mail-brand.js";
+import { readThemeLogo, mailLogo, type MailLogo } from "./mail-brand.js";
 import type { MailMessage } from "./mail-sender.js";
 import { sendSmtpMessage, statusAsBefore, type SmtpConnection } from "./smtp-send.js";
 import type { SmtpTestCode } from "./smtp-failure.js";
@@ -32,7 +32,11 @@ export function createTextEmailSender(
   };
 }
 
-export function unavailableLogo(log?: Logger) {
+export function readNoticeLogo(tx: Parameters<typeof readThemeLogo>[0], log?: Logger) {
+  return readThemeLogo(tx).catch(unavailableLogo(log));
+}
+
+function unavailableLogo(log?: Logger) {
   return () => {
     log?.("warn", "box_email.logo_unavailable");
     return null;
@@ -45,29 +49,23 @@ export async function noticeEmail(
   { subject, text }: { subject: string; text: string },
   logo?: MailLogo | null,
   log?: Logger,
-  url?: string,
+  action?: { label: string; url: string },
 ) {
   const image = logo && (await mailLogo(logo).catch(unavailableLogo(log)));
   const heading = subject.startsWith(sender + ": ") ? subject.slice(sender.length + 2) : subject;
   const title = heading.charAt(0).toUpperCase() + heading.slice(1);
-  const split = text.lastIndexOf("\n\n");
-  const action =
-    url && split >= 0 && text.endsWith(url)
-      ? {
-          label: text
-            .slice(split + 2, -url.length)
-            .trimEnd()
-            .replace(/:$/, ""),
-          url,
-        }
-      : undefined;
   const { html } = renderEmail(SERVER_THEME_DEFAULTS, {
     sender,
     language,
     title,
-    body: action ? text.slice(0, split) : text,
+    body: text,
     ...(action && { action }),
     ...(image && { logo: image.size }),
   });
-  return { subject, text, html, ...(image && { attachments: [image.attachment] }) };
+  return {
+    subject,
+    text: action ? text + "\n\n" + action.label + ": " + action.url : text,
+    html,
+    ...(image && { attachments: [image.attachment] }),
+  };
 }

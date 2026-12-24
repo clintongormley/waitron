@@ -1,5 +1,5 @@
-import { readThemeLogo, type MailLogo } from "./mail-brand.js";
-import { noticeEmail, unavailableLogo } from "./text-email.js";
+import type { MailLogo } from "./mail-brand.js";
+import { noticeEmail, readNoticeLogo } from "./text-email.js";
 import { catalanTemplate } from "./i18n/catalan-mail.js";
 import { mailWords, type RegionalMailLocale } from "./i18n/mail-words.js";
 import { randomUUID } from "node:crypto";
@@ -295,7 +295,7 @@ export async function readBoxEmailContext(
   },
 ): Promise<BoxEmailContext> {
   return db.withWriteLock(async () => {
-    const logo = await readThemeLogo(db).catch(unavailableLogo(deps.log));
+    const logo = await readNoticeLogo(db, deps.log);
     return {
       ...(logo && { logo }),
       venue: (await readVenue(db)).name,

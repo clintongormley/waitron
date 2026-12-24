@@ -12,6 +12,19 @@ describe("SMTP setup test message", () => {
     expect(valencian.text).not.toBe(catalan.text);
   });
 
+  it("uses the display name typed during setup in both parts", async () => {
+    const rig = await smtpRig("accepted");
+    try {
+      await sendSmtpTestMessage(
+        { ...rig.config, from: "Harbour <venue@example.test>" },
+        "admin@example.test",
+      );
+      expect(rig.messages[0]).toContain("Harbour\r\n\r\nWaitron can send");
+      expect(rig.messages[0]!.replace(/=\r?\n/g, "")).toContain("Harbour</h2>");
+    } finally {
+      await rig.close();
+    }
+  });
   it("sends one short message to the operator and reports acceptance", async () => {
     const rig = await smtpRig("accepted");
     try {

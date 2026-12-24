@@ -1,5 +1,5 @@
-import { readThemeLogo, type MailLogo } from "./mail-brand.js";
-import { noticeEmail, unavailableLogo } from "./text-email.js";
+import type { MailLogo } from "./mail-brand.js";
+import { noticeEmail, readNoticeLogo } from "./text-email.js";
 import type { Logger } from "./logger.js";
 import type { OutputLanguage } from "@waitron/shared";
 import { readVenue } from "@waitron/db";
@@ -42,7 +42,7 @@ export function certificateReminderMail(deps: {
           cloudLanguage: recipient.language,
           now,
           venue: (await readVenue(tx)).name,
-          logo: await readThemeLogo(tx).catch(unavailableLogo(deps.log)),
+          logo: await readNoticeLogo(tx, deps.log),
         },
       };
     },
