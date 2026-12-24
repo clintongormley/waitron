@@ -13,7 +13,8 @@ export const CLOSE_ICON_PATH =
 export const CHEVRON_DOWN_PATH = "M2 4L8 10L14 4L14 6.8L8 12.8L2 6.8Z";
 
 const registry = new Map<string, string>([
-  /*! account-person and menu-retry adapted from Google Material Symbols, Copyright Google, Apache-2.0 (https://www.apache.org/licenses/LICENSE-2.0). */
+  /*! account-person and menu-retry adapted from Google Material Symbols, Copyright Google, Apache-2.0 (https://www.apache.org/licenses/LICENSE-2.0).
+   * menu-retry source: google/material-design-icons@10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7. */
   [
     "account-person",
     "M8 8q-1.1 0-1.88-0.78t-0.78-1.88q0-1.1 0.78-1.88t1.88-0.78q1.1 0 1.88 0.78t0.78 1.88q0 1.1-0.78 1.88t-1.88 0.78ZM2.67 13.33v-1.87q0-0.57 0.29-1.04T3.73 9.7q1.03-0.52 2.1-0.78T8 8.67q1.1 0 2.17 0.26T12.27 9.7q0.48 0.25 0.78 0.72T13.33 11.47v1.87H2.67Zm1.33-1.33h8v-0.53q0-0.18-0.09-0.33T11.67 10.9q-0.9-0.45-1.82-0.68T8 10q-0.93 0-1.85 0.23T4.33 10.9q-0.15 0.08-0.24 0.23t-0.09 0.33v0.53Zm4-5.33q0.55 0 0.94-0.39T9.33 5.33q0-0.55-0.39-0.94T8 4q-0.55 0-0.94 0.39T6.67 5.33q0 0.55 0.39 0.94T8 6.67Zm0-1.33Zm0 6.67Z",
