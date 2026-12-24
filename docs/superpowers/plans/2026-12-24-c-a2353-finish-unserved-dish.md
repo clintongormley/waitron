@@ -59,6 +59,13 @@ The box review (`receipts/a2353/box-review.md`) found three cases the route abov
 
 The walk of the till against a real box found one more. "Refunded €7.80 in cash." disappeared after about a tenth of a second, when the table closed by itself. It now stays at the top of the next screen, and the window for a receipt that was not delivered opens even when the table closes first, unless another table is open by then, when the message at the top says it instead (`till-bill-refund.ts`, `refund-outcome.ts`, `till-app.ts`).
 
+The branch review found four more, each fixed:
+
+1. **Another till changed the bill in between.** Refund opens by itself only at the amount the box answered to Finish. Otherwise the Finish sheet lists the bill at its present amount.
+2. **A bill whose own receipt is corrected to zero** can be reopened, and finished, while a payment on account is still charged (`refuseClosedAtZero`, `bill-reopen.ts`). It used to be refused with `bill.closed_at_zero`.
+3. **Find a bill** no longer offers Keep as tip where the box refuses it.
+4. **The Dashboard** offers Refund and Keep as tip only on a settled bill.
+
 **After #7098 (A2335) landed.** Finish now shows amounts from the box before the press, for a paid set menu and, since #7117 (A2377), for a bill where a free dish holds a share of the price. That quote and the press use one rule, `readFinishMoney` (`finish-party-service.ts`):
 
 - Money on a payment on account is quoted and given back: 19.00 on account + 2.00, 19.00 not served, offers 19.00.
@@ -138,6 +145,7 @@ On the till, against made-up box answers: 7.80 offered, one Refund press and the
 - While a card refund has no answer, the sheet shows Refund and Keep greyed.
 - A device that may not refund to a card still offers less at Finish than the bill is over, as today.
 - A booking payment larger than what was served still blocks Finish.
+- On a bill whose own receipt stands at zero, a refund from one of several payments on account can leave one cent between base and VAT on that receipt. The next close, even with nothing changed, then files one correction of 0.00 that puts the cent right; the one after files nothing.
 
 ## Decided by the watcher, 24 December 12:02 (plan cleared; `receipts/a2353/watcher-read.txt`)
 
