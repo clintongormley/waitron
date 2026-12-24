@@ -81,6 +81,7 @@ export function followTable(
     refresh,
     end,
     startOwn() {
+      if (current) current = { ...current, bill: undefined };
       pending = undefined;
       applied = issued;
     },
@@ -300,7 +301,7 @@ export function heading(
           page.orderRefusal === "orderRejected")))
   ) {
     const bill = table.bill;
-    const selected = bill ? (bill.name ?? billLabel(bill)) : name;
+    const selected = name || (bill ? (bill.name ?? billLabel(bill)) : undefined);
     return html`<div class="bill-list" lang=${language}>
       ${
         selected

@@ -4483,14 +4483,8 @@ it.each([false, true, "waiting"])(
 );
 
 it("starts a named bill without visible bills while a paid party waits for food", async () => {
-  const { checks } = await seatedBasket(
-    { askGuests: false, guests: 4 },
-    undefined,
-    [],
-    undefined,
-    false,
-    "hidden",
-  );
+  const questions = { askGuests: false, guests: 4 };
+  const { checks } = await seatedBasket(questions, undefined, [], undefined, false, "hidden");
   expect(page.getByRole("button", { name: "Send to the kitchen" }).query()).toBeNull();
   await page.getByRole("button", { name: "Back to menu" }).click();
   expect(page.getByRole("button", { name: "Call waiter" }).elements()).toHaveLength(1);
@@ -4527,6 +4521,10 @@ it.each(["reconnects", "late waiter"])("uses the last bill choice after %s", asy
   await page.getByRole("button", { name: "Start my own bill" }).click();
   await page.getByRole("textbox", { name: "Your name" }).fill("Marta");
   await page.getByRole("button", { name: "Start bill" }).click();
+  if (reason === "reconnects") {
+    await page.getByRole("button", { name: "Call waiter" }).click();
+    await expect.element(page.getByRole("button", { name: /Garden.*Marta/ })).toBeVisible();
+  }
   read.mockImplementation(online);
   reply();
   if (reason === "late waiter") {

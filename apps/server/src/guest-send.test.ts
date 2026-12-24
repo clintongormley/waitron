@@ -865,7 +865,9 @@ it("asks the second phone to choose when both order again after paying", async (
       }),
     ),
   );
-  expect(replies.filter((reply) => "lineIds" in reply)).toHaveLength(1);
+  expect(replies.filter((reply) => "lineIds" in reply)).toMatchObject([
+    { table: { bill: { name: null } } },
+  ]);
   expect(replies.find((reply) => "error" in reply)).toMatchObject({
     status: 409,
     error: { code: "table.seated" },
