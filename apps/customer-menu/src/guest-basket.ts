@@ -276,6 +276,7 @@ export class GuestBasket {
     closed: boolean,
     pass?: string,
     collectionAt?: string | null,
+    summary?: string,
   ) {
     if (collectionAt !== this.#collectionAt) {
       this.#collectionAt = collectionAt;
@@ -845,6 +846,7 @@ export class GuestBasket {
                           name,
                           email,
                           total,
+                          summary,
                           dishes: availableLines.map(({ count, dish, description }) =>
                             [count + " × " + dish.name, description].filter(Boolean).join(" · "),
                           ),

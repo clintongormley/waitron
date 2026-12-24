@@ -85,7 +85,8 @@ body {
 .collection-status #collection-number ~ div {
   min-block-size: var(--wt-tap-min);
 }
-.collection-status strong {
+.collection-status #collection-number strong {
+  margin-block-end: var(--wt-space-6);
   display: block;
   font-size: 7rem;
   line-height: 1.1;
@@ -138,4 +139,20 @@ body {
   display: inline-flex;
   align-items: center;
   min-block-size: var(--wt-tap-min);
+}
+.collection-status:has(.retry-time) {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 90dvh;
+  gap: var(--wt-space-3);
+}
+.collection-status wt-foot-button-bar {
+  margin-inline: calc(-1 * var(--wt-space-4));
+  margin-block-start: auto;
+  position: sticky;
+  inset-block-end: 0;
+  --wt-action-radius: var(--wt-radius-full);
+}
+.collection-status wt-foot-button-bar wt-button {
+  flex: 1;
 }

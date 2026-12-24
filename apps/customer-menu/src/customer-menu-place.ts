@@ -23,6 +23,8 @@ export type CollectionAvailability = {
 };
 
 registerIcons({
+  "map-pin":
+    "M8 0a6 6 0 0 0-6 6c0 4 6 10 6 10s6-6 6-10a6 6 0 0 0-6-6Zm0 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5Z",
   bag: "M5 4a3 3 0 0 1 6 0h2.5l1 11h-13l1-11H5Zm1.5 0h3a1.5 1.5 0 0 0-3 0ZM5 5.5H3.9l-.7 8h9.6l-.7-8H11v2H9.5v-2h-3v2H5Z",
 });
 
@@ -30,20 +32,36 @@ function menuName(page: CustomerMenuPage, names: Record<string, string>) {
   return names[page.menu!.language] ?? names[page.defaultLanguage] ?? Object.values(names)[0];
 }
 
-export function orderPlace(page: CustomerMenuPage, words: ReturnType<typeof guestMenuWords>) {
+export function collectionLabel(page: CustomerMenuPage, words: ReturnType<typeof guestMenuWords>) {
+  const collection = page.collection;
+  if (!collection) return {};
+  const ready = page.collectionAt === null ? collection.now?.readyAt : page.collectionAt;
+  const names = collection.menus?.find(
+    (m) => m.menuVersionId === page.menu!.ordering?.edition,
+  )?.names;
+  const time = ready && formatClockTime(ready, collection.timeZone, words.language);
+  const label =
+    time &&
+    (page.collectionAt === null
+      ? words.text.collectNow + " · " + words.text.readyAbout!.replace("{time}", time)
+      : time);
+  return {
+    time,
+    summary:
+      !page.lostTime && label
+        ? label + " · " + (names ? menuName(page, names) : page.menu!.name)
+        : words.text.anotherTime,
+  };
+}
+
+export function orderPlace(
+  page: CustomerMenuPage,
+  words: ReturnType<typeof guestMenuWords>,
+  { time, summary }: ReturnType<typeof collectionLabel>,
+) {
   const closed = page.orderState === "closed";
   const collection = page.collection;
   if (collection && !closed) {
-    const ready = page.collectionAt === null ? collection.now?.readyAt : page.collectionAt;
-    const names = collection.menus?.find(
-      (m) => m.menuVersionId === page.menu!.ordering?.edition,
-    )?.names;
-    const time = ready && formatClockTime(ready, collection.timeZone, words.language);
-    const label =
-      time &&
-      (page.collectionAt === null
-        ? words.text.collectNow + " · " + words.text.readyAbout!.replace("{time}", time)
-        : time);
     const warning =
       page.lostTime === "full" && page.collectionAt && time
         ? words.text.timeFull!.replace("{time}", time)
@@ -57,12 +75,7 @@ export function orderPlace(page: CustomerMenuPage, words: ReturnType<typeof gues
         }}
       >
         <wt-icon name="bag" size="lg" aria-hidden="true"></wt-icon>
-        <span
-          ><strong>${words.text.collect}</strong>
-          <span
-            >${!page.lostTime && label ? label + " · " + (names ? menuName(page, names) : page.menu!.name) : words.text.anotherTime}</span
-          ></span
-        >
+        <span><strong>${words.text.collect}</strong> <span>${summary}</span></span>
         <wt-icon name="chevron-right" size="lg" aria-hidden="true"></wt-icon></button
       >${page.lostTime ? formMessage(warning) : nothing}`;
   }
@@ -86,9 +99,10 @@ export function orderPlace(page: CustomerMenuPage, words: ReturnType<typeof gues
       .replace("{time}", formatClockTime(opensAt, timeZone, words.language));
   }
   return html`<div class="place" role="status" ?data-closed=${closed}>
-    <wt-icon name="menu-map" size="lg" aria-hidden="true"></wt-icon>
+    <wt-icon name=${page.chooseTime ? "bag" : "menu-map"} size="lg" aria-hidden="true"></wt-icon>
     <div>
-      <strong>${closed ? words.text.ordersClosed : page.place}</strong
+      <strong
+        >${closed ? words.text.ordersClosed : page.chooseTime ? words.text.collect : page.place}</strong
       >${timing ? html`<div>${timing}</div>` : nothing}${!closed && page.area ? html`<div>${page.area}</div>` : nothing}
     </div>
   </div>`;
@@ -142,7 +156,7 @@ export function collectionSheet(page: CustomerMenuPage, words: ReturnType<typeof
             </div>`
         : nothing;
     })}
-    ${collection.venue?.address ? html`<div class="collection-address"><wt-icon name="menu-map" aria-hidden="true"></wt-icon>${collection.venue.address}</div>` : nothing}
+    ${collection.venue?.address ? html`<div class="collection-address"><wt-icon name="map-pin" aria-hidden="true"></wt-icon>${collection.venue.address}</div>` : nothing}
   </wt-step-sheet>`;
 }
 

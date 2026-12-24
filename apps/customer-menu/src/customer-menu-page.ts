@@ -1,6 +1,5 @@
 import * as placeCard from "./customer-menu-place.js";
 import "@waitron/ui/src/components/wt-notice.js";
-
 import { GuestBasket, basketRefresh } from "./guest-basket.js";
 import { scrollSource, jumpToMenuHeading } from "@waitron/ui/src/menu-jump.js";
 export { addMenuFont } from "./customer-menu-appearance.js";
@@ -753,7 +752,7 @@ export class CustomerMenuPage extends LitElement {
           !!this.chooseTime,
         );
     }
-    const closed = this.orderState === "closed";
+    const timing = placeCard.collectionLabel(this, words);
     const order = this.#basket?.view(
       (event) =>
         this.#openDetail({ kind: "basket", name: words.text.yourOrder! }, event, undefined),
@@ -763,13 +762,14 @@ export class CustomerMenuPage extends LitElement {
       this.orderState !== "open",
       this.orderPass,
       this.lostTime ? undefined : this.collectionAt,
+      timing.summary,
     );
     const basket = this.orderState === "open" ? order : undefined;
     const hasQuery = this.query.trim() !== "";
     const notice = this.menuChanged
       ? html`<wt-notice duration="0" lang=${words.language}>${words.text.menuChanged}</wt-notice>`
       : nothing;
-    const place = order ? placeCard.orderPlace(this, words) : nothing;
+    const place = order ? placeCard.orderPlace(this, words, timing) : nothing;
     const { entries: visible, dishes } = filterCustomerMenu(
       menu.members,
       this.query,
@@ -921,7 +921,7 @@ export class CustomerMenuPage extends LitElement {
                 ${detailImage ? html`<img src=${detailImage} alt="" />` : nothing}
               </div>
               ${staticHtml`<${titleTag} class="menu-title" tabindex="-1">${detail.member.name}</${titleTag}>`}
-              ${detail.member.kind === "basket" ? html`${place}${notice}${order?.order}${placeCard.timeFoot(this, words)}` : html`${closed ? place : nothing}${notice}${detailContent(subtitleTag, detail.member, words, menu.language, this.excluded, filtered, choices, detailSoldOut, setChoices)}${this.#reportLink(words, detail.member)}`}
+              ${detail.member.kind === "basket" ? html`${place}${notice}${order?.order}${placeCard.timeFoot(this, words)}` : html`${this.orderState === "closed" ? place : nothing}${notice}${detailContent(subtitleTag, detail.member, words, menu.language, this.excluded, filtered, choices, detailSoldOut, setChoices)}${this.#reportLink(words, detail.member)}`}
               ${choices?.foot ?? setChoices?.foot}
             </div>`
           : nothing

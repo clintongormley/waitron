@@ -1083,6 +1083,7 @@ it("resumes a lost collection reply on remount and keeps Pay off the pending ord
       40,
     );
     expect(main.textContent).toContain("Roast pepper");
+    expect(main.textContent).toContain("Now · ready about 20:45 · Lunch for guests");
     expect(main.textContent).toMatch(/6[.,]50/);
     for (const [label, value] of [
       ["Name", "Sam"],
@@ -1093,6 +1094,10 @@ it("resumes a lost collection reply on remount and keeps Pay off the pending ord
         .element() as HTMLInputElement;
       expect(field.value).toBe(value);
       expect(field.readOnly).toBe(true);
+      expect(retry.element().getBoundingClientRect().width).toBeCloseTo(
+        field.getBoundingClientRect().width,
+        0,
+      );
     }
     expect(page.getByRole("button", { name: /Pay/ }).query()).toBeNull();
   };
@@ -1149,6 +1154,7 @@ it.each([
     );
     const root = main.querySelector("customer-menu-page")!.shadowRoot!;
     await expect.poll(() => root.querySelector(".place")?.textContent).toContain(opening);
+    expect(root.querySelector(".place wt-icon")?.getAttribute("name")).toBe("bag");
     expect(root.textContent).toContain("Roast pepper");
     expect(page.getByRole("button", { name: "Add Roast pepper" }).query()).toBeNull();
   },
@@ -1220,12 +1226,18 @@ it("switches the basket to the menu for the chosen collection time", async () =>
   await expect.element(page.getByText("Lunch menu", { exact: true })).toBeVisible();
   await expect.element(page.getByText("Evening menu", { exact: true })).toBeVisible();
   expect(root.querySelector("wt-step-sheet")?.textContent).toContain("12 Hill Road, Oxford");
+  expect
+    .soft(root.querySelector(".collection-address wt-icon")?.getAttribute("name"))
+    .toBe("map-pin");
   expect(
     root.querySelector(".collection-address wt-icon")?.shadowRoot?.querySelector("svg path"),
   ).toBeTruthy();
   const slots = [...root.querySelectorAll(".collection-times:nth-of-type(2) wt-choice-tile")];
   expect(slots).toHaveLength(4);
   expect(new Set(slots.map((slot) => slot.getBoundingClientRect().top)).size).toBe(1);
+  expect(
+    root.querySelector(".collection-times wt-choice-tile")!.getBoundingClientRect().width,
+  ).toBeCloseTo(slots[0]!.getBoundingClientRect().width, 0);
   const range = document.createRange();
   range.selectNodeContents(slots[0]!.shadowRoot!.querySelector("[part=label]")!);
   expect(range.getClientRects()).toHaveLength(1);

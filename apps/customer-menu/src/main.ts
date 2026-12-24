@@ -138,6 +138,7 @@ function showMenu(
         const saved = JSON.parse(sessionStorage.getItem("collection-contact") ?? "{}") as {
           name: string;
           email: string;
+          summary?: string;
           dishes?: string[];
           total?: string;
         };
@@ -147,6 +148,7 @@ function showMenu(
                 ${formMessageStyles.cssText}
               </style>
               <h2>${text.yourOrder}</h2>
+              <strong class="retry-time">${saved.summary}</strong>
               ${saved.dishes?.map((dish) => html`<div>${dish}</div>`)}
               <div>${text.orderTotal}<span>${saved.total}</span></div>
               <wt-input readonly label=${text.collectionName!} .value=${saved.name}></wt-input>

@@ -211,7 +211,7 @@ export const customerMenuPageStyles = [
     }
     .collection-times {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(5rem, 1fr));
+      grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: var(--wt-space-2);
     }
     button.place {
@@ -429,6 +429,9 @@ export const customerMenuPageStyles = [
     .detail .menu-title {
       font-size: calc(1.4 * var(--wt-font-size-xl));
       margin-block-end: var(--wt-space-1);
+    }
+    .detail .menu-title + button.place {
+      margin-block-start: var(--wt-space-4);
     }
     .detail > :is(.place, wt-notice) {
       margin-block-end: var(--wt-space-3);
