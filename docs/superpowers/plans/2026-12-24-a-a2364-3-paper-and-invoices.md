@@ -96,7 +96,7 @@ Run `pnpm --filter <package> exec vitest run <file> --maxWorkers=2 --reporter=de
 ### Task 2. Receipts and invoices
 Files: `receipt-lines.ts`, `receipt-figures.ts`, `receipt-facts.ts` in `packages/orders-sales/src`; `transaction-receipt.ts`, `invoice-document.ts`, `receipt-document.ts`, `invoice-layout.ts` in `apps/server/src`.
 - `@waitron/orders-sales`, `src/receipt-facts.test.ts`: 0.235 kg at 89.00 for 20.92, and 1 kg, give `{ price, unitName: "kg" }` (fails: none). One of a venue's own unit, and an amount that is not price times amount, give none; the existing credited-portion case covers a correction. A filed weighed row has `priceUnit: "kg"`; an extra priced per 0.350 kg has none.
-- `@waitron/server`, `src/receipt-ticket.test.ts`: a full invoice's weighed row prints `200 g` and `81,82/kg` on both widths (fails: `0,2 kg`, `81,82`).
+- `@waitron/server`, `src/receipt-ticket.test.ts`: a full invoice's weighed row prints `200 g` and `81,82/kg` on both widths (fails: `0,2 kg`, `81,82`). On a receipt, a weighed dish with its own discount prints its price per kilogram above the discount, and one given back prints `-350 g` with no price.
 - `src/invoice-layout.widths.test.ts`: `1081.82` per kg stays on one line in the five languages the file lists (tried in four: at most 62 of 64 points).
 - `src/kept-bill-lines.test.ts`: a reopened bill's corrected receipt carries a weighed dish's amount and its unit code.
 - The changed checks of section 5 for these files. `till-api.fiscal-sale-paths.test.ts` covers `transaction-receipt.ts` and `invoice-document.ts`: each was broken and it failed.
@@ -104,10 +104,10 @@ Files: `receipt-lines.ts`, `receipt-figures.ts`, `receipt-facts.ts` in `packages
 Files: `kitchen-ticket.ts`, `kitchen-ticket-items.ts`, `kitchen-ticket-corrections.ts`, `kitchen-ticket-plan.ts`, `rest-of-order.ts`, `collection-release.ts`, `order-number-slip.ts`, all in `apps/server/src`.
 - `src/kitchen-print.fire.test.ts`: "Also on this order" says `500 g` for another station's 0.5 kg (fails: `0.5 kg`).
 - `src/kitchen-print.test.ts:217` (section 5) is the check that amounts are converted only when printing: its CANCELLED slip must say `500 g`. Prove it by converting in `buildTicketItems` instead and seeing it fail.
-- `src/bill-payments-loop.test.ts`, beside "prints one bag slip…": a released order with 0.2 kg says `200 g Ham`. Tried: today's slip prints `0.2 × Ham`, with no unit.
+- `src/bill-payments-loop.test.ts`, beside "prints one bag slip…": a released order with 0.2 kg says `200 g Ham`, and one with half a venue's own tray says `0,5 tray`. Tried: today's slip prints `0.2 × Ham`, with no unit.
 - The changed checks of section 5 for the kitchen files.
 ### Task 4. Words
-- **Guide**, `products.md` in `en`, `es`, `ca`, `ca-ES-valencia`, `gl`, where it says a receipt prints `250 ml` (line 96 in English). Add: "From one kilogram or litre up it prints kilograms or litres, such as 1.25 kg. Below a dish sold in one of Waitron's own units it prints the price per unit, such as €90.00 / kg." The guide does not say that a corrected receipt leaves the price out: staff do nothing about it (`.claude/rules/ui.md`; cut in review). The other guide pages that show `0.25 kg` describe screens: pull request 4.
+- **Guide**, `products.md` in `en`, `es`, `ca`, `ca-ES-valencia`, `gl`, where it says a receipt prints `250 ml` (line 96 in English). Say (lane P's wording): "In Waitron's own units it prints grams or millilitres below one kilogram or litre, such as 250 ml, and kilograms or litres from one up, such as 1.25 kg. Below a dish sold in one of Waitron's own units it prints the price per unit, such as €90.00 / kg." The guide does not say that a corrected receipt leaves the price out: staff do nothing about it (`.claude/rules/ui.md`; cut in review). The other guide pages that show `0.25 kg` describe screens: pull request 4.
 - `docs/developers/design-system.md` (the paper paragraphs near line 2415) and `shared-pieces.md`: name the function and "convert only when printing". The design's section 8 and `docs/backlog.md`: paper is done. The design's section 5: the roll's column.
 - **DESIGN.md is lane P's.** Put `Design rule change:` lines in the pull request for its Quantities and weights section: the kitchen, invoice and receipt examples in kilograms below one, and `81,82/kg` against `81,82 € / kg`.
 ### Finish
@@ -136,7 +136,7 @@ Files without a folder are in `apps/server/src`. Two fixtures change and keep th
 2. **A4 writes ` / ` everywhere,** receipts included, so A4 receipts and invoices match the roll receipt and the design's `81,82 € / kg`.
 3. **The unit printed for a coded line is the code itself.** Waitron's five short forms are the same in every language, so nothing needs looking up.
 4. **A venue's own unit** gets the rounding fix too, but at exactly one it still prints no price, and a full invoice's price does not name it.
-5. **The bag slip** gains the unit for Waitron's own units only. It prints none today, for any dish.
+5. **The bag slip** gains the unit of every dish not sold by the piece, a venue's own unit included, as kitchen paper has it. It prints none today, for any dish. (First planned for Waitron's own units only; changed after lane P's read, 24 December 2026.)
 6. **A weighed extra** prints no price per kilogram on a receipt, as today. The design asks for one under a dish.
 ## 7. Size and who lands it
 The prototype added 111 lines of product code. **The owner lands it**, as the design says; `*invoice*` and `*fiscal*` files are on the landing gate's fiscal list.

@@ -93,8 +93,9 @@ ixes del camp, corregix el preu abans de guardar. Tria **Es ven per pes o volum*
 quantitat. El punt de venda demana la quantitat quan toques el producte. També la demana per a les unitats
 integrades de Waitron i per a les unitats en què **Decimals** permet una fracció. Escriu la quantitat al camp del producte
 o usa el teclat del punt de venda. Si la unitat no té decimals, escriu les xifres sense separadors.
-El tiquet imprimix la quantitat i l’abreviatura de la unitat, per exemple 250 ml.
-A partir d’un quilogram o un litre imprimix quilograms o litres, per exemple 1,25 kg. Davall d’un plat que es ven
+El tiquet imprimix la quantitat i l’abreviatura de la unitat. En les unitats integrades de Waitron
+imprimix grams o mil·lilitres per davall d’un quilogram o un litre, per exemple 250 ml, i quilograms o
+litres a partir d’un, per exemple 1,25 kg. Davall d’un plat que es ven
 en una de les unitats integrades de Waitron imprimix el preu per unitat, per exemple 90,00 € / kg. Un producte que es ven per quantitat no admet extres.
 
 Quan canvies el nom d’una de les teues pròpies unitats que usa un extra, la previsualització de la carta mostra el nom anterior i el nou

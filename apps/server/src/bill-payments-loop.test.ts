@@ -1883,7 +1883,10 @@ it("prints one bag slip on the inherited receipt printer only at release", async
   }
 });
 
-it("reads a weighed dish in grams on the bag slip", async () => {
+it.each([
+  { unit: "kg", hardwareUnit: "kg" as const, quantity: 200, printed: "200 g Glass of lager" },
+  { unit: "tray", hardwareUnit: null, quantity: 500, printed: "0,5 tray Glass of lager" },
+])("prints a dish sold by the $unit with its unit on the bag slip", async (sold) => {
   const printer = await newPrinter(venue, true);
   await chooseVenuePrinters(venue, { receiptPrinterId: printer.id, invoicePrinterId: null });
   onTestFinished(() =>
@@ -1893,12 +1896,18 @@ it("reads a weighed dish in grams on the bag slip", async () => {
   const { id } = await scheduledPayment(due, true);
   await venue.db
     .update(workingOrderLines)
-    .set({ quantity: 200, unitName: { en: "kg" }, hardwareUnit: "kg", unitPriceGross: 1500 })
+    .set({
+      quantity: sold.quantity,
+      unitName: { en: sold.unit },
+      hardwareUnit: sold.hardwareUnit,
+      soldInEach: false,
+      unitPriceGross: (300 * 1000) / sold.quantity,
+    })
     .where(eq(workingOrderLines.workingOrderId, id));
   expect(await settle()).toMatchObject({ received: 1, errors: [] });
   await inTx(venue, (tx) => releaseCollection(tx, venue.cfg, id, due));
   const [slip] = await venue.db.select().from(printJobs).where(eq(printJobs.printerId, printer.id));
-  expect(decodeTicket(slip!.payload).split("\n")).toContain("200 g Glass of lager");
+  expect(decodeTicket(slip!.payload).split("\n")).toContain(sold.printed);
 });
 
 it("catches up paid collections after restart only on a primary with confirmed time", async () => {

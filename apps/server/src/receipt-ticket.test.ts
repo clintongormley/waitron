@@ -4342,6 +4342,43 @@ describe("simplified receipt: price each and rate letters", () => {
     expect(lineAfter(lines, "Mahou caña")).toMatch(/^ +3,00 € por unidad$/u);
   });
 
+  const ham = {
+    descriptions: { "es-ES": "Jamón" },
+    unitName: { "es-ES": "kg" },
+    hardwareUnit: "kg" as const,
+    unitPriceGross: "90.00",
+    parentLineNo: null,
+  };
+
+  it("prints a discounted weighed dish's price per kilogram above its discount", () => {
+    const lines = print(
+      simplified([
+        {
+          ...ham,
+          quantity: "0.2",
+          gross: "16.20",
+          listGross: "18.00",
+          listUnitPriceGross: "90.00",
+          adjustments: [{ kind: "discount", percentBp: 1000, amount: "1.80" }],
+        },
+      ]),
+    );
+    expect(lineWith(lines, "Jamón")).toMatch(/^Jamón 200 g +18,00$/u);
+    expect(lineAfter(lines, "Jamón")).toMatch(/^ +90,00 € \/ kg$/u);
+    expect(lineAfter(lines, "90,00 € / kg")).toMatch(/^ +Descuento 10 % +-1,80$/u);
+  });
+
+  it("prints a weighed dish given back in grams, with no price per kilogram", () => {
+    const lines = print(
+      simplified([{ ...ham, quantity: "-0.35", gross: "-31.50" }], ONE_RATE, {
+        invoiceType: "R5",
+        corrects: { invoiceNumber: "T-2026-000041", issuedAt: "2026-10-14T20:00:00.000Z" },
+      }),
+    );
+    expect(lineWith(lines, "Jamón")).toMatch(/^Jamón -350 g +-31,50$/u);
+    expect(lines.join("\n")).not.toContain("/ kg");
+  });
+
   it("letters each line by its rate on a mixed-rate bill", () => {
     const lines = print(simplified(mixed, TWO_RATES));
     expect(lineWith(lines, "Tortilla")).toMatch(/ 5,00 A$/u);

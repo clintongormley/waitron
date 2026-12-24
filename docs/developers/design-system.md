@@ -2416,11 +2416,12 @@ leaves the name alone. Non-breaking spaces keep the amount with the last word.
 On paper, and on the till's picture of a receipt, an amount in one of Waitron's own units (a line with a
 `hardwareUnit`) goes first through `readableQuantity` from `@waitron/shared`: `200 g` below one kilogram
 or litre, `1.25 kg` from one up. A venue's own unit keeps its amount and short name. Convert only when
-printing. Until then the amount stays in the unit the line was saved in, because a kitchen slip can
-replace it with the amount sent earlier. A price keeps the saved unit too: 200 g is priced per kg. On
-kitchen paper `quantityPrefix` in `apps/server/src/kitchen-ticket.ts` does this, and on receipts and
-invoices `quantityText` does. For a field that takes grams or millilitres, `typedUnit`, `storedFromTyped`
-and `typedFromStored` convert what is typed and what is saved.
+printing; a cancelled extra's label, "150 g HAM", is the one text saved already converted. Until then the
+amount stays in the unit the line was saved in, because a kitchen slip can replace it with the amount
+sent earlier. A price keeps the saved unit too: 200 g is priced per kg. On kitchen paper `quantityPrefix`
+in `apps/server/src/kitchen-ticket.ts` does this, and on receipts and invoices `quantityText` does. For a
+field that takes grams or millilitres, `typedUnit`, `storedFromTyped` and `typedFromStored` convert what
+is typed and what is saved.
 
 On kitchen paper, receipts, the printed bill and invoices, `quantityForDisplay` from
 `@waitron/orders-sales/receipt-lines.js` removes trailing zeros and uses the paper language’s decimal
