@@ -584,12 +584,19 @@ describe("what a move refuses, changing nothing", () => {
     const read = await scanTable(v.db, p.annaTable);
     const command = await commandFor(v, p.anna.partyId);
     await inTx(v, (tx) => mergeBills(tx, v.cfg, p.anna.tabId, p.second, command));
+    await expect(read.payer(p.second)).rejects.toMatchObject({
+      status: 409,
+      code: "bill.closed",
+      params: { billId: p.second },
+    });
     await move(p.anna.tabId, { tableId: await v.table("Stop") });
     await move(p.anna.tabId, { tableId: p.lewisTable });
     expect(await read(p.second)).toMatchObject({
       billId: p.anna.tabId,
       bills: [{ billId: p.anna.tabId }],
     });
+    await expect(read.payer(p.anna.tabId)).resolves.toEqual(expect.any(String));
+    await expect(read.payer(p.lewis.tabId)).rejects.toMatchObject({ code: "pass.invalid" });
     expect(await read(p.lewis.tabId)).toMatchObject({ status: 400, field: "billId" });
   });
 
@@ -737,7 +744,7 @@ describe("what a move refuses, changing nothing", () => {
   );
 
   it("keeps the original party when a combined bill moves again", async () => {
-    const { anna, lewis, second, annaTable } = await twoParties("Combined");
+    const { anna, lewis, second, annaTable, lewisTable } = await twoParties("Combined");
     const joined = await scanTable(v.db, annaTable);
     await inTx(v, (tx) =>
       combineParties(tx, v.cfg, {
@@ -747,6 +754,10 @@ describe("what a move refuses, changing nothing", () => {
         operatorId: OPERATOR,
       }),
     );
+    for (const table of [annaTable, lewisTable]) {
+      const phone = await scanTable(v.db, table);
+      await expect(phone.payer(anna.tabId)).resolves.toEqual(expect.any(String));
+    }
     await move(second, { counter: { zoneId: v.counter.zoneId } });
     expect(
       v.db.all(
