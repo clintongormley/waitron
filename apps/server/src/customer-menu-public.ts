@@ -102,6 +102,7 @@ type PublicView = Pick<
   ) => Promise<PaymentReply | null>;
   ordering?: {
     zoneId: string;
+    tableOrder?: NonNullable<ReturnType<typeof createPublicMenuView>["ordering"]>["tableOrder"];
     table?: NonNullable<ReturnType<typeof createPublicMenuView>["ordering"]>["table"];
     visit?: (code: string) => Promise<{ pass: string; endsAt: string; table: object } | null>;
     visitor?: { code: string; label: string } | undefined;
@@ -171,6 +172,18 @@ export function createCustomerMenuApp(
   const app = new Hono();
   const presses = new Map<string, number>();
   let resetAt = 0;
+  function waitForPass(token: string, read = false) {
+    const at = performance.now();
+    if (at >= resetAt) {
+      presses.clear();
+      resetAt = at + 60000;
+    }
+    const key = (read ? "read" : "post") + createHash("sha256").update(token).digest("hex");
+    const count = presses.get(key) ?? 0;
+    if (count >= (read ? 30 : 20)) return Math.ceil((resetAt - at) / 1000);
+    presses.set(key, count + 1);
+    return 0;
+  }
   const browsing = { active: 0, count: 0, windowUntil: 0 };
   const ordering = { ...browsing };
   const scripts = { ...browsing };
@@ -211,8 +224,10 @@ export function createCustomerMenuApp(
     const write = view.writePayment && (stopId || pathname === "/_order/api/payments");
     const paymentRoute = returning || paymentId || write;
     const collection = view.ordering?.collection;
-    const orders = collection && pathname === "/_order/api/orders";
-    const checking = (collection || pass) && pathname === "/_order/api/check";
+    const tableOrder = view.ordering?.tableOrder;
+    const token = /^Bearer (.+)$/i.exec(c.req.header("Authorization") ?? "")?.[1];
+    const orders = (collection || tableOrder) && pathname === "/_order/api/orders";
+    const checking = (collection || pass || tableOrder) && pathname === "/_order/api/check";
     const tableCheck =
       checking && pass && c.req.header("Authorization") === "Bearer " + pass
         ? view.ordering?.check
@@ -373,18 +388,8 @@ export function createCustomerMenuApp(
         if (resultBody instanceof Response) return resultBody;
         const press = collectionPress(resultBody.body, stopId);
         if (!press) return invalid();
-        const at = performance.now();
-        if (at >= resetAt) {
-          presses.clear();
-          resetAt = at + 60000;
-        }
-        const key = createHash("sha256").update(pass).digest("hex");
-        const count = presses.get(key) ?? 0;
-        if (count >= 20) {
-          c.header("Retry-After", String(Math.ceil((resetAt - at) / 1000)));
-          return c.json({ error: { code: "limit.reached", params: {} } }, 429);
-        }
-        presses.set(key, count + 1);
+        const wait = waitForPass(pass);
+        if (wait) return busy(wait);
         if (!serving()) return unavailable();
         const result = await view.writePayment(pass, press, origin);
         if (!result || !serving()) return unavailable();
@@ -447,6 +452,18 @@ export function createCustomerMenuApp(
         const forTable =
           !collection ||
           (named.collection === undefined && (checking || named.table !== undefined));
+        if (tableOrder && named.table !== undefined && named.collection === undefined) {
+          if (!token) return c.json({ error: { code: "pass.invalid", params: {} } }, 401);
+          const wait = waitForPass(token);
+          if (wait) return busy(wait);
+          const result = await tableOrder(
+            token,
+            body,
+            orders ? serving : undefined,
+            c.req.header("Accept-Language"),
+          );
+          return serving() ? answered(result) : unavailable();
+        }
         if (forTable) {
           if (!tableCheck) return c.json({ error: { code: "pass.invalid", params: {} } }, 401);
           return answered(await tableCheck(body));
@@ -468,8 +485,10 @@ export function createCustomerMenuApp(
         if (origin !== undefined && origin !== (await publicOrigin?.()))
           return c.json({ error: { code: "request.foreign", params: {} } }, 403);
         if (refresh) {
-          const pass = /^Bearer (.+)$/i.exec(c.req.header("Authorization") ?? "")?.[1];
+          const pass = token;
           if (!pass) return c.json({ error: { code: "pass.invalid", params: {} } }, 401);
+          const wait = waitForPass(pass, true);
+          if (wait) return busy(wait);
           const result = await refresh(pass, tableRead?.[1], c.req.header("Accept-Language"));
           if ("error" in result)
             return c.json(

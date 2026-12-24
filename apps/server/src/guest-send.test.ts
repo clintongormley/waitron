@@ -366,3 +366,139 @@ it("waits for starters on another bill and marks only the ordering phone's dishe
     ]),
   );
 });
+
+import { serve } from "@hono/node-server";
+import { onTestFinished } from "vitest";
+import { guestBuild } from "./testing/guest-build.js";
+import { createCustomerMenuApp } from "./customer-menu-public.js";
+import { createPublicMenuView } from "./customer-menu-public-view.js";
+
+async function guestApp() {
+  const fixture = await orderFixture();
+  const { v, deps, visit } = fixture;
+  const view = createPublicMenuView(
+    db,
+    "en",
+    { zoneId: v.zoneId, now: deps.now, tables: { ring, annotators: [] }, collection: { ring } },
+    v.cfg,
+  );
+  onTestFinished(() => view.close());
+  const origin = "https://guest.example";
+  const app = createCustomerMenuApp(
+    await guestBuild(),
+    view,
+    async () => true,
+    () => {},
+    undefined,
+    async () => origin,
+  );
+  const headers = (pass = visit.pass) => ({
+    Origin: origin,
+    Authorization: "Bearer " + pass,
+    "Content-Type": "application/json",
+  });
+  return { ...fixture, app, headers };
+}
+
+it("replays a committed order after losing the HTTP reply without dispatching twice", async () => {
+  const { app, body, headers, seat } = await guestApp();
+  const server = serve({ fetch: app.fetch, hostname: "127.0.0.1", port: 0 });
+  onTestFinished(() => {
+    server.close();
+  });
+  await new Promise<void>((resolve) => server.once("listening", resolve));
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("Missing port");
+  const url = "http://127.0.0.1:" + address.port + "/_order/api/orders";
+  const send = () => fetch(url, { method: "POST", headers: headers(), body: JSON.stringify(body) });
+  let captured = "";
+  const loseReply = async () => {
+    const reply = await send();
+    expect(reply.status).toBe(200);
+    expect(reply.headers.get("cache-control")).toBe("no-store");
+    captured = await reply.text();
+    throw new Error("Reply lost");
+  };
+  await expect(loseReply()).rejects.toThrow("Reply lost");
+  expect(await db.select().from(orderGroups)).toHaveLength(1);
+  const retry = await send();
+  expect(retry.status).toBe(200);
+  expect(await retry.text()).toBe(captured);
+  const { lineIds } = JSON.parse(captured);
+  expect(lineIds).toHaveLength(1);
+  expect(await firedTicketLineIds(seat.partyId)).toEqual(lineIds);
+  for (const rows of [parties, workingOrders, orderGroups])
+    expect(await db.select().from(rows)).toHaveLength(1);
+});
+
+it("counts checks and sends together but gives each phone its own reads and posts", async () => {
+  const { app, body, headers, seat } = await guestApp();
+  const other = await scan(seat.tableId);
+  const read = (pass?: string) => app.request("/_order/api/table", { headers: headers(pass) });
+  const post = (path: string, pass?: string) =>
+    app.request("/_order/api/" + path, {
+      method: "POST",
+      headers: headers(pass),
+      body: JSON.stringify(body),
+    });
+  expect((await post("check", "bad")).status).toBe(401);
+  for (let i = 0; i < 20; i++) expect((await post("check")).status).toBe(200);
+  const limited = await post("orders");
+  expect(limited.status).toBe(429);
+  expect(Number(limited.headers.get("Retry-After"))).toBeGreaterThan(0);
+  expect(await db.select().from(orderGroups)).toHaveLength(0);
+  for (let i = 0; i < 30; i++) expect((await read()).status).toBe(200);
+  expect((await read()).status).toBe(429);
+  expect((await read(other.pass)).status).toBe(200);
+  expect((await post("orders", other.pass)).status).toBe(200);
+});
+
+import { createPartyBill } from "./parties.js";
+import { expectRefusedWithNothingWritten } from "./testing/order-groups.test-support.js";
+
+it("keeps a later phone at the same party while a paid dish is due and lets both order on a staff bill", async () => {
+  const { v, seat, visit, body, deps } = await orderFixture();
+  await submit(v, seat.partyId, [{ release: "fire", lines: [line(v, "steak")] }]);
+  await db
+    .update(workingOrders)
+    .set({ status: "settled", settledAt: at.toISOString() })
+    .where(eq(workingOrders.id, seat.tabId));
+  const later = await scan(seat.tableId);
+  expect(later.partyId).toBe(seat.partyId);
+  const send = (pass: string, billId: string) =>
+    placeTableOrder({ ...deps, serving: () => true }, pass, {
+      ...body,
+      submissionId: randomUUID(),
+      table: { ...body.table, bill: { billId } },
+    });
+  expect(await send(visit.pass, seat.tabId)).toMatchObject({
+    status: 409,
+    error: { code: "bill.closed" },
+  });
+  const expectedPartyRevision = await revisionOf(seat.partyId);
+  const { billId } = await inTx((tx) =>
+    createPartyBill(tx, v.cfg, seat.partyId, { expectedPartyRevision }),
+  );
+  for (const phone of [visit, later])
+    expect(await send(phone.pass, billId)).toMatchObject({ table: { bill: { billId } } });
+  expect(await db.select().from(parties)).toHaveLength(1);
+});
+
+it("refuses a stale waiter send after a phone order and accepts the same dishes on refresh", async () => {
+  const { v, seat, visit, body, deps } = await orderFixture();
+  const revision = await revisionOf(seat.partyId);
+  const submissionId = randomUUID();
+  const send = (expected?: number) =>
+    submit(v, seat.partyId, [{ release: "fire", lines: [line(v, "beer")] }], {
+      submissionId,
+      ...(expected !== undefined && { revision: expected }),
+    });
+  expect(await placeTableOrder({ ...deps, serving: () => true }, visit.pass, body)).toHaveProperty(
+    "lineIds",
+  );
+  await expectRefusedWithNothingWritten(v, seat.partyId, () => send(revision), {
+    code: "party.out_of_date",
+  });
+  await send();
+  expect(await firedTicketLineIds(seat.partyId)).toHaveLength(2);
+});

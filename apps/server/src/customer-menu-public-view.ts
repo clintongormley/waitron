@@ -1,3 +1,4 @@
+import { checkTableOrder, placeTableOrder } from "./guest-send.js";
 import { answer, checkCollection, placeCollectionOrder } from "./collection-send.js";
 import { collectionOrderView } from "./collection-view.js";
 import { checkGuestBasket } from "./guest-order.js";
@@ -15,6 +16,7 @@ import {
   statementChunks,
   subscribeToChanges,
   type Database,
+  type Transaction,
 } from "@waitron/db";
 import {
   mediaImages,
@@ -355,6 +357,15 @@ export function createPublicMenuView(
         collection:
           area.collection && cfg
             ? collectionRoutes(db, venueLocale, cfg, area.now, area.collection.ring)
+            : undefined,
+        tableOrder:
+          area.tables && cfg
+            ? (pass: string, body: unknown, serving?: () => boolean, language?: string) => {
+                const deps = { db, cfg, now: area.now, ring: area.tables!.ring };
+                return serving
+                  ? placeTableOrder({ ...deps, serving }, pass, body, language)
+                  : checkTableOrder(deps, pass, body);
+              }
             : undefined,
         ...(area.tables && tableReads(db, area.now, area.tables)),
         read: async () => (await readAvailability(db, venueLocale, area)).live,

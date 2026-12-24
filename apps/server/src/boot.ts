@@ -4455,7 +4455,19 @@ async function bootServer(
 
   const customerConfig = !isMirror && cloudConnection ? config.customerMenu : undefined;
   const customerView =
-    customerConfig && createPublicMenuView(db, venueLocale, seams.guestOrder, tradingContext);
+    customerConfig &&
+    createPublicMenuView(
+      db,
+      venueLocale,
+      seams.guestOrder && {
+        ...seams.guestOrder,
+        tables: seams.guestOrder.tables ?? {
+          ring,
+          annotators: enabledFloorAnnotators(enabledAtStart),
+        },
+      },
+      tradingContext,
+    );
   const startCustomer = () =>
     customerConfig && customerView && cloudConnection
       ? startCustomerMenuListener(

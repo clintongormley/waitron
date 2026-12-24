@@ -338,6 +338,7 @@ async function expectGuestBoot(
     if (ordering) {
       const pass = /"pass":"([^"]+)"/.exec(table.body)?.[1];
       expect(pass).toBeTruthy();
+      expect(table.body).toContain('"visit":true');
       expect(pass).not.toBe(visitor.code);
       const headers = {
         Origin: "https://menu.example.test",
