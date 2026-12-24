@@ -4,13 +4,14 @@ import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
 import { eq, inArray, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { CORE_MIGRATIONS, products, withTransaction } from "@waitron/db";
+import { CORE_MIGRATIONS, products, units, withTransaction } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedTaxpayer } from "@waitron/db/testing/seed.js";
 import { createExtraList, createUnit, writeProductModifiers } from "@waitron/menu";
 import { startManagementSession } from "@waitron/identity";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
+import { HARDWARE_UNITS, type HardwareUnit } from "@waitron/shared";
 import type { Logger } from "./logger.js";
 import { mountUnitsApi } from "./units-api.js";
 
@@ -462,6 +463,108 @@ describe("unit management routes", () => {
     const refused = await send("DELETE", path);
     expect(refused.status).toBe(409);
     expect(await refused.json()).toMatchObject({ error: { code: "unit.in_use" } });
+  });
+
+  describe("built-in units", () => {
+    const own = {
+      staffName: "Portion",
+      staffAbbreviation: "ptn",
+      name: {},
+      abbreviation: {},
+      precision: 0,
+    };
+
+    async function seedBuiltIn(code: HardwareUnit): Promise<string> {
+      const [row] = await suite.db
+        .insert(units)
+        .values({
+          staffName: `Built-in ${code}`,
+          staffAbbreviation: code,
+          name: { en: `Built-in ${code}` },
+          abbreviation: { en: code },
+          precision: 3,
+          hardwareUnit: code,
+          measure: true,
+        })
+        .returning({ id: units.id });
+      return row!.id;
+    }
+
+    it.each(HARDWARE_UNITS)("refuses to change or delete a built-in unit: %s", async (code) => {
+      const id = await seedBuiltIn(code);
+      const path = `/management-api/units/${id}`;
+      const ownUnit = await withTransaction(suite.db, (tx) => createUnit(tx, own, "en"));
+      const stored = await (await send("GET", path)).json();
+
+      for (const [method, address, body] of [
+        ["PATCH", path, { staffName: "Mass" }],
+        ["PATCH", path, { staffName: ownUnit.staffName }],
+        ["PATCH", path, { staffName: `Built-in ${code}` }],
+        ["PATCH", path, { staffAbbreviation: "M" }],
+        ["PATCH", path, { precision: 0 }],
+        ["PATCH", path, { measure: false }],
+        ["PATCH", path, { name: { en: "Mass" } }],
+        ["PATCH", path, { abbreviation: { en: "M" } }],
+        ["GET", `${path}/delete-impact`, undefined],
+        ["DELETE", path, undefined],
+      ] as const) {
+        const request = `${method} ${address} ${JSON.stringify(body)}`;
+        const response = await send(method, address, body);
+        expect(response.status, request).toBe(409);
+        expect(await response.json(), request).toMatchObject({
+          error: { code: "unit.built_in", params: { unitId: id } },
+        });
+      }
+      expect(await (await send("GET", path)).json()).toEqual(stored);
+    });
+
+    it("still answers an empty change and refuses a blank name as blank", async () => {
+      const path = `/management-api/units/${await seedBuiltIn("kg")}`;
+      const stored = await (await send("GET", path)).json();
+      const empty = await send("PATCH", path, {});
+      expect(empty.status).toBe(200);
+      expect(await empty.json()).toEqual(stored);
+      const blank = await send("PATCH", path, { staffName: " " });
+      expect(blank.status).toBe(400);
+      expect(await blank.json()).toMatchObject({ error: { code: "unit.invalid" } });
+    });
+
+    it("moves a built-in unit's products to another unit", async () => {
+      const id = await seedBuiltIn("kg");
+      const [ownUnit, productId] = await withTransaction(suite.db, async (tx) => [
+        await createUnit(tx, own, "en"),
+        await seedProduct(tx, "Ham", id),
+      ]);
+      const moved = await send("POST", `/management-api/units/${id}/products/reassign`, {
+        productIds: [productId],
+        unitId: ownUnit.id,
+      });
+      expect(moved.status).toBe(200);
+      expect(await moved.json()).toEqual([]);
+    });
+
+    it("still changes and deletes an own unit, and answers 404 for an unknown one", async () => {
+      await seedBuiltIn("kg");
+      const ownUnit = await withTransaction(suite.db, (tx) => createUnit(tx, own, "en"));
+      const path = `/management-api/units/${ownUnit.id}`;
+      const change = { staffName: "Serving", name: { en: "Serving" }, precision: 1, measure: true };
+      const changed = await send("PATCH", path, change);
+      expect(changed.status).toBe(200);
+      expect(await changed.json()).toEqual({ ...ownUnit, ...change });
+      expect((await send("GET", `${path}/delete-impact`)).status).toBe(200);
+      expect((await send("DELETE", path)).status).toBe(204);
+
+      const unknown = `/management-api/units/${randomUUID()}`;
+      for (const [method, body] of [
+        ["PATCH", { precision: 1 }],
+        ["PATCH", { staffName: "Mass" }],
+        ["DELETE", undefined],
+      ] as const) {
+        const missing = await send(method, unknown, body);
+        expect(missing.status).toBe(404);
+        expect(await missing.json()).toMatchObject({ error: { code: "unit.not_found" } });
+      }
+    });
   });
 
   it("requires menu permission before reading the delete impact and reports a missing unit", async () => {

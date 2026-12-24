@@ -84,36 +84,42 @@ close the pop-up and return to the thumbnail.
 
 A product is sold one at a time unless you choose a unit. Choose one when you sell it by weight or
 by volume, such as grams or litres. The price field shows **Each** until you do: select it to open
-the **Pricing unit** window, which lists **Each** first and then your units, sorted in your
+the **Pricing unit** window, which lists **Each** first and then the units, sorted in your
 dashboard language. **Add unit** there creates a new unit without leaving the product.
 
 Once you choose a unit, the price is for one of that unit, and the field's label says so, such as
 **Price per kg**. Enter the price with up to two decimals. If a message appears below it when you
-leave the field, correct the price before saving. Choose **Sold by weight or volume** for a unit you sell by
-amount. The till asks for the amount when you tap the product. It also asks for amounts in weight
-units or units whose **Decimal places** allow a fraction. Type the amount into the product's
+leave the field, correct the price before saving. Choose **Sold by weight or volume** for a unit of your
+own that you sell by amount. The till asks for the amount when you tap the product. It also asks for amounts in Waitron's
+built-in units, and in units whose **Decimal places** allow a fraction. Type the amount into the product's
 field or use the till keypad. If the unit has no decimal places, type digits without separators.
 The receipt prints the amount and the unit's abbreviation, such as 250 ml. A product entered by amount does not take extras.
 
-When you rename a unit used by an extra, the menu preview shows its old and new names even
+When you rename one of your own units used by an extra, the menu preview shows its old and new names even
 when the abbreviation stays the same. If the displayed unit label and decimal places are
 unchanged, the preview reports that the unit details changed. Publish the menu to use the new
 unit facts on future orders.
 
 ## Units {#units}
 
-Open **Units** to manage what you sell by weight, volume or portion. Click a row to edit its unit.
-Use **Decimal places** to choose how finely you sell it. Waitron provides millilitres, litres,
-grams, kilograms and milligrams with **Sold by weight or volume** switched on. Publish the menus
-that sell the unit's products to send your changes to the till.
+Open **Units** to manage what you sell by weight, volume or portion. Waitron provides kilograms,
+grams, milligrams, litres and millilitres, marked **Built in**. You can't edit or delete them.
+Click one to see the products sold in it.
 
-Open **Products** from a unit’s row menu to see what you sell in that unit. You can open a unit’s
-**Edit** or **Products** window in a new tab from its row menu. Click a product row
-to open its editor. If you opened it in the same tab, **Back** returns to the unit’s Products window.
+Click one of your own units to edit it. Use **Decimal places** to choose how finely you sell it.
+Publish the menus that sell the unit's products to send your changes to the till.
 
-To delete a unit you still use, open **Products** from its row menu. Click **Select**, tick the
+To see what you sell in one of your own units, open **Products** from its row menu. You can open
+its **Edit** or **Products** window in a new tab from the same menu. In any unit's list, click a
+product row to open its editor. If you opened it in the same tab, **Back** returns to the unit's
+Products window.
+
+To move products to another unit, open the unit's list of products. Click **Select**, tick the
 products, then click **Move to…**. Choose another unit or **Each (no unit)** and click **Move**.
-Close the list and choose **Delete** again.
+You can move products out of a built-in unit in the same way.
+
+To delete one of your own units that you still use, move its products first. Then close the list
+and choose **Delete** from the unit's row menu.
 
 ## Give a product up to three names {#names}
 

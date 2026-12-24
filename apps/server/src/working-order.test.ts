@@ -301,12 +301,19 @@ describe("getHeldOrder", () => {
   });
 
   it("keeps an over-precise published extra portion exact after the unit precision falls", async () => {
-    const { cfg, zoneId, coffeeId, premiumCoffeeOfferId, kgUnitId } = await setupVenue();
+    const { cfg, zoneId, coffeeId, premiumCoffeeOfferId } = await setupVenue();
+    const slab = await withTransaction(db, (tx) =>
+      menu.createUnit(
+        tx,
+        { staffName: "Slab", staffAbbreviation: "sl", name: {}, abbreviation: {}, precision: 3 },
+        LOCALE,
+      ),
+    );
     const extra = await withTransaction(db, async (tx) => {
       const product = await createProduct(tx, {
         categoryId: null,
         name: "Ham",
-        unitId: kgUnitId,
+        unitId: slab.id,
         unitPrice: "0.27",
       });
       const list = await menu.createExtraList(
@@ -323,7 +330,7 @@ describe("getHeldOrder", () => {
       await republishMenus(tx);
       return { listId: list.id, productId: product.id };
     });
-    await withTransaction(db, (tx) => menu.updateUnit(tx, kgUnitId, { precision: 2 }, LOCALE));
+    await withTransaction(db, (tx) => menu.updateUnit(tx, slab.id, { precision: 2 }, LOCALE));
     await withTransaction(db, (tx) => republishMenus(tx));
 
     const id = randomUUID();

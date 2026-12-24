@@ -124,7 +124,7 @@ export function namedRows(
     where ${filter("included_menu", sql`m.id`)}
     union all select 'unit', u.id, u.staff_name, u.name, null, null, null,
       null, null, null, null, 1, 1, 1, null, 1, u.abbreviation, null
-    from units u where ${filter("unit", sql`u.id`)}
+    from units u where u.hardware_unit is null and ${filter("unit", sql`u.id`)}
     union all select 'course', c.id, c.name, c.customer_names, null, null, null,
       null, null, null, null, c.active, 1, 1, null, 1, null, null
     from kitchen_courses c where ${filter("course", sql`c.id`)}

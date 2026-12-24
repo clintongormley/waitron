@@ -137,10 +137,7 @@ async function fixture(tx: Transaction) {
     },
     "es",
   );
-  await tx
-    .update(units)
-    .set({ seedKey: "kilogram", hardwareUnit: "kg" })
-    .where(eq(units.id, unit.id));
+  await tx.update(units).set({ seedKey: "kilogram" }).where(eq(units.id, unit.id));
   return {
     product: product.id,
     variant: variants[0]!.id,

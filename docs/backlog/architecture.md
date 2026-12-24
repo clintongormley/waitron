@@ -873,7 +873,9 @@ So each package that writes starter words keeps them in its `src/starter-content
 English; a field holding a name per language gets English plus the venue's starting content
 languages the file carries; a field holding one name gets the staff language. A unit's staff name
 shows only in the unit editor, the translation gap report and where a unit's name is blank; the
-units list and product screens show each person's own language. The rule's home is
+units list and product screens show each person's own language. (2026-12-24, A2364: Waitron's own
+five units get all six languages, and appear in neither the unit editor nor the translation gap
+report.) The rule's home is
 [conventions-data.md](../developers/conventions-data.md#general-code-is-english-only); the
 reasoning is in [2026-10-27-a918-starter-content-translations.md](https://github.com/clintongormley/waitron/blob/cb1aeeb7b2/docs/superpowers/plans/2026-10-27-a918-starter-content-translations.md).
 

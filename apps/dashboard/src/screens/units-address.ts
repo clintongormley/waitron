@@ -4,6 +4,7 @@ import {
   encodePathSegment,
   type UrlStateController,
 } from "@waitron/ui";
+import { isBuiltInUnit } from "@waitron/shared";
 import { observeNavigation } from "@waitron/ui/src/navigation-guard.js";
 import type { UnitWithProductCount } from "../api/catalog-api.js";
 import { t } from "../i18n/t.js";
@@ -12,6 +13,11 @@ export type UnitWindow = "unit" | "view";
 
 export function unitAddress(window: UnitWindow, id: string): string {
   return `/units/${window}/${encodePathSegment(id)}`;
+}
+
+/** The window a unit's row opens: nobody can edit a built-in unit. */
+export function unitRowWindow(unit: UnitWithProductCount): UnitWindow {
+  return isBuiltInUnit(unit) ? "view" : "unit";
 }
 
 const otherWord = { unit: "view", view: "unit" } as const;
@@ -80,9 +86,10 @@ export function unitOpener(
   const row = root
     ?.querySelector("wt-data-table")
     ?.shadowRoot?.querySelector(`tr[data-row-key="${CSS.escape(id)}"]`);
-  return window === "unit"
-    ? (row?.querySelector<HTMLElement>(".row-activate") ?? null)
-    : unitMenuOpener(row?.querySelector(`[data-test="products-${CSS.escape(id)}"]`) ?? null);
+  const products = row?.querySelector<HTMLElement>(`[data-test="products-${CSS.escape(id)}"]`);
+  return window === "view" && products
+    ? unitMenuOpener(products)
+    : (row?.querySelector<HTMLElement>(".row-activate") ?? null);
 }
 
 export function unitMenuLinks(

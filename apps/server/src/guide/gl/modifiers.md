@@ -28,8 +28,8 @@ Para quitar o límite dun extra, preme − para pasar de 2 a 1 e outra vez para 
 Verás o símbolo ∞. Se fixaches un **Máximo de seleccións** na lista, ese límite segue a aplicarse
 ao total.
 
-Se vendes o produto por unidades, cada selección engade unha unidade. Nos demais casos, indica tamén
-en **Ración** a cantidade que engade cada selección, na unidade de medida do produto. Escribe o prezo
+Se o produto ten unha unidade escollida, indica tamén en **Ración** a cantidade que engade cada
+selección, nesa unidade. Se aparece como **Sen unidade**, a ración é sempre 1. Escribe o prezo
 da ración ou deixa o campo baleiro para usar o importe que ves, calculado a partir do prezo do produto.
 Se unha cifra queda resaltada ao saír do campo, corríxea antes de gardar.
 
@@ -99,8 +99,8 @@ Se a unidade de medida do prato impide engadir extras, verás un aviso neste gru
 En cada carta onde ofrezas o produto aparecerán as súas listas de extras e opcións na orde que
 fixaches aquí. Se indicas un prezo por ración na lista, ese é o prezo do extra. Se o deixas en branco,
 o prezo de cada selección calcúlase multiplicando a cantidade da ración polo prezo por unidade do
-produto e redondeando unha soa vez ao céntimo. Se vendes o extra por unidades, cada selección engade
-unha. Nos demais casos, indica canto engade cada selección ao prato.
+produto e redondeando unha soa vez ao céntimo. Se o extra ten unha unidade escollida, indica canto
+engade cada selección ao prato. Se aparece como **Sen unidade**, a ración é sempre 1.
 Publica cada carta para que os cambios cheguen ao punto de venda.
 
 ## Consulta que produtos usan unha lista {#used-by}
@@ -156,8 +156,8 @@ non levan declaracións alimentarias.
 
 Ao tocar un prato con listas para engadilo ao pedido, ábrese unha pantalla co nome e o prezo da
 carta na parte superior. Debaixo aparecen as listas, unha tras outra, na orde que elixiches.
-Se vendes o prato ao peso ou nunha unidade que admite decimais ou que configuraches para medir unha
-cantidade (ml, g…) sen admitir extras, o punto de venda pregunta primeiro pola cantidade. Despois só amosa as
+Se vendes o prato nunha unidade integrada de Waitron, ou nunha propia que admite decimais ou ten
+**Véndese por peso ou volume** activado, o punto de venda pregunta primeiro pola cantidade. Despois só amosa as
 listas de opcións.
 
 A carón do nome de cada lista verás que podes escoller segundo o mínimo e o máximo que fixaches.

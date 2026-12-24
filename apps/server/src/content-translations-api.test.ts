@@ -27,6 +27,7 @@ import {
   withPassiveManagementRead,
 } from "@waitron/identity";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
+import { HARDWARE_UNITS } from "@waitron/shared";
 import { readImage, uploadImage } from "@waitron/media";
 import { samplePreparedImage } from "@waitron/media/testing/sample-image.js";
 import {
@@ -1300,6 +1301,46 @@ describe("bounded multilingual translation HTTP contract", () => {
       { language: "en", count: 1 },
       { language: "ca", count: 1 },
     ]);
+  });
+  it("lists a venue's own unit for translation and none of Waitron's five", async () => {
+    const [own] = await many(1);
+    await suite.db.insert(units).values(
+      HARDWARE_UNITS.map((hardwareUnit) => ({
+        staffName: `Built-in ${hardwareUnit}`,
+        staffAbbreviation: hardwareUnit,
+        name: { es: `Built-in ${hardwareUnit}` },
+        abbreviation: { es: hardwareUnit },
+        precision: 3,
+        hardwareUnit,
+      })),
+    );
+
+    expect((await page("?language=ca")).rows.map(({ kind, id }) => ({ kind, id }))).toEqual([own]);
+    expect(await missingCounts()).toEqual([
+      { language: "es", count: 0 },
+      { language: "en", count: 1 },
+      { language: "ca", count: 1 },
+    ]);
+  });
+  it("refuses a save that names a built-in unit, changing nothing", async () => {
+    const refs = await many(2);
+    const [own, builtIn] = refs;
+    const input = await batch(refs);
+    await suite.db.update(units).set({ hardwareUnit: "kg" }).where(eq(units.id, builtIn!.id));
+    const before = await suite.db.select().from(units).orderBy(units.id);
+
+    const response = await send("PUT", input);
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({
+      error: {
+        code: "content.translation_unavailable",
+        params: { ...builtIn, language: "en", field: "name" },
+      },
+    });
+    expect(await suite.db.select().from(units).orderBy(units.id)).toEqual(before);
+
+    const ownOnly = { edits: input.edits.filter(({ id }) => id === own!.id) };
+    expect((await send("PUT", ownOnly)).status).toBe(200);
   });
   it.each(["GET", "PUT"] as const)("retires the single-language %s route", async (method) => {
     expect(

@@ -25,9 +25,9 @@ un o cap. Prem − per passar de 2 a 1 i un altre cop per deixar el camp buit, s
 El camp buit mostra ∞. Si has fixat un **Màxim d’eleccions** per a la llista, el total
 continua limitat.
 **Preseleccionat** indica si l’extra ja està triat d’entrada.
-**Preu per ració** indica el cost de cada elecció. Si el producte no es ven per unitats,
-indica també a **Ració** quina quantitat afig cada elecció, en la unitat del producte.
-Si es ven per unitats, sempre n’afig una. Escriu el preu de la ració o deixa el camp
+**Preu per ració** indica el cost de cada elecció. Si el producte té una unitat triada,
+indica també a **Ració** quina quantitat afig cada elecció, en esta unitat.
+Si mostra **Sense unitat**, la ració sempre és 1. Escriu el preu de la ració o deixa el camp
 buit per aplicar l’import que es mostra a partir del preu del producte.
 Si un nombre queda ressaltat quan ixes del camp, corregix-lo abans de guardar.
 A **Nombre d’eleccions**, deixa **Mínim d’eleccions** buit perquè la llista siga opcional.
@@ -91,8 +91,8 @@ Si la unitat del plat no admet extres, el grup t’avisa abans que hi afiges una
 
 A cada carta, el producte oferix les llistes en este ordre. Cada extra té el preu per ració
 que li has posat a la llista. Si el deixes buit, es multiplica la ració pel preu unitari del
-producte i s’arredonix una sola vegada al cèntim. Indica quina quantitat afig cada elecció
-excepte si el producte es ven per unitats, cas en què sempre n’afig una.
+producte i s’arredonix una sola vegada al cèntim. Si l’extra té una unitat triada, indica
+quina quantitat afig cada elecció. Si mostra **Sense unitat**, la ració sempre és 1.
 Publica cada carta perquè els canvis arribin a la caixa.
 
 ## Consulta on es fa servir una llista {#used-by}
@@ -143,8 +143,8 @@ inclouen declaracions alimentàries.
 ## Com funciona la llista a la caixa {#till}
 
 Quan afiges un plat amb llistes, en tocar-lo s’obri una pantalla amb el nom i el preu de carta
-a dalt. A sota hi ha les llistes en l’ordre que has triat. Si vens el plat a pes, en una unitat
-que admet decimals o amb **Es ven per pes o volum** activat, la caixa
+a dalt. A sota hi ha les llistes en l’ordre que has triat. Si vens el plat en una unitat integrada
+de Waitron, o en una de pròpia que admet decimals o té **Es ven per pes o volum** activat, la caixa
 demana primer la quantitat i després només mostra les llistes d’opcions.
 
 Al costat de cada nom veuràs què cal triar segons el mínim i el màxim que has fixat.

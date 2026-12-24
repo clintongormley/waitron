@@ -1,14 +1,25 @@
-import { html } from "lit";
+import { html, nothing } from "lit";
+import { isBuiltInUnit } from "@waitron/shared";
 import type { DataTableColumn } from "@waitron/ui/src/components/wt-data-table.js";
 import {
   phoneRowJoined,
   phoneRowLabelled,
 } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
+import "@waitron/ui/src/components/wt-lozenge.js";
 import type { UnitWithProductCount } from "../api/catalog-api.js";
+import { builtInLabel } from "../i18n/domain.js";
 import { t } from "../i18n/t.js";
+import { listNameWithBadge } from "../widgets/list-name-badge.js";
 import { unitDecimalExample } from "../widgets/unit-form.js";
 
+function builtInBadge(unit: UnitWithProductCount, part?: "row-badge") {
+  return isBuiltInUnit(unit)
+    ? html`<wt-lozenge part=${part ?? nothing} tone="neutral">${builtInLabel()}</wt-lozenge>`
+    : nothing;
+}
+
 function unitPrecision(unit: UnitWithProductCount) {
+  if (isBuiltInUnit(unit)) return nothing;
   return html`${unit.precision}
     <span part="decimal-example"
       >(${unitDecimalExample(unit.precision, unit.staffAbbreviation)})</span
@@ -24,8 +35,9 @@ export function unitPhoneRow(unit: UnitWithProductCount) {
     title: unit.staffName,
     detail: phoneRowJoined(
       [
+        builtInBadge(unit),
         unit.staffAbbreviation,
-        phoneRowLabelled(t("units.precision"), unitPrecision(unit)),
+        isBuiltInUnit(unit) ? nothing : phoneRowLabelled(t("units.precision"), unitPrecision(unit)),
         phoneRowLabelled(t("units.measure_column"), unitMeasure(unit)),
         phoneRowLabelled(t("units.products"), String(unit.productCount)),
       ],
@@ -35,13 +47,17 @@ export function unitPhoneRow(unit: UnitWithProductCount) {
 }
 
 export function unitDataColumns(
-  options: { value: string; label: string }[],
+  options: { value: string; label: string }[] | null,
 ): DataTableColumn<UnitWithProductCount>[] {
   return [
     {
       key: "name",
       label: t("units.name"),
-      cell: (unit) => unit.staffName,
+      cell: (unit) =>
+        listNameWithBadge(
+          html`<span part="name">${unit.staffName}</span>`,
+          builtInBadge(unit, "row-badge"),
+        ),
       searchValue: (unit) => [unit.staffName, ...Object.values(unit.name)].join(" "),
       sortValue: (unit) => unit.staffName,
     },
@@ -59,15 +75,17 @@ export function unitDataColumns(
       label: t("units.precision"),
       choosable: "shown",
       cell: unitPrecision,
-      sortValue: (unit) => unit.precision,
-      filter: {
-        preserveOrder: true, // Increasing decimal precision.
-        label: t("units.precision"),
-        allLabel: t("units.filter_precision_all"),
-        multiple: true,
-        value: (unit) => String(unit.precision),
-        options,
-      },
+      sortValue: (unit) => (isBuiltInUnit(unit) ? null : unit.precision),
+      ...(options && {
+        filter: {
+          preserveOrder: true, // Increasing decimal precision.
+          label: t("units.precision"),
+          allLabel: t("units.filter_precision_all"),
+          multiple: true,
+          value: (unit) => (isBuiltInUnit(unit) ? [] : String(unit.precision)),
+          options,
+        },
+      }),
     },
     {
       key: "measure",

@@ -35,6 +35,8 @@ declare module "@waitron/shared" {
     "unit.not_found": { unitId: string };
     /** The unit a reassignment would move products to names no unit. */
     "unit.target_not_found": { unitId: string };
+    /** Waitron provides this unit, so a venue can neither edit nor delete it. */
+    "unit.built_in": { unitId: string };
     /** A unit cannot be deleted while products are assigned to it. */
     "unit.in_use": { products: ProductUsingUnit[] };
     "unit.translation_required": { field: "name" | "abbreviation"; language: string };

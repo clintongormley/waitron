@@ -88,40 +88,46 @@ Pulsa Escape para cerrar la ventana emergente y volver a la miniatura.
 ## Elige una unidad de venta {#selling-unit}
 
 Un producto se vende de uno en uno salvo que elijas una unidad. Elige una cuando lo vendas por peso o
-por volumen, por ejemplo en gramos o litros. El campo del precio muestra **Unidad** hasta que lo
+por volumen, por ejemplo en gramos o litros. El campo del precio muestra **Sin unidad** hasta que lo
 hagas: selecciónalo para abrir la ventana **Unidad de precio**, que muestra primero **Sin unidad** y
-después tus unidades, ordenadas en el idioma de tu panel. **Añadir unidad** crea ahí una unidad nueva
+después las unidades, ordenadas en el idioma de tu panel. **Añadir unidad** crea ahí una unidad nueva
 sin salir del producto.
 
 Cuando eliges una unidad, el precio es por una de esa unidad, y la etiqueta del campo lo indica, por
 ejemplo **Precio por kg**. Introduce el precio con hasta dos decimales. Si aparece un mensaje al
 salir del campo, corrige el precio antes de guardar. Elige **Se vende por peso o volumen** para una unidad
-que vendes por medida. La caja pide la cantidad cuando tocas el producto. También la pide para
-las unidades de peso y las que admiten fracciones en **Decimales**. Escribe la cantidad en el
+propia que vendes por medida. La caja pide la cantidad cuando tocas el producto. También la pide para
+las unidades integradas de Waitron y para las que admiten fracciones en **Decimales**. Escribe la cantidad en el
 campo del producto o usa el teclado de la caja. Si la unidad no admite decimales, escribe las
 cifras sin separadores. El ticket imprime la cantidad y la abreviatura de la unidad, por ejemplo
 250 ml. Un producto que se vende por medida no admite
 extras.
 
-Cuando cambias el nombre de una unidad que usa un extra, la vista previa de la carta muestra
+Cuando cambias el nombre de una de tus propias unidades que usa un extra, la vista previa de la carta muestra
 el nombre anterior y el nuevo aunque la abreviatura siga igual. Si la etiqueta de la unidad y
 los decimales que se muestran no cambian, indica que han cambiado los detalles de la unidad.
 Publica la carta para usar los nuevos datos de la unidad en los próximos pedidos.
 
 ## Unidades {#units}
 
-Abre **Unidades** para gestionar las que usas al vender por peso, volumen o porciones. Pulsa una
-fila para editar su unidad. Ajusta **Decimales** según la precisión con la que vendes. Waitron
-incluye mililitros, litros, gramos, kilogramos y miligramos con **Se vende por peso o volumen**
-activado. Publica las cartas que venden los productos de la unidad para enviar tus cambios a la caja.
+Abre **Unidades** para gestionar las que usas al vender por peso, volumen o porciones. Waitron
+incluye kilogramos, gramos, miligramos, litros y mililitros, marcados como **Integrado**. No puedes
+editarlos ni eliminarlos. Pulsa uno para ver los productos que se venden en esa unidad.
 
-Abre **Productos** en el menú de la fila de una unidad para ver qué vendes en esa unidad. Desde
-el menú puedes abrir **Editar** o **Productos** en una pestaña nueva. Pulsa la fila de un producto para abrir su editor. Si lo abres en la misma pestaña, **Atrás** te
-devuelve a la ventana de Productos de esa unidad.
+Pulsa una de tus propias unidades para editarla. Ajusta **Decimales** según la precisión con la que
+vendes. Publica las cartas que venden los productos de la unidad para enviar tus cambios a la caja.
 
-Para eliminar una unidad que sigues usando, abre **Productos** en el menú de su fila. Pulsa
-**Seleccionar**, marca los productos y pulsa **Mover a…**. Elige otra unidad o **Sin unidad** y pulsa
-**Mover**. Cierra la lista y vuelve a elegir **Eliminar**.
+Para ver qué vendes en una de tus propias unidades, abre **Productos** en el menú de su fila. Desde
+ese menú puedes abrir **Editar** o **Productos** en una pestaña nueva. En la lista de cualquier
+unidad, pulsa la fila de un producto para abrir su editor. Si lo abres en la misma pestaña,
+**Atrás** te devuelve a la ventana de Productos de esa unidad.
+
+Para mover productos a otra unidad, abre la lista de productos de la unidad. Pulsa **Seleccionar**,
+marca los productos y pulsa **Mover a…**. Elige otra unidad o **Sin unidad** y pulsa **Mover**.
+Los productos de una unidad integrada se mueven de la misma forma.
+
+Para eliminar una de tus propias unidades que sigues usando, mueve antes sus productos. Después
+cierra la lista y elige **Eliminar** en el menú de la fila de la unidad.
 
 ## Da a un producto hasta tres nombres {#names}
 
@@ -285,7 +291,7 @@ los demás datos del producto. Pulsa Ctrl o Cmd al hacer clic en **Abrir** para 
 pestaña. Si abriste el producto desde la lista o desde un elemento guardado en **Estructura**, usa
 el botón Atrás del navegador después de abrir la variante en la misma pestaña para volver al editor
 del producto. Su categoría principal y su unidad son siempre las de su producto. La página muestra
-como texto la ruta de categoría del producto y su unidad, que aparece junto al precio, por ejemplo "por kg", o "Unidad" cuando el producto no tiene ninguna. Si
+como texto la ruta de categoría del producto y su unidad, que aparece junto al precio, por ejemplo "por kg", o "Sin unidad" cuando el producto no tiene ninguna. Si
 una forma de un producto necesita otra unidad, conviértela en un producto propio. Salvo los nombres,
 cada dato que dejas en blanco ahí muestra en gris el valor del producto como pista o, si el producto no
 tiene ninguno, lo que se usará, por ejemplo "Sin revisar todavía" para unos alérgenos que nadie ha

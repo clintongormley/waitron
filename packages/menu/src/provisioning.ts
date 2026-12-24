@@ -13,6 +13,7 @@ import {
   resolveInstalledStartingContentLanguages,
   starterName,
   starterNames,
+  STARTER_CONTENT_LANGUAGES,
 } from "@waitron/country-packs";
 import { readSavedContentLanguages, writeContentLanguages } from "./content-languages.js";
 import { createMenuShell } from "./menu-structure.js";
@@ -87,7 +88,7 @@ export const MENU_PROVISIONING: ModuleProvisioning = {
       if (!doc.starterUnitsCreated) {
         await tx.insert(units).values(
           STARTER_UNITS.map(({ staffName: english, staffAbbreviation, ...unit }) => {
-            const name = starterNames(STARTER_UNIT_NAMES, english, starter.languages);
+            const name = starterNames(STARTER_UNIT_NAMES, english, STARTER_CONTENT_LANGUAGES);
             return {
               ...unit,
               staffName: starterName(STARTER_UNIT_NAMES, english, starter.staffLanguage),

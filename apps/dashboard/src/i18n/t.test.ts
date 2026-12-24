@@ -119,10 +119,51 @@ it.each([
   expect(t("courses.warn_at_once", locale)).toBe(words);
 });
 
-it("uses Valencian purpose wording in the Units help", () => {
-  expect(t("units.help", "ca-ES-valencia")).toContain("per a editar la unitat");
-  expect(t("units.help", "ca-ES-valencia")).toContain("per a moure els productes");
-});
+it.each([
+  [
+    "en-GB",
+    "Built-in units can't be edited or deleted.",
+    "Your own units can.",
+    "1 product",
+    "2 products",
+  ],
+  [
+    "es-ES",
+    "Las unidades integradas no se pueden editar ni eliminar.",
+    "Las tuyas sí.",
+    "1 producto",
+    "2 productos",
+  ],
+  [
+    "ca-ES",
+    "Les unitats integrades no es poden editar ni eliminar.",
+    "Les vostres, sí.",
+    "1 producte",
+    "2 productes",
+  ],
+  [
+    "ca-ES-valencia",
+    "Les unitats integrades no es poden editar ni eliminar.",
+    "Les vostres, sí.",
+    "1 producte",
+    "2 productes",
+  ],
+  [
+    "gl-ES",
+    "As unidades integradas non se poden editar nin eliminar.",
+    "As túas si.",
+    "1 produto",
+    "2 produtos",
+  ],
+])(
+  "words the fixed built-in units and the products count in %s",
+  (locale, fixed, own, one, many) => {
+    expect.soft(codeMessage("unit.built_in", locale)).toBe(fixed);
+    expect.soft(t("units.help", locale)).toBe(`${fixed} ${own}`);
+    expect.soft(t("units.products_one", locale)).toBe(one);
+    expect.soft(t("units.products_many", locale).replace("{count}", "2")).toBe(many);
+  },
+);
 
 it.each(["ca-ES", "ca-ES-valencia"])(
   "starts with the connection step and calls the till caixa in Card readers in %s",
@@ -133,7 +174,6 @@ it.each(["ca-ES", "ca-ES-valencia"])(
 );
 
 it.each(["ca-ES", "ca-ES-valencia"])("uses the on-screen action labels in help in %s", (locale) => {
-  expect(t("units.help", locale)).toContain(`«${t("units.products", locale)}»`);
   expect(t("courses.timing_help", locale)).toContain(`«${t("courses.fire_now", locale)}»`);
   expect(t("courses.timing_help", locale)).toContain(`«${t("courses.fire_any_time", locale)}»`);
 });

@@ -1,12 +1,13 @@
 import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
-import type { ContentLanguages, DeleteImpact } from "@waitron/shared";
+import { isBuiltInUnit, type ContentLanguages, type DeleteImpact } from "@waitron/shared";
 import {
   ListRefusalActions,
   rowActionTail,
   baseStyles,
   currentContentLanguages,
   pageTitleStyles,
+  rowLinkChevron,
   rowLinkColumn,
   setContentLanguages,
   leaveCoordinatorFor,
@@ -34,10 +35,12 @@ import {
   unitMenuLinks,
   unitMenuOpener,
   unitOpener,
+  unitRowWindow,
   UnitsAddress,
   type UnitWindow,
 } from "./units-address.js";
 import { unitDataColumns, unitPhoneRow } from "./units-table.js";
+import { listNameBadgeStyles } from "../widgets/list-name-badge.js";
 import { guideHref } from "../help-guide.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { PanelRetry } from "./panel-retry.js";
@@ -84,6 +87,7 @@ export class UnitsScreen extends LitElement {
     baseStyles,
     pageTitleStyles,
     titleRowStyles,
+    listNameBadgeStyles,
     css`
       .read-failure {
         margin-block-end: var(--wt-space-3);
@@ -296,6 +300,10 @@ export class UnitsScreen extends LitElement {
     const unit = this.units.find((row) => row.id === target.id);
     if (!unit) {
       this.linkUnavailable = true;
+      await this.address.clear();
+      return;
+    }
+    if (target.window === "unit" && isBuiltInUnit(unit)) {
       await this.address.clear();
       return;
     }
@@ -623,10 +631,14 @@ export class UnitsScreen extends LitElement {
     ];
   }
 
-  #precisionOptions(): { value: string; label: string }[] {
-    return [...new Set(this.units.map((unit) => unit.precision))]
+  /** Null once the list is known to hold no unit of the venue's own, which hides the filter. */
+  #precisionOptions(): { value: string; label: string }[] | null {
+    const options = [
+      ...new Set(this.units.filter((unit) => !isBuiltInUnit(unit)).map((unit) => unit.precision)),
+    ]
       .sort((a, b) => a - b)
       .map((precision) => ({ value: String(precision), label: String(precision) }));
+    return this.#unitsLoaded && options.length === 0 ? null : options;
   }
 
   #columnKey = "";
@@ -643,7 +655,7 @@ export class UnitsScreen extends LitElement {
   }
 
   #buildColumns(
-    options: { value: string; label: string }[],
+    options: { value: string; label: string }[] | null,
   ): DataTableColumn<UnitWithProductCount>[] {
     return [
       ...unitDataColumns(options),
@@ -651,29 +663,32 @@ export class UnitsScreen extends LitElement {
         key: "actions",
         label: t("units.actions"),
         pinned: "end",
-        cell: (unit) => html`
-          <wt-row-actions label=${`${t("units.actions")}: ${unit.staffName}`}>
-            ${unitMenuLinks(
-              unit,
-              this.busy,
-              (window) =>
-                void this.#openLinkedUnit(
-                  unit,
-                  window,
-                  unitOpener(this.shadowRoot, unit.id, "view"),
-                ),
-            )}
-            ${rowActionTail(true, [
-              html`<wt-button
-                icon="menu-delete"
-                variant="danger"
-                data-test=${`delete-${unit.id}`}
-                @click=${(event: Event) => this.#requestDelete(unit, event)}
-                >${t("action.delete")}</wt-button
-              >`,
-            ])}
-          </wt-row-actions>
-        `,
+        cell: (unit) =>
+          isBuiltInUnit(unit)
+            ? rowLinkChevron()
+            : html`
+                <wt-row-actions label=${`${t("units.actions")}: ${unit.staffName}`}>
+                  ${unitMenuLinks(
+                    unit,
+                    this.busy,
+                    (window) =>
+                      void this.#openLinkedUnit(
+                        unit,
+                        window,
+                        unitOpener(this.shadowRoot, unit.id, "view"),
+                      ),
+                  )}
+                  ${rowActionTail(true, [
+                    html`<wt-button
+                      icon="menu-delete"
+                      variant="danger"
+                      data-test=${`delete-${unit.id}`}
+                      @click=${(event: Event) => this.#requestDelete(unit, event)}
+                      >${t("action.delete")}</wt-button
+                    >`,
+                  ])}
+                </wt-row-actions>
+              `,
       },
     ];
   }
@@ -794,9 +809,9 @@ export class UnitsScreen extends LitElement {
         .columns=${this.#columns()}
         .phoneRow=${unitPhoneRow}
         .rowKey=${(unit: Unit) => unit.id}
-        .rowHref=${(unit: Unit) => unitAddress("unit", unit.id)}
-        .rowClick=${(unit: Unit, opener: HTMLElement) => void this.#openLinkedUnit(unit, "unit", opener)}
-        .rowClickLabel=${(unit: Unit) => t("units.edit_named").replace("{name}", () => unit.staffName)}
+        .rowHref=${(unit: UnitWithProductCount) => unitAddress(unitRowWindow(unit), unit.id)}
+        .rowClick=${(unit: UnitWithProductCount, opener: HTMLElement) => void this.#openLinkedUnit(unit, unitRowWindow(unit), opener)}
+        .rowClickLabel=${(unit: Unit) => t(isBuiltInUnit(unit) ? "units.products_heading" : "units.edit_named").replace("{name}", () => unit.staffName)}
         .loading=${this.loading}
         emptyMessage=${t("units.empty")}
         >${this.#savedLinkRefusal.render(

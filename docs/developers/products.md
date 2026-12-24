@@ -408,7 +408,7 @@ that frozen staff name. Neither path needs today's menu to read the answer later
 
 ## Unit names on future orders
 
-Give a unit its own staff name and abbreviation. Translated names and abbreviations can both
+Give a unit you add its own staff name and abbreviation. Translated names and abbreviations can both
 be empty. `unitPresentation` resolves each field from an exactly requested enabled regional
 version, its main language, the default, then its staff value. The two fields resolve independently.
 
@@ -435,7 +435,8 @@ Null, empty, whitespace-only and disabled-language-only maps all leave those lan
 Changing the default remains independent of completeness.
 
 The report covers products, variants, options lists, options labels, extras lists, menu and
-set-menu roots, owned sections, included-menu folders, units and active courses. In the
+set-menu roots, owned sections, included-menu folders, the units a venue adds and active courses. It leaves out
+the built-in units, which nobody can translate: `namedRows` skips a unit with a code. In the
 dashboard, course counts and edits require permission to configure the venue. A unit is missing a language when either its
 name or its abbreviation is blank, and counts once when both are missing. Its row uses its
 separate staff name. The staff pair never becomes translated text. Categories carry a plain
@@ -491,7 +492,7 @@ submitted fields for explicit per-field decisions before a different request can
 Translate all at the head of the Translations page asks Waitron Cloud for every enabled main
 language in which an item has no customer-facing text, the default language included. Its
 results are suggestions: they fill empty fields as drafts and reach no diner until someone saves
-them. Units receive suggestions for their names; abbreviations remain manual. Use fix rechecks
+them. A venue's own units receive suggestions for their names; abbreviations remain manual. Use fix rechecks
 the saved cell before staging a language-name correction; staff-name corrections link to the
 ordinary editor. All names makes corrections visible on otherwise complete rows. Before starting
 a run, the box refuses more than 20 enabled main content languages. The page reads progress through `GET /management-api/content-suggestions?preview=1`. Opening
@@ -693,7 +694,9 @@ code: `kg`, `g` and `mg` mean `weight`, anything else means `each` (`pricingUnit
 The editor refuses a variant body naming a unit (`product.invalid`, field `unitId`) and otherwise
 clears its stored unit. `assignProductUnit` answers a variant's id with `product.not_found`.
 Unit management lists current top-level products. Deleted products keep the unit for saved draft
-counts. Once no current product uses it, `deleteUnit` clears the remaining assignments and deletes
+counts. `deleteUnit`, and an `updateUnit` that changes anything,
+refuse a built-in unit with `unit.built_in`. Once no current
+product uses one of the venue's own units, `deleteUnit` clears the remaining assignments and deletes
 the unit (`packages/menu/src/units.ts`).
 
 Its colour is always its parent's too (W92), whatever its own `color` column holds:

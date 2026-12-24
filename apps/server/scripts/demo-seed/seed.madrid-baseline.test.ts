@@ -34,9 +34,12 @@ import sharp from "sharp";
 import { migrationOptionsFor, manifestSets } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { DEMO_BASELINE_FIXTURE_ROOTS } from "@waitron/country-packs/demo/testing";
-import { getCountryPack } from "@waitron/country-packs";
+import { getCountryPack, STARTER_CONTENT_LANGUAGES } from "@waitron/country-packs";
 import { DEFAULT_MAX_UPLOAD_BYTES, prepareImage } from "@waitron/media";
-import { STARTER_CUSTOMER_MENU_STYLE_NAMES } from "@waitron/menu/src/starter-content.js";
+import {
+  STARTER_CUSTOMER_MENU_STYLE_NAMES,
+  STARTER_UNIT_NAMES,
+} from "@waitron/menu/src/starter-content.js";
 import { createDemoVenueProvisioner } from "./testing/provision-venue.js";
 import { seedDemoRestaurant } from "./seed.js";
 import { demoMediaPath } from "./seed-media.js";
@@ -52,6 +55,16 @@ import {
   type MadridColumnRenames,
 } from "./testing/madrid-renamed-columns.js";
 
+const unitNames: Record<string, Record<string, string>> = STARTER_UNIT_NAMES;
+/** The capture has a built-in unit's words in the venue's languages only; setup seeds them in all. */
+function nameInEveryLanguage(unit: Record<string, unknown>, code: string) {
+  const name = unit.name as Record<string, string>;
+  unit.name = { ...unitNames[name.en!], ...name };
+  unit.abbreviation = {
+    ...Object.fromEntries(STARTER_CONTENT_LANGUAGES.map((language) => [language, code])),
+    ...(unit.abbreviation as Record<string, string>),
+  };
+}
 const madridProduct = (image: string) => `@products:${JSON.stringify([`${image}.webp`])}`;
 const NEGRONI_PHOTO = "8e1f6221032d4b13be3b36a7498ac093fd0a367ef884cc8e55b1b3c359f1371e";
 // Cheese sold as takeaway goods takes the super-reduced rate (LIVA art. 91.Dos.1.1.º d).
@@ -1878,6 +1891,8 @@ for (const locale of ["en", "es"] as const) {
       for (const row of Object.values(saleLines.rows)) row.hardware_unit = null;
       for (const row of Object.values(expected[phase].tables.units!.rows))
         if (row.seed_key === "l" || row.seed_key === "ml") row.hardware_unit = row.seed_key;
+      for (const row of Object.values(expected[phase].tables.units!.rows))
+        if (row.hardware_unit !== null) nameInEveryLanguage(row, String(row.hardware_unit));
       saleLines.foreignKeys = [
         {
           id: 0,
@@ -1891,7 +1906,10 @@ for (const locale of ["en", "es"] as const) {
         },
         ...saleLines.foreignKeys.map((key) => ({ ...key, id: key.id + 1 })),
       ];
-      type Classed = { vatClass?: string };
+      type Classed = {
+        vatClass?: string;
+        unit?: { hardwareUnit: string | null };
+      };
       const menuNames = new Map(
         Object.values(expected[phase].tables.sections!.rows)
           .filter(({ role }) => role === "menu_root")
@@ -1928,8 +1946,10 @@ for (const locale of ["en", "es"] as const) {
             offer,
             ...offer.variants,
             ...offer.offeredModifiers.flatMap((list) => (list.kind === "extras" ? list.items : [])),
-          ])
+          ]) {
             delete copy.vatClass;
+            if (copy.unit?.hardwareUnit) nameInEveryLanguage(copy.unit, copy.unit.hardwareUnit);
+          }
         }
       }
       expected[phase] = madridWithNameChanges(expected[phase], []);

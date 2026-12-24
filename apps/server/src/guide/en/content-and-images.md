@@ -46,7 +46,7 @@ Open **Translations** under **Products and menus**, or follow the link on the La
 Choose a missing count to work on names that need a translation. Open the language row to include
 names that already have text, or to edit a regional version. Open the language row or its missing
 count in a new tab to keep the list open in the first tab. You can edit regional names for
-products, variants, options, extras, menus, set menus, sections, included folders, units, courses,
+products, variants, options, extras, menus, set menus, sections, included folders, your own units, courses,
 photos and cancellation and discount reasons. Missing counts and **Translate all** leave
 regional versions out.
 
@@ -65,9 +65,10 @@ the language stays enabled; it does not require you to enter every customer-faci
 staff name **Patatas**, for example, you can save English **Potatoes** while leaving Spanish
 blank. Spanish still has a missing translation, even when a fallback makes the name readable.
 
-Give each unit a staff name and abbreviation, such as **Kilogram** and **kg**. Its translated
+Give each unit you add a staff name and abbreviation, such as **Portion** and **ptn**. Its translated
 names and abbreviations are optional and independent. The missing-name count includes a unit
-when either field is blank in that language, counting it once when both are blank.
+when either field is blank in that language, counting it once when both are blank. Waitron names its
+built-in units, such as kilograms, so they do not appear on the Translations page.
 
 Use **Show**, **Kind** and **Search names** to find the names you want. Choose **Set menu** for
 the wording on a set menu, **Course** for a course name, **Image** for the Image library or **Reason**

@@ -86,35 +86,41 @@ a xanela e volver á miniatura.
 
 Se non escolles unha unidade, vendes o produto por pezas. Escolle unha se o vendes por peso
 ou volume, por exemplo en gramos ou litros. Preme en **Sen unidade** no campo do prezo para abrir
-**Unidade de prezo**. Primeiro aparece **Sen unidade** e despois as túas unidades, ordenadas
+**Unidade de prezo**. Primeiro aparece **Sen unidade** e despois as unidades, ordenadas
 no idioma do panel. Con **Engade unha unidade** podes creala sen saír do produto.
 
 Ao escoller unha unidade indicas o prezo dunha soa, como sinala a etiqueta **Prezo por kg**.
 Escribe ata dous decimais. Se ao saír do campo aparece unha mensaxe debaixo, corrixe o prezo
-antes de gardar. Activa **Véndese por peso ou volume** se vendes por cantidade. Ao tocar o produto
-no punto de venda pedirache a cantidade. Tamén cha pide para unidades de peso ou se **Decimais**
+antes de gardar. Activa **Véndese por peso ou volume** nunha unidade propia que vendes por cantidade. Ao tocar o produto
+no punto de venda pedirache a cantidade. Tamén cha pide para as unidades integradas de Waitron ou se **Decimais**
 admite fraccións. Escríbea no campo do produto ou usa o teclado do punto de venda. Se a unidade
 non admite decimais, escribe só cifras, sen separadores. No tícket imprímense a cantidade e a
 abreviatura da unidade, por exemplo 250 ml. Un produto que introduces por cantidade non admite extras.
 
-Se cambias o nome dunha unidade que usa un extra, na vista previa da carta verás o nome anterior
+Se cambias o nome dunha das túas propias unidades que usa un extra, na vista previa da carta verás o nome anterior
 e o novo aínda que non cambie a abreviatura. Se a etiqueta visible e os decimais seguen iguais,
 a vista previa indica que cambiaron os datos da unidade. Publica a carta para usalos nos novos pedidos.
 
 ## Unidades {#units}
 
-Abre **Unidades** para xestionar o que vendes por peso, volume ou ración. Preme nunha fila
-para editar a unidade. En **Decimais**, escolle con que precisión a vendes. Waitron ofrece
-mililitros, litros, gramos, quilogramos e miligramos con **Véndese por peso ou volume** activado.
-Publica as cartas que venden os produtos desa unidade para enviar os cambios ao punto de venda.
+Abre **Unidades** para xestionar o que vendes por peso, volume ou ración. Waitron ofrece quilogramos,
+gramos, miligramos, litros e mililitros, coa marca **Integrado**. Non podes editalos nin eliminalos.
+Preme nun para ver os produtos que se venden nesa unidade.
 
-Abre **Produtos** no menú da fila para ver o que vendes nesa unidade. Desde ese menú podes abrir
-**Edita** ou **Produtos** noutra lapela. Preme na fila dun produto para editalo. Se o abriches
-na mesma lapela, **Atrás** devólvete á xanela de produtos da unidade.
+Preme nunha das túas propias unidades para editala. En **Decimais**, escolle con que precisión a
+vendes. Publica as cartas que venden os produtos desa unidade para enviar os cambios ao punto de venda.
 
-Para eliminar unha unidade que aínda usas, abre **Produtos** no menú da fila. Preme en **Selecciona**,
+Para ver o que vendes nunha das túas propias unidades, abre **Produtos** no menú da súa fila. Desde
+ese menú podes abrir **Edita** ou **Produtos** noutra lapela. Na lista de calquera unidade, preme na
+fila dun produto para editalo. Se o abriches na mesma lapela, **Atrás** devólvete á xanela de
+produtos da unidade.
+
+Para mover produtos a outra unidade, abre a lista de produtos da unidade. Preme en **Selecciona**,
 marca os produtos e preme en **Move a…**. Escolle outra unidade ou **Sen unidade** e preme en **Move**.
-Pecha a lista e volve escoller **Elimina**.
+Os produtos dunha unidade integrada móvense do mesmo xeito.
+
+Para eliminar unha das túas propias unidades que aínda usas, move antes os seus produtos. Despois
+pecha a lista e escolle **Elimina** no menú da fila da unidade.
 
 ## Ponlle ata tres nomes a un produto {#names}
 

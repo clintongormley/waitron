@@ -84,36 +84,43 @@ tancar la finestra emergent i tornar a la miniatura.
 
 Un producte es ven d’un en un tret que tries una unitat. Tria’n una quan el vens per pes o
 per volum, per exemple en grams o litres. El camp del preu mostra **Sense unitat** fins que ho fas: selecciona’l per obrir
-la finestra **Unitat de preu**, que mostra primer **Sense unitat** i després les teues unitats, ordenades en l’idioma
+la finestra **Unitat de preu**, que mostra primer **Sense unitat** i després les unitats, ordenades en l’idioma
 del teu tauler. **Afig una unitat** hi crea una unitat nova sense eixir del producte.
 
 Quan tries una unitat, el preu és per una d’esta unitat, i l’etiqueta del camp ho indica, per exemple
 **Preu per kg**. Introduïx el preu amb dos decimals com a màxim. Si apareix un missatge a sota quan
-ixes del camp, corregix el preu abans de guardar. Tria **Es ven per pes o volum** per a una unitat que vens per
+ixes del camp, corregix el preu abans de guardar. Tria **Es ven per pes o volum** per a una unitat pròpia que vens per
 quantitat. El punt de venda demana la quantitat quan toques el producte. També la demana per a les unitats
-de pes o les unitats en què **Decimals** permet una fracció. Escriu la quantitat al camp del producte
+integrades de Waitron i per a les unitats en què **Decimals** permet una fracció. Escriu la quantitat al camp del producte
 o usa el teclat del punt de venda. Si la unitat no té decimals, escriu les xifres sense separadors.
 El tiquet imprimix la quantitat i l’abreviatura de la unitat, per exemple 250 ml. Un producte que es ven per quantitat no admet extres.
 
-Quan canvies el nom d’una unitat que usa un extra, la previsualització de la carta mostra el nom anterior i el nou
+Quan canvies el nom d’una de les teues pròpies unitats que usa un extra, la previsualització de la carta mostra el nom anterior i el nou
 encara que l’abreviatura siga la mateixa. Si l’etiqueta de la unitat i els decimals que es mostren
 no canvien, la previsualització indica que els detalls de la unitat han canviat. Publica la carta perquè les comandes
 futures usen les dades noves de la unitat.
 
 ## Unitats {#units}
 
-Obri **Unitats** per gestionar el que vens per pes, volum o ració. Fes clic a una fila per editar-ne la unitat.
-Usa **Decimals** per triar amb quina precisió la vens. Waitron inclou mil·lilitres, litres,
-grams, quilograms i mil·ligrams amb **Es ven per pes o volum** activat. Publica les cartes
-que venen els productes de la unitat per enviar els canvis al punt de venda.
+Obri **Unitats** per gestionar el que vens per pes, volum o ració. Waitron inclou quilograms, grams,
+mil·ligrams, litres i mil·lilitres, marcats amb **Integrat**. No els pots editar ni eliminar.
+Fes clic a un per a vore els productes que es venen en esta unitat.
 
-Obri **Productes** al menú de la fila d’una unitat per a vore què vens en esta unitat. Des del menú de la fila pots obrir
-la finestra **Edita** o **Productes** d’una unitat en una pestanya nova. Fes clic a la fila d’un producte
-per obrir-ne l’editor. Si l’has obert a la mateixa pestanya, **Enrere** et torna a la finestra Productes de la unitat.
+Fes clic a una de les teues pròpies unitats per editar-la. Usa **Decimals** per triar amb quina
+precisió la vens. Publica les cartes que venen els productes de la unitat per enviar els canvis al
+punt de venda.
 
-Per eliminar una unitat que encara uses, obri **Productes** al menú de la seua fila. Fes clic a **Selecciona**, marca els
-productes i fes clic a **Mou a…**. Tria una altra unitat o **Sense unitat** i fes clic a **Mou**.
-Tanca la llista i torna a triar **Elimina**.
+Per a vore què vens en una de les teues pròpies unitats, obri **Productes** al menú de la seua fila.
+Des del mateix menú pots obrir la finestra **Edita** o **Productes** en una pestanya nova. A la llista
+de qualsevol unitat, fes clic a la fila d’un producte per obrir-ne l’editor. Si l’has obert a la
+mateixa pestanya, **Enrere** et torna a la finestra Productes de la unitat.
+
+Per moure productes a una altra unitat, obri la llista de productes de la unitat. Fes clic a
+**Selecciona**, marca els productes i fes clic a **Mou a…**. Tria una altra unitat o **Sense unitat**
+i fes clic a **Mou**. Els productes d’una unitat integrada es mouen de la mateixa manera.
+
+Per eliminar una de les teues pròpies unitats que encara uses, mou-ne primer els productes.
+Després tanca la llista i tria **Elimina** al menú de la fila de la unitat.
 
 ## Dona fins a tres noms a un producte {#names}
 

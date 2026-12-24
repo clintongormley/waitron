@@ -3131,6 +3131,7 @@ function dashboardOrderCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Stri
 function cataloguePageCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia" | "gl-ES"): Strings {
   return localizedCodeText(
     {
+      "unit.built_in": dashboardCodes["unit.built_in"],
       "unit.in_use": dashboardCodes["unit.in_use"],
       "unit.target_not_found": dashboardCodes["unit.target_not_found"],
     },

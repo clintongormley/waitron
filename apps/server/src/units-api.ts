@@ -12,6 +12,7 @@ import {
   listUnitsWithProductCounts,
   productsUsingUnit,
   reassignProductsToUnit,
+  requireVenueUnit,
   updateUnit,
   type UpdateUnitInput,
 } from "@waitron/menu";
@@ -38,6 +39,7 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "unit.invalid": 400,
   "unit.not_found": 404,
   "unit.target_not_found": 400,
+  "unit.built_in": 409,
   "unit.in_use": 409,
   "unit.name_taken": 409,
   "product.not_found": 404,
@@ -104,7 +106,7 @@ export function mountUnitsApi(app: Hono, deps: UnitsApiDeps, log: Logger): void 
       const id = unitId(c);
       return c.json(
         await gated(sessionId, async (tx): Promise<DeleteImpact> => {
-          const unit = await getUnit(tx, id);
+          const unit = await requireVenueUnit(tx, id);
           const count = (await productsUsingUnit(tx, id)).length;
           return {
             target: { id, name: unit.staffName },

@@ -114,7 +114,6 @@ async function fixture() {
         abbreviation: { es: "kg", fr: "kilo" },
         precision: 3,
         seedKey: "kilogram",
-        hardwareUnit: "kg",
       })
       .returning();
     return {
