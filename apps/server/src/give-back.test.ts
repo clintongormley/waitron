@@ -4950,19 +4950,29 @@ describe("POST …/give-back from two windows on one receipt (A2349)", () => {
     },
   );
 
-  it("refuses a press planned before another press finished under the same ids", async () => {
-    const { saleId, way } = await paidWith("reader");
-    const body = await giveBody(saleId, ask("goodwill", "5.00", { way }));
-    const calls = cardCallsNow();
-    beforeNextReader(async () => {
-      expect((await give(saleId, body)).status).toBe(200);
-    });
-    expect(await give(saleId, { ...body, note: "Too salty" })).toEqual({
-      status: 409,
-      json: { code: "submission.id_reused", params: { submissionId: body.submissionIds.refund } },
-    });
-    expect(cardCallsSince(calls).refunds).toEqual(["5.00"]);
-  });
+  it.each(["another note", "another card"])(
+    "refuses a press planned before another press finished under the same ids: %s",
+    async (changed) => {
+      const saleId = await pay(await tab(FIVE), [{ reader: "20.00" }, { reader: "14.00" }]);
+      const [way, otherCard] = (await inTx(venue, (tx) => readRefundableTenders(tx, saleId))).map(
+        (row) => row.tenderId,
+      );
+      const body = await giveBody(saleId, ask("goodwill", "5.00", { way: way! }));
+      const other =
+        changed === "another note"
+          ? { note: "Too salty" }
+          : { way: otherCard, expected: [{ ...body.expected[0], way: otherCard }] };
+      const calls = cardCallsNow();
+      beforeNextReader(async () => {
+        expect((await give(saleId, body)).status).toBe(200);
+      });
+      expect(await give(saleId, { ...body, ...other })).toEqual({
+        status: 409,
+        json: { code: "submission.id_reused", params: { submissionId: body.submissionIds.refund } },
+      });
+      expect(cardCallsSince(calls).refunds).toEqual(["5.00"]);
+    },
+  );
 
   it("gives the rest of a stopped press with fresh ids and a list read after its first part completed", async () => {
     const saleId = await pay(await tab(FIVE), [{ reader: "34.00" }], "3.00");

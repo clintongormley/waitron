@@ -672,6 +672,9 @@ export async function giveBack(
           open,
           checkResend: async (into, reading, stored) => {
             const { own } = await legsOf(into, stored, ask);
+            const rows = [...stored.refund, ...stored.extra, ...own];
+            if (!(await matchesPayout(into, saleId, ask.request, rows)))
+              throw new AppError("submission.id_reused", { submissionId: ask.ids.refund });
             await checkResend(into, deps, cfg, reading, saleId, ask, stored, own, who.personId);
           },
         }),
