@@ -1,3 +1,4 @@
+import { closedOrderMenus } from "./closed-order-menus.js";
 import {
   readPartyAllergy,
   partiesWithAllergicGuests,
@@ -63,7 +64,6 @@ import {
   replaceDeletedPeriodMenus,
   readMenuDeletePeriods,
   resolveDefaultMenu,
-  closedOrderMenus,
   resolveDepartmentService,
   resolveNextDepartmentMenu,
   resolveZoneMainMenu,

@@ -56,6 +56,7 @@ files:
 - docs/superpowers/plans/2026-12-23-d-a2315-closed-orders.md
 - packages/module/src/module.ts
 - packages/shared/src/menu-document/menu-document-types.ts
+- packages/venue-service/src/closed-order-menus.ts
 - packages/venue-service/src/menu-timetable.ts
 - packages/venue-service/src/menu-timetable.test.ts
 - packages/venue-service/src/index.ts
