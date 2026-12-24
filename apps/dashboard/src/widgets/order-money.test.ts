@@ -71,3 +71,25 @@ it("uses the Galician balance wording in both sales labels", async () => {
   expect(gl["sales.overpaid"]).toBe(balance);
   expect(gl["sales.overpaid_title"]).toBe(balance);
 });
+
+it.each([
+  { name: "reader", cards: [first], amount: "8.00" },
+  { name: "separate terminal", cards: [second], amount: "1.00" },
+  { name: "two cards", cards: [first, second], amount: "9.00" },
+])("starts on Cash for $name and offers the full amount", ({ cards, amount }) => {
+  setLocale("en");
+  const root = document.createElement("div");
+  const cash = {
+    method: "cash" as const,
+    maximum: amount,
+    available: true,
+    ...(cards.length === 1
+      ? { paymentId: cards[0]!.paymentId }
+      : { shares: cards.map(({ paymentId, maximum }) => ({ paymentId, amount: maximum })) }),
+  };
+  const form = cardFields([cash, ...cards], payments, amount, null, false, () => {});
+  render(form.body, root);
+  expect(root.querySelector('wt-combobox[name="drawer"]')).not.toBeNull();
+  expect(root.querySelector("wt-choice-tile")).toMatchObject({ selected: true });
+  expect(form).toMatchObject({ appliedAmount: amount, manual: false, remainder: "" });
+});
