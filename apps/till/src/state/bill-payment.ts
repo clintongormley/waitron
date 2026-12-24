@@ -2,7 +2,7 @@ import { moneyPlus } from "@waitron/ui";
 export { moneyPlus, paymentTotal, paidOnBill, cancelledRefundAmount } from "@waitron/ui";
 import { t } from "../i18n/t.js";
 import { billUnsentOf } from "./bill-unsent.js";
-import { parseDecimalInput } from "@waitron/ui";
+export { typedAmount, typedMoney, TYPED_WHOLE_DIGITS } from "@waitron/ui";
 import {
   MONEY_SCALE,
   compareDecimal,
@@ -13,7 +13,6 @@ import {
   toScale,
   type BillSetMenuState,
   type PendingDiscountView,
-  type Decimal,
 } from "@waitron/shared";
 import { isNetworkFailure } from "../api/client.js";
 import type {
@@ -66,22 +65,6 @@ export const PAYMENT_STATES: Record<BillPaymentView["state"], StringKey> = {
   failed: "bill_pay.state_failed",
   declined: "bill_pay.state_declined",
 };
-
-/** The most whole digits a typed amount takes. */
-export const TYPED_WHOLE_DIGITS = 9;
-const TYPED_AMOUNT = new RegExp(`^\\d{1,${TYPED_WHOLE_DIGITS}}(\\.\\d{1,2})?$`);
-
-export function typedAmount(value: string): string | null {
-  const typed = parseDecimalInput(value);
-  return typed !== null && TYPED_AMOUNT.test(typed) ? typed.replace(/^0+(?=\d)/, "") : null;
-}
-
-/** A typed amount at the money scale, so two spellings of one amount compare equal; null when it
- * is not an amount. */
-export function typedMoney(value: string): Decimal | null {
-  const amount = typedAmount(value);
-  return amount === null ? null : toScale(decimal(amount), MONEY_SCALE);
-}
 
 /** How it is paid. `addedTip` is what a card is charged above what is due; cash carries no tip. */
 export type PayMethod =

@@ -1,3 +1,4 @@
+import { billSettlementMessages } from "@waitron/ui";
 import { basqueKitchen } from "./strings/kitchen.js";
 import {
   conjunctionList,
@@ -1257,18 +1258,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "ca-ES-valencia": "El compte només té estos plats.",
     "gl-ES": "Estes son todos os pratos desta conta.",
   },
-  "bill.not_overpaid": {
-    en: "This bill has nothing paid over what it comes to.",
-    es: "Esta cuenta no tiene nada pagado de más.",
-    "ca-ES": "Al compte no hi ha cap import pagat de més.",
-    "gl-ES": "Nesta conta non se pagou nada de máis.",
-  },
-  "bill.overpaid_changed": {
-    en: "What this bill was paid over its total has changed.",
-    es: "Lo pagado de más en esta cuenta ha cambiado.",
-    "ca-ES": "L’import pagat de més ha canviat.",
-    "gl-ES": "Cambiou o importe pagado de máis nesta conta.",
-  },
+  ...billSettlementMessages,
   "bill.overpaid": {
     en: "This bill has been paid more than it comes to.",
     es: "Esta cuenta se ha pagado de más.",
@@ -1452,14 +1442,6 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "ca-ES": "El dispositiu no té calaix i no pot fer la devolució en efectiu.",
     "gl-ES": "Este dispositivo non ten caixón e non pode facer a devolución en efectivo.",
   },
-  "bill.refund_exceeds_payment": {
-    en: "That is more than can be refunded from this payment. A tip is refunded only with the whole payment",
-    es: "Es más de lo que se puede devolver de este pago. La propina solo se devuelve con el pago entero",
-    "ca-ES":
-      "L’import supera el que es pot retornar del pagament. La propina només es pot retornar amb el pagament sencer.",
-    "gl-ES":
-      "O importe supera o que se pode devolver deste pagamento. A propina só se devolve co pagamento enteiro.",
-  },
   "tender.refund_exceeds_payment": {
     en: "That is more than can be refunded from this payment. A tip is refunded on its own, or with all the remaining payment",
     es: "Es más de lo que se puede devolver de este pago. La propina se devuelve sola o con todo lo que queda del pago",
@@ -1561,19 +1543,6 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     es: "No se ha encontrado esa devolución",
     "ca-ES": "No s’ha trobat la devolució.",
     "gl-ES": "Non se atopou esa devolución.",
-  },
-  "tender.refund_in_progress": {
-    en: "A card refund of this payment is still waiting for the card company's answer.",
-    es: "Una devolución a tarjeta de este pago aún espera la respuesta de la compañía de la tarjeta.",
-    "ca-ES":
-      "La devolució amb targeta encara està pendent de resposta del proveïdor de la targeta.",
-    "gl-ES": "Unha devolución con tarxeta deste pagamento segue á espera do provedor da tarxeta.",
-  },
-  "bill.refund_unsupported": {
-    en: "This card payment can't be refunded automatically.",
-    es: "Este pago con tarjeta no se puede devolver automáticamente.",
-    "ca-ES": "El pagament amb targeta no es pot retornar automàticament.",
-    "gl-ES": "Este pagamento con tarxeta non se pode devolver automaticamente.",
   },
   "payment.not_refundable": {
     en: "This card payment can no longer be refunded.",

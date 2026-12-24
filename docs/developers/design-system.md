@@ -776,7 +776,7 @@ the **Pay** review and Back actions in the caller. Use `partPaidScreen()` for th
 that follows a part payment. It gives the Back label room to fit, with wrapping on narrow panels.
 
 Use [`paymentHistory(balance, locale, timeZone)`](../../packages/ui/src/bill-money/history.ts)
-for a read-only list in the venue’s time zone. Put the list and totals inside `<section class="payments">` and include `billHistoryStyles` in the component’s styles.
+for a read-only list in the venue’s time zone. To show a reason under a refund, pass a fourth argument with the row renderers and a `refundNote(refund)` function. Return an empty string to omit the note. Put the list and totals inside `<section class="payments">` and include `billHistoryStyles` in the component’s styles.
 The amount column shows money received and subtracts completed refunds.
 Keeping a tip moves money already received, so its amount appears only in the label.
 Use [`billPayBalance(balance, locale)`](../../packages/ui/src/bill-money/balance.ts) for the totals in Find a bill, View payments and the closed receipt.
@@ -903,7 +903,9 @@ For example, the counter list returns to **This device**. Mark the current choic
 
 For a bill or Find, pass `refundChoices` the offers, payments, selected id, busy flag and selection callback. Use `cash` for Cash and the payment id for a card. Pass the requested amount to cap the displayed limits. A single available method appears as text when it is the only offer.
 
-For refund choices, pass [`wayLines(rows, chosen, locale, options)`](../../packages/ui/src/bill-money/way-lines.ts) the rows in display order and the selected row’s id. Include `wayLinesStyles` for the Give money back layout on the dashboard and till. The till’s bill refund dialog and tip sheet keep their own layouts. Pass the staff member’s language as `locale`. It sets the group’s spoken name and the limits. Give each row a name, detail, maximum amount (`most`) and `choose` callback. If you pass a single row without a reason, only its name appears, as plain text. A reason disables that row and appears beneath it. The group has a spoken name only. Pass `label` to replace the default Refund method. Pass `busy` to disable all choices while submitting.
+When the box supplies refund destinations, use [`refundChoices(offers, payments, options)`](../../packages/ui/src/bill-money/way-lines.ts). Pass the staff language (`locale`), selected id (`chosen`), a method description (`detail`), a refusal formatter (`reason`) and a callback that receives the selected offer (`choose`). Set `requested` to cap each limit and `busy` to disable choices during submission.
+
+For rows you build yourself, pass [`wayLines(rows, chosen, locale, options)`](../../packages/ui/src/bill-money/way-lines.ts) the rows in display order and the selected row’s id. Include `wayLinesStyles` for the Give money back layout on the dashboard and till. The till’s bill refund dialog and tip sheet keep their own layouts. Pass the staff member’s language as `locale`. It sets the group’s spoken name and the limits. Give each row a name, detail, maximum amount (`most`) and `choose` callback. If you pass a single row without a reason, only its name appears, as plain text. A reason disables that row and appears beneath it. The group has a spoken name only. Pass `label` to replace the default Refund method. Pass `busy` to disable all choices while submitting.
 
 `wt-choice-tile` exposes its own pressed state and native click, so a group can allow one choice or
 several without changing the tile. For a plain tile with the tick at the end, `centered` keeps the
@@ -2491,6 +2493,10 @@ For Cash, pass the step’s feedback and render root to `cashPay`. Set `ready` f
 including any pending quote. Pass a short quote as `short` and a field refusal from a payment
 request as `error`. `CashPayHost` supplies the feedback, root and local shortfall for screens
 that calculate change themselves.
+
+Use [`amountField`](../../packages/ui/src/bill-money/amount-field.ts) for a refund with the device keyboard. Pass `name`, `label`, `locale`, `value` and a `change` handler. Render its `field` and read the decimal string from `event.detail.value`. The till wrapper sets `keypad: true` and calls `setEditing` as focus moves to and from the keypad.
+
+Use [`terminalStep`](../../packages/ui/src/bill-money/terminal-step.ts) with the formatted total, locale and Back label. Render its `body`, `footer.main` and `footer.others`. Track the switch with `confirm`. On Record, set `attempted` and send only if `confirmed` is true. Set `sending` during the request. The till supplies its early press guard and any PIN hint. Include `refundStepStyles` for the step layout and amount, and `fieldFeedbackStyles` for the confirmation error.
 
 On the till, use [`amountEntry`](shared-pieces.md#fields-and-forms) to put the keypad with an
 amount field. A centred entry (`centered: true`) hides the field's own label: render the `label` it returns, the

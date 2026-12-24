@@ -1,5 +1,5 @@
 import { css, unsafeCSS } from "lit";
-import { fieldFeedbackStyles, wayLinesStyles } from "@waitron/ui";
+import { fieldFeedbackStyles, refundStepStyles, wayLinesStyles } from "@waitron/ui";
 import { emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import { compactPadWidth } from "./numeric-pad.js";
@@ -33,18 +33,6 @@ export const giveBackStyles = css`
     border: none;
     min-width: 0;
   }
-  legend,
-  .heading {
-    font-weight: var(--wt-font-weight-bold);
-    margin-bottom: var(--wt-space-2);
-  }
-  [data-left][slot="above"],
-  [data-remainder] {
-    color: var(--wt-color-text-muted);
-    font-size: var(--wt-font-size-md);
-    margin: 0 0 var(--wt-space-2);
-    text-align: center;
-  }
   .muted,
   .reason {
     color: var(--wt-color-text-muted);
@@ -53,15 +41,7 @@ export const giveBackStyles = css`
   .terminal-confirmation {
     display: grid;
   }
-  .body-step {
-    display: flex;
-    flex-direction: column;
-    gap: var(--wt-space-3);
-  }
-  .total {
-    font-size: var(--wt-font-size-lg);
-    font-weight: var(--wt-font-weight-bold);
-  }
+  ${refundStepStyles}
   :where(div).choice {
     display: flex;
     flex-direction: column;

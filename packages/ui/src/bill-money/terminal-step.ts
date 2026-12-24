@@ -1,0 +1,98 @@
+import { css, html, nothing } from "lit";
+import type { DirectiveResult } from "lit/directive.js";
+import "../components/wt-switch.js";
+import "../components/wt-button.js";
+import { billMoneyWords } from "../i18n/bill-money-strings.js";
+
+export function terminalStep(state: {
+  locale: string;
+  total: string;
+  confirmed: boolean;
+  attempted: boolean;
+  sending: boolean;
+  pinHint?: string;
+  pressGuard?: DirectiveResult;
+  cancelSlot?: "cancel";
+  backLabel: string;
+  confirm: (checked: boolean) => void;
+  back: () => void;
+  record: () => void;
+}) {
+  const { total } = state;
+  const words = billMoneyWords(state.locale);
+  const missing = state.attempted && !state.confirmed;
+  const body = html`<div class="body-step" data-terminal>
+    <p class="heading">${words["give_back.terminal_heading"]}</p>
+    <p class="total">${total}</p>
+    <p>${words["give_back.terminal_explain"].replace("{amount}", () => total)}</p>
+    <div class="terminal-confirmation">
+      <wt-switch
+        name="terminal-done"
+        required
+        .label=${words["give_back.terminal_done"].replace("{amount}", () => total)}
+        .checked=${state.confirmed}
+        .disabled=${state.sending}
+        @wt-change=${(event: CustomEvent<{ checked: boolean }>) => {
+          event.stopPropagation();
+          state.confirm(event.detail.checked);
+        }}
+      ></wt-switch>
+      ${
+        missing
+          ? html`<p class="error" data-terminal-error role="alert">
+              ${words["give_back.terminal_required"]}
+            </p>`
+          : nothing
+      }
+    </div>
+    ${state.pinHint ? html`<p class="muted">${state.pinHint}</p>` : nothing}
+  </div>`;
+  return {
+    body,
+    footer: {
+      main: html`<wt-button
+        variant="primary"
+        data-record
+        ${state.pressGuard ?? nothing}
+        .loading=${state.sending}
+        .disabled=${state.sending || missing}
+        @click=${state.record}
+        >${words["give_back.terminal_record"]}</wt-button
+      >`,
+      others: [
+        html`<wt-button
+          variant="secondary"
+          slot=${state.cancelSlot ?? nothing}
+          data-terminal-back
+          .disabled=${state.sending}
+          @click=${state.back}
+          >${state.backLabel}</wt-button
+        >`,
+      ],
+    },
+  };
+}
+
+export const refundStepStyles = css`
+  legend,
+  .heading {
+    font-weight: var(--wt-font-weight-bold);
+    margin-bottom: var(--wt-space-2);
+  }
+  [data-left][slot="above"],
+  [data-remainder] {
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-md);
+    margin: 0 0 var(--wt-space-2);
+    text-align: center;
+  }
+  .body-step {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wt-space-3);
+  }
+  .total {
+    font-size: var(--wt-font-size-lg);
+    font-weight: var(--wt-font-weight-bold);
+  }
+`;

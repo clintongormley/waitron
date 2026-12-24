@@ -1068,6 +1068,17 @@ it("checks a lost card answer only for the matching bill and a permitted cashier
   const resolve = (cookie: string, order = billId) =>
     send(app, cookie, "POST", `/management-api/orders/${order}/refunds/${id}/resolve`, {});
   const viewer = await sessionHolding(venue.db, ["report.view"]);
+  expect(
+    await send(app, viewer.cookie, "GET", `/management-api/orders/${billId}/money`),
+  ).toMatchObject({
+    status: 200,
+    json: {
+      billNumber: 1,
+      payments: expect.arrayContaining([
+        expect.objectContaining({ refunds: [expect.objectContaining({ id, dashboard: true })] }),
+      ]),
+    },
+  });
   expect(await resolve(viewer.cookie)).toMatchObject({
     status: 403,
     json: { code: "authorization.not_permitted", params: { permission: "payment.take" } },
@@ -1151,7 +1162,18 @@ it("keeps cash and clock refusals on the dashboard refund route and replays one 
   const attendance = () =>
     venue.db.select().from(staffActivity).where(eq(staffActivity.personId, venue.adminId));
   const before = await attendance();
-  const first = await submit();
+  const release = venue.card.holdNextRefund();
+  const sending = submit();
+  try {
+    await heldSendOf(card.id);
+    expect(await submit({ submissionId: randomUUID() })).toMatchObject({
+      status: 409,
+      json: { code: "bill.refund_in_progress" },
+    });
+  } finally {
+    release();
+  }
+  const first = await sending;
   expect(first).toMatchObject({ status: 200, json: { refund: { state: "completed" } } });
   expect(await submit()).toMatchObject({ status: 200, json: { refund: first.json.refund } });
   expect(providerRefundsOf(card.id)).toMatchObject([{ amount: 500 }]);
@@ -1355,6 +1377,14 @@ it("keeps the day-close settlement and shows the extra until the card refund com
     json: { refund: { state: "pending" }, balance: { status: "settled" } },
   });
   expect(await tendersOfBill(venue, billId)).toMatchObject([{ method: "card", amount: 1000 }]);
+  const balance = await inTx(venue, (tx) =>
+    readBillBalance(tx, billId, { now: new Date(askedAt) }),
+  );
+  const pending = balance.payments
+    .flatMap((payment) => payment.refunds)
+    .find((row) => row.state === "pending");
+  expect(pending).toBeDefined();
+  expect(pending).not.toHaveProperty("dashboard");
   const settledAt = venue.db
     .select({ at: workingOrders.settledAt })
     .from(workingOrders)

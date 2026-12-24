@@ -49,7 +49,7 @@ export function mountOrderMoneyApi(app: Hono, deps: OrdersApiDeps, log: Logger):
       return c.json(
         await withTransaction(deps.db, async (tx) => {
           await visibleOrderPerson(deps.cfg.nodeId, tx, sessionId, id);
-          return readBillBalance(tx, id, { showTimeZone: true, now: new Date() });
+          return readBillBalance(tx, id, { dashboard: true, showTimeZone: true, now: new Date() });
         }),
       );
     }),

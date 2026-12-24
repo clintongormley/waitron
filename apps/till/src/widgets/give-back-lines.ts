@@ -8,7 +8,12 @@ import {
   formatMoney,
   subtractDecimal,
 } from "@waitron/shared";
-import { wayLines, groupError, type WtDialog } from "@waitron/ui";
+import {
+  refundChoices as sharedChoices,
+  refundMethodName as methodName,
+  groupError,
+  type WtDialog,
+} from "@waitron/ui";
 import "@waitron/ui/src/components/wt-dish-pick-row.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
 import "@waitron/ui/src/components/wt-stepper.js";
@@ -235,15 +240,10 @@ export function refundFooter(actions: TemplateResult): TemplateResult {
 }
 
 export function refundMethodName(cash: boolean, last4?: string | null) {
-  if (cash) return t("tender.cash");
-  return last4 ? fill(t("bill_refund.card_digits"), { last4 }) : t("tender.card");
+  return methodName(currentLocale(), cash, last4);
 }
 
-export function refundMaximum(maximum: string, requested?: string | null) {
-  return requested && compareDecimal(decimal(requested), decimal(maximum)) < 0
-    ? requested
-    : maximum;
-}
+export { refundMaximum } from "@waitron/ui";
 
 export function refundChoices(
   offers: readonly RefundDestination[],
@@ -253,23 +253,20 @@ export function refundChoices(
   choose: (offer: RefundDestination) => void,
   requested?: string | null,
 ) {
-  const rows = offers.map((offer) => {
-    const cash = offer.method === "cash";
-    const payment = payments.find((p) => p.id === offer.paymentId);
-    return {
-      id: cash ? "cash" : offer.paymentId!,
-      name: refundMethodName(cash, payment?.cardLast4),
-      detail: t(
-        cash
+  return sharedChoices(offers, payments, {
+    locale: currentLocale(),
+    chosen,
+    busy,
+    choose,
+    requested,
+    reason: codeMessage,
+    detail: (offer, payment) =>
+      t(
+        offer.method === "cash"
           ? "give_back.way_cash"
           : payment?.entry === "manual"
             ? "give_back.way_terminal"
             : "give_back.way_reader",
       ),
-      most: refundMaximum(offer.maximum, requested),
-      reason: offer.available ? undefined : codeMessage(offer.reason?.code ?? ""),
-      choose: () => choose(offer),
-    };
   });
-  return wayLines(rows, chosen, currentLocale(), { busy });
 }

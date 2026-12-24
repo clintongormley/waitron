@@ -1,3 +1,4 @@
+import { paidOrder } from "./order-detail-dialog.test-fixture.js";
 import { getCountryPack } from "@waitron/country-packs";
 import { page, userEvent } from "vitest/browser";
 import { afterEach, expect, it, vi } from "vitest";
@@ -1334,5 +1335,257 @@ it("says who closed a party when the closer was not recorded", async () => {
   await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Soup"));
   expect(el.shadowRoot!.textContent).toContain(
     fill("orders.detail.closed_by", { name: t("orders.staff_unknown") }),
+  );
+});
+
+it("starts a paid bill with its balance and one payment history and clears both on switching orders", async () => {
+  setLocale("en-GB");
+  const api = {
+    liveData: new LiveData(),
+    getOrder: async (id: string) =>
+      id === "bill-1"
+        ? { ...detail, row: { ...detail.row, status: "paid" } }
+        : { ...detail, row: { ...detail.row, id } },
+    getOrderMoney: async (id: string) => {
+      const { balance } = paidOrder();
+      const card = balance.payments[0]!;
+      return {
+        ...balance,
+        timeZone: "Europe/Madrid",
+        overpaid: id === "bill-1" ? "5.00" : "0.00",
+        payments: [
+          {
+            ...card,
+            cardLast4: "0007",
+            refunds: [
+              {
+                reason: es["sales.overpaid"],
+                state: "completed",
+                appliedAmount: "2.00",
+                tipAmount: "0.00",
+                createdAt: detail.row.at,
+                completedAt: detail.row.at,
+              },
+              {
+                reason: "Cold soup",
+                state: "completed",
+                appliedAmount: "1.00",
+                tipAmount: "0.00",
+                createdAt: detail.row.at,
+                completedAt: detail.row.at,
+              },
+            ],
+          },
+          { ...card, id: "failed", state: "declined", receivedAt: null },
+        ],
+      };
+    },
+  } as unknown as DashboardApi;
+  const { el } = await mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
+    api,
+    orderId: "bill-1",
+  });
+  const root = el.shadowRoot!;
+  await expect
+    .poll(() => root.querySelector("[data-pay-overpaid]")?.textContent ?? "")
+    .toContain("5.00");
+  expect(root.querySelector("section [data-history]")?.closest("section")).toBe(
+    root.querySelector("section"),
+  );
+  expect(root.querySelector(".payments h3")?.textContent).toBe("Payments");
+  expect(root.querySelector("wt-menu-row")?.label).toContain("0007");
+  expect
+    .soft(
+      [...root.querySelectorAll("wt-menu-row")].some((row) =>
+        String(row.description).includes("Reason: Cold soup"),
+      ),
+    )
+    .toBe(true);
+  expect.soft(root.querySelector(".payments ul")?.textContent).not.toContain(es["sales.overpaid"]);
+  expect.soft(root.querySelector("wt-dialog")!.descriptionSubtitle).toBe(true);
+  expect.soft(getComputedStyle(root.querySelector(".payments h3")!).marginTop).toBe("16px");
+  expect.soft(root.querySelector('[data-refund-state="declined"]')).toBeTruthy();
+  expect(root.querySelector("wt-dialog")!.description).toContain("14:00");
+  expect(root.textContent).not.toContain("Wrong card");
+  el.orderId = "bill-2";
+  await expect.poll(() => root.textContent).toContain("Wrong card");
+  expect(root.querySelector("[data-pay-balance], [data-history]")).toBeNull();
+});
+
+it("clears a failed balance read when a kept tip arrives without a new order read", async () => {
+  const liveData = new LiveData();
+  const api = {
+    liveData,
+    getOrder: async () => ({ ...detail, row: { ...detail.row, status: "paid" } }),
+    getOrderMoney: vi
+      .fn()
+      .mockRejectedValueOnce(new Error())
+      .mockResolvedValue({
+        total: "30.00",
+        received: "30.00",
+        keeps: [{ at: detail.row.at, amount: "5.00", by: "Ana" }],
+        tips: "5.00",
+        reserved: "0.00",
+        outstanding: "0.00",
+        overpaid: "0.00",
+        payments: [],
+      }),
+  } as unknown as DashboardApi;
+  const { el } = await mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
+    api,
+    orderId: "bill-1",
+  });
+  const root = el.shadowRoot!;
+  const failure = () => root.querySelector("[data-first-read-failed]");
+  await expect.poll(failure).not.toBeNull();
+  expect(root.textContent).toContain("Order details could not be loaded.");
+  liveData.invalidate([{ type: "bill_kept_tips", id: "tip" }]);
+  await expect.poll(() => root.querySelector("[data-pay-tip-total]")).not.toBeNull();
+  expect(root.querySelector("[data-history]")?.closest("ul")).toBeTruthy();
+  expect(failure()).toBeNull();
+});
+
+it.each(["allowed", "sign in", "remount", "stop", "changed"])(
+  "keeps the displayed excess once with payment.take: %s",
+  async (mode) => {
+    setLocale("en");
+    const balance = { ...paidOrder().balance, payments: [], refundDestinations: undefined };
+    const settled = { ...balance, received: "30.00", tips: "5.00", overpaid: "0.00" };
+    const keepOrderOverpayment = vi.fn(async () => {
+      if (mode === "changed") throw Object.assign(new Error(), { code: "bill.overpaid_changed" });
+      return settled;
+    });
+    const api = {
+      liveData: new LiveData(),
+      getOrder: async () => ({ ...detail, row: { ...detail.row, status: "paid" } }),
+      getOrderMoney: async () => (keepOrderOverpayment.mock.calls.length ? settled : balance),
+      keepOrderOverpayment,
+    } as unknown as DashboardApi;
+    let allowed = mode === "allowed";
+    let saved: unknown;
+    const signIn = vi.fn(async ({ handOver }: { handOver: { value: unknown } }) => {
+      if (mode === "stop") return "stopped";
+      saved = handOver.value;
+      allowed = true;
+      if (mode === "remount") el.remove();
+      return "signed-in";
+    });
+    const permissionContinuation = {
+      snapshot: () => ({ permissions: allowed ? ["payment.take"] : [] }),
+      signIn,
+      takeHandOver: (key: string) => {
+        if (key !== "orders.settlement") return;
+        const value = saved;
+        saved = undefined;
+        return value;
+      },
+    };
+    const open = () =>
+      mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
+        api,
+        orderId: "bill-1",
+        mayReprint: () => true,
+        permissionContinuation:
+          permissionContinuation as unknown as import("@waitron/dashboard-kit").DashboardPermissionContinuation,
+      });
+    let { el } = await open();
+    const button = () => el.shadowRoot!.querySelector<HTMLElement>("[data-keep-tip]");
+    await expect.poll(() => button()?.textContent?.trim()).toMatch(/Keep .*5\.00.* as tip/);
+    const actions = () => el.shadowRoot!.querySelectorAll("wt-form-actions wt-button");
+    expect(actions()).toHaveLength(2);
+    button()!.click();
+    await el.updateComplete;
+    if (mode === "allowed") expect(signIn).not.toHaveBeenCalled();
+    else
+      expect(signIn).toHaveBeenCalledWith(expect.objectContaining({ permission: "payment.take" }));
+    if (mode === "stop") {
+      await expect.poll(() => button()?.hasAttribute("disabled")).toBe(false);
+      expect(keepOrderOverpayment).not.toHaveBeenCalled();
+      return;
+    }
+    if (mode === "changed") {
+      await expect
+        .poll(() => el.shadowRoot!.querySelector("wt-form-actions")?.error)
+        .toContain("has changed");
+      expect(button()).toBeNull();
+      expect(actions()).toHaveLength(2);
+      expect(actions()[1]?.textContent?.trim()).toBe(t("orders.print_document.title_dialog"));
+      expect(actions()[0]?.slot).toBe("cancel");
+      return;
+    }
+    if (mode === "remount") ({ el } = await open());
+    await expect.poll(() => el.shadowRoot!.querySelector("[data-pay-tip-total]")).not.toBeNull();
+    expect(button()).toBeNull();
+    expect(keepOrderOverpayment).toHaveBeenCalledExactlyOnceWith(
+      "bill-1",
+      expect.any(String),
+      "5.00",
+    );
+    if (mode !== "allowed")
+      expect(keepOrderOverpayment.mock.calls[0]).toContain(
+        (signIn.mock.calls[0]![0].handOver.value as { submissionId: string }).submissionId,
+      );
+  },
+);
+
+it.each(["dashboard", "till", "failed"])("refreshes a pending %s refund", async (source) => {
+  const dashboard = source !== "till";
+  const outcome = source === "failed" ? "failed" : "completed";
+  let tillCompleted = false;
+  setLocale("en");
+  const resolveOrderRefund = vi.fn(async () => ({ outcome }));
+  const api = {
+    liveData: new LiveData(),
+    getOrder: async () => ({ ...detail, row: { ...detail.row, status: "paid" } }),
+    getOrderMoney: async () => {
+      const done = tillCompleted || resolveOrderRefund.mock.calls.length > 0;
+      const { balance } = paidOrder();
+      const completed = done && outcome === "completed";
+      return {
+        ...balance,
+        received: completed ? "30.00" : "35.00",
+        overpaid: completed ? "0.00" : "5.00",
+        payments: [
+          {
+            ...balance.payments[0],
+            refunds: [
+              {
+                id: "refund-2",
+                ...(dashboard && { dashboard: true }),
+                state: done ? outcome : "pending",
+                appliedAmount: "5.00",
+                tipAmount: "0.00",
+                createdAt: detail.row.at,
+                completedAt: completed ? detail.row.at : null,
+              },
+            ],
+          },
+        ],
+      };
+    },
+    resolveOrderRefund,
+  } as unknown as DashboardApi;
+  const { el } = await mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
+    api,
+    orderId: "bill-1",
+    mayReprint: () => true,
+    permissionContinuation: {
+      snapshot: () => ({ permissions: ["payment.take"] }),
+      takeHandOver: () => undefined,
+    } as unknown as import("@waitron/dashboard-kit").DashboardPermissionContinuation,
+  });
+  const root = el.shadowRoot!;
+  await expect.poll(() => root.textContent).toContain("Waiting for the card provider");
+  expect(root.querySelector("[data-keep-tip]")).toBeNull();
+  const check = root.querySelector<HTMLElement>("wt-form-actions wt-button:last-child");
+  expect(check?.textContent?.trim()).toBe("Check again");
+  tillCompleted = !dashboard;
+  check!.click();
+  await expect.poll(() => root.textContent).not.toContain("Waiting for the card provider");
+  if (dashboard) expect(resolveOrderRefund).toHaveBeenCalledExactlyOnceWith("bill-1", "refund-2");
+  else expect(resolveOrderRefund).not.toHaveBeenCalled();
+  expect(root.querySelector("wt-form-actions")?.textContent).not.toContain("Check again");
+  expect(root.querySelector("wt-form-actions")?.error).toBe(
+    outcome === "failed" ? "The refund failed. No money was refunded by this attempt." : "",
   );
 });

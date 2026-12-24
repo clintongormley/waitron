@@ -7,6 +7,8 @@ Se Vendas perde a conexión co servidor, escolle **Téntao de novo** unha vez pa
 
 O aviso conta todas as contas pagadas de máis que seguen pendentes. En **Pagado de máis, sen resolver** podes ver as que abriches nos días seleccionados.
 
+Abre unha conta pechada da lista para deixar todo o importe pagado de máis como propina ou devolver unha parte ou todo a unha tarxeta. Fai a devolución a unha tarxeta de cada vez. Se usaches un datáfono independente, fai a devolución nese datáfono antes de confirmala aquí. Para devolver cartos en efectivo, usa a caixa.
+
 Ao contar o caixón, lembra que **Efectivo** xa desconta as **Devolucións en efectivo de pagamentos con tarxeta**. Se as restas outra vez, contarás de menos.
 
 ## Consulta os axustes dunha persoa {#open-adjustment-entries}

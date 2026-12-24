@@ -155,6 +155,8 @@ files:
 
 ## PR 1b screen · Keep as tip and card refunds
 
+On 24 December at 01:18 the watcher cleared marking dashboard refunds in the balance. Check again asks the box to resolve only those refunds. For a till refund it refreshes the bill.
+
 Settled bills only. Only cards are offered until PR 1c, so a single card is plain text, not a choice, and with two the first listed is chosen, as on the till when Cash is not offered (`give-back-dialog.ts:309-320`). Until PR 1c a bill paid only in cash shows Keep as tip alone (03n), and the warning keeps "Settle them in Find a bill or receipt on a till".
 
 - Share the offer mapping from `give-back-lines.ts` (`refundChoices`,
@@ -171,13 +173,20 @@ Settled bills only. Only cards are offered until PR 1c, so a single card is plai
   - After line 2900 add "A closed bill (View details, Refund)" with drawings 02 and 03. Record approval only once the owner gives it.
   - Line 2751: after "the same on a day and on a range." add "Each bill is a link that opens it over the page."
 
+On 24 December at 02:05 the watcher cleared up to 1,110 product and 900 test additions for the review fixes, including a browser check that sign-in carries the refund without a discard prompt. The dashboard reads the bill name and number with the balance for drawings 02 and 03b.
+
+On 24 December at 02:55 the watcher cleared up to 1,300 product and 1,100 test additions for the eleven findings from Lane P.
+
 Land-check:
-product: 420-600
-tests: 400-540
+product: 420-1300
+tests: 400-1100
 files:
+- apps/dashboard/src/api/client-routes.test.ts
+- apps/dashboard/src/api/live-queries.ts
 - apps/dashboard/src/api/orders-api.ts
 - apps/dashboard/src/api/reporting-api.ts
 - apps/dashboard/src/dashboard-app.test.ts
+- apps/dashboard/src/dashboard-app.permission-continuation.test.ts
 - apps/dashboard/src/dashboard-app.ts
 - apps/dashboard/src/i18n/codes.test.ts
 - apps/dashboard/src/i18n/codes.ts
@@ -194,15 +203,22 @@ files:
 - apps/dashboard/src/widgets/order-detail-dialog*.ts
 - apps/dashboard/src/widgets/order-money*.ts
 - apps/dashboard/src/widgets/overpaid-bills*.ts
+- apps/server/src/order-money-api.ts
+- apps/server/src/bill-balance.ts
+- apps/server/src/bill-refunds.card.test.ts
 - apps/server/src/guide/*/sales.md
 - apps/server/src/guide/*/table-service.md
+- apps/till/src/i18n/codes.ts
 - apps/till/src/i18n/strings.ts
 - apps/till/src/i18n/strings/corrections*.ts
+- apps/till/src/i18n/strings/find-bill*.ts
 - apps/till/src/screens/find-tip-sheet.ts
+- apps/till/src/state/bill-payment.ts
 - apps/till/src/widgets/bill-refund-dialog.ts
 - apps/till/src/widgets/give-back-dialog.ts
 - apps/till/src/widgets/give-back-lines.ts
 - apps/till/src/widgets/give-back-steps.ts
+- apps/till/src/widgets/give-back-styles.ts
 - apps/till/src/widgets/give-back-under-way.ts
 - apps/till/src/widgets/till-amount-entry.ts
 - docs/backlog/payments.md

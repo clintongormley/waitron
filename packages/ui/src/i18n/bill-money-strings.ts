@@ -3,6 +3,21 @@ export function billMoneyWords(locale: string) {
     case "es":
     case "es-ES":
       return {
+        "tender_refund.failed": "La devolución ha fallado. Este intento no ha devuelto dinero.",
+        "bill_refund.amount": "Importe a devolver",
+        "bill_refund.amount_invalid": "El importe debe ser mayor que 0 y de hasta {amount}.",
+        "refund.provider_balance_unavailable":
+          "El proveedor de pagos aún no puede hacer esta devolución.",
+        "give_back.amount": "A devolver",
+        "give_back.way_terminal": "En el datáfono aparte",
+        "give_back.change_amount": "Este importe no se puede devolver de esta forma.",
+        "give_back.uw_left": "Quedan {amount} por devolver.",
+        "give_back.terminal_heading": "Devuélvelo en el datáfono aparte",
+        "give_back.terminal_explain":
+          "Esta tarjeta se cobró en un datáfono aparte, así que Waitron no puede devolverla por sí mismo. Devuelve ahora {amount} en ese datáfono y luego confírmalo aquí.",
+        "give_back.terminal_done": "He devuelto {amount} en el datáfono aparte",
+        "give_back.terminal_required": "Confirma que has devuelto el dinero en el datáfono aparte.",
+        "give_back.terminal_record": "Registrar la devolución",
         "bill_pay.method_booking": "Pago de la reserva",
         "bill_pay.refund_failed_row": "No se completó",
         "bill_pay.refund_waiting": "Esperando al proveedor de pagos",
@@ -35,9 +50,27 @@ export function billMoneyWords(locale: string) {
         "give_back.how": "Cómo devolver",
         "give_back.method_limit": "hasta {amount}",
       };
-    case "ca-ES":
     case "ca-ES-valencia":
+    case "ca-ES":
       return {
+        "bill_refund.amount": "Import per retornar",
+        "bill_refund.amount_invalid": "L’import ha de ser superior a 0 i de fins a {amount}.",
+        "refund.provider_balance_unavailable":
+          "El proveïdor de la targeta encara no pot fer la devolució.",
+        "tender_refund.failed":
+          locale === "ca-ES-valencia"
+            ? "No s’ha pogut fer la devolució. Este intent no ha retornat cap import."
+            : "No s’ha pogut fer la devolució. Aquest intent no ha retornat cap import.",
+        "give_back.amount": "Import per retornar",
+        "give_back.way_terminal": "A l’altre datàfon",
+        "give_back.change_amount": "Aquest import no es pot retornar així.",
+        "give_back.uw_left": "Queden {amount} per retornar.",
+        "give_back.terminal_heading": "Fes la devolució a l’altre datàfon",
+        "give_back.terminal_explain":
+          "El pagament amb targeta es va fer en un altre datàfon i Waitron no el pot retornar. Retorna {amount} en aquell datàfon i confirma-ho aquí.",
+        "give_back.terminal_done": "He retornat {amount} a l’altre datàfon",
+        "give_back.terminal_required": "Confirma que has retornat els diners a l’altre datàfon.",
+        "give_back.terminal_record": "Registra la devolució",
         "bill_pay.method_booking": "Pagament de la reserva",
         "bill_pay.refund_failed_row": "No s’ha completat",
         "bill_pay.refund_waiting": "Pendent de resposta del proveïdor de la targeta",
@@ -69,9 +102,37 @@ export function billMoneyWords(locale: string) {
         "give_back.discount": "Descompte",
         "give_back.how": "Com retornar",
         "give_back.method_limit": "fins a {amount}",
+        ...(locale === "ca-ES-valencia"
+          ? {
+              "give_back.way_terminal": "En l’altre datàfon",
+              "give_back.change_amount": "Este import no es pot retornar així.",
+              "give_back.terminal_heading": "Fes la devolució en l’altre datàfon",
+              "give_back.terminal_explain":
+                "El pagament amb targeta es va fer en un altre datàfon i Waitron no el pot retornar. Retorna {amount} en aquell datàfon i confirma-ho ací.",
+              "give_back.terminal_done": "He retornat {amount} en l’altre datàfon",
+              "give_back.terminal_required":
+                "Confirma que has retornat els diners en l’altre datàfon.",
+            }
+          : {}),
       };
     case "gl-ES":
       return {
+        "give_back.terminal_done": "Devolvín {amount} no outro datáfono",
+        "give_back.terminal_explain":
+          "O pagamento fíxose noutro datáfono e Waitron non o pode devolver. Devolve {amount} nese datáfono e confírmao aquí.",
+        "bill_refund.amount": "Importe que se devolve",
+        "bill_refund.amount_invalid": "O importe debe ser maior ca 0 e de ata {amount}.",
+        "refund.provider_balance_unavailable":
+          "O provedor da tarxeta aínda non pode facer esta devolución.",
+        "tender_refund.failed":
+          "Non se puido facer a devolución. Non se devolveu ningún importe neste intento.",
+        "give_back.amount": "Importe que se devolve",
+        "give_back.change_amount": "Non se pode devolver este importe deste xeito.",
+        "give_back.uw_left": "Quedan {amount} por devolver.",
+        "give_back.way_terminal": "No outro datáfono",
+        "give_back.terminal_heading": "Devolve o importe no outro datáfono",
+        "give_back.terminal_record": "Rexistra a devolución",
+        "give_back.terminal_required": "Confirma que devolviches o importe no outro datáfono.",
         "bill_pay.method_booking": "Pagamento da reserva",
         "bill_pay.refund_failed_row": "Non se completou",
         "bill_pay.refund_waiting": "Á espera do provedor de tarxetas",
@@ -106,6 +167,21 @@ export function billMoneyWords(locale: string) {
       };
     default:
       return {
+        "bill_refund.amount": "Amount to refund",
+        "bill_refund.amount_invalid": "The amount must be over 0 and up to {amount}.",
+        "refund.provider_balance_unavailable": "The card provider cannot refund this yet.",
+        "tender_refund.failed": "The refund failed. No money was refunded by this attempt.",
+        "give_back.amount": "Refund",
+        "give_back.way_terminal": "On the separate card terminal",
+        "give_back.change_amount": "This amount cannot be refunded this way.",
+        "give_back.uw_left": "{amount} left to refund.",
+        "give_back.terminal_heading": "Refund it on the separate card terminal",
+        "give_back.terminal_explain":
+          "This card was keyed on a separate card terminal, so Waitron cannot refund it itself. Refund {amount} on that terminal now, then confirm it here.",
+        "give_back.terminal_done": "I have refunded {amount} on the separate card terminal",
+        "give_back.terminal_required":
+          "Confirm you have refunded the money on the separate card terminal.",
+        "give_back.terminal_record": "Record the refund",
         "bill_pay.method_booking": "Booking payment",
         "bill_pay.refund_failed_row": "Did not go through",
         "bill_pay.refund_waiting": "Waiting for the card provider",
@@ -146,3 +222,39 @@ export function billMoneyWords(locale: string) {
 export function fill(text: string, values: Record<string, string>): string {
   return text.replace(/\{(\w+)\}/g, (whole, key: string) => values[key] ?? whole);
 }
+
+export const billSettlementMessages = {
+  "bill.not_overpaid": {
+    en: "This bill has nothing paid over what it comes to.",
+    es: "Esta cuenta no tiene nada pagado de más.",
+    "ca-ES": "Al compte no hi ha cap import pagat de més.",
+    "gl-ES": "Nesta conta non se pagou nada de máis.",
+  },
+  "bill.overpaid_changed": {
+    en: "What this bill was paid over its total has changed.",
+    es: "Lo pagado de más en esta cuenta ha cambiado.",
+    "ca-ES": "L’import pagat de més ha canviat.",
+    "gl-ES": "Cambiou o importe pagado de máis nesta conta.",
+  },
+  "bill.refund_exceeds_payment": {
+    en: "That is more than can be refunded from this payment. A tip is refunded only with the whole payment",
+    es: "Es más de lo que se puede devolver de este pago. La propina solo se devuelve con el pago entero",
+    "ca-ES":
+      "L’import supera el que es pot retornar del pagament. La propina només es pot retornar amb el pagament sencer.",
+    "gl-ES":
+      "O importe supera o que se pode devolver deste pagamento. A propina só se devolve co pagamento enteiro.",
+  },
+  "tender.refund_in_progress": {
+    en: "A card refund of this payment is still waiting for the card company's answer.",
+    es: "Una devolución a tarjeta de este pago aún espera la respuesta de la compañía de la tarjeta.",
+    "ca-ES":
+      "La devolució amb targeta encara està pendent de resposta del proveïdor de la targeta.",
+    "gl-ES": "Unha devolución con tarxeta deste pagamento segue á espera do provedor da tarxeta.",
+  },
+  "bill.refund_unsupported": {
+    en: "This card payment can't be refunded automatically.",
+    es: "Este pago con tarjeta no se puede devolver automáticamente.",
+    "ca-ES": "El pagament amb targeta no es pot retornar automàticament.",
+    "gl-ES": "Este pagamento con tarxeta non se pode devolver automaticamente.",
+  },
+} as const;

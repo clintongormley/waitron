@@ -1,11 +1,15 @@
 import { html, nothing } from "lit";
 import { formatBusinessDate } from "@waitron/dashboard-kit";
 import { formatMoney } from "@waitron/shared";
-import type { DataTableColumn } from "@waitron/ui";
+import { DialogEntryHistory, UrlStateController, type DataTableColumn } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-banner.js";
 import type { OverpaidReport } from "../api/reporting-api.js";
 import { overpaidNotice } from "../i18n/alerts.js";
-import { currentLocale, fill, t } from "../i18n/t.js";
+import { currentLocale, t } from "../i18n/t.js";
+import { dashboardPath, orderDetailPath } from "../navigation.js";
+import "./order-detail-dialog.js";
+import { billLabel } from "./order-money.js";
+import type { SalesScreen } from "../screens/dashboard-sales-screen.js";
 import { renderMetric } from "./metric-row.js";
 
 export function renderOverpaidWarning(report?: Pick<OverpaidReport, "count" | "allIssued">) {
@@ -26,16 +30,49 @@ export function renderCashRefunds(amount?: string) {
 }
 
 type Row = OverpaidReport["rows"][number];
-export function renderOverpaidBills(report: OverpaidReport) {
+export class OverpaidBills {
+  readonly #url: UrlStateController;
+  readonly #history: DialogEntryHistory;
+  #opener?: HTMLElement;
+
+  constructor(private readonly host: SalesScreen) {
+    this.#url = new UrlStateController(host, () => host.requestUpdate(), dashboardPath);
+    this.#history = new DialogEntryHistory(this.#url, "order");
+  }
+
+  dialog() {
+    const id = this.#url.read("dashboard") === "sales" ? this.#url.read("order") : null;
+    return html`<dashboard-order-detail-dialog
+      .api=${this.host.api}
+      .orderId=${id}
+      .permissionContinuation=${this.host.permissionContinuation}
+      .mayExport=${this.host.canExport}
+      .canInspectInvoices=${this.host.canInspectInvoices}
+      .opener=${() => this.#opener}
+      @wt-close=${(event: Event) => {
+        const detail = event.currentTarget as HTMLElement;
+        if (!id || event.composedPath()[0] !== detail.shadowRoot?.querySelector("wt-dialog"))
+          return;
+        void this.#history.close(id);
+        this.host.requestUpdate();
+      }}
+    ></dashboard-order-detail-dialog>`;
+  }
+
+  readonly href = (row: Row) => orderDetailPath(this.#url, "sales", row.billId);
+  readonly open = (row: Row, opener: HTMLElement) => {
+    this.#opener = opener;
+    void this.#history.push(row.billId);
+    this.host.requestUpdate();
+  };
+}
+
+export function renderOverpaidBills(links: OverpaidBills, report: OverpaidReport) {
   if (!report.rows.length) return nothing;
   const locale = currentLocale();
   const title = t("sales.overpaid_title");
   const bill = (row: Row) => {
-    const label =
-      row.billName ??
-      (row.billNumber === null
-        ? fill("orders.order_number", { number: String(row.orderNumber) })
-        : t("sales.bill") + " " + row.billNumber);
+    const label = billLabel(row.billName, row.billNumber, row.orderNumber);
     return (row.tableName ?? t("orders.counter")) + " · " + label;
   };
   const columns: DataTableColumn<Row>[] = [
@@ -75,7 +112,10 @@ export function renderOverpaidBills(report: OverpaidReport) {
       columnPositionLabel=${t("table.column_position")}
       .rows=${report.rows}
       .columns=${columns}
-      .rowKey=${(row: Row) => String(row.orderNumber)}
+      .rowKey=${(row: Row) => row.billId}
+      .rowHref=${links.href}
+      .rowClickLabel=${(row: Row) => t("orders.view") + ": " + bill(row)}
+      .rowClick=${links.open}
       .totalsRows=${[{ label: t("sales.total"), cells: { amount: formatMoney(report.total, locale) } }]}
     ></wt-data-table>`;
 }

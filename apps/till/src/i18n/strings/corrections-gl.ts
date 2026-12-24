@@ -13,8 +13,6 @@ export const galicianCorrections = {
   "adjust.unconfirmed":
     "O servidor non respondeu. Pode que se gardase o cambio. Volveuse ler a conta.",
   "adjust.unconfirmed_unread": "O servidor non respondeu. Pode que se gardase o cambio.",
-  "bill_refund.amount": "Importe que se devolve",
-  "bill_refund.amount_invalid": "O importe debe ser maior ca 0 e de ata {amount}.",
   "bill_refund.approval_next":
     "Se non podes facer devolucións, unha persoa responsable autorízala no seguinte paso co seu PIN.",
   "bill_refund.approvers_failed": "Non se puido cargar a lista de persoas que o poden autorizar.",
@@ -181,7 +179,6 @@ export const galicianCorrections = {
     "Este dispositivo non pode imprimir a corrección de factura e non se pode enviar por correo.",
   "full_invoice.no_answer":
     "O servidor non respondeu. Se xa se emitiu a factura completa, ao repetir a solicitude ábrese a mesma factura.",
-  "give_back.amount": "Importe que se devolve",
   "give_back.approval_prompt": "Unha persoa responsable debe autorizar a devolución co seu PIN.",
   "give_back.approval_title": "Precísase a autorización dunha persoa responsable",
   "give_back.approvers_failed":
@@ -221,7 +218,6 @@ export const galicianCorrections = {
   "give_back.cancelled_owed": "Cancelado, sen servir",
   "give_back.cancelled_waiting":
     "Cancelado, devolución pendente de resposta do provedor da tarxeta",
-  "give_back.change_amount": "Non se pode devolver este importe deste xeito.",
   "give_back.changed_while_checking": "A devolución cambiou mentres se comprobaba.",
   "give_back.check_again": "Comproba de novo",
   "give_back.reopened_bill": "A conta segue aberta. Non se emitiu o documento de devolución.",
@@ -308,14 +304,8 @@ export const galicianCorrections = {
     "Este dispositivo non puido gardar a devolución antes de enviala. Non se devolveu nada.",
   "give_back.submit": "Devolve {amount}",
   "give_back.submit_any": "Devolve",
-  "give_back.terminal_done": "Devolvín {amount} no outro datáfono",
-  "give_back.terminal_explain":
-    "O pagamento fíxose noutro datáfono e Waitron non o pode devolver. Devolve {amount} nese datáfono e confírmao aquí.",
-  "give_back.terminal_heading": "Devolve o importe no outro datáfono",
   "give_back.terminal_pin":
     "Despois, unha persoa responsable autoriza o rexistro da devolución co seu PIN.",
-  "give_back.terminal_record": "Rexistra a devolución",
-  "give_back.terminal_required": "Confirma que devolviches o importe no outro datáfono.",
   "give_back.under_way": "Devolución en curso",
   "give_back.up_to": "Pódense devolver ata {amount}.",
   "give_back.use_cancel": "Se o prato aínda non se serviu, cancélao no pedido se podes.",
@@ -338,7 +328,6 @@ export const galicianCorrections = {
   "give_back.uw_close": "Pecha",
   "give_back.uw_finish": "Remata",
   "give_back.uw_finish_unrecorded": "Mantense o importe que xa se devolveu.",
-  "give_back.uw_left": "Quedan {amount} por devolver.",
   "give_back.uw_no_cash": "Este dispositivo non pode facer devolucións en efectivo.",
   "give_back.uw_rest_cancelled": "Cancelouse o resto da devolución.",
   "give_back.uw_stop": "Para aquí",
@@ -351,7 +340,6 @@ export const galicianCorrections = {
   "give_back.way_not_here":
     "O perfil deste dispositivo non permite facer a devolución deste xeito.",
   "give_back.way_reader": "Co lector de tarxetas",
-  "give_back.way_terminal": "No outro datáfono",
   "give_back.what_for": "Que se devolve?",
   "give_back.which": "Que pratos?",
   "give_back.why": "Motivo",
@@ -481,8 +469,6 @@ export const galicianCorrections = {
   "receipt.error": "Non se puido imprimir o tícket.",
   "refund_payout.no_drawer": "Este dispositivo non ten ningún caixón asignado.",
   "refund_payout.pin": "Introduce un PIN con permiso para facer devolucións en efectivo",
-  "refund.provider_balance_unavailable":
-    "O provedor da tarxeta aínda non pode facer esta devolución.",
   "reprint.error": "Non se puido volver imprimir o tícket.",
   "settlement.closing_no_printer":
     "Este dispositivo non ten impresora de tíckets. O tícket imprimirase se se lle asigna unha no prazo dun día.",

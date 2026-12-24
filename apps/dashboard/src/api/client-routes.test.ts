@@ -3191,3 +3191,61 @@ it("reads and saves the venue's printers at their own address", async () => {
     ["/management-api/venue-printers", "PUT", { ...saved, revision: 3 }],
   ]);
 });
+
+it("reads the bill passively and keeps only the overpayment the person saw", async () => {
+  const balance = { overpaid: "5.00" };
+  const kept = { overpaid: "0.00", tips: "5.00" };
+  const fetchImpl = vi
+    .fn()
+    .mockResolvedValueOnce(jsonResponse(balance))
+    .mockResolvedValueOnce(jsonResponse(kept));
+  const api = new DashboardApi("", fetchImpl);
+  const seen = await api.getOrderMoney("bill/1");
+  expect(seen).toEqual(balance);
+  expect(await api.keepOrderOverpayment("bill/1", "key-1", seen.overpaid)).toEqual(kept);
+  expect(callsOf(fetchImpl)).toEqual([
+    ["/management-api/orders/bill%2F1/money", "GET", undefined],
+    [
+      "/management-api/orders/bill%2F1/overpaid/keep-as-tip",
+      "POST",
+      { submissionId: "key-1", overpaid: "5.00" },
+    ],
+  ]);
+  expect(
+    fetchImpl.mock.calls.map(([, init]) =>
+      new Headers((init as RequestInit).headers).get("x-waitron-live"),
+    ),
+  ).toEqual(["1", null]);
+});
+
+it("checks a pending card refund by refund id without submitting another payment refund", async () => {
+  const pending = { refund: { id: "refund/3", state: "pending" }, balance: { overpaid: "5.00" } };
+  const fetchImpl = vi
+    .fn()
+    .mockResolvedValueOnce(jsonResponse(pending))
+    .mockResolvedValueOnce(jsonResponse({ outcome: "completed" }));
+  const api = new DashboardApi("", fetchImpl);
+  const result = await api.refundOrderOverpayment("bill/1", "pay/2", {
+    submissionId: "key-2",
+    appliedAmount: "3.00",
+    reason: "Excess payment",
+  });
+  expect(result).toEqual(pending);
+  expect(await api.resolveOrderRefund("bill/1", result.refund.id)).toEqual({
+    outcome: "completed",
+  });
+  expect(callsOf(fetchImpl)).toEqual([
+    [
+      "/management-api/orders/bill%2F1/payments/pay%2F2/refunds",
+      "POST",
+      {
+        submissionId: "key-2",
+        appliedAmount: "3.00",
+        tipAmount: "0.00",
+        reason: "Excess payment",
+        overpaid: true,
+      },
+    ],
+    ["/management-api/orders/bill%2F1/refunds/refund%2F3/resolve", "POST", undefined],
+  ]);
+});

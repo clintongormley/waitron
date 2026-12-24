@@ -70,6 +70,7 @@ import {
 
 /** Money given back from one bill payment, before its bill settled or through the tender it became. */
 export interface BillRefundView {
+  dashboard?: true;
   by?: string;
   keptTipAmount?: Decimal;
   method?: "cash";
@@ -135,6 +136,8 @@ export interface BillPaymentView extends OutsideCardDetails {
 
 export interface BillBalance {
   alreadyRefunded?: Decimal;
+  billNumber?: number | null;
+  billName?: string | null;
   timeZone?: string;
   keeps?: { by: string; at: string; amount: Decimal }[];
   captureWarning?: import("@waitron/payments").CaptureMismatch;
@@ -419,6 +422,7 @@ function toView(
       : {}),
     refunds: own.map((refund) => ({
       ...toRefundView(refund, payment.method),
+      ...(refund.source === "dashboard" && { dashboard: true as const }),
       by: choices.names.get(refund.requestedBy)!,
       ...(refund.keptTipAmount && { keptTipAmount: centsToDecimal(refund.keptTipAmount) }),
     })),
@@ -475,11 +479,20 @@ export async function readBillBalance(
     total,
     waiting,
     now,
+    dashboard,
     showTimeZone,
-  }: { showTimeZone?: boolean; total?: Decimal; waiting?: WaitingSeats; now: Date | null },
+  }: {
+    dashboard?: boolean;
+    showTimeZone?: boolean;
+    total?: Decimal;
+    waiting?: WaitingSeats;
+    now: Date | null;
+  },
 ): Promise<BillBalance> {
   const [order] = await tx
     .select({
+      billNumber: workingOrders.billNumber,
+      billName: workingOrders.billName,
       status: workingOrders.status,
       revision: workingOrders.revision,
       partyId: workingOrders.partyId,
@@ -620,6 +633,7 @@ export async function readBillBalance(
     outstanding: order.status === "abandoned" ? ZERO : money(outstanding),
     overpaid,
     tips: money(sumDecimals(tipsHeld(held))),
+    ...(dashboard && { billNumber: order.billNumber, billName: order.billName }),
     ...(showTimeZone && clock && { timeZone: clock.timeZone }),
     ...(keeps.size && { keeps: [...keeps.values()] }),
     payments: held.map((payment) =>

@@ -7,6 +7,8 @@ If Sales loses its connection to the box, choose **Try again** once to reload th
 
 The warning counts all overpaid bills still waiting for a decision. To see which ones you opened on the selected days, look under **Overpaid, not yet settled**.
 
+Open a closed bill in that list to keep the whole extra amount as a tip or refund some or all of it to a card. Refund one card at a time. If you used a separate card terminal, make the refund on that terminal before you confirm it here. For a cash refund, use the till.
+
 When you count the drawer, **Cash** already includes the deduction for **Cash refunds for card payments**. Subtracting it again would leave you short.
 
 ## Open someone’s adjustments {#open-adjustment-entries}

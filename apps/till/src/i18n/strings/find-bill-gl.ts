@@ -210,7 +210,5 @@ export const galicianFindBill = {
   "split.credited_elsewhere_full": "A factura desta conta xa se anulou noutro dispositivo.",
   "tender_refund.choose": "Pagamento orixinal",
   "tender_refund.completed": "Devolvéronse os cartos. A factura orixinal non cambia.",
-  "tender_refund.failed":
-    "Non se puido facer a devolución. Non se devolveu ningún importe neste intento.",
   "tender_refund.pending": "A devolución está pendente de confirmación.",
 } satisfies Partial<Record<StringKey, string>>;

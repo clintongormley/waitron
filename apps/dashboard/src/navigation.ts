@@ -1,5 +1,10 @@
 import type { StringKey } from "./i18n/strings.js";
-import { encodePathSegment, leftToBrowser, type UrlPathConfig } from "@waitron/ui";
+import {
+  encodePathSegment,
+  leftToBrowser,
+  type UrlStateController,
+  type UrlPathConfig,
+} from "@waitron/ui";
 
 export { leftToBrowser };
 
@@ -233,7 +238,7 @@ export const dashboardPath: UrlPathConfig = {
       [dishVariantsEditor]: dishVariantsEditor,
     },
     units: { view: "view", unit: "unit" },
-    sales: { "daily-report": "daily-report", view: "view" },
+    sales: { "daily-report": "daily-report", view: "view", order: "order" },
     staff: { person: "person" },
     hours: { dayPerson: "person", day: "day", request: "request", hoursEdit: "edit", view: "view" },
     "my-hours": { day: "day", hoursEdit: "edit", question: "question" },
@@ -286,3 +291,15 @@ export const dashboardPath: UrlPathConfig = {
   // A Calendar view a module adds names its own address words, which no list here can know.
   keepUnlisted: ["opening-hours"],
 };
+
+export function orderDetailPath(
+  url: UrlStateController,
+  screen: "sales" | "orders",
+  id: string | null,
+) {
+  const pairs = Object.entries(dashboardPath.children[screen]!).flatMap(([key, label]) => {
+    const value = key === "order" ? id : url.read(key);
+    return value === null ? [] : [label, encodePathSegment(value)];
+  });
+  return [`${dashboardPath.basePath}/${screen}`, ...pairs].join("/");
+}

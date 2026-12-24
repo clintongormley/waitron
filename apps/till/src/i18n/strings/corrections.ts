@@ -43,8 +43,6 @@ export const catalanCorrections = {
   "receipt.error": "No s’ha pogut imprimir el tiquet.",
   "refresh.held_after_sale":
     "La venda s’ha registrat, però no s’ha pogut actualitzar la llista de comandes aparcades.",
-  "refund.provider_balance_unavailable":
-    "El proveïdor de la targeta encara no pot fer la devolució.",
   "reprint.error": "No s’ha pogut tornar a imprimir el tiquet.",
   "finish_table.amounts_error": "No s’han pogut carregar els imports.",
   "finish_table.unserved": "{n} plats sense servir",
@@ -84,7 +82,6 @@ export const catalanCorrections = {
   "give_back.cancelled_back": "Cancel·lat, import retornat",
   "give_back.cancelled_waiting": "Cancel·lat, devolució pendent del proveïdor de la targeta",
   "give_back.given_free": "De franc",
-  "give_back.amount": "Import per retornar",
   "give_back.why": "Motiu",
   "give_back.up_to": "Es poden retornar fins a {amount}.",
   "give_back.dish_limit": "Es pot retornar un màxim de {amount} per aquests plats.",
@@ -96,11 +93,9 @@ export const catalanCorrections = {
   "give_back.back_to": "Pagament per retornar",
   "give_back.way_cash": "Des del calaix",
   "give_back.way_reader": "Amb el lector de targetes",
-  "give_back.way_terminal": "A l’altre datàfon",
   "give_back.method_cash": "Efectiu",
   "give_back.method_card": "Targeta",
   "give_back.method_terminal": "Un altre datàfon",
-  "give_back.change_amount": "Aquest import no es pot retornar així.",
   "give_back.corrective_printed_a4": "Correcció de factura: s’imprimeix en A4 · {printer}",
   "give_back.corrective_printed_receipt":
     "Correcció de factura: s’imprimeix a la impressora de tiquets",
@@ -131,14 +126,8 @@ export const catalanCorrections = {
     "No s’ha pogut contactar amb el servidor per comprovar la devolució. No s’ha retornat res.",
   "give_back.way_not_here": "El perfil d’aquest dispositiu no permet fer la devolució així.",
   "give_back.changed_while_checking": "La devolució ha canviat mentre es comprovava.",
-  "give_back.terminal_heading": "Fes la devolució a l’altre datàfon",
-  "give_back.terminal_explain":
-    "El pagament amb targeta es va fer en un altre datàfon i Waitron no el pot retornar. Retorna {amount} en aquell datàfon i confirma-ho aquí.",
-  "give_back.terminal_done": "He retornat {amount} a l’altre datàfon",
-  "give_back.terminal_required": "Confirma que has retornat els diners a l’altre datàfon.",
   "give_back.terminal_pin":
     "Després, un responsable o encarregat autoritza que es registri la devolució amb el seu PIN.",
-  "give_back.terminal_record": "Registra la devolució",
   "give_back.sending": "S’està fent la devolució…",
   "give_back.approvers_failed":
     "No s’ha pogut carregar la llista de persones que ho poden aprovar. No s’ha retornat res.",
@@ -213,7 +202,6 @@ export const catalanCorrections = {
   "give_back.corrective_number": "Factura de la devolució {number}",
   "give_back.cancellation_number": "Factura d’anul·lació {number}",
   "give_back.uw_back": "S’han retornat {back} d’un total de {gross}.",
-  "give_back.uw_left": "Queden {amount} per retornar.",
   "give_back.uw_cash_given": "Dona {amount} en efectiu al client.",
   "give_back.uw_no_cash": "Aquest dispositiu no pot fer devolucions en efectiu.",
   "give_back.uw_card_unread": "No s’ha pogut carregar el pagament amb targeta. No s’ha enviat res.",
@@ -253,8 +241,6 @@ export const catalanCorrections = {
   "bill_refund.whole": "Tot el pagament: {amount}",
   "bill_refund.whole_tip": "Tot el pagament: {amount}, amb {tip} de propina",
   "bill_refund.part": "Una part",
-  "bill_refund.amount": "Import per retornar",
-  "bill_refund.amount_invalid": "L’import ha de ser superior a 0 i de fins a {amount}.",
   "bill_refund.reason_long": "El motiu pot tenir fins a 500 caràcters",
   "bill_refund.continue": "Retorna {amount}",
   "bill_refund.approval_next":
@@ -508,6 +494,10 @@ export const catalanCorrections = {
 export const valencianCorrections = {
   "give_back.reopened_bill": "El compte continua obert. No s’ha emés el document de devolució.",
   "bill_pay.balance": billMoneyWords("ca-ES-valencia")["bill_pay.balance"],
+  "give_back.terminal_heading": billMoneyWords("ca-ES-valencia")["give_back.terminal_heading"],
+  "give_back.terminal_explain": billMoneyWords("ca-ES-valencia")["give_back.terminal_explain"],
+  "give_back.terminal_done": billMoneyWords("ca-ES-valencia")["give_back.terminal_done"],
+  "give_back.terminal_required": billMoneyWords("ca-ES-valencia")["give_back.terminal_required"],
   "finish_table.unsent": "Sense enviar a cuina · trau-lo del compte",
   "invoice.email_note":
     "Vos enviarem el tiquet a esta adreça. Podeu demanar una còpia en paper en qualsevol moment.",
@@ -537,8 +527,8 @@ export const valencianCorrections = {
   "cancel_item.unavailable": "Este plat no es pot cancel·lar ací.",
   "give_back.use_cancel": "Si el plat encara no s’ha servit, cancel·la’l en la comanda si pots.",
   "give_back.dish_limit": "Es pot retornar un màxim de {amount} per a estos plats.",
-  "give_back.way_terminal": "En l’altre datàfon",
-  "give_back.change_amount": "Este import no es pot retornar així.",
+  "give_back.way_terminal": billMoneyWords("ca-ES-valencia")["give_back.way_terminal"],
+  "give_back.change_amount": billMoneyWords("ca-ES-valencia")["give_back.change_amount"],
   "give_back.corrective_printed_a4": "Correcció de factura: s’imprimix en A4 · {printer}",
   "give_back.corrective_printed_receipt":
     "Correcció de factura: s’imprimix en la impressora de tiquets",
@@ -554,11 +544,6 @@ export const valencianCorrections = {
   "give_back.cancellation_not_sent":
     "Factura d’anul·lació: disponible en «Busca un compte o tiquet», sense enviar",
   "give_back.way_not_here": "El perfil d’este dispositiu no permet fer la devolució així.",
-  "give_back.terminal_heading": "Fes la devolució en l’altre datàfon",
-  "give_back.terminal_explain":
-    "El pagament amb targeta es va fer en un altre datàfon i Waitron no el pot retornar. Retorna {amount} en aquell datàfon i confirma-ho ací.",
-  "give_back.terminal_done": "He retornat {amount} en l’altre datàfon",
-  "give_back.terminal_required": "Confirma que has retornat els diners en l’altre datàfon.",
   "give_back.terminal_pin":
     "Després, un responsable o encarregat autoritza que es registre la devolució amb el seu PIN.",
   "give_back.storage":
@@ -595,7 +580,6 @@ export const valencianCorrections = {
   "give_back.uw_cancel": "Cancel·la esta devolució",
   "bill_refund.no_eligible_payment": "No es pot retornar cap pagament d’este compte.",
   "bill_refund.overpaid_title": "Retorna {amount} pagats de més en {bill}",
-  "bill_refund.amount_invalid": "L’import ha de ser superior a 0 i de fins a {amount}.",
   "bill_refund.reason_long": "El motiu pot tindre fins a 500 caràcters",
   "bill_refund.terminal_next":
     "Fes la devolució en el datàfon on es va fer el pagament. Després l’aprova un responsable o encarregat amb el seu PIN.",

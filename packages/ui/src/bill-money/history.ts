@@ -22,6 +22,9 @@ export const PAYMENT_METHODS = {
 } as const;
 
 interface HistoryRefund {
+  dashboard?: true;
+  reason?: string;
+  refusalReason?: string;
   id: string;
   state: "pending" | "completed" | "failed";
   by?: string;
@@ -32,7 +35,7 @@ interface HistoryRefund {
   createdAt: string;
   completedAt: string | null;
 }
-interface HistoryPayment extends BillMoneyPayment {
+export interface HistoryPayment extends BillMoneyPayment {
   state: "pending" | "received" | "declined" | "failed";
   method: keyof typeof PAYMENT_METHODS;
   by?: string;
@@ -51,6 +54,7 @@ export function paymentHistory<P extends HistoryPayment>(
   timeZone?: string,
   host?: {
     payment: (payment: P, number: number, row: TemplateResult) => TemplateResult;
+    refundNote?: (refund: HistoryRefund) => string;
     refund: (payment: P, refund: HistoryRefund, row: TemplateResult) => TemplateResult;
   },
 ) {
@@ -75,7 +79,7 @@ export function paymentHistory<P extends HistoryPayment>(
     return html`<wt-menu-row
       data-history
       .label=${label}
-      .description=${state ? html`<slot name="state"></slot>${description}` : note ? note + "\n" + description : description}
+      .description=${state ? html`<slot name="state"></slot>${note ? note + "\n" : ""}${description}` : note ? note + "\n" + description : description}
       .value=${value}
     >
       <wt-icon slot="leading" name=${icon} size="lg"></wt-icon>
@@ -141,8 +145,9 @@ export function paymentHistory<P extends HistoryPayment>(
           : t(kept ? "find_page.tip_card" : "find_page.history_card");
       const completed = refund.state === "completed";
       const waiting = refund.state === "pending";
+      const note = host?.refundNote?.(refund);
       const summary = completed
-        ? entry(at, refund.by, "undo", destination, "−" + amount)
+        ? entry(at, refund.by, "undo", destination, "−" + amount, note)
         : entry(
             at,
             refund.by,
@@ -158,7 +163,7 @@ export function paymentHistory<P extends HistoryPayment>(
               { amount, card: payment.cardLast4 ?? "" },
             ),
             "",
-            "",
+            note,
             waiting ? "pending" : "failed",
           );
       events.push({

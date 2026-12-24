@@ -1,4 +1,7 @@
-import { panelReadFailure } from "@waitron/dashboard-kit";
+import { billMoneyWords } from "@waitron/ui/src/i18n/bill-money-strings.js";
+import * as orderMoney from "./order-money.js";
+import { ORDER_SETTLEMENT } from "../permission-continuation.js";
+import { signInInPlace, panelReadFailure } from "@waitron/dashboard-kit";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { firstReadNotice, keptRead } from "@waitron/ui/src/first-read-notice.js";
 import { FirstListRead } from "./first-list-read.js";
@@ -23,9 +26,12 @@ import {
   toScale,
   type DietaryLabel,
 } from "@waitron/shared";
-import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
+import { LitElement, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
+  terminalStep,
+  draftScopeFor,
+  type LeaveReason,
   ChangeObserver,
   MediaQueryController,
   saveFile,
@@ -45,8 +51,8 @@ import type {
   OrderDeliveries,
   OrderDeliveryAttempt,
   OrderDetailDto,
+  OrderMoney,
   OrderInvoiceReferenceDto,
-  OrderRefundDto,
   OrderRowDto,
 } from "../api/orders-api.js";
 import { allergenLabel } from "../i18n/domain.js";
@@ -59,7 +65,7 @@ import { invoicePreviewAddress } from "../navigation.js";
 import { quantity } from "../quantity.js";
 
 const money = (value: string) => formatMoney(value, currentLocale());
-const date = (value: string) => formatRecentMinute(value, currentLocale());
+
 const senderLabel = (line: OrderDetailDto["lines"][number]) => {
   if (line.online) return html` · ${t("customer_menu.online")}`;
   if (line.creditedTo === null) return nothing;
@@ -83,38 +89,6 @@ const differsFromListPrice = (line: OrderDetailDto["lines"][number]) =>
     toScale(multiplyDecimal(decimal(line.listUnitPrice), decimal(line.quantity)), 2),
     decimal(line.total),
   ) !== 0;
-const PAYMENT_STATES: Record<string, StringKey> = {
-  pending: "orders.detail.payment_state_pending",
-  received: "orders.detail.payment_state_received",
-  failed: "orders.detail.payment_state_failed",
-  declined: "orders.detail.payment_state_declined",
-};
-const REFUND_STATES: Record<string, StringKey> = {
-  pending: "orders.detail.refund_state_pending",
-  completed: "orders.detail.refund_state_completed",
-  failed: "orders.detail.refund_state_failed",
-};
-const stateLabel = (state: string, names: Record<string, StringKey>) =>
-  names[state] === undefined ? state : t(names[state]);
-
-const PAYMENT_METHODS: Record<string, StringKey> = {
-  cash: "orders.detail.cash",
-  card: "orders.detail.card",
-  booking_advance: "orders.detail.booking_payment",
-};
-
-function refundLine(paymentMethod: string, refund: OrderRefundDto) {
-  const label =
-    paymentMethod === "card" && refund.method === "cash"
-      ? "orders.detail.refund_cash"
-      : "orders.detail.refund";
-  return html`<div>
-    ${fill(label, { amount: money(refund.applied) })} ·
-    ${fill("orders.detail.tip_returned", { amount: money(refund.tip) })} ·
-    ${stateLabel(refund.state, REFUND_STATES)} · ${refund.reason}
-  </div>`;
-}
-
 const DELIVERY_REREAD_MS = 5_000;
 
 function deliveryWords(attempt: OrderDeliveryAttempt | null, mayHaveArrived: boolean): string {
@@ -148,9 +122,9 @@ function deliveryWords(attempt: OrderDeliveryAttempt | null, mayHaveArrived: boo
   }
 }
 
-function attemptLine(attempt: OrderDeliveryAttempt, mayExport: boolean): string {
+function attemptLine(attempt: OrderDeliveryAttempt, mayExport: boolean, when: string): string {
   const parts = [
-    date(attempt.requestedAt),
+    when,
     t(`orders.detail.medium_${attempt.medium}`),
     t(`orders.detail.designation_${attempt.designation}`),
     t(
@@ -214,11 +188,12 @@ function historyLines(
   history: OrderDeliveryAttempt[],
   downloads: OrderDetailDto["invoicePdfDownloads"],
   mayExport: boolean,
+  date: (at: string) => string,
 ): string[] {
   return [
     ...history.map((attempt) => ({
       at: Date.parse(attempt.requestedAt),
-      line: attemptLine(attempt, mayExport),
+      line: attemptLine(attempt, mayExport, date(attempt.requestedAt)),
     })),
     ...downloads.map((download) => ({
       at: Date.parse(download.requestedAt),
@@ -266,37 +241,8 @@ export class OrderDetailDialog extends LitElement {
   static override styles = [
     baseStyles,
     FirstListRead.styles,
+    orderMoney.moneyStyles,
     dashboardReadNoticeStyles,
-    css`
-      .read-kept > .first-read-notice.inline {
-        margin-block-end: var(--wt-space-3);
-      }
-      .nutrition {
-        font-size: var(--wt-font-size-sm);
-        margin-block: var(--wt-space-1) var(--wt-space-3);
-      }
-      section {
-        margin-block: var(--wt-space-4);
-      }
-      h3 {
-        font-size: var(--wt-font-size-md);
-        margin: 0 0 var(--wt-space-2);
-      }
-      ul {
-        list-style: none;
-        padding: 0;
-        margin: 0;
-      }
-      li {
-        margin-block: var(--wt-space-2);
-      }
-      a {
-        color: var(--wt-color-primary-text);
-      }
-      [data-test="delivery-history"] {
-        overflow-wrap: anywhere;
-      }
-    `,
   ];
   @property({ attribute: false }) api!: DashboardApi;
   @property({ attribute: false }) orderId: string | null = null;
@@ -304,7 +250,10 @@ export class OrderDetailDialog extends LitElement {
   @property({ attribute: false }) mayReprint: (row: OrderRowDto) => boolean = () => false;
   /** The session holds `report.export`, which the PDF download and email need. */
   @property({ attribute: false }) mayExport = false;
+  @property({ attribute: false })
+  permissionContinuation?: import("@waitron/dashboard-kit").DashboardPermissionContinuation;
   @property({ attribute: false }) canInspectInvoices = false;
+  @state() private balance: OrderMoney | null = null;
   @state() private detail: OrderDetailDto | null = null;
   @property({ attribute: false }) listFailure?: ReturnType<typeof dashboardReadError> & {
     retry: () => Promise<unknown>;
@@ -336,10 +285,14 @@ export class OrderDetailDialog extends LitElement {
       }
       this.failure = { error };
     },
+    () => {
+      this.failure = null;
+    },
   );
 
   override willUpdate(changed: PropertyValues<this>): void {
     if (!changed.has("orderId")) return;
+    this.#clearMoney();
     this.detail = null;
     this.failure = null;
     this.refusal = null;
@@ -348,12 +301,335 @@ export class OrderDetailDialog extends LitElement {
     if (this.orderId === null) this.#queries.release("getOrder");
     else void this.#load();
   }
+  @state() private settling = false;
+  @state() private changedBalance: false | "refund" | "keep" = false;
+
+  readonly #unanswered = new Map<string, Extract<orderMoney.Settlement, { paymentId: string }>>();
+
+  private get unanswered() {
+    return this.orderId && this.balance ? this.#unanswered.get(this.orderId) : undefined;
+  }
+
+  #balanceChanged(refund = true, code = "bill.overpaid_changed") {
+    this.#closeCard();
+    this.changedBalance = refund ? "refund" : "keep";
+    this.refusal = codeMessage(code);
+  }
+
+  async #settle(request: orderMoney.Settlement) {
+    if (this.settling) return;
+    const words = billMoneyWords(currentLocale());
+    const failed = words["tender_refund.failed"];
+    const continuation = this.permissionContinuation!;
+    this.settling = true;
+    this.refusal = null;
+    try {
+      const permission =
+        "refund" in request && request.refund.manualConfirmed ? "sale.refund" : "payment.take";
+      if (!continuation.snapshot().permissions.includes(permission)) {
+        await signInInPlace(continuation, permission, {
+          key: ORDER_SETTLEMENT,
+          draft: this.#draft?.scope.id,
+          value: request,
+        });
+        if (
+          !this.isConnected ||
+          this.orderId !== request.id ||
+          !continuation.takeHandOver(ORDER_SETTLEMENT)
+        )
+          return;
+      }
+      if ("overpaid" in request && this.#pendingRefund()) return;
+      if ("overpaid" in request && this.balance?.overpaid !== request.overpaid) {
+        return this.#balanceChanged("refund" in request);
+      }
+      if ("refund" in request) {
+        const { id, paymentId, refund } = request;
+        this.#unanswered.set(id, request);
+        const result = await this.api.refundOrderOverpayment(id, paymentId, refund);
+        this.#unanswered.delete(id);
+        if (this.orderId === id) {
+          this.#closeCard();
+          this.balance = { timeZone: this.balance?.timeZone, ...result.balance };
+          if (result.refund.state === "failed")
+            this.refusal =
+              result.refund.refusalReason === "provider_balance_unavailable"
+                ? failed + " " + words["refund.provider_balance_unavailable"]
+                : failed;
+        }
+      } else if ("refundId" in request) {
+        const { outcome } = await this.api.resolveOrderRefund(request.id, request.refundId);
+        if (this.orderId === request.id && outcome === "failed") this.refusal = failed;
+      } else {
+        const { id, submissionId, overpaid } = request;
+        const result = await this.api.keepOrderOverpayment(id, submissionId, overpaid);
+        if (this.orderId === id) this.balance = { timeZone: this.balance?.timeZone, ...result };
+      }
+      this.api.liveData.invalidate([
+        { type: "submissionId" in request ? "bill_kept_tips" : "refunds" },
+      ]);
+    } catch (error) {
+      if (this.orderId !== request.id) return;
+      if ("overpaid" in request && this.balance?.overpaid !== request.overpaid)
+        return this.#balanceChanged("refund" in request);
+      const code = codeOf(error);
+      if ("refund" in request && (code.startsWith("connection.") || code === "server.internal")) {
+        this.#closeCard();
+        if (this.#pendingRefund()) this.#unanswered.delete(request.id);
+        this.api.liveData.invalidate([{ type: "refunds" }]);
+        return;
+      }
+      if ("refund" in request) this.#unanswered.delete(request.id);
+      if (code === "bill.overpaid_changed" || code === "bill.not_overpaid") {
+        this.api.liveData.invalidate([{ type: "refunds" }]);
+        return this.#balanceChanged("refund" in request, code);
+      }
+      this.refusal = codeMessage(code);
+    } finally {
+      this.settling = false;
+    }
+  }
+
+  #pendingRefund(balance = this.balance) {
+    return balance?.payments.flatMap((p) => p.refunds).find((r) => r.state === "pending");
+  }
+
+  #checkAgain() {
+    const refund = this.#pendingRefund();
+    const retry = this.card ? undefined : this.unanswered;
+    if (!this.permissionContinuation || this.changedBalance || !(refund || retry)) return nothing;
+    return html`<wt-button
+      variant="primary"
+      .loading=${this.settling}
+      @click=${() => {
+        if (retry) void this.#settle(retry);
+        else if (refund?.dashboard) void this.#settle({ id: this.orderId!, refundId: refund.id });
+        else this.api.liveData.invalidate([{ type: "refunds" }]);
+      }}
+      >${t("payments.check_again")}</wt-button
+    >`;
+  }
+
+  @state() private card: orderMoney.CardDraft | null = null;
+  #submissionId?: string;
+  @state() private attempted = false;
+  #draft?: ReturnType<typeof draftScopeFor<orderMoney.CardDraft>>;
+
+  #fields(balance: OrderMoney) {
+    return orderMoney.cardFields(
+      balance.refundDestinations?.overpaid ?? [],
+      balance.payments,
+      balance.overpaid,
+      this.card,
+      this.settling,
+      (value) => {
+        this.#submissionId = undefined;
+        this.card = value;
+      },
+      this.attempted,
+    );
+  }
+
+  #openCard(balance: OrderMoney) {
+    const { value } = this.#fields(balance);
+    this.card = value;
+    this.refusal = null;
+    this.#draft = draftScopeFor<orderMoney.CardDraft>(this, {
+      id: this,
+      current: () => this.card!,
+      snapshot: (draft) => ({ ...draft }),
+      equal: (a, b) =>
+        a.paymentId === b.paymentId &&
+        a.amount === b.amount &&
+        !!a.terminal === !!b.terminal &&
+        !!a.confirmed === !!b.confirmed,
+      restore: (draft) => {
+        this.card = draft;
+      },
+    });
+    this.#draft.scope.commit(value);
+  }
+
+  readonly #beforeClose = async (reason: LeaveReason) =>
+    !this.settling &&
+    (!this.#draft?.coordinator ||
+      (await this.#draft.coordinator.request({ scopes: [this], reason, proceed() {} })) ===
+        "proceeded");
+
+  #returnToBill() {
+    void this.updateComplete.then(() => {
+      if (!this.orderId || this.card || this.changedBalance) return;
+      const refund = this.renderRoot.querySelector<HTMLElement>("[data-refund-card]");
+      if (refund) refund.focus();
+      else this.renderRoot.querySelector("wt-dialog")?.focusHeading();
+    });
+  }
+
+  #closeCard() {
+    if (this.card) {
+      this.refusal = null;
+      const dialog = this.renderRoot.querySelector<HTMLElementTagNameMap["wt-dialog"]>(
+        "wt-dialog[form-width]:not(.details)",
+      );
+      if (dialog) dialog.open = false;
+      this.card = null;
+      this.#returnToBill();
+    }
+    this.#draft?.scope.dispose();
+    this.#draft = undefined;
+    this.#submissionId = undefined;
+    this.attempted = false;
+  }
+
+  override disconnectedCallback() {
+    this.#closeCard();
+    super.disconnectedCallback();
+  }
+
+  #bill = "";
+  #cardForm(balance: OrderMoney) {
+    const fields = this.#fields(balance);
+    const draft = this.card!;
+    const total = money(fields.appliedAmount);
+    const send = () => {
+      if (this.settling) return;
+      if (!fields.valid) {
+        this.attempted = true;
+        this.renderRoot.querySelector("wt-price-input")?.focus();
+        return;
+      }
+      if (fields.manual && !draft.terminal) {
+        this.attempted = false;
+        this.card = { ...draft, terminal: true };
+        void this.updateComplete.then(() => this.renderRoot.querySelector("wt-switch")?.focus());
+        return;
+      }
+      if (fields.manual && !draft.confirmed) {
+        this.attempted = true;
+        return;
+      }
+      void this.#settle({
+        id: this.orderId!,
+        paymentId: draft.paymentId,
+        overpaid: balance.overpaid,
+        refund: {
+          submissionId: (this.#submissionId ??= crypto.randomUUID()),
+          appliedAmount: fields.appliedAmount,
+          reason: t("sales.overpaid"),
+          ...(fields.manual ? { manualConfirmed: true } : {}),
+        },
+      });
+    };
+    const step = draft.terminal
+      ? terminalStep({
+          total,
+          locale: currentLocale(),
+          confirmed: !!draft.confirmed,
+          attempted: this.attempted,
+          sending: this.settling,
+          backLabel: t("action.back"),
+          cancelSlot: "cancel",
+          confirm: (confirmed) => {
+            this.card = { ...draft, confirmed };
+          },
+          back: () => {
+            this.attempted = false;
+            this.card = { paymentId: draft.paymentId, amount: draft.amount };
+            void this.updateComplete.then(() =>
+              this.renderRoot.querySelector("wt-price-input")?.focus(),
+            );
+          },
+          record: send,
+        })
+      : null;
+    return html`<wt-dialog
+      form-width
+      .open=${true}
+      @wt-close=${(event: Event) => {
+        event.stopPropagation();
+        this.#closeCard();
+      }}
+      .beforeClose=${this.#beforeClose}
+      heading=${fill("orders.detail.overpaid_title", { amount: money(balance.overpaid), bill: this.#bill })}
+    >
+      <div class="body-step">${step?.body ?? fields.body}</div>
+      <wt-form-actions slot="footer" .error=${this.refusal ?? ""}>
+        ${!step && fields.remainder ? html`<p data-left slot="above">${fields.remainder}</p>` : nothing}
+        ${
+          step?.footer.others ??
+          html`<wt-button
+            slot="cancel"
+            variant="secondary"
+            @click=${async () => {
+              if (await this.#beforeClose("cancel")) this.#closeCard();
+            }}
+            >${t("action.cancel")}</wt-button
+          >`
+        }
+        ${step?.footer.main ?? html`<wt-button variant="primary" data-send-card .disabled=${(this.attempted && !fields.valid) || this.settling} .loading=${this.settling} @click=${send}>${fill("orders.detail.refund_card", { amount: fields.valid ? total : "" }).trim()}</wt-button>`}
+      </wt-form-actions>
+    </wt-dialog>`;
+  }
+
+  #settlement(balance: OrderMoney) {
+    if (
+      !this.permissionContinuation ||
+      this.changedBalance ||
+      this.unanswered ||
+      Number(balance.overpaid) <= 0 ||
+      this.#pendingRefund()
+    )
+      return nothing;
+    return orderMoney.settlementButtons(
+      balance,
+      this.settling,
+      () => this.#openCard(balance),
+      () =>
+        void this.#settle({
+          id: this.orderId!,
+          submissionId: crypto.randomUUID(),
+          overpaid: balance.overpaid,
+        }),
+    );
+  }
+
+  #clearMoney() {
+    this.#closeCard();
+    this.changedBalance = false;
+    this.#queries.release("getOrderMoney");
+    this.balance = null;
+  }
+
   #load() {
     return this.#queries
       .watch("getOrder", [this.orderId!], (detail) => {
         this.failure = null;
         this.detail = detail;
         this.#syncReread();
+        if (detail.row.kind !== "bill" || detail.row.status !== "paid") {
+          this.#clearMoney();
+          return;
+        }
+        void this.#queries
+          .watch("getOrderMoney", [detail.row.id], (balance) => {
+            if (
+              this.#pendingRefund(balance) ||
+              this.#unanswered.get(detail.row.id)?.overpaid !== balance.overpaid
+            )
+              this.#unanswered.delete(detail.row.id);
+            if (this.card && this.#pendingRefund(balance)) this.#closeCard();
+            else if (this.card && !this.settling && this.balance?.overpaid !== balance.overpaid) {
+              this.#balanceChanged();
+            }
+            const { orderNumber, counter, label } = detail.row;
+            const name = balance.billName ?? (counter ? label || null : null);
+            this.#bill = orderMoney.billLabel(name, balance.billNumber, orderNumber);
+            this.balance = balance;
+            const request = this.permissionContinuation?.takeHandOver(ORDER_SETTLEMENT) as
+              orderMoney.Settlement | undefined;
+            if (request?.id === detail.row.id) void this.#settle(request);
+          })
+          .catch(() => undefined);
       })
       .catch(() => undefined);
   }
@@ -443,7 +719,7 @@ export class OrderDetailDialog extends LitElement {
       ${
         status.history.length + downloads.length > 0
           ? html`<ul data-test="delivery-history">
-              ${historyLines(status.history, downloads, this.mayExport).map(
+              ${historyLines(status.history, downloads, this.mayExport, this.#date).map(
                 (line) => html`<li>${line}</li>`,
               )}
             </ul>`
@@ -548,13 +824,19 @@ export class OrderDetailDialog extends LitElement {
     `;
   }
 
+  #date = (at: string) =>
+    formatRecentMinute(at, currentLocale(), { timeZone: this.balance?.timeZone });
   override render() {
     const detail = this.detail;
     const notice = this.#notice();
+    const date = this.#date;
     return html`<wt-dialog
+        class="details"
+        description-subtitle
         ?form-width=${!detail}
         .open=${this.orderId !== null}
         heading=${t("orders.view")}
+        .description=${detail && this.balance ? [detail.row.counter ? t("orders.counter") : detail.row.tables.join(", "), this.#bill, date(detail.row.at)].filter(Boolean).join(" · ") : ""}
         .opener=${this.opener?.() ?? null}
       >
         <slot></slot>
@@ -562,6 +844,13 @@ export class OrderDetailDialog extends LitElement {
           notice,
           detail
             ? html`
+                ${
+                  this.balance
+                    ? html`<section class="payments">
+                        ${orderMoney.history(this.balance)} ${this.#settlement(this.balance)}
+                      </section>`
+                    : nothing
+                }
                 <section>
                   <h3>${t("orders.detail.lines")}</h3>
                   <ul>
@@ -609,12 +898,7 @@ export class OrderDetailDialog extends LitElement {
                     }
                   </ul>
                 </section>
-                <section>
-                  <h3>${t("orders.detail.payments")}</h3>
-                  <ul>
-                    ${detail.tenders.map((tender) => (tender.method === "deferred" ? html`<li>${t("orders.detail.deferred_payment")} ${money(tender.amount)}</li>` : html`<li>${tender.method === "cash" ? t("orders.detail.cash") : t("orders.detail.card")} ${money(tender.amount)} · ${fill("orders.detail.tip", { amount: money(tender.tip) })}${tender.refunds?.map((refund) => refundLine(tender.method, refund))}</li>`))}${detail.payments.map((payment) => html`<li>${t(PAYMENT_METHODS[payment.method] ?? "orders.detail.card")} ${money(payment.applied)} · ${fill("orders.detail.tip", { amount: money(payment.tip) })} · ${stateLabel(payment.state, PAYMENT_STATES)} · ${t("orders.detail.before_invoice")} · ${date(payment.createdAt)}${payment.refunds.map((refund) => refundLine(payment.method, refund))}</li>`)}
-                  </ul>
-                </section>
+                ${this.balance ? nothing : orderMoney.orderPayments(detail, date)}
                 ${
                   detail.party
                     ? html`<section>
@@ -654,7 +938,11 @@ export class OrderDetailDialog extends LitElement {
               ? this.#firstRead.render()
               : nothing,
         )}
-        <wt-form-actions slot="footer" .stacked=${this.#phone.matches} .error=${this.refusal ?? ""}>
+        <wt-form-actions
+          slot="footer"
+          .stacked=${this.#phone.matches}
+          .error=${this.unanswered && !this.settling ? t("orders.detail.unanswered") : this.card || this.changedBalance === "refund" ? "" : (this.refusal ?? "")}
+        >
           <wt-button
             slot="cancel"
             variant="secondary"
@@ -664,9 +952,17 @@ export class OrderDetailDialog extends LitElement {
                 ?.requestClose("cancel")}
             >${t("action.close")}</wt-button
           >
-          ${detail ? this.#renderActions(detail) : nothing}
+          ${detail ? this.#renderActions(detail) : nothing} ${this.#checkAgain()}
         </wt-form-actions> </wt-dialog
       >${
+        this.changedBalance === "refund"
+          ? orderMoney.changedRefund(this.refusal!, () => {
+              this.changedBalance = false;
+              this.refusal = null;
+              this.#returnToBill();
+            })
+          : nothing
+      }${this.card && this.balance ? this.#cardForm(this.balance) : nothing}${
         this.mayExport
           ? html`<dashboard-invoice-email-dialog
               .api=${this.api}

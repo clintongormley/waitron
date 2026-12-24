@@ -231,8 +231,6 @@ export const en = {
   "tender_refund.choose": "Original payment",
   "tender_refund.pending": "The refund is awaiting confirmation.",
   "tender_refund.completed": "The money was refunded. The original invoice is unchanged.",
-  "tender_refund.failed": "The refund failed. No money was refunded by this attempt.",
-  "refund.provider_balance_unavailable": "The card provider cannot refund this yet.",
   "give_back.approval_title": "Supervisor approval required",
   "give_back.approval_prompt": "Refunds need a supervisor or manager. Hand them the phone.",
   "give_back.title": "Refund",
@@ -253,7 +251,6 @@ export const en = {
   "give_back.cancelled_back": "Cancelled, refunded",
   "give_back.cancelled_waiting": "Cancelled, refund waiting for the card company",
   "give_back.given_free": "Given free",
-  "give_back.amount": "Refund",
   "give_back.why": "Why",
   "give_back.up_to": "Refund up to {amount}.",
   "give_back.dish_limit": "The maximum refund for these dishes is {amount}.",
@@ -265,11 +262,9 @@ export const en = {
   "give_back.back_to": "Payment to refund",
   "give_back.way_cash": "From the drawer",
   "give_back.way_reader": "Through the card reader",
-  "give_back.way_terminal": "On the separate card terminal",
   "give_back.method_cash": "Cash",
   "give_back.method_card": "Card",
   "give_back.method_terminal": "Separate card terminal",
-  "give_back.change_amount": "This amount cannot be refunded this way.",
   "give_back.corrective_printed_a4": "Invoice correction: printed on A4 · {printer}",
   "give_back.corrective_printed_receipt": "Invoice correction: printed on the receipt printer",
   "give_back.corrective_printed_receipt_on":
@@ -298,14 +293,7 @@ export const en = {
     "The box could not be reached to check this refund. Nothing has been refunded.",
   "give_back.way_not_here": "This device's profile does not refund this way.",
   "give_back.changed_while_checking": "The refund changed while it was being checked.",
-  "give_back.terminal_heading": "Refund it on the separate card terminal",
-  "give_back.terminal_explain":
-    "This card was keyed on a separate card terminal, so Waitron cannot refund it itself. Refund {amount} on that terminal now, then confirm it here.",
-  "give_back.terminal_done": "I have refunded {amount} on the separate card terminal",
-  "give_back.terminal_required":
-    "Confirm you have refunded the money on the separate card terminal.",
   "give_back.terminal_pin": "A supervisor or manager then approves recording it with their PIN.",
-  "give_back.terminal_record": "Record the refund",
   "give_back.sending": "Refunding…",
   "give_back.approvers_failed":
     "The people who can approve this could not be read. Nothing has been refunded.",
@@ -379,7 +367,6 @@ export const en = {
   "give_back.corrective_number": "Invoice correction {number}",
   "give_back.cancellation_number": "Cancellation invoice {number}",
   "give_back.uw_back": "{back} refunded so far, of {gross}.",
-  "give_back.uw_left": "{amount} left to refund.",
   "give_back.uw_cash_given": "Give the customer {amount} in cash.",
   "give_back.uw_no_cash": "This device cannot refund cash.",
   "give_back.uw_card_unread": "The card's payment could not be read, so nothing was sent.",
@@ -2877,8 +2864,6 @@ export const en = {
   "bill_refund.whole": "The whole payment: {amount}",
   "bill_refund.whole_tip": "The whole payment: {amount}, with its {tip} tip",
   "bill_refund.part": "Part of it",
-  "bill_refund.amount": "Amount to refund",
-  "bill_refund.amount_invalid": "The amount must be over 0 and up to {amount}.",
   "bill_refund.reason_long": "Keep the reason to 500 characters or fewer",
   "bill_refund.continue": "Refund {amount}",
   "bill_refund.approval_next":
@@ -3376,9 +3361,6 @@ export const es: Record<StringKey, string> = {
   "tender_refund.choose": "Pago original",
   "tender_refund.pending": "La devolución está pendiente de confirmación.",
   "tender_refund.completed": "Se ha devuelto el dinero. La factura original no cambia.",
-  "tender_refund.failed": "La devolución ha fallado. Este intento no ha devuelto dinero.",
-  "refund.provider_balance_unavailable":
-    "El proveedor de pagos aún no puede hacer esta devolución.",
   "give_back.approval_title": "Hace falta la aprobación de un responsable",
   "give_back.approval_prompt":
     "Un responsable o encargado debe aprobar la devolución. Pásale el teléfono.",
@@ -3400,7 +3382,6 @@ export const es: Record<StringKey, string> = {
   "give_back.cancelled_back": "Cancelado, dinero devuelto",
   "give_back.cancelled_waiting": "Cancelado, devolución a la espera de la compañía de la tarjeta",
   "give_back.given_free": "Por invitación",
-  "give_back.amount": "A devolver",
   "give_back.why": "Por qué",
   "give_back.up_to": "Se pueden devolver hasta {amount}.",
   "give_back.dish_limit": "La devolución máxima para estos platos es de {amount}.",
@@ -3412,11 +3393,9 @@ export const es: Record<StringKey, string> = {
   "give_back.back_to": "Pago a devolver",
   "give_back.way_cash": "Desde el cajón",
   "give_back.way_reader": "A través del lector de tarjetas",
-  "give_back.way_terminal": "En el datáfono aparte",
   "give_back.method_cash": "Efectivo",
   "give_back.method_card": "Tarjeta",
   "give_back.method_terminal": "Datáfono aparte",
-  "give_back.change_amount": "Este importe no se puede devolver de esta forma.",
   "give_back.corrective_printed_a4": "Corrección de factura: se imprime en A4 · {printer}",
   "give_back.corrective_printed_receipt":
     "Corrección de factura: se imprime en la impresora de tickets",
@@ -3447,13 +3426,7 @@ export const es: Record<StringKey, string> = {
     "No se pudo contactar con el servidor para comprobar esta devolución. No se ha devuelto nada.",
   "give_back.way_not_here": "El perfil de este dispositivo no permite devolver dinero así.",
   "give_back.changed_while_checking": "La devolución cambió mientras se comprobaba.",
-  "give_back.terminal_heading": "Devuélvelo en el datáfono aparte",
-  "give_back.terminal_explain":
-    "Esta tarjeta se cobró en un datáfono aparte, así que Waitron no puede devolverla por sí mismo. Devuelve ahora {amount} en ese datáfono y luego confírmalo aquí.",
-  "give_back.terminal_done": "He devuelto {amount} en el datáfono aparte",
-  "give_back.terminal_required": "Confirma que has devuelto el dinero en el datáfono aparte.",
   "give_back.terminal_pin": "Después, un responsable o encargado aprueba registrarlo con su PIN.",
-  "give_back.terminal_record": "Registrar la devolución",
   "give_back.sending": "Devolviendo el dinero…",
   "give_back.approvers_failed":
     "No se pudo cargar la lista de personas que pueden aprobarlo. No se ha devuelto nada.",
@@ -3529,7 +3502,6 @@ export const es: Record<StringKey, string> = {
   "give_back.corrective_number": "Corrección de factura {number}",
   "give_back.cancellation_number": "Factura de anulación {number}",
   "give_back.uw_back": "Devueltos {back} hasta ahora, de {gross}.",
-  "give_back.uw_left": "Quedan {amount} por devolver.",
   "give_back.uw_cash_given": "Da al cliente {amount} en efectivo.",
   "give_back.uw_no_cash": "Este dispositivo no puede devolver en efectivo.",
   "give_back.uw_card_unread":
@@ -6025,8 +5997,6 @@ export const es: Record<StringKey, string> = {
   "bill_refund.whole": "El pago entero: {amount}",
   "bill_refund.whole_tip": "El pago entero: {amount}, con su propina de {tip}",
   "bill_refund.part": "Una parte",
-  "bill_refund.amount": "Importe a devolver",
-  "bill_refund.amount_invalid": "El importe debe ser mayor que 0 y de hasta {amount}.",
   "bill_refund.reason_long": "Usa 500 caracteres como mucho para el motivo",
   "bill_refund.continue": "Devolver {amount}",
   "bill_refund.approval_next":

@@ -1,3 +1,4 @@
+import { billSettlementMessages } from "@waitron/ui";
 import {
   codeMessage as registeredCodeMessage,
   codeOf,
@@ -1954,6 +1955,7 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia": "Este tancament del calaix no està disponible.",
     "gl-ES": "Este peche de caixón xa non está dispoñible.",
   },
+  ...billSettlementMessages,
   "working_order.not_found": {
     en: "That bill was not found",
     es: "No se encontró esa cuenta",

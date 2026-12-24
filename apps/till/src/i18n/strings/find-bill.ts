@@ -1,3 +1,4 @@
+import { billMoneyWords } from "@waitron/ui/src/i18n/bill-money-strings.js";
 import type { StringKey } from "../strings.js";
 
 export const catalanFindBill = {
@@ -277,5 +278,5 @@ export const valencianFindBill = {
   "split.credited_elsewhere": "El tiquet d’este compte ja s’ha anul·lat en un altre dispositiu.",
   "split.credited_elsewhere_full":
     "La factura d’este compte ja s’ha anul·lat en un altre dispositiu.",
-  "tender_refund.failed": "No s’ha pogut fer la devolució. Este intent no ha retornat cap import.",
+  "tender_refund.failed": billMoneyWords("ca-ES-valencia")["tender_refund.failed"],
 } satisfies Partial<Record<StringKey, string>>;
