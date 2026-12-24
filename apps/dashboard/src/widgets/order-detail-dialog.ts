@@ -317,6 +317,7 @@ export class OrderDetailDialog extends LitElement {
   }
 
   async #settle(request: orderMoney.Settlement) {
+    if (this.settling) return;
     const words = billMoneyWords(currentLocale());
     const failed = words["tender_refund.failed"];
     const continuation = this.permissionContinuation!;
@@ -565,7 +566,7 @@ export class OrderDetailDialog extends LitElement {
             >${t("action.cancel")}</wt-button
           >`
         }
-        ${step?.footer.main ?? html`<wt-button variant="primary" data-send-card .disabled=${(this.attempted && !fields.valid) || this.settling} .loading=${this.settling} @click=${send}>${fill("orders.detail.refund_card", { amount: total })}</wt-button>`}
+        ${step?.footer.main ?? html`<wt-button variant="primary" data-send-card .disabled=${(this.attempted && !fields.valid) || this.settling} .loading=${this.settling} @click=${send}>${fill("orders.detail.refund_card", { amount: fields.valid ? total : "" }).trim()}</wt-button>`}
       </wt-form-actions>
     </wt-dialog>`;
   }

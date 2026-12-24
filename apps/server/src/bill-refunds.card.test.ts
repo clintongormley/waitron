@@ -1162,7 +1162,18 @@ it("keeps cash and clock refusals on the dashboard refund route and replays one 
   const attendance = () =>
     venue.db.select().from(staffActivity).where(eq(staffActivity.personId, venue.adminId));
   const before = await attendance();
-  const first = await submit();
+  const release = venue.card.holdNextRefund();
+  const sending = submit();
+  try {
+    await heldSendOf(card.id);
+    expect(await submit({ submissionId: randomUUID() })).toMatchObject({
+      status: 409,
+      json: { code: "bill.refund_in_progress" },
+    });
+  } finally {
+    release();
+  }
+  const first = await sending;
   expect(first).toMatchObject({ status: 200, json: { refund: { state: "completed" } } });
   expect(await submit()).toMatchObject({ status: 200, json: { refund: first.json.refund } });
   expect(providerRefundsOf(card.id)).toMatchObject([{ amount: 500 }]);

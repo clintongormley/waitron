@@ -98,7 +98,8 @@ it("lets staff stay with a changed refund amount or discard it and return to the
 
 it("retries the same card refund after a lost reply", async () => {
   const { root, el, refundOrderOverpayment } = await openCardRefund();
-  refundOrderOverpayment.mockRejectedValueOnce({ code: "connection.failed" });
+  const reply = Promise.withResolvers<never>();
+  refundOrderOverpayment.mockReturnValueOnce(reply.promise);
   root
     .querySelector("wt-price-input")!
     .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "2.00" } }));
@@ -106,6 +107,16 @@ it("retries the same card refund after a lost reply", async () => {
   const send = root.querySelector<HTMLElement>("[data-send-card]");
   expect(send?.textContent?.trim()).toBe("Refund €2.00");
   send!.click();
+  await expect.poll(() => refundOrderOverpayment.mock.calls.length).toBe(1);
+  el.orderId = null;
+  await el.updateComplete;
+  el.orderId = "bill-1";
+  await expect.poll(() => root.querySelector(".payments")).toBeTruthy();
+  expect(root.querySelector("[data-refund-card], [data-keep-tip], [data-send-card]")).toBeNull();
+  root.querySelector<HTMLElement>("wt-form-actions wt-button:last-child")!.click();
+  await el.updateComplete;
+  expect(refundOrderOverpayment).toHaveBeenCalledTimes(1);
+  reply.reject({ code: "connection.failed" });
   await expect
     .poll(() => root.querySelector("wt-form-actions")?.error)
     .toBe("The box did not answer.");
@@ -371,7 +382,10 @@ it("validates on press and keeps the requested amount while sending only the car
     field.dispatchEvent(new CustomEvent("wt-change", { detail: { value } }));
     return el.updateComplete;
   };
+  await type("6.00");
+  expect.soft(send.textContent?.trim()).toBe("Refund");
   await type("");
+  expect.soft(send.textContent?.trim()).toBe("Refund");
   expect.soft(field.error).toBe("");
   expect.soft(send.disabled).toBe(false);
   send.click();
