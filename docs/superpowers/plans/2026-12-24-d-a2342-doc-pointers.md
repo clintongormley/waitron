@@ -36,7 +36,7 @@ Reuse the hook’s combined `changed_paths` and `run_step`. The existing `fixtur
 5. Rerun the hook suite, then run the pointer command separately. Check both passing counts.
 
 Leave ref deletions, unknown ranges, scope selection, CI and the pointer suite unchanged.
-An unknown range skips this check. It reads the working tree, so an untracked file can mask a missing target. Changes to targets alone do not trigger it. Estimate 12–25 added hook lines and
+An unknown range skips this check. It reads the working tree, so an untracked file can mask a missing target. Changes only to targets outside the matched paths do not trigger it. Estimate 12–25 added hook lines and
 35–70 added test lines.
 
 Land-check:

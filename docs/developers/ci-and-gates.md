@@ -752,15 +752,6 @@ caps package concurrency at two. Direct package commands retain their Vitest tim
 
 ## The pre-push hook
 
-After formatting, the hook runs `scripts/claude-md-pointers.test.ts` once if the changed
-paths include the root `CLAUDE.md`, a Markdown file directly in `.claude/rules/` or any file
-directly in `docs/developers/`. This includes documentation-only pushes. The directory
-match lets the check add topics without a second list in the hook.
-
-The check reads your working tree. An untracked file can hide a missing target, and pushing
-a different commit can check the wrong content. Changes outside those paths alone, even
-deleting a link target, and unknown push ranges skip this step.
-
 The pre-push hook (`.husky/pre-push`) checks sign-offs, runs
 `pnpm install --frozen-lockfile`, formatting, lint and English on changed files, then
 `typecheck` over changed packages and their dependents. `scripts/changed-packages.mjs` resolves
@@ -770,6 +761,15 @@ the scope for both the hook and CI. Before anything else the hook refreshes `ori
 it fails (no remote, no network, no `main` there, or the limit), the hook says so and does not leave
 main's commits out of the sign-off range. A new branch's range still starts at its merge base with the local
 `origin/main`, so for a new branch a failed refresh leaves open the hole the next section describes. For a ref the remote already has, [After a rebase](#after-a-rebase-onto-a-freshly-fetched-main-the-hook-checks-only-the-branchs-own-changes) says which files are checked. Tests and coverage, including root guards, run in CI. CI also runs mutation testing and `bundle-smoke`.
+
+After formatting, the hook runs `scripts/claude-md-pointers.test.ts` once if the changed
+paths include the root `CLAUDE.md`, a Markdown file directly in `.claude/rules/` or any file
+directly in `docs/developers/`. This includes documentation-only pushes. The directory
+match lets the check add topics without a second list in the hook.
+
+The check reads your working tree. An untracked file can hide a missing target, and pushing
+a different commit can check the wrong content. Changes outside those paths alone, even
+deleting a link target, and unknown push ranges skip this step.
 
 For package, machinery and documentation scopes, formatting and lint receive only changed files
 that still exist as regular files, excluding symlinks. Each tool keeps a content cache under
