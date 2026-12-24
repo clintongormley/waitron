@@ -14,7 +14,6 @@ import {
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { setTimeout } from "node:timers/promises";
 import { afterAll, afterEach, beforeAll, expect, it } from "vitest";
 
 const script = resolve("deploy/tunnel/peer.sh");
@@ -85,7 +84,19 @@ if(name==="socat") {process.on("SIGTERM",()=>{fs.appendFileSync(process.env.TRAC
   const fastPoll = join(bin, "fast-poll");
   await mkdir(fastPoll);
   const sleep = join(fastPoll, "sleep");
-  await writeFile(sleep, `#!${process.execPath}\nsetTimeout(() => {}, 100);\n`);
+  await writeFile(
+    sleep,
+    `#!${process.execPath}
+const fs = require("node:fs");
+const { RECONNECT_CONTROL: control, TRACE: trace } = process.env;
+const seconds = process.argv[2];
+const offline = control && seconds === "2" && fs.existsSync(trace + ".disconnected")
+  && !fs.existsSync(control + "/peer.json");
+setTimeout(() => {
+  if (offline) fs.appendFileSync(trace, '["offline-poll"]\\n');
+}, control && !offline ? Number(seconds) * 1000 : 100);
+`,
+  );
   await chmod(sleep, 0o755);
   const timeout = join(bin, "timeout");
   await writeFile(
@@ -112,6 +123,7 @@ async function start(
     unavailable = false,
     deadProxy = false,
     delayedProxy = false,
+    reconnect = false,
     failedProbe = false,
     move = false,
     openConnection = false,
@@ -138,8 +150,12 @@ async function start(
     env: {
       ...process.env,
       MOVE: move ? "yes" : "",
+      ...(reconnect ? { RECONNECT_CONTROL: control } : {}),
       PATH:
-        (failedProbe || move ? join(bin, "fast-poll") + ":" : "") + bin + ":" + process.env.PATH,
+        (failedProbe || move || reconnect ? join(bin, "fast-poll") + ":" : "") +
+        bin +
+        ":" +
+        process.env.PATH,
       TRACE: trace,
       SNAPSHOT: snapshot,
       ...(unavailable ? { WG_GATE: trace + ".gate" } : {}),
@@ -327,7 +343,7 @@ it.each([
 });
 
 it("closes the proxy and interface when configuration is removed, then reconnects with the same key", async () => {
-  const run = await start(configuration);
+  const run = await start(configuration, { reconnect: true });
   await expect
     .poll(async () => (await events(run)).some(isForwarder), { timeout: 10000 })
     .toBe(true);
@@ -344,7 +360,13 @@ it("closes the proxy and interface when configuration is removed, then reconnect
   await expect
     .poll(async () => (await events(run)).some((e) => e.join(" ") === "iptables -F INPUT"))
     .toBe(true);
-  await setTimeout(22000);
+  await writeFile(run.trace + ".disconnected", "");
+  // Cross a full ten-poll probe cycle while the configuration is absent.
+  await expect
+    .poll(async () => (await events(run)).filter(([name]) => name === "offline-poll").length, {
+      timeout: 10000,
+    })
+    .toBeGreaterThanOrEqual(11);
   expect((await events(run)).filter(isProbe)).toHaveLength(1);
   await writeFile(join(run.control, "peer.json"), JSON.stringify(configuration));
   await expect
