@@ -23,6 +23,7 @@ const todayReaders = [
 ];
 const baseOnlyReaders = [
   "venue-service:collection", // Collection settings list counter zones.
+  "venue-service:menu-period-usage", // The deletion preview names saved zones.
   "dashboard:listOrdersPage", // Order rows show saved table and zone names.
   "dashboard:getOrder", // Order detail resolves table names.
   "dashboard:getFolderRouting", // Folder routes include zones.
