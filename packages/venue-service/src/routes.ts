@@ -253,6 +253,23 @@ function requireName(value: unknown, field: string): string {
   return name;
 }
 
+function zoneMenusField(body: Record<string, unknown>) {
+  if (!Object.hasOwn(body, "zoneMenus")) return {};
+  if (!Array.isArray(body.zoneMenus))
+    throw new AppError("management.request_invalid", { field: "zoneMenus" });
+  return {
+    zoneMenus: body.zoneMenus.map((choice) => {
+      if (!isRecord(choice))
+        throw new AppError("management.request_invalid", { field: "zoneMenus" });
+      onlyKeys(choice, ["zoneId", "menuId"]);
+      return {
+        zoneId: requireBodyUuid(choice.zoneId, "zoneMenus"),
+        menuId: requireBodyUuid(choice.menuId, "zoneMenus"),
+      };
+    }),
+  };
+}
+
 function onlineMenuField(body: Record<string, unknown>) {
   if (!Object.hasOwn(body, "onlineMenu")) return {};
   const value = body.onlineMenu;
@@ -1060,6 +1077,7 @@ export const VENUE_SERVICE_ROUTES: ModuleRoutes = {
           "colour",
           "menuId",
           "staffMenuIds",
+          "zoneMenus",
           "onlineMenu",
           "floorPlanSetId",
           "lastOrders",
@@ -1071,6 +1089,7 @@ export const VENUE_SERVICE_ROUTES: ModuleRoutes = {
           menuId,
           ...(body.colour === undefined ? {} : { colour: requirePeriodColour(body.colour) }),
           staffMenuIds: requireStaffMenuIds(body.staffMenuIds),
+          ...zoneMenusField(body),
           ...onlineMenuField(body),
           ...floorPlanSetField(body),
           ...(Object.hasOwn(body, "lastOrders")
@@ -1156,6 +1175,7 @@ export const VENUE_SERVICE_ROUTES: ModuleRoutes = {
           "colour",
           "menuId",
           "staffMenuIds",
+          "zoneMenus",
           "onlineMenu",
           "floorPlanSetId",
           "lastOrders",
@@ -1169,6 +1189,7 @@ export const VENUE_SERVICE_ROUTES: ModuleRoutes = {
           ...(body.staffMenuIds === undefined
             ? {}
             : { staffMenuIds: requireStaffMenuIds(body.staffMenuIds) }),
+          ...zoneMenusField(body),
           ...onlineMenuField(body),
           ...floorPlanSetField(body),
           ...(Object.hasOwn(body, "lastOrders")

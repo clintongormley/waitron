@@ -204,6 +204,7 @@ export interface MenuDeletePeriod {
   starting: boolean;
   replacement: "starting" | "staff" | "online" | "starting_online" | "staff_online" | null;
   removesStaffMenu: boolean;
+  zones?: { id: string; name: string }[];
   requiresSellable: boolean;
   choices: { id: string; name: string }[];
 }

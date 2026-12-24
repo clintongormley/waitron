@@ -1018,11 +1018,13 @@ export async function routingAt(
         ).map(({ id }) => id),
       );
       if (!activeDepartments.has(departmentId)) return undefined;
-      if (!lastOrders.has(departmentId))
-        lastOrders.set(
-          departmentId,
-          (await resolveDepartmentService(tx, departmentId, at, { clock })).lastOrders,
-        );
+      if (!lastOrders.has(departmentId)) {
+        const service = await resolveDepartmentService(tx, departmentId, at, {
+          clock,
+          zone: "all",
+        });
+        lastOrders.set(departmentId, service.lastOrders);
+      }
       return lastOrders.get(departmentId);
     },
     async productsSoldIn(menuIds) {

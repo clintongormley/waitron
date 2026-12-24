@@ -1,3 +1,4 @@
+import { isRecord } from "./request-keys.js";
 import { effectiveOrderStart, type OrderStart } from "./zone-order-start.js";
 import { sql } from "drizzle-orm";
 import { getCountryPack } from "@waitron/country-packs";
@@ -96,6 +97,8 @@ export function validateHolidayConfiguration(
 export function validateMenuTimetables(tables: Tables): void {
   const departments = ids(tables.departments);
   const ordinaryMenuIds = ids(tables.menus?.filter((row) => row.kind !== "set_menu"));
+  const zones = new Map((tables.floor_zones ?? []).map((zone) => [zone.id, zone]));
+  const menus = new Map((tables.menus ?? []).map((menu) => [menu.id, menu]));
   const stations = ids(tables.kitchen_stations);
   const setDepartment = new Map<unknown, unknown>();
   const setNames = new Set<string>();
@@ -162,6 +165,34 @@ export function validateMenuTimetables(tables: Tables): void {
       new Set(staff).size !== staff.length
     )
       refuse(field);
+    const rawChoices = row.zone_menus;
+    if (rawChoices === undefined) continue;
+    const zoneField = "menu_periods.zone_menus";
+    if (typeof rawChoices !== "string") refuse(zoneField);
+    const choices: unknown = parsedAs(zoneField, () => JSON.parse(rawChoices));
+    if (!Array.isArray(choices)) refuse(zoneField);
+    const seen = new Set<string>();
+    for (const choice of choices) {
+      if (!isRecord(choice) || Object.keys(choice).length !== 2) refuse(zoneField);
+      const { zoneId, menuId } = choice;
+      const zone = zones.get(zoneId);
+      const menu = menus.get(menuId);
+      if (
+        typeof zoneId !== "string" ||
+        seen.has(zoneId) ||
+        !zone ||
+        zone.department_id !== row.department_id ||
+        !isActive(zone, "floor_zones") ||
+        typeof menuId !== "string" ||
+        !menu ||
+        !ordinaryMenuIds.has(menuId) ||
+        !isActive(menu, "menus") ||
+        menuId === row.menu_id ||
+        staff.includes(menuId)
+      )
+        refuse(zoneField);
+      seen.add(zoneId);
+    }
   }
 }
 
@@ -679,6 +710,13 @@ export const VENUE_SERVICE_CONFIGURATION_TRANSFER = {
     {
       name: "menu_periods",
       jsonReferences: [
+        {
+          column: "zone_menus",
+          paths: [
+            ["*", "zoneId"],
+            ["*", "menuId"],
+          ],
+        },
         { column: "online_menu", paths: [["menuId"]] },
         { column: "staff_menu_ids", paths: [["*"]] },
         { column: "last_orders", paths: [["*", "stationId"]] },

@@ -57,6 +57,7 @@ import {
   refusePaymentInFlight,
 } from "./working-order-edit-state.js";
 import type { ChangedDishSettlement } from "./bill-discounts-rewrite.js";
+import { routingOnce } from "./working-order-kitchen-fire.js";
 import type { LineEditPlan, VariantSwap } from "./working-order-line-edit-plan.js";
 import { applyLineEdits } from "./working-order-line-edits.js";
 import { screenNote } from "./screen-note.js";
@@ -211,7 +212,7 @@ async function heldOfferResolver(
   const context = await VENUE_SERVICE.findOrderContext(tx, orderId);
   if (!context) return;
   const at = new Date();
-  const service = await VENUE_SERVICE.resolveDepartmentService(tx, context.departmentId, at);
+  const service = await routingOnce(tx, at).departmentService(context);
   const { offers } = await VENUE_SERVICE.listZoneOffers(tx, context.zoneId, {
     menuItemIds: lines.flatMap((line) => ("menuItemId" in line ? [line.menuItemId] : [])),
     includeProductMatches: true,

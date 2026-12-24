@@ -12,7 +12,12 @@ import {
 } from "@waitron/db";
 import { parentProducts, parentJoin } from "@waitron/menu";
 import { lastOrderDishes } from "@waitron/venue-service";
-import type { MakerResolver, MakerOutcome, TicketAllergyCopy } from "@waitron/module";
+import type {
+  OrderServiceContext,
+  MakerResolver,
+  MakerOutcome,
+  TicketAllergyCopy,
+} from "@waitron/module";
 import { AppError, staffPresentationName } from "@waitron/shared";
 import {
   inArray,
@@ -82,7 +87,7 @@ export type RoutingOnce = (() => Promise<MakerResolver>) & {
   readonly at: Date;
   readonly opened: () => Promise<MakerResolver> | undefined;
   readonly departmentService: (
-    departmentId: string,
+    context: OrderServiceContext,
     when?: Date,
   ) => ReturnType<typeof VENUE_SERVICE.resolveDepartmentService>;
 };
@@ -111,11 +116,13 @@ export function routingOnce(tx: Transaction, at: Date): RoutingOnce {
   return Object.assign(() => (opened ??= VENUE_SERVICE.routingAt(tx, at)), {
     at,
     opened: () => opened,
-    departmentService(departmentId: string, when = at) {
-      const key = `${departmentId}/${Math.floor(when.getTime() / 60_000)}`;
+    departmentService({ departmentId, zoneId, serviceMode }: OrderServiceContext, when = at) {
+      const key = `${departmentId}/${zoneId}/${Math.floor(when.getTime() / 60_000)}`;
       let service = services.get(key);
       if (service === undefined) {
-        service = VENUE_SERVICE.resolveDepartmentService(tx, departmentId, when);
+        service = VENUE_SERVICE.resolveDepartmentService(tx, departmentId, when, {
+          zone: { zoneId, counter: serviceMode !== "table_tab" },
+        });
         services.set(key, service);
       }
       return service;

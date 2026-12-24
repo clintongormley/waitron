@@ -2996,8 +2996,11 @@ describe("zone offers from the published menus", () => {
       await expect(listVenueReadiness(tx)).resolves.toEqual([]);
       const sqlOf = prepared.mock.calls.map(([query]) => (query as unknown as { sql: string }).sql);
       expect(sqlOf.filter((text) => /from "menu_releases"/.test(text))).toHaveLength(1);
-      expect(sqlOf.filter((text) => /join json_each/.test(text))).toHaveLength(1);
-      expect(sqlOf.filter((text) => /from "menu_periods"/.test(text))).toHaveLength(2);
+      expect(sqlOf.filter((text) => /join json_each/.test(text))).toHaveLength(0);
+      const periods = sqlOf.filter((text) => /from "menu_periods"/.test(text));
+      expect(periods).toHaveLength(1);
+      expect(periods[0]).toContain("staff_menu_ids");
+      expect(periods[0]).toContain("zone_menus");
     });
   });
 });

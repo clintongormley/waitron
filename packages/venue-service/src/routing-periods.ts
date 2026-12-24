@@ -1,7 +1,7 @@
 import { asc, desc, eq, inArray, isNotNull } from "drizzle-orm";
 import { departments, menuPeriods, products, type Transaction } from "@waitron/db";
 import { loadSectionGraph, reachableFrom, reachableProducts } from "@waitron/menu";
-import type { OnlineMenu } from "./menu-timetable-types.js";
+import type { OnlineMenu, ZoneMenu } from "./menu-timetable-types.js";
 import type { RoutingPeriod } from "./routing-types.js";
 import { readDepartmentSeasonWeeks } from "./season-weeks.js";
 import { rangeSpan } from "./service-day.js";
@@ -9,6 +9,7 @@ import { rangeSpan } from "./service-day.js";
 type PeriodRow = Omit<RoutingPeriod, "productIds" | "departmentInactive"> & {
   menuId: string;
   staffMenuIds: readonly string[];
+  zoneMenus: readonly ZoneMenu[];
   onlineMenu: OnlineMenu;
   departmentActive: boolean;
 };
@@ -26,6 +27,7 @@ export async function readPeriods(tx: Transaction, ids?: readonly string[]): Pro
       colour: menuPeriods.colour,
       menuId: menuPeriods.menuId,
       staffMenuIds: menuPeriods.staffMenuIds,
+      zoneMenus: menuPeriods.zoneMenus,
       onlineMenu: menuPeriods.onlineMenu,
     })
     .from(menuPeriods)
@@ -42,14 +44,16 @@ export async function periodProductIds(
     id: string;
     menuId: string;
     staffMenuIds: readonly string[];
+    zoneMenus?: readonly ZoneMenu[];
     onlineMenu?: OnlineMenu;
   }[],
 ): Promise<Map<string, string[]>> {
   const found = new Map<string, string[]>();
   if (periods.length === 0) return found;
   const menusOf = new Map(
-    periods.map(({ id, menuId, staffMenuIds, onlineMenu }) => {
+    periods.map(({ id, menuId, staffMenuIds, zoneMenus, onlineMenu }) => {
       const ids = new Set([menuId, ...staffMenuIds]);
+      for (const choice of zoneMenus ?? []) ids.add(choice.menuId);
       if (onlineMenu?.menuId) ids.add(onlineMenu.menuId);
       return [id, ids] as const;
     }),

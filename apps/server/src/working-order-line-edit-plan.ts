@@ -33,6 +33,7 @@ import {
   editLineOptions,
   editLineExtras,
 } from "./modifier-selection.js";
+import { VENUE_SERVICE } from "./modules.js";
 import { extraQuantityFor } from "./order-line-quantities.js";
 import { type GrowingPortion, readGrowingPortions } from "./order-portions.js";
 import { RETAINED_COURSE } from "./retained-course.js";
@@ -276,7 +277,7 @@ export async function prepareLineEdits(
     firedRefusal === undefined
       ? plan.fresh.filter((line): line is RequestedLine => !isCustomLine(line))
       : [];
-  const snapshot = needsModifiers
+  let snapshot = needsModifiers
     ? await readBasketOffers(tx, orderId, zoneId, freshForSnapshot, [
         ...freshForSnapshot.map((line) => line.menuItemId),
         ...plan.edits.filter(asksModifiers).map(({ parent }) => parent.menuItemId),
@@ -371,6 +372,45 @@ export async function prepareLineEdits(
     tx,
     plan.edits.map(({ parent }) => parent.id),
   );
+  let destination: Awaited<ReturnType<typeof VENUE_SERVICE.resolveZoneContext>> | undefined;
+  let destinationOffers: readonly ZoneMenuOffer[] | undefined;
+  // Only a new plate can change price. Both menus must belong to the same
+  // running period so the added plate still faces the original cutoff.
+  const extraPlate = async (parent: EditableParent, line: RequestedLine) => {
+    if (!zoneId || !parent.offerMenuId || parent.setMenuId !== null) return line;
+    const context = (destination ??= await VENUE_SERVICE.resolveZoneContext(tx, zoneId));
+    if (context.departmentId !== parent.offerDepartmentId) return line;
+    const local = await routing.departmentService(context);
+    if (!local.customerMenuId || local.orderableMenuIds.includes(parent.offerMenuId)) return line;
+    const all = await (await routing()).lastOrdersFor(context.departmentId);
+    if (
+      !all?.runs.some(
+        (run) =>
+          run.occurrenceKey === local.periodOccurrenceKey &&
+          run.menuIds.includes(parent.offerMenuId!),
+      )
+    )
+      return line;
+    destinationOffers ??= (
+      await VENUE_SERVICE.listZoneOffers(tx, zoneId, {
+        withDefault: false,
+        at: routing.at,
+      })
+    ).offers;
+    const match = destinationOffers.find(
+      (offer) =>
+        offer.menuId === local.customerMenuId &&
+        offer.productId === (parent.parentProductId ?? parent.productId) &&
+        offer.ordering !== "not_sold_separately" &&
+        (parent.parentProductId === null
+          ? offer.variants.length === 0
+          : offer.variants.some((variant) => variant.id === parent.productId)),
+    );
+    if (!match)
+      throw new AppError("service_zone.offer_not_allowed", { zoneId, menuItemId: line.menuItemId });
+    if (!offerById.has(match.id)) snapshot = undefined;
+    return { ...line, menuItemId: match.id };
+  };
 
   const planEdit = async (planned: (typeof plan.edits)[number]) => {
     const { parent, intent } = planned;
@@ -508,9 +548,7 @@ export async function prepareLineEdits(
     });
     if (action === "raise" || (action === "change" && rise > 0) || addedApart) {
       const added = subtractDecimal(requested, parent.quantity);
-      pricing.push(
-        parent.custom ? customRise(added) : { ...asOffered(added), courseId: parent.courseId },
-      );
+      pricing.push(parent.custom ? customRise(added) : await extraPlate(parent, asOffered(added)));
       pricedAs.push(
         addedApart
           ? {

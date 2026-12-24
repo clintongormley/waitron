@@ -206,6 +206,13 @@ describe("the menu timetable rows of a bundle", () => {
       VENUE_SERVICE_CONFIGURATION_TRANSFER.tables.find((table) => table.name === "menu_periods"),
     ).toMatchObject({
       jsonReferences: [
+        {
+          column: "zone_menus",
+          paths: [
+            ["*", "zoneId"],
+            ["*", "menuId"],
+          ],
+        },
         { column: "online_menu", paths: [["menuId"]] },
         { column: "staff_menu_ids", paths: [["*"]] },
         { column: "last_orders", paths: [["*", "stationId"]] },
@@ -227,6 +234,30 @@ describe("the menu timetable rows of a bundle", () => {
     expect(() => validateMenuTimetables({})).not.toThrow();
     expect(() => validate(menuTables(), madrid("2026-10-07T10:00:00Z"))).not.toThrow();
   });
+
+  it("accepts a zone menu only for an active zone in the period's department", () => {
+    const t = menuTables();
+    t.menu_periods![0]!.zone_menus = JSON.stringify([{ zoneId: BAR_ZONE, menuId: "m-copas" }]);
+    expect(() => validateMenuTimetables(t)).not.toThrow();
+    t.floor_zones![0]!.department_id = DELI;
+    expect(() => validateMenuTimetables(t)).toThrowError(refusal("menu_periods.zone_menus"));
+    t.floor_zones![0]!.department_id = RESTAURANT;
+    t.floor_zones![0]!.active = 0;
+    expect(() => validateMenuTimetables(t)).toThrowError(refusal("menu_periods.zone_menus"));
+  });
+
+  it.each(["m-desayunos", "m-cafe", "missing", "closed", "set", "m-copas"])(
+    "refuses duplicate zones or an unavailable zone menu (%s)",
+    (menuId) => {
+      const t = menuTables();
+      t.menus!.push({ id: "closed", active: 0 }, { id: "set", kind: "set_menu" });
+      const choice = { zoneId: BAR_ZONE, menuId };
+      t.menu_periods![0]!.zone_menus = JSON.stringify(
+        menuId === "m-copas" ? [choice, choice] : [choice],
+      );
+      expect(() => validateMenuTimetables(t)).toThrowError(refusal("menu_periods.zone_menus"));
+    },
+  );
 
   it.each([
     [

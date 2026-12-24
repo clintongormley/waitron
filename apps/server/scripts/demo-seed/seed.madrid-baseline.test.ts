@@ -3366,8 +3366,12 @@ for (const locale of ["en", "es"] as const) {
           menuPeriods.columns.findIndex((column) => column.name === "staff_menu_ids"),
           0,
           { name: "online_menu", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
+          { name: "zone_menus", type: "TEXT", notnull: 1, dflt_value: "'[]'", pk: 0 },
         );
-        for (const period of Object.values(menuPeriods.rows)) period.online_menu = null;
+        for (const period of Object.values(menuPeriods.rows)) {
+          period.online_menu = null;
+          period.zone_menus = [];
+        }
         menuPeriods.columns.push({
           name: "last_orders",
           type: "TEXT",

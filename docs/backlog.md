@@ -363,10 +363,11 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 
 - **A very long number is cut off in an extras list form.** [Detail](backlog/menu.md#what-1151-left-open-2026-10-03)
 
-- **A1523. Terrace prices (owner, 2026-12-22).** Let each zone choose a main menu for each
-  period. Charge its full price at tables and counters even when staff pick the same dish from
-  another menu. Keep the price of dishes already ordered when guests move. The owner chose the
-  zone menu drawings on 23 December (lane D queue, A1523-DASHBOARD, v4). In Structure you can
+- **A1523. Terrace prices (owner, 2026-12-22).** Let staff choose a main menu for each area
+  in Periods. The till charges the area’s price at tables and counters even when staff pick
+  the dish from another menu. Dishes already ordered keep their price when guests move.
+  The owner chose the zone menu drawings on 23 December (lane D queue, A1523-DASHBOARD, v4).
+  In Structure you can
   raise prices by an amount or a percentage when a menu includes another.
   [Zone menu plan](superpowers/plans/2026-12-22-g-a1523-zone-menu.md)
 

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "b8ebd411-0014-478f-8fd3-68ec007afd9d",
+  "id": "2186dfd1-908f-430a-a594-46b4de89e30d",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -19458,6 +19458,14 @@
           "notNull": false,
           "autoincrement": false
         },
+        "zone_menus": {
+          "name": "zone_menus",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'[]'"
+        },
         "staff_menu_ids": {
           "name": "staff_menu_ids",
           "type": "text",
@@ -19548,6 +19556,10 @@
         "menu_periods_online_menu_ck": {
           "name": "menu_periods_online_menu_ck",
           "value": "\"menu_periods\".\"online_menu\" is null or json_valid(\"menu_periods\".\"online_menu\") and json_type(\"menu_periods\".\"online_menu\") = 'object'"
+        },
+        "menu_periods_zone_menus_ck": {
+          "name": "menu_periods_zone_menus_ck",
+          "value": "json_valid(\"menu_periods\".\"zone_menus\") and json_type(\"menu_periods\".\"zone_menus\") = 'array'"
         },
         "menu_periods_staff_menu_ids_ck": {
           "name": "menu_periods_staff_menu_ids_ck",

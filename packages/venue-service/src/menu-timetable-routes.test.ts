@@ -222,6 +222,35 @@ it("shows collection settings to viewers and saves only for venue managers", asy
 });
 
 describe("the opening-hours routes", () => {
+  it("saves only distinct zone choices in the same department and restores inheritance", async () => {
+    const r = await routed();
+    const choice = { zoneId: r.barZone, menuId: r.coffeeMenu };
+    const created = await r.send("POST", `/departments/${r.restaurant}/menu-periods`, r.manager, {
+      name: "Evening",
+      menuId: r.lunchMenu,
+      staffMenuIds: [r.breakfastMenu],
+      zoneMenus: [choice],
+    });
+    expect(created.status).toBe(201);
+    const { id } = (await created.json()) as { id: string };
+    const read = async () => restaurantOf(await r.model(), r).periods.find((p) => p.id === id)!;
+    const patch = (body: object) => r.send("PATCH", `/menu-periods/${id}`, r.manager, body);
+    await answers(await patch({ name: "Dinner" }), 204);
+    expect((await read()).zoneMenus).toEqual([choice]);
+    for (const zoneMenus of [
+      false,
+      [null],
+      [choice, choice],
+      [{ ...choice, zoneId: r.counterZone }],
+      [{ ...choice, menuId: r.lunchMenu }],
+      [{ ...choice, menuId: r.breakfastMenu }],
+    ])
+      await answers(await patch({ zoneMenus }), 400);
+    expect((await read()).zoneMenus).toEqual([choice]);
+    await answers(await patch({ zoneMenus: [] }), 204);
+    expect((await read()).zoneMenus).toBeUndefined();
+  });
+
   it("round trips a fixed online menu, disabled orders and inheritance", async () => {
     const r = await routed();
     const onlineMenu = { menuId: r.coffeeMenu };

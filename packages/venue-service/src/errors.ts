@@ -105,7 +105,13 @@ declare module "@waitron/shared" {
       timeZone: string;
     };
     "menu_period.invalid": {
-      field: "staffMenuIds" | "colour" | "replacementPeriodId" | "floorPlanSetId" | "lastOrders";
+      field:
+        | "zoneMenus"
+        | "staffMenuIds"
+        | "colour"
+        | "replacementPeriodId"
+        | "floorPlanSetId"
+        | "lastOrders";
     };
     /** Another of the department's named periods already has `name`, as trimmed. */
     "menu_period.name_taken": { departmentId: string; name: string };
