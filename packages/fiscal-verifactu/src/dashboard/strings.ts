@@ -241,7 +241,7 @@ const en = {
   "fiscal_filing.case_unavailable": "This filing case is no longer available.",
   "fiscal_filing.cases.bounded": "The newest {shown} of {total}",
   "fiscal_filing.cases.future_date":
-    "Waitron can put right a simplified or full invoice AEAT refused for a future date: you give the day the sale really happened.",
+    "Waitron can put right an invoice or correction AEAT refused for a future date. For an invoice, you give the day the sale really happened.",
   "fiscal_filing.cases.range": "{from}–{to} of {total}",
   "fiscal_filing.cases.previous": "Previous page",
   "fiscal_filing.cases.next": "Next page",
@@ -671,7 +671,7 @@ const es: Record<AeatCertificateKey, string> = {
   "fiscal_filing.case_unavailable": "Este caso ya no está disponible.",
   "fiscal_filing.cases.bounded": "Los {shown} más recientes de {total}",
   "fiscal_filing.cases.future_date":
-    "Waitron puede corregir una factura simplificada o completa que la AEAT rechazó por tener una fecha futura: tú indicas el día en que se hizo de verdad la venta.",
+    "Waitron puede corregir una factura o una rectificación que la AEAT rechazó por tener una fecha futura. Para una factura, tú indicas el día en que se hizo de verdad la venta.",
   "fiscal_filing.cases.range": "{from}–{to} de {total}",
   "fiscal_filing.cases.previous": "Página anterior",
   "fiscal_filing.cases.next": "Página siguiente",

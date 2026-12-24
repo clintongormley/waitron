@@ -241,7 +241,7 @@ export const gl: Record<AeatCertificateKey, string> = {
   "fiscal_filing.case_unavailable": "Este caso de envío xa non está dispoñible.",
   "fiscal_filing.cases.bounded": "Os {shown} máis recentes dun total de {total}",
   "fiscal_filing.cases.future_date":
-    "Waitron pode corrixir unha factura simplificada ou completa que a AEAT rexeitou por ter unha data futura. Indica o día real da venda.",
+    "Waitron pode corrixir unha factura ou unha rectificación que a AEAT rexeitou por ter unha data futura. Se é unha factura, indica o día real da venda.",
   "fiscal_filing.cases.range": "{from}–{to} de {total}",
   "fiscal_filing.cases.previous": "Páxina anterior",
   "fiscal_filing.cases.next": "Páxina seguinte",
