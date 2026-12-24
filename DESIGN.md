@@ -886,6 +886,27 @@ forms before release.
   show a venue's own counted unit by its short name (`Wine 2 bot`), because the invoice's line does
   not record that the unit is counted (#6118).
 
+  **Rule, the dishes on a corrected receipt or invoice:** when a printed bill is reopened and closed
+  with a correction that replaces its receipt or invoice in full, the corrected paper lists the
+  dishes on the bill at that moment, each once, drawn as a first receipt or invoice draws them. A
+  dish that moved to another bill, or was cancelled off the bill, is not listed. When some of a
+  row's dishes left, the row shows the number still there and their price. A set menu the bill no
+  longer holds is not listed, and its dishes still on the bill print at their own price. A dish
+  given away, still on the bill at 100% off, keeps its row and price, with "Discount 100%"
+  («Descuento 100 %») beneath. Once a dish covered by a percentage off the whole bill has left, that
+  discount prints under each dish without its percentage: `Descuento -0,34`. The paper says how much
+  the correction took off, not which dish left. A later copy of that correction lists the same
+  dishes, and so does a full invoice made from the receipt before any later correction. When every
+  dish is cancelled, or the rest given away, the paper is one line, «Servicio de restauración», with
+  the whole amount. Exceptions: a paper that counts money given back, or whose correction kept no
+  lines, keeps every invoiced line, with what came off as a discount beneath it; a replacement
+  repeats the invoice as it was issued; and a correction by differences lists only its own change.
+  Drawn from `apps/server/src/restated-receipt-lines.ts` and `apps/server/src/kept-bill-lines.ts`.
+  No approved drawing. Decision: a dish somebody else paid for, the owner, 23 Dec 2026 11:29, "Yes,
+  the second one (Recommended)"; a cancelled dish left off and one given away still listed, the
+  owner, 24 Dec 2026 10:13, "Yes, land all four (Recommended)"; not naming the dish that left, the
+  watcher, 23 Dec 2026 07:19. The rest is not an owner decision (A1950, #6915).
+
   **Decision, a set menu on Pay:** frame `sm-ab` 3 (owner-approved 27 Nov 2026), applied to Items
   Pay's list, the review's menu row and Paid's list by the watcher, 14 and 15 Dec 2026 (A1913,
   #6091; Paid's list A2065, #6132), without the frame's amount column since A2086.
@@ -1510,6 +1531,26 @@ file alone is in `docs/superpowers/specs/`.
 - **Dashboard:** the emailed temporary password (six digits) goes in the sign-in card's ordinary Password field; there is no code field. After "I've forgotten my password" the card keeps the email with Change, shows under the title, in muted text, "If there's a Waitron account for {email}, we'll send a temporary password. Enter it in the Password field." for every address, and under Log in a centred link "Send a new temporary password" («Enviar otra contraseña temporal»), pale and counting down ("… in 60s") until it can be pressed. A wrong or expired temporary password, including one that runs out before Save, gets the ordinary wrong-password refusal on the sign-in card. A sign-in with it opens the required change on the same card, with the email shown and no Change: an existing account gets **New password** (New password, Type it again, Save password); a new account gets **Set up your account** (New password and New PIN, each once, Set password); under the button, a centred Back returns to sign-in. Account settings' code for a new email address is one ordinary filled field (`wt-input`), never separate boxes; a wrong or out-of-date code says "This code is incorrect or no longer valid." under it, and never which of the two. A Dashboard invitation link from before temporary passwords opens the ordinary sign-in card, with nothing said about the link; new invitations send a temporary password.
 - **Till:** six boxes over the till's one keypad (frame `s4-till-code` for the boxes; the keys are the square ones with Clear, as in PIN and approval steps). It says "This code is incorrect or no longer valid." in the muted line's place; "Send a new code" counts down as the Dashboard's resend link does (PIN and approval steps, "Forgot PIN?"). The same step takes the six digits of an invitation (PIN and approval steps, "First PIN from an invitation").
 - **Owner decision:** 11 Dec 2026, frames `d4` and `s4` (`2026-12-11-a2010-account-section-design.md` §6); the Dashboard's temporary password in place of a code, 14 Dec 2026 15:58 (spec §6), with `d4`'s card, fields and action, and old invitation links retired to ordinary sign-in (built in #6094); where the line about the email and the resend link sit, and the muted text, the watcher, 14 Dec 2026 17:09 and 19:54, inside that decision; built in #6040 ([receipts](docs/developers/design-decisions.md#a-code-or-temporary-password-from-an-email)).
+
+### Emails
+
+For now this covers the receipts, invoices, corrections and copies a guest gets through the venue's own mail server. Order "Ready" emails, staff's emails and those Waitron Cloud sends do not follow it yet. Drawn by `renderEmail` (`packages/ui-core/src/email.ts`).
+
+- **One layout:** the logo, the sender's name, what the document is, its total, then at most one button, and the privacy notice last. White ground, ordinary text colour, the device's font, 16 px side margins, one column up to 560 px wide.
+- **The sender:** the name is always written as text, once, bold, 20 px. With no logo, or with images blocked, the name stands alone and leaves no gap. The venue's own colours and fonts are not used.
+- **Which logo:** the same one as the attached PDF, in its own colours: the department's own receipt logo where it has one, and otherwise the main logo of the theme in use, never the version for dark screens. Where the PDF has no logo, as when the department's settings cannot be read, the email has none.
+- **How the logo is drawn:** a PNG on a white plate with 4 px corners and a 4 px white edge on every side, which is part of the image. The plate is at most 36 px tall and 224 px wide, edge included, and the image is made at twice the size it is shown. A smaller logo is shown at its own size, never enlarged or stretched. Its alternative text is empty.
+- **The main figure** is the largest thing, 36 px bold, with "Total" above it in the document's language.
+- **A copy** carries the receipt's own word for it ("DUPLICADO", "DUPLICATE") in the subject and, in a thin outline, beside the document's title.
+- **The privacy notice,** where a full invoice or correction carries one, comes last, whole, in ordinary text at the ordinary size, with its address and link drawn as links.
+- **The button** is the primary button (Buttons), as wide as the text column, and says what it opens: "View order" («Ver pedido»). With nothing to open there is no button and no gap.
+- **An attached PDF** is shown by the mail app, in its own place. The email draws no box or button for it.
+- **Money and minus signs** follow Formats. The subject says what the document is, with its number.
+- **Dark:** the email carries the dark theme's colours, and stays readable where the mail app inverts colours or blocks images.
+- **Language:** the email states the language it is written in, for screen readers. A privacy notice in another language states its own.
+- **Plain text** goes with every email, with the same facts in the same order.
+- No small grey explaining sentences.
+- **Owner decision:** the drawings, 24 Dec 2026 13:02, "Yes, build it (Recommended)"; the built emails, 24 Dec 2026 16:34, "Yes, land it (Recommended)" (A2357, #7096). The 4 px edge and the same logo as the PDF: the watcher, 24 Dec 2026 16:20 and 16:25.
 
 ### Focus ring
 
@@ -3440,6 +3481,10 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
 
 ### Guest, box and form pages
 
+- **Emails to guests (receipt, invoice, correction, copy):** `~/waitron-campaign-h/receipts/a2357/`
+  `receipt-light`, `receipt-dark`, `copy-light`, `copy-dark`. Approved 24 Dec 2026. The box drawn
+  for the PDF stands for the mail app's own. The logo's 4 px white edge is as in
+  `edge/guest-wide-es-ESF2-390-dark-true.png`, not the drawings. Patterns, "Emails".
 - **Customer menu (the guest's phone):** `shots/guest-menu-mock-18.png`; its plain list page
   `mockups/2026-12-02-built-twice/pB-recovery-*`. Spec: `2026-11-24-customer-menu-design.md`;
   one-of-each round 13. Approved 24 Nov; 2 Dec. On a box with a Cloud address, "Report illegal
@@ -3648,11 +3693,11 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   time on the menu, and the wide layout.
   **The emails of a collection order** (no frame). Spec: `2026-12-22-online-ordering-design.md` §5,
   "the receipt with a link to the page, and one when ready". Both emails approved by the owner, 24
-  Dec 2026 09:54 (#7092). No guest can use it yet. The receipt email keeps its subject, sentence,
-  PDF and language, and ends with **View order** («Ver pedido») as a link to the order's page, in
-  the receipt's language, Basque included («Ikusi eskaera»). The formatted version shows no address;
-  the plain-text version writes it on its own line under the label. The receipt goes without the
-  link when the box has no public address or the order's link no longer works, when it is sent to an
+  Dec 2026 09:54 (#7092). No guest can use it yet. The receipt email is the one in Patterns,
+  "Emails", with **View order** («Ver pedido») as its button to the order's page, in the receipt's
+  language, Basque included («Ikusi eskaera»). The formatted version shows no address; the
+  plain-text version writes it on its own line under the label. The receipt goes without the link
+  when the box has no public address or the order's link no longer works, when it is sent to an
   address other than the order's, and through Waitron Cloud until Cloud says it accepts these
   emails. The second email has no link and is in the language the guest's page was showing: English,
   Spanish, Catalan or Galician. Its subject and first line are "Your order 42 is ready" («Tu pedido
@@ -3661,8 +3706,8 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   promised time when there is nothing to cook, once, and never after hand-over or cancelling; Cloud
   sends it under the same condition as the link. **System → Email** lists one that could not be
   delivered as "Order ready" («Pedido listo»). Not owner decisions: the languages, a receipt without
-  its link, the 30 seconds, the formatted link and no link in the second email (the watcher, 24 Dec
-  2026 01:51 and 02:20).
+  its link, the 30 seconds and no link in the second email (the watcher, 24 Dec 2026 01:51 and
+  02:20).
   **Our order, for a phone that scanned a table:** `mockups/2026-12-22-online-ordering/` `s2` 1,
   `s1` 4, `s4` 1, 2 and 4, and `s6` 3–4. Spec: `2026-12-22-online-ordering-design.md` §6. Approved
   22 Dec; the built page approved 24 Dec 2026 (#7010). No guest can use it yet. With several bills,
