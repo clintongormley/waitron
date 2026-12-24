@@ -468,7 +468,11 @@ describe("issueBillAtClose", () => {
 
     it("issues once when a cancellation leaves the waiter’s cash covering the bill", async () => {
       const { printsOn } = await useDepartmentPrinters(venue);
-      const { tabId } = await seatedWith(venue, "Octopus", "Tarta");
+      const { tabId, partyId } = await seatedWith(venue, "Octopus", "Tarta");
+      const opened = new Date(rule.dayStartedAt.getTime() - 36 * 60 * 60 * 1000);
+      trustOpeningAt(tabId, opened);
+      const { venueClock } = rule;
+      const { endAt } = businessDayBounds(venueClock, businessDayAt(venueClock, opened));
       expect((await payInCash(tabId, "20.00")).status).toBe(200);
       const drawers = await drawerJobs(venue);
       const payments = await paymentRows(venue, tabId);
@@ -484,9 +488,16 @@ describe("issueBillAtClose", () => {
       expect(await salesOf(tabId)).toEqual([]);
       expect(fiscalRecordCount(venue, tabId)).toBe(0);
 
+      expect(await partyStateOf(partyId)).toBe("open");
       expect(await close(tabId)).toMatchObject({ kind: "issued" });
       expect(await close(tabId)).toEqual({ kind: "not_due" });
       expect(await statusOf(venue, tabId)).toBe("settled");
+      expect(await partyStateOf(partyId)).toBe("closed");
+      const [order] = await venue.db
+        .select({ at: workingOrders.settledAt })
+        .from(workingOrders)
+        .where(eq(workingOrders.id, tabId));
+      expect(order!.at).toBe(new Date(Date.parse(endAt) - 1).toISOString());
       const issued = await salesOf(tabId);
       expect(issued).toMatchObject([
         { total: 2000, operatorId: venue.operatorId, source: "business_day_close" },

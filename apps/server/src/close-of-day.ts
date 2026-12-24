@@ -124,8 +124,6 @@ export async function issueBillAtClose(
     // The close commits after this refusal, so it comes before `priceForIssuance` writes anything.
     if (advances.credits.has(billId)) await refuseWhileAdvanceCorrectionOpen(tx, billId);
     const figures = await readBillFigures(tx, billId, advances);
-    // Decided before `priceForIssuance` writes the discounts the bill holds into its lines: a bill
-    // left open keeps them held, to cover what is added to it later.
     const paid = await readHeld(tx, [billId], advances);
     const owed = stillOwedOf(paid, billId, figures.due);
     const standing =
