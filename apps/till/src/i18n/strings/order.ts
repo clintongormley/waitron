@@ -682,6 +682,9 @@ export const catalanOrderEntry = {
 export const valencianOrderEntry = {
   "counter.resume_online": "Reprén les comandes en línia",
   "counter.pause_until": "Fins que les torne a activar",
+  "table.this_order": "Esta comanda",
+  "table.this_items": "{now} articles en esta comanda",
+  "table.this_money": "{now} en esta comanda",
   "product_info.add": "Afig a la comanda",
   "action.add": "Afig",
   "action.decrease": "Reduïx {label}",

@@ -523,3 +523,12 @@ it("distinguishes a single table from the label of table one in Basque", () => {
   expect(t("floor.job_table_one", "eu-ES")).toBe("Mahai bat");
   expect(t("floor.job_free_one", "eu-ES")).toBe("Mahai bat libre");
 });
+
+it("uses the Galician command forms and Valencian demonstratives for phone orders", () => {
+  expect.soft(t("table.accept_order", "gl-ES")).toBe("Acepta");
+  expect.soft(t("table.decline_order", "gl-ES")).toBe("Rexeita");
+  expect.soft(t("table.allow_orders", "gl-ES")).toBe("Permite pedidos en liña");
+  expect.soft(t("table.this_order", "ca-ES-valencia")).toBe("Esta comanda");
+  expect.soft(t("table.this_items", "ca-ES-valencia")).toBe("{now} articles en esta comanda");
+  expect.soft(t("table.this_money", "ca-ES-valencia")).toBe("{now} en esta comanda");
+});

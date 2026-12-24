@@ -958,9 +958,12 @@ Toca **Xa vou** ao lado de **Chamando** para avisar os clientes.
 
 Se aínda non sentastes o grupo ou a mesa supera o límite de pratos ou de importe en dez minutos,
 o pedido en liña agarda a túa confirmación. Toca **Revisa** no aviso ou na lista de **Mesas**.
-Comproba a mesa, os pratos, as alerxias e o total. Toca **Aceptar** para enviar o pedido
+Comproba a mesa, os pratos, as alerxias e o total. Toca **Acepta** para enviar o pedido
 á cociña. Se a mesa estaba libre, o grupo xa queda sentado.
-Se tocas **Rexeitar**, podes volver admitir pedidos con **Permitir pedidos en liña**.
+
+Toca **Rexeita** para rexeitar o pedido. Os móbiles desa mesa non poderán volver pedir
+ata que sentes un grupo ou volvas permitir os pedidos.
+Para volver permitilos, mantén premida a mesa e toca **Permite pedidos en liña**.
 
 Se aparece **Alerta de alerxia**,
 confirma as alerxias cos clientes antes de tocar **OK** nesa alerta.

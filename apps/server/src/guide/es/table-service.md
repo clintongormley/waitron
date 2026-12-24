@@ -894,7 +894,10 @@ Si aún no habéis sentado al grupo o la mesa supera el límite de platos o de i
 el pedido en línea espera tu confirmación. Toca **Revisar** en el aviso o en la lista de **Mesas**.
 Comprueba la mesa, los platos, las alergias y el total. Toca **Aceptar** para enviar el pedido
 a cocina. Si la mesa estaba libre, el grupo ya queda sentado.
-Si tocas **Rechazar**, puedes volver a admitir pedidos con **Permitir pedidos en línea**.
+
+Toca **Rechazar** para rechazar el pedido. Los móviles de esa mesa no podrán volver a pedir
+hasta que sientes a un grupo o vuelvas a permitir los pedidos.
+Para volver a permitirlos, mantén pulsada la mesa y toca **Permitir pedidos en línea**.
 
 Si aparece **Alerta de alergia**,
 confirma las alergias con los clientes antes de tocar **OK** en esa alerta.

@@ -864,7 +864,10 @@ An online order waits for you if staff haven’t seated the party yet or the tab
 its ten-minute limit for dishes or spending. Tap **Review** in the alert or the **Tables** list.
 Check the table, dishes, allergies and total. Tap **Accept** to send the order to the kitchen.
 If the table was free, this also seats the party.
-If you tap **Decline**, you can reopen the table for orders with **Allow online orders**.
+
+Tap **Decline** to refuse the order. Phones at that table can’t order again until you seat
+a party there or allow orders again. To allow orders again, press and hold the table and
+tap **Allow online orders**.
 
 If **Allergy alert** appears,
 check the allergies with the guests before you tap **OK** on that alert.
