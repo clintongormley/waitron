@@ -582,6 +582,8 @@ export const basqueOrderEntry = {
   "table.reminder_snooze": "Atzeratu {n} min",
   "table.remove_selected": "Kendu {n}",
   "table.reread_failed": "Eskaera eguneratu da, baina ezin izan da mahaia berriro irakurri.",
+  "table.order_waiting": "Eskaera zain",
+  "table.pin_waiting": "{table} zain dago",
   "table.review_after_take_over": "Berrikusi",
   "table.round_sending": "Eskaera bidaltzen…",
   "table.round_unconfirmed":

@@ -591,6 +591,8 @@ export const catalanOrderEntry = {
   "table.remove_selected": "Treu-ne {n}",
   "table.reread_failed":
     "S’ha actualitzat la comanda, però no s’ha pogut tornar a llegir la taula.",
+  "table.order_waiting": "Comanda pendent",
+  "table.pin_waiting": "{table} està esperant",
   "table.review_after_take_over": "Revisa",
   "table.round_sending": "S’està enviant la comanda…",
   "table.round_unconfirmed": "El servidor no ha respost. Pot ser que els plats s’hagin afegit.",

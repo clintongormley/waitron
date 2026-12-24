@@ -563,6 +563,8 @@ export const galicianOrderEntry = {
   "table.reminder_snooze": "Adía {n} min",
   "table.remove_selected": "Retira {n}",
   "table.reread_failed": "Actualizouse o pedido, pero non se puido volver ler a mesa.",
+  "table.order_waiting": "Pedido pendente",
+  "table.pin_waiting": "{table} está agardando",
   "table.review_after_take_over": "Revisa",
   "table.round_sending": "A enviar o pedido…",
   "table.round_unconfirmed": "O servidor non respondeu. Pode que os pratos se engadisen.",

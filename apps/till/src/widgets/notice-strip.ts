@@ -81,6 +81,18 @@ export const noticeLineStyles = css`
   }
 `;
 
+interface WaitingOrder {
+  room?: string;
+  table: string;
+  review: () => void;
+}
+
+function orderWords({ room, table }: WaitingOrder) {
+  return room === undefined
+    ? t("table.pin_waiting").replace("{table}", () => table)
+    : [room, table, t("table.order_waiting")].join(" · ");
+}
+
 interface LineParts {
   /** In place of the hint. */
   action?: TemplateResult | undefined;
@@ -260,15 +272,22 @@ export class TillNoticeStrip extends LitElement {
    * "See Box status" would send the person elsewhere for a step that is their own. */
   @property({ attribute: false }) wordsOnly = false;
 
+  @property({ attribute: false }) orders: readonly WaitingOrder[] = [];
+  @state() private ordersOpen = false;
   @state() private open = false;
 
   override willUpdate(): void {
+    if (this.orders.length < 2) this.ordersOpen = false;
     if (this.notices.length < 2) this.open = false;
   }
 
   override render(): TemplateResult {
     const [first] = this.notices;
-    return html`${first === undefined ? nothing : this.#strip(first)}
+    const [order] = this.orders;
+    const box = first === undefined ? nothing : this.#strip(first);
+    const orders = order === undefined ? nothing : this.#orders(order);
+    return html`${first?.severity === "error" ? html`${box}${orders}` : html`${orders}${box}`}
+      <div class="visually-hidden" role="status">${order ? orderWords(order) : ""}</div>
       <div class="visually-hidden" role="status" data-notice-announce>
         ${first === undefined ? "" : staffNoticeText(first).main}
       </div>`;
@@ -286,12 +305,39 @@ export class TillNoticeStrip extends LitElement {
     return noticeLine(notice, { ...parts, ...this.#parts(notice) });
   }
 
-  #strip(first: StaffNotice): TemplateResult {
-    if (this.notices.length === 1) {
-      return html`<div class="strip" data-notice-strip>${this.#line(first)}</div>`;
-    }
-    const more = this.notices.length - 1;
-    const [shown, spoken] = this.open
+  #orders(first: WaitingOrder) {
+    const row = (order: WaitingOrder) =>
+      html` <wt-icon name="staff-notice-warning"></wt-icon>
+        <span class="body">
+          <strong class="words main">${orderWords(order)}</strong>
+          <wt-button variant="secondary" @click=${order.review}
+            >${t("table.review_after_take_over")}</wt-button
+          >
+        </span>`;
+    return html`<div class="strip" data-order-strip>
+      <div class="line" data-notice-tone="warning">
+        ${row(first)}
+        ${this.orders.length > 1 ? this.#toggle(this.orders.length - 1, "warning", "order-list", this.ordersOpen, () => (this.ordersOpen = !this.ordersOpen)) : nothing}
+      </div>
+      ${
+        this.ordersOpen
+          ? html`<ul id="order-list" tabindex="0" aria-label=${t("table.order_waiting")}>
+              ${this.orders.slice(1).map((order) => html`<li class="line" data-notice-tone="warning">${row(order)}</li>`)}
+            </ul>`
+          : nothing
+      }
+    </div>`;
+  }
+
+  #toggle(
+    more: number,
+    tone: Tone,
+    id: string,
+    open: boolean,
+    flip: () => void,
+    body?: (more: TemplateResult) => TemplateResult,
+  ) {
+    const [shown, spoken] = open
       ? [t("staff_notice.hide"), t("staff_notice.hide_label")]
       : [
           t("staff_notice.more").replace("{n}", String(more)),
@@ -300,24 +346,38 @@ export class TillNoticeStrip extends LitElement {
     const moreWords = html`<span class="more" data-notice-more
       ><span aria-hidden="true">${shown}</span><span class="visually-hidden">${spoken}</span></span
     >`;
-    const toggle = (cls: string, content: TemplateResult) =>
-      html`<button
-        type="button"
-        class=${cls}
-        data-notice-tone=${toneOf(first.severity)}
-        aria-expanded=${this.open ? "true" : "false"}
-        aria-controls="notice-list"
-        @click=${() => (this.open = !this.open)}
-      >
-        ${content}
-      </button>`;
+    return html`<button
+      type="button"
+      class=${body ? "line" : "toggle"}
+      data-notice-tone=${tone}
+      aria-expanded=${open ? "true" : "false"}
+      aria-controls=${id}
+      @click=${flip}
+    >
+      ${body ? body(moreWords) : moreWords}
+    </button>`;
+  }
+
+  #strip(first: StaffNotice): TemplateResult {
+    if (this.notices.length === 1) {
+      return html`<div class="strip" data-notice-strip>${this.#line(first)}</div>`;
+    }
+    const toggle = (body?: (more: TemplateResult) => TemplateResult) =>
+      this.#toggle(
+        this.notices.length - 1,
+        toneOf(first.severity),
+        "notice-list",
+        this.open,
+        () => (this.open = !this.open),
+        body,
+      );
     const parts = this.#parts(first);
     // An action and the notice-list toggle are siblings, so a button never holds another button.
     return html`<div class="strip" data-notice-strip>
       ${
         parts.action === undefined
-          ? toggle("line", lineBody(first, { ...parts, trailing: moreWords }))
-          : this.#line(first, { trailing: toggle("toggle", moreWords) })
+          ? toggle((moreWords) => lineBody(first, { ...parts, trailing: moreWords }))
+          : this.#line(first, { trailing: toggle() })
       }
       ${
         this.open

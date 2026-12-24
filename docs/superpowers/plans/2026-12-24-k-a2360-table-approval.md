@@ -129,6 +129,7 @@ files:
 - apps/till/src/widgets/notice-strip*.ts
 - apps/till/src/widgets/guest-approval*.ts
 - apps/till/src/i18n/strings*.ts
+- apps/till/src/i18n/strings/order*.ts
 - apps/server/src/guide/*/table-service.md
 - apps/server/src/boot.ts
 - apps/server/src/table-signals.ts

@@ -47,6 +47,46 @@ async function settle(el: TillNoticeStrip): Promise<void> {
 }
 
 describe("till-notice-strip", () => {
+  it("keeps a red warning visible and reviews the selected waiting order independently", async () => {
+    const reviewed: string[] = [];
+    const orders = ["Table 12", "Table 17", "Table 18"].map((table) => ({
+      room: "Terrace",
+      table,
+      review: () => reviewed.push(table),
+    }));
+    const { el } = await mountWidget<TillNoticeStrip>("till-notice-strip", {
+      notices: [DISK, SPACE],
+      orders,
+    });
+    const bar = () => root(el).querySelector<HTMLElement>("[data-order-strip]");
+    expect(strip(el)?.querySelector('[data-notice-tone="error"]')).toBeVisible();
+    expect(flat(bar())).toContain("Terrace · Table 12 · Order waiting");
+    expect(flat(bar())).not.toContain("Table 17");
+    expect(flat(bar()?.querySelector("[aria-hidden]") ?? null)).toBe("+2");
+    await userEvent.click(bar()!.querySelector("button")!);
+    expect(list(el)).toBeNull();
+    const actions = bar()!.querySelectorAll("wt-button");
+    expect(actions).toHaveLength(3);
+    expect(flat(actions[1]!)).toBe("Review");
+    await userEvent.click(actions[1]!);
+    expect(reviewed).toEqual(["Table 17"]);
+    el.orders = [orders[2]!];
+    await settle(el);
+    expect(flat(bar())).toContain("Table 18");
+    expect(bar()!.querySelector("button")).toBeNull();
+    el.orders = [];
+    await settle(el);
+    expect(bar()).toBeNull();
+    expect(strip(el)).toBeVisible();
+  });
+
+  it("shows only the waiting table on a locked till", async () => {
+    const { el } = await mountWidget<TillNoticeStrip>("till-notice-strip", {
+      orders: [{ table: "Table 12", review: () => {} }],
+    });
+    expect(flat(root(el).querySelector("[data-order-strip]"))).toContain("Table 12 is waiting");
+  });
+
   it.each([
     ["en", "Drawer didn’t open", "Open drawer"],
     ["es", "El cajón no se abrió", "Abrir cajón"],

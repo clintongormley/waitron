@@ -3749,6 +3749,11 @@ display. It sends an event only from an action (`till-check-time`, `till-open-dr
 `wordsOnly` it draws every notice with no action. The PIN screen draws its own notice lines with
 the same `noticeLine` and `noticeLineStyles`.
 
+Pass waiting orders in arrival order through `orders`. Give each one a table label and a
+`review` callback. Include the room after sign-in. Without it the strip shows only the
+table label and its waiting message beside **Review**. Expanding one count leaves the
+other list alone.
+
 ### The main-server strip (till)
 
 `till-main-server-strip` (`apps/till/src/widgets/main-server-strip.ts`) is app-owned, not a `wt-*`
