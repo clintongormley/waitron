@@ -1699,9 +1699,10 @@ when the 0.00 or the day close comes after that; a free one that took no payment
 0.00, carries the issue date alone. One at 0.00 whose money was all given back is left open by the day
 close, and carries the day its business day ended when a 0.00 closes it after that. One at 0.00 that
 holds only a tip carries the day that payment was accepted when the day close closes it. An overpaid
-one the day close closes carries the earlier of the two. The day close saves an exactly paid one as settled when it was last paid, so Bills closed counts
-it that day, and an overpaid one, like a table bill, as settled at the end of the business day it was
-opened in.) A card
+one the day close closes carries the day its business day ended, whenever it was paid. The day close
+saves an exactly paid one as settled when it was last paid, so Bills closed counts it that day, an
+overpaid one, like a table bill, as settled at the end of the business day it was opened in, and one
+at 0.00 that an advance covers or that holds only a tip as settled when the day close ran.) A card
 found later carries roughly when the reader was asked (SumUp's time is the checkout's start), so a
 tap just after midnight still files the earlier day. The owner's answers relayed by the watcher on
 2026-11-15 at 12:12 and 20:59 (lane L `archive/questions-to-2026-11-18.md`): "sale day" for the

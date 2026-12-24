@@ -639,14 +639,7 @@ export function mountBillPaymentsApi(
       await gateZones(deps, session, [{ orderId: id }]);
       const body = asObject(await readRawJsonBody<unknown>(c));
       const request = parseItemsPayment(body);
-      assertTakesTender(
-        session.device,
-        request.method === "cash"
-          ? "cash"
-          : request.entry === "reader"
-            ? "reader-card"
-            : "hand-keyed-card",
-      );
+      assertTakesRequest(session.device, request);
       const saleCfg = sendingCfg(requestCfg(deps.cfg, session), c, session.device);
       const approver = parseOverrideField(body.approver, "approver");
       const attempts = overridePinAttempts(pinThrottle, session.deviceId);

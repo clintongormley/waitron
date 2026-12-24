@@ -87,7 +87,8 @@ notes: `~/waitron-campaign-shared/mockups/2026-12-24-a2369-close-button/NOTES.md
 3. **Day close** (`close-of-day.ts:130`). A Counter order that took a payment and is exactly paid: issued and handed over. At
    0.00 holding no money (none taken, or all of it given back): left alone, as on main; moved to 1c (watcher). At 0.00 holding
    only a tip: issued (watcher, 18:10). Owing: left alone, as now. The close passes the date: a
-   Counter order by its latest payment, or its day's end when only an advance covers it; a table bill by its day's end, as now.
+   Counter order by its latest payment, or its day's end when only an advance covers it; an overpaid one and a table bill by
+   their day's end, as now. Every Counter order the close issues is handed over, at 0.00 too.
    - **When it was settled:** the last payment's time, so Bills closed counts it on the day it was paid. An overpaid one keeps its day's end
      (2 December spec, section 6).
    - **Leave `closeOfDayEnd` as it is.** I removed its Counter exception and `close-of-day.every-path.later-sale-date.test.ts:256` failed.
@@ -120,6 +121,10 @@ files:
 - packages/fiscal-verifactu/test/invoice-records.ts
 
 ## 1b: the till's button and Finish table (fiscal, after the drawings)
+
+_24 December, 15:59: the drawings are approved with changes, so parts of this section, the Later step and questions 3 to 5 are
+out of date. With no printer the bill closes and the till then offers email or another printer; the buttons read "Close and
+print" and "Close and email"; the day close issues a paid bill with a dish never made and lists the dish under Alerts._
 
 1. **When it shows.** An open bill with dishes, not `reopened`, nothing left to pay, not overpaid, nothing unsent, no card or
    refund under way. Read the card from `reserved`: `outstanding` says 0.00 in the bill's own figures while a card is waiting.

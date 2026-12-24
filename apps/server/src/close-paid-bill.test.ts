@@ -89,14 +89,13 @@ useVenueDb({
   },
 });
 
-function press(billId: string, fields: Record<string, unknown> = {}, app = venue.app) {
-  return send(
-    app,
-    venue.cookie,
-    "POST",
-    `/api/working-orders/${billId}/payments`,
-    closeRequest(fields),
-  );
+function press(
+  billId: string,
+  fields: Record<string, unknown> = {},
+  app = venue.app,
+  cookie = venue.cookie,
+) {
+  return send(app, cookie, "POST", `/api/working-orders/${billId}/payments`, closeRequest(fields));
 }
 
 async function dishesInKitchen(billId: string): Promise<number> {
@@ -162,7 +161,7 @@ describe("closing a bill that has nothing left to pay", () => {
     await storeCash(venue, id, "18.00");
     const before = fiscalRecordCount(venue);
 
-    const answers = await Promise.all([press(id), press(id)]);
+    const answers = await Promise.all([press(id), press(id, {}, venue.app, venue.cookie2)]);
 
     const [record, ...more] = filedOf(venue, id);
     expect(more).toEqual([]);
@@ -336,7 +335,7 @@ describe("closing a bill that has nothing left to pay", () => {
     );
   });
 
-  it("leaves a reopened bill that owes nothing open, as before", async () => {
+  it("leaves a reopened bill that owes nothing open", async () => {
     const party = await printed(venue, await seatedWith(venue, "Tarta"));
     await takeCashContribution(venue, party.tabId, "18.00");
     expect((await reopenInPlace(venue, party.tabId)).status).toBe(200);

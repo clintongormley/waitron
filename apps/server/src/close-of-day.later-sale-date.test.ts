@@ -27,10 +27,12 @@ import { offerProducts } from "./testing/zone-offers.js";
 import {
   closeRequest,
   filedOf,
+  openedAt,
   sentCounterOrder,
   storeCash,
 } from "./testing/exactly-paid-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
+import { listCounterWaiting } from "./working-order-counter.js";
 import "./errors.js";
 
 // The area's dine-in rate: 21%, and 10% from Wednesday 18 March 2026.
@@ -69,10 +71,14 @@ const THU_1200 = "2026-03-19T11:00:00.000Z";
 
 async function mondayBill(venue: BillVenue, ...dishes: string[]): Promise<string> {
   const party = await seatedWith(venue, ...dishes);
-  venue.db.run(
-    sql`update working_orders set trusted_opened_at = ${MON_2200} where id = ${party.tabId}`,
-  );
+  openedAt(venue, party.tabId, MON_2200);
   return party.tabId;
+}
+
+function collectedAt(venue: BillVenue, id: string): string | null {
+  return venue.db.all<{ at: string | null }>(
+    sql`select collected_at as at from working_orders where id = ${id}`,
+  )[0]!.at;
 }
 
 function closeAt(venue: BillVenue, billId: string, at: string, dayStartedAt: string) {
@@ -137,18 +143,64 @@ describe("a close-of-day ticket's sale date", () => {
   });
 
   it.each([
-    ["on time", TUE_0501, TUE_0500, "18.00", "2026-03-16", "2026-03-17"],
-    ["days late", THU_1200, THU_0500, "18.00", "2026-03-16", "2026-03-19"],
-    ["days late and overpaid", THU_1200, THU_0500, "20.00", "2026-03-16", "2026-03-19"],
+    ["on time", TUE_0501, TUE_0500, "2026-03-16", "2026-03-17"],
+    ["days late", THU_1200, THU_0500, "2026-03-16", "2026-03-19"],
   ])(
     "is the day a Counter order's latest payment was accepted, closed %s",
-    async (_, at, dayStartedAt, paid, operationDate, issueDate) => {
+    async (_, at, dayStartedAt, operationDate, issueDate) => {
       const venue = await provisionBillVenue(suite.db);
       const { zoneId } = await withTransaction(venue.db, (tx) =>
         offerProducts(tx, { zone: "counter", paidWhen: "ticket_then_pay" }),
       );
       const id = await sentCounterOrder(venue, zoneId, ["Tarta"], { opened: MON_2200 });
-      await storeCash(venue, id, paid, MON_2230);
+      await storeCash(venue, id, "18.00", MON_2230);
+
+      expect((await closeAt(venue, id, at, dayStartedAt)).kind).toBe("issued");
+
+      expect(filedOf(venue, id)).toMatchObject([
+        { total: 1800, tendered: 1800, operationDate, issueDate },
+      ]);
+    },
+  );
+
+  it.each([
+    {
+      when: "the evening it was opened",
+      opened: MON_2200,
+      paidAt: MON_2230,
+      at: THU_1200,
+      dayStartedAt: THU_0500,
+      operationDate: "2026-03-17",
+      issueDate: "2026-03-19",
+    },
+    {
+      when: "after its business day ended",
+      opened: MON_2200,
+      paidAt: WED_1200,
+      at: THU_1200,
+      dayStartedAt: THU_0500,
+      operationDate: "2026-03-17",
+      issueDate: "2026-03-19",
+    },
+    {
+      // Madrid is UTC+2 from 29 March.
+      when: "on the last evening of a quarter",
+      opened: "2026-03-31T20:00:00.000Z",
+      paidAt: "2026-03-31T20:30:00.000Z",
+      at: "2026-04-02T10:30:00.000Z",
+      dayStartedAt: "2026-04-02T03:00:00.000Z",
+      operationDate: "2026-04-01",
+      issueDate: "2026-04-02",
+    },
+  ])(
+    "is the end of an overpaid Counter order's business day, paid $when",
+    async ({ opened, paidAt, at, dayStartedAt, operationDate, issueDate }) => {
+      const venue = await provisionBillVenue(suite.db);
+      const { zoneId } = await withTransaction(venue.db, (tx) =>
+        offerProducts(tx, { zone: "counter", paidWhen: "ticket_then_pay" }),
+      );
+      const id = await sentCounterOrder(venue, zoneId, ["Tarta"], { opened });
+      await storeCash(venue, id, "20.00", paidAt);
 
       expect((await closeAt(venue, id, at, dayStartedAt)).kind).toBe("issued");
 
@@ -237,6 +289,7 @@ describe("a close-of-day ticket's sale date", () => {
       const [closed, pressed] = [await order(), await order()];
 
       expect((await closeAt(venue, closed, at, dayStartedAt)).kind).toBe("issued");
+      expect(collectedAt(venue, closed)).not.toBeNull();
       const answer = await send(
         venue.appAt(clockAt(at)),
         venue.cookie,
@@ -392,7 +445,10 @@ describe("a sent Counter order at 0.00 that took a payment", () => {
 
   it("is issued at 0.00 when only its tip was kept", async () => {
     const { venue, id } = await paidThenGivenBack("card", "2.00", "0.00");
+    const waiting = async () =>
+      (await listCounterWaiting({ db: venue.db })).map((order) => order.id);
     expect(await statusOf(venue, id)).toBe("placed");
+    expect(await waiting()).toContain(id);
 
     expect((await closeAt(venue, id, THU_1200, THU_0500)).kind).toBe("issued");
 
@@ -400,5 +456,7 @@ describe("a sent Counter order at 0.00 that took a payment", () => {
       { total: 0, tendered: 0, operationDate: "2026-03-16", issueDate: "2026-03-19" },
     ]);
     expect(await statusOf(venue, id)).toBe("settled");
+    expect(collectedAt(venue, id)).not.toBeNull();
+    expect(await waiting()).not.toContain(id);
   });
 });

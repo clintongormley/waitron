@@ -58,6 +58,7 @@ import {
   seatedWith,
   send,
   statusOf,
+  strandedPending,
   type BillVenue,
 } from "./testing/bill-venue.js";
 import { saveCounterAddition } from "./testing/counter-addition.js";
@@ -1193,7 +1194,7 @@ describe("issueBillAtClose", () => {
       const partPaid = await sentCounterOrder(venue, sendFirst, ["Tarta"]);
       await storeCash(venue, partPaid, "17.00");
       const cardWaiting = await sentCounterOrder(venue, sendFirst, ["Tarta"]);
-      await insertPayment(cardWaiting, "pending", 1800);
+      await strandedPending(venue, cardWaiting, 1800);
 
       for (const id of [partPaid, cardWaiting]) {
         expect(await close(id)).toEqual({ kind: "not_due" });

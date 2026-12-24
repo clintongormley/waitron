@@ -110,8 +110,8 @@ export function closeOfDayConfig(base: TradingContext): SaleOriginConfig {
 /**
  * Issue one bill's ticket at the end of the business day, for its whole total, paid or not,
  * as Print the bill does, but sending nothing to the kitchen, its receipt going by
- * {@link deliverDayCloseReceipt}. A Counter order that still owes, or holds no money, is left
- * alone.
+ * {@link deliverDayCloseReceipt}. A Counter order that still owes, or that has neither a payment
+ * still holding money nor an advance to take off, is left alone.
  */
 export async function issueBillAtClose(
   tx: Transaction,
@@ -164,9 +164,9 @@ export async function issueBillAtClose(
       }
     }
 
-    // `closeOfDayEnd` dates a table bill, and an overpaid Counter order no later than its day's end.
+    // `closeOfDayEnd` dates a table bill and an overpaid Counter order.
     const mealEndedAt =
-      bill.partyId === null
+      bill.partyId === null && standing !== "overpaid"
         ? ((await latestAcceptance(
             tx,
             settlingPayments(paid).map(({ row }) => row),
@@ -203,7 +203,10 @@ export async function issueBillAtClose(
       deps.log,
     );
     await finishPaidBill(tx, cfg, billId, bill);
-  } else if (decimalToCents(total) === 0) await settleIssuedOwingNothing(tx, deps, billId, saleId);
+  } else if (decimalToCents(total) === 0) {
+    await settleIssuedOwingNothing(tx, deps, billId, saleId);
+    if (bill.partyId === null) await finishPaidBill(tx, cfg, billId, bill);
+  }
   // After the settlement: laid out before it, an overpaid bill's receipt leaves out the payment.
   await deliverDayCloseReceipt(tx, deps.backend, cfg, saleId, bill.openedBy);
   if (!paidInFull && bill.partyId !== null) await bumpPartyRevision(tx, bill.partyId);
@@ -343,7 +346,7 @@ export async function closeOfDayEnd(
 }
 
 /** The date of a Counter order closed after its money was taken: when the last of it was accepted,
- * or, for one holding none, the day's end when the close counts it as due at `now`. */
+ * or, for one holding none, the day's end when {@link dueDayEnd} finds one at `now`. */
 export async function datedLate(
   tx: Transaction,
   billId: string,

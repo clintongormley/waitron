@@ -41,7 +41,10 @@ export async function closesOrMayPay(
 }
 
 /** Refuses a device whose profile does not take the request's kind of payment. */
-export function assertTakesRequest(device: DeviceBinding, request: BillPaymentRequest): void {
+export function assertTakesRequest(
+  device: DeviceBinding,
+  request: Pick<BillPaymentRequest, "method" | "entry">,
+): void {
   const card = request.entry === "reader" ? "reader-card" : "hand-keyed-card";
   assertTakesTender(device, request.method === "cash" ? "cash" : card);
 }
@@ -56,9 +59,9 @@ export async function requirePaymentTaker(
   assertTakesRequest(session.device, request);
 }
 
-/** Refuses a close at 0.00 of a bill with something left to pay or to give back, or with a card or
- * refund under way; of a reopened bill unless it comes to 0.00 and `mayCloseReopened` has not
- * refused; and of a request that applies money or adds a tip. */
+/** Refuses a close at 0.00 of a bill whose total is not 0.00 with something left to pay or to give
+ * back, or of one with a card or refund under way; of a reopened bill unless it comes to 0.00 and
+ * `mayCloseReopened` has not refused; and of a request that applies money or adds a tip. */
 export async function requireNothingToPay(
   tx: Transaction,
   workingOrderId: string,

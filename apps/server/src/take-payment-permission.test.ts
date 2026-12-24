@@ -415,7 +415,7 @@ describe("paying 0.00 to close a bill with nothing left to pay needs only take-o
     });
   });
 
-  it("asks for a payment's rights, as before, on a till without take-orders", () =>
+  it("asks for a payment's rights on a till without take-orders", () =>
     withCapabilities(["take-cash"], async () => {
       const billId = await freeBill();
       gate.deny = true;
@@ -433,7 +433,7 @@ describe("paying 0.00 to close a bill with nothing left to pay needs only take-o
       expect(filedOf(venue, billId)).toMatchObject([{ total: 0 }]);
     }));
 
-  it("asks for payment.take, as before, on a reopened bill of 0.00", async () => {
+  it("asks for payment.take on a reopened bill of 0.00", async () => {
     await letTheTillPrintReceipts(venue);
     const party = await printed(venue, await seatedWith(venue, "Tarta"));
     await payInCash(venue, party.tabId, "18.00");
