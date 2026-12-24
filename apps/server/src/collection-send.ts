@@ -91,6 +91,7 @@ async function quote(
 ) {
   const at = now();
   const day = await readCollectionTimes(tx, at, { live: false });
+  if (day.pause) refuse(409, "ordering.not_open", day.pause);
   if (!day.times.length && !day.full.length)
     refuse(409, "ordering.not_open", {
       state: day.enabled ? "closed" : "off",

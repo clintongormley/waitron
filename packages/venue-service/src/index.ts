@@ -158,4 +158,8 @@ export {
 export { VENUE_SERVICE_BACKUP_VERIFICATION } from "./backup-verification.js";
 export { readCollectionTimes } from "./collection-times.js";
 
-export { COLLECTION_SETTINGS } from "./collection-settings.js";
+export {
+  COLLECTION_SETTINGS,
+  COLLECTION_PAUSE,
+  readCollectionSettings,
+} from "./collection-settings.js";

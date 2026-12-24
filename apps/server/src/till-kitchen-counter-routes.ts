@@ -1,4 +1,5 @@
-import { withTransaction, ticketItems } from "@waitron/db";
+import { COLLECTION_PAUSE, readCollectionSettings } from "@waitron/venue-service";
+import { withTransaction, readSettings, saveSettings, ticketItems } from "@waitron/db";
 import { readJsonBody, requireBodyUuid } from "@waitron/server-kit";
 import { AppError, isUuid } from "@waitron/shared";
 import { eq } from "drizzle-orm";
@@ -25,7 +26,7 @@ import {
   type StationMoveResult,
 } from "./working-order-kitchen-service.js";
 import { listStationQueue } from "./working-order-station-queue.js";
-import { checkKitchenOrderZone, visiblePickupOrders } from "./zone-access.js";
+import { checkZones, checkKitchenOrderZone, visiblePickupOrders } from "./zone-access.js";
 import type { Logger } from "./logger.js";
 import "./errors.js";
 
@@ -147,6 +148,33 @@ export function mountTillKitchenCounterRoutes(app: Hono, deps: TillApiDeps, log:
   );
 
   mountBillReady(app, deps, log);
+
+  app.post("/api/orders/collection/pause", (c) =>
+    run(c, log, async () => {
+      const session = await requireSession(deps, c, { action: "take-orders" });
+      const body = asObject(await readJsonBody(c));
+      const zoneId = requireBodyUuid(body.zoneId, "zoneId").toLowerCase();
+      const minutes = body.minutes;
+      if (minutes !== null && minutes !== 0 && minutes !== 15 && minutes !== 30 && minutes !== 60)
+        throw new AppError("management.request_invalid", { field: "minutes" });
+      const opensAt = await withTransaction(deps.db, async (tx) => {
+        const current = await recheckFireSession(tx, session);
+        await checkZones(tx, current, [{ zoneId }]);
+        const { doc } = await readCollectionSettings(tx);
+        if (!doc.enabled || doc.zoneId !== zoneId)
+          throw new AppError("management.request_invalid", { field: "zoneId" });
+        const { revision } = await readSettings(tx, COLLECTION_PAUSE);
+        const until = minutes ? Date.now() + minutes * 60000 : null;
+        await saveSettings(tx, COLLECTION_PAUSE, {
+          expectedRevision: revision,
+          personId: current.personId,
+          doc: { zoneId: minutes === 0 ? null : zoneId, until },
+        });
+        return until === null ? null : new Date(until).toISOString();
+      });
+      return c.json({ paused: minutes !== 0, opensAt });
+    }),
+  );
 
   app.get("/api/orders/counter-waiting", (c) =>
     run(c, log, async () => {

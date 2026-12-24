@@ -1,9 +1,11 @@
 import { createPublicMenuView } from "./customer-menu-public-view.js";
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { dirname } from "node:path";
+import { eq, sql } from "drizzle-orm";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
   collectionSchedule,
+  openVenueDatabase,
   saveSettings,
   serviceCommands,
   withTransaction,
@@ -17,6 +19,8 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { payments, type PolledPaymentProvider } from "@waitron/payments";
 import { AppError, decimal } from "@waitron/shared";
 import { COLLECTION_SETTINGS, readCollectionTimes } from "@waitron/venue-service";
+import { send as till } from "./testing/bill-venue.js";
+import { collectionLive } from "./customer-menu-public-view.js";
 import { verifyOrderKey } from "./collection-key.js";
 import { checkCollection, placeCollectionOrder } from "./collection-send.js";
 import { refreshOnlinePayment, startOnlinePayment } from "./online-payment.js";
@@ -236,6 +240,59 @@ it("answers a repeat with the same key after the place fills, the invoice limit 
   await settings({ enabled: false });
   expect(await send(body)).toEqual(reply);
   expect((await saved()).orders).toHaveLength(1);
+});
+
+it("keeps an indefinite pause on reopening and resumes only at the configured counter", async () => {
+  const { app, cookie } = lunch.venue;
+  const changePause = (minutes: number | null, zoneId = lunch.zoneId) =>
+    till(app, cookie, "POST", "/api/orders/collection/pause", { zoneId, minutes });
+  expect((await changePause(null)).status).toBe(200);
+  expect((await changePause(0, randomUUID())).status).toBe(400);
+  expect((await changePause(20)).status).toBe(400);
+  const file = suite.db.all<{ file: string }>(sql`pragma database_list`)[0]!.file;
+  const reopened = await openVenueDatabase(dirname(file), { exclusive: false });
+  try {
+    const live = collectionLive(reopened.venue, "en", deps.now);
+    vi.setSystemTime(at("13:45"));
+    expect(await live()).toMatchObject({ ordering: { state: "paused", opensAt: null } });
+    expect((await changePause(0)).status).toBe(200);
+    expect(await live()).toMatchObject({ ordering: { state: "open" } });
+  } finally {
+    await reopened.close();
+  }
+});
+
+it("pauses new orders without losing the menu, an open settings edit or a guest's payment", async () => {
+  const body = order(one);
+  const reply = await placed(body);
+  const { app, cookie } = lunch.venue;
+  const live = collectionLive(suite.db, "en", deps.now);
+  const pause = await till(app, cookie, "POST", "/api/orders/collection/pause", {
+    zoneId: lunch.zoneId,
+    minutes: 15,
+  });
+  expect(pause.status).toBe(200);
+  await settings({ intervalMinutes: 10 });
+  const paused = { state: "paused", opensAt: quarterTo };
+  expect(await live()).toMatchObject({
+    ordering: paused,
+    menuVersionId,
+    times: [],
+    now: null,
+  });
+  const refusal = { status: 409, error: { code: "ordering.not_open", params: paused } };
+  expect(await checkCollection(deps, order())).toEqual(refusal);
+  expect(await send(order())).toEqual(refusal);
+  expect(await send(body)).toEqual(reply);
+  const { start } = payment(reply.workingOrderId, async () => ({
+    state: "paid",
+    checkoutId,
+    externalRef: randomUUID(),
+  }));
+  expect(await start()).toEqual({ state: "paid" });
+  expect((await saved()).times).toHaveLength(1);
+  vi.setSystemTime(at("12:45"));
+  expect(await live()).toMatchObject({ ordering: { state: "open" } });
 });
 
 it("answers a repeat with the same key after payment", async () => {

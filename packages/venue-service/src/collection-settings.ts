@@ -46,3 +46,34 @@ export const COLLECTION_SETTINGS = defineSettingsDocument<CollectionSettings>({
 export function readCollectionSettings(tx: Transaction) {
   return readSettings(tx, COLLECTION_SETTINGS);
 }
+
+// A pause is working state, so an open configuration form must keep its own revision.
+export const COLLECTION_PAUSE = defineSettingsDocument<{
+  zoneId: string | null;
+  until: number | null;
+}>({
+  module: "collection_pause",
+  version: 1,
+  transfers: false,
+  defaults: () => ({ zoneId: null, until: null }),
+  parse(value) {
+    if (!isRecord(value)) return { ok: false, field: "doc" };
+    const { zoneId, until } = value;
+    if (zoneId !== null && typeof zoneId !== "string") return { ok: false, field: "zoneId" };
+    if (
+      until !== null &&
+      (typeof until !== "number" || !Number.isFinite(new Date(until).getTime()))
+    )
+      return { ok: false, field: "until" };
+    return { ok: true, doc: { zoneId, until } };
+  },
+});
+
+export async function collectionPause(tx: Transaction, zoneId: string, at: Date) {
+  const { doc } = await readSettings(tx, COLLECTION_PAUSE);
+  if (doc.zoneId !== zoneId || (doc.until !== null && doc.until <= at.getTime())) return null;
+  return {
+    state: "paused" as const,
+    opensAt: doc.until === null ? null : new Date(doc.until).toISOString(),
+  };
+}

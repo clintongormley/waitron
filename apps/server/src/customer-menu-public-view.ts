@@ -285,9 +285,11 @@ function readCollectionLive(db: Database, venueLocale: string, at: Date) {
     const now = times.find((time) => time.now);
     return {
       ...(await readLiveBasics(tx, venueLocale, at, departmentId, editions, true)),
-      ordering: times.length
-        ? { state: "open" }
-        : { state: enabled ? "closed" : "off", opensAt: reopensAt },
+      ordering:
+        day.pause ??
+        (times.length
+          ? { state: "open" }
+          : { state: enabled ? "closed" : "off", opensAt: reopensAt }),
       menuVersionId: menu?.versionId ?? null,
       now: now ? { readyAt: now.wantedAt, menuVersionId: editionOf(now.menuId).versionId } : null,
       times: times
