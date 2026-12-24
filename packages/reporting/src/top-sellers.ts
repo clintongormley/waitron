@@ -136,8 +136,9 @@ export async function computeTopSellers(
   }
   const nodeClause = nodeScopeClause(input.nodeIds);
   const bills = await closedBills(tx, input, window);
-  // A full invoice made from a receipt, or for another customer, repeats each row's whole quantity,
-  // the portions already gone included, so its rows are read as those of the sale it was made from.
+  // A full invoice made from a receipt, or for another customer, repeats a row's whole quantity, the
+  // portions already gone included, so a copied row is read as the row it repeats. A dish added after
+  // the receipt was printed is not matched when that receipt becomes a full invoice.
   const originalSale = sql`coalesce(made.original_sale_id, ${originalInvoice(sql`dt`)})`;
   // Every sum is taken by the engine over integer counts (cents, thousandths) and handed over as
   // TEXT, so a parent's figures are exact and never re-added here. One row per (parent, variant
@@ -248,10 +249,13 @@ export async function computeTopSellers(
       left join sales ds on ds.id = l.sale_id
       left join sales dt on dt.id = ds.corrects_sale_id
       left join sale_reissues made on made.invoice_sale_id = dt.id
-      -- Only copied rows change ID. A reopening's additions keep their own IDs.
+      -- Change customer numbers the rows again; its credit's row of that number names the one copied.
+      left join sale_lines credited on credited.sale_id = made.credit_sale_id
+        and named.sale_id = dt.id and credited.line_no = named.line_no
       left join sale_lines original on named.sale_id = dt.id and dt.id <> ${originalSale}
-        and original.sale_id = ${originalSale} and original.line_no = named.line_no
-        and original.name = named.name
+        and (original.id = credited.corrects_line_id or credited.corrects_line_id is null
+          and original.sale_id = ${originalSale} and original.line_no = named.line_no
+          and original.name = named.name)
       left join sale_lines il on il.id = coalesce(original.id, named.id)
     ),
     balances as (

@@ -7,12 +7,22 @@ import {
   taxpayer,
   workingOrderLines,
 } from "@waitron/db";
+import { previewCorrectionAmounts, recordCorrection } from "@waitron/core";
 import { createPinThrottle, loginWithPin } from "@waitron/identity";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { computeTopSellers, resolveVenueClock } from "@waitron/reporting";
-import { businessDayAt, nodeId, saleId, seriesId, type NodeId } from "@waitron/shared";
+import {
+  businessDayAt,
+  decimal,
+  negateDecimal,
+  nodeId,
+  saleId,
+  seriesId,
+  type NodeId,
+  type SaleId,
+} from "@waitron/shared";
 import { takeBillPayment } from "./testing/bill-payment-fixture.js";
 import { cancelBillDirectly } from "./testing/cancel-bill.js";
 import { specDeps } from "./testing/set-menu-spec-fixture.js";
@@ -38,19 +48,20 @@ beforeEach(async () => {
 const { add, taken, print, reopen, discount, linesOfBill, takeOff, close, run, fileCorrection } =
   reopenBills(() => current);
 
-async function rowsOn(at: Date, box = current.spec.venue.cfg.nodeId, limit = 10) {
+async function rowsBetween(from: Date, to: Date, box = current.spec.venue.cfg.nodeId, limit = 10) {
   return run(async (tx) => {
     const clock = await resolveVenueClock(tx, current.spec.venue.cfg.nodeId);
-    const day = businessDayAt(clock, at);
     return computeTopSellers(tx, {
       ...clock,
-      fromBusinessDay: day,
-      toBusinessDay: day,
+      fromBusinessDay: businessDayAt(clock, from),
+      toBusinessDay: businessDayAt(clock, to),
       nodeIds: [box],
       limit,
     });
   });
 }
+
+const rowsOn = (at: Date, box?: NodeId, limit?: number) => rowsBetween(at, at, box, limit);
 
 async function report(at: Date, box?: NodeId) {
   return Object.fromEntries((await rowsOn(at, box)).map((row) => [row.name, row.quantity]));
@@ -528,6 +539,62 @@ describe("a free Toast taken off an unpaid bill on a later day", () => {
   });
 });
 
+/** Change customer: credits the invoice and files it again for another customer. */
+async function moveToLighthouse(invoice: SaleId) {
+  const { cfg } = current.spec.venue;
+  const { sessionId, personId } = await manager();
+  const session = { deviceId: cfg.origin.deviceId!, sessionId, personId };
+  const { invoiceSaleId } = await run(async (tx) =>
+    changeCustomer(
+      tx,
+      { ...specDeps(current.spec), log: () => {} },
+      cfg,
+      { saleId: invoice, contactId: invoice },
+      { recipient: LIGHTHOUSE },
+      { device: await checkAccess(tx, session, invoice), personId, authz: { sessionId } },
+    ),
+  );
+  return saleId(invoiceSaleId!);
+}
+
+/** Gives back the money for the first Toast row of a paid full invoice. */
+async function giveBackFirstToast(invoice: SaleId) {
+  const { cfg, backend, clock } = current.spec.venue;
+  const { sessionId } = await manager();
+  await run(async (tx) => {
+    const [toast] = await tx
+      .select({ id: saleLines.id })
+      .from(saleLines)
+      .where(and(eq(saleLines.saleId, invoice), eq(saleLines.name, "Toast")))
+      .orderBy(saleLines.lineNo);
+    const amounts = await previewCorrectionAmounts(
+      tx,
+      backend,
+      invoice,
+      cfg.nodeId,
+      { gross: decimal("5.50"), lineIds: [toast!.id] },
+      { fullInvoice: true },
+    );
+    await recordCorrection(tx, backend, {
+      origin: cfg.origin,
+      operationDescription: "Restaurant",
+      nodeId: cfg.nodeId,
+      seriesId: seriesId(await readLiveSeriesIdTx(tx, cfg.nodeId, "full_corrective")),
+      correctsSaleId: invoice,
+      fullInvoice: true,
+      total: negateDecimal(amounts.gross),
+      lines: amounts.lines,
+      partialVatBreakdown: amounts.vatBreakdown.map(({ rate, base, tax }) => ({
+        rate,
+        base: negateDecimal(base),
+        tax: negateDecimal(tax),
+      })),
+      authz: { sessionId },
+      clock,
+    });
+  });
+}
+
 it("counts a free portion off once when it leaves before the customer is changed", async () => {
   const { venue } = current.spec;
   const { cfg } = venue;
@@ -538,18 +605,7 @@ it("counts a free portion off once when it leaves before the customer is changed
   await reopen(billId);
   await takeOffNamed(billId, "Toast");
   await close(billId);
-  const { sessionId, personId } = await manager();
-  const session = { deviceId: cfg.origin.deviceId!, sessionId, personId };
-  await run(async (tx) =>
-    changeCustomer(
-      tx,
-      { ...specDeps(current.spec), log: () => {} },
-      cfg,
-      { saleId: invoice, contactId: invoice },
-      { recipient: LIGHTHOUSE },
-      { device: await checkAccess(tx, session, invoice), personId, authz: { sessionId } },
-    ),
-  );
+  await moveToLighthouse(invoice);
   const later = await clockDayAfter(venue, billId);
   using clock = vi.spyOn(venue.clock, "now");
   clock.mockImplementation(() => later.now());
@@ -557,3 +613,50 @@ it("counts a free portion off once when it leaves before the customer is changed
 
   expect(await report(later.now().instant)).toEqual({ "Rice pot": "-1.000", Toast: "-2.000" });
 });
+
+it.each([
+  ["alike", null],
+  ["of two sizes", ["Large", "Small"]],
+] as const)(
+  "counts off the second of two Toasts, %s, given back after the customer is changed",
+  async (_kind, sizes) => {
+    const { venue } = current.spec;
+    const { billId } = await taken("Toast", "Toast", "Rice pot");
+    const toasts = (await linesOfBill(billId)).filter((line) => line.name === "Toast");
+    for (const [index, size] of (sizes ?? []).entries())
+      await run((tx) =>
+        tx
+          .update(workingOrderLines)
+          .set({ variantName: size, variantDescriptions: { "es-ES": size } })
+          .where(eq(workingOrderLines.id, toasts[index]!.id)),
+      );
+    await nameHarbour(billId);
+    const invoice = saleId(await print(billId));
+    await payCash(billId, "22.00");
+    const original = venue.clock.now().instant;
+    using clock = vi.spyOn(venue.clock, "now");
+    const dayAfterSale = (days: number) => {
+      const later = clockAt(original.getTime() + days * 24 * 3600_000);
+      clock.mockImplementation(() => later.now());
+      return later.now().instant;
+    };
+    dayAfterSale(1);
+    await giveBackFirstToast(invoice);
+    dayAfterSale(2);
+    const moved = await moveToLighthouse(invoice);
+    const last = dayAfterSale(3);
+    await giveBackFirstToast(moved);
+
+    const size = (name: string, quantity: string) => expect.objectContaining({ name, quantity });
+    expect(await rowsOn(last)).toMatchObject([
+      { name: "Toast", quantity: "-1.000", variants: sizes ? [size("Small", "-1.000")] : [] },
+    ]);
+    const overall = await rowsBetween(original, last);
+    expect(overall.find((row) => row.name === "Toast")).toMatchObject({
+      quantity: "0.000",
+      variants: sizes
+        ? expect.arrayContaining([size("Large", "0.000"), size("Small", "0.000")])
+        : [],
+    });
+  },
+);
