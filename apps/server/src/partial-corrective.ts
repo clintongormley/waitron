@@ -7,6 +7,7 @@ import {
 import { and, desc, eq, inArray, isNotNull, isNull, ne, notExists, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import {
+  collectionSchedule,
   invoiceDeliveries,
   outgoingMail,
   readLiveSeriesIdTx,
@@ -195,13 +196,22 @@ export async function readCorrectionReceiptPrint(
   );
 }
 
+async function correctsCancelledCollection(tx: Transaction, saleId: SaleId) {
+  const original = alias(sales, "original");
+  const [schedule] = await tx
+    .select({ cancelledAt: collectionSchedule.cancelledAt })
+    .from(sales)
+    .innerJoin(original, eq(original.id, sales.correctsSaleId))
+    .innerJoin(collectionSchedule, eq(collectionSchedule.orderId, original.workingOrderId))
+    .where(eq(sales.id, saleId));
+  return schedule?.cancelledAt != null;
+}
+
 /**
  * Sends a filed full invoice's corrective the way `request` holds ({@link sendFiledCorrective}).
- * A receipt's corrective goes one way, never two. With a person asking (`personAsked`), its
- * original is queued on the receipt printer of `cfg`'s device when its profile may print receipts
- * and one resolves; when nothing was queued, it is emailed where {@link emailCorrectiveReceipt}
- * finds an email can go. With no person asking, the email comes first and the print second. Either
- * way, with a device, it is recorded as not delivered when neither was queued. With no device, an
+ * A cancelled collection's guest is away from the till, even when staff request the refund.
+ * Try email first for that guest and for background filings, print first for other till requests.
+ * With a device, record it as not delivered when neither was queued. With no device, an
  * email that cannot go now is recorded as unsent, and with no address the corrective is printed only
  * when `venue` is given, on its receipt printer, and recorded as not delivered when that is none.
  */
@@ -240,7 +250,8 @@ export async function deliverPartialCorrective(
           { recordUnsent: cfg.origin.deviceId === null },
         ),
       )) === true;
-    if (!request.personAsked && (await email())) return;
+    const emailFirst = !request.personAsked || (await correctsCancelledCollection(tx, saleId));
+    if (emailFirst && (await email())) return;
     if (!isDeviceConfig(cfg)) {
       if (request.venue !== undefined)
         await printOnVenueReceiptPrinter(
@@ -259,7 +270,7 @@ export async function deliverPartialCorrective(
       return (await enqueueOriginalReceipt(tx, cfg, receipt, saleId)) !== "not_queued";
     });
     if (printed === true) return;
-    if (request.personAsked && (await email())) return;
+    if (!emailFirst && (await email())) return;
     await recordReceiptUndelivered(tx, saleId, request.requestedBy);
   }
 }
