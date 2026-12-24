@@ -1,5 +1,5 @@
 import { formatMoney, isValidEmail, type guestMenuWords } from "@waitron/shared";
-import { billMoneyWords } from "@waitron/ui/src/i18n/bill-money-strings.js";
+import { paymentStatusText } from "@waitron/ui/src/bill-money/part-paid.js";
 import { formMessage } from "@waitron/ui-core/components/wt-form-actions";
 import { html, nothing } from "lit";
 import { postCollection, readPayment, type PaymentStatus } from "./collection-checkout.js";
@@ -108,7 +108,6 @@ export class TableCheckout {
     const attempt = this.attempt;
     const payment = attempt?.payment;
     const bill = this.bill;
-    const words = billMoneyWords(language);
     const paid = payment?.state === "paid";
     const submit = () => {
       const table = {
@@ -138,7 +137,7 @@ export class TableCheckout {
             ${
               attempt
                 ? html`<strong role="status"
-                      >${words[paid ? "bill_pay.paid" : "bill_pay.online_pending"]}</strong
+                      >${paymentStatusText(language, paid, attempt.stop === "sent")}</strong
                     ><span>${formatMoney(attempt.amount, language)}</span>`
                 : html`<strong>${text.everything} · ${formatMoney(bill!.owed!, language)}</strong>
                     <wt-input

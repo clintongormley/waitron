@@ -1354,6 +1354,7 @@ it("reload resumes the same payment and Back stops only this table checkout", as
   });
   await button("Back").click();
   await expect.poll(() => stops).toEqual(["Bearer " + pass]);
+  await expect.element(page.getByText("Stop requested. Checking the payment…")).toBeVisible();
   expect(sessionStorage.getItem("collection-checkout")).toBe(collection);
   paid = true;
   await vi.advanceTimersByTimeAsync(10000);

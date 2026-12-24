@@ -1,3 +1,4 @@
+import { paymentStatusText } from "@waitron/ui/src/bill-money/part-paid.js";
 import { css, html, nothing, type TemplateResult } from "lit";
 import { ref } from "lit/directives/ref.js";
 import { compareDecimal, decimal, formatMoney, negateDecimal } from "@waitron/shared";
@@ -42,7 +43,7 @@ export function partPaidScreen(paid: PartPaid): TemplateResult | null {
     data-part-paid
     ${ref(focusOnArrival)}
     .backLabel=${paid.place}
-    .heading=${t("paid.title")}
+    .heading=${paymentStatusText(currentLocale(), true)}
     .subtitle=${fill(t("split_equally.subtitle_left"), { bill: paid.billName, amount })}
     .sentence=${
       payment.reader !== undefined

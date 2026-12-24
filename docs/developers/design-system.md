@@ -779,6 +779,8 @@ Use [`paymentHistory(balance, locale, timeZone)`](../../packages/ui/src/bill-mon
 for a read-only list in the venue’s time zone. Put the list and totals inside `<section class="payments">` and include `billHistoryStyles` in the component’s styles.
 The amount column shows money received and subtracts completed refunds.
 Keeping a tip moves money already received, so its amount appears only in the label.
+Use [`paymentStatusText(locale, paid, stopRequested)`](../../packages/ui/src/bill-money/part-paid.ts) for the status text. Pass `true` for the last argument once the server accepts a stop request. A confirmed payment takes precedence.
+
 Use [`billPayBalance(balance, locale)`](../../packages/ui/src/bill-money/balance.ts) for the totals in Find a bill, View payments and the closed receipt.
 On the table, use [`paidOnBill(balance)`](../../apps/till/src/state/bill-payment.ts), `tipRow(balance)` and `alreadyRefundedRow(balance)` for the same figures.
 On the till, import the two rows, `billPayBalance` and `paymentHistory` from [`bill-payments-list.ts`](../../apps/till/src/widgets/bill-payments-list.ts). These functions supply the till’s language.

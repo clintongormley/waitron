@@ -5,6 +5,8 @@ export function billMoneyWords(locale: string) {
       return {
         "bill_pay.method_booking": "Pago de la reserva",
         "bill_pay.refund_failed_row": "No se completó",
+        "paid.title": "Pagado",
+        "bill_pay.stop_requested": "Cancelación solicitada. Comprobando el cobro…",
         "bill_pay.online_pending": "Pago en línea en curso",
         "bill_pay.refund_waiting": "Esperando al proveedor de pagos",
         "bill_pay.return_card": "Devolución de {amount} a la tarjeta",
@@ -36,11 +38,15 @@ export function billMoneyWords(locale: string) {
         "give_back.how": "Cómo devolver",
         "give_back.method_limit": "hasta {amount}",
       };
+    case "ca":
     case "ca-ES":
     case "ca-ES-valencia":
       return {
         "bill_pay.method_booking": "Pagament de la reserva",
         "bill_pay.refund_failed_row": "No s’ha completat",
+        "paid.title": "Cobrat",
+        "bill_pay.stop_requested":
+          "S’ha demanat aturar el cobrament. S’està comprovant el pagament…",
         "bill_pay.online_pending": "Pagament en línia en curs",
         "bill_pay.refund_waiting": "Pendent de resposta del proveïdor de la targeta",
         "bill_pay.return_card": "Devolució de {amount} a la targeta",
@@ -72,10 +78,13 @@ export function billMoneyWords(locale: string) {
         "give_back.how": "Com retornar",
         "give_back.method_limit": "fins a {amount}",
       };
+    case "gl":
     case "gl-ES":
       return {
         "bill_pay.method_booking": "Pagamento da reserva",
         "bill_pay.refund_failed_row": "Non se completou",
+        "paid.title": "Pagado",
+        "bill_pay.stop_requested": "Solicitouse a cancelación. Comprobando o pagamento…",
         "bill_pay.online_pending": "Pagamento en liña en curso",
         "bill_pay.refund_waiting": "Á espera do provedor de tarxetas",
         "bill_pay.return_card": "Devolución de {amount} á tarxeta",
@@ -111,6 +120,8 @@ export function billMoneyWords(locale: string) {
       return {
         "bill_pay.method_booking": "Booking payment",
         "bill_pay.refund_failed_row": "Did not go through",
+        "paid.title": "Paid",
+        "bill_pay.stop_requested": "Stop requested. Checking the payment…",
         "bill_pay.online_pending": "Being paid online",
         "bill_pay.refund_waiting": "Waiting for the card provider",
         "bill_pay.return_card": "Refund of {amount} to the card",
