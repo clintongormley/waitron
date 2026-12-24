@@ -7,6 +7,9 @@ import { AppError } from "@waitron/shared";
 import { beforeEach, describe, expect, it } from "vitest";
 import { recordBackupOutcome, type BackupOutcomeHolder } from "./alert-sources.js";
 import { BACKUP_STALE_AFTER_MS } from "./backup-config.js";
+import { backupArchiveKey } from "./backup-keys.js";
+import { nextFireMs } from "./backup-schedule.js";
+import { readDestinationStatus } from "./backup-status.js";
 import { BACKUP_WATCH } from "./backup-stopped-email.js";
 import type { BackupRuntimeStatus } from "./backup-supervisor.js";
 import {
@@ -17,7 +20,9 @@ import {
 import { boxAlertMail } from "./box-alert-mail.js";
 import type { EmailDelivery } from "./email-delivery.js";
 import { runMailPass } from "./mail-sender.js";
+import type { StorageBackend } from "./storage-backend.js";
 import type { HostStreamView } from "./stream-host.js";
+import { BACKUP_NODE_ID } from "./testing/backup-node.js";
 
 const REFUSAL = new AppError("backup.destination_request_failed", {
   operation: "put",
@@ -48,6 +53,7 @@ let running: boolean;
 let statusReads: number;
 let duringStatusRead: () => void;
 let readSpare: () => Promise<null>;
+let isOverdue: (stored: number) => boolean | Promise<boolean>;
 let outcomes: BackupOutcomeHolder;
 let duty: ReturnType<typeof createBoxEmailDuty>;
 let mail: Parameters<typeof runMailPass>[0];
@@ -144,18 +150,20 @@ async function start(): Promise<void> {
           return { configured: false, loadErrorCode: current.loadErrorCode };
         return {
           configured: true,
-          destinations: ids.map((id) => {
-            const { stored, unreadable } = storage[id] ?? { unreadable: false };
-            const at = unreadable ? undefined : stored;
-            return {
-              id,
-              lastBackupAt: at ?? null,
-              lastBackupStartedAt: at ?? null,
-              ageSeconds: null,
-              stale: !at || now.getTime() - Date.parse(at) > BACKUP_STALE_AFTER_MS,
-              readErrorCode: null,
-            };
-          }),
+          destinations: await Promise.all(
+            ids.map(async (id) => {
+              const { stored, unreadable } = storage[id] ?? { unreadable: false };
+              const at = unreadable ? undefined : stored;
+              return {
+                id,
+                lastBackupAt: at ?? null,
+                lastBackupStartedAt: at ?? null,
+                ageSeconds: null,
+                stale: !at || (await isOverdue(Date.parse(at))),
+                readErrorCode: null,
+              };
+            }),
+          ),
         };
       },
     },
@@ -215,6 +223,7 @@ beforeEach(async () => {
   statusReads = 0;
   duringStatusRead = () => {};
   readSpare = async () => null;
+  isOverdue = (stored) => now.getTime() - stored > BACKUP_STALE_AFTER_MS;
   primary = true;
   nodeId = "node-1";
   installedAt = null;
@@ -352,6 +361,43 @@ describe("when a backup has stopped", () => {
     await on(HOUR);
     expect(sent).toHaveLength(1);
     expect(sent[0]!.text).not.toContain("Backup folder:");
+  });
+
+  it.each([
+    ["only the planned backups fail", false],
+    ["one a person starts on Saturday fails first", true],
+  ])("on a Monday to Friday plan, emails on Tuesday night when %s", async (_name, saturday) => {
+    const clock = { timeZone: "Europe/Madrid", dayCutover: "05:00", cutoverChanges: [] };
+    const at = { hour: 23, minute: 0 };
+    isOverdue = async (stored) => {
+      const key = backupArchiveKey(new Date(stored), { nodeId: BACKUP_NODE_ID });
+      const folder = { id: "bucket", list: async () => [{ key, size: 1, mtimeMs: stored }] };
+      const read = readDestinationStatus(
+        folder as unknown as StorageBackend,
+        BACKUP_STALE_AFTER_MS,
+        now,
+        BACKUP_NODE_ID,
+        undefined,
+        async (last) =>
+          nextFireMs({ kind: "wall-clock", days: [1, 2, 3, 4, 5], at }, clock, last, "seed"),
+      );
+      return (await read.status).stale;
+    };
+    now = new Date("2026-12-25T23:00:00+01:00");
+    await run({ bucket: "ok" });
+    now = new Date("2026-12-26T12:00:00+01:00");
+    if (saturday) await run({ bucket: "fails" });
+    const monday = Date.parse("2026-12-28T23:00:00+01:00");
+    while (now.getTime() + HOUR < monday) await on(HOUR);
+    now = new Date(monday);
+    await run({ bucket: "fails" });
+    now = new Date(monday);
+    await on(DAY);
+    expect(sent).toEqual([]);
+    await on(60_000);
+    expect(sent.map((message) => message.text)).toEqual([
+      `Not working:\n\nOff-box storage: last good backup 25 Dec 2026.${LINK}`,
+    ]);
   });
 
   it("dates a first backup that was never made from its first failure", async () => {

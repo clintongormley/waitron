@@ -6155,8 +6155,7 @@ whole email when the link is not `/backup` at the address its email grant verifi
 Limits of these emails:
 
 - A run that hangs, or never starts, sends no email: nothing is checked during a run, and neither
-  counts as a failure; the Dashboard's overdue alert shows it once the newest backup is over two
-  days old.
+  counts as a failure; the Dashboard's overdue alert shows it.
 - A backup that failed just before a long closure and again at the first try after it counts as
   failing across the closure.
 - An email still waiting in a restored backup under a day old can go out before the first check
