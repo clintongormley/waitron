@@ -3284,16 +3284,17 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   variants. In **Your order** a sold-out line is muted, with **Sold out** in place of its price,
   level with the name, and is left out of Total and of both figures on View order, which stays even
   at "(0) €0.00"; a sold-out choice is named in grey ("Oil: Sold out"); its − still removes it and
-  its + is greyed. When orders close, the place card turns to a pale outline and says **Online
-  orders are closed** («Los pedidos en línea están cerrados»), on the menu, in **Your order** and on
-  a dish's page; the pluses go, the basket stays and the page returns to its top. When the menu
-  changes, "The menu has changed" («La carta ha cambiado») shows in the text colour under the place
-  card, or under the name on a dish's page (`wt-notice`), until the next press; dishes still sold
-  take the new menu's price, and the others are marked as sold out. A set menu's card without its
-  plus has the main-colour outline. One-line notices and keeping the basket: the watcher, 23 Dec
-  2026 07:01; the count, the total and the new price: the watcher, 23 Dec 2026 07:19; not owner
-  decisions. Not drawn, and not owner decisions: the menu row, the dish's page, the sold-out choice,
-  closed in **Your order** and on a dish's page, the changed-menu line, and the wide layout.
+  its + is greyed. When orders close, the place card turns to a pale outline, keeps the table and
+  its area, and says under them **Online orders are closed** («Los pedidos en línea están
+  cerrados»), on the menu, in **Your order** and on a dish's page; the pluses go, the basket stays
+  and the page returns to its top. When the menu changes, "The menu has changed" («La carta ha
+  cambiado») shows in the text colour under the place card, or under the name on a dish's page
+  (`wt-notice`), until the next press; dishes still sold take the new menu's price, and the others
+  are marked as sold out. A set menu's card without its plus has the main-colour outline. One-line
+  notices and keeping the basket: the watcher, 23 Dec 2026 07:01; the count, the total and the new
+  price: the watcher, 23 Dec 2026 07:19; not owner decisions. Not drawn, and not owner decisions:
+  the menu row, the dish's page, the sold-out choice, closed in **Your order** and on a dish's page,
+  the changed-menu line, and the wide layout.
   **Checking the order, when ordering is on:** `c1` 3 and 4; built in #6928. On the test page,
   **Your order** has one main button in the bar at its foot (`wt-foot-button-bar`), **Check order**
   («Comprobar pedido»). It is a stand-in: the first piece that sends or pays replaces it, and keeps
@@ -3315,6 +3316,35 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   change alters which dishes are still sold. Closed orders and a changed menu use the card and the
   line above. Not drawn, and not owner decisions: the button's name, the spinner, "Order checked",
   the two red sentences, the late dishes' row and the wide layout.
+  **Our order, for a phone that scanned a table:** `mockups/2026-12-22-online-ordering/` `s2` 1,
+  `s1` 4, `s4` 1, 2 and 4, and `s6` 3–4. Spec: `2026-12-22-online-ordering-design.md` §6. Approved
+  22 Dec; the built page approved 24 Dec 2026 (#7010). No guest can use it yet. With several bills,
+  **Which bill is yours?** («¿Cuál es tu cuenta?») lists each bill's number and name, each ending in
+  ›. Once a bill is open, the table card shows its number and ends in ⌄, which does not turn;
+  tapping it opens the same list under the card, with the bill in use ticked and no ›. **Menu** and
+  **Our order** («Nuestro pedido») are `wt-tabs` under the card. View order stays at the foot of
+  **Menu** and is not on **Our order**. Dishes sit under their course, headed as on a set menu's
+  page, with "After Mains" («Después de Principales») in grey at the right of a course still to
+  come, whose waiting dishes have no badge. Dishes, choices, extras, courses and set menus are named
+  in the language the guest chose. A dish ordered on its own, with its choices and extras, takes its
+  name from the menu now on sale, or keeps the name saved when it was ordered if it is no longer on
+  the table's menus. A set menu, and a dish ordered inside it with its choices and extras, take
+  their names from the version of that set menu recorded on the bill, even after it changes or
+  leaves the menu (the watcher, 23 Dec 2026 23:30 and 23:52; not an owner decision). A row is the
+  amount, with its unit when weighed ("0.35 kg"), then the name, with the price level with the name
+  and the kitchen's word under the price as a status badge: Not started, Sent, Being prepared, Ready
+  or Served, or Later when a dish waits and its course cannot say what it follows. A set menu's dish
+  says "In Lunch special" («En Menú del día») in grey and shows no price, or a supplement as
+  "+€2.00"; the set follows the dishes with its one price. A cancelled dish that is still charged
+  keeps its price and says "Cancelled, charged" («Cancelado, se cobra») in place of the kitchen's
+  word; when only part of a row is cancelled, "1 cancelled, charged" («Cancelaciones con cargo: 1»)
+  shows above the kitchen's word. A cancelled dish that is not charged is not shown. Then
+  **Discount**, when there is one off the whole bill, and **Total**; the rows always add up to Total
+  (the watcher, 23 Dec 2026 22:07; not an owner decision). A bill with nothing on it says "Nothing
+  ordered yet". When the table cannot take orders, the reason shows under the card, the page returns
+  to its top and the bill stays. On a wide screen the bill is as wide as **Your order**. Not drawn
+  or shown to the owner, and not owner decisions: the list opening under the card, a weighed dish,
+  the empty bill and the wide layout.
 - **The box's plain pages (waiting, recovery, trust, connection, print agent setup):**
   `mockups/2026-12-02-built-twice/pB-recovery-1280.png`, `pB-recovery-390.png`. Spec: one-of-each
   round 13. Approved 2 Dec. The restore waiting page's clock check and first setup's comparison of
