@@ -340,7 +340,8 @@ export function excessRefunds(tx: Transaction) {
 // A late payment belongs to the bill, not to the tender frozen at settlement.
 export function collectionRefundsOwed(tx: Transaction) {
   return tx.all<{ orderId: string; orderNumber: number; since: string; owed: number }>(sql`
-    select o.id as orderId, o.order_number as orderNumber, min(r.failed_at) as since,
+    select o.id as orderId, o.order_number as orderNumber,
+      min(r.failed_at) filter (where r.failed_at >= c.cancelled_at) as since,
       t.amount - sum(case when r.state = 'completed' then r.applied_amount + r.tip_amount else 0 end) as owed
     from collection_schedule c join working_orders o on o.id = c.order_id
     join sales s on s.working_order_id = o.id join tenders t on t.sale_id = s.id

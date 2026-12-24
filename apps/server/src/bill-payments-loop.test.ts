@@ -2078,6 +2078,15 @@ it("keeps a cancelled collection in the bell from decline until the balance is r
     reason: "error",
     method: "card",
   } as const;
+  await venue.db.insert(refunds).values({
+    ...refund,
+    submissionId: randomUUID(),
+    appliedAmount: 200,
+    state: "failed",
+    failedAt: new Date(now.getTime() - 60000).toISOString(),
+    provider: "sumup",
+    providerPaymentRef: randomUUID(),
+  });
   const [pending] = await venue.db
     .insert(refunds)
     .values({
