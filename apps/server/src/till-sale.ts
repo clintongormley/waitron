@@ -1,3 +1,4 @@
+import { releaseCollection } from "./collection-release.js";
 import { outsideCardDetails } from "./outside-card.js";
 import type { TenderBlock, TillSaleResult } from "@waitron/orders-sales/receipt-sale-types.js";
 import { readReceiptPresentation } from "./receipt-presentation.js";
@@ -451,7 +452,8 @@ export async function ordersWithUnfiledPayment(
 }
 
 /**
- * Fire an open order's unsent dishes at payment when its service mode (prepay for
+ * Scheduled collections use their preparation time. Otherwise fire an open order’s
+ * unsent dishes at payment when its service mode (prepay for
  * an order with none) is prepay, or when it is a counter order (no party) in a mode that sends
  * before payment; a party's bill in such a mode is left alone. A bill moved here from a table has
  * dishes already sent, which are not sent again. A zoned order's dish no station can take is not
@@ -465,6 +467,10 @@ export async function fireDishesAtPayment(
   // The order's party as the caller already read it in `tx`; omitted, it is read here.
   partyId?: string | null,
 ): Promise<DishesNotSent | null> {
+  if ("customerPayment" in cfg) {
+    const result = await releaseCollection(tx, cfg, workingOrderId, new Date());
+    if (result !== undefined) return result;
+  }
   const serviceContext = await VENUE_SERVICE.findOrderContext(tx, workingOrderId);
   if (serviceContext?.tablePayFirst === true) return releasePaidTableRound(tx, cfg, workingOrderId);
   if ((serviceContext?.serviceMode ?? "prepay") !== "prepay") {

@@ -3,8 +3,6 @@
  *
  * A station ticket lists its own printable items and may end with the rest of the order. A ticket
  * for several stations sharing a printer does the same with a section per station.
- *
- * `esc()` has no bold, so ASCII markers stand in for emphasis.
  */
 import {
   esc,
@@ -297,7 +295,7 @@ function emitAllergyHeading(
   emitMarkedHeading(b, KITCHEN_ALLERGY_WORDS[ticketLanguage(locale)].ticketHeading);
 }
 
-function emitItem(
+export function emitItem(
   b: KitchenTicketBuilder,
   item: KitchenTicketItem,
   columns: number,

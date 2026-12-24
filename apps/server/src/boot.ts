@@ -447,6 +447,7 @@ import { menuActivationJob } from "./menu-activation.js";
 import { owedReceiptJob } from "./owed-receipts.js";
 import { dailyReportMail } from "./daily-report-mail.js";
 import { monthlyHoursReminderMail } from "./monthly-hours-reminder.js";
+import { registerCollectionRelease } from "./collection-release-job.js";
 import { closeOfDayJob } from "./close-of-day.js";
 import { housekeepingJob } from "./housekeeping.js";
 import { listBoxIpv4 } from "./box-reach.js";
@@ -4553,6 +4554,7 @@ async function bootServer(
       log,
     }),
   );
+  registerCollectionRelease(jobRunner, db, tradingContext, cloudPrimary, now, log);
   jobRunner.add(
     closeOfDayJob({
       admission: tradingAdmission,

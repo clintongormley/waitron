@@ -1850,6 +1850,13 @@ export const ALERT_WORDS: Readonly<
         "ca-ES-valencia": "reintent d’impressió dels tiquets que no s’han imprés",
         "gl-ES": "os novos intentos de imprimir os tíckets que non se imprimiron",
       },
+      "collection.release": {
+        en: "sending collection orders to the kitchen",
+        es: "el envío a cocina de los pedidos para recoger",
+        "ca-ES": "enviament a la cuina de les comandes per recollir",
+        "ca-ES-valencia": "enviament a la cuina de les comandes per a arreplegar",
+        "gl-ES": "o envío á cociña dos pedidos para recoller",
+      },
       "bills.close_of_day": {
         en: "issuing the receipts of bills left open at the end of the business day",
         es: "la emisión de los tickets de las cuentas abiertas al terminar el día de trabajo",

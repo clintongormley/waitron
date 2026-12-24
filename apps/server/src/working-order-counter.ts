@@ -4,6 +4,7 @@ import { isUnansweredCopy } from "./copied-bill-mark.js";
 import "./errors.js";
 import { refuseReopenedBills } from "./reopened-party-guard.js";
 import {
+  collectionSchedule,
   withRecoverableWrite,
   withTransaction,
   workingOrders,
@@ -498,9 +499,11 @@ async function handOver(
   const [order] = await tx
     .select({
       status: workingOrders.status,
+      releasedAt: collectionSchedule.releasedAt,
       collectedAt: workingOrders.collectedAt,
     })
     .from(workingOrders)
+    .leftJoin(collectionSchedule, eq(collectionSchedule.orderId, workingOrders.id))
     .where(eq(workingOrders.id, id));
   if (order?.status !== "settled") {
     throw new AppError("working_order.not_settled", { workingOrderId: id });
@@ -510,14 +513,17 @@ async function handOver(
   if (order.collectedAt !== null) {
     throw new AppError("working_order.already_collected", { workingOrderId: id });
   }
-  // An order with no ticket items is on no station display to hand over.
   const [fired] = await tx
     .select({ id: ticketItems.id })
     .from(ticketItems)
     .innerJoin(workingOrderLines, eq(workingOrderLines.id, ticketItems.workingOrderLineId))
     .where(eq(workingOrderLines.workingOrderId, id))
     .limit(1);
-  if (fired === undefined) {
+  if (
+    order.releasedAt === null
+      ? fired === undefined
+      : (await readOrderProgress(tx, [id])).get(id)!.counts.unsent > 0
+  ) {
     throw new AppError("ticket.not_fired", { workingOrderId: id });
   }
 
@@ -570,7 +576,7 @@ export interface CounterWaitingOrder {
 }
 /**
  * The venue's counter orders (no party) that are `placed` and not left unpaid, or `settled` with a
- * kitchen ticket and no handover, oldest first.
+ * kitchen ticket or a released collection and no handover, oldest first.
  */
 export async function listCounterWaiting(deps: WorkingOrderDeps): Promise<CounterWaitingOrder[]> {
   return deps.db.withWriteLock(async () => {
@@ -585,6 +591,11 @@ export async function listCounterWaiting(deps: WorkingOrderDeps): Promise<Counte
       where ${workingOrders.collectedAt} is null and ${workingOrders.status} <> 'abandoned'
         and ${workingOrders.status} = ${"settled"} and ${atCounter}
         and ${workingOrders.kitchenTicketed} = 1
+      union all
+      select ${collectionSchedule.orderId} from ${collectionSchedule}
+      cross join ${workingOrders} on ${workingOrders.id} = ${collectionSchedule.orderId}
+      where ${collectionSchedule.releasedAt} is not null and ${workingOrders.kitchenTicketed} = 0
+        and ${workingOrders.collectedAt} is null and ${workingOrders.status} = 'settled' and ${atCounter}
     )`;
     const off = await readPendingOff(tx);
     const rows = await tx
@@ -596,6 +607,7 @@ export async function listCounterWaiting(deps: WorkingOrderDeps): Promise<Counte
         settledAt: workingOrders.settledAt,
         collectedAt: workingOrders.collectedAt,
         beforeRestore: workingOrders.beforeRestore,
+        releasedAt: collectionSchedule.releasedAt,
         readyAt: sql<
           string | null
         >`max(case when ${ticketItems.state} = 'ready' then ${ticketItems.readyAt} end)`,
@@ -603,6 +615,7 @@ export async function listCounterWaiting(deps: WorkingOrderDeps): Promise<Counte
         fired: sql<number>`count(${ticketItems.id}) > 0`,
       })
       .from(workingOrders)
+      .leftJoin(collectionSchedule, eq(collectionSchedule.orderId, workingOrders.id))
       .leftJoin(workingOrderLines, eq(workingOrderLines.workingOrderId, workingOrders.id))
       .leftJoin(ticketItems, eq(ticketItems.workingOrderLineId, workingOrderLines.id))
       .where(inArray(workingOrders.id, waitingIds))
@@ -672,8 +685,11 @@ export async function listCounterWaiting(deps: WorkingOrderDeps): Promise<Counte
       const placed = row.status === "placed";
       const place = places.get(row.id)!;
       const sale = issued.get(row.id);
-      const eligible = !placed && Boolean(row.fired) && row.collectedAt === null;
       const { counts, sentAt } = progress.get(row.id)!;
+      const eligible =
+        !placed &&
+        row.collectedAt === null &&
+        (row.releasedAt === null ? Boolean(row.fired) : counts.unsent === 0);
       waiting.push({
         items: items.get(row.id)!,
         counts,
@@ -688,7 +704,8 @@ export async function listCounterWaiting(deps: WorkingOrderDeps): Promise<Counte
         status: row.status as CounterWaitingOrder["status"],
         openedAt: row.openedAt,
         settledAt: row.settledAt,
-        readyAt: row.readyAt,
+        readyAt:
+          row.releasedAt !== null && !eligible ? null : row.fired ? row.readyAt : row.releasedAt,
         sentAt,
         ...optional("preparationTiming", preparation.get(row.id)),
         collectedAt: row.collectedAt,

@@ -2,6 +2,7 @@ import { wordingLanguage } from "@waitron/shared";
 
 const ENGLISH_KITCHEN_WORDS = {
   collectionOrder: "Order",
+  toCollect: "To collect",
   forKitchen: "For the station: ",
   changed: "CHANGED",
   cancel: "CANCEL:",
@@ -42,6 +43,7 @@ export type KitchenTicketWords = { readonly [Key in keyof typeof ENGLISH_KITCHEN
 
 const CATALAN_KITCHEN_WORDS = {
   collectionOrder: "Comanda",
+  toCollect: "Per recollir",
   forKitchen: "Per a l’estació: ",
   changed: "MODIFICAT",
   cancel: "TREURE:",
@@ -82,6 +84,7 @@ export const KITCHEN_TICKET_WORDS = {
   en: ENGLISH_KITCHEN_WORDS,
   es: {
     collectionOrder: "Pedido",
+    toCollect: "Para recoger",
     forKitchen: "Para la estación: ",
     changed: "CAMBIADO",
     cancel: "QUITAR:",
@@ -129,6 +132,7 @@ export const KITCHEN_TICKET_WORDS = {
   },
   gl: {
     collectionOrder: "Pedido",
+    toCollect: "Para recoller",
     forKitchen: "Para a estación: ",
     changed: "MODIFICADO",
     cancel: "RETIRAR:",
@@ -166,6 +170,7 @@ export const KITCHEN_TICKET_WORDS = {
   },
   eu: {
     collectionOrder: "Eskaera",
+    toCollect: "Jasotzeko",
     forKitchen: "Prestaketa-gunerako: ",
     changed: "ALDATUTA",
     cancel: "KENDU:",

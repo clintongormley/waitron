@@ -133,6 +133,9 @@ its **Receipts** tab and set **Receipt printer**. A department without one uses 
 Waitron prints a department's receipts there when it issues a bill at day end, or when you choose
 **Close without paying** or **Count as paid** on a device that cannot print receipts. **Defer payment** does not use this printer.
 
+For online collections, the counter department’s receipt printer prints a slip for the bag when
+the order goes to the kitchen. Before you hand the order over, check its number, name, pickup time and dishes.
+
 ## Print queue {#print-queue}
 
 Open **Print queue** to see why a job is waiting. Filter by printer to see its jobs together. To add or remove a computer that prints, see [Print agents](printers.md#print-agents). If no print agent sees a USB or Bluetooth

@@ -152,6 +152,10 @@ Waitron imprime aí os tíckets do departamento cando emite unha conta ao remata
 cando escolles **Pecha sen cobrar** ou **Dar por pagado** nun dispositivo que non pode imprimir tíckets. **Adía o pagamento** non usa
 esta impresora.
 
+Nos pedidos en liña para recoller, a impresora de tíckets do departamento do mostrador imprime
+un resgardo para a bolsa cando o pedido pasa á cociña. Antes de entregalo, comproba o número do pedido,
+o nome, a hora de recollida e os pratos.
+
 ## Cola de impresión {#print-queue}
 
 Abre **Cola de impresión** para ver por que agarda un traballo. Filtra por impresora para ver
