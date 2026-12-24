@@ -54,6 +54,7 @@ import { dishSubmissionId } from "./several-dishes.js";
 import "./errors.js";
 
 export interface UnservedDish {
+  hadPaidMenu?: boolean;
   billId: string;
   billRevision: number;
   lineId: string;
@@ -155,9 +156,13 @@ async function finish(
     tx,
     remaining.map(({ line }) => line),
   );
+  const paidMenus = new Set<string>();
+  for (const id of new Set(remaining.map(({ line }) => line.workingOrderId)))
+    if (await hadPaidMenu(tx, id)) paidMenus.add(id);
   const dishes: UnservedDish[] = [];
   for (const { line, billRevision, partyId, quantity } of remaining)
     dishes.push({
+      ...(paidMenus.has(line.workingOrderId) && { hadPaidMenu: true }),
       billId: line.workingOrderId,
       billRevision,
       lineId: line.id,
@@ -346,6 +351,8 @@ export async function hadPaidMenu(tx: Transaction, billId: string): Promise<bool
   return menu !== undefined;
 }
 
+// A paid menu can absorb the tax share of a served free item. Any waiting portions
+// still have to come back with the last paid dishes.
 export async function checkFreeItemPairing(
   tx: Transaction,
   dishes: readonly Pick<UnservedDish, "lineId" | "billId" | "quantity">[],
@@ -376,10 +383,7 @@ export async function checkFreeItemPairing(
         if (line.setMenuRole === "set_menu") {
           if (stored.some((dish) => dish.setMenuLineId === line.id && dish.servedQuantity > 0))
             throw freeItemRefusal("served");
-        } else if (
-          line.servedQuantity > 0 &&
-          (line.servedQuantity < line.quantity || !(await hadPaidMenu(tx, billId)))
-        ) {
+        } else if (line.servedQuantity > 0 && !(await hadPaidMenu(tx, billId))) {
           throw freeItemRefusal("served");
         }
       }

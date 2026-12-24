@@ -465,6 +465,23 @@ it("clears both rates when only free Water was served on a takeaway Daily", asyn
   expect(await filedByRate(order)).toEqual({ "10.00": 0, "21.00": 0 });
 });
 
+it("returns the full Daily with one free Water served and the other waiting", async () => {
+  const order = await quoteFor(
+    await dailyBill(dbOf.db, 0, 0, "19.00", {
+      dish: "comp",
+      onlyServed: "Water",
+      waters: "2",
+      waterAt21: true,
+    }),
+  );
+  const paid = [order.main, order.soup];
+  const missing = [...paid, order.water.id];
+  await checkFinish(order, missing, paid, "19.00", "not_listed");
+  await checkFinish(order, missing, missing, "19.00");
+  await payBack(order, "19.00");
+  expect(await filedByRate(order)).toEqual({ "10.00": 0, "21.00": 0 });
+});
+
 it("refuses an advance above the remaining meal before quoting Sirloin", async () => {
   const order = await menuQuote(0, "9.00", "comp", "Water", false, "10.00");
   const { venue, tabId, body, soup, main, quote } = order;
@@ -491,6 +508,14 @@ it("clears the remaining Soup and Water shares after refunding Sirloin separatel
   await payBack(bill, "13.00");
   const order = await quoteFor(bill);
   expect(await filedByRate(order)).toEqual({ "10.00": 450, "21.00": 150 });
+  const opening = await send(app, cookie, "POST", `/api/parties/${order.partyId}/finish`, {
+    ...order.body,
+    submissionId: randomUUID(),
+  });
+  expect(opening.json).toMatchObject({
+    code: "party.unserved_dishes",
+    params: { dishes: [{ lineId: order.soup, hadPaidMenu: true }] },
+  });
   await checkFinish(order, [order.soup], [order.soup], "6.00");
   await payBack(order, "6.00");
   expect(await filedByRate(order)).toEqual({ "10.00": 0, "21.00": 0 });

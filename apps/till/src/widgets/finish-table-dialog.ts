@@ -1,4 +1,4 @@
-import { freeItemAtFinishMessage } from "../i18n/codes.js";
+import { codeMessage, freeItemAtFinishMessage } from "../i18n/codes.js";
 import type { menuPricing } from "../screens/finish-table-pricing.js";
 import type { FinishingTable } from "../state/bill-windows.js";
 import { isPartyOutOfDate } from "../state/refusal-errors.js";
@@ -301,6 +301,11 @@ export class TillFinishTableDialog extends LitElement {
           (error as { code?: string } | null)?.code === "party.not_open"
         )
           return this.changedTable?.(error);
+        const refusal = error as { code?: string; advances?: unknown; mealTotal?: unknown } | null;
+        if (refusal?.code === "bill.overpaid" || refusal?.code === "advance.exceeds_bill") {
+          this.priceRefusal = codeMessage(refusal.code, undefined, refusal);
+          return;
+        }
         if ((error as { code?: string } | null)?.code === "tab.free_item_with_dish") {
           const { reason } = error as { reason?: unknown };
           if (reason === "served") this.#servedRefusal = true;

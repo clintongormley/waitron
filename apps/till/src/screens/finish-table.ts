@@ -449,8 +449,10 @@ export class FinishTable {
           !sameFinishContext(consent.context, dish.context)
         )
           throw { code: "tab.cancel_context_changed" };
-        const menu = this.host.partyBills.find((b) => b.workingOrderId === dish.billId)?.setMenus
-          ?.dishes.length;
+        const menu =
+          dish.hadPaidMenu ||
+          this.host.partyBills.find((b) => b.workingOrderId === dish.billId)?.setMenus?.dishes
+            .length;
         if (
           consent.alreadyRefunded !== undefined ||
           consent.saleId === undefined ||

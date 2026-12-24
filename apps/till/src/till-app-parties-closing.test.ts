@@ -1354,7 +1354,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     row.context.components[0]!.servedQuantity = "0.000";
     return row;
   }
-  async function mountMenuFinish(rows: Dish[], overrides: Record<string, unknown>) {
+  async function mountMenuFinish(rows: Dish[], overrides: Record<string, unknown>, grouped = rows) {
     return mountFinish({
       ...overrides,
       getPartyBills: vi.fn().mockResolvedValue([
@@ -1365,7 +1365,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
           hasPayments: true,
           setMenus: {
             ...setMenuBill,
-            dishes: rows.map((row) => ({ ...setMenuBill.dishes[0]!, lineId: row.lineId })),
+            dishes: grouped.map((row) => ({ ...setMenuBill.dishes[0]!, lineId: row.lineId })),
           },
         },
       ]),
@@ -1376,6 +1376,38 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       getBillBalance: balances({ "wo-4": "19.00" }),
     });
   }
+
+  it("quotes the remaining Soup after the paid Daily breaks up", async () => {
+    const rows = [{ ...unserved("soup"), hadPaidMenu: true }];
+    const { el } = await mountMenuFinish(
+      rows,
+      {
+        finishTable: vi.fn().mockRejectedValue(refusal(rows)),
+        previewFinish: async () => ({ prices: { soup: "6.00" }, overpaid: "6.00" }),
+      },
+      [],
+    );
+    const root = (await openFinish(el))!.shadowRoot!;
+    expect(root.querySelector("[data-confirm]")!.textContent).toContain("6.00");
+  });
+
+  it.each([
+    ["bill.overpaid", "This bill has been paid more than it comes to."],
+    ["advance.exceeds_bill", "The booking's payment (€10.00) is more than this bill (€6.00)."],
+  ])("shows %s when an advance exceeds the remaining meal", async (code, message) => {
+    const rows = [unserved("sirloin")];
+    const { el } = await mountMenuFinish(rows, {
+      finishTable: vi.fn().mockRejectedValue(refusal(rows)),
+      previewFinish: async () => {
+        throw { code, advances: "10.00", mealTotal: "6.00" };
+      },
+    });
+    const root = (await openFinish(el))!.shadowRoot!;
+    expect(root.querySelector("wt-form-actions")!.error).toBe(message);
+    expect(root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-confirm]")!.disabled).toBe(
+      true,
+    );
+  });
 
   it("closes untouched held dishes without discarding changes", async () => {
     const rows = ["soup", "sirloin"].map(unserved);
