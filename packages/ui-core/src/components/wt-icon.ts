@@ -10,7 +10,10 @@ const MENU_SEARCH_ICON_PATH =
 export const CLOSE_ICON_PATH =
   "M3 4.4 4.4 3 8 6.6 11.6 3 13 4.4 9.4 8 13 11.6 11.6 13 8 9.4 4.4 13 3 11.6 6.6 8Z";
 
+export const CHEVRON_DOWN_PATH = "M2 4L8 10L14 4L14 6.8L8 12.8L2 6.8Z";
+
 const registry = new Map<string, string>([
+  ["chevron-down", CHEVRON_DOWN_PATH],
   ["close", CLOSE_ICON_PATH],
   [
     "calendar",

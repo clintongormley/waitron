@@ -13,7 +13,7 @@ lists what it checks and what it does not.
 
 ## Shared package boundary
 
-`@waitron/ui-core` owns account-form controls: button, input, textarea, card, icon, spinner,
+`@waitron/ui-core` owns the button, input, textarea, card, icon, spinner, status dot, disclosure,
 form actions and error summary, plus theme tokens, common styles (the filled field box,
 `fieldStyles`, among them) and keyboard helpers.
 Waitron's `@waitron/ui` keeps its existing root and deep component imports as re-exports.
@@ -1013,6 +1013,13 @@ uses its trigger as a trash button. Give that action a localized `aria-label` na
 such as “Delete: Starters”, and register the `bin` icon in the application. The trigger invokes
 the action's native button, so its disabled and loading states still refuse the action. `show()`
 does nothing in this mode. A sole Remove or a mixed set of actions keeps the popup.
+
+In Cloud, import `@waitron-io/ui-core/components/wt-disclosure` for a folding section
+and `@waitron-io/ui-core/components/dashboard-status-dot` for a status dot.
+In Waitron, keep using `@waitron/ui/src/components/wt-disclosure.js` and Dashboard's
+`widgets/status-dot.js`. Put the dot beside a status word. The word carries the meaning for screen readers.
+Set `tone` to `success`, `warning`, `danger`, `primary`, `muted`, `hollow` or `busy`.
+Use `busy` for a spinner and `hollow` for an empty ring.
 
 `wt-disclosure`'s `whenSettled()` promise waits through retargeting and interrupted toggles; it also
 resolves when motion is reduced, an error exposes the body immediately, or the component is

@@ -6,6 +6,7 @@ import * as button from "./components/wt-button.js";
 import * as input from "./components/wt-input.js";
 import * as textarea from "./components/wt-textarea.js";
 import * as card from "./components/wt-card.js";
+import * as disclosure from "./components/wt-disclosure.js";
 import * as icon from "./components/wt-icon.js";
 import * as spinner from "./components/wt-spinner.js";
 import * as form_actions from "./components/wt-form-actions.js";
@@ -32,6 +33,11 @@ test("wt-card has one implementation across entry points", () => {
   expect(core.WtCard).toBe(legacy.WtCard);
   expect(core.WtCard).toBe(card.WtCard);
   expect(customElements.get("wt-card")).toBe(core.WtCard);
+});
+test("wt-disclosure has one implementation across entry points", () => {
+  expect(core.WtDisclosure).toBe(legacy.WtDisclosure);
+  expect(core.WtDisclosure).toBe(disclosure.WtDisclosure);
+  expect(customElements.get("wt-disclosure")).toBe(core.WtDisclosure);
 });
 test("wt-icon has one implementation across entry points", () => {
   expect(core.WtIcon).toBe(legacy.WtIcon);
