@@ -507,12 +507,13 @@ async function handOver(
     .select({
       status: workingOrders.status,
       releasedAt: collectionSchedule.releasedAt,
+      cancelledAt: collectionSchedule.cancelledAt,
       collectedAt: workingOrders.collectedAt,
     })
     .from(workingOrders)
     .leftJoin(collectionSchedule, eq(collectionSchedule.orderId, workingOrders.id))
     .where(eq(workingOrders.id, id));
-  if (order?.status !== "settled") {
+  if (order?.status !== "settled" || order.cancelledAt !== null) {
     throw new AppError("working_order.not_settled", { workingOrderId: id });
   }
   // Refused here, before the trigger that allows `collected_at` only NULL → non-null refuses it
@@ -649,7 +650,7 @@ export async function listCounterWaiting(deps: WorkingOrderDeps): Promise<Counte
       .leftJoin(printJobs, eq(printJobs.id, collectionSchedule.orderId))
       .leftJoin(workingOrderLines, eq(workingOrderLines.workingOrderId, workingOrders.id))
       .leftJoin(ticketItems, eq(ticketItems.workingOrderLineId, workingOrderLines.id))
-      .where(inArray(workingOrders.id, waitingIds))
+      .where(and(inArray(workingOrders.id, waitingIds), isNull(collectionSchedule.cancelledAt)))
       .groupBy(workingOrders.id)
       .orderBy(workingOrders.openedAt, workingOrders.orderNumber);
     const places = await readOrderPlaces(

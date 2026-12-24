@@ -1817,6 +1817,21 @@ it.each(["unpaid", "cancelled", "clock", "retry"])(
   },
 );
 
+it("removes a cancelled collection with a kitchen ticket and refuses a stale handover", async () => {
+  const { id } = await scheduledPayment(new Date());
+  expect(await settle()).toMatchObject({ received: 1, errors: [] });
+  const waiting = async () =>
+    (await listCounterWaiting({ db: venue.db })).find((order) => order.id === id);
+  expect(await waiting()).toMatchObject({ canHandOver: true });
+  venue.db.run(
+    sql`update collection_schedule set cancelled_at=${new Date().toISOString()} where order_id=${id}`,
+  );
+  expect.soft(await waiting()).toBeUndefined();
+  await expect(markCollected({ db: venue.db }, venue.cfg, id)).rejects.toMatchObject({
+    code: "working_order.not_settled",
+  });
+});
+
 it("sends Now at payment and stamps the send time, not the pickup time", async () => {
   const { id, tickets } = await scheduledPayment(new Date());
   expect(await settle()).toMatchObject({ received: 1, errors: [] });
