@@ -94,6 +94,7 @@ import {
   inTx,
   paymentRows,
   provisionBillVenue,
+  refundsSeenOn,
   seatedWith,
   fiscalRecordCount,
   send,
@@ -2226,6 +2227,7 @@ it.each(["late refund", "now", "lost reply", "declined", "collected", "handover"
     const body = {
       ...request,
       expected: first.json.parts,
+      refundsSeen: await refundsSeenOn(venue.app, venue.cookie, sale!.saleId),
       override: { personId: venue.adminId, pin: "1234" },
       reasonId: reason!.id,
       note: "Cancelled",
@@ -2349,6 +2351,7 @@ it.each(["late refund", "now", "lost reply", "declined", "collected", "handover"
         ...body,
         cancelCollectionId: undefined,
         expected: retry.json.parts,
+        refundsSeen: await refundsSeenOn(venue.app, venue.cookie, sale!.saleId),
         submissionIds: {
           refund: randomUUID(),
           extra: randomUUID(),

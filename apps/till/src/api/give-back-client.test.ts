@@ -190,6 +190,7 @@ it("keeps the collection cancellation on the confirmed card refund", async () =>
     reasonId: "reason-1",
     note: null,
     expected: [{ kind: "correction", amount: "25.00", way: "card-1", lineIds: [] }],
+    refundsSeen: [],
     submissionIds: { refund: "a", extra: "b", correction: "c", leg: "d" },
   });
   expect(JSON.parse(fetcher.mock.calls[0]![1].body as string)).toMatchObject({

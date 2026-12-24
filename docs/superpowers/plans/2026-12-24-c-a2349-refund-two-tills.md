@@ -5,12 +5,12 @@ Branch `fix/c-a2349-refund-two-tills`, on `main` with #7048 in it. One pull requ
 
 ## Outcome
 
-Two people have the same receipt's **Refund** open and both press **Refund 5.00**. The first gives 5.00 back. The second is told the receipt changed and nothing was refunded, sees the new amount left, and must press again to give more.
+Two people have the same receipt's **Refund** open and both press **Refund 5.00**. The first gives 5.00 back. The second is told the receipt already has another refund and theirs was not made, and must press again to give more.
 
 ## Should this exist?
 
 - **Need:** yes. On main 10.00 leaves the till and nobody is told. It can repeat until the receipt has nothing left.
-- **Simplest thing that works:** the window sends the list of refunds it had read; the box refuses if there is another. No table, migration, error code or sentence is added. (When one entry of the box's answer stands for two card refunds, it also names the second, step 7 of the route.)
+- **Simplest thing that works:** the window sends the list of refunds it had read; the box refuses if there is another. No table, migration or error code is added; the till gains one line of two short sentences. (When one entry of the box's answer stands for two card refunds, it also names the second, step 7 of the route.)
 - **Simpler, rejected:** put a figure in the preview's `expected`, so the till changes nothing (about 15 lines). The till asks for the preview again on each edit and at the press, so if the other person finishes before that, the figure is already new and 10.00 still goes out (ran on main: "typed after").
 - **Size:** see the Land-check at the end; no file is generated.
 - **Approval:** the watcher queued it (`queue.md`, A2349). The owner has not approved a design.
@@ -24,12 +24,12 @@ Searched `apps/server/src`, `apps/till/src`, `scripts`, `docs` in this worktree 
 | `give_back.changed`, its words, and the till's handling of it (`codes.ts:1111`) | **Used as is** |
 | `readStoredGiveBack` (`give-back-press.ts`): finds an earlier press by its ids | **Used**, to recognise the press's own refunds |
 | `correctionPaymentSales` (`correction-payments.ts`): the receipt plus the advances its refund can draw on | **Used**, to know which sales to look at |
-| `give_back.up_to`, `give_back.nothing_given`, `bill_refund.amount_invalid` | **Used as is** |
+| `give_back.nothing_given`, `give_back.not_recorded`, `bill_refund.amount_invalid` | **Used as is** |
 | `expected` (the parts the preview showed) | Kept, not extended: it says what this press gives, not what was given before |
 | `bill.overpaid_changed`: compares an amount | Not used: an amount can match by accident |
 
 **Current design** · the refund window, frame `4-refund`, `docs/superpowers/specs/2026-12-08-one-refund-window-design.md` §4 (owner, 8 Dec 2026); DESIGN.md "The red line" (each refused thing has its own line).
-**Pieces used** · `give-back-dialog.ts`, `give-back-steps.ts`, `give-back-form.ts`, `give-back-draft.ts`, `refusalLines`. No new screen, button or layout, so no drawing. Picture: `receipts/a2349/changed-es-390.png`.
+**Pieces used** · `give-back-dialog.ts`, `give-back-steps.ts`, `give-back-form.ts`, `give-back-draft.ts`, `refusalLines`. No new screen, button or layout, so no drawing. Pictures: `receipts/a2349/built/`.
 
 ## Cause
 
@@ -60,15 +60,29 @@ Searched `apps/server/src`, `apps/till/src`, `scripts`, `docs` in this worktree 
 
 ## What the person sees
 
-The window stays open, reads the receipt again, and shows:
+The window stays open and reads the receipt again, with the button busy and no red line until that read ends. Then one red line (words: lane P's first read, `receipts/a2349/impeccable-1.md`, 24 December 13:45):
 
-- EN "What can be refunded on this receipt changed since it was checked. Nothing has been refunded." / "Refund up to €37.00."
-- ES "Lo que se puede devolver de este ticket cambió desde que se comprobó. No se ha devuelto nada." / "Se pueden devolver hasta 37,00 €."
+| What the read shows | The line |
+| --- | --- |
+| A refund the press had not seen, finished or under way | "There is already another refund on this receipt. Yours was not made." |
+| No such refund, or the read failed | "What can be refunded on this receipt changed since it was checked. Nothing has been refunded." |
 
-When the receipt read again shows the other refund still under way, the window shows that refund, and only the first of these sentences: money may have gone back there, so "Nothing has been refunded." would read as untrue beside it.
+| Language | First sentence | Second sentence |
+| --- | --- | --- |
+| Spanish | Ya hay otra devolución de este ticket. | La tuya no se ha hecho. |
+| Catalan | Ja hi ha una altra devolució d’aquest tiquet. | La teva no s’ha fet. |
+| Valencian | Ja hi ha una altra devolució d’este tiquet. | La teua no s’ha fet. |
+| Galician | Xa hai outra devolución deste tícket. | A túa non se fixo. |
 
-Neither sentence gives advice. Every sentence already exists in Spanish, English, Catalan (Valencian uses it) and Galician. **Lane P** reads two things: the second red line, new in this place, and "Nothing has been refunded." in the ordinary case.
-The button stays on, and the next press sends the new list. If the amount is now too high, the second line is "The amount must be over 0 and up to €37.00." and the button is off. A dish no longer offered is unticked; the "up to" line then shows only while another dish is ticked.
+- **The amount left** is not said here: the amount field shows it, one step back.
+- **Amount now too high:** the line above, then only "The amount must be over 0 and up to €37.00.", and the button is off. "This amount cannot be refunded this way." is left out while that line shows.
+- **By dish:** a dish no longer offered is unticked. With none left ticked the button is off and the line stands alone.
+- **The other refund still under way:** the window shows that refund, with both sentences of the line.
+- **Separate terminal, once staff confirmed they refunded there:** never "Nothing has been refunded." nor "Yours was not made.": the first sentence that applies, then "The refund could not be recorded.". The same when that record's answer was lost and it is sent again.
+- **Refund the rest:** only "What can be refunded on this receipt changed since it was checked."
+- **Cancelling a paid collection (#7080):** the window reads the receipt again and says that window's own reason, such as "Part of this order has already been refunded."
+
+Otherwise the button stays on, and the next press sends the new list. No sentence gives advice.
 
 ## Tests, failing first
 
@@ -78,7 +92,7 @@ The cases that must refuse fail without the fix. Two card reader presses at once
 - **Box, a later part:** another person's refund while the first part is at the card company stops the next part; the rest goes with a fresh list.
 - **Box, must not refuse:** same press twice and after another's refund; fresh window; after a decline; tip and refund together; a hand-keyed record; the rest after two card refunds answered as one entry.
 - **Box, bad request:** a press with no `refundsSeen`, or one that is not a list of ids.
-- **Till, `give-back-dialog.test.ts`:** the press carries `refundsSeen`; on the refusal it reads again, shows the amount left, unticks a lost dish, and the next press carries the new list; the hand-keyed step does not open; the other refund under way; the rest goes with its own press's list, and with the new one after a refusal.
+- **Till, `give-back-dialog.test.ts`:** the press carries `refundsSeen`; on the refusal it reads again, says which line applies once that read ends, unticks a lost dish, and the next press carries the new list; the hand-keyed step does not open; the other refund under way; the rest goes with its own press's list, and with the new one after a refusal.
 - **Till, `state/give-back.test.ts`:** a lost press and a rest keep their own lists.
 - **Wire, `scripts/give-back-wire.test.ts`:** the box parses the till's `refundsSeen`.
 - **Existing checks:** three whole-record assertions in `state/give-back.test.ts` gain `refundsSeen`, as do the request bodies asserted in `give-back-client.test.ts` and `scripts/give-back-wire.test.ts`; no other assertion that was there before the branch changes. Test presses and window fixtures gain the list. `give-back-restatement.e2e.test.ts` ("one after the other on two tills"), golden huella, `inmutabilidad.test.ts`, `write-path.e2e.test.ts` and `packages/fiscal*` stay unedited.
@@ -86,7 +100,7 @@ The cases that must refuse fail without the fix. Two card reader presses at once
 ## Tasks
 
 1. **Box:** `refundIdsOn`, `refundIds` in the read, `refundsSeen` in the press, both checks, tests. Take the sales from what `readGiveBack` has already read, not a second query.
-2. **Till:** send the list, save it with a rest, read again on the refusal, second line, hand-keyed check, wire test. `give-back-dialog.ts` may not pass 1,000 lines, so the refusal wording moves to `give-back-steps.ts`, the form's checks to `give-back-form.ts` (`formErrors`), and the dishes a cancel still owes for to `give-back-draft.ts` (`owedLines`), beside the new `stillOffered`. No raised cap.
+2. **Till:** send the list, save it with a rest, read again on the refusal, which red line, hand-keyed check, wire test. `give-back-dialog.ts` may not pass 1,000 lines, so the refusal wording moves to `give-back-steps.ts`, the form's checks to `give-back-form.ts` (`formErrors`), and the dishes a cancel still owes for to `give-back-draft.ts` (`owedLines`), beside the new `stillOffered`. No raised cap.
 
 ## Open pull requests
 
@@ -97,8 +111,8 @@ The cases that must refuse fail without the fix. Two card reader presses at once
 ## Limits
 
 - Once one person is at the hand-keyed step, a refund another person makes, by any method, no longer stops theirs: both go out (ran: 5.00 in cash, then 5.00 recorded from the terminal). The terminal's record is accepted only while its amount and dishes still fit the receipt; otherwise the box refuses it, though the money has left (ran: two of 20.00 on a 34.00 payment, and the same dish twice).
-- If the second read fails, the person sees no "up to" line, and the next press is refused until a read works. At the hand-keyed step a failed read lets the press go on, as today.
-- The "up to" line is not shown when **Refund the rest** is refused, nor when a press sent again after a lost answer is refused and the window goes back to its first question. A card reader press refused `invoice_correction.already_open` does not read the receipt again.
+- If the second read fails, the person sees the general line, and the next press is refused until a read works. At the hand-keyed step a failed read lets the press go on, as today.
+- A card reader press refused `invoice_correction.already_open` does not read the receipt again.
 - When a card reader press in two parts gives the first back and the second is refused, the till offers no **Refund the rest**, as after any refusal in an answer: staff start a new refund on the receipt as it now stands.
 - Overpaid money the day close kept on a payment, given back by the bill's own Refund, is not on the receipt's list, so a refund of the receipt pressed after it is not stopped (ran: 2.00 and 2.00 of 7.00, within what was overpaid).
 
@@ -127,6 +141,10 @@ files:
 - apps/server/src/testing/bill-venue.ts
 - apps/server/src/testing/full-invoice-give-back.ts
 - apps/till/src/api/give-back-types.ts
+- apps/server/src/bill-payments-loop.test.ts
+- apps/till/src/i18n/strings.ts
+- apps/till/src/i18n/strings/corrections.ts
+- apps/till/src/i18n/strings/corrections-gl.ts
 - apps/till/src/api/give-back-client.test.ts
 - apps/till/src/state/give-back*.ts
 - apps/till/src/widgets/give-back-*.ts
