@@ -14,6 +14,7 @@ import {
   type Database,
   type SettingsDocument,
 } from "@waitron/db";
+import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import type { ConfigurationBundle } from "@waitron/provisioning";
@@ -25,11 +26,12 @@ import {
   seatedWith,
   takeCashContribution,
 } from "./testing/bill-venue.js";
+import { registerPagePrinter } from "./page-printers.js";
 import { practiceRequest, practiceVenue, setUpImporting } from "./testing/practice-export.js";
 import { useTestProducer } from "./testing/test-producer.js";
-import { chooseVenuePrinters, receiptPrinter } from "./testing/venue-printing.js";
+import { addPrintAgent, chooseVenuePrinters, receiptPrinter } from "./testing/venue-printing.js";
 import { printOnDepartmentReceiptPrinter } from "./venue-print.js";
-import { VENUE_PRINTERS } from "./venue-printers.js";
+import { VENUE_PRINTERS, readVenuePrinters } from "./venue-printers.js";
 
 useTestProducer();
 const source = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
@@ -116,6 +118,42 @@ it("queues a receipt for the department's own printer, and for the venue's once 
   expect(await printedOn()).toEqual([{ printerId: ofDepartment, status: "queued" }]);
   await inTx(venue, (tx) => saveDepartmentReceiptPrinter(tx, department, null, null));
   expect(await printedOn()).toEqual([{ printerId: ofVenue, status: "queued" }]);
+});
+
+it("prints invoices on the chosen office printer again once it is added on the new box", async () => {
+  const office = await withTransaction(source.db, (tx) => insertA4Printer(tx));
+  await chooseVenuePrinters(source, { receiptPrinterId: null, invoicePrinterId: office });
+  await imported();
+  expect(await withTransaction(target.db, readVenuePrinters)).toEqual({});
+
+  const agentId = await addPrintAgent(target);
+  const now = Date.now();
+  await withTransaction(target.db, (tx) =>
+    registerPagePrinter(
+      tx,
+      {
+        name: "Office",
+        entry: {
+          agentId,
+          host: "10.255.0.4",
+          reportedAt: now,
+          office: {
+            port: 631,
+            resourcePath: "/ipp/print",
+            printable: true,
+            documentFormat: "application/pdf",
+            supportedFormats: ["application/pdf"],
+            media: "iso_a4_210x297mm",
+            resolutionDpi: 300,
+          },
+        },
+      },
+      { now, discoveryEnd: now },
+    ),
+  );
+  expect(await withTransaction(target.db, readVenuePrinters)).toMatchObject({
+    invoice: { id: office, kind: "a4" },
+  });
 });
 
 describe("a choice whose row stayed behind", () => {

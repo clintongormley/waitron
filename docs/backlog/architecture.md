@@ -746,7 +746,7 @@ reads this file. Private bindings and aliases use English. Keep schema and wire 
 extra split off a row without creating a matching `adjustment_lines` row. Receipts still need that
 split. A whole comp records the price reduction for each extra it makes cheaper. A free extra
 has no reduction, so a whole comp has no adjustment line for it. Configuration exports carry
-adjustment reasons only, so configuration import never remaps these row IDs.
+adjustment reasons only, so these rows never cross.
 
 **Orders history keeps its own tables for good (owner, 2026-11-19).** Receipt-copy requests and invoice PDF downloads stay in their own append-only history tables, with their protections and the dashboard's live subscriptions, rather than moving into the activity log: "On 19 November the owner chose to keep Orders history for good."
 
