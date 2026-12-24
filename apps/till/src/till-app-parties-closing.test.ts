@@ -1377,8 +1377,38 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     });
   }
 
+  it.each([true, false])(
+    "shows and submits the box's Soup price with free Water served %s",
+    async (served) => {
+      const water = { ...unserved("water"), needsFinishPreview: true };
+      const row = { ...unserved("soup"), needsFinishPreview: true };
+      const finishTable = vi
+        .fn()
+        .mockRejectedValueOnce(refusal(served ? [row] : [row, water]))
+        .mockResolvedValue(closedOverpaid(["wo-4", "6.00"]));
+      const { el } = await mountFinish({
+        finishTable,
+        getCancellation: async (_party: string, id: string) =>
+          id === "water"
+            ? freeWater(water, [])
+            : {
+                ...consent(row),
+                refundValue: { quantity: "1.000", gross: "5.33" },
+              },
+        previewFinish: async () => ({ prices: { soup: "6.00", water: "0.00" }, overpaid: "6.00" }),
+        getBillBalance: balances({ "wo-4": "6.00" }),
+      });
+      const root = (await openFinish(el))!.shadowRoot!;
+      expect(root.querySelector("[data-confirm]")!.textContent).toContain("6.00");
+      await choose(el);
+      expect(finishTable.mock.calls[1]![3].expectedRefunds).toEqual([
+        { billId: "wo-4", overpaid: "6.00" },
+      ]);
+    },
+  );
+
   it("quotes the remaining Soup after the paid Daily breaks up", async () => {
-    const rows = [{ ...unserved("soup"), hadPaidMenu: true }];
+    const rows = [{ ...unserved("soup"), needsFinishPreview: true }];
     const { el } = await mountMenuFinish(
       rows,
       {
@@ -1609,8 +1639,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
   });
 
   it.each([
-    [{ code: "tab.free_item_with_dish", reason: "served" }, true],
-    [{ code: "tab.free_item_with_dish", reason: "served" }, false],
+    [{ code: "authorization.not_permitted", permission: "payment.take" }, true],
     [{ code: "authorization.not_permitted", permission: "payment.take" }, false],
   ] as const)("keeps an unstarted dish charged after %o", async (error, fired) => {
     const row = dish();
@@ -1641,11 +1670,9 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       label: "Cancel, still charge",
       hint: "€0.00",
     });
-    if (error.code !== "tab.free_item_with_dish") {
-      const root = finishDialog(el)!.shadowRoot!;
-      expect(root.querySelector("wt-menu-row")!.value).toBe(cancelReason.name);
-      expect(root.querySelector("wt-choice-tile")!.selected).toBe(true);
-    }
+    const root = finishDialog(el)!.shadowRoot!;
+    expect(root.querySelector("wt-menu-row")!.value).toBe(cancelReason.name);
+    expect(root.querySelector("wt-choice-tile")!.selected).toBe(true);
     await userEvent.click(card("cancel.paid_still_charge")!);
     await choose(el);
     expect(finish.mock.calls[2]![3].cancellations[0]).toEqual({

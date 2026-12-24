@@ -54,7 +54,7 @@ import { dishSubmissionId } from "./several-dishes.js";
 import "./errors.js";
 
 export interface UnservedDish {
-  hadPaidMenu?: boolean;
+  needsFinishPreview?: boolean;
   billId: string;
   billRevision: number;
   lineId: string;
@@ -156,13 +156,13 @@ async function finish(
     tx,
     remaining.map(({ line }) => line),
   );
-  const paidMenus = new Set<string>();
+  const previewBills = new Set<string>();
   for (const id of new Set(remaining.map(({ line }) => line.workingOrderId)))
-    if (await hadPaidMenu(tx, id)) paidMenus.add(id);
+    if (await needsFinishPreview(tx, id)) previewBills.add(id);
   const dishes: UnservedDish[] = [];
   for (const { line, billRevision, partyId, quantity } of remaining)
     dishes.push({
-      ...(paidMenus.has(line.workingOrderId) && { hadPaidMenu: true }),
+      ...(previewBills.has(line.workingOrderId) && { needsFinishPreview: true }),
       billId: line.workingOrderId,
       billRevision,
       lineId: line.id,
@@ -335,7 +335,7 @@ function deviceReopening(cfg: OriginConfig, args: FinishPartyArgs) {
 }
 
 // Regrouping can dissolve a paid menu before the last dish comes back.
-export async function hadPaidMenu(tx: Transaction, billId: string): Promise<boolean> {
+export async function needsFinishPreview(tx: Transaction, billId: string): Promise<boolean> {
   const [menu] = await tx
     .select({ id: saleLines.id })
     .from(sales)
@@ -348,7 +348,15 @@ export async function hadPaidMenu(tx: Transaction, billId: string): Promise<bool
       ),
     )
     .limit(1);
-  return menu !== undefined;
+  if (menu) return true;
+  const [sale] = await tx
+    .select({ id: sales.id })
+    .from(sales)
+    .where(eq(sales.workingOrderId, billId));
+  if (!sale) return false;
+  // A free dish's filed share reduces the paid dish's share, not its price on reopening.
+  const { free } = await readShareHolders(tx, billId, sale.id);
+  return freeItemsLeft(free).length > 0;
 }
 
 // Waiting free portions share the price and must come back with the last paid dishes.
@@ -363,7 +371,7 @@ export async function checkFreeItemPairing(
       .from(sales)
       .where(eq(sales.workingOrderId, billId));
     if (sale === undefined) continue;
-    const { free, paid, stored } = await readShareHolders(tx, billId, sale.id);
+    const { free, paid } = await readShareHolders(tx, billId, sale.id);
     if (free.length === 0) continue;
     const listed = new Map(
       dishes
@@ -377,16 +385,6 @@ export async function checkFreeItemPairing(
         ([lineId, quantity]) => listed.get(lineId) === quantity && ticked.has(lineId),
       );
     const left = freeItemsLeft(free);
-    if (returned) {
-      for (const { line } of left) {
-        if (line.setMenuRole === "set_menu") {
-          if (stored.some((dish) => dish.setMenuLineId === line.id && dish.servedQuantity > 0))
-            throw freeItemRefusal("served");
-        } else if (line.servedQuantity > 0 && !(await hadPaidMenu(tx, billId))) {
-          throw freeItemRefusal("served");
-        }
-      }
-    }
     for (const { line } of left) {
       if (!listed.has(line.id)) continue;
       if (ticked.has(line.id) && !returned) throw freeItemRefusal("free_item");

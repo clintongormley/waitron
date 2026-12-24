@@ -743,11 +743,7 @@ Un só **Motivo** vale para todos os pratos. Se o local conserva o motivo **Non 
 seleccionado de entrada. Ao retirar todos os pratos de pago, tamén se retiran os pratos **De balde**.
 
 Se non tes **Cobra pagamentos**, tras o rexeitamento podes escoller **Cancela e mantén o
-cobramento**. O prato queda na conta.
-
-Se xa serviches un prato de balde e ao pechar a mesa non podes quitar da conta o último prato
-pagado, mantén o cobramento
-e abre **Devolución** no tícket para devolver o importe completo con **Un importe**.
+cobramento** que aínda non serviches. O prato queda na conta.
 
 Se xa devolviches unha parte ou todo o importe dun prato, verás o importe devolto no canto das
 opcións. Pecha a mesa e devolve o importe restante desde o tícket.

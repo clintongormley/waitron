@@ -221,6 +221,14 @@ const MENU: {
     unit: "each",
     vat: "general",
   },
+  {
+    name: "Flan",
+    customer: "Caramel custard",
+    kitchen: "FLAN",
+    price: "5.00",
+    unit: "each",
+    vat: "reduced",
+  },
 ];
 
 /** The reasons every suite shares; a case that edits a reason makes its own. */

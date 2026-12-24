@@ -450,11 +450,11 @@ export class FinishTable {
         )
           throw { code: "tab.cancel_context_changed" };
         const bill = this.host.partyBills.find((b) => b.workingOrderId === dish.billId);
-        const menu = dish.hadPaidMenu || bill?.setMenus?.dishes.length;
+        const preview = dish.needsFinishPreview || bill?.setMenus?.dishes.length;
         if (
           consent.alreadyRefunded !== undefined ||
           consent.saleId === undefined ||
-          (!menu && consent.refundValue === undefined) ||
+          (!preview && consent.refundValue === undefined) ||
           this.host.tenderRefundSession === undefined
         )
           continue;
@@ -475,7 +475,7 @@ export class FinishTable {
             sumDecimals(eligible.map((row) => decimal(row.appliedRemaining))),
           );
         }
-        if (menu) {
+        if (preview) {
           if (compareDecimal(budgets.get(consent.saleId)!, decimal("0")) > 0) {
             menuBills.add(dish.billId);
             refunds[dish.lineId] = "0.00";
@@ -755,7 +755,6 @@ export class FinishTable {
         if (code === "tab.free_item_with_dish" && reread?.composition === asked)
           this.host.finishingTable = {
             ...reread,
-            allowKeepCharge: (error as { reason?: unknown }).reason === "served",
             refusal: freeItemAtFinishMessage((error as { reason?: unknown }).reason),
           };
       } else if (

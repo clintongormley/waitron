@@ -399,13 +399,28 @@ it.each([
   },
 );
 
-it.each([false, true])(
-  "refunds Wine with a free takeaway Daily according to Soup service (%s)",
-  async (served) => {
+it.each(["waiting", "served", "reopen"])(
+  "refunds Wine with a free takeaway Daily (%s)",
+  async (scenario) => {
+    const served = scenario !== "waiting";
     const order = await menuQuote("comp", "30.00", 0, served ? "Soup" : undefined, true);
     const { soup, main: hake, water: wine } = order;
     const missing = served ? [hake, wine.id] : [soup, hake, wine.id];
-    await checkFinish(order, missing, [wine.id], "30.00", served ? "served" : undefined);
+    if (scenario === "reopen") {
+      const { venue, app, cookie, tabId, body } = order;
+      const reopened = await send(app, cookie, "POST", `/api/working-orders/${tabId}/reopen`, {
+        expectedRevision: body.expectedBillRevision,
+      });
+      expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
+      const cancelled = await cancelItemHttp(venue.db, app, cookie, tabId, wine.lineNo, undefined, {
+        reasonId: await inTx(venue, cancelReasonId),
+        preparationStarted: false,
+        closeConfirmed: true,
+      });
+      expect(cancelled.status, JSON.stringify(cancelled.json)).toBe(200);
+    } else await checkFinish(order, missing, [wine.id], "30.00");
+    await payBack(order, "30.00");
+    expect(await filedByRate(order)).toEqual({ "10.00": 0, "21.00": 0 });
   },
 );
 
@@ -514,7 +529,7 @@ it("clears the remaining Soup and Water shares after refunding Sirloin separatel
   });
   expect(opening.json).toMatchObject({
     code: "party.unserved_dishes",
-    params: { dishes: [{ lineId: order.soup, hadPaidMenu: true }] },
+    params: { dishes: [{ lineId: order.soup, needsFinishPreview: true }] },
   });
   await checkFinish(order, [order.soup], [order.soup], "6.00");
   await payBack(order, "6.00");
@@ -583,5 +598,5 @@ it("does not flag a free Daily as paid when Wine is paid", async () => {
   );
   expect(opening.json).toMatchObject({ code: "party.unserved_dishes" });
   const { dishes } = opening.json.params as { dishes: { lineId: string }[] };
-  expect(dishes.find((d) => d.lineId === order.main)).not.toHaveProperty("hadPaidMenu");
+  expect(dishes.find((d) => d.lineId === order.main)).not.toHaveProperty("needsFinishPreview");
 });

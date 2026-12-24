@@ -2,7 +2,7 @@ import type { ListedCorrection } from "./invoice-delivery-api.js";
 import type { CancelItemRequest, CancellationContext } from "./line-cancel-types.js";
 
 export interface UnservedDish {
-  hadPaidMenu?: boolean;
+  needsFinishPreview?: boolean;
   billId: string;
   billRevision: number;
   lineId: string;

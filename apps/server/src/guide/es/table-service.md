@@ -690,11 +690,7 @@ Si se mantiene el cobro, responde a la pregunta sobre la preparación cuando apa
 Un solo **Motivo** sirve para todos los platos. Empieza en **No servido** si tu local conserva
 ese motivo. Al quitar todos los platos pagados, también se quitan los platos **Por invitación**.
 
-Si no tienes **Cobrar pagos**, tras el rechazo puedes elegir **Cancelar, se cobra**. El plato se queda en la cuenta.
-
-Si ya has servido un plato por invitación y al cerrar la mesa no puedes quitar de la cuenta el
-último plato pagado, mantén el cobro
-y abre **Devolución** en el ticket para devolver el importe completo con **Un importe**.
+Si no tienes **Cobrar pagos**, tras el rechazo puedes elegir **Cancelar, se cobra** que aún no hayas servido. El plato se queda en la cuenta.
 
 Si ya has devuelto parte o todo el importe de un plato, verás cuánto has devuelto en lugar de las
 opciones. Cierra la mesa y devuelve el importe restante desde el ticket.

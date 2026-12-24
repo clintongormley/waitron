@@ -312,7 +312,6 @@ export class TillFinishTableDialog extends LitElement {
         }
         if ((error as { code?: string } | null)?.code === "tab.free_item_with_dish") {
           const { reason } = error as { reason?: unknown };
-          if (reason === "served") this.#offerKeepCharge = true;
           this.priceRefusal = freeItemAtFinishMessage(reason);
           return;
         }

@@ -1922,11 +1922,6 @@ it.each([
     "A dish given free on this bill now comes back with the paid dishes chosen here: the bill changed since this window opened. The window now shows it as it is.",
     "Un plato por invitación de esta cuenta ahora vuelve con los platos pagados elegidos aquí: la cuenta ha cambiado desde que se abrió esta ventana. La ventana ya la muestra como está.",
   ],
-  [
-    "served",
-    "A dish given free on this bill has been served, so the paid dishes cannot all be refunded here.",
-    "Un plato por invitación de esta cuenta ya se ha servido, así que aquí no se pueden devolver todos los platos pagados.",
-  ],
 ])("words Finish table's tab.free_item_with_dish by its reason %s", (reason, english, spanish) => {
   expect(freeItemAtFinishMessage(reason, "en")).toBe(english);
   expect(freeItemAtFinishMessage(reason, "es")).toBe(spanish);

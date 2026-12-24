@@ -1212,7 +1212,7 @@ it("opens Other on its own step and keeps the kitchen answer and note on Back", 
   expect(root(el).querySelector("wt-input")!.value).toBe("Guests left");
 });
 
-it("explains a served free dish and lets staff keep a charge", async () => {
+it("explains a changed free dish pairing and lets staff keep a charge", async () => {
   const el = await mount({
     defaultReasonId: "house",
     menuBills: ["bill-flan"],
@@ -1220,7 +1220,7 @@ it("explains a served free dish and lets staff keep a charge", async () => {
     refunds: { flan: "0.00" },
     preview: async (order) => {
       if (order.length)
-        throw Object.assign(new Error(), { code: "tab.free_item_with_dish", reason: "served" });
+        throw Object.assign(new Error(), { code: "tab.free_item_with_dish", reason: "not_listed" });
       return { prices: { flan: "19.00" }, expectedRefunds: [] };
     },
   });
@@ -1228,7 +1228,7 @@ it("explains a served free dish and lets staff keep a charge", async () => {
   expect(button(el).disabled).toBe(true);
   const actions = root(el).querySelector<WtFormActions>(".finish-footer wt-form-actions")!;
   expect((await formMessageOf(actions))?.textContent).toContain(
-    "A dish given free on this bill has been served",
+    "A dish given free on this bill now comes back",
   );
   expect(root(el).querySelector("[data-first-read-retry]")).toBeNull();
   const calls = collections(el);
@@ -1242,14 +1242,14 @@ it("explains a served free dish and lets staff keep a charge", async () => {
   expect(await formMessageOf(actions)).toBeNull();
 });
 
-it("keeps both unstarted dishes editable after a served free dish refusal", async () => {
+it("keeps both unstarted dishes editable after an advance refusal", async () => {
   const el = await mount({
     defaultReasonId: "house",
     menuBills: ["bill-flan"],
     dishes: [unsentDessert(), { ...dish("soup", "fired"), billId: "bill-flan" }],
     refunds: { flan: "0.00", soup: "0.00" },
     preview: async (order) => {
-      if (order.length === 2) throw { code: "tab.free_item_with_dish", reason: "served" };
+      if (order.length === 2) throw { code: "bill.overpaid" };
       return { prices: { flan: "13.00", soup: "6.00" }, expectedRefunds: [] };
     },
   });

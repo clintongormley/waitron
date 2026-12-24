@@ -2486,9 +2486,6 @@ const FREE_ITEM_WITH_DISH: Record<string, { en: string; es: string } & RegionalS
   },
 };
 
-/** Finish table's words for `tab.free_item_with_dish`, by its `reason`: the window brings a free
- * item back with the paid dishes its read names, so only a bill changed since it opened, or a free
- * item already served, is refused. */
 const FREE_ITEM_AT_FINISH: Record<string, { en: string; es: string } & RegionalStaffText> = {
   free_item: {
     en: "A dish given free on this bill can no longer come back with the paid dishes chosen here: the bill changed since this window opened. The window now shows it as it is.",
@@ -2505,16 +2502,6 @@ const FREE_ITEM_AT_FINISH: Record<string, { en: string; es: string } & RegionalS
       "El compte ha canviat des que es va obrir la finestra. La devolució dels plats pagats que has triat ara inclou un plat de franc.",
     "gl-ES":
       "A conta cambiou desde que se abriu a xanela. A devolución dos pratos pagados que escolliches agora inclúe un prato de balde.",
-  },
-  served: {
-    en: "A dish given free on this bill has been served, so the paid dishes cannot all be refunded here.",
-    es: "Un plato por invitación de esta cuenta ya se ha servido, así que aquí no se pueden devolver todos los platos pagados.",
-    "ca-ES":
-      "Ja s’ha servit un plat de franc del compte. Aquí no es poden retornar tots els plats pagats.",
-    "ca-ES-valencia":
-      "Ja s’ha servit un plat de franc del compte. Ací no es poden retornar tots els plats pagats.",
-    "gl-ES":
-      "Xa se serviu un prato de balde desta conta. Aquí non se poden devolver todos os pratos pagados.",
   },
 };
 
