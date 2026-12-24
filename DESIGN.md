@@ -1296,7 +1296,7 @@ file alone is in `docs/superpowers/specs/`.
   window in Extras and Options (for a person with access to Products), Translations and the
   adjustment report's By person table draw it on every row. To approve's Finished days, on the Dashboard, draws it on every
   row except the viewer's own day, which stays plain text with its sentence. Orders draws it on a
-  row with nothing to print, Printers on an office printer the person cannot manage, Modules on a provider whose only action is Configure, and
+  row with nothing to print, Printers on an office printer the person cannot manage, Modules on a provider whose only action is Configure, Units on Waitron's own five units, and
   Floor plans, on a phone, on a zone the person can edit. A column holding only chevrons has a blank
   heading, keeps a name for screen readers, and stays out of the column chooser. A column that mixes
   the two keeps its ⋮ heading and centres both marks on one line. An ordinary one-line Invoices row
@@ -1317,7 +1317,7 @@ file alone is in `docs/superpowers/specs/`.
   role menu's label joins its two parts with a spaced dash in every language ("Rols d’accés — què
   pot fer"). The custom role keeps its plain name, and a built-in role with no clash is
   not marked. The wide name and badge are drawn by `listNameWithBadge`
-  (`apps/dashboard/src/widgets/list-name-badge.ts`), which Themes shares.
+  (`apps/dashboard/src/widgets/list-name-badge.ts`), which Themes and Units share.
 - **Decision:** the watcher, 15 Dec 2026, not an owner decision (A2066, #6128); the lower-case word, the sort and the dash, the watcher, 20 Dec 2026 05:27 and 05:33, built in #6528, not an owner decision; the box's own emails, the watcher, 22 Dec 2026 09:43, built in #6803, not an owner decision ([receipts](docs/developers/design-decisions.md#list-rows)).
 - **An item named inside text:** where a dashboard window or sentence names an item that has its own address, such as an invoice number in Order details, in a Bookings payment line ("Paid before the day: Receipt S/118 · …", on a phone and on a wide screen) or in Fiscal filing's red conflict notice, an order, an invoice or an abandoned refund's payment reference in Check card payments (which opens the bill in Orders), a printer's name in Print queue's wide table, or "filing case" in an alert about one open case on the Alerts page, in the Alerts bell, in the alert pop-up or on Box status, the name itself is the link: teal, underlined, normal weight, at the text's own height. It is plain text for a person who may not open that item, and in the conflict notice for a series conflict (which has no case) or a case outside the loaded list. In Check card payments it is also plain text when Orders does not list the bill: an ended bill with no dishes and no history. An alert that covers several cases has no link. In customer search each invoice's whole row is the link, for a person with access to Invoices, so its number stays plain text. On the Alerts page's Open and Handled tabs, in the bell and on Box status, a filing incident whose record has one of the newest 200 open cases ends "This record has a filing case.", with "filing case" as the link, for a person who may open Fiscal filing; in every other instance that sentence is left out. Box status shows incidents with the same words as one sentence, which has that ending only when every incident behind it points to the same case; otherwise the sentence has no link, and the row's Go to Fiscal filing button, where shown, opens the list. The alert pop-up shows the same sentence after its message, under the same conditions, for one filing incident or for the alert that one case needs a decision; otherwise it leaves the sentence out. The sentence sits beside the message, or, where it does not fit, below it and in line with its text. When an incident and that alert arrive together about the same case, the pop-up shows the incident's message and the link; a person who may not open Fiscal filing sees the count instead. If the case closes while the pop-up is showing, the message stays and the sentence goes. Any other alerts that arrive together show only their count ("2 new alerts"), with no link. Pressing the message or the count opens the bell.
 - **Decision:** the link, the owner, 4 Dec 2026 (`2026-12-04-items-open-as-links-design.md` §2); Print queue's printer name, the same decision (§2 point 6, "Beyond tables"); its look and every placement after it, the watcher, 10 to 15 Dec 2026 (Bookings' payment number, 15 Dec, #6110); Check card payments, in the plan the watcher cleared, 23 Dec 2026 (A2313), and its plain text for a bill Orders does not list, the watcher, 24 Dec 2026 10:54 ([receipts](docs/developers/design-decisions.md#list-rows)).
@@ -1452,8 +1452,8 @@ file alone is in `docs/superpowers/specs/`.
 
 - **Use:** `wt-tabs` for parts of a page holding different things; `wt-segmented-control` for the same things another way or one of a few, the chosen option filled with the text colour in every app; `togglePill` (`packages/ui/src/toggle-pill.ts`) for several at once: round pills, black with ✓ when on, pale grey with ✓ when on through another.
 - **Device profiles on a phone:** up to 48 rem wide its editor draws the parts as `wt-disclosure` sections on one page, each opening and closing on its own, General open on entry, lines only between them and one Save row. Every other tabbed page keeps its tabs at every width.
-- **Exception:** `wt-choice-tile variant="pill"` is black with no ✓ when chosen. It is used for Move dishes' destinations and for Fix my hours' Rota pills, which fill in times rather than switch something on (frame `h2d` of `mockups/2026-12-09-check-your-times/`, approved 11 Dec 2026).
-- **Exception:** a till sheet's question with two full-width answers (Eat here or take away?, Allergies?, Kitchen closed, This device's Starts on) uses side-by-side `wt-choice-tile`s, as `b3` frame 11 and `c3` frame 6 draw, not the pick-one bar (owner, 13 Dec 2026, #5909).
+- **Exception:** `wt-choice-tile variant="pill"` is black with no ✓ when chosen. It is used for Move dishes' destinations, for the guest's How many are you?, and for Fix my hours' Rota pills, which fill in times rather than switch something on (frame `h2d` of `mockups/2026-12-09-check-your-times/`, approved 11 Dec 2026).
+- **Exception:** a till sheet's question with two full-width answers (Eat here or take away?, Allergies?, Kitchen closed, This device's Starts on), and the guest's Any allergies?, uses side-by-side `wt-choice-tile`s, as `b3` frame 11 and `c3` frame 6 draw, not the pick-one bar (owner, 13 Dec 2026, #5909).
 - **Exception:** the till's guest allergy group ("Allergic to" / «Alergia a») draws the 14 allergens with `allergenChoices` and `allergenGridStyles`, the buttons' edges lined up with the Who field and the note, and the window's contents 25 px from its edge at every width. Each button is at least 44 px tall, with the allergen's 22 px mark first and its name starting just after it. Names wrap only between whole words, pressed or not. Off is pale grey with no outline. On is filled in the text colour, with bold text and the ✓ at the end, about 16 px in, centred top to bottom. The mark and the ✓ stay at least 8 px from the button's rounded edge. The group draws two equal columns when they hold the longest word of every allergen name in bold beside its mark and ✓ at the current text size, and one column otherwise; at 390 px with standard text that means two columns, at the table and at the Counter, as frames 3 and 10 draw. Turning on Cereals containing gluten or Nuts opens its kinds directly under that allergen's row, indented, as pills with the ✓ at the start and the same pale-grey off look. At least one kind is required, and a missing one is refused as "No kind is chosen for <allergen>." The Dashboard product picker and the till's menu filter keep the outlined pill with the ✓ at the start. (Board a1 frames 3–4 of `mockups/2026-12-14-allergy-window/`, owner, 14 Dec 2026; the one-column rule and the restored margins, the watcher, 22:19 and 22:55 on 14 Dec 2026; built in #6072, the table's sheet in #6105, the Counter's in #6170.)
 - **Exception:** Theme in the dashboard's account menu is three separate, equal, rounded buttons under its label, each with its icon (sun, moon, screen) before its word, drawn by `themeChoices` with `layout: "buttons"`. The chosen one has a pale fill, a 2 px teal outline and words in the text colour. The till's menu and the kitchen header keep the joined bar with the black choice. (Frame `d1` of `mockups/2026-12-11-a2010-account-section/`, owner, 11 Dec 2026; as a layout of the shared piece, the watcher, 16 Dec 2026; built in #6169.)
 - **Owner decision:** 2 Dec 2026, one-of-each spec, Round 10 (pills changed to black by the owner the same afternoon); sections, 8 Dec 2026, and the build, 10 Dec 2026 ([receipts](docs/developers/design-decisions.md#tabs-pick-one-bar-and-onoff-pills)).
@@ -2579,7 +2579,12 @@ size="row"`), each with only its name and its amount (owner, 23 Dec 2026, 14:03,
   - **The list** (`c1`): the counter opens on Ready to hand over, Preparing and Parked, each headed
     by its name and count; three columns side by side on a till, where an empty one keeps its
     heading and stays blank; stacked on a phone, where an empty one is not shown. A row is the
-    number and name, then muted dishes and minutes. In Preparing, on a counter that takes payment
+    number and name, then muted dishes and minutes. A paid order's row names only the dishes not
+    cancelled and shows its total after refunds: with a €12.00 burger cancelled and refunded, a
+    €49.00 order leaves the burger out and says €37.00. On an order not paid yet, a dish cancelled
+    with its charge kept is still named, and one that charges nothing is left out (A2379, #7123;
+    frame `3-counter-after-refund`, owner, 24 Dec 2026 18:35; the unpaid orders are not an owner
+    decision). In Preparing, on a counter that takes payment
     afterwards, an order holding dishes added since it was sent says `not sent` («sin enviar») after
     `not paid` and before the minutes, in the same muted words and `·` separators:
     `Paella, Cava × 2 · not paid · not sent · 3 min`; like `not paid` it moves whole to a second
@@ -3377,6 +3382,17 @@ size="row"`), each with only its name and its amount (owner, 23 Dec 2026, 14:03,
 - **Units:** `mockups/2026-11-28-units-screen/` `units-list`, `units-list-menu`, `units-edit`,
   `units-del-refused`, `units-del-ready`, `units-products`. Spec: `2026-11-28-units-screen-design.md`.
   Approved 28 Nov.
+  Waitron's own units (gram, kilogram, litre, milligram, millilitre) carry the grey Built in badge:
+  beside the name in the wide table (`listNameWithBadge`), and first on the line under the name on a
+  phone. They cannot be edited, deleted or translated: the row opens **Products sold in Kilogram**
+  and ends in ›. Their Decimal places cell is empty, a phone row leaves that part out, and the
+  column's filter ignores them. Once the list has loaded and holds no units of the venue's own, the
+  Filters button is not shown and Search stays (the watcher, 24 Dec 2026 16:01, not an owner
+  decision). A venue's own unit opens Edit unit and keeps its ⋮. For every unit, the products window
+  says only how many there are, "15 products" or "1 product"; with none, the list says "No products
+  are sold in this unit." This replaces `units-list` for those five rows, and the sentence under the
+  title in `units-products`. Drawings `units` and `units-phone`, approved by the owner, 24 Dec 2026
+  13:57: "this is good" (desk `done/20261224-1351-a-a2364-units-page.md`).
 - **Departments and zones:** `mockups/2026-11-29-departments-and-zones/`. Spec:
   `2026-11-29-departments-and-zones-design.md` §3. Approved 29 Nov. Set aside:
   `390-light.png` and decision 6; on a phone, "Dashboard lists on a phone" and #5837's pictures apply.
@@ -3619,27 +3635,25 @@ size="row"`), each with only its name and its amount (owner, 23 Dec 2026, 14:03,
   the menu row, the dish's page, the sold-out choice, closed in **Your order** and on a dish's page,
   the changed-menu line, and the wide layout.
   **Checking the order, when ordering is on:** `c1` 3 and 4; built in #6928. On the test page,
-  **Your order** has one main button in the bar at its foot (`wt-foot-button-bar`), **Check order**
-  («Comprobar pedido»). It now stands only on a table's order, until the piece that sends one
-  replaces it and keeps these replies; a collection order has **Pay** instead. It checks only the
-  dishes still sold; when none is left there is no button and no line above it (the watcher, 23 Dec
-  2026 08:22). While the box answers, the button shows its spinner.
-  When nothing differs, "Order checked" («Pedido comprobado») shows above the button
-  (`wt-notice`), and the button keeps its name. A dish the box reports sold out, or no longer on the
-  menu, looks exactly as it does when the live update says so, never in red. Every dish past the
-  kitchen's last orders is set aside in the same way, with **Sold out** in place of its price and
-  left out of Total (the watcher, 23 Dec 2026 09:06), and the red line above the button says "A dish
-  in your order is no longer available." («Un plato de tu pedido ya no está disponible.»), one
-  sentence however many dishes are late. The same red line shows alone when the box cannot name the
-  dish. A dish the box set aside stays so, even when its count goes down, until the guest removes it
-  or the menu changes. Reloading the page or changing its language forgets both the set-aside dishes
-  and the box's prices until the next check. A changed total is the red line "The total has changed
-  to €20.00." («El total ha cambiado a 20,00 €.»); the lines, Total and View order keep the box's
-  prices, through a later refusal too, until the guest changes the order or the menu changes, and
-  the next press sends that total. "Order checked" and the changed-total line go as soon as a live
-  change alters which dishes are still sold. Closed orders and a changed menu use the card and the
-  line above. Not drawn, and not owner decisions: the button's name, the spinner, "Order checked",
-  the two red sentences, the late dishes' row and the wide layout.
+  **Your order** has one main button in the bar at its foot (`wt-foot-button-bar`): **Send to the
+  kitchen** («Enviar a cocina») on a table's open, unpaid bill, where the area takes payment
+  afterwards, and **Pay** on a collection order. A table's order is also checked by itself when it
+  opens or changes (#7099). It checks only the dishes still sold; when none is left there is no
+  button and no line above it (the watcher, 23 Dec 2026 08:22). While the box answers, the button
+  shows its spinner. A dish the box reports sold out, or no longer on the menu, looks exactly as it
+  does when the live update says so, never in red. Every dish past the kitchen's last orders is set
+  aside in the same way, with **Sold out** in place of its price and left out of Total (the watcher,
+  23 Dec 2026 09:06), and the red line above the button says "A dish in your order is no longer
+  available." («Un plato de tu pedido ya no está disponible.»), one sentence however many dishes are
+  late. The same red line shows alone when the box cannot name the dish. A dish the box set aside
+  stays so, even when its count goes down, until the guest removes it or the menu changes. Reloading
+  the page or changing its language forgets both the set-aside dishes and the box's prices until the
+  next check. A changed total is the red line "The total has changed to €20.00." («El total ha
+  cambiado a 20,00 €.»); the lines, Total and View order keep the box's prices, through a later
+  refusal too, until the guest changes the order or the menu changes, and the next press sends that
+  total. The changed-total line goes as soon as a live change alters which dishes are still sold.
+  Closed orders and a changed menu use the card and the line above. Not drawn, and not owner
+  decisions: the spinner, the two red sentences, the late dishes' row and the wide layout.
   **Collecting an order, when ordering is on:** `b1` 1–2, `b2` 1, `c1` 1 and 3–4, `c2` 4. Spec:
   `2026-12-22-online-ordering-design.md` §5. Approved 22 Dec; the built pages 24 Dec 2026 09:49,
   once Name and Email took the sand of the drawing (#7033). No guest can use it yet. The place card
@@ -3842,6 +3856,44 @@ size="row"`), each with only its name and its amount (owner, 23 Dec 2026, 14:03,
   this page is not built yet. A failure is the red line: under the table card or above Call waiter for
   a call, above the button in the foot bar. Not shown to the owner, and not owner decisions: the
   calling state, the failures and the wide layout.
+  **Sending an order from a table:** `mockups/2026-12-22-online-ordering/` `s1` 2–4 and `s6` 1–2.
+  Spec: `2026-12-22-online-ordering-design.md` §6. Approved 22 Dec; the built pages 24 Dec 2026
+  10:00 (#7099), as the watcher records. No guest can use it yet. **Send to the kitchen** («Enviar a
+  cocina») is the main button of **Your order** on a table's open bill, with the replies under
+  checking above. Menu and Our order appear once the phone has an open bill. The party's first order
+  opens a `wt-step-sheet`, "Before we send it" («Antes de enviarlo»), over **Your order**. It asks
+  "How many are you?" («¿Cuántos sois?»), ten round `wt-choice-tile` pills of which 10+ opens
+  `wt-stepper`, and "Any allergies?" («¿Alguna alergia?»), the till's two side-by-side tiles, No and
+  Yes. A number staff already gave is not asked again (the watcher, 24 Dec 2026 02:20; not an owner
+  decision). Nothing is picked at first, and the sheet's Send stays pale until both are answered.
+  Yes opens the 14 allergens in the same sheet, under "Allergic to" («Alergia a»), with
+  `allergenChoices`, and at least one is needed. Each question is a heading in the phone's question
+  style and names its group. The questions scroll and Send stays in view at the sheet's foot. When a
+  dish declares an allergen given at the table, Send first opens a sheet, "Contains a selected
+  allergen" («Contiene un alérgeno seleccionado»), on every order and again after a refusal. It
+  lists only those dishes, then **Send to the kitchen** and **Call waiter**. Each dish is a row with
+  its allergens in red under its name and **Remove** («Quitar») at the right, with a line between
+  rows; the sheet stays open after Remove until no such dish is left or the new price check fails.
+  It never says who has the allergy, and never calls a dish safe. While the order is on its way Send
+  shows its spinner and nothing can be changed; then **Our order** opens. The focus moves to its
+  tab, back to Send after a refusal, when a sheet closes or when an order gets no answer, or to the
+  next **Remove** while such dishes are left. With no answer after about 30 seconds, the order shows
+  read-only, drawn as **Your order**, with the red line "Request unsuccessful, please try again."
+  and Send in the bar at the foot. Send repeats the same order and never doubles it. After a reload
+  the phone repeats it by itself only within five minutes of the first press (the watcher, 24 Dec
+  2026 02:20; not an owner decision). When the check in **Your order** fails, the same red line
+  shows and Send checks again. When the box refuses the order, the red line above Send says why: a
+  card payment or a refund in progress on the bill, a bill that has reached its limit, or "This bill
+  is ready for payment, so it cannot be changed." («Esta cuenta ya está lista para cobrar, así que
+  no se puede cambiar.»). For anything else about the table or the bill it says "Order not
+  accepted." («Pedido no aceptado.»), as on a collection order. Where there is no Send, the line
+  shows once, under the table card, or under the venue's name once the visit has ended. The order is
+  kept while the visit lasts. "Order not accepted." goes at the next press; a reason about the bill
+  can stay until the guest changes the order, leaves **Your order** or presses Send again, or until
+  Send goes (the line's place and the reason, the watcher, 24 Dec 2026 16:50; not an owner
+  decision). Not drawn, and not owner decisions: the allergens in the same sheet, 10+ opened, the
+  allergens under a dish's name, the spinner, the unanswered order, the refusals and the wide
+  layout.
 - **The box's plain pages (waiting, recovery, trust, connection, print agent setup):**
   `mockups/2026-12-02-built-twice/pB-recovery-1280.png`, `pB-recovery-390.png`. Spec: one-of-each
   round 13. Approved 2 Dec. The restore waiting page's clock check and first setup's comparison of
