@@ -303,9 +303,9 @@ describe("a paid order's row on the Counter", () => {
 });
 
 /** Move this bill, The counter, as the till sends it. */
-async function moveThisBill({ tabId, partyId }: Party) {
+async function askToMove({ tabId, partyId }: Party) {
   const path = `/api/bills/${tabId}/move`;
-  const answer = await send(
+  return send(
     venue.app,
     venue.cookie,
     "POST",
@@ -316,6 +316,10 @@ async function moveThisBill({ tabId, partyId }: Party) {
       expectedPartyRevision: await partyRevisionOf(venue, tabId),
     }),
   );
+}
+
+async function moveThisBill(party: Party) {
+  const answer = await askToMove(party);
   expect(answer.status, JSON.stringify(answer.json)).toBe(200);
 }
 
@@ -336,6 +340,23 @@ const MOVED = [
 
 type Paid49 = Party & { paymentId: string };
 
+/** Takes €9.00 off the paid bill, which still holds €49.00. */
+const overpay9 = ({ tabId }: Paid49) => reopenedForLess(tabId, "Test steak", "9.00");
+
+/** Refund, for the €9.00 too much. */
+async function refund9({ tabId, paymentId }: Paid49) {
+  const refunded = await steps.refund(tabId, paymentId, "9.00", { overpaid: true });
+  expect(refunded.status, JSON.stringify(refunded.json)).toBe(200);
+}
+
+/** Keep as tip, for the €9.00 too much. */
+async function keep9({ tabId }: Paid49) {
+  const path = `/api/working-orders/${tabId}/overpaid/keep-as-tip`;
+  const ask = { submissionId: randomUUID(), overpaid: "9.00", tip: "9.00" };
+  const kept = await send(venue.app, venue.cookie, "POST", path, ask);
+  expect(kept.status, JSON.stringify(kept.json)).toBe(200);
+}
+
 /** What happens to the €49.00 table's bill once paid, by how the case reads. */
 const AFTER_PAYING: Record<string, (bill: Paid49) => Promise<void>> = {
   "in full": async () => {},
@@ -350,7 +371,14 @@ const AFTER_PAYING: Record<string, (bill: Paid49) => Promise<void>> = {
     const money = await inTx(venue, (tx) => closedBillMoney(tx, [tabId]));
     expect(money.get(tabId)!.owed).toBe(500);
   },
-  "€9.00 too much": ({ tabId }) => reopenedForLess(tabId, "Test steak", "9.00"),
+  "€9.00 too much, then refunded it": async (bill) => {
+    await overpay9(bill);
+    await refund9(bill);
+  },
+  "€9.00 too much, then kept as a tip": async (bill) => {
+    await overpay9(bill);
+    await keep9(bill);
+  },
 };
 
 /** The €49.00 table paid by card with a €5.00 tip, then `after`. */
@@ -409,41 +437,25 @@ describe("Move this bill on a paid bill", () => {
     ]);
   });
 
-  it.each(["handed over", "refunded", "kept as a tip"])(
-    "leaves an overpaid bill's extra money to settle at the Counter: %s",
-    async (then) => {
-      const party = await paid49("€9.00 too much");
-      const { tabId: billId, paymentId } = party;
-      await moveThisBill(party);
-      if (then === "refunded") {
-        const refunded = await steps.refund(billId, paymentId, "9.00", { overpaid: true });
-        expect(refunded.status, JSON.stringify(refunded.json)).toBe(200);
-      } else if (then === "kept as a tip") {
-        const kept = await send(
-          venue.app,
-          venue.cookie,
-          "POST",
-          `/api/working-orders/${billId}/overpaid/keep-as-tip`,
-          { submissionId: randomUUID(), overpaid: "9.00", tip: "9.00" },
-        );
-        expect(kept.status, JSON.stringify(kept.json)).toBe(200);
-      }
+  it.each([
+    ["refunded", refund9],
+    ["kept as a tip", keep9],
+  ])("keeps an overpaid bill at its table until the extra is %s", async (_how, settle) => {
+    const party = await paid49("in full");
+    await overpay9(party);
+    const before = await tableSnapshot(venue.db);
 
-      const handedOver = await send(
-        venue.app,
-        venue.cookie,
-        "POST",
-        `/api/orders/${billId}/collect`,
-        { submissionId: randomUUID() },
-      );
+    expect(await askToMove(party)).toMatchObject({
+      status: 409,
+      json: { code: "bill.overpaid", params: { workingOrderId: party.tabId } },
+    });
+    expect(await tableSnapshot(venue.db)).toEqual(before);
 
-      expect(handedOver.status, JSON.stringify(handedOver.json)).toBe(200);
-      const waiting = await listCounterWaiting({ db: venue.db });
-      expect(waiting.map((order) => order.id)).not.toContain(billId);
-      const money = await inTx(venue, (tx) => closedBillMoney(tx, [billId]));
-      expect(money.get(billId)!.owed).toBe(then === "handed over" ? -900 : 0);
-    },
-  );
+    await settle(party);
+    await moveThisBill(party);
+    const waiting = await listCounterWaiting({ db: venue.db });
+    expect(waiting.map((order) => order.id)).toContain(party.tabId);
+  });
 });
 
 /** A Counter order of one Tarta (€18.00) and one House salad (€12.00), sent and unpaid. */

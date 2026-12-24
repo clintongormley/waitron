@@ -767,8 +767,9 @@ En **Devolución**, escolle unha conta cun importe pagado de máis para devolver
 Se só hai unha, a xanela de devolución ábrese directamente.
 
 Se os clientes van agardar e recoller a comida no mostrador, escolle **⋮ → Move esta conta → O
-mostrador**. Podes mover así unha conta pagada mentres quede comida da cociña por servir. Non se
-cancela nin se devolve nada, e os pratos en espera envíanse agora á estación. Se era a última conta da
+mostrador**. Podes mover así unha conta pagada mentres quede comida da cociña por servir. Unha
+conta pagada de máis queda na mesa ata que devolves a diferenza ou a deixas de propina. Ao mover a
+conta non se cancela nin se devolve nada, e os pratos en espera envíanse agora á estación. Se era a última conta da
 mesa, a mesa péchase soa. Abre o primeiro
 mostrador activo do departamento da venda. Busca **Mostrador** no pase. En **Mostrador**, atoparás
 o pedido en **En preparación** mentres a cociña o prepara. Cando estea listo, pasa a **Listos para

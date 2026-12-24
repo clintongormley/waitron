@@ -712,8 +712,9 @@ impresora de tickets. Una ventana **Devolución** muestra cada una de esas cuent
 pagada de más; elige una para devolver la diferencia. Si solo hay una, se abre directamente.
 
 Si los clientes van a esperar y recoger la comida en el mostrador, elige **⋮ → Mover esta cuenta →
-El mostrador**. Puedes mover así una cuenta pagada mientras queden platos de cocina por llegar. No se
-cancela ni se devuelve nada, y los platos en espera pasan ahora a la estación. Si era la última cuenta
+El mostrador**. Puedes mover así una cuenta pagada mientras queden platos de cocina por llegar. Una
+cuenta pagada de más se queda en la mesa hasta que devuelves la diferencia o la dejas de propina. Al
+mover la cuenta no se cancela ni se devuelve nada, y los platos en espera pasan ahora a la estación. Si era la última cuenta
 de la mesa, la mesa se cierra sola. Abre el primer mostrador activo del departamento de la venta.
 Busca **Mostrador** en el pase. En **Mostrador**, encontrarás el pedido en **En preparación**
 mientras la cocina lo prepara. Cuando esté listo, pasará a **Listos para entregar**. Elige

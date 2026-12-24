@@ -687,8 +687,9 @@ each bill now paid over; choose one to refund the difference. When there is only
 straight away.
 
 When the guests will wait and take their food from the counter, choose **⋮ → Move this bill → The
-counter**. You can move a paid bill this way while food from the kitchen is still to come. Nothing is
-cancelled or refunded, and dishes held back go to the station now. If it was the table's last bill,
+counter**. You can move a paid bill this way while food from the kitchen is still to come. A bill
+paid over its total stays at the table until you refund the extra or keep it as a tip. Moving the bill
+cancels and refunds nothing, and dishes held back go to the station now. If it was the table's last bill,
 the table finishes by itself. Open the
 first active counter in the sale's department. Look for **Counter** on the pass. On **Counter**,
 find the order under **Preparing** while the kitchen is still making it. It moves to **Ready to

@@ -4118,6 +4118,7 @@ describe("till-app: moving a bill", () => {
   it.each([
     "bill.paid",
     "bill.reopened",
+    "bill.overpaid",
     "allergy.unanswered",
     "party.not_open",
     "service_zone.not_allowed",

@@ -142,6 +142,7 @@ const RELOCATION_REFUSALS: ReadonlySet<string> = new Set([
   "draft.out_of_date",
   "draft.taken_over",
   "bill.reopened",
+  "bill.overpaid",
   "allergy.unanswered",
   "service_zone.not_allowed",
 ]);

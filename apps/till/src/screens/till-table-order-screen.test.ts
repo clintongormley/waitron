@@ -3929,6 +3929,27 @@ describe("till-table-order-screen", () => {
         expect(el.shadowRoot!.querySelector('[data-action="move-bill"]') !== null).toBe(offered);
       });
 
+      it("is hidden while the bill is overpaid, and offered once that is settled", async () => {
+        const { bills } = partyBills();
+        const { el } = await mount(
+          onPaid(
+            {},
+            {
+              bills: bills.map((bill) =>
+                bill.workingOrderId === "wo-paid" ? { ...bill, overpaid: "9.00" } : bill,
+              ),
+            },
+          ),
+        );
+        await toMenu(el);
+        const row = () => el.shadowRoot!.querySelector('[data-action="move-bill"]');
+        expect(row()).toBeNull();
+
+        el.bills = bills;
+        await el.updateComplete;
+        expect(row()).not.toBeNull();
+      });
+
       it("goes to the counter alone, with no Closed hint from this till's counter", async () => {
         const { el } = await mount(
           onPaid(

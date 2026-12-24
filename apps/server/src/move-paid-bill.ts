@@ -6,6 +6,7 @@ import {
   readPartyBillIds,
   requireRelocatableBillEditors,
 } from "./bill-editing.js";
+import { closedBillMoney } from "./closed-bill-money.js";
 import { dishKitchenItems } from "./dish-kitchen.js";
 import { readLineCancellations, serviceQuantities } from "./line-service-state.js";
 import {
@@ -22,8 +23,9 @@ import "./errors.js";
 
 /**
  * Move this bill for a paid bill with kitchen food still to come: its held dishes are sent, the bill
- * waits at the Counter, and the table finishes when no other bill is left on it. The caller has
- * checked the party and moved its revision on.
+ * waits at the Counter, and the table finishes when no other bill is left on it. A bill paid over its
+ * total stays until the extra is settled: nobody asks about a paid order's at the Counter. The
+ * caller has checked the party and moved its revision on.
  */
 export async function movePaidBillToCounter(
   tx: Transaction,
@@ -35,6 +37,8 @@ export async function movePaidBillToCounter(
 ): Promise<MoveBillResult> {
   if (recheckDevice === undefined || !(await kitchenFoodToCome(tx, billId)))
     throw new AppError("bill.paid", { workingOrderId: billId });
+  const owed = (await closedBillMoney(tx, [billId])).get(billId)?.owed ?? 0;
+  if (owed < 0) throw new AppError("bill.overpaid", { workingOrderId: billId });
   const family = await partyFamily(tx, partyId);
   const [other] = await tx
     .select({ id: workingOrders.id })
