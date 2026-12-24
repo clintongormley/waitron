@@ -27,7 +27,7 @@ export const orderAmendments = table(
     // 1-based position within THIS order's amendment chain; contiguous and hashed.
     sequenceNo: count("sequence_no").notNull(),
     kind: orderAmendmentKind("kind").notNull(),
-    actorId: id("actor_id").notNull(),
+    actorId: id("actor_id"),
     // NULL on `order_placed`; required by the app for `order_cancelled`.
     reason: label("reason"),
     // Capture provenance — all three hashed, so none can be re-pointed undetected.
@@ -42,6 +42,11 @@ export const orderAmendments = table(
     isFirstEntry: flag("is_first_entry").notNull(),
   },
   (t) => [
+    check(
+      "order_amendments_actor_ck",
+      sql`${t.actorId} is not null or (${t.kind} = 'order_placed'
+          and ${t.capturedBySource} = 'business_day_close' and ${t.reason} is null)`,
+    ),
     foreignKey({
       columns: [t.workingOrderId],
       foreignColumns: [workingOrders.id],

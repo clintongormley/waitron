@@ -33,6 +33,7 @@ export const catalanOrders = {
   "orders.detail.details_corrected_credit_replaced":
     "Facturada de nou amb les dades del client corregides: {invoice} {customer} · abonament {credit}, substituït per {replacement}",
   "orders.detail.rung_by": "per {name}",
+  "orders.detail.closed_by_box": "El servidor, al tancament de la jornada",
   "orders.detail.payments": "Pagaments",
   "orders.detail.cash": "Efectiu",
   "orders.detail.card": "Targeta",

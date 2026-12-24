@@ -638,6 +638,50 @@ describe("core backup source binding", () => {
     expect(await verify()).toBe(false);
   });
 
+  it.each([
+    ["order_placed", "business_day_close", null, true],
+    ["order_cancelled", "business_day_close", null, false],
+    ["order_placed", "dashboard", null, false],
+    ["order_placed", "business_day_close", "reason", false],
+  ] as const)(
+    "checks unnamed %s from %s with reason %s even with a matching hash",
+    async (kind, source, reason, valid) => {
+      seedOrderContext();
+      if (!valid)
+        for (const db of [before.db, after.db]) db.run(sql`pragma ignore_check_constraints = on`);
+      try {
+        await withTransaction(before.db, (tx) =>
+          appendOrderAmendment(tx, {
+            workingOrderId: "order",
+            kind,
+            actorId: null,
+            reason,
+            origin: jobOrigin(source),
+            capturedByNodeId: "source",
+            eventAt: new Date("2026-10-20T00:00:00Z"),
+            eventOffsetMinutes: 0,
+          }),
+        );
+        copyTable(before.db, after.db, "order_amendments");
+      } finally {
+        for (const db of [before.db, after.db]) db.run(sql`pragma ignore_check_constraints = off`);
+      }
+      expect(await verify()).toBe(valid);
+      if (!valid) return;
+      for (const db of [before.db, after.db]) {
+        const restore = dropTriggers(db, "order_amendments");
+        db.run(sql`pragma foreign_keys = off`);
+        try {
+          db.run(sql`update order_amendments set actor_id = x'01'`);
+        } finally {
+          restore();
+          db.run(sql`pragma foreign_keys = on`);
+        }
+      }
+      expect(await verify()).toBe(false);
+    },
+  );
+
   it("walks every order amendment chain, including historical middle damage", async () => {
     seed();
     await seedPerson(before.db, { id: "operator" });

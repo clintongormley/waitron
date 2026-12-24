@@ -306,6 +306,7 @@ export async function billlessSale(
   venue: BillVenue,
   {
     origin = venue.cfg.origin,
+    operatorId = venue.operatorId,
     lineCount = 1,
     lineGross,
     unitPrice = "10.00",
@@ -314,6 +315,7 @@ export async function billlessSale(
     receipt,
   }: {
     origin?: SaleOrigin;
+    operatorId?: string | null;
     lineCount?: number;
     lineGross?: string;
     unitPrice?: string;
@@ -351,7 +353,7 @@ export async function billlessSale(
         kind: "immediate",
         tenders: [{ method: "cash", amount: total, tipAmount: "0.00", settledAt: new Date() }],
       },
-      operatorId: venue.operatorId,
+      ...(operatorId === null ? {} : { operatorId }),
       ...(receipt && { receipt }),
     }),
   );

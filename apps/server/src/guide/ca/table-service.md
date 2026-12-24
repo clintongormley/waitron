@@ -1299,6 +1299,8 @@ obert fins que s’acaba o es cancel·la la devolució. Un compte que aquest ser
 continua obert fins que hi [responguis **La taula ja ha pagat?**](table-service.md#copied-bill). Després d’un
 canvi d’emergència, també es pot tancar tot sol quan torna l’antic servidor.
 
+Si el servidor emet un tiquet al tancament de la jornada sense el nom de ningú del personal, **Mostra els detalls**, a **Comandes**, mostra **El servidor, al tancament de la jornada** al costat del tiquet.
+
 Per trobar un compte emès al final de la jornada, tria el dia en què es va obrir a **Vendes i cobraments**.
 Per a la declaració fiscal, fes servir la [declaració d’IVA (model 303)](invoices.md#vat-return). Les dates registrades a les factures poden situar un
 compte en un altre període.

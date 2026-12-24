@@ -69,7 +69,18 @@ describe("parties, party_tables and service_commands", () => {
       satDownAt: null,
       allergyJobAt: null,
       openedBy: OPERATOR,
+      openedByCustomer: false,
     });
+  });
+
+  it("requires exactly one opener, staff or guest", async () => {
+    const open = (openedBy: string | null, openedByCustomer: boolean) =>
+      inTx((tx) => tx.insert(parties).values({ openedBy, openedByCustomer }).returning());
+    expect(await open(null, true)).toMatchObject([{ openedBy: null, openedByCustomer: true }]);
+    for (const id of [null, OPERATOR]) {
+      const error = await captureError(() => open(id, id !== null));
+      expect(checkFailed(error, "parties_opener_ck")).toBe(true);
+    }
   });
 
   it("stores an allergy answer with its person and time", async () => {

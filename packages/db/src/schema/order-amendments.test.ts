@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { appendOrderAmendment } from "../append-order-amendment.js";
-import { restrictRefused } from "../constraint-target.js";
+import { checkFailed, restrictRefused } from "../constraint-target.js";
 import { CORE_MIGRATIONS } from "../migrations.js";
 import { FOREIGN_KEY_VIOLATION } from "../sql-state.js";
 import { withTransaction } from "../tenancy.js";
@@ -10,10 +10,11 @@ import { seedNode, seedPerson, seedVenue, seedWorkingOrder } from "../testing/se
 import { useVenueDb } from "../testing/venue-db.js";
 import { isRefusal } from "../unique-violation.js";
 import { persons } from "./identity/persons.js";
+import { orderAmendments } from "./order-amendments.js";
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
 
-it("requires a person as amendment actor and restricts deleting them", async () => {
+it("requires a known person for a named amendment and restricts deleting them", async () => {
   await seedVenue(suite.db, { name: "Dining room", invoiceLocales: ["en"] });
   const nodeId = await seedNode(suite.db);
   const bill = await seedWorkingOrder(suite.db, { source: "dashboard", nodeId });
@@ -40,4 +41,39 @@ it("requires a person as amendment actor and restricts deleting them", async () 
     withTransaction(suite.db, (tx) => tx.delete(persons).where(eq(persons.id, actorId))),
   );
   expect(restrictRefused(deletion)).toBe(true);
+});
+
+it("only day close can place without a person or reason", async () => {
+  await seedVenue(suite.db, { name: "Dining room", invoiceLocales: ["en"] });
+  const nodeId = await seedNode(suite.db);
+  const bill = await seedWorkingOrder(suite.db, { source: "dashboard", nodeId });
+  const insert = (changes: Partial<typeof orderAmendments.$inferInsert>) =>
+    withTransaction(suite.db, (tx) =>
+      tx
+        .insert(orderAmendments)
+        .values({
+          workingOrderId: bill.id,
+          sequenceNo: 1,
+          kind: "order_placed",
+          actorId: null,
+          capturedBySource: "business_day_close",
+          capturedByNodeId: nodeId,
+          eventAt: "2026-12-24T00:00:00.000Z",
+          eventOffsetMinutes: 0,
+          entryHash: "A".repeat(64),
+          isFirstEntry: true,
+          ...changes,
+        })
+        .returning(),
+    );
+  for (const change of [
+    { kind: "order_cancelled" },
+    { capturedBySource: "dashboard" },
+    { reason: "change" },
+  ] as const) {
+    expect(checkFailed(await captureError(() => insert(change)), "order_amendments_actor_ck")).toBe(
+      true,
+    );
+  }
+  expect(await insert({})).toMatchObject([{ actorId: null, capturedByDeviceId: null }]);
 });

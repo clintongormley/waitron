@@ -527,6 +527,7 @@ export const en = {
   "orders.detail.details_corrected_credit_replaced":
     "Invoiced again with corrected customer details: {invoice} {customer} · credit {credit}, replaced by {replacement}",
   "orders.detail.rung_by": "Rung by {name}",
+  "orders.detail.closed_by_box": "The box, at the day close",
   "orders.detail.payments": "Payments",
   "orders.detail.cash": "Cash",
   "orders.detail.card": "Card",
@@ -5947,6 +5948,7 @@ export const es: Record<StringKey, string> = {
   "orders.detail.details_corrected_credit_replaced":
     "Facturada de nuevo con los datos del cliente corregidos: {invoice} {customer} · abono {credit}, sustituido por {replacement}",
   "orders.detail.rung_by": "por {name}",
+  "orders.detail.closed_by_box": "El servidor, al cierre del día",
   "orders.detail.payments": "Pagos",
   "orders.detail.cash": "Efectivo",
   "orders.detail.card": "Tarjeta",

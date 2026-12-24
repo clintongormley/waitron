@@ -151,6 +151,26 @@ it("labels only the guest dish Online and leaves an unknown sender blank", async
   ]);
 });
 
+it("names the box only on the invoice it closed", async () => {
+  setLocale("en-GB");
+  const shown: OrderDetailDto = {
+    ...detail,
+    invoices: [
+      { ...detail.invoices[0]!, rungBy: null, closedByBox: true },
+      { ...detail.invoices[1]!, rungBy: null },
+    ],
+  };
+  const { el } = await mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
+    api: { getOrder: async () => shown, liveData: new LiveData() } as unknown as DashboardApi,
+    orderId: "bill-1",
+  });
+  await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("R/2"));
+  const rows = [...el.shadowRoot!.querySelectorAll("li")].map((row) => row.textContent);
+  expect(rows.filter((text) => text.includes("The box, at the day close"))).toEqual([
+    expect.stringContaining("A/12"),
+  ]);
+});
+
 it("shows the bill's items, invoices, payments, party, departure and copies", async () => {
   setLocale("en-GB");
   const api = {

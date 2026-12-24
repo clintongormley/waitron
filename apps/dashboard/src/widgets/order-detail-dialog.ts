@@ -880,7 +880,7 @@ export class OrderDetailDialog extends LitElement {
                           ${invoice.kind === "corrective" ? t(`orders.detail.${invoice.cancellation ? "cancellation" : "corrective"}_${invoice.invoiceType === "R5" ? "receipt" : "invoice"}`) : invoice.kind === "replacement" ? t(`orders.detail.replacement_${invoice.invoiceType === "R5" ? "receipt" : "invoice"}`) : invoice.invoiceType === "F1" ? t("orders.invoice_full") : t("orders.print_document.receipt")}
                           ${invoiceNumber(invoice, this.canInspectInvoices)} ·
                           ${date(invoice.issuedAt)} ·
-                          ${money(invoice.total)}${invoice.rungBy === null ? nothing : html` · ${fill("orders.detail.rung_by", { name: invoice.rungBy })}`}${
+                          ${money(invoice.total)}${invoice.closedByBox ? html` · ${t("orders.detail.closed_by_box")}` : invoice.rungBy === null ? nothing : html` · ${fill("orders.detail.rung_by", { name: invoice.rungBy })}`}${
                             invoice.invoiceType === "F1" && invoice.taxpayerDomicile !== undefined
                               ? html`<div>
                                   ${t("orders.detail.issuer_address")}: ${invoice.taxpayerDomicile}

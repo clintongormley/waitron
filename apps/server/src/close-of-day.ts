@@ -98,8 +98,7 @@ export function closeOfDayConfig(base: TradingContext): SaleOriginConfig {
 /**
  * Issue one bill's ticket at the end of the business day, for its whole total, paid or not,
  * as Print the bill does, but sending nothing to the kitchen, its receipt going by
- * {@link deliverDayCloseReceipt}. Counter orders use the last received payment’s operator. A
- * refusal from the issue path throws, for the caller's transaction to roll back.
+ * {@link deliverDayCloseReceipt}.
  */
 export async function issueBillAtClose(
   tx: Transaction,
@@ -190,7 +189,7 @@ async function finishPaidBill(
   tx: Transaction,
   cfg: SaleOriginConfig,
   billId: string,
-  bill: { partyId: string | null; openedBy: string; kitchenTicketed: boolean },
+  bill: { partyId: string | null; openedBy: string | null; kitchenTicketed: boolean },
 ) {
   if (bill.partyId === null) {
     if (bill.kitchenTicketed) await handOverOrder(tx, cfg, billId);
@@ -253,8 +252,11 @@ async function readCloseableBill(tx: Transaction, billId: string) {
       partyId: workingOrders.partyId,
       openedAt: workingOrders.trustedOpenedAt,
       kitchenTicketed: workingOrders.kitchenTicketed,
-      openedBy: sql<string>`coalesce(${parties.openedBy}, (select ${billPayments.requestedBy} from ${billPayments}
+      openedBy: sql<
+        string | null
+      >`coalesce(${parties.openedBy}, (select ${billPayments.requestedBy} from ${billPayments}
         where ${billPayments.workingOrderId} = ${workingOrders.id} and ${billPayments.state} = 'received'
+        and ${billPayments.requestedBy} is not null
         order by ${billPayments.receivedAt} desc, rowid desc limit 1))`,
       lines: count(workingOrderLines.id),
     })

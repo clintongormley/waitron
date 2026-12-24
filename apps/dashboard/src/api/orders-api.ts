@@ -146,6 +146,7 @@ export interface OrderDetailDto {
     issuedAt: string;
     total: string;
     rungBy: string | null;
+    closedByBox?: true;
   })[];
   /** Null unless the bill's receipt was made a full invoice, or its full invoice was moved to
    * another customer or invoiced again with the same customer's corrected details. */

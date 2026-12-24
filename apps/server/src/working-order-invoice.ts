@@ -466,7 +466,7 @@ export async function issueUnpaidInvoice(
   deps: TillSaleDeps,
   cfg: SaleOriginConfig,
   invoice: PricedInvoice,
-  operatorId: string,
+  operatorId: string | null,
 ): Promise<IssuedInvoice> {
   const { backend } = deps;
   await requireEconomicWrite(tx, cfg, deps.admission);
@@ -493,7 +493,7 @@ export async function issueUnpaidInvoice(
     vatBreakdown: priced.vatBreakdown,
     clock,
     operationDate,
-    operatorId,
+    ...(operatorId === null ? {} : { operatorId }),
     settlement: { kind: "deferred" },
   });
   await linkSaleDishes(tx, saleId, invoice.identities);

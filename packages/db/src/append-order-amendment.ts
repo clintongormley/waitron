@@ -18,8 +18,7 @@ import { orderAmendments } from "./schema/order-amendments.js";
 export interface AppendAmendmentInput {
   workingOrderId: string;
   kind: "order_placed" | "order_cancelled";
-  /** The accountable actor (the operator uuid from the open session). */
-  actorId: string;
+  actorId: string | null;
   /** The contestable reason (art. 29.2.j) — null on `order_placed`. */
   reason: string | null;
   /** Where the amendment was captured: the device, or the job that wrote it. */

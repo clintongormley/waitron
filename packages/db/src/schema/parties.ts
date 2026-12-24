@@ -30,7 +30,8 @@ export const parties = table(
     guestCount: count("guest_count"),
     state: partyState("state").notNull().default("open"),
     openedAt: tsString("opened_at").notNull().$defaultFn(nowIso),
-    openedBy: id("opened_by").notNull(),
+    openedBy: id("opened_by"),
+    openedByCustomer: flag("opened_by_customer").notNull().default(false),
     // Set by `closeParty`, or by a merge that closes it.
     closedAt: tsString("closed_at"),
     closedBy: id("closed_by"),
@@ -53,6 +54,7 @@ export const parties = table(
     allergyAnsweredAt: tsString("allergy_answered_at"),
   },
   (t) => [
+    check("parties_opener_ck", sql`(${t.openedBy} is null) = ${t.openedByCustomer}`),
     foreignKey({
       columns: [t.mergedIntoPartyId],
       foreignColumns: [t.id],
