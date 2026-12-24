@@ -582,8 +582,8 @@ declare module "@waitron/shared" {
         | "partial_refund";
       recoveryUrl?: string;
     };
-    /** An extras pick on a dish not sold in whole portions: its unit has a scale (`soldBy:
-     *  "weight"`), else allows decimal places (`"fraction"`), else is marked a measure such as ml
+    /** An extras pick on a dish not sold in whole portions: its unit is kg, g or mg (`soldBy:
+     *  "weight"`), else allows decimal places (`"fraction"`), else measures an amount, such as ml
      *  (`"measure"`). A child line is priced at the dish's quantity times the pick count, so on such
      *  a dish an extra's quantity would not be a number of extras. */
     "extras.unsupported_product": {

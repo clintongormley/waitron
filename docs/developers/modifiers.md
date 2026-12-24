@@ -214,9 +214,9 @@ the basket resolved, and decides what is stored:
 - A list's own counts are enforced per list: too few picks for `minPicks`, too many for `maxPicks`,
   or more of one product than a non-null `maxQuantity` is `extras.limit_exceeded` carrying the list id. A
   malformed pick is `extras.invalid` naming the field.
-- A pick on a dish not sold in whole portions — its unit has a scale, allows any decimal places,
+- A pick on a dish not sold in whole portions — its unit has a code (`kg`, `g`, `mg`, `l` or `ml`), allows any decimal places,
   or is marked a measure (the `units.measure` column, the Units screen's "Measures a quantity (ml, g…) — no
-  extras") — is refused with `extras.unsupported_product`, whose `soldBy` is `weight` (a scale),
+  extras") — is refused with `extras.unsupported_product`, whose `soldBy` is `weight` (`kg`, `g` or `mg`),
   else `fraction` (decimal places), else `measure`: a child priced dish × pick would carry a weight,
   a fraction or a measure of an extra, not a number of them (`takesExtras`,
   `packages/menu/src/unit-extras.ts`). Its extras lists are checked with no minimum, so a required

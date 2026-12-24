@@ -98,7 +98,7 @@ describe("unit operations", () => {
     });
   });
 
-  it("returns scale metadata on unit reads even after the measure switch is off", async () => {
+  it("returns the unit's code on unit reads even after the measure switch is off", async () => {
     const made = await run((tx) =>
       createUnit(
         tx,

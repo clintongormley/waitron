@@ -688,7 +688,7 @@ own page or until that category is deleted.
 
 Its unit is always its parent's too: `unitOwnerJoin` joins `units` through the parent's
 `products.unit_id`, ignoring the variant's own column. Reads derive `pricingUnit` from that unit's
-hardware mapping: no mapping means `each`, a mapping means `weight`.
+code: `kg`, `g` and `mg` mean `weight`, anything else means `each` (`pricingUnitOf`).
 `readProductEditor` returns `unitId: null` for a variant and its parent's value in `inherited.unitId`.
 The editor refuses a variant body naming a unit (`product.invalid`, field `unitId`) and otherwise
 clears its stored unit. `assignProductUnit` answers a variant's id with `product.not_found`.
@@ -823,7 +823,7 @@ only when the menu is published.
 
 Tapping a parent sold as whole portions opens the picker at once
 (`pickProduct`, `apps/till/src/widgets/product-pick.ts`). For a measure, a unit that accepts
-decimals or a unit mapped to a scale, enter the amount in the product's field with its fixed
+decimals or a unit with a code such as `kg` or `ml`, enter the amount in the product's field with its fixed
 unit, directly or with the till keypad. To change an unsent line's amount, tap the amount at the
 counter; at a table, open the line's row and choose **Options**.
 **Add** opens the same picker

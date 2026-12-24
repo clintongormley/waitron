@@ -177,7 +177,7 @@ describe("soldByTheUnit", () => {
     hardwareUnit,
   });
 
-  it("is true only for a whole-number unit no scale weighs", () => {
+  it("is true only for a whole-number unit with no code that is not a measure", () => {
     expect(soldByTheUnit(product())).toBe(true);
     expect(soldByTheUnit(product({ pricingUnit: "weight" }))).toBe(false);
     expect(soldByTheUnit(product({ unit: unit(0, null) }))).toBe(true);

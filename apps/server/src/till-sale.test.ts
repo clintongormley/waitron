@@ -2573,6 +2573,42 @@ describe("ordering extras and options — parent + child lines", () => {
     expect(await written()).toEqual(before);
   });
 
+  it.each([
+    { seedKey: "ml", quantity: "250", soldBy: "measure" },
+    { seedKey: "l", quantity: "1", soldBy: "fraction" },
+    { seedKey: "g", quantity: "250", soldBy: "weight" },
+  ])(
+    "refuses extras on a dish in the seeded $seedKey unit as sold by $soldBy",
+    async ({ seedKey, quantity, soldBy }) => {
+      const v = await setupModifierVenue();
+      await withTransaction(suite.db, async (tx) => {
+        const [unit] = await tx.select().from(units).where(eq(units.seedKey, seedKey));
+        expect(unit!.hardwareUnit).toBe(seedKey);
+        await assignProductUnit(tx, v.burgerId, unit!.id);
+        await republishMenus(tx);
+      });
+      await expect(
+        payCounterCash(
+          v.cfg,
+          {
+            zoneId: v.zoneId,
+            lines: [
+              {
+                menuItemId: v.offerFor(v.burgerId),
+                quantity,
+                extras: extrasPick(v, [{ productId: v.cheeseId, quantity: 1 }]),
+              },
+            ],
+          },
+          "3000.00",
+        ),
+      ).rejects.toMatchObject({
+        code: "extras.unsupported_product",
+        params: { productId: v.burgerId, soldBy },
+      });
+    },
+  );
+
   it("a portion still takes extras", async () => {
     const v = await setupModifierVenue();
     const breadListId = await requireBread(v, "Portion", 0);

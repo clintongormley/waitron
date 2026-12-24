@@ -394,7 +394,7 @@ export {
   type BuiltRelease,
 } from "./built-release.js";
 export { readSoftwareProducer } from "./software-producer.js";
-export type { PricingUnit } from "./menu-document/pricing-unit.js";
+export { pricingUnitOf, type PricingUnit } from "./menu-document/pricing-unit.js";
 export {
   allergenKinds,
   validateAllergens,

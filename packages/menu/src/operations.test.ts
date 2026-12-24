@@ -13,6 +13,7 @@ import {
   productTakeawayVatRates,
   sections,
   taxpayer,
+  units,
   withTransaction,
   readActivityForSubject,
 } from "@waitron/db";
@@ -1386,6 +1387,54 @@ describe("menu operations", () => {
       expect((await listProducts(tx, new Date()))[0]!.pricingUnit).toBe("each");
     });
   });
+
+  it.each([
+    { hardwareUnit: "kg", precision: 3, pricingUnit: "weight" },
+    { hardwareUnit: "g", precision: 0, pricingUnit: "weight" },
+    { hardwareUnit: "mg", precision: 0, pricingUnit: "weight" },
+    { hardwareUnit: "l", precision: 3, pricingUnit: "each" },
+    { hardwareUnit: "ml", precision: 0, pricingUnit: "each" },
+  ] as const)(
+    "reads a product sold in $hardwareUnit as $pricingUnit on every product and menu read",
+    async ({ hardwareUnit, precision, pricingUnit }) => {
+      await asVenue(async (tx) => {
+        const [unit] = await tx
+          .insert(units)
+          .values({
+            staffName: "Staff unit",
+            staffAbbreviation: "su",
+            name: { en: "Customer unit" },
+            abbreviation: { en: "cu" },
+            precision,
+            hardwareUnit,
+            measure: true,
+          })
+          .returning({ id: units.id });
+        const product = await createProduct(tx, {
+          categoryId: null,
+          name: "Oil",
+          unitId: unit!.id,
+          unitPrice: "2.00",
+        });
+        const menu = await createMenu(tx, { name: "Bar" });
+        await addProductToMenu(tx, { menuId: menu.id, productId: product.id });
+        const reads = {
+          created: product,
+          listed: (await listProducts(tx, new Date())).find((row) => row.id === product.id)!,
+          available: (await listAvailableProducts(tx)).products.find(
+            (row) => row.id === product.id,
+          )!,
+          offered: (await listMenuOffers(tx, [menu.id]))[0]!,
+        };
+        expect(reads).toMatchObject({
+          created: { pricingUnit },
+          listed: { pricingUnit },
+          available: { pricingUnit },
+          offered: { pricingUnit },
+        });
+      });
+    },
+  );
 });
 
 /**

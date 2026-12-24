@@ -22,6 +22,8 @@ import {
   type DietOverride,
   validateDietaryDeclarations,
   type DietaryLabel,
+  type HardwareUnit,
+  pricingUnitOf,
 } from "@waitron/shared";
 import {
   menus,
@@ -254,7 +256,7 @@ interface RawProduct {
   unitStaffAbbreviation: string | null;
   unitAbbreviation: Record<string, string> | null;
   unitPrecision: number | null;
-  hardwareUnit: string | null;
+  hardwareUnit: HardwareUnit | null;
   description: Record<string, string> | null;
   kitchenName: string | null;
   dietaryDeclarations: string[];
@@ -310,7 +312,7 @@ function toProduct(
     modifiers: [],
     unit,
     unitId: unit.id,
-    pricingUnit: (row.hardwareUnit === null ? "each" : "weight") as PricingUnit,
+    pricingUnit: pricingUnitOf(row.hardwareUnit),
     takeawayVatRate,
     dietaryDeclarations: validateDietaryDeclarations(row.dietaryDeclarations),
     dietOverride: row.dietOverride as DietOverride | null,
@@ -322,7 +324,7 @@ function sellableUnit(
   id: string | null,
   name: Record<string, string> | null,
   precision: number | null,
-  hardwareUnit: string | null | undefined,
+  hardwareUnit: HardwareUnit | null,
   abbreviation: Record<string, string> | null,
   staffName: string | null,
   staffAbbreviation: string | null,
@@ -336,7 +338,7 @@ function sellableUnit(
       name,
       precision,
       abbreviation: abbreviation ?? {},
-      hardwareUnit: hardwareUnit as SellableUnit["hardwareUnit"],
+      hardwareUnit,
       ...unitMeasure(measure ?? false),
     };
   }
@@ -535,7 +537,7 @@ function offerLineValues(row: OfferLineRow) {
       row.unitStaffAbbreviation,
       row.unitMeasure,
     ),
-    pricingUnit: (row.hardwareUnit === null ? "each" : "weight") as PricingUnit,
+    pricingUnit: pricingUnitOf(row.hardwareUnit),
     category: row.category,
     ...productDeclarationValues(row),
     courseId: row.courseId,
@@ -1315,7 +1317,7 @@ export async function listAvailableProducts(
       row.unitStaffAbbreviation,
       row.unitMeasure,
     ),
-    pricingUnit: (row.hardwareUnit === null ? "each" : "weight") as PricingUnit,
+    pricingUnit: pricingUnitOf(row.hardwareUnit),
     unitPrice: centsToDecimal(row.unitPrice),
     category: row.category,
     ...productDeclarationValues(row),
