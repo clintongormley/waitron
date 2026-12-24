@@ -1,7 +1,8 @@
+import { basketRefresh } from "./customer-menu-basket.js";
 import * as guest from "./guest-table.js";
 import * as placeCard from "./customer-menu-place.js";
 import "@waitron/ui/src/components/wt-notice.js";
-import { GuestBasket, basketRefresh, dishWarning } from "./guest-basket.js";
+import { GuestBasket } from "./guest-basket.js";
 import { scrollSource, jumpToMenuHeading } from "@waitron/ui/src/menu-jump.js";
 export { addMenuFont } from "./customer-menu-appearance.js";
 import "./customer-menu-font.css";
@@ -34,7 +35,9 @@ import type { PreparedMenuAppearance } from "./customer-menu-snapshot.js";
 import {
   declarationLabels,
   namedAllergenLabels,
-  allergenLabels,
+  icon,
+  declarations,
+  dishWarning,
   courseLabel,
   dishPrice,
   unitRate,
@@ -57,27 +60,6 @@ type OpenDetail = { member: DetailMember; button?: HTMLElement; top: number; lef
 
 function stripDepth(strip: HTMLElement): number {
   return strip.getBoundingClientRect().height + parseFloat(getComputedStyle(strip).marginBlockEnd);
-}
-
-function icon(name: string, label: string) {
-  return html`<wt-icon name=${name} role="img" aria-label=${label} title=${label}></wt-icon>`;
-}
-
-function declarations(
-  { allergens, dietary }: GuestDeclarations,
-  { language, text }: Words,
-  id: string,
-) {
-  return html`<span class="declarations" lang=${language} id=${id}>
-    ${allergenLabels(allergens, { language, text }).map(
-      ({ code, kinds, label }) =>
-        html`<span>
-          ${icon(`allergen-${code}`, label)}
-          ${kinds ? html`<span aria-hidden="true">${kinds}</span>` : nothing}
-        </span>`,
-    )}
-    ${dietary.map((diet) => icon(`diet-${diet}`, text[diet]!))}
-  </span>`;
 }
 
 function subheading(tag: StaticValue, text: string | ReturnType<typeof html>, language?: string) {

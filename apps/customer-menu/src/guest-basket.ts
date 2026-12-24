@@ -1,5 +1,9 @@
 import {
   lineFor,
+  savedPicks,
+  changedOrder,
+  type Pause,
+  type Quote,
   orderable,
   restoreBasket,
   type DishEntry,
@@ -12,9 +16,8 @@ import {
   sendCollection,
 } from "./collection-send.js";
 import type { DishEdit, SavedDish, DishRequest } from "./guest-dish.js";
-import type { CustomerMenuPage } from "./customer-menu-page.js";
 import { findSet, SetSelection, type GuestSet } from "./guest-set-menu.js";
-import { courseLabel } from "./customer-menu-dish.js";
+import { courseLabel, choiceRadio } from "./customer-menu-dish.js";
 import { choiceCaution, extraCaution } from "./customer-menu-filters.js";
 import { defaults, pickKey, type Picks, type Group } from "./guest-modifiers.js";
 import {
@@ -43,47 +46,6 @@ type SubmittedRow = {
   selection: object;
   entry: DishEntry | { picks: SetSelection["picks"] };
 };
-
-type Pause = { state: "paused"; opensAt: string | null };
-
-export function basketRefresh(
-  page: Pick<
-    CustomerMenuPage,
-    "collection" | "orderState" | "lostTime" | "onCollectionSent" | "menuChanged" | "requestUpdate"
-  >,
-  onEmpty: () => void,
-) {
-  return (empty?: boolean, change?: string | Pause) => {
-    if (typeof change === "object" && page.collection) {
-      page.collection = { ...page.collection, ordering: change };
-      page.orderState = "closed";
-    }
-    if (change === "timeUnavailable" || change === "time_full")
-      page.lostTime = change === "time_full" ? "full" : "closed";
-    if (change === "time_closed" || change === "ordering.not_open") page.orderState = "closed";
-    if (change === "not_on_menu") page.menuChanged = true;
-    if (change === "submitted" || change === "unanswered") page.onCollectionSent?.(change);
-    if (empty) onEmpty();
-    page.requestUpdate();
-  };
-}
-
-type Quote = {
-  differences: { what: string; key: string | null }[];
-  lines: { key: string; price: string }[];
-};
-
-async function changedOrder(error: unknown): Promise<Quote | Pause> {
-  if (!(error instanceof Response) || ![400, 409].includes(error.status)) throw error;
-  const {
-    error: { code, params },
-  } = (await error.json()) as { error: { code: string; params: Quote | Pause } };
-  if (code === "ordering.not_open" && "state" in params && params.state === "paused") return params;
-  if (code === "ordering.not_open" || code === "request.invalid")
-    return { differences: [{ what: code, key: null }], lines: [] };
-  if (code !== "order.changed" || "state" in params) throw error;
-  return params;
-}
 
 export class GuestBasket {
   readonly #counts = new Map<string, DishEntry | SetSelection>();
@@ -539,24 +501,7 @@ export class GuestBasket {
         >${count ?? nothing}</wt-button
       >`;
     };
-    const radio = (
-      name: string,
-      label: string,
-      checked: boolean,
-      select: () => void,
-      disabled = false,
-    ) =>
-      html`<input
-          type="radio"
-          ?disabled=${disabled}
-          name=${name}
-          aria-label=${label || nothing}
-          .checked=${checked}
-          @change=${() => {
-            select();
-            this.refresh();
-          }}
-        /><span class="choice-control-mark" aria-hidden="true"></span>`;
+    const radio = choiceRadio(this.refresh);
     const jump = (event: MouseEvent) => {
       const group = (event.currentTarget as HTMLElement)
         .closest(".detail")!
@@ -757,15 +702,7 @@ export class GuestBasket {
         this.#draft = {
           dish,
           picks: edit
-            ? {
-                variant: edit.variantId ?? undefined,
-                answers: Object.fromEntries(edit.options.map((o) => [o.listId, o.labelId])),
-                extras: Object.fromEntries(
-                  edit.extras.flatMap((g) =>
-                    g.picks.map((p) => [g.listId + "/" + p.productId, p.quantity]),
-                  ),
-                ),
-              }
+            ? savedPicks(edit)
             : defaults(
                 dish.modifiers,
                 dish.variants.find((v) => !soldOut(v) && !choiceCaution(v, excluded))?.variantId,
@@ -1034,16 +971,4 @@ export class GuestBasket {
         }`,
     };
   }
-}
-
-export function dishWarning(
-  words: ReturnType<typeof guestMenuWords>,
-  soldOut?: boolean,
-  measured?: boolean,
-) {
-  return soldOut || measured
-    ? html`<strong class="choice-caution" lang=${words.language}
-        >${soldOut ? words.text.soldOut : words.text.measuredUnavailable}</strong
-      >`
-    : nothing;
 }

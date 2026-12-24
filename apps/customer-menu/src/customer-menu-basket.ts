@@ -1,3 +1,5 @@
+import type { CustomerMenuPage } from "./customer-menu-page.js";
+import type { DishEdit } from "./guest-dish.js";
 import {
   findGuestDish,
   grossOf,
@@ -92,4 +94,55 @@ export function restoreBasket(
     }
   }
   return nextSet;
+}
+
+export type Pause = { state: "paused"; opensAt: string | null };
+
+export function basketRefresh(
+  page: Pick<
+    CustomerMenuPage,
+    "collection" | "orderState" | "lostTime" | "onCollectionSent" | "menuChanged" | "requestUpdate"
+  >,
+  onEmpty: () => void,
+) {
+  return (empty?: boolean, change?: string | Pause) => {
+    if (typeof change === "object" && page.collection) {
+      page.collection = { ...page.collection, ordering: change };
+      page.orderState = "closed";
+    }
+    if (change === "timeUnavailable" || change === "time_full")
+      page.lostTime = change === "time_full" ? "full" : "closed";
+    if (change === "time_closed" || change === "ordering.not_open") page.orderState = "closed";
+    if (change === "not_on_menu") page.menuChanged = true;
+    if (change === "submitted" || change === "unanswered") page.onCollectionSent?.(change);
+    if (empty) onEmpty();
+    page.requestUpdate();
+  };
+}
+
+export type Quote = {
+  differences: { what: string; key: string | null }[];
+  lines: { key: string; price: string }[];
+};
+
+export async function changedOrder(error: unknown): Promise<Quote | Pause> {
+  if (!(error instanceof Response) || ![400, 409].includes(error.status)) throw error;
+  const {
+    error: { code, params },
+  } = (await error.json()) as { error: { code: string; params: Quote | Pause } };
+  if (code === "ordering.not_open" && "state" in params && params.state === "paused") return params;
+  if (code === "ordering.not_open" || code === "request.invalid")
+    return { differences: [{ what: code, key: null }], lines: [] };
+  if (code !== "order.changed" || "state" in params) throw error;
+  return params;
+}
+
+export function savedPicks(edit: DishEdit): Picks {
+  return {
+    variant: edit.variantId ?? undefined,
+    answers: Object.fromEntries(edit.options.map((o) => [o.listId, o.labelId])),
+    extras: Object.fromEntries(
+      edit.extras.flatMap((g) => g.picks.map((p) => [g.listId + "/" + p.productId, p.quantity])),
+    ),
+  };
 }

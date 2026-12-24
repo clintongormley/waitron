@@ -1,3 +1,4 @@
+import { html, nothing } from "lit";
 import {
   ALLERGEN_CODES,
   disjunctionList,
@@ -58,3 +59,47 @@ export function namedAllergenLabels(
     category: kinds ? words.text[code] : undefined,
   }));
 }
+
+export function icon(name: string, label: string) {
+  return html`<wt-icon name=${name} role="img" aria-label=${label} title=${label}></wt-icon>`;
+}
+
+export function declarations(
+  { allergens, dietary }: GuestDeclarations,
+  { language, text }: Words,
+  id: string,
+) {
+  return html`<span class="declarations" lang=${language} id=${id}>
+    ${allergenLabels(allergens, { language, text }).map(
+      ({ code, kinds, label }) =>
+        html`<span>
+          ${icon(`allergen-${code}`, label)}
+          ${kinds ? html`<span aria-hidden="true">${kinds}</span>` : nothing}
+        </span>`,
+    )}
+    ${dietary.map((diet) => icon(`diet-${diet}`, text[diet]!))}
+  </span>`;
+}
+
+export function dishWarning(words: Words, soldOut?: boolean, measured?: boolean) {
+  return soldOut || measured
+    ? html`<strong class="choice-caution" lang=${words.language}
+        >${soldOut ? words.text.soldOut : words.text.measuredUnavailable}</strong
+      >`
+    : nothing;
+}
+
+export const choiceRadio =
+  (refresh: () => void) =>
+  (name: string, label: string, checked: boolean, select: () => void, disabled = false) =>
+    html`<input
+        type="radio"
+        ?disabled=${disabled}
+        name=${name}
+        aria-label=${label || nothing}
+        .checked=${checked}
+        @change=${() => {
+          select();
+          refresh();
+        }}
+      /><span class="choice-control-mark" aria-hidden="true"></span>`;
