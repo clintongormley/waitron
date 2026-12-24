@@ -181,7 +181,6 @@ export const galicianCorrections = {
     "Este dispositivo non pode imprimir a corrección de factura e non se pode enviar por correo.",
   "full_invoice.no_answer":
     "O servidor non respondeu. Se xa se emitiu a factura completa, ao repetir a solicitude ábrese a mesma factura.",
-  "give_back.amount": "Importe que se devolve",
   "give_back.approval_prompt": "Unha persoa responsable debe autorizar a devolución co seu PIN.",
   "give_back.approval_title": "Precísase a autorización dunha persoa responsable",
   "give_back.approvers_failed":
@@ -221,7 +220,6 @@ export const galicianCorrections = {
   "give_back.cancelled_owed": "Cancelado, sen servir",
   "give_back.cancelled_waiting":
     "Cancelado, devolución pendente de resposta do provedor da tarxeta",
-  "give_back.change_amount": "Non se pode devolver este importe deste xeito.",
   "give_back.changed_while_checking": "A devolución cambiou mentres se comprobaba.",
   "give_back.check_again": "Comproba de novo",
   "give_back.reopened_bill": "A conta segue aberta. Non se emitiu o documento de devolución.",
@@ -332,7 +330,6 @@ export const galicianCorrections = {
   "give_back.uw_close": "Pecha",
   "give_back.uw_finish": "Remata",
   "give_back.uw_finish_unrecorded": "Mantense o importe que xa se devolveu.",
-  "give_back.uw_left": "Quedan {amount} por devolver.",
   "give_back.uw_no_cash": "Este dispositivo non pode facer devolucións en efectivo.",
   "give_back.uw_rest_cancelled": "Cancelouse o resto da devolución.",
   "give_back.uw_stop": "Para aquí",
@@ -345,7 +342,6 @@ export const galicianCorrections = {
   "give_back.way_not_here":
     "O perfil deste dispositivo non permite facer a devolución deste xeito.",
   "give_back.way_reader": "Co lector de tarxetas",
-  "give_back.way_terminal": "No outro datáfono",
   "give_back.what_for": "Que se devolve?",
   "give_back.which": "Que pratos?",
   "give_back.why": "Motivo",

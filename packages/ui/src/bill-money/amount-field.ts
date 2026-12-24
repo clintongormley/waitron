@@ -1,9 +1,27 @@
+import { decimal, MONEY_SCALE, toScale, type Decimal } from "@waitron/shared";
+import { parseDecimalInput } from "@waitron/ui-core/decimal-input";
 import { html, nothing } from "lit";
 import { styleMap } from "lit/directives/style-map.js";
 import { live } from "lit/directives/live.js";
 import { createRef, ref } from "lit/directives/ref.js";
 import type { WtPriceInput } from "../components/wt-price-input.js";
 import "../components/wt-price-input.js";
+
+/** The most whole digits a typed amount takes. */
+export const TYPED_WHOLE_DIGITS = 9;
+const TYPED_AMOUNT = new RegExp(`^\\d{1,${TYPED_WHOLE_DIGITS}}(\\.\\d{1,2})?$`);
+
+export function typedAmount(value: string): string | null {
+  const typed = parseDecimalInput(value);
+  return typed !== null && TYPED_AMOUNT.test(typed) ? typed.replace(/^0+(?=\d)/, "") : null;
+}
+
+/** A typed amount at the money scale, so two spellings of one amount compare equal; null when it
+ * is not an amount. */
+export function typedMoney(value: string): Decimal | null {
+  const amount = typedAmount(value);
+  return amount === null ? null : toScale(decimal(amount), MONEY_SCALE);
+}
 
 export interface AmountFieldOptions {
   name: string;
