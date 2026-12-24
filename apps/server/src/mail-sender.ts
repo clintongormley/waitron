@@ -542,13 +542,7 @@ export async function runMailPass(deps: MailSenderDeps): Promise<MailPassResult>
       .update(outgoingMail)
       .set(
         settled.status === "rejected"
-          ? retryPatch(
-              mail,
-              owner,
-              now,
-              settled.failureCode,
-              !paused && (mail.kind !== "collection_ready" || settled.serverRefused),
-            )
+          ? retryPatch(mail, owner, now, settled.failureCode, !paused)
           : {
               status: settled.status,
               finishedAt: now.toISOString(),

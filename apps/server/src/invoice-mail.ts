@@ -81,15 +81,25 @@ export function invoiceMail(deps: {
       return delivery ? { recipient: delivery.recipient!, prepared: delivery } : null;
     },
     async compose(delivery, mail) {
-      const { document, privacy, timeZone, key } = await withTransaction(deps.db, async (tx) => {
-        const document = await deps.readDocument(tx, delivery);
-        return {
-          document,
-          key: deps.collection && (await receiptOrderKey(tx, deps.collection.ring, delivery)),
-          privacy: await deps.readPrivacy?.(tx, delivery),
-          timeZone: (await readVenue(tx)).timeZone,
-        };
-      });
+      const { document, privacy, timeZone, orderId } = await withTransaction(
+        deps.db,
+        async (tx) => {
+          const document = await deps.readDocument(tx, delivery);
+          return {
+            document,
+            orderId: deps.collection && (await receiptOrderId(tx, delivery)),
+            privacy: await deps.readPrivacy?.(tx, delivery),
+            timeZone: (await readVenue(tx)).timeZone,
+          };
+        },
+      );
+      const collection = deps.collection;
+      const key =
+        orderId &&
+        collection &&
+        (await withTransaction(deps.db, (tx) =>
+          receiptOrderKey(tx, collection.ring, orderId, delivery),
+        ).catch(() => undefined));
       const origin = key && (await deps.collection?.origin().catch(() => undefined));
       return (deps.render ?? composeInvoiceEmail)({
         document: { ...document, duplicate: delivery.designation === "duplicate" },
@@ -121,14 +131,22 @@ export function invoiceMail(deps: {
   };
 }
 
-async function receiptOrderKey(tx: Transaction, ring: KeyRing, delivery: InvoiceDelivery) {
+async function receiptOrderId(tx: Transaction, delivery: InvoiceDelivery) {
   const [order] = await tx
     .select({ id: collectionSchedule.orderId })
     .from(sales)
     .innerJoin(collectionSchedule, eq(collectionSchedule.orderId, sales.workingOrderId))
     .where(eq(sales.id, delivery.saleId));
-  if (!order) return;
-  const key = await createOrderKey(tx, ring, order.id);
+  return order?.id;
+}
+
+async function receiptOrderKey(
+  tx: Transaction,
+  ring: KeyRing,
+  orderId: string,
+  delivery: InvoiceDelivery,
+) {
+  const key = await createOrderKey(tx, ring, orderId);
   const verified = await verifyOrderKey(tx, ring, key, Date.now());
   return "receiptEmail" in verified && verified.receiptEmail === delivery.recipient
     ? key

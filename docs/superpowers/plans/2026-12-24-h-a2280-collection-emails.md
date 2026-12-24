@@ -11,9 +11,9 @@
 
 ## One PR · three hours
 
-- [ ] **Receipt.** In `invoice-mail.ts` follow delivery → sale → working order → collection schedule. Only include the private link for the original collection sale sent to its saved address, including resends. At each composition call `createOrderKey(tx, ring, workingOrderId)` with boot’s key ring. Share the listener’s ready `customerMenuStatus().origin` in `boot.ts`. Append `/_order/o/<orderKey>` (shared `contracts/online-ordering-v1.md:559,764`). Keep the key out of queue data and logs. Use the current public origin. If unavailable or the key has expired (verifyOrderKey), send the receipt immediately without a link.
-- [ ] **Ready.** Share both the waiting-order decision from `counter-ready.ts` and eligibility from `listCounterWaiting` in Shared with plain inputs. Leave held orders alone. After due releases in the primary’s existing job, check today’s settled, released, uncancelled, uncollected orders without a Ready row. Use batched `readOrderProgress` and the shared decision. This includes Now, Start now, nothing to cook and cancellation of the last outstanding dish.
-- [ ] **Send once.** Add `collection_ready` to the kind check, person exception and lifetime map. In the transaction enqueue once with order ID as subject and `collection_ready:<id>` as dedupe key. Use a 30-second Undo delay via nextAttemptAt and one hour from enqueue to expiry. Register `collection-ready-mail.ts` at boot. At claim recheck the same conditions and saved address. Cancel on cancellation or handover, defer temporary unreadiness with `later`. Retry only clear refusals on the existing account-mail schedule. Never repeat uncertain sends. A claim cannot recall mail already in flight.
+- [ ] **Receipt.** In `invoice-mail.ts` follow delivery → sale → working order → collection schedule. Only include the private link for the original collection sale sent to its saved address, including resends. At each composition call `createOrderKey(tx, ring, workingOrderId)` with boot’s key ring. Share the listener’s ready `customerMenuStatus().origin` in `boot.ts`. Append `/_order/o/<orderKey>` (shared `contracts/online-ordering-v1.md:559,764`). Keep the key out of queue data and logs. Use the current public origin. If the origin or key is unavailable or the key has expired (verifyOrderKey), send the receipt immediately without a link.
+- [ ] **Ready.** Share both the waiting-order decision from `counter-ready.ts` and eligibility from `listCounterWaiting` in Shared with plain inputs. Leave held orders alone. After due releases in the primary’s existing job, check today’s settled, released, uncancelled, uncollected orders without a Ready row. Use batched `readOrderProgress` and the shared decision. This includes Now, Start now, nothing to cook and cancellation of the last outstanding dish. With no cooking, even Now waits for the promised time before notifying the guest. Staff can hand over earlier (watcher 06:55 and 07:04, 24 Dec).
+- [ ] **Send once.** Add `collection_ready` to the kind check, person exception and lifetime map. In the transaction enqueue once with order ID as subject and `collection_ready:<id>` as dedupe key. Use a 30-second Undo delay via nextAttemptAt and one hour from enqueue to expiry. Register `collection-ready-mail.ts` at boot. At claim recheck the order and saved address even after the business day changes. Cancel on cancellation or handover, defer temporary unreadiness with `later`. Retry clear refusals, including failures before handover to the mail server, on the existing account-mail schedule (watcher 14:24, 24 Dec). Never repeat uncertain sends. A claim cannot recall mail already in flight.
 
 **Dependencies** · Start at G’s confirmed base. Rebase on main after #6996 and O’s routes land, then regenerate the baseline. O’s send returns `{workingOrderId, orderKey}`. Require G’s page to open the mailed URL signed out on a second phone before landing. Build alongside lane A’s D768 (watcher, 24 Dec 01:51). H proposed optional invoice facts.orderUrl and collection_ready facts.orderNumber to A. Check both ends before landing. For each paid Cloud send or retry, include the receipt’s orderUrl and allow Ready only when emailRelay.grant.collectionMail is true. Otherwise send the receipt without the link and withhold Ready (watcher, H questions, 24 Dec 03:47).
 
@@ -27,10 +27,13 @@ Rebuild on latest main, no reserved slot. Count generated reset lines separately
 ```text
 Land-check:
 product: 200-330
-tests: 180-370
+tests: 180-430
 files:
 - docs/superpowers/plans/2026-12-24-h-a2280-collection-emails.md
 - apps/server/src/boot.ts
+- apps/server/src/boot.box-emails.test.ts
+- apps/server/src/order-state-counts.ts
+- apps/server/src/guide/*/email.md
 - apps/server/src/invoice-mail.ts
 - apps/server/src/invoice-email.ts
 - apps/server/src/invoice-email.test.ts
@@ -51,6 +54,7 @@ files:
 - apps/server/src/mail-sender.ts
 - apps/till/src/state/counter-ready.ts
 - packages/shared/src/counter-ready.ts
+- packages/shared/src/counter-ready.test.ts
 - packages/shared/src/index.ts
 - packages/shared/src/i18n/guest-menu.ts
 - packages/db/src/schema/outgoing-mail.ts

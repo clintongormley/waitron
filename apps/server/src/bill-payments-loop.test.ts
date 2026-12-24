@@ -1634,7 +1634,7 @@ it("retries a clear refusal but never an uncertain Ready send", async () => {
   expect(await rows()).toMatchObject([{ status: "unknown", attempts: 2 }]);
 });
 
-it("does not resend Ready without a confirmed refusal", async () => {
+it("retries Ready when the connection failed before handing over the message", async () => {
   const { pass, send, rows } = await collectionSender();
   send.mockResolvedValueOnce({
     status: "rejected",
@@ -1643,9 +1643,9 @@ it("does not resend Ready without a confirmed refusal", async () => {
   });
   await pass(30000);
   await pass(90000);
-  expect(send).toHaveBeenCalledTimes(1);
+  expect(send).toHaveBeenCalledTimes(2);
   expect(await rows()).toMatchObject([
-    { status: "rejected", attempts: 1, finishedAt: expect.any(String) },
+    { status: "sent", attempts: 2, finishedAt: expect.any(String) },
   ]);
 });
 

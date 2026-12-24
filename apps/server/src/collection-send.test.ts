@@ -428,9 +428,10 @@ it("links the paid collection receipt and its retry only for the guest while the
     .where(eq(outgoingMail.subjectId, delivery!.id));
   const { backend, cfg } = lunch.venue;
   let origin: string | undefined = "https://lunch.example.org";
+  const collection = { ring, origin: async () => origin };
   const owner = invoiceMail({
     db: suite.db,
-    collection: { ring, origin: async () => origin },
+    collection,
     readDocument: (tx, row) => readReceiptEmailDocument(backend, tx, cfg, row.saleId),
   });
   const message = await owner.compose(delivery!, mail!);
@@ -450,6 +451,12 @@ it("links the paid collection receipt and its retry only for the guest while the
   expect(other.html).toBeUndefined();
   expect(other.text).not.toContain(orderKey);
   expect(other.staffNotice).not.toHaveProperty("facts.orderUrl");
+  collection.ring = { current: { version: 1, key: Buffer.alloc(32, 8) } };
+  const withoutKey = await owner.compose(delivery!, mail!);
+  expect(withoutKey.attachments).toHaveLength(1);
+  expect(withoutKey.text).not.toContain("/_order/o/");
+  expect(withoutKey.staffNotice).not.toHaveProperty("facts.orderUrl");
+  collection.ring = ring;
   origin = undefined;
   expect((await owner.compose(delivery!, mail!)).text).not.toContain(orderKey);
   origin = "https://lunch.example.org";
