@@ -112,6 +112,7 @@ export interface TableBillActionsHost {
     error: unknown,
     surface: "table",
     current: () => boolean,
+    returnTo?: string,
   ): Promise<boolean>;
   refreshFloor(): Promise<boolean>;
   reloadOrder(): Promise<void>;
@@ -821,6 +822,7 @@ export class TableBillActions {
         this.host.showTicket(moved.invoice ? asked.billId : moved.billId, true, {
           surface: "table",
           cashChange: null,
+          returnTo: moved.invoice ? undefined : asked.billId,
         });
       }
     } catch (error) {
@@ -867,7 +869,7 @@ export class TableBillActions {
       if (
         toBillId !== null &&
         current() &&
-        (await this.host.recoverSettlingEdit(toBillId, error, "table", current))
+        (await this.host.recoverSettlingEdit(toBillId, error, "table", current, asked.billId))
       )
         return;
       const code = (error as { code?: string } | undefined)?.code;

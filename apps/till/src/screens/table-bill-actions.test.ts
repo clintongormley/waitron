@@ -526,6 +526,7 @@ describe("TableBillActions moving dishes to another bill", () => {
     await move();
     expect(host.showTicket).toHaveBeenCalledWith(action === "move" ? "b2" : "b1", true, {
       surface: "table",
+      returnTo: action === "move" ? "b1" : undefined,
       cashChange: null,
     });
     expect(host.result).toEqual(action === "move" ? other : invoice);

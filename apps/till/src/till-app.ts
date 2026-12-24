@@ -4031,6 +4031,7 @@ export class TillApp extends TillStartup {
     surface: "counter" | "table",
     current: () => boolean,
     wording?: CheckWording,
+    returnTo?: string,
   ): Promise<boolean> {
     const checking =
       current() &&
@@ -4065,7 +4066,7 @@ export class TillApp extends TillStartup {
         this.#draftSync.billStatus = balance.status;
       this.result = invoice;
       this.errorKey = { code: "bill.paid" };
-      this.#showTicket(billId, true, { surface, cashChange: null });
+      this.#showTicket(billId, true, { surface, cashChange: null, returnTo });
       return true;
     } catch {
       return false;
@@ -4434,7 +4435,8 @@ export class TillApp extends TillStartup {
       orderScreenShown: (...args) => app.#orderScreenShown(...args),
       ownBillsChange: (...args) => app.#tableReads.ownBillsChange(...args),
       presentLateSend: (prompt) => app.#lateSend.presentLateSend(prompt),
-      recoverSettlingEdit: (...args) => app.#recoverSettlingEdit(...args),
+      recoverSettlingEdit: (id, error, surface, current, returnTo) =>
+        app.#recoverSettlingEdit(id, error, surface, current, undefined, returnTo),
       refreshAfterWrite: (...args) => app.#refreshAfterWrite(...args),
       refreshFloor: (...args) => app.#floorRead.refresh(...args),
       reloadOrder: (...args) => app.#tableReads.reloadOrder(...args),

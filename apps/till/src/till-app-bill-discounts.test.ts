@@ -208,6 +208,7 @@ async function placedDiscount(invoice?: ReturnType<typeof invoiceOf>) {
     listDefaultZoneOffers: vi.fn().mockResolvedValue(offered),
     listZoneOffers: vi.fn().mockResolvedValue(offered),
     retrievePlacedOrder,
+    retrieveWorkingOrder: vi.fn().mockRejectedValue({ code: "working_order.not_open" }),
     getTabLines: vi.fn().mockResolvedValue({
       revision: 2,
       lines: [
@@ -264,13 +265,14 @@ async function placedDiscount(invoice?: ReturnType<typeof invoiceOf>) {
 }
 
 it("releases the Counter order when Remove settles it", async () => {
-  const { el, row, counter, readsBefore, retrievePlacedOrder } = await placedDiscount(
+  const { el, api, row, counter, readsBefore, retrievePlacedOrder } = await placedDiscount(
     invoiceOf("12.00"),
   );
   removeOf(row!).click();
   await flush(el, 6);
   expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")).not.toBeNull();
   expect(counter.stage).toBe("order");
+  expect(api.retrieveWorkingOrder).not.toHaveBeenCalled();
   expect(retrievePlacedOrder).toHaveBeenCalledTimes(readsBefore);
 });
 

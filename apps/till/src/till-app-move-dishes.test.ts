@@ -1,3 +1,4 @@
+import { invoiceOf } from "../test/bill-pay-app.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { appRefusal } from "../test/order-refusal.js";
 import { page, userEvent } from "vitest/browser";
@@ -777,6 +778,50 @@ describe("A803 move dishes app:", () => {
       await flush(el);
       expect(api.moveDishes).toHaveBeenCalledTimes(1);
       expect(api.moveDishes).toHaveBeenCalledWith("wo-4", ["line-1"], toBillId, expect.any(Object));
+    },
+  );
+
+  it.each(["received", "lost"])(
+    "Done returns to the source after paying the destination, reply %s",
+    async (reply) => {
+      const invoice = invoiceOf("3.00");
+      const others = [
+        bill("bill-2", 2, { outstanding: "3.00" }),
+        bill("wo-4", 3, { outstanding: "3.00" }),
+      ];
+      const { el, order } = await open({
+        getPartyBills: vi.fn().mockResolvedValue([bill("bill-1", 1), ...others]),
+        getBillBalance: vi.fn(async (id: string) =>
+          id === "bill-1"
+            ? balance({
+                workingOrderId: id,
+                status: "settled",
+                outstanding: "0.00",
+                received: "3.00",
+              })
+            : balance({ workingOrderId: id }),
+        ),
+        getFiledTicket: vi.fn().mockResolvedValue(invoice),
+        printReceipt: vi.fn().mockResolvedValue(undefined),
+        getReceiptPrintStatus: vi.fn().mockResolvedValue({ status: "not_queued" }),
+        moveDishes: vi.fn(async () => {
+          api.getPartyBills.mockResolvedValue([
+            bill("bill-1", 1, { status: "settled", total: "3.00" }),
+            ...others,
+          ]);
+          if (reply === "lost") throw new TypeError("Failed to fetch");
+          return { billId: "bill-1", destinationInvoice: invoice };
+        }),
+      });
+      expect(order.orderId).toBe("wo-4");
+      emit(order, "move-dishes", { lineIds: ["line-1"], toBillId: "bill-1" });
+      await flush(el, 6);
+      const dialog = el.shadowRoot!.querySelector("till-settlement-document-dialog")!;
+      expect(dialog.result.invoiceNumber).toBe(invoice.invoiceNumber);
+      dialog.shadowRoot!.querySelector<HTMLElement>("[data-settlement-done]")!.click();
+      await flush(el, 6);
+      expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")).toBeNull();
+      expect(tableOrder(el)!.orderId).toBe("wo-4");
     },
   );
 
