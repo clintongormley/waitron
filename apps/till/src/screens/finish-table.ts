@@ -432,8 +432,6 @@ export class FinishTable {
     const budgets = new Map<string, ReturnType<typeof decimal>>();
     let refundAtTill = false;
     const consents = new Map<string, CancellationRead>();
-    const unvalued = new Set<string>();
-    const valued: { dish: UnservedDish; consent: CancellationRead; saleId: string }[] = [];
     try {
       for (const dish of observation.dishes) {
         const consent = await asked.api.getCancellation(asked.partyId, dish.lineId, {
@@ -484,31 +482,17 @@ export class FinishTable {
         }
         const value = consent.refundValue!;
         if (compareDecimal(decimal(value.quantity), decimal("0")) <= 0) continue;
-        valued.push({ dish, consent, saleId: consent.saleId });
-      }
-      // A free item gives money back only with its paid dishes, so they take the money left first.
-      valued.sort(
-        (a, b) => Number(a.consent.givenFree === true) - Number(b.consent.givenFree === true),
-      );
-      for (const { dish, consent, saleId } of valued) {
+        const saleId = consent.saleId;
         const gross = cancelRefundShare(
-          consent.refundValue!,
+          value,
           consent.context.components.find((row) => row.lineId === dish.lineId)!.cancelledQuantity,
           dish.quantity,
         );
         const budget = budgets.get(saleId)!;
         const amount = compareDecimal(gross, budget) < 0 ? gross : budget;
-        if (compareDecimal(gross, decimal("0")) === 0) unvalued.add(dish.lineId);
         if (compareDecimal(amount, decimal("0")) <= 0) continue;
         refunds[dish.lineId] = toScale(amount, MONEY_SCALE);
         budgets.set(saleId, subtractDecimal(budget, amount));
-      }
-      // A paid dish whose own share is €0.00 still brings back a free item that gives money back.
-      for (const [lineId, consent] of consents) {
-        if (consent.givenFree !== true || refunds[lineId] === undefined) continue;
-        for (const paid of consent.comesBackWith ?? [])
-          if (unvalued.has(paid) && refunds[paid] === undefined)
-            refunds[paid] = toScale(decimal("0"), MONEY_SCALE);
       }
       if (!current() || !this.host.billCompositionUnchanged(asked)) return;
       this.host.finishingTable = {

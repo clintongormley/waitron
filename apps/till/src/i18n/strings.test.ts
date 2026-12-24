@@ -976,9 +976,7 @@ describe("the Cancel sheet's line for free items coming back with the last paid 
 
 describe("the Finish table and Cancel sheet lines on a dish given free", () => {
   it.each([
-    ["en-GB", "finish_table.free_refunded", "Given free: refunded with the paid dishes"],
     ["en-GB", "finish_table.free_kept", "Given free: no refund"],
-    ["es-ES", "finish_table.free_refunded", "Por invitación: se devuelve con los platos pagados"],
     ["es-ES", "finish_table.free_kept", "Por invitación: no se devuelve dinero"],
     [
       "en-GB",

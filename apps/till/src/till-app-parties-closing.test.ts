@@ -1550,7 +1550,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
 
   const freeWater = (row: Dish, comesBackWith: string[]): Consent => ({
     ...consent(row),
-    refundValue: { quantity: "1.000", gross: "1.67" },
+    refundValue: { quantity: "1.000", gross: row.needsFinishPreview ? "1.67" : "0.00" },
     givenFree: true,
     comesBackWith,
   });
@@ -1575,10 +1575,17 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     },
   );
 
-  it("gives a paid dish worth €0.00 on its own a €0.00 refund when its free item gives money back", async () => {
-    const rows = [unserved("line-1"), unserved("line-w"), unserved("line-2")];
+  it("uses the box price when the paid dish has no share of its own", async () => {
+    const rows = [unserved("line-1"), unserved("line-w"), unserved("line-2")].map((row) => ({
+      ...row,
+      needsFinishPreview: true,
+    }));
     const { el } = await mountFinish({
       finishTable: vi.fn().mockRejectedValue(refusal(rows)),
+      previewFinish: async () => ({
+        prices: { "line-1": "1.67", "line-w": "0.00", "line-2": "0.00" },
+        overpaid: "1.67",
+      }),
       getCancellation: vi.fn(async (_p: string, id: string) => {
         const row = rows.find((candidate) => candidate.lineId === id)!;
         if (id === "line-w") return freeWater(row, ["line-1"]);
@@ -1586,7 +1593,10 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       }),
     });
     const dialog = await openFinish(el);
-    expect(dialog!.refunds).toEqual({ "line-1": "0.00", "line-w": "1.67" });
+    expect(
+      dialog!.shadowRoot!.querySelector('[data-dish="line-1"] .amount')?.textContent,
+    ).toContain("1.67");
+    expect(dialog!.shadowRoot!.querySelector('[data-dish="line-w"] .amount')).toBeNull();
   });
 
   it.each([
@@ -1773,7 +1783,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
           const row = rows.find((candidate) => candidate.lineId === id)!;
           return id === "line-w"
             ? freeWater(row, ["line-1"])
-            : { ...consent(row), refundValue: { quantity: "1.000", gross: "7.00" } };
+            : { ...consent(row), refundValue: { quantity: "1.000", gross: "8.67" } };
         }),
         getBillBalance: balances({ "wo-4": "8.67" }),
       });
