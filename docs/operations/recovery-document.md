@@ -47,7 +47,7 @@ If you missed the pack during setup, the Dashboard offers a new one at administr
 **Download**, **Print** or **Copy** ends that offer once the box verifies the key. On the
 Backups card, you still need **Download** or **Print** to see **Continue**.
 
-New backups, except those at Waitron Cloud, then use a backup key from the new master key. If the dialog or the card says backups still use a backup key from the old master key, choose **Change the backup key**.
+Restoring any new backup then needs the new master key. New backups are encrypted with a backup key from it, except those at Waitron Cloud, which use Cloud's own key. If the dialog or the card says backups still use a backup key from the old master key, choose **Change the backup key**.
 
 If the dialog cannot finish, it says which of these happened:
 

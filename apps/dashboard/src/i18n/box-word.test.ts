@@ -95,7 +95,7 @@ it("calls the Waitron machine el servidor in Spanish, never el equipo", () => {
 it("calls the spare box servidor de reserva in every language but English", () => {
   const words = JSON.stringify([catalogues, CODE_MESSAGES, ALERT_MESSAGES, ALERT_WORDS]);
   expect(words).toContain("servidor de reserva");
-  expect(words.match(/[^"]*servidor (?:en espera|de recanvi)[^"]*/g) ?? []).toEqual([]);
+  expect(words.match(/[^"]*servidor (?:en espera|de recanvi)[^"]*/gi) ?? []).toEqual([]);
 });
 
 it("calls the spare box the spare in English, never the standby", () => {

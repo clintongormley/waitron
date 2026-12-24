@@ -808,8 +808,8 @@ describe("the copy when it goes to the spare box, not the owner's bucket", () =>
     [
       "backup.stream_behind",
       { seconds: 70, phase: "upload" },
-      "The spare copy is 70 seconds behind while changes wait to be sent to the spare. Sales continue.",
-      "La copia de reserva lleva 70 segundos de retraso mientras hay cambios pendientes de enviar al servidor de reserva. Las ventas continúan.",
+      "The copy on the spare box is 70 seconds behind while changes wait to be sent to the spare. Sales continue.",
+      "La copia en el servidor de reserva lleva 70 segundos de retraso mientras hay cambios pendientes de enviar al servidor de reserva. Las ventas continúan.",
     ],
     [
       "backup.stream_paused",

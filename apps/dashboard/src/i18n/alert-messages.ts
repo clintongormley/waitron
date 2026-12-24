@@ -370,8 +370,8 @@ export const ALERT_MESSAGES: Readonly<
     variants: {
       toSpare: {
         mode: "replace",
-        en: "The spare copy is {seconds} seconds behind while {phase:spare_copy_phase}. Sales continue.",
-        es: "La copia de reserva lleva {seconds} segundos de retraso mientras {phase:spare_copy_phase}. Las ventas continúan.",
+        en: "The copy on the spare box is {seconds} seconds behind while {phase:spare_copy_phase}. Sales continue.",
+        es: "La copia en el servidor de reserva lleva {seconds} segundos de retraso mientras {phase:spare_copy_phase}. Las ventas continúan.",
         "gl-ES":
           "A copia no servidor de reserva leva {seconds} segundos de atraso mentres {phase:spare_copy_phase}. As vendas continúan.",
         "ca-ES":

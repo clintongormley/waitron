@@ -800,7 +800,7 @@ describe("backupAlertSource and the bucket copy", () => {
 
 // A box paired with a standby streams to the standby's store over the venue's network; there is
 // no bucket, so the wording must not send the owner to one.
-describe("backupAlertSource and the copy to the standby server", () => {
+describe("backupAlertSource and the copy to the spare box", () => {
   const none = { failed: new Map() };
   const configured: BackupStatus = { configured: true, destinations: [] };
   const toSpare = (overrides: Partial<StreamStatus>) => ({
