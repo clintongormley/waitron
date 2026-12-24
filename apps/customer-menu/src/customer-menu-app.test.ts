@@ -3321,7 +3321,7 @@ it("reuses the collection cancellation request after a missing reply", async () 
 it.each(["pending", "declined", "partial", "returned"])(
   "Back keeps a cancelled collection only while money is due (%s)",
   async (state) => {
-    const { order } = collectionCancellation();
+    const { main, order } = collectionCancellation();
     order.state = "cancelled";
     if (state === "declined") order.refundDeclined = { phone: null };
     if (state === "partial")
@@ -3335,6 +3335,8 @@ it.each(["pending", "declined", "partial", "returned"])(
     if (state !== "returned") {
       await page.getByRole("button", { name: "Your order", exact: true }).click();
       await expect.element(page.getByRole("heading", { name: "Order cancelled" })).toBeVisible();
+      if (state === "partial")
+        expect(main.textContent).toContain("The restaurant will return the rest of your money.");
     }
   },
 );

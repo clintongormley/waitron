@@ -84,7 +84,7 @@ export function cancelledOrder(
     <section role="status">
       ${returned(order.refunded, text.cardReturn!)}
       ${returned(order.refundedCash, text.restaurantReturned!)}
-      ${order.refundDeclined ? html`<p>${text.restaurantReturn}</p>` : nothing}
+      ${order.refundDeclined ? html`<p>${order.refunded || order.refundedCash ? text.restaurantReturnRest : text.restaurantReturn}</p>` : nothing}
     </section>
     <wt-foot-button-bar class="cancel-actions">
       ${callRestaurant(phone, text.callRestaurant!)}
