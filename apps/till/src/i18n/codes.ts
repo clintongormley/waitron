@@ -1477,7 +1477,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "ca-ES":
       "El pagament es va cobrar a compte i té el seu propi tiquet o factura{invoiceNumber}. No es pot retornar des del compte.",
     "gl-ES":
-      "Este pagamento cobrouse á conta e ten o seu propio tícket ou factura{invoiceNumber}. Non se pode devolver desde a conta.",
+      "Este pagamento cobrouse a conta e ten o seu propio tícket ou factura{invoiceNumber}. Non se pode devolver desde a conta.",
   },
   "advance.taken_off_final_invoice": {
     en: "This advance payment was taken off the bill{invoiceNumber}, so dishes or goodwill cannot be refunded from this ticket or invoice.",

@@ -717,7 +717,7 @@ Se cancelas só o prato de balde, non se devolve diñeiro.
 
 **Cancela e devolve** só aparece se este dispositivo pode devolver o pagamento. Se o cliente
 pagou dun xeito que o dispositivo non admite, a ficha indica **Este dispositivo non pode devolver
-este pagamento.** Ao escoller **Cancela e devolve**, ábrese a xanela **Devolve** do tícket cos
+este pagamento.** Ao escoller **Cancela e devolve**, ábrese a xanela **Devolución** do tícket cos
 datos xa cubertos, como se explica en [Devolver diñeiro desde un tícket](table-service.md#give-money-back).
 
 ## Rematar unha mesa pagada con pratos por servir {#finish-paid-table}
@@ -872,7 +872,7 @@ tícket** nun punto de venda con impresora de tíckets.
 
 Se pechas a xanela antes de devolver todo o diñeiro, toca a franxa de devolucións na parte superior
 de **Busca unha conta ou tícket** e busca aí o tícket. Se non está, a devolución queda pendente
-neste dispositivo. Volve abrir **Devolve** no tícket para continuar. Se está na lista, escólleo
+neste dispositivo. Volve abrir **Devolución** no tícket para continuar. Se está na lista, escólleo
 en **Busca unha conta ou tícket** para continuar.
 
 - Escolle **Efectivo** ou unha tarxeta e preme **Devolve** polo importe indicado. Se quedan cartos por devolver, escolle como devolver o resto.
@@ -889,7 +889,7 @@ en **Busca unha conta ou tícket** para continuar.
 - **Cancela esta devolución** pon fin a unha devolución na que aínda non se devolveu nada. Se xa
   se pagou outra parte da mesma devolución, esa parte mantense.
 
-Se a devolución aínda agarda pola compañía da tarxeta, ábrese a xanela **Devolve** do tícket.
+Se a devolución aínda agarda pola compañía da tarxeta, ábrese a xanela **Devolución** do tícket.
 Escolle aí **Comproba de novo**.
 
 ## Devolver un pagamento con tarxeta noutro datáfono {#separate-terminal}

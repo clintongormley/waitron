@@ -633,7 +633,7 @@ Si cancel·les només un plat de franc, no es retorna cap import.
 
 **Cancel·la i retorna** només apareix si aquest dispositiu pot retornar el pagament. Si el client ha pagat
 amb un mitjà que aquest dispositiu no admet, la finestra diu **Aquest dispositiu no pot retornar aquest pagament.** Després de
-**Cancel·la i retorna**, s’obre la finestra **Retorna** del tiquet amb les dades emplenades, tal com es descriu a
+**Cancel·la i retorna**, s’obre la finestra **Devolució** del tiquet amb les dades emplenades, tal com es descriu a
 [Retorna diners des d’un tiquet](table-service.md#give-money-back).
 
 ## Tanca una taula pagada amb plats pendents {#finish-paid-table}
@@ -705,10 +705,10 @@ En un tiquet anterior, tria **Devolució**. **Què es retorna?** ofereix tres op
 
 - **Plats**. Marca un plat servit per fer-hi un descompte. Quan apareguin **−** i **+**, fes-los servir per
   triar en quantes racions es basa el descompte. **Retorna** comença amb el valor d’aquestes racions i el pots
-  abaixar. Si tornes a obrir Retorna, els plats amb un import disponible mostren la quantitat facturada i el
+  abaixar. Si tornes a obrir **Devolució**, els plats amb un import disponible mostren la quantitat facturada i el
   descompte aplicat fins ara.
   Si el plat encara no s’ha servit, cancel·la’l a la comanda si pots. Si un plat té racions cancel·lades i
-  servides, retorna primer les cancel·lades. Torna a obrir Retorna per descomptar de les servides.
+  servides, retorna primer les cancel·lades. Torna a obrir **Devolució** per descomptar de les servides.
   Tria **Un import** per retornar més del que valen els plats que has triat.
 - **Un import**. Introdueix l’import a **Retorna** amb el teclat numèric, fins al saldo indicat.
 - **Pagat de més**. Retorna una part o tots els diners que el client ha pagat de més al compte.
@@ -772,7 +772,7 @@ tauler fins que s’imprimeix des de **Cerca un compte o tiquet** en una caixa a
 
 Si tanques la finestra abans de retornar tots els diners, toca la franja de devolucions a dalt de
 **Cerca un compte o tiquet** i cerca-hi el tiquet. Si no hi és, la devolució està pendent en aquest dispositiu. Torna a obrir
-**Retorna** al tiquet per continuar. Si hi és, tria’l a **Cerca un compte o tiquet** per
+**Devolució** al tiquet per continuar. Si hi és, tria’l a **Cerca un compte o tiquet** per
 continuar:
 
 - Tria **Efectiu** o una targeta i prem **Retorna** per l’import indicat. Si queden diners per retornar, tria com retornar la resta.
@@ -788,7 +788,7 @@ continuar:
 - **Cancel·la aquesta devolució** tanca una devolució si encara no s’ha retornat res. Si ja has retornat
   una altra part de la mateixa devolució, aquesta part es conserva.
 
-Si una devolució amb targeta encara espera la companyia de la targeta, s’obre la finestra **Retorna** del tiquet.
+Si una devolució amb targeta encara espera la companyia de la targeta, s’obre la finestra **Devolució** del tiquet.
 Tria-hi **Comprova-ho de nou**.
 
 ## Retorna un pagament amb targeta en un datàfon separat {#separate-terminal}
