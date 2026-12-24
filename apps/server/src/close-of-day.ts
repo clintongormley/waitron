@@ -153,7 +153,7 @@ export async function issueBillAtClose(
       }
     }
 
-    // `closeOfDayEnd` dates a table bill, and dates an overpaid Counter order no later than its day's end.
+    // `closeOfDayEnd` dates a table bill, and an overpaid Counter order no later than its day's end.
     const mealEndedAt =
       bill.partyId === null
         ? ((await latestAcceptance(
