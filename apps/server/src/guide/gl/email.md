@@ -179,7 +179,7 @@ Con **Xestiona servidores** (o rol Administrador teno por defecto), escolle
 os axustes. Ao retirar o servidor tamén borras os datos de acceso gardados. Se volves
 configuralo, introdúceos de novo.
 
-Nun servidor de produción, conserva un servidor de correo para enviar tíckets, o informe diario
+Nun servidor de produción, conserva un servidor de correo para enviar tíckets, avisos de pedidos listos para recoller, o informe diario
 e os recordatorios mensuais de horas. Para substituílo, escolle **Cambia o servidor de correo**.
 Se activaches o correo de Cloud de proba, Cloud pode enviar o
 [correo da conta](email.md#cloud-account-email). As vendas continúan.

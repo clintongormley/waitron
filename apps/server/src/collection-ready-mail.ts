@@ -41,23 +41,25 @@ async function collections(tx: Transaction, now: Date, id?: string) {
     .innerJoin(workingOrders, eq(workingOrders.id, collectionSchedule.orderId))
     .where(
       and(
-        eq(workingOrders.status, "settled"),
         isNull(workingOrders.collectedAt),
         isNull(collectionSchedule.cancelledAt),
         isNotNull(collectionSchedule.releasedAt),
-        gte(collectionSchedule.prepareAt, startAt),
-        lt(collectionSchedule.prepareAt, endAt),
         id === undefined
-          ? notExists(
-              tx
-                .select({ one: sql`1` })
-                .from(outgoingMail)
-                .where(
-                  eq(
-                    outgoingMail.dedupeKey,
-                    sql`'collection_ready:' || ${collectionSchedule.orderId}`,
+          ? and(
+              eq(workingOrders.status, "settled"),
+              gte(collectionSchedule.prepareAt, startAt),
+              lt(collectionSchedule.prepareAt, endAt),
+              notExists(
+                tx
+                  .select({ one: sql`1` })
+                  .from(outgoingMail)
+                  .where(
+                    eq(
+                      outgoingMail.dedupeKey,
+                      sql`'collection_ready:' || ${collectionSchedule.orderId}`,
+                    ),
                   ),
-                ),
+              ),
             )
           : eq(collectionSchedule.orderId, id),
       ),
@@ -71,10 +73,12 @@ async function collections(tx: Transaction, now: Date, id?: string) {
     const canHandOver = canHandOverCounterOrder(row, counts);
     return {
       ...row,
-      ready: waitingOrderReady(
-        { ...row, counts, canHandOver },
-        { started, wantedAt: row.wantedAt, now: now.getTime() },
-      ),
+      ready:
+        row.status === "settled" &&
+        waitingOrderReady(
+          { ...row, counts, canHandOver },
+          { started, wantedAt: row.wantedAt, now: now.getTime() },
+        ),
     };
   });
 }

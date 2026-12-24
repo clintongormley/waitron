@@ -18,7 +18,7 @@ import {
   setRoutingCell,
 } from "@waitron/venue-service";
 import { listCounterWaiting, markCollected } from "./working-order-counter.js";
-import { reopenInPlace } from "./testing/split-after-print-fixture.js";
+import { closeReopening, reopenInPlace } from "./testing/split-after-print-fixture.js";
 import { getHeldOrder, listHeldOrders } from "./working-order-held-read.js";
 import { requireEditableOrder } from "./working-order-edit-state.js";
 import { abandonHeldOrder } from "./working-order-held-write.js";
@@ -1597,6 +1597,24 @@ it.each(["cancel", "hand over"])("withdraws Ready before sending when staff %s",
   await pass(30000);
   expect(await rows()).toMatchObject([{ status: "cancelled" }]);
   expect(send).not.toHaveBeenCalled();
+});
+
+it("waits for a reopened collection bill to settle again before sending Ready", async () => {
+  const { pass, send, id, rows } = await collectionSender();
+  expect((await reopenInPlace(venue, id)).status).toBe(200);
+  await pass(30000);
+  expect(await rows()).toMatchObject([{ status: "pending", attempts: 0 }]);
+  closeReopening(venue, id);
+  await pass(60000);
+  expect(send).toHaveBeenCalledTimes(1);
+});
+
+it("keeps a queued Ready email across the business day boundary", async ({ onTestFinished }) => {
+  vi.setSystemTime(new Date("2026-12-24T03:49:50Z"));
+  onTestFinished(() => void vi.useRealTimers());
+  const { pass, send } = await collectionSender();
+  await pass(30000);
+  expect(send).toHaveBeenCalledTimes(1);
 });
 
 it("retries a clear refusal but never an uncertain Ready send", async () => {
