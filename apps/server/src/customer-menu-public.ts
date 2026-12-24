@@ -115,7 +115,11 @@ type PublicView = Pick<
       | {
           live: () => Promise<object>;
           check: (body: unknown) => Promise<object | CollectionRefusal>;
-          send: (body: unknown, serving: () => boolean) => Promise<object | CollectionRefusal>;
+          send: (
+            body: unknown,
+            serving: () => boolean,
+            language: string | undefined,
+          ) => Promise<object | CollectionRefusal>;
         }
       | undefined;
   };
@@ -482,7 +486,9 @@ export function createCustomerMenuApp(
         const wait = takeCollectionPlace(places);
         if (wait) return busy(wait);
         try {
-          const result = await (checking ? collection.check(body) : collection.send(body, serving));
+          const result = await (checking
+            ? collection.check(body)
+            : collection.send(body, serving, c.req.header("Accept-Language")));
           return serving() ? answered(result) : unavailable();
         } finally {
           places.active--;

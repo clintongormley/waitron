@@ -127,8 +127,10 @@ Rescheduling records the old and new activation times and the acting person in
 
 ## What a sold line freezes
 
-A line freezes its names and its gross price when it is added and never reads them from the menu
-again, so editing a product does not rewrite yesterday's receipt. A line eaten here files at the
+A line freezes its names and its gross price when it is added, so editing a product does not
+rewrite yesterday's receipt. A guest's phone looks product names up in the menu first
+(`guestLineNames`, `apps/server/src/guest-line-names.ts`); the table below says when it shows the
+frozen ones. A line eaten here files at the
 dine-in rate in force on the day of the sale, below. A line taken away freezes no rate: it files
 at its product's takeaway rate, read when the invoice is issued, and a takeaway set menu's price is
 divided between its dishes (below). `working_order_lines` and `sale_lines` each carry:
@@ -290,8 +292,8 @@ classification then (`working_order_lines.classification`), and issuance copies 
 
 Because both customer maps (`descriptions` and `variant_descriptions`) had their fallback applied
 *before* being frozen, neither falls back again at render time, except that
-`joinCustomerPresentationText` falls back to the variant's frozen staff name for a variant map with
-no text at all. The prep station names are frozen raw and fall back when drawn, through
+`joinCustomerPresentationText` and `savedNames` (`apps/server/src/collection-view.ts`) fall back to
+the variant's frozen staff name for a variant map with no text at all. The prep station names are frozen raw and fall back when drawn, through
 `kitchenPresentationName`.
 
 **A new options answer resolves its list and label independently.** `buildLineExtras` and
@@ -349,6 +351,8 @@ Where each one surfaces:
 | Till buttons and basket | the staff names | `apps/till/src/widgets/product-name.ts` |
 | A table tab's line list | the staff names, resolved server-side; each line also carries its customer-facing name (`customerName`), which this list does not show | `readTabLines`, `apps/server/src/stored-order-lines.ts` |
 | The guest's bill on the till | customer-facing names, resolved server-side | `readTabLines`, `apps/server/src/stored-order-lines.ts`; shown by `apps/till/src/widgets/guest-bill.ts` |
+| A guest's phone: the table bill and a collection order | customer-facing names in the phone's language where the venue offers it, else its default: the table bill from the area's current offers and its set menus' recorded copies, a collection order from the menu version it was placed on. Where those do not hold the product, the frozen names. Where they hold it with no text in either language, the table bill shows the menu's staff names and a collection order the frozen names, except that an extra sold as a variant shows the menu's staff names | `guestLineNames`, `apps/server/src/guest-line-names.ts` |
+| A copied collection order's dishes in the till's Find a bill | the frozen staff names and each answer's staff wording, resolved server-side | `collectionPreview`, `apps/server/src/collection-view.ts`; shown by `apps/till/src/widgets/copied-bill-dialog.ts` |
 | Sent on the till's table screen | the staff names, for each dish and each extra under it, resolved server-side | `readCurrentOrders`, `apps/server/src/order-group-reads.ts`, rendered by `apps/till/src/widgets/sent-orders.ts` |
 | The floor's informational chip for a held dish that cannot be added anew ("Unavailable: Steak") | the staff names, resolved server-side | `readPartySignals`, `apps/server/src/table-signals.ts` |
 | Till screens showing an options ANSWER | the reader each one names at the call site, kitchen or staff; the settled ticket instead shows the server's receipt preview | `optionAnswers`, `apps/till/src/widgets/option-snapshot.ts` |

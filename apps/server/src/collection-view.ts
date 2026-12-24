@@ -8,22 +8,25 @@ import {
   type Transaction,
 } from "@waitron/db";
 import {
-  readReceiptLanguage,
+  readRecordedDocuments,
   staffPresentationName,
   staffOptionSnapshotLabels,
 } from "@waitron/menu";
 import {
   centsToDecimal,
   formatNameWithQuantity,
-  joinCustomerPresentationText,
+  newCustomerText,
+  optionAnswersKey,
   resolveSnapshotText,
 } from "@waitron/shared";
 
 import { paidOnOldBox } from "./copied-bill-mark.js";
 import { payByOf } from "./collection-key.js";
+import { guestLineNames, readGuestLanguage } from "./guest-line-names.js";
 import { expiredOrder } from "./online-payment-result.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
 
+type Line = typeof workingOrderLines.$inferSelect;
 interface Dish {
   name: string;
   choices: string[];
@@ -31,12 +34,11 @@ interface Dish {
   cents: number;
 }
 
-/** What the guest sees of an order: no name or email, as its link can be passed on. Text is in the
- * venue's default content language when the line was written, the only one it keeps. */
+/** What the guest sees of an order: no name or email, as its link can be passed on. */
 export async function collectionOrderView<Payment>(
   tx: Transaction,
   orderId: string,
-  { now, payment }: { now: Date; payment: Payment | null },
+  { now, payment, language }: { now: Date; payment: Payment | null; language: string | undefined },
 ) {
   const [row] = await tx
     .select({
@@ -76,7 +78,7 @@ export async function collectionOrderView<Payment>(
     number: paid ? order.number : null,
     state,
     readyAt: order.readyAt,
-    dishes: await readDishes(tx, orderId),
+    dishes: await readDishes(tx, orderId, { language }),
     total,
     paid: order.paidOnOldBox
       ? total
@@ -90,7 +92,7 @@ export async function collectionOrderView<Payment>(
 }
 
 export async function collectionPreview(tx: Transaction, orderId: string) {
-  const dishes = await readDishes(tx, orderId, true);
+  const dishes = await readDishes(tx, orderId, "staff");
   return dishes.map(({ name, quantity, choices }) => ({
     name,
     quantity: String(quantity),
@@ -99,40 +101,106 @@ export async function collectionPreview(tx: Transaction, orderId: string) {
   }));
 }
 
-async function readDishes(tx: Transaction, orderId: string, staff = false) {
+type LineNames = (
+  line: Line,
+  extras: readonly Line[],
+) => { name: string; options: string[]; extras: string[] };
+
+const staffLineNames: LineNames = (line, extras) => ({
+  name: staffPresentationName(line),
+  options: staffOptionSnapshotLabels(line.optionSnapshots ?? []),
+  extras: extras.map(staffPresentationName),
+});
+
+async function guestNamesOf(
+  tx: Transaction,
+  lines: readonly Line[],
+  language: string | undefined,
+): Promise<LineNames> {
+  const guest = await readGuestLanguage(tx, language);
+  const documents = await readRecordedDocuments(
+    tx,
+    lines.flatMap((line) => line.menuVersionId ?? line.setMenuVersionId ?? []),
+  );
+  const offerOf = ({ menuItemId, menuVersionId }: Line) => {
+    const { offers = {}, setMenus: sets = {} } = documents.get(menuVersionId ?? "") ?? {};
+    return [{ offers }, ...Object.values(sets)].map((m) => m.offers[menuItemId!]).find(Boolean);
+  };
+  const savedNames = ({ descriptions, variantDescriptions, variantName }: Line) => {
+    const [name, variant] = [descriptions, variantDescriptions ?? {}].map((names) =>
+      resolveSnapshotText(names, guest.locale, guest.fallback),
+    );
+    const saved = { name: name!, variantName: variant || variantName };
+    return { name: staffPresentationName(saved), saved };
+  };
+  return (line, extras) => {
+    const held = { ...line, ...savedNames(line) };
+    const names = guestLineNames(
+      offerOf(line),
+      held,
+      extras.map((extra) => ({ ...extra, ...savedNames(extra), listId: extra.extraListId })),
+      guest,
+    );
+    const set = documents.get(line.setMenuVersionId ?? "")?.setMenus?.[line.setMenuId!];
+    return set
+      ? {
+          ...names,
+          name: newCustomerText(set.terms.names, held.name, guest.locale, guest.languages),
+        }
+      : names;
+  };
+}
+
+async function readDishes(
+  tx: Transaction,
+  orderId: string,
+  reader: "staff" | { language: string | undefined },
+) {
   const lines = await tx
     .select()
     .from(workingOrderLines)
     .where(eq(workingOrderLines.workingOrderId, orderId))
     .orderBy(workingOrderLines.lineNo);
-  const { locale } = await readReceiptLanguage(tx);
-  const read = (line: (typeof lines)[number]): Dish => {
-    const { id, descriptions, variantDescriptions, variantName, optionSnapshots, quantity } = line;
-    const names = joinCustomerPresentationText(descriptions, variantDescriptions, variantName);
+  const namesOf =
+    reader === "staff" ? staffLineNames : await guestNamesOf(tx, lines, reader.language);
+  const read = (line: Line): Dish => {
+    const { id, quantity } = line;
+    const extras = lines.filter((part) => part.parentLineId === id);
+    const names = namesOf(line, extras);
     const dish: Dish = {
-      name: staff ? staffPresentationName(line) : resolveSnapshotText(names, locale, locale),
-      choices: staff
-        ? staffOptionSnapshotLabels(optionSnapshots ?? [])
-        : (optionSnapshots ?? []).map((o) =>
-            resolveSnapshotText(o.labelCustomerName ?? o.labelName, locale, locale),
-          ),
+      name: names.name,
+      choices: [
+        ...names.options,
+        ...extras.map((e, i) =>
+          formatNameWithQuantity(String(e.quantity / 1000), names.extras[i]!),
+        ),
+      ],
       quantity: quantity / 1000,
-      cents: line.lineTotal,
+      cents: extras.reduce((sum, extra) => sum + extra.lineTotal, line.lineTotal),
     };
     for (const part of lines) {
-      if (part.parentLineId !== id && part.setMenuLineId !== id) continue;
+      if (part.setMenuLineId !== id) continue;
       const { name, choices, cents, quantity } = read(part);
       dish.choices.push(formatNameWithQuantity(String(quantity), name), ...choices);
       dish.cents += cents;
     }
     return dish;
   };
+  const keyOf = (line: Line): string => {
+    const parts = lines.filter((p) => p.parentLineId === line.id || p.setMenuLineId === line.id);
+    return JSON.stringify([
+      line.productId ?? line.setMenuId,
+      line.extraListId,
+      optionAnswersKey(line.optionSnapshots),
+      parts.map((part) => `${part.quantity} ${keyOf(part)}`).sort(),
+    ]);
+  };
   // Portions ordered together are stored apart.
   const dishes = new Map<string, Dish>();
   for (const line of lines) {
     if (line.parentLineId || line.setMenuLineId) continue;
     const dish = read(line);
-    const key = JSON.stringify([dish.name, dish.choices]);
+    const key = reader === "staff" ? JSON.stringify([dish.name, dish.choices]) : keyOf(line);
     const same = dishes.get(key);
     if (same) {
       same.quantity += dish.quantity;

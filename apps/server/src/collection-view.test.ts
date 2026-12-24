@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { and, eq, isNotNull } from "drizzle-orm";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import {
   collectionSchedule,
@@ -9,18 +9,26 @@ import {
   sales,
   saveSettings,
   withTransaction,
+  type Transaction,
+  workingOrderLines,
   workingOrders,
 } from "@waitron/db";
 import { seedDepartmentReceipt } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   addProductToMenu,
+  addSetMenuDishes,
   createExtraList,
   createMenu,
   createOptionList,
   createProduct,
+  menuItems,
+  requireMenuRoot,
+  sectionMembers,
+  setProductVariants,
   setTakeawayVatRate,
   updateMenuDetails,
+  updateOptionList,
   updateProduct,
   writeContentLanguages,
   writeProductModifiers,
@@ -36,7 +44,7 @@ import {
   setRoutingCell,
 } from "@waitron/venue-service";
 import { placeCollectionOrder } from "./collection-send.js";
-import { collectionOrderView } from "./collection-view.js";
+import { collectionOrderView, collectionPreview } from "./collection-view.js";
 import { collectionLive, createPublicMenuView } from "./customer-menu-public-view.js";
 import { readReceiptEmailDocument } from "./invoice-document.js";
 import { startOnlinePayment } from "./online-payment.js";
@@ -98,9 +106,9 @@ async function place(body: ReturnType<typeof order>) {
   return reply.workingOrderId;
 }
 
-const view = (id: string) =>
+const view = (id: string, language?: string) =>
   withTransaction(suite.db, (tx) =>
-    collectionOrderView(tx, id, { now: new Date(), payment: null }),
+    collectionOrderView(tx, id, { now: new Date(), payment: null, language }),
   );
 
 function pay(workingOrderId: string, amount = "25.00", state: "paid" | "pending" = "paid") {
@@ -232,6 +240,177 @@ it("lists dishes and set menus with their choices, adding up to the total", asyn
   expect(await view(id)).toMatchObject({ state: "received", dishes, total: "70.00" });
 });
 
+const inEach = (text: string, en = `${text} en`) => ({ es: `${text} es`, ca: `${text} ca`, en });
+const rename = async (tx: Transaction, name: string, text: string, en?: string) =>
+  updateProduct(tx, await productOf(name), { customerName: inEach(text, en) });
+const doneness = (rare: string, english?: string) => ({
+  ...{ name: "Doneness", customerName: null, defaultLabelId: null, active: true },
+  labels: [
+    { name: rare, customerName: inEach("Pink", english), available: true },
+    { name: "Well done", customerName: inEach("Brown", english), available: true },
+  ],
+});
+type Text = Record<string, string>;
+async function largeOf(tx: Transaction, name: string, customerName: Text, unitPrice: string) {
+  const large = { name: "Large", customerName, kitchenName: null, image: null };
+  const sizes = [{ ...large, unitPrice, available: true }];
+  return (await setProductVariants(tx, await productOf(name), sizes, "es"))[0]!.id;
+}
+type Options = { kind: "options"; id: string }[];
+/** Two beers from one list per price, all offered with the steak. */
+async function extrasOf(tx: Transaction, beer: string, prices: string[], options: Options = []) {
+  const lists: { kind: "extras"; id: string }[] = [];
+  for (const price of prices) {
+    const items = [{ productId: beer, maxQuantity: 2, price }];
+    const list = { name: `Beer at ${price}`, minPicks: 0, maxPicks: 2, items };
+    lists.push({ kind: "extras", id: (await createExtraList(tx, list, "es")).id });
+  }
+  await writeProductModifiers(tx, await productOf("Steak"), [...options, ...lists]);
+  return lists.map(({ id }) => ({ listId: id, picks: [{ productId: beer, quantity: 2 }] }));
+}
+const two = (name: string) => formatNameWithQuantity("2", name);
+const dish = (name: string, quantity = 1) => ({
+  ...{ ...steak(quantity), key: name },
+  ...pick(lunch.venue.offerFor(name)),
+});
+async function translatedMenu(tx: Transaction, english?: string) {
+  await rename(tx, "Small beer", "Beer");
+  await rename(tx, "Steak", "Steak");
+  await rename(tx, "Tarta", "Cake", english);
+  const cooked = await createOptionList(tx, doneness("Rare", english), "es");
+  const beer = await productOf("Small beer");
+  const beers = await extrasOf(tx, beer, ["1.50"], [{ kind: "options", id: cooked.id }]);
+  const set = await setMenuOnFullMenu(tx, lunch.menuId, await productOf("Tarta"));
+  await updateMenuDetails(tx, set.menuId, { names: inEach("Deal") });
+  const answer = (label: number) => [{ listId: cooked.id, labelId: cooked.labels[label]!.id }];
+  const deal = (menuItemId = set.menuItemId) => ({
+    ...{ key: "set", kind: "set_menu", setMenuId: set.menuId, picks: [pick(menuItemId)] },
+  });
+  return { set, cooked, answer, beers, deal };
+}
+
+it("names a dish, variant, answer, extra and set menu in the guest's language, from the menu it was ordered on", async () => {
+  const { body, cooked } = await withTransaction(suite.db, async (tx) => {
+    const { cooked, answer, beers, deal } = await translatedMenu(tx);
+    const variantId = await largeOf(tx, "Steak", inEach("Big"), "25.00");
+    const version = await publishWorkingMenu(tx, lunch.menuId);
+    const choices = { variantId, options: answer(0), extras: beers };
+    return { body: order(version, [{ ...steak(2), ...choices }, deal()], "70.00"), cooked };
+  });
+  const id = await place(body);
+  const dishes = (language: string) => [
+    {
+      name: `Steak ${language} (Big ${language})`,
+      choices: [`Pink ${language}`, two(`Beer ${language}`)],
+      quantity: 2,
+      price: "56.00",
+    },
+    { name: `Deal ${language}`, choices: [`Cake ${language}`], quantity: 1, price: "14.00" },
+  ];
+  const shown = async () => {
+    const seen: object[] = [];
+    for (const asked of ["en-GB,es;q=0.5", "ca", "fr", undefined])
+      seen.push((await view(id, asked)).dishes);
+    return seen;
+  };
+  const expected = ["en", "ca", "es", "es"].map(dishes);
+  expect.soft(await shown(), "as ordered").toEqual(expected);
+  const later = await withTransaction(suite.db, async (tx) => {
+    await rename(tx, "Steak", "Sirloin");
+    await updateOptionList(tx, cooked.id, doneness("Blue"), "es");
+    const { sectionId, childSectionId } = sectionMembers;
+    const root = eq(sectionId, await requireMenuRoot(tx, lunch.menuId));
+    await tx.delete(sectionMembers).where(and(root, isNotNull(childSectionId)));
+    return publishWorkingMenu(tx, lunch.menuId);
+  });
+  vi.setSystemTime(at("20:30"));
+  expect.soft(await shown(), "published again and closed").toEqual(expected);
+  // Moved, because an order's own version always holds what was ordered.
+  const move = suite.db.update(workingOrderLines).set({ menuVersionId: later });
+  await move.where(isNotNull(workingOrderLines.menuVersionId));
+  const [sirloin, deal] = (await view(id, "en")).dishes;
+  expect(sirloin).toMatchObject({
+    name: "Sirloin en (Big en)",
+    choices: ["Pink es", two("Beer en")],
+  });
+  expect(deal).toMatchObject({ name: "Deal en", choices: ["Cake es"] });
+});
+
+it("keeps apart what differs under one English name, and names a dish made into a set menu", async () => {
+  const { version, answer, beers, deal, octopus } = await withTransaction(suite.db, async (tx) => {
+    const made = await translatedMenu(tx, "Same");
+    for (const name of ["House salad", "Croquettes", "Octopus"])
+      await rename(tx, name, name, "Same");
+    const productId = await productOf("Octopus");
+    const { courseId } = made.set;
+    await tx.update(products).set({ courseId }).where(eq(products.id, productId));
+    await addSetMenuDishes(tx, made.set.menuId, [{ productId, excludedVariantIds: [] }]);
+    const offered = await tx.select().from(menuItems).where(eq(menuItems.menuId, made.set.menuId));
+    const octopus = offered.find((item) => item.productId === productId)!.id;
+    return { ...made, octopus, version: await publishWorkingMenu(tx, lunch.menuId) };
+  });
+  const { cfg } = lunch.venue;
+  const area = { zoneId: lunch.zoneId, now: () => new Date(), collection: { ring } };
+  const menu = createPublicMenuView(suite.db, cfg.locale, area, cfg);
+  onTestFinished(menu.close);
+  const names = async (total: string, ...dishes: object[]) => {
+    const { send } = menu.ordering!.collection!;
+    const keyed = dishes.map((dish, key) => ({ ...dish, key: `${key}` }));
+    const sent = await send(order(version, keyed, total), () => true, "en");
+    if (!("order" in sent)) throw new Error(JSON.stringify(sent));
+    return sent.order.dishes.map((d) => [d.quantity, d.name, ...d.choices].join(", "));
+  };
+  const [rare, well] = [0, 1].map((label) => ({ ...steak(), options: answer(label) }));
+  const salads = [dish("House salad", 3), dish("Croquettes")];
+  expect.soft(await names("46.00", ...salads)).toEqual(["3, Same", "1, Same"]);
+  const steaks = [rare!, rare!, well!, { ...rare!, extras: beers }];
+  const cooked = ["2, Steak en, Same", "1, Steak en, Same", `1, Steak en, Same, ${two("Beer en")}`];
+  expect.soft(await names("103.00", ...steaks)).toEqual(cooked);
+  const deals = ["2, Deal en, Same", "1, Deal en, Same"];
+  expect.soft(await names("42.00", deal(), deal(octopus), deal())).toEqual(deals);
+  expect.soft(await names("14.00", dish("Tarta"))).toEqual(["1, Deal en, Same"]);
+});
+
+it("keeps the saved name of each half and extra with no text in the guest's or the new default language", async () => {
+  const body = await withTransaction(suite.db, async (tx) => {
+    const sized = async (name: string, customerName: Text, large: Text) => {
+      await updateProduct(tx, await productOf(name), { customerName });
+      return { ...dish(name), variantId: await largeOf(tx, name, large, "10.00") };
+    };
+    const beer = await productOf("Small beer");
+    await updateProduct(tx, beer, { customerName: { es: "Beer es" } });
+    const extras = await extrasOf(tx, beer, ["1.50"]);
+    const steaks = { ...(await sized("Steak", { es: "Steak es" }, { en: "Big en" })), extras };
+    const croquettes = await sized("Croquettes", { en: "Croquettes en" }, { es: "Big es" });
+    return order(await publishWorkingMenu(tx, lunch.menuId), [steaks, croquettes], "23.00");
+  });
+  const id = await place(body);
+  const languages = { defaultLanguage: "ca", languages: ["es", "ca", "en"] };
+  await withTransaction(suite.db, (tx) => writeContentLanguages(tx, languages));
+  expect((await view(id, "en")).dishes).toMatchObject([
+    { name: "Steak es (Big en)", choices: [two("Beer es")] },
+    { name: "Croquettes en (Big es)" },
+  ]);
+});
+
+it("names both halves of an extra, kept apart for the guest but not for staff when picked from two lists at different prices", async () => {
+  const body = await withTransaction(suite.db, async (tx) => {
+    await rename(tx, "Small beer", "Beer");
+    const large = await largeOf(tx, "Small beer", inEach("Big"), "2.00");
+    const beers = await extrasOf(tx, large, ["1.50", "2.50"]);
+    const dishes = beers.map((beer, key) => ({ ...steak(), key: `${key}`, extras: [beer] }));
+    return order(await publishWorkingMenu(tx, lunch.menuId), dishes, "58.00");
+  });
+  const beer = { choices: [two("Beer en (Big en)")], quantity: 1 };
+  const id = await place(body);
+  expect((await view(id, "en")).dishes).toMatchObject([
+    { ...beer, price: "28.00" },
+    { ...beer, price: "30.00" },
+  ]);
+  const preview = await withTransaction(suite.db, (tx) => collectionPreview(tx, id));
+  expect(preview).toMatchObject([{ quantity: "2" }]);
+});
+
 it("emails a receipt at the takeaway rate, where eating in pays 10%, and in the guest's language", async () => {
   await suite.db.update(departments).set({ dining: "eat_in" });
   const steakId = await productOf("Steak");
@@ -262,13 +441,13 @@ it("answers a sent order, and its repeat, with the same key and the order as it 
   const { send, check } = menu.ordering!.collection!;
   const body = order(await publish());
   expect(await check(body)).toMatchObject({ total: "25.00", differences: [] });
-  const first = await send(body, () => true);
+  const first = await send(body, () => true, undefined);
   const waiting = { state: "waiting_for_payment", total: "25.00", payment: null };
   expect(first).toEqual({ orderKey: expect.any(String), order: expect.objectContaining(waiting) });
   vi.setSystemTime(at("12:41"));
   const expired = expect.objectContaining({ state: "expired" });
-  expect(await send(body, () => true)).toEqual({ ...first, order: expired });
-  const stopped = await send(order(body.menuVersionId), () => false);
+  expect(await send(body, () => true, undefined)).toEqual({ ...first, order: expired });
+  const stopped = await send(order(body.menuVersionId), () => false, undefined);
   expect(stopped).toMatchObject({ status: 503 });
 });
 

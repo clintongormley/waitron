@@ -1541,7 +1541,9 @@ it("Paid closes a copied collection without charging again", async () => {
   ]);
   const { collectionOrderView } = await import("./collection-view.js");
   for (const now of [new Date(deadline - 1), new Date(deadline)]) {
-    const view = await inTx(venue, (tx) => collectionOrderView(tx, id, { now, payment: null }));
+    const view = await inTx(venue, (tx) =>
+      collectionOrderView(tx, id, { now, payment: null, language: undefined }),
+    );
     expect
       .soft(view)
       .toMatchObject({ state: "received", number: expect.any(Number), paid: "25.00", payBy: null });

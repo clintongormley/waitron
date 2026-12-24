@@ -7,8 +7,6 @@ import { diningTables, parties, floorZones, tableMerges, type Transaction } from
 import type { FloorAnnotator } from "@waitron/module";
 import {
   AppError,
-  matchLocale,
-  parseAcceptLanguage,
   decimalToCents,
   stringToThousandths,
   centsToDecimal,
@@ -16,15 +14,15 @@ import {
   grossOf,
   sumDecimals,
   resolveSnapshotText,
-  newCustomerPresentation,
   newCustomerText,
 } from "@waitron/shared";
 import { readBillLines, type TabLine } from "./stored-order-lines.js";
+import { guestLineNames, readGuestLanguage } from "./guest-line-names.js";
 import { readBillsSetMenus } from "./set-menu-bill.js";
 import { SCREEN_DARK_MS, stationScreenSightings } from "./station-outputs-down.js";
 import { asksNoNewAnswer } from "./modifier-selection.js";
 import { offerModifiers } from "./working-order-pricing.js";
-import { readContentLanguages, readLiveDocuments, readReceiptLanguage } from "@waitron/menu";
+import { readLiveDocuments } from "@waitron/menu";
 import { VENUE_SERVICE } from "./modules.js";
 import { tableCondition } from "./working-order-table-state.js";
 
@@ -151,13 +149,8 @@ async function guestCourses(
   language?: string,
   phoneId?: string,
 ) {
-  const { locale: fallback } = await readReceiptLanguage(tx);
-  const languages = await readContentLanguages(tx, fallback);
-  const locale = matchLocale(
-    parseAcceptLanguage(language),
-    languages.languages,
-    languages.defaultLanguage,
-  );
+  const guest = await readGuestLanguage(tx, language);
+  const { locale, languages, fallback } = guest;
   const lines = await readBillLines(tx, billId, locale, phoneId, languages.defaultLanguage);
   if (!lines.length) return { courses: [], setMenus: [], discount: "0.00" };
   const { setMenus: sets, setMenuCopies } = (await readBillsSetMenus(tx, [billId], "recorded")).get(
@@ -242,37 +235,13 @@ async function guestCourses(
     dishes: group.map((line) => {
       const { children, amount, setMenu, shownQuantity, cancelledQuantity } = line;
       const offer = line.menuItemId ? byItem.get(line.menuItemId) : undefined;
-      const variant = offer?.variants.find((v) => v.id === line.productId);
-      const name =
-        offer && (line.parentProductId ? variant : offer.productId === line.productId)
-          ? newCustomerPresentation(
-              {
-                ...offer,
-                variantName: variant?.name ?? null,
-                variantCustomerName: variant?.customerName ?? null,
-                variantKitchenName: variant?.kitchenName ?? null,
-              },
-              locale,
-              languages,
-            )
-          : line.customerName;
+      const names = guestLineNames(
+        offer,
+        { ...line, name: line.customerName },
+        children.map((child) => ({ ...child, name: child.customerName })),
+        guest,
+      );
       const options = offer ? lists.get(offer.id)! : [];
-      const choices = (line.optionSnapshots ?? []).map((o) => {
-        const list = options.find((l) => l.id === o.listId);
-        const label = list?.labels.find((candidate) =>
-          asksNoNewAnswer([list], [{ listId: list.id, labelId: candidate.id }], [o]),
-        );
-        const saved = resolveSnapshotText(o.labelCustomerName ?? o.labelName, locale, fallback);
-        return newCustomerText(label?.customerName ?? null, saved, locale, languages);
-      });
-      for (const child of children) {
-        const list = offer?.offeredModifiers.find((l) => l.id === child.listId);
-        const item =
-          list?.kind === "extras" && list.items.find((i) => i.productId === child.productId);
-        choices.push(
-          item ? newCustomerPresentation(item.presentation, locale, languages) : child.customerName,
-        );
-      }
       const state = line.servedAt
         ? "served"
         : line.waitsInHeldGroup
@@ -284,8 +253,8 @@ async function guestCourses(
               : "sent";
       return {
         lineId: line.id,
-        name,
-        choices,
+        name: names.name,
+        choices: [...names.options, ...names.extras],
         quantity: shownQuantity,
         ...(line.unitName && { unit: resolveSnapshotText(line.unitName, locale, fallback) }),
         cancelledQuantity,
