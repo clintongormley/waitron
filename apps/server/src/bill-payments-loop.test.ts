@@ -31,6 +31,7 @@ import { ordersWithUnfiledPayment } from "./till-sale.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { randomUUID } from "node:crypto";
 import { and, eq, isNull, sql } from "drizzle-orm";
+import { letTheTillPrintReceipts } from "./testing/receipt-printing-till.js";
 import { setReceiptContact } from "./testing/full-invoice-give-back.js";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -1855,7 +1856,10 @@ async function claimLatePayment(id: string, now: Date) {
 it.each(["late refund", "now", "lost reply", "declined", "collected", "handover", "refunded"])(
   "requires the whole card payment including the tip to cancel a collection (%s)",
   async (scenario) => {
-    await inTx(venue, (tx) => setReceiptContact(tx, "venue@example.test"));
+    await letTheTillPrintReceipts(venue);
+    await inTx(venue, (tx) =>
+      setReceiptContact(tx, scenario === "now" ? undefined : "venue@example.test"),
+    );
     onTestFinished(() => inTx(venue, (tx) => setReceiptContact(tx)));
     const stations = await venue.db.select().from(kitchenStations);
     const printer = await newPrinter(venue);

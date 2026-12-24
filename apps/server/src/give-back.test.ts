@@ -4034,9 +4034,9 @@ describe("POST …/give-back on a card reader", () => {
       const id = correction!.correctiveSaleId!;
       const attempts = venue.db.all(sql`select recipient, status from invoice_deliveries
         where sale_id=${id} and medium='email'`);
-      expect(attempts).toEqual([{ recipient, status: route === "email" ? "queued" : "failed" }]);
+      expect(attempts).toEqual([{ recipient, status: online ? "queued" : "failed" }]);
       expect(correctiveJobsOf(id)).toHaveLength(0);
-      expect(await alertsOf(venue, id)).toEqual(route === "email" ? [] : ["failed"]);
+      expect(await alertsOf(venue, id)).toEqual(online ? [] : ["failed"]);
     },
   );
 

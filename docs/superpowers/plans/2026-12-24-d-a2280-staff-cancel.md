@@ -44,7 +44,7 @@ On 24 December at 03:34 the watcher cleared showing the balance after **Check ag
 ```text
 Land-check:
 product: 280-500
-tests: 260-680
+tests: 260-725
 files:
 - apps/server/src/bill-reopen.ts
 - apps/server/src/errors.ts
