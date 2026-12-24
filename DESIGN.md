@@ -475,6 +475,11 @@ be found is solid teal from the start.
   `field-underline` along the bottom. The label rests in the middle while the field is empty,
   then floats small at the top left. Product descriptions start at two lines and grow with the
   text in browsers that support CSS field sizing.
+  On a guest's menu whose style sets a page colour, the box takes a tint of that page colour instead
+  of teal, always visibly different from the page: where the two would be nearly the same shade, the
+  box moves a clear step away. With no page colour it stays teal-tinted (owner, 24 Dec 2026 09:49,
+  "Sandboxes.", for Name and Email on the cream menu; every other field and page colour is the
+  watcher's reading; A2280, #7033).
 - **Focus:** the bottom line thickens to 2px of Waitron Teal and the label turns teal. Focused by
   keyboard, the field also shows the focus ring beside that line (Patterns, "Focus ring"). A boxed
   field has no bottom line: its border thickens to 2px of Waitron Teal instead, with no ring
@@ -1054,11 +1059,11 @@ file alone is in `docs/superpowers/specs/`.
 
 ### Page banner and notices
 
-- **Use:** `wt-banner` (`packages/ui/src/components/wt-banner.ts`): one message across the page, at most one action. `wt-banner tone="neutral"` is the grey status strip, used only for a kitchen device's profile change (The kitchen device header). `tone="warning"` is the amber warning strip: edge to edge on the till's orders, and with medium corners inside a Dashboard page (Sales & takings, Cloud services). `wt-notice`: a short message beside its subject that fades after a few seconds, or stays with `duration="0"`. `wt-toast`: a dismissible message for success or information, and the Undo bar, with a thin border all round and no coloured stripe; never an error, which is the red line or the floating red box (Refusal line), except a refused Save of the tax-office file, which stays an error toast until A2037 places it (watcher, 20 Dec 2026, A2125, #6507; not an owner decision). On a table's order and a Counter order it sits in the order's column, above any refusal; at every width the page's colour shows behind it, and the foot's white starts at its own top line (lane P's reads of #6138 and #6155, not an owner decision). On a table's order, dishes ready to collect show only as the shared warning strip at the top of that order ("Collect from Bar" when the station is known, or "1 ready" / «1 listo» without it), which stays while they wait and shows only on its own order while it is open; a dish marked ready never brings up a timed notice or anything else that pops up, on that order or while staff are elsewhere (owner, 19 Dec 2026 19:19, removing the timed Ready notice and strip). When staff open an order whose bill has been requested, "Bill requested" («Cuenta pedida») shows as a timed `wt-toast` in the order's foot, in the Undo bar's place; a request that arrives while the order is already open shows no notice. It sits above any Undo bar and any red line, 12 px in from the column's sides, level with the buttons' edges, 12 px above an Undo bar or else 10 px above the foot's line. No dish row or course action sits under it, so its ✕ is never over Fire or Serve all. While it shows over an order whose dishes are all sent, the order opens with the cut course's heading whole, even if that leaves at most one row to scroll to. It fades after 4 seconds, and it does not show while the on-screen keyboard is up or while dishes are being selected. For 400 ms after the foot's buttons change, a tap on them does nothing; a change of amount alone does not start this. A menu tile's hover border shows only on a device with a mouse. (Ready: owner, 19 Dec 2026 19:19. The rest: the watcher, 17 Dec 2026 23:07, 23:27 and 23:32, and 18 Dec 00:09, A1984 §8.3, #6406; not an owner decision.) A successful Send on the till shows no notice (owner, 11 Dec 2026). When a refund ends a cancelled bill, its result ("Refunded: €8.00. Hand it over in cash.") shows in the order's message box for any refund method and stays until staff close it with ✕; other results fade on their own. The till whose refund ended the bill does not also say the bill is no longer at the table; other tills still do (the watcher, 17 Dec 2026 05:02 and 06:14, A1986, #6294). Leaving a new Counter order with no name, by Back or the counter button, parks it at the device's counter, and back on the Counter's list the shared `wt-toast` says "Parked as No. 31 at Downstairs bar" («Aparcado como N.º 31 en Bar de abajo»), with its ✕ and no tick, at least 8 px above the list's New order row, never over it (A2110 spec §6, frame 1b; the shared toast in place of the frame's dark bar and tick, the owner landing #6464 with that line, 20 Dec 2026). Till: `till-notice-strip` (`apps/till/src/widgets/notice-strip.ts`), the box's staff notices as one line above the screen with "+N".
+- **Use:** `wt-banner` (`packages/ui/src/components/wt-banner.ts`): one message across the page, at most one action. `wt-banner tone="neutral"` is the grey status strip, used only for a kitchen device's profile change (The kitchen device header). `tone="warning"` is the amber warning strip: edge to edge on the till's orders, and with medium corners inside a Dashboard page (Sales & takings, Cloud services). `wt-notice`: a short message beside its subject that fades after a few seconds, or stays with `duration="0"`. `wt-toast`: a dismissible message for success or information, and the Undo bar, with a thin border all round and no coloured stripe; never an error, which is the red line or the floating red box (Refusal line), except a refused Save of the tax-office file, which stays an error toast until A2037 places it (watcher, 20 Dec 2026, A2125, #6507; not an owner decision). On a table's order and a Counter order it sits in the order's column, above any refusal; at every width the page's colour shows behind it, and the foot's white starts at its own top line (lane P's reads of #6138 and #6155, not an owner decision). On a table's order, dishes ready to collect show only as the shared warning strip at the top of that order ("Collect from Bar" when the station is known, or "1 ready" / «1 listo» without it), which stays while they wait and shows only on its own order while it is open; a dish marked ready never brings up a timed notice or anything else that pops up, on that order or while staff are elsewhere (owner, 19 Dec 2026 19:19, removing the timed Ready notice and strip). When staff open an order whose bill has been requested, "Bill requested" («Cuenta pedida») shows as a timed `wt-toast` in the order's foot, in the Undo bar's place; a request that arrives while the order is already open shows no notice. It sits above any Undo bar and any red line, 12 px in from the column's sides, level with the buttons' edges, 12 px above an Undo bar or else 10 px above the foot's line. No dish row or course action sits under it, so its ✕ is never over Fire or Serve all. While it shows over an order whose dishes are all sent, the order opens with the cut course's heading whole, even if that leaves at most one row to scroll to. It fades after 4 seconds, and it does not show while the on-screen keyboard is up or while dishes are being selected. For 400 ms after the foot's buttons change, a tap on them does nothing; a change of amount alone does not start this. A menu tile's hover border shows only on a device with a mouse. (Ready: owner, 19 Dec 2026 19:19. The rest: the watcher, 17 Dec 2026 23:07, 23:27 and 23:32, and 18 Dec 00:09, A1984 §8.3, #6406; not an owner decision.) A successful Send on the till shows no notice (owner, 11 Dec 2026). When a refund ends a cancelled bill, its result ("Refunded: €8.00. Hand it over in cash.") shows in the order's message box for any refund method and stays until staff close it with ✕; other results fade on their own. The till whose refund ended the bill does not also say the bill is no longer at the table; other tills still do (the watcher, 17 Dec 2026 05:02 and 06:14, A1986, #6294). Leaving a new Counter order with no name, by Back or the counter button, parks it at the device's counter, and back on the Counter's list the shared `wt-toast` says "Parked as No. 31 at Downstairs bar" («Aparcado como N.º 31 en Bar de abajo»), with its ✕ and no tick, at least 8 px above the list's New order row, never over it (A2110 spec §6, frame 1b; the shared toast in place of the frame's dark bar and tick, the owner landing #6464 with that line, 20 Dec 2026). Till: `till-notice-strip` (`apps/till/src/widgets/notice-strip.ts`), the box's staff notices as one line above the screen with "+N". On a preparation box whose restaurant has gone live on another box, it says "This restaurant now sells on another box" («Este restaurante ya vende en otro servidor») in amber, with no second half, for as long as that is so. It comes after any clock or disk notice, so it may sit behind "+N"; the PIN screen shows it too, as the last line.
 - **Cloud services, before the switch to live sales:** on the main box only, one `wt-banner tone="warning"` for each menu whose printed address will open no menu after the switch, in normal-weight words, 16 px under the card's content and 8 px apart, 16 px above Connect to Cloud (or Sign in to Waitron Cloud), and above Check connection and Connect this venue. A refusal at Connect this venue sits under it; one at Connect to Cloud stays above the card's introduction. It reads "[menu]: links and printed QR codes for /[address] will stop working when you connect." («[menu]: los enlaces y los códigos QR impresos de /[address] dejarán de funcionar al conectar.») and stops nobody (owner, 23 Dec 2026: the warning, 11:49, "Land it, add a warning"; its look at Connect this venue, 18:17, "Land it when green (Recommended)"; the main box only, lane A's, not an owner decision; A2314, #6991).
 - **Station's Changes to orders:** one row per change on the card surface, a 1 px border all round in the border colour with medium corners and no coloured edge, its kind in bold with its icon, then the dish, order and table, then the dish's note and the guest's red allergy lines, and its own Got it («Entendido») button at the row's end (below on a phone). "Allergy changed" carries the warning triangle in the label's colour, growing with the board's text size. Drawn in `apps/till/src/widgets/station-queue.ts`, not `wt-toast` (reason in shared-pieces.md). No frame; the watcher, 14 Dec 2026, after lane P's read of A1998, built in #6609; not an owner decision.
 - **The kitchen boards' Undo bar (Station and Pass):** after a whole-card move on Station (Start, Start all, Ready, All ready or Back to Preparing) or Ready or Fire on the Pass, the shared `undoBar` (`wt-toast variant="bar"`; its place and colours in `apps/till/src/screens/kitchen-undo.ts`) shows for five seconds. A newer whole-card move replaces it. It names the table by its short name, once however many of its bills moved and without their names, and joins the tables of different bills with "·"; a counter order by its name; and any other order by its number, "#3". A named counter order being taken to a table shows the table, then its name. The course follows; when there are two or more, the Pass joins them with "+" and Station leaves them out. It is centred 26 px above the bottom edge, or higher so that it clears the till's bottom bar where one shows, always above any refusal box, and at least 60 px tall. It is dark on a light board and light on a dark board, with no border and the shared 8 px corners; on a phone it keeps 12 px clear at each side. Its words are 19 px semibold, "D3 · Sharing plates moved to Preparing" («D3 · Para compartir ha pasado a Preparando») or, after Fire, "D3 · Sharing plates fired" («D3 · Para compartir en marcha»), with Undo («Deshacer») at the right in 19 px extra bold, sky blue on the dark bar and teal `#007392` on the light one; both follow the board's Text size. The board does not scroll or jump, and while the bar shows, the last card can be scrolled clear of it. The till's other Undo bars stay dark in both themes.
-- **Owner decision:** notice strip, 12 Oct 2026, `2026-10-19-a798-degraded-trading-design.md` §6; Undo bar, 2 Dec 2026, one-of-each spec, Round 11; on Station and the Pass, spec `2026-12-11-a2008-kitchen-boards-design.md` §3.6, frame `k4`, 11 Dec 2026, built in #6640 (Station), #6657 (Ready on the Pass) and #6684 (Fire on the Pass); undoing Fire prints "FIRE CANCELLED · HOLD" at each printer that got the ticket, the owner, "Print the slip (Recommended)", as the watcher recorded on 20 Dec 2026 at 21:15; one slip per dish, and refusing Undo when one of those printers is switched off, the watcher, 21 Dec 2026 16:03, not an owner decision; the word "fired", the plan the watcher cleared on 20 Dec 2026 at 20:23, not an owner decision; the box reversing the Pass's moves, the owner, 19 Dec 2026, "Undo on the box", as the watcher recorded at 19:13; how the bar names the order, lane P's read of #6657, not an owner decision; its place above the till's bottom bar and the refusal box, the watcher, 21 Dec 2026 01:43 and 02:19, not an owner decision; `wt-banner` itself: none recorded ([receipts](docs/developers/design-decisions.md#page-banner-and-notices)).
+- **Owner decision:** that a restaurant now sells on another box, on the till, frame `3-till-after-switch`, 23 Dec 2026 12:05 (desk `done/20261223-0930-b-a2305-1-practice-to-live.md`), A2305; the same line on the PIN screen, frame `3b`, 24 Dec 2026 10:47 (desk `done/20261223-2328-b-7008-old-box-notice.md`), #7008; its place among other notices, lane P's reads, not an owner decision; notice strip, 12 Oct 2026, `2026-10-19-a798-degraded-trading-design.md` §6; Undo bar, 2 Dec 2026, one-of-each spec, Round 11; on Station and the Pass, spec `2026-12-11-a2008-kitchen-boards-design.md` §3.6, frame `k4`, 11 Dec 2026, built in #6640 (Station), #6657 (Ready on the Pass) and #6684 (Fire on the Pass); undoing Fire prints "FIRE CANCELLED · HOLD" at each printer that got the ticket, the owner, "Print the slip (Recommended)", as the watcher recorded on 20 Dec 2026 at 21:15; one slip per dish, and refusing Undo when one of those printers is switched off, the watcher, 21 Dec 2026 16:03, not an owner decision; the word "fired", the plan the watcher cleared on 20 Dec 2026 at 20:23, not an owner decision; the box reversing the Pass's moves, the owner, 19 Dec 2026, "Undo on the box", as the watcher recorded at 19:13; how the bar names the order, lane P's read of #6657, not an owner decision; its place above the till's bottom bar and the refusal box, the watcher, 21 Dec 2026 01:43 and 02:19, not an owner decision; `wt-banner` itself: none recorded ([receipts](docs/developers/design-decisions.md#page-banner-and-notices)).
 
 ### "Can't reach the box"
 
@@ -1536,12 +1541,16 @@ file alone is in `docs/superpowers/specs/`.
   (Recommended)", 17 Dec 2026 (the watcher's 09:53 note in lane G's questions); built in #6320;
   Language as a drop-down list, 22 Dec 2026, built in #6873.
 - **Demo and Preparation:** a demo venue shows a grey `wt-lozenge` reading "Demo" / "Demostración",
-  and a venue in preparation "Preparation" / "Preparación", beside the person's name in ☰ and at the
-  top right of the PIN screen. No till screen has a strip for it, and a live venue shows nothing.
+  and a venue in preparation "Preparation" / "Preparación", beside the person's name in ☰, at the
+  top right of the PIN screen, and beside the title of Cash («Efectivo») and Other card machine
+  («Otro datáfono»), for a table's bill and a counter sale. Pay's first screen and a connected
+  reader's payment have none, and nor does a card confirmed by hand inside a sent Counter order,
+  which has no such title. No till screen has a strip for it, and a live venue shows nothing.
 - **Owner decision, the order, sizes and badge:** 9 Dec 2026 (A1975; row size "B: money kept
   (Recommended)", transfers "Leave it off (Recommended)"); frames `m1a`–`m1h`, `p1b`, `p1c`, "Build it
   as drawn (Recommended)", 10 Dec 2026. The badge beside the name, and Take a float in Cash alongside
-  the card under the name: the watcher, 16 Dec 2026 (#6216).
+  the card under the name: the watcher, 16 Dec 2026 (#6216). The badge on Cash and Other card
+  machine: the owner, 23 Dec 2026 12:08, "Yes, on those two pages (Recommended)" (A2305, #7008).
 - **You:** the person's row ends in an arrow and opens You: their name and email, then My hours and
   My schedule, then Change PIN, Language and Phone. There is no Your time row, and Language is in You,
   not This device. In the sheet, You's two groups are plain edge-to-edge rows 16 px apart, each
@@ -2873,12 +2882,30 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   corners, above the date chip: the shared triangle and amber words in place of the frame's round
   mark and dark words, the last sentence in bold, naming "Find a bill or receipt". It counts every
   unsettled bill in the venue whatever dates are chosen, and leaves out the receipt sentence when
-  any of them has no receipt. The Overpaid table lists only bills opened on the chosen days, and is
-  the same on a day and on a range. Each bill is a link that opens it over the page. It wraps long names so the amount stays in view on a phone,
-  keeps the day on one line, and is left out when there are none. It has the same remembered column
-  chooser as Tender by device, which the frame does not draw: Day can be hidden, Bill and Overpaid
-  always show. A range has no cash refund line (the watcher, 23 Dec 2026 02:05 and, for the chooser,
-  03:31; not owner decisions).
+  any of them has no receipt. The Overpaid table sits directly under the warning, above the date
+  chip, and is the same on a day and on a range; it stays in place, with the dates it was read for,
+  while new dates load, when they cannot be read, and while From is after To. Its drawings are
+  `~/waitron-campaign-o/receipts/a2313/` `01` to `01e`, which replace `7-sales` for this table. Each
+  bill is a link that opens it over the page, its name underlined in the link colour, with no › at
+  the row's end. Its Status filter starts on Not settled each time the page opens or reloads; only
+  the column choices are remembered. Not settled lists every unsettled bill whatever dates are
+  chosen. Kept as tip lists the bills of the chosen dates whose extra was kept, with who kept it and
+  how much is still kept (€0.00 once it has all gone back), and names the dates: "Kept as tip · 22 –
+  23 Dec 2026". All lists both, with a total for each, never added together, and its Kept as tip
+  total names the dates. A bill with money kept and more still waiting has a row for each. With none
+  under the chosen filter it says "Nothing matches your search or filters." It wraps long names so
+  the amount stays in view on a phone, keeps the day on one line, and is left out when none is
+  waiting and none was kept on the chosen dates. On a phone its cells have 4 px at the sides, where
+  the page's other tables have 12, and at every width a total's label runs across the empty columns
+  beside it. When that label needs two lines, it breaks before its dates, which stay together. It
+  has the same remembered column chooser as Tender by device: Day and Status can be hidden, Bill and
+  Overpaid always show. (One list with a filter: owner, 23 Dec 2026 18:26, "Single list but with
+  ability to change the filter". The list as drawn in `01`, `01c` and `01e`: owner, 23 Dec 2026
+  19:15, "Yes, build it (Recommended)". The place, the dates and the separate totals: the watcher,
+  18:26. Unsettled bills always listed, and always starting on Not settled: the watcher, 18:42. The
+  empty sentence, `01b` and `01d`: lane P's reads. The 4 px and the running label: lane P's read 2.
+  The unbroken dates: lane P's read 3. Not owner decisions. #7071.) A range has no cash refund line
+  (the watcher, 23 Dec 2026 02:05 and, for the chooser, 03:31; not owner decisions).
   A Refund button for overpaid money gives the amount only, "Refund €9.50" («Devolver 9,50 €»), on
   the bill's and the Counter's totals, in Finish and Handed over, in Find a bill, and on the
   Refund window's Overpaid choice, because the next screen asks cash or card (owner, 22 Dec 2026
@@ -3255,6 +3282,10 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   12:05, "Keep 30 days, words only (Recommended)" (desk
   `done/20261223-0930-b-a2305-1-practice-to-live.md`). Set aside: `1b`, and the words about deleted
   backups in `1`; the final words are the watcher's (A2305, #6939).
+- **The old box after the restaurant goes live on another one (Cloud services):**
+  `mockups/2026-12-23-practice-to-live/` `2-old-box-ended-*`. It says that the restaurant sells on
+  another box and that Cloud access has ended, with no way to connect again. Shown to the owner in
+  A2305's question, 23 Dec 2026 12:05. Set aside: `2b` (#7008).
 
 ### Guest, box and form pages
 
@@ -3356,10 +3387,11 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   the changed-menu line, and the wide layout.
   **Checking the order, when ordering is on:** `c1` 3 and 4; built in #6928. On the test page,
   **Your order** has one main button in the bar at its foot (`wt-foot-button-bar`), **Check order**
-  («Comprobar pedido»). It is a stand-in: the first piece that sends or pays replaces it, and keeps
-  these replies. It checks only the dishes still sold; when none is left there is no button and no
-  line above it (the watcher, 23 Dec 2026 08:22). While the box answers, the button shows its
-  spinner. When nothing differs, "Order checked" («Pedido comprobado») shows above the button
+  («Comprobar pedido»). It now stands only on a table's order, until the piece that sends one
+  replaces it and keeps these replies; a collection order has **Pay** instead. It checks only the
+  dishes still sold; when none is left there is no button and no line above it (the watcher, 23 Dec
+  2026 08:22). While the box answers, the button shows its spinner.
+  When nothing differs, "Order checked" («Pedido comprobado») shows above the button
   (`wt-notice`), and the button keeps its name. A dish the box reports sold out, or no longer on the
   menu, looks exactly as it does when the live update says so, never in red. Every dish past the
   kitchen's last orders is set aside in the same way, with **Sold out** in place of its price and
@@ -3375,6 +3407,34 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   change alters which dishes are still sold. Closed orders and a changed menu use the card and the
   line above. Not drawn, and not owner decisions: the button's name, the spinner, "Order checked",
   the two red sentences, the late dishes' row and the wide layout.
+  **Collecting an order, when ordering is on:** `b1` 1–2, `b2` 1, `c1` 1 and 3–4, `c2` 4. Spec:
+  `2026-12-22-online-ordering-design.md` §5. Approved 22 Dec; the built pages 24 Dec 2026 09:49,
+  once Name and Email took the sand of the drawing (#7033). No guest can use it yet. The place card
+  has a bag, "Collect" and the time with its menu ("13:30 · Lunch menu"); the whole card opens "When
+  will you collect?" (`wt-step-sheet`), with Now and its estimate, then today's times under each
+  menu's name, four equal tiles to a line, and the address with a pin; a full time is left out. When
+  the box does not confirm a chosen time, "Request unsuccessful, please try again." shows in red
+  under the card and there is no Pay. **Your order** asks for Name and Email under Total, and its
+  one button is **Pay** with the total, which checks the order as it sends it; there is no Check
+  order. While it is sent, the button shows its spinner, the counts are plain numbers, and the time,
+  the fields and Menu are locked. A lost time shows in red under the card ("13:30 is now full", or
+  "That collection time is no longer available."), the card says "Choose another time", the fields
+  go and the button becomes **Choose a time**; a total that changed with it is the red line under
+  Total. When the box refuses the order itself, the red line above Pay says "Order not accepted."
+  («Pedido no aceptado.») and everything stays; when ordering has closed, the card says so and Pay
+  goes. When no answer comes, the order, its time and the filled-in fields stay, with the red line
+  and **Try again** at the foot. A reload sends the same order again by itself until five minutes
+  after the first press; after that only **Try again** does, and it is still the same order (the
+  watcher, 24 Dec 2026 03:22; not an owner decision). After payment the page shows the venue's name,
+  "Ready at 13:30", the order's number, Received, Preparing and Ready, the address with Map, the
+  number of dishes and the amount paid. Until then it says "Waiting for payment", or "Order status
+  unavailable" when it cannot read the order, with no button, and asks again every ten seconds.
+  **Back to menu** forgets the order, so it shows only once the order is cancelled or expired, or
+  its key no longer works (the watcher, 24 Dec 2026 10:27; not an owner decision). When orders are
+  closed the card keeps its bag and says when they open: "Open today at 19:00", "Open tomorrow at
+  09:00" or "Open 28 Dec at 09:00". Not drawn, and not owner decisions: waiting for payment, an
+  expired, cancelled or unavailable order, sending, a refused or unanswered order, an unconfirmed
+  time, "Open today", and the wide layout.
   **Our order, for a phone that scanned a table:** `mockups/2026-12-22-online-ordering/` `s2` 1,
   `s1` 4, `s4` 1, 2 and 4, and `s6` 3–4. Spec: `2026-12-22-online-ordering-design.md` §6. Approved
   22 Dec; the built page approved 24 Dec 2026 (#7010). No guest can use it yet. With several bills,
