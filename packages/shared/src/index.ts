@@ -80,6 +80,7 @@ export {
 export { formatDecimalNumber, numberFormat } from "./number-format.js";
 export { formatRelativeTime } from "./i18n/relative-time-format.js";
 export { formatPercent } from "./percent-format.js";
+export { guestTipAmount, guestTipOptions, type GuestTipOption } from "./guest-tip.js";
 export { DEFAULT_TIP_RATES, parseSuggestedTipRates } from "./suggested-tip-rates.js";
 export { formatAgo, formatDayLength, formatDuration, formatElapsedAgo } from "./duration-format.js";
 export {

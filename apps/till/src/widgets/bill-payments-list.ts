@@ -1,3 +1,4 @@
+import { paymentStatusText } from "@waitron/ui/src/bill-money/part-paid.js";
 import type { TillApi } from "../api/client.js";
 import { watchFirstRead, type FirstReadStage } from "../state/first-read.js";
 import { fieldLoading, firstReadNotice } from "./first-read-notice.js";
@@ -166,7 +167,7 @@ export function separateRow(pay: TillBillPayDialog) {
 }
 
 function onlineStatus(payment: BillPaymentView) {
-  return t(payment.stopRequested ? "bill_pay.stop_requested" : "bill_pay.online_pending");
+  return paymentStatusText(currentLocale(), false, !!payment.stopRequested);
 }
 
 export function pendingRows(

@@ -1,4 +1,5 @@
 import { readGroups } from "./order-group-reads.js";
+import { isReopenedIn } from "./reopened-party-guard.js";
 import { phonePayments } from "./online-payment.js";
 import type { Database } from "@waitron/db";
 import { groupBy } from "./group-by.js";
@@ -155,16 +156,10 @@ export async function guestBillBalance(
   phoneId?: string,
   db?: Database,
 ) {
-  const {
-    status: billStatus,
-    total,
-    received,
-    reserved,
-    outstanding,
-    payments,
-  } = await readBillBalance(tx, billId, {
-    now,
-  });
+  const { total, received, reserved, outstanding, payments, status, saleId } =
+    await readBillBalance(tx, billId, {
+      now,
+    });
   const { doc } = await readPaymentsSettings(tx);
   return {
     billId,
@@ -176,13 +171,19 @@ export async function guestBillBalance(
       now,
       zoneId,
       Number(outstanding) > 0 ? "owed" : Number(reserved) > 0 ? "being_paid" : "paid",
-      billStatus === "open" &&
-        Number(reserved) === 0 &&
-        !payments.some((p) => p.refunds.some((r) => r.state === "pending")),
+      status === "open" &&
+        !payments.some(
+          (p) =>
+            (p.state === "pending" && (p.entry !== "online" || p.kind !== "contribution")) ||
+            p.refunds.some((r) => r.state === "pending"),
+        ),
       language,
       phoneId,
     )),
     total,
+    printed:
+      status === "placed" ||
+      (status === "open" && !!saleId && (await isReopenedIn(tx, null, billId))),
     paid: received,
     waiting: reserved,
     owed: outstanding,

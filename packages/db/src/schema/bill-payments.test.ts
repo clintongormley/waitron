@@ -1921,4 +1921,47 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
       await expectRefusedMove(await reopened({ applied: 1000, tendered: 1000 }), extra);
     });
   });
+
+  it("allows a phone advance email only for the linked sale, payment and address", async () => {
+    const recipient = "payer@example.org";
+    const pay = () =>
+      receivedPayment({
+        phoneId: "phone",
+        remainingAfter: 500,
+        receiptEmail: recipient,
+        source: "customer",
+        deviceId: null,
+        requestedBy: null,
+      });
+    const payment = await pay();
+    const other = await pay();
+    const saleId = await tenderFor(payment, 1000, null, "customer", other);
+    const db = suite.db;
+    await db.insert(saleSettlements).values({ saleId, settledAt: AT });
+    const link = (advanceSaleId: string, billPaymentId: string) =>
+      db.insert(billAdvances).values({ workingOrderId: billId, advanceSaleId, billPaymentId });
+    const email = (requestKey: string, address = recipient, target = saleId) =>
+      db.insert(invoiceDeliveries).values({
+        saleId: target,
+        requestKey,
+        generation: 1,
+        medium: "email",
+        recipient: address,
+        designation: "original",
+        status: "queued",
+      });
+    const refusal = "invoice_deliveries_person_ck";
+    await expect(email(payment)).rejects.toThrow(refusal);
+    const staffPayment = await pay();
+    const staffSale = await tenderFor(staffPayment);
+    await db.insert(saleSettlements).values({ saleId: staffSale, settledAt: AT });
+    await link(staffSale, staffPayment);
+    await expect(email(staffPayment, recipient, staffSale)).rejects.toThrow(refusal);
+    await link(await tenderFor(null), other);
+    await expect(email(other)).rejects.toThrow(refusal);
+    await link(saleId, payment);
+    await expect(email(other)).rejects.toThrow(refusal);
+    await expect(email(payment, "other@example.org")).rejects.toThrow(refusal);
+    await email(payment);
+  });
 });

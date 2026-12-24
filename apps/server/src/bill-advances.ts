@@ -1,4 +1,5 @@
 import { isReopenedIn } from "./reopened-party-guard.js";
+import { deliverCustomerReceipt, type CustomerPaymentConfig } from "./bill-payment-customer.js";
 import { paymentStaffId } from "./request-config.js";
 import "./errors.js";
 import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
@@ -107,9 +108,8 @@ export async function paymentOnAccountLines(
 export async function issueAdvance(
   tx: Transaction,
   deps: Pick<TillSaleDeps, "backend" | "clock" | "log">,
-  cfg: DeviceRequestConfig,
+  cfg: (DeviceRequestConfig & { printers: PrinterLookup }) | CustomerPaymentConfig,
   payment: PaymentRow,
-  printers: PrinterLookup,
 ): Promise<{ saleId: string }> {
   const workingOrderId = payment.workingOrderId;
   const applied = centsToDecimal(payment.applied);
@@ -147,7 +147,7 @@ export async function issueAdvance(
     cfg,
     workingOrderId,
     applied,
-    paymentInvoiceChoice(payment, order!.receiptLocale),
+    "customerPayment" in cfg ? undefined : paymentInvoiceChoice(payment, order!.receiptLocale),
   );
   const { saleId } = await recordSale(tx, deps.backend, {
     receipt: await saleReceiptFacts(tx, workingOrderId, null, null),
@@ -164,7 +164,7 @@ export async function issueAdvance(
     lines: priced.lines,
     vatBreakdown: priced.vatBreakdown,
     clock: pinnedAt(clock, reading),
-    operatorId: paymentStaffId(payment),
+    operatorId: "customerPayment" in cfg ? undefined : paymentStaffId(payment),
     settlement: { kind: "deferred" },
   });
   await settleSale(tx, {
@@ -193,6 +193,11 @@ export async function issueAdvance(
         saleId,
       });
   }
+  if ("customerPayment" in cfg) {
+    await deliverCustomerReceipt(tx, deps, cfg, saleId);
+    return { saleId };
+  }
+  const { printers } = cfg;
   if ((await reserveStagedInvoiceDelivery(tx, saleId)) === true) return { saleId };
   const printed = await optionalDocument(tx, "enqueueAdvanceReceipt", saleId, async () => {
     // Built as Find a bill's copy is, so a duplicate prints what the original printed.

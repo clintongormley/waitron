@@ -2080,6 +2080,9 @@ obre el compte i cobra el que quedi per pagar.
 
 També pots acceptar un altre pagament en lloc seu. Si es completen tots dos cobraments, retorna l’excés.
 
+Si veus **Pagament en línia en curs** i el client prefereix pagar en efectiu, tria **Cancel·la el pagament**.
+El pagament en línia encara es pot completar. Cobra en efectiu només quan aquest import torni a aparèixer a **Pendent de pagar**.
+
 Si el client canvia d’opinió mentre el lector espera la targeta, prova **Cancel·la el pagament**.
 Si la caixa et demana que cancel·lis al lector, fes-ho allà. Espera que la caixa confirmi que no s’ha cobrat
 res abans de tornar-ho a provar. Si s’ha fet el càrrec a la targeta, la caixa mostra el pagament com a cobrat.

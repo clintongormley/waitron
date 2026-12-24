@@ -2080,6 +2080,9 @@ You can also take a replacement payment. If the guest pays in cash and the card 
 no answer, choose **Check again** on **Paid** to check the original card payment.
 If both payments go through, refund the excess.
 
+If you see **Being paid online** and the guest wants to pay cash instead, choose **Cancel payment**.
+The online payment can still go through. Take cash only when that amount is back under **Still to pay**.
+
 If the guest changes their mind while the reader waits for their card, try **Cancel payment**.
 If the till asks you to cancel on the reader, do it there. Wait for the till to confirm no payment
 was taken before trying again. If the card was charged, the till shows the payment as taken.

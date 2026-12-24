@@ -1,9 +1,12 @@
 import { isDeepStrictEqual } from "node:util";
+import { withIssuanceTransaction } from "@waitron/core";
+import type { TillSaleDeps } from "./working-order-context.js";
+import { issueWhenFullyPaid } from "./bill-payment-settlement.js";
 import { dishKitchenItems } from "./dish-kitchen.js";
 import { enqueueCorrectionSlips } from "./kitchen-ticket-corrections.js";
 import { correctHoldTickets } from "./order-group-hold-paper.js";
 import { eq, or, inArray } from "drizzle-orm";
-import { ticketItems, workingOrderLines, saleLineDishes, withTransaction } from "@waitron/db";
+import { ticketItems, workingOrderLines, saleLineDishes } from "@waitron/db";
 import { readExtraSelections, readOptionSelections } from "@waitron/menu";
 import { readEditableOrder, bumpRevision } from "./working-order-edit-state.js";
 import { applyLineEdits } from "./working-order-line-edits.js";
@@ -36,14 +39,15 @@ function choices(
 }
 
 export function changeGuestDish(
-  deps: TableDeps & { serving: () => boolean },
+  deps: TableDeps & { serving: () => boolean; sale?: TillSaleDeps },
   pass: string,
   lineId: string,
   value: unknown,
   language?: string,
 ) {
+  let issuing = false;
   return answer(() =>
-    withTransaction(deps.db, async (tx) => {
+    withIssuanceTransaction(deps.db, async (tx) => {
       if (!deps.serving()) refuse(503, "venue.unavailable", {});
       return runTableSubmission(
         tx,
@@ -226,7 +230,7 @@ export function changeGuestDish(
                 differences: [],
                 warnings,
               });
-            if (changed || moving) await bumpRevision(tx, [billId]);
+            if (changed || moving) await bumpRevision(tx, [billId], "fixed-online-allowed");
           } else {
             const row = (await readRows(tx, billId)).find((r) => r.id === lineId);
             if (!row) refuse(409, "dish.gone", {});
@@ -240,7 +244,7 @@ export function changeGuestDish(
               undefined,
               false,
               "VOID",
-              { allowBelowAdvances: true },
+              { allowBelowAdvances: true, paymentMode: "fixed-online-allowed" },
             );
           }
           const result = await tableSummary(deps.ring)(tx, pass, at, billId, language);
@@ -259,12 +263,40 @@ export function changeGuestDish(
                 warnings: [],
               });
           }
-          if (decimalToCents(result.table.bill.total) < decimalToCents(before.paid))
+          if (
+            decimalToCents(result.table.bill.total) <
+            decimalToCents(before.paid) + decimalToCents(before.waiting)
+          )
             refuse(409, "bill.covered", {});
+          if (decimalToCents(before.paid) > 0 && result.table.bill.total === before.paid) {
+            if (!deps.sale) refuse(503, "venue.unavailable", {});
+            issuing = true;
+            const { invoice } = await issueWhenFullyPaid(
+              tx,
+              deps.sale,
+              {
+                ...deps.cfg,
+                origin: { source: "customer", deviceId: null },
+                customerPayment: null,
+              },
+              billId,
+              undefined,
+              {},
+            );
+            issuing = false;
+            if (invoice) {
+              const refreshed = await tableSummary(deps.ring)(tx, pass, at, billId, language);
+              if ("error" in refreshed) refuse(409, "bill.closed", { billId });
+              return { table: refreshed.table };
+            }
+          }
           return { table: result.table };
         },
         "/_order/api/dishes/" + lineId,
       );
+    }).catch((error: unknown) => {
+      if (issuing && error instanceof AppError) refuse(409, "dish.change_failed", {});
+      throw error;
     }),
   );
 }

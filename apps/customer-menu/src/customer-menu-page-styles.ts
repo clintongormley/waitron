@@ -1,5 +1,6 @@
 import { allergenGridStyles } from "@waitron/ui/src/allergen-choices.js";
 import { togglePillStyles } from "@waitron/ui/src/toggle-pill.js";
+import { billHistoryStyles } from "@waitron/ui/src/bill-money/history.js";
 import { choiceControlRowStyles } from "@waitron/ui/src/choice-control-row.js";
 import { formMessageStyles } from "@waitron/ui-core/components/wt-form-actions";
 import { baseStyles, visuallyHiddenStyles } from "@waitron/ui/src/base-styles.js";
@@ -9,6 +10,7 @@ export const customerMenuPageStyles = [
   baseStyles,
   togglePillStyles,
   allergenGridStyles,
+  billHistoryStyles,
   formMessageStyles,
   choiceControlRowStyles,
   css`
@@ -372,6 +374,39 @@ export const customerMenuPageStyles = [
       display: grid;
       gap: var(--wt-space-3);
       font-variant-numeric: tabular-nums;
+    }
+    .guest-order .amount-pay-remainder {
+      display: flex;
+      justify-content: space-between;
+      gap: var(--wt-space-2);
+    }
+    .guest-order .tips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--wt-space-2);
+    }
+    .guest-order > .back {
+      place-self: start;
+    }
+    .guest-order > wt-choice-tile::part(hint) {
+      color: var(--wt-color-text);
+      font-weight: var(--wt-font-weight-bold);
+    }
+    .guest-order .title-row span {
+      color: var(--wt-color-text-muted);
+    }
+    .paid {
+      text-align: center;
+      overflow-wrap: anywhere;
+      padding-block: var(--wt-space-4);
+    }
+    .paid .menu-title {
+      color: var(--wt-color-text);
+    }
+    .paid .amount-pay-remainder {
+      margin-block-start: var(--wt-space-4);
+      padding-block: var(--wt-space-3);
+      border-block-end: 1px solid var(--wt-color-border);
     }
     [slot="order"] ul {
       display: grid;
@@ -778,6 +813,7 @@ export const customerMenuPageStyles = [
     }
     @container (min-width: 640px) {
       .guest-order[slot="order"],
+      .detail.guest-order,
       .detail:has(.guest-order, .order-bar) {
         margin-inline: auto;
         max-inline-size: var(--wt-dialog-max-width);

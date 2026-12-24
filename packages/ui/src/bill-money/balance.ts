@@ -138,3 +138,16 @@ export function billPayBalance(balance: BillMoneyBalance | null, locale: string)
     }
   </dl>`;
 }
+
+export function amountRemainder(
+  label: string,
+  remainder: Decimal | null,
+  money: (value: string) => string,
+) {
+  return html`<div class="amount-pay-remainder" data-amount-remainder>
+    <span>${label}</span>
+    <strong
+      >${remainder === null ? "–" : money(compareDecimal(remainder, decimal("0")) > 0 ? remainder : "0")}</strong
+    >
+  </div>`;
+}

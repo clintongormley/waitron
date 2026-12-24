@@ -1,0 +1,497 @@
+import { guestTipChoices } from "@waitron/ui/src/bill-money/guest-tip.js";
+import "@waitron/ui/src/components/wt-segmented-control.js";
+import { amountRemainder, moneyPlus } from "@waitron/ui/src/bill-money/balance.js";
+import { typedMoney } from "@waitron/ui/src/bill-money/amount-field.js";
+import "@waitron/ui/src/components/wt-price-input.js";
+import {
+  decimal,
+  subtractDecimal,
+  guestTipAmount,
+  formatMoney,
+  isValidEmail,
+  type guestMenuWords,
+} from "@waitron/shared";
+import { paymentStatusText } from "@waitron/ui/src/bill-money/part-paid.js";
+import { formMessage } from "@waitron/ui-core/components/wt-form-actions";
+import { createRef, ref } from "lit/directives/ref.js";
+import { html, nothing } from "lit";
+import { postCollection, readPayment, type PaymentStatus } from "./collection-checkout.js";
+import type { GuestTable } from "./guest-table.js";
+
+export type PhonePayment = PaymentStatus & { paymentId: string; payUrl: string | null };
+type Attempt = {
+  body: string;
+  language: string;
+  billId: string;
+  amount: string;
+  payment?: PhonePayment;
+  stop?: "requested" | "sent";
+};
+type Words = ReturnType<typeof guestMenuWords>;
+
+export class TableCheckout {
+  private bill?: GuestTable["bill"];
+  private rate: number | null | "other" = null;
+  private custom = "";
+  private latest?: GuestTable["bill"];
+  private kind?: "amount" | "everything";
+  private checked?: { amount: boolean; tip: boolean; email: boolean };
+  private balanceChanged = false;
+  private form = createRef<HTMLElement>();
+  private input = "";
+  private medium = "none";
+  private email = "";
+  private attempt?: Attempt;
+  private busy = false;
+  private opening = false;
+  private failure = "";
+  private refusedBill?: string;
+  private key = "";
+
+  constructor(
+    private visit: Promise<string | null>,
+    private update: (resumed?: boolean) => void,
+    private reload: () => void,
+  ) {}
+
+  get active() {
+    return !!(this.bill || this.attempt);
+  }
+
+  async refresh(signal: AbortSignal) {
+    const pass = await this.visit;
+    if (!pass || signal.aborted || this.busy) return;
+    if (!this.key) {
+      this.key = "guest-pay:" + pass;
+      this.attempt = JSON.parse(sessionStorage.getItem(this.key) ?? "null") as Attempt | undefined;
+      this.update(!!this.attempt);
+    }
+    const attempt = this.attempt;
+    if (!attempt || attempt.payment?.state === "paid") return;
+    this.busy = true;
+    try {
+      sessionStorage.setItem(this.key, JSON.stringify(attempt));
+      const payment = attempt.payment;
+      if (payment && (attempt.stop === "sent" || (!attempt.stop && payment.payUrl))) {
+        const status = await readPayment(payment.paymentId, signal);
+        if (signal.aborted) return;
+        Object.assign(payment, status);
+      } else {
+        const stop = attempt.stop === "requested" && payment;
+        const url = "/_order/api/payments" + (stop ? "/" + stop.paymentId + "/stop" : "");
+        const response = await postCollection(url, stop ? "{}" : attempt.body, pass);
+        if (signal.aborted) return;
+        if (!response.ok) {
+          if (!stop && [400, 401, 409, 410].includes(response.status)) {
+            this.refusedBill = attempt.billId;
+            const { error } = (await response.json()) as { error: { code: string } };
+            const code =
+              error.code === "order.payment_in_flight" ? "payment.in_progress" : error.code;
+            if (code === "payment.amount_changed" && this.bill) {
+              sessionStorage.removeItem(this.key);
+              this.attempt = undefined;
+              this.billChanged(this.latest);
+              this.reload();
+            } else this.clear();
+            this.failure = "pay." + code;
+            return;
+          }
+          throw new Error();
+        }
+        attempt.payment = ((await response.json()) as { payment: PhonePayment }).payment;
+        if (stop) {
+          attempt.stop = "sent";
+          attempt.payment.payUrl = null;
+        }
+      }
+      this.failure = "";
+      const state = attempt.payment!.state;
+      if (state === "stopped" || state === "refunded") this.clear();
+      else {
+        sessionStorage.setItem(this.key, JSON.stringify(attempt));
+        const current = attempt.payment!;
+        if (!payment?.payUrl && current.payUrl && state === "waiting" && !attempt.stop) {
+          sessionStorage.setItem(
+            "guest-payment:" + current.paymentId,
+            location.pathname +
+              "#" +
+              encodeURIComponent(attempt.language) +
+              "/payment/" +
+              current.paymentId,
+          );
+          if (this.opening) location.assign(current.payUrl);
+          this.opening = false;
+        }
+      }
+    } catch {
+      this.failure = signal.aborted ? "" : "checkFailed";
+    } finally {
+      this.busy = false;
+      this.update();
+    }
+  }
+
+  private clear() {
+    if (this.attempt?.payment)
+      sessionStorage.removeItem("guest-payment:" + this.attempt.payment.paymentId);
+    sessionStorage.removeItem(this.key);
+    const root = this.form.value?.getRootNode() as ShadowRoot | undefined;
+    requestAnimationFrame(() => {
+      if (!this.active) root?.querySelector<HTMLElement>("header .menu-title")?.focus();
+    });
+    this.attempt = this.bill = undefined;
+    this.kind = undefined;
+    this.checked = undefined;
+    this.balanceChanged = false;
+    this.input = "";
+    this.medium = "none";
+    this.rate = null;
+    this.custom = "";
+    this.email = "";
+    this.failure = "";
+    this.update();
+  }
+
+  billChanged(bill: GuestTable["bill"]) {
+    this.latest = bill;
+    if (this.bill && !this.attempt) {
+      const previous = this.bill;
+      if (!bill || bill.printed || bill.billId !== previous.billId || !Number(bill.owed)) {
+        this.clear();
+      } else {
+        if (this.rate !== null && !bill.tips) {
+          this.clear();
+          this.failure = "pay.bill.tip_not_allowed";
+        } else if (bill.owed !== previous.owed) {
+          if (this.kind === "everything") this.failure = "pay.payment.amount_changed";
+          if (this.kind === "amount") this.balanceChanged = true;
+        }
+        this.bill = bill;
+      }
+    }
+    if (this.active) return;
+    if (
+      bill?.billId !== this.refusedBill ||
+      !Number(bill?.owed) ||
+      (this.failure === "pay.payment.in_progress" && !Number(bill?.waiting))
+    )
+      this.failure = "";
+  }
+
+  refusal(bill: GuestTable["bill"], text: Words["text"]) {
+    return bill && bill.billId === this.refusedBill && this.failure && !this.active
+      ? (text[this.failure] ?? text.checkFailed!)
+      : "";
+  }
+
+  button(bill: GuestTable["bill"], text: Words["text"], language: string) {
+    if (
+      !this.key ||
+      !bill ||
+      !Number(bill.owed) ||
+      this.bill ||
+      this.attempt ||
+      bill.payments?.some((p) => ["starting", "waiting"].includes(p.state))
+    )
+      return;
+    return html`<wt-button
+      variant="primary"
+      @click=${() => {
+        this.bill = bill;
+        this.failure = "";
+        this.update();
+      }}
+      ><span class="order-summary"
+        ><span>${text.pay}</span> <span>${formatMoney(bill.owed!, language)}</span></span
+      ></wt-button
+    >`;
+  }
+
+  get paid() {
+    return this.attempt?.payment?.state === "paid";
+  }
+
+  private returnChoice?: "amount" | "everything";
+  private focusTitle = (node?: Element) => {
+    if (!(node instanceof HTMLElement)) return;
+    const choice = this.returnChoice;
+    this.returnChoice = undefined;
+    requestAnimationFrame(() => {
+      const row = choice && this.form.value?.querySelector(`[data-choice="${choice}"]`);
+      (row?.shadowRoot?.querySelector("button") ?? node).focus();
+    });
+  };
+
+  view({ text, language }: Words, venue: string | ReturnType<typeof html>, tableName?: string) {
+    const attempt = this.attempt;
+    const payment = attempt?.payment;
+    const bill = this.bill;
+    const paid = this.paid;
+    const choose = (rate: typeof this.rate) => {
+      this.rate = rate;
+      if (rate === "other")
+        requestAnimationFrame(() =>
+          this.form.value?.querySelector<HTMLElement>("[data-tip]")?.focus(),
+        );
+      this.update();
+    };
+    const money = (value: string) => formatMoney(value, language);
+    const latest = this.latest;
+    const receipt = attempt
+      ? (JSON.parse(attempt.body) as { table: { receipt: { kind: string; email?: string } } }).table
+          .receipt
+      : null;
+    const amount = this.kind === "amount" ? typedMoney(this.input) : (bill?.owed ?? null);
+    const remainder = amount && bill ? subtractDecimal(decimal(bill.owed!), decimal(amount)) : null;
+    const valid = Number(amount) > 0 && Number(remainder) >= 0;
+    const part = this.kind === "amount" && (!valid || Number(remainder) > 0);
+    const medium = part ? this.medium : "email";
+    const rate = this.rate === "other" ? null : this.rate;
+    const tip =
+      this.rate === "other" ? typedMoney(this.custom) : (guestTipAmount(amount, rate) ?? "0.00");
+    const total = valid && tip ? moneyPlus(amount!, tip) : null;
+    const amountError =
+      this.kind !== "amount" || valid
+        ? ""
+        : !this.input
+          ? text.amountRequired!
+          : Number(amount) > 0
+            ? text.aboveBalance!
+            : text.invalidAmount!;
+    const tipError =
+      this.rate !== "other" || Number(tip) > 0
+        ? ""
+        : this.custom
+          ? text.invalidAmount!
+          : text.amountRequired!;
+    const emailError =
+      medium !== "email"
+        ? ""
+        : !this.email
+          ? text.emailRequired!
+          : !isValidEmail(this.email)
+            ? text.invalidEmail!
+            : "";
+    const shownAmountError =
+      this.checked?.amount || (this.balanceChanged && Number(remainder) < 0) ? amountError : "";
+    const shownTipError = this.checked?.tip ? tipError : "";
+    const shownEmailError = this.checked?.email ? emailError : "";
+    const submit = () => {
+      if (amountError || tipError || emailError) {
+        this.checked = {
+          amount: this.kind === "amount",
+          tip: this.rate === "other",
+          email: medium === "email",
+        };
+        this.update();
+        this.form.value
+          ?.querySelector<HTMLElement>(
+            amountError ? "[data-amount]" : tipError ? "[data-tip]" : "wt-input",
+          )
+          ?.focus();
+        return;
+      }
+      const table = {
+        billId: bill!.billId,
+        what: { kind: this.kind },
+        toBill: amount,
+        tip,
+        receipt:
+          medium === "email" ? { kind: medium, email: this.email, language } : { kind: medium },
+      };
+      this.opening = true;
+      this.attempt = {
+        language,
+        billId: table.billId,
+        amount: total!,
+        body: JSON.stringify({ submissionId: crypto.randomUUID(), table }),
+      };
+      this.update();
+      void this.refresh(new AbortController().signal);
+    };
+    const back = () => {
+      if (!attempt && this.kind) {
+        const choice = this.kind;
+        this.clear();
+        this.bill = bill;
+        this.returnChoice = choice;
+        return;
+      }
+      if (!attempt || paid) return this.clear();
+      attempt.stop = "requested";
+      this.update();
+      void this.refresh(new AbortController().signal);
+    };
+    return html`${
+      bill || attempt
+        ? html`<div ${ref(this.form)} class="detail guest-order" lang=${language}>
+            ${
+              paid
+                ? html`<div class="title-row">
+                    <div class="menu-title">${venue}</div>
+                    <slot name="header-actions"></slot>
+                  </div>`
+                : html`<wt-button
+                    class="back"
+                    variant="ghost"
+                    icon="chevron-left"
+                    aria-label=${!attempt && this.kind ? text.backToPay : text.ourOrder}
+                    ?disabled=${!!attempt && (!payment || this.busy || !!attempt.stop)}
+                    @click=${back}
+                    >${!attempt && this.kind ? text.pay : text.ourOrder}</wt-button
+                  >`
+            }
+            ${
+              attempt
+                ? paid
+                  ? html`<div class="paid" role="status">
+                        <h1 class="menu-title" tabindex="-1" ${ref(this.focusTitle)}>
+                          ${text.paidAmount!.replace("{price}", money(attempt.amount))}
+                        </h1>
+                        ${receipt?.email ? html`<span>${text.receiptSent!.replace("{email}", () => receipt.email!)}</span>` : nothing}
+                        ${latest?.billId === attempt.billId && latest.owed && Number(latest.owed) > 0 && latest.payments?.some((p) => p.paymentId === payment?.paymentId && p.state === "paid") ? amountRemainder(tableName ? text.remainingAt!.replace("{table}", () => tableName) : text.remaining!, decimal(latest.owed), money) : nothing}
+                      </div>
+                      <wt-foot-button-bar class="order-bar"
+                        ><wt-button @click=${back}
+                          >${text.backToOrder}</wt-button
+                        ></wt-foot-button-bar
+                      >`
+                  : html`<h1 class="menu-title" tabindex="-1" ${ref(this.focusTitle)}>
+                        <span role="status"
+                          >${payment?.state === "waiting" && payment.declined && !attempt.stop ? text.cardDeclined : paymentStatusText(language, paid, attempt.stop === "sent")}</span
+                        >
+                      </h1>
+                      <span>${money(attempt.amount)}</span>`
+                : !this.kind
+                  ? html`<div class="title-row">
+                        <h1 class="menu-title" tabindex="-1" ${ref(this.focusTitle)}>
+                          ${text.pay}
+                        </h1>
+                        <span>${text.toPay!.replace("{price}", money(bill!.owed!))}</span>
+                      </div>
+                      ${(["everything", "amount"] as const).map(
+                        (kind) =>
+                          html`<wt-choice-tile
+                            size="row"
+                            data-choice=${kind}
+                            .hint=${kind === "everything" ? money(bill!.owed!) : ""}
+                            chevron
+                            check-position="none"
+                            .label=${kind === "amount" ? text.anotherAmount : text.everything}
+                            @click=${() => {
+                              this.kind = kind;
+                              this.failure = "";
+                              this.update();
+                            }}
+                          ></wt-choice-tile>`,
+                      )}`
+                  : html`<h1 class="menu-title" tabindex="-1" ${ref(this.focusTitle)}>
+                        ${this.kind === "amount" ? text.anotherAmount : money(bill!.owed!)}
+                      </h1>
+                      ${
+                        this.kind === "amount"
+                          ? html`<wt-price-input
+                                data-amount
+                                .error=${shownAmountError}
+                                label=${text.amount!}
+                                locale=${language}
+                                inputmode="decimal"
+                                .value=${this.input}
+                                @wt-change=${(event: CustomEvent<{ value: string }>) => {
+                                  this.balanceChanged = false;
+                                  this.input = event.detail.value;
+                                  this.update();
+                                }}
+                              ></wt-price-input>
+                              ${amountRemainder(text.afterPayment!, remainder, money)}`
+                          : nothing
+                      }
+                      ${
+                        bill!.tips
+                          ? html`<h2 class="subheading">${text.addTip}</h2>
+                              <div class="tips" role="group" aria-label=${text.addTip}>
+                                ${guestTipChoices({ customAmount: text.otherTip! }, amount, bill!.tips.percents.map(String), rate, language, choose, () => choose("other"), this.rate === "other" ? { amount: tip } : null, { label: text.noTip!, choose: () => choose(null) })}
+                              </div>
+                              ${
+                                this.rate === "other"
+                                  ? html`<wt-price-input
+                                      data-tip
+                                      .error=${shownTipError}
+                                      label=${text.tip!}
+                                      locale=${language}
+                                      inputmode="decimal"
+                                      .value=${this.custom}
+                                      @wt-change=${(event: CustomEvent<{ value: string }>) => {
+                                        this.custom = event.detail.value;
+                                        this.update();
+                                      }}
+                                    ></wt-price-input>`
+                                  : nothing
+                              }`
+                          : nothing
+                      }
+                      <h2 class="subheading">${text.receipt}</h2>
+                      ${
+                        part
+                          ? html`<wt-segmented-control
+                              hide-label
+                              equal-width
+                              name="receipt"
+                              .label=${text.receipt}
+                              .options=${[
+                                { value: "none", label: text.none },
+                                { value: "email", label: text.byEmail },
+                              ]}
+                              .value=${medium}
+                              @wt-change=${(event: CustomEvent<{ value: string }>) => {
+                                this.medium = event.detail.value;
+                                this.update();
+                              }}
+                            ></wt-segmented-control>`
+                          : nothing
+                      }
+                      ${
+                        medium === "email"
+                          ? html`<wt-input
+                              .value=${this.email}
+                              type="email"
+                              required
+                              .error=${shownEmailError}
+                              label=${text.receiptEmail!}
+                              @wt-change=${(event: CustomEvent<{ value: string }>) => {
+                                this.medium = "email";
+                                this.email = event.detail.value.trim();
+                                this.update();
+                              }}
+                            ></wt-input>`
+                          : nothing
+                      }`
+            }
+            ${
+              this.failure ||
+              (!attempt && this.kind) ||
+              (!paid && payment?.payUrl && !attempt?.stop)
+                ? html`<wt-foot-button-bar class="order-bar">
+                    ${formMessage(this.failure ? (text[this.failure] ?? text.checkFailed!) : "", "message")}
+                    ${
+                      !attempt && this.kind
+                        ? html`<wt-button
+                            variant="primary"
+                            ?disabled=${!!(shownAmountError || shownTipError || shownEmailError)}
+                            @click=${submit}
+                            >${text.pay}${total ? " " + formatMoney(total, language) : ""}</wt-button
+                          >`
+                        : !paid && payment?.payUrl && !attempt?.stop
+                          ? html`<wt-button variant="primary" href=${payment.payUrl}
+                              >${text.pay}</wt-button
+                            >`
+                          : nothing
+                    }
+                  </wt-foot-button-bar>`
+                : nothing
+            }
+          </div>`
+        : nothing
+    }`;
+  }
+}

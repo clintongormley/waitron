@@ -56,7 +56,7 @@ function openMenu(
     fontUrls,
     defaultLanguage = "en",
   }: {
-    order?: { place: string; label: string; pass?: string; visit?: boolean };
+    order?: { place: string; label: string; pass?: string; visit?: boolean; tablePay?: boolean };
     address?: string;
     cloudOrigin?: string;
     fontUrls?: Record<string, string>;
@@ -1207,7 +1207,16 @@ it("chooses by number and name, reopens from the table and follows a moved bill 
       movedAlone,
       call,
       billRequested,
-      bill: bill && { ...bill, ...emptyBill, total: "6.00", owed: "6.00" },
+      bill: bill && {
+        ...bill,
+        ...emptyBill,
+        setMenus: [{ id: "lunch", name: "Lunch", price: "12.00" }],
+        total: "12.00",
+        paid: "2.50",
+        waiting: "3.50",
+        owed: "6.00",
+        payments: [],
+      },
     };
     const response = Response.json(init?.method === "POST" ? { table: snapshot } : snapshot);
     if (delayed) {
@@ -1286,6 +1295,11 @@ it("chooses by number and name, reopens from the table and follows a moved bill 
   await waiter.click();
   await vi.advanceTimersByTimeAsync(10000);
   const root = page.getByText("Garden", { exact: true }).element().getRootNode() as ShadowRoot;
+  expect(root.querySelector("[data-pay-received]")?.textContent ?? "").toMatch(/Paid.*2\.50/s);
+  expect(root.querySelector("[data-pay-reserved]")?.textContent ?? "").toMatch(/3\.50/s);
+  expect(root.querySelector("[data-pay-outstanding]")?.textContent ?? "").toMatch(
+    /Still to pay.*6\.00/s,
+  );
   const live = root.querySelector('article > .order-announcement[role="status"]');
   expect(live).toHaveTextContent(/^$/);
   const tab = page.getByRole("tab", { name: "Our order" });
@@ -5151,4 +5165,405 @@ it("keeps the bill opened by Send selected for the next order", async () => {
   });
   expect(ownName("current")).toBeUndefined();
   expect(sessionStorage.getItem(billKey())).toBe("current:second");
+});
+
+it("reload resumes the same payment and Back stops only this table checkout", async () => {
+  const pass = crypto.randomUUID();
+  atPath("/_order/t/" + pass);
+  const navigation = vi
+    .spyOn(PerformanceNavigationTiming.prototype, "type", "get")
+    .mockReturnValue("navigate");
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    for (const prefix of ["guest-visit:", "guest-bill:", "guest-pay:"])
+      sessionStorage.removeItem(prefix + pass);
+  });
+  const starts: string[] = [];
+  const stops: string[] = [];
+  const paymentId = crypto.randomUUID();
+  const billId = crypto.randomUUID();
+  let paid = false;
+  let waiting = "0.00";
+  let refused = false;
+  let printed = false;
+  let firstBody = "";
+  const collection = sessionStorage.getItem("collection-checkout");
+  vi.spyOn(window, "fetch").mockImplementation(async (url, init) => {
+    if (url === "/_order/api/visits") return Response.json({ pass });
+    if (url === "/_order/api/live/garden") return new Response(null, { status: 503 });
+    if (url === "/_order/api/payments/" + paymentId)
+      return Response.json({ version: 1, state: paid ? "paid" : "waiting" });
+    if (url === "/_order/api/payments/" + paymentId + "/stop") {
+      stops.push(new Headers(init?.headers).get("Authorization")!);
+      return Response.json({ payment: { paymentId, state: "waiting" } });
+    }
+    if (url === "/_order/api/payments") {
+      if (!refused) {
+        refused = true;
+        firstBody = String(init?.body);
+        const error = { code: "order.payment_in_flight", params: {} };
+        return Response.json({ error }, { status: 409 });
+      }
+      starts.push(String(init?.body));
+      if (starts.length === 1) throw new TypeError("lost reply");
+      return Response.json({
+        payment: { paymentId, state: "waiting", payUrl: "https://example.org/pay" },
+      });
+    }
+    if (paid) return new Response(null, { status: 410 });
+    const label = { billId, number: 1, name: null };
+    return Response.json({
+      table: { name: "Patio", area: "Garden" },
+      ordering: { state: "open" },
+      call: "none",
+      bills: [label],
+      bill: {
+        ...label,
+        ...emptyBill,
+        printed,
+        tips: refused ? null : { percents: [12.5] },
+        payments: waiting === "1.00" ? [{ paymentId, state: "waiting" }] : [],
+        paid: "0.00",
+        waiting,
+        owed: waiting === "9.00" ? "0.00" : "6.00",
+        total: waiting === "0.00" ? "6.00" : "9.00",
+      },
+    });
+  });
+  const order = { place: "garden", label: "Patio", visit: true, tablePay: true };
+  const lunch = { ...menu, ordering: { edition: "lunch", maxQuantity: 4 } };
+  const open = () => openMenu("none", {}, lunch, undefined, undefined, { order });
+  const main = open();
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await page.getByRole("tab", { name: "Our order" }).click();
+  await expect.element(button("Pay €6.00"), { timeout: 1500 }).toBeVisible();
+  expect(button("Ask for the bill").query()).toBeNull();
+  await expect.element(button("Call waiter")).toBeVisible();
+  await button("Pay €6.00").click();
+  await button("Everything €6.00").click();
+  await expect
+    .poll(() => page.getByRole("heading", { name: "€6.00" }).query()?.matches(":focus"))
+    .toBe(true);
+  await button("Back to Pay").click();
+  await expect.poll(() => button("Everything €6.00").query()?.matches(":focus")).toBe(true);
+  await button("Everything €6.00").click();
+  printed = true;
+  await vi.advanceTimersByTimeAsync(10000);
+  await expect
+    .element(page.getByText("The bill has been printed."), { timeout: 1500 })
+    .toBeVisible();
+  expect(page.getByRole("button", { name: /^Pay\b/ }).query()).toBeNull();
+  expect(button("Ask for the bill").query()).toBeNull();
+  await expect
+    .poll(() => page.getByRole("heading", { name: menu.name }).query()?.matches(":focus"), {
+      timeout: 1000,
+    })
+    .toBe(true);
+  await page.getByRole("tab", { name: "Menu", exact: true }).click();
+  await expect.element(page.getByText("The bill has been printed.")).not.toBeVisible();
+  await page.getByRole("tab", { name: "Our order" }).click();
+  printed = false;
+  waiting = "1.00";
+  await vi.advanceTimersByTimeAsync(10000);
+  await expect.element(page.getByText("The bill has been printed.")).not.toBeInTheDocument();
+  expect(button("Ask for the bill").query()).toBeNull();
+  waiting = "0.00";
+  await vi.advanceTimersByTimeAsync(10000);
+  await button("Pay €6.00").click();
+  await button("Everything €6.00").click();
+  await expect.element(button("No"), { timeout: 1500 }).toHaveAttribute("aria-pressed", "true");
+  await button("Other").click();
+  await page.getByRole("textbox", { name: "Tip", exact: true }).fill("1.23");
+  await button("Pay €7.23").click();
+  await expect.element(page.getByText("Email is required."), { timeout: 1200 }).toBeVisible();
+  expect(
+    page.getByRole("textbox", { name: "Email, for your receipt" }).element().matches(":focus"),
+  ).toBe(true);
+  await page.getByRole("textbox", { name: "Email, for your receipt" }).fill("bad");
+  await expect.element(page.getByText("Invalid email address.")).toBeVisible();
+  expect(firstBody).toBeFalsy();
+  await page.getByRole("button", { name: /12.5%/ }).click();
+  await page.getByRole("textbox", { name: "Email, for your receipt" }).fill("a@example.org");
+  await button("Pay €6.75").click();
+  await expect.element(page.getByText("Another payment is in progress.")).toBeVisible();
+  expect(page.getByRole("alert").element().getAttribute("slot")).toBe("message");
+  expect(JSON.parse(firstBody)).toMatchObject({ table: { toBill: "6.00", tip: "0.75" } });
+  waiting = "3.00";
+  await vi.advanceTimersByTimeAsync(10000);
+  await expect.element(button("Pay €6.00"), { timeout: 1500 }).toBeVisible();
+  await button("Pay €6.00").click();
+  await button("Everything €6.00").click();
+  await expect.element(button("Pay €6.00")).toBeVisible();
+  waiting = "9.00";
+  await vi.advanceTimersByTimeAsync(10000);
+  await expect.element(page.getByRole("button", { name: /^Pay\b/ })).not.toBeInTheDocument();
+  await expect.element(page.getByText("Another payment is in progress.")).toBeVisible();
+  waiting = "0.00";
+  await vi.advanceTimersByTimeAsync(10000);
+  await expect.element(button("Pay €6.00")).toBeVisible();
+  expect(page.getByRole("alert").query()).toBeNull();
+  await button("Pay €6.00").click();
+  expect(page.getByRole("tab", { name: "Our order" }).query()).toBeNull();
+  await button("Everything €6.00").click();
+  await expect.element(page.getByRole("heading", { name: "€6.00" })).toBeVisible();
+  await page.getByRole("textbox", { name: "Email, for your receipt" }).fill("a@example.org");
+  expect(button("Other").query()).toBeNull();
+  await button("Pay €6.00").click();
+  await expect.element(page.getByText("Request unsuccessful, please try again.")).toBeVisible();
+  main.remove();
+  document.querySelector("#customer-menu-data")!.remove();
+  navigation.mockReturnValue("reload");
+  open();
+  await expect
+    .element(page.getByRole("link", { name: "Pay" }))
+    .toHaveAttribute("href", "https://example.org/pay");
+  expect(starts).toEqual([starts[0], starts[0]]);
+  expect(JSON.parse(starts[0]!)).toEqual({
+    submissionId: expect.any(String),
+    table: {
+      billId,
+      toBill: "6.00",
+      tip: "0.00",
+      what: { kind: "everything" },
+      receipt: { kind: "email", email: "a@example.org", language: "en" },
+    },
+  });
+  await button("Our order").click();
+  await expect.poll(() => stops).toEqual(["Bearer " + pass]);
+  await expect.element(page.getByText("Stop requested. Checking the payment…")).toBeVisible();
+  expect(sessionStorage.getItem("collection-checkout")).toBe(collection);
+  paid = true;
+  await vi.advanceTimersByTimeAsync(10000);
+  await expect.element(page.getByRole("heading", { name: "Paid €6.00" })).toBeVisible();
+  await expect.element(page.getByText("Your receipt is on its way to a@example.org")).toBeVisible();
+  expect(starts).toHaveLength(2);
+});
+
+const returns = ["paid", "waiting", "part", "last amount"];
+it.each(returns)("returns from the card page once (%s)", async (state) => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const code = crypto.randomUUID();
+  const pass = crypto.randomUUID();
+  const paymentId = crypto.randomUUID();
+  atPath("/_order/t/" + code);
+  vi.spyOn(PerformanceNavigationTiming.prototype, "type", "get").mockReturnValue("navigate");
+  onTestFinished(() => {
+    vi.restoreAllMocks();
+    for (const key of [
+      "guest-visit:" + code,
+      "guest-bill:" + pass,
+      "guest-pay:" + pass,
+      "guest-payment:" + paymentId,
+    ])
+      sessionStorage.removeItem(key);
+  });
+  let scans = 0;
+  const part = state === "part";
+  const result = part || state === "last amount" ? "paid" : state;
+  let tips = true;
+  let owed = "6.00";
+  const charges: unknown[] = [];
+  const label = { billId: crypto.randomUUID(), number: 1, name: null };
+  vi.spyOn(window, "fetch").mockImplementation(async (url, init) => {
+    if (url === "/_order/api/visits")
+      return Response.json({ pass: ++scans === 1 ? pass : "other" });
+    if (url === "/_order/api/live/garden") return new Response(null, { status: 503 });
+    if (url === "/_order/api/payments/" + paymentId)
+      return Response.json({ version: 1, state: result, declined: state === "waiting" });
+    if (url === "/_order/api/payments") {
+      if (state === "paid" && owed === "7.00") {
+        owed = "8.00";
+        return Response.json({ error: { code: "payment.amount_changed" } }, { status: 409 });
+      }
+      charges.push((JSON.parse(String(init?.body)) as { table: unknown }).table);
+      return Response.json({ payment: { paymentId, state: "waiting", payUrl: "#en/card" } });
+    }
+    return Response.json({
+      table: { name: "Patio", area: "Garden" },
+      ordering: { state: "open" },
+      call: "none",
+      bills: [label],
+      bill: {
+        ...label,
+        ...emptyBill,
+        tips: tips ? { percents: [10] } : null,
+        payments: charges.length ? [{ paymentId, state: result }] : [],
+        paid: "0.00",
+        waiting: "0.00",
+        owed: charges.length ? (part ? "3.50" : "0.00") : owed,
+        total: "6.00",
+      },
+    });
+  });
+  const order = { place: "garden", label: "Patio", visit: true, tablePay: true };
+  const open = () =>
+    openMenu(
+      "none",
+      {},
+      { ...menu, ordering: { edition: "lunch", maxQuantity: 4 } },
+      undefined,
+      undefined,
+      { order },
+    );
+  const main = open();
+  await page.getByRole("tab", { name: "Our order" }).click();
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await button("Pay €6.00").click();
+  if (part || state === "last amount") {
+    const pay = button("Pay");
+    await button("Another amount").click();
+    expect(page.getByRole("radio", { name: "Printed" }).query()).toBeNull();
+    const amount = page.getByRole("textbox", { name: "Amount", exact: true });
+    const none = page.getByRole("radio", { name: "No receipt" });
+    if (part) {
+      await expect.element(none, { timeout: 1000 }).toBeChecked();
+      await amount.fill("2.50");
+      owed = "2.00";
+      await vi.advanceTimersByTimeAsync(10000);
+      await expect
+        .element(page.getByText("That is more than is still to pay."), { timeout: 1200 })
+        .toBeVisible();
+      owed = "6.00";
+      await vi.advanceTimersByTimeAsync(10000);
+    }
+    await amount.fill("6.01");
+    await pay.click();
+    await expect
+      .element(page.getByText("That is more than is still to pay."), { timeout: 1200 })
+      .toBeVisible();
+    expect(amount.element().matches(":focus")).toBe(true);
+    await expect.element(pay, { timeout: 1000 }).toBeDisabled();
+    await expect.element(none).toBeChecked();
+    await amount.fill("6.00");
+    expect(page.getByText(/Email is required|Invalid email address/).query()).toBeNull();
+    await amount.fill("6.01");
+    await button("Other").click();
+    await expect.element(pay, { timeout: 1000 }).toBeDisabled();
+    await button("No").click();
+    await amount.fill("0");
+    await expect.element(page.getByText("Invalid amount.")).toBeVisible();
+    await amount.fill("");
+    await expect.element(page.getByText("Amount is required.")).toBeVisible();
+    expect(charges).toHaveLength(0);
+    await amount.fill("2.50");
+    await expect.element(page.getByText("Still to pay after this")).toBeVisible();
+    await expect.element(none).toBeChecked();
+    owed = "8.00";
+    await vi.advanceTimersByTimeAsync(10000);
+    await expect.element(amount).toHaveValue("2.50");
+    await expect.element(page.getByText("€5.50", { exact: true })).toBeVisible();
+    owed = "6.00";
+    await vi.advanceTimersByTimeAsync(10000);
+    await button("Other").click();
+    const tip = page.getByRole("textbox", { name: "Tip", exact: true });
+    await expect.poll(() => tip.element().matches(":focus")).toBe(true);
+    await pay.click();
+    await expect.element(page.getByText("Amount is required.")).toBeVisible();
+    await button("No").click();
+    await none.click();
+    await expect.element(page.getByText("€3.50", { exact: true })).toBeVisible();
+    if (!part) {
+      await amount.fill("6.00");
+      expect(page.getByText(/Email is required|Invalid email address/).query()).toBeNull();
+      expect(none.query()).toBeNull();
+      expect(page.getByRole("radio", { name: "By email" }).query()).toBeNull();
+      await page.getByRole("textbox", { name: "Email, for your receipt" }).fill("a@example.org");
+    }
+    await button(part ? "Pay €2.50" : "Pay €6.00").click();
+    expect(charges).toMatchObject([
+      {
+        what: { kind: "amount" },
+        toBill: part ? "2.50" : "6.00",
+        receipt: part
+          ? { kind: "none" }
+          : { kind: "email", email: "a@example.org", language: "en" },
+      },
+    ]);
+  } else {
+    await button("Everything €6.00").click();
+    if (state === "paid") {
+      await page.getByRole("textbox", { name: "Email, for your receipt" }).fill("a@example.org");
+      expect(
+        page
+          .getByRole("textbox", { name: "Email, for your receipt" })
+          .element()
+          .matches(":required"),
+      ).toBe(true);
+      await expect.element(page.getByRole("heading", { name: "Your receipt" })).toBeVisible();
+      await page
+        .getByRole("group", { name: "Add a tip?" })
+        .getByRole("button", { name: "10%", exact: true })
+        .click();
+      owed = "7.00";
+      await vi.advanceTimersByTimeAsync(10000);
+      await expect.element(page.getByText("The amount due has changed.")).toBeVisible();
+      await expect.element(button("Pay €7.70")).toBeEnabled();
+      await button("Pay €7.70").click();
+      await expect.element(button("Pay €8.80"), { timeout: 1500 }).toBeEnabled();
+      await expect.element(page.getByText("The amount due has changed.")).toBeVisible();
+      await expect
+        .element(page.getByRole("textbox", { name: "Email, for your receipt" }))
+        .toHaveValue("a@example.org");
+      await button("No").click();
+    } else {
+      await page.getByRole("button", { name: /10%/ }).click();
+      tips = false;
+      await vi.advanceTimersByTimeAsync(10000);
+      expect(page.getByText("The amount due has changed.").query()).toBeNull();
+      await expect.element(page.getByText("Tips aren’t available.")).toBeVisible();
+      await button("Everything €6.00").click();
+    }
+    await page.getByRole("textbox", { name: "Email, for your receipt" }).fill("a@example.org");
+    await button(state === "paid" ? "Pay €8.00" : "Pay €6.00").click();
+  }
+  await expect.poll(() => location.hash).toBe("#en/card");
+  main.replaceChildren();
+  const data = document.querySelector("#customer-menu-data")!;
+  data.textContent = JSON.stringify({ payment: { paymentId, state: result } });
+  mountCustomerMenu(document);
+  await expect.poll(() => location.hash).toBe("#en/payment/" + paymentId);
+  main.remove();
+  data.remove();
+  open();
+  if (result === "paid")
+    await expect
+      .element(
+        page.getByRole("heading", {
+          name: part ? "Paid €2.50" : state === "last amount" ? "Paid €6.00" : "Paid €8.00",
+        }),
+      )
+      .toBeVisible();
+  else {
+    await expect
+      .element(page.getByRole("link", { name: "Pay" }))
+      .toHaveAttribute("href", "#en/card");
+    await expect.element(page.getByRole("button", { name: "Our order" })).toBeEnabled();
+    await expect.element(page.getByText("The payment didn't go through")).toBeVisible();
+  }
+  if (result === "paid") {
+    await expect.element(button("Back to our order")).toBeEnabled();
+    const root = document.querySelector("customer-menu-page")!.shadowRoot!;
+    expect(root.querySelector(".detail .title-row .menu-title")?.textContent).toContain(menu.name);
+    expect(root.querySelector(".detail .order-bar")?.textContent).toContain("Back to our order");
+    if (part) await expect.element(page.getByText("Still to pay at Patio")).toBeVisible();
+    else expect(page.getByText(/Still to pay at/).query()).toBeNull();
+  }
+  if (part) await expect.element(page.getByText("€3.50", { exact: true })).toBeVisible();
+  if (state === "last amount")
+    await expect
+      .element(page.getByText("Your receipt is on its way to a@example.org", { exact: true }))
+      .toBeVisible();
+  if (result === "paid") {
+    await button("Back to our order").click();
+    await expect
+      .element(page.getByRole("tab", { name: "Our order" }), { timeout: 1200 })
+      .toHaveAttribute("aria-selected", "true");
+    if (part) await expect.element(button("Pay €3.50")).toBeVisible();
+  }
+  expect([scans, charges.length]).toEqual([1, 1]);
 });

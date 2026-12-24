@@ -3339,13 +3339,25 @@ BEGIN
     SELECT 1 FROM sales s JOIN sale_settlements st ON st.sale_id = s.id
     WHERE s.id = new.sale_id AND s.source = 'customer' AND s.operator_id IS NULL
       AND s.corrects_sale_id IS NULL
-      AND EXISTS (
+      AND (EXISTS (
         SELECT 1 FROM tenders t JOIN bill_payments b ON b.id = t.bill_payment_id
         WHERE t.sale_id = s.id AND b.source = 'customer' AND b.receipt_email = new.recipient
-          AND ((b.phone_id IS NOT NULL AND b.id = new.request_key AND b.remaining_after = 0)
+          AND ((b.phone_id IS NOT NULL AND b.id = new.request_key AND
+            (b.remaining_after = 0 OR EXISTS (
+              SELECT 1 FROM bill_advances a
+              WHERE a.bill_payment_id = b.id AND a.advance_sale_id = s.id)))
             OR (b.phone_id IS NULL AND NOT EXISTS (
               SELECT 1 FROM tenders other JOIN bill_payments p ON p.id = other.bill_payment_id
               WHERE other.sale_id = s.id AND p.source IS NOT 'customer'))))
+      OR (new.request_key, new.recipient) = (
+        SELECT b.id, d.recipient FROM sale_lines l
+        JOIN bill_advances a ON a.advance_sale_id = l.deducts_sale_id
+        JOIN bill_payments b ON b.id = a.bill_payment_id
+        LEFT JOIN invoice_deliveries d ON d.sale_id = a.advance_sale_id
+          AND d.request_key = b.id AND d.generation = 1 AND d.person_id IS NULL
+        WHERE l.sale_id = s.id AND b.source = 'customer'
+          AND b.phone_id IS NOT NULL AND b.state = 'received'
+        ORDER BY b.received_at DESC, b.rowid DESC LIMIT 1))
       AND NOT EXISTS (
         SELECT 1 FROM tenders t LEFT JOIN bill_payments b ON b.id = t.bill_payment_id
         WHERE t.sale_id = s.id AND b.state IS NOT 'received')

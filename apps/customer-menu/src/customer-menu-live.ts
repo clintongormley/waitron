@@ -1,3 +1,4 @@
+import { TableCheckout } from "./table-checkout.js";
 import type { MenuUnavailable } from "@waitron/shared";
 import { collectionValue, saveCollectionValue } from "./collection-send.js";
 import type { CollectionAvailability } from "./customer-menu-place.js";
@@ -57,6 +58,7 @@ export function watchAvailability(
               const heading = page.renderRoot.querySelector<HTMLElement>(".bill-question");
               heading?.focus({ preventScroll: true });
             });
+          page.checkout?.billChanged(view?.bill);
           page.table = view;
           if (selected || !view || view.movedAlone) page.chooseBill = false;
           page.place = view?.table.name;
@@ -72,6 +74,15 @@ export function watchAvailability(
       void refresh(undefined, undefined, dish);
     };
   page.orderState = "pending";
+  if (visit && order.tablePay)
+    page.checkout = new TableCheckout(
+      visit,
+      (resumed) => {
+        if (resumed) page.showOrder = true;
+        page.requestUpdate();
+      },
+      () => void refresh(),
+    );
   const refresh = watchPage(page, read);
   page.onVisitEnded = table?.end;
   page.onTableChange = (showOrder, startOwn) => {
@@ -201,9 +212,10 @@ export function watchPage(
   const doc = page.ownerDocument;
   let timer: number | undefined;
   let request: AbortController | undefined;
-  async function refresh(selection?: string, what?: string, dish?: DishRequest) {
+  async function refresh(selection?: string, what?: string, dish?: DishRequest, poll = false) {
     request ??= new AbortController();
     try {
+      if (poll) void page.checkout?.refresh(request.signal);
       await read(request.signal, selection, what, dish);
     } catch {
       // Keep the last view until the next successful read.
@@ -217,8 +229,9 @@ export function watchPage(
   function visibilityChanged() {
     stop();
     if (doc.visibilityState === "visible") {
-      void refresh();
-      timer = window.setInterval(() => void refresh(), 10_000);
+      const poll = () => void refresh(undefined, undefined, undefined, true);
+      poll();
+      timer = window.setInterval(poll, 10_000);
     }
   }
   function pressed(event: Event) {

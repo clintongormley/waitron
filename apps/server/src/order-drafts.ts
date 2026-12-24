@@ -443,7 +443,7 @@ export async function saveDraft(
   }
   await requireBillOfParty(tx, partyId, billId);
   await refuseCancelledBill(tx, billId);
-  await refusePaymentInFlight(tx, [billId]);
+  await refusePaymentInFlight(tx, [billId], "fixed-online-allowed");
   const edit = await requireBillEditor(tx, billId, operatorId, expected);
   if (parsed.length === 0 && edit.draftId === null) return { draft: null, edit };
   const draft = edit.draftId === null ? null : await requireDraft(tx, edit.draftId, partyId);
@@ -629,7 +629,7 @@ export async function takeOverDraft(
       const billId = uuid(draft.billId, "billId");
       if (expectedEdit.billId !== billId) throw invalid("expectedEdit.billId");
       await requireBillOfParty(tx, partyId, billId);
-      await refusePaymentInFlight(tx, [billId]);
+      await refusePaymentInFlight(tx, [billId], "fixed-online-allowed");
       const edit = await transferBillEditor(tx, billId, operatorId, expectedEdit);
       if (draft.ownerId !== operatorId) {
         const at = nowIso();
@@ -870,7 +870,7 @@ export async function discardDraft(
       const billId = uuid(draft.billId, "billId");
       if (expectedEdit.billId !== billId) throw invalid("expectedEdit.billId");
       await requireBillOfParty(tx, partyId, billId);
-      await refusePaymentInFlight(tx, [billId]);
+      await refusePaymentInFlight(tx, [billId], "fixed-online-allowed");
       await requireBillEditor(tx, billId, operatorId, expectedEdit);
       const revision = await readOrderRevision(tx, billId);
       if (revision !== input.expectedRevision)
@@ -962,7 +962,7 @@ export async function submitDraft(
       if (expectedEdit.billId !== billId) throw invalid("expectedEdit.billId");
       await requireBillOfParty(tx, partyId, billId);
       await requireOrderDining(tx, billId, input.dining);
-      await refusePaymentInFlight(tx, [billId]);
+      await refusePaymentInFlight(tx, [billId], input.intent ? undefined : "fixed-online-allowed");
       const edit = await requireBillEditor(tx, billId, operatorId, expectedEdit);
       await checkAndBumpParty(tx, partyId, input.expectedPartyRevision, "open");
       const stored = await storedLines(tx, [id]);

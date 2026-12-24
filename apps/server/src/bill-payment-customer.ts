@@ -1,6 +1,9 @@
+import { reserveStagedInvoiceDelivery } from "./invoice-choice-delivery.js";
 import { billPayments, type Transaction } from "@waitron/db";
-import { eq } from "drizzle-orm";
-import { AppError } from "@waitron/shared";
+import { eq, sql } from "drizzle-orm";
+import { printOnDepartmentReceiptPrinter } from "./venue-print.js";
+import type { TillSaleDeps } from "./working-order-context.js";
+import { AppError, jobOrigin } from "@waitron/shared";
 import type { TillSaleResult } from "./till-sale.js";
 import type { BillFigures, PaymentRow } from "./bill-payment-rows.js";
 import { reserveInvoiceDelivery } from "./invoice-delivery.js";
@@ -8,28 +11,66 @@ import type { DeviceRequestConfig, TradingContext } from "./trading-context.js";
 
 export interface CustomerPaymentConfig extends TradingContext {
   origin: { source: "customer"; deviceId: null };
-  customerPayment: PaymentRow;
+  /** A guest editing a dish has no new payment or delivery choice. */
+  customerPayment: PaymentRow | null;
 }
 
-export async function emailCustomerReceipt(tx: Transaction, saleId: string, payment: PaymentRow) {
+export async function deliverCustomerReceipt(
+  tx: Transaction,
+  deps: Pick<TillSaleDeps, "backend">,
+  cfg: CustomerPaymentConfig,
+  saleId: string,
+) {
+  const payment = cfg.customerPayment;
+  if (!payment && (await reserveStagedInvoiceDelivery(tx, saleId)) === true) return;
+  if (!payment) {
+    const previous = await tx.get<{ id: string; recipient: string | null }>(sql`
+      SELECT b.id, d.recipient FROM sale_lines l
+      JOIN bill_advances a ON a.advance_sale_id = l.deducts_sale_id
+      JOIN bill_payments b ON b.id = a.bill_payment_id
+      LEFT JOIN invoice_deliveries d ON d.sale_id = a.advance_sale_id
+        AND d.request_key = b.id AND d.generation = 1 AND d.person_id IS NULL
+      WHERE l.sale_id = ${saleId} AND b.source = 'customer'
+        AND b.phone_id IS NOT NULL AND b.state = 'received'
+      ORDER BY b.received_at DESC, b.rowid DESC LIMIT 1`);
+    if (previous?.recipient)
+      return reserveInvoiceDelivery(tx, saleId, {
+        medium: "email",
+        requestKey: previous.id,
+        personId: null,
+        recipient: previous.recipient,
+      });
+  }
+  if (!payment || payment.receiptEmail === null)
+    return printOnDepartmentReceiptPrinter(
+      tx,
+      deps,
+      { ...cfg, origin: jobOrigin("payment_check") },
+      saleId,
+      null,
+    );
   await reserveInvoiceDelivery(tx, saleId, {
     medium: "email",
     requestKey: payment.id,
     personId: null,
-    recipient: payment.receiptEmail!,
+    recipient: payment.receiptEmail,
   });
   await tx.update(billPayments).set({ receiptEmail: null }).where(eq(billPayments.id, payment.id));
 }
 
 // A customer capture stays pending until the same write can issue a new receipt.
 export function requireTillSettlement(
+  billId: string,
   cfg: DeviceRequestConfig | CustomerPaymentConfig,
 ): asserts cfg is DeviceRequestConfig {
-  if ("customerPayment" in cfg)
+  if ("customerPayment" in cfg) {
+    if (!cfg.customerPayment)
+      throw new AppError("working_order.not_open", { workingOrderId: billId });
     throw new AppError("bill.attestation_contradicted", {
       id: cfg.customerPayment.id,
       evidence: "captured",
     });
+  }
 }
 
 export async function completeCustomerPayment(

@@ -2,6 +2,10 @@ import { AppError } from "@waitron/shared";
 import { billRefundFields, seedPendingCardPayment } from "./testing/bill-payment-fixture.js";
 import { guestBillBalance } from "./guest-table.js";
 
+import { IssuanceRefusal } from "@waitron/core";
+import { addExtraList } from "./testing/working-order.test-support.js";
+import { republishMenus } from "./testing/publish-menu.js";
+import { testTradingAdmission } from "./testing/trading-admission.js";
 import { createCustomerMenuApp } from "./customer-menu-public.js";
 import { createPublicMenuView } from "./customer-menu-public-view.js";
 import { guestBuild } from "./testing/guest-build.js";
@@ -12,11 +16,19 @@ import { openVisit, tableCodes } from "./guest-visit.js";
 import { changeGuestDish } from "./guest-dish.js";
 
 import { eq } from "drizzle-orm";
-import { expect, it, onTestFinished } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
+import { seedDepartmentReceipt } from "@waitron/db/testing/seed.js";
+import { RECIPIENT } from "./testing/deferred-close-fixture.js";
+import { setOrderInvoiceChoice } from "./testing/order-writer-fixture.js";
+import { readOrderRevision } from "./working-order-context.js";
 import {
   refunds,
   workingOrders,
   workingOrderLines,
+  incidents,
+  taxpayer,
+  departments,
+  invoiceDeliveries,
   parties,
   floorZones,
   orderEvents,
@@ -27,6 +39,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { readRows } from "./adjustment-rows.js";
 import {
+  fiscalRecordCount,
   takeCashContribution,
   seatedWith,
   provisionBillVenue,
@@ -58,8 +71,20 @@ async function cancellation(held = true, ...more: string[]) {
     billId,
     change: { kind: "cancel", saved: { quantity: 1, options: [], extras: [] } },
   };
-  const send = (id = dish!.id, value = body) =>
-    changeGuestDish({ db, ring, now, cfg: venue.cfg, serving: () => true }, visit.pass, id, value);
+  const send = (id = dish!.id, value: unknown = body) =>
+    changeGuestDish(
+      {
+        sale: { db, backend: venue.backend, clock: venue.clock, admission: testTradingAdmission() },
+        db,
+        ring,
+        now,
+        cfg: venue.cfg,
+        serving: () => true,
+      },
+      visit.pass,
+      id,
+      value,
+    );
   return {
     partyId,
     venue,
@@ -116,11 +141,63 @@ it("rolls back cancellation below the cash already received", async () => {
   ).toEqual([]);
 });
 
+it("emails the saved full invoice once when a guest cancels the last unpaid dish", async () => {
+  const { venue, billId, send } = await cancellation(true, "Octopus");
+  const { db, backend, cfg, operatorId } = venue;
+  const revision = await withTransaction(db, async (tx) => {
+    await tx.update(taxpayer).set({ taxpayerDomicile: "8 Fiscal Street, Madrid" });
+    for (const { id } of await tx.select().from(departments)) {
+      await seedDepartmentReceipt(tx, id, {
+        operationDescription: "Restaurant",
+        email: "dining@example.test",
+      });
+    }
+    return readOrderRevision(tx, billId);
+  });
+  const delivery = { medium: "email" as const, recipient: "firm@example.org" };
+  await setOrderInvoiceChoice(
+    db,
+    backend,
+    cfg,
+    billId,
+    { revision, invoiceType: "F1", recipient: RECIPIENT, delivery },
+    { personId: operatorId, emailAvailable: true },
+  );
+  await takeCashContribution(venue, billId, "20.00");
+  const answer = await send();
+  expect(answer).toMatchObject({ table: { bill: { owed: "0.00" } } });
+  expect(await send()).toEqual(answer);
+  expect(await db.select().from(invoiceDeliveries)).toMatchObject([
+    { ...delivery, status: "queued" },
+  ]);
+});
+
+it("keeps the fiscal alert after rolling back a guest cancellation and permits retry", async () => {
+  const { venue, billId, send } = await cancellation(true, "Octopus");
+  await takeCashContribution(venue, billId, "20.00");
+  const code = "fiscal.fingerprint_mismatch";
+  const writer = vi.spyOn(venue.backend, "recordSale").mockRejectedValueOnce(
+    new IssuanceRefusal(new AppError(code, {}), {
+      origin: venue.cfg.origin,
+      detectedAt: new Date(),
+    }),
+  );
+  expect(await send().finally(() => writer.mockRestore())).toEqual({
+    status: 409,
+    error: { code: "dish.change_failed", params: {} },
+  });
+  expect(await suite.db.select({ code: incidents.code }).from(incidents)).toEqual([{ code }]);
+  expect(await send()).toMatchObject({ table: { bill: { total: "20.00", owed: "0.00" } } });
+});
+
 it("allows cancellation down to the amount already paid", async () => {
   const { venue, billId, send } = await cancellation(true, "Octopus");
   await takeCashContribution(venue, billId, "20.00");
   expect(await send()).toMatchObject({
-    table: { bill: { total: "20.00", paid: "20.00", owed: "0.00" } },
+    table: {
+      bills: [{ billId, paid: true }],
+      bill: { total: "20.00", paid: "20.00", owed: "0.00" },
+    },
   });
 });
 
@@ -274,4 +351,39 @@ it("refuses a reduction below a payment with its own receipt and keeps both port
       .from(workingOrderLines)
       .where(eq(workingOrderLines.id, lineId)),
   ).toEqual([{ quantity: 2000 }]);
+});
+
+it("issues the paid bill once when a guest removes a priced extra", async () => {
+  const { venue, billId, send } = await cancellation();
+  const { listId, productId } = await withTransaction(venue.db, async (tx) => {
+    const [dish] = await readRows(tx, billId);
+    const extra = await addExtraList(tx, dish!.productId!, "Sauce");
+    await republishMenus(tx);
+    return extra;
+  });
+  const edit = (withSauce: boolean) => ({
+    billId,
+    submissionId: randomUUID(),
+    change: {
+      kind: "edit",
+      saved: {
+        quantity: 1,
+        options: [],
+        extras: withSauce ? [] : [{ listId, picks: [{ productId, quantity: 1 }] }],
+      },
+      quantity: 1,
+      courseId: null,
+      options: [],
+      extras: withSauce ? [{ listId, picks: [{ productId, quantity: 1 }] }] : [],
+      expectedPrice: withSauce ? "20.50" : "20.00",
+    },
+  });
+  expect(await send(undefined, edit(true))).toMatchObject({ table: { bill: { total: "20.50" } } });
+  await takeCashContribution(venue, billId, "20.00");
+  expect(fiscalRecordCount(venue, billId)).toBe(0);
+  const remove = edit(false);
+  const answer = await send(undefined, remove);
+  expect(answer).toMatchObject({ table: { bill: { total: "20.00", owed: "0.00" } } });
+  expect(await send(undefined, remove)).toEqual(answer);
+  expect(fiscalRecordCount(venue, billId)).toBe(1);
 });

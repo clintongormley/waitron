@@ -100,6 +100,7 @@ it("shows only the guest balance, separating money taken from money awaiting a c
     waiting: "0.01",
     owed: "16.49",
     tips: { percents: [5, 10, 15] },
+    printed: false,
     split: null,
     payments: [],
   });

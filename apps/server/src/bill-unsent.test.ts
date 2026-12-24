@@ -421,8 +421,9 @@ describe("unsent dishes block new payments on their own bill", () => {
   );
 });
 
-const clocks = ["unconfirmed", "unusable", "ready"];
+const clocks = ["unconfirmed", "unusable", "ready", "unconfirmed with guest payment"];
 it.each(clocks)("issues once after Counter Send (clock: %s)", async (state) => {
+  const guest = state === "unconfirmed with guest payment";
   const held = state !== "ready";
   const id = randomUUID();
   const { zoneId } = await inTx(venue, (tx) =>
@@ -468,15 +469,15 @@ it.each(clocks)("issues once after Counter Send (clock: %s)", async (state) => {
       submissionId: randomUUID(),
       fingerprint: "paid",
       kind: "contribution",
-      method: "cash",
+      method: guest ? "card" : "cash",
       applied: 3600,
-      tendered: 3600,
+      tendered: guest ? null : 3600,
       tip: 0,
       state: "received",
       receivedAt: new Date().toISOString(),
-      requestedBy: venue.operatorId,
-      source: "device",
-      deviceId: venue.deviceId,
+      requestedBy: guest ? null : venue.operatorId,
+      source: guest ? "customer" : "device",
+      deviceId: guest ? null : venue.deviceId,
     }),
   );
   const issue = () =>
@@ -504,7 +505,7 @@ it.each(clocks)("issues once after Counter Send (clock: %s)", async (state) => {
     send(venue.app, venue.cookie, "POST", `/api/working-orders/${id}/rounds`, body);
   if (held) {
     let waiting = true;
-    const holds = () => waiting && state === "unconfirmed";
+    const holds = () => waiting && (state === "unconfirmed" || guest);
     const clock = {
       ...venue.clock,
       now: () => {
