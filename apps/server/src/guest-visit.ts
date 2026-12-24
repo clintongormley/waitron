@@ -68,8 +68,13 @@ function signature(saved: Record<string, string>, kind: PassKind, body: string) 
 
 async function freeForScan(tx: Transaction, partyId: string, phoneId: string) {
   const bills = await readFamilyBills(tx, await partyFamily(tx, partyId));
+  // A joining party’s final bill moves mark its arrival at this table.
   const lastMoved = tx.get(
-    sql`select 1 from bill_departures where party_id = ${partyId} and kind = 'last_move'`,
+    sql`select 1 from bill_departures where party_id = ${partyId} and kind = 'last_move'
+        and number > coalesce((
+          select max(d.number) from parties p join bill_departures d on d.party_id = p.id
+          where p.merged_into_party_id = ${partyId} and d.kind = 'move'
+        ), 0)`,
   );
   if (
     !lastMoved &&
@@ -180,13 +185,18 @@ export async function resolveVisit(
     .where(eq(parties.id, first));
   if (!party) return ended;
   const partyId = party.merged ? await survivingParty(tx, party.merged) : first;
+  // A destination's earlier moves do not end visits joining it later.
   const last = tx.get<{ number: number }>(sql`
-    with recursive joined(id) as (
-      select ${first}
-      union select p.merged_into_party_id from parties p join joined j on p.id = j.id
+    with recursive joined(id, arrived) as (
+      select ${first}, ${visit.departureNumber}
+      union select p.merged_into_party_id, coalesce((
+        select max(number) from bill_departures
+        where party_id = p.id and kind = 'move' and number > j.arrived
+      ), j.arrived)
+      from parties p join joined j on p.id = j.id where p.merged_into_party_id is not null
     )
-    select number from bill_departures where party_id in joined
-    and kind = 'last_move' and number > ${visit.departureNumber} order by number limit 1`);
+    select number from bill_departures join joined on party_id = joined.id
+    where kind = 'last_move' and number > arrived order by number limit 1`);
   if (billId !== undefined) {
     // Check the requested id as well as its successor. An unrelated bill may
     // have merged into the same bill as the phone's own.
@@ -208,7 +218,11 @@ export async function resolveVisit(
         and ((${last ? 0 : 1} and w.party_id = ${partyId} and exists (
           select 1 from working_orders where id = ${billId} and party_id = ${partyId}
         )) or exists (
-          select 1 from bill_departures where bill_id in inputs
+          select 1 from bill_departures where (bill_id in inputs or (
+            bill_id in successors and exists (
+              select 1 from working_orders where id = ${billId} and party_id = ${first}
+            )
+          ))
             and kind <> 'settlement' and party_id = ${first} and number > ${visit.departureNumber}
             and number <= ${last?.number ?? Number.MAX_SAFE_INTEGER}
         ))`);
