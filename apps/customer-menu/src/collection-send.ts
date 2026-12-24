@@ -4,6 +4,7 @@ export const retryUntil = () => Date.now() + 300_000;
 
 export async function sendCollection(basket?: object, until = retryUntil()) {
   let body = sessionStorage.getItem(pending);
+  const retrying = !!body;
   if (!body) {
     if (!basket) return null;
     body = JSON.stringify({ ...basket, submissionId: crypto.randomUUID() });
@@ -30,7 +31,10 @@ export async function sendCollection(basket?: object, until = retryUntil()) {
       continue;
     }
     if (!response.ok) {
-      if ([400, 401, 403, 404, 409, 413].includes(response.status))
+      if (
+        [400, 409, 413].includes(response.status) ||
+        (!retrying && [401, 403, 404].includes(response.status))
+      )
         sessionStorage.removeItem(pending);
       throw response;
     }

@@ -77,7 +77,6 @@ function showMenu(
         let issued = 0;
         let applied = 0;
         let confirmed = false;
-        let failures = 0;
         watchPage(page, async (lifetime) => {
           const sequence = ++issued;
           const signal = AbortSignal.any([lifetime, AbortSignal.timeout(10000)]);
@@ -86,14 +85,12 @@ function showMenu(
             applied = sequence;
             return true;
           };
-          const unavailable = (message = text.statusUnavailable, failedRead = false) => {
+          const unavailable = (message = text.statusUnavailable, ended = false) => {
             if (current())
               render(
                 html`<p role="status">${message}</p>
                   ${
-                    failedRead && ++failures === 1
-                      ? null
-                      : html`<wt-button @click=${back}>${text.backToMenu}</wt-button>`
+                    !ended ? null : html`<wt-button @click=${back}>${text.backToMenu}</wt-button>`
                   }`,
                 panel,
               );
@@ -104,18 +101,18 @@ function showMenu(
               cache: "no-store",
               signal,
             });
+            if (response.status === 401 || response.status === 410) {
+              const { error } = (await response.json()) as { error: { code: string } };
+              if (error.code === "pass.invalid" || error.code === "order.closed")
+                return unavailable(text.statusUnavailable, true);
+            }
             if (!response.ok) throw new Error("Order unavailable");
             const view = (await response.json()) as OrderView;
             if (!current()) return;
-            failures = 0;
             if (view.state === "cancelled" || view.state === "expired") confirmed = true;
-            if (view.state === "cancelled") return unavailable(text.orderCancelled);
-            if (view.state === "expired") return unavailable(text.orderExpired);
-            if (
-              view.state === "waiting_for_payment" &&
-              view.payBy &&
-              Date.parse(view.at) < Date.parse(view.payBy)
-            ) {
+            if (view.state === "cancelled") return unavailable(text.orderCancelled, true);
+            if (view.state === "expired") return unavailable(text.orderExpired, true);
+            if (view.state === "waiting_for_payment") {
               render(html`<p role="status">${text.waitingForPayment}</p>`, panel);
               return;
             }
@@ -135,7 +132,7 @@ function showMenu(
             if (!confirmed) panel.querySelector("h2")?.focus();
             confirmed = true;
           } catch {
-            if (!confirmed) unavailable(text.statusUnavailable, true);
+            if (!confirmed) unavailable();
           }
         });
       }

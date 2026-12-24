@@ -9,6 +9,7 @@ import {
   type PublicGuestMenu,
 } from "@waitron/shared";
 import { expectNoA11yViolations } from "@waitron/ui/src/a11y-helpers.js";
+import { contrastRatio } from "@waitron/ui-core/theme";
 import { WAITRON_DEFAULTS } from "@waitron/ui-core/theme/waitron";
 import { menuAppearances, published } from "../test/published-menu.js";
 import { prepareMenuAppearance } from "./customer-menu-appearance.js";
@@ -1899,8 +1900,9 @@ it("shows the paid order in venue time when payment clears after returning", asy
   expect(main.querySelector("strong")).toBe(number);
 });
 
-it.each(["expired", "cancelled", "offline", "overdue", "slow"])(
-  "lets guests return to the menu when collection status is %s",
+const states = ["expired", "cancelled", "offline", "overdue", "slow", "pending", "zone", "invalid"];
+it.each(states)(
+  "allows Back to the menu only after a definite end or invalid key (%s)",
   async (state) => {
     atPath("/_order/collect");
     sessionStorage.setItem("collection-order-key", "private");
@@ -1910,6 +1912,10 @@ it.each(["expired", "cancelled", "offline", "overdue", "slow"])(
     });
     const read = vi.spyOn(window, "fetch").mockImplementation(async () => {
       if (state === "offline") throw new TypeError("offline");
+      if (state === "invalid")
+        return Response.json({ error: { code: "pass.invalid" } }, { status: 401 });
+      if (state === "pending") return Response.json({ state: "waiting_for_payment", payBy: null });
+      if (state === "zone") return Response.json({ state: "received" });
       return Response.json(
         state === "overdue"
           ? {
@@ -1925,6 +1931,8 @@ it.each(["expired", "cancelled", "offline", "overdue", "slow"])(
     onTestFinished(() => {
       vi.useRealTimers();
     });
+    const waiting = state === "overdue" || state === "pending";
+    if (waiting) read.mockRejectedValueOnce(new TypeError("offline"));
     if (state === "slow") {
       read
         .mockReturnValueOnce(
@@ -1947,20 +1955,32 @@ it.each(["expired", "cancelled", "offline", "overdue", "slow"])(
       await vi.advanceTimersByTimeAsync(10000);
       timeout!();
     }
+    if (waiting) {
+      await vi.waitFor(() => expect(main.textContent).toContain("Order status unavailable"));
+      await vi.advanceTimersByTimeAsync(10000);
+    }
     await vi.waitFor(() =>
       expect(main.textContent).toContain(
         state === "cancelled"
           ? "Order cancelled"
           : state === "expired"
             ? "Order expired"
-            : "Order status unavailable",
+            : waiting
+              ? "Waiting for payment"
+              : "Order status unavailable",
       ),
     );
     expect(sessionStorage.getItem("collection-order-key")).toBe("private");
     if (state === "offline" || state === "slow") {
       expect(page.getByRole("button", { name: "Back to menu" }).query()).toBeNull();
       await vi.advanceTimersByTimeAsync(10000);
-    } else if (state !== "overdue") {
+    }
+    if (!["expired", "cancelled", "invalid"].includes(state)) {
+      expect(page.getByRole("button", { name: "Back to menu" }).query()).toBeNull();
+      expect(sessionStorage.getItem("collection-order-key")).toBe("private");
+      return;
+    }
+    if (state !== "invalid") {
       read.mockRejectedValueOnce(new TypeError("offline"));
       await vi.advanceTimersByTimeAsync(10000);
       expect(main.textContent).toContain(state === "expired" ? "Order expired" : "Order cancelled");
@@ -2050,3 +2070,37 @@ it.each(["light", "dark"] as const)(
     }
   },
 );
+
+it.each(["#e9e9e9", "#353535"])("separates the field from a %s page", (pageColor) => {
+  const fill = prepareMenuAppearance(WAITRON_DEFAULTS, { pageColor })!.tokens[
+    "--wt-color-field-fill"
+  ]!;
+  expect(contrastRatio(pageColor, fill)).toBeGreaterThan(1.1);
+});
+
+it("keeps grey typing readable on a white menu", () => {
+  const fill = prepareMenuAppearance(WAITRON_DEFAULTS, {
+    pageColor: "#ffffff",
+    textColor: "#767676",
+  })!.tokens["--wt-color-field-fill"]!;
+  expect(contrastRatio("#767676", fill)).toBeGreaterThanOrEqual(4.5);
+});
+
+it.each([
+  ["ordering.not_open", 409, "Online orders are closed"],
+  ["request.invalid", 400, "Order not accepted."],
+] as const)("names a known collection refusal %s", async (code, statusCode, message) => {
+  const { read, main } = await collectionBasket(null);
+  await fillContact();
+  const live = read.getMockImplementation()!;
+  read.mockImplementation(async (url) =>
+    url === "/_order/api/orders"
+      ? Response.json({ error: { code, params: {} } }, { status: statusCode })
+      : live(url),
+  );
+  const pay = page.getByRole("button", { name: /Pay.*6[.,]50/ });
+  await pay.click();
+  const root = main.querySelector("customer-menu-page")!.shadowRoot!;
+  await expect.poll(() => root.textContent).toContain(message);
+  if (statusCode === 409) expect(pay.query()).toBeNull();
+});

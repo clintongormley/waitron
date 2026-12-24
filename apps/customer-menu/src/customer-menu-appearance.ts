@@ -28,13 +28,23 @@ function tintedSecondaryText(palette: Readonly<Record<string, string>>, tint: st
   const { L } = toOklch(muted);
   const { C, H } = toOklch(tint);
   const colored = fromOklch({ L, C: Math.min(C, 0.025), H });
-  const grounds = ["--wt-color-bg", "--wt-color-surface", "--wt-color-surface-raised"];
+  const grounds = [
+    "--wt-color-bg",
+    "--wt-color-surface",
+    "--wt-color-surface-raised",
+    "--wt-color-field-fill",
+  ];
   return grounds.every((token) => contrastRatio(colored, palette[token]!) >= 4.5) ? colored : muted;
 }
 
 function menuFieldFill(page: string, scheme: Mode) {
-  const { C, H } = toOklch(page);
-  return fromOklch({ L: scheme === "light" ? 0.934 : 0.33, C: Math.min(C * 1.6, 0.025), H });
+  const { L, C, H } = toOklch(page);
+  const target = scheme === "light" ? 0.934 : 0.33;
+  return fromOklch({
+    L: Math.abs(L - target) < 0.042 ? L - 0.042 : target,
+    C: Math.min(C * 1.6, 0.025),
+    H,
+  });
 }
 
 function menuFontStack(font: CustomerMenuFont, defaults: WaitronDefaults): string {
@@ -79,6 +89,7 @@ function menuAppearanceTokens(
     hash
       ? `${menuFontFamily(hash)}, ${menuFontStack(fallback, defaults)}`
       : menuFontStack(fallback, defaults);
+  const fill = pageColor && menuFieldFill(pageColor, scheme);
   const { [scheme]: palette } = deriveThemeFrom(defaults, {
     ...WAITRON_CHOICES,
     brandColor: headingColor ?? null,
@@ -89,7 +100,8 @@ function menuAppearanceTokens(
         ...(pageColor && {
           bg: pageColor,
           surface: pageColor,
-          "field-fill": menuFieldFill(pageColor, scheme),
+          ...(fill &&
+            (!textColor || contrastRatio(textColor, fill) >= 4.5) && { "field-fill": fill }),
         }),
         ...(textColor && { text: textColor }),
       },

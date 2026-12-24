@@ -91,7 +91,7 @@ export function basketRefresh(
   return (empty?: boolean, change?: string) => {
     if (change === "timeUnavailable" || change === "time_full")
       page.lostTime = change === "time_full" ? "full" : "closed";
-    if (change === "time_closed") page.orderState = "closed";
+    if (change === "time_closed" || change === "ordering.not_open") page.orderState = "closed";
     if (change === "not_on_menu") page.menuChanged = true;
     if (change === "submitted" || change === "unanswered") page.onCollectionSent?.(change);
     if (empty) onEmpty();
@@ -105,8 +105,10 @@ type Quote = {
 };
 
 async function changedOrder(error: unknown): Promise<Quote> {
-  if (!(error instanceof Response) || error.status !== 409) throw error;
+  if (!(error instanceof Response) || ![400, 409].includes(error.status)) throw error;
   const reply = (await error.json()) as { error: { code: string; params: Quote } };
+  if (reply.error.code === "ordering.not_open" || reply.error.code === "request.invalid")
+    return { differences: [{ what: reply.error.code, key: null }], lines: [] };
   if (reply.error.code !== "order.changed") throw error;
   return reply.error.params;
 }
@@ -453,13 +455,15 @@ export class GuestBasket {
     const message =
       sameBasket && (result?.what === "price" || result?.priceChanged)
         ? text.priceChanged!.replace("{price}", total)
-        : result?.what === "failed"
-          ? text.checkFailed
-          : result &&
-              ((!result.key && ["sold_out", "choice"].includes(result.what)) ||
-                (result.key && result.what === "time_closed"))
-            ? text.choiceChanged
-            : "";
+        : result?.what === "request.invalid"
+          ? text.orderRejected
+          : result?.what === "failed"
+            ? text.checkFailed
+            : result &&
+                ((!result.key && ["sold_out", "choice"].includes(result.what)) ||
+                  (result.key && result.what === "time_closed"))
+              ? text.choiceChanged
+              : "";
     const quantity = availableLines.reduce((n, line) => n + line.count, 0);
     const stepper = (
       id: string,

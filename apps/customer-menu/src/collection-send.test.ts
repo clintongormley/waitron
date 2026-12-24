@@ -99,6 +99,18 @@ it("keeps only the private key for checkout return and retries an unusable key",
   expect(sessionStorage.getItem("collection-pending")).toBeNull();
 });
 
+it.each([401, 403, 404])("keeps the same order after a lost reply and a %i retry", async (code) => {
+  const post = vi
+    .spyOn(window, "fetch")
+    .mockRejectedValueOnce(new TypeError("lost"))
+    .mockResolvedValueOnce(new Response(null, { status: code }))
+    .mockResolvedValueOnce(Response.json(order));
+  await expect(sendCollection(basket)).rejects.toThrow();
+  await expect(sendCollection()).rejects.toBeInstanceOf(Response);
+  expect(await sendCollection()).toEqual(order);
+  expect(new Set(post.mock.calls.map(([, init]) => init!.body)).size).toBe(1);
+});
+
 it.each([401, 403, 404, 413])("ends retries on a definite %i refusal", async (statusCode) => {
   const refusal = new Response(null, { status: statusCode });
   const post = vi.spyOn(window, "fetch").mockResolvedValue(refusal);
