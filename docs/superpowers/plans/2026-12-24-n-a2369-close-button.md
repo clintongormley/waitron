@@ -85,7 +85,8 @@ notes: `~/waitron-campaign-shared/mockups/2026-12-24-a2369-close-button/NOTES.md
    dates it (`datedByLatestAcceptance`), here and at `bill-payments.ts:692`. Late and quarter-end dates are tested once,
    where the date is worked out; the button and the day close get one late case each.
 3. **Day close** (`close-of-day.ts:130`). A Counter order that took a payment and is exactly paid: issued and handed over. At
-   0.00 with no payment: left alone, as on main; moved to 1c (watcher). Owing: left alone, as now. The close passes the date: a
+   0.00 holding no money (none taken, or all of it given back): left alone, as on main; moved to 1c (watcher). At 0.00 holding
+   only a tip: issued (watcher, 18:10). Owing: left alone, as now. The close passes the date: a
    Counter order by its latest payment, or its day's end when only an advance covers it; a table bill by its day's end, as now.
    - **When it was settled:** the last payment's time, so Bills closed counts it on the day it was paid. An overpaid one keeps its day's end
      (2 December spec, section 6).

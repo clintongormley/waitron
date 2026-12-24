@@ -35,7 +35,13 @@ import {
   settlingPayments,
 } from "./bill-payment-settlement.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
-import { billsHoldingMoney, readBillFigures, readHeld, stillOwedOf } from "./bill-payment-rows.js";
+import {
+  advancesTakenOff,
+  billsHoldingMoney,
+  readBillFigures,
+  readHeld,
+  stillOwedOf,
+} from "./bill-payment-rows.js";
 import { CANCELLED } from "./cancelled-bill.js";
 import { issuedBillStanding, overpaidBy } from "./bill-payment-money.js";
 import { queueDailyReportMail } from "./daily-report-mail.js";
@@ -104,7 +110,7 @@ export function closeOfDayConfig(base: TradingContext): SaleOriginConfig {
 /**
  * Issue one bill's ticket at the end of the business day, for its whole total, paid or not,
  * as Print the bill does, but sending nothing to the kitchen, its receipt going by
- * {@link deliverDayCloseReceipt}. A Counter order that still owes, or took no payment, is left
+ * {@link deliverDayCloseReceipt}. A Counter order that still owes, or holds no money, is left
  * alone.
  */
 export async function issueBillAtClose(
@@ -135,7 +141,12 @@ export async function issueBillAtClose(
     standing =
       compareDecimal(figures.due, ZERO) < 0 ? "owes" : issuedBillStanding(figures.due, owed);
     const counterOwes = bill.partyId === null && compareDecimal(owed, ZERO) !== 0;
-    if ((counterOwes || bill.lines === 0) && standing !== "overpaid") return { kind: "not_due" };
+    const counterHoldsNothing =
+      bill.partyId === null &&
+      settlingPayments(paid).length === 0 &&
+      compareDecimal(advancesTakenOff(advances, billId), ZERO) === 0;
+    if ((counterOwes || counterHoldsNothing || bill.lines === 0) && standing !== "overpaid")
+      return { kind: "not_due" };
     if (standing === "overpaid") {
       if (bill.partyId === null && (await billHasUnsent(tx, billId)))
         return { kind: "left_open", reason: "unsent_dishes" };

@@ -1,4 +1,5 @@
-import { createAdjustmentReason } from "@waitron/adjustments";
+import { randomUUID } from "node:crypto";
+import { createAdjustmentReason, listAdjustmentReasons } from "@waitron/adjustments";
 import { sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -8,17 +9,20 @@ import { computeDailyClose } from "@waitron/reporting";
 import { closeOfDayConfig, issueBillAtClose } from "./close-of-day.js";
 import {
   provisionBillVenue,
+  refundAsManager,
   refundCashAsManager,
   seatedWith,
   send,
   statusOf,
   takeCashContribution,
+  takeContribution,
   type BillVenue,
 } from "./testing/bill-venue.js";
 import { REASONS } from "./testing/adjustment-venue.js";
 import { holdTenPercent } from "./testing/bill-discounts.js";
 import { cancelItemHttp } from "./testing/cancel-line.js";
 import { clockAtIso as clockAt, filedFor } from "./testing/later-sale-date-fixture.js";
+import { openedCorrection, previewedSplit } from "./testing/invoice-correction.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import {
   closeRequest,
@@ -190,6 +194,25 @@ describe("a close-of-day ticket's sale date", () => {
     expect(days).toEqual({ closed: [closedOn], cash: ["2026-03-18"], sales: ["2026-03-16"] });
   });
 
+  it("settles a Counter order paid on two days when the later payment was taken", async () => {
+    const venue = await provisionBillVenue(suite.db);
+    const { zoneId } = await withTransaction(venue.db, (tx) =>
+      offerProducts(tx, { zone: "counter", paidWhen: "ticket_then_pay" }),
+    );
+    const id = await sentCounterOrder(venue, zoneId, ["Tarta"], { opened: MON_2200 });
+    await storeCash(venue, id, "15.00", MON_2230);
+    await storeCash(venue, id, "3.00", WED_1200);
+
+    expect((await closeAt(venue, id, THU_1200, THU_0500)).kind).toBe("issued");
+
+    expect(venue.db.all(sql`select settled_at as at from working_orders where id = ${id}`)).toEqual(
+      [{ at: WED_1200 }],
+    );
+    expect(filedOf(venue, id)).toMatchObject([
+      { total: 1800, tendered: 1800, operationDate: "2026-03-18", issueDate: "2026-03-19" },
+    ]);
+  });
+
   it.each([
     ["days late", THU_1200, THU_0500, "2026-03-17", "2026-03-19"],
     ["just after its day", TUE_0501, TUE_0500, null, "2026-03-17"],
@@ -259,5 +282,123 @@ describe("a close-of-day ticket's sale date", () => {
       expect(filedOf(venue, id)).toMatchObject([
         { total: 1800, operationDate: "2026-03-16", issueDate: "2026-03-19" },
       ]);
+  });
+});
+
+describe("a sent Counter order at 0.00 that took a payment", () => {
+  /** A free Tarta and Croquettes at 10.00, sent on Monday, on a venue whose clock stands at 22:30. */
+  async function tartaGivenAway(): Promise<{ venue: BillVenue; id: string }> {
+    const provisioned = await provisionBillVenue(suite.db);
+    const clock = clockAt(MON_2230);
+    const venue = { ...provisioned, clock, app: provisioned.appAt(clock) };
+    const { zoneId } = await withTransaction(venue.db, (tx) =>
+      offerProducts(tx, { zone: "counter", paidWhen: "ticket_then_pay" }),
+    );
+    const id = await sentCounterOrder(venue, zoneId, ["Tarta", "Croquettes"], {
+      opened: MON_2200,
+      givenAway: [1],
+    });
+    return { venue, id };
+  }
+
+  async function cancelCroquettes(venue: BillVenue, id: string): Promise<void> {
+    const cancelled = await cancelItemHttp(venue.db, venue.app, venue.cookie, id, 2);
+    expect(cancelled.status, JSON.stringify(cancelled.json)).toBe(200);
+  }
+
+  /** {@link tartaGivenAway}, 5.00 paid with `tip`, the Croquettes cancelled, then the 5.00 and
+   * `tipBack` given back. */
+  async function paidThenGivenBack(method: "cash" | "card", tip: string, tipBack: string) {
+    const { venue, id } = await tartaGivenAway();
+    // The fake card reader dates its payment by the system clock.
+    vi.setSystemTime(MON_2230);
+    const payment = await takeContribution(venue, id, "5.00", { method, tip }).finally(() =>
+      vi.useRealTimers(),
+    );
+    await cancelCroquettes(venue, id);
+    const refunded = await refundAsManager(venue, id, payment, "5.00", { tip: tipBack });
+    expect(refunded.status, JSON.stringify(refunded.json)).toBe(200);
+    expect(refunded.json).toMatchObject({ refund: { state: "completed" } });
+    return { venue, id };
+  }
+
+  async function expectLeftOpen(venue: BillVenue, id: string): Promise<void> {
+    expect(await statusOf(venue, id)).toBe("placed");
+    expect(await closeAt(venue, id, THU_1200, THU_0500)).toEqual({ kind: "not_due" });
+    expect(filedOf(venue, id)).toEqual([]);
+    expect(await statusOf(venue, id)).toBe("placed");
+  }
+
+  it.each([
+    ["in cash", "cash", "0.00"],
+    ["by card with its tip", "card", "2.00"],
+  ] as const)("is left open when it was all given back, paid %s", async (_, method, tip) => {
+    const { venue, id } = await paidThenGivenBack(method, tip, tip);
+
+    await expectLeftOpen(venue, id);
+  });
+
+  it("is dated by the end of its business day when paying 0.00 closes it, its money all given back", async () => {
+    const { venue, id } = await paidThenGivenBack("cash", "0.00", "0.00");
+
+    const answer = await send(
+      venue.appAt(clockAt(THU_1200)),
+      venue.cookie,
+      "POST",
+      `/api/working-orders/${id}/payments`,
+      closeRequest(),
+    );
+
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(filedOf(venue, id)).toMatchObject([
+      { total: 0, tendered: 0, operationDate: "2026-03-17", issueDate: "2026-03-19" },
+    ]);
+  });
+
+  it("is left open when its only advance was given back in full", async () => {
+    const { venue, id } = await tartaGivenAway();
+    await takeCashContribution(venue, id, "5.00", true);
+    const [advance] = venue.db.all<{ saleId: string }>(
+      sql`select advance_sale_id as "saleId" from bill_advances where working_order_id = ${id}`,
+    );
+    const { saleId } = advance!;
+    const override = { personId: venue.adminId, pin: "1234" };
+    const [reason] = await withTransaction(venue.db, (tx) => listAdjustmentReasons(tx));
+    const correctionId = await openedCorrection(
+      venue,
+      saleId,
+      {
+        submissionId: randomUUID(),
+        gross: "5.00",
+        reasonId: reason!.id,
+        note: "Given back",
+        expectedSplit: await previewedSplit(venue, saleId, { gross: "5.00" }),
+        override,
+      },
+      venue.cookie,
+    );
+    const givenBack = await send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/invoice-corrections/${correctionId}/cash`,
+      { submissionId: randomUUID(), amount: "5.00", override },
+    );
+    expect(givenBack.status, JSON.stringify(givenBack.json)).toBe(200);
+    await cancelCroquettes(venue, id);
+
+    await expectLeftOpen(venue, id);
+  });
+
+  it("is issued at 0.00 when only its tip was kept", async () => {
+    const { venue, id } = await paidThenGivenBack("card", "2.00", "0.00");
+    expect(await statusOf(venue, id)).toBe("placed");
+
+    expect((await closeAt(venue, id, THU_1200, THU_0500)).kind).toBe("issued");
+
+    expect(filedOf(venue, id)).toMatchObject([
+      { total: 0, tendered: 0, operationDate: "2026-03-16", issueDate: "2026-03-19" },
+    ]);
+    expect(await statusOf(venue, id)).toBe("settled");
   });
 });
