@@ -1,6 +1,7 @@
 import type { StringKey } from "../strings.js";
 
 export const catalanOrders = {
+  "orders.detail.keep_tip": "Conserva {amount} com a propina",
   "orders.detail.lines": "Articles",
   "orders.detail.recorded_when_sent": "Es registra en enviar-la",
   "orders.detail.sent_not_recorded": "Declaració no registrada",

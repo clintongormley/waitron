@@ -6,6 +6,7 @@ const receiptPrinter = "Impresora de tíckets";
 const customerLeft = "Marcharon sen pagar";
 
 export const galicianOrders = {
+  "orders.detail.keep_tip": "Deixa {amount} de propina",
   "orders.detail.lines": "Artigos",
   "orders.detail.recorded_when_sent": "Rexístrase ao enviala",
   "orders.detail.sent_not_recorded": "Declaración sen rexistrar",

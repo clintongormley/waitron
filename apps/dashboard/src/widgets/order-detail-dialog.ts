@@ -1,4 +1,5 @@
-import { panelReadFailure } from "@waitron/dashboard-kit";
+import { ORDER_SETTLEMENT } from "../permission-continuation.js";
+import { signInInPlace, panelReadFailure } from "@waitron/dashboard-kit";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { firstReadNotice, keptRead } from "@waitron/ui/src/first-read-notice.js";
 import { FirstListRead } from "./first-list-read.js";
@@ -61,6 +62,12 @@ import type { StringKey } from "../i18n/strings.js";
 import { invoicePreviewAddress } from "../navigation.js";
 
 import { quantity } from "../quantity.js";
+
+interface KeepTip {
+  id: string;
+  submissionId: string;
+  overpaid: string;
+}
 
 const money = (value: string) => formatMoney(value, currentLocale());
 const date = (value: string) => formatRecentMinute(value, currentLocale());
@@ -309,6 +316,8 @@ export class OrderDetailDialog extends LitElement {
   @property({ attribute: false }) mayReprint: (row: OrderRowDto) => boolean = () => false;
   /** The session holds `report.export`, which the PDF download and email need. */
   @property({ attribute: false }) mayExport = false;
+  @property({ attribute: false })
+  permissionContinuation?: import("@waitron/dashboard-kit").DashboardPermissionContinuation;
   @property({ attribute: false }) canInspectInvoices = false;
   @state() private balance: OrderMoney | null = null;
   @state() private detail: OrderDetailDto | null = null;
@@ -358,7 +367,62 @@ export class OrderDetailDialog extends LitElement {
     if (this.orderId === null) this.#queries.release("getOrder");
     else void this.#load();
   }
+  @state() private keeping = false;
+  @state() private changedBalance = false;
+
+  async #keep(request: KeepTip) {
+    const continuation = this.permissionContinuation!;
+    this.keeping = true;
+    this.refusal = null;
+    try {
+      if (!continuation.snapshot().permissions.includes("payment.take")) {
+        await signInInPlace(continuation, "payment.take", {
+          key: ORDER_SETTLEMENT,
+          value: request,
+        });
+        if (
+          !this.isConnected ||
+          this.orderId !== request.id ||
+          !continuation.takeHandOver(ORDER_SETTLEMENT)
+        )
+          return;
+      }
+      const result = await this.api.keepOrderOverpayment(
+        request.id,
+        request.submissionId,
+        request.overpaid,
+      );
+      if (this.orderId === request.id) this.balance = result;
+      this.api.liveData.invalidate([{ type: "bill_kept_tips" }]);
+    } catch (error) {
+      if (this.orderId !== request.id) return;
+      const code = codeOf(error);
+      this.changedBalance = code === "bill.overpaid_changed" || code === "bill.not_overpaid";
+      this.refusal = codeMessage(code);
+    } finally {
+      this.keeping = false;
+    }
+  }
+
+  #settlement(balance: OrderMoney) {
+    if (
+      !this.permissionContinuation ||
+      this.changedBalance ||
+      Number(balance.overpaid) <= 0 ||
+      balance.payments.some((p) => p.refunds.some((r) => r.state === "pending"))
+    )
+      return nothing;
+    return html`<wt-button
+      data-keep-tip
+      variant="secondary"
+      .disabled=${this.keeping}
+      @click=${() => void this.#keep({ id: this.orderId!, submissionId: crypto.randomUUID(), overpaid: balance.overpaid })}
+      >${fill("orders.detail.keep_tip", { amount: money(balance.overpaid) })}</wt-button
+    >`;
+  }
+
   #clearMoney() {
+    this.changedBalance = false;
     this.#queries.release("getOrderMoney");
     this.balance = null;
   }
@@ -376,6 +440,9 @@ export class OrderDetailDialog extends LitElement {
         void this.#queries
           .watch("getOrderMoney", [detail.row.id], (balance) => {
             this.balance = balance;
+            const request = this.permissionContinuation?.takeHandOver(ORDER_SETTLEMENT) as
+              KeepTip | undefined;
+            if (request?.id === detail.row.id) void this.#keep(request);
           })
           .catch(() => undefined);
       })
@@ -591,6 +658,7 @@ export class OrderDetailDialog extends LitElement {
                     ? html`<section class="payments">
                         ${billPayBalance(this.balance, currentLocale())}
                         ${paymentHistory(this.balance, currentLocale(), this.balance.timeZone)}
+                        ${this.#settlement(this.balance)}
                       </section>`
                     : nothing
                 }
@@ -700,7 +768,7 @@ export class OrderDetailDialog extends LitElement {
                 ?.requestClose("cancel")}
             >${t("action.close")}</wt-button
           >
-          ${detail ? this.#renderActions(detail) : nothing}
+          ${detail && !this.changedBalance ? this.#renderActions(detail) : nothing}
         </wt-form-actions> </wt-dialog
       >${
         this.mayExport

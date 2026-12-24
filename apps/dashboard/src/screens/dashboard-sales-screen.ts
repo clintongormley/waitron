@@ -220,6 +220,8 @@ export class SalesScreen extends LitElement {
   @property({ attribute: false }) api!: DashboardApi;
   @property({ attribute: false }) reportDay: string | null = null;
   @property({ attribute: false }) canViewReport = false;
+  @property({ attribute: false })
+  permissionContinuation?: import("@waitron/dashboard-kit").DashboardPermissionContinuation;
   @property({ attribute: false }) canInspectInvoices = false;
   @property({ attribute: false }) canExport = false;
   @property({ attribute: false }) canManagePrinters = false;

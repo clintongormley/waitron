@@ -3718,6 +3718,7 @@ export class DashboardApp extends LitElement {
           html`<dashboard-sales-screen
             .api=${this.api}
             .reportDay=${this.salesReportDay}
+            .permissionContinuation=${this.#permissionContinuation}
             .canInspectInvoices=${this.#canOpenScreen("invoices")}
             .canViewReport=${this.#sessionPermissions.includes("report.view")}
             .canExport=${this.#sessionPermissions.includes("report.export")}
@@ -3747,6 +3748,7 @@ export class DashboardApp extends LitElement {
           .api=${this.api}
           .canExport=${this.#sessionPermissions.includes("report.export")}
           .canExportPersonalData=${this.#sessionPermissions.includes("personal_data.export")}
+          .permissionContinuation=${this.#permissionContinuation}
           .canInspectInvoices=${this.#canOpenScreen("invoices")}
           @admin-sign-in=${() => void this.#onLogout()}
         ></dashboard-orders-screen>`;

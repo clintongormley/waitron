@@ -44,6 +44,7 @@ export class OverpaidBills {
     return html`<dashboard-order-detail-dialog
       .api=${this.host.api}
       .orderId=${id}
+      .permissionContinuation=${this.host.permissionContinuation}
       .mayExport=${this.host.canExport}
       .canInspectInvoices=${this.host.canInspectInvoices}
       .opener=${() => this.#opener}

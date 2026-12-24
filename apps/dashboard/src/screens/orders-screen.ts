@@ -149,6 +149,8 @@ export class OrdersScreen extends LitElement {
   @property({ attribute: false }) canExport = false;
   /** The session holds `personal_data.export`. */
   @property({ attribute: false }) canExportPersonalData = false;
+  @property({ attribute: false })
+  permissionContinuation?: import("@waitron/dashboard-kit").DashboardPermissionContinuation;
   @property({ attribute: false }) canInspectInvoices = false;
   @state() private filter: OrdersFilter = DEFAULT_ORDERS_FILTER;
   @state() private appliedTable?: string;
@@ -783,6 +785,7 @@ export class OrdersScreen extends LitElement {
         .listFailure=${inWindow && failure ? { ...failure, retry: this.#retry.start } : undefined}
         .opener=${this.#detailOpener}
         .mayReprint=${mayReprint}
+        .permissionContinuation=${this.permissionContinuation}
         .mayExport=${this.canExport}
         .canInspectInvoices=${this.canInspectInvoices}
         @order-reprint=${(event: CustomEvent<{ row: OrderRowDto }>) => {
