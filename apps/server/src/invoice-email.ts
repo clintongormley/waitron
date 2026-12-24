@@ -1,3 +1,4 @@
+import { mailLogo, type MailLogo } from "./mail-brand.js";
 import { mailWords } from "./i18n/mail-words.js";
 import type { ReceiptDocumentInput } from "./receipt-document.js";
 import { receiptFacts } from "./receipt-facts.js";
@@ -13,7 +14,8 @@ import { readPrivacyContact } from "@waitron/provisioning";
 import { moneySpacing } from "./receipt-money.js";
 import { formatMoney, saleId as brandSaleId } from "@waitron/shared";
 import { INVOICE_EMAIL_NOTICE_WORDS } from "./i18n/invoice-email-notice.js";
-import { escapeHtml } from "./html-page.js";
+import { renderEmail } from "@waitron/ui-core/email";
+import { SERVER_THEME_DEFAULTS } from "./theme-defaults.js";
 import { invoiceEmailSentence, invoiceOrderLabel } from "./i18n/invoice-email-message.js";
 
 export interface InvoiceEmailPrivacy {
@@ -54,11 +56,19 @@ function privacyNotice(document: ReceiptDocumentInput, privacy: InvoiceEmailPriv
         : "es",
   );
   const venue = (document.result.issuer ?? document.issuer).venueName;
+  const [before, after] = words.contact.split("{contacts}");
   return [
     (privacy.taxRecord ? words.purposeWithRecord : words.purpose).replace("{venue}", () => venue),
+    "\n",
     words.addressSearch,
-    words.contact.replace("{contacts}", () => contacts.join(", ")),
-  ].join("\n");
+    "\n",
+    before!,
+    ...contacts.flatMap((label, index) => [
+      ...(index ? [", "] : []),
+      { label, url: label === privacy.privacyEmail ? "mailto:" + label : label },
+    ]),
+    after!,
+  ];
 }
 
 export async function composeInvoiceEmail({
@@ -66,12 +76,15 @@ export async function composeInvoiceEmail({
   privacy,
   cloud,
   orderUrl,
+  logo,
 }: {
   document: ReceiptDocumentInput;
   privacy?: InvoiceEmailPrivacy;
+  logo?: MailLogo;
   orderUrl?: string;
   cloud?: { timeZone: string; expiresAt: string };
 }): Promise<MailMessage> {
+  const image = logo && (await mailLogo(logo).catch(() => undefined));
   const pdf = await renderInvoicePdf(document);
   const { labels, letterhead, locale, total } = receiptFacts(document);
   const { invoiceNumber, invoiceType } = document.result;
@@ -83,30 +96,39 @@ export async function composeInvoiceEmail({
         ? labels.simplifiedInvoice
         : labels.invoice;
   const caption = `${title} ${invoiceNumber}`;
+  const amount = moneySpacing(formatMoney(total, locale), locale);
+  const sender = letterhead.tradingName ?? letterhead.legalName;
   const opening = invoiceEmailSentence(
     locale,
     title.toLocaleLowerCase(locale),
     invoiceNumber,
-    moneySpacing(formatMoney(total, locale), locale),
-    letterhead.tradingName ?? letterhead.legalName,
+    amount,
+    sender,
   );
   const notice = privacyNotice(document, privacy);
   const marked = document.duplicate === true ? `${opening}\n${labels.duplicate}` : opening;
-  const text = notice === undefined ? marked : `${marked}\n\n${notice}`;
   const divider = invoiceNumber.lastIndexOf("/");
   const filename = invoicePdfFileName(
     invoiceNumber.slice(0, divider),
     Number(invoiceNumber.slice(divider + 1)),
   );
-  const label = orderUrl ? invoiceOrderLabel(locale) : undefined;
+  const badge = document.duplicate === true ? labels.duplicate : undefined;
   return {
-    subject: caption,
-    text: orderUrl ? `${text}\n\n${label}:\n${orderUrl}` : text,
-    ...(orderUrl &&
-      label && {
-        html: `<p>${escapeHtml(text).replaceAll("\n", "<br>")}</p><p><a href="${escapeHtml(orderUrl)}">${escapeHtml(label)}</a></p>`,
-      }),
-    attachments: [{ filename, contentType: "application/pdf", content: pdf }],
+    subject: badge ? caption + " · " + badge : caption,
+    ...renderEmail(SERVER_THEME_DEFAULTS, {
+      logo: Boolean(image),
+      sender,
+      title: caption,
+      opening: marked,
+      highlight: { label: labels.total, value: amount },
+      ...(badge && { badge }),
+      ...(orderUrl && { action: { label: invoiceOrderLabel(locale), url: orderUrl } }),
+      ...(notice && { notice }),
+    }),
+    attachments: [
+      { filename, contentType: "application/pdf", content: pdf },
+      ...(image ? [image] : []),
+    ],
     ...(cloud && {
       staffNotice: {
         class: "invoice",

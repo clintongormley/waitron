@@ -437,3 +437,7 @@ Approvals and both **My schedule** screens use [`formatScheduledShift`](../../pa
 for the weekday and clock range of a shift with saved offsets. Each screen keeps the date and range
 together as separate groups so a phone can wrap between them.
 Both staff schedules use `hasSwapShiftTimes` from the same file before drawing Accept for an offer.
+
+## Email
+
+Use [renderEmail](../../packages/ui-core/src/email.ts) for a document email. It shows the sender’s name even when the mail reader blocks images. Let the reader display the attached PDF.

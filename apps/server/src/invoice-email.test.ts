@@ -1,3 +1,6 @@
+import { textPart } from "./testing/mail-text.js";
+import sharp from "sharp";
+import { sampleImage } from "@waitron/media/testing/sample-image.js";
 import { invoiceEmailSentence } from "./i18n/invoice-email-message.js";
 import { regionalNotice } from "./testing/i18n/report-mail-expected-words.js";
 import { seedVenueSettings } from "@waitron/db/testing/seed.js";
@@ -151,6 +154,15 @@ async function smtpRig(reply: Reply, secure = false) {
   };
 }
 
+function subjectLine(message: string) {
+  return /^Subject: (.*)$/m
+    .exec(message)![1]!
+    .replaceAll("?= =?UTF-8?Q?", "")
+    .replace(/=\?UTF-8\?Q\?(.+)\?=/, (_, encoded: string) =>
+      decodeURIComponent(encoded.replaceAll("_", " ").replaceAll("=", "%")),
+    );
+}
+
 async function attachmentText(message: string) {
   const pdfPart = message.split("Content-Type: application/pdf")[1]!;
   expect(pdfPart).toBeDefined();
@@ -169,26 +181,45 @@ async function attachmentText(message: string) {
   }
 }
 
-function textPart(message: string) {
-  const boundary = /boundary="?([^"\r\n;]+)"?/.exec(message)?.[1];
-  expect(boundary).toBeDefined();
-  // The rig records the SMTP data stream, where a line starting with "." carries a second one.
-  const part = message
-    .replace(/\r\n\.\./g, "\r\n.")
-    .split(`--${boundary}`)
-    .find((section) => /^Content-Type: text\/plain/im.test(section.split("\r\n\r\n")[0]!));
-  expect(part).toBeDefined();
-  const [headers, ...body] = part!.replace(/^\r\n/, "").split("\r\n\r\n");
-  const value = body.join("\r\n\r\n").replace(/\r\n$/, "");
-  if (/Content-Transfer-Encoding: base64/i.test(headers!))
-    return Buffer.from(value.replace(/\s/g, ""), "base64").toString("utf8").replace(/\r\n/g, "\n");
-  return value
-    .replace(/=\r\n/g, "")
-    .replace(/\r\n/g, "\n")
-    .replace(/(?:=[\dA-F]{2})+/g, (run) =>
-      Buffer.from(run.replaceAll("=", ""), "hex").toString("utf8"),
+it("embeds a small logo beside the PDF and still sends without a readable image", async () => {
+  const framing = { x: 5000, y: 5000, zoom: 100 };
+  const bytes = await sampleImage({ width: 800, height: 200, format: "png" });
+  const message = await composeInvoiceEmail({ document: fixture, logo: { bytes, framing } });
+  expect(message.html).toContain("cid:logo@waitron");
+  expect(message.attachments?.[0]?.contentType).toBe("application/pdf");
+  const image = message.attachments?.[1];
+  expect(image).toMatchObject({ cid: "logo@waitron", contentType: "image/png" });
+  expect(await sharp(image!.content as Buffer).metadata()).toMatchObject({
+    format: "png",
+    width: 144,
+    height: 36,
+    hasAlpha: false,
+  });
+  const fallback = await composeInvoiceEmail({
+    document: fixture,
+    logo: { bytes: new Uint8Array(), framing },
+  });
+  expect(fallback.html).not.toContain("<img");
+  expect(fallback.attachments).toHaveLength(1);
+});
+
+it("marks only copies in the subject and links the privacy contacts after the total", async () => {
+  for (const duplicate of [false, true]) {
+    const message = await composeInvoiceEmail({
+      document: { ...fixture, invoiceLocale: "en-GB", duplicate },
+      privacy: {
+        privacyEmail: "me@example.org",
+        privacyNoticeUrl: "https://example.org/privacy",
+        taxRecord: true,
+      },
+    });
+    expect(message.subject).toBe(duplicate ? "Invoice FF/1 · DUPLICATE" : "Invoice FF/1");
+    expect(message.html).toMatch(
+      /La Buena.*Invoice FF\/1.*€19.69.*href="mailto:me@example.org".*href="https:\/\/example.org\/privacy"/s,
     );
-}
+    expect(message.html?.includes("DUPLICATE")).toBe(duplicate);
+  }
+});
 
 it("keeps the Basque receipt link in Basque and escapes the venue name", async () => {
   const message = await composeInvoiceEmail({
@@ -296,7 +327,7 @@ describe("invoice SMTP transport", () => {
         ).toEqual({ status: "sent" });
         expect(rig.messages).toHaveLength(1);
         const message = rig.messages[0]!;
-        expect(message).toContain(`Subject: ${caption}`);
+        expect(subjectLine(message)).toBe(duplicate ? caption + " · " + labels.duplicate : caption);
         expect(textPart(message)).toBe(body);
         expect(message).toContain("filename=S-1.pdf");
         const pdf = (await attachmentText(message)).replace(/\s+/g, " ");
@@ -437,7 +468,7 @@ describe("invoice SMTP transport", () => {
         }),
       ).toEqual({ status: "sent" });
       expect(rig.messages).toHaveLength(1);
-      expect(rig.messages[0]).toContain("Subject: Invoice FF/1");
+      expect(subjectLine(rig.messages[0]!)).toBe("Invoice FF/1 · DUPLICATE");
       expect(textPart(rig.messages[0]!)).toBe(
         "Attached is invoice FF/1 for €19.69. La Buena\nDUPLICATE",
       );
@@ -604,7 +635,7 @@ describe("invoice SMTP transport", () => {
         const message = rig.messages[0]!;
         expect(message).toContain("From: venue@example.test");
         expect(message).toContain("To: customer@example.test");
-        expect(message).toContain(`Subject: ${subject}`);
+        expect(subjectLine(message)).toBe(duplicate ? subject + " · " + marker : subject);
         const text = await attachmentText(message);
         expect(text).toMatch(caption);
         expect(text).toContain("B11223344");
