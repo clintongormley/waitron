@@ -350,6 +350,24 @@ it("keeps a slotted heading above the rows as they scroll, and closes for a swip
   expect(reasons).toEqual(["swipe"]);
 });
 
+it("leaves a swipe on the sheet of a menu in its heading to that menu", async () => {
+  const el = await openSheet(
+    "",
+    '<wt-row-actions slot="heading" bottom-sheet><button>Row</button></wt-row-actions>',
+  );
+  const menu = el.querySelector<WtRowActions>("wt-row-actions")!;
+  const popup = menu.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+  let closes = 0;
+  el.addEventListener("wt-step-sheet-dismiss", () => closes++);
+  menu.show();
+  const inner = sheet(menu.shadowRoot!.querySelector("wt-step-sheet")!);
+  dragFromHeading(el, 0, 60, inner.querySelector("[part=handle]")!);
+  await expect.poll(() => popup.matches(":popover-open")).toBe(false);
+  expect(closes).toBe(0);
+  dragFromHeading(el, 0, 60);
+  expect(closes).toBe(1);
+});
+
 it("does not ask to dismiss for a drag as far sideways as down", async () => {
   const el = await openSheet();
   const reasons: string[] = [];
