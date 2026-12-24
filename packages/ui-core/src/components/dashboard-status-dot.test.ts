@@ -15,7 +15,8 @@ async function mountDot(tone: StatusDot["tone"]) {
   )) as StatusDot;
   return { dot, host };
 }
-export function computedColour(root: ShadowRoot, value: string): string {
+
+function computedColour(root: ShadowRoot, value: string): string {
   const probe = document.createElement("span");
   probe.style.color = value;
   root.append(probe);
@@ -25,7 +26,7 @@ export function computedColour(root: ShadowRoot, value: string): string {
 }
 
 /** The width in pixels `value` (a CSS length, `var(...)` included) computes to inside `root`. */
-export function computedLength(root: ShadowRoot | HTMLElement, value: string): number {
+function computedLength(root: ShadowRoot | HTMLElement, value: string): number {
   const probe = document.createElement("span");
   probe.style.display = "block";
   probe.style.width = value;
