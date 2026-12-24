@@ -435,6 +435,7 @@ export function collectionPaymentWriter(
   provider: PolledPaymentProvider,
 ) {
   return async (key: string, press: PaymentPress, origin: string): Promise<PaymentReply | null> => {
+    if ("table" in press) return { status: 401, error: { code: "pass.invalid", params: {} } };
     const order = await withTransaction(deps.db, (tx) =>
       authenticateOrderKey(tx, ring, key, deps.clock.now().instant.getTime()),
     );

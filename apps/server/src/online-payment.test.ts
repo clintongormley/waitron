@@ -1843,6 +1843,22 @@ it("binds Pay and Stop to the collection key even when two orders use the same s
     status: 401,
     error: { code: "pass.invalid", params: {} },
   });
+  expect(
+    await write(
+      first,
+      {
+        submissionId: press.submissionId,
+        table: {
+          billId: a.workingOrderId,
+          what: { kind: "everything" },
+          toBill: "25.00",
+          tip: "0.00",
+          receipt: { kind: "email", email: "guest@example.org", language: "es" },
+        },
+      },
+      origin,
+    ),
+  ).toEqual({ status: 401, error: { code: "pass.invalid", params: {} } });
   const result = await write(first, press, origin);
   expect(result).toEqual({
     payment: {
