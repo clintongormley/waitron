@@ -2937,6 +2937,15 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   `mockups/2026-11-30-a1660-bills-after-switch/a1660-light.png`. Spec:
   `2026-11-30-a1660-bills-after-emergency-switch-design.md` (its "not approved yet" is about the
   build plan's size, not the drawing). Approved 30 Nov, C1–C6 by picker.
+  - A guest's online collection order asks "Did the guest pay on the old box?" from its row in Find a
+    bill or receipt, in the same sheet. Under the heading are its number, name, collection time (with
+    the day when it is not today) and amount. "Not paid" says until when the guest can still pay, or
+    that the order ends; it says only "Not paid" when the order has no confirmed opening time. On the
+    last step the heading, that line and a bold "This box sends no kitchen ticket." stay pinned, while
+    every dish with its options and extras, the invoice number and the buttons scroll under them as
+    one. An answer the box refuses because the order has changed closes the sheet, and the usual red
+    message says "The order changed. Your answer came too late.". Built without a drawing; the owner
+    approved the built screens on 24 Dec 2026 (A2334, #7032).
 - **Till sign-in, the names and the PIN step:** on a paired till the names follow
   `mockups/2026-12-11-a2010-account-section/png/` `s1`: the device name centred, two columns of
   cards with initials, and Someone else…, but without `s1`'s Waitron wordmark; only a venue logo
