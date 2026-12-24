@@ -4031,7 +4031,7 @@ describe("till-app: moving a bill", () => {
       expect(banner(el)!.textContent).toContain(t("adjust.unconfirmed"));
     });
 
-    it("says only that the lists could not refresh when they fail after a lost answer", async () => {
+    it("does not say the bill was moved when the lists fail to refresh after a lost answer", async () => {
       const el = await movePaid([checkBill], async () => [paid, checkBill], {
         lost: true,
         listsFail: true,

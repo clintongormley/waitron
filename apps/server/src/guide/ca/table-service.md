@@ -684,8 +684,8 @@ Si només n’hi ha un, la finestra de devolució s’obre directament.
 Si els clients s’esperaran i recolliran el menjar al taulell, tria **⋮ → Mou aquest compte → El
 taulell**. Pots moure així un compte pagat mentre quedin plats de cuina pendents. Un compte
 pagat de més es queda a la taula fins que retornes la diferència o la conserves com a propina. En
-moure el compte no es cancel·la ni es retorna res, i els plats en espera s’envien ara al punt de preparació. Si era l’últim compte de la
-taula, la taula es tanca sola. Obre el
+moure el compte no es cancel·la ni es retorna res. Si el compte està pagat, els plats en espera
+s’envien ara al punt de preparació i, si era l’últim compte de la taula, la taula es tanca sola. Obre el
 primer taulell actiu del departament de la venda. Cerca **Taulell** al passe. Al **Taulell**,
 cerca la comanda a **En preparació** mentre la cuina encara la prepara. Passa a **A punt per
 lliurar** quan està feta. Tria **Lliurada** quan els clients la recullin. Des de la caixa de
