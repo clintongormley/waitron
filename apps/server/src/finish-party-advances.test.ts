@@ -149,6 +149,14 @@ async function press(billId: string, pays: readonly string[], offer: string) {
     );
 }
 
+/** Gives `amount` of a dish back in cash from the closed bill. */
+async function dishBack(billId: string, name: string, amount: string) {
+  const saleId = await bills.restId(billId);
+  const { lines } = await bills.viewOf(saleId);
+  const ask = { purpose: "dishes", lineIds: [lines[DISHES.indexOf(name)]!.id] };
+  ok(await bills.press(saleId, await bills.pressBody(saleId, amount, "cash", ask)));
+}
+
 /** What the bill's own receipt and each payment on account's were corrected to or by. */
 async function corrections(billId: string) {
   const filed = await bills.backOutFiled(
@@ -287,6 +295,17 @@ describe("Finish with a dish never served", () => {
     expect(await statusOf(venue(), billId)).toBe("settled");
     expect(bills.keptAndDeclared(billId)).toEqual({ kept: 399, declared: 399 });
     expect(await bills.integrityIssues()).toEqual([]);
+  });
+
+  it("refuses before any money moves when part of the dish was given back already", async () => {
+    const { billId, partyId } = await paidTable(["own cash 26.70", "cash 2.20"]);
+    await dishBack(billId, CROQUETTES, "1.00");
+    expect(await finish(partyId, [billId], [CROQUETTES])).toMatchObject({
+      status: 409,
+      json: { code: "bill.dish_holds_goodwill" },
+    });
+    expect(await statusOf(venue(), billId)).toBe("settled");
+    expect(bills.keptAndDeclared(billId)).toEqual({ kept: 2790, declared: 2790 });
   });
 
   it("never offers a booking's payment", async () => {

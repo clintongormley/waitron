@@ -37,6 +37,7 @@ import {
 } from "./cancellation-refund-value.js";
 import { cancelItem, type CancelItemCommand } from "./line-cancel.js";
 import { reopenBill } from "./bill-reopen.js";
+import { refuseGoodwillGivenAway } from "./bill-reopen-goodwill.js";
 import { closeSettledReopenedBill } from "./bill-reopen-close.js";
 import { readListedCorrection } from "./refund-receipt-way.js";
 import { closedBillMoney } from "./closed-bill-money.js";
@@ -284,8 +285,10 @@ async function finish(
       }
       for (const dish of ticked) await cancel(dish, "remove_charge");
       const { due } = await readBillFigures(tx, billId, await readBillAdvances(tx, [billId]));
-      if (decimalToCents(due) < 0) waiting.add(billId);
-      else await closeSettledReopenedBill(tx, deps, deviceCfg, billId, args.operatorId, true);
+      if (decimalToCents(due) < 0) {
+        await refuseGoodwillGivenAway(tx, deps, deviceCfg, billId);
+        waiting.add(billId);
+      } else await closeSettledReopenedBill(tx, deps, deviceCfg, billId, args.operatorId, true);
     }
     const money = await closedBillMoney(tx, [...reopened.keys()]);
     for (const billId of reopened.keys()) {
