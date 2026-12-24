@@ -5,6 +5,13 @@
 **What people get:** every printed amount reads `200 g` or `1.25 kg`, and a receipt gives the price per kilogram of every weighed dish. No price, sum, VAT, hash or filed record changes, and no table changes. Two saved texts do: the lines kept for a reopened bill (`bill_reopenings.printed_lines`) gain the unit code, and a cancelled extra's notice saves `150 g HAM`.
 
 **Cleared by the watcher, 24 December 2026, 19:47,** with four edits, which are in. At 19:44 it allowed the six printed-text checks at lines 4069-4071 and 4162-4164 of `till-api.fiscal-sale-paths.test.ts` to change (section 5), and nothing else in that file: the filed-row and hash checks stay as they are.
+
+**Added after the build, 24 December 2026, 21:25: [section 8](#8-amount-after-the-dish-on-kitchen-paper-and-the-bag-slip-owner-24-dec-2125),** tasks 5 to 7, still to build. Sections 1 to 6 were built first. Where they show an amount before a dish on kitchen paper or the bag slip, section 8 replaces them.
+
+| Task | State |
+| --- | --- |
+| 1 the function, 2 receipts and invoices, 3 kitchen paper and the bag slip, 4 words | built |
+| 5 the amount after the dish, 6 the other checks, 7 words, labels and pictures | to do |
 ## 1. Reuse search
 `rg` over `packages`, `apps`, `docs`: `quantityText|quantityForDisplay|quantityLead|formatNameWithQuantity|formatQuantityName`, `unitName|unit_name`, `hardwareUnit`, `extraLabel\(|ticketName\(`, `emitItem\(|\.qty`, `esc\(\)`, `perUnit`, `ticketLinesFrom|receiptLines\(`, `\bkg\b` in tests and guides.
 
@@ -141,29 +148,128 @@ Files without a folder are in `apps/server/src`. Two fixtures change and keep th
 5. **The bag slip** gains the unit of every dish not sold by the piece, a venue's own unit included, as kitchen paper has it. It prints none today, for any dish. (First planned for Waitron's own units only; changed after lane P's read, 24 December 2026.)
 6. **A weighed extra** prints no price per kilogram on a receipt, as today. The design asks for one under a dish.
 ## 7. Size and who lands it
-The prototype added 111 lines of product code. **The owner lands it**, as the design says; `*invoice*` and `*fiscal*` files are on the landing gate's fiscal list.
+The prototype added 111 lines of product code, and tasks 1 to 4 as built add 164. Section 8 adds about 66 more, and changes about 725 lines of tests. **The test figure below is far above the 330 lines the watcher cleared at 21:00, and needs its yes.** **The owner lands it**, as the design says; `*invoice*` and `*fiscal*` files are on the landing gate's fiscal list.
+
+## 8. Amount after the dish, on kitchen paper and the bag slip (owner, 24 Dec 21:25)
+Owner, verbatim: "the first two show the quantities before the dish, while the others show it after the dish. i think the quantity should be after the dish; then, asked how far: Paper only". The first two were the kitchen ticket and the bag slip. The watcher, 21:25: weights and counts alike, extras too, on every kitchen ticket and slip; one counted dish keeps its count; one pull request if product lines stay near 80. They come to about 66. "Tried" here means I made the change in this worktree, ran the tests, and took it out again.
+
+| Today | After |
+| --- | --- |
+| `2 × Paella`, `1 × Tortilla`, `200 g Jamón` | `Paella × 2`, `Tortilla × 1`, `Jamón 200 g` |
+| `  + 2 × Queso`, `  + 250 g Queso`, `  + Salsa` | `  + Queso × 2`, `  + Queso 250 g`, `  + Salsa` |
+| `+2 × Paella`, `-1 × Tortilla`, on HOLD CHANGED | `Paella × +2`, `Tortilla × -1`; by weight `Jamón -200 g` |
+| `2 × Ensalada — Barra`, in "Also on this order" | `Ensalada × 2 — Barra` |
+| `  QUITAR: 2 × Queso`; `  > con 2 × Queso de Barra` | `  QUITAR: Queso × 2`; `  > con Queso × 2 de Barra` |
+
+**Reuse.** `formatNameWithQuantity` (`packages/shared/src/quantity.ts:3`) writes this form on receipts and joins the amount to the name's last word with no-break spaces, so the amount never starts a line. It drops a bare 1, so it gains an optional fourth input, `showOne`, which only a dish on kitchen paper sets. `formatQuantityName`, as is, for the kitchen screens' notice. No new drawn piece.
+
+**Every place that prints it,** by following callers (`apps/server/src`):
+- `kitchen-ticket.ts:311` `emitItem` draws every dish: tickets, HOLD, FIRE and reprints (`formatKitchenTicket`, 500); cancelled, changed, recalled, station-move and allergy slips (`formatCorrectionSlip`, 682); note changes (738); MOVED slips (840); and the bag slip (`order-number-slip.ts:39`). `kitchen-ticket.ts:562` draws "Also on this order".
+- `kitchen-ticket-items.ts:81` `extraLabel` words each extra: under its dish (244), in "with … from …" (227), on the bag slip (`collection-release.ts:162`) and on the slip for an extra taken off (`kitchen-ticket-corrections.ts:537`). A pass release, a reprint and the print queue's preview use the same functions.
+- The Dashboard's station editor words two choices as the ticket prints them: "One line: 3 × Burger" and "A line each: 1 × Burger, three times" (`packages/venue-service/src/dashboard/strings.ts:363, 1428, 3039, 3727`; Valencian takes the Catalan).
+
+**Choices the owner did not make; they go to the owner as pictures.**
+- **The sign goes with the amount,** as on a receipt's credit (`Tarta × -2`). `+ Paella × 2` would look like an extra (`  + Queso × 2`), and `Paella +2` drops the `×` every other line has. **The risk:** a minus no longer starts the line, so on a long name a cook meets it last. The slip's heading, HOLD CHANGED, still comes first.
+- **A wrapped name continues four characters in.** At the edge it would look like another dish, and at two like a line without its `+`. Four is where a dish counted 1 to 9 continues today, and where a wrapped extra does. A receipt continues at the edge, but there the price marks each dish. Tried on 58 and 80 mm: `Jamón ibérico de bellota` / `    cortado a cuchillo 200 g`.
+- **No-break spaces need no handling:** `prepareText` keeps them, `wrapText` breaks only at plain spaces, and the printed dots are the same as a plain space's (tried, byte for byte).
+
+**What changes, in product lines added:** `quantity.ts` 7 (`showOne`); `kitchen-ticket.ts` 20 (`quantityPrefix` becomes `printedAmount`, which returns the amount and its unit; a small `dishText` writes the line; the comments at 115, 301 and 679 follow); `kitchen-ticket-items.ts` 8 (`extraLabel` takes how to join, amount last unless told otherwise); `kitchen-ticket-corrections.ts` 20 and `working-order-removal.ts` 3 (below); `strings.ts` 8.
+
+**The trap: one label is both saved and printed.** `readCancelledExtra` returns two: `label` for the slip, `PICK × 2` or `HAM 150 g`, and `noticeLabel` for the notice the kitchen screens read (`station-queue.ts:554`), still `2 × PICK` or `150 g HAM`.
+
+**What stays:** kitchen screens and the notice; invoice tables and A4; receipts; amounts, merging, and the choice of grams or kilograms; saved bills and filed records.
+
+### Task 5. The change, and the checks of the paper itself
+New or changed first, each seen to fail:
+- `packages/shared/src/quantity.test.ts`: one with `showOne` gives `Tortilla × 1`; an empty amount still gives the name. `shared` has a mutation floor.
+- `kitchen-ticket.test.ts:598, 625, 959, 1453` and `kitchen-ticket.paper.test.ts:141`, the wrapped lines: a dish, another station's dish and a signed line continue four in, the amount beside the last word. Add a wrapped weight on both widths, and `Jamón -200 g` on HOLD CHANGED.
+- `adjustments-extra-cancel.test.ts:412-415, 435-438`: the slip says `PICK × 2`; the notice line beside it is **not edited**. `kitchen-print.extras.test.ts:160-173`: add the notice's `150 g HAM` beside the slip's `HAM 150 g`. Prove the first by saving `label` in the notice.
+- `order-number-slip.test.ts`, `bill-payments-loop.test.ts`: the bag slip's dish, extra, weight and a venue's own unit.
+
+Then the code, then the printed text in the `kitchen-ticket*` and `kitchen-print*` files and `kitchen-language.boundaries.test.ts` (whose call at 247 passes text and needs the two labels).
+### Task 6. The other checks that name printed text
+All other files of the list below. A script that turns `N × NAME` round inside quoted text did 679 lines and left 68 failing cases in 21 files, all for one of these reasons, or a wrapped line of task 5:
+- a filter or pattern that looks for the amount first (`/^\d.* × /`, `endsWith(" × Burger")`, `startsWith("1 × ")`);
+- a signed or built name, or `extraLabel`'s no-break spaces;
+- the two saved notices above, which must go back.
+
+**Eighteen checks that something is not printed would pass for nothing** if left as they are. Turn each round, and see it fail once with the line present: `collect-at-counter:407`, `kitchen-print.extras:687, 961, 962` (962 becomes `/\+ CRM$/m`), `kitchen-print.portions:271`, `kitchen-print.shared-printers:720`, `kitchen-request.edit:216`, `kitchen-request.release:172, 175`, `order-group-transfer:136`, `split-bill:570`, `unpaid-departure-kitchen:846, 1065`, `waiting-course-copy:2518, 2576, 2581, 2918, 2920`.
+
+**The list, found by running it.** I ran the 528 server test files that mention printing or `×`: 495 cases failed for this change, in 62 files, and one other because this worktree has no Litestream installed. CI runs the rest. In `apps/server/src`, with lines changed where 10 or more: `kitchen-ticket` 116, `move-merge` 84, `waiting-course-copy` 75, `order-group-hold-paper` 55, `kitchen-print.shared-printers` 26, `kitchen-print.extras` 25, `kitchen-request.hold-paper` 24, `kitchen-ticket.paper` 21, `pass-release` 18, `kitchen-print` 17, `order-group-transfer` 14, `kitchen-print.portions` 13, `kitchen-ticket.kitchen-note`, `kitchen-ticket.language` and `order-group-release` 11 each, `adjustments-extra-cancel` 10. The other 46, under 10 each, are in the Land-check. Plus `station-editor.test.ts:786-787` in `packages/venue-service`.
+
+**Must not change:** `station-queue` tests and every other till test; receipts and invoices, also inside listed files (`order-portions.adjustments:528-623`, `close-without-paying-api:1976`); the group summaries (`order-group-release:78-82`); and the golden record, `inmutabilidad.test.ts` and `record-sale.test.ts` (113 cases, passed with the change in).
+### Task 7. Words, labels and pictures
+- The station editor's two choices, in the four languages: `One line: Burger × 3`, `A line each: Burger × 1, three times`.
+- `docs/developers/design-system.md` 2408-2434 and `shared-pieces.md:262`: kitchen paper and the bag slip use `formatNameWithQuantity`, `printedAmount` replaces `quantityPrefix`, and `quantityLead` is left to a full invoice's rows outside its table. The design's section 5, its line on kitchen paper: a dated pointer here.
+- **Guide:** nothing in the five languages shows an amount before a dish on paper. The `2 × …` sentences in `kitchen-service.md` are about kitchen screens and stay.
+- **DESIGN.md is another lane's.** Old and new text is in `~/waitron-campaign/receipts/a2364/pr3-design-rule-change.md`; copy it into the pull request.
+- **Pictures** for lane P and the owner, before landing: a kitchen ticket with counts, a single dish, an extra, a weight and a wrapped name; HOLD CHANGED with `+` and with `-`; an extra taken off; the bag slip.
 
 Land-check:
-product: 90-170
-tests: 110-330
+product: 200-270
+tests: 950-1200
 files:
+- apps/server/src/adjustments-apply.test.ts
+- apps/server/src/adjustments-extra-cancel.test.ts
 - apps/server/src/bill-payments-loop.test.ts
+- apps/server/src/close-without-paying-api.test.ts
+- apps/server/src/collect-at-counter.test.ts
 - apps/server/src/collection-release.ts
+- apps/server/src/custom-item-kitchen.test.ts
+- apps/server/src/custom-item.test.ts
+- apps/server/src/finish-party-collect.test.ts
+- apps/server/src/finish-party-service.test.ts
+- apps/server/src/goes-with.test.ts
 - apps/server/src/guide/*/products.md
 - apps/server/src/invoice-document*.ts
 - apps/server/src/invoice-layout*.ts
 - apps/server/src/kept-bill-lines.test.ts
 - apps/server/src/kitchen-delete.integration.test.ts
+- apps/server/src/kitchen-language.boundaries.test.ts
 - apps/server/src/kitchen-print*.test.ts
+- apps/server/src/kitchen-request.alerts.test.ts
+- apps/server/src/kitchen-request.cancel.test.ts
+- apps/server/src/kitchen-request.edit.test.ts
+- apps/server/src/kitchen-request.extras.test.ts
+- apps/server/src/kitchen-request.hold-paper.test.ts
+- apps/server/src/kitchen-request.move.test.ts
+- apps/server/src/kitchen-request.release.test.ts
+- apps/server/src/kitchen-request.send.test.ts
+- apps/server/src/kitchen-request.tab-send.test.ts
 - apps/server/src/kitchen-ticket*.ts
+- apps/server/src/line-cancel.test.ts
+- apps/server/src/line-recall.db.test.ts
+- apps/server/src/line-service-projections.test.ts
+- apps/server/src/made-here.routes.test.ts
+- apps/server/src/move-merge.test.ts
+- apps/server/src/order-group-hold-paper.test.ts
 - apps/server/src/order-group-release.test.ts
+- apps/server/src/order-group-transfer.test.ts
+- apps/server/src/order-kitchen-note.corrections.test.ts
 - apps/server/src/order-number-slip*.ts
+- apps/server/src/order-portions.adjustments.test.ts
+- apps/server/src/party-arriving-dishes.test.ts
+- apps/server/src/party-bill-actions.test.ts
+- apps/server/src/party-table-actions.test.ts
+- apps/server/src/pass-release.test.ts
+- apps/server/src/print-job-reprint.test.ts
+- apps/server/src/print-problems.test.ts
 - apps/server/src/receipt-document*.ts
 - apps/server/src/receipt-ticket.test.ts
 - apps/server/src/rest-of-order.ts
+- apps/server/src/split-bill.test.ts
+- apps/server/src/split-off-extras.cancel.test.ts
+- apps/server/src/split-off-extras.edit.test.ts
+- apps/server/src/split-off-extras.groups.test.ts
+- apps/server/src/tabs.test.ts
 - apps/server/src/till-api.fiscal-sale-paths.test.ts
+- apps/server/src/till-api.move-dishes.test.ts
+- apps/server/src/till-api.service-periods.test.ts
 - apps/server/src/transaction-receipt.ts
+- apps/server/src/unpaid-departure-kitchen.test.ts
+- apps/server/src/waiting-course-copy.test.ts
 - apps/server/src/working-order-pricing.test.ts
+- apps/server/src/working-order-removal.ts
 - docs/backlog.md
 - docs/developers/design-system.md
 - docs/developers/shared-pieces.md
@@ -171,4 +277,8 @@ files:
 - docs/superpowers/specs/2026-12-24-a2364-units-that-belong-design.md
 - packages/orders-sales/src/receipt-*.ts
 - packages/shared/src/index.ts
+- packages/shared/src/quantity.test.ts
+- packages/shared/src/quantity.ts
 - packages/shared/src/readable-quantity*.ts
+- packages/venue-service/src/dashboard/station-editor.test.ts
+- packages/venue-service/src/dashboard/strings.ts
