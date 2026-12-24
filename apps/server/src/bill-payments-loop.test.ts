@@ -69,6 +69,7 @@ import {
 } from "@waitron/payments";
 import { createPrinter } from "@waitron/printing";
 import {
+  guestMenuWords,
   businessDayAt,
   decimal,
   quoteLiteral,
@@ -1607,13 +1608,14 @@ it("shows the Ready number and venue without an order link in Galician", async (
     },
     (await rows())[0]!,
   );
-  expect(message.html).toContain("O teu pedido está listo");
-  expect(message.html).toContain("O teu número");
+  const words = guestMenuWords("gl", "en").text;
+  expect(message.html).toContain(words.orderReady!);
+  expect(message.html).toContain(words.yourNumber!);
   expect(message.html).toContain("Sea &amp; Sky");
   expect(message.html).toContain(">42</strong>");
   expect(message.html).not.toContain("href=");
   expect(message.html).not.toContain("cid:");
-  expect(message.text).toBe("O teu pedido 42 está listo\nSea & Sky");
+  expect(message.text).toBe(words.collectionReady!.replace("{number}", "42") + "\nSea & Sky");
 });
 
 it.each([false, true])("sends Ready even when reading the theme logo fails: %s", async (fails) => {
