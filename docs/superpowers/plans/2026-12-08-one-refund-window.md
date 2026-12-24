@@ -276,6 +276,10 @@ Task 2b.1 says. Tests: `bill-reopen-settle.test.ts`, `settled-bill-refunds.test.
   its incident with `recordIncidentOnce` in the same transaction once the savepoint has rolled back,
   since `withIssuanceTransaction` records one only when the refusal escapes it (`incidents.ts:30-60`).
   The clock check above still runs first, so the usual wait writes nothing at all.
+  _2026-12-24 (A2011): a failure to queue the correction's print no longer undoes the close, unless it
+  ended the whole transaction: the close stands and the correction is listed as not delivered
+  (`closeAndDeliverReopenedBill`, which no longer calls `printClosedBill`). A refusal from email still
+  undoes only the close._
 - **What it returns.** A settle close answers `{ invoice: null, figures }`, the figures read after
   the close; the corrected receipt is printed or emailed by the close itself. Check each caller
   that reads `invoice` (`bill-payments.ts:377`, `:639`, `:895`, and `issueWhenFullyPaid`'s
@@ -341,6 +345,9 @@ email now, else printed at the till; the form's delivery governs only the new in
 19 Dec 21:26). Built in #6466, which refuses the press, filing nothing, when the correction can be
 neither printed nor emailed. Tests: `customer-change.test.ts`, `full-invoice-reissue-api.test.ts`,
 `unpaid-departure.test.ts`.
+_2026-12-24 (A2011; watcher, 23 Dec 09:52, applying the owner's 22 Dec 17:38 answer on payments and
+refunds): none of the three refuses for that any more. The correction is emailed, else printed, else
+listed as not delivered (`closeSettledReopenedBill`)._
 
 - [ ] **Failing tests:** a paid full invoice reopened with nothing changed, then Change customer →
   nothing filed for the dishes, then the credit to zero and the new invoice as today's Change
