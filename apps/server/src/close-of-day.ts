@@ -28,7 +28,11 @@ import { readBillAdvances, refuseWhileAdvanceCorrectionOpen } from "./bill-advan
 import { billHasUnsent } from "./bill-unsent.js";
 import { readBillEditState } from "./bill-editing.js";
 import { excessPayments } from "./bill-overpaid.js";
-import { partPaymentTenders, settleEmptyBill } from "./bill-payment-settlement.js";
+import {
+  partPaymentTenders,
+  settleEmptyBill,
+  settlingPayments,
+} from "./bill-payment-settlement.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
 import { billsHoldingMoney, readBillFigures, readHeld, stillOwedOf } from "./bill-payment-rows.js";
 import { CANCELLED } from "./cancelled-bill.js";
@@ -41,6 +45,7 @@ import type { Logger } from "./logger.js";
 import { closeParty, handOverFinishedBills, readFamilyOwing } from "./party-close.js";
 import { bumpPartyRevision, partyFamily } from "./parties.js";
 import { deliverDayCloseReceipt } from "./receipt-undelivered.js";
+import { latestAcceptance } from "./sale-day.js";
 import { readIssuedSales } from "./sale-due.js";
 import {
   refuseBillPaymentInFlight,
@@ -127,8 +132,8 @@ export async function issueBillAtClose(
     const owed = stillOwedOf(paid, billId, figures.due);
     const standing =
       compareDecimal(figures.due, ZERO) < 0 ? "owes" : issuedBillStanding(figures.due, owed);
-    if ((bill.partyId === null || bill.lines === 0) && standing !== "overpaid")
-      return { kind: "not_due" };
+    const counterOwes = bill.partyId === null && compareDecimal(owed, ZERO) !== 0;
+    if ((counterOwes || bill.lines === 0) && standing !== "overpaid") return { kind: "not_due" };
     paidInFull = standing !== "owes";
     if (standing === "overpaid") {
       if (bill.partyId === null && (await billHasUnsent(tx, billId)))
@@ -147,14 +152,21 @@ export async function issueBillAtClose(
       }
     }
 
-    // Dated by closeOfDayEnd, as every path that issues a bill the close counts as due is.
+    // `closeOfDayEnd` dates a table bill, as on every path that issues one the close counts as due.
+    const mealEndedAt =
+      bill.partyId === null
+        ? ((await latestAcceptance(
+            tx,
+            settlingPayments(paid).map(({ row }) => row),
+          )) ?? dayEndedAt(rule.venueClock, bill.openedAt))
+        : undefined;
     invoice = await priceForIssuance(
       tx,
       pinnedAt(deps.clock, reading),
       deps.backend,
       cfg,
       billId,
-      { asked: false, advances, discounts: figures.discounts },
+      { asked: false, advances, discounts: figures.discounts, mealEndedAt },
       deps.log,
     );
   } catch (error) {
@@ -240,6 +252,24 @@ function closeCandidate(tx: Transaction) {
               or(gt(billPayments.applied, 0), gt(billPayments.held, 0)),
             ),
           ),
+      ),
+      // Sent and unpaid, so it may have come to nothing. One a card is paying is left to the card.
+      and(
+        eq(workingOrders.status, "placed"),
+        isNull(workingOrders.partyId),
+        not(
+          exists(
+            tx
+              .select({ id: billPayments.id })
+              .from(billPayments)
+              .where(
+                and(
+                  eq(billPayments.workingOrderId, workingOrders.id),
+                  eq(billPayments.state, "pending"),
+                ),
+              ),
+          ),
+        ),
       ),
     ),
   );

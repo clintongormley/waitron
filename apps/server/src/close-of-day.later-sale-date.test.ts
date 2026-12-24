@@ -12,6 +12,8 @@ import {
 } from "./testing/bill-venue.js";
 import { cancelItemHttp } from "./testing/cancel-line.js";
 import { clockAtIso as clockAt, filedFor } from "./testing/later-sale-date-fixture.js";
+import { offerProducts } from "./testing/zone-offers.js";
+import { filedOf, sentCounterOrder, storeCash } from "./testing/exactly-paid-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import "./errors.js";
 
@@ -42,6 +44,7 @@ const suite = useVenueDb({
 
 // Europe/Madrid, UTC+1 in March, its business day turning over at 05:00. 16 March 2026 is a Monday.
 const MON_2200 = "2026-03-16T21:00:00.000Z";
+const MON_2230 = "2026-03-16T21:30:00.000Z";
 const TUE_0500 = "2026-03-17T04:00:00.000Z";
 const TUE_0501 = "2026-03-17T04:01:00.000Z";
 const THU_0500 = "2026-03-19T04:00:00.000Z";
@@ -115,4 +118,31 @@ describe("a close-of-day ticket's sale date", () => {
     expect(record).toEqual({ operationDate: "2026-03-17", issueDate: "2026-03-19" });
     expect(issuedAt).toBe(THU_1200);
   });
+
+  it.each([
+    ["on time", TUE_0501, TUE_0500, "18.00", "2026-03-16", "2026-03-17"],
+    ["days late", THU_1200, THU_0500, "18.00", "2026-03-16", "2026-03-19"],
+    ["days late and overpaid", THU_1200, THU_0500, "20.00", "2026-03-16", "2026-03-19"],
+    ["days late at 0.00, by its day's end", THU_1200, THU_0500, null, "2026-03-17", "2026-03-19"],
+  ])(
+    "is the day a Counter order's latest payment was accepted, closed %s",
+    async (_, at, dayStartedAt, paid, operationDate, issueDate) => {
+      const venue = await provisionBillVenue(suite.db);
+      const { zoneId } = await withTransaction(venue.db, (tx) =>
+        offerProducts(tx, { zone: "counter", paidWhen: "ticket_then_pay" }),
+      );
+      const id = await sentCounterOrder(venue, zoneId, ["Tarta"], {
+        opened: MON_2200,
+        givenAway: paid === null ? [1] : [],
+      });
+      if (paid !== null) await storeCash(venue, id, paid, MON_2230);
+
+      expect((await closeAt(venue, id, at, dayStartedAt)).kind).toBe("issued");
+
+      const total = paid === null ? 0 : 1800;
+      expect(filedOf(venue, id)).toMatchObject([
+        { total, tendered: total, operationDate, issueDate },
+      ]);
+    },
+  );
 });

@@ -325,7 +325,7 @@ async function readyToIssue(
 
 /** The received payments still holding money that a bill's invoice is settled with, the payments
  * that paid an advance aside: an advance's money is on its own ticket. */
-function settlingPayments({ held, advances }: HeldMoney): PaymentMoney[] {
+export function settlingPayments({ held, advances }: HeldMoney): PaymentMoney[] {
   return held.filter(
     (payment) => !advances.payments.has(payment.row.id) && receivedHoldsMoney(payment),
   );
