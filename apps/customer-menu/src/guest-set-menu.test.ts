@@ -534,6 +534,7 @@ it("restores a set's choices and keeps the next serving separate after reload", 
   await button("Lunch, Soup, Pasta (1)").click();
   await button("Decrease Lunch, Soup, Pasta").click();
   expect(sessionStorage.getItem(key)).toBeNull();
+  await expect.element(button("Add Lunch")).toBeVisible();
 });
 
 it("explains why a set dish with no dressing left is disabled", async () => {
