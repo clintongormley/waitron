@@ -25,6 +25,7 @@ import { abandonHeldOrder } from "./working-order-held-write.js";
 import { runMailPass, type MailSenderDeps } from "./mail-sender.js";
 import { collectionReadyMail } from "./collection-ready-mail.js";
 import { collectionReleaseJob } from "./collection-release-job.js";
+import { collectionOrderView } from "./collection-view.js";
 import { releaseCollection } from "./collection-release.js";
 import { saveCollection } from "@waitron/orders-sales/collection.js";
 import { managementPayments } from "./testing/later-sale-date-fixture.js";
@@ -2241,6 +2242,17 @@ it.each(["late refund", "now", "lost reply", "declined", "collected", "handover"
       left join outgoing_mail m on m.subject_id=d.id and m.kind='invoice'
       where c.original_sale_id=${sale!.saleId}`);
     expect(tickets()).toEqual([]);
+    const guestView = () =>
+      inTx(venue, (tx) =>
+        collectionOrderView(tx, id, { now: new Date(), payment: null, language: undefined }),
+      );
+    if (lost || scenario === "declined")
+      expect(await guestView()).toMatchObject({
+        state: "cancelled",
+        number: expect.any(Number),
+        refunded: null,
+        refundDeclined: lost ? null : expect.objectContaining({ phone: null }),
+      });
     if (lost) {
       expect(result.json).toMatchObject({ parts: [{ state: "pending" }, { state: "pending" }] });
       expect(correction()).toEqual([{ state: "open", total: null, recipient: null, mail: null }]);
@@ -2262,6 +2274,8 @@ it.each(["late refund", "now", "lost reply", "declined", "collected", "handover"
     }
     expect(await submit()).toMatchObject({ status: 200, json: result.json });
     expect(sumup.refundCalls).toMatchObject([{ amount: "28.00" }]);
+    if (scenario !== "declined")
+      expect(await guestView()).toMatchObject({ state: "cancelled", refunded: "28.00" });
     expect(slips()).toEqual(lost ? [] : [...sent, { correction_slip: 1 }]);
     if (scenario === "declined") {
       expect(result.json).toMatchObject({ parts: [{ state: "failed" }, { state: "failed" }] });
@@ -2293,6 +2307,7 @@ it.each(["late refund", "now", "lost reply", "declined", "collected", "handover"
         json: { parts: [{ state: "completed" }, { state: "completed" }] },
       });
       expect(await balance()).toEqual([]);
+      expect(await guestView()).toMatchObject({ refundDeclined: null, refunded: "28.00" });
       expect(correction().filter((row) => row.state === "filed")).toEqual([
         { state: "filed", total: -2500, recipient, mail: "pending" },
       ]);

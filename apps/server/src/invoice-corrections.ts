@@ -1,3 +1,4 @@
+import { isDeviceConfig } from "./trading-context.js";
 import { handleCorrectionAlerts } from "./correction-incidents.js";
 import { isReopenedIn, refuseReopenedBills } from "./reopened-party-guard.js";
 import { and, asc, eq, notExists, sql } from "drizzle-orm";
@@ -66,7 +67,7 @@ import type { RefundableTender } from "./tender-refund-types.js";
 import { toTenderRefundView, type TenderRefundDeps } from "./tender-refunds.js";
 import type { TenderRefundView } from "./tender-refund-types.js";
 import { canonicaliseUuid } from "./till-session.js";
-import type { DeviceRequestConfig } from "./trading-context.js";
+import type { CustomerRequestConfig, DeviceRequestConfig } from "./trading-context.js";
 import type { OrderZoneCondition } from "./zone-access.js";
 import { readSalePlaces, saleScopeInZones } from "./find-bill-transactions.js";
 import type { SalePlace } from "./find-bill-types.js";
@@ -348,11 +349,6 @@ export async function previewInvoiceCorrection(
   });
 }
 
-/**
- * Opens a correction of `request.gross` off a paid invoice once `checkCorrectionOpenable` and the
- * reason and split checks pass; nothing is filed and no money moves. A repeat of the same
- * submission answers the first correction and changes nothing.
- */
 export async function openInvoiceCorrection(
   tx: Transaction,
   deps: InvoiceCorrectionDeps,
@@ -403,11 +399,9 @@ export async function openInvoiceCorrection(
 
   const { id } = await insertCorrection(
     tx,
-    deps,
-    cfg,
+    { deps, cfg, actor },
     saleId,
     ask,
-    actor,
     preview,
     print,
     (ask.note === null ? reason.name : `${reason.name}: ${ask.note}`).slice(0, 500),
@@ -422,16 +416,22 @@ export async function openInvoiceCorrection(
 /** Writes an open correction once its caller has run {@link checkCorrectionOpenable} (`preview`). */
 export async function insertCorrection(
   tx: Transaction,
-  deps: InvoiceCorrectionDeps,
-  cfg: DeviceRequestConfig,
+  caller:
+    | { cfg: CustomerRequestConfig }
+    | {
+        deps: InvoiceCorrectionDeps;
+        cfg: DeviceRequestConfig;
+        actor: { personId: string; authorization: Authorization };
+      },
   saleId: SaleId,
   ask: Pick<InvoiceCorrectionAsk, "submissionId" | "lineIds" | "allocation" | "delivery">,
-  actor: { personId: string; authorization: Authorization },
   preview: CorrectionPreview,
   print: string,
   reason: string,
   createdAt: string,
 ): Promise<InvoiceCorrectionRow> {
+  const actor = "actor" in caller ? caller.actor : null;
+  const { cfg } = caller;
   const [row] = await tx
     .insert(invoiceCorrections)
     .values({
@@ -441,19 +441,22 @@ export async function insertCorrection(
       gross: decimalToCents(preview.gross),
       lineIds: ask.lineIds ?? null,
       allocation: ask.allocation ?? null,
-      delivery: await storedCorrectiveDelivery(
-        tx,
-        cfg,
-        saleId,
-        ask.delivery ??
-          (preview.fullInvoice === true
-            ? await readShownCorrectiveDelivery(tx, deps, cfg, saleId)
-            : null),
-      ),
+      delivery:
+        "deps" in caller
+          ? await storedCorrectiveDelivery(
+              tx,
+              caller.cfg,
+              saleId,
+              ask.delivery ??
+                (preview.fullInvoice === true
+                  ? await readShownCorrectiveDelivery(tx, caller.deps, caller.cfg, saleId)
+                  : null),
+            )
+          : null,
       reason,
-      requestedBy: actor.personId,
-      authorizedBy: actor.authorization.authorizedBy,
-      viaOverride: actor.authorization.viaOverride,
+      requestedBy: actor?.personId ?? null,
+      authorizedBy: actor?.authorization.authorizedBy ?? null,
+      viaOverride: actor?.authorization.viaOverride ?? false,
       source: cfg.origin.source,
       deviceId: cfg.origin.deviceId,
       nodeId: cfg.nodeId,
@@ -655,7 +658,7 @@ export async function listWaitingCardRefunds(
 export async function fileCorrectionIn(
   tx: Transaction,
   deps: InvoiceCorrectionEndDeps,
-  cfg: DeviceRequestConfig,
+  cfg: DeviceRequestConfig | CustomerRequestConfig,
   correctionId: string,
   authz: RecordCorrectionInput["authz"],
   /** Null when filed automatically. */
@@ -694,8 +697,11 @@ export async function fileCorrectionIn(
   if ((await deps.backend.checkIntegrity(tx, cfg.nodeId)).issues.length > 0)
     throw new AppError("invoice_correction.chain_unsound", { saleId });
 
-  if (selection.backOut)
+  if (selection.backOut) {
+    if (!isDeviceConfig(cfg) || correction.requestedBy === null)
+      throw new AppError("origin.invalid", cfg.origin);
     await creditStandingAdvances(tx, deps, cfg, paying, authz, correction.requestedBy, askedAt);
+  }
   const { saleId: correctiveSaleId, clock } = await filePartialCorrective(
     tx,
     deps,
@@ -728,16 +734,24 @@ export async function fileCorrectionIn(
     deps,
     deliveryCfg,
     { saleId: correctiveSaleId, fullInvoice },
-    { ...correction, personAsked: askedAt !== null },
+    {
+      ...correction,
+      requestedBy: correction.requestedBy ?? endedBy,
+      personAsked: askedAt !== null,
+    },
   );
-  await correctBillOfAdvance(tx, deps, deliveryCfg, saleId, correction);
+  if (
+    isDeviceConfig(deliveryCfg) &&
+    correction.requestedBy !== null &&
+    correction.authorizedBy !== null
+  )
+    await correctBillOfAdvance(tx, deps, deliveryCfg, saleId, {
+      requestedBy: correction.requestedBy,
+      authorizedBy: correction.authorizedBy,
+    });
   return correctiveSaleId;
 }
 
-/**
- * Files the corrective of the open correction `correctionId` for the money its refunds have given
- * back so far.
- */
 export async function fileInvoiceCorrectionNow(
   tx: Transaction,
   deps: InvoiceCorrectionEndDeps,

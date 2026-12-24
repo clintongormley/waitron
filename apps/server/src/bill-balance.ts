@@ -428,7 +428,7 @@ function toView(
     refunds: own.map((refund) => ({
       ...toRefundView(refund, payment.method),
       ...(refund.source === "dashboard" && { dashboard: true as const }),
-      by: choices.names.get(refund.requestedBy)!,
+      ...(refund.requestedBy !== null && { by: choices.names.get(refund.requestedBy)! }),
       ...(refund.keptTipAmount && { keptTipAmount: centsToDecimal(refund.keptTipAmount) }),
     })),
     refundable: { applied: money(refundable.applied), tip: money(refundable.tip) },
@@ -517,7 +517,7 @@ export async function readBillBalance(
   const shares = rows.some((row) => row.tip > 0) ? await readKeeps(tx, [workingOrderId]) : [];
   const names = await billStaffNames(tx, [
     ...rows.map((row) => row.requestedBy).filter((id) => id !== null),
-    ...refunds.map((row) => row.requestedBy),
+    ...refunds.map((row) => row.requestedBy).filter((id) => id !== null),
     ...shares.map((share) => share.keptBy),
   ]);
   const keeps = new Map<string, { by: string; at: string; amount: Decimal }>();

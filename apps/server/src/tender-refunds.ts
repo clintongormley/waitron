@@ -164,7 +164,7 @@ export async function beginSettledTenderRefund(
             reserved.id,
             operator.personId,
             {
-              authorizedBy: reserved.authorizedBy,
+              authorizedBy: reserved.authorizedBy!,
               viaOverride: reserved.authorizedBy !== operator.personId,
             },
             printers,

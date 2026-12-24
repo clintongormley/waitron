@@ -2135,3 +2135,36 @@ it("serves the collection page for an emailed order without disclosing the key",
   expect(body).toContain('"place":"collect"');
   expect(body).not.toContain(key);
 });
+
+it("accepts only a submission ID and the order key for a guest cancellation", async () => {
+  const { view } = await fixture();
+  const root = await guestBuild();
+  const origin = "https://guest.example.org";
+  const url = "/_order/api/cancel";
+  const submissionId = "77777777-7777-4777-8777-777777777777";
+  const headers = {
+    origin,
+    authorization: "Bearer key-123456789012",
+    "content-type": "application/json",
+  };
+  const request = { method: "POST", headers, body: JSON.stringify({ submissionId }) };
+  expect((await cloudApp(root, view).request(url, request)).status).toBe(404);
+  const order = { state: "cancelled", refunded: null };
+  const cancelOrder = vi.fn(
+    async (): ReturnType<NonNullable<Parameters<typeof cloudApp>[1]["cancelOrder"]>> => ({ order }),
+  );
+  const app = cloudApp(root, { ...view, cancelOrder }, undefined, async () => origin);
+  const post = (changes: RequestInit = {}) => app.request(url, { ...request, ...changes });
+  expect((await post({ headers: { ...headers, origin: "null" } })).status).toBe(403);
+  expect((await post({ headers: { ...headers, authorization: "" } })).status).toBe(401);
+  for (const body of [{ submissionId, amount: "12.30" }, { submissionId: "bad" }, {}])
+    expect((await post({ body: JSON.stringify(body) })).status).toBe(400);
+  expect(cancelOrder).not.toHaveBeenCalled();
+  expect(await (await post()).json()).toEqual(order);
+  expect(cancelOrder).toHaveBeenCalledWith("key-123456789012", submissionId);
+  const error = { code: "order.cannot_cancel", params: { state: "received" } };
+  cancelOrder.mockResolvedValueOnce({ status: 409, error });
+  const refused = await post();
+  expect(refused.status).toBe(409);
+  expect(await refused.json()).toEqual({ error });
+});

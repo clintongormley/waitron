@@ -275,7 +275,7 @@ async function checkResend(
           ...(cards.has(row.tenderId!) ? { cashInstead: true } : {}),
           ...(part.cancellationIds === null ? {} : { cancellationIds: part.cancellationIds }),
         },
-        { requestedBy: personId, authorizedBy: row.authorizedBy },
+        { requestedBy: personId, authorizedBy: row.authorizedBy! },
         reading.instant.toISOString(),
         { backend: deps.backend, reading },
       );
@@ -393,13 +393,8 @@ async function resendRights(
     ask.request.fromCancel !== undefined &&
     sameIds(ask.request.fromCancel, coverable.cancellationIds);
   for (const row of refundCovered ? stored.refund : [])
-    await authorizeStoredTenderRefund(tx, row, async (cancelledBy) => {
+    await authorizeStoredTenderRefund(tx, row, (cancelledBy) => {
       if (cancelledBy === undefined) refundCovered = false;
-      return {
-        authorizedBy: row.authorizedBy,
-        permission: refundPermission(of),
-        viaOverride: false,
-      };
     });
   return rightsFor({
     refund: ask.expected.some((part) => part.kind === "refund"),
@@ -682,7 +677,7 @@ export async function giveBack(
                   done.id,
                   who.personId,
                   {
-                    authorizedBy: done.authorizedBy,
+                    authorizedBy: done.authorizedBy!,
                     viaOverride: done.authorizedBy !== who.personId,
                   },
                   printers,

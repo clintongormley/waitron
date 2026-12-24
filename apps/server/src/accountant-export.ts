@@ -111,8 +111,8 @@ export interface RefundWithoutCorrective {
   tip: Decimal;
   method: "cash" | "card";
   reason: string;
-  requestedBy: string;
-  authorizedBy: string;
+  requestedBy: string | null;
+  authorizedBy: string | null;
   saleId: string;
   invoiceNumber: string;
   /** The customer the refunded invoice names; each absent where the invoice has none (a simplified
@@ -763,8 +763,8 @@ export function refundsWithoutCorrectiveQuery(tx: Transaction, window: (column: 
     .from(sql`${refunds} indexed by refunds_completed_at_idx`)
     .innerJoin(sales, eq(sales.id, refunds.saleId))
     .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
-    .innerJoin(requester, eq(requester.id, refunds.requestedBy))
-    .innerJoin(authorizer, eq(authorizer.id, refunds.authorizedBy))
+    .leftJoin(requester, eq(requester.id, refunds.requestedBy))
+    .leftJoin(authorizer, eq(authorizer.id, refunds.authorizedBy))
     .where(
       and(
         eq(refunds.state, "completed"),

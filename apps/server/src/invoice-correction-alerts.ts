@@ -1,3 +1,4 @@
+import { isDeviceConfig } from "./trading-context.js";
 import { openAlert } from "./correction-incidents.js";
 import { and, eq, notExists, sql } from "drizzle-orm";
 import { recordIncidentOnce } from "@waitron/core";
@@ -19,7 +20,7 @@ import {
 } from "@waitron/shared";
 import {
   correctionSelection,
-  readCorrectionMoney,
+  readCorrectionLegs,
   readCorrectionRow,
 } from "./invoice-correction-legs.js";
 import { correctionFilingHeld } from "./correction-filing-hold.js";
@@ -28,7 +29,7 @@ import { isReopenedIn } from "./reopened-party-guard.js";
 import { approvalOfRefunds } from "./advance-reopening.js";
 import { billOfAdvance } from "./bill-advances.js";
 import { fileCorrectionIn, previewOrRefusal } from "./invoice-corrections.js";
-import { storedDeviceOrigin } from "./request-config.js";
+import { paymentStaffId, storedDeviceOrigin } from "./request-config.js";
 import type { TenderRefundDeps } from "./tender-refunds.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 import "./errors.js";
@@ -163,12 +164,29 @@ export async function fileCorrectionAutomatically(
   askedAt: DeviceOrigin | null,
 ): Promise<boolean> {
   const row = await readCorrectionRow(deps.db, correctionId);
-  const { completed, pendingRefundId } = await readCorrectionMoney(deps.db, correctionId);
+  const {
+    money: { completed, pendingRefundId },
+    refunds: legs,
+  } = await readCorrectionLegs(deps.db, correctionId);
   if (row.state !== "open" || pendingRefundId !== null || completed < row.gross) return false;
   // Only the reopened bill's close may file its advance and bill corrections together.
   const advance = await billOfAdvance(deps.db, row.originalSaleId);
-  const cfg = { ...deps.cfg, origin: storedDeviceOrigin(row) };
-  if (advance && (await isReopenedIn(deps.db, null, advance.workingOrderId))) {
+  const retry =
+    row.source === "customer"
+      ? legs.find(
+          (leg) =>
+            leg.source === "device" && leg.state === "completed" && leg.appliedAmount === row.gross,
+        )
+      : undefined;
+  const cfg =
+    row.source === "customer" && !retry
+      ? { ...deps.cfg, origin: { source: "customer", deviceId: null } as const }
+      : { ...deps.cfg, origin: storedDeviceOrigin(retry ?? row) };
+  if (
+    advance &&
+    isDeviceConfig(cfg) &&
+    (await isReopenedIn(deps.db, null, advance.workingOrderId))
+  ) {
     return withTransaction(deps.db, async (tx) => {
       if (
         (await readCorrectionRow(tx, correctionId)).state !== "open" ||
@@ -180,7 +198,7 @@ export async function fileCorrectionAutomatically(
         deps,
         cfg,
         advance.workingOrderId,
-        row.requestedBy,
+        paymentStaffId(row),
         {
           unattended: true,
         },
@@ -191,8 +209,11 @@ export async function fileCorrectionAutomatically(
   let refusal: AppError | null;
   let filed = false;
   try {
-    if ((await approvalOfRefunds(deps.db, row)) === undefined)
+    if (row.source !== "customer" && (await approvalOfRefunds(deps.db, row)) === undefined) {
+      if (row.authorizedBy === null)
+        throw new AppError("origin.invalid", { source: row.source, deviceId: row.deviceId });
       await authorizeApproval(deps.db, { personId: row.authorizedBy, permission: "sale.rectify" });
+    }
     const filing = await previewOrRefusal(
       deps.db,
       deps.backend,
@@ -211,7 +232,7 @@ export async function fileCorrectionAutomatically(
           cfg,
           correctionId,
           (await approvalOfRefunds(tx, row)) ?? { invoiceCorrectionId: correctionId },
-          null,
+          retry ? paymentStaffId(retry) : null,
           askedAt,
         );
         filed = true;

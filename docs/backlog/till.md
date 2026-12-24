@@ -446,6 +446,10 @@ cuts the work into pull requests. Every point below is the owner's unless marked
 
 - **Copied collection orders (A2334, watcher, 24 December 2026).** If SumUp reports a previously expired checkout as paid after staff choose **Paid on the old box**, the payment check can raise an alert and refund the charge while the guest still sees the order as paid.
 
+- **Collection refunds in parts (A2280-4B).** In the fiscal review’s direct requests, refunding the balance by card after a partial refund raised a filing alert immediately. **File now** filed one correction and emailed it.
+- **Collection filing alerts (A2280-4B).** If a database trigger rejects the automatic correction, staff can wait an hour for the alert.
+- **Collection email (A2280-4B).** The box checks delivery of the original receipt. If the mailer refused only a later copy, the box still queues the correction to that address.
+
 - **Party labels (Task 4, #832, owner, 29 September 2026).** The owner chose to leave the
   post-payment labels on the station queue, kitchen notices and bill list as they were.
 

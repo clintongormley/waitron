@@ -18,6 +18,7 @@ import {
 } from "@waitron/db";
 import { prepareIssueClock, type TrustedClock } from "@waitron/fiscal";
 import {
+  AppError,
   centsToDecimal,
   decimal,
   decimalToCents,
@@ -47,6 +48,7 @@ import {
 import { filedOrCurrentOperationDescription } from "./sale-operation-description.js";
 import {
   isDeviceConfig,
+  type CustomerRequestConfig,
   type DeviceRequestConfig,
   type SaleOriginConfig,
 } from "./trading-context.js";
@@ -63,7 +65,7 @@ import type { VenuePrinterSet } from "./venue-printers.js";
 export async function filePartialCorrective(
   tx: Transaction,
   deps: Pick<InvoiceCorrectionDeps, "backend" | "clock">,
-  cfg: DeviceRequestConfig,
+  cfg: DeviceRequestConfig | CustomerRequestConfig,
   saleId: SaleId,
   preview: CorrectionPreview,
   authz: RecordCorrectionInput["authz"],
@@ -223,11 +225,11 @@ async function correctsCancelledCollection(tx: Transaction, saleId: SaleId) {
 export async function deliverPartialCorrective(
   tx: Transaction,
   deps: Pick<InvoiceCorrectionDeps, "backend" | "invoiceEmailAvailable">,
-  cfg: SaleOriginConfig,
+  cfg: SaleOriginConfig | CustomerRequestConfig,
   corrective: { saleId: SaleId; fullInvoice: boolean },
   request: {
     id: string;
-    requestedBy: string;
+    requestedBy: string | null;
     delivery: InvoiceCorrectionDelivery | null;
     /** A person at a till is waiting on this filing, rather than a background pass. */
     personAsked: boolean;
@@ -235,16 +237,18 @@ export async function deliverPartialCorrective(
   },
 ): Promise<void> {
   const { saleId, fullInvoice } = corrective;
-  if (fullInvoice)
+  if (fullInvoice) {
+    if (request.requestedBy === null || cfg.origin.source === "customer")
+      throw new AppError("origin.invalid", cfg.origin);
     await sendFiledCorrective(
       tx,
       deps,
-      cfg,
-      { ...request, waitsOn: request.venue?.invoice?.id },
+      { ...cfg, origin: cfg.origin },
+      { ...request, requestedBy: request.requestedBy, waitsOn: request.venue?.invoice?.id },
       saleId,
       request.delivery ?? undefined,
     );
-  else {
+  } else {
     const cancelled = await correctsCancelledCollection(tx, saleId);
     const email = async () =>
       (await optionalDocument(tx, "emailCorrectiveReceipt", saleId, () =>
@@ -260,7 +264,7 @@ export async function deliverPartialCorrective(
         ),
       )) === true;
     if ((cancelled || !request.personAsked) && (await email())) return;
-    if (cancelled) {
+    if (cancelled || cfg.origin.source === "customer") {
       await recordReceiptUndelivered(tx, saleId, request.requestedBy);
       return;
     }
@@ -269,7 +273,7 @@ export async function deliverPartialCorrective(
         await printOnVenueReceiptPrinter(
           tx,
           deps,
-          cfg,
+          { ...cfg, origin: cfg.origin },
           saleId,
           request.requestedBy,
           request.venue.receipt,
@@ -354,7 +358,7 @@ export async function emailCorrectiveReceipt(
   tx: Transaction,
   deps: Pick<InvoiceCorrectionDeps, "invoiceEmailAvailable">,
   saleId: SaleId,
-  request: { requestKey: string; personId: string },
+  request: { requestKey: string; personId: string | null },
   opts: { recordUnsent?: boolean; cancelledCollection?: boolean } = {},
 ): Promise<boolean> {
   const [corrective] = await tx

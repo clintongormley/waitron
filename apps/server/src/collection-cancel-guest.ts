@@ -1,0 +1,146 @@
+import type { KeyRing } from "@waitron/credentials";
+import { authenticateOrderKey } from "./collection-key.js";
+import { collectionOrderView } from "./collection-view.js";
+import { requireEconomicWrite } from "./trading-admission.js";
+import { carryNewTenderRefund, refuseUntilRefundable } from "./tender-refund-completion.js";
+import { claimTenderRefund, resolveClaimedTenderRefund } from "./tender-refund-sends.js";
+import { refuseUnlessProviderRefunds, type TenderRefundDeps } from "./tender-refunds.js";
+import { eq } from "drizzle-orm";
+import { withTransaction, collectionSchedule, type Transaction } from "@waitron/db";
+import { AppError, centsToDecimal, saleId } from "@waitron/shared";
+import { guestCancellationCandidate } from "./collection-cancel.js";
+import { insertCorrection, previewInvoiceCorrection } from "./invoice-corrections.js";
+import { runServiceCommand, fingerprint } from "./parties.js";
+import { reserveTenderRefund, type RefundFiscal } from "./tender-refund-reservation.js";
+import type { TradingContext } from "./trading-context.js";
+
+export async function reserveGuestCancellation(
+  tx: Transaction,
+  cfg: TradingContext,
+  fiscal: RefundFiscal,
+  orderId: string,
+  submissionId: string,
+) {
+  const { backend, reading } = fiscal;
+  const candidate = await guestCancellationCandidate(tx, orderId, reading.instant);
+  if (!candidate) return null;
+  const original = saleId(candidate.saleId);
+  const gross = centsToDecimal(candidate.total);
+  const preview = await previewInvoiceCorrection(tx, backend, cfg, reading, original, { gross });
+  const createdAt = reading.instant.toISOString();
+  const customer = { ...cfg, origin: { source: "customer", deviceId: null } as const };
+  const reason = "Customer cancelled collection";
+  const { id } = await insertCorrection(
+    tx,
+    { cfg: customer },
+    original,
+    { submissionId },
+    preview,
+    fingerprint({ orderId, submissionId }),
+    reason,
+    createdAt,
+  );
+  const { refund, replayed } = await reserveTenderRefund(
+    tx,
+    customer,
+    original,
+    {
+      submissionId,
+      tenderId: candidate.tenderId,
+      appliedAmount: gross,
+      tipAmount: "0.00",
+      reason,
+      invoiceCorrection: { id, requestId: submissionId },
+    },
+    { requestedBy: null, authorizedBy: null },
+    createdAt,
+    { ...fiscal, collectionCancellation: true },
+  );
+  if (replayed) throw new AppError("submission.id_reused", { submissionId });
+  await tx
+    .update(collectionSchedule)
+    .set({ cancelledAt: createdAt })
+    .where(eq(collectionSchedule.orderId, orderId));
+  return refund;
+}
+
+class CancellationRefusal extends Error {
+  constructor(
+    readonly status: 409 | 410,
+    readonly code: string,
+    readonly params: Record<string, string> = {},
+  ) {
+    super(code);
+  }
+}
+
+export async function cancelGuestCollection(
+  deps: TenderRefundDeps,
+  ring: KeyRing,
+  key: string,
+  submissionId: string,
+) {
+  const { db, cfg, backend } = deps;
+  let claimed: { id: string; release: () => void } | undefined;
+  try {
+    const reply = await withTransaction(db, async (tx) => {
+      const reading = deps.clock.now();
+      const now = reading.instant;
+      const auth = await authenticateOrderKey(tx, ring, key, now.getTime());
+      if ("error" in auth) return { status: auth.status, error: { code: auth.error, params: {} } };
+      const id = auth.workingOrderId;
+      return runServiceCommand(
+        tx,
+        { kind: "guest" },
+        submissionId,
+        "guest.cancel",
+        { key },
+        async () => {
+          if (auth.expired) throw new CancellationRefusal(410, "order.closed");
+          if (auth.copied) throw new CancellationRefusal(409, "copied_bill.unanswered");
+          await requireEconomicWrite(tx, cfg, deps.admission);
+          await refuseUntilRefundable(tx, backend, cfg.nodeId, reading);
+          const refund = await reserveGuestCancellation(
+            tx,
+            cfg,
+            { backend, reading },
+            id,
+            submissionId,
+          );
+          const order = await collectionOrderView(tx, id, {
+            now,
+            payment: null,
+            language: undefined,
+          });
+          if (!refund)
+            throw new CancellationRefusal(409, "order.cannot_cancel", { state: order.state });
+          await carryNewTenderRefund(tx, deps, cfg.nodeId, reading, refund, {
+            beforeCompletion: (row) => refuseUnlessProviderRefunds(tx, deps, row),
+          });
+          claimed = { id: refund.id, release: claimTenderRefund(db, refund.id) };
+          return { order };
+        },
+      );
+    });
+    if (claimed) {
+      const { id, release } = claimed;
+      claimed = undefined;
+      // The resolver owns the claim through settlement, including after the guest reply.
+      void resolveClaimedTenderRefund(deps, id, "retry", release).catch((error: unknown) => {
+        deps.log?.("error", "tender_refund.recovery_failed", {
+          refundId: id,
+          errorCode: error instanceof AppError ? error.code : "unknown",
+        });
+      });
+    }
+    return reply;
+  } catch (error) {
+    if (error instanceof CancellationRefusal)
+      return { status: error.status, error: { code: error.code, params: error.params } };
+    if (error instanceof AppError && error.code === "submission.id_reused")
+      return { status: 409 as const, error: { code: error.code, params: {} } };
+    throw error;
+  } finally {
+    claimed?.release();
+  }
+}

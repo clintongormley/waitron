@@ -50,7 +50,11 @@ import { emergencyRefundTenders } from "./closed-bill-money.js";
 import { readRefundableTenders } from "./tender-refund-balance.js";
 import { matchTenderRefundCapture } from "./tender-refund-capture.js";
 import { canonicaliseUuid } from "./till-session.js";
-import type { DeviceRequestConfig, SaleOriginConfig } from "./trading-context.js";
+import type {
+  CustomerRequestConfig,
+  DeviceRequestConfig,
+  SaleOriginConfig,
+} from "./trading-context.js";
 import type { TenderRefundReservationRequest } from "./tender-refund-types.js";
 import "./errors.js";
 
@@ -263,7 +267,7 @@ type RefundActor = { requestedBy: string } & (
 export async function authorizeStoredTenderRefund(
   tx: Transaction,
   refund: typeof refunds.$inferSelect,
-  authorize: (cancelledBy?: string) => Promise<Authorization>,
+  authorize: (cancelledBy?: string) => Promise<Authorization> | void,
 ): Promise<void> {
   const links = await tx
     .select()
@@ -285,7 +289,7 @@ export async function authorizeStoredTenderRefund(
     refund.tipAmount === 0 &&
     links.reduce((total, row) => total + row.amount, 0) === refund.appliedAmount &&
     (await refundAuthoriserOf(tx, authorisers)) === refund.authorizedBy;
-  await authorize(covered ? refund.authorizedBy : undefined);
+  await authorize(covered ? (refund.authorizedBy ?? undefined) : undefined);
 }
 
 export async function isPartPayment(tx: Transaction, saleId: string): Promise<boolean> {
@@ -322,7 +326,7 @@ export function assertRefundReplay(
 
 export async function insertRefundReservation(
   tx: Transaction,
-  cfg: SaleOriginConfig,
+  cfg: SaleOriginConfig | CustomerRequestConfig,
   fields: Omit<
     typeof refunds.$inferInsert,
     "state" | "source" | "deviceId" | "nodeId" | "keptTipAmount"
@@ -347,10 +351,10 @@ export async function insertRefundReservation(
 
 export async function reserveTenderRefund(
   tx: Transaction,
-  cfg: SaleOriginConfig,
+  cfg: SaleOriginConfig | CustomerRequestConfig,
   saleId: string,
   request: TenderRefundReservationRequest,
-  actor: RefundActor,
+  actor: RefundActor | { requestedBy: null; authorizedBy: null },
   createdAt: string,
   fiscal: RefundFiscal,
   /** The correction `request.invoiceCorrection` names, as the caller read it in this transaction;
@@ -557,7 +561,7 @@ export async function reserveTenderRefund(
     );
   const covered =
     allocation !== undefined && tipAmount === 0 && appliedAmount <= allocation.canStillTake;
-  let authorizedBy: string;
+  let authorizedBy: string | null;
   if ("authorize" in actor) {
     try {
       authorizedBy = (await actor.authorize(covered ? allocation.cancelledBy : undefined))

@@ -199,7 +199,7 @@ export async function recordUnsentInvoiceDelivery(
     requestKey: string;
     failureCode: "transport_failed" | "printer_disabled" | null;
   } & (
-    | { medium: "email"; personId: string; recipient: string }
+    | { medium: "email"; personId: string | null; recipient: string }
     | { medium: "a4"; personId: string; pagePrinterId: string }
     | { medium: "receipt"; personId: string | null }
   ),
