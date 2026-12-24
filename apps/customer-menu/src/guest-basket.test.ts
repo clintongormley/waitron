@@ -381,6 +381,22 @@ it("leaves the report link off Your order", async () => {
   expect(reportLink.query()).toBeNull();
 });
 
+it("updates the price of an open dish when the menu changes", async () => {
+  customer.menu = { ...menu, ordering: { edition: "lunch", maxQuantity: 3 } };
+  customer.place = "Garden";
+  document.body.append(customer);
+  await button("Soup").click();
+  await expect.element(button("Add €4.15")).toBeVisible();
+  customer.menuChanged = true;
+  customer.menu = {
+    ...menu,
+    ordering: { edition: "dinner", maxQuantity: 3 },
+    members: [{ ...soup, price: { min: "5.00", max: "5.00" } }],
+  };
+  await button("Add €5.00").click();
+  await expect.element(button("View order (1) €5.00")).toBeVisible();
+});
+
 it("discards the draft on Back and adds only the quantity confirmed on the dish", async () => {
   customer.menu = { ...menu, ordering: { edition: "lunch", maxQuantity: 3 } };
   customer.place = "Garden";
@@ -782,6 +798,19 @@ it("restores this tab's dishes only for the same ordering address and menu editi
   } finally {
     history.replaceState(state, "", original);
   }
+});
+
+it("names the sold-out size and takes its price off the order", async () => {
+  await showDish(choices);
+  await button("Add €4.50").click();
+  customer.menu = {
+    ...customer.menu!,
+    ordering: { ...customer.menu!.ordering!, soldOut: ["small"] },
+  };
+  await button("View order (0) €0.00").click();
+  expect(customer.shadowRoot!.querySelector(".order-line")?.textContent).toContain(
+    "Small: Sold out",
+  );
 });
 
 it("clears sold-out defaults and keeps the remaining choices usable", async () => {

@@ -67,4 +67,9 @@ it("keeps the original pass through reload, even after expiry, until a fresh sca
   navigation.mockReturnValue("reload");
   reopen();
   expect(await guestVisit(main)).toBe("original.visit.pass");
+  navigation.mockReturnValue("navigate");
+  post.mockRejectedValueOnce(new TypeError("Offline"));
+  reopen();
+  expect(await guestVisit(main)).toBeNull();
+  expect(sessionStorage.getItem(key)).toBeNull();
 });

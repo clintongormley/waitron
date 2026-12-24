@@ -211,6 +211,31 @@ it("still draws the menu when a replacement lacks a chosen dish", async () => {
   expect(button("View order (1) €14.00").query()).toBeNull();
 });
 
+it("follows an open set into a new section and returns to the list when it goes away", async () => {
+  await open();
+  customer.menuChanged = true;
+  customer.menu = {
+    ...customer.menu!,
+    ordering: { edition: "evening", maxQuantity: 4 },
+    members: [{ kind: "section", name: "Specials", members: [{ ...lunch, name: "Dinner" }] }],
+  };
+  await expect.element(page.getByRole("heading", { name: "Dinner" })).toBeVisible();
+  await expect.element(radio("Salad")).toBeVisible();
+  customer.menu = {
+    ...customer.menu,
+    ordering: { edition: "late", maxQuantity: 4 },
+    members: [
+      {
+        kind: "section",
+        name: "Specials",
+        members: [{ ...lunch, setMenuId: "other", name: "Supper" }],
+      },
+    ],
+  };
+  await expect.element(button("Add Supper")).toBeVisible();
+  expect(radio("Salad").query()).toBeNull();
+});
+
 it("drops the open set on an edition change", async () => {
   await open();
   customer.menu = {
@@ -484,6 +509,12 @@ it("restores a set's choices and keeps the next serving separate after reload", 
   await radio("Steak +€4.00").click();
   await button("Add €18.00").click();
   const menu = customer.menu;
+  const key = JSON.stringify(["guest-basket", location.pathname, "day"]);
+  const saved = JSON.parse(sessionStorage.getItem(key)!);
+  sessionStorage.setItem(
+    key,
+    JSON.stringify([{ ...saved[0], set: "removed" }, { ...saved[0], picks: [[], []] }, ...saved]),
+  );
   customer.remove();
   customer = document.createElement("customer-menu-page");
   customer.standalone = true;
@@ -502,6 +533,8 @@ it("restores a set's choices and keeps the next serving separate after reload", 
   await button("Decrease Lunch, Salad, Steak").click();
   await button("Lunch, Soup, Pasta (1)").click();
   await button("Decrease Lunch, Soup, Pasta").click();
+  expect(sessionStorage.getItem(key)).toBeNull();
+  await expect.element(button("Add Lunch")).toBeVisible();
 });
 
 it("explains why a set dish with no dressing left is disabled", async () => {
