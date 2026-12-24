@@ -22,9 +22,9 @@ const P1 = "c0000000-0000-4000-8000-000000000001";
 const P2 = "c0000000-0000-4000-8000-000000000002";
 
 const EN_EXPIRING =
-  "The AEAT certificate expires on 25 Oct 2026, in 60 day(s). Install the new one in Venue settings before then, or fiscal records will wait.";
+  "The AEAT certificate expires on 25 Oct 2026, in 60 days. Install the new one in Venue settings before then, or fiscal records will wait.";
 const ES_EXPIRING =
-  "El certificado de la AEAT caduca el 25 oct 2026, dentro de 60 día(s). Instala el nuevo en Ajustes del local antes de esa fecha o los registros fiscales quedarán en espera.";
+  "El certificado de la AEAT caduca el 25 oct 2026, dentro de 60 días. Instala el nuevo en Ajustes del local antes de esa fecha o los registros fiscales quedarán en espera.";
 
 async function install(
   nodeId: string,
@@ -161,6 +161,12 @@ describe("wordReminder", () => {
       now: new Date(now),
     });
 
+  it("uses the singular one day before expiry", () => {
+    const now = "2026-10-24T10:00:00Z";
+    expect(wordAt("urgent", "en", now).text).toContain("in 1 day.");
+    expect(wordAt("urgent", "es", now).text).toContain("dentro de 1 día.");
+  });
+
   it("says the certificate expires today on its last local day before expiry", () => {
     for (const [language, phrase] of [
       ["en", "expires today"],
@@ -178,7 +184,7 @@ describe("wordReminder", () => {
   it("words a waiting warning using the day it is sent and keeps its Cloud notice deadline", () => {
     expect(wordAt("warning", "es", "2026-08-27T10:00:00Z")).toEqual({
       subject: "El certificado de la AEAT caduca el 25 oct 2026",
-      text: ES_EXPIRING.replace("60 día(s)", "59 día(s)"),
+      text: ES_EXPIRING.replace("60 días", "59 días"),
       notice: {
         language: "es",
         timeZone: "Europe/Madrid",
@@ -195,7 +201,7 @@ describe("wordReminder", () => {
   it("keeps the English urgent subject and day count", () => {
     expect(wordAt("urgent", "en", URGENT)).toMatchObject({
       subject: "AEAT certificate expires on 25 Oct 2026",
-      text: EN_EXPIRING.replace("60 day(s)", "14 day(s)"),
+      text: EN_EXPIRING.replace("60 days", "14 days"),
     });
   });
 

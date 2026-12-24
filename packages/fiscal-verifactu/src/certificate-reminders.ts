@@ -86,11 +86,11 @@ function wording(
   return language === "es"
     ? {
         subject: `El certificado de la AEAT caduca el ${date}`,
-        text: `El certificado de la AEAT caduca el ${date}, dentro de ${days} día(s). Instala el nuevo en Ajustes del local antes de esa fecha o los registros fiscales quedarán en espera.`,
+        text: `El certificado de la AEAT caduca el ${date}, dentro de ${days} ${days === 1 ? "día" : "días"}. Instala el nuevo en Ajustes del local antes de esa fecha o los registros fiscales quedarán en espera.`,
       }
     : {
         subject: `AEAT certificate expires on ${date}`,
-        text: `The AEAT certificate expires on ${date}, in ${days} day(s). Install the new one in Venue settings before then, or fiscal records will wait.`,
+        text: `The AEAT certificate expires on ${date}, in ${days} ${days === 1 ? "day" : "days"}. Install the new one in Venue settings before then, or fiscal records will wait.`,
       };
 }
 

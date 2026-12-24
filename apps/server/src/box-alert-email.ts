@@ -168,11 +168,17 @@ function wordsFor(
       return typeof value === "string" ? value : words.none;
     };
     const editor = params?.["editorName"];
+    const editorName = typeof editor === "string" ? editor.trim() : "";
     return {
       subject: words.subject,
-      text: [`${words.changed}\n`, words.previous, `${words.current}\n`, words.check].join("\n"),
+      text: [
+        `${editorName ? words.changed : words.changedWithoutName}\n`,
+        words.previous,
+        `${words.current}\n`,
+        words.check,
+      ].join("\n"),
       values: {
-        editorName: typeof editor === "string" ? editor : "—",
+        editorName,
         previousAccount: account("previousAccount"),
         newAccount: account("newAccount"),
       },

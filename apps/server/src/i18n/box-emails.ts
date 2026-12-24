@@ -266,6 +266,8 @@ export const BANK_ACCOUNT_CHANGED_EMAIL_WORDS = {
     subject: "The bank account of {venue} was changed",
     changed:
       "{editorName} changed the bank account shown on deferred-payment invoices on {changedAt}.",
+    changedWithoutName:
+      "The bank account shown on deferred-payment invoices was changed on {changedAt}.",
     previous: "Before: {previousAccount}",
     current: "Now: {newAccount}",
     none: "none",
@@ -276,6 +278,8 @@ export const BANK_ACCOUNT_CHANGED_EMAIL_WORDS = {
     subject: "S’ha canviat el compte bancari de {venue}",
     changed:
       "{editorName} ha canviat el compte bancari de les factures de pagament ajornat el {changedAt}.",
+    changedWithoutName:
+      "S’ha canviat el compte bancari de les factures de pagament ajornat el {changedAt}.",
     previous: "Abans: {previousAccount}",
     current: "Ara: {newAccount}",
     none: "cap",
@@ -290,6 +294,8 @@ export const BANK_ACCOUNT_CHANGED_EMAIL_WORDS = {
     subject: "Se ha cambiado la cuenta bancaria de {venue}",
     changed:
       "{editorName} cambió la cuenta bancaria que aparece en las facturas de pago aplazado el {changedAt}.",
+    changedWithoutName:
+      "Se cambió la cuenta bancaria que aparece en las facturas de pago aplazado el {changedAt}.",
     previous: "Antes: {previousAccount}",
     current: "Ahora: {newAccount}",
     none: "ninguna",

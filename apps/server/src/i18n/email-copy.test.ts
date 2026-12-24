@@ -61,7 +61,7 @@ describe("attendance email wording", () => {
       "es",
       "fichar la entrada",
       "fichar la salida",
-      "fichar la entrada o la salida",
+      "fichar la entrada y la salida",
       "Fichajes pendientes: 2026-01-05",
       "El 2026-01-05, en Harbour, faltó fichar la salida. Corrige las horas en tu próximo fichaje de entrada.",
     ],
