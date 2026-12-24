@@ -923,6 +923,7 @@ export class BillRefunds {
     if (refunded.method === "cash" && returned !== "0.00" && refunded.state === "completed")
       refunded.amount = moneyPlus(returned, refunded.amount);
     const did = refundedText(refunded);
+    const unsent = () => undeliveredDocument(open, prior, delivered, did, this.app, this.actions);
     const current = open.live?.current ?? paying?.openingRefund;
     if (paying !== null && !paying.openingRefund)
       this.app.billPaying = { ...paying, balance: result.balance, taken: null, refunded };
@@ -936,7 +937,7 @@ export class BillRefunds {
         this.app.closeBillPaying();
       }
       const said = open.found?.table ? this.app.say(did) : undefined;
-      const { show, why } = await undeliveredDocument(open, delivered, did, this.app, this.actions);
+      const { show, why } = await unsent();
       if (show) this.app.unsay(said);
       const sale = this.app.hasLeftCounterOrder(open.billId, open.visit)
         ? show?.()
@@ -952,7 +953,7 @@ export class BillRefunds {
       paying !== null && !paying.openingRefund && this.app.billPayingNow(paying.id) === null;
     this.app.refundClosed(open.billId, open.payId, listClosed ? null : result.balance);
     const said = listClosed ? this.app.say(did) : undefined;
-    const { show, why } = await undeliveredDocument(open, delivered, did, this.app, this.actions);
+    const { show, why } = await unsent();
     if (show) this.app.unsay(said);
     show?.();
     if (why) this.app.say(listClosed ? `${did} ${why}` : why);

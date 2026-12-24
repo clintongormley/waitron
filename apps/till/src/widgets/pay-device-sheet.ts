@@ -25,7 +25,6 @@ export interface PayDeviceSheetInputs {
   readonly invoicePrinter: SheetInvoicePrinter | null;
 }
 
-/** What the app gives a window that is not Pay but holds the sheet: its inputs and its picks. */
 export interface DeviceSheetSource {
   devices(panelInset: number): PayDeviceSheetInputs;
   pick: (event: CustomEvent<PayEquipmentPick>) => void;

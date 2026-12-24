@@ -259,6 +259,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
   @property({ attribute: false }) paidTendered?: string;
   @property({ type: Boolean }) newSale = false;
 
+  @state() private print?: "asked" | "taken";
   @state() private paidDelivery = false;
   @state() private choice: "receipt" | "invoice" = "receipt";
 
@@ -344,6 +345,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
   /** Until a choice is tapped, the choice follows the result's document. */
   override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
+    if (changed.has("undelivered")) this.print = undefined;
     if (this.shadowRoot?.activeElement?.hasAttribute("data-check-pending"))
       void this.renderRoot.querySelector("till-paid-screen")?.focusBack({ preserveFocus: true });
     if (this.#tapped || !changed.has("result") || this.result === undefined) return;
@@ -764,7 +766,28 @@ export class TillSettlementDocumentDialog extends TillTicketView {
     `;
   }
 
+  async #printUndelivered(): Promise<void> {
+    const { undelivered } = this;
+    this.print = "asked";
+    const failed = await undelivered!.print!.send().catch(() => "failed");
+    if (this.undelivered !== undelivered) return;
+    this.print = failed ? undefined : "taken";
+    this.actionError = failed ? t("receipt.error") : "";
+  }
+
+  #printButton(printer?: string) {
+    if (printer === undefined) return nothing;
+    return html`<wt-button
+      variant="secondary"
+      data-print-undelivered
+      ?disabled=${this.print === "asked" || this.deliveryBusy}
+      @click=${() => void this.#printUndelivered()}
+      >${fill(t("invoice.print_on"), { printer })}</wt-button
+    >`;
+  }
+
   #undelivered(refund: { refunded: string; why: string }, done: TemplateResult) {
+    const printing = this.print === "taken";
     const emailed = this.emailedTo !== undefined && !originalEmailEnded(this.deliveries);
     const full = deliversAsFullInvoice(this.result);
     const { medium, status } = this.deliveries?.current ?? {};
@@ -780,7 +803,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       }}
     >
       ${refundOutcomeLine(refund.refunded)}
-      ${emailed ? nothing : html`<div data-undelivered>${formMessage(refund.why)}</div>`}
+      ${emailed || printing ? nothing : html`<div data-undelivered>${formMessage(refund.why)}</div>`}
       ${
         unread
           ? failedReadPanel(
@@ -790,16 +813,18 @@ export class TillSettlementDocumentDialog extends TillTicketView {
                   new CustomEvent("refresh-receipt", { bubbles: true, composed: true }),
                 ),
             )
-          : emailed
-            ? html`<p role="status" data-emailed-to>
+          : emailed || printing
+            ? html`<p role="status" ?data-emailed-to=${emailed}>
                 ${
-                  medium === "email" && status === "sent"
-                    ? fill(t("invoice.pay_emailed_to"), { address: this.emailedTo! })
-                    : t(full ? "invoice.delivery_sending" : "paid.receipt_sending")
+                  printing
+                    ? t(full ? "invoice.print_queued" : "paid.receipt_printing")
+                    : medium === "email" && status === "sent"
+                      ? fill(t("invoice.pay_emailed_to"), { address: this.emailedTo! })
+                      : t(full ? "invoice.delivery_sending" : "paid.receipt_sending")
                 }
               </p>`
             : this.canPrintReceipt
-              ? this.renderDelivery()
+              ? html`${this.#printButton(this.undelivered?.print?.on)}${this.renderDelivery()}`
               : nothing
       }
       ${renderOpenInvoiceEmailDialog(this, this.emailAction() !== null)}

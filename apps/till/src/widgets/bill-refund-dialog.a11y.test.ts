@@ -42,7 +42,6 @@ const reasons = [
     }) as AdjustmentReason,
 );
 
-const devices = devicesWith(noPrinter);
 const pressed = async (el: TillBillRefundDialog, selector: string) => {
   el.shadowRoot!.querySelector<HTMLElement>(selector)!.click();
   await el.updateComplete;
@@ -57,7 +56,7 @@ describe.each(["light", "dark"] as const)("till-bill-refund-dialog a11y (%s them
     );
 
   it("has no violations giving back the whole payment", async () => {
-    const { host } = await mount({ devices });
+    const { host } = await mount({ devices: devicesWith(noPrinter) });
     await expectNoA11yViolations(host);
   });
 
@@ -97,7 +96,7 @@ describe.each(["light", "dark"] as const)("till-bill-refund-dialog a11y (%s them
     });
     const { host } = await mount({
       payment: first,
-      devices,
+      devices: devicesWith(noPrinter),
       suggested: excess,
       overpaid: { bill, excess, payments: [first, { ...card, id: "pay-2" }] },
     });

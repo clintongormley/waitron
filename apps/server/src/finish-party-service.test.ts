@@ -475,17 +475,12 @@ describe("finishing paid food service", () => {
 
       const after = await snapshot(p);
       const filed = after.sales.filter((sale) => !before.sales.some((old) => old.id === sale.id));
+      const receiptListed = { fullInvoice: false, saleId: filed[0]!.id };
       expect(answer).toEqual({
         status: 200,
         body: {
           state: "closed",
-          refunds: [
-            {
-              billId: p.billId,
-              overpaid: "26.00",
-              receiptListed: { fullInvoice: false, saleId: filed[0]!.id },
-            },
-          ],
+          refunds: [{ billId: p.billId, overpaid: "26.00", receiptListed }],
         },
       });
       expect(filed).toEqual([expect.objectContaining({ correctsSaleId: receipt!.id })]);

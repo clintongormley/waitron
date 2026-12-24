@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
-import { page } from "vitest/browser";
 import type { TillApi } from "../api/client.js";
 import type { CorrectionDue } from "../api/invoice-delivery-api.js";
 import type {
@@ -15,7 +14,13 @@ import type { TillApp } from "../till-app.js";
 import "../till-app.js";
 import { chooseApprover, typeApproverPin } from "../widgets/approval-step.test-helpers.js";
 import { pastEarlyPress, usePressClock } from "../widgets/early-press.test-helpers.js";
-import { cleanupWidgets, mountWidget, segmentedButton } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  mountWidget,
+  pageAt,
+  resetPage,
+  segmentedButton,
+} from "../widgets/test-helpers.js";
 import {
   balanceOf,
   billOf,
@@ -871,9 +876,13 @@ function picking() {
   setDeviceEquipment.mockReset().mockResolvedValue({ roles: bar() });
   return { getDeviceEquipment: answers({ roles: unset }), setDeviceEquipment };
 }
-it.each(surfaces)("picks a receipt printer in the refund opened from %s", async (_, open) => {
+it.each(surfaces)("picks a receipt printer in the refund opened from %s", async (from, open) => {
+  onTestFinished(resetPage);
+  await pageAt(1280, 800);
   const el = await open();
   await expect.poll(() => hardware(el)?.noPrinter).toBe(true);
+  expect(sheet(el)!.panelInset > 0).toBe(from !== "Finish table");
+  expect(hardware(el)!.panelInset).toBe(0);
   const pick = { role: "receipt", id: BAR_PRINTER.id, takeOver: false, via: "list" };
   setDeviceEquipment.mockRejectedValueOnce({ code: "device.equipment_held", status: 409 });
   emit(hardware(el)!, "device-sheet-pick", pick);
@@ -881,20 +890,9 @@ it.each(surfaces)("picks a receipt printer in the refund opened from %s", async 
   emit(hardware(el)!, "device-sheet-pick", pick);
   await expect.poll(() => hardware(el)?.noPrinter).toBe(false);
   expect(setDeviceEquipment).toHaveBeenCalledTimes(2);
-  expect(setDeviceEquipment.mock.lastCall![0]).toMatchObject({
-    role: "receipt",
-    selection: { id: BAR_PRINTER.id },
-  });
+  const saved = { role: "receipt", selection: { id: BAR_PRINTER.id } };
+  expect(setDeviceEquipment.mock.lastCall![0]).toMatchObject(saved);
   expect(hardware(el)!.errors).toEqual({});
-});
-
-it("opens the hardware sheet over the centred window, not in the order column", async () => {
-  const { innerWidth: width, innerHeight: height } = window;
-  onTestFinished(() => page.viewport(width, height));
-  await page.viewport(1280, 800);
-  const el = await openAtTable();
-  await expect.poll(() => sheet(el)!.panelInset).toBeGreaterThan(0);
-  expect(hardware(el)!.panelInset).toBe(0);
 });
 
 it("forgets a refused printer pick once its refund window closes", async () => {
@@ -935,6 +933,8 @@ it.each([listed, full])("prints what Finish only listed on the printer picked: %
   expect(documentWindow(el)).toBeNull();
 });
 
+const given = (over = {}) => ({ getDeviceEquipment: answers({ roles: bar(over) }) });
+const printOn = (el: TillApp) => inWindow(el, "[data-undelivered] ~ [data-print-undelivered]");
 const refusedPrint = () => ({ reprintTransaction: vi.fn().mockRejectedValue({ code: "x" }) });
 it.each([
   ["the box refuses the print", listed, "", refusedPrint, 1, "Receipt could not print"],
@@ -949,16 +949,33 @@ it.each([
     await refundAndClose(el);
     await expect.poll(() => said(el)).toBe(why);
     expect(api.reprintTransaction).toHaveBeenCalledTimes(prints);
-    expect(text(inWindow(el, '[data-test="email-invoice"]'))).toBe("Send by email");
+    const email = () => inWindow(el, '[data-print-undelivered] + [data-test="email-invoice"]');
+    expect(text(email())).toBe("Send by email");
+    vi.mocked(api.reprintTransaction).mockResolvedValue(undefined);
+    printOn(el)!.click();
+    await expect.poll(() => said(el)).toBe("");
+    expect(vi.mocked(api.reprintTransaction).mock.lastCall).toEqual(["sale-corrected"]);
+    expect([printOn(el), email()]).toEqual([null, null]);
   },
 );
 
+it("prints from its window a bill's first document the box could not deliver", async () => {
+  const printReceipt = answers(undefined).mockResolvedValueOnce(0).mockRejectedValueOnce({});
+  const first = { ...listedReads(), ...firstReceipt, ...given(), printReceipt };
+  const { el } = await openApp({ ...first, refundBillPayment: answering({ way: "listed" }) });
+  await openRefund(el);
+  await refundAndClose(el);
+  await expect.poll(() => text(printOn(el))).toBe("Print on Barra");
+  printOn(el)!.click();
+  await expect.poll(() => documentWindow(el)!.actionError).toBe("Could not print the receipt.");
+  printOn(el)!.click();
+  await expect.poll(() => said(el)).toBe("");
+  expect(printReceipt.mock.calls).toEqual([["wo-4", { ifOwed: true }], ["wo-4"], ["wo-4"]]);
+});
+
 it.each([
-  [
-    "with its printer switched off",
-    { getDeviceEquipment: answers({ roles: bar({ available: false }) }) },
-  ],
-  ["that may not print", { getTill: mayNotPrint, getDeviceEquipment: answers({ roles: bar() }) }],
+  ["with its printer switched off", given({ available: false })],
+  ["that may not print", { ...given(), getTill: mayNotPrint }],
 ])("prints nothing after Finish on a till %s", async (_, over) => {
   const { el, api } = await finishTable({ "wo-4": listed }, over);
   await expect.poll(() => inSheet(el, ".receipt-way")).not.toBeNull();

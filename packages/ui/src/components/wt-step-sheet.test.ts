@@ -356,13 +356,12 @@ it("leaves a swipe on the sheet of a menu in its heading to that menu", async ()
     '<wt-row-actions slot="heading" bottom-sheet><button>Row</button></wt-row-actions>',
   );
   const menu = el.querySelector<WtRowActions>("wt-row-actions")!;
-  const popup = menu.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
   let closes = 0;
   el.addEventListener("wt-step-sheet-dismiss", () => closes++);
   menu.show();
-  const inner = sheet(menu.shadowRoot!.querySelector("wt-step-sheet")!);
-  dragFromHeading(el, 0, 60, inner.querySelector("[part=handle]")!);
-  await expect.poll(() => popup.matches(":popover-open")).toBe(false);
+  const inner = menu.shadowRoot!.querySelector("wt-step-sheet")!;
+  dragFromHeading(el, 0, 60, sheet(inner).querySelector("[part=handle]")!);
+  await expect.poll(() => inner.open).toBe(false);
   expect(closes).toBe(0);
   dragFromHeading(el, 0, 60);
   expect(closes).toBe(1);

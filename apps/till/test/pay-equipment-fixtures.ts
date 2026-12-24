@@ -54,19 +54,14 @@ export function twoReaderEquipment(reader: EquipmentItem | null): DeviceEquipmen
   };
 }
 
-/** A device with no receipt printer, which can pick Barra. */
 export const noPrinter: DeviceEquipment = { roles: [roleOf("receipt", null, [BAR_PRINTER])] };
+const idle = { equipmentSaving: null, equipmentErrors: {}, notice: null, nfcPermission: null };
+const noReader = { readerReason: null, readerHint: null, fixedReader: null, nfcUnavailable: false };
 export const devicesWith = (equipment: DeviceEquipment): PayDeviceSheetInputs => ({
+  ...idle,
+  ...noReader,
   panelInset: 0,
   equipment,
   capabilities: ["print-receipt"],
-  equipmentSaving: null,
-  equipmentErrors: {},
-  notice: null,
-  nfcPermission: null,
-  nfcUnavailable: false,
-  readerReason: null,
-  readerHint: null,
-  fixedReader: null,
   invoicePrinter: null,
 });

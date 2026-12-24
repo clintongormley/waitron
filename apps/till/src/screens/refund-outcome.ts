@@ -57,10 +57,7 @@ export async function deliverAfterRefund(
   if (settled) void documentDelivery.printOwedReceipt(open.billId);
   const toPrint = listedToPrint(open);
   if (toPrint && mayPrintReceipt && !printerFault(app.equipment(), toPrint.fullInvoice)) {
-    const print = async () => {
-      await api.reprintTransaction(toPrint.saleId);
-      return true;
-    };
+    const print = () => api.reprintTransaction(toPrint.saleId).then(() => true);
     if (await withinLimit(print, READ_LIMIT_MS).catch(() => false)) return undefined;
   }
   return listed ?? did;
@@ -130,6 +127,7 @@ function undeliveredText(
 /** For a document still listed, what opens it, or only why it did not go when it cannot be shown. */
 export async function undeliveredDocument(
   open: BillRefunding,
+  prior: BillBalance | null | undefined,
   delivered: ReturnType<typeof deliverAfterRefund>,
   refunded: string,
   app: RefundHost,
@@ -142,12 +140,18 @@ export async function undeliveredDocument(
   const why = undeliveredText(open, ticket, mayPrint, app.equipment());
   const moved = open.surface === "table" && !open.found && actions.activeTabId !== open.billId;
   if (ticket === null || moved) return { why };
+  const due = open.found?.receiptListed;
+  const printer = app.equipment()?.roles.find(({ role }) => role === "receipt")?.resolved;
+  const send = () => (due ? api.reprintTransaction(due.saleId) : api.printReceipt(open.billId));
+  // No answer names a correction the refund itself filed, so nothing can ask for its print.
+  const print = printer?.available &&
+    (due || (prior && !prior.saleId)) && { print: { on: printer.name, send } };
   const show = (startsSale = false) =>
     app.showDocument(open.billId, ticket, {
       surface: open.surface,
       cashChange: null,
       returnTo: open.billId,
-      undelivered: { refunded, why },
+      undelivered: { refunded, why, ...print },
       ...(open.surface === "counter" && !startsSale && { keepsBasket: true as const }),
     });
   return { show };

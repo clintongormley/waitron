@@ -1416,9 +1416,8 @@ it("says in the window what a printer's label did while the device sheet is shut
   for (const tone of ["info", "refusal"] as const) {
     el.devices = { ...devices, notice: { message: `Label ${tone}`, tone } };
     await el.updateComplete;
-    expect(text(root(el).querySelector("[data-pay-notice]"))).toBe(`Label ${tone}`);
-    const foot = root(el).querySelector("wt-form-actions [data-pay-notice]");
-    expect(foot !== null).toBe(tone === "refusal");
+    const place = tone === "info" ? ".body" : "wt-form-actions";
+    expect(text(root(el).querySelector(`${place} [data-pay-notice]`))).toBe(`Label ${tone}`);
   }
 });
 
