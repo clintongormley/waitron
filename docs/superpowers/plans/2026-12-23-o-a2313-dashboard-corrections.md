@@ -175,9 +175,11 @@ Settled bills only. Only cards are offered until PR 1c, so a single card is plai
 
 On 24 December at 02:05 the watcher cleared up to 1,110 product and 900 test additions for the review fixes, including a browser check that sign-in carries the refund without a discard prompt. The dashboard reads the bill name and number with the balance for drawings 02 and 03b.
 
+On 24 December at 02:55 the watcher cleared up to 1,300 product and 1,100 test additions for the eleven findings from Lane P.
+
 Land-check:
-product: 420-1110
-tests: 400-900
+product: 420-1300
+tests: 400-1100
 files:
 - apps/dashboard/src/api/client-routes.test.ts
 - apps/dashboard/src/api/live-queries.ts

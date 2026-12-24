@@ -47,12 +47,14 @@ it("limits each part to its own card and shows what remains after a partial refu
   expect(tiles[1]?.textContent).toContain("On the separate card terminal");
   tiles[1]!.click();
   expect(draw()).toMatchObject({ manual: true, remainder: "€8.00 left to refund." });
-  expect(root.querySelector("wt-price-input")?.value).toBe("1.00");
+  expect(root.querySelector("wt-price-input")?.value).toBe("9.00");
   for (const amount of ["0.", "0.001", "0", ""]) {
     draft = { paymentId: "b", amount };
     expect(draw().valid).toBe(false);
   }
   draft = { paymentId: "b", amount: "1.01" };
+  expect(draw()).toMatchObject({ valid: true, appliedAmount: "1.00" });
+  draft = { paymentId: "b", amount: "9.01" };
   expect(draw().valid).toBe(false);
   draft = { paymentId: "b", amount: "0,25" };
   expect(draw()).toMatchObject({
@@ -60,4 +62,11 @@ it("limits each part to its own card and shows what remains after a partial refu
     appliedAmount: "0.25",
     remainder: "€8.75 left to refund.",
   });
+  expect(tiles[0]?.hint).toBe("up to €0.25");
+});
+
+it("uses the Galician balance wording in both sales labels", async () => {
+  const { galicianSales: gl } = await import("../i18n/strings/sales-gl.js");
+  expect(gl["sales.overpaid"]).toBe("Pago de máis");
+  expect(gl["sales.overpaid_title"]).toBe("Pago de máis, sen resolver");
 });

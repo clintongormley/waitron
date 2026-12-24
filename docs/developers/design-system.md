@@ -776,7 +776,7 @@ the **Pay** review and Back actions in the caller. Use `partPaidScreen()` for th
 that follows a part payment. It gives the Back label room to fit, with wrapping on narrow panels.
 
 Use [`paymentHistory(balance, locale, timeZone)`](../../packages/ui/src/bill-money/history.ts)
-for a read-only list in the venue’s time zone. Put the list and totals inside `<section class="payments">` and include `billHistoryStyles` in the component’s styles.
+for a read-only list in the venue’s time zone. To show a reason under a refund, pass a fourth argument with the row renderers and a `refundNote(refund)` function. Return an empty string to omit the note. Put the list and totals inside `<section class="payments">` and include `billHistoryStyles` in the component’s styles.
 The amount column shows money received and subtracts completed refunds.
 Keeping a tip moves money already received, so its amount appears only in the label.
 Use [`billPayBalance(balance, locale)`](../../packages/ui/src/bill-money/balance.ts) for the totals in Find a bill, View payments and the closed receipt.

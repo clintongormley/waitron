@@ -53,7 +53,6 @@ import type {
   OrderDetailDto,
   OrderMoney,
   OrderInvoiceReferenceDto,
-  OrderRefundDto,
   OrderRowDto,
 } from "../api/orders-api.js";
 import { allergenLabel } from "../i18n/domain.js";
@@ -90,38 +89,6 @@ const differsFromListPrice = (line: OrderDetailDto["lines"][number]) =>
     toScale(multiplyDecimal(decimal(line.listUnitPrice), decimal(line.quantity)), 2),
     decimal(line.total),
   ) !== 0;
-const PAYMENT_STATES: Record<string, StringKey> = {
-  pending: "orders.detail.payment_state_pending",
-  received: "orders.detail.payment_state_received",
-  failed: "orders.detail.payment_state_failed",
-  declined: "orders.detail.payment_state_declined",
-};
-const REFUND_STATES: Record<string, StringKey> = {
-  pending: "orders.detail.refund_state_pending",
-  completed: "orders.detail.refund_state_completed",
-  failed: "orders.detail.refund_state_failed",
-};
-const stateLabel = (state: string, names: Record<string, StringKey>) =>
-  names[state] === undefined ? state : t(names[state]);
-
-const PAYMENT_METHODS: Record<string, StringKey> = {
-  cash: "orders.detail.cash",
-  card: "orders.detail.card",
-  booking_advance: "orders.detail.booking_payment",
-};
-
-function refundLine(paymentMethod: string, refund: OrderRefundDto) {
-  const label =
-    paymentMethod === "card" && refund.method === "cash"
-      ? "orders.detail.refund_cash"
-      : "orders.detail.refund";
-  return html`<div>
-    ${fill(label, { amount: money(refund.applied) })} ·
-    ${fill("orders.detail.tip_returned", { amount: money(refund.tip) })} ·
-    ${stateLabel(refund.state, REFUND_STATES)} · ${refund.reason}
-  </div>`;
-}
-
 const DELIVERY_REREAD_MS = 5_000;
 
 function deliveryWords(attempt: OrderDeliveryAttempt | null, mayHaveArrived: boolean): string {
@@ -458,6 +425,7 @@ export class OrderDetailDialog extends LitElement {
         this.#submissionId = undefined;
         this.card = value;
       },
+      this.attempted,
     );
   }
 
@@ -487,13 +455,29 @@ export class OrderDetailDialog extends LitElement {
       (await this.#draft.coordinator.request({ scopes: [this], reason, proceed() {} })) ===
         "proceeded");
 
+  #returnToBill() {
+    void this.updateComplete.then(() => {
+      if (!this.orderId || this.card || this.changedBalance) return;
+      const refund = this.renderRoot.querySelector<HTMLElement>("[data-refund-card]");
+      if (refund) refund.focus();
+      else this.renderRoot.querySelector("wt-dialog")?.focusHeading();
+    });
+  }
+
   #closeCard() {
-    if (this.card) this.refusal = null;
+    if (this.card) {
+      this.refusal = null;
+      const dialog = this.renderRoot.querySelector<HTMLElementTagNameMap["wt-dialog"]>(
+        "wt-dialog[form-width]:not(.details)",
+      );
+      if (dialog) dialog.open = false;
+      this.card = null;
+      this.#returnToBill();
+    }
     this.#draft?.scope.dispose();
     this.#draft = undefined;
     this.#submissionId = undefined;
     this.attempted = false;
-    this.card = null;
   }
 
   override disconnectedCallback() {
@@ -507,9 +491,16 @@ export class OrderDetailDialog extends LitElement {
     const draft = this.card!;
     const total = money(fields.appliedAmount);
     const send = () => {
-      if (!fields.valid || this.settling) return;
+      if (this.settling) return;
+      if (!fields.valid) {
+        this.attempted = true;
+        this.renderRoot.querySelector("wt-price-input")?.focus();
+        return;
+      }
       if (fields.manual && !draft.terminal) {
+        this.attempted = false;
         this.card = { ...draft, terminal: true };
+        void this.updateComplete.then(() => this.renderRoot.querySelector("wt-switch")?.focus());
         return;
       }
       if (fields.manual && !draft.confirmed) {
@@ -543,6 +534,9 @@ export class OrderDetailDialog extends LitElement {
           back: () => {
             this.attempted = false;
             this.card = { paymentId: draft.paymentId, amount: draft.amount };
+            void this.updateComplete.then(() =>
+              this.renderRoot.querySelector("wt-price-input")?.focus(),
+            );
           },
           record: send,
         })
@@ -571,7 +565,7 @@ export class OrderDetailDialog extends LitElement {
             >${t("action.cancel")}</wt-button
           >`
         }
-        ${step?.footer.main ?? html`<wt-button variant="primary" data-send-card .disabled=${!fields.valid || this.settling} .loading=${this.settling} @click=${send}>${fill("orders.detail.refund_card", { amount: total })}</wt-button>`}
+        ${step?.footer.main ?? html`<wt-button variant="primary" data-send-card .disabled=${(this.attempted && !fields.valid) || this.settling} .loading=${this.settling} @click=${send}>${fill("orders.detail.refund_card", { amount: total })}</wt-button>`}
       </wt-form-actions>
     </wt-dialog>`;
   }
@@ -837,6 +831,7 @@ export class OrderDetailDialog extends LitElement {
     const date = this.#date;
     return html`<wt-dialog
         class="details"
+        description-subtitle
         ?form-width=${!detail}
         .open=${this.orderId !== null}
         heading=${t("orders.view")}
@@ -902,16 +897,7 @@ export class OrderDetailDialog extends LitElement {
                     }
                   </ul>
                 </section>
-                ${
-                  this.balance
-                    ? nothing
-                    : html`<section>
-                        <h3>${t("orders.detail.payments")}</h3>
-                        <ul>
-                          ${detail.tenders.map((tender) => (tender.method === "deferred" ? html`<li>${t("orders.detail.deferred_payment")} ${money(tender.amount)}</li>` : html`<li>${tender.method === "cash" ? t("orders.detail.cash") : t("orders.detail.card")} ${money(tender.amount)} · ${fill("orders.detail.tip", { amount: money(tender.tip) })}${tender.refunds?.map((refund) => refundLine(tender.method, refund))}</li>`))}${detail.payments.map((payment) => html`<li>${t(PAYMENT_METHODS[payment.method] ?? "orders.detail.card")} ${money(payment.applied)} · ${fill("orders.detail.tip", { amount: money(payment.tip) })} · ${stateLabel(payment.state, PAYMENT_STATES)} · ${t("orders.detail.before_invoice")} · ${date(payment.createdAt)}${payment.refunds.map((refund) => refundLine(payment.method, refund))}</li>`)}
-                        </ul>
-                      </section>`
-                }
+                ${this.balance ? nothing : orderMoney.orderPayments(detail, date)}
                 ${
                   detail.party
                     ? html`<section>
@@ -965,14 +951,14 @@ export class OrderDetailDialog extends LitElement {
                 ?.requestClose("cancel")}
             >${t("action.close")}</wt-button
           >
-          ${detail && !this.changedBalance ? this.#renderActions(detail) : nothing}
-          ${this.#checkAgain()}
+          ${detail ? this.#renderActions(detail) : nothing} ${this.#checkAgain()}
         </wt-form-actions> </wt-dialog
       >${
         this.changedBalance === "refund"
           ? orderMoney.changedRefund(this.refusal!, () => {
               this.changedBalance = false;
               this.refusal = null;
+              this.#returnToBill();
             })
           : nothing
       }${this.card && this.balance ? this.#cardForm(this.balance) : nothing}${

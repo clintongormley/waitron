@@ -241,7 +241,6 @@ export const catalanCorrections = {
   "bill_refund.whole": "Tot el pagament: {amount}",
   "bill_refund.whole_tip": "Tot el pagament: {amount}, amb {tip} de propina",
   "bill_refund.part": "Una part",
-  "bill_refund.amount_invalid": "L’import ha de ser superior a 0 i de fins a {amount}.",
   "bill_refund.reason_long": "El motiu pot tenir fins a 500 caràcters",
   "bill_refund.continue": "Retorna {amount}",
   "bill_refund.approval_next":
@@ -581,7 +580,6 @@ export const valencianCorrections = {
   "give_back.uw_cancel": "Cancel·la esta devolució",
   "bill_refund.no_eligible_payment": "No es pot retornar cap pagament d’este compte.",
   "bill_refund.overpaid_title": "Retorna {amount} pagats de més en {bill}",
-  "bill_refund.amount_invalid": "L’import ha de ser superior a 0 i de fins a {amount}.",
   "bill_refund.reason_long": "El motiu pot tindre fins a 500 caràcters",
   "bill_refund.terminal_next":
     "Fes la devolució en el datàfon on es va fer el pagament. Després l’aprova un responsable o encarregat amb el seu PIN.",

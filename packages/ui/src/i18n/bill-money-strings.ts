@@ -5,6 +5,7 @@ export function billMoneyWords(locale: string) {
       return {
         "tender_refund.failed": "La devolución ha fallado. Este intento no ha devuelto dinero.",
         "bill_refund.amount": "Importe a devolver",
+        "bill_refund.amount_invalid": "El importe debe ser mayor que 0 y de hasta {amount}.",
         "refund.provider_balance_unavailable":
           "El proveedor de pagos aún no puede hacer esta devolución.",
         "give_back.amount": "A devolver",
@@ -53,6 +54,7 @@ export function billMoneyWords(locale: string) {
     case "ca-ES":
       return {
         "bill_refund.amount": "Import per retornar",
+        "bill_refund.amount_invalid": "L’import ha de ser superior a 0 i de fins a {amount}.",
         "refund.provider_balance_unavailable":
           "El proveïdor de la targeta encara no pot fer la devolució.",
         "tender_refund.failed":
@@ -119,6 +121,7 @@ export function billMoneyWords(locale: string) {
         "give_back.terminal_explain":
           "O pagamento fíxose noutro datáfono e Waitron non o pode devolver. Devolve {amount} nese datáfono e confírmao aquí.",
         "bill_refund.amount": "Importe que se devolve",
+        "bill_refund.amount_invalid": "O importe debe ser maior ca 0 e de ata {amount}.",
         "refund.provider_balance_unavailable":
           "O provedor da tarxeta aínda non pode facer esta devolución.",
         "tender_refund.failed":
@@ -165,6 +168,7 @@ export function billMoneyWords(locale: string) {
     default:
       return {
         "bill_refund.amount": "Amount to refund",
+        "bill_refund.amount_invalid": "The amount must be over 0 and up to {amount}.",
         "refund.provider_balance_unavailable": "The card provider cannot refund this yet.",
         "tender_refund.failed": "The refund failed. No money was refunded by this attempt.",
         "give_back.amount": "Refund",

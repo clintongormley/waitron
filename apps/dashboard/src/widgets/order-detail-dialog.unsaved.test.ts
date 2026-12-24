@@ -42,6 +42,7 @@ async function openCardRefund(entry = "reader", split = false) {
   } as unknown as DashboardApi;
   const { el } = await mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
     api,
+    mayReprint: () => true,
     orderId: "bill-1",
     permissionContinuation: {
       snapshot: () => ({ permissions: saved ? ["sale.refund"] : ["payment.take"] }),
@@ -87,6 +88,7 @@ it("lets staff stay with a changed refund amount or discard it and return to the
     dialog.querySelector<HTMLElement>('wt-button[slot="cancel"]')!.click();
     await expect.poll(() => root.querySelector("wt-price-input")).toBeNull();
     expect(root.querySelector("[data-keep-tip]")).toBeTruthy();
+    expect(root.activeElement?.hasAttribute("data-refund-card")).toBe(true);
     expect(coordinator.isDirty()).toBe(false);
   } finally {
     document.body.removeEventListener("wt-leave-coordinator", answer);
@@ -131,6 +133,13 @@ it("requires confirmation on the separate terminal before recording the refund",
   expect(root.textContent).toContain("On the separate card terminal");
   root.querySelector<HTMLElement>("[data-send-card]")!.click();
   await el.updateComplete;
+  await new Promise(requestAnimationFrame);
+  expect.soft(root.activeElement?.localName).toBe("wt-switch");
+  root.querySelector<HTMLElement>("[data-terminal-back]")!.click();
+  await new Promise(requestAnimationFrame);
+  expect.soft(root.activeElement?.localName).toBe("wt-price-input");
+  root.querySelector<HTMLElement>("[data-send-card]")!.click();
+  await el.updateComplete;
   const record = root.querySelector<HTMLElement>("[data-record]")!;
   record.click();
   await el.updateComplete;
@@ -143,6 +152,7 @@ it("requires confirmation on the separate terminal before recording the refund",
   await el.updateComplete;
   record.click();
   await expect.poll(() => root.querySelector("[data-record]")).toBeNull();
+  expect.soft(root.querySelector(".details")?.shadowRoot?.activeElement?.localName).toBe("h2");
   expect(signIn).toHaveBeenCalledWith(expect.objectContaining({ permission: "sale.refund" }));
   expect(refundOrderOverpayment).toHaveBeenCalledExactlyOnceWith("bill-1", "p", {
     submissionId: expect.any(String),
@@ -162,6 +172,7 @@ it("leaves only Close when the excess changes under an open card refund", async 
   expect(root.querySelector("[data-send-card]")).toBeNull();
   expect(root.querySelector("[data-keep-tip]")).toBeNull();
   const notice = root.querySelectorAll("wt-dialog")[1]!;
+  expect.soft(root.querySelector(".details wt-form-actions")?.textContent).toContain("Print");
   expect(notice.heading).toBe("Refund a payment");
   expect(notice.querySelectorAll("wt-button")).toHaveLength(1);
   const close = notice.querySelector("wt-button")!;
@@ -350,4 +361,35 @@ it("does not submit after sign-in when a refund is now waiting", async () => {
     )
     .toBe(false);
   expect(refundOrderOverpayment).not.toHaveBeenCalled();
+});
+
+it("validates on press and keeps the requested amount while sending only the card share", async () => {
+  const { root, el, refundOrderOverpayment } = await openCardRefund("reader", true);
+  const field = root.querySelector("wt-price-input")!;
+  const send = root.querySelector<HTMLElementTagNameMap["wt-button"]>("wt-button[data-send-card]")!;
+  const type = (value: string) => {
+    field.dispatchEvent(new CustomEvent("wt-change", { detail: { value } }));
+    return el.updateComplete;
+  };
+  await type("");
+  expect.soft(field.error).toBe("");
+  expect.soft(send.disabled).toBe(false);
+  send.click();
+  await el.updateComplete;
+  expect.soft(field.error).toBe("The amount must be over 0 and up to €5.00.");
+  expect.soft(root.activeElement === field).toBe(true);
+  expect(send.disabled).toBe(true);
+  await type("4.00");
+  root.querySelectorAll("wt-choice-tile")[1]!.click();
+  await el.updateComplete;
+  expect(field.value).toBe("4.00");
+  expect(send.textContent?.trim()).toBe("Refund €2.00");
+  expect(root.querySelector("[data-left]")?.textContent).toBe("€3.00 left to refund.");
+  send.click();
+  await expect.poll(() => refundOrderOverpayment.mock.calls.length).toBe(1);
+  expect(refundOrderOverpayment).toHaveBeenCalledWith(
+    "bill-1",
+    "q",
+    expect.objectContaining({ appliedAmount: "2.00" }),
+  );
 });

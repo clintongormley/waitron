@@ -1,3 +1,4 @@
+import { en, es, type StringKey } from "../i18n/strings.js";
 import type { DashboardApi } from "../api/client.js";
 import { css, html, nothing } from "lit";
 import { compareDecimal, decimal, formatMoney, subtractDecimal } from "@waitron/shared";
@@ -5,7 +6,7 @@ import * as ui from "@waitron/ui";
 import { billMoneyWords, fill } from "@waitron/ui/src/i18n/bill-money-strings.js";
 import { currentLocale, t, fill as label } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
-import type { OrderMoney } from "../api/orders-api.js";
+import type { OrderMoney, OrderDetailDto, OrderRefundDto } from "../api/orders-api.js";
 
 export function billLabel(name?: string | null, bill?: number | null, order?: number | null) {
   if (name) return name;
@@ -37,6 +38,7 @@ export function cardFields(
   draft: CardDraft | null,
   busy: boolean,
   change: (draft: CardDraft) => void,
+  attempted = false,
 ) {
   const locale = currentLocale();
   const words = billMoneyWords(locale);
@@ -44,16 +46,14 @@ export function cardFields(
   const selected = draft
     ? cards.find((o) => o.paymentId === draft.paymentId)
     : cards.find((o) => o.available);
-  const initial = (offer: ui.RefundOffer) => ({
-    paymentId: offer.paymentId!,
-    amount: ui.refundMaximum(offer.maximum, overpaid),
-  });
-  const value = draft ?? (selected ? initial(selected) : { paymentId: "", amount: "" });
-  const amount = ui.typedMoney(value.amount) ?? decimal("0");
+  const value = draft ?? { paymentId: selected?.paymentId ?? "", amount: overpaid };
+  const requested = ui.typedMoney(value.amount);
   const valid =
     !!selected?.available &&
-    compareDecimal(amount, decimal("0")) > 0 &&
-    compareDecimal(amount, decimal(ui.refundMaximum(selected.maximum, overpaid))) <= 0;
+    !!requested &&
+    compareDecimal(requested, decimal("0")) > 0 &&
+    compareDecimal(requested, decimal(overpaid)) <= 0;
+  const amount = valid ? decimal(ui.refundMaximum(selected.maximum, requested)) : decimal("0");
   const left = subtractDecimal(decimal(overpaid), amount);
   const remainder =
     valid && compareDecimal(left, decimal("0")) > 0
@@ -63,10 +63,10 @@ export function cardFields(
   const ways = ui.refundChoices(cards, payments, {
     locale,
     chosen: value.paymentId,
-    requested: overpaid,
+    requested: valid ? requested : overpaid,
     busy,
     choose: (offer) => {
-      if (offer !== selected) change(initial(offer));
+      if (offer !== selected) change({ ...value, paymentId: offer.paymentId! });
     },
     detail: (_, payment) => (payment?.entry === "manual" ? words["give_back.way_terminal"] : ""),
     reason: codeMessage,
@@ -78,7 +78,12 @@ export function cardFields(
     locale,
     value: value.amount,
     disabled: busy,
-    error: valid ? "" : words["give_back.change_amount"],
+    error:
+      valid || !attempted
+        ? ""
+        : fill(words["bill_refund.amount_invalid"], {
+            amount: formatMoney(decimal(overpaid), locale),
+          }),
     change: (event) => change({ ...value, amount: event.detail.value }),
   });
   return {
@@ -149,6 +154,9 @@ export const moneyStyles = [
     wt-dialog.details::part(dialog) {
       width: min(90vw, var(--wt-form-max-width));
     }
+    .payments > h3 {
+      margin-top: var(--wt-space-4);
+    }
     .payments > wt-button {
       display: block;
       width: 100%;
@@ -179,7 +187,53 @@ export function history(balance: OrderMoney) {
     <ul>
       ${ui.paymentHistory(balance, currentLocale(), balance.timeZone, {
         payment: (_, __, row) => html`<li>${row}</li>`,
-        refund: (_, refund, row) => html`<li>${row}${refund.reason}</li>`,
+        refund: (_, __, row) => html`<li>${row}</li>`,
+        refundNote: ({ reason }) =>
+          reason && reason !== en["sales.overpaid"] && reason !== es["sales.overpaid"]
+            ? `${t("payments.bill.refund_reason")}: ${reason}`
+            : "",
       })}
     </ul>`;
+}
+
+const money = (value: string) => formatMoney(value, currentLocale());
+const PAYMENT_STATES: Record<string, StringKey> = {
+  pending: "orders.detail.payment_state_pending",
+  received: "orders.detail.payment_state_received",
+  failed: "orders.detail.payment_state_failed",
+  declined: "orders.detail.payment_state_declined",
+};
+const REFUND_STATES: Record<string, StringKey> = {
+  pending: "orders.detail.refund_state_pending",
+  completed: "orders.detail.refund_state_completed",
+  failed: "orders.detail.refund_state_failed",
+};
+const stateLabel = (state: string, names: Record<string, StringKey>) =>
+  names[state] === undefined ? state : t(names[state]);
+
+const PAYMENT_METHODS: Record<string, StringKey> = {
+  cash: "orders.detail.cash",
+  card: "orders.detail.card",
+  booking_advance: "orders.detail.booking_payment",
+};
+
+function refundLine(paymentMethod: string, refund: OrderRefundDto) {
+  const key =
+    paymentMethod === "card" && refund.method === "cash"
+      ? "orders.detail.refund_cash"
+      : "orders.detail.refund";
+  return html`<div>
+    ${label(key, { amount: money(refund.applied) })} ·
+    ${label("orders.detail.tip_returned", { amount: money(refund.tip) })} ·
+    ${stateLabel(refund.state, REFUND_STATES)} · ${refund.reason}
+  </div>`;
+}
+
+export function orderPayments(detail: OrderDetailDto, date: (value: string) => string) {
+  return html`<section>
+    <h3>${t("orders.detail.payments")}</h3>
+    <ul>
+      ${detail.tenders.map((tender) => (tender.method === "deferred" ? html`<li>${t("orders.detail.deferred_payment")} ${money(tender.amount)}</li>` : html`<li>${tender.method === "cash" ? t("orders.detail.cash") : t("orders.detail.card")} ${money(tender.amount)} · ${label("orders.detail.tip", { amount: money(tender.tip) })}${tender.refunds?.map((refund) => refundLine(tender.method, refund))}</li>`))}${detail.payments.map((payment) => html`<li>${t(PAYMENT_METHODS[payment.method] ?? "orders.detail.card")} ${money(payment.applied)} · ${label("orders.detail.tip", { amount: money(payment.tip) })} · ${stateLabel(payment.state, PAYMENT_STATES)} · ${t("orders.detail.before_invoice")} · ${date(payment.createdAt)}${payment.refunds.map((refund) => refundLine(payment.method, refund))}</li>`)}
+    </ul>
+  </section>`;
 }

@@ -2864,7 +2864,6 @@ export const en = {
   "bill_refund.whole": "The whole payment: {amount}",
   "bill_refund.whole_tip": "The whole payment: {amount}, with its {tip} tip",
   "bill_refund.part": "Part of it",
-  "bill_refund.amount_invalid": "The amount must be over 0 and up to {amount}.",
   "bill_refund.reason_long": "Keep the reason to 500 characters or fewer",
   "bill_refund.continue": "Refund {amount}",
   "bill_refund.approval_next":
@@ -5998,7 +5997,6 @@ export const es: Record<StringKey, string> = {
   "bill_refund.whole": "El pago entero: {amount}",
   "bill_refund.whole_tip": "El pago entero: {amount}, con su propina de {tip}",
   "bill_refund.part": "Una parte",
-  "bill_refund.amount_invalid": "El importe debe ser mayor que 0 y de hasta {amount}.",
   "bill_refund.reason_long": "Usa 500 caracteres como mucho para el motivo",
   "bill_refund.continue": "Devolver {amount}",
   "bill_refund.approval_next":

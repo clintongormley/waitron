@@ -1359,6 +1359,14 @@ it("starts a paid bill with its balance and one payment history and clears both 
             cardLast4: "0007",
             refunds: [
               {
+                reason: es["sales.overpaid"],
+                state: "completed",
+                appliedAmount: "2.00",
+                tipAmount: "0.00",
+                createdAt: detail.row.at,
+                completedAt: detail.row.at,
+              },
+              {
                 reason: "Cold soup",
                 state: "completed",
                 appliedAmount: "1.00",
@@ -1386,7 +1394,16 @@ it("starts a paid bill with its balance and one payment history and clears both 
   );
   expect(root.querySelector(".payments h3")?.textContent).toBe("Payments");
   expect(root.querySelector("wt-menu-row")?.label).toContain("0007");
-  expect.soft(root.textContent).toContain("Cold soup");
+  expect
+    .soft(
+      [...root.querySelectorAll("wt-menu-row")].some((row) =>
+        String(row.description).includes("Reason: Cold soup"),
+      ),
+    )
+    .toBe(true);
+  expect.soft(root.querySelector(".payments ul")?.textContent).not.toContain(es["sales.overpaid"]);
+  expect.soft(root.querySelector("wt-dialog")!.descriptionSubtitle).toBe(true);
+  expect.soft(getComputedStyle(root.querySelector(".payments h3")!).marginTop).toBe("16px");
   expect.soft(root.querySelector('[data-refund-state="declined"]')).toBeTruthy();
   expect(root.querySelector("wt-dialog")!.description).toContain("14:00");
   expect(root.textContent).not.toContain("Wrong card");
@@ -1421,6 +1438,7 @@ it("clears a failed balance read when a kept tip arrives without a new order rea
   const root = el.shadowRoot!;
   const failure = () => root.querySelector("[data-first-read-failed]");
   await expect.poll(failure).not.toBeNull();
+  expect(root.textContent).toContain("Order details could not be loaded.");
   liveData.invalidate([{ type: "bill_kept_tips", id: "tip" }]);
   await expect.poll(() => root.querySelector("[data-pay-tip-total]")).not.toBeNull();
   expect(root.querySelector("[data-history]")?.closest("ul")).toBeTruthy();
@@ -1490,7 +1508,8 @@ it.each(["allowed", "sign in", "remount", "stop", "changed"])(
         .poll(() => el.shadowRoot!.querySelector("wt-form-actions")?.error)
         .toContain("has changed");
       expect(button()).toBeNull();
-      expect(actions()).toHaveLength(1);
+      expect(actions()).toHaveLength(2);
+      expect(actions()[1]?.textContent?.trim()).toBe(t("orders.print_document.title_dialog"));
       expect(actions()[0]?.slot).toBe("cancel");
       return;
     }

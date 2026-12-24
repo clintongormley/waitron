@@ -13,7 +13,6 @@ export const galicianCorrections = {
   "adjust.unconfirmed":
     "O servidor non respondeu. Pode que se gardase o cambio. Volveuse ler a conta.",
   "adjust.unconfirmed_unread": "O servidor non respondeu. Pode que se gardase o cambio.",
-  "bill_refund.amount_invalid": "O importe debe ser maior ca 0 e de ata {amount}.",
   "bill_refund.approval_next":
     "Se non podes facer devolucións, unha persoa responsable autorízala no seguinte paso co seu PIN.",
   "bill_refund.approvers_failed": "Non se puido cargar a lista de persoas que o poden autorizar.",
