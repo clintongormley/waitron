@@ -3950,6 +3950,7 @@ export class DashboardApp extends LitElement {
             .api=${this.api}
             .request=${this.request}
             .surface=${"checks"}
+            .canViewReport=${this.#sessionPermissions.includes("report.view")}
             .canManageHardware=${this.#sessionPermissions.includes("hardware.manage")}
             .permissionContinuation=${this.#permissionContinuation}
           ></dashboard-payments-screen>`,

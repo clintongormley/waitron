@@ -63,7 +63,7 @@ import type {
   HeldPaymentRow,
 } from "../api/payments-api.js";
 import { guideHref } from "../help-guide.js";
-import { dashboardPath } from "../navigation.js";
+import { dashboardPath, orderDetailPath } from "../navigation.js";
 import {
   cardProviderNeeded,
   cardProviderNeededStyles,
@@ -203,7 +203,7 @@ export class PaymentsScreen extends LitElement {
   @property({ attribute: false }) canChangeProfiles = false;
 
   @property({ attribute: false }) permissionContinuation?: DashboardPermissionContinuation;
-  /** Without it the checks surface reads and draws the stuck refunds alone. */
+  @property({ attribute: false }) canViewReport = false;
   @property({ attribute: false }) canManageHardware = true;
 
   @property({ attribute: false }) panels: readonly CardProviderPanel[] = CARD_PROVIDER_PANELS;
@@ -1367,13 +1367,20 @@ export class PaymentsScreen extends LitElement {
     return t("payments.bill.state_missing");
   }
 
+  #billLink(id: string, text: string) {
+    if (!this.canViewReport) return text;
+    return html`<a href=${orderDetailPath(this.#url, "orders", id)}>${text}</a>`;
+  }
+
   #renderBillRow(target: BillTarget): TemplateResult {
     if (target.kind === "payment" && target.row.partialRefund)
       return this.#renderPartialRow(target.row);
     if (target.kind === "tender")
       return html`<li class="stuck" data-test=${`tender-refund-${target.row.id}`}>
         <div class="stuck-body">
-          <p class="stuck-order">${this.#billOrder(target.row)}</p>
+          <p class="stuck-order">
+            ${this.#billLink(target.row.workingOrderId ?? target.row.saleId, this.#billOrder(target.row))}
+          </p>
           <p>${t("payments.tender.intro")}</p>
           <dl class="stuck-details">
             <dt>${t("payments.bill.refund_reason")}</dt>
@@ -1415,7 +1422,9 @@ export class PaymentsScreen extends LitElement {
     const kind = target.kind === "payment" ? "bill-payment" : "bill-refund";
     return html`<li class="stuck" data-test=${`${kind}-${id}`}>
       <div class="stuck-body">
-        <p class="stuck-order">${this.#billOrder(target.row)}</p>
+        <p class="stuck-order">
+          ${this.#billLink(target.row.workingOrderId, this.#billOrder(target.row))}
+        </p>
         <dl class="stuck-details">
           <dt>${t("payments.stuck.device")}</dt>
           <dd data-test="stuck-device">${sourceLabel(target.row)}</dd>
@@ -1580,9 +1589,9 @@ export class PaymentsScreen extends LitElement {
     return row.settledAt ? `${order} · ${formatAlertTime(row.settledAt)}` : order;
   }
 
-  #heldOrderLine(row: HeldPaymentRow): TemplateResult {
+  #heldOrderLine(row: HeldPaymentRow, link = false): TemplateResult {
     return html`<p class="stuck-order">
-      ${this.#heldOrder(row)}${
+      ${link && !row.hiddenBill ? this.#billLink(row.workingOrderId, this.#heldOrder(row)) : this.#heldOrder(row)}${
         row.settledAt
           ? html` · <time datetime=${row.settledAt}>${formatAlertTime(row.settledAt)}</time>`
           : nothing
@@ -1594,7 +1603,7 @@ export class PaymentsScreen extends LitElement {
     const order = this.#heldOrderAndTime(row);
     return html`<li class="stuck" data-test=${`held-payment-${row.paymentId}`}>
       <div class="stuck-body">
-        ${this.#heldOrderLine(row)}
+        ${this.#heldOrderLine(row, true)}
         <p class="held-amounts">
           ${fill("payments.held.amounts", {
             amount: formatMoney(row.amount, currentLocale()),
@@ -1862,7 +1871,7 @@ export class PaymentsScreen extends LitElement {
     const id = row.partialRefund!.paymentId;
     return html`<li class="stuck" data-test=${`partial-refund-${id}`}>
       <div class="stuck-body">
-        <p class="stuck-order">${this.#billOrder(row)}</p>
+        <p class="stuck-order">${this.#billLink(row.workingOrderId, this.#billOrder(row))}</p>
         <p>${this.#providerName(row.provider!)} · ${this.#partialAmounts(row)}</p>
         ${row.billState === "failed" ? html`<p>${t("payments.partial.failed_link")}</p>` : nothing}
       </div>
@@ -2376,8 +2385,8 @@ export class PaymentsScreen extends LitElement {
         html`<li class="stuck">
           ${row.settledAt ? html`<time datetime=${row.settledAt}>${formatAlertTime(row.settledAt)}</time>` : nothing}
           <p>
-            ${row.paymentRef} · ${row.externalRef ?? ""} ·
-            ${formatMoney(row.amount, currentLocale())}
+            ${row.hiddenBill ? row.paymentRef : this.#billLink(row.workingOrderId, row.paymentRef)}
+            · ${row.externalRef ?? ""} · ${formatMoney(row.amount, currentLocale())}
           </p>
           <p>
             ${t(row.outcome === "confirmed" ? "payments.abandoned.confirmed" : "payments.abandoned.unconfirmed")}

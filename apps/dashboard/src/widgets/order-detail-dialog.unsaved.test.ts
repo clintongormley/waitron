@@ -14,9 +14,23 @@ afterEach(() => {
   setLocale(locale);
 });
 
-async function openCardRefund(entry = "reader", split = false) {
+async function openCardRefund(entry = "reader", split = false, kept = false) {
   setLocale("en");
   const { detail, balance } = paidOrder(entry);
+  if (kept) {
+    balance.overpaid = "0.00";
+    balance.tips = "7.00";
+    Object.assign(balance.payments[0]!, { applied: "30.00", tip: "7.00", keptTip: "5.00" });
+    Object.assign(balance.refundDestinations, {
+      overpaid: [],
+      keptTip: ["cash", "card"].map((method) => ({
+        method,
+        paymentId: "p",
+        available: true,
+        maximum: "5.00",
+      })),
+    });
+  }
   if (split) {
     const payment = balance.payments[0]!;
     payment.applied = "3.00";
@@ -55,7 +69,10 @@ async function openCardRefund(entry = "reader", split = false) {
     } as unknown as import("@waitron/dashboard-kit").DashboardPermissionContinuation,
   });
   const root = el.shadowRoot!;
-  await expect.poll(() => root.querySelector("[data-keep-tip]")).toBeTruthy();
+  if (kept) {
+    await expect.poll(() => root.querySelector(".payments")).toBeTruthy();
+    expect(root.querySelector("[data-keep-tip]")).toBeNull();
+  } else await expect.poll(() => root.querySelector("[data-keep-tip]")).toBeTruthy();
   const refund = root.querySelector<HTMLElement>("[data-refund-card]");
   expect(refund?.textContent?.trim()).toBe("Refund €5.00");
   refund!.click();
@@ -96,51 +113,55 @@ it("lets staff stay with a changed refund amount or discard it and return to the
   }
 });
 
-it("retries the same card refund after a lost reply", async () => {
-  const { root, el, refundOrderOverpayment } = await openCardRefund();
-  let loseReply!: () => void;
-  const reply = new Promise<never>((_, reject) => {
-    loseReply = () => reject({ code: "connection.failed" });
-  });
-  refundOrderOverpayment.mockReturnValueOnce(reply);
-  root
-    .querySelector("wt-price-input")!
-    .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "2.00" } }));
-  await el.updateComplete;
-  const send = root.querySelector<HTMLElement>("[data-send-card]");
-  expect(send?.textContent?.trim()).toBe("Refund €2.00");
-  send!.click();
-  await expect.poll(() => refundOrderOverpayment.mock.calls.length).toBe(1);
-  el.orderId = null;
-  await el.updateComplete;
-  el.orderId = "bill-1";
-  await expect.poll(() => root.querySelector(".payments")).toBeTruthy();
-  expect(root.querySelector("[data-refund-card], [data-keep-tip], [data-send-card]")).toBeNull();
-  root.querySelector<HTMLElement>("wt-form-actions wt-button:last-child")!.click();
-  await el.updateComplete;
-  expect(refundOrderOverpayment).toHaveBeenCalledTimes(1);
-  loseReply();
-  await expect
-    .poll(() => root.querySelector("wt-form-actions")?.error)
-    .toBe("The box did not answer.");
-  expect(root.querySelector("wt-price-input, [data-refund-card], [data-keep-tip]")).toBeNull();
-  el.orderId = null;
-  await el.updateComplete;
-  el.orderId = "bill-1";
-  await expect.poll(() => root.querySelector(".payments")).toBeTruthy();
-  expect(root.querySelector("[data-refund-card], [data-keep-tip]")).toBeNull();
-  const check = root.querySelector<HTMLElement>("wt-form-actions wt-button:last-child")!;
-  expect(check.textContent?.trim()).toBe("Check again");
-  check.click();
-  await expect.poll(() => root.querySelector("wt-form-actions")?.error).toBe("");
-  expect(refundOrderOverpayment).toHaveBeenCalledTimes(2);
-  expect(refundOrderOverpayment).toHaveBeenCalledWith("bill-1", "p", {
-    submissionId: expect.any(String),
-    appliedAmount: "2.00",
-    reason: "Overpaid",
-  });
-  expect(refundOrderOverpayment.mock.calls[1]).toEqual(refundOrderOverpayment.mock.calls[0]);
-});
+it.each([false, true])(
+  "retries the same card refund after a lost reply (kept tip: %s)",
+  async (kept) => {
+    const { root, el, refundOrderOverpayment } = await openCardRefund("reader", false, kept);
+    let loseReply!: () => void;
+    const reply = new Promise<never>((_, reject) => {
+      loseReply = () => reject({ code: "connection.failed" });
+    });
+    refundOrderOverpayment.mockReturnValueOnce(reply);
+    root
+      .querySelector("wt-price-input")!
+      .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "2.00" } }));
+    await el.updateComplete;
+    const send = root.querySelector<HTMLElement>("[data-send-card]");
+    expect(send?.textContent?.trim()).toBe("Refund €2.00");
+    send!.click();
+    await expect.poll(() => refundOrderOverpayment.mock.calls.length).toBe(1);
+    el.orderId = null;
+    await el.updateComplete;
+    el.orderId = "bill-1";
+    await expect.poll(() => root.querySelector(".payments")).toBeTruthy();
+    expect(root.querySelector("[data-refund-card], [data-keep-tip], [data-send-card]")).toBeNull();
+    root.querySelector<HTMLElement>("wt-form-actions wt-button:last-child")!.click();
+    await el.updateComplete;
+    expect(refundOrderOverpayment).toHaveBeenCalledTimes(1);
+    loseReply();
+    await expect
+      .poll(() => root.querySelector("wt-form-actions")?.error)
+      .toBe("The box did not answer.");
+    expect(root.querySelector("wt-price-input, [data-refund-card], [data-keep-tip]")).toBeNull();
+    el.orderId = null;
+    await el.updateComplete;
+    el.orderId = "bill-1";
+    await expect.poll(() => root.querySelector(".payments")).toBeTruthy();
+    expect(root.querySelector("[data-refund-card], [data-keep-tip]")).toBeNull();
+    const check = root.querySelector<HTMLElement>("wt-form-actions wt-button:last-child")!;
+    expect(check.textContent?.trim()).toBe("Check again");
+    check.click();
+    await expect.poll(() => root.querySelector("wt-form-actions")?.error).toBe("");
+    expect(refundOrderOverpayment).toHaveBeenCalledTimes(2);
+    expect(refundOrderOverpayment).toHaveBeenCalledWith("bill-1", "p", {
+      submissionId: expect.any(String),
+      ...(kept
+        ? { keptTip: true, tipAmount: "2.00", reason: "Tip" }
+        : { appliedAmount: "2.00", reason: "Overpaid" }),
+    });
+    expect(refundOrderOverpayment.mock.calls[1]).toEqual(refundOrderOverpayment.mock.calls[0]);
+  },
+);
 
 it("requires confirmation on the separate terminal before recording the refund", async () => {
   const { root, el, refundOrderOverpayment, signIn } = await openCardRefund("manual");
@@ -409,4 +430,140 @@ it("validates on press and keeps the requested amount while sending only the car
     "q",
     expect.objectContaining({ appliedAmount: "2.00" }),
   );
+});
+
+it("returns only the kept part of a card tip, leaving the ordinary tip alone", async () => {
+  const { root, refundOrderOverpayment } = await openCardRefund("reader", false, true);
+  expect(root.querySelectorAll("wt-dialog")[1]?.heading).toBe("Refund €5.00 tip on Bill 2");
+  expect(root.textContent).toContain("Reason: Tip");
+  root.querySelector<HTMLElement>("[data-send-card]")!.click();
+  await expect
+    .poll(() => refundOrderOverpayment.mock.calls)
+    .toEqual([
+      [
+        "bill-1",
+        "p",
+        {
+          submissionId: expect.any(String),
+          keptTip: true,
+          tipAmount: "5.00",
+          reason: "Tip",
+        },
+      ],
+    ]);
+});
+
+it("shows the remaining tip after a partial refund without repeating the saved reason", async () => {
+  const { root, el, balance, refundOrderOverpayment } = await openCardRefund("reader", false, true);
+  root
+    .querySelector("wt-price-input")!
+    .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "2.00" } }));
+  await el.updateComplete;
+  const payment = balance.payments[0]!;
+  const complete = refundOrderOverpayment.getMockImplementation()!;
+  refundOrderOverpayment.mockImplementationOnce(async () => {
+    Object.assign(payment, {
+      tip: "5.00",
+      refunds: [
+        {
+          state: "completed",
+          reason: "Tip",
+          appliedAmount: "0.00",
+          tipAmount: "2.00",
+          keptTipAmount: "2.00",
+          createdAt: payment.createdAt,
+          completedAt: payment.createdAt,
+        },
+      ],
+    });
+    balance.tips = "3.00";
+    Object.assign(balance.refundDestinations, {
+      keptTip: ["cash", "card"].map((method) => ({
+        method,
+        paymentId: "p",
+        available: true,
+        maximum: "3.00",
+      })),
+    });
+    return complete();
+  });
+  root.querySelector<HTMLElement>("[data-send-card]")!.click();
+  await expect
+    .poll(() => root.querySelector("[data-refund-card]")?.textContent?.trim())
+    .toBe("Refund €3.00");
+  expect(refundOrderOverpayment).toHaveBeenCalledWith(
+    "bill-1",
+    "p",
+    expect.objectContaining({ tipAmount: "2.00" }),
+  );
+  const history = root.querySelector(".payments")!.textContent!.replace(/\s+/g, " ");
+  const row = [...root.querySelectorAll("wt-menu-row")].find(
+    (item) => item.label === "Tip refunded to the card",
+  );
+  expect(row?.value).toBe("−€2.00");
+  expect(history).toMatch(/Tip\s*€3.00/);
+  expect(row?.description).not.toContain("Reason:");
+});
+
+it("stops a tip refund if sign-in reveals an equal overpayment instead", async () => {
+  const { root, el, balance, refundOrderOverpayment, signIn } = await openCardRefund(
+    "manual",
+    false,
+    true,
+  );
+  const complete = signIn.getMockImplementation()!;
+  signIn.mockImplementationOnce(async (input) => {
+    Object.assign(balance, paidOrder("manual").balance);
+    el.api.liveData.invalidate([{ type: "refunds" }]);
+    await expect.poll(() => root.querySelector("[data-keep-tip]")).toBeTruthy();
+    return complete(input);
+  });
+  root.querySelector<HTMLElement>("[data-send-card]")!.click();
+  await el.updateComplete;
+  root
+    .querySelector("wt-switch")!
+    .dispatchEvent(new CustomEvent("wt-change", { detail: { checked: true } }));
+  await el.updateComplete;
+  root.querySelector<HTMLElement>("[data-record]")!.click();
+  await expect
+    .poll(() => root.querySelectorAll("wt-dialog")[1]?.querySelector("wt-form-actions")?.error)
+    .toBe("The refundable tip has changed.");
+  expect(refundOrderOverpayment).not.toHaveBeenCalled();
+});
+
+it("keeps the meal refund reason when the refund also includes a kept tip", async () => {
+  const { root, el, balance } = await openCardRefund("reader", false, true);
+  const payment = balance.payments[0]!;
+  Object.assign(payment, {
+    refunds: [
+      {
+        state: "completed",
+        reason: "Cold food",
+        appliedAmount: "10.00",
+        tipAmount: "5.00",
+        keptTipAmount: "5.00",
+        createdAt: payment.createdAt,
+        completedAt: payment.createdAt,
+      },
+    ],
+  });
+  Object.assign(balance.refundDestinations, { keptTip: [] });
+  el.api.liveData.invalidate([{ type: "refunds" }]);
+  await expect
+    .poll(
+      () =>
+        [...root.querySelectorAll("wt-menu-row")].find((row) => row.value === "−€15.00")
+          ?.description,
+    )
+    .toContain("Reason: Cold food");
+});
+
+it("retires the tip offer when another refund wins before the live update", async () => {
+  const { root, refundOrderOverpayment } = await openCardRefund("reader", false, true);
+  refundOrderOverpayment.mockRejectedValueOnce({ code: "bill.refund_exceeds_payment" });
+  root.querySelector<HTMLElement>("[data-send-card]")!.click();
+  await expect
+    .poll(() => root.querySelectorAll("wt-dialog")[1]?.querySelector("wt-form-actions")?.error)
+    .toBe("The refundable tip has changed.");
+  expect(root.querySelector("[data-send-card]")).toBeNull();
 });

@@ -310,10 +310,12 @@ export class OrderDetailDialog extends LitElement {
     return this.orderId && this.balance ? this.#unanswered.get(this.orderId) : undefined;
   }
 
-  #balanceChanged(refund = true, code = "bill.overpaid_changed") {
+  #balanceChanged(refund = true, code = "bill.overpaid_changed", tip = false) {
     this.#closeCard();
     this.changedBalance = refund ? "refund" : "keep";
-    this.refusal = codeMessage(code);
+    this.refusal = tip
+      ? billMoneyWords(currentLocale())["find_page.tip_changed"]
+      : codeMessage(code);
   }
 
   async #settle(request: orderMoney.Settlement) {
@@ -339,9 +341,13 @@ export class OrderDetailDialog extends LitElement {
         )
           return;
       }
-      if ("overpaid" in request && this.#pendingRefund()) return;
-      if ("overpaid" in request && this.balance?.overpaid !== request.overpaid) {
-        return this.#balanceChanged("refund" in request);
+      if (!("refundId" in request) && this.#pendingRefund()) return;
+      if (orderMoney.stale(request, this.balance)) {
+        return this.#balanceChanged(
+          "refund" in request,
+          undefined,
+          "target" in request && request.target.kind === "keptTip",
+        );
       }
       if ("refund" in request) {
         const { id, paymentId, refund } = request;
@@ -370,8 +376,12 @@ export class OrderDetailDialog extends LitElement {
       ]);
     } catch (error) {
       if (this.orderId !== request.id) return;
-      if ("overpaid" in request && this.balance?.overpaid !== request.overpaid)
-        return this.#balanceChanged("refund" in request);
+      if (orderMoney.stale(request, this.balance))
+        return this.#balanceChanged(
+          "refund" in request,
+          undefined,
+          "target" in request && request.target.kind === "keptTip",
+        );
       const code = codeOf(error);
       if ("refund" in request && (code.startsWith("connection.") || code === "server.internal")) {
         this.#closeCard();
@@ -380,9 +390,13 @@ export class OrderDetailDialog extends LitElement {
         return;
       }
       if ("refund" in request) this.#unanswered.delete(request.id);
-      if (code === "bill.overpaid_changed" || code === "bill.not_overpaid") {
+      const tipChanged =
+        "target" in request &&
+        request.target.kind === "keptTip" &&
+        code === "bill.refund_exceeds_payment";
+      if (tipChanged || code === "bill.overpaid_changed" || code === "bill.not_overpaid") {
         this.api.liveData.invalidate([{ type: "refunds" }]);
-        return this.#balanceChanged("refund" in request, code);
+        return this.#balanceChanged("refund" in request, code, tipChanged);
       }
       this.refusal = codeMessage(code);
     } finally {
@@ -416,10 +430,8 @@ export class OrderDetailDialog extends LitElement {
   #draft?: ReturnType<typeof draftScopeFor<orderMoney.CardDraft>>;
 
   #fields(balance: OrderMoney) {
-    return orderMoney.cardFields(
-      balance.refundDestinations?.overpaid ?? [],
-      balance.payments,
-      balance.overpaid,
+    return orderMoney.refundFields(
+      balance,
       this.card,
       this.settling,
       (value) => {
@@ -511,13 +523,8 @@ export class OrderDetailDialog extends LitElement {
       void this.#settle({
         id: this.orderId!,
         paymentId: draft.paymentId,
-        overpaid: balance.overpaid,
-        refund: {
-          submissionId: (this.#submissionId ??= crypto.randomUUID()),
-          appliedAmount: fields.appliedAmount,
-          reason: t("sales.overpaid"),
-          ...(fields.manual ? { manualConfirmed: true } : {}),
-        },
+        target: fields.target,
+        refund: fields.request((this.#submissionId ??= crypto.randomUUID())),
       });
     };
     const step = draft.terminal
@@ -550,7 +557,7 @@ export class OrderDetailDialog extends LitElement {
         this.#closeCard();
       }}
       .beforeClose=${this.#beforeClose}
-      heading=${fill("orders.detail.overpaid_title", { amount: money(balance.overpaid), bill: this.#bill })}
+      heading=${fields.title(this.#bill)}
     >
       <div class="body-step">${step?.body ?? fields.body}</div>
       <wt-form-actions slot="footer" .error=${this.refusal ?? ""}>
@@ -576,7 +583,6 @@ export class OrderDetailDialog extends LitElement {
       !this.permissionContinuation ||
       this.changedBalance ||
       this.unanswered ||
-      Number(balance.overpaid) <= 0 ||
       this.#pendingRefund()
     )
       return nothing;
@@ -612,14 +618,21 @@ export class OrderDetailDialog extends LitElement {
         }
         void this.#queries
           .watch("getOrderMoney", [detail.row.id], (balance) => {
-            if (
-              this.#pendingRefund(balance) ||
-              this.#unanswered.get(detail.row.id)?.overpaid !== balance.overpaid
-            )
+            const retry = this.#unanswered.get(detail.row.id);
+            if (retry && (this.#pendingRefund(balance) || orderMoney.stale(retry, balance)))
               this.#unanswered.delete(detail.row.id);
             if (this.card && this.#pendingRefund(balance)) this.#closeCard();
-            else if (this.card && !this.settling && this.balance?.overpaid !== balance.overpaid) {
-              this.#balanceChanged();
+            else if (
+              this.card &&
+              !this.settling &&
+              this.balance &&
+              orderMoney.changed(orderMoney.target(this.balance), balance)
+            ) {
+              this.#balanceChanged(
+                true,
+                undefined,
+                orderMoney.target(this.balance).kind === "keptTip",
+              );
             }
             const { orderNumber, counter, label } = detail.row;
             const name = balance.billName ?? (counter ? label || null : null);

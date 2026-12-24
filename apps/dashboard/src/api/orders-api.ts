@@ -10,7 +10,7 @@ export interface OrderMoney extends BillMoneyBalance {
   billName?: string | null;
   timeZone?: string;
   payments: readonly (HistoryPayment & { id: string; entry: "manual" | "reader" | null })[];
-  refundDestinations?: { overpaid: RefundOffer[] };
+  refundDestinations?: { overpaid: RefundOffer[]; keptTip?: RefundOffer[] };
 }
 
 const orderUrl = (id: string) => `/management-api/orders/${encodeURIComponent(id)}`;
@@ -299,15 +299,16 @@ export class OrdersApi extends ReportingApi {
     paymentId: string,
     request: {
       submissionId: string;
-      appliedAmount: string;
       reason: string;
       manualConfirmed?: true;
-    },
+    } & ({ appliedAmount: string } | { keptTip: true; tipAmount: string }),
   ): Promise<{ refund: OrderRefund; balance: OrderMoney }> {
     return this.#request(
       `${orderUrl(id)}/payments/${encodeURIComponent(paymentId)}/refunds`,
       "POST",
-      { ...request, tipAmount: "0.00", overpaid: true },
+      "keptTip" in request
+        ? { ...request, appliedAmount: "0.00" }
+        : { ...request, tipAmount: "0.00", overpaid: true },
     );
   }
   resolveOrderRefund(id: string, refundId: string): Promise<{ outcome: OrderRefund["state"] }> {

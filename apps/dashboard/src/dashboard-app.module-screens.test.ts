@@ -326,16 +326,17 @@ it.each([true, false])(
 
 it.each([
   { permission: "sale.refund", hardware: false },
+  { permission: "sale.refund", hardware: false, reports: true },
   { permission: "hardware.manage", hardware: true },
 ])(
-  "opens payment checks to $permission, drawing the hardware sections only for hardware.manage",
-  async ({ permission, hardware }) => {
+  "opens payment checks to $permission (report access: $reports), drawing the hardware sections only for hardware.manage",
+  async ({ permission, hardware, reports = false }) => {
     history.replaceState(null, "", "/check-card-payments");
     const api = stubApi();
     vi.mocked(api.getMe).mockResolvedValue({
       ...(await api.getMe()),
       locale: "en",
-      permissions: [permission],
+      permissions: reports ? [permission, "report.view"] : [permission],
       modules: [],
     });
     const lists = {
@@ -379,6 +380,9 @@ it.each([
     const headings = [...checks.shadowRoot!.querySelectorAll("h3")].map((h) =>
       h.textContent?.trim(),
     );
+    expect(
+      checks.shadowRoot!.querySelector("[data-test=bill-refund-br-1] a")?.getAttribute("href"),
+    ).toBe(reports ? "/orders/order/wo-2" : undefined);
     expect(headings).toContain(t("payments.bill.refunds"));
     expect(headings.includes(t("payments.bill.payments"))).toBe(hardware);
     expect(checks.shadowRoot!.querySelector("wt-disclosure") !== null).toBe(hardware);

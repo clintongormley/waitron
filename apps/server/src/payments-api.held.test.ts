@@ -141,7 +141,7 @@ async function aHeldPayment(
     const [hold] = suite.db.all<{ id: string }>(
       sql`select id from payments where id = ${payment.id} and held_at is not null`,
     );
-    return { paymentId: hold!.id, paymentRef, orderNumber };
+    return { paymentId: hold!.id, paymentRef, orderNumber, workingOrderId: order!.id };
   });
 }
 
@@ -216,6 +216,10 @@ describe("GET /management-api/payments/held", () => {
   it("lists every held payment oldest first, with both amounts and the order number", async () => {
     const v = await setup();
     const { earlier, later } = await twoHeld(v);
+    await suite.db
+      .update(workingOrders)
+      .set({ status: "abandoned" })
+      .where(eq(workingOrders.id, later.workingOrderId));
 
     const res = await list(v);
 
@@ -226,6 +230,7 @@ describe("GET /management-api/payments/held", () => {
         paymentRef: earlier.paymentRef,
         provider: "stripe",
         orderNumber: earlier.orderNumber,
+        workingOrderId: earlier.workingOrderId,
         settledAt: "2026-10-15T20:30:00.000Z",
         amount: "12.10",
         providerAmount: "1.21",
@@ -235,6 +240,8 @@ describe("GET /management-api/payments/held", () => {
         paymentRef: later.paymentRef,
         provider: "stripe",
         orderNumber: later.orderNumber,
+        workingOrderId: later.workingOrderId,
+        hiddenBill: true,
         settledAt: "2026-10-16T21:00:00.000Z",
         amount: "20.00",
         providerAmount: "18.00",

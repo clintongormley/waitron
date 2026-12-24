@@ -10,6 +10,8 @@ El aviso cuenta todas las cuentas pagadas de más que siguen pendientes. En **Pa
 
 Abre una cuenta cerrada de esa lista para dejar todo el importe pagado de más como propina o devolver una parte o todo a una tarjeta. Haz la devolución a una tarjeta cada vez. Si usaste un datáfono independiente, haz la devolución en ese datáfono antes de confirmarla aquí. Para devolver efectivo, usa la caja.
 
+Si dejaste el importe pagado de más como propina por error, abre la cuenta en **Pedidos** y elige **Devolver** debajo de los pagos para devolverlo a la tarjeta.
+
 Al contar el cajón, ten en cuenta que **Efectivo** ya descuenta las **Devoluciones en efectivo de pagos con tarjeta**. Si las restas otra vez, contarás de menos.
 
 ## Abre los ajustes de una persona {#open-adjustment-entries}

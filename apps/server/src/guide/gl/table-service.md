@@ -1520,6 +1520,8 @@ Toca a franxa de contas abertas e escolle o pedido en **Pedidos de mostrador**. 
 
 ## Fallou a comprobación dun pagamento con tarxeta {#card-check-failed}
 
+En **Comproba os pagamentos con tarxeta**, a ligazón do pedido, da factura ou da referencia do pagamento abre a conta. Vela se podes consultar os informes e a conta aparece en **Pedidos**.
+
 Se só tes o permiso **Fai devolucións en efectivo**, en **Comproba os pagamentos con tarxeta**
 verás as devolucións con tarxeta pendentes do provedor e **Devolucións de pedidos abandonados**. Para ver os
 pagamentos de contas, os pagamentos retidos e **Comparación con SumUp**, precisas o permiso

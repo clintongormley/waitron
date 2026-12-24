@@ -172,6 +172,7 @@ async function pay(
   method: "cash" | "card" | "manual-card",
   amount: string,
   cookie = venue.cookie,
+  tip = "0.00",
 ): Promise<{ id: string; answer: Answer }> {
   const answer = await send(venue.app, cookie, "POST", `/api/working-orders/${billId}/payments`, {
     submissionId: randomUUID(),
@@ -182,7 +183,8 @@ async function pay(
       ? { tendered: amount }
       : { entry: method === "manual-card" ? "manual" : "reader" }),
     applied: amount,
-    tip: "0.00",
+    tip,
+    ...(tip !== "0.00" && { addedTip: tip }),
   });
   return { id: (answer.json.payment as { id: string } | undefined)?.id ?? "", answer };
 }
@@ -943,9 +945,9 @@ it.each([true, false])(
   },
 );
 
-async function dayCloseExcess(method: "cash" | "card" | "manual-card" = "card") {
+async function dayCloseExcess(method: "cash" | "card" | "manual-card" = "card", tip = "0.00") {
   const { tabId: billId } = await seatedWith(venue, "Croquettes", "Croquettes");
-  const card = await pay(billId, method, "15.00");
+  const card = await pay(billId, method, "15.00", venue.cookie, tip);
   expect(card.answer.status).toBe(200);
   expect(await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, 1)).toMatchObject({
     status: 200,
@@ -1113,6 +1115,46 @@ it("checks a lost card answer only for the matching bill and a permitted cashier
       json: { outcome: "completed" },
     });
   expect(providerRefundsOf(card.id)).toMatchObject([{ amount: 500 }]);
+});
+
+it("returns only the kept part of a card tip from Orders, even after a retry", async () => {
+  const { billId, card, closedAt } = await dayCloseExcess("card", "6.00");
+  const app = dashboardOrders(clockAtIso(new Date(closedAt.getTime() + HOUR).toISOString()));
+  const base = `/management-api/orders/${billId}`;
+  expect(
+    await send(app, managerCookie, "POST", `${base}/overpaid/keep-as-tip`, {
+      submissionId: randomUUID(),
+      overpaid: "5.00",
+    }),
+  ).toMatchObject({ status: 200, json: { tips: "11.00" } });
+  const refund = (tipAmount: string, submissionId = randomUUID(), options = {}) =>
+    send(app, managerCookie, "POST", `${base}/payments/${card.id}/refunds`, {
+      submissionId,
+      appliedAmount: "0.00",
+      tipAmount,
+      keptTip: true,
+      reason: "Tip",
+      ...options,
+    });
+  for (const options of [{ cashInstead: true }, { keptTip: undefined }, { appliedAmount: "1.00" }])
+    expect(await refund("3.00", randomUUID(), options)).toMatchObject({
+      status: 422,
+      json: { code: "bill.refund_unsupported" },
+    });
+  const first = randomUUID();
+  for (let press = 0; press < 2; press++)
+    expect(await refund("3.00", first)).toMatchObject({
+      status: 200,
+      json: { refund: { state: "completed" }, balance: { tips: "8.00" } },
+    });
+  expect(await refund("3.00")).toMatchObject({
+    json: { code: "bill.refund_exceeds_payment", params: { tip: "2.00" } },
+  });
+  expect(await refund("2.00")).toMatchObject({
+    status: 200,
+    json: { balance: { tips: "6.00", outstanding: "0.00" } },
+  });
+  expect(providerRefundsOf(card.id)).toMatchObject([{ amount: 300 }, { amount: 200 }]);
 });
 
 it("keeps cash and clock refusals on the dashboard refund route and replays one card return", async () => {

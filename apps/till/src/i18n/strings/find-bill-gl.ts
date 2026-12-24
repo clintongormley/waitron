@@ -58,7 +58,6 @@ export const galicianFindBill = {
   "find_page.kept_by": "Deixado de propina por {name}",
   "find_page.tip_receipt": "tícket {number}",
   "find_page.closed_receipt": "tícket {number}, emitido ao pechar o día",
-  "find_page.tip_changed": "Cambiou a propina que se pode devolver.",
   "find_page.staff_chip": "{staff}, escolle a persoa",
   "find_page.kind_chip": "{kind}, escolle o tipo",
   "find_page.refunds_under_way": "{n} devolucións en curso",

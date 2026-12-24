@@ -37,6 +37,7 @@ const HELD: HeldPaymentRow[] = [
     paymentId: "h-1",
     paymentRef: "pi_57",
     provider: "stripe-terminal",
+    workingOrderId: "wo-57",
     orderNumber: 57,
     settledAt: "2026-07-01T19:40:00.000Z",
     amount: "10.00",
@@ -46,6 +47,8 @@ const HELD: HeldPaymentRow[] = [
     paymentId: "h-2",
     paymentRef: "pi_63",
     provider: "stripe-terminal",
+    workingOrderId: "wo-63",
+    hiddenBill: true,
     orderNumber: 63,
     settledAt: "2026-07-02T11:05:00.000Z",
     amount: "10.00",
@@ -79,6 +82,7 @@ async function mount(api = stubApi()): Promise<PaymentsScreen> {
   const { el } = await mountWidget<PaymentsScreen>("dashboard-payments-screen", {
     api,
     request: vi.fn() as unknown as PaymentsScreen["request"],
+    canViewReport: true,
     panels: PANELS,
     surface: "checks",
   });
@@ -116,6 +120,7 @@ describe("held card payments on the Payments screen", () => {
       `Order 63 · ${formatAlertTime("2026-07-02T11:05:00.000Z")}`,
       "Charged €10.00 · Stripe paid out €7.00",
     ]);
+    expect(q(el, "[data-test=held-payment-h-2] a")).toBeNull();
     const time = q(el, "[data-test=held-payment-h-1] .stuck-order time")!;
     expect(time.getAttribute("datetime")).toBe("2026-07-01T19:40:00.000Z");
     expect(time.textContent!.trim()).toBe(formatAlertTime("2026-07-01T19:40:00.000Z"));
@@ -342,6 +347,7 @@ describe("the Record what was done dialog", () => {
     expect(line.textContent!.replace(/\s+/g, " ").trim()).toBe(
       `Order 57 · ${formatAlertTime("2026-07-01T19:40:00.000Z")}`,
     );
+    expect(line.querySelector("a")).toBeNull();
     const time = line.querySelector("time")!;
     expect(time.getAttribute("datetime")).toBe("2026-07-01T19:40:00.000Z");
     expect(time.textContent!.trim()).toBe(formatAlertTime("2026-07-01T19:40:00.000Z"));

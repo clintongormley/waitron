@@ -9,6 +9,7 @@ import "./payments-screen.js";
 import type { PaymentsScreen } from "./payments-screen.js";
 
 const refund: StuckTenderRefundRow = {
+  workingOrderId: "wo-1",
   invoiceNumber: "A/17",
   reason: "Goodwill",
   provider: "fake",

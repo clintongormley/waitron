@@ -3,6 +3,7 @@ import { listAbandonedRefundOutcomes } from "@waitron/payments";
 import { type Logger, requireManagementSession } from "@waitron/server-kit";
 import type { Hono } from "hono";
 import type { Permission } from "@waitron/identity";
+import { withBillVisibility } from "./orders-list.js";
 import { STUCK_REFUND_LIST } from "./payments-api-deps.js";
 import { run } from "./payments-api-errors.js";
 
@@ -20,13 +21,23 @@ export function mountPaymentsAbandonedRefundRoutes(
       const sessionId = requireManagementSession(c);
       const rows = await gated(
         sessionId,
-        (tx) => listAbandonedRefundOutcomes(tx, "sumup", undefined, false, "orders"),
+        async (tx) => {
+          const outcomes = await listAbandonedRefundOutcomes(
+            tx,
+            "sumup",
+            undefined,
+            false,
+            "orders",
+          );
+          return withBillVisibility(tx, outcomes);
+        },
         STUCK_REFUND_LIST,
       );
       return c.json(
         rows.map((row) => ({
           paymentRef: row.paymentRef,
           workingOrderId: row.workingOrderId,
+          ...(row.hiddenBill ? { hiddenBill: true } : {}),
           externalRef: row.externalRef,
           amount: row.amount,
           claimedAt: row.claimedAt,

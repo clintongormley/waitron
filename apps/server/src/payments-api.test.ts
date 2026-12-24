@@ -4229,7 +4229,7 @@ it.each(["sumup", "manual"])(
 describe("abandoned-refund outcome read", () => {
   it("requires manager access and shows a claimed payment despite an occupied orphan alert", async () => {
     const venue = await seedVenueWithStaff();
-    const order = await seedWorkingOrder(suite.db, { source: "dashboard", status: "abandoned" });
+    const order = await seedWorkingOrder(suite.db, { source: "dashboard", status: "open" });
     await suite.db.insert(payments).values({
       workingOrderId: order.id,
       nodeId: await seedNode(suite.db),
@@ -4255,12 +4255,21 @@ describe("abandoned-refund outcome read", () => {
     const path = "/management-api/payments/abandoned-refunds";
     expect((await send(app, "GET", path)).status).toBe(401);
     expect((await send(app, "GET", path, { cookie: venue.staffCookie })).status).toBe(403);
+    const listed = await send(app, "GET", path, { cookie: venue.managerCookie });
+    const visible = await listed.json();
+    expect(visible).toMatchObject([{ workingOrderId: order.id }]);
+    expect(visible[0]).not.toHaveProperty("hiddenBill");
+    await suite.db
+      .update(workingOrders)
+      .set({ status: "abandoned" })
+      .where(eq(workingOrders.id, order.id));
     const answer = await send(app, "GET", path, { cookie: venue.managerCookie });
     expect(answer.status).toBe(200);
     expect(await answer.json()).toEqual([
       {
         paymentRef: "abandoned-order-charge",
         workingOrderId: order.id,
+        hiddenBill: true,
         externalRef: "sumup-charge",
         amount: "10.50",
         claimedAt: "2026-11-14T10:01:00.000Z",

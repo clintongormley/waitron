@@ -18,11 +18,74 @@ export type Settlement = { id: string } & (
   | { submissionId: string; overpaid: string }
   | { refundId: string }
   | {
-      overpaid: string;
+      target: RefundTarget;
       paymentId: string;
       refund: Parameters<DashboardApi["refundOrderOverpayment"]>[2];
     }
 );
+
+interface RefundTarget {
+  kind: "overpaid" | "keptTip";
+  amount: string;
+}
+
+export function target(balance: OrderMoney): RefundTarget {
+  if (Number(balance.overpaid) > 0) return { kind: "overpaid", amount: balance.overpaid };
+  // The cash offer already includes every card share.
+  const total = balance.refundDestinations?.keptTip?.find((o) => o.method === "cash");
+  return { kind: "keptTip", amount: total?.maximum ?? "0.00" };
+}
+
+export function changed(before: RefundTarget, balance: OrderMoney | null) {
+  const now = balance && target(balance);
+  return before.kind !== now?.kind || before.amount !== now.amount;
+}
+
+export function stale(request: Settlement, balance: OrderMoney | null) {
+  if ("refundId" in request) return false;
+  return "target" in request
+    ? changed(request.target, balance)
+    : request.overpaid !== balance?.overpaid;
+}
+
+export function refundFields(
+  balance: OrderMoney,
+  draft: CardDraft | null,
+  busy: boolean,
+  change: (draft: CardDraft) => void,
+  attempted: boolean,
+) {
+  const selected = target(balance);
+  const tip = selected.kind === "keptTip";
+  const reason = tip ? billMoneyWords(currentLocale())["bill_pay.tip"] : t("sales.overpaid");
+  const fields = cardFields(
+    balance.refundDestinations?.[selected.kind] ?? [],
+    balance.payments,
+    selected.amount,
+    draft,
+    busy,
+    change,
+    attempted,
+    reason,
+  );
+  return {
+    ...fields,
+    target: selected,
+    title: (bill: string) =>
+      label(tip ? "orders.detail.tip_title" : "orders.detail.overpaid_title", {
+        amount: formatMoney(selected.amount, currentLocale()),
+        bill,
+      }),
+    request: (submissionId: string) => ({
+      submissionId,
+      reason,
+      ...(tip
+        ? { keptTip: true as const, tipAmount: fields.appliedAmount }
+        : { appliedAmount: fields.appliedAmount }),
+      ...(fields.manual ? { manualConfirmed: true as const } : {}),
+    }),
+  };
+}
 
 export interface CardDraft {
   terminal?: boolean;
@@ -39,6 +102,7 @@ export function cardFields(
   busy: boolean,
   change: (draft: CardDraft) => void,
   attempted = false,
+  reason = t("sales.overpaid"),
 ) {
   const locale = currentLocale();
   const words = billMoneyWords(locale);
@@ -93,9 +157,7 @@ export function cardFields(
     appliedAmount: amount,
     remainder,
     body: html`${field}${ways}${manual && cards.length === 1 ? html`<span>${words["give_back.way_terminal"]}</span>` : nothing}
-      <p>
-        <span class="muted">${t("payments.bill.refund_reason")}:</span> ${t("sales.overpaid")}
-      </p>`,
+      <p><span class="muted">${t("payments.bill.refund_reason")}:</span> ${reason}</p>`,
   };
 }
 
@@ -171,14 +233,19 @@ export function settlementButtons(
   refund: () => void,
   keep: () => void,
 ) {
-  const available = balance.refundDestinations?.overpaid.some(
+  const selected = target(balance);
+  const available = balance.refundDestinations?.[selected.kind]?.some(
     (o) => o.method === "card" && o.paymentId && o.available,
   );
-  const amount = formatMoney(balance.overpaid, currentLocale());
+  const amount = formatMoney(selected.amount, currentLocale());
   return html`${available ? html`<wt-button data-refund-card variant="secondary" .disabled=${busy} @click=${refund}>${label("orders.detail.refund_card", { amount })}</wt-button>` : nothing}
-    <wt-button data-keep-tip variant="secondary" .disabled=${busy} @click=${keep}
-      >${label("orders.detail.keep_tip", { amount })}</wt-button
-    >`;
+  ${
+    selected.kind === "overpaid"
+      ? html`<wt-button data-keep-tip variant="secondary" .disabled=${busy} @click=${keep}
+          >${label("orders.detail.keep_tip", { amount })}</wt-button
+        >`
+      : nothing
+  }`;
 }
 
 export function history(balance: OrderMoney) {
@@ -188,8 +255,11 @@ export function history(balance: OrderMoney) {
       ${ui.paymentHistory(balance, currentLocale(), balance.timeZone, {
         payment: (_, __, row) => html`<li>${row}</li>`,
         refund: (_, __, row) => html`<li>${row}</li>`,
-        refundNote: ({ reason }) =>
-          reason && reason !== en["sales.overpaid"] && reason !== es["sales.overpaid"]
+        refundNote: ({ reason }, keptTipOnly) =>
+          !keptTipOnly &&
+          reason &&
+          reason !== en["sales.overpaid"] &&
+          reason !== es["sales.overpaid"]
             ? `${t("payments.bill.refund_reason")}: ${reason}`
             : "",
       })}

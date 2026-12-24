@@ -67,6 +67,9 @@ export const paymentsScreenStyles = css`
     font-weight: var(--wt-font-weight-bold);
     margin: 0 0 var(--wt-space-2);
   }
+  .stuck-order a {
+    font-weight: var(--wt-font-weight-normal);
+  }
   .held-amounts {
     margin: 0;
     color: var(--wt-color-text-muted);

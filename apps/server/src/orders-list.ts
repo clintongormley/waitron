@@ -111,6 +111,22 @@ const LISTED_BILL = sql`(wo.status <> 'abandoned'
   or exists (select 1 from order_amendments oa where oa.working_order_id = wo.id)
   or exists (select 1 from working_order_lines l where l.working_order_id = wo.id))`;
 
+export async function withBillVisibility<T extends { workingOrderId: string }>(
+  tx: Transaction,
+  rows: T[],
+) {
+  if (!rows.length) return [];
+  const ids = rows.map((row) => row.workingOrderId);
+  const listed = await tx.execute<{ id: string }>(sql`
+    select wo.id from working_orders wo
+    where wo.id in (select value from json_each(${JSON.stringify(ids)})) and ${LISTED_BILL}`);
+  const visible = new Set(listed.rows.map((row) => row.id));
+  return rows.map((row) => ({
+    ...row,
+    hiddenBill: visible.has(row.workingOrderId) ? undefined : true,
+  }));
+}
+
 /**
  * A void does not change the bill status, so it wins before Waiting for payment. A cancel settles
  * the invoice it credits, so an abandoned bill wins before Paid.

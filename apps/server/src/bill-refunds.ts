@@ -333,7 +333,8 @@ export async function refundPayment(
         const { payment, advanceSaleId } = found;
         if (dashboard) {
           requireDashboardPermission(dashboard, permission);
-          if (!req.overpaid || req.keptTip || tip !== 0 || payment.method !== "card" || cashInstead)
+          const allowed = req.keptTip ? !req.overpaid && applied === 0 : req.overpaid && tip === 0;
+          if (!allowed || payment.method !== "card" || cashInstead)
             throw new AppError("bill.refund_unsupported", { paymentId });
         }
         const ownRepeat =
