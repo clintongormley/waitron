@@ -76,8 +76,8 @@ prove the file is the newest copy: the box also shows none when it cannot read t
 `apps/server/src/recovery-backup-preview.test.ts`).
 
 If the box cannot use the copy, "This box cannot restore this backup" gives the reason.
-**Choose another backup** returns to "Join or recover an existing restaurant". For Cloud, **Back to backup
-file** opens the file page (`restore-check.ts`, `restore.cannot.back_to_file`).
+**Choose another backup** returns to "Join or recover an existing restaurant". For Cloud, it returns
+to the Cloud page and its list of copies (`restore-check.ts`, `restore.cannot.another`).
 
 Use the master key for the copy. Choose its recovery pack PDF, scan the pack or type the key.
 For a file or a location, the check page may ask for a second key under "This backup needs

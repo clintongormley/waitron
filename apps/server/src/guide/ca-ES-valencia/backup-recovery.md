@@ -152,10 +152,9 @@ Per a Waitron Cloud, tria **Restaura des d’una còpia de seguretat** i despré
 mostra la pàgina i aprova la sol·licitud. Torna al servidor i tria **Comprova l’aprovació**.
 
 El servidor selecciona la còpia indicada a l’aprovació o, si no se n’ha indicat cap, l’última còpia verificada.
-Comprova’n la data i l’hora. Escriu la **Clau mestra** d’esta còpia o tria el paquet de recuperació. Pots canviar de
-còpia fins que tries **Revisa la còpia**. Per canviar-la després, tria **Tanca l’accés de recuperació** a Waitron
-Cloud i inicia una sol·licitud nova. Si encara no hi ha cap còpia verificada, torna a triar **Comprova l’aprovació**
-quan n’hi haja una.
+Comprova’n la data i l’hora. Escriu la **Clau mestra** d’esta còpia o tria el paquet de recuperació. També pots
+canviar de còpia després de triar **Revisa la còpia**. Escriu la clau mestra de l’altra còpia i revisa-la. Si encara
+no hi ha cap còpia verificada, torna a triar **Comprova l’aprovació** quan n’hi haja una.
 
 Amb **Afig un node rèplica**, este servidor s’unix al principal i manté una còpia de les dades del restaurant. Una
 vegada incorporat, pot prendre el relleu. Consulta [Traspassa el local a un servidor de reserva](servers.md#hand-over)
@@ -195,8 +194,7 @@ definitivament abans de marcar la casella addicional. Si restaures des de la teu
 pot ser que ja et demane esta confirmació en triar **Revisa la còpia**.
 
 Si veus «Este servidor no pot restaurar esta còpia», **Tria una altra còpia** et torna a
-«Unix-te a un restaurant existent o recupera’l». A Waitron Cloud, **Torna al fitxer de còpia de seguretat** et porta a la pàgina
-de restauració des d’un fitxer.
+«Unix-te a un restaurant existent o recupera’l». A Waitron Cloud, et torna a la llista de còpies.
 
 Conserva els paquets de recuperació anteriors. Potser et caldrà una de les claus mestres per obrir una còpia.
 

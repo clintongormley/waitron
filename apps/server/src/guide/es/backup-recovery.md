@@ -141,11 +141,9 @@ muestra la página en tu cuenta de Waitron Cloud (**Abrir Waitron Cloud**) y apr
 solicitud. En el servidor, elige **Comprobar la aprobación**. El servidor selecciona la copia
 indicada en la aprobación de Cloud o la copia comprobada más reciente si no se indicó ninguna.
 Comprueba la fecha y la hora de la copia seleccionada. Introduce su **Clave maestra** o elige
-su paquete de recuperación. Puedes elegir otra copia antes de pulsar **Revisar copia**, que
-fija tu elección. Para cambiarla después, usa **Cerrar acceso de
-recuperación** en Waitron Cloud e inicia una nueva solicitud. Si todavía no hay copias comprobadas,
-vuelve a pulsar **Comprobar la
-aprobación** cuando haya una disponible.
+su paquete de recuperación. También puedes elegir otra copia después de pulsar
+**Revisar copia**. Introduce su clave maestra y revísala. Si todavía no hay copias comprobadas,
+vuelve a pulsar **Comprobar la aprobación** cuando haya una disponible.
 
 Elige un servidor con espacio libre suficiente para la base de datos recuperada y las copias
 temporales necesarias para abrir la copia de seguridad.
@@ -182,8 +180,7 @@ comprueba que está apagado para siempre antes de marcar la casilla adicional. S
 ubicación de la copia de seguridad, esta pregunta puede aparecer ya al elegir **Revisar copia**.
 
 Si aparece «Este servidor no puede restaurar esta copia», **Elegir otra copia** te devuelve
-a «Unirse a un restaurante existente o recuperarlo». En Waitron Cloud, **Volver al archivo de copia de
-seguridad** te lleva a la página del archivo.
+a «Unirse a un restaurante existente o recuperarlo». En Waitron Cloud, te devuelve a la lista de copias.
 
 Conserva los paquetes de recuperación anteriores. Puede que necesites una de sus claves
 maestras para abrir una copia.

@@ -90,7 +90,6 @@ export class SetupCloudRestoreScreen extends LitElement {
   @property({ type: Boolean }) successorRefused = false;
   @state() private masterKey = "";
   @state() private previewKeyRefusal?: ApiError;
-  @state() private reviewed = false;
   private readonly feedback = new FormFeedback(this);
   readonly #return = new RestoreReturn(this, {
     masterKey: () => this.masterKey,
@@ -135,7 +134,6 @@ export class SetupCloudRestoreScreen extends LitElement {
       this.masterKey = confirmation?.masterKey ?? "";
       this.previewKeyRefusal = undefined;
       this.#syncKeyField = true;
-      this.reviewed = confirmation !== undefined;
       this.#refusedSourceId = confirmation?.sourceId;
       this.#return.arrive(confirmation?.reviewAgain ?? false);
       this.feedback.reset();
@@ -242,10 +240,7 @@ export class SetupCloudRestoreScreen extends LitElement {
       .reviewDisabled=${this.busy}
       @recovery-preview=${(
         event: CustomEvent<{ preview?: RecoveryBackupPreview; reviewing: boolean }>,
-      ) => {
-        this.#return.announced(event);
-        if (event.detail.preview !== undefined) this.reviewed = true;
-      }}
+      ) => this.#return.announced(event)}
       @restore-check-confirmed=${(event: CustomEvent<RestoreCheckConfirmedDetail>) => {
         event.stopPropagation();
         this.#confirmed(event.detail);
@@ -263,8 +258,7 @@ export class SetupCloudRestoreScreen extends LitElement {
     const approved = this.view?.state === "approved" && this.view.point;
     const choices = this.view?.state === "approved" ? this.view.points : undefined;
     const notice = this.view?.selectionNotice;
-    const selectionLocked =
-      this.busy || this.#return.reviewing || this.reviewed || notice === "fixed";
+    const selectionLocked = this.busy || this.#return.reviewing || notice === "fixed";
     const keyRefusal = this.#keyRefusal;
     const keyMissing = Boolean(approved) && this.feedback.attempted && this.masterKey === "";
     const previewKeyName = refusedKeyName(this.previewKeyRefusal, Boolean(this.masterKey));
@@ -336,41 +330,36 @@ export class SetupCloudRestoreScreen extends LitElement {
                 >
                 ${
                   choices?.length
-                    ? html`<fieldset
-                          class="backup-choices"
-                          ?disabled=${selectionLocked}
-                          aria-describedby="review-choice"
-                        >
-                          <legend>${t("cloud_restore.choose_copy")}</legend>
-                          <ul>
-                            ${choices.map(
-                              (point) =>
-                                html`<li>
-                                  <label>
-                                    <input
-                                      type="radio"
-                                      name="backup-copy"
-                                      .value=${point.id}
-                                      .checked=${live(!!approved && point.id === approved.id)}
-                                      @change=${(event: Event) => {
-                                        if (selectionLocked) return;
-                                        this.#returnChoiceFocus =
-                                          this.shadowRoot!.activeElement === event.currentTarget;
-                                        this.#dispatchAction({
-                                          action: "select",
-                                          pointId: point.id,
-                                        });
-                                      }}
-                                    />
-                                    <time datetime=${point.capturedAt}
-                                      >${localTime(point.capturedAt) ?? point.capturedAt}</time
-                                    >
-                                  </label>
-                                </li>`,
-                            )}
-                          </ul>
-                        </fieldset>
-                        <p id="review-choice">${t("cloud_restore.review_fixes_choice")}</p>`
+                    ? html`<fieldset class="backup-choices" ?disabled=${selectionLocked}>
+                        <legend>${t("cloud_restore.choose_copy")}</legend>
+                        <ul>
+                          ${choices.map(
+                            (point) =>
+                              html`<li>
+                                <label>
+                                  <input
+                                    type="radio"
+                                    name="backup-copy"
+                                    .value=${point.id}
+                                    .checked=${live(!!approved && point.id === approved.id)}
+                                    @change=${(event: Event) => {
+                                      if (selectionLocked) return;
+                                      this.#returnChoiceFocus =
+                                        this.shadowRoot!.activeElement === event.currentTarget;
+                                      this.#dispatchAction({
+                                        action: "select",
+                                        pointId: point.id,
+                                      });
+                                    }}
+                                  />
+                                  <time datetime=${point.capturedAt}
+                                    >${localTime(point.capturedAt) ?? point.capturedAt}</time
+                                  >
+                                </label>
+                              </li>`,
+                          )}
+                        </ul>
+                      </fieldset>`
                     : choices
                       ? html`<p>${t("cloud_restore.no_checked_copies")}</p>`
                       : nothing

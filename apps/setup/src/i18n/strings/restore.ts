@@ -41,7 +41,6 @@ export const restoreEn = {
   "restore.cannot.heading": "This box cannot restore this backup",
   "restore.cannot.reason": "It cannot use the backup's invoicing settings.",
   "restore.cannot.another": "Choose another backup",
-  "restore.cannot.back_to_file": "Back to backup file",
   "restore.wait.heading": "Getting ready to restore",
   "restore.wait.cancel": "Cancel",
   "restore.preview_no_master_key": "This backup holds no master key.",
@@ -100,7 +99,6 @@ export const restoreEn = {
   "cloud_restore.check": "Check approval",
   "cloud_restore.choose_copy": "Choose the copy to restore",
   "cloud_restore.no_checked_copies": "Waitron Cloud has no checked copy of this venue yet.",
-  "cloud_restore.review_fixes_choice": "After Review backup, this choice cannot be changed.",
   "cloud_restore.selection.stale": "The copy choice is out of date.",
   "cloud_restore.selection.fixed": "The copy choice is fixed for this recovery request.",
   "cloud_restore.selection.approve_again":
@@ -197,7 +195,6 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore.cannot.heading": "Este servidor no puede restaurar esta copia",
   "restore.cannot.reason": "No puede usar la configuración de facturación de la copia.",
   "restore.cannot.another": "Elegir otra copia",
-  "restore.cannot.back_to_file": "Volver al archivo de copia de seguridad",
   "restore.wait.heading": "Preparando la restauración",
   "restore.wait.cancel": "Cancelar",
   "restore.preview_no_master_key": "Esta copia no contiene ninguna clave maestra.",
@@ -260,8 +257,6 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "cloud_restore.choose_copy": "Elige la copia que quieres restaurar",
   "cloud_restore.no_checked_copies":
     "Waitron Cloud todavía no tiene ninguna copia comprobada de este local.",
-  "cloud_restore.review_fixes_choice":
-    "Después de Revisar copia, esta elección no se puede cambiar.",
   "cloud_restore.selection.stale": "La elección de la copia está desactualizada.",
   "cloud_restore.selection.fixed":
     "La elección de la copia está fijada para esta solicitud de recuperación.",
@@ -358,7 +353,6 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore.cannot.heading": "Aquest servidor no pot restaurar aquesta còpia",
   "restore.cannot.reason": "No pot fer servir la configuració de facturació de la còpia.",
   "restore.cannot.another": "Tria una altra còpia",
-  "restore.cannot.back_to_file": "Torna al fitxer de còpia de seguretat",
   "restore.wait.heading": "S’està preparant la restauració",
   "restore.wait.cancel": "Cancel·la",
   "restore.preview_no_master_key": "Aquesta còpia no conté cap clau mestra.",
@@ -421,8 +415,6 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "cloud_restore.choose_copy": "Tria la còpia que vols restaurar",
   "cloud_restore.no_checked_copies":
     "Waitron Cloud encara no té cap còpia verificada d’aquest local.",
-  "cloud_restore.review_fixes_choice":
-    "Després de Revisa la còpia, aquesta tria no es pot canviar.",
   "cloud_restore.selection.stale": "La tria de la còpia ha quedat desactualitzada.",
   "cloud_restore.selection.fixed":
     "La tria de la còpia ha quedat fixada per a aquesta sol·licitud de recuperació.",
@@ -503,7 +495,6 @@ export const restoreValencia = {
   "cloud_restore.open_cloud": "Obri Waitron Cloud",
   "cloud_restore.no_checked_copies":
     "Waitron Cloud encara no té cap còpia verificada d’este local.",
-  "cloud_restore.review_fixes_choice": "Després de Revisa la còpia, esta tria no es pot canviar.",
   "cloud_restore.selection.fixed":
     "La tria de la còpia ha quedat fixada per a esta sol·licitud de recuperació.",
   "cloud_restore.selection.approve_again":

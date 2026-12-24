@@ -243,9 +243,17 @@ it("keeps 12 px between the reason a backup cannot be restored and the button", 
   expect(sentence.top - box(el, "dl.details").bottom).toBe(24);
 });
 
-it("a Cloud backup the box cannot use goes back to the backup file", async () => {
+it("a Cloud backup the box cannot use goes back to the list of copies", async () => {
   const { el } = await mount({ source: "cloud", preview: preview({ fiscalSelection: undefined }) });
-  expect(buttons(el)).toEqual(["Back to backup file"]);
+  expect(buttons(el)).toEqual(["Choose another backup"]);
+  const back = vi.fn();
+  const elsewhere = vi.fn();
+  el.addEventListener("restore-check-back", back);
+  el.addEventListener("choose-another-backup", elsewhere);
+  el.addEventListener("setup-goto", elsewhere);
+  await press(el, "another");
+  expect(back).toHaveBeenCalledOnce();
+  expect(elsewhere).not.toHaveBeenCalled();
 });
 
 it("a backup with no master key of its own is one the box cannot restore", async () => {

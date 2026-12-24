@@ -132,9 +132,8 @@ For Waitron Cloud, choose **Start Cloud recovery**, enter the code the page show
 (**Open Waitron Cloud**) and approve the request there. Back on the box, choose **Check approval**.
 The box selects the copy named in Cloud approval or the latest checked copy if approval named
 none. Check the selected copy’s date and time. Enter that copy’s **Master key** or choose its
-recovery pack. You can choose a different copy before choosing **Review backup**, which fixes
-your choice. To change it afterward, choose **Close recovery
-access** in Waitron Cloud and start a new request. If Waitron Cloud has no checked copy yet,
+recovery pack. You can still choose a different copy after **Review backup**. Enter that copy’s
+master key and review it. If Waitron Cloud has no checked copy yet,
 choose **Check approval** again when a checked copy is available.
 
 Choose a box with enough free disk space for the recovered database and the temporary copies
@@ -170,8 +169,8 @@ switched off for good before you tick the extra box. For a backup location, you 
 question as early as **Review backup**.
 
 If you see "This box cannot restore this backup", **Choose another backup** takes you back
-to "Join or recover an existing restaurant". For Waitron Cloud, **Back to backup file** takes you to the
-file page.
+to "Join or recover an existing restaurant". For Waitron Cloud, it takes you back to the list of
+copies.
 
 Keep earlier recovery packs. You may need one of their master keys to open a backup.
 
