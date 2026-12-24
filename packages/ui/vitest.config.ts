@@ -218,7 +218,6 @@ export default defineConfig({
         // Helpers that exist only for *.test.ts files (mounting, axe, icon buttons).
         "src/test-helpers.ts",
         "src/a11y-helpers.ts",
-        "src/icon-button-test-helpers.ts",
       ],
       thresholds: { statements: 98, lines: 98, functions: 98, branches: 95 },
     },

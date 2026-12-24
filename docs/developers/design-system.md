@@ -13,10 +13,11 @@ lists what it checks and what it does not.
 
 ## Shared package boundary
 
-`@waitron/ui-core` owns the button, input, textarea, card, icon, spinner, status dot, disclosure,
+`@waitron/ui-core` owns the button, input, textarea, card, icon, spinner, icon button, banner, status badge, status dot, disclosure,
 form actions and error summary, plus theme tokens, common styles (the filled field box,
 `fieldStyles`, among them) and keyboard helpers.
 Waitron's `@waitron/ui` keeps its existing root and deep component imports as re-exports.
+For a date and time in Cloud, import `formatRecentMinute` from `@waitron/ui-core`. It calls the shared formatter with your locale, time zone and optional reference time.
 Venue controls and brand asset delivery stay in `packages/ui`.
 
 Develop against workspace source; use the built tarball for another repository.
@@ -2019,7 +2020,7 @@ Variant- and state-like properties (`variant`, `size`, `align`, `name`, `raised`
 
 ### Built-in icons
 
-`wt-icon` in `@waitron/ui-core` includes `account-person`, `calendar`, `chevron-down`, `chevron-right`, `close`, `download`, `hamburger`, `inherit`, `menu-retry`, `menu-search`, `search`, `search-clear` and `warning`.
+`wt-icon` in `@waitron/ui-core` includes `account-person`, `calendar`, `chevron-down`, `chevron-left`, `chevron-right`, `close`, `close-thin`, `download`, `hamburger`, `inherit`, `menu-retry`, `menu-search`, `search`, `search-clear` and `warning`.
 Importing `@waitron/ui` registers the shared icons in `packages/ui/src/components/wt-icon.ts`.
 Use `menu-guests` for the two-person icon on the bill menu’s table link and the Guests row.
 Use `open-in-new` on links that open a separate tab, as in the till’s Dashboard row and the Dashboard’s public menu link.
@@ -2108,7 +2109,7 @@ including its initial `false`, and omit it for an action. Set `disabled` while t
 unavailable. The consumer changes the pressed state; the component emits the native click once.
 
 Native controls with their own count or trigger paths use `iconButtonStyles` and `trackIconTooltip`
-(`packages/ui/src/icon-button.ts`, exported by `@waitron/ui`) instead: the table's Filters and
+(`packages/ui-core/src/icon-button.ts`, also exported by `@waitron/ui`) instead: the table's Filters and
 Customise buttons, the till's menu Filter, and the folded sidebar strip. The pressed look follows the
 button's `aria-pressed` or `aria-expanded`. Its name is its `aria-label`; an `aria-hidden`
 `.icon-tooltip` inside it repeats that name. Bind `trackIconTooltip` to the button's

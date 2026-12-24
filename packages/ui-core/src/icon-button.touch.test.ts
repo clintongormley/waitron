@@ -1,7 +1,7 @@
 /// <reference types="@vitest/browser-playwright" />
 import { afterEach, expect, test, vi } from "vitest";
 import { cdp, commands } from "vitest/browser";
-import { tap, centre } from "./touch-tap.test-helpers.js";
+
 import { iconButton } from "./icon-button-test-helpers.js";
 
 afterEach(async () => {
@@ -36,3 +36,19 @@ test("on a touch screen a tapped icon button shows no tooltip over what lies ben
   // whatever that test hovered.
   await expect.poll(() => beneath.matches(":active")).toBe(false);
 });
+
+/** Taps the top window's viewport point under `point`, which is in this test frame's coordinates. */
+async function tap(
+  session: ReturnType<typeof cdp>,
+  point: { x: number; y: number },
+): Promise<void> {
+  const frame = window.frameElement!.getBoundingClientRect();
+  const scale = frame.width / window.innerWidth;
+  const touch = { x: frame.left + point.x * scale, y: frame.top + point.y * scale };
+  await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [touch] });
+  await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+}
+
+function centre(rect: DOMRect): { x: number; y: number } {
+  return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+}

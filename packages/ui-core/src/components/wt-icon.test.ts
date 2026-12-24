@@ -62,6 +62,11 @@ test.each([
     "warning",
     "M0.67 14 8 1.33 15.33 14ZM2.97 12.67h10.06L8 4ZM8 12a0.67 0.67 0 1 0 0-1.33A0.67 0.67 0 0 0 8 12ZM7.33 10h1.34V6.67H7.33Z",
   ],
+  ["chevron-left", "M10.5 2.5L5 8l5.5 5.5 1.1-1.1L7.2 8l4.4-4.4Z"],
+  [
+    "close-thin",
+    "M2 3.06 3.06 2 8 6.94 12.94 2 14 3.06 9.06 8 14 12.94 12.94 14 8 9.06 3.06 14 2 12.94 6.94 8Z",
+  ],
   ["chevron-right", "M5.5 2.7 10.8 8l-5.3 5.3-1.1-1.1L8.6 8 4.4 3.8z"],
 ])("draws the original %s path without app registration", async (name, expected) => {
   const icon = await mount(`<wt-icon name="${name}"></wt-icon>`);

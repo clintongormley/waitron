@@ -6,7 +6,7 @@ import { decodeEscapes, sourceFilesIn } from "./no-till-as-issuer.mjs";
 
 // Weaker than its name; its limits are in docs/developers/design-system.md, "Status badges".
 
-const BADGE = "packages/ui/src/components/wt-lozenge.ts";
+const BADGE = "packages/ui-core/src/components/wt-lozenge.ts";
 const PORTION_PICKER = "apps/till/src/widgets/portion-picker.ts";
 
 /** File → how many selectors match and why it is kept. Each count must be exact. */

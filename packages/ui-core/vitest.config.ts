@@ -88,6 +88,18 @@ const forceAutofillPseudoState: BrowserCommand<[hostId: string]> = async (contex
   });
 };
 
+const exclude = [
+  ...configDefaults.exclude,
+  "**/.stryker-tmp/**",
+  "test/**",
+  // Under Stryker every mutant of the theme would rerun the sweeps, and `src` holds instrumented
+  // copies, which sources.test.ts would read as the theme's source text.
+  ...(process.env.STRYKER_MUTATOR_WORKER === undefined
+    ? []
+    : ["src/theme/*.sweep.test.ts", "src/theme/sources.test.ts"]),
+];
+const touchTests = "src/**/*.touch.test.ts";
+
 export default defineConfig({
   server: { forwardConsole: false },
   test: {
@@ -97,22 +109,19 @@ export default defineConfig({
     // A crashed Stryker run leaves .stryker-tmp holding mutated copies of the
     // source. Without this exclude Vitest discovers them as real test files, so
     // one interrupted mutation run makes every later test run fail confusingly.
-    exclude: [
-      ...configDefaults.exclude,
-      "**/.stryker-tmp/**",
-      "test/**",
-      // Under Stryker every mutant of the theme would rerun the sweeps, and `src` holds instrumented
-      // copies, which sources.test.ts would read as the theme's source text.
-      ...(process.env.STRYKER_MUTATOR_WORKER === undefined
-        ? []
-        : ["src/theme/*.sweep.test.ts", "src/theme/sources.test.ts"]),
-    ],
+    exclude,
     browser: {
       enabled: true,
       provider: playwright({}),
       headless: true,
       instances: [
-        { browser: "chromium" },
+        { browser: "chromium", exclude: [...exclude, touchTests] },
+        {
+          browser: "chromium",
+          name: "chromium-touch",
+          include: [touchTests],
+          provider: playwright({ contextOptions: { hasTouch: true } }),
+        },
         ...(process.env.WAITRON_UI_CORE_WEBKIT === "1"
           ? [
               {
@@ -140,6 +149,7 @@ export default defineConfig({
       exclude: [
         ...coverageConfigDefaults.exclude,
         "src/test-helpers.ts",
+        "src/icon-button-test-helpers.ts",
         "src/vitest-park-pointer.ts",
         "src/a11y-helpers.ts",
         "src/tokens/token-test-helpers.ts",

@@ -1,3 +1,8 @@
+import { WtLozenge } from "@waitron/ui-core/components/wt-lozenge";
+import { WtBanner } from "@waitron/ui-core/components/wt-banner";
+import { WtIconButton } from "@waitron/ui-core/components/wt-icon-button";
+import { trackIconTooltip } from "@waitron/ui-core/icon-button";
+import { dangerPanelStyles } from "@waitron/ui-core/danger-panel";
 import * as core from "@waitron/ui-core";
 import { WtInput } from "@waitron/ui-core/components/wt-input";
 import { applyTokens } from "@waitron/ui-core/tokens";
@@ -125,4 +130,23 @@ applyTokens(nested);
 applyTokens(nested);
 if (shadow.adoptedStyleSheets.length !== 1) throw new Error("Duplicate shadow sheet");
 document.body.dataset.themePrimary = WAITRON_DEFAULTS.light["--wt-color-primary"];
+if (
+  WtBanner !== core.WtBanner ||
+  WtIconButton !== core.WtIconButton ||
+  WtLozenge !== core.WtLozenge ||
+  trackIconTooltip !== core.trackIconTooltip ||
+  dangerPanelStyles !== core.dangerPanelStyles
+) {
+  throw new Error("Shared component entry points disagree");
+}
+const back = document.createElement("wt-icon");
+back.name = "chevron-left";
+document.body.append(back);
+await back.updateComplete;
+document.body.dataset.back = back.shadowRoot!.querySelector("path")?.getAttribute("d") ?? "";
+document.body.dataset.recent = core.formatRecentMinute("2026-12-23T23:30:00Z", "es", {
+  now: new Date("2026-12-24T23:30:00Z"),
+  timeZone: "Europe/Madrid",
+});
+back.remove();
 document.body.dataset.ready = "true";

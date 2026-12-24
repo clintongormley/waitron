@@ -1213,7 +1213,7 @@ Where each failure arrives differs, which is the part a session gets wrong:
 | package | what runs it | when a drop below 90 is seen |
 | --- | --- | --- |
 | `shared` | seven `mutation-shared` shards and `mutation-shared-aggregate` in `.github/workflows/ci.yml` | a pull request whose resolved scope contains the package, or a full run; ordinary main pushes skip shared mutation |
-| `ui-core` | `mutation-ui-core` in `.github/workflows/mutation.yml` calls the shared `mutation` matrix and `aggregate` jobs in `mutation-sharded.yml` | the nightly run, or a run started by hand that includes it, on the merged score of the six shards — a branch that thins a UI test goes green and reddens the next night, and a LOCAL `pnpm --filter @waitron/ui-core mutation` prints a score and gates nothing |
+| `ui-core` | `mutation-ui-core` in `.github/workflows/mutation.yml` calls the shared `mutation` matrix and `aggregate` jobs in `mutation-sharded.yml` | the nightly run, or a run started by hand that includes it, on the merged score of all UI Core shards — a branch that thins a UI test goes green and reddens the next night, and a LOCAL `pnpm --filter @waitron/ui-core mutation` prints a score and gates nothing |
 | `ui` | `mutation-ui` in `.github/workflows/mutation.yml` calls the shared `mutation` matrix and `aggregate` jobs in `mutation-sharded.yml` | the nightly run, or a run started by hand that includes it, on the merged score of all UI shards. The 90-point floor applies to that combined score. A local `pnpm --filter @waitron/ui mutation` prints a score without gating it. |
 | `fiscal` | nothing in CI | only a local `pnpm --filter @waitron/fiscal mutation` |
 | `db` | `mutation-db` in `.github/workflows/mutation.yml` calls the shared `mutation` matrix and `aggregate` jobs in `mutation-sharded.yml` | the nightly run, or a run started by hand that includes it, on the merged score of the 28 shards. A local `pnpm --filter @waitron/db mutation` prints a score without gating it. |
@@ -1571,7 +1571,7 @@ table's own seconds per byte. `shared`, `ui-core` and `ui` use their own recorde
 packed `derive.ts` and `colour.ts` together by bytes; that shard reached its 25-minute limit.
 The first `packages/ui-core/mutation-costs.json` used the four completed reports from
 [43559793352](https://github.com/clintongormley/waitron/actions/runs/43559793352), with four test runners.
-ui-core now runs six whole-file shards with a 25-minute limit. Use the browser refresh recipe
+UI Core runs the two ranges of `src/icon-button.ts` in jobs 1 and 2 with 50 minutes each. Its six whole-file jobs have 25 minutes each. Use the browser refresh recipe
 below for its table.
 
 **Shared, 25 November 2026.** Byte packing put set-menu placement and search in job 3. The
@@ -1772,8 +1772,10 @@ table weight and its seconds in that run, because the table's older nights preda
 growth. That run printed ui's score as 89.31%, below 90; that is A2061's score gap, not this
 layout's.
 
+**UI and UI Core, 24 December 2026 (D772).** The two icon button ranges moved to UI Core, leaving UI with 51 ranges and 23 groups of whole files. Both packages keep a floor of 90 on the merged score.
+
 **UI, 23 December 2026 (A2316).** [Run 51210773704](https://github.com/clintongormley/waitron/actions/runs/51210773704)
-lost jobs 52 and 69 twice at 50 minutes. The 76 jobs now divide into 53 ranges and 23 groups of
+lost jobs 52 and 69 twice at 50 minutes. At the time, the 76 jobs divided into 53 ranges and 23 groups of
 whole files. Cutting navigation before `private read(` gave jobs 50 and 51 the same 246 mutations
 as the whole file in Stryker 10.1.1 (60 and 186). The [22 December reports](https://github.com/clintongormley/waitron/actions/runs/50977667985)
 gave those ranges 3,634 and 2,984 seconds of recorded work.
@@ -4039,7 +4041,7 @@ Current sharded mutation limits:
 
 | Caller in mutation.yml | Called job | Minutes | Calls at once | GitHub groups |
 | --- | --- | --- | --- | --- |
-| mutation-ui-core | mutation-shard.yml / shard | 25 | 2 | 1 |
+| mutation-ui-core | mutation-shard.yml / shard | 50 for 1–2, otherwise 25 | 2 | 1 |
 | mutation-ui | mutation-shard.yml / shard | 50 | 11 | 7 |
 | mutation-db | mutation-shard.yml / shard | 25 | 3 | 2 |
 | Each released shard | mutation-shard.yml / choose | 2 | Within its caller's limit | Shared with hosted shards |
