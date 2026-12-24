@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { billPayments } from "@waitron/db";
+import { filedForOrder } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { decimalToCents, decimal } from "@waitron/shared";
 import { inTx, type BillVenue } from "./bill-venue.js";
 import { seedGivenAwayLine } from "./cancel-line.js";
@@ -91,18 +92,6 @@ export async function sentCounterOrder(
   return id;
 }
 
-/** Every record filed for the bill's own sales, oldest first: what it says, and what settled it. */
 export function filedOf(venue: Pick<BillVenue, "db">, billId: string) {
-  return venue.db.all<{
-    number: string;
-    total: number;
-    operationDate: string | null;
-    issueDate: string;
-    tendered: number;
-  }>(sql`
-    select r.num_serie_factura as number, s.total as total,
-      r.fecha_operacion as operationDate, r.fecha_expedicion_factura as issueDate,
-      (select coalesce(sum(t.amount), 0) from tenders t where t.sale_id = s.id) as tendered
-    from verifactu_records r join sales s on s.id = r.sale_id
-    where s.working_order_id = ${billId} order by r.rowid`);
+  return filedForOrder(venue.db, billId);
 }

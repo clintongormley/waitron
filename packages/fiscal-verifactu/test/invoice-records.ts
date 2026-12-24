@@ -74,6 +74,24 @@ export async function filedSales(
   );
 }
 
+/** The records filed for an order's own sales, oldest first: each one's number, dates and total in
+ * cents, and the cents its sale was settled with. */
+export function filedForOrder(db: Database, orderId: string) {
+  return db.all<{
+    number: string;
+    total: number;
+    operationDate: string | null;
+    issueDate: string;
+    tendered: number;
+  }>(sql`
+    select r.num_serie_factura as number,
+      cast(round(r.importe_total * 100) as integer) as total,
+      r.fecha_operacion as operationDate, r.fecha_expedicion_factura as issueDate,
+      (select coalesce(sum(t.amount), 0) from tenders t where t.sale_id = s.id) as tendered
+    from verifactu_records r join sales s on s.id = r.sale_id
+    where s.working_order_id = ${orderId} order by r.rowid`);
+}
+
 /** A sale's filed invoice record, as AEAT receives it, under English names. */
 export interface FiledInvoice {
   /** `TipoFactura`: F1, F2, F3, R4 or R5. */
