@@ -412,7 +412,7 @@ export class TableOrderServiceDialogs {
     const quantities = tally(rowsOf.filter(waitsForFire));
     if (quantities.length === 0) return group.summary;
     return quantities
-      .map(({ row, quantity }) => dishQuantityText(row.name, quantity, row.unitName))
+      .map(({ row, quantity }) => dishQuantityText(row.name, quantity, row))
       .join(", ");
   }
 

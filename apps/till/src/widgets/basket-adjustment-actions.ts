@@ -153,6 +153,7 @@ export function savedDishView(
       nutrition: unsentNutrition(line),
       countsWholePortions: listed.countsWholePortions,
       unitName: listed.unitName,
+      hardwareUnit: listed.hardwareUnit,
       extras: (line.extras ?? []).map((extra) => ({
         name: extra.name,
         perDish: extra.quantity,

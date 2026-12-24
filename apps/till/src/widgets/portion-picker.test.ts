@@ -534,6 +534,28 @@ describe("till-portion-picker", () => {
     }
   });
 
+  it("shows a dish and its extra in Waitron's kilograms in grams, to move and to pick a quantity", async () => {
+    const weighed = {
+      quantity: "0.200",
+      priceQuantity: "0.200",
+      unitPrecision: 3,
+      unitName: { en: "kg" },
+      hardwareUnit: "kg" as const,
+      portion: false,
+    };
+    const { el } = await picker([
+      line("h1", 1, { ...weighed, name: "Ham" }),
+      line("x1", 2, { ...weighed, name: "Cheese", quantity: "0.050", parentLineNo: 1 }),
+    ]);
+    const text = () => el.shadowRoot!.textContent!.replace(/\s+/g, " ");
+    expect(text()).toContain("Ham 200 g");
+    expect(text()).toContain("Cheese 50 g");
+    el.setAttribute("mode", "quantity");
+    await el.updateComplete;
+    expect(text()).toContain("Ham 200 g");
+    expect(text()).toContain("Cheese 50 g");
+  });
+
   it("A803 picker: with no dishes, there is no tick", async () => {
     const empty = await picker([]);
     expect(empty.el.shadowRoot!.querySelector('input[type="checkbox"]')).toBeNull();

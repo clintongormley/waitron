@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { setMenuCopyOf, sumDecimals } from "@waitron/shared";
+import { line as billLine } from "../../test/bill-pay-app.js";
 import { daily, seaBass, special } from "../../test/set-menu-widgets.js";
 import type { DraftPreview, DraftPreviewLine } from "../api/drafts-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
@@ -361,4 +362,29 @@ it("rises by what a new set menu tied to a sent dish it gives no place, or to no
   };
   const shown = tableSetMenuBill({ total: "0.00" }, [], [bread], breadQuote, [], () => "");
   expect(Number(newOrderRise([bread], shown))).toBe(16.5);
+});
+
+it("keeps the code of Waitron's own unit on a sent dish and on one not sent yet", () => {
+  const sent = {
+    ...billLine({ name: "Ham", quantity: "0.200", unitPriceGross: "90.00" }),
+    unitName: { en: "kg" },
+    hardwareUnit: "kg" as const,
+  };
+  const draft: OrderLine = {
+    ...seaBass,
+    quantity: "0.300",
+    product: { ...seaBass.product, unit: undefined, pricingUnit: "weight" },
+  };
+  const { other } = tableSetMenuBill(
+    { total: "18.00" },
+    [sent],
+    [draft],
+    undefined,
+    [],
+    (line) => line.name!,
+  );
+  expect(other).toMatchObject([
+    { name: "Ham", quantity: "0.200", hardwareUnit: "kg" },
+    { name: "Sea bass", quantity: "0.300", hardwareUnit: "kg" },
+  ]);
 });

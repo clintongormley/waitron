@@ -114,8 +114,9 @@ const money = (amount: Parameters<typeof formatMoney>[0]) => formatMoney(amount,
 function paidDishNames(dishes: PaidDishes): string {
   return payPortionGroups(dishes)
     .map((group) => {
-      const { name, quantity, unitName } = group[0]!;
-      return dishQuantityText(name, group.length > 1 ? String(group.length) : quantity, unitName);
+      const dish = group[0]!;
+      const count = group.length > 1 ? String(group.length) : dish.quantity;
+      return dishQuantityText(dish.name, count, dish);
     })
     .join(", ");
 }
@@ -168,7 +169,7 @@ export function remainingDishes(
         <div class="sent-row-open">
           ${sentCells(
             name,
-            dishQuantityText(name, groupQuantity(group), group[0]!.unitName),
+            dishQuantityText(name, groupQuantity(group), group[0]!),
             description,
             lines.find((line) => line.id === group[0]!.lineId)?.note,
           )}
@@ -179,7 +180,7 @@ export function remainingDishes(
       ?data-set-menu-dish=${setMenu !== undefined}
       .displayOnly=${true}
       ?highlighted=${added(group)}
-      .label=${dishQuantityText(name, groupQuantity(group), group[0]!.unitName)}
+      .label=${dishQuantityText(name, groupQuantity(group), group[0]!)}
       .amount=${amount}
       >${
         description.length === 0

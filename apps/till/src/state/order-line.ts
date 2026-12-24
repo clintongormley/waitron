@@ -13,10 +13,8 @@ import {
 import { sellingValuesOf, type TillProduct } from "../api/menu-api.js";
 import type { SaleLine } from "../api/order-types.js";
 import type { OrderLine, SelectedExtra } from "./working-order.js";
-import { trimQuantity } from "../widgets/dish-format.js";
-import { productUnit, soldByTheUnit, unitName } from "../widgets/product-name.js";
-import { formatDecimalInput } from "@waitron/ui";
-import { currentLocale } from "../i18n/t.js";
+import { productDishUnit, quantityText, trimQuantity } from "../widgets/dish-format.js";
+import { productUnit, soldByTheUnit } from "../widgets/product-name.js";
 
 type PricedPick = Pick<SelectedExtra, "price" | "quantity">;
 
@@ -101,9 +99,7 @@ export function displayQuantity(product: TillProduct, quantity: string): string 
 }
 
 export function quantityLabel(line: Pick<OrderLine, "product" | "quantity">): string {
-  const unit = unitName(line.product);
-  const quantity = formatDecimalInput(trimQuantity(line.quantity), currentLocale());
-  return unit === "" ? quantity : `${quantity} ${unit}`;
+  return quantityText(line.quantity, productDishUnit(line.product));
 }
 
 /** The decimal places a quantity uses, trailing zeros aside. */

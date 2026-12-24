@@ -41,9 +41,7 @@ export function counterBalance(outstanding: string) {
 }
 
 function counterDishLabels(order: RowOrder) {
-  return order.items.map(({ quantity, name, unitName }) =>
-    dishQuantityText(name, quantity, unitName),
-  );
+  return order.items.map((item) => dishQuantityText(item.name, item.quantity, item));
 }
 
 export function counterDishSummary(order: RowOrder) {

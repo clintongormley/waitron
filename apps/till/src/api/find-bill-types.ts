@@ -1,3 +1,4 @@
+import type { HardwareUnit } from "@waitron/shared";
 import type { RecipientIdentifierType } from "@waitron/country";
 export type FindBillDates =
   | { preset: "today" | "yesterday" | "business-day" | "last-7-days" | "this-month" }
@@ -54,8 +55,15 @@ export interface BillRow {
     items: {
       name: string;
       quantity: string;
+      unitName?: Record<string, string>;
+      hardwareUnit?: HardwareUnit;
       note: null;
-      extras: { name: string; quantity: string }[];
+      extras: {
+        name: string;
+        quantity: string;
+        unitName?: Record<string, string>;
+        hardwareUnit?: HardwareUnit;
+      }[];
     }[];
   };
   workingOrderId: string;

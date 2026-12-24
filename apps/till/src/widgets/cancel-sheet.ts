@@ -36,7 +36,7 @@ import {
   type ApprovalAsked,
 } from "./approval-step.js";
 import { cancelBelowPaid, cancelBelowPaidStyles } from "./cancel-below-paid.js";
-import { dishQuantityText, quantityText, trimQuantity } from "./dish-format.js";
+import { dishQuantityText, quantityText, trimQuantity, type DishUnit } from "./dish-format.js";
 import { voidReasons } from "./reason-picker.js";
 import {
   fewWordsStep,
@@ -115,7 +115,7 @@ export class TillCancelSheet extends LitElement {
    * line. */
   @property({ attribute: false }) lineIds: string[] | undefined = undefined;
   @property({ type: Boolean }) wholeLine = false;
-  @property({ attribute: false }) unitName?: Record<string, string>;
+  @property({ attribute: false }) unit?: DishUnit;
   @property({ attribute: false }) consent: CancellationRead | null = null;
   @property({ type: Boolean }) refundAvailable = false;
   @property({ type: Boolean }) refundAtTill = false;
@@ -337,7 +337,7 @@ export class TillCancelSheet extends LitElement {
         : [answer, this.selected.summary].join(" · ");
     return fill(t(key), {
       answer,
-      n: quantityText(cancelQuantityValue(this.quantity), this.unitName),
+      n: quantityText(cancelQuantityValue(this.quantity), this.unit),
       dish: this.name,
     });
   }
@@ -345,7 +345,7 @@ export class TillCancelSheet extends LitElement {
   #quantityLine(remaining: string) {
     if (this.wholeLine)
       return html`<p data-sheet-message data-whole-quantity>
-        ${t("adjust.quantity")}: ${quantityText(remaining, this.unitName)}
+        ${t("adjust.quantity")}: ${quantityText(remaining, this.unit)}
       </p>`;
     if (Number(remaining) <= 1) return nothing;
     return html`<wt-count-row
@@ -412,7 +412,7 @@ export class TillCancelSheet extends LitElement {
                   free.length > 0
                     ? t("cancel_item.with_free").replace("{dishes}", () =>
                         free
-                          .map((item) => dishQuantityText(item.name, item.quantity, item.unitName))
+                          .map((item) => dishQuantityText(item.name, item.quantity, item))
                           .join(", "),
                       )
                     : ""

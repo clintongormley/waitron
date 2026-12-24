@@ -815,6 +815,19 @@ describe("A773 pass board widget: dishes", () => {
     expect(names(el)).toEqual(["0.375 kg Bread"]);
   });
 
+  it("draws a dish in Waitron's kilograms in grams", async () => {
+    const el = await inProgress([
+      passItem({
+        name: "Bread",
+        qty: "0.375",
+        unitName: { "es-ES": "kg" },
+        hardwareUnit: "kg",
+        unitPrecision: 3,
+      }),
+    ]);
+    expect(names(el)).toEqual(["375 g Bread"]);
+  });
+
   it("leaves the unit out for a dish sold in Each, and keeps it for every other unit", async () => {
     const el = await inProgress([
       passItem({

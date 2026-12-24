@@ -8,6 +8,7 @@ import {
   sumDecimals,
   toScale,
   type Decimal,
+  type HardwareUnit,
 } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-dish-pick-row.js";
 import "@waitron/ui/src/components/wt-stepper.js";
@@ -35,6 +36,7 @@ export interface PayLine {
   description?: readonly string[];
   quantity: string;
   unitName?: Record<string, string>;
+  hardwareUnit?: HardwareUnit;
   total: string;
   /** One unit's price when the dish can be paid for a unit at a time; null when only whole. */
   unitTotal: string | null;
@@ -135,7 +137,7 @@ export function pickedDishNames(picked: PayLine[], picks: ReadonlyMap<number, nu
       const line = group[0]!;
       const quantity =
         group.length > 1 ? String(group.length) : pickQuantity(line, picks.get(line.lineNo)!);
-      return dishQuantityText(line.name, quantity, line.unitName);
+      return dishQuantityText(line.name, quantity, line);
     })
     .join(", ");
 }
@@ -174,7 +176,7 @@ function pickQuantity(line: PayLine, units: number): string {
 }
 
 export function pickLabel(line: PayLine, units: number): string {
-  return dishQuantityText(line.name, pickQuantity(line, units), line.unitName);
+  return dishQuantityText(line.name, pickQuantity(line, units), line);
 }
 
 export function itemsReceiptWarning(
@@ -320,7 +322,7 @@ function lineRow(group: PayLine[], field: ItemsField): TemplateResult | typeof n
     data-pay-line=${line.lineNo}
     ?data-set-menu-dish=${!review && line.setMenu !== undefined}
     .displayOnly=${(review ?? false) || free}
-    .label=${grouped ? dishQuantityText(line.name, String(count), line.unitName) : pickLabel(line, count)}
+    .label=${grouped ? dishQuantityText(line.name, String(count), line) : pickLabel(line, count)}
     .amount=${
       (review && field.unpriced) || covered
         ? ""

@@ -261,11 +261,12 @@ describe("the dish options panel while adding", () => {
   });
 
   it.each([
-    ["en-GB", "Hake\u00a00.35\u00a0kg", "€16.50/kg"],
-    ["es-ES", "Hake\u00a00,35\u00a0kg", "16,50\u00a0€/kg"],
+    ["en-GB", "0.350", "Hake\u00a0350\u00a0g", "€16.50/kg"],
+    ["es-ES", "0.350", "Hake\u00a0350\u00a0g", "16,50\u00a0€/kg"],
+    ["es-ES", "1.375", "Hake\u00a01,375\u00a0kg", "16,50\u00a0€/kg"],
   ])(
-    "shows the weight beside the dish in %s and the price per kilo underneath",
-    async (locale, heading, price) => {
+    "shows the weight beside the dish in %s, for %s kg, and the price per kilo underneath",
+    async (locale, quantity, heading, price) => {
       setLocale(locale);
       const { el: picker } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
         product: {
@@ -275,7 +276,7 @@ describe("the dish options panel while adding", () => {
           pricingUnit: "weight",
           unitPrice: "16.50",
         },
-        quantity: "0.350",
+        quantity,
       });
       await picker.updateComplete;
       const bar = picker.shadowRoot!.querySelector("wt-top-bar")!;
@@ -502,7 +503,7 @@ describe("the dish options panel while adding", () => {
       },
       quantity: "0.350",
     });
-    expect(el.shadowRoot!.querySelector("wt-top-bar")!.heading).toBe("Sirloin\u00a00.35\u00a0kg");
+    expect(el.shadowRoot!.querySelector("wt-top-bar")!.heading).toBe("Sirloin\u00a0350\u00a0g");
   });
 
   it("heads a sized dish being added with its own name and its sizes' price range", async () => {

@@ -99,6 +99,39 @@ it("keeps the measure of the paid dish from the selected bill line", () => {
   );
 });
 
+it("says grams for a paid dish and one still to pay in Waitron's kilograms", () => {
+  const host = document.createElement("div");
+  onTestFinished(() => {
+    render(nothing, host);
+  });
+  const unit = { unitName: { en: "kg" }, hardwareUnit: "kg" as const };
+  const dishes = paidDishes(
+    {
+      choice: { kind: "items", picks: [{ lineNo: 1, lineId: "ham" }] },
+      pay: { method: "cash", tendered: "18.00" },
+    },
+    [
+      {
+        lineId: "ham",
+        lineNo: 1,
+        name: "Ham",
+        quantity: "0.2",
+        ...unit,
+        total: "18.00",
+        unitTotal: null,
+      },
+    ],
+  );
+  const left = { ...line({ lineNo: 2, name: "Cheese", quantity: "0.050" }), ...unit };
+  const remaining = { due: "2.00", lines: [left] };
+  const paid = { amount: "18.00", dishes, tip: "0.00", source: billOf(), remaining };
+  render(itemsPaid(paid, "Bill 2").content, host);
+  expect(host.querySelector("[data-items-paid-bill] p")?.textContent?.trim()).toBe(
+    "Ham\u00a0200\u00a0g",
+  );
+  expect(host.querySelector("wt-dish-pick-row")!.label).toBe("Cheese\u00a050\u00a0g");
+});
+
 it.each(["available", "handed over", "refused"] as const)(
   "shows the Counter's paid dishes and a %s hand-over row",
   (state) => {

@@ -94,7 +94,7 @@ it.each(["weight", "fractional"])(
           };
     const { el, store } = await mount("0.375", product);
     expect(el.shadowRoot!.textContent).toContain(
-      kind === "weight" ? "Staff soup\u00a00.375\u00a0kg" : "Staff soup\u00a00.375\u00a0ml",
+      kind === "weight" ? "Staff soup\u00a0375\u00a0g" : "Staff soup\u00a00.375\u00a0ml",
     );
     expect(lastAddedStepper(el.shadowRoot!)).toBeNull();
     expect(store.lines[0]!.quantity).toBe("0.375");
@@ -169,7 +169,7 @@ it("A1913 a weighed dish no longer offered, read back from a held order, reads i
   expect(store.lastAdded).toBe(lines[0]);
   expect(lines[0]!.notOffered).toBe(true);
   const { el } = await mountWidget<TillLastAdded>("till-last-added", { store });
-  expect(nameText(el)).toBe("Pulpo\u00a00.5\u00a0kg");
+  expect(nameText(el)).toBe("Pulpo\u00a0500\u00a0g");
 });
 it("A1913 a dish sold by the unit, with its stepper drawn, reads its name alone", async () => {
   const { el } = await mount("2");
@@ -183,18 +183,23 @@ it("A1913 a set menu's dish sold by the unit reads by the shared form in Last ad
   expect(nameText(el)).toBe("Set-menu soup\u00a0×\u00a02");
 });
 it.each([
-  ["en", "Staff soup\u00a00.5\u00a0kg"],
-  ["es", "Staff soup\u00a00,5\u00a0kg"],
-])("A1913 a weighed dish reads its amount and unit after its name in %s", async (locale, text) => {
-  const previous = currentLocale();
-  setLocale(locale);
-  try {
-    const { el } = await mount("0.500", { ...dish, pricingUnit: "weight" });
-    expect(nameText(el)).toBe(text);
-  } finally {
-    setLocale(previous);
-  }
-});
+  ["en", "0.500", "Staff soup\u00a0500\u00a0g"],
+  ["es", "0.500", "Staff soup\u00a0500\u00a0g"],
+  ["en", "1.375", "Staff soup\u00a01.375\u00a0kg"],
+  ["es", "1.375", "Staff soup\u00a01,375\u00a0kg"],
+])(
+  "A1913 a weighed dish reads its amount and unit after its name in %s, for %s kg",
+  async (locale, quantity, text) => {
+    const previous = currentLocale();
+    setLocale(locale);
+    try {
+      const { el } = await mount(quantity, { ...dish, pricingUnit: "weight" });
+      expect(nameText(el)).toBe(text);
+    } finally {
+      setLocale(previous);
+    }
+  },
+);
 it("shows the number of repeated extras per dish on Last added", async () => {
   const store = new WorkingOrderStore();
   store.addProduct(dish, "2", {

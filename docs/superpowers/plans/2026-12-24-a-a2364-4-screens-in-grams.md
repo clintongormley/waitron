@@ -235,7 +235,10 @@ Found by reading, so the list may be short of a few. After tasks 1 and 2, run th
 | `apps/server/src/till-api.allergy-move.test.ts:516-528` | two extras with `unitName` only | and `hardwareUnit: "kg"` |
 | `state/order-line.test.ts:128,137` | `0.32 kg`, `0.005 kg` | `320 g`, `5 g` (`2 kg` and `1.5 kg` stay) |
 | `widgets/row-text.test.ts:153,154` | passes the words alone | passes `{ unitName }`; same text |
-| `widgets/basket.test.ts:210,239,315` | `0.32 kg` | `320 g` |
+| `widgets/basket.test.ts:210,230,239,315` | `0.32 kg` | `320 g` |
+| the same file, `:240,316` | the row says `kg` | the row does not say `kg` |
+| `widgets/set-menu-bill-view.test.ts:71` | `Sea bass 0.5 kg` | `Sea bass 500 g` |
+| `widgets/cancel-sheet.test.ts:296` | sets `unitName` on the sheet | sets `unit: { unitName }`; same text |
 | `widgets/draft-row.test.ts:358` | `Ham 0.375 kg` | `Ham 375 g` |
 | `widgets/last-added.test.ts:97,172,186,187` | `0.375 kg`, `0.5 kg`, `0,5 kg` | `375 g`, `500 g` |
 | `widgets/modifier-picker.panel.test.ts:264,265,505` | `0.35 kg`, `0,35 kg` | `350 g` |
@@ -383,6 +386,7 @@ files:
 - apps/till/src/widgets/also-on-this-order.ts
 - apps/till/src/widgets/basket-adjustment-actions.ts
 - apps/till/src/widgets/basket.test.ts
+- apps/till/src/widgets/basket.unsent-more-sheet.test.ts
 - apps/till/src/widgets/cancel-credit-dialog.ts
 - apps/till/src/widgets/cancel-sheet-view.ts
 - apps/till/src/widgets/cancel-sheet.test.ts
@@ -423,6 +427,7 @@ files:
 - apps/till/src/widgets/queue-crossrefs.ts
 - apps/till/src/widgets/row-text.test.ts
 - apps/till/src/widgets/sent-dish-sheet.ts
+- apps/till/src/widgets/set-menu-bill-view.test.ts
 - apps/till/src/widgets/set-menu-bill-view.ts
 - apps/till/src/widgets/station-queue.test.ts
 - apps/till/src/widgets/station-queue.ts

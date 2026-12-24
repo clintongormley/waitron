@@ -355,7 +355,7 @@ describe("a new dish's compact row", () => {
       ).toEqual([
         "Juice 250 ml",
         "Steak × 100",
-        "Ham 0.375 kg",
+        "Ham 375 g",
         "Steak × 2",
         "Steak × 12",
         "Steak × 99",

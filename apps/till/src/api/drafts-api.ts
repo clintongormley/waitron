@@ -3,6 +3,7 @@ import type {
   OptionSelection,
   ExtraSelection,
   Dining,
+  HardwareUnit,
   PendingDiscountView,
   ServedSetMenuCopy,
 } from "@waitron/shared";
@@ -101,6 +102,7 @@ export interface DeadEndAnswer {
     name: string;
     quantity: string;
     unitName?: Record<string, string>;
+    hardwareUnit?: HardwareUnit;
     stationId: string;
     stationName: string;
     why: "closed" | "switched_off";

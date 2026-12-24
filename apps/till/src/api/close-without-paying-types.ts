@@ -1,3 +1,4 @@
+import type { HardwareUnit } from "@waitron/shared";
 import type { CorrectionReceiptPrint } from "./give-back-types.js";
 import type { BillEditExpected } from "./order-types.js";
 
@@ -8,6 +9,7 @@ export interface CloseDish {
   name: string;
   quantity: string;
   unitName?: Record<string, string>;
+  hardwareUnit?: HardwareUnit;
   /** Null for a dish saved and not sent: it was never priced on the bill. */
   amount: string | null;
   /** An unserved dish that comes off service only, its charge staying on the bill. */

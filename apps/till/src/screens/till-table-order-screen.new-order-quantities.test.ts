@@ -48,11 +48,7 @@ describe("New order quantities keep display separate from submission", () => {
           expect(lead.checkVisibility()).toBe(true);
           expect(quantity.checkVisibility()).toBe(true);
           expect(lead.textContent).toBe("Ham 1.5, 2 small");
-          expect(lead.parentElement!.textContent!.trim()).toBe(
-            locale === "es"
-              ? "Ham 1.5, 2 small\u00a00,375\u00a0kg"
-              : "Ham 1.5, 2 small\u00a00.375\u00a0kg",
-          );
+          expect(lead.parentElement!.textContent!.trim()).toBe("Ham 1.5, 2 small\u00a0375\u00a0g");
           expect(basket.shadowRoot!.textContent).toContain("Cut 1.5, 2 small");
           expect(draft.lines[0]!.quantity).toBe("0.375");
           expect(basket.shadowRoot!.querySelector(".stepper")).toBeNull();

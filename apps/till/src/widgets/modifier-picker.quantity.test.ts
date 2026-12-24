@@ -46,8 +46,9 @@ it("A738 a retained Save cannot confirm after the picker becomes read-only", asy
 it.each([
   ["en-GB", "each", "2", "2"],
   ["es-ES", "each", "2", "2"],
-  ["en-GB", "weight", "0.350", "0.35 kg"],
-  ["es-ES", "weight", "0.350", "0,35 kg"],
+  ["en-GB", "weight", "0.350", "350 g"],
+  ["es-ES", "weight", "0.350", "350 g"],
+  ["es-ES", "weight", "1.375", "1,375 kg"],
 ] as const)(
   "names a sent row's quantity in %s, sold by %s, with a weighed amount's unit",
   async (locale, pricingUnit, quantity, shown) => {

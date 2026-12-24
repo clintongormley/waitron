@@ -71,9 +71,7 @@ describe("till-table-order-screen: last-added saved-line identity", () => {
         expect(draft.lastAdded).toBe(replacement);
         expect(bar(el)?.checkVisibility() ?? false).toBe(drawn);
         if (drawn) {
-          expect(bar(el)?.textContent).toContain(
-            locale === "es" ? "0,375\u00a0kg" : "0.375\u00a0kg",
-          );
+          expect(bar(el)?.textContent).toContain("375\u00a0g");
           expect(bar(el)?.textContent).toContain("Ham 1.5, 2 small");
           expect(lastAddedStepper(bar(el)!)).toBeNull();
         } else expect(el.shadowRoot!.querySelector("till-last-added")).toBeNull();

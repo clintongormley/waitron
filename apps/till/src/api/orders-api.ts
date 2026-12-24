@@ -9,6 +9,7 @@ import type {
   OptionSnapshot,
   OptionSelection,
   ExtraSelection,
+  HardwareUnit,
 } from "@waitron/shared";
 import type { LateSend, DeadEndAnswer, BillRequestCommand } from "./drafts-api.js";
 import {
@@ -54,8 +55,15 @@ export interface OrderPreviewItem {
   name: string;
   quantity: string;
   unitName?: Record<string, string>;
+  hardwareUnit?: HardwareUnit;
   note: string | null;
-  extras: { lineId: string; name: string; quantity: string; unitName?: Record<string, string> }[];
+  extras: {
+    lineId: string;
+    name: string;
+    quantity: string;
+    unitName?: Record<string, string>;
+    hardwareUnit?: HardwareUnit;
+  }[];
 }
 export interface CounterPreparationTiming {
   /** The floor's Late starts at the station's first warning (warmAfterMinutes). */

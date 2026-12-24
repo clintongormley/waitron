@@ -474,7 +474,7 @@ export class TillFinishTableDialog extends LitElement {
           (choice.preparationStarted === false && !choice.refund)));
     const plain = canRefund && !asks && !started && !keep;
     return html`<section class="dish" data-dish=${dish.lineId} aria-label=${dish.name}>
-      <p class="name">${dishQuantityText(dish.name, dish.quantity, dish.unitName)}</p>
+      <p class="name">${dishQuantityText(dish.name, dish.quantity, dish)}</p>
       ${
         plain
           ? html`<p data-removal>

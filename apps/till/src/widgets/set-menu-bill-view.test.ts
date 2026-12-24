@@ -68,7 +68,7 @@ it("shows the unit on an unsent weighed dish in the bill view", async () => {
   const bill = tableSetMenuBill({ total: "0.00" }, [], [dish], undefined, [], () => "");
   const { el } = await mountWidget<TillSetMenuBillView>("till-set-menu-bill-view", { bill });
   expect(el.shadowRoot!.querySelector("[data-bill-dish] .name")?.textContent).toMatch(
-    /^Sea bass\u00a00\.5\u00a0kg/,
+    /^Sea bass\u00a0500\u00a0g/,
   );
 });
 

@@ -725,7 +725,7 @@ export class TillDepartmentTransfers extends LitElement {
               </h3>
               <h3>${t("department_transfer.lines")}</h3>
               <ul data-current-lines>
-                ${detail.lines.map((line) => html`<li><div class="description">${dishQuantityText(staffPresentationName(line), line.quantity, line.unitName)}${line.note === null ? nothing : html`<p>${line.note}</p>`}</div></li>`)}
+                ${detail.lines.map((line) => html`<li><div class="description">${dishQuantityText(staffPresentationName(line), line.quantity, line)}${line.note === null ? nothing : html`<p>${line.note}</p>`}</div></li>`)}
               </ul>
               <h3>${t("department_transfer.work")}</h3>
               <ul data-current-work>

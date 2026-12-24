@@ -209,6 +209,24 @@ it("names a parked dish's allergens in its sheet", async () => {
   expect(chips(more)).toEqual(["Cereals containing gluten (Wheat)"]);
 });
 
+it("heads a parked weighed dish's sheet with its amount in grams", async () => {
+  const store = new WorkingOrderStore();
+  const weighed = product({}, { pricingUnit: "weight" });
+  const line = { workingOrderLineId: listed.id, product: weighed, quantity: "0.200" };
+  store.loadFrom("wo-9", [line], undefined, 4);
+  const dish: TabLine = {
+    ...listed,
+    quantity: "0.200",
+    unitPrecision: 3,
+    countsWholePortions: false,
+    unitName: { en: "kg" },
+    hardwareUnit: "kg",
+  };
+  const storedLines: StoredLines = { orderId: "wo-9", revision: 4, lines: [dish] };
+  const { controls } = await openCounterDish({ store, storedLines });
+  expect(facts(controls).getAttribute("heading")).toBe("Bocadillo\u00a0200\u00a0g");
+});
+
 it("names the allergens an extra adds in the parked dish's sheet", async () => {
   const { controls: more } = await openedSheet({ gluten: { kinds: ["wheat"] } }, 1);
   expect(chips(more)).toEqual(["Cereals containing gluten (Wheat)", "Milk"]);

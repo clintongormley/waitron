@@ -320,6 +320,7 @@ export class TillPassBoard extends LitElement {
         {
           quantity: members.length === 1 ? item.qty : String(members.length),
           unitName: item.unitName,
+          hardwareUnit: item.hardwareUnit,
           soldInEach: item.soldInEach,
         },
         item.name,

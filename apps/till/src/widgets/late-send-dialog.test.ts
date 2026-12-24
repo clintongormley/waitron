@@ -2,7 +2,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget, usePhoneFont } from "./test-helpers.js";
 import { clockTime, fill, setLocale, t } from "../i18n/t.js";
+import { seaBass } from "../../test/set-menu-widgets.js";
 import { TillLateSendDialog } from "./late-send-dialog.js";
+import { lateSendPrompt } from "./late-send-prompts.js";
 
 afterEach(() => {
   cleanupWidgets();
@@ -153,6 +155,17 @@ describe("till-late-send-dialog", () => {
       purpose: "send",
     });
     expect(rows(el)).toEqual(["Ham 0.32 kg"]);
+  });
+
+  it("shows a dish of the order in Waitron's kilograms in grams", async () => {
+    const ham = {
+      ...seaBass,
+      quantity: "0.320",
+      product: { ...seaBass.product, unit: undefined, pricingUnit: "weight" as const },
+    };
+    const { dishes } = lateSendPrompt([ham], [], "send", vi.fn(), vi.fn());
+    const { el } = await mount({ dishes, periodNames: ["Lunch"], purpose: "send" });
+    expect(rows(el)).toEqual(["Sea bass 320 g"]);
   });
 
   it("sends each button's event once, as a bubbling, composed event", async () => {
