@@ -41,7 +41,8 @@ totals below are unchanged; "2 chips, 6 €" reads as the bill with the beer dis
 
 _2026-12-23 (A1950): replaces "keeps every invoiced line" for a bill corrected by reopening it. The paper
 of a correction by substitution lists the dishes that were on the bill when it was filed, not one moved to
-another bill or cancelled by then; a dish left on the bill at 100 % off still prints. A paper that counts
+another bill by then; a dish left on the bill at 100 % off still prints, and one cancelled off the printed
+bill, which stays on it charging nothing, prints at 0.00 with no discount beneath it. A paper that counts
 money given back, or whose correction kept no lines, still keeps every invoiced line, with what was given
 back as a discount. A replacement repeats the invoice as it was issued, and a correction by differences lists
 only its own change._

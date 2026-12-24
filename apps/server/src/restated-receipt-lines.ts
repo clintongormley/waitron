@@ -50,13 +50,16 @@ export async function readVersionLines<Lines extends { lines: TillSaleLine[] }>(
   const printed = await linesOf(invoice!);
   const lines = withRestatedDiscounts(printed.lines.lines, printed.dishes, restated);
   const kept = await keptLines(tx, invoice!, restated);
+  const added = await addedLines(tx, invoice!.id, restated, linesOf);
   if (kept !== null)
     return {
       total: restated.total,
       vatBreakdown: restated.vatBreakdown,
-      lines: inPlaceOf(printed.lines, kept, lines.slice(printed.dishes.length)),
+      lines: inPlaceOf(printed.lines, kept, [
+        ...lines.slice(printed.dishes.length),
+        ...added.filter((line) => line.advance),
+      ]),
     };
-  const added = await addedLines(tx, invoice!.id, restated, linesOf);
   return {
     total: restated.total,
     vatBreakdown: restated.vatBreakdown,
