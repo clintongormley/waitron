@@ -4,7 +4,7 @@ Status: design for lane P, then the owner. Nothing is built. It replaces drawing
 [online ordering design](2026-12-22-online-ordering-design.md) and lane K's window in A2359.
 Drawings: `~/waitron-campaign/receipts/a2373/draw/`, named `<language>-<theme>-<width>-<state>.png`.
 
-"K59" below is lane K's A2359 branch at `acb3193119`, and "K60" its A2360 branch at `1068168d86`. Every
+"K59" below is lane K's A2359 branch at `acb3193119`, and "K60" its A2360 branch at `9e6b4c18ad`. Every
 statement about code comes from **reading** it. The drawings are the only thing that was **run**.
 
 ## What the owner asked
@@ -24,7 +24,6 @@ Searched `apps/dashboard/src`, `packages/ui/src` and `packages/venue-service/src
 - `packages/ui/src/print-label.ts` prints a whole sheet of codes through one print window. K59's `table-codes-print.ts` already uses it.
 - `widgets/settings-card.ts`: a card with its own Save. `screens/card-provider-needed.ts`: the button that goes to connect SumUp and comes back.
 - `widgets/menu-online-save.ts:692`: the link to Cloud services. `permission-continuation.ts`: the in-place sign-in when a page needs more rights.
-- `apps/server/src/device-equipment.ts:123` `releaseDevice`: clears what a deleted device was assigned to.
 
 ## Current design and Pieces used
 
@@ -60,17 +59,17 @@ The page has three parts, in this order: the zones, **In every zone** (what is t
 | Everything on (`on`) | Each zone's choice and device; the card; both paper buttons | Everything |
 | One zone off (`zone-off`) | That row says Off and names no device | Its row. Printing does not offer it |
 | Turning a zone off (`turn-off`) | "Codes on these tables only open the menu.", whenever Off is chosen | Save, Cancel |
-| Choosing a device (`device`, `zone-window`) | Devices that take orders in this zone, each with its profile's name. It starts on the device another zone uses, or empty | A device |
+| Choosing a device (`device`, `zone-window`) | **Any till**, with "Alert after 90 seconds" under it in the list, then the devices that take orders in this zone, each with its profile's name. It starts on the device another zone uses, otherwise on Any till | One of them |
 | Zone paid before sending, phone payment off (`needs-pay-zone`) | The row says **Needs phone payment**. Its window says why | **Turn on phone payment in every zone**, **Change how Terrace is paid**, Back |
 | SumUp or email missing (`missing`, `missing-zone`) | The buttons stand where the switch would be, and in that zone's window | **Connect SumUp**, **Set up email**; only what is missing |
 | Turning phone payment off (`pay-off`) | What the printed codes say, and which zones will stop taking orders | **Save and print codes…**, Save |
 | No online address (`no-cloud`) | The button stands where Print codes… would be | **Connect to Cloud**; **Cloud services** if connected but not ready |
 | Printing (`print`) | A zone that is on, or All zones, and its tables | All, or single tables; the button counts the codes |
 | Replacing (`replace`) | What stops working, and that it cannot be undone | **Replace all codes**, Cancel |
-| Device deleted (`device-gone`) | Amber **No device** on the row | The row; the field is empty and required |
+| Chosen device deleted (`device-gone`) | The row says **Any till**, the same as when nobody chose one. No warning, because nothing is broken | The row, to choose another |
 
 Not drawn:
-- No device takes orders in the zone: **Add a device** stands where the field would be and opens Devices. No zone has tables: the empty list has one button, **Departments and zones**. One zone has none: its row says **No tables** and opens its floor plan.
+- No zone has tables: the empty list has one button, **Departments and zones**. One zone has none: its row says **No tables** and opens its floor plan.
 - After **Turn on phone payment in every zone**, the zone's ordinary window opens in place of the question.
 
 **Print codes… appears exactly when** at least one zone is on and the restaurant has an online address. It opens on the zone changed last in this visit, otherwise on All zones. All zones shows no table buttons.
@@ -85,7 +84,7 @@ Not drawn:
 | Above either limit in ten minutes | The order waits for a waiter, in every zone. Exactly at the limit goes through (K60 `table-approval-settings.ts`) |
 | Pay from phones on | Can pay, ask for the bill or call the waiter |
 | Pay from phones off | Can ask for the bill or call the waiter |
-| Zone paid before sending | Orders, waits for acceptance if needed, pays, and then the kitchen gets it. **Not built**: today the box refuses such a zone (K59 `guest-send.ts:89`) |
+| Zone paid before sending | Orders, waits for acceptance if needed, pays, and then the kitchen gets it (A2375, lane I) |
 
 ## Paper already on the tables
 
@@ -103,14 +102,14 @@ Not drawn:
 | Ordering per zone | `floor_zones.table_ordering` (off, once_seated, on_their_own); `GET` and `PUT /management-api/venue-service/table-ordering` | `PUT` accepts only off and once_seated (`operations-table-ordering.ts:8`). Accept on_their_own, and zones paid before sending once that flow exists |
 | Phone payment | One setting for the restaurant; `GET` and `PUT /management-api/table-codes/payment` with a revision (K59 `management-floor-routes.ts:184`) | The reason there is no online address, in the same `GET`, so the page can draw before anything is printed |
 | The two limits | `table_approval`: 40 dishes, €400.00 (K60) | `GET` and `PUT /management-api/table-codes/approval` with a revision |
-| Device per zone | Planned in K60's PR 1, not built | See below |
+| Device per zone | `floor_zones.order_device_id`, empty or a device, emptied when that device is deleted (K60 `device-delete.ts`) | Reading and saving it; see below |
 | Printing and replacing | `POST /management-api/zones/:id/table-codes`, `POST /management-api/table-codes/replace` | Nothing. The page picks tables from the reply, and asks once per zone for All zones |
 
-**One device per zone.** Storage: `floor_zones.order_device_id`, empty or a row of `devices`. The existing `GET …/table-ordering` returns it as `deviceId` with each zone, plus the devices that may be chosen: enrolled, allowed to take orders, and serving that zone. The existing `PUT …/table-ordering/:zoneId` takes `{ mode, deviceId }` and saves both together. It refuses a device outside that list, and a missing one unless the mode is off. Off keeps the saved device for next time. Each till learns which zones it answers for from the read it already uses for waiting orders, `GET /api/tables/guest-orders`.
+**One device per zone, or none.** `GET …/table-ordering` returns `deviceId` with each zone, plus the devices that may be chosen: enrolled, allowed to take orders, and serving that zone. `PUT …/table-ordering/:zoneId` takes `{ mode, deviceId }` and saves both together. An empty `deviceId` is accepted in every mode and is what the page calls Any till. A device outside the list is refused. Off keeps the saved device for next time. Each till learns which zones it answers for from the read it already uses for waiting orders, `GET /api/tables/guest-orders`.
 
-- **Device deleted:** `releaseDevice` empties the column. The row says **No device**. Ordering stays on.
-- **Device no longer takes orders or no longer serves the zone:** the box reports it as missing; the row says the same.
-- **Device off, asleep or signed out, or none chosen:** the order waits, every till shows it on the table's row, and after 90 seconds every open till of the zone gets the alert bar. The page does not show whether a device is awake: that changes by the minute and belongs to Devices.
+- **Any till:** nothing beeps at first. Each till that serves the zone shows "Order waiting" on the table's row at once, with **Review**. After 90 seconds the alert bar, beep and buzz reach every open till serving the zone (K60's §6 and plan; the till part is not built). That is why the choice carries "Alert after 90 seconds" and is not called "Every till".
+- **A chosen device** gets the bar, beep and buzz at once, even on its PIN screen. If it is off, asleep or busy, the same 90 seconds apply. The page does not show whether it is awake: that changes by the minute and belongs to Devices.
+- **Device deleted, no longer taking orders, or no longer serving the zone:** the zone goes back to Any till. Ordering stays on.
 - **Phone payment lost** (SumUp disconnected): a zone paid before sending keeps its choice, opens the menu only, and its row says **Needs phone payment**.
 
 ## Words
@@ -121,7 +120,8 @@ Not drawn:
 | Guests can order from their phones | Los clientes pueden pedir desde el móvil |
 | Guests can order: Off / On their own / Once seated | Los clientes pueden pedir: No / Por su cuenta / Una vez sentados |
 | Orders to accept / Orders to accept go to | Pedidos por aceptar / Los pedidos por aceptar van a |
-| Needs phone payment / No device / No tables | Falta el pago desde el móvil / Sin dispositivo / Sin mesas |
+| Any till: Alert after 90 seconds | Cualquier caja: Aviso a los 90 segundos |
+| Needs phone payment / No tables | Falta el pago desde el móvil / Sin mesas |
 | Codes on these tables only open the menu. | Los códigos de estas mesas solo abren la carta. |
 | In every zone: Guests can pay from their phones / To let guests pay from their phones | En todas las zonas: Los clientes pueden pagar desde el móvil / Para que los clientes paguen desde el móvil |
 | Connect SumUp / Set up email / Connect to Cloud | Conectar SumUp / Configurar el correo / Conectar con Cloud |
@@ -136,7 +136,7 @@ Not drawn:
 
 - **Keep one window and repair it.** Printing and replacing would still open windows over a window.
 - **A print button on every row, or printing for zones that are off.** The paper would promise ordering that does not work, as Terrace's did.
-- **An on/off switch on each row.** There are three choices, and turning one on also needs a device.
+- **An on/off switch on each row.** There are three choices, not two.
 - **Phone payment per zone.** More to set and to print differently; the owner described one choice.
 - **One device for the whole restaurant.** Lane K's approved plan has one per room, and a terrace may be served from its own till.
 
@@ -146,9 +146,9 @@ The guest's pages, the alert bar and the waiter's order window (A2360), Collecti
 
 ## The pull requests it would take
 
-1. **Box** (lane K, partly planned in A2360 PR 1): device per zone, limits routes, On their own, the address reason.
+1. **Box** (lane K): reading and saving the device per zone, limits routes, On their own, the address reason.
 2. **Dashboard page:** the page, zone window, printing and replacing, in five languages. Deletes `table-codes-dialog.ts`. Corrects `DESIGN.md` and §6.
-3. **Zones paid before sending from a phone:** accept, pay, then send. Until it lands, such a zone's window offers only **Change how Terrace is paid**, and its row says **Paid before sending** («Se cobra antes de enviar»).
+3. **Zones paid before sending** (A2375, lane I). The drawings show the page once it works. Until then such a zone's row says **Paid before sending** («Se cobra antes de enviar») and its window offers only **Change how Terrace is paid**.
 4. **Opening it to restaurants**, with the staff guides: the last step already planned for table ordering (8b).
 
 ## Questions for the owner
