@@ -178,6 +178,9 @@ export class TableOrderPaySummary {
       this.#overpaidHere() === null &&
       pay !== null &&
       compareDecimal(decimal(pay), decimal("0")) === 0 &&
+      (!bill.hasPayments ||
+        compareDecimal(decimal(bill.total), decimal("0")) !== 0 ||
+        canCloseRefundedZeroBill(bill, this.balanceShown())) &&
       !this.balanceShown()?.payments.some(({ refunds }) =>
         refunds.some(({ state }) => state === "pending"),
       )

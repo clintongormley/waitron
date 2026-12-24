@@ -1295,6 +1295,25 @@ describe("the foot of an open bill with nothing left to pay", () => {
   });
 
   const card = (over: object) => ({ applied: "10.00", tip: "0.00", refunds: [], ...over });
+  const freeBill = { ...exact, total: "0.00" };
+  const givenBack = { appliedAmount: "10.00", tipAmount: "0.00", state: "completed" };
+  const afterRefund = (tip: string) => ({
+    lines: [FREE_DISH],
+    bills: [freeBill],
+    billBalance: {
+      ...settledUp,
+      total: "0.00",
+      received: "0.00",
+      payments: [card({ state: "received", tip, refunds: [givenBack] })] as never,
+    },
+  });
+
+  it("closes a bill at 0.00 once its payment is given back, but not while its tip is kept", async () => {
+    expect(feet((await mountPaid(afterRefund("0.00"))).el)).toEqual(PAIR);
+    const kept = feet((await mountPaid(afterRefund("2.00"))).el);
+    expect(kept.filter((foot) => PAIR.includes(foot!))).toEqual([]);
+  });
+
   it.each<[string, Partial<TillTableOrderScreen>]>([
     ["reopened", { bills: [{ ...exact, reopened: true }] }],
     ["printed and waiting for payment", { bills: [{ ...exact, status: "placed" }] }],
