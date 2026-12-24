@@ -270,7 +270,7 @@ function showMenu(
           hostDisconnected: () => window.removeEventListener("pagehide", leftPage),
         });
         let retrying = false;
-        let refused: string | undefined;
+        let refused: string[] | undefined;
         let failed = false;
         let waiting = false;
         let payment: PaymentStatus | undefined;
@@ -305,7 +305,7 @@ function showMenu(
             render(
               html`${orderSummary(checkout, total, menuButton)}
                 <wt-foot-button-bar>
-                  ${failed ? formMessage(refused ?? text.checkFailed!, "message") : opening || stopped ? "" : formMessage(changed ? text.priceChanged!.replace("{price}", formatMoney(changed.toBill, language)) : text.cardDeclined!, "message")}
+                  ${failed ? (refused ?? [text.checkFailed!]).map((line) => formMessage(line, "message")) : opening || stopped ? "" : formMessage(changed ? text.priceChanged!.replace("{price}", formatMoney(changed.toBill, language)) : text.cardDeclined!, "message")}
                   ${
                     refused
                       ? ""
@@ -414,8 +414,8 @@ function showMenu(
                 case "submission.id_reused":
                   refused =
                     result.code === "invoice_delivery.email_unavailable"
-                      ? text.receiptUnavailable
-                      : text.checkFailed;
+                      ? [text.cardDeclined!, text.receiptUnavailable!]
+                      : [text.checkFailed!];
                   failed = true;
                   break;
                 default:

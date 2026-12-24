@@ -2048,6 +2048,10 @@ it.each([
     { order: { place: "collect", label: "Collection" } },
   );
   await expect.poll(() => main.textContent, { timeout: 1000 }).toContain(message);
+  if (code === "invoice_delivery.email_unavailable")
+    expect(
+      Array.from(main.querySelectorAll("[role=alert]"), (line) => line.textContent?.trim()),
+    ).toEqual(["The payment didn't go through", "Receipt email is unavailable."]);
   expect(posts).toHaveLength(1);
   if (code === "payment.in_progress")
     expect(localStorage.getItem("collection-active-payment")).toBe("other");
