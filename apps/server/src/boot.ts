@@ -2608,7 +2608,7 @@ async function bootServer(
     }
     const owners = [
       invoiceOwner,
-      collectionReadyMail(),
+      collectionReadyMail(log),
       dailyReportOwner,
       securityChangeMail({ venueLocale, readTimeZone: () => readVenueTimeZone(db) }),
       emailChangedMail({ venueLocale, readTimeZone: () => readVenueTimeZone(db) }),
