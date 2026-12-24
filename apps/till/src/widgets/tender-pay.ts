@@ -549,7 +549,7 @@ export class TillTenderPay extends LitElement {
     return held?.visit === this.store.loadGeneration ? held?.answer : undefined;
   }
 
-  #checkBeforeTender(onProceed: (allergy?: AllergyPatch) => void): void {
+  #checkBeforeTender(onProceed: (allergy?: AllergyPatch) => void, close?: CloseWay): void {
     if (!this.isConnected || this.busy || this.#checkingTender || this.#reading) return;
     this.#checkingTender = true;
     this.#agreement = undefined;
@@ -561,7 +561,7 @@ export class TillTenderPay extends LitElement {
       }
     };
     const event = new CustomEvent("check-before-tender", {
-      detail: { resolve, direct: !this.#opensPaymentWindow() },
+      detail: { resolve, direct: !this.#opensPaymentWindow(), close },
       bubbles: true,
       composed: true,
       cancelable: true,
@@ -798,7 +798,7 @@ export class TillTenderPay extends LitElement {
           composed: true,
         }),
       );
-    });
+    }, close);
   }
 
   #renderCounterFoot() {

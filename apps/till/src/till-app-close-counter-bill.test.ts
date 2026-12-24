@@ -410,6 +410,32 @@ it("saves a new pay-first basket before it closes the order", async () => {
   expect(dialog(el)).toBeNull();
 });
 
+it.each(["print", "email"])(
+  "asks a new order's name in a window that carries the words pressed (%s)",
+  async (way) => {
+    const { el, api } = await openCounter({
+      unsaved: true,
+      api: {
+        askSaleDeadEnds: vi
+          .fn()
+          .mockResolvedValue({ deadEnds: [], needsPreparation: true, numbered: false }),
+      },
+    });
+    await ready(el);
+    press(el, way);
+    const check = () =>
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["till-late-send-dialog"]>(
+        "till-late-send-dialog",
+      )?.check;
+    await expect.poll(check).toMatchObject({
+      askName: true,
+      heading: PAIR[way === "print" ? 0 : 1],
+      action: PAIR[way === "print" ? 0 : 1],
+    });
+    expect(closes(api)).toEqual([]);
+  },
+);
+
 it("closes nothing when the basket's save is refused", async () => {
   const { el, api, id } = await openCounter({
     unsaved: true,

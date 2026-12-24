@@ -43,7 +43,7 @@ export interface OrderFoot {
 
 type ClosingFoot = ReturnType<PaidBillClose["buttons"]> & { onPress(way: CloseWay): void };
 
-const CLOSE_WORDS = {
+export const CLOSE_WORDS = {
   print: "close_paid.print",
   email: "close_paid.email",
   close: "deferred_close.close",
