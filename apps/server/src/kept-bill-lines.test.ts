@@ -1,5 +1,5 @@
 import { and, eq, isNotNull, sql } from "drizzle-orm";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { billReopenings, sales, taxpayer, type Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -14,19 +14,23 @@ import {
 } from "./testing/corrected-bills.js";
 import { paperOf } from "./testing/corrected-rows.js";
 import { inTx } from "./testing/party-venue.js";
+import { letTheTillPrintReceipts, refuseSalePrints } from "./testing/receipt-printing-till.js";
 import { compSpecLine, discountSpecLine, specLineId } from "./testing/set-menu-spec-fixture.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 import "./errors.js";
 
 const adjusted = vi.hoisted(() => ({
+  built: 0,
   fault: null as ((tx: Transaction) => Promise<KeptBillLines["receipt"]>) | null,
 }));
 vi.mock("./receipt-adjustments.js", async (original) => {
   const own = await original<typeof import("./receipt-adjustments.js")>();
   return {
     ...own,
-    pricedReceiptLines: (...args: Parameters<typeof own.pricedReceiptLines>) =>
-      adjusted.fault === null ? own.pricedReceiptLines(...args) : adjusted.fault(args[0]),
+    pricedReceiptLines: (...args: Parameters<typeof own.pricedReceiptLines>) => {
+      adjusted.built += 1;
+      return adjusted.fault === null ? own.pricedReceiptLines(...args) : adjusted.fault(args[0]);
+    },
   };
 });
 
@@ -45,6 +49,7 @@ const steps = correctedBills(() => corrected);
 
 beforeEach(() => {
   adjusted.fault = null;
+  adjusted.built = 0;
   corrected.clock.ahead = 0;
   corrected.logged.length = 0;
 });
@@ -74,6 +79,20 @@ async function corrections(bill: Bill) {
     .where(eq(billReopenings.workingOrderId, bill.tabId))
     .orderBy(sql`${billReopenings}.rowid`);
   return rows.map((row) => ({ ...row, kept: row.kept as KeptBillLines | null }));
+}
+
+/** Each reopening of the bill, oldest first. */
+async function reopenings(bill: Bill) {
+  const rows = await corrected.venue.db
+    .select()
+    .from(billReopenings)
+    .where(eq(billReopenings.workingOrderId, bill.tabId))
+    .orderBy(sql`rowid`);
+  return rows.map((row) => ({
+    closed: row.closedAt !== null,
+    corrected: row.correctiveSaleId !== null,
+    kept: row.printedLines !== null,
+  }));
 }
 
 /** The corrections closing the bill's reopenings filed, in the order they were written. */
@@ -193,6 +212,44 @@ describe("the lines a reopened bill keeps when it closes", () => {
     expect(await corrections(bill)).toEqual([{ corrects: bill.sale, total: -145, kept: null }]);
     expect(corrected.logged).toEqual(["bill.receipt_lines_not_kept"]);
     expect(steps.stateOf(bill)).toEqual({ settled: false, reopened: false });
+  });
+
+  it("are none while a close is only tried before a declined card, and are stored once when a payment closes the bill", async () => {
+    const bill = await printed(["Cake", "Olives", "Coffee"]);
+    const coffee = [{ lineId: await specLineId(corrected.spec, bill.tabId, "Coffee") }];
+    await steps.payForItems(bill, coffee, "declined");
+    expect(adjusted.built).toBeGreaterThan(0);
+    expect(await reopenings(bill)).toEqual([{ closed: false, corrected: false, kept: false }]);
+
+    await payFor(bill, "Coffee", "reader");
+    expect(await reopenings(bill)).toEqual([{ closed: true, corrected: true, kept: true }]);
+    expect(corrected.logged).toEqual([]);
+  });
+
+  it("stay, with the payment, when the corrected receipt cannot be printed", async () => {
+    const bill = await printed(["Cake", "Olives", "Coffee"]);
+    const till = { db: corrected.venue.db, deviceId: corrected.venue.cfg.origin.deviceId };
+    await letTheTillPrintReceipts(till);
+    refuseSalePrints(till);
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    onTestFinished(() => warned.mockRestore());
+    await payFor(bill, "Coffee", "reader");
+
+    const id = await latest(bill);
+    expect(warned).toHaveBeenCalledWith(
+      "receipt.optional_document_failed",
+      expect.objectContaining({ saleId: id }),
+    );
+    expect(await reopenings(bill)).toEqual([{ closed: true, corrected: true, kept: true }]);
+    expect(
+      corrected.venue.db.all(sql`select p.state, p.applied as amount from bill_payments p
+        join working_orders w on w.id = p.working_order_id
+        where w.items_paid_from = ${bill.tabId}`),
+    ).toEqual([{ state: "received", amount: 145 }]);
+    expect(await paper(id)).toEqual([
+      ["Cake", "4.95"],
+      ["Olives", "3.35"],
+    ]);
   });
 
   it("do not hide a close the database refuses, which files nothing", async () => {
