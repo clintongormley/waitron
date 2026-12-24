@@ -51,7 +51,7 @@ built on `main`; amounts after a name, 16 December 2026 (DESIGN.md, Quantities a
 3. **One rule for reading an amount, everywhere:** below one kilogram or litre, whole grams or millilitres
    (`200 g`, `950 ml`); from exactly one up, kilograms or litres (`1.25 kg`, `1.5 l`). Each amount follows
    its own size, so one bill can show both. The price beside it stays `€90.00/kg`. A dish priced per gram
-   or millilitre reads by the same rule; the owner's page did not ask about that (section 9).
+   or millilitre reads by the same rule (the watcher's answer, 24 December 2026, 14:17).
 
    | Typed | English | Spanish, Catalan, Valencian, Galician, Basque |
    | --- | --- | --- |
@@ -100,10 +100,10 @@ Stored in kilograms, a missed place says `0.2 kg`: untidy, but true.
 - **€1.00 off 200 ml at €0.09/ml splits it into two rows of 100 ml. That stays.** Unit prices are whole
   cents, so on one row the discount would come to €0.00 (tried twice). The two rows take exactly €1.00.
 - **A saved, unsent order is read in today's unit.** If a product's price changes from per kilogram to per
-  gram, a saved `2` is read as 2 g at €0.18 (tried). The menu check names the dish and its new total, but
-  not the unit. Such a line will need its amount typed again. The order already stores which published menu
-  it was priced from, and that menu holds the unit, so nothing new is saved. A dish that is merely not on
-  offer at that moment is not blocked for its unit.
+  gram, a saved `2` is read as 2 g at €0.18 (tried). The row says "Ham 2 g", but the
+  "menu has changed" window lists only the dish and its new total. Pull request 4 adds the amount with its
+  new unit there: "Ham 2 g €0.18". Blocking such a line was planned and set aside as too rare for its size
+  (`../plans/2026-12-24-a-a2364-1b-unsent-orders.md`).
 
 "Is this order line measured?" is already saved as `count_as_portions`, which also covers a venue's own
 units.
@@ -183,13 +183,12 @@ Typing in grams comes last, so nobody types grams while a screen still says kilo
 1. **The saved code.** The code covers `l` and `ml`; sale lines
    and kitchen notices save it. Nothing looks different. Database shape changes: a venue reset. Sale lines
    are involved, so the owner lands it. The owner's answer needs no second code.
-   **1b. A saved, unsent order notices a change of unit** (section 4). No change of database shape and no
-   reset, so it can land before or after 1.
 2. **Waitron's own units are fixed.** Units page, Translations, import, and the guide's Units section.
 3. **Paper and invoices** read by rule 3 of section 3, through one function in `packages/shared` that also
    picks grams or kilograms, with the price per kilogram fault. The owner lands it.
 4. **Every screen reads by the same function, and the till types grams:** till, kitchen screens, Order
-   details, Our order, cancel, move, extras' portions, the demo (whose weighed dishes lose
+   details, Our order, cancel, move, extras' portions, the amount in "The menu
+   has changed" (section 4), the demo (whose weighed dishes lose
    "(per kg)" from their customer-facing names), and the guides (English, Spanish, Catalan, Valencian,
    Galician). If its plan passes 500 lines it splits, staff's reading first.
 5. **Guests:** lane G's A2356 reads the code with the menu and sends kilograms, as it already does.

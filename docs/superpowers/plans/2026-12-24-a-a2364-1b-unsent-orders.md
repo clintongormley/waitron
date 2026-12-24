@@ -1,6 +1,7 @@
 # A2364, pull request 1b: a saved, unsent order notices a change of unit
 
-Design: [Units that belong together](../specs/2026-12-24-a2364-units-that-belong-design.md), sections 4 and 8, item 1b.
+Design: [Units that belong together](../specs/2026-12-24-a2364-units-that-belong-design.md), section 4.
+**Status: not built** (watcher, 24 December 2026, 14:20). The till already shows the new price and unit on the row, and the remaining case is too rare for about 130 lines and a new refusal. Pull request 4 shows the amount with its new unit in "The menu has changed" instead.
 "The code" means the short unit name in `hardware_unit` (`kg`, `g`, `mg`; `l` and `ml` once pull request 1 lands), empty for anything else. "A draft line" is one unsent dish of a saved table order, a row of `order_draft_lines`. "Tried" means I built it and ran it on 24 December 2026 in a throwaway worktree of `11bc7e9ae0`, since removed. Everything else is from reading the file named.
 
 **Where this plan departs from the design's first text (the design now says 1). The watcher confirms these before building:**
