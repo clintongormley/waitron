@@ -37,6 +37,19 @@ Built on A2327, which files both corrections at once for a refund at a printed, 
 - **The advances are left out of both sides.** Left out of the new side only, as the review's own fix did, a €1.00 cut on a wine was refused for soups nobody had touched, whose three rows come to a cent less before VAT than the receipt's one row. A test holds that case.
 - **Removed:** the lowered `refundable` figure in `bill-balance.ts`, which nothing reads for an advance, and the second check of what the advance holds. Asking for more than it holds now answers 409 `sale.correction_amount_invalid`, as a first refund does.
 
+## Added on 24 December, on the watcher's word
+
+Approved in lane C's `questions.md`, 24 December 08:32: "The hand-keyed card's gap goes into A2333's pull request: yes. The Galician and Catalan leftovers of lane P's read: change them there too."
+
+- **A hand-keyed card is refused before it is charged.** While an advance's correction waits to be filed on a printed bill, the till's check before staff charge a card on a separate terminal (`previewBillPayment`) answered yes to a payment of the whole bill, and the payment was then refused. It now refuses `advance.correction_open`. One function, `checkPayingOffPrintedBill` in `bill-payments.ts`, holds the rule for it and for the card reader. A part payment, a bill staff have reopened and a bill with nothing waiting still pass. What the box agrees to record has not changed.
+  - **Who calls the check (read):** only the till, through `previewPayment` (`apps/till/src/state/pay-for-items.ts`), from `table-pay-quote.ts` and `bill-payment-checks.ts`. The dashboard does not. Chosen items have a check of their own (`previewPayForItems`), which pays a bill made for them; it needed no change.
+  - **What the till shows (ran, in the Pay window with the box's answer faked):** the existing sentence, "This bill cannot be printed, paid or closed while a refund on the advance payment A/12 is under way.", with the button that records the card greyed out.
+  - **Stricter than recording in one case, as for the reader:** a card reader still holds a part payment and a card on a separate terminal would pay the rest. The check refuses it; the same payment sent anyway is still recorded (ran).
+- **Galician "a conta".** "Pagamento á conta" reads as "payment to the bill". The three receipt labels now say "a conta", and so does the till's `bill.refund_of_advance`, whose Spanish is "se cobró a cuenta" (on account). The description filed for an advance is always the Spanish label (`bill-advances.ts`, `booking-advance.ts`), so no filed or hashed value holds these words (read). Receipts already recorded keep the words they were printed with.
+- **Guides.** The Catalan guide called the receipt's refund button and window **Retorna**, the confirm button's name; five places now say **Devolució**. The Galician guide had the same mistake in three places, now **Devolución**. The Valencian guide was already right.
+
+**Lines added against `f456a40995` with these:** 203 of product, 711 of tests (`git diff --numstat`; guides and plans not counted). The watcher has not cleared these sizes.
+
 ## Reuse search
 
 `rg` in `apps/server/src`, `packages/core/src`, `packages/db` for `refuseWhileCorrectionOpen`, `openCorrectionOf`, `openReopenedAdvanceCorrection`, `correctionLeft`, `.gross`, `waitingAdvance`, `advanceCorrectionId`.
@@ -49,7 +62,7 @@ Built on A2327, which files both corrections at once for a refund at a printed, 
 | One correction per refund, each filed at the close | Not used: the database allows one open correction per receipt, and the guest would get two corrected receipts |
 | Letting `invoice_corrections.gross` change | Not used: the trigger forbids it, and a new trigger means a database reset |
 
-No screen, word or button changes. Reads the 8 December one refund window design, O19: "Pay, Refund … work on a reopened bill as on any bill".
+No screen, word or button changes, but for the words added on 24 December above. Reads the 8 December one refund window design, O19: "Pay, Refund … work on a reopened bill as on any bill".
 
 ## What changes
 
@@ -132,8 +145,8 @@ Golden huella and inmutabilidad stay unedited.
 
 ```
 Land-check:
-product: 150-200
-tests: 550-650
+product: 190-215
+tests: 680-730
 files:
 - apps/server/src/reopened-advance-correction.ts
 - apps/server/src/advance-reopening.ts
@@ -144,6 +157,16 @@ files:
 - packages/core/src/record-correction*.test.ts
 - packages/core/src/record-correction.ts
 - apps/server/src/bill-refunds.ts
+- apps/server/src/bill-payments.ts
+- apps/server/src/advance-reopening.test.ts
+- apps/server/src/guide/ca/table-service.md
+- apps/server/src/guide/gl/table-service.md
+- apps/till/src/i18n/codes.ts
+- apps/till/src/i18n/codes.test.ts
+- apps/till/src/widgets/bill-pay-dialog.test.ts
+- packages/country-es/src/receipt-labels.ts
+- packages/country-es/src/spain.test.ts
+- docs/backlog/fiscal.md
 - apps/server/src/bill-advances.ts
 - apps/server/src/invoice-corrections.ts
 - apps/server/src/invoice-correction-legs.ts
@@ -152,4 +175,5 @@ files:
 - apps/server/src/reopened-*.test.ts
 - docs/superpowers/plans/2026-12-24-c-a2333-second-advance-refund.md
 - docs/superpowers/plans/2026-12-08-f-overpaid-advance-correction.md
+- docs/superpowers/plans/2026-12-24-c-a2327-correct-both-receipts.md
 ```
