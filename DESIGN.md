@@ -1916,6 +1916,21 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   faded tiles with the clock in the top left corner that can still be tapped. Owner, 23 Dec 2026
   11:56, "yes build it", to `proposal-3.png`. "No menu is published." without "yet": the watcher, 23
   Dec 2026 14:07, not an owner decision.
+  **An order while closed** (A2315, #7015): under a closed department's sentence, a person who may
+  take orders has a secondary **Continue anyway** («Continuar de todos modos») button, 44 px tall
+  and as wide as its words, when there is a service to offer. Where **Opening hours** also shows, it
+  goes on its own line underneath, 8 px below, both centred. Pressing it opens the menu for that
+  order only, at the Counter and at a table: the zone's main menu for the next service while one is
+  still to come that day, otherwise for the last service; on a day off, for the most recent service.
+  If that menu is not published, the service's first published menu opens. The menu box still says
+  Now · Closed, and Next where there is one, and ticks the menu on show. Keyboard focus moves to the
+  menu box, or on a phone's Counter to the menu sheet. The choice ends when the order is sent or
+  paid, or the person leaves the table, and the sentence and button come back. Dishes left unsent at
+  a table stay in the order, marked "Not on sale now", until someone presses Continue anyway again.
+  Other tills, guests' menus and online orders stay closed. A closed zone has no such button. Owner,
+  23 Dec 2026 18:12, "1, this one order (Recommended)", to `comparison-4.png`, column 1. The day
+  off's menus: the watcher, 23 Dec 2026 16:57; the end on leaving: the watcher, 24 Dec 2026 00:08;
+  the place above Opening hours: lane P; none of these is an owner decision.
   **One price and one search result per dish** (A1523, #6967): a dish or size that the zone's main
   menu also sells separately shows and charges the main menu's price, whichever menu it is opened
   from; any other keeps its own menu's price (owner, 23 Dec 2026 12:10, "Yes, build it
