@@ -6827,8 +6827,10 @@ setup one more than 90 seconds after its page was last opened. So two attempts w
 within 30 seconds of the true time cannot share a name
 (`packages/fiscal-verifactu/src/hour-selection.test.ts`, "a $action that has forgotten an earlier
 attempt's name still names a later minute when each clock was within 30 seconds"), if a setup's page
-was opened after the earlier attempt took its name. Start again ends in a restart of the server,
-which forgets the opening. Code that forgets a name without a restart must restart the count itself
+was opened after the earlier attempt took its name (same file, "a %s whose code was forgotten, then a
+%s with the page opened %s, never repeats that code"). Start again ends in a restart of the server,
+which forgets the opening. Any restart does: a countdown saved before it
+keeps its end, even if the page was opened again between the two, until the page is opened once more. Code that forgets a name without a restart must restart the count itself
 (`createNameWait`, `packages/provisioning/src/name-wait.ts`); nothing checks that. The accepted
 limit: if a box and the machine that confirms its clock are both wrong by the same amount, the check
 passes, and that setup can repeat an earlier attempt's name once its clock is more than about 90

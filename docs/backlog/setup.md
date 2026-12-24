@@ -410,7 +410,8 @@ A1605 gives newly made roots distinct names. Update both boxes to a build that a
   commits a series, so nobody is asked whether to make one. **Every restore** uses three ticks
   on "Restore this backup?" and **Restore backup**. The countdown starts the restore by itself.
   **Cancel** returns to the ticks (owner, 2026-12-13 13:38, A1612). A
-  wait the setup box recorded before a reload carries on with no tick and no press. (Since A1420 PR
+  wait the setup box recorded before a reload carries on with no tick and no press. (Since A2371,
+  2026-12-24, that reload can move a first setup's wait later.) (Since A1420 PR
   3a, 2026-11-15: when the box cannot check its time over the internet, a page whose clocks agree
   shows both times and waits for the person to confirm them. First setup asks in the shared **Check
   the time** window when it has both the box’s and this device’s readings.) (Since EMERGENCY-SWITCH-SIMPLE 5a,
@@ -452,8 +453,9 @@ the earlier attempt's. A promotion has no wait
 is safe only if it comes long enough after a Start again, up to 120 seconds with each box 30
 seconds off; that a promotion comes that late is reasoning about how long joining as a standby
 takes, not measured.
-(2026-12-24, A2371: a first setup's wait now counts from when its page was last opened; the
-restore's is unchanged.)
+(2026-12-24, A2371: a first setup's wait now counts from when its page was last opened, so it keeps
+a setup from repeating a forgotten name only if that page was opened after the earlier attempt took
+its name. The restore's is unchanged. `settles` also covers the conflict switch.)
 
 **DECIDED (owner, 2026-10-29 ~10:52; A1207): a new installation name needs only that its minute is
 not already in use.** The owner: "If later invoices exist then they are wrong, we should flag them
