@@ -1,3 +1,5 @@
+import { dirname } from "node:path";
+import { readDrawerCloseReminders } from "./drawer-close-reminders.js";
 import { computeDailyClose } from "@waitron/reporting";
 import { insertRefundReservation } from "./tender-refund-reservation.js";
 import { parseTransactionsQuery } from "./find-bill-query.js";
@@ -19,6 +21,7 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
+  openVenueDatabase,
   readVenueClock,
   refunds,
   sales,
@@ -958,12 +961,16 @@ async function dayCloseExcess(method: "cash" | "card" | "manual-card" = "card", 
   return { billId, card, closedAt };
 }
 
-function dashboardOrders(clock: ReturnType<typeof clockAtIso>, admission = testTradingAdmission()) {
+function dashboardOrders(
+  clock: ReturnType<typeof clockAtIso>,
+  admission = testTradingAdmission(),
+  db = venue.db,
+) {
   const app = new Hono();
   mountOrdersApi(
     app,
     {
-      db: venue.db,
+      db,
       backend: venue.backend,
       cfg: venue.cfg,
       tradingContext: venue.cfg,
@@ -1222,6 +1229,80 @@ it.each([false, true])(
   },
 );
 
+it("pays a mixed kept tip once when two Dashboard sessions claim it together", async () => {
+  const { tabId: billId } = await seatedWith(venue, "Croquettes", "Croquettes");
+  const cash = await pay(billId, "cash", "8.00");
+  const card = await pay(billId, "card", "6.00");
+  await pay(billId, "card", "5.00");
+  expect((await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, 1)).status).toBe(200);
+  const { closedAt } = await closeBillOnNextDay(venue, billId);
+  const app = dashboardOrders(clockAtIso(new Date(closedAt.getTime() + HOUR).toISOString()));
+  const base = `/management-api/orders/${billId}`;
+  expect(
+    await send(app, managerCookie, "POST", `${base}/overpaid/keep-as-tip`, {
+      submissionId: randomUUID(),
+      overpaid: "9.00",
+    }),
+  ).toMatchObject({ status: 200, json: { tips: "9.00" } });
+  const [device] = await venue.db.select().from(devices).where(eq(devices.id, venue.deviceId));
+  const other = await sessionHolding(venue.db, ["report.view", "payment.take", "sale.refund"]);
+  const submit = (cookie: string) =>
+    send(app, cookie, "POST", `${base}/payments/${cash.id}/refunds`, {
+      submissionId: randomUUID(),
+      appliedAmount: "0.00",
+      tipAmount: "9.00",
+      keptTip: true,
+      reason: "Tip",
+      drawer: device!.cashDrawerPrinterId!,
+      split: true,
+    });
+  const printerId = device!.cashDrawerPrinterId!;
+  const close = "/api/drawer/close";
+  const countAndFinish = async (counted: string) => {
+    const start = await send(venue.app, venue.cookie, "GET", close);
+    const count = await send(venue.app, venue.cookie, "POST", close + "/count", {
+      printerId,
+      startSequence: start.json.startSequence,
+      counted,
+    });
+    expect(count).toMatchObject({ status: 200 });
+    const first = count.json.first as { id: string; expected: string };
+    expect(
+      await send(venue.app, venue.cookie, "POST", `${close}/${first.id}/finish`, {
+        printerId,
+        confirmSequence: count.json.confirmSequence,
+        amountLeft: "0.00",
+      }),
+    ).toMatchObject({ status: 200 });
+    return first.expected;
+  };
+  await countAndFinish("8.00");
+  const needsClose = () =>
+    inTx(venue, async (tx) =>
+      (
+        await readDrawerCloseReminders(
+          tx,
+          await readVenueClock(tx),
+          new Date(closedAt.getTime() + 72 * HOUR),
+        )
+      ).some((row) => row.id === printerId),
+    );
+  expect(await needsClose()).toBe(false);
+  const openings = await venue.db.$count(drawerOpens);
+  const jobs = () => venue.db.$count(printJobs, eq(printJobs.kind, "drawer"));
+  const before = await jobs();
+  const answers = await Promise.all([submit(managerCookie), submit(other.cookie)]);
+  expect(answers.sort((a, b) => a.status - b.status)).toMatchObject([
+    { status: 200, json: { balance: { tips: "0.00" } } },
+    { status: 409, json: { code: "bill.overpaid_changed" } },
+  ]);
+  expect(await needsClose()).toBe(true);
+  expect(await countAndFinish("0.00")).toBe("-9.00");
+  expect(await venue.db.$count(drawerOpens)).toBe(openings + 1);
+  expect(await jobs()).toBe(before + 1);
+  expect(providerRefundsOf(card.id)).toEqual([]);
+});
+
 it("rolls back a refused split Dashboard cash refund and opens once across retries", async () => {
   const { tabId: billId } = await seatedWith(venue, "Croquettes", "Croquettes");
   const a = await pay(billId, "card", "8.00");
@@ -1232,17 +1313,23 @@ it("rolls back a refused split Dashboard cash refund and opens once across retri
   const app = dashboardOrders(clockAtIso(new Date(closedAt.getTime() + HOUR).toISOString()));
   const [device] = await venue.db.select().from(devices).where(eq(devices.id, venue.deviceId));
   const submissionId = randomUUID();
-  const submit = (appliedAmount = "9.00") =>
-    send(app, managerCookie, "POST", `/management-api/orders/${billId}/payments/${a.id}/refunds`, {
-      submissionId,
-      overpaid: true,
-      appliedAmount,
-      tipAmount: "0.00",
-      reason: REASON,
-      drawer: device!.cashDrawerPrinterId!,
-      split: true,
-      cashInstead: true,
-    });
+  const submit = (appliedAmount = "9.00", orders = app) =>
+    send(
+      orders,
+      managerCookie,
+      "POST",
+      `/management-api/orders/${billId}/payments/${a.id}/refunds`,
+      {
+        submissionId,
+        overpaid: true,
+        appliedAmount,
+        tipAmount: "0.00",
+        reason: REASON,
+        drawer: device!.cashDrawerPrinterId!,
+        split: true,
+        cashInstead: true,
+      },
+    );
   const counts = async () => [
     await venue.db.$count(refunds),
     await venue.db.$count(drawerEntries),
@@ -1263,6 +1350,21 @@ it("rolls back a refused split Dashboard cash refund and opens once across retri
   }
   for (const result of await Promise.all([submit(), submit()]))
     expect(result).toMatchObject({ status: 200, json: { balance: { overpaid: "0.00" } } });
+  const file = venue.db.all<{ file: string }>(sql`pragma database_list`)[0]!.file;
+  const reopened = await openVenueDatabase(dirname(file));
+  try {
+    const fresh = dashboardOrders(
+      clockAtIso(new Date(closedAt.getTime() + HOUR).toISOString()),
+      testTradingAdmission(),
+      reopened.venue,
+    );
+    expect(await submit("9.00", fresh)).toMatchObject({
+      status: 200,
+      json: { balance: { overpaid: "0.00" } },
+    });
+  } finally {
+    await reopened.close();
+  }
   expect(await submit("8.50")).toMatchObject({ json: { code: "submission.id_reused" } });
   expect(await counts()).toEqual(before.map((n, i) => n + (i < 2 ? 2 : 1)));
   expect(providerRefundsOf(a.id)).toEqual([]);
