@@ -8,7 +8,7 @@ import { expect, it, vi } from "vitest";
 import { storedOrderTotal } from "./stored-order-lines.js";
 import { eq } from "drizzle-orm";
 import { computeTopSellers, resolveVenueClock } from "@waitron/reporting";
-import { billPayments, sales, workingOrders } from "@waitron/db";
+import { billPayments, saleLines, sales, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { readBillEditState } from "./bill-editing.js";
@@ -23,8 +23,14 @@ import {
   subtractDecimal,
   toScale,
 } from "@waitron/shared";
-import { PINS } from "./testing/adjustment-venue.js";
-import { cancelReasonId, cancelItemHttp, cancelItemsRequest } from "./testing/cancel-line.js";
+import { PINS, REASONS } from "./testing/adjustment-venue.js";
+import {
+  cancelReasonId,
+  cancelItemHttp,
+  cancelItemsRequest,
+  reasonIdOf,
+} from "./testing/cancel-line.js";
+import { ask, giveBackBody } from "./testing/full-invoice-give-back.js";
 import { commandFor, inTx } from "./testing/party-venue.js";
 import { refundAsManager, send } from "./testing/bill-venue.js";
 import { dailyBill, reopenedDaily, type DailyOptions } from "./testing/daily-bill.js";
@@ -548,6 +554,58 @@ it.each<
   },
 );
 
+it.each([
+  ["5.00", "11.00", null, "0.00"],
+  [2500, "12.00", "6.00", "6.00"],
+])(
+  "prices the Hake with %s off a bill paid %s at %s once 1.00 was given back on the Water",
+  async (bill, paid, price, back) => {
+    const order = await menuQuote(0, paid, 0, undefined, false, undefined, bill, hake);
+    const { venue, tabId, main, quote } = order;
+    await giveBackOn(order, (line) => line.productId === order.water.productId);
+    expect.soft(await quote()).toEqual({ overpaid: "0.00", prices: { [main]: price } });
+    expect.soft(await quote(main)).toEqual({ overpaid: back, prices: { [main]: price } });
+    if (price === null) {
+      const refused = await askFinish(order, [main], [main], {});
+      expect.soft(refused).toMatchObject({
+        status: 409,
+        json: { code: "bill.dish_holds_goodwill", params: { workingOrderId: tabId } },
+      });
+    }
+    await checkFinish(order, [main], price === null ? [] : [main], back);
+    const left = subtractDecimal(decimal(paid), decimal(back));
+    expect(toScale(await inTx(venue, (tx) => storedOrderTotal(tx, tabId)), 2)).toBe(left);
+    const filed = await venue.db.select().from(sales);
+    expect(filed.reduce((sum, { total }) => sum + total, 0)).toBe(decimalToCents(left) - 100);
+  },
+);
+
+it("prices in the order asked when only the other order leaves the Soup given back on its price", async () => {
+  const order = await quoteFor(
+    await dailyBill(dbOf.db, 0, 0, "48.00", {
+      twoSpecials: { thirdSoup: true, served: [1, 3, 5] },
+    }),
+  );
+  const { tabId, rows, quote } = order;
+  await giveBackOn(order, (line) => line.lineGross === 600);
+  const dishes = rows.filter((row) => row.productId !== null).map(({ id }) => id);
+  const [soup, lastSoup, bass] = [dishes[0]!, dishes[2]!, dishes[4]!];
+  const missing = [soup, lastSoup, bass];
+  expect.soft(await quote(bass, soup)).toEqual({
+    overpaid: "20.00",
+    prices: { [bass]: "14.00", [soup]: "6.00", [lastSoup]: null },
+  });
+  const refunds = (overpaid: string) => ({ expectedRefunds: [{ billId: tabId, overpaid }] });
+  expect
+    .soft((await askFinish(order, missing, [soup, bass], refunds("20.00"))).json)
+    .toMatchObject({ code: "bill.dish_holds_goodwill" });
+  expect.soft(await quote(soup, bass)).toEqual({
+    overpaid: "14.00",
+    prices: { [soup]: null, [bass]: "14.00", [lastSoup]: null },
+  });
+  await checkFinish(order, missing, [bass], "14.00");
+});
+
 it.each<
   [
     what: string,
@@ -621,6 +679,20 @@ it.each([["0.00"], [undefined]])(
     );
   },
 );
+
+async function giveBackOn(
+  { venue, app, cookie, tabId }: Awaited<ReturnType<typeof menuQuote>>,
+  which: (line: typeof saleLines.$inferSelect) => boolean,
+) {
+  const [sale] = await venue.db.select().from(sales).where(eq(sales.workingOrderId, tabId));
+  const lines = await venue.db.select().from(saleLines).where(eq(saleLines.saleId, sale!.id));
+  const lineIds = [lines.find(which)!.id];
+  const reasonId = await inTx(venue, (tx) => reasonIdOf(tx, REASONS.house));
+  const request = ask("dishes", "1.00", { lineIds });
+  const body = await giveBackBody({ app }, cookie, sale!.id, request, reasonId);
+  const given = await send(app, cookie, "POST", `/api/transactions/${sale!.id}/give-back`, body);
+  expect(given.status, JSON.stringify(given.json)).toBe(200);
+}
 
 async function checkFinish(
   order: Awaited<ReturnType<typeof menuQuote>>,

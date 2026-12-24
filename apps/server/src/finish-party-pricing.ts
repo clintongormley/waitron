@@ -16,6 +16,7 @@ import { readBillAdvances } from "./bill-advances.js";
 import { changeSinceLastClose } from "./bill-reopen-change.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 import { previewReopenedBill } from "./bill-reopen.js";
+import { refuseGoodwillGivenAway } from "./bill-reopen-goodwill.js";
 import {
   checkFreeItemPairing,
   pricedByFinishPreview,
@@ -97,6 +98,7 @@ export async function previewFinish(
       const { due, back } = await moneyBack();
       if (decimalToCents(due) < 0)
         await changeSinceLastClose(tx, deps, cfg, billId, { asked: false });
+      await refuseGoodwillGivenAway(tx, deps, cfg, billId);
       return back;
     };
     const trial = async (dish: (typeof dishes)[number]) => {
@@ -135,12 +137,16 @@ export async function previewFinish(
     const taken = await price(true);
     const asked = selected.filter((dish) => taken.includes(dish));
     if (asked.some((dish, i) => dish !== taken[i])) {
-      // Finish takes the dishes off in the order asked, which can come to another total.
-      const { back } = await withWriteUndone(tx, async () => {
+      // Finish takes the dishes off in the order asked, which can come to another total or be refused.
+      const agrees = await withWriteUndone(tx, async () => {
         for (const dish of asked) await takeOff(dish);
-        return moneyBack();
+        await refuseGoodwillGivenAway(tx, deps, cfg, billId);
+        return (await moneyBack()).back === total;
+      }).catch((error: unknown) => {
+        if (isAppError(error) && error.code === "bill.dish_holds_goodwill") return false;
+        throw error;
       });
-      if (back !== total) await price(false);
+      if (!agrees) await price(false);
     }
     return { overpaid: centsToDecimal(total), prices };
   });

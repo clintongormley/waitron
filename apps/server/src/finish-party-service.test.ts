@@ -44,6 +44,7 @@ import { closedBillMoney } from "./closed-bill-money.js";
 import { fiscalRecordCount, refundAsManager, send } from "./testing/bill-venue.js";
 import { discountRowsHeldOn } from "./testing/bill-discounts.js";
 import { cancelItemHttp } from "./testing/cancel-line.js";
+import { readOrderRevision } from "./working-order-context.js";
 import { listStationQueue } from "./working-order-station-queue.js";
 import { advanceTicketItem } from "./working-order-kitchen-service.js";
 import { markServed } from "./working-order-serving.js";
@@ -1513,13 +1514,7 @@ describe("a free item holding a share at Finish (plan 2026-11-19 §4.3.1)", () =
     const p = await freeWaterTable(1, "fire", ["Salad", "Soup"]);
     const cookie = venue.cookie.manager;
     const reopening = `/api/working-orders/${p.billId}`;
-    const revision = async () => {
-      const [bill] = await venue.db
-        .select({ revision: workingOrders.revision })
-        .from(workingOrders)
-        .where(eq(workingOrders.id, p.billId));
-      return bill!.revision;
-    };
+    const revision = () => inTx(venue, (tx) => readOrderRevision(tx, p.billId));
     const edit = () => inTx(venue, (tx) => readBillEditState(tx, p.billId));
     const opened = await send(venue.app, cookie, "POST", `${reopening}/reopen`, {
       expectedRevision: await revision(),

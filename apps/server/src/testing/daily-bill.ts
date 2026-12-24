@@ -44,8 +44,8 @@ export interface DailyOptions {
   dish?: string | number;
   /** Two Special menus in place of the Daily, a Soup and a Sea bass each: `daily` is the first one's
    * discount and `second` the other's. `served` counts the dishes from 0 as the bill lists them:
-   * both Soups, both Sea bass, then the Waters. */
-  twoSpecials?: { second?: number; served: number[] };
+   * the Soups, both Sea bass, then the Waters. `thirdSoup` adds a Soup on no menu. */
+  twoSpecials?: { second?: number; served: number[]; thirdSoup?: boolean };
   /** Takes the bill away, the Water at 21% VAT and the rest at 10%. */
   waterAt21?: boolean;
 }
@@ -91,7 +91,12 @@ export async function dailyBill(
     venue,
     table,
     ...(twoSpecials
-      ? [...special, ...special, ...(waters === "2" ? [venue.item(drink)] : [])]
+      ? [
+          ...special,
+          ...special,
+          ...(twoSpecials.thirdSoup ? [ordinary.Soup] : []),
+          ...(waters === "2" ? [venue.item(drink)] : []),
+        ]
       : [
           ...(bread ? [ordinary.Soup, ordinary.Soup] : [ordinary.Soup]),
           ...(starterOnly ? [] : [missingHake ? ordinary.Hake : ordinary.Sirloin]),
