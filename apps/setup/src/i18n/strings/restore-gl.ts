@@ -130,7 +130,7 @@ export const restoreGl: Record<keyof typeof restoreEn, string> = {
   "config_preview.stations": "Estacións que quedan sen impresora nin pantalla",
   "config_preview.previous": "{station}: usaba {printers}",
   "config_preview.demo": "a impresora de demostración, só para practicar",
-  "config_preview.no_reconnect": "Non hai ningún hardware para reconectar.",
+  "config_preview.no_reconnect": "Non hai ningún hardware na lista para reconectar.",
   "config_preview.module.core":
     "Cartas, produtos, orde de pratos, estacións de preparación, planos de sala, impresoras, perfis de dispositivo e apariencia",
   "config_preview.module.menu": "Seccións, extras, opcións e unidades",

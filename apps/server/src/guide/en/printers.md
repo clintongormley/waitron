@@ -89,9 +89,9 @@ whether any pending A4 invoice jobs will stop. To use it again, choose **Add a p
 name and settings. Assign its devices and device profiles again.
 
 When you import a configuration, USB, Bluetooth and network printers stay switched on or off as they
-were. On a different box, open **Add a printer** and pair Bluetooth printers again, because the
-pairing stays on the old box. Pair any [separate print agents](printers.md#print-agents) again, and
-add office (A4) printers again.
+were. Pair any [separate print agents](printers.md#print-agents) again. On a different box, put each
+Bluetooth printer in pairing mode, open **Add a printer** and choose **Pair** beside it, because the
+pairing stays on the old box. Add office (A4) printers again.
 
 In **Devices**, click the device's row to edit it.
 Choose **Inherit** to follow the profile's equipment, or choose a named item to set it on this

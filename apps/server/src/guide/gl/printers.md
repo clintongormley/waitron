@@ -103,9 +103,10 @@ e se se deterá algún traballo pendente de facturas A4. Para volver usala, esco
 Conserva o nome e os axustes gardados. Volve asignarlle os dispositivos e os perfís de dispositivo.
 
 Ao importar unha configuración, as impresoras USB, Bluetooth e de rede seguen activadas ou
-desactivadas, como estaban. Noutro servidor, abre **Engade unha impresora** e volve emparellar as
-impresoras Bluetooth, porque o emparellamento queda no servidor anterior. Volve emparellar os
-[axentes de impresión doutros dispositivos](printers.md#print-agents) e engadir as impresoras de
+desactivadas, como estaban. Volve emparellar os
+[axentes de impresión doutros dispositivos](printers.md#print-agents). Noutro servidor, pon cada
+impresora Bluetooth en modo de emparellamento, abre **Engade unha impresora** e escolle **Emparella**
+ao seu carón, porque o emparellamento queda no servidor anterior. Volve engadir as impresoras de
 oficina (A4).
 
 En **Dispositivos**, preme na fila do dispositivo para editalo. Escolle **Herdar** para usar

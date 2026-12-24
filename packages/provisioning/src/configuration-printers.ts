@@ -4,7 +4,7 @@ type PrinterRow = Record<string, unknown>;
 
 /** A missing value means the column's default, on. */
 export function printerIsOn({ active }: PrinterRow): boolean {
-  return active !== 0 && active !== false;
+  return active === undefined || Number(active) === 1;
 }
 
 /** Office printers lose their print agent in the transfer, and cloud printers their token. */

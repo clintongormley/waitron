@@ -7977,7 +7977,7 @@ describe("a deleted printer in a configuration transfer", () => {
     return { source, ids, versions, transferred };
   }
 
-  it("leaves the deleted printer and every row naming it behind, and the rest arrives switched off under new ids", async () => {
+  it("leaves the deleted printer and every row naming it behind, and brings a cloud and a switched-off printer in switched off under new ids", async () => {
     const { ids, versions, transferred } = await venueWithDeletedPrinter("B30303031");
     expect(
       transferred.tables.printers!.map((row) => [row.id, row.name, row.deleted_at]).sort(),

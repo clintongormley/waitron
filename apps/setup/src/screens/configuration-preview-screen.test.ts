@@ -192,7 +192,9 @@ describe("SetupConfigurationPreviewScreen in Spanish", () => {
       { preview: { ...preview, stationsWithoutOutput: [], reconnectModules: [] } },
     );
     expect(el.shadowRoot!.querySelector("h1")?.textContent).toBe("Revisar la configuración");
-    expect(el.shadowRoot!.textContent).toContain("No hay ningún hardware que reconectar.");
+    expect(el.shadowRoot!.textContent).toContain(
+      "No hay ningún hardware en la lista para reconectar.",
+    );
     expect(
       el.shadowRoot!.querySelector("wt-choice-row[data-test=same-tax-id]")?.getAttribute("heading"),
     ).toBe("Mismo NIF");

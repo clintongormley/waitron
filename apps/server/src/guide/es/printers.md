@@ -96,10 +96,10 @@ usarla, elige **Añadir impresora**, después **Añadir** junto a ella y otra ve
 Conserva su nombre y ajustes guardados. Vuelve a asignar sus dispositivos y perfiles de dispositivo.
 
 Al importar una configuración, las impresoras USB, Bluetooth y de red siguen activadas o desactivadas,
-como estaban. En otro servidor, abre **Añadir impresora** y vuelve a emparejar las impresoras
-Bluetooth, porque el emparejamiento se queda en el servidor anterior. Vuelve a emparejar los
-[agentes de impresión de otros dispositivos](printers.md#print-agents) y a añadir las impresoras de
-oficina (A4).
+como estaban. Vuelve a emparejar los [agentes de impresión de otros dispositivos](printers.md#print-agents).
+En otro servidor, pon cada impresora Bluetooth en modo de emparejamiento, abre **Añadir impresora** y
+elige **Emparejar** junto a ella, porque el emparejamiento se queda en el servidor anterior. Vuelve a
+añadir las impresoras de oficina (A4).
 
 En **Dispositivos**, haz clic en la fila del dispositivo para editarlo. Elige **Heredar** para
 seguir la configuración del perfil o elige un elemento para fijarlo en este dispositivo. En el

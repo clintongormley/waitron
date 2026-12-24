@@ -422,6 +422,9 @@ it("leaves out a station that keeps a working printer", async () => {
       { id: "b", name: "Terrace", transport: "bluetooth", active: true },
       { id: "off", name: "Window", transport: "network_tcp", active: 0 },
       { id: "false", name: "Hatch", transport: "network_tcp", active: false },
+      { id: "text", name: "Cellar", transport: "network_tcp", active: "0" },
+      { id: "two", name: "Garden", transport: "network_tcp", active: 2 },
+      { id: "one", name: "Bar", transport: "network_tcp", active: "1" },
       { id: "c", name: "Cloud", transport: "cloud_poll" },
       { id: "o", name: "Office", kind: "a4", transport: "network_tcp" },
     ],
@@ -430,6 +433,9 @@ it("leaves out a station that keeps a working printer", async () => {
       { name: "USB", active: 1, printer_ids: '["u"]' },
       { name: "Bluetooth", active: 1, printer_ids: '["off","b"]' },
       { name: "Switched off", active: 1, printer_ids: '["off","false"]' },
+      { name: "Text zero", active: 1, printer_ids: '["text"]' },
+      { name: "Two", active: 1, printer_ids: '["two"]' },
+      { name: "Text one", active: 1, printer_ids: '["one"]' },
       { name: "Left behind", active: 1, printer_ids: '["c","o"]' },
       { name: "Demo only", active: 1, printer_ids: '["d"]' },
       { name: "None", active: 1, printer_ids: "[]" },
@@ -437,6 +443,8 @@ it("leaves out a station that keeps a working printer", async () => {
   });
   expect(preview.stationsWithoutOutput).toEqual([
     { name: "Switched off", printers: ["Window", "Hatch"], demo: false },
+    { name: "Text zero", printers: ["Cellar"], demo: false },
+    { name: "Two", printers: ["Garden"], demo: false },
     { name: "Left behind", printers: ["Cloud", "Office"], demo: false },
     { name: "Demo only", printers: [], demo: true },
     { name: "None", printers: [], demo: false },

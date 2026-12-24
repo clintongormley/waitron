@@ -25,8 +25,6 @@ import {
   printerWorksAfterImport,
 } from "./configuration-printers.js";
 
-export { DEMO_PRINTER_KEY };
-
 const ARTIFACT = CONFIGURATION_IMPORT_ARTIFACT;
 const KEY = CONFIGURATION_IMPORT_KEY;
 const MARKER = CONFIGURATION_IMPORT_FILE;

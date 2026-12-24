@@ -382,7 +382,7 @@ it("imports station lists under the destination printer ids and prunes a deleted
       expect(["source-p", "source-q", "source-old"]).not.toContain(id);
 });
 
-it("prints a dish at the station whose network printer was imported", async () => {
+it("queues a dish's ticket for the station's imported network printer", async () => {
   const prepared = await applyHistoricalTestVenue(planVenue(request("B44001188"), ALL_MODULES), {
     db: source.db,
     modules: ALL_MODULES,
