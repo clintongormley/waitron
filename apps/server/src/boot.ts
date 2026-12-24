@@ -3143,7 +3143,7 @@ async function bootServer(
     },
     log,
   );
-  // Filled by the supervisor's sweep and read by the backups alert source below.
+  // Filled by the supervisor's sweep.
   const backupOutcomes: BackupOutcomeHolder = { failed: new Map() };
   const stagingTurn = createStagingTurn();
   const backupRoom = createBackupRoomHooks({

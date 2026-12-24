@@ -13,11 +13,9 @@ import {
   type Database,
   type Transaction,
 } from "@waitron/db";
-import { steadyNow } from "@waitron/shared";
 import { streamUpToDate, type backupAlertSource } from "./alert-sources.js";
-import { BUCKET_ID, LOCAL_ID } from "./archive-settings.js";
+import { LOCAL_ID } from "./archive-settings.js";
 import { BACKUP_STALE_AFTER_MS } from "./backup-config.js";
-import { longestFireAheadMs } from "./backup-schedule.js";
 import type { BackupSupervisor } from "./backup-supervisor.js";
 import { dayIn } from "./cloud-billing.js";
 import { fillTemplate } from "./fill-template.js";
@@ -47,8 +45,7 @@ export type BackupEmailFacts =
     };
 
 const placeOf = (destination: string): Place =>
-  (({ [LOCAL_ID]: "folder", [BUCKET_ID]: "off_box", cloud: "cloud" }) as const)[destination] ??
-  "other";
+  destination === LOCAL_ID ? "folder" : destination === "cloud" ? "cloud" : "off_box";
 
 export function backupEmailWords(
   facts: BackupEmailFacts,
@@ -94,7 +91,7 @@ interface WatchedPlace {
   lastGood?: string;
   /** The first failure since then. */
   failingSince?: string;
-  /** The emails that named this place as failing, oldest first. */
+  /** The emails that named this place as failing. */
   told?: string[];
 }
 
@@ -121,8 +118,6 @@ export type BackupReads = Parameters<typeof backupAlertSource>[0] & {
   supervisor: Pick<BackupSupervisor, "current" | "running">;
   nodeId: string;
   readInstallationStart: () => Promise<Date | null>;
-  /** DI for tests; defaults to `steadyNow`. */
-  steadyNow?: () => number;
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -139,17 +134,16 @@ async function readTold(db: Database | Transaction) {
     key: row.dedupeKey,
     personId: row.personId!,
     episode: row.dedupeKey.split(":")[1]!,
-    sending: row.status === "sending",
     waiting: ["pending", "rejected"].includes(row.status) && row.finishedAt === null,
     reached: ["sending", "sent", "unknown"].includes(row.status),
   }));
 }
 
 /**
- * Emails the managers once when the last good backup in a place is over two days old and backups
- * there have been failing for a day, and once when one is stored there again. The storage is read
- * only when an email looks due. A failure counts only since this start, so time switched off never
- * sends one.
+ * Emails the managers once when backups in a place have been failing for a day and the last good one
+ * there is over two days old, or, with none known, once they have been failing for two days; and once
+ * when one is stored there again. The storage is read only when an email looks due. The first email
+ * is queued only once a backup has failed, or the settings could not be used, since this start.
  */
 export function createBackupWatch(
   deps: BackupReads & {
@@ -159,30 +153,17 @@ export function createBackupWatch(
     recipients: () => Promise<readonly ManagerEmailRecipient[]>;
   },
 ): () => Promise<void> {
-  const steady = deps.steadyNow ?? steadyNow;
-  let revision: string | null = null;
-  let quietFrom = steady();
-
   return async function check() {
+    if (deps.supervisor.running) return;
     const { outcomes } = deps;
     const now = deps.now();
     const nowIso = now.toISOString();
     const settings = deps.supervisor.current();
-    if (!settings.enabled || settings.revision !== revision) {
-      revision = settings.revision;
-      quietFrom = steady();
-    }
-    const quietMs = steady() - Math.max(quietFrom, outcomes.runEndedAt ?? 0);
-    const quiet =
-      settings.schedule !== undefined && quietMs > longestFireAheadMs(settings.schedule);
-    if (deps.supervisor.running && !quiet) return;
-
     const stopped =
       outcomes.runStopped?.code === "backup.settings_changed" ? undefined : outcomes.runStopped;
     const failedAt = (id: string) =>
       outcomes.failed.get(id)?.at ??
       stopped?.since ??
-      (quiet ? new Date(now.getTime() - quietMs).toISOString() : undefined) ??
       (settings.loadErrorCode === null ? undefined : nowIso);
 
     const saved = await readSettings(deps.db, BACKUP_WATCH);
@@ -194,30 +175,28 @@ export function createBackupWatch(
       : settings.revision === null
         ? Object.keys(before)
         : [...settings.destinations.map(({ id }) => id), ...(settings.cloud ? ["cloud"] : [])];
+    for (const id of Object.keys(before).filter((id) => !ids.includes(id))) {
+      outcomes.failed.delete(id);
+      outcomes.stored?.delete(id);
+    }
     const places: Record<string, WatchedPlace> = {};
     for (const id of ids) {
       const stored = outcomes.stored?.get(id) ?? before[id]?.lastGood;
       const place = stored === before[id]?.lastGood ? { ...before[id] } : { lastGood: stored };
-      const failed = failedAt(id);
-      if (failed !== undefined && !(place.failingSince! <= nowIso)) place.failingSince = failed;
+      place.failingSince ??= failedAt(id);
       if (place.lastGood !== undefined || place.failingSince !== undefined) places[id] = place;
     }
 
-    /** Unknown while the saved date is ahead of the clock. */
-    const lastGood = (id: string) => {
-      const at = places[id]?.lastGood;
-      return at !== undefined && at <= nowIso ? at : undefined;
-    };
     const olderThan = (at: string, ms: number) => now.getTime() - Date.parse(at) > ms;
     let mails = await readTold(deps.db);
     const naming = (place: WatchedPlace | undefined) =>
       mails.filter((mail) => place?.told?.includes(mail.episode));
     const untold = (id: string) => !naming(places[id]).some((mail) => mail.waiting || mail.reached);
-    let failing = Object.entries(places).flatMap(([id, { failingSince }]) =>
+    let failing = Object.entries(places).flatMap(([id, { lastGood, failingSince }]) =>
       failingSince !== undefined &&
       failedAt(id) !== undefined &&
       olderThan(failingSince, DAY_MS) &&
-      olderThan(lastGood(id) ?? failingSince, BACKUP_STALE_AFTER_MS)
+      olderThan(lastGood ?? failingSince, BACKUP_STALE_AFTER_MS)
         ? [id]
         : [],
     );
@@ -231,11 +210,12 @@ export function createBackupWatch(
     }
     const notify = recipients.length > 0 && failing.some(untold);
     if (!notify && JSON.stringify(places) === JSON.stringify(saved.doc.places)) return;
-    const stream = deps.readStream();
-    const upToDate = streamUpToDate(stream, (await deps.readSpare?.()) ?? null);
+    const stream = notify ? deps.readStream() : undefined;
+    const upToDate = stream && streamUpToDate(stream, (await deps.readSpare?.()) ?? null);
 
     await withTransaction(deps.db, async (tx) => {
       if (!deps.isPrimary()) return;
+      if (deps.supervisor.current().revision !== settings.revision) return;
       const { timeZone } = await readVenue(tx);
       const day = (at: string) => dayIn(at, timeZone);
       const queue = async (
@@ -258,8 +238,6 @@ export function createBackupWatch(
       mails = await readTold(tx);
       const ended = Object.entries(saved.doc.places).filter(([id]) => !places[id]?.told);
       const endedMails = ended.flatMap(([, place]) => naming(place));
-      // Whether that person needs the second email is known at the next check.
-      if (endedMails.some((mail) => mail.sending)) return;
       for (const mail of notify ? mails : endedMails)
         if (mail.waiting) await cancelMail(tx, mail.key, now);
 
@@ -282,14 +260,14 @@ export function createBackupWatch(
       if (notify) {
         const episode = randomUUID();
         const dated = (id: string): BackupState => {
-          const at = lastGood(id);
-          const days = at
-            ? { lastGood: day(at) }
-            : { failingSince: day(places[id]!.failingSince!) };
+          const { lastGood, failingSince } = places[id]!;
+          const days = lastGood
+            ? { lastGood: day(lastGood) }
+            : { failingSince: day(failingSince!) };
           return { place: placeOf(id), ...days };
         };
         const others = ids
-          .filter((id) => !failing.includes(id) && lastGood(id) !== undefined)
+          .filter((id) => !failing.includes(id) && places[id]?.lastGood !== undefined)
           .map(dated);
         if (upToDate)
           others.push(

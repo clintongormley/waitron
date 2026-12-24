@@ -76,8 +76,8 @@ les dades del local. També pots introduir i provar la configuració del servido
 Si tries Cloud i deixes el servidor de correu en blanc, Cloud també envia els avisos de seguretat
 del compte, els de canvi de rol i l’avís a l’adreça anterior d’un membre del personal quan una
 altra persona li canvia l’adreça a **Usuaris**. Els encarregats amb adreça electrònica també poden
-rebre avisos del servidor sobre manca d’espai, còpies de seguretat eliminades, processos de còpia
-aturats, actualitzacions revertides i correccions del rellotge. Si afiges un servidor de correu
+rebre avisos del servidor sobre manca d’espai, còpies de seguretat,
+actualitzacions revertides i correccions del rellotge. Si afiges un servidor de correu
 propi, Waitron l’usa per a estos missatges. Per al correu de factures, consulta **Servidor de correu**
 a **Sistema → Correu electrònic**. Hi veuràs si Cloud està configurat per a enviar factures.
 

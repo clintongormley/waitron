@@ -245,7 +245,6 @@ export const BACKUP_STOPPED_EMAIL_WORDS = {
       cloud: "Waitron Cloud",
       spare: "Copy on the spare box",
       stream: "continuous copy",
-      other: "Another backup destination",
     },
   },
   "ca-ES": {
@@ -265,7 +264,6 @@ export const BACKUP_STOPPED_EMAIL_WORDS = {
       cloud: "Waitron Cloud",
       spare: "Còpia al servidor de reserva",
       stream: "còpia contínua",
-      other: "Una altra destinació de còpies",
     },
   },
   "ca-ES-valencia": {
@@ -288,7 +286,6 @@ export const BACKUP_STOPPED_EMAIL_WORDS = {
       cloud: "Waitron Cloud",
       spare: "Copia en el servidor de reserva",
       stream: "copia continua",
-      other: "Otro destino de copias",
     },
   },
 } as const;

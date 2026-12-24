@@ -82,8 +82,8 @@ no paso do correo.
 Se escolles Cloud e deixas en branco o servidor de correo, Cloud tamén envía avisos de
 seguridade da conta e de cambios de rol. Se outra persoa cambia un enderezo en **Usuarios**,
 Cloud envía un aviso ao enderezo anterior. As persoas responsables con enderezo de correo
-tamén poden recibir avisos do servidor por falta de espazo, copias de seguridade eliminadas
-ou interrompidas, actualizacións revertidas e correccións do reloxo.
+tamén poden recibir avisos do servidor por falta de espazo, copias de seguridade,
+actualizacións revertidas e correccións do reloxo.
 Se engades un servidor de correo propio, Waitron úsao para esas mensaxes.
 Para as facturas, consulta **Servidor de correo** en **Sistema → Correo electrónico**.
 Aí verás se Cloud está configurado para envialas.

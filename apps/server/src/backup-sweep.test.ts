@@ -421,7 +421,6 @@ describe("runOnce (fan-out)", () => {
       schedule: { kind: "interval", ms: 60_000 },
       jitterSeed: "n",
       readClock: vi.fn(),
-      steadyNow: () => 7000,
       outcomes,
     });
     await schedule.start("manual", new AbortController().signal);
@@ -429,7 +428,6 @@ describe("runOnce (fan-out)", () => {
     expect(outcomes).toEqual({
       failed: new Map([["bad", refused ? { at, refused } : { at }]]),
       stored: new Map([["good", at]]),
-      runEndedAt: 7000,
     });
   });
 

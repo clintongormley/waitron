@@ -120,8 +120,8 @@ export interface BackupSweepDeps {
   /** How long one destination's upload and its pruning may run, together. */
   destinationTimeoutMs: number;
   onScheduled?: (at: number | null) => void;
-  /** Read by the backups alert source, so a failed store, or a run that stopped before any
-   * destination, shows before the freshness threshold. */
+  /** Tells of a failed store, or a run that stopped before any destination, before the freshness
+   * threshold. */
   outcomes?: BackupOutcomeHolder;
   onRunStoppedChanged?: () => void;
   log: Logger;
@@ -732,7 +732,6 @@ export function createBackupSchedule(
       })
       .finally(() => {
         active = undefined;
-        if (deps.outcomes) deps.outcomes.runEndedAt = steady();
         deps.onRunChanged?.();
       });
     active = { run: { kind, startedAt }, settled };

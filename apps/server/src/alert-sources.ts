@@ -202,8 +202,6 @@ export interface BackupOutcomeHolder {
   failed: Map<string, { at: string; refused?: true }>;
   /** When the latest run that stored a backup in each destination began, since this start. */
   stored?: Map<string, string>;
-  /** The steady clock's reading when the latest run ended. */
-  runEndedAt?: number;
   /** The most recent backup stopped before any destination call or was interrupted by a settings
    * reload. `sizes` is the free space it needed and found when the code is
    * `backup.staging_space_low`. In memory only, like `failed`. */

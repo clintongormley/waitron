@@ -166,8 +166,8 @@ export interface BackupSupervisorDeps {
   jitterSeed: string;
   /** The venue's wall clock (tz + business-day cutover). */
   readClock: () => Promise<ScheduleClock>;
-  /** In-memory outcome holder the backups alert source reads: each destination's last result, and a
-   * run that stopped before any destination. Passed straight to the sweep; optional so tests that
+  /** In-memory outcome holder: each destination's last result, and a run that stopped before any
+   * destination. Passed straight to the sweep; optional so tests that
    * ignore alerts omit it. */
   outcomes?: BackupOutcomeHolder;
   log: Logger;

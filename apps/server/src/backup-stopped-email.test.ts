@@ -7,7 +7,6 @@ import { AppError } from "@waitron/shared";
 import { beforeEach, describe, expect, it } from "vitest";
 import { recordBackupOutcome, type BackupOutcomeHolder } from "./alert-sources.js";
 import { BACKUP_STALE_AFTER_MS } from "./backup-config.js";
-import type { BackupSchedule } from "./backup-config.js";
 import { BACKUP_WATCH } from "./backup-stopped-email.js";
 import type { BackupRuntimeStatus } from "./backup-supervisor.js";
 import {
@@ -29,7 +28,6 @@ const REFUSAL = new AppError("backup.destination_request_failed", {
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const VENUE = "Corner Bistro";
-const DAILY: BackupSchedule = { kind: "wall-clock", days: "daily", at: "auto" };
 const OFF: HostStreamView = { state: "off", reason: "not_configured" } as never;
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
@@ -39,7 +37,6 @@ type Places = Partial<Record<"primary" | "bucket" | "cloud", Result>>;
 
 /** The venue over many switch-ons: what survives a restart is here, the rest is in `start()`. */
 let now: Date;
-let steady: number;
 let ids: string[];
 let storage: Record<string, { stored?: string; unreadable: boolean }>;
 let delivery: EmailDelivery;
@@ -49,6 +46,8 @@ let current: Partial<BackupRuntimeStatus>;
 let stream: HostStreamView;
 let running: boolean;
 let statusReads: number;
+let duringStatusRead: () => void;
+let readSpare: () => Promise<null>;
 let outcomes: BackupOutcomeHolder;
 let duty: ReturnType<typeof createBoxEmailDuty>;
 let mail: Parameters<typeof runMailPass>[0];
@@ -58,7 +57,6 @@ let installedAt: Date | null;
 
 async function start(): Promise<void> {
   outcomes = { failed: new Map() };
-  steady = 0;
   running = false;
   const isPrimary = () => primary;
   const leftovers = await suite.db
@@ -120,8 +118,8 @@ async function start(): Promise<void> {
       readInstallationStart: async () => installedAt,
       outcomes,
       now: () => now,
-      steadyNow: () => steady,
       readStream: () => stream,
+      readSpare: () => readSpare(),
       supervisor: {
         current: () =>
           ({
@@ -130,7 +128,6 @@ async function start(): Promise<void> {
             revision: "r1",
             storedDisabled: false,
             loadErrorCode: null,
-            schedule: DAILY,
             cloud: ids.includes("cloud"),
             destinations: ids.filter((id) => id !== "cloud").map((id) => ({ id })),
             ...current,
@@ -141,6 +138,7 @@ async function start(): Promise<void> {
       },
       listStatus: async () => {
         statusReads++;
+        duringStatusRead();
         if (current.loadErrorCode)
           return { configured: false, loadErrorCode: current.loadErrorCode };
         return {
@@ -171,7 +169,6 @@ async function check(): Promise<void> {
 /** The box stays on for `ms`, looking once at the end. */
 async function on(ms: number): Promise<void> {
   now = new Date(now.getTime() + ms);
-  steady += ms;
   await check();
 }
 
@@ -191,7 +188,6 @@ async function run(places: Places): Promise<void> {
       result === "refused" ? REFUSAL : undefined,
     );
   }
-  outcomes.runEndedAt = steady;
   await on(60_000);
 }
 
@@ -215,6 +211,8 @@ beforeEach(async () => {
   current = {};
   stream = OFF;
   statusReads = 0;
+  duringStatusRead = () => {};
+  readSpare = async () => null;
   primary = true;
   nodeId = "node-1";
   installedAt = null;
@@ -326,8 +324,7 @@ describe("when a backup has stopped", () => {
     );
   });
 
-  it("says nothing of a weekday schedule that works, though the alert says overdue", async () => {
-    current = { schedule: { kind: "wall-clock", days: [1, 2, 3, 4, 5], at: "auto" } };
+  it("says nothing while no backup has failed, though the alert says overdue", async () => {
     await run({ bucket: "ok" });
     await on(3 * DAY);
     await run({ bucket: "ok" });
@@ -353,28 +350,6 @@ describe("when a backup has stopped", () => {
     expect(sent[0]!.text).not.toContain("Backup folder:");
   });
 
-  it.each([true, false])(
-    "tells when no backup has ended for 50 hours (one running: %s)",
-    async (hangs) => {
-      await run({ bucket: "ok" });
-      running = hangs;
-      await on(48 * HOUR);
-      expect(sent).toEqual([]);
-      await on(2 * HOUR);
-      expect(subjects()).toEqual([STOPPED]);
-    },
-  );
-
-  it("does not count the time before backups were switched on as a missing run", async () => {
-    current = { enabled: false, revision: null };
-    await on(10 * DAY);
-    current = {};
-    running = true;
-    await on(60_000);
-    expect(await rows()).toEqual([]);
-    expect((await readSettings(suite.db, BACKUP_WATCH)).revision).toBe(0);
-  });
-
   it("dates a first backup that was never made from its first failure", async () => {
     outcomes.runStopped = {
       code: "backup.recovery_key_missing",
@@ -396,30 +371,8 @@ describe("when a backup has stopped", () => {
       at: now.toISOString(),
       since: now.toISOString(),
     };
-    for (let day = 0; day < 4; day++) {
-      outcomes.runEndedAt = steady;
-      await on(DAY);
-    }
+    await on(4 * DAY);
     expect(sent).toEqual([]);
-  });
-
-  it("takes a saved date ahead of the clock as unknown", async () => {
-    now = new Date("2027-03-01T03:00:00.000Z");
-    await run({ bucket: "ok" });
-    now = new Date("2026-12-21T03:00:00.000Z");
-    storage = { bucket: { unreadable: true } };
-    await start();
-    await run({ bucket: "fails" });
-    await on(2 * DAY + HOUR);
-    expect(sent[0]!.text).toContain("no good backup since at least 21 Dec 2026.");
-  });
-
-  it("tells the real date on time when the box restarted before the first failure", async () => {
-    await run({ bucket: "ok" });
-    await off(DAY);
-    await run({ bucket: "refused" });
-    await on(DAY + HOUR);
-    expect(sent[0]!.text).toContain("last good backup 21 Dec 2026.");
   });
 
   it("tells of settings that cannot be used after a restart", async () => {
@@ -475,11 +428,45 @@ describe("who is not told", () => {
 
   it("keeps the record when the backups are merely not running", async () => {
     await run({ bucket: "ok" });
-    current = { enabled: false, revision: null, schedule: undefined };
+    current = { enabled: false, revision: null };
     ids = [];
     await on(5 * DAY);
     expect(sent).toEqual([]);
     expect((await readSettings(suite.db, BACKUP_WATCH)).doc.places).toHaveProperty("bucket");
+  });
+
+  it("forgets the failure of a place removed and added again", async () => {
+    await run({ bucket: "ok" });
+    await run({ bucket: "fails" });
+    await on(3 * DAY);
+    ids = [];
+    await on(60_000);
+    ids = ["bucket"];
+    await on(60_000);
+    await on(3 * DAY);
+    expect(subjects()).toEqual([STOPPED]);
+    expect((await readSettings(suite.db, BACKUP_WATCH)).doc.places).toEqual({});
+  });
+
+  it.each([{ enabled: false, storedDisabled: true, revision: "r2" }, { revision: "r2" }])(
+    "queues nothing when the settings change while the storage is read: %o",
+    async (change) => {
+      await run({ bucket: "ok" });
+      await run({ bucket: "fails" });
+      duringStatusRead = () => (current = change);
+      await on(3 * DAY);
+      expect(statusReads).toBe(1);
+      expect(await rows()).toEqual([]);
+    },
+  );
+
+  it("queues nothing when the box stops being the main one while the storage is read", async () => {
+    await run({ bucket: "ok" });
+    await run({ bucket: "fails" });
+    duringStatusRead = () => (primary = false);
+    await on(3 * DAY);
+    expect(statusReads).toBe(1);
+    expect(await rows()).toEqual([]);
   });
 
   it("does nothing on a spare box", async () => {
@@ -532,18 +519,19 @@ describe("when email does not work", () => {
     expect(subjects()).toEqual([STOPPED]);
   });
 
-  it("waits for a send in progress before saying backups are back", async () => {
-    await run({ bucket: "ok" });
-    await run({ bucket: "fails" });
-    await on(3 * DAY);
-    const sending = { claimToken: "t", claimedAt: now.toISOString(), recipient: "b" };
-    await suite.db.update(outgoingMail).set({ ...sending, status: "sending", finishedAt: null });
-    await run({ bucket: "ok" });
-    expect(await rows()).toHaveLength(1);
-    await suite.db.update(outgoingMail).set({ status: "sent", finishedAt: now.toISOString() });
-    await on(60_000);
-    expect(subjects()).toEqual([STOPPED, BACK]);
-  });
+  it.each(["sending", "unknown"] as const)(
+    "says backups are back when the first email is %s",
+    async (status) => {
+      await run({ bucket: "ok" });
+      await run({ bucket: "fails" });
+      await on(3 * DAY);
+      const claim = { claimToken: "t", claimedAt: now.toISOString(), recipient: "b" };
+      const finishedAt = status === "sending" ? null : now.toISOString();
+      await suite.db.update(outgoingMail).set({ ...claim, status, finishedAt });
+      await run({ bucket: "ok" });
+      expect(subjects()).toEqual([STOPPED, BACK]);
+    },
+  );
 
   it("queues nothing with no email set up, and one once it is", async () => {
     delivery = { mode: "unconfigured" };
@@ -573,6 +561,17 @@ it("writes once for each run that stored, and nothing between", async () => {
   expect((await readSettings(suite.db, BACKUP_WATCH)).revision).toBe(1);
   await run({ primary: "ok", bucket: "ok" });
   expect((await readSettings(suite.db, BACKUP_WATCH)).revision).toBe(2);
+});
+
+it("saves a good backup when the spare box cannot be read", async () => {
+  readSpare = async () => {
+    throw new Error("spare");
+  };
+  const at = now.toISOString();
+  await run({ bucket: "ok" });
+  expect((await readSettings(suite.db, BACKUP_WATCH)).doc.places).toEqual({
+    bucket: { lastGood: at },
+  });
 });
 
 it("refuses a record of another shape", () => {
