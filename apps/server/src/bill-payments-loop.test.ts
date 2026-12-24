@@ -2241,6 +2241,16 @@ it.each(["late refund", "now", "lost reply", "declined", "collected", "handover"
     const invoiceEmailAvailable = () => Promise.resolve(true);
     const app = venue.appWith({ invoiceEmailAvailable });
     const submit = () => send(app, venue.cookie, "POST", url, body);
+    const submitElsewhere = () =>
+      send(app, venue.cookie, "POST", url, {
+        ...body,
+        submissionIds: {
+          refund: randomUUID(),
+          extra: randomUUID(),
+          correction: randomUUID(),
+          leg: randomUUID(),
+        },
+      });
     if (scenario === "collected" || scenario === "handover") {
       const collect = () => markCollected({ db: venue.db }, venue.cfg, id);
       const reserve = reader.giveBackOnReader;
@@ -2260,6 +2270,8 @@ it.each(["late refund", "now", "lost reply", "declined", "collected", "handover"
       const paid = await send(app, venue.cookie, "POST", url, { ...body, ...part, expected });
       expect(paid.status).toBe(200);
       expect(await preview({ amount: "23.00" })).toMatchObject(blocked("refunded"));
+      expect(await submitElsewhere()).toMatchObject(blocked("refunded"));
+      expect(sumup.refundCalls).toMatchObject([{ amount: "2.00" }]);
       return;
     }
     if (!late) {
@@ -2371,6 +2383,9 @@ it.each(["late refund", "now", "lost reply", "declined", "collected", "handover"
       expect(slips()).toEqual([...sent, { correction_slip: 1 }]);
       return;
     }
+    expect(await submitElsewhere()).toMatchObject(blocked("cancelled"));
+    expect(await submit()).toMatchObject({ status: 200, json: result.json });
+    expect(sumup.refundCalls).toHaveLength(1);
     expect(correction()).toEqual([{ state: "filed", total: -2500, recipient, mail: "pending" }]);
     expect(
       venue.db.all(

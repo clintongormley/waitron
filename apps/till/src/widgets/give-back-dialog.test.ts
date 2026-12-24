@@ -4377,7 +4377,7 @@ describe("sending", () => {
         ["who may approve is unread", "approvers", NOT_RECORDED],
         ["this device cannot save it", "storage", NOT_RECORDED],
         ["a fiscal conflict", CONFLICT, `${t("recovery.issuance_stopped")} ${NOT_RECORDED}`],
-        ["the clock", { code: "clock.unconfirmed" }, `${UNCONFIRMED} ${NOT_RECORDED}`],
+        ["the clock", { code: "clock.unconfirmed" }, UNCONFIRMED],
         ["no known cause", { code: "server.internal" }, codeMessage("server.internal", "en")],
         [
           "the corrective's way",
@@ -4489,6 +4489,25 @@ describe("sending", () => {
           ? "Part of this order has already been refunded."
           : t("cancel_item.refund_at_till");
       await vi.waitFor(() => expect(text(root(el))).toContain(words));
+    });
+
+    it.each([
+      ["cancelled", "The order is cancelled."],
+      ["refunded", "Part of this order has already been refunded."],
+    ])("says a pressed cancellation is refused as already %s", async (reasonCode, words) => {
+      const api = withView({ ways: [CARD], refundIds: [] });
+      const { el } = await mount(api, undefined, "collection-7");
+      await reason(el, "complaint");
+      await openRefundMethod(el);
+      await vi.waitFor(() => expect(submit(el).variant).toBe("danger"));
+      api.giveBack.mockRejectedValueOnce({
+        code: "management.request_invalid",
+        field: "cancelCollectionId",
+        reason: reasonCode,
+        status: 400,
+      });
+      submit(el).click();
+      await vi.waitFor(() => expect(bottom(el)).toBe(words));
     });
 
     it.each([false, true])(

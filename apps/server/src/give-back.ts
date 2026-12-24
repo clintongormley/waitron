@@ -18,6 +18,7 @@ import {
 import { AppError, centsToDecimal, hasCode, type SaleId } from "@waitron/shared";
 import { refundApprovedCorrection, refundApprovesCorrection } from "./advance-reopening.js";
 import { invalid } from "./bill-allocation.js";
+import { checkCollectionCancellation } from "./collection-cancel.js";
 import { correctionPaymentSales } from "./correction-payments.js";
 import { sameCorrectiveDelivery } from "./corrective-delivery.js";
 import { resolveTransactionScope } from "./find-bill-transactions.js";
@@ -485,6 +486,16 @@ export async function giveBack(
   }
 
   await refuseReopenedBills(tx, (await resolveTransactionScope(tx, saleId)).workingOrderIds);
+  // First, so a second cancel of one order is refused as cancelled, not for the first one's refund.
+  if (ask.request.cancelCollectionId !== undefined)
+    await checkCollectionCancellation(
+      tx,
+      saleId,
+      ask.request.cancelCollectionId,
+      ask.request,
+      cents(ask.request.amount),
+      cents(ask.request.extra),
+    );
   // A hand-keyed card's money has already gone back on its terminal, so its record is not refused for
   // a refund its window had not read; what it gives must still fit the receipt.
   if (!ask.manualConfirmed || ask.request.way === "cash")

@@ -214,7 +214,7 @@ export function sendRefusalText(
   const text = refusal.another
     ? t("give_back.another_refund")
     : refusalText(refusal, fullInvoice, view);
-  if (manualConfirmed && code !== "server.internal")
+  if (manualConfirmed && !["server.internal", "clock.unconfirmed"].includes(code))
     return `${text} ${t("give_back.not_recorded")}`;
   if (refusal.another) return `${text} ${t("give_back.another_not_made")}`;
   const conflict = code === "sif.allocation_invalid" && recoveryText(refusal) !== null;

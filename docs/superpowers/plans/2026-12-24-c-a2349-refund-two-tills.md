@@ -81,7 +81,7 @@ The window stays open and reads the receipt again, with the button busy and no r
 - **Separate terminal, once staff confirmed they refunded there:** a refused record never says that nothing was refunded, nor "Yours was not made.". It gives the reason where that reads true, then "The refund could not be recorded.". The same when that record's answer was lost and it is sent again; if the receipt cannot be read then, that sentence heads the result. A failure with no known cause says only "Request unsuccessful, please try again.", and a refusal that does not show whether the record was written keeps **Send again**.
 - **A lost press sent again while the window already shows a refund under way:** the window ends with "Nothing was refunded" and only "What can be refunded on this receipt changed since it was checked.", as before (a separate terminal's record: the point above).
 - **Refund the rest:** only "What can be refunded on this receipt changed since it was checked."
-- **Cancelling a paid collection (#7080):** the window reads the receipt again and says that window's own reason, such as "Part of this order has already been refunded."
+- **Cancelling a paid collection (#7080):** the box checks the order before it looks for unseen refunds, so the window says that window's own reason: "The order is cancelled." or "Part of this order has already been refunded."
 
 Otherwise the button stays on, and the next press sends the new list. No sentence gives advice.
 
