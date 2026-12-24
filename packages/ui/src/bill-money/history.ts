@@ -38,6 +38,7 @@ interface HistoryRefund {
 export interface HistoryPayment extends BillMoneyPayment {
   state: "pending" | "received" | "declined" | "failed";
   method: keyof typeof PAYMENT_METHODS;
+  entry?: string | null;
   by?: string;
   cardLast4?: string;
   keptTip?: string;
@@ -109,9 +110,11 @@ export function paymentHistory<P extends HistoryPayment>(
       payment.state === "received" || payment.canChoose || payment.readerChoice === "count-paid"
         ? undefined
         : payment.state,
-      payment.state === "declined" || payment.state === "failed"
-        ? t(payment.state === "declined" ? "bill_pay.state_declined" : "bill_pay.state_failed")
-        : undefined,
+      payment.state === "pending" && payment.entry === "online"
+        ? t("bill_pay.online_pending")
+        : payment.state === "declined" || payment.state === "failed"
+          ? t(payment.state === "declined" ? "bill_pay.state_declined" : "bill_pay.state_failed")
+          : undefined,
     );
     events.push({
       at,
