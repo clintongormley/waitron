@@ -841,8 +841,7 @@ export class CustomerMenuPage extends LitElement {
                     ${member.description ? html`<p class="description">${member.description}</p>` : nothing}
                     ${hasCautionedChoice(member, this.excluded) ? html`<p class="description" lang=${words.language}>${words.text.checkChoices}</p>` : nothing}
                     <p class="price">${dishPrice(member, menu.language)}</p>
-                    ${soldOut ? html`<strong class="choice-caution" lang=${words.language}>${words.text.soldOut}</strong>` : nothing}
-                    ${!soldOut && basket && member.counted === false ? html`<strong class="choice-caution" lang=${words.language}>${words.text.measuredUnavailable}</strong>` : nothing}
+                    ${soldOut || (basket && member.counted === false) ? html`<strong class="choice-caution" lang=${words.language}>${soldOut ? words.text.soldOut : words.text.measuredUnavailable}</strong>` : nothing}
                   </div>
                   ${onPhoto ? nothing : control}
                 </div>
