@@ -42,6 +42,7 @@ import {
   floorPlans,
   floorResetTables,
   orderGroups,
+  units,
   workingOrderLines,
   workingOrders,
 } from "@waitron/db";
@@ -64,6 +65,7 @@ import {
   submit,
   onSecondBill,
   setupVenue,
+  ticketsOf,
 } from "./testing/order-groups.test-support.js";
 import { moveBill } from "./testing/move-bill-fixture.js";
 import { markServed } from "./working-order-serving.js";
@@ -2036,4 +2038,34 @@ it("keeps the first sent bill through Off without dispatching another dish", asy
   expect(await checkTableOrder(deps, pass, next)).toMatchObject(closed);
   expect(await send(next)).toMatchObject(closed);
   expect(await firedTicketLineIds(fresh.partyId!)).toEqual(first.lineIds);
+});
+
+it("sends two 200 g cuts to the kitchen once and keeps them separate on the table bill", async () => {
+  const { v, seat, visit, body, deps } = await orderFixture();
+  const menuVersionId = await inTx(async (tx) => {
+    const [kg] = await tx.select().from(units).where(eq(units.seedKey, "kg"));
+    await updateProduct(tx, v.productId.fish, { unitId: kg!.id });
+    return publishWorkingMenu(tx, (await VENUE_SERVICE.resolveZoneMainMenu(tx, v.zoneId, at))!);
+  });
+  const request = {
+    ...body,
+    menuVersionId,
+    expectedTotal: "7.20",
+    dishes: ["a", "b"].map((key) => ({
+      ...body.dishes[0]!,
+      key,
+      menuItemId: v.offer("fish"),
+      quantity: 0.2,
+    })),
+  };
+  const send = () => placeTableOrder({ ...deps, serving: () => true }, visit.pass, request);
+  const first = await send();
+  if ("error" in first) throw new Error(JSON.stringify(first));
+  const cut = { quantity: 0.2, hardwareUnit: "kg", price: "3.60" };
+  expect(first.table.bill).toMatchObject({ total: "7.20", courses: [{ dishes: [cut, cut] }] });
+  expect(await send()).toEqual(first);
+  expect(await ticketsOf(seat.partyId)).toMatchObject([
+    { quantity: 200, firedAt: expect.anything() },
+    { quantity: 200, firedAt: expect.anything() },
+  ]);
 });
