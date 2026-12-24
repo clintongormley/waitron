@@ -1216,6 +1216,13 @@ export const ALERT_MESSAGES: Readonly<
       "gl-ES": "Pagouse de máis en 1 conta e aínda non se resolveu.",
     },
   },
+  "bill.collection_refund_owed": {
+    en: "Order {orderNumber} was cancelled. {amount:money} is still owed.",
+    es: "Se canceló el pedido {orderNumber}. Quedan {amount:money} por devolver.",
+    "gl-ES": "Cancelouse o pedido {orderNumber}. Quedan {amount:money} por devolver.",
+    "ca-ES": "S’ha cancel·lat la comanda {orderNumber}. Queden {amount:money} per retornar.",
+    "ca-ES-valencia": "S’ha cancel·lat la comanda {orderNumber}. Queden {amount:money} per tornar.",
+  },
   "bill.excess_refund": {
     en: "Refunds on a payment for invoice {invoice} exceeded the payment by {amount:money}.",
     es: "Se devolvieron {amount:money} de más en un pago de la factura {invoice}.",

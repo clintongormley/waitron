@@ -2,7 +2,7 @@ import { formatInvoiceNumber } from "@waitron/core";
 import { readVenueClock } from "@waitron/db";
 import type { AlertSource, OngoingAlert } from "@waitron/module";
 import { businessDayAt, businessDayBounds, centsToDecimal } from "@waitron/shared";
-import { excessRefunds } from "./closed-bill-money.js";
+import { collectionRefundsOwed, excessRefunds } from "./closed-bill-money.js";
 import { outstandingBills } from "./overpaid-bills.js";
 
 export function overpaidBillAlertSource(): AlertSource {
@@ -40,6 +40,16 @@ export function overpaidBillAlertSource(): AlertSource {
             invoice: formatInvoiceNumber(row.code, row.number),
             amount: centsToDecimal(row.excess),
           },
+        });
+      }
+      for (const { orderId, orderNumber, since, owed } of collectionRefundsOwed(tx)) {
+        alerts.push({
+          key: `bill.collection_refund_owed:${orderId}`,
+          severity: "error",
+          code: "bill.collection_refund_owed",
+          screen: "orders",
+          since,
+          params: { orderId, orderNumber, amount: centsToDecimal(owed) },
         });
       }
       return alerts;

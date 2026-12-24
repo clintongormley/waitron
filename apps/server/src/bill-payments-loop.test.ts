@@ -1,3 +1,4 @@
+import { overpaidBillAlertSource } from "./overpaid-bill-alert.js";
 import { chooseVenuePrinters, receiptPrinter as newPrinter } from "./testing/venue-printing.js";
 import { parseSetMenuWireLines } from "./set-menu-wire-lines.js";
 import { setMenuOnFullMenu } from "./testing/set-menu-bill-fixture.js";
@@ -50,6 +51,7 @@ import {
   insertFailedPayment,
   payments,
   recordRefund,
+  claimAbandonedCapture,
 } from "@waitron/payments";
 import { createPrinter } from "@waitron/printing";
 import { decimal, quoteLiteral, workingOrderId as brandWorkingOrderId } from "@waitron/shared";
@@ -1816,6 +1818,87 @@ it.each(["unpaid", "cancelled", "clock", "retry"])(
     }
   },
 );
+
+it("keeps a cancelled collection in the bell from decline until the balance is repaid", async () => {
+  const { id } = await scheduledPayment(new Date());
+  await settle();
+  const late = await customerPayment(id, "failed", 2500, 2500);
+  await settle();
+  expect(await stateOf(late.paymentId)).toBe("failed");
+  const [sale] = venue.db.all<{ saleId: string; tenderId: string; orderNumber: number }>(
+    sql`select t.sale_id as saleId,t.id as tenderId,o.order_number as orderNumber
+        from working_orders o join sales s on s.working_order_id=o.id
+        join tenders t on t.sale_id=s.id where o.id=${id}`,
+  );
+  const now = new Date();
+  const at = now.toISOString();
+  const [charge] = await venue.db
+    .select()
+    .from(payments)
+    .where(eq(payments.billPaymentId, late.paymentId));
+  expect(
+    await inTx(venue, (tx) =>
+      claimAbandonedCapture(tx, {
+        provider: "sumup",
+        paymentRef: charge!.paymentRef,
+        checkoutId: charge!.checkoutId!,
+        externalRef: charge!.externalRef!,
+        amount: decimal("25.00"),
+        at: now,
+        settledAt: now,
+      }),
+    ),
+  ).toMatchObject({ workingOrderId: id });
+  venue.db.run(sql`update collection_schedule set cancelled_at=${at} where order_id=${id}`);
+  const read = async () =>
+    (await inTx(venue, (tx) => overpaidBillAlertSource().read({ tx, now }))).filter(
+      (row) => row.code === "bill.collection_refund_owed" && row.params?.orderId === id,
+    );
+  const refund = {
+    saleId: sale!.saleId,
+    tenderId: sale!.tenderId,
+    nodeId: venue.cfg.nodeId,
+    requestedBy: venue.operatorId,
+    authorizedBy: venue.adminId,
+    source: "device",
+    deviceId: venue.device2Id,
+    fingerprint: "collection",
+    reason: "error",
+    method: "card",
+  } as const;
+  const [pending] = await venue.db
+    .insert(refunds)
+    .values({
+      ...refund,
+      submissionId: randomUUID(),
+      appliedAmount: 2500,
+      state: "pending",
+      provider: "sumup",
+      providerPaymentRef: randomUUID(),
+    })
+    .returning();
+  expect(await read()).toEqual([]);
+  await venue.db
+    .update(refunds)
+    .set({ state: "failed", failedAt: at })
+    .where(eq(refunds.id, pending!.id));
+  expect(await read()).toMatchObject([
+    { screen: "orders", since: at, params: { orderNumber: sale!.orderNumber, amount: "25.00" } },
+  ]);
+  const repay = (appliedAmount: number) =>
+    venue.db.insert(refunds).values({
+      ...refund,
+      submissionId: randomUUID(),
+      appliedAmount,
+      state: "completed",
+      manual: true,
+      completedAt: at,
+    });
+  await repay(500);
+  expect(await read()).toMatchObject([{ params: { amount: "20.00" } }]);
+  await repay(2000);
+  expect(await read()).toEqual([]);
+});
 
 it("removes a cancelled collection with a kitchen ticket and refuses a stale handover", async () => {
   const { id } = await scheduledPayment(new Date());
