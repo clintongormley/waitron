@@ -16,7 +16,6 @@ import {
   AppError,
   centsToDecimal,
   decimal,
-  decimalToCents,
   decimalToThousandths,
   thousandthsToDecimal,
   type ErrorCode,
@@ -46,7 +45,7 @@ import type { OriginConfig } from "./trading-context.js";
 import { invalid } from "./bill-allocation.js";
 import { readBillFigures, refuseBillHoldingMoney } from "./bill-payment-rows.js";
 import { readBillAdvances } from "./bill-advances.js";
-import { reopenedOverpaid } from "./reopened-bill-money.js";
+import { reopenedMoneyAt, reopenedOverpaid } from "./reopened-bill-money.js";
 import type { OrderAttendance } from "./working-order-context.js";
 import { partyFamily, partyRevision, requireOpenParty, runServiceCommand } from "./parties.js";
 import { finishTable, readFamilyOwing, requirePartyClosingEdits } from "./party-close.js";
@@ -93,8 +92,8 @@ export interface FinishRefund {
   receiptListed?: { fullInvoice: boolean; saleId: string };
 }
 
-/** `open` when a bill comes to less than its payments on account: it stays reopened, and the table
- * open, until its refund closes it. */
+/** `open` when a bill comes to less than its payments on account and what was already given back: it
+ * stays reopened, and the table open, until its refund closes it. */
 export type FinishPartyAnswer = { state: "closed" | "open"; refunds?: FinishRefund[] };
 
 export async function finishPartyService(
@@ -285,7 +284,7 @@ async function finish(
       }
       for (const dish of ticked) await cancel(dish, "remove_charge");
       const { due } = await readBillFigures(tx, billId, await readBillAdvances(tx, [billId]));
-      if (decimalToCents(due) < 0) {
+      if ((await reopenedMoneyAt(tx, billId, due))!.due < 0) {
         await refuseGoodwillGivenAway(tx, deps, deviceCfg, billId);
         waiting.add(billId);
       } else await closeSettledReopenedBill(tx, deps, deviceCfg, billId, args.operatorId, true);

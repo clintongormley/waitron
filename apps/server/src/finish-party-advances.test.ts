@@ -308,6 +308,20 @@ describe("Finish with a dish never served", () => {
     expect(bills.keptAndDeclared(billId)).toEqual({ kept: 2790, declared: 2790 });
   });
 
+  it("gives a dish back from a payment on account after another dish took the ordinary money", async () => {
+    const pays = ["own cash 20.00", "cash 8.90"];
+    const { billId, partyId } = await paidTable(pays, [BREAD]);
+    await dishBack(billId, CROQUETTES, "7.80");
+    expect((await finish(partyId, [billId], [BREAD])).json).toEqual({
+      state: "open",
+      refunds: [{ billId, overpaid: "2.20" }],
+    });
+    await press(billId, pays, "cash: 2.20 of own cash 20.00");
+    expect(bills.keptAndDeclared(billId)).toEqual({ kept: 1890, declared: 1890 });
+    expect((await finish(partyId, [billId], [])).json).toEqual({ state: "closed" });
+    expect(await bills.integrityIssues()).toEqual([]);
+  });
+
   it("never offers a booking's payment", async () => {
     const at = { ...advanceVenue, offerFor: () => advanceVenue.offerFor("Salad bowl") };
     const booked = { quantity: "5", amount: "50.00" };
