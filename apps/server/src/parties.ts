@@ -263,7 +263,7 @@ export function moduleCoreServices(
  */
 export async function insertPartyBill(
   tx: Transaction,
-  cfg: OriginConfig,
+  cfg: Parameters<typeof createOpenOrder>[1],
   partyId: string,
   keepDining?: Dining,
 ): Promise<string> {

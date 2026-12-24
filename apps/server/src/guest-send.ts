@@ -19,11 +19,13 @@ import {
   ALLERGEN_CODES,
   AppError,
   canonicalAllergens,
+  normalisePartyName,
+  PARTY_NAME_MAX,
   isValidGuestCount,
   isUuid,
 } from "@waitron/shared";
 import { bodyId, invalid, object } from "./menu-request-fields.js";
-import { requireBillOfParty, runServiceCommand } from "./parties.js";
+import { insertPartyBill, requireBillOfParty, runServiceCommand } from "./parties.js";
 import type { KeyRing } from "@waitron/credentials";
 import { answer, refuse, type CollectionDeps } from "./collection-send.js";
 import { currentGuestMenu, guestTableHeader } from "./guest-table.js";
@@ -66,6 +68,7 @@ export async function tableOrderTarget(
   billId: string | undefined,
   send: boolean,
   booking?: TableDeps["booking"],
+  knownSeated = false,
 ) {
   const visit = await resolveVisit(tx, ring, pass, at.getTime(), billId);
   if (visit.error !== undefined) {
@@ -86,8 +89,13 @@ export async function tableOrderTarget(
   );
   if (header.ordering.state !== "open") refuse(409, "table.not_open", header.ordering);
   if (header.payFirst) refuse(409, "ordering.not_open", { state: "off", opensAt: null });
-  if (!billId && (visit.partyId === null || ("scannedFree" in visit && visit.scannedFree))) {
-    if (send && visit.partyId) {
+  if (!billId) {
+    if (
+      visit.partyId &&
+      (!visit.bills.length || (!knownSeated && visit.bills.every((bill) => bill.paid)))
+    )
+      invalid("table.bill");
+    if (send && !knownSeated && "scannedFree" in visit && visit.scannedFree && visit.partyId) {
       const current = await tableSummary(ring)(tx, pass, at);
       if ("table" in current && current.table) refuse(409, "table.seated", current.table);
     }
@@ -101,7 +109,7 @@ export async function tableOrderTarget(
       menu: selection.menu,
     };
   }
-  if (!billId || !visit.partyId) refuse(400, "request.invalid", { field: "table.bill" });
+  if (!visit.partyId) refuse(400, "request.invalid", { field: "table.bill" });
   if (visit.billId !== billId || visit.bills.some((b) => b.billId === billId && b.paid))
     refuse(409, "bill.closed", { billId });
   if (send) {
@@ -182,6 +190,7 @@ export async function quoteTableOrder(
   Awaited<ReturnType<typeof tableOrderTarget>> &
     Awaited<ReturnType<typeof quoteGuestBasket>> & {
       party: ReturnType<typeof partyAnswer>;
+      billName: string | null;
       guestPosition: number;
     }
 > {
@@ -192,16 +201,30 @@ export async function quoteTableOrder(
   const bill = object(row.bill, "table.bill");
   const starting = "newBill" in bill;
   only(bill, [starting ? "newBill" : "billId"]);
+  let billName: string | null = null;
+  let knownSeated = false;
   if (starting) {
     const next = object(bill.newBill, "table.bill.newBill");
     only(next, ["name", "knownSeated"]);
     if (next.name !== null && typeof next.name !== "string") invalid("table.bill.newBill.name");
+    if (next.name && next.name.trim().length > PARTY_NAME_MAX) invalid("table.bill.newBill.name");
+    billName = normalisePartyName(next.name?.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, " "));
     if (typeof next.knownSeated !== "boolean") invalid("table.bill.newBill.knownSeated");
+    knownSeated = next.knownSeated;
   }
   const id = starting ? undefined : bodyId(bill.billId, "billId");
   const at = deps.now();
   if (starting && send) await ensureToday(tx, deps.removals ?? [], at);
-  const target = await tableOrderTarget(tx, deps.ring, pass, at, id, send, deps.booking);
+  const target = await tableOrderTarget(
+    tx,
+    deps.ring,
+    pass,
+    at,
+    id,
+    send,
+    deps.booking,
+    knownSeated,
+  );
   const party = partyAnswer(row.party);
   if (send && target.header.askGuests && party?.guests == null)
     refuse(409, "table.guests_needed", {});
@@ -244,7 +267,7 @@ export async function quoteTableOrder(
     if (missedWarning(row.warnings, quote.warnings) || quote.differences.length)
       refuse(409, "order.changed", quote);
   }
-  return { ...result, ...target, party, guestPosition: saved.guests.length + 1 };
+  return { ...result, ...target, party, billName, guestPosition: saved.guests.length + 1 };
 }
 
 function tableAnswer<T>(work: () => Promise<T>) {
@@ -280,11 +303,19 @@ export function placeTableOrder(
       return runTableSubmission(tx, pass, value, async (body) => {
         const order = await quoteTableOrder(tx, { ...deps, now: () => at }, pass, body, true);
         const { phoneId, header, party, guestPosition, requested, courses } = order;
-        const { partyId, billId } =
+        const { partyId, billId: existing } =
           order.tableId !== undefined && !order.partyId && party?.guests != null
             ? await seatGuests(tx, deps.cfg, order.tableId, order.previous, party.guests, at)
             : order;
-        if (!billId || !partyId) invalid("table.bill");
+        if (!partyId) invalid("table.bill");
+        const billId =
+          existing ??
+          (await insertPartyBill(
+            tx,
+            { ...deps.cfg, origin: { source: "customer", deviceId: null } },
+            partyId,
+          ));
+        if (order.billName) await VENUE_SERVICE.setBillName(tx, billId, order.billName);
         if (party) {
           if (party.guests !== null)
             await tx

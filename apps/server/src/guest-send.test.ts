@@ -1,3 +1,4 @@
+import { recordTableSettlement } from "./till-sale.js";
 import { defaultLayout } from "./testing/floor-sets.js";
 import { bookings } from "@waitron/bookings";
 import { ALLERGEN_NAMES, KITCHEN_ALLERGY_WORDS } from "./i18n/kitchen-allergy.js";
@@ -296,26 +297,91 @@ it("quotes a first order but returns the current table if staff seated it after 
     error: { code: "table.seated", params: { guests: 3, bills: [{ billId: tabId }] } },
   });
   expect(await checkTableOrder(later, pass, start)).toMatchObject({ total: "22.00" });
-  expect(await send((await scan(free.id, after)).pass)).toEqual({
-    status: 400,
-    error: { code: "request.invalid", params: { field: "table.bill" } },
-  });
   expect(await inTx((tx) => tableSummary(ring)(tx, pass, after))).toMatchObject({
     table: { bills: [{ billId: tabId }] },
   });
+  expect(
+    await placeTableOrder({ ...later, serving: () => true }, pass, {
+      ...start,
+      submissionId: randomUUID(),
+      table: {
+        party: { guests: 3, allergies: [] },
+        bill: { newBill: { knownSeated: true, name: "   " } },
+      },
+    }),
+  ).toMatchObject({ table: { bills: [{ billId: tabId }, { name: null }] } });
+  const seated = await scan(free.id, after);
+  expect(await checkTableOrder(later, seated.pass, start)).toMatchObject({ total: "22.00" });
+  expect(await send(seated.pass)).toMatchObject({
+    table: { bill: { number: 3, total: "22.00" }, bills: [{ billId: tabId }, {}, {}] },
+  });
 });
 
-it("requires seating and a staff bill and rejects malformed guest answers", async () => {
+it("keeps a phone bill name on one line for staff", async () => {
+  const { v, seat, visit, body, deps } = await orderFixture();
+  await submit(v, seat.partyId, [{ release: "fire", lines: [line(v, "beer")] }]);
+  const newBill = { name: " Ana\r\n\t\u0000Lee\u2028Smith ", knownSeated: true };
+  const result = await placeTableOrder({ ...deps, serving: () => true }, visit.pass, {
+    ...body,
+    table: { bill: { newBill }, party: null },
+  });
+  expect(result).toMatchObject({ table: { bills: [{}, { name: "Ana Lee Smith" }] } });
+});
+
+it("starts a named bill only with its first order and replays it once", async () => {
+  const { v, seat, visit, body, deps } = await orderFixture();
+  await submit(v, seat.partyId, [{ release: "fire", lines: [line(v, "beer")] }]);
+  const start = (name: string) => ({
+    ...body,
+    table: { bill: { newBill: { name, knownSeated: true } }, party: null },
+  });
+  const read = () => inTx((tx) => tableSummary(ring)(tx, visit.pass, at, seat.tabId));
+  const before = await read();
+  if (!("table" in before) || !before.table?.bill) throw new Error("Missing original bill");
+  expect(await checkTableOrder(deps, visit.pass, start("x".repeat(41)))).toMatchObject({
+    status: 400,
+    error: { params: { field: "table.bill.newBill.name" } },
+  });
+  const request = start("  Ana  ");
+  expect(await checkTableOrder(deps, visit.pass, request)).toMatchObject({ total: "22.00" });
+  expect(await read()).toEqual(before);
+  const send = () => placeTableOrder({ ...deps, serving: () => true }, visit.pass, request);
+  const write = vi
+    .spyOn(VENUE_SERVICE, "setBillName")
+    .mockRejectedValueOnce(new Error("write failed"));
+  try {
+    await expect(send()).rejects.toThrow("write failed");
+  } finally {
+    write.mockRestore();
+  }
+  expect(await read()).toEqual(before);
+  const first = await send();
+  expect(first).toMatchObject({
+    table: {
+      bill: { number: 2, total: "22.00" },
+      bills: [{ billId: seat.tabId }, { name: "Ana" }],
+    },
+  });
+  expect(await send()).toEqual(first);
+  expect(
+    await db.select().from(workingOrders).where(eq(workingOrders.billName, "Ana")),
+  ).toMatchObject([{ partyId: seat.partyId, source: "customer", deviceId: null }]);
+  expect(await read()).toMatchObject({
+    table: {
+      bill: before.table.bill,
+      bills: [{ billId: seat.tabId }, { name: "Ana" }],
+    },
+  });
+});
+
+it("requires seating in staff mode and rejects malformed guest answers", async () => {
   const { v, visit, quoteFirst: start, body, deps } = await orderFixture();
   const free = await inTx((tx) => createTable(tx, { label: "Free", zoneId: v.zoneId }));
   expect(await checkTableOrder(deps, (await scan(free.id)).pass, start)).toEqual({
     status: 409,
     error: { code: "table.not_open", params: { state: "not_seated", bookedFor: null } },
   });
-  expect(await checkTableOrder(deps, visit.pass, start)).toEqual({
-    status: 400,
-    error: { code: "request.invalid", params: { field: "table.bill" } },
-  });
+  expect(await checkTableOrder(deps, visit.pass, start)).toMatchObject({ total: "22.00" });
   for (const [party, field] of [
     [{ guests: 0, allergies: [] }, "guests"],
     [{ guests: 2, allergies: ["invalid"] }, "allergies"],
@@ -784,7 +850,7 @@ it("uses the first phone count when staff left it blank", async () => {
 });
 
 it("hides the previous party and rechecks Finish when they order again", async () => {
-  const { v, seat, visit, quoteFirst: start, body, deps } = await orderFixture();
+  const { seat, visit, quoteFirst: start, body, deps } = await orderFixture();
   await db.update(floorZones).set({ tableOrdering: "on_their_own" });
   await db
     .update(workingOrders)
@@ -807,15 +873,11 @@ it("hides the previous party and rechecks Finish when they order again", async (
     table: { ...hidden, ordering: { state: "open" } },
   });
   expect(await checkTableOrder(deps, fresh.pass, start)).toMatchObject({ total: "22.00" });
-  const expectedPartyRevision = await revisionOf(seat.partyId);
-  const { billId } = await inTx((tx) =>
-    createPartyBill(tx, v.cfg, seat.partyId, { expectedPartyRevision }),
-  );
   expect(
     await placeTableOrder({ ...deps, serving: () => true }, visit.pass, {
       ...body,
       submissionId: randomUUID(),
-      table: { ...body.table, bill: { billId } },
+      table: { ...body.table, bill: { newBill: { knownSeated: true, name: null } } },
     }),
   ).toHaveProperty("lineIds");
   expect(await read(fresh.pass)).toMatchObject({
@@ -991,7 +1053,7 @@ it.each(["station", "limit"])(
 it.each(["served", "moved"])(
   "seats new guests after the last bill is %s without sharing their bill",
   async (reason) => {
-    const { v, seat, visit, sendFirst: start, deps } = await orderFixture();
+    const { v, seat, visit, body, sendFirst: start, deps } = await orderFixture();
     await db.update(floorZones).set({ tableOrdering: "on_their_own" });
     await submit(v, seat.partyId, [{ release: "fire", lines: [line(v, "flan", "2")] }]);
     const lineIds = await firedTicketLineIds(seat.partyId);
@@ -1025,6 +1087,17 @@ it.each(["served", "moved"])(
         status: 400,
         error: { code: "request.invalid", params: { field: "table.bill" } },
       });
+      await inTx((tx) => recordTableSettlement(tx, seat.tabId));
+      const late = await scan(seat.tableId);
+      expect(
+        await placeTableOrder({ ...deps, serving: () => true }, late.pass, {
+          ...start,
+          table: { ...start.table, bill: { newBill: { name: null, knownSeated: true } } },
+        }),
+      ).toMatchObject({
+        status: 400,
+        error: { code: "request.invalid", params: { field: "table.bill" } },
+      });
       await inTx(async (tx) =>
         markServed(
           tx,
@@ -1046,6 +1119,13 @@ it.each(["served", "moved"])(
     const read = (billId?: string) =>
       inTx((tx) => resolveVisit(tx, ring, visit.pass, at.getTime(), billId));
     expect(await read()).toMatchObject({ status: 410, error: "visit.ended" });
+    expect(
+      await placeTableOrder({ ...deps, serving: () => true }, visit.pass, {
+        ...body,
+        submissionId: randomUUID(),
+        table: { ...body.table, bill: { newBill: { knownSeated: true, name: null } } },
+      }),
+    ).toMatchObject({ status: 410, error: { code: "visit.ended" } });
     if (reason === "moved") {
       expect(await read(seat.tabId)).toMatchObject({
         partyId: destination.partyId,
