@@ -460,7 +460,7 @@ guardes i es reinicie. Comprova la connexió a **Sistema → Serveis al núvol**
 
 Fins que guardes el local, pots tornar a iniciar la sessió si caduca o si canvies de dispositiu. En un
 altre dispositiu, obri la configuració a la mateixa adreça i torna a introduir les dades de
-l’administrador. En tornar a començar, acaba l’inici de sessió anterior.
+l’administrador. En tornar a començar, l’inici de sessió anterior deixa de ser vàlid.
 
 Si el compte de prova de Cloud té una sola empresa espanyola sense NIF ni locals, escriu el nom
 a **Nom del local** o el carrer i el número a la primera línia de l’adreça. Tria un suggeriment,

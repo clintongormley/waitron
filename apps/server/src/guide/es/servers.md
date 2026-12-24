@@ -469,9 +469,9 @@ Waitron Cloud**, elige esa opción e inicia sesión o crea una cuenta. La config
 el formulario del local, en la misma pestaña. El servidor conecta el local con Cloud después de que
 lo guardes y se reinicie. Comprueba la conexión en **Sistema → Servicios Cloud**.
 
-Hasta que guardes el local, puedes volver a iniciar sesión si caduca o si cambias de dispositivo.
-En otro dispositivo, abre la configuración en la misma dirección e introduce de nuevo los datos del
-administrador. Al empezar de nuevo, termina el inicio de sesión anterior.
+Hasta que guardes el local, puedes volver a iniciar sesión si la sesión caduca o si cambias de
+dispositivo. En otro dispositivo, abre la configuración en la misma dirección e introduce de nuevo
+los datos del administrador. Al empezar de nuevo, el inicio de sesión anterior deja de ser válido.
 
 Si tu cuenta de pruebas de Cloud tiene una sola empresa española, sin NIF ni locales, escribe el
 nombre en **Nombre del local** o la calle y el número en **Dirección (línea 1)**. Elige una sugerencia,
