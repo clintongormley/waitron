@@ -58,7 +58,9 @@ export type TablePress = {
 };
 
 export type PaymentPress =
-  TablePress | { submissionId: string; expectedTotal: string } | { paymentId: string; leave?: true };
+  | TablePress
+  | { submissionId: string; expectedTotal: string }
+  | { paymentId: string; leave?: true };
 export type PaymentStatus = {
   state: "starting" | "waiting" | "paid" | "stopped" | "refunded";
   declined: boolean;
