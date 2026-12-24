@@ -31,7 +31,8 @@ print could not be queued) is emailed to the address its receipt was emailed to,
 (`deliverPartialCorrective`, `apps/server/src/partial-corrective.ts`; "where the correction a person's card leg
 files goes", `apps/server/src/invoice-correction-alerts.test.ts`). In a venue with no receipt printer that alert never
 clears: a reprint refuses `receipt.no_printer`, an email `invoice_delivery.full_invoice_required`, and the alert has no
-"handled" button. Once there is one, a reprint from Find a bill clears it when that print is done. Left for part 3e: choosing print or email, and seeing the address, on the refund sheet and
+"handled" button. Once there is one, a reprint from Find a bill clears it when that print is done. On a till with no receipt printer, the Refund sheet offers
+print or email for the correction of a reopened bill and fills in the known address (#6981). Left for part 3e: the same choice on
 Close without paying; an email choice for a receipt
 (`apps/server/src/give-back-plan.ts` refuses it); and emailing a listed corrected receipt from Find a bill. The
 reprint that clears the alert is marked as a copy although no original printed. The end-of-day close, and an unpaid departure or a Close without paying recorded on a
@@ -55,9 +56,10 @@ printer** in Print queue moves it (`reprintJobOn`, `apps/server/src/print-job-re
 Orders also refuses to print an ordinary full invoice while it waits on a switched-off printer
 (`invoice_delivery.active`). The dashboard's corrective remedy (`corrective-invoice`) is
 switched off and delivers nothing; switching it on must also deliver what it files.
-A reopened bill that closes by itself, or by Finish table's Cancel and refund, when it can neither email nor print
+A reopened bill that closes by itself, by Finish table's Cancel and refund, by **Change customer** or by **Make it a
+full invoice** (#7023), when it can neither email nor print, or when its print job cannot be saved,
 lists its correction as not delivered, but still records `closed_how = 'printed'` (`apps/server/src/bill-reopen-close.ts`).
-Finish table does not say so on the till; only **Alerts** does.
+Finish table, **Change customer** and **Make it a full invoice** do not say so on the till; only **Alerts** does.
 Close without paying (`apps/server/src/close-without-paying-cancel.ts`, `close-without-paying.ts`), Reopen to split
 (`apps/server/src/split-after-print.ts`) and Pay for items (`apps/server/src/pay-for-items.ts`, through
 `split-after-print.ts`) deliver a corrected receipt or credit through `deliverPartialCorrective`. Reopen to split and Pay
