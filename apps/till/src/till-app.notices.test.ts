@@ -320,7 +320,12 @@ describe("the staff notices an open till keeps", () => {
       "€12.50",
     ])
       expect(dialog.textContent).toContain(word);
-    expect(dialog.querySelector(".review-line [data-allergy]")?.textContent).toMatch(/milk/i);
+    expect
+      .soft(dialog.querySelector(".review-summary [data-allergy]")?.textContent)
+      .toBe("Allergic to: milk");
+    expect
+      .soft(dialog.querySelector(".review-line [data-allergy]")?.textContent)
+      .toBe("Contains: milk");
     const button = dialog.querySelector<HTMLElement>(`[data-answer="${kind}"]`)!;
     pastEarlyPress();
     await userEvent.click(button);

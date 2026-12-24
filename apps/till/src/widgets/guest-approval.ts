@@ -7,6 +7,7 @@ import { currentLocale, countText, fill, t } from "../i18n/t.js";
 import { billTotalPair } from "./bill-total-pair.js";
 import { countedNameText, quantityText } from "./dish-format.js";
 import { quantityCell, rowMore, rowQuantity, rowTextStyles } from "./row-text.js";
+import { containsList } from "./party-allergy-steps.js";
 import { trackDialog } from "./track-dialog.js";
 
 export const guestApprovalStyles = css`
@@ -71,7 +72,6 @@ export function guestApproval(
   close: () => void,
 ) {
   const locale = currentLocale();
-  const names = (codes: string[]) => codes.map((code) => allergenName(code, locale)).join(", ");
   const allergies = order.allergies ?? [];
   const money = (cents: number) => formatMoney(centsToDecimal(cents), locale);
   const { previous, reasons } = order;
@@ -89,7 +89,7 @@ export function guestApproval(
       ${reasons.includes("first") ? html`<div><strong>${t("table.first_online")}</strong></div>` : nothing}
       ${reasons.includes("dishes") ? html`<div><strong>${previous.dishes ? fill(t("table.more_items"), { before: String(previous.dishes), now: String(order.dishes) }) : fill(t("table.this_items"), { now: String(order.dishes) })}</strong></div>` : nothing}
       ${reasons.includes("cents") ? html`<div><strong>${previous.cents ? fill(t("table.more_money"), { before: money(previous.cents), now: money(order.cents) }) : fill(t("table.this_money"), { now: money(order.cents) })}</strong></div>` : nothing}
-      ${allergies.length ? html`<div data-allergy>${t("allergy.allergies_label")} ${names(allergies)}</div>` : nothing}
+      ${allergies.length ? html`<div data-allergy>${fill(t("allergy.guest_line"), { who: t("allergy.allergic_to"), list: allergies.map((code) => allergenName(code, locale).toLocaleLowerCase(locale)).join(", ") })}</div>` : nothing}
     </div>
     ${order.lines.map((line) => {
       const matches = allergies.filter((code) => Object.hasOwn(line.allergens, code));
@@ -98,7 +98,7 @@ export function guestApproval(
         <div>
           ${line.name}
           ${rowMore([...(line.variant ? [line.variant] : []), ...line.options, ...line.extras.map((extra) => countedNameText(String(extra.quantity), extra.name))])}
-          ${matches.length ? html`<div data-allergy>${names(matches)}</div>` : nothing}
+          ${matches.length ? html`<div data-allergy>${containsList(line.allergens, matches)}</div>` : nothing}
         </div>
         <span>${line.price === null ? nothing : formatMoney(line.price, locale)}</span>
       </div>`;
