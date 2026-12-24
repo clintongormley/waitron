@@ -44,6 +44,13 @@ nameRequired|Name is required.|Falta el nombre.|Falta el nom.|Falta o nome.
 invalidEmail|Invalid email address.|Correo electrónico no válido.|Correu electrònic no vàlid.|Correo electrónico non válido.
 tryAgain|Try again|Reintentar|Torna-ho a provar|Tentar de novo
 orderExpired|Order expired|Pedido caducado|Comanda caducada|Pedido caducado
+cancelOrder|Cancel order|Cancelar pedido|Cancel·la la comanda|Cancelar pedido
+keepOrder|Keep order|Mantener pedido|Mantén la comanda|Manter pedido
+confirmCancel|Yes, cancel order|Sí, cancelar pedido|Sí, cancel·la la comanda|Si, cancelar pedido
+cancelQuestion|Cancel this order?|¿Cancelar este pedido?|Vols cancel·lar aquesta comanda?|Cancelar este pedido?
+cannotCancel|This order can no longer be cancelled.|Ya no se puede cancelar este pedido.|Ja no es pot cancel·lar aquesta comanda.|Xa non se pode cancelar este pedido.
+cardReturn|{price} refunded to your card|Se han devuelto {price} a tu tarjeta|S’han retornat {price} a la teva targeta|Devolvéronse {price} á túa tarxeta
+restaurantReturn|The restaurant will return your money.|El restaurante te devolverá el dinero.|El restaurant et tornarà els diners.|O restaurante devolverache os cartos.
 orderCancelled|Order cancelled|Pedido cancelado|Comanda cancel·lada|Pedido cancelado
 statusUnavailable|Order status unavailable|Estado del pedido no disponible|Estat de la comanda no disponible|Estado do pedido non dispoñible
 cardDeclined|The payment didn't go through|El pago no se ha completado|El pagament no s’ha completat|Non se completou o pagamento

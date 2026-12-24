@@ -4,7 +4,12 @@ import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-re
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { html, render } from "lit";
 import { formMessage, formMessageStyles } from "@waitron/ui-core/components/wt-form-actions";
-import { receivedOrder, type OrderView } from "./collection-received.js";
+import {
+  cancelledOrder,
+  cancelCollection,
+  receivedOrder,
+  type OrderView,
+} from "./collection-received.js";
 import { collectionValue, saveCollectionValue, sendCollection } from "./collection-send.js";
 import {
   checkoutFor,
@@ -460,8 +465,80 @@ function showMenu(
             if (panel.isConnected && waiting) showPayment();
           }
         }
+        let cutoff: number | undefined;
+        let asking = false;
+        let cancelling = false;
+        let cancelError = "";
+        let submissionId: string | undefined;
+        const showCancelled = (view: OrderView) => {
+          stopLoading();
+          window.clearTimeout(cutoff);
+          render(
+            cancelledOrder(view, language, text, () => back(false)),
+            panel,
+          );
+        };
+        function showReceived(view: OrderView) {
+          const canCancel =
+            view.cancelUntil &&
+            Date.parse(view.at) < Date.parse(view.cancelUntil) &&
+            cancelError !== "cannotCancel";
+          if (!canCancel) asking = false;
+          const ask = (value: boolean) => {
+            asking = value;
+            cancelError = "";
+            showReceived(view);
+            panel.querySelector("wt-button")?.focus();
+          };
+          const send = async () => {
+            if (cancelling) return;
+            applied = ++issued;
+            cancelling = true;
+            showReceived(view);
+            const result = await cancelCollection(
+              key!,
+              (submissionId ??= crypto.randomUUID()),
+            ).catch(() => "checkFailed" as const);
+            cancelling = asking = false;
+            if (!panel.isConnected) return;
+            if (typeof result !== "string") return showCancelled(result);
+            cancelError = result;
+            showReceived(view);
+            void refresh();
+          };
+          render(
+            html`${receivedOrder(view, zone!, language, text)}
+            ${
+              cancelError
+                ? html`<style>
+                      ${formMessageStyles.cssText}</style
+                    >${formMessage(text[cancelError]!, "message")}`
+                : ""
+            }
+            ${
+              canCancel
+                ? html`${asking ? html`<p role="status">${text.cancelQuestion}</p>` : ""}
+                    <wt-foot-button-bar>
+                      ${
+                        asking
+                          ? html`<wt-button ?disabled=${cancelling} @click=${() => ask(false)}
+                                >${text.keepOrder}</wt-button
+                              >
+                              <wt-button ?loading=${cancelling} @click=${send}
+                                >${text.confirmCancel}</wt-button
+                              >`
+                          : html`<wt-button @click=${() => ask(true)}
+                              >${text.cancelOrder}</wt-button
+                            >`
+                      }
+                    </wt-foot-button-bar>`
+                : ""
+            }`,
+            panel,
+          );
+        }
         const refresh = watchPage(page, async (lifetime) => {
-          if (paying) return;
+          if (paying || cancelling) return;
           const sequence = ++issued;
           const signal = AbortSignal.any([lifetime, AbortSignal.timeout(10000)]);
           const current = () => {
@@ -476,6 +553,7 @@ function showMenu(
             if (!current()) return;
             stopLoading();
             waiting = false;
+            window.clearTimeout(cutoff);
             render(
               html`<p role="status">${message}</p>
                 ${reason === "retry" && ++failures === 1 ? null : html`<wt-button @click=${() => back(reason !== "ended")}>${text.backToMenu}</wt-button>`}`,
@@ -532,7 +610,7 @@ function showMenu(
               latest?.state === "stopped"
             )
               return back(false);
-            if (view.state === "cancelled") return unavailable(text.orderCancelled, "ended");
+            if (view.state === "cancelled") return showCancelled(view);
             if (view.state === "expired") return unavailable(text.orderExpired, "ended");
             if (view.state === "waiting_for_payment") {
               waiting = !!view.payBy && Date.parse(view.at) < Date.parse(view.payBy);
@@ -572,7 +650,17 @@ function showMenu(
               page.requestUpdate();
             }
             stopLoading();
-            render(receivedOrder(view, zone, language, text), panel);
+            window.clearTimeout(cutoff);
+            if (view.cancelUntil && Date.parse(view.at) < Date.parse(view.cancelUntil)) {
+              cutoff = window.setTimeout(
+                () => {
+                  view.cancelUntil = null;
+                  if (panel.isConnected && !cancelling) showReceived(view);
+                },
+                Date.parse(view.cancelUntil) - Date.parse(view.at),
+              );
+            }
+            showReceived(view);
             if (!confirmed) panel.querySelector("h2")?.focus();
             confirmed = true;
           } catch {

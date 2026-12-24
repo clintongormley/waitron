@@ -3060,3 +3060,135 @@ it("opens only public payment status in another collection tab while the bank is
     .toBe("Back to menu");
   expect(read.mock.calls.map(([url]) => url)).toEqual(Array(4).fill("/_order/api/payments/" + id));
 });
+
+function collectionCancellation(cancelUntil: string | null = "2026-12-24T11:15:00Z") {
+  atPath("/_order/o/private");
+  onTestFinished(() => {
+    vi.restoreAllMocks();
+    sessionStorage.removeItem("collection-order-key");
+  });
+  const order = {
+    state: "received",
+    language: "en",
+    number: 24,
+    at: "2026-12-24T11:00:00Z",
+    cancelUntil,
+    readyAt: "2026-12-24T11:30:00Z",
+    venue: { name: "Cafe", address: "Hill" },
+    dishes: [{ quantity: 2 }],
+    paid: "23.00",
+    refunded: null as string | null,
+    refundDeclined: null as { phone: string | null } | null,
+  };
+  const writes: RequestInit[] = [];
+  const response = { refuse: false, offline: false };
+  vi.spyOn(window, "fetch").mockImplementation(async (url, init) => {
+    if (url === "/_order/api/live/collect") return Response.json({ timeZone: "Europe/Madrid" });
+    if (url === "/_order/api/cancel") {
+      writes.push(init!);
+      if (response.offline) throw new TypeError("Offline");
+      if (response.refuse)
+        return Response.json({ error: { code: "order.cannot_cancel" } }, { status: 409 });
+      order.state = "cancelled";
+    }
+    return Response.json(order);
+  });
+  const main = openMenu(
+    "none",
+    {},
+    { ...menu, language: "en", ordering: { edition: "lunch", maxQuantity: 4 } },
+    undefined,
+    undefined,
+    { order: { place: "collect", label: "Collection" } },
+  );
+  const cancel = page.getByRole("button", { name: "Cancel order", exact: true });
+  return { main, order, writes, response, cancel };
+}
+
+it("confirms collection cancellation and shows only a confirmed card return", async () => {
+  const { main, order, writes, cancel } = collectionCancellation();
+  await expect.element(cancel, { timeout: 1500 }).toBeVisible();
+  await cancel.click();
+  await page.getByRole("button", { name: "Keep order" }).click();
+  expect(writes).toHaveLength(0);
+  await cancel.click();
+  await page.getByRole("button", { name: "Yes, cancel order" }).click();
+  await expect.poll(() => main.textContent).toContain("Order cancelled");
+  expect(main.textContent).not.toMatch(/refund|money|card/i);
+  expect(writes).toHaveLength(1);
+  expect(writes[0]?.method).toBe("POST");
+  expect(new Headers(writes[0]?.headers).get("Authorization")).toBe("Bearer private");
+  expect(JSON.parse(String(writes[0]?.body))).toEqual({
+    submissionId: expect.stringMatching(/^[\da-f-]{36}$/),
+  });
+  order.refunded = "22.50";
+  document.dispatchEvent(new Event("visibilitychange"));
+  await expect.poll(() => main.textContent).toContain("€22.50 refunded to your card");
+});
+
+it("reports a collection cancellation refusal", async () => {
+  const { main, cancel, response } = collectionCancellation();
+  await expect.element(cancel, { timeout: 1500 }).toBeVisible();
+  await cancel.click();
+  response.refuse = true;
+  await page.getByRole("button", { name: "Yes, cancel order" }).click();
+  await expect.poll(() => main.textContent).toContain("This order can no longer be cancelled.");
+  expect(cancel.query()).toBeNull();
+});
+
+it("shows the restaurant phone only while a declined collection refund is owed", async () => {
+  const { main, order } = collectionCancellation();
+  Object.assign(order, { state: "cancelled", refundDeclined: { phone: "+34 123" } });
+  document.dispatchEvent(new Event("visibilitychange"));
+  await expect
+    .poll(() => main.textContent, { timeout: 1500 })
+    .toContain("The restaurant will return your money.");
+  expect(main.querySelector('a[href^="tel:"]')?.getAttribute("href")).toBe("tel:+34 123");
+  order.refundDeclined = { phone: null };
+  document.dispatchEvent(new Event("visibilitychange"));
+  await expect.poll(() => main.querySelector('a[href^="tel:"]')).toBeNull();
+  expect(main.textContent).toContain("The restaurant will return your money.");
+  order.refundDeclined = null;
+  document.dispatchEvent(new Event("visibilitychange"));
+  await expect.poll(() => main.textContent).not.toContain("money");
+});
+
+it("closes collection cancellation at the box deadline even between reads", async () => {
+  const { order, cancel } = collectionCancellation();
+  await expect.element(cancel).toBeVisible();
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  order.cancelUntil = "2026-12-24T11:00:02Z";
+  document.dispatchEvent(new Event("visibilitychange"));
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+  await vi.advanceTimersByTimeAsync(1999);
+  expect(cancel.query()).toBeTruthy();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(cancel.query()).toBeNull();
+});
+
+it.each([null, "2026-12-24T11:00:00Z"])(
+  "omits Cancel for Now or at the deadline (%s)",
+  async (until) => {
+    const { main, cancel } = collectionCancellation(until);
+    await expect.poll(() => main.textContent).toContain("Ready at 12:30");
+    expect(cancel.query()).toBeNull();
+  },
+);
+
+it("reuses the collection cancellation request after a missing reply", async () => {
+  const { main, cancel, response, writes } = collectionCancellation();
+  response.offline = true;
+  await cancel.click();
+  const confirm = page.getByRole("button", { name: "Yes, cancel order" });
+  await confirm.click();
+  await expect.poll(() => main.textContent).toContain("Request unsuccessful, please try again.");
+  response.offline = false;
+  await cancel.click();
+  await confirm.click();
+  await expect.poll(() => main.textContent).toContain("Order cancelled");
+  expect(writes).toHaveLength(2);
+  expect(writes[1]?.body).toBe(writes[0]?.body);
+});
