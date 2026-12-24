@@ -152,6 +152,21 @@ function confirmations(el: TillPartyAllergyDialog) {
 }
 
 describe("A669 refreshed editor recovery", () => {
+  it("shows a phone guest in the till language and keeps the saved name on a note edit", async () => {
+    setLocale("es-ES");
+    const read = view("allergies");
+    read.snapshot.guests[0]!.who = "Online 1";
+    const el = await mount("allergies", "edit", read);
+    const result = confirmations(el);
+    const name = t("table.online") + " 1";
+    expect(el.shadowRoot!.textContent).toContain(name);
+    await click(el, '[data-edit="0"]');
+    expect(el.shadowRoot!.querySelector<WtInput>('[name="guest-0-who"]')!.value).toBe(name);
+    await fill(el, "guest-0-note", "Separate pan");
+    await saveGuest(el);
+    expect(result[0]!.patch.party!.guests[0]!.who).toBe("Online 1");
+  });
+
   it("keeps local note, allergen and deletion edits beside a remotely renamed guest", async () => {
     const el = await mount("allergies", "edit");
     const result = confirmations(el);

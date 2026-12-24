@@ -54,6 +54,7 @@ export async function guestTableHeader(
   visit: {
     tableId: string;
     partyId: string | null;
+    bills: readonly unknown[];
     previousParty?: { id: string; ready: boolean; scannedAt: string } | undefined;
   },
   at: Date,
@@ -96,7 +97,7 @@ export async function guestTableHeader(
     table: { name: row.group ?? row.today ?? row.label, area: row.area },
     payFirst: tablePayFirst,
     guests: row.guestCount,
-    askGuests: row.mode === "off" || row.allergyAnswer === null,
+    askGuests: visit.bills.length === 0 || row.mode === "off" || row.allergyAnswer === null,
     billRequested: row.mode !== "off" && row.billRequestedAt !== null,
     call: !staffed
       ? "not_offered"

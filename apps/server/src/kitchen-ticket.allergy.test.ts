@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { KitchenAllergyBlock } from "@waitron/module";
 import { columnsFor, type EscSetting } from "@waitron/printing";
-import { guestMenuWords } from "@waitron/shared";
+import { guestMenuWords, onlineLabel } from "@waitron/shared";
 import {
   arrangeTicketItems,
   formatCorrectionSlip,
@@ -56,6 +56,13 @@ const layouts = [
   { paperWidth: "80mm", resolution: "180dpi", dots: 512 },
   { paperWidth: "80mm", resolution: "203dpi", dots: 576 },
 ] satisfies (EscSetting & { dots: number })[];
+
+it("names a phone guest in the ticket language", () => {
+  const order = ticket("es-ES");
+  order.items = [{ ...item, allergy: { ...allergy, who: "Online 3" } }];
+  const text = words(printedLines(formatKitchenTicket(order, layouts[0]!, TEST_TIME_ZONE)));
+  expect(text).toContain(onlineLabel.es + " 3");
+});
 
 function ticket(locale = "en-GB") {
   return { ...header, scope: "station" as const, locale, items: [item] };

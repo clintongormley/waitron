@@ -1,3 +1,4 @@
+import { allergyGuestName } from "@waitron/shared";
 import { guestAllergyQuestion } from "@waitron/ui/src/guest-allergy-question.js";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { LitElement, html, nothing, type PropertyValues } from "lit";
@@ -512,7 +513,7 @@ export class TillPartyAllergyDialog extends LitElement {
     else if (action) this.#setNone();
   }
   #deleteQuestion(index: number, opener: HTMLElement) {
-    const name = this.draft.guests[index]?.who?.trim() ?? "";
+    const name = allergyGuestName(this.draft.guests[index]?.who?.trim() ?? "", currentLocale());
     const staged =
       this.mode === "check"
         ? ""
@@ -691,7 +692,7 @@ export class TillPartyAllergyDialog extends LitElement {
         autocomplete="off"
         required
         .label=${t("allergy.who")}
-        .value=${live(guest.who)}
+        .value=${live(allergyGuestName(guest.who, currentLocale()))}
         .error=${errors.who}
         ?disabled=${this.busy || this.retryOnly || this.confirmation !== null}
         @wt-change=${(e: CustomEvent<{ value: string }>) => {
@@ -768,7 +769,10 @@ export class TillPartyAllergyDialog extends LitElement {
     );
   }
   #guestLine(guest: AllergyGuestInput) {
-    return fill(t("allergy.guest_line"), { who: guest.who, list: allergenList(guest.allergens) });
+    return fill(t("allergy.guest_line"), {
+      who: allergyGuestName(guest.who, currentLocale()),
+      list: allergenList(guest.allergens),
+    });
   }
   #dishChoices(disabled: boolean) {
     return this.#dishes().map((dish, index) => {
@@ -813,7 +817,7 @@ export class TillPartyAllergyDialog extends LitElement {
       : alert
         ? t("allergy.alert")
         : picking && dishGuest
-          ? fill(t("allergy.whose"), { who: dishGuest.who })
+          ? fill(t("allergy.whose"), { who: allergyGuestName(dishGuest.who, currentLocale()) })
           : t("allergy.title");
     const back =
       guests || (picking && (!checking || this.dishGuest > 0 || !this.#baseline?.guests.length));

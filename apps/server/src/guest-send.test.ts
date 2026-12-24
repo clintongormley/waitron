@@ -1114,6 +1114,16 @@ it.each(["served", "moved", "still waiting"])(
       });
       await inTx((tx) => recordTableSettlement(tx, seat.tabId));
       if (reason === "still waiting") {
+        const fresh = await scan(seat.tableId);
+        expect.soft(await inTx((tx) => tableSummary(ring)(tx, fresh.pass, at))).toMatchObject({
+          table: { bills: [], guests: 4, askGuests: true },
+        });
+        expect(
+          await placeTableOrder({ ...deps, serving: () => true }, fresh.pass, {
+            ...body,
+            table: { bill: { newBill: { name: null, knownSeated: true } }, party: null },
+          }),
+        ).toMatchObject({ status: 409, error: { code: "table.guests_needed" } });
         await db
           .update(parties)
           .set({ guestCount: null, ...unanswered })

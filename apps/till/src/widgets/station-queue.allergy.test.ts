@@ -29,6 +29,16 @@ afterEach(() => {
 });
 
 describe("A669 boards station", () => {
+  it("names a phone guest in the station language", async () => {
+    setLocale("es-ES");
+    const group = allergyQueue();
+    group.items[0]!.allergy = { ...allergyBlock, who: "Online 2" };
+    const { el } = await mountWidget<TillStationQueue>("till-station-queue", { groups: [group] });
+    expect(el.shadowRoot!.querySelector("[data-kitchen-allergy]")?.textContent).toContain(
+      t("table.online") + " 2",
+    );
+  });
+
   it("keeps the saved dish warning beside current guests only on fully held cards", async () => {
     const group = allergyQueue();
     const held = {

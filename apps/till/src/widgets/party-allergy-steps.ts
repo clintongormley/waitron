@@ -1,3 +1,4 @@
+import { allergyGuestName } from "@waitron/shared";
 import { css, html, nothing } from "lit";
 import { allergenIcons } from "@waitron/ui";
 import type { AllergyDish, AllergyGuestInput } from "@waitron/module";
@@ -205,7 +206,7 @@ export function allergyDishChoice(
     round-check
     label-weight="medium"
     .label=${dishLabel(dish)}
-    .hint=${takenBy ? fill(t("allergy.taken"), { who: takenBy.who }) : ""}
+    .hint=${takenBy ? fill(t("allergy.taken"), { who: allergyGuestName(takenBy.who, currentLocale()) }) : ""}
     .checkPosition=${takenBy ? "none" : "end"}
     .selected=${selected}
     ?disabled=${disabled || !!takenBy}
@@ -227,7 +228,9 @@ export function allergyAlert(clashes: ReturnType<typeof dishAllergyClash>, count
           <strong>${dishLabel(dish)}</strong>
           ${
             owner
-              ? html`<strong>${fill(t("allergy.for_guest"), { who: owner.who })}</strong>`
+              ? html`<strong
+                  >${fill(t("allergy.for_guest"), { who: allergyGuestName(owner.who, currentLocale()) })}</strong
+                >`
               : counter
                 ? nothing
                 : html`<strong>${t("allergy.for_table")}</strong>`
@@ -247,7 +250,7 @@ export function allergyAlert(clashes: ReturnType<typeof dishAllergyClash>, count
                     ({ guest, codes: matched }) =>
                       html`<li>
                         ${fill(t("allergy.guest_line"), {
-                          who: guest.who,
+                          who: allergyGuestName(guest.who, currentLocale()),
                           list: allergenList(allergens, matched),
                         })}
                       </li>`,

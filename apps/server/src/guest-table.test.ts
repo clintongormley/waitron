@@ -13,7 +13,7 @@ const suite = useVenueDb({
   timeoutMs: 60_000,
 });
 const now = new Date("2026-12-23T12:00:00Z");
-const visit = { tableId: "a", partyId: null as string | null };
+const visit = { bills: [], tableId: "a", partyId: null as string | null };
 const read = (hours: "open" | "area_closed" | "outside_hours" = "open", seated = false) =>
   guestTableHeader(
     suite.db,

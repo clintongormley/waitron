@@ -1,3 +1,4 @@
+import { onlineLabel } from "@waitron/shared";
 import type { StringKey } from "../strings.js";
 
 export const basqueOrderEntry = {
@@ -475,7 +476,7 @@ export const basqueOrderEntry = {
   "table.group_reorder": "Aldatu ordena: {name}",
   "table.group_sends_now": "orain bidaliko da",
   "table.group_sent": "Bidalita · {time} · {name}",
-  "table.online": "Linean",
+  "table.online": onlineLabel.eu,
   "table.taken_by": "{name} langileak hartu du eskaera",
   "table.group_sent_unnamed": "Bidalita · {time}",
   "table.join_heading": "Gehitu mahai bat ({party}):",

@@ -1,3 +1,4 @@
+import { allergyGuestName } from "@waitron/shared";
 /**
  * Formats kitchen tickets and correction slips into ESC/POS bytes. Pure: no state, no database.
  *
@@ -258,12 +259,22 @@ function emitAllergy(
           : Object.entries(guest.clashes).map(([code, entry]) =>
               kitchenAllergenLabel(code, entry, language),
             );
-      text(guest.who + ": " + labels.join(", ").toLocaleUpperCase(language));
+      text(
+        allergyGuestName(guest.who, language) +
+          ": " +
+          labels.join(", ").toLocaleUpperCase(language),
+      );
     }
     return;
   }
   const labels = allergyLabels(block, language);
-  emitMarkedHeading(b, cleanOrderNote(packet.guestHeading.replace("{who}", () => block.who)), 2);
+  emitMarkedHeading(
+    b,
+    cleanOrderNote(
+      packet.guestHeading.replace("{who}", () => allergyGuestName(block.who, language)),
+    ),
+    2,
+  );
   text(`${packet.allergies} ${labels.avoids.join(", ").toLocaleUpperCase(language)}`);
   if (block.note !== null && cleanOrderNote(block.note) !== "") text(block.note);
   if (block.sentAnyway) text(packet.clash);

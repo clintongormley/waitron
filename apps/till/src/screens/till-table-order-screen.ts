@@ -1,3 +1,4 @@
+import { allergyGuestName } from "@waitron/shared";
 import { keyed } from "lit/directives/keyed.js";
 import { JoinWarnings } from "./floor-layout-warnings.js";
 import { TableOrderDraftControls } from "./till-table-order-draft-controls.js";
@@ -290,7 +291,7 @@ export class TillTableOrderScreen extends LitElement {
       <span class="allergy-summary"
         >${t("allergy.banner")}${view.snapshot.guests.map(
           (guest) =>
-            html` · ${guest.who}:
+            html` · ${allergyGuestName(guest.who, currentLocale())}:
             ${Object.entries(guest.allergens)
               .map(([code, entry]) => allergenLabel(code, entry, currentLocale()))
               .join(", ")}${guest.note ? html` — ${guest.note}` : nothing}`,

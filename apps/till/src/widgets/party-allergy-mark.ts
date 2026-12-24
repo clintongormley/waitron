@@ -1,3 +1,5 @@
+import { allergyGuestName } from "@waitron/shared";
+import { currentLocale } from "../i18n/t.js";
 import { css, html, nothing, type TemplateResult } from "lit";
 import type { PartyAllergySnapshot } from "@waitron/module";
 
@@ -31,7 +33,8 @@ export function allergyGuestWho(
   ref: { kind: "draft" | "working"; id: string },
 ): string | undefined {
   const id = allergyGuestId(snapshot, ref);
-  return snapshot?.guests.find((guest) => guest.id === id)?.who;
+  const who = snapshot?.guests.find((guest) => guest.id === id)?.who;
+  return who === undefined ? undefined : allergyGuestName(who, currentLocale());
 }
 
 export function allergyMark(

@@ -1,3 +1,4 @@
+import { allergyGuestName } from "@waitron/shared";
 import { dangerIcon } from "@waitron/ui/src/danger-panel.js";
 import type { HeldAllergies } from "../api/station-queue-types.js";
 import { kitchenNoteLine } from "./row-text.js";
@@ -75,7 +76,7 @@ export function kitchenAllergyBlock(
             ? guest.labels[language].join(", ")
             : allergyList(guest.clashes, language);
         return html`<span class="kitchen-allergy-guest"
-          >${guest.who}: ${labels.toLocaleLowerCase(language)}</span
+          >${allergyGuestName(guest.who, language)}: ${labels.toLocaleLowerCase(language)}</span
         >`;
       })}
     </span>`;
@@ -85,7 +86,9 @@ export function kitchenAllergyBlock(
       : allergyList(block.allergens, language);
   const list = `${t("allergy.allergies_label", language)} ${avoids.toLocaleLowerCase(language)}`;
   return html`<span class="kitchen-allergy" data-kitchen-allergy>
-    <span>${fill(t("allergy.for_guest", language), { who: block.who })}</span>
+    <span
+      >${fill(t("allergy.for_guest", language), { who: allergyGuestName(block.who, language) })}</span
+    >
     <span>${list}</span>
     ${block.note ? kitchenNoteLine(block.note, "kitchen-allergy-note line-note") : nothing}
     ${block.sentAnyway ? html`<span class="kitchen-allergy-clash">${t("kitchen_allergy.clash", language)}</span>` : nothing}
@@ -107,7 +110,7 @@ export function tableAllergyBand(guests?: HeldAllergies) {
   const heading = t("kitchen_allergy.table", language);
   const lines = guests.map(({ who, allergens }) =>
     fill(t("allergy.guest_line", language), {
-      who,
+      who: allergyGuestName(who, language),
       list: allergyList(allergens, language).toLocaleLowerCase(language),
     }),
   );
