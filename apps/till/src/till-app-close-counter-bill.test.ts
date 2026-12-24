@@ -651,3 +651,29 @@ it.each<[string, Setup["balance"], string]>([
   await expect.poll(() => words(el)).toEqual([pay, "Send"]);
   expect(viewPayments(el)).toBeNull();
 });
+
+it.each<[string, Setup]>([
+  ["a new free order", { unsaved: true }],
+  ["a saved free order", {}],
+])("offers Send alone on a Counter that sends first for %s", async (_, setup) => {
+  for (const menu of [false, true]) {
+    const { el } = await openCounter({
+      ...setup,
+      sendsFirst: true,
+      order: { serviceMode: "ticket_then_pay" },
+    });
+    const { store } = counter(el);
+    if (menu) {
+      Object.assign(store.lines[0]!, { setMenuId: "daily" });
+      counter(el).requestUpdate();
+    }
+    await expect.poll(() => words(el)).toEqual(["Send 1"]);
+    expect(tender(el).shadowRoot!.querySelector(".pay, .pay-card, [data-counter-pay]")).toBeNull();
+    store.addProduct(
+      { ...store.lines[0]!.product, id: "tea", name: "Tea", unitPrice: "2.00" },
+      "1",
+    );
+    await expect.poll(() => words(el)).toEqual(["Pay €2.00", "Send 2"]);
+    cleanupWidgets();
+  }
+});

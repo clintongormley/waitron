@@ -30,6 +30,15 @@ function mayClose(balance: BillBalance, total: string): boolean {
   );
 }
 
+/** Whether an order not sent yet, on a Counter that sends first, draws Send and no Pay: it owes
+ * nothing, so it is closed once sent. A payment still held is reached through Pay. */
+export const sendsAlone = (
+  { stage, orderFlow, payHeld }: TillCounterScreen,
+  sendCount: number | null,
+  owed: string,
+): boolean =>
+  !!sendCount && stage === "order" && orderFlow !== "prepay" && !payHeld && isZero(owed);
+
 /** Closes the order in the Counter's basket once nothing is left to pay on it. */
 export class CounterPaidBill {
   readonly #paid: PaidBillClose;

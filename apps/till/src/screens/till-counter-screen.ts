@@ -10,6 +10,7 @@ import type { DepartmentTransfer } from "../api/department-transfers-api.js";
 import type { BillBalance } from "../api/payments-api.js";
 import { billOrderTotals, draftBillDue, retryBillBalance } from "./bill-money-notice.js";
 import { amountToPay, overpaidOf } from "../state/bill-state.js";
+import { sendsAlone, type CounterPaidBill } from "./counter-paid-bill.js";
 import { counterSetMenuPrices, menuAmountOf } from "./counter-set-menu-prices.js";
 import { LitElement, type TemplateResult, type PropertyValues, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -178,7 +179,7 @@ export class TillCounterScreen extends LitElement {
   @property({ attribute: false }) zones: FloorZone[] = [];
   @property() orderFlow: OrderFlow = "prepay";
   @property({ type: Boolean }) paidPane = false;
-  @property({ attribute: false }) paidBill?: import("./counter-paid-bill.js").CounterPaidBill;
+  @property({ attribute: false }) paidBill?: CounterPaidBill;
   @property({ attribute: false }) roundNumber?: number;
   @property({ attribute: false }) heldOrderNumber?: number;
   @property({ attribute: false }) heldOrderName?: string | null;
@@ -665,12 +666,6 @@ export class TillCounterScreen extends LitElement {
     const draftDue = draftBillDue(balance, draftTotal);
     const heldOverpaid =
       this.payRest !== null && compareDecimal(decimal(this.payRest), decimal("0")) < 0;
-    const payOffered =
-      balance == null
-        ? !heldOverpaid && (balance === null || this.payRest !== null)
-        : draftDue === undefined
-          ? overpaidOf(balance) === null
-          : compareDecimal(draftDue, decimal("0")) > 0;
     const sent = this.sentBalance;
     const paymentWindow = this.stage === "order" || this.paymentWindow;
     const offerInvoice =
@@ -732,6 +727,13 @@ export class TillCounterScreen extends LitElement {
     const hasPayWindow = !closes && opensCounterPay(hasSetMenus, paymentWindow, paymentTotal);
     const canSend = this.#editsDraft && (this.orderFlow !== "prepay" || this.payRest === null);
     const sendCount = canSend ? (sentUnread ? 0 : draftItems) : null;
+    const payOffered =
+      !sendsAlone(this, sendCount, displayed) &&
+      (balance == null
+        ? !heldOverpaid && (balance === null || this.payRest !== null)
+        : draftDue === undefined
+          ? overpaidOf(balance) === null
+          : compareDecimal(draftDue, decimal("0")) > 0);
     const narrow = !this.wide;
     const menuUp = narrow && this.menuOpen && this.#editsDraft;
     const allNew = draftLines.length === this.store.lines.length;
