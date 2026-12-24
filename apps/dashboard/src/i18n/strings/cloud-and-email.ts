@@ -68,7 +68,7 @@ export const catalanCloudAndEmail = {
   "cloud.codes_lost": "Els codis QR ja impresos no obriran la carta del local nou.",
   "cloud.connect_new_venue": "Vols tornar a connectar com a local nou?",
   "cloud.connect_again": "Torna a connectar",
-  "cloud.snapshots": "Instantànies",
+  "cloud.snapshots": "Còpies de seguretat diàries",
   "cloud.translation": "Tradueix-ho tot",
   "cloud.continuous": "Còpies de seguretat contínues",
   "cloud.access_pending": "Esperant el servidor",

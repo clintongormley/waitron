@@ -105,7 +105,7 @@ export const restoreEn = {
   "cloud_restore.selection.fixed": "The copy choice is fixed for this recovery request.",
   "cloud_restore.selection.approve_again":
     "The Waitron Cloud sign-in that approved this request no longer authorises it.",
-  "cloud_restore.check.point": "The approved snapshot was not accepted.",
+  "cloud_restore.check.point": "The approved backup was not accepted.",
   "cloud_restore.check.old_box": "Your answer about the old box was not accepted.",
   "cloud_restore.back": "Back",
 
@@ -267,7 +267,7 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
     "La elección de la copia está fijada para esta solicitud de recuperación.",
   "cloud_restore.selection.approve_again":
     "La sesión de Waitron Cloud que aprobó esta solicitud ya no la autoriza.",
-  "cloud_restore.check.point": "No se ha aceptado la instantánea aprobada.",
+  "cloud_restore.check.point": "No se ha aceptado la copia aprobada.",
   "cloud_restore.check.old_box": "No se ha aceptado tu respuesta sobre el servidor anterior.",
   "cloud_restore.back": "Volver",
 
@@ -428,7 +428,7 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
     "La tria de la còpia ha quedat fixada per a aquesta sol·licitud de recuperació.",
   "cloud_restore.selection.approve_again":
     "La sessió de Waitron Cloud que va aprovar aquesta sol·licitud ja no l’autoritza.",
-  "cloud_restore.check.point": "No s’ha acceptat la instantània aprovada.",
+  "cloud_restore.check.point": "No s’ha acceptat la còpia aprovada.",
   "cloud_restore.check.old_box": "No s’ha acceptat la resposta sobre el servidor antic.",
   "cloud_restore.back": "Enrere",
 

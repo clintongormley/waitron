@@ -392,8 +392,8 @@ describe("Cloud restore screen", () => {
     expect(q(el, "[data-test=start]")!.hasAttribute("disabled")).toBe(false);
   });
   it("shows the snapshot refusal above Review backup, marking no field, and drops it when approval is checked again", async () => {
-    const { el } = await mountApproved({ errorMessage: "The approved snapshot was not accepted." });
-    expect(await bottomOf(el)).toBe("The approved snapshot was not accepted.");
+    const { el } = await mountApproved({ errorMessage: "The approved backup was not accepted." });
+    expect(await bottomOf(el)).toBe("The approved backup was not accepted.");
     expect(await keyLine(el)).toBe("");
     expect(review(el)!.disabled).toBe(false);
     q(el, "[data-test=check]")!.click();
@@ -455,7 +455,7 @@ describe("Cloud restore screen", () => {
     review(el)!.click();
     await vi.waitFor(async () =>
       expect(await bottomOf(el)).toBe(
-        "The snapshot was made by a different version of Waitron. This box's version cannot restore it.",
+        "The backup was made by a different version of Waitron. This box's version cannot restore it.",
       ),
     );
     previewCloudRestore.mockRejectedValueOnce({

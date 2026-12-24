@@ -446,11 +446,11 @@ export const CODE_MESSAGES: Readonly<
   },
   "cloud.replacement_not_restored": {
     "ca-ES":
-      "Aquest servidor no ha acabat de restaurar la instantània aprovada de Cloud i comunicar-ne el resultat.",
+      "Aquest servidor no ha acabat de restaurar la còpia aprovada de Cloud i comunicar-ne el resultat.",
     "ca-ES-valencia":
-      "Este servidor no ha acabat de restaurar la instantània aprovada de Cloud i comunicar-ne el resultat.",
-    en: "This box has not finished restoring and reporting the approved Cloud snapshot.",
-    es: "Este servidor no ha terminado de restaurar la instantánea aprobada de Cloud ni de informar de la restauración.",
+      "Este servidor no ha acabat de restaurar la còpia aprovada de Cloud i comunicar-ne el resultat.",
+    en: "This box has not finished restoring and reporting the approved Cloud backup.",
+    es: "Este servidor no ha terminado de restaurar la copia aprobada de Cloud ni de informar de la restauración.",
     "gl-ES":
       "Este servidor aínda non acabou de restaurar a copia de Cloud aprobada e de informar da restauración.",
   },

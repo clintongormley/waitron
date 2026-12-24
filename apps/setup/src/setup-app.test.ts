@@ -5478,9 +5478,9 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
   );
 
   const cloudOtherVersion =
-    "The snapshot was made by a different version of Waitron. This box's version cannot restore it.";
+    "The backup was made by a different version of Waitron. This box's version cannot restore it.";
   const cloudUnopenable =
-    "This snapshot could not be opened. It is damaged, or the backup encryption key Waitron Cloud holds for it does not open it.";
+    "This backup could not be opened. It is damaged, or the backup encryption key Waitron Cloud holds for it does not open it.";
   it.each([
     ["restore.schema_too_new", 409, cloudOtherVersion],
     ["provisioning.database_ahead", 409, cloudOtherVersion],
@@ -5539,7 +5539,7 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
     cloudRecoveryAction(el, "restore", pointId, false);
     await flush(el);
     const screen = await cloudScreen(el);
-    expect(await bottomOf(screen)).toBe("The approved snapshot was not accepted.");
+    expect(await bottomOf(screen)).toBe("The approved backup was not accepted.");
     expect(screen.shadowRoot!.querySelector("[aria-invalid=true]")).toBeNull();
     expect(screen.shadowRoot!.querySelector("p.error[id$='-error']")).toBeNull();
     expect(screen.shadowRoot!.textContent).not.toContain(unavailable);

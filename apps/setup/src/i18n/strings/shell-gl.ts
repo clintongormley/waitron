@@ -143,9 +143,9 @@ export const shellGl: Record<keyof typeof shellEn, string> = {
   "shell.bucket.already_provisioning": "A configuración xa está en curso neste servidor.",
   "shell.bucket.request_invalid": "O servidor rexeitou os datos.",
   "shell.cloud.other_version":
-    "A instantánea crease cunha versión diferente de Waitron. A versión deste servidor non pode restaurala.",
+    "A copia crease cunha versión diferente de Waitron. A versión deste servidor non pode restaurala.",
   "shell.cloud.unopenable":
-    "Non se puido abrir esta instantánea. Está danada, ou a chave de cifrado de copias que Waitron Cloud garda para ela non a abre.",
+    "Non se puido abrir esta copia. Está danada, ou a chave de cifrado de copias que Waitron Cloud garda para ela non a abre.",
   "shell.cloud.environment_mismatch": "Esta copia é dun local noutro modo.",
   "shell.cloud.unavailable": "A recuperación desde Cloud non está dispoñible.",
   "shell.cloud.restore_unavailable":
