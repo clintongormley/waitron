@@ -2517,7 +2517,7 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
     `Overpaid €3.00`, the words the order itself uses (as built; the Overpaid line the watcher,
     15 Dec 2026 23:27; not owner decisions). A parked row is the same plain row; its grey line is the dishes, who parked it most recently and the minutes since, in All zones' words (A2084 §3; the watcher, 17 Dec 2026 18:45 and 18:50). It stays on one line: the dishes shorten first to a stub, then the name, and the time is never cut; a late one under
     Preparing says `Late 12 min` in bold amber, then `Forgotten 23 min` in bold red, `a6`. When a
-    row's words do not fit on one line, the dishes shorten first, to a stub ending in "…"; then
+    row's words do not fit on one line, the dishes (except on an online row, below) shorten first, to a stub ending in "…"; then
     "not paid" or the time moves whole to a second line that starts level with the order number,
     and the dishes take back the room it left. The time keeps the Durations format, `1 h 23 min`,
     and never splits. The amount and ⋮ stay centred in the taller row. The amount is at the right
@@ -2529,6 +2529,27 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
     replaces the line (owner, 11 Dec 2026; `counterFloorRow`, `apps/till/src/widgets/counter-floor-row.ts`); a paid order opens as below. No ⋮ on a row: a parked row
     opens its order, whose ⋮ holds Move to a table and Discard (A1988-2 6b, #6510). New order is the main button at the foot, where Pay
     sits on the order screen. The till's bar stays along the bottom of the list and the order at every width.
+    **Later** (`mockups/2026-12-22-online-ordering/` `c3` frame 1; spec
+    `2026-12-22-online-ordering-design.md` §5; owner, 22 Dec 2026): paid online orders the kitchen
+    has not started, between Preparing and Parked, soonest first, and no heading when there are
+    none. On a till it sits under Preparing in the same column, so the three columns never change
+    width and their lines always run full height. An online order's grey line starts with "Online".
+    On that line the dishes are not cut to a stub first: they keep room for about 14 characters, so
+    the late notice, `not sent` or the minutes move whole to the next line sooner, and the dot
+    before them stays at the end of the dishes' line (the watcher, 24 Dec 2026 12:01; not an owner
+    decision). Under Preparing and Later its collection time, in bold, takes the amount's place. An
+    order that starts a minute or more late says `Late 12 min` in the minutes' place, counted from
+    when it should have started or, if later, from when it was paid. A row has one lateness mark,
+    which becomes `Forgotten 23 min` at the kitchen's own limit. If the moment it is counted from
+    was on another day, the word stays Late, and a dot, the day and the time replace the minutes:
+    `Late · Yesterday 22:17`, `Late · 19 Dec 22:17` (the watcher, 23 Dec 2026 22:20). Ready to hand
+    over never shows a late mark. A Later order names its sold-out dishes on a line below, in bold
+    amber: `Sold out: Croquetas`. Once an online order has started and no printer was found for the
+    slip that goes on its bag, its row under Preparing or Ready to hand over says
+    `Bag slip not printed` on a line below, in the same bold amber, until it is handed over. It
+    shows only while the venue has an active receipt printer (the watcher, 24 Dec 2026 07:04 and
+    07:20). The built list, with its late marks and the bag slip line: owner, 24 Dec 2026 09:37,
+    "Yes, land it (Recommended)" (A2279, #7066).
   - **A paid order** (paid first, or paid early on a counter that takes payment at collection)
     opens the order column read-only (`apps/till/src/screens/counter-paid-order.ts`): the order
     title and the same sent dishes as the order screen, with no Park, Pay or Menu. A set menu is
@@ -2540,6 +2561,13 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
     load it shows the grey shapes; if they cannot be read, the failed-load panel "The dishes could
     not be loaded." with Try again where the rows would be. Spec §4.2; Move to station, the watcher, 16 Dec 2026 20:09; early payments, 17 Dec 2026 00:37;
     set menus, 01:06 (A1988-2, #6267).
+    An online order's first row is its collection time in bold, "Online · paid" under it and the
+    total at the right (`c3` frame 3). ⋮ adds Start now until every dish has reached a station. It
+    cannot be pressed twice while it is sending; success returns to the Counter's list, and a
+    refusal stays on the order as the red line in the foot. When only dishes that never reached a
+    station are left, Handed over first asks about them by name, in a window headed "Hand over Ana’s
+    order": "This dish did not reach the kitchen. Is it ready?", or "These dishes did not reach the
+    kitchen. Are they ready?" (the watcher, 23 Dec 2026 20:29 and 22:20; no frame; A2279, #7066).
   - **The order screen** (`c2`, `c3` frame 5, `c6` frame 11, whose ⌂ is replaced by
     Tables in the till's bar, #6636): the title
     is "New order" until the order has a number, ⋮ at the right, and nothing else above the
