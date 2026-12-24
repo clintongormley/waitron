@@ -1362,7 +1362,7 @@ En el taulell s’obri com a comanda del Taulell i es cobra allí com qualsevol 
 
 Un compte d’una taula que continua obert quan acaba el dia de treball rep el tiquet en eixe moment, que ix per la
 [impressora de tiquets del departament](printers.md#venue-printers). Si no s’imprimix, apareix en **Avisos** del tauler: imprimix-lo des de
-**Comandes** allí. Cobra’l amb **Cobra**, o registra’l com a no pagat amb **Tanca sense cobrar**. Quan acaba el dia de treball, una comanda del Taulell ja enviada a la cuina també rep el tiquet si no queda res per cobrar.
+**Comandes** allí. Cobra’l amb **Cobra**, o registra’l com a no pagat amb **Tanca sense cobrar**. Quan acaba el dia de treball, una comanda del Taulell pagada del tot i ja enviada a la cuina també rep el tiquet.
 Si el client vol un tiquet quan paga i ja s’ha imprés, obri’l en **Busca un compte o tiquet** i
 tria **Torna a imprimir** per a donar-li una còpia marcada. Si hi ha plats en espera, el compte continua obert. Envia els plats que encara vulgues servir abans que acabe la jornada.
 Quan emet el tiquet o liquida el compte al tancament de la jornada, Waitron cancel·la els plats que queden a la cistella d’este compte.

@@ -456,16 +456,17 @@ describe("the dates of a receipt closed after its payment", () => {
     ]);
   });
 
-  it("are the press alone for a free Counter order pressed before its business day ends", async () => {
+  it.each([
+    ["before its business day ends", "2026-03-17T01:00:00.000Z", "2026-03-17"],
+    ["days later", THU_1200, "2026-03-19"],
+  ])("are the press alone for a free Counter order pressed %s", async (_, at, issueDate) => {
     const id = await sentCounterOrder(venue, sendFirst, ["Tarta"], {
       opened: MON_2200,
       givenAway: [1],
     });
-    const answer = await press(id, {}, venue.appAt(clockAt("2026-03-17T01:00:00.000Z")));
+    const answer = await press(id, {}, venue.appAt(clockAt(at)));
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
-    expect(filedOf(venue, id)).toMatchObject([
-      { total: 0, operationDate: null, issueDate: "2026-03-17" },
-    ]);
+    expect(filedOf(venue, id)).toMatchObject([{ total: 0, operationDate: null, issueDate }]);
   });
 
   it("are the same when Counter Pay saves its basket and finds the order paid", async () => {

@@ -1189,35 +1189,6 @@ describe("issueBillAtClose", () => {
       expect(await drawerJobs(venue)).toBe(drawers);
     });
 
-    it("is issued once at 0.00 when it comes to nothing and took no payment", async () => {
-      const id = await sentCounterOrder(venue, sendFirst, ["Tarta"], { givenAway: [1] });
-      const records = fiscalRecordCount(venue);
-
-      expect(await close(id)).toMatchObject({ kind: "issued" });
-      expect(await close(id)).toEqual({ kind: "not_due" });
-
-      expect(filedOf(venue, id)).toMatchObject([{ total: 0, tendered: 0 }]);
-      expect(fiscalRecordCount(venue)).toBe(records + 1);
-      expect(await statusOf(venue, id)).toBe("settled");
-    });
-
-    it("stays on the Counter's waiting list at 0.00 until it is handed over", async () => {
-      const id = await sentCounterOrder(venue, sendFirst, ["Tarta"], { givenAway: [1] });
-      const waiting = async () => {
-        const list = await send(venue.app, venue.cookie, "GET", "/api/orders/counter-waiting");
-        return (list.json as unknown as { id: string }[]).find((order) => order.id === id);
-      };
-      expect(await waiting()).toMatchObject({ status: "placed", canHandOver: false });
-
-      expect(await close(id)).toMatchObject({ kind: "issued" });
-
-      expect(await waiting()).toMatchObject({ status: "settled", canHandOver: true });
-      expect(
-        await send(venue.app, venue.cookie, "POST", `/api/orders/${id}/collect`, {}),
-      ).toMatchObject({ status: 200 });
-      expect(await waiting()).toBeUndefined();
-    });
-
     it("is left alone while it owes, whatever it holds or waits for", async () => {
       const partPaid = await sentCounterOrder(venue, sendFirst, ["Tarta"]);
       await storeCash(venue, partPaid, "17.00");
@@ -1231,14 +1202,19 @@ describe("issueBillAtClose", () => {
       }
     });
 
-    it("is left alone at 0.00 when it was never sent", async () => {
-      const id = await heldCounterOrder(venue, sendFirst, ["Tarta"]);
-      await seedGivenAwayLine(venue, id, 1);
+    it("is left alone at 0.00 when it took no payment, sent or not", async () => {
+      const sent = await sentCounterOrder(venue, sendFirst, ["Tarta"], { givenAway: [1] });
+      const unsent = await heldCounterOrder(venue, sendFirst, ["Tarta"]);
+      await seedGivenAwayLine(venue, unsent, 1);
 
-      expect(await close(id)).toEqual({ kind: "not_due" });
-
-      expect(filedOf(venue, id)).toEqual([]);
-      expect(await statusOf(venue, id)).toBe("open");
+      for (const [id, state] of [
+        [sent, "placed"],
+        [unsent, "open"],
+      ] as const) {
+        expect(await close(id)).toEqual({ kind: "not_due" });
+        expect(filedOf(venue, id)).toEqual([]);
+        expect(await statusOf(venue, id)).toBe(state);
+      }
     });
   });
 

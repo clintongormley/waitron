@@ -104,7 +104,8 @@ export function closeOfDayConfig(base: TradingContext): SaleOriginConfig {
 /**
  * Issue one bill's ticket at the end of the business day, for its whole total, paid or not,
  * as Print the bill does, but sending nothing to the kitchen, its receipt going by
- * {@link deliverDayCloseReceipt}. A Counter order that still owes is left alone.
+ * {@link deliverDayCloseReceipt}. A Counter order that still owes, or took no payment, is left
+ * alone.
  */
 export async function issueBillAtClose(
   tx: Transaction,
@@ -253,24 +254,6 @@ function closeCandidate(tx: Transaction) {
               or(gt(billPayments.applied, 0), gt(billPayments.held, 0)),
             ),
           ),
-      ),
-      // Sent and unpaid, so it may have come to nothing. One a card is paying is left to the card.
-      and(
-        eq(workingOrders.status, "placed"),
-        isNull(workingOrders.partyId),
-        not(
-          exists(
-            tx
-              .select({ id: billPayments.id })
-              .from(billPayments)
-              .where(
-                and(
-                  eq(billPayments.workingOrderId, workingOrders.id),
-                  eq(billPayments.state, "pending"),
-                ),
-              ),
-          ),
-        ),
       ),
     ),
   );

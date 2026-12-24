@@ -84,9 +84,9 @@ notes: `~/waitron-campaign-shared/mockups/2026-12-24-a2369-close-button/NOTES.md
 2. **Its date.** A table bill: as today. A Counter order: the day its latest payment was accepted, as the recovery job
    dates it (`datedByLatestAcceptance`), here and at `bill-payments.ts:692`. Late and quarter-end dates are tested once,
    where the date is worked out; the button and the day close get one late case each.
-3. **Day close** (`close-of-day.ts:217`, `:130`). A sent Counter order is looked at even with no payment. Exactly paid: issued and
-   handed over. At 0.00: issued at 0.00, as a table bill is. Owing: left alone, as now. The close passes the date: a
-   Counter order by its latest payment, or its day's end when it holds no money; a table bill by its day's end, as now.
+3. **Day close** (`close-of-day.ts:130`). A Counter order that took a payment and is exactly paid: issued and handed over. At
+   0.00 with no payment: left alone, as on main; moved to 1c (watcher). Owing: left alone, as now. The close passes the date: a
+   Counter order by its latest payment, or its day's end when only an advance covers it; a table bill by its day's end, as now.
    - **Leave `closeOfDayEnd` as it is.** I removed its Counter exception and `close-of-day.every-path.later-sale-date.test.ts:256` failed.
    - **A dish never made still leaves the bill open** (`:120`), as decided on 19 November. See Later step.
 
@@ -197,7 +197,10 @@ files:
 2. **Reopened bills keep closing by themselves until PR 2** (watcher, 15:11): the staff call sites use one small helper that closes
    only a reopened bill (new `close-reopened-after-change.ts`); PR 2 deletes it.
 3. **The recovery job goes,** or it would close an order staff left exactly paid: its block, `counterReceipts` and its use in `boot.ts`.
-4. **Guides,** `guide/{en,es,ca,ca-ES-valencia,gl}/table-service.md`; in English, lines 38, 189, 896, 1292 and 1456, and Finish table.
+4. **Free Counter orders at the day close: only if the owner says yes.** The watcher's question for him: "A dish is given away at the
+   counter and the order comes to 0.00. If nobody closes it, does the day close issue its 0.00 receipt, as for a table?" The code and
+   tests taken out of 1a are in `~/waitron-campaign-n/receipts/a2369/free-counter-orders.patch`; add those files to Land-check then.
+5. **Guides,** `guide/{en,es,ca,ca-ES-valencia,gl}/table-service.md`; in English, lines 38, 189, 896, 1292 and 1456, and Finish table.
    Dated pointers at O19, §2.3 and frame 2, and at the 9 December notes of the sent-dish spec.
 
 **Tests that change on purpose.** Old: closes, answers an invoice, one record. New: open, no record. With closing off for first bills

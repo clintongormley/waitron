@@ -134,7 +134,6 @@ describe("a close-of-day ticket's sale date", () => {
     ["on time", TUE_0501, TUE_0500, "18.00", "2026-03-16", "2026-03-17"],
     ["days late", THU_1200, THU_0500, "18.00", "2026-03-16", "2026-03-19"],
     ["days late and overpaid", THU_1200, THU_0500, "20.00", "2026-03-16", "2026-03-19"],
-    ["days late at 0.00, by its day's end", THU_1200, THU_0500, null, "2026-03-17", "2026-03-19"],
   ])(
     "is the day a Counter order's latest payment was accepted, closed %s",
     async (_, at, dayStartedAt, paid, operationDate, issueDate) => {
@@ -142,29 +141,23 @@ describe("a close-of-day ticket's sale date", () => {
       const { zoneId } = await withTransaction(venue.db, (tx) =>
         offerProducts(tx, { zone: "counter", paidWhen: "ticket_then_pay" }),
       );
-      const id = await sentCounterOrder(venue, zoneId, ["Tarta"], {
-        opened: MON_2200,
-        givenAway: paid === null ? [1] : [],
-      });
-      if (paid !== null) await storeCash(venue, id, paid, MON_2230);
+      const id = await sentCounterOrder(venue, zoneId, ["Tarta"], { opened: MON_2200 });
+      await storeCash(venue, id, paid, MON_2230);
 
       expect((await closeAt(venue, id, at, dayStartedAt)).kind).toBe("issued");
 
-      const total = paid === null ? 0 : 1800;
       expect(filedOf(venue, id)).toMatchObject([
-        { total, tendered: total, operationDate, issueDate },
+        { total: 1800, tendered: 1800, operationDate, issueDate },
       ]);
     },
   );
 
   it.each([
-    ["free, days late", null, THU_1200, THU_0500, "2026-03-17", "2026-03-19"],
-    ["covered by an advance, days late", "16.20", THU_1200, THU_0500, "2026-03-17", "2026-03-19"],
-    ["free, just after its day", null, TUE_0501, TUE_0500, null, "2026-03-17"],
-    ["covered by an advance, just after its day", "16.20", TUE_0501, TUE_0500, null, "2026-03-17"],
+    ["days late", THU_1200, THU_0500, "2026-03-17", "2026-03-19"],
+    ["just after its day", TUE_0501, TUE_0500, null, "2026-03-17"],
   ])(
-    "is the same from the day close and from paying 0.00 for a Counter order %s",
-    async (_, advance, at, dayStartedAt, operationDate, issueDate) => {
+    "is the same from the day close and from paying 0.00 for a Counter order an advance covers, %s",
+    async (_, at, dayStartedAt, operationDate, issueDate) => {
       const venue = await provisionBillVenue(suite.db);
       const { zoneId } = await withTransaction(venue.db, (tx) =>
         offerProducts(tx, { zone: "counter", paidWhen: "ticket_then_pay" }),
@@ -174,15 +167,10 @@ describe("a close-of-day ticket's sale date", () => {
         async (tx) => (await createAdjustmentReason(tx, REASONS.complaint)).id,
       );
       const order = async () => {
-        const id = await sentCounterOrder(venue, zoneId, ["Tarta"], {
-          opened: MON_2200,
-          givenAway: advance === null ? [1] : [],
-        });
-        if (advance !== null) {
-          const app = venue.appAt(clockAt(MON_2230));
-          await takeCashContribution({ ...venue, app }, id, advance, true);
-          await holdTenPercent(venue, complaint, id);
-        }
+        const id = await sentCounterOrder(venue, zoneId, ["Tarta"], { opened: MON_2200 });
+        const app = venue.appAt(clockAt(MON_2230));
+        await takeCashContribution({ ...venue, app }, id, "16.20", true);
+        await holdTenPercent(venue, complaint, id);
         return id;
       };
       const [closed, pressed] = [await order(), await order()];
