@@ -200,7 +200,7 @@ En papel se imprime el logotipo principal, nunca la versión para pantallas oscu
 
 Si usas tu propio servidor de correo, los correos de tickets y facturas llevan el logotipo del
 PDF adjunto. El logotipo de ticket del departamento tiene prioridad sobre el del tema en uso.
-Con tu propio servidor de correo, el correo que avisa de que el pedido está listo usa el logotipo principal del tema en uso.
+Con tu propio servidor de correo, el correo que avisa de que un pedido está listo lleva el logotipo principal del tema en uso.
 
 Guardar un logotipo nuevo, quitarlo o poner otro tema en uso cambia lo que imprime el siguiente
 ticket o la siguiente factura, incluida la reimpresión de una venta anterior. Un tema que no está en

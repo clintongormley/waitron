@@ -175,7 +175,7 @@ imprimir unha imaxe distinta da do resto do local. No papel úsase sempre o logo
 
 Se usas o teu propio servidor de correo, os correos de tíckets e facturas levan o logotipo do
 PDF adxunto. O logotipo de tícket do departamento ten preferencia sobre o do tema en uso.
-Co teu propio servidor de correo, o correo que avisa de que o pedido está listo usa o logotipo principal do tema en uso.
+Co teu propio servidor de correo, o correo que avisa de que un pedido está listo leva o logotipo principal do tema en uso.
 
 Se gardas outro logotipo, o retiras ou activas outro tema, o cambio aplícase ao seguinte tícket
 ou factura, mesmo se reimprimes unha venda anterior. Un tema fóra de uso non afecta á impresión.
