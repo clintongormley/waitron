@@ -912,13 +912,17 @@ export class FloorApi extends InvoiceDeliveryApi {
     revisions: BillRevisions & { expectedEdits: BillEditExpected[] },
     invoiceChoice?: MergeInvoiceChoice,
     originalDiscounts?: OriginalDiscounts,
-  ): Promise<void> {
-    await this.#request<void>(`/api/bills/${intoBillId}/merge`, "POST", {
-      fromBillId,
-      ...revisions,
-      ...(invoiceChoice === undefined ? {} : { invoiceChoice }),
-      ...(originalDiscounts === undefined ? {} : { originalDiscounts }),
-    });
+  ): Promise<void | { invoice: TillSaleResult }> {
+    return this.#request<void | { invoice: TillSaleResult }>(
+      `/api/bills/${intoBillId}/merge`,
+      "POST",
+      {
+        fromBillId,
+        ...revisions,
+        ...(invoiceChoice === undefined ? {} : { invoiceChoice }),
+        ...(originalDiscounts === undefined ? {} : { originalDiscounts }),
+      },
+    );
   }
   /** Closes an open bill holding no dish and no payment, filing nothing; the table stays seated. */
   closeBill(
@@ -942,7 +946,7 @@ export class FloorApi extends InvoiceDeliveryApi {
     },
     invoiceChoice?: MergeInvoiceChoice,
     originalDiscounts?: OriginalDiscounts,
-  ): Promise<{ billId: string; invoice?: TillSaleResult }> {
+  ): Promise<{ billId: string; invoice?: TillSaleResult; destinationInvoice?: TillSaleResult }> {
     return this.#request(`/api/bills/${fromBillId}/move-dishes`, "POST", {
       lineIds,
       ...(to === null || typeof to === "string" ? { toBillId: to } : to),

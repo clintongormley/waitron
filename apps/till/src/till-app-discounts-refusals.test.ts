@@ -20,6 +20,7 @@ import type { TillCancelSheet } from "./widgets/cancel-sheet.js";
 import type { TillDeferredCloseDialog } from "./widgets/deferred-close-dialog.js";
 import {
   balanceOf,
+  invoiceOf,
   bill120,
   billOf,
   emit,
@@ -301,6 +302,24 @@ describe("dt-e 1: a cancel that would leave the bill below what has been paid of
       ...over,
     });
   }
+
+  it("closes Cancel when Remove settles the bill", async () => {
+    const api = partPaidApi({
+      cancelItem: vi.fn().mockRejectedValue(belowPaid([listed])),
+      removeDiscount: vi
+        .fn()
+        .mockResolvedValue({ revision: 7, party: null, invoice: invoiceOf("20.00") }),
+    });
+    const { el } = await mountWidget<TillApp>("till-app", { api });
+    await openTable(el);
+    await openCancel(el);
+    emit(cancelWindow(el)!, "cancel-item-choice", offBill());
+    await flush(el, 6);
+    removals(el)[0]!.click();
+    await flush(el, 6);
+    expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")).not.toBeNull();
+    expect(cancelWindow(el)).toBeNull();
+  });
 
   it("states the problem with what has been paid, and Remove the €5.00 off sends the discount's id and the bill's revision, then goes; the next press cancels at the bill's and table's new revisions", async () => {
     const cancelItem = vi

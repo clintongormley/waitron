@@ -923,6 +923,18 @@ export class TillApp extends TillStartup {
   @state() private barFloor: TableState[] = [];
   readonly #makeNow = new MakeNowController(this);
   readonly #billDiscounts = new BillDiscountsController(this, {
+    printOwedReceipt: (id) => void this.#documentDelivery.printOwedReceipt(id, !!this.operatorName),
+    settled: (id, counter, invoice) => {
+      this.result = invoice;
+      this.#showTicket(id, true, { surface: counter ? "counter" : "table", cashChange: null });
+      this.#discountSettled(id, counter);
+    },
+    recover: async (id, counter, error, current) => {
+      if (!(await this.#recoverSettlingEdit(id, error, counter ? "counter" : "table", current)))
+        return false;
+      this.#discountSettled(id, counter);
+      return true;
+    },
     removal: (counter) => (counter ? this.#counterRemoval() : this.#tableRemoval()),
     send: (write, signal, live) => this.#box.resend(write, signal, live),
     noteParty: (party) => this.#tableChecks.noteBillParty(party),
@@ -988,6 +1000,14 @@ export class TillApp extends TillStartup {
     return (
       this.partyBills.find((bill) => bill.workingOrderId === billId)?.discounts ?? NO_DISCOUNTS
     );
+  }
+
+  #discountSettled(id: string, counter: boolean) {
+    if (this.cancellingItem?.billId === id) this.#itemCancellation.closeCancelItem();
+    if (counter) {
+      this.#releaseCounterOrder(id);
+      void this.#refreshAfterWrite("held", "refresh.held_after_sale");
+    }
   }
 
   #counterRemoval(): DiscountRemoval {
@@ -4012,6 +4032,7 @@ export class TillApp extends TillStartup {
     surface: "counter" | "table",
     current: () => boolean,
     wording?: CheckWording,
+    returnTo?: string,
   ): Promise<boolean> {
     const checking =
       current() &&
@@ -4046,7 +4067,7 @@ export class TillApp extends TillStartup {
         this.#draftSync.billStatus = balance.status;
       this.result = invoice;
       this.errorKey = { code: "bill.paid" };
-      this.#showTicket(billId, true, { surface, cashChange: null });
+      this.#showTicket(billId, true, { surface, cashChange: null, returnTo });
       return true;
     } catch {
       return false;
@@ -4415,7 +4436,8 @@ export class TillApp extends TillStartup {
       orderScreenShown: (...args) => app.#orderScreenShown(...args),
       ownBillsChange: (...args) => app.#tableReads.ownBillsChange(...args),
       presentLateSend: (prompt) => app.#lateSend.presentLateSend(prompt),
-      recoverSettlingEdit: (...args) => app.#recoverSettlingEdit(...args),
+      recoverSettlingEdit: (id, error, surface, current, returnTo) =>
+        app.#recoverSettlingEdit(id, error, surface, current, undefined, returnTo),
       refreshAfterWrite: (...args) => app.#refreshAfterWrite(...args),
       refreshFloor: (...args) => app.#floorRead.refresh(...args),
       reloadOrder: (...args) => app.#tableReads.reloadOrder(...args),
@@ -4423,6 +4445,7 @@ export class TillApp extends TillStartup {
       rememberOrderParty: (...args) => app.#tableReads.rememberOrderParty(...args),
       writeTableAddress: () => void app.#tableOpener.writeTableAddress(null),
       savesOutFor: (...args) => app.#tableDraftFlow.savesOutFor(...args),
+      printOwedReceipt: (id) => void app.#documentDelivery.printOwedReceipt(id, !!app.operatorName),
       showTicket: (...args) => app.#showTicket(...args),
       releaseCounterOrder: (id) => app.#releaseCounterOrder(id),
       reloadCounterOrder: (id, session) => app.#loading.reloadCounterOrder(id, session),

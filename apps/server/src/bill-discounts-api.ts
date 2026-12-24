@@ -27,7 +27,6 @@ import type { Logger } from "./logger.js";
 import { sendingCfg } from "./made-here.js";
 import { withCheckUnder, withPinCheckAhead } from "./pin-check-ahead.js";
 import { withPlacedOrderOpenForDiscounts } from "./sent-order-open.js";
-import { isReopenedIn } from "./reopened-party-guard.js";
 import { requestCfg } from "./request-config.js";
 import { regroupBills } from "./set-menu-regroup.js";
 import type { BillEditExpected } from "./order-drafts.js";
@@ -56,8 +55,7 @@ import "./errors.js";
 /**
  * The till's Remove on a held discount (plan A1621 D22), behind the till session: takes the
  * discount, every row given with it, off a bill that is open with no sale or reopened, or placed
- * with no sale, never refused for the simplified-invoice limit; a placed bill stays placed (D23
- * point 2). Answers the bill's new revision and its party; a Remove sent again under its
+ * with no sale. A Remove sent again under its
  * submission id is answered as it was the first time. One naming a discount the bill no longer
  * holds, sent against an older revision, is `working_order.out_of_date`, so the till reads again.
  * A Remove that would take another held discount past its limit needs an approver's PIN, as the
@@ -115,7 +113,7 @@ export function mountBillDiscountsApi(
                 approverId: approver?.personId,
               },
               async () => {
-                const removed = await removeHeldDiscount(tx, deps, {
+                await removeHeldDiscount(tx, deps, {
                   orderId,
                   discountId,
                   personId,
@@ -123,9 +121,9 @@ export function mountBillDiscountsApi(
                   expectedEdit,
                   approver,
                 });
-                if (!(await isReopenedIn(tx, null, orderId))) return removed;
-                await issueIfFullyPaid(tx, fiscal, saleCfg, orderId, personId);
+                const invoice = await issueIfFullyPaid(tx, fiscal, saleCfg, orderId, personId);
                 return {
+                  ...(invoice && { invoice }),
                   revision: await readOrderRevision(tx, orderId),
                   party: await partyRevisionOfOrder(tx, orderId),
                 };

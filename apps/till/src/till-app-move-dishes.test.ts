@@ -1,3 +1,4 @@
+import { invoiceOf } from "../test/bill-pay-app.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { appRefusal } from "../test/order-refusal.js";
 import { page, userEvent } from "vitest/browser";
@@ -780,6 +781,50 @@ describe("A803 move dishes app:", () => {
     },
   );
 
+  it.each(["received", "lost"])(
+    "Done returns to the source after paying the destination, reply %s",
+    async (reply) => {
+      const invoice = invoiceOf("3.00");
+      const others = [
+        bill("bill-2", 2, { outstanding: "3.00" }),
+        bill("wo-4", 3, { outstanding: "3.00" }),
+      ];
+      const { el, order } = await open({
+        getPartyBills: vi.fn().mockResolvedValue([bill("bill-1", 1), ...others]),
+        getBillBalance: vi.fn(async (id: string) =>
+          id === "bill-1"
+            ? balance({
+                workingOrderId: id,
+                status: "settled",
+                outstanding: "0.00",
+                received: "3.00",
+              })
+            : balance({ workingOrderId: id }),
+        ),
+        getFiledTicket: vi.fn().mockResolvedValue(invoice),
+        printReceipt: vi.fn().mockResolvedValue(undefined),
+        getReceiptPrintStatus: vi.fn().mockResolvedValue({ status: "not_queued" }),
+        moveDishes: vi.fn(async () => {
+          api.getPartyBills.mockResolvedValue([
+            bill("bill-1", 1, { status: "settled", total: "3.00" }),
+            ...others,
+          ]);
+          if (reply === "lost") throw new TypeError("Failed to fetch");
+          return { billId: "bill-1", destinationInvoice: invoice };
+        }),
+      });
+      expect(order.orderId).toBe("wo-4");
+      emit(order, "move-dishes", { lineIds: ["line-1"], toBillId: "bill-1" });
+      await flush(el, 6);
+      const dialog = el.shadowRoot!.querySelector("till-settlement-document-dialog")!;
+      expect(dialog.result.invoiceNumber).toBe(invoice.invoiceNumber);
+      dialog.shadowRoot!.querySelector<HTMLElement>("[data-settlement-done]")!.click();
+      await flush(el, 6);
+      expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")).toBeNull();
+      expect(tableOrder(el)!.orderId).toBe("wo-4");
+    },
+  );
+
   it("bill.received_exceeds_total shows the approved sentence with Refund {amount}", async () => {
     const { el, order } = await open({
       moveDishes: vi.fn().mockRejectedValue({
@@ -1101,10 +1146,28 @@ describe("A803 move dishes app:", () => {
     },
   );
 
+  it.each(["fiscal.taxpayer_domicile_missing", "advance.correction_open"])(
+    "a join explains %s",
+    async (code) => {
+      const { el, order } = await open({
+        mergeBills: vi.fn().mockRejectedValue({ code, status: 409 }),
+      });
+      emit(order, "merge-bills", { fromBillId: "bill-1" });
+      await flush(el, 6);
+      expect(bannerText(el)).toBe(codeMessage(code));
+    },
+  );
+
   describe("refused for the destination's state", () => {
     const onDestination = () => [bill("wo-4", 1), bill("bill-1", 2, { hasPayments: true })];
 
-    it.each(["order.payment_in_flight", "bill.refund_in_progress", "bill.presented", "bill.paid"])(
+    const billRefusals = [
+      "order.payment_in_flight",
+      "bill.refund_in_progress",
+      "bill.presented",
+      "bill.paid",
+    ];
+    it.each([...billRefusals, "adjustment.no_longer_applies"])(
       "%s naming the destination names that bill before its words",
       async (code) => {
         const { el, order } = await open({
@@ -1193,7 +1256,7 @@ describe("A803 move dishes app:", () => {
       expect(bannerText(el)).toBe(`${named}${codeMessage("order.payment_in_flight")}`);
     });
 
-    it.each(["order.payment_in_flight", "bill.refund_in_progress", "bill.presented", "bill.paid"])(
+    it.each(billRefusals)(
       "%s naming the bill on screen keeps its words as they are",
       async (code) => {
         const { el, order } = await open({
