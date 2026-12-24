@@ -1147,6 +1147,8 @@ it("opens checkout once and retries a lost payment after reload without another 
   await expect.element(page.getByText("1 × Roast pepper")).toBeVisible();
   expect(document.querySelector("wt-foot-button-bar wt-button[loading]")).not.toBeNull();
   await expect.poll(() => location.hash, { timeout: 5000 }).toBe("#en/checkout");
+  onTestFinished(() => sessionStorage.removeItem("collection-language:" + paymentId));
+  expect(sessionStorage.getItem("collection-language:" + paymentId)).toBe("en");
   expect(attempts).toEqual([expect.any(String), attempts[0], attempts[0], attempts[0]]);
   expect(read.mock.calls.filter(([url]) => url === "/_order/api/orders")).toHaveLength(1);
   history.replaceState(null, "", "/_order/collect");
@@ -1254,14 +1256,12 @@ it("shows a pause reported on Pay before the next menu read", async () => {
   );
   await page.getByRole("button", { name: /Pay.*6[.,]50/ }).click();
   const root = main.querySelector("customer-menu-page")!.shadowRoot!;
-  await expect
-    .poll(() => root.querySelector(".place")?.textContent)
-    .toContain("Open today at 08:15");
+  await expect.poll(() => root.querySelector(".place")?.textContent).toContain("Back at 08:15");
   expect(page.getByRole("button", { name: /Pay.*6[.,]50/ }).query()).toBeNull();
 });
 
 it.each([
-  ["2026-12-23T16:00:00Z", "Online orders are paused", "paused"],
+  ["2026-12-23T16:00:00Z", "No online orders right now", "paused"],
   ["2026-12-23T16:00:00Z", "Open today at 08:15"],
   ["2026-12-23T12:00:00Z", "Open tomorrow at 08:15"],
   ["2026-12-21T12:00:00Z", "Open 24 Dec at 08:15"],
@@ -1932,6 +1932,7 @@ it.each(["missing", "different", "matching", "unknown version"])(
     atPath("/_order/back/" + id + "?state=paid&paymentId=other");
     const link = "collection-payment:" + (kind === "different" ? "other" : id);
     if (kind === "matching" || kind === "different") sessionStorage.setItem(link, "private");
+    if (kind === "matching") sessionStorage.setItem("collection-language:" + id, "es");
     let destination: string | undefined;
     const navigate = (event: Event) => {
       event.preventDefault();
@@ -1942,6 +1943,7 @@ it.each(["missing", "different", "matching", "unknown version"])(
     onTestFinished(() => {
       navigation.removeEventListener("navigate", navigate);
       sessionStorage.removeItem(link);
+      sessionStorage.removeItem("collection-language:" + id);
       sessionStorage.removeItem("collection-return");
       sessionStorage.removeItem("collection-order-key");
       vi.restoreAllMocks();
@@ -1962,7 +1964,7 @@ it.each(["missing", "different", "matching", "unknown version"])(
     });
     mountCustomerMenu(document);
     if (kind === "matching") {
-      expect(destination).toBe(location.origin + "/_order/collect");
+      expect(destination).toBe(location.origin + "/_order/collect#es");
       expect(sessionStorage.getItem("collection-return")).toBe(id);
       expect(sessionStorage.getItem("collection-order-key")).toBe("private");
       return;
@@ -2085,52 +2087,69 @@ it("repeats only a paid collection for review at today's price without submittin
   }
 });
 
-it("mentions removed dishes once when reviewing the remaining dishes", async () => {
-  atPath("/_order/collect");
-  const entry = { offer: "roast", count: 2, picks: { answers: {}, extras: {} } };
-  localStorage.setItem(
-    "collection-last",
-    JSON.stringify({
-      name: "Sam",
-      email: "sam@example.org",
-      entries: [entry, { ...entry, offer: "gone" }],
-    }),
-  );
-  onTestFinished(() => {
-    localStorage.removeItem("collection-last");
-    sessionStorage.removeItem(JSON.stringify(["guest-basket", location.pathname, "lunch"]));
-    vi.restoreAllMocks();
-  });
-  vi.spyOn(window, "fetch").mockImplementation(async () =>
-    Response.json({
-      timeZone: "Asia/Tokyo",
-      ordering: { state: "open" },
-      soldOut: { products: [], optionLabels: [] },
-      now: { readyAt: "2026-12-23T12:00:00Z", menuVersionId: "lunch" },
-      times: [],
-    }),
-  );
-  const dish = { ...shareableDish, counted: true, productId: "pepper", menuItemId: "roast" };
-  openMenu(
-    "none",
-    {},
-    { ...menu, members: [dish], ordering: { edition: "lunch", maxQuantity: 4 } },
-    undefined,
-    undefined,
-    { order: { place: "collect", label: "Collection" } },
-  );
-  await page.getByRole("button", { name: /Order again.*13[.,]00/ }).click();
-  const notice = page.getByText("Some dishes are no longer available.");
-  await expect.element(notice).toBeVisible();
-  expect(page.getByRole("button", { name: /Pay.*13[.,]00/ }).query()).toBeTruthy();
-  await page.getByRole("button", { name: "Back to menu" }).click();
-  await expect.element(page.getByRole("button", { name: /View order/ })).toBeVisible();
-  expect(notice.query()).toBeNull();
-});
+it.each([false, true])(
+  "mentions removed dishes once when reviewing the remaining dishes (all sold %s)",
+  async (allSold) => {
+    atPath("/_order/collect");
+    const entry = { offer: "roast", count: 2, picks: { answers: {}, extras: {} } };
+    localStorage.setItem(
+      "collection-last",
+      JSON.stringify({
+        name: "Sam",
+        email: "sam@example.org",
+        entries: [entry, { ...entry, offer: "gone" }, { ...entry, offer: "sold" }],
+      }),
+    );
+    onTestFinished(() => {
+      localStorage.removeItem("collection-last");
+      sessionStorage.removeItem(JSON.stringify(["guest-basket", location.pathname, "lunch"]));
+      vi.restoreAllMocks();
+    });
+    vi.spyOn(window, "fetch").mockImplementation(async () =>
+      Response.json({
+        timeZone: "Asia/Tokyo",
+        ordering: { state: "open" },
+        soldOut: { products: allSold ? ["pepper", "onion"] : ["onion"], optionLabels: [] },
+        now: { readyAt: "2026-12-23T12:00:00Z", menuVersionId: "lunch" },
+        times: [],
+      }),
+    );
+    const dish = { ...shareableDish, counted: true, productId: "pepper", menuItemId: "roast" };
+    openMenu(
+      "none",
+      {},
+      {
+        ...menu,
+        members: [dish, { ...dish, name: "Onion", productId: "onion", menuItemId: "sold" }],
+        ordering: { edition: "lunch", maxQuantity: 4 },
+      },
+      undefined,
+      undefined,
+      { order: { place: "collect", label: "Collection" } },
+    );
+    await expect.element(page.getByText("Onion", { exact: true })).toBeVisible();
+    const again = page.getByRole("button", { name: /Order again/ });
+    if (allSold) {
+      await expect.element(page.getByText("Sold out").first()).toBeVisible();
+      expect(again.query()).toBeNull();
+      return;
+    }
+    await expect.element(again).toHaveTextContent(/2 × Roast pepper.*13[.,]00/);
+    for (const label of again.element().querySelectorAll("strong"))
+      expect(getComputedStyle(label).fontSize).toBe("16px");
+    await again.click();
+    const notice = page.getByText("Some dishes are no longer available.");
+    await expect.element(notice).toBeVisible();
+    expect(page.getByRole("button", { name: /Pay.*13[.,]00/ }).query()).toBeTruthy();
+    await page.getByRole("button", { name: "Back to menu" }).click();
+    await expect.element(page.getByRole("button", { name: /View order/ })).toBeVisible();
+    expect(notice.query()).toBeNull();
+  },
+);
 
 it("opens an emailed order in a fresh tab and removes the key before reading it", async () => {
   const key = "a".repeat(22) + "." + "b".repeat(43);
-  atPath("/_order/o/" + key + "?key=other");
+  atPath("/_order/o/" + key + "?key=other#en");
   expect(sessionStorage.getItem("collection-order-key")).toBeNull();
   onTestFinished(() => {
     sessionStorage.removeItem("collection-order-key");
@@ -2157,7 +2176,7 @@ it("opens an emailed order in a fresh tab and removes the key before reading it"
     undefined,
     { order: { place: "collect", label: "Collection" } },
   );
-  expect(location.pathname + location.search).toBe("/_order/collect");
+  expect(location.pathname + location.search + location.hash).toBe("/_order/collect#en");
   expect(sessionStorage.getItem("collection-order-key")).toBe(key);
   await expect.element(page.getByText("Ready at 21:00")).toBeVisible();
   expect(new Set(addresses)).toEqual(new Set(["/_order/collect"]));

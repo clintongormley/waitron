@@ -58,7 +58,8 @@ function paymentReturn(
   if (key) {
     sessionStorage.setItem("collection-order-key", key);
     sessionStorage.setItem("collection-return", id);
-    location.replace("/_order/collect");
+    const selected = sessionStorage.getItem("collection-language:" + id);
+    location.replace("/_order/collect" + (selected ? "#" + encodeURIComponent(selected) : ""));
     return;
   }
   const { language, text } = guestMenuWords(navigator.languages, "en");
@@ -89,7 +90,7 @@ export function mountCustomerMenu(doc: Document): void {
   const { order, menu } = snapshot;
   if (order?.place === "collect" && !order.pass && location.pathname.startsWith("/_order/o/")) {
     const key = location.pathname.slice("/_order/o/".length);
-    history.replaceState(null, "", "/_order/collect");
+    history.replaceState(null, "", "/_order/collect" + location.hash);
     sessionStorage.setItem("collection-order-key", key);
   }
   if (order?.visit) void guestVisit(main);
@@ -331,8 +332,10 @@ function showMenu(
                   void refresh();
               }, 1000);
             }
-            if (!stop && result.state === "waiting" && result.payUrl)
+            if (!stop && result.state === "waiting" && result.payUrl) {
+              sessionStorage.setItem("collection-language:" + result.paymentId, menu.language);
               location.assign(result.payUrl);
+            }
             if (stop || payment.state === "stopped") {
               waiting = false;
               paying = false;

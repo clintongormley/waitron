@@ -48,7 +48,8 @@ collectionOpens|Open {day} at {time}|Abren el {day} a las {time}|Obren el {day} 
 anotherTime|Choose another time|Elige otra hora|Tria una altra hora|Escolle outra hora
 timeFull|{time} is now full|Ya no quedan plazas para las {time}|Ja no queden places per a les {time}|Xa non quedan prazas para as {time}
 collectionTimeUnavailable|That collection time is no longer available.|Esa hora de recogida ya no está disponible.|Aquesta hora de recollida ja no està disponible.|Esa hora de recollida xa non está dispoñible.
-ordersPaused|Online orders are paused|Los pedidos en línea están en pausa|Les comandes en línia estan en pausa|Os pedidos en liña están en pausa
+ordersPaused|No online orders right now|Ahora no se aceptan pedidos en línea|Ara no s’accepten comandes en línia|Agora non se aceptan pedidos en liña
+collectionBack|Back at {time}|De nuevo a las {time}|De nou a les {time}|De novo ás {time}
 ordersClosed|Online orders are closed|Los pedidos en línea están cerrados|Les comandes en línia estan tancades|Os pedidos en liña están pechados
 soldOut|Sold out|Agotado|Esgotat|Esgotado
 maximumDish|Maximum {count}|Máximo {count}|Màxim {count}|Máximo {count}
