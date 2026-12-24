@@ -98,7 +98,7 @@ export const orderEvents = table(
       sql`${t.kind} not like 'group.%' or
         (${t.partyId} is not null and case
           when json_extract(${t.detail}, '$.source') is 'customer' then
-            ${t.kind} in ('group.submitted', 'group.joined')
+            ${t.kind} in ('group.submitted', 'group.joined', 'group.removed')
             and ${t.actorId} is null and ${t.actorDeviceId} is null
           else (${t.actorId} is null) <> (${t.actorDeviceId} is null)
         end)`,

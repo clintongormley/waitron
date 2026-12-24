@@ -379,7 +379,7 @@ CREATE TABLE `order_events` (
 	CONSTRAINT "order_events_group_ck" CHECK("order_events"."kind" not like 'group.%' or
         ("order_events"."party_id" is not null and case
           when json_extract("order_events"."detail", '$.source') is 'customer' then
-            "order_events"."kind" in ('group.submitted', 'group.joined')
+            "order_events"."kind" in ('group.submitted', 'group.joined', 'group.removed')
             and "order_events"."actor_id" is null and "order_events"."actor_device_id" is null
           else ("order_events"."actor_id" is null) <> ("order_events"."actor_device_id" is null)
         end)),

@@ -276,16 +276,17 @@ describe("order_groups, order_events and working_order_lines.group_id", () => {
     }
   });
 
-  it("accepts a customer alone for submitting or joining a group, never for releasing it", async () => {
+  it("accepts a customer alone for submitting, joining or removing a group, never for releasing it", async () => {
     const partyId = await party();
     const customer = { partyId, detail: { source: "customer" } };
-    for (const kind of ["group.submitted", "group.joined"] as const) {
+    for (const kind of ["group.submitted", "group.joined", "group.removed"] as const) {
       await inTx((tx) => tx.insert(orderEvents).values({ ...customer, kind }));
     }
     for (const event of [
       { partyId, kind: "group.submitted", detail: {} },
       { ...customer, kind: "group.submitted", actorId: OPERATOR },
       { ...customer, kind: "group.joined", actorDeviceId: deviceId },
+      { ...customer, kind: "group.removed", actorId: OPERATOR },
       { ...customer, kind: "group.fired" },
     ] as const) {
       const error = await captureError(() => inTx((tx) => tx.insert(orderEvents).values(event)));
