@@ -9,7 +9,12 @@ import {
   toScale,
 } from "@waitron/shared";
 import { trimQuantity } from "../widgets/dish-format.js";
-import type { CurrentOrderGroup, CurrentOrderRow, CurrentOrders } from "../api/kitchen-api.js";
+import type {
+  CurrentOrderGroup,
+  CurrentOrderRow,
+  CurrentOrders,
+  TabLine,
+} from "../api/kitchen-api.js";
 
 export interface SentSlice {
   row: CurrentOrderRow;
@@ -68,6 +73,23 @@ function splitRow(row: CurrentOrderRow, held: boolean): SentSlice[] {
  * nor cancelled. */
 export const waitsForFire = (row: CurrentOrderRow): boolean =>
   !row.released && splitRow(row, true).some((slice) => slice.kind === "held");
+
+/** Whether the bill has a dish neither served nor cancelled that a station makes, itself or through
+ * an extra; `lines`, the bill's own, say which extras a station makes. */
+export function kitchenFoodToCome(
+  current: CurrentOrders | null,
+  billId: string,
+  lines: readonly TabLine[],
+): boolean {
+  if (current === null) return false;
+  const made = new Set(lines.filter((line) => line.state !== null).map((line) => line.id));
+  return [...current.ungrouped, ...current.groups.flatMap((group) => group.rows)].some(
+    (row) =>
+      row.workingOrderId === billId &&
+      row.servedAt === null &&
+      (row.kitchen !== null || row.extras.some((extra) => made.has(extra.lineId))),
+  );
+}
 
 export function sentPanel(current: CurrentOrders, billId: string): SentPanel {
   const served: SentSlice[] = [];

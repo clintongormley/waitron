@@ -3926,6 +3926,63 @@ describe("till-app: moving a bill", () => {
     expect(api.getTabLines).toHaveBeenLastCalledWith("wo-empty");
   });
 
+  describe("moving a paid bill to the counter", () => {
+    const paid = { ...tabBill, status: "settled" as const, outstanding: "0.00" };
+    /** Bill 1 paid and moved, beside `others`; `after` is what the box answers once it has moved. */
+    async function movePaid(others: PartyBill[], after: () => Promise<PartyBill[]>) {
+      const bills = vi.fn().mockResolvedValue([paid, ...others]);
+      const askOrderDeadEnds = vi.fn();
+      const { el } = await mountApp({
+        getPartyBills: bills,
+        askOrderDeadEnds,
+        moveBill: vi.fn(async () => {
+          bills.mockImplementation(after);
+          return { partyId: null, billId: "wo-4" };
+        }),
+      });
+      await openPartyTable(el);
+      emit(tableOrder(el)!, "take-payment", { workingOrderId: "wo-4" });
+      await flush(el);
+      const reads = () =>
+        [api.listWorkingOrders, api.listCounterWaiting].map(
+          (read) => vi.mocked(read).mock.calls.length,
+        );
+      const before = reads();
+      emit(tableOrder(el)!, "move-bill", { to: { counter: true } });
+      await flush(el, 6);
+
+      expect(api.moveBill).toHaveBeenCalledExactlyOnceWith(
+        "wo-4",
+        { counter: { zoneId: zone.id } },
+        {
+          expectedPartyRevision: 3,
+          partyId: "v1",
+          expectedEdits: [{ billId: "wo-4", editorVersion: 0, draftId: null, draftRevision: null }],
+        },
+      );
+      expect(askOrderDeadEnds).not.toHaveBeenCalled();
+      expect(reads()).toEqual(before.map((count) => count + 1));
+      expect(banner(el)).toBeNull();
+      return el;
+    }
+
+    it("leaves the table the box finished with its last bill, reading nothing more of its party", async () => {
+      const ended = vi.fn().mockRejectedValue({ code: "party.not_open" });
+      const el = await movePaid([{ ...checkBill, status: "abandoned" }], ended);
+
+      expect(tableOrder(el)).toBeNull();
+      expect(el.shadowRoot!.querySelector("till-floor-screen")).not.toBeNull();
+      expect(ended).not.toHaveBeenCalled();
+    });
+
+    it("stays at the table on the bill left there", async () => {
+      const el = await movePaid([checkBill], async () => [checkBill]);
+
+      expect(tableOrder(el)!.orderId).toBe("wo-check");
+      expect(tableOrder(el)!.bills).toEqual([checkBill]);
+    });
+  });
+
   it("sends that it read a free table free, and stays with the party", async () => {
     const { el } = await mountApp({
       moveBill: vi.fn().mockResolvedValue({ partyId: "v9", billId: "wo-check" }),
@@ -4060,6 +4117,10 @@ describe("till-app: moving a bill", () => {
 
   it.each([
     "bill.paid",
+    "bill.reopened",
+    "allergy.unanswered",
+    "party.not_open",
+    "service_zone.not_allowed",
     "group.held_leaves_party",
     "table.needs_clearing",
     "table.already_in_party",
