@@ -1343,6 +1343,8 @@ Cobra amb **Cobra** com sempre, tot de cop o per parts.
 
 ## Respon «Aquesta taula ha pagat?» {#copied-bill}
 
+Després d’una restauració, per a una comanda per recollir, obre **Més → Cerca un compte o tiquet**. Toca la franja de comptes oberts i tria el número a **Comandes de taulell**. Comprova el pagament a SumUp. Amb **Sense pagar**, el client només pot pagar durant els deu minuts des de l’obertura confirmada de la comanda. Després, caduca. Amb **Pagada al servidor anterior**, revisa els plats i avisa la cuina. No rep cap tiquet. Introdueix el número de factura anterior i toca **Tanca-la com a pagada**, o tria **No se sap**. No s’emet cap altre rebut.
+
 Després d’un canvi d’emergència o d’una restauració, aquest servidor comença a partir d’una còpia de les dades de l’antic servidor. Un compte
 obert en aquella còpia pot haver-se pagat més tard a l’antic servidor. Per això, abans de cobrar, imprimir,
 reobrir o tancar un d’aquests comptes, o de moure-hi o treure’n plats, la caixa et pregunta **La taula ja

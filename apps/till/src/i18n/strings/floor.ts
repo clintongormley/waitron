@@ -7,6 +7,11 @@ export const catalanFloor = {
   "bill_pay.items_own_bill_printed_full":
     "S’anul·la la factura ({customer}) i es torna a obrir el compte.",
   "copied_bill.heading": "La taula ja ha pagat?",
+  "copied_bill.collection": "El client va pagar aquesta comanda per SumUp al servidor anterior?",
+  "copied_bill.collection_paid": "Pagada al servidor anterior",
+  "copied_bill.collection_number":
+    "La cuina no rep cap tiquet. El número de factura del servidor anterior és opcional.",
+  "copied_bill.collection_close": "Tanca-la com a pagada",
   "copied_bill.body":
     "El compte prové de la còpia amb què es va posar en marxa aquest servidor. És possible que es pagués després al servidor anterior.",
   "copied_bill.normal": "No ha pagat: compte normal",

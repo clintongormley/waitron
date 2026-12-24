@@ -1350,6 +1350,8 @@ Take payment with **Pay** as usual, in one go or in parts.
 
 ## Answer "Has this table paid?" {#copied-bill}
 
+After a restore, open **More → Find a bill or receipt** for a collection order. Tap the strip of bills still open and choose the order number under **Counter orders**. Check the payment in SumUp. With **Unpaid**, the guest can pay only within ten minutes of the order’s confirmed opening time. After that, the order expires. With **Paid on the old box**, check the dishes and tell the kitchen. It gets no ticket. Enter the old invoice number and tap **Close as paid**, or choose **Not known**. No second receipt is issued.
+
 After an emergency switch or a restore, this box starts from a copy of the old box's data. A bill
 that was open in that copy may have been paid on the old box afterwards, so before you take payment,
 print, reopen or close one of those bills, or move dishes onto or off it, the till asks **Has this

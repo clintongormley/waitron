@@ -401,6 +401,8 @@ i el nou també en va emetre una factura. Si el nou també el va cobrar, els cli
 dos vegades. [Retorna el pagament del nou](table-service.md#give-money-back).
 Si pots exportar informes, descarrega el full de càlcul amb la mateixa llista per a la gestoria.
 
+Per a una comanda per recollir, respon a **Busca un compte o tiquet**.
+
 L’avís dels informes també indica si hi ha factures retornades registrades, independentment
 de les dates triades. Seguix **Comprova els intervals del traspàs** i, a sota, revisa les dates
 d’emissió originals a **Factures retornades**. Fes servir les xifres de cada informe sense

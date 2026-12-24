@@ -10,6 +10,8 @@ import type { StringKey } from "../i18n/strings.js";
 import { fill, t } from "../i18n/t.js";
 import type { OrderSheetInsets } from "../screens/table-action-panel-placement.js";
 import { askIfPaid, type CopiedBill } from "../widgets/copied-bill-dialog.js";
+import type { BillRow } from "../api/find-bill-types.js";
+import { orderLabelFor } from "./counter-paid-settlement.js";
 import { billLabel } from "./bill-state.js";
 
 /** A bill from the copy this box started from, as the answer route expects it read. */
@@ -30,6 +32,7 @@ export type CopiedBillSurface = "table" | "counter" | "found";
 /** What this till shows of a bill. */
 export interface ShownBill {
   /** This till's own read says the bill came from the copy and awaits its answer. */
+  collection?: { items: NonNullable<CopiedBill["items"]>; refresh(): void };
   fromCopy: boolean;
   label?: string;
   invoiceNumber?: string | null;
@@ -210,10 +213,27 @@ export class CopiedBillQuestion {
     return true;
   }
 
+  collection(row: BillRow, refresh: () => void): boolean {
+    if (!row.copiedCollection) return false;
+    const { revision, items } = row.copiedCollection;
+    void this.#ask(
+      row.workingOrderId,
+      "found",
+      {
+        fromCopy: true,
+        label: orderLabelFor(row.orderNumber),
+        sent: { revision, expectedEdit: null },
+        collection: { items, refresh },
+      },
+      () => true,
+    );
+    return true;
+  }
+
   async #ask(
     billId: string,
     surface: CopiedBillSurface,
-    { label, invoiceNumber, reopened, sent }: ShownBill,
+    { label, invoiceNumber, reopened, sent, collection }: ShownBill,
     current: () => boolean,
     refused = false,
   ): Promise<boolean> {
@@ -237,11 +257,16 @@ export class CopiedBillQuestion {
       if (target === null && refused) this.host.say("copied_bill.answered_elsewhere");
       if (target === null) return false;
     }
+    if (collection) target.items = collection.items;
     if (reopened === true) target = { ...target, reopened };
     const readInsets =
       surface === "found" ? undefined : () => this.host.orderSheetInsets?.(billId, surface);
     const outcome = await askCopiedBill(this.element, api, target, asking.signal, readInsets);
     if (outcome === "back" || !still()) return false;
+    if (collection) {
+      collection.refresh();
+      return false;
+    }
     await this.host.reread(billId, surface, outcome);
     if (outcome !== "normal" || surface === "found" || !still()) return false;
     return (await this.#owes(api, billId, surface, still)) && still() && current();

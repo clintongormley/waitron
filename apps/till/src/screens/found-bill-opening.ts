@@ -60,7 +60,6 @@ import {
   TenderRefundSession,
   type TenderRefundScope,
 } from "../state/tender-refund.js";
-
 export type GivingBack = {
   saleId: string;
   session: GiveBackSession;
@@ -85,6 +84,7 @@ export interface FoundBillOpeningHost {
   drill: Drill | undefined;
   showCardReceived(): void;
   setErrorKey(value: CounterError | undefined): void;
+  openRow(row: BillRow): void;
   findBillBusy(): boolean;
   setFindBillBusy(value: boolean): void;
   historicalReceipt: HistoricalReceipt | null;
@@ -582,7 +582,7 @@ export class FoundBillOpening {
       .busy=${this.host.findBillBusy()}
       .active=${this.host.drill?.kind === "find-bill"}
       @find-bill-open=${(event: CustomEvent<{ row: BillRow }>) =>
-        void this.onFindBillOpen(event.detail.row.workingOrderId)}
+        this.host.openRow(event.detail.row)}
       @give-back-signed-out=${() => void this.host.onLogout()}
       @find-bill-back=${() => this.host.leaveFindBill()}
       @find-transaction-open=${(event: CustomEvent<TransactionOpen>) => void this.#onFindTransactionOpen(event)}

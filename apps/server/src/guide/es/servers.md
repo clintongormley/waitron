@@ -411,6 +411,8 @@ servidor también emitió una factura por ella. Si este servidor también cobró
 dos veces: devuelve el pago de este servidor ([cómo](table-service.md#give-money-back)). Si puedes
 exportar informes, **Descargar hoja de cálculo** guarda la misma lista para tu gestor.
 
+Para un pedido para recoger, responde en **Buscar cuenta o ticket**.
+
 El aviso de los informes también indica si hay facturas devueltas registradas, independientemente
 de las fechas que selecciones. Sigue el enlace **Comprobar los intervalos del traspaso** del aviso;
 **Facturas devueltas** está debajo de los intervalos. Comprueba las fechas de expedición originales

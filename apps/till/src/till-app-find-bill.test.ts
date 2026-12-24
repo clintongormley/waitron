@@ -118,6 +118,59 @@ describe("A737 Find a bill page", () => {
     await userEvent.click(strip.querySelector<HTMLElement>("[data-bill]")!);
   }
 
+  it.each(["normal", "paid_on_old_box", "stale"])(
+    "Counter orders opens the copied collection question and refreshes on %s",
+    async (answer) => {
+      const row = billRow({
+        tables: [],
+        state: "unpaid",
+        paid: "0.00",
+        stillOwed: "25.10",
+        copiedCollection: {
+          revision: 0,
+          items: [{ lineId: "1", name: "Soup", quantity: "2", note: null, extras: [] }],
+        },
+      });
+      const getFindBill = vi.fn().mockRejectedValue({ code: "working_order.not_found" });
+      const answerCopiedBill = vi.fn().mockResolvedValue({});
+      if (answer === "stale")
+        answerCopiedBill.mockRejectedValue({ code: "working_order.out_of_date" });
+      const listBills = vi.fn().mockResolvedValue(listPage([row]));
+      const { el, view } = await open({ listBills, answerCopiedBill, getFindBill }, false);
+      const dialog = () => el.shadowRoot!.querySelector("till-copied-bill-dialog")?.shadowRoot;
+      const press = (key: string) =>
+        userEvent.click(dialog()!.querySelector<HTMLElement>(`[data-copied-${key}]`)!);
+      await expect.poll(() => view.shadowRoot!.querySelector("[data-bill]")).not.toBeNull();
+      await chooseBill(view);
+      await expect.poll(() => dialog()?.textContent).toContain("SumUp");
+      expect(dialog()!.textContent).toContain(
+        t("find_page.order_number").replace("{number}", "42"),
+      );
+      await press("back");
+      await expect.poll(dialog).toBeUndefined();
+      expect(answerCopiedBill).not.toHaveBeenCalled();
+      await chooseBill(view);
+      await expect.poll(dialog).toBeTruthy();
+      listBills.mockResolvedValue(listPage([]));
+      if (answer === "paid_on_old_box") {
+        await press("paid");
+        expect(dialog()!.textContent).toContain("Soup");
+        expect(dialog()!.textContent).toContain(t("copied_bill.collection_number"));
+        await press("unknown");
+      } else await press("normal");
+      await expect.poll(() => view.shadowRoot!.querySelector("[data-bill]")).toBeNull();
+      expect(answerCopiedBill).toHaveBeenCalledWith("bill-1", {
+        expectedRevision: 0,
+        expectedEdit: null,
+        ...(answer === "paid_on_old_box"
+          ? { answer, oldInvoiceNumber: null }
+          : { answer: "normal" }),
+      });
+      expect(pageOf(el)).toBe(view);
+      expect(getFindBill).not.toHaveBeenCalled();
+    },
+  );
+
   it.each([390, 1280])("floats a refused bill above the bar at %i px", async (width) => {
     await pageAt(width, 844);
     try {

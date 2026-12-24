@@ -293,6 +293,7 @@ by 30€, so the next person doesn't take the 20€ of tip and use it to pay the
 - **Collection clarification (23 December 2026, §5 and the ordering contract).** When you press **Pay**, the box holds the time for ten minutes from the order’s confirmed opening time. If the box is waiting for its clock to be confirmed, the ten minutes start at confirmation.
   You can try again in the remaining time once SumUp confirms cancellation or reports that the page expired.
   The expiry job leaves copied orders open because the original box may have taken payment. Staff cannot yet resolve a copied guest order.
+- **24 December 2026.** [A2334](../plans/2026-12-24-j-a2334-copied-collection.md) adds the answer in Find a bill or receipt for copied collection orders. Answering Unpaid keeps the original deadline. Paid closes the copy without a second receipt or a kitchen ticket.
 - **SumUp refuses to cancel while the customer is at their bank's check**, and that payment can still go through
   ([trial of 22 December](../../research/2026-12-22-sumup-hosted-checkout-trial.md)). So the hold can last longer than 10 minutes, and the box keeps asking until
   SumUp gives a final answer.

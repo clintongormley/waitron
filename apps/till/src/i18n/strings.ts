@@ -1939,6 +1939,11 @@ export const en = {
     "With this discount, {reason} discounts take {takes}, {over} over its limit.",
   "bill_discount.giving_past": "With this discount, {reason} discounts go past its limit.",
   "copied_bill.heading": "Has this table paid?",
+  "copied_bill.collection": "Did the guest pay for this order through SumUp on the old box?",
+  "copied_bill.collection_paid": "Paid on the old box",
+  "copied_bill.collection_number":
+    "The kitchen gets no ticket. The old box’s invoice number is optional.",
+  "copied_bill.collection_close": "Close as paid",
   "copied_bill.body":
     "This bill came from the copy this box started from. It may have been paid on the old box after that.",
   "copied_bill.normal": "Not paid: treat as a normal bill",
@@ -5063,6 +5068,11 @@ export const es: Record<StringKey, string> = {
     "Con este descuento, los descuentos «{reason}» suman {takes}, {over} más de su límite.",
   "bill_discount.giving_past": "Con este descuento, los descuentos «{reason}» pasan de su límite.",
   "copied_bill.heading": "¿Ha pagado esta mesa?",
+  "copied_bill.collection": "¿Pagó el cliente este pedido por SumUp en el servidor anterior?",
+  "copied_bill.collection_paid": "Pagado en el servidor anterior",
+  "copied_bill.collection_number":
+    "La cocina no recibe ningún ticket. El número de factura del servidor anterior es opcional.",
+  "copied_bill.collection_close": "Cerrar como pagado",
   "copied_bill.body":
     "Esta cuenta viene de la copia con la que arrancó este servidor. Puede que la hayan pagado después en el servidor anterior.",
   "copied_bill.normal": "No ha pagado: cuenta normal",

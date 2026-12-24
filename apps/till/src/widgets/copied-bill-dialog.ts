@@ -12,9 +12,12 @@ import {
   orderSheetPlacement,
   type OrderSheetInsets,
 } from "../screens/table-action-panel-placement.js";
+import { orderPreview, orderPreviewStyles } from "./order-preview.js";
+import type { OrderPreviewItem } from "../api/orders-api.js";
 import { trackDialog } from "./track-dialog.js";
 
 export interface CopiedBill {
+  items?: OrderPreviewItem[];
   label: string;
   invoiceNumber?: string;
   /** The box refuses ending a reopened bill as paid on the old box, so that choice is not shown. */
@@ -96,6 +99,7 @@ export class TillCopiedBillDialog extends LitElement {
   static override styles = [
     baseStyles,
     formMessageStyles,
+    orderPreviewStyles,
     css`
       section {
         display: grid;
@@ -188,14 +192,16 @@ export class TillCopiedBillDialog extends LitElement {
   }
 
   #question() {
-    return html`<p data-copied-body>${t("copied_bill.body")}</p>
+    return html`<p data-copied-body>
+        ${t(this.bill.items ? "copied_bill.collection" : "copied_bill.body")}
+      </p>
       ${formMessage(this.bill.refusal ?? "")}
       <wt-button
         class="action"
         data-copied-normal
         variant="primary"
         @click=${() => this.#answer({ answer: "normal" })}
-        >${t("copied_bill.normal")}</wt-button
+        >${t(this.bill.items ? "find_page.unpaid" : "copied_bill.normal")}</wt-button
       >
       ${
         this.bill.reopened
@@ -205,18 +211,21 @@ export class TillCopiedBillDialog extends LitElement {
               data-copied-paid
               variant="secondary"
               @click=${() => void this.#toNumber()}
-              >${t("copied_bill.paid")}</wt-button
+              >${t(this.bill.items ? "copied_bill.collection_paid" : "copied_bill.paid")}</wt-button
             >`
       }
       <wt-button data-copied-back variant="ghost" @click=${() => this.#answer(null)}
-        >${t("copied_bill.back")}</wt-button
+        >${t(this.bill.items ? "action.back" : "copied_bill.back")}</wt-button
       >`;
   }
 
   #numberStep() {
     const typed = this.number.trim();
     const ready = typed !== "" && typed.length <= OLD_INVOICE_NUMBER_MAX;
-    return html`<p data-copied-body>${t("copied_bill.number_body")}</p>
+    return html`<p data-copied-body>
+        ${t(this.bill.items ? "copied_bill.collection_number" : "copied_bill.number_body")}
+      </p>
+      ${this.bill.items ? html`<div class="order-preview">${orderPreview(this.bill.items)}</div>` : nothing}
       <wt-input
         name="oldInvoiceNumber"
         autocomplete="off"
@@ -239,7 +248,7 @@ export class TillCopiedBillDialog extends LitElement {
         variant=${ready ? "primary" : "secondary"}
         ?disabled=${!ready}
         @click=${() => this.#closePaid()}
-        >${t("copied_bill.close")}</wt-button
+        >${t(this.bill.items ? "copied_bill.collection_close" : "copied_bill.close")}</wt-button
       >
       <wt-button
         class="action"
@@ -255,7 +264,11 @@ export class TillCopiedBillDialog extends LitElement {
 
   override render() {
     const heading = t(this.step === "question" ? "copied_bill.heading" : "copied_bill.paid");
-    const name = this.bill.label === "" ? heading : `${heading} — ${this.bill.label}`;
+    const name = this.bill.items
+      ? this.bill.label
+      : this.bill.label === ""
+        ? heading
+        : `${heading} — ${this.bill.label}`;
     return html`<wt-step-sheet
       ${trackDialog()}
       modal
@@ -268,7 +281,7 @@ export class TillCopiedBillDialog extends LitElement {
         this.#answer(null);
       }}
     >
-      <h2 slot="heading" data-copied-heading>${heading}</h2>
+      <h2 slot="heading" data-copied-heading>${this.bill.items ? this.bill.label : heading}</h2>
       <section>${this.step === "question" ? this.#question() : this.#numberStep()}</section>
     </wt-step-sheet>`;
   }
