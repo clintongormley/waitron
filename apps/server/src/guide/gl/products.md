@@ -92,7 +92,7 @@ no idioma do panel. Con **Engade unha unidade** podes creala sen saír do produt
 Ao escoller unha unidade indicas o prezo dunha soa, como sinala a etiqueta **Prezo por kg**.
 Escribe ata dous decimais. Se ao saír do campo aparece unha mensaxe debaixo, corrixe o prezo
 antes de gardar. Activa **Véndese por peso ou volume** nunha unidade propia que vendes por cantidade. Ao tocar o produto
-no punto de venda pedirache a cantidade. Tamén cha pide para unidades de peso ou se **Decimais**
+no punto de venda pedirache a cantidade. Tamén cha pide para as unidades integradas de Waitron ou se **Decimais**
 admite fraccións. Escríbea no campo do produto ou usa o teclado do punto de venda. Se a unidade
 non admite decimais, escribe só cifras, sen separadores. No tícket imprímense a cantidade e a
 abreviatura da unidade, por exemplo 250 ml. Un produto que introduces por cantidade non admite extras.

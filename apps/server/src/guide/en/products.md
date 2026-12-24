@@ -90,8 +90,8 @@ dashboard language. **Add unit** there creates a new unit without leaving the pr
 Once you choose a unit, the price is for one of that unit, and the field's label says so, such as
 **Price per kg**. Enter the price with up to two decimals. If a message appears below it when you
 leave the field, correct the price before saving. Choose **Sold by weight or volume** for a unit of your
-own that you sell by amount. The till asks for the amount when you tap the product. It also asks for amounts in weight
-units or units whose **Decimal places** allow a fraction. Type the amount into the product's
+own that you sell by amount. The till asks for the amount when you tap the product. It also asks for amounts in Waitron's
+built-in units, and in units whose **Decimal places** allow a fraction. Type the amount into the product's
 field or use the till keypad. If the unit has no decimal places, type digits without separators.
 The receipt prints the amount and the unit's abbreviation, such as 250 ml. A product entered by amount does not take extras.
 

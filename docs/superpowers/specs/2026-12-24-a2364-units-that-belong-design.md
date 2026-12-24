@@ -1,7 +1,7 @@
 # Units that belong together: a price per kilogram, an amount in grams
 
 Status: the owner answered the one open question on 24 December 2026 at 13:01 (section 9). Pull
-request 1 of section 8 (the saved code) is built; the rest is not. Item A2364; A2356 (guests order by
+requests 1 and 2 of section 8 (the saved code, and Waitron's own units fixed) are built; the rest is not. Item A2364; A2356 (guests order by
 weight) waits for it.
 
 Drawings (never committed): `~/waitron-campaign/receipts/a2364/draw/`, named here by file. They are
@@ -116,7 +116,8 @@ units.
   and moved. They carry the grey **Built in** («Integrado») badge that Themes uses (`listNameWithBadge`).
   Their row opens **Products sold in Kilogram** and ends in › (`rowLinkChevron`); a venue's own unit keeps
   its ⋮. Decimal places is empty, the phone row (`units-phone.png`) leaves that part out, and the column's
-  filter ignores them. They leave the Translations page, and a configuration import does not change them.
+  filter ignores them. They leave the Translations page. A configuration import copies them as
+  the source venue had them, and a file saved before they were fixed is refused.
   The help text becomes "Built-in units can't be edited or deleted. Your own units can." («Las unidades
   integradas no se pueden editar ni eliminar. Las tuyas sí.»), and the products window's subtitle only
   "15 products" («15 productos»), or "1 product" («1 producto»).

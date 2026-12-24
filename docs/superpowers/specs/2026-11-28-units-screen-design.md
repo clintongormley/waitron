@@ -210,7 +210,8 @@ dashboard's `help-guide.ts`.
 - Whether Waitron's own five units may be deleted: unchanged.
 
   > 2026-12-24, A2364: decided since. They can no longer be edited, deleted or translated, and their
-  > row opens **Products sold in {name}**. See
+  > row opens **Products sold in {name}**. For every unit, the products window now says only how many
+  > products there are. See
   > [Units that belong together](2026-12-24-a2364-units-that-belong-design.md).
 
 - A toast after saving or deleting: the house rule keeps saves quiet.

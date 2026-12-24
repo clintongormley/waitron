@@ -25,9 +25,9 @@ condiciones de la oferta: **Cantidad máxima**, cuántas veces puede elegirse pa
 significa "una o ninguna"); **Preseleccionado**, si empieza elegido; y **Precio**, lo
 que cuesta cada selección. Pulsa − de 2 a 1 y después hasta dejar la casilla vacía para quitar el
 límite del elemento. El marcador ∞ indica ese valor vacío. Las **Selecciones máximas** de la lista
-siguen limitando el total de selecciones cuando fijas un valor. Para un producto que se vende en
-cualquier unidad que no sea Unidad, introduce también la **Porción** que añade cada selección, en la
-unidad del propio producto. Un producto que se cuenta por unidades añade siempre una. Escribe un
+siguen limitando el total de selecciones cuando fijas un valor. Si el producto tiene una unidad
+elegida, introduce también la **Porción** que añade cada selección, en esa unidad. Un producto
+**Sin unidad** añade siempre una. Escribe un
 precio para fijarlo para esta porción o deja el campo en blanco para usar el importe que se muestra
 según el precio del producto. Si se resalta un número al salir de su campo, corrígelo antes de
 guardar. En **Número de selecciones**, deja **Selecciones mínimas** en blanco
@@ -96,8 +96,8 @@ Si la unidad del plato no permite extras, este grupo te lo indica antes de adjun
 Cada oferta de una carta lleva las listas de extras y de opciones del producto en el orden que fijas
 aquí. Un extra usa el precio por porción de su elemento de la lista cuando lo fijas. Con el precio en
 blanco, su porción multiplicada por el precio unitario del producto fija el precio de cada selección,
-redondeado una vez al céntimo. Para cualquier unidad que no sea Unidad, introduce la cantidad que añade
-cada selección a un plato. Un extra que se cuenta por unidades añade una. Publica cada carta para que
+redondeado una vez al céntimo. Si el extra tiene una unidad elegida, introduce la cantidad que añade
+cada selección a un plato. Un extra **Sin unidad** añade una. Publica cada carta para que
 estos cambios lleguen a la caja.
 
 ## Consulta qué usa una lista {#used-by}

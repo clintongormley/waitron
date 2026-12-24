@@ -91,7 +91,7 @@ Quan tries una unitat, el preu és per una d’esta unitat, i l’etiqueta del c
 **Preu per kg**. Introduïx el preu amb dos decimals com a màxim. Si apareix un missatge a sota quan
 ixes del camp, corregix el preu abans de guardar. Tria **Es ven per pes o volum** per a una unitat pròpia que vens per
 quantitat. El punt de venda demana la quantitat quan toques el producte. També la demana per a les unitats
-de pes o les unitats en què **Decimals** permet una fracció. Escriu la quantitat al camp del producte
+integrades de Waitron i per a les unitats en què **Decimals** permet una fracció. Escriu la quantitat al camp del producte
 o usa el teclat del punt de venda. Si la unitat no té decimals, escriu les xifres sense separadors.
 El tiquet imprimix la quantitat i l’abreviatura de la unitat, per exemple 250 ml. Un producte que es ven per quantitat no admet extres.
 
