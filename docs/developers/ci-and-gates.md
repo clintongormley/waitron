@@ -2061,8 +2061,12 @@ scenarios, the rehearsal's send gate and interrupt suites, and the S3 test serve
 blob joins the same merge. `test-dashboard`, `test-venue-service` and `test-till` use seven-way (six on pull requests), four-way and
 twelve-way file shards in the same pattern, each with its own `-merge` job, so those three packages'
 coverage bars are enforced in the merge job, not in a shard. Dashboard’s seventh shard runs on
-GitHub’s runners because the server job list in `scripts/ci-workflow.test.mjs` allows six.
-Keep that limit until the server accepts the seventh job name. Then the
+GitHub’s runners. The workflow caps server assignments at six with `"server":6` in the
+Dashboard row and `matrix.shard <= 6` in the runner selection. Once you verify that Waitron
+Cloud accepts the seventh job name, remove both limits together and update the admitted
+names and routing checks in `scripts/ci-workflow.test.mjs`.
+
+Then the
 dedicated mixed database/browser jobs (`test-bookings`, `test-media`, `test-payments-stripe`,
 `test-payments-sumup`, `test-adjustments`, `test-staffing`), the dedicated Node coverage jobs
 (`test-identity`, `test-workforce`), the unsharded browser jobs (`test-ui`, `test-setup`) and
