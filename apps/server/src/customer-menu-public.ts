@@ -414,8 +414,30 @@ export function createCustomerMenuApp(
         const payment = await view.returnPayment(returning);
         if (!serving()) return unavailable();
         if (!payment) return c.notFound();
+        const snapshot =
+          collection &&
+          (await view.ordering?.menu?.(undefined, undefined, true).catch(() => undefined));
+        const live = snapshot && (await collection?.live().catch(() => undefined));
+        const name =
+          object(live) && object(live.venue) && typeof live.venue.name === "string"
+            ? live.venue.name
+            : undefined;
+        if (!serving()) return unavailable();
         return reply(
-          renderMenu("en", "Waitron", "", {
+          renderMenu("en", name ?? "Waitron", "", {
+            ...(snapshot &&
+              name && {
+                venue: {
+                  ...snapshot,
+                  photoUrls: {},
+                  menu: {
+                    name,
+                    language: snapshot.menu.language,
+                    languages: snapshot.menu.languages,
+                    members: [],
+                  },
+                },
+              }),
             payment: { paymentId: returning, state: payment.state, declined: payment.declined },
           }),
           "text/html; charset=UTF-8",

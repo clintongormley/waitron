@@ -1776,8 +1776,8 @@ it("keeps the basket locked until Menu gets a confirmed stop", async () => {
   await expect.element(page.getByRole("textbox", { name: /Email/ })).toHaveValue("sam@example.org");
 });
 
-it.each(["stopped", "expired", "paid", "waiting"])(
-  "checks the order after Back on a declined checkout (%s)",
+it.each(["stopped", "expired", "paid", "waiting", "pending stop", "pending retry"])(
+  "checks the order during checkout (%s)",
   async (outcome) => {
     atPath("/_order/collect");
     const paymentId = crypto.randomUUID();
@@ -1808,7 +1808,12 @@ it.each(["stopped", "expired", "paid", "waiting"])(
             : outcome === "expired"
               ? "stopped"
               : outcome;
-      if (url === endpoint) return Response.json({ version: 1, state, declined: !pressed });
+      if (url === endpoint)
+        return Response.json({
+          version: 1,
+          state,
+          declined: !pressed && !outcome.startsWith("pending"),
+        });
       if (url === endpoint + "/stop") {
         pressed = true;
         return Response.json({
@@ -1840,6 +1845,27 @@ it.each(["stopped", "expired", "paid", "waiting"])(
       undefined,
       { order: { place: "collect", label: "Collection" } },
     );
+    if (outcome.startsWith("pending")) {
+      const retry = outcome === "pending retry";
+      await expect.element(page.getByRole("button", { name: "Try again" })).toBeVisible();
+      const action = main.querySelector<HTMLElement>(
+        retry ? "wt-button[variant=primary]" : "wt-button:not([variant=primary])",
+      )!;
+      action.focus();
+      expect(document.activeElement).toBe(action);
+      action.click();
+      await Promise.resolve();
+      expect.soft(action.hasAttribute("loading")).toBe(true);
+      expect(document.activeElement === action).toBe(true);
+      await expect
+        .poll(() =>
+          read.mock.calls.some(
+            ([url]) => url === (retry ? "/_order/api/payments" : endpoint + "/stop"),
+          ),
+        )
+        .toBe(true);
+      return;
+    }
     if (outcome !== "stopped") {
       await expect
         .poll(() => main.textContent, { timeout: 1000 })
@@ -1980,6 +2006,15 @@ it.each(["missing", "different", "matching", "cancelled", "unknown version"])(
     );
     document.getElementById("customer-menu-data")!.textContent = JSON.stringify({
       payment: { paymentId: id, state: "starting", declined: false },
+      ...(kind !== "unknown version" && {
+        venue: {
+          menu: { ...menu, name: "Sunny terrace" },
+          defaultLanguage: "en",
+          photos: "none",
+          photoUrls: {},
+          appearance: { scheme: "dark", tokens: {} },
+        },
+      }),
     });
     mountCustomerMenu(document);
     if (kind === "matching") {
@@ -1999,6 +2034,18 @@ it.each(["missing", "different", "matching", "cancelled", "unknown version"])(
       ),
     );
     expect(read.mock.calls.map(([url]) => url)).toEqual(["/_order/api/payments/" + id]);
+    if (kind !== "unknown version") {
+      await expect
+        .element(page.getByRole("heading", { name: "Sunny terrace" }), { timeout: 500 })
+        .toBeVisible();
+      expect(document.title).toBe("Sunny terrace");
+      expect(document.documentElement.style.colorScheme).toBe("dark");
+      const back = page.getByRole("button", { name: "Back to menu" });
+      if (kind === "cancelled") {
+        await back.click();
+        expect(destination).toBe(location.origin + "/_order/collect");
+      } else expect(back.query()).toBeNull();
+    }
     expect(main.textContent).not.toContain("Payment received");
     expect(main.textContent).not.toContain("Waiting for payment");
   },
