@@ -106,3 +106,17 @@ it.each([401, 403, 404, 413])("ends retries on a definite %i refusal", async (st
   expect(await sendCollection()).toBeNull();
   expect(post).toHaveBeenCalledTimes(1);
 });
+
+it("stops a delayed retry five minutes after the first press", async () => {
+  vi.useFakeTimers();
+  const post = vi
+    .spyOn(window, "fetch")
+    .mockResolvedValueOnce(limited("10"))
+    .mockResolvedValue(Response.json(order));
+  const pending = expect(sendCollection(basket)).rejects.toThrow();
+  await vi.advanceTimersByTimeAsync(0);
+  vi.setSystemTime(Date.now() + 290000);
+  await vi.advanceTimersByTimeAsync(10000);
+  await pending;
+  expect(post).toHaveBeenCalledTimes(1);
+});

@@ -1041,7 +1041,10 @@ it("keeps the corrected price when Now fills up and sends it for the next time",
   expect.soft(root.textContent).toContain("The total has changed to €9.00");
   await page.getByRole("button", { name: /^Collect / }).click();
   await page.getByRole("button", { name: "21:00" }).click();
+  differences.pop();
   await page.getByRole("button", { name: /Pay.*9/ }).click({ timeout: 1500 });
+  await expect.poll(() => root.textContent).not.toContain("The total has changed");
+  expect(root.querySelector(".order-summary")?.textContent).toContain("€9.00");
   const sent = read.mock.calls.filter(([url]) => url === "/_order/api/orders");
   expect(JSON.parse(String(sent[1]![1]?.body)).expectedTotal).toBe("9.00");
 });
@@ -1087,6 +1090,8 @@ it("resumes a lost collection reply on remount and keeps Pay off the pending ord
   await page.getByRole("textbox", { name: /^Name/ }).fill("Sam");
   await page.getByRole("textbox", { name: /Email/ }).fill("sam@example.org");
   const bodies: unknown[] = [];
+  const pressed = Date.now();
+  const clock = vi.spyOn(Date, "now").mockReturnValue(pressed);
   read.mockImplementation(async (url, init) => {
     if (url === "/_order/api/order")
       return Response.json({
@@ -1136,6 +1141,11 @@ it("resumes a lost collection reply on remount and keeps Pay off the pending ord
   await expect.element(retry).toBeVisible();
   checkOrder();
   expect(bodies).toHaveLength(2);
+  clock.mockReturnValue(pressed + 300000);
+  mountCustomerMenu(document);
+  expect(bodies).toHaveLength(2);
+  await expect.element(retry).toBeVisible();
+  checkOrder();
   await retry.click();
   await expect
     .poll(() => sessionStorage.getItem("collection-order-key"), { timeout: 1000 })
@@ -1490,12 +1500,10 @@ it.each(["expired", "cancelled", "offline", "overdue", "slow"])(
       );
     });
     let timeout: () => void;
-    if (state === "slow" || state === "offline") {
-      vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
-      onTestFinished(() => {
-        vi.useRealTimers();
-      });
-    }
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     if (state === "slow") {
       read
         .mockReturnValueOnce(
@@ -1503,7 +1511,8 @@ it.each(["expired", "cancelled", "offline", "overdue", "slow"])(
             timeout = () => reject(new TypeError("timeout"));
           }),
         )
-        .mockReturnValueOnce(new Promise(() => {}));
+        .mockReturnValueOnce(new Promise(() => {}))
+        .mockRejectedValueOnce(new TypeError("timeout"));
     }
     const main = openMenu(
       "none",
@@ -1530,6 +1539,10 @@ it.each(["expired", "cancelled", "offline", "overdue", "slow"])(
     if (state === "offline" || state === "slow") {
       expect(page.getByRole("button", { name: "Back to menu" }).query()).toBeNull();
       await vi.advanceTimersByTimeAsync(10000);
+    } else if (state !== "overdue") {
+      read.mockRejectedValueOnce(new TypeError("offline"));
+      await vi.advanceTimersByTimeAsync(10000);
+      expect(main.textContent).toContain(state === "expired" ? "Order expired" : "Order cancelled");
     }
     await page.getByRole("button", { name: "Back to menu" }).click();
     expect(sessionStorage.getItem("collection-order-key")).toBeNull();
@@ -1566,7 +1579,11 @@ it.each(["blocked", "full"])(
       throw new DOMException(reason);
     };
     if (reason === "blocked") vi.spyOn(Storage.prototype, "getItem").mockImplementation(deny);
-    vi.spyOn(Storage.prototype, "setItem").mockImplementation(deny);
+    const write = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation((key, value) => {
+      if (key === "collection-pending") return write.call(sessionStorage, key, value);
+      deny();
+    });
     const { read } = await collectionBasket(null);
     await fillContact();
     await page.getByRole("button", { name: /Pay/ }).click();

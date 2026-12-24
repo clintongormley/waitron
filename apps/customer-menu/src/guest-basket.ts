@@ -1,4 +1,9 @@
-import { collectionValue, saveCollectionValue, sendCollection } from "./collection-send.js";
+import {
+  collectionValue,
+  retryUntil,
+  saveCollectionValue,
+  sendCollection,
+} from "./collection-send.js";
 import type { CustomerMenuPage } from "./customer-menu-page.js";
 import { findSet, SetSelection, type GuestSet } from "./guest-set-menu.js";
 import { courseLabel } from "./customer-menu-dish.js";
@@ -260,8 +265,10 @@ export class GuestBasket {
         });
       else Object.assign(current, first ?? { what: "checked", key: null });
       if (quote.lines.length) Object.assign(current, { lines: quote.lines });
-      if (pay && quote.differences.some(({ what }) => what === "price"))
-        Object.assign(current, { priceChanged: true });
+      if (pay)
+        Object.assign(current, {
+          priceChanged: quote.differences.some(({ what }) => what === "price"),
+        });
     } catch {
       if (pay && collectionValue("collection-pending")) {
         this.refresh(false, "unanswered");
@@ -317,7 +324,7 @@ export class GuestBasket {
   ) {
     if (collectionAt !== this.#collectionAt) {
       this.#collectionAt = collectionAt;
-      if (!this.#check?.priceChanged) this.#check = undefined;
+      if (!this.#check?.lines?.length) this.#check = undefined;
       if (collectionAt !== undefined) this.#rejected.clear();
     }
     const soldOut = (item: { productId?: string; variantId?: string | null }) =>
@@ -886,6 +893,7 @@ export class GuestBasket {
                             email,
                             total,
                             summary,
+                            until: retryUntil(),
                             edition: this.edition,
                             rows: lines.map(({ id, dish, description, selection }) => {
                               const entry = this.#counts.get(id)!;

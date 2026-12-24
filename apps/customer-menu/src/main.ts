@@ -75,7 +75,7 @@ function showMenu(
         };
         let issued = 0;
         let applied = 0;
-        let received = false;
+        let confirmed = false;
         let failures = 0;
         watchPage(page, async (lifetime) => {
           const sequence = ++issued;
@@ -107,6 +107,7 @@ function showMenu(
             const view = (await response.json()) as OrderView;
             if (!current()) return;
             failures = 0;
+            if (view.state === "cancelled" || view.state === "expired") confirmed = true;
             if (view.state === "cancelled") return unavailable(text.orderCancelled);
             if (view.state === "expired") return unavailable(text.orderExpired);
             if (
@@ -130,10 +131,10 @@ function showMenu(
               page.requestUpdate();
             }
             render(receivedOrder(view, zone, language, text), panel);
-            if (!received) panel.querySelector("h2")?.focus();
-            received = true;
+            if (!confirmed) panel.querySelector("h2")?.focus();
+            confirmed = true;
           } catch {
-            if (!received) unavailable(text.statusUnavailable, true);
+            if (!confirmed) unavailable(text.statusUnavailable, true);
           }
         });
       }
@@ -144,6 +145,7 @@ function showMenu(
         const saved = JSON.parse(collectionValue("collection-contact") ?? "{}") as {
           name: string;
           email: string;
+          until: number;
           summary?: string;
           dishes?: string[];
           total?: string;
@@ -169,7 +171,7 @@ function showMenu(
           );
         const retry = () => {
           show(true);
-          void sendCollection().then(
+          void sendCollection(undefined, saved.until).then(
             () => showMenu(doc, main, snapshot),
             (error: unknown) => {
               if (collectionValue("collection-pending")) show(false);
@@ -178,7 +180,7 @@ function showMenu(
             },
           );
         };
-        if (unanswered) show(false);
+        if (unanswered || !(Date.now() < saved.until)) show(false);
         else retry();
       }
     }

@@ -1,6 +1,8 @@
 const pending = "collection-pending";
 
-export async function sendCollection(basket?: object) {
+export const retryUntil = () => Date.now() + 300_000;
+
+export async function sendCollection(basket?: object, until = retryUntil()) {
   let body = sessionStorage.getItem(pending);
   if (!body) {
     if (!basket) return null;
@@ -21,8 +23,10 @@ export async function sendCollection(basket?: object) {
       const seconds = Number(header);
       if (!/^\d+$/.test(header) || seconds < 1 || seconds > remaining)
         throw new Error("Retry unavailable");
+      if (Date.now() + seconds * 1000 >= until) throw new Error("Retry unavailable");
       remaining -= seconds;
       await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+      if (Date.now() >= until) throw new Error("Retry unavailable");
       continue;
     }
     if (!response.ok) {
