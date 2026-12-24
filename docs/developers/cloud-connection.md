@@ -537,50 +537,56 @@ in place during failures and unrelated configuration changes.
 ### Recover a venue from a Cloud snapshot
 
 If a venue server has failed, open **Restore from backup** on a fresh replacement and choose
-**Restore from Waitron Cloud**. The replacement shows a code and a Cloud link. Sign in there,
-choose a verified snapshot, enter the code, and confirm that the old server and any surviving
-peers are stopped. Return to the replacement and choose **Check approval**. Enter the selected
+**Restore from Waitron Cloud**, then **Start Cloud recovery**. The replacement shows a code and a
+Cloud link. Sign in there, enter the code, choose the venue, and confirm that the old server and any
+surviving peers are stopped. Return to the replacement and choose **Check approval**. The page lists the
+venue's checked snapshots, with the latest selected unless the approval named one. Enter the selected
 copy’s master key on the box, choose **Review backup**, and enter the recovery details it asks
 for (the user guide's
 [Prove access to the selected backup](../../apps/server/src/guide/en/backup-recovery.md#proof));
 the page sends no restore until you have. Review the snapshot capture time before you confirm the
 local restore; later changes are absent from that snapshot.
 
-If the snapshot's database holds bucket settings, choosing **Restore this snapshot** first checks
+If the snapshot's database holds bucket settings, choosing **Restore backup** first checks
 the old server's bucket. If the old server wrote to it in the last ten minutes, or that could not
 be checked, the restore stops and the page shows **The old box may still be working**. Tick
-**The old box is switched off for good.** only when that is true, then choose **Restore this
-snapshot** again.
+**The old box is switched off for good.** only when that is true, then choose **Restore
+backup** again.
 
-If the restore is refused, your safety confirmations stay ticked for that approval so you can
-retry. Leaving the page or changing the approved snapshot clears them.
+If the box refuses the restore itself because of the old box, the replacement box or the invoice
+numbers, the ticks under **Before you restore** stay for the same snapshot. After **Back**, after any
+other refusal of the restore itself, or for another snapshot, they are empty.
 
 Use a production box for a production snapshot and a preparation box for a preparation snapshot.
 The box checks the archive’s environment before replacing its database. It restores a retained
 snapshot through the same local cold restore and module hooks as a backup file. It does not recover changes after the
 snapshot, activate a Cloud route, or fence a running server. Reconnecting the replacement to its
-Cloud venue is a separate step, described in the next section. If you have opened Cloud recovery,
-you can still restore a backup file before you choose a snapshot. Do not start trading on a
-replacement while another server may hold newer data.
+Cloud venue is a separate step, described in the next section. On the Cloud page, **Back** leads to
+the backup file page. Do not start trading on a replacement while another server may hold newer data.
 
 The replacement saves its recovery request and signing key in `cloud/recovery.json` under
 `WAITRON_STATE_DIR` before contacting Cloud. The file is mode 0600 and is outside the named
 archive capture list. A lost reply or server restart reuses that request. When a request expires,
 choose **Start a new request**; a network failure leaves the existing request intact. The
-browser receives the code, link, deadline and approved snapshot details, while the archive key
+browser receives the code, link, deadline and selected snapshot details, while the archive key
 and temporary storage credentials stay on the server. A managed restore excludes the captured
 `backup.env`, so the replacement does not inherit the backup settings kept in that file. It does
 inherit the database and the vault key, and with them the archive and bucket-copy choices in the
 `backup` settings document. Their bucket access keys stay sealed under `backup.archive` and
 `backup.stream`.
 
-The Cloud account page authorizes a target to read one snapshot. It does not confirm that local
-restore has finished. Waitron stages and validates the encrypted archive, restarts, runs cold
-restore, then tries to report completion to Cloud. Reporting is best effort and does not hold up
-the restored server if Cloud is unavailable. If a failed cold restore clears its staged request
-and leaves the replacement in setup, retry the approved snapshot. Do the same if the box stops
-before the restore is saved: the next start opens setup and drops the unfinished restore. Waitron
-keeps the same request identity; an expired approval requires a new request.
+The Cloud account page authorizes a target to restore one venue. Until Cloud records the restore as
+done, Cloud lets the target choose another of the checked snapshots it lists, within the same request
+and its deadline. The box itself refuses another choice once it has staged a restore. Each download
+is for the snapshot chosen at that moment. The account page does not confirm that local restore has
+finished. Waitron stages and validates the encrypted archive, restarts, runs cold restore, then tries
+to report completion to Cloud. Reporting is best effort and does not hold up the restored server if
+Cloud is unavailable. If the box stops before the restore is saved, the next start opens setup and
+drops the unfinished restore; retry the selected snapshot. If the cold restore fails, the box keeps its staged request and tries the same
+snapshot at the next start. After three failed starts in a row it shows the recovery page instead,
+where **Retry a normal boot** tries again. **Throw this restore away**, where that page offers it,
+also deletes `cloud/recovery.json`, so restoring from Cloud again needs a new request and a new
+approval.
 
 ### Reconnect a restored box to its Cloud venue
 

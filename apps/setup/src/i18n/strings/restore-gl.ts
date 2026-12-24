@@ -43,7 +43,6 @@ export const restoreGl: Record<keyof typeof restoreEn, string> = {
   "restore.cannot.heading": "Este servidor non pode restaurar esta copia",
   "restore.cannot.reason": "Non pode usar a configuración de facturación da copia.",
   "restore.cannot.another": "Escolle outra copia",
-  "restore.cannot.back_to_file": "Volve ao ficheiro de copia de seguridade",
   "restore.wait.heading": "Preparando a restauración",
   "restore.wait.cancel": "Cancela",
   "restore.preview_no_master_key": "Esta copia non contén ningunha chave mestra.",
@@ -103,8 +102,6 @@ export const restoreGl: Record<keyof typeof restoreEn, string> = {
   "cloud_restore.choose_copy": "Escolle a copia que queres restaurar",
   "cloud_restore.no_checked_copies":
     "Waitron Cloud aínda non ten ningunha copia comprobada deste local.",
-  "cloud_restore.review_fixes_choice":
-    "Despois de revisar a copia, non se pode cambiar esta elección.",
   "cloud_restore.selection.stale": "A elección da copia está desactualizada.",
   "cloud_restore.selection.fixed":
     "A elección da copia está fixada para esta solicitude de recuperación.",

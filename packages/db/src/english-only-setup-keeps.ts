@@ -4,7 +4,7 @@ export const SETUP_KEEPS = {
   "apps/setup/src/mode-pill.test.ts": { reason: SETUP_WORDING, findings: 2 },
   "apps/setup/src/screens/admin-screen.test.ts": { reason: SETUP_WORDING, findings: 6 },
   "apps/setup/src/screens/cert-screen.test.ts": { reason: SETUP_WORDING, findings: 2 },
-  "apps/setup/src/screens/cloud-restore-screen.test.ts": { reason: SETUP_WORDING, findings: 3 },
+  "apps/setup/src/screens/cloud-restore-screen.test.ts": { reason: SETUP_WORDING, findings: 2 },
   "apps/setup/src/screens/configuration-preview-screen.test.ts": {
     reason: SETUP_WORDING,
     findings: 5,

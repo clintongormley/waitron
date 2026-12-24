@@ -5376,6 +5376,52 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
     },
   );
 
+  it("carries no key, refusal or tick from a refused Restore backup to another copy", async () => {
+    const first = approved();
+    const older = approved("dc0f49fe-28e4-4d59-b4ff-f58ae673657d").point;
+    const points = [first.point, older];
+    const selectCloudRecoveryPoint = vi.fn().mockResolvedValue({ ...first, point: older });
+    const box = cloudBox();
+    const el = await approvedCloudApp({
+      ...box,
+      cloudRecoveryStatus: vi.fn().mockResolvedValue({ ...first, points }),
+      selectCloudRecoveryPoint,
+      restoreFromCloud: vi
+        .fn()
+        .mockRejectedValue({ code: "restore.successor_unconfirmed", status: 409 }),
+    });
+    const screen = await cloudBack(el, await sendCloud(el));
+    await vi.waitFor(() => expect(cloudCheckOf(el)).not.toBeNull());
+    expect(cloudTicks(el)).toEqual([true, true, true]);
+    await userEvent.click(inCloudCheck(el, "[data-test=back]"));
+    await vi.waitFor(() => expect(cloudCheckOf(el)).toBeNull());
+    await screen.updateComplete;
+    const key = () => screen.shadowRoot!.querySelector("wt-master-key-input")!;
+    const keyText = () =>
+      key()
+        .shadowRoot!.querySelector('[name="master-key"]')!
+        .shadowRoot!.querySelector<HTMLInputElement>("input")!.value;
+    await vi.waitFor(() => expect(keyText()).toBe(REVIEWED_CREDENTIALS.nodeRecoverySecret));
+    expect(await bottomOf(screen)).toBe(t("shell.restore.successor_unconfirmed"));
+
+    const second = screen.shadowRoot!.querySelectorAll<HTMLInputElement>("[name=backup-copy]")[1]!;
+    await userEvent.click(second);
+    await vi.waitFor(() => expect(screen.view?.point?.id).toBe(older.id));
+    await flush(el);
+    expect(selectCloudRecoveryPoint.mock.calls).toEqual([[older.id, older.venueId]]);
+    expect(second.checked).toBe(true);
+    await vi.waitFor(() => expect(keyText()).toBe(""));
+    expect(await bottomOf(screen)).toBe("");
+
+    box.previewCloudRestore.mockClear();
+    await typeMasterKey(screen, MASTER_KEY);
+    await screen.updateComplete;
+    await userEvent.click(screen.shadowRoot!.querySelector<HTMLElement>("[data-test=review]")!);
+    await vi.waitFor(() => expect(cloudCheckOf(el)).not.toBeNull());
+    expect(box.previewCloudRestore.mock.calls).toEqual([[older.id, MASTER_KEY]]);
+    expect(cloudTicks(el)).toEqual([false, false, false]);
+  });
+
   it.each([false, true])(
     "clears the returned Cloud confirmation after leaving (refresh=%s)",
     async (refresh) => {

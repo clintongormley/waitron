@@ -8,6 +8,8 @@ interface RestoreReturnOptions {
   /** The key the page opened with, where another page filled it in; leaving asks nothing about it. */
   openedWith?: () => string | undefined;
   review: (copy: SetupRecoveryCopy) => void;
+  /** Where the focus goes on the way back from the check page, in place of Review backup. */
+  focusBack?: () => HTMLElement | null;
 }
 
 /**
@@ -85,16 +87,16 @@ export class RestoreReturn implements ReactiveController {
     this.#drawn = this.preview;
     this.#arrived = false;
     if (arrived || back) this.#fillKey();
-    if (back) void this.#focusReview();
+    if (back) void this.#focusBack();
     if (arrived && this.#returned) void this.#reviewAgain();
   }
 
-  async #focusReview(): Promise<void> {
+  async #focusBack(): Promise<void> {
     const review = this.#host.shadowRoot!.querySelector<
       HTMLElement & { updateComplete: Promise<unknown> }
     >("[data-test=review]");
     await review?.updateComplete;
-    review?.focus();
+    (this.#options.focusBack?.() ?? review)?.focus();
   }
 
   async #reviewAgain(): Promise<void> {

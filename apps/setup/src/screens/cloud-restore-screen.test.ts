@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import type { LitElement } from "lit";
+import { encodeMasterKeyCode } from "@waitron/shared";
 import type { WtButton, WtMasterKeyInput } from "@waitron/ui";
 import { masterKeyFieldWords } from "../i18n/master-key-words.js";
 import { localTime, setLocale } from "../i18n/t.js";
@@ -128,7 +129,6 @@ describe("Cloud restore screen", () => {
       view.code,
       `Request expires: ${localTime(view.expiresAt)}`,
       "Open Waitron Cloud",
-      "After Review backup, this choice cannot be changed.",
     ]);
     expect(q(el, "input[type=checkbox]")).toBeNull();
     expect(q(el, "[data-test=before-restore]")).toBeNull();
@@ -202,6 +202,38 @@ describe("Cloud restore screen", () => {
     await el.updateComplete;
     expect(el.shadowRoot!.activeElement).toBe(second);
   });
+  it("locks the copies while a request is open, and opens them when it ends", async () => {
+    const view = approvedView();
+    const older = approvedView("75ad2157-93d0-4438-8c56-7429c45e58ba").point;
+    const { el, host, sent } = await mountApproved({
+      view: { ...view, points: [view.point, older] },
+    });
+    host.addEventListener("cloud-restore-action", () => {
+      el.busy = true;
+    });
+    const choices = [...el.shadowRoot!.querySelectorAll<HTMLInputElement>("[name=backup-copy]")];
+    const now = () => ({
+      sent,
+      checked: choices.map((choice) => choice.checked),
+      locked: choices.map((choice) => choice.matches(":disabled")),
+    });
+    // `force` skips Playwright's wait for the radio to be enabled.
+    const pickSecond = () => userEvent.click(choices[1]!, { force: true });
+    q(el, "[data-test=check]")!.click();
+    await el.updateComplete;
+    await pickSecond();
+    await el.updateComplete;
+    expect(now()).toEqual({
+      sent: [{ action: "status" }],
+      checked: [true, false],
+      locked: [true, true],
+    });
+    el.busy = false;
+    await el.updateComplete;
+    expect(now().locked).toEqual([false, false]);
+    await pickSecond();
+    expect(sent).toEqual([{ action: "status" }, { action: "select", pointId: older.id }]);
+  });
   it("moves keyboard focus to the Cloud link when Cloud fixes the choice and leaves it locked", async () => {
     const view = approvedView();
     const older = approvedView("75ad2157-93d0-4438-8c56-7429c45e58ba").point;
@@ -238,7 +270,7 @@ describe("Cloud restore screen", () => {
     expect(q(el, "setup-recovery-copy")).toBeNull();
   });
 
-  it("locks both choices during Review backup and keeps them locked after success", async () => {
+  it("locks both choices only during Review backup, and opens them again after Back", async () => {
     const view = approvedView();
     const older = approvedView("75ad2157-93d0-4438-8c56-7429c45e58ba").point;
     const { el, previewCloudRestore } = await mountApproved({
@@ -259,8 +291,60 @@ describe("Cloud restore screen", () => {
     await checkShown(el);
     inCheck(el, "back")!.click();
     await pageBefore(el);
-    expect(choices().disabled).toBe(true);
+    expect(choices().disabled).toBe(false);
   });
+  it("keeps 16 px between the list of copies and the master key", async () => {
+    const view = approvedView();
+    const { el } = await mountApproved({ view: { ...view, points: [view.point] } });
+    const list = q(el, "fieldset ul")!.getBoundingClientRect();
+    expect(keyField(el).getBoundingClientRect().top - list.bottom).toBe(16);
+  });
+  it.each(["a refused Review backup", "Back from the check page", "a refused Restore backup"])(
+    "after %s, another copy can be picked, and Review asks for that one",
+    async (after) => {
+      const view = approvedView();
+      const older = approvedView("75ad2157-93d0-4438-8c56-7429c45e58ba").point;
+      const refusedRestore = after === "a refused Restore backup";
+      const { el, sent, previewCloudRestore } = await mountApproved({
+        view: { ...view, points: [view.point, older] },
+        ...(refusedRestore && {
+          retryConfirmation: {
+            approvalBinding: JSON.stringify([view.requestId, view.point]),
+            masterKey: KEY,
+            sourceId: REVIEWED_PREVIEW.sourceId,
+            reviewAgain: false,
+          },
+        }),
+      });
+      const refused = "The backup file was not accepted.";
+      if (after === "a refused Review backup") {
+        previewCloudRestore.mockRejectedValueOnce({ code: "backup.archive_invalid" });
+        review(el)!.click();
+        await vi.waitFor(async () => expect(await bottomOf(el)).toBe(refused));
+      } else if (!refusedRestore) {
+        await reviewed(el);
+        inCheck(el, "back")!.click();
+        await pageBefore(el);
+      }
+      expect(el.readConfirmation().masterKey).toBe(KEY);
+      previewCloudRestore.mockClear();
+
+      const second = el.shadowRoot!.querySelectorAll<HTMLInputElement>("[name=backup-copy]")[1]!;
+      await userEvent.click(second);
+      expect(sent).toEqual([{ action: "select", pointId: older.id }]);
+      el.view = { ...el.view!, point: older };
+      await el.updateComplete;
+      expect(second.checked).toBe(true);
+      expect(el.readConfirmation().masterKey).toBe("");
+      await vi.waitFor(async () => expect(await bottomOf(el)).toBe(""));
+
+      const olderKey = encodeMasterKeyCode(new Uint8Array(16).fill(3));
+      await typeMasterKey(el, olderKey);
+      await el.updateComplete;
+      await reviewed(el);
+      expect(previewCloudRestore.mock.calls).toEqual([[older.id, olderKey]]);
+    },
+  );
   it("starts pairing and shows only the code, link and deadline", async () => {
     const { el, host } = await mountWidget<SetupCloudRestoreScreen>(
       "setup-cloud-restore-screen",
@@ -550,21 +634,74 @@ describe("Cloud's check page", () => {
   it.each([
     ["invoicing settings", { fiscalSelection: undefined }],
     ["a master key", { nodeRecoveryKeyName: null }],
-  ])("a Cloud backup without %s offers only Back to backup file", async (_name, without) => {
-    const { el, host } = await mountApproved(
-      {},
-      { preview: { ...RESTORABLE_PREVIEW, ...without } },
+  ])(
+    "a Cloud backup without %s offers only Choose another backup, back to the Cloud page",
+    async (_name, without) => {
+      const { el, host } = await mountApproved(
+        {},
+        { preview: { ...RESTORABLE_PREVIEW, ...without } },
+      );
+      const away = vi.fn();
+      host.addEventListener("setup-goto", away);
+      host.addEventListener("choose-another-backup", away);
+      await reviewed(el);
+      const buttons = [...checkOf(el)!.shadowRoot!.querySelectorAll<HTMLElement>("wt-button")];
+      expect(buttons.map((button) => button.textContent!.trim())).toEqual([
+        "Choose another backup",
+      ]);
+      buttons[0]!.click();
+      await pageBefore(el);
+      expect(checkOf(el)).toBeNull();
+      expect(q(el, "h1")!.textContent).toBe("Restore from Waitron Cloud");
+      expect(away).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ["the chosen copy", undefined],
+    ["Review backup when the list is locked", "fixed" as const],
+  ])("Choose another backup puts the cursor on %s", async (_name, selectionNotice) => {
+    const view = approvedView();
+    const older = approvedView("75ad2157-93d0-4438-8c56-7429c45e58ba").point;
+    const { el } = await mountApproved(
+      { view: { ...view, point: older, points: [view.point, older], selectionNotice } },
+      { preview: { ...RESTORABLE_PREVIEW, fiscalSelection: undefined } },
     );
-    const goto = vi.fn();
-    host.addEventListener("setup-goto", goto);
     await reviewed(el);
-    const buttons = [...checkOf(el)!.shadowRoot!.querySelectorAll<HTMLElement>("wt-button")];
-    expect(buttons.map((button) => button.textContent!.trim())).toEqual(["Back to backup file"]);
-    buttons[0]!.click();
-    expect(goto.mock.calls.map(([event]) => (event as CustomEvent).detail)).toEqual([
-      { screen: "restore" },
-    ]);
+    await userEvent.click(inCheck(el, "another")!);
+    await pageBefore(el);
+    const chosen = q(el, "[name=backup-copy]:checked");
+    expect((chosen as HTMLInputElement).value).toBe(older.id);
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.activeElement).toBe(selectionNotice ? review(el) : chosen),
+    );
   });
+
+  it.each(["Back", "a copy that changed"])(
+    "%s puts the cursor on Review backup, also after Choose another backup",
+    async (way) => {
+      const view = approvedView();
+      const { el, previewCloudRestore, prepareRecovery } = await mountApproved({
+        view: { ...view, points: [view.point] },
+      });
+      previewCloudRestore.mockResolvedValueOnce({
+        ...RESTORABLE_PREVIEW,
+        fiscalSelection: undefined,
+      });
+      await reviewed(el);
+      inCheck(el, "another")!.click();
+      await pageBefore(el);
+      if (way === "Back") {
+        await reviewed(el);
+        inCheck(el, "back")!.click();
+      } else {
+        prepareRecovery.mockRejectedValueOnce({ code: "restore.copy_changed" });
+        await confirmCheckPage(el);
+      }
+      await pageBefore(el);
+      await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(review(el)));
+    },
+  );
 
   it.each([
     ["the key that opens the copy", { keyNumber: 2, keyName: "2026-11-02 · QZJV" }],
@@ -639,9 +776,7 @@ describe("Cloud restore screen in Spanish", () => {
     expect(q(el, "h1 + p")!.textContent).toBe(
       "Introduce este código en tu cuenta de Waitron Cloud:",
     );
-    expect(q(el, "#review-choice")!.textContent).toBe(
-      "Después de Revisar copia, esta elección no se puede cambiar.",
-    );
+    expect(q(el, "fieldset + *")).toBe(keyField(el));
     expect(q(el, "[data-test=back]")!.textContent).toBe("Volver");
     expect(review(el)!.textContent).toBe("Revisar copia");
     await typeMasterKey(el, "");
@@ -694,7 +829,7 @@ describe("Cloud restore retry confirmations", () => {
     return { ...el.readConfirmation(), reviewAgain: true };
   }
 
-  it("any other refused send stays on the Cloud page, its key kept and its choice still locked", async () => {
+  it("any other refused send stays on the Cloud page, its key kept and its choice open", async () => {
     const view = approvedView();
     const retryConfirmation = { ...(await confirmation()), reviewAgain: false };
     const { el, previewCloudRestore } = await mountApproved({
@@ -706,7 +841,7 @@ describe("Cloud restore retry confirmations", () => {
     expect(previewCloudRestore).not.toHaveBeenCalled();
     expect(checkOf(el)).toBeNull();
     expect(await bottomOf(el)).toBe("Refused.");
-    expect(el.shadowRoot!.querySelector<HTMLFieldSetElement>("fieldset")!.disabled).toBe(true);
+    expect(el.shadowRoot!.querySelector<HTMLFieldSetElement>("fieldset")!.disabled).toBe(false);
     await reviewed(el);
     expect(previewCloudRestore.mock.calls).toEqual([[view.point.id, KEY]]);
     expect(ticksOf(el)).toEqual([false, false, false]);
