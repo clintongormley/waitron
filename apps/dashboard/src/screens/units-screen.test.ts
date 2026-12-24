@@ -2535,4 +2535,21 @@ describe("built-in units", () => {
       "ptn · Decimal places: 2 (1.25 ptn) · Weight or volume: No · Products: 1",
     );
   });
+
+  it("keeps the badge clear of the name above and the line below in a phone row", async () => {
+    await page.viewport(390, 844);
+    const { el, table } = await mountBuiltIn();
+    // Narrow enough that Products wraps under the badge whatever the fonts.
+    el.style.width = "300px";
+    await expect.poll(() => table.hasAttribute("phone-rows")).toBe(true);
+    const row = rowOf(table, "kilogram");
+    const badge = row.querySelector("wt-lozenge")!.getBoundingClientRect();
+    const name = row.querySelector('[part="phone-row-title"]')!.getBoundingClientRect();
+    const detail = document.createRange();
+    detail.selectNodeContents(row.querySelector('[part="phone-row-detail"]')!);
+    const lineBelow = [...detail.getClientRects()].at(-1)!;
+    expect(lineBelow.top).toBeGreaterThan(badge.top + badge.height / 2);
+    expect.soft(badge.top - name.bottom).toBeGreaterThan(0);
+    expect.soft(lineBelow.top - badge.bottom).toBeGreaterThanOrEqual(0);
+  });
 });

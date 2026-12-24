@@ -12,9 +12,9 @@ import { t } from "../i18n/t.js";
 import { listNameWithBadge } from "../widgets/list-name-badge.js";
 import { unitDecimalExample } from "../widgets/unit-form.js";
 
-function builtInBadge(unit: UnitWithProductCount) {
+function builtInBadge(unit: UnitWithProductCount, part?: "row-badge") {
   return isBuiltInUnit(unit)
-    ? html`<wt-lozenge part="row-badge" tone="neutral">${builtInLabel()}</wt-lozenge>`
+    ? html`<wt-lozenge part=${part ?? nothing} tone="neutral">${builtInLabel()}</wt-lozenge>`
     : nothing;
 }
 
@@ -54,7 +54,10 @@ export function unitDataColumns(
       key: "name",
       label: t("units.name"),
       cell: (unit) =>
-        listNameWithBadge(html`<span part="name">${unit.staffName}</span>`, builtInBadge(unit)),
+        listNameWithBadge(
+          html`<span part="name">${unit.staffName}</span>`,
+          builtInBadge(unit, "row-badge"),
+        ),
       searchValue: (unit) => [unit.staffName, ...Object.values(unit.name)].join(" "),
       sortValue: (unit) => unit.staffName,
     },

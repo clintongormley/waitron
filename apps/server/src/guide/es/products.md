@@ -88,7 +88,7 @@ Pulsa Escape para cerrar la ventana emergente y volver a la miniatura.
 ## Elige una unidad de venta {#selling-unit}
 
 Un producto se vende de uno en uno salvo que elijas una unidad. Elige una cuando lo vendas por peso o
-por volumen, por ejemplo en gramos o litros. El campo del precio muestra **Unidad** hasta que lo
+por volumen, por ejemplo en gramos o litros. El campo del precio muestra **Sin unidad** hasta que lo
 hagas: selecciónalo para abrir la ventana **Unidad de precio**, que muestra primero **Sin unidad** y
 después las unidades, ordenadas en el idioma de tu panel. **Añadir unidad** crea ahí una unidad nueva
 sin salir del producto.
