@@ -1,12 +1,19 @@
 import type { TillApi } from "../api/client.js";
 import type { RefundableTender } from "../api/tender-refund-types.js";
 import { refundableOf, refundOffered } from "../state/bill-payment.js";
+import type { UnservedDish } from "../api/finish-table-types.js";
 import type { FinishingTable } from "../state/bill-windows.js";
 import type { PartyBill } from "../api/floor-api.js";
 import type { CancellationRead } from "../api/line-cancel-types.js";
 import type { ItemCancellation } from "./item-cancellation.js";
 import { stillToPay } from "../state/bill-state.js";
-import { compareDecimal, decimal, sumDecimals, type Decimal } from "@waitron/shared";
+import {
+  cancelRefundShare,
+  compareDecimal,
+  decimal,
+  sumDecimals,
+  type Decimal,
+} from "@waitron/shared";
 /** {@link stillToPay}, or a closed bill a refund left owing: Finish table refuses over either. */
 export function finishWaitsOn(bill: PartyBill): boolean {
   return (
@@ -82,4 +89,17 @@ export async function refundBudget(
     budget: sumDecimals(eligible.map((row) => decimal(row.appliedRemaining))),
     atTill: available.length > 0 && eligible.length === 0,
   };
+}
+
+/** What taking `dish` off gives back, at most the `budget` left of its sale's payments. */
+export function dishRefund(
+  { refundValue, context }: CancellationRead,
+  dish: UnservedDish,
+  budget: Decimal,
+): Decimal {
+  const value = refundValue!;
+  if (compareDecimal(decimal(value.quantity), decimal("0")) <= 0) return decimal("0");
+  const { cancelledQuantity } = context.components.find((row) => row.lineId === dish.lineId)!;
+  const gross = cancelRefundShare(value, cancelledQuantity, dish.quantity);
+  return compareDecimal(gross, budget) < 0 ? gross : budget;
 }

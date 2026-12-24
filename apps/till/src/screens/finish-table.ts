@@ -1,17 +1,10 @@
-import { finishWaitsOn, menuPricing, refundBudget } from "./finish-table-pricing.js";
+import { dishRefund, finishWaitsOn, menuPricing, refundBudget } from "./finish-table-pricing.js";
 import { finishRightLacking } from "./finish-right-lacking.js";
 import { failedTillRead } from "../state/first-read.js";
 import { paidTableFoot } from "./table-order-foot-options.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { leavingSheet } from "../widgets/leaving-sheet.js";
-import {
-  MONEY_SCALE,
-  cancelRefundShare,
-  subtractDecimal,
-  compareDecimal,
-  decimal,
-  toScale,
-} from "@waitron/shared";
+import { MONEY_SCALE, compareDecimal, decimal, subtractDecimal, toScale } from "@waitron/shared";
 import { isNetworkFailure, type TillApi } from "../api/client.js";
 import type { UnservedDish } from "../api/finish-table-types.js";
 import type { PartyBill, TableParty } from "../api/floor-api.js";
@@ -504,19 +497,11 @@ export class FinishTable {
           }
           continue;
         }
-        const value = consent.refundValue!;
-        if (compareDecimal(decimal(value.quantity), decimal("0")) <= 0) continue;
-        const saleId = consent.saleId;
-        const gross = cancelRefundShare(
-          value,
-          consent.context.components.find((row) => row.lineId === dish.lineId)!.cancelledQuantity,
-          dish.quantity,
-        );
-        const budget = budgets.get(saleId)!;
-        const amount = compareDecimal(gross, budget) < 0 ? gross : budget;
+        const budget = budgets.get(consent.saleId)!;
+        const amount = dishRefund(consent, dish, budget);
         if (compareDecimal(amount, decimal("0")) <= 0) continue;
         refunds[dish.lineId] = toScale(amount, MONEY_SCALE);
-        budgets.set(saleId, subtractDecimal(budget, amount));
+        budgets.set(consent.saleId, subtractDecimal(budget, amount));
       }
       if (!current() || !this.host.billCompositionUnchanged(asked)) return;
       this.host.finishingTable = {
