@@ -26,7 +26,10 @@ import {
   type SpecVenue,
 } from "./testing/set-menu-spec-fixture.js";
 import { seedVariantOffer } from "./testing/working-order.test-support.js";
-import { checkGuestBasket } from "./guest-order.js";
+import { decimal } from "@waitron/shared";
+import { VENUE_SERVICE } from "./modules.js";
+import { routingOnce } from "./working-order-kitchen-fire.js";
+import { checkGuestBasket, guestBasket, quoteGuestBasket } from "./guest-order.js";
 
 let coffee: Awaited<ReturnType<typeof seedVariantOffer>>;
 let otherItem: string;
@@ -40,6 +43,8 @@ const database = useVenueDb({
     spec = await setupSetMenuSpecVenue(db);
     const { venue, daily, special } = spec;
     await inTx(venue, async (tx) => {
+      await updateProduct(tx, spec.productIds.Soup, { allergens: { milk: {}, eggs: {} } });
+      await updateProduct(tx, spec.bread.picks[0]!.productId, { allergens: { sesame: {} } });
       coffee = await seedVariantOffer(tx, venue.tables.menuId);
       await updateProduct(tx, spec.productIds["Sea bass"], { ordering: "staff_only" });
       await tx
@@ -324,5 +329,35 @@ it("keeps extras with both individual portions beside a supplemented set", async
     total: "33.00",
     differences: [],
     warnings: [],
+  });
+});
+
+it("quotes a table's automatic set above the collection limit and warns only on matching dishes and extras", async () => {
+  const { venue, daily, bread } = spec;
+  const { zoneId, menuId } = venue.tables;
+  const basket = guestBasket({
+    menuVersionId: daily.versionId,
+    expectedTotal: "15.50",
+    dishes: [
+      { ...dish(), quantity: 1, extras: [bread] },
+      { ...dish(), key: "b", quantity: 1, menuItemId: items.Hake },
+    ],
+  });
+  const { quote } = await database.db.withReadTransaction(async (tx) =>
+    quoteGuestBasket(
+      tx,
+      { ...venue.cfg, simplifiedInvoiceLimit: decimal("10.00") },
+      zoneId,
+      basket,
+      menuId,
+      await VENUE_SERVICE.listZoneOffers(tx, zoneId, { at }),
+      routingOnce(tx, at),
+      { milk: {}, sesame: {}, celery: {} },
+    ),
+  );
+  expect(quote).toMatchObject({
+    total: "15.50",
+    differences: [],
+    warnings: [{ key: "a", allergens: ["milk", "sesame"] }],
   });
 });
