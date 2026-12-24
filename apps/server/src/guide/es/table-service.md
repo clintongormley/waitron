@@ -889,7 +889,14 @@ en **Sin pedido** o selecciona **Desactivado** para quitar el aviso. Pulsa **Gua
 
 Puedes responder en la lista de **Mesas**, en el menú que se abre al mantener pulsada una mesa o arriba del pedido.
 Toca **Ya voy** junto a **Llamando** para avisar a los clientes.
-Toca **OK** junto a **Se han sentado** cuando hayas visto al grupo. Si aparece **Alerta de alergia**,
+
+Si aún no habéis sentado al grupo o la mesa supera el límite de platos o de importe en diez minutos,
+el pedido en línea espera tu confirmación. Toca **Revisar** en el aviso o en la lista de **Mesas**.
+Comprueba la mesa, los platos, las alergias y el total. Toca **Aceptar** para enviar el pedido
+a cocina. Si la mesa estaba libre, el grupo ya queda sentado.
+Si tocas **Rechazar**, puedes volver a admitir pedidos con **Permitir pedidos en línea**.
+
+Si aparece **Alerta de alergia**,
 confirma las alergias con los clientes antes de tocar **OK** en esa alerta.
 
 ## Pasar por la mesa {#quiet-table}

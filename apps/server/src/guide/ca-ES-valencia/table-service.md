@@ -883,7 +883,14 @@ En el tauler, obri **Taules** en un departament que pren comandes en taula. Tria
 
 Pots respondre a la llista de **Taules**, al menú que s’obre en mantenir premuda una taula o a la part superior de la comanda.
 Toca **Ja vinc** al costat de **Cridant** per avisar els clients.
-Toca **OK** al costat de **Han segut** quan hages vist el grup. Si apareix **Alerta d’al·lèrgia**,
+
+Si encara no heu assegut el grup o si la taula supera el límit de plats o d’import en deu minuts,
+la comanda en línia espera la teua confirmació. Toca **Revisa** a l’avís o a la llista de **Taules**.
+Comprova la taula, els plats, les al·lèrgies i el total. Toca **Accepta** per enviar la comanda
+a cuina. Si la taula era lliure, el grup ja queda assegut.
+Si toques **Rebutja**, pots tornar a admetre comandes amb **Permet comandes en línia**.
+
+Si apareix **Alerta d’al·lèrgia**,
 confirma les al·lèrgies amb els clients abans de tocar **OK** en esta alerta.
 
 ## Passa per la taula {#quiet-table}

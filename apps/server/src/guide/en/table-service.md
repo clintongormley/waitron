@@ -859,7 +859,14 @@ In the dashboard, open **Tables** for a department that takes orders at tables. 
 
 You can answer in the list on **Tables**, in the menu you open by holding a table or at the top of the order.
 Tap **On my way** beside **Calling** to tell the guests you’re coming.
-Tap **OK** beside **Sat down** when you’ve seen the party. If **Allergy alert** appears,
+
+An online order waits for you if staff haven’t seated the party yet or the table exceeds
+its ten-minute limit for dishes or spending. Tap **Review** in the alert or the **Tables** list.
+Check the table, dishes, allergies and total. Tap **Accept** to send the order to the kitchen.
+If the table was free, this also seats the party.
+If you tap **Decline**, you can reopen the table for orders with **Allow online orders**.
+
+If **Allergy alert** appears,
 check the allergies with the guests before you tap **OK** on that alert.
 
 ## Check the table {#quiet-table}
