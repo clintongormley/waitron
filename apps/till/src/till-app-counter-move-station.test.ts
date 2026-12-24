@@ -1222,12 +1222,15 @@ it.each(["Later", "Preparing", "Ready"])(
       ...waitingServer([order]),
       ...refunds,
       getFindBill: vi.fn().mockResolvedValue({ saleId: "sale-1", invoiceType: "F2" }),
-      getTransactionReceipt: vi.fn().mockResolvedValue(invoiceOf("17.00")),
+      getTransactionReceipt: vi
+        .fn()
+        .mockResolvedValue({ ...invoiceOf("17.00"), orderNumber: 11, orderLabel: "Ana" }),
       getRefundableTenders: vi.fn().mockResolvedValue([]),
     });
     const root = counter(el).shadowRoot!;
     expect(root.querySelector("[data-choose-bill-invoice]")).toBeNull();
     const cancel = root.querySelector<HTMLButtonElement>('[data-action="cancel-collection"]');
+    expect(cancel?.nextElementSibling).toBeNull();
     expect(cancel?.querySelector("wt-menu-row")?.label).toBe("Cancel and refund");
     await userEvent.click(
       root.querySelector("wt-row-actions")!.shadowRoot!.querySelector("button")!,
@@ -1241,12 +1244,20 @@ it.each(["Later", "Preparing", "Ready"])(
     const dialog = () => el.shadowRoot!.querySelector("till-give-back-dialog");
     const opened = dialog()!;
     expect(opened).toBeTruthy();
+    const bar = opened.shadowRoot!.querySelector("wt-top-bar")!;
+    expect(bar.subtitle).toBe("No. 11 · Ana");
+    expect(bar.backLabel).toBe("No. 11");
     listNow(el, []);
     await flush(el);
     expect(dialog()).toBe(opened);
+    const closed = new Promise<void>((resolve) =>
+      opened.addEventListener("give-back-close", () => resolve(), { once: true }),
+    );
     refundBackButton(opened).click();
-    await flush(el);
+    await closed;
+    await el.updateComplete;
     expect(dialog()).toBeNull();
+    await vi.waitFor(() => expect(el.shadowRoot!.querySelector("till-ticket-view")).toBeNull());
     expect(refunds.giveBack).not.toHaveBeenCalled();
   },
 );

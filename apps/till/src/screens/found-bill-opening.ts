@@ -1,3 +1,4 @@
+import { orderLabelFor } from "../state/counter-paid-settlement.js";
 import * as collection from "./found-bill-refresh.js";
 import { closedBillHistory } from "../widgets/bill-payments-list.js";
 import { rememberFailedCard } from "../state/counter-owed.js";
@@ -471,7 +472,9 @@ export class FoundBillOpening {
   renderGiveBack(refund: (id: string, excess: string) => void, note?: string | { error: string }) {
     const open = this.host.givingBack;
     if (!open) return nothing;
+    const receipt = this.host.result();
     return html`<till-give-back-dialog
+      .collectionNumber=${open.cancelCollectionId && receipt ? orderLabelFor(receipt.orderNumber) : ""}
       .refundBill=${refund}
       .billStatus=${note}
       .api=${this.host.api()}

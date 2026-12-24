@@ -141,6 +141,7 @@ export class TillGiveBackDialog extends LitElement {
   @property({ attribute: false }) permissions: readonly string[] = [];
   @property() saleId = "";
   @property() invoiceNumber = "";
+  @property() collectionNumber = "";
   @property() orderLabel = "";
   @property() namesLocale = "";
   @property({ type: Boolean }) fullInvoice = false;
@@ -923,7 +924,7 @@ export class TillGiveBackDialog extends LitElement {
       this.choosingWay,
       underWay,
       {
-        collection: !!this.cancelCollectionId,
+        collection: this.cancelCollectionId ? this.collectionNumber : undefined,
         receipt: this.invoiceNumber,
         place: this.orderLabel,
         amount: this.draft.amount,
@@ -952,7 +953,7 @@ export class TillGiveBackDialog extends LitElement {
             if (this.step !== null || this.purpose === null)
               void this.refundDialog?.requestClose("navigation");
             else if (this.choosingWay) this.#backToDetails();
-            else if (this.cancelCollectionId) this.#close();
+            else if (this.cancelCollectionId) this.#findBill();
             else this.#back();
           },
           (event) =>
@@ -967,7 +968,7 @@ export class TillGiveBackDialog extends LitElement {
         this.approvers === null
           ? nothing
           : html`<till-supervisor-override-dialog
-              .sheet=${{ heading: t("give_back.approval_title"), prompt: t(approvalPrompt(this.#request()?.cashInstead === true || this.#lost()?.cashInstead === true, this.approval?.rights)) }}
+              .sheet=${{ heading: this.cancelCollectionId ? [this.collectionNumber, fill(t("cancel_item.refund"), { amount: money(moneyPlus(this.draft.amount, this.#extra())) })].filter(Boolean).join(" · ") : t("give_back.approval_title"), prompt: t(approvalPrompt(this.#request()?.cashInstead === true || this.#lost()?.cashInstead === true, this.approval?.rights)) }}
               .authorizers=${this.approvers}
               .error=${this.pinError}
               .coverUnderlay=${this.#coverRefund}
@@ -976,7 +977,6 @@ export class TillGiveBackDialog extends LitElement {
                 if (this.sending) return;
                 this.approvers = null;
                 this.approval = undefined;
-                // A first send refused for its PIN wrote nothing, so cancelling forgets it.
                 try {
                   this.session.abandon(this.saleId);
                 } catch {

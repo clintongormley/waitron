@@ -275,7 +275,7 @@ export function refundPanelHeadings(
   purpose: GiveBackPurpose | null,
   choosingWay: boolean,
   underWay: boolean,
-  ticket: { collection?: boolean; receipt: string; place: string; amount: string; extra: string },
+  ticket: { collection?: string; receipt: string; place: string; amount: string; extra: string },
   result: StringKey | undefined,
 ) {
   const refund = t("give_back.title");
@@ -290,17 +290,16 @@ export function refundPanelHeadings(
       subtitle: withContext(receipt, place),
       wrapBack: true,
     };
-  const details = ticket.collection
-    ? fill(t("cancel_item.refund"), {
-        amount: formatMoney(moneyPlus(ticket.amount, ticket.extra), currentLocale()),
-      })
-    : t(`give_back.${purpose}`);
+  const { collection } = ticket;
+  const details =
+    collection !== undefined ? t("counter.cancel_collection") : t(`give_back.${purpose}`);
   if (!choosingWay)
     return {
       heading: details,
-      backLabel: refund,
+      backLabel: ticket.collection || refund,
       backName: null,
-      subtitle: withContext(refund, receipt),
+      subtitle:
+        collection !== undefined ? withContext(collection, place) : withContext(refund, receipt),
       wrapBack: false,
     };
   const amount = typedMoney(ticket.amount);

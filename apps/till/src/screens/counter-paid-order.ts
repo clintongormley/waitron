@@ -184,12 +184,6 @@ export class CounterPaidOrder {
             disabled: this.#starting !== undefined || host.ordersUnreachable,
           })
         : nothing,
-      saleId && order.collection && order.collectedAt === null
-        ? billActionRow("counter.cancel_collection", () => receipt(saleId, true), {
-            action: "cancel-collection",
-            disabled: this.#starting !== undefined || host.ordersUnreachable,
-          })
-        : nothing,
       saleId && this.#canInvoice && host.fullInvoices && host.canEditKitchenNote
         ? billActionRow("invoice.full", () => receipt(saleId, false), { hook: "invoice" })
         : nothing,
@@ -201,6 +195,12 @@ export class CounterPaidOrder {
       host.canMoveStation && order.movableDishes.length
         ? billActionRow("table.move_station_heading", () => send("move-waiting-order"), {
             action: "move-station",
+          })
+        : nothing,
+      saleId && order.collection && order.collectedAt === null
+        ? billActionRow("counter.cancel_collection", () => receipt(saleId, true), {
+            action: "cancel-collection",
+            disabled: this.#starting !== undefined || host.ordersUnreachable,
           })
         : nothing,
     ] as const;

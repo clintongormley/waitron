@@ -207,7 +207,7 @@ it.each(["failed", "pending", "completed"] as const)(
 
 it("locks collection cancellation to the original card including the tip", async () => {
   const { el, api } = await mount(withView({ ways: [CARD] }), undefined, "collection-7");
-  expect(heading(el)).toBe("Cancel and refund €20.00");
+  expect(heading(el)).toBe("Cancel and refund");
   expect(amountField(el)).toBeNull();
   const request = {
     purpose: "goodwill",
@@ -3029,6 +3029,18 @@ describe("sending", () => {
       ).toBe(flag);
     },
   );
+
+  it("names the collection and full refund before the supervisor approves cancellation", async () => {
+    const api = withView({ ways: [CARD] });
+    answering(api, { needs: ["sale.refund"] });
+    const { el } = await mount(api, undefined, "collection-7");
+    el.collectionNumber = "No. 11";
+    await reason(el, "complaint");
+    await openRefundMethod(el);
+    submit(el).click();
+    await vi.waitFor(() => expect(approval(el)).not.toBeNull());
+    expect(text(approval(el)!.shadowRoot!)).toContain("No. 11 · Cancel and refund €20.00");
+  });
 
   it("lets the supervisor approve the refund from the PIN sheet", async () => {
     const api = fakeGiveBackApi();
