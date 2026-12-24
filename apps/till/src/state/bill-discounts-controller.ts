@@ -597,10 +597,10 @@ export class BillDiscountsController implements ReactiveController {
       return removal.current();
     } catch (error) {
       if (!removal.current()) return false;
-      if (
-        (error as { code?: string } | null)?.code !== NO_LONGER_APPLIES &&
-        (await this.#ports.recover(removal.orderId, counter, error, removal.current))
-      )
+      if ((error as { code?: string } | null)?.code === NO_LONGER_APPLIES) {
+        if (!this.asking && (await this.ask(error, { counter, reread: removal.reread })))
+          return false;
+      } else if (await this.#ports.recover(removal.orderId, counter, error, removal.current))
         return true;
       await removal.reread();
       if (!removal.current()) return false;

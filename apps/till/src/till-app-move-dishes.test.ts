@@ -1101,10 +1101,28 @@ describe("A803 move dishes app:", () => {
     },
   );
 
+  it.each(["fiscal.taxpayer_domicile_missing", "advance.correction_open"])(
+    "a join explains %s",
+    async (code) => {
+      const { el, order } = await open({
+        mergeBills: vi.fn().mockRejectedValue({ code, status: 409 }),
+      });
+      emit(order, "merge-bills", { fromBillId: "bill-1" });
+      await flush(el, 6);
+      expect(bannerText(el)).toBe(codeMessage(code));
+    },
+  );
+
   describe("refused for the destination's state", () => {
     const onDestination = () => [bill("wo-4", 1), bill("bill-1", 2, { hasPayments: true })];
 
-    it.each(["order.payment_in_flight", "bill.refund_in_progress", "bill.presented", "bill.paid"])(
+    const billRefusals = [
+      "order.payment_in_flight",
+      "bill.refund_in_progress",
+      "bill.presented",
+      "bill.paid",
+    ];
+    it.each([...billRefusals, "adjustment.no_longer_applies"])(
       "%s naming the destination names that bill before its words",
       async (code) => {
         const { el, order } = await open({
@@ -1193,7 +1211,7 @@ describe("A803 move dishes app:", () => {
       expect(bannerText(el)).toBe(`${named}${codeMessage("order.payment_in_flight")}`);
     });
 
-    it.each(["order.payment_in_flight", "bill.refund_in_progress", "bill.presented", "bill.paid"])(
+    it.each(billRefusals)(
       "%s naming the bill on screen keeps its words as they are",
       async (code) => {
         const { el, order } = await open({

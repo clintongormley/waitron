@@ -3,6 +3,8 @@ export const TABLE_REFUSALS: ReadonlySet<string> = new Set([
   "adjustment.no_longer_applies",
   "device.unauthorized",
   "tab.portions_too_many",
+  "fiscal.taxpayer_domicile_missing",
+  "advance.correction_open",
   "fiscal.fingerprint_mismatch",
   "fiscal.chain_handed_over",
   "service_zone.closed",
@@ -60,6 +62,7 @@ export const BILL_LEFT_REFUSALS: ReadonlySet<string> = new Set([
 ]);
 
 export const DESTINATION_REFUSALS: ReadonlySet<string> = new Set([
+  "adjustment.no_longer_applies",
   "order.payment_in_flight",
   "bill.refund_in_progress",
   "bill.presented",

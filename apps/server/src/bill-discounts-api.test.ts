@@ -697,6 +697,11 @@ it("issues once when removing the discount exactly covers the bill", async () =>
       { total: 2500 },
     ]);
   }
+  const printed = () =>
+    venue.db.all(
+      sql`select s.total from sales s join print_jobs p on p.sale_id=s.id where s.working_order_id=${billId} and p.kind='document'`,
+    );
+  expect(printed()).toEqual([]);
   expect(
     (
       await send(venue.app, venue.cookie.staff, "POST", "/api/sales/" + billId + "/receipt", {
@@ -704,9 +709,5 @@ it("issues once when removing the discount exactly covers the bill", async () =>
       })
     ).status,
   ).toBe(200);
-  expect(
-    venue.db.all(
-      sql`select s.total from sales s join print_jobs p on p.sale_id=s.id where s.working_order_id=${billId} and p.kind='document'`,
-    ),
-  ).toEqual([{ total: 2500 }]);
+  expect(printed()).toEqual([{ total: 2500 }]);
 });

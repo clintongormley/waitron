@@ -1219,10 +1219,11 @@ it("checks for settlement when the discount reply is lost", async () => {
 
 it("does not mistake another discount refusal for a settled bill", async () => {
   const { controller, ports } = setUp({
-    api: { removeDiscount: vi.fn().mockRejectedValue({ code: "adjustment.no_longer_applies" }) },
+    api: { removeDiscount: vi.fn().mockRejectedValue(refusal(tooBig)) },
   });
   ports.recover.mockResolvedValue(true);
   expect(await controller.remove({ discountId: "d-10", counter: false })).toBe(false);
+  expect(controller.asking).toBe(true);
   expect(ports.recover).not.toHaveBeenCalled();
 });
 

@@ -532,6 +532,19 @@ describe("TableBillActions moving dishes to another bill", () => {
     if (action === "both") expect(host.printOwedReceipt).toHaveBeenCalledExactlyOnceWith("b2");
     else expect(host.printOwedReceipt).not.toHaveBeenCalled();
   });
+  it("requests both originals when the waiter leaves during the move", async () => {
+    const invoice = { invoiceNumber: "A/1" };
+    const { host, move, moveOn } = movingDishes(
+      vi.fn(async () => {
+        moveOn();
+        return { billId: "b2", invoice, destinationInvoice: { invoiceNumber: "A/2" } };
+      }),
+    );
+    await move();
+    expect(host.printOwedReceipt).toHaveBeenCalledWith("b1");
+    expect(host.printOwedReceipt).toHaveBeenCalledWith("b2");
+    expect(host.showTicket).not.toHaveBeenCalled();
+  });
   it("requests any owed paper for the destination when the source was recovered", async () => {
     const { host, move } = movingDishes(vi.fn().mockRejectedValue(new TypeError("offline")));
     host.recoverSettlingEdit = vi.fn(async () => true);
