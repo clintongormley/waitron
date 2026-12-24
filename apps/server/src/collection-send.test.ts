@@ -9,6 +9,8 @@ import {
   collectionSchedule,
   floorZones,
   openVenueDatabase,
+  invoiceDeliveries,
+  outgoingMail,
   saveSettings,
   serviceCommands,
   withTransaction,
@@ -20,10 +22,12 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { menuItems, writeContentLanguages } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { payments, type PolledPaymentProvider } from "@waitron/payments";
-import { AppError, decimal } from "@waitron/shared";
+import { AppError, decimal, guestMenuWords } from "@waitron/shared";
 import { COLLECTION_SETTINGS, readCollectionTimes } from "@waitron/venue-service";
 import { send as till } from "./testing/bill-venue.js";
 import { collectionLive } from "./customer-menu-public-view.js";
+import { invoiceMail } from "./invoice-mail.js";
+import { readReceiptEmailDocument } from "./invoice-document.js";
 import { verifyOrderKey } from "./collection-key.js";
 import { checkCollection, placeCollectionOrder } from "./collection-send.js";
 import { refreshOnlinePayment, startOnlinePayment } from "./online-payment.js";
@@ -404,6 +408,49 @@ it("answers a repeat with the same key after payment", async () => {
   expect(await start()).toEqual({ state: "paid" });
   expect(await send(body)).toEqual(reply);
   expect((await saved()).orders).toHaveLength(1);
+});
+
+it("links the paid collection receipt and its retry only for the guest while the key works", async () => {
+  const { workingOrderId, orderKey } = await placed(order());
+  const { start } = payment(workingOrderId, async () => ({
+    state: "paid",
+    checkoutId,
+    externalRef: randomUUID(),
+  }));
+  expect(await start()).toEqual({ state: "paid" });
+  const [delivery] = await suite.db
+    .select()
+    .from(invoiceDeliveries)
+    .where(eq(invoiceDeliveries.medium, "email"));
+  const [mail] = await suite.db
+    .select()
+    .from(outgoingMail)
+    .where(eq(outgoingMail.subjectId, delivery!.id));
+  const { backend, cfg } = lunch.venue;
+  let origin: string | undefined = "https://lunch.example.org";
+  const owner = invoiceMail({
+    db: suite.db,
+    collection: { ring, origin: async () => origin },
+    readDocument: (tx, row) => readReceiptEmailDocument(backend, tx, cfg, row.saleId),
+  });
+  const message = await owner.compose(delivery!, mail!);
+  const url = origin + "/_order/o/" + orderKey;
+  expect(message.text).toContain(guestMenuWords("es", "en").text.viewOrder + ": " + url);
+  expect(message.staffNotice).toMatchObject({ class: "invoice", facts: { orderUrl: url } });
+  expect(JSON.stringify(mail)).not.toContain(orderKey);
+  const retry = await withTransaction(suite.db, (tx) => owner.readRetry(tx, mail!));
+  origin = "https://new.example.org";
+  expect((await owner.compose(retry!.prepared, mail!)).text).toContain(
+    origin + "/_order/o/" + orderKey,
+  );
+  const other = await owner.compose({ ...delivery!, recipient: "other@example.org" }, mail!);
+  expect(other.text).not.toContain(orderKey);
+  expect(other.staffNotice).not.toHaveProperty("facts.orderUrl");
+  origin = undefined;
+  expect((await owner.compose(delivery!, mail!)).text).not.toContain(orderKey);
+  origin = "https://lunch.example.org";
+  vi.setSystemTime(Date.now() + 26 * 3600_000);
+  expect((await owner.compose(delivery!, mail!)).text).not.toContain(orderKey);
 });
 
 it("answers a repeat with the same key after expiry, taking no new place", async () => {

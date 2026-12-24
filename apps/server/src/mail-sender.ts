@@ -234,6 +234,7 @@ function isCloudStaffNotice({ kind, params }: OutgoingMail): boolean {
 function isPaidCloudMail({ kind, params }: OutgoingMail): boolean {
   return (
     kind === "invoice" ||
+    kind === "collection_ready" ||
     kind === "daily_report" ||
     kind === "attendance_question" ||
     kind === "monthly_hours_reminder" ||
@@ -541,7 +542,13 @@ export async function runMailPass(deps: MailSenderDeps): Promise<MailPassResult>
       .update(outgoingMail)
       .set(
         settled.status === "rejected"
-          ? retryPatch(mail, owner, now, settled.failureCode, !paused)
+          ? retryPatch(
+              mail,
+              owner,
+              now,
+              settled.failureCode,
+              !paused && (mail.kind !== "collection_ready" || settled.serverRefused),
+            )
           : {
               status: settled.status,
               finishedAt: now.toISOString(),

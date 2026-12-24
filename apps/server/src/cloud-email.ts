@@ -190,6 +190,7 @@ export async function fetchCloudEmailGrant(
 
 const paidMailClasses = [
   "invoice",
+  "collection_ready",
   "daily_report",
   "attendance_question",
   "monthly_hours_reminder",
@@ -402,6 +403,7 @@ export function isPaidCloudBoxAlert(code: unknown): code is PaidBoxAlertFacts["c
 
 export type CloudStaffNotice = CloudEmailDetails &
   (
+    | { class: "collection_ready"; facts: { orderNumber: number } }
     | { class: "email_changed"; facts: EditorFacts }
     | { class: "daily_report"; facts: DailyReportFacts }
     | {
@@ -415,6 +417,7 @@ export type CloudStaffNotice = CloudEmailDetails &
     | {
         class: "invoice";
         facts: {
+          orderUrl?: string;
           invoiceNumber: string;
           invoiceType: string;
           total: string;
@@ -475,6 +478,7 @@ const REFUSALS: Record<number, readonly string[]> = {
 function requiresPaidGrant(message: CloudEmail): boolean {
   switch (message.class) {
     case "invoice":
+    case "collection_ready":
     case "daily_report":
     case "attendance_question":
     case "monthly_hours_reminder":

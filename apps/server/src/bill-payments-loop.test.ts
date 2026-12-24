@@ -22,6 +22,8 @@ import { reopenInPlace } from "./testing/split-after-print-fixture.js";
 import { getHeldOrder, listHeldOrders } from "./working-order-held-read.js";
 import { requireEditableOrder } from "./working-order-edit-state.js";
 import { abandonHeldOrder } from "./working-order-held-write.js";
+import { runMailPass, type MailSenderDeps } from "./mail-sender.js";
+import { collectionReadyMail } from "./collection-ready-mail.js";
 import { collectionReleaseJob } from "./collection-release-job.js";
 import { releaseCollection } from "./collection-release.js";
 import { saveCollection } from "@waitron/orders-sales/collection.js";
@@ -37,6 +39,10 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
+  outgoingMail,
+  lineServiceCancellations,
+  ticketItems,
+  collectionSchedule,
   refunds,
   billPayments,
   incidents,
@@ -1461,6 +1467,204 @@ async function scheduledPayment(lastOrdersAt: Date, beer = false, tip = 0) {
   return { id, recipient, tickets, paymentId };
 }
 
+async function readyCollection() {
+  const due = new Date(Date.now() + 600_000);
+  const id = randomUUID();
+  await inTx(venue, (tx) =>
+    createOpenOrder(
+      tx,
+      { ...venue.cfg, origin: { source: "customer", deviceId: null } },
+      id,
+      ["Steak", "Seafood rice"].map((name) => ({
+        menuItemId: venue.offerFor(name),
+        quantity: "1",
+      })),
+      null,
+    ),
+  );
+  const { recipient } = await customerPayment(id, "captured", 6000, 6000);
+  const wantedAt = new Date(+due + 600000);
+  await inTx(venue, (tx) =>
+    saveCollection(
+      tx,
+      id,
+      { wantedAt, lastOrdersAt: due, countedAt: wantedAt.toISOString() },
+      { name: "Sam", email: recipient, language: "en" },
+    ),
+  );
+  expect(await settle()).toMatchObject({ received: 1, errors: [] });
+  const signal = new AbortController().signal;
+  const job = () =>
+    collectionReleaseJob({
+      db: venue.db,
+      cfg: venue.cfg,
+      now: () => due,
+      isPrimary: () => true,
+    }).pass({ now: due, signal });
+  const rows = () => venue.db.select().from(outgoingMail).where(eq(outgoingMail.subjectId, id));
+  await job();
+  const lines = await venue.db
+    .select()
+    .from(workingOrderLines)
+    .where(eq(workingOrderLines.workingOrderId, id));
+  expect(lines).toHaveLength(2);
+  const kitchen = (ready: boolean) =>
+    inTx(venue, (tx) =>
+      tx
+        .update(ticketItems)
+        .set({ state: ready ? "ready" : "preparing", readyAt: ready ? due.toISOString() : null })
+        .where(eq(ticketItems.workingOrderLineId, lines[0]!.id)),
+    );
+  await kitchen(true);
+  await job();
+  expect(await rows()).toEqual([]);
+  await inTx(venue, (tx) =>
+    tx.insert(lineServiceCancellations).values({
+      lineId: lines[1]!.id,
+      quantity: 1000,
+      wasStarted: true,
+      cancelledAt: due.toISOString(),
+      actorId: venue.operatorId,
+    }),
+  );
+  await job();
+  await job();
+  expect(await rows()).toMatchObject([
+    {
+      kind: "collection_ready",
+      dedupeKey: "collection_ready:" + id,
+      recipient: null,
+      nextAttemptAt: new Date(+due + 30000).toISOString(),
+      notAfter: new Date(+due + 3600000).toISOString(),
+    },
+  ]);
+  return { id, recipient, rows, kitchen, due, signal, job };
+}
+
+async function collectionSender() {
+  const order = await readyCollection();
+  const send = vi.fn<NonNullable<MailSenderDeps["send"]>>().mockResolvedValue({ status: "sent" });
+  const pass = (elapsed: number, extra: Partial<MailSenderDeps> = {}) =>
+    runMailPass({
+      db: venue.db,
+      owners: [collectionReadyMail()],
+      signal: order.signal,
+      isPrimary: () => true,
+      now: () => new Date(+order.due + elapsed),
+      log: () => {},
+      resolveDelivery: async () => ({
+        mode: "smtp",
+        smtp: { url: "smtp://mail.test", from: "venue@example.org" },
+      }),
+      send,
+      ...extra,
+    });
+  return { ...order, send, pass };
+}
+
+it("sends one Ready email after Undo and redo, even after restarting the job", async () => {
+  const { pass, send, job, kitchen, rows, recipient, id } = await collectionSender();
+  await pass(29999);
+  expect(send).not.toHaveBeenCalled();
+  await kitchen(false);
+  await pass(30000);
+  expect(await rows()).toMatchObject([{ status: "pending", attempts: 0 }]);
+  await kitchen(true);
+  await pass(60000);
+  await job();
+  await pass(120000);
+  const [order] = await venue.db.select().from(workingOrders).where(eq(workingOrders.id, id));
+  expect(send).toHaveBeenCalledExactlyOnceWith(
+    expect.anything(),
+    expect.objectContaining({
+      to: recipient,
+      text: expect.stringContaining("Your order " + order!.orderNumber + " is ready"),
+    }),
+  );
+  expect(await rows()).toMatchObject([{ status: "sent" }]);
+});
+
+it.each(["cancel", "hand over"])("withdraws Ready before sending when staff %s", async (action) => {
+  const { pass, send, id, rows, due } = await collectionSender();
+  if (action === "hand over") await markCollected({ db: venue.db }, venue.cfg, id);
+  else
+    await inTx(venue, (tx) =>
+      tx
+        .update(collectionSchedule)
+        .set({ cancelledAt: due.toISOString() })
+        .where(eq(collectionSchedule.orderId, id)),
+    );
+  await pass(30000);
+  expect(await rows()).toMatchObject([{ status: "cancelled" }]);
+  expect(send).not.toHaveBeenCalled();
+});
+
+it("retries a clear refusal but never an uncertain Ready send", async () => {
+  const { pass, send, rows, job } = await collectionSender();
+  send
+    .mockResolvedValueOnce({
+      status: "rejected",
+      reason: "email.test_refused",
+      serverRefused: true,
+    })
+    .mockResolvedValueOnce({ status: "unknown", reason: "email.test_timeout" });
+  await pass(30000);
+  await pass(90000);
+  await job();
+  await pass(300000);
+  expect(send).toHaveBeenCalledTimes(2);
+  expect(await rows()).toMatchObject([{ status: "unknown", attempts: 2 }]);
+});
+
+it("does not resend Ready without a confirmed refusal", async () => {
+  const { pass, send, rows } = await collectionSender();
+  send.mockResolvedValueOnce({
+    status: "rejected",
+    reason: "email.test_timeout",
+    serverRefused: false,
+  });
+  await pass(30000);
+  await pass(90000);
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(await rows()).toMatchObject([
+    { status: "rejected", attempts: 1, finishedAt: expect.any(String) },
+  ]);
+});
+
+it("routes Ready through paid Cloud in the saved guest language", async () => {
+  const { pass, recipient, id, due } = await collectionSender();
+  await inTx(venue, (tx) =>
+    tx.update(collectionSchedule).set({ language: "gl" }).where(eq(collectionSchedule.orderId, id)),
+  );
+  const sendCloudEmail = vi
+    .fn<NonNullable<MailSenderDeps["sendCloudEmail"]>>()
+    .mockResolvedValue({ status: "sent" });
+  const grant = {
+    id: randomUUID(),
+    revision: 1,
+    expiresAt: new Date(+due + 3600000).toISOString(),
+    enabled: true,
+    paid: true,
+  };
+  await pass(30000, {
+    resolveDelivery: async () => ({ mode: "unconfigured" }),
+    paidRelayAllowed: async () => true,
+    resolveAccountRelay: async () => grant,
+    sendCloudEmail,
+  });
+  expect(sendCloudEmail).toHaveBeenCalledExactlyOnceWith(
+    grant,
+    expect.any(String),
+    expect.objectContaining({
+      recipient,
+      class: "collection_ready",
+      locale: "gl",
+      facts: { orderNumber: expect.any(Number) },
+    }),
+    expect.anything(),
+  );
+});
+
 it("keeps a released drinks-only collection ready until handover without a kitchen ticket", async () => {
   const due = new Date(Date.now() + 600_000);
   const { id, tickets } = await scheduledPayment(due, true);
@@ -1501,6 +1705,15 @@ it("keeps a released drinks-only collection ready until handover without a kitch
   expect((await waiting())?.collection?.soldOut).toBeUndefined();
   await inTx(venue, (tx) => releaseCollection(tx, venue.cfg, id, due));
   expect(tickets()).toEqual([]);
+  await collectionReleaseJob({
+    db: venue.db,
+    cfg: venue.cfg,
+    now: () => due,
+    isPrimary: () => true,
+  }).pass({ now: due, signal: new AbortController().signal });
+  expect(
+    await venue.db.select().from(outgoingMail).where(eq(outgoingMail.subjectId, id)),
+  ).toMatchObject([{ kind: "collection_ready" }]);
   expect(await waiting()).toMatchObject({
     canHandOver: true,
     readyAt: due.toISOString(),

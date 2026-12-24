@@ -11,7 +11,7 @@ import type { Transaction } from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
 import { readPrivacyContact } from "@waitron/provisioning";
 import { moneySpacing } from "./receipt-money.js";
-import { formatMoney, saleId as brandSaleId } from "@waitron/shared";
+import { guestMenuWords, formatMoney, saleId as brandSaleId } from "@waitron/shared";
 import { INVOICE_EMAIL_NOTICE_WORDS } from "./i18n/invoice-email-notice.js";
 import { invoiceEmailSentence } from "./i18n/invoice-email-message.js";
 
@@ -64,9 +64,11 @@ export async function composeInvoiceEmail({
   document,
   privacy,
   cloud,
+  orderUrl,
 }: {
   document: ReceiptDocumentInput;
   privacy?: InvoiceEmailPrivacy;
+  orderUrl?: string;
   cloud?: { timeZone: string; expiresAt: string };
 }): Promise<MailMessage> {
   const pdf = await renderInvoicePdf(document);
@@ -97,7 +99,9 @@ export async function composeInvoiceEmail({
   );
   return {
     subject: caption,
-    text,
+    text: orderUrl
+      ? `${text}\n\n${guestMenuWords(locale, "en").text.viewOrder}: ${orderUrl}`
+      : text,
     attachments: [{ filename, contentType: "application/pdf", content: pdf }],
     ...(cloud && {
       staffNotice: {
@@ -108,6 +112,7 @@ export async function composeInvoiceEmail({
           : cloudEmailLocale(locale),
         ...cloud,
         facts: {
+          ...(orderUrl && { orderUrl }),
           invoiceNumber,
           invoiceType: invoiceType ?? "F2",
           total,

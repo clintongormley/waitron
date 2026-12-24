@@ -1,4 +1,4 @@
-import { compareDecimal, decimal, preparationFinished } from "@waitron/shared";
+import { compareDecimal, decimal, preparationFinished, waitingOrderReady } from "@waitron/shared";
 import { TILL_LIVE_TYPES, type TillLiveConnection } from "../api/live-connection.js";
 import type {
   CounterPreparationTiming,
@@ -12,14 +12,13 @@ import type { CounterZoneSummary } from "./counter-zone-summaries.js";
 export const COUNTER_REFRESH_INTERVAL_MS = 15_000;
 
 export function readyToHandOver(order: CounterWaitingOrder | HeldOrderSummary): boolean {
-  const prepared = preparationFinished(order.counts);
   if ("partyId" in order) {
     if (order.partyId !== null || order.sentAt == null) return false;
     const chargeKept =
       order.counts.ordered === 0 && compareDecimal(decimal(order.outstanding), decimal("0")) > 0;
-    return prepared || chargeKept;
+    return preparationFinished(order.counts) || chargeKept;
   }
-  return prepared && order.collectedAt === null && (order.status === "placed" || order.canHandOver);
+  return waitingOrderReady(order);
 }
 
 export type CounterPreparationAlert = "overdue" | "forgotten";

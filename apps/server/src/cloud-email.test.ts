@@ -468,6 +468,32 @@ it.each([[undefined], ["pin_recovery"]] as const)(
   assertSignedEmail,
 );
 
+it("keeps collection Ready off the unpaid relay", async () => {
+  const f = await installationFixture(undefined, {
+    email: async (_v, _saved, _req, res) => {
+      res.end("{}");
+    },
+  });
+  try {
+    const submits = () => f.requests.filter((request) => request[2] === "email-submit");
+    const payload = {
+      class: "collection_ready" as const,
+      recipient: "guest@example.org",
+      displayName: "Bistro",
+      locale: "en",
+      timeZone: "Europe/Madrid",
+      expiresAt: new Date(Date.now() + 3600000).toISOString(),
+      facts: { orderNumber: 42 },
+    };
+    await f.client.sendEmail({ ...grant(), paid: false }, randomUUID(), payload);
+    expect(submits()).toHaveLength(0);
+    await f.client.sendEmail({ ...grant(), paid: true }, randomUUID(), payload);
+    expect(submits()).toHaveLength(1);
+  } finally {
+    await f.close();
+  }
+});
+
 it("submits a signed 1 MiB invoice PDF and refuses a larger PDF before sending", async () => {
   const id = randomUUID();
   const authority = { ...grant(), paid: true };

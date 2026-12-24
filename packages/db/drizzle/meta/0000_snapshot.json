@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "aea3836f-b55e-470b-bc77-ff33d55a5327",
+  "id": "e315ddc1-7861-47ac-8e17-e8358444cbb2",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -21239,7 +21239,7 @@
       "checkConstraints": {
         "outgoing_mail_kind_ck": {
           "name": "outgoing_mail_kind_ck",
-          "value": "\"outgoing_mail\".\"kind\" in ('invoice', 'attendance_question', 'certificate_reminder', 'box_alert', 'account_action', 'role_membership_changed', 'email_changed', 'security_change', 'daily_report', 'monthly_hours_reminder')"
+          "value": "\"outgoing_mail\".\"kind\" in ('invoice', 'collection_ready', 'attendance_question', 'certificate_reminder', 'box_alert', 'account_action', 'role_membership_changed', 'email_changed', 'security_change', 'daily_report', 'monthly_hours_reminder')"
         },
         "outgoing_mail_status_ck": {
           "name": "outgoing_mail_status_ck",
@@ -21271,7 +21271,7 @@
         },
         "outgoing_mail_person_ck": {
           "name": "outgoing_mail_person_ck",
-          "value": "\"outgoing_mail\".\"person_id\" is not null or \"outgoing_mail\".\"kind\" = 'invoice'"
+          "value": "\"outgoing_mail\".\"person_id\" is not null or \"outgoing_mail\".\"kind\" in ('invoice', 'collection_ready')"
         }
       }
     }

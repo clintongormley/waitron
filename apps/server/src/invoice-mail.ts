@@ -1,6 +1,8 @@
 import { and, eq, min, max, ne } from "drizzle-orm";
 import {
   invoiceDeliveries,
+  sales,
+  collectionSchedule,
   printJobs,
   readVenue,
   withTransaction,
@@ -19,6 +21,8 @@ import {
   type InvoiceDelivery,
 } from "./invoice-delivery.js";
 import { composeInvoiceEmail, invoiceOutcome, type InvoiceEmailPrivacy } from "./invoice-email.js";
+import type { KeyRing } from "@waitron/credentials";
+import { createOrderKey, verifyOrderKey } from "./collection-key.js";
 import type { ClaimedMail, MailKindOwner } from "./mail-sender.js";
 import type { ReceiptDocumentInput } from "./receipt-document.js";
 
@@ -45,6 +49,7 @@ async function invoicePrintDeadline(db: Transaction, now: Date) {
 
 export function invoiceMail(deps: {
   db: Database;
+  collection?: { ring: KeyRing; origin(): Promise<string | undefined> };
   readDocument(tx: Transaction, delivery: InvoiceDelivery): Promise<ReceiptDocumentInput>;
   readPrivacy?(tx: Transaction, delivery: InvoiceDelivery): Promise<InvoiceEmailPrivacy>;
   render?: typeof composeInvoiceEmail;
@@ -76,16 +81,19 @@ export function invoiceMail(deps: {
       return delivery ? { recipient: delivery.recipient!, prepared: delivery } : null;
     },
     async compose(delivery, mail) {
-      const { document, privacy, timeZone } = await withTransaction(deps.db, async (tx) => {
+      const { document, privacy, timeZone, key } = await withTransaction(deps.db, async (tx) => {
         const document = await deps.readDocument(tx, delivery);
         return {
           document,
+          key: deps.collection && (await receiptOrderKey(tx, deps.collection.ring, delivery)),
           privacy: await deps.readPrivacy?.(tx, delivery),
           timeZone: (await readVenue(tx)).timeZone,
         };
       });
+      const origin = key && (await deps.collection?.origin().catch(() => undefined));
       return (deps.render ?? composeInvoiceEmail)({
         document: { ...document, duplicate: delivery.designation === "duplicate" },
+        ...(origin && { orderUrl: `${origin}/_order/o/${key}` }),
         cloud: { timeZone, expiresAt: mail.notAfter },
         ...(privacy === undefined ? {} : { privacy }),
       });
@@ -111,4 +119,18 @@ export function invoiceMail(deps: {
       },
     },
   };
+}
+
+async function receiptOrderKey(tx: Transaction, ring: KeyRing, delivery: InvoiceDelivery) {
+  const [order] = await tx
+    .select({ id: collectionSchedule.orderId })
+    .from(sales)
+    .innerJoin(collectionSchedule, eq(collectionSchedule.orderId, sales.workingOrderId))
+    .where(eq(sales.id, delivery.saleId));
+  if (!order) return;
+  const key = await createOrderKey(tx, ring, order.id);
+  const verified = await verifyOrderKey(tx, ring, key, Date.now());
+  return "receiptEmail" in verified && verified.receiptEmail === delivery.recipient
+    ? key
+    : undefined;
 }

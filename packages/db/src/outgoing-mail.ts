@@ -6,6 +6,7 @@ export const MAIL_LIFETIME_MS: Readonly<
   Record<Exclude<OutgoingMailKind, "account_action" | "monthly_hours_reminder">, number>
 > = {
   invoice: 604800000,
+  collection_ready: 3600000,
   attendance_question: 604800000,
   certificate_reminder: 604800000,
   box_alert: 86400000,
