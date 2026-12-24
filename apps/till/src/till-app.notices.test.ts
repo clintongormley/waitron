@@ -304,8 +304,21 @@ describe("the staff notices an open till keeps", () => {
         dialog.querySelector(".review-summary")!,
         dialog.querySelector("dl")!,
       ].map((node) => node.getBoundingClientRect().top);
-    const before = fixed();
     const area = scrollAreaOf(last);
+    const showsMore = () => {
+      const edge = area.getBoundingClientRect().bottom;
+      return [...dialog.querySelectorAll(".review-line")].some((row) => {
+        const { top, height } = row.getBoundingClientRect();
+        return edge >= top + height / 4 && edge <= top + (3 * height) / 4;
+      });
+    };
+    const { innerWidth, innerHeight } = window;
+    onTestFinished(() => page.viewport(innerWidth, innerHeight));
+    for (const height of [844, 800, 758]) {
+      await page.viewport(390, height);
+      await vi.waitFor(() => expect(showsMore()).toBe(true));
+    }
+    const before = fixed();
     area.scrollTop = area.scrollHeight;
     expect(area.scrollTop).toBeGreaterThan(0);
     expect(last.getBoundingClientRect().bottom).toBeLessThanOrEqual(
