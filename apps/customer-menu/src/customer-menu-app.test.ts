@@ -1050,7 +1050,7 @@ it("keeps the corrected price when Now fills up and sends it for the next time",
 });
 
 it("keeps contact and the Pay total visible but locked while sending", async () => {
-  const { read } = await collectionBasket(null);
+  const { read, main } = await collectionBasket(null);
   await fillContact();
   let finish!: (response: Response) => void;
   const reply = new Promise<Response>((resolve) => {
@@ -1061,8 +1061,11 @@ it("keeps contact and the Pay total visible but locked while sending", async () 
     url === "/_order/api/orders" ? reply : respond(url, init),
   );
   const pay = page.getByRole("button", { name: /Pay.*6/ });
+  const row = main.querySelector("customer-menu-page")!.shadowRoot!.querySelector(".order-line")!;
+  const before = row.clientHeight;
   await pay.click();
   try {
+    expect(row.clientHeight).toBe(before);
     expect(pay.query()?.getAttribute("aria-busy")).toBe("true");
     expect.soft(page.getByRole("button", { name: "Roast pepper (1)" }).query()).toBeNull();
     await expect.element(page.getByRole("button", { name: /^Collect / })).toBeDisabled();

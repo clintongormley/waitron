@@ -96,6 +96,7 @@ export const customerMenuPageStyles = [
       grid-column: 1 / -1;
       font-size: var(--wt-font-size-sm);
     }
+    .detail .menu-title + button.place,
     .order-summary + wt-input {
       margin-block-start: var(--wt-space-4);
     }
@@ -306,7 +307,8 @@ export const customerMenuPageStyles = [
     }
     .order-line {
       display: grid;
-      grid-template-columns: auto minmax(0, 1fr) auto;
+      grid-template-columns: minmax(var(--wt-tap-min), auto) minmax(0, 1fr) auto;
+      grid-auto-rows: minmax(var(--wt-tap-min), auto);
       align-items: center;
       font-size: var(--wt-text-control-font-size);
       gap: var(--wt-space-2);
@@ -436,9 +438,6 @@ export const customerMenuPageStyles = [
       font-size: calc(1.4 * var(--wt-font-size-xl));
       margin-block-end: var(--wt-space-1);
     }
-    .detail .menu-title + button.place {
-      margin-block-start: var(--wt-space-4);
-    }
     .detail > :is(.place, wt-notice) {
       margin-block-end: var(--wt-space-3);
     }
@@ -566,6 +565,7 @@ export const customerMenuPageStyles = [
     .choices li:has(> label input:focus-visible) {
       outline: var(--wt-focus-ring);
     }
+    button.place:disabled,
     [data-sold-out] img {
       opacity: var(--wt-opacity-disabled);
     }
