@@ -10,6 +10,7 @@ packages, builds the merged commit and checks each tarball in an independent
 consumer: UI in Chromium, signing in Node. It publishes `0.2.<workflow run number>` to GitHub Packages.
 The source manifest keeps its workspace version. Publications share a concurrency
 queue; one workflow runs at a time, with independent jobs for the two packages.
+When you change shared date formatting for Cloud, include a change in `packages/ui-core` so the change triggers publication.
 
 The owner stores `UI_PACKAGES_WRITE_TOKEN` as an Actions secret. Only the final
 publish step receives it. The prepared manifest keeps the existing Cloud

@@ -18,7 +18,6 @@ form actions and error summary, plus theme tokens, common styles (the filled fie
 `fieldStyles`, among them) and keyboard helpers.
 Waitron's `@waitron/ui` keeps its existing root and deep component imports as re-exports.
 For a date and time in Cloud, import `formatRecentMinute` from `@waitron/ui-core`. It calls the shared formatter with your locale, time zone and optional reference time.
-A change confined to `packages/shared` reaches the published formatter only with a later release. The publish workflow watches UI Core and Contract.
 Venue controls and brand asset delivery stay in `packages/ui`.
 
 Develop against workspace source; use the built tarball for another repository.
