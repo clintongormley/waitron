@@ -341,7 +341,8 @@ const outcome = (el: TillApp) =>
 const toast = (el: TillApp) => {
   const notice =
     el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-toast"]>("[data-nfc-notice]");
-  return notice?.open ? notice.message : "";
+  if (!notice?.open) return "";
+  return notice.duration === 0 ? notice.message : `Fades: ${notice.message}`;
 };
 
 /** The box's reads of a bill whose first receipt printed and whose correction went no way. */
@@ -796,7 +797,8 @@ it.each([
 it("says each refund after Finish once, on the list of bills left and then on Tables", async () => {
   const bills = { "wo-4": listed, "wo-5": undefined, "wo-6": undefined, "wo-7": undefined };
   const { el } = await finishTable(bills, unreadable, cashOverpaid());
-  const line = () => text(finishList(el)!.querySelector("[data-refund-outcome]:first-child"));
+  const line = () =>
+    text(el.shadowRoot!.querySelector("[data-refund-outcome]:has(+ .finish-refund-list)"));
   await refundNext(el);
   await expect.poll(line).toBe(`${done} No receipt printer is assigned to this device.`);
   expect(toast(el)).toBe("");

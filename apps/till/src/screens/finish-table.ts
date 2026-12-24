@@ -970,8 +970,8 @@ export class FinishTable {
               this.closeFinishRefunds();
             }}
           >
+            ${refundOutcomeLine(handoff.refunded)}
             <div class="finish-refund-list">
-              ${refundOutcomeLine(handoff.refunded)}
               ${handoff.bills.map(
                 (bill) =>
                   html`<wt-button

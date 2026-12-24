@@ -87,6 +87,7 @@ export function pageToasts(view: PageToastsView): TemplateResult {
       class="equipment-toast"
       data-nfc-notice
       tone="info"
+      .duration=${view.nfcNotice?.stays ? 0 : 8000}
       .open=${showsNfcToast(view.nfcNotice, view.paySheetOpen)}
       .message=${view.nfcNotice?.tone === "info" ? view.nfcNotice.message : ""}
       close-label=${t("equipment.close")}

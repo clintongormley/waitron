@@ -44,6 +44,7 @@ export interface PayNotice {
   tone: "info" | "refusal";
   /** Outside Pay this refusal belongs to the page, not the equipment toast. */
   scanUnavailable?: true;
+  stays?: true;
 }
 
 export function payLine(message: TemplateResult, slot?: string) {

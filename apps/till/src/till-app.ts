@@ -4299,7 +4299,7 @@ export class TillApp extends TillStartup {
       say: (message) =>
         app.finishRefunds
           ? (app.finishRefunds = { ...app.finishRefunds, refunded: message })
-          : (app.nfcNotice = { message, tone: "info" }),
+          : (app.nfcNotice = { message, tone: "info", stays: true }),
       unsay: (said) => app.nfcNotice === said && (app.nfcNotice = null),
       rereadPayingOrder: app.#paymentChecks.rereadPayingOrder.bind(app.#paymentChecks),
 
