@@ -28,6 +28,8 @@ import {
   incidents,
   billPayments,
   openVenueDatabase,
+  ticketItems,
+  copiedBillAnswers,
   collectionSchedule,
   workingOrders,
 } from "@waitron/db";
@@ -1435,6 +1437,127 @@ async function scheduledOrder() {
   );
   return { ...order, deadline, wantedAt };
 }
+
+async function answerCollection(id: string, paid = false, expectedRevision = 0) {
+  const reply = await send(
+    venue.app,
+    venue.cookie,
+    "POST",
+    "/api/working-orders/" + id + "/copied-bill-answer",
+    {
+      expectedRevision,
+      expectedEdit: null,
+      ...(paid
+        ? { answer: "paid_on_old_box", oldInvoiceNumber: "T1-000415" }
+        : { answer: "normal" }),
+    },
+  );
+  return reply.json;
+}
+
+it("shows a copied collection only in Counter orders and keeps staff edits and cash closed", async () => {
+  const { workingOrderId: id } = await scheduledOrder();
+  const get = (url: string) => send(venue.app, venue.cookie, "GET", url);
+  const rows = async () => (await get("/api/bills?owed=true&counter=true")).json.rows;
+  const other = await customerOrder();
+  expect(await rows()).toEqual([]);
+  await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "restore"));
+  expect(await rows()).toMatchObject([
+    { workingOrderId: id, copiedCollection: { revision: 0, items: [{ name: "Steak" }] } },
+  ]);
+  expect(await answerCollection(other.workingOrderId)).toMatchObject({
+    code: "working_order.not_open",
+  });
+  expect((await get("/api/bills")).json.rows).toEqual([]);
+  expect((await get("/api/bills/" + id)).json.code).toBe("working_order.not_found");
+  expect((await cashPayment(venue, venue.cookie, id, "25.00")).json.code).toBe(
+    "copied_bill.unanswered",
+  );
+  expect(
+    (
+      await send(venue.app, venue.cookie, "DELETE", "/api/working-orders/" + id, {
+        expectedEdit: null,
+      })
+    ).json.code,
+  ).toBe("working_order.not_open");
+  expect(await answerCollection(id)).toEqual({ revision: 1 });
+  expect((await cashPayment(venue, venue.cookie, id, "25.00")).json.code).toBe(
+    "working_order.not_open",
+  );
+  expect(await rows()).toEqual([]);
+});
+
+it("hides the copied collection and refuses the answer without take-orders", async () => {
+  const { workingOrderId: id } = await scheduledOrder();
+  await inTx(venue, async (tx) => {
+    await leaveOpenBillsForStaffTx(tx, "restore");
+    await tx
+      .update(deviceProfiles)
+      .set({ capabilities: ["close-deferred"] })
+      .where(eq(deviceProfiles.name, "Counter till"));
+  });
+  expect((await send(venue.app, venue.cookie, "GET", "/api/bills?counter=true")).json.rows).toEqual(
+    [],
+  );
+  expect(await answerCollection(id)).toMatchObject({ code: "device.forbidden_action" });
+});
+
+it("Not paid lets the guest pay once for a copied collection", async () => {
+  const { workingOrderId: id, reserve } = await scheduledOrder();
+  await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "restore"));
+  expect(await answerCollection(id, false, 1)).toMatchObject({ code: "working_order.out_of_date" });
+  await expect(reserve()).rejects.toMatchObject({ code: "copied_bill.unanswered" });
+  expect(await answerCollection(id)).toEqual({ revision: 1 });
+  const first = await reserve();
+  expect(first.created).toBe(true);
+  expect(await reserve()).toEqual({ ...first, created: false });
+  expect(await venue.db.select().from(copiedBillAnswers)).toMatchObject([
+    { workingOrderId: id, answer: "normal", personId: venue.operatorId, billRevision: 0 },
+  ]);
+});
+
+it("Paid closes a copied collection without charging again", async () => {
+  const { workingOrderId: id, reserve } = await scheduledOrder();
+  await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "restore"));
+  expect(await answerCollection(id, true)).toEqual({ revision: 1 });
+  expect(await orderState(id)).toBe("abandoned");
+  await expect(reserve()).rejects.toMatchObject({ code: "working_order.not_open" });
+  expect(await venue.db.select().from(copiedBillAnswers)).toMatchObject([
+    {
+      workingOrderId: id,
+      answer: "paid_on_old_box",
+      personId: venue.operatorId,
+      oldInvoiceNumber: "T1-000415",
+    },
+  ]);
+  expect(await venue.db.select().from(billPayments)).toEqual([]);
+  expect(await venue.db.select().from(ticketItems)).toEqual([]);
+  expect(fiscalRecordCount(venue, id)).toBe(0);
+});
+
+it("a late Not paid leaves the copied collection to expire", async () => {
+  const { workingOrderId: id, deadline, reserve } = await scheduledOrder();
+  await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "restore"));
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    vi.setSystemTime(deadline);
+    expect(await answerCollection(id)).toEqual({ revision: 1 });
+    await expect(reserve()).rejects.toMatchObject({ code: "working_order.not_open" });
+    await inTx(venue, (tx) => abandonExpiredOrders(tx, new Date(deadline)));
+    expect(await orderState(id)).toBe("abandoned");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("a pending checkout blocks both answers on a copied collection", async () => {
+  const { workingOrderId: id, reserve } = await scheduledOrder();
+  await reserve();
+  await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "restore"));
+  for (const paid of [true, false]) {
+    expect(await answerCollection(id, paid)).toMatchObject({ code: "order.payment_in_flight" });
+  }
+});
 
 async function orderState(id: string) {
   const [row] = await venue.db.select().from(workingOrders).where(eq(workingOrders.id, id));

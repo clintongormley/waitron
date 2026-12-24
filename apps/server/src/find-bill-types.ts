@@ -1,3 +1,4 @@
+import type { OrderPreviewItem } from "./order-preview.js";
 import type {
   BillState,
   DateWindow,
@@ -29,6 +30,7 @@ export type FindBillOptions = {
 };
 
 export interface BillRow {
+  copiedCollection?: { revision: number; items: OrderPreviewItem[] };
   workingOrderId: string;
   openedAt: string;
   orderNumber: number;

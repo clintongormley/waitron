@@ -1,3 +1,4 @@
+import type { OrderPreviewItem } from "./orders-api.js";
 import type { RecipientIdentifierType } from "@waitron/country";
 export type FindBillDates =
   | { preset: "today" | "yesterday" | "business-day" | "last-7-days" | "this-month" }
@@ -46,6 +47,7 @@ export type FindBillOptions = {
 };
 
 export interface BillRow {
+  copiedCollection?: { revision: number; items: OrderPreviewItem[] };
   workingOrderId: string;
   openedAt: string;
   orderNumber: number;

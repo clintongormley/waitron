@@ -2,6 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import { copiedBillAnswers, nowIso, sales, workingOrders, type Transaction } from "@waitron/db";
 import { AppError, OLD_INVOICE_NUMBER_MAX } from "@waitron/shared";
 import { invalid } from "./bill-allocation.js";
+import { copiedCollection } from "./copied-bill-mark.js";
 import { requireOrderBillEditor } from "./bill-editing.js";
 import { refuseBillHoldingMoney } from "./bill-payment-rows.js";
 import { assertBillHasNoUnsent } from "./bill-unsent.js";
@@ -40,6 +41,7 @@ export async function answerCopiedBill(
   const [order] = await tx
     .select({
       status: workingOrders.status,
+      copiedCollection: copiedCollection(sql`${workingOrders.id}`),
       revision: workingOrders.revision,
       beforeRestore: workingOrders.beforeRestore,
       partyId: workingOrders.partyId,
@@ -58,10 +60,11 @@ export async function answerCopiedBill(
     throw new AppError("bill.reopened", { workingOrderId: billId });
   if ((order.status !== "open" && order.status !== "placed") || !order.beforeRestore)
     throw new AppError("copied_bill.not_marked", { workingOrderId: billId });
-  await requireOrderBillEditor(tx, billId, {
-    operatorId: personId,
-    expectedEdit: request.expectedEdit,
-  });
+  if (!order.copiedCollection)
+    await requireOrderBillEditor(tx, billId, {
+      operatorId: personId,
+      expectedEdit: request.expectedEdit,
+    });
   const answeredAt = nowIso();
 
   if (request.answer === "normal") {
