@@ -30,6 +30,25 @@ it("resumes the exact unanswered order from this tab and forgets contact after s
   expect(post).toHaveBeenCalledTimes(2);
 });
 
+it("ends a hanging send and retries the same order", async () => {
+  const timeout = AbortSignal.timeout.bind(AbortSignal);
+  vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => timeout(ms === 10000 ? 1 : ms));
+  const post = vi
+    .spyOn(window, "fetch")
+    .mockImplementationOnce(
+      (_, init) =>
+        new Promise((_, reject) => {
+          const signal = init?.signal;
+          if (!signal) throw new Error("Unbounded send");
+          signal.addEventListener("abort", () => reject(signal.reason));
+        }),
+    )
+    .mockResolvedValueOnce(Response.json(order));
+  await expect(sendCollection(basket)).rejects.toMatchObject({ name: "TimeoutError" });
+  expect(await sendCollection()).toEqual(order);
+  expect(post.mock.calls[1]![1]!.body).toBe(post.mock.calls[0]![1]!.body);
+});
+
 function limited(seconds: string | null) {
   return new Response(null, {
     status: 429,

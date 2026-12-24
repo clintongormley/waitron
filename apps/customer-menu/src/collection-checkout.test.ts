@@ -58,6 +58,7 @@ it("replays the same payment after a lost reply and links the return to this ord
     "/_order/api/payments",
     {
       method: "POST",
+      signal: expect.any(AbortSignal),
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + key },
       body: expect.any(String),
     },

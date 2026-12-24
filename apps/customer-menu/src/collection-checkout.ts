@@ -44,6 +44,7 @@ export async function postCollection(url: string, body: string, key?: string, un
   for (;;) {
     const response = await fetch(url, {
       method: "POST",
+      signal: AbortSignal.timeout(10000),
       headers: {
         "Content-Type": "application/json",
         ...(key ? { Authorization: "Bearer " + key } : {}),

@@ -1799,6 +1799,7 @@ it.each(["stopped", "expired", "paid", "waiting"])(
       await expect.poll(() => main.textContent).not.toContain("Card declined");
       expect(read).toHaveBeenCalledWith(endpoint + "/stop", {
         method: "POST",
+        signal: expect.any(AbortSignal),
         body: "{}",
         headers: { Authorization: "Bearer private", "Content-Type": "application/json" },
       });
