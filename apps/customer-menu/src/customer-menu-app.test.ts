@@ -1898,6 +1898,9 @@ it("shows the paid order in venue time when payment clears after returning", asy
   read.mockRejectedValueOnce(new TypeError("offline"));
   await vi.advanceTimersByTimeAsync(10000);
   expect(main.querySelector("strong")).toBe(number);
+  read.mockResolvedValueOnce(Response.json({ error: { code: "order.closed" } }, { status: 410 }));
+  await vi.advanceTimersByTimeAsync(10000);
+  expect(main.querySelector("strong")).toBe(number);
 });
 
 const states = ["expired", "cancelled", "offline", "overdue", "slow", "pending", "zone", "invalid"];
@@ -2071,20 +2074,17 @@ it.each(["light", "dark"] as const)(
   },
 );
 
-it.each(["#e9e9e9", "#353535"])("separates the field from a %s page", (pageColor) => {
-  const fill = prepareMenuAppearance(WAITRON_DEFAULTS, { pageColor })!.tokens[
-    "--wt-color-field-fill"
-  ]!;
-  expect(contrastRatio(pageColor, fill)).toBeGreaterThan(1.1);
-});
-
-it("keeps grey typing readable on a white menu", () => {
-  const fill = prepareMenuAppearance(WAITRON_DEFAULTS, {
-    pageColor: "#ffffff",
-    textColor: "#767676",
-  })!.tokens["--wt-color-field-fill"]!;
-  expect(contrastRatio("#767676", fill)).toBeGreaterThanOrEqual(4.5);
-});
+it.each(["#e9e9e9", "#353535", "#ffffff"])(
+  "separates the field and its text on %s",
+  (pageColor) => {
+    const appearance =
+      pageColor === "#ffffff" ? { pageColor, textColor: "#767676" } : { pageColor };
+    const { tokens } = prepareMenuAppearance(WAITRON_DEFAULTS, appearance)!;
+    const fill = tokens["--wt-color-field-fill"]!;
+    expect.soft(contrastRatio(pageColor, fill)).toBeGreaterThan(1.1);
+    expect(contrastRatio(tokens["--wt-color-field-value"]!, fill)).toBeGreaterThanOrEqual(4.5);
+  },
+);
 
 it.each([
   ["ordering.not_open", 409, "Online orders are closed"],

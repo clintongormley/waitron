@@ -89,7 +89,6 @@ function menuAppearanceTokens(
     hash
       ? `${menuFontFamily(hash)}, ${menuFontStack(fallback, defaults)}`
       : menuFontStack(fallback, defaults);
-  const fill = pageColor && menuFieldFill(pageColor, scheme);
   const { [scheme]: palette } = deriveThemeFrom(defaults, {
     ...WAITRON_CHOICES,
     brandColor: headingColor ?? null,
@@ -100,8 +99,7 @@ function menuAppearanceTokens(
         ...(pageColor && {
           bg: pageColor,
           surface: pageColor,
-          ...(fill &&
-            (!textColor || contrastRatio(textColor, fill) >= 4.5) && { "field-fill": fill }),
+          "field-fill": menuFieldFill(pageColor, scheme),
         }),
         ...(textColor && { text: textColor }),
       },

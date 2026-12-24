@@ -101,7 +101,7 @@ function showMenu(
               cache: "no-store",
               signal,
             });
-            if (response.status === 401 || response.status === 410) {
+            if (!confirmed && (response.status === 401 || response.status === 410)) {
               const { error } = (await response.json()) as { error: { code: string } };
               if (error.code === "pass.invalid" || error.code === "order.closed")
                 return unavailable(text.statusUnavailable, true);
