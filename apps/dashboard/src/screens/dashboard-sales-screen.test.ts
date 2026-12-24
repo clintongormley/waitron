@@ -738,6 +738,16 @@ describe("dashboard-sales-screen", () => {
     await flush(el);
     expect(warning()).not.toBeNull();
     expect(waitingMoney()).toContain("€4.00");
+    const list = reportRoot(el.shadowRoot!, "overpaid");
+    list.querySelector<HTMLElement>(".filters-trigger")!.click();
+    await flush(el);
+    const filter = list.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+      'wt-combobox[data-filter="status"]',
+    )!;
+    expect(filter.options.map((option) => option.label.replace(/\s/g, " "))).toContain(
+      "Kept as tip · 29 Aug 2026",
+    );
+    await userEvent.click(list.querySelector<HTMLButtonElement>(".filters-close")!);
     reject({ code: "report.range" });
     await flush(el);
     expect(reportCode(el)).toBe("report.range");
