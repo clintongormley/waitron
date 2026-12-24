@@ -1,3 +1,4 @@
+import { paidOrder } from "./widgets/order-detail-dialog.test-fixture.js";
 import { html } from "lit";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
@@ -1307,3 +1308,40 @@ it.each(["orders.settlement", "bookings.close-choice"])(
     await expect(result).resolves.toBe("stopped");
   },
 );
+
+it("carries an edited refund straight to sign-in and keeps the amount on Stop", async () => {
+  await import("./widgets/order-detail-dialog.js");
+  const { detail, balance } = paidOrder();
+  const refundOrderOverpayment = vi.fn();
+  const api = {
+    liveData: new LiveData(),
+    refundOrderOverpayment,
+    getOrder: async () => detail,
+    getOrderMoney: async () => balance,
+  };
+  evidenceView = (ctx) =>
+    html`<dashboard-order-detail-dialog
+      .api=${api}
+      .orderId=${detail.row.id}
+      .permissionContinuation=${ctx.permissionContinuation}
+    ></dashboard-order-detail-dialog>`;
+  const { app } = await mountShell("/test-evidence");
+  const shell = app.shadowRoot!;
+  const bill = () => shell.querySelector("dashboard-order-detail-dialog")?.shadowRoot;
+  await vi.waitFor(() => expect(bill()?.querySelector("[data-refund-card]")).toBeTruthy());
+  const root = bill()!;
+  root.querySelector<HTMLElement>("[data-refund-card]")!.click();
+  await vi.waitFor(() => expect(root.querySelector("wt-price-input")).toBeTruthy());
+  root
+    .querySelector("wt-price-input")!
+    .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "2.00" } }));
+  await vi.waitFor(() => expect(root.textContent).toContain("€3.00 left"));
+  root.querySelector<HTMLElement>("[data-send-card]")!.click();
+  const discard = shell.querySelector("wt-unsaved-changes")!;
+  await vi.waitFor(() => expect(discard.open || dialog(app)?.open).toBe(true));
+  expect(discard.open).toBe(false);
+  dialog(app)!.querySelector<HTMLElement>("[data-test=permission-stop]")!.click();
+  await vi.waitFor(() => expect(dialog(app)?.open).not.toBe(true));
+  expect(bill()?.querySelector("wt-price-input")?.value).toBe("2.00");
+  expect(refundOrderOverpayment).not.toHaveBeenCalled();
+});

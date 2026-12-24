@@ -23,6 +23,8 @@ export const PAYMENT_METHODS = {
 
 interface HistoryRefund {
   dashboard?: true;
+  reason?: string;
+  refusalReason?: string;
   id: string;
   state: "pending" | "completed" | "failed";
   by?: string;

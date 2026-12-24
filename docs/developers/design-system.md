@@ -2496,7 +2496,7 @@ that calculate change themselves.
 
 Use [`amountField`](../../packages/ui/src/bill-money/amount-field.ts) for a refund with the device keyboard. Pass `name`, `label`, `locale`, `value` and a `change` handler. Render its `field` and read the decimal string from `event.detail.value`. The till wrapper sets `keypad: true` and calls `setEditing` as focus moves to and from the keypad.
 
-Use [`terminalStep`](../../packages/ui/src/bill-money/terminal-step.ts) with the formatted total, locale and Back label. Render its `body`, `footer.main` and `footer.others`. Track the switch with `confirm`. On Record, set `attempted` and send only if `confirmed` is true. Set `sending` during the request. The till supplies its early press guard and any PIN hint.
+Use [`terminalStep`](../../packages/ui/src/bill-money/terminal-step.ts) with the formatted total, locale and Back label. Render its `body`, `footer.main` and `footer.others`. Track the switch with `confirm`. On Record, set `attempted` and send only if `confirmed` is true. Set `sending` during the request. The till supplies its early press guard and any PIN hint. Include `refundStepStyles` for the step layout and amount, and `fieldFeedbackStyles` for the confirmation error.
 
 On the till, use [`amountEntry`](shared-pieces.md#fields-and-forms) to put the keypad with an
 amount field. A centred entry (`centered: true`) hides the field's own label: render the `label` it returns, the

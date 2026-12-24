@@ -2,6 +2,12 @@ import type { DashboardApi } from "../api/client.js";
 import { css, html, nothing } from "lit";
 import { compareDecimal, decimal, formatMoney, subtractDecimal } from "@waitron/shared";
 import {
+  wayLinesStyles,
+  refundStepStyles,
+  fieldFeedbackStyles,
+  billHistoryStyles,
+  paymentHistory,
+  billPayBalance,
   amountField,
   typedMoney,
   refundChoices,
@@ -79,7 +85,8 @@ export function cardFields(
   });
   const { field } = amountField({
     name: "refund",
-    label: words["give_back.amount"],
+    label: words["bill_refund.amount"],
+    required: true,
     locale,
     value: value.amount,
     disabled: busy,
@@ -111,19 +118,25 @@ export function changedRefund(message: string, close: () => void) {
   </wt-dialog>`;
 }
 
-export const moneyStyles = css`
-  wt-dialog::part(dialog) {
-    width: min(90vw, calc(var(--wt-space-6) * 15));
-  }
-  wt-dialog.details::part(dialog) {
-    width: min(90vw, var(--wt-form-max-width));
-  }
-  .payments > wt-button {
-    display: block;
-    width: 100%;
-    margin-top: var(--wt-space-2);
-  }
-`;
+export const moneyStyles = [
+  wayLinesStyles,
+  refundStepStyles,
+  fieldFeedbackStyles,
+  billHistoryStyles,
+  css`
+    wt-dialog::part(dialog) {
+      width: min(90vw, calc(var(--wt-space-6) * 15));
+    }
+    wt-dialog.details::part(dialog) {
+      width: min(90vw, var(--wt-form-max-width));
+    }
+    .payments > wt-button {
+      display: block;
+      width: 100%;
+      margin-top: var(--wt-space-2);
+    }
+  `,
+];
 
 export function settlementButtons(
   balance: OrderMoney,
@@ -139,4 +152,14 @@ export function settlementButtons(
     <wt-button data-keep-tip variant="secondary" .disabled=${busy} @click=${keep}
       >${label("orders.detail.keep_tip", { amount })}</wt-button
     >`;
+}
+
+export function history(balance: OrderMoney) {
+  return html`${billPayBalance(balance, currentLocale())}
+    <h3>${t("orders.detail.payments")}</h3>
+    ${paymentHistory(balance, currentLocale(), balance.timeZone, {
+      payment: (_, __, row) => row,
+      refund: (_, refund, row) =>
+        html`${row}${refund.reason ? html`<p>${refund.reason}</p>` : nothing}`,
+    })}`;
 }

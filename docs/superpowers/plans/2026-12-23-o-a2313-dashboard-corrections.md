@@ -95,6 +95,7 @@ files:
 - apps/till/src/widgets/give-back-lines.ts
 - apps/till/src/widgets/give-back-result.ts
 - apps/till/src/widgets/give-back-steps.ts
+- apps/till/src/widgets/give-back-styles.ts
 - apps/till/src/widgets/give-back-under-way.ts
 - apps/till/src/widgets/refund-payout.ts
 - apps/till/src/widgets/settlement-document-dialog.ts
@@ -173,11 +174,11 @@ Settled bills only. Only cards are offered until PR 1c, so a single card is plai
   - After line 2900 add "A closed bill (View details, Refund)" with drawings 02 and 03. Record approval only once the owner gives it.
   - Line 2751: after "the same on a day and on a range." add "Each bill is a link that opens it over the page."
 
-On 24 December at 01:35 the watcher cleared up to 1,050 product and 800 test additions, including the pieces moved from the till. The dashboard reads the bill name and number with the balance for drawings 02 and 03b.
+On 24 December at 02:05 the watcher cleared up to 1,110 product and 900 test additions for the review fixes, including a browser check that sign-in carries the refund without a discard prompt. The dashboard reads the bill name and number with the balance for drawings 02 and 03b.
 
 Land-check:
-product: 420-1050
-tests: 400-800
+product: 420-1110
+tests: 400-900
 files:
 - apps/dashboard/src/api/client-routes.test.ts
 - apps/dashboard/src/api/live-queries.ts
