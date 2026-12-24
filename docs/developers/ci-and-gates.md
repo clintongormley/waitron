@@ -3,7 +3,7 @@
 ## Scoped tests and full verification
 
 On 24 December 2026, GitHub step times for 744 jobs across 20 PR runs (51467862845–51492401417) put checkout, setup, builds and uploads at 26,748 of 136,619 assigned seconds.
-Preparation exceeded testing in 37 of 600 successful timed test jobs. Only db moves to one job per PR. Every run had a checkout over ten seconds, so savings remain unknown.
+Preparation took longer than testing in only 37 of 600 successful timed test jobs, so we kept the server groups and lint job separate. Every run had a checkout over ten seconds, so we excluded these runs from timing comparisons.
 
 Pull requests run selected packages without collecting package-wide coverage. Ordinary main
 pushes run the change classifier, lint, root guards and their coverage, and code-selected typechecks
@@ -70,7 +70,7 @@ the classifier, real workflow gate shell and hook; they do not discover new asse
 
 The full CI run starts nightly at 02:00 UTC, on manual dispatch other than a `server_probe` one, and on `v*` releases. It tests all
 packages, runs ESLint and Prettier with no saved results, collects coverage and requires the existing merged `98/98/98/95` thresholds. Scoped
-runs skip coverage transfers and merge jobs. Shards retain their existing allocation and check
+runs skip coverage transfers and merge jobs. When selected on a PR, Dashboard uses six jobs instead of seven and db uses one instead of three. Shards check
 that their test script exists before running, including when result uploads are skipped.
 
 When CI selects the dashboard, till or `ui-core` tests, `test-webkit-startup` runs in WebKit the
@@ -2057,8 +2057,8 @@ on the actual CI head to check those.
 For nightly, manual and release full verification, check the selected head’s coverage results.
 PR runs use the scoped mode described above; ordinary main pushes run quick checks without package tests. Run `pnpm --filter <pkg> test:coverage`
 locally when investigating a failure. There is no single `test`
-job: on full runs, `.github/workflows/ci.yml` runs `test-heavy` (`packages/db`) and `test-server`
-(`apps/server`) as three-way and twenty-four-way file shards, each with a `-merge` job that enforces the thresholds on
+job: `.github/workflows/ci.yml` runs `test-heavy` (`packages/db`) and `test-server`
+(`apps/server`) as three-way (one job on pull requests) and twenty-four-way file shards, each with a full-run `-merge` job that enforces the thresholds on
 the merged blob (#216) — the files that need either downloaded binary (the stream loop and pause tests, the S3 rehearsal
 scenarios, the rehearsal's send gate and interrupt suites, and the S3 test server's suite) run in `test-server-stream` instead, whose
 blob joins the same merge. `test-dashboard`, `test-venue-service` and `test-till` use seven-way (six on pull requests), four-way and

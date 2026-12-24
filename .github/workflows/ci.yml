@@ -1412,10 +1412,7 @@ jobs:
 
   # apps/server, packed by measured duration
   # (`scripts/vitest-duration-sequencer.mjs`, table `apps/server/test-durations.json`) — the same
-  # shard-and-merge mechanism as test-heavy above (see it for why one package can only be split by test
-  # file, why the shards suppress thresholds and emit blobs, and why the merge job needs no Docker).
-  # See SERVER_PACKAGE in scripts/changed-scope.mjs, and docs/developers/ci-and-gates.md, "The
-  # server's shards: sixteen, packed by measured duration".
+  # shard-and-merge mechanism as test-heavy above.
   #
   # The dedicated runners also let apps/server run in SEVERAL workers (apps/server/vitest.config.ts's
   # maxWorkers): the @vitest/coverage-v8 branch under-merge that held it to one worker is a `pnpm -r`
