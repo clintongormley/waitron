@@ -6,28 +6,13 @@ import { LeaveController, UrlStateController } from "@waitron/ui";
 import { t } from "../i18n/t.js";
 import { dashboardPath } from "../navigation.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
-import "./table-codes-page.js";
+import { zone } from "./table-codes-page.test-helpers.js";
 
 const PAGE = "/ways-to-order/way/tables";
 const ZONE = `${PAGE}/zone/terrace`;
 const provider = {
   watch: (publish: Parameters<TableCodesProvider["watch"]>[0]) => {
-    publish({
-      address: "ready",
-      zones: [
-        {
-          id: "terrace",
-          name: "Terrace",
-          departmentName: "Restaurant",
-          mode: "off",
-          paidBeforeSending: false,
-          tableCount: 8,
-          hours: [],
-          settingsHref: "/venue-operations",
-          floorPlanHref: "/floor-plan",
-        },
-      ],
-    });
+    publish({ address: "ready", zones: [zone("Terrace", { mode: "off" })] });
     return () => {};
   },
   save: vi.fn(async () => {}),
@@ -68,7 +53,8 @@ it("asks before Escape or the browser's Back drops a choice, and Cancel saves no
     await expect.poll(() => warning.open).toBe(false);
   };
   const change = async () => {
-    await el.url.write({ orderingZone: "terrace" });
+    const table = codes.shadowRoot!.querySelector("wt-data-table")!;
+    await userEvent.click(table.shadowRoot!.querySelector("tbody a")!);
     await expect.poll(() => choice()?.value).toBe("off");
     await userEvent.click(choice()!.shadowRoot!.querySelector("button[value=once_seated]")!);
     expect(choice()!.value).toBe("once_seated");

@@ -1354,7 +1354,7 @@ it("opens the table codes page from its address with edit rights", async () => {
   ).toBe("Table QR codes");
 });
 
-it("lists table codes alone on Ways to order, and opens its page from the row", async () => {
+it("opens table codes from its row, and Back stays true after leaving a zone's window", async () => {
   openOnlineOrdering("tableCodes");
   const { el } = await mount({
     path: "/ways-to-order",
@@ -1379,10 +1379,29 @@ it("lists table codes alone on Ways to order, and opens its page from the row", 
       .querySelector("dashboard-ways-to-order")!
       .shadowRoot!.querySelector("wt-data-table")!
       .shadowRoot!.querySelector("tbody a");
-  await expect.poll(row).toBeTruthy();
+  await expect.poll(() => row()?.getAttribute("href")).toBe(TABLE_CODES);
   await userEvent.click(row()!);
   await expect.poll(() => root.querySelector("dashboard-table-codes-page")).toBeTruthy();
   expect(location.pathname).toBe(TABLE_CODES);
+
+  const codes = () => root.querySelector("dashboard-table-codes-page")?.shadowRoot;
+  const zoneRow = () =>
+    codes()?.querySelector("wt-data-table")?.shadowRoot?.querySelector("tbody a");
+  const cancel = () =>
+    codes()
+      ?.querySelector("dashboard-table-codes-zone-dialog")
+      ?.shadowRoot?.querySelector("wt-button[slot=cancel]");
+  await expect.poll(zoneRow).toBeTruthy();
+  await userEvent.click(zoneRow()!);
+  await expect.poll(cancel).toBeTruthy();
+  await navigationGuardFor(window)!.write("/venue-operations");
+  await expect.poll(codes).toBeUndefined();
+  history.back();
+  await expect.poll(cancel).toBeTruthy();
+  await userEvent.click(cancel()!);
+  await expect.poll(() => location.pathname).toBe(TABLE_CODES);
+  history.back();
+  await expect.poll(() => location.pathname).toBe("/ways-to-order");
 });
 
 it("shows collection alone to a person who may only look", async () => {

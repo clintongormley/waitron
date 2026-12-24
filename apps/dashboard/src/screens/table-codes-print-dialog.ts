@@ -133,7 +133,7 @@ export class TableCodesPrintDialog extends LitElement {
     try {
       const result = await this.provider.print(chosen.map(({ id }) => ({ zoneId: id, ...tables })));
       if (result !== "printed") this.error = t(`table_codes.${result}`);
-      // The sheet is already out, so a list that cannot be read again stays as it was.
+      // A list that cannot be read again stays as it was.
       if (result !== "no_address") await this.#readCodes().catch(() => {});
     } catch (error) {
       this.error = codeMessage(codeOf(error));
@@ -177,7 +177,7 @@ export class TableCodesPrintDialog extends LitElement {
     if (!this.#zone) return nothing;
     const all = this.picked.size === 0;
     return html`<div class="tables" role="group" aria-labelledby="tables">
-      <span id="tables">${t("table_codes.tables")}</span>
+      <span id="tables">${t("floor_plan_editor.tables")}</span>
       <div class="toggle-pills">
         ${togglePill({
           label: t("table_codes.all"),
@@ -228,7 +228,7 @@ export class TableCodesPrintDialog extends LitElement {
           label=${t("table_codes.zone")}
           .value=${this.#zone?.id ?? ALL_ZONES}
           .options=${[
-            { value: ALL_ZONES, label: t("table_codes.all_zones") },
+            { value: ALL_ZONES, label: t("device_profiles.all_zones") },
             ...this.zones.map(({ id, name }) => ({ value: id, label: name })),
           ]}
           ?disabled=${this.busy}

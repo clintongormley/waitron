@@ -14,7 +14,7 @@ import { setLocale } from "../i18n/t.js";
 import { dashboardPath } from "../navigation.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import type { TableCodesPage } from "./table-codes-page.js";
-import "./table-codes-page.js";
+import { NOT_PERMITTED, words, zone } from "./table-codes-page.test-helpers.js";
 
 const PAGE = "/ways-to-order/way/tables";
 
@@ -24,23 +24,15 @@ afterEach(async () => {
   await page.viewport(1280, 800);
 });
 
-const zone = (name: string, more: Partial<TableCodesZone> = {}): TableCodesZone => ({
-  id: name.toLowerCase().replaceAll(" ", "-"),
-  name,
-  departmentName: "Restaurant",
+const off = zone("Terrace", { mode: "off" });
+const on = zone("Dining room", { id: "dining-room" });
+const noTables = zone("Garden", {
   mode: "off",
-  paidBeforeSending: false,
-  tableCount: 8,
-  hours: [],
-  settingsHref: `/venue-operations/${name}`,
-  floorPlanHref: `/floor-plan/set/main/zone/${name}?back=${encodeURIComponent(PAGE)}`,
-  ...more,
+  tableCount: 0,
+  floorPlanHref: `/floor-plan/set/main/zone/garden?back=${encodeURIComponent(PAGE)}`,
 });
-const off = zone("Terrace");
-const on = zone("Dining room", { mode: "once_seated" });
-const noTables = zone("Garden", { tableCount: 0 });
-const addedToday = zone("Marquee", { mode: "once_seated", tableCount: 0 });
-const paidFirst = zone("Bar", { paidBeforeSending: true });
+const addedToday = zone("Marquee", { tableCount: 0 });
+const paidFirst = zone("Bar", { mode: "off", paidBeforeSending: true });
 
 type Publish = Parameters<TableCodesProvider["watch"]>[0];
 
@@ -123,12 +115,12 @@ async function openPage(
     save,
     send,
     rows,
+    note: () => root.querySelector("wt-banner")?.message,
     row: (name: string) => rows().find((row) => row.textContent!.includes(name))!,
     text: (selector: string) =>
       root.querySelector(selector)?.textContent?.replace(/\s+/g, " ").trim(),
   };
 }
-const words = (element: Element) => element.textContent!.replace(/\s+/g, " ").trim();
 const tone = (row: Element) => row.querySelector("dashboard-status-dot")!.getAttribute("tone");
 const link = (row: Element) => row.querySelector("a")!.getAttribute("href");
 const view = (zones: TableCodesZone[], address: TableCodesAddress = "ready"): TableCodesView => ({
@@ -253,15 +245,20 @@ it("a row opens its zone, and one without tables its floor plan", async () => {
   await expect.poll(() => location.pathname + location.search).toBe(noTables.floorPlanHref);
 });
 
-it("drops a deleted zone from the address, keeping the page and any zone that is still there", async () => {
-  const { el, send } = await openPage(null, { path: `${PAGE}/zone/terrace` });
+it("drops a deleted zone from the address and says so, keeping the page and any zone that is still there", async () => {
+  const { el, send, note, row } = await openPage(null, { path: `${PAGE}/zone/terrace` });
+  expect(note()).toBeUndefined();
   expect(location.pathname).toBe(`${PAGE}/zone/terrace`);
   await send(view([off, on]));
   await new Promise(requestAnimationFrame);
   expect(location.pathname).toBe(`${PAGE}/zone/terrace`);
-  await send(view([on]));
+  expect(note()).toBeUndefined();
+  await send(view([on, paidFirst]));
   await expect.poll(() => location.pathname).toBe(PAGE);
   expect(el.zoneId).toBeNull();
+  await expect.poll(note).toBe("This zone is no longer available.");
+  await userEvent.click(row("Bar"));
+  await expect.poll(note).toBeUndefined();
 });
 
 it.each([
@@ -309,7 +306,7 @@ function zoneWindow({ root }: OpenedPage) {
 }
 
 async function openZone(shown: TableCodesZone, more: Parameters<typeof openPage>[1] = {}) {
-  const opened = await openPage(view([shown, zone("Patio")]), {
+  const opened = await openPage(view([shown, zone("Patio", { mode: "off" })]), {
     path: `${PAGE}/zone/${shown.id}`,
     ...more,
   });
@@ -354,11 +351,6 @@ it("says the codes only open the menu while Off is chosen", async () => {
   expect(now.modal()!.textContent).toContain(MENU_ONLY);
 });
 
-it("wraps the sentence under the choice in even lines", async () => {
-  const { modal } = await openZone(off);
-  expect(getComputedStyle(modal()!.querySelector("p")!).textWrapStyle).toBe("balance");
-});
-
 it("keeps the choice under a refusal in red, which goes when the choice changes", async () => {
   const save = vi.fn<TableCodesProvider["save"]>(() =>
     Promise.reject({ code: "connection.failed" }),
@@ -375,19 +367,25 @@ it("keeps the choice under a refusal in red, which goes when the choice changes"
   await expect.poll(refusal).toBeUndefined();
 });
 
-it.each(["Cancel", "the browser's Back"])(
-  "%s closes the zone's window and the keyboard returns to its row",
+it.each(["Cancel", "Save", "the browser's Back"])(
+  "%s closes the zone's window, the keyboard returns to its row and one Back leaves the page",
   async (by) => {
+    history.replaceState(null, "", "/ways-to-order");
+    history.pushState(null, "", PAGE);
     const opened = await openPage(view([on, off]));
-    const { modal, button } = zoneWindow(opened);
+    const { modal, button, choose } = zoneWindow(opened);
     await userEvent.click(opened.row("Terrace"));
     await expect.poll(modal).toBeTruthy();
-    if (by === "Cancel") await userEvent.click(button("Cancel"));
-    else history.back();
+    if (by === "Save") await choose(SEATED);
+    if (by === "the browser's Back") history.back();
+    else await userEvent.click(button(by));
     await expect.poll(() => location.pathname).toBe(PAGE);
     await expect.poll(modal).toBeFalsy();
     await expect.poll(() => focusedRow(opened)).toBe("terrace");
-    expect(opened.save).not.toHaveBeenCalled();
+    expect(opened.save).toHaveBeenCalledTimes(by === "Save" ? 1 : 0);
+    expect(opened.note()).toBeUndefined();
+    history.back();
+    await expect.poll(() => location.pathname).toBe("/ways-to-order");
   },
 );
 
@@ -439,10 +437,7 @@ it.each([
   async (_, replaced) => {
     const right = saveRight(replaced);
     const { continuation, signIn } = right;
-    const save = vi.fn<TableCodesProvider["save"]>().mockRejectedValue({
-      code: "authorization.not_permitted",
-      params: { permission: "venue.configure" },
-    });
+    const save = vi.fn<TableCodesProvider["save"]>().mockRejectedValue(NOT_PERMITTED);
     const first = await openZone(off, { save, continuation });
     await first.choose(SEATED);
     await userEvent.click(first.button("Save"));

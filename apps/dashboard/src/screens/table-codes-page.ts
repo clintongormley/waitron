@@ -3,7 +3,9 @@ import { customElement, property, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
 import {
   baseStyles,
+  DialogEntryHistory,
   encodePathSegment,
+  ListRefusalActions,
   navigationGuardFor,
   pageTitleStyles,
   type DataTableColumn,
@@ -46,8 +48,11 @@ export const needsCloud = (address: TableCodesAddress) =>
   address === "disconnected" || address === "not_ready";
 
 /** A zone that is on keeps its window without planned tables: tables added for today have codes. */
+const opensFloorPlan = (zone: TableCodesZone) =>
+  zone.mode === "off" && !zone.paidBeforeSending && zone.tableCount === 0;
+
 const zoneHref = (zone: TableCodesZone) =>
-  zone.mode === "off" && !zone.paidBeforeSending && zone.tableCount === 0
+  opensFloorPlan(zone)
     ? zone.floorPlanHref
     : `/ways-to-order/way/tables/zone/${encodePathSegment(zone.id)}`;
 
@@ -58,6 +63,7 @@ export class TableCodesPage extends LitElement {
     pageTitleStyles,
     parentLinkStyles,
     titleRowStyles,
+    ListRefusalActions.styles,
     css`
       :host {
         display: block;
@@ -90,6 +96,11 @@ export class TableCodesPage extends LitElement {
   /** The zone the address names. */
   @property({ attribute: false }) zoneId: string | null = null;
   @property({ attribute: false }) permissionContinuation?: DashboardPermissionContinuation;
+  /** Kept by the shell, so Back still works after the person leaves the page and returns. */
+  @property({ attribute: false }) zoneEntry = new DialogEntryHistory(
+    () => this.address!,
+    "orderingZone",
+  );
 
   /** The zone saved last in this visit: the Print window opens on it. */
   lastSavedZoneId: string | null = null;
@@ -99,6 +110,10 @@ export class TableCodesPage extends LitElement {
   /** The Print window, and the zone it opens on: null for All zones. */
   @state() private printing?: { zoneId: string | null };
   @state() private replacing = false;
+  @state() private zoneGone = false;
+  readonly #zoneNote = new ListRefusalActions(this, "wt-data-table", () => {
+    this.zoneGone = false;
+  });
   #replaced = false;
   #stop?: () => void;
 
@@ -127,8 +142,9 @@ export class TableCodesPage extends LitElement {
   override updated(changed: PropertyValues) {
     const left = changed.get("zoneId") as string | null | undefined;
     if (left && !this.zoneId) this.#focusRow(left);
-    if (this.zoneId && this.view && !this.view.zones.some(({ id }) => id === this.zoneId))
-      void this.address?.write({ orderingZone: null }, true);
+    if (!this.zoneId || !this.view) return;
+    this.zoneGone = !this.view.zones.some(({ id }) => id === this.zoneId);
+    if (this.zoneGone) void this.address?.write({ orderingZone: null }, true);
   }
 
   readonly #openPrint = () => {
@@ -143,6 +159,11 @@ export class TableCodesPage extends LitElement {
   #open(path: string) {
     const navigation = navigationGuardFor(window);
     return navigation?.write(new URL(path, navigation.href));
+  }
+
+  #openRow(zone: TableCodesZone) {
+    this.zoneGone = false;
+    return opensFloorPlan(zone) ? this.#open(zone.floorPlanHref) : this.zoneEntry.push(zone.id);
   }
 
   readonly #openCloud = async (event: MouseEvent) => {
@@ -220,7 +241,7 @@ export class TableCodesPage extends LitElement {
         detail: isOn(zone) ? t("table_codes.once_seated") : nothing,
       })}
       .rowHref=${zoneHref}
-      .rowClick=${(zone: TableCodesZone) => void this.#open(zoneHref(zone))}
+      .rowClick=${(zone: TableCodesZone) => void this.#openRow(zone)}
       .rowClickLabel=${({ name }: TableCodesZone) => name}
       >${
         view?.zones.length === 0
@@ -228,7 +249,11 @@ export class TableCodesPage extends LitElement {
               >${venueWord("nav.departments_zones")}</wt-button
             >`
           : nothing
-      }</wt-data-table
+      }${this.#zoneNote.render(
+        this.zoneGone ? t("table_codes.link_unavailable") : null,
+        t("action.close"),
+        "row-refusal",
+      )}</wt-data-table
     >`;
   }
 
@@ -251,7 +276,7 @@ export class TableCodesPage extends LitElement {
           this.lastSavedZoneId = zone.id;
         }}
         .permissionContinuation=${this.permissionContinuation}
-        @closed=${() => void this.address?.write({ orderingZone: null }, true)}
+        @closed=${() => void this.zoneEntry.close(zone.id)}
       ></dashboard-table-codes-zone-dialog>`,
     );
   }

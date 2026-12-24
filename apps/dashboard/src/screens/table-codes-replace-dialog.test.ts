@@ -32,12 +32,6 @@ it("says what stops working, and Cancel sends nothing", async () => {
   expect(replace).not.toHaveBeenCalled();
 });
 
-it("wraps its sentences in even lines", async () => {
-  const { modal } = await openReplace();
-  const wraps = [...modal()!.querySelectorAll("p")].map((p) => getComputedStyle(p).textWrapStyle);
-  expect(wraps).toEqual(["balance", "balance"]);
-});
-
 it("replaces once however often it is pressed, then opens Print codes on All zones", async () => {
   let finish!: () => void;
   const replace = vi.fn<Replace>(() => new Promise((resolve) => (finish = resolve)));

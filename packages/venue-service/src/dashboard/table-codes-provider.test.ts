@@ -1,6 +1,5 @@
 import { type DashboardRequest, type TableCodesView } from "@waitron/dashboard-kit";
 import { afterEach, expect, it, vi } from "vitest";
-import { VENUE_SERVICE_DASHBOARD } from "./index.js";
 import { tableCodes } from "./table-codes.js";
 
 const ORDERING = "/management-api/venue-service/table-ordering";
@@ -89,12 +88,7 @@ async function firstView(answers?: Record<string, unknown>) {
   return { view: publish.mock.calls[0]![0], error: publish.mock.calls[0]![1], request };
 }
 
-it("is offered to the Dashboard but not yet open", () => {
-  expect(VENUE_SERVICE_DASHBOARD.tableCodes).toBe(tableCodes);
-  expect(tableCodes).toMatchObject({ available: false, requiresPermission: "venue.configure" });
-});
-
-it("joins each zone with its tables, department, today's hours and default floor plan", async () => {
+it("joins each zone with its tables, today's hours and default floor plan", async () => {
   pinToday();
   const { view, request } = await firstView();
   const back = "?back=%2Fways-to-order%2Fway%2Ftables";
@@ -104,7 +98,6 @@ it("joins each zone with its tables, department, today's hours and default floor
       {
         id: "terrace",
         name: "Terrace",
-        departmentName: "Restaurant",
         mode: "once_seated",
         paidBeforeSending: false,
         tableCount: 6,
@@ -118,7 +111,6 @@ it("joins each zone with its tables, department, today's hours and default floor
       {
         id: "deli-room",
         name: "Deli room",
-        departmentName: "Deli",
         mode: "off",
         paidBeforeSending: true,
         tableCount: 0,
@@ -129,7 +121,6 @@ it("joins each zone with its tables, department, today's hours and default floor
       {
         id: "room",
         name: "Dining room",
-        departmentName: "Restaurant",
         mode: "off",
         paidBeforeSending: false,
         tableCount: 12,

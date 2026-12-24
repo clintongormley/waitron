@@ -72,7 +72,6 @@ async function readView(api: VenueServiceApi, request: DashboardRequest): Promis
       return {
         id,
         name,
-        departmentName: department.name,
         mode,
         paidBeforeSending: tablePayFirst,
         tableCount,

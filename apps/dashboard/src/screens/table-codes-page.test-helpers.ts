@@ -13,7 +13,6 @@ export const words = (element: Element) => element.textContent!.replace(/\s+/g, 
 export const zone = (name: string, more: Partial<TableCodesZone> = {}): TableCodesZone => ({
   id: name.toLowerCase(),
   name,
-  departmentName: "Restaurant",
   mode: "once_seated",
   paidBeforeSending: false,
   tableCount: 3,

@@ -229,7 +229,6 @@ export type TableOrderingMode = "off" | "once_seated";
 export interface TableCodesZone {
   id: string;
   name: string;
-  departmentName: string;
   mode: TableOrderingMode;
   /** The zone is paid before the order is sent, so its guests cannot order. */
   paidBeforeSending: boolean;

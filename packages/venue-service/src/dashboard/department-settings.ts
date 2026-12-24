@@ -45,6 +45,7 @@ import type {
 } from "./client.js";
 import { t } from "./strings.js";
 import { counterZoneRefusal } from "./refusal.js";
+import { zonePath } from "./zone-paths.js";
 export type DepartmentTab = "details" | "service" | "tables" | "receipt" | "transfers";
 export function offeredDepartmentTabs(
   model: VenueServiceView | undefined,
@@ -1079,7 +1080,7 @@ export class DepartmentSettings extends LitElement {
                         html`${index ? ", " : nothing}<a
                             data-own-click
                             data-zone=${zone.id}
-                            href=${`/venue-operations/department/${encodeURIComponent(row.id)}/view/zones/zone/${encodeURIComponent(zone.id)}`}
+                            href=${zonePath(row.id, zone.id)}
                             @click=${(e: MouseEvent) => {
                               if (leftToBrowser(e)) return;
                               e.preventDefault();

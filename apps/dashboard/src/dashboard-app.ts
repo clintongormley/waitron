@@ -80,7 +80,12 @@ import "@waitron/ui/src/components/wt-venue-logo.js";
 import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
 import { currentLocale, setLocale, t, fill } from "./i18n/t.js";
 import { codeOf, codeMessage, paramsOf } from "./i18n/codes.js";
-import { applyVenueTheme, readVenueTheme, setContentLanguages } from "@waitron/ui";
+import {
+  applyVenueTheme,
+  DialogEntryHistory,
+  readVenueTheme,
+  setContentLanguages,
+} from "@waitron/ui";
 import "@waitron/ui/src/components/wt-waitron-lockup.js";
 import { DashboardQueries } from "./api/query-controller.js";
 import { createSessionEpoch, type SessionEpoch } from "./session-signals.js";
@@ -2979,6 +2984,7 @@ export class DashboardApp extends LitElement {
   readonly #coursesAddress = new CoursesAddress(this.#url);
   readonly #staffAddress = new StaffAddress(this.#url);
   readonly #accessRoleAddress = new AccessRoleAddress(this.#url);
+  readonly #orderingZone = new DialogEntryHistory(this.#url, "orderingZone");
 
   #departingViewQuery(destination: ScreenId): readonly string[] {
     return destination === this.screen
@@ -3811,6 +3817,7 @@ export class DashboardApp extends LitElement {
             .provider=${this.#online.tableCodes}
             .address=${this.#url}
             .zoneId=${this.#url.read("orderingZone")}
+            .zoneEntry=${this.#orderingZone}
             .permissionContinuation=${this.#permissionContinuation}
           ></dashboard-table-codes-page>`;
         return html`<dashboard-ways-to-order

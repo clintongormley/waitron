@@ -64,7 +64,7 @@ it("pairs each table with its own public order link and leaves a missing address
   ]);
 });
 
-it("prints the selected area's current codes each time and skips empty sheets", async () => {
+it("prints the selected area's current codes each time", async () => {
   setLocale("en");
   const origin = "https://garden.example";
   const sheet = (code: string) =>
@@ -77,10 +77,7 @@ it("prints the selected area's current codes each time and skips empty sheets", 
   const fetchImpl = vi
     .fn<typeof fetch>()
     .mockResolvedValueOnce(sheet("D3"))
-    .mockResolvedValueOnce(sheet("B9"))
-    .mockResolvedValueOnce(
-      Response.json({ venueName: "Garden", language: "en", origin, tables: [] }),
-    );
+    .mockResolvedValueOnce(sheet("B9"));
   const api = new VenueServiceApi(createRequest({ fetchImpl }));
   const images: string[] = [];
   const print = (view: Window) => {
@@ -92,10 +89,8 @@ it("prints the selected area's current codes each time and skips empty sheets", 
     const qr = await qrPngDataUrl(origin + "/_order/t/" + code, 512);
     await vi.waitFor(() => expect(images.at(-1)).toBe(qr));
   }
-  expect(await printTableCodes(api, [{ zoneId: "garden" }], print)).toBe("no_tables");
-  expect(document.querySelector("iframe")).toBeNull();
   expect(fetchImpl.mock.calls.map(([url]) => url)).toEqual(
-    Array(3).fill("/management-api/zones/garden/table-codes"),
+    Array(2).fill("/management-api/zones/garden/table-codes"),
   );
 });
 

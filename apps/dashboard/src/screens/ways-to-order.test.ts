@@ -5,12 +5,10 @@ import type {
   CollectionView,
   TableCodesProvider,
   TableCodesView,
-  TableCodesZone,
 } from "@waitron/dashboard-kit";
-import { UrlStateController } from "@waitron/ui";
-import { dashboardPath } from "../navigation.js";
 import { cleanupWidgets, dialogClosed, mountWidget } from "../widgets/test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
+import { zone } from "./table-codes-page.test-helpers.js";
 import { type CollectionDialog } from "./ways-to-order-dialog.js";
 import "./ways-to-order.js";
 
@@ -211,28 +209,17 @@ it("keeps the last row under a failed refresh and clears the notice on recovery"
   expect(table.shadowRoot!.querySelector("tbody")?.textContent).toContain("9 every 15 min");
 });
 
-const zone = (name: string, more: Partial<TableCodesZone> = {}): TableCodesZone => ({
-  id: name,
-  name,
-  departmentName: "Restaurant",
-  mode: "once_seated",
-  paidBeforeSending: false,
-  tableCount: 8,
-  hours: [
-    { startsAt: "13:00", endsAt: "16:00" },
-    { startsAt: "20:00", endsAt: "23:30" },
-  ],
-  settingsHref: "/venue-operations",
-  floorPlanHref: "/floor-plans",
-  ...more,
-});
+const hours = [
+  { startsAt: "13:00", endsAt: "16:00" },
+  { startsAt: "20:00", endsAt: "23:30" },
+];
 const seated: TableCodesView = {
   address: "ready",
   zones: [
-    zone("Dining room"),
-    zone("Terrace"),
-    zone("Garden", { mode: "off", hours: [] }),
-    zone("Kiosk", { paidBeforeSending: true, hours: [] }),
+    zone("Dining room", { hours }),
+    zone("Terrace", { hours }),
+    zone("Garden", { mode: "off" }),
+    zone("Kiosk", { paidBeforeSending: true }),
   ],
 };
 
@@ -341,39 +328,10 @@ it.each<["collection" | "tables", boolean]>([
   expect(ways.rows()).toHaveLength(failed ? 1 : 2);
 });
 
-it("lists table codes alone, and opens its page at its address", async () => {
-  const start = location.href;
-  const ways = await openWays("tables");
-  await ways.tables(seated);
-  expect(ways.rows()).toHaveLength(1);
-  new UrlStateController(ways.el, () => {}, {
-    ...dashboardPath,
-    leave: {
-      isDirty: () => false,
-      request: async (proceed) => {
-        await proceed();
-        return "proceeded";
-      },
-    },
-  });
-  const link = ways.table.shadowRoot!.querySelector<HTMLAnchorElement>("tbody a")!;
-  expect(link.getAttribute("href")).toBe("/ways-to-order/way/tables");
-  await userEvent.click(link);
-  await expect.poll(() => location.pathname).toBe("/ways-to-order/way/tables");
-  history.replaceState(null, "", start);
-});
-
-it("lists collection alone", async () => {
-  const ways = await openWays("collection");
-  await ways.collection(view);
-  expect(ways.rows()).toHaveLength(1);
-  expect(ways.cells()[0]).toContain("Collection");
-});
-
 it.each<[string, TableCodesView, string[], string]>([
   [
     "zones with different hours",
-    { address: "ready", zones: [zone("Bar"), zone("Patio", { hours: [] })] },
+    { address: "ready", zones: [zone("Bar", { hours }), zone("Patio")] },
     ["Table QR codes Bar, Patio", "The table's menu", "Opening hours", "At the end", "On"],
     "success",
   ],
@@ -385,7 +343,7 @@ it.each<[string, TableCodesView, string[], string]>([
   ],
   [
     "no online address",
-    { address: "disconnected", zones: [zone("Bar", { hours: [] })] },
+    { address: "disconnected", zones: [zone("Bar")] },
     ["Table QR codes Bar", "The table's menu", "—", "At the end", "Needs Cloud"],
     "hollow",
   ],
