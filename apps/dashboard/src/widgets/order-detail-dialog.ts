@@ -395,6 +395,7 @@ export class OrderDetailDialog extends LitElement {
         )
           return;
       }
+      if ("overpaid" in request && this.#pendingRefund()) return;
       if ("overpaid" in request && this.balance?.overpaid !== request.overpaid) {
         return this.#balanceChanged("refund" in request);
       }
@@ -436,8 +437,8 @@ export class OrderDetailDialog extends LitElement {
     }
   }
 
-  #pendingRefund() {
-    return this.balance?.payments.flatMap((p) => p.refunds).find((r) => r.state === "pending");
+  #pendingRefund(balance = this.balance) {
+    return balance?.payments.flatMap((p) => p.refunds).find((r) => r.state === "pending");
   }
 
   #checkAgain() {
@@ -628,7 +629,8 @@ export class OrderDetailDialog extends LitElement {
         }
         void this.#queries
           .watch("getOrderMoney", [detail.row.id], (balance) => {
-            if (this.card && !this.settling && this.balance?.overpaid !== balance.overpaid) {
+            if (this.card && this.#pendingRefund(balance)) this.#closeCard();
+            else if (this.card && !this.settling && this.balance?.overpaid !== balance.overpaid) {
               this.#balanceChanged();
             }
             const { orderNumber, counter, label } = detail.row;

@@ -255,3 +255,87 @@ it("keeps a request error only on the draft until Cancel", async () => {
   await expect.poll(() => root.querySelector("wt-price-input")).toBeNull();
   expect(actions[0]?.error).toBe("");
 });
+
+it("leaves only Check again after a lost reply when the provider is still deciding", async () => {
+  const { root, el, balance, refundOrderOverpayment } = await openCardRefund();
+  let loseReply!: () => void;
+  refundOrderOverpayment.mockReturnValueOnce(
+    new Promise<never>((_, reject) => {
+      loseReply = () => reject(new Error());
+    }),
+  );
+  root.querySelector<HTMLElement>("[data-send-card]")!.click();
+  await expect.poll(() => refundOrderOverpayment.mock.calls.length).toBe(1);
+  pendingCard(balance);
+  el.api.liveData.invalidate([{ type: "refunds" }]);
+  await expect.poll(() => root.textContent).toContain("Waiting for the card provider");
+  const check = () =>
+    root.querySelector<HTMLElement & { loading: boolean }>("wt-form-actions wt-button:last-child");
+  expect(check()?.loading).toBe(true);
+  loseReply();
+  await expect.poll(() => check()?.loading).toBe(false);
+  await expect.poll(() => root.querySelector("[data-send-card]")).toBeNull();
+  expect(root.querySelector("[data-refund-card], [data-keep-tip]")).toBeNull();
+  expect(root.querySelector("wt-form-actions")?.textContent).toContain("Check again");
+});
+
+function pendingCard(balance: ReturnType<typeof paidOrder>["balance"]) {
+  const payment = balance.payments[0]!;
+  balance.payments = [{ ...payment, refunds: [] }];
+  Object.assign(balance.payments[0]!, {
+    refunds: [
+      {
+        id: "refund-1",
+        dashboard: true,
+        state: "pending",
+        appliedAmount: "5.00",
+        tipAmount: "0.00",
+        createdAt: payment.createdAt,
+        completedAt: null,
+      },
+    ],
+  });
+}
+
+it("retires an open draft when another device starts a refund and keeps it closed on reopening", async () => {
+  const { root, el, balance } = await openCardRefund();
+  pendingCard(balance);
+  el.api.liveData.invalidate([{ type: "refunds" }]);
+  await expect.poll(() => root.textContent).toContain("Waiting for the card provider");
+  expect(root.querySelector("[data-send-card]")).toBeNull();
+  el.orderId = null;
+  await el.updateComplete;
+  el.orderId = "bill-1";
+  await expect.poll(() => root.textContent).toContain("Waiting for the card provider");
+  expect(root.querySelector("[data-refund-card], [data-keep-tip]")).toBeNull();
+});
+
+it("does not submit after sign-in when a refund is now waiting", async () => {
+  const { root, el, balance, signIn, refundOrderOverpayment } = await openCardRefund("manual");
+  const complete = signIn.getMockImplementation()!;
+  signIn.mockImplementationOnce(async (input) => {
+    pendingCard(balance);
+    el.api.liveData.invalidate([{ type: "refunds" }]);
+    await expect.poll(() => root.textContent).toContain("Waiting for the card provider");
+    return complete(input);
+  });
+  root.querySelector<HTMLElement>("[data-send-card]")!.click();
+  await el.updateComplete;
+  root
+    .querySelector("wt-switch")!
+    .dispatchEvent(new CustomEvent("wt-change", { detail: { checked: true } }));
+  await el.updateComplete;
+  root.querySelector<HTMLElement>("[data-record]")!.click();
+  await expect
+    .poll(() => root.querySelector("wt-form-actions wt-button:last-child")?.textContent?.trim())
+    .toBe("Check again");
+  await expect
+    .poll(
+      () =>
+        root.querySelector<HTMLElement & { loading: boolean }>(
+          "wt-form-actions wt-button:last-child",
+        )?.loading,
+    )
+    .toBe(false);
+  expect(refundOrderOverpayment).not.toHaveBeenCalled();
+});
