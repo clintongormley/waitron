@@ -29,14 +29,14 @@ Reuse the hook’s combined `changed_paths` and `run_step`. The existing `fixtur
 3. Run `pnpm exec vitest run --maxWorkers=2 scripts/pre-push.test.mjs`. Watch the pointer
    call go missing and the simulated failure return 0.
 4. In `.husky/pre-push` after formatting, before either early exit (lines 208–221),
-   match whole changed paths once across all scopes, including removed files.
+   use anchored grep -E on changed_paths, including removed files. Match rule names with [^/]* so a slash cannot match. Avoid check_changed, which filters deleted files.
    On a match run `pnpm exec vitest run --maxWorkers=2 scripts/claude-md-pointers.test.ts`
    through `run_step`. Update the header and both skip messages to distinguish package
    tests from this check. Keep the existing exits for documentation and machinery.
 5. Rerun the hook suite, then run the pointer command separately. Check both passing counts.
 
 Leave ref deletions, unknown ranges, scope selection, CI and the pointer suite unchanged.
-No extra checks for changes to link targets alone. Estimate 12–25 added hook lines and
+An unknown range skips this check. It reads the working tree, so an untracked file can mask a missing target. Changes to targets alone do not trigger it. Keep the seven names aligned with TOPIC_FILES when that list changes. Estimate 12–25 added hook lines and
 35–70 added test lines.
 
 Land-check:
