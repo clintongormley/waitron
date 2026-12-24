@@ -3433,40 +3433,54 @@ size="row"`), each with only its name and its amount (owner, 23 Dec 2026, 14:03,
   Save is grey until something changes. Deleting a menu says "{zone} will use the main menu for
   {department} · {period}."; deleting a zone says "Removes the zone's menu choice for {periods}."
   (No frame for either window, or for the menus left out of the lists; not owner decisions.)
-- **Table QR codes:** `mockups/2026-12-22-online-ordering/` `d2`; the printed label, `s1` 1. Spec:
-  `2026-12-22-online-ordering-design.md` §6, §9. Approved 22 Dec. Later rules win over the pictures:
-  Save is grey until something changes, and an area set to Pay before sending shows "Off" as text
-  with that setting's name under it. Under "Guests can order", in ordinary text, the window says
-  "Table changes appear after the floor resets.", because a sheet printed before then has the old
-  names (no frame; the watcher, 23 Dec 2026 17:09; not an owner decision). A sheet prints the tables
-  on the floor or linked to a plan, never deleted ones, two labels to a row in number order with 4
-  mm of space inside each label's edge. Each has the venue's name, the code, the table's name at
-  twice the venue name's size, and "Order from your phone" until guests can pay. That line is in the
-  restaurant's main menu language, never the language of whoever prints (the watcher, 23 Dec 2026
-  11:17; not an owner decision), and in English where Waitron has no words in that language, as on
-  the guest's menu. Printing again gives the same codes. **Make new codes…** asks first, with Stop
-  and a red button, and says that every table's printed codes stop working and that it can't be
-  undone (no frame; lane P's read, not an owner decision). While guests can order in a zone, turning
-  on Pay before sending in the zone's window is refused in red under that switch: "Guests can order
-  from their phones in this zone." Switching a zone to counter service sets its ordering to Off (the
-  watcher, 23 Dec 2026 17:09; not an owner decision). **On their own** is not offered yet, and the
-  window stays hidden until guests can order (the watcher, 23 Dec 2026 10:13; not an owner
-  decision). (Built in #6977.)
+- **Table QR codes:** a page under Ways to order, not a window:
+  `~/waitron-campaign/receipts/a2373/draw/`, approved by the owner, 24 Dec 2026 16:11: "Yes, one
+  choice for all (Recommended)"; the printed label, `mockups/2026-12-22-online-ordering/` `s1` 1.
+  Spec: `2026-12-24-a2373-table-codes-design.md`, which replaces `d2`. The owner turned the window
+  down on 24 Dec 2026: "there is no way to turn it on. and why does it have a print codes button if
+  it is off?" The page is built in two parts. **On their own**, the device that accepts orders and
+  the "In every zone" card (phone payment and the two limits) are drawn but not built yet. The page
+  lists the zones under "Orders from phones", with no column chooser. A phone row ends in On, Off or
+  what is missing, and its grey line gives the choice. A zone's window offers **Off** and **Once a
+  waiter seats them**; while Off is chosen it says "Codes on these tables only open the menu." A
+  zone that cannot be on yet says why, with the hollow dot: "Needs Cloud", with the choice in small
+  grey, "Paid before sending" or "No tables". The window of a zone paid before sending has one
+  sentence, Back, and **Change how [zone] is paid** in teal. A zone that is off and has no tables
+  opens its floor plan; one that is on keeps its own window, so it can always be turned off (the
+  watcher, 24 Dec 2026 17:05; not an owner decision). With no zones, the list says "No zones yet."
+  above **Departments and zones** (no frame; lane P's read, not an owner decision). **Print codes…**
+  is the page's teal button once a zone is on, and prints only zones that are on. With no online
+  address, "To print the codes" and **Connect to Cloud**, or **Cloud services** once connected,
+  stand in its place from the first visit, and **Replace all codes…** is not offered. **Replace all
+  codes…** asks first, with Cancel and a red button: "Every code already printed will stop
+  working.", then "This can't be undone." in bold. A sheet prints the tables on the floor or linked
+  to a plan, never deleted ones, two labels to a row in number order with 4 mm of space inside each
+  label's edge. Each has the venue's name, the code, the table's name at twice the venue name's
+  size, and "Order from your phone" until guests can pay. That line is in the restaurant's main menu
+  language, never the language of whoever prints (the watcher, 23 Dec 2026 11:17; not an owner
+  decision), and in English where Waitron has no words in that language, as on the guest's menu.
+  Printing again gives the same codes. While guests can order in a zone, turning on Pay before
+  sending in the zone's window is refused in red under that switch: "Guests can order from their
+  phones in this zone." Switching a zone to counter service sets its ordering to Off (the watcher,
+  23 Dec 2026 17:09; not an owner decision). The page stays hidden until guests can order (the
+  watcher, 23 Dec 2026 10:13, of the window it replaces; not an owner decision). (The label built in
+  #6977; the page's first part in #7114.)
 - **Staff roles:** `mockups/2026-12-01-staff-roles-works-in/` `list-desktop`,
   `dialog-no-places`. Spec: `2026-12-01-staff-roles-works-in.md`. Approved 1 Dec. Set aside:
   `list-390`; on a phone, Staff roles, Access roles and the Stations tab of Prep stations follow
   "Dashboard lists on a phone", as built in #5819, approved 12 Dec.
 - **Ways to order, and Collection's settings:** `mockups/2026-12-22-online-ordering/` `b6` (top
   half) and `d1`. Spec: `2026-12-22-online-ordering-design.md` §5, §9. Approved 22 Dec. Only built
-  ways are listed; today that is Collection. Later rules win over the pictures: the row ends in ›
-  and its name is in ordinary ink (List rows); the column chooser sits above the table at the right,
-  and Way is always shown (Tables and their filters); the status is a dot and a word; numbers are
-  centred with − and +; required fields carry the red star; Save is grey until something changes.
-  "Today" replaces "Times", because the row shows today's hours, with Menu and Today on one line per
-  period. On a phone, the grey line under the name gives the counter, the limit, each period's menu
-  and hours, and when it is paid (these two, lane P's reads, not an owner decision). The page and
-  the period editor's Online menu stay hidden until guests can order (the watcher, 23 Dec 2026
-  08:58; not an owner decision). Copy link and QR code are not built yet.
+  ways are listed: Collection today, with Table QR codes above it once that page is no longer
+  hidden. Later rules win over the pictures: the row ends in › and its name is in ordinary ink (List
+  rows); the column chooser sits above the table at the right, and Way is always shown (Tables and
+  their filters); the status is a dot and a word; numbers are centred with − and +; required fields
+  carry the red star; Save is grey until something changes. "Today" replaces "Times", because the
+  row shows today's hours, with Menu and Today on one line per period. On a phone, the grey line
+  under the name gives the counter, the limit, each period's menu and hours, and when it is paid
+  (these two, lane P's reads, not an owner decision). The page and the period editor's Online menu
+  stay hidden until guests can order (the watcher, 23 Dec 2026 08:58; not an owner decision). Copy
+  link and QR code are not built yet.
 - **Cancellations and discounts:** `mockups/2026-11-29-cancellations-and-comps/` `c1`–`c6`. Spec:
   `2026-11-29-cancellations-and-discounts-design.md` §3. Approved 29 Nov. Set aside: the approval
   choice's round buttons in `c4` and `c5` (Patterns, "Choosing one").
