@@ -269,23 +269,6 @@ describe("Make it a full invoice refused or not answered", () => {
     });
   }
 
-  for (const [code, more] of [
-    ["device.forbidden_action", { status: 403, action: "receipt" }],
-    ["receipt.no_printer", { status: 409 }],
-  ] as const) {
-    it(`keeps the details and says the corrected receipt can be neither printed nor emailed for ${code}`, async () => {
-      const makeFullInvoice = vi.fn().mockRejectedValue({ code, ...more });
-      const { el, form } = await openDetails({}, makeFullInvoice);
-      await fill(form, SPANISH_CUSTOMER);
-      await useFullInvoice(el, form);
-      await flush(el);
-      expect(invoiceScreen(el)).toBe(form);
-      expect(invoiceMessage(form)).toBe(
-        "This device cannot print the corrected receipt, and it cannot be emailed.",
-      );
-    });
-  }
-
   it("puts a refused field's words under that field", async () => {
     const makeFullInvoice = vi
       .fn()

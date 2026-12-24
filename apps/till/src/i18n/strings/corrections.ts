@@ -285,10 +285,6 @@ export const catalanCorrections = {
     "S’està enviant la factura completa {number} per a {name} a {address} per correu electrònic.",
   "full_invoice.made":
     "S’ha emès la factura completa {number} per a {name}. Des d’aquí pots imprimir-la o enviar-la per correu.",
-  "reopened_close.correction_unsendable":
-    "Aquest dispositiu no pot imprimir el tiquet corregit i no es pot enviar per correu electrònic.",
-  "customer_change.correction_unsendable":
-    "Aquest dispositiu no pot imprimir la correcció de factura i no es pot enviar per correu electrònic.",
   "full_invoice.no_answer":
     "El servidor no ha respost. Si la factura completa ja s’ha emès, en repetir la sol·licitud s’obrirà la mateixa factura.",
   "customer_change.same":
@@ -615,10 +611,6 @@ export const valencianCorrections = {
     "La factura completa {number} per a {name} està en espera en {printer}.",
   "full_invoice.made":
     "S’ha emés la factura completa {number} per a {name}. Des d’ací pots imprimir-la o enviar-la per correu.",
-  "reopened_close.correction_unsendable":
-    "Este dispositiu no pot imprimir el tiquet corregit i no es pot enviar per correu electrònic.",
-  "customer_change.correction_unsendable":
-    "Este dispositiu no pot imprimir la correcció de factura i no es pot enviar per correu electrònic.",
   "full_invoice.no_answer":
     "El servidor no ha respost. Si la factura completa ja s’ha emés, en repetir la sol·licitud s’obrirà la mateixa factura.",
   "customer_change.same":

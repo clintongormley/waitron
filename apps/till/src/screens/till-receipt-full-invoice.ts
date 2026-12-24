@@ -5,19 +5,17 @@ import "@waitron/ui/src/components/wt-choice-tile.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import { codeMessage } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
-import { unsendableCorrection } from "../state/close-first-refusal.js";
 import type { FullInvoiceReissueApi } from "../api/full-invoice-reissue-api.js";
 
 const REFUSALS = new Set([
   "sale.reissue_not_admitted",
   "fiscal.credit_not_admitted",
+  "device.forbidden_action",
   // What stops the write closing a reopened bill first.
   "draft.taken_over",
   "bill.unsent_dishes",
   "order.payment_in_flight",
   "bill.refund_in_progress",
-  "device.forbidden_action",
-  "receipt.no_printer",
 ]);
 
 type Offer =
@@ -31,7 +29,7 @@ function offerFor(error: unknown): Offer | null {
     return { kind: "show", invoiceSaleId };
   return {
     kind: "refused",
-    message: unsendableCorrection(error) ?? codeMessage(code, undefined, { reason }),
+    message: codeMessage(code, undefined, { reason }),
   };
 }
 

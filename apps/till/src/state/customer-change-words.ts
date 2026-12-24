@@ -5,7 +5,6 @@ import { RECIPIENT_REFUSAL_FIELDS } from "@waitron/ui/src/components/wt-invoice-
 import type { InvoiceDeliveryAttempt } from "../api/invoice-delivery-api.js";
 import type { CustomerChangeOutcome } from "../api/customer-change-api.js";
 import { documentWent } from "./document-went.js";
-import { unsendableCorrection } from "./close-first-refusal.js";
 
 /** A move's refusals, by `sale.reissue_not_admitted`'s `reason`. The till's own wording of that code
  * speaks of a receipt becoming a full invoice, so any other reason reads the generic sentence. */
@@ -29,8 +28,6 @@ export function customerChangeRefusal(error: unknown): { message: string; field:
       : codeMessage("server.internal");
     return { message, field: "" };
   }
-  const unsendable = unsendableCorrection(refused, "customer_change.correction_unsendable");
-  if (unsendable !== undefined) return { message: unsendable, field: "" };
   const field =
     code === "invoice.recipient_invalid" &&
     typeof refused.field === "string" &&
