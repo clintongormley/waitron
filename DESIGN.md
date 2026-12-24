@@ -3646,15 +3646,16 @@ size="row"`), each with only its name and its amount (owner, 23 Dec 2026, 14:03,
   after the first press; after that only **Try again** does, and it is still the same order (the
   watcher, 24 Dec 2026 03:22; not an owner decision). After payment the page shows the venue's name,
   "Ready at 13:30", the order's number, Received, Preparing and Ready, the address with Map, the
-  number of dishes and the amount paid. Until then it says "Waiting for payment", or "Order status
-  unavailable" when it cannot read the order, and asks again every ten seconds. **Back to menu**
-  shows, and forgets the order, once the order is cancelled or expired, or its key no longer works
-  (the watcher, 24 Dec 2026 10:27; not an owner decision). It also shows after a second failed read
-  in a row, and then the order is kept, as under paying below (#7047; not an owner decision). When
-  orders are closed the card keeps its bag and says when they open: "Open today at 19:00", "Open
-  tomorrow at 09:00" or "Open 28 Dec at 09:00". Not drawn, and not owner decisions: waiting for
-  payment, an expired, cancelled or unavailable order, sending, a refused or unanswered order, an
-  unconfirmed time, "Open today", and the wide layout.
+  number of dishes, the amount paid and, until preparation is due to start, **Cancel order**. Before
+  payment it says "Waiting for payment", or "Order status unavailable" when it cannot read the
+  order, and asks again every ten seconds. **Back to menu** shows, and forgets the order, once the
+  order is cancelled or expired, or its key no longer works (the watcher, 24 Dec 2026 10:27; not an
+  owner decision). A paid order that is cancelled is kept until all its money is returned, as under
+  cancelling below. It also shows after a second failed read in a row, and then the order is kept,
+  as under paying below (#7047; not an owner decision). When orders are closed the card keeps its
+  bag and says when they open: "Open today at 19:00", "Open tomorrow at 09:00" or "Open 28 Dec at
+  09:00". Not drawn, and not owner decisions: waiting for payment, an expired or unavailable order,
+  sending, a refused or unanswered order, an unconfirmed time, "Open today", and the wide layout.
   **Paying for a collection order, and ordering again:** `b1` 1, `c1` 4, `c2` 3. Spec:
   `2026-12-22-online-ordering-design.md` §§4, 5, 7 and 12. Approved 22 Dec; the built pages 24 Dec
   2026 09:49 (#7047). No guest can use it yet. **Pay** keeps its spinner, with the order in view,
@@ -3675,24 +3676,25 @@ size="row"`), each with only its name and its amount (owner, 23 Dec 2026, 14:03,
   message. A request that fails, or gets no answer in ten seconds, keeps the order and says "Request
   unsuccessful, please try again." above **Try again**. When "‹ Menu" fails after the payment has
   already been stopped, the same red line stands above **Pay** with the total, and "‹ Menu" can be
-  pressed again. After **Back to menu** from an order whose status could not be read, **Your order**
-  («Tu pedido») at the top of the menu, before the language button, opens that order again. A guest
-  whose phone or tab does not hold the order sees the venue's name and what became of the payment,
-  in one centred sentence, with **Back to menu** at the foot once it is cancelled or refunded. Until
-  the first answer the venue's page shows the grey loading shape, and it keeps asking after a failed
-  check. **Order again** («Repetir pedido») is a pale-outlined card above the first section, on a
-  phone that has paid for an order before and while the basket is empty: the last dishes that can
-  still be ordered ("2 × Roast pepper"), at today's prices. It opens **Your order** for review and
-  never sends or pays by itself; dishes left out are mentioned once, "Some dishes are no longer
-  available." («Algunos platos ya no están disponibles.»). While staff pause online orders the place
-  card says "No online orders right now" («Ahora no se aceptan pedidos en línea») and "Back at
-  14:30" («De nuevo a las 14:30»), "Back tomorrow at 08:15" («De nuevo mañana a las 08:15»), or the
-  date for a later day (the watcher, 24 Dec 2026 04:11; not an owner decision); with no end set, the
-  first line stands alone. The menu stays readable and the basket is kept. Not drawn, and not owner
-  decisions: the spinner, a stopped payment, a stop not yet confirmed, the changed total, a failed
-  request and the receipt email refusal on this page, the header above "‹ Menu", **Your order** at
-  the top of the menu, the payment page without the order, the missing-dishes line, hiding Order
-  again once a dish is added, a pause with no end or ending another day, and the wide layout.
+  pressed again. After **Back to menu** from an order whose status could not be read, or from a
+  cancelled order whose money is not yet all returned, **Your order** («Tu pedido») at the top of
+  the menu, before the language button, opens that order again. A guest whose phone or tab does not
+  hold the order sees the venue's name and what became of the payment, in one centred sentence, with
+  **Back to menu** at the foot once it is cancelled or refunded. Until the first answer the venue's
+  page shows the grey loading shape, and it keeps asking after a failed check. **Order again**
+  («Repetir pedido») is a pale-outlined card above the first section, on a phone that has paid for
+  an order before and while the basket is empty: the last dishes that can still be ordered ("2 ×
+  Roast pepper"), at today's prices. It opens **Your order** for review and never sends or pays by
+  itself; dishes left out are mentioned once, "Some dishes are no longer available." («Algunos
+  platos ya no están disponibles.»). While staff pause online orders the place card says "No online
+  orders right now" («Ahora no se aceptan pedidos en línea») and "Back at 14:30" («De nuevo a las
+  14:30»), "Back tomorrow at 08:15" («De nuevo mañana a las 08:15»), or the date for a later day
+  (the watcher, 24 Dec 2026 04:11; not an owner decision); with no end set, the first line stands
+  alone. The menu stays readable and the basket is kept. Not drawn, and not owner decisions: the
+  spinner, a stopped payment, a stop not yet confirmed, the changed total, a failed request and the
+  receipt email refusal on this page, the header above "‹ Menu", **Your order** at the top of the
+  menu, the payment page without the order, the missing-dishes line, hiding Order again once a dish
+  is added, a pause with no end or ending another day, and the wide layout.
   **Following a collection order, and dishes not sold by the unit:** `c1` 2. Spec:
   `2026-12-22-online-ordering-design.md` §5. Approved 22 Dec; the built Ready page 24 Dec 2026 09:49
   (#7076). No guest can use it yet. The paid order's page changes by itself, within ten seconds of
@@ -3704,16 +3706,63 @@ size="row"`), each with only its name and its amount (owner, 23 Dec 2026, 14:03,
   in the main colour with a tick, its label in grey; the current step is a thick ring with its label
   in bold; a step to come is a pale empty circle. The three circles stay level on their line, also
   when a label takes two lines. Each change is read out once, and neither the cursor nor the page
-  moves. After the order is handed over the page stays on "Your order is ready". The page speaks the
-  language saved with the order, unless the guest picks another. When a pause ends and the chosen
-  time is gone, the red line under the Collect card on the menu says "That collection time is no
-  longer available." («Esa hora de recogida ya no está disponible.»), at every width (the words: the
-  watcher, 24 Dec 2026 06:30). For now, a dish not sold by the unit (by weight, by the litre) has no
-  plus while ordering is on, and says "Not available online" («No disponible en línea») under its
-  price, on the menu and on its own page, in the look of **Sold out** but without fading; the owner
-  wants dishes sold by weight to be ordered online too (24 Dec 2026 09:49; A2356). Not drawn, and
-  not owner decisions: Preparing, the page after handover, the dish not sold by the unit, the lost
-  time on the menu, and the wide layout.
+  moves, unless cancelling closes while its question is open, as under cancelling below. After the
+  order is handed over the page stays on "Your order is ready". The page speaks the language saved
+  with the order, unless the guest picks another. When a pause ends and the chosen time is gone, the
+  red line under the Collect card on the menu says "That collection time is no longer available."
+  («Esa hora de recogida ya no está disponible.»), at every width (the words: the watcher, 24 Dec
+  2026 06:30). For now, a dish not sold by the unit (by weight, by the litre) has no plus while
+  ordering is on, and says "Not available online" («No disponible en línea») under its price, on the
+  menu and on its own page, in the look of **Sold out** but without fading; the owner wants dishes
+  sold by weight to be ordered online too (24 Dec 2026 09:49; A2356). Not drawn, and not owner
+  decisions: Preparing, the page after handover, the dish not sold by the unit, the lost time on the
+  menu, and the wide layout.
+  **Cancelling a collection order, on the guest's phone:** `c1` 1; the cancelled pages take their
+  look from `c2` 5. Spec: `2026-12-22-online-ordering-design.md` §5. Drawing approved 22 Dec; the
+  built pages approved by the owner, 24 Dec 2026 16:06, and money returned in part or both ways
+  17:38 (#7103). The owner, 24 Dec 2026 09:52: "customers should be able to cancel their own online
+  orders by following a link in the email, assuming that the order has not yet started preparation."
+  No guest can use it yet. Until preparation is due to start, the paid order's page has one button
+  in the bar at the foot of the screen (`wt-foot-button-bar`), **Cancel order** («Cancelar pedido»),
+  outlined and lettered in the page's main colour, never filled. An order for **Now** has none.
+  Pressing it asks "Cancel this order?" («¿Cancelar este pedido?») in bold in the same bar, above
+  **Keep order** («Mantener pedido») and then **Yes, cancel order** («Sí, cancelar pedido»), both
+  outlined. While it is sent, **Yes, cancel order** shows its spinner and **Keep order** is faded.
+  When the box refuses because it is too late, or cancelling closes while the question is open, the
+  buttons go and the red line in the bar says "This order can no longer be cancelled." («Ya no se
+  puede cancelar este pedido.») until the order's next step. A request that fails, or gets no answer
+  in ten seconds, says "Request unsuccessful, please try again." above **Cancel order**, until it is
+  pressed again or the order's next step; if cancelling closes first, the line becomes "This order
+  can no longer be cancelled." When the restaurant cannot return money to the card at that moment,
+  nothing is cancelled: the order's page stays as it was, and the red line says "The order could not
+  be cancelled." («No se ha podido cancelar el pedido.») above a filled **Call +34 910 000 000**
+  («Llamar al +34 910 000 000») and then **Cancel order**, or above **Cancel order** alone when
+  there is no telephone number, until **Cancel order** is pressed again or the order's next step;
+  when cancelling closes, only **Cancel order** goes. A step first shown by the check made straight
+  after a refusal removes none of these lines. The focus goes to the question, then to the heading
+  or the first button that is left. A paid order that is cancelled has the heading "Order cancelled"
+  («Pedido cancelado»), its number, and **Back to menu** in the bar at the foot. It says nothing
+  about money until the card company answers; then "€23.00 refunded to your card" («Se han devuelto
+  23,00 € a tu tarjeta»). If the card company refuses, it says "The restaurant will return your
+  money." («El restaurante te devolverá el dinero.»), with a filled **Call +34 910 000 000** above
+  **Back to menu**; with no telephone number, the sentence stands alone. When the restaurant returns
+  all the money another way, it says "€23.00 returned by the restaurant" («El restaurante te ha
+  devuelto 23,00 €»), without **Call**. Money returned both ways has one line for each amount, the
+  card's first: "€13.00 refunded to your card", then "€10.00 returned by the restaurant". When only
+  part has been returned, the line or lines for that part come first, then "The restaurant will
+  return the rest of your money." («El restaurante te devolverá el resto del dinero.»), and **Call**
+  stays. Until all the money is returned, **Back to menu** keeps the order, and **Your order** at
+  the top of the menu opens it again in the same tab (the watcher, 24 Dec 2026 14:36; not an owner
+  decision). A new order does not remove it. Once the new order is paid, its page has an outlined
+  button at the top with the cancelled order's number, **Your order 24** («Tu pedido 24»); the menu
+  has the same button once the new order has ended. The cancelled order's page then has **Your
+  order** («Tu pedido») at the foot in place of **Back to menu**, which returns to the new order.
+  Changing the language keeps the same order open. **Your order 24** goes once that page has shown
+  that all the money was returned (the watcher, 24 Dec 2026 14:52; not an owner decision). A day
+  after the collection time the box closes the page of every order, and the phone can no longer show
+  this one. Not drawn: every state but **Cancel order** itself. Not owner decisions: sending, the
+  refusal when it is too late, a failed request, the pages without a telephone number, the button
+  for an earlier order, and the wide layout.
   **The emails of a collection order** (no frame). Spec: `2026-12-22-online-ordering-design.md` §5,
   "the receipt with a link to the page, and one when ready". The words of both emails approved by
   the owner, 24 Dec 2026 09:54 (#7092); the second in its look, 24 Dec 2026 17:39 (#7102). No guest
