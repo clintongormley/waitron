@@ -924,9 +924,6 @@ async function enqueueBillDrawer(
   await enqueuePrintJob(tx, printer.id, DRAWER_KICK, null, { kind: "drawer" });
 }
 
-/**
- * Cash taken against a bill opens the drawer {@link drawerPrinter} finds, naming the bill payment.
- */
 export async function enqueueBillPaymentDrawer(
   tx: Transaction,
   cfg: OriginConfig,
@@ -937,10 +934,7 @@ export async function enqueueBillPaymentDrawer(
   await enqueueBillDrawer(tx, cfg, billPaymentId, operatorId, "bill_payment", printers);
 }
 
-/**
- * A hand-keyed card taken against a bill opens the drawer {@link drawerPrinter} finds, for its slip,
- * naming the bill payment, even when the payment issues the invoice.
- */
+/** A hand-keyed card needs the drawer for its slip even when the payment issues the invoice. */
 export async function enqueueBillCardSlipDrawer(
   tx: Transaction,
   cfg: OriginConfig,
