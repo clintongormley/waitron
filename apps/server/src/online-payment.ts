@@ -26,6 +26,8 @@ import {
   decimal,
   centsToDecimal,
   addDecimal,
+  subtractDecimal,
+  compareDecimal,
   decimalToCents,
   isValidEmail,
 } from "@waitron/shared";
@@ -37,7 +39,13 @@ import {
   findSubmission,
   requireOpenBill,
 } from "./bill-payments.js";
-import { confirmAllocation, invalid, MONEY } from "./bill-allocation.js";
+import {
+  GuestPaymentRefusal,
+  payingPhone,
+  paymentInProgress,
+  type PaymentVisit,
+} from "./guest-payment.js";
+import { money, ZERO, confirmAllocation, invalid, MONEY } from "./bill-allocation.js";
 import { fundsOf, readBillFigures, readHeld, refuseBillHoldingMoney } from "./bill-payment-rows.js";
 import { paidOnOldBox, refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
 import { fingerprint } from "./parties.js";
@@ -49,6 +57,7 @@ import type { TradingContext } from "./trading-context.js";
 import type { Decimal } from "@waitron/shared";
 
 type OnlinePayment = {
+  visit?: PaymentVisit;
   workingOrderId: string;
   submissionId: string;
   applied: Decimal;
@@ -84,7 +93,12 @@ export async function reserveOnlinePayment(
       const { nodeId } = cfg;
       const { workingOrderId, submissionId, applied, tip, receiptEmail } = request;
       // The collection email belongs to the order and is erased on abandonment.
-      const print = fingerprint({ applied, tip });
+      const { visit } = request;
+      const print = fingerprint({
+        applied,
+        tip,
+        ...(visit && { receiptEmail, pass: visit.pass, language: visit.language }),
+      });
       const previous = await findSubmission(tx, workingOrderId, submissionId);
       if (previous.payment || previous.refund) {
         const row = matchingPayment(previous, workingOrderId, print);
@@ -106,23 +120,38 @@ export async function reserveOnlinePayment(
       if (used) throw new AppError("submission.id_reused", { submissionId });
       const reading = deps.clock.now();
       await checkTradingFor(tx, deps, cfg, reading);
+      const phoneId = visit ? await payingPhone(tx, visit, reading.instant, workingOrderId) : null;
       const [order] = await tx
         .select({ source: workingOrders.source })
         .from(workingOrders)
         .where(eq(workingOrders.id, workingOrderId));
-      if (order?.source !== "customer")
+      if (!visit && order?.source !== "customer")
         throw new AppError("working_order.not_found", { workingOrderId });
       await requireOpenBill(tx, workingOrderId);
       await refuseUnansweredCopiedBill(tx, [workingOrderId]);
       if (await onlinePaymentDue(tx, workingOrderId, reading.instant))
         throw new AppError("working_order.not_open", { workingOrderId });
-      await refuseBillHoldingMoney(tx, [workingOrderId]);
+      if (!visit) await refuseBillHoldingMoney(tx, [workingOrderId]);
       if (!isValidEmail(receiptEmail)) throw invalid("delivery.recipient");
       if (!emailAvailable) throw new AppError("invoice_delivery.email_unavailable", {});
       if (!MONEY.test(applied)) throw invalid("applied");
       if (!MONEY.test(tip)) throw invalid("tip");
       const { held, advances } = await readHeld(tx, [workingOrderId]);
       const figures = await readBillFigures(tx, workingOrderId, advances);
+      const funds = fundsOf(workingOrderId, figures.meal, held);
+      let amount = figures.meal;
+      if (phoneId) {
+        const pending = held.find(({ row }) => row.phoneId === phoneId && row.state === "pending");
+        if (pending) await paymentInProgress(tx, pending.row.id);
+        amount = money(
+          subtractDecimal(subtractDecimal(funds.total, funds.received), funds.reserved),
+        );
+        if (compareDecimal(amount, ZERO) <= 0 || compareDecimal(amount, applied) !== 0)
+          throw new GuestPaymentRefusal(409, "payment.amount_changed", {
+            owed: amount,
+            toBill: amount,
+          });
+      }
       await checkIssuable(
         tx,
         deps,
@@ -135,8 +164,8 @@ export async function reserveOnlinePayment(
         },
       );
       confirmAllocation(
-        fundsOf(workingOrderId, figures.meal, held),
-        { kind: "contribution", amount: figures.meal, payment: { method: "card", addedTip: tip } },
+        funds,
+        { kind: "contribution", amount, payment: { method: "card", addedTip: tip } },
         (await readPaymentsSettings(tx)).doc,
         { applied, tip },
       );
@@ -150,6 +179,7 @@ export async function reserveOnlinePayment(
           workingOrderId,
           submissionId,
           fingerprint: print,
+          phoneId,
           kind: "contribution",
           method: "card",
           applied: decimalToCents(applied),

@@ -1,0 +1,70 @@
+import { randomUUID } from "node:crypto";
+import { expect, it } from "vitest";
+import { billPayments } from "@waitron/db";
+import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { decimal } from "@waitron/shared";
+import { provisionBillVenue, seatedWith, takeCashContribution } from "./testing/bill-venue.js";
+import { scanTable } from "./testing/guest-scan.js";
+import { testTradingAdmission } from "./testing/trading-admission.js";
+import { reserveOnlinePayment } from "./online-payment.js";
+import "./errors.js";
+
+const suite = useVenueDb({
+  migrations: migrationOptionsFor(manifestSets(), null),
+  timeoutMs: 60_000,
+});
+
+it("two phones press Everything after a waiter takes cash", async () => {
+  const db = suite.db;
+  const venue = await provisionBillVenue(db);
+  const { tableId, tabId: workingOrderId } = await seatedWith(venue, "Octopus");
+  await takeCashContribution(venue, workingOrderId, "3.50");
+  const left = await scanTable(db, tableId);
+  const right = await scanTable(db, tableId);
+  const deps = {
+    db,
+    backend: venue.backend,
+    clock: venue.clock,
+    admission: testTradingAdmission(),
+    invoiceEmailAvailable: async () => true,
+  };
+  const ids = [randomUUID(), randomUUID()] as const;
+  const pay = (phone: typeof left, submissionId: string, language = "en", amount = "16.50") =>
+    reserveOnlinePayment(deps, venue.cfg, {
+      workingOrderId,
+      submissionId,
+      applied: decimal(amount),
+      tip: decimal("0.00"),
+      receiptEmail: "first@example.org",
+      visit: { ring: phone.ring, pass: phone.pass, language },
+    });
+  await expect(pay(left, randomUUID(), "en", "20.00")).rejects.toMatchObject({
+    code: "payment.amount_changed",
+    params: { owed: "16.50" },
+  });
+  const attempts = await Promise.allSettled([pay(left, ids[0]), pay(right, ids[1])]);
+  const winner = attempts[0].status === "fulfilled" ? 0 : 1;
+  const result = attempts[winner];
+  if (result.status === "rejected") throw result.reason;
+  const saved = result.value;
+  const id = ids[winner];
+  const [first, other] = winner === 0 ? ([left, right] as const) : ([right, left] as const);
+  expect(attempts[1 - winner]).toMatchObject({
+    status: "rejected",
+    reason: { code: "payment.amount_changed", params: { owed: "0.00" } },
+  });
+  expect(saved.created).toBe(true);
+  await expect(pay(first, id)).resolves.toEqual({ ...saved, created: false });
+  await expect(pay(first, id, "es")).rejects.toMatchObject({ code: "submission.id_reused" });
+  await expect(pay(other, id)).rejects.toMatchObject({ code: "submission.id_reused" });
+  await expect(pay(first, randomUUID())).rejects.toMatchObject({
+    code: "payment.in_progress",
+    params: { paymentId: saved.paymentRef },
+  });
+  const visit = await first(workingOrderId);
+  if ("error" in visit) throw new Error(visit.error);
+  expect(
+    (await db.select().from(billPayments)).filter((row) => row.source === "customer"),
+  ).toMatchObject([{ phoneId: visit.phoneId, applied: 1650, tip: 0, state: "pending" }]);
+});
