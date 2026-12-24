@@ -662,7 +662,7 @@ export class PaymentsApi extends KitchenApi {
       approver?: { personId: string; pin: string };
     },
     options: ReadOptions = {},
-  ): Promise<{ revision: number; party: BillParty }> {
+  ): Promise<{ revision: number; party: BillParty; invoice?: TillSaleResult }> {
     return this.#request(
       `/api/working-orders/${orderId}/discounts/${discountId}`,
       "DELETE",

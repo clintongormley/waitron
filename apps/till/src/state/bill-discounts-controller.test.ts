@@ -54,6 +54,8 @@ function setUp(
     removal: vi.fn(() => removal),
     send: vi.fn<BillDiscountsPorts["send"]>((write, signal) => write(signal)),
     noteParty: vi.fn(),
+    settled: vi.fn(),
+    recover: vi.fn(async () => false),
     refused: vi.fn(),
     held: vi.fn(() => bill.held ?? []),
     lines: vi.fn(() => bill.lines ?? []),
@@ -1193,4 +1195,22 @@ describe("BillDiscountsController: the Check the discount sheet", () => {
       },
     );
   });
+});
+
+it("shows Paid when removing the discount settles the bill", async () => {
+  const invoice = { invoiceNumber: "A/1" };
+  const { ports, controller } = setUp({
+    api: { removeDiscount: vi.fn().mockResolvedValue({ revision: 3, party: null, invoice }) },
+  });
+  await controller.remove({ discountId: "d-10", counter: false });
+  expect(ports.settled).toHaveBeenCalledWith("wo-42", false, invoice);
+});
+it("checks for settlement when the discount reply is lost", async () => {
+  const error = new TypeError("offline");
+  const { ports, controller } = setUp({
+    api: { removeDiscount: vi.fn().mockRejectedValue(error) },
+  });
+  ports.recover.mockResolvedValue(true);
+  await controller.remove({ discountId: "d-10", counter: false });
+  expect(ports.recover).toHaveBeenCalledWith("wo-42", false, error, expect.any(Function));
 });

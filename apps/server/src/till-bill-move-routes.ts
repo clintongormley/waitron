@@ -28,7 +28,7 @@ import {
   type MoveTarget,
   type OtherPartyRead,
 } from "./move-bill.js";
-import { guardReopenedBillParty, isReopenedIn } from "./reopened-party-guard.js";
+import { guardReopenedBillParty } from "./reopened-party-guard.js";
 import { requestCfg } from "./request-config.js";
 import { recheckFireSession } from "./till-order-commands.js";
 import { named } from "./till-order-zones.js";
@@ -134,11 +134,23 @@ export function mountTillBillMoveRoutes(
                 excess: money(excess),
               });
           }
-          const invoice = await issueIfFullyPaid(tx, fiscal, saleCfg, fromBillId, personId);
-          if (await isReopenedIn(tx, null, moved.billId))
-            await issueIfFullyPaid(tx, fiscal, saleCfg, moved.billId, personId);
+          const invoice = await issueIfFullyPaid(tx, fiscal, saleCfg, fromBillId, personId, {
+            printOriginal: true,
+          });
+          const destinationInvoice = await issueIfFullyPaid(
+            tx,
+            fiscal,
+            saleCfg,
+            moved.billId,
+            personId,
+            { printOriginal: true },
+          );
           await captureKitchenActivity(tx, attendance, personId, [fromBillId, moved.billId]);
-          return { ...moved, ...(invoice === null ? {} : { invoice }) };
+          return {
+            ...moved,
+            ...(destinationInvoice && { destinationInvoice }),
+            ...(invoice === null ? {} : { invoice }),
+          };
         },
         log,
       );
@@ -179,7 +191,7 @@ export function mountTillBillMoveRoutes(
         invoiceChoice: body.invoiceChoice,
         originalDiscounts: parseOriginalDiscounts(body.originalDiscounts),
       };
-      await withTransaction(deps.db, async (tx) => {
+      const join = async (tx: Transaction) => {
         await requireEconomicWrite(tx, deps.cfg, deps.admission);
         await checkZones(tx, session, [{ orderId: intoBillId }, { orderId: fromBillId }]);
         let attendance: OrderAttendance | undefined;
@@ -206,9 +218,19 @@ export function mountTillBillMoveRoutes(
           },
           attendance,
         );
+        const invoice = await issueIfFullyPaid(
+          tx,
+          fiscal,
+          sendingCfg(cfg, c, session.device),
+          intoBillId,
+          personId,
+          { printOriginal: true },
+        );
         await captureKitchenActivity(tx, attendance, personId, [intoBillId, fromBillId]);
-      });
-      return c.body(null, 204);
+        return invoice;
+      };
+      const invoice = await withIssuanceTransaction(deps.db, join, log);
+      return invoice ? c.json({ invoice }) : c.body(null, 204);
     }),
   );
 

@@ -586,11 +586,22 @@ export class TableBillActions {
       return;
     const revisions = { ...asked.revisions, expectedEdits: asked.expectedEdits };
     try {
+      let answer;
       if (originalDiscounts !== undefined)
-        await asked.api.mergeBills(asked.billId, fromBillId, revisions, choice, originalDiscounts);
+        answer = await asked.api.mergeBills(
+          asked.billId,
+          fromBillId,
+          revisions,
+          choice,
+          originalDiscounts,
+        );
       else if (choice === undefined)
-        await asked.api.mergeBills(asked.billId, fromBillId, revisions);
-      else await asked.api.mergeBills(asked.billId, fromBillId, revisions, choice);
+        answer = await asked.api.mergeBills(asked.billId, fromBillId, revisions);
+      else answer = await asked.api.mergeBills(asked.billId, fromBillId, revisions, choice);
+      if (answer?.invoice && this.host.billCompositionCurrent(asked)) {
+        this.host.result = answer.invoice;
+        this.host.showTicket(asked.billId, true, { surface: "table", cashChange: null });
+      }
     } catch (error) {
       if (!this.host.billCompositionCurrent(asked)) return;
       if (this.host.copiedBills.refused(error, asked.billId)) return;
@@ -615,7 +626,12 @@ export class TableBillActions {
           ...(bill === undefined ? {} : { bill: billLabel(bill) }),
         };
         await this.host.loadPartyBills();
-      } else await this.#namedPairRefusal(error, asked, "merge");
+      } else if (
+        !(await this.host.recoverSettlingEdit(asked.billId, error, "table", () =>
+          this.host.billCompositionCurrent(asked),
+        ))
+      )
+        await this.#namedPairRefusal(error, asked, "merge");
       if (this.host.billCompositionCurrent(asked)) await this.host.refreshBillDraft();
       return;
     }
@@ -789,9 +805,13 @@ export class TableBillActions {
       );
       if (moved === undefined || !this.host.billCompositionCurrent(asked)) return;
       if (toBillId === null && relocation == null) this.host.chooseBill(moved.billId);
-      if (moved.invoice !== undefined) {
-        this.host.result = moved.invoice;
-        this.host.showTicket(asked.billId, true, { surface: "table", cashChange: null });
+      const invoice = moved.invoice ?? moved.destinationInvoice;
+      if (invoice !== undefined) {
+        this.host.result = invoice;
+        this.host.showTicket(moved.invoice ? asked.billId : moved.billId, true, {
+          surface: "table",
+          cashChange: null,
+        });
       }
     } catch (error) {
       if (!this.host.billCompositionCurrent(asked)) return;
@@ -827,15 +847,14 @@ export class TableBillActions {
         if (this.host.billCompositionCurrent(asked)) await this.host.refreshBillDraft();
         return;
       }
+      const current = () =>
+        this.host.billCompositionCurrent(asked) &&
+        !this.host.hasLeftOrder(asked.billId, asked.visit);
+      if (await this.host.recoverSettlingEdit(asked.billId, error, "table", current)) return;
       if (
-        await this.host.recoverSettlingEdit(
-          asked.billId,
-          error,
-          "table",
-          () =>
-            this.host.billCompositionCurrent(asked) &&
-            !this.host.hasLeftOrder(asked.billId, asked.visit),
-        )
+        toBillId !== null &&
+        current() &&
+        (await this.host.recoverSettlingEdit(toBillId, error, "table", current))
       )
         return;
       const code = (error as { code?: string } | undefined)?.code;

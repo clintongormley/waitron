@@ -47,6 +47,8 @@ type RemoveAnswer = Awaited<ReturnType<TillApi["removeDiscount"]>>;
 
 export interface BillDiscountsPorts {
   /** The bill the table screen (`counter` false) or the counter's basket shows; null for none. */
+  settled(id: string, counter: boolean, invoice: NonNullable<RemoveAnswer["invoice"]>): void;
+  recover(id: string, counter: boolean, error: unknown, current: () => boolean): Promise<boolean>;
   removal(counter: boolean): DiscountRemoval | null;
   /** Sends a Remove as the till sends its other bill writes: again while the box does not answer,
    * with reloads held until it has. */
@@ -422,7 +424,7 @@ export class BillDiscountsController implements ReactiveController {
     const removal = { ...shown };
     this.#setRemoving(discountId);
     try {
-      const sent = await this.#attempt(removal, discountId);
+      const sent = await this.#attempt(counter, removal, discountId);
       if (typeof sent === "boolean") return sent;
       const past = refusedPastLimits(sent.error);
       if (past === null) {
@@ -504,7 +506,7 @@ export class BillDiscountsController implements ReactiveController {
   }
 
   async #approve(asking: Asking, approver: { personId: string; pin: string }): Promise<void> {
-    const sent = await this.#attempt(asking.removal, asking.discountId, approver);
+    const sent = await this.#attempt(asking.counter, asking.removal, asking.discountId, approver);
     if (this.#asking !== asking) return;
     if (typeof sent === "boolean") return this.#settle(sent);
     const code = (sent.error as { code?: unknown } | undefined)?.code;
@@ -532,7 +534,7 @@ export class BillDiscountsController implements ReactiveController {
     const shown = this.#ports.removal(asking.counter);
     if (shown === null) return this.#settle(false);
     const removal = { ...shown };
-    const sent = await this.#attempt(removal, asking.discountId);
+    const sent = await this.#attempt(asking.counter, removal, asking.discountId);
     if (this.#asking !== asking) return;
     if (typeof sent === "boolean") return this.#settle(sent);
     const past = refusedPastLimits(sent.error);
@@ -567,6 +569,7 @@ export class BillDiscountsController implements ReactiveController {
   /** True once the box removed it and the bill was read again while still on it; false once the
    * person left the bill; otherwise what the box refused, the bill read again. */
   async #attempt(
+    counter: boolean,
     removal: DiscountRemoval,
     discountId: string,
     approver?: { personId: string; pin: string },
@@ -586,10 +589,12 @@ export class BillDiscountsController implements ReactiveController {
       );
       if (!removal.current()) return false;
       this.#ports.noteParty(answer.party);
+      if (answer.invoice) this.#ports.settled(removal.orderId, counter, answer.invoice);
       await removal.reread();
       return removal.current();
     } catch (error) {
       if (!removal.current()) return false;
+      if (await this.#ports.recover(removal.orderId, counter, error, removal.current)) return true;
       await removal.reread();
       if (!removal.current()) return false;
       return { error };

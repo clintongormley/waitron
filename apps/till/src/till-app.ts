@@ -922,6 +922,12 @@ export class TillApp extends TillStartup {
   @state() private barFloor: TableState[] = [];
   readonly #makeNow = new MakeNowController(this);
   readonly #billDiscounts = new BillDiscountsController(this, {
+    settled: (id, counter, invoice) => {
+      this.result = invoice;
+      this.#showTicket(id, true, { surface: counter ? "counter" : "table", cashChange: null });
+    },
+    recover: (id, counter, error, current) =>
+      this.#recoverSettlingEdit(id, error, counter ? "counter" : "table", current),
     removal: (counter) => (counter ? this.#counterRemoval() : this.#tableRemoval()),
     send: (write, signal, live) => this.#box.resend(write, signal, live),
     noteParty: (party) => this.#tableChecks.noteBillParty(party),

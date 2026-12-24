@@ -14,7 +14,7 @@ import { updateHeldOrder } from "./working-order-held-write.js";
 import type { Logger } from "./logger.js";
 import { mountTillApi } from "./till-api.js";
 import { billDiscountReads, holdDiscount } from "./testing/bill-discounts.js";
-import { cancelItemForTest } from "./testing/cancel-line.js";
+import { cancelItemHttp, cancelItemForTest } from "./testing/cancel-line.js";
 import { send } from "./testing/bill-venue.js";
 import { observedPaymentBody } from "./testing/bill-payment-fixture.js";
 import {
@@ -674,4 +674,30 @@ describe("a part-paid bill with held discounts", () => {
     });
     expect(await held(billId)).toMatchObject([{ lineId: water.id, amount: 100 }]);
   });
+});
+
+it("issues once when removing the discount exactly covers the bill", async () => {
+  const { billId, ten } = await tenOffFifty();
+  expect((await payInCash(billId, "25.00")).status).toBe(200);
+  expect(
+    (
+      await cancelItemHttp(venue.db, venue.app, venue.cookie.staff, billId, 2, undefined, {
+        closeConfirmed: true,
+      })
+    ).status,
+  ).toBe(200);
+  const body = await observed(billId);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const answer = await remove(billId, ten.id, body);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(answer.json.invoice).toMatchObject({ total: "25.00" });
+    expect(venue.db.all(sql`select total from sales where working_order_id=${billId}`)).toEqual([
+      { total: 2500 },
+    ]);
+  }
+  expect(
+    venue.db.all(
+      sql`select s.total from sales s join print_jobs p on p.sale_id=s.id where s.working_order_id=${billId} and p.kind='document'`,
+    ),
+  ).toEqual([{ total: 2500 }]);
 });

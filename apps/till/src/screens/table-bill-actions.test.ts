@@ -27,6 +27,11 @@ function setUp(closeBill: TillApi["closeBill"] = vi.fn(async () => ({}) as never
     activeTabId: "b1",
     partyBills: [bill("b1"), bill("b2")],
     errorKey: undefined,
+    onTableRefusal: vi.fn(),
+    showTicket: vi.fn(),
+    reloadOrder: vi.fn(),
+    recoverSettlingEdit: vi.fn(async () => false),
+    hasLeftOrder: () => false,
     copiedBills: { refused: () => false },
     ownBillsChange: vi.fn(async (run) => run({ take() {} } as never)),
     billComposition: vi.fn(() => asked as unknown as BillComposition),
@@ -419,6 +424,28 @@ describe("TableBillActions merging two bills", () => {
     return { ...set, merge };
   }
 
+  it("shows Paid when joining covers the bill", async () => {
+    const invoice = { invoiceNumber: "A/1" };
+    const { host, merge } = merging(vi.fn().mockResolvedValue({ invoice }));
+    await merge();
+    expect(host.showTicket).toHaveBeenCalledWith("b1", true, {
+      surface: "table",
+      cashChange: null,
+    });
+    expect(host.result).toEqual(invoice);
+  });
+  it("checks the receiving bill when the join reply is lost", async () => {
+    const { host, merge } = merging(vi.fn().mockRejectedValue(new TypeError("offline")));
+    host.recoverSettlingEdit = vi.fn(async () => true);
+    await merge();
+    expect(host.recoverSettlingEdit).toHaveBeenCalledWith(
+      "b1",
+      expect.any(TypeError),
+      "table",
+      expect.any(Function),
+    );
+  });
+
   it("says nothing of an invoice choice the box asked for once the person left while the bills were read", async () => {
     const { host, merge, moveOn } = merging(
       vi.fn(async () => {
@@ -473,6 +500,36 @@ describe("TableBillActions moving dishes to another bill", () => {
       );
     return { ...set, move };
   }
+
+  it.each(["move", "both"])("shows Paid for the settled bill on %s", async (action) => {
+    const invoice = { invoiceNumber: "A/1" };
+    const other = { invoiceNumber: "A/2" };
+    const { host, move } = movingDishes(
+      vi
+        .fn()
+        .mockResolvedValue({
+          billId: "b2",
+          destinationInvoice: other,
+          ...(action === "both" ? { invoice } : {}),
+        }),
+    );
+    await move();
+    expect(host.showTicket).toHaveBeenCalledWith(action === "move" ? "b2" : "b1", true, {
+      surface: "table",
+      cashChange: null,
+    });
+    expect(host.result).toEqual(action === "move" ? other : invoice);
+  });
+  it("checks the destination after the source when the move reply is lost", async () => {
+    const { host, move } = movingDishes(vi.fn().mockRejectedValue(new TypeError("offline")));
+    const checked: string[] = [];
+    host.recoverSettlingEdit = async (id) => {
+      checked.push(id);
+      return id === "b2";
+    };
+    await move();
+    expect(checked).toEqual(["b1", "b2"]);
+  });
 
   it("sends nothing when the bill changed while the person was asked about different people", async () => {
     const moveDishes = vi.fn();

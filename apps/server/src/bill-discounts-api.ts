@@ -27,7 +27,6 @@ import type { Logger } from "./logger.js";
 import { sendingCfg } from "./made-here.js";
 import { withCheckUnder, withPinCheckAhead } from "./pin-check-ahead.js";
 import { withPlacedOrderOpenForDiscounts } from "./sent-order-open.js";
-import { isReopenedIn } from "./reopened-party-guard.js";
 import { requestCfg } from "./request-config.js";
 import { regroupBills } from "./set-menu-regroup.js";
 import type { BillEditExpected } from "./order-drafts.js";
@@ -115,7 +114,7 @@ export function mountBillDiscountsApi(
                 approverId: approver?.personId,
               },
               async () => {
-                const removed = await removeHeldDiscount(tx, deps, {
+                await removeHeldDiscount(tx, deps, {
                   orderId,
                   discountId,
                   personId,
@@ -123,9 +122,11 @@ export function mountBillDiscountsApi(
                   expectedEdit,
                   approver,
                 });
-                if (!(await isReopenedIn(tx, null, orderId))) return removed;
-                await issueIfFullyPaid(tx, fiscal, saleCfg, orderId, personId);
+                const invoice = await issueIfFullyPaid(tx, fiscal, saleCfg, orderId, personId, {
+                  printOriginal: true,
+                });
                 return {
+                  ...(invoice && { invoice }),
                   revision: await readOrderRevision(tx, orderId),
                   party: await partyRevisionOfOrder(tx, orderId),
                 };
