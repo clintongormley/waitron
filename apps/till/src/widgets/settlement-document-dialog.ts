@@ -780,6 +780,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
     return html`<wt-button
       variant="secondary"
       data-print-undelivered
+      style="margin-block-end: var(--wt-space-2)"
       ?disabled=${this.print === "asked" || this.deliveryBusy}
       @click=${() => void this.#printUndelivered()}
       >${fill(t("invoice.print_on"), { printer })}</wt-button

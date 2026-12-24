@@ -31,7 +31,6 @@ const printerFault = (equipment: DeviceEquipment | null, full: boolean) =>
     full ? "document.no_receipt_printer_assigned_invoice" : "document.no_receipt_printer_assigned",
   );
 
-/** The correction Finish table only listed, when the refund prints it. */
 const listedToPrint = ({ found, receipt: chosen }: BillRefunding) =>
   chosen !== "none" && chosen?.medium !== "email" ? found?.receiptListed : undefined;
 
