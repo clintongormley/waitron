@@ -38,6 +38,7 @@ import {
   saveFile,
   baseStyles,
   billHistoryStyles,
+  wayLinesStyles,
   billPayBalance,
   paymentHistory,
   currentContentLanguages,
@@ -278,6 +279,7 @@ export class OrderDetailDialog extends LitElement {
     baseStyles,
     FirstListRead.styles,
     billHistoryStyles,
+    wayLinesStyles,
     orderMoney.moneyStyles,
     dashboardReadNoticeStyles,
     css`
@@ -400,12 +402,9 @@ export class OrderDetailDialog extends LitElement {
         return this.#balanceChanged("refund" in request);
       }
       if ("refund" in request) {
-        const { balance } = await this.api.refundOrderOverpayment(
-          request.id,
-          request.paymentId,
-          request.refund,
-        );
-        if (this.orderId === request.id) {
+        const { id, paymentId, refund } = request;
+        const { balance } = await this.api.refundOrderOverpayment(id, paymentId, refund);
+        if (this.orderId === id) {
           this.#closeCard();
           this.balance = balance;
         }
@@ -855,6 +854,7 @@ export class OrderDetailDialog extends LitElement {
                   this.balance
                     ? html`<section class="payments">
                         ${billPayBalance(this.balance, currentLocale())}
+                        <h3>${t("orders.detail.payments")}</h3>
                         ${paymentHistory(this.balance, currentLocale(), this.balance.timeZone)}
                         ${this.#settlement(this.balance)}
                       </section>`

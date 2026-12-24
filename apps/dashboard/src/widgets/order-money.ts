@@ -113,7 +113,7 @@ export function changedRefund(message: string, close: () => void) {
 
 export const moneyStyles = css`
   wt-dialog::part(dialog) {
-    width: min(90vw, 30rem);
+    width: min(90vw, calc(var(--wt-space-6) * 15));
   }
   wt-dialog.details::part(dialog) {
     width: min(90vw, var(--wt-form-max-width));

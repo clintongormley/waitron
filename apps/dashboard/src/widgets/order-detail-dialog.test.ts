@@ -1379,6 +1379,7 @@ it("starts a paid bill with its balance and one payment history and clears both 
   expect(root.querySelector("section [data-history]")?.closest("section")).toBe(
     root.querySelector("section"),
   );
+  expect(root.querySelector(".payments h3")?.textContent).toBe("Payments");
   expect(root.querySelector("wt-menu-row")?.label).toContain("0007");
   expect(root.textContent).not.toContain("Wrong card");
   el.orderId = "bill-2";
@@ -1569,7 +1570,7 @@ it.each(["dashboard", "till"])("refreshes a pending %s refund", async (source) =
   expect(root.querySelector("wt-form-actions")?.textContent).not.toContain("Check again");
 });
 
-async function openCardRefund(entry = "reader") {
+async function openCardRefund(entry = "reader", split = false) {
   setLocale("en");
   const balance = {
     billNumber: 2,
@@ -1596,6 +1597,14 @@ async function openCardRefund(entry = "reader") {
       overpaid: [{ method: "card", paymentId: "p", maximum: "35.00", available: true }],
     },
   };
+  if (split) {
+    const payment = balance.payments[0]!;
+    payment.applied = "3.00";
+    balance.payments.push({ ...payment, id: "q", applied: "32.00" });
+    const first = balance.refundDestinations.overpaid[0]!;
+    first.maximum = "3.00";
+    balance.refundDestinations.overpaid.push({ ...first, paymentId: "q", maximum: "2.00" });
+  }
   const refundOrderOverpayment = vi.fn(async () => ({ balance: { ...balance, overpaid: "0.00" } }));
   let saved: unknown;
   const signIn = vi.fn(async ({ handOver }: { handOver: { value: unknown } }) => {
@@ -1776,7 +1785,7 @@ it("stacks both settlement buttons across the bill and sizes the refund separate
   const size = [innerWidth, innerHeight] as const;
   try {
     await page.viewport(1280, 844);
-    const { root } = await openCardRefund();
+    const { root } = await openCardRefund("reader", true);
     const widths = () =>
       Array.from(
         root.querySelectorAll("wt-dialog"),
@@ -1785,6 +1794,8 @@ it("stacks both settlement buttons across the bill and sizes the refund separate
     await expect.poll(widths).toEqual([576, 480]);
     expect(root.querySelector("wt-dialog")!.description).toContain("Table 5 · Bill 2 · ");
     expect(root.querySelectorAll("wt-dialog")[1]!.heading).toBe("Refund €5.00 overpaid on Bill 2");
+    const choices = root.querySelector("[data-how]")!;
+    expect(getComputedStyle(choices).borderTopWidth).toBe("0px");
     const paymentWidth = root.querySelector(".payments")!.getBoundingClientRect().width;
     for (const selector of ["[data-refund-card]", "[data-keep-tip]"])
       expect(root.querySelector(selector)!.getBoundingClientRect().width).toBe(paymentWidth);
