@@ -1,11 +1,12 @@
 # Units that belong together: a price per kilogram, an amount in grams
 
-Status: draft for the owner, 24 December 2026. Nothing is built. Item A2364; A2356 (guests order by
-weight) waits for it.
+Status: the owner answered the one open question on 24 December 2026 at 13:01 (section 9). Nothing is
+built. Item A2364; A2356 (guests order by weight) waits for it.
 
 Drawings (never committed): `~/waitron-campaign/receipts/a2364/draw/`, named here by file. They are
 the running screens of 24 December with the change drawn on them. Where one differs from a shared
-component or DESIGN.md, the component wins.
+component or DESIGN.md, the component wins. The owner was shown three: `till-amount-phone.png`,
+`till-row-wide.png` and `receipt.png`. None of the drawings shows an amount of a kilogram or more.
 
 ## 1. Why
 
@@ -18,7 +19,7 @@ Today a product has one unit, used for its price and its amount. Ham at 90.00/kg
 reads `0.2 kg` everywhere (tried on the demo till). No code converts one unit to another.
 
 **What people can do afterwards:** staff and guests type `200`, everybody reads `200 g`, and the price
-still says €90.00/kg.
+still says €90.00/kg. A whole fish is typed `1250` and reads `1.25 kg`.
 
 ## 2. Reuse search
 
@@ -43,22 +44,34 @@ built on `main`; amounts after a name, 16 December 2026 (DESIGN.md, Quantities a
 1. **Waitron knows its own units** (kilogram, gram, milligram, litre, millilitre) and what each is worth.
    Nobody types a conversion. Their names, short forms and decimals come from Waitron in every language,
    so a venue cannot edit or delete them.
-2. **A price per kilogram is typed and read in grams; a price per litre, in millilitres.** Nothing to
-   set. A price per gram or per millilitre is typed and read in that unit, as today.
-3. **One rule for showing an amount, everywhere:** `200 g` beside `€90.00/kg`. It never switches by size
-   and has no thousands separator in any language: a whole fish reads `1250 g`, a litre of soup `1000 ml`.
-   "1.250 g" would be read as one and a quarter.
+2. **People always type grams, or millilitres.** A price per kilogram is typed in grams, a price per litre
+   in millilitres. Nothing to set, and no choice per product. An amount opened again to be changed shows
+   grams too, `1250`. A price per gram or per millilitre is typed in that unit, and a price per milligram
+   is typed and read in milligrams, as today.
+3. **One rule for reading an amount, everywhere:** below one kilogram or litre, whole grams or millilitres
+   (`200 g`, `950 ml`); from exactly one up, kilograms or litres (`1.25 kg`, `1.5 l`). Each amount follows
+   its own size, so one bill can show both. The price beside it stays `€90.00/kg`. A dish priced per gram
+   or millilitre reads by the same rule; the owner's page did not ask about that (section 9).
+
+   | Typed | English | Spanish, Catalan, Valencian, Galician, Basque |
+   | --- | --- | --- |
+   | 999 | `999 g` | `999 g` |
+   | 1000 | `1 kg` | `1 kg` |
+   | 1005 | `1.005 kg` | `1,005 kg` |
+   | 1200 | `1.2 kg` | `1,2 kg` |
+   | 1250 | `1.25 kg` | `1,25 kg` |
+   | 1234500 | `1234.5 kg` | `1234,5 kg` |
+
+   Up to three decimals, so every gram shows and nothing is rounded; no zeros at the end; the language's own
+   decimal sign; no thousands separator. That is what today's code already writes: the table was printed by
+   `quantityText` for screens in all six languages. `quantityForDisplay`, for paper, gave the same figures
+   for 1, 1.25, 1.005 and 1234.5 in all but Valencian, which was not run. The only new step is choosing the
+   unit, and multiplying by 1,000 below one.
 4. **A unit a venue makes itself** (portion, bottle, tray) belongs to no other unit and works as today,
    its decimals and its **Sold by weight or volume** switch included (owner, 19 October 2026, A821).
 
-**The alternative** is a choice on each product, "Amounts in g or kg" (`alternative/draw-product-wide.png`,
-`alternative/draw-product-phone.png`), for a venue that prefers `1.25 kg` of fish. It costs a setting on every such
-product, a second saved code on every line, and a control in every language. It can be added later
-without changing anything already sold. Recommended: without it.
-
-**A middle way:** typed in grams, read as `950 g` below one kilogram and `1.25 kg` from there up (`950 ml`, `1.25 l`).
-Large amounts are easier to read. It needs
-no setting and stores the same thing, but what is typed and what is read differ, and one bill can mix both.
+**Not chosen** (section 9): always grams (`1250 g`, `1000 ml`). A choice on each product
+(`alternative/`) was set aside before the owner's page, which did not offer it.
 
 ## 4. How 200 g at €90.00/kg is stored and added up
 
@@ -68,8 +81,8 @@ of thousandths, so one gram is the smallest step and turning 200 into 0.200 lose
 number, so they give the same cents. **No sum, invoice total, or record sent to the tax agency
 changes.** No quantity or unit was found in that record or its fingerprint.
 
-The line's saved code (`kg`) is what tells a screen to show grams. Sale lines and the kitchen's
-cancellation notices do not save it today and gain it.
+The line's saved code (`kg`) is what tells a screen to show grams, or kilograms from one up. Sale lines
+and the kitchen's cancellation notices do not save it today and gain it.
 
 **Why not store 200 and a price per 1,000?** The columns exist, and the sums agree: 160,000 cases (eight
 prices, 1 g to 20 kg) gave no difference. But it fails badly wherever a place is missed:
@@ -86,10 +99,11 @@ Stored in kilograms, a missed place says `0.2 kg`: untidy, but true.
 
 - **€1.00 off 200 ml at €0.09/ml splits it into two rows of 100 ml. That stays.** Unit prices are whole
   cents, so on one row the discount would come to €0.00 (tried twice). The two rows take exactly €1.00.
-- **A saved, unsent order does not know its unit.** If a product's price changes from per kilogram to per
+- **A saved, unsent order is read in today's unit.** If a product's price changes from per kilogram to per
   gram, a saved `2` is read as 2 g at €0.18 (tried). The menu check names the dish and its new total, but
-  not the unit. The saved order keeps the code, and a line whose code no longer matches needs its amount
-  typed again. A dish that is merely not on offer at that moment keeps its code and is not blocked.
+  not the unit. Such a line will need its amount typed again. The order already stores which published menu
+  it was priced from, and that menu holds the unit, so nothing new is saved. A dish that is merely not on
+  offer at that moment is not blocked for its unit.
 
 "Is this order line measured?" is already saved as `count_as_portions`, which also covers a venue's own
 units.
@@ -106,27 +120,28 @@ units.
   integradas no se pueden editar ni eliminar. Las tuyas sí.»), and the products window's subtitle only
   "15 products" («15 productos»), or "1 product" («1 producto»).
 - **Till** (`till-amount-wide.png`, `till-amount-phone.png`, `till-row-wide.png`). The same field and
-  keypad, with `g`. The row reads `Iberian ham 200 g`. In a unit without decimals a
+  keypad, with `g`. The row reads `Iberian ham 200 g`, or `Iberian ham 1.25 kg` for `1250`. In a unit without decimals a
   decimal point is refused with "The amount must be a whole number over 0." («La cantidad debe ser un
   número entero mayor que 0.»). Typing 2 for 2 kg is accepted as 2 g; the row and Pay then show €0.18.
 - **Places that show an amount with no unit today** (by reading) get one: the unserved dishes named when
   a bill is printed or a credit cancelled (`dish-format.ts`, `unservedDishText`), Give back's rows
   (`give-back-lines.ts`), and the amount field of the dish options sheet (`modifier-picker-fields.ts`).
-- **Kitchen screens and paper**, the cancellation notice included: `200 g Iberian ham`, in today's place
-  and size.
-- **Receipt** (`receipt.png`): `Iberian ham 200 g`, with `€90.00 / kg` under it. **One fault fixed on the
+- **Kitchen screens and paper**, the cancellation notice included: `200 g Iberian ham`,
+  `1.25 kg Sea bass`, in today's place and size.
+- **Receipt** (`receipt.png`): `Iberian ham 200 g`, or `Sea bass 1.25 kg`, with the price per kilogram,
+  `€90.00 / kg`, under every weighed dish. **One fault fixed on the
   way:** today that price is printed only when the sum comes out in whole cents, so 235 g at €89.00/kg
   prints none (tried), and neither does exactly 1 kg. The new rule: a weighed dish prints its recorded
   price when that price times the amount, rounded to the cent, is the amount printed. A corrected receipt
   still prints none, and a dish with its own discount prints the price above the discount's line (both
   tried). #3684 chose the exact match to stop invented prices; the price printed is now the
   recorded one. The test that pins the old rule (`receipt-facts.test.ts`, "weighed and rounded") changes.
-- **Full invoice and A4:** `200 g` in the amount column, and the price before tax says what it is per:
+- **Full invoice and A4:** `200 g` or `1.25 kg` in the amount column, and the price before tax says what it is per:
   `81,82 € / kg`. The till roll's column prints prices without €; pull request 3's plan says which form it
   takes there.
-- **Guest's phone** (`guest.png`, lane G): `€90.00/kg`, and a field in grams.
-- **Order details, Our order, bag slip, refund, move:** rule 3.3.
-- **Extras with a portion:** typed and shown in grams (`50 g`), stored as now.
+- **Guest's phone** (`guest.png`, lane G): `€90.00/kg`, and a field in grams; what was ordered reads by rule 3.
+- **Order details, Our order, bag slip, refund, move:** rule 3 of section 3.
+- **Extras with a portion:** typed in grams and read by the same rule (`50 g`), stored as now.
 - **Best sellers and the adjustments report** print a bare number with no unit today. They stay as they
   are.
 
@@ -167,24 +182,39 @@ Typing in grams comes last, so nobody types grams while a screen still says kilo
 
 1. **The saved code.** The code covers `l` and `ml`; sale lines
    and kitchen notices save it. Nothing looks different. Database shape changes: a venue reset. Sale lines
-   are involved, so the owner lands it, after answering question 1 below.
-   **1b. Unsent orders save it** (section 4), in the same reset if it is ready.
+   are involved, so the owner lands it. The owner's answer needs no second code.
+   **1b. A saved, unsent order notices a change of unit** (section 4). No change of database shape and no
+   reset, so it can land before or after 1.
 2. **Waitron's own units are fixed.** Units page, Translations, import, and the guide's Units section.
-3. **Paper and invoices** read grams through one conversion in `packages/shared`, with the price per kilogram fault. The owner lands it.
-4. **Every screen reads grams and the till types them:** till, kitchen screens, Order details, Our
-   order, cancel, move, extras' portions, the demo (whose weighed dishes lose
+3. **Paper and invoices** read by rule 3 of section 3, through one function in `packages/shared` that also
+   picks grams or kilograms, with the price per kilogram fault. The owner lands it.
+4. **Every screen reads by the same function, and the till types grams:** till, kitchen screens, Order
+   details, Our order, cancel, move, extras' portions, the demo (whose weighed dishes lose
    "(per kg)" from their customer-facing names), and the guides (English, Spanish, Catalan, Valencian,
    Galician). If its plan passes 500 lines it splits, staff's reading first.
 5. **Guests:** lane G's A2356 reads the code with the menu and sends kilograms, as it already does.
 
-Each gets its own plan with a `Land-check:` block once the owner has answered.
+Each gets its own plan with a `Land-check:` block.
 
-## 9. For the owner
+## 9. The owner's answer
 
-1. **Always grams, grams with kilograms from 1 kg up, or a choice on each product?** Recommended: anything priced per kilogram is always
-   typed and read in grams, by staff and guests, on screens and on paper.
-2. **A price per 100 g:** recommended, not for now.
-3. **The receipt always shows the price per kilogram of a weighed dish:** recommended, yes.
+Asked on 24 December 2026 (desk page `20261224-1126-a-a2364-units.md`): "What does a big amount read as? A
+whole fish of 1,250 g". **Owner, 13:01: "1.25 kg (Recommended)"**, in full on the page: '"1.25 kg" from one
+kilo up, grams below; people always type grams'. The other choices were always grams, and changing something
+first. The page also said, and the owner changed none of it:
+
+- Waitron knows that a kilogram is 1,000 g and a litre 1,000 ml, and nobody sets anything.
+- The receipt then shows the price per kilogram of every weighed dish.
+- Prices per 100 g are not included.
+
+**The Units page** (`units.png`, `units-phone.png`) was shown on a page of its own
+(`20261224-1351-a-a2364-units-page.md`). **Owner, 13:57:** "this is good. how do we know to show the price in
+€/kg but to ask for the weight in grams vs kgs?" The watcher answered with rule 2 of section 3 and asked for
+it in the guide's Units section; the owner answered "ok" (14:01).
+
+**Not shown to the owner:** the wide till entry, the kitchen or the full invoice, any drawing of
+`1.25 kg`, or how a dish priced per gram reads from 1,000 g up. The table in section 3 is worked out from
+today's code.
 
 A fresh reader read the first draft on 24 December 2026 and ran the sums, the discount, the receipt and
 the cancel check; this draft carries the changes.
