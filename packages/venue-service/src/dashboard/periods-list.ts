@@ -24,7 +24,10 @@ import {
   type DataTableColumn,
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-data-table.js";
-import { phoneRowJoined } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
+import {
+  phoneRowJoined,
+  phoneRowLabelled,
+} from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import "@waitron/ui/src/components/wt-icon.js";
@@ -405,14 +408,22 @@ export class PeriodsList extends LitElement {
   private swatch(row: ListedPeriod) {
     return html`<span part=${`swatch colour-${row.colour}`} data-colour=${row.colour}></span>`;
   }
-  private mainMenus(row: ListedPeriod): string {
-    return [
-      this.menuName(row.menuId),
-      ...(row.zoneMenus ?? []).map(({ zoneId, menuId }) => {
-        const zone = row.zones.find(({ id }) => id === zoneId);
-        return (zone?.name ?? zoneId) + ": " + this.menuName(menuId);
-      }),
-    ].join(", ");
+  private menus(row: ListedPeriod, phone = false) {
+    const staff = phone && this.staffMenus(row);
+    return phoneRowJoined(
+      [
+        this.menuName(row.menuId),
+        ...(row.zoneMenus ?? []).map(({ zoneId, menuId }) => {
+          const zone = row.zones.find(({ id }) => id === zoneId);
+          const label = zone?.name ?? zoneId;
+          return phone
+            ? phoneRowLabelled(label, this.menuName(menuId))
+            : label + ": " + this.menuName(menuId);
+        }),
+        staff ? phoneRowLabelled(t("opening.staff_menus"), staff) : nothing,
+      ],
+      phone ? " · " : ", ",
+    );
   }
   private staffMenus(row: ListedPeriod): string {
     return row.staffMenuIds.map((id) => this.menuName(id)).join(", ");
@@ -479,9 +490,7 @@ export class PeriodsList extends LitElement {
       >`,
       end: row.running ? this.nowMark(row) : undefined,
       detail: html`${hours === nothing ? nothing : html`<span part="phone-hours">${hours}</span>`}
-        <span part="phone-menus"
-          >${phoneRowJoined([this.mainMenus(row), this.staffMenus(row)], ", ")}</span
-        >
+        <span part="phone-menus">${this.menus(row, true)}</span>
         ${this.paintedInCell(row, true)}`,
     };
   }
@@ -545,7 +554,7 @@ export class PeriodsList extends LitElement {
         key: "customerMenu",
         choosable: "shown",
         label: t("period.customer_menu"),
-        cell: (row) => (row.kind === "period" ? this.mainMenus(row) : nothing),
+        cell: (row) => (row.kind === "period" ? this.menus(row) : nothing),
       },
       {
         key: "staffMenus",

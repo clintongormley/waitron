@@ -120,7 +120,10 @@ export const VENUE_SERVICE_DASHBOARD: DashboardContribution & DashboardFurtherSc
                     ...(period.zoneMenus ?? []).map(({ zoneId, menuId }) => ({
                       ...link,
                       label:
-                        label + " · " + (zones.find(({ id }) => id === zoneId)?.name ?? zoneId),
+                        label +
+                        " (" +
+                        (zones.find(({ id }) => id === zoneId)?.name ?? zoneId) +
+                        ")",
                       menuId,
                       staffMenuIds: [],
                     })),

@@ -562,7 +562,7 @@ describe("menu period usage", () => {
             },
             {
               periodId: "q1",
-              label: "Bar: Lunch · Terrace",
+              label: "Bar: Lunch (Terrace)",
               menuId: "garden",
               staffMenuIds: [],
               ...(canEdit ? { href: "/periods/period/q1" } : {}),

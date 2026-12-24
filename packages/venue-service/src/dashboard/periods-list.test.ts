@@ -207,7 +207,9 @@ it("shows the running period and an empty department in shared phone rows", asyn
     )
     .toBe("Lunch");
   const lunch = summary("period:p1")!;
-  expect(lunch.textContent).toContain("Terrace: Bar menu");
+  expect(lunch.textContent!.replace(/\s+/g, " ")).toContain(
+    "Lunch menu · Terrace: Bar menu · Staff-only menus: Staff snacks, Wine list",
+  );
   expect(lunch.querySelector('[part="phone-row-end"]')?.textContent?.trim()).toBe("Now");
   expect(lunch.closest("tr")!.querySelector("a.row-activate, wt-row-actions")).toBeNull();
   const empty = summary("department:bar")!;
@@ -746,7 +748,7 @@ it("at 390px period rows keep their swatches and menus inside the available widt
       "Wed 20:00–00:30 · Sat–Sun 09:00–13:00, 16:00–20:00",
     );
     expect(rows[0]!.textContent!.replace(/\s+/g, " ")).toContain(
-      "Lunch menu, Staff snacks, Wine list",
+      "Lunch menu · Staff-only menus: Staff snacks, Wine list",
     );
     expect(
       [...rows[0]!.querySelectorAll("[part=hours-span]")].map((span) => [
