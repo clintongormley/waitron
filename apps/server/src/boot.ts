@@ -2570,6 +2570,7 @@ async function bootServer(
       venueLanguage: venueLocale,
     });
     const boxAlertOwner = boxAlertMail({
+      managementOrigin: config.managementOrigin,
       previousEpisodeMailIds,
       venueLanguage: venueLocale,
       log,
@@ -3151,7 +3152,7 @@ async function bootServer(
     },
     log,
   );
-  // Filled by the supervisor's sweep and read by the backups alert source below.
+  // Filled by the supervisor's sweep.
   const backupOutcomes: BackupOutcomeHolder = { failed: new Map() };
   const stagingTurn = createStagingTurn();
   const backupRoom = createBackupRoomHooks({
@@ -3361,14 +3362,15 @@ async function bootServer(
   // not hammer the provider; the backup freshness for one minute.
   const backupCache = createTtlCache<BackupStatus>({ ttlMs: 60_000, now });
   const batteryCache = createTtlCache<ReaderStatus>({ ttlMs: 5 * 60_000, now });
-  const backupSource = backupAlertSource({
+  const backupReads = {
     listStatus: () =>
       backupCache.get("status", () => backupSupervisor.status().then((s) => s.backupStatus)),
     outcomes: backupOutcomes,
     now,
     readStream: () => streamHost.status(),
     readSpare: () => spareFollow?.facts() ?? Promise.resolve(null),
-  });
+  };
+  const backupSource = backupAlertSource(backupReads);
   jobRunner.add(
     freeSpaceJob({
       dir: config.venueDir,
@@ -3420,6 +3422,7 @@ async function bootServer(
     moduleNotices: readModuleNotices,
     emailedIncidents: () => readOpenEmailedIncidents(db),
     backupStopped: () => backupOutcomes.runStopped,
+    backupReads: { ...backupReads, ...backupRoom, ...tradingContext, supervisor: backupSupervisor },
     lastOfferedUpgrade: readLastOfferedUpgrade,
     context: () =>
       readBoxEmailContext(db, {

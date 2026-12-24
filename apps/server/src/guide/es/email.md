@@ -75,8 +75,8 @@ los datos del local. También puedes introducir y probar los ajustes de tu servi
 Si eliges Cloud y dejas en blanco el servidor de correo, Cloud también envía los avisos sobre
 cambios de seguridad de la cuenta y de roles, y el aviso a la dirección anterior cuando otra
 persona cambia el correo de un miembro del personal en **Usuarios**. Los encargados con correo
-electrónico también pueden recibir alertas por falta de espacio, copias de seguridad eliminadas o
-detenidas, actualizaciones revertidas y correcciones del reloj. Si añades tu propio servidor de
+electrónico también pueden recibir alertas por falta de espacio, copias de seguridad,
+actualizaciones revertidas y correcciones del reloj. Si añades tu propio servidor de
 correo, Waitron lo usa para esos mensajes. Para el correo de facturas, consulta la sección
 **Servidor de correo** en **Sistema → Correo**. Allí verás si Cloud está configurado para enviarlas.
 

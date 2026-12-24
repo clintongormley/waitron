@@ -458,6 +458,8 @@ estos casos.
 - El servidor ha ajustat el rellotge o ho ha intentat sense poder confirmar el canvi.
 - Ha eliminat còpies antigues per a fer espai.
 - No s’ha fet una còpia per falta d’espai.
+- Les còpies en un lloc fa un dia que fallen i l’última correcta té més de dos dies. Rebràs un altre
+  correu quan s’hi torne a guardar una còpia.
 
 Cada persona rep un correu per problema en la seua llengua o, si no n’ha triat cap, en la del
 local. Si falta connexió a internet o el servidor de correu rebutja l’enviament, per exemple
@@ -473,8 +475,8 @@ eliminades, continua mentres l’avís estiga obert a la campana, com a màxim u
 Amb el disc ple no es pot guardar el correu que n’avisa. El servidor l’envia de seguida i ho
 torna a provar cada minut mentres el disc està ple. Els altres correus esperen que hi haja espai.
 Si només n’alliberes una part i encara en queda poc, qui no haja rebut l’avís de disc ple
-rebrà el de poc espai. Si reinicies el servidor mentres persisteix el problema de disc, còpia
-o rellotge, pots tornar a rebre el mateix correu.
+rebrà el de poc espai. Si reinicies el servidor mentres persisteix el problema de disc
+o rellotge, o mentres encara no hi ha espai per a una còpia, pots tornar a rebre el mateix correu.
 
 Si prepares el restaurant sense servidor de correu propi i Cloud oferix el correu del personal,
 activa’l per a rebre avisos de poc espai, còpies, actualitzacions que han tornat a la versió anterior i

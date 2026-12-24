@@ -67,7 +67,7 @@ test your mail server settings on the email step.
 If you choose Cloud and leave the mail server blank, Cloud also sends account security notices,
 role change notices and the warning to a staff member's previous address when someone else
 changes it in **Users**. Managers with an email address can also receive box alerts about low
-space, deleted backups, backup runs that stopped, rolled-back upgrades and clock corrections.
+space, backups, rolled-back upgrades and clock corrections.
 If you add your own mail server, Waitron uses it for those messages. For invoice email, check the
 **Mail server** section in **System → Email**. It shows when Cloud is configured to send invoices.
 

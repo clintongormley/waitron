@@ -457,7 +457,9 @@ correo cuando:
   venta;
 - puso su propio reloj en hora, o lo intentó y no pudo confirmar que el cambio se aplicara;
 - borró copias de seguridad antiguas para hacer sitio;
-- no se hizo una copia de seguridad por falta de espacio.
+- no se hizo una copia de seguridad por falta de espacio;
+- las copias en un sitio llevan un día fallando y la última correcta tiene más de dos días, y otra vez
+  cuando se guarda allí una copia.
 
 Cada persona recibe un correo por problema, en su propio idioma, o en el del local si no ha
 elegido ninguno. Si no se puede enviar, porque el servidor no tiene internet o el servidor de
@@ -473,8 +475,9 @@ durante un día como mucho. El correo de disco lleno no se puede guardar con el 
 que el servidor lo envía en el acto y lo vuelve a intentar cada minuto mientras el disco siga
 lleno; los demás correos esperan a que vuelva a haber espacio. Un disco lleno al que solo
 se le libera parte del espacio sigue casi sin espacio, así que quien no recibió el correo de
-disco lleno recibe en su lugar el de poco espacio. Un reinicio mientras el disco, una copia o la
-hora siguen con problemas puede enviar el mismo correo otra vez. En Preparación, si Cloud ofrece
+disco lleno recibe en su lugar el de poco espacio. Un reinicio mientras el disco o la
+hora siguen con problemas, o mientras sigue sin haber espacio para una copia, puede enviar el mismo
+correo otra vez. En Preparación, si Cloud ofrece
 el correo del personal, actívalo para recibir alertas por falta de espacio, copias de seguridad,
 actualizaciones revertidas y correcciones del reloj si dejas en blanco el servidor de correo.
 Añade tu propio servidor de correo en **Sistema → Correo** para recibir alertas por disco lleno o

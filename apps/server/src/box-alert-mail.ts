@@ -1,3 +1,4 @@
+import type { BackupEmailFacts } from "./backup-stopped-email.js";
 import type { RegionalMailLocale } from "./i18n/mail-words.js";
 import { eq } from "drizzle-orm";
 import { cancelMail, incidents, persons, readVenue } from "@waitron/db";
@@ -76,6 +77,10 @@ function cloudFacts(
         return { code, neededBytes, availableBytes };
       break;
     }
+    // Queued by `createBackupWatch`; `compose` adds the link, without which Cloud refuses the email.
+    case "backup.overdue":
+    case "backup.resumed":
+      return { code, ...params } as BackupEmailFacts;
     case "upgrade.rolled_back": {
       const { fromVersion, toVersion } = params;
       if (typeof fromVersion === "string" && typeof toVersion === "string")
@@ -122,9 +127,11 @@ function cloudFacts(
 export function boxAlertMail(deps: {
   previousEpisodeMailIds: ReadonlySet<string>;
   venueLanguage: string;
+  managementOrigin: string;
   log: Logger;
 }): MailKindOwner<BoxAlertWords> {
   const logged = new Map<string, Set<string>>();
+  const backupsUrl = new URL("/backup", deps.managementOrigin).href;
   return {
     kind: "box_alert",
     deliveryRule: "notice",
@@ -171,14 +178,11 @@ export function boxAlertMail(deps: {
       };
     },
     async compose(words, mail) {
-      const facts = cloudFacts(words.code, words.params ?? undefined);
+      const linked = words.code === "backup.overdue" || words.code === "backup.resumed";
+      const params = linked ? { ...words.params, backupsUrl } : words.params;
+      const facts = cloudFacts(words.code, params);
       return {
-        ...boxEmailMessage(
-          words.code,
-          words.regionalLocale ?? words.language,
-          words.venue,
-          words.params,
-        ),
+        ...boxEmailMessage(words.code, words.regionalLocale ?? words.language, words.venue, params),
         ...(facts && {
           staffNotice: {
             class: "box_alert",

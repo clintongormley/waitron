@@ -58,7 +58,12 @@ function deps(send: MailSenderDeps["send"]): MailSenderDeps {
   return {
     db: suite.db,
     owners: [
-      boxAlertMail({ previousEpisodeMailIds: new Set(), venueLanguage: "en", log: vi.fn() }),
+      boxAlertMail({
+        previousEpisodeMailIds: new Set(),
+        venueLanguage: "en",
+        managementOrigin: "https://waitron.local",
+        log: vi.fn(),
+      }),
     ],
     now: () => now,
     isPrimary: () => true,

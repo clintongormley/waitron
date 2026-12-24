@@ -9,6 +9,7 @@ import { randomUUID } from "node:crypto";
 import { installationFixture } from "../test/cloud-installation-fixture.js";
 import { readVenue, saveCloudVenueId } from "@waitron/db";
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { currentSif } from "@waitron/fiscal-verifactu";
 import { verifactuCertificates } from "@waitron/fiscal-verifactu/src/schema/index.js";
 import { CLOUD_CONNECTION_FILE, SETUP_CLOCK_STEP_FILE } from "@waitron/store";
 import { dirname, join } from "node:path";
@@ -20,6 +21,7 @@ import {
   enqueueMail,
   incidents,
   outgoingMail,
+  saveSettings,
   stampDeployment,
   withTransaction,
 } from "@waitron/db";
@@ -32,7 +34,9 @@ import { AppError } from "@waitron/shared";
 import type { MailSenderDeps } from "./mail-sender.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import type { Alert } from "@waitron/module";
-import type { BackupOutcomeHolder } from "./alert-sources.js";
+import { recordBackupOutcome, type BackupOutcomeHolder } from "./alert-sources.js";
+import { BACKUP_WATCH } from "./backup-stopped-email.js";
+import type { BackupSupervisor } from "./backup-supervisor.js";
 import { createBackupRoomHooks } from "./backup-deletion-alert.js";
 import type { StartedServer, StartServerSeams } from "./boot.js";
 import { createErrorBoundary, MANAGEMENT_COOKIE } from "@waitron/server-kit";
@@ -1603,6 +1607,69 @@ describe("the running server's notice and email checks", () => {
           expect.objectContaining({ recipient: "owner@example.test", ...deletion }),
         ]),
       );
+    } finally {
+      await shutDown(booted);
+    }
+  });
+
+  it("boot emails once that a backup has stopped and once that it is back", async () => {
+    const venue = await setupVenue(suite.db);
+    const booted: Booted = {};
+    try {
+      const name = await venueName();
+      const { nodeId } = venue.cfg;
+      const day = 24 * 3_600_000;
+      const ago = (days: number) => new Date(Date.now() - days * day).toISOString();
+      await withTransaction(suite.db, async (tx) => {
+        await saveSmtpForTest(
+          tx,
+          loadKeyRing({
+            WAITRON_CREDENTIALS_KEY: Buffer.alloc(32, 5).toString("base64"),
+            WAITRON_CREDENTIALS_KEY_VERSION: "1",
+          }),
+          { url: "smtp://smtp.example.test:2525", from: "venue@example.test" },
+        );
+        await saveSettings(tx, BACKUP_WATCH, {
+          doc: {
+            box: `${nodeId} ${(await currentSif(tx, nodeId)).registradoEn.toISOString()}`,
+            places: { bucket: { lastGood: ago(3), failingSince: ago(2) } },
+          },
+          expectedRevision: 0,
+          personId: null,
+        });
+      });
+      await bootServer(booted, venue);
+      const { supervisor } = holder.deps!.backupReads!;
+      const real = supervisor as BackupSupervisor;
+      const current = {
+        ...real.current(),
+        enabled: true,
+        revision: "r1",
+        destinations: [{ id: "bucket" }] as never,
+      };
+      vi.spyOn(real, "current").mockReturnValue(current);
+      vi.spyOn(real, "status").mockResolvedValue({
+        backupStatus: { configured: true, destinations: [{ id: "bucket", stale: true }] },
+      } as never);
+      const subjects = () => holder.sent.map((message) => message.subject);
+      const { subject: stopped } = boxEmailMessage("backup.overdue", "es", name, {
+        failing: [],
+        others: [],
+      });
+      const { subject: back } = boxEmailMessage("backup.resumed", "es", name, {
+        working: [],
+        failing: [],
+      });
+      recordBackupOutcome(holder.outcomes!, "bucket", false, ago(0));
+      await tick();
+      await tick();
+      await vi.waitFor(() => expect(subjects()).toEqual([stopped]), { timeout: 5_000 });
+      recordBackupOutcome(holder.outcomes!, "bucket", true, ago(0));
+      await tick();
+      await tick();
+      await vi.waitFor(() => expect(subjects()).toEqual([stopped, back]), { timeout: 5_000 });
+      const link = "Abre Copias de seguridad: http://localhost:5191/backup";
+      for (const { text } of holder.sent) expect(String(text).split("\n\n").at(-1)).toBe(link);
     } finally {
       await shutDown(booted);
     }

@@ -416,6 +416,8 @@ O servidor envía un correo a quen pode xestionar o sistema e ten enderezo de co
 - O servidor axustou o reloxo ou tentouno e non puido confirmar o cambio.
 - Eliminou copias antigas para facer sitio.
 - Non se fixo unha copia por falta de espazo.
+- As copias nun sitio levan un día fallando e a última correcta ten máis de dous días. Recibirás outro
+  correo cando se volva gardar alí unha copia.
 
 Cada persoa recibe un correo por problema, no seu idioma ou no do local se non escolleu ningún.
 Se non se pode enviar porque non hai internet ou o servidor de correo o rexeita, por exemplo por un
@@ -429,8 +431,8 @@ envía nada. Para as copias eliminadas segue tentándoo mentres o aviso estea ab
 Co disco cheo non se pode gardar o propio correo de disco cheo. O servidor envíao decontado e volve
 tentalo cada minuto mentres siga cheo. Os demais correos agardan ata que haxa espazo. Se só se libera
 parte do espazo e segue quedando pouco, quen non recibiu o correo de disco cheo recibe o de pouco
-espazo. Se reinicias mentres persiste o problema co disco, cunha copia ou co reloxo, podes recibir
-o mesmo correo outra vez.
+espazo. Se reinicias mentres persiste o problema co disco ou co reloxo, ou mentres segue sen
+haber espazo para unha copia, podes recibir o mesmo correo outra vez.
 
 En **Preparación**, se Cloud ofrece o correo do persoal, actívao para recibir avisos de pouco espazo,
 copias de seguridade, actualizacións desfeitas e correccións do reloxo se deixas en branco o servidor

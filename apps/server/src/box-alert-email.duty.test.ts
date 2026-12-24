@@ -67,6 +67,7 @@ function duty({ startedAt = at(0) } = {}) {
   const owner = boxAlertMail({
     previousEpisodeMailIds,
     venueLanguage: "en",
+    managementOrigin: "https://waitron.local",
     log: (...args) => log(...args),
   });
   const known = new Set<string>();

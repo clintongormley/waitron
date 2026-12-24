@@ -422,7 +422,9 @@ The box emails everyone who can manage the system and has an email address when:
 - its clock is set before 28 October 2024, so no sale can be recorded;
 - it set its own clock, or tried to and could not confirm the change took;
 - it deleted old backups to make room;
-- a backup was not made for lack of room.
+- a backup was not made for lack of room;
+- backups to one place have been failing for a day and the last good one there is more than two days
+  old, and again when a backup is stored there.
 
 Each person gets one email per problem, in their own language, or the venue's if they have not
 chosen one. If it cannot be sent, because the box has no internet or the mail server refuses it
@@ -436,7 +438,8 @@ deleted backups, the box keeps trying while their alert is open in the bell, for
 full-disk email cannot be saved on a full disk, so the box sends it straight away and tries again
 each minute while the disk stays full; every other email waits until the disk has room again. A full disk that is only partly freed is still nearly out of space, so
 anyone the full-disk email did not reach is sent the nearly-out-of-space email instead. A
-restart while the disk, a backup or the clock stays in trouble can send the same email again.
+restart while the disk or the clock stays in trouble, or while there is still no room for a backup,
+can send the same email again.
 In Prepare, if Cloud offers staff email, turn it on to receive alerts about low space, backups, rolled-back
 upgrades and clock corrections when you leave your mail server blank. Add your own mail server in
 **System → Email** for alerts about a full disk or an unusable clock.

@@ -16,7 +16,7 @@ import {
 } from "@waitron/db";
 import { seedVenue } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { boxAlertMail } from "./box-alert-mail.js";
+import { boxAlertMail, type BoxAlertWords } from "./box-alert-mail.js";
 import { boxEmailMessage, type BoxAlertCode } from "./box-alert-email.js";
 import { runMailPass, type MailSenderDeps } from "./mail-sender.js";
 
@@ -43,7 +43,14 @@ beforeEach(async () => {
   });
   deps = {
     db: suite.db,
-    owners: [boxAlertMail({ previousEpisodeMailIds: new Set(), venueLanguage: "en", log })],
+    owners: [
+      boxAlertMail({
+        previousEpisodeMailIds: new Set(),
+        venueLanguage: "en",
+        managementOrigin: "https://waitron.local",
+        log,
+      }),
+    ],
     now: () => now,
     isPrimary: () => true,
     signal: new AbortController().signal,
@@ -126,6 +133,21 @@ const paidCases = [
     },
   },
 ] as const;
+const overdue = {
+  failing: [
+    { place: "off_box", lastGood: "2026-12-21", refused: true },
+    { place: "folder", failingSince: "2026-12-22" },
+  ],
+  others: [
+    { place: "cloud", lastGood: "2026-12-23" },
+    { place: "stream", upToDate: true },
+  ],
+};
+const resumed = {
+  working: [{ place: "off_box", day: "2026-12-25" }],
+  failing: [{ place: "folder" }],
+};
+const backupsUrl = "https://waitron.local/backup";
 const cloudCases = [
   { code: "storage.space_low", params: {}, facts: {} },
   {
@@ -138,6 +160,8 @@ const cloudCases = [
     params: { neededBytes: 1024, availableBytes: 512 },
     facts: { neededBytes: 1024, availableBytes: 512 },
   },
+  { code: "backup.overdue", params: overdue, facts: { ...overdue, backupsUrl } },
+  { code: "backup.resumed", params: resumed, facts: { ...resumed, backupsUrl } },
   {
     code: "upgrade.rolled_back",
     params: { fromVersion: "1.2.0-rc.1", toVersion: "1.1.0" },
@@ -380,7 +404,12 @@ it("cancels an alert email left from an earlier alert episode", async () => {
   await runMailPass({
     ...deps,
     owners: [
-      boxAlertMail({ previousEpisodeMailIds: new Set([earlier!.id]), venueLanguage: "en", log }),
+      boxAlertMail({
+        previousEpisodeMailIds: new Set([earlier!.id]),
+        venueLanguage: "en",
+        managementOrigin: "https://waitron.local",
+        log,
+      }),
     ],
   });
   expect(await row()).toMatchObject({ status: "cancelled", attempts: 0 });
@@ -403,7 +432,14 @@ it.each([
     await queue("start.replaced", { incident: false });
     await runMailPass({
       ...deps,
-      owners: [boxAlertMail({ previousEpisodeMailIds: new Set(), venueLanguage, log })],
+      owners: [
+        boxAlertMail({
+          previousEpisodeMailIds: new Set(),
+          venueLanguage,
+          managementOrigin: "https://waitron.local",
+          log,
+        }),
+      ],
     });
     const words = REPLACED_PAGE_WORDS[expected];
     expect(deps.send).toHaveBeenCalledWith(expect.anything(), {
@@ -416,3 +452,36 @@ it.each([
     });
   },
 );
+
+it.each([
+  ["https://box.example.test", "https://box.example.test/backup"],
+  ["https://box.example.test:8443", "https://box.example.test:8443/backup"],
+  ["https://waitron.local", "https://waitron.local/backup"],
+])("at %s links the backup emails to %s", async (managementOrigin, backupsUrl) => {
+  const owner = boxAlertMail({
+    previousEpisodeMailIds: new Set(),
+    venueLanguage: "en",
+    managementOrigin,
+    log,
+  });
+  const sent = async (code: BoxAlertCode, params: Record<string, unknown>) => {
+    await queue(code, { incident: false, params });
+    const [mail] = await suite.db.select().from(outgoingMail);
+    const claimed = await withTransaction(suite.db, (tx) => owner.claim(tx, mail!, now));
+    const message = await owner.compose((claimed as { prepared: BoxAlertWords }).prepared, mail!);
+    await suite.db.delete(outgoingMail);
+    return message;
+  };
+  const link = `\n\nAbre Copias de seguridad: ${backupsUrl}`;
+  for (const [code, params] of [
+    ["backup.overdue", overdue],
+    ["backup.resumed", resumed],
+  ] as const) {
+    const { text, staffNotice } = await sent(code, params);
+    expect(text).toBe(boxEmailMessage(code, "es", "Corner Bistro", params).text + link);
+    expect(staffNotice).toMatchObject({ class: "box_alert" });
+    expect((staffNotice as { facts: unknown }).facts).toEqual({ code, ...params, backupsUrl });
+  }
+  const refused = await sent("backup.run_stopped", { neededBytes: 1024, availableBytes: 512 });
+  expect(refused.text).not.toContain("https:");
+});

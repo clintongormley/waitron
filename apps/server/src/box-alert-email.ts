@@ -14,8 +14,14 @@ import {
   type Database,
 } from "@waitron/db";
 import { codeOf } from "@waitron/server-kit";
-import { formatBytes, formatDuration } from "@waitron/shared";
+import { formatAbsoluteDate, formatBytes, formatDuration } from "@waitron/shared";
 import type { BackupOutcomeHolder } from "./alert-sources.js";
+import {
+  backupEmailWords,
+  createBackupWatch,
+  type BackupEmailFacts,
+  type BackupReads,
+} from "./backup-stopped-email.js";
 import type { LastOfferedUpgrade } from "./box-host-client.js";
 import { isCloudBoxAlert, isPaidCloudBoxAlert } from "./cloud-email.js";
 import type { DiskFullState } from "./disk-full-state.js";
@@ -36,7 +42,7 @@ import {
   UPGRADE_ROLLBACK_EMAIL_WORDS,
 } from "./i18n/box-emails.js";
 import type { Logger } from "./logger.js";
-import { receiptDateTimeNumeric, receiptDay } from "./receipt-dates.js";
+import { receiptDateTimeNumeric } from "./receipt-dates.js";
 import {
   readManagerEmailRecipients,
   type ManagerEmailRecipient,
@@ -87,6 +93,7 @@ export type BoxAlertCode =
   | BoxEmailCode
   | IncidentEmailCode
   | typeof BACKUP_REFUSED_EMAIL_CODE
+  | BackupEmailFacts["code"]
   | typeof UPGRADE_ROLLBACK_EMAIL_CODE
   | typeof BANK_ACCOUNT_CHANGED_EMAIL_CODE;
 type EmailCode = BoxAlertCode;
@@ -99,7 +106,7 @@ export function transientBoxAlertMail() {
     isNull(outgoingMail.subjectId),
     inArray(outgoingMail.status, ["pending", "rejected"]),
     isNull(outgoingMail.finishedAt),
-    sql`coalesce(json_extract(${outgoingMail.params}, '$.code'), '') not in (${UPGRADE_ROLLBACK_EMAIL_CODE}, ${BANK_ACCOUNT_CHANGED_EMAIL_CODE})`,
+    sql`coalesce(json_extract(${outgoingMail.params}, '$.code'), '') not in (${UPGRADE_ROLLBACK_EMAIL_CODE}, ${BANK_ACCOUNT_CHANGED_EMAIL_CODE}, ${"backup.overdue"}, ${"backup.resumed"})`,
   );
 }
 
@@ -131,7 +138,7 @@ function wordsFor(
     const count = params?.["count"];
     const day = (name: string) => {
       const value = params?.[name];
-      return typeof value === "string" ? receiptDay(value, locale) : "";
+      return typeof value === "string" ? formatAbsoluteDate(value, locale) : "";
     };
     const template =
       params?.["severalDays"] === true ? words.severalDays : count === 1 ? words.one : words.text;
@@ -152,6 +159,8 @@ function wordsFor(
       },
     };
   }
+  if (code === "backup.overdue" || code === "backup.resumed")
+    return backupEmailWords({ code, ...params } as BackupEmailFacts, language, locale);
   if (code === UPGRADE_ROLLBACK_EMAIL_CODE) {
     return {
       ...mailWords(UPGRADE_ROLLBACK_EMAIL_WORDS, language),
@@ -324,6 +333,8 @@ export function createBoxEmailDuty(deps: {
   emailedIncidents: () => Promise<readonly EmailedIncident[]>;
   /** The backup run's memory of its last stop. */
   backupStopped: () => BackupOutcomeHolder["runStopped"];
+  /** Absent, no email says that backups have stopped or are back. */
+  backupReads?: BackupReads;
   lastOfferedUpgrade?: () => Promise<LastOfferedUpgrade | null>;
   context: () => Promise<BoxEmailContext>;
   cloudRelayEnabled?: () => Promise<boolean>;
@@ -337,6 +348,23 @@ export function createBoxEmailDuty(deps: {
   /** The refusal episode's `runStopped.since`; a different one is a new refusal. */
   let refusedSince: string | undefined;
   let stopped = false;
+  const cloudRelayEnabled = async () =>
+    (await deps.cloudRelayEnabled?.().catch((error: unknown) => {
+      if (codeOf(error) !== "cloud.state_invalid") throw error;
+      return false;
+    })) ?? false;
+  const checkBackups =
+    deps.backupReads &&
+    createBackupWatch({
+      ...deps.backupReads,
+      db: deps.db,
+      isPrimary: () => !stopped && deps.isPrimary(),
+      recipients: async () => {
+        const { delivery, recipients } = await deps.context();
+        if (recipients.length === 0) return [];
+        return delivery.mode !== "unconfigured" || (await cloudRelayEnabled()) ? recipients : [];
+      },
+    });
   function begin(
     key: string,
     code: EmailCode,
@@ -437,6 +465,10 @@ export function createBoxEmailDuty(deps: {
         if (!stopped) await deliver(episode, ctx);
         return;
       }
+      await checkBackups?.().catch((error: unknown) =>
+        deps.log("warn", "box_email.check_failed", { errorCode: codeOf(error) }),
+      );
+      if (stopped) return;
       const previous = episodes;
       episodes = new Map(episodes);
       const due: { episode: Episode; key?: string; toldAlready?: ReadonlySet<string> }[] = [];
@@ -531,10 +563,7 @@ export function createBoxEmailDuty(deps: {
       const cloudRelay =
         needsRelay &&
         due.some(({ episode }) => isCloudBoxAlert(episode.code)) &&
-        (await deps.cloudRelayEnabled?.().catch((error: unknown) => {
-          if (codeOf(error) !== "cloud.state_invalid") throw error;
-          return false;
-        }));
+        (await cloudRelayEnabled());
       if (stopped) {
         episodes = previous;
         return;
