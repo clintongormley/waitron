@@ -20,6 +20,7 @@ import { eq } from "drizzle-orm";
 import { recordCorrection } from "./record-correction.js";
 import {
   checkDeductionReversals,
+  checkPartialCorrectionBreakdown,
   checkPartialCorrectionHistory,
   type PartialCorrectionHistory,
 } from "./partial-correction-breakdown.js";
@@ -969,5 +970,38 @@ describe("an invoice an earlier correction took more base or VAT from than it ho
       expect(() =>
         checkPartialCorrectionHistory(cent(base), split(base, tax), tookTax, NOT_REOPENED),
       ).toThrow(unusable);
+  });
+});
+
+describe("an advance's deduction reversed with no dish beside it", () => {
+  const check = (closesReopening: boolean) =>
+    checkPartialCorrectionBreakdown(
+      "22.00",
+      [
+        {
+          lineNo: 1,
+          name: "Payment on account",
+          descriptions: { es: "Payment on account" },
+          quantity: "-1",
+          unitPrice: "-20.00",
+          vatRate: "10.00",
+          lineTotal: "20.00",
+          lineGross: "22.00",
+          correctsLineId: "deduction",
+        },
+      ],
+      [{ rate: "10.00", base: "20.00", tax: "2.00" }],
+      false,
+      closesReopening,
+    );
+
+  it("is accepted from a correction closing a reopened bill", () => {
+    expect(check(true)).toEqual([{ rate: "10.00", base: "20.00", tax: "2.00" }]);
+  });
+
+  it("is refused from any other correction", () => {
+    expect(() => check(false)).toThrow(
+      expect.objectContaining({ code: "sale.correction_breakdown_invalid" }),
+    );
   });
 });
