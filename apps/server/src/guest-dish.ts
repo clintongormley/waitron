@@ -53,7 +53,7 @@ export function changeGuestDish(
               "courseId",
             ]);
           else {
-            only(change, ["kind"]);
+            only(change, ["kind", "saved"]);
             if (change.kind !== "cancel") invalid("change.kind");
           }
           const at = deps.now();
@@ -87,6 +87,16 @@ export function changeGuestDish(
           )
             refuse(409, "dish.paid", {});
           if (!dish.canChange) refuse(409, "dish.started", { state: dish.state });
+          const saved = object(change.saved, "saved");
+          only(saved, ["quantity", "options", "extras"]);
+          if (
+            saved.quantity !== dish.quantity ||
+            !isDeepStrictEqual(
+              choices(readOptionSelections(saved.options), readExtraSelections(saved.extras)),
+              choices(dish.options, dish.extras),
+            )
+          )
+            refuse(409, "order.changed", { ...refused("choice", lineId), stale: true });
           if (change.kind === "edit") {
             const { quantity, expectedPrice } = change;
             if (
@@ -99,16 +109,6 @@ export function changeGuestDish(
             if (typeof expectedPrice !== "string" || !/^\d+\.\d{2}$/.test(expectedPrice))
               invalid("expectedPrice");
             if (change.courseId !== null) invalid("courseId");
-            const saved = object(change.saved, "saved");
-            only(saved, ["quantity", "options", "extras"]);
-            if (
-              saved.quantity !== dish.quantity ||
-              !isDeepStrictEqual(
-                choices(readOptionSelections(saved.options), readExtraSelections(saved.extras)),
-                choices(dish.options, dish.extras),
-              )
-            )
-              refuse(409, "order.changed", refused("choice", lineId));
             const order = await readEditableOrder(tx, billId);
             const parent = order.parents.find((p) => p.id === lineId);
             if (!parent) refuse(409, "dish.gone", {});

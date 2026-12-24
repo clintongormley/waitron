@@ -42,7 +42,7 @@ export interface DishEdit extends SavedDish {
 export interface DishRequest {
   lineId: string;
   billId: string;
-  change: { kind: "cancel" } | ({ kind: "edit" } & Record<string, unknown>);
+  change: { kind: "edit" | "cancel" } & Record<string, unknown>;
 }
 
 export class DishProgress {
@@ -57,9 +57,16 @@ export class DishProgress {
   get locked() {
     return this.busy || this.result === "retry";
   }
-  notice(text: ReturnType<typeof guestMenuWords>["text"], close?: () => void) {
+  notice(
+    text: ReturnType<typeof guestMenuWords>["text"],
+    close?: () => void,
+    money?: (value: string) => string,
+  ) {
     if (this.busy || this.result === "saved") return nothing;
-    const message = typeof this.result === "string" ? text[this.result] : text["order.changed"];
+    const message =
+      typeof this.result === "string"
+        ? text[this.result]
+        : money && text.priceChanged!.replace("{price}", money(this.result.price));
     if (this.result === "retry")
       return html`<wt-foot-button-bar class="order-bar" data-dish-retry>
         ${formMessage(text.checkFailed!, "message")}
@@ -70,7 +77,6 @@ export class DishProgress {
     return html`<wt-banner
       variant="floating-dismissible"
       tone="error"
-      style="position:fixed;inset:1rem 1rem auto;z-index:10"
       .closeLabel=${text.close!}
       @wt-close=${close}
       ><span slot="message">${message ?? text.checkFailed!}</span></wt-banner
@@ -117,7 +123,7 @@ export async function sendDish(
       table?: unknown;
       error?: {
         code: string;
-        params?: { differences?: { what: string; key: string; now: string }[] };
+        params?: { stale?: boolean; differences?: { what: string; key: string; now: string }[] };
       };
     };
     if (
@@ -128,7 +134,11 @@ export async function sendDish(
       return "retry";
     if (sessionStorage.getItem(key) === entry) sessionStorage.removeItem(key);
     if (result.error?.code === "bill.payment_in_progress") return "dish.started";
+    if (result.error?.code === "ordering.not_open") return "ordersClosed";
     if (result.error?.code === "order.changed") {
+      if (result.error.params?.stale) return "dish.changed";
+      if (result.error.params?.differences?.some((d) => d.what === "time_closed"))
+        return "ordersClosed";
       if (
         result.error.params?.differences?.some((d) => d.what === "choice" || d.what === "sold_out")
       )
@@ -180,8 +190,15 @@ export function editControls(
 export function editLocked(edit?: DishEdit) {
   return (
     typeof edit?.result === "string" &&
-    ["pending", "retry", "dish.started", "dish.paid", "dish.gone", "bill.closed"].includes(
-      edit.result,
-    )
+    [
+      "pending",
+      "retry",
+      "dish.started",
+      "dish.paid",
+      "dish.gone",
+      "bill.closed",
+      "dish.changed",
+      "ordersClosed",
+    ].includes(edit.result)
   );
 }

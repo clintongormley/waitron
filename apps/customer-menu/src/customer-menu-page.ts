@@ -960,8 +960,8 @@ export class CustomerMenuPage extends LitElement {
           ${place}${detail ? nothing : notice} ${bill ? nothing : search}
         </header>
         ${bill ? guest.tableTabs(this.table!, bill, menu.language, words, money, html`${search}${list}`, this, change) : list}
-        ${!detail && this.progress?.notice(words.text, () => (this.progress = undefined))}
-        ${this.progress?.result === "retry" ? nothing : html`${order?.bar}${guest.callBar(this.table, words)}`}
+        ${order?.bar}${guest.callBar(this.table, words)}
+        ${detail ? nothing : this.progress?.notice(words.text, () => (this.progress = undefined), money)}
       </div>
       ${guest.callStatus(this.table, words)} ${placeCard.collectionSheet(this, words)}
     </article>`;

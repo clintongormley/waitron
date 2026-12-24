@@ -3429,6 +3429,10 @@ it("keeps the unpaid refund on the menu when the newer order expires", async () 
 const sharedEdits = [
   ["7.00", ""],
   ["7.01", ""],
+  ["7.02", ""],
+  ["7.03", ""],
+  ["7.04", ""],
+  ["7.05", ""],
   ["13.00", ""],
   ["12.00", ""],
   ["6.50", ""],
@@ -3530,6 +3534,20 @@ it.each(sharedEdits)("edits a shared dish with %s owed and %s sold out", async (
         };
         return Response.json({ error: { code: "order.changed", params } }, { status: 409 });
       }
+      if (owed === "7.02" || owed === "7.03")
+        return Response.json(
+          {
+            error: {
+              code: "order.changed",
+              params:
+                owed === "7.02" ? { stale: true } : { differences: [{ what: "time_closed" }] },
+            },
+          },
+          { status: 409 },
+        );
+      if (owed === "7.05") return cancellation;
+      if (owed === "7.04")
+        return Response.json({ error: { code: "ordering.not_open" } }, { status: 409 });
       if (writes.length === 1)
         return Response.json(
           {
@@ -3552,6 +3570,7 @@ it.each(sharedEdits)("edits a shared dish with %s owed and %s sold out", async (
       table: { name: "Patio", area: "Garden" },
       ordering,
       bills: [label],
+      call: "none",
       bill: {
         ...label,
         ...emptyBill,
@@ -3578,12 +3597,27 @@ it.each(sharedEdits)("edits a shared dish with %s owed and %s sold out", async (
     await expect.element(button("Cancel dish")).toBeVisible();
     expect(button("Decrease Roast pepper").query()).toBeNull();
     await button("Save €" + owed).click();
+    if (owed === "7.05") {
+      history.back();
+      await expect.element(page.getByRole("tab", { name: "Our order" })).toBeVisible();
+      const differences = [{ what: "price", key: "line", now: "8.00" }];
+      const error = { code: "order.changed", params: { differences } };
+      finish(Response.json({ error }, { status: 409 }));
+      await expect
+        .element(page.getByRole("alert"), { timeout: 1000 })
+        .toHaveTextContent("The total has changed to €8.00.");
+      return;
+    }
     await expect
       .element(page.getByRole("alert"))
       .toHaveTextContent(
         owed === "7.00"
           ? "This bill can no longer be changed."
-          : "This dish can no longer be changed.",
+          : owed === "7.01"
+            ? "This dish can no longer be changed."
+            : owed === "7.02"
+              ? "This dish has changed."
+              : "Online orders are closed",
       );
     await expect.element(button("Cancel dish")).toBeDisabled();
     await expect.element(button("Save €" + owed)).toBeDisabled();
@@ -3658,6 +3692,7 @@ it.each(sharedEdits)("edits a shared dish with %s owed and %s sold out", async (
       history.back();
       await expect.element(page.getByRole("tab", { name: "Our order" })).toBeVisible();
       await expect.element(button("Try again"), { timeout: 1000 }).toBeVisible();
+      await expect.element(button("Ask for the bill"), { timeout: 500 }).toBeVisible();
     }
     await button("Try again").click();
     expect(writes).toHaveLength(3);
@@ -3681,7 +3716,10 @@ it.each(sharedEdits)("edits a shared dish with %s owed and %s sold out", async (
   cancelled = true;
   finish(Response.json({ table: {} }));
   await expect.element(page.getByText("Nothing ordered yet")).toBeVisible();
-  expect(writes[1]).toMatchObject({ billId: "ours", change: { kind: "cancel" } });
+  expect(writes[1]).toMatchObject({
+    billId: "ours",
+    change: { kind: "cancel", saved: { quantity: 2, options: line.options, extras } },
+  });
 });
 
 async function seatedBasket(

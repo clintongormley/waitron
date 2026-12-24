@@ -165,8 +165,12 @@ it("cancels once at both stations only while both screens work", async () => {
   expect(await dish()).toMatchObject({ state: "sent", canChange: false });
   const visit = await openVisit(db, ring, code, now.getTime());
   if ("error" in visit) throw new Error(visit.error);
-  const { lineId } = await dish();
-  const body = { submissionId: randomUUID(), billId: tabId, change: { kind: "cancel" } };
+  const { lineId, quantity, options, extras } = await dish();
+  const body = {
+    submissionId: randomUUID(),
+    billId: tabId,
+    change: { kind: "cancel", saved: { quantity, options, extras } },
+  };
   const cancel = () =>
     changeGuestDish(
       { db, ring, cfg, now: () => now, serving: () => true },
@@ -277,9 +281,23 @@ it.each([true, false])("requires price agreement (hold=%s)", async (hold) => {
     { ...current, extras: [] },
     { ...current, quantity: 3 },
   ]) {
+    const cancelled = await changeGuestDish(
+      { db, ring, now, cfg, serving: () => true },
+      visit.pass,
+      lineId,
+      {
+        submissionId: randomUUID(),
+        billId,
+        change: { kind: "cancel", saved },
+      },
+    );
+    expect(cancelled).toMatchObject({
+      status: 409,
+      error: { code: "order.changed", params: { stale: true } },
+    });
     expect(await edit(1, "2.00", original, saved)).toMatchObject({
       status: 409,
-      error: { code: "order.changed" },
+      error: { code: "order.changed", params: { stale: true } },
     });
   }
   expect(await edit(1, "2.00", options, current)).toMatchObject({

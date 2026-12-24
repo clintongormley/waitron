@@ -328,6 +328,13 @@ export const customerMenuPageStyles = [
       justify-content: end;
       margin-block-start: var(--wt-space-3);
     }
+    wt-banner[variant="floating-dismissible"] {
+      --wt-floating-refusal-position: fixed;
+      --wt-floating-refusal-offset: var(--wt-space-4);
+    }
+    .order-bar ~ [data-dish-retry] {
+      position: static;
+    }
     .order-bar {
       margin-block-start: auto;
       position: sticky;

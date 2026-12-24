@@ -711,7 +711,8 @@ export class GuestBasket {
         if (!edit || pending) return;
         edit.result = "pending";
         this.refresh();
-        edit.send({ lineId: edit.lineId, billId: edit.billId, change });
+        const { lineId, billId, quantity, options, extras } = edit;
+        edit.send({ lineId, billId, change: { ...change, saved: { quantity, options, extras } } });
       };
       const missingVariant = dish.variants.length > 0 && !picks.variant;
       const blocked = line.excess !== undefined || (!line.missing && draft.count > remaining);
@@ -765,11 +766,6 @@ export class GuestBasket {
                     if (edit)
                       return submit({
                         kind: "edit",
-                        saved: {
-                          quantity: edit.quantity,
-                          options: edit.options,
-                          extras: edit.extras,
-                        },
                         quantity: draft.count,
                         options: line.selection.options,
                         extras: line.selection.extras,

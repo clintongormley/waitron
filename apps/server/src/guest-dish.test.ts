@@ -53,7 +53,11 @@ async function cancellation(held = true, ...more: string[]) {
   const visit = await openVisit(db, ring, code, now().getTime());
   if ("error" in visit) throw new Error(visit.error);
   const [dish] = await withTransaction(db, (tx) => readRows(tx, billId));
-  const body = { submissionId: randomUUID(), billId, change: { kind: "cancel" } };
+  const body = {
+    submissionId: randomUUID(),
+    billId,
+    change: { kind: "cancel", saved: { quantity: 1, options: [], extras: [] } },
+  };
   const send = (id = dish!.id, value = body) =>
     changeGuestDish({ db, ring, now, cfg: venue.cfg, serving: () => true }, visit.pass, id, value);
   return {
