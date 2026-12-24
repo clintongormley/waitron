@@ -48,8 +48,6 @@ export interface PaidBillCloseTill {
   say(error: CounterError | undefined): void;
   /** Refused, or not answered: the bill is read again. The buttons wait for it. */
   refused(billId: string, cause: unknown): void | Promise<void>;
-  /** Whether the save before the press issued the bill, which locks how its full invoice goes. */
-  issued?(billId: string): boolean;
   /** With `undelivered`, the "Customer document" window opens on it; otherwise nothing opens. The
    * buttons wait for the bill to be read again. */
   closed(billId: string, ticket: TillSaleResult, undelivered?: Undelivered): void | Promise<void>;
@@ -112,11 +110,6 @@ function mayGoToPrinter(
   return hasPrinter(till, delivery);
 }
 
-const printChoice = (
-  till: PaidBillCloseTill,
-  options: PaidBillView["options"],
-): InvoiceDeliveryChoice => (options ? till.printDelivery(options) : { medium: "receipt" });
-
 const emailUnderWay = ({ history }: InvoiceDeliveryStatus) =>
   history.some(
     ({ designation, status }) =>
@@ -140,12 +133,15 @@ async function closePaidBill(
   const saved = delivery?.medium === "email" ? delivery.recipient : undefined;
   const wanted = way === "email" ? recipient : undefined;
   const changed = delivery !== undefined && way !== "close" && saved !== wanted;
-  const locked = changed && till.issued?.(billId) === true;
   let ticket: TillSaleResult;
   try {
-    if (changed)
-      delivery = way === "email" ? { medium: "email", recipient } : printChoice(till, options);
-    if (delivery !== undefined && changed && !locked) {
+    if (changed) {
+      delivery =
+        way === "email"
+          ? { medium: "email", recipient }
+          : options
+            ? till.printDelivery(options)
+            : { medium: "receipt" };
       await till.saveDelivery(billId, delivery);
       if (!live()) return undefined;
     }
@@ -166,7 +162,7 @@ async function closePaidBill(
   });
   if (way === "email") {
     let sent: boolean | void;
-    if (full && !locked) {
+    if (full) {
       // The box emails a full invoice itself as it issues it.
       const read = await withinLimit(() => api.getInvoiceDeliveries(billId), READ_LIMIT_MS).catch(
         () => undefined,
@@ -260,13 +256,6 @@ export class PaidBillClose {
     this.till.say(undefined);
     if (way === "email") this.#update(view, { emailing: true, refusal: undefined });
     else await this.#close(view, way);
-  }
-
-  /** Has a full invoice due by email printed instead, before a save that can issue the bill: the box
-   * would email it as it does. */
-  async printsInvoice(billId: string): Promise<void> {
-    if (this.till.invoice(billId)?.delivery?.medium !== "email") return;
-    await this.till.saveDelivery(billId, printChoice(this.till, this.#open(billId).options));
   }
 
   emailStep(billId: string) {

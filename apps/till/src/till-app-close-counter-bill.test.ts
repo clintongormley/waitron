@@ -880,124 +880,36 @@ it.each<[string, Setup]>([
   await expect.poll(() => words(el)).toEqual(["Pay €2.00", "Send 2"]);
 });
 
-/** A paid order whose dish was added and taken off again, which the box issues as it is saved. */
-async function issuedAsSaved(sent: boolean, fullInvoiceBy?: object) {
-  const requestEmailDelivery = vi.fn().mockResolvedValue({ status: "queued" });
-  const opened = await openCounter({
-    sent,
-    price: "9.00",
-    balance: { received: "9.00", payments: [paidByCard] },
-    order: fullInvoiceBy ? { ...acme, invoiceDelivery: fullInvoiceBy } : {},
-    api: {
-      requestEmailDelivery,
-      getInvoiceDeliveries: vi.fn().mockResolvedValue({
-        current: null,
-        actions: {},
-        history: [{ id: "d-1", medium: "email", designation: "original", status: "queued" }],
-      }),
-      ...(sent ? {} : { listWorkingOrders: vi.fn().mockResolvedValue([paidRow]) }),
-    },
-  });
-  const { el, api, box } = opened;
-  const saveChoice = vi.fn<(id: string, choice: { delivery: object }) => Promise<object>>(
-    async () => {
-      if (box.revision === 5) throw { code: "working_order.not_open", status: 409 };
-      return { revision: box.revision };
-    },
-  );
-  const save = vi.fn(async () => {
-    box.revision = 5;
-    vi.mocked(api.getBillBalance).mockResolvedValue(
-      balanceOf({ workingOrderId: ID, status: "settled", saleId: "sale-1", total: "9.00" }),
-    );
-    const invoiceType = fullInvoiceBy ? ("F1" as const) : ("F2" as const);
-    return {
-      id: ID,
-      status: "settled",
-      revision: 5,
-      invoice: { ...invoiceOf("9.00"), invoiceType },
-    };
-  });
-  Object.assign(api, {
-    sendCounterRound: save,
-    updateWorkingOrder: save,
-    setOrderInvoiceChoice: saveChoice,
-  });
-  await ready(el);
-  const { store } = counter(el);
-  store.addProduct({ ...store.lines[0]!.product, id: "tea", name: "Tea" }, "1");
-  store.removeLine(store.lines.length - 1);
-  await flush(el);
-  await ready(el);
-  return { ...opened, save, saveChoice, requestEmailDelivery };
-}
-
 it.each([
   [true, "print"],
   [false, "print"],
   [true, "email"],
   [false, "email"],
 ])(
-  "goes on to close and deliver an order whose save issued its receipt (sent: %s, by %s)",
+  "opens the document an order's save issued, and closes nothing (sent: %s, by %s)",
   async (sent, way) => {
-    const { el, api, save, requestEmailDelivery } = await issuedAsSaved(sent);
+    const { el, api, box } = await openCounter({
+      sent,
+      price: "9.00",
+      balance: { received: "9.00", payments: [paidByCard] },
+      api: sent ? {} : { listWorkingOrders: vi.fn().mockResolvedValue([paidRow]) },
+    });
+    const save = vi.fn(async () => {
+      box.revision = 5;
+      return { id: ID, status: "settled", revision: 5, invoice: invoiceOf("9.00") };
+    });
+    Object.assign(api, { sendCounterRound: save, updateWorkingOrder: save });
+    await ready(el);
+    const { store } = counter(el);
+    store.addProduct({ ...store.lines[0]!.product, id: "tea", name: "Tea" }, "1");
+    store.removeLine(store.lines.length - 1);
+    await flush(el);
+    await ready(el);
     press(el, way);
-    if (way === "email") {
-      await expect.poll(() => emailWindow(el)).not.toBeNull();
-      void emailWindow(el)!.send!(ANA);
-    }
-    await expect.poll(() => counter(el).store.id).not.toBe(ID);
+    await expect.poll(() => documentWindow(el)).toBeTruthy();
     await flush(el);
     expect(save).toHaveBeenCalledOnce();
-    expect(closes(api)).toEqual([[ID, expect.objectContaining({ sent, revision: 5 })]]);
-    expectNewOrder(el);
-    expect(vi.mocked(api.printReceipt).mock.calls).toHaveLength(way === "print" ? 1 : 0);
-    expect(requestEmailDelivery).toHaveBeenCalledTimes(way === "email" ? 1 : 0);
-  },
-);
-
-const byPaper = { medium: "receipt" };
-const byEmail = { medium: "email", recipient: ANA };
-
-it.each([
-  ["paper", byPaper, "print", [[ID, { ifOwed: true }]], [], []],
-  ["paper", byPaper, "email", [], [[ID, ANA, expect.any(String)]], []],
-  ["email", byEmail, "print", [[ID, { ifOwed: true }]], [], [byPaper]],
-  ["email", byEmail, "email", [], [], []],
-])(
-  "delivers a full invoice the save issued, due by %s, by the way pressed",
-  async (_, saved, way, prints, emails, choices) => {
-    for (const sent of [true, false]) {
-      const { el, api, save, saveChoice, requestEmailDelivery } = await issuedAsSaved(sent, saved);
-      press(el, way);
-      if (way === "email") {
-        await expect.poll(() => emailWindow(el)).not.toBeNull();
-        void emailWindow(el)!.send!(ANA);
-      }
-      await expect.poll(() => counter(el).store.id).not.toBe(ID);
-      await flush(el);
-      expectNewOrder(el);
-      expect(closes(api)).toHaveLength(1);
-      expect(save).toHaveBeenCalledOnce();
-      // Saved first: the box emails an invoice due by email as it issues it.
-      expect(saveChoice.mock.calls.map(([, { delivery }]) => delivery)).toEqual(choices);
-      expect(vi.mocked(api.printReceipt).mock.calls).toEqual(prints);
-      expect(requestEmailDelivery.mock.calls).toEqual(emails);
-      cleanupWidgets();
-    }
-  },
-);
-
-it("opens the receipt's window when the email of an order its save closed is given up", async () => {
-  for (const sent of [true, false]) {
-    const { el, api } = await issuedAsSaved(sent);
-    press(el, "email");
-    await expect.poll(() => emailWindow(el)).not.toBeNull();
-    expect(documentWindow(el)).toBeUndefined();
-    emailWindow(el)!.shadowRoot!.querySelector<HTMLElement>("[data-email-cancel]")!.click();
-    await expect.poll(() => documentWindow(el)).toBeTruthy();
-    expect(emailWindow(el)).toBeNull();
     expect(closes(api)).toEqual([]);
-    cleanupWidgets();
-  }
-});
+    expect(emailWindow(el)).toBeNull();
+  },
+);

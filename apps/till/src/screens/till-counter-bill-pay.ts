@@ -28,7 +28,7 @@ interface Host extends Pick<BillPaymentChecks, "counterPayLines" | "openBillPayi
   basketPaidInPart(): HeldOrderSummary | undefined;
   billPaying(): BillPaying | null;
   /** Closes a saved order that owes nothing, in place of opening Pay. */
-  paidBill(): Pick<CounterPaidBill, "nothingDue" | "press" | "printsInvoice">;
+  paidBill(): Pick<CounterPaidBill, "nothingDue" | "press">;
   nothingToPay(): CounterNothingToPay;
   setSubmitting(value: boolean): void;
   setSendingTender(value: "pay" | null): void;
@@ -74,7 +74,6 @@ export class TillCounterBillPay {
     let refused = false;
     let deadEnd: string | undefined;
     let closing = false;
-    let issued = false;
     const { store, menuOffers } = this.options;
     const toReceipt =
       close !== undefined &&
@@ -83,10 +82,6 @@ export class TillCounterBillPay {
     this.host.setSubmitting(true);
     this.host.setSendingTender("pay");
     try {
-      if (close === "print" && !toReceipt && store.persisted && store.dirty) {
-        await this.host.paidBill().printsInvoice(id);
-        if (this.options.hasLeftCounterOrder(id, session)) return;
-      }
       if (!this.options.store.persisted) {
         if (
           !(await this.host.placement.parkForPayment(
@@ -109,14 +104,12 @@ export class TillCounterBillPay {
           lateSend,
           closedZoneId,
           allergy,
-          false,
-          close && (() => (issued = true)),
         )) ||
         basketVisit !== this.options.store.loadGeneration
       )
         return;
       if (this.options.hasLeftCounterOrder(id, session)) return;
-      if (!issued && toReceipt && !(await saveReceiptForNothing(this.host.nothingToPay()))) return;
+      if (toReceipt && !(await saveReceiptForNothing(this.host.nothingToPay()))) return;
       // Items chooses from the dishes last read. Unread ones are read only once sent: an unsent
       // order whose dishes could not be read is still paid, with nothing to choose.
       const listed = this.options.counterLines();
@@ -124,9 +117,10 @@ export class TillCounterBillPay {
         listed === null
           ? this.options.stage() === "collect"
           : listed.orderId !== id || listed.revision !== this.options.store.revision;
-      const choiceRevision = issued
-        ? undefined
-        : await this.options.saveInvoiceChoice(id, this.options.counterExpectedEdit(id));
+      const choiceRevision = await this.options.saveInvoiceChoice(
+        id,
+        this.options.counterExpectedEdit(id),
+      );
       if (choiceRevision !== undefined) {
         if (this.options.hasLeftCounterOrder(id, session)) return;
         this.options.store.markChoiceSaved(choiceRevision);
@@ -134,7 +128,7 @@ export class TillCounterBillPay {
         if (!dishesStale && listed !== null && this.options.counterLines() === listed)
           this.options.setCounterLines({ ...listed, revision: choiceRevision });
       }
-      closing = issued || (close !== undefined && (await this.host.paidBill().nothingDue(id)));
+      closing = close !== undefined && (await this.host.paidBill().nothingDue(id));
       if (
         !closing &&
         dishesStale &&
@@ -194,7 +188,7 @@ export class TillCounterBillPay {
       return;
     }
     if (this.options.hasLeftCounterOrder(id, session)) return;
-    if (closing) return await this.host.paidBill().press(id, close!, issued);
+    if (closing) return await this.host.paidBill().press(id, close!);
     await this.host.openBillPaying("whole", this.host.counterPayLines(), undefined, {
       surface: "counter",
       billId: id,

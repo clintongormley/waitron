@@ -35,7 +35,6 @@ function mayClose(balance: BillBalance, total: string): boolean {
 export class CounterPaidBill {
   readonly #paid: PaidBillClose;
   readonly #balance: CounterBillBalanceRead;
-  #issued?: string | undefined;
   #row?: { id: string; visit: number; revision: number };
 
   constructor(private readonly app: TillApp["viewOptions"]) {
@@ -81,7 +80,6 @@ export class CounterPaidBill {
           receiptLanguage: app.receiptLanguage().chosen(billId),
         }),
         documentDelivery: () => app.documentDelivery(),
-        issued: (billId) => this.#issued === billId,
         shows,
         say: (error) => (bill.errorKey = error),
         refused: async (billId, cause) => {
@@ -178,14 +176,9 @@ export class CounterPaidBill {
     return !balance || compareDecimal(decimal(balance.outstanding), decimal("0")) <= 0;
   }
 
-  /** `issued` when the box issued the receipt as the order was saved: giving up on its email then
-   * opens the app's window on that receipt, for an order already closed. */
-  press(billId: string, way: CloseWay, issued = false): Promise<void> {
-    this.#issued = issued ? billId : undefined;
+  press(billId: string, way: CloseWay): Promise<void> {
     return this.#locked(() => this.#paid.press(billId, way));
   }
-
-  readonly printsInvoice = (billId: string) => this.#paid.printsInvoice(billId);
 
   emailStep(billId: string) {
     const step = this.#paid.emailStep(billId);
@@ -193,11 +186,6 @@ export class CounterPaidBill {
       step && {
         ...step,
         send: (recipient: string) => this.#locked(() => step.send(recipient)),
-        cancel: () => {
-          step.cancel();
-          if (this.#issued === billId)
-            this.app.bill.showTicket(billId, true, { surface: "counter", cashChange: null });
-        },
       }
     );
   }

@@ -6,7 +6,6 @@ import type { DeadEndAnswer, SaleDeadEndAnswer } from "../api/drafts-api.js";
 import type { DeadEndsDecision } from "../widgets/dead-ends-dialog.js";
 import type { CounterRoundRequest } from "../api/orders-api.js";
 import type { SaleLine } from "../api/order-types.js";
-import type { TillSaleResult } from "../api/payments-api.js";
 import type { StoredLines } from "../widgets/basket.js";
 import {
   toWireCustomLine,
@@ -48,28 +47,7 @@ export function counterAddition(line: OrderLine) {
   return line.workingOrderLineId === undefined || line.counterAddition === true;
 }
 
-/** A save that leaves a paid order owing nothing can issue its document. The app's window opens on
- * it and the save's caller stops, unless `onIssued` takes it on to its delivery. */
-export function issuedBySave(
-  options: Pick<CounterPlacementOptions, "setResult" | "showTicket">,
-  id: string,
-  invoice: TillSaleResult,
-  onIssued?: () => void,
-): boolean {
-  options.setResult(invoice);
-  if (onIssued) {
-    onIssued();
-    return true;
-  }
-  options.showTicket(id, true, { surface: "counter", cashChange: null });
-  return false;
-}
-
-export async function saveCounterAdditions(
-  options: CounterPlacementOptions,
-  parkingHeld = false,
-  onIssued?: () => void,
-): Promise<boolean> {
+export async function saveCounterAdditions(options: CounterPlacementOptions, parkingHeld = false) {
   const { store } = options;
   if (!store.dirty || !options.canAddCounterRound()) return true;
   if ((!parkingHeld && options.parking()) || options.placing() || store.editsLocked) return false;
@@ -95,7 +73,12 @@ export async function saveCounterAdditions(
     options.commitBasket(options.basketPayload());
     options.counterBillBalance.refresh();
     void options.refreshListsAfterWrite(session, [["waiting", "refresh.waiting_after_place"]]);
-    return saved.invoice ? issuedBySave(options, id, saved.invoice, onIssued) : true;
+    if (saved.invoice) {
+      options.setResult(saved.invoice);
+      options.showTicket(id, true, { surface: "counter", cashChange: null });
+      return false;
+    }
+    return true;
   } catch (error) {
     if (current()) options.say(counterError(error, "held.park_error"));
     return false;
