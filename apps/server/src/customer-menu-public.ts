@@ -12,6 +12,7 @@ import {
   guestMenuWords,
   isCustomerMenuAddress,
   isUuid,
+  isValidEmail,
   reportContentUrl,
 } from "@waitron/shared";
 import { codeOf } from "@waitron/server-kit";
@@ -45,7 +46,19 @@ const PREVIEW_CHOICE_MIN_WIDTH = 300;
 const REPORT_LINK_STYLE = `
 .report-link { display: flex; align-items: center; inline-size: fit-content; min-block-size: var(--wt-tap-min); margin-block-start: var(--wt-space-5); color: var(--wt-color-text-muted); font-size: var(--wt-font-size-sm); }
 `;
-export type PaymentPress = { submissionId: string; expectedTotal: string } | { paymentId: string };
+export type TablePress = {
+  submissionId: string;
+  table: {
+    billId: string;
+    what: { kind: "everything" };
+    toBill: string;
+    tip: "0.00";
+    receipt: { kind: "email"; email: string; language: string };
+  };
+};
+
+export type PaymentPress =
+  TablePress | { submissionId: string; expectedTotal: string } | { paymentId: string };
 export type PaymentStatus = {
   state: "starting" | "waiting" | "paid" | "stopped" | "refunded";
   declined: boolean;
@@ -67,26 +80,58 @@ function object(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function collectionPress(body: unknown, stopId: string | undefined): PaymentPress | undefined {
+function paymentIdField(value: unknown): value is string {
+  return typeof value === "string" && value === value.toLowerCase() && isUuid(value);
+}
+
+function paymentAmount(value: unknown): value is string {
+  return typeof value === "string" && MONEY.test(value) && value.at(-3) === ".";
+}
+
+function paymentPress(body: unknown, stopId: string | undefined): PaymentPress | undefined {
   if (!object(body)) return;
   if (stopId) return Object.keys(body).length === 0 ? { paymentId: stopId } : undefined;
-  const { submissionId, collection } = body;
+  const { submissionId, collection, table } = body;
+  if (Object.keys(body).length !== 2 || !paymentIdField(submissionId)) return;
   if (
-    Object.keys(body).length !== 2 ||
-    typeof submissionId !== "string" ||
-    submissionId !== submissionId.toLowerCase() ||
-    !isUuid(submissionId) ||
-    !object(collection) ||
-    Object.keys(collection).length !== 1
+    object(collection) &&
+    Object.keys(collection).length === 1 &&
+    paymentAmount(collection.expectedTotal)
+  )
+    return { submissionId, expectedTotal: collection.expectedTotal };
+  if (!object(table) || Object.keys(table).length !== 5) return;
+  const { billId, what, toBill, tip, receipt } = table;
+  if (
+    !paymentIdField(billId) ||
+    !paymentAmount(toBill) ||
+    tip !== "0.00" ||
+    !object(what) ||
+    Object.keys(what).length !== 1 ||
+    what.kind !== "everything" ||
+    !object(receipt) ||
+    Object.keys(receipt).length !== 3 ||
+    receipt.kind !== "email"
   )
     return;
-  const { expectedTotal } = collection;
+  const { email, language } = receipt;
   if (
-    typeof expectedTotal === "string" &&
-    MONEY.test(expectedTotal) &&
-    expectedTotal.at(-3) === "."
+    typeof email !== "string" ||
+    email.length > 320 ||
+    !isValidEmail(email) ||
+    typeof language !== "string" ||
+    !/^[a-zA-Z0-9-]{2,35}$/.test(language)
   )
-    return { submissionId, expectedTotal };
+    return;
+  return {
+    submissionId,
+    table: {
+      billId,
+      what: { kind: "everything" },
+      toBill,
+      tip,
+      receipt: { kind: "email", email, language },
+    },
+  };
 }
 
 type PublicView = Pick<
@@ -387,7 +432,7 @@ export function createCustomerMenuApp(
         if (!pass) return c.json({ error: { code: "pass.invalid", params: {} } }, 401);
         const resultBody = await readOrderBody(65536);
         if (resultBody instanceof Response) return resultBody;
-        const press = collectionPress(resultBody.body, stopId);
+        const press = paymentPress(resultBody.body, stopId);
         if (!press) return invalid();
         const wait = waitForPass(pass);
         if (wait) return busy(wait);
