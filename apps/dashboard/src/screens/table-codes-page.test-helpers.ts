@@ -1,0 +1,99 @@
+import { userEvent } from "vitest/browser";
+import type {
+  DashboardPermissionContinuation,
+  TableCodesProvider,
+  TableCodesZone,
+} from "@waitron/dashboard-kit";
+import { mountWidget } from "../widgets/test-helpers.js";
+import type { TableCodesPage } from "./table-codes-page.js";
+import "./table-codes-page.js";
+
+export const words = (element: Element) => element.textContent!.replace(/\s+/g, " ").trim();
+
+const zone = (name: string, more: Partial<TableCodesZone> = {}): TableCodesZone => ({
+  id: name.toLowerCase(),
+  name,
+  departmentName: "Restaurant",
+  mode: "once_seated",
+  paidBeforeSending: false,
+  tableCount: 3,
+  hours: [],
+  settingsHref: "/venue-operations",
+  floorPlanHref: "/floor-plans",
+  ...more,
+});
+
+/** The page with Bar and Terrace on, Garden off and Kiosk paid first, over a box holding `codes`. */
+export async function openPaper({
+  codes = { bar: ["1", "2", "3"], terrace: ["20", "21"] } as Record<string, string[]>,
+  lastSavedZoneId = null as string | null,
+  permissionContinuation = undefined as DashboardPermissionContinuation | undefined,
+  ...calls
+}: Partial<TableCodesProvider> & {
+  codes?: Record<string, string[]>;
+  lastSavedZoneId?: string | null;
+  permissionContinuation?: DashboardPermissionContinuation;
+} = {}) {
+  const provider: TableCodesProvider = {
+    watch(publish) {
+      const zones = [
+        zone("Bar"),
+        zone("Terrace"),
+        zone("Garden", { mode: "off" }),
+        zone("Kiosk", { paidBeforeSending: true }),
+      ];
+      publish({ address: "ready", zones });
+      return () => {};
+    },
+    save: async () => {},
+    readCodes: async (ids) => ids.map((zoneId) => ({ zoneId, tables: codes[zoneId] ?? [] })),
+    print: async () => "printed",
+    replace: async () => {},
+    ...calls,
+  };
+  const { el } = await mountWidget<TableCodesPage>("dashboard-table-codes-page", {
+    provider,
+    lastSavedZoneId,
+    permissionContinuation,
+  });
+  await el.updateComplete;
+  const root = el.shadowRoot!;
+  const pageButton = (label: string) =>
+    [...root.querySelectorAll("wt-button")].find((button) => words(button) === label)!;
+  const shadow = (tag: string) => root.querySelector(tag)?.shadowRoot;
+  const paper = (tag: string) => {
+    const modal = () => shadow(tag)?.querySelector("wt-dialog");
+    const buttons = () => [...(modal()?.querySelectorAll("wt-form-actions wt-button") ?? [])];
+    return {
+      modal,
+      buttons: () => buttons().map(words),
+      button: (label: string) =>
+        buttons().find((button) => words(button) === label) as
+          HTMLElementTagNameMap["wt-button"] | undefined,
+      press: (label: string) =>
+        userEvent.click(buttons().find((button) => words(button) === label)!),
+      refusal: () => modal()?.shadowRoot!.querySelector("[data-error]")?.textContent?.trim(),
+    };
+  };
+  return { el, root, pageButton, paper };
+}
+
+/** A person whose sign-in for more rights succeeds. */
+export function signsIn() {
+  const asked: string[] = [];
+  const permissionContinuation: DashboardPermissionContinuation = {
+    snapshot: () => ({ accountGeneration: 1, authenticated: true, permissions: [] }),
+    subscribe: () => () => {},
+    signIn: async ({ permission }) => {
+      asked.push(permission);
+      return "signed-in";
+    },
+    takeHandOver: () => undefined,
+  };
+  return { asked, permissionContinuation };
+}
+
+export const NOT_PERMITTED = {
+  code: "authorization.not_permitted",
+  params: { permission: "venue.configure" },
+};

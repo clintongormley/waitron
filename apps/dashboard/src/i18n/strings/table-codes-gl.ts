@@ -19,4 +19,13 @@ export const galicianTableCodes = {
   "table_codes.menu_only": "Os códigos destas mesas só abren a carta.",
   "table_codes.zone_paid_first": "En {zone} cóbrase antes de enviar o pedido.",
   "table_codes.change_paid": "Cambia como se cobra en {zone}",
+  "table_codes.print_title": "Imprime os códigos",
+  "table_codes.all_zones": "Todas as zonas",
+  "table_codes.tables": "Mesas",
+  "table_codes.all": "Todas",
+  "table_codes.print_count": "Imprime {count} códigos",
+  "table_codes.print_count_one": "Imprime 1 código",
+  "table_codes.replace_title": "Substituír todos os códigos?",
+  "table_codes.replace_body": "Todos os códigos xa impresos deixarán de funcionar.",
+  "table_codes.replace_confirm": "Substitúe todos os códigos",
 } satisfies Partial<Record<StringKey, string>>;

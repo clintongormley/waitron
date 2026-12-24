@@ -29,6 +29,7 @@ import { parentLink, parentLinkStyles } from "../widgets/parent-link.js";
 import "../widgets/status-dot.js";
 import type { StatusDotTone } from "../widgets/status-dot.js";
 import { titleRowStyles } from "../widgets/title-row.js";
+import "./table-codes-print-dialog.js";
 import "./table-codes-zone-dialog.js";
 
 const CLOUD_PATH = "/cloud";
@@ -90,6 +91,8 @@ export class TableCodesPage extends LitElement {
 
   @state() private view: TableCodesView | null = null;
   @state() private readError?: TableReadError;
+  /** The Print window, and the zone it opens on: null for All zones. */
+  @state() private printing?: { zoneId: string | null };
   #stop?: () => void;
 
   override disconnectedCallback() {
@@ -121,8 +124,9 @@ export class TableCodesPage extends LitElement {
       void this.address?.write({ orderingZone: null }, true);
   }
 
-  /** The Print window goes here. */
-  readonly #openPrint = () => {};
+  readonly #openPrint = () => {
+    this.printing = { zoneId: this.lastSavedZoneId };
+  };
 
   /** The question before replacing goes here. */
   readonly #openReplace = () => {};
@@ -243,6 +247,20 @@ export class TableCodesPage extends LitElement {
     );
   }
 
+  #printWindow() {
+    return this.printing
+      ? html`<dashboard-table-codes-print-dialog
+          .zones=${this.view?.zones.filter(isOn) ?? []}
+          .zoneId=${this.printing.zoneId}
+          .provider=${this.provider}
+          .permissionContinuation=${this.permissionContinuation}
+          @closed=${() => {
+            this.printing = undefined;
+          }}
+        ></dashboard-table-codes-print-dialog>`
+      : nothing;
+  }
+
   override render() {
     return html`${parentLink({
         href: "/ways-to-order",
@@ -263,7 +281,7 @@ export class TableCodesPage extends LitElement {
               >
             </div>`
           : nothing
-      }${this.#zoneWindow()}`;
+      }${this.#zoneWindow()}${this.#printWindow()}`;
   }
 }
 

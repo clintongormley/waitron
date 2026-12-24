@@ -19,6 +19,15 @@ export const catalanTableCodes = {
   "table_codes.menu_only": "Els codis d’aquestes taules només obren la carta.",
   "table_codes.zone_paid_first": "A {zone} es cobra abans d’enviar la comanda.",
   "table_codes.change_paid": "Canvia com es cobra a {zone}",
+  "table_codes.print_title": "Imprimeix els codis",
+  "table_codes.all_zones": "Totes les zones",
+  "table_codes.tables": "Taules",
+  "table_codes.all": "Totes",
+  "table_codes.print_count": "Imprimeix {count} codis",
+  "table_codes.print_count_one": "Imprimeix 1 codi",
+  "table_codes.replace_title": "Vols substituir tots els codis?",
+  "table_codes.replace_body": "Tots els codis ja impresos deixaran de funcionar.",
+  "table_codes.replace_confirm": "Substitueix tots els codis",
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianTableCodes = {
@@ -27,4 +36,8 @@ export const valencianTableCodes = {
   "table_codes.to_print": "Per a imprimir els codis",
   "table_codes.replace": "Substituïx tots els codis…",
   "table_codes.menu_only": "Els codis d’estes taules només obrin la carta.",
+  "table_codes.print_title": "Imprimix els codis",
+  "table_codes.print_count": "Imprimix {count} codis",
+  "table_codes.print_count_one": "Imprimix 1 codi",
+  "table_codes.replace_confirm": "Substituïx tots els codis",
 } satisfies Partial<Record<StringKey, string>>;
