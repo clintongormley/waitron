@@ -1,3 +1,4 @@
+import { scanTable } from "./testing/guest-scan.js";
 import { guestBuild } from "./testing/guest-build.js";
 import { createCustomerMenuApp } from "./customer-menu-public.js";
 import { createPublicMenuView } from "./customer-menu-public-view.js";
@@ -466,6 +467,74 @@ it.each(["clock", "stepdown"])("defers issuance when %s stops a lookup in flight
   holds = false;
   expect(await settlePendingBillPayments(loop)).toMatchObject({ received: 1, errors: [] });
   expect(fiscalRecordCount(venue, workingOrderId)).toBe(1);
+});
+
+it("keeps a late table link hidden after Stop and settles once on restart without callbacks", async () => {
+  const { tableId, tabId: workingOrderId } = await seatedWith(venue, "Octopus");
+  const { ring, pass } = await scanTable(venue.db, tableId);
+  const deps = {
+    db: venue.db,
+    cfg: venue.cfg,
+    backend: venue.backend,
+    clock: venue.clock,
+    admission: testTradingAdmission(),
+    invoiceEmailAvailable: async () => true,
+  };
+  const page = {
+    state: "pending" as const,
+    checkoutId: randomUUID(),
+    declined: true,
+    url: "https://example.org/pay",
+  };
+  const lookup = vi
+    .fn<PolledPaymentProvider["lookup"]>()
+    .mockResolvedValueOnce(page)
+    .mockResolvedValue({ state: "paid", checkoutId: page.checkoutId, externalRef: randomUUID() });
+  const provider: PolledPaymentProvider = {
+    provider: "sumup",
+    lookup,
+    cancel: async () => "unresolved",
+    initiate: async ({ paymentRef }) => {
+      await refreshOnlinePayment(deps, provider, workingOrderId, paymentRef, "back");
+      return page;
+    },
+  };
+  const start = await startOnlinePayment(
+    deps,
+    venue.cfg,
+    {
+      workingOrderId,
+      submissionId: randomUUID(),
+      applied: decimal("20.00"),
+      tip: decimal("0"),
+      receiptEmail: "guest@example.org",
+      visit: { ring, pass, language: "en" },
+    },
+    provider,
+    "https://example.org",
+  );
+  expect(start).toEqual({ state: "waiting" });
+  expect(await venue.db.select().from(billPayments)).toMatchObject([{ state: "pending" }]);
+  expect(await venue.db.select().from(payments)).toMatchObject([
+    { cancelRequestedAt: expect.any(String), checkoutId: page.checkoutId },
+  ]);
+  const directory = await mkdtemp(join(tmpdir(), "table-checkout-"));
+  try {
+    venue.db.run(sql`vacuum into ${join(directory, "venue.db")}`);
+    const store = await openVenueDatabase(directory);
+    try {
+      const db = store.venue;
+      const run = () =>
+        settlePendingBillPayments({ ...deps, db, onlineProvider: async () => provider });
+      expect(await run()).toMatchObject({ received: 1, errors: [] });
+      expect(await run()).toMatchObject({ received: 0, errors: [] });
+      expect(fiscalRecordCount({ db }, workingOrderId)).toBe(1);
+    } finally {
+      await store.close();
+    }
+  } finally {
+    await rm(directory, { recursive: true });
+  }
 });
 
 it("a stopped table checkout leaves ten minutes for the next attempt", async () => {
