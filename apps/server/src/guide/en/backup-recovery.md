@@ -226,7 +226,7 @@ copies if the refusal persists.
 If the continuous copy stops or is refused, open [Backups](backups.md#bucket-copy) for the reason and
 the available steps.
 
-If the bell or **Box status** says old copies in your backup location or on the standby box are not being
+If the bell or **Box status** says old copies in your backup location or on the spare box are not being
 tidied, they are being kept. Waitron retries daily while the copy is running normally and clears the
 warning when it finds the marker. To request a
 fresh marker sooner, a Manager or Admin can use **Box status**, **Restart the box** when you are not

@@ -23,7 +23,7 @@ const connectionCa = {
   operator:
     "Aquest servidor utilitza un certificat instal·lat per separat que aquesta pàgina no pot substituir.",
   serverOnly:
-    "Aquesta pàgina no pot reparar la connexió segura d’un servidor en espera. Apaga’l i torna’l a engegar. En arrencar, renova el certificat si ja no coincideix amb el nom o l’adreça del servidor.",
+    "Aquesta pàgina no pot reparar la connexió segura d’un servidor de reserva. Apaga’l i torna’l a engegar. En arrencar, renova el certificat si ja no coincideix amb el nom o l’adreça del servidor.",
   javascript:
     "Activa JavaScript al navegador i torna a carregar la pàgina per utilitzar aquestes opcions.",
   check: "Torna-ho a comprovar",
@@ -70,7 +70,7 @@ export const CONNECTION_TEXT = {
     operator:
       "Este servidor usa un certificado instalado por separado que esta páxina non pode substituír.",
     serverOnly:
-      "Esta páxina non pode reparar a conexión segura dun servidor en espera. Apágao e volve acendelo. Ao arrancar, renova o certificado se xa non coincide co nome ou co enderezo do servidor.",
+      "Esta páxina non pode reparar a conexión segura dun servidor de reserva. Apágao e volve acendelo. Ao arrancar, renova o certificado se xa non coincide co nome ou co enderezo do servidor.",
     javascript: "Activa JavaScript no navegador e volve cargar a páxina para usar estas opcións.",
     check: "Comproba de novo",
     stop: "Detén",
@@ -109,7 +109,7 @@ export const CONNECTION_TEXT = {
     operator:
       "Este servidor utilitza un certificat instal·lat per separat que esta pàgina no pot substituir.",
     serverOnly:
-      "Esta pàgina no pot reparar la connexió segura d’un servidor en espera. Apaga’l i torna’l a encendre. En arrancar, renova el certificat si ja no coincidix amb el nom o l’adreça del servidor.",
+      "Esta pàgina no pot reparar la connexió segura d’un servidor de reserva. Apaga’l i torna’l a encendre. En arrancar, renova el certificat si ja no coincidix amb el nom o l’adreça del servidor.",
     javascript:
       "Activa JavaScript al navegador i torna a carregar la pàgina per a utilitzar estes opcions.",
     stop: "Para",
@@ -144,7 +144,7 @@ export const CONNECTION_TEXT = {
     failed: "The connection could not be set up. This page cannot fix every certificate problem.",
     operator: "This box uses a separately installed certificate that this page cannot replace.",
     serverOnly:
-      "This page cannot repair a standby box’s secure connection. Switch the standby box off and on: as it starts, it renews a certificate that no longer matches its name or address.",
+      "This page cannot repair a spare box’s secure connection. Switch the spare box off and on: as it starts, it renews a certificate that no longer matches its name or address.",
     javascript: "Enable JavaScript in your browser, then reload this page to use these choices.",
     check: "Check again",
     stop: "Stop",
@@ -187,7 +187,7 @@ export const CONNECTION_TEXT = {
     operator:
       "Este servidor usa un certificado instalado por separado que esta página no puede sustituir.",
     serverOnly:
-      "Esta página no puede reparar la conexión segura de un servidor en espera. Apaga y enciende el servidor en espera: al arrancar, renueva el certificado si ya no coincide con su nombre o su dirección.",
+      "Esta página no puede reparar la conexión segura de un servidor de reserva. Apaga y enciende el servidor de reserva: al arrancar, renueva el certificado si ya no coincide con su nombre o su dirección.",
     javascript: "Activa JavaScript en tu navegador y recarga esta página para usar estas opciones.",
     check: "Comprobar de nuevo",
     stop: "Detener",

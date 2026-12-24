@@ -23,3 +23,15 @@ export const backupKeyExpectedText = {
   "gl-ES":
     "As novas copias de seguridade nun cartafol ou no almacenamento fóra do servidor usarán a chave de copia de seguridade 4. Os servidores que retiraches non poderán lelas. As copias antigas seguen abríndose coa túa chave mestra.",
 } as const;
+
+export const backupKeyDoneExpectedText = {
+  "en-GB": "Backups in a folder or off-box storage now use backup key 4.",
+  "es-ES":
+    "Las copias en una carpeta o en almacenamiento fuera del servidor usan ahora la clave número 4.",
+  "ca-ES":
+    "Ara les còpies en una carpeta o en emmagatzematge fora del servidor fan servir la clau número 4.",
+  "ca-ES-valencia":
+    "Ara les còpies en una carpeta o en emmagatzematge fora del servidor fan servir la clau número 4.",
+  "gl-ES":
+    "As copias de seguridade nun cartafol ou no almacenamento fóra do servidor xa usan a chave 4.",
+} as const;

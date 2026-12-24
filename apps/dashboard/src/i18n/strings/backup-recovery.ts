@@ -38,7 +38,8 @@ export const catalanBackupRecovery = {
   "backup_check.last": "Última comprovació amb la clau mestra",
   "backup_key_dialog.text":
     "Les còpies noves en una carpeta o en emmagatzematge fora del servidor faran servir la clau número {number}. Els servidors que hagis tret del local no les podran llegir. Les còpies anteriors encara s’obren amb la clau mestra.",
-  "backup_key_dialog.done": "Ara les còpies fan servir la clau número {number}.",
+  "backup_key_dialog.done":
+    "Ara les còpies en una carpeta o en emmagatzematge fora del servidor fan servir la clau número {number}.",
   "backup_key_dialog.saved_not_loaded":
     "S’han desat els canvis, però el servidor no ha pogut carregar els ajustos nous.",
   "backup_key_dialog.unconfirmed":

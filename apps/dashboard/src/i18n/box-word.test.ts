@@ -98,6 +98,12 @@ it("calls the spare box servidor de reserva in every language but English", () =
   expect(words.match(/[^"]*servidor (?:en espera|de recanvi)[^"]*/g) ?? []).toEqual([]);
 });
 
+it("calls the spare box the spare in English, never the standby", () => {
+  const english = texts("en");
+  expect(english.some(([, text]) => /\bspare box\b/.test(text))).toBe(true);
+  expect(english.filter(([, text]) => /\bstandby\b/i.test(text))).toEqual([]);
+});
+
 it("still sees the machine named beside an allowed phrase", () => {
   expect(namesTheBoxAServer("x", "Open the Servers page on the main server")).toBe(true);
   expect(namesTheBoxAServer("x", "Open Servers on the main box")).toBe(true);

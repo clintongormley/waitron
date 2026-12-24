@@ -339,7 +339,7 @@ export const ALERT_MESSAGES: Readonly<
     variants: {
       toSpare: {
         mode: "replace",
-        en: "No up-to-date copy of your data is being kept: there are no scheduled backups, and the standby box is not receiving the restaurant's data.",
+        en: "No up-to-date copy of your data is being kept: there are no scheduled backups, and the spare box is not receiving the restaurant's data.",
         es: "No se está guardando ninguna copia al día de tus datos: no hay copias de seguridad programadas, y el servidor de reserva no está recibiendo los datos del restaurante.",
         "gl-ES":
           "Non se está a gardar ningunha copia actualizada dos teus datos. Non hai copias de seguridade programadas e o servidor de reserva non recibe os datos do local.",
@@ -389,7 +389,7 @@ export const ALERT_MESSAGES: Readonly<
     variants: {
       toSpare: {
         mode: "replace",
-        en: "Old copies on the standby box are not being tidied because their marker could not be found. Waitron tries again daily while the copy is running normally.",
+        en: "Old copies on the spare box are not being tidied because their marker could not be found. Waitron tries again daily while the copy is running normally.",
         es: "No se están limpiando las copias antiguas del servidor de reserva porque no se ha encontrado su marcador. Waitron lo intenta de nuevo cada día mientras la copia funciona con normalidad.",
         "gl-ES":
           "Consérvanse as copias antigas no servidor de reserva porque non se atopou o seu marcador. Waitron volve tentalo cada día mentres funcione a copia continua.",
@@ -408,7 +408,7 @@ export const ALERT_MESSAGES: Readonly<
     variants: {
       toSpare: {
         mode: "replace",
-        en: "The copy to the standby box is paused: this box could not reach the standby for so long that it stopped copying to protect its disk. Sales continue.",
+        en: "The copy to the spare box is paused: this box could not reach the spare for so long that it stopped copying to protect its disk. Sales continue.",
         es: "La copia en el servidor de reserva está en pausa: este servidor no ha podido contactar con él durante tanto tiempo que ha dejado de copiar para proteger su disco. Las ventas continúan.",
         "gl-ES":
           "A copia no servidor de reserva está en pausa. Este servidor leva tanto tempo sen poder contactar co de reserva que deixou de copiar para protexer o seu disco. As vendas continúan.",
@@ -431,7 +431,7 @@ export const ALERT_MESSAGES: Readonly<
     variants: {
       toSpare: {
         mode: "replace",
-        en: "The copy to the standby box was refused. {reason:standby_copy_refusal}",
+        en: "The copy to the spare box was refused. {reason:standby_copy_refusal}",
         es: "Se ha rechazado la copia en el servidor de reserva. {reason:standby_copy_refusal}",
         "gl-ES": "Rexeitouse a copia no servidor de reserva. {reason:standby_copy_refusal}",
         "ca-ES": "S’ha rebutjat la còpia al servidor de reserva. {reason:standby_copy_refusal}",
@@ -446,7 +446,7 @@ export const ALERT_MESSAGES: Readonly<
     variants: {
       toSpare: {
         mode: "replace",
-        en: "The copy to the standby box has not started because this box's own configuration could not be used safely. Sales continue. This is a fault in Waitron or this box's installation, and restarting the box does not change it.",
+        en: "The copy to the spare box has not started because this box's own configuration could not be used safely. Sales continue. This is a fault in Waitron or this box's installation, and restarting the box does not change it.",
         es: "La copia en el servidor de reserva no se ha iniciado porque no se ha podido usar de forma segura la configuración del propio servidor. Las ventas continúan. Es un fallo de Waitron o de la instalación de este servidor, y reiniciar el servidor no lo cambia.",
         "gl-ES":
           "A copia no servidor de reserva non se iniciou porque non se puido usar con seguridade a configuración deste servidor. As vendas continúan. É un fallo de Waitron ou da instalación deste servidor. Reinicialo non resolve o fallo.",
@@ -469,7 +469,7 @@ export const ALERT_MESSAGES: Readonly<
     variants: {
       toSpare: {
         mode: "replace",
-        en: "The standby box is not receiving the restaurant's data: this box cannot reach it, or the standby is refusing this box. Sales continue.",
+        en: "The spare box is not receiving the restaurant's data: this box cannot reach it, or the spare is refusing this box. Sales continue.",
         es: "El servidor de reserva no está recibiendo los datos del restaurante: este servidor no consigue contactar con él, o el servidor de reserva está rechazando este servidor. Las ventas continúan.",
         "gl-ES":
           "O servidor de reserva non recibe os datos do local porque este servidor non pode contactar con el ou porque o de reserva o rexeita. As vendas continúan.",
@@ -499,7 +499,7 @@ export const ALERT_MESSAGES: Readonly<
       },
       toSpare: {
         mode: "replace",
-        en: "The copy to the standby box is not running, so new changes are not reaching the standby box. Sales continue.{reason:bucket_copy_stop}",
+        en: "The copy to the spare box is not running, so new changes are not reaching the spare box. Sales continue.{reason:bucket_copy_stop}",
         es: "La copia en el servidor de reserva no está en marcha, así que los cambios nuevos no llegan al servidor de reserva. Las ventas continúan.{reason:bucket_copy_stop}",
         "gl-ES":
           "A copia no servidor de reserva non funciona e non lle chegan cambios novos. As vendas continúan.{reason:bucket_copy_stop}",
@@ -1694,7 +1694,7 @@ export const ALERT_WORDS: Readonly<
   standby_copy_refusal: {
     words: {
       pointer_changed: {
-        en: "Another box may be writing the copy to the standby. If this box restarts, it can take over the copy from the other box.",
+        en: "Another box may be writing the copy to the spare. If this box restarts, it can take over the copy from the other box.",
         es: "Puede que otro servidor esté copiando los datos al servidor de reserva. Si este servidor se reinicia, puede tomar el relevo de la copia del otro servidor.",
         "gl-ES":
           "Pode que outro servidor estea a copiar os datos ao servidor de reserva. Este servidor pode facerse cargo da copia do outro ao reiniciarse.",

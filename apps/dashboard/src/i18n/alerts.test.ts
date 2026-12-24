@@ -814,37 +814,37 @@ describe("the copy when it goes to the standby box, not the owner's bucket", () 
     [
       "backup.stream_paused",
       {},
-      "The copy to the standby box is paused: this box could not reach the standby for so long that it stopped copying to protect its disk. Sales continue.",
+      "The copy to the spare box is paused: this box could not reach the spare for so long that it stopped copying to protect its disk. Sales continue.",
       "La copia en el servidor de reserva está en pausa: este servidor no ha podido contactar con él durante tanto tiempo que ha dejado de copiar para proteger su disco. Las ventas continúan.",
     ],
     [
       "backup.stream_bucket_unusable",
       {},
-      "The standby box is not receiving the restaurant's data: this box cannot reach it, or the standby is refusing this box. Sales continue.",
+      "The spare box is not receiving the restaurant's data: this box cannot reach it, or the spare is refusing this box. Sales continue.",
       "El servidor de reserva no está recibiendo los datos del restaurante: este servidor no consigue contactar con él, o el servidor de reserva está rechazando este servidor. Las ventas continúan.",
     ],
     [
       "backup.disabled",
       {},
-      "No up-to-date copy of your data is being kept: there are no scheduled backups, and the standby box is not receiving the restaurant's data.",
+      "No up-to-date copy of your data is being kept: there are no scheduled backups, and the spare box is not receiving the restaurant's data.",
       "No se está guardando ninguna copia al día de tus datos: no hay copias de seguridad programadas, y el servidor de reserva no está recibiendo los datos del restaurante.",
     ],
     [
       "backup.stream_stopped",
       { reason: "start_failed" },
-      "The copy to the standby box is not running, so new changes are not reaching the standby box. Sales continue. The box could not start the copy.",
+      "The copy to the spare box is not running, so new changes are not reaching the spare box. Sales continue. The box could not start the copy.",
       "La copia en el servidor de reserva no está en marcha, así que los cambios nuevos no llegan al servidor de reserva. Las ventas continúan. El servidor no ha podido iniciar la copia.",
     ],
     [
       "backup.stream_refused",
       {},
-      "The copy to the standby box was refused. No new changes from this box are reaching it.",
+      "The copy to the spare box was refused. No new changes from this box are reaching it.",
       "Se ha rechazado la copia en el servidor de reserva. No le llegan cambios nuevos de este servidor.",
     ],
     [
       "backup.stream_settings_unusable",
       {},
-      "The copy to the standby box has not started because this box's own configuration could not be used safely. Sales continue. This is a fault in Waitron or this box's installation, and restarting the box does not change it.",
+      "The copy to the spare box has not started because this box's own configuration could not be used safely. Sales continue. This is a fault in Waitron or this box's installation, and restarting the box does not change it.",
       "La copia en el servidor de reserva no se ha iniciado porque no se ha podido usar de forma segura la configuración del propio servidor. Las ventas continúan. Es un fallo de Waitron o de la instalación de este servidor, y reiniciar el servidor no lo cambia.",
     ],
   ])("words %s for the standby, never naming a bucket or the internet", (code, params, en, es) => {
@@ -861,7 +861,7 @@ describe("the copy when it goes to the standby box, not the owner's bucket", () 
       );
       expect(bucket).toContain(lang === "en" ? "old copies" : "copias antiguas");
       const spare = alertMessage("backup.stream_retention_blocked", { toSpare: true }, lang);
-      expect(spare).toContain(lang === "en" ? "standby box" : "servidor de reserva");
+      expect(spare).toContain(lang === "en" ? "spare box" : "servidor de reserva");
       expect(spare).toContain(
         lang === "en" ? "marker could not be found" : "no se ha encontrado su marcador",
       );
@@ -974,7 +974,7 @@ describe("the copy when it goes to the standby box, not the owner's bucket", () 
   it.each([
     [
       "pointer_changed",
-      "Another box may be writing the copy to the standby. If this box restarts, it can take over the copy from the other box.",
+      "Another box may be writing the copy to the spare. If this box restarts, it can take over the copy from the other box.",
       "Puede que otro servidor esté copiando los datos al servidor de reserva. Si este servidor se reinicia, puede tomar el relevo de la copia del otro servidor.",
     ],
     [

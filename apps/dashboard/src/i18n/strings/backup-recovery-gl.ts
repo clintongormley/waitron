@@ -33,7 +33,8 @@ export const galicianBackupRecovery = {
   "backup_check.last": "Última comprobación coa chave mestra",
   "backup_key_dialog.text":
     "As novas copias de seguridade nun cartafol ou no almacenamento fóra do servidor usarán a chave de copia de seguridade {number}. Os servidores que retiraches non poderán lelas. As copias antigas seguen abríndose coa túa chave mestra.",
-  "backup_key_dialog.done": "As copias de seguridade xa usan a chave {number}.",
+  "backup_key_dialog.done":
+    "As copias de seguridade nun cartafol ou no almacenamento fóra do servidor xa usan a chave {number}.",
   "master_key_refusal.no_master_key": "Este local aínda non ten chave mestra.",
   "backup_key_dialog.saved_not_loaded":
     "Gardouse a configuración, pero o servidor non puido cargala.",
