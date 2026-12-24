@@ -236,3 +236,36 @@ export function refundRequest(
     ...(fromCancel === undefined ? {} : { fromCancel }),
   };
 }
+
+export function cancelledDishes(view: GiveBackView, fill: GiveBackFill) {
+  const owed = view.lines.filter(
+    (line) =>
+      line.partOf === null &&
+      line.available &&
+      line.cancelled !== null &&
+      positive(line.cancelled.owed) &&
+      line.cancelIds.length > 0 &&
+      line.cancelIds.every((id) => fill.cancellationIds.includes(id)),
+  );
+  return {
+    lineIds: owed.map((line) => line.id),
+    amount: owed.length === 0 ? "" : sumDecimals(owed.map((line) => decimal(line.cancelled!.owed))),
+    reasonId: fill.reasonId,
+  };
+}
+
+export function collectionRefusal(view: GiveBackView) {
+  const [card] = view.ways;
+  const choice = view.choices.goodwill;
+  if (
+    choice.available &&
+    view.ways.length === 1 &&
+    card &&
+    card.way !== "cash" &&
+    !card.manual &&
+    usable(card) &&
+    positive(card.moneyLeft)
+  )
+    return null;
+  return choice.reason ?? card?.reason ?? { code: "cancel_item.refund_at_till" };
+}

@@ -9804,6 +9804,7 @@ describe("alerts in the shell", () => {
   it.each([
     ["invoice_delivery", "invoice_delivery.uncertain"],
     ["bills", "bill.excess_refund"],
+    ["bills", "bill.collection_refund_owed"],
   ])("opens a filtered-out order from both %s alert surfaces", async (area, code) => {
     history.replaceState(null, "", "/orders/status/open");
     const orderId = "e518d75c-cecf-41c3-9919-48e1dc522d0d";
@@ -9818,7 +9819,7 @@ describe("alerts in the shell", () => {
             key: code + ":sale",
             kind: "ongoing",
             code,
-            params: { invoice: "FF-16", orderId, amount: "10.00" },
+            params: { invoice: "FF-16", orderId, orderNumber: 42, amount: "10.00" },
             severity: "error",
             since: null,
             area,

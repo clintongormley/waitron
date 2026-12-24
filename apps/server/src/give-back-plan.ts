@@ -19,6 +19,7 @@ import {
 } from "@waitron/shared";
 import { refundApprovesCorrection } from "./advance-reopening.js";
 import { refusePlainRefundOfAdvance } from "./advance-taken-off.js";
+import { checkCollectionCancellation } from "./collection-cancel.js";
 import { invalid } from "./bill-allocation.js";
 import {
   checkCorrectiveDelivery,
@@ -55,6 +56,7 @@ import { anyReceivedOnEarlierDay } from "./trading-day.js";
 import "./errors.js";
 
 export interface GiveBackRequest {
+  cancelCollectionId?: string;
   purpose: GiveBackPurpose;
   /** The ticked lines, for `dishes`. */
   lineIds?: string[];
@@ -172,7 +174,11 @@ export function parseGiveBackRequest(body: Record<string, unknown>): GiveBackReq
     Object.values(allocation).some(({ count }) => count > 0)
   )
     throw invalid("allocation");
+  const id = body.cancelCollectionId;
+  if (id !== undefined && (typeof id !== "string" || !isUuid(id)))
+    throw invalid("cancelCollectionId");
   return {
+    ...(id === undefined ? {} : { cancelCollectionId: id }),
     purpose,
     amount: body.amount as string,
     extra: body.extra as string,
@@ -433,6 +439,15 @@ export async function planWithRights(
   paidOn: string;
   combinedPayments: PaymentTender[] | undefined;
 }> {
+  if (request.cancelCollectionId !== undefined)
+    await checkCollectionCancellation(
+      tx,
+      saleId,
+      request.cancelCollectionId,
+      request,
+      cents(request.amount),
+      cents(request.extra),
+    );
   const combined = request.way === "cash" && request.cashInstead === true;
   const facts = await readFacts(tx, deps, cfg, reading, saleId, device, {
     combined,

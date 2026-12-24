@@ -53,6 +53,7 @@ import {
   refusalLines,
   resultTitle,
   sumOf,
+  cancellationLines,
   type EarlierPress,
   type GivenBack,
   type RefundEnding,
@@ -109,16 +110,33 @@ export const refusalWords = (
   refusal: ReturnType<typeof refusalOf>,
   fullInvoice: boolean,
   view: GiveBackView | null,
-): string =>
-  recoveryText(refusal) ??
-  cashPayoutRefusal(refusal.code) ??
-  (fullInvoice
-    ? giveBackReasonMessage(refusal.code, currentLocale(), {
-        ...refusal,
-        fullInvoice,
-        extraOpen: view?.choices.extra.available,
-      })
-    : codeMessage(refusal.code, currentLocale(), refusal));
+): string => {
+  if (refusal.field === "cancelCollectionId") {
+    switch (refusal.reason) {
+      case "collected":
+        return codeMessage("working_order.already_collected", currentLocale());
+      case "cancelled":
+        return t("counter.collection_cancelled");
+      case "pending":
+        return t("counter.collection_pending");
+      case "refunded":
+        return t("counter.collection_refunded");
+      default:
+        return codeMessage("server.internal", currentLocale());
+    }
+  }
+  return (
+    recoveryText(refusal) ??
+    cashPayoutRefusal(refusal.code) ??
+    (fullInvoice
+      ? giveBackReasonMessage(refusal.code, currentLocale(), {
+          ...refusal,
+          fullInvoice,
+          extraOpen: view?.choices.extra.available,
+        })
+      : codeMessage(refusal.code, currentLocale(), refusal))
+  );
+};
 /** Runs `work`, keeping the till from reloading for a box update until it ends, also when the
  * device locks meanwhile and the window goes. */
 export function holdingReload<T>(host: HTMLElement, work: () => Promise<T>): Promise<T> {
@@ -602,19 +620,32 @@ export function doneStep(
   underWay: ((earlier: EarlierPress) => TemplateResult) | undefined,
   fullInvoice = false,
   receiptPrinter?: RoleEquipment,
+  cancelCollectionId?: string,
 ): { body: TemplateResult; footer?: RefundFoot } {
   step.printer ??= receiptPrinter;
   const { outcome } = step;
+  const cancelled =
+    cancelCollectionId && outcome.parts.some((part) => part.refundId || part.correctionId);
   if (underWay !== undefined) {
     return {
       body: underWay({
+        collectionCancelled: !!cancelled,
         given: givenBack(step, way),
         cash: correctionCash(outcome),
         foot: pressRefusal(step),
       }),
     };
   }
-  const body = refundResult(pressEnding(step, way, fullInvoice));
+  const ending = pressEnding(step, way, fullInvoice);
+  if (cancelled) {
+    const owed = sumOf(
+      outcome.parts
+        .filter((part) => part.state === "failed")
+        .map((part) => part.left ?? part.amount),
+    );
+    ending.now.unshift(...cancellationLines(owed));
+  }
+  const body = refundResult(ending);
   const refused = pressRefusal(step);
   const said = {
     ...refused,

@@ -207,6 +207,7 @@ export class FindBillApi extends DrawerApi {
       way: request.way,
       cashInstead: request.cashInstead,
       fromCancel: request.fromCancel,
+      cancelCollectionId: request.cancelCollectionId,
       correctiveDelivery: request.correctiveDelivery,
     } satisfies Record<keyof GiveBackRequest, unknown>;
     return this.#request(`/api/transactions/${encodeURIComponent(saleId)}/give-back`, "POST", {

@@ -100,7 +100,10 @@ export interface ErrorParams {
    * Names the FIELD, never its value: a PIN or password is exactly the kind of secret a caller can
    * mis-send.
    */
-  "management.request_invalid": { field: string; reason?: "tableOrdering" };
+  "management.request_invalid": {
+    field: string;
+    reason?: "tableOrdering" | "cancelled" | "collected" | "pending" | "refunded";
+  };
   /** The box's disk is full, so a write was refused. `restartDeletesLogs` says restarting the box
    *  deletes old logs to make room; absent, the answer says nothing about restarting. */
   "storage.disk_full": { restartDeletesLogs?: true };

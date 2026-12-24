@@ -59,9 +59,14 @@ afterEach(() => {
   localStorage.clear();
 });
 
-async function mount(api = fakeGiveBackApi(), session = new GiveBackSession(SCOPE, api)) {
+async function mount(
+  api = fakeGiveBackApi(),
+  session = new GiveBackSession(SCOPE, api),
+  cancelCollectionId?: string,
+) {
   const { el } = await mountWidget<TillGiveBackDialog>("till-give-back-dialog", {
     api,
+    cancelCollectionId,
     session,
     refunds: refundsOn(api),
     capabilities: ["take-cash", "integrated-card-payment"],
@@ -143,6 +148,123 @@ const submit = (el: TillGiveBackDialog) =>
   root(el).querySelector<HTMLElementTagNameMap["wt-button"]>("[data-submit]")!;
 const nextButton = (el: TillGiveBackDialog) =>
   root(el).querySelector<HTMLElementTagNameMap["wt-button"]>("[data-next]")!;
+it.each([
+  [undefined, codeMessage("server.internal", "en")],
+  ["collected", codeMessage("working_order.already_collected", "en")],
+  ["cancelled", "The order is cancelled."],
+  ["pending", "A refund on this order is already under way."],
+  ["refunded", "Part of this order has already been refunded."],
+])("explains a %s collection before asking for a reason", async (reason, words) => {
+  const api = withView({ ways: [CARD] });
+  const code = "management.request_invalid";
+  api.previewGiveBack.mockRejectedValue({ code, field: "cancelCollectionId", reason });
+  const { el } = await mount(api, undefined, "collection-7");
+  expect(text(root(el))).toContain(words);
+  expect(root(el).querySelector("[data-first-read-retry]")).toBeNull();
+  expect(nextButton(el)).toBeNull();
+});
+it("names collection cancellation in Basque", () => {
+  setLocale("eu-ES");
+  expect(t("counter.cancel_collection")).not.toBe(en["counter.cancel_collection"]);
+});
+
+it("refuses collection cancellation when the receipt has multiple payments", async () => {
+  const { el, api } = await mount(fakeGiveBackApi(), undefined, "collection-7");
+  expect(text(root(el))).toContain(t("cancel_item.refund_at_till"));
+  expect(api.previewGiveBack).not.toHaveBeenCalled();
+});
+
+it.each(["failed", "pending", "completed"] as const)(
+  "reports the cancelled collection when the card refund is %s",
+  async (state) => {
+    const api = withView({ ways: [{ ...CARD, extraLeft: "0.00" }] });
+    api.giveBack.mockResolvedValue({
+      parts: [{ kind: "refund", amount: "17.00", state, refundId: "refund-1" }],
+      refusal: null,
+      underWay: null,
+      rest: null,
+    });
+    const { el } = await mount(api, undefined, "collection-7");
+    await reason(el, "complaint");
+    await openRefundMethod(el);
+    submit(el).click();
+    await vi.waitFor(() => expect(root(el).querySelector("[data-outcome]")).not.toBeNull());
+    const result = text(root(el).querySelector("[data-outcome]"));
+    expect(result).toContain("The order is cancelled.");
+    expect(result.includes("You still owe the guest €17.00.")).toBe(state === "failed");
+  },
+);
+
+it.each(["failed", "pending", "completed"] as const)(
+  "reports cancellation for a %s correction without a tip",
+  async (state) => {
+    const api = withView({ ways: [{ ...CARD, extraLeft: "0.00" }] });
+    const gross = "17.00";
+    const declined = { ...UNDER_WAY, gross, moneyBack: "0.00", left: gross, fileNow: null };
+    const waiting = { ...declined, left: "0.00", pending: "17.00" };
+    api.giveBack.mockResolvedValue({
+      parts: [
+        {
+          kind: "correction",
+          amount: state === "failed" ? "0.00" : "17.00",
+          state,
+          correctionId: "c-1",
+          ...(state === "failed" ? { left: "17.00" } : {}),
+        },
+      ],
+      refusal: state === "failed" ? { code: "give_back.refund_failed", params: {} } : null,
+      underWay: state === "pending" ? waiting : null,
+      rest: null,
+    });
+    const { el } = await mount(api, undefined, "collection-7");
+    el.corrections = new InvoiceCorrectionSession(SCOPE, api);
+    await reason(el, "complaint");
+    await openRefundMethod(el);
+    submit(el).click();
+    await vi.waitFor(() =>
+      expect(root(el).querySelector("[data-outcome], till-give-back-under-way")).not.toBeNull(),
+    );
+    const words = () => text(root(el)) + text(underWay(el)?.shadowRoot ?? null);
+    expect(words()).toContain("The order is cancelled.");
+    expect(words().includes("You still owe the guest €17.00.")).toBe(state === "failed");
+    if (state !== "pending") return;
+    api.getInvoiceCorrection.mockResolvedValue(declined);
+    api.getRefundableTenders.mockResolvedValue([]);
+    api.closeInvoiceCorrection.mockResolvedValue({ ...declined, state: "discarded" });
+    inUnderWay(el, "[data-choice=check]")!.click();
+    const debt = "You still owe the guest €17.00.";
+    await vi.waitFor(() => expect(words()).toContain(debt));
+    expect(words()).not.toContain("€17.00 left to refund.");
+    inUnderWay(el, "[data-choice=cancel]")!.click();
+    const ending = () => text(inUnderWay(el, "[data-outcome]"));
+    await vi.waitFor(() => expect(ending()).toContain("The order is cancelled."));
+    expect(ending()).toContain(debt);
+  },
+);
+
+it("locks collection cancellation to the original card including the tip", async () => {
+  const { el, api } = await mount(withView({ ways: [CARD] }), undefined, "collection-7");
+  expect(heading(el)).toBe("Cancel and refund");
+  expect(amountField(el)).toBeNull();
+  const request = {
+    purpose: "goodwill",
+    amount: "17.00",
+    extra: "3.00",
+    way: CARD.way,
+    cancelCollectionId: "collection-7",
+  };
+  expect(api.previewGiveBack).toHaveBeenLastCalledWith("sale-1", request);
+  await reason(el, "complaint");
+  await openRefundMethod(el);
+  expect(root(el).querySelector("wt-switch")).toBeNull();
+  expect(text(submit(el))).toContain("Cancel and refund €20.00");
+  expect(submit(el).variant).toBe("danger");
+  expect(api.giveBack).not.toHaveBeenCalled();
+  submit(el).click();
+  await vi.waitFor(() => expect(api.giveBack).toHaveBeenCalledTimes(1));
+  expect(asksOf(el)[0]!.request).toEqual(request);
+});
+
 async function backToDetails(el: TillGiveBackDialog) {
   if (root(el).querySelector("[data-how]")) refundBackButton(el).click();
   await el.updateComplete;
@@ -2944,6 +3066,18 @@ describe("sending", () => {
       ).toBe(flag);
     },
   );
+
+  it("names the collection and full refund before the supervisor approves cancellation", async () => {
+    const api = withView({ ways: [CARD] });
+    answering(api, { needs: ["sale.refund"] });
+    const { el } = await mount(api, undefined, "collection-7");
+    el.collectionNumber = "No. 11";
+    await reason(el, "complaint");
+    await openRefundMethod(el);
+    submit(el).click();
+    await vi.waitFor(() => expect(approval(el)).not.toBeNull());
+    expect(text(approval(el)!.shadowRoot!)).toContain("No. 11 · Cancel and refund €20.00");
+  });
 
   it("lets the supervisor approve the refund from the PIN sheet", async () => {
     const api = fakeGiveBackApi();

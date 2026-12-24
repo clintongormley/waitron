@@ -117,8 +117,15 @@ export function refundedHeading(parts: readonly GivenBack[]): string {
 export const cashToHandOver = (amount: string) =>
   fill(t("give_back.uw_cash_given"), { amount: money(amount) });
 
+export function cancellationLines(left: string) {
+  const lines = [t("counter.collection_cancelled")];
+  if (positive(left)) lines.push(fill(t("counter.collection_owed"), { amount: money(left) }));
+  return lines;
+}
+
 /** What the press that left a correction under way did besides it. */
 export interface EarlierPress {
+  collectionCancelled?: boolean;
   given: GivenBack[];
   /** The cash it put in that correction. */
   cash: string;
@@ -157,6 +164,7 @@ export function correctionEnding(
     }),
     heading: refundedHeading(given),
     now: [
+      ...(earlier?.collectionCancelled ? cancellationLines(left) : []),
       ...(cash.last === null ? [] : [cashToHandOver(cash.last)]),
       ...(unrecorded ? [t("give_back.not_recorded")] : []),
     ],

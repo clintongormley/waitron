@@ -79,8 +79,14 @@ function findBillsRelation(
   includeCopies = false,
 ): SQL {
   const handover = sql`wo.status = 'settled' and wo.party_id is null and wo.collected_at is null
-    and exists(select 1 from working_order_lines wl join ticket_items ti
+    and (exists(select 1 from working_order_lines wl join ticket_items ti
       on ti.working_order_line_id = wl.id where wl.working_order_id = wo.id)
+      ${
+        workingOrderId === undefined
+          ? sql``
+          : sql`or exists(select 1 from collection_schedule cs
+        where cs.order_id = wo.id and cs.cancelled_at is null)`
+      })
     and not exists(select 1 from deferred_closures tc where tc.working_order_id = wo.id)`;
   const live = sql`wo.status in ('open', 'placed')`;
   const eligible =

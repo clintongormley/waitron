@@ -59,6 +59,11 @@ export const galicianOrderEntry = {
   "counter.slip_missing": "Resgardo da bolsa sen imprimir",
   "counter.unsent_ready_one": "Este prato non chegou á cociña. Está listo?",
   "counter.unsent_ready": "Estes pratos non chegaron á cociña. Están listos?",
+  "counter.cancel_collection": "Cancela e devolve",
+  "counter.collection_pending": "Xa hai unha devolución en curso para este pedido.",
+  "counter.collection_refunded": "Xa se devolveu parte do importe deste pedido.",
+  "counter.collection_cancelled": "O pedido está cancelado.",
+  "counter.collection_owed": "Aínda lle debes {amount} ao cliente.",
   "counter.start_now": "Comezar agora",
   "custom_item.approval_at_pay":
     "Este pedido inclúe un artigo fóra da carta. Fai falta o PIN dunha persoa que poida engadir estes artigos.",

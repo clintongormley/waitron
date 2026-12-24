@@ -183,7 +183,7 @@ export async function readCorrectionMoney(
  * (`invoice_correction.own_money_left` { correctionId, money }), nor does any advance's taken off
  * before it (`invoice_correction.advance_money_left` { correctionId, money, invoiceNumber }), a
  * cash leg comes through the correction's cash request (`invoice_correction.cash_route_only`
- * { correctionId }), the tip is zero (`invalid("tipAmount")`), no cancellation ids are named
+ * { correctionId }), the tip is zero outside a collection cancellation (`invalid("tipAmount")`), no cancellation ids are named
  * (`invalid("cancellationIds")`), and the leg fits what is left (`invoice_correction.leg_too_large` { correctionId, left }), then runs
  * {@link checkLegFileable} unless `read.fileableChecked` says the caller already has. Answers the
  * correction. Reads the correction and its money unless `read` hands them in.
@@ -197,6 +197,7 @@ export async function checkCorrectionLeg(
     method: "cash" | "card";
     appliedCents: number;
     tipCents: number;
+    collectionCancellation: boolean;
     cancellationIds: readonly string[] | undefined;
   },
   read?: CorrectionRead,
@@ -227,7 +228,7 @@ export async function checkCorrectionLeg(
   }
   if (leg.method === "cash" && link.cashRoute !== true)
     throw new AppError("invoice_correction.cash_route_only", { correctionId: correction.id });
-  if (leg.tipCents !== 0) throw invalid("tipAmount");
+  if (leg.tipCents !== 0 && !leg.collectionCancellation) throw invalid("tipAmount");
   if (leg.cancellationIds !== undefined) throw invalid("cancellationIds");
   const left =
     read?.left ?? correctionLeft(correction, await readCorrectionMoney(tx, correction.id));

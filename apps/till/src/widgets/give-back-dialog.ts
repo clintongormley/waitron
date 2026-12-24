@@ -1,6 +1,6 @@
 import { LitElement, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
-import { compareDecimal, decimal, subtractDecimal, sumDecimals } from "@waitron/shared";
+import { compareDecimal, decimal, subtractDecimal } from "@waitron/shared";
 import {
   baseStyles,
   draftScopeFor,
@@ -50,6 +50,8 @@ import {
   PURPOSES,
   blank,
   comparable,
+  cancelledDishes,
+  collectionRefusal,
   copyDraft,
   offeredWays,
   pickedTotal,
@@ -139,10 +141,12 @@ export class TillGiveBackDialog extends LitElement {
   @property({ attribute: false }) permissions: readonly string[] = [];
   @property() saleId = "";
   @property() invoiceNumber = "";
+  @property() collectionNumber = "";
   @property() orderLabel = "";
   @property() namesLocale = "";
   @property({ type: Boolean }) fullInvoice = false;
   @property({ attribute: false }) receiptPrinter?: RoleEquipment;
+  @property({ attribute: false }) cancelCollectionId?: string;
   @property({ attribute: false }) fill: GiveBackFill | null = null;
   @state() private view: GiveBackView | null = null;
   @state() private loadRefusal: Refusal | null = null;
@@ -188,7 +192,6 @@ export class TillGiveBackDialog extends LitElement {
   #lost() {
     return this.step?.kind === "lost" ? this.step : null;
   }
-  /** A write in flight keeps the window open until its answer can be shown. */
   #writing(): boolean {
     return this.sending || this.underWayNow.busy;
   }
@@ -268,6 +271,7 @@ export class TillGiveBackDialog extends LitElement {
     this.reasonsLoading = false;
   }
   #offered(purpose: GiveBackPurpose): GiveBackWay[] {
+    if (this.cancelCollectionId) return this.view!.ways;
     return offeredWays(this.view!, purpose, this.capabilities.includes("take-cash"));
   }
   #way(): GiveBackWay | undefined {
@@ -285,26 +289,19 @@ export class TillGiveBackDialog extends LitElement {
       : "0.00";
   }
   #fillIn(view: GiveBackView): void {
+    if (this.cancelCollectionId) {
+      this.loadRefusal = collectionRefusal(view);
+      if (this.loadRefusal) this.view = null;
+      else this.#choose("goodwill", { amount: view.ways[0]!.moneyLeft, extraOn: true });
+      return;
+    }
     const fill = this.fill;
     if (fill === null || this.#filled || this.step !== null || !view.choices.dishes.available)
       return;
     this.#filled = true;
-    const owed = view.lines.filter(
-      (line) =>
-        line.partOf === null &&
-        line.available &&
-        line.cancelled !== null &&
-        positive(line.cancelled.owed) &&
-        line.cancelIds.length > 0 &&
-        line.cancelIds.every((id) => fill.cancellationIds.includes(id)),
-    );
-    this.#filledLines = owed.map((line) => line.id);
-    this.#choose("dishes", {
-      lineIds: owed.map((line) => line.id),
-      amount:
-        owed.length === 0 ? "" : sumDecimals(owed.map((line) => decimal(line.cancelled!.owed))),
-      reasonId: fill.reasonId,
-    });
+    const draft = cancelledDishes(view, fill);
+    this.#filledLines = draft.lineIds;
+    this.#choose("dishes", draft);
   }
   #choose(purpose: GiveBackPurpose, filled: Partial<Draft> = {}): void {
     const offered = this.#offered(purpose);
@@ -325,14 +322,15 @@ export class TillGiveBackDialog extends LitElement {
     void this.#preview();
   }
   #back(): void {
+    const proceed = this.cancelCollectionId ? this.#findBill : () => this.#toChoice();
     if (!this.#scope!.isDirty()) {
-      this.#toChoice();
+      proceed();
       return;
     }
     void this.#leave!.request({
       scopes: [this],
       reason: "navigation",
-      proceed: () => this.#toChoice(),
+      proceed,
     });
   }
   #toChoice(): void {
@@ -396,6 +394,7 @@ export class TillGiveBackDialog extends LitElement {
     if (purpose === null || !this.#chosen() || this.#errors().has("amount")) return null;
     const request = refundRequest(purpose, draft, this.#extra(), fill, this.#filledLines, view!);
     if (purpose === "extra") request.amount = refundMaximum(this.#way()!.extraLeft, request.amount);
+    if (this.cancelCollectionId) request.cancelCollectionId = this.cancelCollectionId;
     return request;
   }
   async #preview(): Promise<void> {
@@ -618,8 +617,6 @@ export class TillGiveBackDialog extends LitElement {
       ? `${text} ${t("give_back.nothing_given")}`
       : text;
   }
-  /** Check again on an outcome: asks about the card refund it waits for and, once that is through,
-   * sends the rest. */
   #checkAgain(step: Extract<Step, { kind: "done" }>): Promise<void> {
     const { saleId, session } = this;
     return this.#send({
@@ -715,6 +712,9 @@ export class TillGiveBackDialog extends LitElement {
     if (!this.choosingWay) void this.#feedback.focus(this.shadowRoot!);
   }
   #details(view: GiveBackView, purpose: GiveBackPurpose) {
+    const blocked = this.#refusal();
+    if (blocked?.field === "cancelCollectionId")
+      return { body: refundReadNotice(blocked, this.fullInvoice) };
     const limit = this.#limit();
     const own = this.#errors(true);
     const shownOwn = this.#feedback.attempted ? own : new Map<Field, string>();
@@ -727,6 +727,7 @@ export class TillGiveBackDialog extends LitElement {
         purpose,
         view,
         draft: this.draft,
+        fixed: !!this.cancelCollectionId,
         amountTyped: this.amountTyped,
         namesLocale: this.namesLocale,
         allocation: this.#answer()?.parts.find((part) => part.kind === "correction")?.allocation,
@@ -750,7 +751,7 @@ export class TillGiveBackDialog extends LitElement {
         onRetry: () => this.#loadReasons(),
       }),
       footer: refundDetailsActions(
-        this.draft.amount,
+        this.cancelCollectionId ? moneyPlus(this.draft.amount, this.#extra()) : this.draft.amount,
         own.has("amount") || errors.has("amount"),
         shownOwn.size === 0 && !own.has("reason") && !own.has("note"),
         shownOwn.size > 0,
@@ -793,7 +794,7 @@ export class TillGiveBackDialog extends LitElement {
         onChoose: (way) => this.#chooseWay(way),
         reasonText: this.#waitText,
       })}
-      ${this.#billExcess ? nothing : refundTip(purpose, way, this.draft.extraOn, (extraOn) => this.#set({ extraOn }))}
+      ${this.cancelCollectionId || this.#billExcess ? nothing : refundTip(purpose, way, this.draft.extraOn, (extraOn) => this.#set({ extraOn }))}
       ${correctiveLine(
         answer?.corrective,
         this.draft.corrective,
@@ -814,6 +815,7 @@ export class TillGiveBackDialog extends LitElement {
         waiting || !this.#chosen() || invalidAmount,
         () => void this.#confirm(),
         left,
+        this.cancelCollectionId,
       ),
     };
   }
@@ -862,6 +864,7 @@ export class TillGiveBackDialog extends LitElement {
       underWay === null ? undefined : (earlier) => this.#underWay(underWay, earlier),
       this.fullInvoice,
       this.receiptPrinter,
+      this.cancelCollectionId,
     );
   }
   #underWayOf(step: Step | null): InvoiceCorrectionView | null {
@@ -922,10 +925,11 @@ export class TillGiveBackDialog extends LitElement {
       this.choosingWay,
       underWay,
       {
+        collection: this.cancelCollectionId ? this.collectionNumber : undefined,
         receipt: this.invoiceNumber,
         place: this.orderLabel,
         amount: this.draft.amount,
-        extra: purpose !== null && this.choosingWay ? this.#extra() : "0.00",
+        extra: purpose ? this.#extra() : "0.00",
       },
       panelResult(this.step, underWay, this.underWayNow.title),
     );
@@ -964,7 +968,7 @@ export class TillGiveBackDialog extends LitElement {
         this.approvers === null
           ? nothing
           : html`<till-supervisor-override-dialog
-              .sheet=${{ heading: t("give_back.approval_title"), prompt: t(approvalPrompt(this.#request()?.cashInstead === true || this.#lost()?.cashInstead === true, this.approval?.rights)) }}
+              .sheet=${{ heading: this.cancelCollectionId ? [this.collectionNumber, fill(t("cancel_item.refund"), { amount: money(moneyPlus(this.draft.amount, this.#extra())) })].filter(Boolean).join(" · ") : t("give_back.approval_title"), prompt: t(approvalPrompt(this.#request()?.cashInstead === true || this.#lost()?.cashInstead === true, this.approval?.rights)) }}
               .authorizers=${this.approvers}
               .error=${this.pinError}
               .coverUnderlay=${this.#coverRefund}
@@ -973,7 +977,6 @@ export class TillGiveBackDialog extends LitElement {
                 if (this.sending) return;
                 this.approvers = null;
                 this.approval = undefined;
-                // A first send refused for its PIN wrote nothing, so cancelling forgets it.
                 try {
                   this.session.abandon(this.saleId);
                 } catch {

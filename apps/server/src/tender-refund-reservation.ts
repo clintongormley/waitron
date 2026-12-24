@@ -231,6 +231,7 @@ async function refuseBeyondPlainRoom(
 
 /** The fiscal backend and the clock reading a refund outside Correct invoice is checked with. */
 export interface RefundFiscal {
+  collectionCancellation?: boolean;
   backend: FiscalBackend;
   reading: TrustedReading;
 }
@@ -530,6 +531,7 @@ export async function reserveTenderRefund(
             method: method as "cash" | "card",
             appliedCents: appliedAmount,
             tipCents: tipAmount,
+            collectionCancellation: fiscal.collectionCancellation === true,
             cancellationIds,
           },
           correctionRead,

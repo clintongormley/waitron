@@ -135,6 +135,7 @@ export function refundDetails(
     view: GiveBackView;
     draft: Draft;
     /** Whether the amount was typed on since it was filled in: until then the first key replaces it. */
+    fixed?: boolean;
     amountTyped: boolean;
     limit: string;
     reserveError: string;
@@ -185,9 +186,9 @@ export function refundDetails(
         reasonError: errors.get("reason") ?? "",
         noteError: errors.get("note") ?? "",
       })}
-      ${amount.field} ${amount.pad}
+      ${options.fixed ? nothing : html`${amount.field} ${amount.pad}`}
       ${
-        purpose === "dishes" || errors.has("amount")
+        options.fixed || purpose === "dishes" || errors.has("amount")
           ? nothing
           : html`<p class="muted" data-up-to>
               ${fill(t("give_back.up_to"), { amount: options.limit })}
@@ -241,6 +242,7 @@ export function refundMethodActions(
   disabled: boolean,
   submit: () => void,
   left: string | null,
+  cancelCollectionId?: string,
 ) {
   return html`<wt-form-actions .error=${error}>
       ${
@@ -255,11 +257,11 @@ export function refundMethodActions(
     <wt-button
       data-submit
       ${ignoreEarlyPress()}
-      .variant=${ready ? "primary" : "secondary"}
+      .variant=${ready ? (cancelCollectionId ? "danger" : "primary") : "secondary"}
       .loading=${busy}
       .disabled=${busy || disabled}
       @click=${submit}
-      >${amount === null ? t("give_back.submit_any") : refundText(amount)}</wt-button
+      >${amount === null ? t("give_back.submit_any") : cancelCollectionId ? fill(t("cancel_item.refund"), { amount }) : refundText(amount)}</wt-button
     >`;
 }
 
@@ -273,7 +275,7 @@ export function refundPanelHeadings(
   purpose: GiveBackPurpose | null,
   choosingWay: boolean,
   underWay: boolean,
-  ticket: { receipt: string; place: string; amount: string; extra: string },
+  ticket: { collection?: string; receipt: string; place: string; amount: string; extra: string },
   result: StringKey | undefined,
 ) {
   const refund = t("give_back.title");
@@ -288,13 +290,16 @@ export function refundPanelHeadings(
       subtitle: withContext(receipt, place),
       wrapBack: true,
     };
-  const details = t(`give_back.${purpose}`);
+  const { collection } = ticket;
+  const details =
+    collection !== undefined ? t("counter.cancel_collection") : t(`give_back.${purpose}`);
   if (!choosingWay)
     return {
       heading: details,
-      backLabel: refund,
+      backLabel: ticket.collection || refund,
       backName: null,
-      subtitle: withContext(refund, receipt),
+      subtitle:
+        collection !== undefined ? withContext(collection, place) : withContext(refund, receipt),
       wrapBack: false,
     };
   const amount = typedMoney(ticket.amount);

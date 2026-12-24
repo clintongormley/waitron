@@ -7,6 +7,7 @@ import {
 import { and, desc, eq, inArray, isNotNull, isNull, ne, notExists, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import {
+  collectionSchedule,
   invoiceDeliveries,
   outgoingMail,
   readLiveSeriesIdTx,
@@ -26,7 +27,12 @@ import {
   type Decimal,
   type SaleId,
 } from "@waitron/shared";
-import { correctiveRequestKey, readEmailNow, sendFiledCorrective } from "./corrective-delivery.js";
+import {
+  correctiveRequestKey,
+  emailTransportNow,
+  readEmailNow,
+  sendFiledCorrective,
+} from "./corrective-delivery.js";
 import { recordUnsentInvoiceDelivery, reserveInvoiceDelivery } from "./invoice-delivery.js";
 import { invoiceDeliveryMailJoin } from "./invoice-delivery-status.js";
 import type { InvoiceCorrectionDeps } from "./invoice-corrections.js";
@@ -195,13 +201,22 @@ export async function readCorrectionReceiptPrint(
   );
 }
 
+async function correctsCancelledCollection(tx: Transaction, saleId: SaleId) {
+  const original = alias(sales, "original");
+  const [schedule] = await tx
+    .select({ cancelledAt: collectionSchedule.cancelledAt })
+    .from(sales)
+    .innerJoin(original, eq(original.id, sales.correctsSaleId))
+    .innerJoin(collectionSchedule, eq(collectionSchedule.orderId, original.workingOrderId))
+    .where(eq(sales.id, saleId));
+  return schedule?.cancelledAt != null;
+}
+
 /**
  * Sends a filed full invoice's corrective the way `request` holds ({@link sendFiledCorrective}).
- * A receipt's corrective goes one way, never two. With a person asking (`personAsked`), its
- * original is queued on the receipt printer of `cfg`'s device when its profile may print receipts
- * and one resolves; when nothing was queued, it is emailed where {@link emailCorrectiveReceipt}
- * finds an email can go. With no person asking, the email comes first and the print second. Either
- * way, with a device, it is recorded as not delivered when neither was queued. With no device, an
+ * A cancelled collection's guest is away from the till, even when staff request the refund.
+ * Keep an unsent correction visible for that guest. Counter paper cannot reach them.
+ * For other receipts, with a device, record a failed delivery if neither method works. Without a device, an
  * email that cannot go now is recorded as unsent, and with no address the corrective is printed only
  * when `venue` is given, on its receipt printer, and recorded as not delivered when that is none.
  */
@@ -230,6 +245,7 @@ export async function deliverPartialCorrective(
       request.delivery ?? undefined,
     );
   else {
+    const cancelled = await correctsCancelledCollection(tx, saleId);
     const email = async () =>
       (await optionalDocument(tx, "emailCorrectiveReceipt", saleId, () =>
         emailCorrectiveReceipt(
@@ -237,10 +253,17 @@ export async function deliverPartialCorrective(
           deps,
           saleId,
           { requestKey: correctiveRequestKey(request.id), personId: request.requestedBy },
-          { recordUnsent: cfg.origin.deviceId === null },
+          {
+            cancelledCollection: cancelled,
+            recordUnsent: cancelled || cfg.origin.deviceId === null,
+          },
         ),
       )) === true;
-    if (!request.personAsked && (await email())) return;
+    if ((cancelled || !request.personAsked) && (await email())) return;
+    if (cancelled) {
+      await recordReceiptUndelivered(tx, saleId, request.requestedBy);
+      return;
+    }
     if (!isDeviceConfig(cfg)) {
       if (request.venue !== undefined)
         await printOnVenueReceiptPrinter(
@@ -265,18 +288,15 @@ export async function deliverPartialCorrective(
 }
 
 /**
- * Where a receipt's corrective of `correctedSaleId` is emailed: an address that sale was emailed to
- * or, when it is a replacement, the receipt it replaced. A sent attempt's address comes before one
- * not sent, then the corrected sale's own before the replaced receipt's, then the newest attempt's.
- * Any email attempt counts, a copy's included, except to an address the mailer refused for either
- * sale. With it, whether this box can email it now, its email contact read from `contactSaleId`;
- * null when there is no such address.
+ * A collection cancellation uses only the original receipt address and needs no department contact.
+ * Other corrections can also use copies. Skip addresses refused by the mailer.
  */
 export async function correctiveReceiptEmail(
   tx: Transaction,
   deps: Pick<InvoiceCorrectionDeps, "invoiceEmailAvailable">,
   correctedSaleId: string,
   contactSaleId: string,
+  cancelledCollection = false,
 ): Promise<{ recipient: string; emailAvailable: boolean } | null> {
   const corrected = alias(sales, "corrected");
   const attempts = await tx
@@ -295,7 +315,12 @@ export async function correctiveReceiptEmail(
       ),
     )
     .leftJoin(outgoingMail, invoiceDeliveryMailJoin)
-    .where(eq(corrected.id, correctedSaleId))
+    .where(
+      and(
+        eq(corrected.id, correctedSaleId),
+        cancelledCollection ? eq(invoiceDeliveries.designation, "original") : undefined,
+      ),
+    )
     .orderBy(
       sql`${invoiceDeliveries.status} = 'sent' desc`,
       desc(eq(invoiceDeliveries.saleId, corrected.id)),
@@ -313,7 +338,9 @@ export async function correctiveReceiptEmail(
   if (recipient == null) return null;
   return {
     recipient,
-    emailAvailable: (await readEmailNow(tx, deps, contactSaleId)).emailAvailable,
+    emailAvailable: cancelledCollection
+      ? await emailTransportNow(tx, deps)
+      : (await readEmailNow(tx, deps, contactSaleId)).emailAvailable,
   };
 }
 
@@ -328,14 +355,20 @@ export async function emailCorrectiveReceipt(
   deps: Pick<InvoiceCorrectionDeps, "invoiceEmailAvailable">,
   saleId: SaleId,
   request: { requestKey: string; personId: string },
-  opts: { recordUnsent?: boolean } = {},
+  opts: { recordUnsent?: boolean; cancelledCollection?: boolean } = {},
 ): Promise<boolean> {
   const [corrective] = await tx
     .select({ correctsSaleId: sales.correctsSaleId })
     .from(sales)
     .where(eq(sales.id, saleId));
   if (corrective?.correctsSaleId == null) return false;
-  const email = await correctiveReceiptEmail(tx, deps, corrective.correctsSaleId, saleId);
+  const email = await correctiveReceiptEmail(
+    tx,
+    deps,
+    corrective.correctsSaleId,
+    saleId,
+    opts.cancelledCollection,
+  );
   if (email === null) return false;
   const { recipient } = email;
   if (!email.emailAvailable) {

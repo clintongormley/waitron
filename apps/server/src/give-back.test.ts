@@ -9,6 +9,7 @@ import {
   updateAdjustmentReason,
 } from "@waitron/adjustments";
 import {
+  collectionSchedule,
   deviceProfiles,
   devices,
   floorZones,
@@ -89,7 +90,8 @@ import {
 } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { enrolDeviceForTest } from "./testing/enrol.js";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
-import { letTheTillPrintReceipts } from "./testing/receipt-printing-till.js";
+import { alertsOf } from "./testing/undelivered-alerts.js";
+import { letTheTillPrintReceipts, refuseSalePrints } from "./testing/receipt-printing-till.js";
 import { markDelivered, setReceiptContact } from "./testing/full-invoice-give-back.js";
 import { confineTo, personHolding } from "./testing/session-holding.js";
 import { TradingAdmission } from "./trading-admission.js";
@@ -3986,6 +3988,59 @@ describe("POST …/give-back on a card reader", () => {
       sales: before.sales + 1,
     });
   });
+
+  it.each(["email", "no contact", "offline", "offline without printer"])(
+    "records the cancelled collection receipt after repayment (%s)",
+    async (route) => {
+      await letTheTillPrintReceipts(venue);
+      const order = await tab(FIVE, { dining: "takeaway" });
+      const saleId = await pay(order, [{ reader: "34.00" }]);
+      const at = venue.clock.now().instant.toISOString();
+      const recipient = "guest@example.test";
+      await venue.db.insert(collectionSchedule).values({
+        orderId: order.billId,
+        wantedAt: at,
+        countedAt: at,
+        prepareAt: at,
+        cancelledAt: at,
+        name: "Sam",
+        email: recipient,
+        language: "en",
+      });
+      await markDelivered(venue, saleId, { medium: "email", recipient });
+      if (route === "email")
+        await markDelivered(venue, saleId, { medium: "email", recipient: "copy@example.test" });
+      if (route !== "no contact")
+        await inTx(venue, (tx) => setReceiptContact(tx, "venue@example.test"));
+      onTestFinished(() => inTx(venue, (tx) => setReceiptContact(tx)));
+      const body = await giveBody(
+        saleId,
+        ask("goodwill", "34.00", { way: await tenderOf(saleId, "card") }),
+      );
+      let online = true;
+      automaticFiling.beforePerson = async () => {
+        expect(await refundRowsOf(saleId)).toMatchObject([
+          { state: "completed", appliedAmount: 3400 },
+        ]);
+        online = !route.startsWith("offline");
+        if (route === "offline without printer") refuseSalePrints(venue);
+      };
+      onTestFinished(() => {
+        automaticFiling.beforePerson = null;
+      });
+      const app = venue.appWith({ invoiceEmailAvailable: () => Promise.resolve(online) });
+      const answer = await give(saleId, body, adminCookie, app);
+      expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+      const [correction] = await correctionsOn(saleId);
+      expect(correction).toMatchObject({ state: "filed", gross: 3400 });
+      const id = correction!.correctiveSaleId!;
+      const attempts = venue.db.all(sql`select recipient, status from invoice_deliveries
+        where sale_id=${id} and medium='email'`);
+      expect(attempts).toEqual([{ recipient, status: online ? "queued" : "failed" }]);
+      expect(correctiveJobsOf(id)).toHaveLength(0);
+      expect(await alertsOf(venue, id)).toEqual(online ? [] : ["failed"]);
+    },
+  );
 
   it("prints the corrective receipt of a reader give-back once on the till's receipt printer, opening no drawer", async () => {
     const printer = await letTheTillPrintReceipts(venue);
