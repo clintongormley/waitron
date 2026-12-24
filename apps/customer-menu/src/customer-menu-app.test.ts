@@ -53,7 +53,7 @@ function openMenu(
     cloudOrigin,
     defaultLanguage = "en",
   }: {
-    order?: { place: string; label: string; pass?: string; visit?: boolean };
+    order?: { place: string; label: string; pass?: string; visit?: boolean; tablePay?: boolean };
     address?: string;
     cloudOrigin?: string;
     defaultLanguage?: string;
@@ -1274,4 +1274,90 @@ it.each([null, "later"])("edits a shared dish (course=%s)", async (courseId) => 
   finish(Response.json({ table: {} }));
   await expect.element(page.getByText("Nothing ordered yet")).toBeVisible();
   expect(writes[1]).toMatchObject({ billId: "ours", change: { kind: "cancel" } });
+});
+
+it("reload resumes the same payment and Back stops only this table checkout", async () => {
+  const pass = crypto.randomUUID();
+  atPath("/_order/t/" + pass);
+  const navigation = vi
+    .spyOn(PerformanceNavigationTiming.prototype, "type", "get")
+    .mockReturnValue("navigate");
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    for (const prefix of ["guest-visit:", "guest-bill:", "guest-pay:"])
+      sessionStorage.removeItem(prefix + pass);
+  });
+  const starts: string[] = [];
+  const stops: string[] = [];
+  const paymentId = crypto.randomUUID();
+  const billId = crypto.randomUUID();
+  let paid = false;
+  const collection = sessionStorage.getItem("collection-checkout");
+  vi.spyOn(window, "fetch").mockImplementation(async (url, init) => {
+    if (url === "/_order/api/visits") return Response.json({ pass });
+    if (url === "/_order/api/live/garden") return new Response(null, { status: 503 });
+    if (url === "/_order/api/payments/" + paymentId)
+      return Response.json({ version: 1, state: paid ? "paid" : "waiting" });
+    if (url === "/_order/api/payments/" + paymentId + "/stop") {
+      stops.push(new Headers(init?.headers).get("Authorization")!);
+      return Response.json({ payment: { paymentId, state: "waiting" } });
+    }
+    if (url === "/_order/api/payments") {
+      starts.push(String(init?.body));
+      if (starts.length === 1) throw new TypeError("lost reply");
+      return Response.json({
+        payment: { paymentId, state: "waiting", payUrl: "https://example.org/pay" },
+      });
+    }
+    if (paid) return new Response(null, { status: 410 });
+    const label = { billId, number: 1, name: null };
+    return Response.json({
+      table: { name: "Patio", area: "Garden" },
+      ordering: { state: "open" },
+      call: "none",
+      bills: [label],
+      bill: { ...label, ...emptyBill, owed: "6.00", total: "6.00" },
+    });
+  });
+  const order = { place: "garden", label: "Patio", visit: true, tablePay: true };
+  const lunch = { ...menu, ordering: { edition: "lunch", maxQuantity: 4 } };
+  const open = () => openMenu("none", {}, lunch, undefined, undefined, { order });
+  const main = open();
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await page.getByRole("tab", { name: "Our order" }).click();
+  await expect.element(button("Pay"), { timeout: 1500 }).toBeVisible();
+  await button("Pay").click();
+  expect(page.getByRole("tab", { name: "Our order" }).query()).toBeNull();
+  await expect.element(page.getByText("Everything · €6.00")).toBeVisible();
+  await page.getByRole("textbox", { name: "Email, for your receipt" }).fill("a@example.org");
+  await button("Pay").click();
+  await expect.element(page.getByText("Request unsuccessful, please try again.")).toBeVisible();
+  main.remove();
+  document.querySelector("#customer-menu-data")!.remove();
+  navigation.mockReturnValue("reload");
+  open();
+  await expect
+    .element(page.getByRole("link", { name: "Pay" }))
+    .toHaveAttribute("href", "https://example.org/pay");
+  expect(starts).toEqual([starts[0], starts[0]]);
+  expect(JSON.parse(starts[0]!)).toEqual({
+    submissionId: expect.any(String),
+    table: {
+      billId,
+      toBill: "6.00",
+      tip: "0.00",
+      what: { kind: "everything" },
+      receipt: { kind: "email", email: "a@example.org", language: "en" },
+    },
+  });
+  await button("Back").click();
+  await expect.poll(() => stops).toEqual(["Bearer " + pass]);
+  expect(sessionStorage.getItem("collection-checkout")).toBe(collection);
+  paid = true;
+  await vi.advanceTimersByTimeAsync(10000);
+  await expect.element(page.getByText("Paid", { exact: true })).toBeVisible();
+  await expect.element(page.getByText("€6.00", { exact: true })).toBeVisible();
+  expect(starts).toHaveLength(2);
 });

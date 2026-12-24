@@ -1,3 +1,4 @@
+import type { TableCheckout } from "./table-checkout.js";
 import * as guest from "./guest-table.js";
 import "@waitron/ui/src/components/wt-notice.js";
 import { GuestBasket, basketRefresh } from "./guest-basket.js";
@@ -354,6 +355,7 @@ export class CustomerMenuPage extends LitElement {
   @property({ attribute: false }) appearance?: PreparedMenuAppearance;
   orderPass?: string;
   @property({ attribute: false }) place?: string;
+  checkout?: TableCheckout;
   @property({ attribute: false }) table?: guest.GuestTable;
   @state() chooseBill = false;
   @property({ attribute: false }) area?: string;
@@ -968,7 +970,7 @@ export class CustomerMenuPage extends LitElement {
             </div>`
           : nothing
       }
-      <div ?hidden=${detail !== undefined}>
+      <div ?hidden=${detail !== undefined || this.checkout?.active}>
         <header>
           <div class="title-row">
             ${staticHtml`<${titleTag} class="menu-title" tabindex=${this.publicMenuPath ? "-1" : nothing}>${
@@ -981,9 +983,9 @@ export class CustomerMenuPage extends LitElement {
           ${place}${notice} ${bill ? nothing : search}
         </header>
         ${bill ? guest.tableTabs(this.table!, bill, menu.language, words, money, html`${search}${list}`, change) : list}
-        ${order?.bar}${guest.callBar(this.table, words)}
+        ${order?.bar}${guest.callBar(this.table, words, this.checkout?.button(this.table?.bill, words.text))}
       </div>
-      ${guest.callStatus(this.table, words)}
+      ${this.checkout?.view(words)} ${guest.callStatus(this.table, words)}
     </article>`;
   }
 }

@@ -1,3 +1,4 @@
+import { TableCheckout } from "./table-checkout.js";
 import { type MenuUnavailable, contentLanguageDisplayName, guestMenuWords } from "@waitron/shared";
 import { followTable, type DishRequest } from "./guest-table.js";
 import { guestVisit } from "./guest-visit.js";
@@ -124,6 +125,8 @@ function watchAvailability(
   const doc = page.ownerDocument;
   const { place, label } = order;
   page.place = order.visit ? undefined : label;
+  if (order.visit && order.tablePay)
+    page.checkout = new TableCheckout(guestVisit(main), () => page.requestUpdate());
   const refreshTable = order.visit
     ? followTable(
         guestVisit(main),
@@ -147,10 +150,11 @@ function watchAvailability(
   let request: AbortController | undefined;
   let issued = 0;
   let applied = 0;
-  async function refresh(selection?: string, what?: string, dish?: DishRequest) {
+  async function refresh(selection?: string, what?: string, dish?: DishRequest, poll = false) {
     const sequence = ++issued;
     request ??= new AbortController();
     const { signal } = request;
+    if (poll) void page.checkout?.refresh(signal);
     void refreshTable?.(signal, selection, what, dish);
     try {
       const response = await fetch("/_order/api/live/" + encodeURIComponent(place), {
@@ -209,8 +213,9 @@ function watchAvailability(
   function visibilityChanged() {
     stop();
     if (doc.visibilityState === "visible") {
-      void refresh();
-      timer = window.setInterval(() => void refresh(), 10_000);
+      const poll = () => void refresh(undefined, undefined, undefined, true);
+      poll();
+      timer = window.setInterval(poll, 10_000);
     }
   }
   function pressed(event: Event) {

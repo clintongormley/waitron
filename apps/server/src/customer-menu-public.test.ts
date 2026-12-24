@@ -1294,6 +1294,15 @@ it("reports only the area's live menu and availability without taking the write 
   const sharedPage = await scanPage.text();
   expect(sharedPage).toEqual(await (await ask(scans, table)).text());
   expect(sharedPage).toContain('"visit":true');
+  expect(sharedPage).not.toContain('"tablePay":true');
+  const handle = async () => null;
+  const payments = cloudApp(await guestBuild(), {
+    ...view,
+    ordering: { ...view.ordering!, visit },
+    writePayment: handle,
+    readPayment: handle,
+  });
+  expect(await (await ask(payments, table)).text()).toContain('"tablePay":true');
   expect((await scans.request(other, { method: "HEAD" })).status).toBe(200);
   expect((await ask(scans, other + "/staff")).status).toBe(404);
   expect(visit).not.toHaveBeenCalled();

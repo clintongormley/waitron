@@ -24,6 +24,7 @@ export interface GuestTable {
   sending?: string;
   ordering: { state: string; bookedFor?: string | null };
   bill?: BillLabel & {
+    payments?: import("./table-checkout.js").PhonePayment[];
     owed?: string;
     paid?: string;
     waiting?: string;
@@ -200,14 +201,15 @@ export function callStatus(
 export function callBar(
   table: GuestTable | undefined,
   { text, language }: ReturnType<typeof guestMenuWords>,
+  pay?: TemplateResult,
 ) {
-  if (!table?.call || table.call === "not_offered") return nothing;
+  if (!table || (!pay && (!table.call || table.call === "not_offered"))) return nothing;
   const bill = table.bill;
   if (bill ? !(Number(bill.owed) > 0) : !waiting(table) || table.call !== "none") return nothing;
   const what = bill ? "bill" : "waiter";
   return html`<wt-foot-button-bar class="order-bar" ?data-bill-bar=${!!bill} lang=${language}>
     ${formMessage(table.callFailed === what ? text.checkFailed! : "", "message")}
-    ${bill && table.billRequested ? html`<span>${text.requestedBill}</span>` : callButton(table, what, bill ? text.askBill! : text.waiter!, true)}
+    ${!table.call || table.call === "not_offered" ? nothing : bill && table.billRequested ? html`<span>${text.requestedBill}</span>` : callButton(table, what, bill ? text.askBill! : text.waiter!, !pay)}${pay}
   </wt-foot-button-bar>`;
 }
 

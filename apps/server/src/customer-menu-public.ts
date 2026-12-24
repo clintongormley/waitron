@@ -595,6 +595,7 @@ export function createCustomerMenuApp(
             label: table.visitor!.label,
             pass,
             visit: table.visit && true,
+            tablePay: table.visit && view.writePayment && view.readPayment && true,
           };
           return reply(
             renderMenu(snapshot.menu.language, snapshot.menu.name, "", { ...snapshot, order }),
