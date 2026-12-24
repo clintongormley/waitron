@@ -1507,7 +1507,7 @@ xeito o que pagaron no servidor anterior. Non volvas cobralo porque pagarían d�
 Tras un cambio de emerxencia ou unha restauración, abre **Máis → Busca unha conta ou tícket**.
 Toca a franxa de contas abertas e escolle o pedido en **Pedidos de mostrador**. Comproba o pagamento en SumUp.
 
-- **Sen pagar**. O cliente ten dez minutos desde que preme **Pagar**. Se xa pasaron, o pedido caduca.
+- **Sen pagar**. O cliente ten dez minutos desde que preme **Pagar**. Se xa pasaron, o pedido caduca. Volve consultar SumUp aos dez minutos porque o cliente aínda pode pagar nunha páxina aberta no servidor anterior.
 - **Pagado no servidor anterior**. Comproba se a cociña xa ten o pedido. Este servidor non envía ningún tícket á cociña.
   Introduce o número de factura anterior e toca **Pecha como pagado**, ou escolle **Non se sabe**. Non se emite outro tícket.
 

@@ -1562,6 +1562,26 @@ it("Paid closes a copied collection without charging again", async () => {
   expect(fiscalRecordCount(venue, id)).toBe(0);
 });
 
+it("Not paid waits for confirmed time to start a missing collection deadline", async () => {
+  const { workingOrderId: id, reserve } = await scheduledOrder();
+  await inTx(venue, async (tx) => {
+    await tx.update(workingOrders).set({ trustedOpenedAt: null }).where(eq(workingOrders.id, id));
+    await leaveOpenBillsForStaffTx(tx, "restore");
+  });
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    let clockHeld = true;
+    venue.app = venue.appWith({ clockUnconfirmed: () => clockHeld });
+    expect(await answerCollection(id)).toMatchObject({ code: "clock.unconfirmed" });
+    clockHeld = false;
+    expect(await answerCollection(id)).toEqual({ revision: 1 });
+    vi.setSystemTime(Date.now() + 600000);
+    await expect(reserve()).rejects.toMatchObject({ code: "working_order.not_open" });
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it("a late Not paid leaves the copied collection to expire", async () => {
   const { workingOrderId: id, deadline, reserve } = await scheduledOrder();
   await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "restore"));

@@ -41,6 +41,7 @@ export async function answerCopiedBill(
   const [order] = await tx
     .select({
       status: workingOrders.status,
+      trustedOpenedAt: workingOrders.trustedOpenedAt,
       copiedCollection: copiedCollection(sql`${workingOrders.id}`),
       revision: workingOrders.revision,
       beforeRestore: workingOrders.beforeRestore,
@@ -68,6 +69,8 @@ export async function answerCopiedBill(
   const answeredAt = nowIso();
 
   if (request.answer === "normal") {
+    const startWindow = order.copiedCollection && order.trustedOpenedAt === null;
+    if (startWindow && cfg.clockUnconfirmed?.()) throw new AppError("clock.unconfirmed", {});
     // A copied card payment with no reader row stays pending only while its bill is marked.
     await refuseBillPaymentInFlight(tx, billId, order.status);
     await tx.insert(copiedBillAnswers).values({
@@ -80,7 +83,7 @@ export async function answerCopiedBill(
     // Two updates: the trigger lets a placed bill drop its mark only with every other column unchanged.
     await tx
       .update(workingOrders)
-      .set({ beforeRestore: false })
+      .set({ beforeRestore: false, trustedOpenedAt: startWindow ? answeredAt : undefined })
       .where(eq(workingOrders.id, billId));
     await bumpBillRevision(tx, billId);
     if (order.partyId !== null) await bumpPartyRevision(tx, order.partyId);

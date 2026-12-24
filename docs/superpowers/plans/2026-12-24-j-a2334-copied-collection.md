@@ -30,10 +30,13 @@ The watcher cleared the corrections at 02:50 and the size at 02:55 in Lane J’s
 
 At 03:10 the watcher cleared a single scrolling sheet with the warning pinned above the list and the day shown for pickup outside today.
 
+At 04:34 the watcher requested conditional SumUp wording, a warning on a late answer, a second SumUp check in the guides and a fix under ten lines for a missing deadline. Only a copied collection without a confirmed opening time starts its ten minutes at Not paid, once the clock is confirmed. Record the late refund limit separately.
+
 Land-check:
-product: 65-270
-tests: 100-280
+product: 65-290
+tests: 100-310
 files:
+- docs/backlog/till.md
 - apps/server/src/collection-key.ts
 - apps/server/src/collection-view.ts
 - apps/server/src/collection-view.test.ts

@@ -29,7 +29,7 @@ export interface CopiedBillTarget extends CopiedBill {
 /** `normal` and `paid` once the box has the answer; `back` when staff went back with nothing sent,
  * or the sheet was closed for them; `stale` when the bill must be read again before anything else
  * is done with it. */
-export type CopiedBillOutcome = "normal" | "paid" | "back" | "stale";
+export type CopiedBillOutcome = "normal" | "paid" | "back" | "stale" | "collection_changed";
 
 /** Where the bill was being worked on: a table's screen, the Counter, or Find bill. */
 export type CopiedBillSurface = "table" | "counter" | "found";
@@ -104,7 +104,13 @@ export interface CopiedBillHost {
   /** Shows a bill the answer settled as any bill just paid is shown. */
   settled(billId: string, surface: "table" | "counter", invoice: TillSaleResult): void;
   /** Says what went wrong where the screen says a refusal. */
-  say(error: { code: string } | "held.reread_failed" | "copied_bill.answered_elsewhere"): void;
+  say(
+    error:
+      | { code: string }
+      | "held.reread_failed"
+      | "copied_bill.answered_elsewhere"
+      | "copied_bill.answer_not_saved",
+  ): void;
 }
 
 /** The answer route's refusals (apps/server/src/copied-bill-answer.ts), worded for this question. */
@@ -170,7 +176,7 @@ export async function askCopiedBill(
       return answer.answer === "normal" ? "normal" : "paid";
     } catch (error) {
       if ((error as { code?: unknown } | undefined)?.code === "working_order.out_of_date")
-        return "stale";
+        return bill.collection ? "collection_changed" : "stale";
       const step = answer.answer === "normal" ? "question" : "number";
       shown = refusedOn({ ...bill, step, ...(number === undefined ? {} : { number }) }, error);
     }
@@ -276,6 +282,7 @@ export class CopiedBillQuestion {
     const outcome = await askCopiedBill(this.element, api, target, asking.signal, readInsets);
     if (outcome === "back" || !still()) return false;
     if (collection) {
+      if (outcome === "collection_changed") this.host.say("copied_bill.answer_not_saved");
       collection.refresh();
       return false;
     }

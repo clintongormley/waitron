@@ -8,7 +8,8 @@ export const catalanFloor = {
     "S’anul·la la factura ({customer}) i es torna a obrir el compte.",
   "copied_bill.heading": "La taula ja ha pagat?",
   "copied_bill.guest": "El client va pagar al servidor anterior?",
-  "copied_bill.sumup": "El pagament en línia apareix a SumUp.",
+  "copied_bill.sumup": "Si el client ha pagat en línia, el pagament és a SumUp.",
+  "copied_bill.answer_not_saved": "La comanda ha canviat. No s’ha desat la teva resposta.",
   "copied_bill.until": "No ha pagat: pot pagar fins a les {time}",
   "copied_bill.unpaid": "No ha pagat",
   "copied_bill.ends": "No ha pagat: la comanda caduca",
@@ -373,6 +374,7 @@ export const catalanFloor = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianFloor = {
+  "copied_bill.answer_not_saved": "La comanda ha canviat. No s’ha guardat la teua resposta.",
   "floor.destination_extra": "{extra} no s’oferix amb {dish} a la carta d’esta taula.",
   "floor.counter_extra": "{extra} no s’oferix amb {dish} a la carta d’este taulell.",
   "copied_bill.body":

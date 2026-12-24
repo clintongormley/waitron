@@ -1379,7 +1379,7 @@ Do not take it again: that charges them twice.
 After an emergency switch or a restore, open **More → Find a bill or receipt**.
 Tap the strip of bills still open and choose the order under **Counter orders**. Check the payment in SumUp.
 
-- **Not paid**. The guest has ten minutes from pressing **Pay**. If that time has passed, the order ends.
+- **Not paid**. The guest has ten minutes from pressing **Pay**. If that time has passed, the order ends. Check SumUp again after ten minutes because the guest may still pay on a page opened on the old box.
 - **Paid on the old box**. Check whether the kitchen already has the order. This box sends no kitchen ticket.
   Enter the old invoice number and tap **Close as paid**, or choose **Not known**. No second receipt is issued.
 
