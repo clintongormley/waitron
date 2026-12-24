@@ -54,7 +54,7 @@ Searched main with `git grep` in `apps`, `packages`, `scripts`, `docs` for `tabl
 | `cloud.connect`, `nav.cloud`, `collection.active`, `action.*`, `printers.venue_stale`, `printers.delete_irreversible` | Words as they are |
 
 **Current design:** the A2373 design and its drawings in `~/waitron-campaign/receipts/a2373/draw/`, approved 24 December 2026, 16:11; the printed label, `s1` 1, 22 December. Set aside: `d2`.
-**Pieces used:** `wt-data-table` with its phone row and column chooser, `rowLinkColumn`, `wt-dialog`, `wt-modal`, `wt-form-actions`, `wt-segmented-control`, `wt-combobox`, `togglePill` (pale `derived` look), `wt-button`, `FirstListRead`, `emptyReadMessage`; in the second, `wt-switch`, `wt-number-stepper`, `wt-price-input`. **New shared pieces:** none.
+**Pieces used:** `wt-data-table` with its phone row and no column choice (the approved drawings show none), `rowLinkColumn`, `wt-dialog`, `wt-modal`, `wt-form-actions`, `wt-segmented-control`, `wt-combobox`, `togglePill` (pale `derived` look), `wt-button`, `FirstListRead`, `emptyReadMessage`; in the second, `wt-switch`, `wt-number-stepper`, `wt-price-input`. **New shared pieces:** none.
 
 ## 5. What the page assumes from A2359, A2360 and A2376 (second pull request)
 1. `GET …/table-ordering`: each zone has `mode`, `deviceId` (or null) and `devices: { id, name, profile }[]`. **`profile`, the device profile's name, is missing from K60. Please add it.**
@@ -123,15 +123,15 @@ Command: `pnpm --filter <package> exec vitest run <file> --maxWorkers=2 --report
 **Task 3. The page's address and the switch (`@waitron/dashboard`).** `zone` added to the Ways to order address in `navigation.ts`; the shell opens a new `screens/table-codes-page.ts`, so far only a title and the link above it, and hands it the sign-in. The link above the title and **Ways to order** in the sidebar clear both `way` and `zone`; today the sidebar would keep `way` and leave the person on this page. `dashboard-app.ts` has 3,982 of its 4,000 lines: put `collection` and `tableCodes` in one field, and never raise the cap.
 - `dashboard-app.search-modules.test.ts`: "keeps table codes out of navigation and direct links before they open", also with Collection open. It passes at first, so turn the switch on by hand once and see it fail. "Opens the page from its address with edit rights only." "Leaves neither the page nor the zone in the address", by the link above the title and by the sidebar, from `/ways-to-order/way/tables/zone/<id>` while the zones are still loading, so before a window covers both.
 
-**Task 4. The page.** The zones, the buttons, and the page's words. **No tables** replaces only Off. A zone that is on keeps its choice and its own window even with no planned tables, because tables added just for today have working codes. This is narrower than the design's text, which sends every zone without tables to its floor plan. An address naming a deleted zone shows the page, without the zone in the address.
+**Task 4. The page.** The zones, the buttons, and the page's words. The zones table has no column choice, so it joins the exceptions in `scripts/dashboard-table-customisation.test.ts` as "nothing to offer". **No tables** replaces only Off. A zone that is on keeps its choice and its own window even with no planned tables, because tables added just for today have working codes. This is narrower than the design's text, which sends every zone without tables to its floor plan. An address naming a deleted zone shows the page, without the zone in the address.
 - `table-codes-page.test.ts`: Off, On, Paid before sending, No tables (links to its floor plan, and Back returns here), On with no planned tables (opens its window), and Needs Cloud with the choice in small grey; Print codes… and Replace all codes… only as the design's table says; loading, Try again, and no zones at all (button **Departments and zones**); a deleted zone's address; no key shared with venue-service's words.
 
-**Task 5. A zone's window.** New `screens/table-codes-zone-dialog.ts`, address `/ways-to-order/way/tables/zone/<id>`. Closing it clears `zone` only, so the person stays on the page.
-- `table-codes-page.test.ts`: saving sends one `{ "mode": "once_seated" }` for that zone only; Save is grey until something changes; a refusal is red above the buttons with the choice kept; Back closes it; the keyboard returns to the row. A zone paid first shows one sentence, Back, and a teal button to its settings, and saves nothing. "Keeps the choice and offers the sign-in when the right to save is lost": the box answers 403, the red line shows with **Sign in for this action**, and after the sign-in the window is there with the choice still unsaved.
+**Task 5. A zone's window.** New `screens/table-codes-zone-dialog.ts`, address `/ways-to-order/way/tables/zone/<id>`. Closing it clears `zone` only, so the person stays on the page. "Codes on these tables only open the menu." shows whenever Off is chosen, also in a zone that is already off.
+- `table-codes-page.test.ts`: saving sends one `{ "mode": "once_seated" }` for that zone only; Save is grey until something changes; a refusal is red above the buttons with the choice kept; Back closes it; the keyboard returns to the row. The sentence about codes shows for Off, chosen now or before, and goes with Once a waiter seats them. A zone paid first shows one sentence, Back, and a teal button to its settings, and saves nothing. "Keeps the choice and offers the sign-in when the right to save is lost": the box answers 403, the red line shows with **Sign in for this action**, and after the sign-in the window is there with the choice still unsaved.
 - `table-codes-page.unsaved.test.ts`: Escape and the browser's Back both ask; Keep keeps the choice and the address; Cancel saves nothing.
 
 **Task 6. Printing.** New `screens/table-codes-print-dialog.ts`. It opens on the zone saved last in this visit if that zone is still on, otherwise All zones, and offers only zones that are on. It reads the codes when it opens, to list and count the tables; a failed read shows Try again. **Pressing Print asks the box again for every chosen zone**, because the codes may have been replaced on another screen. If any answer fails or has no address, nothing prints, and the red line shows with the choices kept. With nothing to print, it says **No tables** and the button is grey, without a number. A named table that is gone is left out, and the list is brought up to date. It stays open after printing, as the old window did.
-- `table-codes-print-dialog.test.ts`: All zones asks once per zone that is on, and never for one that is off; a zone just turned Off opens on All zones; one table alone gives "Print 1 code"; letting go of the last returns to All; no address shows the existing red sentence; no tables gives a grey button; a failed first read. "Prints nothing when the second of two zones fails." "Prints the new codes when they change between opening and printing."
+- `table-codes-print-dialog.test.ts`: All zones asks once per zone that is on, and never for one that is off; a zone just turned Off opens on All zones; one table alone gives "Print 1 code"; letting go of the last returns to All; no address shows the existing red sentence; no tables gives a grey button; a failed first read. When printing answers that nothing was printed, the red line shows and the choices are kept (that nothing prints is task 1's test). "Prints the new codes when they change between opening and printing."
 
 **Task 7. Replacing.** New `screens/table-codes-replace-dialog.ts`. After replacing, the Print window opens on All zones.
 - `table-codes-replace-dialog.test.ts`: Cancel sends nothing; the red button sends once; a failure stays open with a red line.
@@ -197,6 +197,7 @@ files:
 - apps/dashboard/src/screens/ways-to-order*.ts
 - docs/superpowers/*
 - packages/dashboard-kit/src/*
+- scripts/dashboard-table-customisation.test.ts
 - packages/venue-service/src/dashboard/client.ts
 - packages/venue-service/src/dashboard/departments-list.ts
 - packages/venue-service/src/dashboard/floor-plans-screen.ts
@@ -229,5 +230,7 @@ files:
 - Two sentences are not in the approved design (marked in section 6). Reword them if you like.
 - On Ways to order, Spanish «Activada» stands beside «Códigos QR de las mesas», as in the approved drawing. Should it agree («Activados»)? The word is shared with Collection («Recogida»).
 - A zone that is on but has no planned tables keeps its window (task 4).
+
+**Cleared by the watcher, 24 December, 17:11,** with three edits, which are in.
 
 The landing gate lands both, after lane P passes them. No file matches `fiscal-paths.txt`.
