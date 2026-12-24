@@ -108,7 +108,7 @@ redesign of the table screens.
 
 ## Before guests can order at a table or for collection (A508 and A509)
 
-On the test page, **Check order** asks the box to price the basket without sending an order.
+On the test menu, guests seated by staff can review the total and send dishes to the kitchen.
 Before the first table or collection order (A2276 and A2280), verify the visit pass, limit checks
 per visitor, bound the time spent reading a slow request and retry automatically when the box is busy
 (watcher, 23 December 2026, 09:06).
