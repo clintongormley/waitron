@@ -86,7 +86,7 @@ files:
 
 With several open bills after seating, explain to the waiter that the order was not sent because the guest needs to choose a bill. With one open bill, Accept uses it directly (watcher 26 Dec 02:20).
 
-Estimate 700 product and 550 test lines for the till and staff guides.
+The watcher cleared up to 1,000 product lines and 800 test lines on 24 Dec at 23:57. Leave any remaining polish for a separate change.
 
 Lane A designs the A2373 window. K supplies assignment storage and the two limits in PR 1.
 
@@ -105,8 +105,8 @@ After 90 seconds alert every open till serving the room, even without an assigne
 - [ ] Translate screens and guides. Check EN/ES/GL at 390 and 1120 in both themes before P’s read.
 
 Land-check:
-product: 500-700
-tests: 400-550
+product: 500-1000
+tests: 400-800
 files:
 - docs/developers/shared-pieces.md
 - docs/developers/design-system.md
@@ -123,6 +123,9 @@ files:
 - apps/till/src/till-app*.ts
 - apps/till/src/api/*-api.ts
 - apps/till/src/api/live-connection.ts
+- apps/till/src/i18n/codes.ts
+- apps/till/src/state/table-refusals.ts
+- apps/till/src/widgets/party-allergy-steps.ts
 - apps/till/src/state/floor-jobs.ts
 - apps/till/src/screens/floor-job-list.ts
 - apps/till/src/screens/till-floor-screen.ts
