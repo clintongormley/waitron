@@ -110,6 +110,31 @@ async function poll(el: TillApp): Promise<void> {
   await settle(el);
 }
 
+const waiting = {
+  submissionId: "first",
+  tableId: "garden12",
+  room: "Garden",
+  table: "Table 12",
+  alert: true,
+  guests: 3,
+  allergies: ["milk"],
+  reasons: ["dishes", "cents"],
+  previous: { dishes: 39, cents: 39900 },
+  dishes: 2,
+  cents: 1250,
+  lines: [
+    {
+      name: "Soup",
+      quantity: 2,
+      variant: "Large",
+      price: "12.50",
+      options: ["Hot"],
+      extras: [{ name: "Cream", quantity: 1 }],
+      allergens: { milk: {} },
+    },
+  ],
+};
+
 usePressClock();
 describe("the staff notices an open till keeps", () => {
   beforeEach(() => vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] }));
@@ -128,7 +153,7 @@ describe("the staff notices an open till keeps", () => {
     holdPressClock();
     const shell = el.shadowRoot!.querySelector("till-shell")!;
     shell.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, composed: true }));
-    orders = [{ submissionId: "first", room: "Garden", table: "Table 12", alert: true }];
+    orders = [waiting];
     await poll(el);
     const action = () => strip(el).node?.shadowRoot?.querySelector("[data-order-strip] wt-button");
     expect(action()).toBeNull();
@@ -154,7 +179,13 @@ describe("the staff notices an open till keeps", () => {
       pastEarlyPress();
       await userEvent.click(bar!.querySelector("wt-button")!);
       expect(el.shadowRoot!.querySelector("wt-dialog")).toBeNull();
-      const order = { submissionId: "first", room: "Garden", table: "Table 12", alert };
+      const order = {
+        ...waiting,
+        alert,
+        allergies: null,
+        reasons: ["first"],
+        previous: { dishes: 0, cents: 0 },
+      };
       const client = new TillApi("", async () => Response.json([order]));
       api.getGuestOrders = client.getGuestOrders.bind(client);
       await signIn(el);
@@ -163,6 +194,7 @@ describe("the staff notices an open till keeps", () => {
       if (alert) {
         expect(dialog()?.heading).toBe("Garden · Table 12");
         expect(dialog()?.open).toBe(true);
+        expect(dialog()?.textContent).toContain(en["table.first_online"]);
       } else {
         expect(dialog()).toBeNull();
         order.alert = true;
@@ -173,9 +205,64 @@ describe("the staff notices an open till keeps", () => {
     },
   );
 
+  it.each(["accept", "decline"])("shows the quote and guards a press before %s", async (kind) => {
+    const { el, api } = await mountAtPin(vi.fn().mockResolvedValue(withNotices([])));
+    const answers: unknown[] = [];
+    const client = new TillApi("", async (url, init) => {
+      if (init?.method !== "POST") return Response.json([waiting]);
+      answers.push([String(url), JSON.parse(String(init.body))]);
+      if (answers.length === 1) return Response.json({ error: "unknown" }, { status: 500 });
+      return new Response(null, { status: 204 });
+    });
+    api.getGuestOrders = client.getGuestOrders.bind(client);
+    api.answerGuestJob = client.answerGuestJob.bind(client);
+    await signIn(el);
+    await settle(el);
+    holdPressClock();
+    pastEarlyPress();
+    await userEvent.click(
+      strip(el).node!.shadowRoot!.querySelector("[data-order-strip] wt-button")!,
+    );
+    await settle(el);
+    const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
+    expect(dialog.description).toContain("3 guests");
+    for (const word of [
+      "39 items sent in 10 minutes",
+      "€399.00",
+      "Soup",
+      "Large",
+      "Hot",
+      "Cream",
+      "This order",
+      "€12.50",
+    ])
+      expect(dialog.textContent).toContain(word);
+    expect(dialog.querySelector(".review-line [data-allergy]")?.textContent).toMatch(/milk/i);
+    const button = dialog.querySelector<HTMLElement>(`[data-answer="${kind}"]`)!;
+    pastEarlyPress();
+    await userEvent.click(button);
+    expect(answers).toEqual([]);
+    pastEarlyPress();
+    await userEvent.click(button);
+    await vi.waitFor(() => expect(dialog.shadowRoot?.textContent).toContain(en["table.error"]));
+    expect(answers).toEqual([
+      ["/api/tables/garden12/guest-job/answer", { kind, submissionId: "first" }],
+    ]);
+    expect(dialog.querySelector('[data-answer="accept"]')?.getAttribute("variant")).toBe("primary");
+    await userEvent.click(button);
+    await vi.waitFor(() =>
+      expect(strip(el).node?.shadowRoot?.querySelector("[data-order-strip]") ?? null).toBeNull(),
+    );
+    expect(answers).toEqual([
+      ["/api/tables/garden12/guest-job/answer", { kind, submissionId: "first" }],
+      ["/api/tables/garden12/guest-job/answer", { kind, submissionId: "first" }],
+    ]);
+    expect(el.shadowRoot!.querySelector("wt-dialog")).toBeNull();
+  });
+
   it("reviews only an alerted order and closes it without opening the next one", async () => {
     const { el, api } = await mountAtPin(vi.fn().mockResolvedValue(withNotices([])));
-    const first = { submissionId: "first", room: "Garden", table: "Table 12", alert: true };
+    const first = waiting;
     const next = { ...first, submissionId: "second", table: "Table 17" };
     let orders = [{ ...first, submissionId: "quiet", table: "Table 9", alert: false }, first, next];
     const client = new TillApi("", async () => Response.json(orders));

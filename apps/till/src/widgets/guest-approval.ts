@@ -1,0 +1,108 @@
+import { css, html, nothing, type TemplateResult } from "lit";
+import { ref } from "lit/directives/ref.js";
+import { allergenName, centsToDecimal, formatMoney } from "@waitron/shared";
+import { MOVED_PRESS_GUARD_MS, holdPressesWhileBusy } from "@waitron/ui/src/busy-press.js";
+import type { GuestOrder } from "../api/floor-api.js";
+import { currentLocale, countText, fill, t } from "../i18n/t.js";
+import { billTotalPair } from "./bill-total-pair.js";
+import { countedNameText, quantityText } from "./dish-format.js";
+import { rowMore, rowQuantity, rowTextStyles } from "./row-text.js";
+import { trackDialog } from "./track-dialog.js";
+
+export const guestApprovalStyles = css`
+  .guest-review [data-allergy] {
+    color: var(--wt-color-danger);
+    font-weight: var(--wt-font-weight-bold);
+  }
+  .guest-review .review-line {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: var(--wt-space-3);
+    padding-block: var(--wt-space-2);
+    overflow-wrap: anywhere;
+  }
+  .guest-review dl {
+    display: flex;
+    justify-content: space-between;
+    font-weight: var(--wt-font-weight-bold);
+    margin-block: var(--wt-space-3);
+  }
+  .guest-review dd {
+    margin: 0;
+  }
+  .guest-review .review-summary {
+    position: sticky;
+    top: 0;
+    background: var(--wt-dialog-surface);
+    z-index: 1;
+    padding-block: var(--wt-space-2);
+  }
+  .guest-review {
+    ${rowTextStyles}
+  }
+`;
+
+function guard(element?: Element) {
+  if (!(element instanceof HTMLElement)) return;
+  const until = performance.now() + MOVED_PRESS_GUARD_MS;
+  holdPressesWhileBusy(element, () => performance.now() < until);
+}
+
+export function guestApproval(
+  order: Extract<GuestOrder, { alert: boolean }>,
+  busy: boolean,
+  error: string | TemplateResult,
+  answer: (kind: "accept" | "decline") => void,
+  close: () => void,
+) {
+  const locale = currentLocale();
+  const names = (codes: string[]) => codes.map((code) => allergenName(code, locale)).join(", ");
+  const allergies = order.allergies ?? [];
+  const money = (cents: number) => formatMoney(centsToDecimal(cents), locale);
+  const { previous, reasons } = order;
+  return html`<wt-dialog
+    class="guest-review"
+    ${trackDialog()}
+    .open=${true}
+    .heading=${[order.room, order.table].join(" · ")}
+    .description=${order.guests == null ? "" : countText(order.guests, "table.menu_guests", "table.menu_guest")}
+    @wt-close=${close}
+  >
+    <div class="review-summary">
+      ${reasons.includes("first") ? html`<div><strong>${t("table.first_online")}</strong></div>` : nothing}
+      ${reasons.includes("dishes") ? html`<div><strong>${previous.dishes ? fill(t("table.more_items"), { before: String(previous.dishes), now: String(order.dishes) }) : fill(t("table.this_items"), { now: String(order.dishes) })}</strong></div>` : nothing}
+      ${reasons.includes("cents") ? html`<div><strong>${previous.cents ? fill(t("table.more_money"), { before: money(previous.cents), now: money(order.cents) }) : fill(t("table.this_money"), { now: money(order.cents) })}</strong></div>` : nothing}
+      ${allergies.length ? html`<div data-allergy>${t("allergy.allergies_label")} ${names(allergies)}</div>` : nothing}
+    </div>
+    ${order.lines.map((line) => {
+      const matches = allergies.filter((code) => Object.hasOwn(line.allergens, code));
+      return html`<div class="review-line">
+        ${rowQuantity(quantityText(String(line.quantity)), false)}
+        <div>
+          ${line.name}
+          ${rowMore([...(line.variant ? [line.variant] : []), ...line.options, ...line.extras.map((extra) => countedNameText(String(extra.quantity), extra.name))])}
+          ${matches.length ? html`<div data-allergy>${names(matches)}</div>` : nothing}
+        </div>
+        <span>${line.price === null ? nothing : formatMoney(line.price, locale)}</span>
+      </div>`;
+    })}
+    <wt-form-actions slot="footer" ${ref(guard)} .error=${error}>
+      <dl slot="above">${billTotalPair(t("table.this_order"), centsToDecimal(order.cents))}</dl>
+      <wt-button
+        slot="cancel"
+        variant="secondary"
+        data-answer="decline"
+        ?disabled=${busy}
+        @click=${() => answer("decline")}
+        >${t("table.decline_order")}</wt-button
+      >
+      <wt-button
+        variant="primary"
+        data-answer="accept"
+        ?disabled=${busy}
+        @click=${() => answer("accept")}
+        >${t("table.accept_order")}</wt-button
+      >
+    </wt-form-actions></wt-dialog
+  >`;
+}

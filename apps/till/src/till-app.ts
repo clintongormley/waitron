@@ -1,6 +1,8 @@
+import { guestApproval, guestApprovalStyles } from "./widgets/guest-approval.js";
+import { tableWarningError } from "./state/refusal-errors.js";
 import { OrderBar } from "./guest-order-alert.js";
 import type { GuestOrder } from "./api/floor-api.js";
-import { trackDialog } from "./widgets/track-dialog.js";
+
 import { needsReceiptChoice } from "./widgets/pay-delivery.js";
 import { READ_LIMIT_MS as FLOOR_POLL_LIMIT_MS } from "./api/till-request.js";
 import { TillScreenBodies } from "./till-screen-bodies.js";
@@ -488,7 +490,7 @@ export class TillApp extends TillStartup {
       },
     };
   }
-  static override styles = tillAppSheets;
+  static override styles = [...tillAppSheets, guestApprovalStyles];
 
   readonly #lookupInvoiceAddress: TillApi["addressLookup"] = (operation, signal) =>
     this.api.addressLookup(operation, signal);
@@ -6057,15 +6059,38 @@ export class TillApp extends TillStartup {
   #renderGuestReview() {
     const order = this.guestOrders.find((row) => row.submissionId === this.reviewingOrder);
     if (!order || !("alert" in order)) return nothing;
-    return html`<wt-dialog
-      ${trackDialog()}
-      .open=${true}
-      .heading=${[order.room, order.table].join(" · ")}
-      @wt-close=${() => {
-        this.reviewingOrder = undefined;
-      }}
-    ></wt-dialog>`;
+    const id = order.submissionId;
+    const failure = this.guestFailure;
+    return keyed(
+      id,
+      guestApproval(
+        order,
+        this.answeringGuest === id,
+        failure?.id === id ? errorText(failure.error, this.tableMenus, this.tables) : "",
+        async (kind) => {
+          if (this.answeringGuest === id) return;
+          this.answeringGuest = id;
+          this.guestFailure = undefined;
+          try {
+            await this.api.answerGuestJob(order.tableId, { kind, submissionId: id });
+            this.guestOrders = this.guestOrders.filter((row) => row.submissionId !== id);
+            if (this.reviewingOrder === id) this.reviewingOrder = undefined;
+          } catch (error) {
+            this.guestFailure = { id, error: tableWarningError(error) };
+          } finally {
+            if (this.answeringGuest === id) this.answeringGuest = undefined;
+          }
+        },
+        () => {
+          this.reviewingOrder = undefined;
+          this.guestFailure = undefined;
+        },
+      ),
+    );
   }
+
+  @state() private answeringGuest?: string;
+  @state() private guestFailure?: { id: string; error: CounterError };
 
   #renderPaymentsPaused() {
     const notice = pausingNotice(this.staffNotices);

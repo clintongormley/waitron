@@ -621,7 +621,9 @@ export class FloorApi extends InvoiceDeliveryApi {
   }
   answerGuestJob(
     tableId: string,
-    job: { kind: "calling" | "sat_down" | "allergy"; dueAt: string; partyId?: string },
+    job:
+      | { kind: "accept" | "decline"; submissionId: string }
+      | { kind: "calling" | "sat_down" | "allergy"; dueAt: string; partyId?: string },
   ): Promise<void> {
     return this.#request<void>(
       `/api/tables/${encodeURIComponent(tableId)}/guest-job/answer`,
