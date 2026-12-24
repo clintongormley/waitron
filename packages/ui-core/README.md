@@ -1,7 +1,7 @@
 # Shared account controls
 
 Use `@waitron/ui-core` for account-form controls in Waitron and Waitron Cloud.
-It contains the button, input, textarea, card, icon, spinner, form actions and error
+It contains the button, input, textarea, card, icon, spinner, status dot, disclosure, form actions and error
 summary, plus theme tokens, the shared field styles (`fieldStyles`) and keyboard helpers. Application authentication and validation
 stay in your application.
 

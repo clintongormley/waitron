@@ -53,7 +53,10 @@
     "./nutrition-icons": "./src/nutrition-icons.ts",
     "./danger-icon": "./src/danger-icon.ts",
     "./danger-icon-paths": "./src/danger-icon-paths.ts",
-    "./form-message-style": "./src/form-message-style.ts"
+    "./form-message-style": "./src/form-message-style.ts",
+    "./components/dashboard-status-dot": "./src/components/dashboard-status-dot.ts",
+    "./components/wt-disclosure": "./src/components/wt-disclosure.ts",
+    "./fold-marker": "./src/fold-marker.ts"
   },
   "peerDependencies": {
     "lit": "^3.2.0"
@@ -163,6 +166,18 @@
       "./form-message-style": {
         "types": "./dist/types/form-message-style.d.ts",
         "import": "./dist/form-message-style.js"
+      },
+      "./components/dashboard-status-dot": {
+        "types": "./dist/types/components/dashboard-status-dot.d.ts",
+        "import": "./dist/components/dashboard-status-dot.js"
+      },
+      "./components/wt-disclosure": {
+        "types": "./dist/types/components/wt-disclosure.d.ts",
+        "import": "./dist/components/wt-disclosure.js"
+      },
+      "./fold-marker": {
+        "types": "./dist/types/fold-marker.d.ts",
+        "import": "./dist/fold-marker.js"
       }
     }
   }

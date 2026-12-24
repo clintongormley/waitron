@@ -2,17 +2,13 @@ import type { LitElement } from "lit";
 import { afterEach, expect, it } from "vitest";
 import { cleanup, emulateForcedColours, mount } from "./test-helpers.js";
 import "./components/wt-course-heading.js";
-import "./components/wt-disclosure.js";
 
 afterEach(async () => {
   cleanup();
   await emulateForcedColours(null);
 });
 
-it.each([
-  ["course heading", "<wt-course-heading>Drinks</wt-course-heading>", "expanded"],
-  ["Done", '<wt-disclosure heading="Done" leading-marker></wt-disclosure>', "open"],
-] as const)(
+it.each([["course heading", "<wt-course-heading>Drinks</wt-course-heading>", "expanded"]] as const)(
   "draws both fold directions at their fixed size in high contrast on %s",
   async (_heading, markup, state) => {
     await emulateForcedColours("active");

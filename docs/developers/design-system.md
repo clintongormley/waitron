@@ -1014,6 +1014,11 @@ such as “Delete: Starters”, and register the `bin` icon in the application. 
 the action's native button, so its disabled and loading states still refuse the action. `show()`
 does nothing in this mode. A sole Remove or a mixed set of actions keeps the popup.
 
+Import `wt-disclosure` and `dashboard-status-dot` from `@waitron/ui-core`.
+Put the dot beside a status word. The word carries the meaning for screen readers.
+Set `tone` to `success`, `warning`, `danger`, `primary`, `muted`, `hollow` or `busy`.
+Use `busy` for a spinner and `hollow` for an empty ring.
+
 `wt-disclosure`'s `whenSettled()` promise waits through retargeting and interrupted toggles; it also
 resolves when motion is reduced, an error exposes the body immediately, or the component is
 disconnected. Keep links and actions in the body. `scripts/shared-disclosures.test.ts` checks literal

@@ -5,6 +5,28 @@ import { submitOnEnter } from "@waitron/ui-core/submit-on-enter";
 import { WAITRON_DEFAULTS } from "@waitron/ui-core/theme/waitron";
 import { createLeaveCoordinator, type DraftScope } from "@waitron/ui-core/unsaved-changes";
 
+import { StatusDot } from "@waitron/ui-core/components/dashboard-status-dot";
+import { WtDisclosure } from "@waitron/ui-core/components/wt-disclosure";
+
+if (
+  StatusDot !== core.StatusDot ||
+  customElements.get("dashboard-status-dot") !== StatusDot ||
+  WtDisclosure !== core.WtDisclosure ||
+  customElements.get("wt-disclosure") !== WtDisclosure
+) {
+  throw new Error("Status dot or disclosure entry points disagree");
+}
+const disclosure = document.createElement("wt-disclosure");
+disclosure.heading = "Backups";
+document.body.append(disclosure);
+await disclosure.updateComplete;
+const chevron = disclosure.shadowRoot!.querySelector("wt-icon")!;
+await chevron.updateComplete;
+if (chevron.shadowRoot!.querySelector("path")?.getAttribute("d") !== core.CHEVRON_DOWN_PATH) {
+  throw new Error("Missing disclosure arrow");
+}
+disclosure.remove();
+
 if (createLeaveCoordinator !== core.createLeaveCoordinator) {
   throw new Error("Entry points have distinct leave coordinators");
 }
