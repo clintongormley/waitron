@@ -29,6 +29,7 @@ import {
   cancelItemHttp,
   reasonIdOf,
 } from "./testing/cancel-line.js";
+import { clockAtIso } from "./testing/later-sale-date-fixture.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import { billRevisionOf, dishesOf, reopenInPlace } from "./testing/split-after-print-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -67,13 +68,17 @@ useVenueDb({
 });
 
 const venue = () => advanceVenue.venue;
-const { settledCardBill, tenderOf, discountDish, refund } = settledBillSteps(venue);
-const { advance, giveBack, payRest, press, pressBody, previewGiveBack, seated } = advanceBills(
-  () => advanceVenue,
-);
+const { settledCardBill, tenderOf, discountDish, billDiscount, refund } = settledBillSteps(venue);
+const { advance, giveBack, payRest, press, pressBody, previewGiveBack, seated, seatedTakeaway } =
+  advanceBills(() => advanceVenue);
 
 const ok = (answer: Answer) => expect(answer.status, JSON.stringify(answer.json)).toBe(200);
 const refusal = ({ status, json }: Answer) => ({ status, code: json.code, params: json.params });
+const holdsGoodwill = (workingOrderId: string) => ({
+  status: 409,
+  code: "bill.dish_holds_goodwill",
+  params: { workingOrderId },
+});
 
 /** A €30.00 card bill, settled, €10.00 of it given back to the card as goodwill, then reopened. */
 async function reopenedAfterGoodwill() {
@@ -148,20 +153,26 @@ function corrections(saleId: string) {
 const closedMoneyOf = async (billId: string) =>
   (await inTx(venue(), (tx) => closedBillMoney(tx, [billId]))).get(billId);
 
-/** Cancels the last dish named `name` on the reopened bill, its charge with it. */
-async function cancelDish(billId: string, name: string) {
+/** Cancels the last dish named `name` on the reopened bill, its charge with it; the answer. */
+async function cancelDishAnswer(billId: string, name: string) {
   const dish = (await dishesOf(venue(), billId)).filter((row) => row.name === name).at(-1)!;
-  ok(
-    await cancelItemHttp(venue().db, venue().app, venue().cookie, billId, dish.lineNo, "1", {
-      reasonId: await inTx(venue(), (tx) => reasonIdOf(tx, CANCEL_REASON)),
-    }),
-  );
+  return cancelItemHttp(venue().db, venue().app, venue().cookie, billId, dish.lineNo, "1", {
+    reasonId: await inTx(venue(), (tx) => reasonIdOf(tx, CANCEL_REASON)),
+  });
 }
+
+/** {@link cancelDishAnswer}, checked to have succeeded. */
+const cancelDish = async (billId: string, name: string) => ok(await cancelDishAnswer(billId, name));
 
 /** Adds one €6.50 Flan to the bill and sends it, through the till's routes. */
 const sendFlan = (partyId: string, billId: string) => sendDish(partyId, billId, flan);
 
-async function sendDish(partyId: string, billId: string, menuItemId: string) {
+async function sendDish(
+  partyId: string,
+  billId: string,
+  menuItemId: string,
+  release: "fire" | "hold" = "fire",
+) {
   const saved = await send(venue().app, venue().cookie, "PUT", `/api/parties/${partyId}/drafts`, {
     billId,
     draftId: null,
@@ -182,7 +193,7 @@ async function sendDish(partyId: string, billId: string, menuItemId: string) {
         submissionId: randomUUID(),
         expectedPartyRevision: await partyRevisionOf(venue(), billId),
         draftRevision: draft.revision,
-        groups: [{ lineIds: [draft.lines[0]!.id], release: "fire" }],
+        groups: [{ lineIds: [draft.lines[0]!.id], release }],
         expectedEdit: await inTx(venue(), (tx) => readBillEditState(tx, billId)),
       },
     ),
@@ -568,6 +579,93 @@ describe("giving a dish away on a bill reopened after a goodwill refund", () => 
   });
 });
 
+describe("cutting a dish below its goodwill on a reopened bill with an advance", () => {
+  /** The bill `names`, €`paid` of it an advance and the rest in cash, `given` of it given back as
+   * goodwill, then reopened. */
+  async function reopenedWithAdvance(names: string[], paid: string, rest: string, given: string) {
+    const tabId = await seated(...names);
+    const advanceId = await advance(tabId, paid);
+    await payRest(tabId, rest);
+    const saleId = await ownSale(tabId);
+    await giveBack(saleId, given);
+    ok(await reopenInPlace(venue(), tabId));
+    return { tabId, saleId, advanceId };
+  }
+
+  const refundAdvance = async (tabId: string, advanceId: string, amount: string) => {
+    const { payments } = await inTx(venue(), (tx) =>
+      readBillBalance(tx, tabId, { now: new Date() }),
+    );
+    return refund(tabId, payments.find((payment) => payment.saleId === advanceId)!.id, amount, {
+      overpaid: true,
+    });
+  };
+
+  /** A €45.50 bill holding €10.00 of goodwill, €3.00 off its Burger and €1.00 of its €10.00
+   * advance back, so the advance's correction waits for the close. */
+  async function waitingCorrection() {
+    const bill = await reopenedWithAdvance(
+      ["Salad bowl", "Burger", "Soup bowl"],
+      "10.00",
+      "35.50",
+      "10.00",
+    );
+    ok(await discountDish(bill.tabId, "Burger", "3.00"));
+    ok(await refundAdvance(bill.tabId, bill.advanceId, "1.00"));
+    return bill;
+  }
+
+  async function expectCutRefused(tabId: string, dish: string, amount: string) {
+    const before = await billState(tabId);
+    expect(refusal(await discountDish(tabId, dish, amount))).toEqual(holdsGoodwill(tabId));
+    expect(await billState(tabId)).toEqual(before);
+  }
+
+  it("refuses it while the advance's correction waits", async () => {
+    const { tabId } = await waitingCorrection();
+
+    await expectCutRefused(tabId, "Salad bowl", "18.00");
+  });
+
+  it("refuses it when the cut takes the bill below its advance", async () => {
+    const { tabId } = await reopenedWithAdvance(
+      ["Salad bowl", "Small plate"],
+      "15.00",
+      "10.00",
+      "5.00",
+    );
+
+    await expectCutRefused(tabId, "Salad bowl", "17.00");
+  });
+
+  it("allows a cut that leaves the goodwill, while the advance's correction waits, and closes once the money is back", async () => {
+    const { tabId, saleId, advanceId } = await waitingCorrection();
+
+    ok(await discountDish(tabId, "Soup bowl", "2.00"));
+
+    ok(await refundAdvance(tabId, advanceId, "4.00"));
+    expect(await statusOf(venue(), tabId)).toBe("settled");
+    expect(await correctionTotals(advanceId)).toEqual(["-5.00"]);
+    expect(await correctionTotals(saleId)).toEqual(["-10.00", "0.00"]);
+  });
+
+  it("allows a cut at the wine's rate, though the soups' three rows now come to a cent less before VAT than their receipt's one", async () => {
+    const tabId = await seatedTakeaway(["Soup bowl", "3"], "Burger", "Wine");
+    await advance(tabId, "10.00");
+    await payRest(tabId, "43.50");
+    const saleId = await ownSale(tabId);
+    ok(await reopenInPlace(venue(), tabId));
+    ok(await discountDish(tabId, "Soup bowl", "0.01"));
+    ok(await discountDish(tabId, "Burger", "1.00"));
+    ok(await close(tabId, "print"));
+    await giveBackOnTop(saleId, "1.01");
+    await giveBack(saleId, "5.00");
+    ok(await reopenInPlace(venue(), tabId));
+
+    ok(await discountDish(tabId, "Wine", "1.00"));
+  });
+});
+
 /** A €30.00 card bill, settled, €5.00 of it given back to the card for the Octopus, which stays on
  * the bill, then reopened. */
 async function reopenedAfterDishRefund() {
@@ -608,6 +706,38 @@ describe("a bill reopened after a refund that named a dish and left it on the bi
 
     ok(await close(tabId, "unchanged"));
     expect(await correctionTotals(saleId)).toEqual(["-5.00"]);
+  });
+
+  it("refuses cancelling that dish while a discount is more than the rest of the bill", async () => {
+    const { tabId } = await reopenedAfterDishRefund();
+    ok(await billDiscount(tabId, "14.00"));
+    await cancelDish(tabId, "Croquettes");
+
+    expect(refusal(await cancelDishAnswer(tabId, "Octopus"))).toEqual(holdsGoodwill(tabId));
+  });
+
+  it("refuses cutting that dish below the refund while a held dish has gone off sale", async () => {
+    const { tabId, partyId } = await reopenedAfterDishRefund();
+    await sendDish(partyId, tabId, flan, "hold");
+    const sell = (active: 0 | 1) =>
+      venue().db.run(sql`update products set active = ${active} where name = 'Flan'`);
+    sell(0);
+    try {
+      expect(refusal(await discountDish(tabId, "Octopus", "18.00"))).toEqual(holdsGoodwill(tabId));
+    } finally {
+      sell(1);
+    }
+  });
+
+  it("refuses cutting that dish below the refund, and allows a cut of another, while the clock reads before 28-10-2024", async () => {
+    const { tabId } = await reopenedAfterDishRefund();
+    const app = venue().appWith({ clock: clockAtIso("2024-10-27T12:00:00Z") });
+
+    expect(refusal(await discountDish(tabId, "Octopus", "18.00", app))).toEqual(
+      holdsGoodwill(tabId),
+    );
+    ok(await discountDish(tabId, "Croquettes", "1.00", app));
+    expect(await statusOf(venue(), tabId)).toBe("open");
   });
 
   it("gives away a dish the refund did not name", async () => {

@@ -946,6 +946,33 @@ it.each([
   },
 );
 
+it("says before a card is charged on another machine that an advance's refund stops the whole bill, and records none", async () => {
+  const api = new TillApi();
+  const refused = { code: "advance.correction_open", invoiceNumber: "A/12" };
+  vi.spyOn(api, "previewBillPayment").mockRejectedValue(refused);
+  const el = await mount({ quiet: true, way: "whole", handheld: true, takesManualCard: true });
+  const reads = capture<TablePayQuoteRequest>(el, "bill-pay-quote");
+  el.quoteContext = "table bill";
+  await click(el, "[data-quiet-pay-manual]");
+  await expect.poll(() => reads.at(-1)?.asked.card?.entry).toBe("manual");
+  const edit = {
+    billId: "wo-4",
+    editorId: null,
+    editorName: null,
+    editorVersion: 1,
+    draftId: null,
+    draftRevision: null,
+  };
+
+  el.checkedQuote = await readTablePayQuote(api, "wo-4", reads.at(-1)!, edit, {}, "table");
+  await el.updateComplete;
+
+  expect(actions(el).error).toBe(
+    "This bill cannot be printed, paid or closed while a refund on the advance payment A/12 is under way.",
+  );
+  expect(button(el, "[data-pay-continue]").disabled).toBe(true);
+});
+
 it.each(["en", "es"] as const)("temporary balance explanation in %s", async (locale) => {
   setLocale(locale);
   try {

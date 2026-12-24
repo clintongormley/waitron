@@ -306,20 +306,23 @@ export async function waitsForRecordsCheck(
   );
 }
 
-/** The correction as its caller read it in this transaction, the cents it had left before this
- * leg, and whether the caller has run {@link checkLegFileable} for this leg's money or more. */
+/** The correction as its caller read it in this transaction; the most this leg may take, in cents:
+ * what the correction had left, or a reopened advance's refund itself; and whether the caller has
+ * checked that this leg's money or more can be filed ({@link checkLegFileable}, or
+ * `checkCorrectionOpenable`). */
 export interface CorrectionRead {
   correction: InvoiceCorrectionRow;
   left: number;
   fileableChecked?: true;
 }
 
-/** The cents of `correction` neither given back nor pending. */
+/** The cents of `correction` neither given back nor pending; 0 once its refunds pass what the first
+ * one asked, as an advance's on a reopened bill can. */
 export function correctionLeft(
   correction: Pick<InvoiceCorrectionRow, "gross">,
   money: CorrectionMoney,
 ): number {
-  return correction.gross - money.completed - money.pending;
+  return Math.max(0, correction.gross - money.completed - money.pending);
 }
 
 /** The id of the sale's open correction, if it has one. */

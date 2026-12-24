@@ -1,4 +1,4 @@
-import { IssuanceRefusal, recordIncidentOnce } from "@waitron/core";
+import { IssuanceRefusal, markIncidentHandled, recordIncidentOnce } from "@waitron/core";
 import { withRecoverableWrite, type Transaction } from "@waitron/db";
 import {
   AppError,
@@ -26,6 +26,7 @@ import {
 import { clearBillRequestIfPaid } from "./bill-request.js";
 import { billHasUnsent } from "./bill-unsent.js";
 import { clockUnusableAt } from "./clock-unusable.js";
+import { openAlert } from "./correction-incidents.js";
 import {
   type ReopenedBillMoney,
   reopenedBillMoney,
@@ -137,8 +138,8 @@ async function reportRefusedClose(
   for (const { advanceCorrectionId: id } of await waitingAdvanceCorrections(tx, billId)) {
     const row = await readCorrectionRow(tx, id);
     const { completed, pendingRefundId } = await readCorrectionMoney(tx, id);
-    if (pendingRefundId === null && completed === row.gross)
-      await recordFilingRefusal(tx, row, refused, deps.clock.now().instant);
+    if (pendingRefundId === null && completed >= row.gross)
+      await recordFilingRefusal(tx, row, completed, refused, deps.clock.now().instant);
   }
   if (refused instanceof IssuanceRefusal)
     await recordIncidentOnce(tx, {
@@ -150,19 +151,27 @@ async function reportRefusedClose(
   warnOfClose(deps, "bill.reopened_close_refused", { billId, errorCode: refused.code });
 }
 
-export function recordFilingRefusal(
+/** Raises the alert that the correction `row` could not be filed. One already open stays, unless it
+ * names other money than `back`: it is then marked handled and a new one raised. */
+export async function recordFilingRefusal(
   tx: Transaction,
   row: InvoiceCorrectionRow,
+  /** What its completed refunds gave back, in cents. */
+  back: number,
   refused: AppError,
   detectedAt: Date,
 ) {
+  const moneyBack = centsToDecimal(back);
+  const [open] = await openAlert(tx, "invoice_correction.filing_refused", row.originalSaleId);
+  if (open !== undefined && open.params.moneyBack !== moneyBack)
+    await markIncidentHandled(tx, { id: open.id, personId: null, handledAt: detectedAt });
   return recordIncidentOnce(tx, {
     origin: jobOrigin("payment_check"),
     saleId: asSaleId(row.originalSaleId),
     error: new AppError("invoice_correction.filing_refused", {
       correctionId: row.id,
       saleId: row.originalSaleId,
-      moneyBack: centsToDecimal(row.gross),
+      moneyBack,
       refusal: refused.code,
     }),
     severity: "error",

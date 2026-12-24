@@ -208,7 +208,7 @@ Para obter unha copia dun tícket impreso,
 ábreo en **Busca unha conta ou tícket** e escolle **Imprime de novo**. Se queda outra conta por
 cobrar, preme **Cobra** co nome desa conta ou volve á mesa.
 
-Se non hai impresora asignada, **Pagado** indícao. Abre a ligazón da entrega para enviar o tícket por correo se está dispoñible. Se non se imprime nin se envía, aparece en **Alertas** do panel.
+Se non hai impresora asignada, **Pagado** indícao. Abre a ligazón da entrega para enviar o tícket por correo se está dispoñible. Se non se imprime nin se envía, aparece en **Avisos** do panel de control.
 
 Antes de cobrar, podes escoller **Usa unha factura completa**. Despois de cobrar, abre o tícket
 desde **⋮** → **Factura completa** na conta pagada ou desde **Busca unha conta ou tícket**.
@@ -718,7 +718,7 @@ Se cancelas só o prato de balde, non se devolve diñeiro.
 
 **Cancela e devolve** só aparece se este dispositivo pode devolver o pagamento. Se o cliente
 pagou dun xeito que o dispositivo non admite, a ficha indica **Este dispositivo non pode devolver
-este pagamento.** Ao escoller **Cancela e devolve**, ábrese a xanela **Devolve** do tícket cos
+este pagamento.** Ao escoller **Cancela e devolve**, ábrese a xanela **Devolución** do tícket cos
 datos xa cubertos, como se explica en [Devolver diñeiro desde un tícket](table-service.md#give-money-back).
 
 ## Rematar unha mesa pagada con pratos por servir {#finish-paid-table}
@@ -790,14 +790,14 @@ desa mesa. Ao cobrar, envíanse os pratos en espera.
 Nun tícket anterior, escolle **Devolución**. En **Que se devolve?** tes tres opcións.
 
 - **Pratos**. Marca un prato servido para aplicarlle un desconto. Onde vexas **−** e **+**, úsaos
-  para escoller sobre cantas racións calculas o desconto. En **Devolve** aparece de entrada o
+  para escoller sobre cantas racións calculas o desconto. En **Importe que se devolve** aparece de entrada o
   valor desas racións. Podes reducilo. Cando volvas abrir a devolución, nos pratos que aínda
   teñan importe por devolver verás a cantidade facturada e o desconto aplicado ata ese momento.
   Se o prato aínda non se serviu, cancélao no pedido se podes. Se dun prato hai racións
   canceladas e outras servidas, devolve primeiro o importe das canceladas. Abre de novo a
   devolución para aplicar o desconto ás servidas. Se queres devolver máis do que valen os pratos
   que escolliches, escolle **Un importe**.
-- **Un importe**. Introduce co teclado o importe en **Devolve**, ata o saldo indicado.
+- **Un importe**. Introduce co teclado o importe en **Importe que se devolve**, ata o saldo indicado.
 - **Pago de máis**. Devolve todo ou parte do que o cliente pagou por riba da conta.
 
 Tras un cambio de emerxencia, non podes devolver aquí un pagamento se o servidor anterior
@@ -873,7 +873,7 @@ tícket** nun punto de venda con impresora de tíckets.
 
 Se pechas a xanela antes de devolver todo o diñeiro, toca a franxa de devolucións na parte superior
 de **Busca unha conta ou tícket** e busca aí o tícket. Se non está, a devolución queda pendente
-neste dispositivo. Volve abrir **Devolve** no tícket para continuar. Se está na lista, escólleo
+neste dispositivo. Volve abrir **Devolución** no tícket para continuar. Se está na lista, escólleo
 en **Busca unha conta ou tícket** para continuar.
 
 - Escolle **Efectivo** ou unha tarxeta e preme **Devolve** polo importe indicado. Se quedan cartos por devolver, escolle como devolver o resto.
@@ -890,7 +890,7 @@ en **Busca unha conta ou tícket** para continuar.
 - **Cancela esta devolución** pon fin a unha devolución na que aínda non se devolveu nada. Se xa
   se pagou outra parte da mesma devolución, esa parte mantense.
 
-Se a devolución aínda agarda pola compañía da tarxeta, ábrese a xanela **Devolve** do tícket.
+Se a devolución aínda agarda pola compañía da tarxeta, ábrese a xanela **Devolución** do tícket.
 Escolle aí **Comproba de novo**.
 
 ## Devolver un pagamento con tarxeta noutro datáfono {#separate-terminal}

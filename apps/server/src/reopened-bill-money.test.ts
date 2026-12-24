@@ -594,7 +594,7 @@ describe("the money on a reopened bill", () => {
     expect(await refundsOf(deposit)).toHaveLength(3);
   });
 
-  it("refuses a separate filing and a cancellation that would strand another €5", async () => {
+  it("refuses a separate filing, and asks for €5 more back after another dish is cancelled", async () => {
     const billId = await seated("Salad", "Small plate", "Soup bowl");
     const saleId = await advance(billId, "20.00");
     const cashId = await pay(billId, "cash", "5.00");
@@ -633,9 +633,11 @@ describe("the money on a reopened bill", () => {
         reasonId: await inTx(venue(), cancelReasonId),
         approver: override,
       }),
-    ).toMatchObject({ status: 409, json: { code: "invoice_correction.already_open" } });
+    ).toMatchObject({ status: 200 });
+    expect(await balanceOf(billId)).toMatchObject({ overpaid: "10.00" });
     ok(await refund(billId, cashId, "5.00", { overpaid: true }));
-    expect(await balanceOf(billId)).toMatchObject({ received: "16.00", overpaid: "0.00" });
+    ok(await refund(billId, paymentId, "5.00", { overpaid: true }));
+    expect(await balanceOf(billId)).toMatchObject({ received: "11.00", overpaid: "0.00" });
     expect(await statusOf(venue(), billId)).toBe("settled");
   });
 
@@ -1039,7 +1041,7 @@ describe("the money on a reopened bill", () => {
     expect(rows).toEqual([{ split: split.map(([rate, base, tax]) => ({ rate, base, tax })) }]);
   });
 
-  it("refuses to leave €6 to return from €5 cash, then files €4 and €5 together", async () => {
+  it("takes €3 and then €1 from the advance, then files €4 and €5 together", async () => {
     const billId = await seated("Salad", "Small plate", "Soup bowl");
     const saleId = await advance(billId, "20.00");
     const cashId = await pay(billId, "cash", "5.00");
@@ -1048,11 +1050,8 @@ describe("the money on a reopened bill", () => {
     ok(await reopenInPlace(venue(), billId));
     ok(await discountDish(billId, "Salad", "9.00"));
     const paymentId = (await balanceOf(billId)).payments.find((p) => p.saleId === saleId)!.id;
-    expect(await refund(billId, paymentId, "3.00", { overpaid: true })).toMatchObject({
-      status: 400,
-      json: { code: "management.request_invalid", params: { field: "appliedAmount" } },
-    });
-    ok(await refund(billId, paymentId, "4.00", { overpaid: true }));
+    ok(await refund(billId, paymentId, "3.00", { overpaid: true }));
+    ok(await refund(billId, paymentId, "1.00", { overpaid: true }));
     expect(await balanceOf(billId)).toMatchObject({ overpaid: "5.00" });
     await sweep();
     expect(fiscalRecordCount(venue())).toBe(filed);

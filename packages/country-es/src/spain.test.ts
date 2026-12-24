@@ -592,11 +592,19 @@ describe("receipt labels", () => {
     ["es-ES", "Pago a cuenta"],
     ["ca-ES", "Pagament a compte"],
     ["ca-ES-valencia", "Pagament a compte"],
-    ["gl-ES", "Pagamento á conta"],
+    ["gl-ES", "Pagamento a conta"],
     ["eu-ES", "Konturako ordainketa"],
   ])("labels a payment on account in %s", (locale, expected) => {
     const labels = SPAIN.receiptLabels?.[locale];
     expect(labels?.paymentOnAccount).toBe(expected);
+  });
+
+  it("writes a payment on account in Galician as the till does, without an accent", () => {
+    const labels = SPAIN.receiptLabels?.["gl-ES"];
+    expect(labels?.paymentOnAccountForBooking).toBe(
+      "Pagamento a conta — reserva do {date}, {guests} comensais",
+    );
+    expect(labels?.advanceNoLongerTakenOff).toBe("pagamento a conta {number} xa non descontado");
   });
 
   it("words a booking's payment line by the booking's date and guests, in Spanish", () => {

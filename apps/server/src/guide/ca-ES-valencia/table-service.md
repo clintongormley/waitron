@@ -190,7 +190,7 @@ Tria **Fes una factura completa** abans de cobrar. Per a una factura completa de
 **⋮** → **Factura completa** en el compte pagat o des de **Busca un compte o tiquet**. Si una modificació deixa un compte pagat, s’obri la finestra **Document per al client**. Tria **Tiquet**
 o **Factura completa** a la part de dalt de la finestra.
 
-Si no hi ha cap impressora assignada, **Cobrat** ho indica. Obri l’enllaç d’entrega per a enviar el tiquet per correu si pots. Si no s’imprimeix ni s’envia, apareix a **Alertes** del tauler.
+Si no hi ha cap impressora assignada, **Cobrat** ho indica. Obri l’enllaç d’entrega per a enviar el tiquet per correu si pots. Si no s’imprimeix ni s’envia, apareix en **Avisos** del tauler.
 
 Si és possible que una factura A4 no s’haja imprés, comprova la impressora que indica la finestra. Si encara
 la necessites, prem **Torna a imprimir**. Per a enviar-la a un altre lloc, tria **Impressora de factures**.
@@ -2013,8 +2013,8 @@ passa a **Cobra**.
 Amb les propines activades i un mitjà de pagament amb targeta disponible, **Deixar propina?** obri
 **El seu compte**, amb el total i les [propines suggerides](modules.md#payment-settings) del local.
 El client toca un percentatge per a tornar a **Cobra**, que mostra el compte i la propina. Amb **Un
-altre import**, el client introduïx el total, propina inclosa, i toca **Fet**. **Arrere** des d’**Un
-altre import** conserva el total escrit. En **El seu compte**, **Arrere** torna al compte, on el client
+altre import**, el client introduïx el total, propina inclosa, i toca **Fet**. **Tornar** des d’**Un
+altre import** conserva el total escrit. En **El seu compte**, **Tornar** torna al compte, on el client
 pot triar **Sense propina**.
 La propina es cobra amb el pagament amb targeta que ve a continuació. Un pagament en efectiu cobra
 només el compte, i **Un import** descarta la propina. Amb **Dividix a parts iguals** o **Plats**, la
@@ -2126,11 +2126,11 @@ com a màxim l’excés. Abans d’emetre-la, si introduïxes més que l’excé
 Obri **Mostra els pagaments** en el compte o en la comanda de **Taulell** per a vore cada pagament, cada import deixat de propina i cada devolució, i consultar els justificants de devolucions anteriors. En un compte reobert, **Descompte** mostra la suma de les devolucions anteriors que reduïxen l’import pendent. Cada devolució continua en l’historial de pagaments.
 Després d’obrir la finestra de devolució del compte des de **Mostra els pagaments**, fes servir el
 botó Enrere o el gest de tornar arrere del navegador per a tornar a la llista.
-Fes servir el botó Enrere o el gest de tornar arrere del navegador per a tornar de **Devolució** a
+Fes servir el botó Enrere o el gest de tornar arrere del navegador per a tornar de **Retorna** a
 **Cobra**.
-Si un canvi rebutjat en el compte obri **Devolució** damunt de **Cobra**, Enrere, **Cancel·la** o Esc
+Si un canvi rebutjat en el compte obri **Retorna** damunt de **Cobra**, Enrere, **Cancel·la** o Esc
 et tornen a **Cobra**. Torna arrere una altra vegada per a tornar al compte.
-Mentre **Cobra** mostra **Comprova-ho de nou**, tanca **Devolució** amb **Cancel·la** o Esc.
+Mentre **Cobra** mostra **Comprova-ho de nou**, tanca **Retorna** amb **Cancel·la** o Esc.
 Si els clients han pagat 5,00 € de més i els volen deixar de propina, tria **Conserva 5,00 € com a propina**.
 Es registren els 5,00 € sencers, tant si han pagat en efectiu com amb targeta o de les dos maneres.
 Pots fer-ho encara que el local haja desactivat les propines en cobrar.

@@ -352,8 +352,8 @@ export async function readStoredOrder(
   };
 }
 /**
- * Use `refuseUnsentUnavailable: false` only to record money already captured. That path must
- * still record it after product deletion.
+ * Use `refuseUnsentUnavailable: false` only to record money already captured, which must still be
+ * recorded after product deletion, or for a check that files nothing.
  */
 export async function priceStoredOrderForIssuance(
   tx: Transaction,

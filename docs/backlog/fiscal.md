@@ -21,6 +21,12 @@ their full text.
   count when you move a paid bill to the counter. If two paid bills shared the table, check
   whether a copy of the one left behind gains a guest count.
 
+- **A reopened bill holding goodwill, after a VAT rate change (found by A2333's review, 24 December 2026).**
+  Money was given back on a dish the guest kept, the VAT rate then changed, and the bill was reopened:
+  every cut and the close are refused `bill.dish_holds_goodwill`, so the bill stays open. The check
+  compares the dish at the new rate with what the receipt charged at the old one
+  (`changeSinceLastClose`, `apps/server/src/bill-reopen-change.ts`).
+
 ## A2011: every receipt or invoice Waitron issues is printed or emailed
 
 Whole-bill Pay offers receipt email before payment on a device without a printer. In **Find a bill**, you can choose a full invoice for a sent Counter order before taking payment on a till that can take orders and payments. **A2298** remains open for parked, unsent Counter orders on phones. For those orders, an issued receipt or a till without order rights, make the receipt a full invoice after payment. Keep the delivery choice in the table menu until **Print the bill** offers it. Check the remaining final payments and delayed card answers.
@@ -196,7 +202,7 @@ under payments on account, not under the dishes (D2 (a),
 So that a correction opened before the table's
 invoice cannot file a credit note after it, the table's invoice is held back while a correction of
 one of its advances is open: the payment that pays the bill off (refused before any card reader is
-asked), Print the bill, the unpaid departure, Close without paying, deferred close and an edit of the bill that would leave
+asked, and before staff charge a card on a separate terminal), Print the bill, the unpaid departure, Close without paying, deferred close and an edit of the bill that would leave
 it paid are refused with `advance.correction_open`; a reader payment started before the correction
 was opened keeps its money and issues no invoice; when the correction is closed or discarded, the
 table's invoice is issued if the bill is then paid off, under the device and person of the bill's

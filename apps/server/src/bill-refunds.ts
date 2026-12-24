@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { correctionPaymentSales } from "./correction-payments.js";
-import { openCorrectionOf, refuseWhileCorrectionOpen } from "./invoice-correction-legs.js";
-import { openReopenedAdvanceCorrection } from "./invoice-corrections.js";
+import { type CorrectionRead, refuseWhileCorrectionOpen } from "./invoice-correction-legs.js";
+import { openReopenedAdvanceCorrection } from "./reopened-advance-correction.js";
 import { usedByPayment } from "./closed-bill-money.js";
 import { remainingKeptTip } from "./kept-tip-shares.js";
 import {
@@ -454,16 +454,6 @@ export async function refundPayment(
               workingOrderId,
               overpaid: money(excess ?? ZERO),
             });
-          if (reopenedAdvance) {
-            // Each advance can have only one open correction until the bill closes.
-            let left = decimalToCents(excess) - applied;
-            for (const other of balance!.payments) {
-              if (other.id === paymentId || !movesMoney(other.method)) continue;
-              if (other.saleId && (await openCorrectionOf(tx, other.saleId))) continue;
-              left -= decimalToCents(other.refundable.applied);
-            }
-            if (left > 0) throw invalid("appliedAmount");
-          }
         }
 
         // A second till can still show the old Keep after a payout. The
@@ -482,7 +472,7 @@ export async function refundPayment(
             ? { kind: "payment" as const }
             : await refundParentOf(tx, paymentId, req.keptTip);
         if (parent.kind === "tender") {
-          const correctionId =
+          const correction =
             isDeviceConfig(cfg) && reopenedAdvance && parent.saleId === advanceSaleId
               ? await openReopenedAdvanceCorrection(
                   tx,
@@ -511,7 +501,7 @@ export async function refundPayment(
               reading,
             },
             backedOutExcess,
-            correctionId,
+            correction,
           );
           if (refund.state === "completed") {
             if (isDeviceConfig(cfg) && (await isReopenedIn(tx, null, workingOrderId)))
@@ -708,7 +698,7 @@ async function refundThroughTender(
     reading: ReturnType<BillRefundDeps["clock"]["now"]>;
   },
   backedOutExcess: boolean,
-  correctionId?: string,
+  correction?: CorrectionRead,
 ): Promise<RefundRow> {
   const cashInstead = req.cashInstead === true;
   const begun = await reserveTenderRefund(
@@ -718,11 +708,11 @@ async function refundThroughTender(
     {
       submissionId: req.submissionId,
       tenderId: parent.tenderId,
-      ...(correctionId === undefined
+      ...(correction === undefined
         ? {}
         : {
             invoiceCorrection: {
-              id: correctionId,
+              id: correction.correction.id,
               requestId: randomUUID(),
               cashRoute: true as const,
             },
@@ -736,8 +726,8 @@ async function refundThroughTender(
     { requestedBy: by.requestedBy, authorizedBy: by.authorizedBy },
     by.reading.instant.toISOString(),
     { backend: deps.backend, reading: by.reading },
-    undefined,
-    { mayLeaveOwing: true, backedOutExcess, reopenedAdvance: correctionId !== undefined },
+    correction,
+    { mayLeaveOwing: true, backedOutExcess, reopenedAdvance: correction !== undefined },
   ).catch((error: unknown) => {
     throw asBillRefundRefusal(error, bill);
   });

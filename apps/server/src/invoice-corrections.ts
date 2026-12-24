@@ -24,6 +24,7 @@ import {
 import type { CorrectionAdmission, FiscalBackend, TrustedReading } from "@waitron/fiscal";
 import type { Authorization, AuthzInput } from "@waitron/identity";
 import {
+  addDecimal,
   AppError,
   centsToDecimal,
   compareDecimal,
@@ -40,6 +41,7 @@ import { invalid, MONEY } from "./bill-allocation.js";
 import {
   AS_ADMITTED,
   closableRefusal,
+  correctionLeft,
   correctionSelection,
   readCorrectionLegs,
   readCorrectionLegsOf,
@@ -155,24 +157,28 @@ const ZERO = decimal("0.00");
 /**
  * The checks both the preview and Open run, in order, so the preview refuses what Open refuses
  * about the invoice with the same code. Answers what correcting `selection.gross` would file and
- * the money still refundable over every payment on the invoice.
+ * the money still refundable over every payment on the invoice. `reopenedAdvanceBack`, set for a
+ * refund of an advance on a reopened bill, is the cents its open correction has given back, which
+ * `selection.gross` counts too; 0 when it has none.
  */
-async function checkCorrectionOpenable(
+export async function checkCorrectionOpenable(
   tx: Transaction,
   backend: FiscalBackend,
   cfg: Pick<DeviceRequestConfig, "nodeId">,
   reading: TrustedReading,
   saleId: SaleId,
   selection: CorrectionSelection,
-  reopenedAdvance = false,
+  reopenedAdvanceBack?: number,
 ): Promise<CorrectionPreview & { moneyRefundable: Decimal }> {
   const [settled] = await tx
     .select({ id: saleSettlements.id })
     .from(saleSettlements)
     .where(eq(saleSettlements.saleId, saleId));
   if (settled === undefined) throw new AppError("invoice_correction.not_settled", { saleId });
-  if (!reopenedAdvance) await refuseUncorrectableAdvance(tx, saleId);
-  await refuseWhileCorrectionOpen(tx, saleId);
+  if (reopenedAdvanceBack === undefined) {
+    await refuseUncorrectableAdvance(tx, saleId);
+    await refuseWhileCorrectionOpen(tx, saleId);
+  }
   const { sales: paying, tenders: refundable } = await readCorrectionPayments(tx, saleId);
   const pending = pendingRefundRefusal(saleId, refundable);
   if (pending !== null) throw pending;
@@ -185,7 +191,8 @@ async function checkCorrectionOpenable(
     await withBackOut(tx, saleId, selection, [], paying),
     AS_ADMITTED,
   );
-  if (compareDecimal(moneyRefundable, preview.gross) < 0)
+  const paidIn = addDecimal(moneyRefundable, centsToDecimal(reopenedAdvanceBack ?? 0));
+  if (compareDecimal(paidIn, preview.gross) < 0)
     throw new AppError("invoice_correction.money_short", {
       saleId,
       moneyLeft: moneyRefundable,
@@ -394,7 +401,7 @@ export async function openInvoiceCorrection(
   });
   await refuseChangedSplit(tx, saleId, preview, ask.expectedSplit, preview.moneyRefundable);
 
-  const id = await insertCorrection(
+  const { id } = await insertCorrection(
     tx,
     deps,
     cfg,
@@ -412,39 +419,8 @@ export async function openInvoiceCorrection(
   };
 }
 
-export async function openReopenedAdvanceCorrection(
-  tx: Transaction,
-  deps: InvoiceCorrectionDeps,
-  cfg: DeviceRequestConfig,
-  saleId: SaleId,
-  ask: { submissionId: string; gross: Decimal; reason: string },
-  actor: { personId: string; authorization: Authorization },
-): Promise<string> {
-  const reading = deps.clock.now();
-  const preview = await checkCorrectionOpenable(
-    tx,
-    deps.backend,
-    cfg,
-    reading,
-    saleId,
-    { gross: ask.gross },
-    true,
-  );
-  return insertCorrection(
-    tx,
-    deps,
-    cfg,
-    saleId,
-    ask,
-    actor,
-    preview,
-    fingerprint(ask),
-    ask.reason,
-    reading.instant.toISOString(),
-  );
-}
-
-async function insertCorrection(
+/** Writes an open correction once its caller has run {@link checkCorrectionOpenable} (`preview`). */
+export async function insertCorrection(
   tx: Transaction,
   deps: InvoiceCorrectionDeps,
   cfg: DeviceRequestConfig,
@@ -455,7 +431,7 @@ async function insertCorrection(
   print: string,
   reason: string,
   createdAt: string,
-) {
+): Promise<InvoiceCorrectionRow> {
   const [row] = await tx
     .insert(invoiceCorrections)
     .values({
@@ -484,8 +460,8 @@ async function insertCorrection(
       state: "open",
       createdAt,
     })
-    .returning({ id: invoiceCorrections.id });
-  return row!.id;
+    .returning();
+  return row!;
 }
 
 /** The corrective `correction` filed, as an answer shows it, marked `cancellation` when Find a bill
@@ -565,10 +541,11 @@ function summaryFrom(row: InvoiceCorrectionRow, { refunds, money }: CorrectionLe
     id: row.id,
     saleId: row.originalSaleId,
     state: row.state,
-    gross: centsToDecimal(row.gross),
+    // A reopened bill's advance can have given back more than its first refund asked.
+    gross: centsToDecimal(Math.max(row.gross, back + pending)),
     moneyBack: centsToDecimal(back),
     pending: centsToDecimal(pending),
-    left: centsToDecimal(row.gross - back - pending),
+    left: centsToDecimal(correctionLeft(row, money)),
     reason: row.reason,
     openedAt: row.createdAt,
     correctiveSaleId: row.correctiveSaleId,

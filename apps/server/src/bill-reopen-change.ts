@@ -36,12 +36,13 @@ import {
 } from "@waitron/shared";
 import type { TradingContext } from "./trading-context.js";
 import type { AdvanceCredit } from "./advance-deduction.js";
-import { readBillAdvances } from "./bill-advances.js";
+import { readBillAdvances, type BillAdvances } from "./bill-advances.js";
 import { reversedLines } from "./cancel-credit.js";
 import { givenBackSql } from "./closed-bill-money.js";
 import { lowerAdded, productKey, unusable } from "./added-rows.js";
 import { shareOfPortion, type BillFiling } from "./cancellation-refund-value.js";
 import { copiedRowSources, dishLinesOfRows } from "./copied-row-dishes.js";
+import { pinnedAt } from "./issue-moment.js";
 import { withReceiptListPrices } from "./receipt-lines.js";
 import { withWriteUndone } from "./undone-write.js";
 import { priceForIssuance, type PricedInvoice } from "./working-order-invoice.js";
@@ -134,17 +135,25 @@ interface Draft {
  * a correction took money off naming no row, named a row that is none of the bill's, or took off an
  * added row what `lowerAdded` refuses, and `bill.dish_holds_goodwill` when a row would be charged
  * less than give-backs took off it.
+ *
+ * `dishesOnly` is for a caller that only compares dishes and undoes what this writes. It leaves the
+ * bill's advances out of both sides, and refuses nothing for one waiting to be corrected or worth
+ * more than the bill, for a discount that no longer holds or for an unsent dish off sale.
  */
 export async function changeSinceLastClose(
   tx: Transaction,
   deps: { clock: TrustedClock; backend: FiscalBackend },
   cfg: TradingContext,
   billId: string,
+  options: { dishesOnly?: true } = {},
 ): Promise<ReopenedBillChange> {
   const { invoiceId: correctsSaleId, ownId } = await invoiceReopened(tx, billId);
-  const advances = await readBillAdvances(tx, [billId]);
+  const advances: BillAdvances = options.dishesOnly
+    ? { credits: new Map(), payments: new Map() }
+    : await readBillAdvances(tx, [billId]);
   const invoice = await priceForIssuance(tx, deps.clock, deps.backend, cfg, billId, {
-    asked: true,
+    asked: !options.dishesOnly,
+    offSaleToo: options.dishesOnly,
     advances,
   }).catch((error: unknown) => {
     if (
@@ -156,6 +165,13 @@ export async function changeSinceLastClose(
     throw error;
   });
   const closed = await readClosed(tx, correctsSaleId, ownId);
+  const figures = options.dishesOnly
+    ? closed.deductions.reduce(
+        (left, { row, gross, base }) =>
+          restate(left, figuresOf({ row, gross: -gross, base: -base })),
+        closed.figures,
+      )
+    : closed.figures;
   const slots = slotsOf(closed, invoice);
 
   const { priced, deductions } = changedDeductions(
@@ -164,8 +180,8 @@ export async function changeSinceLastClose(
     advances.credits.get(billId) ?? [],
   );
   const { total, vatBreakdown } = restate(priced, {
-    total: negateDecimal(closed.figures.total),
-    vatBreakdown: closed.figures.vatBreakdown.map(({ rate, base, tax }) => ({
+    total: negateDecimal(figures.total),
+    vatBreakdown: figures.vatBreakdown.map(({ rate, base, tax }) => ({
       rate,
       base: negateDecimal(base),
       tax: negateDecimal(tax),
@@ -289,7 +305,9 @@ const ZERO = centsToDecimal(0);
 /**
  * Refuses `bill.dish_holds_goodwill` when closing the reopened bill `billId` as it stands would,
  * writing nothing: an edit that takes a dish below what was given back on it is refused when made,
- * not at the close. Any other refusal of the close is left to the close.
+ * not at the close. Any other refusal of the close is left to the close. A box clock behind the
+ * bill's own sale is read as that sale's time, which was recordable, so an unusable clock does not
+ * hide the refusal.
  */
 export async function refuseGoodwillGivenAway(
   tx: Transaction,
@@ -298,7 +316,7 @@ export async function refuseGoodwillGivenAway(
   billId: string,
 ): Promise<void> {
   const [givenBack] = await tx
-    .select({ id: sales.id })
+    .select({ issuedAt: sales.issuedAt })
     .from(sales)
     .where(
       and(
@@ -308,8 +326,11 @@ export async function refuseGoodwillGivenAway(
       ),
     );
   if (givenBack === undefined) return;
+  const reading = deps.clock.now();
+  const instant = new Date(Math.max(reading.instant.getTime(), Date.parse(givenBack.issuedAt)));
+  const clock = pinnedAt(deps.clock, { ...reading, instant });
   const refused = await withWriteUndone(tx, () =>
-    changeSinceLastClose(tx, deps, cfg, billId).then(
+    changeSinceLastClose(tx, { ...deps, clock }, cfg, billId, { dishesOnly: true }).then(
       () => undefined,
       (error: unknown) => error,
     ),
@@ -552,7 +573,7 @@ async function keepEarlierGivenBack(
 }
 
 /** One row's own figures. */
-function figuresOf({ row, gross, base }: ChargedRow) {
+function figuresOf({ row, gross, base }: Pick<ChargedRow, "row" | "gross" | "base">) {
   return {
     total: centsToDecimal(gross),
     vatBreakdown: [

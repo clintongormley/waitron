@@ -190,7 +190,7 @@ Tria **Fes una factura completa** abans de cobrar. Per obtenir una factura compl
 **⋮** → **Factura completa** al compte pagat o des de **Cerca un compte o tiquet**. Si un canvi deixa un compte liquidat, s’obre la finestra **Document per al client**. Tria **Tiquet**
 o **Factura completa** a la part superior de la finestra.
 
-Si no hi ha cap impressora assignada, **Cobrat** ho indica. Obre l’enllaç de lliurament per enviar el tiquet per correu si pots. Si no s’imprimeix ni s’envia, apareix a **Alertes** del tauler.
+Si no hi ha cap impressora assignada, **Cobrat** ho indica. Obre l’enllaç de lliurament per enviar el tiquet per correu si pots. Si no s’imprimeix ni s’envia, apareix a **Avisos** del tauler.
 
 Si no saps si s’ha imprès una factura A4, comprova la impressora que indica la finestra. Si encara et cal,
 prem **Torna a imprimir**. Per enviar-la a una altra impressora, tria **Impressora de factures**.
@@ -519,14 +519,14 @@ Waitron li envia un correu per avisar-la del canvi. Pots configurar un PIN encar
 Si has de retornar un pagament d’un compte, comença pel pagament per veure quant queda disponible per
 retornar.
 
-A la finestra de pagament del compte, tria **Retorna** al costat del pagament. La finestra **Retorna un pagament**
+A la finestra de pagament del compte, tria **Fes una devolució** al costat del pagament. La finestra **Retorna un pagament**
 et demana quant vols tornar i per què. Si tries **Una part**, introdueix l’**Import per retornar** al teclat numèric. Tria
 el **Motiu** de la llista. Si el motiu necessita una nota, com ara **Altres**, te la demana
 i la registra com a motiu.
 
 Si està disponible, **Efectiu** ja està seleccionat. Per retornar els diners a la targeta, tria-la.
 
-Mentre el compte no té cap factura, o quan la factura ja ha descomptat el pagament, **Retorna** al costat d’un
+Mentre el compte no té cap factura, o quan la factura ja ha descomptat el pagament, **Fes una devolució** al costat d’un
 pagament amb tiquet o factura propis obre [Retorna diners des d’un tiquet](table-service.md#give-money-back)
 en aquell tiquet o factura.
 
@@ -629,12 +629,12 @@ pregunten **Per què? (opcional)**. Toca un motiu o **Sense motiu**. Si no
 tens el permís **Fes devolucions en efectiu**, demana a algú que el tingui que introdueixi el seu PIN.
 
 Un plat de franc es pot retornar juntament amb l’últim plat pagat del compte. Aleshores, l’opció **Cancel·la i
-retorna** d’aquell plat l’inclou a **Es retorna amb el plat, de franc**, i l’import el té en compte.
+retorna** d’aquell plat l’inclou a **També es retiren els plats de franc**, i l’import el té en compte.
 Si cancel·les només un plat de franc, no es retorna cap import.
 
 **Cancel·la i retorna** només apareix si aquest dispositiu pot retornar el pagament. Si el client ha pagat
 amb un mitjà que aquest dispositiu no admet, la finestra diu **Aquest dispositiu no pot retornar aquest pagament.** Després de
-**Cancel·la i retorna**, s’obre la finestra **Retorna** del tiquet amb les dades emplenades, tal com es descriu a
+**Cancel·la i retorna**, s’obre la finestra **Devolució** del tiquet amb les dades emplenades, tal com es descriu a
 [Retorna diners des d’un tiquet](table-service.md#give-money-back).
 
 ## Tanca una taula pagada amb plats pendents {#finish-paid-table}
@@ -705,13 +705,13 @@ envia els plats pendents.
 En un tiquet anterior, tria **Devolució**. **Què es retorna?** ofereix tres opcions.
 
 - **Plats**. Marca un plat servit per fer-hi un descompte. Quan apareguin **−** i **+**, fes-los servir per
-  triar en quantes racions es basa el descompte. **Retorna** comença amb el valor d’aquestes racions i el pots
-  abaixar. Si tornes a obrir Retorna, els plats amb un import disponible mostren la quantitat facturada i el
+  triar en quantes racions es basa el descompte. **Import per retornar** comença amb el valor d’aquestes racions i el pots
+  abaixar. Si tornes a obrir **Devolució**, els plats amb un import disponible mostren la quantitat facturada i el
   descompte aplicat fins ara.
   Si el plat encara no s’ha servit, cancel·la’l a la comanda si pots. Si un plat té racions cancel·lades i
-  servides, retorna primer les cancel·lades. Torna a obrir Retorna per descomptar de les servides.
+  servides, retorna primer les cancel·lades. Torna a obrir **Devolució** per descomptar de les servides.
   Tria **Un import** per retornar més del que valen els plats que has triat.
-- **Un import**. Introdueix l’import a **Retorna** amb el teclat numèric, fins al saldo indicat.
+- **Un import**. Introdueix l’import a **Import per retornar** amb el teclat numèric, fins al saldo indicat.
 - **Pagat de més**. Retorna una part o tots els diners que el client ha pagat de més al compte.
 
 Després d’un canvi d’emergència, no pots retornar un pagament aquí si el servidor anterior
@@ -773,7 +773,7 @@ tauler fins que s’imprimeix des de **Cerca un compte o tiquet** en una caixa a
 
 Si tanques la finestra abans de retornar tots els diners, toca la franja de devolucions a dalt de
 **Cerca un compte o tiquet** i cerca-hi el tiquet. Si no hi és, la devolució està pendent en aquest dispositiu. Torna a obrir
-**Retorna** al tiquet per continuar. Si hi és, tria’l a **Cerca un compte o tiquet** per
+**Devolució** al tiquet per continuar. Si hi és, tria’l a **Cerca un compte o tiquet** per
 continuar:
 
 - Tria **Efectiu** o una targeta i prem **Retorna** per l’import indicat. Si queden diners per retornar, tria com retornar la resta.
@@ -789,7 +789,7 @@ continuar:
 - **Cancel·la aquesta devolució** tanca una devolució si encara no s’ha retornat res. Si ja has retornat
   una altra part de la mateixa devolució, aquesta part es conserva.
 
-Si una devolució amb targeta encara espera la companyia de la targeta, s’obre la finestra **Retorna** del tiquet.
+Si una devolució amb targeta encara espera la companyia de la targeta, s’obre la finestra **Devolució** del tiquet.
 Tria-hi **Comprova-ho de nou**.
 
 ## Retorna un pagament amb targeta en un datàfon separat {#separate-terminal}
@@ -1872,14 +1872,14 @@ pantalla cap al client. **Omet** o **Fet** del client (**Sense propina** si s’
 Si les propines estan activades i es pot pagar amb targeta, **Deixar propina?** obre **El seu compte**, amb el total i les
 [propines suggerides](modules.md#payment-settings) del local. El client toca un percentatge per tornar a Cobra,
 que mostra el compte i la propina. Amb **Un altre import**, el client introdueix el total, propina inclosa,
-i toca **Fet**. **Enrere** des d’**Un altre import** conserva
-el total introduït. A **El teu compte**, **Enrere** et torna al compte, on el client pot triar **Sense propina**.
+i toca **Fet**. **Tornar** des d’**Un altre import** conserva
+el total introduït. A **El seu compte**, **Tornar** et torna al compte, on el client pot triar **Sense propina**.
 La propina es cobra amb el pagament amb targeta següent. Un pagament en efectiu només cobra el compte, i
 **Un import** treu la propina. Amb **Divideix a parts iguals** o **Plats**, la propina es reparteix entre els comensals.
 En una pantalla ampla, cobra a la columna de la comanda, a la dreta.
 Per sortir de **Cobra**, fes servir el botó o el gest de tornar enrere del navegador fins que tornis a la comanda
 del Taulell o al compte de la taula. Des de la part d’un comensal, Enrere et torna primer a **Divideix a parts iguals** o als
-plats triats a **Plats**, i des d’**El teu compte** d’un comensal, te’n torna al compte. Si has
+plats triats a **Plats**, i des d’**El seu compte** d’un comensal, te’n torna al compte. Si has
 introduït un import o el client ha deixat propina, tria **Continua editant** per quedar-te a Cobra o **Descarta** per sortir.
 Per tancar la càmera de codis QR i quedar-te a **Cobra**, torna enrere un cop al navegador.
 Si hi ha una finestra damunt de **Cobra**, com ara la llengua del tiquet o les dades de facturació, Enrere tanca la finestra i et deixa a **Cobra**.

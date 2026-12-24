@@ -35,7 +35,7 @@ import type { Decimal, Dining } from "@waitron/shared";
 import { refuseOtherDining } from "./order-dining.js";
 import { readPaymentsSettings, recordManualCardPayment } from "@waitron/payments";
 import { confirmAllocation, invalid, previewAllocation, ZERO } from "./bill-allocation.js";
-import type { AllocationPreview, AllocationRequest } from "./bill-allocation.js";
+import type { AllocationPreview, AllocationRequest, BillFunds } from "./bill-allocation.js";
 import { operatorCustomItemConfirmation } from "./custom-item.js";
 import { pinnedAt } from "./issue-moment.js";
 import {
@@ -234,6 +234,7 @@ export async function previewBillPayment(
     // A hand-keyed card is charged before its payment is sent, so this is where it is asked.
     if (coversBill(payable, funds, preview.applied))
       await checkCoveringPayment(tx, workingOrderId, advances, figures);
+    await checkPayingOffPrintedBill(tx, workingOrderId, payable, funds, preview.applied);
     return preview;
   });
 }
@@ -575,6 +576,20 @@ export async function checkCoveringPayment(
   await refuseDiscountsNotHolding(tx, workingOrderId, figures.discounts);
 }
 
+/** Refuses `advance.correction_open` for a payment that would pay off a printed bill. Asked by the
+ * till's check before any payment, cash included, and before a card reader is started. Money
+ * already taken is refused by the bill's settling, or recorded. */
+async function checkPayingOffPrintedBill(
+  tx: Transaction,
+  workingOrderId: string,
+  payable: PayableBill,
+  funds: BillFunds,
+  applied: Decimal,
+): Promise<void> {
+  if (payable.invoiced && payable.status === "placed" && coversBill({}, funds, applied))
+    await refuseWhileAdvanceCorrectionOpen(tx, workingOrderId);
+}
+
 /**
  * The start every payment of a bill shares, in the caller's transaction: the operator must still
  * be signed in on the requesting device ({@link assertStillSignedIn}); a retry finds its first row;
@@ -730,13 +745,8 @@ export async function beginBillPayment(
   const covers = coversBill(payable, funds, allocation.applied);
   // Refused before any card is charged: the payment would issue the bill's invoice.
   if (covers) await checkCoveringPayment(tx, workingOrderId, advances, figures);
-  // A printed bill's settling refuses cash for this; a reader would have charged the card by then.
-  else if (
-    state === "pending" &&
-    payable.status === "placed" &&
-    coversBill({}, funds, allocation.applied)
-  )
-    await refuseWhileAdvanceCorrectionOpen(tx, workingOrderId);
+  if (state === "pending")
+    await checkPayingOffPrintedBill(tx, workingOrderId, payable, funds, allocation.applied);
   // Checked even when it covers the bill: money pending on another reader may yet be declined.
   const ownInvoice =
     req.ownReceipt === true

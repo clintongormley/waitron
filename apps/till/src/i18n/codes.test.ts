@@ -1665,6 +1665,12 @@ it.each([
   expect(codeMessage("invoice_correction.money_short", locale)).toBe(plain);
 });
 
+it("says in Galician that an advance was taken on account, not charged to the bill", () => {
+  expect(codeMessage("bill.refund_of_advance", "gl-ES", { invoiceNumber: "A/12" })).toBe(
+    "Este pagamento a conta ten o seu propio tícket ou factura A/12. Non se pode devolver desde a conta.",
+  );
+});
+
 it("says a bill cannot be printed, paid or closed while a refund of the named advance is under way", () => {
   const advance = { invoiceNumber: "A/12" };
   expect(codeMessage("advance.correction_open", "en", advance)).toBe(

@@ -70,6 +70,7 @@ const {
   refundsOf,
   correctionsOf,
   correctivesAgainst,
+  keptAndDeclared,
   filedAs,
   numberOf,
   integrityIssues,
@@ -169,24 +170,12 @@ async function salesOf(billId: string) {
   return { own, correctives: correctives.sort((one, other) => one.number - other.number) };
 }
 
-/** What the bill asks, and in cents what its payments still hold and what its receipts declare. */
+/** What the bill asks, and {@link keptAndDeclared}. */
 async function figures(billId: string) {
-  const { own, correctives } = await salesOf(billId);
-  const ids = sql.join(
-    [...own, ...correctives].map(({ id }) => sql`${id}`),
-    sql`, `,
-  );
-  const [money] = venue().db.all<{ kept: number; declared: number }>(sql`
-    select (select coalesce(sum(applied), 0) from bill_payments
-             where working_order_id = ${billId} and state = 'received')
-         - (select coalesce(sum(r.applied_amount), 0) from refunds r
-              join tenders t on t.id = r.tender_id
-             where r.state = 'completed' and t.sale_id in (${ids})) as kept,
-           (select sum(total) from sales where id in (${ids})) as declared`);
   const { outstanding } = await inTx(venue(), (tx) =>
     readBillBalance(tx, billId, { now: venue().clock.now().instant }),
   );
-  return { asks: outstanding, ...money! };
+  return { asks: outstanding, ...keptAndDeclared(billId) };
 }
 
 /** The correctives of the bill's receipts in the order they were filed: the receipt each corrects,
@@ -743,6 +732,66 @@ describe("a refused filing of the ticket's correction", () => {
       expect(await figures(billId)).toEqual({ asks: "0.00", kept: 7150, declared: 7150 });
     },
   );
+
+  describe("asked before staff charge a card on a separate terminal", () => {
+    const card = { method: "card", entry: "manual", tendered: undefined };
+    const share = (shareOf: number) => ({ kind: "share", shareOf });
+    const amount = (asked: string) => ({ kind: "contribution", amount: asked });
+    const check = (billId: string, ask: object) =>
+      send(venue().app, venue().cookie, "POST", `/api/working-orders/${billId}/payments/preview`, {
+        method: "card",
+        ...ask,
+      });
+    const refusal = async (billId: string, advanceId: string) => ({
+      status: 409,
+      json: {
+        code: "advance.correction_open",
+        params: {
+          workingOrderId: billId,
+          saleId: advanceId,
+          invoiceNumber: await numberOf(advanceId),
+        },
+      },
+    });
+
+    it("refuses the whole amount, and takes it at the new amount once both are filed", async () => {
+      const { billId, advanceId } = await refundedUnfiled("table");
+
+      expect(await check(billId, amount("49.50"))).toMatchObject(await refusal(billId, advanceId));
+
+      await sweep();
+      expect(await filed(billId)).toEqual(BOTH);
+      expect((await ok(check(billId, share(1)))).json).toMatchObject({ applied: "54.50" });
+    });
+
+    it("allows a part, and then refuses the last share", async () => {
+      const { billId, advanceId } = await refundedUnfiled("table");
+      expect((await ok(check(billId, amount("20.00")))).json).toMatchObject({ applied: "20.00" });
+      expect((await ok(check(billId, share(2)))).json).toMatchObject({ applied: "24.75" });
+      await ok(cash(billId, "24.75", card));
+
+      expect(await check(billId, share(1))).toMatchObject(await refusal(billId, advanceId));
+    });
+
+    it("allows the whole of a bill staff have reopened, and of one with no correction waiting", async () => {
+      const { billId } = await refundedUnfiled("table");
+      await ok(reopenInPlace(venue(), billId));
+      const { billId: untouched } = await printedBill("table");
+
+      expect((await ok(check(billId, share(1)))).json).toMatchObject({ applied: "54.50" });
+      expect((await ok(check(untouched, share(1)))).json).toMatchObject({ applied: "49.50" });
+    });
+
+    it("still records a card already charged for the rest while another reader holds a part", async () => {
+      const { billId } = await refundedUnfiled("table");
+      await strandedPending(venue(), billId, 1000);
+
+      const { json } = await ok(cash(billId, "39.50", card));
+
+      expect(json).toMatchObject({ outcome: "received" });
+      expect(await statusOf(venue(), billId)).toBe("placed");
+    });
+  });
 
   it.each([
     ["Counter", "Close without paying", closeUnpaid],
