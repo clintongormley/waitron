@@ -65,6 +65,18 @@ const KITCHEN_TYPES = [
 ];
 
 export const TILL_LIVE_TYPES: Readonly<Record<string, readonly string[]>> = {
+  counter: [
+    "collection_schedule",
+    "products",
+    "working_orders",
+    "working_order_lines",
+    "ticket_items",
+    "line_service_cancellations",
+    "order_groups",
+    "order_drafts",
+    "order_draft_lines",
+    "bill_payments",
+  ],
   signIn: [...DEVICE_TYPES, "staff_roles", "person_staff_roles", "persons"],
   station: KITCHEN_TYPES,
   pass: KITCHEN_TYPES,
