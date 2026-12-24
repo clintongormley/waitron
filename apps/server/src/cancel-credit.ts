@@ -13,13 +13,13 @@ import {
   recordCorrection,
   settleSale,
   standingCredit,
+  storedLineFacts,
   targetNamesACustomer,
 } from "@waitron/core";
 import type { RecordCorrectionInput, RecordSaleLine } from "@waitron/core";
 import type { FiscalBackend, TrustedClock } from "@waitron/fiscal";
 import type { CorrectiveGoes } from "@waitron/module";
 import {
-  basisPointsToDecimal,
   centsToDecimal,
   saleId as brandSaleId,
   seriesId as brandSeriesId,
@@ -266,38 +266,15 @@ export function reversedLines(rows: (typeof saleLines.$inferSelect)[]): RecordSa
   return rows.map(
     (row) =>
       ({
+        ...storedLineFacts(row),
         lineNo: row.lineNo,
-        name: row.name,
-        descriptions: row.descriptions,
-        unitName: row.unitName,
-        hardwareUnit: row.hardwareUnit,
-        unitPrecision: row.unitPrecision,
-        quantity: thousandthsToDecimal(-row.quantity),
-        priceQuantity: thousandthsToDecimal(row.priceQuantity),
-        unitPrice: centsToDecimal(row.unitPrice),
-        vatRate: basisPointsToDecimal(row.vatRate),
-        lineTotal: centsToDecimal(-row.lineTotal),
-        category: row.category,
         parentLineNo: row.parentLineId === null ? null : lineNoOf.get(row.parentLineId)!,
-        optionSnapshots: row.optionSnapshots,
-        variantName: row.variantName,
-        variantDescriptions: row.variantDescriptions,
-        variantKitchenName: row.variantKitchenName,
-        kitchenName: row.kitchenName,
-        productId: row.productId,
-        parentProductId: row.parentProductId,
-        menuId: row.menuId,
-        menuVersionId: row.menuVersionId,
+        quantity: thousandthsToDecimal(-row.quantity),
+        lineTotal: centsToDecimal(-row.lineTotal),
         lineGross: row.lineGross === null ? null : centsToDecimal(-row.lineGross),
         listGross: row.listGross === null ? null : centsToDecimal(-row.listGross),
-        listUnitPriceGross:
-          row.listUnitPriceGross === null ? null : centsToDecimal(row.listUnitPriceGross),
-        classification: row.classification,
-        correctsLineId: row.id,
-        advanceRole: row.advanceRole,
-        deductsSaleId: row.deductsSaleId,
-        setMenuRole: row.setMenuRole,
         setMenuPart: row.setMenuPart === null ? null : centsToDecimal(-row.setMenuPart),
+        correctsLineId: row.id,
       }) satisfies Required<RecordSaleLine>,
   );
 }
