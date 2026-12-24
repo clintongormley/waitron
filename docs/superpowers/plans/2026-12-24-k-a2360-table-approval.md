@@ -30,7 +30,7 @@ Expect **1,100 lines** (525 product and 575 test), excluding generated files. If
 - [ ] Allow one waiting order per table. Keep another phone’s basket unsent. After **Accept** or **Take back**, check any fresh send against the usual rules. After **Decline**, block new orders from every phone at that table until a waiter seats it or presses **Allow online orders**. Test both ways to reopen ordering and that time alone never reopens it. Otherwise a copied code could keep interrupting service.
 - [ ] Race Accept against Accept, Refuse and withdrawal. Only the first answer counts. In one transaction recheck waiting status, visit, seating, bill, payment and quote, seat if needed and send once. No automatic acceptance or timeout. If the visit ends, table changes party, area closes or quote fails, close as refused with the reason on both screens. A fresh send checks seating again. Drop Sat down in `guest-seat.ts`, retain allergy jobs. Test list, answer and **Allow online orders** permissions in `till-api.profile-{actions,zones}.test.ts`.
 
-At `500d9f3ef3` against `ec0acfbf40`, `git diff --numstat` gives **488 of 525 product** and **484 of 575 test** lines added, plus 106 generated lines (Drizzle and baseline epoch). Documentation counted separately.
+At `500d9f3ef3` against `ec0acfbf40`, `git diff --numstat` gives **488 of 525 product** and **484 of 575 test** lines added, plus 106 generated lines (Drizzle and baseline epoch). At `18644070c6` the two documents add 135 lines and remove four.
 
 Land-check:
 product: 525-525
@@ -60,21 +60,26 @@ files:
 
 Estimate **1,250 lines** (700 product and 550 test) for the alerts, PIN, order window and guest pages.
 
-**For lane A · A2373.** A owns the Table QR codes window, device choice per room and both venue limits. PR 1’s `table-approval-settings.ts` accepts only positive whole `dishes` and `cents` (40 and 40000 by default). Agree how to store one enrolled device ID per room with A before wiring alerts. A counter or a waiter’s phone set up as a till can serve.
+**For lane A · A2373.** A owns the Table QR codes window, device choice per room and both venue limits. PR 1’s `table-approval-settings.ts` accepts only positive whole `dishes` and `cents` (40 and 40000 by default). PR 2 depends on A2373 supplying the enrolled device ID per room. A counter or a waiter’s phone set up as a till can serve.
 
-Of 406 demo sales none exceeded either limit. Of 4,008 Santet bills four exceeded 40 items and none exceeded €400. These are whole bills, without a ten-minute cut (K’s `receipts/a2360/figures.md`).
+Of 406 demo sales none exceeded either limit. Of 4,008 Santet bills four exceeded 40 items and none exceeded €400. These are whole-bill line quantities, without the ten-minute cut or a check for equivalent counting of sets and extras (K’s `receipts/a2360/figures.md`).
 
-**Pending owner decision.** If the order still waits 90 seconds after the box receives it, also alert every open till serving that room. This covers an assigned device that is off, asleep, signed out or busy. If agreed, check both sides of 90 seconds across reconnects. Never time out the order.
+The watcher settled Decline and the rolling count at 10:34 on 24 Dec. Even a small follow-up can wait after a large accepted order. An unanswered first order has no automatic timeout.
 
-- [ ] In `notice-strip.ts` show the oldest waiting order across rooms on the assigned device, amber triangle, “Terrace · Table 12 · Order waiting” and **Review**. Keep red box warnings visible alongside it. Further orders under **+N** each have **Review**. Wrap long names. Keep an existing window in front. Check that closing the menu sheet reveals any waiting order. Elsewhere show only the table’s amber job “Order waiting · 2 min” with **Review**. Replace Sat down, with no second strip on the order.
-- [ ] In `till-app.notices.test.ts` check a short beep and longer buzz on arrival and every 20 seconds while waiting, independent of button vibration. Keep the bar if either is unavailable. On the assigned PIN screen send only “Table 12 is waiting”, keep the alerts and require PIN on **Review**. Check permissions before loading details. Refresh on wake and reconnect. No push to a sleeping phone.
-- [ ] In `till-app-floor-job-list.test.ts` check typing and a payment press in Chromium. Defer strip arrival, removal and resizing until all fingers lift, then ignore presses on moved controls for 400 ms. Preserve text, focus and payment state.
+**Pending owner decision.** If the order still waits 90 seconds after the box receives it, also alert every signed-in till serving that room, including when the assignment is missing. Only the assigned till alerts before sign-in. Without fallback, an unavailable or missing device leaves just the table rows. This covers an assigned device that is off, asleep, signed out or busy. If agreed, check both sides of 90 seconds across reconnects. Never time out the order.
+
+- [ ] In `notice-strip.ts` show the oldest waiting order across rooms on the assigned device, amber triangle, “Terrace · Table 12 · Order waiting” and **Review**. Keep the box strip and its own count above a separate order line in the same component, so red warnings and Review stay visible together. Further orders under **+N** each have **Review**. Wrap long names. Keep an existing window in front. Check that closing the menu sheet reveals any waiting order. Elsewhere show only the table’s amber job “Order waiting · 2 min” with **Review**. Replace Sat down, with no second strip on the order.
+- [ ] In `guest-order-alert.ts` handle blocked sound and unavailable vibration. A search for `AudioContext|new Audio` in till source found no player. The 15 ms press buzz in `press-buzz.ts` serves taps. Test a freshly loaded PIN screen before any touch, then after a press. Assume silence until interaction where playback is blocked. Use device volume to quiet the beep.
+- [ ] In `till-app.notices.test.ts` check a short beep and longer buzz on arrival and every 20 seconds while waiting, independent of button vibration. Keep the bar if either is unavailable. On the assigned PIN screen send only “Table 12 is waiting”, keep the alerts and require PIN on **Review**. Check permissions before loading details. Refresh on wake and reconnect. Use the existing 15-second PIN poll (equipment-poll.ts:7), so alerts can arrive late. No push to a sleeping phone.
+- [ ] In `till-app-floor-job-list.test.ts` check typing and a payment press in Chromium. Defer movement caused by the order line alone until all fingers lift, then ignore presses on moved controls for 400 ms. Preserve text, focus and payment state.
 - [ ] Only **Review** opens `wt-dialog`. Ignore presses underway or begun in its first 800 ms (`MOVED_PRESS_GUARD_MS`). Escape or a press outside closes it without answering. Keep the bar until answered or taken back, then clear that order everywhere. Show the next in the bar without opening it.
 - [ ] Keep the table, room, guest count, all reasons, red allergies and matching dishes, **This order** total, **Decline** and **Accept**. Show **First online order** and **48 items in this order** or **39 items sent in 10 minutes, 8 more now** (likewise for money). At full dialog height only dishes scroll, with the next row partly visible. Put failures above the buttons. After Decline offer **Allow online orders** on the table.
 - [ ] In `guest-table-send.test.ts` and `customer-menu-app.test.ts` reload the waiting order without resending. Use ordinary text for waiting and outline **Take back**. After a decline, give the table card a pale outline and show the shared red warning line below it on both tabs. Keep one divider above **This order**. Show **Sent** only on placement. Keep unsent baskets. Check the guest’s messages below.
 
   | When | What the guest reads |
   | --- | --- |
+  | Sent | Sent |
+  | Failed recheck | Show the reason returned by the box. Show a closed table only for a staff decline. |
   | Waiting | Waiting for a waiter to accept your order |
   | Refused by a waiter | Order declined: phone ordering is closed for this table. |
   | After a successful **Take back** | Order taken back |
@@ -85,6 +90,10 @@ Land-check:
 product: 700-700
 tests: 550-550
 files:
+- docs/developers/shared-pieces.md
+- docs/developers/design-system.md
+- apps/till/src/state/staff-notices.ts
+- apps/till/src/guest-order-alert*.ts
 - apps/server/src/device-api*.ts
 - apps/server/src/device-equipment-api.test.ts
 - apps/server/src/guest-approval*.ts
