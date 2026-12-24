@@ -7,6 +7,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { readModulePreparationRevisions } from "@waitron/provisioning";
 import { MODULE_RECORDS_DIR, PAIR_COPY_DIR } from "@waitron/store";
+import * as chart from "./handover-chart.js";
+import * as destination from "./handover-destination-duty.js";
 import { assertNotAhead } from "./node-entry.js";
 import { readRecoveryState, writeRecoveryState } from "./recovery-state.js";
 import { PAIR_COPY_READY_FILE } from "./spare-copy.js";
@@ -457,9 +459,6 @@ describe("a spare's real start at filing_assumed", () => {
 describe("a chart the old file holds that no longer names the old box the main box", () => {
   const MOVED = "handover.source_no_longer_main";
 
-  /** The duty ticks every five seconds, so three passes have run by the end of this. */
-  const threePasses = () => new Promise((resolve) => setTimeout(resolve, 11_000));
-
   it("places nothing and never asks for a restart; a chart naming the old box again lets the next start place", async () => {
     const b = await buildBox();
     holdChart(b.live, b.movedOnChart(4));
@@ -467,12 +466,21 @@ describe("a chart the old file holds that no longer names the old box the main b
     watchLog();
     let asked = 0;
 
+    const moved = vi.spyOn(chart, "movedOnFromSource");
+    const blockedPasses = () =>
+      moved.mock.results.filter((r) => r.type === "return" && r.value === true).length;
+    const start = destination.startHandoverDestinationDuty;
+    vi.spyOn(destination, "startHandoverDestinationDuty").mockImplementationOnce((deps) =>
+      start({ ...deps, tickMs: 100 }),
+    );
     const first = await entryStart(b, { restart: () => (asked += 1) });
     expect(first.thrown).toBeUndefined();
     await vi.waitFor(() => expect(handoverRow(b).waitingReason).toBe(MOVED), { timeout: 20_000 });
-    await threePasses();
+    const baseline = blockedPasses();
+    await vi.waitFor(() => expect(blockedPasses() - baseline).toBeGreaterThanOrEqual(3), {
+      timeout: 20_000,
+    });
 
-    // Failing case, the duty asking at every pass as before: 3, a box restarting for ever.
     expect(asked).toBe(0);
     expect(loggedLines("handover-place-copy.source_no_longer_main")).toBe(1);
     expect(loggedLines(PLACED_LINE)).toBe(0);
