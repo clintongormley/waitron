@@ -157,9 +157,9 @@ const ZERO = decimal("0.00");
 /**
  * The checks both the preview and Open run, in order, so the preview refuses what Open refuses
  * about the invoice with the same code. Answers what correcting `selection.gross` would file and
- * the money still refundable over every payment on the invoice. `reopenedAdvance` marks a refund of
- * an advance on a reopened bill, `back` the cents given back by the open correction it joins, which
- * `selection.gross` counts too.
+ * the money still refundable over every payment on the invoice. `reopenedAdvanceBack`, set for a
+ * refund of an advance on a reopened bill, is the cents its open correction has given back, which
+ * `selection.gross` counts too; 0 when it has none.
  */
 export async function checkCorrectionOpenable(
   tx: Transaction,
@@ -168,15 +168,17 @@ export async function checkCorrectionOpenable(
   reading: TrustedReading,
   saleId: SaleId,
   selection: CorrectionSelection,
-  reopenedAdvance?: { back?: number },
+  reopenedAdvanceBack?: number,
 ): Promise<CorrectionPreview & { moneyRefundable: Decimal }> {
   const [settled] = await tx
     .select({ id: saleSettlements.id })
     .from(saleSettlements)
     .where(eq(saleSettlements.saleId, saleId));
   if (settled === undefined) throw new AppError("invoice_correction.not_settled", { saleId });
-  if (!reopenedAdvance) await refuseUncorrectableAdvance(tx, saleId);
-  if (reopenedAdvance?.back === undefined) await refuseWhileCorrectionOpen(tx, saleId);
+  if (reopenedAdvanceBack === undefined) {
+    await refuseUncorrectableAdvance(tx, saleId);
+    await refuseWhileCorrectionOpen(tx, saleId);
+  }
   const { sales: paying, tenders: refundable } = await readCorrectionPayments(tx, saleId);
   const pending = pendingRefundRefusal(saleId, refundable);
   if (pending !== null) throw pending;
@@ -189,7 +191,7 @@ export async function checkCorrectionOpenable(
     await withBackOut(tx, saleId, selection, [], paying),
     AS_ADMITTED,
   );
-  const paidIn = addDecimal(moneyRefundable, centsToDecimal(reopenedAdvance?.back ?? 0));
+  const paidIn = addDecimal(moneyRefundable, centsToDecimal(reopenedAdvanceBack ?? 0));
   if (compareDecimal(paidIn, preview.gross) < 0)
     throw new AppError("invoice_correction.money_short", {
       saleId,

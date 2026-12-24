@@ -33,33 +33,30 @@ export async function openReopenedAdvanceCorrection(
   const reading = deps.clock.now();
   const left = decimalToCents(ask.gross);
   const openId = await openCorrectionOf(tx, saleId);
-  if (openId !== undefined) {
-    const correction = await readCorrectionRow(tx, openId);
-    const { completed: back } = await readCorrectionMoney(tx, openId);
-    const whole = correctionSelection(correction, back + left);
-    await checkCorrectionOpenable(tx, deps.backend, cfg, reading, saleId, whole, { back });
-    return { correction, left, fileableChecked: true };
-  }
+  const open = openId === undefined ? undefined : await readCorrectionRow(tx, openId);
+  const back = open === undefined ? 0 : (await readCorrectionMoney(tx, open.id)).completed;
   const preview = await checkCorrectionOpenable(
     tx,
     deps.backend,
     cfg,
     reading,
     saleId,
-    { gross: ask.gross },
-    {},
+    correctionSelection(open ?? { lineIds: null, allocation: null }, back + left),
+    back,
   );
-  const correction = await insertCorrection(
-    tx,
-    deps,
-    cfg,
-    saleId,
-    ask,
-    actor,
-    preview,
-    fingerprint(ask),
-    ask.reason,
-    reading.instant.toISOString(),
-  );
+  const correction =
+    open ??
+    (await insertCorrection(
+      tx,
+      deps,
+      cfg,
+      saleId,
+      ask,
+      actor,
+      preview,
+      fingerprint(ask),
+      ask.reason,
+      reading.instant.toISOString(),
+    ));
   return { correction, left, fileableChecked: true };
 }
