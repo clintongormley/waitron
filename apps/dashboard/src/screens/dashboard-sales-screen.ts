@@ -494,9 +494,14 @@ export class SalesScreen extends LitElement {
       this.close = null;
       this.period = null;
     }
-    const range = this.#rangeRunsBackwards() ? this.overpaidReport : this;
-    if (range !== this) this.drawerRetry = null;
-    if (!range) return;
+    const backwards = this.#rangeRunsBackwards();
+    if (backwards) this.drawerRetry = null;
+    const range = backwards ? this.overpaidReport : this;
+    if (!range) {
+      this.#queries.release("getDailyClose");
+      this.#queries.release("getSalesPeriod");
+      return;
+    }
     const { from, to } = range;
     try {
       if (from === to) {

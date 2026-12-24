@@ -805,11 +805,15 @@ describe("dashboard-sales-screen", () => {
       total: "12.00",
       rows: [waiting, { ...waiting, keptBy: "Marta", amount: "3.15" }],
     };
-    const api = stubApi({
-      getOrder: vi.fn().mockRejectedValue({ code: "working_order.not_found" }),
-      getDailyClose: vi.fn().mockResolvedValue({ ...close, overpaid }),
-      getSalesPeriod: vi.fn().mockResolvedValue({ ...period, overpaid }),
-    });
+    const liveData = new LiveData();
+    const api = Object.assign(
+      stubApi({
+        getOrder: vi.fn().mockRejectedValue({ code: "working_order.not_found" }),
+        getDailyClose: vi.fn().mockResolvedValue({ ...close, overpaid }),
+        getSalesPeriod: vi.fn().mockResolvedValue({ ...period, overpaid }),
+      }),
+      { liveData },
+    );
     const mount = async () => {
       const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", {
         api,
@@ -865,13 +869,16 @@ describe("dashboard-sales-screen", () => {
     expect(body()).toContain("Marta");
     expect(body()).not.toContain("Not settled");
     expect(total()).toContain("€3.15");
-    vi.mocked(api.getSalesPeriod).mockResolvedValueOnce(period);
-    await setDate(el, "to", "2026-12-24");
-    await flush(el);
-    expect(root.querySelector("[data-test=overpaid-table]")).toBeNull();
-    sessionStorage.removeItem("waitron.sales.overpaid");
-    await setDate(el, "to", "2026-12-23");
-    await flush(el);
+    const remountWithoutStorage = async () => {
+      vi.mocked(api.getSalesPeriod).mockResolvedValueOnce(period);
+      await setDate(el, "to", "2026-12-24");
+      await flush(el);
+      expect(root.querySelector("[data-test=overpaid-table]")).toBeNull();
+      sessionStorage.removeItem("waitron.sales.overpaid");
+      await setDate(el, "to", "2026-12-23");
+      await flush(el);
+    };
+    await remountWithoutStorage();
     expect(body()).toContain("Marta");
     expect(total()).toContain("€3.15");
     (list().host as HTMLElementTagNameMap["wt-data-table"]).clearFilters();
@@ -882,6 +889,14 @@ describe("dashboard-sales-screen", () => {
     expect(total()).toContain("€12.00");
     expect(total()).toContain("€3.15");
     expect(total()).not.toContain("€15.15");
+    await remountWithoutStorage();
+    expect(list().querySelectorAll("tbody tr")).toHaveLength(2);
+    vi.mocked(api.getSalesPeriod).mockResolvedValueOnce({
+      ...period,
+      overpaid: { ...overpaid, rows: [waiting, { ...waiting, keptBy: "Jo", amount: "3.15" }] },
+    });
+    liveData.invalidate([{ type: "persons", id: "staff" }]);
+    await vi.waitFor(() => expect(body()).toContain("Jo"));
     list().querySelector<HTMLElement>(".columns-trigger")!.click();
     await flush(el);
     const hide = list().querySelector<HTMLElement>('[data-column-row="status"] .eye-toggle');
@@ -1453,6 +1468,23 @@ describe("dashboard-sales-screen", () => {
     expect(api.getDailyClose).toHaveBeenCalledTimes(1);
     expect(api.getSalesPeriod).not.toHaveBeenCalled();
   });
+});
+
+it("drops a pending first report's error when the dates run backwards", async () => {
+  let reject!: (error: unknown) => void;
+  const pending = new Promise<DailyCloseDto>((_, fail) => {
+    reject = fail;
+  });
+  const api = stubApi({ getDailyClose: vi.fn().mockReturnValue(pending) });
+  const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", {
+    api,
+    reportDay: close.businessDay,
+  });
+  await flush(el);
+  await setDate(el, "to", "2025-01-01");
+  reject({ code: "report.range" });
+  await flush(el);
+  expect(el.shadowRoot!.querySelector(reportPanel)).toBeNull();
 });
 
 it("refreshes the last overpaid list when a bill settles during a date edit", async () => {
