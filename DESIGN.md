@@ -2225,13 +2225,20 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   choices again in that order, and a dish chosen again goes last (the watcher, 23 Dec 2026, 12:16
   and 16:08; not an owner decision). A dish that gives nothing back can still be chosen and reads
   €0.00 (drawing approved by the owner, 23 Dec 2026, 14:03, "Yes, build it (Recommended)"). A dish
-  given free stays free after it is served, so the amounts keep to that rule. Where a served free
-  dish holds a share of the price paid, as a drink with its own VAT rate can on a takeaway bill, the
-  paid dishes cannot all come back. Choosing them all, as dishes never sent or still held are from
-  the start, shows the red line above the button, "A dish given free on this bill has been served,
-  so the paid dishes cannot all be refunded here."; the cards that take a dish off then show no
-  amount and the button is grey until one dish is charged again (owner, 24 Dec 2026, 10:19, "Yes,
-  land it (Recommended)", #7004; the words are the watcher's). Two limits remain. Where a dish of
+  given free stays free after it is served, so the amounts keep to that rule.
+  On a bill where a set menu was paid for, the paid dishes can all come back although a dish given
+  free was served, also when only some of its portions were: a €19.00 menu of which only the free
+  water arrived gives back €19.00 (the watcher, 24 Dec 2026, 15:55, from the owner's "Same as
+  before paying (Recommended)", 23 Dec 2026, 11:36; A2335). Where no set menu was paid for, or
+  where a dish of a set menu given free as a whole was served, a served free dish that holds a
+  share of the price paid still stops the paid dishes from all coming back. On a bill with a set
+  menu, choosing them all, as dishes never sent or still held are from the start, shows the red
+  line above the button, "A dish given free on this bill has been served, so the paid dishes
+  cannot all be refunded here."; the cards that take a dish off then show no amount and the button
+  is grey until one dish is charged again. On a bill without a set menu the same line comes on
+  pressing the button (owner, 24 Dec 2026, 10:19, "Yes, land it (Recommended)", #7004; the words
+  are the watcher's).
+  Two limits remain. Where a dish of
   the menu that was only partly discounted was already served, the card can show less than that rule
   gives, and the refund is the amount shown. A dish of a discounted menu that cannot be priced on
   its own can only stay charged, also after another dish of that menu is chosen, and its "don't

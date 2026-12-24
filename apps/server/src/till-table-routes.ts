@@ -436,7 +436,7 @@ export function mountTillTableRoutes(
               expectedEdits: parseBillEditExpecteds(body.expectedEdits),
             },
             body,
-            deps.clock.now().instant,
+            deps,
           );
         }),
       );

@@ -1,12 +1,22 @@
 import type { Transaction } from "@waitron/db";
 import { requireBodyUuid } from "@waitron/server-kit";
-import { AppError, centsToDecimal, decimalToCents, thousandthsToDecimal } from "@waitron/shared";
+import {
+  AppError,
+  isAppError,
+  centsToDecimal,
+  decimalToCents,
+  thousandthsToDecimal,
+} from "@waitron/shared";
 import { readRows } from "./adjustment-rows.js";
 import { voidTargetOf } from "./adjustments-apply.js";
 import { invalid } from "./bill-allocation.js";
-import { billPaymentTotal, fundsOf, readHeld } from "./bill-payment-rows.js";
+import { readBillFigures } from "./bill-payment-rows.js";
+import { reopenedMoneyAt } from "./reopened-bill-money.js";
+import { readBillAdvances } from "./bill-advances.js";
+import { changeSinceLastClose } from "./bill-reopen-change.js";
+import type { TillSaleDeps } from "./working-order-context.js";
 import { previewReopenedBill } from "./bill-reopen.js";
-import { checkFreeItemPairing, readFinishState } from "./finish-party-service.js";
+import { checkFreeItemPairing, hadPaidMenu, readFinishState } from "./finish-party-service.js";
 import { hasBillSetMenuLines } from "./set-menu-bill.js";
 import type { TradingContext } from "./trading-context.js";
 import { withWriteUndone } from "./undone-write.js";
@@ -17,7 +27,7 @@ export async function previewFinish(
   cfg: TradingContext,
   args: Parameters<typeof readFinishState>[1],
   body: Record<string, unknown>,
-  instant: Date,
+  deps: TillSaleDeps,
 ) {
   const billId = requireBodyUuid(body.billId, "billId");
   const { remaining } = await readFinishState(tx, args);
@@ -26,7 +36,7 @@ export async function previewFinish(
   if (
     revision === undefined ||
     revision !== body.expectedBillRevision ||
-    !(await hasBillSetMenuLines(tx, billId))
+    (!(await hasBillSetMenuLines(tx, billId)) && !(await hadPaidMenu(tx, billId)))
   )
     throw new AppError("party.out_of_date", {
       partyId: args.partyId,
@@ -52,9 +62,10 @@ export async function previewFinish(
       })),
       new Set(selected.map(({ line }) => line.id)),
     );
+  const instant = deps.clock.now().instant;
   return previewReopenedBill(tx, billId, revision, args.operatorId, instant, async () => {
     const prices: Record<string, string | null> = {};
-    const { held, advances } = await readHeld(tx, [billId]);
+    const advances = await readBillAdvances(tx, [billId]);
     let total = 0;
     const remove = async ({ line, quantity }: (typeof dishes)[number]) => {
       const row = (await readRows(tx, billId)).find((r) => r.id === line.id)!;
@@ -70,10 +81,10 @@ export async function previewFinish(
         "VOID",
         { kitchenTold: true },
       );
-      const meal = await billPaymentTotal(tx, billId, advances);
-      const { received } = fundsOf(billId, meal, held);
-      // Losing a menu discount can leave money owing even when a dish comes off.
-      const balance = decimalToCents(received) - decimalToCents(meal);
+      const { due } = await readBillFigures(tx, billId, advances);
+      if (decimalToCents(due) < 0) await changeSinceLastClose(tx, deps, cfg, billId);
+      // A previous refund through a tender is missing from the original payments.
+      const balance = -(await reopenedMoneyAt(tx, billId, due))!.owed;
       if (balance < total) throw new AppError("party.bill_outstanding", { partyId: args.partyId });
       return balance;
     };
@@ -81,7 +92,13 @@ export async function previewFinish(
       try {
         const next = await withWriteUndone(tx, () => remove(dish));
         prices[dish.line.id] = centsToDecimal(next - total);
-      } catch {
+      } catch (error) {
+        if (
+          !pending.has(dish.line.id) &&
+          isAppError(error) &&
+          (error.code === "bill.overpaid" || error.code === "advance.exceeds_bill")
+        )
+          throw error;
         prices[dish.line.id] = null;
       }
     };

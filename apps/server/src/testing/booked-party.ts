@@ -116,7 +116,7 @@ export async function bookedParty(
  * {@link bookedParty} issues its first, printed on the venue's printer for it when one is set; the
  * payment's sale id. */
 export async function issueBookingPayment(
-  at: AdvanceVenue,
+  at: { venue: Pick<AdvanceVenue["venue"], "cfg" | "db" | "backend" | "clock" | "adminId"> },
   booking: { bookingId: string; tableId: string; day: string },
   opts: { invoice?: "full" | "ticket"; amount?: string } = {},
 ): Promise<string> {

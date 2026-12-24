@@ -2559,6 +2559,16 @@ const DINING_FIXED: Record<string, { en: string; es: string } & RegionalStaffTex
   },
 };
 
+const FINISH_BOOKING_ADVANCE = {
+  en: "The booking's payment ({advances}) is more than this bill would come to ({mealTotal}).",
+  es: "El pago de la reserva ({advances}) es mayor que lo que quedaría en esta cuenta ({mealTotal}).",
+  "ca-ES":
+    "El pagament de la reserva ({advances}) supera el que quedaria en aquest compte ({mealTotal}).",
+  "ca-ES-valencia":
+    "El pagament de la reserva ({advances}) supera el que quedaria en este compte ({mealTotal}).",
+  "gl-ES": "O pagamento da reserva ({advances}) supera o que quedaría nesta conta ({mealTotal}).",
+};
+
 /** A `bill.below_advances` met seating a Counter order, whose set menus lower its total. */
 const SEATED_BELOW_ADVANCES = {
   "ca-ES":
@@ -2727,7 +2737,10 @@ export function codeMessage(
       : Object.hasOwn(CODE_MESSAGES, code)
         ? CODE_MESSAGES[code]!
         : GENERIC;
-  const message = pickLocale(entry, locale);
+  const message = pickLocale(
+    code === "advance.exceeds_bill" && params?.reason === "finish" ? FINISH_BOOKING_ADVANCE : entry,
+    locale,
+  );
   if (code === "waiter_float.settle_at_original_drawer")
     return message.replace("{printer}", () =>
       typeof params?.printer === "string" ? ` (${params.printer})` : "",
