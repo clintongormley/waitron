@@ -1,3 +1,4 @@
+import { setMailLogo } from "./testing/mail-logo.js";
 import { runBoxEmailDuty } from "./testing/box-email-duty.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
@@ -1349,6 +1350,7 @@ describe("a start on a real full disk", () => {
         name: "Corner Bistro",
         invoiceLocales: ["en-GB"],
       });
+      await setMailLogo(db);
       const [admin] = await seedPersons(db, {
         displayName: "Admin",
         role: "admin",
@@ -1382,6 +1384,8 @@ describe("a start on a real full disk", () => {
         smtp: { url: "smtp://127.0.0.1:1025", from: "Waitron <no-reply@waitron.test>" },
         recipient: "admin@example.test",
         ...boxEmailMessage("storage.disk_full", "en", "Corner Bistro"),
+        html: expect.stringMatching(/cid:logo@waitron.*<h3[^>]*>The box is out/s),
+        attachments: [expect.objectContaining({ cid: "logo@waitron" })],
       });
       await expect(
         withTransaction(db, (tx) =>

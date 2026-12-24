@@ -1,5 +1,5 @@
 import { readThemeLogo, type MailLogo } from "./mail-brand.js";
-import { noticeEmail } from "./text-email.js";
+import { noticeEmail, unavailableLogo } from "./text-email.js";
 import { catalanTemplate } from "./i18n/catalan-mail.js";
 import { mailWords, type RegionalMailLocale } from "./i18n/mail-words.js";
 import { randomUUID } from "node:crypto";
@@ -287,6 +287,7 @@ export interface BoxEmailContext {
 export async function readBoxEmailContext(
   db: Database,
   deps: {
+    log?: Logger;
     ring: KeyRing;
     practiceMode: boolean;
     captureOnly?: boolean;
@@ -294,7 +295,7 @@ export async function readBoxEmailContext(
   },
 ): Promise<BoxEmailContext> {
   return db.withWriteLock(async () => {
-    const logo = await readThemeLogo(db).catch(() => null);
+    const logo = await readThemeLogo(db).catch(unavailableLogo(deps.log));
     return {
       ...(logo && { logo }),
       venue: (await readVenue(db)).name,
@@ -432,10 +433,12 @@ export function createBoxEmailDuty(deps: {
       try {
         const language = recipient.regionalLocale ?? recipient.language;
         const words = boxEmailMessage(episode.code, language, ctx.venue, episode.params);
+        const message = await noticeEmail(ctx.venue, language, words, ctx.logo, deps.log);
+        if (stopped) return;
         outcome = await deps.send({
           smtp: ctx.delivery.smtp,
           recipient: recipient.email,
-          ...(await noticeEmail(ctx.venue, language, words, ctx.logo)),
+          ...message,
         });
       } catch {
         outcome = "unknown";

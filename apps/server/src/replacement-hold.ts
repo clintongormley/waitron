@@ -91,6 +91,7 @@ export async function mountReplacementHold(deps: {
     backupStopped: () => undefined,
     context: () =>
       readBoxEmailContext(db, {
+        log,
         ring,
         venueLanguage,
         practiceMode: config.devMode || config.onboardingIntent === "demo",

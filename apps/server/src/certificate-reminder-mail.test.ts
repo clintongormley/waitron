@@ -1,7 +1,4 @@
-import { putThemeInUse } from "./testing/theme-logo.js";
-import { uploadImage } from "@waitron/media";
-import { samplePreparedImage } from "@waitron/media/testing/sample-image.js";
-import { withTransaction } from "@waitron/db";
+import { setMailLogo } from "./testing/mail-logo.js";
 import { eq } from "drizzle-orm";
 import { beforeEach, expect, it, vi } from "vitest";
 import { outgoingMail, withFoldedPersonChanges } from "@waitron/db";
@@ -299,17 +296,15 @@ it.each([
 });
 
 it("shows today's expiry beside the venue name and embeds its logo", async () => {
-  const source = await samplePreparedImage({ width: 100, height: 40 });
-  const { image } = await withTransaction(suite.db, (tx) =>
-    uploadImage(tx, { image: source, names: { es: "Logo", en: "Logo" } }),
-  );
-  await putThemeInUse(suite.db, { light: image.filename });
+  await setMailLogo(suite.db);
   await suite.db.update(persons).set(withFoldedPersonChanges({ locale: "en-GB" }));
   now = new Date("2026-10-24T22:30:00Z");
   await queue();
   await pass();
+  expect(send.mock.calls[0]?.[1].html?.match(/Madrid/g)).toHaveLength(1);
   expect(send.mock.calls[0]?.[1]).toMatchObject({
     subject: "AEAT certificate expires today (25 Oct 2026)",
+    text: expect.stringMatching(/^Madrid\n/),
     html: expect.stringMatching(/cid:logo@waitron.*Madrid.*expires today/s),
     attachments: [{ cid: "logo@waitron", contentType: "image/png" }],
   });

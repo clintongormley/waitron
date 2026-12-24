@@ -1,3 +1,5 @@
+import { setMailLogo } from "./testing/mail-logo.js";
+import * as brand from "./mail-brand.js";
 import { expected as mailText } from "./testing/i18n/account-mail-words.js";
 import { REPLACED_PAGE_WORDS } from "./i18n/waiting-page.js";
 import { paidMailReaders } from "./paid-mail-retry.js";
@@ -104,6 +106,11 @@ const clock = {
   source: "staff",
 };
 it("shows the masked account on its own line in the bank warning", async () => {
+  await setMailLogo(suite.db);
+  await suite.db
+    .update(persons)
+    .set(withFoldedPersonChanges({ locale: "en-GB" }))
+    .where(eq(persons.id, personId));
   await queue("venue.bank_account_changed", {
     incident: false,
     params: {
@@ -117,7 +124,10 @@ it("shows the masked account on its own line in the bank warning", async () => {
   expect(deps.send).toHaveBeenCalledWith(
     expect.anything(),
     expect.objectContaining({
-      html: expect.stringMatching(/<br>[^<]*ES••••1234/),
+      html: expect.stringMatching(
+        /cid:logo@waitron.*<h3[^>]*>The bank account was changed<\/h3>.*<br>[^<]*ES••••1234/s,
+      ),
+      attachments: [expect.objectContaining({ cid: "logo@waitron" })],
     }),
   );
 });
@@ -507,6 +517,8 @@ it.each([
     ["backup.resumed", resumed],
   ] as const) {
     const { text, html, staffNotice } = await sent(code, params);
+    expect(html).toContain("</div><table");
+    expect(html).toContain(">" + link.trim().split(":")[0] + "</a>");
     expect(html).toContain('href="' + backupsUrl + '"');
     expect(text).toBe(boxEmailMessage(code, "es", "Corner Bistro", params).text + link);
     expect(staffNotice).toMatchObject({ class: "box_alert" });
@@ -515,3 +527,22 @@ it.each([
   const refused = await sent("backup.run_stopped", { neededBytes: 1024, availableBytes: 512 });
   expect(refused.text).not.toContain("https:");
 });
+
+it.each(["readThemeLogo", "mailLogo"] as const)(
+  "warns and sends without a logo when %s fails",
+  async (step) => {
+    await setMailLogo(suite.db);
+    const failed = vi.spyOn(brand, step).mockRejectedValueOnce(new Error("broken"));
+    try {
+      await queue("storage.space_low", { incident: false, params: {} });
+      await runMailPass(deps);
+      expect(log).toHaveBeenCalledWith("warn", "box_email.logo_unavailable");
+      expect(deps.send).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ html: expect.not.stringContaining("cid:") }),
+      );
+    } finally {
+      failed.mockRestore();
+    }
+  },
+);

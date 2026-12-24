@@ -2618,6 +2618,7 @@ async function bootServer(
       ...(certificateDutiesEnabled(enabledFiscal, config)
         ? [
             certificateReminderMail({
+              log,
               seat: enabledFiscal.certificate,
               nodeId: tradingContext.nodeId,
               venueLanguage: venueLocale,
@@ -3429,6 +3430,7 @@ async function bootServer(
     lastOfferedUpgrade: readLastOfferedUpgrade,
     context: () =>
       readBoxEmailContext(db, {
+        log,
         ring,
         practiceMode: captureAccountEmail,
         captureOnly,

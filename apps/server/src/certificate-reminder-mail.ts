@@ -1,5 +1,6 @@
 import { readThemeLogo, type MailLogo } from "./mail-brand.js";
-import { noticeEmail } from "./text-email.js";
+import { noticeEmail, unavailableLogo } from "./text-email.js";
+import type { Logger } from "./logger.js";
 import type { OutputLanguage } from "@waitron/shared";
 import { readVenue } from "@waitron/db";
 import type { FiscalCertificateSeat } from "@waitron/fiscal";
@@ -18,6 +19,7 @@ type ReminderWords = {
 
 export function certificateReminderMail(deps: {
   seat: Pick<FiscalCertificateSeat, "reminders">;
+  log?: Logger;
   nodeId: string;
   venueLanguage: string;
 }): MailKindOwner<ReminderWords> {
@@ -40,14 +42,15 @@ export function certificateReminderMail(deps: {
           cloudLanguage: recipient.language,
           now,
           venue: (await readVenue(tx)).name,
-          logo: await readThemeLogo(tx).catch(() => null),
+          logo: await readThemeLogo(tx).catch(unavailableLogo(deps.log)),
         },
       };
     },
     async compose({ language, cloudLanguage, now, venue, logo }, mail) {
       const { notice, ...words } = deps.seat.reminders.word({ params: mail.params, language, now });
       return {
-        ...(await noticeEmail(venue, language, words, logo)),
+        ...(await noticeEmail(venue, language, words, logo, deps.log)),
+        text: venue + "\n\n" + words.text,
         staffNotice: {
           class: "certificate_reminder",
           displayName: venue,

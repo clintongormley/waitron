@@ -76,7 +76,7 @@ export const SHUTDOWN_PAUSED_EMAIL_WORDS = {
     text: "No s’ha acabat de comprovar l’última còpia de seguretat de {venue}. Si l’apagada continua en pausa, amb els permisos Gestiona el sistema i Gestiona els servidors pots consultar el motiu i decidir què fer a Estat del servidor.",
   },
   es: {
-    subject: "{venue}: el apagado se detuvo durante la comprobación de la última copia",
+    subject: "{venue}: apagado en pausa durante la comprobación de la última copia",
     text: "La comprobación de la última copia de seguridad de {venue} no terminó. Si el apagado sigue en pausa, usa una cuenta con Gestionar el sistema y Gestionar servidores para consultar el motivo y decidir qué hacer en Estado del servidor.",
   },
 } as const;
@@ -110,7 +110,7 @@ export const UNPLANNED_STOP_EMAIL_WORDS = {
   },
   es: {
     subject: "{venue}: el servidor se detuvo sin aviso",
-    text: "El servidor funcionaba por última vez el {lastRunningAt}. Un corte de luz, un fallo o una parada forzada pueden causar esto.",
+    text: "La última vez que el servidor estuvo en marcha fue el {lastRunningAt}. Un corte de luz, un fallo o una parada forzada pueden causar esto.",
   },
 } as const;
 
@@ -174,9 +174,9 @@ export const CLOCK_CORRECTED_EMAIL_WORDS = {
     setupPerson: ", por {name}",
     staff:
       "El reloj del servidor se puso con la hora de {till}, confirmada por {person}, miembro del personal: {step}, de {before} a {after}.",
-    unverifiedSubject: "{venue}: el servidor no pudo confirmar que puso su reloj",
+    unverifiedSubject: "{venue}: el servidor no pudo confirmar que puso en hora su reloj",
     unverified:
-      "El servidor intentó poner su reloj, pero no ha podido confirmar que el cambio se aplicara. Su reloj marcaba {before} antes y {after} después ({step}).",
+      "El servidor intentó poner en hora su reloj, pero no ha podido confirmar que el cambio se aplicara. Su reloj marcaba {before} antes y {after} después ({step}).",
     forward: "adelantado {duration}",
     back: "atrasado {duration}",
     moved: "cambiado {duration}",
@@ -200,7 +200,7 @@ export const BACKUP_DELETED_EMAIL_WORDS = {
     one: "Poc espai al disc: el servidor ha esborrat la còpia de seguretat més antiga ({date}).",
     text: "Poc espai al disc: el servidor ha esborrat les {count} còpies més antigues ({date}).",
     severalDays:
-      "Poc espai al disc: el servidor ha esborrat les {count} còpies més antigues (entre {date} i {lastDate}).",
+      "Poc espai al disc: el servidor ha esborrat les {count} còpies més antigues (entre els dies {date} i {lastDate}).",
   },
   es: {
     subject: "{venue}: Copias antiguas borradas: poco espacio en disco",
@@ -329,7 +329,7 @@ export const UPGRADE_ROLLBACK_EMAIL_WORDS = {
 /** `text` joins `changed`, `previous`, `current` and `check`; `none` stands for no account. */
 export const BANK_ACCOUNT_CHANGED_EMAIL_WORDS = {
   en: {
-    subject: "The bank account of {venue} was changed",
+    subject: "{venue}: the bank account was changed",
     changed:
       "{editorName} changed the bank account shown on deferred-payment invoices on {changedAt}.",
     changedWithoutName:
@@ -341,7 +341,7 @@ export const BANK_ACCOUNT_CHANGED_EMAIL_WORDS = {
       "If you do not recognise this change, check it in Venue settings → Business before issuing any more invoices.",
   },
   "ca-ES": {
-    subject: "S’ha canviat el compte bancari de {venue}",
+    subject: "{venue}: s’ha canviat el compte bancari",
     changed:
       "{editorName} ha canviat el compte bancari de les factures de pagament ajornat el {changedAt}.",
     changedWithoutName:
@@ -357,7 +357,7 @@ export const BANK_ACCOUNT_CHANGED_EMAIL_WORDS = {
       "Si no reconeixes este canvi, revisa’l a Ajustos del local → Negoci abans d’emetre més factures.",
   },
   es: {
-    subject: "Se ha cambiado la cuenta bancaria de {venue}",
+    subject: "{venue}: se ha cambiado la cuenta bancaria",
     changed:
       "{editorName} cambió la cuenta bancaria que aparece en las facturas de pago aplazado el {changedAt}.",
     changedWithoutName:

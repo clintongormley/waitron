@@ -1,5 +1,5 @@
 import { readThemeLogo, type MailLogo } from "./mail-brand.js";
-import { noticeEmail } from "./text-email.js";
+import { noticeEmail, unavailableLogo } from "./text-email.js";
 import type { BackupEmailFacts } from "./backup-stopped-email.js";
 import type { RegionalMailLocale } from "./i18n/mail-words.js";
 import { eq } from "drizzle-orm";
@@ -175,7 +175,7 @@ export function boxAlertMail(deps: {
           language: recipient.language,
           regionalLocale: recipient.regionalLocale,
           venue: venue.name,
-          logo: await readThemeLogo(tx).catch(() => null),
+          logo: await readThemeLogo(tx).catch(unavailableLogo(deps.log)),
           timeZone: venue.timeZone,
           params,
         },
@@ -193,6 +193,7 @@ export function boxAlertMail(deps: {
           language,
           message,
           words.logo,
+          deps.log,
           linked ? backupsUrl : undefined,
         )),
         ...(facts && {

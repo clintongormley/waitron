@@ -24,7 +24,8 @@ describe("SMTP setup test message", () => {
       expect(rig.messages[0]).toContain("Subject: Waitron email test");
       expect(rig.messages[0]).toContain("Content-Type: text/plain");
       expect(rig.messages[0]).toContain("Content-Type: text/html");
-      expect(rig.messages[0]!.replace(/=\r?\n/g, "")).toContain("venue@example.test</h2>");
+      expect(rig.messages[0]!.replace(/=\r?\n/g, "")).toContain("Waitron</h2>");
+      expect(rig.messages[0]).toMatch(/Waitron\r?\n\r?\nWaitron can send/);
       expect(rig.messages[0]).not.toContain("Content-Disposition: attachment");
       await rig.connectionClosed;
     } finally {

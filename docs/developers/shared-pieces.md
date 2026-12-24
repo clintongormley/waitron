@@ -440,4 +440,4 @@ Both staff schedules use `hasSwapShiftTimes` from the same file before drawing A
 
 ## Email
 
-Use [renderEmail](../../packages/ui-core/src/email.ts) for a document email. It shows the sender’s name even when the mail reader blocks images. For staff account emails, put the roles in `subtitle` below the greeting and the code expiry in `deadline`. For warnings and test messages, omit `highlight`. For receipts and codes, use the same labelled total or code in HTML and plain text. Let the reader display the attached PDF.
+Use [renderEmail](../../packages/ui-core/src/email.ts) for a document email. It shows the sender’s name even when the mail reader blocks images. For staff account emails, put the roles in `subtitle` below the greeting and the code expiry in `deadline`. For warnings and test messages, omit `highlight`. Use `body` for details above a button. For receipts and codes, use the same labelled total or code in HTML and plain text. Let the reader display the attached PDF.
