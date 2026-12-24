@@ -134,16 +134,13 @@ export function mountTillBillMoveRoutes(
                 excess: money(excess),
               });
           }
-          const invoice = await issueIfFullyPaid(tx, fiscal, saleCfg, fromBillId, personId, {
-            printOriginal: true,
-          });
+          const invoice = await issueIfFullyPaid(tx, fiscal, saleCfg, fromBillId, personId);
           const destinationInvoice = await issueIfFullyPaid(
             tx,
             fiscal,
             saleCfg,
             moved.billId,
             personId,
-            { printOriginal: true },
           );
           await captureKitchenActivity(tx, attendance, personId, [fromBillId, moved.billId]);
           return {
@@ -224,7 +221,6 @@ export function mountTillBillMoveRoutes(
           sendingCfg(cfg, c, session.device),
           intoBillId,
           personId,
-          { printOriginal: true },
         );
         await captureKitchenActivity(tx, attendance, personId, [intoBillId, fromBillId]);
         return invoice;

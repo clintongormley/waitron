@@ -1,3 +1,4 @@
+import { letTheTillPrintReceipts } from "./testing/receipt-printing-till.js";
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
@@ -677,6 +678,7 @@ describe("a part-paid bill with held discounts", () => {
 });
 
 it("issues once when removing the discount exactly covers the bill", async () => {
+  await letTheTillPrintReceipts(venue);
   const { billId, ten } = await tenOffFifty();
   expect((await payInCash(billId, "25.00")).status).toBe(200);
   expect(
@@ -695,6 +697,13 @@ it("issues once when removing the discount exactly covers the bill", async () =>
       { total: 2500 },
     ]);
   }
+  expect(
+    (
+      await send(venue.app, venue.cookie.staff, "POST", "/api/sales/" + billId + "/receipt", {
+        ifOwed: true,
+      })
+    ).status,
+  ).toBe(200);
   expect(
     venue.db.all(
       sql`select s.total from sales s join print_jobs p on p.sale_id=s.id where s.working_order_id=${billId} and p.kind='document'`,

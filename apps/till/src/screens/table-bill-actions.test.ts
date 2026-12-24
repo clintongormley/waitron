@@ -28,6 +28,7 @@ function setUp(closeBill: TillApi["closeBill"] = vi.fn(async () => ({}) as never
     partyBills: [bill("b1"), bill("b2")],
     errorKey: undefined,
     onTableRefusal: vi.fn(),
+    printOwedReceipt: vi.fn(),
     showTicket: vi.fn(),
     reloadOrder: vi.fn(),
     recoverSettlingEdit: vi.fn(async () => false),
@@ -434,6 +435,17 @@ describe("TableBillActions merging two bills", () => {
     });
     expect(host.result).toEqual(invoice);
   });
+  it("requests the owed receipt when the waiter left during a join", async () => {
+    const { host, merge, moveOn } = merging(
+      vi.fn(async () => {
+        moveOn();
+        return { invoice: { invoiceNumber: "A/1" } };
+      }),
+    );
+    await merge();
+    expect(host.printOwedReceipt).toHaveBeenCalledExactlyOnceWith("b1");
+    expect(host.showTicket).not.toHaveBeenCalled();
+  });
   it("checks the receiving bill when the join reply is lost", async () => {
     const { host, merge } = merging(vi.fn().mockRejectedValue(new TypeError("offline")));
     host.recoverSettlingEdit = vi.fn(async () => true);
@@ -505,13 +517,11 @@ describe("TableBillActions moving dishes to another bill", () => {
     const invoice = { invoiceNumber: "A/1" };
     const other = { invoiceNumber: "A/2" };
     const { host, move } = movingDishes(
-      vi
-        .fn()
-        .mockResolvedValue({
-          billId: "b2",
-          destinationInvoice: other,
-          ...(action === "both" ? { invoice } : {}),
-        }),
+      vi.fn().mockResolvedValue({
+        billId: "b2",
+        destinationInvoice: other,
+        ...(action === "both" ? { invoice } : {}),
+      }),
     );
     await move();
     expect(host.showTicket).toHaveBeenCalledWith(action === "move" ? "b2" : "b1", true, {
@@ -519,6 +529,14 @@ describe("TableBillActions moving dishes to another bill", () => {
       cashChange: null,
     });
     expect(host.result).toEqual(action === "move" ? other : invoice);
+    if (action === "both") expect(host.printOwedReceipt).toHaveBeenCalledExactlyOnceWith("b2");
+    else expect(host.printOwedReceipt).not.toHaveBeenCalled();
+  });
+  it("requests any owed paper for the destination when the source was recovered", async () => {
+    const { host, move } = movingDishes(vi.fn().mockRejectedValue(new TypeError("offline")));
+    host.recoverSettlingEdit = vi.fn(async () => true);
+    await move();
+    expect(host.printOwedReceipt).toHaveBeenCalledExactlyOnceWith("b2");
   });
   it("checks the destination after the source when the move reply is lost", async () => {
     const { host, move } = movingDishes(vi.fn().mockRejectedValue(new TypeError("offline")));

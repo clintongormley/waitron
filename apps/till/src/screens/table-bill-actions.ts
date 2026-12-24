@@ -127,6 +127,7 @@ export interface TableBillActionsHost {
   ): Promise<void>;
   savesOutFor(partyId: string | undefined): Promise<void>;
   sentNow(): Sent;
+  printOwedReceipt(id: string): void;
   showTicket(
     workingOrderId: string,
     invoiceIssuedNow: boolean,
@@ -598,7 +599,9 @@ export class TableBillActions {
       else if (choice === undefined)
         answer = await asked.api.mergeBills(asked.billId, fromBillId, revisions);
       else answer = await asked.api.mergeBills(asked.billId, fromBillId, revisions, choice);
-      if (answer?.invoice && this.host.billCompositionCurrent(asked)) {
+      if (answer?.invoice) {
+        if (!this.host.billCompositionCurrent(asked))
+          return this.host.printOwedReceipt(asked.billId);
         this.host.result = answer.invoice;
         this.host.showTicket(asked.billId, true, { surface: "table", cashChange: null });
       }
@@ -803,7 +806,14 @@ export class TableBillActions {
         },
         originalDiscounts,
       );
-      if (moved === undefined || !this.host.billCompositionCurrent(asked)) return;
+      if (moved === undefined) return;
+      const showing = this.host.billCompositionCurrent(asked);
+      if (moved.destinationInvoice && (moved.invoice || !showing))
+        this.host.printOwedReceipt(moved.billId);
+      if (!showing) {
+        if (moved.invoice) this.host.printOwedReceipt(asked.billId);
+        return;
+      }
       if (toBillId === null && relocation == null) this.host.chooseBill(moved.billId);
       const invoice = moved.invoice ?? moved.destinationInvoice;
       if (invoice !== undefined) {
@@ -850,7 +860,10 @@ export class TableBillActions {
       const current = () =>
         this.host.billCompositionCurrent(asked) &&
         !this.host.hasLeftOrder(asked.billId, asked.visit);
-      if (await this.host.recoverSettlingEdit(asked.billId, error, "table", current)) return;
+      if (await this.host.recoverSettlingEdit(asked.billId, error, "table", current)) {
+        if (toBillId !== null) this.host.printOwedReceipt(toBillId);
+        return;
+      }
       if (
         toBillId !== null &&
         current() &&

@@ -1,3 +1,4 @@
+import { invoiceOf } from "../../test/bill-pay-app.js";
 import type { AdjustmentPreview } from "../api/payments-api.js";
 import { describe, expect, it, vi } from "vitest";
 import type { PendingDiscountView } from "@waitron/shared";
@@ -54,6 +55,7 @@ function setUp(
     removal: vi.fn(() => removal),
     send: vi.fn<BillDiscountsPorts["send"]>((write, signal) => write(signal)),
     noteParty: vi.fn(),
+    printOwedReceipt: vi.fn(),
     settled: vi.fn(),
     recover: vi.fn(async () => false),
     refused: vi.fn(),
@@ -1213,4 +1215,25 @@ it("checks for settlement when the discount reply is lost", async () => {
   ports.recover.mockResolvedValue(true);
   await controller.remove({ discountId: "d-10", counter: false });
   expect(ports.recover).toHaveBeenCalledWith("wo-42", false, error, expect.any(Function));
+});
+
+it("does not mistake another discount refusal for a settled bill", async () => {
+  const { controller, ports } = setUp({
+    api: { removeDiscount: vi.fn().mockRejectedValue({ code: "adjustment.no_longer_applies" }) },
+  });
+  ports.recover.mockResolvedValue(true);
+  expect(await controller.remove({ discountId: "d-10", counter: false })).toBe(false);
+  expect(ports.recover).not.toHaveBeenCalled();
+});
+
+it("requests paper for a settled bill after leaving it", async () => {
+  let here = true;
+  const { controller, ports, removal } = setUp({ current: () => here });
+  removal.api.removeDiscount = vi.fn(async () => {
+    here = false;
+    return { revision: 3, party: null, invoice: invoiceOf("25.00") };
+  });
+  await controller.remove({ discountId: "d-10", counter: false });
+  expect(ports.printOwedReceipt).toHaveBeenCalledExactlyOnceWith("wo-42");
+  expect(ports.settled).not.toHaveBeenCalled();
 });

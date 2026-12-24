@@ -78,7 +78,6 @@ import {
   resolveDrawerAssignment,
   printerLookup,
 } from "./receipt-print.js";
-import { queueOriginal } from "./staged-invoice-printer.js";
 import { recordUndeliveredUnlessPrintable } from "./receipt-undelivered.js";
 import { paymentStaffId, storedDeviceOrigin } from "./request-config.js";
 import { latestAcceptance, earlier } from "./sale-day.js";
@@ -168,7 +167,6 @@ async function receivedBefore(
   return (row) => row.state === "received" && (row.receivedAfterRow ?? written.get(row.id)!) < own;
 }
 type IssueOptions = {
-  printOriginal?: true;
   waitForReceipt?: boolean;
   moneyMoved?: boolean;
   /** A card payment taken before a switch or restore was received here, so its money has moved:
@@ -569,8 +567,6 @@ async function issueOrSettleWhenFullyPaid(
       options.waitForReceipt,
     );
     if (reserved) return;
-    if (options.printOriginal && (await queueOriginal(tx, cfg, ticket, saleId, operatorId ?? null)))
-      return;
     await recordUndeliveredUnlessPrintable(
       tx,
       cfg,
@@ -633,7 +629,6 @@ export async function issueIfFullyPaid(
   operatorId?: string,
   options: Pick<
     IssueOptions,
-    | "printOriginal"
     | "moneyMoved"
     | "paymentUnderWay"
     | "unattended"

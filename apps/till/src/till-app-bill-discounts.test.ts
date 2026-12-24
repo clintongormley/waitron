@@ -9,6 +9,7 @@ import { codeMessage } from "./i18n/codes.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import type { TillBillDiscountRow } from "./widgets/bill-discount-row.js";
 import {
+  invoiceOf,
   bill120,
   billOf,
   emit,
@@ -168,7 +169,7 @@ it("a Remove the box does not answer is sent again, as the till's other bill wri
   expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
 });
 
-it("dt-d: a placed Counter order waiting for payment keeps Remove on its foot, and Remove sends the request", async () => {
+async function placedDiscount(invoice?: ReturnType<typeof invoiceOf>) {
   const placed = {
     zoneId: null,
     kitchenNote: { scope: { workingOrderId: "wo-42" }, note: null, revision: 0, ownerRevision: 2 },
@@ -236,7 +237,7 @@ it("dt-d: a placed Counter order waiting for payment keeps Remove on its foot, a
         }),
       ],
     }),
-    removeDiscount: vi.fn().mockResolvedValue({ revision: 3, party: null }),
+    removeDiscount: vi.fn().mockResolvedValue({ revision: 3, party: null, invoice }),
   });
   const { el } = await mountWidget<TillApp>("till-app", { api });
   await flush(el);
@@ -259,6 +260,22 @@ it("dt-d: a placed Counter order waiting for payment keeps Remove on its foot, a
   expect(removeOf(row!).disabled).toBe(false);
   const readsBefore = retrievePlacedOrder.mock.calls.length;
 
+  return { el, api, row, readsBefore, retrievePlacedOrder, counter };
+}
+
+it("releases the Counter order when Remove settles it", async () => {
+  const { el, row, counter, readsBefore, retrievePlacedOrder } = await placedDiscount(
+    invoiceOf("12.00"),
+  );
+  removeOf(row!).click();
+  await flush(el, 6);
+  expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")).not.toBeNull();
+  expect(counter.stage).toBe("order");
+  expect(retrievePlacedOrder).toHaveBeenCalledTimes(readsBefore);
+});
+
+it("dt-d: a placed Counter order waiting for payment keeps Remove on its foot, and Remove sends the request", async () => {
+  const { el, api, row, readsBefore, retrievePlacedOrder } = await placedDiscount();
   removeOf(row!).click();
   await flush(el, 6);
 

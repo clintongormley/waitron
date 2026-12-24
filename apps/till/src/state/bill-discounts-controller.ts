@@ -46,9 +46,10 @@ export interface DiscountRemoval {
 type RemoveAnswer = Awaited<ReturnType<TillApi["removeDiscount"]>>;
 
 export interface BillDiscountsPorts {
-  /** The bill the table screen (`counter` false) or the counter's basket shows; null for none. */
+  printOwedReceipt(id: string): void;
   settled(id: string, counter: boolean, invoice: NonNullable<RemoveAnswer["invoice"]>): void;
   recover(id: string, counter: boolean, error: unknown, current: () => boolean): Promise<boolean>;
+  /** The bill the table screen (`counter` false) or the counter's basket shows; null for none. */
   removal(counter: boolean): DiscountRemoval | null;
   /** Sends a Remove as the till sends its other bill writes: again while the box does not answer,
    * with reloads held until it has. */
@@ -404,8 +405,6 @@ export class BillDiscountsController implements ReactiveController {
     return this.#counter?.orderId === orderId ? this.#counter.discounts : NO_DISCOUNTS;
   }
 
-  /** True once the box removed it and the bill has been read again, while still on that bill.
-   * `refused`, when given, takes the words of a refusal in place of the bill's banner. */
   async remove(detail: RemoveDiscountDetail, refused?: (said: string) => void): Promise<boolean> {
     return this.#send(
       detail,
@@ -566,8 +565,6 @@ export class BillDiscountsController implements ReactiveController {
     asking?.settle(removed);
   }
 
-  /** True once the box removed it and the bill was read again while still on it; false once the
-   * person left the bill; otherwise what the box refused, the bill read again. */
   async #attempt(
     counter: boolean,
     removal: DiscountRemoval,
@@ -587,14 +584,24 @@ export class BillDiscountsController implements ReactiveController {
         limit.signal,
         removal.current,
       );
-      if (!removal.current()) return false;
+      if (!removal.current()) {
+        if (answer.invoice) this.#ports.printOwedReceipt(removal.orderId);
+        return false;
+      }
       this.#ports.noteParty(answer.party);
-      if (answer.invoice) this.#ports.settled(removal.orderId, counter, answer.invoice);
+      if (answer.invoice) {
+        this.#ports.settled(removal.orderId, counter, answer.invoice);
+        if (counter) return true;
+      }
       await removal.reread();
       return removal.current();
     } catch (error) {
       if (!removal.current()) return false;
-      if (await this.#ports.recover(removal.orderId, counter, error, removal.current)) return true;
+      if (
+        (error as { code?: string } | null)?.code !== NO_LONGER_APPLIES &&
+        (await this.#ports.recover(removal.orderId, counter, error, removal.current))
+      )
+        return true;
       await removal.reread();
       if (!removal.current()) return false;
       return { error };

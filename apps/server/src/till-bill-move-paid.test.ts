@@ -23,7 +23,7 @@ useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
   timeoutMs: 60000,
   setup: async (db) => {
-    venue = await provisionBillVenue(db);
+    venue = await provisionBillVenue(db, { printReceipts: true });
   },
 });
 
@@ -90,16 +90,16 @@ it.each(["merge", "move-dishes", "both"])(
         { total: 3000 },
       ]);
     }
-    if (both)
-      expect(
+    for (const id of both ? [tabId, other] : [tabId]) {
+      const printed = () =>
         db.all(
-          sql`select s.total from sales s join print_jobs p on p.sale_id=s.id where s.working_order_id=${other} and p.kind='document'`,
-        ),
-      ).toEqual([{ total: 2000 }]);
-    expect(
-      db.all(
-        sql`select s.total from sales s join print_jobs p on p.sale_id=s.id where s.working_order_id=${tabId} and p.kind='document'`,
-      ),
-    ).toEqual([{ total: 3000 }]);
+          sql`select s.total from sales s join print_jobs p on p.sale_id=s.id where s.working_order_id=${id} and p.kind='document'`,
+        );
+      expect(printed()).toEqual([]);
+      expect(
+        (await send(app, cookie, "POST", "/api/sales/" + id + "/receipt", { ifOwed: true })).status,
+      ).toBe(200);
+      expect(printed()).toEqual([{ total: id === other ? 2000 : 3000 }]);
+    }
   },
 );

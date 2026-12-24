@@ -122,9 +122,7 @@ export function mountBillDiscountsApi(
                   expectedEdit,
                   approver,
                 });
-                const invoice = await issueIfFullyPaid(tx, fiscal, saleCfg, orderId, personId, {
-                  printOriginal: true,
-                });
+                const invoice = await issueIfFullyPaid(tx, fiscal, saleCfg, orderId, personId);
                 return {
                   ...(invoice && { invoice }),
                   revision: await readOrderRevision(tx, orderId),
