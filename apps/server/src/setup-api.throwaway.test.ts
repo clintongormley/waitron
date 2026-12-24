@@ -469,7 +469,7 @@ describe("POST /setup-api/provision with the real provisionVenue", () => {
     stateDir,
   });
 
-  /** `fiscalGate`: "box" refuses as a box with no accepted fiscal test does (the gate `boot.ts`
+  /** `fiscalGate`: "box" refuses as a box with no accepted fiscal test does (the gate `boot-setup.ts`
    * wires, with no evidence on disk); "passed" lets the request through as an accepted test would. */
   function realApp(
     box: Box,

@@ -158,7 +158,7 @@ the same outside name opened under the unrestricted test control. iOS remains un
   AEAT. Step 3 of `deploy/README.md` → _Moving to a new tax ID_ keeps the box on so it can; the
   only signal it names is the delay alert (`fiscal.submission_delayed`), raised after four hours.
 - A change of country cannot import a configuration. Setup refuses an export whose country
-  differs from the new venue's (`provision`, `apps/server/src/boot.ts`); importing across
+  differs from the new venue's (`provision`, `apps/server/src/boot-setup.ts`); importing across
   countries needs its own design.
 
 ## Loose ends left by #334.
