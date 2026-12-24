@@ -35,7 +35,10 @@ askBill|Ask for the bill|Pedir la cuenta|Demana el compte|Pedir a conta
 requestedBill|Bill requested|Cuenta pedida|Compte demanat|Conta pedida
 whichBill|Which bill is yours?|¿Cuál es tu cuenta?|Quin és el teu compte?|Cal é a túa conta?
 billNumber|Bill {n}|Cuenta {n}|Compte {n}|Conta {n}
+orderAgain|Order again|Repetir pedido|Repeteix la comanda|Repetir pedido
+dishesMissing|Some dishes are no longer available.|Algunos platos ya no están disponibles.|Alguns plats ja no estan disponibles.|Algúns pratos xa non están dispoñibles.
 collectionName|Name|Nombre|Nom|Nome
+receiptUnavailable|Receipt email is unavailable.|No se puede enviar el recibo por correo electrónico.|No es pot enviar el rebut per correu electrònic.|Non se pode enviar o recibo por correo electrónico.
 receiptEmail|Email, for your receipt|Correo electrónico para el recibo|Correu electrònic per al rebut|Correo electrónico para o recibo
 nameRequired|Name is required.|Falta el nombre.|Falta el nom.|Falta o nome.
 invalidEmail|Invalid email address.|Correo electrónico no válido.|Correu electrònic no vàlid.|Correo electrónico non válido.
@@ -43,6 +46,11 @@ tryAgain|Try again|Reintentar|Torna-ho a provar|Tentar de novo
 orderExpired|Order expired|Pedido caducado|Comanda caducada|Pedido caducado
 orderCancelled|Order cancelled|Pedido cancelado|Comanda cancel·lada|Pedido cancelado
 statusUnavailable|Order status unavailable|Estado del pedido no disponible|Estat de la comanda no disponible|Estado do pedido non dispoñible
+cardDeclined|The payment didn't go through|El pago no se ha completado|El pagament no s’ha completat|Non se completou o pagamento
+paymentUnconfirmed|Payment unconfirmed|Pago sin confirmar|Pagament sense confirmar|Pagamento sen confirmar
+paymentReceived|Payment received|Pago recibido|Pagament rebut|Pagamento recibido
+paymentStopped|Payment cancelled|Pago cancelado|Pagament cancel·lat|Pagamento cancelado
+paymentRefunded|Payment refunded|Pago reembolsado|Pagament reemborsat|Pagamento reembolsado
 waitingForPayment|Waiting for payment|Esperando el pago|Esperant el pagament|Agardando polo pagamento
 readyAt|Ready at {time}|Listo a las {time}|A punt a les {time}|Listo ás {time}
 yourNumber|Your number|Tu número|El teu número|O teu número
@@ -66,6 +74,10 @@ anotherTime|Choose another time|Elige otra hora|Tria una altra hora|Escolle outr
 timeFull|{time} is now full|Ya no quedan plazas para las {time}|Ja no queden places per a les {time}|Xa non quedan prazas para as {time}
 collectionTimeUnavailable|That collection time is no longer available.|Esa hora de recogida ya no está disponible.|Aquesta hora de recollida ja no està disponible.|Esa hora de recollida xa non está dispoñible.
 orderRejected|Order not accepted.|Pedido no aceptado.|Comanda no acceptada.|Pedido non aceptado.
+ordersPaused|No online orders right now|Ahora no se aceptan pedidos en línea|Ara no s’accepten comandes en línia|Agora non se aceptan pedidos en liña
+collectionBack|Back at {time}|De nuevo a las {time}|De nou a les {time}|De novo ás {time}
+collectionBackTomorrow|Back tomorrow at {time}|De nuevo mañana a las {time}|De nou demà a les {time}|De novo mañá ás {time}
+collectionBackOn|Back {day} at {time}|De nuevo el {day} a las {time}|De nou el {day} a les {time}|De novo o {day} ás {time}
 ordersClosed|Online orders are closed|Los pedidos en línea están cerrados|Les comandes en línia estan tancades|Os pedidos en liña están pechados
 soldOut|Sold out|Agotado|Esgotat|Esgotado
 maximumDish|Maximum {count}|Máximo {count}|Màxim {count}|Máximo {count}

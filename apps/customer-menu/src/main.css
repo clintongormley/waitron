@@ -81,6 +81,8 @@ body {
 }
 .collection-status h2[aria-describedby] {
   font-size: calc(var(--wt-font-size-md) * 34 / 14);
+}
+.collection-status h2[tabindex="-1"] {
   outline: none;
 }
 .collection-status #collection-number ~ div {
@@ -148,6 +150,11 @@ body {
   margin-block-end: 0;
   gap: var(--wt-space-3);
 }
+.collection-status > wt-button[variant="ghost"] {
+  align-self: flex-start;
+  --wt-button-padding-inline: var(--wt-space-2);
+  --wt-action-radius: var(--wt-radius-full);
+}
 .collection-status wt-foot-button-bar {
   margin-inline: calc(-1 * var(--wt-space-4));
   margin-block-start: auto;
@@ -157,4 +164,14 @@ body {
 }
 .collection-status wt-foot-button-bar wt-button {
   flex: 1;
+}
+
+.payment-return {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  margin-block-end: 0;
+  box-sizing: border-box;
+  padding-inline: var(--wt-space-4);
+  font-size: var(--wt-font-size-xl);
 }

@@ -103,12 +103,19 @@ export function orderPlace(
     } = collection;
     const day = calendarDateKey(opensAt, timeZone);
     const today = calendarDateKey(at, timeZone);
+    const paused = collection.ordering.state === "paused";
     const template =
       day === today
-        ? words.text.collectionToday
+        ? paused
+          ? words.text.collectionBack
+          : words.text.collectionToday
         : Date.parse(day) - Date.parse(today) === 86_400_000
-          ? words.text.collectionTomorrow
-          : words.text.collectionOpens;
+          ? paused
+            ? words.text.collectionBackTomorrow
+            : words.text.collectionTomorrow
+          : paused
+            ? words.text.collectionBackOn
+            : words.text.collectionOpens;
     timing = template!
       .replace("{day}", formatDayAndMonth(day, words.language))
       .replace("{time}", formatClockTime(opensAt, timeZone, words.language));
@@ -116,7 +123,8 @@ export function orderPlace(
   return html`<div class="place" role="status" ?data-closed=${closed}>
     <wt-icon name="bag" size="lg" aria-hidden="true"></wt-icon>
     <div>
-      <strong>${closed ? words.text.ordersClosed : words.text.collect}</strong
+      <strong
+        >${closed ? (collection?.ordering.state === "paused" ? words.text.ordersPaused : words.text.ordersClosed) : words.text.collect}</strong
       >${timing ? html`<div>${timing}</div>` : nothing}
     </div>
   </div>`;

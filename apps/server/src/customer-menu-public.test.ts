@@ -1008,15 +1008,15 @@ it("shares an area's live read only after admission, apart from browsing traffic
   }
 });
 
-async function collectionApp() {
-  const { view } = await fixture();
+async function collectionApp(venue?: { name: string }) {
+  const { view } = await fixture(!!venue);
   const origin = "https://guest.example";
   const collection = {
     order: async (key: string, language?: string) =>
       key === "correct"
         ? { order: { number: 42, language } }
         : ({ status: 410, error: "order.closed" } as const),
-    live: async () => ({ times: [] }),
+    live: async () => ({ times: [], venue }),
     check: vi.fn(async (): Promise<object> => ({ total: "14.00" })),
     send: vi.fn<(...sent: unknown[]) => Promise<object>>(async () => ({ orderKey: "key" })),
   };
@@ -1027,6 +1027,7 @@ async function collectionApp() {
       await guestBuild(),
       {
         ...view,
+        returnPayment: async () => ({ state: "paid", declined: false }),
         ordering: {
           zoneId: "garden",
           read: async () => ({}),
@@ -2053,6 +2054,16 @@ it("serves the private order only with a bearer key and never caches it", async 
   expect(await closed.json()).toEqual({ error: { code: "order.closed", params: {} } });
 });
 
+it("names the venue on a payment return without embedding the dishes", async () => {
+  const { app } = await collectionApp({ name: "Sunny terrace" });
+  expect(await (await ask(app, "/_order/collect")).text()).toContain("Soup");
+  const response = await ask(app, "/_order/back/" + crypto.randomUUID());
+  expect(response.status).toBe(200);
+  const html = await response.text();
+  expect(html).toContain("<title>Sunny terrace</title>");
+  expect(html).toContain('"members":[]');
+});
+
 it("opens collection without a table pass only on a collection host", async () => {
   const { app, make } = await collectionApp();
   const url = "/_order/collect";
@@ -2066,4 +2077,19 @@ it("opens collection without a table pass only on a collection host", async () =
   expect(body).toContain('"place":"collect"');
   expect(body).toContain('"label":"Collection"');
   expect(body).not.toContain('"pass":');
+});
+
+it("serves the collection page for an emailed order without disclosing the key", async () => {
+  const { app, make } = await collectionApp();
+  const key = "a".repeat(22) + "." + "b".repeat(43);
+  const url = "/_order/o/" + key;
+  expect((await ask(await make(), url)).status).toBe(404);
+  expect((await ask(app, url + "/extra")).status).toBe(404);
+  const page = await ask(app, url);
+  expect(page.status).toBe(200);
+  expect(page.headers.get("referrer-policy")).toBe("no-referrer");
+  expect(page.headers.get("cache-control")).toBe("no-store");
+  const body = await page.text();
+  expect(body).toContain('"place":"collect"');
+  expect(body).not.toContain(key);
 });
