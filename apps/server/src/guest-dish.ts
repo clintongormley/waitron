@@ -65,14 +65,8 @@ export function changeGuestDish(
             if (change.kind !== "cancel") invalid("change.kind");
           }
           const at = deps.now();
-          const { billId, header, partyId } = await tableOrderTarget(
-            tx,
-            deps.ring,
-            pass,
-            at,
-            bodyId(body.billId, "billId"),
-            true,
-          );
+          const billId = bodyId(body.billId, "billId");
+          const { header, partyId } = await tableOrderTarget(tx, deps.ring, pass, at, billId, true);
           const before = await guestBillBalance(
             tx,
             { billId, number: null, name: null },
@@ -120,7 +114,8 @@ export function changeGuestDish(
             const order = await readEditableOrder(tx, billId);
             const parent = order.parents.find((p) => p.id === lineId);
             if (!parent) refuse(409, "dish.gone", {});
-            const { guests } = await VENUE_SERVICE.readPartyAllergy(tx, partyId);
+            // Only a first order without a bill can have no party.
+            const { guests } = await VENUE_SERVICE.readPartyAllergy(tx, partyId!);
             const avoids = canonicalAllergens(guests.map((g) => g.allergens));
             const clashes = async () =>
               Object.keys(
