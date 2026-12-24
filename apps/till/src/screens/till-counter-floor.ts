@@ -395,7 +395,7 @@ export class TillCounterFloor extends LitElement {
       !this.ordersReadFailed;
     return html`
       <wt-top-bar
-        .heading=${this.zoneName}
+        .heading=${this.zoneName || t("tab.counter")}
         .subtitle=${!this.paused ? "" : this.opensAt ? fill(t("counter.paused_until"), { time: formatClockTime(this.opensAt, this.#timeZone, currentLocale()) }) : t("counter.paused")}
       >
         ${this.#pauseMenu()}</wt-top-bar
