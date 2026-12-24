@@ -1,4 +1,4 @@
-import { HAND_OVER_REFUSALS } from "./refusal-errors.js";
+import { counterError, HAND_OVER_REFUSALS, profileZoneRefusal } from "./refusal-errors.js";
 import type { TillApi } from "../api/client.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { CounterError } from "./counter-error.js";
@@ -6,7 +6,7 @@ import { limited, TABLE_REQUEST_LIMIT_MS } from "./draft-request.js";
 import { readyToHandOver } from "./counter-ready.js";
 
 interface HandOverActions {
-  api(): Pick<TillApi, "listCounterWaiting" | "markCollected">;
+  api(): Pick<TillApi, "listCounterWaiting" | "markCollected" | "startCollectionNow">;
   session(): number;
   resend(
     send: (signal: AbortSignal) => Promise<void>,
@@ -66,7 +66,28 @@ export class CounterHandOver {
     }
   }
 
-  async order(id: string, fromPaid = false): Promise<true | HandOverRefusal | undefined> {
+  async startNow(id: string): Promise<boolean> {
+    const session = this.actions.session();
+    this.actions.setError(undefined);
+    const limit = limited(TABLE_REQUEST_LIMIT_MS);
+    try {
+      await this.actions.api().startCollectionNow(id, { signal: limit.signal });
+    } catch (error) {
+      if (session === this.actions.session())
+        this.actions.setError(profileZoneRefusal(error) ?? counterError(error, "sale.error"));
+      return false;
+    } finally {
+      limit.done();
+      if (session === this.actions.session()) await this.actions.refresh("refresh.waiting");
+    }
+    return session === this.actions.session();
+  }
+
+  async order(
+    id: string,
+    fromPaid = false,
+    confirmedUnsent?: readonly string[],
+  ): Promise<true | HandOverRefusal | undefined> {
     if (this.#handingOver.has(id)) return;
     this.#handingOver.add(id);
     if (!fromPaid) this.actions.setError(undefined);
@@ -78,7 +99,7 @@ export class CounterHandOver {
     let refusal: HandOverRefusal | undefined;
     try {
       await this.actions.resend(
-        (signal) => this.actions.api().markCollected(id, submissionId, { signal }),
+        (signal) => this.actions.api().markCollected(id, submissionId, { signal, confirmedUnsent }),
         limit.signal,
         live,
       );

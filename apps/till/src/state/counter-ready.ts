@@ -1,5 +1,5 @@
 import { compareDecimal, decimal } from "@waitron/shared";
-import type { TillLiveConnection } from "../api/live-connection.js";
+import { TILL_LIVE_TYPES, type TillLiveConnection } from "../api/live-connection.js";
 import type {
   CounterPreparationTiming,
   CounterWaitingOrder,
@@ -87,16 +87,7 @@ export function counterReadyZones(zones: readonly CounterZoneSummary[]): Counter
 
 export function watchCounterOrders(live: TillLiveConnection | undefined, run: () => void) {
   return liveGate(live, {
-    types: [
-      "working_orders",
-      "working_order_lines",
-      "ticket_items",
-      "line_service_cancellations",
-      "order_groups",
-      "order_drafts",
-      "order_draft_lines",
-      "bill_payments",
-    ],
+    types: TILL_LIVE_TYPES.counter!,
     intervalMs: COUNTER_REFRESH_INTERVAL_MS,
     quietWhileConnected: true,
     run,

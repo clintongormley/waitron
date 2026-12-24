@@ -5,6 +5,10 @@ import "./errors.js";
 import { refuseReopenedBills } from "./reopened-party-guard.js";
 import {
   collectionSchedule,
+  printJobs,
+  printers,
+  isReceiptPrinter,
+  products,
   withRecoverableWrite,
   withTransaction,
   workingOrders,
@@ -40,7 +44,8 @@ import { clockUnconfirmedRefusal } from "./bill-payment-failures.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { hasInvoice, sentUnpaidCounterOrder, withSentOrderOpen } from "./sent-order-open.js";
 import { stillMovable } from "./station-move.js";
-import { readInvoiceNumbers } from "./stored-order-lines.js";
+import { parentJoin, parentProducts, staffPresentationName } from "@waitron/menu";
+import { productSellable, readInvoiceNumbers } from "./stored-order-lines.js";
 import { refuseBillPaymentInFlight, type TillSaleResult } from "./till-sale.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 import type { DeviceRequestConfig, OriginConfig, TradingContext } from "./trading-context.js";
@@ -478,15 +483,16 @@ export function handOverOrder(
   id: string,
   submissionId?: string,
   attendance?: OrderAttendance & { personId: string },
+  confirmedUnsent?: readonly string[],
 ): Promise<void> {
-  if (submissionId === undefined) return handOver(tx, id, attendance);
+  if (submissionId === undefined) return handOver(tx, id, attendance, confirmedUnsent);
   return runServiceCommand(
     tx,
     { kind: "bill", workingOrderId: id },
     submissionId,
     "order.collect",
-    { workingOrderId: id },
-    () => handOver(tx, id, attendance),
+    { workingOrderId: id, ...optional("confirmedUnsent", confirmedUnsent?.slice().sort()) },
+    () => handOver(tx, id, attendance, confirmedUnsent),
     cfg.madeHereSink,
   );
 }
@@ -495,6 +501,7 @@ async function handOver(
   tx: Transaction,
   id: string,
   attendance?: OrderAttendance & { personId: string },
+  confirmedUnsent?: readonly string[],
 ): Promise<void> {
   const [order] = await tx
     .select({
@@ -519,11 +526,19 @@ async function handOver(
     .innerJoin(workingOrderLines, eq(workingOrderLines.id, ticketItems.workingOrderLineId))
     .where(eq(workingOrderLines.workingOrderId, id))
     .limit(1);
-  if (
-    order.releasedAt === null
-      ? fired === undefined
-      : (await readOrderProgress(tx, [id])).get(id)!.counts.unsent > 0
-  ) {
+  const progress =
+    order.releasedAt === null ? undefined : (await readOrderProgress(tx, [id])).get(id)!;
+  const unsent = progress?.unsentLineIds ?? [];
+  const confirmed = new Set(confirmedUnsent);
+  const canHandOver =
+    confirmedUnsent === undefined
+      ? progress
+        ? progress.counts.unsent === 0
+        : fired !== undefined
+      : unsent.length > 0 &&
+        unsent.length === confirmedUnsent.length &&
+        unsent.every((lineId) => confirmed.has(lineId));
+  if (!canHandOver) {
     throw new AppError("ticket.not_fired", { workingOrderId: id });
   }
 
@@ -537,6 +552,14 @@ async function handOver(
 /** A counter order the counter is still waiting on: sent and neither paid nor left unpaid, or settled
  * and not handed over. */
 export interface CounterWaitingOrder {
+  collection?: {
+    wantedAt: string;
+    prepareAt: string;
+    releasedAt: string | null;
+    soldOut?: string[];
+    slipMissing?: boolean;
+  };
+  unsentLineIds?: string[];
   items: OrderPreviewItem[];
   counts: OrderStateCounts;
   id: string;
@@ -576,7 +599,7 @@ export interface CounterWaitingOrder {
 }
 /**
  * The venue's counter orders (no party) that are `placed` and not left unpaid, or `settled` with a
- * kitchen ticket or a released collection and no handover, oldest first.
+ * kitchen ticket or a scheduled collection and no handover, oldest first.
  */
 export async function listCounterWaiting(deps: WorkingOrderDeps): Promise<CounterWaitingOrder[]> {
   return deps.db.withWriteLock(async () => {
@@ -594,7 +617,7 @@ export async function listCounterWaiting(deps: WorkingOrderDeps): Promise<Counte
       union all
       select ${collectionSchedule.orderId} from ${collectionSchedule}
       cross join ${workingOrders} on ${workingOrders.id} = ${collectionSchedule.orderId}
-      where ${collectionSchedule.releasedAt} is not null and ${workingOrders.kitchenTicketed} = 0
+      where ${collectionSchedule.cancelledAt} is null and ${workingOrders.kitchenTicketed} = 0
         and ${workingOrders.collectedAt} is null and ${workingOrders.status} = 'settled' and ${atCounter}
     )`;
     const off = await readPendingOff(tx);
@@ -607,6 +630,13 @@ export async function listCounterWaiting(deps: WorkingOrderDeps): Promise<Counte
         settledAt: workingOrders.settledAt,
         collectedAt: workingOrders.collectedAt,
         beforeRestore: workingOrders.beforeRestore,
+        wantedAt: collectionSchedule.wantedAt,
+        prepareAt: collectionSchedule.prepareAt,
+        guestName: collectionSchedule.name,
+        slipMissing: sql<number>`${collectionSchedule.releasedAt} is not null
+          and ${printJobs.id} is null and exists (
+            select 1 from ${printers} where ${isReceiptPrinter()} and ${printers.active} = 1
+          )`,
         releasedAt: collectionSchedule.releasedAt,
         readyAt: sql<
           string | null
@@ -616,6 +646,7 @@ export async function listCounterWaiting(deps: WorkingOrderDeps): Promise<Counte
       })
       .from(workingOrders)
       .leftJoin(collectionSchedule, eq(collectionSchedule.orderId, workingOrders.id))
+      .leftJoin(printJobs, eq(printJobs.id, collectionSchedule.orderId))
       .leftJoin(workingOrderLines, eq(workingOrderLines.workingOrderId, workingOrders.id))
       .leftJoin(ticketItems, eq(ticketItems.workingOrderLineId, workingOrderLines.id))
       .where(inArray(workingOrders.id, waitingIds))
@@ -680,22 +711,57 @@ export async function listCounterWaiting(deps: WorkingOrderDeps): Promise<Counte
         { lineId: dish.lineId, stationId: dish.stationId },
       ]);
     }
+    const laterIds = rows
+      .filter((row) => row.wantedAt !== null && row.releasedAt === null)
+      .map((row) => row.id);
+    const soldOut = new Map<string, Set<string>>();
+    if (laterIds.length) {
+      const unavailable = await tx
+        .select({
+          orderId: workingOrderLines.workingOrderId,
+          name: workingOrderLines.name,
+          variantName: workingOrderLines.variantName,
+        })
+        .from(workingOrderLines)
+        .innerJoin(products, eq(products.id, workingOrderLines.productId))
+        .leftJoin(parentProducts, parentJoin)
+        .where(
+          and(inArray(workingOrderLines.workingOrderId, laterIds), sql`not ${productSellable}`),
+        )
+        .orderBy(workingOrderLines.lineNo);
+      for (const dish of unavailable) {
+        const names = soldOut.get(dish.orderId) ?? new Set<string>();
+        soldOut.set(dish.orderId, names.add(staffPresentationName(dish)));
+      }
+    }
     const waiting: CounterWaitingOrder[] = [];
     for (const row of rows) {
       const placed = row.status === "placed";
       const place = places.get(row.id)!;
       const sale = issued.get(row.id);
-      const { counts, sentAt } = progress.get(row.id)!;
+      const { counts, sentAt, unsentLineIds } = progress.get(row.id)!;
       const eligible =
         !placed &&
         row.collectedAt === null &&
         (row.releasedAt === null ? Boolean(row.fired) : counts.unsent === 0);
       waiting.push({
         items: items.get(row.id)!,
+        ...(row.releasedAt !== null && unsentLineIds.length ? { unsentLineIds } : {}),
         counts,
         id: row.id,
         orderNumber: row.orderNumber,
-        label: place.billName,
+        label: row.guestName ?? place.billName,
+        ...(row.wantedAt !== null && row.prepareAt !== null
+          ? {
+              collection: {
+                wantedAt: row.wantedAt,
+                prepareAt: row.prepareAt,
+                releasedAt: row.releasedAt,
+                ...(row.slipMissing && { slipMissing: true }),
+                ...(soldOut.has(row.id) && { soldOut: [...soldOut.get(row.id)!] }),
+              },
+            }
+          : {}),
         ...optional(
           "tableLabel",
           place.names.length === 0 ? undefined : partyTablesName(place.names),

@@ -49,7 +49,7 @@ import { assertPartyAllergyAnswered } from "./party-allergy.js";
 import { productActive } from "./stored-order-lines.js";
 import type { TradingContext } from "./trading-context.js";
 
-async function noDefaultStation(
+export async function noDefaultStation(
   tx: Transaction,
   lines: readonly FireableLine[],
 ): Promise<AppError<"station.no_default">> {

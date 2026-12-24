@@ -6,10 +6,16 @@ import { userEvent } from "vitest/browser";
 import type { TillBasket } from "./widgets/basket.js";
 import type { TillModifierPicker } from "./widgets/modifier-picker.js";
 import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
-import { cleanupWidgets, mountWidget, startCounterBasket } from "./widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  mountWidget,
+  pageAt,
+  resetPage,
+  startCounterBasket,
+} from "./widgets/test-helpers.js";
 import type { TillApp } from "./till-app.js";
 import "./till-app.js";
-import { setLocale, t } from "./i18n/t.js";
+import { clockTime, setLocale, t } from "./i18n/t.js";
 import type { TillLockScreen } from "./screens/till-lock-screen.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import type { TillCounterWaiting } from "./widgets/counter-waiting.js";
@@ -1052,4 +1058,140 @@ describe("till-app: a box update while a station move still waits for the server
     expect(reload).not.toHaveBeenCalled();
     expect(el.shadowRoot!.querySelector("wt-banner[data-test=update-bar]")).not.toBeNull();
   });
+});
+
+it("offers Start now until the kitchen has received every scheduled dish", async () => {
+  const collection = {
+    wantedAt: "2030-07-01T10:30:00.000Z",
+    prepareAt: "2030-07-01T10:10:00.000Z",
+    releasedAt: null,
+  };
+  const later = { ...paid, collection, canHandOver: false, movableDishes: [] };
+  const server = waitingServer([later]);
+  const pending = held<void>();
+  const startCollectionNow = vi
+    .fn()
+    .mockRejectedValueOnce({ code: "service_zone.not_allowed" })
+    .mockRejectedValueOnce({ code: "station.no_default", dishes: "Soup" })
+    .mockReturnValue(pending.promise);
+  const el = await signedIn({ ...server, startCollectionNow });
+  const root = counter(el).shadowRoot!;
+  expect(root.querySelector("[data-draft-pane] wt-menu-row")).toMatchObject({
+    label: clockTime(Date.parse(collection.wantedAt)),
+    description: "Online · paid",
+    value: "€18.00",
+    action: false,
+  });
+  const right = (node: Element) => node.getBoundingClientRect().right;
+  try {
+    for (const width of [390, 820, 1280]) {
+      await pageAt(width, 844);
+      expect
+        .soft(
+          right(root.querySelector(".collection-summary")!.shadowRoot!.querySelector(".trailing")!),
+        )
+        .toBeCloseTo(right(root.querySelector(".row-price")!), 0);
+    }
+  } finally {
+    await resetPage();
+  }
+  const start = () => root.querySelector<HTMLButtonElement>('[data-action="start-now"]');
+  expect.soft(start()?.querySelector('wt-icon[name="menu-fire"]')).toBeTruthy();
+  expect(start()?.querySelector("wt-menu-row")?.label).toBe("Start now");
+  expect(root.querySelector("[data-waiting-hand-over]")).toBeNull();
+  await userEvent.click(root.querySelector("wt-row-actions")!.shadowRoot!.querySelector("button")!);
+  await userEvent.click(start()!);
+  await flush(el);
+  expect(startCollectionNow).toHaveBeenCalledWith(paid.id, { signal: expect.any(AbortSignal) });
+
+  expect
+    .soft(alert(el)?.textContent)
+    .toContain("This device's profile does not work in that area.");
+  start()!.click();
+  await flush(el);
+  expect.soft(alert(el)?.textContent).toContain("No prep station can make Soup.");
+  const released = { ...paid, collection: { ...collection, releasedAt: collection.prepareAt } };
+  listNow(el, [{ ...released, canHandOver: false, unsentLineIds: ["line-1"] }]);
+  await flush(el);
+  expect(start()).not.toBeNull();
+  start()!.click();
+  await flush(el);
+  expect.soft(start()?.disabled).toBe(true);
+  start()!.click();
+  expect.soft(startCollectionNow).toHaveBeenCalledTimes(3);
+  server.waiting = [released];
+  pending.answer();
+  await flush(el);
+  expect.soft(root.querySelector("till-counter-floor")).toBeTruthy();
+  emit(counter(el), "open-paid-order", { id: paid.id });
+  listNow(el, [released]);
+  await flush(el);
+  expect(start()).toBeNull();
+});
+
+it("asks about only the dishes that missed the kitchen before handing over a collection", async () => {
+  const at = "2030-07-01T10:30:00.000Z";
+  const order = {
+    ...paid,
+    canHandOver: false,
+    collection: { wantedAt: at, prepareAt: at, releasedAt: at },
+    counts: { ...paid.counts, ordered: 2, unsent: 1, waiting: 1 },
+    unsentLineIds: ["soup"],
+    items: ["Fish", "Soup"].map((name) => ({
+      lineId: name.toLowerCase(),
+      name,
+      quantity: "1",
+      note: null,
+      extras: [],
+    })),
+  };
+  const server = waitingServer([order]);
+  const markCollected = vi.fn().mockResolvedValue(undefined);
+  const el = await signedIn({ ...server, markCollected });
+  const root = counter(el).shadowRoot!;
+  const handOver = () => root.querySelector<HTMLElement>("[data-waiting-hand-over]");
+  expect(handOver()).toBeNull();
+  listNow(el, [{ ...order, counts: { ...order.counts, waiting: 0, ready: 1 } }]);
+  await flush(el);
+  expect(handOver()).not.toBeNull();
+  await userEvent.click(handOver()!);
+  await flush(el);
+  const dialog = root.querySelector<HTMLElementTagNameMap["wt-dialog"]>("wt-dialog[data-unsent]")!;
+  expect.soft(getComputedStyle(dialog.querySelector("ul")!).paddingInlineStart).toBe("0px");
+  expect.soft(dialog.heading).toBe("Hand over Ana’s order");
+  expect.soft(dialog.textContent).toContain("This dish did not reach the kitchen. Is it ready?");
+  expect(dialog.textContent).toContain("Soup");
+  expect(dialog.textContent).not.toContain("Fish");
+  expect(markCollected).not.toHaveBeenCalled();
+  await userEvent.click(dialog.querySelector("wt-button[variant=primary]")!);
+  await flush(el);
+  expect(markCollected).toHaveBeenCalledWith(paid.id, expect.stringMatching(UUID), {
+    signal: expect.any(AbortSignal),
+    confirmedUnsent: ["soup"],
+  });
+});
+
+it("returns to the list when Start now finishes during a retry of the dishes", async () => {
+  const at = "2030-07-01T10:30:00.000Z";
+  const server = waitingServer([
+    { ...paid, collection: { wantedAt: at, prepareAt: at, releasedAt: null }, canHandOver: false },
+  ]);
+  const pending = held<void>();
+  const el = await signedIn({
+    ...server,
+    getTabLines: vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError())
+      .mockResolvedValue({ settled: true, lines: [] }),
+    startCollectionNow: () => pending.promise,
+  });
+  const root = counter(el).shadowRoot!;
+  root.querySelector<HTMLElement>('[data-action="start-now"]')!.click();
+  await flush(el);
+  root.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+  await flush(el);
+  expect(root.querySelector("[data-first-read-failed]")).toBeNull();
+  pending.answer();
+  await flush(el);
+  expect(root.querySelector("till-counter-floor")).toBeTruthy();
 });

@@ -108,6 +108,7 @@ export async function readOrderStateCounts(
 }
 
 interface OrderProgress {
+  unsentLineIds: string[];
   counts: OrderStateCounts;
   sentAt: string | null;
   readyAt: string | null;
@@ -120,7 +121,7 @@ export async function readOrderProgress(
   const result = new Map<string, OrderProgress & { preparingSince: string | null }>(
     orderIds.map((id) => [
       id,
-      { counts: { ...ZERO }, sentAt: null, readyAt: null, preparingSince: null },
+      { unsentLineIds: [], counts: { ...ZERO }, sentAt: null, readyAt: null, preparingSince: null },
     ]),
   );
   if (orderIds.length === 0) return result;
@@ -181,6 +182,7 @@ export async function readOrderProgress(
     const counts = dishCounts(dish, parts, line.collectedAt !== null);
     const progress = result.get(line.orderId)!;
     add(progress.counts, counts);
+    if (counts.unsent > 0) progress.unsentLineIds.push(line.id);
     if (counts.held + counts.waiting === 0) continue;
     const times = [dish, ...parts].flatMap(({ ticket }) => {
       if (ticket === null || ticket.state === "ready") return [];

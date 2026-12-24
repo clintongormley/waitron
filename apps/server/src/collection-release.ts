@@ -1,3 +1,6 @@
+import { resolveDevicePrinterIds } from "@waitron/layouts";
+import { VENUE_SERVICE } from "./modules.js";
+import { readChosenPrinters } from "./venue-printers.js";
 import { readSaleDepartmentPrinter } from "./department-printers.js";
 import { queueCollectionNumber } from "./joined-receipt.js";
 import { customerOptionSnapshotLabels, readReceiptLanguage, type LockedLine } from "@waitron/menu";
@@ -5,6 +8,7 @@ import { extraLabel } from "./kitchen-ticket-items.js";
 import { readLockedLines } from "./stored-order-lines.js";
 import {
   collectionSchedule,
+  devices,
   sales,
   saleSettlements,
   workingOrders,
@@ -12,6 +16,7 @@ import {
   type Transaction,
 } from "@waitron/db";
 import {
+  AppError,
   beforeCurrentBusinessDay,
   decimal,
   divideDecimal,
@@ -23,7 +28,33 @@ import { eq } from "drizzle-orm";
 import { raiseDishesNotSent } from "./dish-not-sent-alert.js";
 import type { Logger } from "./logger.js";
 import type { TradingContext } from "./trading-context.js";
-import { fireLines, routingOnce, unsentDishLines } from "./working-order-kitchen-fire.js";
+import {
+  fireLines,
+  noDefaultStation,
+  routingOnce,
+  unsentDishLines,
+} from "./working-order-kitchen-fire.js";
+
+async function counterPrinter(tx: Transaction, zoneId: string | null) {
+  if (zoneId === null) return;
+  const active = await tx.select({ id: devices.id }).from(devices).where(eq(devices.active, true));
+  const choices = await resolveDevicePrinterIds(
+    tx,
+    active.map(({ id }) => id),
+    "receipt",
+  );
+  let receiptPrinterId: string | null = null;
+  for (const [deviceId, printer] of choices) {
+    if (
+      !printer ||
+      (await VENUE_SERVICE.readDeviceZoneSelection(tx, deviceId)).startingZoneId !== zoneId
+    )
+      continue;
+    if (receiptPrinterId && receiptPrinterId !== printer) return;
+    receiptPrinterId = printer;
+  }
+  return (await readChosenPrinters(tx, { receiptPrinterId, invoicePrinterId: null })).receipt;
+}
 
 export async function releaseCollection(
   tx: Transaction,
@@ -36,12 +67,14 @@ export async function releaseCollection(
   const [schedule] = await tx
     .select({
       name: collectionSchedule.name,
+      zoneId: workingOrders.zoneId,
       orderNumber: workingOrders.orderNumber,
       prepareAt: collectionSchedule.prepareAt,
       wantedAt: collectionSchedule.wantedAt,
       releasedAt: collectionSchedule.releasedAt,
       cancelledAt: collectionSchedule.cancelledAt,
       status: workingOrders.status,
+      collectedAt: workingOrders.collectedAt,
       paid: saleSettlements.saleId,
     })
     .from(collectionSchedule)
@@ -54,12 +87,16 @@ export async function releaseCollection(
   // At payment the sale settles before the working order does.
   if (
     !schedule.paid ||
+    schedule.collectedAt !== null ||
     (!("customerPayment" in cfg) && schedule.status !== "settled") ||
     (schedule.releasedAt !== null && mode !== "manual") ||
-    schedule.cancelledAt !== null ||
-    cfg.clockUnconfirmed?.()
+    schedule.cancelledAt !== null
   )
     return null;
+  if (cfg.clockUnconfirmed?.()) {
+    if (mode === "manual") throw new AppError("clock.unconfirmed", {});
+    return null;
+  }
   const { prepareAt, wantedAt } = schedule;
   const releasedAt = now.toISOString();
   if (
@@ -76,12 +113,20 @@ export async function releaseCollection(
       lastOrdersAt: new Date(prepareAt),
     }),
   });
-  if (schedule.releasedAt !== null) return null;
+  const missed = unrouted.length
+    ? {
+        productIds: unrouted.map((line) => line.productId!),
+        refusal: mode === "manual" ? await noDefaultStation(tx, unrouted) : undefined,
+      }
+    : null;
+  if (schedule.releasedAt !== null) return missed;
   await tx
     .update(collectionSchedule)
     .set({ releasedAt })
     .where(eq(collectionSchedule.orderId, orderId));
-  const printer = await readSaleDepartmentPrinter(tx, schedule.paid);
+  const printer =
+    (await readSaleDepartmentPrinter(tx, schedule.paid)) ??
+    (await counterPrinter(tx, schedule.zoneId));
   if (printer) {
     const { timeZone } = await readVenueClock(tx);
     const { locale } = await readReceiptLanguage(tx);
@@ -116,29 +161,35 @@ export async function releaseCollection(
       );
       extras.set(parent, labels);
     }
-    await queueCollectionNumber(tx, printer, schedule.orderNumber, undefined, {
-      name: schedule.name,
-      wantedAt,
-      timeZone,
-      language: locale,
-      dishes: lines.flatMap(({ locked: line }, index) =>
-        line.parentLineNo != null || line.setMenuRole === "set_menu"
-          ? []
-          : [
-              {
-                qty: line.quantity,
-                name: nameOf(line),
-                modifiers: [
-                  ...customerOptionSnapshotLabels(line.optionSnapshots ?? [], locale),
-                  ...(extras.get(index + 1) ?? []),
-                ],
-              },
-            ],
-      ),
-    });
+    await queueCollectionNumber(
+      tx,
+      printer,
+      schedule.orderNumber,
+      undefined,
+      {
+        name: schedule.name,
+        wantedAt,
+        timeZone,
+        language: locale,
+        dishes: lines.flatMap(({ locked: line }, index) =>
+          line.parentLineNo != null || line.setMenuRole === "set_menu"
+            ? []
+            : [
+                {
+                  qty: line.quantity,
+                  name: nameOf(line),
+                  modifiers: [
+                    ...customerOptionSnapshotLabels(line.optionSnapshots ?? [], locale),
+                    ...(extras.get(index + 1) ?? []),
+                  ],
+                },
+              ],
+        ),
+      },
+      orderId,
+    );
   }
-  if (!unrouted.length) return null;
-  const missed = { productIds: unrouted.map((line) => line.productId!) };
+  if (!missed) return null;
   if ("customerPayment" in cfg) return missed;
   await raiseDishesNotSent(
     tx,
@@ -149,5 +200,5 @@ export async function releaseCollection(
     now,
     log,
   );
-  return null;
+  return mode === "manual" ? missed : null;
 }

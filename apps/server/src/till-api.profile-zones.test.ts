@@ -155,6 +155,7 @@ import { setStationsWaitForPass } from "./testing/pass-waiting.js";
  * | POST /api/orders/:id/ready  | recorded or pickup zone | refuses POST /api/orders/:id/<verb>|
  * | GET  /api/orders/counter-waiting                        | list, by pickup or recorded zone | "lists only the profile's zones, tables and orders"  |
  * | POST /api/orders/:id/collect                            | recorded or pickup zone | refuses POST /api/orders/:id/collect                 |
+ * | POST /api/orders/:id/start-now                            | recorded or pickup zone | refuses POST /api/orders/:id/start-now                 |
  * | POST /api/orders/:id/reprint                            | recorded or pickup zone | refuses POST /api/orders/:id/reprint                 |
  * | GET  /api/sales/:id                                     | order                  | refuses GET /api/sales/:id                           |
  * | GET  /api/sales/:id/receipt                             | order                  | refuses GET /api/sales/:id/receipt                   |
@@ -723,6 +724,13 @@ const ROUTES: readonly Row[] = [
     "POST /api/orders/:id/collect",
     "POST",
     (x) => `/api/orders/${x.deliOrder}/collect`,
+    () => ({}),
+    deliOrderZone,
+  ],
+  [
+    "POST /api/orders/:id/start-now",
+    "POST",
+    (x) => `/api/orders/${x.deliOrder}/start-now`,
     () => ({}),
     deliOrderZone,
   ],

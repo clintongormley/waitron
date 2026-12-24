@@ -1939,6 +1939,12 @@ cuina**.
 Si el client vol un altre plat, comença una **Comanda nova**. **Lliurada** apareix quan el menjar està
 a punt.
 
+En **Més tard** voràs les comandes en línia ja pagades, per hora de recollida. Pots vore quins
+plats s’han esgotat i si la preparació va amb retard. Per a avançar-la, obri la comanda i
+tria **⋮** → **Comença ara**. Si algun plat no ha arribat a una estació de cuina, esta opció
+torna a enviar només estos plats. Si ja els han preparat, revisa la llista de plats
+abans de confirmar el lliurament.
+
 Per a reprendre la comanda d’un company, busca-la en **Aparcades**, ací o en **Totes les zones**.
 Comprova qui l’ha aparcada i fa quant de temps,
 i després toca la comanda per a reprendre-la.

@@ -1465,19 +1465,86 @@ it("keeps a released drinks-only collection ready until handover without a kitch
   const waiting = async () =>
     (await listCounterWaiting({ db: venue.db })).find((order) => order.id === id);
   const collect = () => markCollected({ db: venue.db }, venue.cfg, id);
-  expect(await waiting()).toBeUndefined();
+  expect(await waiting()).toMatchObject({
+    canHandOver: false,
+    label: "Sam",
+    collection: {
+      wantedAt: new Date(+due + 600_000).toISOString(),
+      prepareAt: due.toISOString(),
+      releasedAt: null,
+    },
+  });
   await expect(collect()).rejects.toMatchObject({ code: "ticket.not_fired" });
+  const available = (value: number) =>
+    inTx(venue, async (tx) => {
+      await tx.execute(sql`update products set available=${value} where id=${line!.product_id}`);
+    });
+  await available(0);
+  try {
+    expect((await waiting())?.collection?.soldOut).toEqual(["Small beer"]);
+  } finally {
+    await available(1);
+  }
+  expect((await waiting())?.collection?.soldOut).toBeUndefined();
   await inTx(venue, (tx) => releaseCollection(tx, venue.cfg, id, due));
   expect(tickets()).toEqual([]);
   expect(await waiting()).toMatchObject({
     canHandOver: true,
     readyAt: due.toISOString(),
+    collection: { releasedAt: due.toISOString() },
     counts: { ready: 1, unsent: 0 },
   });
   await collect();
   expect(await waiting()).toBeUndefined();
   await expect(collect()).rejects.toMatchObject({ code: "working_order.already_collected" });
 });
+
+it.each(["shared", "conflicting", "missing"])(
+  "queues a bag only for one distinct counter printer (%s)",
+  async (choice) => {
+    const due = new Date(Date.now() + 600_000);
+    const { id } = await scheduledPayment(due, true);
+    expect(await settle()).toMatchObject({ received: 1, errors: [] });
+    const printer = await newPrinter(venue);
+    const held = venue.db.all<{ id: string; receipt_printer_id: string | null }>(
+      sql`select id, receipt_printer_id from devices`,
+    );
+    try {
+      venue.db.run(
+        sql`update devices set receipt_printer_id = ${choice === "missing" ? null : printer.id}`,
+      );
+      if (choice === "conflicting") {
+        const second = await newPrinter(venue);
+        venue.db.run(
+          sql`update devices set receipt_printer_id = ${second.id} where id = ${venue.device2Id}`,
+        );
+      }
+      await inTx(venue, (tx) => releaseCollection(tx, venue.cfg, id, due));
+      expect(venue.db.all(sql`select printer_id from print_jobs where id = ${id}`)).toEqual(
+        choice === "shared" ? [{ printer_id: printer.id }] : [],
+      );
+      const order = (await listCounterWaiting({ db: venue.db })).find((row) => row.id === id);
+      expect(order!.collection!.slipMissing ?? false).toBe(choice !== "shared");
+      if (choice === "missing") {
+        const active = venue.db.all<{ id: string }>(
+          sql`update printers set active = 0 where kind = 'receipt' and active = 1 returning id`,
+        );
+        try {
+          const rows = await listCounterWaiting({ db: venue.db });
+          expect(rows.find((row) => row.id === id)!.collection!.slipMissing).toBeUndefined();
+        } finally {
+          for (const row of active)
+            venue.db.run(sql`update printers set active = 1 where id = ${row.id}`);
+        }
+      }
+    } finally {
+      for (const row of held)
+        venue.db.run(
+          sql`update devices set receipt_printer_id = ${row.receipt_printer_id} where id = ${row.id}`,
+        );
+    }
+  },
+);
 
 it("prints one bag slip on the inherited receipt printer only at release", async () => {
   const printer = await newPrinter(venue, true);
@@ -1578,12 +1645,74 @@ it.each([-172_800_000, 600_000])(
       inTx(venue, (tx) =>
         releaseCollection(tx, { ...venue.cfg, clockUnconfirmed: () => waiting }, id, now, "manual"),
       );
-    await start(true);
+    await expect(start(true)).rejects.toMatchObject({ code: "clock.unconfirmed" });
     expect(tickets()).toEqual([]);
     await start(false);
     expect(tickets()).toEqual([{ queued_at: now.toISOString() }]);
   },
 );
+
+it("starts a paid collection early once across a till retry and the due job", async () => {
+  const due = new Date(Date.now() + 600_000);
+  const { id, tickets } = await scheduledPayment(due);
+  expect(await settle()).toMatchObject({ received: 1, errors: [] });
+  expect(tickets()).toEqual([]);
+  const start = (app = venue.app) =>
+    send(app, venue.cookie, "POST", `/api/orders/${id}/start-now`, {});
+  expect(await start(venue.appWith({ clockUnconfirmed: () => true }))).toMatchObject({
+    status: 409,
+    json: { code: "clock.unconfirmed" },
+  });
+  expect(tickets()).toEqual([]);
+  expect(await start()).toMatchObject({ status: 200 });
+  expect(tickets()).toHaveLength(1);
+  expect(await start()).toMatchObject({ status: 200 });
+  const job = collectionReleaseJob({
+    db: venue.db,
+    cfg: venue.cfg,
+    isPrimary: () => true,
+    now: () => due,
+  });
+  await job.pass({ now: due, signal: new AbortController().signal });
+  expect(tickets()).toHaveLength(1);
+});
+
+it("ignores a late Start now retry after staff handed over an unsent dish", async () => {
+  const due = new Date(Date.now() + 600_000);
+  const { id, tickets } = await scheduledPayment(due);
+  expect(await settle()).toMatchObject({ received: 1, errors: [] });
+  const [line] = venue.db.all<{ lineId: string }>(
+    sql`select id as lineId from working_order_lines where working_order_id=${id} and parent_line_id is null`,
+  );
+  const lineId = line!.lineId;
+  const submissionId = randomUUID();
+  const confirm = (confirmedUnsent: unknown) =>
+    send(venue.app, venue.cookie, "POST", `/api/orders/${id}/collect`, {
+      submissionId,
+      confirmedUnsent,
+    });
+  const refused = { status: 409, json: { code: "ticket.not_fired" } };
+  expect(await confirm([])).toMatchObject(refused);
+  expect(await confirm([lineId])).toMatchObject(refused);
+  venue.db.run(
+    sql`update collection_schedule set released_at=${due.toISOString()} where order_id=${id}`,
+  );
+  const waiting = async () =>
+    (await listCounterWaiting({ db: venue.db })).find((order) => order.id === id);
+  expect(await waiting()).toMatchObject({ unsentLineIds: [lineId], canHandOver: false });
+  expect(await confirm([randomUUID()])).toMatchObject(refused);
+  expect(await confirm([lineId, lineId])).toMatchObject(refused);
+  expect(await confirm(lineId)).toMatchObject(refused);
+  expect(await confirm([lineId])).toMatchObject({ status: 200 });
+  expect(await confirm([lineId])).toMatchObject({ status: 200 });
+  expect(await confirm([randomUUID()])).toMatchObject({
+    status: 409,
+    json: { code: "submission.id_reused" },
+  });
+  expect(await waiting()).toBeUndefined();
+  await inTx(venue, (tx) => releaseCollection(tx, venue.cfg, id, new Date(+due + 1000), "manual"));
+  expect(tickets()).toEqual([]);
+});
 
 it("alerts staff once when a paid collection has no kitchen station at release", async () => {
   const now = new Date(Date.now() + 600_000);
@@ -1609,6 +1738,13 @@ it("alerts staff once when a paid collection has no kitchen station at release",
       const pass = () => job.pass({ now, signal: new AbortController().signal });
       await pass();
       await pass();
+      const retry = () => send(venue.app, venue.cookie, "POST", `/api/orders/${id}/start-now`, {});
+      const missed = {
+        status: 409,
+        json: { code: "station.no_default", params: { dishes: "Steak" } },
+      };
+      expect(await retry()).toMatchObject(missed);
+      expect(await retry()).toMatchObject(missed);
       expect(tickets()).toEqual([]);
       expect(
         venue.db.all(sql`select json_extract(params,'$.dishes') as dishes from incidents
@@ -1660,6 +1796,8 @@ it.each(["unpaid", "cancelled", "clock", "retry"])(
       venue.db.run(
         sql`update collection_schedule set cancelled_at=${new Date().toISOString()} where order_id=${id}`,
       );
+    if (reason === "cancelled")
+      expect((await listCounterWaiting({ db: venue.db })).some((row) => row.id === id)).toBe(false);
     const release = (at: Date, waiting = false) =>
       inTx(venue, (tx) =>
         releaseCollection(tx, { ...venue.cfg, clockUnconfirmed: () => waiting }, id, at),

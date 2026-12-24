@@ -6,7 +6,7 @@ import type {
 import { readyToHandOver } from "./counter-ready.js";
 
 export type CounterFloorOrder = CounterWaitingOrder | HeldOrderSummary;
-export type CounterSection = "ready" | "preparing" | "parked";
+export type CounterSection = "ready" | "preparing" | "later" | "parked";
 
 export function isHeldCounterOrder(order: CounterFloorOrder): order is HeldOrderSummary {
   return "partyId" in order;
@@ -33,6 +33,7 @@ export function counterFloorRows(
 
 function sectionFor(order: CounterFloorOrder): CounterSection {
   if (isHeldCounterOrder(order) && order.sentAt == null) return "parked";
+  if ("collection" in order && order.collection?.releasedAt === null) return "later";
   return readyToHandOver(order) ? "ready" : "preparing";
 }
 
@@ -41,6 +42,8 @@ export function parkedTime(order: HeldOrderSummary) {
 }
 
 function sectionTime(order: CounterFloorOrder, section: CounterSection): string {
+  if (section === "later" && "collection" in order && order.collection)
+    return order.collection.wantedAt;
   if (section === "ready") return order.readyAt ?? order.sentAt ?? order.openedAt;
   if (section === "preparing") return order.sentAt ?? order.openedAt;
   return isHeldCounterOrder(order) ? parkedTime(order) : order.openedAt;
@@ -49,7 +52,10 @@ function sectionTime(order: CounterFloorOrder, section: CounterSection): string 
 export function sortCounterSection(orders: CounterFloorOrder[], section: CounterSection): void {
   orders.sort((left, right) => {
     const time = sectionTime(left, section).localeCompare(sectionTime(right, section));
-    return (section === "preparing" ? time : -time) || left.orderNumber - right.orderNumber;
+    return (
+      (section === "preparing" || section === "later" ? time : -time) ||
+      left.orderNumber - right.orderNumber
+    );
   });
 }
 

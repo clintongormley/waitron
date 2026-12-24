@@ -3058,6 +3058,31 @@ describe("TillApi", () => {
     );
   });
 
+  it("sends the confirmed unsent dishes with the handover submission", async () => {
+    const fetchStub = vi.fn().mockResolvedValue(new Response(null));
+    await new TillApi("", fetchStub).markCollected("wo1", "sub-1", {
+      confirmedUnsent: ["line-3", "line-7"],
+    });
+    expect(fetchStub).toHaveBeenCalledWith(
+      "/api/orders/wo1/collect",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ submissionId: "sub-1", confirmedUnsent: ["line-3", "line-7"] }),
+      }),
+    );
+  });
+
+  it("starts the chosen collection now with the caller's cancellation signal", async () => {
+    const fetchStub = vi.fn().mockResolvedValue(new Response(null));
+    const signal = new AbortController().signal;
+    await new TillApi("", fetchStub).startCollectionNow("wo2", { signal });
+    expect(fetchStub.mock.calls[0]![1].signal).toBe(signal);
+    expect(fetchStub).toHaveBeenCalledWith(
+      "/api/orders/wo2/start-now",
+      expect.objectContaining({ method: "POST", body: "{}", signal }),
+    );
+  });
+
   it("listCounterWaiting GETs the counter's waiting orders and returns them", async () => {
     const rows = [
       {

@@ -1901,6 +1901,12 @@ platos, consultar las acciones disponibles o cobrarlo antes de que esté listo.
 Una vez cobrado el pedido, aún puedes abrirlo y elegir **Nota de cocina** en **⋮**.
 Si el cliente quiere otro plato, toca **Nuevo pedido**. **Entregado** aparece cuando el pedido está listo.
 
+En **Más tarde** verás los pedidos en línea ya pagados, por hora de recogida. Puedes ver qué
+platos se han agotado y si la preparación lleva retraso. Para adelantarla, abre el pedido y
+elige **⋮** → **Empezar ahora**. Si algún plato no llegó a una estación de cocina, esta opción
+vuelve a enviar solo esos platos. Si ya los han preparado, revisa la lista de platos
+antes de confirmar la entrega.
+
 Para retomar el pedido de un compañero, busca en **Aparcados** aquí o en **Todas las zonas**.
 Comprueba quién lo aparcó y hace cuánto,
 y toca el pedido para retomarlo. Toca **Nuevo pedido** abajo para empezar una cesta.

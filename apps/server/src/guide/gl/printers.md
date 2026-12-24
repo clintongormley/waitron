@@ -153,7 +153,10 @@ cando escolles **Pecha sen cobrar** ou **Dar por pagado** nun dispositivo que no
 esta impresora.
 
 Nos pedidos en liña para recoller, a impresora de tíckets do departamento do mostrador imprime
-un resgardo para a bolsa cando o pedido pasa á cociña. Antes de entregalo, comproba o número do pedido,
+un resgardo para a bolsa cando o pedido pasa á cociña.
+Se nin o departamento nin o local teñen asignada unha impresora de tíckets,
+Waitron usa a das caixas do mostrador se entre todas teñen unha soa.
+Antes de entregalo, comproba o número do pedido,
 o nome, a hora de recollida e os pratos.
 
 ## Cola de impresión {#print-queue}

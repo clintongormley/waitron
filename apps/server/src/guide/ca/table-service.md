@@ -1808,6 +1808,12 @@ comanda a **En preparació** per veure’n la llista sencera de plats i les acci
 Quan el client hagi pagat, encara pots obrir la comanda i fer servir **⋮** per afegir-hi una **Nota de cuina**.
 Si el client vol un altre plat, comença una **Comanda nova**. **Lliurada** apareix quan el menjar està a punt.
 
+A **Més tard** veuràs les comandes en línia ja pagades, per hora de recollida. Pots veure quins
+plats s’han exhaurit i si la preparació va amb retard. Per avançar-la, obre la comanda i
+tria **⋮** → **Comença ara**. Si algun plat no ha arribat a una estació de cuina, aquesta opció
+torna a enviar només aquests plats. Si ja els han preparat, revisa la llista de plats
+abans de confirmar el lliurament.
+
 Per reprendre una comanda d’algú de l’equip, cerca-la a **Aparcades** aquí o a **Totes les zones**.
 Comprova qui la va aparcar i quan,
 i toca la comanda per reprendre-la.

@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import type { Hono } from "hono";
 import { assertRunsPass, recheckFireSession, readyCommand } from "./till-order-commands.js";
 import { asObject, submissionIdOf } from "./bill-payments-api.js";
+import { releaseCollection } from "./collection-release.js";
 import { reprintOrderTickets } from "./kitchen-ticket-reprint.js";
 import type { TicketState } from "./kitchen-ticket-state.js";
 import { listStationsToday } from "./kitchen.js";
@@ -155,6 +156,21 @@ export function mountTillKitchenCounterRoutes(app: Hono, deps: TillApiDeps, log:
     }),
   );
 
+  app.post("/api/orders/:id/start-now", (c) =>
+    run(c, log, async () => {
+      const session = await requireSession(deps, c, { action: "take-orders" });
+      const id = requireUuidId(c.req.param("id"), "working_order.not_found");
+      const missed = await withTransaction(deps.db, async (tx) => {
+        const current = await recheckFireSession(tx, session);
+        await checkKitchenOrderZone(tx, current, id);
+        return releaseCollection(tx, requestCfg(deps.cfg, current), id, new Date(), "manual", log);
+      });
+      // Commit the tickets that did reach a station before reporting the others.
+      if (missed?.refusal) throw missed.refusal;
+      return c.body(null, 200);
+    }),
+  );
+
   app.post("/api/orders/:id/collect", (c) =>
     run(c, log, async () => {
       const session = await requireSession(deps, c, { action: "hand-over-orders" });
@@ -162,6 +178,12 @@ export function mountTillKitchenCounterRoutes(app: Hono, deps: TillApiDeps, log:
       const id = requireUuidId(c.req.param("id"), "working_order.not_settled");
       const body = await readJsonBody<Record<string, unknown>>(c);
       const submissionId = body.submissionId === undefined ? undefined : submissionIdOf(body);
+      const { confirmedUnsent } = body;
+      if (
+        confirmedUnsent !== undefined &&
+        (!Array.isArray(confirmedUnsent) || !confirmedUnsent.every(isUuid))
+      )
+        throw new AppError("ticket.not_fired", { workingOrderId: id });
       await withTransaction(deps.db, async (tx) => {
         await checkKitchenOrderZone(tx, session, id);
         return handOverOrder(
@@ -172,6 +194,7 @@ export function mountTillKitchenCounterRoutes(app: Hono, deps: TillApiDeps, log:
           deps.attendance === undefined
             ? undefined
             : { recorder: deps.attendance, clock: deps.clock, personId: session.personId },
+          confirmedUnsent,
         );
       });
       return c.body(null, 200);
