@@ -48,7 +48,7 @@ export async function checkoutFailure(
   if (!(error instanceof CheckoutAmountMismatch)) {
     deps.log?.("warn", "payment.checkout_failed", {
       paymentRef: row.paymentRef,
-      ...(error instanceof CheckoutCreationRefused && { status: error.status }),
+      ...(error instanceof CheckoutCreationRefused ? { status: error.status } : undefined),
       error: error instanceof Error ? error.name : "unknown",
     });
     return null;
