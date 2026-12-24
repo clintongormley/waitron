@@ -1,3 +1,4 @@
+import { sendDish, type DishRequest } from "./guest-dish.js";
 import { formMessage } from "@waitron/ui-core/components/wt-form-actions";
 import { formatDecimalInput } from "@waitron/ui-core/decimal-input";
 import "@waitron/ui/src/components/wt-choice-tile.js";
@@ -53,6 +54,7 @@ export function followTable(
   visit: Promise<string | null>,
   language: string,
   show: (table: GuestTable | undefined, selected: boolean) => void,
+  dishResult?: (result: string) => void,
 ) {
   const key = "guest-bill:" + location.pathname.split("/").at(-1);
   let ended = false;
@@ -64,23 +66,37 @@ export function followTable(
   let issued = 0;
   let applied = 0;
   let pending: string | undefined;
+  let editing: AbortSignal | undefined;
   let sending: AbortSignal | undefined;
   return async function refresh(
     signal: AbortSignal,
     selection?: string,
     what?: string,
+    dish?: DishRequest,
   ): Promise<void> {
     if (sending && !sending.aborted && (selection || what || pending)) {
       if (selection) pending = selection;
       return;
     }
-    const turn = ++issued;
+    let turn = ++issued;
     if (selection) {
       pending = selection;
       applied = turn - 1;
     }
     const pass = await visit;
     if (!pass || ended || signal.aborted) return;
+    const retry = sessionStorage.getItem("guest-dish:" + pass);
+    if (!what && !selection && (dish || retry)) {
+      if (editing && !editing.aborted) return;
+      editing = signal;
+      applied = turn - 1;
+      const result = await sendDish(pass, language, signal, dish, retry);
+      if (editing === signal) editing = undefined;
+      if (signal.aborted || ended) return;
+      dishResult?.(result);
+      turn = ++issued;
+      // A replay returns the bill at the time of the change, even after the visit ended.
+    }
     const saved = sessionStorage.getItem(key);
     const chosen =
       pending ?? (saved?.startsWith(pass + ":") ? saved.slice(pass.length + 1) : undefined);
