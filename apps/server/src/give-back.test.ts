@@ -3989,7 +3989,7 @@ describe("POST …/give-back on a card reader", () => {
     });
   });
 
-  it.each(["email", "print", "undelivered"])(
+  it.each(["email", "no contact", "offline", "offline without printer"])(
     "records the cancelled collection receipt after repayment (%s)",
     async (route) => {
       await letTheTillPrintReceipts(venue);
@@ -4008,7 +4008,8 @@ describe("POST …/give-back on a card reader", () => {
         language: "en",
       });
       await markDelivered(venue, saleId, { medium: "email", recipient });
-      await inTx(venue, (tx) => setReceiptContact(tx, "venue@example.test"));
+      if (route !== "no contact")
+        await inTx(venue, (tx) => setReceiptContact(tx, "venue@example.test"));
       onTestFinished(() => inTx(venue, (tx) => setReceiptContact(tx)));
       const body = await giveBody(
         saleId,
@@ -4019,8 +4020,8 @@ describe("POST …/give-back on a card reader", () => {
         expect(await refundRowsOf(saleId)).toMatchObject([
           { state: "completed", appliedAmount: 3400 },
         ]);
-        online = route === "email";
-        if (route === "undelivered") refuseSalePrints(venue);
+        online = !route.startsWith("offline");
+        if (route === "offline without printer") refuseSalePrints(venue);
       };
       onTestFinished(() => {
         automaticFiling.beforePerson = null;
@@ -4031,13 +4032,11 @@ describe("POST …/give-back on a card reader", () => {
       const [correction] = await correctionsOn(saleId);
       expect(correction).toMatchObject({ state: "filed", gross: 3400 });
       const id = correction!.correctiveSaleId!;
-      expect(
-        venue.db.all(
-          sql`select recipient from invoice_deliveries where sale_id=${id} and medium='email'`,
-        ),
-      ).toEqual(route === "email" ? [{ recipient }] : []);
-      expect(correctiveJobsOf(id)).toHaveLength(route === "print" ? 1 : 0);
-      expect(await alertsOf(venue, id)).toEqual(route === "undelivered" ? ["failed"] : []);
+      const attempts = venue.db.all(sql`select recipient, status from invoice_deliveries
+        where sale_id=${id} and medium='email'`);
+      expect(attempts).toEqual([{ recipient, status: route === "email" ? "queued" : "failed" }]);
+      expect(correctiveJobsOf(id)).toHaveLength(0);
+      expect(await alertsOf(venue, id)).toEqual(route === "email" ? [] : ["failed"]);
     },
   );
 

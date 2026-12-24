@@ -210,8 +210,8 @@ async function correctsCancelledCollection(tx: Transaction, saleId: SaleId) {
 /**
  * Sends a filed full invoice's corrective the way `request` holds ({@link sendFiledCorrective}).
  * A cancelled collection's guest is away from the till, even when staff request the refund.
- * Try email first for that guest and for background filings, print first for other till requests.
- * With a device, record it as not delivered when neither was queued. With no device, an
+ * Keep an unsent correction visible for that guest. Counter paper cannot reach them.
+ * For other receipts, with a device, record a failed delivery if neither method works. Without a device, an
  * email that cannot go now is recorded as unsent, and with no address the corrective is printed only
  * when `venue` is given, on its receipt printer, and recorded as not delivered when that is none.
  */
@@ -240,6 +240,7 @@ export async function deliverPartialCorrective(
       request.delivery ?? undefined,
     );
   else {
+    const cancelled = await correctsCancelledCollection(tx, saleId);
     const email = async () =>
       (await optionalDocument(tx, "emailCorrectiveReceipt", saleId, () =>
         emailCorrectiveReceipt(
@@ -247,11 +248,14 @@ export async function deliverPartialCorrective(
           deps,
           saleId,
           { requestKey: correctiveRequestKey(request.id), personId: request.requestedBy },
-          { recordUnsent: cfg.origin.deviceId === null },
+          { recordUnsent: cancelled || cfg.origin.deviceId === null },
         ),
       )) === true;
-    const emailFirst = !request.personAsked || (await correctsCancelledCollection(tx, saleId));
-    if (emailFirst && (await email())) return;
+    if ((cancelled || !request.personAsked) && (await email())) return;
+    if (cancelled) {
+      await recordReceiptUndelivered(tx, saleId, request.requestedBy);
+      return;
+    }
     if (!isDeviceConfig(cfg)) {
       if (request.venue !== undefined)
         await printOnVenueReceiptPrinter(
@@ -270,7 +274,7 @@ export async function deliverPartialCorrective(
       return (await enqueueOriginalReceipt(tx, cfg, receipt, saleId)) !== "not_queued";
     });
     if (printed === true) return;
-    if (!emailFirst && (await email())) return;
+    if (request.personAsked && (await email())) return;
     await recordReceiptUndelivered(tx, saleId, request.requestedBy);
   }
 }
