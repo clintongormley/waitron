@@ -718,9 +718,9 @@ export class CustomerMenuPage extends LitElement {
   }
 
   protected override render() {
-    const menu = this.menu;
+    const { menu, detail } = this;
     if (!menu) return nothing;
-    const detail = this.detail;
+    const table = detail && this.table ? { ...this.table, call: undefined } : this.table;
     const titleTag = this.standalone ? literal`h1` : literal`h2`;
     const subtitleTag = this.standalone ? literal`h2` : literal`h3`;
     const words = guestMenuWords(menu.language, this.defaultLanguage);
@@ -754,7 +754,7 @@ export class CustomerMenuPage extends LitElement {
       ? html`<wt-notice duration="0" lang=${words.language}>${words.text.menuChanged}</wt-notice>`
       : nothing;
     const place = order
-      ? guest.heading(words, this.place, this.area, closed, this.table, this.chooseBill, () => {
+      ? guest.heading(words, this.place, this.area, closed, table, this.chooseBill, () => {
           this.chooseBill = !this.chooseBill;
         })
       : nothing;
@@ -960,7 +960,7 @@ export class CustomerMenuPage extends LitElement {
                 ${detailImage ? html`<img src=${detailImage} alt="" />` : nothing}
               </div>
               ${staticHtml`<${titleTag} class="menu-title" tabindex="-1">${detail.member.name}</${titleTag}>`}
-              ${detail.member.kind === "basket" ? html`${place}${notice}${order?.order}` : html`${closed ? place : guest.waiterAction(this.table, words)}${notice}${detailContent(subtitleTag, detail.member, words, menu.language, this.excluded, filtered, choices, detailSoldOut, setChoices)}${this.#reportLink(words, detail.member)}`}
+              ${detail.member.kind === "basket" ? html`${place}${notice}${order?.order}` : html`${closed ? place : nothing}${notice}${detailContent(subtitleTag, detail.member, words, menu.language, this.excluded, filtered, choices, detailSoldOut, setChoices)}${this.#reportLink(words, detail.member)}`}
               ${choices?.foot ?? setChoices?.foot}
             </div>`
           : nothing
@@ -978,7 +978,7 @@ export class CustomerMenuPage extends LitElement {
           ${place}${notice} ${bill ? nothing : search}
         </header>
         ${bill ? guest.tableTabs(this.table!, bill, menu.language, words, money, html`${search}${list}`) : list}
-        ${order?.bar}
+        ${order?.bar}${guest.callBar(this.table, words)}
       </div>
     </article>`;
   }

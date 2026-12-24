@@ -214,6 +214,9 @@ export const customerMenuPageStyles = [
     .place wt-icon {
       color: var(--wt-color-primary-text);
     }
+    .place wt-button {
+      margin-inline-start: auto;
+    }
     .place strong {
       color: var(--wt-color-text);
       font-size: var(--wt-text-control-font-size);
@@ -501,7 +504,8 @@ export const customerMenuPageStyles = [
       flex-direction: column;
       min-block-size: calc(100dvb - var(--menu-padding));
     }
-    wt-tabs[data-showing-order] + .order-bar {
+    wt-tabs[data-showing-order] + .order-bar:not([data-bill-bar]),
+    wt-tabs:not([data-showing-order]) ~ [data-bill-bar] {
       display: none;
     }
     .detail .order-bar {
