@@ -945,7 +945,7 @@ const salad = (): UnservedDish => ({ ...dish("flan"), name: "Salad" });
 const mountFree = (props: Partial<Dialog> = {}) =>
   mount({
     dishes: [water(), salad(), dish("croquetas")],
-    refunds: { flan: "8.33", water: "1.67", croquetas: "6.00" },
+    refunds: { flan: "10.00", croquetas: "6.00" },
     freeItems: { water: ["flan", "croquetas"] },
     ...props,
   });
@@ -960,19 +960,20 @@ it("gives a free item no separate refund choice and brings it back with every pa
   expect(
     root(el).querySelector('[data-dish="water"] :is([data-removal],wt-choice-tile)'),
   ).toBeNull();
-  expect(root(el).querySelector('[data-dish="water"] .amount')?.textContent).toBe("−\u2060€1.67");
+  expect(root(el).querySelector('[data-dish="water"] .amount')).toBeNull();
+  expect(root(el).querySelector('[data-dish="flan"] .amount')?.textContent).toContain("€10.00");
   expect(button(el).textContent?.trim()).toBe("Cancel and refund €16.00");
   const calls = collect(el);
   await click(el, "[data-confirm]");
   expect(refundOf(calls, "water")).toBe(true);
   expect(refundOf(calls, "flan")).toBe(true);
 });
-it("leaves a free item and its value out while a paid dish of its bill stays charged", async () => {
+it("leaves a free item out while a paid dish of its bill stays charged", async () => {
   const el = await mountFree({ dishes: [water(), salad(), dish("croquetas", "started")] });
   await click(el, '[data-answer="cancel.started_no_charge"]');
   await reason(el);
   await click(el, '[data-answer="cancel.started_charge"]');
-  expect(button(el).textContent?.trim()).toBe("Cancel and refund €8.33");
+  expect(button(el).textContent?.trim()).toBe("Cancel and refund €10.00");
   const calls = collect(el);
   await click(el, "[data-confirm]");
   expect(refundOf(calls, "water")).toBeUndefined();
@@ -984,7 +985,7 @@ it("never brings back a free item that follows no paid dish in the list", async 
   expect(
     root(el).querySelector('[data-dish="water"] :is([data-removal],wt-choice-tile)'),
   ).toBeNull();
-  expect(button(el).textContent?.trim()).toBe("Cancel and refund €14.33");
+  expect(button(el).textContent?.trim()).toBe("Cancel and refund €16.00");
   const calls = collect(el);
   await click(el, "[data-confirm]");
   expect(refundOf(calls, "water")).toBeUndefined();
@@ -1003,11 +1004,11 @@ it("shows only the free item message when a previous refund was spread over the 
   expect(free.textContent).not.toContain("already refunded");
   expect(root(el).textContent).toContain("€2.50 already refunded");
 });
-it("says on a free item's row whether it gives money back, in English and Spanish", async () => {
+it("says on a free item's row that it gives no money back, in English and Spanish", async () => {
   const el = await mountFree({ dishes: [water(), salad(), dish("croquetas", "started")] });
   await click(el, '[data-answer="cancel.started_no_charge"]');
   const line = () => root(el).querySelector('[data-dish="water"] [data-free]')?.textContent?.trim();
-  expect(line()).toBe("Given free: refunded with the paid dishes");
+  expect(line()).toBe("Given free: no refund");
   await click(el, '[data-answer="cancel.started_charge"]');
   expect(line()).toBe("Given free: no refund");
   setLocale("es");
@@ -1015,12 +1016,17 @@ it("says on a free item's row whether it gives money back, in English and Spanis
   await el.updateComplete;
   expect(line()).toBe(es["finish_table.free_kept"]);
   await click(el, '[data-answer="cancel.started_no_charge"]');
-  expect(line()).toBe(es["finish_table.free_refunded"]);
+  expect(line()).toBe(es["finish_table.free_kept"]);
 });
-it("removes a paid dish worth €0.00 on its own whose free item gives money back, and sends both", async () => {
+it("puts the last cent on the paid dish and sends both dishes", async () => {
   const el = await mountFree({
     dishes: [water(), salad()],
-    refunds: { flan: "0.00", water: "0.01" },
+    refunds: { flan: "0.00", water: "0.00" },
+    menuBills: ["bill-flan"],
+    preview: async () => ({
+      prices: { flan: "0.01", water: "0.00" },
+      expectedRefunds: [{ billId: "bill-flan", overpaid: "0.01" }],
+    }),
     freeItems: { water: ["flan"] },
   });
   await reason(el);
@@ -1048,7 +1054,7 @@ it("sends a free item's Refund when the money left gave it no amount of its own"
   });
   await reason(el);
   expect(root(el).querySelector('[data-dish="water"] [data-free]')?.textContent?.trim()).toBe(
-    "Given free: refunded with the paid dishes",
+    "Given free: no refund",
   );
   const calls = collect(el);
   await click(el, "[data-confirm]");
@@ -1212,7 +1218,7 @@ it("opens Other on its own step and keeps the kitchen answer and note on Back", 
   expect(root(el).querySelector("wt-input")!.value).toBe("Guests left");
 });
 
-it("explains a served free dish and lets staff keep a charge", async () => {
+it("explains a changed free dish pairing and lets staff keep a charge", async () => {
   const el = await mount({
     defaultReasonId: "house",
     menuBills: ["bill-flan"],
@@ -1220,7 +1226,7 @@ it("explains a served free dish and lets staff keep a charge", async () => {
     refunds: { flan: "0.00" },
     preview: async (order) => {
       if (order.length)
-        throw Object.assign(new Error(), { code: "tab.free_item_with_dish", reason: "served" });
+        throw Object.assign(new Error(), { code: "tab.free_item_with_dish", reason: "not_listed" });
       return { prices: { flan: "19.00" }, expectedRefunds: [] };
     },
   });
@@ -1228,7 +1234,7 @@ it("explains a served free dish and lets staff keep a charge", async () => {
   expect(button(el).disabled).toBe(true);
   const actions = root(el).querySelector<WtFormActions>(".finish-footer wt-form-actions")!;
   expect((await formMessageOf(actions))?.textContent).toContain(
-    "A dish given free on this bill has been served",
+    "A dish given free on this bill now comes back",
   );
   expect(root(el).querySelector("[data-first-read-retry]")).toBeNull();
   const calls = collections(el);
@@ -1242,14 +1248,14 @@ it("explains a served free dish and lets staff keep a charge", async () => {
   expect(await formMessageOf(actions)).toBeNull();
 });
 
-it("keeps both unstarted dishes editable after a served free dish refusal", async () => {
+it("keeps both unstarted dishes editable after an advance refusal", async () => {
   const el = await mount({
     defaultReasonId: "house",
     menuBills: ["bill-flan"],
     dishes: [unsentDessert(), { ...dish("soup", "fired"), billId: "bill-flan" }],
     refunds: { flan: "0.00", soup: "0.00" },
     preview: async (order) => {
-      if (order.length === 2) throw { code: "tab.free_item_with_dish", reason: "served" };
+      if (order.length === 2) throw { code: "bill.overpaid" };
       return { prices: { flan: "13.00", soup: "6.00" }, expectedRefunds: [] };
     },
   });

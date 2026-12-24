@@ -160,7 +160,6 @@ export const galicianCorrections = {
   "deferred_close.unanswered": "O servidor non respondeu.",
   "finish_table.collect": "Recollerano no mostrador",
   "finish_table.free_kept": "De balde: non se devolve diñeiro",
-  "finish_table.free_refunded": "De balde: inclúese na devolución dos pratos pagados",
   "finish_table.already_refunded": "Xa se devolveron {amount}",
   "finish_table.unsent": "Sen enviar á cociña · retírao da conta",
   "finish_table.on_bill": "{dishes} na {billInText}",

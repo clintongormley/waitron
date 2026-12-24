@@ -16,7 +16,11 @@ import { readBillAdvances } from "./bill-advances.js";
 import { changeSinceLastClose } from "./bill-reopen-change.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 import { previewReopenedBill } from "./bill-reopen.js";
-import { checkFreeItemPairing, hadPaidMenu, readFinishState } from "./finish-party-service.js";
+import {
+  checkFreeItemPairing,
+  needsFinishPreview,
+  readFinishState,
+} from "./finish-party-service.js";
 import { hasBillSetMenuLines } from "./set-menu-bill.js";
 import type { TradingContext } from "./trading-context.js";
 import { withWriteUndone } from "./undone-write.js";
@@ -36,7 +40,7 @@ export async function previewFinish(
   if (
     revision === undefined ||
     revision !== body.expectedBillRevision ||
-    (!(await hasBillSetMenuLines(tx, billId)) && !(await hadPaidMenu(tx, billId)))
+    (!(await hasBillSetMenuLines(tx, billId)) && !(await needsFinishPreview(tx, billId)))
   )
     throw new AppError("party.out_of_date", {
       partyId: args.partyId,

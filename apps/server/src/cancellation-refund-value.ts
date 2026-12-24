@@ -100,12 +100,11 @@ export async function readShareHolders(
   tx: Transaction,
   billId: string,
   saleId: string,
-): Promise<{ free: ShareHolder[]; paid: PaidDish[]; stored: Stored[] }> {
+): Promise<{ free: ShareHolder[]; paid: PaidDish[] }> {
   const stored = await readStored(tx, billId);
-  const holders = stored.some(isFree)
+  return stored.some(isFree)
     ? await shareHoldersIn(tx, await readBillFiling(tx, billId, saleId, stored))
     : NO_HOLDERS;
-  return { ...holders, stored };
 }
 
 /** {@link readShareHolders} over a filing already read. */

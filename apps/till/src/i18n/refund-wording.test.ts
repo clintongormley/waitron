@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { en, es } from "./strings.js";
-import { CODE_TABLES, codeMessage, freeItemAtFinishMessage } from "./codes.js";
+import { CODE_TABLES, codeMessage } from "./codes.js";
 import { helpEn, helpEs, helpText } from "./help-strings.js";
 import { t } from "./t.js";
 
@@ -157,9 +157,6 @@ describe("Refund names the receipt's action in English", () => {
     expect(tables.FREE_ITEM_WITH_DISH!.served!.en).toBe(
       "A dish given free with this one has been served, so it cannot come back with it.",
     );
-    expect(freeItemAtFinishMessage("served", "en")).toBe(
-      "A dish given free on this bill has been served, so the paid dishes cannot all be refunded here.",
-    );
   });
 
   it("leaves no English string saying money goes back", () => {
@@ -208,9 +205,6 @@ describe("Devolución names the receipt's action in Spanish", () => {
     const tables = CODE_TABLES as Record<string, Record<string, { es: string }>>;
     expect(tables.FREE_ITEM_WITH_DISH!.served!.es).toBe(
       "Un plato por invitación que iba con este ya se ha servido, así que no puede volver con él.",
-    );
-    expect(freeItemAtFinishMessage("served", "es")).toBe(
-      "Un plato por invitación de esta cuenta ya se ha servido, así que aquí no se pueden devolver todos los platos pagados.",
     );
   });
 

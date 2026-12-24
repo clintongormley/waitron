@@ -41,7 +41,7 @@ import { finishPartyService, readPartyFinishReadiness } from "./finish-party-ser
 import { saveDraft } from "./order-drafts.js";
 import { finishTable } from "./party-close.js";
 import { closedBillMoney } from "./closed-bill-money.js";
-import { fiscalRecordCount, send } from "./testing/bill-venue.js";
+import { fiscalRecordCount, refundAsManager, send } from "./testing/bill-venue.js";
 import { cancelItemHttp } from "./testing/cancel-line.js";
 import { listStationQueue } from "./working-order-station-queue.js";
 import { advanceTicketItem } from "./working-order-kitchen-service.js";
@@ -1255,7 +1255,7 @@ describe("a free item holding a share at Finish (plan 2026-11-19 §4.3.1)", () =
     paid = ["Salad"],
     freeFirst = false,
   ) {
-    await takeawayRates(venue, { Salad: "4.00", Soup: "4.00", Water: "21.00" });
+    await takeawayRates(venue, { Flan: "4.00", Salad: "4.00", Soup: "4.00", Water: "21.00" });
     const paidLines = paid.map((name) => ({ name }));
     const waterLines = Array.from({ length: waters }, () => ({ name: "Water" }));
     const p = await billWith(
@@ -1377,10 +1377,142 @@ describe("a free item holding a share at Finish (plan 2026-11-19 §4.3.1)", () =
   });
 
   it.each([
+    [["Flan"], [1], "5.00", "reopen"],
+    [["Flan"], [1], "5.00", "finish"],
+    [["Salad", "Soup"], [2], "16.00", "finish"],
+    [["Salad", "Soup"], [0, 2], "6.00", "finish"],
+    [["Salad", "Soup"], [0], "6.00", "finish"],
+    [["Salad", "Soup"], [0], "6.00", "cancel Water first"],
+  ] as const)(
+    "quotes and refunds %j with served rows %j for %s (%s)",
+    async (names, indices, overpaid, route) => {
+      await letTheTillPrintReceipts({ db: venue.db, deviceId: venue.deviceId });
+      const p = await freeWaterTable(1, "fire", [...names]);
+      const served = indices.map((i) => p.lines[i]!.id);
+      await inTx(venue, (tx) =>
+        markServed(
+          tx,
+          venue.cfg,
+          p.partyId,
+          served.map((lineId) => ({ lineId, quantity: "1" })),
+          {
+            expectedPartyRevision: p.body.expectedPartyRevision,
+            operatorId: venue.staffId,
+            submissionId: randomUUID(),
+          },
+        ),
+      );
+      const water = p.lines.at(-1)!;
+      const cancelledWater = route === "cancel Water first";
+      if (cancelledWater) {
+        const cancel = await cancelItemHttp(
+          venue.db,
+          venue.app,
+          venue.cookie.manager,
+          p.billId,
+          water.lineNo,
+          undefined,
+          {
+            outcome: "keep_charge",
+            reasonId: venue.reasonId.houseVoid,
+            preparationStarted: false,
+          },
+        );
+        expect(cancel.status, JSON.stringify(cancel.json)).toBe(200);
+        p.body.expectedEdits = [await inTx(venue, (tx) => readBillEditState(tx, p.billId))];
+      }
+      const [party] = await venue.db.select().from(parties).where(eq(parties.id, p.partyId));
+      p.body.expectedPartyRevision = party!.revision;
+      const confirmed = await confirm(p);
+      const cancellations = confirmed.cancellations
+        .filter(
+          (item) => !served.includes(item.lineId) && !(cancelledWater && item.lineId === water.id),
+        )
+        .map((item) => ({
+          ...item,
+          preparationStarted: false,
+          refundHandoff: item.lineId !== water.id,
+        }));
+      const cookie = venue.cookie.manager;
+      if (route === "reopen") {
+        const opened = await send(
+          venue.app,
+          cookie,
+          "POST",
+          `/api/working-orders/${p.billId}/reopen`,
+          { expectedRevision: cancellations[0]!.expectedBillRevision },
+        );
+        expect(opened.status, JSON.stringify(opened.json)).toBe(200);
+        const cancelled = await cancelItemHttp(
+          venue.db,
+          venue.app,
+          cookie,
+          p.billId,
+          1,
+          undefined,
+          { reasonId: venue.reasonId.houseVoid, preparationStarted: false, closeConfirmed: true },
+        );
+        expect(cancelled.status, JSON.stringify(cancelled.json)).toBe(200);
+      } else {
+        expect.soft((await post(p, p.body, cookie)).body).toMatchObject({
+          error: {
+            params: {
+              dishes: cancellations.map(({ lineId }) => ({ lineId, needsFinishPreview: true })),
+            },
+          },
+        });
+        const selected = cancellations
+          .filter((item) => item.refundHandoff)
+          .map(({ lineId, quantity }) => ({ lineId, quantity }));
+        const quote = await send(
+          venue.app,
+          cookie,
+          "POST",
+          `/api/parties/${p.partyId}/finish/preview`,
+          {
+            ...p.body,
+            billId: p.billId,
+            expectedBillRevision: cancellations[0]!.expectedBillRevision,
+            selected,
+          },
+        );
+        expect.soft(quote.json).toMatchObject({ overpaid });
+        const expectedRefunds = [{ billId: p.billId, overpaid }];
+        const answer = await post(p, { ...confirmed, cancellations, expectedRefunds }, cookie);
+        expect(answer.body).toEqual({ state: "closed", refunds: expectedRefunds });
+      }
+      const [payment] = await venue.db
+        .select()
+        .from(billPayments)
+        .where(eq(billPayments.workingOrderId, p.billId));
+      const paid = await refundAsManager(
+        { app: venue.app, cookie, adminId: venue.managerId },
+        p.billId,
+        payment!.id,
+        overpaid,
+        { overpaid: true, withoutPin: true },
+      );
+      expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+      if (overpaid === "5.00") {
+        const filed = (await snapshot(p)).sales;
+        const receipt = filed.find((row) => row.workingOrderId === p.billId)!;
+        expect(
+          filed.filter((row) => row.correctsSaleId === receipt.id).map((row) => row.vatBreakdown),
+        ).toEqual([
+          [
+            { rate: "4.00", base: "-3.43", tax: "-0.14" },
+            { rate: "21.00", base: "-1.18", tax: "-0.25" },
+          ],
+        ]);
+      }
+    },
+  );
+
+  it.each([
     ["fully served", 1],
     ["partly served, one of two water lines", 2],
   ] as const)(
-    "refuses the salad's refund, writing nothing, once the water was %s",
+    "allows goodwill after keeping the salad charged when the water was %s",
     async (_, waters) => {
       const p = await freeWaterTable(waters, "fire");
       const served = p.lines[1]!;
@@ -1395,18 +1527,7 @@ describe("a free item holding a share at Finish (plan 2026-11-19 §4.3.1)", () =
       const [after] = await venue.db.select().from(parties).where(eq(parties.id, p.partyId));
       p.body.expectedPartyRevision = after!.revision;
       const confirmed = await confirm(p);
-      const body = {
-        ...confirmed,
-        cancellations: confirmed.cancellations
-          .filter((item) => item.lineId !== served.id)
-          .map((item) => ({ ...item, preparationStarted: false, refundHandoff: true })),
-      };
       const before = await snapshot(p);
-      expect(await post(p, body, venue.cookie.manager)).toMatchObject({
-        status: 409,
-        body: { error: { code: "tab.free_item_with_dish", params: { reason: "served" } } },
-      });
-      expect(await snapshot(p)).toEqual(before);
       const kept = await post(
         p,
         {

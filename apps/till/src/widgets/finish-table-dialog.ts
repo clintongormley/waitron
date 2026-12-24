@@ -229,18 +229,11 @@ export class TillFinishTableDialog extends LitElement {
   #currentKey(): string {
     return JSON.stringify([this.dishes, this.refunds, this.freeItems, this.menuBills]);
   }
-  /** A paid dish whose own refund is €0.00 can still bring back a free item that gives money back. */
   #canRefund(dish: UnservedDish): boolean {
-    if (this.#priced(dish)) return !this.#isFree(dish.lineId);
-    const above = (lineId: string) =>
-      compareDecimal(decimal(this.refunds[lineId] ?? "0"), decimal("0")) > 0;
-    if (this.#isFree(dish.lineId)) return false;
     return (
-      above(dish.lineId) ||
-      (this.refunds[dish.lineId] !== undefined &&
-        Object.entries(this.freeItems).some(
-          ([free, paid]) => paid.includes(dish.lineId) && above(free),
-        ))
+      !this.#isFree(dish.lineId) &&
+      (this.#priced(dish) ||
+        compareDecimal(decimal(this.refunds[dish.lineId] ?? "0"), decimal("0")) > 0)
     );
   }
   #priced(dish: UnservedDish) {
@@ -312,7 +305,6 @@ export class TillFinishTableDialog extends LitElement {
         }
         if ((error as { code?: string } | null)?.code === "tab.free_item_with_dish") {
           const { reason } = error as { reason?: unknown };
-          if (reason === "served") this.#offerKeepCharge = true;
           this.priceRefusal = freeItemAtFinishMessage(reason);
           return;
         }
@@ -509,12 +501,7 @@ export class TillFinishTableDialog extends LitElement {
                       ${asks ? sentChangeQuestion(null, t("table.change_ask"), html`${tile("table.sent_not_started", false, false)}${tile("table.sent_started", true, false)}`, true) : nothing}
                       ${
                         this.#isFree(dish.lineId)
-                          ? html`<p>
-                              ${this.#refunding(choice) && amount && compareDecimal(amount, decimal("0")) > 0 ? html`<span class="amount">${answerAmount(amount, "remove_charge")}</span>` : nothing}
-                              <span data-free
-                                >${t(this.#refunding(choice) ? "finish_table.free_refunded" : "finish_table.free_kept")}</span
-                              >
-                            </p>`
+                          ? html`<p><span data-free>${t("finish_table.free_kept")}</span></p>`
                           : html`<p>
                               ${dish.alreadyRefunded !== undefined ? fill(t("finish_table.already_refunded"), { amount: formatMoney(dish.alreadyRefunded, currentLocale()) }) : t("cancel.paid_still_charge")}
                             </p>`

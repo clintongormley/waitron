@@ -662,14 +662,10 @@ Held dishes and dishes you haven’t sent come off the bill automatically when y
 If the charge must stay, answer the kitchen question where it appears.
 
 One **Reason** covers every dish. It starts on **Not served** if your venue keeps that reason.
-A dish marked **Given free** comes back with the paid dishes when you take them all off the bill.
+An unserved dish marked **Given free** comes back with the paid dishes when you take them all off the bill.
 
 If you lack **Take payments**, you can choose **Cancel, still charge** after the refusal. The dish
 stays on the bill.
-
-If a free dish has been served and Finish table won’t take the last paid dish off the bill, keep
-the charge,
-then open **Refund** on the receipt and choose **An amount** to return the full amount.
 
 If you’ve already refunded some or all of a dish, you see the amount returned instead of the
 choices. Finish the table, then refund any remaining amount from the receipt.

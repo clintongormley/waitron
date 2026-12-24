@@ -1377,8 +1377,38 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     });
   }
 
+  it.each([true, false])(
+    "shows and submits the box's Soup price with free Water served %s",
+    async (served) => {
+      const water = { ...unserved("water"), needsFinishPreview: true };
+      const row = { ...unserved("soup"), needsFinishPreview: true };
+      const finishTable = vi
+        .fn()
+        .mockRejectedValueOnce(refusal(served ? [row] : [row, water]))
+        .mockResolvedValue(closedOverpaid(["wo-4", "6.00"]));
+      const { el } = await mountFinish({
+        finishTable,
+        getCancellation: async (_party: string, id: string) =>
+          id === "water"
+            ? freeWater(water, [])
+            : {
+                ...consent(row),
+                refundValue: { quantity: "1.000", gross: "5.33" },
+              },
+        previewFinish: async () => ({ prices: { soup: "6.00", water: "0.00" }, overpaid: "6.00" }),
+        getBillBalance: balances({ "wo-4": "6.00" }),
+      });
+      const root = (await openFinish(el))!.shadowRoot!;
+      expect(root.querySelector("[data-confirm]")!.textContent).toContain("6.00");
+      await choose(el);
+      expect(finishTable.mock.calls[1]![3].expectedRefunds).toEqual([
+        { billId: "wo-4", overpaid: "6.00" },
+      ]);
+    },
+  );
+
   it("quotes the remaining Soup after the paid Daily breaks up", async () => {
-    const rows = [{ ...unserved("soup"), hadPaidMenu: true }];
+    const rows = [{ ...unserved("soup"), needsFinishPreview: true }];
     const { el } = await mountMenuFinish(
       rows,
       {
@@ -1520,7 +1550,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
 
   const freeWater = (row: Dish, comesBackWith: string[]): Consent => ({
     ...consent(row),
-    refundValue: { quantity: "1.000", gross: "1.67" },
+    refundValue: { quantity: "1.000", gross: row.needsFinishPreview ? "1.67" : "0.00" },
     givenFree: true,
     comesBackWith,
   });
@@ -1545,10 +1575,17 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     },
   );
 
-  it("gives a paid dish worth €0.00 on its own a €0.00 refund when its free item gives money back", async () => {
-    const rows = [unserved("line-1"), unserved("line-w"), unserved("line-2")];
+  it("uses the box price when the paid dish has no share of its own", async () => {
+    const rows = [unserved("line-1"), unserved("line-w"), unserved("line-2")].map((row) => ({
+      ...row,
+      needsFinishPreview: true,
+    }));
     const { el } = await mountFinish({
       finishTable: vi.fn().mockRejectedValue(refusal(rows)),
+      previewFinish: async () => ({
+        prices: { "line-1": "1.67", "line-w": "0.00", "line-2": "0.00" },
+        overpaid: "1.67",
+      }),
       getCancellation: vi.fn(async (_p: string, id: string) => {
         const row = rows.find((candidate) => candidate.lineId === id)!;
         if (id === "line-w") return freeWater(row, ["line-1"]);
@@ -1556,7 +1593,10 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       }),
     });
     const dialog = await openFinish(el);
-    expect(dialog!.refunds).toEqual({ "line-1": "0.00", "line-w": "1.67" });
+    expect(
+      dialog!.shadowRoot!.querySelector('[data-dish="line-1"] .amount')?.textContent,
+    ).toContain("1.67");
+    expect(dialog!.shadowRoot!.querySelector('[data-dish="line-w"] .amount')).toBeNull();
   });
 
   it.each([
@@ -1609,8 +1649,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
   });
 
   it.each([
-    [{ code: "tab.free_item_with_dish", reason: "served" }, true],
-    [{ code: "tab.free_item_with_dish", reason: "served" }, false],
+    [{ code: "authorization.not_permitted", permission: "payment.take" }, true],
     [{ code: "authorization.not_permitted", permission: "payment.take" }, false],
   ] as const)("keeps an unstarted dish charged after %o", async (error, fired) => {
     const row = dish();
@@ -1641,11 +1680,9 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       label: "Cancel, still charge",
       hint: "€0.00",
     });
-    if (error.code !== "tab.free_item_with_dish") {
-      const root = finishDialog(el)!.shadowRoot!;
-      expect(root.querySelector("wt-menu-row")!.value).toBe(cancelReason.name);
-      expect(root.querySelector("wt-choice-tile")!.selected).toBe(true);
-    }
+    const root = finishDialog(el)!.shadowRoot!;
+    expect(root.querySelector("wt-menu-row")!.value).toBe(cancelReason.name);
+    expect(root.querySelector("wt-choice-tile")!.selected).toBe(true);
     await userEvent.click(card("cancel.paid_still_charge")!);
     await choose(el);
     expect(finish.mock.calls[2]![3].cancellations[0]).toEqual({
@@ -1746,7 +1783,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
           const row = rows.find((candidate) => candidate.lineId === id)!;
           return id === "line-w"
             ? freeWater(row, ["line-1"])
-            : { ...consent(row), refundValue: { quantity: "1.000", gross: "7.00" } };
+            : { ...consent(row), refundValue: { quantity: "1.000", gross: "8.67" } };
         }),
         getBillBalance: balances({ "wo-4": "8.67" }),
       });

@@ -22,7 +22,7 @@ export const TILL_WIDGETS_KEEPS = {
   },
   "apps/till/src/widgets/finish-table-dialog.a11y.test.ts": {
     reason: "the till's own Spanish finish-table wording",
-    findings: 4,
+    findings: 3,
   },
   "apps/till/src/widgets/floor-zone-menu.test.ts": {
     reason: "the till's own Spanish floor-reset and spare-table wording",
