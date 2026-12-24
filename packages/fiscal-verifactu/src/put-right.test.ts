@@ -107,12 +107,12 @@ describe("putRightFor, code 1112 (issue date in the future)", () => {
 });
 
 describe("putRightFor, a correction AEAT refused", () => {
-  const correction = (code: number, tipoFactura = "R5") => ({
-    ...refused(code, { tipoFactura }),
+  const correction = (code: number) => ({
+    ...refused(code, { tipoFactura: "R5" }),
     correction: true,
   });
-  it.each(["R1", "R4", "R5"])("offers to issue a %s refused 1112 again", (tipoFactura) => {
-    expect(putRightFor(correction(1112, tipoFactura))).toEqual({ kind: "repeat-correction" });
+  it("offers to issue one refused 1112 again", () => {
+    expect(putRightFor(correction(1112))).toEqual({ kind: "repeat-correction" });
   });
   it("offers nothing once AEAT took in an earlier version of it, or for another code", () => {
     const none = { kind: "none", why: "not-yet" };

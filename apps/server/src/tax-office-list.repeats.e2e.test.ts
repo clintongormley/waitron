@@ -3,14 +3,13 @@ import { recordSale } from "@waitron/core";
 import { readLiveSeriesIdTx, taxpayer } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { filedInvoiceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
-import { loginWithPin } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { decimal, decimalToCents, saleId, seriesId, type SaleId } from "@waitron/shared";
 import { listTaxOfficeInvoices, type TaxOfficeFilter } from "./tax-office-list.js";
 import { inTx, provisionBillVenue, type BillVenue } from "./testing/bill-venue.js";
 import { expectCorrectionsAddUp } from "./testing/corrected-rows.js";
 import { repeatRefused, replaceRefused } from "./testing/customer-fix.js";
-import { fileCorrectiveOf } from "./testing/invoice-correction.js";
+import { adminSessionOf, fileCorrectiveOf } from "./testing/invoice-correction.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
@@ -19,14 +18,7 @@ let sessionId: string;
 beforeEach(async () => {
   v = await provisionBillVenue(suite.db);
   await v.db.update(taxpayer).set({ taxpayerDomicile: "Calle Mayor 1, Madrid" });
-  sessionId = await inTx(v, async (tx) => {
-    const session = await loginWithPin(tx, {
-      deviceId: v.deviceId,
-      personId: v.adminId,
-      pin: "1234",
-    });
-    return session.id;
-  });
+  sessionId = await adminSessionOf(v);
 });
 
 /** Soup 10.00 and Tart 15.95, both at 10 %, paid in cash: 25.95. */

@@ -319,6 +319,12 @@ describe("sending a refused correction again", () => {
     const again = await send((await recordOf(first)).id);
     expect(await again.json()).toEqual(result);
     expect(await suite.db.select().from(sales)).toHaveLength(3);
+    const other = await refused(await takeOff(await invoice(), 1, TOMORROW));
+    const atOnce = await Promise.all(
+      ["a", "b", "c"].map((actionKey) => send(other, { actionKey })),
+    );
+    expect(atOnce.map(({ status }) => status).sort()).toEqual([200, 400, 400]);
+    expect(await suite.db.select().from(sales)).toHaveLength(6);
     const chain = await withTransaction(suite.db, (tx) => verifyChain(tx, node.nodeId));
     expect(chain.issues).toEqual([]);
   });
