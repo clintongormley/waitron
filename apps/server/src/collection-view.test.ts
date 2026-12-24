@@ -44,7 +44,7 @@ import {
   setRoutingCell,
 } from "@waitron/venue-service";
 import { placeCollectionOrder } from "./collection-send.js";
-import { collectionOrderView } from "./collection-view.js";
+import { collectionOrderView, collectionPreview } from "./collection-view.js";
 import { collectionLive, createPublicMenuView } from "./customer-menu-public-view.js";
 import { readReceiptEmailDocument } from "./invoice-document.js";
 import { startOnlinePayment } from "./online-payment.js";
@@ -393,7 +393,7 @@ it("keeps the saved name of each half and extra with no text in the guest's or t
   ]);
 });
 
-it("names both halves of an extra, kept apart when picked from two lists at different prices", async () => {
+it("names both halves of an extra, kept apart for the guest but not for staff when picked from two lists at different prices", async () => {
   const body = await withTransaction(suite.db, async (tx) => {
     await rename(tx, "Small beer", "Beer");
     const large = await largeOf(tx, "Small beer", inEach("Big"), "2.00");
@@ -402,10 +402,13 @@ it("names both halves of an extra, kept apart when picked from two lists at diff
     return order(await publishWorkingMenu(tx, lunch.menuId), dishes, "58.00");
   });
   const beer = { choices: [two("Beer en (Big en)")], quantity: 1 };
-  expect((await view(await place(body), "en")).dishes).toMatchObject([
+  const id = await place(body);
+  expect((await view(id, "en")).dishes).toMatchObject([
     { ...beer, price: "28.00" },
     { ...beer, price: "30.00" },
   ]);
+  const preview = await withTransaction(suite.db, (tx) => collectionPreview(tx, id));
+  expect(preview).toMatchObject([{ quantity: "2" }]);
 });
 
 it("emails a receipt at the takeaway rate, where eating in pays 10%, and in the guest's language", async () => {

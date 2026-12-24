@@ -200,7 +200,7 @@ async function readDishes(
   for (const line of lines) {
     if (line.parentLineId || line.setMenuLineId) continue;
     const dish = read(line);
-    const key = keyOf(line);
+    const key = reader === "staff" ? JSON.stringify([dish.name, dish.choices]) : keyOf(line);
     const same = dishes.get(key);
     if (same) {
       same.quantity += dish.quantity;
