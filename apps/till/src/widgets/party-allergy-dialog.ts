@@ -681,6 +681,8 @@ export class TillPartyAllergyDialog extends LitElement {
     );
   }
   #guest(guest: AllergyGuestInput, index: number) {
+    const saved = this.#baseline.guests.find((g) => g.id !== undefined && g.id === guest.id)?.who;
+    const label = saved && allergyGuestName(saved, currentLocale());
     const errors = {
       who: this.#error(index, "who"),
       allergens: this.#error(index, "allergens"),
@@ -692,12 +694,13 @@ export class TillPartyAllergyDialog extends LitElement {
         autocomplete="off"
         required
         .label=${t("allergy.who")}
-        .value=${live(allergyGuestName(guest.who, currentLocale()))}
+        .value=${live(saved && guest.who === saved ? label! : guest.who)}
         .error=${errors.who}
         ?disabled=${this.busy || this.retryOnly || this.confirmation !== null}
         @wt-change=${(e: CustomEvent<{ value: string }>) => {
           e.stopPropagation();
-          this.#field(index, "who", e.detail.value);
+          const value = e.detail.value;
+          this.#field(index, "who", saved && value === label ? saved : value);
         }}
       ></wt-input>
       <fieldset

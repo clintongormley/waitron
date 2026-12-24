@@ -1,4 +1,3 @@
-import { allergyGuestName } from "@waitron/shared";
 /**
  * Formats kitchen tickets and correction slips into ESC/POS bytes. Pure: no state, no database.
  *
@@ -14,6 +13,7 @@ import {
   type TextGrid,
 } from "@waitron/printing";
 import {
+  allergyGuestName,
   conjunctionList,
   partyTablesName,
   quantityLead,
