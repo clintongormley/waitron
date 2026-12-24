@@ -92,6 +92,7 @@ export interface EntryOptions extends ChargeOptions {
 export type ReplacePending = (id: string, done: (balance: BillBalance) => void) => Promise<void>;
 
 export class BillPayEntry {
+  #explained?: string;
   #parkedReceipt: boolean | null = null;
 
   leaveParkedAmount(amount = this.pay.amount): void {
@@ -303,9 +304,24 @@ export class BillPayEntry {
         body: html`${this.payments()}`,
         actions: this.#footLine(feedback || t("deferred_close.payment_unconfirmed")),
       });
-    const unavailable = waiting ? t("deferred_close.payment_unconfirmed") : "";
+    const online = waiting?.entry === "online" ? waiting : undefined;
+    if (!online || this.pay.busy) this.#explained = undefined;
+    const chargeLabel = online ? this.opts.money(online.applied) : amount;
+    const unavailable = online
+      ? t("bill_pay.online_held")
+      : waiting
+        ? t("deferred_close.payment_unconfirmed")
+        : "";
     const barred = waiting
-      ? { unavailable, disabled: false, run: () => this.opts.feedback().dismiss("refusal") }
+      ? {
+          unavailable,
+          disabled: false,
+          run: () => {
+            this.#explained = online?.submissionId;
+            this.opts.feedback().dismiss("refusal");
+            this.pay.requestUpdate();
+          },
+        }
       : {};
     const held = this.charge.heldForEquipment(this.charge.cardOnReader("card"));
     const missing =
@@ -319,7 +335,7 @@ export class BillPayEntry {
       checked != null
         ? readerNotShown(this.pay.cardUnanswered || cardInProgress(this.pay.balance))
         : undefined;
-    const line = html`${this.opts.warnings("message")}${this.#footLine((this.pay.readerMissing && missing) || feedback || warning || unavailable)}`;
+    const line = html`${this.opts.warnings("message")}${this.#footLine((this.pay.readerMissing && missing) || feedback || warning || (online && this.#explained !== online.submissionId ? "" : unavailable))}`;
     const review = () => {
       if (this.pay.busy || this.charge.openingQuote() !== quote || !quoted) return;
       this.opts.setItemsReview(true);
@@ -460,7 +476,7 @@ export class BillPayEntry {
       ${pendingFirst ? nothing : sharePay && !holdsOtherPayments(this.pay.balance, this.opts.run()) ? pendingRows(this.pay, waiting?.submissionId) : this.payments(waiting?.submissionId)}
       ${!this.pay.takesCash && (card || manual) ? html`<p class="muted cash-at-till">${t("tender.cash_at_till")}</p>` : nothing}
       ${card || manual || this.pay.takesCash ? nothing : html`<p role="status">${t("bill_pay.no_method")}</p>`}`,
-      actions: quietTenderActions(amount, this.pay.busy, this.opts.landscape().matches, {
+      actions: quietTenderActions(chargeLabel, this.pay.busy, this.opts.landscape().matches, {
         message: line,
         defer: this.pay.deferredOffered.state === "offered" ? this.#deferred(true) : nothing,
         card:

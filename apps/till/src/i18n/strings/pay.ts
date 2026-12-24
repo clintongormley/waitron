@@ -179,6 +179,8 @@ export const catalanPay = {
   "bill_pay.state_pending": "Encara sense resposta",
   "bill_pay.state_received": "Cobrat",
   "bill_pay.stop_refused": "No s’ha pogut aturar el lector.",
+  "bill_pay.online_held": "Aquest compte s’està pagant en línia.",
+  "bill_pay.online_failed": "No s’ha pogut cancel·lar el pagament.",
   "bill_pay.stop_requested": "S’ha demanat aturar el cobrament. S’està comprovant el pagament…",
   "bill_pay.stop_unavailable": "El lector no està preparat per cancel·lar el pagament.",
   "bill_pay.stop_unavailable_at_reader":
@@ -502,6 +504,7 @@ export const catalanPay = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianPay = {
+  "bill_pay.online_held": "Este compte s’està pagant en línia.",
   "payment.print_invoice": "Imprimix la factura",
   "paid.receipt_active": "Este tiquet ja està pendent d’entrega.",
   "paid.receipt_unavailable": "Este servidor no pot enviar el tiquet per correu.",

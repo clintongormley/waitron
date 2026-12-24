@@ -78,6 +78,20 @@ export function watchReaderChoice(
   });
 }
 
+export function guestSettled(before: BillBalance | null | undefined, after: BillBalance) {
+  return (
+    after.status === "settled" &&
+    before?.payments.some(
+      (p) =>
+        p.entry === "online" &&
+        p.state === "pending" &&
+        after.payments.some(
+          (row) => row.submissionId === p.submissionId && row.state === "received",
+        ),
+    )
+  );
+}
+
 export function pendingReplacements(balance: BillBalance) {
   return balance.payments.filter((p) => p.state === "pending" && p.readerChoice === "replace");
 }

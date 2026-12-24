@@ -2488,6 +2488,16 @@ describe("till-bill-pay-dialog: a card already in progress", () => {
     expect(row?.querySelector("[data-check-pending]")).toBeNull();
   });
 
+  it("shows a saved stop on reopening payments without offering it again", async () => {
+    const el = await mount({
+      paymentsOnly: true,
+      cancelOnline: vi.fn(),
+      balance: balanceOf({ payments: [{ ...pendingCard, entry: "online", stopRequested: true }] }),
+    });
+    expect(text(root(el).querySelector("[data-refund-state]"))).toBe(t("bill_pay.stop_requested"));
+    expect(root(el).querySelector("[data-cancel-online]")).toBeNull();
+  });
+
   async function chosen(method: "cash" | "card", over: Partial<TillBillPayDialog> = {}) {
     const el = await mount({ way: "contribution", balance: holding, ...over });
     await type(el, "amount", "40");

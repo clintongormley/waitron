@@ -165,6 +165,10 @@ export function separateRow(pay: TillBillPayDialog) {
   </section>`;
 }
 
+function onlineStatus(payment: BillPaymentView) {
+  return t(payment.stopRequested ? "bill_pay.stop_requested" : "bill_pay.online_pending");
+}
+
 export function pendingRows(
   host: Pick<
     PaymentsListHost,
@@ -196,7 +200,9 @@ export function pendingRows(
     payment.state === "pending" && (payment.entry === "reader" || payment.entry === "online")
       ? [
           paymentRow(
-            payment.submissionId === checkedElsewhere ? { busy: host.busy } : host,
+            payment.entry === "reader" && payment.submissionId === checkedElsewhere
+              ? { busy: host.busy }
+              : host,
             payment,
             index + 1,
             balance.status,
@@ -207,8 +213,8 @@ export function pendingRows(
               ? undefined
               : html`<span class="payment-head">
                   ${t(PAYMENT_METHODS[payment.method])} · ${money(paymentTotal(payment))}
-                  <span data-no-answer
-                    >${t(payment.entry === "online" ? "bill_pay.online_pending" : "bill_pay.refund_waiting")}</span
+                  <span data-no-answer role="status" tabindex="-1"
+                    >${payment.entry === "online" ? onlineStatus(payment) : t("bill_pay.refund_waiting")}</span
                   >
                 </span>`,
           ),
@@ -344,13 +350,23 @@ function paymentRow(
     </div>
     ${host.record ? html`<wt-button variant="secondary" size="sm" data-record-outcome .disabled=${host.busy} @click=${host.record}>${t("bill_pay.record")}</wt-button>` : nothing}
     ${
-      payment.state === "pending" && payment.entry === "online" && host.cancelOnline
+      payment.state === "pending" &&
+      payment.entry === "online" &&
+      !payment.stopRequested &&
+      host.cancelOnline
         ? html`<wt-button
             variant="secondary"
-            size="sm"
             data-cancel-online
+            aria-label=${t("bill_pay.cancel_reader") + ", " + money(paymentTotal(payment))}
+            .loading=${host.busy}
             .disabled=${host.busy}
-            @click=${() => host.cancelOnline!(payment.submissionId)}
+            @click=${(event: Event) => {
+              (event.currentTarget as HTMLElement)
+                .closest("li")
+                ?.querySelector<HTMLElement>('[role="status"]')
+                ?.focus();
+              void host.cancelOnline!(payment.submissionId);
+            }}
             >${t("bill_pay.cancel_reader")}</wt-button
           >`
         : nothing
@@ -440,6 +456,7 @@ export function paymentHistory(
     timeZone,
     host
       ? {
+          onlineStatus,
           payment: (payment, number, summary) =>
             paymentRow(
               payment.submissionId === host.checkedElsewhere

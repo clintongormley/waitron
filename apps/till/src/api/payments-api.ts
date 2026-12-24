@@ -419,6 +419,7 @@ export interface BillPaymentView extends OutsideCardDetails {
   kind: "contribution" | "share";
   shareOf: number | null;
   method: "cash" | "card" | "booking_advance";
+  stopRequested?: true;
   entry: "manual" | "reader" | "online" | null;
   applied: string;
   held?: string;
