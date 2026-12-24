@@ -56,6 +56,9 @@ interface Setup {
   api?: Record<string, unknown>;
   /** The basket is a new one, which the box has not stored. */
   unsaved?: boolean;
+  /** Whether the till may take orders, which also lets anyone on it close one that owes nothing. */
+  takesOrders?: boolean;
+  permissions?: string[];
 }
 
 /** A Counter till with one dish on its order, which owes nothing unless told otherwise. */
@@ -69,6 +72,8 @@ async function openCounter({
   equipment = receiptPrinterEquipment(),
   api: over = {},
   unsaved = false,
+  takesOrders = true,
+  permissions = ["payment.take"],
 }: Setup = {}) {
   const dish: TillProduct = {
     id: "meal",
@@ -107,7 +112,11 @@ async function openCounter({
     getTill: vi.fn().mockResolvedValue({
       ...till,
       deviceId: "dev-1",
-      capabilities: ["take-cash", "take-orders", ...(prints ? ["print-receipt"] : [])],
+      capabilities: [
+        "take-cash",
+        ...(takesOrders ? ["take-orders"] : []),
+        ...(prints ? ["print-receipt"] : []),
+      ],
     }),
     getDeviceEquipment: vi.fn(async () => equipment),
     retrieveWorkingOrder: read,
@@ -150,7 +159,7 @@ async function openCounter({
   emit(lock(el), "logged-in", {
     personId: "p1",
     displayName: "Alex",
-    permissions: ["payment.take"],
+    permissions,
   });
   await flush(el);
   await startCounterBasket(el);
@@ -489,4 +498,47 @@ it("offers the ways to close again once a dish not sent is gone, and only then",
   await expect.poll(() => closes(api).length).toBe(1);
   expect(sendCounterRound).toHaveBeenCalledOnce();
   expect(closes(api)[0]).toEqual([ID, expect.objectContaining({ sent: true, revision: 5 })]);
+});
+
+const wayWords = (el: TillApp) => words(el).filter((word) => word.startsWith("Close"));
+
+it.each<[string, (screen: TillCounterScreen) => void]>([
+  ["holds a payment", (screen) => (screen.payHeld = true)],
+  ["has a payment to check", (screen) => (screen.paymentUnconfirmed = true)],
+  ["has a card on the reader", (screen) => (screen.readerStop = {} as never)],
+  [
+    "waits for a payment's answer",
+    (screen) => {
+      const { app } = screen.paidBill as unknown as { app: TillApp["viewOptions"] };
+      Object.assign(app, { paymentSent: () => true });
+      screen.requestUpdate();
+    },
+  ],
+])("offers no way to close an order that %s", async (_, set) => {
+  const { el } = await openCounter({ sent: true });
+  await ready(el);
+  set(counter(el));
+  await expect.poll(() => wayWords(el)).toEqual([]);
+});
+
+it("offers a Counter that sends first no way to close an order it has not sent", async () => {
+  const { el } = await openCounter({ order: { serviceMode: "ticket_then_pay" } });
+  expect(counter(el).orderFlow).toBe("ticket_then_pay");
+  await expect.poll(() => foot(el).map((button) => button.dataset.foot)).toContain("send");
+  expect(wayWords(el)).toEqual([]);
+});
+
+it("closes a sent order on a till without orders for someone who may take payments, and for nobody else", async () => {
+  const open = (permissions: string[]) =>
+    openCounter({ sent: true, takesOrders: false, permissions });
+  const { el, api } = await open(["payment.take"]);
+  await ready(el);
+  press(el, "print");
+  await expect.poll(() => closes(api).length).toBe(1);
+  cleanupWidgets();
+
+  const other = await open([]);
+  await flush(other.el, 6);
+  expect(counter(other.el).store.id).toBe(ID);
+  expect(wayWords(other.el)).toEqual([]);
 });

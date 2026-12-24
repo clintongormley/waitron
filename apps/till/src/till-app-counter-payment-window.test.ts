@@ -208,6 +208,7 @@ it("offers a free Counter set menu its closing buttons in Pay's place on a phone
   const { counter, foot, close } = await openFreeSetMenu({ smallScreen: true });
   expect(counter().shadowRoot!.querySelector("[data-service-zone]")).toBeNull();
   expect(close()!.checkVisibility()).toBe(true);
+  expect(counter().shadowRoot!.querySelector("till-total")?.checkVisibility()).toBe(true);
   expect(foot().querySelector("[data-counter-pay]")).toBeNull();
 });
 

@@ -132,7 +132,6 @@ export class CounterPaidBill {
       !(bill.permissions.includes("payment.take") || bill.capabilities.includes("take-orders")) ||
       screen.payHeld ||
       screen.paymentUnconfirmed ||
-      screen.readerStop !== undefined ||
       app.paymentSent(store.id)
     )
       return undefined;
