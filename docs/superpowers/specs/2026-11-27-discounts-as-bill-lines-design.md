@@ -379,8 +379,9 @@ it stands, so kinds 1 and 2 take nothing and kind 3 takes its target to zero, an
 says so (**watcher's proposal**).
 
 _24 December 2026 (A2350; the watcher, 17:40, not an owner decision): Finish table's **Cancel and
-refund** asks nobody either. It puts a paid bill's discounts back, takes the dishes off, and writes
-a discount that no longer holds as it stands, with the activity entry._
+refund** asks nobody either. On a bill with a set menu, an earlier correction, or a free dish holding
+part of the price, it puts the discounts back, takes the dishes off, and writes a discount that no
+longer holds as it stands, with the activity entry. Other bills are A2361._
 
 ### 6.7 Set menus
 

@@ -580,7 +580,7 @@ it.each([
   },
 );
 
-it("prices in the order asked when only the other order leaves the Soup given back on its price", async () => {
+it("prices in the order asked when Finish refuses that order over goodwill, though both orders come to 20.00", async () => {
   const order = await quoteFor(
     await dailyBill(dbOf.db, 0, 0, "48.00", {
       twoSpecials: { thirdSoup: true, served: [1, 3, 5] },

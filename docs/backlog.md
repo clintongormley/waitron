@@ -158,7 +158,7 @@ that bundle's heading in the area's file: take a bundle as one pull request.
   table, though both together are worth €3.50, which **Reopen bill** gives back. A refund
   that leaves a bill just covering an earlier receipted payment (€26.00 back from €41.80, €15.80
   receipted) is also refused there when taking only some of its dishes off would leave less.
-  With two discounted set menus, the window opens with some dishes grey, and unticking and ticking
+  With two discounted set menus, the window can open with some dishes grey, and unticking and ticking
   in another order can free them and change the refund (€5.50 or €10.00 on one €22.00 bill). It could
   ask for the amounts once more after leaving out the grey dishes.
 
