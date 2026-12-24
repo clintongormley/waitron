@@ -1,5 +1,5 @@
-import type { Transaction } from "@waitron/db";
-import { sql } from "drizzle-orm";
+import { guestTableOrders, type Transaction } from "@waitron/db";
+import { sql, and, eq } from "drizzle-orm";
 
 export function recentTableOrders(tx: Transaction, tableId: string, at: Date) {
   const cutoff = new Date(at.getTime() - 600000).toISOString();
@@ -14,4 +14,11 @@ export function recentTableOrders(tx: Transaction, tableId: string, at: Date) {
         join party_tables joined on joined.party_id = current.party_id
         where current.table_id = ${tableId} and current.left_at is null and joined.left_at is null
       )`)!;
+}
+
+export async function allowTableOrders(tx: Transaction, tableId: string) {
+  await tx
+    .update(guestTableOrders)
+    .set({ reason: "declined_reopened" })
+    .where(and(eq(guestTableOrders.tableId, tableId), eq(guestTableOrders.reason, "declined")));
 }

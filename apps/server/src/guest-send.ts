@@ -4,7 +4,7 @@ import { TABLE_APPROVAL_SETTINGS } from "@waitron/venue-service";
 import { refuseOverSimplifiedLimit } from "@waitron/core";
 import { seatGuests } from "./guest-seat.js";
 import { totalBeforeEdit, refuseOrderOverSimplifiedLimit } from "./stored-order-lines.js";
-import { and, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, or } from "drizzle-orm";
 import { refreshSharedWarnings } from "./kitchen-allergy.js";
 import { listCourses } from "./kitchen.js";
 import { readCurrentOrders, readGroups } from "./order-group-reads.js";
@@ -333,10 +333,16 @@ export function placeTableOrder(
         const submissionId = submission(body.submissionId);
         const { tableId, phoneId, partyId } = order;
         const waiting = await tx
-          .select({ id: guestTableOrders.submissionId })
+          .select({ reason: guestTableOrders.reason })
           .from(guestTableOrders)
-          .where(and(eq(guestTableOrders.tableId, tableId), isNotNull(guestTableOrders.pending)))
+          .where(
+            and(
+              eq(guestTableOrders.tableId, tableId),
+              or(isNotNull(guestTableOrders.pending), eq(guestTableOrders.reason, "declined")),
+            ),
+          )
           .get();
+        if (waiting?.reason === "declined") refuse(409, "table.declined", {});
         if (waiting) refuse(409, "table.waiting", {});
         const amounts = await tableApproval(tx, order, recentTableOrders(tx, tableId, at));
         const row = { submissionId, tableId, phoneId, ...amounts };
@@ -474,4 +480,59 @@ function orderAmounts(order: Awaited<ReturnType<typeof quoteTableOrder>>) {
   const dishes = order.requested.reduce((sum, line) => sum + Number(line.quantity), 0);
   const cents = decimalToCents(decimal(order.quote.total));
   return { dishes, cents };
+}
+
+export function declineTableOrder(deps: TableDeps, submissionId: string) {
+  return tableAnswer(() =>
+    withTransaction(deps.db, async (tx) => {
+      const [closed] = await tx
+        .update(guestTableOrders)
+        .set({ pending: null, reason: "declined" })
+        .where(
+          and(eq(guestTableOrders.submissionId, submissionId), isNotNull(guestTableOrders.pending)),
+        )
+        .returning({ id: guestTableOrders.submissionId });
+      if (!closed) refuse(409, "order.not_waiting", {});
+      return { state: "declined", submissionId } as const;
+    }),
+  );
+}
+
+async function visitOrder(
+  tx: Transaction,
+  deps: TableDeps,
+  pass: string,
+  submissionId: string,
+  withdraw: boolean,
+) {
+  const visit = await verifyVisit(tx, deps.ring, pass, deps.now().getTime());
+  if ("error" in visit) refuse(visit.status, visit.error, {});
+  const key = and(
+    eq(guestTableOrders.submissionId, submissionId),
+    eq(guestTableOrders.phoneId, visit.phoneId),
+  );
+  const row = await tx.select().from(guestTableOrders).where(key).get();
+  if (!row) refuse(401, "pass.invalid", {});
+  if (row.pending && withdraw) {
+    await tx.update(guestTableOrders).set({ pending: null, reason: "withdrawn" }).where(key);
+    return { state: "withdrawn", submissionId } as const;
+  }
+  if (row.pending) return { state: "waiting", submissionId } as const;
+  if (row.sentAt) return { state: "sent", submissionId } as const;
+  if (row.reason === "withdrawn") return { state: "withdrawn", submissionId } as const;
+  if (row.reason === "declined" || row.reason === "declined_reopened")
+    return { state: "declined", submissionId } as const;
+  return { state: "refused", submissionId, reason: row.reason } as const;
+}
+
+export function tableOrderStatus(deps: TableDeps, pass: string, submissionId: string) {
+  return tableAnswer(() =>
+    deps.db.withReadTransaction((tx) => visitOrder(tx, deps, pass, submissionId, false)),
+  );
+}
+
+export function withdrawTableOrder(deps: TableDeps, pass: string, submissionId: string) {
+  return tableAnswer(() =>
+    withTransaction(deps.db, (tx) => visitOrder(tx, deps, pass, submissionId, true)),
+  );
 }

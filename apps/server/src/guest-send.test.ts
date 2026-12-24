@@ -1,6 +1,6 @@
 import { recordTableSettlement } from "./till-sale.js";
 import { defaultLayout } from "./testing/floor-sets.js";
-import { recentTableOrders } from "./guest-approval.js";
+import { recentTableOrders, allowTableOrders } from "./guest-approval.js";
 import { TABLE_APPROVAL_SETTINGS } from "@waitron/venue-service";
 import { bookings } from "@waitron/bookings";
 import { ALLERGEN_NAMES, KITCHEN_ALLERGY_WORDS } from "./i18n/kitchen-allergy.js";
@@ -8,6 +8,9 @@ import { decimal, NUT_KINDS, CEREAL_KINDS } from "@waitron/shared";
 import {
   placeTableOrder,
   acceptTableOrder,
+  declineTableOrder,
+  tableOrderStatus,
+  withdrawTableOrder,
   tableApproval,
   runTableSubmission,
   tableOrderTarget,
@@ -1403,3 +1406,108 @@ it.each(["visit.ended", "order.changed"])(
     ).toHaveProperty("state", "waiting");
   },
 );
+
+async function waitingFirstOrder() {
+  const { v, body, deps } = await orderFixture();
+  await db.update(floorZones).set({ tableOrdering: "on_their_own" });
+  const table = await inTx((tx) => createTable(tx, { label: "Garden", zoneId: v.zoneId }));
+  const visit = await scan(table.id);
+  const send = (pass: string, submissionId: string, now = deps.now) =>
+    placeTableOrder({ ...deps, now, serving: () => true }, pass, {
+      ...body,
+      submissionId,
+      table: {
+        bill: { newBill: { name: null, knownSeated: false } },
+        party: { guests: 2, allergies: [] },
+      },
+    });
+  const id = body.submissionId;
+  expect(await send(visit.pass, id)).toEqual({ state: "waiting", submissionId: id });
+  return { deps, id, visit, send, table, v, body };
+}
+
+it.each(["withdrawn", "declined"] as const)(
+  "keeps the first decision when %s competes with acceptance",
+  async (state) => {
+    const { deps, id, visit, send, table, v } = await waitingFirstOrder();
+    const [closed, late] = await Promise.all([
+      state === "withdrawn"
+        ? withdrawTableOrder(deps, visit.pass, id)
+        : declineTableOrder(deps, id),
+      acceptTableOrder(deps, id),
+    ]);
+    expect(closed).toMatchObject({ state });
+    expect(late).toMatchObject({ error: { code: "order.not_waiting" } });
+    expect(await tableOrderStatus(deps, visit.pass, id)).toEqual({ state, submissionId: id });
+    expect(await send(visit.pass, id)).toEqual({ state: "waiting", submissionId: id });
+    expect((await scan(table.id)).partyId).toBeNull();
+    expect(await db.select().from(workingOrderLines)).toEqual([]);
+    expect(await printed(v)).toEqual([]);
+    const other = await scan(table.id);
+    if (state === "declined") {
+      expect(
+        await send(other.pass, randomUUID(), () => new Date(at.getTime() + 3600000)),
+      ).toMatchObject({ error: { code: "table.declined" } });
+      await inTx((tx) => allowTableOrders(tx, table.id));
+      expect(await tableOrderStatus(deps, visit.pass, id)).toEqual({ state, submissionId: id });
+    }
+    expect(await send(other.pass, randomUUID())).toHaveProperty("state", "waiting");
+  },
+);
+
+it("keeps a sent order when withdrawal and decline arrive behind Accept", async () => {
+  const { deps, id, visit } = await waitingFirstOrder();
+  const [sent, withdrawn, declined] = await Promise.all([
+    acceptTableOrder(deps, id),
+    withdrawTableOrder(deps, visit.pass, id),
+    declineTableOrder(deps, id),
+  ]);
+  expect(sent).toHaveProperty("lineIds");
+  expect(withdrawn).toEqual({ state: "sent", submissionId: id });
+  expect(declined).toMatchObject({ error: { code: "order.not_waiting" } });
+  expect(await tableOrderStatus(deps, visit.pass, id)).toEqual(withdrawn);
+  expect(await db.select().from(workingOrderLines)).toHaveLength(1);
+});
+
+it("allows only the submitting visit to check or take back an order", async () => {
+  const { deps, id, visit, table } = await waitingFirstOrder();
+  const other = await scan(table.id);
+  for (const action of [tableOrderStatus, withdrawTableOrder]) {
+    for (const pass of [other.pass, "bad"])
+      expect(await action(deps, pass, id)).toMatchObject({
+        status: 401,
+        error: { code: "pass.invalid" },
+      });
+    expect(
+      await action({ ...deps, now: () => new Date(visit.endsAt) }, visit.pass, id),
+    ).toMatchObject({ status: 410, error: { code: "visit.ended" } });
+  }
+  expect(await tableOrderStatus(deps, visit.pass, id)).toEqual({
+    state: "waiting",
+    submissionId: id,
+  });
+  expect(await withdrawTableOrder(deps, visit.pass, id)).toEqual({
+    state: "withdrawn",
+    submissionId: id,
+  });
+  expect(await withdrawTableOrder(deps, visit.pass, id)).toEqual({
+    state: "withdrawn",
+    submissionId: id,
+  });
+});
+
+it("reopens a declined table when a waiter seats it", async () => {
+  const { deps, id, table, body } = await waitingFirstOrder();
+  await declineTableOrder(deps, id);
+  const { tabId } = await inTx((tx) =>
+    seatTable(tx, deps.cfg, { tableId: table.id, guestCount: 2, operatorId: ALEX }),
+  );
+  const fresh = await scan(table.id);
+  expect(
+    await placeTableOrder({ ...deps, serving: () => true }, fresh.pass, {
+      ...body,
+      submissionId: randomUUID(),
+      table: { bill: { billId: tabId }, party: { guests: 2, allergies: [] } },
+    }),
+  ).toMatchObject({ lineIds: [expect.any(String)] });
+});

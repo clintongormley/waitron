@@ -54,6 +54,7 @@ import {
   stillOwedOf,
 } from "./bill-payment-rows.js";
 import { readBillChoices } from "./party-bill-choices.js";
+import { allowTableOrders } from "./guest-approval.js";
 import { seatMergeMembers } from "./floor-today-merges.js";
 import { ensureToday } from "./floor-today-store.js";
 import { refuseTakenOff } from "./floor-today-table.js";
@@ -232,6 +233,9 @@ export async function seatTable(
   });
   await tx.insert(partyTables).values({ partyId, tableId: args.tableId });
   await seatMergeMembers(tx, partyId, args.tableId);
+  if (args.operatorId !== null) {
+    for (const id of await memberTables(tx, partyId)) await allowTableOrders(tx, id);
+  }
   return { partyId, tabId, revision, orderNumber };
 }
 
