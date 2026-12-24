@@ -44,6 +44,7 @@ import {
   sentCounterOrder,
   storeCash,
 } from "./testing/exactly-paid-fixture.js";
+import { setReceiptContact } from "./testing/full-invoice-give-back.js";
 import { issueOrderInvoice } from "./testing/issue-order.js";
 import { clockAtIso as clockAt } from "./testing/later-sale-date-fixture.js";
 import {
@@ -126,6 +127,43 @@ function payBasket(billId: string, workingOrderLineId: string) {
   });
 }
 
+/** The save the till makes, before it closes an order, of a basket changed and put back. */
+async function saveUnchanged(billId: string, sent: boolean) {
+  const path = `/api/working-orders/${billId}`;
+  const read = await send(venue.app, venue.cookie, "GET", sent ? `${path}/placed` : path);
+  const { revision, expectedEdit, dining, lines } = read.json;
+  if (sent)
+    return send(venue.app, venue.cookie, "POST", `${path}/rounds`, {
+      revision,
+      expectedEdit,
+      submissionId: randomUUID(),
+      saveOnly: true,
+      lines: [],
+    });
+  return send(venue.app, venue.cookie, "PUT", path, {
+    revision,
+    expectedEdit,
+    dining,
+    lines: (lines as { workingOrderLineId: string; menuItemId: string }[]).map((line) => ({
+      workingOrderLineId: line.workingOrderLineId,
+      menuItemId: line.menuItemId,
+      quantity: "1",
+    })),
+  });
+}
+
+/** What the till asks for once it has closed a bill to print: its receipt, if still owed. */
+const printOwed = (billId: string, cookie = venue.cookie) =>
+  send(venue.app, cookie, "POST", `/api/sales/${billId}/receipt`, { ifOwed: true });
+
+const papersOf = (billId: string) =>
+  venue.db.all(sql`select p.receipt_copy as copy from sales s join print_jobs p on p.sale_id = s.id
+    where s.working_order_id = ${billId} and p.kind = 'document'`);
+
+const deliveriesOf = (billId: string) =>
+  venue.db.all(sql`select d.medium, d.designation from sales s
+    join invoice_deliveries d on d.sale_id = s.id where s.working_order_id = ${billId}`);
+
 async function dishesInKitchen(billId: string): Promise<number> {
   const rows = await venue.db
     .select({ id: ticketItems.id })
@@ -200,6 +238,22 @@ describe("closing a bill that has nothing left to pay", () => {
         status: 200,
         json: { invoice: { invoiceNumber: record!.number, total: "18.00" } },
       });
+  });
+
+  it("puts one original on paper when two tills press print at once", async () => {
+    const id = await sentCounterOrder(venue, sendFirst, ["Tarta"]);
+    await storeCash(venue, id, "18.00");
+
+    const asked = await Promise.all(
+      [venue.cookie, venue.cookie2].map(async (cookie) => {
+        expect((await press(id, {}, venue.app, cookie)).status).toBe(200);
+        return printOwed(id, cookie);
+      }),
+    );
+
+    for (const { status, json } of asked) expect(status, JSON.stringify(json)).toBe(200);
+    expect(filedOf(venue, id)).toHaveLength(1);
+    expect(papersOf(id)).toEqual([{ copy: 0 }]);
   });
 
   it.each(["17.00", "19.00"])("refuses an 18.00 bill holding %s", async (held) => {
@@ -437,6 +491,53 @@ describe("closing a bill that has nothing left to pay", () => {
     expect(filedOf(venue, id)).toMatchObject([{ total: 1800, tendered: 1800 }]);
     expect(await dishesInKitchen(id)).toBe(1);
   });
+
+  it.each([
+    ["not sent", "print"],
+    ["not sent", "email"],
+    ["sent", "print"],
+    ["sent", "email"],
+  ])(
+    "files one receipt when the save before the press (order %s) issues it, sent once by %s",
+    async (stage, way) => {
+      const sent = stage === "sent";
+      const id = await (sent
+        ? sentCounterOrder(venue, sendFirst, ["Tarta"])
+        : heldCounterOrder(venue, payFirst, ["Tarta"]));
+      await storeCash(venue, id, "18.00");
+      const before = fiscalRecordCount(venue);
+
+      const saved = await saveUnchanged(id, sent);
+
+      expect(saved.status, JSON.stringify(saved.json)).toBe(200);
+      const [record] = filedOf(venue, id);
+      expect(saved.json.invoice).toMatchObject({ invoiceNumber: record!.number, total: "18.00" });
+      expect(papersOf(id)).toEqual([]);
+      expect(deliveriesOf(id)).toEqual([]);
+
+      for (let presses = 0; presses < 2; presses++)
+        expect(await press(id, { revision: saved.json.revision })).toMatchObject({
+          status: 200,
+          json: { invoice: { invoiceNumber: record!.number, total: "18.00" } },
+        });
+      await inTx(venue, (tx) => setReceiptContact(tx, "venue@example.test"));
+      const app = venue.appWith({ invoiceEmailAvailable: () => Promise.resolve(true) });
+      const email = { medium: "email", recipient: "ana@example.test", requestKey: randomUUID() };
+      for (let asks = 0; asks < 2; asks++) {
+        const asked = await (way === "print"
+          ? printOwed(id)
+          : send(app, venue.cookie, "POST", `/api/sales/${id}/deliveries`, email));
+        expect(asked.status, JSON.stringify(asked.json)).toBeLessThan(300);
+      }
+
+      expect(filedOf(venue, id)).toHaveLength(1);
+      expect(fiscalRecordCount(venue)).toBe(before + 1);
+      expect(papersOf(id)).toEqual(way === "print" ? [{ copy: 0 }] : []);
+      expect(deliveriesOf(id)).toEqual(
+        way === "email" ? [{ medium: "email", designation: "original" }] : [],
+      );
+    },
+  );
 
   it("refuses a sent Counter order holding a new dish not sent", async () => {
     const id = await sentCounterOrder(venue, sendFirst, ["Tarta"]);
