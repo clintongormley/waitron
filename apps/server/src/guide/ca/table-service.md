@@ -1206,7 +1206,8 @@ o plats que en porten una part, i el compte receptor ja té un percentatge de de
 compte, la caixa et pot preguntar abans: **Conserva** manté aquests descomptes i hi aplica el
 percentatge a sobre, **Descarta** els treu i en el seu lloc s’aplica el percentatge del compte
 receptor, i **No els uneixis** no canvia res. Un descompte fet en el mateix plat sempre es mou amb
-el plat.
+el plat. Si mous l’últim compte de la taula abans de cobrar-lo,
+la caixa es queda a la taula amb un compte nou buit.
 
 Si les comandes pendents d’enviar impedeixen **Uneix taules**, **Mou a una altra taula**, **Mou aquest compte** o **Uneix comptes**,
 tria **Fes-te càrrec de la comanda** per als comptes de la llista i torna a provar l’acció.

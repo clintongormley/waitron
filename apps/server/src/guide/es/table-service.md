@@ -1268,7 +1268,8 @@ cuenta, o platos que llevan parte de uno, y la que recibe ya tiene un porcentaje
 toda la cuenta, la caja puede preguntar antes: **Mantener** conserva esos descuentos y aplica el
 porcentaje encima, **Descartar** los quita y en su lugar se aplica el porcentaje de la cuenta que
 recibe, y **No juntar** no cambia nada. Un descuento hecho en el propio plato siempre se mueve con
-el plato.
+el plato. Si mueves la última cuenta de la mesa antes de cobrarla,
+la caja sigue en la mesa con una cuenta nueva y vacía.
 
 Si hay pedidos sin enviar que impiden **Unir mesas**, **Mover a otra mesa**, **Mover esta cuenta**
 o **Juntar cuentas**, elige **Tomar el pedido** en las cuentas indicadas y vuelve a intentarlo.
