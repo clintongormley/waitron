@@ -209,6 +209,13 @@ const ALLOWED: readonly { file: string; fragment: string; lines: number; reason:
       "reads the sale a corrective corrects, to type the row; its correctives are summed through correctivesOf",
   },
   {
+    file: "packages/fiscal-verifactu/src/filing-cases.ts",
+    fragment: "where replacement.corrects_sale_id = corrective.corrects_sale_id",
+    lines: 1,
+    reason:
+      "asks whether a refused correction's bill has a replacement, for the fix the page offers; it sums nothing",
+  },
+  {
     file: "packages/fiscal-verifactu/src/receipt-and-invoice-held.ts",
     fragment:
       "where replacement.corrects_sale_id = ${saleId} and replacement.replaces_original = 1",
