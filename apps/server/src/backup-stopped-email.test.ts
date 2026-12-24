@@ -69,6 +69,7 @@ async function start(): Promise<void> {
       boxAlertMail({
         previousEpisodeMailIds: new Set(leftovers.map((row) => row.id)),
         venueLanguage: "en",
+        managementOrigin: "https://waitron.local",
         log: () => {},
       }),
     ],

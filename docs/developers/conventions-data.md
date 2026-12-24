@@ -6146,7 +6146,11 @@ backups are switched off. It names the box and its installation, so a new instal
 a box that files records, or a change of producer) or another box id starts afresh. Both codes are
 left out of `transientBoxAlertMail`, so a waiting email survives a restart. Unsent, a
 `backup.overdue` email lapses after a day and a new one replaces it; a backup stored first cancels
-it. Waitron Cloud words both codes too, and refuses facts of another shape.
+it. Waitron Cloud words both codes too, and refuses facts of another shape. Both emails end with a
+link to the Dashboard's Backups page at `WAITRON_MANAGEMENT_ORIGIN`, the address the daily report
+links to. `backupsPageUrl` leaves it out when that address is a `.local` or one-word name or an IP
+address, so a box on the installed default, `https://waitron.local`, sends none. Cloud refuses the
+whole email when the link is not `/backup` at the address its email grant verified.
 
 Limits of these emails:
 

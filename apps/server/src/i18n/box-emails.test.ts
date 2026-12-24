@@ -114,3 +114,21 @@ describe("boxEmailMessage for backups that stopped and came back", () => {
     ]).toEqual(expected);
   });
 });
+
+it.each([
+  ["en", "Open Backups: "],
+  ["es", "Abre Copias de seguridad: "],
+  ["ca-ES", "Obre Còpies de seguretat: "],
+  ["ca-ES-valencia", "Obri Còpies de seguretat: "],
+] as const)("ends both backup emails in %s with the link to Backups", (language, link) => {
+  const backupsUrl = "https://box.example.test/backup";
+  for (const [code, facts] of [
+    ["backup.overdue", { failing: [{ place: "cloud", lastGood: "2026-12-21" }], others: [] }],
+    ["backup.resumed", { working: [{ place: "cloud", day: "2026-12-25" }], failing: [] }],
+  ] as const) {
+    const { text } = boxEmailMessage(code, language, "Corner Bistro", facts);
+    expect(boxEmailMessage(code, language, "Corner Bistro", { ...facts, backupsUrl }).text).toBe(
+      `${text}\n\n${link}${backupsUrl}`,
+    );
+  }
+});

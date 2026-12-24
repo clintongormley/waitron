@@ -2563,6 +2563,7 @@ async function bootServer(
       venueLanguage: venueLocale,
     });
     const boxAlertOwner = boxAlertMail({
+      managementOrigin: config.managementOrigin,
       previousEpisodeMailIds,
       venueLanguage: venueLocale,
       log,

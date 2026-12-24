@@ -246,6 +246,7 @@ export const BACKUP_STOPPED_EMAIL_WORDS = {
       spare: "Copy on the spare box",
       stream: "Continuous copy",
     },
+    link: "Open Backups:",
   },
   "ca-ES": {
     overdueSubject: "{venue}: una còpia de seguretat ha deixat de funcionar",
@@ -265,7 +266,9 @@ export const BACKUP_STOPPED_EMAIL_WORDS = {
       spare: "Còpia al servidor de reserva",
       stream: "Còpia contínua",
     },
+    link: "Obre Còpies de seguretat:",
   },
+  "ca-ES-valencia": { link: "Obri Còpies de seguretat:" },
   es: {
     overdueSubject: "{venue}: una copia de seguridad ha dejado de funcionar",
     resumedSubject: "{venue}: una copia de seguridad vuelve a funcionar",
@@ -284,6 +287,7 @@ export const BACKUP_STOPPED_EMAIL_WORDS = {
       spare: "Copia en el servidor de reserva",
       stream: "Copia continua",
     },
+    link: "Abre Copias de seguridad:",
   },
 } as const;
 

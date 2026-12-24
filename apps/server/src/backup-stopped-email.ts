@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { isIP } from "node:net";
 import { and, gte, lt } from "drizzle-orm";
 import {
   cancelMail,
@@ -36,13 +37,22 @@ interface BackupState {
   refused?: true;
   upToDate?: true;
 }
-export type BackupEmailFacts =
+export type BackupEmailFacts = { backupsUrl?: string } & (
   | { code: "backup.overdue"; failing: BackupState[]; others: BackupState[] }
   | {
       code: "backup.resumed";
       working: { place: Place; day: string }[];
       failing: { place: Place }[];
-    };
+    }
+);
+
+/** The Dashboard's Backups page. None for an address that opens only on the venue's network: a
+ * `.local` or one-word name, or an IP address. */
+export function backupsPageUrl(managementOrigin: string): string | undefined {
+  const { hostname } = new URL(managementOrigin);
+  if (isIP(hostname) || !hostname.includes(".") || hostname.endsWith(".local")) return undefined;
+  return new URL("/backup", managementOrigin).href;
+}
 
 const placeOf = (destination: string): Place =>
   destination === LOCAL_ID ? "folder" : destination === "cloud" ? "cloud" : "off_box";
@@ -57,6 +67,7 @@ export function backupEmailWords(
     places.length === 0
       ? []
       : [fillTemplate(places.length === 1 ? one : many, { places: places.join(gap) })];
+  const link = facts.backupsUrl === undefined ? "" : `\n\n${words.link} ${facts.backupsUrl}`;
   const name = ({ place }: { place: Place }) => words.places[place];
   const state = ({ lastGood, failingSince }: Omit<BackupState, "place">) => {
     const day = lastGood ?? failingSince;
@@ -70,7 +81,7 @@ export function backupEmailWords(
       ...list(words.working, working, "; "),
       ...list(words.failing, facts.failing.map(name), ", "),
     ];
-    return { subject: words.resumedSubject, text: text.join(" ") };
+    return { subject: words.resumedSubject, text: text.join(" ") + link };
   }
   const text = [
     words.heading[facts.failing.length === 1 ? 0 : 1],
@@ -83,7 +94,7 @@ export function backupEmailWords(
       "; ",
     ),
   ];
-  return { subject: words.overdueSubject, text: text.join("\n\n") };
+  return { subject: words.overdueSubject, text: text.join("\n\n") + link };
 }
 
 interface WatchedPlace {
