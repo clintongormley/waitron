@@ -1443,6 +1443,8 @@ const CANDIDATES: Record<string, readonly Value[]> = {
   // A settlement's trigger wants the sale's tenders to sum to its total; a sale of nothing settles
   // with none, in whichever order the two tables are filled.
   "sales.total": [0n],
+  // A trigger wants a correction, and the walk's sales correct nothing.
+  "sales.repeats_sale_id": [null],
   // The CHECK wants a bare `YYYY-MM-DD`, a shape none of the generic text values has.
   "special_day_dates.date": ["2026-01-01", "2026-01-02"],
   // Its CHECKs want bare `YYYY-MM-DD` days, `starts_on` before `recorded_on`.
