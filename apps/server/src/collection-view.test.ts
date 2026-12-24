@@ -357,10 +357,11 @@ it("keeps apart what differs under one English name, and names a dish made into 
   const menu = createPublicMenuView(suite.db, cfg.locale, area, cfg);
   onTestFinished(menu.close);
   const names = async (total: string, ...dishes: object[]) => {
-    const { send } = menu.ordering!.collection!;
+    const { send, order: read } = menu.ordering!.collection!;
     const keyed = dishes.map((dish, key) => ({ ...dish, key: `${key}` }));
     const sent = await send(order(version, keyed, total), () => true, "en");
     if (!("order" in sent)) throw new Error(JSON.stringify(sent));
+    expect(await read(sent.orderKey, "en")).toEqual({ order: sent.order });
     return sent.order.dishes.map((d) => [d.quantity, d.name, ...d.choices].join(", "));
   };
   const [rare, well] = [0, 1].map((label) => ({ ...steak(), options: answer(label) }));

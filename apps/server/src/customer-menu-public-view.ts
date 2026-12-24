@@ -509,13 +509,17 @@ function collectionRoutes(
   const deps = { db, cfg, now, ring };
   return {
     live: collectionLive(db, venueLocale, now),
-    order: (key: string) =>
+    order: (key: string, language?: string) =>
       db.withReadTransaction(async (tx) => {
         const at = now();
         const proof = await verifyOrderKey(tx, ring, key, at.getTime());
         if ("error" in proof) return proof;
         return {
-          order: await collectionOrderView(tx, proof.workingOrderId, { now: at, payment: null }),
+          order: await collectionOrderView(tx, proof.workingOrderId, {
+            now: at,
+            payment: null,
+            language,
+          }),
         };
       }),
     check: (body: unknown) => checkCollection(deps, body),

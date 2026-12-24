@@ -97,7 +97,7 @@ function showMenu(
           };
           try {
             const response = await fetch("/_order/api/order", {
-              headers: { Authorization: "Bearer " + key },
+              headers: { Authorization: "Bearer " + key, "Accept-Language": menu.language },
               cache: "no-store",
               signal,
             });

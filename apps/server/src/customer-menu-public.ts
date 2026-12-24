@@ -113,7 +113,10 @@ type PublicView = Pick<
     menu?: NonNullable<ReturnType<typeof createPublicMenuView>["ordering"]>["menu"];
     collection?:
       | {
-          order: (key: string) => Promise<{ order: object } | { status: 401 | 410; error: string }>;
+          order: (
+            key: string,
+            language?: string,
+          ) => Promise<{ order: object } | { status: 401 | 410; error: string }>;
           live: () => Promise<object>;
           check: (body: unknown) => Promise<object | CollectionRefusal>;
           send: (
@@ -514,7 +517,7 @@ export function createCustomerMenuApp(
           const pass = token;
           if (!pass) return c.json({ error: { code: "pass.invalid", params: {} } }, 401);
           if (readOrder) {
-            const result = await readOrder(pass);
+            const result = await readOrder(pass, c.req.header("Accept-Language"));
             if ("error" in result)
               return c.json({ error: { code: result.error, params: {} } }, result.status);
             return reply(JSON.stringify(result.order), "application/json", "no-store");
