@@ -5,11 +5,16 @@ import { advancesTakenOff, refuseTakenOffAdvance } from "./advance-taken-off.js"
 import { billOfAdvance } from "./bill-advances.js";
 import { closeSettledReopenedBill } from "./bill-reopen-close.js";
 import { refuseUnreopenable, reopenForAdvance } from "./bill-reopen.js";
-import { readCorrectionLegs } from "./invoice-correction-legs.js";
+import { readCorrectionLegs, type InvoiceCorrectionRow } from "./invoice-correction-legs.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 import { receivedOnEarlierDay } from "./trading-day.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 import "./errors.js";
+
+type StoredCorrection = Pick<
+  InvoiceCorrectionRow,
+  "id" | "originalSaleId" | "createdAt" | "state" | "gross"
+>;
 
 /** The printed bill, not fully paid, whose ticket took the advance `saleId` off. */
 async function unpaidBillTakingOff(tx: Transaction, saleId: string): Promise<string | undefined> {
@@ -48,39 +53,60 @@ export async function refuseUncorrectableAdvance(tx: Transaction, saleId: string
   }
 }
 
+/** When the ticket that took the advance `saleId` off was printed; undefined when none did. */
+async function ticketPrintedAt(tx: Transaction, saleId: string): Promise<string | undefined> {
+  const final = (await advancesTakenOff(tx, [saleId])).get(saleId);
+  if (final === undefined) return undefined;
+  const [ticket] = await tx
+    .select({ issuedAt: sales.issuedAt })
+    .from(sales)
+    .where(eq(sales.id, final.saleId));
+  return ticket!.issuedAt;
+}
+
 /**
- * Whether the right to refund the advance `saleId` at `at` is enough to correct it: its printed
- * ticket already took it off then, and is of that trading day. An earlier day's ticket asks
- * `sale.rectify`, as reopening its bill does, and so does an advance no ticket took off.
+ * Whether the right to refund the advance `saleId` is enough to open its correction at `at`: a
+ * printed ticket took it off, and is not of an earlier trading day than `at`. An earlier day's
+ * ticket asks `sale.rectify`, as reopening its bill does, and so does an advance no ticket took off.
  */
 export async function refundApprovesCorrection(
   tx: Transaction,
   saleId: string,
   at: Date,
 ): Promise<boolean> {
-  const final = (await advancesTakenOff(tx, [saleId])).get(saleId);
-  if (final === undefined) return false;
-  const [ticket] = await tx
-    .select({ issuedAt: sales.issuedAt })
-    .from(sales)
-    .where(eq(sales.id, final.saleId));
-  const { issuedAt } = ticket!;
-  return Date.parse(issuedAt) <= at.getTime() && !(await receivedOnEarlierDay(tx, issuedAt, at));
+  const printedAt = await ticketPrintedAt(tx, saleId);
+  return printedAt !== undefined && !(await receivedOnEarlierDay(tx, printedAt, at));
+}
+
+/**
+ * {@link refundApprovesCorrection} as of the opening of the stored `correction`. While it is open no
+ * ticket can take its advance off (`advance.correction_open`), so one that did came first; after it
+ * ends one can, and only the two times tell which came first.
+ */
+export async function refundApprovedCorrection(
+  tx: Transaction,
+  { originalSaleId, createdAt, state }: StoredCorrection,
+): Promise<boolean> {
+  if (state !== "open") {
+    const printedAt = await ticketPrintedAt(tx, originalSaleId);
+    if (printedAt === undefined || Date.parse(printedAt) > Date.parse(createdAt)) return false;
+  }
+  return refundApprovesCorrection(tx, originalSaleId, new Date(createdAt));
 }
 
 /**
  * The approval `correction` files on when that is its refund's: one completed refund gave its whole
- * amount back, that refund's right was enough to open it ({@link refundApprovesCorrection}, judged
- * as of the opening) and its advance's bill is still unpaid. Undefined otherwise, as when the money
- * came back in parts: core takes no less than one whole refund (`authorizeAdvanceRefund`).
+ * amount back, that refund's right was enough to open it ({@link refundApprovedCorrection}) and its
+ * advance's bill is still unpaid. Undefined otherwise, as when the money came back in parts: core
+ * takes no less than one whole refund (`authorizeAdvanceRefund`).
  */
 export async function approvalOfRefunds(
   tx: Transaction,
-  correction: { id: string; originalSaleId: string; createdAt: string; gross: number },
+  correction: StoredCorrection,
 ): Promise<{ advanceCorrectionId: string; billPaymentId: string } | undefined> {
-  const { id, originalSaleId, createdAt, gross } = correction;
+  const { id, originalSaleId, gross } = correction;
   if ((await unpaidBillTakingOff(tx, originalSaleId)) === undefined) return undefined;
-  if (!(await refundApprovesCorrection(tx, originalSaleId, new Date(createdAt)))) return undefined;
+  if (!(await refundApprovedCorrection(tx, correction))) return undefined;
   const { refunds } = await readCorrectionLegs(tx, id);
   if (!refunds.some((one) => one.state === "completed" && one.appliedAmount === gross))
     return undefined;

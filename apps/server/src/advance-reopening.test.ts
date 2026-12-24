@@ -22,7 +22,7 @@ import {
   cancelBillRequest,
   closeWithoutPayingPath,
 } from "./testing/cancel-bill.js";
-import { deferredCloseKit, RECIPIENT } from "./testing/deferred-close-fixture.js";
+import { clockAt, deferredCloseKit, RECIPIENT } from "./testing/deferred-close-fixture.js";
 import { openedCorrection, previewedSplit } from "./testing/invoice-correction.js";
 import { issueOrderInvoice } from "./testing/issue-order.js";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
@@ -232,8 +232,8 @@ const notPermitted = (permission: string) => ({
 });
 
 /** The till's routes on a box whose records refuse the second corrective asked of them, which is
- * the ticket's. */
-function refusingTheTicket() {
+ * the ticket's, reading `clock`. */
+function refusingTheTicket(clock = venue().clock) {
   let asked = 0;
   const backend = new Proxy(venue().backend, {
     get(target, property) {
@@ -247,18 +247,24 @@ function refusingTheTicket() {
       };
     },
   });
-  return venue().appWith({ backend });
+  return venue().appWith({ backend, clock });
 }
 
-/** EUR 5.00 of the advance back on its card, the filing refused after the money moved. */
-async function refundedUnfiled(where: Where) {
+/** EUR 5.00 of the advance back on its card, the filing refused after the money moved; pressed with
+ * the box's clock `behind` milliseconds before the ticket's time when given. */
+async function refundedUnfiled(where: Where, behind?: number) {
   const bill = await printedBill(where, "reader");
-  const given = await refund(bill.advanceId, "5.00", "reader", { app: refusingTheTicket() });
+  const [ticket] = venue().db.all<{ at: string }>(
+    sql`select issued_at as at from sales where working_order_id = ${bill.billId}`,
+  );
+  const clock = behind === undefined ? undefined : clockAt(Date.parse(ticket!.at) - behind);
+  const app = refusingTheTicket(clock);
+  const given = await refund(bill.advanceId, "5.00", "reader", { app });
   expect(given.status, JSON.stringify(given.json)).toBe(200);
   expect(await refundsOf(bill.advanceId)).toEqual([{ appliedAmount: 500, state: "completed" }]);
   expect(await filed(bill.billId)).toEqual([]);
   expect(reopenings(bill.billId)).toEqual([]);
-  return bill;
+  return { ...bill, given };
 }
 
 /** `amount` of the advance asked back on its card, turned down only once the press had ended. */
@@ -279,7 +285,11 @@ async function openedForParts(how: "reader" | "cash") {
   const bill = await printedBill("table", how);
   const { advanceId } = bill;
   const { app, cookie } = venue();
-  const { reasonId, override } = await pressBody(advanceId, "5.00", how === "cash" ? how : await tenderOf(advanceId));
+  const { reasonId, override } = await pressBody(
+    advanceId,
+    "5.00",
+    how === "cash" ? how : await tenderOf(advanceId),
+  );
   const expectedSplit = await previewedSplit(venue(), advanceId, { gross: "5.00" });
   const ask = { submissionId: randomUUID(), gross: "5.00", reasonId, expectedSplit, override };
   const invoiceCorrectionId = await openedCorrection(venue(), advanceId, ask, cookie);
@@ -755,15 +765,23 @@ describe("a refused filing of the ticket's correction", () => {
     },
   );
 
-  it("files on a later trading day on the waiter's own approval", async () => {
-    const { billId, advanceId } = await refundedUnfiled("table");
-    const clock = await clockDayAfter(venue(), billId);
+  it.each([
+    ["", undefined],
+    [", pressed after the box's clock stepped back to before the ticket's time", 1000],
+  ] as const)(
+    "files on a later trading day on the waiter's own approval, and another waiter may send it again%s",
+    async (_, behind) => {
+      const { billId, advanceId, given } = await refundedUnfiled("table", behind);
+      expect(given.needs).toEqual([]);
+      expect((await press(advanceId, given.body, await otherWaiter())).status).toBe(200);
+      const clock = await clockDayAfter(venue(), billId);
 
-    await sweepInvoiceCorrections({ ...deps(), clock }, clock.now().instant);
+      await sweepInvoiceCorrections({ ...deps(), clock }, clock.now().instant);
 
-    expect(await approvers(billId, advanceId)).toEqual(["waiter", "waiter", "waiter"]);
-    expect(await figures(billId)).toEqual({ asks: "54.50", kept: 1700, declared: 7150 });
-  });
+      expect(await approvers(billId, advanceId)).toEqual(["waiter", "waiter", "waiter"]);
+      expect(await figures(billId)).toEqual({ asks: "54.50", kept: 1700, declared: 7150 });
+    },
+  );
 
   it("no longer files on the refund's approval alone once staff reopen the bill", async () => {
     const { billId, advanceId } = await refundedUnfiled("table");

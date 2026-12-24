@@ -16,7 +16,7 @@ import {
   type SecretCheck,
 } from "@waitron/identity";
 import { AppError, centsToDecimal, hasCode, type SaleId } from "@waitron/shared";
-import { refundApprovesCorrection } from "./advance-reopening.js";
+import { refundApprovedCorrection, refundApprovesCorrection } from "./advance-reopening.js";
 import { invalid } from "./bill-allocation.js";
 import { correctionPaymentSales } from "./correction-payments.js";
 import { sameCorrectiveDelivery } from "./corrective-delivery.js";
@@ -394,12 +394,7 @@ async function resendRights(
     correction: stored.correction !== undefined,
     leg: legs.length > 0,
     refundApproves:
-      stored.correction !== undefined &&
-      (await refundApprovesCorrection(
-        tx,
-        stored.correction.originalSaleId,
-        new Date(stored.correction.createdAt),
-      )),
+      stored.correction !== undefined && (await refundApprovedCorrection(tx, stored.correction)),
     refundRight: refundPermission(of),
   });
 }
