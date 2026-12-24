@@ -14,6 +14,8 @@ import {
   pressRunning,
   readerPresses,
   readGiveBackOutcomeOf,
+  readStoredGiveBack,
+  refuseUnseenRefunds,
   type GiveBackOutcome,
   type GiveBackWrite,
 } from "./give-back-press.js";
@@ -206,6 +208,11 @@ async function readerPart(
         if (opened.replayed) return null;
         correctionId = opened.correction.id;
       }
+      const stored = await readStoredGiveBack(tx, saleId, ask.ids);
+      const own = [...(stored?.refund ?? []), ...(stored?.extra ?? [])].map((row) => row.id);
+      // Refunds under these ids before the first part are another send's, whose result is answered.
+      if (own.length === 0 || step !== sequence.parts[0])
+        await refuseUnseenRefunds(tx, saleId, [...ask.refundsSeen, ...own]);
       if (step.refund === null) return null;
       const { request, actor, saleId: paymentSaleId } = step.refund(correctionId ?? "", fresh);
       const begun = await reserveTenderRefund(

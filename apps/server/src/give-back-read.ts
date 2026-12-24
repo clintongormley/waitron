@@ -21,7 +21,7 @@ import type { RefundProviderFor } from "./bill-refunds.js";
 import { cancelsAndFreeByLine, correctionTargetLines } from "./cancelled-lines.js";
 import { closedBillMoney } from "./closed-bill-money.js";
 import { assertTakesTender, type DeviceBinding } from "./device-session.js";
-import { earlierPaymentHolding, type PaymentSale } from "./correction-payments.js";
+import { earlierPaymentHolding, refundIdsOn, type PaymentSale } from "./correction-payments.js";
 import { readInvoiceNumber } from "./stored-order-lines.js";
 import { AS_ADMITTED, correctionOpenRefusal, openCorrectionOf } from "./invoice-correction-legs.js";
 import {
@@ -109,6 +109,8 @@ export interface GiveBackView {
     destinations: NonNullable<BillBalance["refundDestinations"]>["overpaid"];
   };
   underWay: InvoiceCorrectionView | null;
+  /** The refunds this read counts; a press sends them back as `refundsSeen`. */
+  refundIds: string[];
   choices: Record<GiveBackPurpose, Availability>;
   /** For cash deposits use ordinary cash from ways, even when this list is empty. */
   refundDestinations: Record<GiveBackPurpose, (Availability & { way: string; maximum: string })[]>;
@@ -560,7 +562,9 @@ async function pressableLines(
 
 /** The read, with what the routing works from beside it. */
 interface GiveBackFacts {
-  view: GiveBackView;
+  view: Omit<GiveBackView, "refundIds">;
+  /** The sales whose payments the read counts. */
+  paying: PaymentSale[];
   waits: GiveBackWaits;
   tenders: PaymentTender[];
   /** What Correct invoice could give back now, in cents, before the records are checked. */
@@ -799,6 +803,7 @@ export async function readFacts(
         goodwillBeside,
       }),
     },
+    paying: correctable.paying,
     waits,
     tenders: combined ? (waysHere[0]?.group ?? []) : correctable.tenders,
     correctable: correctable.amounts.correctable,
@@ -836,10 +841,9 @@ export async function readGiveBack(
   saleId: SaleId,
   device: DeviceBinding | null,
 ): Promise<GiveBackView> {
-  return (
-    await readFacts(tx, deps, cfg, reading, saleId, device, {
-      includeDishDetails: true,
-      eitherPayout: true,
-    })
-  ).view;
+  const { view, paying } = await readFacts(tx, deps, cfg, reading, saleId, device, {
+    includeDishDetails: true,
+    eitherPayout: true,
+  });
+  return { ...view, refundIds: await refundIdsOn(tx, paying) };
 }

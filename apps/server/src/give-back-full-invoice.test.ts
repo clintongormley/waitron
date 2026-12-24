@@ -892,6 +892,7 @@ describe("a cancelled dish's money on a full invoice goes on its corrective (D5)
           leg: randomUUID(),
         },
         expected: [{ kind: "correction", amount: "25.00", way: "cash", lineIds: [steak.id] }],
+        refundsSeen: window.view.refundIds,
       }),
     ).toEqual(refused);
     expect(await plainRefund(saleId, cash, { cancellationIds: [cancelId] })).toEqual(refused);

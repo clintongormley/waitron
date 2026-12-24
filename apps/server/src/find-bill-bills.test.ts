@@ -43,7 +43,7 @@ import {
 } from "./testing/order-venue.js";
 import { combineParties } from "./testing/table-action-fixture.js";
 import { closingEditsForTest, partyRevision } from "./testing/party-close-fixture.js";
-import { inTx, seatedWith, send } from "./testing/bill-venue.js";
+import { inTx, refundsSeenOn, seatedWith, send } from "./testing/bill-venue.js";
 import { CANCEL_REASON, cancelItemRequest, reasonIdOf } from "./testing/cancel-line.js";
 
 import { outstandingOf } from "./bill-payment-money.js";
@@ -1269,6 +1269,7 @@ describe("Find a bill counts an advance given back as the Pay window does", () =
       reasonId: reason!.id,
       note: "Money given back",
       expected: (shown.json as unknown as GiveBackPlan).parts,
+      refundsSeen: await refundsSeenOn(venue.app, venue.cookie, saleId),
       submissionIds: {
         refund: randomUUID(),
         extra: randomUUID(),

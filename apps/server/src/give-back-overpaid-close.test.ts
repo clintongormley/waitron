@@ -140,6 +140,7 @@ async function pressBody(
     reasonId: reason!.id,
     note: "Money given back",
     expected: shown.json.parts,
+    refundsSeen: (await windowOf(saleId)).refundIds,
     submissionIds: {
       refund: randomUUID(),
       extra: randomUUID(),
@@ -612,6 +613,7 @@ describe("Paid on top given back from cash taken on an earlier trading day", () 
       reasonId: reason!.id,
       note: "Money given back",
       expected: shown.json.parts,
+      refundsSeen: (await windowOf(saleId)).refundIds,
       submissionIds: {
         refund: randomUUID(),
         extra: randomUUID(),

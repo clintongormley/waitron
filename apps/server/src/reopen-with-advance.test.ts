@@ -50,7 +50,7 @@ import {
 } from "./testing/advance-bills.js";
 import { billRefundFields } from "./testing/bill-payment-fixture.js";
 import { cancelItemHttp } from "./testing/cancel-line.js";
-import { inTx, paymentRows, send, statusOf } from "./testing/bill-venue.js";
+import { inTx, paymentRows, refundsSeenOn, send, statusOf } from "./testing/bill-venue.js";
 import { enrolDeviceForTest } from "./testing/enrol.js";
 import { adminTillCookie, makeFullInvoice } from "./testing/full-invoice-give-back.js";
 import { openCorrection } from "./testing/invoice-correction.js";
@@ -303,6 +303,7 @@ async function giveBack(saleId: string, amount: string, cookie = venue().cookie,
     reasonId: reason!.id,
     note: "Money given back",
     expected: (shown.json as unknown as GiveBackPlan).parts,
+    refundsSeen: await refundsSeenOn(venue().app, cookie, saleId),
     submissionIds: {
       refund: randomUUID(),
       extra: randomUUID(),
