@@ -15,6 +15,7 @@ import {
   cancelBillRequest,
   closeWithoutPayingPath,
 } from "./testing/cancel-bill.js";
+import { deferredCloseKit, refusal } from "./testing/deferred-close-fixture.js";
 import { issueOrderInvoice } from "./testing/issue-order.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import { printed } from "./testing/split-after-print-fixture.js";
@@ -57,6 +58,8 @@ const {
   numberOf,
   integrityIssues,
   sweep,
+  readCorrection,
+  fileNow,
 } = advanceBills(() => advanceVenue);
 
 type Where = "Counter" | "table";
@@ -341,6 +344,7 @@ describe("a reader refund that does not go through at once", () => {
       expect(await filed(billId)).toEqual(correctives);
     },
   );
+
 });
 
 it("the same press sent twice at once and again later gives one refund and files once", async () => {
@@ -355,34 +359,34 @@ it("the same press sent twice at once and again later gives one refund and files
   expect(await filed(billId)).toEqual(BOTH);
 });
 
+/** The till's routes on a box whose records refuse the second corrective asked of them. */
+const refusingTheTicket = () => {
+  let asked = 0;
+  const backend = new Proxy(venue().backend, {
+    get(target, property) {
+      const value: unknown = Reflect.get(target, property, target);
+      if (typeof value !== "function") return value;
+      if (property !== "recordCorrection") return value.bind(target) as unknown;
+      return (...args: Parameters<FiscalBackend["recordCorrection"]>) => {
+        asked += 1;
+        if (asked === 2) throw new AppError("sale.correction_breakdown_invalid", {});
+        return target.recordCorrection(...args);
+      };
+    },
+  });
+  return venue().appWith({ backend });
+};
+
+const pressOn = async (advanceId: string, how: How) =>
+  send(
+    refusingTheTicket(),
+    venue().cookie,
+    "POST",
+    `/api/transactions/${advanceId}/give-back`,
+    await pressBody(advanceId, "5.00", await wayOf(advanceId, how)),
+  );
+
 describe("a refused filing of the ticket's correction", () => {
-  /** The till's routes on a box whose records refuse the second corrective asked of them. */
-  const refusingTheTicket = () => {
-    let asked = 0;
-    const backend = new Proxy(venue().backend, {
-      get(target, property) {
-        const value: unknown = Reflect.get(target, property, target);
-        if (typeof value !== "function") return value;
-        if (property !== "recordCorrection") return value.bind(target) as unknown;
-        return (...args: Parameters<FiscalBackend["recordCorrection"]>) => {
-          asked += 1;
-          if (asked === 2) throw new AppError("sale.correction_breakdown_invalid", {});
-          return target.recordCorrection(...args);
-        };
-      },
-    });
-    return venue().appWith({ backend });
-  };
-
-  const pressOn = async (advanceId: string, how: How) =>
-    send(
-      refusingTheTicket(),
-      venue().cookie,
-      "POST",
-      `/api/transactions/${advanceId}/give-back`,
-      await pressBody(advanceId, "5.00", await wayOf(advanceId, how)),
-    );
-
   it("on a cash refund undoes everything: no money, no correction, no reopening, no drawer", async () => {
     const { billId, advanceId } = await printedBill("table");
     const drawers = drawerJobs();
@@ -422,6 +426,38 @@ describe("a refused filing of the ticket's correction", () => {
     expect(await figures(billId)).toEqual({ asks: "54.50", kept: 1700, declared: 7150 });
   });
 });
+
+it.each(PLACES)(
+  "%s: Pay later waits while the refunded advance's filing is refused; File now files both and the bill asks 54.50",
+  async (where) => {
+    const { billId, advanceId } = await printedBill(where, "reader");
+    expect((await pressOn(advanceId, "reader")).status).toBe(200);
+    const kit = deferredCloseKit(venue(), venue().zoneId);
+    const [bill] = venue().db.all<{ partyId: string | null }>(
+      sql`select party_id as partyId from working_orders where id = ${billId}`,
+    );
+    const request = await kit.requestFor(billId, "71.50", bill!.partyId, { partyFinish: null });
+
+    const refused = await refusal(kit.close(request));
+
+    expect({ code: refused.code, params: refused.params }).toEqual({
+      code: "advance.correction_open",
+      params: {
+        workingOrderId: billId,
+        saleId: advanceId,
+        invoiceNumber: await numberOf(advanceId),
+      },
+    });
+    const [{ id }] = (await correctionsOf(advanceId)) as [{ id: string }];
+    const { fileNow: now } = (await readCorrection(id)).json as {
+      fileNow: { vatBreakdown: unknown };
+    };
+    const given = await fileNow(id, now.vatBreakdown);
+    expect(given.status, JSON.stringify(given.json)).toBe(200);
+    expect(await filed(billId)).toEqual(BOTH);
+    expect(await figures(billId)).toEqual({ asks: "54.50", kept: 1700, declared: 7150 });
+  },
+);
 
 it("two advances on a part-paid ticket: each refund corrects its own advance and the ticket again", async () => {
   const billId = await openBill("table");
