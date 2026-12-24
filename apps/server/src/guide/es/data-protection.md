@@ -475,8 +475,8 @@ configuración para poner en marcha otro local.
 - Plazo de conservación: lo que se borra de la base de datos suele seguir en la copia continua como mucho unas cuatro semanas. Cada vez que Waitron
   guarda una copia programada en una carpeta o en almacenamiento fuera del servidor, borra de ese destino las copias que pasen de las 7 más
   recientes y las de más de 30 días, salvo que cambies esos ajustes. Si guardas copias en Waitron
-  Cloud, las diarias se borran a los 30 días aproximadamente y las mensuales a los 12 meses, pero
-  siempre se conserva la última copia válida. Antes de una copia, cuando
+  Cloud, las diarias se borran al cabo de unos 30 días y las mensuales al cabo de unos
+  12 meses, pero se conserva la última copia válida. Antes de una copia, cuando
   al disco del servidor le quedan menos de unos 2 GB libres, o al arrancar con el disco lleno, también puede borrar sus copias más antiguas de las carpetas
   de ese disco, nunca la más reciente de cada una. Durante un tiempo después de que el servidor ponga
   su propio reloj en hora, conserva algunas de las copias fechadas con el reloj equivocado o las borra las
