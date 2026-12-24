@@ -31,14 +31,6 @@ it.each([
   );
 });
 
-it("refuses a Counter collection naming a bill that is not an object", () => {
-  expect(() =>
-    parseFinishCancellations({ submissionId: randomUUID(), collect: { bills: ["bill"] } }),
-  ).toThrow(
-    expect.objectContaining({ code: "management.request_invalid", params: { field: "collect" } }),
-  );
-});
-
 it("takes a note of exactly 500 characters, going on to check the cancellation's context", () => {
   const cancellations = [cancellation({ note: "x".repeat(500) })];
   expect(() => parseFinishCancellations({ submissionId: randomUUID(), cancellations })).toThrow(

@@ -651,9 +651,7 @@ a way this device does not take, the sheet says **This device cannot refund this
 
 Choose **Finish table** to see all the unserved dishes on paid bills together, grouped by bill.
 To cancel them, answer the kitchen questions. Tap **Reason** if you want to change the reason
-for all of them.
-If any dish has a station ticket, you can send the food to the counter instead. Use the link below
-the cancel button without answering the questions. The kitchen's cancellation slip follows the
+for all of them. The kitchen's cancellation slip follows the
 [station's grouping setting](kitchen-service.md#identical-dishes).
 
 For each dish sent to the kitchen, choose **Not started yet**, **Started, still charge** or
@@ -688,10 +686,10 @@ printed or emailed from the **Refund** or **Customer document** window, or print
 each bill now paid over; choose one to refund the difference. When there is only one, it opens
 straight away.
 
-When the guests will wait and take their food from the counter, choose **They'll collect it at the
-counter** instead. It is offered when at least one of the dishes has a station ticket. Nothing is
-cancelled or refunded. Dishes held back go to the station now, each bill whose food still to come
-has a station ticket becomes a paid order waiting at the counter, and the table finishes. Open the
+When the guests will wait and take their food from the counter, choose **⋮ → Move this bill → The
+counter**. You can move a paid bill this way while food from the kitchen is still to come. Nothing is
+cancelled or refunded, and dishes held back go to the station now. If it was the table's last bill,
+the table finishes by itself. Open the
 first active counter in the sale's department. Look for **Counter** on the pass. On **Counter**,
 find the order under **Preparing** while the kitchen is still making it. It moves to **Ready to
 hand over** when it is ready. Choose **Handed over** when the guests collect it. From the table

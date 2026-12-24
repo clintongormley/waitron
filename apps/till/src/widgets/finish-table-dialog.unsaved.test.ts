@@ -1,4 +1,4 @@
-import { pastEarlyPress, usePressClock } from "./early-press.test-helpers.js";
+import { usePressClock } from "./early-press.test-helpers.js";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
@@ -243,20 +243,4 @@ it("a start reason deleted while another becomes the start reason takes the new 
   await form.updateComplete;
   expect(form.shadowRoot!.querySelector("wt-menu-row")!.value).toBe("Other");
   expect(unload()).toBe(false);
-});
-it("a changed draft then a collection opens no leave prompt: the dialog emits and the app closes it", async () => {
-  const { app, form } = await mount();
-  await answer(form);
-  expect(unload()).toBe(true);
-  let collections = 0;
-  form.addEventListener("finish-table-collect", () => collections++);
-  pastEarlyPress();
-  await userEvent.click(
-    page.elementLocator(form.shadowRoot!.querySelector<HTMLElement>("[data-collect]")!),
-  );
-  await app.updateComplete;
-  expect(collections).toBe(1);
-  expect(app.closes).toBe(0);
-  const q = app.shadowRoot!.querySelector("wt-unsaved-changes");
-  expect(q?.open ?? false).toBe(false);
 });

@@ -30,13 +30,6 @@ export interface FinishTableResolution {
   approver?: CancelItemRequest["approver"];
 }
 
-export interface FinishTableCollect {
-  submissionId: string;
-  collect: { bills: { billId: string; expectedBillRevision: number }[] };
-  cancellations?: never;
-  approver?: never;
-}
-
 export interface FinishTableAnswer {
   state: "closed";
   /** Each bill reopened to remove dishes, its overpayment, and its correction if only listed. */

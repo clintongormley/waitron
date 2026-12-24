@@ -22,7 +22,6 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 
 import { recordAttendanceFact } from "./attendance-capture.js";
 import { readBillEditState } from "./bill-editing.js";
-import { splitBill } from "./testing/bill-action-fixture.js";
 import { readCancellationContext } from "./line-cancel-context.js";
 import { cancelItem } from "./line-cancel.js";
 import { createStation } from "./kitchen.js";
@@ -100,11 +99,11 @@ function jobsByPrinterAfter(row: number) {
 
 const release = (
   partyId: string,
-  billIds: string[],
+  billId: string,
   attendance?: Parameters<typeof releaseHeldWorkOf>[5],
 ) =>
   inTx(venue, (tx: Transaction) =>
-    releaseHeldWorkOf(tx, venue.cfg, partyId, billIds, venue.staffId, attendance),
+    releaseHeldWorkOf(tx, venue.cfg, partyId, billId, venue.staffId, attendance),
   );
 
 /** A paid bill of two Burgers in one held group, its HOLD ticket marked printed. */
@@ -158,7 +157,7 @@ describe("releaseHeldWorkOf", () => {
     const p = await paidHeld();
     const before = lastJobRow();
 
-    await release(p.partyId, [p.billId]);
+    await release(p.partyId, p.billId);
 
     const tickets = await ticketsOf([p.billId]);
     expect(tickets.length).toBeGreaterThan(0);
@@ -170,41 +169,11 @@ describe("releaseHeldWorkOf", () => {
     expect(jobs[0]!.join("\n")).toContain("2 × BURG");
   });
 
-  it("fires a group shared by two bills once", async () => {
-    const p = await billWith(venue, [{ name: "Burger", quantity: "2" }], { release: "hold" });
-    const split = await inTx(venue, async (tx) =>
-      splitBill(tx, venue.cfg, p.billId, [{ lineNo: 1, quantity: "1" }], {
-        admission: testTradingAdmission(),
-        operatorId: venue.staffId,
-        partyId: p.partyId,
-        expectedPartyRevision: await partyRevision(p.partyId),
-        expectedEdit: await readBillEditState(tx, p.billId),
-      }),
-    );
-    const lines = await topLines([p.billId, split.billId]);
-    expect(new Set(lines.map((line) => line.groupId)).size).toBe(1);
-    await pay(p.billId, "12.00");
-    await pay(split.billId, "12.00");
-
-    await release(p.partyId, [p.billId, split.billId]);
-
-    const events = await venue.db
-      .select()
-      .from(orderEvents)
-      .where(and(eq(orderEvents.partyId, p.partyId), eq(orderEvents.kind, "group.fired")));
-    expect(events).toHaveLength(1);
-    const tickets = await ticketsOf([p.billId, split.billId]);
-    expect(new Set(tickets.map((item) => item.workingOrderId))).toEqual(
-      new Set([p.billId, split.billId]),
-    );
-    expect(tickets.every((item) => item.firedAt !== null)).toBe(true);
-  });
-
   it("removes a held group whose every line was cancelled with its charge kept", async () => {
     const p = await paidHeld();
     await cancelKeepingCharge(p.partyId, p.billId);
 
-    await release(p.partyId, [p.billId]);
+    await release(p.partyId, p.billId);
 
     // Each portion is its own line (A803).
     expect((await topLines([p.billId])).map((line) => line.groupId)).toEqual([null, null]);
@@ -221,7 +190,7 @@ describe("releaseHeldWorkOf", () => {
       .where(and(eq(orderEvents.partyId, p.partyId), sql`${orderEvents.kind} like 'group.%'`));
     const before = lastJobRow();
 
-    await release(p.partyId, [p.billId]);
+    await release(p.partyId, p.billId);
 
     expect(await groupsOf(p.partyId)).toEqual(groups);
     expect(
@@ -254,7 +223,7 @@ describe("releaseHeldWorkOf", () => {
       });
     });
 
-    await expect(release(p.partyId, [p.billId])).rejects.toMatchObject({
+    await expect(release(p.partyId, p.billId)).rejects.toMatchObject({
       code: "allergy.unanswered",
     });
     expect((await groupsOf(p.partyId)).map((group) => group.state)).toEqual(["held"]);
@@ -266,8 +235,8 @@ describe("releaseHeldWorkOf", () => {
     const removed = await paidHeld();
     await cancelKeepingCharge(removed.partyId, removed.billId);
 
-    await release(fired.partyId, [fired.billId], attendance);
-    await release(removed.partyId, [removed.billId], attendance);
+    await release(fired.partyId, fired.billId, attendance);
+    await release(removed.partyId, removed.billId, attendance);
 
     const events = await venue.db
       .select()

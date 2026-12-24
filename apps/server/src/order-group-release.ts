@@ -252,18 +252,17 @@ async function releaseLinesOf(
   await removeEmptiedHeldGroups(tx, partyId, [source], operatorId, attendance);
 }
 /**
- * Before these bills leave the party: fire their dishes of each held group, in the party's group
- * order, leaving another bill's dishes held, and take their cancelled dishes out of the group.
+ * Before this bill leaves the party: fire its dishes of each held group, in the party's group
+ * order, leaving another bill's dishes held, and take its cancelled dishes out of the group.
  */
 export async function releaseHeldWorkOf(
   tx: Transaction,
   cfg: OriginConfig,
   partyId: string,
-  billIds: readonly string[],
+  billId: string,
   operatorId: string,
   attendance?: OrderAttendance,
 ): Promise<void> {
-  if (billIds.length === 0) return;
   const serviceDish = isNull(sql`+${workingOrderLines.parentLineId}`);
   const held = await tx
     .selectDistinct({
@@ -277,7 +276,7 @@ export async function releaseHeldWorkOf(
       and(
         eq(orderGroups.partyId, partyId),
         eq(orderGroups.state, "held"),
-        inArray(workingOrderLines.workingOrderId, [...billIds]),
+        eq(workingOrderLines.workingOrderId, billId),
         serviceDish,
       ),
     )
@@ -290,7 +289,7 @@ export async function releaseHeldWorkOf(
   const routing = routingOnce(tx, new Date());
   for (const group of held) {
     const active = await activeGroupLines(tx, group.id);
-    const leaving = active.filter((line) => billIds.includes(line.workingOrderId));
+    const leaving = active.filter((line) => line.workingOrderId === billId);
     if (leaving.length > 0 && leaving.length === active.length) {
       await releaseGroup(
         tx,
@@ -305,16 +304,14 @@ export async function releaseHeldWorkOf(
       );
       continue;
     }
-    if (leaving.length > 0) await assertPartyAllergyAnswered(tx, partyId);
-    for (const workingOrderId of new Set(leaving.map((line) => line.workingOrderId))) {
-      const lineIds = leaving
-        .filter((line) => line.workingOrderId === workingOrderId)
-        .map((line) => line.id);
+    if (leaving.length > 0) {
+      await assertPartyAllergyAnswered(tx, partyId);
+      const lineIds = leaving.map((line) => line.id);
       await releaseLinesOf(
         tx,
         cfg,
         partyId,
-        { groupId: group.id, workingOrderId, lineIds },
+        { groupId: group.id, workingOrderId: billId, lineIds },
         operatorId,
         { lineIds },
         routing,
@@ -328,7 +325,7 @@ export async function releaseHeldWorkOf(
         and(
           eq(workingOrderLines.groupId, group.id),
           serviceDish,
-          inArray(workingOrderLines.workingOrderId, [...billIds]),
+          eq(workingOrderLines.workingOrderId, billId),
         ),
       );
     await clearGroups(

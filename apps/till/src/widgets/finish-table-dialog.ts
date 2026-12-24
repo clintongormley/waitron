@@ -180,7 +180,6 @@ export class TillFinishTableDialog extends LitElement {
   @property({ type: Boolean }) reasonsLoading = false;
   @property({ type: Boolean }) busy = false;
   @property({ type: Boolean }) confirmationLocked = false;
-  @property({ type: Boolean }) collectPending = false;
   @property() refusal = "";
   @property({ attribute: false }) refusalField: "reason" | "note" | null = null;
   @state() private refusalCleared = false;
@@ -188,7 +187,6 @@ export class TillFinishTableDialog extends LitElement {
   @state() private attempted = false;
   @state() private active = true;
   @state() private sending = false;
-  @state() private sentCollect = false;
   @property({ attribute: false }) menuBills?: string[];
   @property({ attribute: false }) changedTable?: (error: unknown) => Promise<void>;
   @property({ attribute: false }) preview?: ReturnType<typeof menuPricing>;
@@ -222,9 +220,6 @@ export class TillFinishTableDialog extends LitElement {
   }
   #busy(): boolean {
     return this.busy || this.sending;
-  }
-  #collecting(): boolean {
-    return this.#busy() && (this.sending ? this.sentCollect : this.collectPending);
   }
   #currentKey(): string {
     return JSON.stringify([this.dishes, this.refunds, this.freeItems, this.menuBills]);
@@ -441,10 +436,7 @@ export class TillFinishTableDialog extends LitElement {
     )
       this.refusalCleared = true;
     this.draft = { ...this.draft, ...change };
-    if (change.choices) {
-      if (this.sentCollect && this.priceRefusal) this.refusalCleared = true;
-      this.#reprice();
-    }
+    if (change.choices) this.#reprice();
     this.#scope?.changed();
   }
   #dish(dish: FinishingTable["dishes"][number], choice: Choice) {
@@ -526,7 +518,7 @@ export class TillFinishTableDialog extends LitElement {
     );
   }
   async #confirm(): Promise<void> {
-    if (!this.isConnected || !this.active || this.#busy() || this.collectPending) return;
+    if (!this.isConnected || !this.active || this.#busy()) return;
     // A click may arrive after the observation changed and before Lit paints the new facts.
     if (this.#currentKey() !== this.#key) {
       this.requestUpdate();
@@ -539,7 +531,6 @@ export class TillFinishTableDialog extends LitElement {
       return;
     }
     this.sending = true;
-    this.sentCollect = false;
     const ordered = [...this.dishes].sort(
       (a, b) => this.#order.indexOf(a.lineId) - this.#order.indexOf(b.lineId),
     );
@@ -570,22 +561,6 @@ export class TillFinishTableDialog extends LitElement {
         bubbles: true,
         composed: true,
       }),
-    );
-  }
-  #collectable(): boolean {
-    return this.dishes.some((dish) => dish.context.components.some((item) => item.id !== null));
-  }
-  #collect(): void {
-    if (!this.isConnected || !this.active || this.#busy()) return;
-    if (this.confirmationLocked && !this.collectPending) return;
-    if (this.#currentKey() !== this.#key) {
-      this.requestUpdate();
-      return;
-    }
-    this.sending = true;
-    this.sentCollect = true;
-    this.dispatchEvent(
-      new CustomEvent("finish-table-collect", { detail: {}, bubbles: true, composed: true }),
     );
   }
   async #close(reason: WtStepSheetDismissReason): Promise<void> {
@@ -631,9 +606,8 @@ export class TillFinishTableDialog extends LitElement {
     const serverField = this.refusalCleared ? null : this.refusalField;
     const invalidReason = this.attempted && this.#reason() === undefined;
     const invalidNote = this.attempted && this.#noteInvalid();
-    const disabled = this.#busy() || this.reasonsLoading || this.collectPending || !this.#valid();
-    const collecting = this.#collecting();
-    const cancelling = this.#busy() && !collecting;
+    const disabled = this.#busy() || this.reasonsLoading || !this.#valid();
+    const cancelling = this.#busy();
     const title = heading(this.dishes);
     const finishTitle = this.table
       ? fill(t("table.finish_title"), { table: this.table })
@@ -649,7 +623,7 @@ export class TillFinishTableDialog extends LitElement {
             )
           : t("table.cancel_line");
     const refusal = serverField === null && !this.refusalCleared ? this.refusal : "";
-    const message = this.sentCollect && refusal ? refusal : (this.priceRefusal ?? refusal);
+    const message = this.priceRefusal ?? refusal;
     const locked = this.#busy() || this.confirmationLocked;
     const reasonError =
       serverField === "reason" ? this.refusal : invalidReason ? t("adjust.reason_required") : "";
@@ -753,18 +727,6 @@ export class TillFinishTableDialog extends LitElement {
             @click=${() => void this.#confirm()}
             >${action}</wt-button
           >
-          ${
-            this.#collectable()
-              ? html`<wt-button
-                  data-collect
-                  variant="link"
-                  .disabled=${this.#busy() || (this.confirmationLocked && !this.collectPending)}
-                  .loading=${collecting}
-                  @click=${() => this.#collect()}
-                  >${t("finish_table.collect")}</wt-button
-                >`
-              : nothing
-          }
         </wt-foot-button-bar>
       </div>
     `;

@@ -155,8 +155,8 @@ en el fus horari del local.
 ## Mantén els plats visibles fins al final del servici {#service-lifetime}
 
 Un compte cobrat encara pot tindre plats pendents de servir. El passe i el seu monitor els
-mantenen visibles fins que els marques com a servits o acabes el servici de la taula. Si en
-acabar passen al taulell, es mantenen fins que es lliura la comanda, com s’explica més avall.
+mantenen visibles fins que els marques com a servits o acabes el servici de la taula. Si
+mous un compte cobrat al taulell, els seus plats es mantenen fins que es lliura la comanda, com s’explica més avall.
 Al passe no hi ha cap acció a part per a marcar els plats com a fets o retirats. Mentre esperen
 que els servisques, els plats a punt conserven l’etiqueta **A punt** i les marques de retard.
 Si unes taules s’han afegit a un altre grup, els plats dels comptes cobrats es queden al passe
@@ -183,8 +183,7 @@ que fa que està a punt. La quantitat anul·lada ja no compta com a pendent de s
 es continue cobrant al compte.
 
 Una comanda del taulell continua visible després de cobrar-la fins que la reculls o la tanques.
-Si acabes el servici d’una taula cobrada amb **Ho recolliran en el taulell**, els plats pendents passen
-a ser una comanda del taulell. Cada estació amb plats pendents rep un avís del trasllat al taulell
+Quan mous al taulell un compte cobrat d’una taula, passa a ser una comanda del taulell. Cada estació amb plats pendents rep un avís del trasllat al taulell
 i imprimix un full **TRASLLADAT** si té activat **Imprimix un avís quan els plats enviats canvien de taula**.
 Els plats es queden al passe fins que es lliura la comanda. Cada passe només gestiona les estacions
 i les zones de servici que té assignades. Si una targeta inclou un plat d’una altra estació, el veus

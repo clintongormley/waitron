@@ -136,8 +136,8 @@ time zone.
 ## Keep food visible until service ends {#service-lifetime}
 
 A paid bill can still have food waiting for its guests. The pass and its monitor keep that food
-visible until you mark it served or finish the table's service; food a finished table sends to the
-counter stays until the order is handed over (below). The pass has no separate Done or Away action. Ready dishes keep their Ready label and late flags while they wait to be served. If tables have joined another
+visible until you mark it served or finish the table's service; food on a paid bill you
+move to the counter stays until the order is handed over (below). The pass has no separate Done or Away action. Ready dishes keep their Ready label and late flags while they wait to be served. If tables have joined another
 party, their paid bills' food stays on the pass until the surviving party finishes.
 
 On the table, a ready dish stays **Ready** in its detail window until you mark it served.
@@ -156,8 +156,8 @@ When you serve one of two dishes on a line, the pass shows the one still to serv
 the served quantity without restarting the station's preparation or ready time. A cancelled
 quantity no longer counts as food to serve, even when its charge stays on the bill.
 
-A counter order stays visible after payment until you collect or close it. When a paid table
-finishes with **They'll collect it at the counter**, its food still to come becomes such an order:
+A counter order stays visible after payment until you collect or close it. When you move a
+table's paid bill to the counter, it becomes such an order:
 each station with a dish still to come on it is told it moved to the counter, and prints a **MOVED**
 slip when its **Print a slip when sent dishes move table** switch is on; the food stays
 on the pass until the order is handed over. Each pass handles only the stations and service zones

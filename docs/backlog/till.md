@@ -830,9 +830,9 @@ cuts the work into pull requests. Every point below is the owner's unless marked
   house icon, which goes to that zone's home (the floor plan, or the counter's list). Keep the bar when the list cannot open, so staff can still reach the menu
   (watcher, 14 December at 00:17).
 
-### A paid bill leaves its party when a finished table's guests collect at the counter (A758-7)
+### A paid bill leaves its party when Move this bill takes it to the counter (A758-7, A2379)
 
-Finish table clears the party and bill number on a paid bill waiting for handover. The paid-order
+Move this bill clears the party and bill number on a paid bill waiting for handover. The paid-order
 trigger allows party, number, name and editor changes while keeping the sale's recorded label and
 zone. The departure and the refusal to stamp collection with a party change are checked in
 `packages/db/src/schema/orders.transition.test.ts`.

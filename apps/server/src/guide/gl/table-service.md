@@ -729,8 +729,7 @@ datos xa cubertos, como se explica en [Devolver diñeiro desde un tícket](table
 
 Escolle **Pecha a mesa** para ver os pratos sen servir das contas pagadas, agrupados por conta.
 Para cancelalos, responde as preguntas da cociña e toca **Motivo** se queres cambiar o motivo para todos.
-Se algún prato ten comanda na estación, podes enviar a comida ao mostrador sen responder as preguntas.
-Toca a ligazón baixo o botón de cancelación. O aviso de cancelación para a cociña segue a
+O aviso de cancelación para a cociña segue a
 [configuración de agrupación da estación](kitchen-service.md#identical-dishes).
 
 Para cada prato enviado á cociña, escolle **Aínda sen empezar**, **Xa iniciado, cóbrase** ou
@@ -767,10 +766,10 @@ venda con impresora de tíckets.
 En **Devolución**, escolle unha conta cun importe pagado de máis para devolver a diferenza.
 Se só hai unha, a xanela de devolución ábrese directamente.
 
-Se os clientes van agardar e recoller a comida no mostrador, escolle **Recollerano no mostrador**.
-Tes esta opción se polo menos un prato ten comanda na estación. Non se cancela nin se devolve nada.
-Os pratos en espera envíanse agora á estación. Cada conta con comida por servir que teña comanda
-na estación pasa a ser un pedido pagado que agarda no mostrador e a mesa remata. Abre o primeiro
+Se os clientes van agardar e recoller a comida no mostrador, escolle **⋮ → Move esta conta → O
+mostrador**. Podes mover así unha conta pagada mentres quede comida da cociña por servir. Non se
+cancela nin se devolve nada, e os pratos en espera envíanse agora á estación. Se era a última conta da
+mesa, a mesa péchase soa. Abre o primeiro
 mostrador activo do departamento da venda. Busca **Mostrador** no pase. En **Mostrador**, atoparás
 o pedido en **En preparación** mentres a cociña o prepara. Cando estea listo, pasa a **Listos para
 entregar**. Escolle **Entregado** cando o recollan os clientes. Desde o punto de venda da mesa segues tendo

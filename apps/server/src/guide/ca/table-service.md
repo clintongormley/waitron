@@ -645,8 +645,7 @@ amb un mitjà que aquest dispositiu no admet, la finestra diu **Aquest dispositi
 
 Tria **Tanca la taula** per veure els plats sense servir dels comptes pagats, agrupats per compte.
 Per cancel·lar-los, respon les preguntes de cuina i toca **Motiu** si vols canviar el motiu de tots els plats.
-Si algun plat té una comanda al punt de preparació, pots enviar el menjar al taulell sense respondre
-les preguntes. Toca l’enllaç sota el botó de cancel·lació. El justificant de cancel·lació de la cuina segueix la
+El justificant de cancel·lació de la cuina segueix la
 [configuració d’agrupació del punt de preparació](kitchen-service.md#identical-dishes).
 
 Per a cada plat enviat a cuina, tria **Encara no s’ha començat**, **Ja començat, es cobra** o **Ja començat,
@@ -682,10 +681,10 @@ impressora de tiquets.
 A **Devolució**, tria un compte amb diners de més per tornar la diferència.
 Si només n’hi ha un, la finestra de devolució s’obre directament.
 
-Si els clients s’esperaran i recolliran el menjar al taulell, tria **Ho recolliran al
-taulell**. L’opció apareix quan almenys un dels plats té una comanda al punt de preparació. No es
-cancel·la ni es retorna res. Els plats en espera s’envien ara al punt de preparació, cada compte amb plats pendents que
-té una comanda al punt de preparació passa a ser una comanda pagada pendent de recollir al taulell i la taula es tanca. Obre el
+Si els clients s’esperaran i recolliran el menjar al taulell, tria **⋮ → Mou aquest compte → El
+taulell**. Pots moure així un compte pagat mentre quedin plats de cuina pendents. No es cancel·la ni
+es retorna res, i els plats en espera s’envien ara al punt de preparació. Si era l’últim compte de la
+taula, la taula es tanca sola. Obre el
 primer taulell actiu del departament de la venda. Cerca **Taulell** al passe. Al **Taulell**,
 cerca la comanda a **En preparació** mentre la cuina encara la prepara. Passa a **A punt per
 lliurar** quan està feta. Tria **Lliurada** quan els clients la recullin. Des de la caixa de

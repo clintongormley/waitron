@@ -454,7 +454,6 @@ export function mountTillTableRoutes(
         submissionId?: unknown;
         cancellations?: unknown;
         expectedRefunds?: unknown;
-        collect?: unknown;
         approver?: { personId?: unknown; pin?: unknown };
       }>(c);
       const expectedPartyRevision = requireRevision(
@@ -504,10 +503,7 @@ export function mountTillTableRoutes(
               throw new AppError("device_profile.not_admitted", {});
             const current = { ...session, device };
             await catchUpFloor(tx);
-            await checkZones(tx, current, [
-              { partyId },
-              ...(resolution.collect?.bills ?? []).map((bill) => ({ orderId: bill.billId })),
-            ]);
+            await checkZones(tx, current, [{ partyId }]);
             return finishPartyService(
               tx,
               sendingCfg(requestCfg(deps.cfg, current), c, device),

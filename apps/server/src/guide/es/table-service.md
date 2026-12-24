@@ -677,8 +677,7 @@ rellenada, como se explica en [Devolución desde un ticket](table-service.md#giv
 
 Elige **Cerrar mesa** para ver todos los platos sin servir de las cuentas pagadas, agrupados por cuenta.
 Para cancelarlos, responde a las preguntas de cocina y toca **Motivo** si quieres cambiar el motivo para todos.
-Si algún plato tiene comanda de estación, puedes pasar la comida al mostrador sin responder a las
-preguntas. Usa el enlace bajo el botón de cancelación. El ticket de anulación
+El ticket de anulación
 sigue el [ajuste de agrupación de la estación](kitchen-service.md#identical-dishes).
 
 Para cada plato enviado a cocina, elige **Aún no se ha empezado**, **Empezado, se cobra** o
@@ -712,11 +711,10 @@ aparece en **Avisos** del panel hasta que se imprime o se envía desde la ventan
 impresora de tickets. Una ventana **Devolución** muestra cada una de esas cuentas que ahora está
 pagada de más; elige una para devolver la diferencia. Si solo hay una, se abre directamente.
 
-Si los clientes van a esperar y recoger la comida en el mostrador, elige **Lo recogerán en el
-mostrador**. Aparece cuando al menos uno de los platos tiene comanda de estación. No se cancela ni se
-devuelve nada. Los platos en espera pasan ahora a la estación, cada cuenta cuyos platos por llegar
-tienen comanda de estación pasa a ser un pedido pagado que espera en el mostrador, y la mesa se
-cierra. Abre el primer mostrador activo del departamento de la venta.
+Si los clientes van a esperar y recoger la comida en el mostrador, elige **⋮ → Mover esta cuenta →
+El mostrador**. Puedes mover así una cuenta pagada mientras queden platos de cocina por llegar. No se
+cancela ni se devuelve nada, y los platos en espera pasan ahora a la estación. Si era la última cuenta
+de la mesa, la mesa se cierra sola. Abre el primer mostrador activo del departamento de la venta.
 Busca **Mostrador** en el pase. En **Mostrador**, encontrarás el pedido en **En preparación**
 mientras la cocina lo prepara. Cuando esté listo, pasará a **Listos para entregar**. Elige
 **Entregado** cuando lo recojan. Desde la caja de la mesa, puedes encontrar su ticket en

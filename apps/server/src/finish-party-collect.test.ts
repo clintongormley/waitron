@@ -1,5 +1,5 @@
 import { scanTable } from "./testing/guest-scan.js";
-import { cashPayment } from "./testing/bill-venue.js";
+import { cashPayment, send } from "./testing/bill-venue.js";
 import { ticketItemsWithBill } from "./testing/ticket-items-with-bill.js";
 import { clearPartyAllergyForTest, seedDeviceProfiles } from "@waitron/db/testing/seed.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -49,7 +49,6 @@ import { setStationsWaitForPass } from "./testing/pass-waiting.js";
 import { BASIC_ACTIONS, openTillSession } from "./testing/session-device.js";
 import { boardItems, EVERY } from "./testing/pass-board-probe.js";
 import { readReceiptGuests } from "./receipt-guests.js";
-import { listCounterWaiting } from "./working-order-counter.js";
 import { listStationQueue } from "./working-order-station-queue.js";
 import { advanceTicketItem } from "./working-order-kitchen-service.js";
 import { markServed } from "./working-order-serving.js";
@@ -64,7 +63,6 @@ import { readFamilyBills } from "./party-close.js";
 import { fireGroup } from "./order-group-release.js";
 import { recordHeldPaper } from "./order-group-hold-paper.js";
 import { printedLines } from "./testing/decode-ticket.js";
-import { createZone } from "./testing/service-zone.js";
 import { combineParties } from "./testing/table-action-fixture.js";
 import { moveBill } from "./testing/move-bill-fixture.js";
 import { placeByHand } from "./testing/party-venue.js";
@@ -79,14 +77,12 @@ import {
 } from "./testing/adjustment-venue.js";
 
 let venue: AdjustmentVenue;
-let elsewhere: string;
 useVenueDb({
   resetPerTest: false,
   migrations: migrationOptionsFor(manifestSets(), null),
   timeoutMs: 60_000,
   setup: async (db) => {
     venue = await provisionAdjustmentVenue(db);
-    elsewhere = (await inTx(venue, (tx) => createZone(tx, { name: `Terrace-${randomUUID()}` }))).id;
   },
 });
 
@@ -182,23 +178,19 @@ async function post(partyId: string, body: unknown) {
   return { status: response.status, body: await response.json() };
 }
 
-/** The finish body with `collect` naming every bill the refusal lists, as the till builds it. */
-async function collect(partyId: string, body: Awaited<ReturnType<typeof bodyFor>>) {
-  const refusal = await post(partyId, { ...body, submissionId: undefined });
-  expect(refusal.body).toMatchObject({ error: { code: "party.unserved_dishes" } });
-  const dishes = (
-    refusal.body as { error: { params: { dishes: { billId: string; billRevision: number }[] } } }
-  ).error.params.dishes;
-  const bills = new Map(dishes.map((dish) => [dish.billId, dish.billRevision]));
-  return {
-    ...body,
-    collect: {
-      bills: [...bills]
-        .map(([billId, expectedBillRevision]) => ({ billId, expectedBillRevision }))
-        .sort((a, b) => a.billId.localeCompare(b.billId)),
-    },
-  };
+/** Move this bill → The counter, as the till asks for it now. */
+async function toCounter(partyId: string, billId: string) {
+  const { editorVersion, draftId, draftRevision } = await inTx(venue, (tx) =>
+    readBillEditState(tx, billId),
+  );
+  return send(venue.app, venue.cookie.staff, "POST", `/api/bills/${billId}/move`, {
+    to: { counter: { zoneId: null } },
+    partyId,
+    expectedPartyRevision: await partyRevision(partyId),
+    expectedEdits: [{ billId, editorVersion, draftId, draftRevision }],
+  });
 }
+const movedTo = (billId: string) => ({ status: 200, json: { partyId: null, billId } });
 
 async function snapshot(t: Table) {
   const billIds = t.billIds;
@@ -284,37 +276,15 @@ async function serveAll(t: Table, billId: string) {
   );
 }
 
-describe("finishing a table by sending the food still to come to the counter", () => {
-  it("moves the paid bill with food to come to the counter and finishes the table", async () => {
-    const t = await table([{ name: "Burger", quantity: "2" }], "fire", [], ["24.00"]);
-    const body = await collect(t.partyId, await bodyFor(t));
-    const before = await snapshot(t);
+describe("moving a paid bill with food still to come to the counter", () => {
+  it("ends the visit of the guest's phone", async () => {
+    const t = await table([{ name: "Burger" }], "fire", [], ["12.00"]);
+    const billId = t.billIds[0]!;
+    const read = await scanTable(venue.db, (await snapshot(t)).tables[0]!.tableId);
 
-    const read = await scanTable(venue.db, before.tables[0]!.tableId);
-    expect(await post(t.partyId, body)).toEqual({ status: 200, body: { state: "closed" } });
+    expect(await toCounter(t.partyId, billId)).toEqual(movedTo(billId));
 
-    expect(await read(t.billIds[0]!)).toEqual({ status: 410, error: "visit.ended" });
-    const after = await snapshot(t);
-    expect(after.party[0]?.state).toBe("closed");
-    expect(after.tables.every((row) => row.leftAt !== null)).toBe(true);
-    expect(after.bills[0]).toMatchObject({
-      partyId: null,
-      revision: before.bills[0]!.revision,
-      label: before.bills[0]!.label,
-    });
-    expect(
-      venue.db.all(
-        sql`select party_id, kind from bill_departures where bill_id = ${after.bills[0]!.id} order by number`,
-      ),
-    ).toEqual([
-      { party_id: t.partyId, kind: "settlement" },
-      { party_id: t.partyId, kind: "move" },
-    ]);
-    expect(after.adjustments).toEqual(before.adjustments);
-    expect(after.cancellations).toEqual(before.cancellations);
-    expect(after.sales).toEqual(before.sales);
-    expect(after.saleLines).toEqual(before.saleLines);
-    expect(after.tenders).toEqual(before.tenders);
+    expect(await read(billId)).toEqual({ status: 410, error: "visit.ended" });
   });
 
   it("fires a held dish on the way", async () => {
@@ -333,10 +303,9 @@ describe("finishing a table by sending the food still to come to the counter", (
       for (const { groupId, stationId } of held)
         await recordHeldPaper(tx, groupId, new Set([stationId!]));
     });
-    const body = await collect(t.partyId, await bodyFor(t));
     const lastJob = lastJobRow();
 
-    expect(await post(t.partyId, body)).toEqual({ status: 200, body: { state: "closed" } });
+    expect(await toCounter(t.partyId, t.billIds[0]!)).toEqual(movedTo(t.billIds[0]!));
 
     const fired = jobsAfter(lastJob).filter(
       (lines) => lines[0] === `*** ${kitchenTicketWords("es").fire} ***`,
@@ -351,36 +320,13 @@ describe("finishing a table by sending the food still to come to the counter", (
     expect(groups.map((group) => group.state)).toEqual(["fired"]);
   });
 
-  it("moves only the bills with food to come", async () => {
-    const t = await table(
-      [{ name: "Burger" }, { name: "Water" }],
-      "fire",
-      [[2]],
-      ["12.00", "2.00"],
-    );
-    await serveAll(t, t.billIds[1]!);
-    const body = await collect(t.partyId, await bodyFor(t));
-    expect(body.collect.bills.map((bill) => bill.billId)).toEqual([t.billIds[0]]);
-
-    expect(await post(t.partyId, body)).toEqual({ status: 200, body: { state: "closed" } });
-
-    expect((await billRow(t.billIds[0]!)).partyId).toBeNull();
-    expect((await billRow(t.billIds[1]!)).partyId).toBe(t.partyId);
-    const waiting = (await listCounterWaiting({ db: venue.db })).map((order) => order.id);
-    expect(waiting).toContain(t.billIds[0]);
-    expect(waiting).not.toContain(t.billIds[1]);
-  });
-
   it("moves a merged-in party's paid bill", async () => {
     const t = await table([{ name: "Burger" }], "fire", [], ["12.00"]);
     const other = await table([{ name: "Burger" }], "fire", [], ["12.00"]);
     await combine(t, other);
-    const body = await collect(t.partyId, await bodyFor(t));
-    expect(body.collect.bills.map((bill) => bill.billId).sort()).toEqual(
-      [t.billIds[0], other.billIds[0]].sort(),
-    );
 
-    expect(await post(t.partyId, body)).toEqual({ status: 200, body: { state: "closed" } });
+    for (const billId of [other.billIds[0]!, t.billIds[0]!])
+      expect(await toCounter(t.partyId, billId)).toEqual(movedTo(billId));
 
     expect((await billRow(t.billIds[0]!)).partyId).toBeNull();
     expect((await billRow(other.billIds[0]!)).partyId).toBeNull();
@@ -392,9 +338,8 @@ describe("finishing a table by sending the food still to come to the counter", (
     const other = await table([{ name: "Burger" }], "hold", [], ["12.00"]);
     await combine(t, other);
     expect(await allergyAnswer(t.partyId)).toBe("none");
-    const body = await collect(t.partyId, await bodyFor(t));
 
-    expect(await post(t.partyId, body)).toEqual({ status: 200, body: { state: "closed" } });
+    expect(await toCounter(t.partyId, other.billIds[0]!)).toEqual(movedTo(other.billIds[0]!));
 
     expect((await billRow(other.billIds[0]!)).partyId).toBeNull();
     const tickets = await ticketItemsWithBill(venue.db).where(
@@ -419,9 +364,8 @@ describe("finishing a table by sending the food still to come to the counter", (
     const merged = await inTx(venue, (tx) => VENUE_SERVICE.readPartyAllergy(tx, t.partyId));
     expect(merged.answer).toBe("allergies");
     expect(merged.guests.map((guest) => guest.who)).toEqual(["Green coat"]);
-    const body = await collect(t.partyId, await bodyFor(t));
 
-    expect(await post(t.partyId, body)).toEqual({ status: 200, body: { state: "closed" } });
+    expect(await toCounter(t.partyId, other.billIds[0]!)).toEqual(movedTo(other.billIds[0]!));
 
     expect((await billRow(other.billIds[0]!)).partyId).toBeNull();
     const tickets = await ticketItemsWithBill(venue.db).where(
@@ -437,15 +381,15 @@ describe("finishing a table by sending the food still to come to the counter", (
     await clearPartyAllergyForTest(venue.db, other.partyId);
     await combine(t, other);
     expect(await allergyAnswer(t.partyId)).toBeNull();
-    const body = await collect(t.partyId, await bodyFor(t));
     const both = { partyId: t.partyId, billIds: [t.billIds[0]!, other.billIds[0]!] };
     const before = await snapshot(both);
 
-    const answer = await post(t.partyId, body);
+    const answer = await toCounter(t.partyId, other.billIds[0]!);
 
     expect(answer.status).toBe(409);
-    expect(answer.body).toMatchObject({
-      error: { code: "allergy.unanswered", params: { partyId: t.partyId } },
+    expect(answer.json).toMatchObject({
+      code: "allergy.unanswered",
+      params: { partyId: t.partyId },
     });
     expect(await snapshot(both)).toEqual(before);
   });
@@ -473,213 +417,6 @@ describe("finishing a table by sending the food still to come to the counter", (
     expect(tickets.length).toBeGreaterThan(0);
     expect(tickets.every((item) => item.firedAt !== null)).toBe(true);
   });
-
-  it("refuses a set changed since it was read without moving anything", async () => {
-    const t = await table(
-      [{ name: "Burger" }, { name: "Water" }],
-      "fire",
-      [[2]],
-      ["12.00", "2.00"],
-    );
-    const body = await collect(t.partyId, await bodyFor(t));
-    expect(body.collect.bills).toHaveLength(2);
-    await serveAll(t, t.billIds[1]!);
-    const fresh = { ...body, expectedPartyRevision: await partyRevision(t.partyId) };
-    const before = await snapshot(t);
-
-    const answer = await post(t.partyId, fresh);
-
-    expect(answer.status).toBe(409);
-    expect(answer.body).toMatchObject({ error: { code: "party.unserved_dishes" } });
-    const dishes = (answer.body as { error: { params: { dishes: { billId: string }[] } } }).error
-      .params.dishes;
-    expect(dishes.map((dish) => dish.billId)).toEqual([t.billIds[0]]);
-    expect(await snapshot(t)).toEqual(before);
-  });
-
-  it("refuses a collection when no dish is left to serve, listing none", async () => {
-    const t = await table([{ name: "Burger" }], "fire", [], ["12.00"]);
-    await serveAll(t, t.billIds[0]!);
-    const body = {
-      ...(await bodyFor(t)),
-      collect: {
-        bills: [
-          { billId: t.billIds[0]!, expectedBillRevision: (await billRow(t.billIds[0]!)).revision },
-        ],
-      },
-    };
-    const before = await snapshot(t);
-
-    const answer = await post(t.partyId, body);
-
-    expect(answer.status).toBe(409);
-    expect(answer.body).toMatchObject({
-      error: { code: "party.unserved_dishes", params: { dishes: [] } },
-    });
-    expect(await snapshot(t)).toEqual(before);
-  });
-
-  it.each(["revision", "extra", "missing"] as const)(
-    "refuses a collection with a %s bill without moving anything",
-    async (fault) => {
-      const t = await table(
-        [{ name: "Burger" }, { name: "Water" }],
-        "fire",
-        [[2]],
-        ["12.00", "2.00"],
-      );
-      const body = await collect(t.partyId, await bodyFor(t));
-      if (fault === "revision") body.collect.bills[0]!.expectedBillRevision += 1;
-      if (fault === "extra")
-        body.collect.bills.push({ billId: randomUUID(), expectedBillRevision: 0 });
-      if (fault === "missing") body.collect.bills.pop();
-      const before = await snapshot(t);
-
-      const answer = await post(t.partyId, body);
-
-      expect(answer.status).toBe(409);
-      expect(answer.body).toMatchObject({ error: { code: "party.unserved_dishes" } });
-      expect(await snapshot(t)).toEqual(before);
-    },
-  );
-
-  it("replays the same collection", async () => {
-    const t = await table([{ name: "Burger" }], "fire", [], ["12.00"]);
-    const body = await collect(t.partyId, await bodyFor(t));
-    const answer = await post(t.partyId, body);
-    expect(answer).toEqual({ status: 200, body: { state: "closed" } });
-    const after = await snapshot(t);
-
-    expect(await post(t.partyId, body)).toEqual(answer);
-    expect(await snapshot(t)).toEqual(after);
-  });
-
-  it("refuses the same submission with other bills", async () => {
-    const t = await table(
-      [{ name: "Burger" }, { name: "Water" }],
-      "fire",
-      [[2]],
-      ["12.00", "2.00"],
-    );
-    const body = await collect(t.partyId, await bodyFor(t));
-    expect(await post(t.partyId, body)).toEqual({ status: 200, body: { state: "closed" } });
-    const after = await snapshot(t);
-
-    const answer = await post(t.partyId, {
-      ...body,
-      collect: { bills: body.collect.bills.slice(0, 1) },
-    });
-
-    expect(answer.status).toBe(409);
-    expect(answer.body).toMatchObject({ error: { code: "submission.id_reused" } });
-    expect(await snapshot(t)).toEqual(after);
-  });
-
-  it("fingerprints the bills by value, not by the order they were sent", async () => {
-    const t = await table(
-      [{ name: "Burger" }, { name: "Water" }],
-      "fire",
-      [[2]],
-      ["12.00", "2.00"],
-    );
-    const body = await collect(t.partyId, await bodyFor(t));
-    const answer = await post(t.partyId, body);
-    expect(answer).toEqual({ status: 200, body: { state: "closed" } });
-
-    expect(
-      await post(t.partyId, { ...body, collect: { bills: [...body.collect.bills].reverse() } }),
-    ).toEqual(answer);
-  });
-
-  it.each([
-    ["collect", (body: Record<string, unknown>) => ({ ...body, cancellations: [] })],
-    [
-      "approver",
-      (body: Record<string, unknown>) => ({
-        ...body,
-        approver: { personId: randomUUID(), pin: "1234" },
-      }),
-    ],
-    ["submissionId", (body: Record<string, unknown>) => ({ ...body, submissionId: undefined })],
-    ["collect", (body: Record<string, unknown>) => ({ ...body, collect: { bills: [] } })],
-    [
-      "collect",
-      (body: Record<string, unknown>) => {
-        const bills = (body.collect as { bills: unknown[] }).bills;
-        return { ...body, collect: { bills: [bills[0], bills[0]] } };
-      },
-    ],
-    ["collect", (body: Record<string, unknown>) => ({ ...body, collect: [] })],
-    [
-      "billId",
-      (body: Record<string, unknown>) => ({
-        ...body,
-        collect: { bills: [{ billId: "nope", expectedBillRevision: 0 }] },
-      }),
-    ],
-  ])("refuses a collection in the wrong shape, naming %s", async (field, change) => {
-    const t = await table([{ name: "Burger" }], "fire", [], ["12.00"]);
-    const body = await collect(t.partyId, await bodyFor(t));
-    const before = await snapshot(t);
-
-    const answer = await post(t.partyId, change(body));
-
-    expect(answer.status).toBe(400);
-    expect(answer.body).toMatchObject({
-      error: { code: "management.request_invalid", params: { field } },
-    });
-    expect(await snapshot(t)).toEqual(before);
-  });
-
-  it("keeps the outstanding bill refusal first", async () => {
-    const t = await table([{ name: "Burger" }], "fire", [], [null]);
-    const body = {
-      ...(await bodyFor(t)),
-      collect: { bills: [{ billId: t.billIds[0]!, expectedBillRevision: 0 }] },
-    };
-    const before = await snapshot(t);
-
-    expect(await post(t.partyId, body)).toMatchObject({
-      status: 409,
-      body: { error: { code: "party.bill_outstanding" } },
-    });
-    expect(await snapshot(t)).toEqual(before);
-  });
-
-  it("leaves a bill whose food to come has no kitchen ticket with the party", async () => {
-    const t = await table(
-      [{ name: "Burger" }, { name: "Coffee" }],
-      "fire",
-      [[2]],
-      ["12.00", "1.50"],
-    );
-    // Coffee is routed to no preparation, so its bill has nothing for a kitchen to send.
-    expect(await snapshot({ ...t, billIds: [t.billIds[1]!] })).toMatchObject({ tickets: [] });
-    const body = await collect(t.partyId, await bodyFor(t));
-    expect(body.collect.bills).toHaveLength(2);
-
-    expect(await post(t.partyId, body)).toEqual({ status: 200, body: { state: "closed" } });
-
-    expect((await billRow(t.billIds[0]!)).partyId).toBeNull();
-    expect((await billRow(t.billIds[1]!)).partyId).toBe(t.partyId);
-    const waiting = await listCounterWaiting({ db: venue.db });
-    expect(waiting.map((order) => order.id)).toContain(t.billIds[0]);
-    expect(waiting.map((order) => order.id)).not.toContain(t.billIds[1]);
-  });
-
-  it("refuses a collection with no kitchen work", async () => {
-    const t = await table([{ name: "Coffee" }], "fire", [], ["1.50"]);
-    const body = await collect(t.partyId, await bodyFor(t));
-    const before = await snapshot(t);
-
-    const answer = await post(t.partyId, body);
-
-    expect(answer.status).toBe(400);
-    expect(answer.body).toMatchObject({
-      error: { code: "management.request_invalid", params: { field: "collect" } },
-    });
-    expect(await snapshot(t)).toEqual(before);
-  });
 });
 
 /**
@@ -706,52 +443,6 @@ async function withZones<T>(zones: string[] | null, fn: () => Promise<T>): Promi
     await inTx(venue, (tx) => setProfileServiceAccess(tx, profileId, prior!));
   }
 }
-
-/** A table in the tables zone that took in, as a separate bill, a party's bill paid in `elsewhere`. */
-async function tableWithBillFromElsewhere() {
-  const t = await table([{ name: "Burger" }], "fire", [], ["12.00"]);
-  const other = await table([{ name: "Burger" }], "fire", [], [null]);
-  await inTx(venue, (tx) => VENUE_SERVICE.retargetOrderContext(tx, other.billIds[0]!, elsewhere));
-  await pay(other.billIds[0]!, "12.00");
-  await combine(t, other);
-  const both = { partyId: t.partyId, billIds: [t.billIds[0]!, other.billIds[0]!] };
-  const body = await collect(t.partyId, await bodyFor(both));
-  expect(body.collect.bills).toHaveLength(2);
-  return { t: both, body };
-}
-
-describe("who may send a finishing table's food to the counter", () => {
-  it("refuses a collection naming a bill outside the profile's zones", async () => {
-    const { t, body } = await tableWithBillFromElsewhere();
-    const before = await snapshot(t);
-
-    const answer = await withZones([venue.tables.zoneId], () => post(t.partyId, body));
-
-    expect(answer).toMatchObject({
-      status: 403,
-      body: { error: { code: "service_zone.not_allowed" } },
-    });
-    expect(await snapshot(t)).toEqual(before);
-  });
-
-  it("serves it to a device allowed every bill's zone", async () => {
-    const { t, body } = await tableWithBillFromElsewhere();
-
-    const answer = await withZones([venue.tables.zoneId, elsewhere], () => post(t.partyId, body));
-
-    expect(answer).toEqual({ status: 200, body: { state: "closed" } });
-    expect((await billRow(t.billIds[1]!)).partyId).toBeNull();
-  });
-
-  it("serves it to a device with no zone limit", async () => {
-    const { t, body } = await tableWithBillFromElsewhere();
-
-    const answer = await withZones(null, () => post(t.partyId, body));
-
-    expect(answer).toEqual({ status: 200, body: { state: "closed" } });
-    expect((await billRow(t.billIds[1]!)).partyId).toBeNull();
-  });
-});
 
 async function get(path: string) {
   const response = await venue.app.request(path, { headers: { cookie: venue.cookie.staff } });
@@ -826,10 +517,7 @@ describe("a bill sent to the counter waits there until handed over", () => {
       });
       const personId = venue.staffId;
       const sessionId = await openTillSession(venue.db, { deviceId, personId });
-      expect(await post(t.partyId, await collect(t.partyId, await bodyFor(t)))).toEqual({
-        status: 200,
-        body: { state: "closed" },
-      });
+      expect(await toCounter(t.partyId, billId)).toEqual(movedTo(billId));
       await inTx(venue, async (tx) => {
         const screen = (await VENUE_SERVICE.readDeviceKitchenScreens(tx, deviceId)).find(
           (entry) => entry.kind === "pass",
@@ -890,7 +578,7 @@ describe("a bill sent to the counter waits there until handed over", () => {
         departmentId,
       ] as const;
     });
-    const send = (zoneId: string, path: string, body: Record<string, unknown> = {}) =>
+    const sendFrom = (zoneId: string, path: string, body: Record<string, unknown> = {}) =>
       withZones([zoneId], async () =>
         venue.app.request(path, {
           method: "POST",
@@ -898,14 +586,13 @@ describe("a bill sent to the counter waits there until handed over", () => {
           body: JSON.stringify({ submissionId: randomUUID(), ...body }),
         }),
       );
-    const act = (zoneId: string, action: string) => send(zoneId, `/api/orders/${billId}/${action}`);
+    const act = (zoneId: string, action: string) =>
+      sendFrom(zoneId, `/api/orders/${billId}/${action}`);
     const onTable = await act(pickup.id, "reprint");
     expect(onTable.status).toBe(403);
     expect(await onTable.json()).toMatchObject({ error: { code: "service_zone.not_allowed" } });
 
-    const finish = await collect(t.partyId, await bodyFor(t));
-    expect(await post(t.partyId, finish)).toEqual({ status: 200, body: { state: "closed" } });
-    expect(await post(t.partyId, finish)).toEqual({ status: 200, body: { state: "closed" } });
+    expect(await toCounter(t.partyId, billId)).toEqual(movedTo(billId));
 
     const waitingIn = (zoneId: string) => counterWaitingIn(zoneId, billId);
     const shownOnPass = (zoneId: string) =>
@@ -950,7 +637,7 @@ describe("a bill sent to the counter waits there until handed over", () => {
     expect(note.status).toBe(200);
     const station = await inTx(venue, (tx) => createStation(tx, { name: "Pickup grill" }));
     const [line] = await topLines([billId]);
-    const moved = await send(pickup.id, `/api/working-orders/${billId}/lines/move-station`, {
+    const moved = await sendFrom(pickup.id, `/api/working-orders/${billId}/lines/move-station`, {
       lineIds: [line!.id],
       stationId: station.id,
       expectedEdit: null,
@@ -1061,8 +748,7 @@ describe("a bill sent to the counter waits there until handed over", () => {
     await pay(billId, "12.00");
     const { label, orderNumber } = await billRow(billId);
     expect(label).not.toBeNull();
-    const body = await collect(t.partyId, await bodyFor(t));
-    expect(await post(t.partyId, body)).toEqual({ status: 200, body: { state: "closed" } });
+    expect(await toCounter(t.partyId, billId)).toEqual(movedTo(billId));
 
     const shown = await whereItShows(billId, item!.id, orderNumber);
     expect(shown.screen).toHaveLength(1);
@@ -1143,13 +829,12 @@ describe("sending a paid bill to the counter changes nothing filed", () => {
     await inTx(venue, (tx) =>
       setPartyName(tx, { partyId: t.partyId, name: "Ann", expectedPartyRevision }),
     );
-    const body = await collect(t.partyId, await bodyFor(t));
     const before = await filed(t.billIds);
     expect(before.records.length).toBeGreaterThan(0);
     expect(before.sales.some((sale) => sale.receiptTradingName !== null)).toBe(true);
     expect(before.receipts.every((receipt) => receipt.status === 200)).toBe(true);
 
-    expect(await post(t.partyId, body)).toEqual({ status: 200, body: { state: "closed" } });
+    expect(await toCounter(t.partyId, t.billIds[0]!)).toEqual(movedTo(t.billIds[0]!));
 
     expect(await billRow(t.billIds[0]!)).toMatchObject({ partyId: null, billName: "Ann" });
     expect(await filed(t.billIds)).toEqual(before);
@@ -1222,10 +907,9 @@ describe("a full invoice's guests line follows the bill's party (A1033)", () => 
     const t = await table([{ name: "Burger" }], "fire", [], [null]);
     await seatGuests(t.partyId, 4);
     await payAsFullInvoice(t.billIds[0]!, 1200);
-    const body = await collect(t.partyId, await bodyFor(t));
     expect(await guestsOf(t.billIds[0]!)).toBe(4);
 
-    expect(await post(t.partyId, body)).toEqual({ status: 200, body: { state: "closed" } });
+    expect(await toCounter(t.partyId, t.billIds[0]!)).toEqual(movedTo(t.billIds[0]!));
 
     expect(await guestsOf(t.billIds[0]!)).toBeUndefined();
   });
@@ -1236,12 +920,10 @@ describe("a full invoice's guests line follows the bill's party (A1033)", () => 
     await serveAll(t, t.billIds[1]!);
     await payAsFullInvoice(t.billIds[0]!, 1200);
     await payAsFullInvoice(t.billIds[1]!, 200);
-    const body = await collect(t.partyId, await bodyFor(t));
-    expect(body.collect.bills.map((bill) => bill.billId)).toEqual([t.billIds[0]]);
     expect(await guestsOf(t.billIds[0]!)).toBeUndefined();
     expect(await guestsOf(t.billIds[1]!)).toBeUndefined();
 
-    expect(await post(t.partyId, body)).toEqual({ status: 200, body: { state: "closed" } });
+    expect(await toCounter(t.partyId, t.billIds[0]!)).toEqual(movedTo(t.billIds[0]!));
 
     expect(await guestsOf(t.billIds[0]!)).toBeUndefined();
     expect(await guestsOf(t.billIds[1]!)).toBe(4);

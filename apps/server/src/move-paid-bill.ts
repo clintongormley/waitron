@@ -45,7 +45,7 @@ export async function movePaidBillToCounter(
   await recheckDevice(last ? partyId : null);
   await requireRelocatableBillEditors(tx, [billId], operatorId, expectedEdits);
 
-  await releaseHeldWorkOf(tx, cfg, partyId, [billId], operatorId, attendance);
+  await releaseHeldWorkOf(tx, cfg, partyId, billId, operatorId, attendance);
   await moveSettledBillToCounter(tx, cfg, billId, { partyId }, expectedEdits[0]!, operatorId);
   if (last) {
     const edits = [];
