@@ -94,7 +94,7 @@ export interface FinishRefund {
 }
 
 /** `open` when a bill comes to less than its payments on account and what was already given back: it
- * stays reopened, and the table open, until its refund closes it. */
+ * stays reopened until its refund closes it, and the table open until Finish is asked again. */
 export type FinishPartyAnswer = { state: "closed" | "open"; refunds?: FinishRefund[] };
 
 export async function finishPartyService(

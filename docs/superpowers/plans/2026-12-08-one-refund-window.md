@@ -2646,7 +2646,7 @@ row (watcher, 16 Dec 10:57); this PR reuses it in the payments sheet and the ref
   for a refund through this route); `apps/till/src/widgets/bill-payments-sheet.ts` and
   `bill-refund-dialog.ts` (the advance's row is lane F's **Paid in advance** row, reused as it is, not
   built here; its ⋮ step has Refund only; Waitron's default pick stays
-  cash first, then the newest card, then an advance); delete `bill_refund.excess_on_advance`
+  cash first, then the newest card, then an advance _(24 December 2026: on a reopened bill the order is A2353's: see the note at frame 4 of the 8 December spec.)_); delete `bill_refund.excess_on_advance`
 - Refunding an advance on a reopened bill is allowed (O19, §0) and is lane F's to build, not this PR's.
 - Test: `apps/server/src/advance-corrections.test.ts` (or lane F's PR 3 file), `bill-refunds.card.test.ts`,
   `bill-payments-sheet.test.ts`, `bill-refund-dialog.test.ts`

@@ -146,6 +146,7 @@ Either one closes Bill 1 at €50.00.
   1. a cash payment, if there is one (the drawer opens; no card company, no fees);
   2. otherwise the newest card payment;
   3. a payment with its own receipt only when nothing else can take the refund.
+     _(24 December 2026: on a reopened bill the order is A2353's: see the note at frame 4 of `2026-12-08-one-refund-window-design.md`.)_
 
   The other payments are listed under it, and a tap on one chooses it instead, for when the guests
   say whose money it is. With one payment there is nothing to choose. The rest is the existing

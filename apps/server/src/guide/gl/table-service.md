@@ -766,7 +766,8 @@ venda con impresora de tíckets.
 En **Devolución**, escolle unha conta cun importe pagado de máis para devolver a diferenza.
 Se só hai unha, a xanela de devolución ábrese directamente.
 Se parte da diferenza está nun pagamento co seu propio tícket ou factura, só a podes devolver.
-A mesa segue aberta ata que o fas e entón péchase soa.
+A mesa segue aberta ata que o fas. Se non se pecha soa despois da devolución, escolle de novo
+**Pecha a mesa**.
 
 Se os clientes van agardar e recoller a comida no mostrador, escolle **⋮ → Move esta conta → O
 mostrador**. Podes mover así unha conta pagada mentres quede comida da cociña por servir. Unha

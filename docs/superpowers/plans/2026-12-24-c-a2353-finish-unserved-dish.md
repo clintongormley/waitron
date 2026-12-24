@@ -59,11 +59,11 @@ The box review (`receipts/a2353/box-review.md`) found three cases the route abov
 
 The walk of the till against a real box found one more. "Refunded €7.80 in cash." disappeared after about a tenth of a second, when the table closed by itself. It now stays at the top of the next screen, and the window for a receipt that was not delivered opens even when the table closes first, unless another table is open by then, when the message at the top says it instead (`till-bill-refund.ts`, `refund-outcome.ts`, `till-app.ts`).
 
-**After #7098 (A2335) landed.** Finish now shows amounts for a paid set menu before the press. That quote and the press use one rule, `readFinishMoney` (`finish-party-service.ts`):
+**After #7098 (A2335) landed.** Finish now shows amounts from the box before the press, for a paid set menu and, since #7117 (A2377), for a bill where a free dish holds a share of the price. That quote and the press use one rule, `readFinishMoney` (`finish-party-service.ts`):
 
 - Money on a payment on account is quoted and given back: 19.00 on account + 2.00, 19.00 not served, offers 19.00.
 - A booking's payment is still refused with `advance.exceeds_bill`, but only when the booking alone is more than what is left. #7098's quote counted the guest's payments on account too.
-- A dish already part refunded is refused with `bill.dish_holds_goodwill` in the quote as well, on every bill. The till shows that sentence and offers to keep the charge.
+- A dish already part refunded is refused with `bill.dish_holds_goodwill` in the quote as well, on every bill the box quotes. The till shows that sentence and offers to keep the charge.
 - The box no longer answers a quote with `bill.overpaid`. The till still words it, because a check from #7098 pins that.
 
 One check from #7098 changed, as "Outcome" and "Route" step 1 require: an advance of 10.00 above a 6.00 meal is now quoted and refunded, not refused (`finish-party-discounts.test.ts`).
@@ -132,8 +132,8 @@ On the till, against made-up box answers: 7.80 offered, one Refund press and the
 
 ## Limits
 
-- **Phone payments at a table are not on this base** (lane I's branches). I took reader payments and changed their rows to a guest's, with the database guard lifted. That tests the refund, not SumUp and not how a phone payment is taken.
-- The till was never run against a real box, and the two-bill sheet was not run on the till.
+- Phone payments were tested with a stand-in for the provider, not SumUp itself.
+- A dish ordered while the refund waits does not get the bill's discount.
 - After a refused filing, pressing Finish by hand says "A bill for this table is still unpaid." until the box files. That is today's sentence for any open bill (question 3).
 - While a card refund has no answer, the sheet shows Refund and Keep greyed.
 - A device that may not refund to a card still offers less at Finish than the bill is over, as today.

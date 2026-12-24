@@ -5,7 +5,7 @@ Branch `fix/c-a2333-second-advance-refund`, planned from main `280095271b`, buil
 
 ## Outcome
 
-The box accepts more than one refund of the same advance on a reopened bill. The till's refund window does not offer an advance yet (`till-bill-refund.ts:91-104` leaves it out; planned in `2026-12-08-f-overpaid-advance-correction.md`), so staff gain nothing to press until that step is built. When the money is right the bill closes by itself, and the advance's receipt is corrected once, for everything given back.
+The box accepts more than one refund of the same advance on a reopened bill. The till's refund window does not offer an advance yet (`till-bill-refund.ts:91-104` leaves it out; planned in `2026-12-08-f-overpaid-advance-correction.md`), so staff gain nothing to press until that step is built. When the money is right the bill closes by itself, and the advance's receipt is corrected once, for everything given back. _24 December 2026: since A2353 the refund window offers an advance on a reopened bill._
 
 **Today (ran, `apps/server`, cash):** a Grill for two and a Burger, €40.00 paid as an advance, the rest in cash, bill reopened. Take €20.00 off the Grill, refund €5.00 of the advance: accepted. Take €5.00 off the Burger, refund €5.00 more of the advance: refused, `invoice_correction.already_open`, "A refund on this receipt is already under way", though none is. The bill stays open, €20.00 overpaid.
 
@@ -142,7 +142,7 @@ Golden huella and inmutabilidad stay unedited.
 
 ## Limits
 
-- The till works out what an advance has left from the server's `left`, which does not leave out a refund waiting for the close. Nothing offers that refund yet; correct `left` when the till step is built.
+- The till works out what an advance has left from the server's `left`, which does not leave out a refund waiting for the close. Nothing offers that refund yet; correct `left` when the till step is built. _24 December 2026: since A2353 the refund window offers it. Correcting `left` is still to do, in lane F's plan, 3a-ii._
 - The check on goodwill can still be missed, read and not run: `vat_rate.unavailable`, when a dish has no VAT rate. `sale.correction_unsupported` and `sale.correction_history_unusable` also come first, but there the close itself is refused for the same reason. Not fixed here.
 - The alert for a refused close names the money given back when the close was last refused. After a further refund that leaves the bill still to be settled, it keeps the earlier amount until the next refused close.
 - After a VAT rate change, a reopened bill holding goodwill refuses even a harmless cut, and refuses to close (`bill.dish_holds_goodwill`). So it was at `f456a40995` (ran by the final reader); now in `docs/backlog/fiscal.md`.
