@@ -12,6 +12,9 @@ export const PRECEDENCE = [
   "overdue",
   "unavailable",
   "fire",
+  "calling",
+  "allergy",
+  "sat_down",
   "bill",
   "table-warning",
   "not-sent",
@@ -56,6 +59,7 @@ export function tableStates(table: FloorTable, now: number): TableStateKind[] {
   if (band === "overdue") active.add("overdue");
   if (has("held_unavailable")) active.add("unavailable");
   if (fire) active.add("fire");
+  for (const kind of ["calling", "sat_down", "allergy"] as const) if (has(kind)) active.add(kind);
   if (has("bill_requested")) active.add("bill");
   if (has("ready") || table.readyToServe > 0) active.add("ready");
   if (has("no_order_yet") || has("quiet_table")) active.add("table-warning");

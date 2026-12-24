@@ -934,6 +934,86 @@ describe("the floor's attention signals", () => {
     expect(await floorRow(v, table2)).toMatchObject({ pendingToServe: 0, readyToServe: 0 });
   });
 
+  it.each([true, false])("ends calls and replies on Finish with clearing %s", async (clearing) => {
+    const v = await setupPartyVenue(suite.db);
+    await inTx(v, (tx) => setNeedsClearingInEveryDepartment(tx, clearing));
+    const table = await v.table("Table 2");
+    const { partyId } = await seat(v, table);
+    const finish = { partyId, ...(await commandFor(v, partyId)) };
+    const at = "2026-12-23T12:00:00.000Z";
+    await inTx(v, async (tx) => {
+      await tx
+        .update(diningTables)
+        .set(clearing ? { callingAt: at } : { onMyWayAt: at })
+        .where(eq(diningTables.id, table));
+      await finishTable(tx, finish);
+      const [left] = await tx.select().from(diningTables).where(eq(diningTables.id, table));
+      expect(left).toMatchObject({ callingAt: null, onMyWayAt: null });
+    });
+  });
+
+  it("keeps the original On my way time when guests move", async () => {
+    const v = await setupPartyVenue(suite.db);
+    const table = await v.table("Table 2");
+    const target = await v.table("Table 8");
+    const { partyId } = await seat(v, table);
+    const moving = await commandFor(v, partyId);
+    const onMyWayAt = "2026-12-23T12:00:00.000Z";
+    await inTx(v, async (tx) => {
+      await tx.update(diningTables).set({ onMyWayAt }).where(eq(diningTables.id, table));
+      await moveGuests(tx, v.cfg, partyId, target, { ...moving, otherPartyId: null });
+      const [to] = await tx.select().from(diningTables).where(eq(diningTables.id, target));
+      expect(to).toMatchObject({ callingAt: null, onMyWayAt });
+      const [left] = await tx.select().from(diningTables).where(eq(diningTables.id, table));
+      expect(left!.onMyWayAt).toBeNull();
+    });
+  });
+
+  it("moves the waiting call to the new table and leaves none behind", async () => {
+    const v = await setupPartyVenue(suite.db);
+    const table = await v.table("Table 2");
+    const target = await v.table("Table 8");
+    const { partyId } = await seat(v, table);
+    const moving = await commandFor(v, partyId);
+    const callingAt = "2026-12-23T12:00:00.000Z";
+    await inTx(v, async (tx) => {
+      await tx.update(diningTables).set({ callingAt }).where(eq(diningTables.id, table));
+      await moveGuests(tx, v.cfg, partyId, target, { ...moving, otherPartyId: null });
+    });
+    const call = { kind: "calling", dueAt: callingAt };
+    expect((await floorRow(v, target)).signals).toContainEqual(call);
+    expect((await floorRow(v, table)).signals).not.toContainEqual(call);
+  });
+
+  it("keeps the oldest seating and allergy jobs when joining parties", async () => {
+    const v = await setupPartyVenue(suite.db);
+    const table = await v.table("Table 2");
+    const other = await v.table("Table 8");
+    const into = await seat(v, table);
+    const from = await seat(v, other);
+    const joining = {
+      ...(await commandFor(v, into.partyId)),
+      otherPartyId: from.partyId,
+      expectedOtherPartyRevision: await revisionOf(v, from.partyId),
+    };
+    const early = "2026-12-23T12:00:00.000Z";
+    const late = "2026-12-23T12:05:00.000Z";
+    await inTx(v, async (tx) => {
+      await tx
+        .update(parties)
+        .set({ satDownAt: early, allergyJobAt: early })
+        .where(eq(parties.id, from.partyId));
+      await tx.update(parties).set({ satDownAt: late }).where(eq(parties.id, into.partyId));
+      await joinTables(tx, v.cfg, into.partyId, other, joining);
+    });
+    expect((await floorRow(v, table)).signals).toEqual(
+      expect.arrayContaining([
+        { kind: "sat_down", dueAt: early },
+        { kind: "allergy", dueAt: early },
+      ]),
+    );
+  });
+
   it("shows a table that needs clearing, with no party at it", async () => {
     const v = await setupPartyVenue(suite.db);
     await inTx(v, (tx) => setNeedsClearingInEveryDepartment(tx, true));

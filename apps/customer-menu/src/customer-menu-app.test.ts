@@ -1158,12 +1158,27 @@ it("chooses by number and name, reopens from the table and follows a moved bill 
   });
   const replies: (() => void)[] = [];
   let delayedRead = false;
+  let movedName = "Window";
   const bills = [
     { billId: "a", number: 1, name: "Alex" },
     { billId: "b", number: 2, name: "Sam" },
   ];
   const reads: string[] = [];
-  vi.spyOn(window, "fetch").mockImplementation(async (url) => {
+  let call = "none";
+  let billRequested = false;
+  const posts: RequestInit[] = [];
+  vi.spyOn(window, "fetch").mockImplementation(async (url, init) => {
+    if (url === "/_order/api/call") {
+      posts.push(init!);
+      if (posts.length <= 2)
+        await new Promise<void>((resolve) => {
+          replies.push(resolve);
+        });
+      if (posts.length === 1 || posts.length === 3) return new Response(null, { status: 503 });
+      if (posts.length === 2) call = "calling";
+      else billRequested = true;
+      url = "/_order/api/table/a";
+    }
     if (url === "/_order/api/visits") return Response.json({ pass: code });
     if (url === "/_order/api/live/garden")
       return Response.json({
@@ -1179,14 +1194,17 @@ it("chooses by number and name, reopens from the table and follows a moved bill 
       });
     const bill = bills.find((b) => url === "/_order/api/table/" + b.billId);
     const movedAlone = bill?.billId === "a";
-    const response = Response.json({
-      table: { name: movedAlone ? "Window" : "Patio", area: "Garden" },
+    const snapshot = {
+      table: { name: movedAlone ? movedName : "Patio", area: "Garden" },
       ordering: { state: "open" },
       place: "garden",
       bills: movedAlone ? [bill] : bills,
       movedAlone,
-      bill: bill && { ...bill, ...emptyBill },
-    });
+      call,
+      billRequested,
+      bill: bill && { ...bill, ...emptyBill, total: "6.00", owed: "6.00" },
+    };
+    const response = Response.json(init?.method === "POST" ? { table: snapshot } : snapshot);
     if (delayed) {
       const read = response.json.bind(response);
       response.json = async () => {
@@ -1241,4 +1259,55 @@ it("chooses by number and name, reopens from the table and follows a moved bill 
   await expect.element(page.getByText("Window")).toBeVisible();
   expect(page.getByRole("button", { name: /Window/ }).query()).toBeNull();
   expect(question.query()).toBeNull();
+  const waiter = page.getByRole("button", { name: "Call waiter" });
+  await expect.element(waiter, { timeout: 2000 }).toBeVisible();
+  await waiter.click();
+  await page.getByRole("tab", { name: "Our order" }).click();
+  await expect.element(waiter, { timeout: 1000 }).toHaveAttribute("aria-busy", "true");
+  const before = reads.length;
+  movedName = "Terrace";
+  await vi.advanceTimersByTimeAsync(10000);
+  expect(reads.length).toBeGreaterThan(before);
+  await expect.element(page.getByText("Terrace", { exact: true })).toBeVisible();
+  await expect.element(waiter).toHaveAttribute("aria-busy", "true");
+  replies[2]!();
+  const failed = page.getByRole("alert").getByText("Request unsuccessful, please try again.");
+  await expect.element(failed).toBeVisible();
+  movedName = "Window";
+  await vi.advanceTimersByTimeAsync(10000);
+  await expect.element(page.getByText("Window", { exact: true })).toBeVisible();
+  await expect.element(failed).toBeVisible();
+  await waiter.click();
+  await vi.advanceTimersByTimeAsync(10000);
+  const root = page.getByText("Garden", { exact: true }).element().getRootNode() as ShadowRoot;
+  const live = root.querySelector('article > .order-announcement[role="status"]');
+  expect(live).toHaveTextContent(/^$/);
+  const tab = page.getByRole("tab", { name: "Our order" });
+  (tab.element() as HTMLElement).focus();
+  expect(tab.element().matches(":focus")).toBe(true);
+  replies[3]!();
+  await expect.element(page.getByText("Calling a waiter", { exact: true }).first()).toBeVisible();
+  expect(live).toHaveTextContent("Calling a waiter");
+  expect(tab.element().matches(":focus")).toBe(true);
+  expect(posts[1]?.method).toBe("POST");
+  expect(new Headers(posts[1]?.headers).get("Authorization")).toBe("Bearer " + code);
+  expect(JSON.parse(String(posts[1]?.body))).toEqual({ what: "waiter", billId: "a" });
+  call = "coming";
+  await page.getByRole("tab", { name: "Our order" }).click();
+  await expect.element(page.getByText("A waiter is on the way").first()).toBeVisible();
+  expect(live).toHaveTextContent("A waiter is on the way");
+  const ask = page.getByRole("button", { name: "Ask for the bill" });
+  expect(
+    (ask.element().getRootNode() as ShadowRoot).host.closest("wt-foot-button-bar"),
+  ).not.toBeNull();
+  await ask.click();
+  await expect.element(failed).toBeVisible();
+  expect(failed.element().closest("wt-foot-button-bar")).toBe(
+    (ask.element().getRootNode() as ShadowRoot).host.closest("wt-foot-button-bar"),
+  );
+  await ask.click();
+  await expect.element(page.getByText("Bill requested").first()).toBeVisible();
+  expect(live).toHaveTextContent("Bill requested");
+  expect(JSON.parse(String(posts[3]?.body))).toEqual({ what: "bill", billId: "a" });
+  expect(page.getByRole("button", { name: "Pay" }).query()).toBeNull();
 });

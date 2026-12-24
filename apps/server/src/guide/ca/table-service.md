@@ -809,6 +809,13 @@ comanda.
 Al tauler, obre **Taules** d’un departament que pren comandes a taula. Fixa un temps d’espera a
 **Encara sense comanda** o tria **Desactivat** per desactivar l’avís. Tria **Desa**.
 
+## Respon quan et criden des d’una taula {#guest-call}
+
+Pots respondre a la llista de **Taules**, al menú que s’obre en mantenir premuda una taula o a la part superior de la comanda.
+Toca **Ja vinc** al costat de **Cridant** per avisar els clients.
+Toca **OK** al costat de **Han segut** quan hagis vist el grup. Si apareix **Alerta d’al·lèrgia**,
+confirma les al·lèrgies amb els clients abans de tocar **OK** en aquesta alerta.
+
 ## Passa per la taula {#quiet-table}
 
 Cerca **Passa per la taula** a **Taules** quan fa estona que els clients asseguts no demanen res. Obre la taula per

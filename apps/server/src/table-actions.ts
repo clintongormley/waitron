@@ -1,3 +1,4 @@
+import { earliestTime } from "./time-order.js";
 import { and, asc, eq, inArray, isNotNull, ne } from "drizzle-orm";
 import {
   billDepartures,
@@ -70,7 +71,7 @@ import {
   partyZone,
   requireBillOfParty,
 } from "./parties.js";
-import { closePartyTables, leaveForClearing } from "./party-close.js";
+import { carryGuestCall, closePartyTables, leaveForClearing } from "./party-close.js";
 import type { OriginConfig, TradingContext } from "./trading-context.js";
 import type { OrderAttendance } from "./working-order-context.js";
 import type { ClosedZoneConfirmation } from "@waitron/module";
@@ -124,6 +125,7 @@ export async function moveGuests(
       options.zoneConfirmation,
     );
   const held = await memberTables(tx, partyId);
+  await carryGuestCall(tx, held, [toTableId]);
   if (table.holding !== null && table.holding !== partyId) {
     const combined = await combineAt(
       tx,
@@ -283,6 +285,8 @@ export async function combineParties(
       id: parties.id,
       guestCount: parties.guestCount,
       billRequestedAt: parties.billRequestedAt,
+      satDownAt: parties.satDownAt,
+      allergyJobAt: parties.allergyJobAt,
       name: parties.name,
     })
     .from(parties)
@@ -342,12 +346,9 @@ export async function combineParties(
     .update(parties)
     .set({
       guestCount: combinedGuests(fromParty.guestCount, intoParty.guestCount),
-      billRequestedAt:
-        fromParty.billRequestedAt === null ||
-        (intoParty.billRequestedAt !== null &&
-          intoParty.billRequestedAt < fromParty.billRequestedAt)
-          ? intoParty.billRequestedAt
-          : fromParty.billRequestedAt,
+      billRequestedAt: earliestTime(guests.flatMap((p) => p.billRequestedAt ?? [])) ?? null,
+      satDownAt: earliestTime(guests.flatMap((p) => p.satDownAt ?? [])) ?? null,
+      allergyJobAt: earliestTime(guests.flatMap((p) => p.allergyJobAt ?? [])) ?? null,
       name: intoParty.name ?? fromParty.name,
     })
     .where(eq(parties.id, into));

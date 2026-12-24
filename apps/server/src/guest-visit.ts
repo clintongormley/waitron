@@ -1,3 +1,4 @@
+import { setBillRequest } from "./bill-request.js";
 import type { FloorAnnotator } from "@waitron/module";
 import { guestBillBalance, guestTableHeader } from "./guest-table.js";
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
@@ -14,7 +15,7 @@ import { sha256Hex } from "@waitron/handover";
 
 import { readBillEditState } from "./bill-editing.js";
 import { readPartyFinishReadiness } from "./finish-party-service.js";
-import { partyFamily, partyRevision } from "./parties.js";
+import { bumpPartyRevision, partyFamily, partyRevision } from "./parties.js";
 import { readFamilyBills } from "./party-close.js";
 import { survivingParty } from "./party-allergy.js";
 
@@ -315,7 +316,14 @@ export function tableSummary(
   ring: KeyRing,
   booking?: NonNullable<FloorAnnotator["seating"]>["read"],
 ) {
-  return async (tx: Transaction, pass: string, at: Date, billId?: string, language?: string) => {
+  return async (
+    tx: Transaction,
+    pass: string,
+    at: Date,
+    billId?: string,
+    language?: string,
+    call?: "waiter" | "bill",
+  ) => {
     const visit = await resolveVisit(tx, ring, pass, at.getTime(), billId);
     if (visit.error !== undefined) return visit;
     const header = await guestTableHeader(tx, visit, at, undefined, booking);
@@ -326,6 +334,26 @@ export function tableSummary(
         : undefined;
     if (billId !== undefined && !chosen)
       return { status: 400, error: "request.invalid", field: "billId" } as const;
+    if (call && chosen && (chosen.billId !== billId || (call === "bill" && chosen.paid)))
+      return { status: 409, error: "bill.closed", billId } as const;
+    if (
+      call === "bill" &&
+      header.call !== "not_offered" &&
+      !header.billRequested &&
+      visit.partyId &&
+      visit.bills.some((b) => !b.paid)
+    ) {
+      await setBillRequest(tx, visit.partyId, true, at.toISOString());
+      await bumpPartyRevision(tx, visit.partyId);
+      header.billRequested = true;
+    }
+    if (call === "waiter" && header.call === "none") {
+      await tx
+        .update(diningTables)
+        .set({ callingAt: at.toISOString(), onMyWayAt: null })
+        .where(eq(diningTables.id, visit.tableId));
+      header.call = "calling";
+    }
     return {
       table: {
         ...(chosen && {

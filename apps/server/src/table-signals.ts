@@ -444,6 +444,8 @@ export async function readBillKitchen(
 /** What the floor read already knows of a seated party beyond {@link TableParty}. */
 export interface SeatedPartyFacts {
   fireDueAt?: string;
+  satDownAt?: string;
+  allergyJobAt?: string;
   /** Every bill of the party's family, abandoned ones included. */
   bills: readonly FamilyBill[];
   billRequestedAt: string | null;
@@ -534,20 +536,23 @@ export async function readPartySignals(
     for (const [groupId, lines] of held) {
       list.push({ kind: "held_unavailable", groupId, lineNames: lines.map(staffPresentationName) });
     }
-    const requestedAt = facts.get(party.id)!.billRequestedAt;
+    const { billRequestedAt: requestedAt, satDownAt, allergyJobAt } = facts.get(party.id)!;
     if (requestedAt !== null) list.push({ kind: "bill_requested", requestedAt });
+    if (satDownAt !== undefined) list.push({ kind: "sat_down", dueAt: satDownAt });
+    if (allergyJobAt !== undefined) list.push({ kind: "allergy", dueAt: allergyJobAt });
     signals.set(party.id, list);
   }
   return signals;
 }
 
-/** The table's signals: its party's signals, then whether it waits to be cleared. */
 export function tableSignals(
   partySignals: readonly TableSignal[] | undefined,
   needsClearingSince: string | null,
+  callingAt: string | null,
 ): TableSignal[] {
   return [
     ...(partySignals ?? []),
+    ...(callingAt === null ? [] : [{ kind: "calling" as const, dueAt: callingAt }]),
     ...(needsClearingSince === null
       ? []
       : [{ kind: "needs_clearing" as const, since: needsClearingSince }]),

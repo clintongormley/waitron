@@ -22,6 +22,7 @@ import {
 import {
   elapsedMinutes,
   readyByStation,
+  signalOf,
   tableWarning,
   type StationReady,
   type TableWarning,
@@ -32,6 +33,8 @@ import { orderLabel } from "../widgets/order-label.js";
 import type { FloorBookingMove } from "../widgets/floor-move-booking.js";
 import {
   answeringWarning,
+  warningAnswerDetail,
+  warningAnswerKey,
   warningReplies,
   warningReplyText,
   type WarningReply,
@@ -130,6 +133,7 @@ export function tableRow(
   job: TableRowJob,
   actions: RowActions,
   button: TemplateResult | typeof nothing,
+  extra?: TemplateResult[],
 ): TemplateResult {
   const { table, kind, name, marks } = job;
   const notSent = showsNotSent(job);
@@ -152,7 +156,7 @@ export function tableRow(
         )}</span
       >
     </button>
-    ${button === nothing ? nothing : html`<div class="floor-job-answers">${button}</div>`}
+    ${button === nothing ? nothing : html`<div class="floor-job-answers">${button}</div>`} ${extra}
   </li>`;
 }
 
@@ -271,6 +275,19 @@ export function floorStationList(
   </div>`;
 }
 
+function guestAnswer({ kind, table, name, text }: FloorOtherJob, actions: ListActions) {
+  const answer = actions.answer;
+  if (!answer || (kind !== "calling" && kind !== "sat_down" && kind !== "allergy")) return nothing;
+  const reply: WarningReply = { answer: "acknowledge", warning: signalOf(table.signals, kind)! };
+  const key = warningAnswerKey(warningAnswerDetail(table, reply));
+  return action(
+    warningReplyText(reply),
+    kind === "calling" ? name : `${text} · ${name}`,
+    () => answer(table, reply),
+    actions.offline || actions.answering.has(key),
+  );
+}
+
 function otherRows({ other }: Jobs, actions: ListActions) {
   return other.length === 0
     ? nothing
@@ -320,8 +337,19 @@ function otherRows({ other }: Jobs, actions: ListActions) {
                           actions.moveDelivery &&
                           table.movableDeliveries?.length
                         ? actionFor(t("floor.move_delivery"), () => actions.moveDelivery!(table))
-                        : nothing;
-            return tableRow(job, actions, button);
+                        : guestAnswer(job, actions);
+            return tableRow(
+              job,
+              actions,
+              button,
+              job.guestJobs?.map(
+                (extra) =>
+                  html` <div class="floor-job-answers floor-job-guest">
+                    <span class="floor-job-words">${jobWords(extra)}</span>
+                    ${guestAnswer(extra, actions)}
+                  </div>`,
+              ),
+            );
           },
         )}
       </ul> `;
@@ -502,6 +530,9 @@ export const floorJobListStyles = css`
   }
   .floor-job:is(
     [data-job="fire"],
+    [data-job="calling"],
+    [data-job="allergy"],
+    [data-job="sat_down"],
     [data-job="overdue"],
     [data-job="unavailable"],
     [data-job="table-warning"],
@@ -575,7 +606,19 @@ export const floorJobListStyles = css`
     grid-template-columns: subgrid;
     align-items: center;
   }
-  .floor-job-table + .floor-job-answers {
+  .floor-job:is([data-job="allergy"], [data-job="sat_down"], [data-job="calling"]) {
+    row-gap: 0;
+    &:has(> .floor-job-answers) .floor-job-table .floor-job-words {
+      align-self: end;
+    }
+  }
+  .floor-job-guest {
+    --job-color: var(--wt-color-warning);
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .floor-job-table + .floor-job-answers,
+  .floor-job-guest {
     grid-column: 2 / -1;
     padding-inline-start: 0;
   }

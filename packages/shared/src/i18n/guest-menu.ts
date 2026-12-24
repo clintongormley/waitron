@@ -28,6 +28,11 @@ dish.sent|Sent|Enviado|Enviat|Enviado
 dish.preparing|Being prepared|En preparación|En preparació|En preparación
 dish.ready|Ready|Listo|A punt|Listo
 dish.served|Served|Servido|Servit|Servido
+waiter|Call waiter|Llamar al camarero|Crida el cambrer|Chamar o camareiro
+calling|Calling a waiter|Llamando a un camarero|S’està cridant un cambrer|Chamando un camareiro
+coming|A waiter is on the way|Un camarero va de camino|Un cambrer ve de camí|Un camareiro vai de camiño
+askBill|Ask for the bill|Pedir la cuenta|Demana el compte|Pedir a conta
+requestedBill|Bill requested|Cuenta pedida|Compte demanat|Conta pedida
 whichBill|Which bill is yours?|¿Cuál es tu cuenta?|Quin és el teu compte?|Cal é a túa conta?
 billNumber|Bill {n}|Cuenta {n}|Compte {n}|Conta {n}
 ordersClosed|Online orders are closed|Los pedidos en línea están cerrados|Les comandes en línia estan tancades|Os pedidos en liña están pechados

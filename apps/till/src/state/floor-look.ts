@@ -10,7 +10,7 @@ import { formatDayLength } from "@waitron/shared";
 import type { TableState } from "../api/floor-api.js";
 import { countText, elapsedAgo, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
-import { heldChip } from "../widgets/signal-chips.js";
+import { heldChip, seatingText } from "../widgets/signal-chips.js";
 import { needsMovingToday } from "./floor-today.js";
 import {
   fireWarningAge,
@@ -76,6 +76,9 @@ export const FILL_OF: Partial<Record<MapKind, FloorMapFill>> = {
   forgotten: "danger",
   unavailable: "warning",
   fire: "warning",
+  calling: "warning",
+  sat_down: "warning",
+  allergy: "warning",
   bill: "bill",
   ready: "ready",
   "table-warning": "warning",
@@ -92,6 +95,9 @@ const FIXED_CUE: Partial<Record<MapKind, { icon: FloorCueIcon; text: StringKey }
   overdue: { icon: "floor-timer", text: "signal.wait_overdue" },
   unavailable: { icon: "floor-out", text: "floor.cue_out" },
   fire: { icon: "floor-fire", text: "floor.cue_fire" },
+  calling: { icon: "floor-timer", text: "signal.calling" },
+  sat_down: { icon: "floor-check", text: "signal.sat_down" },
+  allergy: { icon: "floor-out", text: "allergy.alert" },
   bill: { icon: "floor-bill", text: "floor.cue_bill" },
   "not-sent": { icon: "floor-unsent", text: "floor.unsent_mark" },
   waiting: { icon: "floor-timer", text: "floor.job_waiting" },
@@ -102,6 +108,7 @@ const FIXED_CUE: Partial<Record<MapKind, { icon: FloorCueIcon; text: StringKey }
 const FIXED_WORDS: Partial<Record<MapKind, StringKey>> = {
   forgotten: "floor.forgotten",
   overdue: "signal.wait_overdue",
+  allergy: "allergy.alert",
   bill: "signal.bill_requested",
   "not-sent": "floor.unsent_mark",
   waiting: "floor.job_waiting",
@@ -185,6 +192,10 @@ export function kindWords(kind: MapKind, members: readonly TableState[], now: nu
   const fixed = FIXED_WORDS[kind];
   if (fixed !== undefined) return t(fixed);
   switch (kind) {
+    case "calling":
+      return `${t("signal.calling")} · ${callAge(callStart(members), now)}`;
+    case "sat_down":
+      return seatingText(members.find((m) => signalOf(m.signals, kind))?.party?.guestCount);
     case "unavailable":
       return t("signal.unavailable").replace("{items}", () => unavailableDishes(members));
     case "fire":
@@ -304,6 +315,14 @@ function fireWordsWithAge(reminder: ReturnType<typeof oldestDueReminder>, now: n
     : `${words} · ${fireWarningAge(reminderDueAt(reminder), now)}`;
 }
 
+function callAge(since: number, now: number) {
+  return elapsedMinutes(since, now) === 0 ? t("station.just_now") : elapsedAgo(since, now);
+}
+
+function callStart(members: readonly TableState[]) {
+  return Math.min(...members.map((m) => stamp(signalOf(m.signals, "calling")?.dueAt)));
+}
+
 function oldestSignal(members: readonly TableState[], kind: "bill_requested" | "needs_clearing") {
   return Math.min(
     ...members.map(({ signals }) => {
@@ -355,6 +374,13 @@ export function floorJob(
         stamp(oldestLateDish(members, kind)?.waitingSince),
         now,
       );
+    case "calling":
+      return timedJob(t("signal.calling"), t("signal.calling"), callStart(members), now, callAge);
+    case "sat_down":
+    case "allergy": {
+      const text = kindWords(kind, members, now);
+      return { text, compact: text };
+    }
     case "bill":
       return timedJob(
         t("floor.job_bill"),
@@ -425,6 +451,8 @@ export function jobMinuteStart(
       return stamp(oldestLateDish([table], kind)?.waitingSince);
     case "bill":
       return oldestSignal([table], "bill_requested");
+    case "calling":
+      return callStart([table]);
     case "clearing":
       return oldestSignal([table], "needs_clearing");
     case "table-warning":
@@ -446,7 +474,13 @@ function fillOf(kinds: readonly MapKind[], members: readonly TableState[]): Floo
     // Collection leads the words, while the higher alerts still paint the table.
     const alert = kinds.find(
       (kind) =>
-        kind === "forgotten" || kind === "unavailable" || kind === "fire" || kind === "bill",
+        kind === "forgotten" ||
+        kind === "unavailable" ||
+        kind === "fire" ||
+        kind === "calling" ||
+        kind === "sat_down" ||
+        kind === "allergy" ||
+        kind === "bill",
     );
     return FILL_OF[alert ?? "ready"]!;
   }

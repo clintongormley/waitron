@@ -1,12 +1,19 @@
 import { type FloorChip, type FloorChipTone } from "@waitron/ui";
 import type { TableSignal } from "@waitron/shared";
-import { countText, t } from "../i18n/t.js";
+import { countText, elapsedAgo, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { minutesToFire } from "../state/release-reminder.js";
 import { warningLabel, warningWords } from "../state/table-signals.js";
 import type { TableStateKind } from "../state/table-precedence.js";
 
 type WaitBand = Extract<TableSignal, { kind: "long_wait" }>["band"];
+
+export function seatingText(guestCount: number | null | undefined) {
+  const label = t("signal.sat_down");
+  return guestCount == null
+    ? label
+    : `${label} · ${countText(guestCount, "seat.booking_guests_many", "seat.booking_guests_one")}`;
+}
 
 const WAIT_WORDS: Record<WaitBand, { words: StringKey; tone: FloorChipTone }> = {
   warm: { words: "floor.job_waiting", tone: "muted" },
@@ -22,10 +29,26 @@ const WAIT_WORDS: Record<WaitBand, { words: StringKey; tone: FloorChipTone }> = 
  */
 export function signalChips(
   signals: readonly TableSignal[],
-  { forgottenShown = false, now }: { forgottenShown?: boolean; now?: number } = {},
+  {
+    forgottenShown = false,
+    now,
+    guestCount,
+  }: { forgottenShown?: boolean; now?: number; guestCount?: number | null | undefined } = {},
 ): FloorChip[] {
   return signals.flatMap((signal): FloorChip[] => {
     switch (signal.kind) {
+      case "calling": {
+        const label = t("signal.calling");
+        const text =
+          now === undefined ? label : `${label} · ${elapsedAgo(Date.parse(signal.dueAt), now)}`;
+        return [{ key: signal.kind, text, tone: "warning", icon: "floor-timer" }];
+      }
+      case "sat_down": {
+        const text = seatingText(guestCount);
+        return [{ key: signal.kind, text, tone: "warning" }];
+      }
+      case "allergy":
+        return [{ key: signal.kind, text: t("allergy.alert"), tone: "warning" }];
       case "no_order_yet":
       case "quiet_table":
         return [
@@ -111,6 +134,10 @@ export function chipState(
     }
     case "held-unavailable":
       return "unavailable";
+    case "calling":
+    case "sat_down":
+    case "allergy":
+      return chip.key;
     case "bill-requested":
       return "bill";
     case "ready":

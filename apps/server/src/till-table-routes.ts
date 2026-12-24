@@ -6,6 +6,7 @@ import { and, eq, inArray, or, isNull } from "drizzle-orm";
 import {
   floorZones,
   diningTables,
+  parties,
   tableInService,
   type Transaction,
   withTransaction,
@@ -560,6 +561,35 @@ export function mountTillTableRoutes(
       await withTransaction(deps.db, async (tx) => {
         await checkZones(tx, session, [{ tableId }]);
         await checkQuietTable(tx, tableId, partyId, dueAt, Date.now());
+      });
+      return c.body(null, 204);
+    }),
+  );
+
+  app.post("/api/tables/:id/guest-job/answer", (c) =>
+    run(c, log, async () => {
+      const session = await requireSession(deps, c, { action: "take-orders" });
+      const tableId = requireTargetTable(c.req.param("id"), "tableId");
+      const body = asObject(await readRawJsonBody<unknown>(c));
+      const { kind } = body;
+      await withTransaction(deps.db, async (tx) => {
+        await checkZones(tx, session, [{ tableId }]);
+        if (kind === "calling") {
+          const at = new Date(requireShownDueAt(body.dueAt)).toISOString();
+          await tx
+            .update(diningTables)
+            .set({ callingAt: null, onMyWayAt: deps.clock.now().instant.toISOString() })
+            .where(and(eq(diningTables.id, tableId), eq(diningTables.callingAt, at)));
+          return;
+        }
+        if (kind !== "sat_down" && kind !== "allergy") throw invalid("kind");
+        const { partyId, dueAt } = shownWarning(body);
+        if ((await holderOf(tx, tableId)) !== partyId) return;
+        const field = kind === "sat_down" ? "satDownAt" : "allergyJobAt";
+        await tx
+          .update(parties)
+          .set({ [field]: null })
+          .where(and(eq(parties.id, partyId), eq(parties[field], dueAt)));
       });
       return c.body(null, 204);
     }),

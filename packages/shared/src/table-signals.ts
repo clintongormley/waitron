@@ -32,6 +32,9 @@ export type TableSignal =
   /** A held group holding a line whose product cannot be sold now, and those lines' staff names. */
   | { kind: "held_unavailable"; groupId: string; lineNames: string[] }
   | { kind: "bill_requested"; requestedAt: string }
+  | { kind: "sat_down"; dueAt: string }
+  | { kind: "allergy"; dueAt: string }
+  | { kind: "calling"; dueAt: string }
   | { kind: "no_order_yet"; dueAt: string }
   | { kind: "quiet_table"; dueAt: string }
   | { kind: "needs_clearing"; since: string };

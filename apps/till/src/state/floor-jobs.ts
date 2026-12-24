@@ -38,6 +38,7 @@ export interface FloorOtherJob {
   course?: string;
   /** The table's other jobs, drawn as small icons at the row's end. */
   marks: FloorJobMark[];
+  guestJobs?: FloorOtherJob[];
   /** A due booking's own row beside its table's row, which goes below every other job. */
   dueBookingRow?: true;
 }
@@ -204,9 +205,18 @@ export function floorJobs(tables: readonly TableState[], now: number) {
       group.some((member) => listed.get(member)!.includes(kind)),
     );
     const has = (kind: MapKind) => group.filter((member) => listed.get(member)!.includes(kind));
-    const marks = jobMarks(rest, has, now);
+    const guest = rest.filter(
+      (kind) => kind === "calling" || kind === "sat_down" || kind === "allergy",
+    );
+    const marks = jobMarks(
+      rest.filter((kind) => !guest.some((job) => job === kind)),
+      has,
+      now,
+    );
     const shown = group.length === 1 && table.today?.joinId == null ? shownName(table) : name;
     const row = otherJob(`table:${value}`, group, listed, top!, shown, now, marks);
+    if (guest.length)
+      row.guestJobs = guest.map((kind) => otherJob(kind, group, listed, kind, shown, now));
     other.push(row);
     if (showsNotSent(row)) for (const member of group) notSent.add(member);
     for (const member of group)

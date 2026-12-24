@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanupWidgets, mountWidget, tokenColour } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import { en, es } from "../i18n/strings.js";
 import "./till-floor-screen.js";
@@ -155,6 +155,93 @@ describe("till-floor-screen: the signals at a table", () => {
       words: "Fire the mains · 1 min ago",
       marks: [", Wants to pay"],
     });
+  });
+
+  it("keeps calls and allergies answerable with a forgotten and a sold-out dish", async () => {
+    const el = await mountFloor(
+      [
+        table({
+          timingBand: "forgotten",
+          signals: [
+            { kind: "held_unavailable", groupId: "g2", lineNames: ["Steak"] },
+            { kind: "calling", dueAt: past },
+            { kind: "allergy", dueAt: past },
+          ],
+        }),
+      ],
+      { canAnswerWarnings: true },
+    );
+    const row = el.shadowRoot!.querySelector('[data-job="forgotten"]')!;
+    expect(jobsOf(el, "t2").marks).toContain(", Sold out: tell the table");
+    expect(text(row)).toContain("Calling · 1 min ago");
+    expect(text(row)).toContain("Allergy alert");
+    const age = row.querySelector(".floor-job-guest .floor-job-time")!;
+    expect(getComputedStyle(age).color).toBe(tokenColour(el.shadowRoot!, "--wt-color-warning"));
+    expect(row.querySelector("wt-button")!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      age.getBoundingClientRect().bottom,
+    );
+    expect(words(row.querySelectorAll("wt-button"))).toEqual(["On my way", "OK"]);
+  });
+
+  it("keeps the allergy mark alongside the seating job", async () => {
+    const el = await mountFloor([
+      table({
+        signals: [
+          { kind: "sat_down", dueAt: past },
+          { kind: "allergy", dueAt: past },
+        ],
+      }),
+    ]);
+    expect(jobsOf(el, "t2")).toMatchObject({
+      words: "Allergy alert",
+    });
+    expect(text(el.shadowRoot!.querySelector('[data-job="allergy"]')!)).toContain(
+      "Sat down · 2 guests",
+    );
+  });
+
+  it("keeps the call age current in the tray even when dishes are ready", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"], now });
+    try {
+      const placed = table({ id: "t9", label: "9", party: null, today: today() });
+      const caller = table({
+        signals: [ready(["bar", "Bar", 1]), { kind: "calling", dueAt: past }],
+      });
+      const el = await mountFloor([placed, caller], { now: undefined });
+      expect(await tokenChips(el)).toContain("Calling · 1 min ago");
+      await vi.advanceTimersByTimeAsync(60_000);
+      await el.updateComplete;
+      expect(await tokenChips(el)).toContain("Calling · 2 min ago");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("shows the same call age in Jobs and on Home", async () => {
+    const caller = table({ party: null, signals: [{ kind: "calling", dueAt: past }] });
+    const el = await mountFloor([caller], { useFloorFooter: true, tablesAnswered: true });
+    expect(jobsOf(el, "t2").words).toBe("Calling · 1 min ago");
+    el.allZones = true;
+    await el.updateComplete;
+    const home = el.shadowRoot!.querySelector("wt-choice-tile[data-floor-overview-zone]");
+    expect(home).toHaveProperty("hint", "Calling 1 min ago");
+  });
+
+  it("shows the guest alerts together on the unplaced table", async () => {
+    const placed = table({ id: "t9", label: "9", party: null, today: today() });
+    const guestTable = table({
+      signals: [
+        { kind: "calling", dueAt: past },
+        { kind: "sat_down", dueAt: past },
+        { kind: "allergy", dueAt: past },
+      ],
+    });
+    const el = await mountFloor([placed, guestTable]);
+    expect(await tokenChips(el)).toEqual([
+      "Calling · 1 min ago",
+      "Allergy alert",
+      "Sat down · 2 guests",
+    ]);
   });
 
   it("shows the same chips on an unplaced table's token in the map's tray", async () => {

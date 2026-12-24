@@ -186,6 +186,7 @@ export async function listTablesWithState(
     pending_deliveries: number;
     movable_deliveries: string | null;
     needs_clearing_since: string | null;
+    calling_at: string | null;
   }>(sql`
     with recursive family(root, id) as (
       select party_id, party_id from party_tables where left_at is null
@@ -193,7 +194,7 @@ export async function listTablesWithState(
       select f.root, p.id from parties p join family f on p.merged_into_party_id = f.id
     )
     select
-      dt.id, dt.label, dt.short_name, dt.zone_id, dt.needs_clearing_since,
+      dt.id, dt.label, dt.short_name, dt.zone_id, dt.needs_clearing_since, dt.calling_at,
       cast(coalesce(tab.open_bills, 0) as int) as open_bills,
       cast(coalesce(tab.line_count, 0) as int) as tab_line_count,
       -- A count of whole cents read raw, cast to text and converted by rawCentsToDecimal in
@@ -346,6 +347,7 @@ export async function listTablesWithState(
         ...tableSignals(
           party === undefined ? undefined : partySignals.get(party.id),
           r.needs_clearing_since,
+          r.calling_at,
         ),
         ...(warning === undefined ? [] : [warning]),
       ],
@@ -452,6 +454,8 @@ async function readSeatedParties(
       state: parties.state,
       name: parties.name,
       billRequestedAt: parties.billRequestedAt,
+      satDownAt: parties.satDownAt,
+      allergyJobAt: parties.allergyJobAt,
     })
     .from(partyTables)
     .innerJoin(parties, eq(parties.id, partyTables.partyId))
@@ -480,6 +484,8 @@ async function readSeatedParties(
     facts.set(member.partyId, {
       bills: own,
       billRequestedAt: member.billRequestedAt,
+      ...(member.satDownAt === null ? {} : { satDownAt: member.satDownAt }),
+      ...(member.allergyJobAt === null ? {} : { allergyJobAt: member.allergyJobAt }),
       ...(naturalDueAt === undefined ? {} : { fireDueAt: naturalDueAt }),
     });
     partyOf.set(member.partyId, {

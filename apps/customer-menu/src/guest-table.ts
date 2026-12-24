@@ -1,3 +1,4 @@
+import { formMessage } from "@waitron/ui-core/components/wt-form-actions";
 import { formatDecimalInput } from "@waitron/ui-core/decimal-input";
 import "@waitron/ui/src/components/wt-choice-tile.js";
 import "@waitron/ui/src/components/wt-tabs.js";
@@ -14,8 +15,13 @@ export interface GuestTable {
   table: { name: string; area: string };
   bills: BillLabel[];
   movedAlone: boolean;
+  call?: "none" | "calling" | "coming" | "not_offered";
+  billRequested?: boolean;
+  callFailed?: string;
+  sending?: string;
   ordering: { state: string; bookedFor?: string | null };
   bill?: BillLabel & {
+    owed?: string;
     total: string;
     discount: string;
     setMenus: { id: string; name: string; price: string }[];
@@ -50,10 +56,24 @@ export function followTable(
 ) {
   const key = "guest-bill:" + location.pathname.split("/").at(-1);
   let ended = false;
+  let current: GuestTable | undefined;
+  const display: typeof show = (view, selected) => {
+    current = view;
+    show(view, selected);
+  };
   let issued = 0;
   let applied = 0;
   let pending: string | undefined;
-  return async (signal: AbortSignal, selection?: string) => {
+  let sending: AbortSignal | undefined;
+  return async function refresh(
+    signal: AbortSignal,
+    selection?: string,
+    what?: string,
+  ): Promise<void> {
+    if (sending && !sending.aborted && (selection || what || pending)) {
+      if (selection) pending = selection;
+      return;
+    }
     const turn = ++issued;
     if (selection) {
       pending = selection;
@@ -71,6 +91,28 @@ export function followTable(
         signal,
       });
     try {
+      if (what && current) {
+        sending = signal;
+        applied = turn - 1;
+        display({ ...current, sending: what, callFailed: undefined }, false);
+        const response = await fetch("/_order/api/call", {
+          method: "POST",
+          headers: {
+            Authorization: "Bearer " + pass,
+            "Accept-Language": language,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ what, billId: current.bill?.billId ?? null }),
+          signal,
+        });
+        if (!response.ok && response.status !== 410 && response.status !== 401) throw new Error();
+        const result = response.ok ? ((await response.json()) as { table: GuestTable }) : undefined;
+        if (signal.aborted || ended) return;
+        applied = issued;
+        ended = !result;
+        display(result?.table, false);
+        return;
+      }
       let response = await read(chosen);
       if (chosen && (response.status === 409 || response.status === 400)) response = await read();
       let table = response.ok ? ((await response.json()) as GuestTable) : undefined;
@@ -84,16 +126,73 @@ export function followTable(
       applied = turn;
       if (table?.bill) sessionStorage.setItem(key, pass + ":" + table.bill.billId);
       else if (response.status !== 410) sessionStorage.removeItem(key);
-      show(table, !!pending);
+      if (table && current?.sending && sending && !sending.aborted) table.sending = current.sending;
+      if (
+        table &&
+        current?.callFailed &&
+        table.call === current.call &&
+        table.billRequested === current.billRequested
+      )
+        table.callFailed = current.callFailed;
+      display(table, !!pending);
       pending = undefined;
     } catch {
-      // A missed refresh leaves the selection intact for the next visible read.
+      if (what && current && !signal.aborted && !ended) {
+        applied = issued;
+        display({ ...current, sending: undefined, callFailed: what }, false);
+      }
+    } finally {
+      if (what && sending === signal) {
+        sending = undefined;
+        if (pending && !signal.aborted) await refresh(signal, pending);
+      }
     }
   };
 }
 
-export function tableHeading(
+function waiting(table?: GuestTable) {
+  return table?.ordering.state === "not_seated" || table?.ordering.state === "booked_soon";
+}
+
+function callButton(table: GuestTable, what: "waiter" | "bill", label: string, foot: boolean) {
+  return html`<wt-button
+    variant=${foot ? "primary" : "secondary"}
+    data-call=${what}
+    ?loading=${table.sending === what}
+    ?disabled=${!!table.sending && table.sending !== what}
+    >${label}</wt-button
+  >`;
+}
+
+export function callStatus(
+  table: GuestTable | undefined,
   { text, language }: ReturnType<typeof guestMenuWords>,
+) {
+  if (!table) return nothing;
+  const reply = table.call === "calling" || table.call === "coming" ? text[table.call] : "";
+  const bill =
+    table.billRequested && table.bill && Number(table.bill.owed) > 0 ? text.requestedBill : "";
+  return html`<span class="order-announcement" role="status" lang=${language}
+    >${[reply, bill].filter(Boolean).join(". ")}</span
+  >`;
+}
+
+export function callBar(
+  table: GuestTable | undefined,
+  { text, language }: ReturnType<typeof guestMenuWords>,
+) {
+  if (!table?.call || table.call === "not_offered") return nothing;
+  const bill = table.bill;
+  if (bill ? !(Number(bill.owed) > 0) : !waiting(table) || table.call !== "none") return nothing;
+  const what = bill ? "bill" : "waiter";
+  return html`<wt-foot-button-bar class="order-bar" ?data-bill-bar=${!!bill} lang=${language}>
+    ${formMessage(table.callFailed === what ? text.checkFailed! : "", "message")}
+    ${bill && table.billRequested ? html`<span>${text.requestedBill}</span>` : callButton(table, what, bill ? text.askBill! : text.waiter!, true)}
+  </wt-foot-button-bar>`;
+}
+
+export function heading(
+  words: ReturnType<typeof guestMenuWords>,
   place: string | undefined,
   area: string | undefined,
   closed: boolean,
@@ -101,6 +200,15 @@ export function tableHeading(
   choosing: boolean,
   toggle: () => void,
 ) {
+  const { text, language } = words;
+  const waiter =
+    table?.call === "none" && (table.bill || !waiting(table))
+      ? callButton(table, "waiter", text.waiter!, false)
+      : nothing;
+  const error =
+    table?.callFailed === "waiter" && waiter !== nothing ? formMessage(text.checkFailed!) : nothing;
+  const reply = table?.call === "calling" || table?.call === "coming" ? text[table.call] : area;
+  const line = html`<span slot="detail">${reply}</span>`;
   const billLabel = (bill: BillLabel) => text.billNumber!.replace("{n}", String(bill.number));
   const state = table?.ordering.state;
   if (state === "menu_only") return nothing;
@@ -108,13 +216,16 @@ export function tableHeading(
     state === "booked_soon"
       ? text.bookedSoon!.replace("{time}", table!.ordering.bookedFor!)
       : (text["table." + state] ?? text.ordersClosed);
-  const card = html`<div class="place" lang=${language} role="status" ?data-closed=${closed}>
-    <wt-icon name="menu-map" size="lg" aria-hidden="true"></wt-icon>
-    <div>
-      <strong>${place}</strong>${area ? html`<div>${area}</div>` : nothing}
-      ${closed ? html`<div>${reason}</div>` : nothing}
+  const card = html`<div class="place" lang=${language} ?data-closed=${closed}>
+      <wt-icon name="menu-map" size="lg" aria-hidden="true"></wt-icon>
+      <div>
+        <strong>${place}</strong>
+        <div>${line}</div>
+        ${closed ? html`<div role="status">${reason}</div>` : nothing}
+      </div>
+      ${waiter}
     </div>
-  </div>`;
+    ${error}`;
   if (table?.bills.length && !table.movedAlone) {
     const bill = table.bill;
     return html`<div class="bill-list" lang=${language}>
@@ -130,10 +241,11 @@ export function tableHeading(
               @click=${toggle}
             >
               <wt-icon slot="leading" name="menu-map" size="lg" aria-hidden="true"></wt-icon>
-              ${area ? html`<span slot="detail">${area}</span>` : nothing}
+              ${line}
             </wt-choice-tile>`
           : card
       }
+      ${bill ? error : nothing}${bill ? waiter : nothing}
       ${bill && closed ? html`<wt-notice duration="0">${reason}</wt-notice>` : nothing}
       ${
         !bill || choosing
@@ -147,7 +259,7 @@ export function tableHeading(
 }
 
 export function tableTabs(
-  tableName: string,
+  table: GuestTable,
   bill: NonNullable<GuestTable["bill"]>,
   menuLanguage: string,
   { text, language }: ReturnType<typeof guestMenuWords>,
@@ -164,7 +276,7 @@ export function tableTabs(
         "data-showing-order",
         event.detail.value === "order",
       )}
-    label=${tableName}
+    label=${table.table.name}
     lang=${language}
     .items=${[
       { key: "menu", label: text.menu },

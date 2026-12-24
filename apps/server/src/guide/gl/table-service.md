@@ -913,6 +913,13 @@ No panel de control, abre **Mesas** nun departamento que tome pedidos nas mesas.
 indica canto tempo debe pasar ata que apareza o aviso ou escolle **Desactivado** para quitalo.
 Escolle **Garda**.
 
+## Atender unha chamada dunha mesa {#guest-call}
+
+Podes responder na lista de **Mesas**, no menú que se abre ao manter premida unha mesa ou na parte superior do pedido.
+Toca **Xa vou** ao lado de **Chamando** para avisar os clientes.
+Toca **OK** ao lado de **Sentaron** cando vexas o grupo. Se aparece **Alerta de alerxia**,
+confirma as alerxias cos clientes antes de tocar **OK** nesa alerta.
+
 ## Pasar pola mesa {#quiet-table}
 
 En **Mesas**, busca **Pasa pola mesa** cando un grupo leve un tempo sen pedir nada. Abre a mesa
