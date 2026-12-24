@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
@@ -5,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   recordCorrection,
   recordCustomerCorrection,
+  recordReissue,
   recordSale,
   type RecordCorrectionInput,
 } from "@waitron/core";
@@ -29,7 +31,9 @@ import { openFilingCase } from "./filing-cases.js";
 import { readFilingOverview } from "./filing-overview.js";
 import { FISCAL_PERMISSIONS } from "./permissions.js";
 import { putRightFor } from "./put-right.js";
+import type { RemedyPolicy } from "./record-remedy.js";
 import { mountRecordRemedies } from "./record-remedy-routes.js";
+import { refuseReopenedBillOf } from "./reopened-bill-refusal.js";
 import { verifactuRecords } from "./schema/verifactu-records.js";
 import { verifactuSubmissions } from "./schema/verifactu-submissions.js";
 import { placedBill, reopenBill } from "./testing/reopened-bill-fixture.js";
@@ -181,7 +185,7 @@ async function openRefusal(registroId: string, codigo = 1112) {
 const refused = async (saleId: SaleId, codigo?: number) =>
   openRefusal((await recordOf(saleId)).id, codigo);
 
-function send(registroId: string, extra: Record<string, unknown> = {}) {
+function send(registroId: string, extra: Record<string, unknown> = {}, enabled?: RemedyPolicy) {
   const app = new Hono();
   mountRecordRemedies(
     app,
@@ -197,6 +201,7 @@ function send(registroId: string, extra: Record<string, unknown> = {}) {
       replacementDelivery: { sendReplacement, replacementSent: async () => null },
     },
     () => {},
+    enabled,
   );
   return app.request("/management-api/fiscal-records/remedy", {
     method: "POST",
@@ -280,11 +285,17 @@ const names = async (saleId: SaleId) => {
   };
 };
 
-async function refuses(registroId: string, code: string, status: number, extra = {}) {
+async function refuses(
+  registroId: string,
+  code: string,
+  status: number,
+  extra = {},
+  enabled?: RemedyPolicy,
+) {
   const filed = () =>
     Promise.all([suite.db.select().from(verifactuRecords), suite.db.select().from(sales)]);
   const before = await filed();
-  const res = await send(registroId, extra);
+  const res = await send(registroId, extra, enabled);
   expect({ status: res.status, body: await res.json() }).toMatchObject({
     status,
     body: { error: { code } },
@@ -436,5 +447,115 @@ describe("sending a refused correction again", () => {
     const [reopening] = await suite.db.select().from(billReopenings);
     const closed = await takeOff(receipt, 1, TODAY, { authz: { reopeningId: reopening!.id } });
     expect((await recordOf(closed)).tipoRectificativa).toBe("I");
+  });
+});
+
+describe("a bill whose refused document was replaced", () => {
+  /** A receipt of the bill, refused and replaced, and the replacement; another bill stays reopened. */
+  async function replacedReceipt() {
+    const otherBill = await placedBill(suite.db, node);
+    const otherReceipt = await invoice({ billId: otherBill });
+    await reopenBill(suite.db, { billId: otherBill, versionId: otherReceipt, staffId: personId });
+    const billId = await placedBill(suite.db, node);
+    const replacement = await replaceBill(await invoice({ billId }));
+    return { billId, replacement };
+  }
+
+  /** The replacement of the full invoice made from `receipt`, AEAT having refused that invoice. */
+  async function replacedFullInvoice(receipt: SaleId) {
+    const { invoiceSaleId } = await withTransaction(suite.db, (tx) =>
+      recordReissue(tx, backend, {
+        origin: deviceOrigin(node.deviceId),
+        nodeId: node.nodeId,
+        receiptSaleId: receipt,
+        receiptSeriesId: seriesId(node.seriesId),
+        fullSeriesId: series.F,
+        counterparty: ANA,
+        recipientAddress: ADDRESS,
+        operatorId: personId,
+        clock: clockAt(TODAY),
+        locale: "es-ES",
+        invoiceLocales: ["es-ES"],
+        operationDescription: "Food and drink",
+      }),
+    );
+    return replaceBill(invoiceSaleId);
+  }
+
+  const closeBill = (billId: string) =>
+    suite.db
+      .update(billReopenings)
+      .set({ closedAt: TODAY.toISOString(), closedHow: "unchanged" })
+      .where(eq(billReopenings.workingOrderId, billId));
+
+  it.each([
+    ["the replacement", false],
+    ["the replacement of the full invoice made from the replacement", true],
+  ])("holds Send for a correction of %s while the bill is open, and no longer", async (_, full) => {
+    const { billId, replacement } = await replacedReceipt();
+    const corrected = full ? await replacedFullInvoice(replacement) : replacement;
+    const first = await takeOff(
+      corrected,
+      1,
+      TOMORROW,
+      full ? { fullInvoice: true, reason: "other" } : {},
+    );
+    const registroId = await refused(first);
+    await reopenBill(suite.db, { billId, versionId: first, staffId: personId });
+    await refuses(registroId, "bill.reopened", 409);
+
+    await closeBill(billId);
+    expect((await send(registroId)).status).toBe(200);
+    const issued = await suite.db.select().from(sales).where(eq(sales.repeatsSaleId, first));
+    expect(issued).toHaveLength(1);
+  });
+
+  it("holds a corrective invoice for the replacement while the bill is open, and no longer", async () => {
+    const enabled: RemedyPolicy = new Set(["corrective-invoice"]);
+    const { billId, replacement } = await replacedReceipt();
+    const registroId = await refused(replacement);
+    await reopenBill(suite.db, { billId, versionId: replacement, staffId: personId });
+    const request = {
+      kind: "corrective-invoice",
+      correction: {
+        seriesId: series.R,
+        total: "-6.05",
+        operationDescription: "Food and drink",
+        lines: [
+          {
+            lineNo: 1,
+            name: "Coffee",
+            descriptions: { "es-ES": "Coffee" },
+            quantity: "-1",
+            unitPrice: "5.00",
+            vatRate: "21.00",
+            lineTotal: "-5.00",
+          },
+        ],
+      },
+    };
+    await refuses(registroId, "bill.reopened", 409, request, enabled);
+
+    await closeBill(billId);
+    expect((await send(registroId, request, enabled)).status).toBe(200);
+  });
+
+  // `recordReplacement` never replaces a replacement, but the database accepts the row.
+  it("finds the open bill from a replacement of a replacement", async () => {
+    const { billId, replacement } = await replacedReceipt();
+    const [row] = await suite.db.select().from(sales).where(eq(sales.id, replacement));
+    const second = randomUUID();
+    await suite.db
+      .insert(sales)
+      .values({ ...row!, id: second, invoiceNumber: 99, correctsSaleId: replacement });
+    await reopenBill(suite.db, { billId, versionId: replacement, staffId: personId });
+    const check = () => withTransaction(suite.db, (tx) => refuseReopenedBillOf(tx, second));
+    await expect(check()).rejects.toMatchObject({
+      code: "bill.reopened",
+      params: { workingOrderId: billId },
+    });
+
+    await closeBill(billId);
+    await expect(check()).resolves.toBeUndefined();
   });
 });
