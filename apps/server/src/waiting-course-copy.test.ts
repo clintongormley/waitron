@@ -2618,7 +2618,7 @@ describe("A803 waiting copy: kitchen paper", () => {
       await editCounterDish(t, { quantity: "2" });
 
       expect((await printed(t.grill.printer)).slice(mark)).toEqual([
-        expect.arrayContaining([`*** ${words.holdChanged} ***`, "TARTA × +1"]),
+        expect.arrayContaining([`*** ${words.holdChanged} ***`, `${words.add} TARTA × 1`]),
       ]);
       const tartas = (await linesOf(t.bill2)).filter(({ name }) => name === "Tarta");
       expect(tartas).toHaveLength(2);
@@ -2684,7 +2684,7 @@ describe("A803 waiting copy: kitchen paper", () => {
       await editCounterDish(t, { quantity: "2" });
 
       expect((await printed(t.grill.printer)).slice(mark)).toEqual([
-        expect.arrayContaining([`*** ${words.holdChanged} ***`, "TARTA × +1"]),
+        expect.arrayContaining([`*** ${words.holdChanged} ***`, `${words.add} TARTA × 1`]),
       ]);
       const tartas = (await linesOf(t.bill2)).filter(({ name }) => name === "Tarta");
       expect(tartas).toHaveLength(2);
@@ -2839,10 +2839,10 @@ describe("A803 waiting copy: kitchen paper", () => {
           ]),
         ],
         edit: [
-          expect.arrayContaining([`*** ${words.holdChanged} ***`, "TARTA × -1"]),
+          expect.arrayContaining([`*** ${words.holdChanged} ***`, `${words.cancel} TARTA × 1`]),
           expect.arrayContaining([
             `*** ${words.holdChanged} ***`,
-            "TARTA × +1",
+            `${words.add} TARTA × 1`,
             expect.stringContaining("CREAM"),
           ]),
         ],

@@ -2430,8 +2430,8 @@ On kitchen paper, the bag slip, receipts, the printed bill and invoices, `quanti
 mark. On kitchen paper, the bag slip, and simplified receipts and the printed bill on the roll,
 `formatNameWithQuantity` then puts the amount after the name.
 On kitchen paper and the bag slip a dish always shows its count, `Tortilla × 1`, and an extra taken once
-is its name alone, `+ Cheese`. A long dish name continues four characters in. A HOLD CHANGED slip for
-a dish added or taken off gives its amount a sign: `Paella × +2`, `Ham -200 g`. `emitItem` in `apps/server/src/kitchen-ticket.ts`
+is its name alone, `+ Cheese`. A long dish name continues four characters in. A HOLD CHANGED slip says in
+a word before the name whether the dish was added or taken off: `ADD: Paella × 2`, `CANCEL: Ham 200 g`. `emitItem` in `apps/server/src/kitchen-ticket.ts`
 prints the dish and the lines under it, and `extraLabel` in `apps/server/src/kitchen-ticket-items.ts`
 words an extra.
 A full invoice’s table and an A4 page keep the amount in a column of their own. On the roll, a full

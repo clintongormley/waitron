@@ -12,6 +12,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { listStationNotices, setRoutingCell } from "@waitron/venue-service";
 import { setCourseWarningMinutes } from "./testing/release-reminder.js";
+import { kitchenTicketWords } from "./i18n/kitchen-ticket.js";
 import { createCourse, createStation, setProductCourse } from "./kitchen.js";
 import { correctJoin, recordHeldPaper } from "./order-group-hold-paper.js";
 import { snoozeReminder, unsnoozeReminder } from "./order-group-reminders.js";
@@ -387,8 +388,9 @@ describe("charged cancellation read projections", () => {
     ]);
     const jobs = (await venue.db.select().from(printJobs)).filter((row) => !before.has(row.id));
     expect(jobs).toHaveLength(2);
+    const { add } = kitchenTicketWords("es");
     expect(
-      jobs.flatMap((job) => printedLines(job.payload)).filter((line) => / × \+/.test(line)),
-    ).toEqual(["PIZZA × +1", "OLIV × +2"]);
+      jobs.flatMap((job) => printedLines(job.payload)).filter((line) => line.startsWith(add)),
+    ).toEqual([`${add} PIZZA × 1`, `${add} OLIV × 2`]);
   });
 });

@@ -138,8 +138,8 @@ describe("permanent group numbers on kitchen work", () => {
     await move(v, into.partyId, [{ lineId: b.lineIds[0]!, quantity: "1" }], { groupId: a.id });
     const corrections = (await printed(v)).slice(beforeMove);
     expect(corrections).toHaveLength(2);
-    expect(corrections[0]).toContain("GROUP 1 · Terrace 7 · MAINS\nK-STEAK × -1");
-    expect(corrections[1]).toContain("GROUP 1 · Terrace 4, Terrace 9 · MAINS\nK-STEAK × +1");
+    expect(corrections[0]).toContain("GROUP 1 · Terrace 7 · MAINS\nCANCEL: K-STEAK × 1");
+    expect(corrections[1]).toContain("GROUP 1 · Terrace 4, Terrace 9 · MAINS\nADD: K-STEAK × 1");
     const next = await submit(v, into.partyId, [{ release: "hold", lines: [line(v, "flan")] }]);
     expect(next.groups[0]).toMatchObject({ displayNumber: 2, numberPartyId: into.partyId });
     expect(next.groups[0]).not.toHaveProperty("numberPartyLabel");
@@ -199,7 +199,7 @@ describe("permanent group numbers on kitchen work", () => {
     expect(paper[0]).toContain("HOLD CHANGED");
     expect(paper[0]).toContain("GROUP 5 · DESSERTS\n");
     expect(paper[0]).not.toMatch(/^GROUP 3\b/m);
-    expect(paper[0]).toContain("K-FLAN × +1");
+    expect(paper[0]).toContain("ADD: K-FLAN × 1");
   });
 
   it("reprints permanent numbers in the changed firing order", async () => {

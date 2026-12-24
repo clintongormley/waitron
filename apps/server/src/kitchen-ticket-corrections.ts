@@ -82,7 +82,7 @@ export interface CorrectionItem {
    *  recorded for the group ({@link heldPaperStations}). */
   holdGroupId?: string;
 }
-/** What a correction slip says happened; the slip's header and its sign follow from it. */
+/** What a correction slip says happened; the slip's header and the word before its dish follow from it. */
 type CorrectionChange =
   | { kind: CorrectionSlipKind }
   | { kind: "FIRE CANCELLED" }

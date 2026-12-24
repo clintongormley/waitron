@@ -241,7 +241,7 @@ describe("whole quantities on kitchen paper", () => {
       layout,
       "UTC",
     );
-    expect(printedLines(correction)).toContain("Steak × -2");
+    expect(printedLines(correction)).toContain("CANCEL: Steak × 2");
     expect(printedLines(note)).toContain("Steak × 2");
     expect(printedLines(moved).filter((line) => line === "Steak × 2")).toHaveLength(2);
   });

@@ -570,10 +570,13 @@ describe("A803 portion grouping", () => {
         ]),
       );
       expect(printed.notices).toHaveLength(2);
-      for (const slips of [printed.changed, printed.cancelled]) {
+      for (const [slips, row] of [
+        [printed.changed, "CANCEL: Oysters × 12"],
+        [printed.cancelled, "Oysters × 12"],
+      ] as const) {
         expect(slips).toHaveLength(1);
         const lines = printedLines(slips[0]!.payload);
-        expect(lines.filter((line) => /^Oysters × -?12$/.test(line))).toHaveLength(1);
+        expect(lines.filter((line) => line.includes("Oysters"))).toEqual([row]);
       }
     },
   );

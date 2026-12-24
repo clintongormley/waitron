@@ -84,7 +84,7 @@ export interface SubmittedGroups {
  * Put each submitted group's lines on the observed bill,
  * released to the kitchen now (`fire`) or held until {@link fireGroup}. Every line is credited to
  * the operator. A new held group prints its HOLD ticket at the stations that print held work in
- * advance ({@link printHoldTickets}); lines joining a group print `+N` at the stations that have its
+ * advance ({@link printHoldTickets}); lines joining a group print `ADD:` at the stations that have its
  * HOLD paper ({@link recordJoiningStations}).
  */
 export async function submitGroups(

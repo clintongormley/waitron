@@ -27,7 +27,7 @@ Nas pantallas de cociña, tamén en **Prepara agora**, os extras debaixo dun pra
 Se baixo **2 × Croqueta** ves **2 × Lima** e **0,25 kg Queixo**, precisas catro limas e medio
 quilo de queixo en total.
 
-A vista previa do Mostrador tamén amosa os extras por ración. A cantidade vai despois do nome,
+A vista previa do Mostrador e as comandas impresas da cociña tamén amosan os extras por ración. A cantidade vai despois do nome,
 como en **Lima × 2**.
 
 ## Repetir un envío do mostrador se se perdeu a resposta {#counter-send-retry}

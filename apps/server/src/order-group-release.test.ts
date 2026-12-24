@@ -932,8 +932,8 @@ describe("Fire now on one held dish", () => {
     expect(await firedTicketLineIds(s.partyId)).toEqual([...steaks, ...extras].sort());
     const tickets = (await printed(v)).slice(beforePrint);
     const corrections = tickets.filter((ticket) => ticket.includes("HOLD CHANGED")).join("\n");
-    expect(corrections).toContain("K-STEAK × -2");
-    expect(corrections).toContain("K-PEPPER × -2");
+    expect(corrections).toContain("CANCEL: K-STEAK × 2");
+    expect(corrections).toContain("CANCEL: K-PEPPER × 2");
     const fires = tickets.filter((ticket) => ticket.includes("*** FIRE ***"));
     expect(fires.filter((ticket) => ticket.includes("K-STEAK"))).toHaveLength(1);
     expect(fires.filter((ticket) => ticket.includes("K-PEPPER"))).toHaveLength(1);

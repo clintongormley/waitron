@@ -848,7 +848,7 @@ describe("A773 hold paper: added work", () => {
     "",
   ];
 
-  const addedBurger = changed("Grill", "BURG × +1");
+  const addedBurger = changed("Grill", "ADD: BURG × 1");
 
   const comp = async (tx: Transaction, venue: Venue, lineId: string) => {
     if (!(await tx.select({ id: persons.id }).from(persons).where(eq(persons.id, OPERATOR)))[0]) {
@@ -922,25 +922,25 @@ describe("A773 hold paper: added work", () => {
       const after = await slips(tx, venue);
       const added = (name: string) => after[name]!.slice(before[name]!.length);
       const grill = [
-        changed("Grill", "BURG × -1", "  > with CHIPS from Fryer"),
-        changed("Grill", "BURG × +1", "  > with CHIPS from Fryer", "  > with RINGS from Fryer"),
+        changed("Grill", "CANCEL: BURG × 1", "  > with CHIPS from Fryer"),
+        changed("Grill", "ADD: BURG × 1", "  > with CHIPS from Fryer", "  > with RINGS from Fryer"),
       ];
       const fryer = [
         changed(
           "Fryer",
-          "CHIPS × -1",
+          "CANCEL: CHIPS × 1",
           "  > for BURG at Grill",
           "  Contains: Cereals containing gluten",
           "            (Wheat)",
         ),
         changed(
           "Fryer",
-          "CHIPS × +1",
+          "ADD: CHIPS × 1",
           "  > for BURG at Grill",
           "  Contains: Cereals containing gluten",
           "            (Wheat)",
         ),
-        changed("Fryer", "RINGS × +1", "  > for BURG at Grill"),
+        changed("Fryer", "ADD: RINGS × 1", "  > for BURG at Grill"),
       ];
       expect(added("grill")).toEqual(grill);
       expect(added("fryer")).toEqual(fryer);
@@ -991,19 +991,19 @@ describe("A773 hold paper: added work", () => {
       const fryer = [
         changed(
           "Fryer",
-          "CHIPS × -1",
+          "CANCEL: CHIPS × 1",
           "  > for BURG at Grill",
           "  Contains: Cereals containing gluten",
           "            (Wheat)",
         ),
         changed(
           "Fryer",
-          "CHIPS × +1",
+          "ADD: CHIPS × 1",
           "  > for BURG at Grill",
           "  Contains: Cereals containing gluten",
           "            (Wheat)",
         ),
-        changed("Fryer", "RINGS × +1", "  > for BURG at Grill"),
+        changed("Fryer", "ADD: RINGS × 1", "  > for BURG at Grill"),
       ];
       expect(added("fryer")).toEqual(fryer);
       expect(added("pass")).toEqual(fryer);
@@ -1091,7 +1091,7 @@ describe("A773 hold paper: added work", () => {
         const added = (name: string) => after[name]!.slice(before[name]!.length);
         const addedChips = changed(
           "Fryer",
-          "CHIPS × +1",
+          "ADD: CHIPS × 1",
           "  > for H2O, no preparation",
           "  Contains: Cereals containing gluten",
           "            (Wheat)",

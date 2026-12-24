@@ -235,8 +235,10 @@ describe("A964 language boundaries", () => {
           }),
         );
         const lines = printedLines((await v.db.select().from(printJobs)).at(-1)!.payload);
-        expect(lines[0]).toBe(`*** ${kitchenTicketWords(language).holdChanged} ***`);
-        expect(lines).toContain(`Pass roast × ${direction === "added" ? "+" : "-"}1`);
+        const words = kitchenTicketWords(language);
+        expect(lines[0]).toBe(`*** ${words.holdChanged} ***`);
+        const word = direction === "added" ? words.add : words.cancel;
+        expect(lines).toContain(`${word} Pass roast × 1`);
       }
       await inTx(v, (tx) =>
         enqueueHoldCorrections(tx, v.cfg, p.tabId, [heldTarget], { kind: "HOLD CANCELLED" }),

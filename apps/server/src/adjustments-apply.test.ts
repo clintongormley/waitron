@@ -1712,7 +1712,10 @@ describe("raising an adjusted line the kitchen does not have (ruling R12)", () =
       const shape = (jobs: string[][]) =>
         jobs.map((job) => [job[0]!.trim(), job.find((line) => line.includes("BURG × "))!.trim()]);
       expect(shape(plainJobs)).toEqual([
-        [`*** ${kitchenTicketWords("es").holdChanged} ***`, "BURG × +1"],
+        [
+          `*** ${kitchenTicketWords("es").holdChanged} ***`,
+          `${kitchenTicketWords("es").add} BURG × 1`,
+        ],
       ]);
       expect(shape(compedJobs)).toEqual(shape(plainJobs));
     } finally {
@@ -1866,7 +1869,10 @@ describe("raising an adjusted line the kitchen does not have (ruling R12)", () =
       const shape = (jobs: string[][]) =>
         jobs.map((job) => [job[0]!.trim(), job.find((line) => line.includes("BURG × "))!.trim()]);
       expect(shape(plainJobs)).toEqual([
-        [`*** ${kitchenTicketWords("es").holdChanged} ***`, "BURG × +2"],
+        [
+          `*** ${kitchenTicketWords("es").holdChanged} ***`,
+          `${kitchenTicketWords("es").add} BURG × 2`,
+        ],
       ]);
       expect(shape(boundJobs)).toEqual(shape(plainJobs));
     } finally {

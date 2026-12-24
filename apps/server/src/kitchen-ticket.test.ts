@@ -1375,11 +1375,11 @@ describe("advance HOLD tickets, FIRE slips and HOLD corrections", () => {
     ]);
   });
 
-  // Fails if a HOLD correction drops its sign or its group, or reads like a plain ticket line.
+  // Fails if a HOLD correction drops its word or its group, or reads like a plain ticket line.
   it.each([
-    ["added", "Steak × +1"],
-    ["removed", "Steak × -1"],
-  ] as const)("prints a HOLD correction for work %s with its sign and group", (direction, row) => {
+    ["added", "ADD: Steak × 1"],
+    ["removed", "CANCEL: Steak × 1"],
+  ] as const)("prints a HOLD correction for work %s with its word and group", (direction, row) => {
     const lines = printedLines(
       formatCorrectionSlip(
         {
@@ -1421,7 +1421,7 @@ describe("advance HOLD tickets, FIRE slips and HOLD corrections", () => {
     expect(lines).toContain("Fish × 1");
   });
 
-  it("prints a HOLD cancellation with its group and no sign", () => {
+  it("prints a HOLD cancellation with its group and no word before the dish", () => {
     const lines = printedLines(
       formatCorrectionSlip(
         { ...slip, kind: "HOLD CANCELLED", item: { qty: 1, name: "Fish", group: 4 } },
@@ -1441,7 +1441,7 @@ describe("advance HOLD tickets, FIRE slips and HOLD corrections", () => {
     ]);
   });
 
-  it("continues a signed line four characters in, its signed count beside the last word", () => {
+  it("continues a line that starts with a word four characters in, its count beside the last word", () => {
     const lines = printedLines(
       formatCorrectionSlip(
         {
@@ -1454,23 +1454,30 @@ describe("advance HOLD tickets, FIRE slips and HOLD corrections", () => {
         TEST_TIME_ZONE,
       ),
     );
-    expect(lines.slice(6, 8)).toEqual(["Steak with a very long kitchen", "    name indeed × -1"]);
+    expect(lines.slice(6)).toEqual([
+      "CANCEL: Steak with a very long",
+      "    kitchen name indeed × 1",
+      "",
+    ]);
   });
 
-  it("signs the weight taken off a held dish", () => {
+  it.each([
+    ["added", "ADD: Ham 200 g"],
+    ["removed", "CANCEL: Ham 200 g"],
+  ] as const)("says in a word that a weight was %s on a held dish", (direction, row) => {
     const lines = printedLines(
       formatCorrectionSlip(
         {
           ...slip,
           kind: "HOLD CHANGED",
-          direction: "removed",
+          direction,
           item: { qty: "0.200", unit: "kg", hardwareUnit: "kg", name: "Ham" },
         },
         KITCHEN_80,
         TEST_TIME_ZONE,
       ),
     );
-    expect(lines.slice(-2)).toEqual(["Ham -200 g", ""]);
+    expect(lines.slice(-2)).toEqual([row, ""]);
   });
 });
 

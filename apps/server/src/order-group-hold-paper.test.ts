@@ -250,7 +250,7 @@ describe("advance HOLD tickets (Task 6)", () => {
       expect((await groupRow(s.cold)).holdPrintedAt).toBeNull();
     });
 
-    it("moves a Steak, removes the Fish and fires the mains: -1/+1 corrections, a HOLD cancellation, then one FIRE slip", async () => {
+    it("moves a Steak, removes the Fish and fires the mains: CANCEL: and ADD: slips, a HOLD cancellation, then one FIRE slip", async () => {
       const v = await setupVenue();
       await printHeldWork(true);
       const s = await specExample(v, "grouped");
@@ -261,8 +261,13 @@ describe("advance HOLD tickets (Task 6)", () => {
       await move(v, s.partyId, [{ lineId: steak.id, quantity: "1" }], { groupId: s.desserts });
 
       expect(await printedSince(v, 5)).toEqual([
-        ["*** HOLD CHANGED ***", ...header, "GROUP 4 · MAINS", `${DISHES.steak.kitchen} × -1`],
-        ["*** HOLD CHANGED ***", ...header, "GROUP 5 · MAINS", `${DISHES.steak.kitchen} × +1`],
+        [
+          "*** HOLD CHANGED ***",
+          ...header,
+          "GROUP 4 · MAINS",
+          `CANCEL: ${DISHES.steak.kitchen} × 1`,
+        ],
+        ["*** HOLD CHANGED ***", ...header, "GROUP 5 · MAINS", `ADD: ${DISHES.steak.kitchen} × 1`],
       ]);
       expect(await noticesAt(v)).toEqual([
         {
@@ -394,7 +399,7 @@ describe("advance HOLD tickets (Task 6)", () => {
       expect(await linksOf(s.tabId)).toEqual([...(await jobIds(v)).slice(0, 5), tabSlip]);
     });
 
-    it("prints +1 for a Steak joined to the printed mains, with an added notice", async () => {
+    it("prints ADD: for a Steak joined to the printed mains, with an added notice", async () => {
       const v = await setupVenue();
       await printHeldWork(true);
       const s = await specExample(v);
@@ -408,7 +413,7 @@ describe("advance HOLD tickets (Task 6)", () => {
           "*** HOLD CHANGED ***",
           ...(await head(v, s)),
           "GROUP 4 · MAINS",
-          `${DISHES.steak.kitchen} × +1`,
+          `ADD: ${DISHES.steak.kitchen} × 1`,
         ],
       ]);
       expect(await noticesAt(v)).toEqual([
@@ -416,7 +421,7 @@ describe("advance HOLD tickets (Task 6)", () => {
       ]);
     });
 
-    it("prints a HOLD ticket for the new group a move makes, and -1 for the printed group it left", async () => {
+    it("prints a HOLD ticket for the new group a move makes, and CANCEL: for the printed group it left", async () => {
       const v = await setupVenue();
       await printHeldWork(true);
       const s = await specExample(v, "grouped");
@@ -428,14 +433,19 @@ describe("advance HOLD tickets (Task 6)", () => {
       const created = (await groupsOf(s.partyId)).groups.at(-1)!;
       expect(created.position).toBe(6);
       expect(await printedSince(v, 5)).toEqual([
-        ["*** HOLD CHANGED ***", ...header, "GROUP 4 · MAINS", `${DISHES.steak.kitchen} × -1`],
+        [
+          "*** HOLD CHANGED ***",
+          ...header,
+          "GROUP 4 · MAINS",
+          `CANCEL: ${DISHES.steak.kitchen} × 1`,
+        ],
         ["*** HOLD ***", ...header, "GROUP 6 · MAINS", `${DISHES.steak.kitchen} × 1`],
       ]);
       expect((await groupRow(created.id)).holdPrintedAt).not.toBeNull();
       expect((await noticesAt(v)).map((notice) => notice.direction)).toEqual(["removed"]);
     });
 
-    it("prints -1 and +1 for a whole line moved between printed groups", async () => {
+    it("prints CANCEL: and ADD: for a whole line moved between printed groups", async () => {
       const v = await setupVenue();
       await printHeldWork(true);
       const s = await specExample(v);
@@ -445,8 +455,13 @@ describe("advance HOLD tickets (Task 6)", () => {
       await move(v, s.partyId, [{ lineId: fish.id, quantity: "1" }], { groupId: s.warm });
 
       expect(await printedSince(v, 5)).toEqual([
-        ["*** HOLD CHANGED ***", ...header, "GROUP 4 · MAINS", `${DISHES.fish.kitchen} × -1`],
-        ["*** HOLD CHANGED ***", ...header, "GROUP 3 · MAINS", `${DISHES.fish.kitchen} × +1`],
+        [
+          "*** HOLD CHANGED ***",
+          ...header,
+          "GROUP 4 · MAINS",
+          `CANCEL: ${DISHES.fish.kitchen} × 1`,
+        ],
+        ["*** HOLD CHANGED ***", ...header, "GROUP 3 · MAINS", `ADD: ${DISHES.fish.kitchen} × 1`],
       ]);
     });
 
@@ -465,7 +480,7 @@ describe("advance HOLD tickets (Task 6)", () => {
 
     // An edit that is not a quantity alone takes the dish away as it read and gives it back as
     // it now reads.
-    it("prints a changed note as -N of the dish as it read, then +N as it now reads", async () => {
+    it("prints a changed note as CANCEL: the dish as it read, then ADD: as it now reads", async () => {
       const v = await setupVenue();
       await printHeldWork(true);
       const { s, steak } = await rareSteaks(v);
@@ -478,14 +493,14 @@ describe("advance HOLD tickets (Task 6)", () => {
           "*** HOLD CHANGED ***",
           ...header,
           "GROUP 1 · MAINS",
-          `${DISHES.steak.kitchen} × -1`,
+          `CANCEL: ${DISHES.steak.kitchen} × 1`,
           "  * rare",
         ],
         [
           "*** HOLD CHANGED ***",
           ...header,
           "GROUP 1 · MAINS",
-          `${DISHES.steak.kitchen} × +1`,
+          `ADD: ${DISHES.steak.kitchen} × 1`,
           "  * no pepper",
         ],
       ]);
@@ -514,14 +529,14 @@ describe("advance HOLD tickets (Task 6)", () => {
           "*** HOLD CHANGED ***",
           ...header,
           "GROUP 1 · MAINS",
-          `${DISHES.steak.kitchen} × -1`,
+          `CANCEL: ${DISHES.steak.kitchen} × 1`,
           "  * rare",
         ],
         [
           "*** HOLD CHANGED ***",
           ...header,
           "GROUP 1 · MAINS",
-          `${DISHES.steak.kitchen} × +1`,
+          `ADD: ${DISHES.steak.kitchen} × 1`,
           "  * well done",
         ],
       ]);
@@ -549,7 +564,7 @@ describe("advance HOLD tickets (Task 6)", () => {
         "*** HOLD CHANGED ***",
         ...header,
         "GROUP 1 · MAINS",
-        `${DISHES.steak.kitchen} × +1`,
+        `ADD: ${DISHES.steak.kitchen} × 1`,
         "  * well done",
       ];
       expect(await printedSince(v, 1)).toEqual([
@@ -557,7 +572,7 @@ describe("advance HOLD tickets (Task 6)", () => {
           "*** HOLD CHANGED ***",
           ...header,
           "GROUP 1 · MAINS",
-          `${DISHES.steak.kitchen} × -1`,
+          `CANCEL: ${DISHES.steak.kitchen} × 1`,
           "  * rare",
         ],
         given,
@@ -586,14 +601,14 @@ describe("advance HOLD tickets (Task 6)", () => {
           "*** HOLD CHANGED ***",
           ...header,
           "GROUP 1 · MAINS",
-          `${DISHES.steak.kitchen} × -1`,
+          `CANCEL: ${DISHES.steak.kitchen} × 1`,
           "  * rare",
         ],
         [
           "*** HOLD CHANGED ***",
           ...header,
           "GROUP 1 · MAINS",
-          `${DISHES.steak.kitchen} × +1`,
+          `ADD: ${DISHES.steak.kitchen} × 1`,
           `  + ${DISHES.sauce.kitchen}`,
           "  * rare",
         ],
@@ -623,8 +638,8 @@ describe("advance HOLD tickets (Task 6)", () => {
       await changeLine(v, s.tabId, dish!.lineNo, { portionLineNos: [], options: [tuna.well] }, MIA);
 
       expect(await printedSince(v, 1)).toEqual([
-        ["*** HOLD CHANGED ***", ...header, "GROUP 1", "K-TUNA × -1", "  + K-DONE: K-RARE"],
-        ["*** HOLD CHANGED ***", ...header, "GROUP 1", "K-TUNA × +1", "  + K-DONE: K-WELL"],
+        ["*** HOLD CHANGED ***", ...header, "GROUP 1", "CANCEL: K-TUNA × 1", "  + K-DONE: K-RARE"],
+        ["*** HOLD CHANGED ***", ...header, "GROUP 1", "ADD: K-TUNA × 1", "  + K-DONE: K-WELL"],
       ]);
       expect((await noticesWithNotes(v)).map((notice) => notice.direction)).toEqual([
         "removed",
@@ -684,7 +699,7 @@ describe("advance HOLD tickets (Task 6)", () => {
       await inTx((tx) => cancelItemForTest(tx, v.cfg, s.tabId, steak.lineNo, "2", MIA));
 
       expect(await printedSince(v, 5)).toEqual([
-        ["*** HOLD CHANGED ***", ...header, "GROUP 4 · MAINS", `${DISHES.steak.kitchen} × +1`],
+        ["*** HOLD CHANGED ***", ...header, "GROUP 4 · MAINS", `ADD: ${DISHES.steak.kitchen} × 1`],
         ["*** HOLD LIFTED ***", ...header, "GROUP 4 · MAINS", `${DISHES.steak.kitchen} × 2`],
       ]);
       expect(await noticesAt(v)).toEqual([
@@ -1099,8 +1114,18 @@ describe("advance HOLD tickets (Task 6)", () => {
 
         const header = await head(v, s);
         expect(await printedSince(v, 2)).toEqual([
-          ["*** HOLD CHANGED ***", ...header, "GROUP 1 · MAINS", `${DISHES.steak.kitchen} × -1`],
-          ["*** HOLD CHANGED ***", ...header, "GROUP 2 · MAINS", `${DISHES.steak.kitchen} × +1`],
+          [
+            "*** HOLD CHANGED ***",
+            ...header,
+            "GROUP 1 · MAINS",
+            `CANCEL: ${DISHES.steak.kitchen} × 1`,
+          ],
+          [
+            "*** HOLD CHANGED ***",
+            ...header,
+            "GROUP 2 · MAINS",
+            `ADD: ${DISHES.steak.kitchen} × 1`,
+          ],
         ]);
         expect(await paperAt(barPrinter)).toEqual([]);
         const removedThenAdded = [
@@ -1144,7 +1169,7 @@ describe("advance HOLD tickets (Task 6)", () => {
           "*** HOLD CHANGED ***",
           ...(await head(v, s)),
           "GROUP 1 · MAINS",
-          `${DISHES.steak.kitchen} × -1`,
+          `CANCEL: ${DISHES.steak.kitchen} × 1`,
         ]);
         const bar = await paperAt(barPrinter);
         expect(bar).toHaveLength(1);
@@ -1164,7 +1189,7 @@ describe("advance HOLD tickets (Task 6)", () => {
             "*** HOLD CHANGED ***",
             ...(await head(v, s)),
             "GROUP 1 · MAINS",
-            `${DISHES.steak.kitchen} × +1`,
+            `ADD: ${DISHES.steak.kitchen} × 1`,
           ],
         ]);
         expect(await paperAt(barPrinter)).toEqual([]);
@@ -1185,14 +1210,14 @@ describe("advance HOLD tickets (Task 6)", () => {
         expect(bar).toHaveLength(1);
         expect(bar[0]![0]).toBe("*** HOLD CHANGED ***");
         expect(bar[0]).toContain("GROUP 2 · MAINS");
-        expect(bar[0]).toContain(`${DISHES.fish.kitchen} × +1`);
+        expect(bar[0]).toContain(`ADD: ${DISHES.fish.kitchen} × 1`);
         expect((await recorded(second!.id)).map((row) => row.stationId).sort()).toEqual(
           [v.stationId, barId].sort(),
         );
         expect(await recorded(group)).toEqual([{ groupId: group, stationId: v.stationId }]);
       });
 
-      it("a station switched off after its HOLD ticket printed still gets +N for a joining dish", async () => {
+      it("a station switched off after its HOLD ticket printed still gets ADD: for a joining dish", async () => {
         const { v, s, screenId, barPrinter, group } = await threeStations();
         await setHeld(false, v.stationId);
 
@@ -1203,7 +1228,7 @@ describe("advance HOLD tickets (Task 6)", () => {
             "*** HOLD CHANGED ***",
             ...(await head(v, s)),
             "GROUP 1 · MAINS",
-            `${DISHES.steak.kitchen} × +1`,
+            `ADD: ${DISHES.steak.kitchen} × 1`,
           ],
         ]);
         expect(await paperAt(barPrinter)).toEqual([]);
@@ -1240,7 +1265,7 @@ describe("advance HOLD tickets (Task 6)", () => {
         const bar = await paperAt(barPrinter);
         expect(bar).toHaveLength(1);
         expect(bar[0]![0]).toBe("*** HOLD CHANGED ***");
-        expect(bar[0]).toContain(`${DISHES.fish.kitchen} × +1`);
+        expect(bar[0]).toContain(`ADD: ${DISHES.fish.kitchen} × 1`);
         expect((await recorded(group)).map((row) => row.stationId).sort()).toEqual(
           [v.stationId, barId].sort(),
         );

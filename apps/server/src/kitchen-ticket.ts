@@ -322,10 +322,9 @@ export function printedAmount(
 function dishText(
   item: Pick<KitchenTicketItem, "qty" | "unit" | "hardwareUnit" | "name">,
   locale: string,
-  sign = "",
 ): string {
   const { amount, unit } = printedAmount(item, locale);
-  return formatNameWithQuantity(`${sign}${amount}`, item.name, unit, true);
+  return formatNameWithQuantity(amount, item.name, unit, true);
 }
 
 /** Apart from a new dish at the edge and an extra's `+` two in, so neither is taken for a wrapped name. */
@@ -336,13 +335,13 @@ export function emitItem(
   item: KitchenTicketItem,
   columns: number,
   locale: string,
-  sign: "+" | "-" | "" = "",
+  before = "",
 ): void {
   // Each line wraps to the paper; an extra's or note's continuation starts under its text.
   const text = (s: string, indent: number): void => {
     for (const line of wrapText(prepareText(s), columns, indent)) b.line(line);
   };
-  text(dishText(item, locale, sign), DISH_INDENT);
+  text(before + dishText(item, locale), DISH_INDENT);
   for (const modifier of item.modifiers ?? []) text(`  + ${modifier}`, 4);
   for (const ref of item.crossRefs ?? []) text(`  > ${ref}`, 4);
   if (item.note !== undefined && item.note !== "") {
@@ -695,8 +694,8 @@ function slipHeader(slip: CorrectionSlip): string {
 }
 
 /**
- * Prints the item through {@link emitItem}, as a ticket does; a HOLD CHANGED slip signs its
- * amount + or -.
+ * Prints the item through {@link emitItem}, as a ticket does; a HOLD CHANGED slip says in a
+ * word before the name whether the dish was added or taken off.
  */
 export function formatCorrectionSlip(
   slip: CorrectionSlip,
@@ -719,7 +718,9 @@ export function formatCorrectionSlip(
   emitOrderLine(b, `${order} ${slip.orderNumber}`, slip.party?.name, columns);
   b.line(hhmm(new Date(slip.at), timeZone));
   emitKitchenNote(b, slip.kitchenNote, columns);
-  const sign = slip.kind !== "HOLD CHANGED" ? "" : slip.direction === "added" ? "+" : "-";
+  const { add, cancel } = kitchenTicketWords(slip.locale);
+  const before =
+    slip.kind === "HOLD CHANGED" ? `${slip.direction === "added" ? add : cancel} ` : "";
   const item =
     slip.kind === "ALLERGY CHANGED" || slip.kind === "ALLERGY REMOVED"
       ? { ...slip.item, allergy: slip.allergyBlock }
@@ -727,9 +728,9 @@ export function formatCorrectionSlip(
   const items =
     slip.grouping === undefined ? [item] : arrangeTicketItems([item], slip.grouping, slip.locale);
   if (item.group !== undefined) emitGroup(b, item, items, columns, slip.locale);
-  for (const entry of items) emitItem(b, entry, columns, slip.locale, sign);
+  for (const entry of items) emitItem(b, entry, columns, slip.locale, before);
   if (slip.kind === "EXTRA CANCELLED") {
-    const prefix = `  ${kitchenTicketWords(slip.locale).cancel} `;
+    const prefix = `  ${cancel} `;
     for (const line of wrapText(
       prepareText(`${prefix}${slip.cancelledExtra}`),
       columns,
