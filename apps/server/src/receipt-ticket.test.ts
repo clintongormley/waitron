@@ -4283,25 +4283,20 @@ describe("simplified receipt: price each and rate letters", () => {
     expect(print(simplified([mahou("1", "2.70")])).join("\n")).not.toContain("por unidad");
   });
 
-  it.each([
-    ["the price, rounded to the cent", "7.99", ["24,00 € / kg"]],
-    ["a cent less than the price", "7.98", []],
-  ])("prices 0,333 kg charged %s", (_kind, gross, prices) => {
+  it("prints no price each for a weighed line that was not charged its price times its weight", () => {
     const lines = print(
       simplified([
         {
           descriptions: { "es-ES": "Jamón" },
           quantity: "0.333",
           unitName: { "es-ES": "kg" },
-          gross,
+          gross: "7.98",
           unitPriceGross: "24.00",
           parentLineNo: null,
         },
       ]),
     );
-    expect(lines.filter((line) => line.includes("/ kg")).map((line) => line.trim())).toEqual(
-      prices,
-    );
+    expect(lines.join("\n")).not.toContain("/ kg");
   });
 
   it("prints no price each for a free line", () => {

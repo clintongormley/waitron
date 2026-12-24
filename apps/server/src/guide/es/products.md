@@ -102,7 +102,7 @@ campo del producto o usa el teclado de la caja. Si la unidad no admite decimales
 cifras sin separadores. El ticket imprime la cantidad y la abreviatura de la unidad, por ejemplo
 250 ml. A partir de un kilogramo o un litro imprime kilogramos o litros, por ejemplo 1,25 kg. Debajo
 de un plato que se vende en una de las unidades integradas de Waitron imprime el precio por unidad, por
-ejemplo 90,00 € / kg. Un ticket rectificativo no incluye este precio. Un producto que se vende por
+ejemplo 90,00 € / kg. Un producto que se vende por
 medida no admite extras.
 
 Cuando cambias el nombre de una de tus propias unidades que usa un extra, la vista previa de la carta muestra

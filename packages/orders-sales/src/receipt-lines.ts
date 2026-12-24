@@ -9,11 +9,15 @@ import {
   multiplyDecimal,
   optionAnswersKey,
   subtractDecimal,
+  trimQuantityForDisplay,
   type Decimal,
   type HardwareUnit,
   type OptionSnapshot,
 } from "@waitron/shared";
 import { formatDecimalInput } from "@waitron/ui-core/decimal-input";
+
+/** Display only: the filed figures are untouched. */
+export { trimQuantityForDisplay };
 
 /**
  * One line of the FILED composition, for the receipt's goods-identification list (RD 1619/2012
@@ -109,11 +113,6 @@ export interface ReceiptAdjustment {
   percentBp?: number;
   /** The positive amount taken off, as a decimal string. */
   amount: string;
-}
-
-/** Display only: "2.000" reads "2" and "0.320" reads "0.32"; the filed figures are untouched. */
-export function trimQuantityForDisplay(quantity: string): string {
-  return quantity.includes(".") ? quantity.replace(/0+$/, "").replace(/\.$/, "") : quantity;
 }
 
 export function quantityForDisplay(qty: number | string, locale: string): string {

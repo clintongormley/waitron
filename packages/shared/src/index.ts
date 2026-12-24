@@ -784,6 +784,7 @@ export { HARDWARE_UNITS, isBuiltInUnit, type HardwareUnit } from "./hardware-uni
 export {
   readableQuantity,
   storedFromTyped,
+  trimQuantityForDisplay,
   typedFromStored,
   typedUnit,
   type ReadableQuantity,

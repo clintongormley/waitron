@@ -518,23 +518,13 @@ export function receiptFigures(
   };
   const optionQuantity = (option: TillSaleLine, dish: TillSaleLine): QuantityText => {
     if (option.givenBackInPart) return NO_QUANTITY;
-    const { quantity, unitName, hardwareUnit, soldInEach } = option;
-    const shown = quantityText(
-      { quantity, unitName, hardwareUnit, soldInEach },
-      namesLocale,
-      locale,
-    );
-    const oneOnOneDish = shown.unit === null && isOne(quantity) && isOne(dish.quantity);
+    const shown = quantityText({ ...option, net: undefined }, namesLocale, locale);
+    const oneOnOneDish = shown.unit === null && isOne(option.quantity) && isOne(dish.quantity);
     return simplified && oneOnOneDish ? NO_QUANTITY : shown;
   };
   const withVatGroup = ({ dish, options }: LineGroup): WithVatFigures => {
     // Without its filed figures, a dish priced per pack prints its quantity, not its packs.
-    const { quantity: count, unitName, hardwareUnit, soldInEach } = dish;
-    const shown = quantityText(
-      { quantity: count, unitName, hardwareUnit, soldInEach },
-      namesLocale,
-      locale,
-    );
+    const shown = quantityText({ ...dish, net: undefined }, namesLocale, locale);
     const amount = dish.listGross === undefined ? soldGross(dish) : decimal(dish.listGross);
     const group: WithVatFigures = {
       quantity: dish.givenBackInPart ? NO_QUANTITY : shown,
@@ -547,7 +537,8 @@ export function receiptFigures(
       options: [],
       adjustments: [],
     };
-    const sold = decimal(count);
+    const { hardwareUnit } = dish;
+    const sold = decimal(dish.quantity);
     const recorded = dish.listGross === undefined ? dish.unitPriceGross : dish.listUnitPriceGross;
     if (
       simplified &&

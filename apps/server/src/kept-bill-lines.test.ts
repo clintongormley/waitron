@@ -5,7 +5,6 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { addDecimal, decimal, subtractDecimal } from "@waitron/shared";
 import type { KeptBillLines } from "./kept-bill-lines.js";
-import { formatReceipt } from "./receipt-ticket.js";
 import {
   correctedBills,
   setupCorrectedBills,
@@ -14,7 +13,6 @@ import {
   type OrderedDish,
 } from "./testing/corrected-bills.js";
 import { paperOf } from "./testing/corrected-rows.js";
-import { printedLines } from "./testing/decode-ticket.js";
 import { inTx } from "./testing/party-venue.js";
 import { publishWorkingMenu } from "./testing/publish-menu.js";
 import { letTheTillPrintReceipts, refuseSalePrints } from "./testing/receipt-printing-till.js";
@@ -288,7 +286,7 @@ describe("a corrected receipt prints the lines kept when the bill was closed", (
     expect(corrected.logged).toEqual([]);
   });
 
-  it("reads a weighed dish in grams, from the unit kept with it", async () => {
+  it("carries a weighed dish's amount and the unit kept with it", async () => {
     const { spec, venue, offers } = corrected;
     offers["Weighed ham"] = await addSpecDish(spec, "Weighed ham", "90.00");
     const [kilogram] = await venue.db.select().from(units).where(eq(units.hardwareUnit, "kg"));
@@ -307,18 +305,8 @@ describe("a corrected receipt prints the lines kept when the bill was closed", (
 
     const [filed] = await corrections(bill);
     expect(filed!.kept!.receipt.lines).toMatchObject([{ quantity: "0.2", hardwareUnit: "kg" }]);
-    const roll = printedLines(
-      formatReceipt({
-        result: await steps.ticketOf(await latest(bill)),
-        issuer: { venueName: "Deli", nif: "B12345674" },
-        receipt: {},
-        invoiceLocale: "es-ES",
-        printer: { paperWidth: "80mm", resolution: "203dpi" },
-      }),
-    );
-    expect(roll.filter((line) => line.startsWith("Weighed ham"))).toEqual([
-      expect.stringMatching(/^Weighed ham 200 g +18,00$/u),
-    ]);
+    const { lines } = await steps.ticketOf(await latest(bill));
+    expect(lines).toMatchObject([{ quantity: "0.2", hardwareUnit: "kg" }]);
   });
 
   it("carries the lines to the invoice a changed customer is given", async () => {

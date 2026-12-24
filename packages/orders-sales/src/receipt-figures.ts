@@ -295,10 +295,9 @@ export function quantityText(
     }
   }
   const read = readableQuantity(line.quantity, line.hardwareUnit);
-  if (read.unit !== null)
-    return { amount: quantityForDisplay(read.quantity, locale), unit: read.unit };
+  const amount = quantityForDisplay(read.quantity, locale);
+  if (read.unit !== null) return { amount, unit: read.unit };
   const unitName = line.unitName;
-  const amount = quantityForDisplay(line.quantity, locale);
   if (unitName == null || line.soldInEach === true) return { amount, unit: null };
   // `soldInEach` marks a line whose recorded context says Each; any other line is judged by its names.
   const counted = isCountedInEach(unitName, line.quantity);

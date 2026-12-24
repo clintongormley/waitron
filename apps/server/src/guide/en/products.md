@@ -95,7 +95,7 @@ built-in units, and in units whose **Decimal places** allow a fraction. Type the
 field or use the till keypad. If the unit has no decimal places, type digits without separators.
 The receipt prints the amount and the unit's abbreviation, such as 250 ml. From one kilogram or litre up
 it prints kilograms or litres, such as 1.25 kg. Below a dish sold in one of Waitron's own units it prints
-the price per unit, such as €90.00 / kg. A corrected receipt leaves this price out. A product entered by
+the price per unit, such as €90.00 / kg. A product entered by
 amount does not take extras.
 
 When you rename one of your own units used by an extra, the menu preview shows its old and new names even

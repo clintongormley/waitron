@@ -365,7 +365,7 @@ const QUANTITY_WIDTH = 40;
 const QUANTITY_MAX_WIDTH = 72;
 
 function tableColumns({ labels, simplified }: ReceiptFacts, rows: TableRow[]): TableColumn[] {
-  // A weighed quantity ("0,375 kg") wraps in the narrow column, so the column grows to its widest
+  // A weighed quantity ("1,375 kg") wraps in the narrow column, so the column grows to its widest
   // quantity and Description gives up the room.
   const quantity = Math.min(
     QUANTITY_MAX_WIDTH,

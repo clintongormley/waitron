@@ -95,8 +95,7 @@ integrades de Waitron i per a les unitats en què **Decimals** permet una fracci
 o usa el teclat del punt de venda. Si la unitat no té decimals, escriu les xifres sense separadors.
 El tiquet imprimix la quantitat i l’abreviatura de la unitat, per exemple 250 ml.
 A partir d’un quilogram o un litre imprimix quilograms o litres, per exemple 1,25 kg. Davall d’un plat que es ven
-en una de les unitats integrades de Waitron imprimix el preu per unitat, per exemple 90,00 € / kg. Un tiquet
-rectificatiu no inclou este preu. Un producte que es ven per quantitat no admet extres.
+en una de les unitats integrades de Waitron imprimix el preu per unitat, per exemple 90,00 € / kg. Un producte que es ven per quantitat no admet extres.
 
 Quan canvies el nom d’una de les teues pròpies unitats que usa un extra, la previsualització de la carta mostra el nom anterior i el nou
 encara que l’abreviatura siga la mateixa. Si l’etiqueta de la unitat i els decimals que es mostren

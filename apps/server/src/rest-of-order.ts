@@ -15,7 +15,7 @@ export interface RestOfOrderItem {
   quantity: string;
   unitName: Record<string, string> | null;
   unitPrecision: number | null;
-  hardwareUnit?: HardwareUnit;
+  hardwareUnit: HardwareUnit | null;
   state: TicketState;
   held: boolean;
 }
@@ -79,7 +79,7 @@ export async function readRestOfOrder(
       quantity: thousandthsToDecimal(row.quantity),
       unitName: row.unitName,
       unitPrecision: row.unitPrecision,
-      ...(row.hardwareUnit === null ? {} : { hardwareUnit: row.hardwareUnit }),
+      hardwareUnit: row.hardwareUnit,
       state: row.state,
       held: row.firedAt === null,
     });

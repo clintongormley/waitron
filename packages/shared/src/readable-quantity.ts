@@ -9,15 +9,12 @@ export interface ReadableQuantity {
 const THOUSAND = decimal("1000");
 const THOUSANDTH = decimal("0.001");
 
-const PAIRS = {
-  kg: { small: "g", large: "kg" },
-  g: { small: "g", large: "kg" },
-  l: { small: "ml", large: "l" },
-  ml: { small: "ml", large: "l" },
-} as const;
+const SMALL = { kg: "g", g: "g", mg: "mg", l: "ml", ml: "ml" } as const;
+const LARGE: Partial<Record<HardwareUnit, HardwareUnit>> = { g: "kg", ml: "l" };
 
-function withoutEndZeros(value: Decimal): string {
-  return value.includes(".") ? value.replace(/\.?0+$/, "") : value;
+/** Without the zeros at the end: "2.000" reads "2" and "0.320" reads "0.32". */
+export function trimQuantityForDisplay(quantity: string): string {
+  return quantity.includes(".") ? quantity.replace(/\.?0*$/, "") : quantity;
 }
 
 /**
@@ -29,21 +26,22 @@ export function readableQuantity(
   unit: HardwareUnit | null | undefined,
 ): ReadableQuantity {
   if (unit == null) return { quantity, unit: null };
-  const value = decimal(quantity);
-  if (unit === "mg") return { quantity: withoutEndZeros(value), unit };
-
-  const { small, large } = PAIRS[unit];
-  const inSmall = unit === small ? value : multiplyDecimal(value, THOUSAND);
-  const belowOneLarge =
-    compareDecimal(inSmall, THOUSAND) < 0 && compareDecimal(inSmall, decimal("-1000")) > 0;
-  return belowOneLarge
-    ? { quantity: withoutEndZeros(inSmall), unit: small }
-    : { quantity: withoutEndZeros(multiplyDecimal(inSmall, THOUSANDTH)), unit: large };
+  const small = typedUnit(unit);
+  const amount = typedFromStored(quantity, unit);
+  const large = LARGE[small];
+  const value = decimal(amount);
+  if (
+    large === undefined ||
+    (compareDecimal(value, THOUSAND) < 0 && compareDecimal(value, decimal("-1000")) > 0)
+  ) {
+    return { quantity: amount, unit: small };
+  }
+  return { quantity: storedFromTyped(amount, large), unit: large };
 }
 
 /** The unit a person types an amount in: always grams or millilitres, never kilograms or litres. */
 export function typedUnit(unit: HardwareUnit): HardwareUnit {
-  return unit === "mg" ? unit : PAIRS[unit].small;
+  return SMALL[unit];
 }
 
 /** The amount to save, in `unit`, for one typed in `typedUnit(unit)`. */
@@ -51,12 +49,12 @@ export function storedFromTyped(typed: string, unit: HardwareUnit): string {
   return rescaled(typed, typedUnit(unit) === unit ? null : THOUSANDTH);
 }
 
-/** The amount to show in a box typed in `typedUnit(unit)`, for one saved in `unit`. */
+/** The amount to show in a field typed in `typedUnit(unit)`, for one saved in `unit`. */
 export function typedFromStored(stored: string, unit: HardwareUnit): string {
   return rescaled(stored, typedUnit(unit) === unit ? null : THOUSAND);
 }
 
 function rescaled(amount: string, factor: Decimal | null): string {
   const value = decimal(amount);
-  return withoutEndZeros(factor === null ? value : multiplyDecimal(value, factor));
+  return trimQuantityForDisplay(factor === null ? value : multiplyDecimal(value, factor));
 }

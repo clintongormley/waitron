@@ -518,6 +518,7 @@ describe("receipt figure details", () => {
     ["counted", "2", "10.00", undefined, { price: "5.00" }],
     ["weighed", "0.4", "2.00", { en: "kg" }, { price: "5.00", unitName: "kg" }],
     ["weighed and rounded", "0.333", "1.67", { en: "kg" }, { price: "5.00", unitName: "kg" }],
+    ["weighed and undercharged", "0.333", "1.66", { en: "kg" }, undefined],
   ])(
     "shows a %s surcharge's unit price only when it gives back the amount",
     (_kind, quantity, gross, unitName, perUnit) => {
@@ -574,12 +575,10 @@ describe("receipt figure details", () => {
     unitPriceGross: "89.00",
     ...line,
   });
-  const perUnitOf = (line: TillSaleLine, corrected = false) => {
+  const perUnitOf = (line: TillSaleLine) => {
     const input = structuredClone(FULL_INVOICE_DOCUMENT_FIXTURE);
     input.invoiceLocale = "en-GB";
-    input.result.invoiceType = corrected ? "R5" : "F2";
-    if (corrected)
-      input.result.corrects = { invoiceNumber: "T/37", issuedAt: "2026-08-16T20:00:00.000Z" };
+    input.result.invoiceType = "F2";
     input.result.lines = [line];
     const [section] = receiptFigures(input).sections;
     if (section?.kind !== "withVat") throw new Error("no dish priced with VAT");
@@ -593,15 +592,9 @@ describe("receipt figure details", () => {
     expect(perUnitOf(ham({ quantity, gross }))).toEqual({ price: "89.00", unitName: "kg" });
   });
 
-  it.each<[string, TillSaleLine, boolean?]>([
-    [
-      "one of a venue's own unit",
-      ham({ quantity: "1", gross: "89.00", unitName: { en: "tray" }, hardwareUnit: undefined }),
-    ],
-    ["an amount that is not the price times the weight", ham({ gross: "20.91" })],
-    ["a correction", ham({ quantity: "-0.235", gross: "-20.92" }), true],
-  ])("prints no price per unit for %s", (_kind, line, corrected) => {
-    expect(perUnitOf(line, corrected)).toBeUndefined();
+  it("prints no price per unit for one of a venue's own unit", () => {
+    const tray = { unitName: { en: "tray" }, hardwareUnit: undefined };
+    expect(perUnitOf(ham({ quantity: "1", gross: "89.00", ...tray }))).toBeUndefined();
   });
 
   it("names a filed row's price unit only where the price is for one of Waitron's units", () => {
