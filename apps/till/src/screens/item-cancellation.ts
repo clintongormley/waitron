@@ -741,13 +741,16 @@ export class ItemCancellation {
    * the row, its amounts worked out again, saying `refusal`; closed, saying the dish changed, when
    * none of it is left to cancel on this order.
    * "row", a refusal of the row's lines: as on a table, it counts as the dish having changed only
-   * when the order, read again, lists fewer of the row's dishes. */
+   * when the order, read again, lists fewer of the row's dishes.
+   * `shown`: the sheet says `refusal` already, and is left so when the order cannot be read. */
   async #reopenCounter(
     open: CancellingItem,
-    refusal: { code: string; said?: string } | "row",
+    refusal: { code: string; said?: string; shown?: true } | "row",
   ): Promise<void> {
-    this.host.cancellingItem = { ...open, busy: true, approval: undefined, refusal: "" };
+    const kept = refusal !== "row" && refusal.shown === true;
+    if (!kept) this.host.cancellingItem = { ...open, busy: true, approval: undefined, refusal: "" };
     const read = await this.host.reloadCounterOrder(open.billId, open.session);
+    if (kept && read !== "read") return;
     const shown = this.host.cancellingItem;
     if (this.host.cancelItemRead !== undefined || (shown !== null && shown.id !== open.id)) return;
     const subject = open.lineIds ?? [open.lineId];
@@ -982,7 +985,7 @@ export class ItemCancellation {
         this.cancellationCurrent(open)
       ) {
         if (open.counter !== undefined)
-          await this.host.reloadCounterOrder(open.billId, open.session);
+          await this.#reopenCounter(open, { code, said, shown: true });
         else await this.host.rereadAmounts(open.billId, open.visit);
       }
       if (DRAFT_REFUSALS.has(code)) await this.host.refreshBillDraft();
