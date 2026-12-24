@@ -1,7 +1,23 @@
 import { configDefaults, coverageConfigDefaults, defineConfig } from "vitest/config";
+import { BaseSequencer, type TestSpecification } from "vitest/node";
+
+// A mutation at module load can rerun every suite importing the barrel. Give the
+// matching suite the first chance to catch it before running indirect consumers.
+class DirectTestsFirst extends BaseSequencer {
+  override async sort(files: TestSpecification[]) {
+    const ordered = await super.sort(files);
+    const related = this.ctx.config.related;
+    if (related?.length !== 1) return ordered;
+    const direct = related[0]!.replace(/\.ts$/, ".test.ts");
+    return ordered.sort((a, b) => Number(b.moduleId === direct) - Number(a.moduleId === direct));
+  }
+}
 
 export default defineConfig({
   test: {
+    ...(process.env.STRYKER_MUTATOR_WORKER === undefined
+      ? {}
+      : { sequence: { sequencer: DirectTestsFirst } }),
     globals: true,
     clearMocks: false,
     // A crashed Stryker run leaves mutated copies of the source, tests included, in .stryker-tmp,
