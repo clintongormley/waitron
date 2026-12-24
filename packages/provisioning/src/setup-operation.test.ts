@@ -141,12 +141,16 @@ describe("setup operation store", () => {
     const path = join(dir, "flows/setup/operation.json");
     await mkdir(dirname(path), { recursive: true });
     await writeFile(path, raw);
-    await createSetupOperationStore(dir).dropLeftoverRestore();
-    return readFile(path, "utf8").catch((error: NodeJS.ErrnoException) => error.code);
+    const dropped = await createSetupOperationStore(dir).dropLeftoverRestore();
+    const left = await readFile(path, "utf8").catch((error: NodeJS.ErrnoException) => error.code);
+    return { dropped, left };
   };
 
   it("drops a leftover restore that never passed its first step", async () => {
-    expect(await leftover(JSON.stringify({ ...validState, kind: "restore" }))).toBe("ENOENT");
+    expect(await leftover(JSON.stringify({ ...validState, kind: "restore" }))).toEqual({
+      dropped: true,
+      left: "ENOENT",
+    });
   });
 
   it.each([
@@ -160,11 +164,11 @@ describe("setup operation store", () => {
     ["a finished restore", JSON.stringify({ ...validState, kind: "restore", phase: "complete" })],
     ["an unreadable record", "not-json"],
   ])("keeps %s when dropping a leftover restore", async (_label, raw) => {
-    expect(await leftover(raw)).toBe(raw);
+    expect(await leftover(raw)).toEqual({ dropped: false, left: raw });
   });
 
   it("has nothing to drop when no operation was saved", async () => {
     const store = createSetupOperationStore(await stateDir());
-    await expect(store.dropLeftoverRestore()).resolves.toBeUndefined();
+    await expect(store.dropLeftoverRestore()).resolves.toBe(false);
   });
 });

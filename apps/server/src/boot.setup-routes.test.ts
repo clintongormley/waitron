@@ -21,7 +21,7 @@ import { createServer } from "node:net";
 import { createServer as createHttpServer } from "node:http";
 import { createServer as createHttpsServer, Server as HttpsServer } from "node:https";
 import type { AddressInfo } from "node:net";
-import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { chmod, cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { eq, sql } from "drizzle-orm";
@@ -1727,7 +1727,7 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
     return note;
   }
 
-  it("leaves a running process's staged copy alone when a second start is refused the venue folder", async () => {
+  it("leaves a running process's staged copy and restore note alone when a second start is refused the venue folder", async () => {
     const stateDir = await mkdtemp(join(tmpdir(), "waitron-boot-staged-second-"));
     const venueDir = join(stateDir, "venue");
     const staged = join(stateDir, "scratch/restore", "staged-recovery", "live-staged-copy");
@@ -2319,6 +2319,69 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
     } finally {
       await venue.store.close();
       await rm(venue.directory, { recursive: true, force: true });
+    }
+  }, 60_000);
+
+  it("logs that it dropped the note a stopped restore left", async () => {
+    beforeServerStarts();
+    const venue = await freshVenue();
+    try {
+      await withCapturedStdout((lines) =>
+        withSetupBoot(
+          venue.directory,
+          {},
+          async ({ stateDir }) => {
+            expect(await waitForEvent(lines, "setup.leftover_restore_dropped")).toMatchObject({
+              level: "info",
+            });
+            await expect(
+              readFile(join(stateDir, "flows/setup/operation.json")),
+            ).rejects.toMatchObject({ code: "ENOENT" });
+          },
+          { beforeStart: async (stateDir) => void (await leaveNote(stateDir, FIRST_STEP_RESTORE)) },
+        ),
+      );
+    } finally {
+      await venue.store.close();
+      await rm(venue.directory, { recursive: true, force: true });
+    }
+  }, 60_000);
+
+  it("starts, and says so, when the note a stopped restore left cannot be deleted", async () => {
+    beforeServerStarts();
+    const stateDir = await mkdtemp(join(tmpdir(), "waitron-boot-note-kept-"));
+    const venueDir = join(stateDir, "venue");
+    await mkdir(venueDir);
+    const note = await leaveNote(stateDir, FIRST_STEP_RESTORE);
+    await chmod(dirname(note), 0o500);
+    try {
+      await withCapturedStdout(async (lines) => {
+        const server = await startServer(
+          {
+            WAITRON_VENUE_DIR: venueDir,
+            WAITRON_STATE_DIR: stateDir,
+            WAITRON_MIGRATIONS_DIR: migrationsRoot,
+            WAITRON_ENV: "preproduction",
+            WAITRON_HTTP_PORT: String(await freePort()),
+            WAITRON_HTTP_LANDING_PORT: "0",
+          },
+          {},
+        );
+        try {
+          expect(await waitForEvent(lines, "setup.leftover_restore_cleanup_failed")).toMatchObject({
+            level: "warn",
+            errorCode: "unknown",
+            errno: "EACCES",
+          });
+          expect(lines.join("\n")).not.toContain("setup.leftover_restore_dropped");
+          expect(await readFile(note, "utf8")).toBe(FIRST_STEP_RESTORE);
+        } finally {
+          await server.close();
+        }
+      });
+    } finally {
+      await chmod(dirname(note), 0o700);
+      await rm(stateDir, { recursive: true, force: true });
     }
   }, 60_000);
 

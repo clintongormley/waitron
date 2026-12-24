@@ -4,6 +4,7 @@ import { CLOUD_DIR, CLOUD_RECOVERY_FILE } from "@waitron/store";
 import { generateKeyPairSync, randomInt, randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, open, rm, stat, type FileHandle } from "node:fs/promises";
 import { pipeline } from "node:stream/promises";
+import { isDeepStrictEqual } from "node:util";
 import { AppError } from "@waitron/shared";
 import { Agent } from "node:https";
 import { join } from "node:path";
@@ -28,6 +29,7 @@ import { errnoOf } from "./errno.js";
 import { freeBytes } from "./free-bytes.js";
 import { recoveryArchiveFileSourceId } from "./recovery-source.js";
 import { ARCHIVE_DOWNLOAD_PREFIX, RESTORE_STAGING_DIR } from "./restore-staging-dirs.js";
+import { readRestoreFlow } from "./restore-flow.js";
 import { START_FREE_SPACE_FLOOR } from "./start-space.js";
 import type { DeploymentEnvironment } from "./config.js";
 import type { ArchiveFileRestoreRequest } from "./restore-request.js";
@@ -737,8 +739,15 @@ export function createCloudRecoveryClient(options: CloudRecoveryOptions) {
             await save(state);
             await stage(request);
           } catch (error) {
-            delete state.phase;
-            await save(state).catch(() => undefined);
+            // Staging can fail after saving this restore. An unreadable one may be this one too.
+            const saved = await readRestoreFlow(options.stateDir).then(
+              (flow) => isDeepStrictEqual(flow?.request?.managedCloud, request.managedCloud),
+              () => true,
+            );
+            if (!saved) {
+              delete state.phase;
+              await save(state).catch(() => undefined);
+            }
             throw error;
           }
         }),

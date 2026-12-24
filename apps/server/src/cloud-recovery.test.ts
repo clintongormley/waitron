@@ -651,6 +651,56 @@ describe("Cloud recovery target", () => {
     expect((await client.status()).state).toBe("approved");
   });
 
+  const restoreRecord = "flows/restore/record.json";
+  async function stagingThatFails(
+    leave: (stateDir: string, mine: { requestId: string; pointId: string }) => Promise<void>,
+  ) {
+    const f = await fixture();
+    await expect(createCloudRecoveryClient(f.options).start()).rejects.toMatchObject(
+      cloudUnavailable,
+    );
+    await expect(
+      createCloudRecoveryClient(f.options).restore(async (request) => {
+        await leave(f.stateDir, request.managedCloud!);
+        throw new Error("clean-up failed");
+      }, point.id),
+    ).rejects.toThrow("clean-up failed");
+    const path = join(f.stateDir, "cloud/recovery.json");
+    return { ...f, saved: async () => JSON.parse(await readFile(path, "utf8")) };
+  }
+  const publishFor = (stateDir: string, managedCloud: { requestId: string; pointId: string }) =>
+    publishRestoreFlow(
+      stateDir,
+      { version: 1, phase: "staged", request: { managedCloud } },
+      async () => {},
+    );
+
+  it("keeps its mark when staging fails after saving this restore", async () => {
+    const f = await stagingThatFails(publishFor);
+    const { phase, requestId } = await f.saved();
+    expect(phase).toBe("staged");
+    await createCloudRecoveryClient(f.options).markRestored({ requestId, pointId: point.id });
+    expect((await f.saved()).phase).toBe("restored");
+  });
+
+  it("keeps its mark when staging fails and the saved restore cannot be read", async () => {
+    const f = await stagingThatFails(async (stateDir, mine) => {
+      await publishFor(stateDir, mine);
+      await writeFile(join(stateDir, restoreRecord), "not-json");
+    });
+    expect((await f.saved()).phase).toBe("staged");
+  });
+
+  it.each([
+    ["request", { requestId: "0b9c3c39-5a0f-4c39-9a56-0d3f3b1c7c11" }],
+    ["point", { pointId: "0b9c3c39-5a0f-4c39-9a56-0d3f3b1c7c11" }],
+  ])("takes its mark back when the waiting restore is for another %s", async (_label, other) => {
+    const f = await stagingThatFails((stateDir, mine) =>
+      publishFor(stateDir, { ...mine, ...other }),
+    );
+    expect(await f.saved()).not.toHaveProperty("phase");
+  });
+
   it("allows an expired failed restore request to be explicitly replaced", async () => {
     const f = await fixture();
     await expect(createCloudRecoveryClient(f.options).start()).rejects.toMatchObject(
