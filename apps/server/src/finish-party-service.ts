@@ -2,6 +2,7 @@ import { requireEconomicWrite, type TradingAdmission } from "./trading-admission
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { isDeepStrictEqual } from "node:util";
 import {
+  correctivesOf,
   lineServiceCancellations,
   orderGroups,
   saleLines,
@@ -334,6 +335,13 @@ export async function needsFinishPreview(tx: Transaction, billId: string): Promi
     .from(sales)
     .where(eq(sales.workingOrderId, billId));
   if (!sale) return false;
+  // The till's own figure is the dish's share of the first receipt, which a correction has changed.
+  const [corrected] = await tx
+    .select({ id: sales.id })
+    .from(sales)
+    .where(correctivesOf(sql`${sales}`, sql`${sale.id}`))
+    .limit(1);
+  if (corrected) return true;
   // A free dish's filed share reduces the paid dish's share, not its price on reopening.
   const { free } = await readShareHolders(tx, billId, sale.id);
   return free.length > 0;

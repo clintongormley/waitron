@@ -153,6 +153,7 @@ that bundle's heading in the area's file: take a bundle as one pull request.
 - **A2361. Finish table gives back too little on a bill with a fixed amount off and no set menu** (left
   open by A2350; fiscal, the owner lands it). With €3.33 off an €8.00 bill, a Water that never came
   gives back €1.17. **Reopen bill** then **Cancel** gives back €2.00, as cancelling it before paying does.
+  A bill already corrected after a reopening, or whose free dish is at another VAT rate, already gives back €2.00.
   Also left: with 75% off a menu of a €6.00 Soup and a €10.00 main, neither can be refunded at Finish
   table, though both together are worth €3.50, which **Reopen bill** gives back. A refund
   that leaves a bill just covering an earlier receipted payment (€26.00 back from €41.80, €15.80

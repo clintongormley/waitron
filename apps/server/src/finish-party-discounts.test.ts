@@ -504,6 +504,16 @@ it.each<
   ["Soup and Sirloin, 7% off the bill", [0, 700, 0], "19.53", "17.67", ["main", "soup"]],
   ["everything, 7% off the bill", [0, 700, 0], "19.53", "19.53", ["soup", "main", "water"]],
   ["one of two Soups, 50% off the bill", [0, 5000, 0], "12.50", "3.75", ["soup"], twoSoups],
+  ["Sirloin, 3.33 off the bill", [0, "3.33", 0], "17.67", "13.00", ["main"]],
+  [
+    "one of two Soups with no menu, the Water free, 3.33 off the bill",
+    [0, "3.33", "comp"],
+    "11.67",
+    "7.50",
+    ["soup"],
+    { bread: true, starterOnly: true, waterAt21: true },
+    88,
+  ],
   ["nothing, 25% off the bill", [0, 2500, 0], "15.75", "0.00", []],
 ])(
   "Finish gives back what never came at its discounted price: %s",
