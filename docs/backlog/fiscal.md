@@ -173,25 +173,20 @@ goes back through Give money back on the table's invoice that took it off: that 
 what the advances' payments hold too, once the invoice's own payments' money is in the correction,
 and when any of it comes from an advance, every advance the invoice took off is credited to zero and
 filed with the invoice's corrective, which restates the invoice without them at its own dishes'
-rates. From the moment the table's ticket takes the deposit off, the advance's own ticket refuses
-Correct invoice with `advance.taken_off_final_invoice`, and refuses Give money back or a plain
-refund of anything but its tip the same way unless the table's bill is the one below that cannot be
-reopened and has nothing paid on it, however much the table's invoice still holds (decision DA6
-under _Decisions and deliberate limits_; `refuseTakenOffAdvance` and `refusePlainRefundOfAdvance`,
-the same file; `apps/server/src/advance-taken-off.test.ts`), and a
-bill refund of its payment is refused the same way (`refuseAdvanceRefund`). The till says only what
-failed: the table's invoice took the advance off, or is not fully paid yet (decision D3). A placed
+rates. While the ticket that took the advance off is printed and not fully paid, Refund on the
+advance's own ticket gives its money back and corrects both tickets, for a Counter order and a table
+alike (`apps/server/src/advance-reopening.ts`,
+[plan](../superpowers/plans/2026-12-24-c-a2327-correct-both-receipts.md)). Once that ticket is paid,
+or its bill was left unpaid, Refund there gives back only the tip and refuses the rest with
+`advance.taken_off_final_invoice` (decision DA6 under _Decisions and deliberate limits_). A plain
+refund, or a bill refund of its payment, is refused with that code from the moment a ticket took the
+advance off (`refuseAdvanceRefund`). The till says only what
+failed: the bill took the advance off, or is not fully paid yet (decision D3). A placed
 Counter order whose ticket took a deposit off cannot be cancelled (`bill.payments_received`, the
 same test file). Category sales count an advance's own corrective
 under payments on account, not under the dishes (D2 (a),
-[the 5 Dec plan §3.6](../superpowers/plans/2026-12-05-a1885-deposit-corrective.md)). A Counter
-order whose ticket was issued with nothing paid on it cannot be reopened, so it still gives the
-advance back by a plain refund that files nothing (`apps/server/src/give-back-advances.test.ts`,
-"… while its Counter order's ticket was issued unpaid …"). A table's bill its party left unpaid is
-reopened like any other (`apps/server/src/reopen-with-advance.test.ts`, "a printed bill its party
-left unpaid: Refund a payment on the advance is refused `reopenBill`, …"). While the table's invoice is not paid in full and its bill can
-be reopened, the advance goes back on the reopened bill (`reopenBill`; the owner's choice (c) of
-2026-11-25, in the ADVISER-SPLIT-AFTER-PRINT note). So that a correction opened before the table's
+[the 5 Dec plan §3.6](../superpowers/plans/2026-12-05-a1885-deposit-corrective.md)).
+So that a correction opened before the table's
 invoice cannot file a credit note after it, the table's invoice is held back while a correction of
 one of its advances is open: the payment that pays the bill off (refused before any card reader is
 asked), Print the bill, the unpaid departure, deferred close and an edit of the bill that would leave
@@ -1402,7 +1397,8 @@ money back.": the owner's choice (c) (lane C `questions.md`, 2026-11-25 16:20), 
 "first reopen Luis' bill / then remove the advance / then open Ana's bill / refund the 20€ / print
 luis' bill for 72€ again". (2026-11-27: the till now says "Reopen the bill, then refund it." in a
 window named Refund. 2026-12-06: those words are gone; the till says only that the table's bill is
-not fully paid yet, decision D3 of A1885 under _Decisions and deliberate limits_.) That giving it back on the reopened bill is one action (it corrects the
+not fully paid yet, decision D3 of A1885 under _Decisions and deliberate limits_. 2026-12-24, A2327:
+Refund on the advance now corrects both receipts itself, with no reopening by staff.) That giving it back on the reopened bill is one action (it corrects the
 advance's receipt, refunds, and the bill stops counting it) is the lane watcher's build note in
 the same entry._
 
@@ -1970,7 +1966,7 @@ activation writes the spare's dormant setup first.
 
 - **A deposit's refusal, once the table's ticket took it off, says only what failed (A1885
   decision D3 (a): the plan's recommendation, which the watcher found sound on 2026-12-06).** The
-  till's `advance.taken_off_final_invoice` words no longer send staff anywhere: they say the table's
+  till's `advance.taken_off_final_invoice` words no longer send staff anywhere: they say the
   bill took the deposit off, or is not fully paid yet. This
   replaces the owner's "Reopen the bill, then refund it." of 2026-11-25 under the owner's newer
   rule that a refusal says what failed and stops there; Reopen bill stays a button.
@@ -1979,7 +1975,10 @@ activation writes the spare's dormant setup first.
   watcher, 2026-12-06).** DA6, the owner (10:36): "we should still be able to give money back on a
   paid advance as long as it's not applied to a bill. Once it's applied to a bill, let's lock it and
   then you only use the new functionality." So a deposit no ticket has taken off keeps Give money
-  back and Correct invoice on its own ticket, and one a ticket has taken off is refused there. The
+  back and Correct invoice on its own ticket, and one a ticket has taken off is refused there. (Since
+  A2327, the watcher, 2026-12-24, only once that ticket is paid or its bill was left unpaid: before,
+  Refund on the deposit corrects both, by section 2.5 of the
+  [8 December refund design](../superpowers/specs/2026-12-08-one-refund-window-design.md).) The
   watcher cleared the rest (10:18): DA1 (a), a full invoice of the deposit backed out by an R4,
   reason "other"; DA2 (a), every deposit on the ticket backed out together; DA3 (a), the restated
   ticket's amount line as the adviser email draws it; DA4, no table of back-outs: a back-out is

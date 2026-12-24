@@ -1498,12 +1498,12 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
       "Este pagamento cobrouse á conta e ten o seu propio tícket ou factura{invoiceNumber}. Non se pode devolver desde a conta.",
   },
   "advance.taken_off_final_invoice": {
-    en: "This advance payment was taken off the table's bill{invoiceNumber}, so dishes or goodwill cannot be refunded from this ticket or invoice.",
-    es: "Este pago a cuenta se descontó en la cuenta de la mesa{invoiceNumber}, así que no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
+    en: "This advance payment was taken off the bill{invoiceNumber}, so dishes or goodwill cannot be refunded from this ticket or invoice.",
+    es: "Este pago a cuenta se descontó en la cuenta{invoiceNumber}, así que no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
     "ca-ES":
-      "El pagament a compte s’ha descomptat del compte de la taula{invoiceNumber}. Des del tiquet o la factura no es poden retornar diners pels plats o per cortesia.",
+      "El pagament a compte s’ha descomptat del compte{invoiceNumber}. Des del tiquet o la factura no es poden retornar diners pels plats o per cortesia.",
     "gl-ES":
-      "O pagamento á conta descontouse da conta da mesa{invoiceNumber}. Non se poden devolver cartos por pratos ou por cortesía desde este tícket ou factura.",
+      "O pagamento á conta descontouse da conta{invoiceNumber}. Non se poden devolver cartos por pratos ou por cortesía desde este tícket ou factura.",
   },
   "advance.not_waiting": {
     en: "This booking's payment is no longer waiting.",
@@ -2546,14 +2546,14 @@ export function freeItemAtFinishMessage(reason: unknown, locale: string = curren
     : codeMessage("tab.free_item_with_dish", locale);
 }
 
-/** `advance.taken_off_final_invoice` while the table's bill is still being paid. */
+/** `advance.taken_off_final_invoice` while the bill is not fully paid. */
 const TAKEN_OFF_NOT_FULLY_PAID = {
-  en: "This advance payment was taken off the table's bill{invoiceNumber}, which is not fully paid yet, so dishes or goodwill cannot be refunded from this ticket or invoice.",
-  es: "Este pago a cuenta se descontó en la cuenta de la mesa{invoiceNumber}, que aún no está pagada del todo, así que no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
+  en: "This advance payment was taken off the bill{invoiceNumber}, which is not fully paid yet, so dishes or goodwill cannot be refunded from this ticket or invoice.",
+  es: "Este pago a cuenta se descontó en la cuenta{invoiceNumber}, que aún no está pagada del todo, así que no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
   "ca-ES":
-    "El pagament a compte s’ha descomptat del compte de la taula{invoiceNumber}, que encara no s’ha pagat del tot. Des del tiquet o la factura no es poden retornar diners pels plats o per cortesia.",
+    "El pagament a compte s’ha descomptat del compte{invoiceNumber}, que encara no s’ha pagat del tot. Des del tiquet o la factura no es poden retornar diners pels plats o per cortesia.",
   "gl-ES":
-    "O pagamento á conta descontouse da conta da mesa{invoiceNumber}, que aínda non está pagada de todo. Non se poden devolver cartos por pratos ou por cortesía desde este tícket ou factura.",
+    "O pagamento á conta descontouse da conta{invoiceNumber}, que aínda non está pagada de todo. Non se poden devolver cartos por pratos ou por cortesía desde este tícket ou factura.",
 };
 
 /** `order.dining_fixed` by the way the order is sold. */

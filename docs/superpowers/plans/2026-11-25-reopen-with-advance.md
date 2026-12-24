@@ -60,6 +60,9 @@ against real Veri\*Factu records. "Run" means there; everything else is read.
   bill, then give the money back.", on Y it files a corrective (run). The plain route stays where a bill cannot be
   reopened. `advance.taken_off_final_invoice`'s words (`codes.ts:720`, `:1184`, `:1190`), which tell staff to wait until
   the receipt is paid, say the same. About 25 product lines, estimated.
+  _24 December 2026, the watcher: replaced by section 2.5 of the
+  [8 December refund design](../specs/2026-12-08-one-refund-window-design.md). Refund on the advance corrects both
+  receipts, with no reopening by staff ([A2327](2026-12-24-c-a2327-correct-both-receipts.md))._
 - **RA-D5. The floor** (follows). Pay > Items: `bill.below_advances`, rolling the reopen back (run: X still placed, no
   corrective). Moving a dish off Y: today's `bill.received_exceeds_total`. The Items preview still does not say it
   before the payment, as on an open bill.

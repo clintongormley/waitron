@@ -801,9 +801,14 @@ rexistrou unha devolución dese pagamento tras liquidar a conta, aínda que figu
 Se no tícket dunha mesa se descontaron pagamentos con tícket ou factura de seu, agás o dunha
 reserva, con **Devolve** tamén podes devolver o que quede neses pagamentos despois dos do propio
 tícket. Nese caso preséntanse a cero os seus tíckets ou facturas e rectifícase o tícket da mesa
-sen eses pagamentos. Unha vez descontado da conta un pagamento deste tipo, **Devolve** no tícket
-ou factura do pagamento só devolve a propina. A excepción é un pedido de Mostrador cuxo tícket
-se emitiu sen ningún outro pagamento.
+sen eses pagamentos.
+
+Mentres a conta que descontou un pagamento deste tipo estea impresa e sen pagar de todo, **Devolve**
+no tícket ou factura do pagamento devolve os cartos e rectifica os dous documentos. A conta pide
+entón o novo importe. Se o tícket da conta é dunha xornada anterior, precisas **Emite tíckets e
+facturas rectificativas** ou o PIN de quen teña ese permiso. Cando a conta xa está pagada de todo, ou
+se rexistrou como impagada con **Pecha sen cobrar**, **Devolve** nese documento só devolve a propina
+do pagamento. Devolve pratos ou un importe desde o tícket da conta cando estea pagada.
 
 Escolle unha opción en **Motivo**. Algúns motivos, como **Outro**, tamén piden unha nota. Escolle
 **Seguinte**. Se escolliches **Pratos** e non marcaches ningún, verás unha mensaxe en vermello

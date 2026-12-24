@@ -1605,35 +1605,35 @@ it("says what can still go back from a payment on account's own ticket, naming i
   );
 });
 
-it("says the table's bill took the payment on account off, naming the bill when it is known", () => {
+it("says the bill took the payment on account off, naming the bill when it is known", () => {
   const params = { invoiceNumber: "A/45" };
   expect(codeMessage("advance.taken_off_final_invoice", "en", params)).toBe(
-    "This advance payment was taken off the table's bill A/45, so dishes or goodwill cannot be refunded from this ticket or invoice.",
+    "This advance payment was taken off the bill A/45, so dishes or goodwill cannot be refunded from this ticket or invoice.",
   );
   expect(codeMessage("advance.taken_off_final_invoice", "es", params)).toBe(
-    "Este pago a cuenta se descontó en la cuenta de la mesa A/45, así que no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
+    "Este pago a cuenta se descontó en la cuenta A/45, así que no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
   );
   expect(codeMessage("advance.taken_off_final_invoice", "en")).toBe(
-    "This advance payment was taken off the table's bill, so dishes or goodwill cannot be refunded from this ticket or invoice.",
+    "This advance payment was taken off the bill, so dishes or goodwill cannot be refunded from this ticket or invoice.",
   );
   expect(codeMessage("advance.taken_off_final_invoice", "es")).toBe(
-    "Este pago a cuenta se descontó en la cuenta de la mesa, así que no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
+    "Este pago a cuenta se descontó en la cuenta, así que no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
   );
 });
 
 it.each([
   [
     "en",
-    "This advance payment was taken off the table's bill A/45, which is not fully paid yet, so dishes or goodwill cannot be refunded from this ticket or invoice.",
-    "This advance payment was taken off the table's bill, which is not fully paid yet, so dishes or goodwill cannot be refunded from this ticket or invoice.",
+    "This advance payment was taken off the bill A/45, which is not fully paid yet, so dishes or goodwill cannot be refunded from this ticket or invoice.",
+    "This advance payment was taken off the bill, which is not fully paid yet, so dishes or goodwill cannot be refunded from this ticket or invoice.",
   ],
   [
     "es",
-    "Este pago a cuenta se descontó en la cuenta de la mesa A/45, que aún no está pagada del todo, así que no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
-    "Este pago a cuenta se descontó en la cuenta de la mesa, que aún no está pagada del todo, así que no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
+    "Este pago a cuenta se descontó en la cuenta A/45, que aún no está pagada del todo, así que no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
+    "Este pago a cuenta se descontó en la cuenta, que aún no está pagada del todo, así que no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
   ],
 ])(
-  "says the table's bill is not fully paid yet, whether or not it can be reopened, in %s",
+  "says the bill is not fully paid yet, whether or not it can be reopened, in %s",
   (locale, named, unnamed) => {
     const unpaid = { finalNotFullyPaid: true };
     expect(

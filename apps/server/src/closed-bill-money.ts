@@ -134,8 +134,7 @@ export function keptCentsSql(sale: SQL, bill: SQL): SQL {
   // keeps the planner off `refunds_recovery_idx`, through which it reads every completed refund.
   // A tender freezes the tip at settlement. For a later Keep, use the payment,
   // whose applied amount still includes refunds made before settlement.
-  // Settlement already counts a Counter refund made before payment. Compare refund order
-  // with the bill’s give-back because the clock can step back.
+  // Compare refund order with the bill’s give-back because the clock can step back.
   return sql`((select coalesce(sum(case when kt.bill_payment_id is not null
       then (select min(kt.amount - kt.tip_amount, ${receivedBeforeTip(sql`bp`)} - coalesce((select sum(br.applied_amount) from refunds br
         where br.bill_payment_id = bp.id and +br.state = 'completed'), 0))

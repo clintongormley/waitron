@@ -714,9 +714,15 @@ en va registrar una devolució després de liquidar el compte, encara que consti
 
 En un tiquet de taula del qual ja s’han descomptat pagaments amb tiquet o factura propis, llevat del pagament d’una
 reserva, **Retorna** també pot retornar l’import d’aquests pagaments després de retornar els del mateix tiquet. Aleshores, els tiquets o factures d’aquells pagaments
-es registren a zero i es rectifica el tiquet de la taula per deixar-los fora. Un cop el compte ha descomptat un
-pagament d’aquest tipus, **Retorna** al tiquet o factura propis del pagament només en retorna la propina, tret que el
-compte sigui una comanda del Taulell amb un tiquet que es va emetre sense cap altre pagament.
+es registren a zero i es rectifica el tiquet de la taula per deixar-los fora.
+
+Mentre el compte que ha descomptat un pagament d’aquest tipus estigui imprès i sense pagar del tot,
+**Retorna** al tiquet o factura propis del pagament retorna els diners i rectifica tots dos documents.
+El compte demana llavors el nou import. Si el tiquet del compte és d’una jornada anterior, et cal
+**Emet rebuts i factures rectificatius** o el PIN d’algú que tingui aquest permís. Quan el compte ja
+s’ha pagat del tot, o s’ha registrat com a impagat amb **Tanca sense cobrar**, **Retorna** en aquell
+document només retorna la propina del pagament. Retorna plats o un import des del tiquet del compte
+quan estigui pagat.
 
 Tria un motiu a **Motiu**. Un motiu com **Altres** també et demana una nota. Tria **Següent**.
 Si has triat **Plats** i no n’has marcat cap, la llista mostra un missatge en vermell.

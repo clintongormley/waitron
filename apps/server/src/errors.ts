@@ -897,14 +897,11 @@ declare module "@waitron/shared" {
     /** Keep the difference on a booking's payment while `workingOrderId`, another bill of the
      * same party, is still open: the payment's credit could be owed to that bill. */
     "advance.party_bill_open": { workingOrderId: string };
-    /** A refund or correction of the advance `saleId` after the invoice `finalSaleId` took it off:
-     * money comes back through Correct invoice on the document `invoiceNumber` names
-     * (`finalSaleId`'s own number, or that of the full invoice it was since made), whose own payments
-     * still hold `finalMoneyLeft`.
-     * `finalNotFullyPaid` marks an invoice whose bill is still being paid: `finalMoneyLeft` is what
-     * has been paid on it so far, and Correct invoice can give it back only once it is fully paid.
-     * `reopenBill` marks one whose table's bill is still being paid instead: `finalMoneyLeft` is
-     * what has been paid on it so far, and the advance goes back once that bill is reopened. */
+    /** A refund of the advance `saleId` after the invoice `finalSaleId` took it off, unless it can
+     * correct both (`refuseUncorrectableAdvance`). `invoiceNumber` is `finalSaleId`'s own number, or
+     * that of the full invoice it was since made; its own payments still hold `finalMoneyLeft`.
+     * While its bill is not fully paid, that is what has been paid on it so far, and `reopenBill`
+     * marks a table's bill, `finalNotFullyPaid` any other with something paid on it. */
     "advance.taken_off_final_invoice": {
       saleId: string;
       finalSaleId: string;
@@ -1051,8 +1048,7 @@ declare module "@waitron/shared" {
     "tender.refund_needs_correction": { tenderId: string };
     /** A refund, outside Correct invoice, of the money a payment on account (`saleId`, numbered
      * `invoiceNumber`) took, before an invoice took it off. Once one has, it is refused
-     * `advance.taken_off_final_invoice` while that invoice is settled, its payments hold money or
-     * its bill can be reopened (`reopenBill`). */
+     * `advance.taken_off_final_invoice`. */
     "tender.refund_of_advance": { tenderId: string; saleId: string; invoiceNumber: string };
     "tender.refund_unavailable": { tenderId: string };
     "tender.refunded_on_another_box": { tenderId: string };

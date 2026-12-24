@@ -32,7 +32,7 @@ const fullInvoiceSeries = alias(invoiceSeries, "full_invoice_series");
 const reissuedFrom = alias(saleReissues, "reissued_from");
 
 /**
- * The invoice that took an advance off. `saleId` is always the sale holding the money, the table's
+ * The invoice that took an advance off. `saleId` is always the sale holding the money, the
  * bill as printed; `invoiceNumber` may be the number of the full invoice it was since made, whose
  * sale is `reissuedAs`. Money checks read `saleId`: reading the two as one document would let the
  * payment on account be given back twice.
@@ -111,11 +111,9 @@ export async function advancesTakenOff(
 
 /**
  * The money the invoice `finalSaleId`'s own payments still hold, tips aside, once it is paid; while
- * its bill is still being paid, the money paid on it so far. A bill still being paid whose own
- * state Reopen bill admits, at its own table or onto a table or the counter
- * ({@link billReopenRefusal}), is reopened first (`reopenBill`), even with nothing paid on it, so
- * the advance's money goes back with a corrective on the reopened bill; any other is given back
- * only once it is fully paid (`finalNotFullyPaid`).
+ * its bill is not fully paid, the money paid on it so far. Such a bill is marked `reopenBill` when
+ * its own state lets the till's Reopen bill take it ({@link billReopenRefusal}), even with nothing
+ * paid on it, and otherwise `finalNotFullyPaid` once something is.
  */
 async function moneyLeftOn(
   tx: Transaction,
