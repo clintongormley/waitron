@@ -121,6 +121,85 @@ function sibling(f, fields, after = 0) {
 
 describe("server health recovery", () => {
   it.each([
+    ["active newer run", true],
+    ["planner", false],
+    ["completed newer run", true],
+    ["early active pickup and later completed pickup", true],
+    ["exactly thirty minutes", false],
+    ["older run", false],
+    ["no pickup", false],
+    ["pickup before the wait", false],
+    ["hosted sibling starts on reread", false],
+    ["retry", false],
+  ])("recovers stranded lint with completed siblings — %s", async (scenario, recover) => {
+    const f = fixture();
+    f.run.event = "pull_request";
+    f.run.created_at = date(88);
+    f.run.run_started_at = date(88);
+    f.run.run_attempt = scenario === "retry" ? 2 : 1;
+    Object.assign(f.job, {
+      name: scenario === "planner" ? "changes" : "lint",
+      run_attempt: f.run.run_attempt,
+      labels: ["self-hosted", `dt-42-12-${f.run.run_attempt}-lint-1`],
+      started_at: scenario === "exactly thirty minutes" ? date(30) : date(76),
+    });
+    if (scenario === "planner") f.job.labels[1] = "dt-42-12-1-changes-1";
+    let reads = 0;
+    const done = scenario === "completed newer run";
+    f.options.request = (path, options) => {
+      if (path.includes("/runs?")) {
+        const runs = path.includes("status=in_progress") ? [f.run] : [];
+        if (path.includes(done ? "status=completed" : "status=in_progress"))
+          runs.push({
+            ...f.run,
+            id: 14,
+            run_attempt: 1,
+            created_at: date(scenario === "older run" ? 90 : 20),
+            updated_at: date(9),
+          });
+        if (scenario.startsWith("early") && path.includes("status=completed"))
+          runs.push({ ...f.run, id: 15, created_at: date(19) });
+        return { total_count: runs.length, workflow_runs: runs };
+      }
+      const runId = Number(/runs\/(\d+)\/attempts/.exec(path)?.[1]);
+      if (runId === 14 || runId === 15) {
+        const early =
+          runId === 14 && (scenario.startsWith("early") || scenario === "pickup before the wait");
+        const job = {
+          ...f.job,
+          id: runId * 10,
+          run_id: runId,
+          run_attempt: 1,
+          labels: ["self-hosted", `dt-42-${runId}-1-lint-1`],
+          runner_id: scenario === "no pickup" ? 0 : 44,
+          status: done || runId === 15 ? "completed" : "in_progress",
+          started_at: date(early ? 80 : 15),
+        };
+        return { total_count: 1, jobs: [job] };
+      }
+      if (runId === 12) {
+        const active = ++reads > 1 && scenario === "hosted sibling starts on reread";
+        const sibling = {
+          ...f.job,
+          id: 124,
+          labels: ["ubuntu-latest"],
+          runner_id: 42,
+          status: active ? "in_progress" : "completed",
+          conclusion: active ? null : "failure",
+        };
+        return { total_count: 2, jobs: [f.job, sibling] };
+      }
+      return f.request(path, options);
+    };
+    const report = vi.fn();
+    await health.healthCommand("recover-stranded", f.options, { report });
+    expect(
+      f.calls.filter(([, o]) => o.method === "POST").map(([url]) => url.split("/").at(-1)),
+    ).toEqual(recover ? ["force-cancel", "rerun-failed-jobs"] : []);
+    if (recover) expect(report).toHaveBeenCalledWith(expect.stringContaining("124"));
+  });
+
+  it.each([
     ["finished sibling", true],
     ["pending run", true],
     ["pending run with a running sibling", false],

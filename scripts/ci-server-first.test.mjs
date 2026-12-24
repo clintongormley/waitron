@@ -171,6 +171,7 @@ describe("server-first workflow routing", () => {
       new URL("../.github/workflows/server-health.yml", import.meta.url),
       "utf8",
     );
+    expect(workflow).toContain("node scripts/ci-server-health.mjs recover-stranded");
     expect(workflow).toContain("node scripts/ci-server-health.mjs check");
     expect(workflow).toContain("node scripts/ci-server-health.mjs recover-planners");
     expect(workflow).toContain("HOSTED_ATTEMPTS: ${{ vars.DISPOSABLE_TESTS_HOSTED_ATTEMPTS }}");
