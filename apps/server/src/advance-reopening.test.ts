@@ -273,6 +273,34 @@ async function declinedLate(advanceId: string, ask: () => Promise<{ status: numb
   expect(declined).toHaveLength(1);
 }
 
+/** EUR 5.00 of a printed bill's advance under a correction a holder opened with no money moved, and
+ * the refund of a `part` of it, the holder's PIN typed for cash. */
+async function openedForParts(how: "reader" | "cash") {
+  const bill = await printedBill("table", how);
+  const { advanceId } = bill;
+  const { app, cookie } = venue();
+  const { reasonId, override } = await pressBody(advanceId, "5.00", how === "cash" ? how : await tenderOf(advanceId));
+  const expectedSplit = await previewedSplit(venue(), advanceId, { gross: "5.00" });
+  const ask = { submissionId: randomUUID(), gross: "5.00", reasonId, expectedSplit, override };
+  const invoiceCorrectionId = await openedCorrection(venue(), advanceId, ask, cookie);
+  const part = async (amount: string) =>
+    how === "cash"
+      ? send(app, cookie, "POST", `/api/invoice-corrections/${invoiceCorrectionId}/cash`, {
+          submissionId: randomUUID(),
+          amount,
+          override,
+        })
+      : send(app, cookie, "POST", `/api/transactions/${advanceId}/refunds`, {
+          submissionId: randomUUID(),
+          tenderId: await tenderOf(advanceId),
+          appliedAmount: amount,
+          tipAmount: "0.00",
+          reason: "Sent back",
+          invoiceCorrectionId,
+        });
+  return { ...bill, part };
+}
+
 /** The session, on the second till, of another person who takes payments and no more. */
 async function otherWaiter() {
   const token = await inTx(venue(), async (tx) => {
@@ -623,29 +651,7 @@ describe("a reader refund that does not go through at once", () => {
 
   // No press leaves this state: its one refund is for the whole correction.
   it("declined late, is recorded and leaves open a correction some of whose money is back", async () => {
-    const { advanceId } = await printedBill("table", "reader");
-    const { reasonId } = await pressBody(advanceId, "5.00", await tenderOf(advanceId));
-    const correctionId = await openedCorrection(
-      venue(),
-      advanceId,
-      {
-        submissionId: randomUUID(),
-        gross: "5.00",
-        reasonId,
-        expectedSplit: await previewedSplit(venue(), advanceId, { gross: "5.00" }),
-        override: HOLDER(),
-      },
-      venue().cookie,
-    );
-    const part = async (appliedAmount: string) =>
-      send(venue().app, venue().cookie, "POST", `/api/transactions/${advanceId}/refunds`, {
-        submissionId: randomUUID(),
-        tenderId: await tenderOf(advanceId),
-        appliedAmount,
-        tipAmount: "0.00",
-        reason: "Sent back",
-        invoiceCorrectionId: correctionId,
-      });
+    const { advanceId, part } = await openedForParts("reader");
     expect((await part("3.00")).status).toBe(200);
 
     await declinedLate(advanceId, () => part("2.00"));
@@ -653,6 +659,23 @@ describe("a reader refund that does not go through at once", () => {
     expect(await correctionsOf(advanceId)).toMatchObject([{ state: "open" }]);
   });
 });
+
+it.each(["reader", "cash"] as const)(
+  "%s: a holder's correction given back in two parts files both on the holder's approval, and the bill is paid 54.50",
+  async (how) => {
+    const { billId, advanceId, part } = await openedForParts(how);
+
+    expect((await part("3.00")).status).toBe(200);
+    expect(await filed(billId)).toEqual([]);
+    const last = await part("2.00");
+
+    expect(last.status, JSON.stringify(last.json)).toBe(200);
+    expect(await filed(billId)).toEqual(BOTH);
+    expect(await approvers(billId, advanceId)).toEqual(["holder", "holder", "holder"]);
+    expect((await cash(billId, "54.50")).status).toBe(200);
+    expect(await figures(billId)).toEqual({ asks: "0.00", kept: 7150, declared: 7150 });
+  },
+);
 
 describe("a refused filing of the ticket's correction", () => {
   it("on a cash refund undoes everything: no money, no correction, no reopening, no drawer", async () => {

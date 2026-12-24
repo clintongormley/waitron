@@ -5,6 +5,7 @@ import { advancesTakenOff, refuseTakenOffAdvance } from "./advance-taken-off.js"
 import { billOfAdvance } from "./bill-advances.js";
 import { closeSettledReopenedBill } from "./bill-reopen-close.js";
 import { refuseUnreopenable, reopenForAdvance } from "./bill-reopen.js";
+import { readCorrectionLegs } from "./invoice-correction-legs.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 import { receivedOnEarlierDay } from "./trading-day.js";
 import type { TillSaleDeps } from "./working-order-context.js";
@@ -68,18 +69,21 @@ export async function refundApprovesCorrection(
 }
 
 /**
- * The approval of the one refund that gave all its money back, which `correction` files on when that
- * refund's right was enough to open it ({@link refundApprovesCorrection}) and its advance's bill is
- * still unpaid; undefined for any other correction. Judged as of its opening, so a filing refused
- * then can file on a later day.
+ * The approval `correction` files on when that is its refund's: one completed refund gave its whole
+ * amount back, that refund's right was enough to open it ({@link refundApprovesCorrection}, judged
+ * as of the opening) and its advance's bill is still unpaid. Undefined otherwise, as when the money
+ * came back in parts: core takes no less than one whole refund (`authorizeAdvanceRefund`).
  */
 export async function approvalOfRefunds(
   tx: Transaction,
-  correction: { id: string; originalSaleId: string; createdAt: string },
+  correction: { id: string; originalSaleId: string; createdAt: string; gross: number },
 ): Promise<{ advanceCorrectionId: string; billPaymentId: string } | undefined> {
-  const { id, originalSaleId, createdAt } = correction;
+  const { id, originalSaleId, createdAt, gross } = correction;
   if ((await unpaidBillTakingOff(tx, originalSaleId)) === undefined) return undefined;
   if (!(await refundApprovesCorrection(tx, originalSaleId, new Date(createdAt)))) return undefined;
+  const { refunds } = await readCorrectionLegs(tx, id);
+  if (!refunds.some((one) => one.state === "completed" && one.appliedAmount === gross))
+    return undefined;
   const { billPaymentId } = (await billOfAdvance(tx, originalSaleId))!;
   return { advanceCorrectionId: id, billPaymentId };
 }
