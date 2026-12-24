@@ -1,3 +1,4 @@
+import { readOrderRevision } from "./working-order-context.js";
 import { readBillUnsent } from "./bill-unsent.js";
 import { saveDraftForTest } from "./testing/draft-command-fixture.js";
 import { seedVenueSettings } from "@waitron/db/testing/seed.js";
@@ -128,27 +129,73 @@ it("emails one advance when more food arrives during checkout and deducts it onc
   ]);
 });
 
-it("emails an advance and keeps a new waiter draft open when the phone pays all sent dishes", async () => {
-  const { db, venue, workingOrderId, partyId, request, pay } = await checkout();
-  const result = await pay(async () => {
-    await inTx(venue, (tx) =>
-      saveDraftForTest(tx, partyId, venue.operatorId, {
-        billId: workingOrderId,
-        draftId: null,
-        revision: 0,
-        lines: [
-          {
-            menuItemId: venue.offerFor("Tarta"),
-            quantity: "1",
-            options: [],
-            extras: [],
-            note: null,
-            courseId: null,
-            makeAt: null,
-          },
-        ],
-      }),
+function saveDessert({ venue, partyId, workingOrderId }: Awaited<ReturnType<typeof checkout>>) {
+  return inTx(venue, (tx) =>
+    saveDraftForTest(tx, partyId, venue.operatorId, {
+      billId: workingOrderId,
+      draftId: null,
+      revision: 0,
+      lines: [
+        {
+          menuItemId: venue.offerFor("Tarta"),
+          quantity: "1",
+          options: [],
+          extras: [],
+          note: null,
+          courseId: null,
+          makeAt: null,
+        },
+      ],
+    }),
+  );
+}
+
+it.each(["submit", "discard"])(
+  "lets the waiter %s a new draft during phone checkout",
+  async (action) => {
+    const table = await checkout();
+    const { venue, partyId, workingOrderId, db } = table;
+    let answer;
+    const result = await table.pay(async () => {
+      const draft = await saveDessert(table);
+      answer = await send(
+        venue.app,
+        venue.cookie,
+        "POST",
+        `/api/parties/${partyId}/drafts/${draft.id}/${action}`,
+        {
+          submissionId: randomUUID(),
+          expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, workingOrderId)),
+          ...(action === "submit"
+            ? {
+                dining: "eat_in",
+                draftRevision: draft.revision,
+                expectedPartyRevision: revisionOf(venue, partyId),
+                groups: [{ release: "fire", lineIds: [draft.lines[0]!.id] }],
+              }
+            : {
+                revision: draft.revision,
+                expectedRevision: await inTx(venue, (tx) => readOrderRevision(tx, workingOrderId)),
+              }),
+        },
+      );
+    });
+    expect(answer, JSON.stringify(answer)).toMatchObject({ status: 200 });
+    expect(result).toEqual({ state: "paid" });
+    expect(await inTx(venue, (tx) => readBillUnsent(tx, workingOrderId))).toEqual([]);
+    expect(await db.select().from(saleLines)).toMatchObject(
+      action === "submit"
+        ? [{ advanceRole: "payment_on_account", lineGross: 1650 }]
+        : [{ name: "Octopus", lineGross: 2000 }],
     );
+  },
+);
+
+it("emails an advance and keeps a new waiter draft open when the phone pays all sent dishes", async () => {
+  const table = await checkout();
+  const { db, venue, workingOrderId, request, pay } = table;
+  const result = await pay(async () => {
+    await saveDessert(table);
   });
   expect(await inTx(venue, (tx) => readBillUnsent(tx, workingOrderId))).toMatchObject([
     { personId: venue.operatorId },

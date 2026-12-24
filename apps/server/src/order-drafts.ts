@@ -870,7 +870,7 @@ export async function discardDraft(
       const billId = uuid(draft.billId, "billId");
       if (expectedEdit.billId !== billId) throw invalid("expectedEdit.billId");
       await requireBillOfParty(tx, partyId, billId);
-      await refusePaymentInFlight(tx, [billId]);
+      await refusePaymentInFlight(tx, [billId], "fixed-online-allowed");
       await requireBillEditor(tx, billId, operatorId, expectedEdit);
       const revision = await readOrderRevision(tx, billId);
       if (revision !== input.expectedRevision)
@@ -962,7 +962,7 @@ export async function submitDraft(
       if (expectedEdit.billId !== billId) throw invalid("expectedEdit.billId");
       await requireBillOfParty(tx, partyId, billId);
       await requireOrderDining(tx, billId, input.dining);
-      await refusePaymentInFlight(tx, [billId]);
+      await refusePaymentInFlight(tx, [billId], input.intent ? undefined : "fixed-online-allowed");
       const edit = await requireBillEditor(tx, billId, operatorId, expectedEdit);
       await checkAndBumpParty(tx, partyId, input.expectedPartyRevision, "open");
       const stored = await storedLines(tx, [id]);
