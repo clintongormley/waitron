@@ -3085,7 +3085,12 @@ function collectionCancellation(cancelUntil: string | null = "2026-12-24T11:15:0
     refundDeclined: null as { phone: string | null } | null,
   };
   const writes: RequestInit[] = [];
-  const response = { refuse: false, offline: false, newState: "received" };
+  const response = {
+    unavailable: undefined as string | null | undefined,
+    refuse: false,
+    offline: false,
+    newState: "received",
+  };
   vi.spyOn(window, "fetch").mockImplementation(async (url, init) => {
     if (url === "/_order/api/live/collect") return Response.json({ timeZone: "Europe/Madrid" });
     if (url === "/_order/api/orders") return Response.json({ orderKey: "new" });
@@ -3094,6 +3099,11 @@ function collectionCancellation(cancelUntil: string | null = "2026-12-24T11:15:0
     if (url === "/_order/api/cancel") {
       writes.push(init!);
       if (response.offline) throw new TypeError("Offline");
+      if (response.unavailable !== undefined)
+        return Response.json(
+          { error: { code: "order.refund_unavailable", params: { phone: response.unavailable } } },
+          { status: 409 },
+        );
       if (response.refuse)
         return Response.json({ error: { code: "order.cannot_cancel" } }, { status: 409 });
       order.state = "cancelled";
@@ -3139,6 +3149,26 @@ it("confirms collection cancellation and shows only a confirmed card return", as
   document.dispatchEvent(new Event("visibilitychange"));
   await expect.poll(() => main.textContent).toContain("€22.50 refunded to your card");
 });
+
+it.each(["+34 123", null])(
+  "keeps the order when refunds are unavailable, phone %s",
+  async (phone) => {
+    const { main, cancel, response } = collectionCancellation();
+    response.unavailable = phone;
+    await cancel.click();
+    await page.getByRole("button", { name: "Yes, cancel order" }).click();
+    await expect
+      .poll(() => main.textContent, { timeout: 1500 })
+      .toContain("The order could not be cancelled.");
+    await expect.element(cancel).toBeVisible();
+    expect(main.querySelector("#collection-number strong")?.textContent).toBe("24");
+    if (phone)
+      await expect
+        .element(page.getByRole("link", { name: "Call +34 123" }))
+        .toHaveAttribute("href", "tel:+34 123");
+    else expect(main.querySelector('wt-button[href^="tel:"]')).toBeNull();
+  },
+);
 
 it("reports a collection cancellation refusal", async () => {
   const { main, cancel, response, order } = collectionCancellation();

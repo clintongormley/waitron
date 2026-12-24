@@ -57,6 +57,14 @@ export function receivedOrder(
     </div>`;
 }
 
+export function callRestaurant(phone: string | null | undefined, label: string) {
+  return phone
+    ? html`<wt-button variant="primary" href=${"tel:" + phone}
+        >${label.replace("{phone}", phone)}</wt-button
+      >`
+    : nothing;
+}
+
 export function cancelledOrder(
   order: OrderView,
   language: string,
@@ -72,7 +80,7 @@ export function cancelledOrder(
       ${order.refundDeclined ? html`<p>${text.restaurantReturn}</p>` : nothing}
     </section>
     <wt-foot-button-bar class="cancel-actions">
-      ${phone ? html`<wt-button variant="primary" href=${"tel:" + phone}>${text.callRestaurant!.replace("{phone}", phone)}</wt-button>` : nothing}
+      ${callRestaurant(phone, text.callRestaurant!)}
       <wt-button @click=${back}>${text.backToMenu}</wt-button>
     </wt-foot-button-bar>`;
 }
@@ -84,7 +92,14 @@ export async function cancelCollection(key: string, submissionId: string) {
     body: JSON.stringify({ submissionId }),
     signal: AbortSignal.timeout(10000),
   });
-  const reply = (await response.json()) as OrderView & { error?: { code: string } };
+  const reply = (await response.json()) as OrderView & {
+    error?: { code: string; params?: { phone: string | null } };
+  };
   if (response.ok && reply.state === "cancelled") return reply;
-  return reply.error?.code === "order.cannot_cancel" ? "cannotCancel" : "checkFailed";
+  if (reply.error?.code === "order.refund_unavailable")
+    return { message: "cancelFailed", phone: reply.error.params?.phone };
+  return {
+    message: reply.error?.code === "order.cannot_cancel" ? "cannotCancel" : "checkFailed",
+    phone: null,
+  };
 }

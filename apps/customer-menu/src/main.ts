@@ -5,6 +5,7 @@ import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { html, render } from "lit";
 import { formMessage, formMessageStyles } from "@waitron/ui-core/components/wt-form-actions";
 import {
+  callRestaurant,
   cancelledOrder,
   cancelCollection,
   receivedOrder,
@@ -494,6 +495,7 @@ function showMenu(
         let asking = false;
         let cancelling = false;
         let cancelError = "";
+        let cancelPhone: string | null | undefined;
         let progress: OrderView["progress"];
         const focusCancel = async () => {
           const button = panel.querySelector("wt-foot-button-bar")?.querySelector("wt-button");
@@ -526,7 +528,7 @@ function showMenu(
           if (!canCancel) {
             asking = false;
             if (closed) cancelError = "cannotCancel";
-            else if (cancelError === "checkFailed") cancelError = "";
+            else if (cancelError !== "cannotCancel") cancelError = "";
           }
           const ask = (value: boolean) => {
             asking = value;
@@ -543,11 +545,12 @@ function showMenu(
             const result = await cancelCollection(
               key!,
               (submissionId ??= crypto.randomUUID()),
-            ).catch(() => "checkFailed" as const);
+            ).catch(() => ({ message: "checkFailed", phone: null }));
             cancelling = asking = false;
             if (!panel.isConnected) return;
-            if (typeof result !== "string") return showCancelled(result);
-            cancelError = result;
+            if ("state" in result) return showCancelled(result);
+            cancelError = result.message;
+            cancelPhone = result.phone;
             showReceived(view);
             void focusCancel();
             void refresh();
@@ -561,6 +564,7 @@ function showMenu(
                     </style>
                     <wt-foot-button-bar class="cancel-actions">
                       ${cancelError ? formMessage(text[cancelError]!, "message") : ""}
+                      ${cancelError === "cancelFailed" ? callRestaurant(cancelPhone, text.callRestaurant!) : ""}
                       ${
                         asking
                           ? html` <b class="cancel-question" tabindex="-1" slot="message"
