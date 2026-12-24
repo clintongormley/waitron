@@ -301,7 +301,7 @@ it("shows today's expiry beside the venue name and embeds its logo", async () =>
   now = new Date("2026-10-24T22:30:00Z");
   await queue();
   await pass();
-  expect(send.mock.calls[0]?.[1].html?.match(/Madrid/g)).toHaveLength(1);
+  expect(String(send.mock.calls[0]?.[1].html).match(/Madrid/g)).toHaveLength(1);
   expect(send.mock.calls[0]?.[1]).toMatchObject({
     subject: "AEAT certificate expires today (25 Oct 2026)",
     text: expect.stringMatching(/^Madrid\n/),
