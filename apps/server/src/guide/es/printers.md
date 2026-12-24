@@ -192,7 +192,9 @@ Las órdenes del cajón no se pueden reenviar. Si la caja muestra **El cajón no
 la alimentación y la conexión de la impresora y pulsa **Abrir cajón** si aún necesitas abrirlo. Si no se recibió
 el resultado, comprueba si el cajón se abrió antes de volver a abrirlo.
 
-Si moviste efectivo a mano, [regístralo en la caja](table-service.md#drawer-cash-entry).
+Si el panel registró la devolución en este cajón, el recuento ya la incluye aunque el cajón no se haya abierto. No registres la misma retirada dos veces.
+
+Si hiciste otro movimiento de efectivo a mano, [regístralo en la caja](table-service.md#drawer-cash-entry).
 
 Pulsa **Reimprimir** para enviar un ticket a otra impresora de tickets activa. Si ya se imprimió
 el original, obtendrás un duplicado. Para imprimir en A4 una copia de una factura enviada a una

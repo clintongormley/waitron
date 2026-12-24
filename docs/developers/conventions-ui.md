@@ -775,7 +775,14 @@ no-drawer cases in `apps/till/src/till-app-sale-documents.test.ts`, `till-app-ha
 button. Weaker than the rule: each holds only the routes it names, so a new route that queues a `drawer` job
 without `drawerPrinter`, or takes cash without `assertTakesCash`, is seen by nothing.
 
-One path is outside the rule: the dashboard's "Test open drawer" calibration,
+Two dashboard actions can open a drawer without a device. For a cash refund,
+`readRefundDrawers` in `apps/server/src/drawer-close-reminders.ts` lists drawers assigned to
+tills whose profiles allow opening them. Recording the refund against one of those drawers
+queues one opening even when several payments cover the refund. **Not from a drawer** leaves
+the drawer count alone and queues no opening. See the dashboard cases in
+`apps/server/src/bill-refunds.card.test.ts`.
+
+The dashboard's "Test open drawer" calibration,
 `POST /management-api/printers/:id/test-drawer` (`apps/server/src/print-printers-routes.ts`), opens any
 active printer's drawer for a manager holding both `hardware.manage` and `cash.drawer`, with no
 device behind it: its audit row names the printer and the manager and no device. The owner chose to
@@ -2946,7 +2953,8 @@ rule's current wording is in `.claude/rules/data.md`.
   choice precedes profile default, never follows receipt printer; require active printer with drawer
   and profile `open-cash-drawer`. Taking cash separately requires `take-cash` through `assertTakesCash`.
   Manual open needs an active device/session plus `cash.drawer` or the PIN of someone holding it and uses that same
-  drawer; dashboard calibration is the exception. Never manually resend drawer jobs.
+  drawer. Dashboard calibration and cash refunds from a selected drawer can open it without
+  a device. Never manually resend drawer jobs.
   Guards, weaker than the rule: named drawer/cash/refund/calibration/resend suites only; new routes unguarded. [Detail](conventions-ui.md).
 
 ## Root receipts moved on 2026-11-09

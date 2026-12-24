@@ -8,9 +8,11 @@ Si Ventas pierde la conexión con el servidor, pulsa **Reintentar** una vez para
 
 **Pagado de más** se abre en **Sin resolver** y muestra todas las cuentas pendientes, independientemente de las fechas que elijas. En **Estado**, elige **Dejado de propina** para ver quién dejó el importe de más como propina y cuánto queda tras las devoluciones en las cuentas de los días seleccionados. Elige **Todos** para ver ambos grupos con totales separados.
 
-Abre una cuenta cerrada de esa lista para dejar todo el importe pagado de más como propina o devolver una parte o todo a una tarjeta. Haz la devolución a una tarjeta cada vez. Si usaste un datáfono independiente, haz la devolución en ese datáfono antes de confirmarla aquí. Para devolver efectivo, usa la caja.
+Abre una cuenta cerrada de esa lista para dejar todo el importe pagado de más como propina o devolver una parte o todo en efectivo o a una tarjeta. Haz la devolución a una tarjeta cada vez. Si usaste un datáfono independiente, haz la devolución en ese datáfono antes de confirmarla aquí.
 
-Si dejaste el importe pagado de más como propina por error, abre la cuenta en **Pedidos** y elige **Devolver** debajo de los pagos para devolverlo a la tarjeta.
+En **Origen del efectivo**, comprueba de qué cajón vas a sacar el dinero. Este navegador recuerda el último cajón que usaste. Si el dinero viene de otro sitio, elige **No sale de un cajón**.
+
+Si dejaste el importe pagado de más como propina por error, abre la cuenta en **Pedidos** y elige **Devolver** debajo de los pagos.
 
 Al contar el cajón, ten en cuenta que **Efectivo** ya descuenta las **Devoluciones en efectivo de pagos con tarjeta**. Si las restas otra vez, contarás de menos.
 

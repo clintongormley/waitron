@@ -178,7 +178,9 @@ Drawer commands cannot be resent. If the till shows **Drawer didn’t open**, ch
 power and connection, then use **Open drawer** if you still need it open. If no result was
 reported, check whether the drawer opened before opening it again.
 
-If you moved cash by hand, [record it on the till](table-service.md#drawer-cash-entry).
+If the dashboard recorded the refund against this drawer, the count already includes it even if the drawer didn’t open. Don’t record the same withdrawal again.
+
+If you moved other cash by hand, [record it on the till](table-service.md#drawer-cash-entry).
 
 Choose **Reprint** to send a receipt to another active receipt printer. If the original already
 printed, you get a marked copy. For an A4 copy of an invoice sent to a receipt printer,

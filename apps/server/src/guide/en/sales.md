@@ -7,9 +7,11 @@ If Sales loses its connection to the box, choose **Try again** once to reload th
 
 **Overpaid** opens on **Not settled** and lists every bill still waiting, whatever dates you choose. Filter by **Status** to see **Kept as tip** for meals on the selected days, including who kept the tip and how much remains after refunds. Choose **All** to see both lists with separate totals.
 
-Open a closed bill in that list to keep the whole extra amount as a tip or refund some or all of it to a card. Refund one card at a time. If you used a separate card terminal, make the refund on that terminal before you confirm it here. For a cash refund, use the till.
+Open a closed bill in that list to keep the whole extra amount as a tip or refund some or all of it in cash or to a card. Refund one card at a time. If you used a separate card terminal, make the refund on that terminal before you confirm it here.
 
-If you kept the extra as a tip by mistake, open the bill in **Orders** and choose **Refund** under the payments to return it to the card.
+Under **Cash from**, check which drawer you’ll take the money from. This browser remembers the last drawer you used. If the money comes from elsewhere, choose **Not from a drawer**.
+
+If you kept the extra as a tip by mistake, open the bill in **Orders** and choose **Refund** under the payments.
 
 When you count the drawer, **Cash** already includes the deduction for **Cash refunds for card payments**. Subtracting it again would leave you short.
 

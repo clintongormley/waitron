@@ -9,9 +9,11 @@ tria **Torna-ho a provar** en **Historial de tancaments de calaix** per a tornar
 
 **Pagat de més** s’obre a **Pendent de resoldre** i mostra tots els comptes pendents, siguen quines siguen les dates que tries. A **Estat**, tria **Deixat de propina** per vore qui va deixar l’import de més com a propina i quant en queda després de les devolucions als comptes dels dies seleccionats. Tria **Tots** per vore tots dos grups amb totals separats.
 
-Obri un compte tancat de la llista per a conservar tot l’import pagat de més com a propina o retornar-ne una part o tot a una targeta. Fes la devolució a una targeta cada vegada. Si vas usar un datàfon independent, fes la devolució en eixe datàfon abans de confirmar-la ací. Per a tornar diners en efectiu, usa la caixa.
+Obri un compte tancat de la llista per a conservar tot l’import pagat de més com a propina o retornar-ne una part o tot en efectiu o a una targeta. Fes la devolució a una targeta cada vegada. Si vas usar un datàfon independent, fes la devolució en eixe datàfon abans de confirmar-la ací.
 
-Si has deixat l’import pagat de més com a propina per error, obri el compte en **Comandes** i tria **Retorna** davall dels pagaments per a retornar-lo a la targeta.
+A **Origen dels efectius**, comprova de quin calaix trauràs els diners. Este navegador recorda l’últim calaix que vas usar. Si els diners venen d’un altre lloc, tria **No surt d’un calaix**.
+
+Si has deixat l’import pagat de més com a propina per error, obri el compte en **Comandes** i tria **Retorna** davall dels pagaments.
 
 Quan comptes el calaix, recorda que **Efectiu** ja descompta les **Devolucions en efectiu de pagaments amb targeta**. Si les tornes a restar, comptaràs de menys.
 
