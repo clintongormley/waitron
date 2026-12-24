@@ -1389,3 +1389,83 @@ it("reload resumes the same payment and Back stops only this table checkout", as
   await expect.element(page.getByText("€6.00", { exact: true })).toBeVisible();
   expect(starts).toHaveLength(2);
 });
+
+it.each(["paid", "waiting"])("returns from the card page once (%s)", async (state) => {
+  const code = crypto.randomUUID();
+  const pass = crypto.randomUUID();
+  const paymentId = crypto.randomUUID();
+  atPath("/_order/t/" + code);
+  vi.spyOn(PerformanceNavigationTiming.prototype, "type", "get").mockReturnValue("navigate");
+  onTestFinished(() => {
+    vi.restoreAllMocks();
+    for (const key of [
+      "guest-visit:" + code,
+      "guest-bill:" + pass,
+      "guest-pay:" + pass,
+      "guest-payment:" + paymentId,
+    ])
+      sessionStorage.removeItem(key);
+  });
+  let scans = 0;
+  let charges = 0;
+  const label = { billId: crypto.randomUUID(), number: 1, name: null };
+  vi.spyOn(window, "fetch").mockImplementation(async (url) => {
+    if (url === "/_order/api/visits")
+      return Response.json({ pass: ++scans === 1 ? pass : "other" });
+    if (url === "/_order/api/live/garden") return new Response(null, { status: 503 });
+    if (url === "/_order/api/payments/" + paymentId)
+      return Response.json({ version: 1, state, declined: state === "waiting" });
+    if (url === "/_order/api/payments") {
+      charges++;
+      return Response.json({ payment: { paymentId, state: "waiting", payUrl: "#en/card" } });
+    }
+    return Response.json({
+      table: { name: "Patio", area: "Garden" },
+      ordering: { state: "open" },
+      call: "none",
+      bills: [label],
+      bill: {
+        ...label,
+        ...emptyBill,
+        payments: [],
+        paid: "0.00",
+        waiting: "0.00",
+        owed: "6.00",
+        total: "6.00",
+      },
+    });
+  });
+  const order = { place: "garden", label: "Patio", visit: true, tablePay: true };
+  const open = () =>
+    openMenu(
+      "none",
+      {},
+      { ...menu, ordering: { edition: "lunch", maxQuantity: 4 } },
+      undefined,
+      undefined,
+      { order },
+    );
+  const main = open();
+  await page.getByRole("tab", { name: "Our order" }).click();
+  const pay = page.getByRole("button", { name: "Pay", exact: true });
+  await pay.click();
+  await page.getByRole("textbox", { name: "Email, for your receipt" }).fill("a@example.org");
+  await pay.click();
+  await expect.poll(() => location.hash).toBe("#en/card");
+  main.replaceChildren();
+  const data = document.querySelector("#customer-menu-data")!;
+  data.textContent = JSON.stringify({ payment: { paymentId, state } });
+  mountCustomerMenu(document);
+  await expect.poll(() => location.hash).toBe("#en/payment/" + paymentId);
+  main.remove();
+  data.remove();
+  open();
+  if (state === "paid") await expect.element(page.getByText("Paid", { exact: true })).toBeVisible();
+  else {
+    await expect
+      .element(page.getByRole("link", { name: "Pay" }))
+      .toHaveAttribute("href", "#en/card");
+    await expect.element(page.getByRole("button", { name: "Back" })).toBeEnabled();
+  }
+  expect([scans, charges]).toEqual([1, 1]);
+});

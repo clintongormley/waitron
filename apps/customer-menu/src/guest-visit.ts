@@ -12,6 +12,18 @@ export function guestVisit(main: HTMLElement) {
 async function scan() {
   const tableCode = location.pathname.split("/").at(-1)!;
   const key = "guest-visit:" + tableCode;
+  const paymentId = location.hash.split("/payment/")[1];
+  if (
+    paymentId &&
+    sessionStorage.getItem("guest-payment:" + paymentId) === location.pathname + location.hash
+  ) {
+    const saved = sessionStorage.getItem(key);
+    const attempt = JSON.parse(sessionStorage.getItem("guest-pay:" + saved) ?? "null") as {
+      payment?: { paymentId: string };
+    } | null;
+    if (attempt?.payment?.paymentId === paymentId) return saved;
+    return null;
+  }
   const navigation = performance.getEntriesByType("navigation")[0] as
     PerformanceNavigationTiming | undefined;
   // Only a new navigation can join another party. An expired pass still belongs to this tab.

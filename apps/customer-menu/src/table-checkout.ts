@@ -8,6 +8,7 @@ import type { GuestTable } from "./guest-table.js";
 export type PhonePayment = PaymentStatus & { paymentId: string; payUrl: string | null };
 type Attempt = {
   body: string;
+  language: string;
   billId: string;
   amount: string;
   payment?: PhonePayment;
@@ -20,6 +21,7 @@ export class TableCheckout {
   private email = "";
   private attempt?: Attempt;
   private busy = false;
+  private opening = false;
   private failure = "";
   private refusedBill?: string;
   private key = "";
@@ -77,7 +79,22 @@ export class TableCheckout {
       this.failure = "";
       const state = attempt.payment!.state;
       if (state === "stopped" || state === "refunded") this.clear();
-      else sessionStorage.setItem(this.key, JSON.stringify(attempt));
+      else {
+        sessionStorage.setItem(this.key, JSON.stringify(attempt));
+        const current = attempt.payment!;
+        if (!payment?.payUrl && current.payUrl && state === "waiting" && !attempt.stop) {
+          sessionStorage.setItem(
+            "guest-payment:" + current.paymentId,
+            location.pathname +
+              "#" +
+              encodeURIComponent(attempt.language) +
+              "/payment/" +
+              current.paymentId,
+          );
+          if (this.opening) location.assign(current.payUrl);
+          this.opening = false;
+        }
+      }
     } catch {
       this.failure = signal.aborted ? "" : "checkFailed";
     } finally {
@@ -87,6 +104,8 @@ export class TableCheckout {
   }
 
   private clear() {
+    if (this.attempt?.payment)
+      sessionStorage.removeItem("guest-payment:" + this.attempt.payment.paymentId);
     sessionStorage.removeItem(this.key);
     this.attempt = this.bill = undefined;
     this.email = "";
@@ -144,7 +163,9 @@ export class TableCheckout {
         tip: "0.00",
         receipt: { kind: "email", email: this.email, language },
       };
+      this.opening = true;
       this.attempt = {
+        language,
         billId: table.billId,
         amount: table.toBill!,
         body: JSON.stringify({ submissionId: crypto.randomUUID(), table }),

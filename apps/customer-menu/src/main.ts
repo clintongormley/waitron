@@ -35,6 +35,11 @@ function paymentReturn(
   venue?: CustomerMenuSnapshot,
 ) {
   const id = payment.paymentId;
+  const table = !fresh && sessionStorage.getItem("guest-payment:" + id);
+  if (table && table.startsWith("/_order/t/")) {
+    location.replace(table);
+    return;
+  }
   const key = !fresh && sessionStorage.getItem("collection-payment:" + id);
   if (key) {
     sessionStorage.setItem("collection-order-key", key);
@@ -201,7 +206,7 @@ function watchAvailability(
   order: NonNullable<CustomerMenuSnapshot["order"]>,
   main: HTMLElement,
 ) {
-  const doc = page.ownerDocument;
+  const refresh = watchPage(page, read);
   const { place, label } = order;
   page.place = order.visit ? undefined : label;
   if (order.visit && order.tablePay)
@@ -223,19 +228,21 @@ function watchAvailability(
   if (refreshTable)
     page.sendDish = (dish) => {
       page.dishResult("pending");
-      void refresh(undefined, undefined, dish);
+      void refresh(undefined, dish);
     };
   page.orderState = "pending";
-  let timer: number | undefined;
-  let request: AbortController | undefined;
   let issued = 0;
   let applied = 0;
-  async function refresh(selection?: string, what?: string, dish?: DishRequest, poll = false) {
+  async function read(signal: AbortSignal, event?: Event, dish?: DishRequest) {
     const sequence = ++issued;
-    request ??= new AbortController();
-    const { signal } = request;
-    if (poll) void page.checkout?.refresh(signal);
-    void refreshTable?.(signal, selection, what, dish);
+    const choice = event
+      ?.composedPath()
+      .find(
+        (node): node is HTMLElement =>
+          node instanceof HTMLElement && node.matches("[data-bill-id],[data-call]"),
+      );
+    if (!event && !dish) void page.checkout?.refresh(signal);
+    void refreshTable?.(signal, choice?.dataset.billId, choice?.dataset.call, dish);
     try {
       const response = await fetch("/_order/api/live/" + encodeURIComponent(place), {
         signal,
@@ -263,7 +270,7 @@ function watchAvailability(
         }
         applySnapshot(page, next);
         page.menuChanged = true;
-        doc.getElementById("customer-menu-data")!.textContent = JSON.stringify({
+        page.ownerDocument.getElementById("customer-menu-data")!.textContent = JSON.stringify({
           ...next,
           order,
         });
@@ -285,55 +292,19 @@ function watchAvailability(
       // Keep the last availability until the next successful read.
     }
   }
-  function stop() {
-    window.clearInterval(timer);
-    request?.abort();
-    request = undefined;
-  }
-  function visibilityChanged() {
-    stop();
-    if (doc.visibilityState === "visible") {
-      const poll = () => void refresh(undefined, undefined, undefined, true);
-      poll();
-      timer = window.setInterval(poll, 10_000);
-    }
-  }
-  function pressed(event: Event) {
-    page.menuChanged = false;
-    const choice = event
-      .composedPath()
-      .find(
-        (node): node is HTMLElement =>
-          node instanceof HTMLElement && node.matches("[data-bill-id],[data-call]"),
-      );
-    if (doc.visibilityState === "visible")
-      void refresh(choice?.dataset.billId, choice?.dataset.call);
-  }
-  page.addController({
-    hostConnected() {
-      page.addEventListener("click", pressed, true);
-      doc.addEventListener("visibilitychange", visibilityChanged);
-      visibilityChanged();
-    },
-    hostDisconnected() {
-      page.removeEventListener("click", pressed, true);
-      doc.removeEventListener("visibilitychange", visibilityChanged);
-      stop();
-    },
-  });
 }
 
 function watchPage(
   page: HTMLElementTagNameMap["customer-menu-page"],
-  read: (signal: AbortSignal) => Promise<void>,
+  read: (signal: AbortSignal, event?: Event, dish?: DishRequest) => Promise<void>,
 ) {
   const doc = page.ownerDocument;
   let timer: number | undefined;
   let request: AbortController | undefined;
-  async function refresh() {
+  async function refresh(event?: Event, dish?: DishRequest) {
     request ??= new AbortController();
     try {
-      await read(request.signal);
+      await read(request.signal, event, dish);
     } catch {
       // Keep the last view until the next successful read.
     }
@@ -350,9 +321,9 @@ function watchPage(
       timer = window.setInterval(() => void refresh(), 10_000);
     }
   }
-  function pressed() {
+  function pressed(event: Event) {
     page.menuChanged = false;
-    if (doc.visibilityState === "visible") void refresh();
+    if (doc.visibilityState === "visible") void refresh(event);
   }
   page.addController({
     hostConnected() {
@@ -370,4 +341,3 @@ function watchPage(
 }
 
 mountCustomerMenu(document);
-
