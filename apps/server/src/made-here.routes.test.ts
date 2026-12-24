@@ -1225,7 +1225,7 @@ describe("made-here route wiring", () => {
     expect(decodeTicket(grillAfter.at(-1)!.payload)).toContain(
       kitchenTicketWords("es").holdChanged,
     );
-    expect(decodeTicket(grillAfter.at(-1)!.payload)).toContain("+1 × RICE PAN");
+    expect(decodeTicket(grillAfter.at(-1)!.payload)).toContain("RICE PAN × +1");
     expect(
       await inTx(venue, (tx) =>
         tx.select().from(printJobs).where(eq(printJobs.printerId, barPrinterId)),

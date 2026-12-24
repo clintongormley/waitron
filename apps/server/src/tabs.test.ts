@@ -2878,7 +2878,7 @@ describe("editing a line the kitchen has and has not started", () => {
       ).map((job) => decodeTicket(job.payload));
       const recalledSlips = slips.filter((slip) => slip.includes("RECALLED"));
       expect(recalledSlips).toHaveLength(1);
-      expect(recalledSlips[0]).toContain("2 × ES coffee");
+      expect(recalledSlips[0]).toContain("ES coffee × 2");
 
       expect(await noticesAt(tickets[0]!.stationId)).toEqual([
         { kind: "recalled", lineName: "ES coffee", quantity: "2.000", wasStarted: false },

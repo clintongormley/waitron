@@ -313,7 +313,7 @@ it("sends a MOVED slip for just one saved portion sent to another table", async 
     .map(({ payload }) => decodeTicket(payload))
     .filter((paper) => paper.includes(words.moved));
   expect(slips).toEqual([expect.stringContaining(`${words.toPlace}${target.label}`)]);
-  expect(slips[0]).toContain("1 × BEER SMALL");
+  expect(slips[0]).toContain("BEER SMALL × 1");
 });
 
 describe("moving dishes to another table", () => {

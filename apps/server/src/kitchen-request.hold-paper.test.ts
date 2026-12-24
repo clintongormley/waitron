@@ -159,7 +159,7 @@ const cancelledBurger = [
   "Order 1",
   LATER_CLOCK,
   "GROUP 1",
-  "1 × BURG",
+  "BURG × 1",
   "",
 ];
 
@@ -275,8 +275,8 @@ describe("A773 hold paper: cancel", () => {
         `*** ${words.holdCancelled} ***`,
         ...header,
         groupLine,
-        "2 × PIZZA",
-        "  + 2 × OLIV",
+        "PIZZA × 2",
+        "  + OLIV × 2",
         "",
       ]);
       expect(await notices(order)).toMatchObject([{ kind: "void", quantity: "2.000" }]);
@@ -402,7 +402,7 @@ describe("A773 hold paper: extras off and moves", () => {
         expect(reprinted).toHaveLength(1);
         expect(reprinted[0]![0]).toBe("*** REPRINT 13:10 ***");
         expect(reprinted[0]![1]).toBe("*** HOLD ***");
-        expect(reprinted[0]!.filter((text) => text === "1 × BURG")).toHaveLength(1);
+        expect(reprinted[0]!.filter((text) => text === "BURG × 1")).toHaveLength(1);
         expect(reprinted[0]).toContain("13:00");
         expect(reprinted[0]).not.toContain("13:05");
       }
@@ -461,7 +461,7 @@ describe("A773 hold paper: extras off and moves", () => {
         "Order 1",
         LATER_CLOCK,
         "GROUP 1",
-        "1 × BURG",
+        "BURG × 1",
         "  CANCEL: CHIPS",
         "",
       ];
@@ -472,7 +472,7 @@ describe("A773 hold paper: extras off and moves", () => {
         "Order 1",
         LATER_CLOCK,
         "GROUP 1",
-        "1 × CHIPS",
+        "CHIPS × 1",
         "  > for BURG at Grill",
         "  Contains: Cereals containing gluten",
         "            (Wheat)",
@@ -528,7 +528,7 @@ describe("A773 hold paper: extras off and moves", () => {
       expect(kitchen).toHaveLength(1);
       expect(kitchen[0]).not.toContain("*** HOLD ***");
       expect(kitchen[0]).toContain("From Grill");
-      expect(kitchen[0]).toContain("1 × BURG");
+      expect(kitchen[0]).toContain("BURG × 1");
       expect(await itemOf(tx, line.id)).toMatchObject({
         stationId: venue.stations.kitchen,
         requestedAt: AT,
@@ -559,7 +559,7 @@ describe("A773 hold paper: extras off and moves", () => {
       expect(fryer).toHaveLength(1);
       expect(fryer[0]![0]).toBe("*** HOLD ***");
       expect(fryer[0]).toContain("From Grill");
-      expect(fryer[0]).toContain("1 × BURG");
+      expect(fryer[0]).toContain("BURG × 1");
       expect(added("pass")).toEqual([cancelledBurger, fryer[0]]);
       const recorded = await tx
         .select({ stationId: orderGroupHoldStations.stationId })
@@ -597,7 +597,7 @@ describe("A773 hold paper: extras off and moves", () => {
     const fired = added("fryer");
     expect(fired).toHaveLength(1);
     expect(fired[0]![0]).toBe(`*** ${kitchenTicketWords("en").fire} ***`);
-    expect(fired[0]).toContain("1 × BURG");
+    expect(fired[0]).toContain("BURG × 1");
     expect(added("pass")).toEqual(fired);
     for (const name of ["grill", "kitchen", "bar"]) expect(added(name)).toEqual([]);
   });
@@ -636,7 +636,7 @@ describe("A773 hold paper: extras off and moves", () => {
     LATER_CLOCK,
     `From ${from}`,
     "GROUP 1",
-    "1 × BURG",
+    "BURG × 1",
     "",
   ];
   const cancelledAt = (station: string) => [
@@ -753,7 +753,7 @@ describe("A773 hold paper: edits", () => {
         "Order 1",
         LATER_CLOCK,
         "GROUP 1",
-        "1 × BURG",
+        "BURG × 1",
         "",
       ];
       expect(added("grill")).toEqual([cut]);
@@ -848,7 +848,7 @@ describe("A773 hold paper: added work", () => {
     "",
   ];
 
-  const addedBurger = changed("Grill", "+1 × BURG");
+  const addedBurger = changed("Grill", "BURG × +1");
 
   const comp = async (tx: Transaction, venue: Venue, lineId: string) => {
     if (!(await tx.select({ id: persons.id }).from(persons).where(eq(persons.id, OPERATOR)))[0]) {
@@ -922,25 +922,25 @@ describe("A773 hold paper: added work", () => {
       const after = await slips(tx, venue);
       const added = (name: string) => after[name]!.slice(before[name]!.length);
       const grill = [
-        changed("Grill", "-1 × BURG", "  > with CHIPS from Fryer"),
-        changed("Grill", "+1 × BURG", "  > with CHIPS from Fryer", "  > with RINGS from Fryer"),
+        changed("Grill", "BURG × -1", "  > with CHIPS from Fryer"),
+        changed("Grill", "BURG × +1", "  > with CHIPS from Fryer", "  > with RINGS from Fryer"),
       ];
       const fryer = [
         changed(
           "Fryer",
-          "-1 × CHIPS",
+          "CHIPS × -1",
           "  > for BURG at Grill",
           "  Contains: Cereals containing gluten",
           "            (Wheat)",
         ),
         changed(
           "Fryer",
-          "+1 × CHIPS",
+          "CHIPS × +1",
           "  > for BURG at Grill",
           "  Contains: Cereals containing gluten",
           "            (Wheat)",
         ),
-        changed("Fryer", "+1 × RINGS", "  > for BURG at Grill"),
+        changed("Fryer", "RINGS × +1", "  > for BURG at Grill"),
       ];
       expect(added("grill")).toEqual(grill);
       expect(added("fryer")).toEqual(fryer);
@@ -991,19 +991,19 @@ describe("A773 hold paper: added work", () => {
       const fryer = [
         changed(
           "Fryer",
-          "-1 × CHIPS",
+          "CHIPS × -1",
           "  > for BURG at Grill",
           "  Contains: Cereals containing gluten",
           "            (Wheat)",
         ),
         changed(
           "Fryer",
-          "+1 × CHIPS",
+          "CHIPS × +1",
           "  > for BURG at Grill",
           "  Contains: Cereals containing gluten",
           "            (Wheat)",
         ),
-        changed("Fryer", "+1 × RINGS", "  > for BURG at Grill"),
+        changed("Fryer", "RINGS × +1", "  > for BURG at Grill"),
       ];
       expect(added("fryer")).toEqual(fryer);
       expect(added("pass")).toEqual(fryer);
@@ -1091,7 +1091,7 @@ describe("A773 hold paper: added work", () => {
         const added = (name: string) => after[name]!.slice(before[name]!.length);
         const addedChips = changed(
           "Fryer",
-          "+1 × CHIPS",
+          "CHIPS × +1",
           "  > for H2O, no preparation",
           "  Contains: Cereals containing gluten",
           "            (Wheat)",
@@ -1348,7 +1348,7 @@ describe("A773 hold paper: cancels of a whole dish, and released work", () => {
         "Order 1",
         LATER_CLOCK,
         "GROUP 1",
-        "1 × CHIPS",
+        "CHIPS × 1",
         "  > for BURG at Grill",
         "  Contains: Cereals containing gluten",
         "            (Wheat)",
@@ -1484,12 +1484,12 @@ describe("A773 hold paper: cancels of a whole dish, and released work", () => {
         const added = (name: string) => after[name]!.slice(before[name]!.length);
         const word = "*** CANCELLED ***";
         const head = ["Split extras", "Order 1", LATER_CLOCK];
-        const grill = [word, "Grill", ...head, "1 × BURG", "  > with CHIPS from Fryer", ""];
+        const grill = [word, "Grill", ...head, "BURG × 1", "  > with CHIPS from Fryer", ""];
         const fryer = [
           word,
           "Fryer",
           ...head,
-          "1 × CHIPS",
+          "CHIPS × 1",
           "  > for BURG at Grill",
           "  Contains: Cereals containing gluten",
           "            (Wheat)",

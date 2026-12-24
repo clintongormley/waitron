@@ -898,7 +898,7 @@ describe("editing split-off extras", () => {
       const printed = (await slips(tx, venue.printers.fryer)).slice(before.fryer.length);
       expect(printed).toHaveLength(1);
       expect(printed[0]).toContain("*** CANCELLED ***");
-      expect(printed[0]).toContain("1 × CHIPS");
+      expect(printed[0]).toContain("CHIPS × 1");
     });
   });
 

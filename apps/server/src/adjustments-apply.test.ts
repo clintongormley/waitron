@@ -1710,9 +1710,9 @@ describe("raising an adjusted line the kitchen does not have (ruling R12)", () =
 
       // Each prints one HOLD CHANGED slip adding one Burger, and no new HOLD ticket.
       const shape = (jobs: string[][]) =>
-        jobs.map((job) => [job[0]!.trim(), job.find((line) => line.includes("× BURG"))!.trim()]);
+        jobs.map((job) => [job[0]!.trim(), job.find((line) => line.includes("BURG × "))!.trim()]);
       expect(shape(plainJobs)).toEqual([
-        [`*** ${kitchenTicketWords("es").holdChanged} ***`, "+1 × BURG"],
+        [`*** ${kitchenTicketWords("es").holdChanged} ***`, "BURG × +1"],
       ]);
       expect(shape(compedJobs)).toEqual(shape(plainJobs));
     } finally {
@@ -1864,9 +1864,9 @@ describe("raising an adjusted line the kitchen does not have (ruling R12)", () =
         expect(await kitchenOf(bound.billId, lineNo)).toEqual({ group: "held", firedAt: null });
       expect((await placeOf(bound.billId, 3)).groupId).toBe(held.groupId);
       const shape = (jobs: string[][]) =>
-        jobs.map((job) => [job[0]!.trim(), job.find((line) => line.includes("× BURG"))!.trim()]);
+        jobs.map((job) => [job[0]!.trim(), job.find((line) => line.includes("BURG × "))!.trim()]);
       expect(shape(plainJobs)).toEqual([
-        [`*** ${kitchenTicketWords("es").holdChanged} ***`, "+2 × BURG"],
+        [`*** ${kitchenTicketWords("es").holdChanged} ***`, "BURG × +2"],
       ]);
       expect(shape(boundJobs)).toEqual(shape(plainJobs));
     } finally {
@@ -1902,7 +1902,7 @@ describe("raising an adjusted line the kitchen does not have (ruling R12)", () =
       expect(dishes[1]!.cohortId).not.toBe(cohortId);
       expect(dishes[2]!.cohortId).toBe(dishes[1]!.cohortId);
       const shape = (jobs: string[][]) =>
-        jobs.map((job) => [job[0]!.trim(), job.find((line) => line.includes("× BURG"))!.trim()]);
+        jobs.map((job) => [job[0]!.trim(), job.find((line) => line.includes("BURG × "))!.trim()]);
       expect(shape(compedJobs)).toEqual(shape(plainJobs));
     } finally {
       await inTx(venue, (tx) => setStationPrinting(tx, { printHeldWork: false }));
@@ -3704,7 +3704,7 @@ describe("part of a dish with extras (B11d)", () => {
     ]);
     expect(await printJobCount()).toBe(jobs + 1);
     const slip = await lastKitchenSlip();
-    const dish = slip.indexOf("1 × PIZZA");
+    const dish = slip.indexOf("PIZZA × 1");
     expect(slip).toContain(`*** ${kitchenTicketWords("es").void} ***`);
     expect(dish).toBeGreaterThanOrEqual(0);
     expect(slip[dish + 1]).toBe("  + OLIV");
@@ -4386,7 +4386,7 @@ describe("a counter order (B11c)", () => {
     ]);
     expect(await printJobCount()).toBe(jobs + 1);
     expect(await lastKitchenSlip()).toEqual(
-      expect.arrayContaining([`*** ${kitchenTicketWords("es").void} ***`, "1 × RIBEYE"]),
+      expect.arrayContaining([`*** ${kitchenTicketWords("es").void} ***`, "RIBEYE × 1"]),
     );
     expect(await recordedOn(billId)).toMatchObject([
       {
@@ -4415,7 +4415,7 @@ describe("a counter order (B11c)", () => {
     ]);
     expect(await printJobCount()).toBe(jobs + 1);
     expect(await lastKitchenSlip()).toEqual(
-      expect.arrayContaining([`*** ${kitchenTicketWords("es").void} ***`, "1 × RIBEYE"]),
+      expect.arrayContaining([`*** ${kitchenTicketWords("es").void} ***`, "RIBEYE × 1"]),
     );
     expect(await recordedOn(billId)).toMatchObject([
       { action: "cancel", quantity: 1000, reduction: 2500 },

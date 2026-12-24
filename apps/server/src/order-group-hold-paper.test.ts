@@ -174,8 +174,8 @@ describe("advance HOLD tickets (Task 6)", () => {
       [
         ...(await head(v, s)),
         "GROUP 4 · MAINS",
-        `1 × ${DISHES.steak.kitchen}`,
-        `2 × ${DISHES.fish.kitchen}`,
+        `${DISHES.steak.kitchen} × 1`,
+        `${DISHES.fish.kitchen} × 2`,
       ],
     ]);
     for (const group of [s.warm, s.mains, s.desserts]) {
@@ -222,7 +222,7 @@ describe("advance HOLD tickets (Task 6)", () => {
       expect(cancelled[0]).toContain("HOLD LIFTED");
       expect(cancelled[0]).toContain("K-FISH");
     });
-    it("holding the mains prints a ticket headed HOLD listing 2 × Steak and 1 × Fish, linked so a printing problem can name it", async () => {
+    it("holding the mains prints a ticket headed HOLD listing Steak × 2 and Fish × 1, linked so a printing problem can name it", async () => {
       const v = await setupVenue();
       await printHeldWork(true);
       const s = await specExample(v);
@@ -233,8 +233,8 @@ describe("advance HOLD tickets (Task 6)", () => {
         "*** HOLD ***",
         ...(await head(v, s)),
         "GROUP 4 · MAINS",
-        `2 × ${DISHES.steak.kitchen}`,
-        `1 × ${DISHES.fish.kitchen}`,
+        `${DISHES.steak.kitchen} × 2`,
+        `${DISHES.fish.kitchen} × 1`,
       ]);
       expect(jobs.map((job) => job[0])).toEqual([
         expect.not.stringContaining("***"),
@@ -243,7 +243,7 @@ describe("advance HOLD tickets (Task 6)", () => {
         "*** HOLD ***",
         "*** HOLD ***",
       ]);
-      expect(jobs[4]!.slice(5)).toEqual(["GROUP 5 · DESSERTS", `2 × ${DISHES.flan.kitchen}`]);
+      expect(jobs[4]!.slice(5)).toEqual(["GROUP 5 · DESSERTS", `${DISHES.flan.kitchen} × 2`]);
       expect(await linkedJobs()).toEqual(await jobIds(v));
       expect((await groupRow(s.mains)).holdPrintedAt).not.toBeNull();
       expect((await groupRow(s.drinks)).holdPrintedAt).toBeNull();
@@ -261,8 +261,8 @@ describe("advance HOLD tickets (Task 6)", () => {
       await move(v, s.partyId, [{ lineId: steak.id, quantity: "1" }], { groupId: s.desserts });
 
       expect(await printedSince(v, 5)).toEqual([
-        ["*** HOLD CHANGED ***", ...header, "GROUP 4 · MAINS", `-1 × ${DISHES.steak.kitchen}`],
-        ["*** HOLD CHANGED ***", ...header, "GROUP 5 · MAINS", `+1 × ${DISHES.steak.kitchen}`],
+        ["*** HOLD CHANGED ***", ...header, "GROUP 4 · MAINS", `${DISHES.steak.kitchen} × -1`],
+        ["*** HOLD CHANGED ***", ...header, "GROUP 5 · MAINS", `${DISHES.steak.kitchen} × +1`],
       ]);
       expect(await noticesAt(v)).toEqual([
         {
@@ -277,7 +277,7 @@ describe("advance HOLD tickets (Task 6)", () => {
       await inTx((tx) => cancelLine(tx, v.cfg, s.tabId, fish.lineNo, undefined, MIA));
 
       expect(await printedSince(v, 7)).toEqual([
-        ["*** HOLD LIFTED ***", ...header, "GROUP 4 · MAINS", `1 × ${DISHES.fish.kitchen}`],
+        ["*** HOLD LIFTED ***", ...header, "GROUP 4 · MAINS", `${DISHES.fish.kitchen} × 1`],
       ]);
       expect((await noticesAt(v)).at(-1)).toEqual({
         kind: "void",
@@ -290,7 +290,7 @@ describe("advance HOLD tickets (Task 6)", () => {
       await fire(v, s.partyId, s.mains);
 
       expect(await printedSince(v, 8)).toEqual([
-        ["*** FIRE ***", ...header, "GROUP 4 · MAINS", `1 × ${DISHES.steak.kitchen}`],
+        ["*** FIRE ***", ...header, "GROUP 4 · MAINS", `${DISHES.steak.kitchen} × 1`],
       ]);
       expect(await linkedJobs()).toEqual([...linkedBefore, (await jobIds(v)).at(-1)]);
       const ids = await jobIds(v);
@@ -315,8 +315,8 @@ describe("advance HOLD tickets (Task 6)", () => {
           "*** FIRE ***",
           ...(await head(v, s)),
           "GROUP 4 · MAINS",
-          `2 × ${DISHES.steak.kitchen}`,
-          `1 × ${DISHES.fish.kitchen}`,
+          `${DISHES.steak.kitchen} × 2`,
+          `${DISHES.fish.kitchen} × 1`,
         ],
       ]);
     });
@@ -331,8 +331,8 @@ describe("advance HOLD tickets (Task 6)", () => {
         "*** HOLD ***",
         ...(await head(v, s)),
         "GROUP 4 · MAINS",
-        `2 × ${DISHES.steak.kitchen}`,
-        `1 × ${DISHES.fish.kitchen}`,
+        `${DISHES.steak.kitchen} × 2`,
+        `${DISHES.fish.kitchen} × 1`,
       ]);
 
       const checkId = await splitToCheck(
@@ -356,7 +356,7 @@ describe("advance HOLD tickets (Task 6)", () => {
           at,
           "HOLD",
           "GROUP 4 · MAINS",
-          `1 × ${DISHES.steak.kitchen}`,
+          `${DISHES.steak.kitchen} × 1`,
         ],
       ]);
       expect(await noticesAt(v)).toEqual([
@@ -370,14 +370,14 @@ describe("advance HOLD tickets (Task 6)", () => {
           "*** FIRE ***",
           ...(await head(v, s)),
           "GROUP 4 · MAINS",
-          `1 × ${DISHES.steak.kitchen}`,
-          `1 × ${DISHES.fish.kitchen}`,
+          `${DISHES.steak.kitchen} × 1`,
+          `${DISHES.fish.kitchen} × 1`,
         ],
         [
           "*** FIRE ***",
           ...(await billHead(v, s, checkId)),
           "GROUP 4 · MAINS",
-          `1 × ${DISHES.steak.kitchen}`,
+          `${DISHES.steak.kitchen} × 1`,
         ],
       ]);
       const [tabSlip, checkSlip] = (await jobIds(v)).slice(6);
@@ -408,7 +408,7 @@ describe("advance HOLD tickets (Task 6)", () => {
           "*** HOLD CHANGED ***",
           ...(await head(v, s)),
           "GROUP 4 · MAINS",
-          `+1 × ${DISHES.steak.kitchen}`,
+          `${DISHES.steak.kitchen} × +1`,
         ],
       ]);
       expect(await noticesAt(v)).toEqual([
@@ -428,8 +428,8 @@ describe("advance HOLD tickets (Task 6)", () => {
       const created = (await groupsOf(s.partyId)).groups.at(-1)!;
       expect(created.position).toBe(6);
       expect(await printedSince(v, 5)).toEqual([
-        ["*** HOLD CHANGED ***", ...header, "GROUP 4 · MAINS", `-1 × ${DISHES.steak.kitchen}`],
-        ["*** HOLD ***", ...header, "GROUP 6 · MAINS", `1 × ${DISHES.steak.kitchen}`],
+        ["*** HOLD CHANGED ***", ...header, "GROUP 4 · MAINS", `${DISHES.steak.kitchen} × -1`],
+        ["*** HOLD ***", ...header, "GROUP 6 · MAINS", `${DISHES.steak.kitchen} × 1`],
       ]);
       expect((await groupRow(created.id)).holdPrintedAt).not.toBeNull();
       expect((await noticesAt(v)).map((notice) => notice.direction)).toEqual(["removed"]);
@@ -445,8 +445,8 @@ describe("advance HOLD tickets (Task 6)", () => {
       await move(v, s.partyId, [{ lineId: fish.id, quantity: "1" }], { groupId: s.warm });
 
       expect(await printedSince(v, 5)).toEqual([
-        ["*** HOLD CHANGED ***", ...header, "GROUP 4 · MAINS", `-1 × ${DISHES.fish.kitchen}`],
-        ["*** HOLD CHANGED ***", ...header, "GROUP 3 · MAINS", `+1 × ${DISHES.fish.kitchen}`],
+        ["*** HOLD CHANGED ***", ...header, "GROUP 4 · MAINS", `${DISHES.fish.kitchen} × -1`],
+        ["*** HOLD CHANGED ***", ...header, "GROUP 3 · MAINS", `${DISHES.fish.kitchen} × +1`],
       ]);
     });
 
@@ -478,14 +478,14 @@ describe("advance HOLD tickets (Task 6)", () => {
           "*** HOLD CHANGED ***",
           ...header,
           "GROUP 1 · MAINS",
-          `-1 × ${DISHES.steak.kitchen}`,
+          `${DISHES.steak.kitchen} × -1`,
           "  * rare",
         ],
         [
           "*** HOLD CHANGED ***",
           ...header,
           "GROUP 1 · MAINS",
-          `+1 × ${DISHES.steak.kitchen}`,
+          `${DISHES.steak.kitchen} × +1`,
           "  * no pepper",
         ],
       ]);
@@ -514,14 +514,14 @@ describe("advance HOLD tickets (Task 6)", () => {
           "*** HOLD CHANGED ***",
           ...header,
           "GROUP 1 · MAINS",
-          `-1 × ${DISHES.steak.kitchen}`,
+          `${DISHES.steak.kitchen} × -1`,
           "  * rare",
         ],
         [
           "*** HOLD CHANGED ***",
           ...header,
           "GROUP 1 · MAINS",
-          `+1 × ${DISHES.steak.kitchen}`,
+          `${DISHES.steak.kitchen} × +1`,
           "  * well done",
         ],
       ]);
@@ -549,7 +549,7 @@ describe("advance HOLD tickets (Task 6)", () => {
         "*** HOLD CHANGED ***",
         ...header,
         "GROUP 1 · MAINS",
-        `+1 × ${DISHES.steak.kitchen}`,
+        `${DISHES.steak.kitchen} × +1`,
         "  * well done",
       ];
       expect(await printedSince(v, 1)).toEqual([
@@ -557,7 +557,7 @@ describe("advance HOLD tickets (Task 6)", () => {
           "*** HOLD CHANGED ***",
           ...header,
           "GROUP 1 · MAINS",
-          `-1 × ${DISHES.steak.kitchen}`,
+          `${DISHES.steak.kitchen} × -1`,
           "  * rare",
         ],
         given,
@@ -586,14 +586,14 @@ describe("advance HOLD tickets (Task 6)", () => {
           "*** HOLD CHANGED ***",
           ...header,
           "GROUP 1 · MAINS",
-          `-1 × ${DISHES.steak.kitchen}`,
+          `${DISHES.steak.kitchen} × -1`,
           "  * rare",
         ],
         [
           "*** HOLD CHANGED ***",
           ...header,
           "GROUP 1 · MAINS",
-          `+1 × ${DISHES.steak.kitchen}`,
+          `${DISHES.steak.kitchen} × +1`,
           `  + ${DISHES.sauce.kitchen}`,
           "  * rare",
         ],
@@ -623,8 +623,8 @@ describe("advance HOLD tickets (Task 6)", () => {
       await changeLine(v, s.tabId, dish!.lineNo, { portionLineNos: [], options: [tuna.well] }, MIA);
 
       expect(await printedSince(v, 1)).toEqual([
-        ["*** HOLD CHANGED ***", ...header, "GROUP 1", "-1 × K-TUNA", "  + K-DONE: K-RARE"],
-        ["*** HOLD CHANGED ***", ...header, "GROUP 1", "+1 × K-TUNA", "  + K-DONE: K-WELL"],
+        ["*** HOLD CHANGED ***", ...header, "GROUP 1", "K-TUNA × -1", "  + K-DONE: K-RARE"],
+        ["*** HOLD CHANGED ***", ...header, "GROUP 1", "K-TUNA × +1", "  + K-DONE: K-WELL"],
       ]);
       expect((await noticesWithNotes(v)).map((notice) => notice.direction)).toEqual([
         "removed",
@@ -684,8 +684,8 @@ describe("advance HOLD tickets (Task 6)", () => {
       await inTx((tx) => cancelItemForTest(tx, v.cfg, s.tabId, steak.lineNo, "2", MIA));
 
       expect(await printedSince(v, 5)).toEqual([
-        ["*** HOLD CHANGED ***", ...header, "GROUP 4 · MAINS", `+1 × ${DISHES.steak.kitchen}`],
-        ["*** HOLD LIFTED ***", ...header, "GROUP 4 · MAINS", `2 × ${DISHES.steak.kitchen}`],
+        ["*** HOLD CHANGED ***", ...header, "GROUP 4 · MAINS", `${DISHES.steak.kitchen} × +1`],
+        ["*** HOLD LIFTED ***", ...header, "GROUP 4 · MAINS", `${DISHES.steak.kitchen} × 2`],
       ]);
       expect(await noticesAt(v)).toEqual([
         { kind: "changed", lineName: DISHES.steak.kitchen, quantity: "1.000", direction: "added" },
@@ -711,7 +711,7 @@ describe("advance HOLD tickets (Task 6)", () => {
           "*** HOLD LIFTED ***",
           ...(await head(v, s)),
           "GROUP 4 · MAINS",
-          `1 × ${DISHES.fish.kitchen}`,
+          `${DISHES.fish.kitchen} × 1`,
         ],
       ]);
       expect(await noticesAt(v)).toEqual([
@@ -731,8 +731,8 @@ describe("advance HOLD tickets (Task 6)", () => {
       await inTx((tx) => cancelLine(tx, v.cfg, s.tabId, flan.lineNo, undefined, MIA));
 
       expect(await printedSince(v, 5)).toEqual([
-        ["*** HOLD LIFTED ***", ...header, "GROUP 4 · MAINS", `1 × ${DISHES.steak.kitchen}`],
-        ["*** HOLD LIFTED ***", ...header, "GROUP 5 · DESSERTS", `2 × ${DISHES.flan.kitchen}`],
+        ["*** HOLD LIFTED ***", ...header, "GROUP 4 · MAINS", `${DISHES.steak.kitchen} × 1`],
+        ["*** HOLD LIFTED ***", ...header, "GROUP 5 · DESSERTS", `${DISHES.flan.kitchen} × 2`],
       ]);
       expect((await groupRow(s.desserts)).state).toBe("removed");
       expect((await noticesAt(v)).map((notice) => notice.kind)).toEqual(["void", "void"]);
@@ -750,7 +750,7 @@ describe("advance HOLD tickets (Task 6)", () => {
       const created = (await groupsOf(s.partyId)).groups.at(-1)!;
       expect(created.summary).toBe("Fish");
       expect(await printedSince(v, 1)).toEqual([
-        ["*** HOLD ***", ...(await head(v, s)), "GROUP 2 · MAINS", `1 × ${DISHES.fish.kitchen}`],
+        ["*** HOLD ***", ...(await head(v, s)), "GROUP 2 · MAINS", `${DISHES.fish.kitchen} × 1`],
       ]);
       expect((await groupRow(created.id)).holdPrintedAt).not.toBeNull();
     });
@@ -768,7 +768,7 @@ describe("advance HOLD tickets (Task 6)", () => {
       await fire(v, s.partyId, held!.id);
 
       expect(await printedSince(v, 0)).toEqual([
-        [...(await head(v, s)), "GROUP 1 · MAINS", `1 × ${DISHES.fish.kitchen}`],
+        [...(await head(v, s)), "GROUP 1 · MAINS", `${DISHES.fish.kitchen} × 1`],
       ]);
     });
   });
@@ -797,8 +797,8 @@ describe("advance HOLD tickets (Task 6)", () => {
         [
           ...(await head(v, s)),
           "GROUP 4 · MAINS",
-          `2 × ${DISHES.steak.kitchen}`,
-          `2 × ${DISHES.fish.kitchen}`,
+          `${DISHES.steak.kitchen} × 2`,
+          `${DISHES.fish.kitchen} × 2`,
         ],
       ]);
     });
@@ -886,7 +886,7 @@ describe("advance HOLD tickets (Task 6)", () => {
       const { v, s, barPrinter, group } = await twoStations({ kitchenOn: true, barOn: false });
 
       expect(await printedSince(v, 0)).toEqual([
-        ["*** HOLD ***", ...(await head(v, s)), "GROUP 1 · MAINS", `1 × ${DISHES.steak.kitchen}`],
+        ["*** HOLD ***", ...(await head(v, s)), "GROUP 1 · MAINS", `${DISHES.steak.kitchen} × 1`],
       ]);
       expect(await paperAt(barPrinter)).toEqual([]);
       expect(await recorded(group)).toEqual([{ groupId: group, stationId: v.stationId }]);
@@ -942,11 +942,11 @@ describe("advance HOLD tickets (Task 6)", () => {
       const kitchen = await printedSince(v, 1);
       expect(kitchen).toHaveLength(1);
       expect(kitchen[0]![0]).toBe("*** FIRE ***");
-      expect(kitchen[0]).toContain(`1 × ${DISHES.steak.kitchen}`);
+      expect(kitchen[0]).toContain(`${DISHES.steak.kitchen} × 1`);
       const bar = await paperAt(barPrinter);
       expect(bar).toHaveLength(1);
       expect(bar[0]![0]).toBe("Bar");
-      expect(bar[0]).toContain(`1 × ${DISHES.fish.kitchen}`);
+      expect(bar[0]).toContain(`${DISHES.fish.kitchen} × 1`);
       expect(bar[0]!.join("\n")).not.toContain("***");
     });
 
@@ -983,13 +983,13 @@ describe("advance HOLD tickets (Task 6)", () => {
       await inTx(async (tx) => fireHeldLine(tx, v.cfg, s.partyId, steak.id, await args(s.partyId)));
       const kitchenFire = (await printedSince(v, 1)).filter((job) => job[0] === "*** FIRE ***");
       expect(kitchenFire).toHaveLength(1);
-      expect(kitchenFire[0]).toContain(`1 × ${DISHES.steak.kitchen}`);
+      expect(kitchenFire[0]).toContain(`${DISHES.steak.kitchen} × 1`);
 
       const barBefore = (await paperAt(barPrinter)).length;
       await inTx(async (tx) => fireHeldLine(tx, v.cfg, s.partyId, fish.id, await args(s.partyId)));
       const bar = (await paperAt(barPrinter)).slice(barBefore);
       expect(bar.map((job) => job[0])).not.toContain("*** FIRE ***");
-      const fishTicket = bar.filter((job) => job.includes(`1 × ${DISHES.fish.kitchen}`));
+      const fishTicket = bar.filter((job) => job.includes(`${DISHES.fish.kitchen} × 1`));
       expect(fishTicket).toHaveLength(1);
       expect(fishTicket[0]![0]).toBe("Bar");
     });
@@ -1066,7 +1066,7 @@ describe("advance HOLD tickets (Task 6)", () => {
             "*** HOLD LIFTED ***",
             ...(await head(v, s)),
             "GROUP 1 · MAINS",
-            `1 × ${DISHES.steak.kitchen}`,
+            `${DISHES.steak.kitchen} × 1`,
           ],
         ]);
         expect(await paperAt(barPrinter)).toEqual([]);
@@ -1099,8 +1099,8 @@ describe("advance HOLD tickets (Task 6)", () => {
 
         const header = await head(v, s);
         expect(await printedSince(v, 2)).toEqual([
-          ["*** HOLD CHANGED ***", ...header, "GROUP 1 · MAINS", `-1 × ${DISHES.steak.kitchen}`],
-          ["*** HOLD CHANGED ***", ...header, "GROUP 2 · MAINS", `+1 × ${DISHES.steak.kitchen}`],
+          ["*** HOLD CHANGED ***", ...header, "GROUP 1 · MAINS", `${DISHES.steak.kitchen} × -1`],
+          ["*** HOLD CHANGED ***", ...header, "GROUP 2 · MAINS", `${DISHES.steak.kitchen} × +1`],
         ]);
         expect(await paperAt(barPrinter)).toEqual([]);
         const removedThenAdded = [
@@ -1144,7 +1144,7 @@ describe("advance HOLD tickets (Task 6)", () => {
           "*** HOLD CHANGED ***",
           ...(await head(v, s)),
           "GROUP 1 · MAINS",
-          `-1 × ${DISHES.steak.kitchen}`,
+          `${DISHES.steak.kitchen} × -1`,
         ]);
         const bar = await paperAt(barPrinter);
         expect(bar).toHaveLength(1);
@@ -1164,7 +1164,7 @@ describe("advance HOLD tickets (Task 6)", () => {
             "*** HOLD CHANGED ***",
             ...(await head(v, s)),
             "GROUP 1 · MAINS",
-            `+1 × ${DISHES.steak.kitchen}`,
+            `${DISHES.steak.kitchen} × +1`,
           ],
         ]);
         expect(await paperAt(barPrinter)).toEqual([]);
@@ -1185,7 +1185,7 @@ describe("advance HOLD tickets (Task 6)", () => {
         expect(bar).toHaveLength(1);
         expect(bar[0]![0]).toBe("*** HOLD CHANGED ***");
         expect(bar[0]).toContain("GROUP 2 · MAINS");
-        expect(bar[0]).toContain(`+1 × ${DISHES.fish.kitchen}`);
+        expect(bar[0]).toContain(`${DISHES.fish.kitchen} × +1`);
         expect((await recorded(second!.id)).map((row) => row.stationId).sort()).toEqual(
           [v.stationId, barId].sort(),
         );
@@ -1203,7 +1203,7 @@ describe("advance HOLD tickets (Task 6)", () => {
             "*** HOLD CHANGED ***",
             ...(await head(v, s)),
             "GROUP 1 · MAINS",
-            `+1 × ${DISHES.steak.kitchen}`,
+            `${DISHES.steak.kitchen} × +1`,
           ],
         ]);
         expect(await paperAt(barPrinter)).toEqual([]);
@@ -1226,8 +1226,8 @@ describe("advance HOLD tickets (Task 6)", () => {
         expect(bar).toHaveLength(1);
         expect(bar[0]![0]).toBe("Bar");
         expect(bar[0]!.join("\n")).not.toContain("***");
-        expect(bar[0]!.filter((row) => row.endsWith(` × ${DISHES.fish.kitchen}`))).toEqual([
-          `2 × ${DISHES.fish.kitchen}`,
+        expect(bar[0]!.filter((row) => row.startsWith(`${DISHES.fish.kitchen} × `))).toEqual([
+          `${DISHES.fish.kitchen} × 2`,
         ]);
       });
 
@@ -1240,7 +1240,7 @@ describe("advance HOLD tickets (Task 6)", () => {
         const bar = await paperAt(barPrinter);
         expect(bar).toHaveLength(1);
         expect(bar[0]![0]).toBe("*** HOLD CHANGED ***");
-        expect(bar[0]).toContain(`+1 × ${DISHES.fish.kitchen}`);
+        expect(bar[0]).toContain(`${DISHES.fish.kitchen} × +1`);
         expect((await recorded(group)).map((row) => row.stationId).sort()).toEqual(
           [v.stationId, barId].sort(),
         );

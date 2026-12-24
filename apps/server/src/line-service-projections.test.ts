@@ -388,7 +388,7 @@ describe("charged cancellation read projections", () => {
     const jobs = (await venue.db.select().from(printJobs)).filter((row) => !before.has(row.id));
     expect(jobs).toHaveLength(2);
     expect(
-      jobs.flatMap((job) => printedLines(job.payload)).filter((line) => /^\+/.test(line)),
-    ).toEqual(["+1 × PIZZA", "+2 × OLIV"]);
+      jobs.flatMap((job) => printedLines(job.payload)).filter((line) => / × \+/.test(line)),
+    ).toEqual(["PIZZA × +1", "OLIV × +2"]);
   });
 });

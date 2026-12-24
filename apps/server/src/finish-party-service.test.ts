@@ -946,7 +946,7 @@ describe("A773 requested lifecycle", () => {
     expect(result.answer.status, JSON.stringify(result.answer.body)).toBe(200);
     expect(control.byDish[1]).toHaveLength(1);
     expect(control.byDish[1]![0]!.filter((line) => line.includes("BURG"))).toEqual([
-      expect.stringMatching(/^2\b/),
+      expect.stringMatching(/ × 2$/),
     ]);
     expect(sorted(result.printed)).toEqual(sorted(control.printed));
   });
@@ -1694,7 +1694,7 @@ describe("Cancel and refund at Finish reopens the paid bill (O17)", () => {
     );
     expect(kitchen).toHaveLength(1);
     expect(printedLines(kitchen[0]!.payload).filter((line) => line.includes("STILL"))).toEqual([
-      expect.stringMatching(/^1\b/),
+      expect.stringMatching(/ × 1$/),
     ]);
     expect(after.bill[0]).toMatchObject({ status: "settled" });
     expect(after.party[0]?.state).toBe("closed");
