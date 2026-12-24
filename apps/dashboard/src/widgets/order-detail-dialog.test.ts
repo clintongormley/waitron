@@ -1569,7 +1569,7 @@ it.each(["dashboard", "till"])("refreshes a pending %s refund", async (source) =
   expect(root.querySelector("wt-form-actions")?.textContent).not.toContain("Check again");
 });
 
-async function openCardRefund() {
+async function openCardRefund(entry = "reader") {
   setLocale("en");
   const balance = {
     total: "30.00",
@@ -1582,7 +1582,7 @@ async function openCardRefund() {
       {
         id: "p",
         method: "card",
-        entry: "reader",
+        entry,
         state: "received",
         applied: "35.00",
         tip: "0.00",
@@ -1595,17 +1595,29 @@ async function openCardRefund() {
       overpaid: [{ method: "card", paymentId: "p", maximum: "35.00", available: true }],
     },
   };
+  const refundOrderOverpayment = vi.fn(async () => ({ balance: { ...balance, overpaid: "0.00" } }));
+  let saved: unknown;
+  const signIn = vi.fn(async ({ handOver }: { handOver: { value: unknown } }) => {
+    saved = handOver.value;
+    return "signed-in";
+  });
   const api = {
+    refundOrderOverpayment,
     liveData: new LiveData(),
     getOrder: async () => ({ ...detail, row: { ...detail.row, status: "paid" } }),
-    getOrderMoney: async () => balance,
+    getOrderMoney: async () => ({ ...balance }),
   } as unknown as DashboardApi;
   const { el } = await mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
     api,
     orderId: "bill-1",
     permissionContinuation: {
-      snapshot: () => ({ permissions: ["payment.take"] }),
-      takeHandOver: () => undefined,
+      snapshot: () => ({ permissions: saved ? ["sale.refund"] : ["payment.take"] }),
+      signIn,
+      takeHandOver: () => {
+        const value = saved;
+        saved = undefined;
+        return value;
+      },
     } as unknown as import("@waitron/dashboard-kit").DashboardPermissionContinuation,
   });
   const root = el.shadowRoot!;
@@ -1614,7 +1626,7 @@ async function openCardRefund() {
   expect(refund?.textContent?.trim()).toBe("Refund €5.00");
   refund!.click();
   await el.updateComplete;
-  return { el, root };
+  return { el, root, refundOrderOverpayment, balance, signIn };
 }
 
 it("lets staff stay with a changed refund amount or discard it and return to the bill", async () => {
@@ -1645,4 +1657,67 @@ it("lets staff stay with a changed refund amount or discard it and return to the
     document.body.removeEventListener("wt-leave-coordinator", answer);
     coordinator.dispose();
   }
+});
+
+it("retries the same card refund after a lost reply", async () => {
+  const { root, el, refundOrderOverpayment } = await openCardRefund();
+  refundOrderOverpayment.mockRejectedValueOnce(new Error());
+  root
+    .querySelector("wt-price-input")!
+    .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "2.00" } }));
+  await el.updateComplete;
+  const send = root.querySelector<HTMLElement>("[data-send-card]");
+  expect(send?.textContent?.trim()).toBe("Refund €2.00");
+  send!.click();
+  await expect
+    .poll(
+      () =>
+        root.querySelector("wt-price-input")?.closest("wt-dialog")?.querySelector("wt-form-actions")
+          ?.error,
+    )
+    .toBe("Request unsuccessful, please try again.");
+  send!.click();
+  await expect.poll(() => root.querySelector("wt-price-input")).toBeNull();
+  expect(refundOrderOverpayment).toHaveBeenCalledTimes(2);
+  expect(refundOrderOverpayment).toHaveBeenCalledWith("bill-1", "p", {
+    submissionId: expect.any(String),
+    appliedAmount: "2.00",
+    reason: "Overpaid",
+  });
+  expect(refundOrderOverpayment.mock.calls[1]).toEqual(refundOrderOverpayment.mock.calls[0]);
+});
+
+it("requires confirmation on the separate terminal before recording the refund", async () => {
+  const { root, el, refundOrderOverpayment, signIn } = await openCardRefund("manual");
+  root.querySelector<HTMLElement>("[data-send-card]")!.click();
+  await el.updateComplete;
+  const record = root.querySelector<HTMLElement>("[data-record]")!;
+  record.click();
+  await el.updateComplete;
+  expect(root.querySelector("[data-terminal-error]")).toBeTruthy();
+  expect(refundOrderOverpayment).not.toHaveBeenCalled();
+  root
+    .querySelector("wt-switch")!
+    .dispatchEvent(new CustomEvent("wt-change", { detail: { checked: true } }));
+  await el.updateComplete;
+  record.click();
+  await expect.poll(() => root.querySelector("[data-record]")).toBeNull();
+  expect(signIn).toHaveBeenCalledWith(expect.objectContaining({ permission: "sale.refund" }));
+  expect(refundOrderOverpayment).toHaveBeenCalledExactlyOnceWith("bill-1", "p", {
+    submissionId: expect.any(String),
+    appliedAmount: "5.00",
+    reason: "Overpaid",
+    manualConfirmed: true,
+  });
+});
+
+it("leaves only Close when the excess changes under an open card refund", async () => {
+  const { root, el, balance, refundOrderOverpayment } = await openCardRefund();
+  balance.overpaid = "6.00";
+  el.api.liveData.invalidate([{ type: "refunds" }]);
+  await expect.poll(() => root.querySelector("wt-form-actions")?.error).toContain("has changed");
+  expect(root.querySelector("[data-send-card]")).toBeNull();
+  expect(root.querySelector("[data-keep-tip]")).toBeNull();
+  expect(root.querySelectorAll("wt-form-actions wt-button")).toHaveLength(1);
+  expect(refundOrderOverpayment).not.toHaveBeenCalled();
 });

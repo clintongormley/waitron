@@ -13,6 +13,8 @@ import { codeMessage } from "../i18n/codes.js";
 import type { OrderMoney } from "../api/orders-api.js";
 
 export interface CardDraft {
+  terminal?: boolean;
+  confirmed?: boolean;
   paymentId: string;
   amount: string;
 }
