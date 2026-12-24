@@ -1,5 +1,5 @@
-import { eq } from "drizzle-orm";
-import { persons, saleLines, workingOrderLines } from "@waitron/db";
+import { and, eq } from "drizzle-orm";
+import { persons, saleLines, sales, workingOrderLines } from "@waitron/db";
 import { createPinThrottle, loginWithPin } from "@waitron/identity";
 import { beforeEach, expect, it, vi } from "vitest";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -38,11 +38,35 @@ async function report(at: Date, box = current.spec.venue.cfg.nodeId) {
   });
 }
 
-it("counts a free dish taken off without a correction on the day of close, even after a later price change", async () => {
+/** The close filed one correction of the receipt for the Rice pot and a free Toast: 0.00, taking the
+ * Toast off and leaving the 11.00. */
+async function expectToastCorrectedAtZero(receipt: string, corrective: string | null) {
+  const db = current.spec.venue.db;
+  const filed = await db.select().from(sales).where(eq(sales.correctsSaleId, receipt));
+  expect(filed).toMatchObject([
+    { id: corrective, total: 0, restatesSaleId: receipt, restatedTotal: 1100 },
+  ]);
+  const [toast] = await db
+    .select({ id: saleLines.id })
+    .from(saleLines)
+    .where(and(eq(saleLines.saleId, receipt), eq(saleLines.name, "Toast")));
+  expect(
+    await db
+      .select({
+        of: saleLines.correctsLineId,
+        quantity: saleLines.quantity,
+        gross: saleLines.lineGross,
+      })
+      .from(saleLines)
+      .where(eq(saleLines.saleId, corrective!)),
+  ).toEqual([{ of: toast!.id, quantity: -1000, gross: 0 }]);
+}
+
+it("counts a free dish taken off with a 0.00 correction on the day of close, even after a later price change", async () => {
   const { venue } = current.spec;
   const { billId } = await taken("Rice pot", "Toast");
   await discount(billId, "Toast");
-  await print(billId);
+  const receipt = await print(billId);
   const original = venue.clock.now().instant;
   const later = await clockDayAfter(venue, billId);
   using clock = vi.spyOn(venue.clock, "now");
@@ -51,7 +75,7 @@ it("counts a free dish taken off without a correction on the day of close, even 
   await reopen(billId);
   const toast = (await linesOfBill(billId)).find((line) => line.name === "Toast")!;
   await takeOff(toast.id);
-  expect((await close(billId)).saleId).toBeNull();
+  await expectToastCorrectedAtZero(receipt, (await close(billId)).saleId);
   expect(await report(today)).toEqual({ Toast: "-1.000" });
   expect(await report(original)).toEqual({ Toast: "1.000", "Rice pot": "1.000" });
   await reopen(billId);
@@ -69,7 +93,11 @@ it("counts a free dish taken off without a correction on the day of close, even 
   });
   expect(await report(today, nodeId(crypto.randomUUID()))).toEqual({});
   await reopen(billId);
-  expect(await report(today)).toEqual({ "Rice pot": "-1.000", "House wine": "1.000" });
+  expect(await report(today)).toEqual({
+    Toast: "-1.000",
+    "Rice pot": "-1.000",
+    "House wine": "1.000",
+  });
 });
 
 it("keeps invoice quantities when closes span two trading days", async () => {
@@ -91,14 +119,14 @@ it("keeps invoice quantities when closes span two trading days", async () => {
   expect(await report(later.now().instant)).toEqual({});
 });
 
-it("keeps a free removal off the next day when neither close filed a correction", async () => {
+it("keeps a free removal off the next day when the next day's close files nothing", async () => {
   const { venue } = current.spec;
   const { billId } = await taken("Rice pot", "Toast");
   await discount(billId, "Toast");
-  await print(billId);
+  const receipt = await print(billId);
   await reopen(billId);
   await takeOff((await linesOfBill(billId))[1]!.id);
-  expect((await close(billId)).saleId).toBeNull();
+  await expectToastCorrectedAtZero(receipt, (await close(billId)).saleId);
   const later = await clockDayAfter(venue, billId);
   using clock = vi.spyOn(venue.clock, "now");
   clock.mockImplementation(() => later.now());
@@ -125,15 +153,14 @@ it.each(["free", "removed"] as const)("cancels the whole bill after Toast was %s
   const { venue } = current.spec;
   const { billId } = await taken("Rice pot", "Toast");
   if (kind === "removed") await discount(billId, "Toast");
-  await print(billId);
+  const receipt = await print(billId);
   await reopen(billId);
   if (kind === "removed") await takeOff((await linesOfBill(billId))[1]!.id);
   else await discount(billId, "Toast");
-  await close(billId);
+  const { saleId: corrective } = await close(billId);
+  if (kind === "removed") await expectToastCorrectedAtZero(receipt, corrective);
   await cancelBillDirectly(specDeps(current.spec), venue.cfg, billId, await manager());
-  expect(await report(venue.clock.now().instant)).toEqual(
-    kind === "removed" ? {} : { "Rice pot": "0.000", Toast: "0.000" },
-  );
+  expect(await report(venue.clock.now().instant)).toEqual({ "Rice pot": "0.000", Toast: "0.000" });
 });
 
 it("counts one portion after returning one of two repriced portions", async () => {
