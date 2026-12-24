@@ -24,6 +24,7 @@ import { adminSessionOf, fileCorrectiveOf } from "./testing/invoice-correction.j
 import { provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
 import * as fixture from "./testing/split-after-print-fixture.js";
 import { alertsOf } from "./testing/undelivered-alerts.js";
+import { readTransactionReceipt } from "./transaction-receipt.js";
 
 let venue: OrderVenue;
 let sessionId: string;
@@ -211,6 +212,14 @@ const newestCorrection = () =>
     sql`select id from sales where corrects_sale_id is not null order by rowid desc limit 1`,
   )[0]!.id;
 
+/** What the paper of `saleId` says was paid and is still owed. */
+async function paidOn(saleId: string) {
+  const { tender, payments, owed } = await inTx(venue, (tx) =>
+    readTransactionReceipt(venue.backend, tx, venue.cfg, saleId),
+  );
+  return { tender, payments, owed };
+}
+
 interface Story {
   name: string;
   only?: "receipt" | "full invoice";
@@ -241,6 +250,13 @@ const REST: [string, string][] = [
 
 const STORIES: Story[] = [
   { ...PAID, held: ["49.00", "37.00"], how: "S" },
+  {
+    name: "the House salad paid for alone, then the rest paid",
+    refused: payForSalad,
+    then: ({ tabId }) => fixture.payInCash(venue, tabId, "25.00"),
+    held: ["49.00", "37.00"],
+    how: "S",
+  },
   { ...PAID, billToo: "bill first", held: ["12.00", "37.00"], how: "I" },
   { ...PAID, billToo: "correction first", held: ["12.00", "37.00"], how: "S" },
   { ...TEN, held: ["37.00", "27.00"], how: "S", later: REST },
@@ -334,7 +350,9 @@ it.each(
       await aeat.file(first);
       expect(await aeat.holds()).toBe(held[0]);
     }
+    const paid = await paidOn(first);
     const again = (await press(first)).saleId;
+    expect(await paidOn(again)).toEqual(paid);
     await aeat.file();
     if (billToo === "correction first") await putBillRight();
 
@@ -351,6 +369,49 @@ it.each(
     }
   },
 );
+
+it("files only the change once an earlier repeat did, though the bill stands above zero", async () => {
+  const aeat = standIn();
+  const bill = await printedBill(false);
+  const add = change("11.00", "10.00", "1.00");
+  await add(bill);
+  const first = newestCorrection();
+  await aeat.file(first);
+  await change("-44.00", "-40.00", "-4.00")(bill);
+  await press(first);
+  await add(bill);
+  await aeat.file();
+  expect(await aeat.holds()).toBe("15.00");
+  await change("-5.50", "-5.00", "-0.50")(bill);
+  const second = newestCorrection();
+  await aeat.file(second);
+
+  const again = (await press(second)).saleId;
+  await aeat.file();
+  const filed = records.filedInvoiceOf(venue.db, again);
+  expect(filed).toMatchObject({ correctionKind: "I", total: "-5.50" });
+  expect(await aeat.holds()).toBe("9.50");
+});
+
+it.each([
+  ["oldest", [0, 1]],
+  ["newest", [1, 0]],
+])("puts right two refused corrections of one receipt, the %s first", async (_, order) => {
+  const aeat = standIn();
+  const bill = await printedBill(false);
+  const refused: string[] = [];
+  for (const gross of ["10.00", "5.00"]) {
+    await back(gross)(bill);
+    refused.push(newestCorrection());
+  }
+  await aeat.file(...refused);
+  expect(await aeat.holds()).toBe("37.00");
+  for (const index of order) {
+    await press(refused[index]!);
+    await aeat.file();
+  }
+  expect(await aeat.holds()).toBe("22.00");
+});
 
 it.each(PAPERS.flatMap((paper) => [true, false].map((emailed) => ({ paper, emailed }))))(
   "emails the new correction where the bill and the refused one went, or lists it as undelivered with no printer on: $paper, emailed $emailed",

@@ -2,6 +2,7 @@ import { and, eq, inArray, isNotNull, isNull, ne, notExists, or, sql } from "dri
 import { alias } from "drizzle-orm/sqlite-core";
 import {
   billReopenings,
+  firstOfRepeatsSql,
   invoiceCorrectionRefunds,
   invoiceCorrections,
   ownCorrectivesOf,
@@ -191,8 +192,8 @@ export async function readSalePayments(
   };
 }
 
-/** For a correction a reopened bill's close filed, that bill and its own sale, which hold the
- * bill's payments, and whether that sale is settled. */
+/** For a correction a reopened bill's close filed, or a repeat of one, that bill and its own sale,
+ * which hold the bill's payments, and whether that sale is settled. */
 async function reopenedBillFiling(
   tx: Transaction,
   correctionId: SaleId,
@@ -206,7 +207,7 @@ async function reopenedBillFiling(
     .from(billReopenings)
     .innerJoin(sales, eq(sales.workingOrderId, billReopenings.workingOrderId))
     .leftJoin(saleSettlements, eq(saleSettlements.saleId, sales.id))
-    .where(eq(billReopenings.correctiveSaleId, correctionId));
+    .where(eq(billReopenings.correctiveSaleId, firstOfRepeatsSql(sql`${correctionId}`)));
   return bill === undefined
     ? undefined
     : {
