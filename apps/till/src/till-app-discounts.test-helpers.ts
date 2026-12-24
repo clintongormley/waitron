@@ -1,4 +1,4 @@
-import { expect } from "vitest";
+import { expect, vi } from "vitest";
 import type { PendingDiscountView } from "@waitron/shared";
 import { slidIn } from "@waitron/ui/src/test-helpers.js";
 import type { TillApp } from "./till-app.js";
@@ -22,6 +22,12 @@ export const refused = (...discounts: object[]) => ({
   workingOrderId: "wo-4",
   discounts,
 });
+
+/** A payment preview refused so, naming the bill it was asked about, as the box does. */
+export const refusingPreview = (...discounts: object[]) =>
+  vi.fn(async (billId: string) => {
+    throw { ...refused(...discounts), workingOrderId: billId };
+  });
 
 /** `menuGone` as the bill holds it. */
 export const heldMenu: PendingDiscountView = {
