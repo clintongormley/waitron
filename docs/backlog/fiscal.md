@@ -21,6 +21,12 @@ their full text.
   count when you move a paid bill to the counter. If two paid bills shared the table, check
   whether a copy of the one left behind gains a guest count.
 
+- **A reopened bill holding goodwill, after a VAT rate change (found by A2333's review, 24 December 2026).**
+  Money was given back on a dish the guest kept, the VAT rate then changed, and the bill was reopened:
+  every cut and the close are refused `bill.dish_holds_goodwill`, so the bill stays open. The check
+  compares the dish at the new rate with what the receipt charged at the old one
+  (`changeSinceLastClose`, `apps/server/src/bill-reopen-change.ts`).
+
 ## A2011: every receipt or invoice Waitron issues is printed or emailed
 
 Whole-bill Pay offers receipt email before payment on a device without a printer. In **Find a bill**, you can choose a full invoice for a sent Counter order before taking payment on a till that can take orders and payments. **A2298** remains open for parked, unsent Counter orders on phones. For those orders, an issued receipt or a till without order rights, make the receipt a full invoice after payment. Keep the delivery choice in the table menu until **Print the bill** offers it. Check the remaining final payments and delayed card answers.

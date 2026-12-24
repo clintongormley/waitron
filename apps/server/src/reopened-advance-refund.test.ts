@@ -232,6 +232,22 @@ describe("a second refund of the same advance on a reopened bill", () => {
     expect(keptAndDeclared(billId)).toEqual({ kept: 1600, declared: 1600 });
   });
 
+  it("takes another refund after a late answer that left some excess, then files once", async () => {
+    const { billId, saleId, paymentId } = await reopenedAfter("9.00", "reader");
+    ok(await refund(billId, paymentId, "3.00"));
+    venue().card.scriptNextRefund({
+      made: "completed",
+      answer: { kind: "uncertain", reason: "timeout" },
+    });
+    ok(await refund(billId, paymentId, "5.00"));
+    await recover();
+    expect(await statusOf(venue(), billId)).toBe("open");
+    ok(await refund(billId, paymentId, "1.00"));
+    expect(await statusOf(venue(), billId)).toBe("settled");
+    await correctedOnce(saleId, "11.00");
+    expect(keptAndDeclared(billId)).toEqual({ kept: 1600, declared: 1600 });
+  });
+
   it("names both refunds when the close is refused, then files once", async () => {
     const { billId, saleId, paymentId } = await reopenedAfter("9.00");
     ok(await refund(billId, paymentId, "3.00"));

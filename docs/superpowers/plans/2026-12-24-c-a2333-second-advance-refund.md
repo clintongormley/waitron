@@ -53,6 +53,8 @@ Approved in lane C's `questions.md`, 24 December 08:32: "The hand-keyed card's g
 
 **Lines added against `f456a40995` with these:** 203 of product, 711 of tests (`git diff --numstat`; guides and plans not counted). The watcher cleared these sizes on 24 December at 09:31 (lane C's `questions.md`).
 
+**After the final review's fixes:** 227 of product, and 730 of tests plus 51 in shared test helpers. The watcher has not cleared these yet.
+
 ## Reuse search
 
 `rg` in `apps/server/src`, `packages/core/src`, `packages/db` for `refuseWhileCorrectionOpen`, `openCorrectionOf`, `openReopenedAdvanceCorrection`, `correctionLeft`, `.gross`, `waitingAdvance`, `advanceCorrectionId`.
@@ -131,8 +133,8 @@ Then lane L's random sequences (scripts in `~/waitron-campaign-c/receipts/a2327/
 | Where | Before | After | Why |
 | --- | --- | --- | --- |
 | `reopened-bill-money.test.ts:1042` | a first refund of 3.00 of a 9.00 excess is refused | accepted; the rest follows | the limit existed only because a second refund was impossible |
-| `packages/country-es/src/spain.test.ts:595`, Galician | "Pagamento á conta" | "Pagamento a conta" | with the accent it reads "to the bill" |
 | `reopened-bill-money.test.ts:~630` | taking another dish off is refused `already_open` while a correction waits | allowed; the bill then asks for the rest back | same |
+| `packages/country-es/src/spain.test.ts:595`, Galician | "Pagamento á conta" | "Pagamento a conta" | with the accent it reads "to the bill" |
 
 No core case pins "one refund equal to the amount" against a sum, so the core tests above are new.
 
@@ -143,19 +145,26 @@ Golden huella and inmutabilidad stay unedited.
 - The till works out what an advance has left from the server's `left`, which does not leave out a refund waiting for the close. Nothing offers that refund yet; correct `left` when the till step is built.
 - The check on goodwill can still be missed, read and not run: `vat_rate.unavailable`, when a dish has no VAT rate. `sale.correction_unsupported` and `sale.correction_history_unusable` also come first, but there the close itself is refused for the same reason. Not fixed here.
 - The alert for a refused close names the money given back when the close was last refused. After a further refund that leaves the bill still to be settled, it keeps the earlier amount until the next refused close.
+- After a VAT rate change, a reopened bill holding goodwill refuses even a harmless cut, and refuses to close (`bill.dish_holds_goodwill`). So it was at `f456a40995` (ran by the final reader); now in `docs/backlog/fiscal.md`.
 - #6999 also changes `record-correction.ts`; whichever lands second rebases.
 - A real card, a real browser and the papers were not tried when this was written.
 - A2327 is a separate pull request; it files at once and leaves no correction waiting.
 
 ```
 Land-check:
-product: 190-215
-tests: 680-730
+product: 190-235
+tests: 680-800
 files:
 - apps/server/src/reopened-advance-correction.ts
 - apps/server/src/advance-reopening.ts
 - apps/server/src/bill-reopen-change.ts
 - apps/server/src/bill-reopen-goodwill.test.ts
+- apps/server/src/bill-reopen-settle.test.ts
+- apps/server/src/stored-order-lines.ts
+- apps/server/src/testing/advance-bills.ts
+- apps/server/src/testing/bill-venue.ts
+- apps/server/src/testing/settled-bill-fixture.ts
+- apps/server/src/guide/ca-ES-valencia/table-service.md
 - apps/server/src/working-order-invoice.ts
 - packages/core/src/correction-reopen.ts
 - packages/core/src/record-correction*.test.ts
