@@ -161,6 +161,7 @@ export class TillDeviceEquipment {
   });
   /** The PIN screen's reads, so the server hears this device's clock with nobody signed in. */
   readonly #pinScreenPoll = new EquipmentPoll({
+    live: () => this.callbacks.live(),
     read: (signal) => this.callbacks.api().getDeviceEquipment({ signal }),
     onEquipment: (read) => {
       this.callbacks.setPinClockNotice(waitingStartNotice(this.callbacks.pinClockNotice(), read));

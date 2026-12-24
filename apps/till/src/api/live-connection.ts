@@ -137,7 +137,7 @@ export const TILL_LIVE_TYPES: Readonly<Record<string, readonly string[]>> = {
     "custom_themes",
     "media_images",
   ],
-  equipment: [...DEVICE_TYPES, "printers", "persons"],
+  equipment: [...DEVICE_TYPES, "printers", "persons", "guest_table_orders"],
   floor: [
     ...DEVICE_TYPES,
     ...ORDER_TYPES,

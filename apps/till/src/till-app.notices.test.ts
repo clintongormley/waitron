@@ -1,3 +1,4 @@
+import { liveReadFixture } from "../test/live-connection.js";
 import { usePressClock } from "./widgets/early-press.test-helpers.js";
 import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -110,6 +111,28 @@ describe("the staff notices an open till keeps", () => {
   afterEach(() => {
     vi.useRealTimers();
     cleanupWidgets();
+  });
+
+  it("refreshes equipment on guest orders before and after sign-in between polls", async () => {
+    const live = liveReadFixture();
+    const getDeviceEquipment = vi.fn().mockResolvedValue(withNotices([]));
+    const { el } = await mountEquipmentApp({ getDeviceEquipment, readLiveEvents: live.read });
+    await vi.waitFor(() => expect(live.reads.length).toBeGreaterThan(0));
+    live.event("ready");
+    await settle(el);
+    const checkChange = async () => {
+      getDeviceEquipment.mockClear();
+      live.event("change", JSON.stringify([{ type: "guest_table_orders" }]));
+      await settle(el);
+      expect(getDeviceEquipment).toHaveBeenCalledTimes(1);
+    };
+    await checkChange();
+    expect(live.reads.at(-1)!.types).toContain("guest_table_orders");
+    await signIn(el);
+    await settle(el);
+    await checkChange();
+    await poll(el);
+    expect(getDeviceEquipment).toHaveBeenCalledTimes(2);
   });
 
   it("keeps the notices the sign-in read brings", async () => {
