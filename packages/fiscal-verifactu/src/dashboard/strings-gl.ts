@@ -241,7 +241,7 @@ export const gl: Record<AeatCertificateKey, string> = {
   "fiscal_filing.case_unavailable": "Este caso de envío xa non está dispoñible.",
   "fiscal_filing.cases.bounded": "Os {shown} máis recentes dun total de {total}",
   "fiscal_filing.cases.future_date":
-    "Waitron pode corrixir unha factura simplificada ou completa que a AEAT rexeitou por ter unha data futura. Indica o día real da venda.",
+    "Waitron pode corrixir unha factura ou unha rectificación que a AEAT rexeitou por ter unha data futura. Se é unha factura, indica o día real da venda.",
   "fiscal_filing.cases.range": "{from}–{to} de {total}",
   "fiscal_filing.cases.previous": "Páxina anterior",
   "fiscal_filing.cases.next": "Páxina seguinte",
@@ -270,6 +270,10 @@ export const gl: Record<AeatCertificateKey, string> = {
     "A AEAT rexeitou esta factura simplificada porque tiña unha data futura. Indica o día real da venda e Waitron emitirá un tícket rectificativo por substitución.",
   "fiscal_filing.put_right.replace.intro_full":
     "A AEAT rexeitou esta factura completa porque tiña unha data futura. Indica o día real da venda e Waitron emitirá unha factura rectificativa por substitución a nome do mesmo cliente.",
+  "fiscal_filing.put_right.replace.intro_correction":
+    "A AEAT rexeitou esta rectificación porque tiña unha data futura.",
+  "fiscal_filing.put_right.replace.confirm_correction":
+    "Waitron volverá emitir a rectificación {number} do {date}, con data do {today}.",
   "fiscal_filing.put_right.replace.day": "Día real da venda",
   "fiscal_filing.put_right.replace.day_after_today": "O día non pode ser posterior a hoxe.",
   "fiscal_filing.put_right.replace.day_after_invoice":
@@ -284,6 +288,8 @@ export const gl: Record<AeatCertificateKey, string> = {
     "O servidor non pode asignar agora unha data á substitución. Non se pode enviar nada.",
   "fiscal_filing.put_right.replace.order":
     "Enviarase á AEAT despois das facturas anteriores que Waitron teña retidas. A factura rexeitada non cambia.",
+  "fiscal_filing.put_right.replace.order_correction":
+    "Enviarase á AEAT despois das facturas anteriores que Waitron teña retidas. A rectificación rexeitada non cambia.",
   "fiscal_filing.put_right.replace.day_differs":
     "A data do servidor, {server}, non coincide coa data do local segundo o reloxo deste dispositivo, {device}.",
   "fiscal_filing.put_right.replace.send": "Envía a substitución",

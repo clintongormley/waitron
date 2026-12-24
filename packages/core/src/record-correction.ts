@@ -45,17 +45,25 @@ import { authorizeReopening } from "./correction-reopening.js";
 import {
   correctionTargetFor,
   earlierCorrectionsOf,
+  firstOfRepeats,
   latestVersionOf,
+  replacementOrSelf,
   rowsAddedBy,
 } from "./correction-target.js";
-import { storedFigures, restate, versionFigureColumns } from "./restatement-figures.js";
+import {
+  storedFigures,
+  restate,
+  reversed,
+  versionFigureColumns,
+  type Figures,
+} from "./restatement-figures.js";
 import {
   readStored,
   refuseMovedFigures,
   withAdded,
   type StoredHistory,
 } from "./correction-history.js";
-import { correctionSplit, restatementFor } from "./correction-restatement.js";
+import { correctionSplit, restatementFor, type Restatement } from "./correction-restatement.js";
 import {
   checkDeductionReversals,
   checkPartialCorrectionHistory,
@@ -161,13 +169,18 @@ export interface RecordCorrectionInput {
     | { advanceCorrectionId: string; billPaymentId: string }
     | { reopenedBillId: string; tillSessionId: string }
     | { reopeningId: string };
+  /** The correction the authority refused that this one issues again, dated now, beside its own
+   * `correctsSaleId`, `reason` and `fullInvoice`, a `total` of zero and no `lines`: the refused one
+   * still carries the change here. It restates the invoice as it stands, or files the change by
+   * differences where no restatement can. Issued again once (`sale.replacement_not_first`). */
+  repeats?: SaleId;
   clock: TrustedClock;
 }
 
 /**
  * Records a corrective invoice for a prior sale: a new record with its own number that corrects the
  * invoice (`correctsSaleId`), and tells the backend the invoice's latest version (`rectifiesSaleId`,
- * `latestVersionOf`) as the one it rectifies. It settles nothing; a refund is a separate payments
+ * `latestVersionOf`) as the one it rectifies, or with `repeats` the refused correction. It settles nothing; a refund is a separate payments
  * action.
  *
  * It files a restatement of that latest version, the record stating the invoice's figures after
@@ -231,7 +244,12 @@ export async function recordCorrection(
   const derived = correctionSplit(input);
   const partial = input.partialVatBreakdown === undefined ? undefined : derived;
 
-  const correctsSaleId = await correctionTargetFor(tx, input.correctsSaleId);
+  const repeated =
+    input.repeats === undefined ? undefined : await firstOfRepeats(tx, input.repeats);
+  // A repeat stays on the refused one's invoice, never a full invoice made from it since.
+  const correctsSaleId = repeated
+    ? await replacementOrSelf(tx, input.correctsSaleId)
+    : await correctionTargetFor(tx, input.correctsSaleId);
 
   // The corrective inherits the original's `locale` and `invoiceLocales`.
   const [original] = await tx
@@ -309,6 +327,7 @@ export async function recordCorrection(
     requireSupportedCorrection(original.counterpartyTaxId, correctsSaleId);
   }
   refuseCorrectiveTarget(original);
+  if (input.repeats !== undefined) await refuseRepeatedAgain(tx, input.repeats);
 
   // After the gate, so a session that may not correct is not told what is left on the invoice.
   // Compared, stored and filed at the cent amount the row stores, not the unrounded input.
@@ -475,12 +494,18 @@ export async function recordCorrection(
       throw new AppError("sale.correction_breakdown_invalid", {});
   }
 
+  const change = repeated && storedFigures(repeated);
+  // A receipt since made a full invoice stands at nothing, so its refused change files alone.
+  const filesAlone = repeated && (await correctionTargetFor(tx, correctsSaleId)) !== correctsSaleId;
+  const restated = filesAlone
+    ? null
+    : await restatementFor(
+        tx,
+        { correctsSaleId, rectifiesSaleId, invoice: original, earlier },
+        { totalCents, lines: input.lines, vatBreakdown },
+      );
   const restatement =
-    (await restatementFor(
-      tx,
-      { correctsSaleId, rectifiesSaleId, invoice: original, earlier },
-      { totalCents, lines: input.lines, vatBreakdown },
-    )) ?? undefined;
+    (change && restated ? replacingWithout(change, restated) : restated) ?? undefined;
   const reason =
     input.reason === "other_if_restated"
       ? restatement === undefined
@@ -488,7 +513,13 @@ export async function recordCorrection(
         : "other"
       : (input.reason ?? "article_80");
   // An R4 for part of a full invoice is filed only by substitution, never by differences.
-  if (fullInvoice && reason === "other" && input.wholeInvoice !== true && !restatement) {
+  if (
+    fullInvoice &&
+    reason === "other" &&
+    input.wholeInvoice !== true &&
+    !restatement &&
+    !repeated
+  ) {
     throw new AppError("sale.correction_unsupported", { saleId: correctsSaleId });
   }
 
@@ -541,6 +572,7 @@ export async function recordCorrection(
     fiscalBackend: backend.id,
     fiscalState: "recorded",
     correctsSaleId,
+    repeatsSaleId: input.repeats,
     correctionReason: reason,
     ...(restatement !== undefined && {
       restatesSaleId: rectifiesSaleId,
@@ -571,6 +603,12 @@ export async function recordCorrection(
   );
 
   const descriptionOfOperation = input.operationDescription;
+  const named = {
+    correctsSaleId,
+    reason,
+    rectifiesSaleId: input.repeats ?? rectifiesSaleId,
+    ...(input.repeats !== undefined && { repeats: input.repeats }),
+  };
 
   const fiscal = await backend.recordCorrection(
     tx,
@@ -584,22 +622,37 @@ export async function recordCorrection(
       issuedAt: now.instant,
       offsetMinutes: now.offsetMinutes,
       descriptionOfOperation,
-      total: correction,
-      vatBreakdown,
+      total: change?.total ?? correction,
+      vatBreakdown: change?.vatBreakdown ?? vatBreakdown,
       counterparty,
     },
     restatement === undefined
-      ? { correctsSaleId, reason, rectifiesSaleId }
+      ? named
       : {
-          correctsSaleId,
-          reason,
-          rectifiesSaleId,
+          ...named,
           restatement,
           ...(supplyDay !== null && { operationDate: supplyDay }),
         },
   );
 
   return { saleId, fiscal };
+}
+
+async function refuseRepeatedAgain(tx: Transaction, saleId: SaleId): Promise<void> {
+  const [again] = await tx
+    .select({ id: sales.id })
+    .from(sales)
+    .where(eq(sales.repeatsSaleId, saleId));
+  if (again !== undefined) throw new AppError("sale.replacement_not_first", { saleId });
+}
+
+/** `restated` as replacing the invoice without `change`; null when that is below zero at a rate. */
+function replacingWithout(change: Figures, { restated }: Restatement): Restatement | null {
+  const replaced = restate(restated, reversed(change));
+  const belowZero = replaced.vatBreakdown.some(
+    ({ base, tax }) => compareDecimal(base, ZERO) < 0 || compareDecimal(tax, ZERO) < 0,
+  );
+  return belowZero ? null : { replaced, restated };
 }
 
 /**

@@ -158,6 +158,31 @@ async function venue(tx: Transaction) {
 const backsOutOf = async (tx: Transaction, sale: Sale) =>
   (await readInvoiceTyping(tx, sale)).corrects?.backsOut;
 
+it("parts a restatement issued again as the first one was, naming the first", async () => {
+  await withTransaction(suite.db, async (tx) => {
+    const { advance, ticket, restate } = await venue(tx);
+    const first = await restate(await ticket([await advance(2200)]), 5500, true);
+    const [again] = await tx
+      .insert(sales)
+      .values({
+        ...first,
+        id: undefined,
+        invoiceNumber: 900,
+        total: 0,
+        restatesSaleId: first.id,
+        repeatsSaleId: first.id,
+      })
+      .returning();
+    const { corrects } = await readInvoiceTyping(tx, again!);
+    expect(corrects).toMatchObject({
+      invoiceNumber: `SR/${first.invoiceNumber}`,
+      rectificationAmount: "-33.00",
+      backsOut: await backsOutOf(tx, first),
+    });
+    expect(corrects!.backsOut).toBeDefined();
+  });
+});
+
 it("parts a restatement backing one advance out into the reduction and that advance", async () => {
   await withTransaction(suite.db, async (tx) => {
     const { advance, ticket, restate } = await venue(tx);

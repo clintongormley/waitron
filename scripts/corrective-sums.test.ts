@@ -129,6 +129,12 @@ const ALLOWED: readonly { file: string; fragment: string; lines: number; reason:
   },
   {
     file: "packages/reporting/src/vat-movements.ts",
+    fragment: "where r.corrects_sale_id = st.id and r.replaces_original = 1",
+    lines: 1,
+    reason: "finds a sale's replacement, whose issue date places the sale when it is the earlier",
+  },
+  {
+    file: "packages/reporting/src/vat-movements.ts",
     fragment: "join sales o on o.id = st.corrects_sale_id",
     lines: 1,
     reason:
@@ -201,6 +207,13 @@ const ALLOWED: readonly { file: string; fragment: string; lines: number; reason:
     lines: 1,
     reason:
       "reads the sale a corrective corrects, to type the row; its correctives are summed through correctivesOf",
+  },
+  {
+    file: "packages/fiscal-verifactu/src/filing-cases.ts",
+    fragment: "where replacement.corrects_sale_id = corrective.corrects_sale_id",
+    lines: 1,
+    reason:
+      "asks whether a refused correction's bill has a replacement, for the fix the page offers; it sums nothing",
   },
   {
     file: "packages/fiscal-verifactu/src/receipt-and-invoice-held.ts",

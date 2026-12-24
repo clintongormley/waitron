@@ -340,7 +340,9 @@ declare module "@waitron/shared" {
      * neither the invoice it corrects nor a restatement of that invoice, and `reason:
      * "named_version_superseded"` when a sale other than the corrective restates that version,
      * so it is no longer the invoice's latest; a replacement naming the original it replaces is
-     * exempt. Thrown by `recordCorrection` with `reason: "reason_differs_from_sale"` when the
+     * exempt. A correction issued again (`repeats`) is exempt from both, and is refused with no
+     * `reason` unless AEAT refused every record Waitron stored of the one it repeats, none with
+     * code `3000`. Thrown by `recordCorrection` with `reason: "reason_differs_from_sale"` when the
      * reason it is asked to file is not the `correction_reason` stored on the corrective's sale.
      */
     "fiscal.correction_unsupported": {

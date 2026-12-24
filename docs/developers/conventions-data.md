@@ -1347,7 +1347,10 @@ without the full invoice's correctives; the guard's allowlist names each call ou
 
 A restatement (a corrective by substitution that is not a Q37 replacement) stores the change in
 `total` and `vat_breakdown`, as a correction by differences does, and is summed like one; the
-figures it files are in `restated_total` and `restated_vat_breakdown`.
+figures it files are in `restated_total` and `restated_vat_breakdown`. A correction issued again
+(`repeats_sale_id`) stores a `total` of 0.00 and an empty `vat_breakdown`: the refused correction
+it leads back to (`firstOfRepeats`, `firstOfRepeatsSql`) still carries the change. Its restated
+columns hold the figures it files, and are empty when it files by differences.
 
 `scripts/corrective-sums.test.ts` holds the rule, and is weaker than its name. It reads non-test
 `.ts` files under `apps/*/src` and `packages/*/src`, leaving out `testing/` folders, one LINE at a

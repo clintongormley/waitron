@@ -72,6 +72,7 @@ export function conflictCase(registroId: string, openedAt: string): FilingCaseVi
     receiptCredit: false,
     receiptAndInvoiceHeld: false,
     everyFilingRefused: true,
+    correction: false,
     creditOf: null,
     madeFromReceipt: null,
   };

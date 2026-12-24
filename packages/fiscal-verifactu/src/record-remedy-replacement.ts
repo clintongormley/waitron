@@ -5,6 +5,7 @@ import type { ModuleRouteContext } from "@waitron/module";
 import { codeOf, type Logger } from "@waitron/server-kit";
 import { AppError, isCalendarDate, jobOrigin, localCalendarDate, seriesId } from "@waitron/shared";
 import { applyCorrectiveInvoice } from "./record-remedy-corrective.js";
+import { repeatRemedy } from "./refused-correction.js";
 import { FULL_INVOICE_REPLACEMENT, type RemedyPolicy } from "./record-remedy.js";
 import { only, requestCaseRegistroId, text } from "./record-remedy-request.js";
 import { FISCAL_SLOT, makeVerifactuBackend } from "./slot.js";
@@ -22,7 +23,8 @@ function operationDateOf(value: unknown): string {
  * Puts right an invoice AEAT refused for a future issue date (`1112`) with a replacement corrective
  * carrying the day the sale really happened: an R5 "S" for a simplified invoice (F2), and, only
  * where the policy carries `FULL_INVOICE_REPLACEMENT`, an R4 "S" naming the same customer for a
- * full invoice (F1).
+ * full invoice (F1). A `repeat-correction` takes no day and issues a refused correction again
+ * (`repeatRemedy`).
  */
 export async function applyReplacementInvoiceRequest(
   tx: Transaction,
@@ -33,11 +35,13 @@ export async function applyReplacementInvoiceRequest(
   raw: Record<string, unknown>,
   log: Logger,
 ) {
-  only(raw, ["kind", "caseRegistroId", "registroId", "actionKey", "reason", "operationDate"]);
+  const repeats = raw.kind === "repeat-correction";
+  const fields = ["kind", "caseRegistroId", "registroId", "actionKey", "reason"];
+  only(raw, repeats ? fields : [...fields, "operationDate"]);
   const registroId = text(raw.registroId);
   const actionKey = text(raw.actionKey);
   const reason = text(raw.reason);
-  const operationDate = operationDateOf(raw.operationDate);
+  const operationDate = repeats ? "" : operationDateOf(raw.operationDate);
   const request = {
     caseRegistroId: await requestCaseRegistroId(tx, raw.caseRegistroId, registroId),
     registroId,
@@ -107,6 +111,7 @@ export async function applyReplacementInvoiceRequest(
           clock,
         });
       },
+      ...(repeats && repeatRemedy(backend, generation.nodeId, { managementSessionId: token })),
     },
   });
   if (delivery === undefined) return { ...result, sent: null };

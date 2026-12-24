@@ -85,6 +85,9 @@ export type CorrectionRequest = {
   reason: "article_80" | "other";
   rectifiesSaleId?: SaleId;
   operationDate?: string;
+  /** The correction the authority refused that this one issues again. `sale` carries that one's
+   * change; a `restatement` states the invoice as it stands, and as it stands without the change. */
+  repeats?: SaleId;
 } & (
   | {
       replaces: true;
@@ -560,6 +563,8 @@ export interface FiscalBackend {
    * `operationDate` (a calendar day, `YYYY-MM-DD`) is the day the original sale really happened.
    * `rectifiesSaleId` is the version of the invoice the record names as the one it rectifies, on
    * any corrective, by differences or by restatement; absent, the record names `correctsSaleId`.
+   * With `repeats`, the record names that refused correction, and `replaced` is the invoice
+   * without its change.
    * With `restatement`, `sale` still carries the change, while the record files `restated`, the
    * invoice's figures after the change, in place of `replaced`, those of the version it names;
    * `operationDate` is the original sale's day as with `replaces`. `operationDate` is read only

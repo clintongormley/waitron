@@ -25,6 +25,7 @@ import {
   BILL_NUMBER_DECREASE_REFUSAL,
   CORRECTS_A_RESTATEMENT_REFUSAL,
   CORRECTS_A_CORRECTION_REFUSAL,
+  REPEATS_NO_CORRECTION_REFUSAL,
   RESTATEMENT_AFTER_DIFFERENCES_REFUSAL,
   RESTATEMENT_TARGET_REFUSAL,
   BILL_PAYMENT_CHANGE_REFUSAL,
@@ -182,6 +183,7 @@ const EXPECTED_TRIGGERS = [
   "sales_recipient_identity_insert",
   "sales_restatement_names_latest",
   "sales_corrects_an_invoice",
+  "sales_repeats_a_correction",
   "invoice_series_guard_update",
   "refunds_guard_update",
   "adjustment_refunds_require_sale_refund",
@@ -313,6 +315,13 @@ function restatement(id, correctsSaleId, restatesSaleId) {
       "corrects_sale_id, restates_sale_id, restated_total, restated_vat_breakdown)",
     )
     .replace(/\)$/, `, '${restatesSaleId}', 900, '[]')`);
+}
+
+/** A corrective of `correctsSaleId` issuing the correction `repeatsSaleId` again. */
+function repeatOf(id, correctsSaleId, repeatsSaleId, total = 0) {
+  return sale(id, total, correctsSaleId)
+    .replace("corrects_sale_id)", "corrects_sale_id, correction_reason, repeats_sale_id)")
+    .replace(/\)$/, `, 'article_80', '${repeatsSaleId}')`);
 }
 
 /** A corrective of `correctsSaleId`, written with a restatement's columns so it can share one. */
@@ -997,6 +1006,78 @@ describe("sales_corrects_an_invoice", () => {
     expect(
       refusalFor(connection, sale("corrects-replacing-fix", -100, "corrects-replacing")),
     ).toBeUndefined();
+  });
+});
+
+describe("a correction issued again", () => {
+  it("accepts one naming a correction, and one naming that repeat", () => {
+    connection.exec(sale("repeats-billed", 1000));
+    connection.exec(sale("repeats-refused", -100, "repeats-billed"));
+    expect(
+      refusalFor(connection, repeatOf("repeats-first", "repeats-billed", "repeats-refused")),
+    ).toBeUndefined();
+    expect(
+      refusalFor(connection, repeatOf("repeats-again", "repeats-billed", "repeats-first")),
+    ).toBeUndefined();
+  });
+
+  it("refuses one naming an invoice", () => {
+    connection.exec(sale("repeats-invoice", 1000));
+    expect(
+      refusalFor(connection, repeatOf("repeats-an-invoice", "repeats-invoice", "repeats-invoice")),
+    ).toBe(REPEATS_NO_CORRECTION_REFUSAL);
+  });
+
+  it("refuses one naming a replacement", () => {
+    connection.exec(sale("repeats-replaced", 1000));
+    connection.exec(replacement("repeats-replacement", 1000, "repeats-replaced"));
+    expect(
+      refusalFor(
+        connection,
+        repeatOf("repeats-a-replacement", "repeats-replaced", "repeats-replacement"),
+      ),
+    ).toBe(REPEATS_NO_CORRECTION_REFUSAL);
+  });
+
+  it("refuses one naming itself", () => {
+    connection.exec(sale("repeats-self-billed", 1000));
+    expect(
+      refusalFor(connection, repeatOf("repeats-self", "repeats-self-billed", "repeats-self")),
+    ).toBe(REPEATS_NO_CORRECTION_REFUSAL);
+  });
+
+  it("refuses a second one naming the same correction", () => {
+    connection.exec(sale("repeats-twice-billed", 1000));
+    connection.exec(sale("repeats-twice-refused", -100, "repeats-twice-billed"));
+    connection.exec(repeatOf("repeats-once", "repeats-twice-billed", "repeats-twice-refused"));
+    expect(
+      refusalFor(
+        connection,
+        repeatOf("repeats-twice", "repeats-twice-billed", "repeats-twice-refused"),
+      ),
+    ).toBe("UNIQUE constraint failed: sales.repeats_sale_id");
+  });
+
+  it("refuses one carrying money", () => {
+    connection.exec(sale("repeats-money-billed", 1000));
+    connection.exec(sale("repeats-money-refused", -100, "repeats-money-billed"));
+    connection.exec("pragma ignore_check_constraints = off");
+    try {
+      expect(
+        refusalFor(
+          connection,
+          repeatOf("repeats-money", "repeats-money-billed", "repeats-money-refused", -100),
+        ),
+      ).toBe("CHECK constraint failed: sales_repeats_ck");
+      expect(
+        refusalFor(
+          connection,
+          repeatOf("repeats-no-money", "repeats-money-billed", "repeats-money-refused"),
+        ),
+      ).toBeUndefined();
+    } finally {
+      connection.exec("pragma ignore_check_constraints = on");
+    }
   });
 });
 

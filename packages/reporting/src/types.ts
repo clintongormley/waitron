@@ -219,7 +219,8 @@ export interface CloseCounts {
    * (`credits_sale_id` set), the new full invoice a `sale_reissues` row names, and sales voided in
    * the same business day. */
   sales: number;
-  /** Rectificativas issued in the business day (corrects_sale_id set), excl. replacements, the credit
+  /** Rectificativas issued in the business day (corrects_sale_id set), excl. replacements, a
+   * refused correction issued again (`repeats_sale_id` set), the credit
    * a `sale_reissues` row names and those voided in the same business day. */
   corrections: number;
   /** Void events (`sale_voids`) whose voided_at falls in the business day. */

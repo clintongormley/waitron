@@ -241,7 +241,7 @@ const en = {
   "fiscal_filing.case_unavailable": "This filing case is no longer available.",
   "fiscal_filing.cases.bounded": "The newest {shown} of {total}",
   "fiscal_filing.cases.future_date":
-    "Waitron can put right a simplified or full invoice AEAT refused for a future date: you give the day the sale really happened.",
+    "Waitron can put right an invoice or correction AEAT refused for a future date. For an invoice, you give the day the sale really happened.",
   "fiscal_filing.cases.range": "{from}–{to} of {total}",
   "fiscal_filing.cases.previous": "Previous page",
   "fiscal_filing.cases.next": "Next page",
@@ -270,6 +270,10 @@ const en = {
     "AEAT refused this simplified invoice because its date was in the future. Give the day the sale really happened, and Waitron issues a replacement corrective receipt for it.",
   "fiscal_filing.put_right.replace.intro_full":
     "AEAT refused this full invoice because its date was in the future. Give the day the sale really happened, and Waitron issues a replacement corrective invoice for it, naming the same customer.",
+  "fiscal_filing.put_right.replace.intro_correction":
+    "AEAT refused this correction because its date was in the future.",
+  "fiscal_filing.put_right.replace.confirm_correction":
+    "Waitron will issue correction {number} of {date} again, dated {today}.",
   "fiscal_filing.put_right.replace.day": "Day the sale really happened",
   "fiscal_filing.put_right.replace.day_after_today": "Choose a day no later than today.",
   "fiscal_filing.put_right.replace.day_after_invoice":
@@ -284,6 +288,8 @@ const en = {
     "The box cannot date a replacement now, so nothing can be sent.",
   "fiscal_filing.put_right.replace.order":
     "It goes to AEAT after any earlier invoices Waitron is holding back. The refused invoice stays as it is.",
+  "fiscal_filing.put_right.replace.order_correction":
+    "It goes to AEAT after any earlier invoices Waitron is holding back. The refused correction stays as it is.",
   "fiscal_filing.put_right.replace.day_differs":
     "The box's date, {server}, and the venue's date by this device's clock, {device}, differ.",
   "fiscal_filing.put_right.replace.send": "Send the replacement",
@@ -667,7 +673,7 @@ const es: Record<AeatCertificateKey, string> = {
   "fiscal_filing.case_unavailable": "Este caso ya no está disponible.",
   "fiscal_filing.cases.bounded": "Los {shown} más recientes de {total}",
   "fiscal_filing.cases.future_date":
-    "Waitron puede corregir una factura simplificada o completa que la AEAT rechazó por tener una fecha futura: tú indicas el día en que se hizo de verdad la venta.",
+    "Waitron puede corregir una factura o una rectificación que la AEAT rechazó por tener una fecha futura. Para una factura, tú indicas el día en que se hizo de verdad la venta.",
   "fiscal_filing.cases.range": "{from}–{to} de {total}",
   "fiscal_filing.cases.previous": "Página anterior",
   "fiscal_filing.cases.next": "Página siguiente",
@@ -697,6 +703,10 @@ const es: Record<AeatCertificateKey, string> = {
     "La AEAT rechazó esta factura simplificada porque su fecha era futura. Indica el día en que se hizo de verdad la venta y Waitron emite un ticket rectificativo que la sustituye.",
   "fiscal_filing.put_right.replace.intro_full":
     "La AEAT rechazó esta factura completa porque su fecha era futura. Indica el día en que se hizo de verdad la venta y Waitron emite una factura rectificativa que la sustituye, a nombre del mismo cliente.",
+  "fiscal_filing.put_right.replace.intro_correction":
+    "La AEAT rechazó esta rectificación porque su fecha era futura.",
+  "fiscal_filing.put_right.replace.confirm_correction":
+    "Waitron emitirá de nuevo la rectificación {number} del {date}, con fecha {today}.",
   "fiscal_filing.put_right.replace.day": "Día en que se hizo de verdad la venta",
   "fiscal_filing.put_right.replace.day_after_today": "Elige un día que no sea posterior a hoy.",
   "fiscal_filing.put_right.replace.day_after_invoice":
@@ -711,6 +721,8 @@ const es: Record<AeatCertificateKey, string> = {
     "El servidor no puede fechar una factura rectificativa ahora, así que no se puede enviar nada.",
   "fiscal_filing.put_right.replace.order":
     "Se envía a la AEAT después de las facturas anteriores que Waitron tenga detenidas. La factura rechazada se queda como está.",
+  "fiscal_filing.put_right.replace.order_correction":
+    "Se envía a la AEAT después de las facturas anteriores que Waitron tenga detenidas. La rectificación rechazada se queda como está.",
   "fiscal_filing.put_right.replace.day_differs":
     "La fecha del servidor, {server}, y la del local según el reloj de este dispositivo, {device}, no coinciden.",
   "fiscal_filing.put_right.replace.send": "Enviar el rectificativo",

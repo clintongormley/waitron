@@ -11,7 +11,7 @@ import {
   type SQLWrapper,
 } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
-import { originalIsReceipt, saleReissues, type Transaction } from "@waitron/db";
+import { firstOfRepeatsSql, originalIsReceipt, saleReissues, type Transaction } from "@waitron/db";
 import { AppError } from "@waitron/shared";
 import "./errors.js";
 import { verifactuSubmissions } from "./schema/verifactu-submissions.js";
@@ -363,6 +363,17 @@ function openCaseList(tx: Transaction, limit: number | null) {
             and (version_envio.estado is not 'rechazado' or version_envio.codigo_error is null
               or version_envio.codigo_error is '3000')
         ))`.mapWith(Boolean),
+      correction: sql<boolean>`exists (
+          select 1 from sales corrective
+          join sales change on change.id = ${firstOfRepeatsSql(sql`corrective.id`)}
+          where corrective.id = ${verifactuRecords.saleId}
+            and corrective.corrects_sale_id is not null and corrective.replaces_original = 0
+            and not exists (select 1 from sales again where again.repeats_sale_id = corrective.id)
+            and (json_array_length(change.vat_breakdown) > 0 or not exists (
+              select 1 from sales replacement
+              where replacement.corrects_sale_id = corrective.corrects_sale_id
+                and replacement.replaces_original = 1))
+        )`.mapWith(Boolean),
       receiptCredit: sql<boolean>`exists (
           select 1 from sales credit
           where credit.id = ${verifactuRecords.saleId} and credit.credits_sale_id is not null

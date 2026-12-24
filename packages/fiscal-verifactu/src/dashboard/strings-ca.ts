@@ -244,7 +244,7 @@ export const ca: Record<AeatCertificateKey, string> = {
   "fiscal_filing.case_unavailable": "Aquest cas d’enviament ja no està disponible.",
   "fiscal_filing.cases.bounded": "Els {shown} més recents d’un total de {total}",
   "fiscal_filing.cases.future_date":
-    "Waitron pot corregir una factura simplificada o completa rebutjada per l’AEAT per tenir una data futura si indiques el dia real de la venda.",
+    "Waitron pot corregir una factura o una rectificació rebutjada per l’AEAT per tenir una data futura. Si és una factura, has d’indicar el dia real de la venda.",
   "fiscal_filing.cases.range": "{from}–{to} de {total}",
   "fiscal_filing.cases.previous": "Pàgina anterior",
   "fiscal_filing.cases.next": "Pàgina següent",
@@ -273,6 +273,10 @@ export const ca: Record<AeatCertificateKey, string> = {
     "L’AEAT ha rebutjat aquesta factura simplificada perquè tenia una data futura. Quan indiquis el dia real de la venda, Waitron emetrà un tiquet rectificatiu que la substituirà.",
   "fiscal_filing.put_right.replace.intro_full":
     "L’AEAT ha rebutjat aquesta factura completa perquè tenia una data futura. Quan indiquis el dia real de la venda, Waitron emetrà una factura rectificativa que la substituirà a nom del mateix client.",
+  "fiscal_filing.put_right.replace.intro_correction":
+    "L’AEAT ha rebutjat aquesta rectificació perquè tenia una data futura.",
+  "fiscal_filing.put_right.replace.confirm_correction":
+    "Waitron tornarà a emetre la rectificació {number} del {date}, amb data {today}.",
   "fiscal_filing.put_right.replace.day": "Dia real de la venda",
   "fiscal_filing.put_right.replace.day_after_today": "La data no pot ser posterior a avui.",
   "fiscal_filing.put_right.replace.day_after_invoice":
@@ -287,6 +291,8 @@ export const ca: Record<AeatCertificateKey, string> = {
     "El servidor ara no pot posar data a la factura rectificativa. No es pot enviar res.",
   "fiscal_filing.put_right.replace.order":
     "S’enviarà a l’AEAT després de les factures anteriors que Waitron tingui retingudes. La factura rebutjada no canviarà.",
+  "fiscal_filing.put_right.replace.order_correction":
+    "S’enviarà a l’AEAT després de les factures anteriors que Waitron tingui retingudes. La rectificació rebutjada no canviarà.",
   "fiscal_filing.put_right.replace.day_differs":
     "La data del servidor ({server}) i la del local segons el rellotge d’aquest dispositiu ({device}) no coincideixen.",
   "fiscal_filing.put_right.replace.send": "Envia el tiquet rectificatiu",
@@ -520,6 +526,8 @@ export const valencia: Partial<Record<AeatCertificateKey, string>> = {
   "fiscal_filing.history.identity.line_none_held":
     "La identitat fiscal ha canviat de {earlier} a {new} sense traspàs. Este servidor no conserva cap factura amb la identitat {earlier}. Pot haver-hi factures amb la identitat {earlier} que este servidor no tinga.",
   "fiscal_filing.case_unavailable": "Este cas d’enviament ja no està disponible.",
+  "fiscal_filing.cases.future_date":
+    "Waitron pot corregir una factura o una rectificació rebutjada per l’AEAT per tindre una data futura. Si és una factura, has d’indicar el dia real de la venda.",
   "fiscal_filing.put_right.heading": "Corregix la descripció",
   "fiscal_filing.put_right.intro":
     "L’AEAT ha rebutjat la descripció de l’operació d’este registre. Quan envies el registre amb la descripció corregida, la factura conservarà el número i els imports.",
@@ -529,9 +537,13 @@ export const valencia: Partial<Record<AeatCertificateKey, string>> = {
     "L’AEAT ha rebutjat esta factura simplificada perquè tenia una data futura. Quan indiques el dia real de la venda, Waitron emetrà un tiquet rectificatiu que la substituirà.",
   "fiscal_filing.put_right.replace.intro_full":
     "L’AEAT ha rebutjat esta factura completa perquè tenia una data futura. Quan indiques el dia real de la venda, Waitron emetrà una factura rectificativa que la substituirà a nom del mateix client.",
+  "fiscal_filing.put_right.replace.intro_correction":
+    "L’AEAT ha rebutjat esta rectificació perquè tenia una data futura.",
   "fiscal_filing.put_right.replace.day_after_today": "La data no pot ser posterior a hui.",
   "fiscal_filing.put_right.replace.order":
     "S’enviarà a l’AEAT després de les factures anteriors que Waitron tinga retingudes. La factura rebutjada no canviarà.",
+  "fiscal_filing.put_right.replace.order_correction":
+    "S’enviarà a l’AEAT després de les factures anteriors que Waitron tinga retingudes. La rectificació rebutjada no canviarà.",
   "fiscal_filing.put_right.replace.day_differs":
     "La data del servidor ({server}) i la del local segons el rellotge d’este dispositiu ({device}) no coincidixen.",
   "fiscal_filing.put_right.replace.issued":

@@ -445,6 +445,7 @@ describe("readFilingOverview", () => {
         "receiptCredit",
         "receiptAndInvoiceHeld",
         "everyFilingRefused",
+        "correction",
         "creditOf",
         "madeFromReceipt",
       ],

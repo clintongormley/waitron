@@ -57,3 +57,27 @@ export function originalIsReceipt(originalSaleId: SQLWrapper): SQL {
   return sql`exists (select 1 from sales original_is_receipt_o
     where original_is_receipt_o.id = ${originalSaleId} and original_is_receipt_o.counterparty_tax_id is null)`;
 }
+
+/** The id of the sale stamped earliest, by its own local time, among `saleId` and the sales issuing
+ * that correction again: `saleId` itself when none does, answered without the slower walk. */
+export function earliestOfRepeats(saleId: SQL): SQL {
+  return sql`case when not exists (select 1 from sales r indexed by sales_one_repeat_uq
+      where r.repeats_sale_id = ${saleId} and r.repeats_sale_id is not null) then ${saleId}
+    else (with recursive line(id) as (
+      select ${saleId}
+      union
+      select r.id from line join sales r indexed by sales_one_repeat_uq
+        on r.repeats_sale_id = line.id and r.repeats_sale_id is not null
+    ) select e.id from line join sales e on e.id = line.id
+      order by datetime(e.issued_at, printf('%+d minutes', e.issued_offset_minutes)) limit 1) end`;
+}
+
+/** The id of the first correction in the line of repeats ending at `saleId`, the one carrying the
+ * change: `saleId` itself when it repeats none. */
+export function firstOfRepeatsSql(saleId: SQL): SQL {
+  return sql`(with recursive repeating(id, repeats) as (
+      select r.id, r.repeats_sale_id from sales r where r.id = ${saleId}
+      union
+      select r.id, r.repeats_sale_id from repeating join sales r on r.id = repeating.repeats
+    ) select id from repeating where repeats is null)`;
+}

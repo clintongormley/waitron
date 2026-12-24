@@ -3967,6 +3967,7 @@ describe("a weighed line's filed rows and hash input stay as they are while its 
         corrects_sale_id: null,
         replaces_original: 0,
         correction_reason: null,
+        repeats_sale_id: null,
         restates_sale_id: null,
         restated_total: null,
         restated_vat_breakdown: null,

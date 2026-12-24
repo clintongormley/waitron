@@ -632,6 +632,129 @@ describe("computeVatReturn — a period counts what belongs to it and was made b
     expect(await quarters()).toEqual([[], []]);
   });
 
+  describe("a correction of 5.50 AEAT refused, dated 10 April by a wrong clock, and issued again", () => {
+    // Each quarter's return, then its corrections of ended quarters, VAT included.
+    it.each<{
+      name: string;
+      bill: string;
+      supplyDay?: string;
+      billFixed?: string;
+      fixed: string[];
+      q1: [string, string];
+      q2: [string, string];
+    }>([
+      {
+        name: "of an earlier quarter's bill, fixed on the real day",
+        bill: "2025-12-28",
+        fixed: ["2026-03-31"],
+        q1: ["0.00", "-5.50"],
+        q2: ["0.00", "0.00"],
+      },
+      {
+        name: "of a bill of the real day, fixed that day",
+        bill: "2026-03-31",
+        fixed: ["2026-03-31"],
+        q1: ["5.50", "0.00"],
+        q2: ["0.00", "0.00"],
+      },
+      {
+        name: "refused twice, the last one fixed on the real day",
+        bill: "2026-03-31",
+        fixed: ["2026-04-12", "2026-03-31"],
+        q1: ["5.50", "0.00"],
+        q2: ["0.00", "0.00"],
+      },
+      {
+        name: "refused again when fixed on the real day, then fixed after the quarter ended",
+        bill: "2026-03-31",
+        fixed: ["2026-03-31", "2026-04-12"],
+        q1: ["5.50", "0.00"],
+        q2: ["0.00", "0.00"],
+      },
+      {
+        name: "fixed after the quarter ended",
+        bill: "2026-03-31",
+        fixed: ["2026-04-12"],
+        q1: ["11.00", "0.00"],
+        q2: ["0.00", "-5.50"],
+      },
+      {
+        name: "with its bill, both fixed on the real day",
+        bill: "2026-04-01",
+        billFixed: "2026-03-31",
+        fixed: ["2026-03-31"],
+        q1: ["5.50", "0.00"],
+        q2: ["0.00", "0.00"],
+      },
+      {
+        name: "with its bill, the meal having ended a day earlier",
+        bill: "2026-04-01",
+        supplyDay: "2026-03-30",
+        billFixed: "2026-03-31",
+        fixed: ["2026-03-31"],
+        q1: ["5.50", "0.00"],
+        q2: ["0.00", "0.00"],
+      },
+      {
+        name: "with its bill, fixed in the two quarters after",
+        bill: "2026-04-01",
+        billFixed: "2026-04-02",
+        fixed: ["2026-07-05"],
+        q1: ["0.00", "0.00"],
+        q2: ["0.00", "5.50"],
+      },
+    ])("$name", async ({ bill, supplyDay, billFixed, fixed, q1, q2 }) => {
+      const ticket = await sale(bill, { supplyDay });
+      let last = await sale("2026-04-10", {
+        correctsSaleId: ticket,
+        total: "-5.50",
+        lines: [{ vatRate: "10.00", lineTotal: "-5.00" }],
+      });
+      if (billFixed !== undefined)
+        await sale(billFixed, {
+          correctsSaleId: ticket,
+          replacesOriginal: true,
+          supplyDay: "2026-03-31",
+        });
+      for (const day of fixed)
+        last = await sale(day, {
+          correctsSaleId: ticket,
+          repeatsSaleId: last,
+          total: "0.00",
+          lines: [],
+        });
+      const figures = async (period: LiquidationPeriod) => {
+        const { baseTotal, taxTotal } = await runPeriod(period);
+        const { rows } = await withTransaction(suite.db, (tx) =>
+          computeVatCorrections(tx, { year: 2026, period }),
+        );
+        const made = rows.reduce(
+          (sum, { base, tax }) => addDecimal(sum, addDecimal(base, tax)),
+          decimal("0.00"),
+        );
+        return [addDecimal(baseTotal, taxTotal), made];
+      };
+      expect({ q1: await figures(Q1), q2: await figures(Q2) }).toEqual({ q1, q2 });
+    });
+  });
+
+  it("counts a refused correction by the local day of its repeat, stamped later in UTC", async () => {
+    const correctsSaleId = await sale("2026-03-31");
+    const correction = (issuedAt: string, issuedOffsetMinutes: number, repeatsSaleId?: SaleId) =>
+      seedSale(suite.db, venue, {
+        correctsSaleId,
+        repeatsSaleId,
+        issuedAt,
+        issuedOffsetMinutes,
+        invoiceNumber: nextNumber++,
+        total: repeatsSaleId ? "0.00" : "-5.50",
+        lines: repeatsSaleId ? [] : [{ vatRate: "10.00", lineTotal: "-5.00" }],
+      });
+    const refused = await correction("2026-03-31T23:10:00.000Z", 120);
+    await correction("2026-03-31T23:20:00.000Z", 0, refused);
+    expect(await quarters()).toEqual([[{ rate: "10.00", base: "5.00", tax: "0.50" }], []]);
+  });
+
   describe("a TICKET replaced with an earlier quarter's day, then voided", () => {
     async function replaced(): Promise<{ original: SaleId; replacement: SaleId }> {
       const original = await sale("2026-04-01", TICKET);

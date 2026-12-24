@@ -110,6 +110,9 @@ export interface FilingCaseView {
    * version and any cancellation), none as a duplicate (3000): what a replacement's writer requires
    * (`refusedEveryRecordOf`, ./backend.ts). */
   everyFilingRefused: boolean;
+  /** The record's sale corrects an invoice, no later sale issues it again, and its change is still
+   * owed: a change of customer alone is not once the invoice has a replacement, which names them. */
+  correction: boolean;
   /** For a credit, the numbers of the receipt it cancelled and of the full invoice made with it;
    * otherwise null. */
   creditOf: { receipt: string; invoice: string } | null;

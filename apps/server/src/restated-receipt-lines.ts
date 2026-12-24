@@ -1,5 +1,5 @@
 import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
-import { setMenuPartsLeft } from "@waitron/core";
+import { firstOfRepeats, setMenuPartsLeft } from "@waitron/core";
 import { billReopenings, correctivesOf, saleLines, sales, type Transaction } from "@waitron/db";
 import {
   addDecimal,
@@ -8,6 +8,7 @@ import {
   decimalToBasisPoints,
   decimalToCents,
   isZeroDecimal,
+  saleId as brandSaleId,
   subtractDecimal,
   type Decimal,
 } from "@waitron/shared";
@@ -40,10 +41,12 @@ export async function readVersionLines<Lines extends { lines: TillSaleLine[] }>(
 }> {
   const restated = await readRestatedInvoice(tx, sale);
   if (restated === null) {
+    // A correction issued again by differences holds no line: the first one carries the change.
+    const own = sale.repeatsSaleId === null ? sale : await firstOfRepeats(tx, brandSaleId(sale.id));
     return {
-      total: centsToDecimal(sale.total),
-      vatBreakdown: sale.vatBreakdown,
-      lines: await ownLines(tx, sale, linesOf),
+      total: centsToDecimal(own.total),
+      vatBreakdown: own.vatBreakdown,
+      lines: await ownLines(tx, own, linesOf),
     };
   }
   const [invoice] = await tx.select().from(sales).where(eq(sales.id, sale.correctsSaleId!));

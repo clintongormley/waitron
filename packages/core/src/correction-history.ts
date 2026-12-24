@@ -321,6 +321,8 @@ export async function refuseMovedFigures(
   const ids = stored.map((sale) => sale.id as SaleId);
   const filed = backend.filedFiguresFor ? await backend.filedFiguresFor(tx, ids) : new Map();
   for (const sale of stored) {
+    // A repeat by differences files the refused correction's change, which only that one's row stores.
+    if (sale.repeatsSaleId !== null && sale.restatedTotal === null) continue;
     const figures: FiledFigures | undefined = filed.get(sale.id as SaleId);
     if (figures === undefined || !figures.readable) {
       throw new AppError("sale.correction_not_admitted", { reason: "filed_figures_unreadable" });

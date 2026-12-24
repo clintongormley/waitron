@@ -1394,6 +1394,43 @@ describe("accountant period selection", () => {
     ]);
   });
 
+  it.each<[string, number, string[], string]>([
+    ["2026-04-01T10:00", 0, ["2026-03-31T10:00"], "2026-03-31"],
+    ["2026-04-01T10:00", 0, ["2026-04-02T10:00"], "2026-04-01"],
+    ["2026-04-01T10:00", 0, ["2026-03-31T10:00", "2026-04-02T10:00"], "2026-03-31"],
+    ["2026-03-31T23:10", 120, ["2026-03-31T23:20"], "2026-03-31"],
+  ])(
+    "lists a correction refused for its date, %s UTC and %i minutes, and issued again at %j, under %s",
+    async (refusedAt, issuedOffsetMinutes, again, listed) => {
+      const receipt = await seedSale(suite.db, venue, {
+        invoiceNumber: 1,
+        issuedAt: "2026-02-10T10:00:00.000Z",
+        total: "11.00",
+        lines: [{ vatRate: "10.00", lineTotal: "10.00" }],
+      });
+      const refused = await seedSale(suite.db, venue, {
+        invoiceNumber: 2,
+        issuedAt: `${refusedAt}:00.000Z`,
+        issuedOffsetMinutes,
+        total: "-5.50",
+        correctsSaleId: receipt,
+        lines: [{ vatRate: "10.00", lineTotal: "-5.00" }],
+      });
+      let last = refused;
+      for (const [index, at] of again.entries())
+        last = await seedSale(suite.db, venue, {
+          invoiceNumber: 3 + index,
+          issuedAt: `${at}:00.000Z`,
+          total: "0.00",
+          correctsSaleId: receipt,
+          repeatsSaleId: last,
+          lines: [],
+        });
+      expect((await list(listed, listed)).invoices.map((row) => row.id)).toContain(refused);
+      expect((await list("2026-03-01", "2026-04-30")).invoices).toHaveLength(1 + again.length);
+    },
+  );
+
   it("puts every row in its sale's period, and over both quarters matches the returns and the corrections", async () => {
     const [series] = await suite.db
       .insert(invoiceSeries)

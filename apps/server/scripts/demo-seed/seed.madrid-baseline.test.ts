@@ -1612,11 +1612,13 @@ for (const locale of ["en", "es"] as const) {
         { name: "restates_sale_id", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
         { name: "restated_total", type: "INTEGER", notnull: 0, dflt_value: null, pk: 0 },
         { name: "restated_vat_breakdown", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
+        { name: "repeats_sale_id", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
       );
       for (const row of Object.values(salesTable.rows)) {
         row.restates_sale_id = null;
         row.restated_total = null;
         row.restated_vat_breakdown = null;
+        row.repeats_sale_id = null;
       }
       salesTable.columns.splice(
         salesTable.columns.findIndex((column) => column.name === "replaces_original") + 1,
@@ -1625,12 +1627,14 @@ for (const locale of ["en", "es"] as const) {
       );
       for (const row of Object.values(salesTable.rows)) row.correction_reason = null;
       const creditsKey = salesTable.foreignKeys.find((key) => key.from === "credits_sale_id")!;
-      salesTable.foreignKeys = [
-        ...salesTable.foreignKeys.map((key) =>
-          key.id >= creditsKey.id ? { ...key, id: key.id + 1 } : key,
-        ),
-        { ...creditsKey, from: "restates_sale_id" },
-      ].sort((a, b) => a.id - b.id);
+      for (const from of ["restates_sale_id", "repeats_sale_id"]) {
+        salesTable.foreignKeys = [
+          ...salesTable.foreignKeys.map((key) =>
+            key.id >= creditsKey.id ? { ...key, id: key.id + 1 } : key,
+          ),
+          { ...creditsKey, from },
+        ].sort((a, b) => a.id - b.id);
+      }
       records.foreignKeys.push({
         id: 4,
         seq: 0,

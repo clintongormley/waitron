@@ -1,7 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { correctivesOf, originalIsReceipt, ownCorrectivesOf } from "./correctives-of.js";
+import {
+  correctivesOf,
+  earliestOfRepeats,
+  firstOfRepeatsSql,
+  originalIsReceipt,
+  ownCorrectivesOf,
+} from "./correctives-of.js";
 import { triggerRaised } from "./constraint-target.js";
 import { COVERAGE_REFUSAL } from "./trigger-refusals.js";
 import { captureError } from "./testing/errors.js";
@@ -29,6 +35,9 @@ async function seller() {
       replacesOriginal?: boolean;
       correctionReason?: "article_80" | "other";
       creditsSaleId?: string;
+      repeatsSaleId?: string;
+      issuedAt?: string;
+      issuedOffsetMinutes?: number;
       counterpartyTaxId?: string;
       counterpartyLegalName?: string;
       counterpartyCountryCode?: string;
@@ -317,6 +326,37 @@ describe("originalIsReceipt", () => {
     expect(Object.fromEntries(result.rows.map((row) => [row.id, row.fromReceipt]))).toEqual({
       [fromReceipt]: 1,
       [moved]: 0,
+    });
+  });
+});
+
+describe("a correction's line of repeats", () => {
+  it("answers its earliest sale by local time, and the first one, which carries the change", async () => {
+    const sell = await seller();
+    const bill = await sell(900);
+    const correct = (total: number, issuedAt: string, offset: number, repeatsSaleId?: string) =>
+      sell(total, {
+        correctsSaleId: bill,
+        issuedAt: `2026-03-${issuedAt}:00.000Z`,
+        issuedOffsetMinutes: offset,
+        repeatsSaleId,
+      });
+    const refused = await correct(-200, "31T23:10", 120);
+    const kept = await correct(-100, "31T23:15", 0);
+    const again = await correct(0, "31T23:20", 0, refused);
+    const last = await correct(0, "31T23:30", 60, again);
+
+    const { rows } = await suite.db.execute<{ id: string; earliest: string; first: string }>(
+      sql`select s.id, ${earliestOfRepeats(sql`s.id`)} as earliest,
+        ${firstOfRepeatsSql(sql`s.id`)} as first from sales s`,
+    );
+
+    expect(Object.fromEntries(rows.map((row) => [row.id, [row.earliest, row.first]]))).toEqual({
+      [bill]: [bill, bill],
+      [refused]: [again, refused],
+      [kept]: [kept, kept],
+      [again]: [again, refused],
+      [last]: [last, refused],
     });
   });
 });

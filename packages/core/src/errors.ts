@@ -97,7 +97,8 @@ declare module "@waitron/shared" {
      * invoice's correction that is not a whole credit and files no restatement. From `recordCustomerCorrection`, the invoice names nobody or its latest version
      * stands at zero. */
     "sale.correction_unsupported": { saleId: string };
-    /** Thrown by `recordReplacement` when the invoice already has a replacement. Refused before a
+    /** Thrown by `recordReplacement` when the invoice already has a replacement, and by
+     * `recordCorrection` when the correction it `repeats` was already issued again. Refused before a
      * number is allocated. */
     "sale.replacement_not_first": { saleId: string };
     /** Thrown by `recordCustomerCorrection` when the customer it names is not `sameCustomer` with

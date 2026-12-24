@@ -80,6 +80,7 @@ async function closedBills(
       -- Keep those quantities together so a full refund can cancel them out.
       and max(b.closed_at) > coalesce((
         select max(c.issued_at) from sales c where ${correctivesOf(sql`c`, sql`own.id`)}
+          and c.repeats_sale_id is null
           and not exists (select 1 from bill_reopenings r where r.corrective_sale_id = c.id)
       ), '')
       and min(case when s.id is null or (

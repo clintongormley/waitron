@@ -138,6 +138,8 @@ export async function readReturnedOriginals(
       where s.corrects_sale_id is not null
     union select s.credits_sale_id from sales s join parents p on p.id = s.id
       where s.credits_sale_id is not null
+    union select s.repeats_sale_id from sales s join parents p on p.id = s.id
+      where s.repeats_sale_id is not null
   ) select id from parents)`;
   const refunds = tx.all<ReturnRow>(sql`select * from refunds
     where sale_id in ${saleIds} and state <> 'failed' order by id`);
@@ -425,16 +427,8 @@ export async function receiveReturnedOriginals(
     }
   }
   const needed = new Set(allowed.map((row) => row.sale_id));
-  function includeParent(id: ReturnRow[string]) {
-    const sale = returned.sales.find((row) => row.id === id);
-    const parents = [sale?.corrects_sale_id, sale?.credits_sale_id];
-    for (const parent of parents)
-      if (parent && !needed.has(parent)) {
-        needed.add(parent);
-        includeParent(parent);
-      }
-  }
-  for (const id of needed) includeParent(id);
+  for (const id of needed)
+    for (const parent of parentsOf(returned.sales.find((row) => row.id === id))) needed.add(parent);
   for (const device of returned.devices) {
     if (held(tx, "devices", device.id)) continue;
     const [profile] = tx.all<ReturnRow>(sql`select id from device_profiles order by id limit 1`);
@@ -792,13 +786,19 @@ export async function receiveReturnedOriginals(
     : { complete: !missing };
 }
 
+/** The sales `sale` corrects, credits or issues again, each stored before it. The version it
+ * restates is left to that version's own record. */
+function parentsOf(sale: ReturnRow | undefined) {
+  return [sale?.corrects_sale_id, sale?.credits_sale_id, sale?.repeats_sale_id].filter(
+    (id) => id != null,
+  );
+}
+
 /**
  * The sales `records`, in filing order, stand for, each at its first record: the order to store
  * them in, since readers of a sale's corrections take `rowid` as the order they were filed. A sale
- * without a record here is stored only as one that another corrects or credits, before it. A
- * restated sale needs no such step: it is the corrected sale, or a restatement, which nothing
- * corrects or credits, so only its own earlier record brings it here. All of them go in after the
- * sales the receiver already holds, whenever those were filed.
+ * without a record here is stored only as one that another names (`parentsOf`), before it. All of
+ * them go in after the sales the receiver already holds, whenever those were filed.
  */
 function salesInFilingOrder(sales: ReturnRow[], records: ReturnRow[]): ReturnRow[] {
   const remaining = new Map(sales.map((sale) => [sale.id, sale]));
@@ -807,7 +807,7 @@ function salesInFilingOrder(sales: ReturnRow[], records: ReturnRow[]): ReturnRow
     const sale = remaining.get(id!);
     if (!sale) return;
     remaining.delete(sale.id);
-    for (const parent of [sale.corrects_sale_id, sale.credits_sale_id]) visit(parent);
+    for (const parent of parentsOf(sale)) visit(parent);
     ordered.push(sale);
   }
   for (const record of records) visit(record.sale_id);
@@ -888,9 +888,7 @@ export function makeReturnedBatches(snapshot: ReturnedOriginals): ReturnedOrigin
   for (const record of snapshot.records) {
     const ids = new Set([record.sale_id]);
     for (const id of ids) {
-      const sale = sales.get(id);
-      if (sale?.corrects_sale_id) ids.add(sale.corrects_sale_id);
-      if (sale?.credits_sale_id) ids.add(sale.credits_sale_id);
+      for (const parent of parentsOf(sales.get(id))) ids.add(parent);
     }
     const unit = empty();
     unit.records = [record];

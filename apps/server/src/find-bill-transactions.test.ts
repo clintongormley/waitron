@@ -1595,6 +1595,38 @@ describe("Find a bill names a corrective leaving nothing owing a cancellation", 
     expect(await inTx(venue, (tx) => correctiveNames(tx, []))).toEqual(new Map());
   });
 
+  it.each([
+    ["receipt", {}, "correction", "cancellation"],
+    ["full invoice", customer, "full-correction", "full-cancellation"],
+  ])(
+    "names a correction of a %s issued again as it names the first, though the rest was given back since",
+    async (_document, named, correction, cancellation) => {
+      const correctsSaleId = await invoice(named);
+      const correct = (total: number, repeatsSaleId?: string) =>
+        invoice({ ...named, correctsSaleId, total, repeatsSaleId });
+      const part = await correct(-1000);
+      const rest = await correct(-210);
+      const partAgain = await correct(0, part);
+      const ids = [part, rest, partAgain, await correct(0, partAgain), await correct(0, rest)];
+      const rows = (await list()).rows;
+      expect(ids.map((id) => rows.find((row) => row.saleId === id)!.type)).toEqual([
+        correction,
+        cancellation,
+        correction,
+        correction,
+        cancellation,
+      ]);
+      const cancels = ids.filter((_id, at) => at === 1 || at === 4);
+      expect(await inTx(venue, (tx) => cancellingIds(tx, ids))).toEqual(new Set(cancels));
+      const one = await inTx(venue, async (tx) => {
+        const read: boolean[] = [];
+        for (const id of ids) read.push(await cancelsWhatItCorrects(tx, id));
+        return read;
+      });
+      expect(ids.filter((_id, at) => one[at])).toEqual(cancels);
+    },
+  );
+
   it("asks for both cancellations with corrective, and each by its own type", async () => {
     const cancel = await invoice({ correctsSaleId: await invoice(), total: -1210 });
     const fullCancel = await invoice({

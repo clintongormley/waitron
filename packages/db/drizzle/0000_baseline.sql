@@ -1754,6 +1754,7 @@ CREATE TABLE `sales` (
 	`restates_sale_id` text,
 	`restated_total` integer,
 	`restated_vat_breakdown` text,
+	`repeats_sale_id` text,
 	`credits_sale_id` text,
 	`supply_day` text,
 	`counterparty_tax_id` text,
@@ -1775,6 +1776,7 @@ CREATE TABLE `sales` (
 	FOREIGN KEY (`corrects_sale_id`) REFERENCES `sales`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`credits_sale_id`) REFERENCES `sales`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`restates_sale_id`) REFERENCES `sales`(`id`) ON UPDATE no action ON DELETE restrict,
+	FOREIGN KEY (`repeats_sale_id`) REFERENCES `sales`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`node_id`) REFERENCES `nodes`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`working_order_id`) REFERENCES `working_orders`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`authorized_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
@@ -1789,6 +1791,8 @@ CREATE TABLE `sales` (
         and "sales"."counterparty_tax_id" is null and "sales"."total" < 0)),
 	CONSTRAINT "sales_supply_day_ck" CHECK("sales"."supply_day" is null or "sales"."replaces_original" = 1 or "sales"."corrects_sale_id" is null
         or "sales"."restates_sale_id" is not null),
+	CONSTRAINT "sales_repeats_ck" CHECK("sales"."repeats_sale_id" is null or ("sales"."corrects_sale_id" is not null and "sales"."replaces_original" = 0
+        and "sales"."total" = 0 and "sales"."repeats_sale_id" <> "sales"."id")),
 	CONSTRAINT "sales_restates_other_ck" CHECK("sales"."restates_sale_id" <> "sales"."id"),
 	CONSTRAINT "sales_restatement_ck" CHECK(("sales"."restates_sale_id" is null and "sales"."restated_total" is null
           and "sales"."restated_vat_breakdown" is null)
@@ -1821,6 +1825,7 @@ CREATE INDEX `sales_corrects_idx` ON `sales` (`corrects_sale_id`);--> statement-
 CREATE UNIQUE INDEX `sales_one_replacement_uq` ON `sales` (`corrects_sale_id`) WHERE "sales"."replaces_original" = 1;--> statement-breakpoint
 CREATE UNIQUE INDEX `sales_one_credit_uq` ON `sales` (`credits_sale_id`);--> statement-breakpoint
 CREATE UNIQUE INDEX `sales_one_restatement_uq` ON `sales` (`restates_sale_id`) WHERE "sales"."restates_sale_id" is not null;--> statement-breakpoint
+CREATE UNIQUE INDEX `sales_one_repeat_uq` ON `sales` (`repeats_sale_id`) WHERE "sales"."repeats_sale_id" is not null;--> statement-breakpoint
 CREATE UNIQUE INDEX `sales_series_invoice_number_key` ON `sales` (`series_id`,`invoice_number`);--> statement-breakpoint
 CREATE UNIQUE INDEX `sales_working_order_id_key` ON `sales` (`working_order_id`);--> statement-breakpoint
 CREATE TABLE `tenders` (
@@ -4269,6 +4274,16 @@ BEGIN
       AND replaces_original = 0
       AND restates_sale_id IS NULL
   );
+END;
+--> statement-breakpoint
+CREATE TRIGGER sales_repeats_a_correction
+BEFORE INSERT ON sales
+FOR EACH ROW
+WHEN new.repeats_sale_id IS NOT NULL
+BEGIN
+  SELECT raise(abort, 'only a correction is issued again')
+  WHERE NOT exists (SELECT 1 FROM sales
+    WHERE id = new.repeats_sale_id AND corrects_sale_id IS NOT NULL AND replaces_original = 0);
 END;
 --> statement-breakpoint
 -- A corrective's missing corrected sale is left to sales_corrects_fk, a restatement's to

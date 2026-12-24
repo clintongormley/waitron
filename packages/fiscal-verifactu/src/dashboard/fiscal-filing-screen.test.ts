@@ -1943,7 +1943,7 @@ describe("replacing a simplified invoice AEAT refused for a future date", () => 
     const { screen } = await mount(vi.fn(async () => overview()));
     expect(text(screen, "[data-test=cases]")).not.toContain("Open a case to see");
     expect(text(screen, "[data-test=cases] [data-test=future-date-fix]")).toBe(
-      "Waitron can put right a simplified or full invoice AEAT refused for a future date: you give the day the sale really happened.",
+      "Waitron can put right an invoice or correction AEAT refused for a future date. For an invoice, you give the day the sale really happened.",
     );
     const { screen: empty } = await mount(
       vi.fn(async () => overview({ cases: [], totalCases: 0 })),
@@ -2378,6 +2378,48 @@ describe("replacing a full invoice AEAT refused for a future date", () => {
       await vi.waitFor(() => expect(text(screen, "[data-test=replacement-issued]")).toBe(words));
     }
   });
+
+  it.each([
+    ["R5", "Enviar el rectificativo", "Rectificativo emitido. Para imprimirlo, ábrelo"],
+    ["R1", "Enviar la factura rectificativa", "Factura rectificativa emitida, sin imprimir ni"],
+  ])(
+    "asks no day and shows no amount for a refused correction (%s), and names its kind of paper",
+    async (tipoFactura, button, result) => {
+      setLocale("es");
+      const found = futureCase("2026-11-21");
+      const request = replacementServer(
+        { ...found, correction: true, record: { ...found.record, tipoFactura } },
+        async () => ({ sent: null }),
+      );
+      const { screen } = await mountFull(request);
+      const details = await openDetails(screen);
+      const panel = flat(details.querySelector(".put-right"));
+      expect(flat(details.querySelector("[data-test=put-right-intro]"))).toBe(
+        "La AEAT rechazó esta rectificación porque su fecha era futura.",
+      );
+      expect(panel).toContain("La rectificación rechazada se queda como está.");
+      expect(panel).toContain(
+        `Waitron emitirá de nuevo la rectificación T1/41 del ${calendar("2026-11-21")}, con fecha ${calendar(deviceDay())}.`,
+      );
+      expect(panel).not.toContain("€");
+      expect(details.querySelector("wt-input")).toBeNull();
+      expect(flat(action(details))).toBe(button);
+      expect(action(details).disabled).toBe(false);
+      expect(action(details).getAttribute("variant")).toBe("primary");
+
+      action(details).click();
+      await vi.waitFor(() => expect(remedyCalls(request)).toHaveLength(1));
+      expect(remedyCalls(request)[0]![2]).toEqual({
+        kind: "repeat-correction",
+        registroId: "rec-1",
+        actionKey: expect.stringMatching(/.+/),
+        reason: "AEAT refused the correction with code 1112; Waitron issues it again.",
+      });
+      await vi.waitFor(() =>
+        expect(text(screen, "[data-test=replacement-issued]")).toContain(result),
+      );
+    },
+  );
 
   it("keeps the simplified invoice's intro for a simplified invoice", async () => {
     const { screen } = await mountFull(replacementServer(futureCase("2026-11-03")));

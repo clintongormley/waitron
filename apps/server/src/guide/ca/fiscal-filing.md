@@ -62,6 +62,10 @@ el correu o la impressió o si espera que s’engegui una impressora apagada. Pe
 caixa, obre’l a **Cerca un compte o tiquet**. Si és una factura completa, també la pots enviar
 a la impressora d’oficina o per correu electrònic.
 
+Si l’AEAT ha rebutjat una rectificació perquè tenia una data futura, el cas no demana cap dia.
+**Envia el tiquet rectificatiu** o, si corregeix una factura completa, **Envia la factura rectificativa**
+torna a emetre la rectificació, amb data d’avui.
+
 Si la factura simplificada rebutjada és l’abonament que es va emetre en convertir un tiquet en
 factura completa, Enviament fiscal només permet substituir l’abonament quan l’AEAT ja té el
 tiquet i la factura completa. Si l’AEAT també ha rebutjat la factura completa, primer cal

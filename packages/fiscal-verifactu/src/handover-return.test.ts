@@ -2429,6 +2429,8 @@ interface Filed {
   corrects?: number;
   /** Which earlier sale it restates; without it a correction is by differences. */
   restates?: number;
+  /** Which refused correction it issues again. */
+  repeats?: number;
 }
 
 /**
@@ -2446,7 +2448,7 @@ async function fileAcrossTakeovers(filed: readonly Filed[]) {
   const ranges: ChainRange[] = [];
   const saleIds: ReturnType<typeof saleId>[] = [];
   let filing: Filed["box"] | undefined;
-  for (const [index, { box, at, corrects, restates }] of filed.entries()) {
+  for (const [index, { box, at, corrects, restates, repeats }] of filed.entries()) {
     if (box !== filing) {
       const node = boxes[box];
       const from = filing === undefined ? node : boxes[filing];
@@ -2465,6 +2467,7 @@ async function fileAcrossTakeovers(filed: readonly Filed[]) {
       ...(restates === undefined
         ? {}
         : { restatesSaleId: saleIds[restates]!, restatedTotal: 100, restatedVatBreakdown: [] }),
+      ...(repeats === undefined ? {} : { repeatsSaleId: saleIds[repeats]! }),
     });
     await appendOriginal(boxes[box], box, index + 1, sale);
     saleIds.push(sale);
@@ -2577,6 +2580,18 @@ describe("the order returned sales are stored in", () => {
     expect(own!.records).toHaveLength(1);
     expect(await receiveOwnBatch(second, own!)).toEqual({ complete: true });
     expect(storedOrder(saleIds)).toEqual([0, 1]);
+  });
+
+  it("puts a refused correction with no record in the batch before the one issuing it again", async () => {
+    const { second, saleIds, batches } = await fileAcrossTakeovers([
+      { box: "first", at: "12:00" },
+      { box: "first", at: "12:30", corrects: 0 },
+      { box: "second", at: "12:10", corrects: 0, repeats: 1 },
+    ]);
+    const [own] = await batches(second.nodeId);
+    expect(own!.records).toHaveLength(1);
+    expect(await receiveOwnBatch(second, own!)).toEqual({ complete: true });
+    expect(storedOrder(saleIds)).toEqual([0, 1, 2]);
   });
 
   it("takes a box's restatement of an earlier box's once that box's records are held", async () => {

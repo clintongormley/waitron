@@ -158,6 +158,9 @@ export const CORRECTS_A_RESTATEMENT_REFUSAL = "a corrective corrects an invoice,
 export const CORRECTS_A_CORRECTION_REFUSAL =
   "a corrective corrects an invoice or its replacement, not a correction";
 
+/** `sales_repeats_a_correction`: the sale issued again is not a stored corrective, or is a replacement. */
+export const REPEATS_NO_CORRECTION_REFUSAL = "only a correction is issued again";
+
 /**
  * `bill_reopenings_check_insert`: a reopening written already closed, or whose `status_before` or `settled_at_before` is not
  * what its bill holds, or whose `reopened_version_id` is not the document that stands for the bill.

@@ -765,7 +765,16 @@ export class FiscalFilingScreen extends LitElement {
   }
 
   #replaces(): boolean {
-    return this.#fix?.kind === "replacement-invoice";
+    return this.#repeats() || this.#fix?.kind === "replacement-invoice";
+  }
+
+  #repeats(): boolean {
+    return this.#fix?.kind === "repeat-correction";
+  }
+
+  /** Whether the refused paper is a full invoice, or a correction of one. */
+  #full({ record }: FilingCaseView): boolean {
+    return record.tipoFactura !== "F2" && record.tipoFactura !== "R5";
   }
 
   #dialog(): WtModal {
@@ -839,7 +848,7 @@ export class FiscalFilingScreen extends LitElement {
     const undated =
       replaces && today === null
         ? t(
-            this.viewing?.record.tipoFactura === "F1"
+            this.#full(this.viewing!)
               ? "fiscal_filing.put_right.replace.undated_full"
               : "fiscal_filing.put_right.replace.undated",
           )
@@ -891,7 +900,7 @@ export class FiscalFilingScreen extends LitElement {
   }
 
   async #send(found: FilingCaseView): Promise<void> {
-    if (this.sending || saveActionState(this.#scope).unchanged) return;
+    if (this.sending || (!this.#repeats() && saveActionState(this.#scope).unchanged)) return;
     const replaces = this.#replaces();
     this.attempted = true;
     const invalid = replaces
@@ -914,11 +923,14 @@ export class FiscalFilingScreen extends LitElement {
       answer = await this.client.putRight(
         replaces
           ? {
-              kind: "replacement-invoice",
+              ...(this.#repeats()
+                ? { kind: "repeat-correction" }
+                : { kind: "replacement-invoice", operationDate: sent }),
               registroId: found.registroId,
               actionKey,
-              reason: `AEAT refused the invoice with code ${found.evidence.codigo}; a replacement corrective invoice replaces it.`,
-              operationDate: sent,
+              reason: this.#repeats()
+                ? `AEAT refused the correction with code ${found.evidence.codigo}; Waitron issues it again.`
+                : `AEAT refused the invoice with code ${found.evidence.codigo}; a replacement corrective invoice replaces it.`,
             }
           : {
               kind: "record-correction",
@@ -949,7 +961,7 @@ export class FiscalFilingScreen extends LitElement {
     if (!sameOpening()) return;
     this.#scope?.commit(sent);
     this.#dismiss();
-    const full = found.record.tipoFactura === "F1";
+    const full = this.#full(found);
     this.replacementIssued = !replaces
       ? null
       : answer.sent === "email"
@@ -967,6 +979,8 @@ export class FiscalFilingScreen extends LitElement {
 
   #replacement(found: FilingCaseView, problem: string): TemplateResult {
     const { record } = found;
+    const repeats = this.#repeats();
+    const paper = repeats ? "_correction" : this.#full(found) ? "_full" : "";
     const error = this.#dayError(problem);
     const today = this.#serverDay();
     const invoice = {
@@ -978,42 +992,38 @@ export class FiscalFilingScreen extends LitElement {
       <h3 id="fiscal-filing-put-right" data-test="put-right-heading">
         ${t("fiscal_filing.put_right.replace.heading")}
       </h3>
-      <p data-test="put-right-intro">
-        ${t(
-          record.tipoFactura === "F1"
-            ? "fiscal_filing.put_right.replace.intro_full"
-            : "fiscal_filing.put_right.replace.intro",
-        )}
-      </p>
-      <wt-input
-        name="operationDate"
-        type="date"
-        label=${t("fiscal_filing.put_right.replace.day")}
-        required
-        .value=${this.operationDate}
-        .error=${error}
-        ?invalid=${error !== ""}
-        ?disabled=${this.sending}
-        @wt-change=${(event: CustomEvent<{ value: string }>) => {
-          event.stopPropagation();
-          this.operationDate = event.detail.value;
-          if (this.refusal === DAY_REFUSED) this.refusal = "";
-          this.#scope?.changed();
-        }}
-      ></wt-input>
+      <p data-test="put-right-intro">${t(`fiscal_filing.put_right.replace.intro${paper}`)}</p>
+      ${
+        repeats
+          ? nothing
+          : html`<wt-input
+              name="operationDate"
+              type="date"
+              label=${t("fiscal_filing.put_right.replace.day")}
+              required
+              .value=${this.operationDate}
+              .error=${error}
+              ?invalid=${error !== ""}
+              ?disabled=${this.sending}
+              @wt-change=${(event: CustomEvent<{ value: string }>) => {
+                event.stopPropagation();
+                this.operationDate = event.detail.value;
+                if (this.refusal === DAY_REFUSED) this.refusal = "";
+                this.#scope?.changed();
+              }}
+            ></wt-input>`
+      }
       ${
         today === null
           ? nothing
           : html`<div class="confirmation" data-test="replacement-confirmation">
               <p>
-                ${t(
-                  record.tipoFactura === "F1"
-                    ? "fiscal_filing.put_right.replace.confirm_full"
-                    : "fiscal_filing.put_right.replace.confirm",
-                  { ...invoice, today: calendarDay(today) },
-                )}
+                ${t(`fiscal_filing.put_right.replace.confirm${paper}`, {
+                  ...invoice,
+                  today: calendarDay(today),
+                })}
               </p>
-              <p>${t("fiscal_filing.put_right.replace.order")}</p>
+              <p>${t(`fiscal_filing.put_right.replace.order${repeats ? "_correction" : ""}`)}</p>
             </div>`
       }
     </section>`;
@@ -1035,7 +1045,7 @@ export class FiscalFilingScreen extends LitElement {
               })
         }
       </p>`;
-    if (fix.kind === "replacement-invoice") return this.#replacement(found, problem);
+    if (fix.kind !== "record-correction") return this.#replacement(found, problem);
     const said = aeatWords(found.submission?.mensajeError ?? found.evidence.mensaje);
     const error = this.#descriptionError();
     return html`<section class="put-right" aria-labelledby="fiscal-filing-put-right">
@@ -1068,7 +1078,7 @@ export class FiscalFilingScreen extends LitElement {
   }
 
   #putRightActions(found: FilingCaseView, problem: string): TemplateResult {
-    const action = saveActionState(this.#scope);
+    const action = saveActionState(this.#scope, { savableAtOpen: this.#repeats() });
     const stop = () => void this.#dialog().requestClose("cancel");
     const replaces = this.#replaces();
     const blocked = replaces ? this.#replacementBlocked(problem) : this.#descriptionError() !== "";
@@ -1105,7 +1115,7 @@ export class FiscalFilingScreen extends LitElement {
                 this.sending
                   ? "fiscal_filing.put_right.sending"
                   : replaces
-                    ? found.record.tipoFactura === "F1"
+                    ? this.#full(found)
                       ? "fiscal_filing.put_right.replace.send_full"
                       : "fiscal_filing.put_right.replace.send"
                     : "fiscal_filing.put_right.send",

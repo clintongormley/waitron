@@ -2,7 +2,7 @@ import { correctionAdmissionFor } from "./correction-admission.js";
 import { creditAdmissionFor, recordCredit } from "./credit-record.js";
 import { refuseMalformedOperationDate } from "./operation-date.js";
 import { correctionRecordType } from "./correction-record-type.js";
-import { restatementFor } from "./restatement-record.js";
+import { restatementFields, restatementFor } from "./restatement-record.js";
 import { hasReturnedInvoices, returnedInvoices } from "./returned-invoices.js";
 import { filedFiguresFor } from "./filed-figures.js";
 import { readDeviceReceiptEvidence } from "./device-receipt-evidence.js";
@@ -650,7 +650,14 @@ export class VerifactuBackend implements FiscalBackend {
     if (named === undefined) {
       throw new AppError("fiscal.sale_not_recorded", { saleId: namedSaleId });
     }
+    const repeats = correction.repeats !== undefined;
+    if (correction.repeats !== undefined) {
+      const repeated = await newestAltaFor(tx, correction.repeats);
+      if (repeated === undefined || !(await this.refusedEveryRecordOf(tx, repeated)))
+        throw new AppError("fiscal.correction_unsupported", refused);
+    }
     if (
+      !repeats &&
       namedSaleId !== correction.correctsSaleId &&
       (named.restatesSaleId === null || named.correctsSaleId !== correction.correctsSaleId)
     ) {
@@ -661,6 +668,7 @@ export class VerifactuBackend implements FiscalBackend {
     }
     // A replacement names the refused original it replaces, not that invoice's latest version.
     if (
+      !repeats &&
       !(correction.replaces === true && namedSaleId === correction.correctsSaleId) &&
       (await restatedElsewhere(tx, namedSaleId, sale.saleId))
     ) {
@@ -696,16 +704,13 @@ export class VerifactuBackend implements FiscalBackend {
         reason: "reason_differs_from_sale",
       });
     }
+    const change = { total: sale.total, vatBreakdown: [...sale.vatBreakdown] };
     const restated =
       restatement === undefined
         ? undefined
-        : await restatementFor(
-            tx,
-            namedSaleId,
-            restatement,
-            { total: sale.total, vatBreakdown: [...sale.vatBreakdown] },
-            refused,
-          );
+        : repeats
+          ? restatementFields(restatement, change, refused)
+          : await restatementFor(tx, namedSaleId, restatement, change, refused);
 
     const sif = await currentSif(tx, sale.nodeId);
     const taxpayer = await this.taxpayer(tx);
@@ -742,7 +747,7 @@ export class VerifactuBackend implements FiscalBackend {
       ...(fechaOperacion !== undefined && { FechaOperacion: fechaOperacion }),
       DescripcionOperacion: sale.descriptionOfOperation,
       ...this.correctiveDestinatarios(
-        correction.customerChange === true ? sale.counterparty : null,
+        correction.customerChange === true || repeats ? sale.counterparty : null,
         byDifferences === "R1" || byDifferences === "R4"
           ? named
           : replacesRefused && replacesFull

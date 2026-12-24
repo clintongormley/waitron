@@ -12,15 +12,15 @@ export interface DescriptionCorrection {
   facts: { description: string };
 }
 
-/** Replaces a simplified invoice AEAT refused for a future date; the server takes every amount
- * from its own records. */
+/** Replaces an invoice AEAT refused for a future date, or issues such a correction again; the
+ * server takes every amount from its own records. */
 export interface ReplacementInvoice {
-  kind: "replacement-invoice";
+  kind: "replacement-invoice" | "repeat-correction";
   registroId: string;
   actionKey: string;
   reason: string;
-  /** The day the sale really happened, `YYYY-MM-DD`. */
-  operationDate: string;
+  /** The day the sale really happened, `YYYY-MM-DD`; a repeat takes none. */
+  operationDate?: string;
 }
 
 /** `sent` answers a replacement only: `"email"` while the box is emailing it, or has emailed it,

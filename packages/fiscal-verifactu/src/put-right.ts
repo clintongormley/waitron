@@ -5,6 +5,7 @@ import type { FilingCaseView } from "./filing-overview-types.js";
 export type PutRight =
   | { kind: "record-correction" }
   | { kind: "replacement-invoice" }
+  | { kind: "repeat-correction" }
   | {
       kind: "none";
       why: "full-invoice" | "not-yet" | "voided" | "set-aside" | "credit" | "reissued";
@@ -17,6 +18,7 @@ export interface PutRightCase {
   receiptCredit: boolean;
   receiptAndInvoiceHeld: boolean;
   everyFilingRefused: boolean;
+  correction: boolean;
   madeFromReceipt: string | null;
   evidence: Pick<FilingCaseView["evidence"], "codigo" | "mensaje">;
   record: Pick<FilingCaseView["record"], "tipoRegistro" | "tipoFactura">;
@@ -65,6 +67,7 @@ export function putRightFor(
     const replace: PutRight = view.everyFilingRefused ? { kind: "replacement-invoice" } : none;
     if (view.receiptCredit)
       return view.receiptAndInvoiceHeld ? replace : { kind: "none", why: "credit" };
+    if (view.correction) return view.everyFilingRefused ? { kind: "repeat-correction" } : none;
     if (view.record.tipoFactura === "F2") return replace;
     if (fullInvoiceReplacement) return view.record.tipoFactura === "F1" ? replace : none;
     if (view.record.tipoFactura === "F1" || view.record.tipoFactura === "F3")

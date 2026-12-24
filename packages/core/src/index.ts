@@ -27,6 +27,7 @@ export {
   correctionTargetsFor,
   earlierCorrectionTotalsOf,
   earlierCorrectionsOf,
+  firstOfRepeats,
   latestVersionOf,
   replacementOrSelf,
   rowsAddedByCorrections,
