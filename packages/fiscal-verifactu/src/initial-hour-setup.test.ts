@@ -165,9 +165,20 @@ it.each(["en", "es"] as const)(
       const pdf = await task.promise;
       const pages = await pageTexts(pdf);
       const words = PACK_WORDS[locale];
+      const { heading, spare, steps, places, none } = words.recovery;
       expect(pages).toHaveLength(1);
       expect(pages[0]!.replace(/\s+/g, " ").trim()).toBe(
-        `${words.heading("Olivo Centro")} ${words.masterKeyLabel(made.masterKeyName)} ${made.masterKey} ${words.masterKeyQr}`,
+        [
+          words.heading("Olivo Centro"),
+          words.masterKeyLabel(made.masterKeyName),
+          made.masterKey,
+          words.masterKeyQr,
+          heading,
+          spare,
+          ...steps.map((step, index) => `${index + 1}. ${step}`),
+          places(locale === "en" ? "16 Oct 2026" : "16 oct 2026"),
+          none,
+        ].join(" "),
       );
       expect(
         JSON.parse(Buffer.from((await pdf.getAttachmentContent(PACK_ATTACHMENT))!).toString()),

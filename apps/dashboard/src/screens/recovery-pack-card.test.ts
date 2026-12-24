@@ -32,6 +32,7 @@ function status(overrides: Partial<RecoveryPackStatus> = {}): RecoveryPackStatus
   return {
     latest: null,
     cloudMissing: false,
+    copiesChanged: false,
     keep: null,
     backupsUseOlderKey: false,
     masterKey: { name: "2026-09-02 · QZJV", pack: null },
@@ -1241,6 +1242,95 @@ it.each([
     expect(line(outOfDate)).toBe(sentence);
   },
 );
+
+const pack3InSpanish = (sentence: string) =>
+  sentence.replace("{number}", "3").replace("{date}", DAYS["es-ES"].made);
+const COPIES_MOVED = {
+  "en-GB": {
+    copies:
+      "Recovery pack 3, made on 12 Oct, is out of date: it does not say where your copies are now.",
+    both: "Recovery pack 3, made on 12 Oct, is out of date: it has no Waitron Cloud QR code and does not say where your copies are now.",
+  },
+  "es-ES": {
+    copies: pack3InSpanish(es["recovery_pack.out_of_date_copies"]),
+    both: pack3InSpanish(es["recovery_pack.out_of_date_cloud_copies"]),
+  },
+} as const;
+
+describe.each(["en-GB", "es-ES"] as const)(
+  "a pack that does not say where the copies are now (%s)",
+  (locale) => {
+    const strong = (el: RecoveryPackCard) =>
+      [...el.shadowRoot!.querySelectorAll("[data-test=pack-status] strong")].map(words);
+
+    it.each([
+      ["copies", false],
+      ["both", true],
+    ] as const)("is out of date, for that reason (%s)", async (reason, cloudMissing) => {
+      setLocale(locale);
+      const at = status({ latest: latest(), cloudMissing, copiesChanged: true });
+      const el = await mount(stubApi(at));
+      expect(strong(el)).toEqual([COPIES_MOVED[locale][reason]]);
+      expect(line(el)).toBe(`${COPIES_MOVED[locale][reason]} ${t("recovery_pack.make_new")}`);
+      expect(el.shadowRoot!.querySelector("[data-test=pack-status]")!.classList).toContain("warn");
+    });
+
+    it("leads to Make a new master key when there is no key to print with", async () => {
+      setLocale(locale);
+      const at = status({ latest: latest(), copiesChanged: true, masterKey: null });
+      const el = await mount(stubApi(at));
+      expect(line(el)).toBe(
+        `${COPIES_MOVED[locale].copies} ${t("recovery_pack.make_new_master_key")}`,
+      );
+    });
+  },
+);
+
+describe.each([
+  [
+    "en-GB",
+    "Recovery pack 3, made on 12 Oct: the box cannot read where your copies are now.",
+    "Recovery pack 3, made on 12 Oct, is out of date: it has no Waitron Cloud QR code. Print the recovery pack.",
+  ],
+  [
+    "es-ES",
+    pack3InSpanish(es["recovery_pack.copies_unreadable"]),
+    `${pack3InSpanish(es["recovery_pack.out_of_date_cloud"])} ${es["recovery_pack.make_new"]}`,
+  ],
+] as const)("a box that cannot read where the copies are (%s)", (locale, unreadable, cloud) => {
+  it.each([
+    ["says so, and not that the pack is up to date", false, unreadable],
+    ["says only that the Cloud QR code is missing when it is", true, cloud],
+  ])("%s", async (_name, cloudMissing, expected) => {
+    setLocale(locale);
+    const el = await mount(
+      stubApi(status({ latest: latest(), cloudMissing, copiesChanged: null })),
+    );
+    expect(line(el)).toBe(expected);
+    expect(el.shadowRoot!.querySelector("[data-test=pack-status]")!.classList).toContain("warn");
+  });
+});
+
+it("the line about the copies comes when the backup settings change and goes after a print", async () => {
+  const api = stubApi(STATES["up to date"]);
+  const el = await mount(api);
+  const upToDate = (number: string) =>
+    fill("recovery_pack.up_to_date", { number, date: "12 Oct", name: "Marta Puig" });
+  expect(line(el)).toBe(upToDate("3"));
+  api.getRecoveryPackStatus.mockResolvedValue(status({ latest: latest(), copiesChanged: true }));
+  api.liveData.invalidate([{ type: "settings.backup" }]);
+  await settle(el);
+  expect(line(el)).toBe(`${COPIES_MOVED["en-GB"].copies} Print the recovery pack.`);
+  api.getRecoveryPackStatus.mockResolvedValue(STATES["pack 4"]);
+  dialogOf(el).dispatchEvent(
+    new CustomEvent("recovery-pack-made", {
+      detail: { pdf: pdf(), number: 4, madeAt: MADE_AT },
+    }),
+  );
+  await settle(el);
+  expect(line(el)).toBe(upToDate("4"));
+  expect(el.shadowRoot!.querySelector("[data-test=pack-status]")!.classList).not.toContain("warn");
+});
 
 it.each([
   ["en-GB", "Print the recovery pack"],

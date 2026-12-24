@@ -41,6 +41,28 @@ export function packCoverLocaleFor(locale: string): PackCoverLocale {
   return isPackCoverLocale(locale) ? locale : locale.startsWith("es") ? "es" : "en";
 }
 
+/** Where one kind of copy is, and what to choose to open it. */
+type CopyWords = { label: string; say: string };
+
+type RecoveryWords = {
+  heading: string;
+  spare: string;
+  cloudStart: string;
+  /** Printed as a numbered list. */
+  steps: string[];
+  places: (day: string) => string;
+  continuous: CopyWords;
+  scheduled: CopyWords;
+  cloud: CopyWords;
+  boxFolder: CopyWords;
+  boxFolderOnly: string;
+  none: string;
+  unreadable: string;
+  tooLong: string;
+  unprintable: string;
+  fields: Record<"storage" | "address" | "bucket" | "region" | "folder", string>;
+};
+
 type Words = {
   title: string;
   heading: (venue: string) => string;
@@ -51,6 +73,7 @@ type Words = {
   page: (n: number, of: number) => string;
   part: Record<PartKind, string>;
   failedTitle: (part: string) => string;
+  recovery: RecoveryWords;
 };
 
 const shippedPackWords: Record<PackLocale, Words> = {
@@ -66,6 +89,47 @@ const shippedPackWords: Record<PackLocale, Words> = {
       bucket: "Continuous copy",
     },
     failedTitle: (part) => `${part}: could not be drawn`,
+    recovery: {
+      heading: "If the box has failed or is lost",
+      spare: "If you have a spare box, scan the QR code on it instead of following these steps.",
+      cloudStart: "To start in Waitron Cloud, scan the code above on the right.",
+      steps: [
+        "Install Waitron on a new box and open its setup page.",
+        "Accept your browser's warning and choose Join or recover.",
+        "Open one of your copies. If there is a continuous copy, try it first.",
+        "When it asks for the master key, type the key above or scan its code.",
+        "Choose Review backup, check it, then choose Restore backup.",
+      ],
+      places: (day) => `Where your copies were on ${day}`,
+      continuous: {
+        label: "Continuous copy",
+        say: "Choose Restore from my backup location. You also need the access keys from your storage provider.",
+      },
+      scheduled: {
+        label: "Scheduled backups, off-box storage",
+        say: "Download the newest file to a USB stick, plug it into the new box and choose Restore from backup.",
+      },
+      cloud: {
+        label: "Scheduled backups, Waitron Cloud",
+        say: "Choose Restore from backup, then Restore from Waitron Cloud. You need to sign in to Waitron Cloud.",
+      },
+      boxFolder: {
+        label: "Scheduled backups, box's folder",
+        say: "The copies in the box's own folder are lost with it.",
+      },
+      boxFolderOnly: "There is no copy away from the box.",
+      none: "No copies were set up when this pack was made. Once they are, print a new pack from Backups.",
+      unreadable: "The places could not be read when this pack was made.",
+      tooLong: "The places are too long to print.",
+      unprintable: "The places have characters that cannot be printed here.",
+      fields: {
+        storage: "Storage",
+        address: "Storage address",
+        bucket: "Bucket name",
+        region: "Region",
+        folder: "Folder",
+      },
+    },
   },
   es: {
     title: "Paquete de recuperación de Waitron",
@@ -79,6 +143,49 @@ const shippedPackWords: Record<PackLocale, Words> = {
       bucket: "Copia continua",
     },
     failedTitle: (part) => `${part}: no se pudo generar`,
+    recovery: {
+      heading: "Si el servidor ha fallado o se ha perdido",
+      spare:
+        "Si tienes un servidor de reserva, escanea su código QR en lugar de seguir estos pasos.",
+      cloudStart:
+        "Para iniciar el local en Waitron Cloud, escanea el código de arriba a la derecha.",
+      steps: [
+        "Instala Waitron en un servidor nuevo y abre su página de instalación.",
+        "Acepta el aviso del navegador y elige Unirse o recuperar.",
+        "Abre una de tus copias. Si hay copia continua, prueba primero con ella.",
+        "Cuando te pida la clave maestra, escribe la de arriba o escanea su código.",
+        "Elige Revisar copia, compruébala y elige Restaurar la copia.",
+      ],
+      places: (day) => `Dónde estaban tus copias el ${day}`,
+      continuous: {
+        label: "Copia continua",
+        say: "Elige Restaurar desde mi ubicación de la copia de seguridad. También necesitas las claves de acceso de tu proveedor de almacenamiento.",
+      },
+      scheduled: {
+        label: "Copias programadas, almacenamiento fuera del servidor",
+        say: "Descarga el archivo más reciente a una memoria USB, conéctala al servidor nuevo y elige Restaurar desde una copia de seguridad.",
+      },
+      cloud: {
+        label: "Copias programadas, Waitron Cloud",
+        say: "Elige Restaurar desde una copia de seguridad y después Restaurar desde Waitron Cloud. Tienes que iniciar sesión en Waitron Cloud.",
+      },
+      boxFolder: {
+        label: "Copias programadas, carpeta del servidor",
+        say: "Las copias de la carpeta del propio servidor se pierden con él.",
+      },
+      boxFolderOnly: "No hay ninguna copia fuera del servidor.",
+      none: "Cuando se hizo este paquete no había copias configuradas. Cuando las haya, imprime un paquete nuevo desde Copias de seguridad.",
+      unreadable: "No se pudieron leer las ubicaciones cuando se hizo este paquete.",
+      tooLong: "Las ubicaciones son demasiado largas para imprimirlas.",
+      unprintable: "Las ubicaciones tienen caracteres que no se pueden imprimir aquí.",
+      fields: {
+        storage: "Almacenamiento",
+        address: "Dirección de almacenamiento",
+        bucket: "Nombre del bucket",
+        region: "Región",
+        folder: "Carpeta",
+      },
+    },
   },
 };
 
@@ -90,6 +197,48 @@ const packCa: Words = {
   masterKeyLabel: (keyName) => `Clau mestra · ${keyName}`,
   masterKeyQr: "Clau mestra",
   cloudQr: (host) => `Inicia el local a Waitron Cloud · ${host}`,
+  recovery: {
+    heading: "Si el servidor ha fallat o s’ha perdut",
+    spare:
+      "Si tens un servidor de reserva, escaneja’n el codi QR en lloc de seguir aquests passos.",
+    cloudStart: "Per iniciar el local a Waitron Cloud, escaneja el codi de dalt a la dreta.",
+    steps: [
+      "Instal·la Waitron en un servidor nou i obre’n la pàgina de configuració.",
+      "Accepta l’avís del navegador i tria Uneix-te o recupera.",
+      "Obre una de les teves còpies. Si hi ha còpia contínua, prova-la primer.",
+      "Quan et demani la clau mestra, escriu la de dalt o escaneja’n el codi.",
+      "Tria Revisa la còpia, comprova-la i tria Restaura la còpia.",
+    ],
+    places: (day) => `On eren les teves còpies el ${day}`,
+    continuous: {
+      label: "Còpia contínua",
+      say: "Tria Restaura des de la meva ubicació de la còpia de seguretat. També necessites les claus d’accés del teu proveïdor d’emmagatzematge.",
+    },
+    scheduled: {
+      label: "Còpies programades, emmagatzematge fora del servidor",
+      say: "Descarrega el fitxer més recent en una memòria USB, connecta-la al servidor nou i tria Restaura des d’una còpia de seguretat.",
+    },
+    cloud: {
+      label: "Còpies programades, Waitron Cloud",
+      say: "Tria Restaura des d’una còpia de seguretat i després Restaura des de Waitron Cloud. Has d’iniciar la sessió a Waitron Cloud.",
+    },
+    boxFolder: {
+      label: "Còpies programades, carpeta del servidor",
+      say: "Les còpies de la carpeta del mateix servidor es perden amb ell.",
+    },
+    boxFolderOnly: "No hi ha cap còpia fora del servidor.",
+    none: "Quan es va fer aquest paquet no hi havia còpies configurades. Quan n’hi hagi, imprimeix un paquet nou des de Còpies de seguretat.",
+    unreadable: "No es van poder llegir les ubicacions quan es va fer aquest paquet.",
+    tooLong: "Les ubicacions són massa llargues per imprimir-les.",
+    unprintable: "Les ubicacions tenen caràcters que no es poden imprimir aquí.",
+    fields: {
+      storage: "Emmagatzematge",
+      address: "Adreça d’emmagatzematge",
+      bucket: "Nom del contenidor",
+      region: "Regió",
+      folder: "Carpeta",
+    },
+  },
 };
 
 export const PACK_WORDS = {
@@ -102,10 +251,77 @@ export const PACK_WORDS = {
     masterKeyLabel: (keyName) => `Chave mestra · ${keyName}`,
     masterKeyQr: "Chave mestra",
     cloudQr: (host) => `Inicia o local en Waitron Cloud · ${host}`,
+    recovery: {
+      heading: "Se o servidor fallou ou se perdeu",
+      spare:
+        "Se tes un servidor de reserva, escanea o seu código QR en lugar de seguir estes pasos.",
+      cloudStart: "Para iniciar o local en Waitron Cloud, escanea o código de arriba á dereita.",
+      steps: [
+        "Instala Waitron nun servidor novo e abre a súa páxina de configuración.",
+        "Acepta o aviso do navegador e escolle Incorpórate ou recupera.",
+        "Abre unha das túas copias. Se hai copia continua, proba primeiro con ela.",
+        "Cando che pida a chave mestra, escribe a de arriba ou escanea o seu código.",
+        "Escolle Revisa a copia, compróbaa e escolle Restaura a copia.",
+      ],
+      places: (day) => `Onde estaban as túas copias o ${day}`,
+      continuous: {
+        label: "Copia continua",
+        say: "Escolle Restaura desde a miña localización das copias de seguridade. Tamén necesitas as chaves de acceso do teu provedor de almacenamento.",
+      },
+      scheduled: {
+        label: "Copias programadas, almacenamento fóra do servidor",
+        say: "Descarga o ficheiro máis recente nunha memoria USB, conéctaa ao servidor novo e escolle Restaura desde unha copia de seguridade.",
+      },
+      cloud: {
+        label: "Copias programadas, Waitron Cloud",
+        say: "Escolle Restaura desde unha copia de seguridade e despois Restaura desde Waitron Cloud. Tes que iniciar sesión en Waitron Cloud.",
+      },
+      boxFolder: {
+        label: "Copias programadas, cartafol do servidor",
+        say: "As copias do cartafol do propio servidor pérdense con el.",
+      },
+      boxFolderOnly: "Non hai ningunha copia fóra do servidor.",
+      none: "Cando se fixo este paquete non había copias configuradas. Cando as haxa, imprime un paquete novo desde Copias de seguridade.",
+      unreadable: "Non se puideron ler as localizacións cando se fixo este paquete.",
+      tooLong: "As localizacións son demasiado longas para imprimilas.",
+      unprintable: "As localizacións teñen caracteres que non se poden imprimir aquí.",
+      fields: {
+        storage: "Almacenamento",
+        address: "Enderezo de almacenamento",
+        bucket: "Nome do depósito",
+        region: "Rexión",
+        folder: "Cartafol",
+      },
+    },
   },
   "ca-ES-valencia": {
     ...packCa,
     cloudQr: (host: string) => `Inicia el local en Waitron Cloud · ${host}`,
+    recovery: {
+      ...packCa.recovery,
+      spare:
+        "Si tens un servidor de reserva, escaneja’n el codi QR en lloc de seguir estos passos.",
+      cloudStart: "Per a iniciar el local en Waitron Cloud, escaneja el codi de dalt a la dreta.",
+      steps: [
+        "Instal·la Waitron en un servidor nou i obri’n la pàgina de configuració.",
+        "Accepta l’avís del navegador i tria Unix-te o recupera.",
+        "Obri una de les teues còpies. Si hi ha còpia contínua, prova-la primer.",
+        "Quan et demane la clau mestra, escriu la de dalt o escaneja’n el codi.",
+        "Tria Revisa la còpia, comprova-la i tria Restaura la còpia.",
+      ],
+      places: (day: string) => `On estaven les teues còpies el ${day}`,
+      continuous: {
+        label: "Còpia contínua",
+        say: "Tria Restaura des de la meua ubicació de la còpia de seguretat. També necessites les claus d’accés del teu proveïdor d’emmagatzematge.",
+      },
+      cloud: {
+        label: "Còpies programades, Waitron Cloud",
+        say: "Tria Restaura des d’una còpia de seguretat i després Restaura des de Waitron Cloud. Has d’iniciar la sessió en Waitron Cloud.",
+      },
+      none: "Quan es va fer este paquet no hi havia còpies configurades. Quan n’hi haja, imprimix un paquet nou des de Còpies de seguretat.",
+      unreadable: "No es van poder llegir les ubicacions quan es va fer este paquet.",
+      tooLong: "Les ubicacions són massa llargues per a imprimir-les.",
+    },
   },
 } satisfies Record<PackCoverLocale, Words>;
 

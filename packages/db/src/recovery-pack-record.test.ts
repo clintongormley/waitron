@@ -140,6 +140,26 @@ describe("the recovery pack record", () => {
     expect(parse(null)).toEqual({ ok: false, field: "doc" });
   });
 
+  it("keeps what a pack said about the copies through a save, and reads an older record without it", async () => {
+    const said = { ...record, copiesDigest: "0a".repeat(32) };
+    await withTransaction(suite.db, (tx) => savePackRecord(tx, said, 0, true));
+    expect(await readPackRecordForSave(suite.db)).toStrictEqual({ record: said, revision: 1 });
+    await withTransaction(suite.db, (tx) =>
+      savePackRecord(tx, { ...record, copiesDigest: undefined }),
+    );
+    expect(await readPackRecord(suite.db)).toStrictEqual(record);
+  });
+
+  it.each(["", "0a".repeat(31), "0A".repeat(32), "venue-bucket", null, 7])(
+    "refuses %j as what a pack said about the copies, so no place or key can be stored there",
+    (copiesDigest) => {
+      expect(RECOVERY_PACK_SETTINGS.parse({ ...record, copiesDigest })).toEqual({
+        ok: false,
+        field: "copiesDigest",
+      });
+    },
+  );
+
   it("refuses to save a record its parse refuses", async () => {
     await expect(
       withTransaction(suite.db, (tx) => savePackRecord(tx, { ...record, masterKeyPack: 9 })),

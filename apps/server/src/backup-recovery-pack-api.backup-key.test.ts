@@ -811,6 +811,7 @@ describe("a new master key takes over only once its pack's arrival is confirmed"
       madeBy: admin.personId,
       cloudQr: false,
       masterKeyPack: 1,
+      copiesDigest: expect.stringMatching(/^[0-9a-f]{64}$/),
     });
     expect((await f.status()).newKeyWaiting).toBeUndefined();
   });

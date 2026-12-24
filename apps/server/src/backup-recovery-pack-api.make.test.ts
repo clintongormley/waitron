@@ -385,6 +385,22 @@ describe("the make route's refusals", () => {
   });
 });
 
+/** Page 1 below the codes, for the seeded venue's copies. */
+const STEPS_AND_PLACES = [
+  "If the box has failed or is lost",
+  "If you have a spare box, scan the QR code on it instead of following these steps.",
+  "1. Install Waitron on a new box and open its setup page.",
+  "2. Accept your browser's warning and choose Join or recover.",
+  "3. Open one of your copies. If there is a continuous copy, try it first.",
+  "4. When it asks for the master key, type the key above or scan its code.",
+  "5. Choose Review backup, check it, then choose Restore backup.",
+  "Where your copies were on 30 Oct 2026",
+  "Continuous copy Choose Restore from my backup location. You also need the access keys from your storage provider.",
+  "Storage: Amazon S3 Bucket name: venue-bucket Region: eu-west-1 Folder: shop",
+  "Scheduled backups, off-box storage Download the newest file to a USB stick, plug it into the new box and choose Restore from backup.",
+  "Storage: Amazon S3 Bucket name: venue-bucket Region: eu-west-1 Folder: archives",
+].join(" ");
+
 describe("a made pack", () => {
   it("answers the PDF with its number, codes the readers accept, and a record with no secret", async () => {
     const f = fixture();
@@ -414,6 +430,7 @@ describe("a made pack", () => {
       madeBy: admin.personId,
       cloudQr: false,
       masterKeyPack: 1,
+      copiesDigest: expect.stringMatching(/^[0-9a-f]{64}$/),
     });
     const stored = JSON.stringify(saved);
     for (const secret of [KEY, BUCKET.secretAccessKey, heldKey!])
@@ -587,7 +604,7 @@ describe("a made pack", () => {
       null,
     ]);
     expect(await firstPageText(bytes)).toBe(
-      `Waitron recovery pack · Preparation · Sala Master key · ${shown.masterKeyName} ${shown.masterKey} Master key`,
+      `Waitron recovery pack · Preparation · Sala Master key · ${shown.masterKeyName} ${shown.masterKey} Master key ${STEPS_AND_PLACES}`,
     );
   });
 
@@ -610,7 +627,7 @@ describe("a made pack", () => {
       null,
     ]);
     expect(await firstPageText(bytes)).toBe(
-      `Waitron recovery pack · Preparation · Sala Master key · ${first.masterKeyName} ${first.masterKey} Master key`,
+      `Waitron recovery pack · Preparation · Sala Master key · ${first.masterKeyName} ${first.masterKey} Master key ${STEPS_AND_PLACES}`,
     );
     expect(await storedMasterKeys()).toMatchObject([{ number: 1, name: first.masterKeyName }]);
     expect(await record()).toMatchObject({ number: 2, masterKeyPack: 1 });
@@ -1538,6 +1555,7 @@ describe("the venue's pack record", () => {
       madeBy: admin.personId,
       cloudQr: false,
       masterKeyPack: file.number,
+      copiesDigest: expect.stringMatching(/^[0-9a-f]{64}$/),
     });
     expect(file.number).toBe(1);
   });
@@ -1562,6 +1580,7 @@ describe("the venue's pack record", () => {
       madeBy: admin.personId,
       cloudQr: true,
       masterKeyPack: 2,
+      copiesDigest: expect.stringMatching(/^[0-9a-f]{64}$/),
     });
   });
 
@@ -1598,6 +1617,7 @@ describe("the venue's pack record", () => {
       madeBy: admin.personId,
       cloudQr: true,
       masterKeyPack: 5,
+      copiesDigest: expect.stringMatching(/^[0-9a-f]{64}$/),
     });
   });
 

@@ -1,9 +1,12 @@
 import type { MasterKeyRecord, PackRecord } from "@waitron/db";
+import type { CopyPlaces } from "./backup-copy-places.js";
 
 export type PackStatusInput = {
   record: PackRecord | null;
   madeByName: string | null;
   cloudOpen: boolean;
+  /** Where the copies are now. */
+  places: CopyPlaces;
   backupsUseOlderKey: boolean;
   masterKey: Pick<MasterKeyRecord, "number" | "name" | "madeBy"> | null;
   /** Read only when there is an earlier master key to name. */
@@ -13,6 +16,9 @@ export type PackStatusInput = {
 export type PackStatus = {
   latest: null | { number: number; madeAt: string; madeByName: string | null };
   cloudMissing: boolean;
+  /** Also true when the pack names a place no longer used, but false when no copies are set up now;
+   * null while the places are unreadable. */
+  copiesChanged: boolean | null;
   masterKey: null | { name: string; pack: number | null };
   keep: null | { keyName: string };
   backupsUseOlderKey: boolean;
@@ -33,7 +39,8 @@ async function keepOf(input: PackStatusInput): Promise<PackStatus["keep"]> {
 }
 
 export async function packStatus(input: PackStatusInput): Promise<PackStatus> {
-  const { record } = input;
+  const { record, places } = input;
+  const unreadable = places.copies === "unreadable";
   const cloudMissing = input.cloudOpen && record !== null && !record.cloudQr;
   return {
     latest:
@@ -41,6 +48,12 @@ export async function packStatus(input: PackStatusInput): Promise<PackStatus> {
         ? null
         : { number: record.number, madeAt: record.madeAt, madeByName: input.madeByName },
     cloudMissing,
+    copiesChanged:
+      record === null
+        ? false
+        : unreadable
+          ? null
+          : places.digest !== undefined && places.digest !== record.copiesDigest,
     masterKey:
       input.masterKey === null
         ? null

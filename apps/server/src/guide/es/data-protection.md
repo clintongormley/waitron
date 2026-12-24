@@ -616,7 +616,7 @@ autenticación** y lo vuelve a configurar.
 
 **Un paquete de recuperación perdido.** Todos los paquetes de recuperación contienen
 la clave maestra. Una recuperación necesita la clave maestra junto con
-el acceso a una copia; para sustituirla, mira el final de esta sección. El paquete no da
+el acceso a una copia; para sustituirla, mira el final de esta sección. El paquete puede decir dónde están tus copias. No da
 acceso a tu ubicación de la copia de seguridad, pero quien lo tenga puede abrir cualquier archivo de copia de seguridad o copia
 continua a la que también pueda llegar, y desbloquear las contraseñas y claves guardadas en ella,
 incluidas las claves de acceso de tu ubicación de la copia de seguridad y la clave que protege los

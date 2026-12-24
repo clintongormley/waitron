@@ -1,3 +1,4 @@
+import { formatAbsoluteDate } from "@waitron/shared/src/date-time.js";
 import { qrModules } from "@waitron/shared/src/qr.js";
 import { QR_QUIET_ZONE } from "@waitron/shared/src/qr-quiet-zone.js";
 import PDFDocument from "pdfkit";
@@ -14,6 +15,19 @@ import type { PackPart, RecoveryPackPage } from "./page.js";
 
 export type { PackPart, RecoveryPackPage } from "./page.js";
 
+/** Where a copy is kept. It has no access key or password, so the pack cannot print one. */
+export type CopyLocation = { address?: string; bucket: string; region?: string; folder?: string };
+
+export type PackCopies = {
+  continuous?: CopyLocation;
+  /** Scheduled backups in the owner's off-box storage. */
+  scheduled?: CopyLocation;
+  /** Scheduled backups in Waitron Cloud. */
+  cloud?: true;
+  /** Scheduled backups in the box's own folder. */
+  boxFolder?: true;
+};
+
 export type RenderPackInput = {
   locale: PackCoverLocale;
   timeZone: string;
@@ -24,6 +38,8 @@ export type RenderPackInput = {
   file: RecoveryPackFile;
   /** The venue's Cloud start address, `https://<host>/`, drawn as a QR code beside the key's. */
   cloudAddress?: string;
+  /** Absent or empty when no copy was set up; `"unreadable"` when the settings could not be read. */
+  copies?: PackCopies | "unreadable";
   /** Defaults to {@link MAX_PACK_PDF}. */
   maxBytes?: number;
 };
@@ -41,6 +57,11 @@ const LINE = "#bbbbbb";
 const FILL = "#eeeeee";
 /** The text sizes a page is tried at, largest first; a part's secret is always drawn full size. */
 const SCALES = [1, 0.9, 0.8, 0.7];
+/** Page 1 has no header or footer, so its top and bottom margins are the side ones. */
+const COVER_MARGINS = { top: LEFT, bottom: LEFT, left: LEFT, right: LEFT };
+const COVER_SCALES = [1, 0.95, 0.9, 0.85, 0.8, 0.7];
+/** Page 1's text is never smaller, however small its scale. */
+const COVER_SMALLEST = 8;
 /** The tallest a name or table cell is drawn; past it, the text is cut and marked. */
 const TALLEST_CELL = 96;
 const ELLIPSIS = "\u2026";
@@ -85,6 +106,12 @@ function codePoint(c: string): string {
   return `[U+${c.codePointAt(0)!.toString(16).toUpperCase()}]`;
 }
 
+/** Combining, invisible and odd-space characters: a reader would type something else for them. */
+const MISREAD = /[\p{M}\p{C}]|(?! )\p{Z}/u;
+
+/** Thrown to abandon a trial drawing that ran onto another sheet. */
+const SECOND_SHEET = Symbol("second sheet");
+
 function hostOf(address: string): string {
   const host = URL.canParse(address) ? new URL(address).hostname : "";
   if (host === "" || address !== `https://${host}/`) refuse("cloudAddress");
@@ -96,12 +123,20 @@ async function digestOf(bytes: Uint8Array): Promise<string> {
   return "sha256-v1:" + Array.from(hash, (n) => n.toString(16).padStart(2, "0")).join("");
 }
 
+/** Draws the pack, for a caller with no use for whether its places were printed. */
+export async function renderRecoveryPack(input: RenderPackInput): Promise<Uint8Array<ArrayBuffer>> {
+  return (await renderPlacedRecoveryPack(input)).pdf;
+}
+
 /**
  * Draws the pack: the master key's page, then one A4 page for each part that is included or
  * failed. The attached file is the only embedded file, and the Info key `WaitronRecoveryDigest` is
- * its SHA-256.
+ * its SHA-256. `placesPrinted` is false when page 1 names no copy: none was set up, the settings
+ * could not be read, or a place is too long to print whole or cannot be shown letter for letter.
  */
-export async function renderRecoveryPack(input: RenderPackInput): Promise<Uint8Array<ArrayBuffer>> {
+export async function renderPlacedRecoveryPack(
+  input: RenderPackInput,
+): Promise<{ pdf: Uint8Array<ArrayBuffer>; placesPrinted: boolean }> {
   const { locale, pack, parts } = input;
   if (!Object.hasOwn(PACK_WORDS, locale)) refuse("locale");
   const { masterKey, masterKeyName } = input.file;
@@ -142,8 +177,10 @@ export async function renderRecoveryPack(input: RenderPackInput): Promise<Uint8A
   });
   // Each page is drawn here first, to find the largest text size at which it fits on one sheet.
   const scratch = new PDFDocument(layout);
-  let scratchPages = 0;
-  scratch.on("pageAdded", () => scratchPages++);
+  let trialPages = 0;
+  scratch.on("pageAdded", () => {
+    if (++trialPages > 1) throw SECOND_SHEET;
+  });
   let realPages = 0;
   real.on("pageAdded", () => realPages++);
   for (const document of [real, scratch]) {
@@ -180,6 +217,7 @@ export async function renderRecoveryPack(input: RenderPackInput): Promise<Uint8A
 
   const width = () => pdf.page.width - 2 * LEFT;
   let scale = 1;
+  let smallest = 0;
   let cut = false;
   /** `text` as drawn, or the most of it that `fits`, ended with a mark. */
   const cutToFit = (text: string, fits: (drawn: string) => boolean) => {
@@ -217,7 +255,7 @@ export async function renderRecoveryPack(input: RenderPackInput): Promise<Uint8A
     face();
     pdf
       .fillColor(colour)
-      .fontSize(size * scale)
+      .fontSize(Math.max(size * scale, smallest))
       .strokeColor(colour)
       .lineWidth(0.35)
       .text(safe(text), LEFT, pdf.y, {
@@ -262,25 +300,39 @@ export async function renderRecoveryPack(input: RenderPackInput): Promise<Uint8A
     pdf.y = TOP;
   };
   let drawn = 0;
-  /** Draws a page at the largest size at which it fits one sheet with nothing cut; else smallest. */
-  const drawPage = (draw: () => void, chromed = true) => {
-    const fitting = SCALES.find((size, index) => {
+  const coverLayout = { ...layout, margins: COVER_MARGINS };
+  /**
+   * Draws a page at the largest size at which it fits one sheet with nothing cut; else smallest.
+   * False, with nothing drawn, when it fits at none.
+   */
+  const drawIfFits = (draw: () => void, chromed: boolean) => {
+    const page = chromed ? layout : coverLayout;
+    const scales = chromed ? SCALES : COVER_SCALES;
+    smallest = chromed ? 0 : COVER_SMALLEST;
+    const fitting = scales.find((size, index) => {
       pdf = scratch;
       scale = size;
       cut = false;
-      const before = scratchPages;
-      scratch.addPage();
-      if (chromed) chrome(drawn + 1);
-      draw();
-      pdf = real;
-      return scratchPages === before + 1 && (!cut || index === SCALES.length - 1);
+      trialPages = 0;
+      try {
+        scratch.addPage(page);
+        if (chromed) chrome(drawn + 1);
+        draw();
+      } catch (error) {
+        if (error !== SECOND_SHEET) throw error;
+        return false;
+      } finally {
+        pdf = real;
+      }
+      return !cut || index === scales.length - 1;
     });
-    if (fitting === undefined) refuse("overflow");
+    if (fitting === undefined) return false;
     scale = fitting;
-    pdf.addPage();
-    if (chromed) chrome(++drawn);
-    else ++drawn;
+    pdf.addPage(page);
+    drawn++;
+    if (chromed) chrome(drawn);
     draw();
+    return true;
   };
   const table = (
     columns: number[],
@@ -370,7 +422,85 @@ export async function renderRecoveryPack(input: RenderPackInput): Promise<Uint8A
       .stroke("black");
     pdf.y = bottom + 16;
   };
-  drawPage(() => {
+  const recovery = words.recovery;
+  const copies = input.copies === "unreadable" ? {} : (input.copies ?? {});
+  const rows = (["continuous", "scheduled", "cloud", "boxFolder"] as const).filter(
+    (kind) => copies[kind] !== undefined,
+  );
+  const unprintable = rows.some((kind) => {
+    const at = copies[kind];
+    return (
+      typeof at === "object" &&
+      Array.from(`${at.address ?? ""}${at.bucket}${at.region ?? ""}${at.folder ?? ""}`).some(
+        (c) => MISREAD.test(c) || !fonts.mono.hasGlyphForCodePoint(c.codePointAt(0)!),
+      )
+    );
+  });
+  let placesPrinted = rows.length > 0 && !unprintable;
+  /** A stored value, whole, starting `indent` into its first line. */
+  const typed = (value: string, x: number, width: number, indent: number) => {
+    face(true);
+    const chars = Array.from(value);
+    let start = 0;
+    let left = indent;
+    while (start < chars.length) {
+      const room = width - left;
+      // The equal-width face has no kerning, so a line is as wide as its characters together.
+      let used = pdf.widthOfString(chars[start]!);
+      let most = start + 1;
+      while (most < chars.length && (used += pdf.widthOfString(chars[most]!)) <= room) most++;
+      // A hyphen or space where a line breaks would not read as part of the value.
+      let end = most;
+      while (
+        end > start &&
+        end < chars.length &&
+        (/[- ]/.test(chars[end - 1]!) || chars[end] === " ")
+      )
+        end--;
+      if (end === start) end = most;
+      pdf.text(chars.slice(start, end).join(""), x + left, pdf.y, { width: room + 1 });
+      start = end;
+      left = 0;
+    }
+    face();
+  };
+  /** Nothing here is cut: what does not fit runs onto a second sheet, which `drawIfFits` refuses. */
+  const place = (kind: (typeof rows)[number]) => {
+    const { label, say } = recovery[kind];
+    const pad = 7 * scale;
+    const top = pdf.y + pad;
+    const x = LEFT + 146;
+    const cell = LEFT + width() - 6 - x;
+    face();
+    pdf.fontSize(Math.max(9.5 * scale, smallest)).fillColor(GREY);
+    pdf.text(safe(label), LEFT + 6, top, { width: 130 });
+    const labelBottom = pdf.y;
+    pdf.fillColor("black").text(safe(say), x, top, { width: cell });
+    const at = copies[kind];
+    if (typeof at === "object") {
+      const { fields } = recovery;
+      const line = (name: string) => {
+        const y = pdf.y + scale;
+        pdf.text(`${name}: `, x, y, { width: cell });
+        pdf.y = y;
+        return pdf.widthOfString(`${name}: `);
+      };
+      if (at.address) typed(at.address, x, cell, line(fields.address));
+      else typed("Amazon S3", x, cell, line(fields.storage));
+      for (const field of ["bucket", "region", "folder"] as const) {
+        const value = at[field];
+        if (value) typed(value, x, cell, line(fields[field]));
+      }
+    }
+    const bottom = Math.max(labelBottom, pdf.y) + pad;
+    pdf
+      .moveTo(LEFT, bottom)
+      .lineTo(LEFT + width(), bottom)
+      .lineWidth(0.5)
+      .stroke(LINE);
+    pdf.y = bottom;
+  };
+  const drawCover = () => {
     face();
     pdf.fontSize(13 * scale);
     write(words.heading(tallest(pack.venueName, width())), 13, "black", 12, true);
@@ -394,20 +524,48 @@ export async function renderRecoveryPack(input: RenderPackInput): Promise<Uint8A
       .stroke("black");
     pdf.y = bottom + 16;
     const qrTop = pdf.y;
+    let captionsBottom = 0;
     const captioned = (text: string, caption: string, x: number) => {
       qr(text, x, qrTop, QR_SIZE);
       pdf
         .fillColor("black")
         .fontSize(10)
         .text(safe(caption), x, qrTop + QR_SIZE + 6, { width: QR_SIZE, align: "center" });
+      captionsBottom = Math.max(captionsBottom, pdf.y);
     };
     captioned(masterKey, words.masterKeyQr, LEFT);
     if (cloudHost !== undefined)
       captioned(input.cloudAddress!, words.cloudQr(cloudHost), LEFT + width() - QR_SIZE);
-  }, false);
+    pdf.y = captionsBottom + 18 * scale;
+    write(recovery.heading, 13, "black", 6, true);
+    write(recovery.spare, 10.5, "black", 4);
+    if (cloudHost !== undefined) write(recovery.cloudStart, 10.5, "black", 4);
+    recovery.steps.forEach((step, index) => write(`${index + 1}. ${step}`, 10.5, "black", 4));
+    pdf.y += 10 * scale;
+    const day = formatAbsoluteDate(pack.madeAt, locale, input.timeZone);
+    write(recovery.places(day), 13, "black", 4, true);
+    if (!placesPrinted) {
+      const why =
+        input.copies === "unreadable"
+          ? "unreadable"
+          : rows.length === 0
+            ? "none"
+            : unprintable
+              ? "unprintable"
+              : "tooLong";
+      write(recovery[why], 10.5, "black", 0);
+      return;
+    }
+    if (rows.every((kind) => kind === "boxFolder")) write(recovery.boxFolderOnly, 10.5, "black", 2);
+    rows.forEach(place);
+  };
+  if (!drawIfFits(drawCover, false)) {
+    placesPrinted = false;
+    if (!drawIfFits(drawCover, false)) refuse("overflow");
+  }
 
-  for (const [part] of pageOf)
-    drawPage(() => {
+  for (const [part] of pageOf) {
+    const fits = drawIfFits(() => {
       if (part.state === "failed") {
         write(words.failedTitle(words.part[part.kind]), 18, "black", 10, true);
         write(part.failure!.what, 11);
@@ -426,9 +584,11 @@ export async function renderRecoveryPack(input: RenderPackInput): Promise<Uint8A
           { mono: (row, column) => column === 1 && page.rows[row]!.mono === true },
         );
       for (const note of page.notes) write(note, 10, "black", 3);
-    });
+    }, true);
+    if (!fits) refuse("overflow");
+  }
   if (realPages !== pageCount) refuse("overflow");
   pdf.file(fileBytes.buffer, { name: PACK_ATTACHMENT, type: "application/json" });
   pdf.end();
-  return result;
+  return { pdf: await result, placesPrinted };
 }

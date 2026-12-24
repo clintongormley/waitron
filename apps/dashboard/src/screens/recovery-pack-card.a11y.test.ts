@@ -16,6 +16,7 @@ const MADE_AT = "2026-10-12T10:00:00.000Z";
 const BASE: RecoveryPackStatus = {
   latest: null,
   cloudMissing: false,
+  copiesChanged: false,
   keep: null,
   backupsUseOlderKey: false,
   masterKey: null,
@@ -42,6 +43,8 @@ const STATES: Record<string, RecoveryPackStatus> = {
     cloudMissing: true,
     backupsUseOlderKey: true,
   },
+  "copies moved": { ...BASE, latest: LATEST, cloudMissing: true, copiesChanged: true },
+  "copies unreadable": { ...BASE, latest: LATEST, copiesChanged: null },
   keep: {
     ...BASE,
     latest: { ...LATEST, number: 4 },

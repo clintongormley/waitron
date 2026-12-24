@@ -35,7 +35,7 @@ import {
 } from "@waitron/server-kit";
 import { AppError, decodeMasterKeyCode, encodeMasterKeyCode, isAppError } from "@waitron/shared";
 import { checkBackupMasterKey, type BackupCheckConfig } from "./backup-master-key-check.js";
-import { BACKUP_SETTINGS } from "./backup-settings-document.js";
+import { copyPlaces, readBackupDocument } from "./backup-copy-places.js";
 import { errnoOf } from "./errno.js";
 import { inTurn } from "./attempt-turns.js";
 import { loadRecoveryKey, readHeldKey } from "./backup-config.js";
@@ -218,6 +218,7 @@ async function makePack(
   madeAt: string;
   pdf: Uint8Array<ArrayBuffer>;
   cloudQr: boolean;
+  copiesDigest?: string;
 }> {
   const { request, madeAt, newMasterKey } = input;
   await authorizeManager(tx, { managementSessionId: input.token, permission: "system.manage" });
@@ -235,14 +236,18 @@ async function makePack(
   const { number, record: previous, revision } = await nextPackNumber(tx);
   const mode = deps.onboardingIntent && SETUP_PACK_MODE[request.locale][deps.onboardingIntent];
   const fileName = recoveryPackFileName(mode, masterKey.masterKeyName, number);
-  const { pdf, cloudQr } = await drawRecoveryPack(
+  const { pdf, cloudQr, copiesDigest } = await drawRecoveryPack(
     {
       locale: request.locale,
       timeZone: venue.timeZone,
       loadFonts: deps.loadFonts,
       pack: { venueName: mode ? `${mode} · ${venue.name}` : venue.name, madeAt, number },
     },
-    { cloudAddress: deps.cloud?.isPrimary() ? input.cloudAddress : null, masterKey },
+    {
+      cloudAddress: deps.cloud?.isPrimary() ? input.cloudAddress : null,
+      masterKey,
+      places: copyPlaces(await readBackupDocument(tx)),
+    },
   );
   if (newMasterKey === undefined)
     await savePackRecord(
@@ -253,10 +258,11 @@ async function makePack(
         madeBy: input.personId,
         cloudQr,
         masterKeyPack: previous?.masterKeyPack ?? number,
+        copiesDigest,
       },
       revision,
     );
-  return { fileName, number, madeAt, pdf, cloudQr };
+  return { fileName, number, madeAt, pdf, cloudQr, copiesDigest };
 }
 
 export function mountBackupRecoveryPackMakeApi(
@@ -386,6 +392,7 @@ export function mountBackupRecoveryPackMakeApi(
               publicKey: newMasterKey.publicKey,
               madeAt: pack.madeAt,
               cloudQr: pack.cloudQr,
+              copiesDigest: pack.copiesDigest,
               backupKeyNumber: nextKey.keyNumber,
             });
           }
@@ -499,10 +506,12 @@ export function mountBackupRecoveryPackMakeApi(
                 .where(eq(persons.id, record.madeBy));
         const loaded = deps.backups();
         const currentMasterKey = await readCurrentMasterKey(tx);
+        const backups = await readBackupDocument(tx);
         const status = await packStatus({
           record,
           madeByName: maker?.name ?? null,
           cloudOpen: deps.cloud?.isPrimary() === true && cloudAddress !== null,
+          places: copyPlaces(backups),
           backupsUseOlderKey:
             loaded.recoveryKey !== undefined &&
             fileKey !== undefined &&
@@ -510,7 +519,6 @@ export function mountBackupRecoveryPackMakeApi(
           masterKey: currentMasterKey,
           readKeyName: (number) => readMasterKeyName(tx, number),
         });
-        const { doc } = await readSettings(tx, BACKUP_SETTINGS);
         const checks = await readActivityForSubject(
           tx,
           { kind: "node", id: nodeId },
@@ -526,7 +534,8 @@ export function mountBackupRecoveryPackMakeApi(
             : null;
         return {
           ...status,
-          canCheckBackup: backupCheck !== undefined && (doc.archive?.destinations.length ?? 0) > 0,
+          canCheckBackup:
+            backupCheck !== undefined && (backups?.archive?.destinations?.length ?? 0) > 0,
           lastBackupCheck,
           timeZone: knownZone((await readVenue(tx)).timeZone),
           backupKey: backupKeyFacts(env, currentMasterKey?.publicKey ?? null),
@@ -618,6 +627,7 @@ export function mountBackupRecoveryPackMakeApi(
         madeBy: waiting.personId,
         cloudQr: waiting.cloudQr,
         masterKeyPack: number,
+        copiesDigest: waiting.copiesDigest,
       });
     });
     holder.forget();

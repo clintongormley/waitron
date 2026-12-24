@@ -562,7 +562,7 @@ Waitron refuses **Reset login** for the venue's only active admin who can sign i
 settings**, chooses **Disable** beside **Authenticator app**, and sets it up again.
 
 **A lost recovery pack.** Every recovery pack holds the master key.
-A recovery needs the master key alongside access to a copy; to replace it, see the end of this section. The pack does
+A recovery needs the master key alongside access to a copy; to replace it, see the end of this section. The pack may say where your copies are. It does
 not give access to your backup location, but whoever has it can open any backup file or continuous copy they can also reach,
 and unlock the passwords and keys stored in it, including your backup location's access keys and the key that
 protects two-factor secrets, so also choose **Reset login** for

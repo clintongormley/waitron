@@ -12,6 +12,12 @@ export const galicianBackups = {
     "Conserva o paquete coa chave mestra {name} e todos os anteriores mentres gardes copias de seguridade que poidan precisar algunha desas chaves.",
   "recovery_pack.out_of_date_cloud":
     "O paquete de recuperación {number}, creado o {date}, quedou desactualizado. Non ten o código QR de Waitron Cloud.",
+  "recovery_pack.out_of_date_copies":
+    "O paquete de recuperación {number}, creado o {date}, quedou desactualizado. Non di onde están agora as túas copias.",
+  "recovery_pack.out_of_date_cloud_copies":
+    "O paquete de recuperación {number}, creado o {date}, quedou desactualizado. Non ten o código QR de Waitron Cloud nin di onde están agora as túas copias.",
+  "recovery_pack.copies_unreadable":
+    "Paquete de recuperación {number}, creado o {date}: o servidor non pode ler onde están agora as túas copias.",
   "recovery_pack.make_new": "Imprime o paquete de recuperación.",
   "recovery_pack.make_new_master_key": "Crea unha chave mestra nova.",
   "recovery_pack.older_key":

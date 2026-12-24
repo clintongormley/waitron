@@ -8,9 +8,13 @@ If you missed the pack during setup, sign in to the dashboard as an administrato
 
 Choose **Print the recovery pack**, type your master key, then choose **Print the recovery pack** and complete the sign-in it asks for. Use **Download PDF** or **Open to print**, then keep the pack locked away, off the box.
 
+The first page holds the master key, five short steps for when the box has failed or is lost, and where each of your copies was on the day you made the pack. If the box could not read or print those places, the page says so. It never holds your storage password or access keys, so keep those somewhere safe too, away from the box.
+
+The pack from first setup can't name any copies, because you set up backups afterwards. Print a new pack once your backups are set up, and again whenever you change where they are kept. Until you do, or if the page could not print those places, the **Recovery pack** card says the pack is out of date.
+
 If the master key is lost, or someone who should not have it may have seen it, choose **Make a new master key**. Download or print the new pack, then choose **Continue**. Keep the old pack, and every earlier pack, for as long as you keep any backup that might need one of those keys.
 
-Check this card after you open emergency start in Cloud or make a new master key. Follow its instructions to print a new pack and keep the older packs it asks you to keep. For a lost or exposed pack, follow [Common losses](data-protection.md#breach-losses). For emergency start, see [Check emergency start in Cloud](servers.md#cloud-emergency).
+Check this card after you change where your copies are kept, open emergency start in Cloud or make a new master key. Follow its instructions to print a new pack and keep the older packs it asks you to keep. For a lost or exposed pack, follow [Common losses](data-protection.md#breach-losses). For emergency start, see [Check emergency start in Cloud](servers.md#cloud-emergency).
 
 ## Check a backup {#check-a-backup}
 

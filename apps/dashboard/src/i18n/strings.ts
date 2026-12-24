@@ -2051,6 +2051,12 @@ export const en = {
     "Keep the pack with master key {name}, and every earlier pack, for as long as you keep any backup that might need one of those keys.",
   "recovery_pack.out_of_date_cloud":
     "Recovery pack {number}, made on {date}, is out of date: it has no Waitron Cloud QR code.",
+  "recovery_pack.out_of_date_copies":
+    "Recovery pack {number}, made on {date}, is out of date: it does not say where your copies are now.",
+  "recovery_pack.out_of_date_cloud_copies":
+    "Recovery pack {number}, made on {date}, is out of date: it has no Waitron Cloud QR code and does not say where your copies are now.",
+  "recovery_pack.copies_unreadable":
+    "Recovery pack {number}, made on {date}: the box cannot read where your copies are now.",
   "recovery_pack.make_new": "Print the recovery pack.",
   "recovery_pack.make_new_master_key": "Make a new master key.",
   "recovery_pack.older_key":
@@ -7503,6 +7509,12 @@ export const es: Record<StringKey, string> = {
     "Guarda el paquete con la clave maestra {name}, y todos los anteriores, mientras guardes alguna copia de seguridad que pueda necesitar una de esas claves.",
   "recovery_pack.out_of_date_cloud":
     "El paquete de recuperación {number}, hecho el {date}, no está al día: no tiene el código QR de Waitron Cloud.",
+  "recovery_pack.out_of_date_copies":
+    "El paquete de recuperación {number}, hecho el {date}, no está al día: no dice dónde están ahora tus copias.",
+  "recovery_pack.out_of_date_cloud_copies":
+    "El paquete de recuperación {number}, hecho el {date}, no está al día: no tiene el código QR de Waitron Cloud ni dice dónde están ahora tus copias.",
+  "recovery_pack.copies_unreadable":
+    "Paquete de recuperación {number}, hecho el {date}: el servidor no puede leer dónde están ahora tus copias.",
   "recovery_pack.make_new": "Imprime el paquete de recuperación.",
   "recovery_pack.make_new_master_key": "Crea una clave maestra nueva.",
   "recovery_pack.older_key":

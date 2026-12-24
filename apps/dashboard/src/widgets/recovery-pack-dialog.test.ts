@@ -21,6 +21,7 @@ function status(overrides: Partial<RecoveryPackStatus> = {}): RecoveryPackStatus
   return {
     latest: null,
     cloudMissing: false,
+    copiesChanged: false,
     keep: null,
     backupsUseOlderKey: false,
     masterKey: null,

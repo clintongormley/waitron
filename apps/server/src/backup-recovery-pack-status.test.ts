@@ -14,6 +14,7 @@ const base: PackStatusInput = {
   record: RECORD,
   madeByName: "Martha Green",
   cloudOpen: false,
+  places: { copies: {} },
   backupsUseOlderKey: false,
   masterKey: { number: 1, name: "2026-10-01 · AAAA", madeBy: null },
   readKeyName: async () => null,
@@ -26,6 +27,7 @@ describe("the latest pack", () => {
     expect(await status({ record: null, madeByName: null })).toEqual({
       latest: null,
       cloudMissing: false,
+      copiesChanged: false,
       masterKey: { name: "2026-10-01 · AAAA", pack: null },
       keep: null,
       backupsUseOlderKey: false,
@@ -36,6 +38,7 @@ describe("the latest pack", () => {
     expect(await status()).toEqual({
       latest: { number: 3, madeAt: "2026-10-12T10:00:00.000Z", madeByName: "Martha Green" },
       cloudMissing: false,
+      copiesChanged: false,
       masterKey: { name: "2026-10-01 · AAAA", pack: 2 },
       keep: null,
       backupsUseOlderKey: false,
@@ -68,6 +71,31 @@ describe("the Cloud QR code", () => {
       cloudMissing: false,
     });
   });
+});
+
+describe("where the copies are", () => {
+  const [there, moved] = ["0a".repeat(32), "0b".repeat(32)];
+  const now = (digest: string) => ({ copies: { cloud: true } as const, digest });
+  const none = { copies: {} };
+  it.each([
+    ["named, still there", there, now(there), false],
+    ["named, moved", there, now(moved), true],
+    ["named, none now", there, none, false],
+    ["not named, some now", undefined, now(there), true],
+    ["not named, none now", undefined, none, false],
+    ["named, unreadable now", there, { copies: "unreadable" as const }, null],
+    ["not named, unreadable now", undefined, { copies: "unreadable" as const }, null],
+  ])("%s", async (_label, copiesDigest, places, changed) => {
+    const answer = await status({ record: { ...RECORD, copiesDigest }, places });
+    expect(answer.copiesChanged).toBe(changed);
+  });
+
+  it.each([now(there), { copies: "unreadable" as const }])(
+    "have not changed with no record (%j)",
+    async (places) => {
+      expect((await status({ record: null, places })).copiesChanged).toBe(false);
+    },
+  );
 });
 
 describe("keeping the pack with the earlier master key", () => {

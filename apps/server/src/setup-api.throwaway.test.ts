@@ -730,6 +730,7 @@ describe("POST /setup-api/provision with the real provisionVenue", () => {
       record: await readPackRecord(venueDb.db),
       madeByName: null,
       cloudOpen: false,
+      places: { copies: {} },
       backupsUseOlderKey: false,
       masterKey: await readCurrentMasterKey(venueDb.db),
       readKeyName: (number) => readMasterKeyName(venueDb.db, number),

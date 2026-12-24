@@ -413,14 +413,19 @@ export class RecoveryPackCard extends LitElement {
       lines.push(t("recovery_pack.none"));
     } else {
       const pack = { number: String(latest.number), date: this.#date(latest.madeAt) };
-      if (status.cloudMissing) {
+      if (status.cloudMissing || status.copiesChanged) {
+        const outOfDate = !status.copiesChanged
+          ? "recovery_pack.out_of_date_cloud"
+          : status.cloudMissing
+            ? "recovery_pack.out_of_date_cloud_copies"
+            : "recovery_pack.out_of_date_copies";
         const next =
           status.masterKey === null
             ? "recovery_pack.make_new_master_key"
             : "recovery_pack.make_new";
-        lines.push(
-          html`<strong>${fill("recovery_pack.out_of_date_cloud", pack)}</strong> ${t(next)}`,
-        );
+        lines.push(html`<strong>${fill(outOfDate, pack)}</strong> ${t(next)}`);
+      } else if (status.copiesChanged === null) {
+        lines.push(fill("recovery_pack.copies_unreadable", pack));
       } else {
         warn = false;
         lines.push(
