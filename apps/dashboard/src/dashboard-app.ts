@@ -2109,7 +2109,7 @@ export class DashboardApp extends LitElement {
       }}
     >
       ${this.diskStopSignIn ? nothing : html`<p>${t(this.#permissionContinuation.explanationKey)}</p>`}
-      <p>${t("permission_sign_in.stop_explanation")}</p>
+      ${this.#permissionContinuation.resumesSettlement ? nothing : html`<p>${t("permission_sign_in.stop_explanation")}</p>`}
       <dashboard-login-screen
         .api=${this.api}
         .continuation=${true}

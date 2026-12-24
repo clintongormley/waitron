@@ -180,6 +180,7 @@ files:
 - apps/dashboard/src/api/orders-api.ts
 - apps/dashboard/src/api/reporting-api.ts
 - apps/dashboard/src/dashboard-app.test.ts
+- apps/dashboard/src/dashboard-app.permission-continuation.test.ts
 - apps/dashboard/src/dashboard-app.ts
 - apps/dashboard/src/i18n/codes.test.ts
 - apps/dashboard/src/i18n/codes.ts

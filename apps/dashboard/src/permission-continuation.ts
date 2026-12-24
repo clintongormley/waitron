@@ -2,6 +2,7 @@ import { isDashboardPath } from "@waitron/shared";
 import type { DashboardHandOver, DashboardPermissionContinuation } from "@waitron/dashboard-kit";
 import type { SessionEpoch } from "./session-signals.js";
 
+export const ORDER_SETTLEMENT = "orders.settlement";
 const RETURN_KEY = "waitron-permission-return";
 const surfacePath = (path: unknown): path is string =>
   typeof path === "string" && isDashboardPath(path) && !/[?#]/.test(path);
@@ -69,8 +70,11 @@ export class PermissionContinuation implements DashboardPermissionContinuation {
   get open(): boolean {
     return this.#pending?.started === true;
   }
+  get resumesSettlement() {
+    return this.#pending?.handOver?.key === ORDER_SETTLEMENT;
+  }
   get explanationKey() {
-    return this.#pending?.permission === "hardware.manage"
+    return this.resumesSettlement || this.#pending?.permission === "hardware.manage"
       ? "permission_sign_in.account_change"
       : "permission_sign_in.explanation";
   }

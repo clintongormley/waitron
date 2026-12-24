@@ -1284,3 +1284,26 @@ it("keeps a filing send in view when Back is pressed until its outcome arrives",
   await vi.waitFor(() => expect(location.pathname).toBe("/fiscal-filing"));
   expect(inScreen("[data-test=case-changed]")).not.toBeNull();
 });
+
+it.each(["orders.settlement", "bookings.close-choice"])(
+  "shows the sign-in explanation for %s",
+  async (key) => {
+    const { app, continuation } = await mount();
+    const result = continuation.signIn({
+      permission: "payment.take",
+      signal: new AbortController().signal,
+      handOver: { key, value: {} },
+    });
+    await vi.waitFor(() => expect(dialog(app)?.open).toBe(true));
+    const prompt = dialog(app)!;
+    const paragraphs = [...prompt.querySelectorAll("p")].map((p) => p.textContent);
+    if (key === "orders.settlement") {
+      expect(paragraphs).toEqual(["Signing in changes the dashboard account."]);
+    } else {
+      expect(paragraphs[0]).toContain("the action will not run automatically");
+      expect(paragraphs[1]).toContain("Stop closes this sign-in");
+    }
+    prompt.querySelector<HTMLElement>("[data-test=permission-stop]")!.click();
+    await expect(result).resolves.toBe("stopped");
+  },
+);
