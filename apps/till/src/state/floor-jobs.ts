@@ -105,7 +105,11 @@ export function nextJobMinute(rows: readonly { since: number }[], now: number): 
 function listedKinds(table: TableState, kinds: readonly MapKind[]): MapKind[] {
   const collecting = signalOf(table.signals, "ready")?.byStation.length;
   return kinds.filter(
-    (kind) => kind !== "nothing-needed" && kind !== "free" && !(kind === "ready" && collecting),
+    (kind) =>
+      kind !== "phone-order" &&
+      kind !== "nothing-needed" &&
+      kind !== "free" &&
+      !(kind === "ready" && collecting),
   );
 }
 

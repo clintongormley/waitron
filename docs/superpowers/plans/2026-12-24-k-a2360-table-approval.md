@@ -141,6 +141,12 @@ files:
 - apps/server/src/table-signals.ts
 - packages/shared/src/table-signals.ts
 - apps/till/src/screens/table-party-menu.ts
+- apps/till/src/state/till-table-bill-navigation.ts
+- apps/till/src/widgets/floor-bar-styles.ts
+- apps/till/src/i18n/strings/floor*.ts
+- apps/till/src/state/floor-look.test.ts
+- apps/till/src/state/table-precedence.test.ts
+- apps/till/src/widgets/floor-key.test.ts
 - apps/till/src/state/floor-look.ts
 - apps/till/src/state/floor-key.ts
 - apps/till/src/widgets/floor-key.ts

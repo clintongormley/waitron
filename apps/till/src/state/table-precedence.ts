@@ -15,6 +15,7 @@ export const PRECEDENCE = [
   "calling",
   "allergy",
   "sat_down",
+  "phone-order",
   "bill",
   "table-warning",
   "not-sent",
@@ -34,7 +35,11 @@ export function lateBand(table: TableState): TimingBand {
   return worstBand([table.timingBand, longWait?.band ?? "fresh"]);
 }
 
-export type FloorTable = TableState & { floorPerson?: string; ownUnsent?: boolean | undefined };
+export type FloorTable = TableState & {
+  orderWaiting?: boolean;
+  floorPerson?: string;
+  ownUnsent?: boolean | undefined;
+};
 
 export function draftMarkAt(table: FloorTable, draft: UnsentDraft): number {
   if (table.floorPerson === undefined || draft.ownerId === table.floorPerson)
@@ -60,6 +65,7 @@ export function tableStates(table: FloorTable, now: number): TableStateKind[] {
   if (has("held_unavailable")) active.add("unavailable");
   if (fire) active.add("fire");
   for (const kind of ["calling", "sat_down", "allergy"] as const) if (has(kind)) active.add(kind);
+  if (table.orderWaiting) active.add("phone-order");
   if (has("bill_requested")) active.add("bill");
   if (has("ready") || table.readyToServe > 0) active.add("ready");
   if (has("no_order_yet") || has("quiet_table")) active.add("table-warning");
@@ -69,7 +75,8 @@ export function tableStates(table: FloorTable, now: number): TableStateKind[] {
   if (has("held") && !fire) active.add("held");
   if (table.party !== null && active.size === 0) active.add("nothing-needed");
   if (table.nextReservation !== null) active.add("reserved");
-  if (table.state === "free" && table.condition === "free") active.add("free");
+  if (!table.orderWaiting && table.state === "free" && table.condition === "free")
+    active.add("free");
   return PRECEDENCE.filter((kind) => active.has(kind));
 }
 

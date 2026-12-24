@@ -1,7 +1,7 @@
 import type { FloorTable } from "./table-precedence.js";
 import { afterLeaving, type LeftBill } from "./foot-amounts.js";
 import { barBillToOpen, localBill, type LocalBill } from "./bar-tables.js";
-import type { PartyBill, TableParty, TableState } from "../api/floor-api.js";
+import type { GuestOrder, PartyBill, TableParty, TableState } from "../api/floor-api.js";
 import type { SwitchBillDetail, TillTableOrderScreen } from "../screens/till-table-order-screen.js";
 import type { MenuPick } from "../widgets/menu-browser.js";
 import type { TillTableOpening, TillTableOpeningHost } from "./till-table-opening.js";
@@ -57,13 +57,15 @@ export class TableBillNavigation {
   #source?: TableState[];
   #shown: FloorTable[] = [];
 
-  floorTables(tables: TableState[]): TableState[] {
+  floorTables(tables: TableState[], orders?: GuestOrder[]): TableState[] {
     const fixed = this.host.formFactor() === "till";
     const held = fixed ? null : this.#heldBill();
     const local = fixed ? [] : this.host.releasedBills();
     if (held !== null) local.push(held);
     const floorPerson = this.host.sessionPersonId();
-    const shown = tables.map<FloorTable>((table) => {
+    const waiting = new Set(orders?.flatMap((order) => ("alert" in order ? [order.tableId] : [])));
+    const shown = tables.map<FloorTable>((source) => {
+      const table = waiting.has(source.id) ? { ...source, orderWaiting: true } : source;
       const party = table.party ?? (local.length ? this.host.newlySeated(table) : null);
       if (!party) return table;
       if (!local.some((bill) => bill.partyId === party.id))
@@ -89,6 +91,7 @@ export class TableBillNavigation {
       shown.every((row, i) => {
         const previous = this.#shown[i]!;
         return (
+          row.orderWaiting === previous.orderWaiting &&
           row.party === previous.party &&
           row.floorPerson === previous.floorPerson &&
           row.ownUnsent === previous.ownUnsent

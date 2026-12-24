@@ -227,6 +227,10 @@ export class TillScreenBodies {
         held,
         basket,
       );
+      const orderJobs =
+        signingIn || !this.options.bill.capabilities.includes("take-orders")
+          ? undefined
+          : this.options.orderJobs();
       return html`<till-floor-screen
         .roomParks=${deviceZones.roomParks(navigation, held, basket)}
         .counterCards=${counterCards}
@@ -253,7 +257,7 @@ export class TillScreenBodies {
             ? startingZoneId
             : undefined
         }
-        .tables=${signingIn ? [] : this.options.billNavigation().floorTables(offlineAt === undefined ? this.options.tables() : this.options.barFloor())}
+        .tables=${signingIn ? [] : this.options.billNavigation().floorTables(offlineAt === undefined ? this.options.tables() : this.options.barFloor(), orderJobs?.orders)}
         .tablesReadAt=${this.options.floorRead().tablesReadAt}
         .tablesAnswered=${!signingIn && (this.options.floorRead().tablesAnswered || offlineAt !== undefined)}
         .floorReadFailed=${!signingIn && this.options.floorRead().failed}
@@ -271,7 +275,7 @@ export class TillScreenBodies {
         .personId=${signingIn ? "" : this.options.operatorPersonId()}
         .canOpenStation=${!signingIn && this.options.allowsDestination("station")}
         .canChangeToday=${!signingIn && this.options.bill.capabilities.includes("take-orders")}
-        .orderJobs=${signingIn || !this.options.bill.capabilities.includes("take-orders") ? undefined : this.options.orderJobs()}
+        .orderJobs=${orderJobs}
         .canAnswerWarnings=${!signingIn && this.options.bill.capabilities.includes("take-orders")}
         .answeringWarnings=${this.options.warningAnswers().pending}
         .canCollectFloorJobs=${!signingIn && this.options.bill.capabilities.includes("hand-over-orders")}

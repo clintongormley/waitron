@@ -78,6 +78,7 @@ export const FILL_OF: Partial<Record<MapKind, FloorMapFill>> = {
   fire: "warning",
   calling: "warning",
   sat_down: "warning",
+  "phone-order": "warning",
   allergy: "warning",
   bill: "bill",
   ready: "ready",
@@ -96,6 +97,7 @@ const FIXED_CUE: Partial<Record<MapKind, { icon: FloorCueIcon; text: StringKey }
   unavailable: { icon: "floor-out", text: "floor.cue_out" },
   fire: { icon: "floor-fire", text: "floor.cue_fire" },
   calling: { icon: "floor-timer", text: "signal.calling" },
+  "phone-order": { icon: "floor-check", text: "table.order_waiting" },
   sat_down: { icon: "floor-check", text: "signal.sat_down" },
   allergy: { icon: "floor-out", text: "allergy.alert" },
   bill: { icon: "floor-bill", text: "floor.cue_bill" },
@@ -108,6 +110,7 @@ const FIXED_CUE: Partial<Record<MapKind, { icon: FloorCueIcon; text: StringKey }
 const FIXED_WORDS: Partial<Record<MapKind, StringKey>> = {
   forgotten: "floor.forgotten",
   overdue: "signal.wait_overdue",
+  "phone-order": "table.order_waiting",
   allergy: "allergy.alert",
   bill: "signal.bill_requested",
   "not-sent": "floor.unsent_mark",
@@ -376,6 +379,7 @@ export function floorJob(
       );
     case "calling":
       return timedJob(t("signal.calling"), t("signal.calling"), callStart(members), now, callAge);
+    case "phone-order":
     case "sat_down":
     case "allergy": {
       const text = kindWords(kind, members, now);
@@ -479,6 +483,7 @@ function fillOf(kinds: readonly MapKind[], members: readonly TableState[]): Floo
         kind === "fire" ||
         kind === "calling" ||
         kind === "sat_down" ||
+        kind === "phone-order" ||
         kind === "allergy" ||
         kind === "bill",
     );

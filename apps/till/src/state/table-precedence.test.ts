@@ -93,6 +93,7 @@ describe("PRECEDENCE", () => {
       "calling",
       "allergy",
       "sat_down",
+      "phone-order",
       "bill",
       "table-warning",
       "not-sent",

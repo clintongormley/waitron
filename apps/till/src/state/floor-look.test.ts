@@ -1235,6 +1235,7 @@ describe("topTabKind", () => {
       "calling",
       "allergy",
       "sat_down",
+      "phone-order",
       "bill",
       "table-warning",
       "delivery",

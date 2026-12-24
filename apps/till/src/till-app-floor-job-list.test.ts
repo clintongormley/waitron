@@ -1,3 +1,4 @@
+import { mapLook } from "./state/floor-look.js";
 import { usePressClock, pastEarlyPress } from "./widgets/early-press.test-helpers.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
@@ -1135,6 +1136,22 @@ describe("phone orders", () => {
     arrivedAt: new Date(Date.now() - 125000).toISOString(),
     cents: 1200,
     dishes: 1,
+  });
+
+  it("marks the room and map while a free table waits for its first order", async () => {
+    const el = await phone({
+      getTablesState: async () => [table9],
+      getGuestOrders: async () => [{ ...phoneOrder(), tableId: table9.id }],
+    });
+    await expect.element(page.getByRole("button", { name: /^Review ·/ })).toBeVisible();
+    const screen = floor(el)!;
+    expect(mapLook(screen.tables, Date.now())).toMatchObject({
+      fill: "warning",
+      kinds: ["phone-order"],
+      job: { text: "Order waiting" },
+    });
+    await openAllZones(shell(el));
+    await expect.element(page.getByText("Order waiting", { exact: true })).toBeVisible();
   });
 
   it("keeps Calling and Review in one table row", async () => {
