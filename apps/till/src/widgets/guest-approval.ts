@@ -66,8 +66,9 @@ export function guestApproval(
     dismiss-on-backdrop
     ${trackDialog()}
     .open=${true}
-    .heading=${[order.room, order.table].join(" · ")}
-    .description=${order.guests == null ? "" : countText(order.guests, "table.menu_guests", "table.menu_guest")}
+    .heading=${order.table}
+    description-subtitle
+    .description=${[order.room, order.guests == null ? "" : countText(order.guests, "table.menu_guests", "table.menu_guest")].filter(Boolean).join(" · ")}
     @wt-close=${close}
   >
     <div class="review-summary">

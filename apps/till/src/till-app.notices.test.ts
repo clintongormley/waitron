@@ -165,7 +165,7 @@ describe("the staff notices an open till keeps", () => {
     expect(el.shadowRoot!.querySelector("wt-dialog")).toBeNull();
     pastEarlyPress();
     await userEvent.click(action()!);
-    expect(el.shadowRoot!.querySelector("wt-dialog")?.heading).toBe("Garden · Table 12");
+    expect(el.shadowRoot!.querySelector("wt-dialog")?.heading).toBe("Table 12");
   });
 
   it.each([true, false])(
@@ -194,7 +194,7 @@ describe("the staff notices an open till keeps", () => {
       await settle(el);
       const dialog = () => el.shadowRoot!.querySelector("wt-dialog");
       if (alert) {
-        expect(dialog()?.heading).toBe("Garden · Table 12");
+        expect(dialog()?.heading).toBe("Table 12");
         expect(dialog()?.open).toBe(true);
         expect(dialog()?.textContent).toContain(en["table.first_online"]);
       } else {
@@ -301,7 +301,9 @@ describe("the staff notices an open till keeps", () => {
     );
     await settle(el);
     const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
-    expect(dialog.description).toContain("3 guests");
+    expect(dialog.heading).toBe("Table 12");
+    expect(dialog.description).toBe("Garden · 3 guests");
+    expect(dialog.descriptionSubtitle).toBe(true);
     for (const word of [
       "39 items sent in 10 minutes",
       "€399.00",
@@ -352,7 +354,7 @@ describe("the staff notices an open till keeps", () => {
     pastEarlyPress();
     await userEvent.click(bar()!.querySelector("wt-button")!);
     await settle(el);
-    expect(review()?.heading).toBe("Garden · Table 12");
+    expect(review()?.heading).toBe("Table 12");
     orders = [next];
     await poll(el);
     expect(review()).toBeNull();
