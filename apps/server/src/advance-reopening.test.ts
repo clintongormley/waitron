@@ -306,10 +306,19 @@ describe("a reader refund that does not go through at once", () => {
     const { billId, advanceId } = await printedBill("table", "reader");
     venue().card.scriptNextRefund({ made: "failed", answer: "made" });
 
-    const given = await refund(advanceId, "5.00", "reader");
+    const errors: string[] = [];
+
+    const given = await send(
+      venue().appWith({ log: (level, code) => level === "error" && errors.push(code) }),
+      venue().cookie,
+      "POST",
+      `/api/transactions/${advanceId}/give-back`,
+      await pressBody(advanceId, "5.00", await tenderOf(advanceId)),
+    );
 
     expect(given.status, JSON.stringify(given.json)).toBe(200);
     expect(given.json).toMatchObject({ parts: [{ state: "failed" }] });
+    expect(errors).toEqual([]);
     expect(await filed(billId)).toEqual([]);
     expect(reopenings(billId)).toEqual([]);
     expect(await figures(billId)).toEqual({ asks: "49.50", kept: 2200, declared: 7150 });
@@ -343,10 +352,36 @@ describe("a reader refund that does not go through at once", () => {
       expect((await press(advanceId, body)).status).toBe(200);
       expect(await refundsOf(advanceId)).toEqual([{ appliedAmount: 500, state: made }]);
       expect(await filed(billId)).toEqual(correctives);
+      const rest = await cash(billId, money.asks);
+      expect(rest.status, JSON.stringify(rest.json)).toBe(200);
+      expect(await figures(billId)).toEqual({ asks: "0.00", kept: 7150, declared: 7150 });
     },
   );
 
+  it("declined late, a second refund of the other advance files both, and the bill asks 43.50", async () => {
+    const billId = await openBill("table");
+    const first = await cardDeposit(billId, "22.00", "reader");
+    const second = await cardDeposit(billId, "10.00", "reader");
+    await printTicket("table", billId);
+    await declinedLate(first);
+
+    expect((await refund(second, "4.00", "reader")).status).toBe(200);
+
+    expect(await filed(billId)).toEqual(["advance R5 S 6.00", "ticket R5 S 43.50"]);
+    expect(await figures(billId)).toEqual({ asks: "43.50", kept: 2800, declared: 7150 });
+    expect((await cash(billId, "43.50")).status).toBe(200);
+  });
 });
+
+/** EUR 5.00 of the advance asked back on its card, turned down only once the press had ended. */
+async function declinedLate(advanceId: string) {
+  venue().card.scriptNextRefund({
+    made: "failed",
+    answer: { kind: "uncertain", reason: "timeout" },
+  });
+  expect((await refund(advanceId, "5.00", "reader")).status).toBe(200);
+  await recoverTenderRefunds(deps());
+}
 
 it("the same press sent twice at once and again later gives one refund and files once", async () => {
   const { billId, advanceId } = await printedBill("table");
@@ -449,7 +484,7 @@ it.each(PLACES)(
         invoiceNumber: await numberOf(advanceId),
       },
     });
-    const [{ id }] = (await correctionsOf(advanceId)) as [{ id: string }];
+    const { id } = (await correctionsOf(advanceId))[0]!;
     const { fileNow: now } = (await readCorrection(id)).json as {
       fileNow: { vatBreakdown: unknown };
     };

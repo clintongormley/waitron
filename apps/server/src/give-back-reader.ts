@@ -16,6 +16,7 @@ import {
 } from "./give-back-press.js";
 import { reasonOf, type WaitReason } from "./give-back-read.js";
 import { closeInvoiceCorrection } from "./invoice-corrections.js";
+import { openCorrectionOf } from "./invoice-correction-legs.js";
 import { carryNewTenderRefund, refuseUntilRefundable } from "./tender-refund-completion.js";
 import { reserveTenderRefund } from "./tender-refund-reservation.js";
 import type { TenderRefundRequest } from "./tender-refund-types.js";
@@ -76,7 +77,8 @@ interface ReaderSequence {
  * (CLAUDE.md §3): the card company is asked between parts, and no transaction stays open across its
  * answer. A correction opens in the same transaction as its leg's reservation and is discarded
  * when the card company declines that leg; it stays open, shown under way, when the discard is
- * refused or when the leg is left pending and later marked failed by the background recovery. A
+ * refused, or when the leg is left pending and later marked failed, unless `recordOutcomeIn`
+ * discards it then. A
  * part left pending stops the press, the answer's `rest` naming what was not sent. A part refused
  * after an earlier one moved money answers `refusal` and undoes nothing: that money is already back
  * on the card.
@@ -139,6 +141,8 @@ async function runReaderParts(
       const correctionId = settled.correctionId;
       // Refused (a stepdown, say), the correction stays open and the answer shows it under way.
       await withTransaction(deps.db, async (tx) => {
+        // Already discarded with the decline where it held a bill's payment (`recordOutcomeIn`).
+        if ((await openCorrectionOf(tx, saleId)) !== correctionId) return;
         await requireEconomicWrite(tx, cfg, deps.admission);
         await closeInvoiceCorrection(tx, deps, cfg, correctionId, {
           personId: sequence.personId,

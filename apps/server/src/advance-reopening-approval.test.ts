@@ -13,7 +13,6 @@ import { AppError } from "@waitron/shared";
 import { approvalOfRefunds } from "./advance-reopening.js";
 import { readBillBalance } from "./bill-balance.js";
 import { sweepInvoiceCorrections } from "./invoice-correction-alerts.js";
-import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import { advanceBills, provisionAdvanceVenue, type AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, send } from "./testing/bill-venue.js";
 import { cancelBillRequest, closeWithoutPayingPath } from "./testing/cancel-bill.js";
@@ -178,24 +177,6 @@ const notPermitted = (permission: string) => ({
   status: 403,
   json: { code: "authorization.not_permitted", params: { permission } },
 });
-
-/** EUR 5.00 of the advance asked back on its card, which the card company turned down only once the
- * press had ended: its correction stays open with nothing back. */
-async function declinedLater() {
-  const { billId, advanceId } = await printedBill("Counter", "reader");
-  venue().card.scriptNextRefund({
-    made: "failed",
-    answer: { kind: "uncertain", reason: "timeout" },
-  });
-  expect((await refund(advanceId, "reader")).status).toBe(200);
-  await recoverTenderRefunds({
-    ...deps(),
-    cfg: venue().cfg,
-    refundProviderFor: (name) => venue().pool.get(name),
-  });
-  const [correction] = await steps.correctionsOf(advanceId);
-  return { billId, advanceId, correctionId: correction!.id };
-}
 
 /** The session, on the second till, of another person who takes payments and no more. */
 async function otherWaiter() {
@@ -371,47 +352,6 @@ it.each([
 
   expect(await filed(billId, advanceId)).toEqual(BOTH);
   expect(await approvers(billId, advanceId)).toEqual(["waiter", "waiter", "waiter"]);
-});
-
-it("a refund given back part on the card, then the rest in cash, files once, on the last part's approval", async () => {
-  const { billId, advanceId, correctionId } = await declinedLater();
-  const tenderId = await tenderOf(advanceId);
-
-  const card = await send(
-    venue().app,
-    venue().cookie,
-    "POST",
-    `/api/transactions/${advanceId}/refunds`,
-    {
-      submissionId: randomUUID(),
-      tenderId,
-      appliedAmount: "3.00",
-      tipAmount: "0.00",
-      reason: "Sent back",
-      invoiceCorrectionId: correctionId,
-    },
-  );
-  expect(card.status, JSON.stringify(card.json)).toBe(200);
-  await steps.sweep();
-  expect(await filed(billId, advanceId)).toEqual([]);
-  const rest = await send(
-    venue().app,
-    venue().cookie,
-    "POST",
-    `/api/invoice-corrections/${correctionId}/cash`,
-    {
-      submissionId: randomUUID(),
-      amount: "2.00",
-      tenderId,
-      override: { personId: venue().adminId, pin: "1234" },
-    },
-  );
-
-  expect(rest.status, JSON.stringify(rest.json)).toBe(200);
-  expect(await filed(billId, advanceId)).toEqual(BOTH);
-  expect(await approvers(billId, advanceId)).toEqual(["holder", "waiter", "waiter"]);
-  await steps.sweep();
-  expect(await filed(billId, advanceId)).toEqual(BOTH);
 });
 
 it("once staff reopen the bill, the refund's approval no longer files its correction on its own", async () => {
