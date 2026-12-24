@@ -62,6 +62,7 @@ export const catalanOrderEntry = {
   "counter.floor_preparing": "En preparació",
   "counter.floor_later": "Més tard",
   "counter.online": "En línia",
+  "counter.slip_missing": "No s’ha imprès el tiquet de la bossa",
   "counter.unsent_ready_one": "Aquest plat no ha arribat a la cuina. Està a punt?",
   "counter.unsent_ready": "Aquests plats no han arribat a la cuina. Estan a punt?",
   "counter.start_now": "Comença ara",

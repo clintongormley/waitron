@@ -1,3 +1,6 @@
+import { resolveDevicePrinterIds } from "@waitron/layouts";
+import { VENUE_SERVICE } from "./modules.js";
+import { readChosenPrinters } from "./venue-printers.js";
 import { readSaleDepartmentPrinter } from "./department-printers.js";
 import { queueCollectionNumber } from "./joined-receipt.js";
 import { customerOptionSnapshotLabels, readReceiptLanguage, type LockedLine } from "@waitron/menu";
@@ -5,6 +8,7 @@ import { extraLabel } from "./kitchen-ticket-items.js";
 import { readLockedLines } from "./stored-order-lines.js";
 import {
   collectionSchedule,
+  devices,
   sales,
   saleSettlements,
   workingOrders,
@@ -31,6 +35,27 @@ import {
   unsentDishLines,
 } from "./working-order-kitchen-fire.js";
 
+async function counterPrinter(tx: Transaction, zoneId: string | null) {
+  if (zoneId === null) return;
+  const active = await tx.select({ id: devices.id }).from(devices).where(eq(devices.active, true));
+  const choices = await resolveDevicePrinterIds(
+    tx,
+    active.map(({ id }) => id),
+    "receipt",
+  );
+  let receiptPrinterId: string | null = null;
+  for (const [deviceId, printer] of choices) {
+    if (
+      !printer ||
+      (await VENUE_SERVICE.readDeviceZoneSelection(tx, deviceId)).startingZoneId !== zoneId
+    )
+      continue;
+    if (receiptPrinterId && receiptPrinterId !== printer) return;
+    receiptPrinterId = printer;
+  }
+  return (await readChosenPrinters(tx, { receiptPrinterId, invoicePrinterId: null })).receipt;
+}
+
 export async function releaseCollection(
   tx: Transaction,
   cfg: TradingContext,
@@ -42,6 +67,7 @@ export async function releaseCollection(
   const [schedule] = await tx
     .select({
       name: collectionSchedule.name,
+      zoneId: workingOrders.zoneId,
       orderNumber: workingOrders.orderNumber,
       prepareAt: collectionSchedule.prepareAt,
       wantedAt: collectionSchedule.wantedAt,
@@ -98,7 +124,9 @@ export async function releaseCollection(
     .update(collectionSchedule)
     .set({ releasedAt })
     .where(eq(collectionSchedule.orderId, orderId));
-  const printer = await readSaleDepartmentPrinter(tx, schedule.paid);
+  const printer =
+    (await readSaleDepartmentPrinter(tx, schedule.paid)) ??
+    (await counterPrinter(tx, schedule.zoneId));
   if (printer) {
     const { timeZone } = await readVenueClock(tx);
     const { locale } = await readReceiptLanguage(tx);
@@ -133,26 +161,33 @@ export async function releaseCollection(
       );
       extras.set(parent, labels);
     }
-    await queueCollectionNumber(tx, printer, schedule.orderNumber, undefined, {
-      name: schedule.name,
-      wantedAt,
-      timeZone,
-      language: locale,
-      dishes: lines.flatMap(({ locked: line }, index) =>
-        line.parentLineNo != null || line.setMenuRole === "set_menu"
-          ? []
-          : [
-              {
-                qty: line.quantity,
-                name: nameOf(line),
-                modifiers: [
-                  ...customerOptionSnapshotLabels(line.optionSnapshots ?? [], locale),
-                  ...(extras.get(index + 1) ?? []),
-                ],
-              },
-            ],
-      ),
-    });
+    await queueCollectionNumber(
+      tx,
+      printer,
+      schedule.orderNumber,
+      undefined,
+      {
+        name: schedule.name,
+        wantedAt,
+        timeZone,
+        language: locale,
+        dishes: lines.flatMap(({ locked: line }, index) =>
+          line.parentLineNo != null || line.setMenuRole === "set_menu"
+            ? []
+            : [
+                {
+                  qty: line.quantity,
+                  name: nameOf(line),
+                  modifiers: [
+                    ...customerOptionSnapshotLabels(line.optionSnapshots ?? [], locale),
+                    ...(extras.get(index + 1) ?? []),
+                  ],
+                },
+              ],
+        ),
+      },
+      orderId,
+    );
   }
   if (!missed) return null;
   if ("customerPayment" in cfg) return missed;

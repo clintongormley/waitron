@@ -75,6 +75,7 @@ export interface CounterWaitingOrder {
     prepareAt: string;
     releasedAt: string | null;
     soldOut?: string[];
+    slipMissing?: boolean;
   };
   items: OrderPreviewItem[];
   id: string;

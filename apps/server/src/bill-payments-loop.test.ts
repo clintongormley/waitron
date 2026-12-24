@@ -1499,6 +1499,41 @@ it("keeps a released drinks-only collection ready until handover without a kitch
   await expect(collect()).rejects.toMatchObject({ code: "working_order.already_collected" });
 });
 
+it.each(["shared", "conflicting", "missing"])(
+  "queues a bag only for one distinct counter printer (%s)",
+  async (choice) => {
+    const due = new Date(Date.now() + 600_000);
+    const { id } = await scheduledPayment(due, true);
+    expect(await settle()).toMatchObject({ received: 1, errors: [] });
+    const printer = await newPrinter(venue);
+    const held = venue.db.all<{ id: string; receipt_printer_id: string | null }>(
+      sql`select id, receipt_printer_id from devices`,
+    );
+    try {
+      venue.db.run(
+        sql`update devices set receipt_printer_id = ${choice === "missing" ? null : printer.id}`,
+      );
+      if (choice === "conflicting") {
+        const second = await newPrinter(venue);
+        venue.db.run(
+          sql`update devices set receipt_printer_id = ${second.id} where id = ${venue.device2Id}`,
+        );
+      }
+      await inTx(venue, (tx) => releaseCollection(tx, venue.cfg, id, due));
+      expect(venue.db.all(sql`select printer_id from print_jobs where id = ${id}`)).toEqual(
+        choice === "shared" ? [{ printer_id: printer.id }] : [],
+      );
+      const order = (await listCounterWaiting({ db: venue.db })).find((row) => row.id === id);
+      expect(order!.collection!.slipMissing ?? false).toBe(choice !== "shared");
+    } finally {
+      for (const row of held)
+        venue.db.run(
+          sql`update devices set receipt_printer_id = ${row.receipt_printer_id} where id = ${row.id}`,
+        );
+    }
+  },
+);
+
 it("prints one bag slip on the inherited receipt printer only at release", async () => {
   const printer = await newPrinter(venue, true);
   await chooseVenuePrinters(venue, { receiptPrinterId: printer.id, invoicePrinterId: null });

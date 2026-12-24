@@ -130,6 +130,7 @@ export function counterFloorRow(order: RowOrder, now: number, options: CounterFl
                     : nothing
                 }
                 ${flags}
+                ${collection?.slipMissing ? html`<span class="collection-flags slip-missing">${t("counter.slip_missing")}</span>` : nothing}
               </span>`
       }
     </button>
@@ -243,13 +244,15 @@ export const counterListRowStyles = css`
     display: contents;
   }
   /* Only where the words are wider than a whole line does the time go below the word. */
-  .counter-list-row .lateness {
+  .counter-list-row .lateness,
+  .counter-list-row .slip-missing {
     font-weight: var(--wt-font-weight-bold);
     white-space: normal;
   }
   .counter-list-row .minutes {
     white-space: pre;
   }
+  .counter-list-row .slip-missing,
   [data-preparation-alert="overdue"] .lateness {
     color: var(--wt-color-warning);
   }

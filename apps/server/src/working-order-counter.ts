@@ -5,6 +5,7 @@ import "./errors.js";
 import { refuseReopenedBills } from "./reopened-party-guard.js";
 import {
   collectionSchedule,
+  printJobs,
   products,
   withRecoverableWrite,
   withTransaction,
@@ -554,6 +555,7 @@ export interface CounterWaitingOrder {
     prepareAt: string;
     releasedAt: string | null;
     soldOut?: string[];
+    slipMissing?: boolean;
   };
   unsentLineIds?: string[];
   items: OrderPreviewItem[];
@@ -629,6 +631,7 @@ export async function listCounterWaiting(deps: WorkingOrderDeps): Promise<Counte
         wantedAt: collectionSchedule.wantedAt,
         prepareAt: collectionSchedule.prepareAt,
         guestName: collectionSchedule.name,
+        slipId: printJobs.id,
         releasedAt: collectionSchedule.releasedAt,
         readyAt: sql<
           string | null
@@ -638,6 +641,7 @@ export async function listCounterWaiting(deps: WorkingOrderDeps): Promise<Counte
       })
       .from(workingOrders)
       .leftJoin(collectionSchedule, eq(collectionSchedule.orderId, workingOrders.id))
+      .leftJoin(printJobs, eq(printJobs.id, collectionSchedule.orderId))
       .leftJoin(workingOrderLines, eq(workingOrderLines.workingOrderId, workingOrders.id))
       .leftJoin(ticketItems, eq(ticketItems.workingOrderLineId, workingOrderLines.id))
       .where(inArray(workingOrders.id, waitingIds))
@@ -748,6 +752,7 @@ export async function listCounterWaiting(deps: WorkingOrderDeps): Promise<Counte
                 wantedAt: row.wantedAt,
                 prepareAt: row.prepareAt,
                 releasedAt: row.releasedAt,
+                ...(row.releasedAt !== null && row.slipId === null && { slipMissing: true }),
                 ...(soldOut.has(row.id) && { soldOut: [...soldOut.get(row.id)!] }),
               },
             }

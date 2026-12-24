@@ -87,6 +87,7 @@ export async function queueCollectionNumber(
   orderNumber: number,
   joinSale?: string,
   bag?: CollectionBag,
+  bagOrderId?: string,
 ) {
   const language = bag?.language ?? (await readKitchenLanguage(tx));
   const input = { orderNumber, language, ...(bag && { bag }) };
@@ -103,7 +104,7 @@ export async function queueCollectionNumber(
   await enqueuePrintJob(tx, printer.id, bytes, "collection_ticket", {
     reprintDocument,
     whileSwitchedOff: bag !== undefined,
-    id: joinSale,
+    id: bagOrderId ?? joinSale,
     nextAttemptAt:
       joinSale === undefined
         ? undefined

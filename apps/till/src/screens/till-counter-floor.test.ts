@@ -584,7 +584,10 @@ it("lists paid collections by wanted time only at their counter until release", 
   const released = { ...collection, releasedAt: "2030-07-01T10:20:09.000Z" };
   el.waiting = [
     { ...open, collection: { ...collection, releasedAt: "2030-07-01T10:21:00.000Z" } },
-    { ...ready, collection: { ...released, releasedAt: "2030-07-01T10:22:00.000Z" } },
+    {
+      ...ready,
+      collection: { ...released, slipMissing: true, releasedAt: "2030-07-01T10:22:00.000Z" },
+    },
   ];
   await el.updateComplete;
   await groups.updateComplete;
@@ -598,6 +601,8 @@ it("lists paid collections by wanted time only at their counter until release", 
   expect.soft(row(open.id).querySelector(".lateness")?.textContent?.trim()).toBe("Late 3 min");
   expect.soft(row(open.id).querySelector(".meta strong")?.textContent).toBe(wanted);
   expect(row(ready.id).querySelector(".lateness")).toBeNull();
+  expect(row(ready.id).textContent).toContain("Bag slip not printed");
+  expect(row(open.id).textContent).not.toContain("Bag slip not printed");
   expect(row(ready.id).querySelector(".state")?.textContent?.trim()).toMatch(/^Online · Tortilla/);
   expect(row(ready.id).querySelector("[data-waiting-hand-over]")).not.toBeNull();
 });
