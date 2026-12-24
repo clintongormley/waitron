@@ -3870,30 +3870,36 @@ size="row"`), each with only its name and its amount (owner, 23 Dec 2026, 14:03,
   `allergenChoices`, and at least one is needed. Each question is a heading in the phone's question
   style and names its group. The questions scroll and Send stays in view at the sheet's foot. When a
   dish declares an allergen given at the table, Send first opens a sheet, "Contains a selected
-  allergen" («Contiene un alérgeno seleccionado»), on every order and again after a refusal. It
-  lists only those dishes, then **Send to the kitchen** and **Call waiter**. Each dish is a row with
+  allergen" («Contiene un alérgeno seleccionado»), on every order. It lists only those dishes, then
+  **Send to the kitchen** and **Call waiter**; only Send in the sheet sends them. The box refuses an
+  order when a dish matches an allergy the phone had not shown, and nothing is sent (#7106; the
+  watcher, 24 Dec 2026 16:40; not an owner decision). After a refusal for a new allergy or a new
+  total, the sheet opens by itself while such a dish is in the order, and after a reload once the
+  phone has checked again. A new total is the red line above its Send. After a refusal about the
+  table or the bill it stays closed, and the next press of Send opens it. Each dish is a row with
   its allergens in red under its name and **Remove** («Quitar») at the right, with a line between
   rows; the sheet stays open after Remove until no such dish is left or the new price check fails.
   It never says who has the allergy, and never calls a dish safe. While the order is on its way Send
   shows its spinner and nothing can be changed; then **Our order** opens. The focus moves to its
-  tab, back to Send after a refusal, when a sheet closes or when an order gets no answer, or to the
-  next **Remove** while such dishes are left. With no answer after about 30 seconds, the order shows
-  read-only, drawn as **Your order**, with the red line "Request unsuccessful, please try again."
-  and Send in the bar at the foot. Send repeats the same order and never doubles it. After a reload
-  the phone repeats it by itself only within five minutes of the first press (the watcher, 24 Dec
-  2026 02:20; not an owner decision). When the check in **Your order** fails, the same red line
-  shows and Send checks again. When the box refuses the order, the red line above Send says why: a
-  card payment or a refund in progress on the bill, a bill that has reached its limit, or "This bill
-  is ready for payment, so it cannot be changed." («Esta cuenta ya está lista para cobrar, así que
-  no se puede cambiar.»). For anything else about the table or the bill it says "Order not
-  accepted." («Pedido no aceptado.»), as on a collection order. Where there is no Send, the line
-  shows once, under the table card, or under the venue's name once the visit has ended. The order is
-  kept while the visit lasts. "Order not accepted." goes at the next press; a reason about the bill
-  can stay until the guest changes the order, leaves **Your order** or presses Send again, or until
-  Send goes (the line's place and the reason, the watcher, 24 Dec 2026 16:50; not an owner
-  decision). Not drawn, and not owner decisions: the allergens in the same sheet, 10+ opened, the
-  allergens under a dish's name, the spinner, the unanswered order, the refusals and the wide
-  layout.
+  tab, back to Send after a refusal that opens no sheet, when a sheet closes or when an order gets
+  no answer, or to the next **Remove** while such dishes are left. With no answer after about 30
+  seconds, the order shows read-only, drawn as **Your order**, with the red line "Request
+  unsuccessful, please try again." and Send in the bar at the foot. Send repeats the same order and
+  never doubles it. After a reload the phone repeats it by itself only within five minutes of the
+  first press (the watcher, 24 Dec 2026 02:20; not an owner decision). When the check in **Your
+  order** fails, the same red line shows and Send checks again. When the box refuses the order for a
+  reason other than a new allergy, a new total or a dish, the red line above Send, in the allergen
+  sheet when that is open, says why: a card payment or a refund in progress on the bill, a bill that
+  has reached its limit, or "This bill is ready for payment, so it cannot be changed." («Esta cuenta
+  ya está lista para cobrar, así que no se puede cambiar.»). For anything else about the table or
+  the bill it says "Order not accepted." («Pedido no aceptado.»), as on a collection order. Where
+  there is no Send, the line shows once, under the table card, or under the venue's name once the
+  visit has ended. The order is kept while the visit lasts. "Order not accepted." goes at the next
+  press; a reason about the bill can stay until the guest changes the order, leaves **Your order**
+  or sends the order again, or until Send goes (the line's place and the reason, the watcher, 24 Dec
+  2026 16:50; not an owner decision). Not drawn, and not owner decisions: the allergens in the same
+  sheet, 10+ opened, the allergens under a dish's name, the spinner, the unanswered order, the
+  refusals and the wide layout.
 - **The box's plain pages (waiting, recovery, trust, connection, print agent setup):**
   `mockups/2026-12-02-built-twice/pB-recovery-1280.png`, `pB-recovery-390.png`. Spec: one-of-each
   round 13. Approved 2 Dec. The restore waiting page's clock check and first setup's comparison of
