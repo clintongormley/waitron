@@ -1,3 +1,4 @@
+import type { BillPaying } from "./table-pay-quote.js";
 import type { TillApi } from "../api/client.js";
 import { TABLE_REQUEST_LIMIT_MS, limited } from "./draft-sync.js";
 import type { ReactiveControllerHost } from "lit";
@@ -76,6 +77,24 @@ export function watchReaderChoice(
     },
     hostDisconnected: stop,
   });
+}
+
+export function refreshedBill(
+  now: BillPaying,
+  balance: BillBalance,
+  taken: BillPaying["taken"],
+): BillPaying {
+  const onlineId = now.refusal?.onlineSubmissionId;
+  const cleared =
+    onlineId !== undefined &&
+    !balance.payments.some(
+      (p) =>
+        p.submissionId === onlineId &&
+        p.entry === "online" &&
+        p.state === "pending" &&
+        !p.stopRequested,
+    );
+  return { ...now, balance, taken, refusal: cleared ? null : now.refusal };
 }
 
 export function guestSettled(before: BillBalance | null | undefined, after: BillBalance) {
