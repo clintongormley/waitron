@@ -1008,7 +1008,7 @@ it("shares an area's live read only after admission, apart from browsing traffic
 });
 
 async function collectionApp(venue?: { name: string }) {
-  const { view } = await fixture(!!venue);
+  const { view, menu } = await fixture(!!venue);
   const origin = "https://guest.example";
   const collection = {
     order: async (key: string) =>
@@ -1052,8 +1052,31 @@ async function collectionApp(venue?: { name: string }) {
         typeof body === "string" || body instanceof ReadableStream ? body : JSON.stringify(body),
       duplex: "half",
     } as RequestInit);
-  return { app, make, collection, tableCheck, pass, post, stop: () => (serving = false) };
+  return { app, make, menu, collection, tableCheck, pass, post, stop: () => (serving = false) };
 }
+
+it("sends the venue address to collection until switched off, even without a public menu", async () => {
+  const { make, menu, collection } = await collectionApp();
+  let state = "off";
+  const app = await make({
+    ...collection,
+    live: async () => ({ ordering: { state }, times: [], venue: undefined }),
+  });
+  expect((await ask(app, "/")).headers.get("location")).toBe("/lunch/en");
+  for (state of ["open", "closed", "paused"]) {
+    if (state === "closed")
+      await withTransaction(suite.db, (tx) =>
+        saveCustomerMenuOnlineSettings(tx, menu.id, { ...online, enabled: false }),
+      );
+    const response = await ask(app, "/");
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe("/_order/collect");
+    expect(response.headers.get("cache-control")).toBe("no-store");
+  }
+  state = "off";
+  expect((await ask(app, "/")).status).toBe(404);
+});
+
 const dish = {
   ...{ kind: "dish", key: "a", quantity: 1, menuItemId: crypto.randomUUID(), variantId: null },
   ...{ options: [], extras: [] },

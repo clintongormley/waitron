@@ -2,11 +2,17 @@ import { guestOrderHost } from "../scripts/a1751/guest-order-host.js";
 import { installationFixture } from "../test/cloud-installation-fixture.js";
 import { seedModuleSettings } from "../test/module-settings.js";
 import { loadKeyRing } from "@waitron/credentials";
-import { saveCloudVenueId, stampDeployment, withTransaction } from "@waitron/db";
+import {
+  floorZones,
+  saveCloudVenueId,
+  saveSettings,
+  stampDeployment,
+  withTransaction,
+} from "@waitron/db";
 import { seedPerson, seedZone } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { dirname, join } from "node:path";
 import { mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { request } from "node:https";
@@ -19,7 +25,7 @@ import {
   saveCustomerMenuOnlineSettings,
   writeContentLanguages,
 } from "@waitron/menu";
-import { replaceMenuWeek, saveMenuPeriod } from "@waitron/venue-service";
+import { COLLECTION_SETTINGS, replaceMenuWeek, saveMenuPeriod } from "@waitron/venue-service";
 import * as cloudClient from "./cloud-client.js";
 import type { Hono } from "hono";
 import { expect, it, vi } from "vitest";
@@ -215,6 +221,23 @@ async function expectGuestBoot(
           1,
         );
       }
+      if (!ordering && guestConfigured) {
+        await tx
+          .update(floorZones)
+          .set({ orderStart: "counter" })
+          .where(eq(floorZones.id, zone.id));
+        await saveSettings(tx, COLLECTION_SETTINGS, {
+          personId: person,
+          expectedRevision: 0,
+          doc: {
+            enabled: true,
+            zoneId: zone.id,
+            preparationMinutes: 15,
+            intervalMinutes: 15,
+            limit: 2,
+          },
+        });
+      }
       await saveCustomerMenuOnlineSettings(tx, menu.id, {
         enabled: true,
         address: "lunch",
@@ -362,6 +385,7 @@ async function expectGuestBoot(
       });
       const post = (body: string, changes = {}) =>
         read(check, "POST", { ...headers, ...changes }, body);
+      expect((await read("/_order/collect")).status).toBe(200);
       expect((await read(check, "POST")).status).toBe(403);
       expect((await post(payload, { Origin: "null" })).status).toBe(403);
       expect((await post(payload, { Authorization: "Bearer " + visitor.code })).status).toBe(401);
@@ -382,6 +406,7 @@ async function expectGuestBoot(
       const live = await read("/_order/api/live/collect");
       expect(JSON.parse(live.body).ordering.state).toBe("off");
     } else {
+      expect((await read("/_order/collect")).status).toBe(404);
       expect((await read(check, "POST")).status).toBe(404);
       expect((await read("/_order/api/orders", "POST")).status).toBe(404);
       expect((await read("/_order/api/live/collect")).status).toBe(404);

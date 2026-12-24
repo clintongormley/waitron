@@ -596,6 +596,12 @@ export function createCustomerMenuApp(
         const bytes = await view.readPhoto(pathname);
         return bytes === null ? c.notFound() : reply(bytes, "image/webp", LONG_CACHE);
       }
+      if (pathname === "/" && collection) {
+        const live = await collection.live();
+        if (!serving()) return unavailable();
+        if (object(live) && object(live.ordering) && live.ordering.state !== "off")
+          return c.body(null, 302, { Location: "/_order/collect" });
+      }
       const { menus, previews, venueName } = await view.read();
       if (!serving()) return c.body(null, 503);
       if (pathname === "/") {
