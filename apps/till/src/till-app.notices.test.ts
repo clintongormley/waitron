@@ -228,9 +228,23 @@ describe("the staff notices an open till keeps", () => {
     },
   );
 
-  it.each(["before", "after"])(
-    "keeps a failed Accept visible when the order disappears %s the reply",
-    async (when) => {
+  it.each([
+    ["before", "unknown", en["table.error"]],
+    ["after", "unknown", en["table.error"]],
+    ["before", "visit.ended", "This visit has ended."],
+    ["after", "order.not_waiting", "This order is no longer waiting for approval."],
+    ["after", "order.changed", "The order has changed."],
+    ["after", "bill.closed", "This bill is closed."],
+    ["after", "bill.payment_in_progress", "A card payment is in progress on this bill."],
+    ["after", "bill.limit_reached", "The bill has reached its limit."],
+    ["after", "table.not_open", "This table is closed to online orders."],
+    ["after", "ordering.not_open", "Online ordering is closed."],
+    ["after", "table.seated", "Guests are already seated at this table."],
+    ["after", "table.guests_needed", "The number of guests is missing."],
+    ["after", "pass.invalid", "The guest’s table link is invalid."],
+  ] as const)(
+    "keeps a failed Accept visible when the order disappears %s the reply (%s)",
+    async (when, code, message) => {
       const { el, api } = await mountAtPin(vi.fn().mockResolvedValue(withNotices([])));
       const reply = deferred<Response>();
       let orders = [waiting];
@@ -251,11 +265,11 @@ describe("the staff notices an open till keeps", () => {
       await userEvent.click(dialog.querySelector('[data-answer="accept"]')!);
       orders = [];
       if (when === "before") await poll(el);
-      reply.resolve(Response.json({ error: "unknown" }, { status: 409 }));
+      reply.resolve(Response.json({ error: { code } }, { status: 409 }));
       await settle(el);
       if (when === "after") await poll(el);
       expect(dialog.isConnected).toBe(true);
-      expect(dialog.shadowRoot?.textContent).toContain(en["table.error"]);
+      expect(dialog.shadowRoot?.textContent).toContain(message);
       expect(dialog.querySelector("[data-answer]")).toBeNull();
       const close = dialog.querySelector('wt-button[slot="cancel"]')!;
       expect(close.textContent).toContain(en["table.submitted_close"]);
