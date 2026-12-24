@@ -143,7 +143,7 @@ The prototype added 111 lines of product code. **The owner lands it**, as the de
 
 Land-check:
 product: 90-170
-tests: 110-260
+tests: 110-330
 files:
 - apps/server/src/bill-payments-loop.test.ts
 - apps/server/src/collection-release.ts

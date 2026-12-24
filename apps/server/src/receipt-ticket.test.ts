@@ -4343,7 +4343,7 @@ describe("simplified receipt: price each and rate letters", () => {
   });
 
   const ham = {
-    descriptions: { "es-ES": "Jamón" },
+    descriptions: { "es-ES": "Ham" },
     unitName: { "es-ES": "kg" },
     hardwareUnit: "kg" as const,
     unitPriceGross: "90.00",
@@ -4357,14 +4357,15 @@ describe("simplified receipt: price each and rate letters", () => {
           ...ham,
           quantity: "0.2",
           gross: "16.20",
+          unitPriceGross: "81.00",
           listGross: "18.00",
           listUnitPriceGross: "90.00",
           adjustments: [{ kind: "discount", percentBp: 1000, amount: "1.80" }],
         },
       ]),
     );
-    expect(lineWith(lines, "Jamón")).toMatch(/^Jamón 200 g +18,00$/u);
-    expect(lineAfter(lines, "Jamón")).toMatch(/^ +90,00 € \/ kg$/u);
+    expect(lineWith(lines, "Ham")).toMatch(/^Ham 200 g +18,00$/u);
+    expect(lineAfter(lines, "Ham")).toMatch(/^ +90,00 € \/ kg$/u);
     expect(lineAfter(lines, "90,00 € / kg")).toMatch(/^ +Descuento 10 % +-1,80$/u);
   });
 
@@ -4375,7 +4376,7 @@ describe("simplified receipt: price each and rate letters", () => {
         corrects: { invoiceNumber: "T-2026-000041", issuedAt: "2026-10-14T20:00:00.000Z" },
       }),
     );
-    expect(lineWith(lines, "Jamón")).toMatch(/^Jamón -350 g +-31,50$/u);
+    expect(lineWith(lines, "Ham")).toMatch(/^Ham -350 g +-31,50$/u);
     expect(lines.join("\n")).not.toContain("/ kg");
   });
 
