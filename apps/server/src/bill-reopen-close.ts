@@ -192,7 +192,8 @@ export async function closeReopenedBill(
 
 /**
  * Closes the open reopening of `billId`: `unchanged`, sending nothing, when there is nothing to
- * file; otherwise its correction is delivered as {@link closeAndDeliverReopenedBill} does.
+ * file; otherwise its correction is delivered as {@link closeAndDeliverReopenedBill} does. `asked`
+ * is {@link SourceClosing}'s.
  */
 export async function closeSettledReopenedBill(
   tx: Transaction,
@@ -200,9 +201,17 @@ export async function closeSettledReopenedBill(
   cfg: DeviceRequestConfig,
   billId: string,
   personId: string | null,
+  asked: boolean,
 ): Promise<void> {
-  await closeAndDeliverReopenedBill(tx, deps, cfg, billId, personId, (changed, emailing) =>
-    !changed ? "unchanged" : emailing ? "emailed" : "printed",
+  await closeAndDeliverReopenedBill(
+    tx,
+    deps,
+    cfg,
+    billId,
+    personId,
+    (changed, emailing) => (!changed ? "unchanged" : emailing ? "emailed" : "printed"),
+    undefined,
+    { asked },
   );
 }
 
@@ -373,7 +382,7 @@ export async function closeReopenedBillFirst(
   personId: string,
 ): Promise<void> {
   await refuseClosing(tx, billId, personId);
-  await closeSettledReopenedBill(tx, deps, cfg, billId, personId);
+  await closeSettledReopenedBill(tx, deps, cfg, billId, personId, true);
 }
 
 /** The address `chosen` names, or with no choice {@link readCloseDelivery}'s, when this box can
@@ -400,7 +409,8 @@ export interface CorrectionDue {
 
 /**
  * The correction due on `billId`, its address only with `showAddress`. Undefined for a bill not
- * reopened, one unchanged since its last close, and one whose change is refused.
+ * reopened, one unchanged since its last close, and one whose change is refused. A discount that no
+ * longer holds is not refused: the refund this is read for closes the bill with it as it stands.
  * Working it out writes the bill's discounts, so all of it is undone.
  */
 export async function readCorrectionDue(
@@ -416,7 +426,7 @@ export async function readCorrectionDue(
       if (!(await isReopenedIn(tx, null, billId))) return undefined;
       if (
         (await holdsADish(tx, billId)) &&
-        !(await changeSinceLastClose(tx, deps, cfg, billId)).changed
+        !(await changeSinceLastClose(tx, deps, cfg, billId, { asked: false })).changed
       )
         return undefined;
       const { id } = (await readOrderInvoice(tx, billId))!;

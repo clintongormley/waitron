@@ -296,7 +296,7 @@ async function finish(
         ticked.sort((a, b) => rank.get(a.lineId)! - rank.get(b.lineId)!);
       }
       for (const dish of ticked) await cancel(dish, "remove_charge");
-      await closeSettledReopenedBill(tx, deps, deviceCfg, billId, args.operatorId);
+      await closeSettledReopenedBill(tx, deps, deviceCfg, billId, args.operatorId, true);
     }
     const money = await closedBillMoney(tx, [...reopened.keys()]);
     for (const billId of reopened.keys()) {

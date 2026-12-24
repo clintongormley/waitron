@@ -133,5 +133,5 @@ export async function correctBillOfAdvance(
   const billId = (await ticketTakingOff(tx, saleId))?.unpaidBillId;
   if (!billId) return;
   await reopenForAdvance(tx, deps, billId, who);
-  await closeSettledReopenedBill(tx, deps, cfg, billId, who.requestedBy);
+  await closeSettledReopenedBill(tx, deps, cfg, billId, who.requestedBy, false);
 }

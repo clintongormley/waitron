@@ -36,7 +36,7 @@ import {
 import { namedAsHeld } from "./bill-discounts-crystallise.js";
 import { discountViewsOf } from "./bill-discounts-list.js";
 import { readHeldBillDiscounts } from "./bill-discounts-read.js";
-import { coversBill, fundsOf } from "./bill-payment-rows.js";
+import { fundsOf, paysOff } from "./bill-payment-rows.js";
 import {
   beginReaderBillPayment,
   collectBegunReaderPayment,
@@ -932,8 +932,8 @@ async function previewIn(
       },
       { tipsEnabled: doc.tipsEnabled },
     );
-    if (coversBill(payable, funds, allocated.applied))
-      await checkCoveringPayment(tx, deps, cfg, billId, advances, figures);
+    if (paysOff(funds, allocated.applied))
+      await checkCoveringPayment(tx, deps, cfg, billId, { payable, advances, figures });
     const discounts = figures.discounts;
     return {
       total: money(total),
