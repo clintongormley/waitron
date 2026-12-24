@@ -52,12 +52,12 @@ unrecognised or invalid saved state for diagnosis. Do not erase it to force a ve
 
 ## Recover through setup
 
-Start a fresh recovery in setup on the qualified build. Setup lists the copies checked for this
-build's verification target. It selects the copy named in Cloud approval, or the newest checked
-copy when approval named none. The box itself also accepts a copy checked by another
+Start a fresh recovery in setup on the qualified build. Setup lists the checked copies
+this build can take. It selects the copy named in Cloud approval, or the newest checked
+copy when approval named none. A copy may have been checked by another
 build whose migrations are the same, or fewer in some modules
-([the rule and its limits](../developers/conventions-data.md#backup-data-verification-has-a-separate-authority-boundary)),
-but Cloud does not offer one yet (D760). Check the selected copy’s date and time before you review it.
+([the rule and its limits](../developers/conventions-data.md#backup-data-verification-has-a-separate-authority-boundary)).
+Check the selected copy’s date and time before you review it.
 If the list is empty, [check which build the verifier is pinned to](#pin-the-build-you-will-run)
 and choose **Check approval** when a checked copy is available.
 

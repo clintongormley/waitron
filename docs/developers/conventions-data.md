@@ -5970,7 +5970,8 @@ and saves the checker's beside it. A higher count proves nothing about the conte
 and placement still refuse a copy holding a migration this box does not ship
 (`provisioning.database_ahead`). While a module has at most one migration (measured 23 December
 2026), a release that rebuilds that migration in place keeps its count and is refused. Cloud
-offers only exact matches until its half of D760 lands.
+applies the same rule before it offers a copy (`takesCopyCheckedBy`, waitron-cloud
+`packages/backups/src/recovery-v2.ts`, #1733): change both together.
 
 An ordinary archive restore ignores a recognised v1 Cloud cache: its key or file permissions
 cannot establish a target-bound approval. A saved v2 operation still requires its complete binding

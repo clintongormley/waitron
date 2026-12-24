@@ -60,7 +60,8 @@ compliance”.
   nothing to the size of the synthetic representative year in
   [the measurements](setup.md#qualify-year-sized-cloud-backups-and-revisit-incremental-copies-with-venue-measurements):
   3,305,828,352 bytes compacted and 1,001,932,236 after gzip. No real venue has been measured.
-  An email to Waitron when a backup reaches 256 MB is planned in Cloud (D760). What happens at
+  Cloud emails Waitron when a backup passes 256 MB, where an operator account is set
+  (waitron-cloud #1729). What happens at
   the limits is not decided. A664 above is what would stop the data growing.
 
 ## libvips is LGPL-3.0-or-later
