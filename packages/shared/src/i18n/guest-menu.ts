@@ -38,6 +38,7 @@ billNumber|Bill {n}|Cuenta {n}|Compte {n}|Conta {n}
 orderAgain|Order again|Repetir pedido|Repeteix la comanda|Repetir pedido
 dishesMissing|Some dishes are no longer available.|Algunos platos ya no están disponibles.|Alguns plats ja no estan disponibles.|Algúns pratos xa non están dispoñibles.
 collectionName|Name|Nombre|Nom|Nome
+receiptUnavailable|Receipt email is unavailable.|No se puede enviar el recibo por correo electrónico.|No es pot enviar el rebut per correu electrònic.|Non se pode enviar o recibo por correo electrónico.
 receiptEmail|Email, for your receipt|Correo electrónico para el recibo|Correu electrònic per al rebut|Correo electrónico para o recibo
 nameRequired|Name is required.|Falta el nombre.|Falta el nom.|Falta o nome.
 invalidEmail|Invalid email address.|Correo electrónico no válido.|Correu electrònic no vàlid.|Correo electrónico non válido.
