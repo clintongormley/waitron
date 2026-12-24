@@ -9,6 +9,7 @@ import { businessDayAt, nodeId, saleId } from "@waitron/shared";
 import { cancelBillDirectly } from "./testing/cancel-bill.js";
 import { specDeps } from "./testing/set-menu-spec-fixture.js";
 import { overridePinAttempts } from "./till-request-fields.js";
+import { clockAt } from "./testing/deferred-close-fixture.js";
 import { clockDayAfter } from "./testing/later-sale-date-fixture.js";
 import { reopenBills, setupReopenVenue, type ReopenVenue } from "./testing/reopened-bill-venue.js";
 import "./errors.js";
@@ -133,6 +134,34 @@ it("keeps a free removal off the next day when the next day's close files nothin
   await reopen(billId);
   expect((await close(billId)).saleId).toBeNull();
   expect(await report(later.now().instant)).toEqual({});
+});
+
+it("counts each of three free portions off once when they leave on different days", async () => {
+  const { venue } = current.spec;
+  const { billId } = await taken("Rice pot", ["Toast", "3"]);
+  await run((tx) =>
+    tx
+      .update(workingOrderLines)
+      .set({ unitPriceGross: 0, lineTotal: 0 })
+      .where(
+        and(eq(workingOrderLines.workingOrderId, billId), eq(workingOrderLines.name, "Toast")),
+      ),
+  );
+  await print(billId);
+  const original = venue.clock.now().instant;
+  using clock = vi.spyOn(venue.clock, "now");
+  const days: Date[] = [];
+  for (const day of [1, 2]) {
+    const later = clockAt(original.getTime() + day * 24 * 3600_000);
+    clock.mockImplementation(() => later.now());
+    days.push(later.now().instant);
+    await reopen(billId);
+    await takeOff((await linesOfBill(billId)).find((line) => line.name === "Toast")!.id);
+    expect((await close(billId)).saleId).not.toBeNull();
+  }
+
+  expect(await report(original)).toEqual({ Toast: "3.000", "Rice pot": "1.000" });
+  for (const day of days) expect(await report(day)).toEqual({ Toast: "-1.000" });
 });
 
 async function manager() {

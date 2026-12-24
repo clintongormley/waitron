@@ -20,6 +20,11 @@ function lineMoney(row: SQL): SQL {
   end`;
 }
 
+// What a correction takes of the row it names: money, or portions when the row was charged nothing.
+function lineBalance(row: SQL): SQL {
+  return sql`case when ${lineMoney(sql`il`)} = 0 then ${row}.quantity else ${lineMoney(row)} end`;
+}
+
 // The largest portions cost one extra cent each. Count the fewest portions covering
 // the balance, largest first. A discount worth a portion looks like a return.
 function kept(balance: SQL): SQL {
@@ -99,7 +104,8 @@ async function closedBills(
  * its own quantity, signed. For bills selected by closedBills, the change in dishes
  * replaces the quantities on closing corrections, leaving their money intact.
  * Other linked corrections count the change in portions kept at issue time,
- * excluding corrections already void then. Measured or fractional quantities
+ * excluding corrections already void then. A row charged nothing loses the portions each
+ * correction names, never more than it had. Measured or fractional quantities
  * round to the nearest thousandth, halves away from zero. A later void reverses that change.
  * Voiding an earlier correction does not recalculate later ones, so their rounded changes
  * can leave the wrong count. The till voids the bill's invoice (cancelBill), not corrections.
@@ -213,10 +219,10 @@ export async function computeTopSellers(
       select l.sale_id, l.name, l.variant_name, l.sign, l.quantity,
         l.line_total - coalesce(m.net, 0) as line_total,
         il.quantity as line_quantity, il.unit_precision,
-        ${lineMoney(sql`il`)} as line_money,
-        ${lineMoney(sql`l`)} as own,
+        ${lineBalance(sql`il`)} as line_balance,
+        ${lineBalance(sql`l`)} as own,
         case when il.id is not null then (
-          select sum(${lineMoney(sql`cl`)})
+          select sum(${lineBalance(sql`cl`)})
           from sales cs
           join sale_lines cl on cl.sale_id = cs.id
           where (cs.corrects_sale_id = ds.corrects_sale_id or cs.corrects_sale_id = dt.corrects_sale_id)
@@ -238,19 +244,18 @@ export async function computeTopSellers(
         and original.sale_id = ${originalSale} and original.line_no = il.line_no
     ),
     balances as (
-      select *, abs(line_money) as price,
-        abs(line_money) / (abs(line_quantity) / 1000) as portion,
-        abs(line_money) % (abs(line_quantity) / 1000) as extra,
-        abs(line_money) + sign(line_money) * coalesce(earlier, 0) as prior,
-        abs(line_money) + sign(line_money) * (coalesce(earlier, 0) + own) as remaining
+      select *, abs(line_balance) as price,
+        abs(line_balance) / (abs(line_quantity) / 1000) as portion,
+        abs(line_balance) % (abs(line_quantity) / 1000) as extra,
+        abs(line_balance) + sign(line_balance) * coalesce(earlier, 0) as prior,
+        abs(line_balance) + sign(line_balance) * (coalesce(earlier, 0) + own) as remaining
       from counted
     ),
     scoped as (
       select name, variant_name,
         sign * case
           when sale_id in (select id from closing_sales) then 0
-          when line_money is null then quantity
-          when line_money = 0 then case when earlier is null then -line_quantity else 0 end
+          when line_balance is null then quantity
           else ${kept(sql`remaining`)} - ${kept(sql`prior`)}
         end as quantity,
         sign * line_total as line_total
