@@ -473,6 +473,16 @@ describe("workOutBillDiscounts: weighed lines and shares of a bill", () => {
     expect(rowsOf(worked(result, "three"))).toEqual({ ham: ["2000@299"] });
   });
 
+  it("takes an amount off millilitres to the cent, in two rows, as it does countable units", () => {
+    // One cent off every one of the 200 ml would be 2.00, so a single row could take nothing.
+    const result = workOutBillDiscounts(
+      [line("wine", 1, 9, { quantity: 200_000 })],
+      [amount("one", on("wine"), 100, 1)],
+    );
+    expect(worked(result, "one")).toMatchObject({ holds: "yes", takes: 100 });
+    expect(rowsOf(worked(result, "one"))).toEqual({ wine: ["100000@9", "100000@8"] });
+  });
+
   it("makes a line Free at a zero price even when its total was already nothing", () => {
     const result = workOutBillDiscounts(
       [line("salt", 1, 1, { quantity: 100, unitPrecision: 3 })],
