@@ -2394,9 +2394,10 @@ describe("replacing a full invoice AEAT refused for a future date", () => {
       const { screen } = await mountFull(request);
       const details = await openDetails(screen);
       const panel = flat(details.querySelector(".put-right"));
-      expect(panel).toContain(
-        "La AEAT rechazó esta rectificación porque su fecha era futura. Waitron la emite de nuevo, con fecha de hoy.",
+      expect(flat(details.querySelector("[data-test=put-right-intro]"))).toBe(
+        "La AEAT rechazó esta rectificación porque su fecha era futura.",
       );
+      expect(panel).toContain("La rectificación rechazada se queda como está.");
       expect(panel).toContain(
         `Waitron emitirá de nuevo la rectificación T1/41 del ${calendar("2026-11-21")}, con fecha ${calendar(deviceDay())}.`,
       );

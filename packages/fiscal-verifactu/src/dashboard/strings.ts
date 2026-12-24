@@ -271,7 +271,7 @@ const en = {
   "fiscal_filing.put_right.replace.intro_full":
     "AEAT refused this full invoice because its date was in the future. Give the day the sale really happened, and Waitron issues a replacement corrective invoice for it, naming the same customer.",
   "fiscal_filing.put_right.replace.intro_correction":
-    "AEAT refused this correction because its date was in the future. Waitron issues it again, dated today.",
+    "AEAT refused this correction because its date was in the future.",
   "fiscal_filing.put_right.replace.confirm_correction":
     "Waitron will issue correction {number} of {date} again, dated {today}.",
   "fiscal_filing.put_right.replace.day": "Day the sale really happened",
@@ -288,6 +288,8 @@ const en = {
     "The box cannot date a replacement now, so nothing can be sent.",
   "fiscal_filing.put_right.replace.order":
     "It goes to AEAT after any earlier invoices Waitron is holding back. The refused invoice stays as it is.",
+  "fiscal_filing.put_right.replace.order_correction":
+    "It goes to AEAT after any earlier invoices Waitron is holding back. The refused correction stays as it is.",
   "fiscal_filing.put_right.replace.day_differs":
     "The box's date, {server}, and the venue's date by this device's clock, {device}, differ.",
   "fiscal_filing.put_right.replace.send": "Send the replacement",
@@ -702,7 +704,7 @@ const es: Record<AeatCertificateKey, string> = {
   "fiscal_filing.put_right.replace.intro_full":
     "La AEAT rechazó esta factura completa porque su fecha era futura. Indica el día en que se hizo de verdad la venta y Waitron emite una factura rectificativa que la sustituye, a nombre del mismo cliente.",
   "fiscal_filing.put_right.replace.intro_correction":
-    "La AEAT rechazó esta rectificación porque su fecha era futura. Waitron la emite de nuevo, con fecha de hoy.",
+    "La AEAT rechazó esta rectificación porque su fecha era futura.",
   "fiscal_filing.put_right.replace.confirm_correction":
     "Waitron emitirá de nuevo la rectificación {number} del {date}, con fecha {today}.",
   "fiscal_filing.put_right.replace.day": "Día en que se hizo de verdad la venta",
@@ -719,6 +721,8 @@ const es: Record<AeatCertificateKey, string> = {
     "El servidor no puede fechar una factura rectificativa ahora, así que no se puede enviar nada.",
   "fiscal_filing.put_right.replace.order":
     "Se envía a la AEAT después de las facturas anteriores que Waitron tenga detenidas. La factura rechazada se queda como está.",
+  "fiscal_filing.put_right.replace.order_correction":
+    "Se envía a la AEAT después de las facturas anteriores que Waitron tenga detenidas. La rectificación rechazada se queda como está.",
   "fiscal_filing.put_right.replace.day_differs":
     "La fecha del servidor, {server}, y la del local según el reloj de este dispositivo, {device}, no coinciden.",
   "fiscal_filing.put_right.replace.send": "Enviar el rectificativo",

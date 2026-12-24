@@ -271,7 +271,7 @@ export const gl: Record<AeatCertificateKey, string> = {
   "fiscal_filing.put_right.replace.intro_full":
     "A AEAT rexeitou esta factura completa porque tiña unha data futura. Indica o día real da venda e Waitron emitirá unha factura rectificativa por substitución a nome do mesmo cliente.",
   "fiscal_filing.put_right.replace.intro_correction":
-    "A AEAT rexeitou esta rectificación porque tiña unha data futura. Waitron volverá emitila, con data de hoxe.",
+    "A AEAT rexeitou esta rectificación porque tiña unha data futura.",
   "fiscal_filing.put_right.replace.confirm_correction":
     "Waitron volverá emitir a rectificación {number} do {date}, con data do {today}.",
   "fiscal_filing.put_right.replace.day": "Día real da venda",
@@ -288,6 +288,8 @@ export const gl: Record<AeatCertificateKey, string> = {
     "O servidor non pode asignar agora unha data á substitución. Non se pode enviar nada.",
   "fiscal_filing.put_right.replace.order":
     "Enviarase á AEAT despois das facturas anteriores que Waitron teña retidas. A factura rexeitada non cambia.",
+  "fiscal_filing.put_right.replace.order_correction":
+    "Enviarase á AEAT despois das facturas anteriores que Waitron teña retidas. A rectificación rexeitada non cambia.",
   "fiscal_filing.put_right.replace.day_differs":
     "A data do servidor, {server}, non coincide coa data do local segundo o reloxo deste dispositivo, {device}.",
   "fiscal_filing.put_right.replace.send": "Envía a substitución",

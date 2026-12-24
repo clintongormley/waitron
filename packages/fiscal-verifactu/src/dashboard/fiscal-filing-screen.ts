@@ -1023,7 +1023,7 @@ export class FiscalFilingScreen extends LitElement {
                   today: calendarDay(today),
                 })}
               </p>
-              <p>${t("fiscal_filing.put_right.replace.order")}</p>
+              <p>${t(`fiscal_filing.put_right.replace.order${repeats ? "_correction" : ""}`)}</p>
             </div>`
       }
     </section>`;
