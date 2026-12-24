@@ -1,6 +1,6 @@
 # A2333 · Give back more of the same advance while its bill is reopened
 
-Branch `fix/c-a2333-second-advance-refund`, planned from main `280095271b`, built on `8d1751f747` (A2327, #7048, not landed). One pull request. FISCAL: lane L reads it, the owner lands it.
+Branch `fix/c-a2333-second-advance-refund`, planned from main `280095271b`, built on `f456a40995` (A2327, #7048, not landed). One pull request. FISCAL: lane L reads it, the owner lands it.
 "Advance" = a payment with its own receipt, later taken off the table's bill. "Ran" = run on main today. "Read" = code only.
 
 ## Outcome
@@ -21,8 +21,21 @@ Built on A2327, which files both corrections at once for a refund at a printed, 
 - **`tender-refund-reservation.ts` needed no change:** its `correctionRead` carries what the joined refund may take, and that the filing checks have run.
 - **No refusal of its own for a pending refund** in `reopened-advance-correction.ts`: on a reopened bill the refund route refuses `bill.refund_in_progress` before it gets there (`refusePaymentInFlight`).
 - **`correctionLeft` and the view:** the view uses `correctionLeft`, so one place keeps `left` from going below 0.
-- **Not proved by a test:** that the opening checks are given what is already back plus the new amount, not the new amount alone. With the new amount alone every test here still passes, because the check on what the advance holds refuses first.
-- **Lines:** more than planned. About 30 of the product lines are the function that moved to its own file; the rest of the excess is reading what waits in an advance's open correction and the comments. The core tests came back with the helpers they were written with.
+- **What is already back plus the new amount** is what the opening checks are given. The test "refuses more than the bill's excess, and more than the advance holds" fails when they are given the new amount alone.
+
+- **Lines added against `f456a40995`:** 182 of product, 606 of tests (`git diff --numstat`). The plan first allowed 40-130 and 180-380. About 30 of the product lines are the function that moved to its own file, and 28 are in the goodwill check's two files. The sizes at the end are what was built; the watcher has not cleared them.
+
+## After the review (24 December)
+
+- **A bill holding goodwill could become impossible to close.** A cut that takes a dish below the goodwill given on it must be refused when made (`refuseGoodwillGivenAway`). The check tried the close and ignored every refusal but its own, so another refusal that came first hid it. Four did, each run through the till's routes and each with a test that failed first:
+  - an advance's correction is waiting (`advance.correction_open`);
+  - the bill comes to less than its advances (`advance.exceeds_bill`);
+  - a discount is more than the rest of the bill (`adjustment.no_longer_applies`), with no advance at all;
+  - a held dish has gone off sale (`product.unavailable`), with no advance at all.
+
+  The first two share one cause with random seeds 535723, 1409724 and 527804. The check now compares the dishes alone (`dishesOnly` in `changeSinceLastClose`).
+- **The advances are left out of both sides.** Left out of the new side only, as the review's own fix did, a €1.00 cut on a wine was refused for soups nobody had touched, whose three rows come to a cent less before VAT than the receipt's one row. A test holds that case.
+- **Removed:** the lowered `refundable` figure in `bill-balance.ts`, which nothing reads for an advance, and the second check of what the advance holds. Asking for more than it holds now answers 409 `sale.correction_amount_invalid`, as a first refund does.
 
 ## Reuse search
 
@@ -47,9 +60,9 @@ A joined refund meets every check the first one met (`checkCorrectionOpenable`),
 | File | Change |
 | --- | --- |
 | `apps/server/src/bill-refunds.ts` | A further refund of a reopened advance joins the open correction instead of opening another. Delete the check that a first refund must leave no more than the other payments hold (`left > 0`, "Each advance can have only one open correction") |
-| `apps/server/src/reopened-advance-correction.ts` (new) | `openReopenedAdvanceCorrection` moves here, because `invoice-corrections.ts` is at 997 of 1,000 lines. It finds the open correction first. For it, in this order: refuse while one of its refunds is pending; refuse `bill.refund_exceeds_payment` when the advance holds less than the new amount, naming what it holds; then the opening checks for what is already back **plus** the new amount |
+| `apps/server/src/reopened-advance-correction.ts` (new) | `openReopenedAdvanceCorrection` moves here, because `invoice-corrections.ts` is at 997 of 1,000 lines. It finds the open correction first, and runs the opening checks for what is already back **plus** the new amount |
 | `apps/server/src/invoice-corrections.ts` | The opening checks take a joined refund. The view's `left` never goes below 0, and its `gross` is never less than completed plus pending |
-| `apps/server/src/bill-balance.ts` | What an advance shows as refundable leaves out the refunds waiting in its open correction. Today it still shows the whole advance after a refund. `netApplied` itself does not change: the bill's money reads it, and `waitingAdvanceRefundSql` counts the same refunds |
+| `apps/server/src/bill-reopen-change.ts`, `working-order-invoice.ts` | The goodwill check compares the dishes alone, so no other refusal hides it |
 | `apps/server/src/invoice-correction-legs.ts` | `correctionLeft` never below 0. The leg check is told that the filing checks have run and how much the joined refund may take |
 | `apps/server/src/bill-advances.ts` | `refuseBelowAdvances`: delete the part that refuses a discount or cancellation because a correction is waiting. A booking's money is still protected (`advance.exceeds_bill`) |
 | `apps/server/src/reopened-bill-settle.ts`, `invoice-correction-alerts.ts` | "All the money is back" becomes completed **at least** `gross`; the alert names what was really given back |
@@ -91,11 +104,11 @@ In `apps/server/src/reopened-bill-money.test.ts` (or a new file beside it) throu
 | Whole advance given back in two refunds | closes, with a dish cut; if nothing else on the bill changed, #6999 (open) is what lets it close |
 | Background check between the two refunds | files nothing |
 | Core: two completed refunds summing to the amount; one of them pending; the amount of one alone; more than the sum | accepted; refused `no_advance_refund` three times |
-| **Still refused:** more than the bill's excess; more than the advance holds; on a closed bill's advance | `bill.overpaid_changed`; `bill.refund_exceeds_payment` naming what is left; as today |
-| What the bill shows for the advance after each refund, and while one is pending | refundable falls by what is back or pending; what the bill is overpaid does not change |
+| **Still refused:** more than the bill's excess; more than the advance holds; on a closed bill's advance | `bill.overpaid_changed`; `sale.correction_amount_invalid`; as today |
+| A cut below a dish's goodwill, in each of the four states above; an allowed cut while a correction waits (`bill-reopen-goodwill.test.ts`) | refused `bill.dish_holds_goodwill`; accepted, and the bill closes |
 | A receipt that can no longer be corrected after the first refund | the second is refused before money moves |
 
-Then lane L's random sequences (scripts in `~/waitron-campaign-c/receipts/a2327/prototype/`): 110 from 990017 and 110 with tables from 5150, before and after.
+Then lane L's random sequences (scripts in `~/waitron-campaign-c/receipts/a2327/prototype/`): 110 from 990017 and 110 with tables from 5150, before and after. After the review's fixes, on the final code: 110 and 110 passed.
 
 ## Changed test checks
 
@@ -110,7 +123,8 @@ Golden huella and inmutabilidad stay unedited.
 
 ## Limits
 
-- `bill.dish_holds_goodwill` can still refuse a close after goodwill given before the reopening. That fault is on main (seed 527804). Seed 535723 now ends the same way, for a reason of its own (ran, 24 December, by hand, on `8d1751f747` and on this branch): a discount below what goodwill took off a dish is refused when it is made, but **accepted while an advance's correction waits**, and the bill then cannot close. Both commits accept that discount. Before, the bill then refused the rest of the advance (`invoice_correction.already_open`) and stayed overpaid; now it gives the rest back and stays reopened at 0.00. This branch reaches it more often, since a first refund may now be for part of the excess. Not fixed here.
+- The till works out what an advance has left from the server's `left`, which does not leave out a refund waiting for the close. Nothing offers that refund yet; correct `left` when the till step is built.
+- The check on goodwill can still be missed in one state found: the box's clock reads before 28 October 2024, so the check cannot price the bill (`clock.unusable`; run with that refusal forced). Read, not run: `vat_rate.unavailable`, when a dish has no VAT rate. `sale.correction_unsupported` and `sale.correction_history_unusable` also come first, but there the close itself is refused for the same reason. Not fixed here.
 - The alert for a refused close keeps the amount of the first refusal if more is given back later. It clears when the correction files.
 - #6999 also changes `record-correction.ts`; whichever lands second rebases.
 - A real card, a real browser and the papers were not tried when this was written.
@@ -118,12 +132,14 @@ Golden huella and inmutabilidad stay unedited.
 
 ```
 Land-check:
-product: 40-215
-tests: 180-480
+product: 150-200
+tests: 550-650
 files:
 - apps/server/src/reopened-advance-correction.ts
 - apps/server/src/advance-reopening.ts
-- apps/server/src/bill-balance.ts
+- apps/server/src/bill-reopen-change.ts
+- apps/server/src/bill-reopen-goodwill.test.ts
+- apps/server/src/working-order-invoice.ts
 - packages/core/src/correction-reopen.ts
 - packages/core/src/record-correction*.test.ts
 - packages/core/src/record-correction.ts
@@ -134,7 +150,6 @@ files:
 - apps/server/src/invoice-correction-alerts.ts
 - apps/server/src/reopened-bill-settle.ts
 - apps/server/src/reopened-*.test.ts
-- apps/server/src/tender-refund-sends.ts
-- apps/server/src/tender-refund-reservation.ts
 - docs/superpowers/plans/2026-12-24-c-a2333-second-advance-refund.md
+- docs/superpowers/plans/2026-12-08-f-overpaid-advance-correction.md
 ```
