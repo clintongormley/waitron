@@ -1815,3 +1815,16 @@ it("serves the private order only with a bearer key and never caches it", async 
   expect(closed.status).toBe(410);
   expect(await closed.json()).toEqual({ error: { code: "order.closed", params: {} } });
 });
+
+it("opens collection without a table pass only on a collection host", async () => {
+  const { app, make } = await collectionApp();
+  const url = "/_order/collect";
+  expect((await ask(await make(), url)).status).toBe(404);
+  const page = await ask(app, url);
+  expect(page.status).toBe(200);
+  expect(page.headers.get("cache-control")).toBe("no-store");
+  const body = await page.text();
+  expect(body).toContain('"place":"collect"');
+  expect(body).toContain('"label":"Collection"');
+  expect(body).not.toContain('"pass":');
+});

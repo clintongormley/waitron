@@ -172,7 +172,7 @@ it("gives each order the state it is in now, also when its send is repeated", as
       cancelUntil: null,
       refunded: null,
       payment: null,
-      venue: { name: "Sala", address: "Calle Mayor 1" },
+      venue: { name: "Sala", address: "Calle Mayor 1, 28013 Madrid" },
       ...expected,
     });
     expect.soft(JSON.stringify(shown), name).not.toMatch(/Sam|example\.org/);
@@ -255,7 +255,7 @@ it("answers a sent order, and its repeat, with the same key and the order as it 
 
 it("says what can be collected before opening, open, closed and off, in one read for every phone", async () => {
   const [department] = await suite.db.select().from(departments);
-  const venue = { name: "Sala", address: "Calle Mayor 1", phone: "922 123 456" };
+  const venue = { name: "Sala", address: "Calle Mayor 1, 28013 Madrid", phone: "922 123 456" };
   await seedDepartmentReceipt(suite.db, department!.id, { phone: venue.phone });
   const { menuId, period } = lunch;
   const [noon, evening, soup] = await withTransaction(suite.db, async (tx) => {
@@ -316,6 +316,7 @@ it("says what can be collected before opening, open, closed and off, in one read
     vi.setSystemTime(at(clock));
     const [one, two] = await Promise.all([live(), live()]);
     expect.soft(two, clock).toBe(one);
+    expect.soft(one.menus[0]?.names.es).toBe("Test offers");
     expect.soft(one, clock).toEqual({
       version: 1,
       at: at(clock).toISOString(),
@@ -328,6 +329,21 @@ it("says what can be collected before opening, open, closed and off, in one read
     });
   }
   expect(reads).toHaveBeenCalledTimes(3);
+  const host = createPublicMenuView(
+    suite.db,
+    lunch.venue.cfg.locale,
+    { zoneId: lunch.zoneId, now: () => new Date(), collection: { ring } },
+    lunch.venue.cfg,
+  );
+  onTestFinished(() => host.close());
+  const menu = host.ordering!.menu;
+  vi.setSystemTime(at("12:30"));
+  expect((await menu(noon, "en"))?.menu.ordering?.edition).toBe(noon);
+  expect((await menu(evening, "en"))?.menu.ordering?.edition).toBe(evening);
+  expect((await menu(undefined, undefined, true))?.menu.ordering?.edition).toBe(noon);
+  vi.setSystemTime(at("20:30"));
+  expect(await menu(evening, "en")).toBeUndefined();
+  expect((await menu(undefined, undefined, true))?.menu.ordering?.edition).toBe(noon);
   await settings(false);
   const ordering = { state: "off", opensAt: null };
   const { phone } = venue;
