@@ -17,14 +17,18 @@ import { firstFloorRead } from "./widgets/first-read-notice.js";
 import { rememberedFloorPlan, rememberedFloorZone } from "./state/floor-plan-memory.js";
 import { counterZoneSummaries } from "./state/counter-zone-summaries.js";
 import { counterReadyZones } from "./state/counter-ready.js";
+import { tablePaidBill } from "./screens/table-paid-bill.js";
 import type { TillPayViews } from "./till-pay-views.js";
 import type { TillApp } from "./till-app.js";
 const NO_PARTY_DRAFTS: readonly PartyDraft[] = Object.freeze([]);
 export class TillScreenBodies {
+  readonly #paidBill: ReturnType<typeof tablePaidBill>;
   constructor(
     private readonly options: TillApp["viewOptions"],
     private readonly pay: TillPayViews,
-  ) {}
+  ) {
+    this.#paidBill = tablePaidBill(options);
+  }
   #handOverQuestion() {
     const row = this.options.basketPaidInPart();
     const handOver = this.options.handOver;
@@ -357,6 +361,7 @@ export class TillScreenBodies {
       .overpaidBusy=${this.options.overpaidBusy()}
       .refundOutcome=${shownRefundOutcome(this.options.refundedOn(), this.options.billBalance())}
       .paymentConfirmation=${this.options.bill.activeTabId === undefined ? undefined : this.options.found.unanswered.get(this.options.bill.activeTabId)}
+      .paidBill=${this.#paidBill}
       .billPaymentHeld=${this.options.bill.activeTabId !== undefined && this.options.paymentChecks().billPaymentHeld(this.options.bill.activeTabId)}
       .finishRefused=${this.options.finishRefused()}
       .mealEnd=${this.options.printBill().shown()}
@@ -494,6 +499,7 @@ export class TillScreenBodies {
           .overpaidBusy=${this.options.overpaidBusy()}
           .refundOutcome=${shownRefundOutcome(this.options.refundedOn(), this.options.billBalance())}
           .paymentConfirmation=${this.options.bill.activeTabId === undefined ? undefined : this.options.found.unanswered.get(this.options.bill.activeTabId)}
+          .paidBill=${this.#paidBill}
           .billPaymentHeld=${this.options.bill.activeTabId !== undefined && this.options.paymentChecks().billPaymentHeld(this.options.bill.activeTabId)}
           .finishRefused=${this.options.finishRefused()}
           .mealEnd=${this.options.printBill().shown()}

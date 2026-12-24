@@ -3,6 +3,7 @@ import { formMessageStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import { decimal, formatMoney } from "@waitron/shared";
 import { currentLocale, t } from "../i18n/t.js";
+import type { CloseWay, PaidBillClose } from "../state/close-paid-bill.js";
 import { refusalPartStyles } from "./refusal-box.js";
 
 export interface OrderFoot {
@@ -35,7 +36,17 @@ export interface OrderFoot {
   readonly onPay?: () => void;
   readonly onSend: () => void;
   readonly onFinish?: () => void;
+  /** The ways to close a bill with nothing left to pay, in place of Pay and Send. */
+  readonly closes?: ClosingFoot | undefined;
 }
+
+type ClosingFoot = ReturnType<PaidBillClose["buttons"]> & { onPress(way: CloseWay): void };
+
+const CLOSE_WORDS = {
+  print: "close_paid.print",
+  email: "close_paid.email",
+  close: "deferred_close.close",
+} as const;
 
 /** What the Counter's order draws in its foot bar. */
 export interface CounterFoot {
@@ -96,6 +107,7 @@ export const orderFootStyles = css`
   .foot-bar [data-selected-cancel],
   .foot-bar [data-selected-station],
   .foot-bar .send,
+  .foot-bar [data-foot^="close-"],
   .foot-bar [data-pay-and-send],
   [data-counter-order-foot]:not(:has([data-foot="send"])) [data-foot="pay"] {
     flex: 1 1 auto;
@@ -148,7 +160,14 @@ export const orderFootStyles = css`
     font-weight: var(--wt-font-weight-medium);
   }
 
-  :is([data-table-choice], [data-counter-choice]) :is([data-foot="pay"], [data-foot="send"]) {
+  .foot-bar [data-receipt-no-way] {
+    margin: 0;
+    font-size: var(--wt-font-size-sm);
+    color: var(--wt-color-text-muted);
+  }
+
+  :is([data-table-choice], [data-counter-choice])
+    :is([data-foot="pay"], [data-foot="send"], [data-foot^="close-"]) {
     flex: 1 1 0;
     --wt-action-padding: 0 var(--wt-space-2);
   }
@@ -190,6 +209,25 @@ export const orderFootStyles = css`
     visibility: hidden;
   }
 `;
+
+function closingButtons(closes: ClosingFoot, busy: boolean): TemplateResult {
+  const ways = (["print", "email"] as const).filter((way) => closes[way]);
+  const off = busy || closes.waiting;
+  return html`${
+    ways.length === 0
+      ? html`<p slot="message" data-receipt-no-way>${t("payment.receipt_no_way")}</p>`
+      : nothing
+  }${(ways.length === 0 ? (["close"] as const) : ways).map(
+    (way, n) =>
+      html`<wt-button
+        data-foot=${`close-${way}`}
+        variant=${n === 0 ? "primary" : "secondary"}
+        .disabled=${off}
+        @click=${() => !off && closes.onPress(way)}
+        >${t(CLOSE_WORDS[way])}</wt-button
+      >`,
+  )}`;
+}
 
 /** The order's foot: Pay with the bill's amount, and Send with the dishes it will send. The
  * screen decides what each does and whether each is drawn. */
@@ -261,12 +299,12 @@ export function renderOrderFoot(foot: OrderFoot): TemplateResult {
     part="order-foot"
     data-order-foot-bar
     ?data-counter-order-foot=${foot.counter}
-    ?data-table-choice=${!foot.counter && foot.payAmount !== null && foot.sendCount !== null}
+    ?data-table-choice=${foot.closes ? foot.closes.print && foot.closes.email : !foot.counter && foot.payAmount !== null && foot.sendCount !== null}
     ?data-counter-choice=${foot.counter && (!foot.counterRound || foot.payUnavailable) && foot.payAmount !== null && foot.sendCount !== null}
     ?data-counter-round-foot=${foot.counterRound}
     layout="row"
   >
     ${foot.message ?? nothing}${foot.extraAction ?? nothing}
-    ${foot.preferPay ? send : pay}${foot.preferPay ? pay : send}${foot.help ?? nothing}
+    ${foot.closes ? closingButtons(foot.closes, busy) : html`${foot.preferPay ? send : pay}${foot.preferPay ? pay : send}`}${foot.help ?? nothing}
   </wt-foot-button-bar>`;
 }

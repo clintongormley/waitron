@@ -37,6 +37,7 @@ export function servicePeriod(
   zoneName = "",
   receiptEquipment?: RoleEquipment["resolved"],
   showClosure = true,
+  printsReceipts = true,
 ) {
   if (!service) return nothing;
   const closedLineNamesZone =
@@ -44,7 +45,7 @@ export function servicePeriod(
   return html`<div class="service-period" data-table-order-service>
     ${showClosure || (service.open && service.zoneOpen) ? serviceStatus(service, departmentName, zoneName) : nothing}
     ${zoneName && (!showClosure || !closedLineNamesZone) ? html`<span data-service-zone>${zoneName}</span>` : nothing}
-    ${receiptStatus(receiptEquipment)}
+    ${printsReceipts ? receiptStatus(receiptEquipment) : nothing}
   </div>`;
 }
 

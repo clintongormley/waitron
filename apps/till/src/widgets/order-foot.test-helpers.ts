@@ -2,7 +2,7 @@ import { LitElement } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
 import { LocaleChangeController } from "../state/locale-controller.js";
-import { orderFootStyles, renderOrderFoot } from "./order-foot.js";
+import { orderFootStyles, renderOrderFoot, type OrderFoot } from "./order-foot.js";
 
 /** Draws the order foot in a shadow root of its own, as the screen does in its own, and reports
  * each tap as an `order-foot-<action>` event on the page. */
@@ -22,6 +22,7 @@ export class TestOrderFoot extends LitElement {
   @property({ type: Boolean }) sendDisabled = false;
   @property({ type: Boolean }) sendLoading = false;
   @property({ type: Boolean }) busy = false;
+  @property({ attribute: false }) closes?: OrderFoot["closes"];
 
   #emit(action: string): void {
     this.dispatchEvent(new CustomEvent(`order-foot-${action}`, { bubbles: true, composed: true }));
@@ -36,6 +37,7 @@ export class TestOrderFoot extends LitElement {
       sendDisabled: this.sendDisabled,
       sendLoading: this.sendLoading,
       busy: this.busy,
+      closes: this.closes,
       onPay: () => this.#emit("pay"),
       onSend: () => this.#emit("send"),
     });

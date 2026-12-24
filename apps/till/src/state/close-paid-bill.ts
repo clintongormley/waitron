@@ -26,7 +26,7 @@ import type { SettlementDocument } from "./till-app-types.js";
 import { withinLimit } from "./write-answer.js";
 
 type Undelivered = NonNullable<SettlementDocument["undelivered"]>;
-type CloseWay = "print" | "email" | "close";
+export type CloseWay = "print" | "email" | "close";
 
 /** What closing a bill with nothing left to pay reads and changes in the till. */
 export interface PaidBillCloseTill {
@@ -47,10 +47,11 @@ export interface PaidBillCloseTill {
   shows(billId: string): boolean;
   /** The red line on the order; undefined clears it. */
   say(error: CounterError | undefined): void;
-  /** The close was refused or got no answer: the bill is read again. */
-  refused(billId: string, cause: unknown): void;
-  /** With `undelivered`, the "Customer document" window opens on it. */
-  closed(billId: string, ticket: TillSaleResult, undelivered?: Undelivered): void;
+  /** The close was refused or got no answer: the bill is read again. The buttons wait for it. */
+  refused(billId: string, cause: unknown): void | Promise<void>;
+  /** With `undelivered`, the "Customer document" window opens on it. The buttons wait for the bill
+   * to be read again. */
+  closed(billId: string, ticket: TillSaleResult, undelivered?: Undelivered): void | Promise<void>;
 }
 
 type PaidBillClosing =
@@ -263,22 +264,26 @@ export class PaidBillClose {
     const { billId, options } = view;
     this.#update(view, { busy: true, refusal: undefined });
     const closing = await closePaidBill(this.till, billId, way, { options, recipient });
+    if (closing) await this.#answered(view, closing);
     this.#update(view, { busy: false });
-    if (!closing) return;
+  }
+
+  async #answered(view: PaidBillView, closing: PaidBillClosing): Promise<void> {
+    const { billId } = view;
     const shown = this.till.shows(billId);
     if ("refusal" in closing) {
       if (view.emailing) this.#update(view, { refusal: emailRefusalOf(closing) });
       else if (shown) this.till.say(closing.refusal);
-      this.till.refused(billId, closing.cause);
+      await this.till.refused(billId, closing.cause);
       return;
     }
     this.#update(view, { emailing: false });
     const { ticket, undelivered } = closing;
     const opens = shown && this.till.mayPrint();
-    this.till.closed(billId, ticket, opens ? undelivered : undefined);
     if (undelivered && shown && !opens)
       this.till.say(
         deliversAsFullInvoice(ticket) ? "invoice.not_delivered" : "paid.receipt_not_sent",
       );
+    await this.till.closed(billId, ticket, opens ? undelivered : undefined);
   }
 }

@@ -22,6 +22,7 @@ import { TableOrderSentDishes, type SentLinePending } from "./till-table-order-s
 import type { OrderingCopy, OwnSetMenuOffers } from "../state/set-menus.js";
 import type { TillMenuOffers } from "../state/till-menu-offers.js";
 import { billDiscountsViews, discountFoot, NO_DISCOUNTS } from "../widgets/bill-discount-row.js";
+import type { PaidBillClose } from "../state/close-paid-bill.js";
 import type { FirstReadView } from "../state/first-read.js";
 import { TableOrderRead, tableOrderLoading } from "./table-order-loading.js";
 import type { linesCurrent } from "../state/bill-lines.js";
@@ -388,6 +389,11 @@ export class TillTableOrderScreen extends LitElement {
   /** A bill payment on the bill on screen is being sent or got no answer: a tap on a bill-payment
    * control reopens it rather than starting one. */
   @property({ type: Boolean }) billPaymentHeld = false;
+  /** Closes a bill with nothing left to pay. */
+  @property({ attribute: false }) paidBill?: Pick<
+    PaidBillClose,
+    "buttons" | "press" | "emailStep" | "leave"
+  >;
   /** `false` hides Pay; a payment that got no answer still shows, without Confirm payment. */
   @property({ type: Boolean }) canSettle = true;
   /** The signed-in person may take payment, which Print the bill and Reopen bill need. */

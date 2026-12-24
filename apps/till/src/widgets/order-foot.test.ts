@@ -252,3 +252,70 @@ describe("taps", () => {
     expect(seen.send).not.toHaveBeenCalled();
   });
 });
+
+describe("the foot of a bill with nothing left to pay", () => {
+  const closing = (over: object = {}) => ({
+    print: true,
+    email: true,
+    waiting: false,
+    onPress: vi.fn(),
+    ...over,
+  });
+  const mountClosing = async (over: object = {}, props: Partial<TillOrderFoot> = {}) => {
+    const closes = closing(over);
+    const { el } = await mountWidget<TillOrderFoot>("test-order-foot", {
+      ...{ payAmount: "0.00", sendCount: 0 },
+      ...{ closes, ...props },
+    });
+    return { el, closes };
+  };
+  const said = (el: TillOrderFoot) => el.shadowRoot!.querySelector("[data-receipt-no-way]");
+
+  it.each([
+    [
+      {},
+      [
+        ["print", "Close and print", "primary"],
+        ["email", "Close and email", "secondary"],
+      ],
+    ],
+    [{ print: false }, [["email", "Close and email", "primary"]]],
+    [{ email: false }, [["print", "Close and print", "primary"]]],
+    [{ print: false, email: false }, [["close", "Close bill", "primary"]]],
+  ])("draws %o in place of Pay and Send", async (over, expected) => {
+    const { el, closes } = await mountClosing(over);
+    const drawn = buttons(el);
+    expect(drawn.map((b) => [b.dataset.foot!.replace("close-", ""), words(b), b.variant])).toEqual(
+      expected,
+    );
+    expect(said(el)?.textContent?.trim()).toBe(
+      expected[0]![0] === "close" ? "The receipt cannot be printed or emailed." : undefined,
+    );
+    for (const b of drawn) await userEvent.click(b);
+    expect(closes.onPress.mock.calls).toEqual(expected.map(([way]) => [way]));
+  });
+
+  it.each([
+    [{ waiting: true }, {}],
+    [{}, { busy: true }],
+  ])("starts nothing while %o %o", async (over, props) => {
+    const { el, closes } = await mountClosing(over, props);
+    expect(buttons(el).map((b) => b.disabled)).toEqual([true, true]);
+    for (const b of buttons(el)) b.click();
+    expect(closes.onPress).not.toHaveBeenCalled();
+  });
+
+  it.each(["en-GB", "es-ES", "ca-ES", "gl-ES", "eu-ES"])(
+    "fits the pair at 390 in at most two lines each, the first wider (%s)",
+    async (locale) => {
+      setLocale(locale);
+      await page.viewport(390, 844);
+      const { el } = await mountClosing();
+      const [print, email] = buttons(el);
+      expect(Math.max(lines(print!), lines(email!))).toBeLessThanOrEqual(2);
+      expect(print!.offsetWidth).toBeGreaterThan(email!.offsetWidth);
+      for (const b of [print!, email!])
+        expect(inner(b).scrollWidth).toBeLessThanOrEqual(inner(b).clientWidth);
+    },
+  );
+});
