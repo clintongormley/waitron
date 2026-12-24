@@ -104,7 +104,7 @@ export function closeOfDayConfig(base: TradingContext): SaleOriginConfig {
 /**
  * Issue one bill's ticket at the end of the business day, for its whole total, paid or not,
  * as Print the bill does, but sending nothing to the kitchen, its receipt going by
- * {@link deliverDayCloseReceipt}.
+ * {@link deliverDayCloseReceipt}. A Counter order that still owes is left alone.
  */
 export async function issueBillAtClose(
   tx: Transaction,
@@ -325,8 +325,8 @@ async function isDue(
 
 /**
  * The end of the business day `billId` was opened in, when that day has ended by `issuedAt` and the
- * close counts the bill as due ({@link readDueBill}): the latest moment its meal can have ended,
- * whichever path issues it. Undefined otherwise.
+ * close counts the bill as due ({@link readDueBill}): the latest moment its meal can have ended.
+ * Undefined otherwise, and for a Counter order with no overpayment set aside.
  */
 export async function closeOfDayEnd(
   tx: Transaction,

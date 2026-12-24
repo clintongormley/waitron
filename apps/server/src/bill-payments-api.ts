@@ -62,7 +62,7 @@ import { keepOverpaidAsTip } from "./bill-overpaid.js";
 import { takeOffBookingAdvance } from "./booking-advance-take-off.js";
 import { overrideToCheck, withCheck, withPinCheckAhead } from "./pin-check-ahead.js";
 import type { BillRefundRequest } from "./bill-refunds.js";
-import { assertTakesRequest, asksToClose, requirePaymentTaker } from "./close-bill-access.js";
+import { assertTakesRequest, closesOrMayPay, requirePaymentTaker } from "./close-bill-access.js";
 import { assertProfileAction, assertTakesTender, takesPayments } from "./device-session.js";
 import { readGuestCountChoice } from "./receipt-guests.js";
 import type { Logger } from "./logger.js";
@@ -460,8 +460,7 @@ export function mountBillPaymentsApi(
   app.post("/api/working-orders/:id/payments", (c) =>
     runPayment(c, log, async () => {
       const session = await requireSession(deps, c);
-      const closing = await asksToClose(c);
-      if (!closing) await requireSession(deps, c, { permission: "payment.take" });
+      const closing = await closesOrMayPay(deps.db, c, session);
       await assertRequestDevice(deps, c, session);
       const { personId, sessionId } = session;
       const cfg = requestCfg(deps.cfg, session);

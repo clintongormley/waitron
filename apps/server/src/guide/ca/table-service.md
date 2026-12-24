@@ -1290,7 +1290,7 @@ es cobra com qualsevol altra.
 
 Un compte de taula que continua obert al final de la jornada rep un tiquet en aquell moment, que surt per la
 [impressora de tiquets del departament](printers.md#venue-printers). Si no s’imprimeix, surt a **Avisos** al tauler. Imprimeix-lo des de **Comandes**. Cobra’l amb
-**Cobra** o registra’l com a impagat amb **Tanca sense cobrar**.
+**Cobra** o registra’l com a impagat amb **Tanca sense cobrar**. Al final de la jornada, una comanda del Taulell ja enviada a la cuina també rep el tiquet si no queda res per cobrar.
 Si el client vol un tiquet quan paga i ja s’ha imprès, obre’l a **Cerca un compte o tiquet** i
 tria **Torna a imprimir** per donar-li una còpia marcada. Si hi ha plats en espera, el compte continua obert. Envia els plats que encara vulguis servir abans que acabi la jornada.
 Quan emet el tiquet o liquida el compte al tancament de la jornada, Waitron cancel·la els plats que queden a la cistella d’aquest compte.

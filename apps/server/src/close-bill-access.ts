@@ -9,11 +9,12 @@ import type { BillPaymentRequest } from "./bill-payment-types.js";
 import { assertTakesTender, type DeviceBinding } from "./device-session.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
 import { refuseBillPaymentInFlight } from "./till-sale.js";
+import { assertStillSignedIn } from "./till-session.js";
 import "./errors.js";
 
 /** Whether a payment request's kind and amount ask to close a bill by paying 0.00. Its other fields
  * are not checked here. */
-export async function asksToClose(c: Context): Promise<boolean> {
+async function asksToClose(c: Context): Promise<boolean> {
   const body = await readRawJsonBody<{ kind?: unknown; amount?: unknown }>(c).catch(() => null);
   return (
     body?.kind === "contribution" &&
@@ -21,6 +22,22 @@ export async function asksToClose(c: Context): Promise<boolean> {
     MONEY.test(body.amount) &&
     compareDecimal(decimal(body.amount), ZERO) === 0
   );
+}
+
+/** Whether a payment request asks to close a bill by paying 0.00. For any other, `session`, checked
+ * before the body was read, must still be open and its person hold `payment.take`: one reading of
+ * the database, taking no write turn. */
+export async function closesOrMayPay(
+  db: Database,
+  c: Context,
+  session: { deviceId: string; sessionId: string; personId: string },
+): Promise<boolean> {
+  if (await asksToClose(c)) return true;
+  await db.withReadTransaction(async (view) => {
+    await assertStillSignedIn(view, session);
+    await authorize(view, { sessionId: session.sessionId, permission: "payment.take" });
+  });
+  return false;
 }
 
 /** Refuses a device whose profile does not take the request's kind of payment. */

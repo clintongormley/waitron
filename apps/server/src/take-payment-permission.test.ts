@@ -293,7 +293,7 @@ describe("POST /api/parties/:id/end-meal needs payment.take", () => {
   });
 });
 
-describe("POST /api/working-orders/:id/payments needs payment.take on every entry", () => {
+describe("POST /api/working-orders/:id/payments needs payment.take on every entry that takes money", () => {
   const entries: { name: string; body: Record<string, unknown> }[] = [
     { name: "cash", body: { method: "cash", tendered: "5.00" } },
     { name: "a hand-keyed card", body: { method: "card", entry: "manual", externalRef: "OP-2" } },

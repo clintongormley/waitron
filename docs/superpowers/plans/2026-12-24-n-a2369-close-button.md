@@ -91,21 +91,26 @@ notes: `~/waitron-campaign-shared/mockups/2026-12-24-a2369-close-button/NOTES.md
    - **A dish never made still leaves the bill open** (`:120`), as decided on 19 November. See Later step.
 
 Land-check:
-product: 120-180
+product: 120-200
 tests: 800-1150
 files:
+- apps/server/src/bill-left-open.later-sale-date.test.ts
 - apps/server/src/bill-payment-settlement.ts
 - apps/server/src/bill-payments-api.ts
 - apps/server/src/bill-payments.ts
 - apps/server/src/close-bill-access.ts
+- apps/server/src/close-of-day.every-path.later-sale-date.test.ts
 - apps/server/src/close-of-day.later-sale-date.test.ts
 - apps/server/src/close-of-day.test.ts
 - apps/server/src/close-of-day.ts
 - apps/server/src/close-paid-bill.test.ts
 - apps/server/src/fingerprint-refusal.implicit.test.ts
+- apps/server/src/guide/*/table-service.md
+- apps/server/src/sale-day.ts
 - apps/server/src/take-payment-permission.test.ts
 - apps/server/src/testing/exactly-paid-fixture.ts
 - apps/server/src/till-api.profile-actions.test.ts
+- docs/backlog.md
 - docs/backlog/fiscal.md
 - docs/developers/conventions-ui.md
 - docs/superpowers/plans/2026-12-24-n-a2369-close-button.md
