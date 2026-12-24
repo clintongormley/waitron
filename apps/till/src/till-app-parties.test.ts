@@ -1052,6 +1052,25 @@ describe("till-app: the party's bills and Finish table", () => {
     },
   );
 
+  it.each([
+    ["wo-check", "Bill 2: This order already has a card payment in progress."],
+    ["wo-unlisted", "Another bill: This order already has a card payment in progress."],
+    ["wo-4", "This order already has a card payment in progress."],
+  ])("names the bill a Change waits for when it is another one: %s", async (named, said) => {
+    const { el } = await mountApp({
+      updateOrderLine: vi.fn().mockRejectedValue({
+        code: "order.payment_in_flight",
+        status: 409,
+        workingOrderId: named,
+      }),
+    });
+    const order = await openPartyTable(el);
+
+    emit(order, "change-line", cheese);
+
+    await expect.poll(() => banner(el)?.textContent?.trim()).toBe(said);
+  });
+
   it("a refused Change reads the order's lines again and nothing else", async () => {
     const { el } = await mountApp({
       updateOrderLine: vi.fn().mockRejectedValue({ code: "tab.line_not_found" }),

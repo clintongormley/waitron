@@ -1579,6 +1579,28 @@ describe("a table's dish cancel the box says would close the bill", () => {
     expect(cancelItem).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    ["wo-check", "Bill 2: This order already has a card payment in progress."],
+    ["wo-unlisted", "Another bill: This order already has a card payment in progress."],
+    ["wo-4", "This order already has a card payment in progress."],
+  ])("names the bill a cancel waits for when it is another one: %s", async (named, said) => {
+    const cancelItem = vi
+      .fn()
+      .mockRejectedValueOnce({
+        code: "order.payment_in_flight",
+        status: 409,
+        workingOrderId: named,
+      })
+      .mockRejectedValue({ code: "tab.portions_too_many", status: 409 });
+    const el = await tableWithSentWine({ getCancellation: vi.fn(unfiredReads()), cancelItem });
+    await openCancelSheet(el);
+    await tapInSheet(el, '[data-answer="cancel.off_bill"]');
+    await expect.poll(() => sheetRefusal(stepSheet(el))).toBe(said);
+
+    await tapInSheet(el, '[data-answer="cancel.off_bill"]');
+    await expect.poll(() => sheetRefusal(stepSheet(el))).toBe(codeMessage("tab.portions_too_many"));
+  });
+
   it("sends once and shows no stop when the box takes the cancel", async () => {
     const cancelItem = vi.fn().mockResolvedValue({ revision: 2 });
     const el = await tableWithSentWine({ getCancellation: vi.fn(unfiredReads()), cancelItem });
@@ -1726,6 +1748,21 @@ describe("a table's dish cancel the box says would close the bill", () => {
       expect(cancelItems).toHaveBeenCalledOnce();
     },
   );
+
+  it("names the bill the selection's cancel waits for when it is another one", async () => {
+    const { el } = await selectedWineAndWater(
+      vi.fn().mockRejectedValue({
+        code: "order.payment_in_flight",
+        status: 409,
+        workingOrderId: "wo-check",
+      }),
+    );
+    await tapInSheet(el, '[data-answer="cancel.started_no_charge"]');
+    await tapInSheet(el, '[data-reason="' + cancelReason.id + '"]');
+    await expect
+      .poll(() => sheetRefusal(stepSheet(el)))
+      .toBe("Bill 2: This order already has a card payment in progress.");
+  });
 
   it("gets one PIN for the selection and confirms the same two dishes and invoice once", async () => {
     const cancelItems = vi

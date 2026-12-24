@@ -4,21 +4,23 @@ import {
   type BillSetMenuState,
   type PendingDiscountView,
 } from "@waitron/shared";
-import { cancelRefusal, readSelected, type CancelSelection } from "./cancel-selected.js";
+import {
+  cancelRefusal,
+  cancelSaid,
+  closingBill,
+  readSelected,
+  type CancelSelection,
+} from "./cancel-selected.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import type { StoredLines } from "../widgets/basket.js";
 import { isNetworkFailure, type TillApi } from "../api/client.js";
 import type { StaffMember } from "../api/device-session-api.js";
 import type { PartyBill, TableParty } from "../api/floor-api.js";
 import type { CurrentOrders, TabLine } from "../api/kitchen-api.js";
-import type {
-  CancellationRead,
-  CancelItemRequest,
-  CancelWouldClose,
-} from "../api/line-cancel-types.js";
+import type { CancellationRead, CancelItemRequest } from "../api/line-cancel-types.js";
 import type { TillSaleResult } from "../api/payments-api.js";
 import type { RefundableTender } from "../api/tender-refund-types.js";
-import { codeMessage, refusalForDisplay, isMoney } from "../i18n/codes.js";
+import { codeMessage, refusalForDisplay } from "../i18n/codes.js";
 import { failedTillRead } from "../state/first-read.js";
 import {
   counterCancelAmounts,
@@ -49,16 +51,6 @@ export type CancelItemDetail = Pick<CancellingItem, "lineId" | "lineIds" | "prep
   amountsKnown?: true;
   selection?: CancelSelection;
 };
-
-/** The bill's total before and after, when the box refused a cancel because it would close the
- * bill (`CancelWouldClose`). */
-function closingBill(error: unknown): CancelWouldClose["billTotal"] | null {
-  const refused = error as Partial<CancelWouldClose> | undefined;
-  const bill = refused?.billTotal;
-  return refused?.code === "bill.cancel_would_close" && isMoney(bill?.before) && isMoney(bill.after)
-    ? { before: bill.before, after: bill.after }
-    : null;
-}
 
 type CancellationScope = Pick<
   CancellingItem,
@@ -818,11 +810,10 @@ export class ItemCancellation {
         ? "tab.cancel_context_changed"
         : "server.internal";
     const reason = refused?.reason;
-    const display = refusalForDisplay(code, stage === "approved");
-    const said =
-      code === "tab.free_item_with_dish"
-        ? codeMessage(code, undefined, { reason })
-        : codeMessage(outOfDate ? "working_order.out_of_date" : display);
+    const shown = outOfDate
+      ? "working_order.out_of_date"
+      : refusalForDisplay(code, stage === "approved");
+    const said = cancelSaid(error, shown, open.billId, this.host.partyBills);
     const checking = this.host.billDiscounts.ask(error, {
       counter: open.counter !== undefined,
       wording: checkWording("cancel"),

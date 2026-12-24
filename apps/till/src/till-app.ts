@@ -42,7 +42,6 @@ import {
   billWriteError,
   counterError,
   tipOnAdvance,
-  lineWriteError,
   tableWriteError,
   zoneLoadError,
 } from "./state/refusal-errors.js";
@@ -57,7 +56,7 @@ import {
   type FloorOrderAction,
   type OpenTableDetail,
 } from "./state/floor-job-actions.js";
-import { TableActionChecks } from "./state/table-action-checks.js";
+import { namedLineError, TableActionChecks } from "./state/table-action-checks.js";
 import { counterZoneSummaries } from "./state/counter-zone-summaries.js";
 import { rememberFloorPlan, rememberFloorZone } from "./state/floor-plan-memory.js";
 import { type FirstReadView } from "./state/first-read.js";
@@ -3994,7 +3993,7 @@ export class TillApp extends TillStartup {
   #lineOrExcessError(error: unknown, cause: "line" | "send"): CounterError {
     return (error as { code?: unknown } | undefined)?.code === "bill.received_exceeds_total"
       ? this.#tableChecks.excessOnBill(billWriteError(error, cause), error)
-      : lineWriteError(error);
+      : namedLineError(error, this.activeTabId, this.partyBills);
   }
 
   /** Once the basket shows the order as it now is, focus goes back to the Cancel of the dish the
@@ -4653,6 +4652,9 @@ export class TillApp extends TillStartup {
       },
       get tabLines() {
         return app.tabLines;
+      },
+      get partyBills() {
+        return app.partyBills;
       },
       get handheldMode() {
         return app.handheldMode;

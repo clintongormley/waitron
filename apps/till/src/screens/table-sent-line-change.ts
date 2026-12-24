@@ -1,6 +1,7 @@
 import type { PendingDiscountView } from "@waitron/shared";
 import { isNetworkFailure } from "../api/client.js";
 import type { LateSend } from "../api/drafts-api.js";
+import type { PartyBill } from "../api/floor-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import type { BillEditExpected, ChangedDishFields } from "../api/order-types.js";
 import type { BillParty, TillSaleResult } from "../api/payments-api.js";
@@ -17,8 +18,9 @@ import { checkWording, type CheckWording } from "../state/discount-check-words.j
 import { DRAFT_REFUSALS, limited, pause } from "../state/draft-sync.js";
 import { shownUnder } from "../state/floor-today.js";
 import { closedZoneQuestionOf, lateSendApprovalAsked, lateSendAsked } from "../state/late-send.js";
-import { billWriteError, draftRefusalError, lineWriteError } from "../state/refusal-errors.js";
+import { billWriteError, draftRefusalError } from "../state/refusal-errors.js";
 import { lateExtrasDish } from "../state/sent-line-change.js";
+import { namedLineError } from "../state/table-action-checks.js";
 import type { EditDeadEnds } from "../state/till-app-types.js";
 import type { TillMenuOffers } from "../state/till-menu-offers.js";
 import { closedZonePrompt } from "../widgets/late-send-prompts.js";
@@ -47,6 +49,7 @@ export interface TableSentLineChangeHost extends Pick<
 > {
   readonly operatorPersonId: string;
   readonly tabLines: readonly TabLine[];
+  readonly partyBills: readonly PartyBill[];
   readonly menuOffers: Pick<TillMenuOffers, "tableOffers">;
   readonly changedDish: Pick<ChangedDishQuestion, "taken" | "done" | "ask">;
   setChangeRefusal(
@@ -253,7 +256,7 @@ export class TableSentLineChange {
               ? "held.changed_elsewhere"
               : code === "bill.received_exceeds_total"
                 ? billWriteError(outcome.error, "line")
-                : lineWriteError(outcome.error);
+                : namedLineError(outcome.error, orderId, this.host.partyBills);
     }
     if (isNetworkFailure(outcome.error)) await this.host.rereadAmounts(orderId, visit);
     else if (isBillMoneyRefusal(outcome.error)) await this.host.loadLinesAndBills();
