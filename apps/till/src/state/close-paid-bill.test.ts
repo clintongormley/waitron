@@ -393,7 +393,7 @@ describe("Close and email", () => {
     const requestEmailDelivery = vi.fn().mockRejectedValue({ code: "x" });
     const till = setUp({ mayPrint: false, api: { requestEmailDelivery } });
     await email(till);
-    expect(till.till.closed.mock.calls).toEqual([[BILL, receipt, undefined]]);
+    expect(till.till.closed.mock.calls).toEqual([[BILL, receipt, null]]);
     expect(till.till.say).toHaveBeenLastCalledWith("paid.receipt_not_sent");
   });
 

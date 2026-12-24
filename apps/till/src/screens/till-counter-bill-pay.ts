@@ -28,7 +28,7 @@ interface Host extends Pick<BillPaymentChecks, "counterPayLines" | "openBillPayi
   basketPaidInPart(): HeldOrderSummary | undefined;
   billPaying(): BillPaying | null;
   /** Closes a saved order that owes nothing, in place of opening Pay. */
-  paidBill(): Pick<CounterPaidBill, "nothingDue" | "press">;
+  paidBill(): Pick<CounterPaidBill, "nothingDue" | "press" | "printsInvoice">;
   nothingToPay(): CounterNothingToPay;
   setSubmitting(value: boolean): void;
   setSendingTender(value: "pay" | null): void;
@@ -83,6 +83,10 @@ export class TillCounterBillPay {
     this.host.setSubmitting(true);
     this.host.setSendingTender("pay");
     try {
+      if (close === "print" && !toReceipt && store.persisted && store.dirty) {
+        await this.host.paidBill().printsInvoice(id);
+        if (this.options.hasLeftCounterOrder(id, session)) return;
+      }
       if (!this.options.store.persisted) {
         if (
           !(await this.host.placement.parkForPayment(

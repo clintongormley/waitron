@@ -554,6 +554,52 @@ describe("closing a bill that has nothing left to pay", () => {
     },
   );
 
+  it.each([
+    ["not sent", "print"],
+    ["not sent", "email"],
+    ["sent", "print"],
+    ["sent", "email"],
+  ])(
+    "delivers a full invoice the save before the press (order %s) issued, due the other way, by %s",
+    async (stage, way) => {
+      const sent = stage === "sent";
+      const id = await (sent
+        ? sentCounterOrder(venue, sendFirst, ["Tarta"])
+        : heldCounterOrder(venue, payFirst, ["Tarta"]));
+      await inTx(venue, (tx) => setReceiptContact(tx, "venue@example.test"));
+      const recipient = "ana@example.test";
+      const app = venue.appWith({ invoiceEmailAvailable: () => Promise.resolve(true) });
+      await chooseFullInvoice(
+        { ...venue, app },
+        id,
+        way === "print" ? { medium: "email", recipient } : { medium: "receipt" },
+      );
+      if (way === "print") await chooseFullInvoice(venue, id, { medium: "receipt" });
+      await storeCash(venue, id, "18.00");
+      const saved = await saveUnchanged(id, sent);
+      expect(saved.json.invoice).toMatchObject({ invoiceType: "F1", total: "18.00" });
+      expect(papersOf(id)).toEqual([]);
+
+      const { revision } = saved.json;
+      const pressed = await press(id, { revision });
+      expect(pressed).toMatchObject({ status: 200, json: { invoice: { invoiceType: "F1" } } });
+      const asked = await (way === "print"
+        ? printOwed(id)
+        : send(app, venue.cookie, "POST", `/api/sales/${id}/deliveries`, {
+            medium: "email",
+            recipient,
+            requestKey: randomUUID(),
+          }));
+
+      expect(asked.status, JSON.stringify(asked.json)).toBeLessThan(300);
+      expect(filedOf(venue, id)).toHaveLength(1);
+      expect(papersOf(id)).toEqual(way === "print" ? [{ copy: 0 }] : []);
+      expect(deliveriesOf(id)).toEqual([
+        { medium: way === "print" ? "receipt" : "email", designation: "original" },
+      ]);
+    },
+  );
+
   it("refuses a sent Counter order holding a new dish not sent", async () => {
     const id = await sentCounterOrder(venue, sendFirst, ["Tarta"]);
     await inTx(venue, (tx) =>

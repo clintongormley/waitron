@@ -7,7 +7,6 @@ import type { DeadEndsDecision } from "../widgets/dead-ends-dialog.js";
 import type { CounterRoundRequest } from "../api/orders-api.js";
 import type { SaleLine } from "../api/order-types.js";
 import type { TillSaleResult } from "../api/payments-api.js";
-import { deliversAsFullInvoice } from "../screens/ticket-delivery.js";
 import type { StoredLines } from "../widgets/basket.js";
 import {
   toWireCustomLine,
@@ -49,8 +48,8 @@ export function counterAddition(line: OrderLine) {
   return line.workingOrderLineId === undefined || line.counterAddition === true;
 }
 
-/** A save that leaves a paid order owing nothing can issue its receipt. The app's window opens on
- * it and the save's caller stops, unless `onIssued` takes a plain receipt on to its delivery. */
+/** A save that leaves a paid order owing nothing can issue its document. The app's window opens on
+ * it and the save's caller stops, unless `onIssued` takes it on to its delivery. */
 export function issuedBySave(
   options: Pick<CounterPlacementOptions, "setResult" | "showTicket">,
   id: string,
@@ -58,7 +57,7 @@ export function issuedBySave(
   onIssued?: () => void,
 ): boolean {
   options.setResult(invoice);
-  if (onIssued && !deliversAsFullInvoice(invoice)) {
+  if (onIssued) {
     onIssued();
     return true;
   }
