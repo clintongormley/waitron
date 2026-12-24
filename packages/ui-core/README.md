@@ -1,9 +1,13 @@
-# Shared account controls
+# Shared controls
 
-Use `@waitron/ui-core` for account-form controls in Waitron and Waitron Cloud.
-It contains the button, input, textarea, card, icon, spinner, status dot, disclosure, form actions and error
-summary, plus theme tokens, the shared field styles (`fieldStyles`) and keyboard helpers. Application authentication and validation
-stay in your application.
+Use `@waitron/ui-core` for controls that Waitron and Waitron Cloud share.
+It includes the button, icon button, input, textarea, card, icon, spinner, status dot,
+status badge (`wt-lozenge`), banner, disclosure, form actions and error summary.
+You can also use its theme tokens, field and danger panel styles and keyboard helpers.
+Keep authentication and validation in your application.
+
+Use `formatRecentMinute` to show when a restaurant last reported in. Pass the instant,
+the reader's locale and the restaurant's time zone in the `timeZone` option.
 
 `@waitron/ui-core/theme` is the theme derivation; it takes Waitron's values as an argument.
 `@waitron/ui-core/theme/waitron` exports those values, read from the token files.

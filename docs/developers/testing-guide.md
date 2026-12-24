@@ -2765,9 +2765,9 @@ Each of those packages' vitest configs says so in a comment beside the registrat
 
 ## Keep the touch tooltip case in its own browser instance
 
-`packages/ui/vitest.config.ts` runs every `packages/ui/src/**/*.touch.test.ts` file, such as
-`icon-button.touch.test.ts`, only in a `hasTouch` Chromium instance, `chromium-touch`; the desktop
-instance excludes those files. In Linux probe
+Both `packages/ui/vitest.config.ts` and `packages/ui-core/vitest.config.ts` run their
+`src/**/*.touch.test.ts` files only in the `chromium-touch` instance with `hasTouch` enabled.
+The desktop instance excludes them. UI Core runs the icon button touch test. In Linux probe
 [43281279397](https://github.com/clintongormley/waitron/actions/runs/43281279397), disabling runtime
 touch emulation left hover and fine-pointer media false: the following component tooltip assertion
 failed (1 failed, 14 passed). Explicit media restoration also failed in
@@ -2782,10 +2782,9 @@ name filter left the touch instance running every case in its file. The desktop 
 failed there and stopped mutation shards 24, 26 and 27 of
 [43369710774](https://github.com/clintongormley/waitron/actions/runs/43369710774). An instance's own
 `exclude` replaces the root `test.exclude` (Vitest 4.1.12's `cloneConfig`), so the desktop instance
-repeats the root list. The touch test's `iconButton()` fixture lives in
-`packages/ui/src/icon-button-test-helpers.ts`, not `test-helpers.ts`: Stryker runs only the test
-files that import a mutated file, and nearly every ui test imports `test-helpers.ts`, so an import
-of `icon-button.js` there would make most of the package's test files run for `icon-button.ts`.
+repeats the root list. Keep the touch test's `iconButton()` fixture in
+`packages/ui-core/src/icon-button-test-helpers.ts`. Adding the icon button import to the common
+test helper would also make tests that use that helper candidates for icon button mutation runs.
 
 When tracing a failure, preserve test ordering: enlarging this file moved it earlier in Vitest’s
 size ordering and hid the failure in three diagnostic runs. Restoring its original sorting rank

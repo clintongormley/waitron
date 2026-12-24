@@ -2,6 +2,9 @@ import { afterEach, expect, test } from "vitest";
 import * as core from "@waitron/ui-core";
 import * as legacy from "./index.js";
 import { cleanup, mount } from "./test-helpers.js";
+import * as banner from "./components/wt-banner.js";
+import * as lozenge from "./components/wt-lozenge.js";
+import * as icon_button from "./components/wt-icon-button.js";
 import * as button from "./components/wt-button.js";
 import * as input from "./components/wt-input.js";
 import * as textarea from "./components/wt-textarea.js";
@@ -77,4 +80,22 @@ test("both entry points share identifier state and token installation", async ()
   core.applyTokens(el);
   legacy.applyTokens(el);
   expect(document.adoptedStyleSheets).toHaveLength(count);
+});
+
+test("wt-banner has one implementation across entry points", () => {
+  expect(core.WtBanner).toBe(legacy.WtBanner);
+  expect(core.WtBanner).toBe(banner.WtBanner);
+  expect(customElements.get("wt-banner")).toBe(core.WtBanner);
+});
+
+test("wt-lozenge has one implementation across entry points", () => {
+  expect(core.WtLozenge).toBe(legacy.WtLozenge);
+  expect(core.WtLozenge).toBe(lozenge.WtLozenge);
+  expect(customElements.get("wt-lozenge")).toBe(core.WtLozenge);
+});
+
+test("wt-icon-button has one implementation across entry points", () => {
+  expect(core.WtIconButton).toBe(legacy.WtIconButton);
+  expect(core.WtIconButton).toBe(icon_button.WtIconButton);
+  expect(customElements.get("wt-icon-button")).toBe(core.WtIconButton);
 });

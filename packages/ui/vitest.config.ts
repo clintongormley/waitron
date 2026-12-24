@@ -215,7 +215,6 @@ export default defineConfig({
         // package's: testing-guide.md, "A package's `coverage.include` does not mean
         // "this package's src"".
         "**/ui-core/**",
-        // Helpers that exist only for *.test.ts files (mounting, axe, icon buttons).
         "src/test-helpers.ts",
         "src/a11y-helpers.ts",
       ],
