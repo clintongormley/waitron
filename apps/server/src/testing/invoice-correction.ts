@@ -189,7 +189,13 @@ export async function giveBackCash(
 ): Promise<Awaited<ReturnType<typeof giveCorrectionCash>>> {
   const chosen = lineIds === undefined ? {} : { lineIds };
   const split = await previewedSplit(venue, saleId, { gross, ...chosen });
-  const deps = { backend: venue.backend, clock: venue.clock, attendance: recordAttendanceFact };
+  const deps = {
+    db: venue.db,
+    admission: testTradingAdmission(),
+    backend: venue.backend,
+    clock: venue.clock,
+    attendance: recordAttendanceFact,
+  };
   const actor = correctionActor(venue);
   return withTransaction(venue.db, async (tx) => {
     const { correction } = await openInvoiceCorrection(

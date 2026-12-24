@@ -60,7 +60,13 @@ afterEach(async () => {
   await stopTenderRefundResolvers(v.db);
 });
 
-const deps = () => ({ backend: v.backend, clock: v.deps.clock, attendance: recordAttendanceFact });
+const deps = () => ({
+  db: v.db,
+  admission: testTradingAdmission(),
+  backend: v.backend,
+  clock: v.deps.clock,
+  attendance: recordAttendanceFact,
+});
 const rectify = { authorizedBy: "", permission: "sale.rectify", viaOverride: false };
 
 /** A €24.20 ticket paid €14.20 in cash, then €10.00 on the reader; its sale and card payment. */

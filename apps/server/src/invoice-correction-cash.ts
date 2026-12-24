@@ -26,7 +26,7 @@ import {
   moneyOf,
   readInvoiceCorrection,
   uuidOf,
-  type InvoiceCorrectionDeps,
+  type InvoiceCorrectionEndDeps,
   type InvoiceCorrectionView,
 } from "./invoice-corrections.js";
 import { enqueueRefundDrawer } from "./receipt-print.js";
@@ -174,7 +174,7 @@ export async function correctionCashPermission(
  */
 export async function giveCorrectionCash(
   tx: Transaction,
-  deps: InvoiceCorrectionDeps,
+  deps: InvoiceCorrectionEndDeps,
   cfg: DeviceRequestConfig,
   correctionId: string,
   ask: CorrectionCashRequest,

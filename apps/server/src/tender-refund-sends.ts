@@ -31,7 +31,8 @@ import {
 } from "./bill-payment-settlement.js";
 import { claimLive, perDatabase } from "./live-in-process.js";
 import { correctionOfLeg } from "./tender-refund-reservation.js";
-import { billOfAdvance, closeInvoiceCorrection } from "./invoice-corrections.js";
+import { billOfAdvance } from "./bill-advances.js";
+import { closeInvoiceCorrection } from "./invoice-corrections.js";
 import { openCorrectionOf } from "./invoice-correction-legs.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
 import { toTenderRefundView, type TenderRefundDeps } from "./tender-refunds.js";

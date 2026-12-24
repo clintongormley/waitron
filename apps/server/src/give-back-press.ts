@@ -38,7 +38,7 @@ import {
   readFiledCorrective,
   readInvoiceCorrection,
   uuidOf,
-  type InvoiceCorrectionDeps,
+  type InvoiceCorrectionEndDeps,
   type InvoiceCorrectionView,
 } from "./invoice-corrections.js";
 import {
@@ -50,7 +50,7 @@ import { moneyCents } from "./tender-refund-reservation.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 import "./errors.js";
 
-export type GiveBackWriteDeps = GiveBackDeps & InvoiceCorrectionDeps & { db: Database };
+export type GiveBackWriteDeps = GiveBackDeps & InvoiceCorrectionEndDeps;
 
 /** The ids the till made for one press, one per part it may write. */
 export interface GiveBackSubmissionIds {

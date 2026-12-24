@@ -924,10 +924,10 @@ describe("Giving back an advance on a bill printed, or reopened, after it was ta
     ]);
   });
 
-  it("Give money back on the advance is refused on the printed bill, allowed once it is reopened, and refused once the reopened bill is printed, naming its receipt", async () => {
+  it("Give money back on the advance is allowed on the printed bill, once it is reopened, and once the reopened bill is printed, where it corrects the advance and that bill's receipt", async () => {
     const x = await seated("Grill for two");
     const advanceId = await advance(x, "20.00");
-    const xReceipt = await print(x);
+    await print(x);
     const request: GiveBackRequest = {
       purpose: "goodwill",
       amount: "20.00",
@@ -937,16 +937,17 @@ describe("Giving back an advance on a bill printed, or reopened, after it was ta
 
     const onX = await giveBackPreview(advanceId, request);
 
-    expect(onX.status, JSON.stringify(onX.json)).toBe(409);
-    expect(onX.json).toEqual(await reopenFirst(advanceId, xReceipt));
+    expect(onX.status, JSON.stringify(onX.json)).toBe(200);
     const y = await reopen(x);
     const onY = await giveBackPreview(advanceId, request);
     expect(onY.status, JSON.stringify(onY.json)).toBe(200);
     const yReceipt = await print(y.billId);
     const printedY = await giveBackPreview(advanceId, request);
-    expect(printedY.status, JSON.stringify(printedY.json)).toBe(409);
-    expect(printedY.json).toEqual(await reopenFirst(advanceId, yReceipt));
+    expect(printedY.status, JSON.stringify(printedY.json)).toBe(200);
     expect(await correctivesOf(advanceId)).toEqual([]);
+    expect(recordOf(await givenBack(advanceId, "20.00"))).toMatchObject({ total: "-20.00" });
+    const [corrected] = await correctivesOf(yReceipt);
+    expect(recordOf(corrected!)).toMatchObject({ total: "72.00" });
   });
 
   it("on the reopened bill, Refund a payment on the advance answers tender.refund_of_advance and a bill refund of its payment bill.refund_of_advance, giving nothing back", async () => {
@@ -990,7 +991,7 @@ describe("Giving back an advance on a bill printed, or reopened, after it was ta
     expect(await balanceOf(y.billId)).toMatchObject({ received: "20.00", outstanding: "52.00" });
   });
 
-  it("RA-D4: on the printed unpaid bill the advance is not given back, so staff reopen the bill, give it back there and the receipt files the whole 72.00", async () => {
+  it("RA-D4: on the printed unpaid bill the advance is not given back plainly but through Give money back, which on the bill once reopened leaves its receipt filing the whole 72.00", async () => {
     const x = await seated("Grill for two");
     const advanceId = await advance(x, "20.00");
     const xReceipt = await print(x);
@@ -1011,12 +1012,11 @@ describe("Giving back an advance on a bill printed, or reopened, after it was ta
       `/api/transactions/${advanceId}/give-back`,
     );
 
-    for (const refused of [plain, previewed]) {
-      expect(refused.status, JSON.stringify(refused.json)).toBe(409);
-      expect(refused.json).toEqual(refusal);
-    }
+    expect(plain.status, JSON.stringify(plain.json)).toBe(409);
+    expect(plain.json).toEqual(refusal);
+    expect(previewed.status, JSON.stringify(previewed.json)).toBe(200);
     expect(view.json).toMatchObject({
-      choices: { goodwill: { available: false, reason: refusal } },
+      choices: { goodwill: { available: true, reason: null } },
     });
     expect(await refundsOf(advanceId)).toEqual([]);
     expect(await balanceOf(x)).toMatchObject({ received: "20.00", outstanding: "52.00" });
@@ -1117,19 +1117,23 @@ describe("Giving back an advance on a bill printed, or reopened, after it was ta
     expect(await refundsOf(advanceId)).toEqual([]);
   });
 
-  it("a printed bill away from a table cannot be reopened, so Refund a payment still gives the advance back plainly", async () => {
+  it("a printed bill away from a table: Refund a payment on the advance is refused `advance.taken_off_final_invoice`", async () => {
     const x = await seated("Grill for two");
     const advanceId = await advance(x, "20.00");
-    await print(x);
+    const xReceipt = await print(x);
     // A bill with no party, as a counter order is; this venue sells at its tables only.
     venue().db.run(
       sql`update working_orders set party_id = null, bill_number = null where id = ${x}`,
     );
 
-    const given = await plainRefund(advanceId, "20.00");
+    const refused = await plainRefund(advanceId, "20.00");
 
-    expect(given.status, JSON.stringify(given.json)).toBe(200);
-    expect(await refundsOf(advanceId)).toEqual([{ state: "completed", appliedAmount: 2000 }]);
+    expect(refused.status, JSON.stringify(refused.json)).toBe(409);
+    expect(refused.json).toMatchObject({
+      code: "advance.taken_off_final_invoice",
+      params: { saleId: advanceId, finalSaleId: xReceipt },
+    });
+    expect(await refundsOf(advanceId)).toEqual([]);
   });
 
   it("RA-D4 on a printed full invoice: Refund a payment on the advance is refused `advance.taken_off_final_invoice` with `reopenBill`, the reopen files an R4 naming the customer, and the advance is given back on the reopened bill", async () => {

@@ -102,6 +102,19 @@ export function previewReopenedBill<T>(
   });
 }
 
+/** Reopens the closed bill `billId` in place for the refund of an advance its receipt took off,
+ * standing on that refund's approval; no screen showed the bill, so no revision is asked. */
+export async function reopenForAdvance(
+  tx: Transaction,
+  deps: Pick<TillSaleDeps, "clock">,
+  billId: string,
+  who: { requestedBy: string; authorizedBy: string },
+): Promise<void> {
+  const bill = await refuseUnreopenable(tx, billId);
+  const { instant } = deps.clock.now();
+  await openCheckedBill(tx, billId, bill, who.requestedBy, instant, who.authorizedBy);
+}
+
 async function checkReopening(tx: Transaction, billId: string, expectedRevision: number) {
   const bill = await refuseUnlessClosed(tx, billId);
   if (bill.revision !== expectedRevision)
@@ -109,6 +122,16 @@ async function checkReopening(tx: Transaction, billId: string, expectedRevision:
       workingOrderId: billId,
       revision: bill.revision,
     });
+  return refuseUnreopenable(tx, billId, bill);
+}
+
+/** The closed bill `billId`, refused unless its state and its money let it be reopened in place. */
+export async function refuseUnreopenable(
+  tx: Transaction,
+  billId: string,
+  read?: ClosedBill,
+): Promise<ClosedBill> {
+  const bill = read ?? (await refuseUnlessClosed(tx, billId));
   await refuseUnansweredCopiedBill(tx, [billId]);
   await refuseSplitMoney(tx, billId);
   await refuseLeftUnpaid(tx, billId);

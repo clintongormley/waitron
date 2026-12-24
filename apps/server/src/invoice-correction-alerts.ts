@@ -25,7 +25,8 @@ import {
 import { correctionFilingHeld } from "./correction-filing-hold.js";
 import { recordFilingRefusal, settleReopenedBill } from "./reopened-bill-settle.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
-import { billOfAdvance, fileCorrectionIn, previewOrRefusal } from "./invoice-corrections.js";
+import { billOfAdvance } from "./bill-advances.js";
+import { fileCorrectionIn, previewOrRefusal } from "./invoice-corrections.js";
 import { storedDeviceOrigin } from "./request-config.js";
 import type { TenderRefundDeps } from "./tender-refunds.js";
 import { requireEconomicWrite } from "./trading-admission.js";
