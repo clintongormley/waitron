@@ -186,8 +186,11 @@ seat.
 | Seated, everything paid, not finished yet                                | Its paid order; a new order starts a new bill           |
 | Joined to others                                                         | The joined party's bill                                 |
 
-- **Scanning changes nothing in the venue.** The table is seated when the first order is sent (**my call**). That order first asks
-  **How many are you?** and **Any allergies?**, once per party. A later order goes with one tap.
+- **Scanning leaves the table free.** In an **On their own** area the first order asks **How many are you?** and
+  **Any allergies?** The waiter seats the party by accepting the order (A2360, owner, 24 December).
+- **One order can wait per table.** The phone that sent it shows whether it is waiting, sent or refused.
+  You can take it back while it waits. Other phones keep their baskets. While an order waits it changes no bill
+  or stock, prints nothing, reaches no kitchen and takes no payment.
 - **Several bills** (`s4`): the list shows each bill's number and name, with no dishes or amounts until one is opened. The table's name at the
   top opens the same list later, with one bill too, so anyone can go separate. **Start my own bill** asks a name. The bill is made
   with its first order, not before, because an empty bill would stop the table showing as paid. Dishes already ordered
@@ -221,8 +224,14 @@ seat.
 
 ### Staff
 
-- A party that seated itself gives the room a **Sat down** job with the number of guests; **OK** clears it. Its first order
-  goes straight to the kitchen without waiting for that (**owner**: "yes", 22 December).
+- **A waiter checks the first order at a free table** (A2360, owner, 24 December). Once staff seat the party or accept
+  that order, later orders go through until the table is finished, subject to the same size check at every table.
+- An order also waits if it takes the table over either limit in ten minutes, initially 40 dishes or €400.00.
+  Count all phones and bills together, including joined tables. Accepting an order keeps it in the count.
+- An alert stays open on tills serving the room until someone answers or the guest takes the order back.
+  Show the table, dishes, total, allergy answer and what each dish contains. **Accept** rechecks the order
+  and sends it once if it still qualifies. If the check fails, show the reason. **Decline** stops phone orders
+  at that table until a waiter seats it or chooses **Allow again**. Waiting alone never sends an order.
 - A dish ordered by a guest says **Online** where the waiter's name would be. A waiter's dish that a guest sends with
   **Now** is not marked **Online**: its opened row still says which waiter took it, and its More sheet gives only the
   time it was sent.
@@ -373,6 +382,9 @@ Santet's SumUp account allowed to take online payments.
 - Real phones: one Android, one iPhone, over mobile data, at a real table and from an office.
 
 ## 12. My calls, seen by the owner on 22 December
+
+> **24 December, A2360.** The owner replaced points 1 and 2 below. A waiter accepts the first order at a free
+> table. Acceptance seats the party. See [Table codes](#6-table-codes).
 
 1. (Answered: yes, 22 December.) A self-seated table's first order goes straight to the kitchen; the waiter is told, not asked.
 2. Scanning doesn't seat a table; sending the first order does.

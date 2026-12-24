@@ -207,6 +207,7 @@ type PublicView = Pick<
   ordering?: {
     zoneId: string;
     signedVisit?: NonNullable<ReturnType<typeof createPublicMenuView>["ordering"]>["signedVisit"];
+    visitOrder?: NonNullable<ReturnType<typeof createPublicMenuView>["ordering"]>["visitOrder"];
     tableOrder?: NonNullable<ReturnType<typeof createPublicMenuView>["ordering"]>["tableOrder"];
     call?: NonNullable<ReturnType<typeof createPublicMenuView>["ordering"]>["call"];
     table?: NonNullable<ReturnType<typeof createPublicMenuView>["ordering"]>["table"];
@@ -343,13 +344,17 @@ export function createCustomerMenuApp(
     const token = /^Bearer (.+)$/i.exec(c.req.header("Authorization") ?? "")?.[1];
     const lineId = tableOrder && /^\/_order\/api\/dishes\/([a-f0-9-]+)$/.exec(pathname)?.[1];
     if (lineId && !isUuid(lineId)) return c.notFound();
+    const visitOrder = view.ordering?.visitOrder;
+    const order = visitOrder && /^\/_order\/api\/orders\/([a-f0-9-]+)(\/withdraw)?$/.exec(pathname);
+    if (order && !isUuid(order[1]!)) return c.notFound();
+    const withdraw = !!order?.[2];
     const orders = (collection || tableOrder) && pathname === "/_order/api/orders";
     const checking = (collection || pass || tableOrder) && pathname === "/_order/api/check";
     const tableCheck =
       checking && pass && c.req.header("Authorization") === "Bearer " + pass
         ? view.ordering?.check
         : undefined;
-    const withoutPass = lineId || orders || (checking && !tableCheck);
+    const withoutPass = order || lineId || orders || (checking && !tableCheck);
     const unavailable = () => {
       if (!paymentRoute && !withoutPass) return c.body(null, 503);
       c.header("Retry-After", "1");
@@ -357,10 +362,10 @@ export function createCustomerMenuApp(
     };
     const visit = pathname === VISITS ? view.ordering?.visit : undefined;
     const call = pathname === "/_order/api/call" ? view.ordering?.call : undefined;
-    const post = lineId || checking || orders || visit || call;
+    const post = lineId || checking || orders || visit || call || withdraw;
     const tableRead = /^\/_order\/api\/table(?:\/([^/]+))?$/.exec(pathname);
     const refresh = tableRead ? view.ordering?.table : undefined;
-    if (refresh && method !== "GET")
+    if ((refresh || (order && !withdraw)) && method !== "GET")
       return c.json({ error: { code: "request.method", params: {} } }, 405);
     if (post && method !== "POST")
       return c.json({ error: { code: "request.method", params: {} } }, 405);
@@ -410,7 +415,7 @@ export function createCustomerMenuApp(
         (language === undefined || /^[a-z0-9-]+$/i.test(language)));
     const orderRequest =
       paymentRoute ||
-      readOrder ||
+      order || readOrder ||
       refresh ||
       post ||
       live ||
@@ -572,7 +577,14 @@ export function createCustomerMenuApp(
         const { state, declined, emailQueued } = payment;
         return c.json({ version: 1, state, declined, emailQueued });
       }
-      if (post && !call) {
+      const answered = (result: object | CollectionRefusal) => {
+        if (!("error" in result))
+          return reply(JSON.stringify(result), "application/json", "no-store");
+        return result.status === 503
+          ? unavailable()
+          : c.json({ error: result.error }, result.status);
+      };
+      if (post && !call && !withdraw) {
         const origin = c.req.header("Origin");
         if (!origin || origin !== (await publicOrigin?.()))
           return c.json({ error: { code: "request.foreign", params: {} } }, 403);
@@ -600,13 +612,6 @@ export function createCustomerMenuApp(
             ? reply(JSON.stringify(result), "application/json", "no-store")
             : c.json({ error: { code: "table.code_unknown", params: {} } }, 404);
         }
-        const answered = (result: object | CollectionRefusal) => {
-          if (!("error" in result))
-            return reply(JSON.stringify(result), "application/json", "no-store");
-          return result.status === 503
-            ? unavailable()
-            : c.json({ error: result.error }, result.status);
-        };
         const named = object(body) ? body : {};
         if (!lineId && signed && (named.table === undefined || named.collection !== undefined))
           return invalid("table");
@@ -648,14 +653,17 @@ export function createCustomerMenuApp(
           places.active--;
         }
       }
-      if (call || refresh || readOrder || live || collectionLive || orderMenu || collect || table) {
+      if (order || call || refresh || readOrder || live || collectionLive || orderMenu || collect || table) {
         const origin = c.req.header("Origin");
-        if ((call && !origin) || (origin !== undefined && origin !== (await publicOrigin?.())))
+        if (
+          ((call || withdraw) && !origin) ||
+          (origin !== undefined && origin !== (await publicOrigin?.()))
+        )
           return c.json({ error: { code: "request.foreign", params: {} } }, 403);
-        if (refresh || call || readOrder) {
+        if (order || refresh || call || readOrder) {
           const pass = token;
           if (!pass) return c.json({ error: { code: "pass.invalid", params: {} } }, 401);
-          const wait = waitForPass(pass, !call);
+          const wait = waitForPass(pass, !call && !withdraw);
           if (wait) return busy(wait);
           if (readOrder) {
             const result = await readOrder(pass, c.req.header("Accept-Language"));
@@ -663,6 +671,7 @@ export function createCustomerMenuApp(
               return c.json({ error: { code: result.error, params: {} } }, result.status);
             return reply(JSON.stringify(result.order), "application/json", "no-store");
           }
+          if (order) return answered(await visitOrder(pass, order[1]!, withdraw));
           const language = c.req.header("Accept-Language");
           let result;
           if (call) {

@@ -1521,3 +1521,43 @@ it("reopens a declined table when a waiter seats it", async () => {
     }),
   ).toMatchObject({ lineIds: [expect.any(String)] });
 });
+
+it("lets only the sending phone read and withdraw a waiting order over HTTP", async () => {
+  const { app, headers, seat, body } = await guestApp();
+  const other = await scan(seat.tableId);
+  await inTx((tx) =>
+    saveSettings(tx, TABLE_APPROVAL_SETTINGS, {
+      doc: { dishes: 40, cents: 2199 },
+      expectedRevision: 0,
+      personId: ALEX,
+    }),
+  );
+  const orders = "/_order/api/orders";
+  const order = orders + "/" + body.submissionId;
+  const withdraw = order + "/withdraw";
+  const send = () =>
+    app.request(orders, {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify(body),
+    });
+  const waiting = { state: "waiting", submissionId: body.submissionId };
+  expect(await (await send()).json()).toEqual(waiting);
+  for (const [url, method] of [
+    [order, "GET"],
+    [withdraw, "POST"],
+  ] as const) {
+    const reply = await app.request(url, { method, headers: headers(other.pass) });
+    expect(reply.status).toBe(401);
+    expect(await reply.json()).toEqual({ error: { code: "pass.invalid", params: {} } });
+  }
+  expect((await app.request(withdraw, { headers: headers() })).status).toBe(405);
+  expect((await app.request(withdraw, { method: "POST" })).status).toBe(403);
+  const read = () => app.request(order, { headers: { Authorization: headers().Authorization } });
+  expect(await (await read()).json()).toEqual(waiting);
+  const withdrawn = { ...waiting, state: "withdrawn" };
+  const reply = await app.request(withdraw, { method: "POST", headers: headers() });
+  expect(await reply.json()).toEqual(withdrawn);
+  expect(await (await read()).json()).toEqual(withdrawn);
+  expect(await (await send()).json()).toEqual(waiting);
+});
