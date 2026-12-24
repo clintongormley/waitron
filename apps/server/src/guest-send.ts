@@ -118,6 +118,25 @@ function partyAnswer(value: unknown) {
   };
 }
 
+function shownWarnings(value: unknown) {
+  const shown = new Map<string, Set<string>>();
+  if (value === undefined) return shown;
+  if (!Array.isArray(value)) invalid("warnings");
+  for (const entry of value) {
+    const warning = object(entry, "warnings");
+    only(warning, ["key", "allergens"]);
+    const { key, allergens } = warning;
+    if (
+      typeof key !== "string" ||
+      !Array.isArray(allergens) ||
+      allergens.some((code) => !ALLERGEN_CODES.includes(code))
+    )
+      invalid("warnings");
+    shown.set(key, new Set(allergens));
+  }
+  return shown;
+}
+
 export async function quoteTableOrder(
   tx: Transaction,
   deps: TableDeps,
@@ -134,7 +153,7 @@ export async function quoteTableOrder(
   const { table, submissionId, ...basket } = object(value, "body");
   if (send || submissionId !== undefined) submission(submissionId);
   const row = object(table, "table");
-  only(row, ["bill", "party"]);
+  only(row, send ? ["bill", "party", "warnings"] : ["bill", "party"]);
   const bill = object(row.bill, "table.bill");
   const starting = "newBill" in bill;
   only(bill, [starting ? "newBill" : "billId"]);
@@ -174,7 +193,17 @@ export async function quoteTableOrder(
         addDecimal(before, decimal(result.quote.total)),
       );
   }
-  if (send && result.quote.differences.length) refuse(409, "order.changed", result.quote);
+  if (send) {
+    const shown = shownWarnings(row.warnings);
+    const { quote } = result;
+    if (
+      quote.differences.length ||
+      quote.warnings.some(({ key, allergens }) =>
+        allergens.some((code) => !shown.get(key)?.has(code)),
+      )
+    )
+      refuse(409, "order.changed", quote);
+  }
   return { ...result, ...target, party, guestPosition: saved.guests.length + 1 };
 }
 

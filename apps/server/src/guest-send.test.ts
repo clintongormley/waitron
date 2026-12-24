@@ -305,6 +305,48 @@ it("warns about the waiter's and phone's allergens together without saving a che
   });
 });
 
+it("requires the new dish and allergen pair when staff record an allergy after Check", async () => {
+  const { v, seat, visit, body, deps } = await orderFixture();
+  const menuVersionId = await inTx(async (tx) => {
+    await updateProduct(tx, v.productId.steak, { allergens: { milk: {} } });
+    return publishWorkingMenu(tx, (await VENUE_SERVICE.resolveZoneMainMenu(tx, v.zoneId, at))!);
+  });
+  const basket = { ...body, menuVersionId };
+  const quote = await checkTableOrder(deps, visit.pass, basket);
+  expect(quote).toHaveProperty("warnings", []);
+  await inTx((tx) =>
+    VENUE_SERVICE.writePartyAllergy(
+      tx,
+      seat.partyId,
+      { answer: "allergies", guests: [{ who: "Seat four", allergens: { milk: {} } }] },
+      ALEX,
+    ),
+  );
+  const send = (table: object) =>
+    placeTableOrder({ ...deps, serving: () => true }, visit.pass, {
+      ...basket,
+      submissionId: randomUUID(),
+      table,
+    });
+  const warnings = [{ key: "a", allergens: ["milk"] }];
+  const refusal = {
+    status: 409,
+    error: { code: "order.changed", params: { ...quote, warnings } },
+  };
+  expect(await send(body.table)).toEqual(refusal);
+  expect(
+    await send({
+      ...body.table,
+      warnings: [
+        { key: "a", allergens: ["eggs"] },
+        { key: "b", allergens: ["milk"] },
+      ],
+    }),
+  ).toEqual(refusal);
+  expect(await firedTicketLineIds(seat.partyId)).toEqual([]);
+  expect(await send({ ...body.table, warnings })).toHaveProperty("lineIds");
+});
+
 it("fires the starter first, holds the main and replays the saved bill even after expiry", async () => {
   const { v, seat, visit, body, deps } = await orderFixture();
   await db
@@ -528,7 +570,11 @@ it("updates the kitchen for a dish already sent when the next round adds an alle
     await placeTableOrder({ ...deps, serving: () => true }, visit.pass, {
       ...body,
       menuVersionId,
-      table: { ...body.table, party: { guests: null, allergies: ["milk"] } },
+      table: {
+        ...body.table,
+        party: { guests: null, allergies: ["milk"] },
+        warnings: [{ key: "a", allergens: ["milk"] }],
+      },
     }),
   ).toHaveProperty("lineIds");
   const after = await printed(v);

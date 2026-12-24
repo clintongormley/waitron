@@ -113,7 +113,6 @@ export class GuestBasket {
 
   #rejected = new Set<string>();
   #check?: checks.BasketCheck;
-
   #contact = { name: "", email: "" };
   #validate = false;
 
@@ -888,6 +887,11 @@ export class GuestBasket {
             }
           }
           const collection = { at: collectionAt, language, name, email };
+          const shown =
+            warning &&
+            result?.warnings?.filter(({ key }) => basket.dishes.some((dish) => dish.key === key));
+          if (shown && shown.length && basket.table)
+            Object.assign(basket.table, { warnings: shown });
           const body = pay ? { ...basket, collection } : basket;
           void this.#verify(pass, ids, body, pay, billId ? menu.language : undefined, !!billId);
         }}

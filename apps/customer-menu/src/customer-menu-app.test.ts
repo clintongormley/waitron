@@ -3642,6 +3642,25 @@ it("keeps the second of two warned dishes in view until removed", async () => {
   await expect.poll(() => send.element().matches(":focus")).toBe(true);
 });
 
+it("sends only the allergy warnings shown for the checked dishes", async () => {
+  const { release, sends, checks } = await seatedBasket({ askGuests: false });
+  const shown = { key: "0", allergens: ["milk", "sesame"] };
+  release(
+    Response.json({
+      lines: [{ key: "0", price: "6.50" }],
+      differences: [],
+      warnings: [shown, { key: "1", allergens: ["eggs"] }],
+    }),
+  );
+  const send = page.getByRole("button", { name: "Send to the kitchen" });
+  await send.click();
+  await expect.element(page.getByRole("alert")).toHaveTextContent("Milk, Sesame");
+  await send.click();
+  await expect.poll(() => sends.length).toBe(1);
+  expect(JSON.parse(String(checks[0]!.body)).table).not.toHaveProperty("warnings");
+  expect(JSON.parse(String(sends[0]!.body)).table.warnings).toEqual([shown]);
+});
+
 it("shows only the checked dish's allergens and removes the warned dish", async () => {
   const { release, sends } = await seatedBasket({ askGuests: false });
   release(
