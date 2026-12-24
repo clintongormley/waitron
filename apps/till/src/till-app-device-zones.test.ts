@@ -7400,7 +7400,45 @@ it("reports a start choice that the browser could not save", async () => {
   }
 });
 
+it.each(["none", "Bills", "Menu"] as const)(
+  "late device details respect the saved Menu unless staff navigated (choice: %s)",
+  async (choice) => {
+    cleanUpOrderStart();
+    const chosen = selection(["shop", "room"], "room");
+    const first = await mount(chosen);
+    const menu = await openTillMore(shell(first.el), "phone");
+    await userEvent.click(menu.querySelector<HTMLElement>('[data-start="menu"]')!);
+    cleanupWidgets();
+    const identity = deferred<unknown>();
+    const { el, api } = await mount(chosen, { getDeviceIdentity: () => identity.promise });
+    expect(counter(el)).toBeNull();
+    const offers = deferred<ReturnType<typeof zoneOffers>>();
+    if (choice === "Menu") api.listZoneOffers.mockReturnValueOnce(offers.promise);
+    if (choice !== "none") await navigate(el, choice);
+    identity.resolve(await first.api.getDeviceIdentity());
+    if (choice !== "none") {
+      await expect.poll(() => el["identityBoot"]).toBeGreaterThan(0);
+      if (choice === "Bills") {
+        expect(
+          el
+            .shadowRoot!.querySelector("till-floor-screen")
+            ?.shadowRoot?.querySelector("[data-find-bill]"),
+        ).toBeVisible();
+      } else {
+        offers.resolve(zoneOffers("room"));
+        await expect.poll(() => counter(el)?.selectedServiceZoneId).toBe("room");
+      }
+      expect(api.listZoneOffers).not.toHaveBeenCalledWith("shop");
+      return;
+    }
+    await expect.poll(() => counter(el)?.selectedServiceZoneId).toBe("shop");
+    await expect.poll(() => location.pathname).toMatch(/\/pane\/menu$/);
+  },
+);
+
 it("the device start choice opens the saved counter menu at sign-in within the selected zones", async () => {
+  await pageAt(390, 844);
+  onTestFinished(resetPage);
   cleanUpOrderStart();
   const chosen = selection(["bar", "shop", "room"], "room");
   const { el } = await mount(chosen);
@@ -7417,13 +7455,18 @@ it("the device start choice opens the saved counter menu at sign-in within the s
     expect(counter(next.el)?.shadowRoot?.querySelector("till-menu-browser")).toBeTruthy(),
   );
   await browserBack(next.el);
-  await browserBack(next.el);
+  await pageEntry(/\/tabs\/counter\/zone\/shop$/);
   expect(counter(next.el)?.shadowRoot?.querySelector("till-menu-browser")).toBeNull();
   shell(next.el).dispatchEvent(new CustomEvent("new-sale", { bubbles: true, composed: true }));
   await vi.waitFor(() =>
     expect(counter(next.el)?.shadowRoot?.querySelector("till-menu-browser")).toBeTruthy(),
   );
   expect(next.el.shadowRoot!.querySelector("[data-submitted-toast][open]")).toBeNull();
+  const order = counter(next.el)!;
+  order.store.addProduct(order.products[0]!, "1");
+  await browserBack(next.el);
+  await pageEntry(/pane\/basket$/);
+  expect(order.shadowRoot!.querySelector("till-basket")?.store.lineCount).toBe(1);
   cleanupWidgets();
   const narrow = await mount(selection(["shop", "room"], "room"));
   await vi.waitFor(() => expect(counter(narrow.el)?.store.unplaced).toBe(true));
