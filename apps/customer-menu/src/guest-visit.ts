@@ -1,9 +1,9 @@
 const visits = new WeakMap<HTMLElement, Promise<string | null>>();
 
-export function guestVisit(main: HTMLElement) {
+export function guestVisit(main: HTMLElement, savedPass?: string) {
   let visit = visits.get(main);
   if (!visit) {
-    visit = scan().catch(() => null);
+    visit = savedPass ? Promise.resolve(savedPass) : scan().catch(() => null);
     visits.set(main, visit);
   }
   return visit;

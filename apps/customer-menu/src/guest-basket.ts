@@ -11,7 +11,9 @@ import {
   saveCollectionValue,
   sendCollection,
 } from "./collection-send.js";
-import type { CustomerMenuPage } from "./customer-menu-page.js";
+import { TableParty } from "./guest-table-party.js";
+import type { GuestTable } from "./guest-table.js";
+import * as checks from "./customer-menu-page-basket.js";
 import { findSet, SetSelection, type GuestSet } from "./guest-set-menu.js";
 import { courseLabel } from "./customer-menu-dish.js";
 import { choiceCaution, extraCaution } from "./customer-menu-filters.js";
@@ -35,55 +37,6 @@ import { html, nothing } from "lit";
 
 type Dish = Extract<GuestMember, { kind: "product" }>;
 
-type SubmittedRow = {
-  id: string;
-  dish: Dish | GuestSet;
-  description: string;
-  selection: object;
-  entry: DishEntry | { picks: SetSelection["picks"] };
-};
-
-type Pause = { state: "paused"; opensAt: string | null };
-
-export function basketRefresh(
-  page: Pick<
-    CustomerMenuPage,
-    "collection" | "orderState" | "lostTime" | "onCollectionSent" | "menuChanged" | "requestUpdate"
-  >,
-  onEmpty: () => void,
-) {
-  return (empty?: boolean, change?: string | Pause) => {
-    if (typeof change === "object" && page.collection) {
-      page.collection = { ...page.collection, ordering: change };
-      page.orderState = "closed";
-    }
-    if (change === "timeUnavailable" || change === "time_full")
-      page.lostTime = change === "time_full" ? "full" : "closed";
-    if (change === "time_closed" || change === "ordering.not_open") page.orderState = "closed";
-    if (change === "not_on_menu") page.menuChanged = true;
-    if (change === "submitted" || change === "unanswered") page.onCollectionSent?.(change);
-    if (empty) onEmpty();
-    page.requestUpdate();
-  };
-}
-
-type Quote = {
-  differences: { what: string; key: string | null }[];
-  lines: { key: string; price: string }[];
-};
-
-async function changedOrder(error: unknown): Promise<Quote | Pause> {
-  if (!(error instanceof Response) || ![400, 409].includes(error.status)) throw error;
-  const {
-    error: { code, params },
-  } = (await error.json()) as { error: { code: string; params: Quote | Pause } };
-  if (code === "ordering.not_open" && "state" in params && params.state === "paused") return params;
-  if (code === "ordering.not_open" || code === "request.invalid")
-    return { differences: [{ what: code, key: null }], lines: [] };
-  if (code !== "order.changed" || "state" in params) throw error;
-  return params;
-}
-
 export class GuestBasket {
   readonly #counts = new Map<string, DishEntry | SetSelection>();
   #nextSet = 0;
@@ -91,10 +44,9 @@ export class GuestBasket {
   #draft?: { dish: Dish; picks: Picks; count: number };
   #editing?: string;
   #inOrder = false;
-
   constructor(
     public edition: string,
-    private readonly refresh: (empty?: boolean, change?: string | Pause) => void,
+    private readonly refresh: (empty?: boolean, change?: string | checks.Pause) => void,
     menu: PublicGuestMenu,
     private readonly standalone: boolean,
     collecting = false,
@@ -160,12 +112,7 @@ export class GuestBasket {
   }
 
   #rejected = new Set<string>();
-  #check?: {
-    what: string;
-    key?: string | null;
-    priceChanged?: boolean;
-    lines?: { key: string; price: string }[];
-  };
+  #check?: checks.BasketCheck;
 
   #contact = { name: "", email: "" };
   #validate = false;
@@ -174,10 +121,15 @@ export class GuestBasket {
     return this.#collectionAt !== undefined && this.#check?.what === "checking";
   }
 
-  resumeRefusal(response: Response) {
+  resumeRefusal(response: Response, body?: string) {
+    if (body) {
+      this.#party.restore(body);
+
+      return;
+    }
     // Refusals index the original rows, including dishes absent from the current menu.
     const { rows, edition } = JSON.parse(collectionValue("collection-contact") ?? "{}") as {
-      rows?: SubmittedRow[];
+      rows?: checks.SubmittedRow[];
       edition?: string;
     };
     if (rows && edition) {
@@ -196,31 +148,37 @@ export class GuestBasket {
     void this.#verify(undefined, [...this.#counts.keys()], response, true);
   }
 
-  async #verify(pass: string | undefined, ids: string[], body: object, pay: boolean) {
+  async #verify(
+    pass: string | undefined,
+    ids: string[],
+    body: object,
+    pay: boolean,
+    language?: string,
+    send = false,
+  ) {
     const current = (this.#check = { ...this.#check, what: "checking" });
-    this.refresh();
+    this.refresh(false, send ? "sendingTable" : undefined);
     try {
-      let quote: Quote | Pause;
-      if (body instanceof Response) quote = await changedOrder(body);
+      let quote: checks.Quote | checks.Pause;
+      if (body instanceof Response) quote = await checks.changedOrder(body);
       else if (pay) {
         try {
           await sendCollection(body);
           this.refresh(false, "submitted");
           return;
         } catch (error) {
-          quote = await changedOrder(error);
+          quote = await checks.changedOrder(error);
         }
       } else {
-        const response = await fetch("/_order/api/check", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            ...(pass ? { Authorization: "Bearer " + pass } : {}),
-          },
-          body: JSON.stringify(body),
-        });
-        if (!response.ok) throw new Error();
-        quote = (await response.json()) as Quote;
+        const checked = await checks.checkBasket(body, pass, language, send);
+        if (checked === "sent") {
+          this.#counts.clear();
+          this.#party = new TableParty();
+          this.#save();
+          this.refresh(true, "showTableOrder");
+          return;
+        }
+        quote = checked;
       }
       if (this.#check !== current) return;
       if ("state" in quote) {
@@ -228,31 +186,17 @@ export class GuestBasket {
         this.refresh(false, quote);
         return;
       }
-      for (const { key, what } of quote.differences) {
-        const id = key === null ? undefined : ids[Number(key)];
-        if (id && ["sold_out", "choice", "not_on_menu", "time_closed"].includes(what))
-          this.#rejected.add(id);
-      }
-      const first = quote.differences[0];
-      if (!pass && first?.key === null && first.what === "time_closed")
-        Object.assign(current, {
-          what: "timeUnavailable",
-          key: null,
-        });
-      else Object.assign(current, first ?? { what: "checked", key: null });
-      if (quote.lines.length) Object.assign(current, { lines: quote.lines });
-      if (pay)
-        Object.assign(current, {
-          priceChanged: quote.differences.some(({ what }) => what === "price"),
-        });
-    } catch {
-      if (pay && collectionValue("collection-pending")) {
+      checks.applyQuote(current, quote, ids, this.#rejected, pass, pay);
+    } catch (error) {
+      if ((pay && collectionValue("collection-pending")) || (send && checks.pendingTableOrder())) {
         this.refresh(false, "unanswered");
         return;
       }
-      current.what = "failed";
+      current.key = null;
+      current.what = language ? await checks.tableRefusal(error) : "failed";
     }
     if (this.#check !== current) return;
+    this.#party.checked(current.warnings);
     this.refresh(false, this.#check.key ? undefined : current.what);
   }
 
@@ -292,6 +236,13 @@ export class GuestBasket {
     this.refresh(this.#counts.size === 0);
   }
 
+  #party = new TableParty();
+  #scheduled?: ReturnType<typeof setTimeout>;
+  #request?: string;
+  cancelCheck() {
+    clearTimeout(this.#scheduled);
+    this.#request = undefined;
+  }
   #collectionAt?: string | null;
   view(
     openOrder: (event: MouseEvent) => void,
@@ -302,6 +253,9 @@ export class GuestBasket {
     pass?: string,
     collectionAt?: string | null,
     summary?: string,
+    billId?: string,
+    table?: GuestTable,
+    refusal?: string,
   ) {
     if (collectionAt !== this.#collectionAt) {
       this.#collectionAt = collectionAt;
@@ -424,6 +378,29 @@ export class GuestBasket {
       prices.size === availableLines.length &&
       availableLines.every((line) => prices.has(String(lines.indexOf(line))));
     const expectedTotal = toScale(sumDecimals(availableLines.map(price)), 2);
+    const basket = {
+      menuVersionId: this.edition,
+      expectedTotal,
+      dishes: availableLines.map((line) => ({
+        ...line.selection,
+        key: String(lines.indexOf(line)),
+      })),
+      ...(billId ? { table: { bill: { billId }, party: this.#party.answers(table) } } : {}),
+    };
+    const ids = lines.map(({ id }) => id);
+    const request =
+      billId && pass && availableLines.length && availableLines.length <= 50
+        ? JSON.stringify([pass, menu.language, this.edition, basket.table, basket.dishes])
+        : undefined;
+    if (this.#request !== request) {
+      this.#request = request;
+      clearTimeout(this.#scheduled);
+      if (request || this.#check?.what === "checking") this.#check = undefined;
+      if (request)
+        this.#scheduled = setTimeout(() => {
+          void this.#verify(pass, ids, basket, false, menu.language);
+        }, 200);
+    }
     const total = money(expectedTotal);
     const pay = collectionAt !== undefined;
     const name = this.#contact.name.trim();
@@ -447,8 +424,10 @@ export class GuestBasket {
           this.refresh();
         }}
       ></wt-input>`;
+    const warned = billId && (result?.warnings ?? this.#party.remaining)?.length && table;
     const message =
-      result?.what === "request.invalid"
+      refusal ??
+      (result?.what === "request.invalid"
         ? text.orderRejected
         : result?.what === "failed"
           ? text.checkFailed
@@ -458,7 +437,11 @@ export class GuestBasket {
                 ((!result.key && ["sold_out", "choice"].includes(result.what)) ||
                   (result.key && result.what === "time_closed"))
               ? text.choiceChanged
-              : "";
+              : billId &&
+                  result &&
+                  (result.what.startsWith("bill.") || result.what === "ordersClosed")
+                ? text[result.what]
+                : "");
     const quantity = availableLines.reduce((n, line) => n + line.count, 0);
     const stepper = (
       id: string,
@@ -823,7 +806,97 @@ export class GuestBasket {
     const missing = this.#removed
       ? html`<wt-notice duration="0" lang=${language}>${text.dishesMissing}</wt-notice>`
       : nothing;
+    const warning = this.#party.sheet === "warning" && warned;
+    const sheet = warning || (this.#party.sheet === "questions" && table?.askGuests && table);
+    const ask = billId && table?.askGuests && !sheet;
+    const retry =
+      billId && (result?.what === "failed" || (!sameBasket && result?.what.startsWith("bill.")));
+    const incomplete = table?.askGuests && !basket.table?.party;
+    const needsCheck = !retry && (!sameBasket || !this.#check);
+    const button = html`
+      <wt-button
+        variant="primary"
+        ?loading=${!ask && result?.what === "checking"}
+        ?disabled=${billId ? !request || (!ask && (needsCheck || incomplete)) : pay && this.#validate && !!invalid}
+        @click=${(event: MouseEvent) => {
+          if (ask || (warned && !warning)) {
+            this.#party.sheet = ask ? "questions" : "warning";
+            this.refresh();
+            return;
+          }
+          if (retry) {
+            void this.#verify(pass, ids, basket, false, menu.language);
+            return;
+          }
+          this.#party.sheet = undefined;
+          if (pay && invalid) {
+            this.#validate = true;
+            ((event.currentTarget as HTMLElement).getRootNode() as ShadowRoot)
+              .querySelector<HTMLElement>(`wt-input[name="${invalid}"]`)
+              ?.focus();
+            this.refresh();
+            return;
+          }
+          if (billId) {
+            const rows = availableLines.map((line) => {
+              const { count, dish, description } = line;
+              return { count, name: dish.name, description, price: money(price(line)) };
+            });
+            if (
+              !saveCollectionValue(
+                "table-summary",
+                JSON.stringify({ table: table?.table, rows, total, draftKey: this.storageKey }),
+              )
+            ) {
+              this.#check = { ...this.#check, what: "failed" };
+              this.refresh();
+              return;
+            }
+          } else if (pay && !collectionValue("collection-pending")) {
+            // A reload can bring back a different menu while this order still awaits a reply.
+            if (
+              !saveCollectionValue(
+                "collection-contact",
+                JSON.stringify({
+                  name,
+                  email,
+                  total,
+                  summary,
+                  until: retryUntil(),
+                  draftKey: this.storageKey,
+                  entries: this.#entries(availableLines.map((line) => line.id)),
+                  edition: this.edition,
+                  rows: lines.map(({ id, dish, description, selection }) => {
+                    const entry = this.#counts.get(id)!;
+                    return {
+                      id,
+                      dish,
+                      description,
+                      selection,
+                      entry: entry instanceof SetSelection ? { picks: entry.picks } : entry,
+                    } satisfies checks.SubmittedRow;
+                  }),
+                  dishes: availableLines.map(({ count, dish, description }) =>
+                    [count + " × " + dish.name, description].filter(Boolean).join(" · "),
+                  ),
+                }),
+              )
+            ) {
+              this.#check = { ...this.#check, what: "failed" };
+              this.refresh();
+              return;
+            }
+          }
+          const collection = { at: collectionAt, language, name, email };
+          const body = pay ? { ...basket, collection } : basket;
+          void this.#verify(pass, ids, body, pay, billId ? menu.language : undefined, !!billId);
+        }}
+        >${pay ? text.payTotal!.replace("{price}", total) : billId ? text.sendKitchen : text.checkOrder}</wt-button
+      >
+    `;
+    const hasFoot = !!(pass || collectionAt !== undefined) && !closed && availableLines.length > 0;
     return {
+      hasFoot,
       again:
         last && repeat.length
           ? html`<button
@@ -896,102 +969,28 @@ export class GuestBasket {
                 ${contactField("email", text.receiptEmail!, isValidEmail(email) ? "" : text.invalidEmail!)}`
               : nothing
           }
-          ${!pay && !pass && message ? formMessage(message) : nothing}
+          ${!pay && !pass && !refusal && message ? formMessage(message) : nothing}
         </section>
         ${
-          (pass || collectionAt !== undefined) && !closed && availableLines.length
-            ? html`<wt-foot-button-bar class="order-bar" lang=${language}>
-                ${!pay && sameBasket && result?.what === "checked" ? html`<wt-notice slot="message" duration="0">${text.orderChecked}</wt-notice>` : formMessage(message ?? "", "message")}
-                <wt-button
-                  variant="primary"
-                  ?loading=${result?.what === "checking"}
-                  ?disabled=${pay && this.#validate && !!invalid}
-                  @click=${(event: MouseEvent) => {
-                    if (pay && invalid) {
-                      this.#validate = true;
-                      ((event.currentTarget as HTMLElement).getRootNode() as ShadowRoot)
-                        .querySelector<HTMLElement>(`wt-input[name="${invalid}"]`)
-                        ?.focus();
-                      this.refresh();
-                      return;
-                    }
-                    if (pay && !collectionValue("collection-pending")) {
-                      // A reload can bring back a different menu while this order still awaits a reply.
-                      if (
-                        !saveCollectionValue(
-                          "collection-contact",
-                          JSON.stringify({
-                            name,
-                            email,
-                            total,
-                            summary,
-                            until: retryUntil(),
-                            draftKey: this.storageKey,
-                            entries: this.#entries(availableLines.map((line) => line.id)),
-                            edition: this.edition,
-                            rows: lines.map(({ id, dish, description, selection }) => {
-                              const entry = this.#counts.get(id)!;
-                              return {
-                                id,
-                                dish,
-                                description,
-                                selection,
-                                entry:
-                                  entry instanceof SetSelection ? { picks: entry.picks } : entry,
-                              } satisfies SubmittedRow;
-                            }),
-                            dishes: availableLines.map(({ count, dish, description }) =>
-                              [count + " × " + dish.name, description].filter(Boolean).join(" · "),
-                            ),
-                          }),
-                        )
-                      ) {
-                        this.#check = { ...this.#check, what: "failed" };
-                        this.refresh();
-                        return;
-                      }
-                    }
-                    void this.#verify(
-                      pass,
-                      lines.map(({ id }) => id),
-                      {
-                        ...(collectionAt !== undefined
-                          ? {
-                              collection: {
-                                at: collectionAt,
-                                language,
-                                name,
-                                email,
-                              },
-                            }
-                          : {}),
-                        menuVersionId: this.edition,
-                        expectedTotal,
-                        dishes: availableLines.map((line) => ({
-                          ...line.selection,
-                          key: String(lines.indexOf(line)),
-                        })),
-                      },
-                      pay,
-                    );
-                  }}
-                  >${pay ? text.payTotal!.replace("{price}", total) : text.checkOrder}</wt-button
-                >
-              </wt-foot-button-bar>`
+          hasFoot
+            ? sheet
+              ? this.#party.renderSheet(
+                  sheet,
+                  text,
+                  warning ? undefined : this.#party.questions(sheet, text, this.refresh, stepper),
+                  button,
+                  message ?? "",
+                  this.refresh,
+                  lines,
+                  result?.warnings ?? this.#party.remaining,
+                  (id) => this.#set(id, 0),
+                )
+              : html`<wt-foot-button-bar class="order-bar" lang=${language}>
+                  ${!billId && !pay && sameBasket && result?.what === "checked" ? html`<wt-notice slot="message" duration="0">${text.orderChecked}</wt-notice>` : formMessage(message ?? "", "message")}
+                  ${button}
+                </wt-foot-button-bar>`
             : nothing
         }`,
     };
   }
-}
-
-export function dishWarning(
-  words: ReturnType<typeof guestMenuWords>,
-  soldOut?: boolean,
-  measured?: boolean,
-) {
-  return soldOut || measured
-    ? html`<strong class="choice-caution" lang=${words.language}
-        >${soldOut ? words.text.soldOut : words.text.measuredUnavailable}</strong
-      >`
-    : nothing;
 }

@@ -1704,6 +1704,7 @@ it("exchanges a code and refreshes only the current party summary without taking
     table: { name: "Window", area: "Dining" },
     ordering: { state: "menu_only", bookedFor: null },
     payFirst: false,
+    guests: null,
     askGuests: true,
     call: "not_offered",
     billRequested: false,

@@ -9,7 +9,7 @@ import {
   calendarDateKey,
   formatDayAndMonth,
   formatClockTime,
-  type guestMenuWords,
+  guestMenuWords,
 } from "@waitron/shared";
 import type { CustomerMenuPage } from "./customer-menu-page.js";
 
@@ -183,14 +183,42 @@ export function collectionSheet(page: CustomerMenuPage, words: ReturnType<typeof
 }
 
 export function statusPage(page: CustomerMenuPage) {
+  const order = page.waitingOrder;
+  const { text } = guestMenuWords(page.menu!.language, page.defaultLanguage);
   return html`<article
     data-theme=${page.appearance?.scheme ?? "light"}
     style=${styleMap(page.appearance?.tokens ?? {})}
   >
-    <header class="title-row status-title">
-      <h1 class="menu-title">${page.collectionVenue ?? page.menu!.name}</h1>
-      <slot name="header-actions"></slot>
-    </header>
+    ${
+      order
+        ? html`<section class="detail status-title">
+            <h1 class="menu-title">${text.yourOrder}</h1>
+            <div class="place">
+              <wt-icon name="menu-map" size="lg" aria-hidden="true"></wt-icon>
+              <div>
+                <strong>${order.table.name}</strong>
+                <div>${order.table.area}</div>
+              </div>
+            </div>
+            <section class="guest-order">
+              ${order.rows.map(
+                (row) =>
+                  html`<div class="order-line">
+                    <span class="waiting-count">${row.count}</span
+                    ><span>${row.name}<span class="description">${row.description}</span></span
+                    ><span>${row.price}</span>
+                  </div>`,
+              )}
+              <strong class="order-summary"
+                ><span>${text.orderTotal}</span><span>${order.total}</span></strong
+              >
+            </section>
+          </section>`
+        : html`<header class="title-row status-title">
+            <h1 class="menu-title">${page.collectionVenue ?? page.menu!.name}</h1>
+            <slot name="header-actions"></slot>
+          </header>`
+    }
     <slot></slot>
   </article>`;
 }

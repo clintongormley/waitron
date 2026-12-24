@@ -1,0 +1,150 @@
+import * as orders from "./guest-table-send.js";
+import { afterEach, expect, it, vi } from "vitest";
+import { postCollection } from "./collection-checkout.js";
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+it("does not send again when a rate limit wait reaches the five-minute boundary", async () => {
+  vi.useFakeTimers();
+  const post = vi
+    .spyOn(window, "fetch")
+    .mockResolvedValueOnce(new Response(null, { status: 429, headers: { "Retry-After": "10" } }))
+    .mockResolvedValueOnce(Response.json({}));
+  const request = postCollection("/_order/api/orders", "{}", "pass", {
+    language: "gl",
+    retryUntil: Date.now() + 10000,
+  });
+  const result = request.catch(() => null);
+  await vi.advanceTimersByTimeAsync(10000);
+  expect(post).toHaveBeenCalledTimes(1);
+  expect(await result).toBeNull();
+  expect(new Headers(post.mock.calls[0]![1]?.headers).get("Accept-Language")).toBe("gl");
+});
+
+const input = {
+  pass: "original",
+  language: "ca",
+  basket: {
+    table: { bill: { billId: "one" }, party: { guests: 2, allergies: [] } },
+    dishes: [{ key: "1" }],
+  },
+};
+const accepted = { table: { name: "Patio" }, lineIds: ["one"] };
+afterEach(() => sessionStorage.removeItem("guest-send:" + location.pathname));
+
+it("retains the first tap across a lost reply, reload and explicit retry after five minutes", async () => {
+  vi.useFakeTimers();
+  const post = vi
+    .spyOn(window, "fetch")
+    .mockRejectedValueOnce(new TypeError("lost"))
+    .mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockResolvedValueOnce(Response.json(accepted));
+  const first = orders.sendTableOrder(input);
+  const second = orders.sendTableOrder(input);
+  expect(post).toHaveBeenCalledTimes(1);
+  const body = String(post.mock.calls[0]![1]?.body);
+  expect(JSON.parse(body)).toEqual({
+    ...input.basket,
+    submissionId: expect.stringMatching(/^[a-f0-9-]{36}$/),
+  });
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(post).toHaveBeenCalledTimes(2);
+  vi.setSystemTime(Date.now() + 299000);
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(await first).toBeNull();
+  expect(await second).toBeNull();
+  expect(await orders.sendTableOrder()).toBeNull();
+  expect(post).toHaveBeenCalledTimes(2);
+  expect(orders.pendingTableOrder()?.body).toBe(body);
+  expect(await orders.sendTableOrder({ ...input, pass: "new" })).toEqual(accepted);
+  for (const [url, init] of post.mock.calls) {
+    expect(url).toBe("/_order/api/orders");
+    expect(init?.body).toBe(body);
+    expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer original");
+  }
+  expect(orders.pendingTableOrder()).toBeNull();
+});
+
+it.each([
+  [401, "pass.invalid"],
+  [409, "order.changed"],
+  [410, "visit.ended"],
+  [400, "request.invalid"],
+] as const)("releases the submission on %s with a definite refusal", async (statusCode, code) => {
+  const refusal = Response.json(
+    { error: { code, params: { field: "table" } } },
+    { status: statusCode },
+  );
+  vi.spyOn(window, "fetch").mockResolvedValueOnce(refusal);
+  await expect(orders.sendTableOrder(input)).rejects.toBe(refusal);
+  expect(orders.pendingTableOrder()).toBeNull();
+});
+
+it.each(["headers", "body"])(
+  "backs off after a silent request (%s) and a fieldless 400 before accepting the same order",
+  async (stall) => {
+    vi.useFakeTimers();
+    vi.spyOn(AbortSignal, "timeout").mockImplementationOnce((ms) => {
+      const controller = new AbortController();
+      setTimeout(() => controller.abort(), ms);
+      return controller.signal;
+    });
+    const post = vi
+      .spyOn(window, "fetch")
+      .mockImplementationOnce(async (_url, init) => {
+        const signal = init!.signal!;
+        if (stall === "body")
+          return new Response(
+            new ReadableStream({
+              start(controller) {
+                signal.addEventListener("abort", () => controller.error(signal.reason));
+              },
+            }),
+          );
+        return new Promise<Response>((_, reject) =>
+          signal.addEventListener("abort", () => reject(signal.reason)),
+        );
+      })
+      .mockResolvedValueOnce(Response.json({ error: { code: "request.invalid" } }, { status: 400 }))
+      .mockResolvedValueOnce(Response.json(accepted));
+    const request = orders.sendTableOrder(input);
+    await vi.advanceTimersByTimeAsync(10000);
+    await vi.waitFor(() => expect(vi.getTimerCount()).toBe(1));
+    await vi.advanceTimersByTimeAsync(1000);
+    await vi.waitFor(() => expect(vi.getTimerCount()).toBe(1));
+    expect(post).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(await request).toEqual(accepted);
+    expect(post.mock.calls[2]![1]?.body).toBe(post.mock.calls[0]![1]?.body);
+  },
+);
+
+it("requires another press even after reload for a wait above one minute", async () => {
+  const post = vi
+    .spyOn(window, "fetch")
+    .mockResolvedValueOnce(new Response(null, { status: 429, headers: { "Retry-After": "61" } }))
+    .mockResolvedValueOnce(Response.json(accepted));
+  expect(await orders.sendTableOrder(input)).toBeNull();
+  expect(post).toHaveBeenCalledTimes(1);
+  expect(await orders.sendTableOrder()).toBeNull();
+  expect(await orders.sendTableOrder(input)).toEqual(accepted);
+  expect(post.mock.calls[1]![1]?.body).toBe(post.mock.calls[0]![1]?.body);
+});
+
+it("returns control within thirty seconds but can still recover the same order on reload", async () => {
+  vi.useFakeTimers();
+  const post = vi.spyOn(window, "fetch").mockRejectedValue(new TypeError("offline"));
+  let waiting = false;
+  const first = orders.sendTableOrder(input).then((reply) => {
+    waiting = reply === null;
+  });
+  await vi.advanceTimersByTimeAsync(30000);
+  expect(waiting).toBe(true);
+  await first;
+  post.mockResolvedValue(Response.json(accepted));
+  expect(await orders.sendTableOrder()).toEqual(accepted);
+  expect(post.mock.calls.at(-1)![1]!.body).toBe(post.mock.calls[0]![1]!.body);
+});

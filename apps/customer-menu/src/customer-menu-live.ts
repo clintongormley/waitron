@@ -1,0 +1,231 @@
+import type { MenuUnavailable } from "@waitron/shared";
+import { collectionValue, saveCollectionValue } from "./collection-send.js";
+import type { CollectionAvailability } from "./customer-menu-place.js";
+import { focusOrder, followTable } from "./guest-table.js";
+import { tableRefusal } from "./customer-menu-page-basket.js";
+import { guestVisit } from "./guest-visit.js";
+import { addMenuFont } from "./customer-menu-page.js";
+import type { CustomerMenuSnapshot } from "./customer-menu-snapshot.js";
+
+export function applySnapshot(
+  page: HTMLElementTagNameMap["customer-menu-page"],
+  snapshot: CustomerMenuSnapshot,
+) {
+  const doc = page.ownerDocument;
+  page.menu = snapshot.menu;
+  const { defaultLanguage, photos, menu, photoUrls, logoUrl, fontUrls, appearance } = snapshot;
+  doc.documentElement.lang = menu.language;
+  doc.title = menu.name;
+  const prepared =
+    appearance?.scheme === "light" || appearance?.scheme === "dark" ? appearance : undefined;
+  doc.documentElement.style.colorScheme = prepared?.scheme ?? "light";
+  for (const hash of prepared?.fontHashes ?? []) {
+    const url = fontUrls?.[hash];
+    if (url) addMenuFont(doc, hash, url);
+  }
+
+  page.defaultLanguage = defaultLanguage;
+  page.photos = photos;
+  page.appearance = prepared;
+  page.photoSource = (reference, use) => (use === "logo" ? logoUrl : photoUrls[reference]?.[use]);
+}
+
+export function watchAvailability(
+  page: HTMLElementTagNameMap["customer-menu-page"],
+  order: NonNullable<CustomerMenuSnapshot["order"]>,
+  main: HTMLElement,
+  refusal?: Response,
+) {
+  const doc = page.ownerDocument;
+  const { place, label } = order;
+  page.place = order.visit ? undefined : label;
+  const visit = order.visit ? guestVisit(main) : undefined;
+  if (visit)
+    void visit.then((pass) => {
+      page.orderPass = pass ?? undefined;
+    });
+  const table = visit
+    ? followTable(
+        visit,
+        page.menu!.language,
+        (view, selected) => {
+          if (page.inert) return;
+          if (page.showOrder && !page.table?.bill && view?.bill)
+            requestAnimationFrame(() => focusOrder(page.renderRoot));
+          page.table = view;
+          if (selected || !view || view.movedAlone) page.chooseBill = false;
+          page.place = view?.table.name;
+          page.area = view?.table.area;
+        },
+        () => page.inert,
+      )
+    : undefined;
+  page.orderState = "pending";
+  const refresh = watchPage(page, read);
+  page.onVisitEnded = table?.end;
+  page.onTableChange = (showOrder) => {
+    page.showOrder = showOrder;
+    void refresh();
+  };
+  let issued = 0;
+  let applied = 0;
+  const collecting = place === "collect" && !page.orderPass;
+  const [saved, savedEdition] = collecting
+    ? (collectionValue("collection-time")?.split("|") ?? [])
+    : [];
+  let chosen = saved === "now" ? null : saved;
+  if (collecting)
+    page.chooseTime = (at) => {
+      applied = issued;
+      chosen = at;
+      page.lostTime = undefined;
+      page.orderState = "pending";
+      const choice = refresh();
+      const sequence = issued;
+      void choice.then(() => {
+        if (sequence === issued && page.orderState === "pending") page.orderState = "failed";
+      });
+    };
+  async function read(signal: AbortSignal, selection?: string, what?: string) {
+    const tableRead = table?.refresh(signal, selection, what);
+    const sequence = ++issued;
+    const response = await fetch("/_order/api/live/" + encodeURIComponent(place), {
+      signal,
+      cache: "no-store",
+    });
+    if (!response.ok) return;
+    const live = (await response.json()) as CollectionAvailability & {
+      menuVersionId: string | null;
+      soldOut: MenuUnavailable;
+    };
+    const at =
+      collecting && chosen === undefined ? (live.now ? null : live.times?.[0]?.at) : chosen;
+    const slot =
+      collecting && (at === null ? live.now : live.times?.find((time) => time.at === at));
+    const lost = collecting && !slot && at !== undefined && live.ordering.state === "open";
+    const restoring = collecting && !page.collection && !!saved;
+    const edition = lost
+      ? (restoring &&
+          live.menus?.find((menu) => menu.menuVersionId === savedEdition)?.menuVersionId) ||
+        page.menu?.ordering?.edition
+      : slot
+        ? slot.menuVersionId
+        : live.menuVersionId;
+    if (signal.aborted || page.inert || page.sendingCollection || sequence <= applied) return;
+    if (edition && edition !== page.menu?.ordering?.edition) {
+      const response = await fetch(
+        "/_order/api/menu/" + edition + "/" + encodeURIComponent(page.menu!.language),
+        { signal, cache: "no-store" },
+      );
+      const next = response.ok ? ((await response.json()) as CustomerMenuSnapshot) : undefined;
+      if (signal.aborted || page.inert || page.sendingCollection || sequence <= applied) return;
+      if (next?.menu.ordering?.edition !== edition) {
+        page.orderState = "pending";
+        applied = sequence;
+        return;
+      }
+      applySnapshot(page, next);
+      page.menuChanged = !restoring;
+      doc.getElementById("customer-menu-data")!.textContent = JSON.stringify({
+        ...next,
+        order,
+      });
+    }
+    const menu = page.menu;
+    if (menu?.ordering) {
+      applied = sequence;
+      if (collecting) {
+        page.collection = live;
+        chosen = at;
+        if (at !== undefined && slot)
+          saveCollectionValue("collection-time", [at ?? "now", slot.menuVersionId].join("|"));
+        if (lost) page.lostTime ??= "closed";
+        page.collectionAt = at;
+      }
+      page.orderState = live.ordering.state === "open" && edition ? "open" : "closed";
+      page.menu = {
+        ...menu,
+        ordering: {
+          ...menu.ordering,
+          soldOut: live.soldOut.products,
+          soldOutLabels: live.soldOut.optionLabels,
+        },
+      };
+      if (refusal) {
+        await tableRead;
+        if (signal.aborted || !refusal) return;
+        if (visit) {
+          const reason = await tableRefusal(refusal.clone());
+          if (signal.aborted || !refusal) return;
+          if (reason === "visitEnded") {
+            refusal = undefined;
+            page.orderRefusal = "orderRejected";
+            page.onVisitEnded?.();
+            return;
+          }
+          if (reason.startsWith("bill.") || reason === "ordersClosed") page.orderRefusal = reason;
+          if (reason === "refreshTable") page.orderRefusal = "orderRejected";
+          if (!page.table) return;
+        }
+        const response = refusal;
+        refusal = undefined;
+        await page.updateComplete;
+        if (!signal.aborted) page.showRefusal(response);
+      }
+    }
+  }
+}
+
+export function watchPage(
+  page: HTMLElementTagNameMap["customer-menu-page"],
+  read: (signal: AbortSignal, selection?: string, what?: string) => Promise<void>,
+) {
+  const doc = page.ownerDocument;
+  let timer: number | undefined;
+  let request: AbortController | undefined;
+  async function refresh(selection?: string, what?: string) {
+    request ??= new AbortController();
+    try {
+      await read(request.signal, selection, what);
+    } catch {
+      // Keep the last view until the next successful read.
+    }
+  }
+  function stop() {
+    window.clearInterval(timer);
+    request?.abort();
+    request = undefined;
+  }
+  function visibilityChanged() {
+    stop();
+    if (doc.visibilityState === "visible") {
+      void refresh();
+      timer = window.setInterval(() => void refresh(), 10_000);
+    }
+  }
+  function pressed(event: Event) {
+    page.orderRefusal = undefined;
+    page.menuChanged = false;
+    const choice = event
+      .composedPath()
+      .find(
+        (node): node is HTMLElement =>
+          node instanceof HTMLElement && node.matches("[data-bill-id],[data-call]"),
+      );
+    if (doc.visibilityState === "visible")
+      void refresh(choice?.dataset.billId, choice?.dataset.call);
+  }
+  page.addController({
+    hostConnected() {
+      page.addEventListener("click", pressed, true);
+      doc.addEventListener("visibilitychange", visibilityChanged);
+      visibilityChanged();
+    },
+    hostDisconnected() {
+      page.removeEventListener("click", pressed, true);
+      doc.removeEventListener("visibilitychange", visibilityChanged);
+      stop();
+    },
+  });
+  return refresh;
+}
