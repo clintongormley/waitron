@@ -26,8 +26,6 @@ export function refundReceiptRequest({ receipt, deliveryOptions }: BillRefunding
   return deliveryOptions?.correctionDue && receipt && receipt !== "none" ? { receipt } : {};
 }
 
-export type Delivered = Promise<BillRefundResult["receipt"]>;
-
 /** Sends what the refund leaves due and the box did not; resolves to what became of the document. */
 export async function deliverAfterRefund(
   open: BillRefunding,
@@ -35,7 +33,7 @@ export async function deliverAfterRefund(
   { balance, receipt: did }: BillRefundResult,
   { documentDelivery }: { documentDelivery: TillDocumentDelivery },
   { operatorSession }: { operatorSession: number },
-): Delivered {
+): Promise<BillRefundResult["receipt"]> {
   const correctionDue = open.deliveryOptions?.correctionDue;
   if (open.receipt || correctionDue || did) documentDelivery.payEmail.clear(open.billId);
   const settled = prior && prior.status !== "settled" && balance.status === "settled";
@@ -116,7 +114,7 @@ function undeliveredText(
 /** For a document still listed, what opens it, or only why it did not go when it cannot be shown. */
 export async function undeliveredDocument(
   open: BillRefunding,
-  delivered: Delivered,
+  delivered: ReturnType<typeof deliverAfterRefund>,
   refunded: string,
   app: RefundHost,
   actions: RefundActions,

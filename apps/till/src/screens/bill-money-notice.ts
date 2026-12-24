@@ -18,6 +18,7 @@ import { firstReadNotice } from "../widgets/first-read-notice.js";
 import { ignoreEarlyPress } from "../widgets/reason-steps.js";
 import { alreadyRefundedRow, countedPaid, tipRow } from "../widgets/bill-payments-list.js";
 import { billTotalPair } from "../widgets/bill-total-pair.js";
+import { refundOutcomeLine } from "../widgets/payment-taken.js";
 import { liveRefundPayments, liveRefundRefusal } from "./till-bill-refund.js";
 
 /** The embedded tender uses the bill's stored total so it never reprices sent dishes. */
@@ -104,10 +105,7 @@ export function overpaidChoiceReason(
 
 export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeof nothing {
   const balance = notice.balance ?? notice.sentBalance ?? null;
-  const outcome =
-    notice.refundOutcome === undefined
-      ? nothing
-      : html`<p role="status" data-refund-outcome>${notice.refundOutcome}</p>`;
+  const outcome = refundOutcomeLine(notice.refundOutcome);
   if (balance === null) return outcome;
   const pending = !isZeroDecimal(decimal(balance.reserved));
   const full = cancelledRefundAmount(balance);

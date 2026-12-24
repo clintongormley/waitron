@@ -416,10 +416,10 @@ export interface RefundHost {
   /** With `showDocument`, closing that document starts the sale. */
   newSaleAfterSettled(showDocument?: () => void): Promise<void>;
   showDocument(billId: string, ticket: TillSaleResult, document: SettlementDocument): void;
-  /** Says it in the page's message, which a new sale leaves up. */
-  say(message: string): void;
-  /** Says it after Finish table: on its list of bills still to refund, else in the page's message. */
-  sayAfterFinish(message: string): void;
+  /** Says it on Finish table's list of bills left, else in a page message a new sale leaves up. */
+  say(message: string): object;
+  /** Clears the page's message only while it is `said`, which `say` returned. */
+  unsay(said: object | undefined): void;
   refreshCounter(): void;
   rereadPayingOrder(open: PayingOrder, balance?: BillBalance): Promise<void>;
   rereadBillPaying(id: number, billId: string): Promise<BillBalance | undefined>;
@@ -904,6 +904,7 @@ export class BillRefunds {
       this.app.billRefunding = { ...now, live, refusal: { code: "failed", text }, busy: false };
       return;
     }
+    const session = this.actions.operatorSession;
     await this.app.element.shadowRoot!.querySelector("till-bill-refund-dialog")!.closeSaved();
     this.closeBillRefunding(false, true);
     this.app.navigation.retirePayChild("refund");
@@ -927,19 +928,19 @@ export class BillRefunds {
         this.app.navigation.retireCounterPayments();
         this.app.closeBillPaying();
       }
-      if (open.found?.table) this.app.sayAfterFinish(did);
+      const said = open.found?.table ? this.app.say(did) : undefined;
       const { show, why } = await undeliveredDocument(open, delivered, did, this.app, this.actions);
+      if (show) this.app.unsay(said);
       const sale = this.app.hasLeftCounterOrder(open.billId, open.visit)
         ? show?.()
         : this.app.newSaleAfterSettled(show && (() => show(true)));
-      // Closing the payments window drops the page's message.
-      await this.app.element.updateComplete;
       const message = show ? undefined : refundMessage(open, did, why);
-      if (message) this.app.say(message);
+      if (message && session === this.actions.operatorSession) this.app.say(message);
       return sale;
     }
     if (open.live && open.surface === "counter") return this.app.refreshCounter();
     await this.app.rereadPayingOrder(open, result.balance);
+    if (session !== this.actions.operatorSession) return;
     const listClosed =
       paying !== null && !paying.openingRefund && this.app.billPayingNow(paying.id) === null;
     this.app.refundClosed(open.billId, open.payId, listClosed ? null : result.balance);
