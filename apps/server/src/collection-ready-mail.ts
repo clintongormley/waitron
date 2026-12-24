@@ -1,3 +1,4 @@
+import type { Logger } from "./logger.js";
 import { readThemeInUse } from "@waitron/layouts";
 import { readCurrentImage } from "@waitron/media";
 import { renderEmail } from "@waitron/ui-core/email";
@@ -118,7 +119,12 @@ interface ReadyNotice {
   timeZone: string;
 }
 
-export function collectionReadyMail(): MailKindOwner<ReadyNotice> {
+async function readyLogo(tx: Transaction) {
+  const light = (await readThemeInUse(tx))?.choices?.logo?.light;
+  return light ? readCurrentImage(tx, light) : null;
+}
+
+export function collectionReadyMail(log?: Logger): MailKindOwner<ReadyNotice> {
   return {
     kind: "collection_ready",
     deliveryRule: "invoice",
@@ -130,11 +136,13 @@ export function collectionReadyMail(): MailKindOwner<ReadyNotice> {
       if (!order?.email) return null;
       if (!order.ready) return { later: new Date(+now + delay) };
       const { name, timeZone } = await readVenue(tx);
-      const light = (await readThemeInUse(tx))?.choices?.logo?.light;
       return {
         recipient: order.email,
         prepared: {
-          logo: light ? await readCurrentImage(tx, light) : null,
+          logo: await readyLogo(tx).catch(() => {
+            log?.("warn", "collection.logo_unavailable");
+            return null;
+          }),
           orderNumber: order.orderNumber,
           language: order.language,
           displayName: name,
@@ -150,7 +158,7 @@ export function collectionReadyMail(): MailKindOwner<ReadyNotice> {
         sender: displayName,
         language: words.language,
         title: words.text.orderReady!,
-        highlight: { label: words.text.yourOrder!, value: String(orderNumber) },
+        highlight: { label: words.text.yourNumber!, value: String(orderNumber) },
         ...(image && { logo: image.size }),
       });
       return {

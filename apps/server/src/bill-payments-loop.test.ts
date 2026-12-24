@@ -1,3 +1,6 @@
+import * as media from "@waitron/media";
+import { samplePreparedImage } from "@waitron/media/testing/sample-image.js";
+import { putThemeInUse } from "./testing/theme-logo.js";
 import * as reader from "./give-back-reader.js";
 import { FakePaymentProvider } from "@waitron/payments/src/testing/fake-provider.js";
 import { overpaidBillAlertSource } from "./overpaid-bill-alert.js";
@@ -1547,13 +1550,13 @@ async function readyCollection() {
   return { id, recipient, rows, kitchen, due, signal, job };
 }
 
-async function collectionSender() {
+async function collectionSender(log = vi.fn()) {
   const order = await readyCollection();
   const send = vi.fn<NonNullable<MailSenderDeps["send"]>>().mockResolvedValue({ status: "sent" });
   const pass = (elapsed: number, extra: Partial<MailSenderDeps> = {}) =>
     runMailPass({
       db: venue.db,
-      owners: [collectionReadyMail()],
+      owners: [collectionReadyMail(log)],
       signal: order.signal,
       isPrimary: () => true,
       now: () => new Date(+order.due + elapsed),
@@ -1592,40 +1595,51 @@ it("sends one Ready email after Undo and redo, even after restarting the job", a
 });
 
 it("shows the Ready number and venue without an order link in Galician", async () => {
-  const { default: sharp } = await import("sharp");
-  const bytes = await sharp({
-    create: { width: 100, height: 40, channels: 3, background: "blue" },
-  })
-    .png()
-    .toBuffer();
+  const { rows, pass } = await collectionSender();
+  await pass(30000);
   const message = await collectionReadyMail().compose(
     {
       orderNumber: 42,
       language: "gl",
       displayName: "Sea & Sky",
       timeZone: "Europe/Madrid",
-      logo: { bytes, framing: { x: 5000, y: 5000, zoom: 100 } },
+      logo: null,
     },
-    {
-      id: "mail",
-      kind: "collection_ready",
-      dedupeKey: "collection_ready:order",
-      subjectId: "order",
-      personId: null,
-      requestedBy: null,
-      params: {},
-      attempts: 1,
-      queuedAt: "2026-12-24T11:00:00Z",
-      notAfter: "2026-12-24T12:00:00Z",
-    },
+    (await rows())[0]!,
   );
   expect(message.html).toContain("O teu pedido está listo");
+  expect(message.html).toContain("O teu número");
   expect(message.html).toContain("Sea &amp; Sky");
   expect(message.html).toContain(">42</strong>");
   expect(message.html).not.toContain("href=");
-  expect(message.html).toContain("cid:logo@waitron");
-  expect(message.attachments).toMatchObject([{ cid: "logo@waitron" }]);
+  expect(message.html).not.toContain("cid:");
   expect(message.text).toBe("O teu pedido 42 está listo\nSea & Sky");
+});
+
+it.each([false, true])("sends Ready even when reading the theme logo fails: %s", async (fails) => {
+  const log = vi.fn();
+  const { pass, send } = await collectionSender(log);
+  const source = await samplePreparedImage({ width: 100, height: 40 });
+  const { image } = await inTx(venue, (tx) =>
+    media.uploadImage(tx, { image: source, names: { es: "Logo", en: "Logo" } }),
+  );
+  await putThemeInUse(venue.db, { light: image.filename });
+  const failure =
+    fails && vi.spyOn(media, "readCurrentImage").mockRejectedValueOnce(new Error("unavailable"));
+  try {
+    await pass(30000);
+    expect(send).toHaveBeenCalledTimes(1);
+    const message = send.mock.calls[0]![1];
+    if (fails) {
+      expect(message.html).not.toContain("cid:");
+      expect(log).toHaveBeenCalledWith("warn", "collection.logo_unavailable");
+    } else {
+      expect(message.html).toContain("cid:logo@waitron");
+      expect(message.attachments).toMatchObject([{ cid: "logo@waitron" }]);
+    }
+  } finally {
+    if (failure) failure.mockRestore();
+  }
 });
 
 it.each(["cancel", "hand over"])("withdraws Ready before sending when staff %s", async (action) => {

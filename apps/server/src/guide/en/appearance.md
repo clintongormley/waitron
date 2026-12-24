@@ -183,6 +183,7 @@ Paper takes the main logo, never the version for dark screens.
 
 If you use your own mail server, receipt and invoice emails use the attached PDF’s logo. The
 department’s own receipt logo takes priority over the logo of the theme in use.
+The email that says your order is ready uses the main logo of the theme in use.
 
 Saving a new logo, removing it, or putting another theme in use changes what the next receipt or
 invoice prints, a reprint of an earlier sale included. A theme that is not in use prints nothing.
