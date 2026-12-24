@@ -85,8 +85,8 @@ export type ReopenCloseHow = "unchanged" | "printed" | "emailed" | "day_close" |
 
 /** How a reopened bill closes, and with it the reopened bills its dishes came from. */
 export interface SourceClosing {
-  /** False once money has moved: a discount that no longer holds is written as it stands
-   * (`crystalliseBillDiscounts`) instead of refused. */
+  /** False once money has moved, and at Finish table: a discount that no longer holds is written as
+   * it stands (`crystalliseBillDiscounts`) instead of refused. */
   asked?: boolean;
   /** Closes without sending what the close files, for a close about to be undone. */
   unsent?: true;

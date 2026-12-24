@@ -46,7 +46,8 @@ import { refuseBillHoldingMoney } from "./bill-payment-rows.js";
 import type { OrderAttendance } from "./working-order-context.js";
 import { partyFamily, partyRevision, requireOpenParty, runServiceCommand } from "./parties.js";
 import { finishTable, readFamilyOwing, requirePartyClosingEdits } from "./party-close.js";
-import { notSetMenuLine } from "./set-menu-bill.js";
+import { hasBillSetMenuLines, notSetMenuLine } from "./set-menu-bill.js";
+import { holdReceiptDiscountsAgain } from "./split-after-print-discounts.js";
 import { readStaffDishUnits } from "./staff-unit-names.js";
 import { dishSubmissionId } from "./several-dishes.js";
 import "./errors.js";
@@ -272,16 +273,20 @@ async function finish(
         { personId: args.operatorId, sessionId, sameDay, attempts: args.approver?.attempts },
         args.approver,
       );
+      if (await pricedByFinishPreview(tx, billId)) await holdReceiptDiscountsAgain(tx, billId);
       if (args.expectedRefunds?.some((q) => q.billId === billId)) {
         const rank = new Map(requested.map(({ lineId }, i) => [lineId, i]));
         ticked.sort((a, b) => rank.get(a.lineId)! - rank.get(b.lineId)!);
       }
       for (const dish of ticked) await cancel(dish, "remove_charge");
-      await closeSettledReopenedBill(tx, deps, deviceCfg, billId, args.operatorId, true);
+      // A discount that no longer holds is written as the preview priced it, not refused: a
+      // broken-up menu's own goes, and an amount is cut down to what is left.
+      await closeSettledReopenedBill(tx, deps, deviceCfg, billId, args.operatorId, false);
     }
     const money = await closedBillMoney(tx, [...reopened.keys()]);
     for (const billId of reopened.keys()) {
       const owed = money.get(billId)?.owed ?? 0;
+      if (owed > 0) throw new AppError("party.bill_outstanding", { partyId: args.partyId });
       if (owed >= 0) continue;
       const receiptListed = await readListedCorrection(tx, billId);
       refunds.push({
@@ -332,6 +337,11 @@ export async function needsFinishPreview(tx: Transaction, billId: string): Promi
   // A free dish's filed share reduces the paid dish's share, not its price on reopening.
   const { free } = await readShareHolders(tx, billId, sale.id);
   return free.length > 0;
+}
+
+/** The bills `previewFinish` prices, and so those Finish takes dishes off with the discounts held. */
+export async function pricedByFinishPreview(tx: Transaction, billId: string): Promise<boolean> {
+  return (await hasBillSetMenuLines(tx, billId)) || (await needsFinishPreview(tx, billId));
 }
 
 // Waiting free portions share the price and must come back with the last paid dishes.
