@@ -1,6 +1,6 @@
 import { refundChoices, refundFooter } from "../widgets/give-back-lines.js";
 import { missingRefundRight, payoutParts, refundSubmissions } from "../widgets/refund-payout.js";
-import { overpaidActions } from "./bill-money-notice.js";
+import { excessCanBeTip, overpaidActions } from "./bill-money-notice.js";
 import { codeMessage } from "../i18n/codes.js";
 import { formMessage } from "@waitron/ui";
 import { UPRIGHT_PHONE } from "../widgets/chooser-styles.js";
@@ -552,7 +552,8 @@ export function tipSheet(
                 refund?.canKeep &&
                 !blocked &&
                 balance?.overpaid &&
-                !isZeroDecimal(decimal(balance.overpaid))
+                !isZeroDecimal(decimal(balance.overpaid)) &&
+                excessCanBeTip(balance, balance.overpaid)
                   ? overpaidActions(balance.overpaid, {
                       busy: !!busy,
                       keeping: refund.keeping,
