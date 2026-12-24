@@ -66,7 +66,7 @@ import { invoicePreviewAddress } from "../navigation.js";
 import { quantity } from "../quantity.js";
 
 const money = (value: string) => formatMoney(value, currentLocale());
-const date = (value: string) => formatRecentMinute(value, currentLocale());
+
 const senderLabel = (line: OrderDetailDto["lines"][number]) => {
   if (line.online) return html` · ${t("customer_menu.online")}`;
   if (line.creditedTo === null) return nothing;
@@ -155,9 +155,9 @@ function deliveryWords(attempt: OrderDeliveryAttempt | null, mayHaveArrived: boo
   }
 }
 
-function attemptLine(attempt: OrderDeliveryAttempt, mayExport: boolean): string {
+function attemptLine(attempt: OrderDeliveryAttempt, mayExport: boolean, when: string): string {
   const parts = [
-    date(attempt.requestedAt),
+    when,
     t(`orders.detail.medium_${attempt.medium}`),
     t(`orders.detail.designation_${attempt.designation}`),
     t(
@@ -221,11 +221,12 @@ function historyLines(
   history: OrderDeliveryAttempt[],
   downloads: OrderDetailDto["invoicePdfDownloads"],
   mayExport: boolean,
+  date: (at: string) => string,
 ): string[] {
   return [
     ...history.map((attempt) => ({
       at: Date.parse(attempt.requestedAt),
-      line: attemptLine(attempt, mayExport),
+      line: attemptLine(attempt, mayExport, date(attempt.requestedAt)),
     })),
     ...downloads.map((download) => ({
       at: Date.parse(download.requestedAt),
@@ -373,6 +374,8 @@ export class OrderDetailDialog extends LitElement {
   }
 
   async #settle(request: orderMoney.Settlement) {
+    const words = billMoneyWords(currentLocale());
+    const failed = words["tender_refund.failed"];
     const continuation = this.permissionContinuation!;
     this.settling = true;
     this.refusal = null;
@@ -404,13 +407,12 @@ export class OrderDetailDialog extends LitElement {
           if (result.refund.state === "failed")
             this.refusal =
               result.refund.refusalReason === "provider_balance_unavailable"
-                ? billMoneyWords(currentLocale())["refund.provider_balance_unavailable"]
-                : t("orders.detail.refund_state_failed");
+                ? failed + " " + words["refund.provider_balance_unavailable"]
+                : failed;
         }
       } else if ("refundId" in request) {
         const { outcome } = await this.api.resolveOrderRefund(request.id, request.refundId);
-        if (this.orderId === request.id && outcome === "failed")
-          this.refusal = t("orders.detail.refund_state_failed");
+        if (this.orderId === request.id && outcome === "failed") this.refusal = failed;
       } else {
         const { id, submissionId, overpaid } = request;
         const result = await this.api.keepOrderOverpayment(id, submissionId, overpaid);
@@ -727,7 +729,7 @@ export class OrderDetailDialog extends LitElement {
       ${
         status.history.length + downloads.length > 0
           ? html`<ul data-test="delivery-history">
-              ${historyLines(status.history, downloads, this.mayExport).map(
+              ${historyLines(status.history, downloads, this.mayExport, this.#date).map(
                 (line) => html`<li>${line}</li>`,
               )}
             </ul>`
@@ -832,11 +834,12 @@ export class OrderDetailDialog extends LitElement {
     `;
   }
 
+  #date = (at: string) =>
+    formatRecentMinute(at, currentLocale(), { timeZone: this.balance?.timeZone });
   override render() {
     const detail = this.detail;
     const notice = this.#notice();
-    const date = (at: string) =>
-      formatRecentMinute(at, currentLocale(), { timeZone: this.balance?.timeZone });
+    const date = this.#date;
     return html`<wt-dialog
         class="details"
         ?form-width=${!detail}

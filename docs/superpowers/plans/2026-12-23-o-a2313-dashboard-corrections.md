@@ -95,7 +95,6 @@ files:
 - apps/till/src/widgets/give-back-lines.ts
 - apps/till/src/widgets/give-back-result.ts
 - apps/till/src/widgets/give-back-steps.ts
-- apps/till/src/widgets/give-back-styles.ts
 - apps/till/src/widgets/give-back-under-way.ts
 - apps/till/src/widgets/refund-payout.ts
 - apps/till/src/widgets/settlement-document-dialog.ts
@@ -210,12 +209,14 @@ files:
 - apps/till/src/i18n/codes.ts
 - apps/till/src/i18n/strings.ts
 - apps/till/src/i18n/strings/corrections*.ts
+- apps/till/src/i18n/strings/find-bill*.ts
 - apps/till/src/screens/find-tip-sheet.ts
 - apps/till/src/state/bill-payment.ts
 - apps/till/src/widgets/bill-refund-dialog.ts
 - apps/till/src/widgets/give-back-dialog.ts
 - apps/till/src/widgets/give-back-lines.ts
 - apps/till/src/widgets/give-back-steps.ts
+- apps/till/src/widgets/give-back-styles.ts
 - apps/till/src/widgets/give-back-under-way.ts
 - apps/till/src/widgets/till-amount-entry.ts
 - docs/backlog/payments.md

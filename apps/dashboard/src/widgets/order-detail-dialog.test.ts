@@ -1400,15 +1400,19 @@ it("clears a failed balance read when a kept tip arrives without a new order rea
   const api = {
     liveData,
     getOrder: async () => ({ ...detail, row: { ...detail.row, status: "paid" } }),
-    getOrderMoney: vi.fn().mockRejectedValueOnce(new Error()).mockResolvedValue({
-      total: "30.00",
-      received: "30.00",
-      tips: "5.00",
-      reserved: "0.00",
-      outstanding: "0.00",
-      overpaid: "0.00",
-      payments: [],
-    }),
+    getOrderMoney: vi
+      .fn()
+      .mockRejectedValueOnce(new Error())
+      .mockResolvedValue({
+        total: "30.00",
+        received: "30.00",
+        keeps: [{ at: detail.row.at, amount: "5.00", by: "Ana" }],
+        tips: "5.00",
+        reserved: "0.00",
+        outstanding: "0.00",
+        overpaid: "0.00",
+        payments: [],
+      }),
   } as unknown as DashboardApi;
   const { el } = await mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
     api,
@@ -1419,6 +1423,7 @@ it("clears a failed balance read when a kept tip arrives without a new order rea
   await expect.poll(failure).not.toBeNull();
   liveData.invalidate([{ type: "bill_kept_tips", id: "tip" }]);
   await expect.poll(() => root.querySelector("[data-pay-tip-total]")).not.toBeNull();
+  expect(root.querySelector("[data-history]")?.closest("ul")).toBeTruthy();
   expect(failure()).toBeNull();
 });
 
@@ -1562,6 +1567,6 @@ it.each(["dashboard", "till", "failed"])("refreshes a pending %s refund", async 
   else expect(resolveOrderRefund).not.toHaveBeenCalled();
   expect(root.querySelector("wt-form-actions")?.textContent).not.toContain("Check again");
   expect(root.querySelector("wt-form-actions")?.error).toBe(
-    outcome === "failed" ? "Refund failed" : "",
+    outcome === "failed" ? "The refund failed. No money was refunded by this attempt." : "",
   );
 });

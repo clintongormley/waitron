@@ -124,6 +124,7 @@ it("retries the same card refund after a lost reply", async () => {
 
 it("requires confirmation on the separate terminal before recording the refund", async () => {
   const { root, el, refundOrderOverpayment, signIn } = await openCardRefund("manual");
+  expect(root.textContent).toContain("On the separate card terminal");
   root.querySelector<HTMLElement>("[data-send-card]")!.click();
   await el.updateComplete;
   const record = root.querySelector<HTMLElement>("[data-record]")!;
@@ -240,7 +241,7 @@ it("shows a provider refusal on the bill instead of silently closing", async () 
   root.querySelector<HTMLElement>("[data-send-card]")!.click();
   await expect.poll(() => root.querySelector("wt-price-input")).toBeNull();
   expect(root.querySelector("wt-form-actions")?.error).toContain(
-    "The card provider cannot refund this yet.",
+    "The refund failed. No money was refunded by this attempt. The card provider cannot refund this yet.",
   );
 });
 it("keeps a request error only on the draft until Cancel", async () => {

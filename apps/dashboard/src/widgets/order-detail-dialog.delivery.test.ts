@@ -96,6 +96,7 @@ type Stubbed = DashboardApi & {
 
 function stubApi(detail: OrderDetailDto, overrides: Record<string, unknown> = {}): Stubbed {
   const getOrderMoney = async () => ({
+    timeZone: "Europe/Madrid",
     total: detail.row.total,
     received: detail.row.total,
     tips: "0.00",
@@ -326,6 +327,8 @@ describe("the full invoice's delivery status", () => {
     const lines = [...el.shadowRoot!.querySelectorAll("[data-test=delivery-history] li")].map(
       (line) => line.textContent!.replace(/\s+/g, " ").trim(),
     );
+    expect(lines[0]).toContain("15:00");
+    expect(lines[2]).toContain("13:00");
     expect(lines).toHaveLength(5);
     expect(lines[0]).toMatch(/^12 Oct \d\d:00: PDF downloaded by Unknown person$/);
     expect(lines[1]).toMatch(/^12 Oct \d\d:00: PDF downloaded by Rosa$/);

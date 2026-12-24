@@ -1,19 +1,7 @@
 import type { DashboardApi } from "../api/client.js";
 import { css, html, nothing } from "lit";
 import { compareDecimal, decimal, formatMoney, subtractDecimal } from "@waitron/shared";
-import {
-  wayLinesStyles,
-  refundStepStyles,
-  fieldFeedbackStyles,
-  billHistoryStyles,
-  paymentHistory,
-  billPayBalance,
-  amountField,
-  typedMoney,
-  refundChoices,
-  refundMaximum,
-  type RefundOffer,
-} from "@waitron/ui";
+import * as ui from "@waitron/ui";
 import { billMoneyWords, fill } from "@waitron/ui/src/i18n/bill-money-strings.js";
 import { currentLocale, t, fill as label } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -43,7 +31,7 @@ export interface CardDraft {
 }
 
 export function cardFields(
-  offers: readonly RefundOffer[],
+  offers: readonly ui.RefundOffer[],
   payments: readonly Pick<OrderMoney["payments"][number], "id" | "entry" | "cardLast4">[],
   overpaid: string,
   draft: CardDraft | null,
@@ -56,23 +44,23 @@ export function cardFields(
   const selected = draft
     ? cards.find((o) => o.paymentId === draft.paymentId)
     : cards.find((o) => o.available);
-  const initial = (offer: RefundOffer) => ({
+  const initial = (offer: ui.RefundOffer) => ({
     paymentId: offer.paymentId!,
-    amount: refundMaximum(offer.maximum, overpaid),
+    amount: ui.refundMaximum(offer.maximum, overpaid),
   });
   const value = draft ?? (selected ? initial(selected) : { paymentId: "", amount: "" });
-  const amount = typedMoney(value.amount) ?? decimal("0");
+  const amount = ui.typedMoney(value.amount) ?? decimal("0");
   const valid =
     !!selected?.available &&
     compareDecimal(amount, decimal("0")) > 0 &&
-    compareDecimal(amount, decimal(refundMaximum(selected.maximum, overpaid))) <= 0;
+    compareDecimal(amount, decimal(ui.refundMaximum(selected.maximum, overpaid))) <= 0;
   const left = subtractDecimal(decimal(overpaid), amount);
   const remainder =
     valid && compareDecimal(left, decimal("0")) > 0
       ? fill(words["give_back.uw_left"], { amount: formatMoney(left, locale) })
       : "";
   const manual = payments.find((p) => p.id === value.paymentId)?.entry === "manual";
-  const ways = refundChoices(cards, payments, {
+  const ways = ui.refundChoices(cards, payments, {
     locale,
     chosen: value.paymentId,
     requested: overpaid,
@@ -83,7 +71,7 @@ export function cardFields(
     detail: (_, payment) => (payment?.entry === "manual" ? words["give_back.way_terminal"] : ""),
     reason: codeMessage,
   });
-  const { field } = amountField({
+  const { field } = ui.amountField({
     name: "refund",
     label: words["bill_refund.amount"],
     required: true,
@@ -99,7 +87,7 @@ export function cardFields(
     manual,
     appliedAmount: amount,
     remainder,
-    body: html`${field}${ways}
+    body: html`${field}${ways}${manual && cards.length === 1 ? html`<span>${words["give_back.way_terminal"]}</span>` : nothing}
       <p>
         <span class="muted">${t("payments.bill.refund_reason")}:</span> ${t("sales.overpaid")}
       </p>`,
@@ -119,10 +107,10 @@ export function changedRefund(message: string, close: () => void) {
 }
 
 export const moneyStyles = [
-  wayLinesStyles,
-  refundStepStyles,
-  fieldFeedbackStyles,
-  billHistoryStyles,
+  ui.wayLinesStyles,
+  ui.refundStepStyles,
+  ui.fieldFeedbackStyles,
+  ui.billHistoryStyles,
   css`
     wt-dialog::part(dialog) {
       width: min(90vw, calc(var(--wt-space-6) * 15));
@@ -155,11 +143,12 @@ export function settlementButtons(
 }
 
 export function history(balance: OrderMoney) {
-  return html`${billPayBalance(balance, currentLocale())}
+  return html`${ui.billPayBalance(balance, currentLocale())}
     <h3>${t("orders.detail.payments")}</h3>
-    ${paymentHistory(balance, currentLocale(), balance.timeZone, {
-      payment: (_, __, row) => row,
-      refund: (_, refund, row) =>
-        html`${row}${refund.reason ? html`<p>${refund.reason}</p>` : nothing}`,
-    })}`;
+    <ul>
+      ${ui.paymentHistory(balance, currentLocale(), balance.timeZone, {
+        payment: (_, __, row) => html`<li>${row}</li>`,
+        refund: (_, refund, row) => html`<li>${row}${refund.reason}</li>`,
+      })}
+    </ul>`;
 }

@@ -13,6 +13,7 @@ export interface OrderMoney extends BillMoneyBalance {
   refundDestinations?: { overpaid: RefundOffer[] };
 }
 
+const orderUrl = (id: string) => `/management-api/orders/${encodeURIComponent(id)}`;
 type OrderRefund = HistoryPayment["refunds"][number];
 
 export interface InvoiceCustomerSearchDto {
@@ -285,19 +286,13 @@ export class OrdersApi extends ReportingApi {
     return this.#request(`/management-api/orders/${encodeURIComponent(id)}`, "GET");
   }
   getOrderMoney(id: string): Promise<OrderMoney> {
-    return this.#request(
-      `/management-api/orders/${encodeURIComponent(id)}/money`,
-      "GET",
-      undefined,
-      { passive: true },
-    );
+    return this.#request(`${orderUrl(id)}/money`, "GET", undefined, { passive: true });
   }
   keepOrderOverpayment(id: string, submissionId: string, overpaid: string): Promise<OrderMoney> {
-    return this.#request(
-      `/management-api/orders/${encodeURIComponent(id)}/overpaid/keep-as-tip`,
-      "POST",
-      { submissionId, overpaid },
-    );
+    return this.#request(`${orderUrl(id)}/overpaid/keep-as-tip`, "POST", {
+      submissionId,
+      overpaid,
+    });
   }
   refundOrderOverpayment(
     id: string,
@@ -310,16 +305,13 @@ export class OrdersApi extends ReportingApi {
     },
   ): Promise<{ refund: OrderRefund; balance: OrderMoney }> {
     return this.#request(
-      `/management-api/orders/${encodeURIComponent(id)}/payments/${encodeURIComponent(paymentId)}/refunds`,
+      `${orderUrl(id)}/payments/${encodeURIComponent(paymentId)}/refunds`,
       "POST",
       { ...request, tipAmount: "0.00", overpaid: true },
     );
   }
   resolveOrderRefund(id: string, refundId: string): Promise<{ outcome: OrderRefund["state"] }> {
-    return this.#request(
-      `/management-api/orders/${encodeURIComponent(id)}/refunds/${encodeURIComponent(refundId)}/resolve`,
-      "POST",
-    );
+    return this.#request(`${orderUrl(id)}/refunds/${encodeURIComponent(refundId)}/resolve`, "POST");
   }
   getOrderPrinters(): Promise<{ id: string; name: string }[]> {
     return this.#request("/management-api/orders/printers", "GET");
