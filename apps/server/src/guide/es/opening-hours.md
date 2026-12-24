@@ -116,3 +116,11 @@ Al guardar un periodo nuevo, el Calendario abre la semana de la temporada actual
 Despliega **Últimos pedidos** al editar un periodo. Fija la hora límite en cada fila, una por cada estación a la que las cartas del periodo envían platos. Por ejemplo, selecciona **15 minutos antes del final** para Cocina y **1 hora después del final** para Barra. Abre **Estaciones de preparación** para cambiar adónde van los platos.
 
 Cuando termina un periodo, sus platos siguen a la venta solo para las mesas, y los pedidos del Mostrador, que pidieron durante él. En la caja, conservan la carta del periodo, que aparece como «Almuerzo, hasta las 16:00», con los platos cuyas estaciones aún admiten pedidos. Más en [Tomar un pedido en un móvil](table-service.md#phone-order).
+
+## Configura la recogida {#collection}
+
+Si tienes **Formas de pedir**, abre **Recogida** y elige **Activados** en **Pedidos en línea**. Elige el mostrador donde entregarás los pedidos. Deja tiempo suficiente para prepararlos y fija los minutos entre horas de recogida y el máximo de pedidos para cada hora. Por ejemplo, si puedes tener listos tres pedidos a las 13:00 y otros tres a las 13:15, introduce 15 y 3. Pulsa **Guardar**.
+
+En **Periodos**, comprueba el horario del departamento del mostrador. Abre cada periodo y elige la **Carta en línea** para los pedidos que se recojan en ese horario. Mantén la carta de clientes, elige otra carta o selecciona **Sin pedidos en línea en este periodo**. Guarda los cambios.
+
+Si gestionas las cartas, vuelve a abrir **Recogida**. Cuando aparezca la dirección, pulsa **Copiar enlace** para compartirla o **Código QR…** para descargar o imprimir el código.

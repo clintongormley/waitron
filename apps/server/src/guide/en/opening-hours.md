@@ -116,3 +116,11 @@ When you save a new period, Calendar opens the current season’s week with that
 Expand **Last orders** when editing a period. Set a cutoff in each row, one for each prep station the period's menus send dishes to. For example, set Kitchen to **15 minutes before the end** and Bar to **1 hour after the end**. Follow **Prep stations** to change where dishes go.
 
 After a period ends, its dishes stay on sale only to tables, and Counter orders, that ordered during it. On the till, they keep the period's menu, listed as "Lunch, until 16:00", with the dishes whose stations still take orders. More in [Take an order on a phone](table-service.md#phone-order).
+
+## Set up collection {#collection}
+
+If **Ways to order** is available, open **Collection** and set **Online orders** to **On**. Choose the counter that will hand out the orders. Allow enough time for preparation, then set the minutes between collection times and the most orders you can prepare for each time. For example, if you can have three orders ready at 13:00 and another three at 13:15, enter 15 and 3. Select **Save**.
+
+In **Periods**, check the hours for the counter’s department. Open each period and choose the **Online menu** for orders collected during those hours. Keep the customer menu, choose another menu or select **No online orders in this period**. Save your changes.
+
+If you manage menus, reopen **Collection**. Once the address appears, use **Copy link** to share it or **QR code…** to download or print the code.

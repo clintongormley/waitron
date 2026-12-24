@@ -116,3 +116,11 @@ Ao gardar un período novo, o calendario abre a semana da temporada actual co pe
 Ao editar un período, desprega **Últimos pedidos**. Fixa unha hora límite en cada fila. Hai unha por cada estación de preparación á que as cartas do período envían pratos. Por exemplo, escolle **15 minutos antes do final** para Cociña e **1 hora despois do final** para Barra. Abre **Estacións de preparación** para cambiar o destino dos pratos.
 
 Cando remata un período, só podes engadir os seus pratos ás mesas e aos pedidos de Mostrador nos que xa se pediu algo durante ese período. No punto de venda seguen vendo a carta do período, por exemplo «Xantar, ata as 16:00», cos pratos das estacións que aínda aceptan pedidos. Tes máis información en [Tomar un pedido no móbil](table-service.md#phone-order).
+
+## Configura a recollida {#collection}
+
+Se tes **Formas de pedir**, abre **Recollida** e escolle **Activados** en **Pedidos en liña**. Escolle o mostrador onde entregarás os pedidos. Deixa tempo abondo para preparalos e indica os minutos entre horas de recollida e o máximo de pedidos para cada hora. Por exemplo, se podes ter listos tres pedidos ás 13:00 e outros tres ás 13:15, introduce 15 e 3. Preme **Garda**.
+
+En **Períodos**, comproba o horario do departamento do mostrador. Abre cada período e escolle a **Carta en liña** para os pedidos que se recollan nese horario. Mantén a carta para a clientela, escolle outra carta ou selecciona **Sen pedidos en liña neste período**. Garda os cambios.
+
+Se xestionas as cartas, volve abrir **Recollida**. Cando apareza o enderezo, preme **Copia a ligazón** para compartilo ou **Código QR…** para descargar ou imprimir o código.

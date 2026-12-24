@@ -116,3 +116,11 @@ Quan deses un període nou, el Calendari obre la setmana de la temporada actual 
 Desplega **Últimes comandes** quan editis un període. Defineix un límit a cada fila, una per cada estació de preparació a què les cartes del període envien plats. Per exemple, tria **15 minuts abans del final** per a Cuina i **1 hora després del final** per a Barra. Segueix **Estacions de preparació** per canviar on van els plats.
 
 Quan acaba un període, els seus plats continuen a la venda només per a les taules, i les comandes del Taulell, que els van demanar durant aquest període. A la caixa, conserven la carta del període, que apareix com a «Dinar, fins a 16:00», amb els plats les estacions dels quals encara accepten comandes. Més informació a [Pren una comanda amb un mòbil](table-service.md#phone-order).
+
+## Configura la recollida {#collection}
+
+Si tens **Formes de demanar**, obre **Recollida** i tria **Activades** a **Comandes en línia**. Tria el taulell on lliuraràs les comandes. Deixa prou temps per preparar-les i indica els minuts entre hores de recollida i el màxim de comandes per a cada hora. Per exemple, si pots tenir a punt tres comandes a les 13:00 i tres més a les 13:15, introdueix 15 i 3. Prem **Desa**.
+
+A **Períodes**, comprova l’horari del departament del taulell. Obre cada període i tria la **Carta en línia** per a les comandes que es recullin en aquest horari. Mantén la carta per als clients, tria una altra carta o selecciona **Sense comandes en línia**. Desa els canvis.
+
+Si gestiones les cartes, torna a obrir **Recollida**. Quan aparegui l’adreça, prem **Copia l’enllaç** per compartir-la o **Codi QR…** per descarregar o imprimir el codi.
