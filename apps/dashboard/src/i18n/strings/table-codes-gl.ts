@@ -28,4 +28,7 @@ export const galicianTableCodes = {
   "table_codes.replace_title": "Substituír todos os códigos?",
   "table_codes.replace_body": "Todos os códigos xa impresos deixarán de funcionar.",
   "table_codes.replace_confirm": "Substitúe todos os códigos",
+  "table_codes.table_menu": "A carta da mesa",
+  "table_codes.opening_hours": "Horario de apertura",
+  "table_codes.at_end": "Ao final",
 } satisfies Partial<Record<StringKey, string>>;

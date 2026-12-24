@@ -17,6 +17,7 @@ import {
   makeT,
   signInInPlace,
   type DashboardPermissionContinuation,
+  type TableCodesAddress,
   type TableCodesProvider,
   type TableCodesView,
   type TableCodesZone,
@@ -39,7 +40,10 @@ const CLOUD_PERMISSION = "system.manage";
 /** Venue-service names its own page; its words are registered with the provider this page needs. */
 const venueWord = makeT<"nav.departments_zones">();
 
-const isOn = (zone: TableCodesZone) => zone.mode !== "off" && !zone.paidBeforeSending;
+export const isOn = (zone: TableCodesZone) => zone.mode !== "off" && !zone.paidBeforeSending;
+
+export const needsCloud = (address: TableCodesAddress) =>
+  address === "disconnected" || address === "not_ready";
 
 /** A zone that is on keeps its window without planned tables: tables added for today have codes. */
 const zoneHref = (zone: TableCodesZone) =>
@@ -168,7 +172,7 @@ export class TableCodesPage extends LitElement {
   }
 
   get #needsCloud() {
-    return this.view?.address === "disconnected" || this.view?.address === "not_ready";
+    return !!this.view && needsCloud(this.view.address);
   }
 
   #paper() {

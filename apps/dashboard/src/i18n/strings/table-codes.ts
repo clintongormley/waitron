@@ -28,6 +28,9 @@ export const catalanTableCodes = {
   "table_codes.replace_title": "Vols substituir tots els codis?",
   "table_codes.replace_body": "Tots els codis ja impresos deixaran de funcionar.",
   "table_codes.replace_confirm": "Substitueix tots els codis",
+  "table_codes.table_menu": "La carta de la taula",
+  "table_codes.opening_hours": "Horari d’obertura",
+  "table_codes.at_end": "Al final",
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianTableCodes = {

@@ -140,6 +140,7 @@ export const catalanSignInAndShell = {
   "collection.inactive": "Desactivada",
   "collection.capacity": "{limit} cada {minutes} min",
   "collection.load_failed": "No s’han pogut carregar les formes de demanar.",
+  "collection.read_failed": "No s’ha pogut carregar la recollida.",
   "collection.online": "Comandes en línia",
   "collection.on": "Activades",
   "collection.off": "Desactivades",

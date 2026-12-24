@@ -1354,6 +1354,37 @@ it("opens the table codes page from its address with edit rights", async () => {
   ).toBe("Table QR codes");
 });
 
+it("lists table codes alone on Ways to order, and opens its page from the row", async () => {
+  openOnlineOrdering("tableCodes");
+  const { el } = await mount({
+    path: "/ways-to-order",
+    request: (async (path, method, body, options) => {
+      if (path.endsWith("/customer-menu")) return { status: "ready" };
+      if (path.endsWith("/table-ordering"))
+        return [{ id: "bar", name: "Bar", mode: "once_seated", tablePayFirst: false }];
+      if (path.endsWith("/floor-plan-sets"))
+        return {
+          departments: [
+            { id: "deli", name: "Deli", sets: [], zones: [{ id: "bar", tableCount: 4 }] },
+          ],
+        };
+      if (path.includes("/opening-hours/month")) return { days: [] };
+      return request(path, method, body, options);
+    }) as DashboardRequest,
+    waitForScreen: "dashboard-ways-to-order",
+  });
+  const root = el.shadowRoot!;
+  const row = () =>
+    root
+      .querySelector("dashboard-ways-to-order")!
+      .shadowRoot!.querySelector("wt-data-table")!
+      .shadowRoot!.querySelector("tbody a");
+  await expect.poll(row).toBeTruthy();
+  await userEvent.click(row()!);
+  await expect.poll(() => root.querySelector("dashboard-table-codes-page")).toBeTruthy();
+  expect(location.pathname).toBe(TABLE_CODES);
+});
+
 it("shows collection alone to a person who may only look", async () => {
   openOnlineOrdering("collection", "tableCodes");
   const { el } = await mount({

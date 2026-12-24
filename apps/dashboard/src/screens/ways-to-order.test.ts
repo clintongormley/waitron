@@ -1,6 +1,14 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import type { CollectionView } from "@waitron/dashboard-kit";
+import type {
+  CollectionProvider,
+  CollectionView,
+  TableCodesProvider,
+  TableCodesView,
+  TableCodesZone,
+} from "@waitron/dashboard-kit";
+import { UrlStateController } from "@waitron/ui";
+import { dashboardPath } from "../navigation.js";
 import { cleanupWidgets, dialogClosed, mountWidget } from "../widgets/test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import { type CollectionDialog } from "./ways-to-order-dialog.js";
@@ -190,13 +198,222 @@ it("keeps the last row under a failed refresh and clears the notice on recovery"
   await el.updateComplete;
   publish(null, { code: "server.internal" });
   await el.updateComplete;
-  expect.soft(table.rows).toEqual([view]);
+  await table.updateComplete;
+  expect.soft(table.shadowRoot!.querySelector("tbody")?.textContent).toContain("6 every 15 min");
   expect.soft(table.readError?.message).toContain("Ways to order could not be loaded.");
   publish(null, { code: "connection.failed" });
   await el.updateComplete;
   expect.soft(table.readError?.unreachable).toBe(true);
-  publish({ ...view, revision: 4 });
+  publish({ ...view, revision: 4, doc: { ...view.doc, limit: 9 } });
   await el.updateComplete;
+  await table.updateComplete;
   expect(table.readError).toBeUndefined();
-  expect(table.rows).toMatchObject([{ revision: 4 }]);
+  expect(table.shadowRoot!.querySelector("tbody")?.textContent).toContain("9 every 15 min");
+});
+
+const zone = (name: string, more: Partial<TableCodesZone> = {}): TableCodesZone => ({
+  id: name,
+  name,
+  departmentName: "Restaurant",
+  mode: "once_seated",
+  paidBeforeSending: false,
+  tableCount: 8,
+  hours: [
+    { startsAt: "13:00", endsAt: "16:00" },
+    { startsAt: "20:00", endsAt: "23:30" },
+  ],
+  settingsHref: "/venue-operations",
+  floorPlanHref: "/floor-plans",
+  ...more,
+});
+const seated: TableCodesView = {
+  address: "ready",
+  zones: [
+    zone("Dining room"),
+    zone("Terrace"),
+    zone("Garden", { mode: "off", hours: [] }),
+    zone("Kiosk", { paidBeforeSending: true, hours: [] }),
+  ],
+};
+
+/** Each provider is a read that answers only when the test sends its answer. */
+async function openWays(...ways: ("collection" | "tables")[]) {
+  await page.viewport(1280, 800);
+  let sendCollection!: Parameters<CollectionProvider["watch"]>[0];
+  let sendTables: Parameters<TableCodesProvider["watch"]>[0] = () => {};
+  const watchCollection = vi.fn((publish: typeof sendCollection) => {
+    sendCollection = publish;
+    return vi.fn();
+  });
+  const watchTables = vi.fn((publish: typeof sendTables) => {
+    sendTables = publish;
+    return vi.fn();
+  });
+  const { el } = await mountWidget<HTMLElementTagNameMap["dashboard-ways-to-order"]>(
+    "dashboard-ways-to-order",
+    {
+      ...(ways.includes("collection") && {
+        provider: { read: async () => view, save: vi.fn(), watch: watchCollection },
+      }),
+      ...(ways.includes("tables") && {
+        tableCodes: {
+          watch: watchTables,
+          save: vi.fn(),
+          readCodes: vi.fn(),
+          print: vi.fn(),
+          replace: vi.fn(),
+        },
+      }),
+    },
+  );
+  const table = el.shadowRoot!.querySelector("wt-data-table")!;
+  const drawn = async () => {
+    await el.updateComplete;
+    await table.updateComplete;
+  };
+  const text = (at?: Element | null) => at?.textContent?.replace(/\s+/g, " ").trim();
+  return {
+    el,
+    table,
+    watchCollection,
+    watchTables,
+    drawn,
+    collection: async (...args: Parameters<typeof sendCollection>) => {
+      sendCollection(...args);
+      await drawn();
+    },
+    tables: async (...args: Parameters<typeof sendTables>) => {
+      sendTables(...args);
+      await drawn();
+    },
+    rows: () => [...table.shadowRoot!.querySelectorAll("tbody tr")],
+    cells: (row = 0) =>
+      [...(table.shadowRoot!.querySelectorAll("tbody tr")[row]?.querySelectorAll("td") ?? [])].map(
+        text,
+      ),
+    tone: () => table.shadowRoot!.querySelector("dashboard-status-dot")?.getAttribute("tone"),
+    /** The panel under the heading, not the table's own. */
+    panel: () => text(el.shadowRoot!.querySelector("[data-first-read-failed] [role=alert]")),
+    tablePanel: () =>
+      text(table.shadowRoot!.querySelector("[data-first-read-failed] [role=alert]")),
+    retry: () =>
+      (el.shadowRoot!.querySelector("[data-first-read-retry]") ??
+        table.shadowRoot!.querySelector("[data-first-read-retry]"))!,
+  };
+}
+
+it("lists table codes above collection", async () => {
+  const ways = await openWays("collection", "tables");
+  await ways.collection(view);
+  await ways.tables(seated);
+  expect(ways.rows()).toHaveLength(2);
+  expect(ways.cells(0).slice(0, 5)).toEqual([
+    "Table QR codes Dining room, Terrace",
+    "The table's menu",
+    "13:00–16:0020:00–23:30",
+    "At the end",
+    "On",
+  ]);
+  expect(ways.cells(1)[0]).toContain("Collection");
+  await page.viewport(390, 844);
+  await expect
+    .poll(() => ways.rows()[0]?.textContent?.replace(/\s+/g, " "))
+    .toContain("Dining room, Terrace · The table's menu · 13:00–16:00, 20:00–23:30 · At the end");
+});
+
+it("lists table codes alone, and opens its page at its address", async () => {
+  const start = location.href;
+  const ways = await openWays("tables");
+  await ways.tables(seated);
+  expect(ways.rows()).toHaveLength(1);
+  new UrlStateController(ways.el, () => {}, {
+    ...dashboardPath,
+    leave: {
+      isDirty: () => false,
+      request: async (proceed) => {
+        await proceed();
+        return "proceeded";
+      },
+    },
+  });
+  const link = ways.table.shadowRoot!.querySelector<HTMLAnchorElement>("tbody a")!;
+  expect(link.getAttribute("href")).toBe("/ways-to-order/way/tables");
+  await userEvent.click(link);
+  await expect.poll(() => location.pathname).toBe("/ways-to-order/way/tables");
+  history.replaceState(null, "", start);
+});
+
+it("lists collection alone", async () => {
+  const ways = await openWays("collection");
+  await ways.collection(view);
+  expect(ways.rows()).toHaveLength(1);
+  expect(ways.cells()[0]).toContain("Collection");
+});
+
+it.each<[string, TableCodesView, string[], string]>([
+  [
+    "zones with different hours",
+    { address: "ready", zones: [zone("Bar"), zone("Patio", { hours: [] })] },
+    ["Table QR codes Bar, Patio", "The table's menu", "Opening hours", "At the end", "On"],
+    "success",
+  ],
+  [
+    "every zone off",
+    { address: "disconnected", zones: seated.zones.slice(2) },
+    ["Table QR codes", "The table's menu", "—", "At the end", "Off"],
+    "muted",
+  ],
+  [
+    "no online address",
+    { address: "disconnected", zones: [zone("Bar", { hours: [] })] },
+    ["Table QR codes Bar", "The table's menu", "—", "At the end", "Needs Cloud"],
+    "hollow",
+  ],
+])("describes %s", async (_, tables, cells, tone) => {
+  const ways = await openWays("tables");
+  await ways.tables(tables);
+  expect(ways.cells().slice(0, 5)).toEqual(cells);
+  expect(ways.tone()).toBe(tone);
+});
+
+it.each(["collection", "tables"] as const)(
+  "keeps the row that loaded and names the read that failed: %s",
+  async (failed) => {
+    const ways = await openWays("collection", "tables");
+    if (failed === "tables") await ways.collection(view);
+    else await ways.tables(seated);
+    await ways[failed](null, { code: "server.internal" });
+    expect(ways.rows()).toHaveLength(1);
+    expect(ways.cells()[0]).toContain(failed === "tables" ? "Collection" : "Table QR codes");
+    expect(ways.panel()).toContain(
+      failed === "tables"
+        ? "Table QR codes could not be loaded."
+        : "Collection could not be loaded.",
+    );
+    expect(ways.table.readError).toBeUndefined();
+    await userEvent.click(ways.retry());
+    expect(ways.watchTables).toHaveBeenCalledTimes(failed === "tables" ? 2 : 1);
+    expect(ways.watchCollection).toHaveBeenCalledTimes(failed === "tables" ? 1 : 2);
+    if (failed === "tables") await ways.tables(seated);
+    else await ways.collection(view);
+    expect(ways.rows()).toHaveLength(2);
+    expect(ways.panel()).toBeUndefined();
+  },
+);
+
+it("shows one panel when both fail, and Try again repeats both", async () => {
+  const ways = await openWays("collection", "tables");
+  await ways.collection(null, { code: "server.internal" });
+  await ways.tables(null, { code: "server.internal" });
+  expect(ways.panel()).toBeUndefined();
+  expect(ways.tablePanel()).toContain("Ways to order could not be loaded.");
+  await ways.tables(null, { code: "connection.failed" });
+  expect(ways.tablePanel()).toContain("Can't reach the box.");
+  await userEvent.click(ways.retry());
+  expect(ways.watchCollection).toHaveBeenCalledTimes(2);
+  expect(ways.watchTables).toHaveBeenCalledTimes(2);
+  await ways.collection(view);
+  await ways.tables(seated);
+  expect(ways.rows()).toHaveLength(2);
+  expect(ways.tablePanel()).toBeUndefined();
 });

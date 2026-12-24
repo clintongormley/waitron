@@ -3815,6 +3815,7 @@ export class DashboardApp extends LitElement {
           ></dashboard-table-codes-page>`;
         return html`<dashboard-ways-to-order
           .provider=${this.#online.collection?.provider}
+          .tableCodes=${this.#online.tableCodes}
           .address=${this.#online.collection?.canEdit ? this.#url : undefined}
           .selected=${this.#url.read("way") === "collection"}
         ></dashboard-ways-to-order>`;
