@@ -665,6 +665,13 @@ describe("computeVatReturn — a period counts what belongs to it and was made b
         q2: ["0.00", "0.00"],
       },
       {
+        name: "refused again when fixed on the real day, then fixed after the quarter ended",
+        bill: "2026-03-31",
+        fixed: ["2026-03-31", "2026-04-12"],
+        q1: ["5.50", "0.00"],
+        q2: ["0.00", "0.00"],
+      },
+      {
         name: "fixed after the quarter ended",
         bill: "2026-03-31",
         fixed: ["2026-04-12"],
@@ -729,6 +736,23 @@ describe("computeVatReturn — a period counts what belongs to it and was made b
       };
       expect({ q1: await figures(Q1), q2: await figures(Q2) }).toEqual({ q1, q2 });
     });
+  });
+
+  it("counts a refused correction by the local day of its repeat, stamped later in UTC", async () => {
+    const correctsSaleId = await sale("2026-03-31");
+    const correction = (issuedAt: string, issuedOffsetMinutes: number, repeatsSaleId?: SaleId) =>
+      seedSale(suite.db, venue, {
+        correctsSaleId,
+        repeatsSaleId,
+        issuedAt,
+        issuedOffsetMinutes,
+        invoiceNumber: nextNumber++,
+        total: repeatsSaleId ? "0.00" : "-5.50",
+        lines: repeatsSaleId ? [] : [{ vatRate: "10.00", lineTotal: "-5.00" }],
+      });
+    const refused = await correction("2026-03-31T23:10:00.000Z", 120);
+    await correction("2026-03-31T23:20:00.000Z", 0, refused);
+    expect(await quarters()).toEqual([[{ rate: "10.00", base: "5.00", tax: "0.50" }], []]);
   });
 
   describe("a TICKET replaced with an earlier quarter's day, then voided", () => {

@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
-import { lastRepeatOf, type Transaction } from "@waitron/db";
+import { earliestOfRepeats, type Transaction } from "@waitron/db";
 import {
   decimal,
   MONEY_SCALE,
@@ -100,7 +100,8 @@ function movementQuery(input: { year: number; period: LiquidationPeriod }, invoi
   // `rooted` gives each start the invoice whose day it takes, itself or the invoice it corrects:
   // an ordinary invoice (its own day) or a replacement (its `supply_day`, else its original's own
   // day). `filed` is the sale whose date a start takes: AEAT holds nothing of a sale it refused, so
-  // the last sale repeating or replacing it, when that is stamped earlier. `placed`: each ordinary
+  // its replacement when dated earlier, else the earliest by local time of itself and its repeats:
+  // one issued again after a period ended takes nothing out of it. `placed`: each ordinary
   // invoice and non-replacement corrective, with the day its VAT
   // first belongs to and the day a void of it takes it off. A replacement's `supply_day`, voided
   // or not, is the second for the invoice it replaces and for each corrective under that invoice,
@@ -155,10 +156,10 @@ function movementQuery(input: { year: number; period: LiquidationPeriod }, invoi
       end
       from starts x
       join sales st on st.id = x.id
-      join sales last on last.id = coalesce(${lastRepeatOf(sql`st.id`)},
+      join sales filed on filed.id = coalesce(
         (select r.id from sales r indexed by sales_one_replacement_uq
-          where r.corrects_sale_id = st.id and r.replaces_original = 1), st.id)
-      join sales filed on filed.id = case when last.issued_at < st.issued_at then last.id else st.id end
+          where r.corrects_sale_id = st.id and r.replaces_original = 1
+            and ${issueDay("r")} < ${issueDay("st")}), ${earliestOfRepeats(sql`st.id`)})
       join sales root on root.id = coalesce(st.corrects_sale_id, st.id)
       left join sales o on o.id = root.corrects_sale_id
       where st.replaces_original = 0

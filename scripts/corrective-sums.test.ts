@@ -129,7 +129,7 @@ const ALLOWED: readonly { file: string; fragment: string; lines: number; reason:
   },
   {
     file: "packages/reporting/src/vat-movements.ts",
-    fragment: "where r.corrects_sale_id = st.id and r.replaces_original = 1), st.id)",
+    fragment: "where r.corrects_sale_id = st.id and r.replaces_original = 1",
     lines: 1,
     reason: "finds a sale's replacement, whose issue date places the sale when it is the earlier",
   },

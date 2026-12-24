@@ -1,6 +1,6 @@
 import { listOutsidePayments, type OutsidePayment } from "./outside-payments-report.js";
 import { stampDate, validatedRangeWindow } from "@waitron/reporting";
-import { lastRepeatOf, readVenueClock } from "@waitron/db";
+import { earliestOfRepeats, readVenueClock } from "@waitron/db";
 import {
   and,
   asc,
@@ -562,19 +562,15 @@ export async function readAccountantInvoices(
   const original = alias(sales, "original_invoice");
   const originalSeries = alias(invoiceSeries, "original_series");
   const replacement = alias(sales, "replacement_invoice");
+  const filed = alias(sales, "filed");
   const civilDate = stampDate(sales.issuedAt, sales.issuedOffsetMinutes);
   const voidDay = stampDate(saleVoids.voidedAt, sales.issuedOffsetMinutes);
   // A receipt's credit (`credits_sale_id`) names the receipt in the original-invoice columns.
   const originalId = sql<string | null>`coalesce(${sales.correctsSaleId}, ${sales.creditsSaleId})`;
   // The day the workbook lists the sale under: a replacement goes with the original it repeats; a
   // restatement lists its change on its own issue day, as a correction by differences does.
-  const lastRepeat = lastRepeatOf(sql`${sales.id}`);
-  // A correction AEAT refused and Waitron issued again is listed on the earlier of the two days.
-  const periodDay = sql<string>`case
-    when ${lastRepeat} is not null
-      then min(${civilDate}, (select ${stampDate(sql`again.issued_at`, sql`again.issued_offset_minutes`)}
-        from sales again where again.id = ${lastRepeat}))
-    when ${sales.replacesOriginal} = 1
+  // A correction issued again goes under the earliest issue day among it and its repeats (`filed`).
+  const periodDay = sql<string>`case when ${sales.replacesOriginal} = 1
     then ${saleVatDay({
       replacementSupplyDay: sales.supplyDay,
       supplyDay: original.supplyDay,
@@ -584,8 +580,8 @@ export async function readAccountantInvoices(
     else ${saleVatDay({
       replacementSupplyDay: replacement.supplyDay,
       supplyDay: sql`case when ${sales.restatesSaleId} is null then ${sales.supplyDay} end`,
-      issuedAt: sales.issuedAt,
-      issuedOffsetMinutes: sales.issuedOffsetMinutes,
+      issuedAt: sql`coalesce(${filed.issuedAt}, ${sales.issuedAt})`,
+      issuedOffsetMinutes: sql`coalesce(${filed.issuedOffsetMinutes}, ${sales.issuedOffsetMinutes})`,
     })} end`;
   const query = (listedDay: SQL<string | null> = sql<null>`null`) =>
     tx
@@ -628,6 +624,12 @@ export async function readAccountantInvoices(
   if ("range" in selection) {
     const { from, to } = selection.range;
     rows = await query()
+      .leftJoin(
+        filed,
+        // Only a correction is issued again: the others are spared the look-up.
+        sql`${filed.id} = case when ${sales.correctsSaleId} is not null
+          then ${earliestOfRepeats(sql`${sales.id}`)} end`,
+      )
       .where(between(periodDay, from, to))
       .orderBy(asc(periodDay), asc(sales.issuedAt), asc(sales.id));
     voided = await query(voidDay)

@@ -45,12 +45,12 @@ export async function firstOfRepeats(
   tx: Transaction,
   saleId: SaleId,
 ): Promise<typeof sales.$inferSelect> {
-  for (let id: string = saleId; ;) {
-    const [row] = await tx.select().from(sales).where(eq(sales.id, id));
-    if (row === undefined) throw new AppError("sale.not_found", { saleId });
-    if (row.repeatsSaleId === null) return row;
-    id = row.repeatsSaleId;
-  }
+  const [first] = await tx
+    .select()
+    .from(sales)
+    .where(eq(sales.id, firstOfRepeatsSql(sql`${saleId}`)));
+  if (first === undefined) throw new AppError("sale.not_found", { saleId });
+  return first;
 }
 
 /** `saleId`'s replacement when it has one, else `saleId`. A sale has at most one replacement
