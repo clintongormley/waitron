@@ -207,6 +207,7 @@ files:
 - apps/till/src/i18n/strings.ts
 - apps/till/src/i18n/strings/corrections*.ts
 - apps/till/src/screens/find-tip-sheet.ts
+- apps/till/src/state/bill-payment.ts
 - apps/till/src/widgets/bill-refund-dialog.ts
 - apps/till/src/widgets/give-back-dialog.ts
 - apps/till/src/widgets/give-back-lines.ts
