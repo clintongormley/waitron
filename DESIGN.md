@@ -820,7 +820,12 @@ forms before release.
     `Fish — €10.00 · Online`, and nothing follows the price when nobody is recorded. A set menu's
     line says Online when the first dish in it came from a guest. Served by gives the person's name;
     if it cannot be found it reads `Served by Unknown person` / `Servido por Persona desconocida`,
-    never their id (the watcher, 23 Dec 2026 11:17, 12:35 and 17:44; not an owner decision; #6989)
+    never their id (the watcher, 23 Dec 2026 11:17, 12:35 and 17:44; not an owner decision; #6989).
+    Under Invoices, a receipt's line ends with who issued it, `Rung by Ana` / `por Ana`. A receipt
+    the day close issued with no person to name says there
+    `The box, at the day close` / `El servidor, al cierre del día`, with no "Rung by" before it (the
+    owner: the words, 23 Dec 2026 12:13, and this line, 24 Dec 2026 10:06; A2339, #7040). Any other
+    receipt with nobody recorded shows no name.
   - Fire's window: `It goes to the station now: Grilled sea bass 0.375 kg, Bread × 2`
   - the Counter's order preview, and the Counter list's folded summary. A folded summary too long
     for its line is shortened only between dishes, never inside one, so every dish it shows keeps
