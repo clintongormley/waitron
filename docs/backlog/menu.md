@@ -560,8 +560,8 @@ From "Extras and Options — deliberate limits, and what is left open"
   `packages/db/src/schema/menu/migrations.test.ts`'s "has no per-menu extras tables" checks they
   stay gone.
 - **Extras only on a dish sold by the unit (owner, 2026-10-15; A663 Part 2d).** A dish whose unit
-  has a scale or allows decimal places takes no extras, so 1 l of sangría cannot carry one; to sell
-  it with extras, sell it in a unit with no scale, no decimals and the measure switch off (a jug).
+  has a code (`kg`, `g`, `mg`, `l` or `ml`) or allows decimal places takes no extras, so 1 l of sangría cannot carry one; to sell
+  it with extras, sell it in a unit with no code, no decimals and the measure switch off (a jug).
   Owner, 2026-10-19 (A821): a unit can be marked a measure ("Mide una cantidad (ml, g…) — sin
   extras"), and a dish in a measure takes no extras either. On a newly set-up venue the seeded ml,
   l, g, kg and mg start with it on; a new unit starts with it off. The switch is frozen into the

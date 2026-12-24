@@ -1,7 +1,8 @@
 # Units that belong together: a price per kilogram, an amount in grams
 
-Status: the owner answered the one open question on 24 December 2026 at 13:01 (section 9). Nothing is
-built. Item A2364; A2356 (guests order by weight) waits for it.
+Status: the owner answered the one open question on 24 December 2026 at 13:01 (section 9). Pull
+request 1 of section 8 (the saved code) is built; the rest is not. Item A2364; A2356 (guests order by
+weight) waits for it.
 
 Drawings (never committed): `~/waitron-campaign/receipts/a2364/draw/`, named here by file. They are
 the running screens of 24 December with the change drawn on them. Where one differs from a shared
@@ -82,7 +83,7 @@ number, so they give the same cents. **No sum, invoice total, or record sent to 
 changes.** No quantity or unit was found in that record or its fingerprint.
 
 The line's saved code (`kg`) is what tells a screen to show grams, or kilograms from one up. Sale lines
-and the kitchen's cancellation notices do not save it today and gain it.
+and the kitchen's notices save it since pull request 1.
 
 **Why not store 200 and a price per 1,000?** The columns exist, and the sums agree: 160,000 cases (eight
 prices, 1 g to 20 kg) gave no difference. But it fails badly wherever a place is missed:
