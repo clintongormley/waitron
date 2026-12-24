@@ -4023,6 +4023,10 @@ for (const locale of ["en", "es"] as const) {
       ];
 
       expect(phases[phase]!.refunds).toBe(0);
+      const refundColumns = expected[phase].tables.refunds!.columns;
+      for (const name of ["authorized_by", "requested_by"]) {
+        refundColumns.find((column) => column.name === name)!.notnull = 0;
+      }
       expect(phases[phase]!.bill_payment_refunds).toBe(0);
       delete phases[phase]!.bill_payment_refunds;
 
