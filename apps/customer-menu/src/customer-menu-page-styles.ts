@@ -1,3 +1,4 @@
+import { billHistoryStyles } from "@waitron/ui/src/bill-money/history.js";
 import { choiceControlRowStyles } from "@waitron/ui/src/choice-control-row.js";
 import { formMessageStyles } from "@waitron/ui-core/components/wt-form-actions";
 import { baseStyles, visuallyHiddenStyles } from "@waitron/ui/src/base-styles.js";
@@ -5,6 +6,7 @@ import { css } from "lit";
 
 export const customerMenuPageStyles = [
   baseStyles,
+  billHistoryStyles,
   formMessageStyles,
   choiceControlRowStyles,
   css`

@@ -1,3 +1,4 @@
+import { billPayBalance } from "@waitron/ui/src/bill-money/balance.js";
 export type { DishRequest, DishEdit } from "./guest-dish.js";
 import { sendDish, type DishRequest, type SavedDish } from "./guest-dish.js";
 import { formMessage } from "@waitron/ui-core/components/wt-form-actions";
@@ -24,6 +25,8 @@ export interface GuestTable {
   ordering: { state: string; bookedFor?: string | null };
   bill?: BillLabel & {
     owed?: string;
+    paid?: string;
+    waiting?: string;
     total: string;
     discount: string;
     setMenus: { id: string; name: string; price: string }[];
@@ -332,10 +335,28 @@ export function tableTabs(
       ${
         empty
           ? html`<span lang=${language}>${text.emptyBill}</span>`
-          : html`<strong class="order-summary"
-              ><span lang=${language}>${text.orderTotal}</span
-              ><span>${money(bill.total)}</span></strong
-            >`
+          : bill.paid &&
+              bill.waiting &&
+              bill.owed &&
+              (Number(bill.paid) > 0 || Number(bill.waiting) > 0)
+            ? html`<section class="payments" lang=${language}>
+                ${billPayBalance(
+                  {
+                    total: bill.total,
+                    received: bill.paid,
+                    reserved: bill.waiting,
+                    outstanding: bill.owed,
+                    tips: "0.00",
+                    // This phone's rows cannot account for the whole table.
+                    payments: [],
+                  },
+                  language,
+                )}
+              </section>`
+            : html`<strong class="order-summary"
+                ><span lang=${language}>${text.orderTotal}</span
+                ><span>${money(bill.total)}</span></strong
+              >`
       }
     </div>
   </wt-tabs>`;

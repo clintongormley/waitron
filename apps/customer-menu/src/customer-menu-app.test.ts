@@ -1040,7 +1040,16 @@ it("chooses by number and name, reopens from the table and follows a moved bill 
       movedAlone,
       call,
       billRequested,
-      bill: bill && { ...bill, ...emptyBill, total: "6.00", owed: "6.00" },
+      bill: bill && {
+        ...bill,
+        ...emptyBill,
+        setMenus: [{ id: "lunch", name: "Lunch", price: "12.00" }],
+        total: "12.00",
+        paid: "2.50",
+        waiting: "3.50",
+        owed: "6.00",
+        payments: [],
+      },
     };
     const response = Response.json(init?.method === "POST" ? { table: snapshot } : snapshot);
     if (delayed) {
@@ -1118,6 +1127,11 @@ it("chooses by number and name, reopens from the table and follows a moved bill 
   await waiter.click();
   await vi.advanceTimersByTimeAsync(10000);
   const root = page.getByText("Garden", { exact: true }).element().getRootNode() as ShadowRoot;
+  expect(root.querySelector("[data-pay-received]")?.textContent ?? "").toMatch(/Paid.*2\.50/s);
+  expect(root.querySelector("[data-pay-reserved]")?.textContent ?? "").toMatch(/3\.50/s);
+  expect(root.querySelector("[data-pay-outstanding]")?.textContent ?? "").toMatch(
+    /Still to pay.*6\.00/s,
+  );
   const live = root.querySelector('article > .order-announcement[role="status"]');
   expect(live).toHaveTextContent(/^$/);
   const tab = page.getByRole("tab", { name: "Our order" });
