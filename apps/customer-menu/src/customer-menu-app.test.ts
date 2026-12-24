@@ -1,5 +1,5 @@
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import {
   DEFAULT_CUSTOMER_MENU_PRINT,
   contentLanguageDisplayName,
@@ -1142,11 +1142,21 @@ it("opens checkout once and retries a lost payment after reload without another 
   await page.getByRole("button", { name: /Pay.*6/ }).click();
   await expect.poll(() => attempts.length, { timeout: 1000 }).toBe(1);
   await expect.element(page.getByText("Request unsuccessful, please try again.")).toBeVisible();
+  await expect.element(page.getByText("1 × Roast pepper")).toBeVisible();
+  expect(document.querySelector("wt-foot-button-bar wt-button")?.textContent?.trim()).toBe(
+    "Try again",
+  );
   mountCustomerMenu(document);
   await expect.poll(() => attempts.length).toBe(2);
   await expect.element(page.getByText("1 × Roast pepper")).toBeVisible();
   expect(document.querySelector("wt-foot-button-bar wt-button[loading]")).not.toBeNull();
+  const exit = page.getByRole("button", { name: "Menu", exact: true });
+  await expect.element(exit).toBeEnabled();
+  expect(exit.element().getBoundingClientRect().left).toBeLessThan(
+    document.querySelector(".retry-time")!.getBoundingClientRect().left + 20,
+  );
   await expect.poll(() => location.hash, { timeout: 5000 }).toBe("#en/checkout");
+  expect(document.querySelector("wt-foot-button-bar wt-button[loading]")).not.toBeNull();
   onTestFinished(() => sessionStorage.removeItem("collection-language:" + paymentId));
   expect(sessionStorage.getItem("collection-language:" + paymentId)).toBe("en");
   expect(attempts).toEqual([expect.any(String), attempts[0], attempts[0], attempts[0]]);
@@ -1229,7 +1239,8 @@ it("resumes a lost collection reply on remount and keeps Pay off the pending ord
   expect(bodies).toEqual([expect.any(String), bodies[0], bodies[0]]);
   expect(sessionStorage.getItem("collection-contact")).toBeNull();
   expect(sessionStorage.getItem("collection-time")).toBeNull();
-  expect(main.textContent).toContain("Waiting for payment");
+  await expect.element(retry).toBeVisible();
+  expect(main.textContent).toContain("Request unsuccessful, please try again.");
   expect(page.getByRole("button", { name: /Pay/ }).query()).toBeNull();
   read.mockResolvedValueOnce(Response.json({ state: "expired" }));
   mountCustomerMenu(document);
@@ -1756,10 +1767,12 @@ it("keeps the basket locked until Menu gets a confirmed stop", async () => {
   await expect.element(page.getByText("The payment didn't go through")).toBeVisible();
   expect.soft(document.activeElement?.textContent).toBe("Your order");
   expect(main.textContent).not.toContain("Waiting for payment");
+  await userEvent.keyboard("{Shift}");
+  expect(getComputedStyle(document.activeElement!).outlineStyle).toBe("none");
   await expect.element(page.getByText("1 × Roast pepper")).toBeVisible();
   await expect.element(page.getByRole("button", { name: /Pay.*6.50/ })).toBeVisible();
   await expect.element(page.getByRole("textbox", { name: /Name/ })).toHaveValue("Sam");
-  const menuButton = main.querySelector<HTMLElement>("wt-button[variant=link]")!;
+  const menuButton = main.querySelector<HTMLElement>("wt-button[icon=chevron-left]")!;
   menuButton.focus();
   menuButton.click();
   await Promise.resolve();
@@ -1871,7 +1884,7 @@ it.each(["stopped", "expired", "paid", "waiting", "pending stop", "pending retry
         .poll(() => main.textContent, { timeout: 1000 })
         .toContain("The payment didn't go through");
       expect(page.getByRole("button", { name: "Back to menu" }).query()).toBeNull();
-      await page.getByRole("button", { name: "‹ Menu", exact: true }).click();
+      await page.getByRole("button", { name: "Menu", exact: true }).click();
       await expect.poll(() => main.textContent).not.toContain("The payment didn't go through");
       expect(read).toHaveBeenCalledWith(endpoint + "/stop", {
         method: "POST",
@@ -1959,9 +1972,9 @@ it.each([
   expect(posts).toHaveLength(1);
   expect(page.getByRole("button", { name: "Try again" }).query()).toBeNull();
   if (code !== "payment.amount_changed")
-    expect(page.getByRole("button", { name: "‹ Menu", exact: true }).query()).toBeNull();
+    expect(page.getByRole("button", { name: "Menu", exact: true }).query()).toBeNull();
   if (code === "payment.amount_changed") {
-    await expect.element(page.getByRole("button", { name: "‹ Menu", exact: true })).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Menu", exact: true })).toBeVisible();
     expect(main.querySelector("[role=alert]")?.textContent ?? main.textContent).toContain("8.75");
     expect(main.querySelector(".retry-time ~ div span")?.textContent).toContain("8.75");
     await page.getByRole("button", { name: /Pay.*8.75/ }).click();
@@ -2263,11 +2276,18 @@ it("opens only public payment status in another collection tab while the bank is
   onTestFinished(() => {
     vi.restoreAllMocks();
   });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
   const read = vi
     .spyOn(window, "fetch")
-    .mockImplementation(async () =>
-      Response.json({ version: 1, state: "waiting", declined: false }),
-    );
+    .mockImplementationOnce(
+      () => new Promise((resolve) => setTimeout(() => resolve(Response.error()), 500)),
+    )
+    .mockResolvedValueOnce(Response.json({ version: 1, state: "waiting", declined: false }))
+    .mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValueOnce(Response.json({ version: 1, state: "stopped", declined: false }));
   const main = openMenu(
     "none",
     {},
@@ -2276,7 +2296,19 @@ it("opens only public payment status in another collection tab while the bank is
     undefined,
     { order: { place: "collect", label: "Collection" } },
   );
+  await vi.advanceTimersByTimeAsync(300);
+  expect.soft(main.querySelector("wt-placeholder")).toBeTruthy();
+  await vi.advanceTimersByTimeAsync(200);
+  expect(main.textContent).toContain("Order status unavailable");
+  await vi.advanceTimersByTimeAsync(2000);
   await expect.poll(() => main.textContent).toContain("Waiting for payment");
-  expect(main.querySelector("customer-menu-page")).toBeNull();
-  expect(read.mock.calls.map(([url]) => url)).toEqual(["/_order/api/payments/" + id]);
+  expect(main.querySelector("customer-menu-page")).toBeTruthy();
+  expect(main.querySelector("customer-menu-page")!.shadowRoot!.querySelector(".dish")).toBeNull();
+  await vi.advanceTimersByTimeAsync(10000);
+  expect(main.textContent).toContain("Order status unavailable");
+  await vi.advanceTimersByTimeAsync(10000);
+  await expect
+    .poll(() => main.querySelector("wt-foot-button-bar wt-button")?.textContent)
+    .toBe("Back to menu");
+  expect(read.mock.calls.map(([url]) => url)).toEqual(Array(4).fill("/_order/api/payments/" + id));
 });

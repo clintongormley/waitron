@@ -86,7 +86,9 @@ function paymentReturn(
       const back = main.ownerDocument.createElement("wt-button");
       back.textContent = text.backToMenu!;
       back.onclick = () => location.replace("/_order/collect");
-      panel.append(back);
+      const foot = main.ownerDocument.createElement("wt-foot-button-bar");
+      foot.append(back);
+      panel.append(foot);
     }
   }
   if (fresh) show(payment);
@@ -95,7 +97,7 @@ function paymentReturn(
     if (!paragraph.isConnected) return;
     const latest = await readPayment(id, AbortSignal.timeout(10000)).catch(() => undefined);
     show(latest);
-    if (latest?.state === "starting" || latest?.state === "waiting")
+    if (!latest || latest.state === "starting" || latest.state === "waiting")
       window.setTimeout(() => void refresh(), 10000);
   }
   if (fresh) window.setTimeout(() => void refresh(), 10000);
@@ -166,21 +168,33 @@ function showMenu(
       const panel = doc.createElement("section");
       panel.lang = language;
       const key = collectionValue("collection-order-key");
+      const loading = () =>
+        watchFirstRead((stage) => {
+          if (!panel.isConnected) return;
+          render(
+            html`<style>
+                ${firstReadNoticeStyles.cssText}
+              </style>
+              <wt-placeholder style="height: 2rem; width: 70%"></wt-placeholder>
+              ${stage === "waiting" ? firstReadNotice(stage, readStateCopy(language)) : ""}`,
+            panel,
+          );
+        });
       if (!key && hasOtherPayment()) {
+        const stopLoading = loading();
+        main.replaceChildren(panel);
         void checkOtherPayment()
+          .finally(stopLoading)
           .then((other) => {
             if (!main.isConnected) return;
-            if (other) paymentReturn(main, other, true);
+            if (other) paymentReturn(main, other, true, snapshot);
             else showMenu(doc, main, snapshot, unanswered, refusal);
           })
           .catch((error: unknown) => {
-            if (!(error instanceof PaymentPending)) {
-              main.textContent = text.statusUnavailable!;
-              return;
-            }
             const message = doc.createElement("p");
             message.role = "status";
-            message.textContent = text.waitingForPayment!;
+            message.textContent =
+              error instanceof PaymentPending ? text.waitingForPayment! : text.statusUnavailable!;
             main.replaceChildren(message);
             window.setTimeout(() => {
               if (message.isConnected) showMenu(doc, main, snapshot, unanswered, refusal);
@@ -217,17 +231,7 @@ function showMenu(
       if (key) {
         sessionStorage.removeItem("collection-menu-order");
         panel.className = "collection-status";
-        const stopLoading = watchFirstRead((stage) => {
-          if (!panel.isConnected) return;
-          render(
-            html`<style>
-                ${firstReadNoticeStyles.cssText}
-              </style>
-              <wt-placeholder style="height: 2rem; width: 70%"></wt-placeholder>
-              ${stage === "waiting" ? firstReadNotice(stage, readStateCopy(language)) : ""}`,
-            panel,
-          );
-        });
+        const stopLoading = loading();
         page.append(panel);
         let zone: string | undefined;
         const back = (recoverable: boolean) => {
@@ -248,6 +252,7 @@ function showMenu(
         let attempted = !!checkoutFor(key)?.paymentId;
         let paying = false;
         let opening = false;
+        let navigating = false;
         let retrying = false;
         let failed = false;
         let waiting = false;
@@ -264,28 +269,32 @@ function showMenu(
             !checkout.stopping &&
             (!checkout.statusOnly || stopped) &&
             waiting &&
-            ((opening && !retrying) || changed || stopped || (pending && payment?.declined))
+            ((opening && !retrying) ||
+              failed ||
+              changed ||
+              stopped ||
+              (pending && payment?.declined))
           ) {
             const total = formatMoney(changed?.owed ?? checkout.expectedTotal, language);
             const entering = !panel.querySelector(".retry-time");
-            const menuButton = opening
-              ? undefined
-              : html`<wt-button
-                  variant="link"
-                  ?loading=${paying}
-                  @click=${() => (changed || stopped ? back(true) : act(true))}
-                  >‹ ${text.menu}</wt-button
-                >`;
+            const menuButton = html`<wt-button
+              variant="ghost"
+              icon="chevron-left"
+              ?disabled=${(opening && paying) || (!changed && !stopped && !checkout.paymentId)}
+              ?loading=${paying && !opening}
+              @click=${() => (changed || stopped ? back(true) : act(true))}
+              >${text.menu}</wt-button
+            >`;
             render(
               html`${orderSummary(checkout, total, menuButton)}
                 <wt-foot-button-bar>
-                  ${opening || stopped ? "" : formMessage(changed ? text.priceChanged!.replace("{price}", formatMoney(changed.toBill, language)) : text.cardDeclined!, "message")}
+                  ${failed ? formMessage(text.checkFailed!, "message") : opening || stopped ? "" : formMessage(changed ? text.priceChanged!.replace("{price}", formatMoney(changed.toBill, language)) : text.cardDeclined!, "message")}
                   <wt-button
                     variant="primary"
                     ?disabled=${paying && !opening}
                     ?loading=${opening}
                     @click=${() => act(false)}
-                    >${text.payTotal!.replace("{price}", total)}</wt-button
+                    >${failed ? text.tryAgain : text.payTotal!.replace("{price}", total)}</wt-button
                   >
                 </wt-foot-button-bar>`,
               panel,
@@ -325,7 +334,8 @@ function showMenu(
                       ?loading=${paying && !opening}
                       ?disabled=${retrying}
                       @click=${() => act(true)}
-                      >‹ ${text.menu}</wt-button
+                      icon="chevron-left"
+                      >${text.menu}</wt-button
                     >`
                   : ""
               }
@@ -339,6 +349,7 @@ function showMenu(
           attempted = paying = true;
           retrying = retry;
           opening = !stop;
+          navigating = false;
           const confirmed = changed?.owed;
           changed = undefined;
           failed = false;
@@ -348,7 +359,7 @@ function showMenu(
               ? await stopPayment(key!, checkoutFor(key!)!.paymentId!)
               : await payCollection(key!, payment?.state === "stopped", confirmed);
             opening = false;
-            if ("other" in result) return paymentReturn(main, result.other, true);
+            if ("other" in result) return paymentReturn(main, result.other, true, snapshot);
             if ("code" in result) {
               payment = undefined;
               switch (result.code) {
@@ -390,6 +401,7 @@ function showMenu(
             if (!stop && result.state === "waiting" && result.payUrl) {
               sessionStorage.setItem("collection-language:" + result.paymentId, menu.language);
               location.assign(result.payUrl);
+              if (!result.declined) navigating = opening = true;
             }
             if (stop || payment.state === "stopped") {
               waiting = false;
@@ -469,7 +481,7 @@ function showMenu(
                 (latest && latest.state !== "starting" && latest.state !== "waiting")
               )
                 opening = false;
-              if ((!attempted || opening) && waiting) void act(false);
+              if ((!attempted || (opening && !navigating)) && waiting) void act(false);
               else showPayment();
               return;
             }
