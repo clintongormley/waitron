@@ -3,6 +3,7 @@ import { seedDeviceProfiles } from "@waitron/db/testing/seed.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { floorLabelSuffix } from "./testing/floor-label.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
+import { orderingSecret } from "./guest-visit.js";
 import { randomUUID } from "node:crypto";
 import { readBillEditState } from "./bill-editing.js";
 import { Hono } from "hono";
@@ -417,6 +418,7 @@ async function park(zoneId: string, menuItemId: string): Promise<string> {
   return id;
 }
 
+const guestRing = { current: { version: 1, key: Buffer.alloc(32, 7) } };
 beforeAll(async () => {
   v = await setupPartyVenue(suite.db);
   app = new Hono();
@@ -427,6 +429,7 @@ beforeAll(async () => {
       db: suite.db,
       backend: v.backend,
       clock: v.clock,
+      guestRing,
       cfg: v.cfg,
       floorAnnotators: enabledFloorAnnotators(ALL_MODULES),
       customerBookings: enabledCustomerBookings(ALL_MODULES),
@@ -2243,9 +2246,13 @@ describe("a Restaurant profile in its own zones", () => {
         .from(guestTableOrders)
         .where(eq(guestTableOrders.submissionId, submissionId))
         .get();
-    for (const kind of ["decline", "allow"]) {
+    for (const kind of ["accept", "decline", "allow"]) {
       expect(await answer(f.deliTable, kind)).toEqual(notAllowed(f.deliTables));
     }
+    expect(await answer(f.restTable, "accept")).toMatchObject({
+      status: 409,
+      body: { error: { code: "order.not_waiting" } },
+    });
     expect((await answer(f.restTable, "decline")).status).toBe(409);
     expect((await read())?.pending?.visit).toEqual(visit);
     expect((await answer(tableId, "decline")).status).toBe(204);
@@ -2254,6 +2261,44 @@ describe("a Restaurant profile in its own zones", () => {
     expect((await read())?.reason).toBe("declined");
     expect((await answer(tableId, "allow")).status).toBe(204);
     expect((await read())?.reason).toBe("declined_reopened");
+  });
+
+  it("closes the shown order when Accept finds the visit has expired", async () => {
+    const tableId = f.restFreeTable;
+    const submissionId = randomUUID();
+    const phoneId = randomUUID();
+    const visit = {
+      tableId,
+      phoneId,
+      partyId: null,
+      openedAt: 0,
+      joinCount: 0,
+      departureNumber: 0,
+    };
+    const body = { submissionId, table: { bill: { newBill: { name: null, knownSeated: false } } } };
+    await inTx(v, (tx) => orderingSecret(tx, guestRing));
+    await suite.db.insert(guestTableOrders).values({
+      submissionId,
+      tableId,
+      phoneId,
+      dishes: 1,
+      cents: 100,
+      reason: "first",
+      pending: { visit, body, partyId: null },
+    });
+    expect(
+      await send(restaurant, "POST", `/api/tables/${tableId}/guest-job/answer`, {
+        kind: "accept",
+        submissionId,
+      }),
+    ).toMatchObject({ status: 410, body: { error: { code: "visit.ended" } } });
+    expect(
+      await suite.db
+        .select()
+        .from(guestTableOrders)
+        .where(eq(guestTableOrders.submissionId, submissionId))
+        .get(),
+    ).toMatchObject({ pending: null, reason: "visit.ended", sentAt: null });
   });
 
   it("answers only the call shown, even at a free table", async () => {

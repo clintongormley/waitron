@@ -8,6 +8,7 @@ import { decimal, NUT_KINDS, CEREAL_KINDS } from "@waitron/shared";
 import {
   placeTableOrder,
   acceptTableOrder,
+  type TableDeps,
   declineTableOrder,
   tableOrderStatus,
   withdrawTableOrder,
@@ -124,6 +125,10 @@ it("returns the saved lines for concurrent retries and rejects another pass or c
     await expect(changed()).rejects.toMatchObject({ code: "submission.id_reused" });
   }
 });
+
+function accept(deps: TableDeps, tableId: string, submissionId: string) {
+  return acceptTableOrder(deps, tableId, submissionId, () => Promise.resolve());
+}
 
 const ring = { current: { version: 1, key: Buffer.alloc(32, 7) } };
 const at = new Date("2026-12-23T12:00:00Z");
@@ -1026,7 +1031,7 @@ it.each([false, true])(
       },
     ]);
     expect(JSON.stringify(held)).not.toContain(pass);
-    const result = await acceptTableOrder(deps, id);
+    const result = await accept(deps, other.id, id);
     expect(result).toMatchObject({
       table: { guests: 2, bills: [expect.anything()] },
       lineIds: [expect.any(String)],
@@ -1189,7 +1194,7 @@ it.each(["served", "moved", "still waiting"])(
     expect(
       await placeTableOrder({ ...deps, serving: () => true }, fresh.pass, start),
     ).toMatchObject({ state: "waiting" });
-    expect(await acceptTableOrder(deps, start.submissionId)).toHaveProperty("lineIds");
+    expect(await accept(deps, seat.tableId, start.submissionId)).toHaveProperty("lineIds");
     const read = (billId?: string) =>
       inTx((tx) => resolveVisit(tx, ring, visit.pass, at.getTime(), billId));
     expect(await read()).toMatchObject({ status: 410, error: "visit.ended" });
@@ -1362,7 +1367,7 @@ it("holds the second concurrent phone order when their combined price exceeds th
   const totals = () => inTx(async (tx) => recentTableOrders(tx, seat.tableId, at));
   expect(await totals()).toEqual({ dishes: 1, cents: 2200 });
   const pending = replies.find((reply) => "state" in reply)!;
-  await Promise.all([1, 2].map(() => acceptTableOrder(deps, pending.submissionId)));
+  await Promise.all([1, 2].map(() => accept(deps, seat.tableId, pending.submissionId)));
   expect(await firedTicketLineIds(seat.partyId)).toHaveLength(2);
   expect(await totals()).toEqual({ dishes: 2, cents: 4400 });
 });
@@ -1387,13 +1392,13 @@ it.each(["visit.ended", "order.changed"])(
       });
     }
     const now = () => (code === "visit.ended" ? new Date(visit.endsAt) : at);
-    expect(await acceptTableOrder({ ...deps, now }, body.submissionId)).toMatchObject({
+    expect(await accept({ ...deps, now }, seat.tableId, body.submissionId)).toMatchObject({
       error: { code },
     });
     expect(await db.select().from(guestTableOrders)).toMatchObject([
       { pending: null, reason: code, sentAt: null },
     ]);
-    expect(await acceptTableOrder({ ...deps, now }, body.submissionId)).toMatchObject({
+    expect(await accept({ ...deps, now }, seat.tableId, body.submissionId)).toMatchObject({
       error: { code: "order.not_waiting" },
     });
     expect(await firedTicketLineIds(seat.partyId)).toEqual([]);
@@ -1434,7 +1439,7 @@ it.each(["withdrawn", "declined"] as const)(
       state === "withdrawn"
         ? withdrawTableOrder(deps, visit.pass, id)
         : inTx((tx) => declineTableOrder(tx, table.id, id)),
-      acceptTableOrder(deps, id),
+      accept(deps, table.id, id),
     ]);
     expect(closed).toMatchObject({ state });
     expect(late).toMatchObject({ error: { code: "order.not_waiting" } });
@@ -1458,7 +1463,7 @@ it.each(["withdrawn", "declined"] as const)(
 it("keeps a sent order when withdrawal and decline arrive behind Accept", async () => {
   const { deps, id, visit, table } = await waitingFirstOrder();
   const [sent, withdrawn, declined] = await Promise.all([
-    acceptTableOrder(deps, id),
+    accept(deps, table.id, id),
     withdrawTableOrder(deps, visit.pass, id),
     inTx((tx) => declineTableOrder(tx, table.id, id)),
   ]);

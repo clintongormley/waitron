@@ -35,6 +35,7 @@ export interface TillApiDeps {
   attendance?: AttendanceRecorder;
   liveEvents?: LiveEvents;
   db: Database;
+  guestRing?: KeyRing;
   backend: FiscalBackend;
   clock: TrustedClock;
   cfg: TradingContext;

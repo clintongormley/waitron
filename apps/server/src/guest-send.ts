@@ -360,10 +360,19 @@ export function placeTableOrder(
   );
 }
 
-export function acceptTableOrder(deps: TableDeps, submissionId: string) {
+export function acceptTableOrder(
+  deps: TableDeps,
+  tableId: string,
+  submissionId: string,
+  checkRoom: (tx: Transaction) => Promise<void>,
+) {
   return tableAnswer(() =>
     withTransaction(deps.db, async (tx) => {
-      const key = eq(guestTableOrders.submissionId, submissionId);
+      await checkRoom(tx);
+      const key = and(
+        eq(guestTableOrders.submissionId, submissionId),
+        eq(guestTableOrders.tableId, tableId),
+      );
       const row = await tx.select().from(guestTableOrders).where(key).get();
       if (!row?.pending) refuse(409, "order.not_waiting", {});
       const { visit, body, partyId } = row.pending;
