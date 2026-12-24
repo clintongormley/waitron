@@ -9,7 +9,7 @@
 // from the outline the same way at their own size: every character at 2x, the digits at 3x to 8x. The
 // same font file always gives the same dots; the enlarged ones are compressed, so their text also
 // depends on Node's zlib. The report on stderr names every character the font lacks and every glyph
-// with ink outside the cell.
+// with ink outside the cell, at each size drawn.
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import process from "node:process";
@@ -22,7 +22,8 @@ const BASELINE = 24;
 const FONT_PX = 24;
 const SAMPLES = 16;
 const CURVE_STEPS = 32;
-// The area searched for ink outside the cell: one cell either side, and 14 dots above and below.
+// The area searched for ink outside the cell, in dots at normal size (larger sizes enlarge it too):
+// one cell either side, and 14 dots above and below.
 const MARGIN_X = 12;
 const MARGIN_Y = 14;
 
@@ -113,13 +114,28 @@ function coverage(glyph, scale) {
   return counts;
 }
 
-/** The cell's dots at `scale`, row by row, as "0"s and "1"s. */
-function enlargedDots(glyph, scale) {
-  return coverage(glyph, scale)
-    .slice(MARGIN_Y * scale, (MARGIN_Y + CELL_HEIGHT) * scale)
-    .flatMap((row) => row.slice(MARGIN_X * scale, (MARGIN_X + CELL_WIDTH) * scale))
-    .map((count) => (count * 2 >= SAMPLES * SAMPLES ? "1" : "0"))
-    .join("");
+/**
+ * The cell's dots for `ch` at `scale`, row by row, as "0"s and "1"s. Ink outside the cell is added to
+ * `clipped`.
+ */
+function drawDots(ch, glyph, scale, clipped) {
+  let dots = "";
+  let inkOutside = 0;
+  let dotsLost = 0;
+  for (const [r, row] of coverage(glyph, scale).entries()) {
+    const inRow = r >= MARGIN_Y * scale && r < (MARGIN_Y + CELL_HEIGHT) * scale;
+    for (const [c, count] of row.entries()) {
+      const set = count * 2 >= SAMPLES * SAMPLES;
+      if (inRow && c >= MARGIN_X * scale && c < (MARGIN_X + CELL_WIDTH) * scale) {
+        dots += set ? "1" : "0";
+      } else {
+        if (count > 0) inkOutside++;
+        if (set) dotsLost++;
+      }
+    }
+  }
+  if (inkOutside > 0) clipped.push({ ch, scale, inkOutside, dotsLost });
+  return dots;
 }
 
 function main() {
@@ -131,7 +147,6 @@ function main() {
   const file = readFileSync(fontPath);
   const sha256 = createHash("sha256").update(file).digest("hex");
   const font = opentype.parse(file.buffer.slice(file.byteOffset, file.byteOffset + file.length));
-  const half = SAMPLES * SAMPLES;
 
   const missing = [];
   const clipped = [];
@@ -146,30 +161,15 @@ function main() {
       continue;
     }
     advances.add((glyph.advanceWidth * FONT_PX) / font.unitsPerEm);
-    const counts = coverage(glyph, 1);
-    let inkOutside = 0;
-    let dotsLost = 0;
-    const rows = [];
-    for (let r = 0; r < counts.length; r++) {
-      const inRow = r >= MARGIN_Y && r < MARGIN_Y + CELL_HEIGHT;
-      let bits = 0;
-      for (let c = 0; c < counts[r].length; c++) {
-        const set = counts[r][c] * 2 >= half;
-        if (inRow && c >= MARGIN_X && c < MARGIN_X + CELL_WIDTH) {
-          if (set) bits |= 0x800 >> (c - MARGIN_X);
-        } else {
-          if (counts[r][c] > 0) inkOutside++;
-          if (set) dotsLost++;
-        }
-      }
-      if (inRow) rows.push(bits.toString(16).padStart(3, "0"));
-    }
-    if (inkOutside > 0) clipped.push({ cp, ch, inkOutside, dotsLost });
-    entries.push(`  [0x${cp.toString(16).padStart(4, "0")}, "${rows.join("")}"],`);
-    enlarged += enlargedDots(glyph, 2);
+    const dots = drawDots(ch, glyph, 1, clipped);
+    const hex = dots.replace(/.{4}/g, (bits) => parseInt(bits, 2).toString(16));
+    entries.push(`  [0x${cp.toString(16).padStart(4, "0")}, "${hex}"],`);
+    enlarged += drawDots(ch, glyph, 2, clipped);
   }
   for (let scale = 3; scale <= 8; scale++) {
-    for (const digit of "0123456789") enlarged += enlargedDots(font.charToGlyph(digit), scale);
+    for (const digit of "0123456789") {
+      enlarged += drawDots(digit, font.charToGlyph(digit), scale, clipped);
+    }
   }
   const packed = deflateRawSync(
     Uint8Array.from(enlarged.match(/.{8}/g), (byte) => parseInt(byte, 2)),
@@ -215,10 +215,10 @@ export const ENLARGED_GLYPHS =
   process.stderr.write(
     `missing from the font: ${missing.length === 0 ? "none" : missing.map(name).join(" ")}\n`,
   );
-  process.stderr.write(`glyphs with ink outside the ${CELL_WIDTH} x ${CELL_HEIGHT} cell:\n`);
-  for (const { cp, ch, inkOutside, dotsLost } of clipped) {
+  process.stderr.write(`glyphs with ink outside the cell, in dots of the size drawn:\n`);
+  for (const { ch, scale, inkOutside, dotsLost } of clipped) {
     process.stderr.write(
-      `  ${name(cp)} ${ch}: ${inkOutside} dot(s) touched outside, ${dotsLost} of them half covered\n`,
+      `  ${name(ch.codePointAt(0))} ${ch} at ${scale}x: ${inkOutside} dot(s) touched outside, ${dotsLost} of them half covered\n`,
     );
   }
 }
