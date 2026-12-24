@@ -155,6 +155,7 @@ refused (watcher-cleared, 14 and 15 Dec). Then:
   _2026-12-23 (A2011): on the Refund sheet staff may choose Print or an email address for the correction
   their refund files; that replaces the known address for that bill only. A refund the recovery job
   finishes uses the known address._
+  _2026-12-23 (A2011): so too for a first receipt, and after Finish table for a correction only listed._
   _2026-12-24 (A2011; watcher, 23 Dec 09:52, applying the owner's 22 Dec 17:38 answer on payments and
   refunds): Change customer, Make it a full invoice and Record unpaid departure close a reopened bill
   the same way, and no longer refuse for that either._

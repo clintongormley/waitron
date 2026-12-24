@@ -50,6 +50,7 @@ import { sameFinishContext, type ReadBills } from "../till-app-helpers.js";
 import { refusalField } from "../state/adjustment-refusal-field.js";
 import type { FinishTableChoice } from "../widgets/finish-table-dialog.js";
 import { afterApproverRefused } from "../widgets/supervisor-override-dialog.js";
+import { refundOutcomeLine } from "../widgets/payment-taken.js";
 import { trackDialog } from "../widgets/track-dialog.js";
 import type { ItemCancellation } from "./item-cancellation.js";
 import { finishOverpaidBlocks, finishOverpaidSheet } from "../widgets/finish-overpaid-sheet.js";
@@ -899,7 +900,7 @@ export class FinishTable {
         billId: bill.billId,
         visit: open.session,
         printed: true,
-        found: { expectedEdit: null, label: bill.label, table: true },
+        found: { ...bill, expectedEdit: null, table: true },
       },
       () => this.#finishRefundsCurrent(open),
     );
@@ -909,7 +910,7 @@ export class FinishTable {
     this.host.finishRefunds = opened
       ? bills.length === 0
         ? null
-        : { ...open, bills, busy: false, refusal: "" }
+        : { ...open, bills, busy: false, refusal: "", refunded: undefined }
       : { ...open, busy: false, refusal };
   }
 
@@ -969,6 +970,7 @@ export class FinishTable {
               this.closeFinishRefunds();
             }}
           >
+            ${refundOutcomeLine(handoff.refunded)}
             <div class="finish-refund-list">
               ${handoff.bills.map(
                 (bill) =>

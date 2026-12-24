@@ -71,8 +71,8 @@ export type SettlementDocument = {
   items?: PaidItems;
   /** Set when the document is not the basket's order, so closing it leaves the basket. */
   keepsBasket?: true;
-  /** What the window says of a refund's correction the box listed as not delivered. */
-  undelivered?: string;
+  /** What a refund did, and why the document due with it was not delivered. */
+  undelivered?: { refunded: string; why: string };
   /** Set when the document follows a payment from Find a bill's window. */
   found?: true;
 };
@@ -290,7 +290,6 @@ export interface BillRefunding extends PayingOrder {
   most?: string;
   terminal: boolean;
   asked: RefundAsk | null;
-  /** How the corrected receipt goes, as {@link asked} was pressed; not part of its resend key. */
   receipt?: RefundReceiptAnswer;
   deliveryOptions?: InvoiceDeliveryOptions;
   refusal: DialogRefusal | null;

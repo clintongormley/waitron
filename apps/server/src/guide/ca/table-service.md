@@ -531,8 +531,7 @@ pagament amb tiquet o factura propis obre [Retorna diners des d’un tiquet](tab
 en aquell tiquet o factura.
 
 Tria **Retorna** amb l’import que es mostra. Si no pots autoritzar devolucions, demana a un responsable o
-encarregat que introdueixi el seu PIN. Per a una devolució en efectiu, dona els diners al client quan el resultat t’indiqui
-que ho facis.
+encarregat que introdueixi el seu PIN. Per a una devolució en efectiu, dona els diners al client quan s’obri el calaix.
 
 Fes servir el botó o el gest de tornar enrere del navegador per sortir de la sol·licitud d’autorització i tornar a
 l’import i el motiu de devolució que havies triat.
@@ -540,9 +539,9 @@ l’import i el motiu de devolució que havies triat.
 Si un compte obert mostra que has cobrat de més, tria **Retorna** amb l’import sobrant en aquell
 compte. Si està disponible, **Efectiu** ja està seleccionat. Per retornar els diners a una targeta, tria-la i comprova l’import de **Retorna** abans de prémer el botó.
 
-Si aquesta devolució corregeix un tiquet i la finestra ofereix les dues opcions, tria
+Si la finestra de devolució ofereix les dues opcions, tria
 **Imprimeix el tiquet** o **Envia per correu**. Si l’últim tiquet es va enviar per correu i no es va
-imprimir, l’adreça ja surt escrita. Si el tiquet corregit no s’imprimeix ni s’envia, surt a **Avisos**
+imprimir, l’adreça ja surt escrita. Si el tiquet no s’imprimeix ni s’envia, surt a **Avisos**
 al tauler.
 
 Si un canvi deixaria el compte per sota del total dels pagaments amb tiquet o factura propis,
@@ -677,7 +676,7 @@ Si vas cobrar amb un mitjà que aquest dispositiu no admet, la finestra diu
 En tancar la taula, Waitron treu els plats que has triat retornar de cada compte pagat. Si l’últim
 tiquet es va enviar per correu i no es va imprimir, i el servidor pot enviar correus, envia el tiquet
 rectificatiu per correu; si no, l’imprimeix. Si no pot sortir de cap de les dues maneres, surt a
-**Avisos** al tauler fins que s’imprimeix des de **Cerca un compte o tiquet** en una caixa amb
+**Avisos** al tauler fins que s’envia des de la finestra **Devolució** o s’imprimeix des de **Cerca un compte o tiquet** en una caixa amb
 impressora de tiquets.
 A **Devolució**, tria un compte amb diners de més per tornar la diferència.
 Si només n’hi ha un, la finestra de devolució s’obre directament.

@@ -262,6 +262,7 @@ export function isLatestSend(
 
 export interface DialogRefusal {
   code: string;
+  text?: string;
   field?: string;
   recoveryUrl?: string;
   invoiceNumber?: string;
@@ -372,7 +373,6 @@ export function isTakePaymentRefusal(error: unknown): boolean {
  * kept, and without the receipt choice, since the resend key is made of this. */
 export type RefundAsk = Omit<BillRefundRequest, "submissionId" | "override" | "receipt">;
 
-/** How the corrected receipt goes, or `none` when the refund window said it can go no way. */
 export type RefundReceiptAnswer = RefundReceiptChoice | "none";
 
 /** What the refund window sends the app. */

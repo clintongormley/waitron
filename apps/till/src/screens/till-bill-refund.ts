@@ -44,15 +44,16 @@ import {
 import type { CounterError } from "../state/counter-error.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import type { BillPaying, PayingOrder } from "../state/table-pay-quote.js";
-import { readPendingTicket } from "../state/items-paid.js";
 import type { BillRefunding, SettlementDocument } from "../state/till-app-types.js";
 import { refundReceiptOffer } from "../widgets/bill-refund-delivery.js";
 import { readInvoiceDeliveryOptions } from "./invoice-details-view.js";
 import { refundedText, type RefundNotice } from "../widgets/payment-taken.js";
 import {
+  deliverAfterRefund,
+  refundMessage,
   refundNoticeOf,
-  tellsUndelivered,
-  undeliveredText,
+  refundReceiptRequest,
+  undeliveredDocument,
   type BillRefundOutcome,
 } from "./refund-outcome.js";
 import { approverRefusal, type ApproverRefusal } from "../widgets/supervisor-override-dialog.js";
@@ -299,6 +300,7 @@ export function renderBillRefunding(view: {
   takesCash: boolean;
   mayPrint: boolean;
   equipment: DeviceEquipment | null;
+  invoices: ReturnType<PrintBillHost["payInvoiceFacts"]>;
   permissions: readonly string[];
   approvers?: StaffMember[];
   approverError: ApproverRefusal | null;
@@ -346,7 +348,7 @@ export function renderBillRefunding(view: {
       }}
       .overpaid=${overpaid && { ...overpaid, bill, excessOnly }}
       .takesCash=${view.takesCash}
-      .receiptOffer=${refundReceiptOffer(open.deliveryOptions, overpaidOf(balance), { mayPrint: view.mayPrint, equipment: view.equipment })}
+      .receiptOffer=${refundReceiptOffer(view)}
       .terminal=${open.terminal}
       .refusal=${open.refusal}
       .busy=${open.busy}
@@ -375,7 +377,7 @@ export function renderBillRefunding(view: {
     }`;
 }
 
-type RefundActions = Pick<
+export type RefundActions = Pick<
   PrintBillHost,
   | "api"
   | "operatorSession"
@@ -383,11 +385,12 @@ type RefundActions = Pick<
   | "orderVisit"
   | "permissions"
   | "mayPrintReceipt"
+  | "payInvoiceFacts"
   | "resend"
 > &
   Pick<TableBillConflictsHost, "tableMenus" | "tables"> & { errorKey: CounterError | undefined };
 
-interface RefundHost {
+export interface RefundHost {
   readonly element: LitElement;
   readonly navigation: TillNavigation;
   readonly documentDelivery: TillDocumentDelivery;
@@ -413,8 +416,9 @@ interface RefundHost {
   /** With `showDocument`, closing that document starts the sale. */
   newSaleAfterSettled(showDocument?: () => void): Promise<void>;
   showDocument(billId: string, ticket: TillSaleResult, document: SettlementDocument): void;
-  /** Says it in the page's message, which a new sale leaves up. */
-  say(message: string): void;
+  /** Says it on Finish table's list of bills left, else in a page message a new sale leaves up. */
+  say(message: string): object;
+  unsay(said: object | undefined): void;
   refreshCounter(): void;
   rereadPayingOrder(open: PayingOrder, balance?: BillBalance): Promise<void>;
   rereadBillPaying(id: number, billId: string): Promise<BillBalance | undefined>;
@@ -483,6 +487,7 @@ export class BillRefunds {
         takesCash: this.app.takesCash(),
         mayPrint: this.actions.mayPrintReceipt,
         equipment: this.app.equipment(),
+        invoices: this.actions.payInvoiceFacts(),
         permissions: this.actions.permissions,
         approvers: this.app.refundApprovers,
         approverError: this.app.refundApproverError,
@@ -695,7 +700,7 @@ export class BillRefunds {
   async #loadDeliveryOptions(id: number): Promise<void> {
     const open = this.app.billRefunding!;
     const balance = refundBalance(open, this.app.billPaying);
-    if (!balance || balance.cancelled || !owing(balance)) return;
+    if (!balance || balance.cancelled || !(owing(balance) || open.found?.receiptListed)) return;
     const api = this.actions.api;
     const read = () => readInvoiceDeliveryOptions(api, open.billId);
     const deliveryOptions = (await read()) ?? (this.#billRefundingNow(id) && (await read()));
@@ -802,7 +807,7 @@ export class BillRefunds {
         const now = this.#billRefundingNow(open.id);
         if (!result || !now) return;
         if (result.refund.state !== "completed" || parts.length === 1) {
-          await this.#onRefunded(open, result, returned);
+          await this.#onRefunded(open, now, result, returned);
           return;
         }
         returned = moneyPlus(returned, result.refund.appliedAmount);
@@ -851,7 +856,7 @@ export class BillRefunds {
             paymentId,
             {
               ...submission.request,
-              ...(open.receipt && open.receipt !== "none" && { receipt: open.receipt }),
+              ...refundReceiptRequest(open),
               ...(override && { override }),
             },
             { signal },
@@ -886,25 +891,30 @@ export class BillRefunds {
 
   async #onRefunded(
     open: BillRefunding,
+    now: BillRefunding,
     result: BillRefundResult,
     returned: string,
   ): Promise<void> {
-    if (this.#billRefundingNow(open.id) === null) return;
+    if (open.found?.table && result.refund.state === "failed") {
+      this.closeRefundApprovers();
+      this.app.navigation.retirePayChild("refund-approval");
+      const text = refundedText(refundNoticeOf(open, result));
+      const live = now.live && { ...now.live, balance: result.balance };
+      this.app.billRefunding = { ...now, live, refusal: { code: "failed", text }, busy: false };
+      return;
+    }
+    const session = this.actions.operatorSession;
     await this.app.element.shadowRoot!.querySelector("till-bill-refund-dialog")!.closeSaved();
     this.closeBillRefunding(false, true);
     this.app.navigation.retirePayChild("refund");
     if (this.actions.activeTabId === open.billId) this.app.billBalance = result.balance;
     const paying = open.payId === undefined ? null : this.app.billPayingNow(open.payId);
     const prior = paying?.balance ?? open.live?.balance;
-    const before = prior?.status;
-    if (open.deliveryOptions?.correctionDue || result.receipt)
-      this.app.documentDelivery.payEmail.clear(open.billId);
-    if (before !== undefined && before !== "settled" && result.balance.status === "settled")
-      void this.app.documentDelivery.printOwedReceipt(open.billId);
-    const refunded = refundNoticeOf(open, result);
-    const sayEmailed = () => refunded.emailedTo && this.app.say(refundedText(refunded));
+    const delivered = deliverAfterRefund(open, prior, result, this.app, this.actions);
+    const refunded = refundNoticeOf(open, result, prior);
     if (refunded.method === "cash" && returned !== "0.00" && refunded.state === "completed")
       refunded.amount = moneyPlus(returned, refunded.amount);
+    const did = refundedText(refunded);
     const current = open.live?.current ?? paying?.openingRefund;
     if (paying !== null && !paying.openingRefund)
       this.app.billPaying = { ...paying, balance: result.balance, taken: null, refunded };
@@ -913,49 +923,31 @@ export class BillRefunds {
       this.app.refundedOn = { id: result.refund.id, notice: refunded, current };
     }
     if (open.surface === "counter" && result.balance.status === "settled") {
-      if (paying?.paymentsOnly && paying.refundExcess) {
+      if (paying?.paymentsOnly) {
         this.app.navigation.retireCounterPayments();
         this.app.closeBillPaying();
       }
-      const show = await this.#undelivered(open, result.receipt);
-      if (!this.app.hasLeftCounterOrder(open.billId, open.visit))
-        await this.app.newSaleAfterSettled(show && (() => show(true)));
-      else show?.();
-      sayEmailed();
-      return;
+      const said = open.found?.table ? this.app.say(did) : undefined;
+      const { show, why } = await undeliveredDocument(open, delivered, did, this.app, this.actions);
+      if (show) this.app.unsay(said);
+      const sale = this.app.hasLeftCounterOrder(open.billId, open.visit)
+        ? show?.()
+        : this.app.newSaleAfterSettled(show && (() => show(true)));
+      const message = !show && refundMessage(open, did, why);
+      if (message && session === this.actions.operatorSession) this.app.say(message);
+      return sale;
     }
     if (open.live && open.surface === "counter") return this.app.refreshCounter();
     await this.app.rereadPayingOrder(open, result.balance);
+    if (session !== this.actions.operatorSession) return;
     const listClosed =
       paying !== null && !paying.openingRefund && this.app.billPayingNow(paying.id) === null;
     this.app.refundClosed(open.billId, open.payId, listClosed ? null : result.balance);
-    if (listClosed) sayEmailed();
-    (await this.#undelivered(open, result.receipt))?.();
-  }
-
-  /** For a correction the box listed, returns what opens the customer's document on it. */
-  async #undelivered(open: BillRefunding, receipt: BillRefundResult["receipt"]) {
-    const mayPrint = this.actions.mayPrintReceipt;
-    if (!tellsUndelivered(open, receipt, mayPrint)) return;
-    const equipment = this.app.equipment();
-    const { api, operatorSession } = this.actions;
-    const ticket = await readPendingTicket(api, open.billId);
-    if (api !== this.actions.api || operatorSession !== this.actions.operatorSession) return;
-    const undelivered = undeliveredText(open, ticket, mayPrint, equipment);
-    const moved =
-      open.surface === "table" && !open.found && this.actions.activeTabId !== open.billId;
-    if (ticket === null || moved) {
-      this.app.say(undelivered);
-      return;
-    }
-    return (startsSale = false) =>
-      this.app.showDocument(open.billId, ticket, {
-        surface: open.surface,
-        cashChange: null,
-        returnTo: open.billId,
-        undelivered,
-        ...(open.surface === "counter" && !startsSale && { keepsBasket: true as const }),
-      });
+    const said = listClosed ? this.app.say(did) : undefined;
+    const { show, why } = await undeliveredDocument(open, delivered, did, this.app, this.actions);
+    if (show) this.app.unsay(said);
+    show?.();
+    if (why) this.app.say(listClosed ? `${did} ${why}` : why);
   }
 
   async #onRefundRefused(

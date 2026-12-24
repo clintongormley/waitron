@@ -610,7 +610,7 @@ conta non teña factura ou unha vez que a factura da conta desconte ese pagament
 
 Escolle **Devolve** co importe que aparece. Se non podes autorizar devolucións, unha persoa
 supervisora ou responsable introduce o seu PIN. Se devolves o diñeiro en efectivo, entrégallo ao
-cliente cando a pantalla de resultado cho indique.
+cliente cando abra o caixón.
 
 Co botón ou xesto de retroceso do navegador podes saír da solicitude de autorización e volver
 á devolución co mesmo importe e motivo.
@@ -618,9 +618,9 @@ Co botón ou xesto de retroceso do navegador podes saír da solicitude de autori
 Se nunha conta aberta se cobrou máis do total, escolle **Devolve** co importe de máis nesa conta.
 Se está dispoñible, **Efectivo** xa está seleccionado. Para devolver os cartos a unha tarxeta, escóllea e comproba o importe de **Devolve** antes de premer o botón.
 
-Se esa devolución corrixe un tícket e a xanela ofrece as dúas opcións, escolle **Imprime o tícket**
+Se a xanela de devolución ofrece as dúas opcións, escolle **Imprime o tícket**
 ou **Envía por correo**. Se o último tícket se enviou por correo e non se imprimiu, o enderezo xa
-aparece escrito. Se o tícket corrixido non se imprime nin se envía, aparece en **Avisos** do panel de control.
+aparece escrito. Se o tícket non se imprime nin se envía, aparece en **Avisos** do panel de control.
 
 Se un cambio deixase o total da conta por debaixo da suma dos pagamentos con tícket ou factura
 de seu, [devolve a diferenza neses documentos](table-service.md#give-money-back) antes de volver
@@ -761,7 +761,7 @@ este dispositivo non admite, a xanela indica **Este dispositivo non pode devolve
 Ao pechar a mesa, Waitron retira os pratos que escolliches devolver de cada conta pagada. Se o último
 tícket se enviou por correo e non se imprimiu, e o servidor pode enviar correos, envía o tícket
 rectificativo por correo; se non, imprímeo. Se non pode saír de ningunha das dúas formas, aparece en
-**Avisos** do panel de control ata que se imprime desde **Busca unha conta ou tícket** nun punto de
+**Avisos** do panel de control ata que se envía desde a xanela **Devolución** ou se imprime desde **Busca unha conta ou tícket** nun punto de
 venda con impresora de tíckets.
 En **Devolución**, escolle unha conta cun importe pagado de máis para devolver a diferenza.
 Se só hai unha, a xanela de devolución ábrese directamente.

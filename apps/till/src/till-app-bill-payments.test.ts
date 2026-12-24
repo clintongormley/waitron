@@ -9910,12 +9910,12 @@ describe("till-app: giving back a bill payment", () => {
         ]);
       expect(refunds()[0]!.request).not.toHaveProperty("cashInstead");
       if (outcome === "success") {
-        await expect.poll(() => order.refundOutcome).toBe("Refunded: €5.00. Hand it over in cash.");
+        await expect.poll(() => order.refundOutcome).toBe("Refunded €5.00 in cash.");
         return;
       }
       await expect
         .poll(() => text(inRefund(el, "[slot=footer] [data-pay-refunded]")), { timeout: 3000 })
-        .toBe("Refunded: €3.00. Hand it over in cash.");
+        .toBe("Refunded €3.00 in cash.");
       const error = inRefund(el, "wt-form-actions")!.shadowRoot!.querySelector("[data-error]");
       expect(error?.getBoundingClientRect().bottom).toBe(submit().getBoundingClientRect().top - 12);
       offline = false;
@@ -9925,11 +9925,11 @@ describe("till-app: giving back a bill payment", () => {
       await expect.poll(() => approval(el)).not.toBeNull();
       await pinPad(el, "1234");
       if (switched) {
-        await expect.poll(() => order.refundOutcome).toBe("Refunded: €2.00 to the card.");
+        await expect.poll(() => order.refundOutcome).toBe("Refunded €2.00 to the card.");
         expect(refunds().at(-1)!.request).not.toHaveProperty("cashInstead");
         return;
       }
-      await expect.poll(() => order.refundOutcome).toBe("Refunded: €5.00. Hand it over in cash.");
+      await expect.poll(() => order.refundOutcome).toBe("Refunded €5.00 in cash.");
       expect(refunds().at(-1)).toMatchObject({
         paymentId: card.id,
         request: { appliedAmount: "2.00", cashInstead: true, override },

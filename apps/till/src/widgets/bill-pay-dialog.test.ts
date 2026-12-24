@@ -2887,7 +2887,7 @@ describe("till-bill-pay-dialog: the bill's payments", () => {
     expect(root(el).querySelector("[data-pay-payments]")).toBeNull();
   });
 
-  it("says what a refund did: cash to hand over, a card, a terminal refund recorded, one waiting, one failed", async () => {
+  it("says what a refund did: cash, a card, a terminal refund recorded, one waiting, one failed", async () => {
     const el = await mount({ balance: balanceOf({ payments: [cashPaid] }) });
     const said = async (refunded: TillBillPayDialog["refunded"]) => {
       el.refunded = refunded;

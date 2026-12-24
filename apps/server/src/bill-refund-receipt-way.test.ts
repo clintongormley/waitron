@@ -8,6 +8,7 @@ import {
   workingOrderLines,
   workingOrders,
 } from "@waitron/db";
+import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { AppError } from "@waitron/shared";
@@ -24,6 +25,7 @@ import {
 } from "./testing/bill-venue.js";
 import { observedBillActionBody } from "./testing/bill-action-fixture.js";
 import { chooseFullInvoice } from "./testing/full-invoice-give-back.js";
+import { listInvoicePrinter } from "./testing/invoice-printer.js";
 import {
   provisionReopenedSettleVenue,
   reopenedSettleSteps,
@@ -469,5 +471,73 @@ describe("the correction due on a reopened bill, in the invoice delivery options
     ok(refused);
     expect(refused.json).toEqual(rest);
     expect((await options(billId, { app: failing(new Error("broken")) })).status).toBe(500);
+  });
+});
+
+describe("a refund that leaves an open bill exactly paid, issuing its first receipt", () => {
+  /** A €30.00 bill that took €25.00 in cash and then a €9.50 discount: €4.50 overpaid, no receipt
+   * yet. */
+  async function openOverpaidBill(delivery?: object) {
+    const { tabId } = await seatedWith(venue(), "Octopus", "Croquettes");
+    if (delivery) await chooseFullInvoice({ ...venue(), app: emailing() }, tabId, delivery);
+    const paymentId = await pay(tabId, "cash", "25.00");
+    ok(await discountDish(tabId, "Octopus", "9.50"));
+    return { tabId, paymentId, submissionId: randomUUID() };
+  }
+  type Open = Awaited<ReturnType<typeof openOverpaidBill>>;
+  const giveBack = ({ tabId, paymentId, submissionId }: Open, app = emailing()) =>
+    refund(tabId, paymentId, "4.50", { overpaid: true, app, submissionId });
+
+  it.each([
+    ["that has no receipt printer", tillHasNoPrinter],
+    ["that may not print receipts", tillMayNotPrint],
+  ])(
+    "says a till %s only listed it, also once it is emailed and the refund repeated",
+    async (_till, setUp) => {
+      const bill = await openOverpaidBill();
+      setUp();
+
+      expect(receiptIn(await giveBack(bill))).toEqual({ way: "listed" });
+
+      const saleId = await ownSale(bill.tabId);
+      expect(await alertsOf(venue(), saleId)).toEqual(["failed"]);
+      await email(saleId, CHOSEN);
+      const filed = fiscalRecordCount(venue());
+      expect(receiptIn(await giveBack(bill))).toEqual({ way: "listed" });
+      expect(fiscalRecordCount(venue())).toBe(filed);
+    },
+  );
+
+  it("says nothing while the till has yet to print it, and that it printed once it has", async () => {
+    const bill = await openOverpaidBill();
+
+    expect(receiptIn(await giveBack(bill))).toBeUndefined();
+
+    const saleId = await ownSale(bill.tabId);
+    expect(printersOf(saleId)).toEqual([]);
+    expect(await alertsOf(venue(), saleId)).toEqual([]);
+    await printOnFirstTill(saleId);
+    expect(receiptIn(await giveBack(bill))).toEqual({ way: "printed" });
+    expect(receiptIn(await refund(bill.tabId, bill.paymentId, "1.00"))).toBeUndefined();
+  });
+
+  it("says where a full invoice went by the way saved for it", async () => {
+    const { profileId } = venue().db.get<{ profileId: string }>(
+      sql`select device_profile_id as profileId from devices where id = ${venue().deviceId}`,
+    )!;
+    const pagePrinterId = await inTx(venue(), async (tx) => {
+      const id = await insertA4Printer(tx);
+      await listInvoicePrinter(tx, { profileId, pagePrinterId: id, isDefault: false });
+      return id;
+    });
+    const page = { medium: "a4", pagePrinterId };
+    const emailed = await openOverpaidBill(toEmail(CHOSEN));
+    const paged = await openOverpaidBill(page);
+    const switchedOff = await openOverpaidBill(page);
+
+    expect(receiptIn(await giveBack(emailed))).toEqual({ way: "emailed", recipient: CHOSEN });
+    expect(receiptIn(await giveBack(paged))).toEqual({ way: "printed" });
+    venue().db.run(sql`update printers set active = 0 where id = ${pagePrinterId}`);
+    expect(receiptIn(await giveBack(switchedOff))).toEqual({ way: "listed" });
   });
 });

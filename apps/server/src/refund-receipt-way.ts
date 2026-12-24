@@ -1,12 +1,14 @@
-import { desc, eq, sql } from "drizzle-orm";
-import { billReopenings, invoiceDeliveries, printJobs, type Transaction } from "@waitron/db";
+import { and, desc, eq, gte, sql } from "drizzle-orm";
+import { correctionTargetNamesACustomer } from "@waitron/core";
+import { billReopenings, invoiceDeliveries, printJobs, sales, type Transaction } from "@waitron/db";
 import { isValidEmail } from "@waitron/shared";
 import { invalid } from "./bill-allocation.js";
+import { readOrderInvoice } from "./cancel-credit.js";
 import { UNDELIVERED_KEY } from "./owed-receipts.js";
 import type { RequestEffects } from "./trading-context.js";
 import "./errors.js";
 
-/** What the box did with the corrected receipt a refund filed; `listed` is not delivered, under
+/** What the box did with the corrected or first receipt a refund filed; `listed` is not delivered, under
  * Alerts. */
 export type RefundReceipt =
   { way: "emailed"; recipient: string } | { way: "printed" } | { way: "listed" };
@@ -26,40 +28,77 @@ export function parseRefundReceiptWay(
 }
 
 /**
- * How the correction of `billId`'s latest reopening was first delivered, when the refund completed
- * at `completedAt` while that reopening was open and it has since closed with one. Undefined
- * otherwise, and when the correction went a way no settle close sends it. A part refund whose bill a
- * later payment or refund closed also reads that correction.
+ * How the document a refund of `billId` completed at `completedAt` made due was first delivered:
+ * the correction that closed the bill's latest reopening, when that was open at `completedAt`; else
+ * the bill's first receipt, when issued since. Undefined when there is none, or no delivery of it
+ * is found, as while the till is still to ask for a first receipt's print.
  */
 export async function readRefundReceipt(
   tx: Transaction,
   billId: string,
   completedAt: string | null,
 ): Promise<RefundReceipt | undefined> {
+  if (completedAt === null) return undefined;
+  const reopening = await latestReopening(tx, billId);
+  if (
+    reopening !== undefined &&
+    reopening.closedAt !== null &&
+    completedAt >= reopening.reopenedAt &&
+    completedAt <= reopening.closedAt
+  )
+    return deliveryOfCorrection(tx, reopening);
+  const [first] = await tx
+    .select({ id: sales.id })
+    .from(sales)
+    .where(and(eq(sales.workingOrderId, billId), gte(sales.issuedAt, completedAt)));
+  return first && firstDeliveryOf(tx, first.id, `issuance:${first.id}`);
+}
+
+/** Set, saying whether it corrects a full invoice, when the correction `billId`'s latest reopening
+ * closed with was only listed under Alerts. */
+export async function readListedCorrection(
+  tx: Transaction,
+  billId: string,
+): Promise<{ fullInvoice: boolean } | undefined> {
+  const reopening = (await latestReopening(tx, billId))!;
+  if ((await deliveryOfCorrection(tx, reopening))?.way !== "listed") return undefined;
+  const { id } = (await readOrderInvoice(tx, billId))!;
+  return { fullInvoice: await correctionTargetNamesACustomer(tx, id) };
+}
+
+async function latestReopening(tx: Transaction, billId: string) {
   const [reopening] = await tx
     .select()
     .from(billReopenings)
     .where(eq(billReopenings.workingOrderId, billId))
     .orderBy(desc(sql`${billReopenings}.rowid`))
     .limit(1);
-  if (
-    completedAt === null ||
-    reopening === undefined ||
-    reopening.closedAt === null ||
-    reopening.correctiveSaleId === null ||
-    completedAt < reopening.reopenedAt ||
-    completedAt > reopening.closedAt
-  )
-    return undefined;
-  const saleId = reopening.correctiveSaleId;
+  return reopening;
+}
+
+/** A settle close emails under its reopening's id. */
+const deliveryOfCorrection = async (
+  tx: Transaction,
+  { id, correctiveSaleId }: typeof billReopenings.$inferSelect,
+) => (correctiveSaleId === null ? undefined : firstDeliveryOf(tx, correctiveSaleId, id));
+
+/** How `saleId` first went out, its own email or A4 page being the delivery under `ownKey`: a later
+ * copy to another address is not read. */
+async function firstDeliveryOf(
+  tx: Transaction,
+  saleId: string,
+  ownKey: string,
+): Promise<RefundReceipt | undefined> {
   const deliveries = await tx
-    .select({ requestKey: invoiceDeliveries.requestKey, recipient: invoiceDeliveries.recipient })
+    .select()
     .from(invoiceDeliveries)
     .where(eq(invoiceDeliveries.saleId, saleId));
-  // A settle close emails under its reopening's id, so a later copy to another address is not read.
-  const emailed = deliveries.find(({ requestKey }) => requestKey === reopening.id);
-  if (emailed !== undefined) return { way: "emailed", recipient: emailed.recipient! };
-  if (deliveries.some(({ requestKey }) => requestKey === `${UNDELIVERED_KEY}${saleId}`))
+  const own = deliveries.find(({ requestKey }) => requestKey === ownKey);
+  if (own?.medium === "email") return { way: "emailed", recipient: own.recipient! };
+  if (
+    own?.failureCode === "printer_disabled" ||
+    deliveries.some(({ requestKey }) => requestKey === `${UNDELIVERED_KEY}${saleId}`)
+  )
     return { way: "listed" };
   const [printed] = await tx
     .select({ id: printJobs.id })

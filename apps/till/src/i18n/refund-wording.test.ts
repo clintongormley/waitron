@@ -44,8 +44,8 @@ describe("A803 refund wording", () => {
       "This card was keyed on a separate card terminal, so Waitron cannot refund it itself. Refund {amount} on that terminal first, then confirm it here. A supervisor or manager approves it with their PIN.",
     ],
     ["bill_refund.terminal_done", "Refunded on the terminal"],
-    ["bill_refund.done_cash", "Refunded: {amount}. Hand it over in cash."],
-    ["bill_refund.done_card", "Refunded: {amount} to the card."],
+    ["bill_refund.done_cash", "Refunded {amount} in cash."],
+    ["bill_refund.done_card", "Refunded {amount} to the card."],
     [
       "bill_refund.failed",
       "The card refund of {amount} did not go through, so nothing was refunded.",

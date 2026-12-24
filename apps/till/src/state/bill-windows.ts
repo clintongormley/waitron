@@ -12,6 +12,7 @@ import type {
   CancelItemRequest,
   CancelWouldClose,
 } from "../api/line-cancel-types.js";
+import type { CorrectionDue } from "../api/invoice-delivery-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import type { AdjustmentPreview, AdjustmentReason } from "../api/payments-api.js";
 import type { RefundableTender } from "../api/tender-refund-types.js";
@@ -120,7 +121,9 @@ export interface FinishRefunds {
   session: number;
   visit: number;
   tab: BuiltInScreen | undefined;
-  bills: { billId: string; overpaid: string; label: string }[];
+  bills: { billId: string; overpaid: string; label: string; receiptListed?: CorrectionDue }[];
+  /** What the last refund did, until the next one opens. */
+  refunded?: string;
   busy: boolean;
   refusal: string;
 }

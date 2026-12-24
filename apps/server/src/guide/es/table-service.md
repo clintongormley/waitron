@@ -562,8 +562,8 @@ junto a un pago que tiene su propio ticket o factura abre [Devolución desde un 
 en ese ticket o factura.
 
 Elige **Devolver** con el importe mostrado. Si no puedes aprobar devoluciones, un supervisor o
-encargado introduce su PIN. En una devolución en efectivo, entrega el dinero al cliente cuando el
-resultado te lo indique.
+encargado introduce su PIN. En una devolución en efectivo, entrega el dinero al cliente cuando se
+abra el cajón.
 
 Usa el botón o el gesto Atrás del navegador para salir de la aprobación y volver al mismo importe y
 motivo.
@@ -571,9 +571,9 @@ motivo.
 Si una cuenta abierta muestra que se ha pagado de más, elige **Devolver** con el importe que sobra
 en esa cuenta. Si está disponible, **Efectivo** ya está seleccionado. Para devolver el dinero a una tarjeta, elígela y comprueba el importe de **Devolver** antes de pulsar el botón.
 
-Si esa devolución corrige un ticket y la ventana ofrece las dos opciones, elige **Imprimir ticket** o
+Si la ventana de devolución ofrece las dos opciones, elige **Imprimir ticket** o
 **Enviar por correo**. Si el último ticket se envió por correo y no se imprimió, la dirección aparece
-rellenada. Si el ticket corregido no se imprime ni se envía, aparece en **Avisos** del panel.
+rellenada. Si el ticket no se imprime ni se envía, aparece en **Avisos** del panel.
 
 Si un cambio dejara la cuenta por debajo del total de los pagos con ticket o factura propios, [devuelve
 la diferencia en esos documentos](table-service.md#give-money-back) antes de volver a intentarlo.
@@ -707,7 +707,7 @@ acepta, la ventana dice **Este dispositivo no puede devolver este pago.**
 Cuando la mesa se cierra, a cada cuenta pagada se le quitan los platos que has elegido devolver, y su
 ticket corregido se envía por correo si el último ticket de la cuenta se envió así y no se imprimió, y
 el servidor puede enviar correo; si no, se imprime. Si no puede salir de ninguna de las dos formas,
-aparece en **Avisos** del panel hasta que se imprime desde **Buscar cuenta o ticket** en una caja con
+aparece en **Avisos** del panel hasta que se envía desde la ventana **Devolución** o se imprime desde **Buscar cuenta o ticket** en una caja con
 impresora de tickets. Una ventana **Devolución** muestra cada una de esas cuentas que ahora está
 pagada de más; elige una para devolver la diferencia. Si solo hay una, se abre directamente.
 

@@ -1,30 +1,48 @@
-import { compareDecimal, decimal, isValidEmail } from "@waitron/shared";
+import { compareDecimal, decimal, isValidEmail, isZeroDecimal } from "@waitron/shared";
 import { deliveryChoice } from "@waitron/ui/src/components/wt-delivery-choice.js";
 import { css, html, nothing, type LitElement } from "lit";
 import { ref } from "lit/directives/ref.js";
 import type { DeviceEquipment } from "../api/device-session-api.js";
-import type { CorrectionDue, InvoiceDeliveryOptions } from "../api/invoice-delivery-api.js";
+import type { CorrectionDue } from "../api/invoice-delivery-api.js";
+import type { BillBalance } from "../api/payments-api.js";
 import { t } from "../i18n/t.js";
 import type { RefundReceiptAnswer } from "../state/bill-payment.js";
+import { overpaidOf } from "../state/bill-state.js";
+import { payHeldInvoice } from "../state/pay-invoice-choice.js";
+import type { BillRefunding } from "../state/till-app-types.js";
 import { needsReceiptChoice, revealDeliveryAddress } from "./pay-delivery.js";
 
 export interface RefundReceiptOffer {
-  /** What the bill is paid over: only a refund of all of it files the correction. */
-  extra: string;
+  /** What the bill is paid over: only a refund of all of it files the document. Null when Finish
+   * table already filed it. */
+  extra: string | null;
   mayPrint: boolean;
   emailAvailable: boolean;
   equipment: DeviceEquipment | null;
   correctionDue: CorrectionDue;
 }
 
-export function refundReceiptOffer(
-  options: InvoiceDeliveryOptions | undefined,
-  extra: string | null,
-  till: Pick<RefundReceiptOffer, "mayPrint" | "equipment">,
-): RefundReceiptOffer | null {
-  if (!options?.correctionDue || extra === null) return null;
-  const { emailAvailable, correctionDue } = options;
-  return { ...till, extra, emailAvailable, correctionDue };
+interface RefundReceiptAsk extends Pick<RefundReceiptOffer, "mayPrint" | "equipment"> {
+  open: BillRefunding;
+  balance: BillBalance | null;
+  invoices: Parameters<typeof payHeldInvoice>[1];
+}
+
+export function refundReceiptOffer(ask: RefundReceiptAsk): RefundReceiptOffer | null {
+  const { open, balance, mayPrint, equipment } = ask;
+  if (!open.deliveryOptions) return null;
+  const { emailAvailable, correctionDue } = open.deliveryOptions;
+  const listed = open.found?.receiptListed;
+  const extra = listed ? null : overpaidOf(balance);
+  const document = listed ?? (extra === null ? undefined : (correctionDue ?? firstReceiptOf(ask)));
+  return document ? { mayPrint, equipment, extra, emailAvailable, correctionDue: document } : null;
+}
+
+/** The first receipt the bill gets once it is exactly paid. A full invoice goes its own way, and
+ * the box issues nothing for a bill whose total is zero. */
+function firstReceiptOf({ open, balance, invoices }: RefundReceiptAsk): CorrectionDue | undefined {
+  if (!balance || balance.saleId !== undefined || isZeroDecimal(decimal(balance.total))) return;
+  return payHeldInvoice(open, invoices) ? undefined : { fullInvoice: false };
 }
 
 /** What staff changed; what they left alone follows the offer, which can arrive later. */
@@ -50,7 +68,7 @@ export const billRefundDeliveryStyles = css`
   }
 `;
 
-/** How the corrected receipt a refund files goes to the customer. */
+/** How the document a refund window asks about goes to the customer. */
 export class BillRefundDelivery {
   draft: RefundDeliveryDraft = {};
   #invalid = false;
@@ -79,8 +97,8 @@ export class BillRefundDelivery {
   get #mode() {
     const offer = this.host.receiptOffer;
     const applied = this.applied();
-    if (!offer || !applied || compareDecimal(decimal(applied), decimal(offer.extra)) !== 0)
-      return "hidden";
+    if (!offer || !applied) return "hidden";
+    if (compareDecimal(decimal(applied), decimal(offer.extra ?? applied)) !== 0) return "hidden";
     const needed = needsReceiptChoice(offer.mayPrint, offer.equipment);
     if (!offer.emailAvailable) return needed ? "none" : "hidden";
     if (!offer.mayPrint) return "email";

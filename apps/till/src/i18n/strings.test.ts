@@ -14,11 +14,14 @@ it.each([
 });
 
 it.each([
-  ["ca-ES", "Devolució registrada. Dona {amount} en efectiu al client."],
-  ["ca-ES-valencia", "Devolució registrada. Dona {amount} en efectiu al client."],
-  ["gl-ES", "Devolución rexistrada. Entrégalle {amount} en efectivo ao cliente."],
-])("distinguishes registering the refund from handing over cash in %s", (locale, sentence) => {
-  expect(t("bill_refund.done_cash", locale)).toBe(sentence);
+  ["en-GB", "Refunded {amount} in cash.", "Refunded {amount} to the card."],
+  ["es-ES", "Devueltos {amount} en efectivo.", "Devueltos {amount} a la tarjeta."],
+  ["ca-ES", "Retornats {amount} en efectiu.", "Retornats {amount} a la targeta."],
+  ["ca-ES-valencia", "Retornats {amount} en efectiu.", "Retornats {amount} a la targeta."],
+  ["gl-ES", "Devoltos {amount} en efectivo.", "Devoltos {amount} á tarxeta."],
+])("says how much was refunded, in cash or to the card, in %s", (locale, cash, card) => {
+  expect(t("bill_refund.done_cash", locale)).toBe(cash);
+  expect(t("bill_refund.done_card", locale)).toBe(card);
 });
 
 it.each([

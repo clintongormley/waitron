@@ -4296,7 +4296,11 @@ export class TillApp extends TillStartup {
         app.result = ticket;
         app.#showTicket(billId, true, document);
       },
-      say: (message) => (app.nfcNotice = { message, tone: "info" }),
+      say: (message) =>
+        app.finishRefunds
+          ? (app.finishRefunds = { ...app.finishRefunds, refunded: message })
+          : (app.nfcNotice = { message, tone: "info", stays: true }),
+      unsay: (said) => app.nfcNotice === said && (app.nfcNotice = null),
       rereadPayingOrder: app.#paymentChecks.rereadPayingOrder.bind(app.#paymentChecks),
 
       label: (open) =>

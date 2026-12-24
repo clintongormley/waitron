@@ -95,6 +95,7 @@ describe("NFC throughout the till", () => {
     (await reader()).read(`waitron-equipment:printer:${PRINTER_ID}`);
     await vi.waitFor(() => expect(notice(el)?.message).toBe(message));
     expect(notice(el)?.tone).toBe("info");
+    expect(notice(el)?.duration).toBe(8000);
   });
   it.each([
     ["receipt", es["equipment.picked_up_receipt_only"]],

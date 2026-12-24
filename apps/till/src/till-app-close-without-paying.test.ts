@@ -1192,7 +1192,7 @@ describe("a bill cancelled while it holds money", () => {
       await giveBack(el);
       await flush(el, 5);
       expect(refundsSent(api)).toHaveLength(1);
-      const message = "Refunded: €8.00. Hand it over in cash.";
+      const message = "Refunded €8.00 in cash.";
       expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
       if (count === 0) {
         await expect.poll(() => tableOrder(el).orderId).toBe("wo-5");

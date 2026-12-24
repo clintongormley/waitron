@@ -232,7 +232,7 @@ describe("A737 post-invoice refund integration", () => {
       await expect.poll(() => confirm()?.textContent?.trim()).toBe("Refund €7.00");
       confirm()!.click();
       await expect.poll(() => extras()?.[0]?.hint).toBe("€3.00");
-      expect(message()).toBe("Refunded: €7.00. Hand it over in cash.");
+      expect(message()).toBe("Refunded €7.00 in cash.");
       expect(errors(el)).not.toContain(t("bill_pay.balance_unavailable"));
       expect(refundBillPayment).toHaveBeenCalledTimes(1);
     });
