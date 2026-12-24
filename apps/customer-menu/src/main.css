@@ -65,7 +65,7 @@ body {
 .collection-status {
   display: block;
   inline-size: 100%;
-  max-inline-size: 32rem;
+  max-inline-size: calc(var(--wt-space-6) * 16);
   margin: var(--wt-space-6) auto;
   text-align: center;
 }
@@ -74,13 +74,13 @@ body {
   font-weight: var(--wt-menu-heading-weight, var(--wt-font-weight-bold, 700));
 }
 .collection-status:has(#collection-number) {
-  font-size: 1rem;
+  font-size: var(--wt-text-control-font-size);
 }
 .collection-status #collection-number {
   display: block;
 }
 .collection-status h2[aria-describedby] {
-  font-size: 2.125rem;
+  font-size: calc(var(--wt-font-size-md) * 34 / 14);
   outline: none;
 }
 .collection-status #collection-number ~ div {
@@ -89,7 +89,7 @@ body {
 .collection-status #collection-number strong {
   margin-block-end: var(--wt-space-6);
   display: block;
-  font-size: 7rem;
+  font-size: calc(var(--wt-font-size-md) * 8);
   line-height: 1.1;
   color: var(--wt-menu-heading-color);
 }
@@ -106,7 +106,7 @@ body {
 .collection-status ol {
   list-style: none;
   background: linear-gradient(var(--wt-color-border) 0 0) center
-    calc(var(--wt-space-3) + 0.875rem) / 66% 2px no-repeat;
+    calc(var(--wt-space-3) + var(--wt-font-size-md)) / 66% 2px no-repeat;
 }
 .collection-status li {
   flex: 1;
@@ -116,8 +116,8 @@ body {
 .collection-status li::before {
   content: "";
   display: block;
-  inline-size: 1.75rem;
-  block-size: 1.75rem;
+  inline-size: calc(var(--wt-font-size-md) * 2);
+  block-size: calc(var(--wt-font-size-md) * 2);
   box-sizing: border-box;
   background: var(--wt-color-bg);
   border: 2px solid var(--wt-color-border);
@@ -129,7 +129,7 @@ body {
   font-weight: var(--wt-font-weight-bold);
 }
 .collection-status [aria-current]::before {
-  border: 0.45rem solid var(--wt-color-primary-text);
+  border: calc(var(--wt-font-size-md) * 0.514) solid var(--wt-color-primary-text);
 }
 .collection-status a {
   min-inline-size: var(--wt-tap-min, 44px);

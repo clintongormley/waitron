@@ -70,7 +70,7 @@ export const customerMenuPageStyles = [
     }
     .status-title {
       inline-size: 100%;
-      max-inline-size: 32rem;
+      max-inline-size: calc(var(--wt-space-6) * 16);
       margin-inline: auto;
     }
     search {

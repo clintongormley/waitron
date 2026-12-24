@@ -1188,7 +1188,7 @@ it.each([
   },
 );
 
-it("switches the basket to the menu for the chosen collection time", async () => {
+async function twoMenus(withEggs = false) {
   await page.viewport(390, 844);
   atPath("/_order/collect");
   onTestFinished(() => {
@@ -1225,6 +1225,8 @@ it("switches the basket to the menu for the chosen collection time", async () =>
     members: [{ ...dish, price: { min: "8.00", max: "8.00" } }],
     ordering: { edition: "evening", maxQuantity: 4 },
   };
+  if (withEggs)
+    lunch.members.push({ ...dish, name: "Eggs", menuItemId: "eggs", productId: "eggs" });
   const read = vi.spyOn(window, "fetch").mockImplementation(async (url) => {
     if (url === "/_order/api/orders") return new Response(null, { status: 400 });
     if (url === "/_order/api/menu/evening/en" || url === "/_order/api/menu/lunch/en")
@@ -1239,6 +1241,56 @@ it("switches the basket to the menu for the chosen collection time", async () =>
   const main = openMenu("none", {}, lunch, undefined, undefined, {
     order: { place: "collect", label: "Collection" },
   });
+  return { main, read, live, at };
+}
+
+it.each([true, false])(
+  "keeps the refused lines after a lost reply when evening disappears: %s",
+  async (lost) => {
+    const { main, read, live } = await twoMenus(true);
+    await page.getByRole("button", { name: "Add Eggs" }).click();
+    await page.getByRole("button", { name: "Add Roast pepper" }).click();
+    await page.getByRole("button", { name: /^Collect / }).click();
+    await page.getByRole("button", { name: "21:00" }).click();
+    await page.getByRole("button", { name: /View order.*8/ }).click();
+    await fillContact();
+    const respond = read.getMockImplementation()!;
+    let first = true;
+    read.mockImplementation(async (url, init) => {
+      if (url !== "/_order/api/orders") return respond(url, init);
+      if (first) {
+        first = false;
+        throw new TypeError("lost");
+      }
+      const differences = lost
+        ? [{ key: null, what: "time_full" }]
+        : [{ key: "1", what: "sold_out" }];
+      return Response.json(
+        { error: { code: "order.changed", params: { lines: [], differences } } },
+        { status: 409 },
+      );
+    });
+    await page.getByRole("button", { name: /Pay.*8/ }).click();
+    if (lost) {
+      live.times.splice(1);
+      live.menus.pop();
+    }
+    await page.getByRole("button", { name: "Try again" }).click();
+    const root = main.querySelector("customer-menu-page")!.shadowRoot!;
+    await expect.poll(() => root.querySelectorAll(".order-line").length, { timeout: 1500 }).toBe(2);
+    expect(root.querySelector(".order-line")?.textContent).toContain("Eggs");
+    if (lost) {
+      await expect.poll(() => root.textContent).toContain("21:00 is now full");
+      expect(root.querySelector(".order-summary")?.textContent).toContain("€13.00");
+    } else {
+      expect(root.querySelectorAll(".order-line[data-sold-out]")).toHaveLength(2);
+    }
+    expect(page.getByRole("button", { name: /Pay/ }).query()).toBeNull();
+  },
+);
+
+it("switches the basket to the menu for the chosen collection time", async () => {
+  const { main, read, live, at } = await twoMenus();
   const data = document.getElementById("customer-menu-data")!;
   const initial = data.textContent;
   let root = main.querySelector("customer-menu-page")!.shadowRoot!;

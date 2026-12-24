@@ -907,7 +907,8 @@ For refund choices, pass [`wayLines(rows, chosen, locale, options)`](../../packa
 
 `wt-choice-tile` exposes its own pressed state and native click, so a group can allow one choice or
 several without changing the tile. For a plain tile with the tick at the end, `centered` keeps the
-label in the middle and reserves equal space on both sides. Whole words count towards the tile's
+label in the middle and reserves equal space on both sides. With `check-position="hidden"`,
+the centered label has no side padding. Whole words count towards the tile's
 minimum width. For two choices, use a wrapping flex group with
 two equal halves (`flex: 1 1 calc(50% - var(--wt-space-2) / 2)` for a gap of `--wt-space-2`)
 so a long word can move a tile to the next line. On Cash in or out, the sideways keypad leaves a fixed
