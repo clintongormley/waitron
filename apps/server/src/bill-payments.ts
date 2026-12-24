@@ -29,7 +29,7 @@ import { AppError, centsToDecimal, compareDecimal, decimal, decimalToCents } fro
 import type { Decimal, Dining, SaleOrigin } from "@waitron/shared";
 import { refuseOtherDining } from "./order-dining.js";
 import { readPaymentsSettings, recordManualCardPayment } from "@waitron/payments";
-import { confirmAllocation, invalid, previewAllocation, ZERO } from "./bill-allocation.js";
+import { confirmAllocation, previewAllocation, ZERO } from "./bill-allocation.js";
 import type { AllocationPreview, AllocationRequest, BillFunds } from "./bill-allocation.js";
 import { operatorCustomItemConfirmation } from "./custom-item.js";
 import { pinnedAt } from "./issue-moment.js";
@@ -59,6 +59,7 @@ import { refuseWhileAdvanceCorrectionOpen } from "./bill-advances.js";
 import { refuseDiscountsNotHolding } from "./bill-discounts-crystallise.js";
 import { assertStillSignedIn } from "./till-session.js";
 import { refuseChangedInvoice } from "./merge-invoice.js";
+import { requireNothingToPay } from "./close-bill-access.js";
 import "./errors.js";
 import { CANCELLED } from "./cancelled-bill.js";
 import type { AttendanceRecorder } from "./attendance-capture.js";
@@ -89,6 +90,7 @@ import type {
   BillPaymentDeps,
   CounterPayment,
 } from "./bill-payment-types.js";
+import { datedLate } from "./close-of-day.js";
 import {
   issueWhenFullyPaid,
   recordBillDrawerPayment,
@@ -142,6 +144,7 @@ export async function requireRefundableBill(
 }
 
 interface PayableBill {
+  partyId: string | null;
   status: "open" | "placed" | "settled";
   dining: Dining;
   revision: number;
@@ -159,6 +162,7 @@ async function requirePayableBill(tx: Transaction, workingOrderId: string): Prom
   const [row] = await tx
     .select({
       status: workingOrders.status,
+      partyId: workingOrders.partyId,
       dining: workingOrders.dining,
       revision: workingOrders.revision,
       receiptLocale: workingOrders.receiptLocale,
@@ -313,13 +317,15 @@ async function requireReadyForPayment(
   await refuseRefundInProgress(tx, [workingOrderId]);
 }
 
-/** Close a zero bill through Pay using the same issuance transaction as a money payment. */
+/** Close a bill with nothing left to pay, in the issuance transaction a money payment uses. A
+ * reopened bill closes here only when it comes to 0.00, once `mayCloseReopened` has not refused. */
 export async function closeZeroBill(
   deps: BillPaymentDeps,
   cfg: DeviceRequestConfig,
   workingOrderId: string,
   req: BillPaymentRequest,
   operator: { personId: string; sessionId: string },
+  mayCloseReopened?: (tx: Transaction) => Promise<void>,
 ): Promise<SettledBill> {
   const pending = diskFullBeforePayment(deps);
   const preRead = pending !== false && (await pending);
@@ -338,14 +344,7 @@ export async function closeZeroBill(
       await refuseChangedInvoice(tx, workingOrderId, req.shownInvoice);
       // A repeat close answers from this balance before any clock check, so it reads no clock.
       const balance = await readBillBalance(tx, workingOrderId, { now: null });
-      if (compareDecimal(balance.total, ZERO) !== 0) throw invalid("amount");
-      if (compareDecimal(decimal(req.applied), ZERO) !== 0) throw invalid("applied");
-      if (
-        compareDecimal(decimal(req.tip), ZERO) !== 0 ||
-        compareDecimal(decimal(req.addedTip ?? ZERO), ZERO) !== 0
-      ) {
-        throw new AppError("bill.tip_not_allowed", { workingOrderId, chargeable: ZERO });
-      }
+      await requireNothingToPay(tx, workingOrderId, req, balance, mayCloseReopened);
       return closeZeroBillIn(
         tx,
         deps,
@@ -406,8 +405,8 @@ async function closeZeroBillIn(
     {
       waitForReceipt: !req.noReceiptRequest,
       closeZero: true,
-      pricedMeal: ZERO,
       guestCount: req.guestCount,
+      ...(await datedLate(tx, workingOrderId, payable.partyId, reading.instant)),
     },
   );
   if (invoice === null) {
@@ -707,7 +706,12 @@ export async function beginBillPayment(
         cfg,
         workingOrderId,
         operator.personId,
-        { waitForReceipt: !req.noReceiptRequest, figures, guestCount: req.guestCount },
+        {
+          waitForReceipt: !req.noReceiptRequest,
+          figures,
+          guestCount: req.guestCount,
+          ...(await datedLate(tx, workingOrderId, payable.partyId, reading.instant)),
+        },
       );
       if (invoice !== null) {
         return {

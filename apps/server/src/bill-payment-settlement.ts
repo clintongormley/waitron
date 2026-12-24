@@ -187,9 +187,6 @@ type IssueOptions = {
   /** The bill's figures from earlier in this transaction, with no sale or advance issued or
    * corrected, and none of its lines or held discounts written, since. */
   figures?: BillFigures;
-  /** The bill's priced total, when the caller has priced its current lines in this transaction
-   * already and has no `figures`. */
-  pricedMeal?: Decimal;
   printers?: PrinterLookup;
   guestCount?: GuestCountChoice;
   datedByLatestAcceptance?: true;
@@ -285,8 +282,7 @@ async function readyToIssue(
   const held = moneyOf(rows, refunds, advances.payments).filter(
     ({ row }) => !advancePayments.has(row.id),
   );
-  const figures =
-    options.figures ?? (await readBillFigures(tx, workingOrderId, advances, options.pricedMeal));
+  const figures = options.figures ?? (await readBillFigures(tx, workingOrderId, advances));
   const { issued, due } = figures;
   const zero = compareDecimal(due, ZERO) === 0;
   const advancesPaidAll = zero && issued === undefined && crediting;
@@ -325,7 +321,7 @@ async function readyToIssue(
 
 /** The received payments still holding money that a bill's invoice is settled with, the payments
  * that paid an advance aside: an advance's money is on its own ticket. */
-function settlingPayments({ held, advances }: HeldMoney): PaymentMoney[] {
+export function settlingPayments({ held, advances }: HeldMoney): PaymentMoney[] {
   return held.filter(
     (payment) => !advances.payments.has(payment.row.id) && receivedHoldsMoney(payment),
   );

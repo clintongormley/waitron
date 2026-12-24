@@ -239,7 +239,7 @@ _Formerly A1 (with A1a–A1e, A231, A231d, A275 and W41s), and the old Track C's
   [Detail](backlog/fiscal.md#reporting--the-fiscal-remainder-parked)
 
 - **A231/A948. Full invoices at the till** — table bill payments, per-bill unpaid departures and, since #2725, Counter bills paid through the shared Pay window issue F1. A payment that carries the Counter basket still refuses it; since A1972 a Counter bill closed as a deferred payment issues its F1.
-  **Open, for the owner:** a Counter bill closed at €0.00 without its basket issues a saved F1, although A555's note says zero-total counter bills refuse it.
+  **Open, for the owner:** a Counter bill closed at €0.00 without its basket issues a saved F1, and so does the day close for one an advance covers or that holds only a tip, although A555's note says zero-total counter bills refuse it.
   [Issuance and remaining limits](backlog/fiscal.md#a231-full-invoices-at-the-till)
 
 - **W41s. Fiscal prevention and offline recovery.** Qualify live AEAT
@@ -446,7 +446,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
 
 ### The till, devices and table service
 
-- **Show when the day close closed a table (A2313).** Distinguish an automatic close from a staff member closing the table in View details (`close-of-day.ts:216`, `party-close.ts:158`).
+- **Show when the day close closed a table (A2313).** Distinguish an automatic close from a staff member closing the table in View details (`finishPaidBill` in `close-of-day.ts`, `party-close.ts:158`).
 
 - **A Counter order sent to a table becomes that table's bill (owner, 2026-12-10).** Paid
   orders with food still to serve remain.

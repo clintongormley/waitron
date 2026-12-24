@@ -22,6 +22,7 @@ import {
   filedFor,
 } from "./testing/later-sale-date-fixture.js";
 import { paySavedBillInCash } from "./testing/bill-payment-fixture.js";
+import { openedAt } from "./testing/exactly-paid-fixture.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import { closingEditsForTest } from "./testing/party-close-fixture.js";
 import { openTillSession } from "./testing/session-device.js";
@@ -65,10 +66,6 @@ const WED_1100 = "2026-03-18T10:00:00.000Z";
 const WED_235959 = "2026-03-18T22:59:59.900Z";
 const THU_0000 = "2026-03-18T23:00:00.100Z";
 const THU_1200 = "2026-03-19T11:00:00.000Z";
-
-function openedAt(venue: BillVenue, billId: string, at: string): void {
-  venue.db.run(sql`update working_orders set trusted_opened_at = ${at} where id = ${billId}`);
-}
 
 /** A table bill of Croquettes (10.00), its dish sent, opened at 22:00 on Monday. */
 async function mondayBill(venue: BillVenue) {

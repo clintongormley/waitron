@@ -58,8 +58,17 @@ import {
   seatedWith,
   send,
   statusOf,
+  strandedPending,
   type BillVenue,
 } from "./testing/bill-venue.js";
+import { saveCounterAddition } from "./testing/counter-addition.js";
+import {
+  collectedAt,
+  filedOf,
+  heldCounterOrder,
+  sentCounterOrder,
+  storeCash,
+} from "./testing/exactly-paid-fixture.js";
 import { createTable } from "./testing/live-table.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -90,6 +99,8 @@ vi.mock("./till-sale.js", async (importOriginal) => {
 
 let venue: BillVenue;
 let counterZone: string;
+/** A Counter zone that sends an order before it is paid. */
+let sendFirst: string;
 /** The business day that began after every bill in this file was opened. */
 let rule: CloseOfDayRule;
 let closeClock: ReturnType<typeof clockAt>;
@@ -106,6 +117,16 @@ useVenueDb({
     counterZone = (
       await inTx(venue, (tx) => offerProducts(tx, { zone: "counter", orderStart: "counter" }))
     ).zoneId;
+    sendFirst = await inTx(venue, async (tx) => {
+      const { id: departmentId } = await createDepartment(tx, { name: "Takeaway" });
+      const { id: zoneId } = await createServiceZone(tx, { name: "Takeaway", departmentId });
+      const zone = {
+        zone: { zoneId },
+        orderStart: "counter",
+        paidWhen: "ticket_then_pay",
+      } as const;
+      return (await offerProducts(tx, zone)).zoneId;
+    });
     const dayClock = await inTx(venue, (tx) => readVenueClock(tx));
     const nextDayStart = businessDayBounds(dayClock, businessDayAt(dayClock, new Date())).endAt;
     rule = { dayStartedAt: new Date(nextDayStart), venueClock: dayClock };
@@ -910,6 +931,9 @@ describe("issueBillAtClose", () => {
 
     expect(await salesOf(party.tabId)).toMatchObject([{ total: 0 }]);
     expect(await statusOf(venue, party.tabId)).toBe("settled");
+    expect(
+      venue.db.all(sql`select closed_at as at from parties where id = ${party.partyId}`),
+    ).toEqual([{ at: null }]);
   });
 
   it("settles a €50 meal once and leaves the extra €10 undecided", async () => {
@@ -1142,6 +1166,74 @@ describe("issueBillAtClose", () => {
       );
     } finally {
       inFlightCheck.refusal = undefined;
+    }
+  });
+
+  describe("a sent Counter order nobody closed", () => {
+    it("is issued once and handed over when it is exactly paid", async () => {
+      const id = await sentCounterOrder(venue, sendFirst, ["Tarta", "Croquettes"]);
+      await storeCash(venue, id, "28.00");
+      const records = fiscalRecordCount(venue);
+      const drawers = await drawerJobs(venue);
+
+      expect(await close(id)).toMatchObject({ kind: "issued" });
+      expect(await close(id)).toEqual({ kind: "not_due" });
+
+      expect(filedOf(venue, id)).toMatchObject([{ total: 2800, tendered: 2800 }]);
+      expect(fiscalRecordCount(venue)).toBe(records + 1);
+      expect(await salesOf(id)).toMatchObject([
+        { source: "business_day_close", operatorId: venue.operatorId },
+      ]);
+      expect(await statusOf(venue, id)).toBe("settled");
+      expect(collectedAt(venue, id)).not.toBeNull();
+      expect(await drawerJobs(venue)).toBe(drawers);
+    });
+
+    it("is left alone while it owes, whatever it holds or waits for", async () => {
+      const partPaid = await sentCounterOrder(venue, sendFirst, ["Tarta"]);
+      await storeCash(venue, partPaid, "17.00");
+      const cardWaiting = await sentCounterOrder(venue, sendFirst, ["Tarta"]);
+      await strandedPending(venue, cardWaiting, 1800);
+
+      for (const id of [partPaid, cardWaiting]) {
+        expect(await close(id)).toEqual({ kind: "not_due" });
+        expect(filedOf(venue, id)).toEqual([]);
+        expect(await statusOf(venue, id)).toBe("placed");
+      }
+    });
+
+    it("is left alone at 0.00 when it took no payment, sent or not", async () => {
+      const sent = await sentCounterOrder(venue, sendFirst, ["Tarta"], { givenAway: [1] });
+      const unsent = await heldCounterOrder(venue, sendFirst, ["Tarta"]);
+      await seedGivenAwayLine(venue, unsent, 1);
+
+      for (const [id, state] of [
+        [sent, "placed"],
+        [unsent, "open"],
+      ] as const) {
+        expect(await close(id)).toEqual({ kind: "not_due" });
+        expect(filedOf(venue, id)).toEqual([]);
+        expect(await statusOf(venue, id)).toBe(state);
+      }
+    });
+  });
+
+  it("leaves open an exactly paid bill with a dish the kitchen was never given, table or Counter", async () => {
+    const table = (await seatedHeldWith(venue, "Tarta")).tabId;
+    const unsent = await heldCounterOrder(venue, counterZone, ["Tarta"]);
+    const sent = await sentCounterOrder(venue, sendFirst, ["Tarta"]);
+    await inTx(venue, (tx) =>
+      saveCounterAddition(tx, venue, venue.operatorId, sent, venue.offerFor("Tarta")),
+    );
+    for (const [id, amount, state] of [
+      [table, "18.00", "open"],
+      [unsent, "18.00", "open"],
+      [sent, "36.00", "placed"],
+    ] as const) {
+      await storeCash(venue, id, amount);
+      expect(await close(id)).toEqual({ kind: "left_open", reason: "dish_not_made" });
+      expect(filedOf(venue, id)).toEqual([]);
+      expect(await statusOf(venue, id)).toBe(state);
     }
   });
 

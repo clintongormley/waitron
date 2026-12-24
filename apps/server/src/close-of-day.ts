@@ -28,9 +28,20 @@ import { readBillAdvances, refuseWhileAdvanceCorrectionOpen } from "./bill-advan
 import { billHasUnsent } from "./bill-unsent.js";
 import { readBillEditState } from "./bill-editing.js";
 import { excessPayments } from "./bill-overpaid.js";
-import { partPaymentTenders, settleEmptyBill } from "./bill-payment-settlement.js";
+import {
+  latestHeldAcceptance,
+  partPaymentTenders,
+  settleEmptyBill,
+  settlingPayments,
+} from "./bill-payment-settlement.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
-import { billsHoldingMoney, readBillFigures, readHeld, stillOwedOf } from "./bill-payment-rows.js";
+import {
+  advancesTakenOff,
+  billsHoldingMoney,
+  readBillFigures,
+  readHeld,
+  stillOwedOf,
+} from "./bill-payment-rows.js";
 import { CANCELLED } from "./cancelled-bill.js";
 import { issuedBillStanding, overpaidBy } from "./bill-payment-money.js";
 import { queueDailyReportMail } from "./daily-report-mail.js";
@@ -41,6 +52,7 @@ import type { Logger } from "./logger.js";
 import { closeParty, handOverFinishedBills, readFamilyOwing } from "./party-close.js";
 import { bumpPartyRevision, partyFamily } from "./parties.js";
 import { deliverDayCloseReceipt } from "./receipt-undelivered.js";
+import { latestAcceptance } from "./sale-day.js";
 import { readIssuedSales } from "./sale-due.js";
 import {
   refuseBillPaymentInFlight,
@@ -98,7 +110,8 @@ export function closeOfDayConfig(base: TradingContext): SaleOriginConfig {
 /**
  * Issue one bill's ticket at the end of the business day, for its whole total, paid or not,
  * as Print the bill does, but sending nothing to the kitchen, its receipt going by
- * {@link deliverDayCloseReceipt}.
+ * {@link deliverDayCloseReceipt}. A Counter order that still owes, or that has neither a payment
+ * still holding money nor an advance to take off, is left alone.
  */
 export async function issueBillAtClose(
   tx: Transaction,
@@ -113,7 +126,7 @@ export async function issueBillAtClose(
   await deps.backend.refuseUntilRecordable(tx, reading);
   const settledAt = new Date(Date.parse(dayEndedAt(rule.venueClock, bill.openedAt)) - 1);
   let invoice: PricedInvoice;
-  let paidInFull: boolean;
+  let standing: ReturnType<typeof issuedBillStanding>;
   try {
     await refuseBillPaymentInFlight(tx, billId, bill.status);
     // A walkout refuses such a bill until staff cancel the dish (D4); once issued it would not.
@@ -125,11 +138,15 @@ export async function issueBillAtClose(
     const figures = await readBillFigures(tx, billId, advances);
     const paid = await readHeld(tx, [billId], advances);
     const owed = stillOwedOf(paid, billId, figures.due);
-    const standing =
+    standing =
       compareDecimal(figures.due, ZERO) < 0 ? "owes" : issuedBillStanding(figures.due, owed);
-    if ((bill.partyId === null || bill.lines === 0) && standing !== "overpaid")
+    const counterOwes = bill.partyId === null && compareDecimal(owed, ZERO) !== 0;
+    const counterHoldsNothing =
+      bill.partyId === null &&
+      settlingPayments(paid).length === 0 &&
+      compareDecimal(advancesTakenOff(advances, billId), ZERO) === 0;
+    if ((counterOwes || counterHoldsNothing || bill.lines === 0) && standing !== "overpaid")
       return { kind: "not_due" };
-    paidInFull = standing !== "owes";
     if (standing === "overpaid") {
       if (bill.partyId === null && (await billHasUnsent(tx, billId)))
         return { kind: "left_open", reason: "unsent_dishes" };
@@ -147,20 +164,28 @@ export async function issueBillAtClose(
       }
     }
 
-    // Dated by closeOfDayEnd, as every path that issues a bill the close counts as due is.
+    // `closeOfDayEnd` dates a table bill and an overpaid Counter order.
+    const mealEndedAt =
+      bill.partyId === null && standing !== "overpaid"
+        ? ((await latestAcceptance(
+            tx,
+            settlingPayments(paid).map(({ row }) => row),
+          )) ?? dayEndedAt(rule.venueClock, bill.openedAt))
+        : undefined;
     invoice = await priceForIssuance(
       tx,
       pinnedAt(deps.clock, reading),
       deps.backend,
       cfg,
       billId,
-      { asked: false, advances, discounts: figures.discounts },
+      { asked: false, advances, discounts: figures.discounts, mealEndedAt },
       deps.log,
     );
   } catch (error) {
     if (isAppError(error) && MONEY_MOVING.has(error.code)) return { kind: "money_moving" };
     throw error;
   }
+  const paidInFull = standing !== "owes";
   const total = invoice.priced.total;
   // Unlike Print the bill, a staged delivery that fails or cannot be reserved does not stop the
   // close: nobody is there to hand it to.
@@ -169,15 +194,19 @@ export async function issueBillAtClose(
   await discardDayCloseDraft(tx, billId);
   if (paidInFull) {
     const tenders = partPaymentTenders(await readHeld(tx, [billId]));
+    const atLastPayment = bill.partyId === null && standing === "nothing_owed";
     await settleIssuedOrder(
       tx,
       { workingOrderId: billId, saleId, paid: true, paidInFull: true },
       tenders,
-      settledAt,
+      atLastPayment ? tenders.at(-1)!.settledAt! : settledAt,
       deps.log,
     );
     await finishPaidBill(tx, cfg, billId, bill);
-  } else if (decimalToCents(total) === 0) await settleIssuedOwingNothing(tx, deps, billId, saleId);
+  } else if (decimalToCents(total) === 0) {
+    await settleIssuedOwingNothing(tx, deps, billId, saleId);
+    if (bill.partyId === null) await finishPaidBill(tx, cfg, billId, bill);
+  }
   // After the settlement: laid out before it, an overpaid bill's receipt leaves out the payment.
   await deliverDayCloseReceipt(tx, deps.backend, cfg, saleId, bill.openedBy);
   if (!paidInFull && bill.partyId !== null) await bumpPartyRevision(tx, bill.partyId);
@@ -294,8 +323,8 @@ async function isDue(
 
 /**
  * The end of the business day `billId` was opened in, when that day has ended by `issuedAt` and the
- * close counts the bill as due ({@link readDueBill}): the latest moment its meal can have ended,
- * whichever path issues it. Undefined otherwise.
+ * close counts the bill as due ({@link readDueBill}): the latest moment its meal can have ended.
+ * Undefined otherwise, and for a Counter order with no overpayment set aside.
  */
 export async function closeOfDayEnd(
   tx: Transaction,
@@ -313,11 +342,37 @@ export async function closeOfDayEnd(
       .get())
   )
     return undefined;
+  return dueDayEnd(tx, billId, bill.openedAt, issuedAt);
+}
+
+/** The date of a Counter order closed after its money was taken: when the last of it was accepted,
+ * or, for one holding none, the day's end when {@link dueDayEnd} finds one at `now`. */
+export async function datedLate(
+  tx: Transaction,
+  billId: string,
+  partyId: string | null,
+  now: Date,
+): Promise<{ datedByLatestAcceptance?: true; mealEndedBy?: string }> {
+  if (partyId !== null) return {};
+  if ((await latestHeldAcceptance(tx, billId)) !== undefined)
+    return { datedByLatestAcceptance: true };
+  const order = await readCloseableBill(tx, billId);
+  if (order === undefined) return {};
+  const mealEndedBy = await dueDayEnd(tx, billId, order.openedAt, now);
+  return mealEndedBy === undefined ? {} : { mealEndedBy };
+}
+
+async function dueDayEnd(
+  tx: Transaction,
+  billId: string,
+  openedAt: string,
+  issuedAt: Date,
+): Promise<string | undefined> {
   const venueClock = await readVenueClock(tx);
   const rule = { dayStartedAt: dayStartAt(venueClock, issuedAt), venueClock };
-  if (!(await isDue(tx, billId, bill.openedAt, rule))) return undefined;
+  if (!(await isDue(tx, billId, openedAt, rule))) return undefined;
   if ((await ordersWithUnfiredDish(tx, [billId])).has(billId)) return undefined;
-  return dayEndedAt(venueClock, bill.openedAt);
+  return dayEndedAt(venueClock, openedAt);
 }
 
 /** The start of the business day `at` falls in. */

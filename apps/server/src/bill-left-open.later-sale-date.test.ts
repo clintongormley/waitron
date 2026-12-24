@@ -15,6 +15,7 @@ import {
   type BillVenue,
 } from "./testing/bill-venue.js";
 import { cancelItemHttp, cancelReasonId } from "./testing/cancel-line.js";
+import { openedAt } from "./testing/exactly-paid-fixture.js";
 import { writeGroupedLines } from "./testing/grouped-counter-order.js";
 import { clockAtIso as clockAt, filedFor } from "./testing/later-sale-date-fixture.js";
 import { createTable } from "./testing/live-table.js";
@@ -48,11 +49,6 @@ async function expectOneDate(venue: BillVenue, billId: string, issueDay: string)
   expect(supplyDay).toBeNull();
   expect(ticket).not.toHaveProperty("saleDay");
   expect(record).toEqual({ operationDate: null, issueDate: issueDay });
-}
-
-/** Dates a bill's trusted opening at `at`, as a bill seated then. */
-function openedAt(venue: BillVenue, billId: string, at: string): void {
-  venue.db.run(sql`update working_orders set trusted_opened_at = ${at} where id = ${billId}`);
 }
 
 /** The bill files the calendar day Monday's business day ended on, as the close of day would. */
