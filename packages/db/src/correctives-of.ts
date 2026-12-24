@@ -57,3 +57,15 @@ export function originalIsReceipt(originalSaleId: SQLWrapper): SQL {
   return sql`exists (select 1 from sales original_is_receipt_o
     where original_is_receipt_o.id = ${originalSaleId} and original_is_receipt_o.counterparty_tax_id is null)`;
 }
+
+/** The id of the last sale issuing the correction `saleId` again; NULL when none does. */
+export function lastRepeatOf(saleId: SQL): SQL {
+  return sql`(with recursive repeated_by(id, step) as (
+      select r.id, 1 from sales r indexed by sales_one_repeat_uq
+      where r.repeats_sale_id = ${saleId} and r.repeats_sale_id is not null
+      union all
+      select r.id, step + 1 from repeated_by
+      join sales r indexed by sales_one_repeat_uq
+        on r.repeats_sale_id = repeated_by.id and r.repeats_sale_id is not null
+    ) select id from repeated_by order by step desc limit 1)`;
+}

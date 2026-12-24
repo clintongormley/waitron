@@ -112,6 +112,9 @@ export const sales = table(
     restatedTotal: money("restated_total"),
     restatedVatBreakdown:
       json<{ rate: string; base: string; tax: string }[]>("restated_vat_breakdown"),
+    // Set on a document issued again for a correction the tax authority refused, naming that
+    // correction. It changes no money of its own (`total` 0): the refused one still carries the change.
+    repeatsSaleId: id("repeats_sale_id"),
     // Set on a credit: a negative sale that cancels a receipt so a full invoice can replace it.
     creditsSaleId: id("credits_sale_id"),
     // The day the sale really happened, when earlier than the invoice's issue day: on an
@@ -195,6 +198,19 @@ export const sales = table(
     uniqueIndex("sales_one_restatement_uq")
       .on(t.restatesSaleId)
       .where(sql`${t.restatesSaleId} is not null`),
+    foreignKey({
+      columns: [t.repeatsSaleId],
+      foreignColumns: [t.id],
+      name: "sales_repeats_fk",
+    }).onDelete("restrict"),
+    uniqueIndex("sales_one_repeat_uq")
+      .on(t.repeatsSaleId)
+      .where(sql`${t.repeatsSaleId} is not null`),
+    check(
+      "sales_repeats_ck",
+      sql`${t.repeatsSaleId} is null or (${t.correctsSaleId} is not null and ${t.replacesOriginal} = 0
+        and ${t.total} = 0 and ${t.repeatsSaleId} <> ${t.id})`,
+    ),
     check("sales_restates_other_ck", sql`${t.restatesSaleId} <> ${t.id}`),
     check(
       "sales_restatement_ck",

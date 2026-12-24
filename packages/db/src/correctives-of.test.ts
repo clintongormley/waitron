@@ -1,7 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { correctivesOf, originalIsReceipt, ownCorrectivesOf } from "./correctives-of.js";
+import {
+  correctivesOf,
+  lastRepeatOf,
+  originalIsReceipt,
+  ownCorrectivesOf,
+} from "./correctives-of.js";
 import { triggerRaised } from "./constraint-target.js";
 import { COVERAGE_REFUSAL } from "./trigger-refusals.js";
 import { captureError } from "./testing/errors.js";
@@ -29,6 +34,7 @@ async function seller() {
       replacesOriginal?: boolean;
       correctionReason?: "article_80" | "other";
       creditsSaleId?: string;
+      repeatsSaleId?: string;
       counterpartyTaxId?: string;
       counterpartyLegalName?: string;
       counterpartyCountryCode?: string;
@@ -317,6 +323,29 @@ describe("originalIsReceipt", () => {
     expect(Object.fromEntries(result.rows.map((row) => [row.id, row.fromReceipt]))).toEqual({
       [fromReceipt]: 1,
       [moved]: 0,
+    });
+  });
+});
+
+describe("lastRepeatOf", () => {
+  it("answers the end of a correction's line of repeats, and null for one never issued again", async () => {
+    const sell = await seller();
+    const bill = await sell(900);
+    const refused = await sell(-200, { correctsSaleId: bill });
+    const kept = await sell(-100, { correctsSaleId: bill });
+    const again = await sell(0, { correctsSaleId: bill, repeatsSaleId: refused });
+    const last = await sell(0, { correctsSaleId: bill, repeatsSaleId: again });
+
+    const { rows } = await suite.db.execute<{ id: string; last: string | null }>(
+      sql`select s.id, ${lastRepeatOf(sql`s.id`)} as last from sales s`,
+    );
+
+    expect(Object.fromEntries(rows.map((row) => [row.id, row.last]))).toEqual({
+      [bill]: null,
+      [refused]: last,
+      [kept]: null,
+      [again]: last,
+      [last]: null,
     });
   });
 });

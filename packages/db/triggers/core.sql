@@ -969,6 +969,16 @@ BEGIN
   );
 END;
 --> statement-breakpoint
+CREATE TRIGGER sales_repeats_a_correction
+BEFORE INSERT ON sales
+FOR EACH ROW
+WHEN new.repeats_sale_id IS NOT NULL
+BEGIN
+  SELECT raise(abort, 'only a correction is issued again')
+  WHERE NOT exists (SELECT 1 FROM sales
+    WHERE id = new.repeats_sale_id AND corrects_sale_id IS NOT NULL AND replaces_original = 0);
+END;
+--> statement-breakpoint
 -- A corrective's missing corrected sale is left to sales_corrects_fk, a restatement's to
 -- sales_restatement_names_latest. The foreign key, checked at the end of the statement, accepts a
 -- corrected sale stored later in the same INSERT without looking at its kind, and a BEFORE trigger
