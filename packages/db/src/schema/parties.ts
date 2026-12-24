@@ -9,6 +9,7 @@ import {
   json,
   label,
   labelList,
+  money,
   newId,
   nowIso,
   table,
@@ -147,5 +148,24 @@ export const serviceCommands = table(
   (t) => [
     unique("service_commands_scope_submission_key").on(t.scopeKind, t.scopeId, t.submissionId),
     check("service_commands_scope_kind_ck", enumCheck(t.scopeKind)),
+  ],
+);
+
+export const guestTableOrders = table(
+  "guest_table_orders",
+  {
+    submissionId: label("submission_id").primaryKey(),
+    tableId: id("table_id").notNull(),
+    dishes: count("dishes").notNull(),
+    cents: money("cents").notNull(),
+    sentAt: tsString("sent_at"),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.tableId],
+      foreignColumns: [diningTables.id],
+      name: "guest_table_orders_table_fk",
+    }),
+    index("guest_table_orders_recent_idx").on(t.tableId, t.sentAt),
   ],
 );

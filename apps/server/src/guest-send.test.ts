@@ -1,5 +1,6 @@
 import { recordTableSettlement } from "./till-sale.js";
 import { defaultLayout } from "./testing/floor-sets.js";
+import { recentTableOrders } from "./guest-approval.js";
 import { TABLE_APPROVAL_SETTINGS } from "@waitron/venue-service";
 import { bookings } from "@waitron/bookings";
 import { ALLERGEN_NAMES, KITCHEN_ALLERGY_WORDS } from "./i18n/kitchen-allergy.js";
@@ -1299,4 +1300,19 @@ it("checks first orders and only crosses a seated table's limits above the last 
     });
     expect((await decide(0, 0)).reason).toBe("cents");
   });
+});
+
+it("counts a retried send once across joined tables and drops it at ten minutes", async () => {
+  const { v, seat, visit, body, deps } = await orderFixture();
+  const other = await inTx((tx) => createTable(tx, { label: "Door", zoneId: v.zoneId }));
+  const send = () => placeTableOrder({ ...deps, serving: () => true }, visit.pass, body);
+  const [sent, retry] = await Promise.all([send(), send()]);
+  expect(sent).toHaveProperty("lineIds");
+  expect(retry).toEqual(sent);
+  const totals = (elapsed: number) =>
+    inTx(async (tx) => recentTableOrders(tx, other.id, new Date(at.getTime() + elapsed)));
+  expect(await totals(0)).toEqual({ dishes: 0, cents: 0 });
+  await db.insert(partyTables).values({ partyId: seat.partyId, tableId: other.id });
+  expect(await totals(599999)).toEqual({ dishes: 1, cents: 2200 });
+  expect(await totals(600000)).toEqual({ dishes: 0, cents: 0 });
 });

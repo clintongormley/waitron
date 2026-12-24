@@ -573,6 +573,16 @@ CREATE TABLE `table_merges` (
 );
 --> statement-breakpoint
 CREATE INDEX `table_merges_zone_idx` ON `table_merges` (`zone_id`);--> statement-breakpoint
+CREATE TABLE `guest_table_orders` (
+	`submission_id` text PRIMARY KEY NOT NULL,
+	`table_id` text NOT NULL,
+	`dishes` integer NOT NULL,
+	`cents` integer NOT NULL,
+	`sent_at` text,
+	FOREIGN KEY (`table_id`) REFERENCES `dining_tables`(`id`) ON UPDATE no action ON DELETE no action
+);
+--> statement-breakpoint
+CREATE INDEX `guest_table_orders_recent_idx` ON `guest_table_orders` (`table_id`,`sent_at`);--> statement-breakpoint
 CREATE TABLE `parties` (
 	`id` text PRIMARY KEY NOT NULL,
 	`guest_count` integer,

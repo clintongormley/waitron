@@ -8,7 +8,13 @@ import { refreshSharedWarnings } from "./kitchen-allergy.js";
 import { listCourses } from "./kitchen.js";
 import { readCurrentOrders, readGroups } from "./order-group-reads.js";
 import { placeGuestGroups } from "./order-group-submission.js";
-import { parties, readSettings, withTransaction, type Transaction } from "@waitron/db";
+import {
+  guestTableOrders,
+  parties,
+  readSettings,
+  withTransaction,
+  type Transaction,
+} from "@waitron/db";
 import {
   addDecimal,
   decimal,
@@ -137,7 +143,14 @@ export async function tableOrderTarget(
       throw error;
     }
   }
-  return { partyId: visit.partyId, phoneId: visit.phoneId, billId, header, menu: selection.menu };
+  return {
+    tableId: visit.tableId,
+    partyId: visit.partyId,
+    phoneId: visit.phoneId,
+    billId,
+    header,
+    menu: selection.menu,
+  };
 }
 
 export type TableDeps = CollectionDeps & {
@@ -318,7 +331,7 @@ export function placeTableOrder(
         const order = await quoteTableOrder(tx, { ...deps, now: () => at }, pass, body, true);
         const { phoneId, header, party, guestPosition, requested, courses } = order;
         const { partyId, billId: existing } =
-          order.tableId !== undefined && !order.partyId && party?.guests != null
+          !order.partyId && party?.guests != null
             ? await seatGuests(tx, deps.cfg, order.tableId, order.previous, party.guests, at)
             : order;
         if (!partyId) invalid("table.bill");
@@ -378,6 +391,12 @@ export function placeTableOrder(
         );
         const result = await tableSummary(deps.ring)(tx, pass, at, billId, language);
         if ("error" in result) refuse(409, "bill.closed", { billId });
+        await tx.insert(guestTableOrders).values({
+          submissionId: submission(body.submissionId),
+          tableId: order.tableId,
+          sentAt: at.toISOString(),
+          ...orderAmounts(order),
+        });
         return { table: result.table, lineIds };
       });
     }),
@@ -389,12 +408,17 @@ export async function tableApproval(
   order: Awaited<ReturnType<typeof quoteTableOrder>>,
   previous: { dishes: number; cents: number },
 ) {
-  const dishes = order.requested.reduce((sum, line) => sum + Number(line.quantity), 0);
-  const cents = decimalToCents(decimal(order.quote.total));
+  const { dishes, cents } = orderAmounts(order);
   const { doc } = await readSettings(tx, TABLE_APPROVAL_SETTINGS);
   let reason: "first" | "dishes" | "cents" | null = null;
   if (!order.partyId) reason = "first";
   else if (previous.dishes + dishes > doc.dishes) reason = "dishes";
   else if (previous.cents + cents > doc.cents) reason = "cents";
   return { dishes, cents, reason };
+}
+
+function orderAmounts(order: Awaited<ReturnType<typeof quoteTableOrder>>) {
+  const dishes = order.requested.reduce((sum, line) => sum + Number(line.quantity), 0);
+  const cents = decimalToCents(decimal(order.quote.total));
+  return { dishes, cents };
 }
