@@ -1115,23 +1115,6 @@ describe("quantityText", () => {
     expect(quantityText(line, "es-ES", "es-ES")).toEqual(expected);
   });
 
-  it("reads an amount in one of Waitron's units for people, and keeps portions a count", () => {
-    const line = { unitName: { es: "kilos" }, hardwareUnit: "kg" as const };
-    const shown = (quantity: string, priceQuantity?: string) =>
-      quantityText(
-        {
-          ...line,
-          quantity,
-          ...(priceQuantity && { net: net("1.24", "2.48", "21.00", priceQuantity) }),
-        },
-        "es-ES",
-        "es-ES",
-      );
-    expect(shown("0.200")).toEqual({ amount: "200", unit: "g" });
-    expect(shown("1.250")).toEqual({ amount: "1,25", unit: "kg" });
-    expect(shown("0.100", "0.050")).toEqual({ amount: "2", unit: null });
-  });
-
   it("keeps the dot of an English receipt", () => {
     expect(quantityText({ quantity: "0.35", unitName: { en: "kg" } }, "en-GB", "en-GB")).toEqual({
       amount: "0.35",

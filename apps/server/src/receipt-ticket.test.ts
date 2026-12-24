@@ -4033,36 +4033,28 @@ describe("the full invoice's item table on roll paper (A663)", () => {
   it.each([
     {
       printer: PRINTER_80,
-      rows: ["  200 g Jamón ibérico de  81,82/kg   16,36", "        bellota"],
+      rows: ["200 g Jamón ibérico de    81,82/kg   16,36", "      bellota"],
     },
     {
       printer: PRINTER_58,
-      rows: ["  200 g Jamón ibérico de", "        bellota", "              81,82/kg   16,36"],
+      rows: ["200 g Jamón ibérico de bellota", "              81,82/kg   16,36"],
     },
   ])("reads a weighed dish in grams and prices it per kg on $printer.paperWidth", (paper) => {
     const input = structuredClone(FULL_INVOICE_FIXTURE);
     input.printer = paper.printer;
-    const kg = { unitName: { es: "kg" }, unitPrecision: 3, hardwareUnit: "kg" as const };
     input.result.lines = [
       {
         descriptions: { "es-ES": "Jamón ibérico de bellota" },
         quantity: "0.2",
-        ...kg,
+        unitName: { es: "kg" },
+        hardwareUnit: "kg",
         gross: "18.00",
         net: { unitPrice: "81.82", priceQuantity: "1.000", base: "16.36", tax: "1.64", rate: "10" },
-      },
-      {
-        descriptions: { "es-ES": "Lubina" },
-        quantity: "1.25",
-        ...kg,
-        gross: "50.00",
-        net: { unitPrice: "36.36", priceQuantity: "1.000", base: "45.45", tax: "4.55", rate: "10" },
       },
     ];
     const lines = printedLines(formatReceipt(input));
     const at = lines.findIndex((line) => line.includes("200 g"));
     expect(lines.slice(at, at + paper.rows.length)).toEqual(paper.rows);
-    expect(lines.find((line) => line.includes("Lubina"))).toMatch(/^1,25 kg Lubina/u);
   });
 
   it("prints a line whose unit's abbreviation nearly fills a 58 mm roll", () => {

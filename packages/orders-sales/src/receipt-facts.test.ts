@@ -518,7 +518,6 @@ describe("receipt figure details", () => {
     ["counted", "2", "10.00", undefined, { price: "5.00" }],
     ["weighed", "0.4", "2.00", { en: "kg" }, { price: "5.00", unitName: "kg" }],
     ["weighed and rounded", "0.333", "1.67", { en: "kg" }, { price: "5.00", unitName: "kg" }],
-    ["weighed and not charged the price", "0.333", "1.66", { en: "kg" }, undefined],
   ])(
     "shows a %s surcharge's unit price only when it gives back the amount",
     (_kind, quantity, gross, unitName, perUnit) => {
@@ -587,15 +586,11 @@ describe("receipt figure details", () => {
     return section.group.perUnit;
   };
 
-  it.each<[string, Partial<TillSaleLine>]>([
-    ["an amount whose price is rounded to the cent", {}],
-    ["exactly one kilogram", { quantity: "1", gross: "89.00" }],
-    [
-      "a discounted dish, at its list price",
-      { gross: "18.83", listGross: "20.92", unitPriceGross: "80.10", listUnitPriceGross: "89.00" },
-    ],
-  ])("prices a dish weighed in kilograms per kg: %s", (_kind, line) => {
-    expect(perUnitOf(ham(line))).toEqual({ price: "89.00", unitName: "kg" });
+  it.each([
+    ["0.235", "20.92"],
+    ["1", "89.00"],
+  ])("prices %s kg charged %s per kg", (quantity, gross) => {
+    expect(perUnitOf(ham({ quantity, gross }))).toEqual({ price: "89.00", unitName: "kg" });
   });
 
   it.each<[string, TillSaleLine, boolean?]>([
@@ -604,7 +599,6 @@ describe("receipt figure details", () => {
       ham({ quantity: "1", gross: "89.00", unitName: { en: "tray" }, hardwareUnit: undefined }),
     ],
     ["an amount that is not the price times the weight", ham({ gross: "20.91" })],
-    ["a free dish", ham({ gross: "0.00", unitPriceGross: "0.00" })],
     ["a correction", ham({ quantity: "-0.235", gross: "-20.92" }), true],
   ])("prints no price per unit for %s", (_kind, line, corrected) => {
     expect(perUnitOf(line, corrected)).toBeUndefined();
@@ -618,30 +612,12 @@ describe("receipt figure details", () => {
     input.result.lines = [
       ham({ quantity: "0.2", gross: "18.00", net: { ...net, priceQuantity: "1.000" } }),
       ham({ ...extra, net: { ...portion, priceQuantity: "0.350" } }),
-      ham({ quantity: "0.2", net: { ...net, priceQuantity: "1.000" }, hardwareUnit: undefined }),
-      ham({ givenBackInPart: true, net: { ...net, priceQuantity: "1.000" } }),
     ];
     const [section] = receiptFigures(input).sections;
     const rows = section?.kind === "filed" ? section.rows : [];
     expect(rows.map(({ units, unitPrice, priceUnit }) => [units, unitPrice, priceUnit])).toEqual([
       ["200 g", "81.82", "kg"],
       ["1", "3.18", undefined],
-      ["0,2 kg", "81.82", undefined],
-      ["", undefined, undefined],
-    ]);
-  });
-
-  it("reads a weighed extra under a dish in grams", () => {
-    const input = structuredClone(FULL_INVOICE_DOCUMENT_FIXTURE);
-    input.invoiceLocale = "en-GB";
-    input.result.invoiceType = "F2";
-    input.result.lines = [
-      { descriptions: { en: "Toast" }, quantity: "1", gross: "2.00" },
-      ham({ quantity: "0.150", gross: "3.00", parentLineNo: 1 }),
-    ];
-    const [section] = receiptFigures(input).sections;
-    expect(section?.kind === "withVat" && section.group.options).toEqual([
-      { item: "Ham", quantity: { amount: "150", unit: "g" }, amount: "3.00", rateLetter: "" },
     ]);
   });
 

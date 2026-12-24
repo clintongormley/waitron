@@ -2,7 +2,6 @@ import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { billReopenings, products, sales, taxpayer, units, type Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { createProduct } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { addDecimal, decimal, subtractDecimal } from "@waitron/shared";
 import type { KeptBillLines } from "./kept-bill-lines.js";
@@ -17,12 +16,13 @@ import {
 import { paperOf } from "./testing/corrected-rows.js";
 import { printedLines } from "./testing/decode-ticket.js";
 import { inTx } from "./testing/party-venue.js";
+import { publishWorkingMenu } from "./testing/publish-menu.js";
 import { letTheTillPrintReceipts, refuseSalePrints } from "./testing/receipt-printing-till.js";
 import {
+  addSpecDish,
   cancelSpecLineKeepingCharge,
   compSpecLine,
   discountSpecLine,
-  offerOnFullMenu,
   specLineId,
 } from "./testing/set-menu-spec-fixture.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
@@ -290,27 +290,14 @@ describe("a corrected receipt prints the lines kept when the bill was closed", (
 
   it("reads a weighed dish in grams, from the unit kept with it", async () => {
     const { spec, venue, offers } = corrected;
-    offers["Weighed ham"] ??= await offerOnFullMenu(
-      spec,
-      await inTx(venue, async (tx) => {
-        const [kilogram] = await tx
-          .select({ id: units.id })
-          .from(units)
-          .where(eq(units.hardwareUnit, "kg"));
-        const [hake] = await tx
-          .select({ courseId: products.courseId, categoryId: products.categoryId })
-          .from(products)
-          .where(eq(products.id, spec.productIds.Hake));
-        const { id } = await createProduct(tx, {
-          categoryId: hake!.categoryId,
-          name: "Weighed ham",
-          unitId: kilogram!.id,
-          unitPrice: "90.00",
-        });
-        await tx.update(products).set({ courseId: hake!.courseId }).where(eq(products.id, id));
-        return id;
-      }),
-    );
+    offers["Weighed ham"] = await addSpecDish(spec, "Weighed ham", "90.00");
+    const [kilogram] = await venue.db.select().from(units).where(eq(units.hardwareUnit, "kg"));
+    await inTx(venue, async (tx) => {
+      const ham = eq(products.name, "Weighed ham");
+      await tx.update(products).set({ unitId: kilogram!.id }).where(ham);
+      spec.daily.versionId = await publishWorkingMenu(tx, venue.tables.menuId);
+      spec.special.versionId = spec.daily.versionId;
+    });
     const bill = await steps.bill([
       { name: "Weighed ham", quantity: "0.200" },
       { name: "Sirloin", quantity: "1" },
@@ -318,8 +305,8 @@ describe("a corrected receipt prints the lines kept when the bill was closed", (
     await steps.print(bill);
     await payFor(bill, "Sirloin");
 
-    const [{ kept }] = (await corrections(bill)) as [Awaited<ReturnType<typeof corrections>>[0]];
-    expect(kept!.receipt.lines).toMatchObject([{ quantity: "0.2", hardwareUnit: "kg" }]);
+    const [filed] = await corrections(bill);
+    expect(filed!.kept!.receipt.lines).toMatchObject([{ quantity: "0.2", hardwareUnit: "kg" }]);
     const roll = printedLines(
       formatReceipt({
         result: await steps.ticketOf(await latest(bill)),
