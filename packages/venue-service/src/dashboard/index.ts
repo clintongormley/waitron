@@ -1,4 +1,5 @@
 import { collection } from "./collection.js";
+import { tableCodes } from "./table-codes.js";
 import { createRef, ref } from "lit/directives/ref.js";
 import type { VenueOperationsScreen } from "./venue-operations-screen.js";
 import { html } from "lit";
@@ -78,6 +79,7 @@ export const VENUE_SERVICE_DASHBOARD: DashboardContribution & DashboardFurtherSc
     };
   },
   collection,
+  tableCodes,
   menuPeriodUsage: {
     readPermission: "venue.view",
     editPermission: "venue.configure",

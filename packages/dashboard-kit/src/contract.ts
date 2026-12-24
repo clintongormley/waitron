@@ -221,6 +221,49 @@ export interface CollectionProvider {
   save(doc: CollectionDraft, expectedRevision: number): Promise<void>;
 }
 
+/** `unknown` when the address may not be read, or its read fails. */
+export type TableCodesAddress = "ready" | "disconnected" | "not_ready" | "unknown";
+
+export type TableOrderingMode = "off" | "once_seated";
+
+export interface TableCodesZone {
+  id: string;
+  name: string;
+  departmentName: string;
+  mode: TableOrderingMode;
+  /** The zone is paid before the order is sent, so its guests cannot order. */
+  paidBeforeSending: boolean;
+  /** The tables on the zone's floor plan, not the codes a sheet prints. */
+  tableCount: number;
+  /** The zone's hours on the current business day, in day order; empty when it is closed. */
+  hours: readonly { startsAt: string; endsAt: string }[];
+  settingsHref: string;
+  /** Its Back returns to the Table QR codes page. */
+  floorPlanHref: string;
+}
+
+export interface TableCodesView {
+  address: TableCodesAddress;
+  zones: readonly TableCodesZone[];
+}
+
+export interface TableCodesProvider {
+  /** Publishes null on a failed read. The returned function stops the watch and its deliveries. */
+  watch(publish: (view: TableCodesView | null, error?: unknown) => void): () => void;
+  save(zoneId: string, mode: TableOrderingMode): Promise<void>;
+  /** Each zone's table names in number order; null when the box has no online address. */
+  readCodes(
+    zoneIds: readonly string[],
+  ): Promise<readonly { zoneId: string; tables: readonly string[] }[] | null>;
+  /** Asks the box for the codes again and prints one sheet, or nothing. `tables` names some of the
+   *  zone's tables; without it, all are printed. */
+  print(
+    zones: readonly { zoneId: string; tables?: readonly string[] }[],
+  ): Promise<"printed" | "no_address" | "no_tables">;
+  /** Ends every printed code, in every zone. */
+  replace(): Promise<void>;
+}
+
 export interface MenuPeriodUsage {
   periodId: string;
   label: string;
@@ -250,6 +293,11 @@ interface DashboardContributionBase {
     readPermission: string;
     editPermission: string;
     create(ctx: DashboardModuleContext): CollectionProvider;
+  };
+  tableCodes?: {
+    available: boolean;
+    requiresPermission: string;
+    create(ctx: DashboardModuleContext): TableCodesProvider;
   };
   menuPeriodUsage?: {
     readPermission: string;

@@ -1,0 +1,221 @@
+import { type DashboardRequest, type TableCodesView } from "@waitron/dashboard-kit";
+import { afterEach, expect, it, vi } from "vitest";
+import { VENUE_SERVICE_DASHBOARD } from "./index.js";
+import { tableCodes } from "./table-codes.js";
+
+const ORDERING = "/management-api/venue-service/table-ordering";
+const SETS = "/management-api/venue-service/floor-plan-sets";
+const MONTH = "/management-api/venue-service/opening-hours/month?month=";
+const CLOUD = "/management-api/cloud/customer-menu";
+
+afterEach(() => vi.useRealTimers());
+
+const areas = [
+  { id: "terrace", name: "Terrace", mode: "once_seated", tablePayFirst: false },
+  { id: "deli-room", name: "Deli room", mode: "off", tablePayFirst: true },
+  { id: "room", name: "Dining room", mode: "off", tablePayFirst: false },
+];
+const set = (id: string, isDefault: boolean) => ({ id, name: id, isDefault, usedBy: [] });
+const sets = {
+  departments: [
+    {
+      id: "restaurant",
+      name: "Restaurant",
+      zones: [
+        { id: "room", name: "Dining room", tableCount: 12 },
+        { id: "terrace", name: "Terrace", tableCount: 6 },
+      ],
+      sets: [set("summer", false), set("standard", true)],
+    },
+    {
+      id: "deli",
+      name: "Deli",
+      zones: [{ id: "deli-room", name: "Deli room", tableCount: 0 }],
+      sets: [],
+    },
+  ],
+};
+const day = (date: string, startsAt: string) => ({
+  date,
+  dayCutover: "06:00",
+  endMinute: 1440,
+  departments: [
+    {
+      departmentId: "restaurant",
+      ranges: [
+        { periodId: "lunch", startsAt, endsAt: "16:00" },
+        { periodId: "afternoon", startsAt: "16:00", endsAt: "18:00" },
+        { periodId: "dinner", startsAt: "20:00", endsAt: "01:00" },
+      ],
+      zones: [
+        { zoneId: "room", closed: [] },
+        { zoneId: "terrace", closed: [{ startsAt: "23:00", endsAt: "01:00" }] },
+      ],
+    },
+    { departmentId: "deli", ranges: [], zones: [{ zoneId: "deli-room", closed: [] }] },
+  ],
+});
+const december = {
+  currentBusinessDay: "2026-12-24",
+  days: [day("2026-12-23", "09:00"), day("2026-12-24", "13:00")],
+};
+
+const pinToday = () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 11, 24, 12));
+};
+
+function provider(answers: Record<string, unknown> = {}) {
+  const all: Record<string, unknown> = {
+    [ORDERING]: areas,
+    [SETS]: sets,
+    [MONTH + "2026-12"]: december,
+    [CLOUD]: { status: "ready", origin: "https://garden.example" },
+    ...answers,
+  };
+  const request = vi.fn(async (path: string) => {
+    if (all[path] instanceof Error) throw all[path];
+    return all[path];
+  });
+  return { request, codes: tableCodes.create({ request: request as DashboardRequest }) };
+}
+
+async function firstView(answers?: Record<string, unknown>) {
+  const { codes, request } = provider(answers);
+  const publish = vi.fn<(view: TableCodesView | null, error?: unknown) => void>();
+  const stop = codes.watch(publish);
+  await vi.waitFor(() => expect(publish).toHaveBeenCalled());
+  stop();
+  return { view: publish.mock.calls[0]![0], error: publish.mock.calls[0]![1], request };
+}
+
+it("is offered to the Dashboard but not yet open", () => {
+  expect(VENUE_SERVICE_DASHBOARD.tableCodes).toBe(tableCodes);
+  expect(tableCodes).toMatchObject({ available: false, requiresPermission: "venue.configure" });
+});
+
+it("joins each zone with its tables, department, today's hours and default floor plan", async () => {
+  pinToday();
+  const { view, request } = await firstView();
+  const back = "?back=%2Fways-to-order%2Fway%2Ftables";
+  expect(view).toEqual({
+    address: "ready",
+    zones: [
+      {
+        id: "terrace",
+        name: "Terrace",
+        departmentName: "Restaurant",
+        mode: "once_seated",
+        paidBeforeSending: false,
+        tableCount: 6,
+        hours: [
+          { startsAt: "13:00", endsAt: "18:00" },
+          { startsAt: "20:00", endsAt: "23:00" },
+        ],
+        settingsHref: "/venue-operations/department/restaurant/view/zones/zone/terrace",
+        floorPlanHref: "/floor-plan/set/standard/zone/terrace" + back,
+      },
+      {
+        id: "deli-room",
+        name: "Deli room",
+        departmentName: "Deli",
+        mode: "off",
+        paidBeforeSending: true,
+        tableCount: 0,
+        hours: [],
+        settingsHref: "/venue-operations/department/deli/view/zones/zone/deli-room",
+        floorPlanHref: "/floor-plans",
+      },
+      {
+        id: "room",
+        name: "Dining room",
+        departmentName: "Restaurant",
+        mode: "off",
+        paidBeforeSending: false,
+        tableCount: 12,
+        hours: [
+          { startsAt: "13:00", endsAt: "18:00" },
+          { startsAt: "20:00", endsAt: "01:00" },
+        ],
+        settingsHref: "/venue-operations/department/restaurant/view/zones/zone/room",
+        floorPlanHref: "/floor-plan/set/standard/zone/room" + back,
+      },
+    ],
+  });
+  for (const path of [ORDERING, SETS, MONTH + "2026-12", CLOUD])
+    expect(request).toHaveBeenCalledWith(path, "GET", undefined, { passive: true });
+});
+
+it("reads last month's hours while its last business day still runs after midnight", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2027, 1, 1, 0, 30));
+  const { view } = await firstView({
+    [MONTH + "2027-02"]: { currentBusinessDay: "2027-01-31", days: [day("2027-02-01", "09:00")] },
+    [MONTH + "2027-01"]: { currentBusinessDay: "2027-01-31", days: [day("2027-01-31", "12:00")] },
+  });
+  expect(view!.zones[2]!.hours[0]).toEqual({ startsAt: "12:00", endsAt: "18:00" });
+});
+
+it("still lists the zones when the address may not be read", async () => {
+  pinToday();
+  const { view } = await firstView({ [CLOUD]: new Error("forbidden") });
+  expect(view!.address).toBe("unknown");
+  expect(view!.zones.map(({ id }) => id)).toEqual(["terrace", "deli-room", "room"]);
+});
+
+it.each([
+  ["disconnected", "disconnected"],
+  ["remote_off", "not_ready"],
+  ["unavailable", "not_ready"],
+])("reads the online address answer %s as %s", async (status, address) => {
+  pinToday();
+  expect((await firstView({ [CLOUD]: { status } })).view!.address).toBe(address);
+});
+
+it("publishes nothing but the error when the zones cannot be read", async () => {
+  pinToday();
+  const failure = new Error("offline");
+  expect(await firstView({ [ORDERING]: failure })).toMatchObject({ view: null, error: failure });
+});
+
+it("saves one zone's choice and reads the zones again", async () => {
+  pinToday();
+  const { codes, request } = provider();
+  const publish = vi.fn();
+  const stop = codes.watch(publish);
+  await vi.waitFor(() => expect(publish).toHaveBeenCalledTimes(1));
+  await codes.save("room", "once_seated");
+  expect(request).toHaveBeenCalledWith(ORDERING + "/room", "PUT", { mode: "once_seated" });
+  await vi.waitFor(() => expect(publish).toHaveBeenCalledTimes(2));
+  stop();
+});
+
+it("lists each zone's tables in number order, or null without an online address", async () => {
+  const sheet = (...labels: string[]) => ({
+    origin: "https://garden.example",
+    venueName: "Garden",
+    language: "en",
+    tables: labels.map((label) => ({ label, code: label })),
+  });
+  const path = (id: string) => `/management-api/zones/${id}/table-codes`;
+  const ready = provider({
+    [path("room")]: sheet("Table 10", "Table 2"),
+    [path("terrace")]: sheet("Door"),
+  });
+  expect(await ready.codes.readCodes(["room", "terrace"])).toEqual([
+    { zoneId: "room", tables: ["Table 2", "Table 10"] },
+    { zoneId: "terrace", tables: ["Door"] },
+  ]);
+  const without = provider({
+    [path("room")]: sheet("Table 1"),
+    [path("terrace")]: { origin: null, tables: [] },
+  });
+  expect(await without.codes.readCodes(["room", "terrace"])).toBeNull();
+  expect(await without.codes.print([{ zoneId: "terrace" }])).toBe("no_address");
+});
+
+it("replaces every code with one request", async () => {
+  const { codes, request } = provider();
+  await codes.replace();
+  expect(request.mock.calls).toEqual([["/management-api/table-codes/replace", "POST"]]);
+});
