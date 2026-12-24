@@ -8,7 +8,16 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as sleep } from "node:timers/promises";
 import sharp from "sharp";
-import { openVenueDatabase, readVenueClock, saveCloudVenueId, withTransaction } from "@waitron/db";
+import { eq } from "drizzle-orm";
+import {
+  collectionSchedule,
+  openVenueDatabase,
+  readVenueClock,
+  saveCloudVenueId,
+  saveSettings,
+  serviceCommands,
+  withTransaction,
+} from "@waitron/db";
 import { DEFAULT_MAX_UPLOAD_BYTES, prepareImage, uploadImage } from "@waitron/media";
 import {
   addProductToMenu,
@@ -17,7 +26,12 @@ import {
   saveCustomerMenuOnlineSettings,
 } from "@waitron/menu";
 import { CLOUD_DIR, CLOUD_STAFF_CERT_FILE, CLOUD_STAFF_KEY_FILE } from "@waitron/store";
-import { resolveNewOrderZone, replaceMenuWeek, saveMenuPeriod } from "@waitron/venue-service";
+import {
+  COLLECTION_SETTINGS,
+  resolveNewOrderZone,
+  replaceMenuWeek,
+  saveMenuPeriod,
+} from "@waitron/venue-service";
 import { CUSTOMER_PHOTOS } from "../../src/customer-menu-public-view.js";
 import { mintSelfSignedServerCert } from "../../src/self-signed-cert.js";
 import { publishWorkingMenu } from "../../src/testing/publish-menu.js";
@@ -128,7 +142,19 @@ async function seed(
         const { id: periodId } = await saveMenuPeriod(tx, departmentId, {
           name: "Guests",
           menuId: menu.id,
+          onlineMenu: { menuId: menu.id },
           staffMenuIds: [],
+        });
+        await saveSettings(tx, COLLECTION_SETTINGS, {
+          personId: null,
+          expectedRevision: 0,
+          doc: {
+            enabled: true,
+            zoneId: counter.zoneId,
+            preparationMinutes: 1,
+            intervalMinutes: 15,
+            limit: 1_000_000,
+          },
         });
         const { dayCutover } = await readVenueClock(tx);
         await replaceMenuWeek(
@@ -207,7 +233,7 @@ function keepAliveClient(target: Target) {
               headers: {
                 host: target.hostname,
                 origin: "https://" + target.hostname,
-                authorization: "Bearer " + check.pass,
+                ...(check.pass && { authorization: "Bearer " + check.pass }),
                 "content-type": "application/json",
               },
             }),
@@ -249,8 +275,19 @@ function dishIds(members: unknown): string[] {
 }
 
 const control = () => process.env.FLOOD_MEASURE_MODE === "control";
+const BURST_PAIR = ["quiet-3", "burst"];
+const BURST_KINDS = ["order", "collect-check"];
+const BURST_PER_MINUTE = 480;
+const BURST_LATE_MS = 250;
+// A minute for each kind, then five seconds for the last replies.
+const BURST_WINDOW_S = 125;
 const WINDOWS = () =>
-  control() ? ["quiet-1", "flood-1"] : ["quiet-1", "flood-1", "quiet-2", "flood-2"];
+  control()
+    ? ["quiet-1", "flood-1"]
+    : [
+        ...["quiet-1", "flood-1", "quiet-2", "flood-2"],
+        ...(guest() && process.env.FLOOD_MEASURE_BURST !== "off" ? BURST_PAIR : []),
+      ];
 
 /** The customer listener answers: its socket exists and the menu page answers 200. */
 async function customerMenu(socketPath: string, seeded: Seeded) {
@@ -277,6 +314,7 @@ async function customerMenu(socketPath: string, seeded: Seeded) {
     if (images.length !== seeded.dishes || dishes.length !== seeded.dishes)
       throw new Error(`the snapshot has ${dishes.length} dishes and ${images.length} photos`);
     let check: Check | undefined;
+    let collect: Check | undefined;
     let menuItemId: string | undefined;
     if (seeded.visitor) {
       const table = await customer.get("/_order/t/" + seeded.visitor.code);
@@ -304,8 +342,15 @@ async function customerMenu(socketPath: string, seeded: Seeded) {
           ],
         }),
       };
+      const live = await customer.get("/_order/api/live/collect");
+      const now = live.status === 200 && JSON.parse(live.body.toString("utf8")).now;
+      if (!now) throw new Error(`collection cannot be ordered now: it answered ${live.status}`);
+      const collection = { at: null, name: "Sam", email: "sam@example.org", language: "en" };
+      const { menuVersionId } = now;
+      collect = { body: JSON.stringify({ ...JSON.parse(check.body), menuVersionId, collection }) };
     }
-    return { pagePath, snapshot, images, dishes, check, menuItemId, zoneId: seeded.zoneId };
+    const { zoneId } = seeded;
+    return { pagePath, snapshot, images, dishes, check, collect, menuItemId, zoneId };
   } finally {
     customer.close();
   }
@@ -355,12 +400,21 @@ async function everySecond(from: number, to: number, task: () => Promise<Sample>
 }
 
 interface FloodResult {
-  /** Every count below is of answers that ended within it. Absent from files written before it. */
+  /**
+   * `counts`, `ok`, `firstOk`, `errors` and `took` cover only answers that ended within it. Absent
+   * from files written before it.
+   */
   window?: { from: number; to: number };
   counts: Record<string, Record<string, number>>;
   ok: Record<string, number>;
   firstOk: Record<string, number>;
   errors: Record<string, number>;
+  /** By submission id, what each order was answered, whenever that was. */
+  orders?: Record<string, number | "error" | "unanswered">;
+  /** Milliseconds each answered collection request took, by kind. */
+  took?: Record<string, number[]>;
+  /** By kind, the burst requests sent within `BURST_LATE_MS` of their own due time. */
+  onTime?: Record<string, number>;
 }
 
 interface WindowResult {
@@ -379,8 +433,11 @@ async function windowStep(name: string, seededFile: string, socketPath: string, 
   const port = Number(process.env.FLOOD_MEASURE_PORT ?? "18680");
   const base = `http://127.0.0.1:${port}`;
   const warmupS = seconds("FLOOD_MEASURE_WARMUP_S", 60);
-  const windowS = seconds("FLOOD_MEASURE_WINDOW_S", 300);
-  const clients = Math.floor(seconds("FLOOD_MEASURE_CLIENTS", 64));
+  const burst = name === "burst";
+  const windowS = BURST_PAIR.includes(name)
+    ? BURST_WINDOW_S
+    : seconds("FLOOD_MEASURE_WINDOW_S", 300);
+  const clients = burst ? 1 : Math.floor(seconds("FLOOD_MEASURE_CLIENTS", 64));
   const menu = await customerMenu(socketPath, seeded);
 
   const seller = new Client(base, seeded.seller);
@@ -417,15 +474,19 @@ async function windowStep(name: string, seededFile: string, socketPath: string, 
   await till(warmupFrom, warmupFrom + warmupS * 1000);
 
   let flooder: ReturnType<typeof startFlood> | undefined;
-  if (name.startsWith("flood")) {
-    const requests = control()
+  if (burst || name.startsWith("flood")) {
+    const mixed = control()
       ? menu.images.map((image) => ({ kind: "photo", path: `/media/${image}` }))
       : interleave(menu);
+    const requests = burst
+      ? BURST_KINDS.map((kind) => mixed.find((request) => request.kind === kind)!)
+      : mixed;
     flooder = startFlood(
       {
         target: control() ? { port } : { socketPath, hostname: seeded.hostname },
         requests,
         clients,
+        ...(burst && { perMinute: BURST_PER_MINUTE }),
       },
       join(outDir, `${name}.flood.json`),
     );
@@ -449,13 +510,18 @@ async function windowStep(name: string, seededFile: string, socketPath: string, 
   };
   if (flooder !== undefined) {
     const flood = await flooder.stop();
-    const photos = control() ? menu.images.length : 2 * menu.images.length;
-    result.flood = { ...flood, clients, photos, pages: control() ? 0 : menu.dishes.length + 1 };
+    const photos = burst ? 0 : control() ? menu.images.length : 2 * menu.images.length;
+    const pages = burst || control() ? 0 : menu.dishes.length + 1;
+    result.flood = { ...flood, clients, photos, pages };
   }
   writeFileSync(join(outDir, `${name}.json`), JSON.stringify(result));
 }
 
-/** The 400 customer photo paths with the 201 pages between them, so every photo is asked early. */
+/**
+ * The 400 customer photo paths with the 201 pages between them, so every photo is asked early. The
+ * 16 orders a round stay under the box's 300 a minute with 64 clients: it serves at most 120 photos
+ * and pages a second, and a refused client waits at least one. Past 300, clients wait out the minute.
+ */
 function interleave(menu: Awaited<ReturnType<typeof customerMenu>>) {
   const photos = menu.images.flatMap((image) => {
     const { list, detail } = menu.snapshot.photoUrls[image]!;
@@ -470,20 +536,30 @@ function interleave(menu: Awaited<ReturnType<typeof customerMenu>>) {
         { kind: "live", path: "/_order/api/live/" + menu.zoneId },
         { kind: "check", path: "/_order/api/check", check: menu.check },
       );
+    if (menu.collect && i % 25 === 5)
+      requests.push(
+        { kind: "collect-live", path: "/_order/api/live/collect" },
+        { kind: "collect-check", path: "/_order/api/check", check: menu.collect },
+        { kind: "order", path: "/_order/api/orders", check: menu.collect },
+      );
     if (i % 2 === 1) requests.push({ kind: "page", path: pages[(i - 1) / 2]! });
   });
   for (const path of pages.slice(photos.length / 2)) requests.push({ kind: "page", path });
   return requests;
 }
 
+const COLLECTION = ["collect-live", "collect-check", "order"];
+
 interface Check {
-  pass: string;
+  pass?: string;
   body: string;
 }
 interface FloodPlan {
   target: Target;
   requests: { kind: string; path: string; check?: Check }[];
   clients: number;
+  /** Instead of looping, each request in turn is sent this often, evenly, over a minute of its own. */
+  perMinute?: number;
 }
 
 /** The flood in its own process, so its event loop never delays the till's timings. */
@@ -547,23 +623,38 @@ async function flood(planFile: string, resultFile: string) {
   const client = keepAliveClient(plan.target);
   const result: FloodResult = { window, counts: {}, ok: {}, firstOk: {}, errors: {} };
   const within = (at: number) => at >= from && at <= to;
+  const orders: NonNullable<FloodResult["orders"]> = (result.orders = {});
+  const took: NonNullable<FloodResult["took"]> = (result.took = {});
   let next = 0;
   let stopping = false;
-  const loop = async () => {
-    while (!stopping) {
-      const { kind, path, check } = plan.requests[next++ % plan.requests.length]!;
+  const loop = async (once?: FloodPlan["requests"][number]) => {
+    do {
+      const { kind, path, check: asked } = once ?? plan.requests[next++ % plan.requests.length]!;
+      const id = kind === "order" ? crypto.randomUUID() : undefined;
+      const check =
+        id && asked
+          ? { body: JSON.stringify({ ...JSON.parse(asked.body), submissionId: id }) }
+          : asked;
+      if (id) orders[id] = "unanswered";
+      const started = performance.now();
       try {
         const { status, headers, body } = await client.get(path, check);
         if (check && status === 200) {
-          const quote = JSON.parse(body.toString("utf8"));
-          if (quote.total !== "5.00" || quote.differences.length)
-            throw new Error("Unexpected quote " + body.toString("utf8"));
+          const reply = JSON.parse(body.toString("utf8"));
+          if (
+            id
+              ? reply.order.total !== "5.00" || reply.order.state !== "waiting_for_payment"
+              : reply.total !== "5.00" || reply.differences.length
+          )
+            throw new Error("Unexpected reply " + body.toString("utf8"));
         }
         const at = Date.now();
         if (stopping) return;
+        if (id) orders[id] = status;
         if (within(at)) {
           const counts = (result.counts[kind] ??= {});
           counts[status] = (counts[status] ?? 0) + 1;
+          if (COLLECTION.includes(kind)) (took[kind] ??= []).push(performance.now() - started);
           if (status === 200) {
             result.ok[kind] = (result.ok[kind] ?? 0) + 1;
             if (kind === "photo") result.firstOk[path] ??= at;
@@ -577,17 +668,50 @@ async function flood(planFile: string, resultFile: string) {
         }
       } catch (error) {
         if (stopping) return;
+        if (id) orders[id] = "error";
         if (!within(Date.now())) continue;
-        const key = (error as { code?: string }).code ?? String(error).slice(0, 80);
+        const cause = (error as { code?: string }).code ?? String(error).slice(0, 80);
+        const key = COLLECTION.includes(kind) ? `${kind}: ${cause}` : cause;
         result.errors[key] = (result.errors[key] ?? 0) + 1;
       }
-    }
+    } while (!stopping && !once);
   };
-  for (let i = 0; i < plan.clients; i++) void loop();
+  // Waiting for a signal does not keep a process alive once a burst's last reply is in.
+  setInterval(() => {}, 1000);
+  const { perMinute } = plan;
+  if (perMinute) {
+    const onTime: Record<string, number> = (result.onTime = {});
+    for (const [minute, request] of plan.requests.entries())
+      for (let i = 0; i < perMinute; i++) {
+        const due = from + (minute + i / perMinute) * 60_000;
+        await sleep(Math.max(0, due - Date.now()));
+        if (Date.now() - due <= BURST_LATE_MS)
+          onTime[request.kind] = (onTime[request.kind] ?? 0) + 1;
+        void loop(request);
+      }
+  } else for (let i = 0; i < plan.clients; i++) void loop();
   await stopped;
   stopping = true;
   writeFileSync(resultFile, JSON.stringify(result));
   client.close();
+}
+
+/** Saves the collection orders' submission ids and the number scheduled, once the server stops. */
+async function held(venueDir: string, outDir: string) {
+  const store = await openVenueDatabase(venueDir);
+  try {
+    const [ids, scheduled] = await store.venue.withReadTransaction(async (tx) => [
+      await tx
+        .select({ id: serviceCommands.submissionId })
+        .from(serviceCommands)
+        .where(eq(serviceCommands.kind, "guest.collection")),
+      await tx.select({ id: collectionSchedule.orderId }).from(collectionSchedule),
+    ]);
+    const file = join(outDir, "orders-held.json");
+    writeFileSync(file, JSON.stringify({ ids: ids.map(({ id }) => id), orders: scheduled.length }));
+  } finally {
+    await store.close();
+  }
 }
 
 type Verdict = "PASS" | "FAIL" | "no samples" | "info" | "VALID" | "INVALID";
@@ -617,6 +741,7 @@ function report(outDir: string) {
     const quiet = windows[pair]!;
     const loud = windows[pair + 1]!;
     const flooded = loud.flood!;
+    const burst = loud.name === "burst";
     const windowS = (loud.to - loud.from) / 1000;
     // A file without the flood's own window counted answers over the flood's whole life.
     const wholeFlood = flooded.window === undefined;
@@ -625,11 +750,17 @@ function report(outDir: string) {
     const drawnAt = allDrawn ? Math.max(...firsts) : loud.to;
     const phases = control()
       ? [{ label: "whole window", from: loud.from, to: loud.to }]
-      : [
-          { label: "drawing phase", from: loud.from, to: drawnAt },
-          { label: "after drawing", from: drawnAt, to: loud.to },
-        ];
-    if (!control()) {
+      : burst
+        ? BURST_KINDS.map((kind, i) => ({
+            label: kind + " minute",
+            from: loud.from + i * 60_000,
+            to: loud.from + (i + 1) * 60_000,
+          }))
+        : [
+            { label: "drawing phase", from: loud.from, to: drawnAt },
+            { label: "after drawing", from: drawnAt, to: loud.to },
+          ];
+    if (!control() && !burst) {
       drawing.sales += ms(inPhase(loud.sales, loud.from, drawnAt)).length;
       drawing.pictures += ms(inPhase(loud.pictures, loud.from, drawnAt)).length;
     }
@@ -666,14 +797,34 @@ function report(outDir: string) {
         });
       }
     const answered = (flooded.ok.page ?? 0) + (flooded.ok.photo ?? 0);
-    if (guest())
-      for (const kind of ["live", "check"])
+    if (guest() && !burst)
+      for (const kind of ["live", "check", ...COLLECTION])
         valid(
           loud.name + " successful " + kind,
           flooded.ok[kind] ?? 0,
           "> 0",
           (flooded.ok[kind] ?? 0) > 0,
         );
+    for (const kind of burst ? BURST_KINDS : guest() ? COLLECTION : []) {
+      const onTime = flooded.onTime?.[kind] ?? 0;
+      const { 200: ok = 0, 429: refused = 0, ...others } = flooded.counts[kind] ?? {};
+      if (burst) {
+        const limit = `= ${BURST_PER_MINUTE}`;
+        const all = (count: number) => count === BURST_PER_MINUTE;
+        valid(`burst ${kind}: sent ≤ ${BURST_LATE_MS} ms late`, onTime, limit, all(onTime));
+        const measure = `burst ${kind}: answered 200 within the window`;
+        rows.push({ measure, value: ok, limit, result: all(ok) ? "PASS" : "FAIL" });
+      }
+      const errors = Object.entries(flooded.errors).filter(([key]) => key.startsWith(kind + ":"));
+      const took = flooded.took?.[kind] ?? [];
+      info.push({
+        measure: `${loud.name} ${kind}: answered 200 / refused 429 / failed; p50, p95 and longest reply (ms)`,
+        value: `${ok} / ${refused} / ${JSON.stringify({ ...others, ...Object.fromEntries(errors) })}; ${round(percentile(took, 0.5))}, ${round(percentile(took, 0.95))}, ${round(took.reduce((a, b) => Math.max(a, b), 0))}`,
+        limit: "—",
+        result: "info",
+      });
+    }
+    if (burst) continue;
     const span = wholeFlood
       ? "over the whole flood (file predates in-window counts)"
       : "within the window";
@@ -731,6 +882,27 @@ function report(outDir: string) {
     limit: "= 0",
     result: saleFailures.length === 0 ? "PASS" : "FAIL",
   });
+  if (guest()) {
+    const box = JSON.parse(readFileSync(join(outDir, "orders-held.json"), "utf8")) as {
+      ids: string[];
+      orders: number;
+    };
+    const sent = Object.assign({}, ...windows.map((w) => w.flood?.orders ?? {})) as NonNullable<
+      FloodResult["orders"]
+    >;
+    const ids = new Set(box.ids);
+    const answered = Object.keys(sent).filter((id) => sent[id] === 200);
+    const edge = box.ids.filter((id) => sent[id] === "unanswered").length;
+    const lost = answered.filter((id) => !ids.has(id)).length;
+    const extra = box.ids.filter((id) => sent[id] !== 200 && sent[id] !== "unanswered");
+    const agree = lost === 0 && extra.length === 0 && box.orders === box.ids.length;
+    rows.push({
+      measure: `Orders the box holds: ${box.orders}; orders answered 200: ${answered.length}; held but unanswered when a flood stopped: ${edge}`,
+      value: `${lost} answered but not held; ${extra.length} held after another answer ${JSON.stringify(extra.map((id) => sent[id] ?? "never sent"))}`,
+      limit: "0 of each",
+      result: agree ? "PASS" : "FAIL",
+    });
+  }
   for (const w of windows) {
     const failed = w.pictures.filter((s) => !s.ok);
     const statuses: Record<string, number> = {};
@@ -818,9 +990,23 @@ function report(outDir: string) {
     "",
     "A flood value over its limit, computed from the same span of the quiet window before it (timed",
     "from each window's start, after the same warm-up), shows FAIL; any FAIL makes the run FAIL, and",
-    "any INVALID row makes it INVALID whatever the rows show. Till picture failures and the flood's",
-    "counts are information only.",
+    "any INVALID row makes it INVALID whatever the rows show. Till picture failures and the rows",
+    "marked info are information only.",
     "",
+    ...(guest()
+      ? [
+          "Orders held are read from the box's database after the last window and matched to the replies",
+          "by submission id, over each flood's whole life. The only orders that row allows without a reply",
+          "are those still waiting for one when their flood was stopped. Nothing is paid or emailed.",
+          ...(windows.at(-1)!.name === "burst"
+            ? [
+                "The burst is not part of that closed loop: one sender's requests, each due 125 ms after the",
+                "last, on a host allowing 600 of each a minute, not 300.",
+              ]
+            : []),
+          "",
+        ]
+      : []),
   ].join("\n");
   writeFileSync(
     join(outDir, "flood-report.json"),
@@ -838,10 +1024,11 @@ if (command === "seed" && args.length === 5)
 else if (command === "window" && args.length === 4)
   await windowStep(args[0]!, args[1]!, args[2]!, args[3]!);
 else if (command === "flood" && args.length === 2) await flood(args[0]!, args[1]!);
+else if (command === "held" && args.length === 2) await held(args[0]!, args[1]!);
 else if (command === "report" && args.length === 1) report(args[0]!);
 else {
   console.error(
-    "usage: flood-measure.ts seed <dev env file> <state folder> <stand-in ready file> <hostname> <seeded.json> | window <name> <seeded.json> <customer socket> <results> | flood <plan file> <result file> (started by window) | report <results>",
+    "usage: flood-measure.ts seed <dev env file> <state folder> <stand-in ready file> <hostname> <seeded.json> | window <name> <seeded.json> <customer socket> <results> | flood <plan file> <result file> (started by window) | held <venue folder> <results> | report <results>",
   );
   process.exitCode = 2;
 }

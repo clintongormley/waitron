@@ -4,7 +4,10 @@
 # flood, each FLOOD_MEASURE_WINDOW_S (300) after FLOOD_MEASURE_WARMUP_S (60) of the till alone, with
 # FLOOD_MEASURE_CLIENTS (64) flooding. FLOOD_MEASURE_MODE=control floods the trading port's original
 # photos instead, in one quiet and one flood window, to show the measurement can see a slowdown.
-# FLOOD_MEASURE_MODE=guest adds availability reads and basket checks on the disposable table host.
+# FLOOD_MEASURE_MODE=guest adds availability reads and basket checks on the disposable table host,
+# and unpaid collection orders, which it counts in the database at the end. Its last pair, quiet-3 and
+# burst, is 125 seconds each whatever FLOOD_MEASURE_WINDOW_S says: 480 orders are sent evenly over a
+# minute and then 480 checks, on a host that allows 600; FLOOD_MEASURE_BURST=off leaves the pair out.
 set -euo pipefail
 
 if [ "$#" -ne 1 ]; then
@@ -13,6 +16,10 @@ if [ "$#" -ne 1 ]; then
 fi
 mkdir -p "$1"
 RESULTS="$(cd -P "$1" && pwd)"
+if [ -e "$RESULTS/quiet-1.json" ]; then
+  echo "$RESULTS already holds an earlier run's results; choose another folder" >&2
+  exit 2
+fi
 SERVER_DIR="$(cd -P "$(dirname "$0")/../.." && pwd)"
 REPO="$(cd -P "$SERVER_DIR/../.." && pwd)"
 PORT="${FLOOD_MEASURE_PORT:-18680}"
@@ -154,8 +161,13 @@ start_server() {
 # Pictures are drawn once and then served from memory, so every window starts on a fresh server.
 WINDOWS="quiet-1 flood-1 quiet-2 flood-2"
 [ "${FLOOD_MEASURE_MODE:-}" = control ] && WINDOWS="quiet-1 flood-1"
+if [ "${FLOOD_MEASURE_MODE:-}" = guest ] && [ "${FLOOD_MEASURE_BURST:-}" != off ]; then
+  WINDOWS="$WINDOWS quiet-3 burst"
+fi
 DRIVER_STATUS=0
+unset FLOOD_MEASURE_COLLECTION_PER_MINUTE
 for name in $WINDOWS; do
+  if [ "$name" = burst ]; then export FLOOD_MEASURE_COLLECTION_PER_MINUTE=600; fi
   echo "== $name: starting the server"
   start_server || { DRIVER_STATUS=1; break; }
   "$TSX" scripts/a1751/flood-measure.ts window "$name" "$SCRATCH/seeded.json" "$CUSTOMER_SOCKET" "$RESULTS" ||
@@ -165,6 +177,9 @@ for name in $WINDOWS; do
   [ "$DRIVER_STATUS" -eq 0 ] || break
 done
 
+if [ "$DRIVER_STATUS" -eq 0 ] && [ "${FLOOD_MEASURE_MODE:-}" = guest ]; then
+  "$TSX" scripts/a1751/flood-measure.ts held "$WAITRON_VENUE_DIR" "$RESULTS" || DRIVER_STATUS=$?
+fi
 [ "$DRIVER_STATUS" -ne 0 ] || "$TSX" scripts/a1751/flood-measure.ts report "$RESULTS" || DRIVER_STATUS=$?
 cp "$SCRATCH/server.log" "$SCRATCH/stand-in.log" "$RESULTS/" || true
 exit "$DRIVER_STATUS"
