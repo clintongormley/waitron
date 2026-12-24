@@ -42,8 +42,8 @@ beforeAll(async () => {
   template = venue.directory;
 }, 120_000);
 afterAll(async () => {
-  await rm(root, { recursive: true, force: true });
-  await rm(template, { recursive: true, force: true });
+  if (root !== undefined) await rm(root, { recursive: true, force: true });
+  if (template !== undefined) await rm(template, { recursive: true, force: true });
 });
 
 /** One server in setup mode, whose own clock is `off` from the true time `at`. */
@@ -229,16 +229,19 @@ async function matches(
   let same = 0;
   for (const second of SECONDS) {
     const a = await box(START + second * 1000, offs[0]);
-    const b = await box(START + second * 1000, offs[1]);
     try {
-      const [first, next] = await run(a, b, (ms) => {
-        a.clock.advance(ms);
-        b.clock.advance(ms);
-      });
-      if (first === next) same++;
+      const b = await box(START + second * 1000, offs[1]);
+      try {
+        const [first, next] = await run(a, b, (ms) => {
+          a.clock.advance(ms);
+          b.clock.advance(ms);
+        });
+        if (first === next) same++;
+      } finally {
+        await b.close();
+      }
     } finally {
       await a.close();
-      await b.close();
     }
   }
   return same;

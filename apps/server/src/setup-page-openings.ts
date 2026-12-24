@@ -14,7 +14,8 @@ const SETUP_PAGE_OPENINGS = ["/", "/setup-api/discovery"];
  */
 export function mountSetupPageOpenings(app: Hono, nameWait: NameWait): void {
   app.on("GET", SETUP_PAGE_OPENINGS, async (c, next) => {
-    nameWait.restart();
+    // A HEAD request runs this handler too, and opens no page.
+    if (c.req.method === "GET") nameWait.restart();
     await next();
     c.header("Cache-Control", "no-store");
   });

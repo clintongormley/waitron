@@ -466,7 +466,7 @@ it("claims development Live and activates from Review with no certificate or ema
   expect(requests.filter((r) => r.path.endsWith("/fiscal-test"))).toEqual([]);
 });
 
-it("asks the box for discovery when it loads, and never again up to Provision", async () => {
+it("with no venue name pending, asks the box for discovery once, when it loads, and not at Provision", async () => {
   const { app, requests } = await mountLive({ developmentMode: true });
   const openings = () => requests.filter((r) => r.path === "/setup-api/discovery").length;
   await liveVenue(app);

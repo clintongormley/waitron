@@ -1170,7 +1170,7 @@ it.each([
   f.at(at(box), 0);
   expect(await f.run(setup)).toEqual({ status: "waiting", targetMs: at(target), remainingMs });
 });
-it("every setup wait over a minute of box readings lies in (90 000, 150 000]", async () => {
+it("every setup wait with no page opening known lies in (90 000, 150 000]", async () => {
   for (let index = 0; index < 600; index++) {
     const f = fixture();
     const box = at("2026-10-24T09:00:00Z") + index * 100 + (index % 7);
@@ -1357,16 +1357,34 @@ function pagedBox(action: "setup" | "restore" | "conflict-switch", off = 0) {
   const f = fixture();
   let t = 0;
   let opened: number | undefined;
-  const engine = createHourSelection({
-    withState: f.store,
-    read: async () => f.facts,
-    monotonicNow: () => t,
-    setupWaitedMs: () => (opened === undefined ? undefined : t - opened),
-  });
+  let beforeWrite: (() => void) | undefined;
+  const create = () =>
+    createHourSelection({
+      withState: (event, run) =>
+        f.store(event, (state) =>
+          run({
+            ...state,
+            async replace(next, kind) {
+              const act = beforeWrite;
+              beforeWrite = undefined;
+              act?.();
+              await state.replace(next, kind);
+            },
+          }),
+        ),
+      read: async () => f.facts,
+      monotonicNow: () => t,
+      setupWaitedMs: () => (opened === undefined ? undefined : t - opened),
+    });
+  let engine = create();
   const event = { ...binding, action };
-  const ask = async (at: number) => {
+  /** The box's clock reads `drift` ms further ahead than its steady clock would have it. */
+  const read = (at: number, drift: number) => {
     t = at;
-    f.at(at + off, at, at + Math.sign(off) * Math.max(0, Math.abs(off) - 30_000));
+    f.at(at + off + drift, at, at + Math.sign(off) * Math.max(0, Math.abs(off) - 30_000));
+  };
+  const ask = async (at: number, drift = 0) => {
+    read(at, drift);
     return withOperationAuthority(event, "administrator", (authority) =>
       engine.select({ binding: event, authority, comparisonId: "comparison", confirmed: true }),
     );
@@ -1375,6 +1393,29 @@ function pagedBox(action: "setup" | "restore" | "conflict-switch", off = 0) {
     ask,
     open(at: number) {
       opened = at;
+    },
+    /** The page is opened at `at` while the next write is awaited, which ends 5 ms later. */
+    openDuringNextWrite(at: number) {
+      beforeWrite = () => {
+        opened = at;
+        t = at + 5;
+      };
+    },
+    failNextWrite() {
+      beforeWrite = () => {
+        throw new Error("write failed");
+      };
+    },
+    /** A new server process, which knows of no opening. */
+    restart() {
+      opened = undefined;
+      engine = create();
+    },
+    preview(at: number) {
+      read(at, 0);
+      return withOperationAuthority(event, "administrator", (authority) =>
+        engine.preview({ binding: event, authority }),
+      );
     },
     /** Presses, waits as long as each countdown says, and answers the code and when it came. */
     async press(at: number) {
@@ -1507,4 +1548,90 @@ it.each([
 
 it("a code forgotten without restarting the count can be repeated", async () => {
   expect(await secondTry("setup", "setup", "before both", 0)).toBeGreaterThan(0);
+});
+
+const MINUTE = 60_000;
+/** A setup whose countdown, saved at `instant`, ends a minute later: an opening 1 ms later would
+ * have ended it two minutes later. */
+async function savedCountdown() {
+  const box = pagedBox("setup");
+  box.open(instant - 30_001);
+  expect(await box.ask(instant)).toMatchObject({ targetMs: instant + MINUTE });
+  return box;
+}
+
+it.each([2, -2])(
+  "a countdown keeps its end while the page is not opened again, the box's clock drifting %i ms",
+  async (drift) => {
+    const box = await savedCountdown();
+    for (const seconds of [1, 30, 59])
+      expect(await box.ask(instant + seconds * 1000, drift)).toMatchObject({
+        status: "waiting",
+        targetMs: instant + MINUTE,
+      });
+    expect(await box.ask(instant + MINUTE + 2, drift)).toMatchObject({ status: "selected" });
+  },
+);
+
+it.each([0, 2, -2])(
+  "an opening after a countdown was saved moves its end once, the box's clock drifting %i ms",
+  async (drift) => {
+    const box = await savedCountdown();
+    await box.ask(instant + 5_000, drift);
+    box.open(instant + 29_999);
+    for (const seconds of [40, 50, 100])
+      expect(await box.ask(instant + seconds * 1000, drift)).toMatchObject({
+        status: "waiting",
+        targetMs: instant + 2 * MINUTE + (drift === 2 ? MINUTE : 0),
+      });
+  },
+);
+
+it.each<[string, (box: Awaited<ReturnType<typeof savedCountdown>>) => Promise<unknown> | void]>([
+  ["at the very reading the countdown was saved at", (box) => box.open(instant)],
+  [
+    "after a restart",
+    (box) => {
+      box.restart();
+      box.open(instant + 10_000);
+    },
+  ],
+  [
+    "after a restart, then a preview",
+    async (box) => {
+      box.restart();
+      box.open(instant + 10_000);
+      expect(await box.preview(instant + 11_000)).toMatchObject({ targetMs: instant + MINUTE });
+    },
+  ],
+  [
+    "then a preview, with no restart",
+    async (box) => {
+      box.open(instant + 10_000);
+      expect(await box.preview(instant + 11_000)).toMatchObject({ targetMs: instant + MINUTE });
+    },
+  ],
+  [
+    "then a press whose write failed",
+    async (box) => {
+      box.open(instant + 10_000);
+      box.failNextWrite();
+      await expect(box.ask(instant + 11_000)).rejects.toThrow("write failed");
+    },
+  ],
+])("an opening %s still moves a saved countdown's end", async (_name, then) => {
+  const box = await savedCountdown();
+  await then(box);
+  expect(await box.ask(instant + 20_000)).toMatchObject({
+    status: "waiting",
+    targetMs: instant + 2 * MINUTE,
+  });
+});
+
+it("an opening while a countdown is being saved moves its end at the next press", async () => {
+  const box = pagedBox("setup");
+  box.open(instant - 30_001);
+  box.openDuringNextWrite(instant + 10);
+  expect(await box.ask(instant)).toMatchObject({ targetMs: instant + MINUTE });
+  expect(await box.ask(instant + 20_000)).toMatchObject({ targetMs: instant + 2 * MINUTE });
 });
