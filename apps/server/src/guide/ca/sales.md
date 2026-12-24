@@ -7,7 +7,7 @@ i la retirada que vas desar.
 Si no es carrega un informe, tria **Torna-ho a provar**. Si tampoc no es carreguen els recomptes,
 tria **Torna-ho a provar** a **Historial de tancaments de calaix** per tornar-los a consultar.
 
-L’avís compta tots els comptes pagats de més que encara estan pendents. A **Pagat de més, pendent de resoldre** pots veure els que vas obrir els dies seleccionats.
+**Pagat de més** s’obre a **Pendent de resoldre** i mostra tots els comptes pendents, siguin quines siguin les dates que triïs. A **Estat**, tria **Deixat de propina** per veure qui va deixar l’import de més com a propina i quant en queda després de les devolucions als comptes dels dies seleccionats. Tria **Tots** per veure tots dos grups amb totals separats.
 
 Obre un compte tancat de la llista per conservar tot l’import pagat de més com a propina o retornar-ne una part o tot a una targeta. Fes la devolució a una targeta cada vegada. Si vas fer servir un datàfon independent, fes-hi la devolució abans de confirmar-la aquí. Per tornar diners en efectiu, fes servir la caixa.
 

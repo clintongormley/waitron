@@ -749,6 +749,173 @@ describe("dashboard-sales-screen", () => {
     );
   });
 
+  it("separates waiting money and kept tips on the same bill across dates and visits", async () => {
+    setLocale("en-GB");
+    const before = location.href;
+    history.replaceState(null, "", "/sales");
+    onTestFinished(() => history.replaceState(null, "", before));
+    const waiting = {
+      billId: "seven",
+      tableName: "Table 7",
+      billName: null,
+      billNumber: 1,
+      orderNumber: 21,
+      day: "2026-12-22",
+      amount: "12.00",
+    };
+    const overpaid = {
+      count: 1,
+      allIssued: true,
+      total: "12.00",
+      rows: [waiting, { ...waiting, keptBy: "Marta", amount: "3.15" }],
+    };
+    const api = stubApi({
+      getOrder: vi.fn().mockRejectedValue({ code: "working_order.not_found" }),
+      getDailyClose: vi.fn().mockResolvedValue({ ...close, overpaid }),
+      getSalesPeriod: vi.fn().mockResolvedValue({ ...period, overpaid }),
+    });
+    const mount = async () => {
+      const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", {
+        api,
+        reportDay: "2026-12-22",
+      });
+      await flush(el);
+      return el;
+    };
+    const el = await mount();
+    const root = el.shadowRoot!;
+    const list = () => reportRoot(root, "overpaid");
+    const body = () => list().querySelector("tbody")?.textContent;
+    const total = () => list().querySelector("tfoot")?.textContent?.replace(/\s/g, " ");
+    expect(body()).toContain("Not settled");
+    expect(body()).not.toContain("Marta");
+    expect(total()).toContain("€12.00");
+    expect(root.querySelector("wt-banner[tone=warning] + h2")?.textContent).toBe("Overpaid");
+    expect(root.querySelector("[data-test=overpaid-table] + wt-date-range-filter")).toBeTruthy();
+    expect(parseFloat(getComputedStyle(root.querySelector(".pickers")!).marginTop)).toBeGreaterThan(
+      0,
+    );
+    list().querySelector<HTMLElement>(".filters-trigger")!.click();
+    await flush(el);
+    const choice = list().querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+      'wt-combobox[data-filter="status"]',
+    )!;
+    expect(choice.options.map((option) => option.label.replace(/\s/g, " "))).toEqual([
+      "All",
+      "Not settled",
+      "Kept as tip · 22 Dec 2026",
+    ]);
+    choice.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "kept" } }));
+    await flush(el);
+    expect(body()).toContain("Kept as tip by Marta");
+    expect(body()).not.toContain("Not settled");
+    expect(total()).toContain("€3.15");
+    await setDate(el, "to", "2026-12-23");
+    await flush(el);
+    expect(body()).toContain("Marta");
+    expect(body()).not.toContain("Not settled");
+    await userEvent.click(page.elementLocator(list().querySelector("tbody a[href]")!));
+    await expect.poll(() => location.pathname).toBe("/sales/order/seven");
+    const detail = root.querySelector("dashboard-order-detail-dialog")!;
+    await userEvent.click(
+      page.elementLocator(detail.shadowRoot!.querySelector('wt-button[slot="cancel"]')!),
+    );
+    await expect.poll(() => location.pathname).toBe("/sales");
+    expect(body()).toContain("Marta");
+    expect(body()).not.toContain("Not settled");
+    expect(total()).toContain("€3.15");
+    (list().host as HTMLElementTagNameMap["wt-data-table"]).clearFilters();
+    await flush(el);
+    expect(list().querySelectorAll("tbody tr")).toHaveLength(2);
+    expect(total()).toContain("Not settled");
+    expect(total()).toContain("Kept as tip · 22 – 23 Dec 2026");
+    expect(total()).toContain("€12.00");
+    expect(total()).toContain("€3.15");
+    expect(total()).not.toContain("€15.15");
+    list().querySelector<HTMLElement>(".columns-trigger")!.click();
+    await flush(el);
+    const hide = list().querySelector<HTMLElement>('[data-column-row="status"] .eye-toggle');
+    expect(hide).toBeTruthy();
+    hide!.click();
+    await flush(el);
+    el.remove();
+    const reopened = await mount();
+    const fresh = reportRoot(reopened.shadowRoot!, "overpaid");
+    expect(fresh.querySelectorAll("tbody tr")).toHaveLength(1);
+    expect(fresh.querySelector("tbody")?.textContent).toContain("€12.00");
+    expect(fresh.querySelector("thead")?.textContent).not.toContain("Status");
+    expect(fresh.querySelector("tbody")?.textContent).not.toContain("Marta");
+  });
+
+  it("fits the Spanish amounts on a phone", async () => {
+    setLocale("es-ES");
+    const row = {
+      billId: "seven",
+      tableName: "Table 7",
+      billName: null,
+      billNumber: 1,
+      orderNumber: 21,
+      day: "2026-12-19",
+      amount: "12.00",
+    };
+    const overpaid = {
+      count: 1,
+      allIssued: true,
+      total: "12.00",
+      rows: [
+        row,
+        {
+          ...row,
+          day: "2026-12-22",
+          billId: "two",
+          tableName: "Table 2",
+          keptBy: "Marta",
+          amount: "3.15",
+        },
+      ],
+    };
+    const api = stubApi({ getDailyClose: vi.fn().mockResolvedValue({ ...close, overpaid }) });
+    const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
+    el.style.width = "358px";
+    await flush(el);
+    const list = reportRoot(el.shadowRoot!, "overpaid");
+    (list.host as HTMLElementTagNameMap["wt-data-table"]).clearFilters();
+    await flush(el);
+    await document.fonts.ready;
+    expect(
+      list.querySelector("tbody tr td:last-child")!.getBoundingClientRect().right,
+    ).toBeLessThanOrEqual(list.host.getBoundingClientRect().right + 1);
+  });
+
+  it("keeps the filter available when only a fully refunded kept tip remains", async () => {
+    setLocale("en-GB");
+    const overpaid = {
+      ...close.overpaid,
+      rows: [
+        {
+          billId: "one",
+          tableName: null,
+          billName: null,
+          billNumber: null,
+          orderNumber: 1,
+          day: "2026-12-22",
+          amount: "0.00",
+          keptBy: "Ana",
+        },
+      ],
+    };
+    const api = stubApi({ getDailyClose: vi.fn().mockResolvedValue({ ...close, overpaid }) });
+    const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
+    await flush(el);
+    const table = reportRoot(el.shadowRoot!, "overpaid");
+    expect(table.textContent).toContain("Nothing matches your search or filters.");
+    expect(table.querySelector("tfoot")).toBeNull();
+    (table.host as HTMLElementTagNameMap["wt-data-table"]).clearFilters();
+    await flush(el);
+    expect(table.querySelector("tbody")?.textContent).toContain("Kept as tip by Ana");
+    expect(table.querySelector("tbody")?.textContent).toContain("€0.00");
+  });
+
   it("shows overpaid bills by day and period, without explanations under the figures", async () => {
     setLocale("en-GB");
     const before = location.href;

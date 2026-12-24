@@ -70,5 +70,5 @@ it("uses the Galician balance wording in both sales labels", async () => {
   const { galicianSales: gl } = await import("../i18n/strings/sales-gl.js");
   const balance = billMoneyWords("gl-ES")["bill_pay.overpaid"];
   expect(gl["sales.overpaid"]).toBe(balance);
-  expect(gl["sales.overpaid_title"].split(", ")).toEqual([balance, expect.stringMatching(/\S/)]);
+  expect(gl["sales.overpaid_title"]).toBe(balance);
 });

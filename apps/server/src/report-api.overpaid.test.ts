@@ -7,6 +7,8 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { startManagementSession } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
+import { mountOrdersApi } from "./orders-api.js";
+import { testTradingAdmission } from "./testing/trading-admission.js";
 import { mountReportApi } from "./report-api.js";
 import {
   provisionBillVenue,
@@ -283,6 +285,48 @@ it("leaves advances and underpaid bills out of the extra held at cutover", async
   expect(kept.status, JSON.stringify(kept.json)).toBe(200);
   expect(await report("2026-11-22")).toMatchObject({
     overpaid: { ...settled, rows: [{ billId, amount: "6.00", keptBy: expect.any(String) }] },
+  });
+});
+
+it("moves a Dashboard Keep from all waiting days to the day of the meal", async () => {
+  vi.setSystemTime(new Date("2026-11-22T12:00:00Z"));
+  const venue = await provisionBillVenue(suite.db);
+  const { tabId: billId } = await seatedWith(venue, "Croquettes", "Croquettes");
+  await takeCashContribution(venue, billId, "12.00");
+  expect(await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, 2)).toMatchObject({
+    status: 200,
+  });
+  expect((await closeBillOnNextDay(venue, billId)).outcome).toMatchObject({ kind: "issued" });
+  const report = await dailyReport(venue);
+  expect((await report("2026-11-23")).overpaid).toMatchObject({ count: 1, total: "2.00" });
+  const { token } = await withTransaction(venue.db, (tx) =>
+    startManagementSession(tx, { method: "password", personId: venue.adminId }),
+  );
+  const app = new Hono();
+  mountOrdersApi(
+    app,
+    {
+      db: venue.db,
+      backend: venue.backend,
+      cfg: venue.cfg,
+      tradingContext: venue.cfg,
+      money: { admission: testTradingAdmission(), clock: clockAtIso("2026-11-23T12:00:00.000Z") },
+      invoiceEmailAvailable: async () => false,
+    },
+    () => {},
+  );
+  const kept = await send(
+    app,
+    `${MANAGEMENT_COOKIE}=${token}`,
+    "POST",
+    `/management-api/orders/${billId}/overpaid/keep-as-tip`,
+    { submissionId: randomUUID(), overpaid: "2.00" },
+  );
+  expect(kept.status, JSON.stringify(kept.json)).toBe(200);
+  expect((await report("2026-11-23")).overpaid).toEqual(settled);
+  expect((await report("2026-11-22")).overpaid).toMatchObject({
+    ...settled,
+    rows: [{ billId, amount: "2.00", keptBy: expect.any(String) }],
   });
 });
 

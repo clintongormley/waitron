@@ -106,6 +106,12 @@ export class SalesScreen extends LitElement {
       .read-kept {
         --wt-floating-refusal-offset: calc(var(--wt-space-4) + 1lh + var(--wt-space-2));
       }
+      wt-data-table[viewKey="waitron.sales.overpaid"] {
+        --wt-table-cell-padding-inline: var(--wt-space-2);
+      }
+      wt-data-table + .pickers {
+        margin-top: var(--wt-space-4);
+      }
       .pickers {
         margin-bottom: var(--wt-space-4);
       }
@@ -575,6 +581,7 @@ export class SalesScreen extends LitElement {
         }}
       ></dashboard-handover-report-warning>
       ${renderOverpaidWarning(this.venueWarning)}
+      ${renderOverpaidBills(this.#overpaid, (this.close ?? this.period)?.overpaid, this.from, this.to)}
       <wt-date-range-filter
         class="pickers"
         heading=${t("reports.business_days")}
@@ -807,7 +814,6 @@ export class SalesScreen extends LitElement {
         ${renderDepartmentTakings(close.departmentTakings, "waitron.sales.departments")}
         ${this.#renderTender(close.cash, close.closureSummary)}
         ${renderCashRefunds(close.cash.cashGivenBackForCardPayments)}
-        ${renderOverpaidBills(this.#overpaid, close.overpaid)}
         ${renderOutsidePayments(close.outsidePayments, close.timeZone)}
         ${this.#renderVat(close.vat)}
         <h2>${t("sales.counts_title")}</h2>
@@ -830,7 +836,7 @@ export class SalesScreen extends LitElement {
   #renderPeriod(period: SalesPeriodDto): TemplateResult {
     return html`
       <div data-test="period">
-        ${renderOverpaidBills(this.#overpaid, period.overpaid)} ${this.#renderVat(period.vat)}
+        ${this.#renderVat(period.vat)}
         <h2>${t("sales.top_sellers_title")}</h2>
         ${renderTopSellers(period.topSellers, this.#topSellerLabels())}
       </div>
