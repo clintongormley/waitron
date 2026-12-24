@@ -129,6 +129,8 @@ Found by running the prototype against all of `orders-sales` and 111 server test
 | `kitchen-print.extras.test.ts:622,623` | `0.15 kg CHIPS` | `150 g CHIPS` |
 | `kitchen-print.test.ts:174,217` | `0.5 kg Octopus` | `500 g Octopus` |
 | `order-group-release.test.ts:770` | `0.375 kg K-HAM` | `375 g K-HAM` |
+| `working-order-pricing.test.ts:136,168` | `+0.15 su Ham`, `+0.45 su Ham` | `+150 g Ham`, `+450 g Ham`. Found by CI: its test unit has the code `kg` and the short name `su`, which no real unit can have since pull request 2 |
+| `kitchen-delete.integration.test.ts:253` | another station's dish, every field listed | the same, with `hardwareUnit: null`. Found by CI |
 
 Files without a folder are in `apps/server/src`. Two fixtures change and keep their checks. `bill-payments-loop.test.ts`, "routes the dish and extra by pickup period…": its 50 g extra is now saved as 0.05 kg, because saved in grams it passed without the unit code. And `kitchen-print.extras.test.ts:287` gives a unit called `ES-g` the code `g`, which no real unit can have since pull request 2; the code goes.
 ## 6. Decisions the design left open
@@ -151,6 +153,7 @@ files:
 - apps/server/src/invoice-document*.ts
 - apps/server/src/invoice-layout*.ts
 - apps/server/src/kept-bill-lines.test.ts
+- apps/server/src/kitchen-delete.integration.test.ts
 - apps/server/src/kitchen-print*.test.ts
 - apps/server/src/kitchen-ticket*.ts
 - apps/server/src/order-group-release.test.ts
@@ -160,6 +163,7 @@ files:
 - apps/server/src/rest-of-order.ts
 - apps/server/src/till-api.fiscal-sale-paths.test.ts
 - apps/server/src/transaction-receipt.ts
+- apps/server/src/working-order-pricing.test.ts
 - docs/backlog.md
 - docs/developers/design-system.md
 - docs/developers/shared-pieces.md
