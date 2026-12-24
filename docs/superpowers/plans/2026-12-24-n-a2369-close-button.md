@@ -87,6 +87,8 @@ notes: `~/waitron-campaign-shared/mockups/2026-12-24-a2369-close-button/NOTES.md
 3. **Day close** (`close-of-day.ts:130`). A Counter order that took a payment and is exactly paid: issued and handed over. At
    0.00 with no payment: left alone, as on main; moved to 1c (watcher). Owing: left alone, as now. The close passes the date: a
    Counter order by its latest payment, or its day's end when only an advance covers it; a table bill by its day's end, as now.
+   - **When it was settled:** the last payment's time, so Bills closed counts it on the day it was paid. An overpaid one keeps its day's end
+     (2 December spec, section 6).
    - **Leave `closeOfDayEnd` as it is.** I removed its Counter exception and `close-of-day.every-path.later-sale-date.test.ts:256` failed.
    - **A dish never made still leaves the bill open** (`:120`), as decided on 19 November. See Later step.
 

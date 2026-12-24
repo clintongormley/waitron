@@ -120,7 +120,7 @@ export async function issueBillAtClose(
   await deps.backend.refuseUntilRecordable(tx, reading);
   const settledAt = new Date(Date.parse(dayEndedAt(rule.venueClock, bill.openedAt)) - 1);
   let invoice: PricedInvoice;
-  let paidInFull: boolean;
+  let standing: ReturnType<typeof issuedBillStanding>;
   try {
     await refuseBillPaymentInFlight(tx, billId, bill.status);
     // A walkout refuses such a bill until staff cancel the dish (D4); once issued it would not.
@@ -132,11 +132,10 @@ export async function issueBillAtClose(
     const figures = await readBillFigures(tx, billId, advances);
     const paid = await readHeld(tx, [billId], advances);
     const owed = stillOwedOf(paid, billId, figures.due);
-    const standing =
+    standing =
       compareDecimal(figures.due, ZERO) < 0 ? "owes" : issuedBillStanding(figures.due, owed);
     const counterOwes = bill.partyId === null && compareDecimal(owed, ZERO) !== 0;
     if ((counterOwes || bill.lines === 0) && standing !== "overpaid") return { kind: "not_due" };
-    paidInFull = standing !== "owes";
     if (standing === "overpaid") {
       if (bill.partyId === null && (await billHasUnsent(tx, billId)))
         return { kind: "left_open", reason: "unsent_dishes" };
@@ -175,6 +174,7 @@ export async function issueBillAtClose(
     if (isAppError(error) && MONEY_MOVING.has(error.code)) return { kind: "money_moving" };
     throw error;
   }
+  const paidInFull = standing !== "owes";
   const total = invoice.priced.total;
   // Unlike Print the bill, a staged delivery that fails or cannot be reserved does not stop the
   // close: nobody is there to hand it to.
@@ -183,11 +183,12 @@ export async function issueBillAtClose(
   await discardDayCloseDraft(tx, billId);
   if (paidInFull) {
     const tenders = partPaymentTenders(await readHeld(tx, [billId]));
+    const atLastPayment = bill.partyId === null && standing === "nothing_owed";
     await settleIssuedOrder(
       tx,
       { workingOrderId: billId, saleId, paid: true, paidInFull: true },
       tenders,
-      settledAt,
+      atLastPayment ? tenders.at(-1)!.settledAt! : settledAt,
       deps.log,
     );
     await finishPaidBill(tx, cfg, billId, bill);

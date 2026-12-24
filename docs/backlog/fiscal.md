@@ -1694,7 +1694,9 @@ Pay finding its saved order already paid, or by the day close, carries the day t
 still holds was accepted. One at 0.00 that an advance covers carries the day its business day ended
 when the 0.00 or the day close comes after that; a free one that took no payment, closed by paying
 0.00, carries the issue date alone. An overpaid one the day close closes carries the earlier of the
-two.) A card
+two. The day close saves an exactly paid one as settled when it was last paid, so Bills closed counts
+it that day, and an overpaid one, like a table bill, as settled at the end of the business day it was
+opened in.) A card
 found later carries roughly when the reader was asked (SumUp's time is the checkout's start), so a
 tap just after midnight still files the earlier day. The owner's answers relayed by the watcher on
 2026-11-15 at 12:12 and 20:59 (lane L `archive/questions-to-2026-11-18.md`): "sale day" for the

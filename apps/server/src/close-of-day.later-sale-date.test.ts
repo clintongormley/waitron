@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { readVenueClock, withTransaction } from "@waitron/db";
+import { computeDailyClose } from "@waitron/reporting";
 import { closeOfDayConfig, issueBillAtClose } from "./close-of-day.js";
 import {
   provisionBillVenue,
@@ -58,6 +59,7 @@ const MON_2200 = "2026-03-16T21:00:00.000Z";
 const MON_2230 = "2026-03-16T21:30:00.000Z";
 const TUE_0500 = "2026-03-17T04:00:00.000Z";
 const TUE_0501 = "2026-03-17T04:01:00.000Z";
+const WED_1200 = "2026-03-18T11:00:00.000Z";
 const THU_0500 = "2026-03-19T04:00:00.000Z";
 const THU_1200 = "2026-03-19T11:00:00.000Z";
 
@@ -151,6 +153,42 @@ describe("a close-of-day ticket's sale date", () => {
       ]);
     },
   );
+
+  it.each([
+    ["exactly, on the day it was paid", "18.00", WED_1200, "2026-03-18"],
+    ["too much, on the day it was opened", "20.00", "2026-03-17T03:59:59.999Z", "2026-03-16"],
+  ])("counts the closed bill of a Counter order paid %s", async (_, paid, settledAt, closedOn) => {
+    const venue = await provisionBillVenue(suite.db);
+    const { zoneId } = await withTransaction(venue.db, (tx) =>
+      offerProducts(tx, { zone: "counter", paidWhen: "ticket_then_pay" }),
+    );
+    const id = await sentCounterOrder(venue, zoneId, ["Tarta"], {
+      opened: MON_2200,
+    });
+    await storeCash(venue, id, paid, WED_1200);
+
+    expect((await closeAt(venue, id, THU_1200, THU_0500)).kind).toBe("issued");
+
+    expect(venue.db.all(sql`select settled_at as at from working_orders where id = ${id}`)).toEqual(
+      [{ at: settledAt }],
+    );
+    const days = { closed: [] as string[], cash: [] as string[], sales: [] as string[] };
+    for (const businessDay of ["2026-03-16", "2026-03-17", "2026-03-18", "2026-03-19"]) {
+      const close = await withTransaction(venue.db, async (tx) =>
+        computeDailyClose(tx, {
+          ...(await readVenueClock(tx)),
+          cutoverChanges: [],
+          nodeIds: [venue.cfg.nodeId],
+          businessDay,
+        }),
+      );
+      if (close.departmentTakings.some((row) => row.billsClosed.count > 0))
+        days.closed.push(businessDay);
+      if (close.cash.tenderTotal !== "0.00") days.cash.push(businessDay);
+      if (close.vat.grossTotal !== "0.00") days.sales.push(businessDay);
+    }
+    expect(days).toEqual({ closed: [closedOn], cash: ["2026-03-18"], sales: ["2026-03-16"] });
+  });
 
   it.each([
     ["days late", THU_1200, THU_0500, "2026-03-17", "2026-03-19"],
