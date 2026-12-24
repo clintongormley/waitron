@@ -1,0 +1,108 @@
+import { randomUUID } from "node:crypto";
+import { sql } from "drizzle-orm";
+import { billPayments } from "@waitron/db";
+import { decimalToCents, decimal } from "@waitron/shared";
+import { inTx, type BillVenue } from "./bill-venue.js";
+import { seedGivenAwayLine } from "./cancel-line.js";
+import { placeOrder } from "./order-writer-fixture.js";
+import { testTradingAdmission } from "./trading-admission.js";
+import { parkOrder } from "../working-order-open.js";
+
+/** The payment a till sends to close a bill that has nothing left to pay. */
+export function closeRequest(fields: Record<string, unknown> = {}) {
+  return {
+    submissionId: randomUUID(),
+    kind: "contribution",
+    amount: "0.00",
+    method: "cash",
+    tendered: "0.00",
+    applied: "0.00",
+    tip: "0.00",
+    ...fields,
+  };
+}
+
+export function openedAt(venue: BillVenue, billId: string, at: string): void {
+  venue.db.run(sql`update working_orders set trusted_opened_at = ${at} where id = ${billId}`);
+}
+
+/** Cash the first till took on the bill at `at`, stored without the closing a payment does. */
+export async function storeCash(
+  venue: BillVenue,
+  billId: string,
+  amount: string,
+  at = new Date().toISOString(),
+): Promise<string> {
+  const cents = decimalToCents(decimal(amount));
+  const [payment] = await inTx(venue, (tx) =>
+    tx
+      .insert(billPayments)
+      .values({
+        workingOrderId: billId,
+        submissionId: randomUUID(),
+        fingerprint: randomUUID(),
+        kind: "contribution",
+        method: "cash",
+        applied: cents,
+        tendered: cents,
+        tip: 0,
+        state: "received",
+        createdAt: at,
+        receivedAt: at,
+        requestedBy: venue.operatorId,
+        source: "device",
+        deviceId: venue.deviceId,
+      })
+      .returning({ id: billPayments.id }),
+  );
+  return payment!.id;
+}
+
+/** A Counter order of one of each named dish in `zoneId`, not sent to the kitchen. */
+export async function heldCounterOrder(
+  venue: BillVenue,
+  zoneId: string,
+  names: string[],
+  opened?: string,
+): Promise<string> {
+  const id = randomUUID();
+  await parkOrder({ db: venue.db }, venue.cfg, {
+    id,
+    lines: names.map((name) => ({ menuItemId: venue.offerFor(name), quantity: "1" })),
+    zoneId,
+    operatorId: venue.operatorId,
+  });
+  if (opened !== undefined) openedAt(venue, id, opened);
+  return id;
+}
+
+/** {@link heldCounterOrder} sent to the kitchen, the lines in `givenAway` made free first. */
+export async function sentCounterOrder(
+  venue: BillVenue,
+  zoneId: string,
+  names: string[],
+  { opened, givenAway = [] }: { opened?: string; givenAway?: number[] } = {},
+): Promise<string> {
+  const id = await heldCounterOrder(venue, zoneId, names, opened);
+  for (const lineNo of givenAway) await seedGivenAwayLine(venue, id, lineNo);
+  const { db, backend, clock } = venue;
+  const deps = { db, backend, clock, admission: testTradingAdmission() };
+  await placeOrder(deps, venue.cfg, id, venue.operatorId);
+  return id;
+}
+
+/** Every record filed for the bill's own sales, oldest first: what it says, and what settled it. */
+export function filedOf(venue: Pick<BillVenue, "db">, billId: string) {
+  return venue.db.all<{
+    number: string;
+    total: number;
+    operationDate: string | null;
+    issueDate: string;
+    tendered: number;
+  }>(sql`
+    select r.num_serie_factura as number, s.total as total,
+      r.fecha_operacion as operationDate, r.fecha_expedicion_factura as issueDate,
+      (select coalesce(sum(t.amount), 0) from tenders t where t.sale_id = s.id) as tendered
+    from verifactu_records r join sales s on s.id = r.sale_id
+    where s.working_order_id = ${billId} order by r.rowid`);
+}

@@ -1,0 +1,405 @@
+import { randomUUID } from "node:crypto";
+import { eq, sql } from "drizzle-orm";
+import { describe, expect, it } from "vitest";
+import { refunds, taxpayer, ticketItems, workingOrderLines } from "@waitron/db";
+import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { createDepartment, createServiceZone } from "@waitron/venue-service";
+import { readBillEditState } from "./bill-editing.js";
+import { issueIfFullyPaid } from "./bill-payment-settlement.js";
+import { settlePendingBillPayments } from "./bill-payments-loop.js";
+import { billRefundFields } from "./testing/bill-payment-fixture.js";
+import {
+  fiscalRecordCount,
+  inTx,
+  provisionBillVenue,
+  refundCashAsManager,
+  seatedWith,
+  send,
+  statusOf,
+  strandedPending,
+  tabWith,
+  takeCashContribution,
+  withTablePayFirst,
+  type BillVenue,
+} from "./testing/bill-venue.js";
+import { seedGivenAwayLine } from "./testing/cancel-line.js";
+import { saveCounterAddition } from "./testing/counter-addition.js";
+import {
+  closeRequest,
+  filedOf,
+  heldCounterOrder,
+  openedAt,
+  sentCounterOrder,
+  storeCash,
+} from "./testing/exactly-paid-fixture.js";
+import { clockAtIso as clockAt } from "./testing/later-sale-date-fixture.js";
+import { printed, reopenInPlace } from "./testing/split-after-print-fixture.js";
+import { testTradingAdmission } from "./testing/trading-admission.js";
+import { offerProducts } from "./testing/zone-offers.js";
+import { gateSeatOnStartClock } from "./start-clock-gate.js";
+import "./errors.js";
+
+// Closing a bill that has nothing left to pay, through the payment route with 0.00.
+let venue: BillVenue;
+/** A Counter zone that sends an order before it is paid, and one that is paid before sending. */
+let sendFirst: string;
+let payFirst: string;
+
+useVenueDb({
+  resetPerTest: false,
+  migrations: migrationOptionsFor(manifestSets(), null),
+  timeoutMs: 60_000,
+  setup: async (db) => {
+    venue = await provisionBillVenue(db);
+    db.run(sql`update device_profiles set capabilities = json_insert(capabilities, '$[#]', 'print-receipt')
+      where name = 'Counter till'`);
+    await inTx(venue, async (tx) => {
+      await tx.update(taxpayer).set({ taxpayerDomicile: "Calle Fiscal 8, Madrid" });
+      sendFirst = (await offerProducts(tx, { zone: "counter", paidWhen: "ticket_then_pay" }))
+        .zoneId;
+      const { id: departmentId } = await createDepartment(tx, { name: "Bakery" });
+      payFirst = (
+        await offerProducts(tx, {
+          zone: { zoneId: (await createServiceZone(tx, { name: "Bakery", departmentId })).id },
+          orderStart: "counter",
+          paidWhen: "prepay",
+        })
+      ).zoneId;
+    });
+  },
+});
+
+function press(billId: string, fields: Record<string, unknown> = {}, app = venue.app) {
+  return send(
+    app,
+    venue.cookie,
+    "POST",
+    `/api/working-orders/${billId}/payments`,
+    closeRequest(fields),
+  );
+}
+
+async function dishesInKitchen(billId: string): Promise<number> {
+  const rows = await venue.db
+    .select({ id: ticketItems.id })
+    .from(ticketItems)
+    .innerJoin(workingOrderLines, eq(workingOrderLines.id, ticketItems.workingOrderLineId))
+    .where(eq(workingOrderLines.workingOrderId, billId));
+  return rows.length;
+}
+
+/** Refused with `refusal`, the bill as it was and nothing filed for it. */
+async function expectRefused(
+  billId: string,
+  answer: Awaited<ReturnType<typeof press>>,
+  refusal: Record<string, unknown>,
+  status = "open",
+) {
+  expect(answer.json).toMatchObject(refusal);
+  expect(answer.status).toBeGreaterThanOrEqual(400);
+  expect(await statusOf(venue, billId)).toBe(status);
+  expect(filedOf(venue, billId)).toEqual([]);
+}
+
+const AMOUNT = { code: "management.request_invalid", params: { field: "amount" } };
+
+describe("closing a bill that has nothing left to pay", () => {
+  it("files a table bill's receipt once, however often it is pressed", async () => {
+    const { tabId } = await seatedWith(venue, "Tarta", "Croquettes");
+    await takeCashContribution(venue, tabId, "18.00");
+    await seedGivenAwayLine(venue, tabId, 2);
+    expect(await statusOf(venue, tabId)).toBe("open");
+    expect(filedOf(venue, tabId)).toEqual([]);
+    const request = { submissionId: randomUUID() };
+
+    const first = await press(tabId, request);
+
+    expect(first).toMatchObject({
+      status: 200,
+      json: {
+        outcome: "settled",
+        balance: { status: "settled", total: "18.00", outstanding: "0.00" },
+        invoice: { total: "18.00" },
+      },
+    });
+    const [record, ...more] = filedOf(venue, tabId);
+    expect(more).toEqual([]);
+    expect(record).toMatchObject({ total: 1800, tendered: 1800, operationDate: null });
+    expect((first.json.invoice as { invoiceNumber: string }).invoiceNumber).toBe(record!.number);
+    for (const again of [request, {}]) {
+      const answer = await press(tabId, again);
+      expect(answer).toMatchObject({
+        status: 200,
+        json: { invoice: { invoiceNumber: record!.number, total: "18.00" } },
+      });
+    }
+    expect(filedOf(venue, tabId)).toEqual([record]);
+    expect(await statusOf(venue, tabId)).toBe("settled");
+  });
+
+  it("files one receipt when two tills press at once", async () => {
+    const id = await sentCounterOrder(venue, sendFirst, ["Tarta"]);
+    await storeCash(venue, id, "18.00");
+    const before = fiscalRecordCount(venue);
+
+    const answers = await Promise.all([press(id), press(id)]);
+
+    const [record, ...more] = filedOf(venue, id);
+    expect(more).toEqual([]);
+    expect(record).toMatchObject({ total: 1800, tendered: 1800, operationDate: null });
+    expect(fiscalRecordCount(venue)).toBe(before + 1);
+    for (const answer of answers)
+      expect(answer).toMatchObject({
+        status: 200,
+        json: { invoice: { invoiceNumber: record!.number, total: "18.00" } },
+      });
+  });
+
+  it.each(["17.00", "19.00"])("refuses an 18.00 bill holding %s", async (held) => {
+    const { tabId } = await seatedWith(venue, "Tarta");
+    await storeCash(venue, tabId, held);
+    await expectRefused(tabId, await press(tabId), AMOUNT);
+    const counter = await sentCounterOrder(venue, sendFirst, ["Tarta"]);
+    await storeCash(venue, counter, held);
+    await expectRefused(counter, await press(counter), AMOUNT, "placed");
+  });
+
+  it.each([
+    ["the rest of the bill", "8.00", 1000],
+    ["more than is left", "18.00", 500],
+  ])("names the card under way for %s", async (_, held, pending) => {
+    const { tabId } = await seatedWith(venue, "Tarta");
+    await storeCash(venue, tabId, held);
+    await strandedPending(venue, tabId, pending);
+    await expectRefused(tabId, await press(tabId), {
+      code: "order.payment_in_flight",
+      params: { workingOrderId: tabId },
+    });
+  });
+
+  it("names the refund under way", async () => {
+    const { tabId } = await seatedWith(venue, "Tarta");
+    const payment = await storeCash(venue, tabId, "23.00");
+    await inTx(venue, (tx) =>
+      tx.insert(refunds).values({
+        billPaymentId: payment,
+        ...billRefundFields(tx, venue.cfg.nodeId, payment),
+        submissionId: randomUUID(),
+        fingerprint: randomUUID(),
+        appliedAmount: 500,
+        reason: "error",
+        authorizedBy: venue.operatorId,
+        requestedBy: venue.operatorId,
+        source: "device",
+        deviceId: venue.deviceId,
+        state: "pending",
+      }),
+    );
+    await expectRefused(tabId, await press(tabId), {
+      code: "bill.refund_in_progress",
+      params: { workingOrderId: tabId },
+    });
+  });
+
+  it("refuses while the box's time is unconfirmed, and closes once it is confirmed", async () => {
+    const { tabId } = await seatedWith(venue, "Tarta");
+    await storeCash(venue, tabId, "18.00");
+    let waiting = true;
+    const holds = () => waiting;
+    const app = venue.appWith({
+      backend: gateSeatOnStartClock(venue.backend, holds),
+      clockUnconfirmed: holds,
+    });
+    await expectRefused(tabId, await press(tabId, {}, app), { code: "clock.unconfirmed" });
+    waiting = false;
+    expect((await press(tabId, {}, app)).status).toBe(200);
+    expect(filedOf(venue, tabId)).toMatchObject([{ total: 1800, tendered: 1800 }]);
+  });
+
+  it("refuses a table screen that has not seen the latest change", async () => {
+    const { tabId } = await seatedWith(venue, "Tarta");
+    await storeCash(venue, tabId, "18.00");
+    const seen = await inTx(venue, (tx) => readBillEditState(tx, tabId));
+    const stale = { ...seen, editorVersion: seen.editorVersion + 1 };
+    await expectRefused(tabId, await press(tabId, { expectedEdit: stale }), {
+      code: "draft.out_of_date",
+    });
+  });
+
+  it("closes a bill of 0.00 whose money was all given back", async () => {
+    const { tabId } = await seatedWith(venue, "Tarta");
+    const payment = await takeCashContribution(venue, tabId, "5.00");
+    await refundCashAsManager(venue, tabId, payment, "5.00");
+    await seedGivenAwayLine(venue, tabId, 1);
+    expect(await press(tabId)).toMatchObject({ status: 200, json: { invoice: { total: "0.00" } } });
+    expect(filedOf(venue, tabId)).toMatchObject([{ total: 0, tendered: 0 }]);
+  });
+
+  it("closes a sent Counter order of 0.00 that took no payment", async () => {
+    const id = await sentCounterOrder(venue, sendFirst, ["Tarta"], { givenAway: [1] });
+    expect(await press(id)).toMatchObject({ status: 200, json: { invoice: { total: "0.00" } } });
+    expect(filedOf(venue, id)).toMatchObject([{ total: 0, tendered: 0, operationDate: null }]);
+  });
+
+  it("closes a bill its advance covers alone, taking the advance off", async () => {
+    const { tabId } = await seatedWith(venue, "Tarta", "Croquettes");
+    await takeCashContribution(venue, tabId, "18.00", true);
+    await seedGivenAwayLine(venue, tabId, 2);
+    const before = fiscalRecordCount(venue);
+    expect(await press(tabId)).toMatchObject({ status: 200, json: { outcome: "settled" } });
+    expect(filedOf(venue, tabId)).toMatchObject([{ total: 0, tendered: 0 }]);
+    expect((await press(tabId)).status).toBe(200);
+    expect(fiscalRecordCount(venue)).toBe(before + 1);
+  });
+
+  it("sends a pay-first table's waiting dish to the kitchen", () =>
+    withTablePayFirst(venue, async () => {
+      const billId = await tabWith(venue, "Tarta");
+      await storeCash(venue, billId, "18.00");
+      expect(await dishesInKitchen(billId)).toBe(0);
+      expect((await press(billId)).status).toBe(200);
+      expect(filedOf(venue, billId)).toMatchObject([{ total: 1800, tendered: 1800 }]);
+      expect(await dishesInKitchen(billId)).toBe(1);
+    }));
+
+  it("sends a pay-first Counter order's waiting dish to the kitchen", async () => {
+    const id = await heldCounterOrder(venue, payFirst, ["Tarta"]);
+    await storeCash(venue, id, "18.00");
+    expect(await dishesInKitchen(id)).toBe(0);
+    expect((await press(id)).status).toBe(200);
+    expect(filedOf(venue, id)).toMatchObject([{ total: 1800, tendered: 1800 }]);
+    expect(await dishesInKitchen(id)).toBe(1);
+  });
+
+  it("refuses a sent Counter order holding a new dish not sent", async () => {
+    const id = await sentCounterOrder(venue, sendFirst, ["Tarta"]);
+    await inTx(venue, (tx) =>
+      saveCounterAddition(tx, venue, venue.operatorId, id, venue.offerFor("Tarta")),
+    );
+    await storeCash(venue, id, "36.00");
+    await expectRefused(
+      id,
+      await press(id),
+      { code: "bill.unsent_dishes", params: { billId: id } },
+      "placed",
+    );
+  });
+
+  it("leaves a reopened bill that owes nothing open, as before", async () => {
+    const party = await printed(venue, await seatedWith(venue, "Tarta"));
+    await takeCashContribution(venue, party.tabId, "18.00");
+    expect((await reopenInPlace(venue, party.tabId)).status).toBe(200);
+    const [record] = filedOf(venue, party.tabId);
+    const before = fiscalRecordCount(venue);
+
+    const answer = await press(party.tabId);
+
+    expect(answer.json).toMatchObject(AMOUNT);
+    expect(await statusOf(venue, party.tabId)).toBe("open");
+    expect(filedOf(venue, party.tabId)).toEqual([record]);
+    expect(fiscalRecordCount(venue)).toBe(before);
+  });
+});
+
+// Europe/Madrid, its business day turning over at 05:00. 16 March 2026 is a Monday.
+const MON_2200 = "2026-03-16T21:00:00.000Z";
+const MON_2230 = "2026-03-16T21:30:00.000Z";
+const TUE_1200 = "2026-03-17T11:00:00.000Z";
+const THU_1200 = "2026-03-19T11:00:00.000Z";
+
+describe("the dates of a receipt closed after its payment", () => {
+  it("are a Counter order's latest payment and the press, days later", async () => {
+    const id = await sentCounterOrder(venue, sendFirst, ["Tarta"], { opened: MON_2200 });
+    await storeCash(venue, id, "8.00", MON_2200);
+    await storeCash(venue, id, "10.00", MON_2230);
+    const answer = await press(id, {}, venue.appAt(clockAt(THU_1200)));
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(filedOf(venue, id)).toMatchObject([
+      { total: 1800, tendered: 1800, operationDate: "2026-03-16", issueDate: "2026-03-19" },
+    ]);
+  });
+
+  it("are the same when Counter Pay saves its basket and finds the order paid", async () => {
+    const id = await heldCounterOrder(venue, payFirst, ["Tarta"], MON_2200);
+    await storeCash(venue, id, "18.00", MON_2230);
+    const app = venue.appAt(clockAt(THU_1200));
+    const saved = await send(app, venue.cookie, "GET", `/api/working-orders/${id}`);
+    const [line] = saved.json.lines as { workingOrderLineId: string }[];
+    const answer = await send(app, venue.cookie, "POST", `/api/working-orders/${id}/payments`, {
+      submissionId: randomUUID(),
+      kind: "share",
+      shareOf: 1,
+      method: "cash",
+      tendered: "18.00",
+      dining: "eat_in",
+      basket: {
+        revision: saved.json.revision,
+        lines: [
+          {
+            workingOrderLineId: line!.workingOrderLineId,
+            menuItemId: venue.offerFor("Tarta"),
+            quantity: "1",
+          },
+        ],
+      },
+    });
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(filedOf(venue, id)).toMatchObject([
+      { total: 1800, tendered: 1800, operationDate: "2026-03-16", issueDate: "2026-03-19" },
+    ]);
+  });
+
+  it("keep the quarter the latest payment was accepted in", async () => {
+    const id = await sentCounterOrder(venue, sendFirst, ["Tarta"], {
+      opened: "2026-03-31T19:00:00.000Z",
+    });
+    await storeCash(venue, id, "18.00", "2026-03-31T20:00:00.000Z");
+    await inTx(venue, (tx) =>
+      issueIfFullyPaid(
+        tx,
+        {
+          admission: testTradingAdmission(),
+          db: venue.db,
+          backend: venue.backend,
+          clock: clockAt("2026-04-02T10:00:00.000Z"),
+        },
+        venue.cfg,
+        id,
+        venue.operatorId,
+        { datedByLatestAcceptance: true },
+      ),
+    );
+    expect(filedOf(venue, id)).toMatchObject([
+      { total: 1800, tendered: 1800, operationDate: "2026-03-31", issueDate: "2026-04-02" },
+    ]);
+  });
+
+  it("are the day's end and the press for a table bill, as when a payment closes it", async () => {
+    const { tabId } = await seatedWith(venue, "Tarta");
+    openedAt(venue, tabId, MON_2200);
+    await storeCash(venue, tabId, "18.00", MON_2230);
+    const answer = await press(tabId, {}, venue.appAt(clockAt(THU_1200)));
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(filedOf(venue, tabId)).toMatchObject([
+      { total: 1800, tendered: 1800, operationDate: "2026-03-17", issueDate: "2026-03-19" },
+    ]);
+  });
+
+  it("are the same as the payment recovery job gives a sent Counter order", async () => {
+    const id = await sentCounterOrder(venue, sendFirst, ["Tarta"], { opened: MON_2200 });
+    await storeCash(venue, id, "18.00", MON_2230);
+    const pass = await settlePendingBillPayments({
+      admission: testTradingAdmission(),
+      db: venue.db,
+      backend: venue.backend,
+      clock: clockAt(TUE_1200),
+      cfg: venue.cfg,
+      counterReceipts: { due: true },
+    });
+    expect(pass.errors).toEqual([]);
+    expect(filedOf(venue, id)).toMatchObject([
+      { total: 1800, tendered: 1800, operationDate: "2026-03-16", issueDate: "2026-03-17" },
+    ]);
+  });
+});

@@ -1,7 +1,7 @@
 import { paymentStaffId } from "./request-config.js";
 import { refuseClosedCharge } from "./missing-reader-charge.js";
 import { isUnansweredCopy } from "./copied-bill-mark.js";
-import { reopenedColumn } from "./reopened-party-guard.js";
+import { isReopenedIn, reopenedColumn } from "./reopened-party-guard.js";
 import { outsideCardDetails, resolveOtherCardMachine } from "./outside-card.js";
 import { withIssuanceTransaction } from "@waitron/core";
 import { prepareIssueClock, type TrustedReading } from "@waitron/fiscal";
@@ -41,6 +41,7 @@ import {
 import type { DeviceRequestConfig, TradingContext } from "./trading-context.js";
 import {
   captureWholePayment,
+  refuseBillPaymentInFlight,
   refuseUnavailableInvoiceRequest,
   storeSentReceiptLanguage,
 } from "./till-sale.js";
@@ -141,7 +142,13 @@ export async function requireRefundableBill(
   return "open";
 }
 
+/** A Counter order closed after its money was taken happened when the last of it was accepted. */
+function datedLate({ partyId }: PayableBill): { datedByLatestAcceptance?: true } {
+  return partyId === null ? { datedByLatestAcceptance: true } : {};
+}
+
 interface PayableBill {
+  partyId: string | null;
   status: "open" | "placed" | "settled";
   dining: Dining;
   revision: number;
@@ -159,6 +166,7 @@ async function requirePayableBill(tx: Transaction, workingOrderId: string): Prom
   const [row] = await tx
     .select({
       status: workingOrders.status,
+      partyId: workingOrders.partyId,
       dining: workingOrders.dining,
       revision: workingOrders.revision,
       receiptLocale: workingOrders.receiptLocale,
@@ -313,7 +321,8 @@ async function requireReadyForPayment(
   await refuseRefundInProgress(tx, [workingOrderId]);
 }
 
-/** Close a zero bill through Pay using the same issuance transaction as a money payment. */
+/** Close a bill with nothing left to pay, in the issuance transaction a money payment uses. A
+ * reopened bill closes here only when it comes to 0.00. */
 export async function closeZeroBill(
   deps: BillPaymentDeps,
   cfg: DeviceRequestConfig,
@@ -338,7 +347,14 @@ export async function closeZeroBill(
       await refuseChangedInvoice(tx, workingOrderId, req.shownInvoice);
       // A repeat close answers from this balance before any clock check, so it reads no clock.
       const balance = await readBillBalance(tx, workingOrderId, { now: null });
-      if (compareDecimal(balance.total, ZERO) !== 0) throw invalid("amount");
+      const reopened = balance.status === "open" && (await isReopenedIn(tx, null, workingOrderId));
+      if (!reopened && (balance.status === "open" || balance.status === "placed"))
+        await refuseBillPaymentInFlight(tx, workingOrderId, balance.status);
+      if (
+        compareDecimal(balance.total, ZERO) !== 0 &&
+        (reopened || compareDecimal(balance.outstanding, ZERO) !== 0)
+      )
+        throw invalid("amount");
       if (compareDecimal(decimal(req.applied), ZERO) !== 0) throw invalid("applied");
       if (
         compareDecimal(decimal(req.tip), ZERO) !== 0 ||
@@ -406,8 +422,8 @@ async function closeZeroBillIn(
     {
       waitForReceipt: !req.noReceiptRequest,
       closeZero: true,
-      pricedMeal: ZERO,
       guestCount: req.guestCount,
+      ...datedLate(payable),
     },
   );
   if (invoice === null) {
@@ -707,7 +723,12 @@ export async function beginBillPayment(
         cfg,
         workingOrderId,
         operator.personId,
-        { waitForReceipt: !req.noReceiptRequest, figures, guestCount: req.guestCount },
+        {
+          waitForReceipt: !req.noReceiptRequest,
+          figures,
+          guestCount: req.guestCount,
+          ...datedLate(payable),
+        },
       );
       if (invoice !== null) {
         return {
