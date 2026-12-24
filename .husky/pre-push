@@ -1,6 +1,6 @@
 #!/usr/bin/env sh
 # Fast feedback before upload: sign-off, locked install, formatting, lint, English and types.
-# Tests and coverage belong to CI; focused behavioral tests run during implementation.
+# Check document pointers locally when their source changes. Package tests run in CI.
 # Git starts hooks at the repository root; Husky invokes this script with sh -e.
 cd "$(git rev-parse --show-toplevel)" || exit 1
 
@@ -207,9 +207,18 @@ run_step "install (--frozen-lockfile)" "pnpm install --frozen-lockfile" \
   pnpm install --frozen-lockfile
 run_step "format check" "pnpm format:check" check_format
 
+# Match governedFiles() in scripts/claude-md-pointers.test.ts, including deleted paths.
+topics='ci-and-gates|conventions-ui|conventions-data|testing-guide|workflow-guide|design-system|writing-claims'
+if printf '%s\n' "$changed_paths" |
+  grep -Eq "^(CLAUDE|[.]claude/rules/[^/]*|docs/developers/($topics))[.]md$"; then
+  run_step "document pointers" \
+    "pnpm exec vitest run --maxWorkers=2 scripts/claude-md-pointers.test.ts" \
+    pnpm exec vitest run --maxWorkers=2 scripts/claude-md-pointers.test.ts
+fi
+
 if [ "$scope_kind" = "documentation" ]; then
   end_ts=$(date +%s)
-  echo "pre-push: documentation only — lint, typecheck and tests skipped, $((end_ts - start_ts))s"
+  echo "pre-push: documentation only — lint, typecheck and package tests skipped, $((end_ts - start_ts))s"
   exit 0
 fi
 
@@ -217,7 +226,7 @@ run_step "lint" "pnpm lint" check_lint
 
 if [ "$scope_kind" = "root" ]; then
   end_ts=$(date +%s)
-  echo "pre-push: repository machinery only — typecheck and tests skipped, $((end_ts - start_ts))s"
+  echo "pre-push: repository machinery only — typecheck and package tests skipped, $((end_ts - start_ts))s"
   exit 0
 fi
 
