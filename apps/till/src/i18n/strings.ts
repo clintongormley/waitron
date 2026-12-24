@@ -223,7 +223,6 @@ export const en = {
   "find_page.kept_by": "Kept as tip by {name}",
   "find_page.tip_receipt": "receipt {number}",
   "find_page.closed_receipt": "receipt {number}, issued when the day closed",
-  "find_page.tip_changed": "The refundable tip has changed.",
 
   "tender_refund.refresh_failed":
     "The refund was recorded, but the payment balances could not be refreshed.",
@@ -3354,7 +3353,6 @@ export const es: Record<StringKey, string> = {
   "find_page.kept_by": "Dejado de propina por {name}",
   "find_page.tip_receipt": "ticket {number}",
   "find_page.closed_receipt": "ticket {number}, emitido al cerrar el día",
-  "find_page.tip_changed": "Ha cambiado la propina que se puede devolver.",
   "tender_refund.refresh_failed":
     "La devolución se ha registrado, pero no se han podido actualizar los saldos.",
   "tender_refund.read_failed": "No se pudieron cargar los pagos que se pueden devolver.",

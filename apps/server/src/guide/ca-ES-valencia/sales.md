@@ -11,6 +11,8 @@ L’avís compta tots els comptes pagats de més que encara estan pendents. A **
 
 Obri un compte tancat de la llista per a conservar tot l’import pagat de més com a propina o retornar-ne una part o tot a una targeta. Fes la devolució a una targeta cada vegada. Si vas usar un datàfon independent, fes la devolució en eixe datàfon abans de confirmar-la ací. Per a tornar diners en efectiu, usa la caixa.
 
+Si has deixat l’import pagat de més com a propina per error, obri el compte en **Comandes** i tria **Retorna** davall dels pagaments per a retornar-lo a la targeta.
+
 Quan comptes el calaix, recorda que **Efectiu** ja descompta les **Devolucions en efectiu de pagaments amb targeta**. Si les tornes a restar, comptaràs de menys.
 
 ## Obri els ajustos d’una persona {#open-adjustment-entries}

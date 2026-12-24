@@ -623,6 +623,7 @@ it("gives a manager the original invoice and provider reference to identify the 
   expect(result.json).toEqual([
     expect.objectContaining({
       id: t.id,
+      workingOrderId: original!.workingOrderId,
       invoiceNumber: `A/${original!.invoiceNumber}`,
       reason: saved.reason,
       provider: "fake",

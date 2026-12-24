@@ -46,6 +46,7 @@ const REFUND = {
 };
 
 const HELD = {
+  workingOrderId: "held-1",
   paymentId: "h-1",
   paymentRef: "pi_57",
   provider: "stripe-terminal",
@@ -1133,6 +1134,7 @@ describe("a stuck refund action refused for a missing permission", () => {
 });
 
 const TENDER = {
+  workingOrderId: "bill/17",
   invoiceNumber: "A/17",
   reason: "Goodwill",
   provider: "fake",
@@ -1145,7 +1147,7 @@ const TENDER = {
   tipAmount: "1.00",
   createdAt: "2026-10-16T12:00:00.000Z",
   completedAt: null,
-};
+} as const;
 
 const ABANDONED = {
   paymentRef: "lost-1",
@@ -1227,6 +1229,22 @@ describe("a failed read of one of the lists on Check card payments", () => {
       ),
     );
   }
+
+  it("links each payment check to its own bill, including a sale without a working order", async () => {
+    const api = listsApi({});
+    vi.mocked(api.listStuckTenderRefunds).mockResolvedValue([
+      TENDER,
+      { ...TENDER, id: "tr-2", workingOrderId: null, saleId: "sale-2" },
+    ]);
+    const el = await mount(api);
+    for (const { shown, row } of LISTS)
+      expect(q(el, shown)?.querySelector("a")?.pathname, shown).toBe(
+        "/orders/order/" + encodeURIComponent(row.workingOrderId),
+      );
+    expect(q(el, "[data-test=tender-refund-tr-2] a")?.getAttribute("href")).toBe(
+      "/orders/order/sale-2",
+    );
+  });
 
   const panels = (el: PaymentsScreen) => [
     ...el.shadowRoot!.querySelectorAll("[data-first-read-failed]"),

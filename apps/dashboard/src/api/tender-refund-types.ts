@@ -10,6 +10,7 @@ export interface TenderRefundView {
 }
 
 export interface StuckTenderRefundRow extends TenderRefundView {
+  workingOrderId: string | null;
   invoiceNumber: string;
   reason: string;
   provider: string | null;

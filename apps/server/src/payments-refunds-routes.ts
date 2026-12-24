@@ -172,6 +172,7 @@ export function mountPaymentsRefundRoutes(
           tx
             .select({
               refund: refundRows,
+              workingOrderId: sales.workingOrderId,
               invoiceNumber: sales.invoiceNumber,
               seriesCode: invoiceSeries.code,
             })
@@ -191,8 +192,9 @@ export function mountPaymentsRefundRoutes(
       return c.json(
         rows
           .filter(({ refund }) => !tenderRefundIsLive(deps.db, refund.id))
-          .map(({ refund, invoiceNumber, seriesCode }) => ({
+          .map(({ refund, workingOrderId, invoiceNumber, seriesCode }) => ({
             ...toTenderRefundView(refund),
+            workingOrderId,
             invoiceNumber: `${seriesCode}/${invoiceNumber}`,
             reason: refund.reason,
             provider: refund.provider,

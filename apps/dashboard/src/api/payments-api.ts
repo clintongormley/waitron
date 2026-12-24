@@ -126,6 +126,7 @@ export interface StuckBillPaymentRow {
 /** A card payment the provider paid out at a different amount, held until a manager records what
  * was done with it. */
 export interface HeldPaymentRow {
+  workingOrderId: string;
   paymentId: string;
   paymentRef: string;
   provider: string;

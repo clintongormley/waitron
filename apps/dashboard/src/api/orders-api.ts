@@ -10,7 +10,7 @@ export interface OrderMoney extends BillMoneyBalance {
   billName?: string | null;
   timeZone?: string;
   payments: readonly (HistoryPayment & { id: string; entry: "manual" | "reader" | null })[];
-  refundDestinations?: { overpaid: RefundOffer[] };
+  refundDestinations?: { overpaid: RefundOffer[]; keptTip?: RefundOffer[] };
 }
 
 const orderUrl = (id: string) => `/management-api/orders/${encodeURIComponent(id)}`;

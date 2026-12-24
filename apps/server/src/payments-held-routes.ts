@@ -84,8 +84,7 @@ export function mountPaymentsHeldRoutes(
         return withPaymentOrderLabels(tx, rows);
       });
       return c.json(
-        rows.map(({ workingOrderId, label, ...row }) => {
-          void workingOrderId;
+        rows.map(({ label, ...row }) => {
           return {
             ...row,
             ...(label === null ? {} : { label }),
