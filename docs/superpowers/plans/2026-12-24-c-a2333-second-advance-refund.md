@@ -37,6 +37,9 @@ Built on A2327, which files both corrections at once for a refund at a printed, 
 - **The advances are left out of both sides.** Left out of the new side only, as the review's own fix did, a €1.00 cut on a wine was refused for soups nobody had touched, whose three rows come to a cent less before VAT than the receipt's one row. A test holds that case.
 - **Removed:** the lowered `refundable` figure in `bill-balance.ts`, which nothing reads for an advance, and the second check of what the advance holds. Asking for more than it holds now answers 409 `sale.correction_amount_invalid`, as a first refund does.
 
+- **The alert named an old amount.** A close refused after 9.00 went back, then 3.00 more given back, left an alert saying 9.00. `recordFilingRefusal` now marks that alert handled and raises one with the new sum; at the same amount the alert stays the same row.
+- **An unusable clock hid the goodwill check.** With the box's clock before 28 October 2024 the pricing refused `clock.unusable` first, and the cut was saved. The check now prices at the later of the clock and the time of the bill's own sale.
+
 ## Added on 24 December, on the watcher's word
 
 Approved in lane C's `questions.md`, 24 December 08:32: "The hand-keyed card's gap goes into A2333's pull request: yes. The Galician and Catalan leftovers of lane P's read: change them there too."
@@ -138,8 +141,8 @@ Golden huella and inmutabilidad stay unedited.
 ## Limits
 
 - The till works out what an advance has left from the server's `left`, which does not leave out a refund waiting for the close. Nothing offers that refund yet; correct `left` when the till step is built.
-- The check on goodwill can still be missed in one state found: the box's clock reads before 28 October 2024, so the check cannot price the bill (`clock.unusable`; run with that refusal forced). Read, not run: `vat_rate.unavailable`, when a dish has no VAT rate. `sale.correction_unsupported` and `sale.correction_history_unusable` also come first, but there the close itself is refused for the same reason. Not fixed here.
-- The alert for a refused close keeps the amount of the first refusal if more is given back later. It clears when the correction files.
+- The check on goodwill can still be missed, read and not run: `vat_rate.unavailable`, when a dish has no VAT rate. `sale.correction_unsupported` and `sale.correction_history_unusable` also come first, but there the close itself is refused for the same reason. Not fixed here.
+- The alert for a refused close names the money given back when the close was last refused. After a further refund that leaves the bill still to be settled, it keeps the earlier amount until the next refused close.
 - #6999 also changes `record-correction.ts`; whichever lands second rebases.
 - A real card, a real browser and the papers were not tried when this was written.
 - A2327 is a separate pull request; it files at once and leaves no correction waiting.
