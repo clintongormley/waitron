@@ -169,6 +169,7 @@ export function watchAvailability(
             return;
           }
           if (reason.startsWith("bill.") || reason === "ordersClosed") page.orderRefusal = reason;
+          if (reason === "table.seated") page.seatingRefused = true;
           if (reason === "refreshTable") page.orderRefusal = "orderRejected";
           if (!page.table) return;
         }

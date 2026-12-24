@@ -92,7 +92,7 @@ export async function tableOrderTarget(
     }
     return {
       tableId: visit.tableId,
-      previous: "previousParty" in visit ? visit.previousParty?.id : undefined,
+      previous: "previousParty" in visit ? visit.previousParty : undefined,
       partyId: visit.partyId,
       phoneId: visit.phoneId,
       billId,

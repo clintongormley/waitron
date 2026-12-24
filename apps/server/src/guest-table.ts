@@ -53,7 +53,7 @@ export async function guestTableHeader(
   visit: {
     tableId: string;
     partyId: string | null;
-    previousParty?: { id: string; ready: boolean } | undefined;
+    previousParty?: { id: string; ready: boolean; scannedAt: string } | undefined;
   },
   at: Date,
   hours: (zoneId: string) => Promise<"open" | "area_closed" | "outside_hours"> = async (zoneId) =>
@@ -88,6 +88,8 @@ export async function guestTableHeader(
     (service === "outside_hours" &&
       visit.partyId !== null &&
       !(await VENUE_SERVICE.closedZoneIdsAt(tx, at, [row.place])).has(row.place));
+  const sinceScan = (time: string | null) =>
+    time && (!visit.previousParty || time > visit.previousParty.scannedAt);
   const header = (state: string, bookedFor: string | null = null) => ({
     place: row.place,
     table: { name: row.group ?? row.today ?? row.label, area: row.area },
@@ -97,13 +99,13 @@ export async function guestTableHeader(
     billRequested: row.mode !== "off" && row.billRequestedAt !== null,
     call: !staffed
       ? "not_offered"
-      : visit.previousParty
-        ? "none"
-        : row.callingAt
-          ? "calling"
-          : row.comingAt && at.getTime() - Date.parse(row.comingAt) < 120_000
-            ? "coming"
-            : "none",
+      : sinceScan(row.callingAt)
+        ? "calling"
+        : row.comingAt &&
+            sinceScan(row.comingAt) &&
+            at.getTime() - Date.parse(row.comingAt) < 120_000
+          ? "coming"
+          : "none",
     ordering: { state, bookedFor },
   });
   if (service !== "open") return header(service);

@@ -58,13 +58,21 @@ export async function leaveForClearing(
   tx: Transaction,
   tableIds: readonly string[],
   at: string,
+  keepCallsAfter?: string,
 ): Promise<void> {
   await leaveTables(tx, tableIds, at);
   if (tableIds.length === 0) return;
   await tx
     .update(diningTables)
     .set({ callingAt: null, onMyWayAt: null })
-    .where(inArray(diningTables.id, [...tableIds]));
+    .where(
+      and(
+        inArray(diningTables.id, [...tableIds]),
+        keepCallsAfter
+          ? sql`coalesce(${diningTables.callingAt}, ${diningTables.onMyWayAt}, '') <= ${keepCallsAfter}`
+          : undefined,
+      ),
+    );
   const clearing = await VENUE_SERVICE.readTablesNeedingClearing(tx, tableIds);
   if (clearing.size === 0) return;
   await tx
@@ -80,6 +88,7 @@ export async function finishTable(
     expectedPartyRevision: number;
     operatorId: string | null;
     expectedEdits: BillEditExpected[];
+    keepCallsAfter?: string;
   },
   attendance?: { recorder: AttendanceRecorder },
 ): Promise<{ state: "closed" }> {
@@ -98,6 +107,7 @@ export async function finishTable(
     args.operatorId,
     attendance,
     args.expectedEdits,
+    args.keepCallsAfter,
   );
   await handOverFinishedBills(tx, partyId);
   return closed;
@@ -152,6 +162,7 @@ export async function closeParty(
   operatorId: string | null,
   attendance: { recorder: AttendanceRecorder } | undefined,
   expectedEdits: BillEditExpected[],
+  keepCallsAfter?: string,
 ): Promise<{ state: "closed" }> {
   await refuseReopenedBills(tx, emptyBillIds);
   await requirePartyClosingEdits(tx, partyId, operatorId, expectedEdits);
@@ -182,7 +193,7 @@ export async function closeParty(
     .update(parties)
     .set({ state: "closed", closedAt: at, closedBy: operatorId })
     .where(eq(parties.id, partyId));
-  await leaveForClearing(tx, tables, at);
+  await leaveForClearing(tx, tables, at, keepCallsAfter);
   await closePartyTables(tx, partyId);
   return { state: "closed" };
 }

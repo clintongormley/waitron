@@ -10,19 +10,20 @@ export async function seatGuests(
   tx: Transaction,
   cfg: TradingContext,
   tableId: string,
-  previous: string | undefined,
+  previous: { id: string; scannedAt: string } | undefined,
   guestCount: number,
   at: Date,
 ) {
-  const tables = previous ? await memberTables(tx, previous) : [];
+  const tables = previous ? await memberTables(tx, previous.id) : [];
   if (previous) {
     const expectedEdits = [];
-    for (const id of await readPartyBillIds(tx, await partyFamily(tx, previous))) {
+    for (const id of await readPartyBillIds(tx, await partyFamily(tx, previous.id))) {
       expectedEdits.push(await readBillEditState(tx, id));
     }
     await finishTable(tx, {
-      partyId: previous,
-      expectedPartyRevision: await partyRevision(tx, previous),
+      partyId: previous.id,
+      keepCallsAfter: previous.scannedAt,
+      expectedPartyRevision: await partyRevision(tx, previous.id),
       operatorId: null,
       expectedEdits,
     });

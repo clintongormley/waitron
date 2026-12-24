@@ -172,6 +172,7 @@ it("allows a price check but stops a send during card payment even on a presente
   });
 });
 
+const firstBill = { newBill: { name: null, knownSeated: false } };
 async function orderFixture() {
   const v = await setupVenue();
   const seat = await seated(v);
@@ -195,7 +196,10 @@ async function orderFixture() {
       },
     ],
   };
-  return { v, seat, visit, body, deps: { db, cfg: v.cfg, ring, now: () => at } };
+  const quoteFirst = { ...body, table: { bill: firstBill, party: null } };
+  const sendFirst = { ...body, table: { bill: firstBill, party: { guests: 2, allergies: [] } } };
+  const deps = { db, cfg: v.cfg, ring, now: () => at };
+  return { quoteFirst, sendFirst, v, seat, visit, body, deps };
 }
 
 it("quotes without a submission id, refuses a stale total on send and hides refund details", async () => {
@@ -238,12 +242,13 @@ it("quotes without a submission id, refuses a stale total on send and hides refu
 
 it("checks a free table without seating it and validates the new bill fields", async () => {
   const { v, body, deps } = await orderFixture();
+  const start = firstBill.newBill;
   await db.update(floorZones).set({ tableOrdering: "on_their_own" });
   const free = await inTx((tx) => createTable(tx, { label: "Free", zoneId: v.zoneId }));
   const { pass } = await scan(free.id);
   const check = (newBill: unknown) =>
     checkTableOrder(deps, pass, { ...body, table: { bill: { newBill }, party: null } });
-  const start = { name: null, knownSeated: false };
+
   expect(await check(start)).toMatchObject({ total: "22.00" });
   const send = (party: unknown, expectedTotal = body.expectedTotal) =>
     placeTableOrder({ ...deps, serving: () => true }, pass, {
@@ -271,15 +276,11 @@ it("checks a free table without seating it and validates the new bill fields", a
 });
 
 it("quotes a first order but returns the current table if staff seated it after the scan", async () => {
-  const { v, body, deps } = await orderFixture();
+  const { v, quoteFirst: start, deps } = await orderFixture();
   await db.update(floorZones).set({ tableOrdering: "on_their_own" });
   const free = await inTx((tx) => createTable(tx, { label: "Free", zoneId: v.zoneId }));
   const { pass } = await scan(free.id, new Date("2026-12-23T22:59:00Z"));
   const after = new Date("2026-12-23T23:01:00Z");
-  const start = {
-    ...body,
-    table: { bill: { newBill: { name: null, knownSeated: false } }, party: null },
-  };
   const later = { ...deps, now: () => after };
   expect(await checkTableOrder(later, pass, start)).toMatchObject({ total: "22.00" });
   expect(await inTx((tx) => tableSummary(ring)(tx, pass, after))).toMatchObject({
@@ -305,12 +306,8 @@ it("quotes a first order but returns the current table if staff seated it after 
 });
 
 it("requires seating and a staff bill and rejects malformed guest answers", async () => {
-  const { v, visit, body, deps } = await orderFixture();
+  const { v, visit, quoteFirst: start, body, deps } = await orderFixture();
   const free = await inTx((tx) => createTable(tx, { label: "Free", zoneId: v.zoneId }));
-  const start = {
-    ...body,
-    table: { bill: { newBill: { name: null, knownSeated: false } }, party: null },
-  };
   expect(await checkTableOrder(deps, (await scan(free.id)).pass, start)).toEqual({
     status: 409,
     error: { code: "table.not_open", params: { state: "not_seated", bookedFor: null } },
@@ -787,7 +784,7 @@ it("uses the first phone count when staff left it blank", async () => {
 });
 
 it("hides the previous party and rechecks Finish when they order again", async () => {
-  const { v, seat, visit, body, deps } = await orderFixture();
+  const { v, seat, visit, quoteFirst: start, body, deps } = await orderFixture();
   await db.update(floorZones).set({ tableOrdering: "on_their_own" });
   await db
     .update(workingOrders)
@@ -809,10 +806,6 @@ it("hides the previous party and rechecks Finish when they order again", async (
   expect(await read(fresh.pass)).toMatchObject({
     table: { ...hidden, ordering: { state: "open" } },
   });
-  const start = {
-    ...body,
-    table: { bill: { newBill: { name: null, knownSeated: false } }, party: null },
-  };
   expect(await checkTableOrder(deps, fresh.pass, start)).toMatchObject({ total: "22.00" });
   const expectedPartyRevision = await revisionOf(seat.partyId);
   const { billId } = await inTx((tx) =>
@@ -840,7 +833,7 @@ it("hides the previous party and rechecks Finish when they order again", async (
 });
 
 it("checks a booking on a hand-joined table again before quoting and sending", async () => {
-  const { v, seat, body, deps } = await orderFixture();
+  const { v, seat, quoteFirst: start, deps } = await orderFixture();
   await db.update(floorZones).set({ tableOrdering: "on_their_own" });
   const other = await inTx((tx) => createTable(tx, { label: "Door", zoneId: v.zoneId }));
   await db.insert(partyTables).values({ partyId: seat.partyId, tableId: other.id });
@@ -861,10 +854,6 @@ it("checks a booking on a hand-joined table again before quoting and sending", a
   );
   onTestFinished(() => view.close());
   const order = view.ordering!;
-  const start = {
-    ...body,
-    table: { bill: { newBill: { name: null, knownSeated: false } }, party: null },
-  };
   expect(await order.tableOrder!(pass, start)).toMatchObject({ total: "22.00" });
   await db.insert(bookings).values({
     tableId: other.id,
@@ -900,8 +889,12 @@ it.each([false, true])(
         .set({ status: "settled", settledAt: at.toISOString() })
         .where(eq(workingOrders.id, seat.tabId));
     }
-    const first = await scan(other.id);
-    const second = await scan(other.id);
+    const first = await scan(other.id, new Date(at.getTime() - 1));
+    const second = await scan(other.id, new Date(at.getTime() - 1));
+    const see = (call?: "waiter") =>
+      inTx((tx) => tableSummary(ring)(tx, first.pass, at, undefined, undefined, call));
+    await see("waiter");
+    expect.soft(await see()).toMatchObject({ table: { call: "calling" } });
     const send = (pass: string, submissionId: string) =>
       placeTableOrder({ ...deps, serving: () => true }, pass, {
         ...body,
@@ -914,6 +907,7 @@ it.each([false, true])(
       });
     const attempts = [first, second].map(({ pass }) => ({ pass, id: randomUUID() }));
     const replies = await Promise.all(attempts.map(({ pass, id }) => send(pass, id)));
+    expect.soft(await see()).toMatchObject({ table: { call: "calling" } });
     const winner = replies.findIndex((reply) => "lineIds" in reply);
     const result = replies[winner]!;
     expect(result).toMatchObject({
@@ -971,7 +965,7 @@ it.each([false, true])(
 it.each(["station", "limit"])(
   "keeps a free table empty on a refused first order (%s)",
   async (reason) => {
-    const { v, body, deps } = await orderFixture();
+    const { v, sendFirst: start, deps } = await orderFixture();
     await db.update(floorZones).set({ tableOrdering: "on_their_own" });
     const free = await inTx((tx) => createTable(tx, { label: "Door", zoneId: v.zoneId }));
     const { pass } = await scan(free.id);
@@ -979,13 +973,6 @@ it.each(["station", "limit"])(
     const config = {
       ...deps,
       cfg: { ...deps.cfg, simplifiedInvoiceLimit: decimal(reason === "limit" ? "20.00" : "30.00") },
-    };
-    const start = {
-      ...body,
-      table: {
-        bill: { newBill: { name: null, knownSeated: false } },
-        party: { guests: 2, allergies: [] },
-      },
     };
     const check = () => checkTableOrder(config, pass, start);
     const send = () => placeTableOrder({ ...config, serving: () => true }, pass, start);
@@ -1004,7 +991,7 @@ it.each(["station", "limit"])(
 it.each(["served", "moved"])(
   "seats new guests after the last bill is %s without sharing their bill",
   async (reason) => {
-    const { v, seat, visit, body, deps } = await orderFixture();
+    const { v, seat, visit, sendFirst: start, deps } = await orderFixture();
     await db.update(floorZones).set({ tableOrdering: "on_their_own" });
     await submit(v, seat.partyId, [{ release: "fire", lines: [line(v, "flan", "2")] }]);
     const lineIds = await firedTicketLineIds(seat.partyId);
@@ -1030,7 +1017,14 @@ it.each(["served", "moved"])(
         .update(workingOrders)
         .set({ status: "settled", settledAt: at.toISOString() })
         .where(eq(workingOrders.id, seat.tabId));
-      expect((await scan(seat.tableId)).partyId).toBe(seat.partyId);
+      const waiting = await scan(seat.tableId);
+      expect(waiting.partyId).toBe(seat.partyId);
+      expect(
+        await placeTableOrder({ ...deps, serving: () => true }, waiting.pass, start),
+      ).toMatchObject({
+        status: 400,
+        error: { code: "request.invalid", params: { field: "table.bill" } },
+      });
       await inTx(async (tx) =>
         markServed(
           tx,
@@ -1047,13 +1041,7 @@ it.each(["served", "moved"])(
     const fresh = await scan(seat.tableId);
     expect(fresh.partyId).toBeNull();
     expect(
-      await placeTableOrder({ ...deps, serving: () => true }, fresh.pass, {
-        ...body,
-        table: {
-          bill: { newBill: { name: null, knownSeated: false } },
-          party: { guests: 2, allergies: [] },
-        },
-      }),
+      await placeTableOrder({ ...deps, serving: () => true }, fresh.pass, start),
     ).toHaveProperty("lineIds");
     const read = (billId?: string) =>
       inTx((tx) => resolveVisit(tx, ring, visit.pass, at.getTime(), billId));
@@ -1075,18 +1063,11 @@ it.each(["served", "moved"])(
 it.each(["taken off", "inactive", "moving", "new layout"])(
   "checks today's floor before seating a new party (%s)",
   async (state) => {
-    const { v, body, deps } = await orderFixture();
+    const { v, sendFirst: start, deps } = await orderFixture();
     await db.update(floorZones).set({ tableOrdering: "on_their_own" });
     const zoneId = v.zoneId;
     const { id } = await inTx((tx) => createTable(tx, { label: "Free", zoneId }));
     const { pass } = await scan(id);
-    const start = {
-      ...body,
-      table: {
-        bill: { newBill: { name: null, knownSeated: false } },
-        party: { guests: 2, allergies: [] },
-      },
-    };
     if (state === "new layout") {
       const { setId } = await inTx((tx) => defaultLayout(tx, zoneId));
       await db.insert(floorPlans).values({ zoneId, setId, savedAt: at.toISOString() });

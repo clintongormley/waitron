@@ -180,7 +180,11 @@ export async function resolveVisit(
     if (table?.count === visit.joinCount) {
       if (billId !== undefined) return invalid;
       const previousParty = table.heldBy
-        ? { id: table.heldBy, ready: await freeForScan(tx, table.heldBy, visit.phoneId) }
+        ? {
+            id: table.heldBy,
+            scannedAt: new Date(visit.openedAt).toISOString(),
+            ready: await freeForScan(tx, table.heldBy, visit.phoneId),
+          }
         : undefined;
       return { ...visit, bills: [], movedAlone: false, previousParty };
     }

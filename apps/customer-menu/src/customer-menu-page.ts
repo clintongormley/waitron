@@ -358,7 +358,8 @@ export class CustomerMenuPage extends LitElement {
   recoveredBody?: string;
   showRefusal(response: Response) {
     if (!this.#basket || this.orderState !== "open") return;
-    this.#basket.resumeRefusal(response, this.recoveredBody, this.orderRefusal);
+    if (!this.seatingRefused)
+      this.#basket.resumeRefusal(response, this.recoveredBody, this.orderRefusal);
     const { text } = guestMenuWords(this.menu!.language, this.defaultLanguage);
     void this.#showDetail({ kind: "basket", name: text.yourOrder! });
   }
@@ -522,7 +523,9 @@ export class CustomerMenuPage extends LitElement {
       content.scrollLeft = 0;
     }
     // A pointer click on the already-focused button can leave its keyboard focus ring visible.
-    heading.focus({ preventScroll: true, focusVisible });
+    const question =
+      this.seatingRefused && this.renderRoot.querySelector<HTMLElement>(".bill-question");
+    (question || heading).focus({ preventScroll: true, focusVisible });
   }
 
   #returnToMenu(detail: OpenDetail): void {

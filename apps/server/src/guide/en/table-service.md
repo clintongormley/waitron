@@ -1305,7 +1305,7 @@ stays open until you [answer **Has this table paid?**](table-service.md#copied-b
 emergency switch, it can also close by itself when the old box returns.
 
 If the box issues a receipt at day end without a staff name, **View details** in **Orders** shows **The box, at the day close** beside it.
-In **Party**, you’ll see **Online** when a phone order seats the guests or automatically finishes the previous party.
+In **Party**, you’ll see **Online** when a phone order seats the guests.
 
 To find a bill issued when the business day ended, choose the day it opened in **Sales & takings**.
 For tax reporting, use [VAT return (modelo 303)](invoices.md#vat-return). The dates recorded on invoices can place a

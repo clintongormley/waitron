@@ -3431,6 +3431,7 @@ async function seatedBasket(
   refusal?: string,
   extras: string[] = [],
   recheck?: () => Response,
+  unanswered = false,
 ) {
   const code = crypto.randomUUID();
   const { read, order } = startBasketCheck(code, () => null);
@@ -3458,7 +3459,7 @@ async function seatedBasket(
     if (url === "/_order/api/orders") {
       inFlight = sessionStorage.getItem("guest-send:" + location.pathname);
       sends.push(init!);
-      if (refusal === "wait")
+      if (refusal === "wait" || (unanswered && sends.length === 1))
         return new Response(null, { status: 429, headers: { "Retry-After": "61" } });
       if (refusal === "table.seated" && sends.length > 1)
         return Response.json({ table: {}, lineIds: ["pepper"] });
@@ -4067,11 +4068,17 @@ it("locks edits until a reused submission opens Our order without losing the bas
   expect(read.mock.calls.filter(([url]) => url === "/_order/api/orders")).toHaveLength(1);
 });
 
-it.each([false, true])(
+it.each([false, true, "waiting"])(
   "keeps a free table order until a bill choice and a fresh Send (reload %s)",
   async (reload) => {
     await page.viewport(390, 844);
-    const { checks, sends } = await seatedBasket({ askGuests: true }, "table.seated");
+    const { checks, sends, read } = await seatedBasket(
+      { askGuests: true },
+      "table.seated",
+      [],
+      undefined,
+      reload === "waiting",
+    );
     const bill = { newBill: { name: null, knownSeated: false } };
     expect(JSON.parse(String(checks[0]!.body)).table.bill).toEqual(bill);
     await page.getByRole("button", { name: "Send to the kitchen" }).click();
@@ -4081,6 +4088,13 @@ it.each([false, true])(
     const send = page.getByRole("button", { name: "Send to the kitchen" });
     await expect.element(send).toBeEnabled();
     await send.click();
+    if (reload === "waiting") {
+      await expect.element(page.getByRole("alert")).toBeVisible();
+      read.mockResolvedValueOnce(
+        Response.json({ error: { code: "table.seated", params: {} } }, { status: 409 }),
+      );
+      await send.click();
+    }
     const question = page.getByRole("heading", { name: "Which bill is yours?" });
     await expect.element(question).toBeVisible();
     await expect.poll(() => question.element().matches(":focus"), { timeout: 800 }).toBe(true);
@@ -4094,7 +4108,7 @@ it.each([false, true])(
     const party = { guests: 3, allergies: ["molluscs"] };
     const first = JSON.parse(String(sends[0]!.body));
     expect(first.table).toEqual({ bill, party });
-    if (reload) {
+    if (reload === true) {
       vi.spyOn(PerformanceNavigationTiming.prototype, "type", "get").mockReturnValue("reload");
       document
         .querySelector("#customer-menu")!
@@ -4105,8 +4119,9 @@ it.each([false, true])(
     await page.getByRole("button", { name: "Bill 1", exact: true }).click();
     await expect.element(question).not.toBeInTheDocument();
     await expect.element(refusal).not.toBeInTheDocument();
-    if (reload) await page.getByRole("button", { name: /View order/ }).click();
+    if (reload === true) await page.getByRole("button", { name: /View order/ }).click();
     await expect.element(send).toBeEnabled();
+    expect(page.getByRole("dialog").query()).toBeNull();
     await send.click();
     await expect.element(page.getByRole("dialog", { name: "Before we send it" })).toBeVisible();
     expect(sends).toHaveLength(1);
@@ -4122,3 +4137,18 @@ it.each([false, true])(
     });
   },
 );
+
+it("withholds a first Send while a paid party waits for food", async () => {
+  const { orderBill } = await import("./guest-first-order.js");
+  expect(
+    orderBill({
+      bills: [],
+      payFirst: false,
+      askGuests: false,
+      guests: 4,
+      table: { name: "Garden", area: "Outside" },
+      movedAlone: false,
+      ordering: { state: "open" },
+    }),
+  ).toBeUndefined();
+});

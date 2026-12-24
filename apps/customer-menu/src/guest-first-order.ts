@@ -2,7 +2,13 @@ import type { GuestTable } from "./guest-table.js";
 
 export function orderBill(table?: GuestTable) {
   if (!table || table.payFirst !== false) return;
-  if (!table.bills.length && !table.movedAlone && !table.bill)
+  if (
+    table.askGuests &&
+    table.guests == null &&
+    !table.bills.length &&
+    !table.movedAlone &&
+    !table.bill
+  )
     return { newBill: { name: null, knownSeated: false } };
   const selected = table.bills.find((bill) => bill.billId === table.bill?.billId);
   if (selected?.paid === false) return { billId: selected.billId };
