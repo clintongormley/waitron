@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { LitElement } from "lit";
 import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
@@ -35,10 +35,10 @@ customElements.define("invoice-email-fixture", InvoiceEmailFixture);
 
 class CloseEmailFixture extends InvoiceEmailFixture {
   static override properties = { ...InvoiceEmailFixture.properties, step: {} };
-  declare step: Parameters<typeof renderCloseEmailDialog>[0];
+  declare step: Parameters<typeof renderCloseEmailDialog>[1];
 
   override render() {
-    return renderCloseEmailDialog(this.step);
+    return renderCloseEmailDialog(this, this.step);
   }
 }
 customElements.define("close-email-fixture", CloseEmailFixture);
@@ -314,6 +314,16 @@ describe("the email window that closes a paid bill", () => {
     expect(bottom(el)).toBe("The box did not answer.");
     expect(field(el).value).toBe("ana@example.com");
     expect(await sendState(el)).toEqual(ready);
+  });
+
+  it("stacks its buttons on an upright phone, which the ordinary email window does not", async () => {
+    onTestFinished(() => page.viewport(414, 896));
+    await page.viewport(390, 844);
+    const stacked = (el: Pick<CloseEmailFixture, "form">) =>
+      el.form.shadowRoot!.querySelector("wt-form-actions")!.hasAttribute("stacked");
+    expect(stacked((await mountClose()).el)).toBe(true);
+    cleanupWidgets();
+    expect(stacked(await mount())).toBe(false);
   });
 
   it("is not drawn without a step", async () => {

@@ -201,7 +201,7 @@ export class TillScreenBodies {
         >${counterPaid === undefined ? nothing : this.pay.renderSettlementDocument(counterPaid)}</till-counter-screen
       >`;
       const email = this.counterPaidBill.emailStep(this.options.placement.store.id);
-      return html`${screen}${this.#handOverQuestion()}${renderCloseEmailDialog(email)}`;
+      return html`${screen}${this.#handOverQuestion()}${renderCloseEmailDialog(this.options.app, email)}`;
     }
     if (tab === "floor") {
       const navigation = this.options.deviceNavigation();
