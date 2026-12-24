@@ -149,10 +149,9 @@ export interface RecordCorrectionInput {
    * approver must still hold it (`authorizeCorrectionApproval`), with nobody signed in. A
    * `reopenedBillId` files a whole credit for the open session's person without `sale.rectify`
    * (`authorizeReopenedCredit`). A `reopeningId` files the correction closing that open reopening,
-   * with nobody signed in (`authorizeReopening`). An `advanceCorrectionId` files on the
-   * approval of the open correction's completed refunds of the named advance payment, whose sum is
-   * exactly what it files; their authorizer needs no separate `sale.rectify` permission
-   * (`authorizeAdvanceRefund`). */
+   * with nobody signed in (`authorizeReopening`). An `advanceCorrectionId` requires the exact
+   * completed refund of the named advance payment on an open request.
+   * Its authorizer needs no separate `sale.rectify` permission. */
   authz:
     | AuthzInput
     | { managementSessionId: string }

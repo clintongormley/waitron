@@ -68,9 +68,10 @@ export async function refundApprovesCorrection(
 }
 
 /**
- * The approval of its completed refunds that `correction` files on when their right was enough to
- * open it ({@link refundApprovesCorrection}) and its advance's bill is still unpaid; undefined for
- * any other correction. Judged as of its opening, so a filing refused then can file on a later day.
+ * The approval of the one refund that gave all its money back, which `correction` files on when that
+ * refund's right was enough to open it ({@link refundApprovesCorrection}) and its advance's bill is
+ * still unpaid; undefined for any other correction. Judged as of its opening, so a filing refused
+ * then can file on a later day.
  */
 export async function approvalOfRefunds(
   tx: Transaction,

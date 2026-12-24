@@ -1,5 +1,5 @@
 import "./errors.js";
-import { and, eq, ne, not, sql } from "drizzle-orm";
+import { and, eq, not, sql } from "drizzle-orm";
 import {
   billAdvances,
   invoiceCorrectionRefunds,
@@ -78,16 +78,8 @@ async function dishKeys(
   );
 }
 
-/**
- * Authorizes filing the correction `advanceCorrectionId` of an advance on the approval of the
- * refunds that gave its money back, the last one's by row order; the correction's own approver is
- * not asked, and late completion needs no session. Refuses `sale.correction_approval_invalid`
- * { invoiceCorrectionId, reason } unless the correction exists (`not_found`), is open (`not_open`),
- * and (`no_advance_refund`) every refund of it that has not failed is completed and of the
- * advance's payment `billPaymentId`, and they add up, to the cent, to −`total` and to no more than
- * the correction asked for.
- * The caller must check the bill state and mark the correction filed in this transaction.
- */
+// The caller must check the bill state and mark the request filed in this transaction.
+// Late completion needs no session. The refund's authorizer stands for this amount alone.
 export async function authorizeAdvanceRefund(
   tx: Transaction,
   {
@@ -106,47 +98,30 @@ export async function authorizeAdvanceRefund(
       invoiceCorrectionId,
       reason: request === undefined ? "not_found" : "not_open",
     });
-  const standing = await tx
-    .select({
-      authorizedBy: refunds.authorizedBy,
-      amount: refunds.appliedAmount,
-      state: refunds.state,
-      advanceId: billAdvances.advanceSaleId,
-    })
+  const [refund] = await tx
+    .select({ authorizedBy: refunds.authorizedBy })
     .from(invoiceCorrectionRefunds)
     .innerJoin(refunds, eq(refunds.id, invoiceCorrectionRefunds.tenderRefundId))
-    .leftJoin(
-      tenders,
-      and(eq(tenders.id, refunds.tenderId), eq(tenders.billPaymentId, billPaymentId)),
-    )
-    .leftJoin(
-      billAdvances,
-      and(
-        eq(billAdvances.advanceSaleId, tenders.saleId),
-        eq(billAdvances.billPaymentId, billPaymentId),
-      ),
-    )
+    .innerJoin(tenders, eq(tenders.id, refunds.tenderId))
+    .innerJoin(billAdvances, eq(billAdvances.advanceSaleId, tenders.saleId))
     .where(
       and(
         eq(invoiceCorrectionRefunds.invoiceCorrectionId, invoiceCorrectionId),
-        ne(refunds.state, "failed"),
+        eq(billAdvances.billPaymentId, billPaymentId),
+        eq(tenders.billPaymentId, billPaymentId),
+        eq(tenders.saleId, request.originalSaleId),
+        eq(refunds.state, "completed"),
+        eq(refunds.appliedAmount, request.gross),
       ),
-    )
-    .orderBy(sql`${refunds}.rowid`);
-  const back = standing.reduce((sum, refund) => sum + refund.amount, 0);
-  const last = standing.at(-1);
+    );
   if (
-    last === undefined ||
-    standing.some(
-      ({ state, advanceId }) => state !== "completed" || advanceId !== request.originalSaleId,
-    ) ||
-    back !== -stringToCents(total) ||
-    back > request.gross ||
+    !refund ||
+    -stringToCents(total) !== request.gross ||
     (await correctionTargetFor(tx, brandSaleId(request.originalSaleId))) !== target
   )
     throw new AppError("sale.correction_approval_invalid", {
       invoiceCorrectionId,
       reason: "no_advance_refund",
     });
-  return { authorizedBy: last.authorizedBy };
+  return refund;
 }
