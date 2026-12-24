@@ -19,7 +19,7 @@ import type { WorkingOrderStore } from "../state/working-order.js";
 import type { PayNotice } from "./pay-equipment.js";
 import type { CounterError } from "../state/counter-error.js";
 import { billUnsentText } from "../state/bill-unsent.js";
-import { KEYBOARD_EVENT } from "../state/keyboard-inset.js";
+import { KEYBOARD_EVENT } from "@waitron/ui/src/keyboard-inset.js";
 import { saysPaymentOutcome } from "./disk-stop-screen.js";
 import { scrollAreaOf } from "./row-text.js";
 

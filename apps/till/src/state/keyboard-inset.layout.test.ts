@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { WorkingOrderStore } from "./working-order.js";
-import { watchKeyboardInsets, type VisibleArea } from "./keyboard-inset.js";
+import { watchKeyboardInsets, type VisibleArea } from "@waitron/ui/src/keyboard-inset.js";
 import {
   cleanupWidgets,
   mountWidget,

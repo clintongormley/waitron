@@ -45,7 +45,7 @@ import indexHtml from "../../index.html?raw";
 import type { TillShell } from "./till-shell.js";
 import type { TillNoticeStrip } from "./notice-strip.js";
 import type { SignedInAccount } from "./till-signed-in-account.js";
-import { watchKeyboardInsets } from "../state/keyboard-inset.js";
+import { watchKeyboardInsets } from "@waitron/ui/src/keyboard-inset.js";
 
 export { actionButtons, textRects };
 

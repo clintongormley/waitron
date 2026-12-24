@@ -1,4 +1,5 @@
 import { choiceCaution, type extraCaution } from "./customer-menu-filters.js";
+import { html as staticHtml, type StaticValue } from "lit/static-html.js";
 import type { GuestDeclarations, guestMenuWords } from "@waitron/shared";
 import { html, nothing, type TemplateResult } from "lit";
 import { allergenLabels, declarationLabels } from "./customer-menu-dish.js";
@@ -71,4 +72,34 @@ export function choiceRow(
     ${soldOut ? html`<strong class="choice-caution" lang=${words.language}>${words.text.soldOut}</strong>` : nothing}
     ${caution ? html`<strong class="choice-caution" lang=${words.language}>${words.text[caution]}</strong>` : nothing}
   </li>`;
+}
+
+export function subheading(
+  tag: StaticValue,
+  text: string | ReturnType<typeof html>,
+  language?: string,
+) {
+  return staticHtml`<${tag} class="subheading" lang=${language ?? nothing}>${text}</${tag}>`;
+}
+
+export function detailDeclarations(
+  tag: StaticValue,
+  heading: string,
+  labels: { icon: string; label: string; category?: string }[],
+  language: string,
+) {
+  return labels.length
+    ? html`<div lang=${language}>
+        ${subheading(tag, heading)}
+        <div class="declarations">
+          ${labels.map(
+            ({ icon: glyph, label, category }) =>
+              html`<span>
+                ${category ? icon(glyph, category) : html`<wt-icon name=${glyph} aria-hidden="true"></wt-icon>`}
+                ${label}
+              </span>`,
+          )}
+        </div>
+      </div>`
+    : nothing;
 }

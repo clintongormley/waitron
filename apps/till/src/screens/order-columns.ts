@@ -3,7 +3,7 @@ import type { WtRowActions } from "@waitron/ui";
 import type { TillMenuBrowser } from "../widgets/menu-browser.js";
 import { layerLeaving, MediaQueryController } from "@waitron/ui";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
-import { KEYBOARD_EVENT, type KeyboardInsets } from "../state/keyboard-inset.js";
+import { KEYBOARD_EVENT, type KeyboardInsets } from "@waitron/ui/src/keyboard-inset.js";
 import { SHORT_WINDOW } from "../widgets/chooser-styles.js";
 
 /** Whether the window is under 500 px tall, where the side-by-side order draws its head inside the

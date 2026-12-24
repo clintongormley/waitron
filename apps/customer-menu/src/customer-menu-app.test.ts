@@ -1245,10 +1245,11 @@ it("chooses by number and name, reopens from the table and follows a moved bill 
   replies[0]!();
   await expect.element(question).not.toBeInTheDocument();
   const picker = page.getByRole("button", { name: /Patio/ });
+  await expect.element(page.getByRole("button", { name: /Patio.*Sam/ })).toBeVisible();
   expect(picker.element()).toHaveAttribute("aria-expanded", "false");
   await picker.click();
   await expect.element(picker).toHaveAttribute("aria-expanded", "true");
-  expect(page.getByRole("button", { name: /Sam/ }).element()).toHaveAttribute(
+  expect(page.getByRole("button", { name: /Bill 2.*Sam/ }).element()).toHaveAttribute(
     "aria-pressed",
     "true",
   );
@@ -3762,6 +3763,7 @@ async function seatedBasket(
   extras: string[] = [],
   recheck?: () => Response,
   unanswered = false,
+  paid: boolean | "another-open" = false,
 ) {
   const code = crypto.randomUUID();
   const { read, order } = startBasketCheck(code, () => null);
@@ -3814,17 +3816,24 @@ async function seatedBasket(
         ordering: { state: "open" },
         soldOut: { products: [], optionLabels: [] },
       });
+    const second = { billId: "second", number: 2, name: null, paid: false };
+    const free = refusal === "table.seated" && !sends.length;
     const view = {
       table: { name: "Garden", area: "Outside" },
       ordering: { state: "open" },
       payFirst: false,
       call: "none",
       ...questions,
-      bills: refusal === "table.seated" && !sends.length ? [] : [{ ...bill, paid: false }],
+      bills: free
+        ? []
+        : [
+            { ...bill, paid: !!paid },
+            ...(paid === "another-open" && url !== "/_order/api/table" ? [second] : []),
+          ],
       bill:
-        refusal === "table.seated" && url === "/_order/api/table"
+        free || url === "/_order/api/table"
           ? undefined
-          : { ...emptyBill, ...bill },
+          : { ...emptyBill, ...(url === "/_order/api/table/second" ? second : bill) },
     };
     return Response.json(
       url === "/_order/api/call" ? { table: { ...view, call: "calling" } } : view,
@@ -3849,7 +3858,7 @@ async function seatedBasket(
   await page.getByRole("button", { name: "Add Roast pepper" }).click();
   for (const name of extras) await page.getByRole("button", { name: "Add " + name }).click();
   await page.getByRole("button", { name: /View order/ }).click();
-  await expect.poll(() => checks.length).toBe(1);
+  if (paid !== "another-open") await expect.poll(() => checks.length).toBe(1);
   return { checks, release, quote, sends, read, inFlight: () => inFlight };
 }
 
@@ -4473,19 +4482,58 @@ it.each([false, true, "waiting"])(
   },
 );
 
-it("withholds a first Send while a paid party waits for food", async () => {
-  const { orderBill } = await import("./guest-first-order.js");
-  expect(
-    orderBill({
-      bills: [],
-      payFirst: false,
-      askGuests: false,
-      guests: 4,
-      table: { name: "Garden", area: "Outside" },
-      movedAlone: false,
-      ordering: { state: "open" },
-    }),
-  ).toBeUndefined();
+it("starts an unnamed bill without visible bills while a paid party waits for food", async () => {
+  const questions = { askGuests: false, guests: 4 };
+  const { checks, sends, release, quote } = await seatedBasket(questions, "table.seated");
+  release(quote("14.00"));
+  expect(page.getByRole("button", { name: "Start my own bill" }).query()).toBeNull();
+  await expect.poll(() => checks.length).toBe(1);
+  await page.getByRole("button", { name: "Send to the kitchen" }).click();
+  await expect.poll(() => sends.length).toBe(1);
+  expect(JSON.parse(String(sends[0]!.body)).table.bill).toEqual({
+    newBill: { name: null, knownSeated: false },
+  });
+});
+
+it.each(["reconnects", "late waiter"])("uses the last bill choice after %s", async (reason) => {
+  const { read, sends, release, quote } = await seatedBasket({ askGuests: false });
+  release(quote("14.00"));
+  await page.getByRole("button", { name: "Back to menu" }).click();
+  await page.getByRole("button", { name: /Garden/ }).click();
+  const online = read.getMockImplementation()!;
+  let reply!: () => void;
+  const call = new Promise<void>((resolve) => {
+    reply = resolve;
+  });
+  if (reason === "reconnects") {
+    read.mockRejectedValue(new Error("offline"));
+    await page.getByRole("button", { name: "Bill 1", exact: true }).click();
+  } else {
+    read.mockImplementation(async (url, init) => {
+      if (url === "/_order/api/call") await call;
+      return online(url, init);
+    });
+    await page.getByRole("button", { name: "Call waiter" }).click();
+  }
+  await page.getByRole("button", { name: "Start my own bill" }).click();
+  await page.getByRole("textbox", { name: "Your name" }).fill("Marta");
+  await page.getByRole("button", { name: "Start bill" }).click();
+  if (reason === "reconnects") {
+    await page.getByRole("button", { name: "Call waiter" }).click();
+    await expect.element(page.getByRole("button", { name: /Garden.*Marta/ })).toBeVisible();
+  }
+  read.mockImplementation(online);
+  reply();
+  if (reason === "late waiter") {
+    await expect.element(page.getByText("Calling a waiter", { exact: true }).first()).toBeVisible();
+    await expect.element(page.getByRole("button", { name: /Garden.*Marta/ })).toBeVisible();
+  }
+  await page.getByRole("button", { name: /View order/ }).click();
+  await page.getByRole("button", { name: "Send to the kitchen" }).click();
+  await expect.poll(() => sends.length).toBe(1);
+  expect(JSON.parse(String(sends[0]!.body)).table.bill).toEqual({
+    newBill: { name: "Marta", knownSeated: true },
+  });
 });
 
 it("withholds Send when an apparently free table refuses a first bill", async () => {
@@ -4500,4 +4548,133 @@ it("withholds Send when an apparently free table refuses a first bill", async ()
   );
   await expect.element(send).not.toBeInTheDocument();
   expect(sends).toHaveLength(0);
+});
+
+it("keeps the bill sheet above the phone keyboard", async () => {
+  await page.viewport(390, 844);
+  await seatedBasket({ askGuests: false });
+  await page.getByRole("button", { name: "Back to menu" }).click();
+  await page.getByRole("button", { name: /Garden/ }).click();
+  await page.getByRole("button", { name: "Start my own bill" }).click();
+  await page.getByRole("textbox", { name: "Your name" }).fill("Marta");
+  const viewport = window.visualViewport!;
+  const height = vi.spyOn(viewport, "height", "get").mockReturnValue(480);
+  onTestFinished(() => {
+    height.mockRestore();
+    viewport.dispatchEvent(new Event("resize"));
+  });
+  viewport.dispatchEvent(new Event("resize"));
+  const button = page.getByRole("button", { name: "Start bill" });
+  await expect.poll(() => button.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(480);
+  await userEvent.keyboard("{Escape}");
+  const root = document.querySelector("customer-menu-page")!.shadowRoot!.querySelector("article")!;
+  await expect.poll(() => root.style.getPropertyValue("--wt-keyboard-inset")).toBe("");
+});
+
+it("validates the bill sheet and restores focus on Escape", async () => {
+  await seatedBasket({ askGuests: false });
+  await page.getByRole("button", { name: "Back to menu" }).click();
+  await page.getByRole("button", { name: /Garden/ }).click();
+  const open = page.getByRole("button", { name: "Start my own bill" });
+  await open.click();
+  const start = page.getByRole("button", { name: "Start bill" });
+  expect(start.element()).toBeEnabled();
+  await start.click();
+  await expect.element(page.getByText("Name is required.")).toBeVisible();
+  expect(page.getByRole("textbox", { name: "Your name" }).element().matches(":focus")).toBe(true);
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(() => open.element().matches(":focus")).toBe(true);
+});
+
+it("starts a separate bill from the table heading and keeps it across reload with one other bill", async () => {
+  const { checks, sends, read } = await seatedBasket({ askGuests: false });
+  await page.getByRole("button", { name: "Back to menu" }).click();
+  await page.getByRole("button", { name: /Garden/ }).click();
+  await page.getByRole("button", { name: "Start my own bill" }).click();
+  await expect.element(page.getByText("Dishes already ordered stay where they are.")).toBeVisible();
+  await page.getByRole("textbox", { name: "Your name" }).fill("Marta");
+  await page.getByRole("button", { name: "Start bill" }).click();
+  expect(sends).toHaveLength(0);
+  expect(page.getByText("Which bill is yours?").query()).toBeNull();
+  const card = page.getByRole("button", { name: /Garden.*Marta/ });
+  await expect.poll(() => card.element().matches(":focus")).toBe(true);
+  await card.click();
+  await expect
+    .element(page.getByRole("button", { name: "Marta", exact: true }))
+    .toHaveAttribute("aria-pressed", "true");
+  vi.spyOn(PerformanceNavigationTiming.prototype, "type", "get").mockReturnValue("reload");
+  document
+    .querySelector("#customer-menu")!
+    .replaceWith(Object.assign(document.createElement("main"), { id: "customer-menu" }));
+  read.mockClear();
+  mountCustomerMenu(document);
+  await expect.element(page.getByText("Marta", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: /View order/ }).click();
+  const send = page.getByRole("button", { name: "Send to the kitchen" });
+  await expect.element(send).toBeEnabled();
+  expect(read.mock.calls.some(([url]) => url === "/_order/api/table/first")).toBe(false);
+  const bill = { newBill: { knownSeated: true, name: "Marta" } };
+  expect(JSON.parse(String(checks.at(-1)!.body)).table.bill).toEqual(bill);
+  await send.click();
+  await expect.poll(() => sends.length).toBe(1);
+  expect(JSON.parse(String(sends[0]!.body)).table.bill).toEqual(bill);
+  await page.getByRole("button", { name: "Back to menu" }).click();
+  await card.click();
+  await page.getByText("Bill 1", { exact: true }).click();
+  await page.getByRole("button", { name: /View order/ }).click();
+  await expect
+    .poll(() => JSON.parse(String(checks.at(-1)!.body)).table.bill)
+    .toEqual({ billId: "first" });
+});
+
+it("opens the bill picker in Your order when my bill is paid and another is open", async () => {
+  await page.viewport(390, 844);
+  await seatedBasket({ askGuests: false }, undefined, [], undefined, false, "another-open");
+  await expect
+    .element(page.getByRole("heading", { name: "Which bill is yours?" }), { timeout: 1000 })
+    .toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Bill 2" })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Start my own bill" })).toBeVisible();
+  const paid = page.getByRole("button", { name: "Bill 1", exact: true });
+  expect(paid.query()).toBeNull();
+  await page.getByRole("button", { name: "Bill 2" }).click();
+  await expect.element(page.getByRole("button", { name: "Send to the kitchen" })).toBeVisible();
+  await page.getByRole("button", { name: "Back to menu" }).click();
+  await page.getByRole("button", { name: /Garden/ }).click();
+  await expect.element(paid).toBeVisible();
+});
+
+it("checks an unnamed new order after all bills are paid", async () => {
+  const { checks } = await seatedBasket(
+    { askGuests: false },
+    undefined,
+    [],
+    undefined,
+    false,
+    true,
+  );
+  expect(JSON.parse(String(checks[0]!.body)).table.bill).toEqual({
+    newBill: { name: null, knownSeated: true },
+  });
+});
+
+it("keeps the bill opened by Send selected for the next order", async () => {
+  const { sendTableOrder } = await import("./guest-table-send.js");
+  const { billKey, chooseOwn, ownName } = await import("./guest-first-order.js");
+  atPath("/_order/t/new-bill");
+  onTestFinished(() => {
+    sessionStorage.removeItem(billKey());
+    vi.restoreAllMocks();
+  });
+  chooseOwn("current", "Alex");
+  vi.spyOn(window, "fetch").mockResolvedValue(
+    Response.json({ table: { bill: { billId: "second" } }, lineIds: ["line"] }),
+  );
+  await sendTableOrder({
+    pass: "current",
+    language: "en",
+    basket: { table: { bill: { newBill: { knownSeated: true, name: "Alex" } } } },
+  });
+  expect(ownName("current")).toBeUndefined();
+  expect(sessionStorage.getItem(billKey())).toBe("current:second");
 });

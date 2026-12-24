@@ -1,4 +1,4 @@
-import { renderedParent } from "@waitron/ui";
+import { renderedParent } from "./tabbable.js";
 
 export interface VisibleArea {
   readonly height: number;

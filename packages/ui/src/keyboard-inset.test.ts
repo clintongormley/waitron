@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import "@waitron/ui/src/components/wt-dialog.js";
-import type { WtDialog } from "@waitron/ui/src/components/wt-dialog.js";
+import "./components/wt-dialog.js";
+import type { WtDialog } from "./components/wt-dialog.js";
 import {
   KEYBOARD_EVENT,
   keyboardInsets,

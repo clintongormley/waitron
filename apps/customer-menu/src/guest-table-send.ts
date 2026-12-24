@@ -1,4 +1,4 @@
-import { clearChoice, rememberChoice } from "./guest-first-order.js";
+import { billKey, clearChoice, rememberChoice } from "./guest-first-order.js";
 import { collectionValue } from "./collection-send.js";
 import { postCollection, RetryUnavailable } from "./collection-checkout.js";
 
@@ -53,13 +53,15 @@ export async function sendTableOrder(
           .clone()
           .json()
           .catch(() => null)) as {
-          table?: object;
+          table?: { bill?: { billId: string } };
           lineIds?: string[];
           error?: { code?: string; params?: { field?: string } };
         } | null;
         if (reply.status === 200 && result?.table && Array.isArray(result.lineIds)) {
           sessionStorage.removeItem(storage());
           clearChoice();
+          if (result.table.bill)
+            sessionStorage.setItem(billKey(), pending.pass + ":" + result.table.bill.billId);
           return result;
         }
         const error = result?.error;
