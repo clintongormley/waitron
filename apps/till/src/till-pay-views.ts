@@ -238,7 +238,7 @@ export class TillPayViews {
         .replacePending=${(id: string, done: (balance: BillBalance) => void) => results.checkPending(open, id, "replace", done)}
         .countPending=${(id: string) => results.checkPending(open, id, "count-paid")}
         .cancelOnline=${
-          this.options.bill.capabilities.includes("integrated-card-payment")
+          this.options.canPayFromFloor()
             ? async (submissionId: string) => {
                 const stop: BillReaderStop = { submissionId, status: "ready" };
                 await requestBillReaderStop(this.options.app.api, open.billId, stop, () => {
@@ -248,7 +248,12 @@ export class TillPayViews {
                       ...now,
                       busy: stop.status === "sending",
                       refusal:
-                        stop.refusal ?? (stop.status === "unknown" ? { code: "unread" } : null),
+                        stop.refusal ??
+                        (stop.status === "unknown"
+                          ? { code: "online_unanswered" }
+                          : stop.status === "unavailable"
+                            ? { code: "online_failed" }
+                            : null),
                     };
                 });
                 await results.rereadBillPaying(open.id, open.billId);

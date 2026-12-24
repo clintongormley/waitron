@@ -117,6 +117,10 @@ function causeText(
       return t("bill_pay.not_checked");
     case "payment_failed":
       return t("bill_pay.payment_failed");
+    case "online_unanswered":
+      return t("deferred_close.unanswered");
+    case "online_failed":
+      return t("bill_pay.online_failed");
     case "unread":
     case "zero_close.unread":
       return t("bill_pay.read_failed");

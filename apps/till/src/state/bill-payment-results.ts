@@ -32,7 +32,7 @@ import {
 import { requestBillReaderStop, type BillReaderStop } from "./bill-reader-stop.js";
 import type { TillLiveConnection } from "../api/live-connection.js";
 import type { TillDocumentDelivery } from "../screens/till-document-delivery.js";
-import { pendingReplacements, watchPendingCard } from "./pending-card-watch.js";
+import { guestSettled, pendingReplacements, watchPendingCard } from "./pending-card-watch.js";
 import type { TillApi } from "../api/client.js";
 import { TABLE_REQUEST_LIMIT_MS, limited } from "./draft-sync.js";
 import * as reader from "./presented-reader.js";
@@ -243,7 +243,10 @@ export class BillPaymentResults {
         const payment = receivedContribution(balance, taken);
         if (payment) taken = receivedPart(payment, taken);
       }
-      this.app.billPaying = { ...now, balance, taken };
+      if (!now.busy && !now.refunding && guestSettled(now.balance, balance)) {
+        this.app.closeBillPaying();
+        this.app.releasePaidBill(now);
+      } else this.app.billPaying = { ...now, balance, taken };
       this.#shownBalanceAt = Math.max(this.#shownBalanceAt, sentAt);
     }
     const freed =

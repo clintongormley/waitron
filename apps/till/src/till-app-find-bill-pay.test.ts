@@ -4564,7 +4564,7 @@ it("a second card decline leaves the first €20 waiting and €32 payable", asy
   expect(choices()).toEqual([true, true]);
 });
 
-it("cancels the phone checkout and offers cash only after the box releases it", async () => {
+function phoneCheckout() {
   const payment = cardPaymentOf({
     state: "pending",
     applied: "52.00",
@@ -4572,11 +4572,72 @@ it("cancels the phone checkout and offers cash only after the box releases it", 
     submissionId: "phone",
   });
   const held = { ...owing, reserved: "52.00", outstanding: "0.00", payments: [payment] };
+  return { payment, held };
+}
+
+it("lets a cash-only till request a stop and announces the saved request", async () => {
+  const { payment, held } = phoneCheckout();
+  const getBillBalance = vi.fn().mockResolvedValue(held);
+  const { el } = await findBill(
+    [],
+    { capabilities: ["take-cash"], cardProvider: "none", activeReaders: [], defaultReaderId: null },
+    { getBillBalance, cancelBillReaderPayment: async () => ({ outcome: "requested" }) },
+  );
+  const shown = await openCollectionPay(el);
+  const cancel = inDialog(el, "[data-cancel-online]");
+  expect(cancel?.getAttribute("aria-label")).toContain("52.00");
+  getBillBalance.mockResolvedValue({ ...held, payments: [{ ...payment, stopRequested: true }] });
+  cancel!.click();
+  await expect
+    .poll(() => shown.shadowRoot?.activeElement?.textContent?.trim())
+    .toBe("Stop requested. Checking the payment…");
+  expect(inDialog(el, "[data-cancel-online]")).toBeNull();
+});
+
+it.each([
+  ["unknown", "The box did not answer."],
+  ["unavailable", "The payment could not be cancelled."],
+])("explains a phone cancellation that is %s", async (outcome, message) => {
+  const { held } = phoneCheckout();
+  const { el } = await findBill(
+    [],
+    {},
+    { getBillBalance: async () => held, cancelBillReaderPayment: async () => ({ outcome }) },
+  );
+  const shown = await openCollectionPay(el);
+  inDialog(el, "[data-cancel-online]")!.click();
+  await flush(el);
+  expect(redLine(shown)).toBe(message);
+});
+
+it("returns from Pay when the guest pays elsewhere", async () => {
+  const { payment, held } = phoneCheckout();
+  const getBillBalance = vi.fn().mockResolvedValue(held);
+  const { el } = await findBill([], {}, { getBillBalance });
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  try {
+    await openCollectionPay(el);
+    getBillBalance.mockResolvedValue({ ...settled, payments: [{ ...payment, state: "received" }] });
+    await vi.advanceTimersByTimeAsync(10_000);
+    await flush(el);
+    expect(dialog(el)).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("cancels the phone checkout and offers cash only after the box releases it", async () => {
+  const { held } = phoneCheckout();
   const getBillBalance = vi.fn().mockResolvedValue(held);
   const { el, posts } = await findBill([], {}, { getBillBalance });
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
   try {
     const shown = await openCollectionPay(el);
+    expect(redLine(shown)).toBeFalsy();
+    expect(cardLabel(shown)).toContain("52.00");
+    inDialog(el, "[data-quiet-pay-cash]")!.click();
+    await flush(el);
+    expect(redLine(shown)).toBe("This bill is being paid online.");
     const cancel = inDialog(el, "[data-cancel-online]");
     expect(cancel?.textContent?.trim()).toBe("Cancel payment");
     cancel!.click();
