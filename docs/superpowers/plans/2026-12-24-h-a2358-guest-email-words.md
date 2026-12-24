@@ -13,20 +13,13 @@
 
 Use `optionalTextFields` in the form, with its textarea option for the receipt and a function giving each language its own Waitron hint. Never save hints. Use the shared buttons for insertion here because the receipt fields lack an insert action.
 
-```text
-Guest emails · two views of the same form
-Email   [Order ready                  ▾]         Email   [Collection receipt   ▾]
-Message · English                                Message · English
-Come and get it, {number}! We are at the bar.    Thanks for your order of {amount}.
-Insert [Order number] [Venue]                    {link}
-Message · Spanish                                See you at {venue}.
-Tu pedido {number} está listo                    Insert [Number] [Total] [Order link] [Venue]
-                        [Cancel] [Save]                                  [Cancel] [Save]
-```
+In System → Email, choose Order ready or Collection receipt. Insert the order number or venue name beside each language. On receipts, Number means the receipt number and you can also insert Total and Order link. The blank receipt field shows `{link}`, the only variable part of the default message. The review gallery is in Lane H’s local `receipts/a2358/drawings/index.html`.
 
 **Wait for the owner’s drawing choice and watcher clearance after plan review.** Each slice targets one PR within three hours. Run named checks failing first, then passing. Show lane P both themes at 390 px and desktop.
 
 ## Box · Edit and send through your mail server
+
+Expect 750 product lines and 365 test lines. If it grows, ask to split by email. Ship editing and sending Order ready first, then add Collection receipt with its movable link and unchanged PDF.
 
 - [ ] Follow `email-settings-api.ts:115–155` for revision-checked GET/PUT `/management-api/email/settings/guest` (`system.manage`, outside Demo). Keep `guest_mail` separate because removing the server resets `mail` (line 225). Insert at cursor. Save one email across languages. Show Waitron’s wording in blank fields and use it on send.
 - [ ] Ready’s single line becomes subject, heading and first plain line. Require `{number}` once. Offer all content languages. Submit `menu.language` at `guest-basket.ts:888` to retain the choice before `guestMenuWords` fallback (`customer-menu-page.ts:719`).
@@ -42,6 +35,7 @@ Land-check:
 product: 600-900
 tests: 280-450
 files:
+- docs/superpowers/plans/2026-12-24-h-a2358-guest-email-words.md
 - apps/dashboard/src/widgets/form-fields.ts
 - apps/dashboard/src/screens/email-settings-panel.ts
 - apps/dashboard/src/screens/email-settings-panel.test.ts
@@ -75,6 +69,8 @@ files:
 </details>
 
 ## Cloud · Receive the same words through paid email
+
+Expect 120 product lines and 65 test lines. If it grows, split acceptance and delivery from enabling the grant. Keep Waitron’s wording until both emails work.
 
 - [ ] After A2357 and the box slice, pin the published renderer in all three consumers. Advertise `guestWords` with paid collection mail (`relay-grants.ts:72`). Accept optional words only for collection confirmation and Ready. Fill from checked facts. Test that removing an unverified link removes only its line.
 - [ ] **Paid grant only** checks discovery. **Reject forged link** checks validation. **Two guest emails** follows signed requests through the worker to Mailpit. Check the venue’s words in both formats, subject, one verified link and unchanged PDF. Blank cases retain each sender’s A2357 defaults. No live mail.
