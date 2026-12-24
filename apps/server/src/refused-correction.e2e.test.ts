@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { recordCorrection } from "@waitron/core";
@@ -559,6 +559,7 @@ const written = () => ({
   printed: count(sql`print_jobs`),
   alerts: count(sql`incidents`),
   resolved: count(sql`verifactu_submissions where case_resolved_at is not null`),
+  handled: count(sql`incidents where acknowledged_at is not null`),
 });
 const oneMore = (before: ReturnType<typeof written>) =>
   Object.fromEntries(Object.entries(before).map(([name, n]) => [name, n + 1]));
@@ -587,6 +588,28 @@ it("issues a refused correction again, prints it and says so once in Alerts, wit
   await pass();
   expect(written()).toEqual(oneMore(before));
   expect(log).not.toHaveBeenCalled();
+});
+
+it("marks the alert about the refusal handled when it issues the correction again, and no other's", async () => {
+  await issuing().pass();
+  const [first, other] = [await refusedOne(), await refusedOne()];
+  const refusalOf = (saleId: string) =>
+    venue.db
+      .select({ at: incidents.acknowledgedAt, by: incidents.acknowledgedBy })
+      .from(incidents)
+      .where(and(eq(incidents.saleId, saleId), eq(incidents.severity, "error")));
+  const open = [{ at: null, by: null }];
+  expect([await refusalOf(first), await refusalOf(other)]).toEqual([open, open]);
+
+  const { sequence } = records.chainPlaceOf(venue.db, first);
+  const instant = venue.clock.now().instant;
+  const clock = { ...venue.clock, now: () => ({ ...venue.clock.now(), instant }) };
+  await issuing({ clock, settled: () => sequence }).pass();
+
+  expect([repeatOf(first), repeatOf(other)]).toEqual([expect.any(String), undefined]);
+  expect(await refusalOf(first)).toEqual([{ at: instant.toISOString(), by: null }]);
+  expect(await refusalOf(other)).toEqual(open);
+  await issuing().pass();
 });
 
 it("undoes the filing when sending throws, and the next pass files one and queues its print", async () => {
