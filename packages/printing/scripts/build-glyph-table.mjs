@@ -5,12 +5,15 @@
 // Each character becomes a 12 x 30 dot bitmap: the font drawn at 24 px (Iosevka Term's 500-unit
 // advance on a 1000-unit em is then exactly 12 dots), its baseline 24 dots below the top of the cell.
 // A dot is set when at least half of its area is inside the outline, the area counted on a fixed
-// 16 x 16 grid of sample points per dot under the non-zero winding rule, so the same font file
-// always gives the same bytes. The report on stderr names every character the font lacks and every
-// glyph with ink outside the cell.
+// 16 x 16 grid of sample points per dot under the non-zero winding rule. Enlarged letters are drawn
+// from the outline the same way at their own size: every character at 2x, the digits at 3x to 8x. The
+// same font file always gives the same dots; the enlarged ones are compressed, so their text also
+// depends on Node's zlib. The report on stderr names every character the font lacks and every glyph
+// with ink outside the cell.
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import process from "node:process";
+import { deflateRawSync } from "node:zlib";
 import opentype from "opentype.js";
 
 const CELL_WIDTH = 12;
@@ -81,16 +84,17 @@ function edges(path) {
 }
 
 /**
- * Coverage of every dot in the searched area, as a count of inside sample points (0..SAMPLES^2).
- * Index [row][column], where row 0 / column 0 is MARGIN_Y above and MARGIN_X left of the cell.
+ * Coverage of every dot in the searched area of `glyph` drawn `scale` times as large, as a count of
+ * inside sample points (0..SAMPLES^2). Index [row][column], where row 0 / column 0 is MARGIN_Y above
+ * and MARGIN_X left of the cell, both margins enlarged too.
  */
-function coverage(path) {
-  const segments = edges(path);
-  const rows = CELL_HEIGHT + 2 * MARGIN_Y;
-  const cols = CELL_WIDTH + 2 * MARGIN_X;
+function coverage(glyph, scale) {
+  const segments = edges(glyph.getPath(0, BASELINE * scale, FONT_PX * scale));
+  const rows = (CELL_HEIGHT + 2 * MARGIN_Y) * scale;
+  const cols = (CELL_WIDTH + 2 * MARGIN_X) * scale;
   const counts = Array.from({ length: rows }, () => new Array(cols).fill(0));
   for (let sy = 0; sy < rows * SAMPLES; sy++) {
-    const y = sy / SAMPLES + 0.5 / SAMPLES - MARGIN_Y;
+    const y = sy / SAMPLES + 0.5 / SAMPLES - MARGIN_Y * scale;
     const crossings = [];
     for (const [x0, y0, x1, y1] of segments) {
       if (y0 <= y && y < y1) crossings.push([x0 + ((y - y0) * (x1 - x0)) / (y1 - y0), 1]);
@@ -101,12 +105,21 @@ function coverage(path) {
     let winding = 0;
     let next = 0;
     for (let sx = 0; sx < cols * SAMPLES; sx++) {
-      const x = sx / SAMPLES + 0.5 / SAMPLES - MARGIN_X;
+      const x = sx / SAMPLES + 0.5 / SAMPLES - MARGIN_X * scale;
       while (next < crossings.length && crossings[next][0] < x) winding += crossings[next++][1];
       if (winding !== 0) counts[Math.floor(sy / SAMPLES)][Math.floor(sx / SAMPLES)]++;
     }
   }
   return counts;
+}
+
+/** The cell's dots at `scale`, row by row, as "0"s and "1"s. */
+function enlargedDots(glyph, scale) {
+  return coverage(glyph, scale)
+    .slice(MARGIN_Y * scale, (MARGIN_Y + CELL_HEIGHT) * scale)
+    .flatMap((row) => row.slice(MARGIN_X * scale, (MARGIN_X + CELL_WIDTH) * scale))
+    .map((count) => (count * 2 >= SAMPLES * SAMPLES ? "1" : "0"))
+    .join("");
 }
 
 function main() {
@@ -124,6 +137,7 @@ function main() {
   const clipped = [];
   const entries = [];
   const advances = new Set();
+  let enlarged = "";
   for (const cp of repertoire()) {
     const ch = String.fromCodePoint(cp);
     const glyph = font.charToGlyph(ch);
@@ -132,7 +146,7 @@ function main() {
       continue;
     }
     advances.add((glyph.advanceWidth * FONT_PX) / font.unitsPerEm);
-    const counts = coverage(glyph.getPath(0, BASELINE, FONT_PX));
+    const counts = coverage(glyph, 1);
     let inkOutside = 0;
     let dotsLost = 0;
     const rows = [];
@@ -152,7 +166,15 @@ function main() {
     }
     if (inkOutside > 0) clipped.push({ cp, ch, inkOutside, dotsLost });
     entries.push(`  [0x${cp.toString(16).padStart(4, "0")}, "${rows.join("")}"],`);
+    enlarged += enlargedDots(glyph, 2);
   }
+  for (let scale = 3; scale <= 8; scale++) {
+    for (const digit of "0123456789") enlarged += enlargedDots(font.charToGlyph(digit), scale);
+  }
+  const packed = deflateRawSync(
+    Uint8Array.from(enlarged.match(/.{8}/g), (byte) => parseInt(byte, 2)),
+    { level: 9 },
+  ).toString("base64");
 
   const source = `// The glyph bitmaps in this file are derived from Iosevka Term Bold, release 34.9.0.
 // Copyright (c) 2015-2026, Renzhi Li (aka. Belleve Invis, belleve@typeof.net)
@@ -174,6 +196,15 @@ export const GLYPH_HEIGHT = ${CELL_HEIGHT};
 export const GLYPHS: readonly (readonly [number, string])[] = [
 ${entries.join("\n")}
 ];
+
+/**
+ * The letters printed larger, each drawn from the font at its own size: every {@link GLYPHS} character
+ * in order at 2 times, then the digits 0 to 9 at 3 times, at 4, and so on to 8. A picture at S times is
+ * ${CELL_HEIGHT} x S rows of ${CELL_WIDTH} x S dots, the leftmost dot first, with nothing between rows or pictures.
+ * Eight dots a byte, the first in the top bit; raw deflate, then base64.
+ */
+export const ENLARGED_GLYPHS =
+  "${packed}";
 `;
   writeFileSync(outPath, source);
 

@@ -1,4 +1,5 @@
-import { GLYPH_HEIGHT, GLYPH_WIDTH, GLYPHS } from "./glyphs.js";
+import { inflateRawSync } from "node:zlib";
+import { ENLARGED_GLYPHS, GLYPH_HEIGHT, GLYPH_WIDTH, GLYPHS } from "./glyphs.js";
 import { SETTING_WIDTHS, gridForWidth, type TextGrid } from "./layout.js";
 import { glyphRows, prepareText } from "./text.js";
 
@@ -25,12 +26,52 @@ function embolden(row: number): number {
 }
 
 /**
+ * The regular enlarged letters by how many times larger they are, then by character: each a cell's
+ * dots row by row, a byte each, 1 inked.
+ */
+const ENLARGED: ReadonlyMap<number, ReadonlyMap<string, Uint8Array>> = (() => {
+  const packed = inflateRawSync(Buffer.from(ENLARGED_GLYPHS, "base64"));
+  const dots = new Uint8Array(packed.length * 8);
+  for (let i = 0; i < dots.length; i++) dots[i] = (packed[i >> 3]! >> (7 - (i & 7))) & 1;
+  const characters = GLYPHS.map(([codePoint]) => String.fromCodePoint(codePoint));
+  let at = 0;
+  return new Map(
+    [2, 3, 4, 5, 6, 7, 8].map((scale) => {
+      const size = GLYPH_WIDTH * scale * GLYPH_HEIGHT * scale;
+      const drawn = scale === 2 ? characters : [..."0123456789"];
+      return [scale, new Map(drawn.map((ch) => [ch, dots.subarray(at, (at += size))]))];
+    }),
+  );
+})();
+
+/** As {@link embolden}, by up to `scale` dots, for an enlarged letter. */
+function emboldenEnlarged(dots: Uint8Array, scale: number): Uint8Array {
+  let inkEnd = 0;
+  return dots.map((dot, i) => {
+    if (i % (GLYPH_WIDTH * scale) === 0) inkEnd = i;
+    if (dot === 1) inkEnd = i + scale + 1;
+    return i < inkEnd ? 1 : 0;
+  });
+}
+
+/** Whether a letter's cell has ink at dot `x` of row `y`. */
+function inkOf(ch: string, bold: boolean, scale: number): (x: number, y: number) => boolean {
+  if (scale === 1) {
+    const rows = bold ? glyphRows(ch)!.map(embolden) : glyphRows(ch)!;
+    return (x, y) => (rows[y]! & (0x800 >> x)) !== 0;
+  }
+  const regular = ENLARGED.get(scale)!.get(ch)!;
+  const dots = bold ? emboldenEnlarged(regular, scale) : regular;
+  return (x, y) => dots[y * GLYPH_WIDTH * scale + x] === 1;
+}
+
+/**
  * The rows of a {@link textBandHeight}-dot image `grid.widthDots` wide holding `text` in whole grid
  * cells, packed as `GS v 0` expects: `ceil(widthDots / 8)` bytes a row, the leftmost dot in a
- * byte's top bit, a set bit printing. A double line draws each glyph 2×2 over half as many cells
- * from the same first dot. Text past the last cell is not drawn. The width must be a whole number
- * of bytes: `GS v 0` states a width in bytes, so any other would come back wider and on another
- * grid.
+ * byte's top bit, a set bit printing. A double line draws each letter from its picture at that size,
+ * over half as many cells from the same first dot. Text past the last cell is not drawn. The width
+ * must be a whole number of bytes: `GS v 0` states a width in bytes, so any other would come back
+ * wider and on another grid.
  */
 export function drawTextBand(
   text: string,
@@ -77,13 +118,12 @@ function drawScaledBand(
   const free = cells - characters.length;
   const firstCell = align === "center" ? Math.floor(free / 2) : align === "right" ? free : 0;
   characters.forEach((ch, i) => {
-    const rows = glyphRows(ch)!;
-    const left = grid.offsetDots + (firstCell + i) * GLYPH_WIDTH * scale;
+    const inked = inkOf(ch, style.bold === true, scale);
+    const width = GLYPH_WIDTH * scale;
+    const left = grid.offsetDots + (firstCell + i) * width;
     for (let y = 0; y < height; y++) {
-      const source = rows[Math.floor(y / scale)]!;
-      const row = style.bold === true ? embolden(source) : source;
-      for (let dx = 0; dx < GLYPH_WIDTH * scale; dx++) {
-        if ((row & (0x800 >> Math.floor(dx / scale))) === 0) continue;
+      for (let dx = 0; dx < width; dx++) {
+        if (!inked(dx, y)) continue;
         const x = left + dx;
         data[y * stride + (x >> 3)]! |= 0x80 >> (x & 7);
       }
@@ -194,23 +234,24 @@ export function readRasterText(
   return undefined;
 }
 
-/** The character a cell's rows draw, regular or bold, with whether only the bold reading fits. */
-function lookUp(rows: number[]): { ch: string; bold: boolean } | undefined {
-  const key = String.fromCharCode(...rows);
-  const regular = BY_PICTURE.get(key);
-  if (regular !== undefined) return { ch: regular, bold: false };
-  const bold = BY_BOLD_PICTURE.get(key);
-  return bold === undefined ? undefined : { ch: bold, bold: true };
+/** True when a row has ink left of dot `from` or from dot `to` on. */
+function inkOutside(
+  data: Uint8Array,
+  stride: number,
+  widthDots: number,
+  from: number,
+  to: number,
+): boolean {
+  for (let row = 0; row < data.length; row += stride) {
+    if (inkBetween(data, row, 0, from) || inkBetween(data, row, to, widthDots)) return true;
+  }
+  return false;
 }
 
 function readLine(widthDots: number, stride: number, data: Uint8Array): string | undefined {
   const grid = gridForWidth(widthDots);
   const gridEnd = grid.offsetDots + grid.columns * GLYPH_WIDTH;
-  for (let row = 0; row < data.length; row += stride) {
-    if (inkBetween(data, row, 0, grid.offsetDots) || inkBetween(data, row, gridEnd, widthDots)) {
-      return undefined;
-    }
-  }
+  if (inkOutside(data, stride, widthDots, grid.offsetDots, gridEnd)) return undefined;
   const rows: number[] = new Array<number>(TEXT_BAND_HEIGHT);
   let text = "";
   for (let cell = 0; cell < grid.columns; cell++) {
@@ -228,17 +269,31 @@ function readLine(widthDots: number, stride: number, data: Uint8Array): string |
       text += " ";
       continue;
     }
-    const found = lookUp(rows);
+    const key = String.fromCharCode(...rows);
+    const found = BY_PICTURE.get(key) ?? BY_BOLD_PICTURE.get(key);
     if (found === undefined) return undefined;
-    text += found.ch;
+    text += found;
   }
   return text.trimEnd();
 }
 
-/**
- * Reads one dot of each enlarged block, then redraws what it read and accepts it only when the redraw
- * matches byte for byte, so a picture that merely resembles enlarged text is not read as text.
- */
+const pictureKey = (dots: Uint8Array): string => Buffer.from(dots).toString("latin1");
+
+const enlargedReaders = new Map<number, ReadonlyMap<string, string>>();
+
+/** The character each picture at `scale` draws: regular before bold, then the lowest code point. */
+function enlargedReader(scale: number): ReadonlyMap<string, string> {
+  let reader = enlargedReaders.get(scale);
+  if (reader === undefined) {
+    const regular = [...ENLARGED.get(scale)!];
+    const bold = regular.map(([ch, dots]) => [ch, emboldenEnlarged(dots, scale)] as const);
+    // A later entry replaces an earlier one, so the picture to prefer goes in last.
+    reader = new Map([...regular, ...bold].reverse().map(([ch, dots]) => [pictureKey(dots), ch]));
+    enlargedReaders.set(scale, reader);
+  }
+  return reader;
+}
+
 function readScaledLine(
   grid: TextGrid,
   stride: number,
@@ -246,31 +301,19 @@ function readScaledLine(
   scale: number,
 ): string | undefined {
   const cells = Math.floor(grid.columns / scale);
-  const rows: number[] = new Array<number>(TEXT_BAND_HEIGHT);
+  const width = GLYPH_WIDTH * scale;
+  const end = grid.offsetDots + cells * width;
+  if (inkOutside(data, stride, grid.widthDots, grid.offsetDots, end)) return undefined;
+  const dots = new Uint8Array(width * TEXT_BAND_HEIGHT * scale);
   let text = "";
-  let bold = false;
-  for (let cell = 0; cell < cells; cell++) {
-    const left = grid.offsetDots + cell * GLYPH_WIDTH * scale;
-    let ink = 0;
-    for (let y = 0; y < TEXT_BAND_HEIGHT; y++) {
-      let bits = 0;
-      for (let dx = 0; dx < GLYPH_WIDTH; dx++) {
-        const x = left + dx * scale;
-        if (data[y * scale * stride + (x >> 3)]! & (0x80 >> (x & 7))) bits |= 0x800 >> dx;
-      }
-      rows[y] = bits;
-      ink |= bits;
+  for (let left = grid.offsetDots; left < end; left += width) {
+    for (let i = 0; i < dots.length; i++) {
+      const x = left + (i % width);
+      dots[i] = (data[Math.floor(i / width) * stride + (x >> 3)]! >> (7 - (x & 7))) & 1;
     }
-    if (ink === 0) {
-      text += " ";
-      continue;
-    }
-    const found = lookUp(rows);
+    const found = dots.includes(1) ? enlargedReader(scale).get(pictureKey(dots)) : " ";
     if (found === undefined) return undefined;
-    text += found.ch;
-    bold ||= found.bold;
+    text += found;
   }
-  const read = text.trimEnd();
-  const redrawn = drawScaledBand(read, grid, "left", { bold }, scale);
-  return redrawn.every((byte, i) => byte === data[i]) ? read : undefined;
+  return text.trimEnd();
 }
