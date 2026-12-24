@@ -1,4 +1,10 @@
-import { businessDayAt, centsToDecimal, type BusinessDayClock } from "@waitron/shared";
+import {
+  businessDayAt,
+  businessDayBounds,
+  centsToDecimal,
+  type BusinessDayClock,
+} from "@waitron/shared";
+import { keptTipShares } from "./kept-tip-shares.js";
 import { reopenedBillMoney } from "./reopened-bill-money.js";
 import { undecidedCentsSql } from "./closed-bill-money.js";
 import { sql } from "drizzle-orm";
@@ -31,8 +37,20 @@ export const tableNames = sql`coalesce((select group_concat(j.value, ', ') from 
         (select group_concat(d.label, ', ') from party_tables pt join dining_tables d on d.id = pt.table_id
           where pt.party_id = wo.party_id), dt.label, wo.delivery_table_label)`;
 
+export const keptBillShares = sql`
+    select bp.working_order_id, k.kept_by, k.kept_at, 'tip' as type,
+      row_number() over (partition by bp.working_order_id order by k.kept_at desc,k.rowid desc) as position,
+      sum(k.amount) over (partition by bp.working_order_id) as amount_cents
+    from bill_kept_tips k cross join bill_payments bp on bp.id = k.bill_payment_id`;
+
 export async function outstandingBills(tx: Transaction) {
-  const open = await openExcess(tx);
+  return reportBills(
+    tx,
+    sql`select *, null as keptBy from (${overpaidRelation(await openExcess(tx))})`,
+  );
+}
+
+async function reportBills(tx: Transaction, relation: ReturnType<typeof overpaidRelation>) {
   const { rows } = await tx.execute<{
     bill: string;
     opened: string;
@@ -42,12 +60,13 @@ export async function outstandingBills(tx: Transaction) {
     orderNumber: number;
     receipt: string | null;
     cents: number;
+    keptBy: string | null;
   }>(sql`
-    select b.bill, wo.trusted_opened_at as opened, b.receipt, b.cents,
+    select b.bill, wo.trusted_opened_at as opened, b.receipt, b.cents, b.keptBy,
       coalesce(p.name, ${tableNames}) as tableName,
       coalesce(wo.bill_name, case when wo.party_id is null then nullif(wo.label,'') end) as billName,
       wo.bill_number as billNumber, wo.order_number as orderNumber
-    from (${overpaidRelation(open)}) b join working_orders wo on wo.id = b.bill
+    from (${relation}) b join working_orders wo on wo.id = b.bill
     left join parties p on p.id = wo.party_id left join dining_tables dt on dt.id = wo.delivery_table_id
     where wo.before_restore = 0 and b.cents > 0 order by opened, b.bill`);
   return rows;
@@ -60,6 +79,24 @@ export async function overpaidReport(
   to = from,
 ) {
   const bills = await outstandingBills(tx);
+  const kept = await reportBills(
+    tx,
+    sql`
+    select k.working_order_id as bill, null as receipt, k.amount_cents as cents, person.display_name as keptBy
+    from (${keptBillShares}) k
+    join working_orders w on w.id = k.working_order_id
+    join persons person on person.id = k.kept_by
+    where k.position = 1 and w.status = 'settled'
+      and w.trusted_opened_at >= ${businessDayBounds(clock, from).startAt}
+      and w.trusted_opened_at < ${businessDayBounds(clock, to).endAt}`,
+  );
+  const remaining = new Map<string, number>();
+  for (const share of await keptTipShares(
+    tx,
+    kept.map((row) => row.bill),
+  )) {
+    remaining.set(share.id, (remaining.get(share.id) ?? 0) + share.remaining);
+  }
   let total = 0;
   const rows = [];
   for (const {
@@ -70,10 +107,10 @@ export async function overpaidReport(
     billName,
     billNumber,
     orderNumber,
-  } of bills) {
+    keptBy,
+  } of [...bills, ...kept]) {
     const day = businessDayAt(clock, new Date(opened));
-    if (day < from || day > to) continue;
-    total += cents;
+    if (keptBy === null) total += cents;
     rows.push({
       billId,
       day,
@@ -81,7 +118,8 @@ export async function overpaidReport(
       billName,
       billNumber,
       orderNumber,
-      amount: centsToDecimal(cents),
+      ...(keptBy === null ? {} : { keptBy }),
+      amount: centsToDecimal(keptBy === null ? cents : remaining.get(billId)!),
     });
   }
   return {

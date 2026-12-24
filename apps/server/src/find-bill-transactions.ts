@@ -1,4 +1,4 @@
-import { openExcess, overpaidRelation, tableNames } from "./overpaid-bills.js";
+import { keptBillShares, openExcess, overpaidRelation, tableNames } from "./overpaid-bills.js";
 import { billStaffNames, keptTipShares } from "./kept-tip-shares.js";
 import { sql, type SQL } from "drizzle-orm";
 import { receivedBeforeTip, correctivesOf, readVenueClock, type Transaction } from "@waitron/db";
@@ -112,10 +112,7 @@ function givenThroughTicket(refund: SQL): SQL {
 
 export function keptTipRelation(inZones?: OrderZoneCondition, open = "[]"): SQL {
   return sql`with shares as (
-    select bp.working_order_id, k.kept_by, k.kept_at, 'tip' as type,
-      row_number() over (partition by bp.working_order_id order by k.kept_at desc,k.rowid desc) as position,
-      sum(k.amount) over (partition by bp.working_order_id) as amount_cents
-    from bill_kept_tips k cross join bill_payments bp on bp.id = k.bill_payment_id
+    ${keptBillShares}
     union all
     select bill, null, closed, 'overpaid', 1, cents from (${overpaidRelation(open)})
   ), bill_methods as (
