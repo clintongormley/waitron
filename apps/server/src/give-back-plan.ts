@@ -19,6 +19,7 @@ import {
 } from "@waitron/shared";
 import { refundApprovesCorrection } from "./advance-reopening.js";
 import { refusePlainRefundOfAdvance } from "./advance-taken-off.js";
+import { checkCollectionCancellation } from "./collection-cancel.js";
 import { invalid } from "./bill-allocation.js";
 import {
   checkCorrectiveDelivery,
@@ -245,6 +246,18 @@ export async function planGiveBack(
   body: object,
 ): Promise<GiveBackPlan> {
   const request = parseGiveBackRequest(body as Record<string, unknown>);
+  if ("cancelCollectionId" in body) {
+    const id = body.cancelCollectionId;
+    if (typeof id !== "string" || !isUuid(id)) throw invalid("cancelCollectionId");
+    await checkCollectionCancellation(
+      tx,
+      saleId,
+      id,
+      request,
+      cents(request.amount),
+      cents(request.extra),
+    );
+  }
   const { plan, rights, filesFullCorrective } = await planWithRights(
     tx,
     deps,

@@ -1,3 +1,4 @@
+import { FakePaymentProvider } from "@waitron/payments/src/testing/fake-provider.js";
 import { overpaidBillAlertSource } from "./overpaid-bill-alert.js";
 import { chooseVenuePrinters, receiptPrinter as newPrinter } from "./testing/venue-printing.js";
 import { parseSetMenuWireLines } from "./set-menu-wire-lines.js";
@@ -1292,6 +1293,7 @@ async function customerOrder(
   state: "captured" | "failed" | "initiated",
   amount = 2500,
   beer = false,
+  tip = 0,
 ) {
   const id = randomUUID();
   const origin = { source: "customer", deviceId: null } as const;
@@ -1304,7 +1306,7 @@ async function customerOrder(
       null,
     );
   });
-  return customerPayment(id, state, amount, beer ? 300 : 2500);
+  return customerPayment(id, state, amount + tip, beer ? 300 : 2500, tip);
 }
 
 async function customerPayment(
@@ -1312,6 +1314,7 @@ async function customerPayment(
   state: "captured" | "failed" | "initiated",
   amount: number,
   applied: number,
+  tip = 0,
 ) {
   const origin = { source: "customer", deviceId: null } as const;
   const recipient = "customer@example.org";
@@ -1326,7 +1329,7 @@ async function customerPayment(
         kind: "contribution",
         method: "card",
         applied,
-        tip: 0,
+        tip,
         state: "pending",
         receiptEmail: recipient,
       })
@@ -1433,9 +1436,14 @@ it("recovers a captured customer payment once after refused issuance and queues 
   ).toHaveLength(1);
 });
 
-async function scheduledPayment(lastOrdersAt: Date, beer = false) {
+async function scheduledPayment(lastOrdersAt: Date, beer = false, tip = 0) {
   const wantedAt = new Date(+lastOrdersAt + 600_000);
-  const { id, recipient, paymentId } = await customerOrder("captured", beer ? 300 : 2500, beer);
+  const { id, recipient, paymentId } = await customerOrder(
+    "captured",
+    beer ? 300 : 2500,
+    beer,
+    tip,
+  );
   await inTx(venue, (tx) =>
     saveCollection(
       tx,
@@ -1819,19 +1827,10 @@ it.each(["unpaid", "cancelled", "clock", "retry"])(
   },
 );
 
-it("keeps a cancelled collection in the bell from decline until the balance is repaid", async () => {
-  const { id } = await scheduledPayment(new Date());
-  await settle();
+async function claimLatePayment(id: string, now: Date) {
   const late = await customerPayment(id, "failed", 2500, 2500);
   await settle();
   expect(await stateOf(late.paymentId)).toBe("failed");
-  const [sale] = venue.db.all<{ saleId: string; tenderId: string; orderNumber: number }>(
-    sql`select t.sale_id as saleId,t.id as tenderId,o.order_number as orderNumber
-        from working_orders o join sales s on s.working_order_id=o.id
-        join tenders t on t.sale_id=s.id where o.id=${id}`,
-  );
-  const now = new Date();
-  const at = now.toISOString();
   const [charge] = await venue.db
     .select()
     .from(payments)
@@ -1849,6 +1848,62 @@ it("keeps a cancelled collection in the bell from decline until the balance is r
       }),
     ),
   ).toMatchObject({ workingOrderId: id });
+}
+
+it("requires the whole card payment including the tip to cancel a collection", async () => {
+  const sumup = Object.assign(new FakePaymentProvider(venue.db), { provider: "sumup" });
+  using provider = vi.spyOn(venue.pool, "get").mockResolvedValue(sumup);
+  void provider;
+  const { id } = await scheduledPayment(new Date(), false, 300);
+  await settle();
+  const [sale] = venue.db.all<{ saleId: string; way: string }>(
+    sql`select t.sale_id as saleId, t.id as way from tenders t
+        join sales s on s.id=t.sale_id where s.working_order_id=${id}`,
+  );
+  const preview = (changes: Record<string, unknown> = {}) =>
+    send(venue.app, venue.cookie, "POST", `/api/transactions/${sale!.saleId}/give-back/preview`, {
+      purpose: "goodwill",
+      amount: "25.00",
+      extra: "3.00",
+      way: sale!.way,
+      cancelCollectionId: id,
+      ...changes,
+    });
+  expect(await preview()).toMatchObject({
+    status: 200,
+    json: {
+      parts: [
+        { kind: "extra", amount: "3.00" },
+        { kind: "correction", amount: "25.00" },
+      ],
+    },
+  });
+  const refused = {
+    status: 400,
+    json: { code: "management.request_invalid", params: { field: "cancelCollectionId" } },
+  };
+  expect(await preview({ cancelCollectionId: undefined, extra: "0.00" })).toMatchObject({
+    status: 200,
+  });
+  expect(await preview({ cancelCollectionId: randomUUID() })).toMatchObject(refused);
+  expect(await preview({ amount: "24.99" })).toMatchObject(refused);
+  expect(await preview({ cashInstead: true })).toMatchObject(refused);
+  expect(await preview({ extra: "0.00" })).toMatchObject(refused);
+  await claimLatePayment(id, new Date());
+  expect(await preview()).toMatchObject(refused);
+});
+
+it("keeps a cancelled collection in the bell from decline until the balance is repaid", async () => {
+  const { id } = await scheduledPayment(new Date());
+  await settle();
+  const [sale] = venue.db.all<{ saleId: string; tenderId: string; orderNumber: number }>(
+    sql`select t.sale_id as saleId,t.id as tenderId,o.order_number as orderNumber
+        from working_orders o join sales s on s.working_order_id=o.id
+        join tenders t on t.sale_id=s.id where o.id=${id}`,
+  );
+  const now = new Date();
+  const at = now.toISOString();
+  await claimLatePayment(id, now);
   venue.db.run(sql`update collection_schedule set cancelled_at=${at} where order_id=${id}`);
   const read = async () =>
     (await inTx(venue, (tx) => overpaidBillAlertSource().read({ tx, now }))).filter(
