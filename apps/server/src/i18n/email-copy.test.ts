@@ -109,3 +109,16 @@ it("keeps the venue name and consonant sounds after de", () => {
     .soft(boxEmailMessage("clock.corrected", "ca-ES", "Bistro", { person: "Iolanda" }).text)
     .toContain("de Iolanda");
 });
+
+it.each([
+  ["es", null, "Se cambió la cuenta bancaria que aparece en las facturas de pago aplazado el"],
+  ["ca-ES", null, "S’ha canviat el compte bancari de les factures de pagament ajornat el"],
+  ["ca-ES-valencia", "  ", "S’ha canviat el compte bancari de les factures de pagament ajornat el"],
+] as const)("omits an unknown bank editor in %s", (language, editorName, start) => {
+  const { text } = boxEmailMessage("venue.bank_account_changed", language, "Corner Bistro", {
+    editorName,
+    changedAt: "2026-11-09T11:58:00.000Z",
+    changedAtOffset: 60,
+  });
+  expect(text.split("\n")[0]).toBe(`${start} 09/11/2026 12:58.`);
+});
