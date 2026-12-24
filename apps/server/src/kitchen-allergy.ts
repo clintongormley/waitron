@@ -30,7 +30,7 @@ import {
 import { allergyClashes, canonicalAllergens, thousandthsToDecimal } from "@waitron/shared";
 import { kitchenAllergenLabel } from "./i18n/kitchen-allergy.js";
 
-async function readAsServedAllergens(
+export async function readAsServedAllergens(
   tx: Transaction,
   parents: readonly string[],
 ): Promise<ReadonlyMap<string, AllergenMap>> {

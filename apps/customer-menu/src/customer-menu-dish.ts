@@ -86,12 +86,13 @@ export function choiceControls(
     update: (value: number) => void,
     min: number,
     max: number,
+    locked?: boolean,
   ) => TemplateResult,
   soldOut: (item: { productId?: string; variantId?: string | null }) => boolean,
   labelSoldOut: (id: string) => boolean,
   refresh: () => void,
 ) {
-  return (picks: Picks, excluded: readonly string[], prefix: string) => ({
+  return (picks: Picks, excluded: readonly string[], prefix: string, locked = false) => ({
     soldOut,
     option: (group: Extract<Group, { kind: "options" }>, i: number) => {
       const id = group.listId!,
@@ -105,7 +106,7 @@ export function choiceControls(
             () => {
               picks.answers[id] = answer;
             },
-            disabled,
+            locked || disabled,
           )}<span>${group.labels[i]}</span></label
         >${disabled ? html`<strong class="choice-caution" lang=${language}>${text.soldOut}</strong>` : nothing}`;
     },
@@ -131,17 +132,17 @@ export function choiceControls(
         refresh();
       };
       if (group.maxPicks === 1 && group.minPicks === 1)
-        return radio(prefix + group.listId!, "", !!n, () => update(1), cautioned);
+        return radio(prefix + group.listId!, "", !!n, () => update(1), locked || cautioned);
       return group.maxPicks === 1 || item.maxQuantity === 1
         ? html`<input
               type="checkbox"
               .checked=${!!n}
-              ?disabled=${!n && (cautioned || (group.maxPicks !== 1 && max <= 0))}
+              ?disabled=${locked || (!n && (cautioned || (group.maxPicks !== 1 && max <= 0)))}
               @change=${() => update(n ? 0 : 1)}
             /><span class="choice-control-mark" aria-hidden="true"
               ><wt-icon name="choice-check"></wt-icon
             ></span>`
-        : stepper(key, item.name, n, update, 0, cautioned ? 0 : max);
+        : stepper(key, item.name, n, update, 0, cautioned ? 0 : max, locked);
     },
   });
 }

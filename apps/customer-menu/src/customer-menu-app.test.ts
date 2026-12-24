@@ -3526,6 +3526,11 @@ it.each(sharedEdits)("edits a shared dish with %s owed and %s sold out", async (
       });
     if (url === "/_order/api/dishes/line") {
       writes.push(JSON.parse(String(init?.body)));
+      if (owed === "12.00" && writes.length > 1) {
+        if (writes.length > 2) return cancellation;
+        const params = { differences: [], warnings: [{ key: "line", allergens: ["eggs"] }] };
+        return Response.json({ error: { code: "order.changed", params } }, { status: 409 });
+      }
       if (owed === "12.00") {
         const params = {
           total: "7.25",
@@ -3656,6 +3661,17 @@ it.each(sharedEdits)("edits a shared dish with %s owed and %s sold out", async (
     await egg.click();
     await button(/Save.*7.25/).click();
     await expect.poll(() => writes[1]).toMatchObject({ change: { expectedPrice: "7.25" } });
+    await expect
+      .element(page.getByText("Contains a selected allergen"), { timeout: 1000 })
+      .toBeVisible();
+    await expect.element(button("Call waiter")).toBeVisible();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect
+      .poll(() => writes[2])
+      .toMatchObject({
+        change: { expectedPrice: "7.25", warnings: [{ key: "line", allergens: ["eggs"] }] },
+      });
+    await expect.element(page.getByRole("checkbox", { name: /Egg/ })).toBeDisabled();
     return;
   }
   await button(extras.length ? /Save.*7.50/ : /Save.*6.50/).click();
@@ -3688,11 +3704,18 @@ it.each(sharedEdits)("edits a shared dish with %s owed and %s sold out", async (
   }
   if (sold) {
     await expect.element(button("Try again"), { timeout: 1000 }).toBeVisible();
+    await expect
+      .element(page.getByRole("radio", { name: /Mild/ }), { timeout: 500 })
+      .toBeDisabled();
     if (sold === "option") {
       history.back();
       await expect.element(page.getByRole("tab", { name: "Our order" })).toBeVisible();
       await expect.element(button("Try again"), { timeout: 1000 }).toBeVisible();
       await expect.element(button("Ask for the bill"), { timeout: 500 }).toBeVisible();
+      const retry = document
+        .querySelector("customer-menu-page")!
+        .shadowRoot!.querySelector("[data-dish-retry]")!;
+      expect(getComputedStyle(retry!.parentElement!).position).toBe("sticky");
     }
     await button("Try again").click();
     expect(writes).toHaveLength(3);

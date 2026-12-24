@@ -27,7 +27,7 @@ export class TableParty {
     refresh: (empty?: boolean, change?: string) => void,
     rows: { id: string; dish: { name: string }; description: string }[],
     warnings: { key: string; allergens: string[] }[] | undefined,
-    remove: (id: string) => void,
+    remove?: (id: string) => void,
   ) {
     return html`<wt-step-sheet
       open
@@ -43,7 +43,7 @@ export class TableParty {
         ${
           !content
             ? rows.map(({ id, dish, description }, i) => {
-                const match = warnings?.find((w) => w.key === String(i));
+                const match = warnings?.find((w) => w.key === (remove ? String(i) : id));
                 return match
                   ? html`<div class="order-line dish-warning">
                       <div>
@@ -51,6 +51,7 @@ export class TableParty {
                         ${formMessage(match.allergens.map((code) => text[code]).join(", "))}
                       </div>
                       <wt-button
+                        ?hidden=${!remove}
                         aria-label=${text.removeDish!.replace("{dish}", dish.name)}
                         @click=${() => {
                           this.remaining = warnings?.flatMap(({ key, allergens }) => {
@@ -59,7 +60,7 @@ export class TableParty {
                             return [{ key: n < i ? key : String(n - 1), allergens }];
                           });
                           if (!this.remaining?.length) this.sheet = undefined;
-                          remove(id);
+                          remove?.(id);
                           refresh(false, "dismissSheet");
                         }}
                         >${text.remove}</wt-button

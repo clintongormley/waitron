@@ -347,14 +347,12 @@ async function guestCourses(
         menuItemId: line.menuItemId,
         variantId: line.parentProductId ? line.productId : null,
         options: options.flatMap((list) => {
-          const label = list.labels.find(
-            (candidate) =>
-              candidate.available &&
-              asksNoNewAnswer(
-                [list],
-                [{ listId: list.id, labelId: candidate.id }],
-                line.optionSnapshots ?? [],
-              ),
+          const label = list.labels.find((candidate) =>
+            asksNoNewAnswer(
+              [list],
+              [{ listId: list.id, labelId: candidate.id }],
+              line.optionSnapshots ?? [],
+            ),
           );
           return label ? [{ listId: list.id, labelId: label.id }] : [];
         }),

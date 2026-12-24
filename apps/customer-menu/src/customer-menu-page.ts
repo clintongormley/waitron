@@ -943,7 +943,7 @@ export class CustomerMenuPage extends LitElement {
               </div>
               ${staticHtml`<${titleTag} class="menu-title" tabindex="-1">${detail.member.name}</${titleTag}>`}
               ${detail.member.kind === "basket" ? html`${place}${notice}${order?.order}${placeCard.timeFoot(this, words)}` : html`${this.orderState === "closed" ? place : nothing}${notice}${detailContent(subtitleTag, detail.member, words, menu.language, this.excluded, filtered, choices, dishWarning(words, detailSoldOut, basket && detail.member.kind === "product" && detail.member.counted === false), setChoices)}${this.#reportLink(words, detail.member)}`}
-              ${choices?.foot ?? setChoices?.foot}
+              ${choices?.foot ?? setChoices?.foot}${choices?.warning}
             </div>`
           : nothing
       }
@@ -960,8 +960,10 @@ export class CustomerMenuPage extends LitElement {
           ${place}${detail ? nothing : notice} ${bill ? nothing : search}
         </header>
         ${bill ? guest.tableTabs(this.table!, bill, menu.language, words, money, html`${search}${list}`, this, change) : list}
-        ${order?.bar}${guest.callBar(this.table, words)}
-        ${detail ? nothing : this.progress?.notice(words.text, () => (this.progress = undefined), money)}
+        <div class="table-foot">
+          ${order?.bar}${guest.callBar(this.table, words)}
+          ${detail ? nothing : this.progress?.notice(words.text, () => (this.progress = undefined), money)}
+        </div>
       </div>
       ${guest.callStatus(this.table, words)} ${placeCard.collectionSheet(this, words)}
     </article>`;

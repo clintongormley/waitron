@@ -3,7 +3,10 @@ import { html, nothing, type TemplateResult } from "lit";
 import { formMessage } from "@waitron/ui-core/components/wt-form-actions";
 import { type guestMenuWords, centsToDecimal, stringToCents } from "@waitron/shared";
 
-export type DishResult = string | { price: string; selection: string };
+import { TableParty } from "./guest-table-party.js";
+import type { GuestTable } from "./guest-table.js";
+type Warnings = { key: string; allergens: string[] }[];
+export type DishResult = string | { price: string; selection: string; warnings?: Warnings };
 
 function selectionKey({ quantity, options, extras }: Record<string, unknown>) {
   return JSON.stringify([quantity, options, extras]);
@@ -17,7 +20,7 @@ export function editPrice(
 ) {
   const quote = edit.result;
   if (typeof quote === "object" && quote.selection === selectionKey(selection))
-    return { amount: centsToDecimal(stringToCents(quote.price)), revised: true };
+    return { amount: centsToDecimal(stringToCents(quote.price)), revised: !quote.warnings };
   const saved = Math.round((stringToCents(edit.price) * count) / edit.quantity);
   return { amount: centsToDecimal(Math.max(0, saved + difference)), revised: false };
 }
@@ -66,7 +69,9 @@ export class DishProgress {
     const message =
       typeof this.result === "string"
         ? text[this.result]
-        : money && text.priceChanged!.replace("{price}", money(this.result.price));
+        : this.result.warnings
+          ? text.selectedAllergen
+          : money && text.priceChanged!.replace("{price}", money(this.result.price));
     if (this.result === "retry")
       return html`<wt-foot-button-bar class="order-bar" data-dish-retry>
         ${formMessage(text.checkFailed!, "message")}
@@ -123,7 +128,11 @@ export async function sendDish(
       table?: unknown;
       error?: {
         code: string;
-        params?: { stale?: boolean; differences?: { what: string; key: string; now: string }[] };
+        params?: {
+          warnings?: Warnings;
+          stale?: boolean;
+          differences?: { what: string; key: string; now: string }[];
+        };
       };
     };
     if (
@@ -146,6 +155,11 @@ export async function sendDish(
       const price = result.error.params?.differences?.find(
         (d) => d.what === "price" && d.key === lineId,
       )?.now;
+      const warnings = result.error.params?.warnings;
+      if (warnings?.length) {
+        const { change } = JSON.parse(body) as { change: DishRequest["change"] };
+        return { warnings, price: String(change.expectedPrice), selection: selectionKey(change) };
+      }
       if (price)
         return {
           price,
@@ -200,5 +214,32 @@ export function editLocked(edit?: DishEdit) {
       "dish.changed",
       "ordersClosed",
     ].includes(edit.result)
+  );
+}
+
+export function editWarning(
+  edit: DishEdit,
+  table: GuestTable,
+  name: string,
+  text: Record<string, string>,
+  refresh: () => void,
+) {
+  const { result, progress } = edit;
+  if (typeof result !== "object" || !result.warnings || !progress) return nothing;
+  const { warnings } = result;
+  const { request } = progress;
+  const save = () => edit.send({ ...request, change: { ...request.change, warnings } });
+  return new TableParty().renderSheet(
+    table,
+    text,
+    undefined,
+    html`<wt-button variant="primary" @click=${save}>${text.save}</wt-button>`,
+    "",
+    () => {
+      delete result.warnings;
+      refresh();
+    },
+    [{ id: edit.lineId, dish: { name }, description: "" }],
+    warnings,
   );
 }

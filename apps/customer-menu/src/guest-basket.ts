@@ -15,6 +15,7 @@ import {
 import {
   editPrice,
   editControls,
+  editWarning,
   editLocked,
   type DishProgress,
   type DishEdit,
@@ -460,8 +461,10 @@ export class GuestBasket {
       change?: (n: number) => void,
       min = 0,
       max = menu.ordering!.maxQuantity,
+      locked = false,
     ) =>
       html`<wt-stepper
+        ?disabled=${locked}
         .min=${min}
         .max=${max}
         .label=${name}
@@ -731,8 +734,9 @@ export class GuestBasket {
         draft.count = n;
         this.refresh();
       };
-      const quantityControl = stepper(line.id, dish.name, draft.count, setCount, 1, remaining);
+      const counter = stepper(line.id, dish.name, draft.count, setCount, 1, remaining, pending);
       return {
+        warning: edit && table && editWarning(edit, table, dish.name, text, this.refresh),
         editTotal: price && money(price.amount),
         missingVariant,
         missing: line.missing,
@@ -746,12 +750,12 @@ export class GuestBasket {
             },
             !!edit || soldOut(item) || !!choiceCaution(item, excluded),
           ),
-        ...controls(picks, excluded, ""),
+        ...controls(picks, excluded, "", pending),
         foot:
           edit?.result === "retry"
             ? edit.progress?.notice(text)
             : html`<wt-foot-button-bar class="order-bar" layout="row" lang=${language}>
-                ${edit ? editControls(edit, text, quantityControl, money(line.amount), !!price?.revised, () => submit({ kind: "cancel" })) : quantityControl}
+                ${edit ? editControls(edit, text, counter, money(line.amount), !!price?.revised, () => submit({ kind: "cancel" })) : counter}
                 <wt-button
                   variant="primary"
                   aria-label=${edit && !prompt ? text.save + " " + money(line.amount) : nothing}

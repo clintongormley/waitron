@@ -4,12 +4,19 @@ import { saleLineDishes, withTransaction } from "@waitron/db";
 import { readExtraSelections, readOptionSelections } from "@waitron/menu";
 import { readEditableOrder, bumpRevision } from "./working-order-edit-state.js";
 import { applyLineEdits } from "./working-order-line-edits.js";
-import { AppError, decimalToCents } from "@waitron/shared";
+import { readAsServedAllergens } from "./kitchen-allergy.js";
+import { VENUE_SERVICE } from "./modules.js";
+import { allergyClashes, canonicalAllergens, AppError, decimalToCents } from "@waitron/shared";
 import { readRows } from "./adjustment-rows.js";
 import { voidTargetOf } from "./adjustments-apply.js";
 import { answer, refuse } from "./collection-send.js";
 import { guestChoiceDifference, only, refused } from "./guest-order.js";
-import { runTableSubmission, tableOrderTarget, type TableDeps } from "./guest-send.js";
+import {
+  missedWarning,
+  runTableSubmission,
+  tableOrderTarget,
+  type TableDeps,
+} from "./guest-send.js";
 import { guestBillBalance } from "./guest-table.js";
 import { tableSummary } from "./guest-visit.js";
 import { bodyId, invalid, object } from "./menu-request-fields.js";
@@ -51,13 +58,14 @@ export function changeGuestDish(
               "extras",
               "expectedPrice",
               "courseId",
+              "warnings",
             ]);
           else {
             only(change, ["kind", "saved"]);
             if (change.kind !== "cancel") invalid("change.kind");
           }
           const at = deps.now();
-          const { billId, header } = await tableOrderTarget(
+          const { billId, header, partyId } = await tableOrderTarget(
             tx,
             deps.ring,
             pass,
@@ -112,12 +120,23 @@ export function changeGuestDish(
             const order = await readEditableOrder(tx, billId);
             const parent = order.parents.find((p) => p.id === lineId);
             if (!parent) refuse(409, "dish.gone", {});
+            const { guests } = await VENUE_SERVICE.readPartyAllergy(tx, partyId);
+            const avoids = canonicalAllergens(guests.map((g) => g.allergens));
+            const clashes = async () =>
+              Object.keys(
+                allergyClashes(
+                  (await readAsServedAllergens(tx, [lineId])).get(lineId) ?? null,
+                  avoids,
+                ),
+              );
+            const previous = await clashes();
             const { changed } = await applyLineEdits(
               tx,
               deps.cfg,
               billId,
               order,
               {
+                keepRecordedAnswers: true,
                 edits: [
                   {
                     parent,
@@ -141,6 +160,15 @@ export function changeGuestDish(
               }
               throw error;
             });
+            const allergens = (await clashes()).filter((code) => !previous.includes(code));
+            const warnings = allergens.length ? [{ key: lineId, allergens }] : [];
+            if (missedWarning(change.warnings, warnings))
+              refuse(409, "order.changed", {
+                total: expectedPrice,
+                lines: [{ key: lineId, price: expectedPrice }],
+                differences: [],
+                warnings,
+              });
             if (changed) await bumpRevision(tx, [billId]);
           } else {
             const row = (await readRows(tx, billId)).find((r) => r.id === lineId);
