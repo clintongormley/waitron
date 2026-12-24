@@ -157,7 +157,8 @@ export interface GiveBackWrite {
   note: string | null;
   ids: GiveBackSubmissionIds;
   expected: ComparablePart[];
-  /** The refunds the window had read (`GiveBackView.refundIds`) when it was pressed. */
+  /** The refunds the press knows of: those its window had read (`GiveBackView.refundIds`) and, for a
+   * rest, those its first press made. */
   refundsSeen: string[];
   /** Staff have already refunded the money on the separate terminal. */
   manualConfirmed: boolean;

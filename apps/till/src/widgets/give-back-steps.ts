@@ -234,6 +234,8 @@ export type Step =
       /** Why the last Check again, or the rest it sent, failed, with the refusal when it was one. */
       notice: string | null;
       refused?: { code: string };
+      /** The refunds on the receipt, read since the rest was refused as changed. */
+      reread?: string[];
       /** The last Check again found no answer from the card company. */
       unanswered?: true;
       before?: string;

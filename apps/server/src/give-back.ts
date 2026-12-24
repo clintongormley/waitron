@@ -415,9 +415,9 @@ async function resendRights(
  * part; the drawer opens once, on the last cash write. On a separate terminal every refund is
  * recorded completed and the correction is left for the caller to file after commit. A first press
  * asks the rights the preview works out (5.4, D9), and is refused `give_back.changed` when its parts
- * differ from `body.expected` or a refund is not in `body.refundsSeen`. A resend of the same ids
- * asks the rights worked out from the rows the first press wrote, its refund's permission judged as
- * of that press; the person who wrote every
+ * differ from `body.expected` or, except when recording a hand-keyed card's refund, the receipt has a
+ * refund not in `body.refundsSeen`. A resend of the same ids asks the rights worked out from the rows
+ * the first press wrote, its refund's permission judged as of that press; the person who wrote every
  * one of those rows is let through without them while they hold that permission or `payment.take`,
  * unless the resend drops a cancel's approval the first press could have used. A resend writes
  * nothing here and answers the first result; on a separate terminal a correction still open is

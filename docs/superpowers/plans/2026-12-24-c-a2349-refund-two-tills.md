@@ -10,7 +10,7 @@ Two people have the same receipt's **Refund** open and both press **Refund 5.00*
 ## Should this exist?
 
 - **Need:** yes. On main 10.00 leaves the till and nobody is told. It can repeat until the receipt has nothing left.
-- **Simplest thing that works:** the window sends the list of refunds it had read; the box refuses if there is another. No table, migration, error code or sentence is added. (The box's answer also names every card refund it made, step 7 of the route.)
+- **Simplest thing that works:** the window sends the list of refunds it had read; the box refuses if there is another. No table, migration, error code or sentence is added. (When one entry of the box's answer stands for two card refunds, it also names the second, step 7 of the route.)
 - **Simpler, rejected:** put a figure in the preview's `expected`, so the till changes nothing (about 15 lines). The till asks for the preview again on each edit and at the press, so if the other person finishes before that, the figure is already new and 10.00 still goes out (ran on main: "typed after").
 - **Size:** see the Land-check at the end; no file is generated.
 - **Approval:** the watcher queued it (`queue.md`, A2349). The owner has not approved a design.
@@ -53,7 +53,7 @@ Searched `apps/server/src`, `apps/till/src`, `scripts`, `docs` in this worktree 
 4. **When it is checked.** In the transaction that moves the money, after the repeat check and before the PIN. Presses take turns on the database's write lock (`packages/db/src/tenancy.ts:28-40`). A reader press is checked again by `readerPart` (`give-back-reader.ts`), in each part's own transaction: after a correction part has opened its correction and before the refund is reserved, so before the card company is asked. A refusal there undoes that part's correction too. That second check is needed: without it the last row gives 10.00 again (ran). It is skipped only for a first part when the press's own refunds are already there, because then another send of the same press made them and its result is the answer. A later part is always checked: another person can refund while the first part waits at the card company (ran).
 5. **The same press again.** Answered from its own rows before any check. Sent twice at once, or again after another person's refund: 5.00 once, card asked once (ran). Its own first part does not refuse its second: a 2.00 tip and 5.00 in one press both complete (ran).
 6. **Hand-keyed card.** Staff refund on the separate terminal first and record it after, so refusing the record would hide money already gone. The till reads the receipt again before it shows that step, and stops there if there is another refund (ran). The box does not refuse the record for a refund the window had not read; it still refuses one that no longer fits the receipt.
-7. **The rest of a stopped press.** The till saves, with the rest, the list the press had sent and the refunds the press itself made, and sends that. If the box refuses it because of another refund, the till reads the receipt again, says it changed, and the next press sends the new list. When two card refunds of one press are answered as one entry (a tip and money paid on top), the answer names the second in `moreRefundIds`; without it the press's own refund stopped its rest (ran).
+7. **The rest of a stopped press.** The till saves, with the rest, the list the press had sent and the refunds the press itself made, and sends that. If the box refuses it because of another refund, the till reads the receipt again and says it changed. A press made once that read has succeeded sends the new list; one made before is refused again. When two card refunds of one press are answered as one entry (a tip and money paid on top), the answer names the second in `moreRefundIds`; without it the press's own refund stopped its rest (ran).
 
 **Must still work (ran):** a second refund from a fresh window; the second person's refund when the first was declined.
 **A press with no list is refused as a bad request** (watcher, 24 December 08:32: nothing is in production, so no older page has to work). Every press the till sends carries the list, **Refund the rest** included. A rest saved on a till before this change has no list and is refused; nothing is in production.
@@ -65,14 +65,14 @@ The window stays open, reads the receipt again, and shows:
 - EN "What can be refunded on this receipt changed since it was checked. Nothing has been refunded." / "Refund up to €37.00."
 - ES "Lo que se puede devolver de este ticket cambió desde que se comprobó. No se ha devuelto nada." / "Se pueden devolver hasta 37,00 €."
 
-When the receipt read again shows the other refund still under way, the window shows that refund, and only the first of these sentences: money has gone back there, so "Nothing has been refunded." would read as untrue beside it.
+When the receipt read again shows the other refund still under way, the window shows that refund, and only the first of these sentences: money may have gone back there, so "Nothing has been refunded." would read as untrue beside it.
 
 Neither sentence gives advice. Every sentence already exists in Spanish, English, Catalan (Valencian uses it) and Galician. **Lane P** reads two things: the second red line, new in this place, and "Nothing has been refunded." in the ordinary case.
 The button stays on, and the next press sends the new list. If the amount is now too high, the second line is "The amount must be over 0 and up to €37.00." and the button is off. A dish no longer offered is unticked; the "up to" line then shows only while another dish is ticked.
 
 ## Tests, failing first
 
-The cases that must refuse fail without the fix, except the card reader pressed at once: there the open correction also stops the second press. It stays as the only case with two separate reader presses at the same moment.
+The cases that must refuse fail without the fix. Two card reader presses at once have no case of their own: there the open correction can stop the second press first, depending on timing. "After the plan" covers what the check adds.
 
 - **Box, `give-back.test.ts`, `give-back-advances.test.ts`:** each table row except the whole dish: the second answers 409 `give_back.changed`; one refund row; one drawer job or card call. "After the plan" uses the existing `beforeReader` hook.
 - **Box, a later part:** another person's refund while the first part is at the card company stops the next part; the rest goes with a fresh list.
@@ -91,13 +91,16 @@ The cases that must refuse fail without the fix, except the card reader pressed 
 ## Open pull requests
 
 - **#7048** (A2327) has landed; this branch is on top of it. A2333 was not checked for overlap.
-- **#7026, #7018** (lane F) have landed. #7018's own refund is only for overpaid money, which the box already limits (read). When A2313 lets the Dashboard use this refund, it **must send `refundsSeen`**, or it is unchecked. Tell lane F.
+- **#7026, #7018** (lane F) have landed. #7018's own refund is only for overpaid money, which the box already limits (read). When A2313 lets the Dashboard use this refund, it **must send `refundsSeen`**; a press without it is refused `management.request_invalid`. Lane F has been told.
 - **#6981, #7012:** neither changes the refund window's files. The prototype did not apply to them at the imports of `correction-payments.ts`; expect a small rebase.
 
 ## Limits
 
-- Two people who are both already at the hand-keyed step can both refund on the terminal. The second record is accepted only while its amount and dishes still fit the receipt; otherwise the box refuses it, though the money has left (ran: two of 20.00 on a 34.00 payment, and the same dish twice).
+- Once one person is at the hand-keyed step, a refund another person makes, by any method, no longer stops theirs: both go out (ran: 5.00 in cash, then 5.00 recorded from the terminal). The terminal's record is accepted only while its amount and dishes still fit the receipt; otherwise the box refuses it, though the money has left (ran: two of 20.00 on a 34.00 payment, and the same dish twice).
 - If the second read fails, the person sees no "up to" line, and the next press is refused until a read works. At the hand-keyed step a failed read lets the press go on, as today.
+- The "up to" line is not shown when **Refund the rest** is refused, nor when a press sent again after a lost answer is refused and the window goes back to its first question. A card reader press refused `invoice_correction.already_open` does not read the receipt again.
+- When a card reader press in two parts gives the first back and the second is refused, the till offers no **Refund the rest**, as after any refusal in an answer: staff start a new refund on the receipt as it now stands.
+- Overpaid money the day close kept on a payment, given back by the bill's own Refund, is not on the receipt's list, so a refund of the receipt pressed after it is not stopped (ran: 2.00 and 2.00 of 7.00, within what was overpaid).
 
 ## Decided by the watcher, 24 December 08:32
 
@@ -130,5 +133,8 @@ files:
 - apps/till/src/till-app-adjustments.test.ts
 - apps/till/src/till-app-refund.test.ts
 - scripts/give-back-wire.test.ts
+- apps/server/src/errors.ts
 - docs/backlog.md
+- docs/superpowers/plans/2026-11-24-give-money-back.md
+- docs/superpowers/plans/2026-12-23-o-a2313-dashboard-corrections.md
 - docs/superpowers/plans/2026-12-24-c-a2349-refund-two-tills.md

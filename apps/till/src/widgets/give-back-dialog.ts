@@ -179,8 +179,6 @@ export class TillGiveBackDialog extends LitElement {
   @state() private pinError: ApproverRefusal | null = null;
   @state() private approval?: Sending;
   #previewRequest = 0;
-  /** The last read of the receipt, ended or not. */
-  #read?: Promise<void>;
   #lastStep = "";
   #lastHeld = false;
   #closeDestination?: GiveBackCloseDetail;
@@ -255,19 +253,19 @@ export class TillGiveBackDialog extends LitElement {
     this.#lastStep = step;
     void focusFirstControl(this.shadowRoot!);
   }
-  #load(): Promise<void> {
-    return (this.#read = this.#readReceipt());
-  }
-  async #readReceipt(): Promise<void> {
+  /** The receipt as read now, or undefined when it cannot be. */
+  async #load(): Promise<GiveBackView | undefined> {
     this.loadRefusal = null;
     try {
       this.view = await this.api.readGiveBack(this.saleId, {});
       this.#fillIn(this.view);
+      return this.view;
     } catch (error) {
       this.loadRefusal =
         failedTillRead(error, "give_back.read_failed") === "box-unreachable"
           ? { code: "network" }
           : refusalOf(error, false);
+      return undefined;
     }
   }
   async #loadReasons(): Promise<void> {
@@ -581,12 +579,12 @@ export class TillGiveBackDialog extends LitElement {
   #refused(refusal: Refusal, check = false): void {
     this.approvers = null;
     this.approval = undefined;
-    const changed = refusal.code === "give_back.changed";
-    if (changed) void this.#load();
+    const read = refusal.code === "give_back.changed" ? this.#load() : undefined;
+    if (read) void this.#listReread(refusal, read);
     const step = this.step;
     if (step?.kind === "done") {
       const notice = check ? checkRefusalText(refusal) : this.#sendRefusalText(refusal, true);
-      this.step = { ...step, notice, refused: refusal };
+      this.step = { ...step, notice, refused: refusal, ...(read && { reread: undefined }) };
       return;
     }
     if (check) {
@@ -600,12 +598,18 @@ export class TillGiveBackDialog extends LitElement {
     }
     this.step = null;
     this.sendRefusal = refusal;
-    if (changed) void this.#showLeft(refusal);
+    if (read) void this.#showLeft(refusal, read);
+  }
+  /** Gives the rest `refusal` stopped the refunds `read` found, unless it was pressed meanwhile. */
+  async #listReread(refusal: Refusal, read: Promise<GiveBackView | undefined>): Promise<void> {
+    const reread = (await read)?.refundIds;
+    const step = this.step;
+    if (step?.kind === "done" && step.refused === refusal) this.step = { ...step, reread };
   }
   /** Once the receipt is read again, the form shows what it holds now. */
-  async #showLeft(refusal: Refusal): Promise<void> {
+  async #showLeft(refusal: Refusal, read: Promise<unknown>): Promise<void> {
     const before = this.view!;
-    await this.#read;
+    await read;
     const now = this.view!;
     if (now !== before) {
       this.draft = stillOffered(before.lines, now.lines, this.draft, this.amountTyped);
@@ -628,12 +632,7 @@ export class TillGiveBackDialog extends LitElement {
           step: after,
           ...(preview !== null && {
             next: this.#pressing(
-              async (approver) => {
-                await this.#read;
-                const changed = step.refused?.code === "give_back.changed";
-                const reread = changed ? this.view?.refundIds : undefined;
-                return session.sendRest(saleId, preview, reread, approver);
-              },
+              (approver) => session.sendRest(saleId, preview, step.reread, approver),
               step.way,
               preview.needs,
               givenSoFar(after),

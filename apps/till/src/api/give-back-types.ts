@@ -159,7 +159,9 @@ export interface GiveBackAsk {
   note: string | null;
   /** The parts the preview answered; the write refuses `give_back.changed` when they differ. */
   expected: GiveBackPart[];
-  /** The refunds on the receipt as last shown; the write refuses `give_back.changed` on another. */
+  /** The refunds the window had read at the press or, for a rest, those its first press had seen and
+   * made, until a refusal has the receipt read again; the write refuses `give_back.changed` on
+   * another, except when recording a hand-keyed card's refund. */
   refundsSeen: string[];
   /** What the preview left under way, which the press does not send now. */
   leftUnderWay?: string;

@@ -672,6 +672,13 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
   [SumUp plan](superpowers/plans/2026-12-12-i-a2002-prepare-reader-check.md) records the server
   operation. Stripe is a separate cut.
 
+- **Two people can still each give the same refund on one receipt, in two cases (left open by
+  A2349).** One is already at the step that asks them to refund on the separate card terminal when the
+  other refunds: both go out, and the box may refuse the terminal's record after the money has left. Or
+  one gives back, with the bill's own Refund, overpaid money the day close kept: that refund is not on
+  the receipt's list, so it does not stop the other's.
+  [Limits](superpowers/plans/2026-12-24-c-a2349-refund-two-tills.md#limits)
+
 - **Card reader paired step's ticks.** On the paired step of pairing a card reader, decide whether
   the shared ticks gain an option for frame r12's 20 px boxes and rows without dividing lines (left
   open by A1806 and by A1854, #5407; [A1854 spec](superpowers/specs/2026-12-04-a1854-card-readers-design.md)).

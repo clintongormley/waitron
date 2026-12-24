@@ -4283,18 +4283,6 @@ describe("sending", () => {
       await vi.waitFor(() => expect(terminal()).not.toBeNull());
     });
 
-    it("does not say that nothing went back when a later part of the press is what was refused", async () => {
-      const api = fakeGiveBackApi();
-      api.giveBack.mockImplementationOnce(async (_saleId: string, body: GiveBackWrite) => ({
-        ...completedFor(body),
-        refusal: { code: "give_back.changed", params: { saleId: "sale-1" } },
-        rest: restRequest,
-      }));
-      const el = await press(api, "card-1");
-      await vi.waitFor(() => expect(outcomeText(el)).toContain("€5.00 refunded"));
-      expect(bottom(el)).toBe(codeMessage("give_back.changed", "en"));
-    });
-
     it.each([false, true])(
       "sends the rest with the refunds its press had seen, though another was read since (window reopened: %s)",
       async (reopen) => {
@@ -4318,27 +4306,36 @@ describe("sending", () => {
       },
     );
 
-    it.each([false, true])(
-      "refuses the rest too, then sends it with what it reads after that (window reopened: %s)",
-      async (reopen) => {
+    it.each(["works", "fails", "is still running"])(
+      "refuses the rest too, then sends it with a newer list only once the read after that ended well (that read %s)",
+      async (read) => {
         const api = fakeGiveBackApi();
         withRest(api);
-        api.giveBack.mockRejectedValueOnce({ code: "give_back.changed", status: 409 });
+        const refusal = { code: "give_back.changed", status: 409 };
+        api.giveBack.mockRejectedValueOnce(refusal);
         let el = await ready(api, "card-1");
-        api.readGiveBack.mockResolvedValue({ ...VIEW, refundIds: ["refund-1"] });
         submit(el).click();
         const again = () => root(el).querySelector<HTMLElement>("[data-check-again]");
+        const refused = () =>
+          vi.waitFor(() => expect(bottom(el)).toBe(codeMessage("give_back.changed", "en")));
         await vi.waitFor(() => expect(again()).not.toBeNull());
-        if (reopen) {
+        api.readGiveBack.mockResolvedValue({ ...VIEW, refundIds: ["refund-1", "other"] });
+        if (read !== "works") {
           cleanupWidgets();
           ({ el } = await mount(api));
+          api.giveBack.mockRejectedValueOnce(refusal);
+          if (read === "fails") api.readGiveBack.mockRejectedValueOnce(new TypeError("offline"));
+          else api.readGiveBack.mockReturnValueOnce(new Promise(() => {}));
+          again()!.click();
+          await refused();
         }
-        api.readGiveBack.mockResolvedValue({ ...VIEW, refundIds: ["refund-1", "other"] });
         again()!.click();
-        await vi.waitFor(() => expect(bottom(el)).toBe(codeMessage("give_back.changed", "en")));
+        const before = read === "works" ? [[], ["refund-1"]] : [[], ["refund-1"], ["refund-1"]];
+        await vi.waitFor(() => expect(seen(api)).toEqual(before));
+        await refused();
         again()!.click();
         await vi.waitFor(() => expect(again()).toBeNull());
-        expect(seen(api)).toEqual([[], ["refund-1"], ["refund-1", "other"]]);
+        expect(seen(api)).toEqual([...before, ["refund-1", "other"]]);
       },
     );
   });

@@ -123,7 +123,8 @@ export function cancellationLines(left: string) {
   return lines;
 }
 
-/** What the press that left a correction under way did besides it. */
+/** What the press that left a correction under way did besides it; for a refused press shown beside a
+ * correction under way, nothing given and only its red line in the foot. */
 export interface EarlierPress {
   collectionCancelled?: boolean;
   given: GivenBack[];
