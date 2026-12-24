@@ -1,4 +1,4 @@
-import { invoiceOf } from "../test/bill-pay-app.js";
+import { balanceOf, invoiceOf } from "../test/bill-pay-app.js";
 import {
   CARD,
   VIEW,
@@ -344,6 +344,9 @@ function placedServer() {
     } as TabLines,
     retrievePlacedOrder: vi.fn(async () => structuredClone(server.order)),
     getTabLines: vi.fn(async () => structuredClone(server.lines)),
+    getBillBalance: vi.fn(async (id: string) =>
+      balanceOf({ workingOrderId: id, status: "placed" }),
+    ),
     moveDishStation: vi.fn(async (_id: string, body: { lineIds: string[]; stationId: string }) => {
       server.order = {
         ...server.order,
