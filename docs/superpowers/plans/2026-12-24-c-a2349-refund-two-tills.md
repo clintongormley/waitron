@@ -106,8 +106,8 @@ The cases that must refuse fail without the fix, except the card reader pressed 
 3. **Accept a press with no list: no** (watcher). The list is required.
 
 Land-check:
-product: 110-270 (88 of the added lines are a pure move)
-tests: 200-480
+product: 110-300 (88 of the added lines are a pure move)
+tests: 200-580
 files:
 - apps/server/src/correction-payments.ts
 - apps/server/src/give-back*.ts
