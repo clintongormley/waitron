@@ -111,8 +111,7 @@ export interface BillPaymentView extends OutsideCardDetails {
   kind: PaymentRow["kind"];
   shareOf: number | null;
   method: BillPaymentMethod;
-  /** A card's: keyed on a separate terminal (`manual`), or taken at a reader; `null` otherwise. */
-  entry: "manual" | "reader" | null;
+  entry: "manual" | "reader" | "online" | null;
   applied: Decimal;
   held?: Decimal;
   tip: Decimal;
@@ -394,7 +393,8 @@ function toView(
     kind: payment.kind,
     shareOf: payment.shareOf,
     method: payment.method,
-    entry: payment.method !== "card" ? null : manual ? "manual" : "reader",
+    entry:
+      payment.method !== "card" ? null : payment.phoneId ? "online" : manual ? "manual" : "reader",
     applied: centsToDecimal(payment.applied),
     ...(payment.held > 0 ? { held: centsToDecimal(payment.held) } : {}),
     tip: centsToDecimal(payment.tip),

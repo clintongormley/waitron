@@ -307,7 +307,7 @@ async function answerWithin<T, W>(work: Promise<T>, ms: number, waiting: W) {
 
 export async function refreshOnlinePayment(
   deps: BillPaymentsLoopDeps,
-  provider: PolledPaymentProvider,
+  provider: PolledPaymentProvider | undefined,
   workingOrderId: string,
   paymentRef: string,
   action: "back" | "return",
@@ -322,7 +322,13 @@ export async function refreshOnlinePayment(
   const [row] = await deps.db.select().from(payments).where(key);
   if (!row?.billPaymentId) throw new AppError("working_order.not_found", { workingOrderId });
   if (released(row)) {
-    if (action === "return" && row.checkoutId && !row.externalRef && !deps.clockUnconfirmed?.())
+    if (
+      provider &&
+      action === "return" &&
+      row.checkoutId &&
+      !row.externalRef &&
+      !deps.clockUnconfirmed?.()
+    )
       await checkCheckout(
         deps,
         row,
@@ -343,15 +349,16 @@ export async function refreshOnlinePayment(
       return null;
     row.cancelRequestedAt = now.toISOString();
   }
-  if (deps.clockUnconfirmed?.()) return "waiting";
-  const work = refresh(row);
+  // The till leaves the saved cancellation for the payment worker, which has the venue credentials.
+  if (!provider || deps.clockUnconfirmed?.()) return "waiting";
+  const work = refresh(row, provider);
   return action === "back" ? answerWithin(work, 500, "waiting" as const) : work;
 
-  async function refresh(row: typeof payments.$inferSelect) {
+  async function refresh(row: typeof payments.$inferSelect, client: PolledPaymentProvider) {
     const release = await checkCheckout(
       deps,
       row,
-      async () => provider,
+      async () => client,
       now,
       () => deps.admission.snapshot().state !== "ready",
     );
