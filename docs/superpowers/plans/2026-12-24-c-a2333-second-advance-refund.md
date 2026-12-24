@@ -23,7 +23,7 @@ Built on A2327, which files both corrections at once for a refund at a printed, 
 - **`correctionLeft` and the view:** the view uses `correctionLeft`, so one place keeps `left` from going below 0.
 - **What is already back plus the new amount** is what the opening checks are given. The test "refuses more than the bill's excess, and more than the advance holds" fails when they are given the new amount alone.
 
-- **Lines added against `f456a40995`:** 182 of product, 606 of tests (`git diff --numstat`). The plan first allowed 40-130 and 180-380. About 30 of the product lines are the function that moved to its own file, and 28 are in the goodwill check's two files. The sizes at the end are what was built; the watcher has not cleared them.
+- **Lines added against `f456a40995`:** 182 of product, 606 of tests (`git diff --numstat`). The plan first allowed 40-130 and 180-380. About 30 of the product lines are the function that moved to its own file, and 28 are in the goodwill check's two files. The watcher cleared the final sizes, below, on 24 December at 09:31.
 
 ## After the review (24 December)
 
@@ -48,7 +48,7 @@ Approved in lane C's `questions.md`, 24 December 08:32: "The hand-keyed card's g
 - **Galician "a conta".** "Pagamento á conta" reads as "payment to the bill". The three receipt labels now say "a conta", and so does the till's `bill.refund_of_advance`, whose Spanish is "se cobró a cuenta" (on account). The description filed for an advance is always the Spanish label (`bill-advances.ts`, `booking-advance.ts`), so no filed or hashed value holds these words (read). Receipts already recorded keep the words they were printed with.
 - **Guides.** The Catalan guide called the receipt's refund button and window **Retorna**, the confirm button's name; five places now say **Devolució**. The Galician guide had the same mistake in three places, now **Devolución**. The Valencian guide was already right.
 
-**Lines added against `f456a40995` with these:** 203 of product, 711 of tests (`git diff --numstat`; guides and plans not counted). The watcher has not cleared these sizes.
+**Lines added against `f456a40995` with these:** 203 of product, 711 of tests (`git diff --numstat`; guides and plans not counted). The watcher cleared these sizes on 24 December at 09:31 (lane C's `questions.md`).
 
 ## Reuse search
 
