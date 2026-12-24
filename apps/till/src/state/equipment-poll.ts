@@ -46,7 +46,11 @@ export class EquipmentPoll<T = DeviceEquipment> {
       run: () => void this.#read(++this.#requested),
       quietWhileConnected: false,
     });
-    if (immediate && !live?.up) void this.#read(++this.#requested);
+    if (immediate && !live?.up) this.refresh();
+  }
+
+  refresh(): void {
+    if (this.running) void this.#read(++this.#requested);
   }
 
   stop(): void {

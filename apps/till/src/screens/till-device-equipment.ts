@@ -95,6 +95,11 @@ export class TillDeviceEquipment {
     this.#equipmentPoll.start();
   }
 
+  refreshOrderAlerts(): void {
+    this.#pinScreenPoll.refresh();
+    this.#orders.refresh();
+  }
+
   stopPoll(): void {
     this.#equipmentPoll.stop();
     this.#orders.stop();

@@ -680,6 +680,7 @@ export class TillApp extends TillStartup {
   };
 
   readonly #onVisibility = (): void => {
+    if (document.visibilityState === "visible") this.#equipmentFlow.refreshOrderAlerts();
     void this.#tableDraftFlow.refresh();
     void this.#tableReads.rereadBillsOnTimer();
     void this.#tableReads.rereadOpenTableOrder();

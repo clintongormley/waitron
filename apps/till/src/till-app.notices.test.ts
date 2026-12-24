@@ -316,6 +316,47 @@ describe("the staff notices an open till keeps", () => {
     expect(state.guestOrders).toEqual([]);
   });
 
+  it("refreshes the locked table label on wake before the next poll", async () => {
+    const read = vi.fn().mockResolvedValue(withNotices([]));
+    const { el } = await mountAtPin(read);
+    await poll(el);
+    read.mockResolvedValue({ ...withNotices([]), waitingTables: ["Table 12"] });
+    document.dispatchEvent(new Event("visibilitychange"));
+    await settle(el);
+    const lock = el.shadowRoot!.querySelector("till-lock-screen")!;
+    expect(
+      lock.shadowRoot!.querySelector("till-notice-strip")?.shadowRoot?.textContent ?? "",
+    ).toContain("Table 12 is waiting");
+  });
+
+  it("picks up a widened alert on reconnect and clears an answered order on wake", async () => {
+    const live = liveReadFixture();
+    let orders = [{ ...waiting, alert: false }];
+    const client = new TillApi("", async () => Response.json(orders));
+    const { el } = await mountEquipmentApp({
+      getDeviceEquipment: vi.fn().mockResolvedValue(withNotices([])),
+      readLiveEvents: live.read,
+      getGuestOrders: client.getGuestOrders.bind(client),
+    });
+    await signIn(el);
+    await settle(el);
+    live.event("ready");
+    await settle(el);
+    const bar = () => strip(el).node?.shadowRoot?.textContent ?? "";
+    expect(bar()).not.toContain("Garden · Table 12");
+    const previous = live.reads.at(-1)!;
+    previous.end();
+    await vi.waitFor(() => expect(live.reads.at(-1)).not.toBe(previous), { timeout: 3000 });
+    orders = [waiting];
+    live.event("ready");
+    await settle(el);
+    expect(bar()).toContain("Garden · Table 12");
+    orders = [];
+    document.dispatchEvent(new Event("visibilitychange"));
+    await settle(el);
+    expect(bar()).not.toContain("Garden · Table 12");
+  });
+
   it("refreshes equipment on guest orders before and after sign-in between polls", async () => {
     const live = liveReadFixture();
     const getDeviceEquipment = vi.fn().mockResolvedValue(withNotices([]));
