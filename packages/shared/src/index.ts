@@ -782,6 +782,9 @@ export { GUIDE_LANGUAGES, guideLanguage } from "./guide-language.js";
 export { choiceRuleText } from "./choice-rule.js";
 export { takesExtras, type ExtrasUnit } from "./unit-extras.js";
 export {
+  placedGroups,
+  sendAllGroups,
+  type SubmitGroup,
   draftGroupKey,
   draftPlacementContext,
   heldOrder,

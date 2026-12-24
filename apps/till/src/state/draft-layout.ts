@@ -1,9 +1,17 @@
-import { type Decimal, MONEY_SCALE, decimal, sumDecimals, toScale } from "@waitron/shared";
+import {
+  placedGroups,
+  type SubmitGroup,
+  type Decimal,
+  MONEY_SCALE,
+  decimal,
+  sumDecimals,
+  toScale,
+} from "@waitron/shared";
 import { lineGross } from "./order-line.js";
 import type { GroupRelease } from "../api/kitchen-api.js";
 import type { TillCourse } from "../api/device-session-api.js";
 import { lineProductName } from "../widgets/product-name.js";
-import { draftGroupKey, heldOrder, placeRelease, type Place } from "./draft-place.js";
+import { placeRelease, type Place } from "./draft-place.js";
 import type { OrderLine } from "./working-order.js";
 
 interface LayoutHeldGroup {
@@ -28,50 +36,7 @@ interface LayoutInput {
   groups: readonly LayoutHeldGroup[];
   locale: string;
 }
-export interface SubmitGroup {
-  release: GroupRelease;
-  indexes: number[];
-  joinGroupId?: string;
-  afterGroupId?: string;
-  beforeGroupId?: string;
-}
-
-interface PlacedGroup {
-  key: string;
-  place: Place;
-  indexes: number[];
-}
-function placedGroups(
-  lines: readonly OrderLine[],
-  held: readonly LayoutHeldGroup[],
-): PlacedGroup[] {
-  const parts = new Map<string, PlacedGroup>();
-  lines.forEach((line, index) => {
-    const place = line.place ?? { kind: "fire" };
-    const key = draftGroupKey(place);
-    const group = parts.get(key) ?? { key, place, indexes: [] };
-    group.indexes.push(index);
-    parts.set(key, group);
-  });
-  const slots = [...parts.values()].flatMap(({ place }) => (place.kind === "new" ? [place] : []));
-  const active = held.filter(({ state }) => state === "held");
-  const ordered = [{ kind: "fire" } as const, ...heldOrder(slots, active)].flatMap((place) => {
-    const key = draftGroupKey(place);
-    const part = parts.get(key);
-    parts.delete(key);
-    return part === undefined ? [] : [part];
-  });
-  const position = (place: Place) =>
-    place.kind === "join"
-      ? (held.find(({ id }) => id === place.groupId)?.position ?? Infinity)
-      : Infinity;
-  return ordered.concat(
-    [...parts.values()].sort(
-      (a, b) => position(a.place) - position(b.place) || a.key.localeCompare(b.key),
-    ),
-  );
-}
-
+export { sendAllGroups, type SubmitGroup } from "@waitron/shared";
 export function draftLayout({ lines, courses, groups, locale }: LayoutInput): LayoutGroup[] {
   const ordered = placedGroups(lines, groups);
   const known = new Map(courses.map((course) => [course.id, course]));
@@ -207,36 +172,6 @@ export function moveDraftCourse(
     if (group === moved) movedSlot = slot;
   }
   return movedSlot;
-}
-
-export function sendAllGroups(
-  lines: readonly OrderLine[],
-  held: readonly LayoutHeldGroup[],
-  sendable: (index: number) => boolean,
-): SubmitGroup[] {
-  const immediate: number[] = [];
-  const waiting = placedGroups(lines, held).flatMap(({ place, indexes }) => {
-    const accepted = indexes.filter(sendable);
-    if (accepted.length === 0) return [];
-    if (placeRelease(place) === "fire") {
-      immediate.push(...accepted);
-      return [];
-    }
-    return [
-      {
-        release: "hold" as const,
-        indexes: accepted,
-        ...(place.kind === "join" ? { joinGroupId: place.groupId } : {}),
-        ...(place.kind === "new" && place.afterGroupId !== undefined
-          ? { afterGroupId: place.afterGroupId }
-          : {}),
-        ...(place.kind === "new" && place.beforeGroupId !== undefined
-          ? { beforeGroupId: place.beforeGroupId }
-          : {}),
-      },
-    ];
-  });
-  return immediate.length === 0 ? waiting : [{ release: "fire", indexes: immediate }, ...waiting];
 }
 
 export function fireGroups(

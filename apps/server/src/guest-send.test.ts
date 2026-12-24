@@ -1,4 +1,6 @@
+import { NUT_KINDS, CEREAL_KINDS } from "@waitron/shared";
 import {
+  placeTableOrder,
   runTableSubmission,
   tableOrderTarget,
   checkTableOrder,
@@ -6,6 +8,7 @@ import {
 } from "./guest-send.js";
 import { randomUUID } from "node:crypto";
 import {
+  kitchenCourses,
   parties,
   refunds,
   floorZones,
@@ -25,6 +28,8 @@ import {
   line,
   revisionOf,
   seated,
+  submit,
+  onSecondBill,
   setupVenue,
 } from "./testing/order-groups.test-support.js";
 import { openVisit, tableCodes } from "./guest-visit.js";
@@ -277,4 +282,87 @@ it("warns about the waiter's and phone's allergens together without saving a che
   expect(await inTx((tx) => VENUE_SERVICE.readPartyAllergy(tx, seat.partyId))).toMatchObject({
     guests: [{ who: "Seat four", allergens: { milk: {} } }],
   });
+});
+
+it("fires the starter first, holds the main and replays the saved bill even after expiry", async () => {
+  const { v, seat, visit, body, deps } = await orderFixture();
+  await db
+    .update(kitchenCourses)
+    .set({ heldUntilFired: true })
+    .where(eq(kitchenCourses.name, "Mains"));
+  const request = {
+    ...body,
+    expectedTotal: "30.00",
+    dishes: [...body.dishes, { ...body.dishes[0]!, key: "b", menuItemId: v.offer("cold") }],
+  };
+  const send = (serving = true, now = deps.now) =>
+    placeTableOrder({ ...deps, serving: () => serving, now }, visit.pass, request);
+  expect(await send(false)).toEqual({
+    status: 503,
+    error: { code: "venue.unavailable", params: {} },
+  });
+  const first = await send();
+  if ("error" in first) throw new Error(JSON.stringify(first));
+  expect(first.lineIds).toHaveLength(2);
+  expect(first.table.bill).toMatchObject({ billId: seat.tabId, total: "30.00" });
+  expect(await firedTicketLineIds(seat.partyId)).toEqual([first.lineIds[0]]);
+  expect((await inTx((tx) => readCurrentOrders(tx, seat.partyId))).groups).toMatchObject([
+    { rows: [{ lineId: first.lineIds[0], name: "Croquettes" }] },
+    { rows: [{ lineId: first.lineIds[1], name: "Steak" }] },
+  ]);
+  expect(first.table.bill?.courses).toMatchObject([
+    { dishes: [{ mine: true }] },
+    { dishes: [{ mine: true, state: "held" }] },
+  ]);
+  expect(await send(true, () => new Date(visit.endsAt))).toEqual(first);
+});
+
+it("keeps the staff count and both phones' allergy answers, including every nut and cereal", async () => {
+  const { seat, visit, body, deps } = await orderFixture();
+  const other = await scan(seat.tableId);
+  const send = (pass: string, allergies: string[]) =>
+    placeTableOrder({ ...deps, serving: () => true }, pass, {
+      ...body,
+      submissionId: randomUUID(),
+      table: { ...body.table, party: { guests: 2, allergies } },
+    });
+  for (const [pass, codes] of [
+    [visit.pass, ["nuts", "gluten"]],
+    [other.pass, ["milk"]],
+    [other.pass, []],
+  ] as const)
+    expect(await send(pass, [...codes])).toHaveProperty("lineIds");
+  const { guests } = await inTx((tx) => VENUE_SERVICE.readPartyAllergy(tx, seat.partyId));
+  expect(guests.map(({ who, allergens }) => ({ who, allergens }))).toEqual([
+    { who: "Online 1", allergens: { nuts: { kinds: NUT_KINDS }, gluten: { kinds: CEREAL_KINDS } } },
+    { who: "Online 2", allergens: { milk: {} } },
+  ]);
+  expect(await db.select().from(parties).where(eq(parties.id, seat.partyId))).toMatchObject([
+    { guestCount: 4 },
+  ]);
+});
+
+it("waits for starters on another bill and marks only the ordering phone's dishes", async () => {
+  const { seat, v, visit, body, deps } = await orderFixture();
+  const other = await scan(seat.tableId);
+  await db
+    .update(kitchenCourses)
+    .set({ heldUntilFired: true })
+    .where(eq(kitchenCourses.name, "Mains"));
+  await submit(v, seat.partyId, [{ release: "fire", lines: [line(v, "cold"), line(v, "beer")] }]);
+  await onSecondBill(v, seat, [{ lineNo: 1 }], await revisionOf(seat.partyId), ALEX);
+  const send = (pass: string) =>
+    placeTableOrder({ ...deps, serving: () => true }, pass, {
+      ...body,
+      submissionId: randomUUID(),
+    });
+  const first = await send(visit.pass);
+  const second = await send(other.pass);
+  if ("error" in first || "error" in second) throw new Error(JSON.stringify({ first, second }));
+  expect(second.table.bill?.courses.flatMap((c) => c.dishes)).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ lineId: first.lineIds[0], mine: false, state: "held" }),
+      expect.objectContaining({ lineId: second.lineIds[0], mine: true, state: "held" }),
+    ]),
+  );
 });

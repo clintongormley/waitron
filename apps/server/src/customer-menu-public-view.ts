@@ -4,8 +4,8 @@ import { checkGuestBasket } from "./guest-order.js";
 import type { TradingContext } from "./trading-context.js";
 import type { KeyRing } from "@waitron/credentials";
 import type { FloorAnnotator } from "@waitron/module";
-import { currentGuestMenu, guestTableHeader, guestBillBalance } from "./guest-table.js";
-import { openVisit, resolveVisit } from "./guest-visit.js";
+import { currentGuestMenu } from "./guest-table.js";
+import { openVisit, tableSummary } from "./guest-visit.js";
 import { prepareMenuAppearance } from "@waitron/customer-menu/appearance";
 import type { CustomerMenuSnapshot } from "@waitron/customer-menu/snapshot";
 import {
@@ -15,7 +15,6 @@ import {
   statementChunks,
   subscribeToChanges,
   type Database,
-  type Transaction,
 } from "@waitron/db";
 import {
   mediaImages,
@@ -413,34 +412,7 @@ function tableReads(
   { ring, annotators }: NonNullable<OrderingArea["tables"]>,
 ) {
   const booking = annotators.find((a) => a.seating)?.seating?.read;
-  const summary = async (
-    tx: Transaction,
-    pass: string,
-    at: Date,
-    billId?: string,
-    language?: string,
-  ) => {
-    const visit = await resolveVisit(tx, ring, pass, at.getTime(), billId);
-    if (visit.error !== undefined) return visit;
-    const header = await guestTableHeader(tx, visit, at, undefined, booking);
-    const menuOnly = header.ordering.state === "menu_only";
-    const chosen =
-      !menuOnly && "billId" in visit
-        ? visit.bills.find((b) => b.billId === visit.billId)
-        : undefined;
-    if (billId !== undefined && !chosen)
-      return { status: 400, error: "request.invalid", field: "billId" } as const;
-    return {
-      table: {
-        ...(chosen && { bill: await guestBillBalance(tx, chosen, at, header.place, language) }),
-        version: 1,
-        at: at.toISOString(),
-        ...header,
-        bills: menuOnly ? [] : visit.bills,
-        movedAlone: !menuOnly && visit.movedAlone,
-      },
-    };
-  };
+  const summary = tableSummary(ring, booking);
   return {
     visit: (code: string) =>
       db.withReadTransaction(async (tx) => {

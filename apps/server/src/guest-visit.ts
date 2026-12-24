@@ -1,3 +1,5 @@
+import type { FloorAnnotator } from "@waitron/module";
+import { guestBillBalance, guestTableHeader } from "./guest-table.js";
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { and, eq, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import {
@@ -307,4 +309,34 @@ async function currentTable(tx: Transaction, partyId: string, scanned: string) {
     )
     .limit(1);
   return table;
+}
+
+export function tableSummary(
+  ring: KeyRing,
+  booking?: NonNullable<FloorAnnotator["seating"]>["read"],
+) {
+  return async (tx: Transaction, pass: string, at: Date, billId?: string, language?: string) => {
+    const visit = await resolveVisit(tx, ring, pass, at.getTime(), billId);
+    if (visit.error !== undefined) return visit;
+    const header = await guestTableHeader(tx, visit, at, undefined, booking);
+    const menuOnly = header.ordering.state === "menu_only";
+    const chosen =
+      !menuOnly && "billId" in visit
+        ? visit.bills.find((b) => b.billId === visit.billId)
+        : undefined;
+    if (billId !== undefined && !chosen)
+      return { status: 400, error: "request.invalid", field: "billId" } as const;
+    return {
+      table: {
+        ...(chosen && {
+          bill: await guestBillBalance(tx, chosen, at, header.place, language, visit.phoneId),
+        }),
+        version: 1,
+        at: at.toISOString(),
+        ...header,
+        bills: menuOnly ? [] : visit.bills,
+        movedAlone: !menuOnly && visit.movedAlone,
+      },
+    };
+  };
 }

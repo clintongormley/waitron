@@ -16,7 +16,7 @@ import { bodyId, invalid, nullOrUuid, object } from "./menu-request-fields.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { SET_MENU_DRAFT_LINE } from "./set-menu-bill.js";
 import type { TradingContext } from "./trading-context.js";
-import type { ParkOrderRequest } from "./working-order-open.js";
+import type { TabRoundLine } from "./working-order-open.js";
 import { routingOnce, type PricingRouting } from "./working-order-kitchen-fire.js";
 import { priceOrderLines } from "./working-order-pricing.js";
 
@@ -116,15 +116,12 @@ export async function quoteGuestBasket(
 ) {
   const collection = order === true;
   const { menuVersionId, expectedTotal, lines } = input;
-  const basketLines: ParkOrderRequest["lines"] = [];
+  const courses: { courseId: string | null }[] = [];
+  const basketLines: TabRoundLine[] = [];
   if (!offers.menus.some((m) => m.id === menuId && m.versionId === menuVersionId))
-    return { quote: refused("not_on_menu"), requested: [] };
+    return { quote: refused("not_on_menu"), requested: [], courses: [] };
 
-  async function price(
-    lines: typeof input.lines,
-    requested: ParkOrderRequest["lines"] = [],
-    group = false,
-  ) {
+  async function price(lines: typeof input.lines, requested: TabRoundLine[] = [], group = false) {
     const amounts = lines.map(() => 0);
     const warnings: { key: string; allergens: string[] }[] = [];
     const parents: number[] = [];
@@ -211,7 +208,10 @@ export async function quoteGuestBasket(
       );
       let parent = -1;
       for (const row of priced.lineRows) {
-        if (row.parentLineId === null) parent++;
+        if (row.parentLineId === null) {
+          parent++;
+          if (requested === basketLines) courses.push({ courseId: row.courseId ?? null });
+        }
         const i = parents[parent]!;
         if (row.parentLineId !== null || lines[i]!.setMenuId === null)
           amounts[i] = amounts[i]! + row.lineTotal;
@@ -270,7 +270,7 @@ export async function quoteGuestBasket(
 
   const quote = await price(lines, basketLines, order !== undefined);
   if (!order || !quote.differences.some((d) => d.what !== "price"))
-    return { quote, requested: basketLines };
+    return { quote, requested: basketLines, courses };
 
   const differences: ReturnType<typeof refused>["differences"] = [];
   let remaining = lines;
@@ -291,5 +291,5 @@ export async function quoteGuestBasket(
     if (remaining.length < 1 || keys.has(null)) break;
     result = await price(remaining, [], true);
   }
-  return { quote: { ...result, differences }, requested: [] };
+  return { quote: { ...result, differences }, requested: [], courses: [] };
 }

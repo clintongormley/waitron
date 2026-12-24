@@ -110,6 +110,7 @@ export async function guestBillBalance(
   now: Date,
   zoneId: string,
   language?: string,
+  phoneId?: string,
 ) {
   const { total, received, reserved, outstanding } = await readBillBalance(tx, billId, { now });
   const { doc } = await readPaymentsSettings(tx);
@@ -124,6 +125,7 @@ export async function guestBillBalance(
       zoneId,
       Number(outstanding) > 0 ? "owed" : Number(reserved) > 0 ? "being_paid" : "paid",
       language,
+      phoneId,
     )),
     total,
     paid: received,
@@ -142,10 +144,11 @@ async function guestCourses(
   zoneId: string,
   money: "owed" | "being_paid" | "paid",
   language?: string,
+  phoneId?: string,
 ) {
   const { locale: fallback, invoiceLocales } = await readReceiptLanguage(tx);
   const locale = matchLocale(parseAcceptLanguage(language), invoiceLocales, fallback);
-  const lines = await readBillLines(tx, billId, locale);
+  const lines = await readBillLines(tx, billId, locale, phoneId);
   if (!lines.length) return { courses: [], setMenus: [], discount: "0.00" };
   const sets = await readBillSetMenus(tx, billId);
   const byId = new Map(lines.map((line) => [line.id, line]));
@@ -242,7 +245,7 @@ async function guestCourses(
         cancelledQuantity,
         price: amount,
         state,
-        mine: false,
+        mine: line.mine === true,
         canChange: false,
         moveTo: [],
         money:

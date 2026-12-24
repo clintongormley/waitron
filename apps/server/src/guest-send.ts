@@ -1,5 +1,15 @@
-import type { Transaction } from "@waitron/db";
+import { and, eq, isNull } from "drizzle-orm";
+import { refreshSharedWarnings } from "./kitchen-allergy.js";
+import { listCourses } from "./kitchen.js";
+import { readCurrentOrders, readGroups } from "./order-group-reads.js";
+import { placeGuestGroups } from "./order-group-submission.js";
+import { parties, withTransaction, type Transaction } from "@waitron/db";
 import {
+  validateAllergens,
+  allergenKinds,
+  draftPlacementContext,
+  placeDraftLines,
+  sendAllGroups,
   ALLERGEN_CODES,
   AppError,
   canonicalAllergens,
@@ -11,7 +21,7 @@ import { requireBillOfParty, runServiceCommand } from "./parties.js";
 import type { KeyRing } from "@waitron/credentials";
 import { answer, refuse, type CollectionDeps } from "./collection-send.js";
 import { currentGuestMenu, guestTableHeader } from "./guest-table.js";
-import { resolveVisit } from "./guest-visit.js";
+import { resolveVisit, tableSummary } from "./guest-visit.js";
 import { refuseRefundInProgress, refusePendingPartPayment } from "./working-order-edit-state.js";
 import { guestBasket, only, quoteGuestBasket, refused } from "./guest-order.js";
 import { VENUE_SERVICE } from "./modules.js";
@@ -91,7 +101,17 @@ function partyAnswer(value: unknown) {
   if (guests !== null && !isValidGuestCount(guests)) invalid("guests");
   if (!Array.isArray(allergies) || allergies.some((code) => !ALLERGEN_CODES.includes(code)))
     invalid("allergies");
-  return { guests, allergens: Object.fromEntries(allergies.map((code: string) => [code, {}])) };
+  return {
+    guests,
+    allergens: validateAllergens(
+      Object.fromEntries(
+        allergies.map((code: string) => [
+          code,
+          allergenKinds(code).length ? { kinds: allergenKinds(code) } : {},
+        ]),
+      ),
+    ),
+  };
 }
 
 export async function quoteTableOrder(
@@ -104,7 +124,7 @@ export async function quoteTableOrder(
   Awaited<ReturnType<typeof tableOrderTarget>> &
     Awaited<ReturnType<typeof quoteGuestBasket>> & {
       party: ReturnType<typeof partyAnswer>;
-      offers: Awaited<ReturnType<typeof VENUE_SERVICE.listZoneOffers>>;
+      guestPosition: number;
     }
 > {
   const { table, submissionId, ...basket } = object(value, "body");
@@ -128,7 +148,7 @@ export async function quoteTableOrder(
   const allergies = canonicalAllergens([...saved.guests.map((g) => g.allergens), party?.allergens]);
   const result =
     menu === null
-      ? { quote: refused("time_closed"), requested: [] }
+      ? { quote: refused("time_closed"), requested: [], courses: [] }
       : await quoteGuestBasket(
           tx,
           deps.cfg,
@@ -140,7 +160,7 @@ export async function quoteTableOrder(
           allergies,
         );
   if (send && result.quote.differences.length) refuse(409, "order.changed", result.quote);
-  return { ...result, ...target, party, offers };
+  return { ...result, ...target, party, guestPosition: saved.guests.length + 1 };
 }
 
 export function checkTableOrder(deps: TableDeps, pass: string, value: unknown) {
@@ -148,5 +168,66 @@ export function checkTableOrder(deps: TableDeps, pass: string, value: unknown) {
     deps.db.withReadTransaction(
       async (tx) => (await quoteTableOrder(tx, deps, pass, value, false)).quote,
     ),
+  );
+}
+
+export function placeTableOrder(
+  deps: TableDeps & { serving: () => boolean },
+  pass: string,
+  value: unknown,
+  language?: string,
+) {
+  return answer(() =>
+    withTransaction(deps.db, async (tx) => {
+      if (!deps.serving()) refuse(503, "venue.unavailable", {});
+      const at = deps.now();
+      return runTableSubmission(tx, pass, value, async (body) => {
+        const { partyId, billId, phoneId, header, party, guestPosition, requested, courses } =
+          await quoteTableOrder(tx, { ...deps, now: () => at }, pass, body, true);
+        if (party) {
+          if (party.guests !== null)
+            await tx
+              .update(parties)
+              .set({ guestCount: party.guests })
+              .where(and(eq(parties.id, partyId), isNull(parties.guestCount)));
+          const { allergens } = party;
+          const added = Object.keys(allergens).length > 0;
+          await VENUE_SERVICE.writePartyAllergy(
+            tx,
+            partyId,
+            added
+              ? { answer: "allergies", guests: [{ who: "Online " + guestPosition, allergens }] }
+              : { answer: "none", guests: [] },
+            { source: "customer", deviceId: null },
+          );
+          if (added) await refreshSharedWarnings(tx, deps.cfg, { partyId });
+        }
+        const groups = await readGroups(tx, partyId);
+        const lines = courses.map((product) => ({ product }));
+        const context = draftPlacementContext(
+          [],
+          await listCourses(tx),
+          header.place,
+          await readCurrentOrders(tx, partyId),
+          groups,
+        );
+        placeDraftLines(context, new Map(), lines);
+
+        const lineIds = await placeGuestGroups(
+          tx,
+          deps.cfg,
+          partyId,
+          billId,
+          phoneId,
+          sendAllGroups(lines, groups, () => true).map(({ indexes, ...group }) => ({
+            ...group,
+            lines: indexes.map((i) => requested[i]!),
+          })),
+        );
+        const result = await tableSummary(deps.ring)(tx, pass, at, billId, language);
+        if ("error" in result) refuse(409, "bill.closed", { billId });
+        return { table: result.table, lineIds };
+      });
+    }),
   );
 }
