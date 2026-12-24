@@ -228,6 +228,10 @@ it("shares only the saved collection address and drops it when Cloud is unavaila
   await page.getByRole("button", { name: "Try again", exact: true }).click();
   const link = () => root.querySelector("a");
   await expect.poll(() => link()?.href).toBe(url);
+  const limit = root.querySelector('wt-number-stepper[name="limit"]')!;
+  expect(root.querySelector(".share")!.getBoundingClientRect().top).toBeGreaterThan(
+    limit.getBoundingClientRect().bottom + 8,
+  );
   expect(link()?.textContent?.trim()).toBe("bar.example.test");
   expect(root.querySelector("wt-disclosure")).toBeNull();
   const original = root.querySelector("wt-dialog");

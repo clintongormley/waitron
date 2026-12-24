@@ -41,6 +41,9 @@ export class CollectionDialog extends LitElement {
     menuOnlineStyles,
     dashboardReadNoticeStyles,
     css`
+      .fields + :not([slot]) {
+        margin-block-start: var(--wt-space-4);
+      }
       .share {
         display: flex;
         align-items: center;
@@ -329,8 +332,7 @@ export class CollectionDialog extends LitElement {
     </wt-dialog>`;
   }
   override render() {
-    if (!this.draft) return nothing;
-    return [this.#form(this.draft), this.#modal()];
+    return this.draft ? [this.#form(this.draft), this.#modal()] : nothing;
   }
   #modal() {
     if (!this.opener || this.cloud?.status !== "ready") return nothing;
