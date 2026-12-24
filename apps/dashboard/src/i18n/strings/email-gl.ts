@@ -29,6 +29,7 @@ export const galicianEmail = {
   "email.failures.load_failed": "Non se puideron cargar os fallos de entrega.",
   "email.failures.more": "{count} máis nos últimos 31 días.",
   "email.failures.invoice": "Factura",
+  "email.failures.collection_ready": "Pedido listo",
   "email.failures.daily_report": "Informe diario de vendas",
   "email.failures.attendance_question": "Falta a fichaxe de entrada ou de saída",
   "email.failures.monthly_hours_reminder": "Recordatorio mensual de horas",

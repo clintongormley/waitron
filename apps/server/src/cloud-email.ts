@@ -417,7 +417,6 @@ export type CloudStaffNotice = CloudEmailDetails &
     | {
         class: "invoice";
         facts: {
-          orderUrl?: string;
           invoiceNumber: string;
           invoiceType: string;
           total: string;

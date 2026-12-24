@@ -11,9 +11,10 @@ import type { Transaction } from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
 import { readPrivacyContact } from "@waitron/provisioning";
 import { moneySpacing } from "./receipt-money.js";
-import { guestMenuWords, formatMoney, saleId as brandSaleId } from "@waitron/shared";
+import { formatMoney, saleId as brandSaleId } from "@waitron/shared";
 import { INVOICE_EMAIL_NOTICE_WORDS } from "./i18n/invoice-email-notice.js";
-import { invoiceEmailSentence } from "./i18n/invoice-email-message.js";
+import { escapeHtml } from "./html-page.js";
+import { invoiceEmailSentence, invoiceOrderLabel } from "./i18n/invoice-email-message.js";
 
 export interface InvoiceEmailPrivacy {
   privacyNoticeUrl: string | null;
@@ -97,11 +98,14 @@ export async function composeInvoiceEmail({
     invoiceNumber.slice(0, divider),
     Number(invoiceNumber.slice(divider + 1)),
   );
+  const label = orderUrl ? invoiceOrderLabel(locale) : undefined;
   return {
     subject: caption,
-    text: orderUrl
-      ? `${text}\n\n${guestMenuWords(locale, "en").text.viewOrder}: ${orderUrl}`
-      : text,
+    text: orderUrl ? `${text}\n\n${label}:\n${orderUrl}` : text,
+    ...(orderUrl &&
+      label && {
+        html: `<p>${escapeHtml(text).replaceAll("\n", "<br>")}</p><p><a href="${escapeHtml(orderUrl)}">${escapeHtml(label)}</a></p>`,
+      }),
     attachments: [{ filename, contentType: "application/pdf", content: pdf }],
     ...(cloud && {
       staffNotice: {
@@ -112,7 +116,6 @@ export async function composeInvoiceEmail({
           : cloudEmailLocale(locale),
         ...cloud,
         facts: {
-          ...(orderUrl && { orderUrl }),
           invoiceNumber,
           invoiceType: invoiceType ?? "F2",
           total,

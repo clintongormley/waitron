@@ -33,7 +33,12 @@ export interface EmailFailures {
     messageId: string;
     recipient: string | null;
     class:
-      "invoice" | "daily_report" | "attendance_question" | "monthly_hours_reminder" | "box_alert";
+      | "invoice"
+      | "collection_ready"
+      | "daily_report"
+      | "attendance_question"
+      | "monthly_hours_reminder"
+      | "box_alert";
     failedAt: string;
     reason: "hard_bounce" | "complaint" | "provider_suppressed";
     retry?: "available" | "unknown" | "queued";

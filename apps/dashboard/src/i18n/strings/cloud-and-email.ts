@@ -205,6 +205,7 @@ export const catalanCloudAndEmail = {
   "email.failures.load_failed": "No s’han pogut carregar els errors de lliurament.",
   "email.failures.more": "{count} més en els últims 31 dies.",
   "email.failures.invoice": "Factura",
+  "email.failures.collection_ready": "Comanda a punt",
   "email.failures.daily_report": "Informe diari de vendes",
   "email.failures.attendance_question": "Falta el fitxatge d’entrada o de sortida",
   "email.failures.monthly_hours_reminder": "Recordatori mensual d’hores",
