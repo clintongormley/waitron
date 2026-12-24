@@ -3,6 +3,7 @@ import type {
   EquipmentItem,
   RoleEquipment,
 } from "../src/api/device-session-api.js";
+import type { PayDeviceSheetInputs } from "../src/widgets/pay-device-sheet.js";
 
 export function equipmentItem(
   id: string,
@@ -52,3 +53,20 @@ export function twoReaderEquipment(reader: EquipmentItem | null): DeviceEquipmen
     ],
   };
 }
+
+/** A device with no receipt printer, which can pick Barra. */
+export const noPrinter: DeviceEquipment = { roles: [roleOf("receipt", null, [BAR_PRINTER])] };
+export const devicesWith = (equipment: DeviceEquipment): PayDeviceSheetInputs => ({
+  panelInset: 0,
+  equipment,
+  capabilities: ["print-receipt"],
+  equipmentSaving: null,
+  equipmentErrors: {},
+  notice: null,
+  nfcPermission: null,
+  nfcUnavailable: false,
+  readerReason: null,
+  readerHint: null,
+  fixedReader: null,
+  invoicePrinter: null,
+});

@@ -31,10 +31,9 @@ const printerFault = (equipment: DeviceEquipment | null, full: boolean) =>
     full ? "document.no_receipt_printer_assigned_invoice" : "document.no_receipt_printer_assigned",
   );
 
-/** Whether the refund prints the receipt Finish table only listed. The box refuses this print of a
- * full invoice's correction whose original has not gone out. */
-const asksPrintOfListed = ({ found, receipt: chosen }: BillRefunding) =>
-  found?.receiptListed?.fullInvoice === false && chosen !== "none" && chosen?.medium !== "email";
+/** The correction Finish table only listed, when the refund prints it. */
+const listedToPrint = ({ found, receipt: chosen }: BillRefunding) =>
+  chosen !== "none" && chosen?.medium !== "email" ? found?.receiptListed : undefined;
 
 /** Sends what the refund leaves due and the box did not; resolves to what became of the document. */
 export async function deliverAfterRefund(
@@ -56,9 +55,10 @@ export async function deliverAfterRefund(
     return (await withinLimit(send, READ_LIMIT_MS)) ? undefined : { way: "listed" };
   }
   if (settled) void documentDelivery.printOwedReceipt(open.billId);
-  if (asksPrintOfListed(open) && mayPrintReceipt && !printerFault(app.equipment(), false)) {
+  const toPrint = listedToPrint(open);
+  if (toPrint && mayPrintReceipt && !printerFault(app.equipment(), toPrint.fullInvoice)) {
     const print = async () => {
-      await api.reprint(open.billId);
+      await api.reprintTransaction(toPrint.saleId);
       return true;
     };
     if (await withinLimit(print, READ_LIMIT_MS).catch(() => false)) return undefined;
@@ -119,7 +119,7 @@ function undeliveredText(
   }
   const role = equipment?.roles.find((each) => each.role === "receipt");
   const fault = printerFault(equipment, full);
-  if (!fault && found?.receiptListed && !asksPrintOfListed(open)) return unsent;
+  if (!fault && found?.receiptListed && !listedToPrint(open)) return unsent;
   if (!fault) return t(full ? "invoice.print_failed" : "paid.receipt_failed");
   // The fault's own words for a printer that is off call the document a ticket.
   return full && fault.kind === "off"

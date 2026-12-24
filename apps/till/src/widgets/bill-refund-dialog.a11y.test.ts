@@ -6,7 +6,7 @@ import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import "./bill-refund-dialog.js";
 import type { TillBillRefundDialog } from "./bill-refund-dialog.js";
 import type { AdjustmentReason, BillPaymentView } from "../api/payments-api.js";
-import { BAR_PRINTER, roleOf } from "../../test/pay-equipment-fixtures.js";
+import { devicesWith, noPrinter } from "../../test/pay-equipment-fixtures.js";
 
 afterEach(cleanupWidgets);
 beforeEach(() => setLocale("es-ES"));
@@ -42,21 +42,7 @@ const reasons = [
     }) as AdjustmentReason,
 );
 
-const devices: TillBillRefundDialog["devices"] = {
-  panelInset: 0,
-  equipment: { roles: [roleOf("receipt", null, [BAR_PRINTER])] },
-  capabilities: ["print-receipt"],
-  equipmentSaving: null,
-  equipmentErrors: {},
-  notice: null,
-  nfcPermission: null,
-  nfcUnavailable: false,
-  readerReason: null,
-  readerHint: null,
-  fixedReader: null,
-  invoicePrinter: null,
-};
-
+const devices = devicesWith(noPrinter);
 const pressed = async (el: TillBillRefundDialog, selector: string) => {
   el.shadowRoot!.querySelector<HTMLElement>(selector)!.click();
   await el.updateComplete;

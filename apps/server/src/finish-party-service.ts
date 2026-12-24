@@ -90,7 +90,7 @@ export type FinishPartyArgs = Parameters<typeof finishTable>[1] & {
 export interface FinishRefund {
   billId: string;
   overpaid: string;
-  receiptListed?: { fullInvoice: boolean };
+  receiptListed?: { fullInvoice: boolean; saleId: string };
 }
 
 export type FinishPartyAnswer = { state: "closed"; refunds?: FinishRefund[] };

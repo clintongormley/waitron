@@ -22,10 +22,8 @@ import "./bill-refund-dialog.js";
 import type { TillBillRefundDialog } from "./bill-refund-dialog.js";
 import type { AdjustmentReason, BillPaymentView } from "../api/payments-api.js";
 import type { RefundAsk } from "../state/bill-payment.js";
-import { BAR_PRINTER, roleOf } from "../../test/pay-equipment-fixtures.js";
+import { BAR_PRINTER, devicesWith, noPrinter, roleOf } from "../../test/pay-equipment-fixtures.js";
 import type { RefundReceiptOffer } from "./bill-refund-delivery.js";
-import type { PayDeviceSheetInputs } from "./pay-device-sheet.js";
-import type { DeviceEquipment } from "../api/device-session-api.js";
 
 afterEach(cleanupWidgets);
 beforeEach(() => setLocale("en"));
@@ -1397,21 +1395,6 @@ it("shows the PIN step for a full cash refund with a kept tip but not a meal-onl
   expect(root(el).querySelector("[data-refund-next]")).toBeNull();
 });
 
-const noPrinter: DeviceEquipment = { roles: [roleOf("receipt", null, [BAR_PRINTER])] };
-const devicesWith = (equipment: DeviceEquipment): PayDeviceSheetInputs => ({
-  panelInset: 0,
-  equipment,
-  capabilities: ["print-receipt"],
-  equipmentSaving: null,
-  equipmentErrors: {},
-  notice: null,
-  nfcPermission: null,
-  nfcUnavailable: false,
-  readerReason: null,
-  readerHint: null,
-  fixedReader: null,
-  invoicePrinter: null,
-});
 const hardware = (el: TillBillRefundDialog) => root(el).querySelector("till-device-sheet");
 const hardwareMenu = (el: TillBillRefundDialog) =>
   hardware(el)!.shadowRoot!.querySelector("wt-row-actions")!;

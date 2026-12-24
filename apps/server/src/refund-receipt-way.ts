@@ -54,16 +54,19 @@ export async function readRefundReceipt(
   return first && firstDeliveryOf(tx, first.id, `issuance:${first.id}`);
 }
 
-/** Set, saying whether it corrects a full invoice, when the correction `billId`'s latest reopening
- * closed with was only listed under Alerts. */
+/** The correction `billId`'s latest reopening closed with, and whether it corrects a full invoice,
+ * when it was only listed under Alerts. */
 export async function readListedCorrection(
   tx: Transaction,
   billId: string,
-): Promise<{ fullInvoice: boolean } | undefined> {
+): Promise<{ fullInvoice: boolean; saleId: string } | undefined> {
   const reopening = (await latestReopening(tx, billId))!;
   if ((await deliveryOfCorrection(tx, reopening))?.way !== "listed") return undefined;
   const { id } = (await readOrderInvoice(tx, billId))!;
-  return { fullInvoice: await correctionTargetNamesACustomer(tx, id) };
+  return {
+    fullInvoice: await correctionTargetNamesACustomer(tx, id),
+    saleId: reopening.correctiveSaleId!,
+  };
 }
 
 async function latestReopening(tx: Transaction, billId: string) {
