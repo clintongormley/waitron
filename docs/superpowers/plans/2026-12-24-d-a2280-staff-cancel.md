@@ -46,6 +46,7 @@ tests: 260-620
 files:
 - docs/superpowers/plans/2026-12-24-d-a2280-staff-cancel.md
 - apps/server/src/bill-payments-loop.test.ts
+- apps/server/src/find-bill-bills.ts
 - apps/server/src/overpaid-bill-alert.ts
 - apps/server/src/closed-bill-money.ts
 - apps/dashboard/src/widgets/alert-format.ts

@@ -1878,6 +1878,10 @@ it.each(["late refund", "now", "lost reply", "declined"])(
       sql`select t.sale_id as saleId, t.id as way from tenders t
         join sales s on s.id=t.sale_id where s.working_order_id=${id}`,
     );
+    expect(await send(venue.app, venue.cookie, "GET", `/api/bills/${id}`)).toMatchObject({
+      status: 200,
+      json: { saleId: sale!.saleId },
+    });
     const url = `/api/transactions/${sale!.saleId}/give-back`;
     const request = {
       purpose: "goodwill",
