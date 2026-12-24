@@ -9,7 +9,7 @@ import type { TableParty, TableState } from "../api/floor-api.js";
 import type { TillProduct } from "../api/menu-api.js";
 import { setLocale } from "../i18n/t.js";
 import { DraftStore } from "../state/draft-sync.js";
-import { watchKeyboardInsets, type VisibleArea } from "../state/keyboard-inset.js";
+import { watchKeyboardInsets, type VisibleArea } from "@waitron/ui/src/keyboard-inset.js";
 import type { OrderLine } from "../state/working-order.js";
 import type { TillBasket } from "../widgets/basket.js";
 import type { TillModifierPicker } from "../widgets/modifier-picker.js";

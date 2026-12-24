@@ -6,7 +6,7 @@ import { nextLogoLoad } from "@waitron/ui/test/venue-logo-fixture.js";
 import type { TillProduct, TillZoneMenu } from "../api/menu-api.js";
 import type { FormFactor } from "../layout.js";
 import { WorkingOrderStore } from "../state/working-order.js";
-import { watchKeyboardInsets, type VisibleArea } from "../state/keyboard-inset.js";
+import { watchKeyboardInsets, type VisibleArea } from "@waitron/ui/src/keyboard-inset.js";
 import type { TillShell } from "../widgets/till-shell.js";
 import "../widgets/till-shell.js";
 import "../widgets/notice-strip.js";

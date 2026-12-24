@@ -305,7 +305,7 @@ Spanish written inline in `codes.ts`'s message functions or in components.
 `--wt-menu-count-ring-width` (the ring the till's menu tiles draw round a count),
 `--wt-dialog-max-width`, `--wt-modal-compact-width`,
 `--wt-modal-standard-width`, `--wt-modal-max-width`, `--wt-modal-medium-height`, `--wt-modal-inline-margin`, `--wt-modal-inline-padding`, `--wt-keyboard-inset` and
-`--wt-keyboard-top` (0px; only the till sets them), `--wt-step-sheet-panel-top` (0px; the till sets it),
+`--wt-keyboard-top` (0px), `--wt-step-sheet-panel-top` (0px; the till sets it),
 `--wt-step-sheet-veil-line` (0px; the till sets it), `--wt-step-sheet-veil-foot` (0px; nothing sets it), `--wt-step-sheet-shadow-clip` (none; the till sets it), `--wt-form-max-width`,
 `--wt-field-max-width`, `--wt-cell-name-max-width`,
 `--wt-stepper-field-width`, `--wt-stepper-button-width`,
@@ -3164,6 +3164,10 @@ If you build a primitive with an optional slot that carries its own spacing, use
 patterns rather than reserving space unconditionally.
 
 ## Page composition
+
+Call [`watchKeyboardInsets(window, root)`](../../packages/ui/src/keyboard-inset.ts) on the element
+that contains your sheets. It sets `--wt-keyboard-top` and `--wt-keyboard-inset` as the visible
+area moves or shrinks at normal zoom. Call the returned function when you remove the page.
 
 How a settings or detail screen looks (group labels, card rows, spacing, left-anchoring, card
 actions) is in [DESIGN.md](../../DESIGN.md) → Typography, Layout and Components. What code needs:
