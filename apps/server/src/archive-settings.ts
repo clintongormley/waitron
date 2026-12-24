@@ -58,8 +58,8 @@ const INVISIBLE = /[\p{Cf}\p{Cs}\u2028\u2029]/u;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-const BUCKET_ID = "bucket";
-const LOCAL_ID = "primary";
+export const BUCKET_ID = "bucket";
+export const LOCAL_ID = "primary";
 
 export function requestInvalid(field: string): AppError {
   return new AppError("backup.request_invalid", { field });

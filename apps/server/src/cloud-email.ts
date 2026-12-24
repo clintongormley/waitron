@@ -1,3 +1,4 @@
+import type { BackupEmailFacts } from "./backup-stopped-email.js";
 import { createHash, randomUUID } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { DailyReportFacts } from "./daily-report-mail.js";
@@ -363,6 +364,7 @@ export type CloudBoxAlertFacts =
   | { code: "storage.space_low" }
   | { code: "backup.archives_deleted"; count: number; date: string; lastDate: string }
   | { code: "backup.run_stopped"; neededBytes: number; availableBytes: number }
+  | BackupEmailFacts
   | { code: "upgrade.rolled_back"; fromVersion: string; toVersion: string }
   | {
       code: "clock.corrected";
@@ -381,6 +383,8 @@ const CLOUD_BOX_ALERT_CODES: readonly Exclude<CloudBoxAlertFacts, PaidBoxAlertFa
   "storage.space_low",
   "backup.archives_deleted",
   "backup.run_stopped",
+  "backup.overdue",
+  "backup.resumed",
   "upgrade.rolled_back",
   "clock.corrected",
 ];

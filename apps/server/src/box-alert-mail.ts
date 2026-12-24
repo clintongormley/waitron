@@ -1,3 +1,4 @@
+import type { BackupEmailFacts } from "./backup-stopped-email.js";
 import type { RegionalMailLocale } from "./i18n/mail-words.js";
 import { eq } from "drizzle-orm";
 import { cancelMail, incidents, persons, readVenue } from "@waitron/db";
@@ -76,6 +77,10 @@ function cloudFacts(
         return { code, neededBytes, availableBytes };
       break;
     }
+    // Queued whole by `createBackupWatch`, in the shape Cloud accepts.
+    case "backup.overdue":
+    case "backup.resumed":
+      return { code, ...params } as BackupEmailFacts;
     case "upgrade.rolled_back": {
       const { fromVersion, toVersion } = params;
       if (typeof fromVersion === "string" && typeof toVersion === "string")

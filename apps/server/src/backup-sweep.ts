@@ -452,7 +452,7 @@ async function stageBackup(
           } else {
             deps.log("warn", "backup.destination_failed", fields);
             if (deps.outcomes)
-              recordBackupOutcome(deps.outcomes, backend.id, false, stamp.toISOString());
+              recordBackupOutcome(deps.outcomes, backend.id, false, stamp.toISOString(), err);
           }
         }
         deps.onDestinationResult?.({
@@ -732,6 +732,7 @@ export function createBackupSchedule(
       })
       .finally(() => {
         active = undefined;
+        if (deps.outcomes) deps.outcomes.runEndedAt = steady();
         deps.onRunChanged?.();
       });
     active = { run: { kind, startedAt }, settled };

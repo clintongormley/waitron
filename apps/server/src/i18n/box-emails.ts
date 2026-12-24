@@ -226,6 +226,73 @@ export const BACKUP_REFUSED_EMAIL_WORDS = {
   },
 } as const satisfies MailCopy;
 
+/** The English and Spanish are also Waitron Cloud's (`backupNotice` in its `relay-staff-notices.ts`). */
+export const BACKUP_STOPPED_EMAIL_WORDS = {
+  en: {
+    overdueSubject: "{venue}: a backup has stopped working",
+    resumedSubject: "{venue}: backups are working again",
+    heading: "Backups are failing:",
+    lastGood: "last good backup {date}",
+    failingSince: "no good backup since at least {date}",
+    refused: "It refused the box access.",
+    others: "Other backups: {places}.",
+    upToDate: "up to date",
+    working: ["Working again: {places}.", "Working again: {places}."],
+    failing: ["Still failing: {places}.", "Still failing: {places}."],
+    places: {
+      folder: "Backup folder",
+      off_box: "Off-box storage",
+      cloud: "Waitron Cloud",
+      spare: "Copy on the spare box",
+      stream: "continuous copy",
+      other: "Another backup destination",
+    },
+  },
+  "ca-ES": {
+    overdueSubject: "{venue}: una còpia de seguretat ha deixat de funcionar",
+    resumedSubject: "{venue}: les còpies de seguretat tornen a funcionar",
+    heading: "Les còpies de seguretat fallen:",
+    lastGood: "última còpia correcta, {date}",
+    failingSince: "cap còpia correcta com a mínim des del dia {date}",
+    refused: "No ha permès l’accés d’aquest servidor.",
+    others: "Altres còpies: {places}.",
+    upToDate: "al dia",
+    working: ["Torna a funcionar: {places}.", "Tornen a funcionar: {places}."],
+    failing: ["Continua fallant: {places}.", "Continuen fallant: {places}."],
+    places: {
+      folder: "Carpeta de còpies de seguretat",
+      off_box: "Emmagatzematge fora del servidor",
+      cloud: "Waitron Cloud",
+      spare: "Còpia al servidor de reserva",
+      stream: "còpia contínua",
+      other: "Una altra destinació de còpies",
+    },
+  },
+  "ca-ES-valencia": {
+    refused: "No ha permés l’accés d’este servidor.",
+  },
+  es: {
+    overdueSubject: "{venue}: una copia de seguridad ha dejado de funcionar",
+    resumedSubject: "{venue}: las copias de seguridad vuelven a funcionar",
+    heading: "Las copias de seguridad fallan:",
+    lastGood: "última copia correcta, {date}",
+    failingSince: "ninguna copia correcta desde al menos el {date}",
+    refused: "No permitió el acceso de este servidor.",
+    others: "Otras copias: {places}.",
+    upToDate: "al día",
+    working: ["Vuelve a funcionar: {places}.", "Vuelven a funcionar: {places}."],
+    failing: ["Sigue fallando: {places}.", "Siguen fallando: {places}."],
+    places: {
+      folder: "Carpeta de copias",
+      off_box: "Almacenamiento fuera del servidor",
+      cloud: "Waitron Cloud",
+      spare: "Copia en el servidor de reserva",
+      stream: "copia continua",
+      other: "Otro destino de copias",
+    },
+  },
+} as const;
+
 export const SELLING_UNCONFIRMED_EMAIL_WORDS = {
   en: {
     subject: "{venue}: the box started without backup confirmation",

@@ -126,6 +126,20 @@ const paidCases = [
     },
   },
 ] as const;
+const overdue = {
+  failing: [
+    { place: "off_box", lastGood: "2026-12-21", refused: true },
+    { place: "folder", failingSince: "2026-12-22" },
+  ],
+  others: [
+    { place: "cloud", lastGood: "2026-12-23" },
+    { place: "stream", upToDate: true },
+  ],
+};
+const resumed = {
+  working: [{ place: "off_box", day: "2026-12-25" }],
+  failing: [{ place: "folder" }],
+};
 const cloudCases = [
   { code: "storage.space_low", params: {}, facts: {} },
   {
@@ -138,6 +152,8 @@ const cloudCases = [
     params: { neededBytes: 1024, availableBytes: 512 },
     facts: { neededBytes: 1024, availableBytes: 512 },
   },
+  { code: "backup.overdue", params: overdue, facts: overdue },
+  { code: "backup.resumed", params: resumed, facts: resumed },
   {
     code: "upgrade.rolled_back",
     params: { fromVersion: "1.2.0-rc.1", toVersion: "1.1.0" },

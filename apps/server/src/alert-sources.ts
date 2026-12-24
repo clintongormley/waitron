@@ -13,6 +13,7 @@ import {
   type TranslationContext,
 } from "@waitron/menu";
 import { formatInvoiceNumber } from "@waitron/core";
+import { hasCode, isAppError } from "@waitron/shared";
 import {
   type A4HoldCode,
   billPayments,
@@ -197,8 +198,12 @@ function streamAlerts(
 
 export interface BackupOutcomeHolder {
   /** An entry means that destination's most recent backup attempt failed. In memory only: empty
-   * after a restart until the next sweep tick. */
-  failed: Map<string, { at: string }>;
+   * after a restart until the next sweep tick. `refused`: the storage answered 401 or 403. */
+  failed: Map<string, { at: string; refused?: true }>;
+  /** When the latest run that stored a backup in each destination began, since this start. */
+  stored?: Map<string, string>;
+  /** The steady clock's reading when the latest run ended. */
+  runEndedAt?: number;
   /** The most recent backup stopped before any destination call or was interrupted by a settings
    * reload. `sizes` is the free space it needed and found when the code is
    * `backup.staging_space_low`. In memory only, like `failed`. */
@@ -217,9 +222,32 @@ export function recordBackupOutcome(
   dest: string,
   ok: boolean,
   at: string,
+  error?: unknown,
 ): void {
-  if (ok) h.failed.delete(dest);
-  else h.failed.set(dest, { at });
+  if (ok) {
+    h.failed.delete(dest);
+    (h.stored ??= new Map()).set(dest, at);
+    return;
+  }
+  const refused =
+    isAppError(error) &&
+    hasCode(error, "backup.destination_request_failed") &&
+    (error.params.status === 401 || error.params.status === 403);
+  h.failed.set(dest, refused ? { at, refused } : { at });
+}
+
+/** Whether the continuous copy is running and not behind. */
+export function streamUpToDate(
+  stream: HostStreamView,
+  follow: Pick<SpareFollowFacts, "lagMs"> | null,
+): boolean {
+  return (
+    "lagMs" in stream &&
+    stream.state === "streaming" &&
+    ("toSpare" in stream
+      ? Math.max(stream.lagMs, follow?.lagMs ?? 0) <= 60000
+      : stream.lagMs < STREAM_BEHIND_AFTER_MS)
+  );
 }
 
 /**
@@ -241,12 +269,6 @@ export function backupAlertSource(deps: {
       const stream = deps.readStream();
       const follow = "toSpare" in stream ? ((await deps.readSpare?.()) ?? null) : null;
       const alerts = streamAlerts(stream, deps.now(), follow);
-      const streamCurrent =
-        "lagMs" in stream &&
-        stream.state === "streaming" &&
-        ("toSpare" in stream
-          ? Math.max(stream.lagMs, follow?.lagMs ?? 0) <= 60000
-          : stream.lagMs < STREAM_BEHIND_AFTER_MS);
       if (!status.configured) {
         if (status.loadErrorCode !== undefined) {
           alerts.push({
@@ -257,7 +279,7 @@ export function backupAlertSource(deps: {
             since: null,
             screen: BACKUP_SCREEN,
           });
-        } else if (!streamCurrent) {
+        } else if (!streamUpToDate(stream, follow)) {
           alerts.push({
             key: "backup.disabled",
             code: "backup.disabled",

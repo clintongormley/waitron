@@ -422,7 +422,10 @@ The box emails everyone who can manage the system and has an email address when:
 - its clock is set before 28 October 2024, so no sale can be recorded;
 - it set its own clock, or tried to and could not confirm the change took;
 - it deleted old backups to make room;
-- a backup was not made for lack of room.
+- a backup was not made for lack of room;
+- backups to one place have been failing for a day and the last good one there is more than two days
+  old, and again when a backup is stored there. Time the box is switched off does not count as a
+  failure.
 
 Each person gets one email per problem, in their own language, or the venue's if they have not
 chosen one. If it cannot be sent, because the box has no internet or the mail server refuses it

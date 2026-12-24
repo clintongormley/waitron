@@ -623,6 +623,10 @@ export class BackupSupervisor {
     };
   }
 
+  get running(): boolean {
+    return this.#schedule?.activeRun !== undefined;
+  }
+
   /** The limit each status read of a destination answers by. */
   get statusReadTimeoutMs(): number {
     return this.#deps.statusReadTimeoutMs ?? STATUS_READ_TIMEOUT_MS;

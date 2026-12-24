@@ -416,6 +416,8 @@ O servidor envía un correo a quen pode xestionar o sistema e ten enderezo de co
 - O servidor axustou o reloxo ou tentouno e non puido confirmar o cambio.
 - Eliminou copias antigas para facer sitio.
 - Non se fixo unha copia por falta de espazo.
+- As copias nun sitio levan un día fallando e a última correcta ten máis de dous días. Recibirás outro
+  correo cando se volva gardar alí unha copia. O tempo que o servidor está apagado non conta como fallo.
 
 Cada persoa recibe un correo por problema, no seu idioma ou no do local se non escolleu ningún.
 Se non se pode enviar porque non hai internet ou o servidor de correo o rexeita, por exemplo por un

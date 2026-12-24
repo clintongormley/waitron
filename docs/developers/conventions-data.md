@@ -6132,6 +6132,22 @@ and emails a refusal once for each unbroken string of runs, seen at one of its o
 `runStopped.since`, so the duty, which checks once a minute, tells a new string from the same one
 by `since` even when it missed the run that cleared it.
 
+**The emails that a backup has stopped and is back** (A2365, `createBackupWatch`,
+`apps/server/src/backup-stopped-email.ts`). The same once-a-minute check queues `backup.overdue` for
+a destination when the overdue alert is raised for it (or the saved settings cannot be used), its
+last good backup is over two days old, a backup there has failed since this start, and the first
+failure since the last good one is over a day old. No run ending for longer than the schedule's
+longest gap, of time switched on, counts as a failure. `backup.resumed` follows when a backup is
+stored there, only to people whose first email went out or may have. The `backup_watch` settings
+document holds each destination's last good backup, first failure and the emails that named it; it is
+saved in the transaction that queues an email, after each run that stored a backup, and at a first
+failure. It names the box and its installation, so a restored or replacement box starts afresh. Both
+codes are left out of `transientBoxAlertMail`, so a waiting email survives a restart. Unsent, a
+`backup.overdue` email lapses after a day and a new one replaces it; a backup stored first cancels
+it. Limits: a restart in the minute after a good backup delays "back" to the next one; a manager
+whose email was still waiting when one of its places recovered is not told of its other places if
+another manager already was. Waitron Cloud words both codes too, and refuses facts of another shape.
+
 **Limits.**
 
 - An archive can free less than its size (a hard link, a sparse file, a file another process holds

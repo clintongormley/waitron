@@ -5,6 +5,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm, stat, utimes, writeFile } from "
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { AppError } from "@waitron/shared";
 import { withTransaction, type NodeDatabase } from "@waitron/db";
 import { setupVenue } from "./testing/venue-fixtures.js";
 import { seedBusinessDay } from "@waitron/db/testing/seed.js";
@@ -396,6 +397,40 @@ describe("runOnce (fan-out)", () => {
     const recovered = new FakeBackend("bad");
     await runOnce({ ...deps([recovered]), outcomes });
     expect(outcomes.failed.has("bad")).toBe(false);
+  });
+
+  it.each([
+    [401, true],
+    [403, true],
+    [503, undefined],
+    [null, undefined],
+  ])("notes a storage's %s answer as refused access: %s", async (status, refused) => {
+    const good = new FakeBackend("good");
+    const bad = new FakeBackend("bad");
+    bad.putFile = async (key) => {
+      throw new AppError("backup.destination_request_failed", {
+        operation: "put",
+        key,
+        status,
+        name: "AnswerRefused",
+      });
+    };
+    const outcomes: BackupOutcomeHolder = { failed: new Map() };
+    const schedule = createBackupSchedule({
+      ...deps([good, bad]),
+      schedule: { kind: "interval", ms: 60_000 },
+      jitterSeed: "n",
+      readClock: vi.fn(),
+      steadyNow: () => 7000,
+      outcomes,
+    });
+    await schedule.start("manual", new AbortController().signal);
+    const at = "2026-09-05T00:00:00.000Z";
+    expect(outcomes).toEqual({
+      failed: new Map([["bad", refused ? { at, refused } : { at }]]),
+      stored: new Map([["good", at]]),
+      runEndedAt: 7000,
+    });
   });
 
   const cloudClock = { timeZone: "Europe/Madrid", dayCutover: "04:00", cutoverChanges: [] };
