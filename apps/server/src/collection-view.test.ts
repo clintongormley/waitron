@@ -94,12 +94,17 @@ const pick = (menuItemId: string) => ({ menuItemId, variantId: null, options: []
 const steak = (quantity = 1) =>
   ({ key: "steak", kind: "dish", quantity, ...pick(lunch.venue.offerFor("Steak")) }) as const;
 
-const order = (menuVersionId: string, dishes: object[] = [steak()], expectedTotal = "25.00") => ({
+const order = (
+  menuVersionId: string,
+  dishes: object[] = [steak()],
+  expectedTotal = "25.00",
+  requested: string | null = one,
+) => ({
   submissionId: randomUUID() as string,
   menuVersionId,
   expectedTotal,
   dishes,
-  collection: { at: one, name: "Sam", email: "sam@example.org", language: "ca" },
+  collection: { at: requested, name: "Sam", email: "sam@example.org", language: "ca" },
 });
 
 async function place(body: ReturnType<typeof order>) {
@@ -192,15 +197,29 @@ it("gives each order the state it is in now, also when its send is repeated", as
   }
 });
 
-it("keeps the scheduled time when payment needs no kitchen work", async () => {
-  const row = { kind: "product", productId: await productOf("Steak") } as const;
-  await withTransaction(suite.db, (tx) =>
-    setRoutingCell(tx, { row, zoneId: lunch.zoneId }, { kind: "no_preparation" }),
-  );
-  const id = await place(order(await publish()));
-  await pay(id);
-  expect(await view(id)).toMatchObject({ state: "received", progress: "received", readyAt: one });
-});
+it.each([
+  [one, one],
+  [null, at("12:41").toISOString()],
+])(
+  "marks a no-preparation collection (%s) ready at the promised time",
+  async (requested, promised) => {
+    const row = { kind: "product", productId: await productOf("Steak") } as const;
+    await withTransaction(suite.db, (tx) =>
+      setRoutingCell(tx, { row, zoneId: lunch.zoneId }, { kind: "no_preparation" }),
+    );
+    const id = await place(order(await publish(), [steak()], "25.00", requested));
+    await pay(id);
+    expect(await view(id)).toMatchObject({
+      state: "received",
+      progress: "received",
+      readyAt: promised,
+    });
+    vi.setSystemTime(new Date(Date.parse(promised) - 1));
+    expect(await view(id)).toMatchObject({ progress: "received" });
+    vi.setSystemTime(new Date(promised));
+    expect(await view(id)).toMatchObject({ progress: "ready" });
+  },
+);
 
 it("tracks the kitchen from Start until the last dish is ready and through handover", async () => {
   const db = suite.db;
@@ -213,6 +232,9 @@ it("tracks the kitchen from Start until the last dish is ready and through hando
   expect(lines).toHaveLength(2);
   const first = eq(ticketItems.workingOrderLineId, lines[0]!.id);
   expect(await view(id)).toMatchObject({ state: "received", progress: "received" });
+  vi.setSystemTime(at("13:01"));
+  expect(await view(id)).toMatchObject({ progress: "received" });
+  vi.setSystemTime(at("12:31"));
   await db.update(ticketItems).set({ state: "preparing" }).where(first);
   expect(await view(id)).toMatchObject({ progress: "preparing" });
   await db.update(ticketItems).set({ state: "ready", readyAt: one }).where(first);

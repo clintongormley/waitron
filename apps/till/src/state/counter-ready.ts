@@ -1,20 +1,15 @@
-import { compareDecimal, decimal } from "@waitron/shared";
+import { compareDecimal, decimal, preparationFinished } from "@waitron/shared";
 import { TILL_LIVE_TYPES, type TillLiveConnection } from "../api/live-connection.js";
 import type {
   CounterPreparationTiming,
   CounterWaitingOrder,
   HeldOrderSummary,
-  OrderStateCounts,
 } from "../api/orders-api.js";
 import { countText } from "../i18n/t.js";
 import { liveGate } from "./live-gate.js";
 import type { CounterZoneSummary } from "./counter-zone-summaries.js";
 
 export const COUNTER_REFRESH_INTERVAL_MS = 15_000;
-
-function preparationFinished({ ordered, waiting, held, unsent }: OrderStateCounts): boolean {
-  return ordered > 0 && waiting === 0 && held === 0 && unsent === 0;
-}
 
 export function readyToHandOver(order: CounterWaitingOrder | HeldOrderSummary): boolean {
   const prepared = preparationFinished(order.counts);

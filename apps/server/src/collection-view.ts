@@ -19,6 +19,7 @@ import {
   newCustomerText,
   optionAnswersKey,
   resolveSnapshotText,
+  preparationFinished,
 } from "@waitron/shared";
 
 import { paidOnOldBox } from "./copied-bill-mark.js";
@@ -84,7 +85,11 @@ export async function collectionOrderView<Payment>(
     readyAt: order.readyAt,
     language: order.language,
     ...(state === "received"
-      ? { progress: order.collectedAt ? "ready" : await kitchenProgress(tx, orderId) }
+      ? {
+          progress: order.collectedAt
+            ? "ready"
+            : await kitchenProgress(tx, orderId, order.readyAt, now),
+        }
       : {}),
     dishes: await readDishes(tx, orderId, { language }),
     total,
@@ -99,11 +104,10 @@ export async function collectionOrderView<Payment>(
   };
 }
 
-async function kitchenProgress(tx: Transaction, orderId: string) {
+async function kitchenProgress(tx: Transaction, orderId: string, wantedAt: string, now: Date) {
   const { counts, started } = (await readOrderProgress(tx, [orderId])).get(orderId)!;
-  if (!started) return "received";
-  if (counts.ready && !counts.waiting && !counts.held && !counts.unsent) return "ready";
-  return "preparing";
+  if (preparationFinished(counts, { started, wantedAt, now: now.getTime() })) return "ready";
+  return started ? "preparing" : "received";
 }
 
 export async function collectionPreview(tx: Transaction, orderId: string) {
