@@ -23,7 +23,7 @@ import { seedPersons, setBuiltInRoleForTest } from "@waitron/identity/test/perso
 import { createStaffApp } from "./cloud-remote.js";
 import { Hono } from "hono";
 import { getRequestListener } from "@hono/node-server";
-import { createServer } from "node:http";
+import { createServer, type ServerResponse } from "node:http";
 import { createServer as createHttpsServer } from "node:https";
 import { mintBoxAuthority } from "./testing/box-authority.js";
 import { chromium } from "playwright";
@@ -2079,6 +2079,47 @@ it("identifies the actual staff entrance in Cloud status and action replies", as
     await f.close();
   }
 });
+
+it.each(["billing", "emergency"] as const)(
+  "answers null for %s when Cloud does not offer it, and the failure otherwise",
+  async (service) => {
+    let status = 404;
+    const f = await installationFixture(undefined, {
+      [service]: async (_v: unknown, _s: unknown, _q: unknown, res: ServerResponse) => {
+        res.writeHead(status);
+        res.end(
+          JSON.stringify({ error: status === 404 ? "not_found" : "temporarily_unavailable" }),
+        );
+      },
+    });
+    try {
+      await f.client.refresh();
+      const manager = await person("manager");
+      const read = async () => {
+        const app = new Hono();
+        mountCloudApi(
+          app,
+          {
+            db: suite.db,
+            connection: createCloudConnection(f.options),
+            managementOrigin: "https://venue.test",
+            isPrimary: () => true,
+          },
+          () => {},
+        );
+        const answer = await app.request(`/management-api/cloud/${service}`, {
+          headers: { cookie: manager.cookie },
+        });
+        return [answer.status, await answer.json()];
+      };
+      expect(await read()).toEqual([200, null]);
+      status = 503;
+      expect(await read()).toEqual([503, { error: { code: "cloud.unavailable", params: {} } }]);
+    } finally {
+      await f.close();
+    }
+  },
+);
 
 it("returns only emergency display facts and rechecks permission and primary after Cloud waits", async () => {
   const f = await installationFixture();

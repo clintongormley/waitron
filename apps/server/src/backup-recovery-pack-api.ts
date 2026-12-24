@@ -184,6 +184,7 @@ async function readCloudAddress(
       cloud.managementOrigin,
       AbortSignal.any([signal, AbortSignal.timeout(8000)]),
     );
+    if (!read) return null;
     const facts = read.emergency;
     return !read.stale && facts.status === "ready" && facts.open ? facts.address : null;
   } catch {

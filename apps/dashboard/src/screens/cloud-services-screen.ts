@@ -418,8 +418,9 @@ export class CloudServicesScreen extends LitElement {
       this.readError = { error };
     },
   );
-  /** Undefined until the first answer, and again after a failure, so no old value stays shown. */
-  @state() private billing: CloudBilling | undefined;
+  /** Undefined until the first answer, and again after a failure, so no old value stays shown; null
+   * once Cloud says it does not offer this, which a failure leaves alone. */
+  @state() private billing: CloudBilling | null | undefined;
   get #billingFailure() {
     return this.#billingQueries.failure("getCloudBilling");
   }
@@ -429,10 +430,10 @@ export class CloudServicesScreen extends LitElement {
     this,
     () => this.api.liveData,
     () => {
-      this.billing = undefined;
+      if (this.billing !== null) this.billing = undefined;
     },
   );
-  @state() private emergency: CloudEmergency | undefined;
+  @state() private emergency: CloudEmergency | null | undefined;
   get #emergencyFailure() {
     return this.#emergencyQueries.failure("getCloudEmergency");
   }
@@ -441,16 +442,8 @@ export class CloudServicesScreen extends LitElement {
     this,
     () => this.api.liveData,
     () => {
-      this.emergency = undefined;
+      if (this.emergency !== null) this.emergency = undefined;
     },
-  );
-  readonly #billingRead = new FirstListRead(
-    this,
-    () => readsBilling(this.status) && !this.billing && !this.#billingFailure,
-  );
-  readonly #emergencyRead = new FirstListRead(
-    this,
-    () => !!this.#emergencyKey && !this.emergency && !this.#emergencyFailure,
   );
   readonly #peopleRead = new FirstListRead(
     this,
@@ -712,8 +705,9 @@ export class CloudServicesScreen extends LitElement {
     );
   }
   #emergency(s: CloudConnectionStatus) {
-    const answer = this.emergency,
-      facts = answer?.emergency,
+    const answer = this.emergency;
+    if (answer === null || (!answer && !this.#emergencyFailure)) return nothing;
+    const facts = answer?.emergency,
       prices = answer?.prices;
     const { money, vat } = priceDisplay(prices);
     const address = facts?.status === "ready" ? facts.address : null;
@@ -728,7 +722,7 @@ export class CloudServicesScreen extends LitElement {
         .join(", ") || t("cloud.emergency_nobody");
     return html`<section data-test="cloud-emergency" aria-labelledby="cloud-emergency-heading">
       <h2 id="cloud-emergency-heading">${t("cloud.emergency")}</h2>
-      ${this.#emergencyFailure ? this.#detailNotice("emergency") : this.#emergencyRead.render("emergency-loading")}
+      ${this.#emergencyFailure ? this.#detailNotice("emergency") : nothing}
       ${facts?.status === "unavailable" ? html`<p>${t("cloud.emergency_unavailable")}</p>` : nothing}
       ${answer?.stale ? html`<p>${t("cloud.emergency_stale")}</p>` : nothing}
       ${
@@ -793,6 +787,7 @@ export class CloudServicesScreen extends LitElement {
   }
   #billing(s: CloudConnectionStatus) {
     const answer = this.billing;
+    if (answer === null || (!answer && !this.#billingFailure)) return nothing;
     const locale = currentLocale();
     const level = (value: string) =>
       t(`cloud.billing_level_${value}` as "cloud.billing_level_hosted");
@@ -801,7 +796,7 @@ export class CloudServicesScreen extends LitElement {
     const { money, vat } = priceDisplay(prices);
     return html`<section data-test="cloud-billing" aria-labelledby="cloud-billing-heading">
       <h2 id="cloud-billing-heading">${t("cloud.billing")}</h2>
-      ${this.#billingFailure ? this.#detailNotice("billing") : this.#billingRead.render("billing-loading")}
+      ${this.#billingFailure ? this.#detailNotice("billing") : nothing}
       ${
         facts?.status === "unavailable"
           ? html`<p>${t("cloud.billing_unavailable")}</p>`

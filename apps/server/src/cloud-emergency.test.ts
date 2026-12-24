@@ -202,7 +202,7 @@ it("sends the signed display read, validates its reply and never requests a code
       JSON.parse(await readFile(join(f.options.stateDir, "cloud/connection.json"), "utf8")),
       "https://staff.test",
     );
-    expect(result.emergency).toMatchObject({
+    expect(result!.emergency).toMatchObject({
       open: true,
       address: "https://emergency.example.test/",
     });
@@ -237,6 +237,28 @@ it.each([
       ),
     ).rejects.toMatchObject({ code });
     expect(onRefusal).not.toHaveBeenCalled();
+  } finally {
+    await f.close();
+  }
+});
+it("answers null to a 404 not_found, and refuses any other 404", async () => {
+  let body = '{"error":"not_found"}';
+  const f = await installationFixture(undefined, {
+    emergency: async (_v, _s, _q, res) => {
+      res.writeHead(404);
+      res.end(body);
+    },
+  });
+  try {
+    await f.client.refresh();
+    const state = JSON.parse(
+      await readFile(join(f.options.stateDir, "cloud/connection.json"), "utf8"),
+    );
+    expect(await fetchEmergencyDisplay(state, "https://staff.test")).toBeNull();
+    body = "<h1>Not Found</h1>";
+    await expect(fetchEmergencyDisplay(state, "https://staff.test")).rejects.toMatchObject({
+      code: "cloud.unavailable",
+    });
   } finally {
     await f.close();
   }

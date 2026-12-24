@@ -62,7 +62,7 @@ it("sends one read a minute, shared by every caller", async () => {
   try {
     const [a, b] = await Promise.all([f.client.billing(), f.client.billing()]);
     expect(a).toEqual(b);
-    expect(a.billing).toEqual({ status: "ready", level: "hosted", state: "active", period: null });
+    expect(a!.billing).toEqual({ status: "ready", level: "hosted", state: "active", period: null });
     vi.setSystemTime(Date.now() + 59_000);
     await f.client.billing();
     expect(reads()).toBe(1);
@@ -290,7 +290,7 @@ it("lets one caller give up without spoiling the shared read for the others", as
     controller.abort();
     expect(await codeOf(leaving)).toBe("cloud.unavailable");
     release();
-    expect((await staying).billing.status).toBe("ready");
+    expect((await staying)!.billing.status).toBe("ready");
     expect(await codeOf(f.client.billing())).toBe("answered");
     expect(reads()).toBe(1);
   } finally {
@@ -328,7 +328,7 @@ it("reads again at once for another registration, never serving the last one's a
     await pairElsewhere(f.options.stateDir);
     const second = await f.client.billing();
     expect(reads()).toBe(2);
-    expect([first.installationId, second.installationId]).toEqual([
+    expect([first!.installationId, second!.installationId]).toEqual([
       expect.not.stringMatching(OTHER_INSTALLATION),
       OTHER_INSTALLATION,
     ]);
@@ -349,7 +349,7 @@ it("drops an answer when the box is paired elsewhere while the read waits, and r
   during = () => pairElsewhere(f.options.stateDir);
   try {
     expect(await codeOf(f.client.billing())).toBe("cloud.unavailable");
-    expect((await f.client.billing()).installationId).toBe(OTHER_INSTALLATION);
+    expect((await f.client.billing())!.installationId).toBe(OTHER_INSTALLATION);
     expect(reads()).toBe(2);
   } finally {
     await f.close();
@@ -386,6 +386,28 @@ it("offers neither the account nor sign-up link once access is stopped", async (
       undefined,
       undefined,
     ]);
+  } finally {
+    await f.close();
+  }
+});
+
+it("replaces the remembered answer with null once Cloud no longer offers it, and reads it again when it does", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  let offered = true;
+  const { f, reads } = await billingCloud((v, s, res) =>
+    offered ? send(res, 200, reply(v, s)) : send(res, 404, { error: "not_found" }),
+  );
+  try {
+    expect(await f.client.billing()).toMatchObject({ billing: { level: "hosted" } });
+    offered = false;
+    vi.setSystemTime(Date.now() + 60_000);
+    expect(await f.client.billing()).toBeNull();
+    vi.setSystemTime(Date.now() + 59_000);
+    expect(await f.client.billing()).toBeNull();
+    expect(reads()).toBe(2);
+    offered = true;
+    vi.setSystemTime(Date.now() + 1_000);
+    expect(await f.client.billing()).toMatchObject({ billing: { level: "hosted" } });
   } finally {
     await f.close();
   }

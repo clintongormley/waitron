@@ -342,7 +342,11 @@ disk. A reply outside the contract's shape is refused as `cloud.unavailable`, an
 whose `asOf` lies more than 60 seconds before the read was sent or after its reply arrived, and one whose
 published prices take effect after the reply's own calendar day.
 When the read fails, the screen clears the values it showed and says the details are not
-available. The signing vector is `apps/server/test/billing-display-vector.json`, a copy of the
+available. A 404 whose body carries Cloud's own code (`{"error":"not_found"}`) means this Cloud does
+not offer the read: the box answers `null` and the screen draws no section. Any other 404 is a
+failure. The section is also absent until the first answer, and a failure after a `null` does not
+bring it back. **Emergency start in Cloud** follows the same rules, and its `null` also drops the
+emergency facts the box remembered in memory. The signing vector is `apps/server/test/billing-display-vector.json`, a copy of the
 contract's.
 
 ## Emergency entrance facts

@@ -447,7 +447,7 @@ export function createCloudConnection(options: CloudConnectionOptions) {
         registration: string;
         staffOrigin: string;
         notBefore: number;
-        outcome: Promise<EmergencyDisplay>;
+        outcome: Promise<EmergencyDisplay | null>;
       }
     | undefined;
   let emergencyFacts: { registration: string; display: EmergencyDisplay } | undefined;
@@ -520,7 +520,7 @@ export function createCloudConnection(options: CloudConnectionOptions) {
     async emergency(
       staffOrigin: string,
       signal?: AbortSignal,
-    ): Promise<EmergencyDisplay & { stale: boolean }> {
+    ): Promise<(EmergencyDisplay & { stale: boolean }) | null> {
       const registration = registrationOf(await read());
       if (emergencyFacts?.registration !== registration) emergencyFacts = undefined;
       if (!registration) throw new AppError("cloud.not_configured", {});
@@ -549,7 +549,7 @@ export function createCloudConnection(options: CloudConnectionOptions) {
         outcome.then(() => settle(), settle);
       }
       const entry = emergencyRead;
-      let display: EmergencyDisplay | undefined;
+      let display: EmergencyDisplay | null | undefined;
       let remove = () => {};
       try {
         display = await (signal
@@ -573,6 +573,10 @@ export function createCloudConnection(options: CloudConnectionOptions) {
       if (current !== registration) {
         emergencyFacts = undefined;
         throw new AppError(current ? "cloud.unavailable" : "cloud.not_configured", {});
+      }
+      if (display === null) {
+        if (emergencyRead === entry) emergencyFacts = undefined;
+        return null;
       }
       if (
         display &&

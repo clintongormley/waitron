@@ -111,7 +111,8 @@ export function createCloudClientServices({
   // Cloud's billing contract allows one read a minute across every dashboard (Retry-After may ask
   // for longer) and no snapshot on disk, so the last read and its outcome live here, per registration.
   let billingRead:
-    { registration: string; notBefore: number; outcome: Promise<BillingDisplay> } | undefined;
+    | { registration: string; notBefore: number; outcome: Promise<BillingDisplay | null> }
+    | undefined;
   let failuresRead:
     | { registration: string; notBefore: number; outcome: ReturnType<typeof fetchPaidMailFailures> }
     | undefined;
@@ -403,7 +404,7 @@ export function createCloudClientServices({
         );
       });
     },
-    async billing(signal?: AbortSignal): Promise<BillingDisplay> {
+    async billing(signal?: AbortSignal): Promise<BillingDisplay | null> {
       const registration = registrationOf(await read());
       if (!registration) throw new AppError("cloud.not_configured", {});
       const startedAt = Date.now();
@@ -436,7 +437,7 @@ export function createCloudClientServices({
         outcome.then(() => settle(), settle);
       }
       const { outcome } = billingRead;
-      let display: BillingDisplay;
+      let display: BillingDisplay | null;
       if (signal) {
         let remove = () => {};
         try {

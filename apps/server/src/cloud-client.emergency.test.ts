@@ -161,19 +161,19 @@ it("respects display Retry-After, retains dated hints for unknown state and drop
     mode = "ready";
     vi.setSystemTime(Date.now() + 1000);
     const open = await f.client.emergency("https://staff.test");
-    expect(open.stale).toBe(false);
+    expect(open!.stale).toBe(false);
     expect(reads).toBe(2);
     mode = "older";
     vi.setSystemTime(Date.now() + 60000);
     expect(await f.client.emergency("https://staff.test")).toMatchObject({
       stale: true,
-      asOf: open.asOf,
+      asOf: open!.asOf,
     });
     mode = "unknown";
     vi.setSystemTime(Date.now() + 60000);
     expect(await f.client.emergency("https://staff.test")).toMatchObject({
       stale: true,
-      asOf: open.asOf,
+      asOf: open!.asOf,
       emergency: { open: true },
     });
     mode = "revoked";
@@ -468,3 +468,34 @@ it.each(["unchanged", "cancel", "revoke", "newer"] as const)(
     await Promise.allSettled(tasks);
   },
 );
+
+it("forgets the remembered facts once Cloud says it does not offer emergency start", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  let reply: 200 | 404 | 503 = 200;
+  const f = await installationFixture(undefined, {
+    emergency: async (_v, saved, _q, res) => {
+      const r = (saved.view as { registration: { installationId: string; venueId: string } })
+        .registration;
+      res.writeHead(reply);
+      res.end(
+        JSON.stringify(
+          reply === 200
+            ? emergencyReply(r.installationId, r.venueId, new Date().toISOString())
+            : { error: reply === 404 ? "not_found" : "temporarily_unavailable" },
+        ),
+      );
+    },
+  });
+  onTestFinished(() => f.close());
+  const next = (status: typeof reply) => {
+    reply = status;
+    vi.setSystemTime(Date.now() + 60_000);
+    return f.client.emergency("https://staff.test");
+  };
+  await f.client.refresh();
+  expect(await next(200)).toMatchObject({ stale: false });
+  expect(await next(503)).toMatchObject({ stale: true });
+  expect(await next(404)).toBeNull();
+  await expect(next(503)).rejects.toMatchObject({ code: "cloud.unavailable" });
+  expect(await next(200)).toMatchObject({ stale: false });
+});

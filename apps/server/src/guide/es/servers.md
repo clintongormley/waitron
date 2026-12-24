@@ -568,7 +568,8 @@ de forma permanente. **Cancelar** no envía ninguna decisión. Cuando se registr
 
 Abre **Sistema → Servicios Cloud** en el servidor principal y consulta **Arranque de emergencia
 en Cloud**. La tarjeta indica si Cloud informa de que el arranque de emergencia está disponible,
-muestra la **Dirección de Cloud** del local y cuándo se consultaron los datos por última vez.
+muestra la **Dirección de Cloud** del local y cuándo se consultaron los datos por última vez. Si
+Cloud no ofrece el arranque de emergencia, la tarjeta no aparece.
 
 Si el arranque está desactivado, el plan Conectado no está activo o falta un método de pago,
 abre la cuenta de Cloud para corregirlo. **Cloud aún no puede iniciar este local** indica que el

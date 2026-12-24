@@ -301,7 +301,7 @@ it("clears old registration details while the replacement's read is pending", as
     el.shadowRoot!.querySelector<HTMLElement>("#refresh")!.click();
     await expect.poll(() => entered).toBe(true);
     await el.updateComplete;
-    expect(section(el)!.querySelector('a[href="https://emergency.example.test/"]')).toBeNull();
+    expect(section(el)).toBeNull();
     release();
     await expect
       .poll(() => section(el)?.querySelector('a[href="https://replacement.example.test/"]'))
@@ -386,3 +386,80 @@ it("names each failed Cloud read separately when the box answers", async () => {
     release();
   }
 });
+
+it("draws no emergency card until the first answer, and none while Cloud does not offer it", async () => {
+  let release!: (response: Response) => void;
+  let next: () => Response | Promise<Response> = () =>
+    new Promise<Response>((resolve) => {
+      release = resolve;
+    });
+  let reads = 0;
+  const api = new DashboardApi("", async (url) => {
+    if (String(url).endsWith("/people")) return Response.json([]);
+    if (String(url).endsWith("/billing")) return Response.json(null);
+    if (!String(url).endsWith("/emergency")) return Response.json(status);
+    reads++;
+    return next();
+  });
+  const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", {
+    api,
+    canManageEmergency: true,
+  });
+  await expect.poll(() => reads).toBe(1);
+  // Longer than the shared loading line waits before it shows.
+  await new Promise((r) => setTimeout(r, 600));
+  expect(el.shadowRoot!.textContent).toContain("Cloud access active");
+  expect(section(el)).toBeNull();
+  release(Response.json(null));
+  await new Promise((r) => setTimeout(r, 50));
+  await el.updateComplete;
+  expect(section(el)).toBeNull();
+  const read = async (reply: () => Response) => {
+    next = reply;
+    const before = reads;
+    api.liveData.refresh();
+    await expect.poll(() => reads).toBe(before + 1);
+    await new Promise((r) => setTimeout(r, 50));
+    await el.updateComplete;
+  };
+  await read(() =>
+    Response.json({ error: { code: "cloud.unavailable", params: {} } }, { status: 503 }),
+  );
+  expect(section(el)).toBeNull();
+  await read(() => Response.json(facts()));
+  await expect.poll(() => section(el)?.textContent).toContain(t("cloud.emergency_open"));
+  await read(() => Response.json(null));
+  await expect.poll(() => section(el)).toBeNull();
+});
+
+it.each(["billing", "emergency"])(
+  "a missing %s card does not take the other one away",
+  async (missing) => {
+    const api = new DashboardApi("", async (url) => {
+      const path = String(url);
+      if (path.endsWith("/people")) return Response.json([]);
+      if (path.endsWith(`/${missing}`)) return Response.json(null);
+      return Response.json(
+        path.endsWith("/emergency")
+          ? facts()
+          : path.endsWith("/billing")
+            ? { billing: { status: "unavailable" }, prices: { status: "unavailable" } }
+            : status,
+      );
+    });
+    const { el, host } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", {
+      api,
+      canManageEmergency: true,
+    });
+    const cards = () =>
+      [
+        ...el.shadowRoot!.querySelectorAll("[data-test=cloud-billing],[data-test=cloud-emergency]"),
+      ].map((card) => card.getAttribute("data-test"));
+    const other = missing === "billing" ? "cloud-emergency" : "cloud-billing";
+    await expect.poll(cards).toEqual([other]);
+    await new Promise((r) => setTimeout(r, 50));
+    await el.updateComplete;
+    expect(cards()).toEqual([other]);
+    await expectNoA11yViolations(host);
+  },
+);

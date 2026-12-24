@@ -191,3 +191,26 @@ it.each([true, false])(
     expect(seen).toEqual(primary ? ["move", "refresh"] : []);
   },
 );
+
+it("reports nothing when Cloud does not offer emergency start", async () => {
+  const f = await installationFixture(undefined, {
+    emergency: async (_v, _saved, _q, res) => {
+      res.writeHead(404);
+      res.end('{"error":"not_found"}');
+    },
+  });
+  onTestFinished(() => f.close());
+  const controller = new AbortController(),
+    errors: unknown[] = [];
+  await runCloudConnectionForTest({
+    connection: f.client,
+    managementOrigin: "https://staff.test",
+    signal: controller.signal,
+    isPrimary: () => true,
+    onError: (error) => errors.push(error),
+    onEmergencyError: (error) => errors.push(error),
+    sleep: async () => controller.abort(),
+  });
+  expect(f.requests.filter((v) => v[2] === "emergency-hosting-display")).toHaveLength(1);
+  expect(errors).toEqual([]);
+});
