@@ -2080,10 +2080,16 @@ it("shows the paid order in venue time when payment clears after returning", asy
   );
   await vi.advanceTimersByTimeAsync(0);
   await expect.poll(() => main.textContent).toContain("Waiting for payment");
-  const request = read.mock.calls.find(([url]) => url === "/_order/api/order");
-  const headers = new Headers(request?.[1]?.headers);
-  expect(headers.get("Authorization")).toBe("Bearer private");
-  expect(headers.get("Accept-Language")).toBe("en");
+  const requests = read.mock.calls.filter(([url]) => url === "/_order/api/order");
+  expect(
+    requests.map(([, init]) => {
+      const headers = new Headers(init?.headers);
+      return [headers.get("Authorization"), headers.get("Accept-Language")];
+    }),
+  ).toEqual([
+    ["Bearer private", "es"],
+    ["Bearer private", "en"],
+  ]);
   let older!: (response: Response) => void;
   const slow = new Promise<Response>((resolve) => {
     older = resolve;

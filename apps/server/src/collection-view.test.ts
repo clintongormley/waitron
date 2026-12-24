@@ -47,6 +47,7 @@ import {
   saveMenuPeriod,
   setRoutingCell,
 } from "@waitron/venue-service";
+import { releaseCollection } from "./collection-release.js";
 import { placeCollectionOrder } from "./collection-send.js";
 import { collectionOrderView, collectionPreview } from "./collection-view.js";
 import { collectionLive, createPublicMenuView } from "./customer-menu-public-view.js";
@@ -197,6 +198,11 @@ it("gives each order the state it is in now, also when its send is repeated", as
   }
 });
 
+function releaseAtPreparationTime(id: string) {
+  vi.setSystemTime(at("12:49"));
+  return withTransaction(suite.db, (tx) => releaseCollection(tx, lunch.venue.cfg, id, new Date()));
+}
+
 it.each([
   [one, one],
   [null, at("12:41").toISOString()],
@@ -214,6 +220,7 @@ it.each([
       progress: "received",
       readyAt: promised,
     });
+    if (requested) await releaseAtPreparationTime(id);
     vi.setSystemTime(new Date(Date.parse(promised) - 1));
     expect(await view(id)).toMatchObject({ progress: "received" });
     vi.setSystemTime(new Date(promised));
@@ -232,9 +239,10 @@ it("tracks the kitchen from Start until the last dish is ready and through hando
   expect(lines).toHaveLength(2);
   const first = eq(ticketItems.workingOrderLineId, lines[0]!.id);
   expect(await view(id)).toMatchObject({ state: "received", progress: "received" });
+  await releaseAtPreparationTime(id);
   vi.setSystemTime(at("13:01"));
   expect(await view(id)).toMatchObject({ progress: "received" });
-  vi.setSystemTime(at("12:31"));
+  vi.setSystemTime(at("12:50"));
   await db.update(ticketItems).set({ state: "preparing" }).where(first);
   expect(await view(id)).toMatchObject({ progress: "preparing" });
   await db.update(ticketItems).set({ state: "ready", readyAt: one }).where(first);
