@@ -184,6 +184,26 @@
       "./fold-marker": {
         "types": "./dist/types/fold-marker.d.ts",
         "import": "./dist/fold-marker.js"
+      },
+      "./components/wt-lozenge": {
+        "types": "./dist/types/components/wt-lozenge.d.ts",
+        "import": "./dist/components/wt-lozenge.js"
+      },
+      "./components/wt-banner": {
+        "types": "./dist/types/components/wt-banner.d.ts",
+        "import": "./dist/components/wt-banner.js"
+      },
+      "./components/wt-icon-button": {
+        "types": "./dist/types/components/wt-icon-button.d.ts",
+        "import": "./dist/components/wt-icon-button.js"
+      },
+      "./icon-button": {
+        "types": "./dist/types/icon-button.d.ts",
+        "import": "./dist/icon-button.js"
+      },
+      "./danger-panel": {
+        "types": "./dist/types/danger-panel.d.ts",
+        "import": "./dist/danger-panel.js"
       }
     }
   }
