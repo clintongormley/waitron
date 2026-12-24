@@ -469,26 +469,43 @@ function showMenu(
         let asking = false;
         let cancelling = false;
         let cancelError = "";
+        let progress: OrderView["progress"];
+        const focusCancel = async () => {
+          const button = panel.querySelector("wt-foot-button-bar")?.querySelector("wt-button");
+          await button?.updateComplete;
+          (button ?? panel.querySelector("h2"))?.focus();
+        };
         let submissionId: string | undefined;
         const showCancelled = (view: OrderView) => {
           stopLoading();
           window.clearTimeout(cutoff);
+          const previous = panel.querySelector("h2");
           render(
-            cancelledOrder(view, language, text, () => back(false)),
+            cancelledOrder(view, language, text, () => back(view.number != null && !view.refunded)),
             panel,
           );
+          const heading = panel.querySelector("h2");
+          if (heading !== previous) heading?.focus();
         };
         function showReceived(view: OrderView) {
+          if (progress !== view.progress) cancelError = "";
+          progress = view.progress;
           const canCancel =
             view.cancelUntil &&
             Date.parse(view.at) < Date.parse(view.cancelUntil) &&
             cancelError !== "cannotCancel";
-          if (!canCancel) asking = false;
+          const closed = asking && !canCancel;
+          if (!canCancel) {
+            asking = false;
+            if (closed) cancelError = "cannotCancel";
+            else if (cancelError === "checkFailed") cancelError = "";
+          }
           const ask = (value: boolean) => {
             asking = value;
             cancelError = "";
             showReceived(view);
-            panel.querySelector("wt-button")?.focus();
+            if (value) panel.querySelector<HTMLElement>(".cancel-question")?.focus();
+            else void focusCancel();
           };
           const send = async () => {
             if (cancelling) return;
@@ -504,38 +521,41 @@ function showMenu(
             if (typeof result !== "string") return showCancelled(result);
             cancelError = result;
             showReceived(view);
+            void focusCancel();
             void refresh();
           };
           render(
             html`${receivedOrder(view, zone!, language, text)}
             ${
-              cancelError
-                ? html`<style>
-                      ${formMessageStyles.cssText}</style
-                    >${formMessage(text[cancelError]!, "message")}`
-                : ""
-            }
-            ${
-              canCancel
-                ? html`${asking ? html`<p role="status">${text.cancelQuestion}</p>` : ""}
-                    <wt-foot-button-bar>
+              canCancel || cancelError
+                ? html` <style>
+                      ${formMessageStyles.cssText}
+                    </style>
+                    <wt-foot-button-bar class="cancel-actions">
+                      ${cancelError ? formMessage(text[cancelError]!, "message") : ""}
                       ${
                         asking
-                          ? html`<wt-button ?disabled=${cancelling} @click=${() => ask(false)}
+                          ? html` <b class="cancel-question" tabindex="-1" slot="message"
+                                >${text.cancelQuestion}</b
+                              >
+                              <wt-button ?disabled=${cancelling} @click=${() => ask(false)}
                                 >${text.keepOrder}</wt-button
                               >
                               <wt-button ?loading=${cancelling} @click=${send}
                                 >${text.confirmCancel}</wt-button
                               >`
-                          : html`<wt-button @click=${() => ask(true)}
-                              >${text.cancelOrder}</wt-button
-                            >`
+                          : canCancel
+                            ? html`<wt-button @click=${() => ask(true)}
+                                >${text.cancelOrder}</wt-button
+                              >`
+                            : ""
                       }
                     </wt-foot-button-bar>`
                 : ""
             }`,
             panel,
           );
+          if (closed) panel.querySelector("h2")?.focus();
         }
         const refresh = watchPage(page, async (lifetime) => {
           if (paying || cancelling) return;

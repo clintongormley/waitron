@@ -3065,6 +3065,7 @@ function collectionCancellation(cancelUntil: string | null = "2026-12-24T11:15:0
   atPath("/_order/o/private");
   onTestFinished(() => {
     vi.restoreAllMocks();
+    sessionStorage.removeItem("collection-menu-order");
     sessionStorage.removeItem("collection-order-key");
   });
   const order = {
@@ -3109,11 +3110,18 @@ it("confirms collection cancellation and shows only a confirmed card return", as
   const { main, order, writes, cancel } = collectionCancellation();
   await expect.element(cancel, { timeout: 1500 }).toBeVisible();
   await cancel.click();
+  expect.soft(document.activeElement?.textContent?.trim()).toBe("Cancel this order?");
+  expect(getComputedStyle(document.activeElement!).fontSize).toBe(
+    getComputedStyle(main.querySelector("#collection-number")!).fontSize,
+  );
   await page.getByRole("button", { name: "Keep order" }).click();
+  expect.soft(document.activeElement).toBe(main.querySelector("wt-foot-button-bar wt-button"));
   expect(writes).toHaveLength(0);
   await cancel.click();
   await page.getByRole("button", { name: "Yes, cancel order" }).click();
   await expect.poll(() => main.textContent).toContain("Order cancelled");
+  expect.soft(document.activeElement?.tagName).toBe("H2");
+  expect.soft(main.querySelector("#collection-number strong")?.textContent).toBe("24");
   expect(main.textContent).not.toMatch(/refund|money|card/i);
   expect(writes).toHaveLength(1);
   expect(writes[0]?.method).toBe("POST");
@@ -3127,13 +3135,20 @@ it("confirms collection cancellation and shows only a confirmed card return", as
 });
 
 it("reports a collection cancellation refusal", async () => {
-  const { main, cancel, response } = collectionCancellation();
+  const { main, cancel, response, order } = collectionCancellation();
   await expect.element(cancel, { timeout: 1500 }).toBeVisible();
   await cancel.click();
   response.refuse = true;
   await page.getByRole("button", { name: "Yes, cancel order" }).click();
   await expect.poll(() => main.textContent).toContain("This order can no longer be cancelled.");
   expect(cancel.query()).toBeNull();
+  expect.soft(document.activeElement).toBe(main.querySelector(".collection-status h2"));
+  Object.assign(order, { progress: "preparing", cancelUntil: null });
+  document.dispatchEvent(new Event("visibilitychange"));
+  await expect
+    .poll(() => main.querySelector(".collection-progress")?.textContent)
+    .toBe("Preparing");
+  expect(main.textContent).not.toContain("can no longer");
 });
 
 it("shows the restaurant phone only while a declined collection refund is owed", async () => {
@@ -3143,10 +3158,11 @@ it("shows the restaurant phone only while a declined collection refund is owed",
   await expect
     .poll(() => main.textContent, { timeout: 1500 })
     .toContain("The restaurant will return your money.");
-  expect(main.querySelector('a[href^="tel:"]')?.getAttribute("href")).toBe("tel:+34 123");
+  const call = page.getByRole("link", { name: "Call +34 123" });
+  await expect.element(call).toHaveAttribute("href", "tel:+34 123");
   order.refundDeclined = { phone: null };
   document.dispatchEvent(new Event("visibilitychange"));
-  await expect.poll(() => main.querySelector('a[href^="tel:"]')).toBeNull();
+  await expect.element(call).not.toBeInTheDocument();
   expect(main.textContent).toContain("The restaurant will return your money.");
   order.refundDeclined = null;
   document.dispatchEvent(new Event("visibilitychange"));
@@ -3185,6 +3201,7 @@ it("reuses the collection cancellation request after a missing reply", async () 
   const confirm = page.getByRole("button", { name: "Yes, cancel order" });
   await confirm.click();
   await expect.poll(() => main.textContent).toContain("Request unsuccessful, please try again.");
+  expect(document.activeElement).toBe(main.querySelector("wt-foot-button-bar wt-button"));
   response.offline = false;
   await cancel.click();
   await confirm.click();
@@ -3192,3 +3209,44 @@ it("reuses the collection cancellation request after a missing reply", async () 
   expect(writes).toHaveLength(2);
   expect(writes[1]?.body).toBe(writes[0]?.body);
 });
+
+it.each(["pending", "declined", "returned"])(
+  "Back keeps a cancelled collection only while money is due (%s)",
+  async (state) => {
+    const { order } = collectionCancellation();
+    order.state = "cancelled";
+    if (state === "declined") order.refundDeclined = { phone: null };
+    if (state === "returned") order.refunded = order.paid;
+    document.dispatchEvent(new Event("visibilitychange"));
+    await page.getByRole("button", { name: "Back to menu" }).click();
+    expect(sessionStorage.getItem("collection-menu-order")).toBe(
+      state === "returned" ? null : "private",
+    );
+    if (state !== "returned") {
+      await page.getByRole("button", { name: "Your order", exact: true }).click();
+      await expect.element(page.getByRole("heading", { name: "Order cancelled" })).toBeVisible();
+    }
+  },
+);
+
+it.each([false, true])(
+  "closes collection cancellation when preparation starts (failed request %s)",
+  async (failed) => {
+    const { main, order, cancel, response } = collectionCancellation();
+    await cancel.click();
+    if (failed) {
+      response.offline = true;
+      await page.getByRole("button", { name: "Yes, cancel order" }).click();
+      await expect.poll(() => main.textContent).toContain("Request unsuccessful");
+    }
+    Object.assign(order, { progress: "preparing", cancelUntil: null });
+    document.dispatchEvent(new Event("visibilitychange"));
+    await expect
+      .poll(() => main.querySelector(".collection-progress")?.textContent)
+      .toBe("Preparing");
+    expect(main.textContent).not.toContain("Request unsuccessful");
+    expect(main.textContent).not.toContain("Cancel this order?");
+    if (!failed)
+      expect(main.querySelector("wt-foot-button-bar")?.textContent).toContain("can no longer");
+  },
+);

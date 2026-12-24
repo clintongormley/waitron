@@ -10,11 +10,22 @@ export interface OrderView {
   refunded: string | null;
   refundDeclined: { phone: string | null } | null;
   payBy: string | null;
-  number: number;
+  number: number | null;
   readyAt: string;
   venue: { name: string; address: string };
   dishes: { quantity: number }[];
   paid: string;
+}
+
+function orderHeading(title: string, label: string, number: number | null) {
+  return html`<h2
+      aria-live="polite"
+      tabindex="-1"
+      aria-describedby=${number == null ? nothing : "collection-number"}
+    >
+      ${title}
+    </h2>
+    ${number == null ? nothing : html`<span id="collection-number">${label} <strong>${number}</strong></span>`}`;
 }
 
 export function receivedOrder(
@@ -27,10 +38,11 @@ export function receivedOrder(
   const steps = ["received", "preparing", "ready"];
   const current = order.progress ?? "received";
   const address = order.venue.address;
-  return html` <h2 aria-live="polite" tabindex="-1" aria-describedby="collection-number">
-      ${current === "ready" ? text.orderReady : text.readyAt!.replace("{time}", formatClockTime(order.readyAt, zone, language))}
-    </h2>
-    <span id="collection-number">${text.yourNumber} <strong>${order.number}</strong></span>
+  const title =
+    current === "ready"
+      ? text.orderReady!
+      : text.readyAt!.replace("{time}", formatClockTime(order.readyAt, zone, language));
+  return html`${orderHeading(title, text.yourNumber!, order.number)}
     <span class="collection-progress" role="status"
       >${current === "preparing" ? text.preparing : ""}</span
     >
@@ -51,12 +63,15 @@ export function cancelledOrder(
   back: () => void,
 ) {
   const phone = order.refundDeclined?.phone;
-  return html`<section role="status">
-      <p>${text.orderCancelled}</p>
+  return html`${orderHeading(text.orderCancelled!, text.yourNumber!, order.number)}
+    <section role="status">
       ${order.refunded ? html`<p>${text.cardReturn!.replace("{price}", formatMoney(order.refunded, language))}</p>` : nothing}
-      ${order.refundDeclined ? html`<p>${text.restaurantReturn} ${phone ? html`<a href=${"tel:" + phone}>${phone}</a>` : nothing}</p>` : nothing}
+      ${order.refundDeclined ? html`<p>${text.restaurantReturn}</p>` : nothing}
     </section>
-    <wt-button @click=${back}>${text.backToMenu}</wt-button>`;
+    <wt-foot-button-bar class="cancel-actions">
+      ${phone ? html`<wt-button variant="primary" href=${"tel:" + phone}>${text.callRestaurant!.replace("{phone}", phone)}</wt-button>` : nothing}
+      <wt-button @click=${back}>${text.backToMenu}</wt-button>
+    </wt-foot-button-bar>`;
 }
 
 export async function cancelCollection(key: string, submissionId: string) {
