@@ -7416,10 +7416,9 @@ it("the device start choice opens the saved counter menu at sign-in within the s
   await vi.waitFor(() =>
     expect(counter(next.el)?.shadowRoot?.querySelector("till-menu-browser")).toBeTruthy(),
   );
-  const screen = counter(next.el)!;
-  screen.returnToOverview();
-  await screen.updateComplete;
-  expect(screen.shadowRoot?.querySelector("till-menu-browser")).toBeNull();
+  await browserBack(next.el);
+  await browserBack(next.el);
+  expect(counter(next.el)?.shadowRoot?.querySelector("till-menu-browser")).toBeNull();
   shell(next.el).dispatchEvent(new CustomEvent("new-sale", { bubbles: true, composed: true }));
   await vi.waitFor(() =>
     expect(counter(next.el)?.shadowRoot?.querySelector("till-menu-browser")).toBeTruthy(),
