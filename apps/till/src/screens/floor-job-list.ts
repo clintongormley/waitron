@@ -608,6 +608,9 @@ export const floorJobListStyles = css`
   }
   .floor-job:is([data-job="allergy"], [data-job="sat_down"], [data-job="calling"]) {
     row-gap: 0;
+    & .floor-job-table .floor-job-words {
+      align-self: end;
+    }
   }
   .floor-job-guest {
     --job-color: var(--wt-color-warning);

@@ -1068,11 +1068,12 @@ it("answers a free table call and clears seating and allergy jobs separately", a
   });
   await expect.element(page.getByRole("button", { name: /^OK · Allergy/ })).toBeVisible();
   const row = floor(el)!.shadowRoot!.querySelector('[data-job="allergy"]')!;
+  row.querySelector<HTMLElement>(".floor-job-name")!.style.lineHeight = "2";
   const gaps = Array.from(row.querySelectorAll(".floor-job-words"), (words) => {
     const button =
       words.closest(".floor-job-guest")?.querySelector("wt-button") ??
       row.querySelector("wt-button")!;
-    return Math.floor(button.getBoundingClientRect().top - words.getBoundingClientRect().bottom);
+    return button.getBoundingClientRect().top - words.getBoundingClientRect().bottom;
   });
   expect(gaps).toEqual([8, 8]);
   let sent = 0;
