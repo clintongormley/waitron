@@ -30,6 +30,7 @@ import "../widgets/status-dot.js";
 import type { StatusDotTone } from "../widgets/status-dot.js";
 import { titleRowStyles } from "../widgets/title-row.js";
 import "./table-codes-print-dialog.js";
+import "./table-codes-replace-dialog.js";
 import "./table-codes-zone-dialog.js";
 
 const CLOUD_PATH = "/cloud";
@@ -93,6 +94,8 @@ export class TableCodesPage extends LitElement {
   @state() private readError?: TableReadError;
   /** The Print window, and the zone it opens on: null for All zones. */
   @state() private printing?: { zoneId: string | null };
+  @state() private replacing = false;
+  #replaced = false;
   #stop?: () => void;
 
   override disconnectedCallback() {
@@ -128,8 +131,10 @@ export class TableCodesPage extends LitElement {
     this.printing = { zoneId: this.lastSavedZoneId };
   };
 
-  /** The question before replacing goes here. */
-  readonly #openReplace = () => {};
+  readonly #openReplace = () => {
+    this.#replaced = false;
+    this.replacing = true;
+  };
 
   #open(path: string) {
     const navigation = navigationGuardFor(window);
@@ -261,6 +266,22 @@ export class TableCodesPage extends LitElement {
       : nothing;
   }
 
+  #replaceWindow() {
+    return this.replacing
+      ? html`<dashboard-table-codes-replace-dialog
+          .replace=${async () => {
+            await this.provider!.replace();
+            this.#replaced = true;
+          }}
+          .permissionContinuation=${this.permissionContinuation}
+          @closed=${() => {
+            this.replacing = false;
+            if (this.#replaced) this.printing = { zoneId: null };
+          }}
+        ></dashboard-table-codes-replace-dialog>`
+      : nothing;
+  }
+
   override render() {
     return html`${parentLink({
         href: "/ways-to-order",
@@ -281,7 +302,7 @@ export class TableCodesPage extends LitElement {
               >
             </div>`
           : nothing
-      }${this.#zoneWindow()}${this.#printWindow()}`;
+      }${this.#zoneWindow()}${this.#replaceWindow()}${this.#printWindow()}`;
   }
 }
 
