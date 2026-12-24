@@ -98,8 +98,11 @@ it("lets staff stay with a changed refund amount or discard it and return to the
 
 it("retries the same card refund after a lost reply", async () => {
   const { root, el, refundOrderOverpayment } = await openCardRefund();
-  const reply = Promise.withResolvers<never>();
-  refundOrderOverpayment.mockReturnValueOnce(reply.promise);
+  let loseReply!: () => void;
+  const reply = new Promise<never>((_, reject) => {
+    loseReply = () => reject({ code: "connection.failed" });
+  });
+  refundOrderOverpayment.mockReturnValueOnce(reply);
   root
     .querySelector("wt-price-input")!
     .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "2.00" } }));
@@ -116,7 +119,7 @@ it("retries the same card refund after a lost reply", async () => {
   root.querySelector<HTMLElement>("wt-form-actions wt-button:last-child")!.click();
   await el.updateComplete;
   expect(refundOrderOverpayment).toHaveBeenCalledTimes(1);
-  reply.reject({ code: "connection.failed" });
+  loseReply();
   await expect
     .poll(() => root.querySelector("wt-form-actions")?.error)
     .toBe("The box did not answer.");
