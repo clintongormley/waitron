@@ -193,6 +193,10 @@ Left open:
 - The box refused to move one of two portions stored together with extras to another group.
   A portion with its own order line moved with its extras, so check whether staff can encounter
   the first case before changing how extras split.
+- The Adjustments report keeps a discount that no longer takes anything off when every dish leaves its
+  bill. Steps: 10% off a printed, unpaid bill (2.10); reopen it, move every dish to a bill with its own
+  5%, answering that the dishes lose their discount; close both. The report lists 1.15 and 2.10, though
+  only the 1.15 was taken off. What is charged and filed is right.
 
 ## Tables, parties and bills — the till's table actions
 

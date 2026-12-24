@@ -755,8 +755,9 @@ export async function beginBillPayment(
     },
   );
   const covers = paysOff(funds, allocation.applied);
-  // Refused before any card is charged: the payment, by itself or with a replaced card charged late,
-  // would issue the bill's invoice or close it.
+  // Refused before any card is charged: the payment would issue the bill's invoice, or close it when
+  // reopened. On a bill with no invoice, also when it would only do so with a replaced card charged
+  // late.
   if (covers)
     await checkCoveringPayment(tx, deps, cfg, workingOrderId, { payable, advances, figures });
   else if (await mayCoverBill(tx, payable, funds, allocation.applied))

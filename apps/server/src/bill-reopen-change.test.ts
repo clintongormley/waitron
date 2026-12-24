@@ -1193,7 +1193,7 @@ function payCash(billId: string, amount: string) {
 }
 
 describe("a dish added at another rate, a paid 7% shared again over the bill", () => {
-  // The 10% dishes still come to 16.51, but their base falls 0.02 and their VAT rises 0.01.
+  // The 10% dishes come to 0.01 less: their base falls 0.02 and their VAT rises 0.01.
   it.each(["Print", "paying the 3.11"])("closes by %s, filing 3.11", async (how) => {
     const { billId } = await taken(["Toast", "3"], "Nibble");
     await discount(billId, null, 700);

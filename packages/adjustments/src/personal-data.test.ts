@@ -83,7 +83,17 @@ interface Row {
   byGuest?: boolean;
   /** The record a reopened bill's record gives again. */
   reapplies?: string;
+  /** On a dish's share of another bill's whole-bill percentage. */
+  sharedPercentBp?: number;
   note: string;
+}
+
+const reasonIds = new Map<string, string>();
+
+/** One id for each reason's name. */
+function reasonId(name: string): string {
+  if (!reasonIds.has(name)) reasonIds.set(name, randomUUID());
+  return reasonIds.get(name)!;
 }
 
 async function insertRow(db: Database, row: Row): Promise<void> {
@@ -97,7 +107,7 @@ async function insertRow(db: Database, row: Row): Promise<void> {
     lineQuantity: row.line === null ? null : row.line.quantity + 1000,
     lineListUnitPrice: row.line === null ? null : row.nominal,
     creditedTo: null,
-    reasonId: row.reason === null ? null : randomUUID(),
+    reasonId: row.reason === null ? null : reasonId(row.reason),
     reasonName: row.reason,
     policySnapshot:
       row.reason === null
@@ -126,6 +136,8 @@ async function insertRow(db: Database, row: Row): Promise<void> {
     chargeKept: row.chargeKept,
     preparationStarted: row.preparationStarted,
     reappliesAdjustmentId: row.reapplies ?? null,
+    sharedFromBillName: row.sharedPercentBp === undefined ? null : "Table 1",
+    sharedFromPercentBp: row.sharedPercentBp ?? null,
   });
 }
 
@@ -493,9 +505,9 @@ describe("ADJUSTMENTS_PERSONAL_DATA", () => {
     expect(luis.entries.map((e) => [e.item, e.yourPart])).toEqual([["g2 olives", ["approved"]]]);
   });
 
-  it("lists a 7% given again at each closing of a reopened bill once, and not at all once taken off", async () => {
-    const orders = await seedOrders(suite.db);
+  describe("a 7% Marta gave, given again at each closing of a reopened bill", () => {
     const id = (n: number) => `00000000-0000-4000-8000-00000000002${n}`;
+    let orders: Record<41 | 42 | 43, string>;
     const given = (n: number): Row => ({
       id: id(n),
       createdAt: `2026-10-08T12:0${n}:00.000Z`,
@@ -510,26 +522,133 @@ describe("ADJUSTMENTS_PERSONAL_DATA", () => {
       chargeKept: false,
       preparationStarted: null,
       requestedBy: MARTA,
-      approvedBy: null,
+      approvedBy: ANA,
       note: "",
       ...(n === 1 ? {} : { reapplies: id(n - 1) }),
     });
-    for (const n of [1, 2, 3]) await insertRow(suite.db, given(n));
-    const file = JSON.parse(await fileOf(MARTA)) as { counts: unknown; entries: unknown[] };
-    expect(file.counts).toEqual({ cancel: 0, comp: 0, discount_percent: 1, discount_amount: 0 });
-    expect(file.entries).toMatchObject([{ at: "2026-10-08T12:03:00.000Z", takenOff: "1.75" }]);
+    /** Her 7%'s first `closings` records, each giving the one before again, then `next`. */
+    async function closings(closings: number, next: Partial<Row> = {}): Promise<void> {
+      orders = await seedOrders(suite.db);
+      for (let n = 1; n <= closings; n += 1) await insertRow(suite.db, given(n));
+      await insertRow(suite.db, { ...given(closings + 1), ...next });
+    }
+    const listed = async (personId: string) =>
+      (await download(personId)).flatMap(({ text }) =>
+        (
+          JSON.parse(text) as { entries: { at: string; takenOff: string; yourPart: string[] }[] }
+        ).entries.map(({ at, takenOff, yourPart }) => [at.slice(11, 16), takenOff, ...yourPart]),
+      );
 
-    await insertRow(suite.db, {
-      ...given(4),
-      action: "discount_amount",
-      percentBp: null,
-      before: 0,
-      after: 0,
-      nominal: 0,
-      requestedBy: LUIS,
+    it("is listed once", async () => {
+      await closings(2);
+      expect(await listed(MARTA)).toEqual([["12:01", "1.75", "requested"]]);
+      expect(await listed(ANA)).toEqual([["12:01", "1.75", "approved"]]);
     });
-    expect(await download(MARTA)).toEqual([]);
-    expect(await download(LUIS)).toEqual([]);
+
+    it("stays listed once Luis takes it off, which lists nothing of his", async () => {
+      await closings(3, {
+        action: "discount_amount",
+        percentBp: null,
+        before: 0,
+        after: 0,
+        nominal: 0,
+        requestedBy: LUIS,
+        approvedBy: null,
+      });
+      expect(await listed(MARTA)).toEqual([["12:01", "1.75", "requested"]]);
+      expect(await listed(ANA)).toEqual([["12:01", "1.75", "approved"]]);
+      expect(await listed(LUIS)).toEqual([]);
+    });
+
+    it("is listed once, as she gave it, when every dish then moved to another bill with its share", async () => {
+      await closings(0);
+      const { [42]: bill } = orders;
+      for (const [at, [name, before, after]] of (
+        [
+          ["Water", 200, 186],
+          ["Soup", 500, 465],
+          ["Sirloin", 1800, 1674],
+        ] as const
+      ).entries())
+        await insertRow(suite.db, {
+          ...given(at + 2),
+          workingOrderId: bill,
+          action: "discount_amount",
+          percentBp: null,
+          line: { name, quantity: 1000, stage: "served" },
+          before,
+          after,
+          nominal: before,
+          reapplies: id(1),
+          sharedPercentBp: 700,
+        });
+      expect(await listed(MARTA)).toEqual([["12:01", "1.75", "requested"]]);
+      expect(await listed(ANA)).toEqual([["12:01", "1.75", "approved"]]);
+    });
+
+    it("stays listed for her and its approver once Luis replaces it with his 10%", async () => {
+      await closings(2, { percentBp: 1000, after: 2250, requestedBy: LUIS, approvedBy: null });
+      expect(await listed(MARTA)).toEqual([["12:01", "1.75", "requested"]]);
+      expect(await listed(ANA)).toEqual([["12:01", "1.75", "approved"]]);
+      expect(await listed(LUIS)).toEqual([["12:03", "2.50", "requested"]]);
+    });
+
+    it.each<[string, Partial<Row>]>([
+      ["she replaces it with her own 10%", { percentBp: 1000, after: 2250 }],
+      [
+        "she replaces it with 2.50 off",
+        { action: "discount_amount", percentBp: null, after: 2250 },
+      ],
+      ["Luis gives the same 7%", { after: 2250, requestedBy: LUIS }],
+      ["it is given again with no approver", { after: 2250, approvedBy: null }],
+      ["she gives 7% again for another reason", { after: 2250, reason: "Birthday" }],
+      ["she gives 7% again with another note", { after: 2250, note: "Her birthday" }],
+    ])("stays listed when %s", async (_, next) => {
+      await closings(1, next);
+      const both = [...(await listed(MARTA)), ...(await listed(LUIS))];
+      expect(both).toEqual([
+        ["12:01", "1.75", "requested"],
+        ["12:02", "2.50", "requested"],
+      ]);
+    });
+  });
+
+  it.each<[string, Partial<Row>, Partial<Row>, string[]]>([
+    [
+      "the 3.00 Marta gave and then took off herself",
+      { before: 2100, after: 1800 },
+      { before: 0, after: 0, nominal: 0 },
+      ["3.00"],
+    ],
+    [
+      "both the free Soup and the 1.00 off it Marta gave instead",
+      { action: "comp", line: { name: "Soup", quantity: 1000, stage: "served" }, before: 600 },
+      { line: { name: "Soup", quantity: 1000, stage: "served" }, before: 600, after: 500 },
+      ["6.00", "1.00"],
+    ],
+  ])("lists %s", async (_, first, second, takenOff) => {
+    const orders = await seedOrders(suite.db);
+    const given = (n: number): Row => ({
+      id: `00000000-0000-4000-8000-00000000003${n}`,
+      createdAt: `2026-10-08T12:0${n}:00.000Z`,
+      workingOrderId: orders[41],
+      action: "discount_amount",
+      line: null,
+      percentBp: null,
+      before: 2100,
+      after: 0,
+      nominal: 2100,
+      reason: "Regular guest",
+      chargeKept: false,
+      preparationStarted: null,
+      requestedBy: MARTA,
+      approvedBy: null,
+      note: "",
+    });
+    await insertRow(suite.db, { ...given(1), ...first });
+    await insertRow(suite.db, { ...given(2), ...second, reapplies: given(1).id });
+    const file = JSON.parse(await fileOf(MARTA)) as { entries: { takenOff: string }[] };
+    expect(file.entries.map((entry) => entry.takenOff)).toEqual(takenOff);
   });
 
   it("builds no file for a person on no row", async () => {

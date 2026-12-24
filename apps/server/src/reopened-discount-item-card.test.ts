@@ -109,13 +109,13 @@ async function reopenedWithTenOff() {
   return bill;
 }
 
-/** Pays for the bill's Paella on the reader, which answers `outcome`. */
-async function payPaella(bill: Bill, outcome: "captured" | "declined" | "attempting") {
+/** Pays for the bill's Paella on the reader, which gives no answer yet or declines the card at once. */
+async function payPaella(bill: Bill, answer: "attempting" | "declined" = "attempting") {
   const lineId = await specLineId(corrected.spec, bill.tabId, "Paella");
   const body = { picks: [{ lineId }], method: "card", entry: "reader" };
   const preview = await post(`${bill.tabId}/item-payments/preview`, body);
   expect(preview.status, JSON.stringify(preview.json)).toBe(200);
-  return post(`${bill.tabId}/item-payments`, {
+  const paid = await post(`${bill.tabId}/item-payments`, {
     ...body,
     submissionId: randomUUID(),
     partyId: bill.partyId,
@@ -123,7 +123,10 @@ async function payPaella(bill: Bill, outcome: "captured" | "declined" | "attempt
     expectedEdits: [await inTx(venue(), (tx) => readBillEditState(tx, bill.tabId))],
     applied: preview.json.total,
     tip: "0.00",
-    simulationOutcome: outcome,
+    simulationOutcome: answer,
+  });
+  expect(paid.json).toMatchObject({
+    payment: { outcome: answer === "declined" ? "declined" : "timeout" },
   });
 }
 
@@ -158,8 +161,8 @@ async function giveExtraBack({ tabId }: Bill) {
   expect(back.status, JSON.stringify(back.json)).toBe(200);
 }
 
-const same = (rates: Record<string, string>, status = "settled") => ({
-  status,
+const same = (rates: Record<string, string>) => ({
+  status: "settled",
   charged: rates,
   filed: rates,
 });
@@ -169,88 +172,51 @@ const REST_AT_LIST = same({ 10: "15.00", 21: "3.50" });
 const EMPTIED = { status: "abandoned", charged: {}, filed: {} };
 
 describe("the Paella of a reopened 38.50 bill with 10% off, 34.65 paid, paid for on the reader", () => {
-  it("files the bill without it once the card is taken at once, and Print has nothing left to close", async () => {
+  it("files the bill without it once charged late, though Print was pressed first", async () => {
     const bill = await reopenedWithTenOff();
+    await payPaella(bill);
+    expect(await print(bill)).toMatchObject({ status: 200 });
 
-    expect((await payPaella(bill, "captured")).json).toMatchObject({
-      payment: { outcome: "received", payment: { applied: "18.00" } },
-    });
+    await answerLate(true);
 
     expect(ledger()).toEqual({ kept: "52.65", bills: [REST_AT_TEN_OFF, PAELLA_PAID] });
-    expect(await print(bill)).toMatchObject({ status: 409, json: { code: "bill.not_reopened" } });
     await giveExtraBack(bill);
     expect(ledger()).toEqual({ kept: "34.65", bills: [REST_AT_TEN_OFF, PAELLA_PAID] });
   });
 
-  it("puts it back with its 10% when the card is declined, and Print files nothing", async () => {
-    const bill = await reopenedWithTenOff();
-
-    expect((await payPaella(bill, "declined")).json).toMatchObject({
-      payment: { outcome: "declined" },
-    });
-
-    expect((await balanceOf(bill.tabId)).outstanding).toBe("0.00");
-    expect(await print(bill)).toMatchObject({ status: 200 });
-    expect(ledger()).toEqual({
-      kept: "34.65",
-      bills: [same({ 10: "31.50", 21: "3.15" }), EMPTIED],
-    });
-  });
-
-  it.each(["before", "after"] as const)(
-    "files the same when the card's answer comes late, Print pressed %s it",
-    async (when) => {
+  it.each(["declined", "attempting"] as const)(
+    "puts it back with its 10%% when the reader answers %s and nothing is charged, and Print files nothing",
+    async (answer) => {
       const bill = await reopenedWithTenOff();
-      expect((await payPaella(bill, "attempting")).json).toMatchObject({
-        payment: { outcome: "timeout" },
+      await payPaella(bill, answer);
+
+      if (answer === "attempting") await answerLate(false);
+
+      expect((await balanceOf(bill.tabId)).outstanding).toBe("0.00");
+      expect(await print(bill)).toMatchObject({ status: 200 });
+      expect(ledger()).toEqual({
+        kept: "34.65",
+        bills: [same({ 10: "31.50", 21: "3.15" }), EMPTIED],
       });
-      if (when === "before") expect(await print(bill)).toMatchObject({ status: 200 });
-
-      await answerLate(true);
-
-      if (when === "after")
-        expect(await print(bill)).toMatchObject({ json: { code: "bill.not_reopened" } });
-      expect(ledger()).toEqual({ kept: "52.65", bills: [REST_AT_TEN_OFF, PAELLA_PAID] });
-      await giveExtraBack(bill);
-      expect(ledger()).toEqual({ kept: "34.65", bills: [REST_AT_TEN_OFF, PAELLA_PAID] });
     },
   );
 
-  it("puts it back when the late answer is that nothing was charged", async () => {
+  it("files the rest at list price when the 10% is removed while the card waits, and Print has nothing left to close", async () => {
     const bill = await reopenedWithTenOff();
-    await payPaella(bill, "attempting");
+    await payPaella(bill);
+    await steps.removeDiscounts(bill);
 
-    await answerLate(false);
+    await answerLate(true);
 
-    expect((await balanceOf(bill.tabId)).outstanding).toBe("0.00");
-    expect(await print(bill)).toMatchObject({ status: 200 });
-    expect(ledger()).toEqual({
-      kept: "34.65",
-      bills: [same({ 10: "31.50", 21: "3.15" }), EMPTIED],
-    });
+    expect(await print(bill)).toMatchObject({ json: { code: "bill.not_reopened" } });
+    expect(ledger()).toEqual({ kept: "52.65", bills: [REST_AT_LIST, PAELLA_PAID] });
+    await giveExtraBack(bill);
+    expect(ledger()).toEqual({ kept: "36.50", bills: [REST_AT_LIST, PAELLA_PAID] });
   });
 
-  it.each(["before", "after"] as const)(
-    "files the rest at list price when the 10% is removed while the card waits, Print pressed %s the answer",
-    async (when) => {
-      const bill = await reopenedWithTenOff();
-      await payPaella(bill, "attempting");
-      await steps.removeDiscounts(bill);
-      if (when === "before") expect(await print(bill)).toMatchObject({ status: 200 });
-
-      await answerLate(true);
-
-      if (when === "after")
-        expect(await print(bill)).toMatchObject({ json: { code: "bill.not_reopened" } });
-      expect(ledger()).toEqual({ kept: "52.65", bills: [REST_AT_LIST, PAELLA_PAID] });
-      await giveExtraBack(bill);
-      expect(ledger()).toEqual({ kept: "36.50", bills: [REST_AT_LIST, PAELLA_PAID] });
-    },
-  );
-
-  it("puts it back when the 10% is removed while the card waits and nothing was charged", async () => {
+  it("puts it back at list price when the 10% is removed while the card waits and nothing was charged", async () => {
     const bill = await reopenedWithTenOff();
-    await payPaella(bill, "attempting");
+    await payPaella(bill);
     await steps.removeDiscounts(bill);
 
     await answerLate(false);

@@ -592,6 +592,44 @@ describe("readBillAdjustments", () => {
     expect(await read(reached)).toEqual([1200]);
   });
 
+  it.each([
+    ["A, B, A", [0, 1, 0], 700],
+    ["A, B, C, A", [0, 1, 2, 0], 700],
+    ["A, B, A, B", [0, 1, 0, 1], 800],
+    ["A, B off another dish, C", [0, 1, 2], 900],
+  ])(
+    "reads once, on the last of them, a discount given again on bills %s as its dish moves",
+    async (name, chain, read) => {
+      const orders = [
+        await seedWorkingOrder(db),
+        await seedWorkingOrder(db),
+        await seedWorkingOrder(db),
+      ];
+      const reason = await seedReason(db);
+      const line = await lineOn(orders[0]!, "1");
+      const otherDish = await lineOn(orders[1]!, "1");
+      let given: string | null = null;
+      for (const [at, order] of chain.entries()) {
+        const taken = at === 1 && name.includes("another dish") ? otherDish : line;
+        await db
+          .update(workingOrderLines)
+          .set({ workingOrderId: orders[order]! })
+          .where(eq(workingOrderLines.id, line));
+        given = await recordTaking(
+          {
+            ...percent(orders[order]!, reason, line, 700 + at * 100),
+            reappliesAdjustmentId: given,
+          },
+          [{ lineId: taken, reduction: "1.00", quantity: "1" }],
+        );
+      }
+      const rows = await withTransaction(db, (tx) =>
+        readBillAdjustments(tx, orders[chain.at(-1)!]!),
+      );
+      expect(rows.map((row) => row.percentBp)).toEqual([read]);
+    },
+  );
+
   it("reads no money off on the bill a line moved to once the line's discount was taken off there", async () => {
     const [own, reached] = [await seedWorkingOrder(db), await seedWorkingOrder(db)];
     const reason = await seedReason(db);

@@ -4,6 +4,7 @@ import { expect, it } from "vitest";
 import {
   computeAdjustmentReport,
   listAdjustmentEntries,
+  readBillAdjustments,
   readPendingDiscounts,
 } from "@waitron/adjustments";
 import { sales } from "@waitron/db";
@@ -11,6 +12,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { resolveVenueClock } from "@waitron/reporting";
 import { subtractDecimal, decimal, toScale, type ExtraSelection } from "@waitron/shared";
+import type { OriginalDiscounts } from "./bill-discounts-moves.js";
 import { readBillEditState } from "./bill-editing.js";
 import { closeReopenedBill } from "./bill-reopen-close.js";
 import { insertPartyBill } from "./parties.js";
@@ -111,13 +113,10 @@ async function reopened(
       await reopen(id);
       return id;
     },
-    moveWater: async (to: string, keep = false) => {
+    moveWater: async (to: string, originalDiscounts?: OriginalDiscounts, from = tabId) => {
       const command = await commandFor(venue, partyId);
       await inTx(venue, (tx) =>
-        moveDishes(tx, venue.cfg, tabId, to, [water.id], {
-          ...command,
-          ...(keep ? { originalDiscounts: "keep" } : {}),
-        }),
+        moveDishes(tx, venue.cfg, from, to, [water.id], { ...command, originalDiscounts }),
       );
     },
     close: (id: string) =>
@@ -328,11 +327,39 @@ it.each([
   },
 );
 
+it.each([
+  [700, "17.76", "15.90"],
+  ["3.33", "15.77", "13.77"],
+  [0, "19.10", "17.10"],
+] as const)(
+  "with Daily 1000 and bill %s, printed unpaid at %s, cancelling the Water leaves %s",
+  async (percentBp, printed, left) => {
+    const { cancel, water, total } = await reopened(1000, percentBp, null);
+    expect(await total()).toBe(printed);
+    await cancel(water.lineNo);
+    expect(await total()).toBe(left);
+  },
+);
+
+it("keeps the Soup's 10% when a printed bill is reopened a second time and the Water given away", async () => {
+  const bill = await reopened(0, 0, null, { starterOnly: true });
+  const { venue, spec, tabId, water, discount, total } = bill;
+  const soup = (await specRows(spec, tabId)).find(({ name }) => name === "Soup")!;
+  await discount(soup.id, 1000);
+  expect(await total()).toBe("7.40");
+  await bill.close(tabId);
+  await bill.reopen();
+  await discount(water.id, "comp");
+  await bill.close(tabId);
+  expect(await total()).toBe("5.40");
+  expect(venue.db.all(sql`select sum(total) as filed from sales`)).toEqual([{ filed: 540 }]);
+});
+
 it("holds a paid 10% once when a dish with its own price comes from another bill", async () => {
   const bill = await reopened(0, 700, "19.53");
   const other = await bill.otherBill("1.80", 1000);
   await bill.add(undefined, other);
-  await bill.moveWater(other, true);
+  await bill.moveWater(other, "keep");
   expect(await bill.total(other)).toBe("5.27");
   await bill.add(undefined, other);
   expect(await bill.total(other)).toBe("7.07");
@@ -368,6 +395,104 @@ it.each([
     expect((await bill.report()).listed).toEqual(listed);
   },
 );
+
+it.each([
+  ["the bill's 10%", 1000, 0, "18.90", "discount_percent 2.10"],
+  ["its own 10%", 0, 1000, "20.80", "discount_percent 0.20"],
+] as const)(
+  "reports and reprints %s once when a dish goes to another reopened bill and comes back",
+  async (_, percentBp, dish, paid, listed) => {
+    const bill = await reopened(0, percentBp, paid, { dish });
+    const { tabId } = bill;
+    const other = await bill.otherBill("2.00");
+    await bill.moveWater(other);
+    await bill.close(tabId);
+    await bill.close(other);
+    await bill.reopen();
+    await bill.reopen(other);
+    await bill.moveWater(tabId, undefined, other);
+    await bill.close(tabId); // closes the other bill too
+    expect(await bill.total()).toBe(paid);
+    expect((await bill.report()).listed).toEqual([listed]);
+    const read = await inTx(bill.venue, (tx) => readBillAdjustments(tx, tabId));
+    expect(read.map((row) => `${row.action} ${row.reduction}`)).toEqual([listed]);
+  },
+);
+
+it("still reports the bill's 10% while a dish that went to another bill and back waits to close", async () => {
+  const bill = await reopened(0, 1000, "18.90");
+  const other = await bill.otherBill("2.00");
+  await bill.moveWater(other);
+  await bill.moveWater(bill.tabId, undefined, other);
+  expect((await bill.report()).listed).toEqual(["discount_percent 2.10"]);
+});
+
+it.each([
+  ["10%", 1000, "18.90", ["discount_percent 0.20", "discount_percent 1.90"]],
+  ["3.00", "3.00", "18.00", ["discount_amount 2.72", "discount_percent 0.20"]],
+] as const)(
+  "stops reporting a dish's share of the first bill's %s once a move discards it",
+  async (_, given, paid, listed) => {
+    const bill = await reopened(0, given, paid);
+    const second = await bill.otherBill("2.00");
+    const third = await bill.otherBill("1.90", 500);
+    await bill.moveWater(second);
+    await bill.close(bill.tabId);
+    await bill.close(second);
+    await bill.reopen(second);
+    await bill.moveWater(third, "discard", second);
+    const [givenBy] = bill.venue.db.all<{ id: string }>(
+      sql`select requested_by as id from adjustments where reduction > 0`,
+    );
+    const mover = bill.venue.operator.personId;
+    expect(mover).not.toBe(givenBy!.id);
+    expect(
+      bill.venue.db.all(sql`select working_order_id as bill, requested_by as by
+        from adjustments where reduction = 0`),
+    ).toEqual([{ bill: third, by: mover }]);
+    await bill.close(second);
+    await bill.close(third);
+    expect(await bill.total(third)).toBe("3.80");
+    expect((await bill.report()).listed).toEqual(listed);
+  },
+);
+
+it("reports the first bill's 10% before and after it closes when a third bill discards a dish's share", async () => {
+  const bill = await reopened(0, 1000, "18.90");
+  const second = await bill.otherBill("2.00");
+  const third = await bill.otherBill("1.90", 500);
+  await bill.moveWater(second);
+  await bill.moveWater(third, "discard", second);
+  const others = ["discount_percent 0.10", "discount_percent 0.20"];
+  expect((await bill.report()).listed).toEqual([others[0], "discount_percent 2.10"]);
+  for (const id of [bill.tabId, second, third]) await bill.close(id);
+  expect(await bill.total()).toBe("17.10");
+  expect((await bill.report()).listed).toEqual([others[1], "discount_percent 1.90"]);
+});
+
+it("stops reporting the bill's 10% once every dish has moved, its share removed there and both bills closed", async () => {
+  const bill = await reopened(0, 1000, null);
+  const { venue, spec, tabId } = bill;
+  const other = await bill.otherBill("2.00");
+  const dishes = (await specRows(spec, tabId)).filter(({ productId }) => productId !== null);
+  const command = await commandFor(venue, bill.partyId);
+  await inTx(venue, (tx) =>
+    moveDishes(
+      tx,
+      venue.cfg,
+      tabId,
+      other,
+      dishes.map(({ id }) => id),
+      command,
+    ),
+  );
+  expect(await bill.held(other)).toHaveLength(3);
+  for (let i = 0; i < 3; i += 1) await bill.remove(other);
+  await bill.close(tabId);
+  await bill.close(other);
+  expect(await bill.total(other)).toBe("23.00");
+  expect((await bill.report()).listed).toEqual([]);
+});
 
 it("reprints the first receipt with the 7% it was issued with after an addition is paid", async () => {
   const { venue, spec, tabId, add, pay } = await reopened(0, 700, "19.53");

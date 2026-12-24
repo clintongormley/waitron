@@ -102,8 +102,9 @@ export async function recordAdjustment(tx: Transaction, row: NewAdjustment): Pro
   return written!.id;
 }
 
-/** Records that staff took `held` off a reopened bill, as an amount of nothing giving its record
- * again, so that nothing gives that record again. Writes nothing for a discount no receipt had. */
+/** Records that `held` no longer counts, because staff took it off, a move dropped it or its set menu
+ * was gone at the close: an amount of nothing giving its record again. Writes nothing for a discount
+ * no receipt had. */
 export async function recordDiscountTakenOff(
   tx: Transaction,
   workingOrderId: string,
@@ -222,18 +223,28 @@ export async function readBillAdjustments(
     .where(
       and(
         ne(adjustments.action, "cancel"),
-        sql`not exists (select 1 from ${adjustments} as earlier
-          where earlier.id = ${adjustments.reappliesAdjustmentId}
-            and earlier.working_order_id = ${workingOrderId})`,
+        sql`not exists (
+          with recursive earlier(bill, reapplies) as (
+            select first.working_order_id, first.reapplies_adjustment_id
+              from ${adjustments} as first where first.id = ${adjustments.reappliesAdjustmentId}
+            union all
+            select next.working_order_id, next.reapplies_adjustment_id
+              from earlier join ${adjustments} as next on next.id = earlier.reapplies)
+          select 1 from earlier where earlier.bill = ${workingOrderId})`,
         or(
           eq(adjustments.workingOrderId, workingOrderId),
-          sql`not exists (select 1 from ${adjustments} as later
-            where later.reapplies_adjustment_id = ${adjustments.id}
-              and (later.working_order_id = ${workingOrderId}
-                or exists (select 1 from ${adjustmentLines} as reached
-                  join ${workingOrderLines} as here on here.id = reached.line_id
-                  where reached.adjustment_id = later.id and reached.reduction > 0
-                    and here.working_order_id = ${workingOrderId})))`,
+          sql`not exists (
+            with recursive later(id, bill) as (
+              select first.id, first.working_order_id
+                from ${adjustments} as first where first.reapplies_adjustment_id = ${adjustments.id}
+              union all
+              select next.id, next.working_order_id
+                from later join ${adjustments} as next on next.reapplies_adjustment_id = later.id)
+            select 1 from later where later.bill = ${workingOrderId}
+              or exists (select 1 from ${adjustmentLines} as reached
+                join ${workingOrderLines} as here on here.id = reached.line_id
+                where reached.adjustment_id = later.id and reached.reduction > 0
+                  and here.working_order_id = ${workingOrderId}))`,
         ),
         or(
           inArray(
