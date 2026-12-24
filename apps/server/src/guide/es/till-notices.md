@@ -1,8 +1,8 @@
 # Avisos del Punto de venta
 
 Cuando el servidor necesita atención, tu dispositivo TPV muestra un aviso encima de la pantalla
-de servicio. La pantalla del PIN también avisa de que queda poco espacio y de que los cobros
-esperan a que se confirme la hora del servidor. Después de iniciar sesión, puedes leer los avisos
+de servicio. La pantalla del PIN también avisa de que queda poco espacio, de que los cobros
+esperan a que se confirme la hora del servidor y de que el restaurante ya vende en otro servidor. Después de iniciar sesión, puedes leer los avisos
 en las páginas de fichaje y asistencia. Vuelve a la caja para usar **Abrir cajón** o
 **Comprobar la hora**.
 
@@ -116,6 +116,12 @@ servidor mantiene su hora por internet, y el reloj de este dispositivo se aleja 
 **Queda poco espacio en el servidor** es ámbar. El trabajo se sigue guardando, pero se está
 acabando el espacio. Libera espacio antes de que se acabe, en
 la [página Estado del servidor](box-status.md#free-space).
+
+**Este restaurante ya vende en otro servidor** es ámbar. El restaurante ha empezado a vender en un
+servidor nuevo, y esta caja sigue vinculada al servidor de preparación con el que practicaste. Sigue
+cobrando, pero solo son ventas de práctica. Para cobrar ventas reales,
+[apaga el servidor de preparación](going-live.md#switch-off) y
+[vincula esta caja con el nuevo](devices.md#add-a-device).
 
 **12 ventas sin enviar a Hacienda · Se reintenta solo** es azul. El envío de ventas a Hacienda ha
 fallado y el servidor sigue intentándolo por sí solo. Las ventas están registradas en el servidor, así

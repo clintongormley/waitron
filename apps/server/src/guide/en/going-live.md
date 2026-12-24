@@ -53,13 +53,13 @@ On the new box, open **System → Cloud services**, choose **Connect to Cloud**,
 
 Back on the box, choose **Check connection**. Check the business, then choose **Connect this venue**. After a few minutes, scan a printed QR code with a phone to see that the menu opens. The box may go on saying for a short while that the public address is not ready.
 
-The Preparation box now offers **Connect again** in **Cloud services**. Do not choose it: it would add that box to Cloud as a new venue.
+About a minute later, if the Preparation box is on and has internet, its **Cloud services** page says **This restaurant now sells on another box.** Its tills show [the same notice](till-notices.md#notices).
 
 ## Switch off the Preparation box {#switch-off}
 
 Skip this section if you reset your only box.
 
-The tills paired with the Preparation box still take practice sales, even after the new box is live. The order screen and cash payment do not say so, but the receipt is marked as a test document. Those are not real sales and do not reach the tax agency. Switch that box off before you pair any till with the new one, and leave it off. A few minutes later, `waitron.local` opens the new box.
+The tills paired with the Preparation box still take practice sales, even after the new box is live. If the new box has taken over its Cloud connection, they show the notice above. Otherwise, the order screen does not say so. In both cases, **Cash** and **Other card machine** show **Preparation** beside the title. The receipt is always marked as a test document. Those are not real sales and do not reach the tax agency. Switch that box off before you pair any till with the new one, and leave it off. A few minutes later, `waitron.local` opens the new box.
 
 ## Before the first real sale {#before-first-sale}
 

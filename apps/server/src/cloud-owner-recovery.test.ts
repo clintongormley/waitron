@@ -117,6 +117,7 @@ it.each([
     await f.client.refresh();
     const before = await f.read();
     f.refuse(error, status);
+    if (error === "revoked") f.revoke();
     await expect(f.client.ownerRecoveryRead(async () => randomUUID())).rejects.toMatchObject({
       code,
     });

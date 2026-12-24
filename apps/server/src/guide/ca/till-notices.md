@@ -1,8 +1,8 @@
 # Avisos del punt de venda
 
 Quan el servidor necessita atenció, el dispositiu del punt de venda mostra un avís a sobre de la
-pantalla de servei. La pantalla del PIN també avisa quan queda poc espai al disc i quan els
-cobraments esperen l’hora del servidor. Després d’iniciar la sessió, pots llegir els avisos a les
+pantalla de servei. La pantalla del PIN també avisa quan queda poc espai al disc, quan els
+cobraments esperen l’hora del servidor i quan el restaurant ja ven en un altre servidor. Després d’iniciar la sessió, pots llegir els avisos a les
 pàgines de fitxatge i d’assistència. Torna a la caixa per fer servir **Obre el calaix** o
 **Comprova l’hora**.
 
@@ -124,6 +124,12 @@ rellotge d’aquesta caixa es diferencia en més d’un minut de l’hora del se
 
 **Queda poc espai al servidor** és ambre. La feina encara es desa, però s’està acabant l’espai.
 Allibera espai abans que s’acabi, a la [pàgina Estat del servidor](box-status.md#free-space).
+
+**Aquest restaurant ja ven en un altre servidor** és ambre. El restaurant ha començat a vendre en un
+servidor nou, i aquesta caixa continua vinculada al servidor de preparació amb què vas practicar.
+Continua cobrant, però només són vendes de pràctica. Per cobrar vendes reals,
+[apaga el servidor de preparació](going-live.md#switch-off) i
+[vincula aquesta caixa amb el nou](devices.md#add-a-device).
 
 **12 vendes pendents d’enviar a Hisenda · Es torna a provar automàticament** és blau. L’enviament
 de vendes a Hisenda ha fallat i el servidor ho continua provant tot sol. Les vendes estan

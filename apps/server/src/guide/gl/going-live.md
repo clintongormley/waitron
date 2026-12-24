@@ -53,13 +53,13 @@ No servidor novo, abre **Sistema → Servizos na nube**, escolle **Conecta con C
 
 De novo no servidor, escolle **Comproba a conexión**. Comproba o negocio e escolle **Conecta este local**. Pasados uns minutos, escanea un código QR impreso cun móbil para ver que se abre a carta. Pode que o servidor siga dicindo un anaco que o enderezo público aínda non está listo.
 
-O servidor de preparación ofrece agora **Volve conectar** en **Servizos na nube**. Non o escollas: engadiría ese servidor a Cloud como un local novo.
+Ao cabo dun minuto, máis ou menos, se o servidor de preparación está aceso e ten internet, a súa páxina **Servizos na nube** di **Este restaurante xa vende noutro servidor.** Os seus puntos de venda amosan [o mesmo aviso](till-notices.md#notices).
 
 ## Apaga o servidor de preparación {#switch-off}
 
 Salta este apartado se restableciches o teu único servidor.
 
-Os puntos de venda vinculados ao servidor de preparación seguen cobrando vendas de práctica, aínda que o novo xa estea en marcha. A pantalla de pedido e o cobramento en efectivo non o indican, pero o tícket leva a marca de documento de proba. Non son vendas reais e non chegan á AEAT. Apaga ese servidor antes de vincular ningún punto de venda co novo e non volvas acendelo. Aos poucos minutos, `waitron.local` abre o servidor novo.
+Os puntos de venda vinculados ao servidor de preparación seguen cobrando vendas de práctica, aínda que o novo xa estea en marcha. Se o servidor novo ocupou o seu lugar en Cloud, amosan o aviso anterior. Se non, a pantalla de pedido non o indica. Nos dous casos, **Efectivo** e **Outro datáfono** amosan **Preparación** a carón do título. O tícket leva sempre a marca de documento de proba. Non son vendas reais e non chegan á AEAT. Apaga ese servidor antes de vincular ningún punto de venda co novo e non volvas acendelo. Aos poucos minutos, `waitron.local` abre o servidor novo.
 
 ## Antes da primeira venda real {#before-first-sale}
 

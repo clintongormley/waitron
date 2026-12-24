@@ -11,6 +11,7 @@ export function cloudEnded(
   busy: boolean,
   reconnect: () => void,
 ): TemplateResult {
+  if (installation.wentLive) return html`<p role="status">${t("cloud.went_live")}</p>`;
   if (installation.replaced)
     return html`<p role="status">${t("cloud.replaced")}</p>
       ${

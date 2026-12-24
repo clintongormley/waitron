@@ -84,6 +84,7 @@ describe("staff-notice codes are worded by the till", () => {
         "clock.unusable",
         "fiscal.records_unsent",
         "printer.jobs_waiting",
+        "venue.sells_elsewhere",
       ]),
     );
   });

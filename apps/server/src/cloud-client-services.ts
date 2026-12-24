@@ -16,7 +16,7 @@ import {
   type CloudEmailGrant,
   type PaidMailRetryOutcome,
 } from "./cloud-email.js";
-import { hasLiveLease, installationClient, markRevoked } from "./cloud-installation.js";
+import { hasLiveLease, installationClient } from "./cloud-installation.js";
 import { fetchOwnerRecovery, ownerRecoveryBinding } from "./cloud-owner-recovery.js";
 import { refreshStaffCertificate } from "./cloud-staff-certificate.js";
 import {
@@ -77,13 +77,13 @@ export function createCloudClientServices({
       const state = await read();
       if (!state?.lifecycle || state.publicKey !== publicKey) return;
       const c = state.lifecycle;
-      if (refusal === "revoked") {
-        // Only a lifecycle answer returns the chart, or says that another box took a real box's
-        // place, so leave a renewal possible.
-        if (state.environment === "production" || options.onEmergencyChart) delete c.lease;
-        else markRevoked(c);
-      } else if (JSON.stringify(c.lease) === used) delete c.lease;
-      else return;
+      // Only a lifecycle answer says that another box took a real box's place, so leave a renewal
+      // possible.
+      if (refusal === "revoked" && state.environment === "production") delete c.lease;
+      else if (JSON.stringify(c.lease) !== used) return;
+      else if (refusal === "revoked" && c.pending?.action !== "revoke")
+        return installationClient(state, save, options).askWhetherEnded();
+      else delete c.lease;
       await save(state);
     }, true);
   async function ownerRecovery(

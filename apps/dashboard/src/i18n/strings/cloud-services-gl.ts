@@ -57,6 +57,8 @@ export const galicianCloudServices = {
   "cloud.skipped_menu": "O paso a vendas reais non puxo {menu} en liña.",
   "cloud.demo_expired": "Caducou a demostración de Cloud.",
   "cloud.demo_ended": "Rematou o acceso a Cloud desta demostración.",
+  "cloud.went_live":
+    "Este restaurante xa vende noutro servidor. Rematou o acceso deste servidor a Cloud.",
   "cloud.ended": "Rematou o acceso deste servidor a Cloud. Detívose aquí ou en Waitron Cloud.",
   "cloud.replaced": "Outro servidor substituíu este en Waitron Cloud.",
   "cloud.connect_replaced": "Queres volver conectar este servidor?",

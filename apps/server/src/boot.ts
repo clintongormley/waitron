@@ -276,10 +276,9 @@ import { mountHandoverStatusApi } from "./handover-status-api.js";
 import { mountNodeMembershipApi } from "./node-membership-api.js";
 import { openStartupWait, waitForStartupBucket } from "./startup-wait.js";
 import {
-  readerNoticeSource,
-  deviceClockNoticeSource,
   deviceNoticeSources,
   devicePrinterNoticeSources,
+  oneDeviceNoticeSources,
 } from "./box-staff-notices.js";
 import { clockStartUp, tillClockCheck } from "./clock-start-up.js";
 import {
@@ -3017,14 +3016,11 @@ async function bootServer(
             },
             enabledAtStart,
           ),
-          deviceSources: async (deviceId) => [
-            ...printerNotices(deviceId),
-            { owner: "box-reader", source: readerNoticeSource(deviceId) },
-            await deviceClockNoticeSource(
-              { witness: (id) => clockWitnesses.witness(id), status: readClockService },
-              deviceId,
-            ),
-          ],
+          deviceSources: oneDeviceNoticeSources({
+            printers: printerNotices,
+            clock: { witness: (id) => clockWitnesses.witness(id), status: readClockService },
+            cloudStatus: cloudConnection?.status,
+          }),
           clock: tillClock,
           filing: () => ({ enabled: filesRecords() }),
         },

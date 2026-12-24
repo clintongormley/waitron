@@ -120,6 +120,20 @@ the request is no longer available. Only if Cloud repeats the note does the box 
 again** steps above but forget the id and name no venue. Once the request has expired, the page
 offers **Start again** instead, which keeps the id.
 
+When Preparation goes live on another box, Cloud answers the old box's `renew`, `configuration`,
+`report` or `revoke` call with `403 {"error":"revoked","wentLive":true}`. A box whose saved
+environment is `test` keeps that with the ended access (`apps/server/src/cloud-installation.ts`).
+Its tills then show `venue.sells_elsewhere`, and Cloud services says that the restaurant sells on
+another box and does not offer **Connect again**. A `configuration` call that carries
+`managementOrigin` gets `401 invalid_proof` instead: the box drops its lease, and its next renewal
+gets the field. Other calls never carry the field. After a plain `revoked` from one, a `test` box
+asks again with a lifecycle call: the one already waiting to be sent, or else its ordinary renewal.
+The contract asks for a plain renewal; a waiting call gets the same answer, and a renewal that Cloud
+refuses because it names a spare is followed by a plain one. A stop that is waiting is not sent then;
+it goes out with the next contact. If the call fails, access is not saved
+as ended and the next contact asks again; if Cloud accepts it, access goes on. A production box
+saves the field as `replaced` instead. [Cloud integration contract](https://github.com/waitron-io/waitron-cloud/blob/07ea4a04685487bc0a61769a062cd97fd7f13779/docs/waitron-integration-contract.md#take-a-preparation-venue-live-in-local-checks).
+
 When a Cloud Demo has received its expiry date, Cloud Services shows **Cloud demo expired** at
 that time, even if the box starts offline. The next installation refresh retires the connection
 without sending a renewal. You can still use the local Demo. Cloud treats the expiry date as the
@@ -294,7 +308,8 @@ locally when status or collection reports it already gone, or when the installat
 disconnected.
 
 Translation calls take the connection's lock only to renew the access lease, or to record that
-Cloud refused the installation as revoked or its proof as invalid (`leaseState` and
+Cloud refused the installation as revoked, which on a `test` box includes the follow-up above, or
+its proof as invalid (`leaseState` and
 `recordRefusal` in `apps/server/src/cloud-client-services.ts`). They never hold it for the translation
 exchange itself, so a refresh or a report is not refused with `cloud.busy` while a status or
 collect call waits on Cloud. It can still be refused while a translation call holds the lock for

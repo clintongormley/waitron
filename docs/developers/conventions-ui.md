@@ -2527,7 +2527,10 @@ devices whose receipts, payment slips or full invoices resolve to it (`printerSt
 `deviceClockNoticeSource`), which names `clock.device_wrong` while the box's time service is
 synchronised and that device's latest fresh reading (at most five minutes old, with no step of
 the box's wall clock since) is more than a minute from the box's; the time service is asked
-before the first source's write-lock turn. Logging out clears the till's notices (`#endOperatorSession`), so nothing
+before the first source's write-lock turn. Last comes what Cloud told the box (`box-cloud`,
+`sellsElsewhereNoticeSource`), which names `venue.sells_elsewhere` while the box's saved Cloud
+connection says that the venue went live on another box; that is also read before the first source's
+write-lock turn. Logging out clears the till's notices (`#endOperatorSession`), so nothing
 carries from one session to the next. A kitchen display in device mode signs no one in, runs no
 equipment poll and draws no strip. Pinned by `apps/till/src/till-app.notices.test.ts`, under "the
 staff notices an open till keeps", and `apps/till/src/state/staff-notices.test.ts`. The printer source is pinned by
@@ -2539,7 +2542,8 @@ signed in, not through `#readDeviceEquipment`. `waitingStartNotice`
 action, and cleared on `device.unauthorized`, at sign-in and at boot. The same poll keeps the box's
 `storage.disk_full` and `storage.space_low` notices through `nextNotices`, including an unavailable
 box source, and draws their words above the waiting-start line. A full disk adds "Tell a manager".
-These storage lines are also cleared when the device is refused or the PIN poll stops. Pinned under "a till or
+It keeps `venue.sells_elsewhere` from `box-cloud` the same way, and draws it below that line.
+These lines are also cleared when the device is refused or the PIN poll stops. Pinned under "a till or
 handheld at the PIN screen" in `apps/till/src/till-app.notices.test.ts`.
 
 **A notice code's words.** The till words a notice by its `code` (`staffNoticeText`,

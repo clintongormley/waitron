@@ -18,6 +18,20 @@ const TICKET_FAILED = {
   "es-ES": { main: "Impresora «Cocina» no pudo imprimir un ticket", hint: "" },
 } as const;
 
+it.each([
+  ["en-GB", "This restaurant now sells on another box"],
+  ["es-ES", "Este restaurante ya vende en otro servidor"],
+  ["ca-ES", "Aquest restaurant ja ven en un altre servidor"],
+  ["ca-ES-valencia", "Este restaurant ja ven en un altre servidor"],
+  ["gl-ES", "Este restaurante xa vende noutro servidor"],
+])("says in %s that the restaurant sells on another box, with no hint", (locale, main) => {
+  setLocale(locale);
+  expect(staffNoticeText({ code: "venue.sells_elsewhere", params: {} }, true)).toEqual({
+    main,
+    hint: "",
+  });
+});
+
 describe.each(LANGUAGES)("staffNoticeText in %s", (locale, words) => {
   it("words a full disk with its own words and the tell-a-manager hint", () => {
     setLocale(locale);

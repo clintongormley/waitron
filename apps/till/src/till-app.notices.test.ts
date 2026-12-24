@@ -878,6 +878,39 @@ describe("a till or handheld at the PIN screen", () => {
     expect(getDeviceEquipment).toHaveBeenCalledTimes(1);
   });
 
+  it("says at the PIN screen that the restaurant sells elsewhere, below the disk and clock lines", async () => {
+    const elsewhere: StaffNotice = {
+      owner: "box-cloud",
+      key: "venue.sells_elsewhere",
+      code: "venue.sells_elsewhere",
+      severity: "warning",
+      params: {},
+    };
+    const low = { ...DISK, key: "low", code: "storage.space_low", severity: "warning" } as const;
+    const getDeviceEquipment = vi
+      .fn()
+      .mockResolvedValue(withNotices([UNCONFIRMED, low, elsewhere]));
+    const { el } = await mountAtPin(getDeviceEquipment);
+    await poll(el);
+    const lines = () =>
+      [
+        ...el
+          .shadowRoot!.querySelector("till-lock-screen")!
+          .shadowRoot!.querySelectorAll<HTMLElement>("[data-notice-tone]"),
+      ].map((line) => [line.dataset.noticeTone, line.querySelector(".main")!.textContent!.trim()]);
+    expect(lines()).toEqual([
+      ["warning", en["staff_notice.storage.space_low"]],
+      ["error", en["staff_notice.clock.unconfirmed"].replace("{agreed}", "1")],
+      ["warning", "This restaurant now sells on another box"],
+    ]);
+    getDeviceEquipment.mockResolvedValue(withNotices([]));
+    await poll(el);
+    expect(lines()).toEqual([]);
+    getDeviceEquipment.mockResolvedValue(withNotices([{ ...elsewhere, owner: "fiscal" }]));
+    await poll(el);
+    expect(lines()).toEqual([]);
+  });
+
   it("shows no non-storage or non-start notice at the PIN screen", async () => {
     const getDeviceEquipment = vi
       .fn()

@@ -513,7 +513,13 @@ it("renews a refused proof on the next refresh and never retries a revoked insta
     await expect(f.client.refresh()).rejects.toMatchObject({ code: "cloud.unavailable" });
     expect((await f.saved()).lifecycle.lease).toBeUndefined();
     f.mode("revoked");
-    expect((await f.client.refresh()).installation?.state).toBe("revoked");
+    f.delay(async () => {
+      if (f.submissions().length === 2) f.revoke();
+    });
+    const { installation } = await f.client.refresh();
+    expect(installation?.state).toBe("revoked");
+    expect(installation).not.toHaveProperty("wentLive");
+    expect(f.requests.at(-1)?.[2]).toBe("renew");
     const count = f.requests.length;
     await createCloudConnection(f.options).refresh();
     expect(f.requests).toHaveLength(count);
