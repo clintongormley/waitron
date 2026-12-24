@@ -1851,11 +1851,21 @@ async function claimLatePayment(id: string, now: Date) {
   ).toMatchObject({ workingOrderId: id });
 }
 
-it.each(["late refund", "now", "lost reply"])(
+it.each(["late refund", "now", "lost reply", "declined"])(
   "requires the whole card payment including the tip to cancel a collection (%s)",
   async (scenario) => {
     await inTx(venue, (tx) => setReceiptContact(tx, "venue@example.test"));
     onTestFinished(() => inTx(venue, (tx) => setReceiptContact(tx)));
+    const stations = await venue.db.select().from(kitchenStations);
+    const printer = await newPrinter(venue);
+    await venue.db.update(kitchenStations).set({ printerIds: [printer.id] });
+    onTestFinished(async () => {
+      for (const { id, printerIds } of stations)
+        await venue.db
+          .update(kitchenStations)
+          .set({ printerIds })
+          .where(eq(kitchenStations.id, id));
+    });
     const late = scenario === "late refund";
     const lost = scenario === "lost reply";
     const sumup = Object.assign(new FakePaymentProvider(venue.db), { provider: "sumup" });
@@ -1930,6 +1940,12 @@ it.each(["late refund", "now", "lost reply"])(
       expect(await preview()).toMatchObject({ status: 200 });
       expect(tickets()).toHaveLength(lost ? 0 : 1);
     }
+    const slips = () =>
+      venue.db.all(sql`select correction_slip from kitchen_print_jobs
+      where working_order_id=${id} order by correction_slip`);
+    const sent = lost ? [] : [{ correction_slip: 0 }];
+    expect(slips()).toEqual(sent);
+    if (scenario === "declined") sumup.scriptNextRefund({ made: "failed", answer: "made" });
     if (lost) sumup.scriptNextRefund({ made: "completed", answer: "throw" });
     let result = await submit();
     const returned = venue.db.all(
@@ -1942,8 +1958,9 @@ it.each(["late refund", "now", "lost reply"])(
     }
     expect(result.status).toBe(200);
     const correction = () =>
-      venue.db
-        .all(sql`select c.state, s.total, d.recipient, m.status as mail from invoice_corrections c
+      venue.db.all<{
+        state: string;
+      }>(sql`select c.state, s.total, d.recipient, m.status as mail from invoice_corrections c
       left join sales s on s.id=c.corrective_sale_id
       left join invoice_deliveries d on d.sale_id=s.id and d.medium='email'
       left join outgoing_mail m on m.subject_id=d.id and m.kind='invoice'
@@ -1970,6 +1987,39 @@ it.each(["late refund", "now", "lost reply"])(
     }
     expect(await submit()).toMatchObject({ status: 200, json: result.json });
     expect(sumup.refundCalls).toMatchObject([{ amount: "28.00" }]);
+    expect(slips()).toEqual(lost ? [] : [...sent, { correction_slip: 1 }]);
+    if (scenario === "declined") {
+      expect(result.json).toMatchObject({ parts: [{ state: "failed" }, { state: "failed" }] });
+      expect(await preview()).toMatchObject(refused);
+      const balance = async () =>
+        (await inTx(venue, (tx) => overpaidBillAlertSource().read({ tx, now: new Date() }))).filter(
+          (row) => row.code === "bill.collection_refund_owed" && row.params?.orderId === id,
+        );
+      expect(await balance()).toMatchObject([{ params: { amount: "28.00" } }]);
+      const retry = await preview({ cancelCollectionId: undefined });
+      expect(retry.status, JSON.stringify(retry.json)).toBe(200);
+      const paid = await send(app, venue.cookie, "POST", url, {
+        ...body,
+        cancelCollectionId: undefined,
+        expected: retry.json.parts,
+        submissionIds: {
+          refund: randomUUID(),
+          extra: randomUUID(),
+          correction: randomUUID(),
+          leg: randomUUID(),
+        },
+      });
+      expect(paid).toMatchObject({
+        status: 200,
+        json: { parts: [{ state: "completed" }, { state: "completed" }] },
+      });
+      expect(await balance()).toEqual([]);
+      expect(correction().filter((row) => row.state === "filed")).toEqual([
+        { state: "filed", total: -2500, recipient, mail: "pending" },
+      ]);
+      expect(slips()).toEqual([...sent, { correction_slip: 1 }]);
+      return;
+    }
     expect(correction()).toEqual([{ state: "filed", total: -2500, recipient, mail: "pending" }]);
     expect(
       venue.db.all(
