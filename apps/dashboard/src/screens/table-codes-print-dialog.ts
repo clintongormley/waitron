@@ -11,9 +11,11 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
+import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { togglePill, togglePillStyles } from "@waitron/ui/src/toggle-pill.js";
 import { codeMessage, codeOf, refusedPermission } from "../i18n/codes.js";
-import { fill, t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import {
   dashboardReadNotice,
   dashboardReadNoticeStyles,
@@ -47,7 +49,7 @@ export class TableCodesPrintDialog extends LitElement {
 
   /** The zones that are on. */
   @property({ attribute: false }) zones: readonly TableCodesZone[] = [];
-  /** The zone to open on; null, or a zone that is not on, opens on All zones. */
+  /** The zone to open on; null, or a zone that is not on, opens on the only zone or All zones. */
   @property({ attribute: false }) zoneId: string | null = null;
   @property({ attribute: false }) provider!: TableCodesProvider;
   @property({ attribute: false }) permissionContinuation?: DashboardPermissionContinuation;
@@ -66,6 +68,7 @@ export class TableCodesPrintDialog extends LitElement {
 
   override connectedCallback() {
     super.connectedCallback();
+    if (this.zones.length === 1) this.zoneId = this.zones[0]!.id;
     void this.#firstCodes();
   }
 
@@ -153,8 +156,16 @@ export class TableCodesPrintDialog extends LitElement {
     else if (this.#count) void this.#print();
   }
 
+  /** All zones lists no tables, so its read draws no shapes. */
+  #waiting() {
+    if (this.#zone) return this.#firstRead.render();
+    return this.#firstRead.view === "waiting"
+      ? firstReadNotice("waiting", readStateCopy(currentLocale()), undefined, true)
+      : nothing;
+  }
+
   #choices() {
-    if (this.reading) return this.#firstRead.render();
+    if (this.reading) return this.#waiting();
     if (this.failure)
       return dashboardReadNotice(
         this.failure.error,

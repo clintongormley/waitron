@@ -124,7 +124,7 @@ const states: Record<string, [Options, ...((opened: Opened) => unknown)[]]> = {
         .toContain("Kiosk is paid before the order is sent."),
   ],
   "while the Print window loads": [
-    { readCodes: never },
+    { readCodes: never, lastSavedZoneId: "bar" },
     print,
     (opened) =>
       expect.poll(() => opened.paper(PRINT).modal()?.querySelector("wt-placeholder")).toBeTruthy(),

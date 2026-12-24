@@ -74,13 +74,13 @@ The page has three parts, in this order: the zones, **In every zone** (what is t
 | Chosen device deleted (`device-gone`) | The row says **Any till, alert after 90 seconds**. No warning, because nothing is broken | The row, to choose another |
 
 Not drawn:
-- No zone has tables: the empty list has one button, **Departments and zones**. One zone has none: its row says **No tables** and opens its floor plan.
+- No zones: the list says "No zones yet." above one button, **Departments and zones**. A zone with no tables: its row says **No tables** and opens its floor plan.
 - Every zone off: the row on Ways to order says Off and names no zones.
 - No zone can take orders for lack of an online address: the row on Ways to order says **Needs Cloud** with the hollow dot, not On.
 - A refused save: the reason in red above the window's buttons, with every choice kept.
 - After **Turn on phone payment in every zone**, the zone's ordinary window opens in place of the question.
 
-**Print codes… appears exactly when** at least one zone is on and the restaurant has an online address. It opens on the zone changed last in this visit, otherwise on All zones. All zones shows no table buttons. It always prints what is saved: while phone payment is changed but not saved, the labels still carry the old line, because guests still have the old setting.
+**Print codes… appears exactly when** at least one zone is on and the restaurant has an online address. It opens on the zone changed last in this visit, otherwise on All zones; with only one zone on, it opens on that zone. All zones shows no table buttons, and no grey shapes while the codes load. It always prints what is saved: while phone payment is changed but not saved, the labels still carry the old line, because guests still have the old setting.
 
 ## What each setting means for a guest who scans
 
@@ -99,7 +99,7 @@ Not drawn:
 - **A zone goes off:** its codes keep working and open the menu only. Turned on again, the same paper takes orders again.
 - **Phone payment changes:** the codes still work, but the line under them is wrong ("Order and pay from your phone" or "Order from your phone"). The page says so when turning it off. Turning it on says nothing, since the old paper then promises too little, not too much.
 - **Printing again** gives the same code for the same table (K59 `guest-visit.ts:40`), so reprinting one lost code leaves the others alone.
-- **Replace all codes** ends every printed code in every zone, including zones that are off. The Print window then opens on All zones.
+- **Replace all codes** ends every printed code in every zone, including zones that are off. The Print window then opens on All zones, or on the only zone that is on.
 - A phone that scanned **before** a replacement keeps ordering for up to 12 hours today (K59 `guest-visit.ts:140–155`), so replacing would not stop misuse. Lane K's **A2376** ends those visits at once, except that a guest with an open bill can still see and pay it. The page does not open to restaurants before that.
 - "Table changes appear after the floor resets." is dropped: the Print window shows the table names it will print. K59 also prints tables planned for the next reset; whether their codes work before it was not checked.
 

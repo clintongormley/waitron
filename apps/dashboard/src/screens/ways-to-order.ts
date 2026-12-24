@@ -219,6 +219,9 @@ export class WaysToOrder extends LitElement {
     if (this.tablesView) ways.push(this.#tablesWay(this.tablesView));
     if (this.view) ways.push(this.#collectionWay(this.view));
     const failure = this.#failure();
+    const pending =
+      (!!this.provider && !this.view && !this.failures.collection) ||
+      (!!this.tableCodes && !this.tablesView && !this.failures.tables);
     const allFailed =
       (!this.provider || !!this.failures.collection) &&
       (!this.tableCodes || !!this.failures.tables);
@@ -272,7 +275,7 @@ export class WaysToOrder extends LitElement {
         columnPositionLabel=${t("table.column_position")}
         .rows=${ways}
         .columns=${columns}
-        .loading=${!ways.length && !allFailed}
+        .loading=${pending}
         .readError=${allFailed && failure ? { ...failure, retry: this.#retry.start } : undefined}
         .rowKey=${({ name }: Way) => name}
         .phoneRow=${(way: Way) => ({ title: way.title, end: state(way), detail: phoneRowJoined([way.place, ...way.today, way.payment], " · ") })}

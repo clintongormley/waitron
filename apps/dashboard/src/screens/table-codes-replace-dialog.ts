@@ -16,6 +16,7 @@ export class TableCodesReplaceDialog extends LitElement {
     css`
       p {
         margin: 0;
+        text-wrap: balance;
       }
       .irreversible {
         margin-block-start: var(--wt-space-3);

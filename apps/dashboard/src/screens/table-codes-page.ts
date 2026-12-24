@@ -37,8 +37,8 @@ import "./table-codes-zone-dialog.js";
 const CLOUD_PATH = "/cloud";
 const CLOUD_PERMISSION = "system.manage";
 
-/** Venue-service names its own page; its words are registered with the provider this page needs. */
-const venueWord = makeT<"nav.departments_zones">();
+/** Venue-service names its own page and an empty list of zones; its words are registered with the provider this page needs. */
+const venueWord = makeT<"nav.departments_zones" | "venue.no_department_zones">();
 
 export const isOn = (zone: TableCodesZone) => zone.mode !== "off" && !zone.paidBeforeSending;
 
@@ -208,7 +208,7 @@ export class TableCodesPage extends LitElement {
     ];
     return html`<wt-data-table
       aria-label=${t("table_codes.title")}
-      emptyMessage=""
+      .emptyMessage=${venueWord("venue.no_department_zones")}
       .rows=${view?.zones ?? []}
       .columns=${columns}
       .loading=${!view && !this.readError}

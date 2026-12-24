@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { TableCodesProvider } from "@waitron/dashboard-kit";
 import { cleanupWidgets } from "../widgets/test-helpers.js";
-import { NOT_PERMITTED, openPaper, signsIn, words } from "./table-codes-page.test-helpers.js";
+import { NOT_PERMITTED, openPaper, signsIn, words, zone } from "./table-codes-page.test-helpers.js";
 
 type Print = TableCodesProvider["print"];
 type ReadCodes = TableCodesProvider["readCodes"];
@@ -57,6 +57,46 @@ it.each([
   const { chosen } = await openPrint({ lastSavedZoneId });
   expect(chosen()).toBe(label);
 });
+
+it("opens on the only zone that is on, which can still be changed to All zones", async () => {
+  const { chosen, choose, pills, buttons } = await openPrint({
+    watch(publish) {
+      publish({ address: "ready", zones: [zone("Bar"), zone("Garden", { mode: "off" })] });
+      return () => {};
+    },
+  });
+  expect(chosen()).toBe("Bar");
+  await expect.poll(pills).toEqual(["All*", "1+", "2+", "3+"]);
+  await choose("All zones");
+  await expect.poll(pills).toEqual([]);
+  expect(chosen()).toBe("All zones");
+  expect(buttons()).toContain("Print 3 codes");
+});
+
+it("draws loading shapes for one zone's tables, and none for All zones", async () => {
+  const { modal, choose, button } = await openPrint({
+    readCodes: () => new Promise(() => {}),
+    lastSavedZoneId: "bar",
+  });
+  const shapes = () => modal()!.querySelectorAll("wt-placeholder").length;
+  await expect.poll(shapes).toBeGreaterThan(0);
+  await choose("All zones");
+  await expect.poll(shapes).toBe(0);
+  expect(button("Print codes")!.disabled).toBe(true);
+});
+
+it("says it is still waiting when All zones takes long to load, without shapes", async () => {
+  let answer!: (codes: { zoneId: string; tables: string[] }[]) => void;
+  const { modal, buttons } = await openPrint({
+    readCodes: () => new Promise((resolve) => (answer = resolve)),
+  });
+  const status = () => modal()!.querySelector("[role=status]")?.textContent;
+  await expect.poll(status, { timeout: 9_000 }).toBe("Still waiting for the box…");
+  expect(modal()!.querySelector("wt-placeholder")).toBeNull();
+  answer([{ zoneId: "bar", tables: ["1"] }]);
+  await expect.poll(buttons).toContain("Print 1 code");
+  expect(status()).toBeUndefined();
+}, 15_000);
 
 it("prints one table alone, takes more, and returns to All when the last is let go", async () => {
   const print = vi.fn<Print>(async () => "printed");

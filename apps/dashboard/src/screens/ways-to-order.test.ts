@@ -321,6 +321,26 @@ it("lists table codes above collection", async () => {
     .toContain("Dining room, Terrace · The table's menu · 13:00–16:00, 20:00–23:30 · At the end");
 });
 
+it.each<["collection" | "tables", boolean]>([
+  ["collection", false],
+  ["tables", false],
+  ["collection", true],
+  ["tables", true],
+])("waits for both reads when %s answers first (failed: %s)", async (first, failed) => {
+  const ways = await openWays("collection", "tables");
+  const answer = {
+    collection: () => ways.collection(view),
+    tables: () => ways.tables(seated),
+  };
+  const second = first === "tables" ? "collection" : "tables";
+  await (failed ? ways[first](null, { code: "server.internal" }) : answer[first]());
+  expect(ways.table.loading).toBe(true);
+  expect(ways.rows()).toHaveLength(0);
+  await answer[second]();
+  expect(ways.table.loading).toBe(false);
+  expect(ways.rows()).toHaveLength(failed ? 1 : 2);
+});
+
 it("lists table codes alone, and opens its page at its address", async () => {
   const start = location.href;
   const ways = await openWays("tables");

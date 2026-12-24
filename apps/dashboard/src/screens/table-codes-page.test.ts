@@ -234,8 +234,9 @@ it("keeps the zones under a failed refresh", async () => {
   expect(text(".heading wt-button")).toBe("Print codes…");
 });
 
-it("offers Departments and zones when there are no zones", async () => {
-  const { root } = await openPage(view([]));
+it("says there are no zones yet, and offers Departments and zones", async () => {
+  const { root, table } = await openPage(view([]));
+  expect(words(table.shadowRoot!.querySelector(".empty")!)).toBe("No zones yet.");
   const button = root.querySelector("wt-data-table wt-button")!;
   expect(words(button)).toBe("Departments and zones");
   expect(button.shadowRoot!.querySelector("a")!.getAttribute("href")).toBe("/venue-operations");
@@ -351,6 +352,11 @@ it("says the codes only open the menu while Off is chosen", async () => {
   expect(now.modal()!.textContent).not.toContain(MENU_ONLY);
   await now.choose("off");
   expect(now.modal()!.textContent).toContain(MENU_ONLY);
+});
+
+it("wraps the sentence under the choice in even lines", async () => {
+  const { modal } = await openZone(off);
+  expect(getComputedStyle(modal()!.querySelector("p")!).textWrapStyle).toBe("balance");
 });
 
 it("keeps the choice under a refusal in red, which goes when the choice changes", async () => {

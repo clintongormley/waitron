@@ -31,6 +31,7 @@ export class TableCodesZoneDialog extends LitElement {
     css`
       p {
         margin: 0;
+        text-wrap: balance;
       }
       wt-segmented-control + p {
         margin-block-start: var(--wt-space-4);
