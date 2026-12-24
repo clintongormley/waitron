@@ -7,7 +7,7 @@ import {
 } from "./widgets/early-press.test-helpers.js";
 import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { commands, page, userEvent } from "vitest/browser";
 import type {
   DeviceEquipment,
   DeviceEquipmentRead,
@@ -40,6 +40,7 @@ import {
   stubApi,
   tableOrder,
   till as billPayTill,
+  orderTakingTill,
   type as typePay,
 } from "../test/bill-pay-app.js";
 import { checkBill, tabBill } from "../test/party-app-fixture.js";
@@ -1278,6 +1279,34 @@ describe("a payment started while a notice pauses payments", () => {
     };
     return { el, api, getDeviceEquipment, tender, pay };
   }
+
+  it("keeps a held Pay on the counter when an order arrives", async () => {
+    const { innerWidth, innerHeight } = window;
+    onTestFinished(() => page.viewport(innerWidth, innerHeight));
+    await page.viewport(390, 844);
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    let orders: unknown[] = [];
+    const client = new TillApi("", async () => Response.json(orders));
+    const { el, api, tender } = await atCounter([], "order", {
+      getTill: vi.fn().mockResolvedValue(orderTakingTill),
+      getGuestOrders: client.getGuestOrders.bind(client),
+    });
+    const button = tender.shadowRoot!.querySelector("[data-counter-pay]")!;
+    const review = () => strip(el).node?.shadowRoot?.querySelector("[data-order-strip]");
+    await commands.mouseDownOn("[data-counter-pay]");
+    try {
+      const before = button.getBoundingClientRect();
+      orders = [waiting];
+      await poll(el);
+      expect(review()).toBeNull();
+      expect(button.getBoundingClientRect().toJSON()).toEqual(before.toJSON());
+    } finally {
+      await commands.mouseUp();
+    }
+    await vi.waitFor(() => expect(review()).toBeVisible());
+    expect(api.parkOrder).toHaveBeenCalledOnce();
+    expect(el.shadowRoot!.querySelector("wt-dialog")).toBeNull();
+  });
 
   it("opens the paused dialog, with the waiting sentence, and not the payment window, from the counter's Pay", async () => {
     const { el, api, pay } = await atCounter([UNCONFIRMED]);

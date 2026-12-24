@@ -140,6 +140,8 @@ describe("till-lock-screen", () => {
   });
 
   it("keeps the keys still while typing a PIN", async () => {
+    onTestFinished(resetPage);
+    await pageAt(390, 844);
     const { el } = await mountWidget<TillLockScreen>("till-lock-screen", {
       api: stubApi(),
       deviceId: "till",
@@ -149,6 +151,12 @@ describe("till-lock-screen", () => {
     await flush(el);
     await press(el, "1");
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    const keys = () =>
+      Array.from(query(el, "till-numeric-pad")!.shadowRoot!.querySelectorAll("[data-key]"), (key) =>
+        key.getBoundingClientRect().toJSON(),
+      );
+    const before = keys();
+    expect(before.filter((key) => key.width > 0 && key.height > 0)).toHaveLength(12);
     const buzz = vi.spyOn(navigator, "vibrate").mockReturnValue(false);
     onTestFinished(() => {
       vi.useRealTimers();
@@ -156,6 +164,7 @@ describe("till-lock-screen", () => {
     });
     el.waitingTables = ["Table 12"];
     await flush(el);
+    expect(keys()).toEqual(before);
     expect(query(el, "till-notice-strip")).toBeNull();
     expect(buzz.mock.calls).toEqual([[200]]);
     vi.advanceTimersByTime(19_999);
