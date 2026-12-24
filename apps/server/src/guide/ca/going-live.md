@@ -46,7 +46,7 @@ No canviïs les cartes importades fins que el servidor nou estigui connectat. En
 L’últim pas, **Connecta aquest local**, no es pot desfer. Quan el triïs:
 
 - El servidor de preparació perd l’accés a Cloud.
-- S’eliminen les seves còpies de seguretat a Waitron Cloud.
+- Les seves còpies de seguretat a Waitron Cloud s’eliminen al cap de 30 dies.
 - Els codis QR de les teves cartes deixen de funcionar uns minuts. Després obren les cartes del servidor nou.
 
 Al servidor nou, obre **Sistema → Serveis al núvol**, tria **Connecta’t a Cloud** i després **Obre Cloud**. Inicia sessió amb el compte de Cloud propietari del local, comprova que Cloud mostra el local correcte i tria **Aprobar este local** (en anglès, **Approve this venue**). Si Cloud et demana que verifiquis la identitat, torna a triar-ho després.

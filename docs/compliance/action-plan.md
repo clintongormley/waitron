@@ -48,6 +48,19 @@ Written **2026-07-26**. Plain action list; the reasoning and sources are in
 > MPL 1.1. `deploy/third-party/` ships neither text and its source offer does not name cairo. Ask
 > the legal advisor which licence the image should take cairo under, and whether the image must
 > ship that licence's text and a source offer for cairo.
+>
+> **Open privacy questions, 2026-12-24.** Waitron Cloud keeps the key to the database in the backups
+> a restaurant stores there, so it can read them. Ask the privacy adviser:
+>
+> - Is Waitron Cloud a processor for these copies, and what contract must exist? Ask this with P8
+>   and P11 of the [6 November questions](2026-11-06-adviser-questions.md). Cloud's own
+>   register calls its roles "proposed" and leaves their legal confirmation open, and its backlog
+>   lists the data processing agreement as still to be written.
+> - How must Waitron tell restaurants about a leak at Cloud?
+> - What should the guide say about where Cloud keeps the copies? It tells restaurants that Waitron
+>   does not check where their providers keep data, but Cloud is Waitron's own service, and the
+>   owner decided on 16 November that it uses EU data centres (D8 in the
+>   [15 November answers](2026-11-15-adviser-answers.md)).
 
 ---
 
