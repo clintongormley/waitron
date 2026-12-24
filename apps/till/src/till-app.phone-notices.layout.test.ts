@@ -535,7 +535,9 @@ it.each([768, 1024])("runs the Counter list and its foot to the edges at %s px",
     .shadowRoot!.querySelector("till-counter-floor")!;
   const foot = floor.shadowRoot!.querySelector(".new-order")!.getBoundingClientRect();
 
-  expect.soft(list.top).toBeCloseTo(0, 0);
+  const bar = floor.shadowRoot!.querySelector("wt-top-bar")!.getBoundingClientRect();
+  expect.soft(bar.top).toBeCloseTo(0, 0);
+  expect.soft(list.top).toBeCloseTo(bar.bottom, 0);
   expect.soft(list.left).toBeCloseTo(0, 0);
   expect.soft(list.right).toBeCloseTo(width, 0);
   expect.soft(foot.left).toBeCloseTo(0, 0);
