@@ -1,7 +1,9 @@
-import { seedVenueSettings } from "@waitron/db/testing/seed.js";
+import { kitchenScreenDevice } from "./testing/kitchen-screen-device.js";
+import { seedDeviceProfiles, seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { optionLabels } from "@waitron/menu";
 import { eq } from "drizzle-orm";
 import { republishMenus } from "./testing/publish-menu.js";
+import { routeProductTo } from "./testing/zone-offers.js";
 import { createStation } from "./kitchen.js";
 import { expect, it } from "vitest";
 import { products, withTransaction } from "@waitron/db";
@@ -72,26 +74,81 @@ it("returns the chosen label and extra count per dish with customer wording and 
 
 it("follows kitchen progress through service", async () => {
   const { cfg, coffeeId } = await setupVenue();
-  const { billId, zoneId, item } = await withTransaction(db, async (tx) => {
-    await createStation(tx, { name: "Kitchen", isDefault: true });
+  const { billId, zoneId, item, station } = await withTransaction(db, async (tx) => {
+    const station = await createStation(tx, { name: "Kitchen", isDefault: true });
     const { tabId } = await openPartyTab(tx, cfg, { tableId: await makeTable(tx) });
     await addGroupedRound(tx, cfg, tabId, [{ productId: coffeeId, quantity: "1" }]);
     return {
+      station,
       billId: tabId,
       zoneId: (await tableOffers(tx)).zoneId,
       item: (await ticketItemRows(tx, tabId))[0]!,
     };
   });
   const bill = { billId, number: 1, name: null };
-  const state = () =>
+  const dish = (now = new Date()) =>
     db.withReadTransaction(
-      async (tx) =>
-        (await guestBillBalance(tx, bill, new Date(), zoneId)).courses[0]!.dishes[0]!.state,
+      async (tx) => (await guestBillBalance(tx, bill, now, zoneId)).courses[0]!.dishes[0]!,
     );
+  const now = new Date();
+  await screen(station.id, now);
+  expect(await dish(now)).toMatchObject({ state: "not_started", canChange: true });
+  expect(await dish(new Date(now.getTime() + 180001))).toMatchObject({
+    state: "sent",
+    canChange: false,
+  });
   for (const step of ["preparing", "ready"] as const) {
     await withTransaction(db, (tx) => advanceTicketItem(tx, item.id, step));
-    expect(await state()).toBe(step);
+    expect(await dish()).toMatchObject({ state: step, canChange: false });
   }
   await withTransaction(db, (tx) => serveLine(tx, cfg, billId, 1));
-  expect(await state()).toBe("served");
+  expect(await dish()).toMatchObject({ state: "served", canChange: false });
+});
+
+async function screen(stationId: string, now: Date) {
+  const [profile] = await seedDeviceProfiles(db, {
+    name: stationId,
+    formFactor: "kds",
+    capabilities: ["prepare-orders"],
+  });
+  await kitchenScreenDevice(
+    db,
+    {
+      deviceProfileId: profile!.id,
+      label: stationId,
+      tokenHash: stationId,
+      lastSeenAt: now.toISOString(),
+    },
+    { kind: "station", stationIds: [stationId], zoneIds: null },
+  );
+}
+
+it("shows Sent until the extra's station also has a working screen", async () => {
+  const { cfg, coffeeId } = await setupVenue();
+  const { kitchen, bar, tabId, zoneId } = await withTransaction(db, async (tx) => {
+    const bar = await createStation(tx, { name: "Bar", isDefault: true });
+    const kitchen = await createStation(tx, { name: "Kitchen" });
+    const { listId, productId } = await addExtraList(tx, coffeeId, "Biscuit");
+    await routeProductTo(tx, productId, kitchen.id);
+    await republishMenus(tx);
+    const { tabId } = await openPartyTab(tx, cfg, { tableId: await makeTable(tx) });
+    await addGroupedRound(tx, cfg, tabId, [
+      {
+        productId: coffeeId,
+        quantity: "1",
+        extras: [{ listId, picks: [{ productId, quantity: 1 }] }],
+      },
+    ]);
+    return { kitchen, bar, tabId, zoneId: (await tableOffers(tx)).zoneId };
+  });
+  const now = new Date();
+  const bill = { billId: tabId, name: null, number: 1 };
+  const dish = () =>
+    db.withReadTransaction(
+      async (tx) => (await guestBillBalance(tx, bill, now, zoneId)).courses[0]!.dishes[0]!,
+    );
+  await screen(bar.id, now);
+  expect(await dish()).toMatchObject({ state: "sent", canChange: false });
+  await screen(kitchen.id, now);
+  expect(await dish()).toMatchObject({ state: "not_started", canChange: true });
 });
