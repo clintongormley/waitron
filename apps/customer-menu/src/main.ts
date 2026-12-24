@@ -4,7 +4,14 @@ import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-re
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { html, render } from "lit";
 import { formMessage, formMessageStyles } from "@waitron/ui-core/components/wt-form-actions";
-import { receivedOrder, type OrderView } from "./collection-received.js";
+import {
+  callRestaurant,
+  focusCancel,
+  cancelledOrder,
+  cancelCollection,
+  receivedOrder,
+  type OrderView,
+} from "./collection-received.js";
 import { collectionValue, saveCollectionValue, sendCollection } from "./collection-send.js";
 import {
   checkoutFor,
@@ -106,7 +113,7 @@ function paymentReturn(
   else void refresh();
 }
 
-export function mountCustomerMenu(doc: Document): void {
+export function mountCustomerMenu(doc: Document, previousOrder?: string): void {
   const data = doc.getElementById("customer-menu-data")?.textContent;
   const main = doc.getElementById("customer-menu");
   if (!data || !main) return;
@@ -138,12 +145,12 @@ export function mountCustomerMenu(doc: Document): void {
       .catch(() => snapshot)
       .then((selected) => {
         if (!main.isConnected) return;
-        if (hash !== location.hash) mountCustomerMenu(doc);
-        else showMenu(doc, main, selected);
+        if (hash !== location.hash) mountCustomerMenu(doc, previousOrder);
+        else showMenu(doc, main, selected, false, undefined, previousOrder);
       });
     return;
   }
-  showMenu(doc, main, snapshot);
+  showMenu(doc, main, snapshot, false, undefined, previousOrder);
 }
 
 function showMenu(
@@ -152,6 +159,7 @@ function showMenu(
   snapshot: CustomerMenuSnapshot,
   unanswered = false,
   refusal?: Response,
+  previousOrder?: string,
 ) {
   const { address, order, menu, defaultLanguage, cloudOrigin } = snapshot;
   const page = doc.createElement("customer-menu-page");
@@ -169,7 +177,9 @@ function showMenu(
       const { text, language } = guestMenuWords(menu.language, defaultLanguage);
       const panel = doc.createElement("section");
       panel.lang = language;
-      const key = collectionValue("collection-order-key");
+      const currentOrder = collectionValue("collection-order-key");
+      const key = previousOrder ?? currentOrder;
+      const backLabel = previousOrder && currentOrder ? text.yourOrder : text.backToMenu;
       const loading = () =>
         watchFirstRead((stage) => {
           if (!panel.isConnected) return;
@@ -211,15 +221,35 @@ function showMenu(
         void check();
         return;
       }
-      if (!key && savedOrder && !sessionStorage.getItem("collection-pending")) {
+      const reopenOrder = (label: string, open: () => void) => {
         const reopen = doc.createElement("wt-button");
         reopen.slot = "header-actions";
-        reopen.textContent = text.yourOrder!;
-        reopen.addEventListener("click", () => {
-          sessionStorage.setItem("collection-order-key", savedOrder);
-          showMenu(doc, main, snapshot);
-        });
+        reopen.textContent = label;
+        reopen.addEventListener("click", open);
         page.append(reopen);
+      };
+      const owed = "collection-owed:";
+      const earlierOrders = () => {
+        try {
+          for (const entry of Object.keys(sessionStorage)) {
+            if (!entry.startsWith(owed)) continue;
+            const earlier = entry.slice(owed.length);
+            if (earlier === (key ?? savedOrder)) continue;
+            reopenOrder(text.yourOrder + " " + sessionStorage.getItem(entry), () =>
+              showMenu(doc, main, snapshot, false, undefined, earlier),
+            );
+          }
+        } catch {
+          // A browser blocking storage can still show the menu.
+        }
+      };
+      if (!key && !collectionValue("collection-pending")) {
+        if (savedOrder)
+          reopenOrder(text.yourOrder!, () => {
+            sessionStorage.setItem("collection-order-key", savedOrder);
+            showMenu(doc, main, snapshot);
+          });
+        earlierOrders();
       }
       const orderSummary = (
         saved: { name: string; email: string; summary?: string; dishes?: string[] },
@@ -237,12 +267,14 @@ function showMenu(
           <wt-input readonly label=${text.collectionName!} .value=${saved.name}></wt-input>
           <wt-input readonly label=${text.receiptEmail!} .value=${saved.email}></wt-input> `;
       if (key) {
-        sessionStorage.removeItem("collection-menu-order");
+        if (!previousOrder) sessionStorage.removeItem("collection-menu-order");
         panel.className = "collection-status";
         const stopLoading = loading();
         page.append(panel);
         let zone: string | undefined;
         const back = (recoverable: boolean) => {
+          if (!recoverable) sessionStorage.removeItem(owed + key);
+          if (previousOrder) return showMenu(doc, main, snapshot);
           const checkout = checkoutFor(key);
           if (checkout?.entries) {
             const { name, email, time } = checkout;
@@ -460,8 +492,104 @@ function showMenu(
             if (panel.isConnected && waiting) showPayment();
           }
         }
+        let cutoff: number | undefined;
+        let asking = false;
+        let cancelling = false;
+        let cancelError = "";
+        let cancelPhone: string | null | undefined;
+        let progress: OrderView["progress"];
+        let refusalRead = 0;
+        let submissionId: string | undefined;
+        const showCancelled = (view: OrderView) => {
+          stopLoading();
+          window.clearTimeout(cutoff);
+          const previous = panel.querySelector("h2");
+          const due =
+            view.number != null &&
+            (!!view.refundDeclined || (!view.refunded && !view.refundedCash));
+          if (due) saveCollectionValue(owed + key, String(view.number));
+          else sessionStorage.removeItem(owed + key);
+          render(
+            cancelledOrder(view, language, { ...text, backToMenu: backLabel! }, () => back(due)),
+            panel,
+          );
+          const heading = panel.querySelector("h2");
+          if (heading !== previous) heading?.focus();
+        };
+        function showReceived(view: OrderView) {
+          if (progress !== view.progress && applied !== refusalRead) cancelError = "";
+          progress = view.progress;
+          const canCancel =
+            view.cancelUntil &&
+            Date.parse(view.at) < Date.parse(view.cancelUntil) &&
+            cancelError !== "cannotCancel";
+          const closed = asking && !canCancel;
+          if (!canCancel) {
+            asking = false;
+            if (closed || cancelError === "checkFailed") cancelError = "cannotCancel";
+          }
+          const ask = (value: boolean) => {
+            asking = value;
+            cancelError = "";
+            showReceived(view);
+            if (value) panel.querySelector<HTMLElement>(".cancel-question")?.focus();
+            else void focusCancel(panel);
+          };
+          const send = async () => {
+            if (cancelling) return;
+            applied = ++issued;
+            cancelling = true;
+            showReceived(view);
+            const result = await cancelCollection(
+              key!,
+              (submissionId ??= crypto.randomUUID()),
+            ).catch(() => ({ message: "checkFailed", phone: null }));
+            cancelling = asking = false;
+            if (!panel.isConnected) return;
+            if ("state" in result) return showCancelled(result);
+            cancelError = result.message;
+            cancelPhone = result.phone;
+            showReceived(view);
+            void focusCancel(panel);
+            refusalRead = issued + 1;
+            void refresh();
+          };
+          render(
+            html`${receivedOrder(view, zone!, language, text)}
+            ${
+              canCancel || cancelError
+                ? html` <style>
+                      ${formMessageStyles.cssText}
+                    </style>
+                    <wt-foot-button-bar class="cancel-actions">
+                      ${cancelError ? formMessage(text[cancelError]!, "message") : ""}
+                      ${cancelError === "cancelFailed" ? callRestaurant(cancelPhone, text.callRestaurant!) : ""}
+                      ${
+                        asking
+                          ? html` <b class="cancel-question" tabindex="-1" slot="message"
+                                >${text.cancelQuestion}</b
+                              >
+                              <wt-button ?disabled=${cancelling} @click=${() => ask(false)}
+                                >${text.keepOrder}</wt-button
+                              >
+                              <wt-button ?loading=${cancelling} @click=${send}
+                                >${text.confirmCancel}</wt-button
+                              >`
+                          : canCancel
+                            ? html`<wt-button @click=${() => ask(true)}
+                                >${text.cancelOrder}</wt-button
+                              >`
+                            : ""
+                      }
+                    </wt-foot-button-bar>`
+                : ""
+            }`,
+            panel,
+          );
+          if (closed) panel.querySelector("h2")?.focus();
+        }
         const refresh = watchPage(page, async (lifetime) => {
-          if (paying) return;
+          if (paying || cancelling) return;
           const sequence = ++issued;
           const signal = AbortSignal.any([lifetime, AbortSignal.timeout(10000)]);
           const current = () => {
@@ -476,9 +604,10 @@ function showMenu(
             if (!current()) return;
             stopLoading();
             waiting = false;
+            window.clearTimeout(cutoff);
             render(
               html`<p role="status">${message}</p>
-                ${reason === "retry" && ++failures === 1 ? null : html`<wt-button @click=${() => back(reason !== "ended")}>${text.backToMenu}</wt-button>`}`,
+                ${reason === "retry" && ++failures === 1 ? null : html`<wt-button @click=${() => back(reason !== "ended")}>${backLabel}</wt-button>`}`,
               panel,
             );
           };
@@ -518,7 +647,7 @@ function showMenu(
               menu.languages.includes(view.language)
             ) {
               history.replaceState(null, "", languagePath(view.language));
-              mountCustomerMenu(doc);
+              mountCustomerMenu(doc, previousOrder);
               return;
             }
             failures = 0;
@@ -532,7 +661,15 @@ function showMenu(
               latest?.state === "stopped"
             )
               return back(false);
-            if (view.state === "cancelled") return unavailable(text.orderCancelled, "ended");
+            if (
+              (view.state === "received" || view.state === "cancelled") &&
+              view.venue?.name &&
+              page.collectionVenue !== view.venue.name
+            ) {
+              page.collectionVenue = view.venue.name;
+              page.requestUpdate();
+            }
+            if (view.state === "cancelled") return showCancelled(view);
             if (view.state === "expired") return unavailable(text.orderExpired, "ended");
             if (view.state === "waiting_for_payment") {
               waiting = !!view.payBy && Date.parse(view.at) < Date.parse(view.payBy);
@@ -564,15 +701,22 @@ function showMenu(
               const live = await fetch("/_order/api/live/collect", { signal, cache: "no-store" });
               if (!live.ok) return unavailable();
               zone = ((await live.json()) as CollectionAvailability).timeZone;
+              if (zone && current()) earlierOrders();
             }
             if (!zone) return unavailable();
             if (!current()) return;
-            if (page.collectionVenue !== view.venue.name) {
-              page.collectionVenue = view.venue.name;
-              page.requestUpdate();
-            }
             stopLoading();
-            render(receivedOrder(view, zone, language, text), panel);
+            window.clearTimeout(cutoff);
+            if (view.cancelUntil && Date.parse(view.at) < Date.parse(view.cancelUntil)) {
+              cutoff = window.setTimeout(
+                () => {
+                  view.cancelUntil = null;
+                  if (panel.isConnected && !cancelling) showReceived(view);
+                },
+                Date.parse(view.cancelUntil) - Date.parse(view.at),
+              );
+            }
+            showReceived(view);
             if (!confirmed) panel.querySelector("h2")?.focus();
             confirmed = true;
           } catch {
@@ -621,7 +765,7 @@ function showMenu(
     if (!page.querySelector(".collection-status")) watchAvailability(page, order, main, refusal);
     const changeLanguage = () => {
       const language = location.hash.slice(1).split("/")[0] || defaultLanguage;
-      if (language !== menu.language) mountCustomerMenu(doc);
+      if (language !== menu.language) mountCustomerMenu(doc, previousOrder);
     };
     page.addController({
       hostConnected: () => window.addEventListener("hashchange", changeLanguage),

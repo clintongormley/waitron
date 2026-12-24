@@ -164,6 +164,21 @@ body {
   align-items: center;
   min-block-size: var(--wt-tap-min);
 }
+.collection-status:has(.cancel-actions) {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  margin-block-end: 0;
+}
+.cancel-actions wt-button[variant="secondary"] {
+  --wt-action-text: var(--wt-color-primary-text);
+  --wt-action-border-color: var(--wt-color-primary-text);
+}
+.cancel-question {
+  font-size: var(--wt-text-control-font-size);
+  font-weight: var(--wt-font-weight-bold);
+  outline: none;
+}
 .collection-status:has(.retry-time) {
   display: flex;
   flex-direction: column;
