@@ -3249,3 +3249,27 @@ it("checks a pending card refund by refund id without submitting another payment
     ["/management-api/orders/bill%2F1/refunds/refund%2F3/resolve", "POST", undefined],
   ]);
 });
+
+it("returns a kept tip without requesting a refund of the meal", async () => {
+  const fetchImpl = vi.fn().mockResolvedValueOnce(jsonResponse({}));
+  const api = new DashboardApi("", fetchImpl);
+  await api.refundOrderOverpayment("bill", "card", {
+    submissionId: "key",
+    keptTip: true,
+    tipAmount: "3.00",
+    reason: "Tip",
+  });
+  expect(callsOf(fetchImpl)).toEqual([
+    [
+      "/management-api/orders/bill/payments/card/refunds",
+      "POST",
+      {
+        submissionId: "key",
+        keptTip: true,
+        appliedAmount: "0.00",
+        tipAmount: "3.00",
+        reason: "Tip",
+      },
+    ],
+  ]);
+});
