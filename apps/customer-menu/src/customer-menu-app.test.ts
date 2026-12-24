@@ -1759,16 +1759,37 @@ it("keeps the basket locked until Menu gets a confirmed stop", async () => {
         payBy: "2026-12-24T11:01:00Z",
       });
     if (url === "/_order/api/payments" || url === endpoint + "/stop")
-      return Response.json({ payment: { paymentId, state, declined: true, payUrl: "#en" } });
+      return Response.json({ payment: { paymentId, state, declined: true, payUrl: "#en/card" } });
     if (url === endpoint) return Response.json({ version: 1, state, declined: true });
     return respond(url, init);
   });
   await page.getByRole("button", { name: /Pay.*6/ }).click();
+  await expect.poll(() => location.hash).toBe("#en/card");
+  history.replaceState(null, "", "/_order/collect");
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  mountCustomerMenu(document);
   await expect.element(page.getByText("The payment didn't go through")).toBeVisible();
   expect.soft(document.activeElement?.textContent).toBe("Your order");
   expect(main.textContent).not.toContain("Waiting for payment");
   await userEvent.keyboard("{Shift}");
   expect(getComputedStyle(document.activeElement!).outlineStyle).toBe("none");
+  await page.getByRole("button", { name: /Pay.*6.50/ }).click();
+  await expect.poll(() => location.hash).toBe("#en/card");
+  const spinner = () => main.querySelector("wt-foot-button-bar wt-button[loading]");
+  expect.soft(spinner()).not.toBeNull();
+  const checks = () => read.mock.calls.filter(([url]) => url === endpoint).length;
+  const before = checks();
+  await vi.advanceTimersByTimeAsync(10000);
+  expect(checks()).toBe(before + 1);
+  expect.soft(spinner()).not.toBeNull();
+  expect.soft(main.textContent).not.toContain("The payment didn't go through");
+  history.replaceState(null, "", "/_order/collect");
+  window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
+  document.dispatchEvent(new Event("visibilitychange"));
+  await expect.element(page.getByText("The payment didn't go through")).toBeVisible();
   await expect.element(page.getByText("1 × Roast pepper")).toBeVisible();
   await expect.element(page.getByRole("button", { name: /Pay.*6.50/ })).toBeVisible();
   await expect.element(page.getByRole("textbox", { name: /Name/ })).toHaveValue("Sam");
@@ -2285,7 +2306,15 @@ it("opens only public payment status in another collection tab while the bank is
     .mockImplementationOnce(
       () => new Promise((resolve) => setTimeout(() => resolve(Response.error()), 500)),
     )
-    .mockResolvedValueOnce(Response.json({ version: 1, state: "waiting", declined: false }))
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) =>
+          setTimeout(
+            () => resolve(Response.json({ version: 1, state: "waiting", declined: false })),
+            500,
+          ),
+        ),
+    )
     .mockRejectedValueOnce(new Error("offline"))
     .mockResolvedValueOnce(Response.json({ version: 1, state: "stopped", declined: false }));
   const main = openMenu(
@@ -2297,10 +2326,15 @@ it("opens only public payment status in another collection tab while the bank is
     { order: { place: "collect", label: "Collection" } },
   );
   await vi.advanceTimersByTimeAsync(300);
-  expect.soft(main.querySelector("wt-placeholder")).toBeTruthy();
+  expect.soft(main.querySelector("customer-menu-page wt-placeholder")).toBeTruthy();
   await vi.advanceTimersByTimeAsync(200);
   expect(main.textContent).toContain("Order status unavailable");
-  await vi.advanceTimersByTimeAsync(2000);
+  const message = main.querySelector("customer-menu-page [role=status]");
+  expect.soft(message).toBeTruthy();
+  await vi.advanceTimersByTimeAsync(2300);
+  expect.soft(message?.isConnected).toBe(true);
+  expect.soft(main.textContent).toContain("Order status unavailable");
+  await vi.advanceTimersByTimeAsync(200);
   await expect.poll(() => main.textContent).toContain("Waiting for payment");
   expect(main.querySelector("customer-menu-page")).toBeTruthy();
   expect(main.querySelector("customer-menu-page")!.shadowRoot!.querySelector(".dish")).toBeNull();

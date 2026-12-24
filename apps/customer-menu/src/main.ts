@@ -182,24 +182,30 @@ function showMenu(
         });
       if (!key && hasOtherPayment()) {
         const stopLoading = loading();
-        main.replaceChildren(panel);
-        void checkOtherPayment()
-          .finally(stopLoading)
-          .then((other) => {
-            if (!main.isConnected) return;
+        panel.className = "collection-status payment-return";
+        page.append(panel);
+        main.replaceChildren(page);
+        async function check() {
+          if (!panel.isConnected) return;
+          try {
+            const other = await checkOtherPayment();
+            if (!panel.isConnected) return;
             if (other) paymentReturn(main, other, true, snapshot);
             else showMenu(doc, main, snapshot, unanswered, refusal);
-          })
-          .catch((error: unknown) => {
-            const message = doc.createElement("p");
-            message.role = "status";
-            message.textContent =
-              error instanceof PaymentPending ? text.waitingForPayment! : text.statusUnavailable!;
-            main.replaceChildren(message);
-            window.setTimeout(() => {
-              if (message.isConnected) showMenu(doc, main, snapshot, unanswered, refusal);
-            }, 2000);
-          });
+          } catch (error) {
+            if (!panel.isConnected) return;
+            render(
+              html`<p role="status">
+                ${error instanceof PaymentPending ? text.waitingForPayment : text.statusUnavailable}
+              </p>`,
+              panel,
+            );
+            window.setTimeout(() => void check(), 2000);
+          } finally {
+            stopLoading();
+          }
+        }
+        void check();
         return;
       }
       const savedOrder = collectionValue("collection-menu-order");
@@ -253,6 +259,13 @@ function showMenu(
         let paying = false;
         let opening = false;
         let navigating = false;
+        const leftPage = () => {
+          if (navigating) navigating = opening = false;
+        };
+        page.addController({
+          hostConnected: () => window.addEventListener("pagehide", leftPage),
+          hostDisconnected: () => window.removeEventListener("pagehide", leftPage),
+        });
         let retrying = false;
         let failed = false;
         let waiting = false;
@@ -401,7 +414,7 @@ function showMenu(
             if (!stop && result.state === "waiting" && result.payUrl) {
               sessionStorage.setItem("collection-language:" + result.paymentId, menu.language);
               location.assign(result.payUrl);
-              if (!result.declined) navigating = opening = true;
+              navigating = opening = true;
             }
             if (stop || payment.state === "stopped") {
               waiting = false;
@@ -477,7 +490,7 @@ function showMenu(
               payment = latest;
               if (
                 !waiting ||
-                latest?.declined ||
+                (latest?.declined && !navigating) ||
                 (latest && latest.state !== "starting" && latest.state !== "waiting")
               )
                 opening = false;
