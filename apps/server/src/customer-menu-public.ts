@@ -45,7 +45,8 @@ const PREVIEW_CHOICE_MIN_WIDTH = 300;
 const REPORT_LINK_STYLE = `
 .report-link { display: flex; align-items: center; inline-size: fit-content; min-block-size: var(--wt-tap-min); margin-block-start: var(--wt-space-5); color: var(--wt-color-text-muted); font-size: var(--wt-font-size-sm); }
 `;
-export type PaymentPress = { submissionId: string; expectedTotal: string } | { paymentId: string };
+export type PaymentPress =
+  { submissionId: string; expectedTotal: string } | { paymentId: string; leave?: true };
 export type PaymentStatus = {
   state: "starting" | "waiting" | "paid" | "stopped" | "refunded";
   declined: boolean;
@@ -69,7 +70,12 @@ function object(value: unknown): value is Record<string, unknown> {
 
 function collectionPress(body: unknown, stopId: string | undefined): PaymentPress | undefined {
   if (!object(body)) return;
-  if (stopId) return Object.keys(body).length === 0 ? { paymentId: stopId } : undefined;
+  if (stopId) {
+    if (!Object.keys(body).length) return { paymentId: stopId };
+    if (Object.keys(body).length === 1 && body.leave === true)
+      return { paymentId: stopId, leave: true };
+    return;
+  }
   const { submissionId, collection } = body;
   if (
     Object.keys(body).length !== 2 ||

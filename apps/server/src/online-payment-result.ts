@@ -328,9 +328,16 @@ async function abandonOrAlert(tx: Transaction, eligible: SQL, now: Date) {
 }
 
 export function expiredOrder(tx: Transaction, now: Date) {
+  return and(releasableOrder(tx), paymentDue(tx, now))!;
+}
+
+export async function leaveCollection(tx: Transaction, id: string, now: Date) {
+  await abandonOrAlert(tx, and(eq(workingOrders.id, id), releasableOrder(tx))!, now);
+}
+
+function releasableOrder(tx: Transaction) {
   return and(
     eq(workingOrders.beforeRestore, false),
-    paymentDue(tx, now),
     notExists(
       tx
         .select({ id: payments.id })

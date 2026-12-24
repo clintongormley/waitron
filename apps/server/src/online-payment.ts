@@ -9,6 +9,7 @@ import {
   recoverCheckout,
   requestCheckoutCancellation,
   releaseCheckout,
+  leaveCollection,
   onlinePaymentDue,
   saveCheckoutResult,
 } from "./online-payment-result.js";
@@ -545,6 +546,10 @@ export function collectionPaymentWriter(
       return null;
     const status = await collectionPaymentReader(deps.db)(row.paymentId);
     if (!status) return null;
+    if (!start && press.leave && status.state === "stopped")
+      await withTransaction(deps.db, (tx) =>
+        leaveCollection(tx, workingOrderId, deps.clock.now().instant),
+      );
     const amount = centsToDecimal(row.amount);
     const pending = result?.state === "pending" ? result : null;
     return {

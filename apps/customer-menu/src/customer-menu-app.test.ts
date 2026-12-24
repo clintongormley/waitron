@@ -2432,7 +2432,7 @@ it("keeps the basket locked until Menu gets a confirmed stop", async () => {
   await expect.element(page.getByRole("textbox", { name: /Email/ })).toHaveValue("sam@example.org");
 });
 
-it.each(["stopped", "expired", "paid", "waiting", "pending stop", "pending retry"])(
+it.each(["leave", "stopped", "expired", "paid", "waiting", "pending stop", "pending retry"])(
   "checks the order during checkout (%s)",
   async (outcome) => {
     atPath("/_order/collect");
@@ -2457,7 +2457,7 @@ it.each(["stopped", "expired", "paid", "waiting", "pending stop", "pending retry
     let pressed = false;
     const read = vi.spyOn(window, "fetch").mockImplementation(async (url) => {
       const state =
-        outcome === "stopped"
+        outcome === "stopped" || outcome === "leave"
           ? "stopped"
           : !pressed
             ? "waiting"
@@ -2475,7 +2475,7 @@ it.each(["stopped", "expired", "paid", "waiting", "pending stop", "pending retry
         return Response.json({
           payment: {
             paymentId,
-            state: outcome === "expired" ? "stopped" : outcome,
+            state: outcome === "expired" || outcome === "leave" ? "stopped" : outcome,
             declined: false,
             payUrl: null,
           },
@@ -2483,8 +2483,8 @@ it.each(["stopped", "expired", "paid", "waiting", "pending stop", "pending retry
       }
       if (url === "/_order/api/order")
         return Response.json(
-          pressed && outcome === "expired"
-            ? { state: "expired" }
+          pressed && (outcome === "expired" || outcome === "leave")
+            ? { state: outcome === "leave" ? "cancelled" : "expired" }
             : {
                 state: "waiting_for_payment",
                 at: "2026-12-24T11:00:00Z",
@@ -2522,6 +2522,17 @@ it.each(["stopped", "expired", "paid", "waiting", "pending stop", "pending retry
         .toBe(true);
       return;
     }
+    if (outcome === "leave") {
+      await expect.element(page.getByRole("button", { name: /Pay.*6/ })).toBeVisible();
+      expect(read.mock.calls.some(([url]) => url === endpoint + "/stop")).toBe(false);
+      await page.getByRole("button", { name: "Menu", exact: true }).click();
+      expect(read).toHaveBeenCalledWith(
+        endpoint + "/stop",
+        expect.objectContaining({ body: JSON.stringify({ leave: true }) }),
+      );
+      await expect.poll(() => sessionStorage.getItem("collection-order-key")).toBeNull();
+      return;
+    }
     if (outcome !== "stopped") {
       await expect
         .poll(() => main.textContent, { timeout: 1000 })
@@ -2532,7 +2543,7 @@ it.each(["stopped", "expired", "paid", "waiting", "pending stop", "pending retry
       expect(read).toHaveBeenCalledWith(endpoint + "/stop", {
         method: "POST",
         signal: expect.any(AbortSignal),
-        body: "{}",
+        body: JSON.stringify({ leave: true }),
         headers: { Authorization: "Bearer private", "Content-Type": "application/json" },
       });
     }

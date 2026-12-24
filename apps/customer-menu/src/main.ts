@@ -300,7 +300,7 @@ function showMenu(
               icon="chevron-left"
               ?disabled=${(opening && paying) || (!refused && !changed && !stopped && !checkout.paymentId)}
               ?loading=${paying && !opening}
-              @click=${() => (refused ? back(false) : changed || stopped ? back(true) : act(true))}
+              @click=${() => (refused ? back(false) : changed ? back(true) : act(true))}
               >${text.menu}</wt-button
             >`;
             render(
@@ -526,6 +526,12 @@ function showMenu(
             waiting = false;
             if (view.state === "expired" || view.state === "cancelled" || view.state === "received")
               void releaseUnanswered(key);
+            if (
+              view.state === "cancelled" &&
+              checkoutFor(key)?.stopping &&
+              latest?.state === "stopped"
+            )
+              return back(false);
             if (view.state === "cancelled") return unavailable(text.orderCancelled, "ended");
             if (view.state === "expired") return unavailable(text.orderExpired, "ended");
             if (view.state === "waiting_for_payment") {
@@ -536,7 +542,10 @@ function showMenu(
                 else render(html`<p role="status">${text.waitingForPayment}</p>`, panel);
                 return;
               }
-              if (latest?.state === "stopped" && checkoutFor(key)?.stopping) return back(false);
+              if (latest?.state === "stopped" && checkoutFor(key)?.stopping) {
+                if (payment?.state === "stopped") return back(false);
+                return act(true);
+              }
               payment = latest;
               if (
                 !waiting ||

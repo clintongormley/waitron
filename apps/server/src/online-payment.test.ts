@@ -1793,10 +1793,18 @@ it("binds Pay and Stop to the collection key even when two orders use the same s
     error: { code: "submission.id_reused" },
   });
   expect(initiate).toHaveBeenCalledTimes(1);
+  const leave = { ...stop, leave: true } as const;
+  cancel.mockResolvedValueOnce("unresolved");
+  expect(await write(first, leave, origin)).toMatchObject({ payment: { state: "waiting" } });
+  expect(await orderState(a.workingOrderId)).toBe("open");
   expect(await write(first, stop, origin)).toMatchObject({
     payment: { ...stop, state: "stopped", payUrl: null },
   });
   expect(cancel).toHaveBeenCalledWith(page.checkoutId);
+  expect(await orderState(a.workingOrderId)).toBe("open");
+  expect(await write(first, leave, origin)).toMatchObject({ payment: { state: "stopped" } });
+  expect(await orderState(a.workingOrderId)).toBe("abandoned");
+  expect(await orderState(b.workingOrderId)).toBe("open");
 });
 
 it("answers a collection press with the corrected total or the pending payment, without another checkout", async () => {

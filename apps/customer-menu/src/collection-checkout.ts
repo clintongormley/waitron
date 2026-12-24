@@ -130,7 +130,7 @@ export async function stopPayment(key: string, id: string) {
   sessionStorage.setItem(storage, JSON.stringify({ ...checkoutFor(key), stopping: true }));
   const response = await postCollection(
     "/_order/api/payments/" + encodeURIComponent(id) + "/stop",
-    "{}",
+    JSON.stringify({ leave: true }),
     key,
   );
   if (!response.ok) throw response;

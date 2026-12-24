@@ -1464,7 +1464,13 @@ it("accepts collection payment presses only from the public site with the order 
   const refused = await post({});
   expect(refused.status).toBe(409);
   expect(await refused.json()).toEqual({ error });
-  for (let i = 3; i < 20; i++) expect((await post({})).status).toBe(200);
+  expect((await post({ body: JSON.stringify({ leave: true }) }, stop)).status).toBe(200);
+  expect(writePayment).toHaveBeenLastCalledWith(
+    "key-123456789012",
+    { paymentId, leave: true },
+    origin,
+  );
+  for (let i = 4; i < 20; i++) expect((await post({})).status).toBe(200);
   expect((await post({})).status).toBe(429);
   expect(
     (await post({ headers: { ...headers, authorization: "Bearer Key-123456789012" } })).status,
