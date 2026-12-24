@@ -2,6 +2,7 @@ import {
   deletePendingDiscounts,
   placeLineDiscounts,
   readPendingDiscounts,
+  recordDiscountTakenOff,
   setDiscountTotal,
   type PendingDiscount,
 } from "@waitron/adjustments";
@@ -183,8 +184,9 @@ function extrasByKey(rows: readonly ExtraRow[], dishOf: (extra: ExtraRow) => str
  * whose dish keeps its price. An amount whose dish's price changes is asked about as the whole
  * discount given with it (its rows sharing `given_together`, but for those on lines the save
  * deletes, which go with them), under the id of its first row: keep leaves it as it was, remove
- * deletes every row of it, and edit shares a new total, no more than it was, over its rows by what
- * each held. A save is refused, checked in this order and before any held discount is written,
+ * deletes every row of it, and records it taken off when a receipt had it, and edit shares a new
+ * total, no more than it was, over its rows by what each held. A save is refused, checked in this
+ * order and before any held discount is written,
  * `adjustment.amount_on_changed_dish` naming every discount it leaves unanswered, then
  * `authorization.not_permitted` for a remove or an edit by someone who may not give discounts,
  * unless `approverId` may approve them, then `adjustment.exceeds_amount` for an edit above that
@@ -362,6 +364,14 @@ export async function carryChangedDishDiscounts(
     for (const { rows, cents } of edits) await setDiscountTotal(tx, rows, cents);
     await deletePendingDiscounts(tx, removed);
     for (const { discountId, from, total, left } of gone) {
+      if (left === null)
+        await recordDiscountTakenOff(
+          tx,
+          orderId,
+          pending.get(discountId)!,
+          operatorId!,
+          approvedBy,
+        );
       await recordActivity(tx, {
         ...(at === undefined ? {} : { at: new Date(at) }),
         kind: "discount.removed",

@@ -18,7 +18,6 @@ import {
 } from "@waitron/shared";
 import { applyAdjustment } from "../adjustments-apply.js";
 import { readBillEditState } from "../bill-editing.js";
-import { reopenBill } from "../bill-reopen.js";
 import { changeSinceLastClose, type ReopenedBillChange } from "../bill-reopen-change.js";
 import { closeReopenedBill } from "../bill-reopen-close.js";
 import { readOrderRevision } from "../working-order-context.js";
@@ -28,6 +27,7 @@ import { printOrderForTest } from "./issue-order.js";
 import { addTabRound } from "./order-writer-fixture.js";
 import { inTx, seatWithNoAllergies } from "./party-venue.js";
 import { publishWorkingMenu } from "./publish-menu.js";
+import { reopenBillAsTill } from "./reopen-bill.js";
 import { setupSetMenuSpecVenue, specDeps, type SpecVenue } from "./set-menu-spec-fixture.js";
 import { offerProducts } from "./zone-offers.js";
 
@@ -149,7 +149,7 @@ export function reopenBills(current: () => ReopenVenue) {
 
   function reopen(billId: string): Promise<unknown> {
     return run(async (tx) =>
-      reopenBill(
+      reopenBillAsTill(
         tx,
         specDeps(current().spec),
         venue().cfg,
@@ -170,8 +170,8 @@ export function reopenBills(current: () => ReopenVenue) {
     );
   }
 
-  /** Comps the whole of the bill's dish named `name`, or takes 10% off the whole bill. */
-  async function discount(billId: string, name: Dish | null): Promise<void> {
+  /** Comps the whole of the bill's dish named `name`, or takes `percentBp` off the whole bill. */
+  async function discount(billId: string, name: Dish | null, percentBp = 1000): Promise<void> {
     const line = (await linesOfBill(billId)).find((row) => row.name === name);
     await run(async (tx) =>
       applyAdjustment(
@@ -188,7 +188,7 @@ export function reopenBills(current: () => ReopenVenue) {
             ? {
                 reasonId: await reasonIdOf(tx, COMP_BILL_REASON),
                 action: "discount_percent",
-                percentBp: 1000,
+                percentBp,
               }
             : { reasonId: await reasonIdOf(tx, GIVE_AWAY_REASON), action: "comp" }),
           note: null,

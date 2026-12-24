@@ -1926,6 +1926,7 @@ Open point 2 (AEAT refuses case (l) → hold fix 2, ask the owner; fix 1 and 2b.
 - `withReceiptDiscountsHeldOnRefusal` (`split-after-print-discounts.ts`): when a payment is refused
   `adjustment.no_longer_applies`, the receipt's discounts are held again in a transaction of their own and
   the payment runs once more, so the refusal names discounts Remove can take.
+  Removed on 23 December 2026 (A2295): a reopened bill holds its receipt's discounts already.
 - Pay for items keeps the copy route (`reopenIfPrinted`, `pay-for-items.ts`) for a printed bill whose
   move would break one of its discounts or take a dish below the goodwill given back on it, found by a
   trial run that is undone (`breaksInPlace`), and for an earlier day's printed bill paid by someone

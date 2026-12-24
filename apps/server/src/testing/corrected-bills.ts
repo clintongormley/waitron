@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { expect } from "vitest";
-import { listAdjustmentReasons } from "@waitron/adjustments";
+import { listAdjustmentReasons, readPendingDiscounts } from "@waitron/adjustments";
 import { recordCustomerReissue, recordReissue } from "@waitron/core";
 import {
   persons,
@@ -18,7 +18,6 @@ import { saleId as brandSaleId, seriesId as brandSeriesId } from "@waitron/share
 import { readBillBalance } from "../bill-balance.js";
 import { readBillEditState } from "../bill-editing.js";
 import { closeReopenedBill } from "../bill-reopen-close.js";
-import { reopenBill } from "../bill-reopen.js";
 import type { GiveBackLine } from "../give-back-read.js";
 import { payForItems, previewPayForItems, type ItemPick } from "../pay-for-items.js";
 import { mountTillApi } from "../till-api.js";
@@ -34,6 +33,7 @@ import { placeGroups } from "./group-submit-fixture.js";
 import { LIGHTHOUSE } from "./moved-deferred-invoice.js";
 import { setOrderInvoiceChoice } from "./order-writer-fixture.js";
 import { inTx, seatWithNoAllergies, type PartyVenue } from "./party-venue.js";
+import { reopenBillAsTill } from "./reopen-bill.js";
 import { sessionCookieForTest } from "./session-device.js";
 import {
   addSpecDish,
@@ -241,10 +241,10 @@ export function correctedBills(current: () => CorrectedBillVenue) {
 
     async removeDiscounts({ tabId }: Bill): Promise<void> {
       const { app, cookie, venue } = current();
-      for (const { id } of venue.db.all<{ id: string }>(
-        sql`select id from bill_discounts where working_order_id = ${tabId} order by rowid`,
-      )) {
-        const path = `/api/working-orders/${tabId}/discounts/${id}`;
+      for (;;) {
+        const [held] = await inTx(venue, (tx) => readPendingDiscounts(tx, [tabId]));
+        if (held === undefined) return;
+        const path = `/api/working-orders/${tabId}/discounts/${held.id}`;
         const removed = await send(app, cookie, "DELETE", path, {
           submissionId: randomUUID(),
           expectedRevision: await inTx(venue, (tx) => readOrderRevision(tx, tabId)),
@@ -302,7 +302,7 @@ export function correctedBills(current: () => CorrectedBillVenue) {
     reopen(bill: Bill) {
       const { venue } = current();
       return inTx(venue, async (tx) =>
-        reopenBill(
+        reopenBillAsTill(
           tx,
           deps(),
           venue.cfg,

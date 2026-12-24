@@ -83,13 +83,11 @@ import "./errors.js";
 /** How a reopening was closed, as `bill_reopenings.closed_how` records it. */
 export type ReopenCloseHow = "unchanged" | "printed" | "emailed" | "day_close" | "split";
 
-/** How a payment closes the reopened bills its dishes came from. */
+/** How a reopened bill closes, and with it the reopened bills its dishes came from. */
 export interface SourceClosing {
-  /** False once a card is captured: a discount that no longer holds is written as it stands
+  /** False once money has moved: a discount that no longer holds is written as it stands
    * (`crystalliseBillDiscounts`) instead of refused. */
   asked?: boolean;
-  /** The one bill whose discounts are written so even when `asked`. */
-  discountsUnheldOn?: string;
   /** Closes without sending what the close files, for a close about to be undone. */
   unsent?: true;
 }
@@ -141,10 +139,9 @@ export async function closeReopenedBill(
       operator.personId,
       cfg.origin,
     );
-  const asked = sources.asked !== false && sources.discountsUnheldOn !== billId;
   // Pricing a bill with no dish for issue is refused (`sale.empty_basket`).
   const change = (await holdsADish(tx, billId))
-    ? await changeSinceLastClose(tx, deps, cfg, billId, { asked })
+    ? await changeSinceLastClose(tx, deps, cfg, billId, { asked: sources.asked })
     : null;
   const changed = change === null || change.changed;
   const how = typeof closing === "function" ? await closing(changed) : closing;
@@ -724,11 +721,11 @@ export async function refuseSourcesNotClosing(
   deps: TillSaleDeps,
   cfg: TradingContext & { origin: SaleOrigin },
   billId: string,
-  how: Pick<SourceClosing, "asked" | "discountsUnheldOn"> = {},
+  asked = true,
 ): Promise<void> {
   await withWriteUndone(tx, () =>
     closeReopenedSourcesFirst(tx, { ...deps, log: undefined }, cfg, billId, {
-      ...how,
+      asked,
       personId: null,
       unsent: true,
     }),
@@ -762,7 +759,7 @@ export async function refuseStoppingPendingPayment(
     if (id === billId || !(await closesBefore(tx, id, new Set([id]))).has(billId)) continue;
     if (!(await issuesWhenTaken(tx, id))) continue;
     try {
-      await refuseSourcesNotClosing(tx, deps, cfg, id, { asked: false });
+      await refuseSourcesNotClosing(tx, deps, cfg, id, false);
     } catch (error) {
       if (!isAppError(error) || diskFullIn(error)) throw error;
       throw new AppError("order.payment_in_flight", { workingOrderId: id });

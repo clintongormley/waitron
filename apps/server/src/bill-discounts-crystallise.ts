@@ -4,6 +4,7 @@ import {
   deletePendingDiscounts,
   lineGross,
   recordAdjustment,
+  recordDiscountTakenOff,
   type BillDiscountRow,
   type PendingBillDiscount,
   type PendingDiscount,
@@ -429,9 +430,10 @@ function fitted(
  * them out, and each is written with exactly those figures, one record over every line and part it
  * covers. `asked`: a discount that no longer holds refuses `adjustment.no_longer_applies` before
  * anything is written. Otherwise it is written as it stands, with a `discount.written_as_it_stood`
- * activity entry (D20). A discount whose set menu is gone is not recorded; it gets only its
- * activity entry. `discounts` are the bill's when read earlier in this transaction, with nothing
- * since writing its lines or held discounts.
+ * activity entry (D20). A discount whose set menu is gone takes nothing off, so it is not recorded;
+ * the record a receipt had of it no longer counts ({@link recordDiscountTakenOff}). `discounts` are
+ * the bill's when read earlier in this transaction, with nothing since writing its lines or held
+ * discounts.
  */
 export async function crystalliseBillDiscounts(
   tx: Transaction,
@@ -477,7 +479,7 @@ export async function crystalliseBillDiscounts(
         }
         open.written.push(written);
         open.quantity += line?.quantity ?? 0;
-      }
+      } else await recordDiscountTakenOff(tx, billId, held, held.requestedBy, held.approvedBy);
     }
     if (open !== null) await record(open);
     for (const { entry, held, takes } of standing) {

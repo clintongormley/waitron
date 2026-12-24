@@ -72,10 +72,6 @@ import { reopenBill, reopenWantsRectify, type ReopenOperator } from "./bill-reop
 import type { Override } from "@waitron/identity";
 import { billReopenRefusal, isLeftUnpaid } from "./bill-reopen-state.js";
 import { refuseSourcesNotClosing } from "./bill-reopen-close.js";
-import {
-  receiptDiscountsUnheld,
-  withReceiptDiscountsHeldOnRefusal,
-} from "./split-after-print-discounts.js";
 import { readTabLines, type TabLine } from "./stored-order-lines.js";
 import type { TillSaleResult } from "./till-sale.js";
 import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
@@ -636,21 +632,7 @@ async function itemsMove(
  * a profile that takes orders or any payment ({@link assertMayReopenPrinted}); an `invoice` choice
  * needs `take-orders`.
  */
-export function payForItems(
-  deps: BillPaymentDeps | ReaderBillPaymentDeps,
-  cfg: DeviceRequestConfig,
-  fromBillId: string,
-  req: PayForItemsRequest,
-  operator: ItemsOperator,
-  device: DeviceBinding | null,
-  invoiceEmailAvailable?: (tx: Transaction) => Promise<boolean>,
-): ReturnType<typeof payForItemsOnce> {
-  return withReceiptDiscountsHeldOnRefusal(deps.db, fromBillId, () =>
-    payForItemsOnce(deps, cfg, fromBillId, req, operator, device, invoiceEmailAvailable),
-  );
-}
-
-async function payForItemsOnce(
+export async function payForItems(
   deps: BillPaymentDeps | ReaderBillPaymentDeps,
   cfg: DeviceRequestConfig,
   fromBillId: string,
@@ -897,9 +879,6 @@ async function previewIn(
     .from(workingOrders)
     .where(eq(workingOrders.id, fromBillId));
   if (bill === undefined) throw new AppError("tab.not_open", { tabId: fromBillId });
-  // Its discounts would be held again only in this undone transaction, so a refusal over them
-  // would name discounts Remove cannot find: the payment holds them again and names them.
-  const unheld = (await receiptDiscountsUnheld(tx, fromBillId)) ? fromBillId : undefined;
   // The bill as it is now: one changed since the till read it is the payment's to refuse.
   const { sourceId, move } = await itemsMove(
     tx,
@@ -954,7 +933,7 @@ async function previewIn(
       { tipsEnabled: doc.tipsEnabled },
     );
     if (coversBill(payable, funds, allocated.applied))
-      await checkCoveringPayment(tx, deps, cfg, billId, advances, figures, unheld);
+      await checkCoveringPayment(tx, deps, cfg, billId, advances, figures);
     const discounts = figures.discounts;
     return {
       total: money(total),

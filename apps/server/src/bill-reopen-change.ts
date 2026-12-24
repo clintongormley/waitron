@@ -42,9 +42,7 @@ import { givenBackSql } from "./closed-bill-money.js";
 import { lowerAdded, productKey, unusable } from "./added-rows.js";
 import { shareOfPortion, type BillFiling } from "./cancellation-refund-value.js";
 import { copiedRowSources, dishLinesOfRows } from "./copied-row-dishes.js";
-import { pinnedAt } from "./issue-moment.js";
 import { withReceiptListPrices } from "./receipt-lines.js";
-import { withWriteUndone } from "./undone-write.js";
 import { priceForIssuance, type PricedInvoice } from "./working-order-invoice.js";
 import "./errors.js";
 import { groupBy } from "./group-by.js";
@@ -131,8 +129,8 @@ interface Draft {
  * Rows are matched by the dish lines they are linked to; a set menu's own row, which is linked to
  * none, by name. A row charged less, the invoice's or one an earlier reopening added, is named by a
  * line taking the difference; anything charged more or for the first time is added by a line naming
- * none. Where a rate's split moved though no row is charged differently, the rows whose base moved
- * are taken off and charged again as priced.
+ * none. Where a rate's split moved though no row is charged differently, or by more than those lines
+ * can hold, the rows whose base moved are taken off and charged again as priced.
  *
  * Throws a plain `Error` for a bill not reopened. Refuses `sale.correction_unsupported` for one
  * whose invoice is not the one corrections of its own sale are filed against
@@ -206,7 +204,9 @@ export async function changeSinceLastClose(
   const represented = new Set([...drafts, ...deductions].map((draft) => draft.rate));
   const bare = new Set([...rates].filter((rate) => !represented.has(rate)));
   if (bare.size > 0) drafts = draftsOf(slots, bare, billId, onBill);
-  drafts.push(...deductions);
+  // `settleBases` moves cents within a line, so each try takes the deductions as filed.
+  const withDeductions = (dishes: Draft[]) => [...dishes, ...deductions.map((d) => ({ ...d }))];
+  drafts = withDeductions(drafts);
   const split = [
     ...vatBreakdown,
     // Core wants a group at every rate a line holds, though its lines there come to nothing.
@@ -214,7 +214,11 @@ export async function changeSinceLastClose(
       .filter((rate) => !rates.has(rate))
       .map((rate) => ({ rate: basisPointsToDecimal(rate), base: ZERO, tax: ZERO })),
   ];
-  settleBases(drafts, split);
+  const tight = settleBases(drafts, split);
+  if (tight.length > 0) {
+    drafts = withDeductions(draftsOf(slots, new Set([...bare, ...tight]), billId, onBill));
+    settleBases(drafts, split);
+  }
   const lineNoOf = new Map(drafts.map((draft, index) => [draft.source, index + 1]));
   const lines = drafts.map((draft, index) => ({
     ...draft.line,
@@ -305,42 +309,6 @@ function onlyMovedOff(
 }
 
 const ZERO = centsToDecimal(0);
-
-/**
- * Refuses `bill.dish_holds_goodwill` when closing the reopened bill `billId` as it stands would,
- * writing nothing: an edit that takes a dish below what was given back on it is refused when made,
- * not at the close. Any other refusal of the close is left to the close. A box clock behind the
- * bill's own sale is read as that sale's time, which was recordable, so an unusable clock does not
- * hide the refusal.
- */
-export async function refuseGoodwillGivenAway(
-  tx: Transaction,
-  deps: { clock: TrustedClock; backend: FiscalBackend },
-  cfg: TradingContext,
-  billId: string,
-): Promise<void> {
-  const [givenBack] = await tx
-    .select({ issuedAt: sales.issuedAt })
-    .from(sales)
-    .where(
-      and(
-        eq(sales.workingOrderId, billId),
-        sql`exists (select 1 from sales gc
-          where ${correctivesOf(sql`gc`, sql`${sales}.id`)} and ${givenBackSql(sql`gc`)})`,
-      ),
-    );
-  if (givenBack === undefined) return;
-  const reading = deps.clock.now();
-  const instant = new Date(Math.max(reading.instant.getTime(), Date.parse(givenBack.issuedAt)));
-  const clock = pinnedAt(deps.clock, { ...reading, instant });
-  const refused = await withWriteUndone(tx, () =>
-    changeSinceLastClose(tx, { ...deps, clock }, cfg, billId, { dishesOnly: true }).then(
-      () => undefined,
-      (error: unknown) => error,
-    ),
-  );
-  if (isAppError(refused) && refused.code === "bill.dish_holds_goodwill") throw refused;
-}
 
 /** A reopened bill as last closed, read as {@link changeSinceLastClose} reads it. */
 export type LastClosed = { billId: string; closed: Awaited<ReturnType<typeof readClosed>> };
@@ -807,10 +775,11 @@ function sharesOf(
 
 /** The change lines of `slots`: the receipt's rows charged less in their order, then added rows
  * charged less, then what is charged more or for the first time in the bill's order. A slot at one
- * of `regroup`'s rates charged the same but on rows whose base differs is taken off whole and
- * charged again. A receipt row charged 0.00 whose dish lines the bill (`onBill`, their quantities
- * by id) holds fewer of than 0.00 lines have left of it is named by a 0.00 line for the difference. Refuses `bill.dish_holds_goodwill` when a row would give up what give-backs took
- * off it. */
+ * of `regroup`'s rates whose rows' base differs is taken off and charged again, all but what
+ * give-backs took off it. A receipt row charged 0.00 whose dish lines the bill (`onBill`, their
+ * quantities by id) holds fewer of than 0.00 lines have left of it is named by a 0.00 line for the
+ * difference. Refuses `bill.dish_holds_goodwill` when a row would give up what give-backs took off
+ * it. */
 function draftsOf(
   slots: readonly Slot[],
   regroup: ReadonlySet<number>,
@@ -826,23 +795,30 @@ function draftsOf(
       if (draft !== null) named.push({ lineNo: entry.row.lineNo, draft });
     }
     const now = sum(slot.priced);
-    const was = sum([...slot.receipt, ...slot.added]);
+    const charged = [...slot.receipt, ...slot.added];
+    const was = sum(charged);
     if (was.gross < 0) unusable();
-    const regrouped = regroup.has(slot.rate) && now.gross === was.gross && now.base !== was.base;
+    const given = sum(charged.map(givenBackOf));
+    const regrouped =
+      regroup.has(slot.rate) &&
+      now.base !== was.base &&
+      Math.min(now.gross, was.gross) > given.gross;
+    const kept = regrouped ? given : now;
+    const from = regrouped ? given : was;
     if (now.gross > was.gross || regrouped) {
       const raises =
-        was.gross === 0 || regrouped
+        was.gross === 0 || (regrouped && given.gross === 0)
           ? slot.priced.filter(({ gross }) => gross > 0).map((share) => addedDraft(slot, share))
-          : [raiseDraft(slot, now.gross - was.gross, now.base - was.base)];
+          : [raiseDraft(slot, now.gross - from.gross, now.base - from.base)];
       for (const draft of raises) raised.push({ lineNo: slot.priced[0]!.line.lineNo, draft });
       if (!regrouped) continue;
     }
-    const kept = regrouped ? { gross: 0, base: 0, part: 0 } : now;
     let gross = was.gross - kept.gross;
     let base = was.base - kept.base;
     const lower = (entry: ChargedRow): Draft[] => {
-      const off = Math.min(entry.gross, gross);
-      const baseOff = off === entry.gross ? entry.base : base;
+      const back = regrouped ? givenBackOf(entry) : NOTHING;
+      const off = Math.min(entry.gross - back.gross, gross);
+      const baseOff = regrouped || off === entry.gross ? entry.base - back.base : base;
       if (off > 0 && off > entry.gross - entry.goodwill)
         throw new AppError("bill.dish_holds_goodwill", { workingOrderId: billId });
       gross -= off;
@@ -873,6 +849,15 @@ function draftsOf(
   const inOrder = (drafts: { lineNo: number; draft: Draft }[]) =>
     drafts.sort((a, b) => a.lineNo - b.lineNo).map(({ draft }) => draft);
   return [...inOrder(named), ...lowered, ...inOrder(raised)];
+}
+
+const NOTHING: Charge = { gross: 0, base: 0, part: 0 };
+
+/** What give-backs took off `entry`, with that share of its base. */
+function givenBackOf({ gross, base, goodwill }: ChargedRow): Charge {
+  return goodwill === 0
+    ? NOTHING
+    : { gross: goodwill, base: Math.round((base * goodwill) / gross), part: 0 };
 }
 
 /** The 0.00 line naming `entry` when it was charged 0.00 and the bill holds less of its dish lines
@@ -963,10 +948,14 @@ function raiseDraft(slot: Slot, gross: number, base: number): Draft {
 }
 
 /** Makes each rate's lines come to its base in `split`, moving cents between a line's base and its
- * VAT: a row's base is rounded on the whole row, so the changes to rows need not come to it. */
-function settleBases(drafts: readonly Draft[], split: readonly VatBreakdownLine[]): void {
+ * VAT: a row's base is rounded on the whole row, so the changes to rows need not come to it.
+ * Answers the rates whose lines cannot hold it, as a line's base stays between nothing and its
+ * gross. */
+function settleBases(drafts: readonly Draft[], split: readonly VatBreakdownLine[]): number[] {
+  const tight: number[] = [];
   for (const group of split) {
-    const atRate = drafts.filter((draft) => draft.rate === decimalToBasisPoints(group.rate));
+    const rate = decimalToBasisPoints(group.rate);
+    const atRate = drafts.filter((draft) => draft.rate === rate);
     let over = atRate.reduce((total, draft) => total + draft.base, 0) - decimalToCents(group.base);
     for (const draft of atRate) {
       const [least, most] = [Math.min(draft.gross, 0), Math.max(draft.gross, 0)];
@@ -974,7 +963,9 @@ function settleBases(drafts: readonly Draft[], split: readonly VatBreakdownLine[
       over -= draft.base - base;
       draft.base = base;
     }
+    if (over !== 0) tight.push(rate);
   }
+  return tight;
 }
 
 function sum(charges: readonly Charge[]): Charge {
@@ -984,7 +975,7 @@ function sum(charges: readonly Charge[]): Charge {
       base: total.base + base,
       part: total.part + part,
     }),
-    { gross: 0, base: 0, part: 0 },
+    NOTHING,
   );
 }
 

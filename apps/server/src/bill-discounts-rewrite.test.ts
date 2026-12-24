@@ -24,6 +24,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { createAdjustmentReason, listAdjustmentReasons } from "@waitron/adjustments";
 import { decimal, type ExtraSelection } from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
+import { closeReopenedBill } from "./bill-reopen-close.js";
 import { crystalliseBillDiscounts } from "./bill-discounts-crystallise.js";
 import { parseChangedDishDiscounts } from "./bill-discounts-rewrite.js";
 import { readBillDiscounts } from "./bill-discounts-read.js";
@@ -37,6 +38,7 @@ import {
 } from "./testing/adjustment-venue.js";
 import { discountRowsHeldOn, holdDiscount } from "./testing/bill-discounts.js";
 import { send } from "./testing/bill-venue.js";
+import { printOrderForTest } from "./testing/issue-order.js";
 import { confineTo } from "./testing/session-holding.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { offerProducts } from "./testing/zone-offers.js";
@@ -45,6 +47,7 @@ import { readOrderRevision } from "./working-order-context.js";
 import { parkOrder } from "./working-order-open.js";
 import { saveHeldOrderIn, updateHeldOrder } from "./working-order-held-write.js";
 import type { UpdateHeldOrderRequest } from "./working-order-edit-state.js";
+import { storedOrderTotal } from "./stored-order-lines.js";
 import "./errors.js";
 
 let venue: AdjustmentVenue;
@@ -698,6 +701,37 @@ it("asks once about a 2.00 off given together over two Burger portions when one 
 
   expect(await heldOn(billId)).toEqual([]);
   expect(await takesOn(billId)).toBe(0);
+});
+
+it("keeps a 2.00 off given together off a reopened bill once removed with one Burger's change", async () => {
+  const { billId, first, second } = await twoPortionsTwoOff();
+  await inTx(venue, (tx) => holdDiscount(tx, giver, { workingOrderId: billId, position: 9 }));
+  const deps = { ...venue, admission: testTradingAdmission() };
+  await printOrderForTest(deps, venue.cfg, billId, venue.staffId);
+  const reopen = async () => {
+    const answer = await send(
+      venue.app,
+      venue.cookie.manager,
+      "POST",
+      `/api/working-orders/${billId}/reopen`,
+      { expectedRevision: await inTx(venue, (tx) => readOrderRevision(tx, billId)) },
+    );
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+  };
+  const total = () => inTx(venue, (tx) => storedOrderTotal(tx, billId));
+  await reopen();
+  expect(await total()).toBe("19.80");
+  const held = (await heldOn(billId)).filter(({ amount }) => amount !== null);
+  await saveTwo(billId, first, second, burger.half, {
+    changedDishDiscounts: [{ discountId: held.map(({ id }) => id).sort()[0]!, choice: "remove" }],
+  });
+  expect(await total()).toBe("18.00");
+  await inTx(venue, (tx) =>
+    closeReopenedBill(tx, deps, venue.cfg, billId, "printed", { personId: venue.staffId }),
+  );
+  await reopen();
+  expect(await heldOn(billId)).toMatchObject([{ percentBp: 1000 }]);
+  expect(await total()).toBe("18.00");
 });
 
 it("shares an edited 1.00 over the two Burger portions of a 2.00 off given together by what each held, following the changed one", async () => {

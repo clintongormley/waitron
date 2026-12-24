@@ -17,7 +17,6 @@ import { currentBusinessDay, resolveVenueClock } from "@waitron/reporting";
 import { AppError, centsToDecimal, decimalToCents } from "@waitron/shared";
 import { discountViewsOf } from "./bill-discounts-list.js";
 import { readHeldBillDiscounts } from "./bill-discounts-read.js";
-import { reopenBill } from "./bill-reopen.js";
 import { insertPartyBill } from "./parties.js";
 import { readOrderRevision } from "./working-order-context.js";
 import { setOrderInvoiceChoice } from "./testing/order-writer-fixture.js";
@@ -36,6 +35,7 @@ import { moveDishes } from "./testing/bill-action-fixture.js";
 import { takeBillPayment } from "./testing/bill-payment-fixture.js";
 import { holdDiscount } from "./testing/bill-discounts.js";
 import { expectCorrectedRowsAddUp } from "./testing/corrected-rows.js";
+import { reopenBillAsTill } from "./testing/reopen-bill.js";
 import { COMP_BILL_REASON, cancelLine, reasonIdOf } from "./testing/cancel-line.js";
 import { publishWorkingMenu } from "./testing/publish-menu.js";
 import { mockRowIdOrder } from "./testing/descending-ids.js";
@@ -1135,7 +1135,7 @@ describe("Pay for items' preview moves a share of a bill as the regrouping moves
       .from(workingOrders)
       .where(eq(workingOrders.id, bill.tabId));
     await inTx(venue, (tx) =>
-      reopenBill(tx, specDeps(spec), venue.cfg, bill.tabId, revision, {
+      reopenBillAsTill(tx, specDeps(spec), venue.cfg, bill.tabId, revision, {
         personId: venue.operator.personId,
         sessionId: randomUUID(),
       }),

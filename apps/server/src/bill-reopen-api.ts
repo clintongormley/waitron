@@ -35,6 +35,7 @@ import {
   requireUuidId,
 } from "./till-request-fields.js";
 import { assertRequestDevice, requireSession } from "./till-session.js";
+import { holdReceiptDiscountsAgain } from "./split-after-print-discounts.js";
 import { readClosedCounterOrder, readHeldOrder } from "./working-order-held-read.js";
 import { checkZones } from "./zone-access.js";
 import "./errors.js";
@@ -77,6 +78,7 @@ export function mountBillReopenApi(
             { personId, sessionId, attempts },
             withCheck(approver, checked),
           );
+          await holdReceiptDiscountsAgain(tx, id);
           // Read before the commit, so an answer that cannot be read leaves the bill closed.
           return readBill(tx, cfg, id, partyId);
         }),

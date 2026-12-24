@@ -550,8 +550,7 @@ export async function checkIssuable(
 }
 
 /** The fourth step of {@link checkTradingFor}'s four, for a payment that covers the bill: also,
- * what closing a reopened bill its dishes came from would refuse ({@link refuseSourcesNotClosing}),
- * leaving out the discounts of `discountsUnheldOn`. */
+ * what closing a reopened bill its dishes came from would refuse ({@link refuseSourcesNotClosing}). */
 export async function checkCoveringPayment(
   tx: Transaction,
   deps: TillSaleDeps,
@@ -559,12 +558,11 @@ export async function checkCoveringPayment(
   workingOrderId: string,
   advances: HeldMoney["advances"],
   figures: BillFigures,
-  discountsUnheldOn?: string,
 ): Promise<void> {
   if (advances.credits.has(workingOrderId))
     await refuseWhileAdvanceCorrectionOpen(tx, workingOrderId);
   await refuseDiscountsNotHolding(tx, workingOrderId, figures.discounts);
-  await refuseSourcesNotClosing(tx, deps, cfg, workingOrderId, { discountsUnheldOn });
+  await refuseSourcesNotClosing(tx, deps, cfg, workingOrderId);
 }
 
 /** Refuses `advance.correction_open` for a payment that would pay off a printed bill. Asked by the
@@ -592,7 +590,7 @@ async function checkLateCardCompleting(
 ): Promise<void> {
   if (advances.credits.has(workingOrderId))
     await refuseWhileAdvanceCorrectionOpen(tx, workingOrderId);
-  await refuseSourcesNotClosing(tx, deps, cfg, workingOrderId, { asked: false });
+  await refuseSourcesNotClosing(tx, deps, cfg, workingOrderId, false);
 }
 
 /**

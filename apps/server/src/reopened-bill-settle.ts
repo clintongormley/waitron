@@ -12,7 +12,7 @@ import {
 import { readBillAdvances } from "./bill-advances.js";
 import { ZERO } from "./bill-allocation.js";
 import { advancesTakenOff, type BillFigures, readBillFigures } from "./bill-payment-rows.js";
-import { refuseGoodwillGivenAway } from "./bill-reopen-change.js";
+import { refuseGoodwillGivenAway } from "./bill-reopen-goodwill.js";
 import {
   type InvoiceCorrectionRow,
   readCorrectionMoney,

@@ -19,7 +19,6 @@ import { SimulatorPaymentProvider } from "@waitron/payments";
 import { saleId as brandSaleId, seriesId as brandSeriesId } from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
 import { closeReopenedBill } from "./bill-reopen-close.js";
-import { reopenBill } from "./bill-reopen.js";
 import {
   moveItemsToNewBill,
   payForItems,
@@ -35,6 +34,7 @@ import { takeBillPayment } from "./testing/bill-payment-fixture.js";
 import { placeGroups } from "./testing/group-submit-fixture.js";
 import { setOrderInvoiceChoice } from "./testing/order-writer-fixture.js";
 import { commandFor, inTx, seatWithNoAllergies, type PartyVenue } from "./testing/party-venue.js";
+import { reopenBillAsTill } from "./testing/reopen-bill.js";
 import {
   addSpecDish,
   addSpecDishesToFullMenu,
@@ -166,7 +166,7 @@ async function reopened(bill: Bill): Promise<void> {
     .from(workingOrders)
     .where(eq(workingOrders.id, bill.tabId));
   await inTx(venue, (tx) =>
-    reopenBill(tx, specDeps(spec), venue.cfg, bill.tabId, revision!, {
+    reopenBillAsTill(tx, specDeps(spec), venue.cfg, bill.tabId, revision!, {
       personId: venue.operator.personId,
       sessionId: randomUUID(),
     }),

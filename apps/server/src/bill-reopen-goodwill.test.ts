@@ -43,7 +43,6 @@ import {
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import { readOrderRevision } from "./working-order-context.js";
-import { receiptDiscountsUnheld } from "./split-after-print-discounts.js";
 import "./errors.js";
 
 // A goodwill refund files its own correction; a later reopening's close counts it as part of the
@@ -725,14 +724,13 @@ describe("Pay for items on a bill reopened after a goodwill refund", () => {
   );
 });
 
-describe("previewing Pay for items on a bill reopened after a goodwill refund, its receipt's discount not held again", () => {
+describe("previewing Pay for items on a bill reopened after a goodwill refund, its receipt's discount held again", () => {
   it("refuses the Croquettes, which hold goodwill", async () => {
     const { tabId, partyId } = await reopenedAfterGoodwill();
     ok(await discountDish(tabId, "Octopus", "13.33"));
     ok(await close(tabId, "print"));
     ok(await reopenInPlace(venue(), tabId));
     await sendFlan(partyId, tabId);
-    expect(await inTx(venue(), (tx) => receiptDiscountsUnheld(tx, tabId))).toBe(true);
     const croquettes = (await dishesOf(venue(), tabId)).find((row) => row.name === "Croquettes")!;
 
     const preview = await send(
