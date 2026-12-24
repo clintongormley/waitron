@@ -78,7 +78,7 @@ export async function startGroupBeside(
   tx: Transaction,
   partyId: string,
   anchorId: string,
-  operatorId: string,
+  sender: Parameters<typeof startGroup>[3],
   side: "before" | "after",
 ): Promise<string> {
   await requireHeldGroup(tx, partyId, anchorId);
@@ -87,7 +87,7 @@ export async function startGroupBeside(
     .from(orderGroups)
     .where(eq(orderGroups.id, anchorId));
   const position = anchor!.position + (side === "after" ? 1 : 0);
-  const groupId = await startGroup(tx, partyId, "hold", operatorId, "next_course");
+  const groupId = await startGroup(tx, partyId, "hold", sender, "next_course");
   await tx
     .update(orderGroups)
     .set({ position: sql`${orderGroups.position} + 1`, remindAt: null })

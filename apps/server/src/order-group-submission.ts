@@ -26,13 +26,18 @@ import {
   currentRevision,
 } from "./order-group-records.js";
 import { expandPortionRows } from "./order-portions.js";
-import { runServiceCommand, checkAndBumpParty, requireBillOfParty } from "./parties.js";
+import {
+  runServiceCommand,
+  bumpPartyRevision,
+  checkAndBumpParty,
+  requireBillOfParty,
+} from "./parties.js";
 import {
   normaliseAllergyPatch,
   applyPartyAllergyPatch,
   assertPartyAllergyAnswered,
 } from "./party-allergy.js";
-import type { OriginConfig } from "./trading-context.js";
+import type { OriginConfig, TradingContext } from "./trading-context.js";
 import type { OrderAttendance } from "./working-order-context.js";
 import { refusePaymentInFlight, bumpRevision } from "./working-order-edit-state.js";
 import {
@@ -181,6 +186,51 @@ export async function placeGroups(
   await requireBillOfParty(tx, partyId, tabId);
   await refusePaymentInFlight(tx, [tabId]);
   await requireBillEditor(tx, tabId, operatorId, expectedEdit);
+  return writeGroups(tx, cfg, partyId, tabId, input, operatorId, routing, attendance, beforeOutput);
+}
+
+export async function placeGuestGroups(
+  tx: Transaction,
+  cfg: TradingContext,
+  partyId: string,
+  tabId: string,
+  phoneId: string,
+  groups: SubmitGroupsInput["groups"],
+) {
+  await requireBillOfParty(tx, partyId, tabId);
+  await refusePaymentInFlight(tx, [tabId]);
+  await assertPartyAllergyAnswered(tx, partyId);
+  await bumpPartyRevision(tx, partyId);
+  let ids: string[] = [];
+  await writeGroups(
+    tx,
+    cfg,
+    partyId,
+    tabId,
+    { groups },
+    { phoneId },
+    routingOnce(tx, new Date()),
+    undefined,
+    async (portions) => {
+      ids = portions.flat();
+    },
+  );
+  return ids;
+}
+
+async function writeGroups(
+  tx: Transaction,
+  cfg: TradingContext,
+  partyId: string,
+  tabId: string,
+  input: Omit<PlaceGroupsInput, "expectedEdit" | "operatorId">,
+  sender: string | { phoneId: string },
+  routing: ReturnType<typeof routingOnce>,
+  attendance?: { recorder: AttendanceRecorder; at: string },
+  beforeOutput?: (portionIds: readonly (readonly string[])[]) => Promise<void>,
+): Promise<SubmittedGroups> {
+  const operatorId = typeof sender === "string" ? sender : null;
+  const origin = operatorId ?? ({ source: "customer", deviceId: null } as const);
   const payAndSend = input.intent === "pay-and-send";
   const payFirst = (await VENUE_SERVICE.findOrderContext(tx, tabId))?.tablePayFirst === true;
   if (!payAndSend && payFirst) throw new AppError("bill.pay_before_send", {});
@@ -269,13 +319,13 @@ export async function placeGroups(
     let groupId: string;
     if (group.joinGroupId !== undefined) groupId = group.joinGroupId;
     else if (group.beforeGroupId !== undefined) {
-      groupId = await startGroupBeside(tx, partyId, group.beforeGroupId, operatorId, "before");
+      groupId = await startGroupBeside(tx, partyId, group.beforeGroupId, origin, "before");
     } else if (group.afterGroupId !== undefined) {
       groupId = await startGroupBeside(
         tx,
         partyId,
         insertedAfter.get(group.afterGroupId) ?? group.afterGroupId,
-        operatorId,
+        origin,
         "after",
       );
       insertedAfter.set(group.afterGroupId, groupId);
@@ -284,7 +334,7 @@ export async function placeGroups(
         tx,
         partyId,
         group.release,
-        operatorId,
+        origin,
         group.release === "fire" ? fireKind! : "next_course",
       );
     groupIds.push(groupId);
@@ -294,6 +344,7 @@ export async function placeGroups(
     ...row,
     groupId: payAndSend ? null : groupOfLine[requestOfRow[i]!]!,
     creditedTo: operatorId,
+    phoneId: typeof sender === "string" ? null : sender.phoneId,
   }));
   const inserted = round === null ? [] : await insertTabRound(tx, cfg, round, rows);
   if (round !== null) {
@@ -383,7 +434,11 @@ export async function placeGroups(
         groupId,
         kind: group.joinGroupId === undefined ? "group.submitted" : "group.joined",
         actorId: operatorId,
-        detail: { workingOrderId: tabId, release: group.release },
+        detail: {
+          workingOrderId: tabId,
+          release: group.release,
+          ...(typeof origin === "string" ? {} : origin),
+        },
       },
       attendance,
     );
