@@ -744,6 +744,69 @@ describe("a refused filing of the ticket's correction", () => {
     },
   );
 
+  describe("asked before staff charge a card on a separate terminal", () => {
+    const card = { method: "card", entry: "manual", tendered: undefined };
+    const share = (shareOf: number) => ({ kind: "share", shareOf });
+    const amount = (asked: string) => ({ kind: "contribution", amount: asked });
+    const check = (billId: string, ask: object) =>
+      send(venue().app, venue().cookie, "POST", `/api/working-orders/${billId}/payments/preview`, {
+        method: "card",
+        ...ask,
+      });
+    const refusal = async (billId: string, advanceId: string) => ({
+      status: 409,
+      json: {
+        code: "advance.correction_open",
+        params: {
+          workingOrderId: billId,
+          saleId: advanceId,
+          invoiceNumber: await numberOf(advanceId),
+        },
+      },
+    });
+
+    it.each([
+      ["the whole amount", amount("49.50")],
+      ["one share for the whole bill", share(1)],
+    ])("refuses %s, and takes it at the new amount once both are filed", async (_, whole) => {
+      const { billId, advanceId } = await refundedUnfiled("table");
+
+      expect(await check(billId, whole)).toMatchObject(await refusal(billId, advanceId));
+
+      await sweep();
+      expect(await filed(billId)).toEqual(BOTH);
+      expect((await ok(check(billId, share(1)))).json).toMatchObject({ applied: "54.50" });
+    });
+
+    it("allows a part, and then refuses the last share", async () => {
+      const { billId, advanceId } = await refundedUnfiled("table");
+      expect((await ok(check(billId, amount("20.00")))).json).toMatchObject({ applied: "20.00" });
+      expect((await ok(check(billId, share(2)))).json).toMatchObject({ applied: "24.75" });
+      await ok(cash(billId, "24.75", card));
+
+      expect(await check(billId, share(1))).toMatchObject(await refusal(billId, advanceId));
+    });
+
+    it("allows the whole of a bill staff have reopened, and of one with no correction waiting", async () => {
+      const { billId } = await refundedUnfiled("table");
+      await ok(reopenInPlace(venue(), billId));
+      const { billId: untouched } = await printedBill("table");
+
+      expect((await ok(check(billId, share(1)))).json).toMatchObject({ applied: "54.50" });
+      expect((await ok(check(untouched, share(1)))).json).toMatchObject({ applied: "49.50" });
+    });
+
+    it("still records a card already charged for the rest while another reader holds a part", async () => {
+      const { billId } = await refundedUnfiled("table");
+      await strandedPending(venue(), billId, 1000);
+
+      const { json } = await ok(cash(billId, "39.50", card));
+
+      expect(json).toMatchObject({ outcome: "received" });
+      expect(await statusOf(venue(), billId)).toBe("placed");
+    });
+  });
+
   it.each([
     ["Counter", "Close without paying", closeUnpaid],
     ["table", "Left unpaid", leftUnpaid],
