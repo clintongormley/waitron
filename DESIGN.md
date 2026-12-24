@@ -2301,14 +2301,16 @@ size="row"`), each with only its name and its amount (owner, 23 Dec 2026, 14:03,
   reason where it has one, and carries the required star; with none chosen it says "Choose a reason"
   in regular weight. It opens "Why?" inside the sheet, with the current reason ticked (the star and
   the tick: the watcher, 22 Dec 2026 21:09; not an owner decision). A reason that needs a note opens
-  "Add a few words", with the refund button and the counter link still under it (`c11`) and 16 px
-  between the note box and the line above them; Back returns to the dishes. "They'll collect it at
-  the counter" is a link under the button. The approval is a step in the same sheet and names the
+  "Add a few words", with the refund button still under it (`c11`, without its counter link) and 16
+  px between the note box and the line above the button; Back returns to the dishes. Nothing in the
+  sheet sends the food to the counter (owner, 24 Dec 2026, "Then we can remove it entirely from the
+  cancel order workflow"; frame 4 of `mockups/2026-12-24-a2379-finish-table-counter/`): Move this
+  bill does (Table and bill menus entry). The approval is a step in the same sheet and names the
   table, the action and the amount: "Finish Table 7 · Cancel and refund €15.50". While the box
   checks the PIN the step stays open and sends once, and a refusal keeps every choice (the watcher,
-  22 Dec 2026 18:09; not an owner decision). A press on the button or the link that begins within
-  half a second of their appearing does nothing (the watcher, 22 Dec 2026 18:18; not an owner
-  decision). "Cancel and refund €5.50" corrects the receipt in one press (owner, 8 Dec 2026,
+  22 Dec 2026 18:09; not an owner decision). A press on the button that begins within half a second
+  of its appearing does nothing (the watcher, 22 Dec 2026 18:18; not an owner decision). "Cancel
+  and refund €5.50" corrects the receipt in one press (owner, 8 Dec 2026,
   one-refund-window spec, O17), then the refund window (`4-refund`, Refunds entry) opens over the
   floor. When several bills are overpaid, a window titled Refund first lists them by name ("4 · Bill
   1"), one button each, with Back at the left (as built in #6496, no frame; not an owner decision).
@@ -2384,7 +2386,15 @@ size="row"`), each with only its name and its amount (owner, 23 Dec 2026, 14:03,
   lines up with the row icons. Under it come any unsent-order line and the warning strip, then
   **Open the order** and the rows. Outside the strip it has no lines for dishes to serve or ready, a
   course due to fire, a booking or a delivery, and no signal chips (watcher, 20 Dec 2026 23:49,
-  building to frame 5; #6634). Move dishes: `till/h` 3. Opened from one portion of a saved line, it
+  building to frame 5; #6634). **Move this bill** also shows on a paid bill, in its usual place,
+  while a dish a kitchen station makes is neither served nor cancelled. Its only destination is then
+  The counter, with no "Closed" hint. The row is not shown on a reopened bill, nor on an overpaid
+  paid bill until the extra is refunded or kept as a tip (overpaid: the watcher, 24 Dec 2026 20:41;
+  not an owner decision). When the paid bill was the table's last, the table finishes and the till
+  goes back to the tables; with another bill left, the till stays at the table on that bill (frames
+  1, 2 and 5 of `mockups/2026-12-24-a2379-finish-table-counter/`; owner, 24 Dec 2026 18:35, "Yes,
+  table finishes itself", which wins over that folder's notes; A2379, #7136).
+  Move dishes: `till/h` 3. Opened from one portion of a saved line, it
   lists that portion alone, its count fixed at one and its price in place of "n on the bill", with
   no "How many of each" heading; a served portion reads "Sent", as a whole served dish does. Back
   returns to the portion's sheet. When the move would leave the bill with less than its payments,
@@ -2616,9 +2626,10 @@ size="row"`), each with only its name and its amount (owner, 23 Dec 2026, 14:03,
     and the dishes take back the room it left. The time keeps the Durations format, `1 h 23 min`,
     and never splits. The amount and ⋮ stay centred in the taller row. The amount is at the right
     unless the row has a button: Handed over on a paid ready order, Pay €x on an unpaid one,
-    which also hands it over. An overpaid ready order also has Handed over, which asks Refund or
-    Keep as tip first (the question, owner, 2 Dec 2026; the button on the row is not an owner
-    decision; A2209, #6723). The muted dishes are one line, `Croqueta × 2, Caña`, cut with `…`;
+    which also hands it over. An overpaid ready order that is still open also has Handed over, which
+    asks Refund or Keep as tip first (the question, owner, 2 Dec 2026; the button on the row is not
+    an owner decision; A2209, #6723). On an order already paid, Handed over asks nothing about extra
+    money (as built; not an owner decision). The muted dishes are one line, `Croqueta × 2, Caña`, cut with `…`;
     an order closed with payment left for later opens on its row to its full dish list, which
     replaces the line (owner, 11 Dec 2026; `counterFloorRow`, `apps/till/src/widgets/counter-floor-row.ts`); a paid order opens as below. No ⋮ on a row: a parked row
     opens its order, whose ⋮ holds Move to a table and Discard (A1988-2 6b, #6510). New order is the main button at the foot, where Pay
