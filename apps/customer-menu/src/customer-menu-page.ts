@@ -378,7 +378,7 @@ export class CustomerMenuPage extends LitElement {
   chooseTime?: (at: string | null) => void;
   @property({ attribute: false }) place?: string;
   @property({ attribute: false }) area?: string;
-  @property({ attribute: false }) orderState: "pending" | "open" | "closed" = "open";
+  @property({ attribute: false }) orderState: "pending" | "failed" | "open" | "closed" = "open";
   @property({ attribute: false }) menuChanged = false;
   #basket?: GuestBasket;
 

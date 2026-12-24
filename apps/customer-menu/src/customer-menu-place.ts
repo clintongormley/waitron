@@ -78,7 +78,7 @@ export function orderPlace(
         <wt-icon name="bag" size="lg" aria-hidden="true"></wt-icon>
         <span><strong>${words.text.collect}</strong> <span>${summary}</span></span>
         <wt-icon name="chevron-right" size="lg" aria-hidden="true"></wt-icon></button
-      >${page.lostTime ? formMessage(warning) : nothing}`;
+      >${page.orderState === "failed" ? formMessage(words.text.checkFailed!) : page.lostTime ? formMessage(warning) : nothing}`;
   }
   let timing;
   if (closed && collection?.ordering.opensAt) {

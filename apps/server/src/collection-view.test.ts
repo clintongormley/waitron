@@ -20,11 +20,14 @@ import {
   createOptionList,
   createProduct,
   setTakeawayVatRate,
+  saveCustomerMenuOnlineSettings,
   updateMenuDetails,
   updateProduct,
   writeContentLanguages,
   writeProductModifiers,
 } from "@waitron/menu";
+import { uploadImage } from "@waitron/media";
+import { samplePreparedImage } from "@waitron/media/testing/sample-image.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { payments, type PolledPaymentProvider } from "@waitron/payments";
 import { decimal, formatNameWithQuantity } from "@waitron/shared";
@@ -258,16 +261,25 @@ it("says what can be collected before opening, open, closed and off, in one read
   const venue = { name: "Sala", address: "Calle Mayor 1, 28013 Madrid", phone: "922 123 456" };
   await seedDepartmentReceipt(suite.db, department!.id, { phone: venue.phone });
   const { menuId, period } = lunch;
+  const image = await samplePreparedImage({ width: 24 });
   const [noon, evening, soup] = await withTransaction(suite.db, async (tx) => {
     const { id } = await createMenu(tx, { name: "Evening" });
     const [{ categoryId }] = await tx.select().from(products);
     const dish = { categoryId, name: "Soup", pricingUnit: "each", unitPrice: "6.00" } as const;
-    const soup = await createProduct(tx, dish);
+    const photo = await uploadImage(tx, { image, names: { es: "Soup" } });
+    const soup = await createProduct(tx, { ...dish, image: photo.image.filename });
+    await saveCustomerMenuOnlineSettings(tx, id, {
+      enabled: false,
+      address: null,
+      photos: "small",
+      styleId: null,
+    });
     await addProductToMenu(tx, { menuId: id, productId: soup.id });
     await updateProduct(tx, soup.id, { available: false });
     const later = await saveMenuPeriod(tx, department!.id, {
       name: "Evening",
-      menuId: id,
+      menuId: (await createMenu(tx, { name: "Dining room" })).id,
+      onlineMenu: { menuId: id },
       staffMenuIds: [],
       lastOrders: [{ kind: "no_preparation", minutes: -75 }],
     });
@@ -339,7 +351,17 @@ it("says what can be collected before opening, open, closed and off, in one read
   const menu = host.ordering!.menu;
   vi.setSystemTime(at("12:30"));
   expect((await menu(noon, "en"))?.menu.ordering?.edition).toBe(noon);
-  expect((await menu(evening, "en"))?.menu.ordering?.edition).toBe(evening);
+  const eveningView = await menu(evening, "en");
+  expect(eveningView?.menu.ordering?.edition).toBe(evening);
+  const photo = Object.values(eveningView!.photoUrls)[0]!.list;
+  const cold = createPublicMenuView(
+    suite.db,
+    lunch.venue.cfg.locale,
+    { zoneId: lunch.zoneId, now: () => new Date(), collection: { ring } },
+    lunch.venue.cfg,
+  );
+  onTestFinished(cold.close);
+  expect(await cold.readPhoto(photo)).not.toBeNull();
   expect((await menu(undefined, undefined, true))?.menu.ordering?.edition).toBe(noon);
   vi.setSystemTime(at("20:30"));
   expect(await menu(evening, "en")).toBeUndefined();
@@ -351,4 +373,8 @@ it("says what can be collected before opening, open, closed and off, in one read
   await suite.db.update(floorZones).set({ active: false }).where(eq(floorZones.id, lunch.zoneId));
   const empty = { menus: [], menuVersionId: null, ...none };
   expect(await live()).toMatchObject({ ...empty, ordering, venue: { phone: null } });
+  expect((await menu(undefined, undefined, true))?.menu).toMatchObject({
+    members: [],
+    ordering: expect.any(Object),
+  });
 });

@@ -1,4 +1,4 @@
-import { sendCollection } from "./collection-send.js";
+import { collectionValue, saveCollectionValue, sendCollection } from "./collection-send.js";
 import type { CustomerMenuPage } from "./customer-menu-page.js";
 import { findSet, SetSelection, type GuestSet } from "./guest-set-menu.js";
 import { courseLabel } from "./customer-menu-dish.js";
@@ -125,7 +125,7 @@ export class GuestBasket {
     if (!storageKey) return;
     try {
       if (collecting) {
-        const saved = JSON.parse(sessionStorage.getItem("collection-contact") ?? "null") as {
+        const saved = JSON.parse(collectionValue("collection-contact") ?? "null") as {
           name: string;
           email: string;
         } | null;
@@ -200,7 +200,7 @@ export class GuestBasket {
 
   resumeRefusal(response: Response) {
     // Refusals index the original rows, including dishes absent from the current menu.
-    const { rows, edition } = JSON.parse(sessionStorage.getItem("collection-contact") ?? "{}") as {
+    const { rows, edition } = JSON.parse(collectionValue("collection-contact") ?? "{}") as {
       rows?: SubmittedRow[];
       edition?: string;
     };
@@ -263,7 +263,7 @@ export class GuestBasket {
       if (pay && quote.differences.some(({ what }) => what === "price"))
         Object.assign(current, { priceChanged: true });
     } catch {
-      if (pay && sessionStorage.getItem("collection-pending")) {
+      if (pay && collectionValue("collection-pending")) {
         this.refresh(false, "unanswered");
         return;
       }
@@ -439,7 +439,7 @@ export class GuestBasket {
         @wt-change=${(event: CustomEvent<{ value: string }>) => {
           this.#contact[field] = event.detail.value;
           if (this.storageKey)
-            sessionStorage.setItem("collection-contact", JSON.stringify(this.#contact));
+            saveCollectionValue("collection-contact", JSON.stringify(this.#contact));
           this.refresh();
         }}
       ></wt-input>`;
@@ -876,31 +876,38 @@ export class GuestBasket {
                       this.refresh();
                       return;
                     }
-                    if (pay && !sessionStorage.getItem("collection-pending")) {
+                    if (pay && !collectionValue("collection-pending")) {
                       // A reload can bring back a different menu while this order still awaits a reply.
-                      sessionStorage.setItem(
-                        "collection-contact",
-                        JSON.stringify({
-                          name,
-                          email,
-                          total,
-                          summary,
-                          edition: this.edition,
-                          rows: lines.map(({ id, dish, description, selection }) => {
-                            const entry = this.#counts.get(id)!;
-                            return {
-                              id,
-                              dish,
-                              description,
-                              selection,
-                              entry: entry instanceof SetSelection ? { picks: entry.picks } : entry,
-                            } satisfies SubmittedRow;
+                      if (
+                        !saveCollectionValue(
+                          "collection-contact",
+                          JSON.stringify({
+                            name,
+                            email,
+                            total,
+                            summary,
+                            edition: this.edition,
+                            rows: lines.map(({ id, dish, description, selection }) => {
+                              const entry = this.#counts.get(id)!;
+                              return {
+                                id,
+                                dish,
+                                description,
+                                selection,
+                                entry:
+                                  entry instanceof SetSelection ? { picks: entry.picks } : entry,
+                              } satisfies SubmittedRow;
+                            }),
+                            dishes: availableLines.map(({ count, dish, description }) =>
+                              [count + " × " + dish.name, description].filter(Boolean).join(" · "),
+                            ),
                           }),
-                          dishes: availableLines.map(({ count, dish, description }) =>
-                            [count + " × " + dish.name, description].filter(Boolean).join(" · "),
-                          ),
-                        }),
-                      );
+                        )
+                      ) {
+                        this.#check = { ...this.#check, what: "failed" };
+                        this.refresh();
+                        return;
+                      }
                     }
                     void this.#verify(
                       pass,

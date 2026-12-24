@@ -26,7 +26,8 @@ export async function sendCollection(basket?: object) {
       continue;
     }
     if (!response.ok) {
-      if (response.status === 409 || response.status === 400) sessionStorage.removeItem(pending);
+      if ([400, 401, 403, 404, 409, 413].includes(response.status))
+        sessionStorage.removeItem(pending);
       throw response;
     }
     const order = (await response.json()) as { workingOrderId: string; orderKey: string };
@@ -36,5 +37,22 @@ export async function sendCollection(basket?: object) {
     sessionStorage.removeItem("collection-time");
     sessionStorage.removeItem("collection-contact");
     return order;
+  }
+}
+
+export function collectionValue(key: string) {
+  try {
+    return sessionStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+export function saveCollectionValue(key: string, value: string) {
+  try {
+    sessionStorage.setItem(key, value);
+    return true;
+  } catch {
+    return false;
   }
 }

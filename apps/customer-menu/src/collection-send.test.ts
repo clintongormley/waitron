@@ -98,3 +98,11 @@ it("keeps only the private key for checkout return and retries an unusable key",
   expect(sessionStorage.getItem("collection-order-key")).toBe(order.orderKey);
   expect(sessionStorage.getItem("collection-pending")).toBeNull();
 });
+
+it.each([401, 403, 404, 413])("ends retries on a definite %i refusal", async (statusCode) => {
+  const refusal = new Response(null, { status: statusCode });
+  const post = vi.spyOn(window, "fetch").mockResolvedValue(refusal);
+  await expect(sendCollection(basket)).rejects.toBe(refusal);
+  expect(await sendCollection()).toBeNull();
+  expect(post).toHaveBeenCalledTimes(1);
+});

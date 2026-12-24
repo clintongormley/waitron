@@ -1431,8 +1431,17 @@ it("shows the paid order in venue time when payment clears after returning", asy
       "Authorization",
     ),
   ).toBe("Bearer private");
+  let older!: (response: Response) => void;
+  read.mockReturnValueOnce(
+    new Promise((resolve) => {
+      older = resolve;
+    }),
+  );
+  await vi.advanceTimersByTimeAsync(10000);
   paid = true;
   await vi.advanceTimersByTimeAsync(10000);
+  older(Response.json({ state: "cancelled" }));
+  await vi.advanceTimersByTimeAsync(0);
   await expect.element(page.getByText("Ready at 21:00")).toBeVisible();
   expect(page.getByText("24", { exact: true }).element()).toBeVisible();
   expect(main.querySelector('[aria-current="step"]')?.textContent).toBe("Received");
@@ -1454,6 +1463,9 @@ it("shows the paid order in venue time when payment clears after returning", asy
   map.focus();
   await vi.advanceTimersByTimeAsync(10000);
   expect(document.activeElement).toBe(map);
+  read.mockRejectedValueOnce(new TypeError("offline"));
+  await vi.advanceTimersByTimeAsync(10000);
+  expect(main.querySelector("strong")).toBe(number);
 });
 
 it.each(["expired", "cancelled", "offline", "overdue", "slow"])(
@@ -1478,11 +1490,13 @@ it.each(["expired", "cancelled", "offline", "overdue", "slow"])(
       );
     });
     let timeout: () => void;
-    if (state === "slow") {
+    if (state === "slow" || state === "offline") {
       vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
       onTestFinished(() => {
         vi.useRealTimers();
       });
+    }
+    if (state === "slow") {
       read
         .mockReturnValueOnce(
           new Promise<Response>((_, reject) => {
@@ -1513,6 +1527,10 @@ it.each(["expired", "cancelled", "offline", "overdue", "slow"])(
       ),
     );
     expect(sessionStorage.getItem("collection-order-key")).toBe("private");
+    if (state === "offline" || state === "slow") {
+      expect(page.getByRole("button", { name: "Back to menu" }).query()).toBeNull();
+      await vi.advanceTimersByTimeAsync(10000);
+    }
     await page.getByRole("button", { name: "Back to menu" }).click();
     expect(sessionStorage.getItem("collection-order-key")).toBeNull();
     expect(main.querySelector(".collection-status")).toBeNull();
@@ -1539,4 +1557,37 @@ it("shows a lost time and dish when Try again gets the refusal", async () => {
   await expect.poll(content, { timeout: 1000 }).toContain("21:00 is now full");
   expect(content()).toContain("Sold out");
   expect(page.getByRole("button", { name: "Choose a time" }).query()).toBeTruthy();
+});
+
+it.each(["blocked", "full"])(
+  "keeps collection readable with %s storage and refuses an unsaved send",
+  async (reason) => {
+    const deny = () => {
+      throw new DOMException(reason);
+    };
+    if (reason === "blocked") vi.spyOn(Storage.prototype, "getItem").mockImplementation(deny);
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(deny);
+    const { read } = await collectionBasket(null);
+    await fillContact();
+    await page.getByRole("button", { name: /Pay/ }).click();
+    await expect.element(page.getByText("Request unsuccessful, please try again.")).toBeVisible();
+    expect(read.mock.calls.some(([url]) => url === "/_order/api/orders")).toBe(false);
+  },
+);
+
+it("reports an offline time choice until the box confirms the new time", async () => {
+  const { read } = await collectionBasket(null);
+  await page.getByRole("button", { name: /^Collect / }).click();
+  const live = read.getMockImplementation()!;
+  read.mockRejectedValue(new TypeError("offline"));
+  await page.getByRole("button", { name: "21:00" }).click();
+  const failure = page.getByRole("alert").getByText("Request unsuccessful, please try again.");
+  await expect.element(failure, { timeout: 1000 }).toBeVisible();
+  expect(page.getByRole("button", { name: /Pay/ }).query()).toBeNull();
+  read.mockImplementation(live);
+  await page.getByRole("button", { name: /^Collect / }).click();
+  await expect.element(failure).not.toBeInTheDocument();
+  await expect
+    .element(page.getByRole("button", { name: /Collect 21:00 · Lunch for guests/ }))
+    .toBeVisible();
 });

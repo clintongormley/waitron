@@ -377,7 +377,24 @@ export function createPublicMenuView(
       const selected = requested
         ? editions.find((item) => item.versionId === requested)
         : (day.menu ?? editions[0]);
-      if (!selected) return;
+      if (!selected) {
+        if (requested) return;
+        // An existing order still needs its status page after the counter closes.
+        const { defaultLanguage, languages } = await readContentLanguages(db, venueLocale);
+        return {
+          address: "",
+          defaultLanguage,
+          photos: "none",
+          photoUrls: {},
+          menu: {
+            name: (await readVenueSettings(db)).doc.name,
+            language: defaultLanguage,
+            languages: [...languages],
+            members: [],
+            ordering: { edition: "", maxQuantity: 0 },
+          },
+        } satisfies CustomerMenuSnapshot;
+      }
       const { menuId, versionId: edition } = selected;
       const view =
         collected.get(edition) ?? (await buildView(db, venueLocale, { menuId, edition })).view;
@@ -390,13 +407,33 @@ export function createPublicMenuView(
     }
   }
 
+  async function collectionAsset<T>(
+    lookup: (view: NonNullable<typeof ready>["view"]) => T | undefined,
+  ) {
+    if (!area?.collection || !cfg) return;
+    for (const view of collected.values()) {
+      const match = lookup(view);
+      if (match) return match;
+    }
+    const day = await db.withReadTransaction((tx) =>
+      readCollectionTimes(tx, area.now(), { live: true }),
+    );
+    for (const { versionId } of collectionEditions(day).editions) {
+      if (collected.has(versionId)) continue;
+      await collectionMenu(versionId);
+      const view = collected.get(versionId);
+      const match = view && lookup(view);
+      if (match) return match;
+    }
+  }
+
   const assets = async () => ordered?.view ?? (await orderView())?.view;
   const hasFont = async (hash: string) =>
-    [...collected.values()].some((view) => view.fonts.has(hash)) ||
+    (await collectionAsset((view) => view.fonts.has(hash))) ||
     (await assets())?.fonts.has(hash) ||
     (await read()).fonts.has(hash);
   const photoFor = async (path: string) =>
-    [...collected.values()].find((view) => view.photos.has(path))?.photos.get(path) ??
+    (await collectionAsset((view) => view.photos.get(path))) ??
     (await assets())?.photos.get(path) ??
     (await read()).photos.get(path);
 

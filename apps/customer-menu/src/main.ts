@@ -1,7 +1,7 @@
 import { html, render } from "lit";
 import { formMessage, formMessageStyles } from "@waitron/ui-core/components/wt-form-actions";
 import { receivedOrder, type OrderView } from "./collection-received.js";
-import { sendCollection } from "./collection-send.js";
+import { collectionValue, saveCollectionValue, sendCollection } from "./collection-send.js";
 import type { CollectionAvailability } from "./customer-menu-place.js";
 import { type MenuUnavailable, contentLanguageDisplayName, guestMenuWords } from "@waitron/shared";
 import { guestVisit } from "./guest-visit.js";
@@ -63,7 +63,7 @@ function showMenu(
       const { text, language } = guestMenuWords(menu.language, defaultLanguage);
       const panel = doc.createElement("section");
       panel.lang = language;
-      const key = sessionStorage.getItem("collection-order-key");
+      const key = collectionValue("collection-order-key");
       if (key) {
         panel.className = "collection-status";
         render(html`<p role="status">${text.waitingForPayment}</p>`, panel);
@@ -76,6 +76,7 @@ function showMenu(
         let issued = 0;
         let applied = 0;
         let received = false;
+        let failures = 0;
         watchPage(page, async (lifetime) => {
           const sequence = ++issued;
           const signal = AbortSignal.any([lifetime, AbortSignal.timeout(10000)]);
@@ -84,11 +85,15 @@ function showMenu(
             applied = sequence;
             return true;
           };
-          const unavailable = (message = text.statusUnavailable) => {
+          const unavailable = (message = text.statusUnavailable, failedRead = false) => {
             if (current())
               render(
                 html`<p role="status">${message}</p>
-                  <wt-button @click=${back}>${text.backToMenu}</wt-button>`,
+                  ${
+                    failedRead && ++failures === 1
+                      ? null
+                      : html`<wt-button @click=${back}>${text.backToMenu}</wt-button>`
+                  }`,
                 panel,
               );
           };
@@ -101,6 +106,7 @@ function showMenu(
             if (!response.ok) throw new Error("Order unavailable");
             const view = (await response.json()) as OrderView;
             if (!current()) return;
+            failures = 0;
             if (view.state === "cancelled") return unavailable(text.orderCancelled);
             if (view.state === "expired") return unavailable(text.orderExpired);
             if (
@@ -127,15 +133,15 @@ function showMenu(
             if (!received) panel.querySelector("h2")?.focus();
             received = true;
           } catch {
-            if (!received) unavailable();
+            if (!received) unavailable(text.statusUnavailable, true);
           }
         });
       }
       page.onCollectionSent = (state) => showMenu(doc, main, snapshot, state === "unanswered");
-      if (!key && sessionStorage.getItem("collection-pending")) {
+      if (!key && collectionValue("collection-pending")) {
         panel.className = "collection-status";
         page.append(panel);
-        const saved = JSON.parse(sessionStorage.getItem("collection-contact") ?? "{}") as {
+        const saved = JSON.parse(collectionValue("collection-contact") ?? "{}") as {
           name: string;
           email: string;
           summary?: string;
@@ -166,7 +172,7 @@ function showMenu(
           void sendCollection().then(
             () => showMenu(doc, main, snapshot),
             (error: unknown) => {
-              if (sessionStorage.getItem("collection-pending")) show(false);
+              if (collectionValue("collection-pending")) show(false);
               else
                 showMenu(doc, main, snapshot, false, error instanceof Response ? error : undefined);
             },
@@ -256,7 +262,7 @@ function watchAvailability(
   let applied = 0;
   const collecting = place === "collect" && !page.orderPass;
   const [saved, savedEdition] = collecting
-    ? (sessionStorage.getItem("collection-time")?.split("|") ?? [])
+    ? (collectionValue("collection-time")?.split("|") ?? [])
     : [];
   let chosen = saved === "now" ? null : saved;
   if (collecting)
@@ -265,7 +271,11 @@ function watchAvailability(
       chosen = at;
       page.lostTime = undefined;
       page.orderState = "pending";
-      void refresh();
+      const choice = refresh();
+      const sequence = issued;
+      void choice.then(() => {
+        if (sequence === issued && page.orderState === "pending") page.orderState = "failed";
+      });
     };
   async function read(signal: AbortSignal) {
     const sequence = ++issued;
@@ -318,7 +328,7 @@ function watchAvailability(
         page.collection = live;
         chosen = at;
         if (at !== undefined && slot)
-          sessionStorage.setItem("collection-time", [at ?? "now", slot.menuVersionId].join("|"));
+          saveCollectionValue("collection-time", [at ?? "now", slot.menuVersionId].join("|"));
         if (lost) page.lostTime ??= "closed";
         page.collectionAt = at;
       }
