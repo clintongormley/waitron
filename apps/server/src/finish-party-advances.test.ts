@@ -251,6 +251,44 @@ describe("Finish with a dish never served", () => {
       expect(bills.keptAndDeclared(billId)).toEqual({ kept: 2110, declared: 2110 });
   });
 
+  it("corrects a payment on account exactly when only a dish at another VAT rate comes off", async () => {
+    const pays = ["own cash 15.00", "own cash 5.00", "cash 13.00"];
+    const billId = await bills.seatedTakeaway("Bottle of wine", "Salad");
+    await pay(billId, pays);
+    const partyId = await partyOf(billId);
+    ok(await serve(venue(), { partyId }, billId, "Salad"));
+    ok(await finish(partyId, [billId], ["Bottle of wine"]));
+    await press(billId, pays, "cash: 13.00 of cash 13.00 + 9.00 of own cash 15.00");
+    expect(await statusOf(venue(), billId)).toBe("settled");
+    expect(bills.keptAndDeclared(billId)).toEqual({ kept: 1100, declared: 1100 });
+    expect(await bills.integrityIssues()).toEqual([]);
+  });
+
+  it.each([
+    { pays: ["own cash 0.50", "own cash 13.48", "cash 0.02"] },
+    { pays: ["own cash 13.48", "own cash 0.50", "cash 0.02"] },
+  ])("reopens and closes the bill again after $pays, filing only a change", async ({ pays }) => {
+    const billId = await bills.seatedTakeaway("Wine", "Snack");
+    await pay(billId, pays);
+    const partyId = await partyOf(billId);
+    ok(await serve(venue(), { partyId }, billId, "Snack"));
+    ok(await finish(partyId, [billId], ["Wine"]));
+    await press(billId, pays, "cash: 10.00 of own cash 13.48");
+    expect(bills.keptAndDeclared(billId)).toEqual({ kept: 400, declared: 400 });
+
+    const filed = fiscalRecordCount(venue());
+    ok(await reopenInPlace(venue(), billId));
+    await steps.closeReopenedByPrint(billId);
+    expect(fiscalRecordCount(venue())).toBe(filed);
+
+    ok(await reopenInPlace(venue(), billId));
+    ok(await steps.discountDish(billId, "Snack", "0.01"));
+    await press(billId, pays, "cash: 0.01 of cash 0.02");
+    expect(await statusOf(venue(), billId)).toBe("settled");
+    expect(bills.keptAndDeclared(billId)).toEqual({ kept: 399, declared: 399 });
+    expect(await bills.integrityIssues()).toEqual([]);
+  });
+
   it("never offers a booking's payment", async () => {
     const at = { ...advanceVenue, offerFor: () => advanceVenue.offerFor("Salad bowl") };
     const booked = { quantity: "5", amount: "50.00" };
