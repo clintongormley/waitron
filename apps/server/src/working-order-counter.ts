@@ -6,6 +6,8 @@ import { refuseReopenedBills } from "./reopened-party-guard.js";
 import {
   collectionSchedule,
   printJobs,
+  printers,
+  isReceiptPrinter,
   products,
   withRecoverableWrite,
   withTransaction,
@@ -631,7 +633,10 @@ export async function listCounterWaiting(deps: WorkingOrderDeps): Promise<Counte
         wantedAt: collectionSchedule.wantedAt,
         prepareAt: collectionSchedule.prepareAt,
         guestName: collectionSchedule.name,
-        slipId: printJobs.id,
+        slipMissing: sql<number>`${collectionSchedule.releasedAt} is not null
+          and ${printJobs.id} is null and exists (
+            select 1 from ${printers} where ${isReceiptPrinter()} and ${printers.active} = 1
+          )`,
         releasedAt: collectionSchedule.releasedAt,
         readyAt: sql<
           string | null
@@ -752,7 +757,7 @@ export async function listCounterWaiting(deps: WorkingOrderDeps): Promise<Counte
                 wantedAt: row.wantedAt,
                 prepareAt: row.prepareAt,
                 releasedAt: row.releasedAt,
-                ...(row.releasedAt !== null && row.slipId === null && { slipMissing: true }),
+                ...(row.slipMissing && { slipMissing: true }),
                 ...(soldOut.has(row.id) && { soldOut: [...soldOut.get(row.id)!] }),
               },
             }

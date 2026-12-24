@@ -1525,6 +1525,18 @@ it.each(["shared", "conflicting", "missing"])(
       );
       const order = (await listCounterWaiting({ db: venue.db })).find((row) => row.id === id);
       expect(order!.collection!.slipMissing ?? false).toBe(choice !== "shared");
+      if (choice === "missing") {
+        const active = venue.db.all<{ id: string }>(
+          sql`update printers set active = 0 where kind = 'receipt' and active = 1 returning id`,
+        );
+        try {
+          const rows = await listCounterWaiting({ db: venue.db });
+          expect(rows.find((row) => row.id === id)!.collection!.slipMissing).toBeUndefined();
+        } finally {
+          for (const row of active)
+            venue.db.run(sql`update printers set active = 1 where id = ${row.id}`);
+        }
+      }
     } finally {
       for (const row of held)
         venue.db.run(

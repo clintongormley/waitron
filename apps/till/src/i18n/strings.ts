@@ -3758,7 +3758,7 @@ export const es: Record<StringKey, string> = {
   "counter.floor_preparing": "En preparación",
   "counter.floor_later": "Más tarde",
   "counter.online": "En línea",
-  "counter.slip_missing": "No se imprimió el tique de la bolsa",
+  "counter.slip_missing": "Resguardo de la bolsa sin imprimir",
   "counter.unsent_ready_one": "Este plato no llegó a cocina. ¿Está listo?",
   "counter.unsent_ready": "Estos platos no llegaron a cocina. ¿Están listos?",
   "counter.start_now": "Empezar ahora",
