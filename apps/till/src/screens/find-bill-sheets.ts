@@ -187,6 +187,11 @@ export function billLines(
   ];
   if (row.partyId === null) {
     const value = formatMoney(row.total, locale);
+    if (row.copiedCollection) {
+      const order = join([`#${row.orderNumber}`, row.copiedCollection.name, t("table.online")]);
+      const question = t("copied_bill.guest");
+      return { label: join([order, question]), value, strip: join([order, value, question]) };
+    }
     const state = row.countedPending
       ? t("bill_pay.counted_pending")
       : t(`find_page.${row.state}` as StringKey);

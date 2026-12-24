@@ -7,6 +7,15 @@ export const catalanFloor = {
   "bill_pay.items_own_bill_printed_full":
     "S’anul·la la factura ({customer}) i es torna a obrir el compte.",
   "copied_bill.heading": "La taula ja ha pagat?",
+  "copied_bill.guest": "El client va pagar al servidor anterior?",
+  "copied_bill.sumup": "Si el client ha pagat en línia, el pagament és a SumUp.",
+  "copied_bill.answer_late": "La comanda ha canviat. La teva resposta ha arribat massa tard.",
+  "copied_bill.until": "No ha pagat: pot pagar fins a les {time}",
+  "copied_bill.unpaid": "No ha pagat",
+  "copied_bill.ends": "No ha pagat: la comanda caduca",
+  "copied_bill.no_ticket": "Aquest servidor no envia cap tiquet a la cuina.",
+  "copied_bill.collection_paid": "Pagada al servidor anterior",
+  "copied_bill.collection_close": "Tanca-la com a pagada",
   "copied_bill.body":
     "El compte prové de la còpia amb què es va posar en marxa aquest servidor. És possible que es pagués després al servidor anterior.",
   "copied_bill.normal": "No ha pagat: compte normal",
@@ -365,10 +374,14 @@ export const catalanFloor = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianFloor = {
+  "copied_bill.answer_late": "La comanda ha canviat. La teua resposta ha arribat massa tard.",
   "floor.destination_extra": "{extra} no s’oferix amb {dish} a la carta d’esta taula.",
   "floor.counter_extra": "{extra} no s’oferix amb {dish} a la carta d’este taulell.",
   "copied_bill.body":
     "El compte prové de la còpia amb què es va posar en marxa este servidor. És possible que es pagara després en el servidor anterior.",
+  "copied_bill.guest": "El client va pagar en el servidor anterior?",
+  "copied_bill.collection_paid": "Pagada en el servidor anterior",
+  "copied_bill.no_ticket": "Este servidor no envia cap tiquet a la cuina.",
   "copied_bill.paid": "Pagat en el servidor anterior",
   "copied_bill.close": "Tanca’l com a pagat en el servidor anterior",
   "copied_bill.refused_payments":

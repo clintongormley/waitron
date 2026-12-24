@@ -7,14 +7,19 @@ import { baseStyles, formMessage, formMessageStyles, submitOnEnter } from "@wait
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-step-sheet.js";
 import type { CopiedBillAnswer } from "../api/order-types.js";
-import { t } from "../i18n/t.js";
+import { clockTime, fill, t } from "../i18n/t.js";
 import {
   orderSheetPlacement,
   type OrderSheetInsets,
 } from "../screens/table-action-panel-placement.js";
+import { orderPreview, orderPreviewStyles } from "./order-preview.js";
+import type { BillRow } from "../api/find-bill-types.js";
 import { trackDialog } from "./track-dialog.js";
 
 export interface CopiedBill {
+  collection?: Pick<NonNullable<BillRow["copiedCollection"]>, "items" | "payBy"> & {
+    timeZone: string;
+  };
   label: string;
   invoiceNumber?: string;
   /** The box refuses ending a reopened bill as paid on the old box, so that choice is not shown. */
@@ -96,10 +101,26 @@ export class TillCopiedBillDialog extends LitElement {
   static override styles = [
     baseStyles,
     formMessageStyles,
+    orderPreviewStyles,
     css`
-      section {
+      .order-preview {
+        margin-bottom: var(--wt-space-2);
+      }
+      .order-info {
         display: grid;
         gap: var(--wt-space-2);
+        padding: 0 var(--wt-space-4) var(--wt-space-2);
+      }
+      [data-copied-normal] {
+        text-wrap: balance;
+      }
+      .order-preview > ul {
+        padding: 0;
+      }
+      wt-step-sheet::part(rows) {
+        gap: var(--wt-space-2);
+      }
+      wt-step-sheet {
         --copied-action-height: calc(var(--wt-tap-min) + var(--wt-space-2));
       }
       h2 {
@@ -128,7 +149,7 @@ export class TillCopiedBillDialog extends LitElement {
         --wt-action-font-size: var(--wt-form-actions-button-font-size);
       }
       [data-copied-back] {
-        justify-self: center;
+        align-self: center;
         margin-block-start: var(--wt-space-2);
         --wt-action-text: var(--wt-color-primary-text);
         --wt-action-font-size: var(--wt-font-size-md);
@@ -172,7 +193,7 @@ export class TillCopiedBillDialog extends LitElement {
     }
     this.step = "number";
     await this.updateComplete;
-    this.renderRoot.querySelector<HTMLElement>("wt-input")!.focus();
+    if (!this.bill.collection) this.renderRoot.querySelector<HTMLElement>("wt-input")!.focus();
   }
 
   async #toQuestion(): Promise<void> {
@@ -188,14 +209,25 @@ export class TillCopiedBillDialog extends LitElement {
   }
 
   #question() {
-    return html`<p data-copied-body>${t("copied_bill.body")}</p>
+    const copy = this.bill.collection;
+    const until = copy?.payBy ? Date.parse(copy.payBy) : 0;
+    const normal = !copy
+      ? t("copied_bill.normal")
+      : copy.payBy === null
+        ? t("copied_bill.unpaid")
+        : until > Date.now()
+          ? fill(t("copied_bill.until"), { time: clockTime(until, copy.timeZone) })
+          : t("copied_bill.ends");
+    return html`<p data-copied-body>
+        ${t(this.bill.collection ? "copied_bill.sumup" : "copied_bill.body")}
+      </p>
       ${formMessage(this.bill.refusal ?? "")}
       <wt-button
         class="action"
         data-copied-normal
         variant="primary"
         @click=${() => this.#answer({ answer: "normal" })}
-        >${t("copied_bill.normal")}</wt-button
+        >${normal}</wt-button
       >
       ${
         this.bill.reopened
@@ -205,18 +237,23 @@ export class TillCopiedBillDialog extends LitElement {
               data-copied-paid
               variant="secondary"
               @click=${() => void this.#toNumber()}
-              >${t("copied_bill.paid")}</wt-button
+              >${t(this.bill.collection ? "copied_bill.collection_paid" : "copied_bill.paid")}</wt-button
             >`
       }
       <wt-button data-copied-back variant="ghost" @click=${() => this.#answer(null)}
-        >${t("copied_bill.back")}</wt-button
+        >${t(this.bill.collection ? "action.back" : "copied_bill.back")}</wt-button
       >`;
   }
 
   #numberStep() {
     const typed = this.number.trim();
     const ready = typed !== "" && typed.length <= OLD_INVOICE_NUMBER_MAX;
-    return html`<p data-copied-body>${t("copied_bill.number_body")}</p>
+    return html`${
+        this.bill.collection
+          ? html`<div class="order-preview">${orderPreview(this.bill.collection.items)}</div>`
+          : nothing
+      }
+      <p data-copied-body>${t("copied_bill.number_body")}</p>
       <wt-input
         name="oldInvoiceNumber"
         autocomplete="off"
@@ -239,7 +276,7 @@ export class TillCopiedBillDialog extends LitElement {
         variant=${ready ? "primary" : "secondary"}
         ?disabled=${!ready}
         @click=${() => this.#closePaid()}
-        >${t("copied_bill.close")}</wt-button
+        >${t(this.bill.collection ? "copied_bill.collection_close" : "copied_bill.close")}</wt-button
       >
       <wt-button
         class="action"
@@ -254,12 +291,14 @@ export class TillCopiedBillDialog extends LitElement {
   }
 
   override render() {
-    const heading = t(this.step === "question" ? "copied_bill.heading" : "copied_bill.paid");
+    const heading = this.bill.collection
+      ? t(this.step === "question" ? "copied_bill.guest" : "copied_bill.collection_paid")
+      : t(this.step === "question" ? "copied_bill.heading" : "copied_bill.paid");
     const name = this.bill.label === "" ? heading : `${heading} — ${this.bill.label}`;
     return html`<wt-step-sheet
       ${trackDialog()}
       modal
-      ?focus-sheet=${this.step === "question"}
+      ?focus-sheet=${this.step === "question" || !!this.bill.collection}
       open
       aria-label=${name}
       style=${styleMap(this.orderSheetInsets ? orderSheetPlacement(this.orderSheetInsets) : {})}
@@ -269,7 +308,8 @@ export class TillCopiedBillDialog extends LitElement {
       }}
     >
       <h2 slot="heading" data-copied-heading>${heading}</h2>
-      <section>${this.step === "question" ? this.#question() : this.#numberStep()}</section>
+      ${this.bill.collection ? html`<div slot="heading" class="order-info">${this.bill.label}${this.step === "number" ? html`<strong>${t("copied_bill.no_ticket")}</strong>` : nothing}</div>` : nothing}
+      ${this.step === "question" ? this.#question() : this.#numberStep()}
     </wt-step-sheet>`;
   }
 }

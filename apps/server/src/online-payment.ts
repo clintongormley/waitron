@@ -38,7 +38,7 @@ import {
 } from "./bill-payments.js";
 import { confirmAllocation, invalid, MONEY } from "./bill-allocation.js";
 import { fundsOf, readBillFigures, readHeld, refuseBillHoldingMoney } from "./bill-payment-rows.js";
-import { refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
+import { paidOnOldBox, refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
 import { fingerprint } from "./parties.js";
 import { withIssuanceTransaction } from "@waitron/core";
 import { prepareIssueClock } from "@waitron/fiscal";
@@ -466,10 +466,10 @@ export function collectionPaymentWriter(
         return { status: 409, error: { code: error.code, params: {} } };
       if (error.code === "bill.payments_received" || error.code === "working_order.not_open") {
         const [current] = await deps.db
-          .select({ status: workingOrders.status })
+          .select({ status: workingOrders.status, paidOnOldBox })
           .from(workingOrders)
           .where(eq(workingOrders.id, workingOrderId));
-        if (current?.status === "settled")
+        if (current?.status === "settled" || current?.paidOnOldBox)
           return {
             status: 409,
             error: { code: "order.not_payable", params: { state: "paid" } },

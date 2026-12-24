@@ -1,4 +1,9 @@
-import { OLD_INVOICE_NUMBER_MAX } from "@waitron/shared";
+import {
+  calendarDateKey,
+  formatRecentMinute,
+  formatMoney,
+  OLD_INVOICE_NUMBER_MAX,
+} from "@waitron/shared";
 import { isBoxUnreachable, type TillApi } from "../api/client.js";
 import type { BillLookupRow } from "../api/find-bill-api.js";
 import type { PartyBill } from "../api/floor-api.js";
@@ -7,9 +12,11 @@ import type { CounterWaitingOrder } from "../api/orders-api.js";
 import type { TillSaleResult } from "../api/payments-api.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
-import { fill, t } from "../i18n/t.js";
+import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
 import type { OrderSheetInsets } from "../screens/table-action-panel-placement.js";
 import { askIfPaid, type CopiedBill } from "../widgets/copied-bill-dialog.js";
+import type { BillRow } from "../api/find-bill-types.js";
+import { orderLabelFor } from "./counter-paid-settlement.js";
 import { billLabel } from "./bill-state.js";
 
 /** A bill from the copy this box started from, as the answer route expects it read. */
@@ -21,8 +28,8 @@ export interface CopiedBillTarget extends CopiedBill {
 
 /** `normal` and `paid` once the box has the answer; `back` when staff went back with nothing sent,
  * or the sheet was closed for them; `stale` when the bill must be read again before anything else
- * is done with it. */
-export type CopiedBillOutcome = "normal" | "paid" | "back" | "stale";
+ * is done with it. Only an out-of-date collection answer returns `collection_changed`. */
+export type CopiedBillOutcome = "normal" | "paid" | "back" | "stale" | "collection_changed";
 
 /** Where the bill was being worked on: a table's screen, the Counter, or Find bill. */
 export type CopiedBillSurface = "table" | "counter" | "found";
@@ -31,6 +38,7 @@ export type CopiedBillSurface = "table" | "counter" | "found";
 export interface ShownBill {
   /** This till's own read says the bill came from the copy and awaits its answer. */
   fromCopy: boolean;
+  collection?: NonNullable<CopiedBill["collection"]> & { refresh(): void };
   label?: string;
   invoiceNumber?: string | null;
   reopened?: boolean;
@@ -96,7 +104,13 @@ export interface CopiedBillHost {
   /** Shows a bill the answer settled as any bill just paid is shown. */
   settled(billId: string, surface: "table" | "counter", invoice: TillSaleResult): void;
   /** Says what went wrong where the screen says a refusal. */
-  say(error: { code: string } | "held.reread_failed" | "copied_bill.answered_elsewhere"): void;
+  say(
+    error:
+      | { code: string }
+      | "held.reread_failed"
+      | "copied_bill.answered_elsewhere"
+      | "copied_bill.answer_late",
+  ): void;
 }
 
 /** The answer route's refusals (apps/server/src/copied-bill-answer.ts), worded for this question. */
@@ -162,7 +176,7 @@ export async function askCopiedBill(
       return answer.answer === "normal" ? "normal" : "paid";
     } catch (error) {
       if ((error as { code?: unknown } | undefined)?.code === "working_order.out_of_date")
-        return "stale";
+        return bill.collection ? "collection_changed" : "stale";
       const step = answer.answer === "normal" ? "question" : "number";
       shown = refusedOn({ ...bill, step, ...(number === undefined ? {} : { number }) }, error);
     }
@@ -210,10 +224,34 @@ export class CopiedBillQuestion {
     return true;
   }
 
+  collection(row: BillRow, timeZone: string, refresh: () => void): boolean {
+    if (!row.copiedCollection) return false;
+    const { revision, items, name, wantedAt, payBy } = row.copiedCollection;
+    void this.#ask(
+      row.workingOrderId,
+      "found",
+      {
+        fromCopy: true,
+        label: [
+          orderLabelFor(row.orderNumber),
+          name,
+          calendarDateKey(wantedAt, timeZone) === calendarDateKey(new Date(), timeZone)
+            ? clockTime(Date.parse(wantedAt), timeZone)
+            : formatRecentMinute(wantedAt, currentLocale(), { timeZone }),
+          formatMoney(row.total, currentLocale()),
+        ].join(" · "),
+        sent: { revision, expectedEdit: null },
+        collection: { items, refresh, payBy, timeZone },
+      },
+      () => true,
+    );
+    return true;
+  }
+
   async #ask(
     billId: string,
     surface: CopiedBillSurface,
-    { label, invoiceNumber, reopened, sent }: ShownBill,
+    { label, invoiceNumber, reopened, sent, collection }: ShownBill,
     current: () => boolean,
     refused = false,
   ): Promise<boolean> {
@@ -237,11 +275,17 @@ export class CopiedBillQuestion {
       if (target === null && refused) this.host.say("copied_bill.answered_elsewhere");
       if (target === null) return false;
     }
+    if (collection) target.collection = collection;
     if (reopened === true) target = { ...target, reopened };
     const readInsets =
       surface === "found" ? undefined : () => this.host.orderSheetInsets?.(billId, surface);
     const outcome = await askCopiedBill(this.element, api, target, asking.signal, readInsets);
     if (outcome === "back" || !still()) return false;
+    if (collection) {
+      if (outcome === "collection_changed") this.host.say("copied_bill.answer_late");
+      collection.refresh();
+      return false;
+    }
     await this.host.reread(billId, surface, outcome);
     if (outcome !== "normal" || surface === "found" || !still()) return false;
     return (await this.#owes(api, billId, surface, still)) && still() && current();

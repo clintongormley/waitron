@@ -427,6 +427,8 @@ cuts the work into pull requests. Every point below is the owner's unless marked
 
 ## Decisions and deliberate limits
 
+- **Copied collection orders (A2334, watcher, 24 December 2026).** If SumUp reports a previously expired checkout as paid after staff choose **Paid on the old box**, the payment check can raise an alert and refund the charge while the guest still sees the order as paid.
+
 - **Party labels (Task 4, #832, owner, 29 September 2026).** The owner chose to leave the
   post-payment labels on the station queue, kitchen notices and bill list as they were.
 

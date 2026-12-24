@@ -1,3 +1,6 @@
+import { paymentDeadline } from "./collection-key.js";
+import { copiedCollection } from "./copied-bill-mark.js";
+import { collectionPreview } from "./collection-view.js";
 import { waitingAdvanceRefundSql } from "./reopened-bill-money.js";
 import { and, eq, exists, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import {
@@ -29,6 +32,10 @@ import { deductedBySql, heldCentsSql, usedCentsSql, keptCentsSql } from "./close
 import "./errors.js";
 
 type RawBill = {
+  wanted_at: string;
+  guest_name: string;
+  trusted_opened_at: string | null;
+  copy_revision: number | null;
   id: string;
   opened_at: string;
   order_number: number;
@@ -69,6 +76,7 @@ function findBillsRelation(
   off: PendingOff,
   inZones?: OrderZoneCondition,
   workingOrderId?: string,
+  includeCopies = false,
 ): SQL {
   const handover = sql`wo.status = 'settled' and wo.party_id is null and wo.collected_at is null
     and exists(select 1 from working_order_lines wl join ticket_items ti
@@ -101,7 +109,7 @@ function findBillsRelation(
           and (bp.state = 'pending'
             or (bp.state = 'received' and f.collection_candidate = 'waiting_for_payment')))`;
   return sql`with facts as (
-    select wo.id, wo.opened_at, wo.order_number, wo.bill_number, wo.party_id, p.state as party_state,
+    select wo.id, cs.wanted_at, cs.name as guest_name, wo.trusted_opened_at, case when wo.source = 'customer' and s.id is null then wo.revision end as copy_revision, wo.opened_at, wo.order_number, wo.bill_number, wo.party_id, p.state as party_state,
       case when ud.id is null then wo.bill_name else coalesce(wo.bill_name, wo.label) end as bill_name,
       wo.delivery_table_id,
       case when ud.id is not null then
@@ -139,12 +147,13 @@ function findBillsRelation(
         then case when ud.id is null then 'waiting_for_payment' else 'left_without_paying' end
         else null end as collection_candidate
     from working_orders wo
+    left join collection_schedule cs on cs.order_id = wo.id
     left join sales s on s.working_order_id = wo.id
     left join invoice_series sr on sr.id = s.series_id
     left join unpaid_departures ud on ud.working_order_id = wo.id
     left join parties p on p.id = wo.party_id
     where (${inZones?.(sql`wo.id`) ?? sql`1`}) and (${eligible})
-      and (wo.source <> ${"customer"} or s.id is not null)
+      and (wo.source <> ${"customer"} or s.id is not null ${includeCopies ? sql`or ${copiedCollection(sql`wo.id`)}` : sql.empty()})
   ), bills as (
     select f.*, z.name as zone_name,
       case when f.total_cents + f.corrections > 0
@@ -187,7 +196,7 @@ const sorts: Readonly<Record<string, SQL>> = {
   paid: sql`r.paid_cents`,
   state: sql`r.state`,
 };
-const selection = sql`r.id, r.opened_at, r.order_number, r.party_id, r.bill_name, r.zone_id, r.zone_name, r.item_count,
+const selection = sql`r.id, r.copy_revision, r.wanted_at, r.guest_name, r.trusted_opened_at, r.opened_at, r.order_number, r.party_id, r.bill_name, r.zone_id, r.zone_name, r.item_count,
   cast(r.total_cents as text) as total_cents, cast(r.paid_cents as text) as paid_cents,
   cast(r.owing_cents as text) as owing_cents,
   r.owing_cents = 0 and exists(select 1 from bill_payments bp where bp.working_order_id = r.id
@@ -216,6 +225,9 @@ async function projectBills(tx: Transaction, raw: RawBill[], now: Date): Promise
     tx,
     raw.flatMap((row) => (row.place == null ? [row.id] : [])),
   );
+  const previews = new Map<string, Awaited<ReturnType<typeof collectionPreview>>>();
+  for (const row of raw)
+    if (row.copy_revision !== null) previews.set(row.id, await collectionPreview(tx, row.id));
   const staff = await tx
     .selectDistinct({
       bill: workingOrderLines.workingOrderId,
@@ -242,6 +254,17 @@ async function projectBills(tx: Transaction, raw: RawBill[], now: Date): Promise
         : (JSON.parse(row.place) as OrderPlaceFacts);
     return {
       workingOrderId: row.id,
+      ...(row.copy_revision === null
+        ? {}
+        : {
+            copiedCollection: {
+              revision: row.copy_revision,
+              name: row.guest_name,
+              wantedAt: row.wanted_at,
+              payBy: paymentDeadline(row.trusted_opened_at),
+              items: previews.get(row.id)!,
+            },
+          }),
       openedAt: row.opened_at,
       orderNumber: row.order_number,
       label: row.bill_name,
@@ -278,8 +301,14 @@ export async function readFindBills(
   inZones?: OrderZoneCondition,
   now: Date = new Date(),
   canConfirm = false,
+  canAnswer = false,
 ): Promise<FindBillPage<BillRow>> {
-  const relation = findBillsRelation(await readPendingOff(tx), inZones);
+  const relation = findBillsRelation(
+    await readPendingOff(tx),
+    inZones,
+    undefined,
+    canAnswer && query.counter === true,
+  );
   const place =
     query.q === "" && query.sort.key !== "tableName"
       ? sql`null`

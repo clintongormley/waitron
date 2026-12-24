@@ -1436,6 +1436,15 @@ Si la caja dice que una cuenta que ya tiene un pago no se puede cerrar como paga
 anterior, elige **Atrás** y después **No ha pagado**, y registra del mismo modo lo que los clientes
 pagaron en el servidor anterior. No lo cobres otra vez: pagarían dos veces.
 
+## Pedidos en línea para recoger {#copied-collection}
+
+Tras un traspaso de emergencia o una restauración, abre **Más → Buscar cuenta o ticket**.
+Toca la franja de cuentas abiertas y elige el pedido en **Pedidos de mostrador**. Comprueba el pago en SumUp.
+
+- **No ha pagado**. El cliente tiene diez minutos desde que pulsa **Pagar**. Si ya han pasado, el pedido caduca. Vuelve a consultar SumUp al cabo de diez minutos porque el cliente aún puede pagar en una página abierta en el servidor anterior.
+- **Pagado en el servidor anterior**. Comprueba si cocina ya tiene el pedido. Este servidor no envía ningún ticket a cocina.
+  Introduce el número de factura anterior y toca **Cerrar como pagado**, o elige **No se sabe**. No se emite otro ticket.
+
 ## Falló la comprobación de un cobro con tarjeta {#card-check-failed}
 
 Con solo **Dar devoluciones en efectivo**, **Comprobar pagos con tarjeta** muestra las devoluciones con tarjeta

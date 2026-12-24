@@ -1374,6 +1374,15 @@ If the till says a bill that already holds a payment cannot be closed as paid on
 choose **Back**, then **Not paid**, and record what the guests paid on the old box the same way.
 Do not take it again: that charges them twice.
 
+## Online orders for collection {#copied-collection}
+
+After an emergency switch or a restore, open **More → Find a bill or receipt**.
+Tap the strip of bills still open and choose the order under **Counter orders**. Check the payment in SumUp.
+
+- **Not paid**. The guest has ten minutes from pressing **Pay**. If that time has passed, the order ends. Check SumUp again after ten minutes because the guest may still pay on a page opened on the old box.
+- **Paid on the old box**. Check whether the kitchen already has the order. This box sends no kitchen ticket.
+  Enter the old invoice number and tap **Close as paid**, or choose **Not known**. No second receipt is issued.
+
 ## A card-payment check failed {#card-check-failed}
 
 With **Give cash refunds** alone, **Check card payments** shows card refunds awaiting a card

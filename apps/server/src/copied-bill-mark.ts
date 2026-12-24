@@ -1,4 +1,4 @@
-import { inArray } from "drizzle-orm";
+import { inArray, sql, type SQL } from "drizzle-orm";
 import { workingOrders, type Transaction } from "@waitron/db";
 import { AppError } from "@waitron/shared";
 import "./errors.js";
@@ -41,3 +41,13 @@ export async function unansweredCopiedBillRefusal(
     ? null
     : new AppError("copied_bill.unanswered", { workingOrderId });
 }
+
+export function copiedCollection(id: SQL) {
+  return sql<number>`exists(select 1 from working_orders c
+  join collection_schedule cs on cs.order_id = c.id
+  where c.id = ${id} and c.source = 'customer' and c.status = 'open' and c.before_restore = 1
+    and c.party_id is null and not exists(select 1 from sales s where s.working_order_id = c.id))`;
+}
+
+export const paidOnOldBox = sql<number>`exists(select 1 from copied_bill_answers a
+  where a.working_order_id = working_orders.id and a.answer = 'paid_on_old_box')`;

@@ -19,8 +19,8 @@ import {
   resolvedDates,
 } from "../test/find-bill-fixtures.js";
 import { page, userEvent } from "vitest/browser";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { formatMoney } from "@waitron/shared";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { formatClockTime, formatMoney, formatRecentMinute } from "@waitron/shared";
 import {
   expectNoA11yViolations,
   pageAt,
@@ -117,6 +117,123 @@ describe("A737 Find a bill page", () => {
     await userEvent.click(strip.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!);
     await userEvent.click(strip.querySelector<HTMLElement>("[data-bill]")!);
   }
+
+  it.each(["normal", "paid_on_old_box", "stale"])(
+    "Counter orders opens the copied collection question and refreshes on %s",
+    async (answer) => {
+      await pageAt(390, 667);
+      onTestFinished(resetPage);
+      const row = billRow({
+        tables: [],
+        state: "held",
+        label: null,
+        paid: "0.00",
+        stillOwed: "25.10",
+        copiedCollection: {
+          revision: 0,
+          name: "Lucy",
+          wantedAt: new Date(
+            Date.now() - (answer === "paid_on_old_box" ? 86400000 : 0),
+          ).toISOString(),
+          payBy:
+            answer === "normal"
+              ? new Date(Date.now() + 600000).toISOString()
+              : answer === "stale"
+                ? null
+                : "2025-01-01T00:00:00Z",
+          items: Array.from({ length: 30 }, (_, i) => ({
+            name: "Soup " + i,
+            quantity: "2",
+            note: null,
+            extras: [],
+          })),
+        },
+      });
+      const getFindBill = vi.fn().mockRejectedValue({ code: "working_order.not_found" });
+      const answerCopiedBill = vi.fn().mockResolvedValue({});
+      if (answer === "stale")
+        answerCopiedBill.mockRejectedValue({ code: "working_order.out_of_date" });
+      const listBills = vi.fn().mockResolvedValue(listPage([row]));
+      const { el, view } = await open({ listBills, answerCopiedBill, getFindBill }, false);
+      const dialog = () => el.shadowRoot!.querySelector("till-copied-bill-dialog")?.shadowRoot;
+      const press = (key: string) =>
+        userEvent.click(dialog()!.querySelector<HTMLElement>(`[data-copied-${key}]`)!);
+      await expect.poll(() => view.shadowRoot!.querySelector("[data-bill]")).not.toBeNull();
+      expect(
+        view.shadowRoot!.querySelector("[data-bill] wt-menu-row")!.getAttribute("label"),
+      ).toContain("Lucy");
+      await chooseBill(view);
+      await expect.poll(() => dialog()?.textContent).toContain("SumUp");
+      expect(dialog()!.textContent).toContain(
+        t("find_page.order_number").replace("{number}", "42"),
+      );
+      const at = row.copiedCollection!.wantedAt;
+      const when =
+        answer === "paid_on_old_box"
+          ? formatRecentMinute(at, currentLocale(), { timeZone: billOptions.timeZone })
+          : formatClockTime(at, billOptions.timeZone, currentLocale());
+      expect(dialog()!.textContent).toContain(
+        "Lucy · " + when + " · " + formatMoney(row.total, currentLocale()),
+      );
+      const normal = dialog()!.querySelector("[data-copied-normal]")!.textContent;
+      if (answer === "normal")
+        expect(normal).toContain(
+          formatClockTime(row.copiedCollection!.payBy!, billOptions.timeZone, currentLocale()),
+        );
+      else if (answer === "stale") expect(normal).toBe(t("copied_bill.unpaid"));
+      else expect(normal).toContain(t("copied_bill.ends"));
+      await press("back");
+      await expect.poll(dialog).toBeUndefined();
+      expect(answerCopiedBill).not.toHaveBeenCalled();
+      await chooseBill(view);
+      await expect.poll(dialog).toBeTruthy();
+      listBills.mockResolvedValue(listPage([]));
+      if (answer === "paid_on_old_box") {
+        await press("paid");
+        expect(dialog()!.textContent).toContain("Soup");
+        expect(dialog()!.querySelector("strong")!.textContent).toContain(
+          t("copied_bill.no_ticket"),
+        );
+        expect(dialog()!.activeElement?.localName).not.toBe("wt-input");
+        const rows = dialog()!
+          .querySelector("wt-step-sheet")!
+          .shadowRoot!.querySelector<HTMLElement>('[part="rows"]')!;
+        const warning = dialog()!.querySelector("strong")!;
+        const top = warning.getBoundingClientRect().top;
+        rows.scrollTop = rows.scrollHeight;
+        expect(rows.scrollTop).toBeGreaterThan(0);
+        expect(warning.getBoundingClientRect().top).toBeCloseTo(top);
+        expect(
+          dialog()!.querySelector(".order-preview")!.getBoundingClientRect().bottom,
+        ).toBeLessThan(rows.getBoundingClientRect().bottom);
+        answerCopiedBill.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+        await press("unknown");
+        await expect.poll(() => dialog()?.querySelector(".form-message[data-error]")).toBeTruthy();
+        const line = dialog()!.querySelector(".form-message")!;
+        const visible = dialog()!
+          .querySelector("wt-step-sheet")!
+          .shadowRoot!.querySelector('[part="rows"]')!;
+        await expect
+          .poll(() => line.getBoundingClientRect().bottom)
+          .toBeLessThan(visible.getBoundingClientRect().bottom);
+        expect(line.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+          visible.getBoundingClientRect().top,
+        );
+        await press("unknown");
+      } else await press("normal");
+      await expect.poll(() => view.shadowRoot!.querySelector("[data-bill]")).toBeNull();
+      expect(appText(el).includes(t("copied_bill.answer_late"))).toBe(answer === "stale");
+      expect(answerCopiedBill).toHaveBeenCalledWith("bill-1", {
+        expectedRevision: 0,
+        expectedEdit: null,
+        ...(answer === "paid_on_old_box"
+          ? { answer, oldInvoiceNumber: null }
+          : { answer: "normal" }),
+      });
+      expect(pageOf(el)).toBe(view);
+      expect(getFindBill).not.toHaveBeenCalled();
+    },
+  );
 
   it.each([390, 1280])("floats a refused bill above the bar at %i px", async (width) => {
     await pageAt(width, 844);

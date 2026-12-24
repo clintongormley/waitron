@@ -203,6 +203,25 @@ it("lists dishes and set menus with their choices, adding up to the total", asyn
     return order(version, [{ ...steak(2), options, extras }, deal], "70.00");
   });
   const id = await place(body);
+  const { readFindBills } = await import("./find-bill-bills.js");
+  const { parseBillsQuery } = await import("./find-bill-query.js");
+  const preview = await withTransaction(suite.db, async (tx) => {
+    const mark = (beforeRestore: boolean) =>
+      tx.update(workingOrders).set({ beforeRestore }).where(eq(workingOrders.id, id));
+    await mark(true);
+    const query = parseBillsQuery(new URLSearchParams("counter=true"));
+    const page = await readFindBills(tx, query, undefined, new Date(), false, true);
+    await mark(false);
+    return page.rows.find((row) => row.workingOrderId === id)?.copiedCollection?.items;
+  });
+  expect(preview).toMatchObject([
+    {
+      name: "Steak",
+      quantity: "2",
+      extras: [{ name: "Doneness: Rare" }, { name: formatNameWithQuantity("2", "Small beer") }],
+    },
+    { extras: [{ name: "Tarta" }] },
+  ]);
   const choices = ["Pink", formatNameWithQuantity("2", customerNameOf("Small beer"))];
   const dishes = [
     { name: customerNameOf("Steak"), choices, quantity: 2, price: "56.00" },

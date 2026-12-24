@@ -1367,6 +1367,15 @@ Si la caixa indica que un compte que ja conté un pagament no es pot tancar com 
 tria **Enrere** i després **No ha pagat**, i registra de la mateixa manera el que els clients van pagar a l’antic servidor.
 No tornis a cobrar l’import, perquè cobraries dues vegades.
 
+## Comandes en línia per recollir {#copied-collection}
+
+Després d’un canvi d’emergència o d’una restauració, obre **Més → Cerca un compte o tiquet**.
+Toca la franja de comptes oberts i tria la comanda a **Comandes de taulell**. Comprova el pagament a SumUp.
+
+- **No ha pagat**. El client té deu minuts des que toca **Paga**. Si ja han passat, la comanda caduca. Torna a consultar SumUp al cap de deu minuts perquè el client encara pot pagar en una pàgina oberta al servidor anterior.
+- **Pagada al servidor anterior**. Comprova amb la cuina si ja té la comanda. Aquest servidor no envia cap tiquet a la cuina.
+  Introdueix el número de factura anterior i toca **Tanca-la com a pagada**, o tria **No se sap**. No s’emet cap altre tiquet.
+
 ## Ha fallat la comprovació d’un cobrament amb targeta {#card-check-failed}
 
 Si només tens **Fes devolucions en efectiu**, **Comprova els pagaments amb targeta** mostra les devolucions amb targeta pendents de resposta del

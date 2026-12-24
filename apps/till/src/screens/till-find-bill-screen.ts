@@ -480,7 +480,11 @@ export class TillFindBillScreen extends LitElement {
                 findBillSheetRow(
                   billLines(row, timeZone),
                   this.busy,
-                  () => this.#emit("find-bill-open", { row }),
+                  () =>
+                    this.#emit(
+                      "find-bill-open",
+                      row.copiedCollection ? { row, timeZone } : { row },
+                    ),
                   { bill: row.workingOrderId },
                 ),
               )}
