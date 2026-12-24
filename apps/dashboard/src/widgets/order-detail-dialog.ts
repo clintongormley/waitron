@@ -307,7 +307,11 @@ export class OrderDetailDialog extends LitElement {
         this.#unanswered.delete(id);
         if (this.orderId === id) {
           this.#closeCard();
-          this.balance = { timeZone: this.balance?.timeZone, ...result.balance };
+          this.balance = {
+            timeZone: this.balance?.timeZone,
+            drawers: this.balance?.drawers,
+            ...result.balance,
+          };
           if (result.refund.state === "failed")
             this.refusal =
               result.refund.refusalReason === "provider_balance_unavailable"
@@ -352,12 +356,15 @@ export class OrderDetailDialog extends LitElement {
       const tipChanged =
         "target" in request &&
         request.target.kind === "keptTip" &&
-        code === "bill.refund_exceeds_payment";
+        (code === "bill.refund_exceeds_payment" || code === "bill.overpaid_changed");
       if (tipChanged || code === "bill.overpaid_changed" || code === "bill.not_overpaid") {
         this.api.liveData.invalidate([{ type: "refunds" }]);
         return this.#balanceChanged("refund" in request, code, tipChanged);
       }
-      this.refusal = codeMessage(code);
+      this.refusal =
+        code === "drawer.assignment_changed"
+          ? t("orders.detail.drawer_unavailable")
+          : codeMessage(code);
     } finally {
       this.settling = false;
     }

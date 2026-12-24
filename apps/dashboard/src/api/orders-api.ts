@@ -309,6 +309,7 @@ export class OrdersApi extends ReportingApi {
       reason: string;
       manualConfirmed?: true;
       drawer?: string;
+      balanceSeen?: string;
       split?: true;
       cashInstead?: true;
     } & ({ appliedAmount: string } | { keptTip: true; tipAmount: string }),

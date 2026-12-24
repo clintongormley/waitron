@@ -108,6 +108,7 @@ export function refundFields(
         : { appliedAmount: fields.appliedAmount }),
       ...(cash
         ? {
+            balanceSeen: selected.amount,
             drawer: fields.value.drawer!,
             ...(cash.shares ? { split: true as const } : {}),
             ...(payment?.method === "card" ? { cashInstead: true as const } : {}),

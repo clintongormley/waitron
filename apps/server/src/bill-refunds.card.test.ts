@@ -1020,6 +1020,7 @@ it("pays a Dashboard refund from the drawer without reducing the waiter's float"
         appliedAmount: "5.00",
         tipAmount: "0.00",
         reason: REASON,
+        balanceSeen: "5.00",
         drawer,
       },
     );
@@ -1101,6 +1102,7 @@ it.each(["cash", "card"] as const)(
           tipAmount: "0.00",
           reason: REASON,
           cashInstead: method === "card",
+          balanceSeen: "5.00",
           drawer,
         },
       );
@@ -1147,7 +1149,7 @@ it.each(["cash", "card"] as const)(
   },
 );
 
-it("refuses a dashboard cash payment refund and requires sale.refund for a separate terminal", async () => {
+it("refuses a dashboard cash payment refund without a drawer choice and requires sale.refund for a separate terminal", async () => {
   const cash = await dayCloseExcess("cash");
   const terminal = await dayCloseExcess("manual-card");
   const app = dashboardOrders(
@@ -1229,6 +1231,89 @@ it.each([false, true])(
   },
 );
 
+it("pays only one partial cash refund from the balance two dashboards saw", async () => {
+  const { billId, card, closedAt } = await dayCloseExcess("cash");
+  const app = dashboardOrders(clockAtIso(new Date(closedAt.getTime() + HOUR).toISOString()));
+  const [device] = await venue.db.select().from(devices).where(eq(devices.id, venue.deviceId));
+  const other = await sessionHolding(venue.db, ["report.view", "payment.take", "sale.refund"]);
+  const submit = (cookie: string, balanceSeen?: string) =>
+    send(app, cookie, "POST", `/management-api/orders/${billId}/payments/${card.id}/refunds`, {
+      submissionId: randomUUID(),
+      appliedAmount: "2.00",
+      tipAmount: "0.00",
+      overpaid: true,
+      reason: REASON,
+      drawer: device!.cashDrawerPrinterId!,
+      balanceSeen,
+    });
+  const jobs = () => venue.db.$count(printJobs, eq(printJobs.kind, "drawer"));
+  const before = await jobs();
+  const results = await Promise.all([submit(managerCookie, "5.00"), submit(other.cookie, "5.00")]);
+  expect(results).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ status: 200 }),
+      expect.objectContaining({
+        status: 409,
+        json: expect.objectContaining({ code: "bill.overpaid_changed" }),
+      }),
+    ]),
+  );
+  expect(await jobs()).toBe(before + 1);
+  expect(await submit(managerCookie)).toMatchObject({ status: 400 });
+  expect(await submit(managerCookie, "3.00")).toMatchObject({
+    status: 200,
+    json: { balance: { overpaid: "1.00" } },
+  });
+});
+
+it("replays one cash payout of an invoiced kept tip across two payments", async () => {
+  const { tabId: billId } = await seatedWith(venue, "Croquettes", "Croquettes");
+  const cash = await pay(billId, "cash", "8.00");
+  await pay(billId, "card", "6.00");
+  await pay(billId, "card", "5.00");
+  expect((await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, 1)).status).toBe(200);
+  expect(
+    await send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/working-orders/${billId}/overpaid/keep-as-tip`,
+      {
+        submissionId: randomUUID(),
+        overpaid: "9.00",
+      },
+    ),
+  ).toMatchObject({ status: 200 });
+  const app = dashboardOrders(clockAtIso(new Date().toISOString()));
+  const submissionId = randomUUID();
+  const submit = (balanceSeen: string) =>
+    send(
+      app,
+      managerCookie,
+      "POST",
+      `/management-api/orders/${billId}/payments/${cash.id}/refunds`,
+      {
+        submissionId,
+        appliedAmount: "0.00",
+        tipAmount: "9.00",
+        keptTip: true,
+        reason: "Tip",
+        drawer: "none",
+        split: true,
+        balanceSeen,
+      },
+    );
+  expect(await submit("10.00")).toMatchObject({
+    status: 409,
+    json: { code: "bill.overpaid_changed" },
+  });
+  for (let i = 0; i < 2; i++)
+    expect(await submit("9.00")).toMatchObject({
+      status: 200,
+      json: { balance: { tips: "0.00" } },
+    });
+});
+
 it("pays a mixed kept tip once when two Dashboard sessions claim it together", async () => {
   const { tabId: billId } = await seatedWith(venue, "Croquettes", "Croquettes");
   const cash = await pay(billId, "cash", "8.00");
@@ -1254,6 +1339,7 @@ it("pays a mixed kept tip once when two Dashboard sessions claim it together", a
       keptTip: true,
       reason: "Tip",
       drawer: device!.cashDrawerPrinterId!,
+      balanceSeen: "9.00",
       split: true,
     });
   const printerId = device!.cashDrawerPrinterId!;
@@ -1326,6 +1412,7 @@ it("rolls back a refused split Dashboard cash refund and opens once across retri
         tipAmount: "0.00",
         reason: REASON,
         drawer: device!.cashDrawerPrinterId!,
+        balanceSeen: "9.00",
         split: true,
         cashInstead: true,
       },
@@ -1459,6 +1546,7 @@ it("tracks the drawer for a kept cash tip across a lost reply and reassignment",
       tipAmount: "5.00",
       keptTip: true,
       reason: "Tip",
+      balanceSeen: "5.00",
       drawer: choice,
     });
   await venue.db.update(printers).set({ active: false }).where(atDrawer);

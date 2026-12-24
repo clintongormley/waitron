@@ -126,6 +126,9 @@ export function mountOrderMoneyApi(app: Hono, deps: OrdersApiDeps, log: Logger):
       const refund = parseRefund(body);
       if (body.drawer !== undefined) {
         if (typeof body.drawer !== "string") throw invalid("drawer");
+        const balanceSeen = optionalMoney(body.balanceSeen, "balanceSeen");
+        if (balanceSeen === undefined) throw invalid("balanceSeen");
+        refund.balanceSeen = balanceSeen;
         refund.drawer = body.drawer;
       }
       if (body.split !== undefined) {

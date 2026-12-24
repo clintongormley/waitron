@@ -267,7 +267,15 @@ export const QUERY_DEPENDENCIES = {
     "day_cutover_changes",
   ],
   listOrderStaff: ["persons"],
-  getOrderMoney: [...OVERPAID_READS, "persons", "sales", "tenders"],
+  getOrderMoney: [
+    ...OVERPAID_READS,
+    "persons",
+    "sales",
+    "tenders",
+    "devices",
+    "device_profiles",
+    "settings.venue_printers",
+  ],
   getOrder: [
     "working_orders",
     "working_order_lines",

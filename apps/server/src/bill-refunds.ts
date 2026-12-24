@@ -95,6 +95,7 @@ export interface BillRefundRequest {
   /** Staff confirms the refund has already completed on the standalone card terminal. */
   manualConfirmed?: boolean;
   drawer?: string;
+  balanceSeen?: string;
   split?: true;
   splitTotal?: number;
   skipOpening?: true;
@@ -659,11 +660,12 @@ export async function refundPayment(
         return { kind: "send" as const, refundId: refund.id, provider: provider! };
       };
       return withIssuanceTransaction(deps.db, async (tx) => {
-        if (!req.split) return processPayment(tx, paymentId, req);
+        if (req.drawer === undefined) return processPayment(tx, paymentId, req);
         const total = decimalToCents(decimal(req.keptTip ? req.tipAmount : req.appliedAmount));
         const { refund } = await findSubmission(tx, workingOrderId, req.submissionId);
         // The first payment holds the request id and whole amount. A retry must
         // still work when the completed refund has removed the cash offer.
+        if (refund && !req.split) return processPayment(tx, paymentId, req);
         if (refund)
           return processPayment(tx, paymentId, {
             ...req,
@@ -677,6 +679,14 @@ export async function refundPayment(
         const offer = balance.refundDestinations?.[req.keptTip ? "keptTip" : "overpaid"].find(
           (choice) => choice.method === "cash" && choice.available,
         );
+        // Compare once before the first share changes the balance.
+        const current = req.keptTip ? offer?.maximum : balance.overpaid;
+        if (current !== req.balanceSeen)
+          throw new AppError("bill.overpaid_changed", {
+            workingOrderId,
+            overpaid: money(balance.overpaid),
+          });
+        if (!req.split) return processPayment(tx, paymentId, req);
         if (
           !offer?.shares ||
           offer.shares[0]?.paymentId !== paymentId ||
