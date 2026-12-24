@@ -1025,6 +1025,11 @@ it.each([false, true])(
         submissionId: id,
         reason: "first",
         pending: {
+          details: {
+            guests: 2,
+            allergies: ["milk"],
+            lines: [{ name: "Steak", quantity: 1, allergens: { milk: {} } }],
+          },
           visit: { phoneId: [first, second][winner]!.phoneId },
           body: { table: { party: { guests: 2, allergies: ["milk"] } } },
         },

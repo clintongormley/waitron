@@ -2229,15 +2229,37 @@ describe("a Restaurant profile in its own zones", () => {
       joinCount: 0,
       departureNumber: 0,
     };
-    await suite.db.insert(guestTableOrders).values({
+    const details = {
+      guests: 2,
+      allergies: ["milk"],
+      lines: [{ name: "Soup", quantity: 1, variant: null, allergens: { milk: {} } }],
+    };
+    const held = {
       submissionId,
       tableId,
       phoneId,
       dishes: 1,
       cents: 100,
       reason: "first",
-      pending: { visit, body: {}, partyId: null },
-    });
+      pending: { visit, body: {}, partyId: null, details },
+    };
+    await suite.db
+      .insert(guestTableOrders)
+      .values([held, { ...held, submissionId: randomUUID(), tableId: f.deliTable }]);
+    const list = () => send(restaurant, "GET", "/api/tables/guest-orders");
+    expect(await list()).toMatchObject({ status: 200 });
+    expect((await list()).body).toEqual([
+      {
+        tableId,
+        submissionId,
+        zoneId: f.restTables,
+        room: expect.any(String),
+        table: expect.any(String),
+        cents: 100,
+        reason: "first",
+        ...details,
+      },
+    ]);
     const answer = (table: string, kind: string, id: string = submissionId) =>
       send(restaurant, "POST", `/api/tables/${table}/guest-job/answer`, { kind, submissionId: id });
     const read = () =>
@@ -2257,10 +2279,14 @@ describe("a Restaurant profile in its own zones", () => {
     expect((await read())?.pending?.visit).toEqual(visit);
     expect((await answer(tableId, "decline")).status).toBe(204);
     expect(await read()).toMatchObject({ pending: null, reason: "declined" });
+    expect((await list()).body).toEqual([
+      { tableId, submissionId, zoneId: f.restTables, reason: "declined" },
+    ]);
     await answer(tableId, "allow", randomUUID());
     expect((await read())?.reason).toBe("declined");
     expect((await answer(tableId, "allow")).status).toBe(204);
     expect((await read())?.reason).toBe("declined_reopened");
+    expect((await list()).body).toEqual([]);
   });
 
   it("closes the shown order when Accept finds the visit has expired", async () => {
@@ -2284,7 +2310,12 @@ describe("a Restaurant profile in its own zones", () => {
       dishes: 1,
       cents: 100,
       reason: "first",
-      pending: { visit, body, partyId: null },
+      pending: {
+        visit,
+        body,
+        partyId: null,
+        details: { guests: null, allergies: null, lines: [] },
+      },
     });
     expect(
       await send(restaurant, "POST", `/api/tables/${tableId}/guest-job/answer`, {

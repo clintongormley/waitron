@@ -1,5 +1,5 @@
-import { guestTableOrders, type Transaction } from "@waitron/db";
-import { sql, and, eq } from "drizzle-orm";
+import { diningTables, floorZones, guestTableOrders, type Transaction } from "@waitron/db";
+import { sql, and, eq, or, isNotNull } from "drizzle-orm";
 
 export function recentTableOrders(tx: Transaction, tableId: string, at: Date) {
   const cutoff = new Date(at.getTime() - 600000).toISOString();
@@ -27,4 +27,34 @@ export async function allowTableOrders(tx: Transaction, tableId: string, submiss
         eq(guestTableOrders.reason, "declined"),
       ),
     );
+}
+
+export async function tableGuestOrders(tx: Transaction) {
+  const orders = guestTableOrders;
+  const rows = await tx
+    .select({
+      submissionId: orders.submissionId,
+      tableId: orders.tableId,
+      zoneId: diningTables.zoneId,
+      room: floorZones.name,
+      table: diningTables.label,
+      cents: orders.cents,
+      reason: orders.reason,
+      pending: orders.pending,
+    })
+    .from(orders)
+    .innerJoin(diningTables, eq(diningTables.id, orders.tableId))
+    .innerJoin(floorZones, eq(floorZones.id, diningTables.zoneId))
+    .where(or(isNotNull(orders.pending), eq(orders.reason, "declined")))
+    .orderBy(sql`${orders}.rowid`);
+  return rows.map(({ pending, ...row }) =>
+    pending
+      ? { ...row, ...pending.details }
+      : {
+          tableId: row.tableId,
+          submissionId: row.submissionId,
+          reason: row.reason,
+          zoneId: row.zoneId,
+        },
+  );
 }

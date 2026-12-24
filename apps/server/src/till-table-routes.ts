@@ -1,5 +1,5 @@
 import { bodyId } from "./menu-request-fields.js";
-import { allowTableOrders } from "./guest-approval.js";
+import { allowTableOrders, tableGuestOrders } from "./guest-approval.js";
 import { acceptTableOrder, declineTableOrder } from "./guest-send.js";
 import { previewFinish } from "./finish-party-pricing.js";
 import { bookingsInWindow } from "./floor-booking-warnings.js";
@@ -556,6 +556,16 @@ export function mountTillTableRoutes(
         await checkQuietTable(tx, tableId, partyId, dueAt, Date.now());
       });
       return c.body(null, 204);
+    }),
+  );
+
+  app.get("/api/tables/guest-orders", (c) =>
+    run(c, log, async () => {
+      const { device } = await requireSession(deps, c, { action: "take-orders" });
+      return deps.db.withReadTransaction(async (tx) => {
+        const scope = await readZoneScope(tx, device.deviceProfileId);
+        return c.json((await tableGuestOrders(tx)).filter((row) => inScope(scope, row.zoneId)));
+      });
     }),
   );
 

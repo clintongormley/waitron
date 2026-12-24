@@ -171,6 +171,16 @@ export const guestTableOrders = table(
     phoneId: label("phone_id").notNull(),
     reason: label("reason"),
     pending: json<{
+      details: {
+        guests: number | null;
+        allergies: string[] | null;
+        lines: {
+          name: string;
+          variant: string | null;
+          quantity: number;
+          allergens: import("@waitron/shared").AllergenMap;
+        }[];
+      };
       visit: GuestTableVisit;
       body: Record<string, unknown>;
       partyId: string | null;

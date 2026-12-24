@@ -264,7 +264,7 @@ export async function quoteTableOrder(
   const allergies = canonicalAllergens([...saved.guests.map((g) => g.allergens), party?.allergens]);
   const result =
     menu === null
-      ? { quote: refused("time_closed"), requested: [], courses: [] }
+      ? { quote: refused("time_closed"), requested: [], staffLines: [], courses: [] }
       : await quoteGuestBasket(
           tx,
           deps.cfg,
@@ -349,7 +349,14 @@ export function placeTableOrder(
         if (amounts.reason) {
           const visit = await verifyVisit(tx, deps.ring, pass, at.getTime());
           if ("error" in visit) refuse(visit.status, visit.error, {});
-          await tx.insert(guestTableOrders).values({ ...row, pending: { visit, body, partyId } });
+          const details = {
+            guests: order.party?.guests ?? order.header.guests,
+            allergies: order.party ? Object.keys(order.party.allergens) : null,
+            lines: order.staffLines,
+          };
+          await tx
+            .insert(guestTableOrders)
+            .values({ ...row, pending: { visit, body, partyId, details } });
           return { state: "waiting", submissionId } as const;
         }
         const result = await sendQuoted(tx, deps, order, pass, at, language);
