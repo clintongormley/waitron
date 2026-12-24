@@ -8,10 +8,11 @@ import {
   ADJUSTMENT_ACTIONS,
 } from "@waitron/shared";
 import { and, asc, eq, or } from "drizzle-orm";
+import { LAST_OF_CHAIN } from "./last-of-chain.js";
 
 /** A row marked `by_guest` is the guests' request, never the requester's, as the Adjustment report
- * counts it; its approver's part still stands. `note` is left out: it is free text that can name
- * someone else. */
+ * counts it; its approver's part still stands. A discount given again counts once, as there. `note`
+ * is left out: it is free text that can name someone else. */
 export const ADJUSTMENTS_PERSONAL_DATA: ModulePersonalData = {
   files: ["adjustments.json"],
 
@@ -37,7 +38,7 @@ export const ADJUSTMENTS_PERSONAL_DATA: ModulePersonalData = {
       })
       .from(adjustments)
       .innerJoin(workingOrders, eq(workingOrders.id, adjustments.workingOrderId))
-      .where(or(requestedOwn, eq(adjustments.approvedBy, personId)))
+      .where(and(or(requestedOwn, eq(adjustments.approvedBy, personId)), LAST_OF_CHAIN))
       .orderBy(asc(adjustments.createdAt), asc(adjustments.id));
 
     return async () => {

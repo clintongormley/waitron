@@ -81,6 +81,8 @@ interface Row {
   requestedBy: string;
   approvedBy: string | null;
   byGuest?: boolean;
+  /** The record a reopened bill's record gives again. */
+  reapplies?: string;
   note: string;
 }
 
@@ -123,6 +125,7 @@ async function insertRow(db: Database, row: Row): Promise<void> {
     byGuest: row.byGuest ?? false,
     chargeKept: row.chargeKept,
     preparationStarted: row.preparationStarted,
+    reappliesAdjustmentId: row.reapplies ?? null,
   });
 }
 
@@ -488,6 +491,45 @@ describe("ADJUSTMENTS_PERSONAL_DATA", () => {
       entries: { item: string; yourPart: string[] }[];
     };
     expect(luis.entries.map((e) => [e.item, e.yourPart])).toEqual([["g2 olives", ["approved"]]]);
+  });
+
+  it("lists a 7% given again at each closing of a reopened bill once, and not at all once taken off", async () => {
+    const orders = await seedOrders(suite.db);
+    const id = (n: number) => `00000000-0000-4000-8000-00000000002${n}`;
+    const given = (n: number): Row => ({
+      id: id(n),
+      createdAt: `2026-10-08T12:0${n}:00.000Z`,
+      workingOrderId: orders[41],
+      action: "discount_percent",
+      line: null,
+      percentBp: 700,
+      before: 2500,
+      after: 2325,
+      nominal: 2500,
+      reason: "Regular guest",
+      chargeKept: false,
+      preparationStarted: null,
+      requestedBy: MARTA,
+      approvedBy: null,
+      note: "",
+      ...(n === 1 ? {} : { reapplies: id(n - 1) }),
+    });
+    for (const n of [1, 2, 3]) await insertRow(suite.db, given(n));
+    const file = JSON.parse(await fileOf(MARTA)) as { counts: unknown; entries: unknown[] };
+    expect(file.counts).toEqual({ cancel: 0, comp: 0, discount_percent: 1, discount_amount: 0 });
+    expect(file.entries).toMatchObject([{ at: "2026-10-08T12:03:00.000Z", takenOff: "1.75" }]);
+
+    await insertRow(suite.db, {
+      ...given(4),
+      action: "discount_amount",
+      percentBp: null,
+      before: 0,
+      after: 0,
+      nominal: 0,
+      requestedBy: LUIS,
+    });
+    expect(await download(MARTA)).toEqual([]);
+    expect(await download(LUIS)).toEqual([]);
   });
 
   it("builds no file for a person on no row", async () => {

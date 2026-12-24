@@ -1888,4 +1888,25 @@ describe("a discount given again on a reopened bill (plan D17)", () => {
     expect(personRow(read, alex).byAction.discount_percent).toEqual(tally(1, "4.00", "0.00"));
     expect((await entries()).map(({ id }) => id)).toEqual([last]);
   });
+
+  it("leaves out a 10% taken off the reopened bill, and counts an amount given that took nothing", async () => {
+    const alex = await person("Alex");
+    const regular = await seedReason(db);
+    const [given] = await reopened(0, alex, regular);
+    const nothing = {
+      reason: regular,
+      reasonName: "Regular",
+      action: "discount_amount",
+      before: "0.00",
+      after: "0.00",
+      nominal: "0.00",
+      by: alex,
+      at: "2026-09-15T18:30:00.000Z",
+    } as const;
+    await adjust({ ...nothing, bill: (await bill()).id, reapplies: given! });
+    const own = await adjust({ ...nothing, bill: (await bill()).id });
+
+    expect((await report()).overall).toMatchObject(tally(1, "0.00", "0.00"));
+    expect((await entries()).map(({ id }) => id)).toEqual([own]);
+  });
 });
