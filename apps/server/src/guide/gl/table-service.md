@@ -1967,11 +1967,12 @@ volve enviar só eses pratos. Se xa os prepararon, revisa a lista de pratos ante
 confirmar a entrega.
 
 Para cancelar un pedido de recollida xa pagado antes de entregalo, ábreo e escolle
-**⋮** → **Cancela e devolve**. Revisa o importe total, incluída a propina, antes de confirmar.
+**⋮** → **Cancela e devolve**. Revisa o importe total antes de confirmar.
 
-Se falla a devolución á tarxeta, o pedido segue cancelado.
-Na caixa, abre **Busca unha conta ou tícket** e introduce o número de pedido do aviso.
-Comproba canto lle debes aínda ao cliente antes de devolverlle o saldo.
+Se falla a devolución á tarxeta, o pedido segue cancelado. En **Avisos** do panel
+verás o número de pedido e canto queda por devolver. Na caixa, abre
+**Busca unha conta ou tícket** e busca o tícket polo número de pedido. Inclúe a data
+do tícket na busca. Comproba o saldo antes de devolvelo.
 
 Para retomar o pedido dun compañeiro, búscao en **Aparcados** aquí ou en **Todas as zonas**.
 Comproba quen o aparcou e hai canto tempo e toca o pedido para retomalo.

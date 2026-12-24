@@ -1814,11 +1814,12 @@ retries just those dishes. If the kitchen made them anyway, check the dishes lis
 before you confirm handover.
 
 To cancel a paid collection before handover, open the order and choose **⋮** →
-**Cancel and refund**. Check the full amount, including any tip, before you confirm.
+**Cancel and refund**. Check the full amount before you confirm.
 
-If the card refund fails, the order stays cancelled. On the till, open
-**Find a bill or receipt** and enter the order number from the alert. Check how much
-you still owe the guest before you refund the balance.
+If the card refund fails, the order stays cancelled. **Alerts** on the Dashboard
+shows the order number and how much is left to refund. On the till, open
+**Find a bill or receipt** and search for the receipt by order number. Include
+the receipt date in your search. Check the balance before you refund it.
 
 To pick up a colleague’s order, look under **Parked** here or in **All zones**.
 Check who parked it and how long ago,

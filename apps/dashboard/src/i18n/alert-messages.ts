@@ -1217,11 +1217,12 @@ export const ALERT_MESSAGES: Readonly<
     },
   },
   "bill.collection_refund_owed": {
-    en: "Order {orderNumber} was cancelled. {amount:money} is still owed.",
+    en: "Order {orderNumber} was cancelled. {amount:money} left to refund.",
     es: "Se canceló el pedido {orderNumber}. Quedan {amount:money} por devolver.",
     "gl-ES": "Cancelouse o pedido {orderNumber}. Quedan {amount:money} por devolver.",
     "ca-ES": "S’ha cancel·lat la comanda {orderNumber}. Queden {amount:money} per retornar.",
-    "ca-ES-valencia": "S’ha cancel·lat la comanda {orderNumber}. Queden {amount:money} per tornar.",
+    "ca-ES-valencia":
+      "S’ha cancel·lat la comanda {orderNumber}. Queden {amount:money} per retornar.",
   },
   "bill.excess_refund": {
     en: "Refunds on a payment for invoice {invoice} exceeded the payment by {amount:money}.",

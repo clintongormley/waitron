@@ -1815,11 +1815,12 @@ torna a enviar només aquests plats. Si ja els han preparat, revisa la llista de
 abans de confirmar el lliurament.
 
 Per cancel·lar una comanda de recollida ja pagada abans de lliurar-la, obre-la i tria
-**⋮** → **Cancel·la i retorna**. Revisa l’import total, inclosa la propina, abans de confirmar.
+**⋮** → **Cancel·la i retorna**. Revisa l’import total abans de confirmar.
 
-Si falla la devolució a la targeta, la comanda continua cancel·lada.
-A la caixa, obre **Cerca un compte o tiquet** i introdueix el número de comanda de l’avís.
-Comprova quant deus encara al client abans de retornar-li el saldo.
+Si falla la devolució a la targeta, la comanda continua cancel·lada. A **Avisos** del tauler
+veuràs el número de comanda i quant queda per retornar. A la caixa, obre
+**Cerca un compte o tiquet** i cerca el tiquet pel número de comanda. Inclou la data
+del tiquet a la cerca. Comprova el saldo abans de retornar-lo.
 
 Per reprendre una comanda d’algú de l’equip, cerca-la a **Aparcades** aquí o a **Totes les zones**.
 Comprova qui la va aparcar i quan,

@@ -166,14 +166,15 @@ fecha del calendario y no por el cambio de día de negocio.
 
 En **Comprobar pagos con tarjeta**, en **Ventas e impuestos**, selecciona el encabezado **Comparación de SumUp** para consultar un día natural
 en la zona horaria del local. Una coincidencia vincula una anotación de la misma cuenta con un
-cargo de SumUp del mismo importe, incluida la propina, con un margen de 30 minutos. Comprueba
+cargo de SumUp del mismo importe con un margen de 30 minutos. Comprueba
 los cargos ambiguos o sin coincidencia en SumUp antes de corregir nada. La comparación no envía
 devoluciones. Si la comparación está incompleta, vuelve a intentarlo tras la última comprobación,
 prevista para la 01:00 UTC después de que termine el día.
 
-En **Datáfonos vinculados**, empieza por **Por comprobar**. Usa el datáfono y la cuenta o la mesa
-para identificar qué pago comprobar en SumUp. Elige **Todos los estados** para ver todos los pagos.
-Usa **Personalizar columnas** para ocultar o mostrar **Cuenta** y **Datáfono**.
+Si falla la devolución a la tarjeta, el pedido sigue cancelado. En **Avisos** del panel
+verás el número de pedido y cuánto queda por devolver. En la caja, abre
+**Buscar cuenta o ticket** y busca el ticket por número de pedido. Incluye la fecha
+del ticket en la búsqueda. Comprueba el saldo antes de devolverlo.
 
 Los grupos de devoluciones comparan la consulta guardada de SumUp con tus anotaciones actuales.
 Actualiza después de anotar un resultado. Una coincidencia confirmada tiene el mismo identificador

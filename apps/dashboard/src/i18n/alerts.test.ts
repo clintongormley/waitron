@@ -2388,5 +2388,5 @@ it.each([
 it("names the cancelled collection and remaining refund", () => {
   expect(
     alertMessage("bill.collection_refund_owed", { orderNumber: 42, amount: "20.00" }, "en"),
-  ).toBe("Order 42 was cancelled. €20.00 is still owed.");
+  ).toBe("Order 42 was cancelled. €20.00 left to refund.");
 });
