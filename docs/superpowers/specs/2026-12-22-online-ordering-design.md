@@ -285,6 +285,7 @@ by 30€, so the next person doesn't take the 20€ of tip and use it to pay the
 
 ## 7. Paying online
 
+- **24 December 2026.** If SumUp refuses the first request to create a payment page (HTTP 400, 401 or 403 with a readable reply), you can try again once the box saves the refusal. If the reply is lost, the box keeps the amount reserved even if SumUp refuses a later request.
 - The box creates a SumUp checkout, sends the customer to its page, and treats the customer's return and SumUp's
   notification only as prompts to **ask SumUp for the result**. SumUp's own page says to verify every
   notification this way.

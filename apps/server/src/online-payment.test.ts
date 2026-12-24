@@ -76,7 +76,11 @@ import { managementPayments } from "./testing/later-sale-date-fixture.js";
 import { testCardFollowUp } from "./testing/card-follow-up.js";
 import { settlePendingBillPayments } from "./bill-payments-loop.js";
 import { seedCashWithTip } from "./testing/bill-payment-fixture.js";
-import { abandonExpiredOrders } from "./online-payment-result.js";
+import {
+  abandonExpiredOrders,
+  recoverCheckout,
+  requestCheckoutCancellation,
+} from "./online-payment-result.js";
 import "./errors.js";
 
 let venue: BillVenue;
@@ -486,14 +490,20 @@ it.each(["table", "collection"])(
     const input = { ...request, ...(visit && { visit }) };
     const fetch = vi.fn(async () => Response.json({ error_code: "INVALID" }, { status: 400 }));
     const { hosted } = sumupClient({ apiKey: "test", merchantCode: "MC", fetch });
+    const log = vi.fn();
     const reply = await startOnlinePayment(
-      { ...deps, invoiceEmailAvailable: async () => true },
+      { ...deps, log, invoiceEmailAvailable: async () => true },
       venue.cfg,
       input,
       hosted,
       "https://example.org",
     );
     expect(fetch).toHaveBeenCalledTimes(1);
+    expect(log).toHaveBeenCalledWith(
+      "warn",
+      "payment.checkout_failed",
+      expect.objectContaining({ status: 400 }),
+    );
     expect(reply).toEqual({ state: "cancelled" });
     expect(await venue.db.select().from(payments)).toMatchObject([
       { state: "failed", resolutionOutcome: "failed" },
@@ -501,6 +511,60 @@ it.each(["table", "collection"])(
     await reserve({ ...input, submissionId: randomUUID() });
   },
 );
+
+it("keeps the hold when saving a first refusal fails", async () => {
+  const { checkout } = await customerOrder();
+  await venue.db.run(sql`CREATE TRIGGER refuse_release BEFORE UPDATE ON ${payments}
+    WHEN NEW.state = 'failed' BEGIN SELECT RAISE(ABORT, 'write failed'); END`);
+  try {
+    const fetch = async () => Response.json({}, { status: 403 });
+    const start = checkout(sumupClient({ apiKey: "test", merchantCode: "MC", fetch }).hosted);
+    expect(await start()).toEqual({ state: "waiting" });
+    expect(await venue.db.select().from(payments)).toMatchObject([{ state: "initiated" }]);
+    expect(await venue.db.select().from(billPayments)).toMatchObject([{ state: "pending" }]);
+  } finally {
+    await venue.db.run(sql`DROP TRIGGER refuse_release`);
+  }
+});
+
+it("does not recreate a page if Cancel arrives during the retry lookup", async () => {
+  const { checkout, reserve } = await customerOrder();
+  await reserve();
+  const [row] = await venue.db.select().from(payments);
+  const initiate = vi.fn().mockRejectedValue(new Error("unexpected create"));
+  const start = checkout({
+    provider: "sumup",
+    initiate,
+    lookup: async () => {
+      await requestCheckoutCancellation(venue.db, row!.id, venue.clock.now().instant);
+      return null;
+    },
+    cancel: async () => "unresolved",
+  });
+  expect(await start()).toEqual({ state: "waiting" });
+  expect((await venue.db.select().from(payments))[0]!.cancelRequestedAt).not.toBeNull();
+  expect(initiate).not.toHaveBeenCalled();
+});
+
+it("stops a retry when the box steps down during the final payment read", async () => {
+  const { reserve, deps } = await customerOrder();
+  const { paymentRef } = await reserve();
+  const initiate = vi.fn().mockRejectedValue(new Error("unexpected create"));
+  const result = await recoverCheckout(
+    venue.db,
+    { provider: "sumup", initiate, lookup: async () => null, cancel: async () => "unresolved" },
+    { paymentRef, amount: decimal("27"), currency: "EUR" },
+    null,
+    () => {
+      const ready = deps.admission.snapshot().state === "ready";
+      if (ready) queueMicrotask(() => deps.admission.requireRestart());
+      return ready;
+    },
+    "https://example.org",
+  );
+  expect(result).toBeNull();
+  expect(initiate).not.toHaveBeenCalled();
+});
 
 it("keeps a lost SumUp page reply reserved even when a retry is refused", async () => {
   const { partyId, tableId } = await seatedWith(venue, "Steak");

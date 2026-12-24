@@ -141,8 +141,7 @@ export function hostedProvider(
         return_url: request.returnUrl,
       });
       if (status === 409) return (await lookup(request)) ?? invalid();
-      if ([400, 401, 403, 422].includes(status))
-        throw new CheckoutCreationRefused("sumup checkout create: HTTP " + status);
+      if ([400, 401, 403].includes(status)) throw new CheckoutCreationRefused(status);
       if (status !== 201) throw new Error("sumup checkout create: HTTP " + status);
       return readCheckout(json, request, merchant, true);
     },

@@ -379,7 +379,12 @@ export interface CheckoutRequest {
 }
 
 /** Only the current create was refused. An earlier unanswered request may have succeeded. */
-export class CheckoutCreationRefused extends Error {}
+export class CheckoutCreationRefused extends Error {
+  constructor(readonly status: number) {
+    super("checkout creation refused: HTTP " + status);
+    this.name = "CheckoutCreationRefused";
+  }
+}
 
 /** A charge succeeded, including on recovery of a duplicate. Keep the hold and
  * save externalRef for reconciliation or refund. Never start a new payment. */
@@ -402,8 +407,9 @@ export type CheckoutResult = { checkoutId: string } & (
 );
 
 /** The caller saves the reference before initiating. A lost reply can then be
- * recovered without a checkout ID or a signed event. A decline is still pending. Keep the hold on errors
- * and unresolved cancellations. Release only on cancelled or expired. */
+ * recovered without a checkout ID or a signed event. A decline is still pending.
+ * Release on cancellation, expiry or CheckoutCreationRefused on the first attempt.
+ * A refusal during recovery cannot rule out an earlier checkout. */
 export interface PolledPaymentProvider {
   readonly provider: string;
   initiate(

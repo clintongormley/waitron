@@ -292,8 +292,8 @@ export async function startOnlinePayment(
             redirectUrl,
           )
     ).catch(async (error: unknown) => {
-      if (!created || !(error instanceof CheckoutCreationRefused))
-        return checkoutFailure(deps, saved!, error);
+      await checkoutFailure(deps, saved!, error);
+      if (!created || !(error instanceof CheckoutCreationRefused)) return null;
       const now = deps.clock.now().instant;
       return withIssuanceTransaction(
         deps.db,
@@ -306,7 +306,7 @@ export async function startOnlinePayment(
           return { state: "cancelled" } as const;
         },
         deps.log,
-      );
+      ).catch((failure: unknown) => checkoutFailure(deps, saved!, failure));
     });
     if (result?.state === "cancelled") return result;
     if (!result) return waiting;
