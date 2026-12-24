@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
-import { correctivesOf, type Transaction } from "@waitron/db";
-import { rawCentsToDecimal, rawThousandthsToDecimal } from "@waitron/shared";
+import { correctivesOf, removedLine, type Transaction } from "@waitron/db";
+import { businessDayAt, rawCentsToDecimal, rawThousandthsToDecimal } from "@waitron/shared";
 import {
   issuedSalesClause,
   nodeScopeClause,
@@ -34,6 +34,47 @@ function kept(balance: SQL): SQL {
   end)`;
 }
 
+// The bill only holds its latest dishes. Attribute the whole change once, and only
+// when all its completed reopenings belong to the same trading day and box.
+async function closedBills(
+  tx: Transaction,
+  input: TopSellersInput,
+  window: ReturnType<typeof validatedRangeWindow>,
+) {
+  const box = sql`coalesce(s.node_id, own.node_id)`;
+  const at = sql`coalesce(s.issued_at, b.closed_at)`;
+  const { rows } = await tx.execute<{ bill: string; first: string; last: string }>(sql`
+    select b.working_order_id as bill, min(${at}) as first, max(${at}) as last
+    from bill_reopenings b
+    join sales own on own.working_order_id = b.working_order_id
+    join sales v on v.id = b.reopened_version_id
+    join sales target on target.id = case when v.restates_sale_id is null
+      then v.id else v.corrects_sale_id end
+    left join sales s on s.id = b.corrective_sale_id
+    group by b.working_order_id
+    having count(b.closed_at) = count(*) and min(${box}) = max(${box})
+      ${nodeScopeClause(input.nodeIds, sql`max(${box})`)}
+      and ${window(sql`max(${at})`)}
+      and min(case when target.id = own.id
+        or (target.replaces_original = 1 and target.corrects_sale_id = own.id)
+        or exists (select 1 from sale_reissues ri where ri.original_sale_id = own.id
+          and ri.invoice_sale_id = case when target.replaces_original = 1
+            then target.corrects_sale_id else target.id end)
+        then 1 else 0 end) = 1
+      and min(case when s.id is null or (
+        ${issuedSalesClause(window)}
+        and not exists (select 1 from sale_voids sv where sv.sale_id = s.id)
+      ) then 1 else 0 end) = 1
+  `);
+  return rows
+    .filter(
+      (row) =>
+        row.first === row.last ||
+        businessDayAt(input, new Date(row.first)) === businessDayAt(input, new Date(row.last)),
+    )
+    .map((row) => row.bill);
+}
+
 /**
  * The dashboard's top-N products over a closed business-day range, ranked by quantity, each with
  * its variants nested underneath. The frozen STAFF names are the buckets: a parent row is every
@@ -44,7 +85,8 @@ function kept(balance: SQL): SQL {
  * Same predicates as the VAT roll-up (`issuedSalesClause`, `reversedSalesClause`); corrections
  * other than a replacement or the credit of a full invoice reissued by Change customer are NOT
  * excluded — their negative lines net the total down. A correction line naming no line counts
- * its own quantity, signed. A linked correction counts the change in portions kept
+ * its own quantity, signed. For bills selected by closedBills, the change in dishes
+ * replaces the quantities on closing corrections, leaving their money intact. A linked correction counts the change in portions kept
  * at issue time, excluding corrections already void then. Measured or fractional quantities
  * round to the nearest thousandth, halves away from zero. A later void reverses that change.
  * Voiding an earlier correction does not recalculate later ones, so their rounded changes
@@ -69,6 +111,7 @@ export async function computeTopSellers(
     );
   }
   const nodeClause = nodeScopeClause(input.nodeIds);
+  const bills = await closedBills(tx, input, window);
   const originalSale = sql`case when dt.replaces_original = 1 then dt.corrects_sale_id else dt.id end`;
   // Every sum is taken by the engine over integer counts (cents, thousandths) and handed over as
   // TEXT, so a parent's figures are exact and never re-added here. One row per (parent, variant
@@ -81,7 +124,23 @@ export async function computeTopSellers(
     quantity: string;
     total: string;
   }>(sql`
-    with lines as (
+    with bills as (select value as id from json_each(${JSON.stringify(bills)})),
+    closing_sales as (
+      select b.corrective_sale_id as id from bills
+      join bill_reopenings b on b.working_order_id = bills.id
+      where b.corrective_sale_id is not null
+    ),
+    changes as (
+      select bills.id, w.name, w.variant_name, w.quantity
+      from bills join working_order_lines w on w.working_order_id = bills.id
+      where not ${removedLine(sql`w.id`)}
+      union all
+      select bills.id, sl.name, sl.variant_name, -sl.quantity
+      from bills join sales own on own.working_order_id = bills.id
+      join sale_lines sl on sl.sale_id = own.id
+      where sl.advance_role is null
+    ),
+    lines as (
       select sl.id, sl.sale_id, sl.name, sl.variant_name, sl.quantity, sl.line_total,
         sl.line_gross, sl.set_menu_role, sl.set_menu_part, sl.corrects_line_id, sl.line_no, 1 as sign
       from sale_lines sl
@@ -139,7 +198,7 @@ export async function computeTopSellers(
     ),
     -- Materialized, or the earlier sum's subquery runs again at each of its uses in scoped.
     counted as materialized (
-      select l.name, l.variant_name, l.sign, l.quantity,
+      select l.sale_id, l.name, l.variant_name, l.sign, l.quantity,
         l.line_total - coalesce(m.net, 0) as line_total,
         il.quantity as line_quantity, il.unit_precision,
         ${lineMoney(sql`il`)} as line_money,
@@ -177,12 +236,16 @@ export async function computeTopSellers(
     scoped as (
       select name, variant_name,
         sign * case
+          when sale_id in (select id from closing_sales) then 0
           when line_money is null then quantity
           when line_money = 0 then case when earlier is null then -line_quantity else 0 end
           else ${kept(sql`remaining`)} - ${kept(sql`prior`)}
         end as quantity,
         sign * line_total as line_total
       from balances
+      union all
+      select name, variant_name, sum(quantity), 0 from changes
+      group by id, name, variant_name having sum(quantity) <> 0
       union all
       select name, null, 0, sign * line_total
       from shares
