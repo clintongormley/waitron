@@ -485,7 +485,8 @@ export async function giveBack(
   }
 
   await refuseReopenedBills(tx, (await resolveTransactionScope(tx, saleId)).workingOrderIds);
-  // A hand-keyed card's money has already gone back on its terminal, so its record is never refused.
+  // A hand-keyed card's money has already gone back on its terminal, so its record is not refused for
+  // a refund its window had not read; what it gives must still fit the receipt.
   if (!ask.manualConfirmed || ask.request.way === "cash")
     await refuseUnseenRefunds(tx, saleId, ask.refundsSeen);
   const { plan, rights, refundOf, paidOn, combinedPayments } = await planWithRights(

@@ -43,6 +43,8 @@ export interface GiveBackRest {
   way: string;
   /** What this refund had already given back, to the same payment; absent when nothing. */
   given?: string;
+  /** The refunds its press had seen, and those the press made. */
+  refundsSeen: string[];
 }
 export interface SavedGiveBack {
   saleId: string;
@@ -296,6 +298,12 @@ export class GiveBackSession {
                 left: sumDecimals(waiting.map((part) => decimal(part.left ?? "0.00"))),
               }),
               way: sent.request.way,
+              refundsSeen: [
+                ...sent.refundsSeen,
+                ...answer.parts.flatMap(({ refundId, moreRefundIds = [] }) =>
+                  refundId === undefined ? [] : [refundId, ...moreRefundIds],
+                ),
+              ],
               ...(compareDecimal(given, decimal("0")) > 0 && { given }),
             },
           },
@@ -394,11 +402,12 @@ export class GiveBackSession {
     });
   }
 
-  /** Sends the rest as `preview` showed it, under ids of its own. */
+  /** Sends the rest as `preview` showed it, under ids of its own. `reread`: the refunds on the receipt
+   * as read again since a send of this rest was refused as changed. */
   sendRest(
     saleId: string,
     preview: GiveBackPreview,
-    refundsSeen: string[],
+    reread?: string[],
     override?: GiveBackWrite["override"],
   ): Promise<GiveBackOutcome> {
     const rest = this.read(saleId)?.rest;
@@ -412,7 +421,7 @@ export class GiveBackSession {
         reasonId,
         note,
         expected: preview.parts,
-        refundsSeen,
+        refundsSeen: reread ?? rest.refundsSeen,
         leftUnderWay: preview.leftUnderWay,
       },
       override,

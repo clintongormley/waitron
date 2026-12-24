@@ -448,7 +448,7 @@ export class TillGiveBackDialog extends LitElement {
       leftUnderWay: answer.leftUnderWay,
     };
     if (answer.manual) {
-      // Asked before staff refund on the terminal: the box takes what they record afterwards.
+      // Asked before the money leaves on the separate terminal, where the box cannot stop it.
       this.confirming = true;
       const changed = await refundedSince(this.api, this.saleId, refundsSeen);
       this.confirming = false;
@@ -483,7 +483,6 @@ export class TillGiveBackDialog extends LitElement {
         const outcome = await send(override);
         const withApprover = override !== undefined;
         this.#scope?.commit(this.draft);
-        if (outcome.rest !== null) void this.#load();
         return {
           step: stillStarting(outcome)
             ? lostAfter({ way, needs, before }, this.#saved()?.sent, this.#lost())
@@ -631,7 +630,9 @@ export class TillGiveBackDialog extends LitElement {
             next: this.#pressing(
               async (approver) => {
                 await this.#read;
-                return session.sendRest(saleId, preview, this.view?.refundIds ?? [], approver);
+                const changed = step.refused?.code === "give_back.changed";
+                const reread = changed ? this.view?.refundIds : undefined;
+                return session.sendRest(saleId, preview, reread, approver);
               },
               step.way,
               preview.needs,
@@ -911,7 +912,7 @@ export class TillGiveBackDialog extends LitElement {
   #body(): { body: TemplateResult; footer?: RefundFoot } {
     const underWay = this.#underWayOf(null);
     if (underWay !== null) {
-      const foot = this.sendRefusal && { error: this.#sendRefusalText(this.sendRefusal) };
+      const foot = this.sendRefusal && { error: this.#sendRefusalText(this.sendRefusal, true) };
       return { body: this.#underWay(underWay, foot && { given: [], cash: "0.00", foot }) };
     }
     if (this.view !== null) return this.#choices(this.view);

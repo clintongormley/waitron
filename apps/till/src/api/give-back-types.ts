@@ -206,6 +206,8 @@ export interface GiveBackOutcome {
     amount: string;
     state: "completed" | "pending" | "failed" | "not_started";
     refundId?: string;
+    /** The entry's other refunds, when it stands for more than one. */
+    moreRefundIds?: string[];
     correctionId?: string;
     corrective?: SentCorrective;
     /** The corrective this correction filed took its receipt or invoice to zero: Find a bill lists

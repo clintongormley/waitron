@@ -4258,13 +4258,13 @@ describe("sending", () => {
       await vi.waitFor(() => expect(seen(api)).toEqual([["earlier"], ["earlier"]]));
     });
 
-    it("says why beside the other person's refund when that is still under way", async () => {
+    it("says only that it changed beside the other person's refund when that is still under way", async () => {
       const api = refusing();
       const el = await ready(api);
       api.readGiveBack.mockResolvedValue({ ...LATER, underWay: UNDER_WAY });
       submit(el).click();
       await vi.waitFor(() => expect(underWay(el)).not.toBeNull());
-      await vi.waitFor(() => expect(bottom(el)).toBe(CHANGED));
+      await vi.waitFor(() => expect(bottom(el)).toBe(codeMessage("give_back.changed", "en")));
       inUnderWay(el, "[data-choice=check]")!.click();
       await vi.waitFor(() => expect(bottom(el)).toBe(""));
     });
@@ -4294,6 +4294,29 @@ describe("sending", () => {
       await vi.waitFor(() => expect(outcomeText(el)).toContain("€5.00 refunded"));
       expect(bottom(el)).toBe(codeMessage("give_back.changed", "en"));
     });
+
+    it.each([false, true])(
+      "sends the rest with the refunds its press had seen, though another was read since (window reopened: %s)",
+      async (reopen) => {
+        const api = withView({ refundIds: ["earlier"] });
+        withRest(api);
+        let el = await ready(api, "card-1");
+        api.readGiveBack.mockResolvedValue({
+          ...VIEW,
+          refundIds: ["earlier", "refund-1", "other"],
+        });
+        submit(el).click();
+        const again = () => root(el).querySelector<HTMLElement>("[data-check-again]");
+        await vi.waitFor(() => expect(again()).not.toBeNull());
+        if (reopen) {
+          cleanupWidgets();
+          ({ el } = await mount(api));
+        }
+        again()!.click();
+        await vi.waitFor(() => expect(again()).toBeNull());
+        expect(seen(api)).toEqual([["earlier"], ["earlier", "refund-1"]]);
+      },
+    );
 
     it.each([false, true])(
       "refuses the rest too, then sends it with what it reads after that (window reopened: %s)",

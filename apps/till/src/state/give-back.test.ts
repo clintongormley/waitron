@@ -318,6 +318,7 @@ it("keeps a rest after a pending part, and sends it with fresh ids once the card
     waitFor: "refund-1",
     amount: "8.00",
     way: "card-1",
+    refundsSeen: ["refund-1"],
   });
 
   const checked = await session.checkRest("sale-1");
@@ -325,7 +326,7 @@ it("keeps a rest after a pending part, and sends it with fresh ids once the card
   expect(checked).toEqual({ state: "completed", preview: restPreview });
   expect(api.previewGiveBack).toHaveBeenCalledWith("sale-1", rest);
 
-  await session.sendRest("sale-1", restPreview, ["refund-1"]);
+  await session.sendRest("sale-1", restPreview);
   const first = api.giveBack.mock.calls[0]![1].submissionIds;
   const second = api.giveBack.mock.calls[1]![1];
   expect(second).toMatchObject({
@@ -365,14 +366,37 @@ it("saves with a rest what the refund already gave back, also what earlier rests
       rest: { ...rest, amount: "8.00" },
     }),
   );
-  await expect(session.sendRest("sale-1", restPreview, ["refund-1"])).rejects.toThrow(
-    "lost answer",
-  );
+  await expect(session.sendRest("sale-1", restPreview)).rejects.toThrow("lost answer");
   expect(givenBefore(saved())).toBe("8.00");
   expect(sent(api, 1)).not.toHaveProperty("given");
   await session.resend("sale-1");
   expect(sent(api, 2)).toEqual(sent(api, 1));
   expect(saved().rest).toMatchObject({ amount: "0", given: "12.00" });
+});
+
+it("saves with a rest the refunds its press had seen and every one it made, and sends those, or a later list", async () => {
+  const api = fakeApi();
+  const session = new GiveBackSession(scope, api);
+  const parts: GiveBackOutcome["parts"] = [
+    {
+      kind: "extra",
+      amount: "8.00",
+      state: "completed",
+      refundId: "refund-1",
+      moreRefundIds: ["refund-2"],
+    },
+    { kind: "correction", amount: "12.00", state: "not_started" },
+  ];
+  api.giveBack.mockResolvedValueOnce(outcome({ parts, rest }));
+  await session.submit("sale-1", { ...ask, refundsSeen: ["refund-0"] });
+  const own = ["refund-0", "refund-1", "refund-2"];
+  expect(new GiveBackSession(scope, api).read("sale-1")!.rest!.refundsSeen).toEqual(own);
+  api.giveBack.mockRejectedValueOnce({ code: "give_back.changed", status: 409 });
+  await expect(session.sendRest("sale-1", restPreview)).rejects.toMatchObject({
+    code: "give_back.changed",
+  });
+  await session.sendRest("sale-1", restPreview, [...own, "other"]);
+  expect([1, 2].map((call) => sent(api, call).refundsSeen)).toEqual([own, [...own, "other"]]);
 });
 
 it("reads a rest saved without what went back as what it waited for, and never counts it under another press", async () => {
@@ -382,7 +406,7 @@ it("reads a rest saved without what went back as what it waited for, and never c
   await session.submit("sale-1", ask);
   expect(session.read("sale-1")!.rest).not.toHaveProperty("given");
   api.giveBack.mockRejectedValueOnce(new TypeError("lost answer"));
-  await expect(session.sendRest("sale-1", restPreview, ["refund-1"])).rejects.toThrow();
+  await expect(session.sendRest("sale-1", restPreview)).rejects.toThrow();
   const saved = session.read("sale-1")!;
   expect(givenBefore(saved)).toBe("8.00");
   expect(
@@ -401,7 +425,7 @@ it("sends the rest with the corrective invoice's way the server kept on it, afte
   });
   const reopened = new GiveBackSession(scope, api);
   await reopened.checkRest("sale-1");
-  await reopened.sendRest("sale-1", restPreview, ["refund-1"]);
+  await reopened.sendRest("sale-1", restPreview);
   expect(api.giveBack).toHaveBeenCalledTimes(2);
   expect(sent(api, 1).request.correctiveDelivery).toEqual({
     medium: "print",
@@ -416,9 +440,7 @@ it("sends a rest's lost answer again with the rest's own ids", async () => {
   api.giveBack.mockRejectedValueOnce(new TypeError("lost answer"));
   const session = new GiveBackSession(scope, api);
   await session.submit("sale-1", ask);
-  await expect(session.sendRest("sale-1", restPreview, ["refund-1"])).rejects.toThrow(
-    "lost answer",
-  );
+  await expect(session.sendRest("sale-1", restPreview)).rejects.toThrow("lost answer");
   await session.resend("sale-1");
   expect(api.giveBack.mock.calls[2]![1].submissionIds).toEqual(
     api.giveBack.mock.calls[1]![1].submissionIds,
@@ -431,7 +453,7 @@ it("keeps the rest when its send is refused as changed", async () => {
   api.giveBack.mockRejectedValueOnce({ code: "give_back.changed", status: 409 });
   const session = new GiveBackSession(scope, api);
   await session.submit("sale-1", ask);
-  await expect(session.sendRest("sale-1", restPreview, ["refund-1"])).rejects.toMatchObject({
+  await expect(session.sendRest("sale-1", restPreview)).rejects.toMatchObject({
     code: "give_back.changed",
   });
   expect(session.read("sale-1")).toEqual({
@@ -444,6 +466,7 @@ it("keeps the rest when its send is refused as changed", async () => {
       waitFor: "refund-1",
       amount: "8.00",
       way: "card-1",
+      refundsSeen: ["refund-1"],
     },
   });
 });
@@ -689,7 +712,7 @@ it("leaves a press saved beside the same rest alone when the rest's refund is an
   await vi.waitFor(() => expect(api.retryTenderRefund).toHaveBeenCalledOnce());
   api.giveBack.mockRejectedValueOnce(new TypeError("Failed to fetch"));
   const otherTab = new GiveBackSession(scope, api);
-  await otherTab.sendRest("sale-1", restPreview, ["refund-1"]).catch(() => {});
+  await otherTab.sendRest("sale-1", restPreview).catch(() => {});
   const { submissionIds } = sent(api, 1);
 
   answer({ state: "failed" });
@@ -892,9 +915,7 @@ it("refuses to send again, check or send a rest when nothing is saved", async ()
   const session = new GiveBackSession(scope, fakeApi());
   await expect(session.resend("sale-1")).rejects.toMatchObject({ kind: "missing" });
   await expect(session.checkRest("sale-1")).rejects.toMatchObject({ kind: "missing" });
-  await expect(session.sendRest("sale-1", restPreview, ["refund-1"])).rejects.toMatchObject({
-    kind: "missing",
-  });
+  await expect(session.sendRest("sale-1", restPreview)).rejects.toMatchObject({ kind: "missing" });
 });
 
 it("refuses a saved press written for another receipt or in another shape", async () => {
@@ -991,6 +1012,7 @@ it("keeps a card refund left waiting with nothing to follow, and forgets it once
     waitFor: "refund-1",
     amount: "8.00",
     way: "card-1",
+    refundsSeen: ["refund-1"],
   });
   expect(await session.checkRest("sale-1")).toEqual({ state: "completed", preview: null });
   expect(api.previewGiveBack).not.toHaveBeenCalled();
@@ -1087,7 +1109,7 @@ it("saves a rest with nothing waiting, and Check again sends it with fresh ids, 
 
   expect(await reopened.checkRest("sale-1")).toEqual({ state: "completed", preview: restPreview });
   expect(api.getTenderRefund).not.toHaveBeenCalled();
-  await reopened.sendRest("sale-1", restPreview, ["refund-1"]);
+  await reopened.sendRest("sale-1", restPreview);
   expect(sent(api, 1)).toMatchObject({ request: rest, expected: restPreview.parts });
   for (const id of Object.values(sent(api, 1).submissionIds))
     expect(Object.values(sent(api, 0).submissionIds)).not.toContain(id);

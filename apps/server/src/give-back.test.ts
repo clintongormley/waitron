@@ -4896,6 +4896,7 @@ describe("POST …/give-back from two windows on one receipt (A2349)", () => {
     const before = effects();
     const late = { ...(await giveBody(saleId, ask("goodwill", "5.00"))), refundsSeen };
     expect(await give(saleId, late)).toEqual(changed(saleId));
+    expect(await give(saleId, { ...late, manualConfirmed: true })).toEqual(changed(saleId));
     expect(effects()).toEqual(before);
   });
 
@@ -4915,28 +4916,21 @@ describe("POST …/give-back from two windows on one receipt (A2349)", () => {
     },
   );
 
-  it.each([
-    ["goodwill", "its other send", 1],
-    ["extra", "its other send and another person's refund", 2],
-  ] as const)(
-    "answers the same %s press when %s finished after this one was planned",
-    async (purpose, _finished, refundsMade) => {
-      const saleId = await pay(await tab(FIVE), [{ reader: "34.00" }], "4.00");
-      const request = ask(purpose, "2.00", { way: await tenderOf(saleId, "card") });
-      const body = await giveBody(saleId, request);
-      const calls = cardCallsNow();
-      beforeNextReader(async () => {
-        expect((await give(saleId, body)).status).toBe(200);
-        if (refundsMade === 2)
-          expect((await give(saleId, await giveBody(saleId, request))).status).toBe(200);
-      });
-      expect(await give(saleId, body)).toMatchObject({
-        status: 200,
-        json: { parts: [{ kind: body.expected[0]!.kind, state: "completed" }], refusal: null },
-      });
-      expect(cardCallsSince(calls).refunds).toEqual(Array(refundsMade).fill("2.00"));
-    },
-  );
+  it("answers the same press when its other send and another person's refund finished after this one was planned", async () => {
+    const saleId = await pay(await tab(FIVE), [{ reader: "34.00" }], "4.00");
+    const request = ask("extra", "2.00", { way: await tenderOf(saleId, "card") });
+    const body = await giveBody(saleId, request);
+    const calls = cardCallsNow();
+    beforeNextReader(async () => {
+      expect((await give(saleId, body)).status).toBe(200);
+      expect((await give(saleId, await giveBody(saleId, request))).status).toBe(200);
+    });
+    expect(await give(saleId, body)).toMatchObject({
+      status: 200,
+      json: { parts: [{ kind: "extra", state: "completed" }], refusal: null },
+    });
+    expect(cardCallsSince(calls).refunds).toEqual(["2.00", "2.00"]);
+  });
 
   it("gives the rest of a stopped press with fresh ids and a list read after its first part completed", async () => {
     const saleId = await pay(await tab(FIVE), [{ reader: "34.00" }], "3.00");
@@ -4955,6 +4949,36 @@ describe("POST …/give-back from two windows on one receipt (A2349)", () => {
     expect((await give(saleId, rest)).status).toBe(200);
     expect(cardCallsSince(calls).refunds).toEqual(["5.00"]);
     expect(await givenOn(saleId)).toEqual([300, 500]);
+  });
+
+  it("starts no later part of a press once another person refunded while its first part was at the card company", async () => {
+    const saleId = await pay(
+      await tab(FIVE),
+      [{ reader: "20.00" }, { cash: "8.00" }, { reader: "6.00", tip: "1.00" }],
+      "3.00",
+    );
+    const [way, otherCard] = (await inTx(venue, (tx) => readRefundableTenders(tx, saleId)))
+      .filter((row) => row.method === "card")
+      .map((row) => row.tenderId);
+    const body = await giveBody(saleId, ask("goodwill", "5.00", { extra: "3.00", way: way! }));
+    const calls = cardCallsNow();
+    const release = venue.card.holdNextRefund();
+    const first = give(saleId, body);
+    await vi.waitFor(() => expect(cardCallsSince(calls).refunds).toEqual(["3.00"]));
+    const other = await giveBody(saleId, ask("extra", "1.00", { way: otherCard! }));
+    expect((await give(saleId, other)).status).toBe(200);
+    release();
+    const stopped = (await first).json as unknown as GiveBackOutcome;
+    expect(stopped).toMatchObject({
+      parts: [
+        { kind: "extra", state: "completed" },
+        { kind: "correction", state: "not_started" },
+      ],
+      refusal: changed(saleId).json,
+    });
+    expect(await givenOn(saleId)).toEqual([300, 100]);
+    expect((await give(saleId, await giveBody(saleId, stopped.rest!))).status).toBe(200);
+    expect(cardCallsSince(calls).refunds).toEqual(["3.00", "1.00", "5.00"]);
   });
 
   it("goes through when the other press was declined by the card company", async () => {

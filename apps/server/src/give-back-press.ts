@@ -71,6 +71,8 @@ export interface GiveBackOutcome {
     amount: string;
     state: GiveBackPartState;
     refundId?: string;
+    /** The entry's other refunds, when it stands for more than one. */
+    moreRefundIds?: string[];
     correctionId?: string;
     /** A filed corrective full invoice: what it is and how it is being sent. */
     corrective?: SentCorrective;
@@ -290,8 +292,18 @@ function refundEntries(
   if (
     (unsent === 0 && rows.every((row) => row.state === rows[0]!.state)) ||
     rows.every((row) => row.state === "failed")
-  )
-    return [{ kind, amount: centsToDecimal(partCents), state, refundId: rows[0]!.id }];
+  ) {
+    const [first, ...more] = rows.map((row) => row.id);
+    return [
+      {
+        kind,
+        amount: centsToDecimal(partCents),
+        state,
+        refundId: first!,
+        ...(more.length > 0 && { moreRefundIds: more }),
+      },
+    ];
+  }
   return rows.map((row, index) => ({
     kind,
     amount: centsToDecimal(money(row)),
