@@ -158,3 +158,9 @@ body {
 .collection-status wt-foot-button-bar wt-button {
   flex: 1;
 }
+
+.payment-return {
+  box-sizing: border-box;
+  padding-inline: var(--wt-space-4);
+  font-size: var(--wt-font-size-xl);
+}

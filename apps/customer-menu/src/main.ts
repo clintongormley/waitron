@@ -56,6 +56,7 @@ function paymentReturn(
   main: HTMLElement,
   payment: PaymentStatus & { paymentId: string },
   fresh = false,
+  venue?: CustomerMenuSnapshot,
 ) {
   const id = payment.paymentId;
   const key = !fresh && sessionStorage.getItem("collection-payment:" + id);
@@ -67,16 +68,34 @@ function paymentReturn(
     return;
   }
   const { language, text } = guestMenuWords(navigator.languages, "en");
+  const panel = main.ownerDocument.createElement("section");
   const paragraph = main.ownerDocument.createElement("p");
   paragraph.lang = language;
-  paragraph.className = "collection-status";
+  panel.className = "collection-status payment-return";
   paragraph.role = "status";
-  main.replaceChildren(paragraph);
-  paragraph.textContent = paymentSummary(payment, text);
+  panel.append(paragraph);
+  if (venue) {
+    const page = main.ownerDocument.createElement("customer-menu-page");
+    page.standalone = true;
+    applySnapshot(page, venue);
+    page.append(panel);
+    main.replaceChildren(page);
+  } else main.replaceChildren(panel);
+  function show(status?: PaymentStatus) {
+    paragraph.textContent = paymentSummary(status, text);
+    if (venue && (status?.state === "stopped" || status?.state === "refunded")) {
+      const back = main.ownerDocument.createElement("wt-button");
+      back.textContent = text.backToMenu!;
+      back.onclick = () => location.replace("/_order/collect");
+      panel.append(back);
+    }
+  }
+  if (fresh) show(payment);
+  else paragraph.textContent = paymentSummary(payment, text);
   async function refresh() {
     if (!paragraph.isConnected) return;
     const latest = await readPayment(id, AbortSignal.timeout(10000)).catch(() => undefined);
-    paragraph.textContent = paymentSummary(latest, text);
+    show(latest);
     if (latest?.state === "starting" || latest?.state === "waiting")
       window.setTimeout(() => void refresh(), 10000);
   }
@@ -89,8 +108,9 @@ export function mountCustomerMenu(doc: Document): void {
   const main = doc.getElementById("customer-menu");
   if (!data || !main) return;
   const snapshot = JSON.parse(data) as
-    CustomerMenuSnapshot | { payment: PaymentStatus & { paymentId: string } };
-  if ("payment" in snapshot) return paymentReturn(main, snapshot.payment);
+    | CustomerMenuSnapshot
+    | { venue?: CustomerMenuSnapshot; payment: PaymentStatus & { paymentId: string } };
+  if ("payment" in snapshot) return paymentReturn(main, snapshot.payment, false, snapshot.venue);
   const { order, menu } = snapshot;
   if (order?.place === "collect" && !order.pass && location.pathname.startsWith("/_order/o/")) {
     const key = location.pathname.slice("/_order/o/".length);
@@ -229,6 +249,7 @@ function showMenu(
         let attempted = !!checkoutFor(key)?.paymentId;
         let paying = false;
         let opening = false;
+        let retrying = false;
         let failed = false;
         let waiting = false;
         let payment: PaymentStatus | undefined;
@@ -244,7 +265,7 @@ function showMenu(
             !checkout.stopping &&
             (!checkout.statusOnly || stopped) &&
             waiting &&
-            (opening || changed || stopped || (pending && payment?.declined))
+            ((opening && !retrying) || changed || stopped || (pending && payment?.declined))
           ) {
             const total = formatMoney(changed?.owed ?? checkout.expectedTotal, language);
             const entering = !panel.querySelector(".retry-time");
@@ -284,29 +305,40 @@ function showMenu(
               ${payment?.declined && !checkout?.stopping ? formMessage(text.cardDeclined!, "message") : ""}
               ${failed ? formMessage(text.checkFailed!, "message") : ""}
               ${
-                paying
-                  ? ""
-                  : html` ${
-                      waiting &&
-                      checkout &&
-                      !checkout.stopping &&
-                      !refusalMessage &&
-                      (stopped || (!checkout.statusOnly && (!payment || pending)))
-                        ? html` <wt-button variant="primary" @click=${() => act(false)}>
-                            ${stopped ? text.payTotal!.replace("{price}", formatMoney(checkout.expectedTotal, language)) : text.tryAgain}
-                          </wt-button>`
-                        : ""
-                    }
-                    ${pending && !checkout?.statusOnly && (!checkout?.stopping || failed) ? html`<wt-button @click=${() => act(true)}>‹ ${text.menu}</wt-button>` : ""}
-                    ${stopped ? html`<wt-button @click=${() => back(true)}>${text.backToMenu}</wt-button>` : ""}`
-              }`,
+                waiting &&
+                checkout &&
+                !checkout.stopping &&
+                !refusalMessage &&
+                (stopped || (!checkout.statusOnly && (!payment || pending)))
+                  ? html`<wt-button
+                      variant="primary"
+                      ?loading=${retrying}
+                      ?disabled=${paying && !opening}
+                      @click=${() => act(false, true)}
+                    >
+                      ${stopped ? text.payTotal!.replace("{price}", formatMoney(checkout.expectedTotal, language)) : text.tryAgain}
+                    </wt-button>`
+                  : ""
+              }
+              ${
+                pending && !checkout?.statusOnly && (!checkout?.stopping || failed || paying)
+                  ? html`<wt-button
+                      ?loading=${paying && !opening}
+                      ?disabled=${retrying}
+                      @click=${() => act(true)}
+                      >‹ ${text.menu}</wt-button
+                    >`
+                  : ""
+              }
+              ${stopped ? html`<wt-button ?disabled=${paying} @click=${() => back(true)}>${text.backToMenu}</wt-button>` : ""}`,
             panel,
           );
         };
-        async function act(stop: boolean) {
+        async function act(stop: boolean, retry = false) {
           if (paying || (!stop && !waiting)) return;
           applied = ++issued;
           attempted = paying = true;
+          retrying = retry;
           opening = !stop;
           const confirmed = changed?.owed;
           changed = undefined;
@@ -371,6 +403,7 @@ function showMenu(
             failed = true;
             payment = undefined;
           } finally {
+            retrying = false;
             paying = false;
             if (panel.isConnected && waiting) showPayment();
           }

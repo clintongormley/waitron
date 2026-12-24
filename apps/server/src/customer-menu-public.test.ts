@@ -1008,7 +1008,7 @@ it("shares an area's live read only after admission, apart from browsing traffic
   }
 });
 
-async function collectionApp() {
+async function collectionApp(venue?: { name: string }) {
   const { view } = await fixture();
   const origin = "https://guest.example";
   const collection = {
@@ -1016,7 +1016,7 @@ async function collectionApp() {
       key === "correct"
         ? { order: { number: 42, language } }
         : ({ status: 410, error: "order.closed" } as const),
-    live: async () => ({ times: [] }),
+    live: async () => ({ times: [], venue }),
     check: vi.fn(async (): Promise<object> => ({ total: "14.00" })),
     send: vi.fn<(...sent: unknown[]) => Promise<object>>(async () => ({ orderKey: "key" })),
   };
@@ -1027,6 +1027,7 @@ async function collectionApp() {
       await guestBuild(),
       {
         ...view,
+        returnPayment: async () => ({ state: "paid", declined: false }),
         ordering: {
           zoneId: "garden",
           read: async () => ({}),
@@ -2051,6 +2052,15 @@ it("serves the private order only with a bearer key and never caches it", async 
   const closed = await app.request(url, { headers: { Authorization: "Bearer old" } });
   expect(closed.status).toBe(410);
   expect(await closed.json()).toEqual({ error: { code: "order.closed", params: {} } });
+});
+
+it("names the venue on a payment return without embedding the dishes", async () => {
+  const { app } = await collectionApp({ name: "Sunny terrace" });
+  const response = await ask(app, "/_order/back/" + crypto.randomUUID());
+  expect(response.status).toBe(200);
+  const html = await response.text();
+  expect(html).toContain("<title>Sunny terrace</title>");
+  expect(html).toContain('"members":[]');
 });
 
 it("opens collection without a table pass only on a collection host", async () => {
