@@ -17,6 +17,7 @@ import {
 } from "./testing/cancel-bill.js";
 import { deferredCloseKit, refusal } from "./testing/deferred-close-fixture.js";
 import { issueOrderInvoice } from "./testing/issue-order.js";
+import { clockDayAfter } from "./testing/later-sale-date-fixture.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import { printed } from "./testing/split-after-print-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -458,6 +459,31 @@ it.each(PLACES)(
     expect(await figures(billId)).toEqual({ asks: "54.50", kept: 1700, declared: 7150 });
   },
 );
+
+it("a reader refund pressed as the trading day changes asks for a holder of sale.rectify before any money moves", async () => {
+  const { billId, advanceId } = await printedBill("table", "reader");
+  const { override, ...body } = await pressBody(advanceId, "5.00", await tenderOf(advanceId));
+  const later = await clockDayAfter(venue(), billId);
+  const path = `/api/transactions/${advanceId}/give-back`;
+  /** The press on a till whose clock passes the change of day after its first reading. */
+  const crossing = (sent: object) => {
+    let readings = 0;
+    const clock = { ...venue().clock, now: () => (readings++ ? later : venue().clock).now() };
+    return send(venue().appWith({ clock }), venue().cookie, "POST", path, sent);
+  };
+
+  const refused = await crossing(body);
+
+  expect(refused).toMatchObject({
+    status: 403,
+    json: { code: "authorization.not_permitted", params: { permission: "sale.rectify" } },
+  });
+  expect(await refundsOf(advanceId)).toEqual([]);
+  expect(await correctionsOf(advanceId)).toEqual([]);
+  expect((await crossing({ ...body, override })).status).toBe(200);
+  expect((await correctivesAgainst(advanceId)).length).toBe(1);
+  expect((await correctivesAgainst(await restId(billId))).length).toBe(1);
+});
 
 it("two advances on a part-paid ticket: each refund corrects its own advance and the ticket again", async () => {
   const billId = await openBill("table");

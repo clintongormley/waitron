@@ -54,6 +54,7 @@ interface ReaderSequence {
   authorize: (
     tx: Transaction,
     part: GiveBackPart,
+    reading: TrustedReading,
   ) => Promise<{ refund?: Authorization; rectify?: Authorization }>;
   /** In order; a correction's `refund` takes the correction's id, and is null when its leg holds
    * nothing on this card. */
@@ -178,7 +179,7 @@ async function readerPart(
       const reading = deps.clock.now();
       await refuseUntilRefundable(tx, deps.backend, cfg.nodeId, reading);
       const fresh: PartAuthority = {
-        ...(await sequence.authorize(tx, step.part)),
+        ...(await sequence.authorize(tx, step.part, reading)),
         authority: await readPersonAuthority(tx, sequence.personId),
       };
       let correctionId: string | undefined;

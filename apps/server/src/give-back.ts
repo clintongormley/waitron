@@ -570,13 +570,16 @@ export async function giveBack(
         giveBackOnReader(refundDeps, cfg, saleId, ask, {
           personId: who.personId,
           // Each part's transaction asks the rights again, from the person's roles and session as
-          // they are then; the supervisor's PIN checked ahead is not asked again.
-          authorize: async (into, part) => {
+          // they are then; the supervisor's PIN checked ahead is not asked again. A correction's are
+          // judged as of its own opening, which is what its filing stands on.
+          authorize: async (into, part, reading) => {
             const fresh: { refund?: Authorization; rectify?: Authorization } = {};
             const needs: NeededRight[] =
               part.kind === "correction"
                 ? [
-                    ...(rights.includes("sale.rectify") ? (["sale.rectify"] as const) : []),
+                    ...((await refundApprovesCorrection(into, saleId, reading.instant))
+                      ? []
+                      : (["sale.rectify"] as const)),
                     ...(leg > 0 ? [refundRight] : []),
                   ]
                 : part.kind === "extra" || granted.refund !== undefined
