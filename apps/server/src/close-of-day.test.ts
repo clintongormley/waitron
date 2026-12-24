@@ -439,10 +439,11 @@ describe("issueBillAtClose", () => {
     expect(await statusOf(venue, tabId)).toBe("settled");
   });
 
-  it.each(["draft", "overpaid", "counter"])(
-    "issues %s as the box when no staff name exists",
+  it.each(["draft", "overpaid", "counter", "mixed counter"])(
+    "issues %s with the available attribution",
     async (kind) => {
-      const counter = kind === "counter";
+      const mixed = kind === "mixed counter";
+      const counter = mixed || kind === "counter";
       const party = counter ? undefined : await phoneTable();
       const id = party?.tabId ?? randomUUID();
       if (!party) {
@@ -461,13 +462,17 @@ describe("issueBillAtClose", () => {
         );
       }
       if (kind === "overpaid" || counter) {
-        await insertPayment(id, "received", 6000, true);
+        if (mixed) await insertPayment(id, "received", 500);
+        await insertPayment(id, "received", mixed ? 5500 : 6000, true);
       } else await seedGivenAwayLine(venue, id, 1);
       if (kind === "draft") await basket(party!);
       expect(await close(id)).toMatchObject({ kind: "issued" });
       expect(await close(id)).toEqual({ kind: "not_due" });
       expect(await salesOf(id)).toMatchObject([
-        { operatorId: null, total: counter ? 1800 : kind === "draft" ? 0 : 3000 },
+        {
+          operatorId: mixed ? venue.operatorId : null,
+          total: counter ? 1800 : kind === "draft" ? 0 : 3000,
+        },
       ]);
       expect(fiscalRecordCount(venue, id)).toBe(1);
       expect(await statusOf(venue, id)).toBe("settled");
@@ -482,8 +487,14 @@ describe("issueBillAtClose", () => {
         );
         expect(alerts.find((a) => a.key === "bill.overpaid")?.params.billIds).toContain(id);
         expect(
-          venue.db.all(sql`select applied,held from bill_payments where working_order_id=${id}`),
-        ).toEqual([counter ? { applied: 1800, held: 4200 } : { applied: 3000, held: 3000 }]);
+          venue.db.all(
+            sql`select count(*) as payments, sum(applied) as applied, sum(held) as held from bill_payments where working_order_id=${id}`,
+          ),
+        ).toEqual([
+          counter
+            ? { payments: mixed ? 2 : 1, applied: 1800, held: 4200 }
+            : { payments: 1, applied: 3000, held: 3000 },
+        ]);
         if (party) expect(await partyStateOf(party.partyId)).toBe("closed");
       }
     },

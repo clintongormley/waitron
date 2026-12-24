@@ -1,4 +1,3 @@
-import { discardDayCloseDraft } from "./day-close-draft.js";
 import {
   type Transaction,
   diningTables,
@@ -150,9 +149,8 @@ export async function closeParty(
     tx,
     bills.map((bill) => bill.id),
   );
-  if (operatorId === null) {
-    for (const bill of bills) await discardDayCloseDraft(tx, bill.id);
-  } else await discardPartyDrafts(tx, partyId, operatorId, attendance);
+  // With no operator, requirePartyClosingEdits refuses every bill that still has an editor.
+  if (operatorId !== null) await discardPartyDrafts(tx, partyId, operatorId, attendance);
 
   const at = nowIso();
   const tables = await memberTables(tx, partyId);

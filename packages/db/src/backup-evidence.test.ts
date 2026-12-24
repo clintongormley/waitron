@@ -647,7 +647,8 @@ describe("core backup source binding", () => {
     "checks unnamed %s from %s with reason %s even with a matching hash",
     async (kind, source, reason, valid) => {
       seedOrderContext();
-      for (const db of [before.db, after.db]) db.run(sql`pragma ignore_check_constraints = on`);
+      if (!valid)
+        for (const db of [before.db, after.db]) db.run(sql`pragma ignore_check_constraints = on`);
       try {
         await withTransaction(before.db, (tx) =>
           appendOrderAmendment(tx, {
