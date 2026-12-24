@@ -121,6 +121,7 @@ it("offers no shortcut for weighted dishes, choices without IDs or shared links"
   document.body.append(customer);
   await customer.updateComplete;
   expect(button("Add Soup").elements()).toHaveLength(0);
+  expect(page.getByText("Measured portions unavailable online").elements()).toHaveLength(1);
 });
 
 it("places the table below the venue on a wide menu and keeps search alongside", async () => {

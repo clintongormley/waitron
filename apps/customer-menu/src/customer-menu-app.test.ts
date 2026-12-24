@@ -1966,6 +1966,26 @@ it("switches the basket to the menu for the chosen collection time", async () =>
   expect(page.getByRole("button", { name: /Pay/ }).query()).toBeTruthy();
 });
 
+it.each([false, true])("warns when Now fills up during a pause (reload: %s)", async (reload) => {
+  const { main, live } = await twoMenus();
+  let root = main.querySelector("customer-menu-page")!.shadowRoot!;
+  const place = () => root.querySelector(".place")?.textContent;
+  await expect.poll(place).toContain("Now");
+  live.ordering.state = "paused";
+  document.dispatchEvent(new Event("visibilitychange"));
+  await expect.poll(place).toContain("No online orders right now");
+  Object.assign(live, { now: null });
+  if (reload) {
+    mountCustomerMenu(document);
+    root = main.querySelector("customer-menu-page")!.shadowRoot!;
+    await expect.poll(place).toContain("No online orders right now");
+  }
+  live.ordering.state = "open";
+  document.dispatchEvent(new Event("visibilitychange"));
+  await expect.poll(place).toContain("Choose another time");
+  expect(root.textContent).toContain("That collection time is no longer available.");
+});
+
 it("shows the paid order in venue time when payment clears after returning", async () => {
   atPath("/_order/collect");
   sessionStorage.setItem("collection-order-key", "private");
@@ -1975,6 +1995,7 @@ it("shows the paid order in venue time when payment clears after returning", asy
     vi.useRealTimers();
     vi.restoreAllMocks();
   });
+  let progress = "received";
   let paid = false;
   const read = vi.spyOn(window, "fetch").mockImplementation(async (url) =>
     Response.json(
@@ -1983,6 +2004,8 @@ it("shows the paid order in venue time when payment clears after returning", asy
         : paid
           ? {
               state: "received",
+              progress,
+              language: "en",
               number: 24,
               readyAt: "2026-12-23T12:00:00Z",
               venue: { name: "Cafe", address: "12 Hill & Park" },
@@ -1990,6 +2013,7 @@ it("shows the paid order in venue time when payment clears after returning", asy
               paid: "23.00",
             }
           : {
+              language: "en",
               state: "waiting_for_payment",
               at: "2026-12-24T11:00:00Z",
               payBy: "2026-12-24T11:01:00Z",
@@ -1999,7 +2023,7 @@ it("shows the paid order in venue time when payment clears after returning", asy
   const main = openMenu(
     "none",
     {},
-    { ...menu, ordering: { edition: "lunch", maxQuantity: 4 } },
+    { ...menu, language: "es", ordering: { edition: "lunch", maxQuantity: 4 } },
     undefined,
     undefined,
     { order: { place: "collect", label: "Collection" } },
@@ -2038,9 +2062,17 @@ it("shows the paid order in venue time when payment clears after returning", asy
   expect.soft(getComputedStyle(number).fontSize).toBe("112px");
   expect.soft(Number(getComputedStyle(number).fontWeight)).toBeGreaterThanOrEqual(600);
   expect.soft(map.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
+  expect.soft(main.querySelector(".menu-languages summary")?.textContent).toBe("EN");
+  expect(ready.closest("[lang]")?.getAttribute("lang")).toBe("en");
+  progress = "preparing";
   map.focus();
   await vi.advanceTimersByTimeAsync(10000);
   expect(document.activeElement).toBe(map);
+  expect(main.querySelector('[aria-current="step"]')?.textContent).toBe("Preparing");
+  progress = "ready";
+  await vi.advanceTimersByTimeAsync(10000);
+  expect(main.querySelector('[aria-current="step"]')?.textContent).toBe("Ready");
+  expect(ready.textContent).toContain("Your order is ready");
   read.mockRejectedValueOnce(new TypeError("offline"));
   await vi.advanceTimersByTimeAsync(10000);
   expect(main.querySelector("strong")).toBe(number);

@@ -22,6 +22,7 @@ import {
 } from "@waitron/shared";
 
 import { paidOnOldBox } from "./copied-bill-mark.js";
+import { readOrderProgress } from "./order-state-counts.js";
 import { payByOf } from "./collection-key.js";
 import { guestLineNames, readGuestLanguage } from "./guest-line-names.js";
 import { expiredOrder } from "./online-payment-result.js";
@@ -45,10 +46,12 @@ export async function collectionOrderView<Payment>(
     .select({
       paidOnOldBox,
       number: workingOrders.orderNumber,
+      collectedAt: workingOrders.collectedAt,
       status: workingOrders.status,
       beforeRestore: workingOrders.beforeRestore,
       trustedOpenedAt: workingOrders.trustedOpenedAt,
       readyAt: collectionSchedule.wantedAt,
+      language: collectionSchedule.language,
       cancelledAt: collectionSchedule.cancelledAt,
       expired: sql<number>`${expiredOrder(tx, now)}`,
     })
@@ -79,6 +82,10 @@ export async function collectionOrderView<Payment>(
     number: paid ? order.number : null,
     state,
     readyAt: order.readyAt,
+    language: order.language,
+    ...(state === "received"
+      ? { progress: order.collectedAt ? "ready" : await kitchenProgress(tx, orderId) }
+      : {}),
     dishes: await readDishes(tx, orderId, { language }),
     total,
     paid: order.paidOnOldBox
@@ -90,6 +97,12 @@ export async function collectionOrderView<Payment>(
     payment,
     venue: { name: doc.name, address: addressLines(doc).join(", ") || null },
   };
+}
+
+async function kitchenProgress(tx: Transaction, orderId: string) {
+  const { counts, started } = (await readOrderProgress(tx, [orderId])).get(orderId)!;
+  if (counts.ready && !counts.waiting && !counts.held && !counts.unsent) return "ready";
+  return started ? "preparing" : "received";
 }
 
 export async function collectionPreview(tx: Transaction, orderId: string) {

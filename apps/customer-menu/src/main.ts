@@ -163,10 +163,11 @@ function showMenu(
   page.publicMenuPath = languagePath(menu.language);
   page.cloudOrigin = cloudOrigin;
   applySnapshot(page, snapshot);
+  let selectLanguage: ((selected: string) => void) | undefined;
   if (order && menu.ordering && location.pathname.startsWith("/_order/")) {
     page.orderPass = order.pass;
     if (order.place === "collect" && !order.pass) {
-      const { text, language } = guestMenuWords(menu.language, defaultLanguage);
+      let { text, language } = guestMenuWords(menu.language, defaultLanguage);
       const panel = doc.createElement("section");
       panel.lang = language;
       const key = collectionValue("collection-order-key");
@@ -511,6 +512,16 @@ function showMenu(
             if (!response.ok) throw new Error("Order unavailable");
             const view = (await response.json()) as OrderView;
             if (!current()) return;
+            if (
+              view.language &&
+              view.language !== language &&
+              !location.hash.slice(1).split("/")[0]
+            ) {
+              ({ text, language } = guestMenuWords(view.language, defaultLanguage));
+              panel.lang = language;
+              doc.documentElement.lang = language;
+              selectLanguage?.(view.language);
+            }
             failures = 0;
             if (view.state === "cancelled" || view.state === "expired") confirmed = true;
             waiting = false;
@@ -602,7 +613,7 @@ function showMenu(
     if (!page.querySelector(".collection-status")) watchAvailability(page, order, main, refusal);
     const changeLanguage = () => {
       const language = location.hash.slice(1).split("/")[0] || defaultLanguage;
-      if (language !== menu.language) mountCustomerMenu(doc);
+      if (language !== doc.documentElement.lang) mountCustomerMenu(doc);
     };
     page.addController({
       hostConnected: () => window.addEventListener("hashchange", changeLanguage),
@@ -610,26 +621,31 @@ function showMenu(
     });
   }
   if (menu.languages.length > 1) {
-    const words = guestMenuWords(menu.language, defaultLanguage);
     const chooser = doc.createElement("nav");
-    chooser.lang = words.language;
-    chooser.setAttribute("aria-label", words.text.languages!);
     for (const language of menu.languages) {
       const link = doc.createElement("a");
       link.href = languagePath(language);
       link.hreflang = link.lang = language;
       link.textContent = contentLanguageDisplayName(language, language);
-      if (language === menu.language) link.setAttribute("aria-current", "page");
       chooser.append(link);
     }
     const languages = doc.createElement("details");
     languages.slot = "header-actions";
     languages.className = "menu-languages";
     const summary = doc.createElement("summary");
-    summary.lang = words.language;
-    const label = menu.language.toUpperCase();
-    summary.setAttribute("aria-label", `${words.text.languages!} · ${label}`);
-    summary.textContent = label;
+    selectLanguage = (selected) => {
+      const words = guestMenuWords(selected, defaultLanguage);
+      chooser.lang = summary.lang = words.language;
+      chooser.setAttribute("aria-label", words.text.languages!);
+      const label = selected.toUpperCase();
+      summary.setAttribute("aria-label", `${words.text.languages!} · ${label}`);
+      summary.textContent = label;
+      for (const link of chooser.querySelectorAll("a")) {
+        if (link.hreflang === selected) link.setAttribute("aria-current", "page");
+        else link.removeAttribute("aria-current");
+      }
+    };
+    selectLanguage(menu.language);
     languages.append(summary, chooser);
     page.onDishChange = (dishId) => {
       languages.open = false;
