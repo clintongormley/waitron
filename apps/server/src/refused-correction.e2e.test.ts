@@ -1,0 +1,384 @@
+import { randomUUID } from "node:crypto";
+import { sql } from "drizzle-orm";
+import { Hono } from "hono";
+import { expect, it, onTestFinished } from "vitest";
+import { recordCorrection } from "@waitron/core";
+import { readLiveSeriesIdTx, sales, taxpayer } from "@waitron/db";
+import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { DEFAULT_SKIP_RETRY_MS, drain } from "@waitron/fiscal-verifactu/src/drain.js";
+import { FISCAL_PERMISSIONS } from "@waitron/fiscal-verifactu/src/permissions.js";
+import { mountRecordRemedies } from "@waitron/fiscal-verifactu/src/record-remedy-routes.js";
+import * as records from "@waitron/fiscal-verifactu/test/invoice-records.js";
+import { remedyRequestBody } from "@waitron/fiscal-verifactu/test/remedy-request.js";
+import { registerModulePermissions } from "@waitron/identity";
+import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { decimal, saleId as brandSaleId, seriesId } from "@waitron/shared";
+import { createFakeAeat } from "@waitron/verifactu/testing";
+import { readBillEditState } from "./bill-editing.js";
+import { replacementDelivery } from "./replacement-delivery.js";
+import { inTx, seatedWith, send, tabWith } from "./testing/bill-venue.js";
+import { correctCustomer } from "./testing/customer-fix.js";
+import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
+import * as gb from "./testing/full-invoice-give-back.js";
+import { adminSessionOf, fileCorrectiveOf } from "./testing/invoice-correction.js";
+import { provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
+import * as fixture from "./testing/split-after-print-fixture.js";
+import { alertsOf } from "./testing/undelivered-alerts.js";
+
+let venue: OrderVenue;
+let sessionId: string;
+let adminTill: string;
+
+useVenueDb({
+  resetPerTest: false,
+  migrations: migrationOptionsFor(manifestSets(), null),
+  timeoutMs: 60_000,
+  setup: async (db) => {
+    registerModulePermissions(FISCAL_PERMISSIONS);
+    venue = await provisionOrderVenue(db, { printReceipts: true });
+    sessionId = await adminSessionOf(venue);
+    await inTx(venue, async (tx) => {
+      await tx.update(taxpayer).set({ taxpayerDomicile: "Calle Fiscal 8, Madrid" });
+      await setFreshManagementSignIn(tx, venue.adminDashboard);
+      await gb.setReceiptContact(tx, "dining@example.test");
+      adminTill = await gb.adminTillCookie(tx, venue);
+    });
+  },
+});
+
+/** Steak 25.00 and House salad 12.00, both at 10 %, printed: a receipt, or a full invoice; paid in
+ * cash unless `unpaid`. */
+async function printedBill(full: boolean, unpaid = false) {
+  const party = await seatedWith(venue, "Steak", "House salad");
+  if (full) await gb.chooseFullInvoice(venue, party.tabId);
+  await fixture.printed(venue, party);
+  if (!unpaid) await fixture.payInCash(venue, party.tabId, "37.00");
+  return { ...party, id: brandSaleId(await gb.saleOf(venue, party.tabId)), full };
+}
+
+type Change = (bill: Awaited<ReturnType<typeof printedBill>>) => Promise<unknown>;
+const back =
+  (gross: string): Change =>
+  ({ id }) =>
+    fileCorrectiveOf(venue, id, gross, sessionId);
+
+/** Pays for the House salad alone, on its own receipt of 12.00. */
+const payForSalad: Change = async ({ tabId, partyId }) => {
+  const salad = (await fixture.dishesOf(venue, tabId)).find(({ name }) => name === "House salad")!;
+  const paid = await send(
+    venue.app,
+    venue.cookie,
+    "POST",
+    `/api/working-orders/${tabId}/item-payments`,
+    {
+      submissionId: randomUUID(),
+      picks: [{ lineId: salad.id }],
+      method: "cash",
+      tendered: "12.00",
+      applied: "12.00",
+      tip: "0.00",
+      partyId,
+      expectedPartyRevision: fixture.revisionOf(venue, partyId),
+      expectedEdits: [await inTx(venue, (tx) => readBillEditState(tx, tabId))],
+    },
+  );
+  expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+};
+
+/** Changes the bill by `lines`, each its base and total at 10 %, naming none of its dishes. */
+const change =
+  (total: string, base: string, tax: string, lines = [[base, total]]): Change =>
+  ({ id, full }) =>
+    inTx(venue, async (tx) => {
+      const purpose = full ? "full_corrective" : "corrective";
+      return recordCorrection(tx, venue.backend, {
+        operationDescription: "Restaurant service",
+        origin: venue.cfg.origin,
+        nodeId: venue.cfg.nodeId,
+        seriesId: seriesId(await readLiveSeriesIdTx(tx, venue.cfg.nodeId, purpose)),
+        correctsSaleId: id,
+        ...(full && { fullInvoice: true as const, reason: "other" as const }),
+        total,
+        lines: lines.map(([lineTotal, lineGross], index) => ({
+          lineNo: index + 1,
+          name: "Change",
+          descriptions: { [venue.cfg.locale]: "Change" },
+          quantity: lineTotal!.startsWith("-") ? "-1" : "1",
+          unitPrice: lineTotal!.replace("-", ""),
+          vatRate: "10.00",
+          lineTotal: lineTotal!,
+          lineGross: lineGross!,
+        })),
+        partialVatBreakdown: [{ rate: decimal("10.00"), base: decimal(base), tax: decimal(tax) }],
+        clock: venue.clock,
+        authz: { sessionId },
+      });
+    });
+
+const moveToAnotherCustomer: Change = async ({ id }) => {
+  const path = `/api/transactions/${id}/customer-change`;
+  const read = await send(venue.app, adminTill, "GET", path);
+  const moved = await send(venue.app, adminTill, "POST", path, {
+    submissionId: randomUUID(),
+    revision: read.json.revision,
+    recipient: {
+      taxId: "B65410011",
+      legalName: "Another Company",
+      address: "9 New Street, 28013 Madrid, Madrid",
+      countryCode: "ES",
+    },
+  });
+  expect(moved.status, JSON.stringify(moved.json)).toBe(200);
+};
+
+/** Later at every filing pass: a pass waits out the last one's reply. */
+let at = Date.now();
+
+/** A stand-in for AEAT, told which invoices to refuse as dated in the future. */
+function standIn() {
+  const aeat = createFakeAeat({ tiempoEsperaInicial: 1 });
+  const client = aeat.client();
+  const filed = (saleId: string) => {
+    const record = records.filedInvoiceOf(venue.db, saleId);
+    return { ...record, key: `${record.issuerTaxId}|${record.number}|${record.issuedOn}` };
+  };
+  return {
+    async file(...refused: string[]) {
+      for (const saleId of refused) aeat.reject(filed(saleId).key, 1112, "");
+      at += 120_000;
+      aeat.setServerNow(new Date(at));
+      const seat = { db: venue.db, environment: "preproduction" as const };
+      const resolveClient = () => Promise.resolve(client);
+      const deps = { ...seat, skipRetryMs: DEFAULT_SKIP_RETRY_MS, resolveClient };
+      await drain(deps, new Date(at));
+    },
+    /** The total of what it accepted, less what each record says it replaces. */
+    async holds() {
+      const held = aeat.stored().map(({ key }) => key);
+      const issued = await venue.db.select({ id: sales.id }).from(sales);
+      const cents = issued
+        .map(({ id }) => filed(id))
+        .filter(({ key }) => held.includes(key))
+        .flatMap(({ total, rectifiedAmount: off }) => [
+          total,
+          `-${off?.base ?? 0}`,
+          `-${off?.vat ?? 0}`,
+        ])
+        .reduce((sum, amount) => sum + Math.round(Number(amount) * 100), 0);
+      return (cents / 100).toFixed(2);
+    },
+  };
+}
+
+/** Presses Send for the refused `saleId`, on a box that can send email when `emails`. */
+async function press(saleId: string, kind = "repeat-correction", emails = false) {
+  const app = new Hono();
+  const invoiceEmailAvailable = () => Promise.resolve(emails);
+  mountRecordRemedies(
+    app,
+    {
+      db: venue.db,
+      recordGeneration: {
+        nodeId: venue.cfg.nodeId,
+        environment: "preproduction",
+        clock: venue.clock,
+        requireClockConfirmed: () => {},
+        requireWritable: () => {},
+      },
+      replacementDelivery: replacementDelivery(
+        { backend: venue.backend, invoiceEmailAvailable },
+        venue.cfg,
+      ),
+    },
+    () => {},
+  );
+  const [record] = venue.db.all<{ id: string }>(
+    sql`select id from verifactu_records where sale_id = ${saleId}`,
+  );
+  const ids = { caseRecordId: record!.id, recordId: record!.id, actionKey: randomUUID() };
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" });
+  const path = "/management-api/fiscal-records/remedy";
+  const answer = await send(app, venue.adminDashboard, "POST", path, {
+    ...remedyRequestBody({ kind, ...ids, reason: "AEAT refused it for a future date" }),
+    ...(kind === "replacement-invoice" && { operationDate: today }),
+  });
+  expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+  return answer.json as { saleId: string; sent: "email" | "print" | null };
+}
+
+const newestCorrection = () =>
+  venue.db.all<{ id: string }>(
+    sql`select id from sales where corrects_sale_id is not null order by rowid desc limit 1`,
+  )[0]!.id;
+
+interface Story {
+  name: string;
+  only?: "receipt" | "full invoice";
+  /** The change whose correction AEAT refuses. */
+  refused: Change;
+  /** AEAT refuses the bill too, and this is put right first. */
+  billToo?: "bill first" | "correction first";
+  /** Refused a second time. */
+  twice?: true;
+  /** What AEAT accepts between the refusal and Send. */
+  then?: Change;
+  /** What AEAT holds before Send and after it. */
+  held: [string, string];
+  /** Filed by substitution ("S") or by differences ("I"). */
+  how: "S" | "I";
+  /** Given back afterwards, and what AEAT holds then. */
+  later?: [string, string][];
+  customer?: string;
+}
+
+const PAID = { name: "the House salad paid for alone", refused: payForSalad };
+const TEN = { name: "10.00 back", refused: back("10.00") };
+const ALL = { name: "everything back", refused: back("37.00") };
+const REST: [string, string][] = [
+  ["2.00", "25.00"],
+  ["25.00", "0.00"],
+];
+
+const STORIES: Story[] = [
+  { ...PAID, held: ["49.00", "37.00"], how: "S" },
+  { ...PAID, billToo: "bill first", held: ["12.00", "37.00"], how: "I" },
+  { ...PAID, billToo: "correction first", held: ["12.00", "37.00"], how: "S" },
+  { ...TEN, held: ["37.00", "27.00"], how: "S", later: REST },
+  { ...TEN, billToo: "bill first", held: ["0.00", "27.00"], how: "I", later: REST },
+  { ...TEN, billToo: "correction first", held: ["0.00", "27.00"], how: "S", later: REST },
+  { ...TEN, twice: true, held: ["37.00", "27.00"], how: "S" },
+  { ...ALL, held: ["37.00", "0.00"], how: "I" },
+  { ...ALL, billToo: "bill first", held: ["0.00", "0.00"], how: "I" },
+  { ...ALL, billToo: "correction first", held: ["0.00", "0.00"], how: "I" },
+  {
+    name: "10.00 back, then 5.00 more",
+    refused: back("10.00"),
+    then: back("5.00"),
+    held: ["32.00", "22.00"],
+    how: "S",
+    later: [["2.00", "20.00"]],
+  },
+  {
+    name: "10.00 back, then made a full invoice",
+    only: "receipt",
+    refused: back("10.00"),
+    then: ({ id }) => gb.makeFullInvoice(venue.app, adminTill, id),
+    held: ["37.00", "27.00"],
+    how: "I",
+  },
+  {
+    name: "moved to another customer",
+    only: "full invoice",
+    refused: moveToAnotherCustomer,
+    held: ["74.00", "37.00"],
+    how: "I",
+  },
+  {
+    name: "only the customer's details corrected",
+    only: "full invoice",
+    refused: ({ id }) =>
+      correctCustomer(
+        venue,
+        id,
+        { taxId: gb.CUSTOMER_TAX_ID, legalName: "Harbour Foods Ltd", countryCode: "ES" },
+        "4 Quay Street, 28013 Madrid, Madrid",
+      ),
+    held: ["37.00", "37.00"],
+    how: "S",
+    customer: "Harbour Foods Ltd",
+  },
+  {
+    name: "base up 0.02 and VAT down 0.01",
+    only: "receipt",
+    refused: change("0.01", "0.02", "-0.01", [
+      ["0.06", "0.06"],
+      ["-0.04", "-0.05"],
+    ]),
+    held: ["37.00", "37.01"],
+    how: "S",
+  },
+  {
+    name: "11.00 added, then 44.00 taken off",
+    refused: change("11.00", "10.00", "1.00"),
+    then: change("-44.00", "-40.00", "-4.00"),
+    held: ["-7.00", "4.00"],
+    how: "I",
+  },
+];
+
+const PAPERS = ["receipt", "full invoice"] as const;
+
+it.each(
+  PAPERS.flatMap((paper) =>
+    STORIES.filter(({ only }) => (only ?? paper) === paper).map((story) => ({ paper, ...story })),
+  ),
+)(
+  "leaves AEAT holding what the bill came to: $paper, $name (bill refused too: $billToo, refused twice: $twice)",
+  async ({ paper, refused, billToo, twice, then, held, how, later, customer }) => {
+    const aeat = standIn();
+    const bill = await printedBill(paper === "full invoice", refused === payForSalad);
+    const putBillRight = async () => {
+      await press(bill.id, "replacement-invoice");
+      await aeat.file();
+    };
+    await refused(bill);
+    let first = newestCorrection();
+    await aeat.file(first, ...(billToo ? [bill.id] : []));
+    await then?.(bill);
+    await aeat.file();
+    expect(await aeat.holds()).toBe(held[0]);
+
+    if (billToo === "bill first") await putBillRight();
+    if (twice) {
+      first = (await press(first)).saleId;
+      await aeat.file(first);
+      expect(await aeat.holds()).toBe(held[0]);
+    }
+    const again = (await press(first)).saleId;
+    await aeat.file();
+    if (billToo === "correction first") await putBillRight();
+
+    expect(await aeat.holds()).toBe(held[1]);
+    const { number } = records.filedInvoiceOf(venue.db, first);
+    const filed = records.filedInvoiceOf(venue.db, again);
+    expect(filed).toMatchObject({ correctionKind: how, corrects: [{ number }] });
+    if (customer)
+      expect(records.filedRecipientsOf(venue.db, again)).toMatchObject([{ name: customer }]);
+    for (const [gross, left] of later ?? []) {
+      await back(gross)(bill);
+      await aeat.file();
+      expect(await aeat.holds()).toBe(left);
+    }
+  },
+);
+
+it.each(PAPERS.flatMap((paper) => [true, false].map((emailed) => ({ paper, emailed }))))(
+  "emails the new correction where the bill and the refused one went, or lists it as undelivered with no printer on: $paper, emailed $emailed",
+  async ({ paper, emailed }) => {
+    const tabId = await tabWith(venue, "Steak", "House salad");
+    if (paper === "full invoice") await gb.chooseFullInvoice(venue, tabId);
+    await gb.payPart(venue, tabId, { cash: "37.00" });
+    const billed = brandSaleId(await gb.saleOf(venue, tabId));
+    const first = await fileCorrectiveOf(venue, billed, "10.00", sessionId);
+    await standIn().file(first);
+    const mail = { medium: "email", recipient: "ana@example.com" } as const;
+    if (emailed) for (const id of [billed, first]) await gb.markDelivered(venue, id, mail);
+    venue.db.run(sql`update printers set active = 0`);
+    onTestFinished(() => void venue.db.run(sql`update printers set active = 1`));
+
+    const { saleId, sent } = await press(first, "repeat-correction", emailed);
+
+    const deliveries = venue.db.all(
+      sql`select medium, status, recipient from invoice_deliveries where sale_id = ${saleId}`,
+    );
+    expect({ sent, deliveries, alerts: (await alertsOf(venue, saleId)).length }).toEqual(
+      emailed
+        ? { sent: "email", deliveries: [{ ...mail, status: "queued" }], alerts: 0 }
+        : {
+            sent: null,
+            deliveries: [{ medium: "receipt", status: "failed", recipient: null }],
+            alerts: 1,
+          },
+    );
+  },
+);
