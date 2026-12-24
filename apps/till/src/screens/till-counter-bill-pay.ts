@@ -73,6 +73,7 @@ export class TillCounterBillPay {
     let refused = false;
     let deadEnd: string | undefined;
     let closing = false;
+    const saved = { issued: false };
     const toReceipt = close !== undefined && dropChoiceOnNothingToPay(this.host.nothingToPay());
     this.host.setSubmitting(true);
     this.host.setSendingTender("pay");
@@ -99,12 +100,15 @@ export class TillCounterBillPay {
           lateSend,
           closedZoneId,
           allergy,
+          false,
+          close && (() => (saved.issued = true)),
         )) ||
         basketVisit !== this.options.store.loadGeneration
       )
         return;
       if (this.options.hasLeftCounterOrder(id, session)) return;
-      if (toReceipt && !(await saveReceiptForNothing(this.host.nothingToPay()))) return;
+      const { issued } = saved;
+      if (!issued && toReceipt && !(await saveReceiptForNothing(this.host.nothingToPay()))) return;
       // Items chooses from the dishes last read. Unread ones are read only once sent: an unsent
       // order whose dishes could not be read is still paid, with nothing to choose.
       const listed = this.options.counterLines();
@@ -112,10 +116,9 @@ export class TillCounterBillPay {
         listed === null
           ? this.options.stage() === "collect"
           : listed.orderId !== id || listed.revision !== this.options.store.revision;
-      const choiceRevision = await this.options.saveInvoiceChoice(
-        id,
-        this.options.counterExpectedEdit(id),
-      );
+      const choiceRevision = issued
+        ? undefined
+        : await this.options.saveInvoiceChoice(id, this.options.counterExpectedEdit(id));
       if (choiceRevision !== undefined) {
         if (this.options.hasLeftCounterOrder(id, session)) return;
         this.options.store.markChoiceSaved(choiceRevision);
@@ -123,7 +126,7 @@ export class TillCounterBillPay {
         if (!dishesStale && listed !== null && this.options.counterLines() === listed)
           this.options.setCounterLines({ ...listed, revision: choiceRevision });
       }
-      closing = close !== undefined && (await this.host.paidBill().nothingDue(id));
+      closing = issued || (close !== undefined && (await this.host.paidBill().nothingDue(id)));
       if (
         !closing &&
         dishesStale &&
@@ -183,7 +186,7 @@ export class TillCounterBillPay {
       return;
     }
     if (this.options.hasLeftCounterOrder(id, session)) return;
-    if (closing) return await this.host.paidBill().press(id, close!);
+    if (closing) return await this.host.paidBill().press(id, close!, saved.issued);
     await this.host.openBillPaying("whole", this.host.counterPayLines(), undefined, {
       surface: "counter",
       billId: id,

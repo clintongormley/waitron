@@ -256,28 +256,30 @@ it("closes a sent order at the revision its screen showed, and lets the basket g
   expect(dialog(el)).toBeNull();
 });
 
+/** The waiting list's row of an unsent order its money covers. */
+const paidRow = {
+  id: ID,
+  items: [],
+  orderNumber: 7,
+  label: null,
+  counts: { ordered: 1, unsent: 0, held: 0, waiting: 1, ready: 0 },
+  total: "9.00",
+  outstanding: "0.00",
+  hasPayments: true,
+  partyId: null,
+  billNumber: null,
+  billName: null,
+  openedAt: "2026-12-24T10:00:00Z",
+  zoneId: null,
+  signals: [],
+};
+
 it.each([true, false])("closes an order its money covers (sent: %s)", async (sent) => {
-  const summary = {
-    id: ID,
-    items: [],
-    orderNumber: 7,
-    label: null,
-    counts: { ordered: 1, unsent: 0, held: 0, waiting: 1, ready: 0 },
-    total: "9.00",
-    outstanding: "0.00",
-    hasPayments: true,
-    partyId: null,
-    billNumber: null,
-    billName: null,
-    openedAt: "2026-12-24T10:00:00Z",
-    zoneId: null,
-    signals: [],
-  };
   const { el, api } = await openCounter({
     sent,
     price: "9.00",
     balance: { received: "9.00", payments: [paymentOf({ applied: "9.00", tip: "1.00" })] },
-    api: sent ? {} : { listWorkingOrders: vi.fn().mockResolvedValue([summary]) },
+    api: sent ? {} : { listWorkingOrders: vi.fn().mockResolvedValue([paidRow]) },
   });
   await ready(el);
   expect(words(el)).toEqual(PAIR);
@@ -674,6 +676,75 @@ it.each<[string, Setup]>([
       "1",
     );
     await expect.poll(() => words(el)).toEqual(["Pay €2.00", "Send 2"]);
+    cleanupWidgets();
+  }
+});
+
+/** A paid order whose dish was added and taken off again, which the box issues as it is saved. */
+async function issuedAsSaved(sent: boolean) {
+  const requestEmailDelivery = vi.fn().mockResolvedValue({ status: "queued" });
+  const opened = await openCounter({
+    sent,
+    price: "9.00",
+    balance: { received: "9.00", payments: [paidByCard] },
+    api: {
+      requestEmailDelivery,
+      ...(sent ? {} : { listWorkingOrders: vi.fn().mockResolvedValue([paidRow]) }),
+    },
+  });
+  const { el, api, box } = opened;
+  const save = vi.fn(async () => {
+    box.revision = 5;
+    vi.mocked(api.getBillBalance).mockResolvedValue(
+      balanceOf({ workingOrderId: ID, status: "settled", saleId: "sale-1", total: "9.00" }),
+    );
+    return { id: ID, status: "settled", revision: 5, invoice: invoiceOf("9.00") };
+  });
+  Object.assign(api, { sendCounterRound: save, updateWorkingOrder: save });
+  await ready(el);
+  const { store } = counter(el);
+  store.addProduct({ ...store.lines[0]!.product, id: "tea", name: "Tea" }, "1");
+  store.removeLine(store.lines.length - 1);
+  await flush(el);
+  await ready(el);
+  return { ...opened, save, requestEmailDelivery };
+}
+
+it.each([
+  [true, "print"],
+  [false, "print"],
+  [true, "email"],
+  [false, "email"],
+])(
+  "goes on to close and deliver an order whose save issued its receipt (sent: %s, by %s)",
+  async (sent, way) => {
+    const { el, api, save, requestEmailDelivery } = await issuedAsSaved(sent);
+    press(el, way);
+    if (way === "email") {
+      await expect.poll(() => emailWindow(el)).not.toBeNull();
+      void emailWindow(el)!.send!(ANA);
+    }
+    await expect.poll(() => counter(el).store.id).not.toBe(ID);
+    await flush(el);
+    expect(save).toHaveBeenCalledOnce();
+    expect(closes(api)).toEqual([[ID, expect.objectContaining({ sent, revision: 5 })]]);
+    expect(documentWindow(el)).toBeUndefined();
+    expect(text(appRefusal(el)) || "").toBe("");
+    expect(vi.mocked(api.printReceipt).mock.calls).toHaveLength(way === "print" ? 1 : 0);
+    expect(requestEmailDelivery).toHaveBeenCalledTimes(way === "email" ? 1 : 0);
+  },
+);
+
+it("opens the receipt's window when the email of an order its save closed is given up", async () => {
+  for (const sent of [true, false]) {
+    const { el, api } = await issuedAsSaved(sent);
+    press(el, "email");
+    await expect.poll(() => emailWindow(el)).not.toBeNull();
+    expect(documentWindow(el)).toBeUndefined();
+    emailWindow(el)!.shadowRoot!.querySelector<HTMLElement>("[data-email-cancel]")!.click();
+    await expect.poll(() => documentWindow(el)).toBeTruthy();
+    expect(emailWindow(el)).toBeNull();
+    expect(closes(api)).toEqual([]);
     cleanupWidgets();
   }
 });

@@ -43,6 +43,7 @@ export const sendsAlone = (
 export class CounterPaidBill {
   readonly #paid: PaidBillClose;
   readonly #balance: CounterBillBalanceRead;
+  #issued?: string | undefined;
   #row?: { id: string; visit: number; revision: number };
 
   constructor(private readonly app: TillApp["viewOptions"]) {
@@ -182,14 +183,25 @@ export class CounterPaidBill {
     }
   }
 
-  press(billId: string, way: CloseWay): Promise<void> {
+  /** `issued` when the box issued the receipt as the order was saved: giving up on its email then
+   * opens the app's window on that receipt, for an order already closed. */
+  press(billId: string, way: CloseWay, issued = false): Promise<void> {
+    this.#issued = issued ? billId : undefined;
     return this.#locked(() => this.#paid.press(billId, way));
   }
 
   emailStep(billId: string) {
     const step = this.#paid.emailStep(billId);
     return (
-      step && { ...step, send: (recipient: string) => this.#locked(() => step.send(recipient)) }
+      step && {
+        ...step,
+        send: (recipient: string) => this.#locked(() => step.send(recipient)),
+        cancel: () => {
+          step.cancel();
+          if (this.#issued === billId)
+            this.app.bill.showTicket(billId, true, { surface: "counter", cashChange: null });
+        },
+      }
     );
   }
 

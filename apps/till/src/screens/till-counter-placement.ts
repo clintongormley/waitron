@@ -25,6 +25,7 @@ import {
   askCounterDeadEnds,
   counterSaleLines,
   hasCounterAdditions,
+  issuedBySave,
   saveCounterAdditions,
   readCounterLines,
   readPlacedAfterFirstSend,
@@ -364,12 +365,13 @@ export class TillCounterPlacement {
     closedZoneId?: string,
     allergy?: AllergyPatch,
     forMove = false,
+    onIssued?: () => void,
   ): Promise<boolean> {
     const options = this.options;
     if (!(await options.counterKitchenNote.flush())) return false;
     if (!(options.store.persisted && (options.store.dirty || allergy))) return true;
     if (options.refuseUnreadBasket(false)) return false;
-    if (options.canAddCounterRound()) return saveCounterAdditions(options, forMove);
+    if (options.canAddCounterRound()) return saveCounterAdditions(options, forMove, onIssued);
     const session = options.operatorSession();
     const visit = options.store.loadGeneration;
     const movedOn = () =>
@@ -392,11 +394,7 @@ export class TillCounterPlacement {
       options.store.markSaved(saved.revision);
       options.counterBillBalance.refresh();
       options.commitBasket(payload);
-      if (saved.invoice !== undefined) {
-        options.setResult(saved.invoice);
-        options.showTicket(id, true, { surface: "counter", cashChange: null });
-        return false;
-      }
+      if (saved.invoice !== undefined) return issuedBySave(options, id, saved.invoice, onIssued);
     } catch (error) {
       if (movedOn()) return false;
       const code = (error as { code?: string }).code;
