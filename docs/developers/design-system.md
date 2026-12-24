@@ -2494,6 +2494,8 @@ including any pending quote. Pass a short quote as `short` and a field refusal f
 request as `error`. `CashPayHost` supplies the feedback, root and local shortfall for screens
 that calculate change themselves.
 
+Use [`amountField`](../../packages/ui/src/bill-money/amount-field.ts) for a refund with the device keyboard. Pass `name`, `label`, `locale`, `value` and a `change` handler. Render its `field` and read the decimal string from `event.detail.value`. The till wrapper sets `keypad: true` and calls `setEditing` as focus moves to and from the keypad.
+
 On the till, use [`amountEntry`](shared-pieces.md#fields-and-forms) to put the keypad with an
 amount field. A centred entry (`centered: true`) hides the field's own label: render the `label` it returns, the
 muted line above the field, and add `centeredAmountEntryStyles`. Its box has no line inside it, and an error turns

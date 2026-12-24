@@ -1,5 +1,6 @@
 export { billSettlementMessages } from "./i18n/bill-money-strings.js";
 export * from "./bill-money/balance.js";
+export * from "./bill-money/amount-field.js";
 export {
   refundMethodName,
   refundMaximum,
