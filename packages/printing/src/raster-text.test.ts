@@ -265,11 +265,14 @@ describe("bold and double-size lines", () => {
           if (data[y * 64 + (x >> 3)]! & (0x80 >> (x & 7))) last = Math.max(last, x);
       return last;
     };
-    // Both grids end at the same dot; the last cell is 12 dots wide normally and 24 doubled, so the
-    // double line's last ink sits at twice the normal glyph's offset within its cell, plus one.
+    // Both grids end at the same dot; the last cell is 12 dots wide normally and 24 doubled. The
+    // large letter is drawn at its own size, so its edge may sit a dot either side of twice the
+    // normal letter's.
     const end = grid.offsetDots + grid.columns * 12;
     const offsetInCell = lastInk(normal, 30) - (end - 12);
-    expect(lastInk(double, 60)).toBe(end - 24 + 2 * offsetInCell + 1);
+    expect(Math.abs(lastInk(double, 60) - (end - 24 + 2 * offsetInCell + 1))).toBeLessThanOrEqual(
+      1,
+    );
   });
 
   it("reads a bold double line back as its text", () => {
@@ -283,7 +286,7 @@ describe("bold and double-size lines", () => {
     expect(readRasterText(384, 60, band)?.trim()).toBe("TOTAL 7,50 €");
   });
 
-  it("does not read a double line with a dot its 2×2 blocks do not explain", () => {
+  it("does not read a double line with one dot changed", () => {
     const band = drawTextBand("TOTAL", gridForWidth(512), "left", { double: true });
     const grid = gridForWidth(512);
     const x = grid.offsetDots + 1;
@@ -297,5 +300,111 @@ describe("bold and double-size lines", () => {
 
   it("does not read a 60-dot picture whose width is not a whole number of bytes", () => {
     expect(readRasterText(100, 60, new Uint8Array(13 * 60))).toBeUndefined();
+  });
+});
+
+/** One character's picture as rows of "0" and "1", cut from the middle of a band one cell wide. */
+function cellRows(data: Uint8Array, widthDots: number, scale: number): string[] {
+  const stride = widthDots / 8;
+  const left = Math.floor((widthDots - 12 * scale) / 2);
+  return Array.from({ length: 30 * scale }, (_, y) =>
+    Array.from(data.subarray(y * stride, (y + 1) * stride), (byte) =>
+      byte.toString(2).padStart(8, "0"),
+    )
+      .join("")
+      .slice(left, left + 12 * scale),
+  );
+}
+
+const letterAt = (ch: string, scale: 1 | 2, bold = false) =>
+  scale === 1
+    ? cellRows(drawTextBand(ch, gridForWidth(16), "left", { bold }), 16, 1)
+    : cellRows(drawTextBand(ch, gridForWidth(24), "left", { bold, double: true }), 24, 2);
+
+function digitAt(digit: number, scale: number): string[] {
+  const widthDots = Math.ceil((12 * scale) / 8) * 8;
+  const { heightDots, bits } = collectionNumberRaster(digit, widthDots);
+  expect(heightDots).toBe(30 * scale);
+  return cellRows(bits, widthDots, scale);
+}
+
+/** How many dots of `large` differ from `small` with each dot drawn as a `scale`-dot square. */
+function dotsUnlikeSquares(large: string[], small: string[], scale: number): number {
+  let differing = 0;
+  large.forEach((row, y) => {
+    const blocks = small[Math.floor(y / scale)]!;
+    for (let x = 0; x < row.length; x++) if (row[x] !== blocks[Math.floor(x / scale)]) differing++;
+  });
+  return differing;
+}
+
+const TABLE = GLYPHS.map(([codePoint]) => String.fromCodePoint(codePoint));
+const DIGITS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+
+describe("enlarged letters", () => {
+  it.each([3, 4, 5, 6, 7, 8])("draws each digit %i times as large with smooth edges", (scale) => {
+    const small = DIGITS.map((digit) => letterAt(String(digit), 1, true));
+    for (const digit of DIGITS) {
+      const large = digitAt(digit, scale);
+      const unlike = small.map((rows) => dotsUnlikeSquares(large, rows, scale));
+      expect(unlike[digit], String(digit)).toBeGreaterThan(0);
+      expect(unlike.indexOf(Math.min(...unlike))).toBe(digit);
+    }
+  });
+
+  it("draws every double-size letter as that letter, its curves smooth", () => {
+    const small = TABLE.map((ch) => letterAt(ch, 1));
+    expect(dotsUnlikeSquares(letterAt("S", 2), letterAt("S", 1), 2)).toBeGreaterThan(0);
+    TABLE.forEach((ch, i) => {
+      const large = letterAt(ch, 2);
+      const unlike = small.map((rows) => dotsUnlikeSquares(large, rows, 2));
+      expect(unlike[i], ch).toBe(Math.min(...unlike));
+    });
+  });
+
+  it("draws bold as the letter over itself up to one enlarged dot to the right, in its cell", () => {
+    for (const ch of TABLE) {
+      const expected = letterAt(ch, 2).map((row) =>
+        Array.from(row, (_, x) =>
+          row[x] === "1" || row[x - 1] === "1" || row[x - 2] === "1" ? "1" : "0",
+        ).join(""),
+      );
+      expect(letterAt(ch, 2, true), ch).toEqual(expected);
+    }
+    for (const scale of [3, 4, 5, 6, 7, 8]) {
+      for (const digit of DIGITS) {
+        for (const row of digitAt(digit, scale)) {
+          const runs = row.slice(0, row.lastIndexOf("0") + 1).match(/1+/g) ?? [];
+          for (const run of runs) expect(run.length).toBeGreaterThan(scale);
+        }
+      }
+    }
+  });
+
+  it.each([false, true])("reads every double-size letter back, bold %s", (bold) => {
+    // The en dash, one picture with the hyphen at normal size, has its own here.
+    const twins: Record<string, string> = { "\u00a0": " ", "\u00ad": "-", "\u0110": "\u00d0" };
+    for (const ch of TABLE) {
+      const line = drawTextBand(`a${ch}b`, gridForWidth(384), "left", { bold, double: true });
+      expect(readRasterText(384, 60, line)).toBe(`a${twins[ch] ?? ch}b`);
+    }
+  });
+
+  it.each([360, 384, 512, 576])("reads a number of one to six digits at %i dots", (widthDots) => {
+    for (const number of [7, 42, 305, 1986, 20417, 593860]) {
+      const { heightDots, bits } = collectionNumberRaster(number, widthDots);
+      expect(readRasterText(widthDots, heightDots, bits)).toBe(String(number));
+      // The middle row's middle byte lies inside the digits, not in a margin.
+      bits[(heightDots / 2) * (widthDots / 8) + (widthDots >> 4)]! ^= 1;
+      expect(readRasterText(widthDots, heightDots, bits)).toBeUndefined();
+    }
+  });
+
+  it("does not read a double line with ink outside the grid's cells", () => {
+    for (const byte of [0, 47]) {
+      const line = drawTextBand("TOTAL", gridForWidth(384), "left", { double: true });
+      line[byte] = 0x81;
+      expect(readRasterText(384, 60, line)).toBeUndefined();
+    }
   });
 });
