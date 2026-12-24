@@ -342,6 +342,15 @@ describe("till-floor-screen: a table's order warning", () => {
     },
   );
 
+  it("centres Calling beside the table name without answer buttons", async () => {
+    const signals = [{ kind: "calling" as const, dueAt: inMinutes(0) }];
+    const el = await mount([seated({ signals })], { canAnswerWarnings: false });
+    expect(answersOf(el)).toEqual([]);
+    const name = rowOf(el).querySelector(".floor-job-name")!.getBoundingClientRect();
+    const words = wordsOf(el).getBoundingClientRect();
+    expect(words.top + words.height / 2).toBeCloseTo(name.top + name.height / 2, 1);
+  });
+
   it("shows the warning without answers when the device cannot take orders, and still opens the table", async () => {
     const el = await mount([seated({ signals: [noOrderWarning(inMinutes(0))] })], {
       canAnswerWarnings: false,
