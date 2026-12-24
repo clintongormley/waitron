@@ -139,6 +139,8 @@ orders with each row's zone shown. Not to be built before that section's design.
 
 ## Decisions and deliberate limits
 
+- **Best sellers (A2336, watcher, 24 Dec 2026).** While a bill is open for changes or if its reopenings close on different trading days or boxes, the report uses invoice quantities. It also uses them if the original invoice is voided or a separate correction follows the last close. A past count can then differ from the daily email.
+
 - **A save shows no "Saved" message (owner, 2026-12-01).** The window closes and the updated row is
   the confirmation, across the dashboard. Raised by the Extras and Options design
   ([§5](../superpowers/specs/2026-11-28-extras-and-options-pages.md)).

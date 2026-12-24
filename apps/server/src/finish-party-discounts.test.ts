@@ -7,6 +7,7 @@ import { clockDayAfter } from "./testing/later-sale-date-fixture.js";
 import { expect, it, vi } from "vitest";
 import { storedOrderTotal } from "./stored-order-lines.js";
 import { eq } from "drizzle-orm";
+import { computeTopSellers, resolveVenueClock } from "@waitron/reporting";
 import { sales } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -15,7 +16,7 @@ import { readCancellationContext } from "./line-cancel-context.js";
 import { readOrderRevision } from "./working-order-context.js";
 import { markServed } from "./working-order-serving.js";
 import { takeBillPayment } from "./testing/bill-payment-fixture.js";
-import { cancelRefundShare, toScale } from "@waitron/shared";
+import { businessDayAt, cancelRefundShare, toScale } from "@waitron/shared";
 import { PINS, REASONS } from "./testing/adjustment-venue.js";
 import {
   reasonIdOf,
@@ -348,6 +349,17 @@ it("refuses a stale Hake quote before saving the correction and binds the price 
   expect((await finish("8.00")).json).toEqual(result);
   expect((await finish("8.00")).json).toEqual(result);
   expect((await finish("7.99")).json).toMatchObject({ code: "submission.id_reused" });
+  const sellers = await inTx(venue, async (tx) => {
+    const clock = await resolveVenueClock(tx, venue.cfg.nodeId);
+    const day = businessDayAt(clock, venue.clock.now().instant);
+    return computeTopSellers(tx, { ...clock, fromBusinessDay: day, toBusinessDay: day, limit: 10 });
+  });
+  expect(Object.fromEntries(sellers.map((row) => [row.name, row.quantity]))).toEqual({
+    Soup: "1.000",
+    Hake: "0.000",
+    "Daily menu": "0.000",
+    Water: "1.000",
+  });
 });
 
 it("prices unserved menu dishes in selection order without changing the paid bill", async () => {
