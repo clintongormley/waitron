@@ -26,6 +26,7 @@ import { openedCorrection, previewedSplit } from "./testing/invoice-correction.j
 import { offerProducts } from "./testing/zone-offers.js";
 import {
   closeRequest,
+  collectedAt,
   filedOf,
   openedAt,
   sentCounterOrder,
@@ -73,12 +74,6 @@ async function mondayBill(venue: BillVenue, ...dishes: string[]): Promise<string
   const party = await seatedWith(venue, ...dishes);
   openedAt(venue, party.tabId, MON_2200);
   return party.tabId;
-}
-
-function collectedAt(venue: BillVenue, id: string): string | null {
-  return venue.db.all<{ at: string | null }>(
-    sql`select collected_at as at from working_orders where id = ${id}`,
-  )[0]!.at;
 }
 
 function closeAt(venue: BillVenue, billId: string, at: string, dayStartedAt: string) {

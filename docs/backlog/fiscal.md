@@ -1702,7 +1702,8 @@ holds only a tip carries the day that payment was accepted when the day close cl
 one the day close closes carries the day its business day ended, whenever it was paid. The day close
 saves an exactly paid one as settled when it was last paid, so Bills closed counts it that day, an
 overpaid one, like a table bill, as settled at the end of the business day it was opened in, and one
-at 0.00 that an advance covers or that holds only a tip as settled when the day close ran.) A card
+at 0.00 that an advance covers or that holds only a tip as settled when the day close ran,
+though Bills closed counts it on the day it was opened.) A card
 found later carries roughly when the reader was asked (SumUp's time is the checkout's start), so a
 tap just after midnight still files the earlier day. The owner's answers relayed by the watcher on
 2026-11-15 at 12:12 and 20:59 (lane L `archive/questions-to-2026-11-18.md`): "sale day" for the

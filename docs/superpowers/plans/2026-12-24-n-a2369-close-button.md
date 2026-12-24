@@ -88,7 +88,8 @@ notes: `~/waitron-campaign-shared/mockups/2026-12-24-a2369-close-button/NOTES.md
    0.00 holding no money (none taken, or all of it given back): left alone, as on main; moved to 1c (watcher). At 0.00 holding
    only a tip: issued (watcher, 18:10). Owing: left alone, as now. The close passes the date: a
    Counter order by its latest payment, or its day's end when only an advance covers it; an overpaid one and a table bill by
-   their day's end, as now. Every Counter order the close issues is handed over, at 0.00 too.
+   their day's end, as now. Every Counter order with a kitchen ticket that the close issues is
+   handed over, at 0.00 too.
    - **When it was settled:** the last payment's time, so Bills closed counts it on the day it was paid. An overpaid one keeps its day's end
      (2 December spec, section 6).
    - **Leave `closeOfDayEnd` as it is.** I removed its Counter exception and `close-of-day.every-path.later-sale-date.test.ts:256` failed.

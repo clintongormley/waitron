@@ -63,6 +63,7 @@ import {
 } from "./testing/bill-venue.js";
 import { saveCounterAddition } from "./testing/counter-addition.js";
 import {
+  collectedAt,
   filedOf,
   heldCounterOrder,
   sentCounterOrder,
@@ -930,6 +931,9 @@ describe("issueBillAtClose", () => {
 
     expect(await salesOf(party.tabId)).toMatchObject([{ total: 0 }]);
     expect(await statusOf(venue, party.tabId)).toBe("settled");
+    expect(
+      venue.db.all(sql`select closed_at as at from parties where id = ${party.partyId}`),
+    ).toEqual([{ at: null }]);
   });
 
   it("settles a €50 meal once and leaves the extra €10 undecided", async () => {
@@ -1166,11 +1170,6 @@ describe("issueBillAtClose", () => {
   });
 
   describe("a sent Counter order nobody closed", () => {
-    const collectedAt = (id: string) =>
-      venue.db.all<{ at: string | null }>(
-        sql`select collected_at as at from working_orders where id = ${id}`,
-      )[0]!.at;
-
     it("is issued once and handed over when it is exactly paid", async () => {
       const id = await sentCounterOrder(venue, sendFirst, ["Tarta", "Croquettes"]);
       await storeCash(venue, id, "28.00");
@@ -1186,7 +1185,7 @@ describe("issueBillAtClose", () => {
         { source: "business_day_close", operatorId: venue.operatorId },
       ]);
       expect(await statusOf(venue, id)).toBe("settled");
-      expect(collectedAt(id)).not.toBeNull();
+      expect(collectedAt(venue, id)).not.toBeNull();
       expect(await drawerJobs(venue)).toBe(drawers);
     });
 

@@ -95,3 +95,10 @@ export async function sentCounterOrder(
 export function filedOf(venue: Pick<BillVenue, "db">, billId: string) {
   return filedForOrder(venue.db, billId);
 }
+
+/** When the order was handed over, or null while it waits. */
+export function collectedAt(venue: BillVenue, id: string): string | null {
+  return venue.db.all<{ at: string | null }>(
+    sql`select collected_at as at from working_orders where id = ${id}`,
+  )[0]!.at;
+}

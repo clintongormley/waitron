@@ -59,9 +59,10 @@ export async function requirePaymentTaker(
   assertTakesRequest(session.device, request);
 }
 
-/** Refuses a close at 0.00 of a bill whose total is not 0.00 with something left to pay or to give
- * back, or of one with a card or refund under way; of a reopened bill unless it comes to 0.00 and
- * `mayCloseReopened` has not refused; and of a request that applies money or adds a tip. */
+/** Refuses a close at 0.00 of a first bill whose total is not 0.00 with something left to pay or to
+ * give back, or of a first bill with a card or refund under way; of a reopened bill unless it comes
+ * to 0.00 and `mayCloseReopened` has not refused; and of a request that applies money or adds a
+ * tip. */
 export async function requireNothingToPay(
   tx: Transaction,
   workingOrderId: string,
