@@ -33,7 +33,7 @@ function refuse(status: CollectionRefusal["status"], code: string, params: objec
   throw new Refusal({ status, error: { code, params } });
 }
 
-async function answer<T>(work: () => Promise<T>): Promise<T | CollectionRefusal> {
+export async function answer<T>(work: () => Promise<T>): Promise<T | CollectionRefusal> {
   try {
     return await work();
   } catch (error) {
@@ -78,6 +78,10 @@ function parse(value: unknown, sending: boolean) {
     guest: { ...guest, language },
   };
 }
+
+/** The refusal of a malformed body, so that one never takes a work place. */
+export const collectionShape = (value: unknown, sending: boolean) =>
+  answer(async () => void parse(value, sending));
 
 async function quote(
   tx: Transaction,

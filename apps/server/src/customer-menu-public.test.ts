@@ -1007,6 +1007,174 @@ it("shares an area's live read only after admission, apart from browsing traffic
   }
 });
 
+async function collectionApp() {
+  const { view } = await fixture();
+  const origin = "https://guest.example";
+  const collection = {
+    live: async () => ({ times: [] }),
+    check: vi.fn(async (): Promise<object> => ({ total: "14.00" })),
+    send: vi.fn(async (): Promise<object> => ({ orderKey: "key" })),
+  };
+  const tableCheck = vi.fn(async (): Promise<object> => ({ total: "9.00" }));
+  let serving = true;
+  const make = async (offered?: typeof collection) =>
+    createCustomerMenuApp(
+      await guestBuild(),
+      {
+        ...view,
+        ordering: {
+          zoneId: "garden",
+          read: async () => ({}),
+          menu: async () => (await view.read()).menus.get("lunch")?.get("en"),
+          visitor: { code: "garden", label: "Garden" },
+          check: tableCheck,
+          collection: offered,
+        },
+      },
+      async () => true,
+      () => {},
+      () => serving,
+      async () => origin,
+    );
+  const app = await make(collection);
+  const pass = /"pass":"([^"]+)"/.exec(await (await ask(app, "/_order/t/garden")).text())![1]!;
+  const headers = { Origin: origin, "Content-Type": "application/json" };
+  const post = (path: string, body: object | string, changes: Record<string, string> = {}) =>
+    app.request("/_order/api/" + path, {
+      method: "POST",
+      headers: { ...headers, ...changes },
+      body:
+        typeof body === "string" || body instanceof ReadableStream ? body : JSON.stringify(body),
+      duplex: "half",
+    } as RequestInit);
+  return { app, make, collection, tableCheck, pass, post, stop: () => (serving = false) };
+}
+const dish = {
+  ...{ kind: "dish", key: "a", quantity: 1, menuItemId: crypto.randomUUID(), variantId: null },
+  ...{ options: [], extras: [] },
+};
+const basket = { menuVersionId: crypto.randomUUID(), expectedTotal: "14.00", dishes: [dish] };
+const collected = {
+  ...basket,
+  submissionId: crypto.randomUUID(),
+  collection: { at: null, name: "Sam", email: "sam@example.org", language: "en" },
+};
+
+it("lets in a collection order or check only from the public site and in the right shape", async () => {
+  const { app, make, collection, tableCheck, pass, post } = await collectionApp();
+  const bearer = { Authorization: "Bearer " + pass };
+  const invalid = (field: string) => ({ code: "request.invalid", params: { field } });
+  const foreign = { code: "request.foreign", params: {} };
+  const noPass = { code: "pass.invalid", params: {} };
+  const both = { ...collected, table: {} };
+  const badTime = { ...collected, collection: { ...collected.collection, at: "noon" } };
+  const refusals: [string, object | string, Record<string, string>, number, object][] = [
+    ["orders", collected, { Origin: "null" }, 403, foreign],
+    ["orders", both, {}, 400, invalid("table")],
+    ["check", both, {}, 400, invalid("table")],
+    ["check", both, bearer, 400, invalid("table")],
+    ["orders", basket, {}, 400, invalid("collection")],
+    ["orders", { ...basket, table: {} }, bearer, 401, noPass],
+    ["check", { ...basket, table: {} }, {}, 401, noPass],
+    ["check", basket, {}, 401, noPass],
+    ["orders", badTime, {}, 400, invalid("at")],
+    ["orders", "{", {}, 400, invalid("body")],
+  ];
+  for (const [path, body, headers, status, error] of refusals) {
+    const reply = await post(path, body, headers);
+    const what = `${path} ${status} ${JSON.stringify(error)}`;
+    expect.soft(reply.status, what).toBe(status);
+    expect.soft(await reply.json(), what).toEqual({ error });
+    expect.soft(reply.headers.get("cache-control"), what).toBe("no-store");
+  }
+  expect((await ask(app, "/_order/api/orders")).status).toBe(405);
+  for (const used of [collection.check, collection.send, tableCheck])
+    expect(used).not.toHaveBeenCalled();
+  expect(await (await post("check", basket, bearer)).json()).toEqual({ total: "9.00" });
+  const box = await make();
+  for (const path of ["orders", "live/collect"])
+    expect((await box.request("/_order/api/" + path, { method: "POST" })).status).toBe(404);
+  expect((await ask(box, "/_order/api/live/collect")).status).toBe(404);
+});
+
+it("passes on what a collection check or order answers, and the live times for five seconds", async () => {
+  const { app, collection, post, stop } = await collectionApp();
+  const live = await ask(app, "/_order/api/live/collect");
+  expect(live.headers.get("cache-control")).toBe("public, max-age=5");
+  expect(await live.json()).toEqual({ times: [] });
+  for (const [path, work, answer] of [
+    ["check", collection.check, { total: "14.00" }],
+    ["orders", collection.send, { orderKey: "key" }],
+  ] as const) {
+    const reply = await post(path, collected);
+    expect(reply.status).toBe(200);
+    expect(reply.headers.get("cache-control")).toBe("no-store");
+    expect(await reply.json()).toEqual(answer);
+    for (const status of [409, 503] as const) {
+      const error = { code: status === 409 ? "order.changed" : "venue.unavailable", params: {} };
+      work.mockResolvedValueOnce({ status, error });
+      const refused = await post(path, collected);
+      expect(refused.status).toBe(status);
+      expect(await refused.json()).toEqual({ error });
+      expect(refused.headers.get("retry-after")).toBe(status === 503 ? "1" : null);
+    }
+  }
+  collection.send.mockImplementationOnce(async () => {
+    stop();
+    return { orderKey: "key" };
+  });
+  const error = { code: "venue.unavailable", params: {} };
+  expect(await (await post("orders", collected)).json()).toEqual({ error });
+});
+
+it("works on two collection checks and two orders at once, and 300 of each a minute", async () => {
+  const { app, collection, tableCheck, pass, post } = await collectionApp();
+  let time = performance.now();
+  const clock = vi.spyOn(performance, "now").mockImplementation(() => time);
+  let release!: () => void;
+  const held = new Promise<object>((resolve) => (release = () => resolve({})));
+  onTestFinished(() => {
+    release();
+    clock.mockRestore();
+  });
+  const stalled = [1, 2].map(() => post("orders", new ReadableStream()));
+  tableCheck.mockReturnValueOnce(held);
+  stalled.push(post("check", basket, { Authorization: "Bearer " + pass }));
+  const refusedWith = async (reply: Response, seconds: string) => {
+    expect(reply.status).toBe(429);
+    expect(await reply.json()).toEqual({ error: { code: "limit.reached", params: {} } });
+    expect(reply.headers.get("retry-after")).toBe(seconds);
+  };
+  for (const [path, work] of [
+    ["check", collection.check],
+    ["orders", collection.send],
+  ] as const) {
+    work.mockReturnValueOnce(held).mockReturnValueOnce(held);
+    const busy = [post(path, collected), post(path, collected)];
+    await vi.waitFor(() => expect(work).toHaveBeenCalledTimes(2));
+    await refusedWith(await post(path, collected), "1");
+    if (path === "check") expect((await ask(app, "/lunch/en")).status).toBe(200);
+    else {
+      release();
+      await Promise.all(busy);
+    }
+  }
+  for (const path of ["check", "orders"]) {
+    for (let i = 2; i < 300; i++) {
+      time += 10;
+      if (i < 12) expect((await post(path, { ...collected, dishes: [] })).status).toBe(400);
+      expect((await post(path, collected)).status).toBe(200);
+    }
+    time += 10;
+  }
+  await refusedWith(await post("check", collected), "55");
+  await refusedWith(await post("orders", collected), "55");
+  time += 55000;
+  expect((await post("check", collected)).status).toBe(200);
+  expect((await post("orders", collected)).status).toBe(200);
+  await Promise.all(stalled);
+}, 15_000);
+
 it("reports only the area's live menu and availability without taking the write lock", async () => {
   const { menu, productId } = await fixture(true);
   const zone = await seedZone(suite.db, { name: "Garden" });
@@ -1264,6 +1432,7 @@ it("accepts collection payment presses only from the public site with the order 
   expect((await post({ headers: { ...headers, "content-type": "text/plain" } })).status).toBe(400);
   const oversized = await post({ headers: { ...headers, "content-length": "65537" } });
   expect(oversized.status).toBe(413);
+  expect(await oversized.json()).toEqual({ error: { code: "request.too_large", params: {} } });
   expect((await post({ body: " ".repeat(65537) })).status).toBe(413);
   expect((await post({ body: "{" })).status).toBe(400);
   expect((await post({ body: body.replace("12.30", "12.3") })).status).toBe(400);

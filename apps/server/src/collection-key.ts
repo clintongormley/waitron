@@ -54,16 +54,19 @@ export async function authenticateOrderKey(
     .innerJoin(workingOrders, eq(workingOrders.id, collectionSchedule.orderId))
     .where(eq(workingOrders.id, workingOrderId));
   if (!order) return invalid;
-  const expired = now >= Date.parse(order.wantedAt) + lifetime;
-  const payBy =
-    order.trustedOpenedAt === null || isUnansweredCopy(order)
-      ? null
-      : new Date(Date.parse(order.trustedOpenedAt) + ONLINE_PAYMENT_HOLD_MS).toISOString();
   return {
     workingOrderId,
     receiptEmail: order.receiptEmail,
-    payBy,
-    expired,
+    payBy: payByOf(order),
+    expired: now >= Date.parse(order.wantedAt) + lifetime,
     copied: isUnansweredCopy(order),
   };
+}
+
+export function payByOf(
+  order: Pick<typeof workingOrders.$inferSelect, "trustedOpenedAt" | "beforeRestore" | "status">,
+) {
+  return order.trustedOpenedAt === null || isUnansweredCopy(order)
+    ? null
+    : new Date(Date.parse(order.trustedOpenedAt) + ONLINE_PAYMENT_HOLD_MS).toISOString();
 }

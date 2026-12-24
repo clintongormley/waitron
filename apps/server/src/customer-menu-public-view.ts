@@ -1,3 +1,5 @@
+import { answer, checkCollection, placeCollectionOrder } from "./collection-send.js";
+import { collectionOrderView } from "./collection-view.js";
 import { checkGuestBasket } from "./guest-order.js";
 import type { TradingContext } from "./trading-context.js";
 import type { KeyRing } from "@waitron/credentials";
@@ -33,8 +35,14 @@ import {
   readLiveDocuments,
   readLiveState,
 } from "@waitron/menu";
-import { publicGuestMenu, settingsChangeType, type GuestMember } from "@waitron/shared";
+import {
+  publicGuestMenu,
+  settingsChangeType,
+  type GuestMember,
+  type MenuDocument,
+} from "@waitron/shared";
 import { and, eq, isNotNull } from "drizzle-orm";
+import { readCollectionTimes } from "@waitron/venue-service";
 import { VENUE_SERVICE } from "./modules.js";
 import { SERVER_THEME_DEFAULTS } from "./theme-defaults.js";
 
@@ -163,6 +171,7 @@ const VIEW_CHANGES = new Set([
 ]);
 
 interface OrderingArea {
+  collection?: { ring: KeyRing };
   tables?: { ring: KeyRing; annotators: readonly FloorAnnotator[] };
   visitor?: { code: string; label: string };
   zoneId: string;
@@ -187,40 +196,93 @@ function readAvailability(db: Database, venueLocale: string, area: OrderingArea)
     const menuId = current ? running : next?.menuId;
     const edition =
       current || (menuId ? (await readLiveDocuments(tx, [menuId])).get(menuId) : undefined);
-    const receipt = await VENUE_SERVICE.readDepartmentReceipt(
-      tx,
-      { receiptLanguages: [] },
-      departmentId,
-    );
-    const { doc } = await readVenueSettings(tx);
-    const { timeZone } = await readVenueClock(tx);
-    const { languages, defaultLanguage } = await readContentLanguages(tx, venueLocale);
     return {
       menuId,
       live: {
-        version: 1,
-        at: at.toISOString(),
-        timeZone,
-        currency: "EUR",
-        venue: { name: doc.name, address: doc.addressLine1, phone: receipt.phone ?? null },
-        languages,
-        defaultLanguage,
+        ...(await readLiveBasics(tx, venueLocale, at, departmentId, edition ? [edition] : [])),
         ordering:
           open && edition
             ? { state: "open" }
             : { state: "closed", opensAt: edition ? (next?.opensAt ?? null) : null },
-        menus: edition
-          ? [{ menuVersionId: edition.versionId, names: edition.document.menuNames }]
-          : [],
         menuVersionId: edition?.versionId ?? null,
         now: null,
         times: [],
-        soldOut: edition
-          ? (await readLiveState(tx, [edition.document], true)).unavailable
-          : { products: [], optionLabels: [] },
       },
     };
   });
+}
+
+async function readLiveBasics(
+  tx: Transaction,
+  venueLocale: string,
+  at: Date,
+  departmentId: string | null,
+  editions: { versionId: string; document: MenuDocument }[],
+) {
+  const receipt =
+    departmentId &&
+    (await VENUE_SERVICE.readDepartmentReceipt(tx, { receiptLanguages: [] }, departmentId));
+  const { doc } = await readVenueSettings(tx);
+  const { timeZone } = await readVenueClock(tx);
+  const { languages, defaultLanguage } = await readContentLanguages(tx, venueLocale);
+  const documents = editions.map(({ document }) => document);
+  return {
+    version: 1,
+    at: at.toISOString(),
+    timeZone,
+    currency: "EUR",
+    venue: {
+      name: doc.name,
+      address: doc.addressLine1,
+      phone: (receipt && receipt.phone) || null,
+    },
+    languages,
+    defaultLanguage,
+    menus: editions.map(({ versionId, document }) => ({
+      menuVersionId: versionId,
+      names: document.menuNames,
+    })),
+    soldOut: documents.length
+      ? (await readLiveState(tx, documents, true)).unavailable
+      : { products: [], optionLabels: [] },
+  };
+}
+
+function readCollectionLive(db: Database, venueLocale: string, at: Date) {
+  return db.withReadTransaction(async (tx) => {
+    const day = await readCollectionTimes(tx, at, { live: true });
+    const { enabled, zoneId, times, menu, reopensAt } = day;
+    const editionOf = (id: string) => day.menus.find(({ menuId }) => menuId === id)!;
+    const named = [...(menu ? [menu] : []), ...times.map(({ menuId }) => editionOf(menuId))];
+    const editions = [...new Map(named.map((menu) => [menu.versionId, menu])).values()];
+    const departmentId =
+      zoneId && (await VENUE_SERVICE.resolveZoneContext(tx, zoneId)).departmentId;
+    const now = times.find((time) => time.now);
+    return {
+      ...(await readLiveBasics(tx, venueLocale, at, departmentId, editions)),
+      ordering: times.length
+        ? { state: "open" }
+        : { state: enabled ? "closed" : "off", opensAt: reopensAt },
+      menuVersionId: menu?.versionId ?? null,
+      now: now ? { readyAt: now.wantedAt, menuVersionId: editionOf(now.menuId).versionId } : null,
+      times: times
+        .filter((time) => !time.now)
+        .map(({ wantedAt, menuId }) => ({
+          at: wantedAt,
+          menuVersionId: editionOf(menuId).versionId,
+        })),
+    };
+  });
+}
+
+/** One read at a time, shared by every phone that asks while it runs. */
+export function sharedRead<T>(read: () => Promise<T>) {
+  let pending: Promise<T> | undefined;
+  return () => (pending ??= read().finally(() => (pending = undefined)));
+}
+
+export function collectionLive(db: Database, venueLocale: string, now: () => Date) {
+  return sharedRead(() => readCollectionLive(db, venueLocale, now()));
 }
 
 export function createPublicMenuView(
@@ -288,8 +350,13 @@ export function createPublicMenuView(
         zoneId: area.zoneId,
         visitor: area.visitor,
         check: cfg
-          ? (body: unknown) => checkGuestBasket(db, cfg, area.zoneId, body, area.now())
+          ? (body: unknown) =>
+              answer(() => checkGuestBasket(db, cfg, area.zoneId, body, area.now()))
           : undefined,
+        collection:
+          area.collection && cfg
+            ? collectionRoutes(db, venueLocale, cfg, area.now, area.collection.ring)
+            : undefined,
         ...(area.tables && tableReads(db, area.now, area.tables)),
         read: async () => (await readAvailability(db, venueLocale, area)).live,
         async menu(edition?: string, language?: string) {
@@ -314,6 +381,29 @@ export function createPublicMenuView(
       return (await photoFor(path)) ? bytes : null;
     },
     close,
+  };
+}
+
+function collectionRoutes(
+  db: Database,
+  venueLocale: string,
+  cfg: TradingContext,
+  now: () => Date,
+  ring: KeyRing,
+) {
+  const deps = { db, cfg, now, ring };
+  return {
+    live: collectionLive(db, venueLocale, now),
+    check: (body: unknown) => checkCollection(deps, body),
+    async send(body: unknown, serving: () => boolean) {
+      const sent = await placeCollectionOrder({ ...deps, serving }, body);
+      if ("error" in sent) return sent;
+      const { orderKey, workingOrderId } = sent;
+      const order = await db.withReadTransaction((tx) =>
+        collectionOrderView(tx, workingOrderId, { now: now(), payment: null }),
+      );
+      return { orderKey, order };
+    },
   };
 }
 
