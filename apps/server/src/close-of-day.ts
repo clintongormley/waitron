@@ -81,7 +81,7 @@ export type CloseOfDayOutcome =
   /** A payment, a refund or a correction of one of its advances is still under way: try again
    * later. */
   | { kind: "money_moving" }
-  | { kind: "left_open"; reason: "dish_not_made" | "owes_nothing" | "unsent_dishes" };
+  | { kind: "left_open"; reason: "dish_not_made" | "unsent_dishes" };
 
 export interface CloseOfDayDeps {
   admission: TradingAdmission;
@@ -132,8 +132,6 @@ export async function issueBillAtClose(
       compareDecimal(figures.due, ZERO) < 0 ? "owes" : issuedBillStanding(figures.due, owed);
     if ((bill.partyId === null || bill.lines === 0) && standing !== "overpaid")
       return { kind: "not_due" };
-    if (standing === "nothing_owed" && !(await billHasUnsent(tx, billId)))
-      return { kind: "left_open", reason: "owes_nothing" };
     paidInFull = standing !== "owes";
     if (standing === "overpaid") {
       if (bill.partyId === null && (await billHasUnsent(tx, billId)))
