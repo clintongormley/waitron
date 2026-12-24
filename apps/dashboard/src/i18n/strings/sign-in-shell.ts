@@ -133,6 +133,7 @@ export const catalanSignInAndShell = {
   "nav.group.online": "Comandes en línia",
   "nav.ways": "Formes de demanar",
   "collection.title": "Recollida",
+  "collection.qr": "Codi QR…",
   "collection.way": "Forma",
   "collection.payment": "Pagament",
   "collection.prepaid": "En fer la comanda",

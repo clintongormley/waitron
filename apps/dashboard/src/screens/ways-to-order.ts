@@ -12,10 +12,14 @@ import type { TableReadError } from "@waitron/ui/src/components/wt-data-table-me
 import { phoneRowJoined } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import "../widgets/status-dot.js";
+import type { DashboardApi } from "../api/client.js";
 import { fill, t } from "../i18n/t.js";
 
 @customElement("dashboard-ways-to-order")
 export class WaysToOrder extends LitElement {
+  @property({ attribute: false }) sharingApi?: DashboardApi;
+  @property() venueName = "";
+  @property({ type: Boolean }) canOpenCloud = false;
   static override styles = [
     baseStyles,
     pageTitleStyles,
@@ -145,6 +149,10 @@ export class WaysToOrder extends LitElement {
       >${
         this.provider && this.address && this.selected
           ? html`<dashboard-collection-dialog
+              .sharingApi=${this.sharingApi}
+              .savedOn=${!!enabled}
+              .venueName=${this.venueName}
+              .canOpenCloud=${this.canOpenCloud}
               .read=${this.provider.read}
               .save=${this.provider.save}
               @closed=${() => {

@@ -1,4 +1,12 @@
-import { LitElement, css, html, nothing } from "lit";
+import { DashboardQueries } from "../api/query-controller.js";
+import type { CustomerMenuCloudStatus } from "../api/cloud-api.js";
+import { CustomerMenuSharing, customerMenuLink } from "../widgets/customer-menu-link.js";
+import { MenuOnlineSave, menuOnlineStyles } from "../widgets/menu-online-save.js";
+import {
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+} from "../widgets/dashboard-read-notice.js";
+import { type PropertyValues, LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { CollectionProvider, CollectionView } from "@waitron/dashboard-kit";
 import {
@@ -16,6 +24,7 @@ import "@waitron/ui/src/components/wt-segmented-control.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-number-stepper.js";
 import { codeMessage, codeOf, fieldOf } from "../i18n/codes.js";
+import type { DashboardApi } from "../api/client.js";
 import { fill, t } from "../i18n/t.js";
 
 const numbers = ["preparationMinutes", "intervalMinutes", "limit"] as const;
@@ -24,9 +33,24 @@ type Change = CustomEvent<{ value: string }>;
 
 @customElement("dashboard-collection-dialog")
 export class CollectionDialog extends LitElement {
+  @property({ attribute: false }) sharingApi?: DashboardApi;
+  @property() venueName = "";
+  @property({ type: Boolean }) canOpenCloud = false;
   static override styles = [
     baseStyles,
+    menuOnlineStyles,
+    dashboardReadNoticeStyles,
     css`
+      .share {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: var(--wt-space-2);
+      }
+      .online-live-link {
+        overflow-wrap: anywhere;
+        margin-inline-end: auto;
+      }
       .fields,
       .pair {
         display: grid;
@@ -174,9 +198,52 @@ export class CollectionDialog extends LitElement {
       await this.#feedback.focus(this.renderRoot);
     }
   }
-  override render() {
-    const d = this.draft;
-    if (!d) return nothing;
+  @property({ type: Boolean }) savedOn = false;
+  @state() private cloud: CustomerMenuCloudStatus | null = null;
+  @state() private opener?: HTMLElement;
+  readonly #sharing = new CustomerMenuSharing(this);
+  readonly #query = new DashboardQueries(
+    this,
+    () => this.sharingApi!,
+    () => void (this.cloud = null),
+  );
+  #setCloud = (value: CustomerMenuCloudStatus) => void (this.cloud = value);
+  #watch = () => {
+    void this.#query
+      .watch("getCustomerMenuCloudStatus", [], this.#setCloud, { passive: true })
+      .catch(() => {});
+  };
+  override willUpdate(changed: PropertyValues) {
+    if (changed.has("savedOn") || changed.has("sharingApi")) {
+      this.#query.release("getCustomerMenuCloudStatus");
+      this.cloud = null;
+      if (this.savedOn && this.sharingApi) this.#watch();
+    }
+    const url = this.cloud?.status === "ready" ? this.cloud.origin + "/" : undefined;
+    this.#sharing.setPublicUrl(url);
+    if (!url) this.opener = undefined;
+  }
+  #share() {
+    const failure = this.#query.anyFailure;
+    if (failure)
+      return dashboardReadNotice(failure.error, this.#watch, t("customer_menu.status_failed"));
+    if (!this.cloud) return nothing;
+    if (this.cloud.status !== "ready")
+      return html`<p>${MenuOnlineSave.cloudNotice(this.cloud, this.canOpenCloud)}</p>`;
+    const url = this.cloud.origin + "/";
+    return html`<div class="share">
+        ${customerMenuLink(url)} ${this.#sharing.copyButton(url, "link", url)}
+        <wt-button
+          variant="secondary"
+          @click=${(e: Event) => {
+            this.opener = e.currentTarget as HTMLElement;
+          }}
+          >${t("collection.qr")}</wt-button
+        >
+      </div>
+      ${this.#sharing.copyStatus("link")}`;
+  }
+  #form(d: Draft) {
     const invalid: Partial<Record<keyof Draft, boolean>> = this.#feedback.attempted
       ? this.#invalid(d)
       : {};
@@ -241,6 +308,7 @@ export class CollectionDialog extends LitElement {
           )}
         </div>
       </div>
+      ${this.#share()}
       <wt-form-actions slot="footer" .error=${this.error}>
         <wt-button
           slot="cancel"
@@ -259,6 +327,33 @@ export class CollectionDialog extends LitElement {
         >
       </wt-form-actions>
     </wt-dialog>`;
+  }
+  override render() {
+    if (!this.draft) return nothing;
+    return [this.#form(this.draft), this.#modal()];
+  }
+  #modal() {
+    if (!this.opener || this.cloud?.status !== "ready") return nothing;
+    return html`<wt-modal
+      open
+      size="compact"
+      heading=${this.venueName}
+      .opener=${this.opener}
+      @wt-close=${() => {
+        this.opener = undefined;
+      }}
+    >
+      <div class="online-sharing">
+        ${this.#sharing.qrControls(this.cloud.origin + "/", this.venueName)}
+      </div>
+      <wt-form-actions slot="footer"
+        ><wt-button
+          slot="cancel"
+          @click=${() => this.renderRoot.querySelector("wt-modal")!.requestClose("cancel")}
+          >${t("action.close")}</wt-button
+        ></wt-form-actions
+      >
+    </wt-modal>`;
   }
 }
 declare global {

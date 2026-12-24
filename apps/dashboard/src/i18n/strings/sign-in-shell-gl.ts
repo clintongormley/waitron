@@ -133,6 +133,7 @@ export const galicianSignInAndShell = {
   "nav.group.online": "Pedidos en liña",
   "nav.ways": "Formas de pedir",
   "collection.title": "Recollida",
+  "collection.qr": "Código QR…",
   "collection.way": "Forma",
   "collection.payment": "Pagamento",
   "collection.prepaid": "Ao facer o pedido",

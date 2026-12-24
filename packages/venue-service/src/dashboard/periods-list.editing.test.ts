@@ -1377,6 +1377,20 @@ it("hides the online choice before ordering opens even with saved collection set
   expect(dialog.shadowRoot!.querySelector('[name="onlineMenu"]')).toBeNull();
 });
 
+it("keeps Online menu hidden while saved collection is off", async () => {
+  const available = collection.available;
+  onTestFinished(() => {
+    collection.available = available;
+  });
+  collection.available = true;
+  const el = await mount((async () => ({
+    ...model(),
+    collectionAvailable: false,
+  })) as DashboardRequest);
+  const dialog = await edit(el, "p1");
+  expect(dialog.shadowRoot!.querySelector('[name="onlineMenu"]')).toBeNull();
+});
+
 it("refreshes Last orders for a fixed online menu and drops it when disabled", async () => {
   collection.available = true;
   onTestFinished(() => {

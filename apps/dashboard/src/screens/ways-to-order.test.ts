@@ -1,3 +1,6 @@
+import { LiveData } from "@waitron/dashboard-kit";
+import type { DashboardApi } from "../api/client.js";
+import { qrPngDataUrl } from "@waitron/shared/src/qr.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { CollectionView } from "@waitron/dashboard-kit";
@@ -199,4 +202,59 @@ it("keeps the last row under a failed refresh and clears the notice on recovery"
   await el.updateComplete;
   expect(table.readError).toBeUndefined();
   expect(table.rows).toMatchObject([{ revision: 4 }]);
+});
+
+it("shares only the saved collection address and drops it when Cloud is unavailable or collection stops", async () => {
+  const liveData = new LiveData();
+  const origin = "https://bar.example.test";
+  const url = origin + "/";
+  const cloud = vi
+    .fn()
+    .mockRejectedValueOnce({ code: "connection.failed" })
+    .mockResolvedValue({ status: "ready", origin });
+  const { el, host } = await mountDialog({
+    venueName: "Bar",
+    sharingApi: { liveData, getCustomerMenuCloudStatus: cloud } as unknown as DashboardApi,
+  });
+  el.show(view, host);
+  const root = el.shadowRoot!;
+  await el.updateComplete;
+  await userEvent.click(
+    root.querySelector("wt-segmented-control")!.shadowRoot!.querySelector("button")!,
+  );
+  expect(cloud).not.toHaveBeenCalled();
+  el.savedOn = true;
+  await expect.poll(() => cloud.mock.calls.length).toBe(1);
+  await page.getByRole("button", { name: "Try again", exact: true }).click();
+  const link = () => root.querySelector("a");
+  await expect.poll(() => link()?.href).toBe(url);
+  expect(link()?.textContent?.trim()).toBe("bar.example.test");
+  expect(root.querySelector("wt-disclosure")).toBeNull();
+  const original = root.querySelector("wt-dialog");
+  const copy = vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error());
+  const download = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  try {
+    await page.getByRole("button", { name: "Copy link" }).click();
+    expect(copy).toHaveBeenCalledWith(url);
+    await expect.element(page.getByText(t("customer_menu.copy_failed"))).toBeVisible();
+    await page.getByRole("button", { name: "QR code…", exact: true }).click();
+    expect(root.querySelector("wt-dialog")).toBe(original);
+    const png = await qrPngDataUrl(url, 512);
+    await expect.poll(() => root.querySelector("wt-modal img")?.getAttribute("src")).toBe(png);
+    await page.getByRole("button", { name: "Download QR code" }).click();
+    expect(download.mock.contexts[0]).toMatchObject({ download: "Bar-qr.png", href: png });
+    cloud.mockResolvedValueOnce({ status: "unavailable" });
+    liveData.refresh();
+    await expect.element(page.getByText(t("customer_menu.not_public"))).toBeVisible();
+    expect(link()).toBeNull();
+    expect(root.querySelector("wt-modal")).toBeNull();
+    liveData.refresh();
+    await expect.poll(() => link()?.href).toBe(url);
+    el.savedOn = false;
+    await el.updateComplete;
+    expect(link()).toBeNull();
+  } finally {
+    copy.mockRestore();
+    download.mockRestore();
+  }
 });

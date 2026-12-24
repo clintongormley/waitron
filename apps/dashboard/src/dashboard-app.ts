@@ -3809,6 +3809,9 @@ export class DashboardApp extends LitElement {
       case "ways-to-order":
         return html`<dashboard-ways-to-order
           .provider=${this.#collection?.provider}
+          .sharingApi=${this.#sessionPermissions.includes("menu.manage") ? this.api : undefined}
+          .venueName=${this.venueName}
+          .canOpenCloud=${this.#permittedScreen("cloud") === "cloud"}
           .address=${this.#collection?.canEdit ? this.#url : undefined}
           .selected=${this.#url.read("way") === "collection"}
         ></dashboard-ways-to-order>`;

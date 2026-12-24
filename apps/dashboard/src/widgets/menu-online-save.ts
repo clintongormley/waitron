@@ -672,7 +672,7 @@ export class MenuOnlineSave implements ReactiveController {
       ? html`${t("customer_menu.unpublished")} ${preview}`
       : cloud?.status === "ready" && this.#saved?.enabled === false
         ? t("customer_menu.offline")
-        : this.#cloudNotice(cloud);
+        : MenuOnlineSave.cloudNotice(cloud, this.canOpenCloudServices());
     return message !== nothing
       ? html`<div
           class=${unpublished ? "online-availability online-unpublished" : "online-availability"}
@@ -683,12 +683,12 @@ export class MenuOnlineSave implements ReactiveController {
       : nothing;
   }
 
-  #cloudNotice(cloud: CustomerMenuCloudStatus | null) {
+  static cloudNotice(cloud: CustomerMenuCloudStatus | null, canOpen: boolean) {
     if (!cloud || cloud.status === "ready") return nothing;
     if (cloud.status === "unavailable") return t("customer_menu.not_public");
     const [before, after] = t(`customer_menu.sharing_${cloud.status}`).split("{cloudServices}");
     const label = t("nav.cloud");
-    return html`${before}${this.canOpenCloudServices() ? html`<a href="/cloud">${label}</a>` : label}${after}`;
+    return html`${before}${canOpen ? html`<a href="/cloud">${label}</a>` : label}${after}`;
   }
 
   #sharingControls(url: string, menuName: string, addressChanged: boolean) {

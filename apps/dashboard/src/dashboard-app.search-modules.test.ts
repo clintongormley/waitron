@@ -156,6 +156,7 @@ async function mount(
     modules?: string[];
     request?: DashboardRequest;
     waitForScreen?: string;
+    getCustomerMenuCloudStatus?: DashboardApi["getCustomerMenuCloudStatus"];
   } = {},
 ) {
   await page.viewport(options.width ?? 1280, 800);
@@ -175,6 +176,7 @@ async function mount(
   const liveData = new LiveData();
   const api = {
     getMe,
+    getCustomerMenuCloudStatus: options.getCustomerMenuCloudStatus,
     liveData,
     listMenus: async () => model.menus,
     listLibraryProducts: async () => [],
@@ -1233,13 +1235,18 @@ it("keeps collection out of navigation and direct links before online ordering o
   expect(root.querySelector("dashboard-overview-screen")).toBeTruthy();
 });
 
-it.each([false, true])(
-  "opens collection from its address only with edit rights (edit %s)",
-  async (edit) => {
+it.each([
+  [false, false],
+  [true, false],
+  [true, true],
+])(
+  "opens collection from its address only with edit rights (edit %s, share %s)",
+  async (edit, share) => {
     const collection = DASHBOARD_MODULES.find((m) => m.collection)!.collection!;
+    const available = collection.available;
     collection.available = true;
     onTestFinished(() => {
-      collection.available = false;
+      collection.available = available;
     });
     let view = {
       revision: 3,
@@ -1247,9 +1254,15 @@ it.each([false, true])(
       counters: [{ id: "bar", name: "Bar", departmentName: "Deli" }],
       periods: [],
     };
+    const cloud = vi
+      .fn()
+      .mockResolvedValue({ status: "ready", origin: "https://bar.example.test" });
     const { el } = await mount({
+      getCustomerMenuCloudStatus: cloud,
       path: "/ways-to-order/way/collection",
-      permissions: edit ? ["venue.view", "venue.configure"] : ["venue.view"],
+      permissions: edit
+        ? ["venue.view", "venue.configure", ...(share ? ["menu.manage"] : [])]
+        : ["venue.view"],
       request: (async (url, method, body, options) => {
         if (!url.endsWith("/venue-service/collection")) return request(url, method, body, options);
         if (method === "PUT") {
@@ -1277,6 +1290,12 @@ it.each([false, true])(
       return;
     }
     await expect.poll(() => editor()?.open).toBe(true);
+    if (share)
+      await expect.poll(() => editor()?.querySelector("a")?.href).toBe("https://bar.example.test/");
+    else {
+      expect(cloud).not.toHaveBeenCalled();
+      expect(editor()?.querySelector("a")).toBeNull();
+    }
     await userEvent.keyboard("{Escape}");
     await expect.poll(() => location.pathname).toBe("/ways-to-order");
     const row = list.shadowRoot!.querySelector("wt-data-table")!.shadowRoot!.querySelector("a")!;
