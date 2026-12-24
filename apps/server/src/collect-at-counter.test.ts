@@ -27,7 +27,7 @@ import { readCancellationContext } from "./line-cancel-context.js";
 import { cancelItem } from "./line-cancel.js";
 import { createStation } from "./kitchen.js";
 import { VENUE_SERVICE } from "./modules.js";
-import { moveBill, moveSettledBillToCounter } from "./move-bill.js";
+import { moveBill, moveSettledBillToCounter, type MoveBillOptions } from "./move-bill.js";
 import { releaseHeldWorkOf } from "./order-group-release.js";
 import { recordHeldPaper } from "./order-group-hold-paper.js";
 import { seatTable } from "./parties.js";
@@ -541,11 +541,10 @@ describe("moveSettledBillToCounter", () => {
     }
   });
 
-  it("Move this bill → The counter still refuses a paid bill", async () => {
+  it("Move this bill → The counter takes a paid bill, once the device is checked again", async () => {
     const p = await paidFired([{ name: "Burger" }], "12.00");
     const order = await orderRow(p.billId);
-
-    await expect(
+    const move = (check: Pick<MoveBillOptions, "recheckDevice">) =>
       inTx(venue, async (tx) =>
         moveBill(
           tx,
@@ -557,11 +556,19 @@ describe("moveSettledBillToCounter", () => {
             expectedPartyRevision: await partyRevision(p.partyId),
             partyId: p.partyId,
             operatorId: venue.staffId,
+            ...check,
           },
         ),
-      ),
-    ).rejects.toMatchObject({ code: "bill.paid", params: { workingOrderId: p.billId } });
+      );
+
+    await expect(move({})).rejects.toMatchObject({
+      code: "bill.paid",
+      params: { workingOrderId: p.billId },
+    });
     expect(await orderRow(p.billId)).toEqual(order);
+
+    await move({ recheckDevice: () => Promise.resolve() });
+    expect(await orderRow(p.billId)).toMatchObject({ partyId: null, status: "settled" });
   });
 });
 

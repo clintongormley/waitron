@@ -240,7 +240,7 @@ import { setStationsWaitForPass } from "./testing/pass-waiting.js";
  * | POST /api/bills/:id/close                               | order                  | refuses POST /api/bills/:id/close                    |
  * | PUT  /api/bills/:id/name | bill's party; order when it has none | refuses PUT /api/bills/:id/name, (no number); "naming a paid bill after a party merge" |
  * | POST /api/bills/:id/move-dishes                         | order; body order/table | refuses POST /api/bills/:id/move-dishes (from), (to), (table) |
- * | POST /api/bills/:id/move                                | order; body table/zone | refuses POST /api/bills/:id/move (bill), (table), (counter) |
+ * | POST /api/bills/:id/move                                | order; body table/zone; party when a paid bill's move finishes its table | refuses POST /api/bills/:id/move (bill), (table), (counter); move-paid-bill.test.ts: "needs the table's own zone only when the move finishes the table" |
  * | GET  /api/working-orders/:id/payments                   | order                  | refuses GET /api/working-orders/:id/payments         |
  * | POST /api/working-orders/:id/payments/preview           | order                  | refuses POST .../payments/preview                    |
  * | POST /api/working-orders/:id/payments                   | order; basket zone     | refuses POST …/payments and …/payments (basket zone)  |

@@ -75,6 +75,7 @@ import {
   refuseMovedParty,
   runServiceCommand,
 } from "./parties.js";
+import { movePaidBillToCounter } from "./move-paid-bill.js";
 import type { OriginConfig, TradingContext } from "./trading-context.js";
 import { clearGroups, refuseHeldLeavingParty } from "./working-order-transfer.js";
 import { lateUnsentDishes } from "./working-order-late-send.js";
@@ -111,6 +112,9 @@ export interface MoveBillOptions extends OtherPartyRead {
   /** The party the till read the bill under; null when it read the bill with no party. */
   partyId?: string | null;
   operatorId: string;
+  /** Checks the device again, and `finishing`'s zone when that party's table is to finish. Without
+   * it a paid bill is refused. */
+  recheckDevice?: (finishing: string | null) => Promise<void>;
 }
 
 export interface MoveBillResult {
@@ -242,8 +246,11 @@ async function moveBillOnce(
   const destination = await resolveDestination(tx, path.partyId, to, options);
 
   if (path.status === "abandoned") throw new AppError("tab.not_open", { tabId: billId });
-  if (path.status === "settled") throw new AppError("bill.paid", { workingOrderId: billId });
+  const paid = path.status === "settled";
+  if (paid && (destination.kind !== "counter" || path.partyId === null || options.placement))
+    throw new AppError("bill.paid", { workingOrderId: billId });
   await refuseReopenedBills(tx, [billId]);
+  if (paid) return movePaidBillToCounter(tx, cfg, billId, path.partyId!, options, attendance);
   if (path.partyId === null) await refuseLeftUnpaid(tx, billId);
   const { placement } = options;
   let parked: Awaited<ReturnType<typeof readEditableOrder>>["parents"] = [];
@@ -616,8 +623,8 @@ async function moveBillOnce(
 }
 
 /**
- * Move a paid bill not yet handed over from `from`, the party being finished, to the counter. The
- * bill keeps its label, revision and zone. Only stations with food still to come are told.
+ * Move a paid bill not yet handed over out of the party `from` to the counter. The bill
+ * keeps its label, revision and zone. Only stations with food still to come are told.
  */
 export async function moveSettledBillToCounter(
   tx: Transaction,

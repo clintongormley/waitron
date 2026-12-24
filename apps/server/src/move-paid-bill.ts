@@ -1,0 +1,99 @@
+import { and, eq, isNull, ne, sql } from "drizzle-orm";
+import { workingOrderLines, workingOrders, type Transaction } from "@waitron/db";
+import { AppError } from "@waitron/shared";
+import {
+  readBillEditState,
+  readPartyBillIds,
+  requireRelocatableBillEditors,
+} from "./bill-editing.js";
+import { dishKitchenItems } from "./dish-kitchen.js";
+import { readLineCancellations, serviceQuantities } from "./line-service-state.js";
+import {
+  moveSettledBillToCounter,
+  type MoveBillOptions,
+  type MoveBillResult,
+} from "./move-bill.js";
+import { releaseHeldWorkOf } from "./order-group-release.js";
+import { notAbandonedInFamily, partyFamily, partyRevision } from "./parties.js";
+import { finishTable } from "./party-close.js";
+import type { OriginConfig } from "./trading-context.js";
+import type { OrderAttendance } from "./working-order-context.js";
+import "./errors.js";
+
+/**
+ * Move this bill for a paid bill with kitchen food still to come: its held dishes are sent, the bill
+ * waits at the Counter, and the table finishes when no other bill is left on it. The caller has
+ * checked the party and moved its revision on.
+ */
+export async function movePaidBillToCounter(
+  tx: Transaction,
+  cfg: OriginConfig,
+  billId: string,
+  partyId: string,
+  { operatorId, expectedEdits, recheckDevice }: MoveBillOptions,
+  attendance?: OrderAttendance,
+): Promise<MoveBillResult> {
+  if (recheckDevice === undefined || !(await kitchenFoodToCome(tx, billId)))
+    throw new AppError("bill.paid", { workingOrderId: billId });
+  const family = await partyFamily(tx, partyId);
+  const [other] = await tx
+    .select({ id: workingOrders.id })
+    .from(workingOrders)
+    .where(and(notAbandonedInFamily(family), ne(workingOrders.id, billId)))
+    .limit(1);
+  const last = other === undefined;
+  await recheckDevice(last ? partyId : null);
+  await requireRelocatableBillEditors(tx, [billId], operatorId, expectedEdits);
+
+  await releaseHeldWorkOf(tx, cfg, partyId, [billId], operatorId, attendance);
+  await moveSettledBillToCounter(tx, cfg, billId, { partyId }, expectedEdits[0]!, operatorId);
+  if (last) {
+    const edits = [];
+    for (const id of await readPartyBillIds(tx, family))
+      edits.push(await readBillEditState(tx, id));
+    await finishTable(
+      tx,
+      {
+        partyId,
+        operatorId,
+        expectedPartyRevision: await partyRevision(tx, partyId),
+        expectedEdits: edits,
+      },
+      attendance,
+    );
+  }
+  return { partyId: null, billId };
+}
+
+/** Whether the bill, not yet handed over, has a dish neither served nor cancelled that a station
+ * makes, itself or through an extra. */
+async function kitchenFoodToCome(tx: Transaction, billId: string): Promise<boolean> {
+  const dishes = await tx
+    .select({
+      id: workingOrderLines.id,
+      quantity: workingOrderLines.quantity,
+      served: workingOrderLines.servedQuantity,
+    })
+    .from(workingOrderLines)
+    .innerJoin(workingOrders, eq(workingOrders.id, workingOrderLines.workingOrderId))
+    .where(
+      and(
+        eq(workingOrders.id, billId),
+        isNull(workingOrders.collectedAt),
+        isNull(sql`+${workingOrderLines.parentLineId}`),
+      ),
+    );
+  const cancelled = await readLineCancellations(
+    tx,
+    dishes.map((dish) => dish.id),
+  );
+  const toCome = dishes.filter(
+    ({ id, quantity, served }) =>
+      serviceQuantities(quantity, served, cancelled.get(id) ?? 0).remaining > 0,
+  );
+  const made = await dishKitchenItems(
+    tx,
+    toCome.map((dish) => dish.id),
+  );
+  return made.size > 0;
+}
