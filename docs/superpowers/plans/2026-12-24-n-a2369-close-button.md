@@ -230,15 +230,23 @@ that package's `typecheck`. "Beside" means in separate worktrees. Sizes are esti
   `till-app-close-paid-bill.test.ts`: the four devices; no printer, then print from the window; adding a dish brings back Pay and
   Send; a waiting card shows no button; Finish table's button appears after the close; the amber line.
 
-**T6. The Counter's foot, and the 0.00 payments go (130 added, 170 removed / 220).** After T1 and T4.
-- `widgets/tender-pay.ts` is full: `#renderCounterFoot` moves to new `widgets/tender-pay-counter-foot.ts`. `screens/till-counter-screen.ts` (999)
-  gets no net line.
-- Remove `counterZeroPay`, `counterZeroTender` (`state/table-pay-quote.ts`), `zeroClose` (`till-pay-views.ts:283`, `widgets/bill-pay-dialog.ts:193`,
-  `widgets/bill-pay-entry.ts:197`) and `quietZeroPay` (`widgets/quiet-pay.ts:393`). `closeZeroOnReader` (`state/whole-bill-pay.ts:192`) stays for a
-  reopened table bill at 0.00 until PR 2; first bills stop using it.
-- Tests: `till-app-counter-payment-window.test.ts` keeps what it promises for a free set menu, now from the button: one close, one receipt,
-  the basket let go, a refusal said. New: a pay-first basket not yet saved; an order that owes after saving opens Pay; a stale order is
-  refused and read again.
+**T6. The Counter's foot.** After T1 and T4.
+- `widgets/tender-pay.ts` is full: the Counter's foot moves to new `widgets/tender-pay-counter-foot.ts`, and what decides and runs its closing
+  buttons is new `screens/counter-paid-bill.ts`. `screens/till-counter-screen.ts` (1,000) gets no net line.
+- `counterZeroPay`, `counterZeroTender` (`state/table-pay-quote.ts`), `zeroClose` (`till-pay-views.ts`, `widgets/bill-pay-dialog.ts`,
+  `widgets/bill-pay-entry.ts`) and `quietZeroPay` (`widgets/quiet-pay.ts`) **stay**, for a reopened Counter order at 0.00 with a set menu: it gets
+  no closing button until PR 2, and Pay's Confirm closes it. `closeZeroOnReader` (`state/whole-bill-pay.ts`) stays for a reopened table bill at
+  0.00 until PR 2.
+- **Send alone**, as at a table, when nothing is owed and a dish is unsent: a Counter that sends first, or a sent order given a new free dish. An
+  order the box reads as reopened keeps Pay.
+- **After a close, the Counter opens the same paid window as after paying there** (the watcher, 24 December, 21:09), by print or by email. An
+  earlier payment's change is not shown again. With no printer, or a failed email, point 4's window opens instead. A table opens nothing.
+- **A full invoice stays a full invoice** where Pay kept it: on a set menu closed before it is sent, and on any sent order. Ordinary free dishes
+  closed before they are sent get a receipt, as Pay gave them.
+- When the box issues the document as the basket is saved, the till goes on to print or email it as pressed, a full invoice included.
+- Tests: new `till-app-close-counter-bill.test.ts`. `till-app-counter-payment-window.test.ts` keeps what it promises for a free set menu, now on a
+  reopened one, and the same from the button: one close, one receipt, the basket let go, a refusal said. A pay-first basket not yet saved; an
+  order that owes after saving opens Pay; a stale order is refused and read again.
 
 **Pictures for lane P.** 390 light in English and Spanish unless it says more; one dark of each at 390.
 1. The table's foot with both buttons, also at 1024, and at 390 in Galician. 2. May not print. 3. Neither way.
@@ -253,7 +261,7 @@ Design rule change: P3's Text 9, the Order screen's pointer to frames `1` to `1e
 
 Land-check:
 product: 400-600
-tests: 650-950
+tests: 1800-3200
 files:
 - apps/server/src/bill-payment-types.ts
 - apps/server/src/bill-payments-api.ts
@@ -315,6 +323,20 @@ files:
 - apps/till/src/i18n/strings.ts
 - apps/till/src/i18n/strings/order*
 - apps/till/src/i18n/strings/pay*
+- apps/server/src/guide/ca-ES-valencia/table-service.md
+- apps/server/src/guide/ca/table-service.md
+- apps/server/src/guide/en/table-service.md
+- apps/server/src/guide/es/table-service.md
+- apps/server/src/guide/gl/table-service.md
+- apps/till/src/i18n/strings.test.ts
+- apps/till/src/invoice-choice-requests.test.ts
+- apps/till/src/screens/counter-paid-bill.ts
+- apps/till/src/screens/counter-set-menu-prices.ts
+- apps/till/src/screens/till-counter-placement.ts
+- apps/till/src/state/counter-nothing-to-pay.ts
+- apps/till/src/state/counter-round.ts
+- apps/till/src/till-app-close-counter-bill.test.ts
+- apps/till/src/till-app-counter-move-station.test.ts
 - docs/superpowers/plans/2026-12-24-n-a2369-close-button.md
 
 #### 1b-ii
