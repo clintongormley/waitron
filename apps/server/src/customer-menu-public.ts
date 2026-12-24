@@ -340,7 +340,7 @@ export function createCustomerMenuApp(
           "Content-Type": contentType,
           "Cache-Control": cache,
           "X-Content-Type-Options": "nosniff",
-          ...((table || returning) && {
+          ...((table || collect || returning) && {
             "Referrer-Policy": "no-referrer",
             "Content-Security-Policy":
               "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",

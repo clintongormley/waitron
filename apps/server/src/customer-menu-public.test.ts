@@ -1823,6 +1823,8 @@ it("opens collection without a table pass only on a collection host", async () =
   const page = await ask(app, url);
   expect(page.status).toBe(200);
   expect(page.headers.get("cache-control")).toBe("no-store");
+  expect(page.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
+  expect(page.headers.get("referrer-policy")).toBe("no-referrer");
   const body = await page.text();
   expect(body).toContain('"place":"collect"');
   expect(body).toContain('"label":"Collection"');
