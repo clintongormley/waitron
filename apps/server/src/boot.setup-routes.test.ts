@@ -1711,6 +1711,22 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
     }
   });
 
+  const FIRST_STEP_RESTORE = JSON.stringify({
+    version: 1,
+    id: "stopped-restore",
+    kind: "restore",
+    requestHash: "stopped-request",
+    phase: "started",
+    data: {},
+    updatedAt: "2026-10-16T11:40:00.000Z",
+  });
+  async function leaveNote(stateDir: string, raw: string): Promise<string> {
+    const note = join(stateDir, "flows/setup/operation.json");
+    await mkdir(dirname(note), { recursive: true });
+    await writeFile(note, raw);
+    return note;
+  }
+
   it("leaves a running process's staged copy alone when a second start is refused the venue folder", async () => {
     const stateDir = await mkdtemp(join(tmpdir(), "waitron-boot-staged-second-"));
     const venueDir = join(stateDir, "venue");
@@ -1718,6 +1734,7 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
     await mkdir(venueDir, { recursive: true });
     await mkdir(staged, { recursive: true });
     await writeFile(join(staged, "venue.db"), "decrypted venue in use by the first process");
+    const note = await leaveNote(stateDir, FIRST_STEP_RESTORE);
     const holder = spawn(
       process.execPath,
       [
@@ -1742,6 +1759,7 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
         ),
       ).rejects.toMatchObject({ code: "provisioning.database_in_use" });
       expect(await readdir(dirname(staged))).toEqual(["live-staged-copy"]);
+      expect(await readFile(note, "utf8")).toBe(FIRST_STEP_RESTORE);
     } finally {
       holder.kill("SIGKILL");
       await rm(stateDir, { recursive: true, force: true });
@@ -2214,6 +2232,91 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
       );
     } finally {
       await rm(drive.root, { recursive: true, force: true });
+      await venue.store.close();
+      await rm(venue.directory, { recursive: true, force: true });
+    }
+  }, 60_000);
+
+  it("restores the same copy, reviewed again, after the box stopped at a restore's first step", async () => {
+    beforeServerStarts();
+    const venue = await freshVenue();
+    const drive = await driveHolding(sealedManifestOnly());
+    const stage = vi.mocked(stageRestoreRequest);
+    // Every Review gives the same copy a new event id.
+    const restoreAs = (eventId: string): RequestInit => ({
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        file: drive.file,
+        masterKey: SEALING_MASTER_KEY_TEXT,
+        selectedSourceId: drive.sourceId,
+        recoveryOperation: {
+          binding: {
+            module: "test-regime",
+            action: "restore",
+            eventId,
+            sourceId: "selected-copy-digest",
+            targetNodeId: "d0000000-0000-4000-8000-000000000001",
+          },
+          input: { outsideAllocation: "opaque-signed-envelope" },
+        },
+        nodeRecoverySecret: "node-paper-key",
+      }),
+    });
+    const seams = { drivesRoot: drive.root, boxHostRequests: noRelease };
+    let atStop = "";
+    try {
+      await withSetupBoot(
+        venue.directory,
+        {},
+        async ({ post, stateDir, kills }) => {
+          stage.mockImplementationOnce(async () => {
+            atStop = await readFile(join(stateDir, "flows/setup/operation.json"), "utf8");
+          });
+          expect((await post("/setup-api/restore", restoreAs("first-review"))).status).toBe(202);
+          await poll(() => (kills.length > 0 ? kills.length : undefined));
+        },
+        { seams },
+      );
+      expect(JSON.parse(atStop)).toMatchObject({ kind: "restore", phase: "started" });
+
+      await withSetupBoot(
+        venue.directory,
+        {},
+        async ({ post, kills }) => {
+          stage.mockImplementationOnce(async () => {});
+          const again = await post("/setup-api/restore", restoreAs("second-review"));
+          expect({ status: again.status, body: await again.json() }).toEqual({
+            status: 202,
+            body: { restoreStaged: true, restarting: true },
+          });
+          await poll(() => (kills.length > 0 ? kills.length : undefined));
+        },
+        { seams, beforeStart: async (stateDir) => void (await leaveNote(stateDir, atStop)) },
+      );
+    } finally {
+      await rm(drive.root, { recursive: true, force: true });
+      await venue.store.close();
+      await rm(venue.directory, { recursive: true, force: true });
+    }
+  }, 120_000);
+
+  it("sets up a new venue after the box stopped at a restore's first step", async () => {
+    beforeServerStarts();
+    const venue = await freshVenue();
+    try {
+      await withSetupBoot(
+        venue.directory,
+        {},
+        async ({ post }) => {
+          const claimed = await post("/setup-api/first-setup/claim", {
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ venue: provisionVenueBody("60000011A") }),
+          });
+          expect(claimed.status, await claimed.clone().text()).toBe(200);
+        },
+        { beforeStart: async (stateDir) => void (await leaveNote(stateDir, FIRST_STEP_RESTORE)) },
+      );
+    } finally {
       await venue.store.close();
       await rm(venue.directory, { recursive: true, force: true });
     }

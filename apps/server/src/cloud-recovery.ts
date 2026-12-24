@@ -730,9 +730,17 @@ export function createCloudRecoveryClient(options: CloudRecoveryOptions) {
     ): Promise<void> {
       return locked(() =>
         withSelectedArchive(expectedPointId, async (request, state) => {
-          await stage(request);
-          state.phase = "staged";
-          await save(state);
+          try {
+            // Marked first: setup drops a mark with no saved restore, but a saved restore with no
+            // mark can never finish.
+            state.phase = "staged";
+            await save(state);
+            await stage(request);
+          } catch (error) {
+            delete state.phase;
+            await save(state).catch(() => undefined);
+            throw error;
+          }
         }),
       );
     },

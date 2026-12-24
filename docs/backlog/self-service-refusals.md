@@ -519,9 +519,9 @@ Screen: Setup wizard. Fix: [setup-state](#setup-state).
 
 Wording: `apps/setup/src/i18n/strings/shell.ts:41` and `apps/setup/src/i18n/strings/shell.ts:222`. (2026-11-09, A1379: the words no longer send the person to support or offer to resume; the next step below is still missing.)
 
-State: A saved setup-operation file is malformed, or kind/requestHash differs. Waiting cannot change a retained malformed file or reconcile a different request. Receipt: `packages/provisioning/src/setup-operation.ts:94`; `packages/provisioning/src/setup-operation.ts:171`; `apps/setup/src/setup-app.ts:1513`.
+State: A saved setup-operation file is malformed, or kind/requestHash differs. Waiting cannot change a retained malformed file or reconcile a different request. A restore the box stopped at its first step is not one of these: the next start in setup drops it (A2337). Receipt: `packages/provisioning/src/setup-operation.ts:93`; `packages/provisioning/src/setup-operation.ts:121`; `apps/setup/src/setup-app.ts:1513`.
 
-Route: Existing for a resumable request: resume the original. Missing for an unrecoverable mismatch: a verified discard/recovery choice. Coordinate with A1042; do not delete retained setup data as an improvised remedy.
+Route: Existing for a resumable request: resume the original. Restarting the box for a restore stopped at its first step. Missing for any other mismatch: a verified discard/recovery choice. Coordinate with A1042; do not delete retained setup data as an improvised remedy.
 
 ### `shell.already_stamped`
 

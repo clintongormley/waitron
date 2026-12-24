@@ -594,6 +594,63 @@ describe("Cloud recovery target", () => {
     },
   );
 
+  it("marks its own file before staging, so a stop between the two leaves nothing stuck", async () => {
+    const f = await fixture();
+    await expect(createCloudRecoveryClient(f.options).start()).rejects.toMatchObject(
+      cloudUnavailable,
+    );
+    const path = join(f.stateDir, "cloud/recovery.json");
+    const atStop: string[] = [];
+    await createCloudRecoveryClient(f.options).restore(async () => {
+      atStop.push(await readFile(path, "utf8"));
+      await publishRestoreFlow(
+        f.stateDir,
+        { version: 1, phase: "staged", request: {} },
+        async () => {},
+      );
+      atStop.push(await readFile(path, "utf8"));
+    }, point.id);
+    const [before, after] = atStop.map((raw) => JSON.parse(raw));
+    expect([before.phase, after.phase]).toEqual(["staged", "staged"]);
+
+    // Stopped once the restore was saved: the start that runs it can finish it.
+    await writeFile(path, atStop[1]!);
+    await createCloudRecoveryClient(f.options).markRestored({
+      requestId: after.requestId,
+      pointId: point.id,
+    });
+    expect(JSON.parse(await readFile(path, "utf8")).phase).toBe("restored");
+
+    // Stopped before it was saved: setup drops the mark.
+    await endRestoreFlow(f.stateDir);
+    await writeFile(path, atStop[0]!);
+    expect((await createCloudRecoveryClient(f.options).status()).state).toBe("approved");
+    expect(JSON.parse(await readFile(path, "utf8"))).not.toHaveProperty("phase");
+  });
+
+  it("takes its mark back when staging is refused, even beside another waiting restore", async () => {
+    const f = await fixture();
+    await expect(createCloudRecoveryClient(f.options).start()).rejects.toMatchObject(
+      cloudUnavailable,
+    );
+    await publishRestoreFlow(
+      f.stateDir,
+      { version: 1, phase: "staged", request: {} },
+      async () => {},
+    );
+    const path = join(f.stateDir, "cloud/recovery.json");
+    const client = createCloudRecoveryClient(f.options);
+    expect((await client.status()).state).toBe("approved");
+    const before = await readFile(path, "utf8");
+    await expect(
+      client.restore(async () => {
+        throw new Error("copy refused");
+      }, point.id),
+    ).rejects.toThrow("copy refused");
+    expect(await readFile(path, "utf8")).toBe(before);
+    expect((await client.status()).state).toBe("approved");
+  });
+
   it("allows an expired failed restore request to be explicitly replaced", async () => {
     const f = await fixture();
     await expect(createCloudRecoveryClient(f.options).start()).rejects.toMatchObject(

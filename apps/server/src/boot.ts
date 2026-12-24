@@ -959,6 +959,8 @@ async function bootServer(
     // Only once this process holds the venue folder: a second process must not delete a running
     // process's restore working folders.
     await emptyScratch(config.stateDir, log);
+    if (config.node === undefined)
+      await createSetupOperationStore(config.stateDir).dropLeftoverRestore();
     // In every mode: a mirror skips the start's peer check but still asks the main box later.
     letGoOfCheckedAddresses = await rememberCheckedAddressesIn(config.stateDir, (error) =>
       log("warn", "mirror.checked_address_unsaved", { errorCode: codeOf(error) }),
