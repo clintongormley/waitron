@@ -80,11 +80,11 @@ it.each(["58mm", "80mm"] as const)(
     const bytes = formatOrderNumberSlip(input, printer);
     expect(
       printedCommands(bytes)
-        .filter((line) => ["Sam", "03:15"].includes(line.text?.trim() ?? ""))
+        .filter((line) => ["To collect", "Sam", "03:15"].includes(line.text?.trim() ?? ""))
         .map((line) => line.heightDots),
-    ).toEqual([60, 60]);
+    ).toEqual([60, 60, 60]);
     expect(printedLines(bytes).map((line) => line.trim())).toEqual([
-      kitchenTicketWords("en").collectionOrder,
+      "To collect",
       "213",
       "Sam",
       "03:15",
