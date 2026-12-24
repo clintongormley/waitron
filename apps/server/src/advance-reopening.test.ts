@@ -269,7 +269,8 @@ async function declinedLate(advanceId: string, ask: () => Promise<{ status: numb
   });
   expect((await ask()).status).toBe(200);
   await recoverTenderRefunds(deps());
-  expect((await refundsOf(advanceId)).at(-1)).toMatchObject({ state: "failed" });
+  const declined = (await refundsOf(advanceId)).filter(({ state }) => state === "failed");
+  expect(declined).toHaveLength(1);
 }
 
 /** The session, on the second till, of another person who takes payments and no more. */
