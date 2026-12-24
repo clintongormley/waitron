@@ -72,7 +72,13 @@ import {
 import { uploadImage } from "@waitron/media";
 import { samplePreparedImage } from "@waitron/media/testing/sample-image.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { payments, type PolledPaymentProvider } from "@waitron/payments";
+import { paymentRefunds } from "@waitron/payments/src/schema/payment-refunds.js";
+import {
+  payments,
+  recordRefund,
+  type PaymentProvider,
+  type PolledPaymentProvider,
+} from "@waitron/payments";
 import { decimal, formatNameWithQuantity } from "@waitron/shared";
 import {
   COLLECTION_SETTINGS,
@@ -440,6 +446,80 @@ it.each(["email", "disabled", "refused", "no printer"])(
     ]);
   },
 );
+
+it.each([
+  "full",
+  "already counted",
+  "unknown",
+  "missing",
+  "different payment",
+  "different capture",
+  "partial",
+  "multiple",
+  "unnamed",
+])("checks a refused guest return against the original payment: %s", async (scenario) => {
+  const db = suite.db;
+  const id = await place(order(await publish()));
+  const key = await withTransaction(db, (tx) => createOrderKey(tx, ring, id));
+  await pay(id);
+  const [payment] = await db.select().from(payments);
+  const { deps, send } = uncertainRefund();
+  const provider: PaymentProvider = lunch.venue.card;
+  const ref = randomUUID();
+  const full = decimal("25.00");
+  provider.existingRefundRefs = async () => [ref];
+  send.mockImplementationOnce(async () => {
+    if (scenario === "already counted")
+      await withTransaction(db, (tx) =>
+        recordRefund(tx, {
+          provider: "sumup",
+          paymentRef: payment!.paymentRef,
+          providerRefundRef: ref,
+          amount: full,
+        }),
+      );
+    return { kind: "refused", documented: true, httpStatus: scenario === "full" ? 422 : 409 };
+  });
+  const reads: string[] = [];
+  provider.lookupCompletedRefunds = async (processorRef) => {
+    reads.push(processorRef);
+    if (scenario === "unknown") return { kind: "unknown" };
+    const event = {
+      providerRefundRef: scenario === "unnamed" ? "" : ref,
+      amount: scenario === "partial" || scenario === "multiple" ? decimal("12.50") : full,
+    };
+    return {
+      kind: "known",
+      processorRef: scenario === "different payment" ? randomUUID() : processorRef,
+      captured: scenario === "different capture" ? decimal("26.00") : full,
+      refunds:
+        scenario === "missing"
+          ? []
+          : scenario === "multiple"
+            ? [event, { ...event, providerRefundRef: randomUUID() }]
+            : [event],
+    };
+  };
+  const submissionId = randomUUID();
+  const cancel = () => cancelGuestCollection(deps, ring, key, submissionId);
+  await cancel();
+  await waitForRefund();
+  const returned = scenario === "full";
+  expect(await db.select().from(refunds)).toMatchObject([
+    { state: returned ? "completed" : "failed", providerRefundRef: returned ? ref : null },
+  ]);
+  await cancel();
+  await recoverTenderRefunds(deps);
+  expect(reads).toEqual([payment!.externalRef]);
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(await db.select().from(paymentRefunds)).toMatchObject(
+    returned || scenario === "already counted" ? [{ providerRefundRef: ref, amount: 2500 }] : [],
+  );
+  expect(await view(id)).toMatchObject({ refunded: returned ? "25.00" : null });
+  expect(await db.select().from(sales).where(isNotNull(sales.correctsSaleId))).toMatchObject(
+    returned ? [{ total: -2500 }] : [],
+  );
+});
 
 it.each(["close", "card", "cash"])("lets staff finish a declined guest refund: %s", async (way) => {
   const { venue } = lunch;

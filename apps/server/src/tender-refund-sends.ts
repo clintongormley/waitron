@@ -21,7 +21,7 @@ import {
   type RefundRefusalReason,
 } from "@waitron/payments";
 import { paymentRefunds } from "@waitron/payments/src/schema/payment-refunds.js";
-import { AppError, centsToDecimal, isAppError, jobOrigin } from "@waitron/shared";
+import { AppError, centsToDecimal, compareDecimal, isAppError, jobOrigin } from "@waitron/shared";
 import { raiseRefundOutcomeConflict, raiseTenderRefundConflict } from "./bill-refund-alerts.js";
 import {
   alertOrigin,
@@ -267,11 +267,12 @@ async function recordOutcome(
   id: string,
   evidence: RefundEvidence,
   { signal, raisedBy }: Resolution,
+  returnedRef?: string,
 ): Promise<RefundRow> {
   signal.throwIfAborted();
   return withIssuanceTransaction(
     deps.db,
-    (tx) => recordOutcomeIn(tx, deps, id, evidence, signal, raisedBy),
+    (tx) => recordOutcomeIn(tx, deps, id, evidence, signal, raisedBy, undefined, returnedRef),
     deps.log,
   );
 }
@@ -283,10 +284,23 @@ async function recordOutcomeIn(
   signal: AbortSignal,
   raisedBy: AlertOrigin,
   attestation?: Attestation,
+  returnedRef?: string,
 ): Promise<RefundRow> {
   signal.throwIfAborted();
   await requireEconomicWrite(tx, deps.cfg, deps.admission);
   const refund = await read(tx, id);
+  // A return by the previous box can settle this reservation only if still unclaimed.
+  const excluded = returnedRef ? await excludedRefs(tx, refund) : undefined;
+  if (returnedRef && !excluded?.includes(returnedRef))
+    evidence = {
+      kind: "lookup",
+      lookup: {
+        kind: "match",
+        providerRefundRef: returnedRef,
+        outcome: "completed",
+        providerStatus: "completed",
+      },
+    };
   const outcome = refundOutcome(evidence);
   const reading = deps.clock.now();
   const providerRef =
@@ -303,7 +317,7 @@ async function recordOutcomeIn(
   if (
     providerRef !== null &&
     ((refund.providerRefundRef !== null && refund.providerRefundRef !== providerRef) ||
-      (await excludedRefs(tx, refund)).includes(providerRef))
+      (excluded ?? (await excludedRefs(tx, refund))).includes(providerRef))
   ) {
     await raiseConflict(tx, refund, providerRef, reading.instant, raisedBy);
     return refund;
@@ -602,7 +616,33 @@ async function send(
     answer.kind === "accepted"
       ? { kind: "lookup", lookup: await lookup(deps, provider, stamped, signal) }
       : { kind: "answer", answer, sendCount: stamped.sendCount };
-  const recorded = await recordOutcome(deps, refund.id, evidence, resolution);
+  let returnedRef: string | undefined;
+  if (
+    stamped.source === "customer" &&
+    answer.kind === "refused" &&
+    answer.documented &&
+    stamped.sendCount === 1 &&
+    provider.lookupCompletedRefunds &&
+    payment.externalRef &&
+    payment.amount === stamped.appliedAmount + stamped.tipAmount
+  ) {
+    const processorRef = payment.externalRef;
+    const history = await providerResult(signal, () =>
+      provider.lookupCompletedRefunds!(processorRef),
+    ).catch(() => {
+      signal.throwIfAborted();
+      return null;
+    });
+    if (
+      history?.kind === "known" &&
+      history.processorRef === processorRef &&
+      compareDecimal(history.captured, amount(stamped)) === 0 &&
+      history.refunds.length === 1 &&
+      compareDecimal(history.refunds[0]!.amount, history.captured) === 0
+    )
+      returnedRef = history.refunds[0]!.providerRefundRef;
+  }
+  const recorded = await recordOutcome(deps, refund.id, evidence, resolution, returnedRef);
   if (
     stamped.state === "pending" &&
     stamped.sendCount === 1 &&
