@@ -5,7 +5,6 @@ import {
   workingOrderLines,
   type Transaction,
   workingOrders,
-  billDepartures,
   billPayments,
   sales,
   refunds,
@@ -27,7 +26,7 @@ import {
   thousandthsToDecimal,
   centsToDecimal,
 } from "@waitron/shared";
-import { eq, ne, and, isNotNull, exists, inArray, or, sql } from "drizzle-orm";
+import { eq, ne, and, type SQLWrapper, exists, inArray, or, sql } from "drizzle-orm";
 import type { OrderEditAuthority } from "./bill-editing.js";
 import type {
   CustomItemConfirmation,
@@ -211,20 +210,18 @@ export type RequestedLine = Exclude<
   Parameters<typeof priceOrderLines>[3][number],
   CustomOrderLine | StoredCustomRise
 >;
+// A phone bill moved to the counter loses its party but keeps its customer source.
+export function tableBill(id: SQLWrapper, party: SQLWrapper) {
+  return sql`(${party} is not null or exists(select 1 from bill_departures d where d.bill_id = ${id}))`;
+}
+
 // Reopening a paid bill preserves the original customer source.
 export function staffOpenOrder(tx: Transaction) {
   return and(
     eq(workingOrders.status, "open"),
     or(
       ne(workingOrders.source, "customer"),
-      isNotNull(workingOrders.partyId),
-      // A table bill moved to the counter loses its party but keeps its customer source.
-      exists(
-        tx
-          .select({ id: billDepartures.billId })
-          .from(billDepartures)
-          .where(eq(billDepartures.billId, workingOrders.id)),
-      ),
+      tableBill(workingOrders.id, workingOrders.partyId),
       exists(
         tx.select({ id: sales.id }).from(sales).where(eq(sales.workingOrderId, workingOrders.id)),
       ),

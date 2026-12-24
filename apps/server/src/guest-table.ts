@@ -6,7 +6,15 @@ import { readHeldBillDiscounts } from "./bill-discounts-read.js";
 import { readBillBalance } from "./bill-balance.js";
 import { memberTables } from "./parties.js";
 import { eq, inArray, sql } from "drizzle-orm";
-import { diningTables, parties, floorZones, tableMerges, type Transaction } from "@waitron/db";
+import {
+  needsMoving,
+  tableInService,
+  diningTables,
+  parties,
+  floorZones,
+  tableMerges,
+  type Transaction,
+} from "@waitron/db";
 import type { FloorAnnotator } from "@waitron/module";
 import {
   AppError,
@@ -66,7 +74,6 @@ export async function guestTableHeader(
       today: diningTables.todayName,
       group: tableMerges.name,
       mergeId: diningTables.mergeId,
-      needsClearingSince: diningTables.needsClearingSince,
     })
     .from(diningTables)
     .innerJoin(floorZones, eq(floorZones.id, diningTables.zoneId))
@@ -102,17 +109,24 @@ export async function guestTableHeader(
   if (service !== "open") return header(service);
   if (visit.previousParty && !visit.previousParty.ready)
     return header(row.mode === "once_seated" ? "not_seated" : "to_clear");
-  const members =
-    !visit.previousParty && row.mergeId === null
-      ? [{ id: visit.tableId, needsClearingSince: row.needsClearingSince }]
-      : await tx
-          .select({ id: diningTables.id, needsClearingSince: diningTables.needsClearingSince })
-          .from(diningTables)
-          .where(
-            visit.previousParty
-              ? inArray(diningTables.id, await memberTables(tx, visit.previousParty.id))
-              : eq(diningTables.mergeId, row.mergeId!),
-          );
+  const members = await tx
+    .select({
+      id: diningTables.id,
+      needsClearingSince: diningTables.needsClearingSince,
+      takenOff: diningTables.takenOff,
+      inService: tableInService(diningTables.id).mapWith(Boolean),
+      moving: needsMoving(diningTables.id).mapWith(Boolean),
+    })
+    .from(diningTables)
+    .where(
+      visit.previousParty
+        ? inArray(diningTables.id, await memberTables(tx, visit.previousParty.id))
+        : row.mergeId === null
+          ? eq(diningTables.id, visit.tableId)
+          : eq(diningTables.mergeId, row.mergeId),
+    );
+  if (visit.partyId === null && members.some((m) => m.takenOff || !m.inService || m.moving))
+    return header("menu_only");
   const times: string[] = [];
   for (const member of members) {
     if (tableCondition({ ...member, held: visit.partyId !== null }) === "needs_clearing")

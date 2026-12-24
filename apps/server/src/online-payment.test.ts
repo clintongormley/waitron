@@ -1376,6 +1376,17 @@ it.each([false, true])("staff take cash for a phone bill (moved to counter: %s)"
       );
     return billId;
   });
+  const list = await send(
+    venue.app,
+    venue.cookie,
+    "GET",
+    move ? "/api/bills?counter=true" : "/api/bills",
+  );
+  const rows = list.json.rows as { workingOrderId: string; copiedCollection?: unknown }[];
+  const row = rows.find((item) => item.workingOrderId === id);
+  expect.soft(row).toBeDefined();
+  expect.soft(row?.copiedCollection).toBeUndefined();
+  expect.soft((await send(venue.app, venue.cookie, "GET", "/api/bills/" + id)).status).toBe(200);
   const paid = await cashPayment(venue, venue.cookie, id, "25.00");
   expect(paid.status, JSON.stringify(paid.json)).toBe(200);
   expect(fiscalRecordCount(venue, id)).toBe(1);

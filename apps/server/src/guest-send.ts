@@ -1,3 +1,4 @@
+import { ensureToday } from "./floor-today-store.js";
 import { refuseOverSimplifiedLimit } from "@waitron/core";
 import { seatGuests } from "./guest-seat.js";
 import { totalBeforeEdit, refuseOrderOverSimplifiedLimit } from "./stored-order-lines.js";
@@ -119,7 +120,11 @@ export async function tableOrderTarget(
   return { partyId: visit.partyId, phoneId: visit.phoneId, billId, header, menu: selection.menu };
 }
 
-type TableDeps = CollectionDeps & { ring: KeyRing; booking?: Parameters<typeof tableSummary>[1] };
+type TableDeps = CollectionDeps & {
+  ring: KeyRing;
+  removals?: Parameters<typeof ensureToday>[1] | undefined;
+  booking?: Parameters<typeof tableSummary>[1];
+};
 
 function partyAnswer(value: unknown) {
   if (value === null || value === undefined) return null;
@@ -189,6 +194,7 @@ export async function quoteTableOrder(
   }
   const id = starting ? undefined : bodyId(bill.billId, "billId");
   const at = deps.now();
+  if (starting && send) await ensureToday(tx, deps.removals ?? [], at);
   const target = await tableOrderTarget(tx, deps.ring, pass, at, id, send, deps.booking);
   const party = partyAnswer(row.party);
   if (send && target.header.askGuests && party?.guests == null)

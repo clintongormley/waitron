@@ -24,7 +24,9 @@ const read = (hours: "open" | "area_closed" | "outside_hours" = "open", seated =
 
 beforeEach(async () => {
   await seedZone(suite.db, { id: "room", name: "Dining room" });
-  await suite.db.insert(diningTables).values({ id: "a", label: "Window", zoneId: "room" });
+  await suite.db
+    .insert(diningTables)
+    .values({ id: "a", label: "Window", zoneId: "room", onFloor: true });
 });
 
 it("keeps the menu available and distinguishes seating, service hours and clearing", async () => {

@@ -1,3 +1,4 @@
+import { defaultLayout } from "./testing/floor-sets.js";
 import { bookings } from "@waitron/bookings";
 import { ALLERGEN_NAMES, KITCHEN_ALLERGY_WORDS } from "./i18n/kitchen-allergy.js";
 import { decimal, NUT_KINDS, CEREAL_KINDS } from "@waitron/shared";
@@ -17,6 +18,8 @@ import {
   partyTables,
   refunds,
   floorZones,
+  floorPlans,
+  floorResetTables,
   orderGroups,
   workingOrderLines,
   workingOrders,
@@ -1066,5 +1069,58 @@ it.each(["served", "moved"])(
         await db.select().from(workingOrders).where(eq(workingOrders.id, seat.tabId)),
       ).toMatchObject([{ collectedAt: expect.any(String) }]);
     }
+  },
+);
+
+it.each(["taken off", "inactive", "moving", "new layout"])(
+  "checks today's floor before seating a new party (%s)",
+  async (state) => {
+    const { v, body, deps } = await orderFixture();
+    await db.update(floorZones).set({ tableOrdering: "on_their_own" });
+    const zoneId = v.zoneId;
+    const { id } = await inTx((tx) => createTable(tx, { label: "Free", zoneId }));
+    const { pass } = await scan(id);
+    const start = {
+      ...body,
+      table: {
+        bill: { newBill: { name: null, knownSeated: false } },
+        party: { guests: 2, allergies: [] },
+      },
+    };
+    if (state === "new layout") {
+      const { setId } = await inTx((tx) => defaultLayout(tx, zoneId));
+      await db.insert(floorPlans).values({ zoneId, setId, savedAt: at.toISOString() });
+    } else {
+      if (state === "moving") {
+        await db
+          .update(diningTables)
+          .set({
+            todayX: 1,
+            todayY: 2,
+            todayWidth: 60,
+            todayHeight: 60,
+            todayShape: "rect",
+            todayRotation: 0,
+          })
+          .where(eq(diningTables.id, id));
+        await db
+          .insert(floorResetTables)
+          .values({ zoneId, tableId: id, label: "Free", readyToMove: true });
+      } else
+        await db
+          .update(diningTables)
+          .set(state === "inactive" ? { onFloor: false } : { takenOff: true })
+          .where(eq(diningTables.id, id));
+      expect
+        .soft(await checkTableOrder(deps, pass, start))
+        .toMatchObject({ status: 409, error: { code: "table.not_open" } });
+    }
+    const result = await placeTableOrder({ ...deps, serving: () => true }, pass, start);
+    expect(result).toMatchObject(
+      state === "new layout"
+        ? { status: 410, error: { code: "visit.ended" } }
+        : { status: 409, error: { code: "table.not_open", params: { state: "menu_only" } } },
+    );
+    expect(await db.select().from(partyTables).where(eq(partyTables.tableId, id))).toEqual([]);
   },
 );
