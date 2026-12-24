@@ -990,7 +990,7 @@ describe("an advance's deduction reversed with no dish beside it", () => {
           correctsLineId: "deduction",
         },
       ],
-      [{ rate: "10.00", base: "20.00", tax: "2.00" }],
+      [{ rate: decimal("10.00"), base: decimal("20.00"), tax: decimal("2.00") }],
       false,
       closesReopening,
     );
