@@ -154,6 +154,57 @@ it("refuses collection cancellation when the receipt has multiple payments", asy
   expect(api.previewGiveBack).not.toHaveBeenCalled();
 });
 
+it.each(["failed", "pending", "completed"] as const)(
+  "reports the cancelled collection when the card refund is %s",
+  async (state) => {
+    const api = withView({ ways: [{ ...CARD, extraLeft: "0.00" }] });
+    api.giveBack.mockResolvedValue({
+      parts: [{ kind: "refund", amount: "17.00", state, refundId: "refund-1" }],
+      refusal: null,
+      underWay: null,
+      rest: null,
+    });
+    const { el } = await mount(api, undefined, "collection-7");
+    await reason(el, "complaint");
+    await openRefundMethod(el);
+    submit(el).click();
+    await vi.waitFor(() => expect(root(el).querySelector("[data-outcome]")).not.toBeNull());
+    const result = text(root(el).querySelector("[data-outcome]"));
+    expect(result).toContain("The order is cancelled.");
+    expect(result.includes("You still owe the guest €17.00.")).toBe(state === "failed");
+  },
+);
+
+it.each(["failed", "pending", "completed"] as const)(
+  "reports cancellation for a %s correction without a tip",
+  async (state) => {
+    const api = withView({ ways: [{ ...CARD, extraLeft: "0.00" }] });
+    api.giveBack.mockResolvedValue({
+      parts: [
+        {
+          kind: "correction",
+          amount: state === "failed" ? "0.00" : "17.00",
+          state,
+          correctionId: "c-1",
+          ...(state === "failed" ? { left: "17.00" } : {}),
+        },
+      ],
+      refusal: state === "failed" ? { code: "give_back.refund_failed", params: {} } : null,
+      underWay: state === "pending" ? UNDER_WAY : null,
+      rest: null,
+    });
+    const { el } = await mount(api, undefined, "collection-7");
+    await reason(el, "complaint");
+    await openRefundMethod(el);
+    submit(el).click();
+    await vi.waitFor(() =>
+      expect(root(el).querySelector("[data-outcome], till-give-back-under-way")).not.toBeNull(),
+    );
+    expect(text(root(el))).toContain("The order is cancelled.");
+    expect(text(root(el)).includes("You still owe the guest €17.00.")).toBe(state === "failed");
+  },
+);
+
 it("locks collection cancellation to the original card including the tip", async () => {
   const { el, api } = await mount(withView({ ways: [CARD] }), undefined, "collection-7");
   expect(heading(el)).toBe("Cancel and refund €20.00");
@@ -169,7 +220,8 @@ it("locks collection cancellation to the original card including the tip", async
   await reason(el, "complaint");
   await openRefundMethod(el);
   expect(root(el).querySelector("wt-switch")).toBeNull();
-  expect(text(submit(el))).toContain("€20.00");
+  expect(text(submit(el))).toContain("Cancel and refund €20.00");
+  expect(submit(el).variant).toBe("danger");
   expect(api.giveBack).not.toHaveBeenCalled();
   submit(el).click();
   await vi.waitFor(() => expect(api.giveBack).toHaveBeenCalledTimes(1));

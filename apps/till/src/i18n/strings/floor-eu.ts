@@ -11,6 +11,8 @@ export const basqueFloor = {
   "counter.floor_later": "Geroago",
   "counter.online": "Linean",
   "counter.slip_missing": "Poltsaren tiketa ez da inprimatu",
+  "counter.collection_cancelled": "Eskaera bertan behera geratu da.",
+  "counter.collection_owed": "Oraindik {amount} zor dizkiozu bezeroari.",
   "counter.unsent_ready_one": "Plater hau ez da sukaldera iritsi. Prest dago?",
   "counter.unsent_ready": "Plater hauek ez dira sukaldera iritsi. Prest daude?",
   "paid.counter_paid_order": "{order} · ordainduta",

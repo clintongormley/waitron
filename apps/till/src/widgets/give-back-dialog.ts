@@ -813,6 +813,7 @@ export class TillGiveBackDialog extends LitElement {
         waiting || !this.#chosen() || invalidAmount,
         () => void this.#confirm(),
         left,
+        this.cancelCollectionId,
       ),
     };
   }
@@ -861,6 +862,7 @@ export class TillGiveBackDialog extends LitElement {
       underWay === null ? undefined : (earlier) => this.#underWay(underWay, earlier),
       this.fullInvoice,
       this.receiptPrinter,
+      this.cancelCollectionId,
     );
   }
   #underWayOf(step: Step | null): InvoiceCorrectionView | null {

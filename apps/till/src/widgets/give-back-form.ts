@@ -242,6 +242,7 @@ export function refundMethodActions(
   disabled: boolean,
   submit: () => void,
   left: string | null,
+  cancelCollectionId?: string,
 ) {
   return html`<wt-form-actions .error=${error}>
       ${
@@ -256,11 +257,11 @@ export function refundMethodActions(
     <wt-button
       data-submit
       ${ignoreEarlyPress()}
-      .variant=${ready ? "primary" : "secondary"}
+      .variant=${ready ? (cancelCollectionId ? "danger" : "primary") : "secondary"}
       .loading=${busy}
       .disabled=${busy || disabled}
       @click=${submit}
-      >${amount === null ? t("give_back.submit_any") : refundText(amount)}</wt-button
+      >${amount === null ? t("give_back.submit_any") : cancelCollectionId ? fill(t("cancel_item.refund"), { amount }) : refundText(amount)}</wt-button
     >`;
 }
 

@@ -34,15 +34,15 @@ For one card refund, `tender-refund-reservation.ts` passes the cancellation flag
 
 **Landing.** G’s `2026-12-23-g-a2280-collection.md` PR4 at `47fae4829f`, staff split recommended in Claude’s `cancel-pr4.report`, with PR6’s till action assigned here. No starting database change, guest cancellation, pause or public ordering. Estimate including review changes (product and tests) is 210 and 365 for server cancellation and delivery, 140 and 105 for till and words, 70 and 60 for the alert. After G’s Later list, lane L review and lane P pass, request owner landing through the watcher.
 
-The watcher cleared up to 530 test lines for the same scope on 24 December at 02:20 in Lane D’s questions.md.
+The watcher cleared lane P’s corrections on 24 December at 02:44 in Lane D’s questions.md, up to 620 test and 470 product lines. Lane C takes the fiscal read per the 02:40 note.
 
 <details>
 <summary>Files and size</summary>
 
 ```text
 Land-check:
-product: 280-420
-tests: 260-530
+product: 280-470
+tests: 260-620
 files:
 - docs/superpowers/plans/2026-12-24-d-a2280-staff-cancel.md
 - apps/server/src/bill-payments-loop.test.ts
@@ -80,6 +80,7 @@ files:
 - apps/till/src/widgets/give-back-dialog.test.ts
 - apps/till/src/widgets/give-back-draft.ts
 - apps/till/src/widgets/give-back-form.ts
+- apps/till/src/widgets/give-back-steps.ts
 - apps/till/src/i18n/strings.ts
 - apps/till/src/i18n/strings/order.ts
 - apps/till/src/i18n/strings/order-gl.ts

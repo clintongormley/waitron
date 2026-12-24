@@ -602,19 +602,37 @@ export function doneStep(
   underWay: ((earlier: EarlierPress) => TemplateResult) | undefined,
   fullInvoice = false,
   receiptPrinter?: RoleEquipment,
+  cancelCollectionId?: string,
 ): { body: TemplateResult; footer?: RefundFoot } {
   step.printer ??= receiptPrinter;
   const { outcome } = step;
+  const cancelled =
+    cancelCollectionId && outcome.parts.some((part) => part.refundId || part.correctionId);
   if (underWay !== undefined) {
+    const body = underWay({
+      given: givenBack(step, way),
+      cash: correctionCash(outcome),
+      foot: pressRefusal(step),
+    });
     return {
-      body: underWay({
-        given: givenBack(step, way),
-        cash: correctionCash(outcome),
-        foot: pressRefusal(step),
-      }),
+      body: cancelled
+        ? html`<p role="status">${t("counter.collection_cancelled")}</p>
+            ${body}`
+        : body,
     };
   }
-  const body = refundResult(pressEnding(step, way, fullInvoice));
+  const ending = pressEnding(step, way, fullInvoice);
+  if (cancelled) {
+    ending.now.unshift(t("counter.collection_cancelled"));
+    const owed = sumOf(
+      outcome.parts
+        .filter((part) => part.state === "failed")
+        .map((part) => part.left ?? part.amount),
+    );
+    if (positive(owed))
+      ending.now.push(fill(t("counter.collection_owed"), { amount: money(owed) }));
+  }
+  const body = refundResult(ending);
   const refused = pressRefusal(step);
   const said = {
     ...refused,

@@ -66,6 +66,8 @@ export const catalanOrderEntry = {
   "counter.unsent_ready_one": "Aquest plat no ha arribat a la cuina. Està a punt?",
   "counter.unsent_ready": "Aquests plats no han arribat a la cuina. Estan a punt?",
   "counter.cancel_collection": "Cancel·la i retorna",
+  "counter.collection_cancelled": "La comanda està cancel·lada.",
+  "counter.collection_owed": "Encara deus {amount} al client.",
   "counter.start_now": "Comença ara",
   "custom_item.approval_at_pay":
     "La comanda inclou un article fora de carta. Cal el PIN d’una persona que pugui afegir-ne.",
