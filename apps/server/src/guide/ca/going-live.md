@@ -73,5 +73,6 @@ Repassa aquesta llista al tauler del servidor nou.
 - **Dispositius:** a cada caixa, mòbil i tauleta, [instal·la el certificat del servidor nou](table-service.md#certificate-trust) i [vincula el dispositiu](devices.md#add-a-device). Després comprova a **Dispositius** quina impressora fa servir cada caixa. Si has restablert el mateix servidor, el certificat no ha canviat i només cal que els vinculis.
 - **Personal:** tret del teu, els comptes importats encara no poden iniciar sessió. A **Usuaris**, tria **Activa i envia una invitació** al menú **⋮** de cada persona. Consulta [Accés al compte](staff.md#account-access).
 - **Targetes:** [configura el teu proveïdor de targetes](modules.md#set-up) i afegeix els lectors.
+- **Compte bancari:** si vas triar **NIF nou**, [introdueix el compte bancari del negoci](table-service.md#business-details).
 - **Hora:** si la caixa diu que els cobraments esperen l’hora del servidor, [confirma-la](box-status.md#clock-waiting).
 - **Còpies de seguretat:** obre **Còpies de seguretat** i comprova que [estan activades](backups.md#archives). Una còpia del servidor de preparació restaura un servidor de preparació, no el teu restaurant real.

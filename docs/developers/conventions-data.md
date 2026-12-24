@@ -2245,20 +2245,20 @@ the server's shape.
 A configuration import keeps every row's id (`importConfigurationTables`,
 `packages/provisioning/src/configuration-transfer.ts`). Two ids change: a built-in role's becomes the
 destination's own, and the exporting person's becomes the administrator that setup made. The import
-puts those two in foreign-key columns (read from `pragma_foreign_key_list`), in the columns a module
-lists as `references`, and at the declared `jsonReferences` paths. The export leaves out the columns
-a table lists in `omit`.
+puts both in foreign-key columns (read from `pragma_foreign_key_list`) and in the columns a module
+lists as `references`. At the declared `jsonReferences` paths it puts only the built-in role's; the
+exporting person's id there is refused. The export leaves out the columns a table lists in `omit`.
 
 Before writing anything, the import refuses (`setup.request_invalid`) an id that is not a lower-case
 UUID of any version, an id used twice in one table, the new administrator's id on an imported person,
-and a declared reference naming no row the file brings. After the last module has finished,
+the id of one of the destination's built-in roles on a custom role, and a declared reference naming no row the file brings. After the last module has finished,
 `unresolvedReferences` (`packages/provisioning/src/configuration-ids.ts`) looks again for a declared
 reference naming no row. An undeclared column naming a missing row passes unnoticed, which is why
-this rule remains: a reference the schema cannot give a foreign key goes in `references`. Neither
-check says which table the row must be in.
+this rule remains: a reference the schema cannot give a foreign key goes in `references`. For these
+columns and paths, neither check says which table the row must be in.
 
 A settings document that transfers and names rows declares `clearMissing`. The export clears a
-choice whose row stays behind, and the import refuses one naming no row. The venue's and each
+choice whose row stays behind, and the import refuses one naming no row of the table it chooses from. The venue's and each
 department's printers and the collection settings are such documents.
 
 (Until 2026-12-24 an import gave every row a new id and rewrote what named it.)
@@ -7338,14 +7338,17 @@ Configuration copies carry each saved document whose definition has `transfers: 
 `settings.<module>: { version, doc }`. Import checks every document before writing, then replaces
 only the transferring modules' rows, at revision 1 with no saver. An omitted document clears its
 row and reads as defaults; other modules' rows stay. Before go-live another document version is
-refused, never converted. Keep row ids out of copied documents: this path does not rewrite JSON
-references (design R4).
+refused, never converted. A copied document may name rows, because an import keeps their ids; it then
+declares `clearMissing`
+([transferred ids](#a-column-of-a-transferred-table-that-holds-another-rows-id-is-a-foreign-key-a-declared-references-entry-or-left-out-of-the-export)).
+It never names a built-in role or a person: an import does not change ids inside documents.
 
 Format 57 carries the tips switch in the payments document. An import keeps the destination's
 provider On/Off choices and practice switch. When the bundle lacks the payments document, tips
 take their default.
 
-Keep row ids out of documents, except the short lists owned by one row allowed by design R4.
+A document may hold the id of a row it chooses, such as a printer or zone; clear it when that row is
+deleted.
 A per-module database rule is a pair of triggers in `packages/db/triggers/core.sql`, named
 `settings_<module>_<rule>_insert` and `_update`: `before insert` and `before update of doc on settings`,
 with `when new.module = '<module>'`, raising the domain code through `raise(abort, '<code>')`.
@@ -7356,7 +7359,9 @@ and a different module's accepting control.
 `scripts/settings-not-migrated.test.ts` scans migration and trigger SQL for writes; it does not see
 TypeScript run during migration or start. The pinned-CHECK case in `packages/db/src/settings.test.ts`
 reads the built table's text and checks the four shared constraints, not what each enforces.
-Nothing checks that documents hold no row ids or that a module declares its document in its seat.
+Nothing checks that a document naming rows declares `clearMissing`. `scripts/transferred-fields.test.ts`
+notices a document missing from its module's seat only when the list says one of its fields moves,
+and never for `venue` or `business_day`.
 
 ## Root receipts moved on 2026-11-09
 
@@ -7649,6 +7654,17 @@ An import keeps the ids in the file, so the venue's and departments' chosen prin
 collection settings now cross. The new `bankAccount` field crosses with them, and is saved only when
 the file's country and tax ID are the new venue's. A format-72 file lacks those choices and is
 refused as outdated.
+
+`scripts/transferred-fields.ts` says what moves and what stays, except that a table its module
+classifies `ledger` or `local` stays without being listed. Its guard,
+`scripts/transferred-fields.test.ts`, makes no file and reads none, so:
+
+- it reads only the top-level fields of a settings document's defaults. It sees an optional field only
+  when the list names it, and never a field inside another;
+- it does not notice a field that names a row but is listed as `moves`;
+- it takes the list's word for `venue` and `business_day`, whose moving fields the file holds elsewhere;
+- it refuses a list that says `streamId` or `cloudVenueId` moves, not code that writes one into the file;
+- it does not see what an import changes afterwards, such as a person's status.
 
 ## Archive keys and certificate opening
 

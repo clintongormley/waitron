@@ -73,5 +73,6 @@ Repasa esta lista no panel do servidor novo.
 - **Dispositivos:** en cada punto de venda, móbil e tableta, [instala o certificado do servidor novo](table-service.md#certificate-trust) e [vincula o dispositivo](devices.md#add-a-device). Despois comproba en **Dispositivos** que impresora usa cada punto de venda. Se restableciches o mesmo servidor, o seu certificado non cambiou e só tes que vinculalos.
 - **Persoal:** agás a túa, as contas importadas aínda non poden iniciar sesión. En **Usuarios**, escolle **Activa e envía unha invitación** no menú **⋮** de cada persoa. Consulta [Acceso á conta](staff.md#account-access).
 - **Tarxetas:** [configura o teu provedor de tarxetas](modules.md#set-up) e engade os teus lectores.
+- **Conta bancaria:** se escolliches **NIF novo**, [introduce a conta bancaria do negocio](table-service.md#business-details).
 - **Hora:** se o punto de venda di que os cobramentos agardan pola hora do servidor, [confírmaa](box-status.md#clock-waiting).
 - **Copias de seguridade:** abre **Copias de seguridade** e comproba que [están activadas](backups.md#archives). Unha copia do servidor de preparación restaura un servidor de preparación, non o teu restaurante real.

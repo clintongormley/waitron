@@ -73,5 +73,6 @@ Repasa esta lista en el panel del servidor nuevo.
 - **Dispositivos:** en cada caja, móvil y tableta, [instala el certificado del servidor nuevo](table-service.md#certificate-trust) y [vincula el dispositivo](devices.md#add-a-device). Después comprueba en **Dispositivos** qué impresora usa cada caja. Si has restablecido el mismo servidor, su certificado no ha cambiado y solo tienes que vincularlos.
 - **Personal:** salvo la tuya, las cuentas importadas todavía no pueden iniciar sesión. En **Usuarios**, elige **Habilitar y enviar invitación** en el menú **⋮** de cada persona. Consulta [Acceso a la cuenta](staff.md#account-access).
 - **Tarjetas:** [configura tu proveedor de tarjetas](modules.md#set-up) y añade tus lectores.
+- **Cuenta bancaria:** si elegiste **NIF nuevo**, [introduce la cuenta bancaria del negocio](table-service.md#business-details).
 - **Hora:** si la caja dice que los cobros esperan a la hora del servidor, [confírmala](box-status.md#clock-waiting).
 - **Copias de seguridad:** abre **Copias de seguridad** y comprueba que [están activadas](backups.md#archives). Una copia del servidor de preparación restaura un servidor de preparación, no tu restaurante real.

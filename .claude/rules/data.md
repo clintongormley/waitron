@@ -350,10 +350,14 @@ are relative to this file.
   trigger on, names in a trigger body or writes at top level.** Guard: `scripts/module-graph-honesty.test.ts`,
   weaker than its name.
 - **A column of a transferred table that holds another row's id is a foreign key, a declared
-  `references` entry or left out of the export** (`omit`); the import notices a missing
-  row only in one of these. A short id list kept as JSON (design R4) declares
-  `jsonReferences`. Guard: `scripts/id-columns-are-references.test.ts`, weaker than its name.
+  `references` entry or left out of the export** (`omit`); the import notices a
+  missing row only through a foreign key, a `references` column or a `jsonReferences` path. A short
+  id list kept as JSON (design R4) declares `jsonReferences`. Guard: `scripts/id-columns-are-references.test.ts`, weaker than its name.
   [Detail](../../docs/developers/conventions-data.md#a-column-of-a-transferred-table-that-holds-another-rows-id-is-a-foreign-key-a-declared-references-entry-or-left-out-of-the-export).
+- **Every table, every column of a table a configuration file carries, and every settings field says
+  whether the file carries it; a settings document that transfers and names rows declares
+  `clearMissing`.** Guard: `scripts/transferred-fields.test.ts`, weaker than its name.
+  [Limits](../../docs/developers/conventions-data.md#same-ids-and-configuration-format-73-2026-12-24-a2370).
 - **A module that can be switched off or swapped keeps a migration set of its own; any other adds
   its tables to core's set, and the commit says which.** Stated exceptions: workforce and staffing, permanent
   since A1002, with staffing's remaining tables in workforce's set, and `node`, whose set is applied
