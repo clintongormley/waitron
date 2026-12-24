@@ -500,6 +500,16 @@ it("offers the ways to close again once a dish not sent is gone, and only then",
   expect(closes(api)[0]).toEqual([ID, expect.objectContaining({ sent: true, revision: 5 })]);
 });
 
+it("draws the print button wider than the email one, as a table's foot does", async () => {
+  for (const sent of [true, false]) {
+    const { el } = await openCounter({ sent });
+    await ready(el);
+    const [print, email] = foot(el).map((button) => button.getBoundingClientRect().width);
+    expect(print! / email!).toBeCloseTo(1.3, 1);
+    cleanupWidgets();
+  }
+});
+
 const wayWords = (el: TillApp) => words(el).filter((word) => word.startsWith("Close"));
 
 it.each<[string, (screen: TillCounterScreen) => void]>([

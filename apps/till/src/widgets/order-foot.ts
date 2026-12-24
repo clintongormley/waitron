@@ -303,7 +303,7 @@ export function renderOrderFoot(foot: OrderFoot): TemplateResult {
     data-order-foot-bar
     ?data-counter-order-foot=${foot.counter}
     ?data-table-choice=${foot.closes ? foot.closes.print && foot.closes.email : !foot.counter && foot.payAmount !== null && foot.sendCount !== null}
-    ?data-counter-choice=${foot.counter && (!foot.counterRound || foot.payUnavailable) && foot.payAmount !== null && foot.sendCount !== null}
+    ?data-counter-choice=${foot.counter && !foot.closes && (!foot.counterRound || foot.payUnavailable) && foot.payAmount !== null && foot.sendCount !== null}
     ?data-counter-round-foot=${foot.counterRound}
     layout="row"
   >
