@@ -1377,14 +1377,15 @@ describe("a free item holding a share at Finish (plan 2026-11-19 §4.3.1)", () =
   });
 
   it.each([
-    [["Flan"], [1], "5.00", true],
-    [["Flan"], [1], "5.00", false],
-    [["Salad", "Soup"], [2], "16.00", false],
-    [["Salad", "Soup"], [0, 2], "6.00", false],
-    [["Salad", "Soup"], [0], "6.00", false],
+    [["Flan"], [1], "5.00", "reopen"],
+    [["Flan"], [1], "5.00", "finish"],
+    [["Salad", "Soup"], [2], "16.00", "finish"],
+    [["Salad", "Soup"], [0, 2], "6.00", "finish"],
+    [["Salad", "Soup"], [0], "6.00", "finish"],
+    [["Salad", "Soup"], [0], "6.00", "cancel Water first"],
   ] as const)(
-    "quotes and refunds %j with served rows %j for %s (reopen %s)",
-    async (names, indices, overpaid, reopen) => {
+    "quotes and refunds %j with served rows %j for %s (%s)",
+    async (names, indices, overpaid, route) => {
       await letTheTillPrintReceipts({ db: venue.db, deviceId: venue.deviceId });
       const p = await freeWaterTable(1, "fire", [...names]);
       const served = indices.map((i) => p.lines[i]!.id);
@@ -1401,18 +1402,39 @@ describe("a free item holding a share at Finish (plan 2026-11-19 §4.3.1)", () =
           },
         ),
       );
+      const water = p.lines.at(-1)!;
+      const cancelledWater = route === "cancel Water first";
+      if (cancelledWater) {
+        const cancel = await cancelItemHttp(
+          venue.db,
+          venue.app,
+          venue.cookie.manager,
+          p.billId,
+          water.lineNo,
+          undefined,
+          {
+            outcome: "keep_charge",
+            reasonId: venue.reasonId.houseVoid,
+            preparationStarted: false,
+          },
+        );
+        expect(cancel.status, JSON.stringify(cancel.json)).toBe(200);
+        p.body.expectedEdits = [await inTx(venue, (tx) => readBillEditState(tx, p.billId))];
+      }
       const [party] = await venue.db.select().from(parties).where(eq(parties.id, p.partyId));
       p.body.expectedPartyRevision = party!.revision;
       const confirmed = await confirm(p);
       const cancellations = confirmed.cancellations
-        .filter((item) => !served.includes(item.lineId))
+        .filter(
+          (item) => !served.includes(item.lineId) && !(cancelledWater && item.lineId === water.id),
+        )
         .map((item) => ({
           ...item,
           preparationStarted: false,
-          refundHandoff: item.lineId !== p.lines.at(-1)!.id,
+          refundHandoff: item.lineId !== water.id,
         }));
       const cookie = venue.cookie.manager;
-      if (reopen) {
+      if (route === "reopen") {
         const opened = await send(
           venue.app,
           cookie,

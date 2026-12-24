@@ -356,7 +356,7 @@ export async function needsFinishPreview(tx: Transaction, billId: string): Promi
   if (!sale) return false;
   // A free dish's filed share reduces the paid dish's share, not its price on reopening.
   const { free } = await readShareHolders(tx, billId, sale.id);
-  return freeItemsLeft(free).length > 0;
+  return free.length > 0;
 }
 
 // Waiting free portions share the price and must come back with the last paid dishes.
