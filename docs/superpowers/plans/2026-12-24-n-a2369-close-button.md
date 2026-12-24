@@ -239,8 +239,8 @@ that package's `typecheck`. "Beside" means in separate worktrees. Sizes are esti
   0.00 until PR 2.
 - **Send alone**, as at a table, when nothing is owed and a dish is unsent: a Counter that sends first, or a sent order given a new free dish. An
   order the box reads as reopened keeps Pay.
-- **After a close, the Counter opens the same paid window as after paying there** (the watcher, 24 December, 21:09), by print or by email. An
-  earlier payment's change is not shown again. With no printer, or a failed email, point 4's window opens instead. A table opens nothing.
+- **After a close nothing opens, as at a table** (the watcher, 24 December, 23:13): the order is let go and the Counter is ready for a new one.
+  With no printer, or a failed email, point 4's window still opens.
 - **A full invoice stays a full invoice** where Pay kept it: on a set menu closed before it is sent, and on any sent order. Ordinary free dishes
   closed before they are sent get a receipt, as Pay gave them.
 - When the box issues the document as the basket is saved, the till goes on to print or email it as pressed, a full invoice included.

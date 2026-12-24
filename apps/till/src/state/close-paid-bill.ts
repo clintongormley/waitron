@@ -51,13 +51,9 @@ export interface PaidBillCloseTill {
   refused(billId: string, cause: unknown): void | Promise<void>;
   /** Whether the save before the press issued the bill, which locks how its full invoice goes. */
   issued?(billId: string): boolean;
-  /** With `undelivered`, the "Customer document" window opens on it; null when `say` has told
-   * instead that the document did not go. The buttons wait for the bill to be read again. */
-  closed(
-    billId: string,
-    ticket: TillSaleResult,
-    undelivered?: Undelivered | null,
-  ): void | Promise<void>;
+  /** With `undelivered`, the "Customer document" window opens on it; otherwise nothing opens. The
+   * buttons wait for the bill to be read again. */
+  closed(billId: string, ticket: TillSaleResult, undelivered?: Undelivered): void | Promise<void>;
 }
 
 type PaidBillClosing =
@@ -302,10 +298,6 @@ export class PaidBillClose {
       this.till.say(
         deliversAsFullInvoice(ticket) ? "invoice.not_delivered" : "paid.receipt_not_sent",
       );
-    await this.till.closed(
-      billId,
-      ticket,
-      opens ? undelivered : undelivered && shown ? null : undefined,
-    );
+    await this.till.closed(billId, ticket, opens ? undelivered : undefined);
   }
 }

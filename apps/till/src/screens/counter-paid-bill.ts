@@ -6,7 +6,6 @@ import { PaidBillClose, type CloseWay } from "../state/close-paid-bill.js";
 import { CounterBillBalanceRead } from "../state/counter-overpaid.js";
 import { TABLE_REQUEST_LIMIT_MS, limited } from "../state/draft-request.js";
 import { counterHeldInvoice, shownInvoiceFor } from "../state/pay-invoice-choice.js";
-import { paidPayment } from "../state/paid-payment.js";
 import { counterZeroTender } from "../state/table-pay-quote.js";
 import type { TillApp } from "../till-app.js";
 import type { CounterFoot } from "../widgets/order-foot.js";
@@ -36,7 +35,6 @@ export class CounterPaidBill {
   readonly #paid: PaidBillClose;
   readonly #balance: CounterBillBalanceRead;
   #issued?: string | undefined;
-  #shown?: BillBalance;
   #row?: { id: string; visit: number; revision: number };
 
   constructor(private readonly app: TillApp["viewOptions"]) {
@@ -91,18 +89,7 @@ export class CounterPaidBill {
           shownInvoice: shownInvoiceFor(app.payInvoiceFacts(), billId),
           receiptLanguage: app.receiptLanguage().chosen(billId),
         }),
-        documentDelivery: () => {
-          const delivery = app.documentDelivery();
-          return {
-            payEmail: delivery.payEmail,
-            printOwedReceipt: async (billId, signedIn) => {
-              const sent = await delivery.printOwedReceipt(billId, signedIn);
-              // The window opened meanwhile may have read the paper as not asked for.
-              void delivery.refreshReceiptPrint();
-              return sent;
-            },
-          };
-        },
+        documentDelivery: () => app.documentDelivery(),
         issued: (billId) => this.#issued === billId,
         shows,
         say: (error) => (bill.errorKey = error),
@@ -113,14 +100,11 @@ export class CounterPaidBill {
             bill.releaseCounterOrder(billId);
         },
         closed: (billId, ticket, undelivered) => {
-          const opens = undelivered !== null && shows(billId);
           void app.handOver.afterPayment(billId);
           bill.releaseCounterOrder(billId);
-          if (opens) {
-            const paid = undelivered ? undefined : this.#lastPaid(billId);
-            const document = { surface: "counter" as const, cashChange: null, undelivered, paid };
+          if (undelivered) {
             bill.result = ticket;
-            bill.showTicket(billId, true, { ...document, slipPaymentId: ticket.slipPaymentId });
+            bill.showTicket(billId, true, { surface: "counter", cashChange: null, undelivered });
           }
           return bill.refreshAfterWrite("held", "refresh.held_after_sale");
         },
@@ -159,7 +143,6 @@ export class CounterPaidBill {
     if (!isZero(known || !sent || !balance ? due : balance.outstanding)) return undefined;
     if (balance && (!mayClose(balance, total) || (!store.dirty && overpaidOf(balance) !== null)))
       return undefined;
-    if (balance) this.#shown = balance;
     const buttons = this.#paid.buttons(store.id);
     return {
       ...buttons,
@@ -186,13 +169,6 @@ export class CounterPaidBill {
       isZero(owed) &&
       !(stored?.orderId === store.id && stored.invoiced === true)
     );
-  }
-
-  /** The payment that covered the order, as Pay's window shows it. Its change was given then. */
-  #lastPaid(billId: string) {
-    const shown = this.#shown?.workingOrderId === billId ? this.#shown.payments : [];
-    const last = shown.filter(({ state, left }) => state === "received" && left !== "0.00").at(-1);
-    return last && paidPayment({ ...last, change: null });
   }
 
   #order({ id, loadGeneration: visit, revision }: TillCounterScreen["store"]) {

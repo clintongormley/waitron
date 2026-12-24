@@ -225,6 +225,15 @@ const emailWindow = (el: TillApp) => el.shadowRoot!.querySelector("wt-invoice-em
 const closes = (api: { closeZeroBill: unknown }) =>
   vi.mocked(api.closeZeroBill as (...args: unknown[]) => unknown).mock.calls;
 
+/** The Counter is ready for a new order: no window, no Paid pane and no refusal. */
+const expectNewOrder = (el: TillApp) => {
+  expect(counter(el).store.lineCount).toBe(0);
+  expect(documentWindow(el)).toBeUndefined();
+  expect(counter(el).paidPane).toBe(false);
+  expect(emailWindow(el)).toBeNull();
+  expect(text(appRefusal(el)) || "").toBe("");
+};
+
 const PAIR = ["Close and print", "Close and email"];
 
 it.each<[string, Setup, string[]]>([
@@ -264,6 +273,7 @@ it("closes a sent order at the revision its screen showed, and lets the basket g
     ],
   ]);
   expect(api.printReceipt).toHaveBeenCalledOnce();
+  expect(documentWindow(el)).toBeUndefined();
   expect(dialog(el)).toBeNull();
 });
 
@@ -298,25 +308,24 @@ it.each([true, false])("closes an order its money covers (sent: %s)", async (sen
   await expect.poll(() => closes(api).length).toBe(1);
 });
 
-const paidScreen = (el: TillApp) => documentWindow(el)?.querySelector("till-paid-screen");
-
 it.each([
   [true, "print"],
   [true, "email"],
   [false, "print"],
   [false, "email"],
-])("opens the window Pay opens once the order is closed (sent: %s, by %s)", async (sent, way) => {
+])("opens no window once the order is closed (sent: %s, by %s)", async (sent, way) => {
   const change = { method: "cash", applied: "9.00", tendered: "10.00", change: "1.00" } as const;
   for (const [price, payments] of [
     ["0.00", []],
-    ["9.00", [paymentOf(change), paymentOf({ state: "declined", receivedAt: null })]],
+    ["9.00", [paymentOf(change)]],
   ] as const) {
-    const { el } = await openCounter({
+    const requestEmailDelivery = vi.fn().mockResolvedValue({ status: "queued" });
+    const { el, api, id } = await openCounter({
       sent,
       price,
       balance: { received: price, payments: [...payments] },
       api: {
-        requestEmailDelivery: vi.fn().mockResolvedValue({ status: "queued" }),
+        requestEmailDelivery,
         ...(sent || price === "0.00"
           ? {}
           : { listWorkingOrders: vi.fn().mockResolvedValue([paidRow]) }),
@@ -328,16 +337,23 @@ it.each([
       await expect.poll(() => emailWindow(el)).not.toBeNull();
       void emailWindow(el)!.send!(ANA);
     }
-    await expect.poll(() => documentWindow(el)).toBeTruthy();
-    if (price === "0.00") {
-      expect(paidScreen(el)).toBeNull();
-      expect(documentWindow(el)!.querySelector("[data-settlement-choice]")).not.toBeNull();
-      expect(documentWindow(el)!.querySelector("[data-undelivered]")).toBeNull();
-    } else {
-      expect(paidScreen(el)).toMatchObject({ heading: "Paid", sentence: "€9.00 in cash" });
-      expect(text(documentWindow(el)!.querySelector(".paid-facts"))).not.toContain("1.00");
-    }
-    expect(counter(el).store.lineCount).toBe(0);
+    await expect.poll(() => counter(el).store.id).not.toBe(id);
+    await flush(el);
+    expectNewOrder(el);
+    expect(vi.mocked(api.printReceipt).mock.calls).toHaveLength(way === "print" ? 1 : 0);
+    expect(requestEmailDelivery).toHaveBeenCalledTimes(way === "email" ? 1 : 0);
+    cleanupWidgets();
+  }
+});
+
+it("opens no window once Close bill has closed the order", async () => {
+  for (const sent of [true, false]) {
+    const { el, id } = await openCounter({ sent, prints: false, email: false });
+    await ready(el);
+    press(el, "close");
+    await expect.poll(() => counter(el).store.id).not.toBe(id);
+    await flush(el);
+    expectNewOrder(el);
     cleanupWidgets();
   }
 });
@@ -346,6 +362,7 @@ it("opens no window over another order once staff have left the one closing", as
   const answer = deferred<ReturnType<typeof invoiceOf>>();
   const { el, api } = await openCounter({
     sent: true,
+    equipment: noPrinter,
     api: { closeZeroBill: vi.fn(() => answer.promise) },
   });
   await ready(el);
@@ -354,7 +371,7 @@ it("opens no window over another order once staff have left the one closing", as
   const { app } = counter(el).paidBill as unknown as { app: TillApp["viewOptions"] };
   Object.assign(app, { activeTab: () => "floor" });
   answer.resolve(invoiceOf("0.00"));
-  await expect.poll(() => vi.mocked(api.printReceipt).mock.calls.length).toBe(1);
+  await expect.poll(() => counter(el)?.store.id).not.toBe(ID);
   await flush(el);
   expect(documentWindow(el)).toBeUndefined();
 });
@@ -933,8 +950,7 @@ it.each([
     await flush(el);
     expect(save).toHaveBeenCalledOnce();
     expect(closes(api)).toEqual([[ID, expect.objectContaining({ sent, revision: 5 })]]);
-    expect(paidScreen(el)).toBeTruthy();
-    expect(text(appRefusal(el)) || "").toBe("");
+    expectNewOrder(el);
     expect(vi.mocked(api.printReceipt).mock.calls).toHaveLength(way === "print" ? 1 : 0);
     expect(requestEmailDelivery).toHaveBeenCalledTimes(way === "email" ? 1 : 0);
   },
@@ -958,7 +974,9 @@ it.each([
         await expect.poll(() => emailWindow(el)).not.toBeNull();
         void emailWindow(el)!.send!(ANA);
       }
-      await expect.poll(() => paidScreen(el)).toBeTruthy();
+      await expect.poll(() => counter(el).store.id).not.toBe(ID);
+      await flush(el);
+      expectNewOrder(el);
       expect(closes(api)).toHaveLength(1);
       expect(save).toHaveBeenCalledOnce();
       // Saved first: the box emails an invoice due by email as it issues it.
