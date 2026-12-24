@@ -1587,7 +1587,7 @@ it.each([
   expect(words(row(el, "k").querySelector("[data-tag]"))).toBe(credit);
 });
 it.each(["en-GB", "es-ES"] as const)(
-  "in %s, shows no payment on a receipt's credit, the receipt's card icon and the customer on its full invoice, and Unpaid on a sale paid by nothing",
+  "in %s, shows no payment on a receipt's credit, the receipt's card icon and the customer on its full invoice, and Unpaid on a positive sale but not a zero receipt or invoice",
   async (language) => {
     const { el } = await mount(
       answering([
@@ -1609,6 +1609,15 @@ it.each(["en-GB", "es-ES"] as const)(
           amount: "9.00",
         }),
         transactionRow({ transactionId: "unpaid", type: "sale", customerName: null, methods: [] }),
+        transactionRow({ transactionId: "closing", type: "sale", amount: "0.00", methods: [] }),
+        transactionRow({
+          transactionId: "zeroInvoice",
+          type: "full-invoice",
+          tableName: "Alex Lee",
+          customerName: "Alex Lee",
+          amount: "0.00",
+          methods: [],
+        }),
       ]),
     );
     setLocale(language);
@@ -1621,6 +1630,8 @@ it.each(["en-GB", "es-ES"] as const)(
     );
     expect(detail("invoice")).toBe("Acme SL");
     expect(detail("unpaid")).toBe(`${t("find_page.unpaid", language)} · Alex`);
+    expect(detail("closing")).toBe("Alex");
+    expect(detail("zeroInvoice")).toBe("Alex");
   },
 );
 it.each([
@@ -1636,6 +1647,13 @@ it.each([
     const { el } = await mount(
       answering([
         transactionRow({ transactionId: "cancelled", type: "sale", methods: [], cancelled: true }),
+        transactionRow({
+          transactionId: "cancelZero",
+          type: "sale",
+          methods: [],
+          amount: "0.00",
+          cancelled: true,
+        }),
         transactionRow({
           transactionId: "invoice",
           type: "full-invoice",
@@ -1657,6 +1675,7 @@ it.each([
     await el.updateComplete;
     const detail = (id: string) => words(row(el, id).querySelector("[data-way] .detail"));
     expect(detail("cancelled")).toBe(`${cancelled} · Alex`);
+    expect(detail("cancelZero")).toBe(`${cancelled} · Alex`);
     expect(detail("invoice")).toBe(`${invoice} · Alex`);
     expect(detail("unpaid")).toBe(`${unpaid} · Alex`);
     expect(detail("refunded")).toBe(`${cash ?? t("find_page.cash", language)} · Alex`);

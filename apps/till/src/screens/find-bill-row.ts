@@ -85,7 +85,9 @@ function ways(row: TransactionRow): string {
     })
     .join(", ");
   const cancelled = row.type === "full-invoice" ? "cancelled_invoice" : "cancelled";
-  const unpaid = withoutUnpaid.has(row.type) ? null : label(row.cancelled ? cancelled : "unpaid");
+  const nothingOwed = row.amount === "0.00" && !row.cancelled;
+  const unpaid =
+    withoutUnpaid.has(row.type) || nothingOwed ? null : label(row.cancelled ? cancelled : "unpaid");
   return [paid || unpaid, row.staff?.name].filter(Boolean).join(" · ");
 }
 
