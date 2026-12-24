@@ -458,7 +458,8 @@ aquests casos.
 - Ha eliminat còpies antigues per fer espai.
 - No s’ha fet una còpia per falta d’espai.
 - Les còpies en un lloc fa un dia que fallen i l’última correcta té més de dos dies. Rebràs un altre
-  correu quan s’hi torni a desar una còpia.
+  correu quan s’hi torni a desar una còpia. Els mateixos correus arriben per a la còpia contínua i la
+  còpia al servidor de reserva, que tornen a comptar com a correctes quan tornen a estar al dia.
 
 Cada persona rep un correu per problema en la seva llengua o, si no n’ha triat cap, en la del
 local. Si falta connexió a internet o el servidor de correu rebutja l’enviament, per exemple

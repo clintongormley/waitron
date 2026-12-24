@@ -10,7 +10,7 @@ import { BACKUP_STALE_AFTER_MS } from "./backup-config.js";
 import { backupArchiveKey } from "./backup-keys.js";
 import { nextFireMs } from "./backup-schedule.js";
 import { readDestinationStatus } from "./backup-status.js";
-import { BACKUP_WATCH } from "./backup-stopped-email.js";
+import { BACKUP_WATCH, type BackupReads } from "./backup-stopped-email.js";
 import type { BackupRuntimeStatus } from "./backup-supervisor.js";
 import {
   createBoxEmailDuty,
@@ -33,7 +33,7 @@ const REFUSAL = new AppError("backup.destination_request_failed", {
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const VENUE = "Corner Bistro";
-const OFF: HostStreamView = { state: "off", reason: "not_configured" } as never;
+const OFF: HostStreamView = { state: "off" };
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
 
@@ -52,7 +52,7 @@ let stream: HostStreamView;
 let running: boolean;
 let statusReads: number;
 let duringStatusRead: () => void;
-let readSpare: () => Promise<null>;
+let readSpare: NonNullable<BackupReads["readSpare"]>;
 let isOverdue: (stored: number) => boolean | Promise<boolean>;
 let outcomes: BackupOutcomeHolder;
 let duty: ReturnType<typeof createBoxEmailDuty>;
@@ -148,6 +148,7 @@ async function start(): Promise<void> {
         duringStatusRead();
         if (current.loadErrorCode)
           return { configured: false, loadErrorCode: current.loadErrorCode };
+        if (ids.length === 0) return { configured: false };
         return {
           configured: true,
           destinations: await Promise.all(
@@ -438,11 +439,12 @@ describe("when a backup has stopped", () => {
   });
 
   it.each([
-    [{ state: "streaming", lagMs: 1000 }, " Continuous copy, up to date."],
-    [{ state: "streaming", lagMs: 1000, toSpare: true }, " Copy on the spare box, up to date."],
-    [{ state: "streaming", lagMs: 16 * 60_000 }, undefined],
+    [{ lagMs: 1000 }, " Continuous copy, up to date."],
+    [{ lagMs: 1000, toSpare: true }, " Copy on the spare box, up to date."],
+    [{ lagMs: 16 * 60_000 }, undefined],
   ])("names the continuous copy only while it is up to date: %o", async (view, words) => {
-    stream = view as never;
+    stream = { state: "streaming", reason: null, bucketProblem: null, ...view } as never;
+    readSpare = async () => ({ lagMs: 0, phase: "apply" });
     await run({ bucket: "ok" });
     await run({ bucket: "fails" });
     await on(3 * DAY);
@@ -611,6 +613,7 @@ it("writes once for each run that stored, and nothing between", async () => {
 });
 
 it("saves a good backup when the spare box cannot be read", async () => {
+  stream = { state: "off", reason: "start_failed", stateSince: "x", toSpare: true };
   readSpare = async () => {
     throw new Error("spare");
   };
@@ -624,4 +627,338 @@ it("saves a good backup when the spare box cannot be read", async () => {
 it("refuses a record of another shape", () => {
   expect(BACKUP_WATCH.parse({ box: 1, places: {} })).toEqual({ ok: false, field: "box" });
   expect(BACKUP_WATCH.parse({ box: "a", places: [] })).toEqual({ ok: false, field: "places" });
+});
+
+describe("the continuous copy", () => {
+  const view = (over: object): HostStreamView =>
+    ({ state: "streaming", reason: null, lagMs: 0, bucketProblem: null, ...over }) as never;
+  const GOOD = view({});
+  const BEHIND = view({ lagMs: DAY });
+  const OPENING = view({ state: "opening" });
+  const REFUSED = view({
+    state: "opening",
+    bucketProblem: { reason: "access_denied", since: "x" },
+  });
+  const NOT_STARTED = view({ state: "off", reason: "reseal_required" });
+  const SPARE = view({ toSpare: true });
+  const SPARE_BEHIND = view({ lagMs: DAY, toSpare: true });
+  const UNREACHABLE = { bucketProblem: { reason: "write_failed", since: "x" } };
+  const SPARE_UNREACHABLE = view({ ...UNREACHABLE, toSpare: true });
+  const STREAM_STOPPED = "Not working:\n\nContinuous copy: ";
+  /** The copy reads `next` for `ms`, looked at every `step`. */
+  const live = async (next: HostStreamView, ms: number, step = 10 * 60_000) => {
+    stream = next;
+    for (let at = 0; at < ms; at += step) await on(step);
+  };
+  const texts = () => sent.map((message) => message.text.replace(LINK, ""));
+  const record = () => readSettings(suite.db, BACKUP_WATCH);
+  beforeEach(() => {
+    ids = [];
+    readSpare = async () => ({ lagMs: 0, phase: "apply" });
+  });
+
+  it("tells after two days, with the last good day, and once that it is back", async () => {
+    await live(GOOD, 2 * HOUR);
+    await live(BEHIND, 2 * DAY - HOUR);
+    expect(sent).toEqual([]);
+    await live(BEHIND, 3 * DAY);
+    expect(subjects()).toEqual([STOPPED]);
+    await live(GOOD, DAY);
+    expect(subjects()).toEqual([STOPPED, BACK]);
+    expect(texts()).toEqual([
+      `${STREAM_STOPPED}last good backup 21 Dec 2026.`,
+      "Working again: Continuous copy, last good backup 26 Dec 2026.",
+    ]);
+  });
+
+  it.each([
+    ["20 minutes behind the storage", { lagMs: 20 * 60_000 }],
+    ["2 minutes behind on the spare box", { lagMs: 120_000, toSpare: true }],
+  ])("says nothing while it keeps up but stays %s", async (_name, behind) => {
+    await live(view({ ...behind, lagMs: 0 }), HOUR);
+    await live(view(behind), 4 * DAY);
+    expect(sent).toEqual([]);
+  });
+
+  it("writes once a day while up to date, and nothing for a short lag", async () => {
+    await live(GOOD, 3 * HOUR);
+    await live(BEHIND, 50 * 60_000);
+    await live(GOOD, 3 * HOUR);
+    expect((await record()).revision).toBe(1);
+    await live(GOOD, DAY);
+    expect((await record()).revision).toBe(2);
+  });
+
+  it("dates a copy good until after midnight by the venue's day, across a restart", async () => {
+    now = new Date("2026-12-21T18:00:00+01:00");
+    await live(GOOD, 6 * HOUR + 40 * 60_000);
+    await off(10 * HOUR);
+    await live(BEHIND, 3 * DAY);
+    expect(texts()).toEqual([`${STREAM_STOPPED}last good backup 22 Dec 2026.`]);
+  });
+
+  it("says nothing on return from a week closed when the spare box was switched off first", async () => {
+    await live(SPARE, 5 * HOUR);
+    await live(SPARE_BEHIND, 3 * HOUR);
+    await off(7 * DAY);
+    await live(view({ state: "opening", toSpare: true }), 40 * 60_000);
+    await live(SPARE, DAY);
+    expect(sent).toEqual([]);
+  });
+
+  it("tells once of a refused copy on a box switched off every night", async () => {
+    await live(GOOD, 5 * HOUR);
+    for (let day = 0; day < 4; day++) {
+      await off(14 * HOUR);
+      await live(REFUSED, 10 * HOUR);
+    }
+    expect(texts()).toEqual([`${STREAM_STOPPED}last good backup 21 Dec 2026. Access was refused.`]);
+  });
+
+  it.each([false, true])(
+    "keeps what was told through a reload's moment of off, restarted first: %s",
+    async (restarted) => {
+      await live(GOOD, HOUR);
+      await live(BEHIND, 3 * DAY);
+      if (restarted) await off(HOUR);
+      await live(OFF, 10 * 60_000);
+      await live(OPENING, 20 * 60_000);
+      await live(GOOD, HOUR);
+      expect(subjects()).toEqual([STOPPED, BACK]);
+    },
+  );
+
+  it("forgets a copy switched off, and its date", async () => {
+    current = { enabled: false, revision: null };
+    await live(GOOD, HOUR);
+    await live(BEHIND, 2 * DAY - 10 * 60_000);
+    await live(OFF, 2 * HOUR);
+    expect(sent).toEqual([]);
+    expect((await record()).doc.places).toEqual({});
+    await live(REFUSED, 3 * DAY);
+    expect(texts()).toEqual([
+      `${STREAM_STOPPED}failing since at least 23 Dec 2026. Access was refused.`,
+    ]);
+  });
+
+  it("dates one that never started from its first failure, and leaves a held first start alone", async () => {
+    await live(view({ state: "off", reason: "first_start_pending" }), 3 * DAY);
+    expect(sent).toEqual([]);
+    await live(NOT_STARTED, 3 * DAY);
+    expect(texts()).toEqual([`${STREAM_STOPPED}failing since at least 24 Dec 2026.`]);
+  });
+
+  it("starts afresh when the spare box takes over from the storage", async () => {
+    await live(GOOD, HOUR);
+    await live(BEHIND, 3 * DAY);
+    await live(SPARE_BEHIND, 3 * DAY);
+    expect(subjects()).toEqual([STOPPED, STOPPED]);
+    expect(texts()[1]).toBe(
+      "Not working:\n\nCopy on the spare box: failing since at least 24 Dec 2026.",
+    );
+  });
+
+  it("does not take a spare box that cannot be asked for one that has caught up", async () => {
+    let lagMs: number | null = 0;
+    readSpare = async () => ({ lagMs, phase: "apply" });
+    await live(SPARE, HOUR);
+    for (let day = 0; day < 4; day++) {
+      lagMs = DAY;
+      await live(SPARE, DAY);
+      lagMs = null;
+      await on(60_000);
+    }
+    expect(texts()).toEqual([
+      "Not working:\n\nCopy on the spare box: last good backup 21 Dec 2026.",
+    ]);
+    lagMs = 0;
+    await on(60_000);
+    expect(subjects()).toEqual([STOPPED, BACK]);
+  });
+
+  it.each([null, { lagMs: null, phase: "upload" as const }])(
+    "takes a spare box not yet heard from after a restart as neither back nor failing: %j",
+    async (silent) => {
+      const caughtUp = readSpare;
+      await live(SPARE, HOUR);
+      for (let day = 0; day < 5; day++) {
+        await off(HOUR);
+        readSpare = async () => silent;
+        await live(SPARE, 2 * HOUR);
+        readSpare = async () => ({ lagMs: DAY, phase: "apply" });
+        await live(SPARE, 21 * HOUR);
+      }
+      expect(texts()).toEqual([
+        "Not working:\n\nCopy on the spare box: last good backup 21 Dec 2026.",
+      ]);
+      readSpare = caughtUp;
+      await on(60_000);
+      expect(subjects()).toEqual([STOPPED, BACK]);
+    },
+  );
+
+  it("says nothing of a copy always 20 minutes behind on a box restarted every night", async () => {
+    await live(GOOD, HOUR);
+    for (let day = 0; day < 5; day++) {
+      await off(HOUR);
+      await live(OPENING, 20 * 60_000);
+      await live(view({ lagMs: 20 * 60_000 }), 22 * HOUR);
+    }
+    expect(sent).toEqual([]);
+  });
+
+  it("names it as up to date, without a date, when only the scheduled backups stopped", async () => {
+    ids = ["bucket"];
+    stream = GOOD;
+    await run({ bucket: "ok" });
+    outcomes.runStopped = { code: "x", at: now.toISOString(), since: now.toISOString() };
+    await live(GOOD, 3 * DAY);
+    expect(texts()).toEqual([
+      "Not working:\n\nOff-box storage: last good backup 21 Dec 2026.\n\nOther backups: Continuous copy, up to date.",
+    ]);
+  });
+
+  it.each([
+    [null, ""],
+    [0, "\n\nOther backups: Copy on the spare box, up to date."],
+  ])("calls the copy on the spare box up to date only once it says so: %j", async (lagMs, line) => {
+    ids = ["bucket"];
+    readSpare = async () => ({ lagMs, phase: "apply" });
+    await run({ bucket: "ok" });
+    outcomes.runStopped = { code: "x", at: now.toISOString(), since: now.toISOString() };
+    await live(SPARE, 3 * DAY);
+    expect(texts()).toEqual([
+      `Not working:\n\nOff-box storage: last good backup 21 Dec 2026.${line}`,
+    ]);
+  });
+
+  it("tells once of a spare box lost after a restart with nothing waiting to be sent", async () => {
+    await live(SPARE, HOUR);
+    await off(HOUR);
+    readSpare = async () => null;
+    await live(SPARE_UNREACHABLE, 4 * DAY);
+    expect(texts()).toEqual([
+      "Not working:\n\nCopy on the spare box: last good backup 21 Dec 2026.",
+    ]);
+  });
+
+  it.each([
+    ["cannot be reached", SPARE_UNREACHABLE, null, true],
+    ["answers but refuses the files", SPARE_UNREACHABLE, 0, true],
+    ["takes the files but no longer answers", SPARE, null, false],
+  ])("does not list as up to date a spare box that %s", async (_name, next, lagMs, told) => {
+    ids = ["bucket"];
+    await run({ bucket: "ok" });
+    outcomes.runStopped = { code: "x", at: now.toISOString(), since: now.toISOString() };
+    await live(SPARE, 1.5 * DAY);
+    readSpare = async () => ({ lagMs, phase: "apply" });
+    await live(next, DAY);
+    const scheduled = "Not working:\n\nOff-box storage: last good backup 21 Dec 2026.";
+    expect(texts()).toEqual([scheduled]);
+    await live(next, 2 * DAY);
+    const spare = "\n\nCopy on the spare box: last good backup 22 Dec 2026.";
+    expect(texts()).toEqual([scheduled, ...(told ? [scheduled + spare] : [])]);
+  });
+
+  it.each([
+    ["is behind", SPARE_BEHIND, " Still failing: Copy on the spare box."],
+    ["takes files again without a word from the spare box", SPARE, ""],
+    ["was switched off", OFF, ""],
+  ])(
+    "calls the copy still failing in another's back email only if it %s",
+    async (_n, next, line) => {
+      ids = ["bucket"];
+      await run({ bucket: "ok" });
+      outcomes.runStopped = { code: "x", at: now.toISOString(), since: now.toISOString() };
+      await live(SPARE, HOUR);
+      readSpare = async () => null;
+      await live(SPARE_BEHIND, 3 * DAY);
+      await live(next, 20 * 60_000);
+      delete outcomes.runStopped;
+      await run({ bucket: "ok" });
+      expect(texts().at(-1)).toBe(
+        `Working again: Off-box storage, last good backup 24 Dec 2026.${line}`,
+      );
+    },
+  );
+
+  it("says a stopped copy is back only once the spare box answers again", async () => {
+    await live(SPARE, HOUR);
+    const caughtUp = readSpare;
+    readSpare = async () => null;
+    await live(SPARE_BEHIND, 3 * DAY);
+    await live(SPARE, DAY);
+    expect(subjects()).toEqual([STOPPED]);
+    readSpare = caughtUp;
+    await live(SPARE, DAY);
+    expect(subjects()).toEqual([STOPPED, BACK]);
+  });
+
+  it("still counts as good a copy whose spare box had caught up and stops answering", async () => {
+    await live(SPARE, HOUR);
+    readSpare = async () => null;
+    await live(SPARE, 4 * DAY);
+    expect(sent).toEqual([]);
+    await live(SPARE_BEHIND, 3 * DAY);
+    expect(texts()).toEqual([
+      "Not working:\n\nCopy on the spare box: last good backup 25 Dec 2026.",
+    ]);
+  });
+
+  it("still counts as failing a copy whose spare box was behind and stops answering", async () => {
+    await live(SPARE, HOUR);
+    readSpare = async () => ({ lagMs: DAY, phase: "apply" });
+    await on(60_000);
+    readSpare = async () => null;
+    await live(SPARE, 3 * DAY);
+    expect(subjects()).toEqual([STOPPED]);
+  });
+
+  it("says nothing when the storage's check fails with nothing waiting to be sent", async () => {
+    await live(view(UNREACHABLE), 4 * DAY);
+    expect(sent).toEqual([]);
+  });
+
+  it("tells of the copy and its return whatever the scheduled backups do", async () => {
+    ids = ["bucket"];
+    isOverdue = () => false;
+    await run({ bucket: "ok" });
+    outcomes.runStopped = { code: "x", at: now.toISOString(), since: now.toISOString() };
+    await live(GOOD, HOUR);
+    await live(BEHIND, 3 * DAY);
+    await live(GOOD, HOUR);
+    expect(texts()).toEqual([
+      `${STREAM_STOPPED}last good backup 21 Dec 2026.\n\nOther backups: Off-box storage, last good backup 21 Dec 2026.`,
+      "Working again: Continuous copy, last good backup 24 Dec 2026.",
+    ]);
+  });
+
+  it("keeps the right date when the clock jumps ahead and back while it is good", async () => {
+    await live(GOOD, HOUR);
+    now = new Date(now.getTime() + 400 * DAY);
+    await live(GOOD, 2 * HOUR);
+    now = new Date(now.getTime() - 400 * DAY);
+    await live(GOOD, 2 * HOUR);
+    await live(BEHIND, 3 * DAY);
+    expect(texts()).toEqual([`${STREAM_STOPPED}last good backup 21 Dec 2026.`]);
+  });
+
+  it("says nothing when the clock is corrected while the copy starts after a closure", async () => {
+    await live(GOOD, 5 * HOUR);
+    await off(60_000);
+    await live(OPENING, 5 * 60_000, 60_000);
+    now = new Date(now.getTime() + 3 * DAY);
+    await live(OPENING, 2 * 60_000, 60_000);
+    await live(GOOD, HOUR);
+    expect(sent).toEqual([]);
+  });
+
+  it("still tells when the box started with its clock a year ahead", async () => {
+    await live(GOOD, 5 * HOUR);
+    await off(365 * DAY);
+    await live(REFUSED, 5 * 60_000, 60_000);
+    now = new Date(now.getTime() - 365 * DAY);
+    await live(REFUSED, 4 * DAY);
+    expect(subjects()).toEqual([STOPPED]);
+  });
 });
