@@ -11,6 +11,7 @@ const GATED = new Set<keyof FiscalBackend>([
   "recordVoid",
   "recordCorrection",
   "recordCredit",
+  "reissueRefusedCorrection",
 ]);
 
 /** Whether the gate holds now: on a box that files records, while the start waits or a clock set

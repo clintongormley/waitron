@@ -5,7 +5,7 @@ import { sql, type SQL, type SQLWrapper } from "drizzle-orm";
  * of it, has a submission accepted with or without errors, and neither the sale nor a replacement
  * of it has a cancellation record. A version is newest when no later alta of its sale fixes it.
  */
-function held(saleId: SQL): SQL {
+export function heldByAeat(saleId: SQL): SQL {
   return sql`exists (
     with own (id) as (
       select ${saleId}
@@ -30,7 +30,7 @@ function held(saleId: SQL): SQL {
 
 /**
  * True when `creditSaleId` is the credit of a receipt made a full invoice (`sale_reissues`) and AEAT
- * holds both the receipt it cancels and the full invoice made with it (see `held`): replacing the
+ * holds both the receipt it cancels and the full invoice made with it (see `heldByAeat`): replacing the
  * credit while AEAT lacks either would leave AEAT counting the sale zero. The replacement remedy's
  * admission (./record-remedy-corrective.ts) reads this; the Fiscal filing page's offer
  * (./filing-cases.ts) reads `bothHeld` on the reissue row it has joined.
@@ -48,5 +48,5 @@ export function receiptAndInvoiceHeld(creditSaleId: string | SQLWrapper): SQL<bo
 
 /** `receiptAndInvoiceHeld` for a `sale_reissues` row the caller has already found. */
 export function bothHeld(reissue: { originalSaleId: SQLWrapper; invoiceSaleId: SQLWrapper }): SQL {
-  return sql`(${held(sql`${reissue.originalSaleId}`)} and ${held(sql`${reissue.invoiceSaleId}`)})`;
+  return sql`(${heldByAeat(sql`${reissue.originalSaleId}`)} and ${heldByAeat(sql`${reissue.invoiceSaleId}`)})`;
 }

@@ -72,3 +72,20 @@ it("refuses a credit itself, not only through the recordSale it files with", asy
   });
   expect(recordCredit).not.toHaveBeenCalled();
 });
+
+it("refuses to issue a refused correction again, and still says which are due", async () => {
+  const reissueRefusedCorrection = vi.fn(async () => null);
+  const refusedCorrectionsDue = vi.fn(async () => ["record"]);
+  const gated = gateSeatOnStartClock(
+    { reissueRefusedCorrection, refusedCorrectionsDue } as unknown as FiscalBackend,
+    () => true,
+  );
+
+  await expect(
+    gated.reissueRefusedCorrection!({} as Transaction, {} as never),
+  ).rejects.toMatchObject({ code: "clock.unconfirmed", params: {} });
+  expect(reissueRefusedCorrection).not.toHaveBeenCalled();
+  expect(await gated.refusedCorrectionsDue!({} as Transaction, "node" as never, 1)).toEqual([
+    "record",
+  ]);
+});

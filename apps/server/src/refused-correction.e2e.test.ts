@@ -1,13 +1,16 @@
 import { randomUUID } from "node:crypto";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { expect, it, onTestFinished } from "vitest";
 import { recordCorrection } from "@waitron/core";
 import { readLiveSeriesIdTx, sales, taxpayer } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import type { VerifactuBackend } from "@waitron/fiscal-verifactu/src/backend.js";
 import { DEFAULT_SKIP_RETRY_MS, drain } from "@waitron/fiscal-verifactu/src/drain.js";
 import { FISCAL_PERMISSIONS } from "@waitron/fiscal-verifactu/src/permissions.js";
 import { mountRecordRemedies } from "@waitron/fiscal-verifactu/src/record-remedy-routes.js";
+import { repeatRemedy } from "@waitron/fiscal-verifactu/src/refused-correction.js";
+import { verifactuRecords } from "@waitron/fiscal-verifactu/src/schema/verifactu-records.js";
 import * as records from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { remedyRequestBody } from "@waitron/fiscal-verifactu/test/remedy-request.js";
 import { registerModulePermissions } from "@waitron/identity";
@@ -171,8 +174,9 @@ function standIn() {
   };
 }
 
-/** Presses Send for the refused `saleId`, on a box that can send email when `emails`. */
-async function press(saleId: string, kind = "repeat-correction", emails = false) {
+/** Presses Send for the refused `saleId`, signed in to the dashboard as `cookie`, on a box that can
+ * send email when `emails`. */
+async function askToSend(saleId: string, kind: string, emails: boolean, cookie: string) {
   const app = new Hono();
   const invoiceEmailAvailable = () => Promise.resolve(emails);
   mountRecordRemedies(
@@ -199,10 +203,15 @@ async function press(saleId: string, kind = "repeat-correction", emails = false)
   const ids = { caseRecordId: record!.id, recordId: record!.id, actionKey: randomUUID() };
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" });
   const path = "/management-api/fiscal-records/remedy";
-  const answer = await send(app, venue.adminDashboard, "POST", path, {
+  return send(app, cookie, "POST", path, {
     ...remedyRequestBody({ kind, ...ids, reason: "AEAT refused it for a future date" }),
     ...(kind === "replacement-invoice" && { operationDate: today }),
   });
+}
+
+/** Presses Send as the administrator, and it is sent. */
+async function press(saleId: string, kind = "repeat-correction", emails = false) {
+  const answer = await askToSend(saleId, kind, emails, venue.adminDashboard);
   expect(answer.status, JSON.stringify(answer.json)).toBe(200);
   return answer.json as { saleId: string; sent: "email" | "print" | null };
 }
@@ -441,5 +450,64 @@ it.each(PAPERS.flatMap((paper) => [true, false].map((emailed) => ({ paper, email
             alerts: 1,
           },
     );
+  },
+);
+
+it.each(PAPERS)(
+  "issues again by itself, in the waiter's name, what a waiter who may not press Send had filed: %s",
+  async (paper) => {
+    // Sends what earlier cases left waiting, so this stand-in holds only this bill.
+    await standIn().file();
+    const aeat = standIn();
+    await payForSalad(await printedBill(paper === "full invoice", true));
+    const first = brandSaleId(newestCorrection());
+    const documents = () => venue.db.all(sql`select id from sales`).length;
+    const before = documents();
+    await aeat.file(first);
+    expect(await aeat.holds()).toBe("49.00");
+
+    const { staffDashboard, operatorId, clock } = venue;
+    await inTx(venue, (tx) => setFreshManagementSignIn(tx, staffDashboard));
+    const refused = (permission: string) => ({
+      code: "authorization.not_permitted",
+      params: { permission },
+    });
+    const pressed = await askToSend(first, "repeat-correction", false, staffDashboard);
+    expect(pressed.json).toMatchObject(refused("fiscal.remedy"));
+    const managementSessionId = staffDashboard.split("=")[1]!;
+    const backend = venue.backend as VerifactuBackend;
+    const { nodeId } = venue.cfg;
+    const [record] = await venue.db
+      .select()
+      .from(verifactuRecords)
+      .where(eq(verifactuRecords.saleId, first));
+    const pastTheFirstCheck = inTx(venue, (tx) =>
+      repeatRemedy(backend, nodeId, { managementSessionId }).issue(tx, {
+        correctsSaleId: first,
+        target: record!,
+        clock,
+      }),
+    );
+    await expect(pastTheFirstCheck).rejects.toMatchObject(refused("sale.rectify"));
+    expect(documents()).toBe(before);
+
+    const byItself = () =>
+      inTx(venue, (tx) =>
+        backend.reissueRefusedCorrection(tx, {
+          nodeId,
+          recordId: record!.id,
+          upToPosition: Number.MAX_SAFE_INTEGER,
+          clock,
+          requireWritable: () => {},
+        }),
+      );
+    const issued = await byItself();
+    expect(issued).toMatchObject({ replacedSaleId: first, personId: operatorId });
+    const [sale] = await venue.db.select().from(sales).where(eq(sales.id, issued!.saleId));
+    expect(sale!.authorizedBy).toBe(operatorId);
+    expect(await byItself()).toBeNull();
+    expect(documents()).toBe(before + 1);
+    await aeat.file();
+    expect(await aeat.holds()).toBe("37.00");
   },
 );

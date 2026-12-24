@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -22,22 +22,24 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { hashPin, registerModulePermissions, startManagementSession } from "@waitron/identity";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { deviceOrigin, seriesId, workingOrderId, type SaleId } from "@waitron/shared";
-import { appendCorrection } from "../test/drain-fixtures.js";
+import { appendCancellation, appendCorrection } from "../test/drain-fixtures.js";
 import { setFreshManagementSignIn } from "../test/fresh-management-sign-in.js";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
+import { seedFixtureSif } from "../test/sif-fixture.js";
 import { acceptedByAeat, saleInput, steadyClock } from "../test/write-path-fixtures.js";
 import { VerifactuBackend } from "./backend.js";
-import { openFilingCase } from "./filing-cases.js";
+import { openFilingCase, recordCaseEvent } from "./filing-cases.js";
 import { readFilingOverview } from "./filing-overview.js";
 import { FISCAL_PERMISSIONS } from "./permissions.js";
 import { putRightFor } from "./put-right.js";
 import type { RemedyPolicy } from "./record-remedy.js";
 import { mountRecordRemedies } from "./record-remedy-routes.js";
 import { refuseReopenedBillOf } from "./reopened-bill-refusal.js";
+import { verifactuIdentities } from "./schema/verifactu-identities.js";
 import { verifactuRecords } from "./schema/verifactu-records.js";
 import { verifactuSubmissions } from "./schema/verifactu-submissions.js";
 import { placedBill, reopenBill } from "./testing/reopened-bill-fixture.js";
-import { seedNode, type SeededNode } from "./testing/seed.js";
+import { seedNode, TEST_NIF, type SeededNode } from "./testing/seed.js";
 import { verifyChain } from "./verify.js";
 
 const suite = useVenueDb({ migrations: TEST_MIGRATIONS });
@@ -557,5 +559,243 @@ describe("a bill whose refused document was replaced", () => {
 
     await closeBill(billId);
     await expect(check()).resolves.toBeUndefined();
+  });
+});
+
+describe("issuing a refused correction again by itself", () => {
+  const EVERY = Number.MAX_SAFE_INTEGER;
+  const due = (upToPosition = EVERY) =>
+    withTransaction(suite.db, (tx) => backend.refusedCorrectionsDue(tx, node.nodeId, upToPosition));
+  const byItself = (recordId: string, upToPosition = EVERY, requireWritable = () => {}) =>
+    withTransaction(suite.db, (tx) =>
+      backend.reissueRefusedCorrection(tx, {
+        nodeId: node.nodeId,
+        recordId,
+        upToPosition,
+        clock: clockAt(TODAY),
+        requireWritable,
+      }),
+    );
+  const filed = () =>
+    Promise.all([suite.db.select().from(verifactuRecords), suite.db.select().from(sales)]);
+
+  async function isHeldBack(recordId: string, upToPosition?: number) {
+    const before = await filed();
+    expect(await due(upToPosition)).toEqual([]);
+    expect(await byItself(recordId, upToPosition)).toBeNull();
+    expect(await filed()).toEqual(before);
+  }
+
+  const answered = async (saleId: SaleId, set: Partial<typeof verifactuSubmissions.$inferInsert>) =>
+    suite.db
+      .update(verifactuSubmissions)
+      .set(set)
+      .where(eq(verifactuSubmissions.registroId, (await recordOf(saleId)).id));
+
+  /** One coffee off a receipt AEAT holds, dated tomorrow and refused. */
+  async function refusedChange() {
+    const billId = await placedBill(suite.db, node);
+    const billed = await invoice({ billId });
+    const first = await takeOff(billed, 1, TOMORROW);
+    return { billId, billed, first, recordId: await refused(first) };
+  }
+  type Refused = Awaited<ReturnType<typeof refusedChange>>;
+
+  it("files one as a person's Send would, in the name on the refused one, and says what it issued", async () => {
+    const { first, recordId } = await refusedChange();
+    expect(await due()).toEqual([recordId]);
+
+    const issued = await byItself(recordId);
+
+    const [sale] = await suite.db.select().from(sales).where(eq(sales.repeatsSaleId, first));
+    expect(issued).toEqual({ saleId: sale!.id, replacedSaleId: first, personId });
+    expect(sale).toMatchObject({ authorizedBy: personId, total: 0, restatedTotal: 605 });
+    const record = await recordOf(sale!.id);
+    expect(record).toMatchObject({
+      tipoRectificativa: "S",
+      fechaExpedicionFactura: "2026-03-01",
+      importeTotal: "6.05",
+      facturasRectificadas: await names(first),
+    });
+    const [filingCase] = await suite.db
+      .select()
+      .from(verifactuSubmissions)
+      .where(eq(verifactuSubmissions.registroId, recordId));
+    expect(filingCase).toMatchObject({ caseResolvedBy: personId, caseRemedyRegistroId: record.id });
+    await isHeldBack(recordId);
+  });
+
+  it.each<[string, (facts: Refused) => Promise<unknown>]>([
+    ["AEAT refused it with another code", ({ first }) => answered(first, { codigoError: "1100" })],
+    [
+      "its case is closed",
+      ({ recordId }) =>
+        withTransaction(suite.db, (tx) =>
+          recordCaseEvent(tx, {
+            caseRegistroId: recordId,
+            actionKey: "closed",
+            kind: "resolved",
+            personId,
+            action: "{}",
+            now: TODAY,
+          }),
+        ),
+    ],
+    [
+      "the box has opened a new installation since",
+      () =>
+        withTransaction(suite.db, (tx) =>
+          seedFixtureSif(tx, {
+            nodeId: node.nodeId,
+            nif: TEST_NIF,
+            idSistemaInformatico: "WT",
+          }),
+        ),
+    ],
+    [
+      "the box has no installation open",
+      () => suite.db.update(verifactuIdentities).set({ revocadoEn: TODAY }),
+    ],
+    ["nobody's name is on it", ({ first }) => withoutName(first)],
+    ["AEAT has not answered the bill", ({ billed }) => answered(billed, { estado: "pendiente" })],
+    ["AEAT refused the bill", ({ billed }) => answered(billed, { estado: "rechazado" })],
+    [
+      "the bill is cancelled",
+      async ({ billed }) => appendCancellation(suite.db, (await recordOf(billed)).id, 3),
+    ],
+    [
+      "the bill is open",
+      ({ billId, first }) => reopenBill(suite.db, { billId, versionId: first, staffId: personId }),
+    ],
+    [
+      "it was issued again already",
+      ({ billed, first }) =>
+        takeOff(billed, 1, TODAY, { repeats: first, total: "0.00", lines: [] }),
+    ],
+    [
+      "AEAT may hold another record of it",
+      ({ recordId }) => appendCorrection(suite.db, recordId, 3),
+    ],
+  ])("is held back when %s", async (_, change) => {
+    const facts = await refusedChange();
+    expect(await due()).toEqual([facts.recordId]);
+    await change(facts);
+    await isHeldBack(facts.recordId);
+  });
+
+  /** Takes the name off a stored sale, which the append-only trigger otherwise refuses. */
+  async function withoutName(saleId: SaleId) {
+    const triggers = suite.db.all<{ name: string; sql: string }>(
+      sql`select name, sql from sqlite_master where type = 'trigger' and tbl_name = 'sales'`,
+    );
+    for (const { name } of triggers) suite.db.run(sql.raw(`drop trigger "${name}"`));
+    try {
+      await suite.db.update(sales).set({ authorizedBy: null }).where(eq(sales.id, saleId));
+    } finally {
+      for (const trigger of triggers) suite.db.run(sql.raw(trigger.sql));
+    }
+  }
+
+  it("is held back when its case was opened for something else before AEAT refused it", async () => {
+    const first = await takeOff(await invoice(), 1, TOMORROW);
+    const { id } = await recordOf(first);
+    await withTransaction(suite.db, (tx) =>
+      openFilingCase(tx, {
+        registroId: id,
+        cause: "fiscal.huella_divergente",
+        evidence: { codigo: 1112, mensaje: null, csv: null },
+        now: TODAY,
+      }),
+    );
+    await refused(first);
+    await isHeldBack(id);
+  });
+
+  it("reaches only refusals up to the position asked for, oldest first", async () => {
+    const one = await refusedChange();
+    const two = await refusedChange();
+    const position = (await recordOf(one.first)).secuencia;
+    await isHeldBack(one.recordId, position - 1);
+    expect(await due(position)).toEqual([one.recordId]);
+    expect(await due()).toEqual([one.recordId, two.recordId]);
+    expect(await byItself(two.recordId, position)).toBeNull();
+  });
+
+  it("never issues one a third time when AEAT refuses the new one too", async () => {
+    const { recordId } = await refusedChange();
+    const again = (await byItself(recordId))!.saleId as SaleId;
+    const secondRecord = await refused(again);
+    await isHeldBack(secondRecord);
+    await isHeldBack(recordId);
+    expect((await repeat(again)).sale.repeatsSaleId).toBe(again);
+  });
+
+  it("waits for a refused bill to be put right and accepted, then follows once", async () => {
+    const { billed, first, recordId } = await refusedChange();
+    const billRecord = await refused(billed);
+    await isHeldBack(recordId);
+    const res = await send(billRecord, {
+      kind: "replacement-invoice",
+      operationDate: "2026-02-28",
+    });
+    const { saleId: replacement } = (await res.json()) as { saleId: SaleId };
+    await isHeldBack(recordId);
+    await acceptedByAeat(suite.db, replacement);
+
+    expect(await due()).toEqual([recordId]);
+    const issued = await byItself(recordId);
+    expect(await recordOf(issued!.saleId)).toMatchObject({
+      tipoRectificativa: "I",
+      importeTotal: "-6.05",
+      facturasRectificadas: await names(first),
+    });
+    await isHeldBack(recordId);
+  });
+
+  it("has nothing left to say of a customer's fix once the bill's replacement names that customer", async () => {
+    const billed = await invoice({ full: true });
+    const recordId = await refused(await rename(billed, TOMORROW));
+    expect(await due()).toEqual([recordId]);
+    await replaceBill(billed);
+    await isHeldBack(recordId);
+  });
+
+  it.each(["the bill itself", "the bill's replacement"])(
+    "waits while the bill is open, then follows, when the correction is of %s",
+    async (corrected) => {
+      const billId = await placedBill(suite.db, node);
+      const billed = await invoice({ billId });
+      const target = corrected === "the bill itself" ? billed : await replaceBill(billed);
+      const first = await takeOff(target, 1, TOMORROW);
+      const recordId = await refused(first);
+      await reopenBill(suite.db, { billId, versionId: first, staffId: personId });
+      await refuses(recordId, "bill.reopened", 409);
+      await isHeldBack(recordId);
+      await suite.db
+        .update(billReopenings)
+        .set({ closedAt: TODAY.toISOString(), closedHow: "unchanged" });
+      expect(await due()).toEqual([recordId]);
+      expect(await byItself(recordId)).not.toBeNull();
+    },
+  );
+
+  it("files nothing on a box that may not write, and leaves it due", async () => {
+    const { recordId } = await refusedChange();
+    const before = await filed();
+    const refuse = () => {
+      throw new Error("not the primary");
+    };
+    await expect(byItself(recordId, EVERY, refuse)).rejects.toThrow("not the primary");
+    expect(await filed()).toEqual(before);
+    expect(await due()).toEqual([recordId]);
+  });
+
+  it.each([
+    { personId: "someone" },
+    { asFirstAuthorised: true },
+    { authz: { asFirstAuthorised: true } },
+  ])("cannot be asked for by a request: %o", async (extra) => {
+    const { recordId } = await refusedChange();
+    await refuses(recordId, "fiscal.remedy_request_invalid", 400, extra);
   });
 });

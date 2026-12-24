@@ -288,9 +288,13 @@ describe("recordCorrection — a refused correction issued again", () => {
     const billId = await bill();
     const named = await stored(await takeOff(billId, "-10.00", "-9.09"));
     const unnamed = randomUUID() as SaleId;
-    await suite.db
-      .insert(sales)
-      .values({ ...named, id: unnamed, invoiceNumber: 99, restatesSaleId: named.id, authorizedBy: null });
+    await suite.db.insert(sales).values({
+      ...named,
+      id: unnamed,
+      invoiceNumber: 99,
+      restatesSaleId: named.id,
+      authorizedBy: null,
+    });
     const before = await suite.db.select().from(sales);
 
     const authz = { asFirstAuthorised: true } as const;
