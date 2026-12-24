@@ -1,3 +1,6 @@
+import { createAdjustmentReason } from "@waitron/adjustments";
+import { REASONS } from "./testing/adjustment-venue.js";
+import { cutDownOn, writtenAsItStood } from "./testing/bill-discounts.js";
 import { setRoutingCell } from "@waitron/venue-service";
 import { attachedPrinter } from "./testing/working-order.test-support.js";
 import { settlePendingBillPayments } from "./bill-payments-loop.js";
@@ -591,4 +594,51 @@ it("allows payment for a table course already sent on hold", async () => {
     billShare("cash", "18.00"),
   );
   expect(pay.json).toMatchObject({ outcome: "received" });
+});
+
+it("recovers a guest-funded counter receipt with a discount cut down to the dish price", async () => {
+  const id = randomUUID();
+  const fiscal = { ...deps(), admission: testTradingAdmission() };
+  const { zoneId } = await inTx(venue, (tx) =>
+    offerProducts(tx, { zone: "counter", paidWhen: "ticket_then_pay" }),
+  );
+  await parkOrder(fiscal, venue.cfg, {
+    id,
+    zoneId,
+    operatorId: venue.operatorId,
+    lines: ["Tarta", "Steak"].map((name) => ({ menuItemId: venue.offerFor(name), quantity: "1" })),
+  });
+  await placeOrder(fiscal, venue.cfg, id, venue.operatorId);
+  const reason = await inTx(venue, (tx) => createAdjustmentReason(tx, REASONS.complaint));
+  const discountId = await cutDownOn(
+    venue,
+    { staffId: venue.operatorId, reasonId: { complaint: reason.id } },
+    id,
+  );
+  await inTx(venue, (tx) =>
+    tx.insert(billPayments).values({
+      workingOrderId: id,
+      submissionId: randomUUID(),
+      fingerprint: "paid",
+      kind: "contribution",
+      method: "card",
+      applied: 2500,
+      tip: 0,
+      state: "received",
+      receivedAt: new Date().toISOString(),
+      requestedBy: null,
+      source: "customer",
+      deviceId: null,
+    }),
+  );
+  const recovery = await settlePendingBillPayments({
+    ...fiscal,
+    cfg: venue.cfg,
+    counterReceipts: { due: true },
+  });
+  expect(recovery.errors).toEqual([]);
+  expect(fiscalRecordCount(venue, id)).toBe(1);
+  expect(await writtenAsItStood(venue, id)).toMatchObject([
+    { data: { discountId, why: "cut_down", takes: "18.00" } },
+  ]);
 });

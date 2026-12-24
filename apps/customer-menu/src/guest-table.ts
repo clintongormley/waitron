@@ -32,6 +32,7 @@ export interface GuestTable {
     payments?: import("./table-checkout.js").PhonePayment[];
     tips?: { percents: number[] } | null;
     printed?: boolean;
+    readerPending?: boolean;
     owed?: string;
     paid?: string;
     waiting?: string;

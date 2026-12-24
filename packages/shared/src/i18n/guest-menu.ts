@@ -49,6 +49,9 @@ calling|Calling a waiter|Llamando a un camarero|S’està cridant un cambrer|Cha
 coming|A waiter is on the way|Un camarero va de camino|Un cambrer ve de camí|Un camareiro vai de camiño
 pay.payment.in_progress|Another payment is in progress.|Hay otro pago en curso.|Hi ha un altre pagament en curs.|Hai outro pagamento en curso.
 pay.payment.amount_changed|The amount due has changed.|El importe pendiente ha cambiado.|L’import pendent ha canviat.|O importe pendente cambiou.
+pay.clock.unconfirmed|The restaurant’s clock hasn’t been confirmed.|No se ha confirmado la hora del restaurante.|No s’ha confirmat l’hora del restaurant.|Non se confirmou a hora do restaurante.
+pay.advance.correction_open|A payment on this bill is being corrected.|Se está corrigiendo un pago de esta cuenta.|S’està corregint un pagament d’aquest compte.|Estase corrixindo un pagamento desta conta.
+pay.sale.total_exceeds_simplified_limit|This bill exceeds the limit for a simplified invoice.|Esta cuenta supera el límite para una factura simplificada.|Aquest compte supera el límit per a una factura simplificada.|Esta conta supera o límite para unha factura simplificada.
 pay.bill.closed|This bill is closed.|Esta cuenta está cerrada.|Aquest compte està tancat.|Esta conta está pechada.
 pay.bill.refund_in_progress|A refund is in progress.|Hay un reembolso en curso.|Hi ha un reemborsament en curs.|Hai un reembolso en curso.
 pay.invoice_delivery.email_unavailable|We can’t email the receipt.|No podemos enviar el recibo por correo electrónico.|No podem enviar el rebut per correu electrònic.|Non podemos enviar o recibo por correo electrónico.
@@ -65,7 +68,7 @@ anotherAmount|Another amount|Otro importe|Un altre import|Outro importe
 amount|Amount|Importe|Import|Importe
 remaining|Still to pay|Queda por pagar|Pendent de pagar|Por pagar
 receipt|Your receipt|Tu recibo|El teu rebut|O teu recibo
-afterPayment|Still to pay after this|Quedará por pagar|Pendent després d'aquest pagament|Por pagar despois deste pagamento
+afterPayment|Still to pay after this|Quedará por pagar|Pendent després d’aquest pagament|Por pagar despois deste pagamento
 toPay|{price} to pay|{price} por pagar|{price} per pagar|{price} por pagar
 backToPay|Back to Pay|Volver a Pagar|Torna a Paga|Volver a Pagar
 paidAmount|Paid {price}|Pagado {price}|Pagat {price}|Pagado {price}
@@ -78,13 +81,12 @@ pay.payment.receipt_needed|The last payment needs a receipt.|El último pago req
 pay.bill.tip_not_allowed|Tips aren’t available.|No se admiten propinas.|No s’admeten propines.|Non se admiten propinas.
 everything|Everything|Todo|Tot|Todo
 cardDeclined|The payment didn't go through|El pago no se ha completado|El pagament no s’ha completat|Non se completou o pagamento
-amountRequired|Amount is required.|Falta el importe.|Falta l'import.|Falta o importe.
+amountRequired|Amount is required.|Falta el importe.|Falta l’import.|Falta o importe.
 invalidAmount|Invalid amount.|Importe no válido.|Import no vàlid.|Importe non válido.
 aboveBalance|That is more than is still to pay.|Es más de lo que queda por pagar.|És més del que queda per pagar.|É máis do que queda por pagar.
 emailRequired|Email is required.|Falta el correo electrónico.|Falta el correu electrònic.|Falta o correo electrónico.
 invalidEmail|Invalid email address.|Correo electrónico no válido.|Correu electrònic no vàlid.|Correo electrónico non válido.
 receiptEmail|Email, for your receipt|Correo electrónico para el recibo|Correu electrònic per al rebut|Correo electrónico para o recibo
-back|Back|Volver|Torna|Volver
 askBill|Ask for the bill|Pedir la cuenta|Demana el compte|Pedir a conta
 billPrinted|The bill has been printed.|Se ha impreso la cuenta.|S’ha imprès el compte.|Imprimiuse a conta.
 requestedBill|Bill requested|Cuenta pedida|Compte demanat|Conta pedida

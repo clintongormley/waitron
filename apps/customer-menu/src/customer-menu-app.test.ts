@@ -5223,6 +5223,7 @@ it("reload resumes the same payment and Back stops only this table checkout", as
         ...label,
         ...emptyBill,
         printed,
+        readerPending: waiting === "2.00",
         tips: refused ? null : { percents: [12.5] },
         payments: waiting === "1.00" ? [{ paymentId, state: "waiting" }] : [],
         paid: "0.00",
@@ -5290,6 +5291,9 @@ it("reload resumes the same payment and Back stops only this table checkout", as
   await expect.element(page.getByText("Another payment is in progress.")).toBeVisible();
   expect(page.getByRole("alert").element().getAttribute("slot")).toBe("message");
   expect(JSON.parse(firstBody)).toMatchObject({ table: { toBill: "6.00", tip: "0.75" } });
+  waiting = "2.00";
+  await vi.advanceTimersByTimeAsync(10000);
+  await expect.element(button("Pay €6.00"), { timeout: 1500 }).not.toBeInTheDocument();
   waiting = "3.00";
   await vi.advanceTimersByTimeAsync(10000);
   await expect.element(button("Pay €6.00"), { timeout: 1500 }).toBeVisible();
@@ -5341,7 +5345,7 @@ it("reload resumes the same payment and Back stops only this table checkout", as
   expect(starts).toHaveLength(2);
 });
 
-const returns = ["paid", "waiting", "part", "last amount"];
+const returns = ["paid", "waiting", "part", "last amount", "refunded", "stopped"];
 it.each(returns)("returns from the card page once (%s)", async (state) => {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
   onTestFinished(() => {
@@ -5395,7 +5399,7 @@ it.each(returns)("returns from the card page once (%s)", async (state) => {
         payments: charges.length ? [{ paymentId, state: result }] : [],
         paid: "0.00",
         waiting: "0.00",
-        owed: charges.length ? (part ? "3.50" : "0.00") : owed,
+        owed: charges.length && result === "paid" ? (part ? "3.50" : "0.00") : owed,
         total: "6.00",
       },
     });
@@ -5410,6 +5414,7 @@ it.each(returns)("returns from the card page once (%s)", async (state) => {
       undefined,
       { order },
     );
+  if (state === "paid") await page.viewport(390, 844);
   const main = open();
   await page.getByRole("tab", { name: "Our order" }).click();
   const button = (name: string) => page.getByRole("button", { name, exact: true });
@@ -5495,6 +5500,7 @@ it.each(returns)("returns from the card page once (%s)", async (state) => {
           .matches(":required"),
       ).toBe(true);
       await expect.element(page.getByRole("heading", { name: "Your receipt" })).toBeVisible();
+      expect(document.documentElement.scrollHeight).toBeLessThanOrEqual(innerHeight);
       await page
         .getByRole("group", { name: "Add a tip?" })
         .getByRole("button", { name: "10%", exact: true })
@@ -5538,7 +5544,14 @@ it.each(returns)("returns from the card page once (%s)", async (state) => {
         }),
       )
       .toBeVisible();
-  else {
+  else if (result === "refunded" || result === "stopped") {
+    await expect
+      .element(page.getByText(result === "refunded" ? "Payment refunded" : "Payment cancelled"), {
+        timeout: 1500,
+      })
+      .toBeVisible();
+    await expect.element(button("Pay €6.00")).toBeVisible();
+  } else {
     await expect
       .element(page.getByRole("link", { name: "Pay" }))
       .toHaveAttribute("href", "#en/card");

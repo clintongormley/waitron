@@ -375,6 +375,11 @@ export const customerMenuPageStyles = [
       gap: var(--wt-space-3);
       font-variant-numeric: tabular-nums;
     }
+    .detail.guest-order {
+      margin-block-start: 0;
+      padding-block-start: var(--wt-space-4);
+      box-sizing: border-box;
+    }
     .guest-order .amount-pay-remainder {
       display: flex;
       justify-content: space-between;

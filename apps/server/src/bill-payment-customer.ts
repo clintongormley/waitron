@@ -11,7 +11,7 @@ import type { DeviceRequestConfig, TradingContext } from "./trading-context.js";
 
 export interface CustomerPaymentConfig extends TradingContext {
   origin: { source: "customer"; deviceId: null };
-  /** A guest editing a dish has no new payment or delivery choice. */
+  /** Guest edits and recovery can close a bill without a new payment. */
   customerPayment: PaymentRow | null;
 }
 
@@ -23,7 +23,7 @@ export async function deliverCustomerReceipt(
 ) {
   const payment = cfg.customerPayment;
   if (!payment && (await reserveStagedInvoiceDelivery(tx, saleId)) === true) return;
-  if (!payment) {
+  if (!payment || payment.receiptEmail === null) {
     const previous = await tx.get<{ id: string; recipient: string | null }>(sql`
       SELECT b.id, d.recipient FROM sale_lines l
       JOIN bill_advances a ON a.advance_sale_id = l.deducts_sale_id
@@ -40,8 +40,6 @@ export async function deliverCustomerReceipt(
         personId: null,
         recipient: previous.recipient,
       });
-  }
-  if (!payment || payment.receiptEmail === null)
     return printOnDepartmentReceiptPrinter(
       tx,
       deps,
@@ -49,6 +47,7 @@ export async function deliverCustomerReceipt(
       saleId,
       null,
     );
+  }
   await reserveInvoiceDelivery(tx, saleId, {
     medium: "email",
     requestKey: payment.id,

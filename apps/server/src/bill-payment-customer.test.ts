@@ -71,7 +71,7 @@ async function checkout({
   } = await (cash ? seatedWith : seatedHeldWith)(venue, "Octopus", ...extra);
   if (cash) await takeCashContribution(venue, workingOrderId, "3.50", ownReceipt);
   await inTx(venue, (tx) =>
-    seedVenueSettings(tx, { defaultContentLanguage: "es", contentLanguages: ["es", "ca"] }),
+    seedVenueSettings(tx, { defaultContentLanguage: "es", contentLanguages: ["es", "ca", "gl"] }),
   );
   const openings = await db.select().from(drawerOpens);
   const { ring, pass } = await scanTable(db, tableId);
@@ -131,6 +131,37 @@ it.each(["advance", "final"])("emails one %s guest receipt", async (choice) => {
     { saleId: sale!.id, medium: "email", recipient: request.receiptEmail, status: "queued" },
   ]);
 });
+
+it("emails the closing receipt to the last deducted payer when a no-receipt part finishes last", async () => {
+  const { db, request, tableId, pay } = await checkout({ cash: false });
+  request.what = "amount";
+  request.applied = decimal("8.00");
+  request.receiptEmail = null;
+  expect(
+    await pay(async () => {
+      request.visit.pass = (await scanTable(db, tableId)).pass;
+      request.submissionId = randomUUID();
+      request.applied = decimal("12.00");
+      request.receiptEmail = "last@example.org";
+      expect(await pay()).toEqual({ state: "paid" });
+    }),
+  ).toEqual({ state: "paid" });
+  const [dish] = await db.select().from(saleLines).where(eq(saleLines.name, "Octopus"));
+  const emails = await db.select().from(invoiceDeliveries);
+  expect(emails.filter((d) => d.saleId === dish!.saleId)).toMatchObject([
+    { medium: "email", recipient: "last@example.org", status: "queued" },
+  ]);
+});
+
+it.each(["ca", "gl"])(
+  "uses the phone's short language code for the emailed receipt (%s)",
+  async (language) => {
+    const { db, request, pay } = await checkout();
+    request.visit.language = language;
+    expect(await pay()).toEqual({ state: "paid" });
+    expect(await db.select().from(sales)).toMatchObject([{ locale: language + "-ES" }]);
+  },
+);
 
 it.each(["phone", "cash", "email", "two emails", "open correction"])(
   "issues the bill once after a guest cancels dessert (%s)",

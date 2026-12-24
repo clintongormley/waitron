@@ -1,3 +1,4 @@
+import { readOfferedReceiptLanguages } from "./venue-locale.js";
 import { reopenedColumn } from "./reopened-party-guard.js";
 import { refusePaymentInFlight } from "./working-order-edit-state.js";
 import { storeSentReceiptLanguage } from "./till-sale.js";
@@ -41,6 +42,7 @@ import {
 } from "@waitron/payments";
 import {
   AppError,
+  matchLanguage,
   hasCode,
   decimal,
   centsToDecimal,
@@ -199,7 +201,13 @@ export async function reserveOnlinePayment(
       }
       if (visit) {
         await refusePaymentInFlight(tx, [workingOrderId], "fixed-online-allowed");
-        await storeSentReceiptLanguage(tx, workingOrderId, order!, visit.language);
+        if (visit.language)
+          await storeSentReceiptLanguage(
+            tx,
+            workingOrderId,
+            order!,
+            matchLanguage([visit.language], await readOfferedReceiptLanguages(tx)),
+          );
       }
       await checkIssuable(
         tx,
@@ -281,7 +289,24 @@ export async function startOnlinePayment(
   provider: PolledPaymentProvider,
   publicOrigin: string,
 ) {
-  const reservation = await answerWithin(reserveOnlinePayment(deps, cfg, request), SAVE_MS, null);
+  const reservation = await answerWithin(
+    reserveOnlinePayment(deps, cfg, request),
+    SAVE_MS,
+    null,
+  ).catch((error: unknown) => {
+    // Only a refusal before checkout can free the phone to submit a new payment.
+    if (
+      request.visit &&
+      error instanceof AppError &&
+      [
+        "clock.unconfirmed",
+        "advance.correction_open",
+        "sale.total_exceeds_simplified_limit",
+      ].includes(error.code)
+    )
+      throw new GuestPaymentRefusal(409, error.code);
+    throw error;
+  });
   if (!reservation) return null;
   const { paymentRef, created } = reservation;
   const redirectUrl = publicOrigin && new URL("/_order/back/" + paymentRef, publicOrigin).href;

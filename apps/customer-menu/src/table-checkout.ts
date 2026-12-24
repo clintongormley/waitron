@@ -106,8 +106,11 @@ export class TableCheckout {
       }
       this.failure = "";
       const state = attempt.payment!.state;
-      if (state === "stopped" || state === "refunded") this.clear();
-      else {
+      if (state === "stopped" || state === "refunded") {
+        this.clear();
+        this.refusedBill = attempt.billId;
+        this.failure = state === "refunded" ? "paymentRefunded" : "paymentStopped";
+      } else {
         sessionStorage.setItem(this.key, JSON.stringify(attempt));
         const current = attempt.payment!;
         if (!payment?.payUrl && current.payUrl && state === "waiting" && !attempt.stop) {
@@ -156,7 +159,13 @@ export class TableCheckout {
     this.latest = bill;
     if (this.bill && !this.attempt) {
       const previous = this.bill;
-      if (!bill || bill.printed || bill.billId !== previous.billId || !Number(bill.owed)) {
+      if (
+        !bill ||
+        bill.readerPending ||
+        bill.printed ||
+        bill.billId !== previous.billId ||
+        !Number(bill.owed)
+      ) {
         this.clear();
       } else {
         if (this.rate !== null && !bill.tips) {
@@ -188,6 +197,7 @@ export class TableCheckout {
     if (
       !this.key ||
       !bill ||
+      bill.readerPending ||
       !Number(bill.owed) ||
       this.bill ||
       this.attempt ||

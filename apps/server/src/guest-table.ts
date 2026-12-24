@@ -186,6 +186,9 @@ export async function guestBillBalance(
       (status === "open" && !!saleId && (await isReopenedIn(tx, null, billId))),
     paid: received,
     waiting: reserved,
+    ...(payments.some((p) => p.state === "pending" && p.entry !== "online") && {
+      readerPending: true,
+    }),
     owed: outstanding,
     tips: doc.tipsEnabled ? { percents: doc.tipRates.map(Number) } : null,
     split: null,

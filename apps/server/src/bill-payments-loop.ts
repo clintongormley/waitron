@@ -282,7 +282,7 @@ export async function settlePendingBillPayments(
                     },
                     billId,
                     undefined,
-                    { datedByLatestAcceptance: true },
+                    { datedByLatestAcceptance: true, unattended: true },
                   );
                   return;
                 }

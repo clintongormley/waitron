@@ -11,7 +11,7 @@ import { billPayments, deviceProfiles, floorZones } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { payments } from "@waitron/payments";
-import { decimal } from "@waitron/shared";
+import { AppError, decimal } from "@waitron/shared";
 import {
   cashPayment,
   send,
@@ -156,6 +156,23 @@ async function checkout(toBill = "20.00", tip = "0.00") {
   } as const;
   return { db, venue, tableId, billId, partyId, payer, write, origin, press, page, initiate };
 }
+
+it.each([
+  new AppError("clock.unconfirmed", {}),
+  new AppError("advance.correction_open", {
+    workingOrderId: randomUUID(),
+    saleId: randomUUID(),
+    invoiceNumber: "1",
+  }),
+  new AppError("sale.total_exceeds_simplified_limit", { total: "20.00", limit: "10.00" }),
+])("returns a definite refusal before reserving a phone payment ($code)", async (error) => {
+  const { venue, payer, press, write, origin, initiate, db } = await checkout();
+  const gate = vi.spyOn(venue.backend, "refuseUntilRecordable").mockRejectedValueOnce(error);
+  const reply = await write(payer.pass, press, origin).finally(() => gate.mockRestore());
+  expect(reply).toEqual({ status: 409, error: { code: error.code, params: {} } });
+  expect(initiate).not.toHaveBeenCalled();
+  expect(await db.select().from(billPayments)).toEqual([]);
+});
 
 it("two phones reserve only the food still owed after cash and a pending tip", async () => {
   const { db, venue, tableId, billId, payer, write, origin, press, initiate, page } =
