@@ -23,7 +23,7 @@
 1. Extend `bill-payments-loop.test.ts` using its scheduledPayment fixture and use `collection-cancel.test.ts` for refund checks. Pass `cancelCollectionId` through preview and write. In `collection-cancel.ts` match the order to the settled sale and require one refund of the full tender including any tip on the original SumUp card, with one correction for the sale excluding the tip. Derive both amounts on the box and test a tipped payment. Refuse altered terms, unpaid or collected orders, reserved or refunded money and an active late refund even on another payment for this order (`packages/payments/src/store.ts:838–875`).
 2. Keep person, profile, zone, reason, PIN, clock and filing checks. In `give-back-reader.ts:176–209` recheck eligibility, open the correction, reserve the refund, claim `cancelledAt` once and stop kitchen work together. A refused supervisor check commits nothing. Test both outcomes against handover, Start now and timed release. Cancellation frees the place, removes all three listings, blocks release and handover and tells the kitchen only about sent dishes.
 3. Send after commit. Lose the reply and restart through `tender-refund-recovery.ts`. Return the saved result for an authorised repeat and reject a fresh attempt. Assert one refund, staff requester and approver, one correction to zero only after confirmation and one email to the collection address even with a printer. On delay or decline keep the order cancelled and show the actual refund outcome.
-4. In `apps/till/src/screens/till-counter-floor.test.ts` and `widgets/give-back-dialog.test.ts` exercise all three lists, ordinary counter orders unchanged, Stop without a write, approval, refusal, pending and success. Watch each focused test fail before the change and pass after. Send lane P phone and wide pictures in both themes, in English, Spanish and Galician.
+4. In `apps/till/src/till-app-counter-move-station.test.ts` and `widgets/give-back-dialog.test.ts` exercise all three lists, ordinary counter orders unchanged, Stop without a write, approval, refusal, pending and success. Watch each focused test fail before the change and pass after. Send lane P phone and wide pictures in both themes, in English, Spanish and Galician.
 
 5. Extend `overpaidBillAlertSource` and the order link allowlist in `alert-format.ts:145` for `bill.collection_refund_owed`. Show one ongoing row per cancelled collection from its first failed tender refund (`failedAt`) while money remains due. Count only that sale’s tender less completed tender refunds including tips. Exclude late bill payments. Test a late payment alongside a decline, initial pending without this row and a retry or partial repayment keeping the balance visible. No dismissal or new storage.
 6. The bell row states cancellation, order number and amount owed. Test the Dashboard link in `dashboard-app.test.ts`. Orders still shows Paid (`orders-list.ts:125`). Explain in the guide how staff use the number in Find on the till. Test decline → Find → ordinary full refund → emailed correction to zero and alert gone. Check a recorded manual repayment clears the same balance.
@@ -70,7 +70,12 @@ files:
 - apps/till/src/api/give-back-types.ts
 - apps/till/src/screens/counter-paid-order.ts
 - apps/till/src/screens/found-bill-opening.ts
-- apps/till/src/screens/till-counter-floor.test.ts
+- apps/till/src/screens/found-bill-refresh.ts
+- apps/till/src/screens/till-document-delivery.ts
+- apps/till/src/till-navigation.ts
+- apps/till/src/widgets/table-party-actions.ts
+- apps/till/src/widgets/give-back-read.ts
+- apps/till/src/till-app-counter-move-station.test.ts
 - apps/till/src/widgets/give-back-dialog.ts
 - apps/till/src/widgets/give-back-dialog.test.ts
 - apps/till/src/widgets/give-back-draft.ts

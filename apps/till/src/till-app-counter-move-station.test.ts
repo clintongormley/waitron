@@ -1,3 +1,10 @@
+import { invoiceOf } from "../test/bill-pay-app.js";
+import {
+  CARD,
+  VIEW,
+  fakeGiveBackApi,
+  refundBackButton,
+} from "./widgets/give-back-dialog.test-helpers.js";
 import { appRefusals } from "../test/order-refusal.js";
 import { TABLE_REQUEST_LIMIT_MS } from "./state/draft-sync.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
@@ -1194,4 +1201,61 @@ it("returns to the list when Start now finishes during a retry of the dishes", a
   pending.answer();
   await flush(el);
   expect(root.querySelector("till-counter-floor")).toBeTruthy();
+});
+
+it.each(["Later", "Preparing", "Ready"])(
+  "opens cancellation for a paid collection in %s without Full invoice",
+  async (stage) => {
+    const time = "2030-07-01T10:30:00.000Z";
+    const order = {
+      ...paid,
+      collection: { wantedAt: time, prepareAt: time, releasedAt: stage === "Later" ? null : time },
+      canHandOver: stage === "Ready",
+      counts: {
+        ...paid.counts,
+        waiting: stage === "Preparing" ? 1 : 0,
+        ready: stage === "Ready" ? 1 : 0,
+      },
+    };
+    const refunds = fakeGiveBackApi({ ...VIEW, ways: [CARD] });
+    const el = await signedIn({
+      ...waitingServer([order]),
+      ...refunds,
+      getFindBill: vi.fn().mockResolvedValue({ saleId: "sale-1", invoiceType: "F2" }),
+      getTransactionReceipt: vi.fn().mockResolvedValue(invoiceOf("17.00")),
+      getRefundableTenders: vi.fn().mockResolvedValue([]),
+    });
+    const root = counter(el).shadowRoot!;
+    expect(root.querySelector("[data-choose-bill-invoice]")).toBeNull();
+    const cancel = root.querySelector<HTMLButtonElement>('[data-action="cancel-collection"]');
+    expect(cancel?.querySelector("wt-menu-row")?.label).toBe("Cancel and refund");
+    await userEvent.click(
+      root.querySelector("wt-row-actions")!.shadowRoot!.querySelector("button")!,
+    );
+    await userEvent.click(cancel!);
+    await flush(el, 6);
+    expect(refunds.previewGiveBack).toHaveBeenCalledWith(
+      "sale-1",
+      expect.objectContaining({ cancelCollectionId: paid.id }),
+    );
+    const dialog = () => el.shadowRoot!.querySelector("till-give-back-dialog");
+    const opened = dialog()!;
+    expect(opened).toBeTruthy();
+    listNow(el, []);
+    await flush(el);
+    expect(dialog()).toBe(opened);
+    refundBackButton(opened).click();
+    await flush(el);
+    expect(dialog()).toBeNull();
+    expect(refunds.giveBack).not.toHaveBeenCalled();
+  },
+);
+
+it("keeps collection cancellation off ordinary paid counter orders", async () => {
+  const el = await signedIn({
+    getFindBill: vi.fn().mockResolvedValue({ saleId: "sale-1", invoiceType: "F2" }),
+  });
+  const root = counter(el).shadowRoot!;
+  expect(moveButton(el)).toBeTruthy();
+  expect(root.querySelector('[data-action="cancel-collection"]')).toBeNull();
 });

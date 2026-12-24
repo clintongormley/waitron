@@ -28,6 +28,7 @@ export class CounterPaidOrder {
   #starting: symbol | undefined;
   #confirming: string[] | undefined;
   #saleId: string | undefined;
+  #canInvoice = false;
   #tab: TabLines | undefined;
   #stage: FirstReadView = "quiet";
   #watch: ReturnType<typeof watchCounterOrders> | undefined;
@@ -86,13 +87,14 @@ export class CounterPaidOrder {
     });
     read.signal.addEventListener("abort", stop, { once: true });
     const limit = limited(TABLE_REQUEST_LIMIT_MS, read.signal);
-    if (this.host.fullInvoices && this.host.canEditKitchenNote) {
+    if (this.order?.collection || (this.host.fullInvoices && this.host.canEditKitchenNote)) {
       const invoice = limited(TABLE_REQUEST_LIMIT_MS, read.signal);
       void this.host.api
         .getFindBill(id, { signal: invoice.signal })
         .then(
           (bill) => {
-            if (this.#read !== read || bill.invoiceType !== "F2" || bill.reissued) return;
+            if (this.#read !== read) return;
+            this.#canInvoice = bill.invoiceType === "F2" && !bill.reissued;
             this.#saleId = bill.saleId;
             this.host.requestUpdate();
           },
@@ -124,6 +126,7 @@ export class CounterPaidOrder {
     this.#confirming = undefined;
     this.#tab = undefined;
     this.#saleId = undefined;
+    this.#canInvoice = false;
   }
 
   back() {
@@ -163,6 +166,14 @@ export class CounterPaidOrder {
         }),
       );
     };
+    const receipt = (saleId: string, cancelCollection: boolean) =>
+      host.dispatchEvent(
+        new CustomEvent("paid-order-receipt", {
+          bubbles: true,
+          composed: true,
+          detail: { saleId, id, cancelCollection, current: () => this.#saleId === saleId },
+        }),
+      );
     const items = [
       host.canEditKitchenNote &&
       order.collection &&
@@ -173,19 +184,14 @@ export class CounterPaidOrder {
             disabled: this.#starting !== undefined || host.ordersUnreachable,
           })
         : nothing,
-      saleId
-        ? billActionRow(
-            "invoice.full",
-            () =>
-              host.dispatchEvent(
-                new CustomEvent("paid-order-receipt", {
-                  bubbles: true,
-                  composed: true,
-                  detail: { saleId, id, current: () => this.#saleId === saleId },
-                }),
-              ),
-            { hook: "invoice" },
-          )
+      saleId && order.collection && order.collectedAt === null
+        ? billActionRow("counter.cancel_collection", () => receipt(saleId, true), {
+            action: "cancel-collection",
+            disabled: this.#starting !== undefined || host.ordersUnreachable,
+          })
+        : nothing,
+      saleId && this.#canInvoice && host.fullInvoices && host.canEditKitchenNote
+        ? billActionRow("invoice.full", () => receipt(saleId, false), { hook: "invoice" })
         : nothing,
       host.canEditKitchenNote
         ? billActionRow("kitchen_note.menu_title", () => send("edit-waiting-kitchen-note"), {

@@ -312,3 +312,55 @@ export async function refreshCollection(
   if (back && mark?.windowCards) h.setFindBillError({ code: "bill.allocation_changed" });
   h.renderRoot().querySelector("till-find-bill-screen")?.readAgain();
 }
+
+export async function openPaidReceipt(
+  opening: FoundBillOpening,
+  h: FoundBillOpeningHost,
+  detail:
+    | { id: string; saleId: string; current: () => boolean; cancelCollection?: boolean }
+    | { id: string },
+) {
+  const { id } = detail;
+  const visit = h.opening.orderVisit();
+  const session = h.operatorSession();
+  const api = h.api();
+  const current =
+    "current" in detail
+      ? detail.current
+      : () =>
+          h.isConnected() &&
+          h.api() === api &&
+          session === h.operatorSession() &&
+          visit === h.opening.orderVisit() &&
+          h.opening.orderScreenShown() &&
+          h.opening.activeTabId() === id;
+  let saleId;
+  if ("saleId" in detail) saleId = detail.saleId;
+  else {
+    if (!current() || h.findBillBusy()) return;
+    const { signal } = opening.startRead();
+    try {
+      const balance = await api.getBillBalance(id, { signal });
+      if (signal.aborted || !current()) return;
+      if (!balance.saleId || balance.reissued) {
+        h.setErrorKey("find_bill.receipt_gone");
+        await h.opening.loadPartyBills(undefined, true, true);
+        return;
+      }
+      saleId = balance.saleId;
+    } catch {
+      if (!signal.aborted && current()) h.setErrorKey("find_bill.invoice_load_failed");
+      return;
+    }
+  }
+  await opening.openHistoricalReceipt(
+    {
+      saleId,
+      workingOrderId: id,
+      refundId: null,
+      returnTo: "origin",
+      giveBack: "cancelCollection" in detail && detail.cancelCollection ? "collection" : false,
+    },
+    current,
+  );
+}

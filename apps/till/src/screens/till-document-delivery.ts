@@ -57,7 +57,7 @@ export interface HistoricalReceiptOpening {
   workingOrderId: string | null;
   refundId: string | null;
   returnTo?: "origin";
-  giveBack?: false;
+  giveBack?: false | "collection";
   found?: string;
 }
 

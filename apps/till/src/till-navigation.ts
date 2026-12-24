@@ -113,6 +113,7 @@ export class TillNavigation {
       this.#windowSteps.toPageEntry(() => this.read("till-tab") === "counter");
       this.#afterRemoval(() => {
         if (pane) this.#writeStep({ "till-pane": pane }, false, undefined, true);
+        else if (this.screen.drill()?.kind === "ticket") this.writeUrl({ "till-pane": null }, true);
         else if (this.read("till-pane")) this.#back();
       });
     });

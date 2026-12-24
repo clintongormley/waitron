@@ -61,6 +61,7 @@ import {
   type TenderRefundScope,
 } from "../state/tender-refund.js";
 export type GivingBack = {
+  cancelCollectionId?: string;
   saleId: string;
   session: GiveBackSession;
   corrections: InvoiceCorrectionSession;
@@ -217,47 +218,8 @@ export class FoundBillOpening {
     });
   }
 
-  async openPaidReceipt(
-    detail: { id: string; saleId: string; current: () => boolean } | { id: string },
-  ) {
-    const { id } = detail;
-    const h = this.host;
-    const visit = h.opening.orderVisit();
-    const session = h.operatorSession();
-    const api = h.api();
-    const current =
-      "current" in detail
-        ? detail.current
-        : () =>
-            h.isConnected() &&
-            h.api() === api &&
-            session === h.operatorSession() &&
-            visit === h.opening.orderVisit() &&
-            h.opening.orderScreenShown() &&
-            h.opening.activeTabId() === id;
-    let saleId;
-    if ("saleId" in detail) saleId = detail.saleId;
-    else {
-      if (!current() || h.findBillBusy()) return;
-      const { signal } = this.startRead();
-      try {
-        const balance = await api.getBillBalance(id, { signal });
-        if (signal.aborted || !current()) return;
-        if (!balance.saleId || balance.reissued) {
-          h.setErrorKey("find_bill.receipt_gone");
-          await h.opening.loadPartyBills(undefined, true, true);
-          return;
-        }
-        saleId = balance.saleId;
-      } catch {
-        if (!signal.aborted && current()) h.setErrorKey("find_bill.invoice_load_failed");
-        return;
-      }
-    }
-    await this.openHistoricalReceipt(
-      { saleId, workingOrderId: id, refundId: null, returnTo: "origin", giveBack: false },
-      current,
-    );
+  openPaidReceipt(detail: Parameters<typeof collection.openPaidReceipt>[2]) {
+    return collection.openPaidReceipt(this, this.host, detail);
   }
 
   openReplacement(saleId: string) {
@@ -361,7 +323,11 @@ export class FoundBillOpening {
             this.host.operatorSession() === session &&
             this.host.api() === api
           )
-            this.openGiveBack(false, fill);
+            this.openGiveBack(
+              false,
+              fill,
+              row.giveBack === "collection" ? (workingOrderId ?? undefined) : undefined,
+            );
         }
       }
     } catch {
@@ -476,7 +442,7 @@ export class FoundBillOpening {
     }
   }
 
-  openGiveBack(underWay = false, fill?: GiveBackFill): void {
+  openGiveBack(underWay = false, fill?: GiveBackFill, cancelCollectionId?: string): void {
     const receipt = this.host.historicalReceipt;
     const scope = this.#tenderRefundScope;
     const refunds = this.#tenderRefundSession;
@@ -489,10 +455,11 @@ export class FoundBillOpening {
       scope === undefined ||
       refunds === undefined ||
       session === undefined ||
-      (!underWay && !this.offersGiveBack())
+      (!underWay && !cancelCollectionId && !this.offersGiveBack())
     )
       return;
     this.host.givingBack = {
+      cancelCollectionId,
       saleId: receipt.saleId,
       session,
       corrections: new InvoiceCorrectionSession(scope, this.host.api()),
@@ -509,6 +476,7 @@ export class FoundBillOpening {
       .billStatus=${note}
       .api=${this.host.api()}
       .saleId=${open.saleId}
+      .cancelCollectionId=${open.cancelCollectionId}
       .invoiceNumber=${this.host.result()?.invoiceNumber ?? ""}
       .orderLabel=${this.host.result()?.orderLabel ?? ""}
       .fullInvoice=${standsAsFullInvoice(this.host.result())}
