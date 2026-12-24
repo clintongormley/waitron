@@ -2135,7 +2135,7 @@ describe("invoice mail pass", () => {
         return { status: "sent" };
       },
     });
-    expect(sent!.text).toBe("Adjuntamos la factura FF/1, de 19,69 €. La Buena\nDUPLICADO");
+    expect(sent!.text).toBe("La Buena\nFactura FF/1 · DUPLICADO\nTotal\n19,69 €");
     const [attachment] = sent!.attachments as { content: Uint8Array }[];
     expect(await pdfText(attachment!.content)).toContain("DUPLICADO");
     expect((await rows())[1]).toMatchObject({
@@ -2854,7 +2854,7 @@ describe("an invoice email whose success is reported after it was given up", () 
         return { status: "sent" };
       },
     });
-    expect(sent!.text).toBe("Adjuntamos la factura FF/1, de 19,69 €. La Buena\nDUPLICADO");
+    expect(sent!.text).toBe("La Buena\nFactura FF/1 · DUPLICADO\nTotal\n19,69 €");
     const [attachment] = sent!.attachments as { content: Uint8Array }[];
     expect(await pdfText(attachment!.content)).toContain("DUPLICADO");
     expect((await rows())[1]).toMatchObject({

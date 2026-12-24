@@ -3,6 +3,7 @@ import { WAITRON_DEFAULTS } from "./theme/waitron.js";
 import { renderEmail } from "./email.js";
 
 const facts = {
+  language: "en-GB",
   sender: "A & <B>",
   title: "Invoice F1/42",
   highlight: { label: "Total", value: "€19.69" },
@@ -22,11 +23,14 @@ it("keeps the sender and total readable without images or a dark style sheet", (
 it("marks a copy, keeps the full order address in text and links the notice last", () => {
   const { html, text } = renderEmail(WAITRON_DEFAULTS, {
     ...facts,
-    logo: true,
+    logo: { width: 124, height: 36 },
     badge: "COPY",
     action: { label: "View order", url: "https://example.org/o?a=1&b=2" },
     notice: ["Contact ", { label: "me@example.org", url: "mailto:me@example.org" }, "."],
   });
+  expect(html).toContain('<html lang="en-GB">');
+  expect(html).toContain('cellspacing="0" cellpadding="0"');
+  expect(html).toContain("Total<br>");
   expect(html).toContain('src="cid:logo@waitron" alt=""');
   expect(html).toMatch(/Invoice F1\/42.*<span[^>]*>COPY<\/span>.*Total/s);
   expect(html).toContain('href="https://example.org/o?a=1&amp;b=2"');
@@ -34,4 +38,18 @@ it("marks a copy, keeps the full order address in text and links the notice last
   expect(text).toBe(
     "A & <B>\nInvoice F1/42 · COPY\nTotal\n€19.69\n\nView order:\nhttps://example.org/o?a=1&b=2\n\nContact me@example.org.",
   );
+});
+
+it("leaves no gap when the reader blocks the logo", async () => {
+  const { html } = renderEmail(WAITRON_DEFAULTS, { ...facts, logo: { width: 124, height: 36 } });
+  const image = new DOMParser().parseFromString(
+    html.replace('src="cid:logo@waitron"', ""),
+    "text/html",
+  ).images[0]!;
+  document.body.append(image);
+  try {
+    await expect.poll(() => image.getBoundingClientRect().height).toBe(0);
+  } finally {
+    image.remove();
+  }
 });

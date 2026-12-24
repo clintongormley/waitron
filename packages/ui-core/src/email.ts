@@ -8,11 +8,11 @@ interface Link {
 interface Email {
   sender: string;
   title: string;
-  logo?: boolean;
+  language: string;
+  logo?: { width: number; height: number };
   badge?: string;
   highlight: { label: string; value: string };
-  /** Localised prose for mail readers that only display text. */
-  opening?: string;
+  noticeLanguage?: string;
   action?: Link;
   notice?: readonly (string | Link)[];
 }
@@ -29,7 +29,7 @@ export function renderEmail({ light, dark }: WaitronDefaults, mail: Email) {
   const { sender, title, highlight, action, notice, badge } = mail;
   const caption = badge ? title + " · " + badge : title;
   const text = [
-    mail.opening ?? [sender, caption, highlight.label, highlight.value].join("\n"),
+    [sender, caption, highlight.label, highlight.value].join("\n"),
     action && action.label + ":\n" + action.url,
     notice?.map((part) => (typeof part === "string" ? part : part.label)).join(""),
   ]
@@ -46,7 +46,7 @@ export function renderEmail({ light, dark }: WaitronDefaults, mail: Email) {
       : "text-decoration:underline;color:" + light["--wt-color-primary-text"];
     return `<a class="${button ? "action" : "contact"}" href="${escape(url)}" style="${style}">${escape(label)}</a>`;
   };
-  const html = `<!doctype html><html><head>
+  const html = `<!doctype html><html lang="${escape(mail.language)}"><head>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <style>@media (prefers-color-scheme: dark) {
@@ -56,12 +56,12 @@ export function renderEmail({ light, dark }: WaitronDefaults, mail: Email) {
 }</style></head>
 <body class="paper" style="margin:0;background:${light["--wt-color-surface"]};color:${light["--wt-color-text"]}">
 <div style="max-width:560px;margin:auto;padding:24px 16px;font:16px/1.5 system-ui,sans-serif;overflow-wrap:anywhere">
-${mail.logo ? '<img src="cid:logo@waitron" alt="" style="display:block;max-width:224px;max-height:36px;border-radius:4px">' : ""}
+${mail.logo ? `<img src="cid:logo@waitron" alt="" width="${mail.logo.width}" height="${mail.logo.height}" style="display:block;width:auto;height:auto;aspect-ratio:auto;max-width:${mail.logo.width}px;max-height:${mail.logo.height}px;border-radius:4px">` : ""}
 <h2 style="margin:8px 0 24px;font:bold 20px/1.3 system-ui,sans-serif">${escape(sender)}</h2>
-<h3 style="margin:0;font-size:18px">${escape(title)}${badge ? ' <span style="font-size:14px;border:1px solid currentColor;padding:3px 6px;border-radius:4px">' + escape(badge) + "</span>" : ""}</h3>
-<p style="margin:8px 0 0">${escape(highlight.label)}<strong style="display:block;font-size:36px;line-height:1.25;font-variant-numeric:tabular-nums">${escape(highlight.value)}</strong></p>
-${action ? '<table role="presentation" width="100%" style="margin-top:24px"><tr><td>' + link(action, true) + "</td></tr></table>" : ""}
-${notice ? '<div style="margin-top:22px">' + notice.map((part) => (typeof part === "string" ? escape(part).replaceAll("\n", "<br>") : link(part))).join("") + "</div>" : ""}
+<h3 style="margin:0;font-size:18px">${escape(title)}${badge ? ' <span style="margin-left:6px;font-size:14px;border:1px solid currentColor;padding:3px 6px;border-radius:4px">' + escape(badge) + "</span>" : ""}</h3>
+<p style="margin:8px 0 0">${escape(highlight.label)}<br><strong style="font-size:36px;line-height:1.25;font-variant-numeric:tabular-nums">${escape(highlight.value)}</strong></p>
+${action ? '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:24px"><tr><td class="action" align="center" style="border-radius:8px;mso-padding-alt:12px;background:' + light["--wt-color-primary"] + '">' + link(action, true) + "</td></tr></table>" : ""}
+${notice ? `<div lang="${escape(mail.noticeLanguage ?? mail.language)}" style="margin-top:22px">` + notice.map((part) => (typeof part === "string" ? escape(part).replaceAll("\n", "<br>") : link(part))).join("") + "</div>" : ""}
 </div></body></html>`;
   return { text, html };
 }

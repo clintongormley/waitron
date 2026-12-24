@@ -440,4 +440,4 @@ Both staff schedules use `hasSwapShiftTimes` from the same file before drawing A
 
 ## Email
 
-Use [renderEmail](../../packages/ui-core/src/email.ts) for a document email. It shows the sender’s name even when the mail reader blocks images. Let the reader display the attached PDF.
+Use [renderEmail](../../packages/ui-core/src/email.ts) for a document email. It shows the sender’s name even when the mail reader blocks images. Use the same labelled total in HTML and plain text. Let the reader display the attached PDF.

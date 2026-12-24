@@ -574,9 +574,7 @@ describe("invoice mail at trading boot", () => {
         status: "sent",
         attempts: 1,
       });
-      expect(textPart(smtp.messages[0]!)).toBe(
-        "Adjuntamos la factura simplificada S/1, de 1,00 €. Test SL",
-      );
+      expect(textPart(smtp.messages[0]!)).toBe("Test SL\nFactura simplificada S/1\nTotal\n1,00 €");
       expect(smtp.messages[0]).toContain("filename=S-1.pdf");
       const text = await pdfText(smtp.messages[0]!);
       expect(text).toContain("S/1");

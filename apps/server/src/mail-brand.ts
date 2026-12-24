@@ -15,10 +15,14 @@ export async function readMailLogo(tx: Transaction): Promise<MailLogo | null> {
 export async function mailLogo(source: MailLogo) {
   const framed = await renderRendition(source.bytes, "display", source.framing);
   const { default: sharp } = await import("sharp");
-  const content = await sharp(framed)
-    .resize(224, 36, { fit: "inside", withoutEnlargement: true })
+  const { data: content, info } = await sharp(framed)
+    .resize(440, 64, { fit: "inside", withoutEnlargement: true })
     .flatten({ background: "white" })
+    .extend({ top: 4, bottom: 4, left: 4, right: 4, background: "white" })
     .png()
-    .toBuffer();
-  return { content, contentType: "image/png", cid: "logo@waitron" };
+    .toBuffer({ resolveWithObject: true });
+  return {
+    attachment: { content, contentType: "image/png", cid: "logo@waitron" },
+    size: { width: Math.floor(info.width / 2), height: Math.floor(info.height / 2) },
+  };
 }

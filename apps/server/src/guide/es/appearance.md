@@ -198,6 +198,9 @@ prioridad. Así es como un departamento imprime una imagen distinta de la del re
 
 En papel se imprime el logotipo principal, nunca la versión para pantallas oscuras.
 
+Si usas tu propio servidor de correo, el logotipo principal del tema activo también aparece
+sobre el nombre del local en los correos de recibos y facturas.
+
 Guardar un logotipo nuevo, quitarlo o poner otro tema en uso cambia lo que imprime el siguiente
 ticket o la siguiente factura, incluida la reimpresión de una venta anterior. Un tema que no está en
 uso no imprime nada.

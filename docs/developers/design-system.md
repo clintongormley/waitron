@@ -3734,4 +3734,4 @@ and Spanish, including with Verdana. Their data offers no floor plan.
 
 ## Document email
 
-Pass the light and dark defaults to `renderEmail` from `@waitron/ui-core/email` with the sender, title and labelled total. The result contains HTML and plain text. Supply the translated opening sentence for text readers. Use the badge for a copy, the action for the order link and the final notice for the issuer’s privacy wording and contacts. Set `logo` only when you attach the white-backed PNG with content ID `logo@waitron`.
+Pass the light and dark defaults to `renderEmail` from `@waitron/ui-core/email` with the sender, title and labelled total. The result contains HTML and plain text. Set `language` to the document language and `noticeLanguage` for a translated privacy notice. Both versions use the same facts in the same order. Use the badge for a copy, the action for the order link and the final notice for the issuer’s privacy wording and contacts. Pass the display width and height in `logo` only when you attach the white-backed PNG with content ID `logo@waitron`.

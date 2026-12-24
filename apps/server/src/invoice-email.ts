@@ -1,3 +1,4 @@
+import { COUNTRY_PACKS, FALLBACK_RECEIPT_LOCALE } from "@waitron/country-packs";
 import { mailLogo, type MailLogo } from "./mail-brand.js";
 import { mailWords } from "./i18n/mail-words.js";
 import type { ReceiptDocumentInput } from "./receipt-document.js";
@@ -16,7 +17,7 @@ import { formatMoney, saleId as brandSaleId } from "@waitron/shared";
 import { INVOICE_EMAIL_NOTICE_WORDS } from "./i18n/invoice-email-notice.js";
 import { renderEmail } from "@waitron/ui-core/email";
 import { SERVER_THEME_DEFAULTS } from "./theme-defaults.js";
-import { invoiceEmailSentence, invoiceOrderLabel } from "./i18n/invoice-email-message.js";
+import { invoiceOrderLabel } from "./i18n/invoice-email-message.js";
 
 export interface InvoiceEmailPrivacy {
   privacyNoticeUrl: string | null;
@@ -47,28 +48,30 @@ function privacyNotice(document: ReceiptDocumentInput, privacy: InvoiceEmailPriv
   );
   if (contacts.length === 0) return undefined;
   const locale = document.invoiceLocale;
-  const words = mailWords(
-    INVOICE_EMAIL_NOTICE_WORDS,
+  const language =
     locale === "ca-ES" || locale === "ca-ES-valencia"
       ? locale
       : locale.split("-")[0] === "en"
         ? "en"
-        : "es",
-  );
+        : "es";
+  const words = mailWords(INVOICE_EMAIL_NOTICE_WORDS, language);
   const venue = (document.result.issuer ?? document.issuer).venueName;
   const [before, after] = words.contact.split("{contacts}");
-  return [
-    (privacy.taxRecord ? words.purposeWithRecord : words.purpose).replace("{venue}", () => venue),
-    "\n",
-    words.addressSearch,
-    "\n",
-    before!,
-    ...contacts.flatMap((label, index) => [
-      ...(index ? [", "] : []),
-      { label, url: label === privacy.privacyEmail ? "mailto:" + label : label },
-    ]),
-    after!,
-  ];
+  return {
+    noticeLanguage: language,
+    notice: [
+      (privacy.taxRecord ? words.purposeWithRecord : words.purpose).replace("{venue}", () => venue),
+      "\n",
+      words.addressSearch,
+      "\n",
+      before!,
+      ...contacts.flatMap((label, index) => [
+        ...(index ? [", "] : []),
+        { label, url: label === privacy.privacyEmail ? "mailto:" + label : label },
+      ]),
+      after!,
+    ],
+  };
 }
 
 export async function composeInvoiceEmail({
@@ -98,15 +101,7 @@ export async function composeInvoiceEmail({
   const caption = `${title} ${invoiceNumber}`;
   const amount = moneySpacing(formatMoney(total, locale), locale);
   const sender = letterhead.tradingName ?? letterhead.legalName;
-  const opening = invoiceEmailSentence(
-    locale,
-    title.toLocaleLowerCase(locale),
-    invoiceNumber,
-    amount,
-    sender,
-  );
   const notice = privacyNotice(document, privacy);
-  const marked = document.duplicate === true ? `${opening}\n${labels.duplicate}` : opening;
   const divider = invoiceNumber.lastIndexOf("/");
   const filename = invoicePdfFileName(
     invoiceNumber.slice(0, divider),
@@ -116,18 +111,22 @@ export async function composeInvoiceEmail({
   return {
     subject: badge ? caption + " · " + badge : caption,
     ...renderEmail(SERVER_THEME_DEFAULTS, {
-      logo: Boolean(image),
+      language: COUNTRY_PACKS.some(
+        (pack) => pack.receiptLabels && Object.hasOwn(pack.receiptLabels, locale),
+      )
+        ? locale
+        : FALLBACK_RECEIPT_LOCALE,
+      ...(image && { logo: image.size }),
       sender,
       title: caption,
-      opening: marked,
-      highlight: { label: labels.total, value: amount },
+      highlight: { label: labels.taxTotalColumn, value: amount },
       ...(badge && { badge }),
       ...(orderUrl && { action: { label: invoiceOrderLabel(locale), url: orderUrl } }),
-      ...(notice && { notice }),
+      ...notice,
     }),
     attachments: [
       { filename, contentType: "application/pdf", content: pdf },
-      ...(image ? [image] : []),
+      ...(image ? [image.attachment] : []),
     ],
     ...(cloud && {
       staffNotice: {
