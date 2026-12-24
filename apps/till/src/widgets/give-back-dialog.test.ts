@@ -4194,17 +4194,6 @@ describe("sending", () => {
       expect(seen(api)).toEqual([["earlier"], ["earlier", "other"]]);
     });
 
-    it.each(["give_back.another_refund", "give_back.another_not_made"] as const)(
-      "words %s in each language",
-      (key) => {
-        const words = ["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"].map((locale) => {
-          setLocale(locale);
-          return t(key);
-        });
-        expect(new Set(words).size).toBe(5);
-      },
-    );
-
     it("stays busy with no red line until the receipt is read again", async () => {
       const api = refusing();
       const el = await ready(api);
@@ -4219,6 +4208,20 @@ describe("sending", () => {
       read.resolve(LATER);
       await vi.waitFor(() => expect(bottom(el)).toBe(NOT_MADE));
       expect(submit(el).loading).toBe(false);
+    });
+
+    it("checks no other refund once the window went while the receipt was being read again", async () => {
+      const api = refusing();
+      const el = await ready(api);
+      const read = deferred<GiveBackView>();
+      api.readGiveBack.mockReturnValue(read.promise);
+      submit(el).click();
+      await vi.waitFor(() => expect(api.readGiveBack).toHaveBeenCalledTimes(2));
+      const previews = api.previewGiveBack.mock.calls.length;
+      el.remove();
+      read.resolve(LATER);
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(api.previewGiveBack).toHaveBeenCalledTimes(previews);
     });
 
     it("says only that it changed when the receipt read again lists no other refund", async () => {
@@ -4347,7 +4350,71 @@ describe("sending", () => {
         root(el).querySelector<HTMLElement>("[data-record]")!.click();
         return el;
       }
+      /** Loses the record's answer, reopens the window on `read` and has Send again `refused`. */
+      async function sendAgain(read: () => Promise<GiveBackView>, refused: object) {
+        const api = terminalApi();
+        api.giveBack.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+        const first = await record(api);
+        await vi.waitFor(() => expect(bottom(first)).toBe(t("give_back.lost")));
+        cleanupWidgets();
+        api.readGiveBack.mockImplementation(read);
+        const { el } = await mount(api);
+        api.giveBack.mockRejectedValueOnce({ ...refused, status: 409 });
+        root(el).querySelector<HTMLElement>("[data-send-again]")!.click();
+        return el;
+      }
       const CHANGED_ONLY = codeMessage("give_back.changed", "en");
+      const UNCONFIRMED = codeMessage("clock.unconfirmed", "en");
+      const CONFLICT = {
+        code: "sif.allocation_invalid",
+        reason: "conflict_requires_administrator",
+        recoveryUrl: "/recovery/fiscal-conflict",
+      };
+      const recovery = (el: TillGiveBackDialog) =>
+        root(el).querySelector("wt-form-actions [data-recovery]");
+
+      it.each([
+        ["who may approve is unread", "approvers", NOT_RECORDED],
+        ["this device cannot save it", "storage", NOT_RECORDED],
+        ["a fiscal conflict", CONFLICT, `${t("recovery.issuance_stopped")} ${NOT_RECORDED}`],
+        ["the clock", { code: "clock.unconfirmed" }, `${UNCONFIRMED} ${NOT_RECORDED}`],
+        [
+          "the corrective's way",
+          { code: "invoice_delivery.printer_invalid", field: "correctiveDelivery" },
+          `${codeMessage("invoice_delivery.printer_invalid", "en")} ${NOT_RECORDED}`,
+        ],
+      ])(
+        "says the first record could not be recorded, refused for %s",
+        async (_case, why, said) => {
+          const api = terminalApi();
+          if (why === "approvers") {
+            answering(api, { manual: true, needs: ["sale.refund"] });
+            api.listApprovers.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+          } else if (why === "storage") {
+            const full = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+              throw new Error("full");
+            });
+            onTestFinished(() => full.mockRestore());
+          } else api.giveBack.mockRejectedValueOnce({ ...(why as object), status: 409 });
+          const el = await record(api);
+          await vi.waitFor(() => expect(bottom(el)).toBe(said));
+          expect(recovery(el) !== null).toBe(why === CONFLICT);
+        },
+      );
+
+      const unread = () => Promise.reject({ code: "server.internal", status: 500 });
+      const underWayRead = async () => ({ ...LATER, underWay: UNDER_WAY });
+      it.each([
+        ["the clock, receipt unread", unread, { code: "clock.unconfirmed" }, UNCONFIRMED],
+        ["the clock, refund under way", underWayRead, { code: "clock.unconfirmed" }, UNCONFIRMED],
+        ["a change, receipt unread", unread, { code: "give_back.changed" }, CHANGED_ONLY],
+        ["a conflict, receipt unread", unread, CONFLICT, t("recovery.issuance_stopped")],
+      ])("ends a lost record as not recorded, refused for %s", async (_case, read, why, said) => {
+        const el = await sendAgain(read, why);
+        await vi.waitFor(() => expect(outcomeText(el)).toBe(NOT_RECORDED));
+        expect(bottom(el)).toBe(said);
+        expect(recovery(el) !== null).toBe(why === CONFLICT);
+      });
 
       it.each([
         ["another refund", LATER, ANOTHER],
@@ -4370,15 +4437,7 @@ describe("sending", () => {
         ["", LATER],
         [" beside another refund under way", { ...LATER, underWay: UNDER_WAY }],
       ])("says so of a lost record sent again from a reopened window%s", async (_case, view) => {
-        const api = terminalApi();
-        api.giveBack.mockRejectedValueOnce(new TypeError("Failed to fetch"));
-        const first = await record(api);
-        await vi.waitFor(() => expect(bottom(first)).toBe(t("give_back.lost")));
-        cleanupWidgets();
-        api.readGiveBack.mockResolvedValue(view);
-        const { el } = await mount(api);
-        api.giveBack.mockRejectedValueOnce({ code: "give_back.changed", status: 409 });
-        root(el).querySelector<HTMLElement>("[data-send-again]")!.click();
+        const el = await sendAgain(async () => view, { code: "give_back.changed" });
         await vi.waitFor(() => expect(bottom(el)).toBe(`${ANOTHER} ${NOT_RECORDED}`));
         expect(text(root(el))).not.toContain("Nothing was refunded");
       });

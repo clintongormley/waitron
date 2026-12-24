@@ -103,9 +103,11 @@ export function refundedLines(parts: readonly GivenBack[]): string[] {
   return ways.map(refundedText);
 }
 
-/** The total of every step, naming how it went back when all went the same way. */
-export function refundedHeading(parts: readonly GivenBack[]): string {
-  if (parts.length === 0) return t("give_back.nothing_refunded");
+/** The total of every step, naming how it went back when all went the same way. With none, that
+ * nothing was refunded or, once staff `confirmed` a refund the box refused, that it is not recorded. */
+export function refundedHeading(parts: readonly GivenBack[], confirmed = false): string {
+  if (parts.length === 0)
+    return t(confirmed ? "give_back.not_recorded" : "give_back.nothing_refunded");
   const amount = sumOf(parts.map((part) => part.amount));
   const [first] = parts;
   return refundedText(

@@ -126,7 +126,6 @@ import {
   waitReasonText,
   waitsForCard,
   type Override,
-  type PressSent,
   type Reread,
   type SendRefusal as Refusal,
   type Sending,
@@ -578,9 +577,10 @@ export class TillGiveBackDialog extends LitElement {
   #refused(refusal: Refusal, check = false): void {
     this.approvers = null;
     this.approval = undefined;
+    const step = this.step;
+    refusal = { ...refusal, ...pressOf(step, this.view) };
     const read = refusal.code === "give_back.changed" ? this.#load() : undefined;
     if (read) void this.#listReread(refusal, read);
-    const step = this.step;
     if (step?.kind === "done") {
       const notice = check ? checkRefusalText(refusal) : this.#sendRefusalText(refusal, true);
       this.step = { ...step, notice, refused: refusal, ...(read && { reread: undefined }) };
@@ -590,7 +590,6 @@ export class TillGiveBackDialog extends LitElement {
       this.pendingStatus = checkRefusalText(refusal);
       return;
     }
-    const press = pressOf(step, this.view);
     if (step?.kind === "lost" && resendEnds(step, refusal, this.view)) {
       const notice = this.#sendRefusalText(refusal, true);
       this.step = resendRefused(step, refusal, this.#saved(), notice);
@@ -598,7 +597,7 @@ export class TillGiveBackDialog extends LitElement {
     }
     this.step = null;
     this.sendRefusal = read ? { ...refusal, reading: true } : refusal;
-    if (read) void this.#showChanged(refusal, read, press);
+    if (read) void this.#showChanged(refusal, read);
   }
   /** Gives the rest `refusal` stopped the refunds `read` found, unless it was pressed meanwhile. */
   async #listReread(refusal: Refusal, read: Reread): Promise<void> {
@@ -606,17 +605,18 @@ export class TillGiveBackDialog extends LitElement {
     const step = this.step;
     if (step?.kind === "done" && step.refused === refusal) this.step = { ...step, reread };
   }
-  /** Once `read` ends, the form shows what the receipt holds now and says why `press` was refused. */
-  async #showChanged(refusal: Refusal, read: Reread, press?: PressSent): Promise<void> {
+  /** Once `read` ends, the form shows what the receipt holds now and says why the press was refused. */
+  async #showChanged(refusal: Refusal, read: Reread): Promise<void> {
     const before = this.view;
     this.confirming = true;
     const now = await read;
     this.confirming = false;
+    if (!this.#open()) return;
     if (before && now) {
       this.draft = stillOffered(before.lines, now.lines, this.draft, this.amountTyped);
       this.#scope?.changed();
     }
-    this.sendRefusal = changedRefusal(refusal, press, now);
+    this.sendRefusal = changedRefusal(refusal, now);
     if (this.view) await this.#preview();
   }
   #sendRefusalText(refusal: Refusal, moved = false): string {
@@ -779,7 +779,7 @@ export class TillGiveBackDialog extends LitElement {
     const invalidAmount = ownAmountError !== undefined || amountRefusal(refusal);
     const onCorrective = correctiveError(answer?.corrective, this.draft.corrective, sent);
     const message =
-      sent !== null && onCorrective === ""
+      sent !== null && (onCorrective === "" || sent.manualConfirmed)
         ? this.#sendRefusalText(sent)
         : refusal !== null
           ? refusalText(refusal, this.fullInvoice, this.view)

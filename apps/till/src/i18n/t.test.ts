@@ -70,6 +70,20 @@ it.each([
   expect(helpBadgeLabel("Perfil")).toBe("Ajuda: Perfil");
 });
 
+it.each([
+  ["en", "There is already another refund on this receipt.", "Yours was not made."],
+  ["es", "Ya hay otra devolución de este ticket.", "La tuya no se ha hecho."],
+  ["ca-ES", "Ja hi ha una altra devolució d’aquest tiquet.", "La teva no s’ha fet."],
+  ["ca-ES-valencia", "Ja hi ha una altra devolució d’este tiquet.", "La teua no s’ha fet."],
+  ["gl-ES", "Xa hai outra devolución deste tícket.", "A túa non se fixo."],
+])(
+  "says in %s that the receipt has another refund and yours was not made",
+  (locale, has, yours) => {
+    expect(t("give_back.another_refund", locale)).toBe(has);
+    expect(t("give_back.another_not_made", locale)).toBe(yours);
+  },
+);
+
 it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
   "says a wrong PIN and too many wrong PINs alike on sign-in, an approval including the box clock in %s",
   (locale) => {

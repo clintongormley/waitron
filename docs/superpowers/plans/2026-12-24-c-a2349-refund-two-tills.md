@@ -21,7 +21,7 @@ Searched `apps/server/src`, `apps/till/src`, `scripts`, `docs` in this worktree 
 
 | Found | Used? |
 | --- | --- |
-| `give_back.changed`, its words, and the till's handling of it (`codes.ts:1111`) | **Used as is** |
+| `give_back.changed` and its words (`codes.ts`) | **Used as is**; the till's handling of it is extended |
 | `readStoredGiveBack` (`give-back-press.ts`): finds an earlier press by its ids | **Used**, to recognise the press's own refunds |
 | `correctionPaymentSales` (`correction-payments.ts`): the receipt plus the advances its refund can draw on | **Used**, to know which sales to look at |
 | `give_back.nothing_given`, `give_back.not_recorded`, `bill_refund.amount_invalid` | **Used as is** |
@@ -78,7 +78,8 @@ The window stays open and reads the receipt again, with the button busy and no r
 - **Amount now too high:** the line above, then only "The amount must be over 0 and up to €37.00.", and the button is off. "This amount cannot be refunded this way." is left out while that line shows.
 - **By dish:** a dish no longer offered is unticked. With none left ticked the button is off and the line stands alone.
 - **The other refund still under way:** the window shows that refund, with both sentences of the line.
-- **Separate terminal, once staff confirmed they refunded there:** never "Nothing has been refunded." nor "Yours was not made.": the first sentence that applies, then "The refund could not be recorded.". The same when that record's answer was lost and it is sent again.
+- **Separate terminal, once staff confirmed they refunded there:** a refused record never says that nothing was refunded, nor "Yours was not made.". It gives the reason where that reads true, then "The refund could not be recorded.". The same when that record's answer was lost and it is sent again; if the receipt cannot be read then, that sentence heads the result.
+- **A lost press sent again while the window already shows a refund under way:** the window ends with "Nothing was refunded" and only "What can be refunded on this receipt changed since it was checked.", as before (a separate terminal's record: the point above).
 - **Refund the rest:** only "What can be refunded on this receipt changed since it was checked."
 - **Cancelling a paid collection (#7080):** the window reads the receipt again and says that window's own reason, such as "Part of this order has already been refunded."
 
@@ -100,7 +101,7 @@ The cases that must refuse fail without the fix. Two card reader presses at once
 ## Tasks
 
 1. **Box:** `refundIdsOn`, `refundIds` in the read, `refundsSeen` in the press, both checks, tests. Take the sales from what `readGiveBack` has already read, not a second query.
-2. **Till:** send the list, save it with a rest, read again on the refusal, which red line, hand-keyed check, wire test. `give-back-dialog.ts` may not pass 1,000 lines, so the refusal wording moves to `give-back-steps.ts`, the form's checks to `give-back-form.ts` (`formErrors`), and the dishes a cancel still owes for to `give-back-draft.ts` (`owedLines`), beside the new `stillOffered`. No raised cap.
+2. **Till:** send the list, save it with a rest, read again on the refusal, which red line, hand-keyed check, wire test. `give-back-dialog.ts` may not pass 1,000 lines, so the refusal wording moves to `give-back-steps.ts` and the form's checks to `give-back-form.ts` (`formErrors`); `stillOffered` is new in `give-back-draft.ts`. No raised cap.
 
 ## Open pull requests
 
@@ -123,8 +124,8 @@ The cases that must refuse fail without the fix. Two card reader presses at once
 3. **Accept a press with no list: no** (watcher). The list is required.
 
 Land-check:
-product: 110-300 (88 of the added lines are a pure move)
-tests: 200-580
+product: 110-385 (some of the added lines are a pure move)
+tests: 200-778
 files:
 - apps/server/src/correction-payments.ts
 - apps/server/src/give-back*.ts
@@ -143,6 +144,7 @@ files:
 - apps/till/src/api/give-back-types.ts
 - apps/server/src/bill-payments-loop.test.ts
 - apps/till/src/i18n/strings.ts
+- apps/till/src/i18n/t.test.ts
 - apps/till/src/i18n/strings/corrections.ts
 - apps/till/src/i18n/strings/corrections-gl.ts
 - apps/till/src/api/give-back-client.test.ts

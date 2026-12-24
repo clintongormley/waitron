@@ -76,7 +76,7 @@ export interface Sending {
    * rest. */
   before?: string;
 }
-/** A `check` of the receipt, which needs no approver. */
+/** A `check` of the receipt: an approver is asked for only once the box refuses it without one. */
 export const RECEIPT_CHECK = { rights: [], needs: [], way: "", check: true } satisfies Omit<
   Sending,
   "send"
@@ -185,40 +185,37 @@ export function pressOf(step: Step | null, view: GiveBackView | null): PressSent
   const manualConfirmed = step?.kind === "terminal" ? true : undefined;
   return view === null ? undefined : { refundsSeen: view.refundIds, manualConfirmed };
 }
-/** A press's refusal. A `give_back.changed` says nothing while the receipt is `reading` again; then
- * `another` is whether that read lists a refund the press had not seen. */
-export type SendRefusal = ReturnType<typeof refusalOf> & {
-  reading?: boolean;
-  another?: boolean;
-  confirmed?: boolean;
-};
+/** A press's refusal, with that press's `PressSent`. A `give_back.changed` says nothing while the
+ * receipt is `reading` again; then `another` is whether that read lists a refund not yet seen. */
+export type SendRefusal = ReturnType<typeof refusalOf> &
+  Partial<PressSent> & { reading?: boolean; another?: boolean };
 export const changedRefusal = (
   refusal: SendRefusal,
-  press: PressSent | undefined,
   now: GiveBackView | undefined,
 ): SendRefusal => ({
   ...refusal,
-  another: press && now?.refundIds.some((id) => !press.refundsSeen.includes(id)),
-  confirmed: press?.manualConfirmed,
+  another: now?.refundIds.some((id) => refusal.refundsSeen?.includes(id) === false),
 });
 /** What a press's refusal says. A fiscal conflict or a change thrown at a press proves nothing went
  * back under it (the server checks before writing, and a reader's later part answers it instead),
- * which is not said after an earlier part went back, `moved`, nor of a change once staff refunded on
- * the separate terminal. */
+ * which is not said after an earlier part went back, `moved`. Once staff refunded on the separate
+ * terminal, any refusal but `busy` says the refund could not be recorded, never that none went back. */
 export function sendRefusalText(
   refusal: SendRefusal,
   fullInvoice: boolean,
   view: GiveBackView | null,
   moved: boolean,
 ): string {
-  const { code } = refusal;
+  const { code, manualConfirmed } = refusal;
+  if (manualConfirmed && (code === "approvers" || code === "storage"))
+    return t("give_back.not_recorded");
   if (code === "approvers") return t("give_back.approvers_failed");
   if (code === "storage" || code === "busy") return t(`give_back.${code}`);
   if (refusal.reading) return "";
   const text = refusal.another
     ? t("give_back.another_refund")
     : refusalText(refusal, fullInvoice, view);
-  if (refusal.confirmed) return `${text} ${t("give_back.not_recorded")}`;
+  if (manualConfirmed) return `${text} ${t("give_back.not_recorded")}`;
   if (refusal.another) return `${text} ${t("give_back.another_not_made")}`;
   const conflict = code === "sif.allocation_invalid" && recoveryText(refusal) !== null;
   return !moved && (conflict || code === "give_back.changed")
@@ -283,6 +280,8 @@ export type Step =
       outcome: GiveBackOutcome;
       withApprover?: boolean;
       way: string;
+      /** Staff refunded on the separate terminal a press that then ended refused. */
+      manualConfirmed?: boolean;
       /** Why the last Check again, or the rest it sent, failed, with the refusal when it was one. */
       notice: string | null;
       refused?: { code: string };
@@ -618,7 +617,7 @@ function pressEnding(step: Done, way: GiveBackWay | undefined, fullInvoice: bool
     ...title,
     heading: waiting
       ? fill(t("give_back.waiting_amount"), { amount: money(sumOf([pending, rest])) })
-      : refundedHeading(given),
+      : refundedHeading(given, step.manualConfirmed),
     now: [
       ...given.filter((part) => part.way === "cash").map((part) => cashToHandOver(part.amount)),
       ...(unrecorded(outcome) ? [t("give_back.not_recorded")] : []),
@@ -886,20 +885,21 @@ export const lostAfter = (
   };
 };
 
-/** Whether a refused Send again ends in a result (`resendRefused`), not back on the form. The result
- * says nothing went back, which is untrue of a change once staff refunded on the separate terminal. */
+/** Whether a refused Send again ends in a result (`resendRefused`), not back on the form. A
+ * confirmed refund's change goes back, to say if there is another, unless the receipt is unread. */
 export const resendEnds = (
   step: Extract<Step, { kind: "lost" }>,
   refusal: { code: string },
   view: GiveBackView | null,
 ): boolean =>
-  !(refusal.code === "give_back.changed" && step.press?.manualConfirmed) &&
-  (view?.underWay !== null || step.before !== undefined);
+  view === null ||
+  (!(refusal.code === "give_back.changed" && step.press?.manualConfirmed) &&
+    (view.underWay !== null || step.before !== undefined));
 
 /** A Send again refused where neither the form nor the choice is drawn to say so, or after an
  * earlier part went back. While the press may be written (it is still saved, or the refusal does not
- * prove that nothing went back) it stays the only thing to send, under its ids. Otherwise nothing
- * went back under it: the rest it sent waits to be sent again while this device keeps it, with
+ * prove that nothing went back) it stays the only thing to send, under its ids. Otherwise the box
+ * wrote nothing under it: the rest it sent waits to be sent again while this device keeps it, with
  * `notice` saying why, and any other press ends. */
 export function resendRefused(
   step: Extract<Step, { kind: "lost" }>,
@@ -916,6 +916,7 @@ export function resendRefused(
     kind: "done",
     way,
     before,
+    manualConfirmed: step.press?.manualConfirmed,
     ...(rest === null ? { notice: null } : { notice, refused: refusal }),
     outcome: {
       parts: [],
