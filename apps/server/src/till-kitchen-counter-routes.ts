@@ -1,4 +1,4 @@
-import { COLLECTION_PAUSE, readCollectionSettings } from "@waitron/venue-service";
+import { collectionPause, COLLECTION_PAUSE, readCollectionSettings } from "@waitron/venue-service";
 import { withTransaction, readSettings, saveSettings, ticketItems } from "@waitron/db";
 import { readJsonBody, requireBodyUuid } from "@waitron/server-kit";
 import { AppError, isUuid } from "@waitron/shared";
@@ -148,6 +148,24 @@ export function mountTillKitchenCounterRoutes(app: Hono, deps: TillApiDeps, log:
   );
 
   mountBillReady(app, deps, log);
+
+  app.get("/api/orders/collection/pause/:id", (c) =>
+    run(c, log, async () => {
+      const session = await requireSession(deps, c, { action: "take-orders", passive: true });
+      const zoneId = requireBodyUuid(c.req.param("id"), "zoneId").toLowerCase();
+      return c.json(
+        await deps.db.withReadTransaction(async (tx) => {
+          await checkZones(tx, session, [{ zoneId }]);
+          const { doc } = await readCollectionSettings(tx);
+          const enabled = doc.enabled && doc.zoneId === zoneId;
+          return {
+            enabled,
+            paused: enabled && (await collectionPause(tx, zoneId, new Date())) !== null,
+          };
+        }),
+      );
+    }),
+  );
 
   app.post("/api/orders/collection/pause", (c) =>
     run(c, log, async () => {

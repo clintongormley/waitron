@@ -246,7 +246,13 @@ it("keeps an indefinite pause on reopening and resumes only at the configured co
   const { app, cookie } = lunch.venue;
   const changePause = (minutes: number | null, zoneId = lunch.zoneId) =>
     till(app, cookie, "POST", "/api/orders/collection/pause", { zoneId, minutes });
+  const read = () => till(app, cookie, "GET", `/api/orders/collection/pause/${lunch.zoneId}`);
+  expect(await read()).toEqual({ status: 200, json: { enabled: true, paused: false } });
   expect((await changePause(null)).status).toBe(200);
+  expect((await read()).json).toEqual({ enabled: true, paused: true });
+  await settings({ enabled: false });
+  expect((await read()).json).toEqual({ enabled: false, paused: false });
+  await settings({});
   expect((await changePause(0, randomUUID())).status).toBe(400);
   expect((await changePause(20)).status).toBe(400);
   const file = suite.db.all<{ file: string }>(sql`pragma database_list`)[0]!.file;

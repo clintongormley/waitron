@@ -161,5 +161,6 @@ export { readCollectionTimes } from "./collection-times.js";
 export {
   COLLECTION_SETTINGS,
   COLLECTION_PAUSE,
+  collectionPause,
   readCollectionSettings,
 } from "./collection-settings.js";
