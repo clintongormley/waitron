@@ -41,9 +41,11 @@ export function tablePaidBill(app: TillApp["viewOptions"]): PaidBillClose {
       documentDelivery: () => app.documentDelivery(),
       shows: (billId) => bill.activeTabId === billId && bill.orderScreenShown(),
       say: (error) => (bill.errorKey = error),
-      refused: (billId, cause) => {
+      refused: async (billId, cause) => {
         if (bill.copiedBills.refused(cause, billId)) bill.errorKey = undefined;
-        return reread(billId);
+        await reread(billId);
+        const row = bill.partyBills.find((each) => each.workingOrderId === billId);
+        return row?.status === "settled";
       },
       closed: (billId, ticket, undelivered) => {
         if (undelivered) {

@@ -46,15 +46,19 @@ export interface PaidBillCloseTill {
   shows(billId: string): boolean;
   /** The red line on the order; undefined clears it. */
   say(error: CounterError | undefined): void;
-  /** Refused, or not answered: the bill is read again. The buttons wait for it. */
-  refused(billId: string, cause: unknown): void | Promise<void>;
+  /** Refused, or not answered: the bill is read again, and the buttons wait for it. Resolves true
+   * when that finds it closed. */
+  refused(billId: string, cause: unknown): Promise<boolean>;
   /** With `undelivered`, the "Customer document" window opens on it; otherwise nothing opens. The
    * buttons wait for the bill to be read again. */
   closed(billId: string, ticket: TillSaleResult, undelivered?: Undelivered): void | Promise<void>;
 }
 
 type PaidBillClosing =
-  { ticket: TillSaleResult; undelivered?: Undelivered } | { refusal: CounterError; cause: unknown };
+  | { ticket: TillSaleResult; undelivered?: Undelivered }
+  /** `again` sends the same close again: on a bill it had closed, the box answers with what it
+   * issued. */
+  | { refusal: CounterError; cause: unknown; again?: () => Promise<PaidBillClosing | undefined> };
 
 type InvoiceSave = Parameters<TillApi["setOrderInvoiceChoice"]>[1];
 
@@ -133,7 +137,7 @@ async function closePaidBill(
   const saved = delivery?.medium === "email" ? delivery.recipient : undefined;
   const wanted = way === "email" ? recipient : undefined;
   const changed = delivery !== undefined && way !== "close" && saved !== wanted;
-  let ticket: TillSaleResult;
+  let request: ReturnType<PaidBillCloseTill["request"]>;
   try {
     if (changed) {
       delivery =
@@ -145,55 +149,64 @@ async function closePaidBill(
       await till.saveDelivery(billId, delivery);
       if (!live()) return undefined;
     }
-    ticket = await api.closeZeroBill(billId, till.request(billId));
+    request = till.request(billId);
   } catch (cause) {
     return live() ? { refusal: refusalOf(cause), cause } : undefined;
   }
-  const full = deliversAsFullInvoice(ticket);
-  const documents = till.documentDelivery();
-  const undelivered = (closed: "unassigned" | "unsent", why: string) => ({
-    ticket,
-    undelivered: {
-      refunded: t("close_paid.closed"),
-      why,
-      closed,
-      print: { send: () => api.printReceipt(billId) },
-    },
-  });
-  if (way === "email") {
-    let sent: boolean | void;
-    if (full) {
-      // The box emails a full invoice itself as it issues it.
-      const read = await withinLimit(() => api.getInvoiceDeliveries(billId), READ_LIMIT_MS).catch(
-        () => undefined,
-      );
-      sent = !read || emailUnderWay(read);
-    } else {
-      documents.payEmail.set(billId, recipient, session);
-      sent = await withinLimit(
-        async () => documents.printOwedReceipt(billId, live()),
-        READ_LIMIT_MS,
-      );
+  const send = async (): Promise<PaidBillClosing | undefined> => {
+    let ticket: TillSaleResult;
+    try {
+      ticket = await api.closeZeroBill(billId, request);
+    } catch (cause) {
+      return live() ? { refusal: refusalOf(cause), cause, again: send } : undefined;
     }
-    if (!live()) return undefined;
-    return sent
-      ? { ticket }
-      : undelivered("unsent", t(full ? "invoice.not_delivered" : "paid.receipt_not_sent"));
-  }
-  if (way === "print") {
-    if (live() && !hasPrinter(till, delivery)) {
-      const unassigned: StringKey = full
-        ? "document.no_receipt_printer_assigned_invoice"
-        : "document.no_receipt_printer_assigned";
-      const role = till.equipment()?.roles.find((each) => each.role === "receipt");
-      return undelivered(
-        "unassigned",
-        receiptPrinterFault(role, unassigned)?.text ?? t(unassigned),
-      );
+    const full = deliversAsFullInvoice(ticket);
+    const documents = till.documentDelivery();
+    const undelivered = (closed: "unassigned" | "unsent", why: string) => ({
+      ticket,
+      undelivered: {
+        refunded: t("close_paid.closed"),
+        why,
+        closed,
+        print: { send: () => api.printReceipt(billId) },
+      },
+    });
+    if (way === "email") {
+      let sent: boolean | void;
+      if (full) {
+        // The box emails a full invoice itself as it issues it.
+        const read = await withinLimit(() => api.getInvoiceDeliveries(billId), READ_LIMIT_MS).catch(
+          () => undefined,
+        );
+        sent = !read || emailUnderWay(read);
+      } else {
+        documents.payEmail.set(billId, recipient, session);
+        sent = await withinLimit(
+          async () => documents.printOwedReceipt(billId, live()),
+          READ_LIMIT_MS,
+        );
+      }
+      if (!live()) return undefined;
+      return sent
+        ? { ticket }
+        : undelivered("unsent", t(full ? "invoice.not_delivered" : "paid.receipt_not_sent"));
     }
-    void documents.printOwedReceipt(billId, live());
-  }
-  return live() ? { ticket } : undefined;
+    if (way === "print") {
+      if (live() && !hasPrinter(till, delivery)) {
+        const unassigned: StringKey = full
+          ? "document.no_receipt_printer_assigned_invoice"
+          : "document.no_receipt_printer_assigned";
+        const role = till.equipment()?.roles.find((each) => each.role === "receipt");
+        return undelivered(
+          "unassigned",
+          receiptPrinterFault(role, unassigned)?.text ?? t(unassigned),
+        );
+      }
+      void documents.printOwedReceipt(billId, live());
+    }
+    return live() ? { ticket } : undefined;
+  };
+  return send();
 }
 
 interface PaidBillView {
@@ -289,8 +302,14 @@ export class PaidBillClose {
     if ("refusal" in closing) {
       if (view.emailing) this.#update(view, { refusal: emailRefusalOf(closing) });
       else if (shown) this.till.say(closing.refusal);
-      await this.till.refused(billId, closing.cause);
-      return;
+      const { again, cause } = closing;
+      const closed = await this.till.refused(billId, cause);
+      if (!closed || !isNetworkFailure(cause) || view.session !== this.till.operatorSession())
+        return;
+      const answer = await again?.();
+      if (answer === undefined || "refusal" in answer) return;
+      if (this.till.shows(billId)) this.till.say(undefined);
+      return this.#answered(view, answer);
     }
     this.#update(view, { emailing: false });
     const { ticket, undelivered } = closing;

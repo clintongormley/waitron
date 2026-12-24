@@ -84,9 +84,13 @@ export class CounterPaidBill {
         say: (error) => (bill.errorKey = error),
         refused: async (billId, cause) => {
           if (bill.copiedBills.refused(cause, billId, "counter")) bill.errorKey = undefined;
-          if (isNetworkFailure(cause) || !shows(billId)) return;
-          if ((await bill.reloadCounterOrder(billId, bill.operatorSession)) === "gone")
-            bill.releaseCounterOrder(billId);
+          if (!shows(billId)) return false;
+          const said = bill.errorKey;
+          const gone = (await bill.reloadCounterOrder(billId, bill.operatorSession)) === "gone";
+          if (!isNetworkFailure(cause)) {
+            if (gone) bill.releaseCounterOrder(billId);
+          } else if (shows(billId)) bill.errorKey = said;
+          return gone;
         },
         closed: (billId, ticket, undelivered) => {
           void app.handOver.afterPayment(billId);

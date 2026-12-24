@@ -247,6 +247,33 @@ it("says why the box refused, and draws the bill as it now is", async () => {
   expect(footBar(el)).toContain("This bill is no longer open");
 });
 
+it.each(["print", "email"])(
+  "delivers the receipt of a bill closed by a press that got no answer (%s)",
+  async (way) => {
+    const requestEmailDelivery = vi.fn().mockResolvedValue({ status: "queued" });
+    const { el, api, box } = await openPaid({ api: { requestEmailDelivery } });
+    vi.mocked(api.closeZeroBill).mockImplementationOnce(async () => {
+      box.status = "settled";
+      throw new TypeError("Failed to fetch");
+    });
+    press(el, way);
+    if (way === "email") {
+      await expect.poll(() => emailWindow(el)).not.toBeNull();
+      void emailWindow(el)!.send!(ANA);
+    }
+    await expect.poll(() => words(el)).toEqual(["Finish table"]);
+    await expect
+      .poll(() => [vi.mocked(api.printReceipt).mock.calls, requestEmailDelivery.mock.calls])
+      .toEqual(
+        way === "print"
+          ? [[["wo-4", { ifOwed: true }]], []]
+          : [[], [["wo-4", ANA, expect.any(String)]]],
+      );
+    await expect.poll(() => emailWindow(el)).toBeNull();
+    expect(footBar(el)).not.toContain("did not answer");
+  },
+);
+
 it("asks about a bill copied from the old box instead of refusing it", async () => {
   const cause = { code: "copied_bill.unanswered", status: 409, workingOrderId: "wo-4" };
   const { el } = await openPaid({

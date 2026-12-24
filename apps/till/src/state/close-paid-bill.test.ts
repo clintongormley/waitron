@@ -104,7 +104,7 @@ function setUp({
     documentDelivery: () => documents,
     shows: (id: string) => id === shown,
     say: vi.fn(),
-    refused: vi.fn(),
+    refused: vi.fn<PaidBillCloseTill["refused"]>(async () => false),
     closed: vi.fn(),
   } satisfies PaidBillCloseTill;
   const flow = new PaidBillClose(host, till);
@@ -292,6 +292,49 @@ describe("a close the box refuses or does not answer", () => {
     expect(posted[0]).toMatchObject({ kind: "contribution", amount: "0.00", applied: "0.00" });
     expect(posted).toEqual([posted[0], posted[0]]);
     expect(till.till.closed).toHaveBeenCalledOnce();
+  });
+
+  it.each(["print", "email"] as const)(
+    "goes on by %s when the bill read again after no answer is closed",
+    async (way) => {
+      const closeZeroBill = vi
+        .fn()
+        .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+        .mockResolvedValue(receipt);
+      const till = setUp({ api: { closeZeroBill } });
+      till.till.refused.mockResolvedValue(true);
+      await (way === "print" ? press(till) : email(till));
+      expect(closeZeroBill).toHaveBeenCalledTimes(2);
+      expect(closeZeroBill.mock.calls[1]).toEqual(closeZeroBill.mock.calls[0]);
+      expect(till.api.printReceipt).toHaveBeenCalledTimes(way === "print" ? 1 : 0);
+      expect(till.api.requestEmailDelivery).toHaveBeenCalledTimes(way === "email" ? 1 : 0);
+      expect(till.till.closed.mock.calls).toEqual([[BILL, receipt, undefined]]);
+      expect(till.till.say.mock.lastCall).toEqual([undefined]);
+      expect(till.flow.emailStep(BILL)).toBeNull();
+    },
+  );
+
+  it("asks no more after a second answer that never came, or for the next person", async () => {
+    for (const signsOut of [false, true]) {
+      const closeZeroBill = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+      const till = setUp({ api: { closeZeroBill } });
+      till.till.refused.mockImplementation(async () => {
+        if (signsOut) till.signOut();
+        return true;
+      });
+      await press(till);
+      expect(closeZeroBill).toHaveBeenCalledTimes(signsOut ? 1 : 2);
+      expect(till.till.say.mock.lastCall).toEqual(["deferred_close.unanswered"]);
+      expect(till.till.closed).not.toHaveBeenCalled();
+    }
+  });
+
+  it("does not ask again for a bill the box refused to close", async () => {
+    const cause = { code: "working_order.not_open" };
+    const till = setUp({ api: { closeZeroBill: vi.fn().mockRejectedValue(cause) } });
+    till.till.refused.mockResolvedValue(true);
+    await press(till);
+    expect(till.api.closeZeroBill).toHaveBeenCalledOnce();
   });
 
   it("says nothing over another order once the person has left the bill", async () => {

@@ -515,19 +515,75 @@ it.each([true, false])(
   },
 );
 
-it("keeps the order, and says so, when the close gets no answer", async () => {
-  const { el, api } = await openCounter({
-    sent: true,
-    api: { closeZeroBill: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")) },
-  });
-  await ready(el);
-  const reads = vi.mocked(api.retrievePlacedOrder).mock.calls.length;
-  press(el, "print");
-  await expect.poll(() => text(appRefusal(el))).toBe("The box did not answer.");
-  await ready(el);
-  expect(counter(el).store.id).toBe(ID);
-  expect(vi.mocked(api.retrievePlacedOrder).mock.calls.length).toBe(reads);
-});
+it.each([true, false])(
+  "keeps the order as the box now has it, and says so, when the close gets no answer (sent: %s)",
+  async (sent) => {
+    const { el, api, box } = await openCounter({
+      sent,
+      api: { closeZeroBill: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")) },
+    });
+    await ready(el);
+    box.revision = 5;
+    press(el, "print");
+    await expect.poll(() => counter(el).store.revision).toBe(5);
+    await ready(el);
+    expect(text(appRefusal(el))).toBe("The box did not answer.");
+    expect(counter(el).store.id).toBe(ID);
+    expect(closes(api)).toHaveLength(1);
+  },
+);
+
+it.each([true, false])(
+  "says the box did not answer when the order cannot be read again either (sent: %s)",
+  async (sent) => {
+    const lost = new TypeError("Failed to fetch");
+    const { el, api } = await openCounter({
+      sent,
+      api: { closeZeroBill: vi.fn().mockRejectedValue(lost) },
+    });
+    await ready(el);
+    const read = vi.mocked(sent ? api.retrievePlacedOrder : api.retrieveWorkingOrder);
+    read.mockClear();
+    read.mockRejectedValue(lost);
+    press(el, "print");
+    await expect.poll(() => read.mock.calls.length).toBeGreaterThan(0);
+    await ready(el);
+    expect(text(appRefusal(el))).toBe("The box did not answer.");
+    expect(counter(el).store.id).toBe(ID);
+  },
+);
+
+it.each([
+  [true, "print"],
+  [true, "email"],
+  [false, "print"],
+  [false, "email"],
+])(
+  "delivers the receipt of an order closed by a press that got no answer (sent: %s, by %s)",
+  async (sent, way) => {
+    const requestEmailDelivery = vi.fn().mockResolvedValue({ status: "queued" });
+    const { el, api } = await openCounter({ sent, api: { requestEmailDelivery } });
+    await ready(el);
+    vi.mocked(api.closeZeroBill).mockImplementationOnce(async () => {
+      const gone = { code: "working_order.not_found", status: 404 };
+      vi.mocked(api.retrievePlacedOrder).mockRejectedValue(gone);
+      vi.mocked(api.retrieveWorkingOrder).mockRejectedValue(gone);
+      throw new TypeError("Failed to fetch");
+    });
+    press(el, way);
+    if (way === "email") {
+      await expect.poll(() => emailWindow(el)).not.toBeNull();
+      void emailWindow(el)!.send!(ANA);
+    }
+    await expect.poll(() => counter(el).store.id).not.toBe(ID);
+    await flush(el);
+    expectNewOrder(el);
+    expect(vi.mocked(api.printReceipt).mock.calls).toEqual(
+      way === "print" ? [[ID, { ifOwed: true }]] : [],
+    );
+    expect(requestEmailDelivery).toHaveBeenCalledTimes(way === "email" ? 1 : 0);
+  },
+);
 
 it("asks about an order copied from the old box instead of refusing it", async () => {
   const cause = { code: "copied_bill.unanswered", status: 409, workingOrderId: ID };
