@@ -60,6 +60,7 @@ import {
   stopPhonePayment,
   refreshOnlinePayment,
   collectionPaymentReturn,
+  collectionPaymentRoutes,
   collectionPaymentWriter,
   collectionPaymentReader,
   reserveOnlinePayment,
@@ -1697,15 +1698,19 @@ it("binds Pay and Stop to the collection key even when two orders use the same s
     .fn()
     .mockResolvedValueOnce(page)
     .mockResolvedValueOnce({ ...page, checkoutId: randomUUID() });
-  const write = collectionPaymentWriter(
-    { ...a.deps, cfg: venue.cfg, invoiceEmailAvailable: async () => true },
-    ring,
+  const { writePayment: write } = collectionPaymentRoutes(
     {
-      provider: "sumup",
-      initiate,
-      lookup: async () => page,
-      cancel,
+      ...a.deps,
+      cfg: venue.cfg,
+      invoiceEmailAvailable: async () => true,
+      onlineProvider: async () => ({
+        provider: "sumup",
+        initiate,
+        lookup: async () => page,
+        cancel,
+      }),
     },
+    ring,
   );
   const origin = "https://example.org";
   const press = { submissionId: randomUUID(), expectedTotal: "25.00" };
@@ -1965,9 +1970,7 @@ it("checks SumUp on return and serves the saved answer without polling SumUp aga
     await guestBuild(),
     {
       ...view,
-      readPayment: collectionPaymentReader(venue.db),
-      writePayment: collectionPaymentWriter(service, ring, provider),
-      returnPayment: collectionPaymentReturn(service, provider),
+      ...collectionPaymentRoutes({ ...service, onlineProvider: async () => provider }, ring),
     },
     async () => true,
     () => {},

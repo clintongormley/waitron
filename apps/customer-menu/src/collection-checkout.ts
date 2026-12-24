@@ -1,0 +1,293 @@
+const storage = "collection-checkout";
+
+export function prepareCheckout(orderKey: string, body: string) {
+  const { expectedTotal, collection } = JSON.parse(body) as {
+    expectedTotal: string;
+    collection: { name: string; email: string };
+  };
+  const { name, email } = collection;
+  const { entries, draftKey, summary, dishes } = JSON.parse(
+    sessionStorage.getItem("collection-contact") ?? "{}",
+  ) as Pick<Checkout, "entries" | "draftKey" | "summary" | "dishes">;
+  sessionStorage.setItem(
+    storage,
+    JSON.stringify({
+      orderKey,
+      expectedTotal,
+      name,
+      email,
+      summary,
+      dishes,
+      entries,
+      draftKey,
+      time: sessionStorage.getItem("collection-time"),
+    }),
+  );
+}
+
+export function rememberPaidCollection(key: string) {
+  const checkout = checkoutFor(key);
+  if (!checkout) return;
+  const { name, email, entries, draftKey, paymentId } = checkout;
+  try {
+    if (paymentId && localStorage.getItem(active) === paymentId) localStorage.removeItem(active);
+    if (entries) localStorage.setItem("collection-last", JSON.stringify({ name, email, entries }));
+  } catch {
+    // Refused storage must not hide a confirmed order.
+  }
+  if (!entries) return;
+  if (draftKey && sessionStorage.getItem(draftKey) === JSON.stringify(entries))
+    sessionStorage.removeItem(draftKey);
+  delete checkout.entries;
+  delete checkout.draftKey;
+  sessionStorage.setItem(storage, JSON.stringify(checkout));
+}
+
+export class LinkWait extends Error {
+  constructor(readonly seconds: number) {
+    super("Payment link pending");
+  }
+}
+
+export async function postCollection(url: string, body: string, key?: string, until = Infinity) {
+  let remaining = 60;
+  for (;;) {
+    const response = await fetch(url, {
+      method: "POST",
+      signal: AbortSignal.timeout(10000),
+      headers: {
+        "Content-Type": "application/json",
+        ...(key ? { Authorization: "Bearer " + key } : {}),
+      },
+      body,
+    });
+    if (response.status === 429) {
+      const header = response.headers.get("Retry-After") ?? "";
+      const seconds = Number(header);
+      if (!/^\d+$/.test(header) || seconds < 1 || seconds > remaining)
+        throw new Error("Retry unavailable");
+      if (Date.now() + seconds * 1000 >= until) throw new Error("Retry unavailable");
+      if (key && url === "/_order/api/payments" && checkoutFor(key)?.paymentId)
+        throw new LinkWait(seconds);
+      remaining -= seconds;
+      await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+      if (Date.now() >= until) throw new Error("Retry unavailable");
+      continue;
+    }
+    return response;
+  }
+}
+
+type Checkout = {
+  orderKey: string;
+  expectedTotal: string;
+  name: string;
+  email: string;
+  summary?: string;
+  dishes?: string[];
+  entries?: unknown[];
+  draftKey?: string;
+  submissionId?: string;
+  paymentId?: string;
+  statusOnly?: boolean;
+  time?: string;
+  stopping?: boolean;
+};
+
+export type PaymentStatus = {
+  state: "starting" | "waiting" | "paid" | "stopped" | "refunded";
+  declined: boolean;
+};
+
+type Payment = PaymentStatus & {
+  paymentId: string;
+  payUrl: string | null;
+};
+
+export function checkoutFor(key: string) {
+  const checkout = JSON.parse(sessionStorage.getItem(storage) ?? "null") as Checkout | null;
+  return checkout?.orderKey === key ? checkout : null;
+}
+
+class UnknownPayment extends Error {}
+
+export async function readPayment(id: string, signal: AbortSignal) {
+  const response = await fetch("/_order/api/payments/" + encodeURIComponent(id), {
+    signal,
+    cache: "no-store",
+  });
+  const result = (await response.json()) as PaymentStatus & {
+    version: number;
+    error?: { code: string };
+  };
+  if (response.status === 404 && result?.error?.code === "payment.unknown")
+    throw new UnknownPayment();
+  if (!response.ok || result.version !== 1) throw new Error("Payment unavailable");
+  return result;
+}
+
+export async function stopPayment(key: string, id: string) {
+  sessionStorage.setItem(storage, JSON.stringify({ ...checkoutFor(key), stopping: true }));
+  const response = await postCollection(
+    "/_order/api/payments/" + encodeURIComponent(id) + "/stop",
+    "{}",
+    key,
+  );
+  if (!response.ok) throw response;
+  return ((await response.json()) as { payment: Payment }).payment;
+}
+
+type Refusal =
+  | { code: "payment.amount_changed"; params: { toBill: string; owed: string } }
+  | { code: "payment.in_progress"; params: { paymentId: string } }
+  | { code: "order.not_payable"; params: { state: "paid" | "cancelled" | "expired" } }
+  | { code: "invoice_delivery.email_unavailable" | "submission.id_reused" }
+  | { code: "copied_bill.unanswered" };
+
+// Only the public status reference crosses tabs. The order key stays in its tab.
+const active = "collection-active-payment";
+
+async function otherPayment(own?: string) {
+  const id = localStorage.getItem(active);
+  if (!id || id === own) return;
+  const status = await readPayment(id, AbortSignal.timeout(10000)).catch((error) => {
+    if (!(error instanceof UnknownPayment)) throw error;
+  });
+  if (
+    !status ||
+    status.state === "paid" ||
+    status.state === "stopped" ||
+    status.state === "refunded"
+  ) {
+    if (localStorage.getItem(active) === id) localStorage.removeItem(active);
+    return;
+  }
+  return { ...status, paymentId: id };
+}
+
+const starting = "collection-starting";
+let unanswered: { key: string; release: () => Promise<void> } | undefined;
+
+export class PaymentPending extends Error {}
+
+export function hasOtherPayment(savedOrder: string | null) {
+  try {
+    const id = localStorage.getItem(active);
+    if (savedOrder) {
+      const checkout = checkoutFor(savedOrder);
+      if (
+        id &&
+        (checkout?.paymentId === id ||
+          sessionStorage.getItem("collection-payment:" + id) === savedOrder)
+      )
+        return false;
+      if (!id && checkout?.submissionId && !checkout.paymentId) return false;
+    }
+    return id || localStorage.getItem(starting);
+  } catch {
+    return false;
+  }
+}
+
+export async function checkOtherPayment() {
+  if (!localStorage.getItem(starting)) return otherPayment();
+  return withPaymentLock(() => {
+    localStorage.removeItem(starting);
+    return otherPayment();
+  });
+}
+
+function withPaymentLock<T>(action: () => Promise<T>) {
+  return navigator.locks.request(active, { ifAvailable: true }, (lock) => {
+    if (!lock) throw new PaymentPending("Payment pending");
+    return action();
+  });
+}
+
+export async function releaseUnanswered(key: string) {
+  if (unanswered?.key !== key) return;
+  const { release } = unanswered;
+  unanswered = undefined;
+  localStorage.removeItem(starting);
+  await release();
+}
+
+export async function payCollection(key: string, restart = false, confirmed?: string) {
+  await releaseUnanswered(key);
+  return withPaymentLock(async () => {
+    const other = await otherPayment(
+      restart || confirmed ? undefined : checkoutFor(key)?.paymentId,
+    );
+    if (other) return { other };
+    localStorage.setItem(starting, "1");
+    try {
+      const result = await startPayment(key, restart, confirmed);
+      localStorage.removeItem(starting);
+      return result;
+    } catch (error) {
+      if (error instanceof LinkWait) localStorage.removeItem(starting);
+      // Until we have a public reference, only this tab can recover the attempt.
+      if (checkoutFor(key)?.submissionId && !checkoutFor(key)?.paymentId) {
+        let release!: () => void;
+        const hold = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        const held = navigator.locks.request(active, () => hold);
+        unanswered = {
+          key,
+          release: () => {
+            release();
+            return held;
+          },
+        };
+      }
+      throw error;
+    }
+  });
+}
+
+async function startPayment(key: string, restart: boolean, confirmed?: string) {
+  const checkout = checkoutFor(key);
+  if (!checkout) throw new Error("Missing checkout");
+  if (confirmed) checkout.expectedTotal = confirmed;
+  if (restart || confirmed) {
+    sessionStorage.removeItem("collection-return");
+    delete checkout.statusOnly;
+    delete checkout.paymentId;
+    delete checkout.submissionId;
+  }
+  checkout.submissionId ??= crypto.randomUUID();
+  sessionStorage.setItem(storage, JSON.stringify(checkout));
+  const body = JSON.stringify({
+    submissionId: checkout.submissionId,
+    collection: { expectedTotal: checkout.expectedTotal },
+  });
+  const response = await postCollection("/_order/api/payments", body, key);
+  if (response.status === 409) {
+    const { error } = (await response.json()) as { error: Refusal };
+    if (error.code === "payment.in_progress") localStorage.setItem(active, error.params.paymentId);
+    if (
+      error.code === "payment.in_progress" &&
+      checkoutFor(key)?.submissionId === checkout.submissionId
+    )
+      sessionStorage.setItem(
+        storage,
+        JSON.stringify({ ...checkout, paymentId: error.params.paymentId, statusOnly: true }),
+      );
+    return error;
+  }
+  if (!response.ok) throw response;
+  const { payment } = (await response.json()) as { payment: Payment };
+  localStorage.setItem(active, payment.paymentId);
+  sessionStorage.setItem("collection-payment:" + payment.paymentId, key);
+  if (checkoutFor(key)?.submissionId === checkout.submissionId)
+    sessionStorage.setItem(
+      storage,
+      JSON.stringify({
+        ...checkout,
+        paymentId: payment.paymentId,
+        statusOnly: false,
+      }),
+    );
+  return payment;
+}

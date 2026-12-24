@@ -413,6 +413,24 @@ export async function refreshOnlinePayment(
   }
 }
 
+export function collectionPaymentRoutes(
+  deps: BillPaymentsLoopDeps & { onlineProvider: () => Promise<PolledPaymentProvider> },
+  ring: KeyRing,
+) {
+  // A venue without SumUp credentials must still be able to start and serve its menu.
+  const provider: PolledPaymentProvider = {
+    provider: ONLINE_PAYMENT_PROVIDER,
+    initiate: async (request) => (await deps.onlineProvider()).initiate(request),
+    lookup: async (request) => (await deps.onlineProvider()).lookup(request),
+    cancel: async (id) => (await deps.onlineProvider()).cancel(id),
+  };
+  return {
+    writePayment: collectionPaymentWriter(deps, ring, provider),
+    readPayment: collectionPaymentReader(deps.db),
+    returnPayment: collectionPaymentReturn(deps, provider),
+  };
+}
+
 export function collectionPaymentReturn(
   deps: BillPaymentsLoopDeps,
   provider: PolledPaymentProvider,

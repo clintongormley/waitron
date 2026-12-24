@@ -1,0 +1,50 @@
+import { checkOtherPayment, postCollection, prepareCheckout } from "./collection-checkout.js";
+
+const pending = "collection-pending";
+
+export const retryUntil = () => Date.now() + 300_000;
+
+export async function sendCollection(basket?: object, until = retryUntil()) {
+  let body = sessionStorage.getItem(pending);
+  if (!body) {
+    if (!basket) return null;
+    if (await checkOtherPayment()) throw new Error("Payment pending");
+    localStorage.setItem("collection-storage-check", "1");
+    localStorage.removeItem("collection-storage-check");
+    body = JSON.stringify({ ...basket, submissionId: crypto.randomUUID() });
+    sessionStorage.setItem(pending, body);
+  }
+
+  // A lost reply can hide a saved order. Only a definite answer releases its submission ID.
+  const response = await postCollection("/_order/api/orders", body, undefined, until);
+  if (!response.ok) {
+    if ([400, 401, 403, 404, 409, 413].includes(response.status))
+      sessionStorage.removeItem(pending);
+    throw response;
+  }
+  const order = (await response.json()) as { workingOrderId: string; orderKey: string };
+  if (typeof order.orderKey !== "string" || !order.orderKey) throw new Error("Missing order key");
+  prepareCheckout(order.orderKey, body);
+  sessionStorage.setItem("collection-order-key", order.orderKey);
+  sessionStorage.removeItem(pending);
+  sessionStorage.removeItem("collection-time");
+  sessionStorage.removeItem("collection-contact");
+  return order;
+}
+
+export function collectionValue(key: string) {
+  try {
+    return sessionStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+export function saveCollectionValue(key: string, value: string) {
+  try {
+    sessionStorage.setItem(key, value);
+    return true;
+  } catch {
+    return false;
+  }
+}
