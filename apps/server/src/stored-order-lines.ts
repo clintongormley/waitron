@@ -72,6 +72,7 @@ export const storedLineColumns = {
   optionSnapshots: workingOrderLines.optionSnapshots,
   category: workingOrderLines.category,
   unitName: workingOrderLines.unitName,
+  hardwareUnit: workingOrderLines.hardwareUnit,
   unitPrecision: workingOrderLines.unitPrecision,
   variantName: workingOrderLines.variantName,
   variantDescriptions: workingOrderLines.variantDescriptions,
@@ -230,6 +231,7 @@ export function toStoredLines(stored: readonly StoredLineRow[]): StoredOrderLine
       optionSnapshots: line.optionSnapshots.map(optionSnapshotNames),
       category: line.category,
       unitName: line.unitName,
+      hardwareUnit: line.hardwareUnit,
       unitPrecision: line.unitPrecision,
       parentLineNo:
         line.parentLineId == null ? null : (positionById.get(line.parentLineId) ?? null),

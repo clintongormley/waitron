@@ -939,6 +939,7 @@ function raiseDraft(slot: Slot, gross: number, base: number): Draft {
       quantity: "1",
       priceQuantity: "1",
       unitName: null,
+      hardwareUnit: null,
       unitPrecision: null,
       unitPrice: baseFromGross(centsToDecimal(gross), basisPointsToDecimal(slot.rate)),
       listGross: null,

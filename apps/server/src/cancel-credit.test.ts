@@ -5,6 +5,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { saleLines, saleSettlements, workingOrderLines } from "@waitron/db";
 import { listOutstandingSales } from "@waitron/core";
+import { createProduct, units } from "@waitron/menu";
 import { filedInvoiceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { deviceId as brandDeviceId, type SaleId } from "@waitron/shared";
 import { creditWholeInvoice, readOrderInvoice, reversedLines } from "./cancel-credit.js";
@@ -12,6 +13,7 @@ import { inTx, send, type BillVenue } from "./testing/bill-venue.js";
 import * as fixture from "./testing/cancel-invoice-venue.js";
 import { issueOrderInvoice } from "./testing/issue-order.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
+import { offerProducts } from "./testing/zone-offers.js";
 import "./errors.js";
 
 type Row = typeof saleLines.$inferSelect;
@@ -29,6 +31,7 @@ function row(overrides: Partial<Row>): Row {
     kitchenName: null,
     optionSnapshots: [],
     unitName: null,
+    hardwareUnit: null,
     unitPrecision: null,
     quantity: 1000,
     priceQuantity: 1000,
@@ -338,6 +341,36 @@ describe("creditWholeInvoice", () => {
     expect((await linksOf(credit!.id)).map((line) => [line.lineNo, line.correctsLineId])).toEqual(
       invoicedLinks.map((line) => [line.lineNo, line.id]),
     );
+  });
+
+  it("keeps the unit's code on the invoice and on its credit", async () => {
+    const offers = await inTx(venue, async (tx) => {
+      const [ml] = await tx.select({ id: units.id }).from(units).where(eq(units.seedKey, "ml"));
+      const wine = await createProduct(tx, {
+        categoryId: null,
+        name: "Wine by the ml",
+        unitId: ml!.id,
+        unitPrice: "0.09",
+        takeawayVatRate: "21.00",
+      });
+      const { offerFor } = await offerProducts(tx, { zone: "counter", orderStart: "counter" });
+      return { ...cv, offerOf: () => offerFor(wine.id) };
+    });
+    const id = await fixture.placed(offers, [{ name: "Wine by the ml", quantity: "200" }]);
+    const original = await invoiceOf(id);
+
+    await creditInvoice(id);
+
+    const [credit] = await creditsOf(original.id);
+    const unitsOf = (saleId: string) =>
+      inTx(venue, (tx) =>
+        tx
+          .select({ quantity: saleLines.quantity, code: saleLines.hardwareUnit })
+          .from(saleLines)
+          .where(eq(saleLines.saleId, saleId)),
+      );
+    expect(await unitsOf(original.id)).toEqual([{ quantity: 200_000, code: "ml" }]);
+    expect(await unitsOf(credit!.id)).toEqual([{ quantity: -200_000, code: "ml" }]);
   });
 
   it("credits a three-pick physical extra with its frozen price basis and exact line total", async () => {

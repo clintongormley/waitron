@@ -270,6 +270,7 @@ export function reversedLines(rows: (typeof saleLines.$inferSelect)[]): RecordSa
         name: row.name,
         descriptions: row.descriptions,
         unitName: row.unitName,
+        hardwareUnit: row.hardwareUnit,
         unitPrecision: row.unitPrecision,
         quantity: thousandthsToDecimal(-row.quantity),
         priceQuantity: thousandthsToDecimal(row.priceQuantity),
