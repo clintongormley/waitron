@@ -477,11 +477,7 @@ async function refundFromPayments(el: TillApp) {
 }
 const counter = (el: TillApp) => el.shadowRoot!.querySelector("till-counter-screen")!;
 
-async function refundAtCounter(
-  receipt: BillRefundResult["receipt"],
-  over: Record<string, unknown> = {},
-  excess: string | null = "10.00",
-) {
+async function openAtCounter(over: Record<string, unknown> = {}, excess: string | null = "10.00") {
   const held = { id: "wo-4", zoneId: null, orderNumber: 5, label: "Ana", hasPayments: true };
   const waiting = [{ ...held, items: [], signals: [], outstanding: "-10.00" }];
   const { el } = await openApp({
@@ -496,7 +492,6 @@ async function refundAtCounter(
       kitchenNote: { scope: { workingOrderId: "wo-4" }, note: null, revision: 0, ownerRevision: 0 },
       lines: [],
     }),
-    refundBillPayment: answering(receipt),
     ...over,
   });
   emit(shell(el), "screen-select", { screen: "counter" });
@@ -505,6 +500,15 @@ async function refundAtCounter(
   await expect.poll(() => counter(el).store.id).toBe("wo-4");
   emit(counter(el), "counter-give-back", { excess });
   if (excess === null) await refundFromPayments(el);
+  return el;
+}
+
+async function refundAtCounter(
+  receipt: BillRefundResult["receipt"],
+  over: Record<string, unknown> = {},
+  excess?: string | null,
+) {
+  const el = await openAtCounter({ refundBillPayment: answering(receipt), ...over }, excess);
   if (over.getBillBalance) await chooseEmail(el, ana);
   await expect.poll(() => address(el)?.value).toBe(ana);
   await pressRefund(el);
@@ -844,4 +848,53 @@ it("sends each bill Finish corrected its own way", async () => {
     ["wo-5", ana],
   ]);
   expect(receipts()).toEqual([undefined, undefined, undefined]);
+});
+
+const hardware = (el: TillApp) =>
+  inSheet<HTMLElementTagNameMap["till-device-sheet"]>(el, "till-device-sheet");
+const surfaces: [string, () => Promise<TillApp>][] = [
+  [
+    "a table",
+    async () => {
+      const { el } = await openApp(picking());
+      await openRefund(el);
+      return el;
+    },
+  ],
+  ["the Counter", () => openAtCounter(picking())],
+  ["View payments", () => openAtCounter(picking(), null)],
+  ["Finish table", async () => (await finishTable({ "wo-4": undefined }, picking())).el],
+];
+const setDeviceEquipment = vi.fn();
+function picking() {
+  setDeviceEquipment.mockReset().mockResolvedValue({ roles: bar() });
+  return { getDeviceEquipment: answers({ roles: unset }), setDeviceEquipment };
+}
+it.each(surfaces)("picks a receipt printer in the refund opened from %s", async (_, open) => {
+  const el = await open();
+  await expect.poll(() => hardware(el)?.noPrinter).toBe(true);
+  const pick = { role: "receipt", id: BAR_PRINTER.id, takeOver: false, via: "list" };
+  setDeviceEquipment.mockRejectedValueOnce({ code: "device.equipment_held", status: 409 });
+  emit(hardware(el)!, "device-sheet-pick", pick);
+  await expect.poll(() => hardware(el)?.errors.receipt).toBeTruthy();
+  emit(hardware(el)!, "device-sheet-pick", pick);
+  await expect.poll(() => hardware(el)?.noPrinter).toBe(false);
+  expect(setDeviceEquipment).toHaveBeenCalledTimes(2);
+  expect(setDeviceEquipment.mock.lastCall![0]).toMatchObject({
+    role: "receipt",
+    selection: { id: BAR_PRINTER.id },
+  });
+  expect(hardware(el)!.errors).toEqual({});
+});
+
+it("forgets a refused printer pick once its refund window closes", async () => {
+  const { el } = await openApp(picking());
+  await openRefund(el);
+  setDeviceEquipment.mockRejectedValue({ code: "device.equipment_held", status: 409 });
+  emit(hardware(el)!, "device-sheet-pick", { role: "receipt", id: "p1", via: "list" });
+  await expect.poll(() => hardware(el)?.errors.receipt).toBeTruthy();
+  inSheet(el, "[data-refund-close]")!.click();
+  await expect.poll(() => sheet(el)).toBeNull();
+  await openRefund(el);
+  expect(hardware(el)!.errors).toEqual({});
 });

@@ -58,6 +58,12 @@ import {
 } from "../state/bill-payment.js";
 import { ignoreEarlyPress } from "./reason-steps.js";
 import { billRefundCompactStyles } from "./bill-refund-compact.js";
+import { payNotice, payNoticeStyles, payRefusal } from "./pay-equipment.js";
+import {
+  deviceSheetHeadingStyles,
+  renderDeviceSheet,
+  type PayDeviceSheetInputs,
+} from "./pay-device-sheet.js";
 import {
   BillRefundDelivery,
   billRefundDeliveryStyles,
@@ -102,7 +108,14 @@ export class TillBillRefundDialog extends LitElement {
     choiceStackStyles,
     firstReadNoticeStyles,
     billRefundSheetTitleStyles,
+    payNoticeStyles,
+    deviceSheetHeadingStyles,
     css`
+      .sheet-title {
+        flex: 1;
+        min-inline-size: 0;
+      }
+
       [data-how] {
         display: grid;
         gap: var(--wt-space-2);
@@ -267,6 +280,7 @@ export class TillBillRefundDialog extends LitElement {
   @property({ attribute: false }) retryReasons?: () => Promise<void>;
 
   @property({ attribute: false }) receiptOffer: RefundReceiptOffer | null = null;
+  @property({ attribute: false }) devices?: PayDeviceSheetInputs;
 
   @state() private howMuch: "whole" | "part" = "whole";
   @state() private typedAmountValue = "";
@@ -661,6 +675,7 @@ export class TillBillRefundDialog extends LitElement {
         ?data-compact=${this.#keys.compactKeys && !this.terminal && this.howMuch === "part"}
         @keydown=${(event: KeyboardEvent) => this.#enter(event)}
       >
+        ${payNotice(this.devices?.notice ?? null)}${payRefusal(this.devices?.notice ?? null)}
         ${this.overpaid && !this.terminal ? nothing : refundNotice(this.previous)}
         ${this.overpaid ? (this.overpaid.destinations ? nothing : this.#payments(this.overpaid.payments)) : this.#summary(this.payment)}
         ${step.fields}
@@ -687,7 +702,7 @@ export class TillBillRefundDialog extends LitElement {
         }}
       >
         <h2 class="sheet-title" slot="heading">${heading}</h2>
-        ${body}${step.actions}
+        ${this.#devices("heading")} ${body}${step.actions}
       </wt-step-sheet>`;
     }
     return html`<wt-dialog
@@ -699,8 +714,14 @@ export class TillBillRefundDialog extends LitElement {
       .beforeClose=${this.#scope ? this.#beforeClose : undefined}
       @wt-close=${(event: Event) => void this.#closed(event)}
     >
-      ${body}${step.actions}
+      ${this.#devices("help")}${body}${step.actions}
     </wt-dialog>`;
+  }
+
+  #devices(slot: string) {
+    return this.devices
+      ? html`<div slot=${slot}>${renderDeviceSheet(this, this.devices, this.busy)}</div>`
+      : nothing;
   }
 
   #summary(payment: BillPaymentView): TemplateResult {

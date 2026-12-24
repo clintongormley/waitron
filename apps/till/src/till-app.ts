@@ -214,6 +214,7 @@ import {
   type CounterPlacementOptions,
 } from "./screens/till-counter-placement.js";
 import { TillDeferredClose } from "./screens/till-deferred-close.js";
+import type { DeviceSheetSource } from "./widgets/pay-device-sheet.js";
 import "./widgets/presented-pay-dialog.js";
 import * as payInvoice from "./state/pay-invoice-choice.js";
 
@@ -1955,7 +1956,7 @@ export class TillApp extends TillStartup {
   @state() private failedBillBalanceFor: string | null = null;
   @state() private overpaidBusy = false;
   @state() private billPaying: BillPaying | null = null;
-  readonly #deferredClose = new TillDeferredClose({
+  readonly #deviceSheet: DeviceSheetSource = {
     devices: (panelInset) => {
       const reason = this.#equipmentFlow.payReaderReason();
       return {
@@ -1976,6 +1977,9 @@ export class TillApp extends TillStartup {
     pick: (event) => void this.#equipmentFlow.onPayEquipmentPick(event.detail),
     sticker: (event) => void this.#equipmentFlow.pickUpSticker(event.detail),
     askNfc: () => this.#equipmentFlow.askNfc(),
+  };
+  readonly #deferredClose = new TillDeferredClose({
+    ...this.#deviceSheet,
     invoicePrinter: (options) => this.#payPrinter.printDelivery(null, options),
     print: () => ({
       mayPrint: this.#mayPrintReceipt,
@@ -2614,7 +2618,10 @@ export class TillApp extends TillStartup {
     const sheetOpen = this.#paySheetKey() !== undefined;
     if (changed.has("captureWarning"))
       this.#captureOwner = this.settlementDocument ?? this.billPaying?.id;
-    if (this.#paySheetWasOpen !== sheetOpen) this.nfcNotice = null;
+    if (this.#paySheetWasOpen !== sheetOpen) {
+      if (sheetOpen || !this.nfcNotice?.stays) this.nfcNotice = null;
+      this.payEquipmentErrors = {};
+    }
     this.#paySheetWasOpen = sheetOpen;
     this.#finishTable.sync();
     if (
@@ -3597,6 +3604,7 @@ export class TillApp extends TillStartup {
   #paySheetKey(): string | undefined {
     if (this.#deferredClose.isOpen) return this.#deferredClose.sheetKey;
     if (this.billPaying !== null) return `bill:${this.billPaying.id}`;
+    if (this.billRefunding?.live?.current()) return `refund:${this.billRefunding.id}`;
     const presented = this.#wholePay.presentedNow();
     return presented === null ? undefined : `presented:${presented.id}`;
   }
@@ -4287,6 +4295,7 @@ export class TillApp extends TillStartup {
       },
       takesCash: app.#takesCash.bind(app),
       equipment: () => app.deviceEquipment,
+      deviceSheet: app.#deviceSheet,
       hasLeftCounterOrder: app.#hasLeftCounterOrder.bind(app),
       billPayingNow: app.#billPayingNow.bind(app),
       closeBillPaying: app.#closeBillPaying.bind(app),

@@ -1,5 +1,4 @@
-import type { PayEquipmentPick } from "../widgets/pay-equipment.js";
-import type { EquipmentCode } from "../state/equipment-nfc.js";
+import type { DeviceSheetSource } from "../widgets/pay-device-sheet.js";
 import type { InvoiceDeliveryChoice, InvoiceDeliveryOptions } from "../api/invoice-delivery-api.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import { definitelyRefused } from "../state/write-answer.js";
@@ -53,11 +52,7 @@ import type { PayLine, PayRefusal, PayWay } from "../widgets/bill-pay-dialog.js"
 import "../widgets/deferred-close-dialog.js";
 import type { HistoricalReceiptOpening } from "./till-document-delivery.js";
 
-interface DeferredCloseOptions {
-  devices(inset: number): TillDeferredCloseDialog["devices"];
-  pick: (event: CustomEvent<PayEquipmentPick>) => void;
-  sticker: (event: CustomEvent<EquipmentCode>) => void;
-  askNfc(): void;
+interface DeferredCloseOptions extends DeviceSheetSource {
   invoicePrinter(options: InvoiceDeliveryOptions): InvoiceDeliveryChoice;
   print(): { mayPrint: boolean; missing: boolean };
   email(id: string, address: string, session: number): void;

@@ -543,6 +543,7 @@ Si la finestra de devolució ofereix les dues opcions, tria
 **Imprimeix el tiquet** o **Envia per correu**. Si l’últim tiquet es va enviar per correu i no es va
 imprimir, l’adreça ja surt escrita. Si el tiquet no s’imprimeix ni s’envia, surt a **Avisos**
 al tauler.
+Si aquest punt de venda no té impressora de tiquets, prem la icona de pagament sense contacte a dalt de la finestra de devolució i tria’n una.
 
 Si un canvi deixaria el compte per sota del total dels pagaments amb tiquet o factura propis,
 [retorna la diferència en aquells documents](table-service.md#give-money-back) abans de tornar a provar

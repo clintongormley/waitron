@@ -621,6 +621,7 @@ Se está dispoñible, **Efectivo** xa está seleccionado. Para devolver os carto
 Se a xanela de devolución ofrece as dúas opcións, escolle **Imprime o tícket**
 ou **Envía por correo**. Se o último tícket se enviou por correo e non se imprimiu, o enderezo xa
 aparece escrito. Se o tícket non se imprime nin se envía, aparece en **Avisos** do panel de control.
+Se este punto de venda non ten impresora de tíckets, preme a icona de pagamento sen contacto na parte superior da xanela de devolución e escolle unha.
 
 Se un cambio deixase o total da conta por debaixo da suma dos pagamentos con tícket ou factura
 de seu, [devolve a diferenza neses documentos](table-service.md#give-money-back) antes de volver

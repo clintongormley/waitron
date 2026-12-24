@@ -574,6 +574,7 @@ en esa cuenta. Si está disponible, **Efectivo** ya está seleccionado. Para dev
 Si la ventana de devolución ofrece las dos opciones, elige **Imprimir ticket** o
 **Enviar por correo**. Si el último ticket se envió por correo y no se imprimió, la dirección aparece
 rellenada. Si el ticket no se imprime ni se envía, aparece en **Avisos** del panel.
+Si este punto de venta no tiene impresora de tickets, pulsa el icono sin contacto de la parte superior de la ventana de devolución y elige una.
 
 Si un cambio dejara la cuenta por debajo del total de los pagos con ticket o factura propios, [devuelve
 la diferencia en esos documentos](table-service.md#give-money-back) antes de volver a intentarlo.

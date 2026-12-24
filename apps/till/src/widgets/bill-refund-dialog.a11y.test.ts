@@ -6,6 +6,7 @@ import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import "./bill-refund-dialog.js";
 import type { TillBillRefundDialog } from "./bill-refund-dialog.js";
 import type { AdjustmentReason, BillPaymentView } from "../api/payments-api.js";
+import { BAR_PRINTER, roleOf } from "../../test/pay-equipment-fixtures.js";
 
 afterEach(cleanupWidgets);
 beforeEach(() => setLocale("es-ES"));
@@ -41,6 +42,21 @@ const reasons = [
     }) as AdjustmentReason,
 );
 
+const devices: TillBillRefundDialog["devices"] = {
+  panelInset: 0,
+  equipment: { roles: [roleOf("receipt", null, [BAR_PRINTER])] },
+  capabilities: ["print-receipt"],
+  equipmentSaving: null,
+  equipmentErrors: {},
+  notice: null,
+  nfcPermission: null,
+  nfcUnavailable: false,
+  readerReason: null,
+  readerHint: null,
+  fixedReader: null,
+  invoicePrinter: null,
+};
+
 const pressed = async (el: TillBillRefundDialog, selector: string) => {
   el.shadowRoot!.querySelector<HTMLElement>(selector)!.click();
   await el.updateComplete;
@@ -55,7 +71,7 @@ describe.each(["light", "dark"] as const)("till-bill-refund-dialog a11y (%s them
     );
 
   it("has no violations giving back the whole payment", async () => {
-    const { host } = await mount();
+    const { host } = await mount({ devices });
     await expectNoA11yViolations(host);
   });
 
@@ -95,6 +111,7 @@ describe.each(["light", "dark"] as const)("till-bill-refund-dialog a11y (%s them
     });
     const { host } = await mount({
       payment: first,
+      devices,
       suggested: excess,
       overpaid: { bill, excess, payments: [first, { ...card, id: "pay-2" }] },
     });
