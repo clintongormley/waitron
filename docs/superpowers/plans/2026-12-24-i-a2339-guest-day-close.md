@@ -27,11 +27,11 @@ Run each case failing then passing with `pnpm exec vitest run <file> --maxWorker
 
 Rebuild with `pnpm --filter @waitron/server migration-baseline rebuild --set core`. Update Madrid’s schema expectations and run the [migration checks](../../developers/conventions-data.md#a-schema-change-rebuilds-the-sets-one-starting-migration). Disclose the preproduction reset and older backup incompatibility on the PR’s first line. Never rewrite history.
 
-Claude read the plan. The watcher cleared `a82033bd3c` on 24 Dec at 03:27 with both visibility conditions. Ask in Lane I’s `questions.md` before building if a bill has no list or the limits below would be exceeded (generated files excluded). Lane C or L reads the build. The owner lands it, reset and backup warning first. Guest opener wording stays in 6b.
+Claude read the plan. The watcher cleared `a82033bd3c` on 24 Dec at 03:27 with both visibility conditions. At 04:23 the watcher moved A2339 to Lane K and at 04:29 cleared 310 test lines and 110 product lines in Lane K’s questions.md. Ask in Lane K’s `questions.md` before building if a bill has no list or the limits below would be exceeded (generated files excluded). Lane C or L reads the build. The owner lands it, reset and backup warning first. Guest opener wording stays in 6b.
 
 Land-check:
 product: 55-110
-tests: 140-240
+tests: 140-310
 files:
 - apps/dashboard/src/api/orders-api.ts
 - apps/dashboard/src/widgets/order-detail-dialog.ts
