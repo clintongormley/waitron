@@ -375,6 +375,11 @@ describe("startup zone admission", () => {
         "/management-api/live",
       ])
         await refusal(await request(path), 409, "venue.time_zone_not_ready");
+      await refusal(
+        await request(`/management-api/orders/${randomUUID()}/overpaid/keep-as-tip`, "POST", {}),
+        409,
+        "venue.time_zone_not_ready",
+      );
       const context = await request(PATH);
       expect(context.status).toBe(200);
       const view = await context.json();

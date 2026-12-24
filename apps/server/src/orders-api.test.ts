@@ -134,6 +134,46 @@ describe("Orders routes", () => {
       json: { code: "working_order.not_found" },
     });
     expect((await get(venue.staffDashboard, `/${paid}`)).status).toBe(200);
+    expect(await get("", `/${paid}/money`)).toMatchObject({
+      status: 401,
+      json: { code: "management_session.required" },
+    });
+    expect(await get(venue.staffDashboard, `/${oldPaid}/money`)).toMatchObject({
+      status: 404,
+      json: { code: "working_order.not_found" },
+    });
+    for (const [action, fields] of [
+      [`refunds/${randomUUID()}/resolve`, {}],
+      ["overpaid/keep-as-tip", { overpaid: "1.00" }],
+      [
+        `payments/${randomUUID()}/refunds`,
+        {
+          overpaid: true,
+          appliedAmount: "1.00",
+          tipAmount: "0.00",
+          reason: "Excess payment",
+        },
+      ],
+    ] as const) {
+      expect(
+        await send(
+          venue.orders,
+          venue.staffDashboard,
+          "POST",
+          `/management-api/orders/${oldPaid}/${action}`,
+          { submissionId: randomUUID(), ...fields },
+        ),
+      ).toMatchObject({ status: 404, json: { code: "working_order.not_found" } });
+    }
+    for (const [cookie, id] of [
+      [venue.staffDashboard, paid],
+      [venue.supervisorDashboard, oldPaid],
+    ] as const) {
+      expect(await get(cookie, `/${id}/money`)).toMatchObject({
+        status: 200,
+        json: { workingOrderId: id, status: "settled", received: "3.00", outstanding: "0.00" },
+      });
+    }
     expect((await get(venue.supervisorDashboard, `/${paid}`)).status).toBe(200);
     expect(await get(venue.staffDashboard, `/${sale}`)).toMatchObject({
       status: 404,

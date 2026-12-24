@@ -315,7 +315,7 @@ function parseItemsPayment(body: Record<string, unknown>): PayForItemsRequest {
   return request;
 }
 
-function parseRefund(body: Record<string, unknown>): BillRefundRequest {
+export function parseRefund(body: Record<string, unknown>): BillRefundRequest {
   const submissionId = submissionIdOf(body);
   const appliedAmount = moneyField(body.appliedAmount, "appliedAmount");
   const tipAmount = moneyField(body.tipAmount, "tipAmount");
@@ -349,7 +349,7 @@ function parseReaderId(body: Record<string, unknown>): string | undefined {
   return body.readerId;
 }
 
-function requireBillParam(id: string): string {
+export function requireBillParam(id: string): string {
   if (!isUuid(id)) throw new AppError("working_order.not_found", { workingOrderId: id });
   return id;
 }

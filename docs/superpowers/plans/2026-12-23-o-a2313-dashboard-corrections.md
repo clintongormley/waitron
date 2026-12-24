@@ -37,7 +37,6 @@ Their words go in `packages/ui/src/i18n/bill-money-strings.ts` in English, Spani
   - New: a small line under the title with the table, the bill and when it opened; and one width, 576 px, so the window stops changing with its longest line.
   - Totals and payments come first, with Refund €5.00 and Keep €5.00 as tip under them, as on the till. A kept tip has Refund €5.00 there. An ordinary bill has Refund…, with Make it a full invoice beside its receipt, or Change customer beside its invoice.
   - While a card refund waits, both buttons go, the payment reads "Waiting for the card provider", and Check again is the main button at the right of the foot, beside Print…
-  - A table the day close closed reads "closed Today 05:00 when the day closed".
 - **Refund an overpaid bill (03a, 03b, 03d, 03e, 03h to 03j).** It opens on Cash, as on the till, with "Cash from" directly under it. 480 px wide, as a booking's Refund… (`booking-payment-actions.ts:256`). The till's window without the keypad. "From the drawer" and "Through the card reader" go, because neither is true in the office. "On the separate card terminal" stays under a card keyed there.
 - **Refund an ordinary bill (04b to 04e).** The till's steps, titles and fields without the keypad and the grey lines under Dishes and An amount. "For an unserved dish, use Cancel on the order when available." goes too: there is no order here to cancel on. "Refund up to €38.00." stays.
 
@@ -59,11 +58,11 @@ The watcher settled four more at 18:42: Not settled bills are always listed, und
 - **Which cards are offered.** The box decides (`bill-balance.ts:208-222`). If one payment can cover the extra, only it is offered beside Cash (03j-two-cards). If none can, each is offered up to its share, and "€2.00 left to refund." shows above the buttons (03j-two-cards-split). A test on the box gave both: overpaid €5.00 on cards of €9.00 and €6.00 offered one card; overpaid €9.00 on cards of €8.00, €6.00 and €5.00 offered two, up to €8.00 and €1.00.
 - **Card.** No reader is needed. SumUp and Stripe refund by payment number (`sendRefund` in both providers: read, not run). A card keyed on a separate terminal keeps the till's next step (`give-back-steps.ts:213-273`): refund it there, turn on "I have refunded €5.00 on the separate card terminal", then Record the refund.
 - **Somebody settled it first (03h).** The window keeps only a title without an amount ("Refund a payment", the till's), the red line and Close (DESIGN.md:2591-2593). The bill behind and the page are read again.
-- **Who closed the table.** Today the day close stores the person who opened the table as the one who closed it (`close-of-day.ts:216`, `party-close.ts:158`), so View details names somebody who did not. A test showed it. PR 1b leaves the closer empty there. Every other way of closing stores a person (`party-close.ts:70`, `unpaid-departure.ts:294`, `table-actions.ts:356`), so empty then means the day close. The read says so in its own field, because it also returns no name for a person it cannot find (`orders-detail.ts:725-732`).
+- **Who closed the table.** Leave the day close and the name in View details unchanged. Track the attribution separately in the backlog (watcher, 23 December at 23:00).
 - **Reopened bills.** The overpaid list includes a bill reopened and not closed again (`overpaid-bills.ts:10-27`). Settling one can file a correction that prints on a till's printer, so the box refuses it. No screen was found that leaves a bill like this: a search of the till and the dashboard found no call to the box's reopen route, the till's Reopen bill makes a new bill instead (`split-after-print.ts:488`), and Finish table reopens and closes in one transaction (`finish-party-service.ts:271-288`). So the screen has no state or sentence of its own for it; the box's refusal and its test stay (watcher, 2026-12-23 17:50).
 - **Who may see the bill.** Every new route first makes the Orders page's check (`visibleOrderPerson`: `report.view`, or a bill on the person's own list) and otherwise answers `working_order.not_found`, whatever other permission the person holds.
 - **Permission.** Every refund needs what it needs at the till (`refundNeedsOf`, `refund-permission.ts:25-30, 71-80`; read, not run). `payment.take` is enough for a refund through the card provider to the same card, and for a cash payment refunded in cash the same day with no tip in it. A separate terminal, a card payment refunded in cash, a cash payment from an earlier day, or cash with a tip in it needs `sale.refund`. Opening the drawer needs nothing more, as at the till, where `cash.drawer` is only for the Open drawer button. Check card payments keeps its own `sale.refund`. A refund that corrects a receipt also needs `sale.rectify`, as does Change customer. Keep as tip needs `payment.take`. A full invoice needs no more than seeing the bill. No PIN.
-- **Signing in in place (03l).** Without the permission the button stays. Pressing it opens the sign-in and carries the bill, the choices, the drawer and the request's id across (`signInInPlace` with a hand-over, `takeHandOver` after), then sends once. Today the window says the action will not run by itself, and what Stop does (`dashboard-app.ts:2088-2089`). With a hand-over it shows only "Signing in changes the dashboard account." Bookings also hands over (`booking-payment-actions.ts:407-409`), so its window changes too.
+- **Signing in in place (03l).** Without the permission the button stays. Pressing it opens the sign-in and carries the bill, the choices, the drawer and the request's id across (`signInInPlace` with a hand-over, `takeHandOver` after), then sends once. Today the window says the action will not run by itself, and what Stop does (`dashboard-app.ts:2088-2089`). For bill adjustments only, show "Signing in changes the dashboard account." Keep the Bookings sign-in unchanged.
 - **Staff attendance.** An office refund does not count: the dashboard passes no attendance recorder.
 - **Paper.** Refunding overpaid money on a settled bill issues no receipt. Dishes, An amount, a full invoice and a new customer do, so each asks Print or Email, starting on the venue's own printer. In Refund method the bar has the heading "Corrected receipt". Whoever may make the correction may email its paper. Emailing any other document from Orders still needs `report.export`. If neither works, the refund still goes through and the bill shows the receipt as not delivered, as bookings do.
 - **Still on the till.** Reopen bill, because it puts an open bill back on a table for staff to finish and nobody is there to finish it from the office. And finishing a refund left half done, so the five alerts that send staff to Find a bill for one, or for a held A4 correction, keep their words (`alert-messages.ts:1135, 1142, 1506, 1517, 1528`).
@@ -107,28 +106,74 @@ files:
 - packages/ui/src/i18n/bill-money-strings*.ts
 - packages/ui/src/index.ts
 
-## PR 1b · Settle an overpaid bill: Keep as tip and card refunds
+## PR 1b server · Settle an overpaid bill
 
-Settled bills only. Only cards are offered until PR 1c, so a single card is plain text, not a choice, and with two the first listed is chosen, as on the till when Cash is not offered (`give-back-dialog.ts:309-320`). Until PR 1c a bill paid only in cash shows Keep as tip alone (03n), and the warning keeps "Settle them in Find a bill or receipt on a till". If it passes 900 product lines, the box's half goes first as its own PR.
+The watcher cleared this split on 23 December at 23:00. The box accepts Keep as tip and card refunds on settled bills. Staff still use the till until the screen lands.
 
+Before building, bring in PR 1a and current main. Check the refund paths against #6918.
+The watcher confirmed the till's refund rights on 23 December at 19:06
+(`~/waitron-campaign-o/questions.md`). The owner's 19:15 answer covers PR 1d only.
+
+- Extract `visibleOrderPerson` from `mountOrdersApi` for both route files. Keep the
+  visibility check on each request, including Check again. Retry a lost answer with
+  the same submission id. For a provider check from a newly opened bill, reuse
+  the existing resolver after checking the bill and refund together and checking
+  permissions. The manager route in `payments-refunds-routes.ts:204` takes a refund
+  id and checks for a stuck refund. It has no bill parameter.
+- Keep issuing on the till path. For a dashboard refund of settled excess, skip
+  issuing both immediately and on recovery. Test that confirmation records the
+  refund once without creating another receipt. Keep the reopened-bill refusal.
 - [ ] **Who is acting.** New `acting-person.ts`: a till session or a dashboard login, with one check that they are still signed in and one for a permission. `refundPayment` and `keepOverpaidAsTip` take it and accept the dashboard as origin. Till behaviour and its tests stay unchanged.
-- [ ] **A trap; the review ran it.** A card refund started from the dashboard stays waiting: the provider confirms it, `storedDeviceOrigin` throws `origin.invalid`, and our record is rolled back. Read the stored origin with `readSaleOrigin` at `tender-refund-sends.ts:329` (a failed refund closing its correction; new on main since the review, read and not run), `:369` and `:393`, `request-config.ts:35-39` and `invoice-correction-alerts.ts:184`. The four callers that read a payment's own row stay. Test first, in this order: confirmed at once, a restart before the answer, a repeated press, Check with provider, the conflict alert, a refund the provider refuses while its correction is open on a reopened bill.
+- [ ] **Card confirmation.** Skip the issuing steps in `tender-refund-sends.ts` for settled excess refunded from the dashboard. Keep the payment row checks. Use `readSaleOrigin` for the stored refund behind a conflict alert in `request-config.ts`. Test immediate confirmation, restart before the answer, a repeated press, Check with provider and the conflict alert.
 - [ ] **Routes** in a new `order-money-api.ts` (`bill-payments-api.ts` is at 987 lines): read the bill's money, refund, check a waiting refund, keep as tip. Give each overpaid row its bill's id. SumUp can accept a refund without naming it, and it then waits, so Check again is part of this PR.
 - [ ] **Safety gates**, with one refusal test each: a stopped, restricted or mirror box (`requireEconomicWrite`), an unconfirmed clock for Keep (`refuseUntilRecordable`) and for a refund (`refuseUntilRefundable`).
-- [ ] **Who closed the table.** The day close stores no closer, and View details says "when the day closed". Tests: the day close, a person's close, a merge, and a closer who cannot be found ("by Unknown person").
+- [ ] Test bill visibility, missing rights, reopened bills, cash refusal, two cards covering the excess together or separately, and concurrent settlement from the till and dashboard. Check that only one succeeds and office actions create no attendance entry.
+
+Land-check:
+product: 360-520
+tests: 520-720
+files:
+- apps/server/src/acting-person*.ts
+- apps/server/src/bill-overpaid*.ts
+- apps/server/src/bill-payment-settlement.ts
+- apps/server/src/bill-refunds*.ts
+- apps/server/src/boot.ts
+- apps/server/src/errors.ts
+- apps/server/src/order-money-api*.ts
+- apps/server/src/orders-api*.ts
+- apps/server/src/overpaid-bills.ts
+- apps/server/src/report-api.overpaid.test.ts
+- apps/server/src/report-api.ts
+- apps/server/src/request-config*.ts
+- apps/server/src/tender-refund-completion.ts
+- apps/server/src/tender-refund-reservation*.ts
+- apps/server/src/tender-refund-sends*.ts
+- apps/server/src/tender-refunds*.ts
+- apps/server/src/trading-context*.ts
+- docs/backlog.md
+- docs/superpowers/plans/2026-12-23-o-a2313-dashboard-corrections.md
+
+## PR 1b screen · Keep as tip and card refunds
+
+Settled bills only. Only cards are offered until PR 1c, so a single card is plain text, not a choice, and with two the first listed is chosen, as on the till when Cash is not offered (`give-back-dialog.ts:309-320`). Until PR 1c a bill paid only in cash shows Keep as tip alone (03n), and the warning keeps "Settle them in Find a bill or receipt on a till".
+
+- Share the offer mapping from `give-back-lines.ts` (`refundChoices`,
+  `refundMethodName`, `refundMaximum`) with the dashboard alongside `wayLines`.
+  Leave the till's method descriptions on the till. Give staged choices and
+  terminal confirmation a `draftScopeFor` scope and test leaving with unsaved changes.
 - [ ] **Shared pieces.** Move the separate terminal's step and the amount field. The till's own tests pass unchanged.
 - [ ] **Words.** The dashboard has no text for `bill.overpaid_changed`, `bill.not_overpaid`, `bill.refund_exceeds_payment`, `bill.refund_unsupported` or `tender.refund_in_progress`. Use the till's.
-- [ ] **Tests:** a bill the person may not see, the box refusing a reopened bill, a missing permission then the sign-in, till and dashboard settling at once (one wins, the other sees only "What this bill was paid over its total has changed." and Close), two cards where one covers the extra and where neither does, the separate terminal's switch left off, nothing issued, no attendance entry, no answer from the box.
+- [ ] Test signing in for missing rights, changed amounts with only Close left, both card combinations, an unconfirmed separate terminal and a lost response.
 - [ ] Screens 02, 03b, 03c, 03f, 03h to 03j, 03l and 03n, without Cash. 03g comes without its Refund button, which is PR 2. The sales screen is at 964 lines, so the links and the window go in `overpaid-bills.ts`. The table stays in its place until PR 1d. Guides in every guide language.
 - [ ] `Design rule change:` (places are in DESIGN.md at `9db77ec32e`, here and in the later PRs)
-  - A new pattern between lines 1786 and 1788, "### A closed bill's money (Dashboard)": "View details is 576 px wide, with the table, the bill and when it opened under its title. It starts with the bill's totals and payments, drawn as on the till. An overpaid bill has Refund €5.00 and Keep €5.00 as tip, two outlined buttons, each the window's width. While a card refund waits, both go and Check again is the main button at the right of the foot. A table the day close closed reads 'closed Today 05:00 when the day closed'."
+  - A new pattern between lines 1786 and 1788, "### A closed bill's money (Dashboard)": "View details is 576 px wide, with the table, the bill and when it opened under its title. It starts with the bill's totals and payments, drawn as on the till. An overpaid bill has Refund €5.00 and Keep €5.00 as tip, two outlined buttons, each the window's width. While a card refund waits, both go and Check again is the main button at the right of the foot."
   - Line 1363: after "under a closed receipt" add "and in the Dashboard's View details", with the pieces' new path.
-  - After line 2900: a new entry, "A closed bill (View details, Refund)", naming the approved pictures.
+  - After line 2900 add "A closed bill (View details, Refund)" with drawings 02 and 03. Record approval only once the owner gives it.
   - Line 2751: after "the same on a day and on a range." add "Each bill is a link that opens it over the page."
 
 Land-check:
-product: 780-1120
-tests: 920-1260
+product: 420-600
+tests: 400-540
 files:
 - apps/dashboard/src/api/orders-api.ts
 - apps/dashboard/src/api/reporting-api.ts
@@ -149,34 +194,14 @@ files:
 - apps/dashboard/src/widgets/order-detail-dialog*.ts
 - apps/dashboard/src/widgets/order-money*.ts
 - apps/dashboard/src/widgets/overpaid-bills*.ts
-- apps/server/src/acting-person*.ts
-- apps/server/src/bill-overpaid*.ts
-- apps/server/src/bill-payment-settlement.ts
-- apps/server/src/bill-refunds*.ts
-- apps/server/src/boot.ts
-- apps/server/src/close-of-day*.ts
-- apps/server/src/errors.ts
 - apps/server/src/guide/*/sales.md
 - apps/server/src/guide/*/table-service.md
-- apps/server/src/invoice-correction-alerts*.ts
-- apps/server/src/order-money-api*.ts
-- apps/server/src/orders-api*.ts
-- apps/server/src/orders-detail.ts
-- apps/server/src/overpaid-bills.ts
-- apps/server/src/party-close*.ts
-- apps/server/src/report-api.overpaid.test.ts
-- apps/server/src/report-api.ts
-- apps/server/src/request-config*.ts
-- apps/server/src/tender-refund-completion.ts
-- apps/server/src/tender-refund-reservation*.ts
-- apps/server/src/tender-refund-sends*.ts
-- apps/server/src/tender-refunds*.ts
-- apps/server/src/trading-context*.ts
 - apps/till/src/i18n/strings.ts
 - apps/till/src/i18n/strings/corrections*.ts
 - apps/till/src/screens/find-tip-sheet.ts
 - apps/till/src/widgets/bill-refund-dialog.ts
 - apps/till/src/widgets/give-back-dialog.ts
+- apps/till/src/widgets/give-back-lines.ts
 - apps/till/src/widgets/give-back-steps.ts
 - apps/till/src/widgets/give-back-under-way.ts
 - apps/till/src/widgets/till-amount-entry.ts
@@ -329,6 +354,7 @@ files:
 
 ## PR 3 · Refund an amount, with its corrected receipt
 
+- [ ] Read the dashboard origin for correction alerts in `invoice-correction-alerts.ts` and for closing a failed advance correction in `tender-refund-sends.ts`. Test the conflict alert and provider refusal with an open correction on a reopened bill.
 - [ ] `giveBack`, its read and its preview take the acting person. Refund… opens An amount (04e: Why, then the amount, then "Refund up to €38.00."), then Refund method with "Refund · €10.00" under its title and Print or Email (as 04d). `deliveryChoice` always hides its heading today (`wt-delivery-choice.ts:41`), so it gains an option to show it, used here for "Corrected receipt". Pass the chosen printer or address into the correction's stored delivery, so a refund that completes later still sends the paper. In cash it asks Cash from and opens the drawer as in PR 1c, once for the whole refund even when it is recorded in several parts (`give-back.ts:636-674`, `invoice-correction-cash.ts:303-325`); the drawer goes into its repeat check too. Add the words for `give_back.changed`. Test a full invoice, a receipt with no email address, an unavailable printer, a supervisor emailing without `report.export`, and a refund that completes after a restart. If it passes 900 product lines, the box's half goes first as its own PR. `Design rule change:` in "A closed bill's money (Dashboard)", "Refund… on an ordinary bill follows the till's steps without the keypad, and Refund method asks how the corrected receipt goes."
 
 Land-check:

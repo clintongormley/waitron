@@ -62,11 +62,27 @@ export async function overpaidReport(
   const bills = await outstandingBills(tx);
   let total = 0;
   const rows = [];
-  for (const { opened, cents, tableName, billName, billNumber, orderNumber } of bills) {
+  for (const {
+    bill: billId,
+    opened,
+    cents,
+    tableName,
+    billName,
+    billNumber,
+    orderNumber,
+  } of bills) {
     const day = businessDayAt(clock, new Date(opened));
     if (day < from || day > to) continue;
     total += cents;
-    rows.push({ day, tableName, billName, billNumber, orderNumber, amount: centsToDecimal(cents) });
+    rows.push({
+      billId,
+      day,
+      tableName,
+      billName,
+      billNumber,
+      orderNumber,
+      amount: centsToDecimal(cents),
+    });
   }
   return {
     count: bills.length,

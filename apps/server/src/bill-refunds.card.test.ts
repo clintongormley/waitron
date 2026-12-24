@@ -1,3 +1,4 @@
+import { insertRefundReservation } from "./tender-refund-reservation.js";
 import { parseTransactionsQuery } from "./find-bill-query.js";
 import { readFindTransactions } from "./find-bill-transactions.js";
 import { billRefundFields, seedCashWithTip } from "./testing/bill-payment-fixture.js";
@@ -51,10 +52,17 @@ import type { RefundScript } from "@waitron/payments/src/testing/fake-provider.j
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import { readRefundableTenders } from "./tender-refund-balance.js";
-import { refundFingerprint, refundProvidersOf } from "./bill-refunds.js";
-import { refundOutcome, resumeBillCardRefund } from "./tender-refund-sends.js";
+import { refundFingerprint, refundPayment, refundProvidersOf } from "./bill-refunds.js";
+import { staffActivity } from "@waitron/workforce";
+import {
+  refundOutcome,
+  resumeBillCardRefund,
+  stopTenderRefundResolvers,
+  startTenderRefundResolvers,
+} from "./tender-refund-sends.js";
 import type { RefundProviderFor } from "./bill-refunds.js";
 import type { Logger } from "./logger.js";
+import { mountOrdersApi } from "./orders-api.js";
 import { mountPaymentsApi } from "./payments-api.js";
 import {
   inTx,
@@ -935,15 +943,403 @@ it.each([true, false])(
   },
 );
 
-it("keeps the day-close settlement and shows the extra until the card refund completes", async () => {
+async function dayCloseExcess(method: "cash" | "card" | "manual-card" = "card") {
   const { tabId: billId } = await seatedWith(venue, "Croquettes", "Croquettes");
-  const card = await pay(billId, "card", "15.00");
+  const card = await pay(billId, method, "15.00");
   expect(card.answer.status).toBe(200);
   expect(await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, 1)).toMatchObject({
     status: 200,
   });
   const { outcome, closedAt } = await closeBillOnNextDay(venue, billId);
   expect(outcome).toMatchObject({ kind: "issued" });
+  return { billId, card, closedAt };
+}
+
+function dashboardOrders(clock: ReturnType<typeof clockAtIso>, admission = testTradingAdmission()) {
+  const app = new Hono();
+  mountOrdersApi(
+    app,
+    {
+      db: venue.db,
+      backend: venue.backend,
+      cfg: venue.cfg,
+      tradingContext: venue.cfg,
+      money: {
+        admission,
+        clock,
+        refundProviderFor: (name) => venue.pool.get(name),
+      },
+      invoiceEmailAvailable: async () => false,
+    },
+    quiet,
+  );
+  return app;
+}
+
+it("refuses a dashboard cash payment refund and requires sale.refund for a separate terminal", async () => {
+  const cash = await dayCloseExcess("cash");
+  const terminal = await dayCloseExcess("manual-card");
+  const app = dashboardOrders(
+    clockAtIso(new Date(terminal.closedAt.getTime() + HOUR).toISOString()),
+  );
+  const submit = (cookie: string, { billId, card }: typeof cash, manualConfirmed: boolean) =>
+    send(app, cookie, "POST", `/management-api/orders/${billId}/payments/${card.id}/refunds`, {
+      submissionId: randomUUID(),
+      overpaid: true,
+      appliedAmount: "5.00",
+      tipAmount: "0.00",
+      reason: REASON,
+      manualConfirmed,
+    });
+  expect(await submit(managerCookie, cash, false)).toMatchObject({
+    status: 422,
+    json: { code: "bill.refund_unsupported" },
+  });
+  expect(await refundRowsOf(cash.card.id)).toEqual([]);
+  const cashier = await sessionHolding(venue.db, ["report.view", "payment.take"]);
+  expect(await submit(cashier.cookie, terminal, true)).toMatchObject({
+    status: 403,
+    json: { code: "authorization.not_permitted", params: { permission: "sale.refund" } },
+  });
+  expect(await refundRowsOf(terminal.card.id)).toEqual([]);
+  expect(await submit(managerCookie, terminal, true)).toMatchObject({
+    status: 200,
+    json: { balance: { overpaid: "0.00" } },
+  });
+  expect(await onlyRefundOf(terminal.card.id)).toMatchObject({
+    manual: true,
+    source: "dashboard",
+    state: "completed",
+  });
+  expect(fiscalRecordCount(venue, terminal.billId)).toBe(1);
+});
+
+it.each([false, true])(
+  "returns only the excess offered on each dashboard card (split %s)",
+  async (split) => {
+    const { tabId: billId } = await seatedWith(venue, "Croquettes", "Croquettes");
+    const a = await pay(billId, "card", split ? "8.00" : "9.00");
+    const b = await pay(billId, "card", "6.00");
+    const c = split ? await pay(billId, "card", "5.00") : undefined;
+    expect((await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, 1)).status).toBe(200);
+    const { closedAt } = await closeBillOnNextDay(venue, billId);
+    const app = dashboardOrders(clockAtIso(new Date(closedAt.getTime() + HOUR).toISOString()));
+    const submit = (id: string, appliedAmount: string) =>
+      send(app, managerCookie, "POST", `/management-api/orders/${billId}/payments/${id}/refunds`, {
+        submissionId: randomUUID(),
+        overpaid: true,
+        appliedAmount,
+        tipAmount: "0.00",
+        reason: REASON,
+      });
+    const wrong = c ?? a;
+    expect(await submit(wrong.id, "5.00")).toMatchObject({
+      status: 409,
+      json: { code: "bill.overpaid_changed" },
+    });
+    expect(providerRefundsOf(wrong.id)).toEqual([]);
+    if (split) {
+      expect(await submit(b.id, "2.00")).toMatchObject({
+        status: 409,
+        json: { code: "bill.overpaid_changed" },
+      });
+      expect(await submit(a.id, "8.00")).toMatchObject({
+        status: 200,
+        json: { balance: { overpaid: "1.00", outstanding: "0.00" } },
+      });
+      expect(providerRefundsOf(a.id)).toMatchObject([{ amount: 800 }]);
+    }
+    expect(await submit(b.id, split ? "1.00" : "5.00")).toMatchObject({
+      status: 200,
+      json: { balance: { overpaid: "0.00", outstanding: "0.00" } },
+    });
+    expect(providerRefundsOf(b.id)).toMatchObject([{ amount: split ? 100 : 500 }]);
+    expect(fiscalRecordCount(venue, billId)).toBe(1);
+  },
+);
+
+it("checks a lost card answer only for the matching bill and a permitted cashier", async () => {
+  const other = await dayCloseExcess();
+  const { id, billId, clock, check, card } = await dashboardReservation();
+  venue.card.scriptNextRefund({ made: "completed", answer: LOST });
+  expect((await check("retry")).refund.state).toBe("pending");
+  const admission = testTradingAdmission();
+  const app = dashboardOrders(clock, admission);
+  const resolve = (cookie: string, order = billId) =>
+    send(app, cookie, "POST", `/management-api/orders/${order}/refunds/${id}/resolve`, {});
+  const viewer = await sessionHolding(venue.db, ["report.view"]);
+  expect(await resolve(viewer.cookie)).toMatchObject({
+    status: 403,
+    json: { code: "authorization.not_permitted", params: { permission: "payment.take" } },
+  });
+  const cashier = await sessionHolding(venue.db, ["report.view", "payment.take"]);
+  expect(await resolve(cashier.cookie, other.billId)).toMatchObject({
+    status: 404,
+    json: { code: "bill.refund_not_found" },
+  });
+  expect((await onlyRefundOf(card.id)).state).toBe("pending");
+  admission.requireRestart();
+  expect(await resolve(cashier.cookie)).toMatchObject({
+    status: 409,
+    json: { code: "venue.time_zone_not_ready" },
+  });
+  admission.admit();
+  const gate = vi
+    .spyOn(venue.backend, "refuseUntilRecordable")
+    .mockRejectedValueOnce(new AppError("clock.unconfirmed", {}));
+  try {
+    expect(await resolve(cashier.cookie)).toMatchObject({
+      status: 409,
+      json: { code: "clock.unconfirmed" },
+    });
+  } finally {
+    gate.mockRestore();
+  }
+  expect((await onlyRefundOf(card.id)).state).toBe("pending");
+  for (let press = 0; press < 2; press++)
+    expect(await resolve(cashier.cookie)).toMatchObject({
+      status: 200,
+      json: { outcome: "completed" },
+    });
+  expect(providerRefundsOf(card.id)).toMatchObject([{ amount: 500 }]);
+});
+
+it("keeps cash and clock refusals on the dashboard refund route and replays one card return", async () => {
+  const { billId, card, closedAt } = await dayCloseExcess();
+  const admission = testTradingAdmission();
+  const app = dashboardOrders(
+    clockAtIso(new Date(closedAt.getTime() + HOUR).toISOString()),
+    admission,
+  );
+  const submissionId = randomUUID();
+  const submit = (options = {}) =>
+    send(
+      app,
+      managerCookie,
+      "POST",
+      `/management-api/orders/${billId}/payments/${card.id}/refunds`,
+      {
+        submissionId,
+        overpaid: true,
+        appliedAmount: "5.00",
+        tipAmount: "0.00",
+        reason: REASON,
+        ...options,
+      },
+    );
+  for (const options of [{ cashInstead: true }, { overpaid: undefined }, { keptTip: true }]) {
+    expect(await submit(options)).toMatchObject({
+      status: 422,
+      json: { code: "bill.refund_unsupported" },
+    });
+  }
+  admission.requireRestart();
+  expect(await submit()).toMatchObject({
+    status: 409,
+    json: { code: "venue.time_zone_not_ready" },
+  });
+  admission.admit();
+  const clock = vi
+    .spyOn(venue.backend, "refuseUntilRecordable")
+    .mockRejectedValueOnce(new AppError("clock.unconfirmed", {}));
+  try {
+    expect(await submit()).toMatchObject({ status: 409, json: { code: "clock.unconfirmed" } });
+  } finally {
+    clock.mockRestore();
+  }
+  expect(providerRefundsOf(card.id)).toHaveLength(0);
+  const attendance = () =>
+    venue.db.select().from(staffActivity).where(eq(staffActivity.personId, venue.adminId));
+  const before = await attendance();
+  const first = await submit();
+  expect(first).toMatchObject({ status: 200, json: { refund: { state: "completed" } } });
+  expect(await submit()).toMatchObject({ status: 200, json: { refund: first.json.refund } });
+  expect(providerRefundsOf(card.id)).toMatchObject([{ amount: 500 }]);
+  expect(await attendance()).toEqual(before);
+});
+
+it("pays only once when the till and dashboard both return the same excess", async () => {
+  const { billId, card, closedAt } = await dayCloseExcess();
+  const app = dashboardOrders(clockAtIso(new Date(closedAt.getTime() + HOUR).toISOString()));
+  const [office, till] = await Promise.all([
+    send(
+      app,
+      managerCookie,
+      "POST",
+      `/management-api/orders/${billId}/payments/${card.id}/refunds`,
+      {
+        submissionId: randomUUID(),
+        overpaid: true,
+        appliedAmount: "5.00",
+        tipAmount: "0.00",
+        reason: REASON,
+      },
+    ),
+    refund(billId, card.id, { applied: "5.00", overpaid: true }),
+  ]);
+  expect([office.status, till.answer.status].sort()).toEqual([200, 409]);
+  expect(providerRefundsOf(card.id)).toMatchObject([{ amount: 500 }]);
+});
+
+it("requires the dashboard user's own permission and returns the excess to the card once", async () => {
+  const { billId, card, closedAt } = await dayCloseExcess();
+  const cfg = { ...venue.cfg, origin: jobOrigin("dashboard") };
+  const submissionId = randomUUID();
+  const submit = async (permissions: string[]) => {
+    const personId = await personHolding(venue.db, permissions);
+    const { token } = await inTx(venue, (tx) =>
+      startManagementSession(tx, { method: "password", personId }),
+    );
+    const run = () =>
+      refundPayment(
+        {
+          db: venue.db,
+          backend: venue.backend,
+          admission: testTradingAdmission(),
+          clock: clockAtIso(new Date(closedAt.getTime() + HOUR).toISOString()),
+          cfg,
+          refundProviderFor: (name) => venue.pool.get(name),
+        },
+        cfg,
+        billId,
+        card.id,
+        { submissionId, overpaid: true, appliedAmount: "5.00", tipAmount: "0.00", reason: REASON },
+        { personId, sessionId: token },
+      );
+    return { personId, run };
+  };
+  const viewer = await submit(["report.view"]);
+  await expect(viewer.run()).rejects.toMatchObject({
+    code: "authorization.not_permitted",
+    params: { permission: "payment.take" },
+  });
+  const cashier = await submit(["payment.take"]);
+  const first = await cashier.run();
+  expect(first).toMatchObject({ refund: { state: "completed" }, balance: { overpaid: "0.00" } });
+  expect((await cashier.run()).refund).toEqual(first.refund);
+  expect(
+    await venue.db.select().from(refunds).where(eq(refunds.submissionId, submissionId)),
+  ).toMatchObject([
+    {
+      source: "dashboard",
+      deviceId: null,
+      requestedBy: cashier.personId,
+      authorizedBy: cashier.personId,
+    },
+  ]);
+  expect(providerRefundsOf(card.id)).toMatchObject([{ amount: 500 }]);
+  expect(fiscalRecordCount(venue, billId)).toBe(1);
+});
+
+async function dashboardReservation() {
+  const { billId, card, closedAt } = await dayCloseExcess();
+  const capture = await findPaymentByBillPayment(venue.db, card.id);
+  const clock = clockAtIso(new Date(closedAt.getTime() + HOUR).toISOString());
+  const { id } = await inTx(venue, (tx) =>
+    insertRefundReservation(
+      tx,
+      { ...venue.cfg, origin: jobOrigin("dashboard") },
+      {
+        billPaymentId: card.id,
+        submissionId: randomUUID(),
+        fingerprint: randomUUID(),
+        method: "card",
+        appliedAmount: 500,
+        reason: REASON,
+        authorizedBy: venue.adminId,
+        requestedBy: venue.adminId,
+        createdAt: clock.now().instant.toISOString(),
+        provider: capture!.provider,
+        providerPaymentRef: capture!.paymentRef,
+      },
+    ),
+  );
+  const check = (mode: "manager" | "retry") =>
+    resumeBillCardRefund(
+      {
+        db: venue.db,
+        admission: testTradingAdmission(),
+        backend: venue.backend,
+        cfg: venue.cfg,
+        clock,
+        refundProviderFor: (name) => venue.pool.get(name),
+      },
+      id,
+      mode,
+    );
+  return { id, billId, card, clock, check };
+}
+
+it("recovers a dashboard refund when the resolver stops before the provider answers", async () => {
+  const { id, billId, card, clock, check } = await dashboardReservation();
+  const release = venue.card.holdNextRefund();
+  try {
+    const sending = check("retry");
+    await heldSendOf(card.id);
+    expect(await stopTenderRefundResolvers(venue.db)).toEqual([id]);
+    expect((await sending).refund.state).toBe("pending");
+  } finally {
+    release();
+    startTenderRefundResolvers(venue.db);
+  }
+  await runLoop(clock);
+  expect(await onlyRefundOf(card.id)).toMatchObject({ id, state: "completed" });
+  expect(callsFor(id)).toHaveLength(1);
+  expect(providerRefundsOf(card.id)).toMatchObject([{ amount: 500 }]);
+  expect(fiscalRecordCount(venue, billId)).toBe(1);
+});
+
+it("attributes conflicting provider evidence to the dashboard and keeps the refund pending", async () => {
+  const { id, check, card } = await dashboardReservation();
+  venue.card.scriptNextRefund({ made: false, answer: LOST });
+  expect((await check("retry")).refund.state).toBe("pending");
+  await inTx(venue, (tx) =>
+    tx.update(refunds).set({ providerRefundRef: "first-event" }).where(eq(refunds.id, id)),
+  );
+  const answer = await withProvider(
+    {
+      lookups: {
+        kind: "match",
+        outcome: "completed",
+        providerRefundRef: "other-event",
+        providerStatus: "succeeded",
+      },
+    },
+    () => check("manager"),
+  );
+  expect(answer.refund.state).toBe("pending");
+  expect(providerRefundsOf(card.id)).toEqual([]);
+  const raised = await inTx(venue, (tx) =>
+    tx.select().from(incidents).where(eq(incidents.code, "payment.refund_outcome_conflict")),
+  );
+  expect(raised).toContainEqual(
+    expect.objectContaining({
+      source: "dashboard",
+      deviceId: null,
+      params: expect.objectContaining({ refundId: id, providerRefundRef: "other-event" }),
+    }),
+  );
+});
+
+it.each(["immediate", "manager", "loop"] as const)(
+  "records a dashboard excess refund once without another receipt on %s confirmation",
+  async (resolver) => {
+    const { id, billId, card, clock, check } = await dashboardReservation();
+    if (resolver !== "immediate") venue.card.scriptNextRefund({ made: "completed", answer: LOST });
+    expect((await check("retry")).refund.state).toBe(
+      resolver === "immediate" ? "completed" : "pending",
+    );
+    if (resolver === "loop") await runLoop(clock);
+    if (resolver === "manager") expect((await check("manager")).refund.state).toBe("completed");
+    expect(await check("retry")).toMatchObject({ claimed: false, refund: { state: "completed" } });
+    expect(providerRefundsOf(card.id)).toMatchObject([{ amount: 500 }]);
+    expect(callsFor(id)).toHaveLength(1);
+    expect(fiscalRecordCount(venue, billId)).toBe(1);
+  },
+);
+
+it("keeps the day-close settlement and shows the extra until the card refund completes", async () => {
+  const { billId, card, closedAt } = await dayCloseExcess();
   const drawers = () => venue.db.$count(printJobs, eq(printJobs.kind, "drawer"));
   const before = await drawers();
   venue.card.scriptNextRefund({ made: "completed", answer: LOST });
