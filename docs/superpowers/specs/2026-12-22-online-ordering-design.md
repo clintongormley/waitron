@@ -228,10 +228,23 @@ seat.
   that order, later orders go through until the table is finished, subject to the same size check at every table.
 - An order also waits if it takes the table over either limit in ten minutes, initially 40 dishes or €400.00.
   Count all phones and bills together, including joined tables. Accepting an order keeps it in the count.
-- An alert stays open on tills serving the room until someone answers or the guest takes the order back.
-  Show the table, dishes, total, allergy answer and what each dish contains. **Accept** rechecks the order
-  and sends it once if it still qualifies. If the check fails, show the reason. **Decline** stops phone orders
-  at that table until a waiter seats it or chooses **Allow again**. Waiting alone never sends an order.
+- **One device gets the alert** (owner, 24 December, 13:48). In **Table QR codes** (A2373) choose a counter
+  or a waiter’s phone set up as a till for each room. Set the two limits for the whole restaurant there too.
+  Other tills serving the room show only the table’s amber row, “Order waiting · 2 min”, with **Review**.
+- The assigned till’s top strip shows “Terrace · Table 12 · Order waiting” in amber with **Review**,
+  whichever room is open. It leaves the work in view. Red box warnings stay visible too. The oldest order
+  shows first. Each further order under **+N** has its own **Review**.
+- The till beeps and buzzes where supported on arrival and every 20 seconds while waiting. On its PIN screen
+  it still beeps and shows “Table 12 is waiting”. **Review** asks for the PIN before showing details.
+  A sleeping phone shows the bar when it wakes.
+- **Proposal awaiting the owner’s answer.** If nobody answers within 90 seconds of the order reaching the box,
+  the bar, beep and buzz also reach every open till serving that room. This covers a busy, signed-out,
+  sleeping or switched-off device. Waiting alone never sends an order.
+- Only **Review** opens the window with the table, guests, reasons, dishes, total, allergy answer and what
+  each dish contains. Escape or a press outside closes it without answering. The bar stays until someone
+  answers or the guest takes the order back. Then the window closes everywhere and the next order stays in the bar.
+- **Accept** rechecks the order and sends it once if it still qualifies. If the check fails, show the reason.
+  **Decline** stops phone orders at that table until a waiter seats it or chooses **Allow online orders**.
 - A dish ordered by a guest says **Online** where the waiter's name would be. A waiter's dish that a guest sends with
   **Now** is not marked **Online**: its opened row still says which waiter took it, and its More sheet gives only the
   time it was sent.
