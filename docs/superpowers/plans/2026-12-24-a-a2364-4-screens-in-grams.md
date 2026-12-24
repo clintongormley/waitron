@@ -9,7 +9,7 @@
 - **4b, typing:** the two amount fields on the till and the extras' portion on the Dashboard. No screen says kilograms below one by then.
 - **4c, demo names:** 15 weighed dishes lose "(per kg)". It depends on neither, and neither depends on it.
 
-**4a is built on pull request 3's branch and lands after it** (owner, 24 December 2026, 20:16, "yes"). That one brings `readableQuantity` and the typing functions, used here as they are. 4b follows 4a.
+**4a is built on pull request 3's branch and lands after it** (the watcher, 24 December 2026, 20:16). That one brings `readableQuantity` and the typing functions, used here as they are. 4b follows 4a.
 
 ## 1. Reuse search
 
@@ -277,7 +277,7 @@ The Dashboard's extras tests use a kilogram without a code, so they do not chang
 ## 6. Decisions the design left open
 
 1. **Three pull requests:** reading, typing, demo names (the design says to split above 500 lines).
-2. **Our order stays with lane G** (owner, 24 December 2026, 20:16, "yes"). The design lists it in both pull requests, but it is a guest's phone screen and lane G has already written it on its branch. Both branches also change `stored-order-lines.ts`: lane G sends the code to guests only, this one to staff; whoever is second keeps both.
+2. **Our order stays with lane G** (the watcher, 24 December 2026, 20:16). The design lists it in both pull requests, but it is a guest's phone screen and lane G has already written it on its branch. Both branches also change `stored-order-lines.ts`: lane G sends the code to guests only, this one to staff; whoever is second keeps both.
 3. **`1.250` typed for grams is refused,** never read as 1.25 or 1250.
 4. **The new sentence is used for every typed unit without decimals,** a venue's own included.
 5. **The Dashboard's Portion field uses the same sentence:** "fits this product's unit" would puzzle someone typing grams for a product priced per kilogram.
