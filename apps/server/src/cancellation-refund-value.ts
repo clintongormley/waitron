@@ -87,7 +87,7 @@ export interface ShareHolder extends PaidDish {
 const NO_HOLDERS: { free: ShareHolder[]; paid: PaidDish[] } = { free: [], paid: [] };
 
 /** A dish line charged €0 whose menu price is above €0: given free. */
-export const isFree = (line: Stored) =>
+export const isFree = (line: Pick<Stored, "parentLineId" | "lineTotal" | "listUnitPriceGross">) =>
   line.parentLineId === null && line.lineTotal === 0 && (line.listUnitPriceGross ?? 0) > 0;
 
 /**
@@ -100,10 +100,12 @@ export async function readShareHolders(
   tx: Transaction,
   billId: string,
   saleId: string,
-): Promise<{ free: ShareHolder[]; paid: PaidDish[] }> {
+): Promise<{ free: ShareHolder[]; paid: PaidDish[]; stored: Stored[] }> {
   const stored = await readStored(tx, billId);
-  if (!stored.some(isFree)) return NO_HOLDERS;
-  return shareHoldersIn(tx, await readBillFiling(tx, billId, saleId, stored));
+  const holders = stored.some(isFree)
+    ? await shareHoldersIn(tx, await readBillFiling(tx, billId, saleId, stored))
+    : NO_HOLDERS;
+  return { ...holders, stored };
 }
 
 /** {@link readShareHolders} over a filing already read. */
@@ -126,8 +128,14 @@ export async function shareHoldersIn(
     const dish = line.parentLineId ?? line.id;
     charged.set(dish, (charged.get(dish) ?? 0) + line.lineTotal);
   }
+  // The menu row is stored served. Only its dishes tell us what reached the table.
   const paid = filing.stored.filter(
-    (line) => line.parentLineId === null && !isFree(line) && charged.get(line.id)! > 0,
+    (line) =>
+      line.parentLineId === null &&
+      line.setMenuRole !== "set_menu" &&
+      !isFree(line) &&
+      (charged.get(line.id)! > 0 ||
+        (line.setMenuLineId !== null && (charged.get(line.setMenuLineId) ?? 0) > 0)),
   );
   const cancelled = await readLineCancellations(tx, [
     ...holding.map(({ line }) => line.id),

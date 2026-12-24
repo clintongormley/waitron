@@ -53,3 +53,17 @@ async function keptCancelled(tx: Transaction, scope: SQL): Promise<Set<string>> 
     );
   return new Set(rows.map(({ id }) => id));
 }
+
+export async function receiptDishesAmong(tx: Transaction, ids: readonly string[]) {
+  if (!ids.length) return [];
+  const rows = await tx
+    .select({ id: saleLineDishes.dishLineId })
+    .from(saleLineDishes)
+    .where(
+      inArray(
+        saleLineDishes.dishLineId,
+        sql`(select value from json_each(${JSON.stringify(ids)}))`,
+      ),
+    );
+  return rows.map(({ id }) => id);
+}

@@ -34,7 +34,8 @@ import {
   setMenuLineDescriptions,
   type RecordedSetMenuVersion,
 } from "./set-menu-bill.js";
-import { keptCancelledAmong } from "./kept-cancelled-dishes.js";
+import { isFree } from "./cancellation-refund-value.js";
+import { keptCancelledAmong, receiptDishesAmong } from "./kept-cancelled-dishes.js";
 import { readGivenDiscountDishIds } from "./set-menu-freeze.js";
 import { readBillDiscountLines, targetOf } from "./bill-discounts-read.js";
 import { keptOf, noteDiscountOrigin } from "./bill-discounts-moves.js";
@@ -170,9 +171,14 @@ export async function planGrouping(
   const sources = await readGivenDiscountDishIds(tx, ids);
   // Left as they are: neither grouped nor priced again, and still numbered.
   const kept = await keptCancelledAmong(tx, ids);
+  // Payment consumes the discount that kept a free dish at zero during regrouping.
+  const free = await receiptDishesAmong(
+    tx,
+    lines.filter((line) => line.setMenuRole === null && isFree(line)).map(({ id }) => id),
+  );
   return planBillGrouping(
     lines,
-    new Set([...frozenLinesOf(lines, sources), ...kept]),
+    new Set([...frozenLinesOf(lines, sources), ...kept, ...free]),
     copies,
     newId,
     calculate,
