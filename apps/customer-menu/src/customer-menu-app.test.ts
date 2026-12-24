@@ -14,6 +14,7 @@ import { WAITRON_DEFAULTS } from "@waitron/ui-core/theme/waitron";
 import { menuAppearances, published } from "../test/published-menu.js";
 import { prepareMenuAppearance } from "./customer-menu-appearance.js";
 import { renderPrintMenu } from "./customer-menu-print.js";
+import { sendCollection } from "./collection-send.js";
 import { mountCustomerMenu } from "./main.js";
 import "./main.css";
 
@@ -3065,6 +3066,8 @@ function collectionCancellation(cancelUntil: string | null = "2026-12-24T11:15:0
   atPath("/_order/o/private");
   onTestFinished(() => {
     vi.restoreAllMocks();
+    sessionStorage.removeItem("collection-owed:private");
+    sessionStorage.removeItem("collection-checkout");
     sessionStorage.removeItem("collection-menu-order");
     sessionStorage.removeItem("collection-order-key");
   });
@@ -3082,9 +3085,12 @@ function collectionCancellation(cancelUntil: string | null = "2026-12-24T11:15:0
     refundDeclined: null as { phone: string | null } | null,
   };
   const writes: RequestInit[] = [];
-  const response = { refuse: false, offline: false };
+  const response = { refuse: false, offline: false, newState: "received" };
   vi.spyOn(window, "fetch").mockImplementation(async (url, init) => {
     if (url === "/_order/api/live/collect") return Response.json({ timeZone: "Europe/Madrid" });
+    if (url === "/_order/api/orders") return Response.json({ orderKey: "new" });
+    if (new Headers(init?.headers).get("Authorization") === "Bearer new")
+      return Response.json({ ...order, state: response.newState, number: 25 });
     if (url === "/_order/api/cancel") {
       writes.push(init!);
       if (response.offline) throw new TypeError("Offline");
@@ -3258,8 +3264,48 @@ it("forgets a collection settled by the restaurant without claiming a card retur
   const back = page.getByRole("button", { name: "Back to menu" });
   await expect.element(back).toBeVisible();
   expect(page.getByRole("heading", { level: 1 }).element().textContent).toBe("Cafe");
-  expect.soft(main.textContent).toContain("Returned by the restaurant €23.00");
+  expect.soft(main.textContent).toContain("€23.00 returned by the restaurant");
   expect(main.textContent).not.toContain("card");
   await back.click();
   expect(sessionStorage.getItem("collection-menu-order")).toBeNull();
+});
+
+it("opens an outstanding refund beside a new collection and returns to the new order", async () => {
+  const { main, order, cancel } = collectionCancellation();
+  await cancel.click();
+  await page.getByRole("button", { name: "Yes, cancel order" }).click();
+  await page.getByRole("button", { name: "Back to menu" }).click();
+  await sendCollection({
+    expectedTotal: "23.00",
+    collection: { name: "Sam", email: "sam@example.org" },
+  });
+  mountCustomerMenu(document);
+  const number = () => main.querySelector("#collection-number strong")?.textContent;
+  await expect.poll(number).toBe("25");
+  const previous = page.getByRole("button", { name: "Your order 24" });
+  expect(previous.query()).toBeTruthy();
+  await previous.click();
+  await expect.poll(number).toBe("24");
+  order.refunded = order.paid;
+  document.dispatchEvent(new Event("visibilitychange"));
+  await expect.poll(() => main.textContent).toContain("refunded to your card");
+  await page.getByRole("button", { name: "Your order", exact: true }).click();
+  await expect.poll(number).toBe("25");
+  expect(previous.query()).toBeNull();
+});
+
+it("keeps the unpaid refund on the menu when the newer order expires", async () => {
+  const { order, response } = collectionCancellation();
+  order.state = "cancelled";
+  document.dispatchEvent(new Event("visibilitychange"));
+  const back = page.getByRole("button", { name: "Back to menu" });
+  await back.click();
+  response.newState = "expired";
+  sessionStorage.setItem("collection-order-key", "new");
+  mountCustomerMenu(document);
+  await back.click();
+  const previous = page.getByRole("button", { name: "Your order 24" });
+  expect(previous.query()).toBeTruthy();
+  await previous.click();
+  await expect.element(page.getByRole("heading", { name: "Order cancelled" })).toBeVisible();
 });

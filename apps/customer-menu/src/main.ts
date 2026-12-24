@@ -157,6 +157,7 @@ function showMenu(
   snapshot: CustomerMenuSnapshot,
   unanswered = false,
   refusal?: Response,
+  previousOrder?: string,
 ) {
   const { address, order, menu, defaultLanguage, cloudOrigin } = snapshot;
   const page = doc.createElement("customer-menu-page");
@@ -174,7 +175,9 @@ function showMenu(
       const { text, language } = guestMenuWords(menu.language, defaultLanguage);
       const panel = doc.createElement("section");
       panel.lang = language;
-      const key = collectionValue("collection-order-key");
+      const currentOrder = collectionValue("collection-order-key");
+      const key = previousOrder ?? currentOrder;
+      const backLabel = previousOrder && currentOrder ? text.yourOrder : text.backToMenu;
       const loading = () =>
         watchFirstRead((stage) => {
           if (!panel.isConnected) return;
@@ -216,15 +219,35 @@ function showMenu(
         void check();
         return;
       }
-      if (!key && savedOrder && !sessionStorage.getItem("collection-pending")) {
+      const reopenOrder = (label: string, open: () => void) => {
         const reopen = doc.createElement("wt-button");
         reopen.slot = "header-actions";
-        reopen.textContent = text.yourOrder!;
-        reopen.addEventListener("click", () => {
-          sessionStorage.setItem("collection-order-key", savedOrder);
-          showMenu(doc, main, snapshot);
-        });
+        reopen.textContent = label;
+        reopen.addEventListener("click", open);
         page.append(reopen);
+      };
+      const owed = "collection-owed:";
+      const earlierOrders = () => {
+        try {
+          for (const entry of Object.keys(sessionStorage)) {
+            if (!entry.startsWith(owed)) continue;
+            const earlier = entry.slice(owed.length);
+            if (earlier === (key ?? savedOrder)) continue;
+            reopenOrder(text.yourOrder + " " + sessionStorage.getItem(entry), () =>
+              showMenu(doc, main, snapshot, false, undefined, earlier),
+            );
+          }
+        } catch {
+          // A browser blocking storage can still show the menu.
+        }
+      };
+      if (!key && !collectionValue("collection-pending")) {
+        if (savedOrder)
+          reopenOrder(text.yourOrder!, () => {
+            sessionStorage.setItem("collection-order-key", savedOrder);
+            showMenu(doc, main, snapshot);
+          });
+        earlierOrders();
       }
       const orderSummary = (
         saved: { name: string; email: string; summary?: string; dishes?: string[] },
@@ -242,12 +265,14 @@ function showMenu(
           <wt-input readonly label=${text.collectionName!} .value=${saved.name}></wt-input>
           <wt-input readonly label=${text.receiptEmail!} .value=${saved.email}></wt-input> `;
       if (key) {
-        sessionStorage.removeItem("collection-menu-order");
+        if (!previousOrder) sessionStorage.removeItem("collection-menu-order");
         panel.className = "collection-status";
         const stopLoading = loading();
         page.append(panel);
         let zone: string | undefined;
         const back = (recoverable: boolean) => {
+          if (!recoverable) sessionStorage.removeItem(owed + key);
+          if (previousOrder) return showMenu(doc, main, snapshot);
           const checkout = checkoutFor(key);
           if (checkout?.entries) {
             const { name, email, time } = checkout;
@@ -480,10 +505,11 @@ function showMenu(
           stopLoading();
           window.clearTimeout(cutoff);
           const previous = panel.querySelector("h2");
+          const due = view.number != null && !view.refunded && !view.refundedCash;
+          if (due) saveCollectionValue(owed + key, String(view.number));
+          else sessionStorage.removeItem(owed + key);
           render(
-            cancelledOrder(view, language, text, () =>
-              back(view.number != null && !view.refunded && !view.refundedCash),
-            ),
+            cancelledOrder(view, language, { ...text, backToMenu: backLabel! }, () => back(due)),
             panel,
           );
           const heading = panel.querySelector("h2");
@@ -578,7 +604,7 @@ function showMenu(
             window.clearTimeout(cutoff);
             render(
               html`<p role="status">${message}</p>
-                ${reason === "retry" && ++failures === 1 ? null : html`<wt-button @click=${() => back(reason !== "ended")}>${text.backToMenu}</wt-button>`}`,
+                ${reason === "retry" && ++failures === 1 ? null : html`<wt-button @click=${() => back(reason !== "ended")}>${backLabel}</wt-button>`}`,
               panel,
             );
           };
@@ -672,6 +698,7 @@ function showMenu(
               const live = await fetch("/_order/api/live/collect", { signal, cache: "no-store" });
               if (!live.ok) return unavailable();
               zone = ((await live.json()) as CollectionAvailability).timeZone;
+              if (zone && current()) earlierOrders();
             }
             if (!zone) return unavailable();
             if (!current()) return;
