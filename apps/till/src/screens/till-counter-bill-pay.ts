@@ -74,7 +74,7 @@ export class TillCounterBillPay {
     let refused = false;
     let deadEnd: string | undefined;
     let closing = false;
-    const saved = { issued: false };
+    let issued = false;
     const { store, menuOffers } = this.options;
     const toReceipt =
       close !== undefined &&
@@ -110,13 +110,12 @@ export class TillCounterBillPay {
           closedZoneId,
           allergy,
           false,
-          close && (() => (saved.issued = true)),
+          close && (() => (issued = true)),
         )) ||
         basketVisit !== this.options.store.loadGeneration
       )
         return;
       if (this.options.hasLeftCounterOrder(id, session)) return;
-      const { issued } = saved;
       if (!issued && toReceipt && !(await saveReceiptForNothing(this.host.nothingToPay()))) return;
       // Items chooses from the dishes last read. Unread ones are read only once sent: an unsent
       // order whose dishes could not be read is still paid, with nothing to choose.
@@ -195,7 +194,7 @@ export class TillCounterBillPay {
       return;
     }
     if (this.options.hasLeftCounterOrder(id, session)) return;
-    if (closing) return await this.host.paidBill().press(id, close!, saved.issued);
+    if (closing) return await this.host.paidBill().press(id, close!, issued);
     await this.host.openBillPaying("whole", this.host.counterPayLines(), undefined, {
       surface: "counter",
       billId: id,

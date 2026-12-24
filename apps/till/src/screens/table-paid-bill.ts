@@ -1,5 +1,4 @@
-import { TABLE_REQUEST_LIMIT_MS, limited } from "../state/draft-request.js";
-import { PaidBillClose } from "../state/close-paid-bill.js";
+import { PaidBillClose, saveInvoiceDelivery } from "../state/close-paid-bill.js";
 import { payHeldInvoice, shownInvoiceFor } from "../state/pay-invoice-choice.js";
 import { payFullRecipient } from "../state/pay-invoice-printer.js";
 import { counterZeroTender } from "../state/table-pay-quote.js";
@@ -28,19 +27,10 @@ export function tablePaidBill(app: TillApp["viewOptions"]): PaidBillClose {
       invoice: (billId) => payHeldInvoice(table(billId), app.payInvoiceFacts()),
       printDelivery: (options) => app.payPrinter().printDelivery(null, options),
       saveDelivery: async (billId, delivery) => {
-        const limit = limited(TABLE_REQUEST_LIMIT_MS);
         const { revision } = bill.partyBills.find((row) => row.workingOrderId === billId)!;
         const recipient = payFullRecipient(table(billId), app.payInvoiceFacts())!;
-        const choice = { invoiceType: "F1" as const, recipient, delivery };
-        try {
-          await bill.api.setOrderInvoiceChoice(
-            billId,
-            { revision, ...choice, expectedEdit: editOf(billId) },
-            { signal: limit.signal },
-          );
-        } finally {
-          limit.done();
-        }
+        const choice = { revision, recipient, delivery, expectedEdit: editOf(billId) };
+        await saveInvoiceDelivery(bill.api, billId, choice);
       },
       request: (billId) => ({
         ...counterZeroTender(app.takesCash(), bill.capabilities),

@@ -19,6 +19,7 @@ import { errorText } from "../widgets/counter-error-message.js";
 import type { InvoiceEmailRefusal } from "../widgets/invoice-email-dialog.js";
 import { needsReceiptChoice } from "../widgets/pay-delivery.js";
 import type { CounterError } from "./counter-error.js";
+import { TABLE_REQUEST_LIMIT_MS, limited } from "./draft-request.js";
 import type { HeldInvoice } from "./held-invoice.js";
 import { payInvoiceDeliveryOf } from "./pay-invoice-choice.js";
 import { counterError } from "./refusal-errors.js";
@@ -36,18 +37,16 @@ export interface PaidBillCloseTill {
   equipment(): DeviceEquipment | null;
   /** The full invoice the bill is set up as; null for a receipt. */
   invoice(billId: string): HeldInvoice | null;
-  /** The choice that prints a full invoice from this device. */
   printDelivery(options: InvoiceDeliveryOptions): InvoiceDeliveryChoice;
   /** Saves how the bill's full invoice goes; rejects with the box's refusal. */
   saveDelivery(billId: string, delivery: InvoiceDeliveryChoice): Promise<void>;
   /** Read after any save, so it names the bill as last saved. */
   request(billId: string): Parameters<TillApi["closeZeroBill"]>[1];
   documentDelivery(): Pick<TillDocumentDelivery, "payEmail" | "printOwedReceipt">;
-  /** Whether the bill is still the one on screen. */
   shows(billId: string): boolean;
   /** The red line on the order; undefined clears it. */
   say(error: CounterError | undefined): void;
-  /** The close was refused or got no answer: the bill is read again. The buttons wait for it. */
+  /** Refused, or not answered: the bill is read again. The buttons wait for it. */
   refused(billId: string, cause: unknown): void | Promise<void>;
   /** Whether the save before the press issued the bill, which locks how its full invoice goes. */
   issued?(billId: string): boolean;
@@ -58,6 +57,22 @@ export interface PaidBillCloseTill {
 
 type PaidBillClosing =
   { ticket: TillSaleResult; undelivered?: Undelivered } | { refusal: CounterError; cause: unknown };
+
+type InvoiceSave = Parameters<TillApi["setOrderInvoiceChoice"]>[1];
+
+/** Saves how the full invoice a bill is already set up as goes, within the till's request limit. */
+export async function saveInvoiceDelivery(
+  api: TillApi,
+  billId: string,
+  choice: Omit<InvoiceSave, "invoiceType">,
+): Promise<{ revision: number }> {
+  const { signal, done } = limited(TABLE_REQUEST_LIMIT_MS);
+  try {
+    return await api.setOrderInvoiceChoice(billId, { ...choice, invoiceType: "F1" }, { signal });
+  } finally {
+    done();
+  }
+}
 
 function refusalOf(cause: unknown): CounterError {
   if (isNetworkFailure(cause)) return "deferred_close.unanswered";
@@ -97,6 +112,11 @@ function mayGoToPrinter(
   return hasPrinter(till, delivery);
 }
 
+const printChoice = (
+  till: PaidBillCloseTill,
+  options: PaidBillView["options"],
+): InvoiceDeliveryChoice => (options ? till.printDelivery(options) : { medium: "receipt" });
+
 const emailUnderWay = ({ history }: InvoiceDeliveryStatus) =>
   history.some(
     ({ designation, status }) =>
@@ -108,11 +128,11 @@ const emailUnderWay = ({ history }: InvoiceDeliveryStatus) =>
  * sends its document. Undefined once the person who pressed has signed out, though a bill the box
  * closed is still delivered.
  */
-export async function closePaidBill(
+async function closePaidBill(
   till: PaidBillCloseTill,
-  billId: string,
+  { billId, options }: PaidBillView,
   way: CloseWay,
-  { options, recipient = "" }: { options?: InvoiceDeliveryOptions | null; recipient?: string } = {},
+  recipient: string,
 ): Promise<PaidBillClosing | undefined> {
   const [api, session, held] = [till.api(), till.operatorSession(), till.invoice(billId)];
   const live = () => till.operatorSession() === session;
@@ -124,12 +144,7 @@ export async function closePaidBill(
   let ticket: TillSaleResult;
   try {
     if (changed)
-      delivery =
-        wanted !== undefined
-          ? { medium: "email", recipient: wanted }
-          : options
-            ? till.printDelivery(options)
-            : { medium: "receipt" };
+      delivery = way === "email" ? { medium: "email", recipient } : printChoice(till, options);
     if (delivery !== undefined && changed && !locked) {
       await till.saveDelivery(billId, delivery);
       if (!live()) return undefined;
@@ -251,9 +266,7 @@ export class PaidBillClose {
    * would email it as it does. */
   async printsInvoice(billId: string): Promise<void> {
     if (this.till.invoice(billId)?.delivery?.medium !== "email") return;
-    const { options } = this.#open(billId);
-    const delivery = options ? this.till.printDelivery(options) : { medium: "receipt" as const };
-    await this.till.saveDelivery(billId, delivery);
+    await this.till.saveDelivery(billId, printChoice(this.till, this.#open(billId).options));
   }
 
   emailStep(billId: string) {
@@ -273,11 +286,10 @@ export class PaidBillClose {
     else this.#view = undefined;
   }
 
-  async #close(view: PaidBillView, way: CloseWay, recipient?: string): Promise<void> {
+  async #close(view: PaidBillView, way: CloseWay, recipient = ""): Promise<void> {
     if (view.busy) return;
-    const { billId, options } = view;
     this.#update(view, { busy: true, refusal: undefined });
-    const closing = await closePaidBill(this.till, billId, way, { options, recipient });
+    const closing = await closePaidBill(this.till, view, way, recipient);
     if (closing) await this.#answered(view, closing);
     this.#update(view, { busy: false });
   }

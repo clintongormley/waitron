@@ -2,11 +2,12 @@ import { compareDecimal, decimal, type Decimal } from "@waitron/shared";
 import { isNetworkFailure } from "../api/client.js";
 import type { BillBalance } from "../api/payments-api.js";
 import { overpaidOf, paymentsHoldMoney, reservedOf } from "../state/bill-state.js";
-import { PaidBillClose, type CloseWay } from "../state/close-paid-bill.js";
+import { PaidBillClose, saveInvoiceDelivery, type CloseWay } from "../state/close-paid-bill.js";
 import { CounterBillBalanceRead } from "../state/counter-overpaid.js";
-import { TABLE_REQUEST_LIMIT_MS, limited } from "../state/draft-request.js";
+import { TABLE_REQUEST_LIMIT_MS } from "../state/draft-request.js";
 import { counterHeldInvoice, shownInvoiceFor } from "../state/pay-invoice-choice.js";
 import { counterZeroTender } from "../state/table-pay-quote.js";
+import { withinLimit } from "../state/write-answer.js";
 import type { TillApp } from "../till-app.js";
 import type { CounterFoot } from "../widgets/order-foot.js";
 import type { TillCounterScreen } from "./till-counter-screen.js";
@@ -59,26 +60,16 @@ export class CounterPaidBill {
         invoice: (billId) => counterHeldInvoice(billId, app.payInvoiceFacts()),
         printDelivery: (options) => app.payPrinter().printDelivery(null, options),
         saveDelivery: async (billId, delivery) => {
-          const limit = limited(TABLE_REQUEST_LIMIT_MS);
           const { recipient } = counterHeldInvoice(billId, app.payInvoiceFacts())!;
-          try {
-            const saved = await bill.api.setOrderInvoiceChoice(
-              billId,
-              {
-                revision: placement.store.revision,
-                invoiceType: "F1",
-                recipient,
-                delivery,
-                expectedEdit: placement.counterExpectedEdit(billId),
-              },
-              { signal: limit.signal },
-            );
-            placement.store.markChoiceSaved(saved.revision);
-            const choice = placement.invoiceChoice();
-            if (choice?.orderId === billId) choice.invoice = { ...choice.invoice, delivery };
-          } finally {
-            limit.done();
-          }
+          const saved = await saveInvoiceDelivery(bill.api, billId, {
+            revision: placement.store.revision,
+            recipient,
+            delivery,
+            expectedEdit: placement.counterExpectedEdit(billId),
+          });
+          placement.store.markChoiceSaved(saved.revision);
+          const choice = placement.invoiceChoice();
+          if (choice?.orderId === billId) choice.invoice = { ...choice.invoice, delivery };
         },
         request: (billId) => ({
           ...counterZeroTender(app.takesCash(), bill.capabilities),
@@ -180,17 +171,11 @@ export class CounterPaidBill {
 
   /** Whether the order as just saved owes nothing. An unread balance leaves it to the close. */
   async nothingDue(billId: string): Promise<boolean> {
-    const limit = limited(TABLE_REQUEST_LIMIT_MS);
-    try {
-      const { outstanding } = await this.app.bill.api.getBillBalance(billId, {
-        signal: limit.signal,
-      });
-      return compareDecimal(decimal(outstanding), decimal("0")) <= 0;
-    } catch {
-      return true;
-    } finally {
-      limit.done();
-    }
+    const balance = await withinLimit(
+      (signal) => this.app.bill.api.getBillBalance(billId, { signal }),
+      TABLE_REQUEST_LIMIT_MS,
+    ).catch(() => undefined);
+    return !balance || compareDecimal(decimal(balance.outstanding), decimal("0")) <= 0;
   }
 
   /** `issued` when the box issued the receipt as the order was saved: giving up on its email then

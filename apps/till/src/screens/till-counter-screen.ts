@@ -666,6 +666,12 @@ export class TillCounterScreen extends LitElement {
     const draftDue = draftBillDue(balance, draftTotal);
     const heldOverpaid =
       this.payRest !== null && compareDecimal(decimal(this.payRest), decimal("0")) < 0;
+    const mayPay =
+      balance == null
+        ? !heldOverpaid && (balance === null || this.payRest !== null)
+        : draftDue === undefined
+          ? overpaidOf(balance) === null
+          : compareDecimal(draftDue, decimal("0")) > 0;
     const sent = this.sentBalance;
     const paymentWindow = this.stage === "order" || this.paymentWindow;
     const offerInvoice =
@@ -727,13 +733,7 @@ export class TillCounterScreen extends LitElement {
     const hasPayWindow = !closes && opensCounterPay(hasSetMenus, paymentWindow, paymentTotal);
     const canSend = this.#editsDraft && (this.orderFlow !== "prepay" || this.payRest === null);
     const sendCount = canSend ? (sentUnread ? 0 : draftItems) : null;
-    const payOffered =
-      !this.paidBill?.sendsAlone(this, sendCount, displayed) &&
-      (balance == null
-        ? !heldOverpaid && (balance === null || this.payRest !== null)
-        : draftDue === undefined
-          ? overpaidOf(balance) === null
-          : compareDecimal(draftDue, decimal("0")) > 0);
+    const payOffered = mayPay && !this.paidBill?.sendsAlone(this, sendCount, displayed);
     const narrow = !this.wide;
     const menuUp = narrow && this.menuOpen && this.#editsDraft;
     const allNew = draftLines.length === this.store.lines.length;

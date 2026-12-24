@@ -3,16 +3,11 @@ import type { CloseWay } from "../state/close-paid-bill.js";
 import { renderOrderFoot, type CounterFoot } from "./order-foot.js";
 import type { TillTenderPay } from "./tender-pay.js";
 
-interface CounterFootActions {
-  /** Opens Pay, or closes the order `close`'s way, once Pay's own checks pass. */
-  pay(close?: CloseWay): void;
-  send(): void;
-}
-
+/** `pay` runs Pay's own checks, then opens Pay or closes the order `close`'s way. */
 export function renderCounterFoot(
   host: TillTenderPay,
   foot: CounterFoot,
-  { pay, send }: CounterFootActions,
+  { pay, send }: { pay(close?: CloseWay): void; send(): void },
 ): TemplateResult {
   const empty = host.store.lineCount === 0;
   const { closes } = foot;

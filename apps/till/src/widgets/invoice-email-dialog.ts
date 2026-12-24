@@ -82,25 +82,20 @@ export function renderCloseEmailDialog(step: EmailStep | null) {
   });
 }
 
-function emailDialog({
-  heading,
-  button,
-  note,
-  busy,
-  refusal,
-  send,
-  cancel,
-}: EmailStep & { heading: string; button: string; note?: string | undefined }) {
+function emailDialog(
+  step: EmailStep & { heading: string; button: string; note?: string | undefined },
+) {
+  const { note, refusal } = step;
   return html`<wt-invoice-email-dialog
     ${trackDialog()}
     open
-    .busy=${busy}
+    .busy=${step.busy}
     .labels=${{
-      heading,
+      heading: step.heading,
       address: t("invoice.email"),
       ...(note ? { note } : {}),
       invalid: t("invoice.email_invalid"),
-      send: button,
+      send: step.button,
       cancel: t("action.cancel"),
     }}
     .refusal=${guard([refusal], () =>
@@ -116,10 +111,10 @@ function emailDialog({
             clearOnEdit: refusal.field !== undefined,
           },
     )}
-    .send=${send}
+    .send=${step.send}
     @wt-invoice-email-cancel=${(event: Event) => {
       event.stopPropagation();
-      cancel();
+      step.cancel();
     }}
   ></wt-invoice-email-dialog>`;
 }
