@@ -129,7 +129,10 @@ units.
   a bill is printed or a credit cancelled (`dish-format.ts`, `unservedDishText`), Give back's rows
   (`give-back-lines.ts`), and the amount field of the dish options sheet (`modifier-picker-fields.ts`).
 - **Kitchen screens and paper**, the cancellation notice included: `200 g Iberian ham`,
-  `1.25 kg Sea bass`, in today's place and size.
+  `1.25 kg Sea bass`, in today's place and size. (Changed for paper by the owner, 24 December 2026,
+  21:25: kitchen paper and the bag slip print the amount after the dish, `Iberian ham 200 g`,
+  `Paella × 2`; kitchen screens and the notice keep it first. See section 8 of the
+  [plan](../plans/2026-12-24-a-a2364-3-paper-and-invoices.md).)
 - **Receipt** (`receipt.png`): `Iberian ham 200 g`, or `Sea bass 1.25 kg`, with the price per kilogram,
   `€90.00 / kg`, under every weighed dish. **One fault fixed on the
   way:** today that price is printed only when the sum comes out in whole cents, so 235 g at €89.00/kg
