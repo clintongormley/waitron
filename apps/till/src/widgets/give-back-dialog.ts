@@ -322,14 +322,15 @@ export class TillGiveBackDialog extends LitElement {
     void this.#preview();
   }
   #back(): void {
+    const proceed = this.cancelCollectionId ? this.#findBill : () => this.#toChoice();
     if (!this.#scope!.isDirty()) {
-      this.#toChoice();
+      proceed();
       return;
     }
     void this.#leave!.request({
       scopes: [this],
       reason: "navigation",
-      proceed: () => this.#toChoice(),
+      proceed,
     });
   }
   #toChoice(): void {
@@ -713,7 +714,7 @@ export class TillGiveBackDialog extends LitElement {
   #details(view: GiveBackView, purpose: GiveBackPurpose) {
     const blocked = this.#refusal();
     if (blocked?.field === "cancelCollectionId")
-      return { body: refundReadNotice(blocked, this.fullInvoice, () => void this.#preview()) };
+      return { body: refundReadNotice(blocked, this.fullInvoice) };
     const limit = this.#limit();
     const own = this.#errors(true);
     const shownOwn = this.#feedback.attempted ? own : new Map<Field, string>();
@@ -953,7 +954,6 @@ export class TillGiveBackDialog extends LitElement {
             if (this.step !== null || this.purpose === null)
               void this.refundDialog?.requestClose("navigation");
             else if (this.choosingWay) this.#backToDetails();
-            else if (this.cancelCollectionId) this.#findBill();
             else this.#back();
           },
           (event) =>

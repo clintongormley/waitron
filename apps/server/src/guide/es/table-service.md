@@ -1915,7 +1915,7 @@ Si falla la devolución a la tarjeta, el pedido sigue cancelado. En **Avisos** d
 verás el número de pedido y cuánto queda por devolver. En la caja, abre
 **Buscar cuenta o ticket** y busca el ticket por número de pedido. Incluye la fecha
 del ticket en la búsqueda. Comprueba el saldo antes de devolverlo.
-Si ya hay una devolución en curso, termina esa devolución.
+Si ya hay una devolución en curso, ábrela en la franja de devoluciones de arriba para terminarla.
 
 Para retomar el pedido de un compañero, busca en **Aparcados** aquí o en **Todas las zonas**.
 Comprueba quién lo aparcó y hace cuánto,

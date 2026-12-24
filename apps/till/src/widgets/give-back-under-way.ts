@@ -34,6 +34,7 @@ import { positive } from "./give-back-draft.js";
 import { filingReceiptNote } from "../screens/receipt-printer-note.js";
 import {
   cashToHandOver,
+  cancellationLines,
   correctionEnding,
   endedFoot,
   refundResult,
@@ -879,7 +880,8 @@ export class TillGiveBackUnderWay extends LitElement {
           .replace("{back}", () => this.#withEarlier(correction.moneyBack))
           .replace("{gross}", () => this.#withEarlier(correction.gross))}
       </p>
-      ${!payout.showLeft ? nothing : html`<p data-left>${t("give_back.uw_left").replace("{amount}", () => this.#money(left))}</p>`}
+      ${this.earlier?.collectionCancelled ? cancellationLines(left).map((line) => html`<p role="status">${line}</p>`) : nothing}
+      ${this.earlier?.collectionCancelled || !payout.showLeft ? nothing : html`<p data-left>${t("give_back.uw_left").replace("{amount}", () => this.#money(left))}</p>`}
       ${
         this.cashGiven === null
           ? nothing

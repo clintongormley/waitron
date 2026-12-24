@@ -149,6 +149,7 @@ const submit = (el: TillGiveBackDialog) =>
 const nextButton = (el: TillGiveBackDialog) =>
   root(el).querySelector<HTMLElementTagNameMap["wt-button"]>("[data-next]")!;
 it.each([
+  [undefined, codeMessage("server.internal", "en")],
   ["collected", codeMessage("working_order.already_collected", "en")],
   ["cancelled", "The order is cancelled."],
   ["pending", "A refund on this order is already under way."],
@@ -159,6 +160,7 @@ it.each([
   api.previewGiveBack.mockRejectedValue({ code, field: "cancelCollectionId", reason });
   const { el } = await mount(api, undefined, "collection-7");
   expect(text(root(el))).toContain(words);
+  expect(root(el).querySelector("[data-first-read-retry]")).toBeNull();
   expect(nextButton(el)).toBeNull();
 });
 it("names collection cancellation in Basque", () => {
@@ -197,6 +199,9 @@ it.each(["failed", "pending", "completed"] as const)(
   "reports cancellation for a %s correction without a tip",
   async (state) => {
     const api = withView({ ways: [{ ...CARD, extraLeft: "0.00" }] });
+    const gross = "17.00";
+    const declined = { ...UNDER_WAY, gross, moneyBack: "0.00", left: gross, fileNow: null };
+    const waiting = { ...declined, left: "0.00", pending: "17.00" };
     api.giveBack.mockResolvedValue({
       parts: [
         {
@@ -208,18 +213,32 @@ it.each(["failed", "pending", "completed"] as const)(
         },
       ],
       refusal: state === "failed" ? { code: "give_back.refund_failed", params: {} } : null,
-      underWay: state === "pending" ? UNDER_WAY : null,
+      underWay: state === "pending" ? waiting : null,
       rest: null,
     });
     const { el } = await mount(api, undefined, "collection-7");
+    el.corrections = new InvoiceCorrectionSession(SCOPE, api);
     await reason(el, "complaint");
     await openRefundMethod(el);
     submit(el).click();
     await vi.waitFor(() =>
       expect(root(el).querySelector("[data-outcome], till-give-back-under-way")).not.toBeNull(),
     );
-    expect(text(root(el))).toContain("The order is cancelled.");
-    expect(text(root(el)).includes("You still owe the guest €17.00.")).toBe(state === "failed");
+    const words = () => text(root(el)) + text(underWay(el)?.shadowRoot ?? null);
+    expect(words()).toContain("The order is cancelled.");
+    expect(words().includes("You still owe the guest €17.00.")).toBe(state === "failed");
+    if (state !== "pending") return;
+    api.getInvoiceCorrection.mockResolvedValue(declined);
+    api.getRefundableTenders.mockResolvedValue([]);
+    api.closeInvoiceCorrection.mockResolvedValue({ ...declined, state: "discarded" });
+    inUnderWay(el, "[data-choice=check]")!.click();
+    const debt = "You still owe the guest €17.00.";
+    await vi.waitFor(() => expect(words()).toContain(debt));
+    expect(words()).not.toContain("€17.00 left to refund.");
+    inUnderWay(el, "[data-choice=cancel]")!.click();
+    const ending = () => text(inUnderWay(el, "[data-outcome]"));
+    await vi.waitFor(() => expect(ending()).toContain("The order is cancelled."));
+    expect(ending()).toContain(debt);
   },
 );
 

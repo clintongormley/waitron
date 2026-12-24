@@ -53,6 +53,7 @@ import {
   refusalLines,
   resultTitle,
   sumOf,
+  cancellationLines,
   type EarlierPress,
   type GivenBack,
   type RefundEnding,
@@ -626,28 +627,23 @@ export function doneStep(
   const cancelled =
     cancelCollectionId && outcome.parts.some((part) => part.refundId || part.correctionId);
   if (underWay !== undefined) {
-    const body = underWay({
-      given: givenBack(step, way),
-      cash: correctionCash(outcome),
-      foot: pressRefusal(step),
-    });
     return {
-      body: cancelled
-        ? html`<p role="status">${t("counter.collection_cancelled")}</p>
-            ${body}`
-        : body,
+      body: underWay({
+        collectionCancelled: !!cancelled,
+        given: givenBack(step, way),
+        cash: correctionCash(outcome),
+        foot: pressRefusal(step),
+      }),
     };
   }
   const ending = pressEnding(step, way, fullInvoice);
   if (cancelled) {
-    ending.now.unshift(t("counter.collection_cancelled"));
     const owed = sumOf(
       outcome.parts
         .filter((part) => part.state === "failed")
         .map((part) => part.left ?? part.amount),
     );
-    if (positive(owed))
-      ending.now.push(fill(t("counter.collection_owed"), { amount: money(owed) }));
+    ending.now.unshift(...cancellationLines(owed));
   }
   const body = refundResult(ending);
   const refused = pressRefusal(step);

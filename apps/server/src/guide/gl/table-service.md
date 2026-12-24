@@ -1973,7 +1973,7 @@ Se falla a devolución á tarxeta, o pedido segue cancelado. En **Avisos** do pa
 verás o número de pedido e canto queda por devolver. Na caixa, abre
 **Busca unha conta ou tícket** e busca o tícket polo número de pedido. Inclúe a data
 do tícket na busca. Comproba o saldo antes de devolvelo.
-Se xa hai unha devolución en curso, remata esa devolución.
+Se xa hai unha devolución en curso, ábrea na franxa de devolucións da parte superior para rematala.
 
 Para retomar o pedido dun compañeiro, búscao en **Aparcados** aquí ou en **Todas as zonas**.
 Comproba quen o aparcou e hai canto tempo e toca o pedido para retomalo.

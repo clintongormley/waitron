@@ -32,17 +32,19 @@ For one card refund, `tender-refund-reservation.ts` passes the cancellation flag
 
 **Delivery.** Override print priority only for this cancellation, including recovery (`partial-corrective.ts:230–268`). Reuse `tender-refunds.test.ts:1607,1645` for the separate hour-old pending incident.
 
-**Landing.** G’s `2026-12-23-g-a2280-collection.md` PR4 at `47fae4829f`, staff split recommended in Claude’s `cancel-pr4.report`, with PR6’s till action assigned here. No starting database change, guest cancellation, pause or public ordering. Estimate including review changes (product and tests) is 210 and 365 for server cancellation and delivery, 140 and 105 for till and words, 70 and 60 for the alert. After G’s Later list, lane L review and lane P pass, request owner landing through the watcher.
+**Landing.** G’s `2026-12-23-g-a2280-collection.md` PR4 at `47fae4829f`, staff split recommended in Claude’s `cancel-pr4.report`, with PR6’s till action assigned here. No starting database change, guest cancellation, pause or public ordering. Estimate including review changes (product and tests) is 210 and 365 for server cancellation and delivery, 140 and 105 for till and words, 70 and 60 for the alert. After G’s Later list, lane C review and lane P pass, request owner landing through the watcher.
 
 The watcher cleared lane P’s corrections at 02:44 on 24 December. After lane C’s fiscal review the watcher cleared the following at 03:16 in lane D’s questions.md. Refuse reopening a cancelled collection in the shared reopening check and reuse the till’s cancellation sentence. Test a handover between the initial check and reservation, and explain how to finish an open refund in each guide.
+
+On 24 December at 03:34 the watcher cleared showing the balance after **Check again** reports a decline, with the size ranges below. Lane C took the fiscal review in place of lane L at the watcher’s request (02:40).
 
 <details>
 <summary>Files and size</summary>
 
 ```text
 Land-check:
-product: 280-490
-tests: 260-665
+product: 280-500
+tests: 260-680
 files:
 - apps/server/src/bill-reopen.ts
 - apps/server/src/errors.ts
@@ -88,6 +90,8 @@ files:
 - apps/till/src/widgets/give-back-draft.ts
 - apps/till/src/widgets/give-back-form.ts
 - apps/till/src/widgets/give-back-steps.ts
+- apps/till/src/widgets/give-back-result.ts
+- apps/till/src/widgets/give-back-under-way.ts
 - apps/till/src/i18n/strings.ts
 - apps/till/src/i18n/strings/order.ts
 - apps/till/src/i18n/strings/order-gl.ts

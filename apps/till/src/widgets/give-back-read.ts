@@ -10,7 +10,7 @@ import { recoveryLinkOf, refusalWords } from "./give-back-steps.js";
 export function refundReadNotice(
   refusal: ReturnType<typeof refusalOf> | null,
   fullInvoice: boolean,
-  readAgain: () => void,
+  readAgain?: () => void,
 ) {
   if (refusal === null)
     return html`<p class="muted" data-loading role="status">${t("give_back.loading")}</p>`;

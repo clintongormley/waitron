@@ -1247,6 +1247,16 @@ it.each(["Later", "Preparing", "Ready"])(
     const bar = opened.shadowRoot!.querySelector("wt-top-bar")!;
     expect(bar.subtitle).toBe("No. 11 · Ana");
     expect(bar.backLabel).toBe("No. 11");
+    if (stage === "Ready") {
+      opened.shadowRoot!.querySelector("wt-combobox[name=reason]")!.dispatchEvent(
+        new CustomEvent("wt-change", {
+          detail: { value: "complaint" },
+          bubbles: true,
+          composed: true,
+        }),
+      );
+      await flush(el);
+    }
     listNow(el, []);
     await flush(el);
     expect(dialog()).toBe(opened);
@@ -1254,6 +1264,21 @@ it.each(["Later", "Preparing", "Ready"])(
       opened.addEventListener("give-back-close", () => resolve(), { once: true }),
     );
     refundBackButton(opened).click();
+    if (stage === "Ready") {
+      const question = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
+      await expect.poll(() => question.open).toBe(true);
+      expect(dialog()).toBe(opened);
+      question.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
+      await flush(el);
+      expect(opened.shadowRoot!.querySelector("wt-dialog")!.open).toBe(true);
+      expect(opened.shadowRoot!.querySelector("wt-combobox[name=reason]")).toHaveProperty(
+        "value",
+        "complaint",
+      );
+      refundBackButton(opened).click();
+      await expect.poll(() => question.open).toBe(true);
+      question.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
+    }
     await closed;
     await el.updateComplete;
     expect(dialog()).toBeNull();
