@@ -32,7 +32,9 @@ For one card refund, `tender-refund-reservation.ts` passes the cancellation flag
 
 **Delivery.** Override print priority only for this cancellation, including recovery (`partial-corrective.ts:230–268`). Reuse `tender-refunds.test.ts:1607,1645` for the separate hour-old pending incident.
 
-**Landing.** G’s `2026-12-23-g-a2280-collection.md` PR4 at `47fae4829f`, staff split recommended in Claude’s `cancel-pr4.report`, with PR6’s till action assigned here. No starting database change, guest cancellation, pause or public ordering. Estimate including review changes (product and tests) is 210 and 285 for server cancellation and delivery, 140 and 105 for till and words, 70 and 60 for the alert. After G’s Later list, lane L review and lane P pass, request owner landing through the watcher.
+**Landing.** G’s `2026-12-23-g-a2280-collection.md` PR4 at `47fae4829f`, staff split recommended in Claude’s `cancel-pr4.report`, with PR6’s till action assigned here. No starting database change, guest cancellation, pause or public ordering. Estimate including review changes (product and tests) is 210 and 365 for server cancellation and delivery, 140 and 105 for till and words, 70 and 60 for the alert. After G’s Later list, lane L review and lane P pass, request owner landing through the watcher.
+
+The watcher cleared up to 530 test lines for the same scope on 24 December at 02:20 in Lane D’s questions.md.
 
 <details>
 <summary>Files and size</summary>
@@ -40,7 +42,7 @@ For one card refund, `tender-refund-reservation.ts` passes the cancellation flag
 ```text
 Land-check:
 product: 280-420
-tests: 260-450
+tests: 260-530
 files:
 - docs/superpowers/plans/2026-12-24-d-a2280-staff-cancel.md
 - apps/server/src/bill-payments-loop.test.ts
