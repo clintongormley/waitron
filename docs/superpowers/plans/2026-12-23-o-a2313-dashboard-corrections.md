@@ -240,6 +240,19 @@ Land-check:
 product: 120-250
 tests: 150-300
 files:
+- apps/dashboard/src/api/client-routes.test.ts
+- apps/dashboard/src/api/tender-refund-types.ts
+- apps/dashboard/src/screens/payment-held-outcome.unsaved.test.ts
+- apps/server/src/bill-refunds.ts
+- apps/server/src/bill-refunds.card.test.ts
+- apps/server/src/payments-api.held.test.ts
+- apps/server/src/payments-held-routes.ts
+- apps/server/src/tender-refund-management.test.ts
+- apps/till/src/i18n/strings.ts
+- apps/till/src/i18n/strings/find-bill.ts
+- apps/till/src/i18n/strings/find-bill-gl.ts
+- packages/ui/src/i18n/bill-money-strings.ts
+- docs/superpowers/plans/2026-12-23-o-a2313-dashboard-corrections.md
 - apps/dashboard/src/api/orders-api.ts
 - apps/dashboard/src/api/payments-api.ts
 - apps/dashboard/src/screens/payments-screen*.ts
