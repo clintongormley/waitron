@@ -411,42 +411,56 @@ files:
 
 ## PR 3 · Refund an amount, with its corrected receipt
 
-- [ ] Read the dashboard origin for correction alerts in `invoice-correction-alerts.ts` and for closing a failed advance correction in `tender-refund-sends.ts`. Test the conflict alert and provider refusal with an open correction on a reopened bill.
-- [ ] `giveBack`, its read and its preview take the acting person. Refund… opens An amount (04e: Why, then the amount, then "Refund up to €38.00."), then Refund method with "Refund · €10.00" under its title and Print or Email (as 04d). `deliveryChoice` always hides its heading today (`wt-delivery-choice.ts:41`), so it gains an option to show it, used here for "Corrected receipt". Pass the chosen printer or address into the correction's stored delivery, so a refund that completes later still sends the paper. In cash it asks Cash from and opens the drawer as in PR 1c, once for the whole refund even when it is recorded in several parts (`give-back.ts:636-674`, `invoice-correction-cash.ts:303-325`); the drawer goes into its repeat check too. Add the words for `give_back.changed`. Test a full invoice, a receipt with no email address, an unavailable printer, a supervisor emailing without `report.export`, and a refund that completes after a restart. If it passes 900 product lines, the box's half goes first as its own PR. `Design rule change:` in "A closed bill's money (Dashboard)", "Refund… on an ordinary bill follows the till's steps without the keypad, and Refund method asks how the corrected receipt goes."
+Reuse search on 24 December. Traced `giveBack`, `fileCorrectionIn`, `storedDeviceOrigin` and `correctiveDelivery` with `rg` in apps/server/src at `3cb9ab5150`, on PR 1c. Drawings 04a, 04e and 04d. The watcher's fiscal reader checks the plan and the build. The owner lands it.
+
+- [ ] **One way to file.** Add the dashboard read, preview and write beside `order-money-api.ts` (227 lines). Resolve the settled bill’s sale on the box, through `visibleOrderPerson`, `requireSettledBill` and `correctionSaleOf`, on every request. Reuse `readGiveBack`, `planGiveBack` and `giveBack` for `goodwill` only. Return the till’s translated adjustment reasons and note requirements with the read. Keep dishes for PR 4 and finishing an unfinished correction on the till.
+- [ ] **Who may refund.** Carry `ActingConfig` and the signed-in person through the existing checks, including each card part after a wait. Keep `rightsFor`, the refund permission and `sale.rectify` for a correction. Use `authorizeManager` and the existing `managementSessionId` accepted by `recordCorrection`. Keep the trading and clock checks, with no till PIN, invented device or attendance entry.
+- [ ] **Keep the till’s filing unchanged.** Share the end of `give-back-api.ts:151–188`. Cash files in the transaction through `giveCorrectionCash`. A separate terminal records the money before filing. A connected card uses `giveBackOnReader` and the existing recovery pass. All use `fileCorrectionIn` → `filePartialCorrective` → `recordCorrection`, including the existing advance credits. Keep the filing hold and release. Read the stored dashboard origin in `invoice-correction-alerts.ts:167` and `tender-refund-sends.ts:329`. Keep the settled excess exception and the reopened bill’s own closing rules. `alertOrigin` already reads either origin.
+- [ ] **Cash and paper.** Pass PR 1c’s drawer through every cash part and its repeat check, with one audited opening for the whole press. Ask for delivery only when the preview includes a correction. Extend `give-back-plan.ts:633–636`, which accepts a choice only for a full invoice on a device. Start with `readVenuePrinters`, offer the appropriate printers or an email address, and save the choice in `invoiceCorrections.delivery`. Honour it in `deliverPartialCorrective`, including after restart. If neither way works, record the document as undelivered and show it on the bill. Emailing this correction needs no `report.export`. Other Orders email permissions stay unchanged.
+- [ ] **The window.** Keep `order-detail-dialog.ts` (962 lines) small with a separate `order-money-refund.ts`. Move the amount limit and offered ways from `give-back-draft.ts` (238 lines) into `packages/ui/src/bill-money/`. Reuse `amountField`, `wayLines`, `terminalStep`, PR 1c’s Cash from and the in-place sign-in. Give `deliveryChoice` an optional visible heading. Preserve the preview’s parts, choices and four submission ids through sign-in and an unanswered request. Show `give_back.changed` in all five languages. Update the guides.
+- [ ] **Tests first.** New `order-money-api.give-back.test.ts` covers visibility, rights, changed preview, replay with another drawer or delivery, split cash opening once, cash filing refusal rolling everything back, and a terminal filing refusal retaining the refund. Run the unchanged golden write-path and inmutabilidad checks. Test provider refusal on a reopened advance, conflict, restart and one filing and delivery in `invoice-correction-alerts.test.ts` and `tender-refund-sends.test.ts`. Cover a full invoice, receipt without an address, unavailable printer and supervisor email in `corrective-delivery-choice.test.ts`. Run the till’s `give-back-api`, `give-back-advances-filing` and `give-back-full-invoice` suites unchanged. Add `order-money-refund.test.ts` and `.unsaved.test.ts` for the two steps, limits, sign-in, retry and delivery failure. Check both themes and phone width.
+- [ ] `Design rule change:` In “A closed bill’s money (Dashboard)”, “Refund… opens An amount. Why comes before the amount and ‘Refund up to €38.00.’ Refund method shows ‘Refund · €10.00’ under its title, Cash first, Cash from beneath it, and Print or Email under Corrected receipt. There is no keypad.”
+
+**Size.** Estimate 400–550 product lines on the box and 450–650 on screen. The estimate crosses the original 900-line split. Send the box first, then the window. The box lets a Dashboard client refund by amount through the API. Staff get the controls with the second change. Keep `invoice-corrections.ts` (997 lines) and `give-back-dialog.ts` (997) within their limits by extracting helpers. No migration or change to core filing.
+
+### PR 3a · Box
 
 Land-check:
-product: 600-900
-tests: 700-1000
+product: 400-550
+tests: 550-800
 files:
-- apps/dashboard/src/api/orders-api.ts
-- apps/dashboard/src/i18n/codes.test.ts
-- apps/dashboard/src/i18n/codes.ts
-- apps/dashboard/src/i18n/strings.ts
-- apps/dashboard/src/i18n/strings/orders-gl.ts
-- apps/dashboard/src/i18n/strings/orders.ts
-- apps/dashboard/src/widgets/order-detail-dialog*.ts
-- apps/dashboard/src/widgets/order-money*.ts
+- apps/server/src/acting-person.ts
+- apps/server/src/adjustments-api.ts
+- apps/server/src/correction-payments.ts
 - apps/server/src/corrective-delivery*.ts
-- apps/server/src/errors.ts
 - apps/server/src/give-back*.ts
-- apps/server/src/guide/*/sales.md
-- apps/server/src/guide/*/table-service.md
-- apps/server/src/invoice-correction-alerts*.ts
-- apps/server/src/invoice-correction-cash.ts
-- apps/server/src/invoice-corrections*.ts
+- apps/server/src/invoice-correction*.ts
 - apps/server/src/order-money-api*.ts
 - apps/server/src/orders-detail.ts
 - apps/server/src/partial-corrective.ts
-- apps/server/src/receipt-print*.ts
-- apps/server/src/receipt-undelivered*.ts
+- apps/server/src/tender-refund-reservation*.ts
 - apps/server/src/tender-refund-sends*.ts
-- apps/server/src/tender-refunds*.ts
-- apps/till/src/i18n/strings.ts
-- apps/till/src/widgets/give-back-dialog.ts
+- docs/superpowers/plans/2026-12-23-o-a2313-dashboard-corrections.md
+
+### PR 3b · Window
+
+Land-check:
+product: 450-650
+tests: 450-700
+files:
+- apps/dashboard/src/api/orders-api.ts
+- apps/dashboard/src/i18n/codes*.ts
+- apps/dashboard/src/i18n/strings.ts
+- apps/dashboard/src/i18n/strings/orders*.ts
+- apps/dashboard/src/widgets/order-detail-dialog*.ts
+- apps/dashboard/src/widgets/order-money*.ts
+- apps/server/src/guide/*/sales.md
+- apps/server/src/guide/*/table-service.md
+- apps/till/src/api/give-back-types.ts
 - apps/till/src/widgets/give-back-draft.ts
+- apps/till/src/widgets/give-back-dialog.ts
 - apps/till/src/widgets/give-back-form.ts
 - apps/till/src/widgets/give-back-steps.ts
-- apps/till/src/widgets/give-back-under-way.ts
 - docs/backlog/payments.md
 - docs/developers/design-system.md
 - docs/developers/shared-pieces.md
@@ -454,6 +468,7 @@ files:
 - packages/ui/src/bill-money/*
 - packages/ui/src/components/wt-delivery-choice*.ts
 - packages/ui/src/i18n/bill-money-strings*.ts
+- packages/ui/src/index.ts
 
 ## PR 4 · Refund dishes
 
