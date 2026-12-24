@@ -1,3 +1,7 @@
+import "@waitron/ui/src/components/wt-placeholder.js";
+import { watchFirstRead } from "@waitron/ui/src/first-read.js";
+import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { html, render } from "lit";
 import { formMessage, formMessageStyles } from "@waitron/ui-core/components/wt-form-actions";
 import { receivedOrder, type OrderView } from "./collection-received.js";
@@ -43,10 +47,9 @@ function paymentMessage(payment: PaymentStatus | undefined, text: Record<string,
 }
 
 function paymentSummary(status: PaymentStatus | undefined, text: Record<string, string>) {
-  return (
-    paymentMessage(status, text) +
-    (status?.state === "waiting" && status.declined ? " · " + text.cardDeclined : "")
-  );
+  return status?.state === "waiting" && status.declined
+    ? text.cardDeclined
+    : paymentMessage(status, text);
 }
 
 function paymentReturn(
@@ -186,7 +189,7 @@ function showMenu(
             ${formMessageStyles.cssText}
           </style>
           ${menuButton}
-          <h2>${text.yourOrder}</h2>
+          <h2 tabindex="-1">${text.yourOrder}</h2>
           <strong class="retry-time">${saved.summary}</strong>
           ${saved.dishes?.map((dish) => html`<div>${dish}</div>`)}
           <div>${text.orderTotal}<span>${total}</span></div>
@@ -195,7 +198,17 @@ function showMenu(
       if (key) {
         sessionStorage.removeItem("collection-menu-order");
         panel.className = "collection-status";
-        render(html`<p role="status">${text.waitingForPayment}</p>`, panel);
+        const stopLoading = watchFirstRead((stage) => {
+          if (!panel.isConnected) return;
+          render(
+            html`<style>
+                ${firstReadNoticeStyles.cssText}
+              </style>
+              <wt-placeholder style="height: 2rem; width: 70%"></wt-placeholder>
+              ${stage === "waiting" ? firstReadNotice(stage, readStateCopy(language)) : ""}`,
+            panel,
+          );
+        });
         page.append(panel);
         let zone: string | undefined;
         const back = (recoverable: boolean) => {
@@ -222,32 +235,42 @@ function showMenu(
         let changed: { toBill: string; owed: string } | undefined;
         let refusalMessage: string | undefined;
         const showPayment = () => {
+          stopLoading();
           const stopped = payment?.state === "stopped";
           const pending = payment?.state === "waiting" || payment?.state === "starting";
           const checkout = checkoutFor(key);
           if (
             checkout &&
             !checkout.stopping &&
-            !checkout.statusOnly &&
+            (!checkout.statusOnly || stopped) &&
             waiting &&
-            (opening || changed || (!paying && pending && payment?.declined))
+            (opening || changed || stopped || (pending && payment?.declined))
           ) {
             const total = formatMoney(changed?.owed ?? checkout.expectedTotal, language);
+            const entering = !panel.querySelector(".retry-time");
             const menuButton = opening
               ? undefined
-              : html`<wt-button variant="link" @click=${() => (changed ? back(true) : act(true))}
+              : html`<wt-button
+                  variant="link"
+                  ?loading=${paying}
+                  @click=${() => (changed || stopped ? back(true) : act(true))}
                   >‹ ${text.menu}</wt-button
                 >`;
             render(
               html`${orderSummary(checkout, total, menuButton)}
                 <wt-foot-button-bar>
-                  ${opening ? "" : formMessage(changed ? text.priceChanged!.replace("{price}", formatMoney(changed.toBill, language)) : text.cardDeclined!, "message")}
-                  <wt-button variant="primary" ?loading=${opening} @click=${() => act(false)}
+                  ${opening || stopped ? "" : formMessage(changed ? text.priceChanged!.replace("{price}", formatMoney(changed.toBill, language)) : text.cardDeclined!, "message")}
+                  <wt-button
+                    variant="primary"
+                    ?disabled=${paying && !opening}
+                    ?loading=${opening}
+                    @click=${() => act(false)}
                     >${text.payTotal!.replace("{price}", total)}</wt-button
                   >
                 </wt-foot-button-bar>`,
               panel,
             );
+            if (entering) panel.querySelector("h2")?.focus();
             return;
           }
           const message =
@@ -363,6 +386,7 @@ function showMenu(
           };
           const unavailable = (terminalMessage?: string, failedRead = false) => {
             if (!current()) return;
+            stopLoading();
             waiting = false;
             render(
               html`<p role="status">${terminalMessage ?? text.statusUnavailable}</p>
@@ -399,7 +423,9 @@ function showMenu(
               waiting = !!view.payBy && Date.parse(view.at) < Date.parse(view.payBy);
               if (!waiting && !latest) return unavailable();
               if (!checkoutFor(key)) {
+                stopLoading();
                 if (latest) unavailable(paymentSummary(latest, text));
+                else render(html`<p role="status">${text.waitingForPayment}</p>`, panel);
                 return;
               }
               if (latest?.state === "stopped" && checkoutFor(key)?.stopping) return back(false);
@@ -427,6 +453,7 @@ function showMenu(
               page.collectionVenue = view.venue.name;
               page.requestUpdate();
             }
+            stopLoading();
             render(receivedOrder(view, zone, language, text), panel);
             if (!confirmed) panel.querySelector("h2")?.focus();
             confirmed = true;

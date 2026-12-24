@@ -1652,7 +1652,7 @@ it("resumes a lost collection reply on remount and keeps Pay off the pending ord
   expect(page.getByRole("button", { name: /Pay/ }).query()).toBeNull();
   read.mockResolvedValueOnce(Response.json({ state: "expired" }));
   mountCustomerMenu(document);
-  expect(main.textContent).toContain("Waiting for payment");
+  expect(main.textContent).not.toContain("Waiting for payment");
   expect(bodies).toHaveLength(3);
   await expect.element(page.getByText("Order expired")).toBeVisible();
   await page.getByRole("button", { name: "Back to menu" }).click();
@@ -1955,7 +1955,6 @@ it("shows the paid order in venue time when payment clears after returning", asy
     { order: { place: "collect", label: "Collection" } },
   );
   await vi.advanceTimersByTimeAsync(0);
-  expect(main.textContent).toContain("Waiting for payment");
   const request = read.mock.calls.find(([url]) => url === "/_order/api/order");
   const headers = new Headers(request?.[1]?.headers);
   expect(headers.get("Authorization")).toBe("Bearer private");
@@ -2029,7 +2028,7 @@ it.each(states)(
       sessionStorage.removeItem("collection-menu-order");
     });
     let timeout: () => void;
-    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout"] });
     onTestFinished(() => {
       vi.useRealTimers();
     });
@@ -2054,7 +2053,14 @@ it.each(states)(
       { order: { place: "collect", label: "Collection" } },
     );
     if (state === "slow") {
-      await vi.advanceTimersByTimeAsync(10000);
+      await vi.advanceTimersByTimeAsync(299);
+      expect(main.textContent).not.toContain("Waiting for payment");
+      expect(main.querySelector("wt-placeholder")).toBeNull();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(main.querySelector("wt-placeholder")).toBeVisible();
+      await vi.advanceTimersByTimeAsync(4700);
+      expect(main.textContent).toContain("Still waiting for the box");
+      await vi.advanceTimersByTimeAsync(5000);
       timeout!();
     }
     if (waiting) {
@@ -2239,13 +2245,19 @@ it("keeps the basket locked until Menu gets a confirmed stop", async () => {
   });
   await page.getByRole("button", { name: /Pay.*6/ }).click();
   await expect.element(page.getByText("The payment didn't go through")).toBeVisible();
+  expect.soft(document.activeElement?.textContent).toBe("Your order");
   expect(main.textContent).not.toContain("Waiting for payment");
   await expect.element(page.getByText("1 × Roast pepper")).toBeVisible();
   await expect.element(page.getByRole("button", { name: /Pay.*6.50/ })).toBeVisible();
   await expect.element(page.getByRole("textbox", { name: /Name/ })).toHaveValue("Sam");
-  await page.getByRole("button", { name: /Menu/ }).click();
+  const menuButton = main.querySelector<HTMLElement>("wt-button[variant=link]")!;
+  menuButton.focus();
+  menuButton.click();
+  await Promise.resolve();
+  expect(document.activeElement).toBe(menuButton);
+  expect(menuButton.hasAttribute("loading")).toBe(true);
   await expect.poll(() => read.mock.calls.some(([url]) => url === endpoint)).toBe(true);
-  expect(main.textContent).toContain("Waiting for payment");
+  await expect.poll(() => main.textContent).toContain("Waiting for payment");
   expect(page.getByRole("button", { name: /Try again|Pay|View order/ }).query()).toBeNull();
   state = "stopped";
   document.dispatchEvent(new Event("visibilitychange"));
@@ -2335,6 +2347,10 @@ it.each(["stopped", "expired", "paid", "waiting"])(
     }
     const pay = page.getByRole("button", { name: /Pay.*6/ });
     if (outcome === "stopped") {
+      await expect.element(pay).toBeVisible();
+      expect(main.querySelector("h2")?.textContent).toBe("Your order");
+      expect(main.querySelector(".retry-time ~ div span")?.textContent).toContain("6.50");
+      expect(main.querySelector("[role=alert], [role=status]")).toBeNull();
       await pay.click();
       const request = await vi.waitFor(() => {
         const sent = read.mock.calls.find(([url]) => url === "/_order/api/payments");
@@ -2419,7 +2435,7 @@ it.each([
   }
 });
 
-it.each(["missing", "different", "matching", "unknown version"])(
+it.each(["missing", "different", "matching", "cancelled", "unknown version"])(
   "handles a provider return with %s payment link",
   async (kind) => {
     const id = crypto.randomUUID();
@@ -2445,7 +2461,7 @@ it.each(["missing", "different", "matching", "unknown version"])(
     const read = vi.spyOn(window, "fetch").mockImplementation(async () =>
       Response.json({
         version: kind === "unknown version" ? 2 : 1,
-        state: "waiting",
+        state: kind === "cancelled" ? "stopped" : "waiting",
         declined: true,
       }),
     );
@@ -2468,11 +2484,14 @@ it.each(["missing", "different", "matching", "unknown version"])(
       expect(main.textContent).toContain(
         kind === "unknown version"
           ? "Order status unavailable"
-          : "Waiting for payment · The payment didn't go through",
+          : kind === "cancelled"
+            ? "Payment cancelled"
+            : "The payment didn't go through",
       ),
     );
     expect(read.mock.calls.map(([url]) => url)).toEqual(["/_order/api/payments/" + id]);
     expect(main.textContent).not.toContain("Payment received");
+    expect(main.textContent).not.toContain("Waiting for payment");
   },
 );
 
