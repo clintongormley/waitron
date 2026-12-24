@@ -408,7 +408,7 @@ import { certificateReminderJob } from "./certificate-reminder-worker.js";
 import { certificateReminderMail } from "./certificate-reminder-mail.js";
 import { resetBeforeFirstDrain } from "./restart-reset.js";
 import { fiscalReconciliationJob } from "./fiscal-reconciliation.js";
-import { collectionPaymentRoutes } from "./online-payment.js";
+import { guestPaymentRoutes } from "./online-payment.js";
 import { settlePendingBillPayments } from "./bill-payments-loop.js";
 import { refundProvidersOf } from "./bill-refunds.js";
 import { adoptFromPrimary, type AdoptDeps } from "./adopt.js";
@@ -4496,9 +4496,7 @@ async function bootServer(
       },
       tradingContext,
     );
-  const paymentRoutes =
-    seams.guestOrder?.collection &&
-    collectionPaymentRoutes(paymentDeps, seams.guestOrder.collection.ring);
+  const paymentRoutes = guestPaymentRoutes(paymentDeps, seams.guestOrder?.collection?.ring);
   const startCustomer = () =>
     customerConfig && customerView && cloudConnection
       ? startCustomerMenuListener(

@@ -333,6 +333,13 @@ export async function refreshOnlinePayment(
   }
 }
 
+export function guestPaymentRoutes(
+  deps: Parameters<typeof collectionPaymentRoutes>[0],
+  ring: KeyRing | undefined,
+) {
+  return ring && collectionPaymentRoutes(deps, ring);
+}
+
 export function collectionPaymentRoutes(
   deps: BillPaymentsLoopDeps & { onlineProvider: () => Promise<PolledPaymentProvider> },
   ring: KeyRing,
