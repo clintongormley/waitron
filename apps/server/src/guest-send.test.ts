@@ -1433,7 +1433,7 @@ it.each(["withdrawn", "declined"] as const)(
     const [closed, late] = await Promise.all([
       state === "withdrawn"
         ? withdrawTableOrder(deps, visit.pass, id)
-        : declineTableOrder(deps, id),
+        : inTx((tx) => declineTableOrder(tx, table.id, id)),
       acceptTableOrder(deps, id),
     ]);
     expect(closed).toMatchObject({ state });
@@ -1456,11 +1456,11 @@ it.each(["withdrawn", "declined"] as const)(
 );
 
 it("keeps a sent order when withdrawal and decline arrive behind Accept", async () => {
-  const { deps, id, visit } = await waitingFirstOrder();
+  const { deps, id, visit, table } = await waitingFirstOrder();
   const [sent, withdrawn, declined] = await Promise.all([
     acceptTableOrder(deps, id),
     withdrawTableOrder(deps, visit.pass, id),
-    declineTableOrder(deps, id),
+    inTx((tx) => declineTableOrder(tx, table.id, id)),
   ]);
   expect(sent).toHaveProperty("lineIds");
   expect(withdrawn).toEqual({ state: "sent", submissionId: id });
@@ -1498,7 +1498,7 @@ it("allows only the submitting visit to check or take back an order", async () =
 
 it("reopens a declined table when a waiter seats it", async () => {
   const { deps, id, table, body } = await waitingFirstOrder();
-  await declineTableOrder(deps, id);
+  await inTx((tx) => declineTableOrder(tx, table.id, id));
   const { tabId } = await inTx((tx) =>
     seatTable(tx, deps.cfg, { tableId: table.id, guestCount: 2, operatorId: ALEX }),
   );

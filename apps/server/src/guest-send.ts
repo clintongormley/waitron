@@ -482,20 +482,22 @@ function orderAmounts(order: Awaited<ReturnType<typeof quoteTableOrder>>) {
   return { dishes, cents };
 }
 
-export function declineTableOrder(deps: TableDeps, submissionId: string) {
-  return tableAnswer(() =>
-    withTransaction(deps.db, async (tx) => {
-      const [closed] = await tx
-        .update(guestTableOrders)
-        .set({ pending: null, reason: "declined" })
-        .where(
-          and(eq(guestTableOrders.submissionId, submissionId), isNotNull(guestTableOrders.pending)),
-        )
-        .returning({ id: guestTableOrders.submissionId });
-      if (!closed) refuse(409, "order.not_waiting", {});
-      return { state: "declined", submissionId } as const;
-    }),
-  );
+export function declineTableOrder(tx: Transaction, tableId: string, submissionId: string) {
+  return tableAnswer(async () => {
+    const [closed] = await tx
+      .update(guestTableOrders)
+      .set({ pending: null, reason: "declined" })
+      .where(
+        and(
+          eq(guestTableOrders.tableId, tableId),
+          eq(guestTableOrders.submissionId, submissionId),
+          isNotNull(guestTableOrders.pending),
+        ),
+      )
+      .returning({ id: guestTableOrders.submissionId });
+    if (!closed) refuse(409, "order.not_waiting", {});
+    return { state: "declined", submissionId } as const;
+  });
 }
 
 async function visitOrder(

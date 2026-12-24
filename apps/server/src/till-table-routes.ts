@@ -1,3 +1,5 @@
+import { allowTableOrders } from "./guest-approval.js";
+import { declineTableOrder } from "./guest-send.js";
 import { previewFinish } from "./finish-party-pricing.js";
 import { bookingsInWindow } from "./floor-booking-warnings.js";
 import { seatBookingWindow } from "@waitron/venue-service";
@@ -562,8 +564,15 @@ export function mountTillTableRoutes(
       const tableId = requireTargetTable(c.req.param("id"), "tableId");
       const body = asObject(await readRawJsonBody<unknown>(c));
       const { kind } = body;
-      await withTransaction(deps.db, async (tx) => {
+      const result = await withTransaction(deps.db, async (tx) => {
         await checkZones(tx, session, [{ tableId }]);
+        if (kind === "decline" || kind === "allow") {
+          const { submissionId } = body;
+          if (typeof submissionId !== "string" || !isUuid(submissionId))
+            throw invalid("submissionId");
+          if (kind === "allow") return allowTableOrders(tx, tableId, submissionId);
+          return declineTableOrder(tx, tableId, submissionId);
+        }
         if (kind === "calling") {
           const at = new Date(requireShownDueAt(body.dueAt)).toISOString();
           await tx
@@ -581,6 +590,7 @@ export function mountTillTableRoutes(
           .set({ [field]: null })
           .where(and(eq(parties.id, partyId), eq(parties[field], dueAt)));
       });
+      if (result && "error" in result) return c.json({ error: result.error }, result.status);
       return c.body(null, 204);
     }),
   );

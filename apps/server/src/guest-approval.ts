@@ -16,9 +16,15 @@ export function recentTableOrders(tx: Transaction, tableId: string, at: Date) {
       )`)!;
 }
 
-export async function allowTableOrders(tx: Transaction, tableId: string) {
+export async function allowTableOrders(tx: Transaction, tableId: string, submissionId?: string) {
   await tx
     .update(guestTableOrders)
     .set({ reason: "declined_reopened" })
-    .where(and(eq(guestTableOrders.tableId, tableId), eq(guestTableOrders.reason, "declined")));
+    .where(
+      and(
+        submissionId === undefined ? undefined : eq(guestTableOrders.submissionId, submissionId),
+        eq(guestTableOrders.tableId, tableId),
+        eq(guestTableOrders.reason, "declined"),
+      ),
+    );
 }

@@ -10,6 +10,7 @@ import { sql, eq, inArray } from "drizzle-orm";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import {
   diningTables,
+  guestTableOrders,
   parties,
   billPayments,
   invoiceDeliveries,
@@ -2212,6 +2213,48 @@ describe("a Restaurant profile in its own zones", () => {
       .find((row) => row.id === id)!
       .signals.filter((signal) => ["calling", "sat_down", "allergy"].includes(signal.kind));
   }
+
+  it("declines and reopens only the shown phone order in the waiter's room", async () => {
+    const tableId = f.restFreeTable;
+    const submissionId = randomUUID();
+    const phoneId = randomUUID();
+    const visit = {
+      tableId,
+      phoneId,
+      partyId: null,
+      openedAt: Date.now(),
+      joinCount: 0,
+      departureNumber: 0,
+    };
+    await suite.db.insert(guestTableOrders).values({
+      submissionId,
+      tableId,
+      phoneId,
+      dishes: 1,
+      cents: 100,
+      reason: "first",
+      pending: { visit, body: {}, partyId: null },
+    });
+    const answer = (table: string, kind: string, id: string = submissionId) =>
+      send(restaurant, "POST", `/api/tables/${table}/guest-job/answer`, { kind, submissionId: id });
+    const read = () =>
+      suite.db
+        .select()
+        .from(guestTableOrders)
+        .where(eq(guestTableOrders.submissionId, submissionId))
+        .get();
+    for (const kind of ["decline", "allow"]) {
+      expect(await answer(f.deliTable, kind)).toEqual(notAllowed(f.deliTables));
+    }
+    expect((await answer(f.restTable, "decline")).status).toBe(409);
+    expect((await read())?.pending?.visit).toEqual(visit);
+    expect((await answer(tableId, "decline")).status).toBe(204);
+    expect(await read()).toMatchObject({ pending: null, reason: "declined" });
+    await answer(tableId, "allow", randomUUID());
+    expect((await read())?.reason).toBe("declined");
+    expect((await answer(tableId, "allow")).status).toBe(204);
+    expect((await read())?.reason).toBe("declined_reopened");
+  });
 
   it("answers only the call shown, even at a free table", async () => {
     const dueAt = new Date().toISOString();
