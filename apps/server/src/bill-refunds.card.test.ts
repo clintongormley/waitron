@@ -1,3 +1,4 @@
+import { computeDailyClose } from "@waitron/reporting";
 import { insertRefundReservation } from "./tender-refund-reservation.js";
 import { parseTransactionsQuery } from "./find-bill-query.js";
 import { readFindTransactions } from "./find-bill-transactions.js";
@@ -977,6 +978,101 @@ function dashboardOrders(clock: ReturnType<typeof clockAtIso>, admission = testT
   );
   return app;
 }
+
+it("pays a Dashboard refund from the drawer without reducing the waiter's float", async () => {
+  const [device] = await venue.db.select().from(devices).where(eq(devices.id, venue.deviceId));
+  const printerId = device!.cashDrawerPrinterId!;
+  const float = "/api/waiter-float";
+  const till = (url: string, body: Record<string, unknown>) =>
+    send(venue.app, venue.cookie, "POST", url, { printerId, ...body });
+  const taken = await till(float + "/take", {
+    submissionId: randomUUID(),
+    floatId: null,
+    amount: "20.00",
+  });
+  expect(taken.status).toBe(200);
+  const floatId = taken.json.floatId;
+  onTestFinished(async () => {
+    expect((await till(float + "/start", { floatId, submissionId: randomUUID() })).status).toBe(
+      200,
+    );
+    expect((await till(float + "/count", { floatId, counted: "35.00" })).status).toBe(200);
+    expect((await till(float + "/finish", { floatId })).status).toBe(200);
+  });
+  const { billId, card, closedAt } = await dayCloseExcess("cash");
+  const orders = dashboardOrders(clockAtIso(new Date(closedAt.getTime() + HOUR).toISOString()));
+  const submit = (drawer: string) =>
+    send(
+      orders,
+      managerCookie,
+      "POST",
+      `/management-api/orders/${billId}/payments/${card.id}/refunds`,
+      {
+        submissionId: randomUUID(),
+        overpaid: true,
+        appliedAmount: "5.00",
+        tipAmount: "0.00",
+        reason: REASON,
+        drawer,
+      },
+    );
+  expect(await submit("none")).toMatchObject({
+    status: 409,
+    json: { code: "waiter_float.refund_at_till" },
+  });
+  const close = "/api/drawer/close";
+  const start = await send(venue.app, venue.cookie, "GET", close);
+  const counted = await till(close + "/count", {
+    startSequence: start.json.startSequence,
+    counted: "0.00",
+  });
+  expect(counted.status).toBe(200);
+  const id = (counted.json.first as { id: string }).id;
+  const dashboardCash = (at: Date) =>
+    inTx(venue, async (tx) => {
+      const clock = await readVenueClock(tx);
+      const report = await computeDailyClose(tx, {
+        ...clock,
+        nodeIds: [venue.cfg.nodeId],
+        businessDay: businessDayAt(clock, at),
+      });
+      return Number(
+        report.cash.byOrigin.find((row) => row.source === "dashboard")?.cashTakings ?? 0,
+      );
+    });
+  const meal = new Date(closedAt.getTime() - HOUR);
+  const mealCash = await dashboardCash(meal);
+  const refundCash = await dashboardCash(closedAt);
+  expect(await submit(printerId)).toMatchObject({ status: 200 });
+  expect(await dashboardCash(meal)).toBe(mealCash);
+  expect(await dashboardCash(closedAt)).toBe(refundCash - 5);
+  expect(await send(venue.app, venue.cookie, "GET", float)).toMatchObject({
+    json: { float: { floatId, expected: "35.00", guestCash: "15.00" } },
+  });
+  expect(
+    await till(`${close}/${id}/finish`, {
+      confirmSequence: counted.json.confirmSequence,
+      amountLeft: "0.00",
+    }),
+  ).toMatchObject({
+    status: 409,
+    json: { code: "drawer.close_changed" },
+  });
+  const changed = await send(venue.app, venue.cookie, "GET", close);
+  expect(changed).toMatchObject({ json: { available: "-5.00" } });
+  const recount = await till(`${close}/${id}/recount`, {
+    startSequence: changed.json.confirmSequence,
+    counted: "0.00",
+  });
+  expect(
+    (
+      await till(`${close}/${id}/finish`, {
+        confirmSequence: recount.json.confirmSequence,
+        amountLeft: "0.00",
+      })
+    ).status,
+  ).toBe(200);
+});
 
 it.each(["cash", "card"] as const)(
   "checks the dashboard cash source and opens once for %s",
