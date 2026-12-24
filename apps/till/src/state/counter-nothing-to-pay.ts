@@ -22,10 +22,9 @@ export interface CounterNothingToPay {
   reloadChangedOrder: () => Promise<void>;
 }
 
-/** The box refuses a full invoice on a payment that carries the basket (A555), which is how Cash
- * and Card pay an unsent basket at 0.00, so a choice held for it is let go. A placed order pays
- * without its basket and keeps its choice, and a set menu pays through Pay. True when the box
- * holds the choice saved: the payment puts it back to a receipt first. */
+/** An unsent basket at 0.00 is closed with a receipt: the box refuses a full invoice on a payment
+ * that carries the basket (A555), so a choice held for it is let go. A placed order keeps its
+ * choice. True when the box holds the choice saved: it is put back to a receipt first. */
 export function dropChoiceOnNothingToPay(app: CounterNothingToPay): boolean {
   const { store } = app;
   if (app.placed || store.lineCount === 0 || compareDecimal(store.total, decimal("0")) > 0)

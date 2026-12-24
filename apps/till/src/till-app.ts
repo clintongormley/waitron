@@ -3017,6 +3017,8 @@ export class TillApp extends TillStartup {
     basketHeld: () => this.basketHeld,
     basketPaidInPart: () => this.#basketPaidInPart(),
     billPaying: () => this.billPaying,
+    paidBill: () => this.#bodies.counterPaidBill,
+    nothingToPay: () => this.#counterTender.nothingToPay(),
     setSubmitting: (value) => (this.submitting = value),
     setSendingTender: (value) => (this.sendingTender = value),
     counterPayLines: () => this.#paymentChecks.counterPayLines(),

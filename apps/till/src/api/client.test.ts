@@ -2530,6 +2530,36 @@ describe("TillApi", () => {
     expect(unnamed).not.toHaveProperty("revision");
   });
 
+  it.each([
+    [{ sent: true }, "placed", "open", "working_order.not_placed"],
+    [{ sent: false }, "open", "placed", "working_order.not_open"],
+    [{}, "open", "placed", "working_order.not_open"],
+  ] as const)("closes an order %j only while it is %s", async (told, closable, other, refusal) => {
+    let status: string = closable;
+    const fetchStub = vi.fn<typeof fetch>(async (_url, init) => {
+      const balance = { status, revision: 8, total: "0.00", outstanding: "0.00", payments: [] };
+      return jsonResponse(
+        init!.method === "GET" ? balance : { outcome: "settled", balance, invoice: {} },
+      );
+    });
+    const bill = {
+      method: "cash",
+      expectedEdit: null,
+      dining: "eat_in",
+      shownInvoice: null,
+      revision: 8,
+      ...told,
+    } as const;
+    await new TillApi("", fetchStub).closeZeroBill("wo1", bill);
+    status = other;
+    await expect(new TillApi("", fetchStub).closeZeroBill("wo1", bill)).rejects.toMatchObject({
+      code: refusal,
+    });
+    const bodies = postedBodies(fetchStub);
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0]).not.toHaveProperty("sent");
+  });
+
   it("sends only an explicit zero close when Pay's saved bill now owes money", async () => {
     const error = { code: "management.request_invalid", params: { field: "amount" } };
     const fetchStub = wholeBillReplies("open", "4.00", {}, () => jsonResponse({ error }, 400));

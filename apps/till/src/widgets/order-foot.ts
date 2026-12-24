@@ -58,6 +58,8 @@ export interface CounterFoot {
   readonly menuInSheet?: boolean;
   readonly sendLoading?: boolean;
   readonly busy: boolean;
+  /** As {@link OrderFoot.closes}; `saves` when Pay's checks and its save of the basket come first. */
+  readonly closes?: (ClosingFoot & { readonly saves: boolean }) | undefined;
   /** The app's refusals: in the foot bar above its buttons, or above whatever else is drawn. */
   readonly message?: TemplateResult | typeof nothing;
 }
@@ -69,7 +71,8 @@ export const drawsCounterFoot = (
   idleOrder: boolean,
 ): boolean =>
   foot !== undefined &&
-  ((payOffered && foot.amount !== null) ||
+  (foot.closes !== undefined ||
+    (payOffered && foot.amount !== null) ||
     foot.sendCount !== null ||
     (!payOffered && idleOrder && (foot.message ?? nothing) !== nothing));
 

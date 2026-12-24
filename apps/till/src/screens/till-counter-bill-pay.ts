@@ -8,9 +8,16 @@ import { isCustomItemRefusal } from "../state/custom-item-refusal.js";
 import * as customRates from "../state/custom-item-rates.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import { joinedAgreement, lateSendApprovalAsked, lateSendAsked } from "../state/late-send.js";
+import {
+  dropChoiceOnNothingToPay,
+  saveReceiptForNothing,
+  type CounterNothingToPay,
+} from "../state/counter-nothing-to-pay.js";
 import { counterError } from "../state/refusal-errors.js";
 import type { StoredLines } from "../widgets/basket.js";
 import { askCounterClosedZone } from "../widgets/late-send-prompts.js";
+import type { CloseWay } from "../state/close-paid-bill.js";
+import type { CounterPaidBill } from "./counter-paid-bill.js";
 import type { CounterPlacementOptions, TillCounterPlacement } from "./till-counter-placement.js";
 
 interface Host extends Pick<BillPaymentChecks, "counterPayLines" | "openBillPaying"> {
@@ -19,6 +26,9 @@ interface Host extends Pick<BillPaymentChecks, "counterPayLines" | "openBillPayi
   basketHeld(): boolean;
   basketPaidInPart(): HeldOrderSummary | undefined;
   billPaying(): BillPaying | null;
+  /** Closes a saved order that owes nothing, in place of opening Pay. */
+  paidBill(): Pick<CounterPaidBill, "nothingDue" | "press">;
+  nothingToPay(): CounterNothingToPay;
   setSubmitting(value: boolean): void;
   setSendingTender(value: "pay" | null): void;
 }
@@ -42,7 +52,8 @@ export class TillCounterBillPay {
       (this.options.store.lines.length === 0 && this.host.basketPaidInPart() === undefined)
     )
       return;
-    const defer = (event as CustomEvent<{ defer?: boolean }>).detail?.defer;
+    const { defer, close } =
+      (event as CustomEvent<{ defer?: boolean; close?: CloseWay } | undefined>).detail ?? {};
     if (defer && !this.options.capabilities().includes("close-deferred")) return;
     if (this.options.refuseOverLimit(false)) return;
     const retry = (confirmed: LateSend | undefined, zoneId = closedZoneId) =>
@@ -61,6 +72,8 @@ export class TillCounterBillPay {
     const basketLines = [...this.options.store.lines];
     let refused = false;
     let deadEnd: string | undefined;
+    let closing = false;
+    const toReceipt = close !== undefined && dropChoiceOnNothingToPay(this.host.nothingToPay());
     this.host.setSubmitting(true);
     this.host.setSendingTender("pay");
     try {
@@ -91,6 +104,7 @@ export class TillCounterBillPay {
       )
         return;
       if (this.options.hasLeftCounterOrder(id, session)) return;
+      if (toReceipt && !(await saveReceiptForNothing(this.host.nothingToPay()))) return;
       // Items chooses from the dishes last read. Unread ones are read only once sent: an unsent
       // order whose dishes could not be read is still paid, with nothing to choose.
       const listed = this.options.counterLines();
@@ -109,7 +123,9 @@ export class TillCounterBillPay {
         if (!dishesStale && listed !== null && this.options.counterLines() === listed)
           this.options.setCounterLines({ ...listed, revision: choiceRevision });
       }
+      closing = close !== undefined && (await this.host.paidBill().nothingDue(id));
       if (
+        !closing &&
         dishesStale &&
         !(await this.#rereadCounterDishes(id, listed)) &&
         (await this.options.reloadCounterOrder(id, session)) !== "read"
@@ -167,6 +183,7 @@ export class TillCounterBillPay {
       return;
     }
     if (this.options.hasLeftCounterOrder(id, session)) return;
+    if (closing) return await this.host.paidBill().press(id, close!);
     await this.host.openBillPaying("whole", this.host.counterPayLines(), undefined, {
       surface: "counter",
       billId: id,

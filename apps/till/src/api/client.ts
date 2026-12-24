@@ -399,9 +399,13 @@ export class TillApi extends FindBillApi {
     return this.closeZeroBill(id, { ...bill, method: "card", entry: "reader" });
   }
 
+  /** `sent` names a sent Counter order, which the box holds as placed. */
   async closeZeroBill(
     id: string,
-    bill: Pick<
+    {
+      sent,
+      ...bill
+    }: { sent?: boolean } & Pick<
       WholeBillTender,
       | "method"
       | "entry"
@@ -414,7 +418,7 @@ export class TillApi extends FindBillApi {
   ): Promise<TillSaleResult> {
     const result = await this.#payWholeBill(
       id,
-      "open",
+      sent ? "placed" : "open",
       { ...bill, ...(bill.method === "cash" ? { tendered: "0.00" } : {}) },
       "0.00",
       undefined,

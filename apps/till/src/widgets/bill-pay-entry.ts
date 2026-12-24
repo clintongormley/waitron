@@ -25,7 +25,6 @@ import {
   quietTenderActions,
   quietTipBreakdown,
   quietWays,
-  quietZeroPay,
 } from "./quiet-pay.js";
 import { payDeviceSheet } from "./pay-device-sheet.js";
 import { footLine, recoveryLink } from "./recovery-refusal.js";
@@ -194,10 +193,6 @@ export class BillPayEntry {
           this.opts.quietMethod("cash");
         },
       );
-    if (this.pay.zeroClose)
-      return quietZeroPay(this.pay, this.pay.zeroClose, this.opts.money("0.00"), () =>
-        this.opts.requestClose(),
-      );
     if (this.opts.takeOffAction().shown)
       return this.opts.takeOffAction().step({
         balance: this.pay.balance,
@@ -280,7 +275,7 @@ export class BillPayEntry {
     const quoted = checked != null || cashChecked != null;
     const stillToPay = Number(this.opts.people().trim());
     const reading =
-      this.pay.balance === null && this.opts.shownRefusal()?.code !== "zero_close.unread"
+      this.pay.balance === null
         ? html`<p role="status" data-pay-balance>${t("bill_pay.reading")}</p>`
         : nothing;
     const feedback = this.opts.messages().fullScreenFeedback(this.#late, {

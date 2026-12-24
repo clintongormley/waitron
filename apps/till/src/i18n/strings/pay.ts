@@ -223,7 +223,6 @@ export const catalanPay = {
   "bill_pay.way_share": "Divideix a parts iguals",
   "bill_pay.way_whole": "Tot el compte",
   "bill_pay.way_whole_hint": "Cobra tot el que queda",
-  "bill_pay.zero_menu_amount": "Menú · res a pagar",
   "card.authentication": "Targeta rebutjada: cal autenticació",
   "card.bank_no_answer": "Targeta rebutjada: el banc no ha respost",
   "card.cancel": "Cancel·la",

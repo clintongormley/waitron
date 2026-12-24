@@ -13,9 +13,10 @@ import {
   drawsCounterFoot,
   orderFootStyles,
   refusalLineStyles,
-  renderOrderFoot,
   type CounterFoot,
 } from "./order-foot.js";
+import { renderCounterFoot } from "./tender-pay-counter-foot.js";
+import type { CloseWay } from "../state/close-paid-bill.js";
 import { cardWaitingStyles, type ReaderStopControl } from "./card-waiting.js";
 import { outsideCardValues, outsideCardStyles } from "./outside-card.js";
 import { renderTenderConfirmation } from "./tender-confirmation.js";
@@ -788,11 +789,11 @@ export class TillTenderPay extends LitElement {
     return opensCounterPay(this.hasSetMenus, this.paymentWindow, this.store.total);
   }
 
-  #openPaymentWindow(): void {
+  #openPaymentWindow(close?: CloseWay): void {
     this.#checkBeforeTender((allergy) => {
       this.dispatchEvent(
         new CustomEvent("counter-bill-pay", {
-          detail: allergy ? { allergy } : {},
+          detail: { ...(allergy && { allergy }), ...(close && { close }) },
           bubbles: true,
           composed: true,
         }),
@@ -803,28 +804,9 @@ export class TillTenderPay extends LitElement {
   #renderCounterFoot() {
     const foot = this.counterFoot;
     if (foot === undefined || !this.#showCounterFoot) return nothing;
-    const empty = this.store.lineCount === 0;
-    const pay = this.payOffered ? foot.amount : null;
-    return renderOrderFoot({
-      counter: true,
-      message:
-        foot.amount !== null && !empty && !foot.payOpen && (foot.message ?? nothing) === nothing
-          ? this.pending.message(false, "message")
-          : foot.message,
-      payAmount: pay,
-      payAmountPending: foot.payAmountPending,
-      payPrimary: (this.mode === "prepay" || !foot.sendCount) && !this.held,
-      preferPay: this.mode === "prepay",
-      payLoading: this.busy && this.sendingTender === "pay",
-      payDisabled: empty || this.busy,
-      sendDisabled: this.busy,
-      sendLoading: foot.sendLoading === true,
-      sendCount: foot.sendCount,
-      counterRound: foot.round,
-      payUnavailable: foot.round && !!foot.sendCount,
-      busy: foot.busy,
-      onPay: () => this.#openPaymentWindow(),
-      onSend: () => this.#place(),
+    return renderCounterFoot(this, foot, {
+      pay: (close) => this.#openPaymentWindow(close),
+      send: () => this.#place(),
     });
   }
 

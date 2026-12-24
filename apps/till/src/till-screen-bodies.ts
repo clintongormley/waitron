@@ -18,16 +18,20 @@ import { rememberedFloorPlan, rememberedFloorZone } from "./state/floor-plan-mem
 import { counterZoneSummaries } from "./state/counter-zone-summaries.js";
 import { counterReadyZones } from "./state/counter-ready.js";
 import { tablePaidBill } from "./screens/table-paid-bill.js";
+import { CounterPaidBill } from "./screens/counter-paid-bill.js";
+import { renderCloseEmailDialog } from "./widgets/invoice-email-dialog.js";
 import type { TillPayViews } from "./till-pay-views.js";
 import type { TillApp } from "./till-app.js";
 const NO_PARTY_DRAFTS: readonly PartyDraft[] = Object.freeze([]);
 export class TillScreenBodies {
   readonly #paidBill: ReturnType<typeof tablePaidBill>;
+  readonly counterPaidBill: CounterPaidBill;
   constructor(
     private readonly options: TillApp["viewOptions"],
     private readonly pay: TillPayViews,
   ) {
     this.#paidBill = tablePaidBill(options);
+    this.counterPaidBill = new CounterPaidBill(options);
   }
   #handOverQuestion() {
     const row = this.options.basketPaidInPart();
@@ -113,6 +117,7 @@ export class TillScreenBodies {
         fresh?.cancelled && fresh.workingOrderId === this.options.placement.store.id;
       const screen = html`<till-counter-screen
         .paidPane=${counterPaid !== undefined}
+        .paidBill=${this.counterPaidBill}
         .cancellingLineId=${this.options.cancellingItem?.counter === undefined ? this.options.tillAdjustments().cancellingLineId() : this.options.cancellingItem.lineId}
         .roundNumber=${this.options.placement.canAddCounterRound() ? this.options.counterBillEdit()?.roundNumber : undefined}
         .heldOrderNumber=${this.options.shownCounterBill()?.orderNumber}
@@ -195,7 +200,8 @@ export class TillScreenBodies {
         .discounts=${this.options.counterDiscounts(this.options.placement.billDiscounts.counterFor(this.options.placement.store.id), this.options.placement.counterLines()?.lines, this.options.placement.billDiscounts.removing, true)}
         >${counterPaid === undefined ? nothing : this.pay.renderSettlementDocument(counterPaid)}</till-counter-screen
       >`;
-      return html`${screen}${this.#handOverQuestion()}`;
+      const email = this.counterPaidBill.emailStep(this.options.placement.store.id);
+      return html`${screen}${this.#handOverQuestion()}${renderCloseEmailDialog(email)}`;
     }
     if (tab === "floor") {
       const navigation = this.options.deviceNavigation();
