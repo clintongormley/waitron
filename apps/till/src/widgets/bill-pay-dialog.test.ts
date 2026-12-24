@@ -3838,6 +3838,9 @@ describe("till-bill-pay-dialog: the card at the table (A796)", () => {
     expect(
       cancel.getBoundingClientRect().top - waiting(el)!.getBoundingClientRect().bottom,
     ).toBeCloseTo(24, 0);
+    cancel.click();
+    expect(root(el).activeElement).toBe(root(el).querySelector("[data-pay-stop-status]"));
+    expect(getComputedStyle(root(el).activeElement!).outlineStyle).toBe("none");
   });
 
   it("keeps naming the reader the payment was sent to when the phone's reader changes", async () => {

@@ -4591,6 +4591,7 @@ it("lets a cash-only till request a stop and announces the saved request", async
   await expect
     .poll(() => shown.shadowRoot?.activeElement?.textContent?.trim())
     .toBe("Stop requested. Checking the payment…");
+  expect(getComputedStyle(shown.shadowRoot!.activeElement!).outlineStyle).toBe("none");
   expect(inDialog(el, "[data-cancel-online]")).toBeNull();
 });
 
@@ -4598,16 +4599,29 @@ it.each([
   ["unknown", "The box did not answer."],
   ["unavailable", "The payment could not be cancelled."],
 ])("explains a phone cancellation that is %s", async (outcome, message) => {
-  const { held } = phoneCheckout();
+  const { held, payment } = phoneCheckout();
+  const getBillBalance = vi.fn().mockResolvedValue(held);
   const { el } = await findBill(
     [],
     {},
-    { getBillBalance: async () => held, cancelBillReaderPayment: async () => ({ outcome }) },
+    { getBillBalance, cancelBillReaderPayment: async () => ({ outcome }) },
   );
-  const shown = await openCollectionPay(el);
-  inDialog(el, "[data-cancel-online]")!.click();
-  await flush(el);
-  expect(redLine(shown)).toBe(message);
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  try {
+    const shown = await openCollectionPay(el);
+    inDialog(el, "[data-cancel-online]")!.click();
+    await flush(el);
+    expect(redLine(shown)).toBe(message);
+    getBillBalance.mockResolvedValue(
+      outcome === "unknown" ? { ...held, payments: [{ ...payment, stopRequested: true }] } : owing,
+    );
+    await vi.advanceTimersByTimeAsync(10_000);
+    await flush(el);
+    expect(inDialog(el, "[data-cancel-online]")).toBeNull();
+    expect(redLine(shown)).toBeFalsy();
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it("returns from Pay when the guest pays elsewhere", async () => {
