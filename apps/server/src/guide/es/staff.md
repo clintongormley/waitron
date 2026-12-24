@@ -69,7 +69,7 @@ esa contraseña temporal.
 
 Para iniciar sesión con otra dirección de correo, pulsa **Cambiar** junto a la dirección en la pantalla de inicio de sesión.
 
-En la pantalla de llave de acceso, **Entrar con llave de acceso** inicia la verificación y
+En la pantalla de la llave de acceso, **Entrar con llave de acceso** inicia la verificación y
 **Usar tu contraseña** abre la pantalla de contraseña. Allí, pulsa **¿Has olvidado tu contraseña?**.
 La confirmación es la misma para todas las direcciones. Introduce los seis dígitos del correo
 en **Contraseña**. Escribe dos veces la contraseña nueva y pulsa **Guardar contraseña** en un

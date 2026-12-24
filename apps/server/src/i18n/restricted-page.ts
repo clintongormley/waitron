@@ -369,7 +369,7 @@ export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<WaitingUiLocale, Restric
         "O correo electrónico e o contrasinal non coinciden con ningunha conta deste servidor. As contas son as da última vez que este servidor se encargou do local. Non se cambiou nada.",
       passkeyAction: "Inicia sesión cunha clave de acceso",
       passkeyRefused:
-        "Non se puido iniciar sesión con esa clave de acceso. As chaves son as da última vez que este servidor se encargou do local. Non se cambiou nada.",
+        "Non se puido iniciar sesión con esa clave de acceso. As claves de acceso son as da última vez que este servidor se encargou do local. Non se cambiou nada.",
       passkeyExpired: "A solicitude da clave de acceso caducou. Non se cambiou nada.",
       passkeyCancelled: "Non se completou o inicio de sesión coa clave de acceso.",
       totpRequired: "Cómpre un código do autenticador.",

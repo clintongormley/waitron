@@ -78,9 +78,9 @@ Comeza os teléfonos estranxeiros por `+` e o prefixo do país.
 
 Para confirmar un enderezo de correo novo, introduce o código que recibas nel. Se o correo está sen configurar, usa a ligazón de configuración ou **Inicia sesión como administrador** no estado do correo. Volve á túa conta, escribe de novo o enderezo en **Os teus datos** e garda. Se o código tarda máis duns minutos, escribe de novo o enderezo e garda. Só vale o último código.
 
-En **Inicio de sesión**, escolle **Engade unha clave de acceso** a carón de **Claves de acceso**. Segue as indicacións do xestor de contrasinais. Para quitar unha chave, escolle **Retira** ao seu carón. Na rede do local, engade e usa as chaves en `https://waitron.local`, non no enderezo IP do servidor.
+En **Inicio de sesión**, escolle **Engade unha clave de acceso** a carón de **Claves de acceso**. Segue as indicacións do xestor de contrasinais. Para quitar unha clave de acceso, escolle **Retira** ao seu carón. Na rede do local, engade e usa as claves de acceso en `https://waitron.local`, non no enderezo IP do servidor.
 
-Se o local ten un enderezo para acceder desde fóra como persoal, inicia sesión alí co correo e o contrasinal habituais. Para usar unha chave nese enderezo, abre alí **Configuración da conta** e engade unha, aínda que xa uses outra no enderezo da rede local. Se cambia o enderezo de acceso do persoal, entra no novo co contrasinal e engade alí outra chave.
+Se o local ten un enderezo para acceder desde fóra como persoal, inicia sesión alí co correo e o contrasinal habituais. Para usar unha clave de acceso nese enderezo, abre alí **Configuración da conta** e engade unha, aínda que xa uses outra no enderezo da rede local. Se cambia o enderezo de acceso do persoal, entra no novo co contrasinal e engade alí outra clave de acceso.
 
 ## Descarga os teus datos {#own-data}
 
