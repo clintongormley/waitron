@@ -20,7 +20,7 @@ it("keeps the sender and total readable without images or a dark style sheet", (
   expect(html).toContain("#eceef2");
 });
 
-it("marks a copy, keeps the full order address in text and links the notice last", () => {
+it("marks a copy, keeps the full order address in text and links the notice last", async () => {
   const { html, text } = renderEmail(WAITRON_DEFAULTS, {
     ...facts,
     logo: { width: 124, height: 36 },
@@ -29,6 +29,10 @@ it("marks a copy, keeps the full order address in text and links the notice last
     noticeLanguage: "es",
     notice: ["Contact\n", { label: "me@example.org", url: "mailto:me@example.org" }, "."],
   });
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(html));
+  expect(Array.from(new Uint8Array(bytes), (v) => v.toString(16).padStart(2, "0")).join("")).toBe(
+    "82617753163262f28773788dcd584fac96d6f83a6b68a64961ef0e53ba19e13d",
+  );
   expect(html).toContain('<html lang="en-GB">');
   expect(html).toContain('cellspacing="0" cellpadding="0"');
   expect(html).toContain("Total<br>");
@@ -75,4 +79,28 @@ it("keeps invoice HTML unchanged without the optional lines and escapes both lin
   expect(mail.html).toContain("19.69</strong><br>Today &amp; tomorrow</p>");
   expect(mail.text).toContain("19.69\nToday & tomorrow");
   expect(mail.text).toContain("F1/42\nA & B\nTotal");
+});
+
+it("shows a warning without a total or code", () => {
+  const { text, html } = renderEmail(WAITRON_DEFAULTS, {
+    sender: "Bistro",
+    language: "en",
+    title: "Warning",
+    notice: ["Before\nAfter"],
+  });
+  expect(text).toBe("Bistro\nWarning\n\nBefore\nAfter");
+  expect(html).toContain("Before<br>After");
+  expect(html).not.toContain("<strong");
+});
+
+it("puts warning details before the action in both versions", () => {
+  const mail = renderEmail(WAITRON_DEFAULTS, {
+    sender: "Cafe",
+    title: "Warning",
+    language: "en",
+    body: "A & B\nC",
+    action: { label: "View", url: "https://example.org" },
+  });
+  expect(mail.html).toMatch(/A &amp; B<br>C.*<table.*>View<\/a>/s);
+  expect(mail.text).toContain("A & B\nC\n\nView:");
 });

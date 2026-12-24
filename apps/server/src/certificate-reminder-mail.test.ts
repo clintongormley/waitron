@@ -1,3 +1,4 @@
+import { setMailLogo } from "./testing/mail-logo.js";
 import { eq } from "drizzle-orm";
 import { beforeEach, expect, it, vi } from "vitest";
 import { outgoingMail, withFoldedPersonChanges } from "@waitron/db";
@@ -106,6 +107,7 @@ it.each([
       to: "new@example.test",
       subject,
       text: expect.stringContaining(text),
+      html: expect.stringContaining(text),
     });
     expect(await row()).toMatchObject({ status: "sent", attempts: 1 });
   },
@@ -268,6 +270,7 @@ it.each(["venue@example.test", { name: "Harbour Kitchen", address: "venue@exampl
       expect(raw).toContain("To: admin@example.test");
       expect(raw).toContain("Subject: AEAT certificate expires on 25 Oct 2026");
       expect(raw).toContain("Content-Type: text/plain");
+      expect(raw).toContain("Content-Type: text/html");
       expect(raw.replace(/=\r?\n/g, "")).toContain(
         "The AEAT certificate expires on 25 Oct 2026, in 60 days.",
       );
@@ -290,4 +293,19 @@ it.each([
     .where(eq(persons.id, personId));
   await pass({ owners: [certificateReminderMail({ seat, nodeId, venueLanguage })] });
   expect(send).toHaveBeenCalledExactlyOnceWith(smtp, expect.objectContaining({ subject }));
+});
+
+it("shows today's expiry beside the venue name and embeds its logo", async () => {
+  await setMailLogo(suite.db);
+  await suite.db.update(persons).set(withFoldedPersonChanges({ locale: "en-GB" }));
+  now = new Date("2026-10-24T22:30:00Z");
+  await queue();
+  await pass();
+  expect(String(send.mock.calls[0]?.[1].html).match(/Madrid/g)).toHaveLength(1);
+  expect(send.mock.calls[0]?.[1]).toMatchObject({
+    subject: "AEAT certificate expires today (25 Oct 2026)",
+    text: expect.stringMatching(/^Madrid\n/),
+    html: expect.stringMatching(/cid:logo@waitron.*Madrid.*expires today/s),
+    attachments: [{ cid: "logo@waitron", contentType: "image/png" }],
+  });
 });

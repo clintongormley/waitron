@@ -1,3 +1,4 @@
+import * as notices from "./text-email.js";
 import { runBoxEmailDuty } from "./testing/box-email-duty.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { eq, sql } from "drizzle-orm";
@@ -1483,7 +1484,25 @@ it("sends a full-disk alert directly in the manager's regional language", async 
   d.state.recipients = [{ ...ANNA, regionalLocale: "ca-ES-valencia" }];
   d.state.diskSince = at(0);
   await d.check();
+  expect(d.send.mock.calls[0]![0].html).toContain('<html lang="ca-ES-valencia">');
   expect(d.sent()).toEqual([
     { recipient: ANNA.email, ...boxEmailMessage("storage.disk_full", "ca-ES-valencia", VENUE) },
   ]);
+});
+
+it("stops a direct warning while its message is being prepared", async () => {
+  const d = duty();
+  const ready = held<Awaited<ReturnType<typeof notices.noticeEmail>>>();
+  const compose = vi.spyOn(notices, "noticeEmail").mockReturnValueOnce(ready.promise);
+  try {
+    d.state.diskSince = at(1);
+    d.armed[0]!.fn();
+    await vi.waitFor(() => expect(compose).toHaveBeenCalled());
+    const stopped = d.handle.stop();
+    ready.release({ subject: "Warning", text: "Full", html: "Full" });
+    await stopped;
+    expect(d.send).not.toHaveBeenCalled();
+  } finally {
+    compose.mockRestore();
+  }
 });
