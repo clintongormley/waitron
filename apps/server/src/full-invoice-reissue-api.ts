@@ -16,11 +16,7 @@ import { createErrorBoundary, readRawJsonBody } from "@waitron/server-kit";
 import { saleId as brandSaleId, seriesId as brandSeriesId, type SaleId } from "@waitron/shared";
 import { releaseCollectionNumber } from "./joined-receipt.js";
 import { asObject } from "./bill-payments-api.js";
-import {
-  closeReopenedBillsFirst,
-  refuseClosingFirst,
-  refuseUnsendableFirstClose,
-} from "./bill-reopen-close.js";
+import { closeReopenedBillsFirst, refuseClosingFirst } from "./bill-reopen-close.js";
 import { refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
 import { reissueCreditRequestKey, reissueRequestKey } from "./corrective-delivery.js";
 import { resolveTransactionScope } from "./find-bill-transactions.js";
@@ -100,15 +96,8 @@ export function mountFullInvoiceReissueApi(app: Hono, deps: TillApiDeps, log: Lo
       const session = await requireSession(deps, c, { action: "take-orders" });
       const id = brandSaleId(pathId(c.req.param("saleId"), "sale"));
       const result = await withTransaction(deps.db, async (tx) => {
-        const workingOrderIds = await admit(tx, session, id);
+        await admit(tx, session, id);
         const { standing } = await previewReissue(tx, deps.backend, id);
-        // The write refuses the same when it closes the bill first.
-        await refuseUnsendableFirstClose(
-          tx,
-          saleDepsOf(deps, log),
-          requestCfg(deps.cfg, session),
-          workingOrderIds,
-        );
         return {
           number: standing.number,
           total: standing.total,

@@ -28,6 +28,7 @@ import { refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
 import { readEmailNow } from "./corrective-delivery.js";
 import { groupBy } from "./group-by.js";
 import { requestEmailDelivery } from "./invoice-delivery-actions.js";
+import { optionalDocument } from "./optional-document.js";
 import { linkSaleDishes } from "./order-portions.js";
 import { correctiveReceiptPrints } from "./partial-corrective.js";
 import { bumpPartyRevision } from "./parties.js";
@@ -36,7 +37,6 @@ import { assertBillHasNoUnsent } from "./bill-unsent.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
 import { readCloseDelivery } from "./party-bill-reopen.js";
 import {
-  deviceMayPrintReceipts,
   enqueueOriginalReceipt,
   enqueueReceiptReprint,
   resolveReceiptPrinter,
@@ -152,7 +152,7 @@ export async function closeSettledReopenedBill(
  * Closes the open reopening of `billId` as `howFor` names it, then delivers the correction the
  * close filed, if any: emailed to the recipient {@link readCloseDelivery} names when this box can
  * email it now and `personId` is known, else printed where {@link correctiveReceiptPrints} says it
- * prints, else listed as not delivered and logged.
+ * prints, else, or when that print cannot be queued, listed as not delivered and logged.
  */
 export async function closeAndDeliverReopenedBill(
   tx: Transaction,
@@ -178,7 +178,7 @@ export async function closeAndDeliverReopenedBill(
     closingAbove,
   );
   if (correctiveSaleId === null) return;
-  if (emailTo !== null)
+  if (emailTo !== null) {
     await emailClosedBill(tx, billId, correctiveSaleId, {
       recipient: emailTo,
       requestKey: reopeningId,
@@ -186,34 +186,19 @@ export async function closeAndDeliverReopenedBill(
       // Already answered for this close: asked again, a no would undo the close.
       transport: () => Promise.resolve(true),
     });
-  else if (await correctiveReceiptPrints(tx, cfg))
-    await printClosedBill(tx, deps, cfg, billId, correctiveSaleId, personId);
-  else {
-    await recordReceiptUndelivered(tx, correctiveSaleId, personId);
-    warnOfClose(deps, "bill.reopened_close_not_sent", {
-      billId,
-      saleId: correctiveSaleId,
-    });
+    return;
   }
-}
-
-/**
- * Refuses, writing nothing, as {@link closeReopenedBillFirst} would when the correction of any of
- * `billIds` still reopened and changed can be neither emailed nor printed
- * ({@link chooseFirstCloseDelivery}).
- */
-export async function refuseUnsendableFirstClose(
-  tx: Transaction,
-  deps: TillSaleDeps,
-  cfg: DeviceRequestConfig,
-  billIds: readonly string[],
-): Promise<void> {
-  for (const billId of billIds)
-    if (
-      (await isReopenedIn(tx, null, billId)) &&
-      (await changeSinceLastClose(tx, deps, cfg, billId)).changed
-    )
-      await chooseFirstCloseDelivery(tx, deps, cfg, billId);
+  const printed = await optionalDocument(
+    tx,
+    "enqueueCorrectiveReceipt",
+    correctiveSaleId,
+    async () =>
+      (await correctiveReceiptPrints(tx, cfg)) &&
+      (await queueCorrection(tx, deps, cfg, correctiveSaleId, personId)) !== "not_queued",
+  );
+  if (printed === true) return;
+  await recordReceiptUndelivered(tx, correctiveSaleId, personId);
+  warnOfClose(deps, "bill.reopened_close_not_sent", { billId, saleId: correctiveSaleId });
 }
 
 /**
@@ -255,9 +240,8 @@ export async function closeReopenedBillsFirst(
 }
 
 /**
- * Closes the reopened bill `billId`, after refusing as {@link refuseClosingFirst} does: `unchanged`
- * when there is nothing to file, else its correction is sent the way
- * {@link chooseFirstCloseDelivery} chooses before it is filed, and recorded as sent that way.
+ * Closes the reopened bill `billId` as {@link closeSettledReopenedBill} does, after refusing as
+ * {@link refuseClosingFirst} does.
  */
 export async function closeReopenedBillFirst(
   tx: Transaction,
@@ -267,48 +251,7 @@ export async function closeReopenedBillFirst(
   personId: string,
 ): Promise<void> {
   await refuseClosing(tx, billId, personId);
-  let emailTo: string | null = null;
-  const { reopeningId, correctiveSaleId } = await closeReopenedBill(
-    tx,
-    deps,
-    cfg,
-    billId,
-    async (changed) => {
-      if (!changed) return "unchanged";
-      emailTo = await chooseFirstCloseDelivery(tx, deps, cfg, billId);
-      return emailTo === null ? "printed" : "emailed";
-    },
-    { personId },
-  );
-  if (correctiveSaleId === null) return;
-  if (emailTo !== null)
-    await emailClosedBill(tx, billId, correctiveSaleId, {
-      recipient: emailTo,
-      requestKey: reopeningId,
-      personId,
-      transport: async () => (await deps.invoiceEmailAvailable?.(tx)) === true,
-    });
-  else if (typeof (await queueCorrection(tx, deps, cfg, correctiveSaleId, personId)) !== "object")
-    throw new AppError("receipt.no_printer", {});
-}
-
-/**
- * The address {@link readEmailTo} reads, else null where `cfg`'s device may print receipts and has
- * a receipt printer switched on; otherwise refuses `device.forbidden_action` or `receipt.no_printer`.
- */
-async function chooseFirstCloseDelivery(
-  tx: Transaction,
-  deps: Pick<TillSaleDeps, "invoiceEmailAvailable">,
-  cfg: DeviceRequestConfig,
-  billId: string,
-): Promise<string | null> {
-  const emailTo = await readEmailTo(tx, deps, billId);
-  if (emailTo !== null) return emailTo;
-  if (!(await deviceMayPrintReceipts(tx, cfg.origin.deviceId)))
-    throw new AppError("device.forbidden_action", { action: "receipt" });
-  if ((await resolveReceiptPrinter(tx, cfg.origin)) === undefined)
-    throw new AppError("receipt.no_printer", {});
-  return null;
+  await closeSettledReopenedBill(tx, deps, cfg, billId, personId);
 }
 
 /** The address {@link readCloseDelivery} names, when this box can email it now. */

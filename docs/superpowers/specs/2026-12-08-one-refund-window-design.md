@@ -152,6 +152,9 @@ refused (watcher-cleared, 14 and 15 Dec). Then:
   _2026-12-22 (A2011; owner, 17:38): Finish table's Cancel and refund (O17) no longer refuses when the
   corrected receipt can be neither printed nor emailed. It closes through `closeSettledReopenedBill`,
   so the correction is emailed, else printed, else listed as not delivered._
+  _2026-12-24 (A2011; watcher, 23 Dec 09:52, applying the owner's 22 Dec 17:38 answer on payments and
+  refunds): Change customer, Make it a full invoice and Record unpaid departure close a reopened bill
+  the same way, and no longer refuse for that either._
 - **Changing the customer** (Change customer, or Make it a full invoice for a receipt) on a reopened
   bill closes it at once, whatever its money, and issues the new invoice the way the person chose
   there. If dishes or discounts also changed in this reopening, Waitron first files their correction
@@ -167,6 +170,8 @@ refused (watcher-cleared, 14 and 15 Dec). Then:
 - **Recorded as an unpaid departure** while reopened and still to pay (watcher-cleared, 14 Dec):
   Waitron closes it (printing
   its corrected receipt), then records the departure for what it owes.
+  _2026-12-24 (A2011): the corrected receipt is emailed, else printed, else listed as not delivered,
+  as under "Where the corrected document goes" above._
 - If settling cannot file at that moment (the box waiting for its time to be confirmed), Waitron
   does not try to close it (watcher-cleared, 14 Dec): the money stays taken and the bill stays reopened; it closes at the next payment, edit or press on it, or at
   the day close.

@@ -135,29 +135,15 @@ describe("till-receipt-full-invoice", () => {
     },
   );
 
-  it.each([
-    ["device.forbidden_action", { status: 403, action: "receipt" }],
-    ["receipt.no_printer", { status: 409 }],
-  ])(
-    "on %s says the corrected receipt can be neither printed nor emailed, in English and Spanish",
-    async (code, more) => {
-      const { el } = await mount(vi.fn().mockRejectedValue({ code, ...more }));
-      await settle(el);
-      expect(root(el).querySelector("wt-choice-tile")).toBeNull();
-      expect(root(el).querySelector("[data-full-invoice-refused]")!.textContent!.trim()).toBe(
-        "This device cannot print the corrected receipt, and it cannot be emailed.",
-      );
-      cleanupWidgets();
-      setLocale("es");
-      const spanish = await mount(vi.fn().mockRejectedValue({ code, ...more }));
-      await settle(spanish.el);
-      expect(
-        root(spanish.el).querySelector("[data-full-invoice-refused]")!.textContent!.trim(),
-      ).toBe(
-        "Este dispositivo no puede imprimir el ticket corregido y no se puede enviar por correo.",
-      );
-    },
-  );
+  it("says a device whose profile may not take orders cannot, and draws no button", async () => {
+    const code = "device.forbidden_action";
+    const { el } = await mount(
+      vi.fn().mockRejectedValue({ code, status: 403, action: "take-orders" }),
+    );
+    await settle(el);
+    expect(root(el).querySelector("wt-choice-tile")).toBeNull();
+    expect(text(el)).toBe(codeMessage(code));
+  });
 
   it("offers Open the full invoice when the receipt already is one, naming that invoice", async () => {
     const { el } = await mount(
