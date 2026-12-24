@@ -146,6 +146,12 @@ that bundle's heading in the area's file: take a bundle as one pull request.
 - **Check corrected totals, card tips and guest counts on invoice copies** (C50, C67 and A1033).
   [Detail](backlog/fiscal.md#checks-after-a-correction-or-a-move-to-the-counter)
 
+- **A new restaurant can take the invoice code another box of the same company has just taken**
+  (fiscal, left open by A2371). It happens when its setup page was opened before the other box was
+  restored, promoted or switched after a conflict, was not reloaded, and **Provision this box** is
+  pressed within about the next minute. The tax agency then refuses one restaurant's invoices. The
+  guide tells people to wait three minutes or reload; nothing on the screen stops them. Waiting for
+  the owner (asked 2026-12-25): may new restaurants' codes start with their own first letter?
 - **A2011: every receipt or invoice Waitron issues is printed or emailed** (fiscal, the owner lands
   it). In **Find a bill**, you can choose a full invoice for a sent Counter order before taking payment on a till that can take orders and payments. **A2298** remains open for parked, unsent Counter orders on phones. For those orders, an issued receipt or a till without order rights, make the receipt a full invoice after payment. Keep the delivery choice in the table menu until **Print the bill** offers it. Check the remaining final payments and delayed card answers. Left open by A2011
   parts 1, 2, 3a, 3b, 3f, 3l and 3m. Check delivery after **Back** during a card payment at a table,
