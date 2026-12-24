@@ -55,12 +55,19 @@ async function closedBills(
     having count(b.closed_at) = count(*) and min(${box}) = max(${box})
       ${nodeScopeClause(input.nodeIds, sql`max(${box})`)}
       and ${window(sql`max(${at})`)}
+      and not exists (select 1 from sale_voids sv where sv.sale_id = own.id)
       and min(case when target.id = own.id
         or (target.replaces_original = 1 and target.corrects_sale_id = own.id)
         or exists (select 1 from sale_reissues ri where ri.original_sale_id = own.id
           and ri.invoice_sale_id = case when target.replaces_original = 1
             then target.corrects_sale_id else target.id end)
         then 1 else 0 end) = 1
+      -- A later refund counts against the invoice, including the closing corrections.
+      -- Keep those quantities together so a full refund can cancel them out.
+      and max(b.closed_at) > coalesce((
+        select max(c.issued_at) from sales c where ${correctivesOf(sql`c`, sql`own.id`)}
+          and not exists (select 1 from bill_reopenings r where r.corrective_sale_id = c.id)
+      ), '')
       and min(case when s.id is null or (
         ${issuedSalesClause(window)}
         and not exists (select 1 from sale_voids sv where sv.sale_id = s.id)
