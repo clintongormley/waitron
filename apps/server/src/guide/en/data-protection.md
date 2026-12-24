@@ -431,8 +431,8 @@ own, can also make scheduled backups, and can export your setup to start another
   scheduled backups to, and Waitron Cloud if you keep copies there; whoever you give a configuration export file to. Scheduled backups saved to
   **A folder on this box** stay wherever that folder is.
 - How long: something deleted from the database usually stays in the continuous copy no more than about four weeks. Each time Waitron stores a scheduled backup in
-  a place, it deletes from that place any backup beyond the newest 7 and any older than 30 days,
-  unless you change those settings. Before a backup, whenever the box's disk falls under about 2 GB free, or as the box starts with
+  a folder or off-box storage, it deletes from that place any backup beyond the newest 7 and any older than 30 days,
+  unless you change those settings. Waitron Cloud decides when its copies expire. Before a backup, whenever the box's disk falls under about 2 GB free, or as the box starts with
   its disk full, the box can also delete its oldest backups in folders on that disk, never the newest in each. For a
   while after the box sets its own clock, it keeps some of the backups dated by the wrong clock or
   deletes them last ([Box status](box-status.md#free-space) explains). Turning off

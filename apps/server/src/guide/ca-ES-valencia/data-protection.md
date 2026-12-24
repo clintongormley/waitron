@@ -443,9 +443,9 @@ altre local.
   fora del servidor on envies còpies programades, Waitron Cloud, si hi tens còpies, i qui reba el fitxer de configuració. Les còpies
   programades guardades a **Una carpeta d’este servidor** es queden on siga la carpeta.
 - Conservació — les dades esborrades de la base de dades solen quedar a la còpia contínua com a
-  màxim unes quatre setmanes. Cada vegada que guarda una còpia programada en una destinació, Waitron
-  hi esborra les que no siguen les 7 més recents i les de més de 30 dies, tret que canvies estos
-  valors. Abans d’una còpia, quan queden menys d’uns 2 GB lliures o en arrencar amb el disc ple, el
+  màxim unes quatre setmanes. Cada vegada que guarda una còpia programada en una carpeta o en emmagatzematge
+  fora del servidor, Waitron hi esborra les que no siguen les 7 més recents i les de més de 30 dies,
+  tret que canvies estos valors. Waitron Cloud decidix quan caduquen les seues còpies. Abans d’una còpia, quan queden menys d’uns 2 GB lliures o en arrencar amb el disc ple, el
   servidor també pot esborrar les còpies més antigues de les carpetes del disc, però mai la més
   recent de cada carpeta. Durant un temps després d’ajustar el rellotge, el servidor conserva
   algunes còpies amb data incorrecta o les esborra en últim lloc. Consulta [Estat del
