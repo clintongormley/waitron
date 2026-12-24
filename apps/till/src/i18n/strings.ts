@@ -231,7 +231,6 @@ export const en = {
   "tender_refund.choose": "Original payment",
   "tender_refund.pending": "The refund is awaiting confirmation.",
   "tender_refund.completed": "The money was refunded. The original invoice is unchanged.",
-  "tender_refund.failed": "The refund failed. No money was refunded by this attempt.",
   "give_back.approval_title": "Supervisor approval required",
   "give_back.approval_prompt": "Refunds need a supervisor or manager. Hand them the phone.",
   "give_back.title": "Refund",
@@ -3363,7 +3362,6 @@ export const es: Record<StringKey, string> = {
   "tender_refund.choose": "Pago original",
   "tender_refund.pending": "La devolución está pendiente de confirmación.",
   "tender_refund.completed": "Se ha devuelto el dinero. La factura original no cambia.",
-  "tender_refund.failed": "La devolución ha fallado. Este intento no ha devuelto dinero.",
   "give_back.approval_title": "Hace falta la aprobación de un responsable",
   "give_back.approval_prompt":
     "Un responsable o encargado debe aprobar la devolución. Pásale el teléfono.",
