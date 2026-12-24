@@ -658,8 +658,7 @@ emplenada, com s’explica en [Retorna diners des d’un tiquet](table-service.m
 
 Tria **Tanca la taula** per a vore els plats sense servir dels comptes pagats, agrupats per compte.
 Per a cancel·lar-los, respon les preguntes de cuina i toca **Motiu** si vols canviar el motiu de tots els plats.
-Si algun plat té tiquet d’estació, pots passar el menjar al taulell sense respondre les preguntes.
-Toca l’enllaç davall del botó de cancel·lació. El tiquet de cancel·lació de la cuina seguix
+El tiquet de cancel·lació de la cuina seguix
 l’[ajust d’agrupació de l’estació](kitchen-service.md#identical-dishes).
 
 Per a cada plat enviat a cuina, tria **Encara no s’ha començat**, **Ja començat, es cobra** o **Ja començat,
@@ -694,10 +693,11 @@ impressora de tiquets.
 A **Devolució**, tria un compte amb diners de més per a tornar la diferència.
 Si només n’hi ha un, la finestra de devolució s’obri directament.
 
-Quan els clients esperaran i arreplegaran el menjar en el taulell, tria **Ho recolliran en el
-taulell**. S’oferix quan almenys un dels plats té tiquet d’estació. No es cancel·la ni es retorna
-res. Els plats en espera passen ara a l’estació, cada compte amb plats per arribar que tenen tiquet
-d’estació es convertix en una comanda pagada que espera en el taulell, i la taula es tanca. Obri el
+Quan els clients esperaran i arreplegaran el menjar en el taulell, tria **⋮ → Mou este compte → El
+taulell**. Pots moure així un compte pagat mentres queden plats de cuina per arribar. Un compte
+pagat de més es queda en la taula fins que retornes la diferència o la conserves com a propina. En
+moure el compte no es cancel·la ni es retorna res. Si el compte està pagat, els plats en espera
+passen ara a l’estació i, si era l’últim compte de la taula, la taula es tanca sola. Obri el
 primer taulell actiu del departament de la venda. Busca **Taulell** en el passe. En **Taulell**,
 trobaràs la comanda en **En preparació** mentres la cuina encara la prepara. Passa a **A punt per
 lliurar** quan està a punt. Tria **Lliurada** quan els clients l’arrepleguen. Des de la caixa de la
@@ -1271,8 +1271,8 @@ tot el compte, o plats que en porten una part, i el compte que rep ja té un per
 en tot el compte, la caixa pot preguntar primer: **Conserva** manté eixos descomptes i aplica el
 percentatge damunt, **Descarta** els lleva i en el seu lloc s’aplica el percentatge del compte que
 rep, i **No els unisques** no canvia res. Un descompte fet en el mateix plat sempre es mou amb el
-plat. Si mous a una altra banda l’últim compte de la taula, la caixa es queda en la taula amb un
-compte nou i buit.
+plat. Si mous a una altra banda l’últim compte de la taula abans de cobrar-lo,
+la caixa es queda en la taula amb un compte nou i buit.
 
 Si hi ha comandes sense enviar que bloquegen **Unix taules**, **Mou a una altra taula**, **Mou este
 compte** o **Unix comptes**, tria **Fes-te càrrec de la comanda** per als comptes de la llista i torna

@@ -537,7 +537,12 @@ export class TableOrderActionWindow {
     const moveDishes = options.actionStep === "move-dishes-table";
     const closed = (zoneId: string | null) =>
       options.host.zones.some((zone) => zone.id === zoneId && zone.closed);
-    const targets = this.tableTargets();
+    const paid =
+      moveBill &&
+      options.shownBills().find((bill) => bill.workingOrderId === options.host.orderId)?.status ===
+        "settled";
+    // A paid bill goes only to the counter of its sale's department, which may not be this till's.
+    const targets = paid ? [] : this.tableTargets();
     const label = this.#tablePickerHeading();
     return tableTargetPicker({
       targets,
@@ -569,7 +574,7 @@ export class TableOrderActionWindow {
                 })
               : partyHeadingName(options.host.party, options.host.tables),
       closed,
-      counterClosed: () => closed(options.host.counterZoneId),
+      counterClosed: () => !paid && closed(options.host.counterZoneId),
       onCounter: () => this.#moveBillToCounter(),
       onPick: (picked) => this.#pickTable(picked),
     });

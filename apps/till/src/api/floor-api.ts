@@ -21,11 +21,7 @@ import type {
 import type { CloseDeferredRequest, CloseDeferredResult } from "./deferred-close-types.js";
 import type { StaffMember } from "./device-session-api.js";
 import type { DraftLineInput, UnsentDraft } from "./drafts-api.js";
-import type {
-  FinishTableResolution,
-  FinishTableCollect,
-  FinishTableAnswer,
-} from "./finish-table-types.js";
+import type { FinishTableResolution, FinishTableAnswer } from "./finish-table-types.js";
 import {
   type InvoiceDeliveryChoice,
   type InvoiceFallback,
@@ -541,7 +537,7 @@ export class FloorApi extends InvoiceDeliveryApi {
     partyId: string,
     expectedPartyRevision: number,
     expectedEdits: BillEditExpected[],
-    resolution?: FinishTableResolution | FinishTableCollect,
+    resolution?: FinishTableResolution,
     options: ReadOptions = {},
   ): Promise<FinishTableAnswer> {
     return this.#request(

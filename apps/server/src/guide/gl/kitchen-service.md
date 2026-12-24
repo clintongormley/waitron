@@ -144,8 +144,8 @@ de pedido segue sendo a do envío do primeiro prato. As dúas horas corresponden
 ## Manter os pratos á vista ata rematar o servizo {#service-lifetime}
 
 Nunha conta cobrada pode quedar comida por servir. O pase e o seu monitor amósana ata que a
-marques como servida ou remates o servizo da mesa. Se ao rematar a mesa a comida pasa ao
-mostrador, queda á vista ata a entrega do pedido, como se explica máis abaixo. O pase non ten
+marques como servida ou remates o servizo da mesa. Se moves unha conta cobrada ao
+mostrador, a súa comida queda á vista ata a entrega do pedido, como se explica máis abaixo. O pase non ten
 outra acción para rematar ou retirar a ficha. Mentres agardan, os pratos listos conservan a marca
 de Listo e os avisos de atraso. Se unhas mesas se uniron a outro grupo, os pratos das súas contas
 cobradas seguen no pase ata que remate o grupo que queda.
@@ -167,9 +167,8 @@ Se serves un dos dous pratos dunha liña, o pase amosa o que queda. Ao desfacer,
 cantidade servida sen reiniciar a preparación nin o tempo que leva lista. A cantidade cancelada
 deixa de contar como pendente de servir aínda que se manteña o cargo na conta.
 
-Un pedido do mostrador segue á vista tras cobralo ata que o recollas ou o peches. Se rematas
-unha mesa cobrada con **Recollerano no mostrador**, a comida pendente pasa a ser un pedido deste
-tipo. Cada estación con pratos pendentes recibe o aviso do traslado ao mostrador e imprime un
+Un pedido do mostrador segue á vista tras cobralo ata que o recollas ou o peches. Se moves
+ao mostrador unha conta cobrada dunha mesa, pasa a ser un pedido deste tipo. Cada estación con pratos pendentes recibe o aviso do traslado ao mostrador e imprime un
 tícket **TRASLADADO** se ten activada **Imprime un aviso cando os pratos enviados cambien de mesa**.
 A comida segue no pase ata entregar o pedido. Cada pase só xestiona as estacións e zonas de
 servizo asignadas. Os pratos doutras estacións aparecen atenuados nas súas fichas, salvo que

@@ -85,7 +85,8 @@ import "../widgets/modifier-picker.js";
 import type { ModifierChangeDetail, ModifierConfirmDetail } from "../widgets/modifier-picker.js";
 import { focusWithSent } from "./sent-change-flow.js";
 import { partyTitle, type SeatedRead } from "../widgets/table-targets.js";
-import { billLabel, shownBills } from "../state/bill-state.js";
+import { billLabel, overpaidOf, shownBills } from "../state/bill-state.js";
+import { kitchenFoodToCome } from "../state/sent-panel.js";
 import { lineAdjustTarget } from "../state/adjust-target.js";
 import { tableOrderStyleSheets } from "./table-order-screen-styles.js";
 import {
@@ -1580,10 +1581,15 @@ export class TillTableOrderScreen extends LitElement {
     return orderTableHeading(this.tables, this.activeTableId, this.party);
   }
 
-  /** A bill of the party moves whole unless it is paid or abandoned: the server refuses `bill.paid`
-   * and `tab.not_open`. */
+  /** A bill of the party moves whole unless it is reopened or abandoned; a paid one only to the
+   * counter, while it has kitchen food to come and holds no extra money. The server refuses the rest. */
   #movable(): boolean {
-    return this.party !== null && this.#pay.chargeable();
+    const bill = this.#shownBill;
+    if (this.party === null || bill?.reopened) return false;
+    return bill?.status === "settled"
+      ? overpaidOf(bill) === null &&
+          kitchenFoodToCome(this.currentOrders, bill.workingOrderId, this.lines)
+      : this.#pay.chargeable();
   }
 
   #dishSources(): DishSources {

@@ -2,13 +2,14 @@ import { moveDraft } from "./move-draft.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import type { CounterError } from "../state/counter-error.js";
 import { billWriteError } from "../state/refusal-errors.js";
+import { RELOCATION_REFUSALS } from "../state/table-refusals.js";
 import { otherBillRefused } from "../state/table-action-checks.js";
 import { t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { BillDiscountsController } from "../state/bill-discounts-controller.js";
 import { checkWording } from "../state/discount-check-words.js";
 import type { BillComposition, PartyComposition, Sent } from "../state/bill-windows.js";
-import type { TillApi } from "../api/client.js";
+import { isNetworkFailure, type TillApi } from "../api/client.js";
 import type { CopiedBillQuestion } from "../state/copied-bill-question.js";
 import type { ReadBills } from "../till-app-helpers.js";
 import { expectedEditOf } from "../state/bill-edit.js";
@@ -24,7 +25,7 @@ import type {
   TableRelocationOpenDetail,
   TillTableOrderScreen,
 } from "./till-table-order-screen.js";
-import { billLabel, billToShow } from "../state/bill-state.js";
+import { billLabel, billToShow, shownBills } from "../state/bill-state.js";
 import { carryRevisions, type CarriedRevision } from "../state/floor-today.js";
 import type {
   TableState,
@@ -105,6 +106,7 @@ export interface TableBillActionsHost {
   loadTabLines(): Promise<boolean>;
   notePartyRevision(partyId: string, revision: number): void;
   onTableRefusal(error: unknown, live?: () => boolean): Promise<void>;
+  onTableClosed(partyId: string, visit: number, sent: Sent): Promise<void>;
   ownBillsChange(run: (hold: OwnBillsHold) => Promise<void>): Promise<void>;
   presentLateSend(prompt: LateSendPrompt): void;
   recoverSettlingEdit(
@@ -220,6 +222,9 @@ export class TableBillActions {
     const visit = this.host.orderVisit;
     this.host.errorKey = undefined;
     const toTable = "tableId" in to;
+    const bills = shownBills(this.host.partyBills);
+    const paid = bills.some((bill) => bill.workingOrderId === billId && bill.status === "settled");
+    let last = bills.every((bill) => bill.workingOrderId === billId);
     const asked = await (prompt === undefined
       ? this.#relocationEdits([billId], toTable ? to.seated : null)
       : this.#relocationPrompts.get(prompt));
@@ -231,6 +236,7 @@ export class TableBillActions {
     };
     const live = () => this.host.billCompositionCurrent(asked.source);
     let result: MoveBillResult | undefined;
+    let unanswered = false;
     const confirmation = {};
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
@@ -238,22 +244,24 @@ export class TableBillActions {
           ? this.host.tables.find((table) => table.id === to.tableId)?.zoneId
           : this.host.counterServiceZoneId;
         hold?.release();
-        const proceed = await this.host
-          .askStoredDeadEnds(
-            billId,
-            {
-              api: asked.source.api,
-              expectedEdit: asked.source.expectedEdits.find((edit) => edit.billId === billId)!,
-              current: () => this.host.billCompositionUnchanged(asked.source),
-            },
-            zoneId || undefined,
-          )
-          .finally(() => hold?.take());
+        const proceed = await (
+          paid
+            ? Promise.resolve(true)
+            : this.host.askStoredDeadEnds(
+                billId,
+                {
+                  api: asked.source.api,
+                  expectedEdit: asked.source.expectedEdits.find((edit) => edit.billId === billId)!,
+                  current: () => this.host.billCompositionUnchanged(asked.source),
+                },
+                zoneId || undefined,
+              )
+        ).finally(() => hold?.take());
         if (!proceed) return;
         if (!this.host.billCompositionUnchanged(asked.source)) return;
         const target = toTable
           ? { tableId: to.tableId }
-          : { counter: { zoneId: this.host.counterServiceZoneId || null } };
+          : { counter: { zoneId: paid ? null : this.host.counterServiceZoneId || null } };
         result = await writeWithClosedZone(
           (closedZoneId) =>
             asked.source.api.moveBill(billId, target, {
@@ -272,6 +280,10 @@ export class TableBillActions {
           (error as { code?: string } | undefined)?.code === "station.no_replacement"
         )
           continue;
+        if (paid && isNetworkFailure(error)) {
+          unanswered = true;
+          break;
+        }
         const checking = this.host.billDiscounts.ask(error, {
           counter: false,
           wording: checkWording("move_bill"),
@@ -283,10 +295,30 @@ export class TableBillActions {
         return;
       }
     }
-    if (result === undefined || !live()) return;
+    if ((result === undefined && !unanswered) || !live()) return;
+    if (paid) {
+      const after = unanswered ? "" : "_after_move";
+      void this.host.refreshAfterWrite("waiting", `refresh.waiting${after}`);
+      void this.host.refreshAfterWrite("held", `refresh.held${after}`);
+    }
+    if (unanswered) {
+      const { bills: read } = await this.host.loadPartyBills(undefined, false, false, false, true);
+      if (!live()) return;
+      if (read === null || read.some((bill) => bill.workingOrderId === billId)) {
+        this.host.errorKey = read === null ? "adjust.unconfirmed_unread" : "adjust.unconfirmed";
+        await this.host.refreshBillDraft();
+        return;
+      }
+      last = shownBills(read).length === 0;
+    }
+    // The box finishes the table when its last bill, paid, has gone.
+    if (paid && last) {
+      await this.host.onTableClosed(asked.source.partyId, asked.source.visit, asked.source.sent);
+      return;
+    }
     await this.host.refreshBillDraft();
     if (!live()) return;
-    if (!toTable) void this.host.refreshAfterWrite("held", "refresh.held_after_move");
+    if (!toTable && !paid) void this.host.refreshAfterWrite("held", "refresh.held_after_move");
     const floorRead = await this.host.refreshFloor();
     if (!live() || this.host.hasLeftOrder(billId, visit)) return;
     if (floorRead) this.host.rememberOrderParty();
@@ -509,7 +541,7 @@ export class TableBillActions {
   async #onRelocationRefusal(error: unknown, live: () => boolean): Promise<void> {
     if (!live()) return;
     const code = (error as { code?: string } | undefined)?.code;
-    if (code === "draft.out_of_date" || code === "draft.taken_over") this.host.errorKey = { code };
+    if (code !== undefined && RELOCATION_REFUSALS.has(code)) this.host.errorKey = { code };
     else await this.host.onTableRefusal(error, live);
     if (live()) await this.host.refreshBillDraft();
   }

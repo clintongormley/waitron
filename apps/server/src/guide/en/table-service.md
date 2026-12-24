@@ -651,9 +651,7 @@ a way this device does not take, the sheet says **This device cannot refund this
 
 Choose **Finish table** to see all the unserved dishes on paid bills together, grouped by bill.
 To cancel them, answer the kitchen questions. Tap **Reason** if you want to change the reason
-for all of them.
-If any dish has a station ticket, you can send the food to the counter instead. Use the link below
-the cancel button without answering the questions. The kitchen's cancellation slip follows the
+for all of them. The kitchen's cancellation slip follows the
 [station's grouping setting](kitchen-service.md#identical-dishes).
 
 For each dish sent to the kitchen, choose **Not started yet**, **Started, still charge** or
@@ -688,10 +686,11 @@ printed or emailed from the **Refund** or **Customer document** window, or print
 each bill now paid over; choose one to refund the difference. When there is only one, it opens
 straight away.
 
-When the guests will wait and take their food from the counter, choose **They'll collect it at the
-counter** instead. It is offered when at least one of the dishes has a station ticket. Nothing is
-cancelled or refunded. Dishes held back go to the station now, each bill whose food still to come
-has a station ticket becomes a paid order waiting at the counter, and the table finishes. Open the
+When the guests will wait and take their food from the counter, choose **⋮ → Move this bill → The
+counter**. You can move a paid bill this way while food from the kitchen is still to come. A bill
+paid over its total stays at the table until you refund the extra or keep it as a tip. Moving the bill
+cancels and refunds nothing. When the bill is paid, dishes held back go to the station now and, if it
+was the table's last bill, the table finishes by itself. Open the
 first active counter in the sale's department. Look for **Counter** on the pass. On **Counter**,
 find the order under **Preparing** while the kitchen is still making it. It moves to **Ready to
 hand over** when it is ready. Choose **Handed over** when the guests collect it. From the table
@@ -1211,8 +1210,8 @@ to, or **Do not merge**. If the bill you add has a discount on the whole bill, o
 part of one, and the receiving bill already has a percentage off the whole bill, the till may ask
 first: **Keep** leaves those discounts on and takes the percentage off on top, **Discard** removes
 them and the receiving bill's percentage applies instead, and **Do not merge** changes nothing. A
-discount given on a dish itself always moves with the dish. If you move the table's last bill away,
-the till stays at the table with a fresh empty bill.
+discount given on a dish itself always moves with the dish. If you move the table's last bill away
+before it is paid, the till stays at the table with a fresh empty bill.
 
 If unsent orders block **Join tables**, **Move to another table**, **Move this bill** or **Merge bills**,
 choose **Take over draft** for the bills listed, then try the action again.

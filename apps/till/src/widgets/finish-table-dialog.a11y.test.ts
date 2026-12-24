@@ -114,7 +114,7 @@ for (const locale of ["en-GB", "es-ES"]) {
         await el.updateComplete;
         expect(confirm.disabled).toBe(false);
         await expectNoA11yViolations(host);
-        for (const selector of ["[data-close]", "[data-confirm]", "[data-collect]"]) {
+        for (const selector of ["[data-close]", "[data-confirm]"]) {
           const button = root.querySelector<HTMLElementTagNameMap["wt-button"]>(selector)!;
           if (button) await button.updateComplete;
           const bounds = (
@@ -138,22 +138,11 @@ for (const locale of ["en-GB", "es-ES"]) {
         });
         dialog.shadowRoot!.querySelector<HTMLButtonElement>(".back")!.click();
         await el.updateComplete;
-        confirm = root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-confirm]")!;
         await slidIn(slideOf(dialog).sheet);
         el.busy = true;
         await el.updateComplete;
         await expectNoA11yViolations(host);
         el.busy = false;
-        el.collectPending = true;
-        el.confirmationLocked = true;
-        await el.updateComplete;
-        expect(confirm.disabled).toBe(true);
-        expect(
-          root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-collect]")!.disabled,
-        ).toBe(false);
-        await expectNoA11yViolations(host);
-        el.collectPending = false;
-        el.confirmationLocked = false;
         el.refusal = locale === "en-GB" ? "Try again" : "Vuelve a intentarlo";
         el.refunds = {};
         el.refundAtTill = true;

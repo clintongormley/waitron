@@ -3858,6 +3858,122 @@ describe("till-table-order-screen", () => {
       });
     });
 
+    describe("Move this bill, once paid", () => {
+      const lineId = pendingLine.id;
+      const onPaid = (
+        dish: Partial<CurrentOrderRow> = {},
+        more: Partial<Parameters<typeof mount>[0]> = {},
+      ) => ({
+        lines: [pendingLine],
+        orderId: "wo-paid",
+        ...partyTables(),
+        bills: partyBills().bills,
+        currentOrders: current({
+          groups: [],
+          ungrouped: [currentRow(lineId, "Soup", "2.000", { workingOrderId: "wo-paid", ...dish })],
+        }),
+        ...more,
+      });
+      const splitExtra: TabLine = {
+        ...pendingLine,
+        id: "line-extra",
+        lineNo: 2,
+        parentLineNo: 1,
+      };
+      const extras: CurrentOrderRow["extras"] = [
+        {
+          lineId: "line-extra",
+          name: "Chips",
+          quantity: "2.000",
+          perDish: 1,
+          netAmount: "2.00",
+          unitPriceGross: "1.00",
+          priceQuantity: "1.000",
+        },
+      ];
+      const servedAt = "2026-09-28T20:05:00.000Z";
+      const reopen = (id: string) =>
+        partyBills().bills.map((bill) =>
+          bill.workingOrderId === id ? { ...bill, reopened: true } : bill,
+        );
+
+      it.each([
+        ["a dish its station still makes", true, onPaid()],
+        ["a dish partly served", true, onPaid({ servedQuantity: "1.000" })],
+        [
+          "a dish whose extra alone is made at a station",
+          true,
+          onPaid({ kitchen: null, extras }, { lines: [pendingLine, splitExtra] }),
+        ],
+        ["everything served", false, onPaid({ servedQuantity: "2.000", servedAt })],
+        ["the rest cancelled", false, onPaid({ cancelledQuantity: "2.000", servedAt })],
+        ["only a dish no station makes", false, onPaid({ kitchen: null })],
+        [
+          "an extra no station makes",
+          false,
+          onPaid(
+            { kitchen: null, extras },
+            { lines: [pendingLine, { ...splitExtra, state: null, firedAt: null }] },
+          ),
+        ],
+        ["food to come on another bill only", false, onPaid({ workingOrderId: "wo-check" })],
+        ["food to come, reopened", false, onPaid({}, { bills: reopen("wo-paid") })],
+        [
+          "an unpaid bill, reopened",
+          false,
+          onPaid({}, { orderId: "wo-check", bills: reopen("wo-check") }),
+        ],
+      ])("with %s: offered %s", async (_name, offered, fixture) => {
+        const { el } = await mount(fixture);
+        await toMenu(el);
+        expect(el.shadowRoot!.querySelector('[data-action="move-bill"]') !== null).toBe(offered);
+      });
+
+      it("is hidden while the bill is overpaid, and offered once that is settled", async () => {
+        const { bills } = partyBills();
+        const { el } = await mount(
+          onPaid(
+            {},
+            {
+              bills: bills.map((bill) =>
+                bill.workingOrderId === "wo-paid" ? { ...bill, overpaid: "9.00" } : bill,
+              ),
+            },
+          ),
+        );
+        await toMenu(el);
+        const row = () => el.shadowRoot!.querySelector('[data-action="move-bill"]');
+        expect(row()).toBeNull();
+
+        el.bills = bills;
+        await el.updateComplete;
+        expect(row()).not.toBeNull();
+      });
+
+      it("goes to the counter alone, with no Closed hint from this till's counter", async () => {
+        const { el } = await mount(
+          onPaid(
+            {},
+            {
+              counterZoneId: "zc",
+              zones: [{ id: "zc", name: "Bar", closed: true, serviceMode: "prepay" } as FloorZone],
+            },
+          ),
+        );
+        const moved = heard(el, "move-bill");
+        await toMenu(el);
+        click(el, '[data-action="move-bill"]');
+        await el.updateComplete;
+
+        expect(targetIds(el)).toEqual(["counter"]);
+        expect(targetHeading(el)).toBe("Move Bill 3 to");
+        expect(target(el, "counter")!.shadowRoot!.textContent).not.toContain(t("floor.closed"));
+        target(el, "counter")!.click();
+        await el.updateComplete;
+        expect(moved).toEqual([{ to: { counter: true }, prompt: expect.any(Object) }]);
+      });
+    });
+
     describe("Move this bill", () => {
       /** Ana's second bill on screen, at Table 4, with the floor around her. */
       const onCheck = () => ({

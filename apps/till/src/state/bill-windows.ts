@@ -1,11 +1,7 @@
 import type { FailedReadView } from "./first-read.js";
 import type { TillApi } from "../api/client.js";
 import type { StaffMember } from "../api/device-session-api.js";
-import type {
-  FinishTableCollect,
-  FinishTableResolution,
-  UnservedDish,
-} from "../api/finish-table-types.js";
+import type { FinishTableResolution, UnservedDish } from "../api/finish-table-types.js";
 import type { BillRevisions } from "../api/floor-api.js";
 import type {
   CancellationRead,
@@ -108,7 +104,7 @@ export interface FinishingTable {
   busy: boolean;
   refusal: string;
   refusalField?: "reason" | "note" | null;
-  command?: Omit<FinishTableResolution, "approver"> | FinishTableCollect;
+  command?: Omit<FinishTableResolution, "approver">;
   unconfirmed?: boolean;
   retryApproverId?: string;
   /** The rights the approver last asked for must hold, each one a refusal named. */

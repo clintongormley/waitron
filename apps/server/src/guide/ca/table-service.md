@@ -645,8 +645,7 @@ amb un mitjà que aquest dispositiu no admet, la finestra diu **Aquest dispositi
 
 Tria **Tanca la taula** per veure els plats sense servir dels comptes pagats, agrupats per compte.
 Per cancel·lar-los, respon les preguntes de cuina i toca **Motiu** si vols canviar el motiu de tots els plats.
-Si algun plat té una comanda al punt de preparació, pots enviar el menjar al taulell sense respondre
-les preguntes. Toca l’enllaç sota el botó de cancel·lació. El justificant de cancel·lació de la cuina segueix la
+El justificant de cancel·lació de la cuina segueix la
 [configuració d’agrupació del punt de preparació](kitchen-service.md#identical-dishes).
 
 Per a cada plat enviat a cuina, tria **Encara no s’ha començat**, **Ja començat, es cobra** o **Ja començat,
@@ -682,10 +681,11 @@ impressora de tiquets.
 A **Devolució**, tria un compte amb diners de més per tornar la diferència.
 Si només n’hi ha un, la finestra de devolució s’obre directament.
 
-Si els clients s’esperaran i recolliran el menjar al taulell, tria **Ho recolliran al
-taulell**. L’opció apareix quan almenys un dels plats té una comanda al punt de preparació. No es
-cancel·la ni es retorna res. Els plats en espera s’envien ara al punt de preparació, cada compte amb plats pendents que
-té una comanda al punt de preparació passa a ser una comanda pagada pendent de recollir al taulell i la taula es tanca. Obre el
+Si els clients s’esperaran i recolliran el menjar al taulell, tria **⋮ → Mou aquest compte → El
+taulell**. Pots moure així un compte pagat mentre quedin plats de cuina pendents. Un compte
+pagat de més es queda a la taula fins que retornes la diferència o la conserves com a propina. En
+moure el compte no es cancel·la ni es retorna res. Si el compte està pagat, els plats en espera
+s’envien ara al punt de preparació i, si era l’últim compte de la taula, la taula es tanca sola. Obre el
 primer taulell actiu del departament de la venda. Cerca **Taulell** al passe. Al **Taulell**,
 cerca la comanda a **En preparació** mentre la cuina encara la prepara. Passa a **A punt per
 lliurar** quan està feta. Tria **Lliurada** quan els clients la recullin. Des de la caixa de
@@ -1206,7 +1206,8 @@ o plats que en porten una part, i el compte receptor ja té un percentatge de de
 compte, la caixa et pot preguntar abans: **Conserva** manté aquests descomptes i hi aplica el
 percentatge a sobre, **Descarta** els treu i en el seu lloc s’aplica el percentatge del compte
 receptor, i **No els uneixis** no canvia res. Un descompte fet en el mateix plat sempre es mou amb
-el plat. Si mous l’últim compte de la taula, la caixa es queda a la taula amb un compte nou buit.
+el plat. Si mous l’últim compte de la taula abans de cobrar-lo,
+la caixa es queda a la taula amb un compte nou buit.
 
 Si les comandes pendents d’enviar impedeixen **Uneix taules**, **Mou a una altra taula**, **Mou aquest compte** o **Uneix comptes**,
 tria **Fes-te càrrec de la comanda** per als comptes de la llista i torna a provar l’acció.

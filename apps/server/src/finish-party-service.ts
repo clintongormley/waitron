@@ -41,8 +41,6 @@ import { readListedCorrection } from "./refund-receipt-way.js";
 import { closedBillMoney } from "./closed-bill-money.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 import type { OriginConfig } from "./trading-context.js";
-import { moveSettledBillToCounter } from "./move-bill.js";
-import { releaseHeldWorkOf } from "./order-group-release.js";
 import { invalid } from "./bill-allocation.js";
 import { refuseBillHoldingMoney } from "./bill-payment-rows.js";
 import type { OrderAttendance } from "./working-order-context.js";
@@ -75,17 +73,12 @@ export interface FinishCancellation {
   note?: string;
 }
 
-export interface CounterCollection {
-  bills: { billId: string; expectedBillRevision: number }[];
-}
-
 export type FinishPartyArgs = Parameters<typeof finishTable>[1] & {
   operatorId: string;
   admission: TradingAdmission;
   submissionId?: string;
   cancellations?: FinishCancellation[];
   expectedRefunds?: { billId: string; overpaid: string }[];
-  collect?: CounterCollection;
   approver?: CancelItemCommand["approver"];
   reopen?: { deps: TillSaleDeps; sessionId: string; sameDay: "payment.take" };
 };
@@ -110,8 +103,7 @@ export async function finishPartyService(
   await requireEconomicWrite(tx, cfg, admission);
   const run = () => finish(tx, cfg, args, attendance, fallbackLocale);
   if (args.submissionId === undefined) {
-    if (args.cancellations !== undefined || args.collect !== undefined)
-      throw invalid("submissionId");
+    if (args.cancellations !== undefined) throw invalid("submissionId");
     return run();
   }
   return runServiceCommand(
@@ -133,12 +125,6 @@ export async function finishPartyService(
                 expectedContext: orderedCancellationContext(item.expectedContext),
               }))
               .sort((a, b) => a.lineId.localeCompare(b.lineId)),
-      collect:
-        args.collect === undefined
-          ? undefined
-          : {
-              bills: [...args.collect.bills].sort((a, b) => a.billId.localeCompare(b.billId)),
-            },
     },
     run,
     cfg.madeHereSink,
@@ -173,18 +159,6 @@ async function finish(
       context: await readCancellationContext(tx, partyId!, line.id),
     });
   const refused = () => new AppError("party.unserved_dishes", { partyId: args.partyId, dishes });
-  if (args.collect !== undefined) {
-    const moved = await collectAtCounter(tx, cfg, args, args.collect, dishes, refused, attendance);
-    return finishTable(
-      tx,
-      {
-        ...args,
-        expectedPartyRevision: await partyRevision(tx, args.partyId),
-        expectedEdits: args.expectedEdits.filter((edit) => !moved.includes(edit.billId)),
-      },
-      attendance === undefined ? undefined : { recorder: attendance.recorder },
-    );
-  }
   const requested = args.cancellations ?? [];
   const byLine = new Map(requested.map((item) => [item.lineId, item]));
   if (dishes.length !== requested.length || byLine.size !== requested.length) throw refused();
@@ -392,47 +366,6 @@ export async function checkFreeItemPairing(
       if (!ticked.has(line.id) && returned) throw freeItemRefusal("not_listed");
     }
   }
-}
-
-/**
- * Fire the held work of the named bills with kitchen work to come, then move each to the counter.
- * The request's bills, with their revisions, must be exactly the bills `dishes` lists. Answers the
- * bills moved.
- */
-async function collectAtCounter(
-  tx: Transaction,
-  cfg: OriginConfig,
-  args: FinishPartyArgs,
-  collect: CounterCollection,
-  dishes: UnservedDish[],
-  refused: () => AppError,
-  attendance?: OrderAttendance,
-): Promise<string[]> {
-  const listed = new Map(dishes.map((dish) => [dish.billId, dish.billRevision]));
-  if (
-    listed.size !== collect.bills.length ||
-    collect.bills.some((bill) => listed.get(bill.billId) !== bill.expectedBillRevision)
-  )
-    throw refused();
-  const moving = [
-    ...new Set(
-      dishes
-        .filter((dish) => dish.context.components.some((component) => component.id !== null))
-        .map((dish) => dish.billId),
-    ),
-  ].sort();
-  if (moving.length === 0) throw invalid("collect");
-  await releaseHeldWorkOf(tx, cfg, args.partyId, moving, args.operatorId, attendance);
-  for (const billId of moving)
-    await moveSettledBillToCounter(
-      tx,
-      cfg,
-      billId,
-      { partyId: args.partyId },
-      args.expectedEdits.find((edit) => edit.billId === billId)!,
-      args.operatorId,
-    );
-  return moving;
 }
 
 type FinishStateArgs = Pick<

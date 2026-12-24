@@ -572,7 +572,6 @@ export class FinishTable {
       };
       return;
     }
-    if (open.command !== undefined && "collect" in open.command) return;
     const choices = event.detail.cancellations;
     if (
       choices.length !== open.dishes.length ||
@@ -601,39 +600,6 @@ export class FinishTable {
     } else await this.#sendFinishTable({ ...open, command });
   }
 
-  async #collectFinishTable(event: Event): Promise<void> {
-    event.stopPropagation();
-    const open = this.host.finishingTable;
-    if (
-      open === null ||
-      open.busy ||
-      open.approval !== undefined ||
-      !this.host.finishCurrent(open.composition)
-    )
-      return;
-    if (!open.unconfirmed && !this.host.billCompositionUnchanged(open.composition)) {
-      this.host.finishingTable = {
-        ...open,
-        busy: false,
-        refusal: codeMessage("draft.out_of_date"),
-      };
-      return;
-    }
-    if (open.command !== undefined && !("collect" in open.command)) return;
-    const bills = new Map<string, number>();
-    for (const dish of open.dishes)
-      if (!bills.has(dish.billId)) bills.set(dish.billId, dish.billRevision);
-    const command = open.command ?? {
-      submissionId: crypto.randomUUID(),
-      collect: {
-        bills: [...bills]
-          .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-          .map(([billId, expectedBillRevision]) => ({ billId, expectedBillRevision })),
-      },
-    };
-    await this.#sendFinishTable({ ...open, command });
-  }
-
   async #sendFinishTable(
     open: FinishingTable,
     approver?: { personId: string; pin: string },
@@ -659,9 +625,7 @@ export class FinishTable {
             asked.partyId,
             open.partyRevision,
             asked.expectedEdits,
-            approver === undefined || open.command!.cancellations === undefined
-              ? open.command!
-              : { ...open.command!, approver },
+            approver === undefined ? open.command! : { ...open.command!, approver },
             { signal },
           ),
         limit.signal,
@@ -669,17 +633,6 @@ export class FinishTable {
       );
       if (!this.host.finishCurrent(asked)) return;
       this.closeFinishTable();
-      if (open.command!.cancellations === undefined) {
-        await this.host.onTableClosed(asked.partyId, asked.visit, asked.sent);
-        if (
-          !this.host.isConnected ||
-          this.host.api !== asked.api ||
-          this.host.operatorSession !== asked.session
-        )
-          return;
-        void this.host.refreshAfterWrite("waiting", "refresh.waiting_after_move");
-        return;
-      }
       const bills = (answer.refunds ?? []).map((bill) => ({
         ...bill,
         label:
@@ -744,7 +697,7 @@ export class FinishTable {
       } else if (
         lacking !== undefined &&
         approver === undefined &&
-        open.command!.cancellations?.some((row) => row.refundHandoff) === true
+        open.command!.cancellations.some((row) => row.refundHandoff)
       ) {
         await this.#askFinishApprover(open, [lacking]);
       } else if (
@@ -777,7 +730,7 @@ export class FinishTable {
           reasons:
             code === "adjustment.note_required"
               ? (open.reasons?.map((reason) =>
-                  open.command!.cancellations?.some((row) => row.reasonId === reason.id) === true
+                  open.command!.cancellations.some((row) => row.reasonId === reason.id)
                     ? { ...reason, noteRequired: true }
                     : reason,
                 ) ?? null)
@@ -920,10 +873,8 @@ export class FinishTable {
             .busy=${open.busy}
             .refusal=${open.refusal}
             .confirmationLocked=${open.unconfirmed === true}
-            .collectPending=${open.unconfirmed === true && open.command !== undefined && "collect" in open.command}
             .refusalField=${open.refusalField ?? null}
             @finish-table-choice=${(event: CustomEvent<FinishTableChoice>) => void this.#confirmFinishTable(event)}
-            @finish-table-collect=${(event: Event) => void this.#collectFinishTable(event)}
             .reasonsFailure=${open.reasonsFailure}
             .retryReasons=${() => this.#loadFinishReasons()}
             @finish-table-close=${() => this.closeFinishTable()}

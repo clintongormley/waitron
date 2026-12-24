@@ -51,7 +51,6 @@ export const catalanCorrections = {
   "finish_table.unsent": "Sense enviar a cuina · treu-lo del compte",
   "finish_table.on_bill": "{dishes} al {billInText}",
   "finish_table.preparation_required": "Indica si ja ha començat la preparació",
-  "finish_table.collect": "Ho recolliran al taulell",
   "finish_table.free_kept": "De franc: no es retornen diners",
   "cancel_item.refund_at_till": "Aquest dispositiu no pot retornar aquest pagament.",
   "cancel_item.refund": "Cancel·la i retorna {amount}",
@@ -501,7 +500,6 @@ export const valencianCorrections = {
     "Vos enviarem el tiquet a esta adreça. Podeu demanar una còpia en paper en qualsevol moment.",
   "settlement.closing_prints": "En tancar, s’imprimix el tiquet si no l’envies per correu.",
   "settlement.closing_prints_no_email": "En tancar, s’imprimix el tiquet.",
-  "finish_table.collect": "Ho recolliran en el taulell",
   "give_back.preview_failed":
     "No s’ha pogut contactar amb el servidor per a comprovar la devolució. No s’ha retornat res.",
   "invoice.retry_original_on": "Torna a provar d’imprimir l’original en {printer}",

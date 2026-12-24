@@ -158,7 +158,6 @@ export const galicianCorrections = {
   "deferred_close.ticket_unread":
     "Pechouse a conta con pagamento aprazado. Non se puido cargar o tícket.",
   "deferred_close.unanswered": "O servidor non respondeu.",
-  "finish_table.collect": "Recollerano no mostrador",
   "finish_table.free_kept": "De balde: non se devolve diñeiro",
   "finish_table.already_refunded": "Xa se devolveron {amount}",
   "finish_table.unsent": "Sen enviar á cociña · retírao da conta",

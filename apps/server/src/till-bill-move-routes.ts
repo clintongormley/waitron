@@ -285,12 +285,18 @@ export function mountTillBillMoveRoutes(
           const current =
             command.allergy === undefined ? session : await recheckFireSession(tx, session);
           await refuseBillDestination(tx, current, to, [{ orderId: billId }]);
+          const recheckDevice = async (finishing: string | null) =>
+            checkZones(
+              tx,
+              await recheckFireSession(tx, session),
+              named(finishing !== null && { partyId: finishing }),
+            );
           return moveBill(
             tx,
             sendCfg,
             billId,
             to,
-            command,
+            "counter" in to ? { ...command, recheckDevice } : command,
             deps.attendance === undefined
               ? undefined
               : { recorder: deps.attendance, clock: deps.clock },

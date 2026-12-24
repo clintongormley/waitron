@@ -1,4 +1,3 @@
-import { testTradingAdmission } from "./testing/trading-admission.js";
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { getTableColumns, asc, eq, inArray, sql } from "drizzle-orm";
@@ -7,14 +6,13 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { captureError, parties, workingOrders } from "@waitron/db";
 import { AppError } from "@waitron/shared";
 import { mergeBills, splitBill } from "./testing/bill-action-fixture.js";
-import { closingEditsForTest, finishTable } from "./testing/party-close-fixture.js";
+import { finishTable } from "./testing/party-close-fixture.js";
 import {
   moveBill,
   type MoveBillOptions,
   type MoveBillResult,
   type MoveTarget,
 } from "./testing/move-bill-fixture.js";
-import { finishPartyService } from "./finish-party-service.js";
 import { VENUE_SERVICE } from "./modules.js";
 import {
   lastBillNumberOf,
@@ -366,43 +364,19 @@ describe("A803 bill numbers: move bill", () => {
     await everyPartyBillNumbered();
   });
 
-  it("a paid bill left for collection when its table finishes loses its number and keeps its name", async () => {
+  it("a paid bill moved to the counter as its table finishes loses its number and keeps its name", async () => {
     const { partyId, tabId } = await seat(v, await v.table("M6"));
     await order(v, tabId, "Burger");
     await pay(v, tabId, "12.00");
     await nameBill(tabId, "Clint");
-    const finishBody = async () => {
-      const expectedEdits = await inTx(v, (tx) => closingEditsForTest(tx, partyId));
-      return {
-        partyId,
-        operatorId: OPERATOR,
-        expectedPartyRevision: await revisionOf(v, partyId),
-        expectedEdits,
-        submissionId: randomUUID(),
-      };
-    };
-    const asked = await finishBody();
-    const refusal = await captureError(() =>
-      inTx(v, (tx) =>
-        finishPartyService(tx, v.cfg, { ...asked, admission: testTradingAdmission() }),
-      ),
-    );
-    expect(refusal).toMatchObject({ code: "party.unserved_dishes" });
-    const { dishes } = (refusal as AppError).params as unknown as {
-      dishes: { billId: string; billRevision: number }[];
-    };
-    const collecting = await finishBody();
 
-    await inTx(v, (tx) =>
-      finishPartyService(tx, v.cfg, {
-        admission: testTradingAdmission(),
-        ...collecting,
-        collect: {
-          bills: [{ billId: tabId, expectedBillRevision: dishes[0]!.billRevision }],
-        },
-      }),
+    await moveTo(
+      tabId,
+      { counter: { zoneId: null } },
+      { partyId, recheckDevice: () => Promise.resolve() },
     );
 
+    expect((await partyRow(v, partyId)).state).toBe("closed");
     expect((await billRow(v, tabId)).partyId).toBeNull();
     expect(await inTx(v, (tx) => VENUE_SERVICE.readBillIdentities(tx, [tabId]))).toEqual(
       new Map([[tabId, { partyId: null, number: null, name: "Clint" }]]),

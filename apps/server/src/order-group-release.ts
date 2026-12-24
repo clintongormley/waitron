@@ -171,49 +171,6 @@ export async function fireHeldLine(
         args.allergy,
         args.operatorId,
       );
-      const source = line.groupId!;
-      const printed = (await printedHeldGroups(tx, [source])).get(source);
-      const heldPaper = (await heldPaperStations(tx, [source])).get(source) ?? new Set<string>();
-      const labels = await readGroupNumberLabels(tx, [partyId]);
-      if (printed !== undefined) {
-        const items = [...(await heldItemsOf(tx, lineIds)).values()].flat();
-        await correctHoldTickets(
-          tx,
-          cfg,
-          items.map((item) => ({
-            workingOrderId: line.workingOrderId,
-            workingOrderLineId: item.workingOrderLineId,
-            stationId: item.stationId,
-            quantity: item.firedQuantity,
-            groupId: source,
-            group: printed,
-            numberPartyLabel: labels.get(source),
-          })),
-          { kind: "HOLD CHANGED", direction: "removed" },
-        );
-      }
-      const kind = (await nextFireKind(tx, partyId)) === "new_order" ? "new_order" : "next_course";
-      const groupId = await startGroup(tx, partyId, "fire", args.operatorId, kind, {
-        at: routing.at.toISOString(),
-        by: { personId: args.operatorId },
-      });
-      await tx
-        .update(workingOrderLines)
-        .set({ groupId })
-        .where(
-          or(
-            inArray(workingOrderLines.id, lineIds),
-            inArray(workingOrderLines.parentLineId, lineIds),
-          ),
-        );
-      await fireOrderLines(
-        tx,
-        cfg,
-        line.workingOrderId,
-        lines.map((row) => row.id),
-        { heldPaper },
-        routing,
-      );
       const snapshot =
         attendance === undefined
           ? undefined
@@ -221,36 +178,91 @@ export async function fireHeldLine(
               recorder: attendance.recorder,
               at: attendance.clock.now().instant.toISOString(),
             };
-      await recordGroupEvent(
+      await releaseLinesOf(
         tx,
-        {
-          partyId,
-          groupId,
-          kind: "group.fired",
-          actorId: args.operatorId,
-          detail: { lineId, from: source, ...(named === undefined ? {} : { lineIds: named }) },
-        },
+        cfg,
+        partyId,
+        { groupId: line.groupId!, workingOrderId: line.workingOrderId, lineIds },
+        args.operatorId,
+        { lineId, ...(named === undefined ? {} : { lineIds: named }) },
+        routing,
         snapshot,
       );
-      await removeEmptiedHeldGroups(tx, partyId, [source], args.operatorId, snapshot);
       return { revision };
     },
     cfg.madeHereSink,
   );
 }
+/** Fire these dishes of one bill, and their extras, out of their held group as a group of their
+ * own; the held group's other dishes stay held. */
+async function releaseLinesOf(
+  tx: Transaction,
+  cfg: OriginConfig,
+  partyId: string,
+  from: { groupId: string; workingOrderId: string; lineIds: string[] },
+  operatorId: string,
+  detail: Record<string, unknown>,
+  routing: ReturnType<typeof routingOnce>,
+  attendance?: { recorder: AttendanceRecorder; at: string },
+): Promise<void> {
+  const { groupId: source, workingOrderId, lineIds } = from;
+  const printed = (await printedHeldGroups(tx, [source])).get(source);
+  const heldPaper = (await heldPaperStations(tx, [source])).get(source) ?? new Set<string>();
+  const labels = await readGroupNumberLabels(tx, [partyId]);
+  if (printed !== undefined) {
+    const items = [...(await heldItemsOf(tx, lineIds)).values()].flat();
+    await correctHoldTickets(
+      tx,
+      cfg,
+      items.map((item) => ({
+        workingOrderId,
+        workingOrderLineId: item.workingOrderLineId,
+        stationId: item.stationId,
+        quantity: item.firedQuantity,
+        groupId: source,
+        group: printed,
+        numberPartyLabel: labels.get(source),
+      })),
+      { kind: "HOLD CHANGED", direction: "removed" },
+    );
+  }
+  const kind = (await nextFireKind(tx, partyId)) === "new_order" ? "new_order" : "next_course";
+  const groupId = await startGroup(tx, partyId, "fire", operatorId, kind, {
+    at: routing.at.toISOString(),
+    by: { personId: operatorId },
+  });
+  await tx
+    .update(workingOrderLines)
+    .set({ groupId })
+    .where(
+      or(inArray(workingOrderLines.id, lineIds), inArray(workingOrderLines.parentLineId, lineIds)),
+    );
+  await fireOrderLines(tx, cfg, workingOrderId, lineIds, { heldPaper }, routing);
+  await recordGroupEvent(
+    tx,
+    {
+      partyId,
+      groupId,
+      kind: "group.fired",
+      actorId: operatorId,
+      detail: { ...detail, from: source },
+    },
+    attendance,
+  );
+  await removeEmptiedHeldGroups(tx, partyId, [source], operatorId, attendance);
+}
 /**
- * Before these bills leave the party: fire each held group holding one of their dishes, in the
- * party's group order, and take apart one with no dish left to fire.
+ * Before this bill leaves the party: fire its dishes of each held group, in the party's group
+ * order, leaving another bill's dishes held, and take its cancelled dishes out of the group.
  */
 export async function releaseHeldWorkOf(
   tx: Transaction,
   cfg: OriginConfig,
   partyId: string,
-  billIds: readonly string[],
+  billId: string,
   operatorId: string,
   attendance?: OrderAttendance,
 ): Promise<void> {
-  if (billIds.length === 0) return;
   const serviceDish = isNull(sql`+${workingOrderLines.parentLineId}`);
   const held = await tx
     .selectDistinct({
@@ -264,7 +276,7 @@ export async function releaseHeldWorkOf(
       and(
         eq(orderGroups.partyId, partyId),
         eq(orderGroups.state, "held"),
-        inArray(workingOrderLines.workingOrderId, [...billIds]),
+        eq(workingOrderLines.workingOrderId, billId),
         serviceDish,
       ),
     )
@@ -277,7 +289,8 @@ export async function releaseHeldWorkOf(
   const routing = routingOnce(tx, new Date());
   for (const group of held) {
     const active = await activeGroupLines(tx, group.id);
-    if (active.length > 0) {
+    const leaving = active.filter((line) => line.workingOrderId === billId);
+    if (leaving.length > 0 && leaving.length === active.length) {
       await releaseGroup(
         tx,
         cfg,
@@ -291,6 +304,20 @@ export async function releaseHeldWorkOf(
       );
       continue;
     }
+    if (leaving.length > 0) {
+      await assertPartyAllergyAnswered(tx, partyId);
+      const lineIds = leaving.map((line) => line.id);
+      await releaseLinesOf(
+        tx,
+        cfg,
+        partyId,
+        { groupId: group.id, workingOrderId: billId, lineIds },
+        operatorId,
+        { lineIds },
+        routing,
+        recorded,
+      );
+    }
     const lines = await tx
       .select({ id: workingOrderLines.id })
       .from(workingOrderLines)
@@ -298,7 +325,7 @@ export async function releaseHeldWorkOf(
         and(
           eq(workingOrderLines.groupId, group.id),
           serviceDish,
-          inArray(workingOrderLines.workingOrderId, [...billIds]),
+          eq(workingOrderLines.workingOrderId, billId),
         ),
       );
     await clearGroups(

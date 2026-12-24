@@ -66,7 +66,6 @@ type Dialog = LitElement & {
   retryReasons?: () => Promise<void>;
   busy: boolean;
   confirmationLocked: boolean;
-  collectPending: boolean;
   refusal: string;
   refusalField: "reason" | "note" | null;
 };
@@ -106,13 +105,6 @@ async function reason(el: Dialog, id = "house") {
   await el.updateComplete;
   root(el).querySelector<HTMLElement>(`[data-reason="${id}"]`)!.click();
   await el.updateComplete;
-}
-const collectButton = (el: Dialog) =>
-  root(el).querySelector<HTMLElementTagNameMap["wt-button"]>("wt-button[data-collect]");
-function collections(el: Dialog) {
-  const calls: unknown[] = [];
-  el.addEventListener("finish-table-collect", (event) => calls.push((event as CustomEvent).detail));
-  return calls;
 }
 function unsentDessert() {
   const row = dish("flan");
@@ -156,30 +148,29 @@ it("states a known preparation as a statement, not the question with a colon", a
     expect(t("finish_table.unsent")).toContain(t("cancel.off_bill").toLowerCase());
   }
 });
-it.each([
-  ["confirm", "Reason"],
-  ["collect", "Reason"],
-  ["collect", "approval"],
-])("ignores a second tap landing on %s after %s", async (action, step) => {
-  holdPressClock();
-  const el = await mount();
-  const calls = action === "confirm" ? collect(el) : collections(el);
-  const target = () => page.elementLocator(action === "confirm" ? button(el) : collectButton(el)!);
-  pastEarlyPress();
-  await reason(el);
-  if (step === "approval") {
-    el.approval = { authorizers: [], error: null };
-    await el.updateComplete;
+it.each(["Reason", "approval"])(
+  "ignores a second tap landing on confirm after %s",
+  async (step) => {
+    holdPressClock();
+    const el = await mount();
+    const calls = collect(el);
+    const target = () => page.elementLocator(button(el));
     pastEarlyPress();
-    el.approval = undefined;
-    await el.updateComplete;
-  }
-  await userEvent.click(target());
-  expect(calls).toEqual([]);
-  pastEarlyPress();
-  await userEvent.click(target());
-  expect(calls).toHaveLength(1);
-});
+    await reason(el);
+    if (step === "approval") {
+      el.approval = { authorizers: [], error: null };
+      await el.updateComplete;
+      pastEarlyPress();
+      el.approval = undefined;
+      await el.updateComplete;
+    }
+    await userEvent.click(target());
+    expect(calls).toEqual([]);
+    pastEarlyPress();
+    await userEvent.click(target());
+    expect(calls).toHaveLength(1);
+  },
+);
 it("takes a fresh Enter on its button, and none still held from before it had focus", async () => {
   const el = await mount({ defaultReasonId: "house" });
   const calls = collect(el);
@@ -339,16 +330,12 @@ it("names the table, action and refund amount on the approval step", async () =>
     "Finish 4 · Cancel and refund €5.50",
   );
 });
-it("offers the counter collection under Close and the main action", async () => {
+it("offers Close and the main action alone", async () => {
   for (const refundAtTill of [false, true]) {
     const el = await mount({ refundAtTill });
     await reason(el);
     expect(root(el).querySelector("wt-step-sheet")!.closeLabel).toBe(t("bill_pay.close"));
-    expect(
-      [...root(el).querySelectorAll("wt-foot-button-bar wt-button")].map((row) =>
-        row.hasAttribute("data-confirm") ? "main" : "collect",
-      ),
-    ).toEqual(["main", "collect"]);
+    expect([...root(el).querySelectorAll("wt-foot-button-bar wt-button")]).toEqual([button(el)]);
     cleanupWidgets();
   }
 });
@@ -744,111 +731,7 @@ it("locks the unanswered fields while keeping the same confirmation available fo
   });
 });
 
-it("emits a collection with no reason chosen and no answer given", async () => {
-  const el = await mount({ dishes: [dish("flan", "fired")], reasons: [house] });
-  expect(root(el).querySelector("wt-choice-tile")!.selected).toBe(false);
-  expect(root(el).querySelector("wt-menu-row")!.value).toBe("");
-  const choices = collect(el);
-  const collected = collections(el);
-  let composed = false;
-  document.body.addEventListener("finish-table-collect", () => (composed = true), { once: true });
-  await click(el, "[data-collect]");
-  expect(collected).toEqual([{}]);
-  expect(composed).toBe(true);
-  expect(choices).toEqual([]);
-});
-it("words the collection in Spanish", async () => {
-  setLocale("es-ES");
-  const el = await mount();
-  expect(collectButton(el)!.textContent!.trim()).toBe(es["finish_table.collect"]);
-  setLocale("en");
-  el.requestUpdate();
-  await el.updateComplete;
-  expect(collectButton(el)!.textContent!.trim()).toBe("They'll collect it at the counter");
-});
-it("keeps the collection single while sending, and blocks it from a closed or detached dialog", async () => {
-  const el = await mount();
-  const collected = collections(el);
-  await click(el, "[data-collect]");
-  expect(collected).toHaveLength(1);
-  expect(collectButton(el)!.disabled).toBe(true);
-  expect(button(el).disabled).toBe(true);
-  collectButton(el)!.click();
-  expect(collected).toHaveLength(1);
-  el.busy = true;
-  await el.updateComplete;
-  el.busy = false;
-  await el.updateComplete;
-  expect(collectButton(el)!.disabled).toBe(false);
-  el.remove();
-  collectButton(el)!.click();
-  expect(collected).toHaveLength(1);
-  document.body.appendChild(el);
-  await el.updateComplete;
-  const closed = new Promise<void>((resolve) =>
-    el.addEventListener("finish-table-close", () => resolve(), { once: true }),
-  );
-  await click(el, "[data-close]");
-  await closed;
-  await expect.poll(() => root(el).querySelector("wt-step-sheet")!.open).toBe(false);
-  collectButton(el)!.click();
-  expect(collected).toHaveLength(1);
-  el.remove();
-});
-it("ignores a collection click that arrives before a changed observation is drawn", async () => {
-  const el = await mount();
-  const collected = collections(el);
-  el.dishes = [{ ...dish("flan"), billRevision: 9 }];
-  collectButton(el)!.click();
-  await el.updateComplete;
-  expect(collected).toEqual([]);
-  await click(el, "[data-collect]");
-  expect(collected).toHaveLength(1);
-});
-it("while an unconfirmed collection waits, only the collection can resend", async () => {
-  const el = await mount({ defaultReasonId: "house" });
-  expect(button(el).disabled).toBe(false);
-  el.collectPending = true;
-  el.confirmationLocked = true;
-  await el.updateComplete;
-  expect(button(el).disabled).toBe(true);
-  expect(collectButton(el)!.disabled).toBe(false);
-  const choices = collect(el);
-  const collected = collections(el);
-  button(el).click();
-  await click(el, "[data-collect]");
-  expect(choices).toEqual([]);
-  expect(collected).toHaveLength(1);
-});
-it("while an unconfirmed cancel waits, the collection cannot send", async () => {
-  const el = await mount({ defaultReasonId: "house" });
-  el.confirmationLocked = true;
-  await el.updateComplete;
-  expect(collectButton(el)!.disabled).toBe(true);
-  expect(button(el).disabled).toBe(false);
-  const collected = collections(el);
-  collectButton(el)!.click();
-  await el.updateComplete;
-  expect(collected).toEqual([]);
-});
-it("offers no collection when no dish has a kitchen ticket", async () => {
-  const noTicket = (lineId: string): UnservedDish => {
-    const base = dish(lineId);
-    return {
-      ...base,
-      context: {
-        ...base.context,
-        components: base.context.components.map((item) => ({ ...item, id: null })),
-      },
-    };
-  };
-  const el = await mount({ dishes: [noTicket("flan"), noTicket("croquetas")] });
-  expect(collectButton(el)).toBeNull();
-  el.dishes = [noTicket("flan"), dish("croquetas")];
-  await el.updateComplete;
-  expect(collectButton(el)).not.toBeNull();
-});
-it("keeps Close at the top and the collection below the main action and message", async () => {
+it("keeps Close at the top and the message above the main action", async () => {
   const el = await mount({ defaultReasonId: "house", table: "Terrace 4" });
   const dialog = root(el).querySelector("wt-step-sheet")!;
   await dialog.updateComplete;
@@ -869,11 +752,6 @@ it("keeps Close at the top and the collection below the main action and message"
   const main = box("[data-confirm]");
   expect(main.left).toBeCloseTo(box("[data-dish]").left, 0);
   const back = top.shadowRoot!.querySelector("wt-icon-button")!.getBoundingClientRect();
-  const collectBox = box("[data-collect]");
-  expect(collectBox.top).toBeGreaterThanOrEqual(main.bottom);
-  expect(Math.round(collectBox.width)).toBe(Math.round(main.width));
-  expect(Math.round(collectBox.left)).toBe(Math.round(main.left));
-  expect(Math.round(collectBox.right)).toBe(Math.round(main.right));
   const message = [...actions.shadowRoot!.querySelectorAll<HTMLElement>("*")].find(
     (node) => node.children.length === 0 && node.textContent?.trim() === "Try again",
   )!;
@@ -882,32 +760,6 @@ it("keeps Close at the top and the collection below the main action and message"
   expect((await formMessageOf(actions))!.getBoundingClientRect().left).toBeCloseTo(main.left, 0);
   expect(text.bottom).toBeLessThanOrEqual(main.top);
   expect(back.bottom).toBeLessThanOrEqual(text.top);
-  expect(text.top).toBeLessThan(collectBox.top);
-});
-it("shows the collection as the request in flight, not the main action", async () => {
-  const el = await mount({ defaultReasonId: "house" });
-  await click(el, "[data-collect]");
-  el.busy = true;
-  await el.updateComplete;
-  const state = (target: HTMLElementTagNameMap["wt-button"]) => ({
-    loading: target.loading,
-    variant: target.variant,
-    disabled: target.disabled,
-  });
-  expect(state(collectButton(el)!)).toEqual({
-    loading: true,
-    variant: "link",
-    disabled: true,
-  });
-  expect(state(button(el))).toEqual({ loading: false, variant: "secondary", disabled: true });
-  el.busy = false;
-  el.collectPending = true;
-  el.confirmationLocked = true;
-  await el.updateComplete;
-  el.busy = true;
-  await el.updateComplete;
-  expect(collectButton(el)!.loading).toBe(true);
-  expect(state(button(el))).toEqual({ loading: false, variant: "secondary", disabled: true });
 });
 it("shows the main action as the request in flight after a cancel", async () => {
   const el = await mount({ defaultReasonId: "house" });
@@ -916,9 +768,6 @@ it("shows the main action as the request in flight after a cancel", async () => 
   await el.updateComplete;
   expect(button(el).loading).toBe(true);
   expect(button(el).variant).toBe("danger");
-  expect(collectButton(el)!.loading).toBe(false);
-  expect(collectButton(el)!.variant).toBe("link");
-  expect(collectButton(el)!.disabled).toBe(true);
 });
 
 it("keeps the unit on one litre of unserved water", async () => {
@@ -1237,12 +1086,6 @@ it("explains a changed free dish pairing and lets staff keep a charge", async ()
     "A dish given free on this bill now comes back",
   );
   expect(root(el).querySelector("[data-first-read-retry]")).toBeNull();
-  const calls = collections(el);
-  await click(el, "[data-collect]");
-  expect(calls).toHaveLength(1);
-  el.refusal = "Counter unavailable";
-  await el.updateComplete;
-  expect((await formMessageOf(actions))?.textContent).toContain(el.refusal);
   await click(el, '[data-answer="cancel.started_charge"]');
   expect(button(el).disabled).toBe(false);
   expect(await formMessageOf(actions)).toBeNull();

@@ -78,3 +78,13 @@ export const SPLIT_BILL_REFUSALS: ReadonlySet<string> = new Set([
   "bill.presented",
   "bill.paid",
 ]);
+
+/** Refusals of a move said in their code's own words, besides the table's own. */
+export const RELOCATION_REFUSALS: ReadonlySet<string> = new Set([
+  "draft.out_of_date",
+  "draft.taken_over",
+  "bill.reopened",
+  "bill.overpaid",
+  "allergy.unanswered",
+  "service_zone.not_allowed",
+]);
