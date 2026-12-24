@@ -543,6 +543,8 @@ export function refundAsManager(
     overpaid?: true;
     withoutPin?: true;
     receipt?: unknown;
+    manualConfirmed?: boolean;
+    cashInstead?: true;
   } = {},
 ): Promise<Answer> {
   return send(
@@ -558,6 +560,8 @@ export function refundAsManager(
       ...(more.overpaid ? { overpaid: true } : {}),
       ...(more.withoutPin ? {} : { override: { personId: venue.adminId, pin: "1234" } }),
       ...(more.receipt === undefined ? {} : { receipt: more.receipt }),
+      ...(more.manualConfirmed === undefined ? {} : { manualConfirmed: more.manualConfirmed }),
+      ...(more.cashInstead ? { cashInstead: true } : {}),
     },
   );
 }

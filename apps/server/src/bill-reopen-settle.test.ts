@@ -74,6 +74,7 @@ const {
   tenderRefundsOf,
   leaveUnpaid,
   departuresOf,
+  billDiscount,
 } = settledBillSteps(venue);
 const {
   ok,
@@ -94,20 +95,6 @@ async function reopenedCardBill() {
   const bill = await settledCardBill();
   ok(await reopenInPlace(venue(), bill.tabId));
   return { ...bill, saleId: await ownSale(bill.tabId) };
-}
-
-/** Takes €`amount` off the whole bill as a held discount; the answer. */
-async function billDiscount(billId: string, amount: string) {
-  return send(venue().app, venue().cookie, "POST", `/api/working-orders/${billId}/adjustments`, {
-    submissionId: randomUUID(),
-    expectedRevision: await billRevisionOf(venue(), billId),
-    expectedEdit: await inTx(venue(), (tx) => readBillEditState(tx, billId)),
-    lineId: null,
-    reasonId: await inTx(venue(), (tx) => reasonIdOf(tx, REASONS.house)),
-    action: "discount_amount",
-    amount,
-    note: null,
-  });
 }
 
 /** Cancels the bill's dishes `lineNos`, one at a time, the manager approving. */

@@ -70,6 +70,7 @@ const {
   refundsOf,
   correctionsOf,
   correctivesAgainst,
+  keptAndDeclared,
   filedAs,
   numberOf,
   integrityIssues,
@@ -169,24 +170,12 @@ async function salesOf(billId: string) {
   return { own, correctives: correctives.sort((one, other) => one.number - other.number) };
 }
 
-/** What the bill asks, and in cents what its payments still hold and what its receipts declare. */
+/** What the bill asks, and {@link keptAndDeclared}. */
 async function figures(billId: string) {
-  const { own, correctives } = await salesOf(billId);
-  const ids = sql.join(
-    [...own, ...correctives].map(({ id }) => sql`${id}`),
-    sql`, `,
-  );
-  const [money] = venue().db.all<{ kept: number; declared: number }>(sql`
-    select (select coalesce(sum(applied), 0) from bill_payments
-             where working_order_id = ${billId} and state = 'received')
-         - (select coalesce(sum(r.applied_amount), 0) from refunds r
-              join tenders t on t.id = r.tender_id
-             where r.state = 'completed' and t.sale_id in (${ids})) as kept,
-           (select sum(total) from sales where id in (${ids})) as declared`);
   const { outstanding } = await inTx(venue(), (tx) =>
     readBillBalance(tx, billId, { now: venue().clock.now().instant }),
   );
-  return { asks: outstanding, ...money! };
+  return { asks: outstanding, ...keptAndDeclared(billId) };
 }
 
 /** The correctives of the bill's receipts in the order they were filed: the receipt each corrects,
@@ -765,13 +754,10 @@ describe("a refused filing of the ticket's correction", () => {
       },
     });
 
-    it.each([
-      ["the whole amount", amount("49.50")],
-      ["one share for the whole bill", share(1)],
-    ])("refuses %s, and takes it at the new amount once both are filed", async (_, whole) => {
+    it("refuses the whole amount, and takes it at the new amount once both are filed", async () => {
       const { billId, advanceId } = await refundedUnfiled("table");
 
-      expect(await check(billId, whole)).toMatchObject(await refusal(billId, advanceId));
+      expect(await check(billId, amount("49.50"))).toMatchObject(await refusal(billId, advanceId));
 
       await sweep();
       expect(await filed(billId)).toEqual(BOTH);

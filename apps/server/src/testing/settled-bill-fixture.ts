@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
+import type { Hono } from "hono";
 import { expect } from "vitest";
 import { tenders, unpaidDepartures, workingOrders } from "@waitron/db";
 import { readBillEditState } from "../bill-editing.js";
@@ -28,17 +29,7 @@ export function settledBillSteps(venueOf: () => BillVenue) {
     billId: string,
     paymentId: string,
     applied: string,
-    {
-      app,
-      ...more
-    }: {
-      submissionId?: string;
-      tip?: string;
-      overpaid?: true;
-      withoutPin?: true;
-      receipt?: unknown;
-      app?: BillVenue["app"];
-    } = {},
+    { app, ...more }: Parameters<typeof refundAsManager>[4] & { app?: BillVenue["app"] } = {},
   ) {
     const venue = venueOf();
     return refundAsManager({ ...venue, app: app ?? venue.app }, billId, paymentId, applied, more);
@@ -72,19 +63,32 @@ export function settledBillSteps(venueOf: () => BillVenue) {
   }
 
   /** Takes `amount` off the bill's dish `name` through the till's discount route; the answer. */
-  async function discountDish(billId: string, name: string, amount: string) {
+  async function discountDish(billId: string, name: string, amount: string, app?: Hono) {
+    const dish = (await dishesOf(venueOf(), billId)).find((row) => row.name === name)!;
+    return discount(billId, dish.id, amount, app);
+  }
+
+  /** Takes `amount` off the whole bill through the till's discount route; the answer. */
+  const billDiscount = (billId: string, amount: string) => discount(billId, null, amount);
+
+  async function discount(billId: string, lineId: string | null, amount: string, app?: Hono) {
     const venue = venueOf();
-    const dish = (await dishesOf(venue, billId)).find((row) => row.name === name)!;
-    return send(venue.app, venue.cookie, "POST", `/api/working-orders/${billId}/adjustments`, {
-      submissionId: randomUUID(),
-      expectedRevision: await billRevisionOf(venue, billId),
-      expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, billId)),
-      lineId: dish.id,
-      reasonId: await inTx(venue, (tx) => reasonIdOf(tx, REASONS.house)),
-      action: "discount_amount",
-      amount,
-      note: null,
-    });
+    return send(
+      app ?? venue.app,
+      venue.cookie,
+      "POST",
+      `/api/working-orders/${billId}/adjustments`,
+      {
+        submissionId: randomUUID(),
+        expectedRevision: await billRevisionOf(venue, billId),
+        expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, billId)),
+        lineId,
+        reasonId: await inTx(venue, (tx) => reasonIdOf(tx, REASONS.house)),
+        action: "discount_amount",
+        amount,
+        note: null,
+      },
+    );
   }
 
   /** Reopens the settled bill in place and takes €9.50 off its Octopus. */
@@ -191,6 +195,7 @@ export function settledBillSteps(venueOf: () => BillVenue) {
     settledTwoCardBill,
     settledSixtyTwoCards,
     discountDish,
+    billDiscount,
     reopenedWithDiscount,
     closeReopenedByPrint,
     expectHeldOverpaid,

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import { listAdjustmentReasons } from "@waitron/adjustments";
 import { expect } from "vitest";
 import {
@@ -393,6 +393,23 @@ export function advanceBills(current: () => AdvanceVenue) {
     );
   }
 
+  /** In cents, what the bill's payments still hold after their refunds, and what its receipt, its
+   * advances' receipts and every corrective of one of them declare. */
+  function keptAndDeclared(billId: string) {
+    const [money] = venue().db.all<{ kept: number; declared: number }>(sql`
+      with own as (select id from sales where working_order_id = ${billId}
+          union select advance_sale_id from bill_advances where working_order_id = ${billId}),
+        ids as (select id from own
+          union select id from sales where corrects_sale_id in (select id from own))
+      select (select coalesce(sum(applied), 0) from bill_payments
+               where working_order_id = ${billId} and state = 'received')
+           - (select coalesce(sum(r.applied_amount), 0) from refunds r
+                join tenders t on t.id = r.tender_id
+               where r.state = 'completed' and t.sale_id in (select id from ids)) as kept,
+             (select sum(total) from sales where id in (select id from ids)) as declared`);
+    return money!;
+  }
+
   /** The filed record of `saleId` as kind, kind of correction, total and the numbers it names,
    * once `@waitron/verifactu`'s `validate` finds no error in it. */
   async function filedAs(saleId: string) {
@@ -493,6 +510,7 @@ export function advanceBills(current: () => AdvanceVenue) {
     tenderOf,
     correctionsOf,
     correctivesAgainst,
+    keptAndDeclared,
     filedAs,
     backOutFiled,
     numberOf,

@@ -29,6 +29,7 @@ import {
   cancelItemHttp,
   reasonIdOf,
 } from "./testing/cancel-line.js";
+import { clockAtIso } from "./testing/later-sale-date-fixture.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import { billRevisionOf, dishesOf, reopenInPlace } from "./testing/split-after-print-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -67,12 +68,17 @@ useVenueDb({
 });
 
 const venue = () => advanceVenue.venue;
-const { settledCardBill, tenderOf, discountDish, refund } = settledBillSteps(venue);
+const { settledCardBill, tenderOf, discountDish, billDiscount, refund } = settledBillSteps(venue);
 const { advance, giveBack, payRest, press, pressBody, previewGiveBack, seated, seatedTakeaway } =
   advanceBills(() => advanceVenue);
 
 const ok = (answer: Answer) => expect(answer.status, JSON.stringify(answer.json)).toBe(200);
 const refusal = ({ status, json }: Answer) => ({ status, code: json.code, params: json.params });
+const holdsGoodwill = (workingOrderId: string) => ({
+  status: 409,
+  code: "bill.dish_holds_goodwill",
+  params: { workingOrderId },
+});
 
 /** A €30.00 card bill, settled, €10.00 of it given back to the card as goodwill, then reopened. */
 async function reopenedAfterGoodwill() {
@@ -611,11 +617,7 @@ describe("cutting a dish below its goodwill on a reopened bill with an advance",
 
   async function expectCutRefused(tabId: string, dish: string, amount: string) {
     const before = await billState(tabId);
-    expect(refusal(await discountDish(tabId, dish, amount))).toEqual({
-      status: 409,
-      code: "bill.dish_holds_goodwill",
-      params: { workingOrderId: tabId },
-    });
+    expect(refusal(await discountDish(tabId, dish, amount))).toEqual(holdsGoodwill(tabId));
     expect(await billState(tabId)).toEqual(before);
   }
 
@@ -706,26 +708,9 @@ describe("a bill reopened after a refund that named a dish and left it on the bi
     expect(await correctionTotals(saleId)).toEqual(["-5.00"]);
   });
 
-  const holdsGoodwill = (workingOrderId: string) => ({
-    status: 409,
-    code: "bill.dish_holds_goodwill",
-    params: { workingOrderId },
-  });
-
   it("refuses cancelling that dish while a discount is more than the rest of the bill", async () => {
     const { tabId } = await reopenedAfterDishRefund();
-    ok(
-      await send(venue().app, venue().cookie, "POST", `/api/working-orders/${tabId}/adjustments`, {
-        submissionId: randomUUID(),
-        expectedRevision: await billRevisionOf(venue(), tabId),
-        expectedEdit: await inTx(venue(), (tx) => readBillEditState(tx, tabId)),
-        lineId: null,
-        reasonId: await inTx(venue(), (tx) => reasonIdOf(tx, REASONS.house)),
-        action: "discount_amount",
-        amount: "14.00",
-        note: null,
-      }),
-    );
+    ok(await billDiscount(tabId, "14.00"));
     await cancelDish(tabId, "Croquettes");
 
     expect(refusal(await cancelDishAnswer(tabId, "Octopus"))).toEqual(holdsGoodwill(tabId));
@@ -742,6 +727,17 @@ describe("a bill reopened after a refund that named a dish and left it on the bi
     } finally {
       sell(1);
     }
+  });
+
+  it("refuses cutting that dish below the refund, and allows a cut of another, while the clock reads before 28-10-2024", async () => {
+    const { tabId } = await reopenedAfterDishRefund();
+    const app = venue().appWith({ clock: clockAtIso("2024-10-27T12:00:00Z") });
+
+    expect(refusal(await discountDish(tabId, "Octopus", "18.00", app))).toEqual(
+      holdsGoodwill(tabId),
+    );
+    ok(await discountDish(tabId, "Croquettes", "1.00", app));
+    expect(await statusOf(venue(), tabId)).toBe("open");
   });
 
   it("gives away a dish the refund did not name", async () => {
