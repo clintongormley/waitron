@@ -2276,6 +2276,7 @@ describe("a Restaurant profile in its own zones", () => {
         dishes: 1,
         cents: 100,
         reason: "first",
+        alert: false,
         ...details,
       },
     ]);

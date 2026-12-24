@@ -113,7 +113,9 @@ files:
 - apps/till/src/state/staff-notices.ts
 - apps/till/src/guest-order-alert*.ts
 - apps/server/src/device-api*.ts
+- docs/superpowers/plans/2026-12-24-k-a2360-table-approval.md
 - apps/server/src/device-equipment-api.test.ts
+- apps/server/src/till-api.profile-zones.test.ts
 - apps/server/src/guest-approval*.ts
 - apps/server/src/till-table-routes.ts
 - apps/till/src/till-app*.ts

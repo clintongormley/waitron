@@ -1,3 +1,4 @@
+import { waitingTables } from "./guest-approval.js";
 // Side-effect only: keeps the codes this file throws reachable from it. See the note atop `errors.ts`.
 import "./errors.js";
 import { currentZoneDevice } from "./device-zones.js";
@@ -392,6 +393,7 @@ export function mountDeviceApi(root: Hono, deps: DeviceApiDeps, log: Logger): vo
       // even when this read changed nothing.
       const equipment = await deps.db.withWriteLock(async () => ({
         deviceId: device.deviceId,
+        waitingTables: await waitingTables(deps.db, device, arrived.wallMs),
         ...(await readDeviceEquipment(deps.db, device.deviceId)),
         ...(await deviceDrawer(deps.db, device.deviceId)),
       }));

@@ -14,6 +14,8 @@ import { Hono, type Context } from "hono";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  floorZones,
+  guestTableOrders,
   billPayments,
   deviceProfiles,
   devices,
@@ -65,6 +67,7 @@ import { mountPaymentsApi } from "./payments-api.js";
 import { deletePrinter } from "./printer-delete.js";
 import { requestFromBox } from "./request-from-box.js";
 import type { OwnedStaffNoticeSource } from "./staff-notices.js";
+import { createTable } from "./testing/live-table.js";
 import { provisionBillVenue, send, tabWith, type BillVenue } from "./testing/bill-venue.js";
 
 // Choosing equipment over HTTP: two tills A ("Bar") and B ("Terrace") on one profile, each with
@@ -167,6 +170,60 @@ beforeEach(async () => {
     startManagementSession(tx, { method: "password", personId: venue.adminId }),
   );
   managerCookie = `${MANAGEMENT_COOKIE}=${session.token}`;
+});
+
+it("routes waiting table labels to the assigned PIN screen and widens signed-in alerts at 90 seconds", async () => {
+  const { zoneId } = venue;
+  const { id: tableId } = await inTx((tx) => createTable(tx, { zoneId, label: "Garden 12" }));
+  const assign = (orderDeviceId: string | null) =>
+    suite.db.update(floorZones).set({ orderDeviceId }).where(eq(floorZones.id, zoneId));
+  await assign(a);
+  const phoneId = randomUUID();
+  const openedAt = Date.now();
+  await suite.db.insert(guestTableOrders).values({
+    submissionId: randomUUID(),
+    tableId,
+    phoneId,
+    dishes: 1,
+    cents: 100,
+    reason: "first",
+    pending: {
+      visit: { tableId, phoneId, partyId: null, openedAt, joinCount: 0, departureNumber: 0 },
+      body: {},
+      partyId: null,
+      details: {
+        arrivedAt: new Date(openedAt).toISOString(),
+        reasons: ["first"],
+        previous: { dishes: 0, cents: 0 },
+        guests: 2,
+        allergies: ["milk"],
+        lines: [],
+      },
+    },
+  });
+  const pin = async (cookie: string) =>
+    (await send(deviceApp, cookie.split("; ")[1]!, "GET", "/api/device/equipment")).json;
+  const signed = async (cookie: string, elapsed: number) => {
+    const app = venue.appAt({
+      ...venue.clock,
+      now: () => ({ ...venue.clock.now(), instant: new Date(openedAt + elapsed) }),
+    });
+    return (await send(app, cookie, "GET", "/api/tables/guest-orders")).json;
+  };
+  expect(await pin(venue.cookie)).toMatchObject({ waitingTables: ["Garden 12"] });
+  expect(await pin(venue.cookie2)).toMatchObject({ waitingTables: [] });
+  expect(await signed(venue.cookie, 0)).toMatchObject([{ alert: true }]);
+  expect(await signed(venue.cookie2, 89999)).toMatchObject([{ alert: false }]);
+  expect(await signed(venue.cookie2, 90000)).toMatchObject([{ alert: true }]);
+  await assign(null);
+  expect(await pin(venue.cookie)).toMatchObject({ waitingTables: [] });
+  expect(await signed(venue.cookie2, 90000)).toMatchObject([{ alert: true }]);
+  await assign(a);
+  await suite.db
+    .update(deviceProfiles)
+    .set({ capabilities: [] })
+    .where(eq(deviceProfiles.id, profileId));
+  expect(await pin(venue.cookie)).toMatchObject({ waitingTables: [] });
 });
 
 type Selection = "default" | { id: string };

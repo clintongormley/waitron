@@ -565,7 +565,7 @@ export function mountTillTableRoutes(
       return withTransaction(deps.db, async (tx) => {
         const scope = await readZoneScope(tx, device.deviceProfileId);
         return c.json(
-          (await tableGuestOrders(tx, deps.clock.now().instant)).filter((row) =>
+          (await tableGuestOrders(tx, deps.clock.now().instant, device.deviceId)).filter((row) =>
             inScope(scope, row.zoneId),
           ),
         );

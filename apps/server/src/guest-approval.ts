@@ -1,3 +1,5 @@
+import { VENUE_SERVICE } from "./modules.js";
+import type { DeviceBinding } from "./device-session.js";
 import { endedGuestVisit } from "./guest-visit.js";
 import { diningTables, floorZones, guestTableOrders, type Transaction } from "@waitron/db";
 import { sql, inArray, and, eq, or, isNotNull } from "drizzle-orm";
@@ -78,7 +80,33 @@ export async function closeEndedOrders(tx: Transaction, at: Date, tableId?: stri
   }
 }
 
-export async function tableGuestOrders(tx: Transaction, at: Date) {
+export async function waitingTables(tx: Transaction, device: DeviceBinding, now: number) {
+  if (device.formFactor !== "pos" || !device.capabilities.includes("take-orders")) return [];
+  const rows = await tx
+    .select({
+      table: diningTables.label,
+      zoneId: diningTables.zoneId,
+      pending: guestTableOrders.pending,
+    })
+    .from(guestTableOrders)
+    .innerJoin(diningTables, eq(diningTables.id, guestTableOrders.tableId))
+    .innerJoin(floorZones, eq(floorZones.id, diningTables.zoneId))
+    .where(and(isNotNull(guestTableOrders.pending), eq(floorZones.orderDeviceId, device.deviceId)))
+    .orderBy(sql`${guestTableOrders}.rowid`);
+  if (!rows.length) return [];
+  const { selectedZoneIds } = await VENUE_SERVICE.readDeviceZoneSelection(tx, device.deviceId);
+  const labels: string[] = [];
+  for (const { table, zoneId, pending } of rows)
+    if (
+      pending &&
+      selectedZoneIds.includes(zoneId) &&
+      !(await endedGuestVisit(tx, pending.visit, now))
+    )
+      labels.push(table);
+  return labels;
+}
+
+export async function tableGuestOrders(tx: Transaction, at: Date, deviceId?: string) {
   await closeEndedOrders(tx, at);
   const orders = guestTableOrders;
   const rows = await tx
@@ -86,6 +114,7 @@ export async function tableGuestOrders(tx: Transaction, at: Date) {
       submissionId: orders.submissionId,
       tableId: orders.tableId,
       zoneId: diningTables.zoneId,
+      orderDeviceId: floorZones.orderDeviceId,
       room: floorZones.name,
       table: diningTables.label,
       dishes: orders.dishes,
@@ -98,9 +127,20 @@ export async function tableGuestOrders(tx: Transaction, at: Date) {
     .innerJoin(floorZones, eq(floorZones.id, diningTables.zoneId))
     .where(or(isNotNull(orders.pending), eq(orders.reason, "declined")))
     .orderBy(sql`${orders}.rowid`);
-  return rows.map(({ pending, ...row }) =>
+  const selected =
+    deviceId && rows.length
+      ? (await VENUE_SERVICE.readDeviceZoneSelection(tx, deviceId)).selectedZoneIds
+      : [];
+  return rows.map(({ pending, orderDeviceId, ...row }) =>
     pending
-      ? { ...row, ...pending.details }
+      ? {
+          ...row,
+          ...pending.details,
+          alert:
+            selected.includes(row.zoneId) &&
+            (orderDeviceId === deviceId ||
+              at.getTime() - Date.parse(pending.details.arrivedAt) >= 90000),
+        }
       : {
           tableId: row.tableId,
           submissionId: row.submissionId,
