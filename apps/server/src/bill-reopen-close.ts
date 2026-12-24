@@ -71,7 +71,7 @@ import { hasInvoice } from "./sent-order-open.js";
 import { readReceiptCopies, receiptDocumentsOf } from "./receipt-version.js";
 import { filedOrCurrentOperationDescription } from "./sale-operation-description.js";
 import { requireEconomicWrite } from "./trading-admission.js";
-import type { DeviceRequestConfig, TradingContext } from "./trading-context.js";
+import type { DeviceRequestConfig, SaleOriginConfig, TradingContext } from "./trading-context.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 import { withTransactionUndone, withWriteUndone } from "./undone-write.js";
 import type { TillSaleDeps } from "./working-order-context.js";
@@ -710,7 +710,7 @@ const mayBeCharged = and(
 export async function refuseStoppingPendingPayment(
   tx: Transaction,
   deps: TillSaleDeps,
-  cfg: DeviceRequestConfig,
+  cfg: SaleOriginConfig,
   billId: string,
 ): Promise<void> {
   const paying = await tx
