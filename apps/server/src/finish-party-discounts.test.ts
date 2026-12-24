@@ -561,3 +561,27 @@ it("leaves only the Soup and then nothing to pay before payment with free Water 
     expect(toScale(await inTx(venue, (tx) => storedOrderTotal(tx, tabId)), 2)).toBe(left);
   }
 });
+
+it("refuses a booking payment above the remaining meal before quoting Sirloin", async () => {
+  const { main, quote } = await quoteFor(
+    await dailyBill(dbOf.db, 0, 0, "9.00", { dish: "comp", onlyServed: "Water", booking: "10.00" }),
+  );
+  expect(await quote(main)).toMatchObject({
+    code: "advance.exceeds_bill",
+    params: { advances: "10.00", mealTotal: "6.00" },
+  });
+});
+
+it("does not flag a free Daily as paid when Wine is paid", async () => {
+  const order = await menuQuote("comp", "30.00", 0);
+  const opening = await send(
+    order.app,
+    order.cookie,
+    "POST",
+    `/api/parties/${order.partyId}/finish`,
+    { ...order.body, submissionId: randomUUID() },
+  );
+  expect(opening.json).toMatchObject({ code: "party.unserved_dishes" });
+  const { dishes } = opening.json.params as { dishes: { lineId: string }[] };
+  expect(dishes.find((d) => d.lineId === order.main)).not.toHaveProperty("hadPaidMenu");
+});

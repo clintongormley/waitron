@@ -14,7 +14,6 @@ import { readBillFigures } from "./bill-payment-rows.js";
 import { reopenedMoneyAt } from "./reopened-bill-money.js";
 import { readBillAdvances } from "./bill-advances.js";
 import { changeSinceLastClose } from "./bill-reopen-change.js";
-import { holdsADish } from "./bill-reopen-close.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 import { previewReopenedBill } from "./bill-reopen.js";
 import { checkFreeItemPairing, hadPaidMenu, readFinishState } from "./finish-party-service.js";
@@ -83,8 +82,7 @@ export async function previewFinish(
         { kitchenTold: true },
       );
       const { due } = await readBillFigures(tx, billId, advances);
-      if (decimalToCents(due) < 0 && (await holdsADish(tx, billId)))
-        await changeSinceLastClose(tx, deps, cfg, billId);
+      if (decimalToCents(due) < 0) await changeSinceLastClose(tx, deps, cfg, billId);
       // A previous refund through a tender is missing from the original payments.
       const balance = -(await reopenedMoneyAt(tx, billId, due))!.owed;
       if (balance < total) throw new AppError("party.bill_outstanding", { partyId: args.partyId });

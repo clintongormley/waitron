@@ -1,3 +1,7 @@
+import { bookings } from "@waitron/bookings";
+import { issueBookingPayment, venueToday } from "./booked-party.js";
+import { takeOffBookingAdvance } from "../booking-advance-take-off.js";
+import { ALL_MODULES, enabledBookingPayments } from "../modules.js";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { expect } from "vitest";
@@ -24,6 +28,7 @@ import {
 import { specTillApp } from "./spec-till-app.js";
 
 export interface DailyOptions {
+  booking?: string;
   advance?: string;
   waters?: "1" | "2" | "group";
   bread?: boolean;
@@ -51,6 +56,7 @@ export async function dailyBill(
   bill: string | number,
   paid: string | null,
   {
+    booking,
     advance,
     waters = "1",
     bread = false,
@@ -67,7 +73,8 @@ export async function dailyBill(
   const { app, cookie, personId } = await specTillApp(spec);
   const ordinary = await addSpecDishesToFullMenu(spec);
   const drink = daily === "comp" ? "Red wine bottle" : "Water";
-  const table = await seatWithNoAllergies(venue, await venue.table(randomUUID()));
+  const tableId = await venue.table(randomUUID());
+  const table = await seatWithNoAllergies(venue, tableId);
   const { partyId, tabId } = table;
   if (waterAt21)
     await inTx(venue, async (tx) => {
@@ -143,6 +150,36 @@ export async function dailyBill(
         { ...command, submissionId: randomUUID() },
       ),
     );
+  if (booking) {
+    const day = venueToday();
+    const [row] = await inTx(venue, (tx) =>
+      tx
+        .insert(bookings)
+        .values({
+          bookingDate: day,
+          bookingTime: "21:00",
+          partySize: 40,
+          contactName: "Acme SL",
+          tableId,
+          createdBy: personId,
+        })
+        .returning({ id: bookings.id }),
+    );
+    const advanceSaleId = await issueBookingPayment(
+      { venue: { ...venue, adminId: personId } },
+      { bookingId: row!.id, tableId, day },
+      { invoice: "ticket", amount: booking },
+    );
+    await inTx(venue, (tx) =>
+      takeOffBookingAdvance(
+        tx,
+        { ...specDeps(spec), bookingPayments: enabledBookingPayments(ALL_MODULES) },
+        venue.cfg,
+        { workingOrderId: tabId, advanceSaleId, submissionId: randomUUID() },
+        venue.operator,
+      ),
+    );
+  }
   if (advance) {
     const payment = await send(app, cookie, "POST", `/api/working-orders/${tabId}/payments`, {
       expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, tabId)),
