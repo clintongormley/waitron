@@ -427,7 +427,7 @@ describe("your profile", () => {
     expect(api.changePassword).toHaveBeenCalledWith({ password: "replacement password" });
     await expectNoA11yViolations(host);
   });
-  it("labels a passkey by its provider, or Passkey N when the provider is unknown", async () => {
+  it("labels a passkey by its provider, or a localised number when the provider is unknown", async () => {
     const { el, api } = await mount();
     const profile = await api.getProfile();
     Object.assign(el, {
@@ -448,11 +448,11 @@ describe("your profile", () => {
     expect(getComputedStyle(key).fontWeight).toBe(getComputedStyle(value).fontWeight);
     expect(getComputedStyle(key).color).toBe(getComputedStyle(value).color);
     expect(labels[0]).toContain("iCloud Keychain");
-    expect(labels[1]).toContain("Passkey 2");
+    expect(labels[1]).toContain("Llave de acceso 2");
     const buttons = [...el.shadowRoot!.querySelectorAll("[data-test=remove-passkey]")];
     expect(buttons.map((button) => button.getAttribute("aria-label"))).toEqual([
       t("profile.remove_passkey_name").replace("{name}", "iCloud Keychain"),
-      t("profile.remove_passkey_name").replace("{name}", "Passkey 2"),
+      t("profile.remove_passkey_name").replace("{name}", "Llave de acceso 2"),
     ]);
   });
   it("names a passkey's Remove button by a name holding a replacement pattern as written", async () => {
