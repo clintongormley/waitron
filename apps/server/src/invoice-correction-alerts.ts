@@ -68,7 +68,7 @@ function dueCorrections(db: Transaction, cutoff: string) {
     .having(sql`${completedSince} < ${cutoff}`);
 }
 
-/** Open corrections whose completed refunds add up to their amount, none pending. */
+/** Open corrections whose completed refunds add up to at least their amount, none pending. */
 async function settledCorrections(db: Transaction): Promise<string[]> {
   const legs = (state: "completed" | "pending") => sql`from ${invoiceCorrectionRefunds} l
     join ${refunds} r on r.id = l.tender_refund_id and r.state = ${state}
@@ -76,7 +76,7 @@ async function settledCorrections(db: Transaction): Promise<string[]> {
   const { rows } = await db.execute<{ id: string }>(sql`select c.id from ${invoiceCorrections} c
     where c.state = 'open'
       and not exists (select 1 ${legs("pending")})
-      and c.gross = (select coalesce(sum(r.applied_amount), 0) ${legs("completed")})
+      and c.gross <= (select coalesce(sum(r.applied_amount), 0) ${legs("completed")})
     order by c.created_at, c.id`);
   return rows.map((row) => row.id);
 }
@@ -164,7 +164,7 @@ export async function fileCorrectionAutomatically(
 ): Promise<boolean> {
   const row = await readCorrectionRow(deps.db, correctionId);
   const { completed, pendingRefundId } = await readCorrectionMoney(deps.db, correctionId);
-  if (row.state !== "open" || pendingRefundId !== null || completed !== row.gross) return false;
+  if (row.state !== "open" || pendingRefundId !== null || completed < row.gross) return false;
   // Only the reopened bill's close may file its advance and bill corrections together.
   const advance = await billOfAdvance(deps.db, row.originalSaleId);
   const cfg = { ...deps.cfg, origin: storedDeviceOrigin(row) };
@@ -228,7 +228,7 @@ export async function fileCorrectionAutomatically(
   const refused = refusal;
   await withTransaction(deps.db, async (tx) => {
     if ((await readCorrectionRow(tx, correctionId)).state === "open")
-      await recordFilingRefusal(tx, row, refused, deps.clock.now().instant);
+      await recordFilingRefusal(tx, row, completed, refused, deps.clock.now().instant);
   });
   return false;
 }

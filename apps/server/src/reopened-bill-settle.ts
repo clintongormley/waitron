@@ -137,8 +137,8 @@ async function reportRefusedClose(
   for (const { advanceCorrectionId: id } of await waitingAdvanceCorrections(tx, billId)) {
     const row = await readCorrectionRow(tx, id);
     const { completed, pendingRefundId } = await readCorrectionMoney(tx, id);
-    if (pendingRefundId === null && completed === row.gross)
-      await recordFilingRefusal(tx, row, refused, deps.clock.now().instant);
+    if (pendingRefundId === null && completed >= row.gross)
+      await recordFilingRefusal(tx, row, completed, refused, deps.clock.now().instant);
   }
   if (refused instanceof IssuanceRefusal)
     await recordIncidentOnce(tx, {
@@ -153,6 +153,8 @@ async function reportRefusedClose(
 export function recordFilingRefusal(
   tx: Transaction,
   row: InvoiceCorrectionRow,
+  /** What its completed refunds gave back, in cents. */
+  back: number,
   refused: AppError,
   detectedAt: Date,
 ) {
@@ -162,7 +164,7 @@ export function recordFilingRefusal(
     error: new AppError("invoice_correction.filing_refused", {
       correctionId: row.id,
       saleId: row.originalSaleId,
-      moneyBack: centsToDecimal(row.gross),
+      moneyBack: centsToDecimal(back),
       refusal: refused.code,
     }),
     severity: "error",

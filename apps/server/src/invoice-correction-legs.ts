@@ -314,12 +314,13 @@ export interface CorrectionRead {
   fileableChecked?: true;
 }
 
-/** The cents of `correction` neither given back nor pending. */
+/** The cents of `correction` neither given back nor pending; 0 once its refunds pass what the first
+ * one asked, as an advance's on a reopened bill can. */
 export function correctionLeft(
   correction: Pick<InvoiceCorrectionRow, "gross">,
   money: CorrectionMoney,
 ): number {
-  return correction.gross - money.completed - money.pending;
+  return Math.max(0, correction.gross - money.completed - money.pending);
 }
 
 /** The id of the sale's open correction, if it has one. */
