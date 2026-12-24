@@ -139,7 +139,7 @@ export async function undeliveredDocument(
     open.surface === "table" &&
     !open.found &&
     actions.activeTabId !== open.billId &&
-    !(await closesTable);
+    (!(await closesTable) || Boolean(actions.activeTabId));
   if (api !== actions.api || operatorSession !== actions.operatorSession) return {};
   if (ticket === null || moved) return { why };
   const saleId = open.found?.receiptListed?.saleId ?? did.saleId;

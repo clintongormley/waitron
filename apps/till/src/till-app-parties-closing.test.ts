@@ -2116,7 +2116,10 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       await expect.poll(() => atTheTop(el)).toBe("Refunded €7.80 in cash.");
     });
 
-    it("opens the corrected receipt that went no way, though the table closes first", async () => {
+    it.each([
+      ["opens the corrected receipt that went no way, though the table closes first", false],
+      ["says at the top that the receipt went no way once another table is open", true],
+    ])("%s", async (_, another) => {
       let read!: () => void;
       const getFiledTicket = vi.fn(
         () => new Promise((resolve) => (read = () => resolve(saleResult))),
@@ -2125,14 +2128,19 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       await choose(el, true);
       await giveBackOverpaid(el);
       await expectClosed(el);
+      if (another) {
+        emit(floor(el)!, "open-table", { tableId: "t7", seated: true });
+        await expect.poll(() => tableOrder(el)).not.toBeNull();
+      }
       read();
       const said = () =>
         el
           .shadowRoot!.querySelector("till-settlement-document-dialog")
           ?.shadowRoot!.querySelector("[data-refund-outcome]:has(+ [data-undelivered])")
           ?.textContent!.trim();
-      await expect.poll(said).toBe("Refunded €7.80 in cash.");
-      expect(atTheTop(el)).toBe("");
+      const did = "Refunded €7.80 in cash.";
+      const shown = another ? [undefined, `${did} Receipt could not print`] : [did, ""];
+      await expect.poll(() => [said(), atTheTop(el)]).toEqual(shown);
     });
 
     it("offers less on a device that may not give money back to the payment on account", async () => {
