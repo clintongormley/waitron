@@ -1275,6 +1275,7 @@ it("reports only the area's live menu and availability without taking the write 
   });
   const table = "/_order/t/" + visitor.code;
   const entry = await ask(app, table + "?ignored");
+  expect(entry.headers.get("x-robots-tag")).toBe("noindex");
   expect(entry.status).toBe(200);
   expect(entry.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
   expect(entry.headers.get("referrer-policy")).toBe("no-referrer");
@@ -2043,6 +2044,15 @@ it("guest calls request the bill once and still reach a waiter after payment", a
   }
 });
 
+it("limits reads to 30 per minute for each order key", async () => {
+  const { app } = await collectionApp();
+  const read = (key = "correct") =>
+    app.request("/_order/api/order", { headers: { Authorization: "Bearer " + key } });
+  for (let i = 0; i < 30; i++) expect((await read()).status).toBe(200);
+  expect((await read()).status).toBe(429);
+  expect((await read("old")).status).toBe(410);
+});
+
 it("serves the private order only with a bearer key and never caches it", async () => {
   const { app } = await collectionApp();
   const url = "/_order/api/order";
@@ -2064,6 +2074,7 @@ it("names the venue on a payment return without embedding the dishes", async () 
   const { app } = await collectionApp({ name: "Sunny terrace" });
   expect(await (await ask(app, "/_order/collect")).text()).toContain("Soup");
   const response = await ask(app, "/_order/back/" + crypto.randomUUID());
+  expect(response.headers.get("x-robots-tag")).toBe("noindex");
   expect(response.status).toBe(200);
   const html = await response.text();
   expect(html).toContain("<title>Sunny terrace</title>");
@@ -2092,6 +2103,7 @@ it("serves the collection page for an emailed order without disclosing the key",
   expect((await ask(await make(), url)).status).toBe(404);
   expect((await ask(app, url + "/extra")).status).toBe(404);
   const page = await ask(app, url);
+  expect(page.headers.get("x-robots-tag")).toBe("noindex");
   expect(page.status).toBe(200);
   expect(page.headers.get("referrer-policy")).toBe("no-referrer");
   expect(page.headers.get("cache-control")).toBe("no-store");

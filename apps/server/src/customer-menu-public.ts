@@ -357,6 +357,7 @@ export function createCustomerMenuApp(
           "Cache-Control": cache,
           "X-Content-Type-Options": "nosniff",
           ...((table || collect || returning || orderLink) && {
+            ...((table || returning || orderLink) && { "X-Robots-Tag": "noindex" }),
             "Referrer-Policy": "no-referrer",
             "Content-Security-Policy":
               "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
@@ -545,14 +546,14 @@ export function createCustomerMenuApp(
         if (refresh || call || readOrder) {
           const pass = token;
           if (!pass) return c.json({ error: { code: "pass.invalid", params: {} } }, 401);
+          const wait = waitForPass(pass, !call);
+          if (wait) return busy(wait);
           if (readOrder) {
             const result = await readOrder(pass, c.req.header("Accept-Language"));
             if ("error" in result)
               return c.json({ error: { code: result.error, params: {} } }, result.status);
             return reply(JSON.stringify(result.order), "application/json", "no-store");
           }
-          const wait = waitForPass(pass, !call);
-          if (wait) return busy(wait);
           const language = c.req.header("Accept-Language");
           let result;
           if (call) {

@@ -1616,14 +1616,25 @@ async function orderState(id: string) {
   return row!.status;
 }
 
+async function contact(id: string) {
+  return venue.db
+    .select({ name: collectionSchedule.name, email: collectionSchedule.email })
+    .from(collectionSchedule)
+    .where(eq(collectionSchedule.orderId, id));
+}
+
 it("expires only scheduled collections when the phone never starts payment", async () => {
   const other = await customerOrder();
   const { deadline, workingOrderId } = await scheduledOrder();
   const sweep = (at: number) => inTx(venue, (tx) => abandonExpiredOrders(tx, new Date(at)));
   await sweep(deadline - 1);
   expect(await orderState(workingOrderId)).toBe("open");
+  expect(await contact(workingOrderId)).toEqual([
+    { name: "Guest", email: expect.stringContaining("@") },
+  ]);
   await sweep(deadline);
   expect(await orderState(workingOrderId)).toBe("abandoned");
+  expect(await contact(workingOrderId)).toEqual([{ name: "", email: "" }]);
   expect(await orderState(other.workingOrderId)).toBe("open");
 });
 
@@ -1804,6 +1815,7 @@ it("binds Pay and Stop to the collection key even when two orders use the same s
   expect(await orderState(a.workingOrderId)).toBe("open");
   expect(await write(first, leave, origin)).toMatchObject({ payment: { state: "stopped" } });
   expect(await orderState(a.workingOrderId)).toBe("abandoned");
+  expect(await contact(a.workingOrderId)).toEqual([{ name: "", email: "" }]);
   expect(await orderState(b.workingOrderId)).toBe("open");
 });
 
