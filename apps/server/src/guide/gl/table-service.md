@@ -610,7 +610,7 @@ conta non teña factura ou unha vez que a factura da conta desconte ese pagament
 
 Escolle **Devolve** co importe que aparece. Se non podes autorizar devolucións, unha persoa
 supervisora ou responsable introduce o seu PIN. Se devolves o diñeiro en efectivo, entrégallo ao
-cliente cando a pantalla de resultado cho indique.
+cliente cando abra o caixón.
 
 Co botón ou xesto de retroceso do navegador podes saír da solicitude de autorización e volver
 á devolución co mesmo importe e motivo.

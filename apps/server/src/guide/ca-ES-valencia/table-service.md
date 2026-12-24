@@ -538,8 +538,8 @@ Mentre el compte no té factura, o una vegada que la seua factura ha descomptat 
 [Retorna diners des d’un tiquet](table-service.md#give-money-back) en eixe tiquet o factura.
 
 Tria **Retorna** amb l’import que es mostra. Si no pots aprovar devolucions, un responsable o
-encarregat introduïx el seu PIN. En una devolució en efectiu, dona els diners al client quan el
-resultat t’ho indique.
+encarregat introduïx el seu PIN. En una devolució en efectiu, dona els diners al client quan
+s’òbriga el calaix.
 
 Utilitza el botó o el gest Enrere del navegador per a eixir de la sol·licitud d’aprovació i tornar
 al mateix import i motiu.

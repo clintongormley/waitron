@@ -538,8 +538,8 @@ payment that has a receipt or invoice of its own opens [Refund from a receipt](t
 on that receipt or invoice instead.
 
 Choose **Refund** with the amount shown. If you cannot approve refunds yourself, a supervisor or
-manager enters their PIN. For a cash refund, hand the money to the guest when the result tells you
-to do so.
+manager enters their PIN. For a cash refund, hand the money to the guest when the drawer
+opens.
 
 Use your browser’s Back button or back gesture to leave the approval prompt and return to the
 same refund amount and reason.

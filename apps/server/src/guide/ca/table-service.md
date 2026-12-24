@@ -531,8 +531,7 @@ pagament amb tiquet o factura propis obre [Retorna diners des d’un tiquet](tab
 en aquell tiquet o factura.
 
 Tria **Retorna** amb l’import que es mostra. Si no pots autoritzar devolucions, demana a un responsable o
-encarregat que introdueixi el seu PIN. Per a una devolució en efectiu, dona els diners al client quan el resultat t’indiqui
-que ho facis.
+encarregat que introdueixi el seu PIN. Per a una devolució en efectiu, dona els diners al client quan s’obri el calaix.
 
 Fes servir el botó o el gest de tornar enrere del navegador per sortir de la sol·licitud d’autorització i tornar a
 l’import i el motiu de devolució que havies triat.

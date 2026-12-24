@@ -562,8 +562,8 @@ junto a un pago que tiene su propio ticket o factura abre [Devolución desde un 
 en ese ticket o factura.
 
 Elige **Devolver** con el importe mostrado. Si no puedes aprobar devoluciones, un supervisor o
-encargado introduce su PIN. En una devolución en efectivo, entrega el dinero al cliente cuando el
-resultado te lo indique.
+encargado introduce su PIN. En una devolución en efectivo, entrega el dinero al cliente cuando se
+abra el cajón.
 
 Usa el botón o el gesto Atrás del navegador para salir de la aprobación y volver al mismo importe y
 motivo.
