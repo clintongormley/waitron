@@ -2151,6 +2151,9 @@ También puedes aceptar otro pago en su lugar. Si el cliente paga en efectivo y 
 sin respuesta, pulsa **Comprobar de nuevo** en **Pagado** para consultar el cobro original.
 Si se completan los dos cobros, devuelve el exceso.
 
+Si ves **Pago en línea en curso** y el cliente prefiere pagar en efectivo, elige **Cancelar cobro**.
+El pago en línea aún puede completarse. Cobra en efectivo solo cuando ese importe vuelva a aparecer en **Queda por pagar**.
+
 Si el cliente cambia de idea mientras el lector espera la tarjeta, prueba **Cancelar cobro**.
 Si la caja te pide que canceles en el lector, hazlo allí. Espera a que la caja confirme que no se
 ha cobrado nada antes de volver a cobrar. Si ya se ha cobrado la tarjeta, la caja muestra el cobro

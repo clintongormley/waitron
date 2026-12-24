@@ -2236,6 +2236,9 @@ Tamén podes cobrar outro pagamento en substitución do primeiro. Se o cliente p
 e aínda non hai resposta da tarxeta, escolle **Comproba de novo** en **Pagado** para consultar
 o pagamento orixinal con tarxeta. Se se cobran os dous, devolve o que se pagou de máis.
 
+Se ves **Pagamento en liña en curso** e o cliente prefire pagar en efectivo, escolle **Cancela o pagamento**.
+O pagamento en liña aínda se pode completar. Cobra en efectivo só cando ese importe volva aparecer en **Por pagar**.
+
 Se o cliente cambia de idea mentres o lector agarda pola tarxeta, proba con **Cancela o pagamento**.
 Se o punto de venda che pide que canceles no lector, faino alí. Antes de tentalo de novo, agarda
 a que o punto de venda confirme que non se cobrou nada. Se se fixo o cargo na tarxeta, o punto
