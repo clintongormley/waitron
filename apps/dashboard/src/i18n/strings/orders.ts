@@ -4,6 +4,7 @@ export const catalanOrders = {
   "orders.detail.unanswered": "El servidor no ha respost.",
   "orders.detail.refund_payment": "Retorna un pagament",
   "orders.detail.refund_card": "Retorna {amount}",
+  "orders.detail.tip_title": "Retorna {amount} de propina a {bill}",
   "orders.detail.overpaid_title": "Retorna {amount} pagats de més a {bill}",
   "orders.detail.keep_tip": "Conserva {amount} com a propina",
   "orders.detail.lines": "Articles",
@@ -213,6 +214,7 @@ export const catalanOrders = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianOrders = {
+  "orders.detail.tip_title": "Retorna {amount} de propina en {bill}",
   "orders.detail.overpaid_title": "Retorna {amount} pagats de més en {bill}",
   "orders.detail.departure": "Se n’han anat sense pagar",
   "orders.detail.delivery_late_check": "Pot ser que la factura ja haja arribat al client.",

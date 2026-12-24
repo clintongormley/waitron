@@ -1236,7 +1236,7 @@ describe("a failed read of one of the lists on Check card payments", () => {
       TENDER,
       { ...TENDER, id: "tr-2", workingOrderId: null, saleId: "sale-2" },
     ]);
-    const el = await mount(api);
+    const el = await mount(api, { canViewReport: true });
     for (const { shown, row } of LISTS)
       expect(q(el, shown)?.querySelector("a")?.pathname, shown).toBe(
         "/orders/order/" + encodeURIComponent(row.workingOrderId),
@@ -1244,6 +1244,15 @@ describe("a failed read of one of the lists on Check card payments", () => {
     expect(q(el, "[data-test=tender-refund-tr-2] a")?.getAttribute("href")).toBe(
       "/orders/order/sale-2",
     );
+    expect(getComputedStyle(q(el, "[data-test=tender-refund-tr-2] a")!).fontWeight).toBe("400");
+  });
+
+  it("keeps the payment references as text without report access", async () => {
+    const el = await mount(listsApi({}), { canViewReport: false });
+    for (const { shown } of LISTS) {
+      expect(q(el, shown)?.textContent?.trim()).toBeTruthy();
+      expect(q(el, shown)?.querySelector("a"), shown).toBeNull();
+    }
   });
 
   const panels = (el: PaymentsScreen) => [

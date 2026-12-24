@@ -72,7 +72,7 @@ export function refundFields(
     ...fields,
     target: selected,
     title: (bill: string) =>
-      label(tip ? "orders.detail.refund_card" : "orders.detail.overpaid_title", {
+      label(tip ? "orders.detail.tip_title" : "orders.detail.overpaid_title", {
         amount: formatMoney(selected.amount, currentLocale()),
         bill,
       }),
@@ -255,8 +255,11 @@ export function history(balance: OrderMoney) {
       ${ui.paymentHistory(balance, currentLocale(), balance.timeZone, {
         payment: (_, __, row) => html`<li>${row}</li>`,
         refund: (_, __, row) => html`<li>${row}</li>`,
-        refundNote: ({ reason }) =>
-          reason && reason !== en["sales.overpaid"] && reason !== es["sales.overpaid"]
+        refundNote: ({ reason, keptTipAmount }) =>
+          !keptTipAmount &&
+          reason &&
+          reason !== en["sales.overpaid"] &&
+          reason !== es["sales.overpaid"]
             ? `${t("payments.bill.refund_reason")}: ${reason}`
             : "",
       })}

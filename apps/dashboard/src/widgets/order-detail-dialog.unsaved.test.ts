@@ -434,7 +434,7 @@ it("validates on press and keeps the requested amount while sending only the car
 
 it("returns only the kept part of a card tip, leaving the ordinary tip alone", async () => {
   const { root, refundOrderOverpayment } = await openCardRefund("reader", false, true);
-  expect(root.querySelectorAll("wt-dialog")[1]?.heading).toContain("Refund €5.00");
+  expect(root.querySelectorAll("wt-dialog")[1]?.heading).toBe("Refund €5.00 tip on Bill 2");
   expect(root.textContent).toContain("Reason: Tip");
   root.querySelector<HTMLElement>("[data-send-card]")!.click();
   await expect
@@ -451,6 +451,58 @@ it("returns only the kept part of a card tip, leaving the ordinary tip alone", a
         },
       ],
     ]);
+});
+
+it("shows the remaining tip after a partial refund without repeating the saved reason", async () => {
+  const { root, el, balance, refundOrderOverpayment } = await openCardRefund("reader", false, true);
+  root
+    .querySelector("wt-price-input")!
+    .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "2.00" } }));
+  await el.updateComplete;
+  const payment = balance.payments[0]!;
+  const complete = refundOrderOverpayment.getMockImplementation()!;
+  refundOrderOverpayment.mockImplementationOnce(async () => {
+    Object.assign(payment, {
+      tip: "5.00",
+      refunds: [
+        {
+          state: "completed",
+          reason: "Tip",
+          appliedAmount: "0.00",
+          tipAmount: "2.00",
+          keptTipAmount: "2.00",
+          createdAt: payment.createdAt,
+          completedAt: payment.createdAt,
+        },
+      ],
+    });
+    balance.tips = "3.00";
+    Object.assign(balance.refundDestinations, {
+      keptTip: ["cash", "card"].map((method) => ({
+        method,
+        paymentId: "p",
+        available: true,
+        maximum: "3.00",
+      })),
+    });
+    return complete();
+  });
+  root.querySelector<HTMLElement>("[data-send-card]")!.click();
+  await expect
+    .poll(() => root.querySelector("[data-refund-card]")?.textContent?.trim())
+    .toBe("Refund €3.00");
+  expect(refundOrderOverpayment).toHaveBeenCalledWith(
+    "bill-1",
+    "p",
+    expect.objectContaining({ tipAmount: "2.00" }),
+  );
+  const history = root.querySelector(".payments")!.textContent!.replace(/\s+/g, " ");
+  const row = [...root.querySelectorAll("wt-menu-row")].find(
+    (item) => item.label === "Tip refunded to the card",
+  );
+  expect(row?.value).toBe("−€2.00");
+  expect(history).toMatch(/Tip\s*€3.00/);
+  expect(row?.description).not.toContain("Reason:");
 });
 
 it("stops a tip refund if sign-in reveals an equal overpayment instead", async () => {

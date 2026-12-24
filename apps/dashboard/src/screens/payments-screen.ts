@@ -204,6 +204,7 @@ export class PaymentsScreen extends LitElement {
 
   @property({ attribute: false }) permissionContinuation?: DashboardPermissionContinuation;
   /** Without it the checks surface reads and draws the stuck refunds alone. */
+  @property({ attribute: false }) canViewReport = false;
   @property({ attribute: false }) canManageHardware = true;
 
   @property({ attribute: false }) panels: readonly CardProviderPanel[] = CARD_PROVIDER_PANELS;
@@ -1368,6 +1369,7 @@ export class PaymentsScreen extends LitElement {
   }
 
   #billLink(id: string, text: string) {
+    if (!this.canViewReport) return text;
     return html`<a href=${orderDetailPath(this.#url, "orders", id)}>${text}</a>`;
   }
 
@@ -1588,9 +1590,9 @@ export class PaymentsScreen extends LitElement {
     return row.settledAt ? `${order} · ${formatAlertTime(row.settledAt)}` : order;
   }
 
-  #heldOrderLine(row: HeldPaymentRow): TemplateResult {
+  #heldOrderLine(row: HeldPaymentRow, link = false): TemplateResult {
     return html`<p class="stuck-order">
-      ${this.#billLink(row.workingOrderId, this.#heldOrder(row))}${
+      ${link ? this.#billLink(row.workingOrderId, this.#heldOrder(row)) : this.#heldOrder(row)}${
         row.settledAt
           ? html` · <time datetime=${row.settledAt}>${formatAlertTime(row.settledAt)}</time>`
           : nothing
@@ -1602,7 +1604,7 @@ export class PaymentsScreen extends LitElement {
     const order = this.#heldOrderAndTime(row);
     return html`<li class="stuck" data-test=${`held-payment-${row.paymentId}`}>
       <div class="stuck-body">
-        ${this.#heldOrderLine(row)}
+        ${this.#heldOrderLine(row, true)}
         <p class="held-amounts">
           ${fill("payments.held.amounts", {
             amount: formatMoney(row.amount, currentLocale()),

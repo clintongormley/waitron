@@ -9,6 +9,7 @@ export const galicianOrders = {
   "orders.detail.unanswered": "O servidor non respondeu.",
   "orders.detail.refund_payment": "Devolve un pagamento",
   "orders.detail.refund_card": "Devolve {amount}",
+  "orders.detail.tip_title": "Devolve {amount} de propina · {bill}",
   "orders.detail.overpaid_title": "Devolve {amount} que se pagaron de máis · {bill}",
   "orders.detail.keep_tip": "Deixa {amount} de propina",
   "orders.detail.lines": "Artigos",

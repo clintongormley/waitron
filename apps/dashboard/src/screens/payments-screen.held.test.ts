@@ -81,6 +81,7 @@ async function mount(api = stubApi()): Promise<PaymentsScreen> {
   const { el } = await mountWidget<PaymentsScreen>("dashboard-payments-screen", {
     api,
     request: vi.fn() as unknown as PaymentsScreen["request"],
+    canViewReport: true,
     panels: PANELS,
     surface: "checks",
   });
@@ -344,6 +345,7 @@ describe("the Record what was done dialog", () => {
     expect(line.textContent!.replace(/\s+/g, " ").trim()).toBe(
       `Order 57 · ${formatAlertTime("2026-07-01T19:40:00.000Z")}`,
     );
+    expect(line.querySelector("a")).toBeNull();
     const time = line.querySelector("time")!;
     expect(time.getAttribute("datetime")).toBe("2026-07-01T19:40:00.000Z");
     expect(time.textContent!.trim()).toBe(formatAlertTime("2026-07-01T19:40:00.000Z"));
