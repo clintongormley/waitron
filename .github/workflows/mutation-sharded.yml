@@ -46,7 +46,7 @@ jobs:
     with:
       package: ${{ inputs.package }}
       browser: ${{ inputs.browser }}
-      minutes: ${{ inputs.package == 'ui-core' && matrix.shard <= 2 && 50 || inputs.minutes }}
+      minutes: ${{ inputs.minutes }}
       shard: ${{ matrix.shard }}
       total: ${{ strategy['job-total'] }}
       hosted_group: ${{ fromJSON(inputs.groups)[inputs.max_parallel][matrix.shard] }}

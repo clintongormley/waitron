@@ -63,3 +63,5 @@ The tarball carries the repository's existing `LICENSE` and `LICENSE-GRANTS.md`
 under `dist/`. This extraction does not change their terms.
 
 Waitron publishes a private `@waitron-io/ui-core@0.2.<workflow run number>` release after a main push changes this package. The [release guide](../../docs/developers/shared-ui-preparation.md) explains the checks and local inspection. The source package keeps its workspace version; Cloud owns dependency updates and portal qualification.
+
+When you change shared date formatting for Cloud, include a change in `packages/ui-core` so the change triggers publication.

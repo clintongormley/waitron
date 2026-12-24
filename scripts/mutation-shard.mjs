@@ -47,7 +47,7 @@ export const HEAVY_FILES = {
     "src/navigation-guard.ts": 2,
     "src/popup-helpers.ts": 2,
   },
-  "ui-core": { "src/icon-button.ts": 2 },
+  "ui-core": {},
   shared: { "src/set-menu-grouping.ts": 3 },
 };
 
@@ -77,7 +77,6 @@ const UI_RANGE_START_MARKERS = {
   ],
   "src/components/wt-step-sheet.ts": [[0, "  #takeOver("]],
   "src/floor-map-caption.ts": [[0, "export type NameBeside ="]],
-  "src/icon-button.ts": [[0, "function forget("]],
   "src/navigation-guard.ts": [[0, "  private read("]],
   "src/popup-helpers.ts": [[0, "export function setPopupPosition("]],
 };
@@ -150,7 +149,7 @@ export function shardFiles(pkg, shard, total, root = REPO_ROOT) {
     .sort()
     .flatMap((path) => {
       const lines = readFileSync(join(packageDir, path), "utf8").split("\n");
-      const markers = pkg === "ui" || pkg === "ui-core" ? (UI_RANGE_START_MARKERS[path] ?? []) : [];
+      const markers = pkg === "ui" ? (UI_RANGE_START_MARKERS[path] ?? []) : [];
       const rangeStarts = new Map();
       for (const [range, marker] of markers)
         rangeStarts.set(range, [

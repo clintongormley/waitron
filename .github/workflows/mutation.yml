@@ -83,7 +83,7 @@ jobs:
     with:
       groups: ${{ needs.select.outputs.groups }}
       package: ui-core
-      shards: "[1, 2, 3, 4, 5, 6, 7, 8]"
+      shards: "[1, 2, 3, 4, 5, 6]"
       browser: true
       minutes: 25
       max_parallel: 1

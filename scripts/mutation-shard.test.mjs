@@ -319,7 +319,7 @@ describe("HEAVY_FILES", () => {
         "src/navigation-guard.ts": 2,
         "src/popup-helpers.ts": 2,
       },
-      "ui-core": { "src/icon-button.ts": 2 },
+      "ui-core": {},
       shared: { "src/set-menu-grouping.ts": 3 },
     });
   });
@@ -404,7 +404,6 @@ describe("shardFiles", () => {
   const rowActions = "src/components/wt-row-actions.ts";
   const stepSheet = "src/components/wt-step-sheet.ts";
   const floorMapCaption = "src/floor-map-caption.ts";
-  const iconButton = "src/icon-button.ts";
   const navigationGuard = "src/navigation-guard.ts";
   const popupHelpers = "src/popup-helpers.ts";
 
@@ -564,25 +563,11 @@ describe("shardFiles", () => {
     );
   });
 
-  function iconFixture(source) {
-    const dir = fixturePackage([`packages/ui-core/${iconButton}`], source);
-    writeFileSync(
-      join(dir, "packages/ui-core/stryker.config.json"),
-      JSON.stringify({ mutate: ["src/**/*.ts"] }),
-    );
-    return dir;
-  }
-
-  it("gives each icon button range its own ui-core shard", () => {
-    const dir = iconFixture("line\n".repeat(49) + "function forget(\n" + "line\n".repeat(69));
-    expect(shardFilesOf("ui-core", 1, 2, dir)).toEqual([`${iconButton}:1-49`]);
-    expect(shardFilesOf("ui-core", 2, 2, dir)).toEqual([`${iconButton}:50-120`]);
-  });
-
   it("refuses a range marker that matches no line, naming the file and the marker", () => {
-    const dir = iconFixture("line\n".repeat(119));
-    expect(() => shardFilesOf("ui-core", 1, 100, dir)).toThrow(
-      'src/icon-button.ts: range marker "function forget(" matches no line; it must match exactly one line',
+    const dir = uiFixture([]);
+    writeFileSync(join(dir, "packages", "ui", navigationGuard), "line\n".repeat(119));
+    expect(() => shardFilesOf("ui", 1, 100, dir)).toThrow(
+      'src/navigation-guard.ts: range marker "  private read(" matches no line; it must match exactly one line',
     );
   });
 
@@ -660,6 +645,10 @@ for (const pkg of mutationCallers(
     it("covers every mutate-eligible file exactly once — whole, or as ranges for a split file", () => {
       const config = JSON.parse(readFileSync(join(packageDir(pkg), "stryker.config.json"), "utf8"));
       const collected = shardsOf().flat();
+      if (pkg === "ui-core") {
+        const iconButton = "src/icon-button.ts";
+        expect(collected.filter((target) => fileOf(target) === iconButton)).toEqual([iconButton]);
+      }
       expect([...new Set(collected.map(fileOf))].sort()).toEqual(
         mutateFiles(packageDir(pkg), config.mutate),
       );

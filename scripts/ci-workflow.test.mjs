@@ -508,7 +508,7 @@ describe("disposable server routing", () => {
     for (const [pkg, count, released, cap] of [
       ["ui", 74, 11, 7],
       ["db", 28, 3, 2],
-      ["ui-core", 8, 2, 1],
+      ["ui-core", 6, 2, 1],
     ]) {
       const caller = root[`mutation-${pkg}`];
       expect(caller.name).toBeUndefined();
@@ -533,7 +533,7 @@ describe("disposable server routing", () => {
           total: count,
           hosted_group: number % cap,
           browser: inputs.browser,
-          minutes: pkg === "ui-core" && number <= 2 ? 50 : inputs.minutes,
+          minutes: inputs.minutes,
         });
         const child = { ...context, inputs: args };
         const group = (job) => expressionValue(job.concurrency.group, child);
@@ -3714,7 +3714,7 @@ describe("the test shards", () => {
     for (const [pkg, total, browser, minutes, cap] of [
       ["db", 28, false, 25, 2],
       ["ui", 74, true, 50, 7],
-      ["ui-core", 8, true, 25, 1],
+      ["ui-core", 6, true, 25, 1],
     ]) {
       const caller = callers.find((candidate) => candidate.package === pkg);
       expect(caller.shards).toEqual(Array.from({ length: total }, (_, i) => i + 1));
