@@ -379,11 +379,22 @@ async function expectGuestBoot(
         expect(reply.status).toBe(409);
         expect(JSON.parse(reply.body).error.code).toBe("ordering.not_open");
       }
+      const pay = await read(
+        "/_order/api/payments",
+        "POST",
+        headers,
+        JSON.stringify({ submissionId, collection: { expectedTotal: "0.01" } }),
+      );
+      expect(pay.status).toBe(401);
+      expect(JSON.parse(pay.body).error.code).toBe("pass.invalid");
+      const payment = await read("/_order/api/payments/" + submissionId);
+      expect(JSON.parse(payment.body).error.code).toBe("payment.unknown");
       const live = await read("/_order/api/live/collect");
       expect(JSON.parse(live.body).ordering.state).toBe("off");
     } else {
       expect((await read(check, "POST")).status).toBe(404);
       expect((await read("/_order/api/orders", "POST")).status).toBe(404);
+      expect((await read("/_order/api/payments", "POST")).status).toBe(404);
       expect((await read("/_order/api/live/collect")).status).toBe(404);
     }
     expect((await read("/management-api/session/me")).status).toBe(404);
