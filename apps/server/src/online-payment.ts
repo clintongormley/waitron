@@ -1,4 +1,5 @@
 import type { KeyRing } from "@waitron/credentials";
+import { verifyVisit } from "./guest-visit.js";
 import { authenticateOrderKey } from "./collection-key.js";
 import type { PaymentPress, PaymentReply, PaymentStatus } from "./customer-menu-public.js";
 import { clockUnconfirmedRefusal } from "./bill-payment-failures.js";
@@ -9,6 +10,7 @@ import {
   recoverCheckout,
   requestCheckoutCancellation,
   releaseCheckout,
+  ONLINE_PAYMENT_HOLD_MS,
   onlinePaymentDue,
   saveCheckoutResult,
 } from "./online-payment-result.js";
@@ -439,16 +441,48 @@ export function collectionPaymentWriter(
   provider: PolledPaymentProvider,
 ) {
   return async (key: string, press: PaymentPress, origin: string): Promise<PaymentReply | null> => {
-    if ("table" in press) return { status: 401, error: { code: "pass.invalid", params: {} } };
-    const order = await withTransaction(deps.db, (tx) =>
-      authenticateOrderKey(tx, ring, key, deps.clock.now().instant.getTime()),
-    );
+    const table = "table" in press ? press.table : undefined;
+    const order = table
+      ? {
+          workingOrderId: table.billId,
+          receiptEmail: table.receipt.email,
+          payBy: null,
+          expired: false,
+          copied: false,
+        }
+      : await withTransaction(deps.db, async (tx) => {
+          const now = deps.clock.now().instant.getTime();
+          const collection = await authenticateOrderKey(tx, ring, key, now);
+          if (!("paymentId" in press) || !("error" in collection) || collection.status !== 401)
+            return collection;
+          const visit = await verifyVisit(tx, ring, key, now);
+          if ("error" in visit) return visit;
+          const [own] = await tx
+            .select({ workingOrderId: billPayments.workingOrderId })
+            .from(billPayments)
+            .innerJoin(payments, eq(payments.billPaymentId, billPayments.id))
+            .where(
+              and(
+                eq(payments.provider, ONLINE_PAYMENT_PROVIDER),
+                eq(payments.source, "customer"),
+                eq(payments.paymentRef, press.paymentId),
+                eq(billPayments.phoneId, visit.phoneId),
+              ),
+            );
+          if (!own) return collection;
+          return { ...own, receiptEmail: "", payBy: null, expired: false, copied: false };
+        });
     if ("error" in order) return { status: order.status, error: { code: order.error, params: {} } };
     const { workingOrderId, receiptEmail, payBy } = order;
     const start = "submissionId" in press;
     const saved = (condition: ReturnType<typeof eq>) =>
       deps.db
-        .select({ paymentId: payments.paymentRef, amount: payments.amount })
+        .select({
+          paymentId: payments.paymentRef,
+          amount: payments.amount,
+          createdAt: payments.createdAt,
+          phoneId: billPayments.phoneId,
+        })
         .from(payments)
         .innerJoin(billPayments, eq(payments.billPaymentId, billPayments.id))
         .where(
@@ -470,7 +504,8 @@ export function collectionPaymentWriter(
           workingOrderId,
           receiptEmail,
           submissionId: press.submissionId,
-          applied: decimal(press.expectedTotal),
+          applied: decimal("table" in press ? press.table.toBill : press.expectedTotal),
+          ...(table && { visit: { ring, pass: key, language: table.receipt.language } }),
           tip: decimal("0"),
         };
         if (savedOnly) {
@@ -487,7 +522,14 @@ export function collectionPaymentWriter(
         } else result = await startOnlinePayment(deps, deps.cfg, request, provider, origin);
       }
     } catch (error) {
+      if (error instanceof GuestPaymentRefusal)
+        return { status: error.status, error: { code: error.code, params: error.params } };
       if (!(error instanceof AppError)) throw error;
+      if (
+        table &&
+        (error.code === "bill.payments_received" || error.code === "working_order.not_open")
+      )
+        return { status: 409, error: { code: "bill.closed", params: { billId: workingOrderId } } };
       if (hasCode(error, "bill.allocation_changed")) {
         const toBill = error.params.preview.applied;
         return {
@@ -563,7 +605,9 @@ export function collectionPaymentWriter(
         amount,
         toBill: amount,
         tip: "0.00",
-        stopsAt: payBy,
+        stopsAt: row.phoneId
+          ? new Date(Date.parse(row.createdAt) + ONLINE_PAYMENT_HOLD_MS).toISOString()
+          : payBy,
       },
     };
   };

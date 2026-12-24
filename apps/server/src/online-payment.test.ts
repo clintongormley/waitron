@@ -1970,7 +1970,7 @@ it("answers a copied Pay from storage and refuses a fresh press without retry", 
     error: { code: "submission.id_reused" },
   });
   expect(await pay(request.submissionId)).toMatchObject({
-    payment: { paymentId: paymentRef, payUrl: null },
+    payment: { paymentId: paymentRef, payUrl: null, stopsAt: null },
   });
   expect(lookup).not.toHaveBeenCalled();
   expect(initiate).not.toHaveBeenCalled();
