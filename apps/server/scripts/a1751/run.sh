@@ -4,7 +4,8 @@
 # flood, each FLOOD_MEASURE_WINDOW_S (300) after FLOOD_MEASURE_WARMUP_S (60) of the till alone, with
 # FLOOD_MEASURE_CLIENTS (64) flooding. FLOOD_MEASURE_MODE=control floods the trading port's original
 # photos instead, in one quiet and one flood window, to show the measurement can see a slowdown.
-# FLOOD_MEASURE_MODE=guest adds availability reads and basket checks on the disposable table host.
+# FLOOD_MEASURE_MODE=guest adds availability reads and basket checks on the disposable table host,
+# and unpaid collection orders, which it counts in the database at the end.
 set -euo pipefail
 
 if [ "$#" -ne 1 ]; then
@@ -165,6 +166,9 @@ for name in $WINDOWS; do
   [ "$DRIVER_STATUS" -eq 0 ] || break
 done
 
+if [ "$DRIVER_STATUS" -eq 0 ] && [ "${FLOOD_MEASURE_MODE:-}" = guest ]; then
+  "$TSX" scripts/a1751/flood-measure.ts held "$WAITRON_VENUE_DIR" "$RESULTS" || DRIVER_STATUS=$?
+fi
 [ "$DRIVER_STATUS" -ne 0 ] || "$TSX" scripts/a1751/flood-measure.ts report "$RESULTS" || DRIVER_STATUS=$?
 cp "$SCRATCH/server.log" "$SCRATCH/stand-in.log" "$RESULTS/" || true
 exit "$DRIVER_STATUS"
