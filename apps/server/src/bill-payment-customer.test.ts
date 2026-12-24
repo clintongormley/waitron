@@ -9,12 +9,15 @@ import {
   inTx,
   provisionBillVenue,
   seatedWith,
+  send,
   takeCashContribution,
   tendersOfBill,
 } from "./testing/bill-venue.js";
 import { scanTable } from "./testing/guest-scan.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { startOnlinePayment } from "./online-payment.js";
+import { readBillEditState } from "./bill-editing.js";
+import { revisionOf } from "./testing/split-after-print-fixture.js";
 import "./errors.js";
 
 const suite = useVenueDb({
@@ -22,10 +25,10 @@ const suite = useVenueDb({
   timeoutMs: 60_000,
 });
 
-it("cash then online sends one itemised receipt", async () => {
+async function checkout() {
   const db = suite.db;
   const venue = await provisionBillVenue(db);
-  const { tableId, tabId: workingOrderId } = await seatedWith(venue, "Octopus");
+  const { tableId, partyId, tabId: workingOrderId } = await seatedWith(venue, "Octopus");
   await takeCashContribution(venue, workingOrderId, "3.50");
   await inTx(venue, (tx) =>
     seedVenueSettings(tx, { defaultContentLanguage: "es", contentLanguages: ["es", "ca"] }),
@@ -41,7 +44,7 @@ it("cash then online sends one itemised receipt", async () => {
     visit: { ring, pass, language: "ca-ES" },
   };
   const paid = { state: "paid" as const, checkoutId: randomUUID(), externalRef: randomUUID() };
-  const pay = () =>
+  const pay = (duringCheckout?: () => Promise<void>) =>
     startOnlinePayment(
       {
         db,
@@ -54,12 +57,20 @@ it("cash then online sends one itemised receipt", async () => {
       request,
       {
         provider: "sumup",
-        initiate: async () => paid,
+        initiate: async () => {
+          await duringCheckout?.();
+          return paid;
+        },
         lookup: async () => paid,
         cancel: async () => "cancelled",
       },
       "https://example.org",
     );
+  return { db, venue, workingOrderId, partyId, openings, request, pay };
+}
+
+it("cash then online sends one itemised receipt", async () => {
+  const { db, venue, workingOrderId, openings, request, pay } = await checkout();
   expect(await pay()).toEqual({ state: "paid" });
   expect(await pay()).toEqual({ state: "paid" });
   const receipts = await db.select().from(invoiceDeliveries);
@@ -78,4 +89,38 @@ it("cash then online sends one itemised receipt", async () => {
     { method: "card", amount: 1650 },
   ]);
   expect(await db.select().from(drawerOpens)).toEqual(openings);
+});
+
+it("emails one advance when more food arrives during checkout and deducts it once", async () => {
+  const { db, venue, workingOrderId, partyId, request, pay } = await checkout();
+  const result = await pay(async () => {
+    const added = await send(venue.app, venue.cookie, "POST", `/api/parties/${partyId}/groups`, {
+      expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, workingOrderId)),
+      submissionId: randomUUID(),
+      expectedPartyRevision: revisionOf(venue, partyId),
+      groups: [
+        { release: "fire", lines: [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }] },
+      ],
+    });
+    expect(added.status, JSON.stringify(added.json)).toBe(200);
+  });
+  expect(result).toEqual({ state: "paid" });
+  expect(await pay()).toEqual({ state: "paid" });
+  const receipts = await db.select().from(invoiceDeliveries);
+  expect(receipts).toMatchObject([
+    { medium: "email", recipient: request.receiptEmail, personId: null, status: "queued" },
+  ]);
+  const id = receipts[0]!.saleId;
+  expect(await db.select().from(sales)).toMatchObject([
+    { id, locale: "ca-ES", source: "customer", operatorId: null, total: 1650 },
+  ]);
+  expect(await db.select().from(saleLines)).toMatchObject([
+    { saleId: id, advanceRole: "payment_on_account", lineGross: 1650 },
+  ]);
+  await takeCashContribution(venue, workingOrderId, "18.00");
+  const final = (await db.select().from(sales)).filter((sale) => sale.id !== id);
+  expect(final).toMatchObject([{ workingOrderId, total: 2150 }]);
+  expect((await db.select().from(saleLines)).filter((line) => line.deductsSaleId)).toMatchObject([
+    { saleId: final[0]!.id, deductsSaleId: id, lineGross: -1650 },
+  ]);
 });

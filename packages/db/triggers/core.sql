@@ -18,7 +18,10 @@ BEGIN
       AND EXISTS (
         SELECT 1 FROM tenders t JOIN bill_payments b ON b.id = t.bill_payment_id
         WHERE t.sale_id = s.id AND b.source = 'customer' AND b.receipt_email = new.recipient
-          AND ((b.phone_id IS NOT NULL AND b.id = new.request_key AND b.remaining_after = 0)
+          AND ((b.phone_id IS NOT NULL AND b.id = new.request_key AND
+            (b.remaining_after = 0 OR EXISTS (
+              SELECT 1 FROM bill_advances a
+              WHERE a.bill_payment_id = b.id AND a.advance_sale_id = s.id)))
             OR (b.phone_id IS NULL AND NOT EXISTS (
               SELECT 1 FROM tenders other JOIN bill_payments p ON p.id = other.bill_payment_id
               WHERE other.sale_id = s.id AND p.source IS NOT 'customer'))))

@@ -145,7 +145,7 @@ export async function issueAdvanceIfOwed(
   if (compareDecimal(left, ZERO) <= 0) return;
   // Not a refusal: money already charged is still stored, and given back later.
   if (await isCancelled(tx, workingOrderId)) return;
-  await issueAdvance(tx, deps, cfg, payment, printers);
+  await issueAdvance(tx, deps, { ...cfg, printers }, payment);
 }
 /**
  * A test of whether a received payment of `payment`'s bill was received before `payment`'s row was
@@ -361,6 +361,16 @@ async function issueOrSettleWhenFullyPaid(
   await requireEconomicWrite(tx, cfg, deps.admission);
   const found = await readyToIssue(tx, workingOrderId, options);
   if (!("ready" in found)) {
+    if (
+      "customerPayment" in cfg &&
+      cfg.customerPayment.phoneId !== null &&
+      (cfg.customerPayment.remainingAfter ?? 0) > 0 &&
+      found.outcome.figures !== undefined &&
+      found.outcome.figures.issued === undefined
+    ) {
+      await issueAdvance(tx, deps, cfg, cfg.customerPayment);
+      return found.outcome;
+    }
     requireTillSettlement(cfg);
     if ("reopened" in found)
       return settleReopenedBill(tx, deps, cfg, workingOrderId, operatorId, options);
