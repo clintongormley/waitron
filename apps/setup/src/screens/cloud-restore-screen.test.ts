@@ -202,6 +202,38 @@ describe("Cloud restore screen", () => {
     await el.updateComplete;
     expect(el.shadowRoot!.activeElement).toBe(second);
   });
+  it("locks the copies while a request is open, and opens them when it ends", async () => {
+    const view = approvedView();
+    const older = approvedView("75ad2157-93d0-4438-8c56-7429c45e58ba").point;
+    const { el, host, sent } = await mountApproved({
+      view: { ...view, points: [view.point, older] },
+    });
+    host.addEventListener("cloud-restore-action", () => {
+      el.busy = true;
+    });
+    const choices = [...el.shadowRoot!.querySelectorAll<HTMLInputElement>("[name=backup-copy]")];
+    const now = () => ({
+      sent,
+      checked: choices.map((choice) => choice.checked),
+      locked: choices.map((choice) => choice.matches(":disabled")),
+    });
+    // `force` skips Playwright's wait for the radio to be enabled.
+    const pickSecond = () => userEvent.click(choices[1]!, { force: true });
+    q(el, "[data-test=check]")!.click();
+    await el.updateComplete;
+    await pickSecond();
+    await el.updateComplete;
+    expect(now()).toEqual({
+      sent: [{ action: "status" }],
+      checked: [true, false],
+      locked: [true, true],
+    });
+    el.busy = false;
+    await el.updateComplete;
+    expect(now().locked).toEqual([false, false]);
+    await pickSecond();
+    expect(sent).toEqual([{ action: "status" }, { action: "select", pointId: older.id }]);
+  });
   it("moves keyboard focus to the Cloud link when Cloud fixes the choice and leaves it locked", async () => {
     const view = approvedView();
     const older = approvedView("75ad2157-93d0-4438-8c56-7429c45e58ba").point;
