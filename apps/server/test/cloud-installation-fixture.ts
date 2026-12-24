@@ -173,6 +173,11 @@ export async function installationFixture(
     }
     const operation = String(values[4]);
     if (revoked && !(values[2] === "revoke" && replies.has(operation))) {
+      if (lose) {
+        lose = false;
+        req.socket.destroy();
+        return;
+      }
       res.writeHead(403);
       res.end(JSON.stringify({ error: "revoked", emergencyChart, wentLive }));
       return;

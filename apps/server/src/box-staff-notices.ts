@@ -179,6 +179,49 @@ async function deviceClockNotices(
   return [DEVICE_WRONG];
 }
 
+/** Owner name of what Cloud told the box: apart from the box's, so an unreadable Cloud connection
+ * leaves the storage notices served. No module is named this. */
+export const BOX_CLOUD_NOTICE_OWNER = "box-cloud";
+
+const SELLS_ELSEWHERE: StaffNotice = {
+  key: "venue.sells_elsewhere",
+  code: "venue.sells_elsewhere",
+  severity: "warning",
+  params: {},
+};
+
+type CloudStatusRead = () => Promise<{ installation?: { wentLive?: true } }>;
+
+/** `venue.sells_elsewhere` while the box's saved Cloud connection says that the venue went live on
+ * another box. The connection is read here, before the read's write-lock turns. */
+export async function sellsElsewhereNoticeSource(
+  status: CloudStatusRead | undefined,
+): Promise<OwnedStaffNoticeSource> {
+  let read: StaffNoticeSource["read"];
+  try {
+    const notices = (await status?.())?.installation?.wentLive ? [SELLS_ELSEWHERE] : [];
+    read = () => Promise.resolve(notices);
+  } catch (error) {
+    read = () => Promise.reject(error as Error);
+  }
+  return { owner: BOX_CLOUD_NOTICE_OWNER, source: { read } };
+}
+
+/** One device's own notices, after the box's. The Cloud one is last, below the clock's among equal
+ * severities. */
+export function oneDeviceNoticeSources(deps: {
+  printers: (deviceId: string) => readonly OwnedStaffNoticeSource[];
+  clock: Parameters<typeof deviceClockNoticeSource>[0];
+  cloudStatus: CloudStatusRead | undefined;
+}): (deviceId: string) => Promise<OwnedStaffNoticeSource[]> {
+  return async (deviceId) => [
+    ...deps.printers(deviceId),
+    { owner: "box-reader", source: readerNoticeSource(deviceId) },
+    await deviceClockNoticeSource(deps.clock, deviceId),
+    await sellsElsewhereNoticeSource(deps.cloudStatus),
+  ];
+}
+
 /** Owner name of the printer notices; no module is named this. */
 export const PRINTER_NOTICE_OWNER = "printers";
 /** How long one read of the printers in trouble serves every device. */

@@ -64,11 +64,14 @@ export interface CloudInstallationState {
   revoked: boolean;
   /** Cloud's answer to a real box that another box has connected in its place. */
   replaced?: true;
+  /** The venue is live on another box. Only a preparation box keeps it. */
+  wentLive?: true;
 }
 export interface CloudInstallationStatus {
   state: "pending" | "active" | "unavailable" | "revoked";
   emergencyChartUnconfirmed?: true;
   replaced?: true;
+  wentLive?: true;
   demoExpired?: true;
   revision: number;
   lastContactAt: string | null;
@@ -218,6 +221,8 @@ export function readCloudInstallation(
     result.emergencyChartUnconfirmed = true;
   if (result.revoked && state.environment === "production" && value.replaced === true)
     result.replaced = true;
+  if (result.revoked && state.environment === "test" && value.wentLive === true)
+    result.wentLive = true;
   if (value.tunnelConflict !== undefined) {
     if (value.tunnelConflict !== true) unavailable();
     result.tunnelConflict = true;
@@ -269,6 +274,7 @@ export function projectCloudInstallation(
               : "active",
     ...(c?.revoked && c.emergencyChartUnconfirmed ? { emergencyChartUnconfirmed: true } : {}),
     ...(c?.replaced ? { replaced: true } : {}),
+    ...(c?.wentLive ? { wentLive: true } : {}),
     ...(expired ? { demoExpired: true } : {}),
     revision: v?.revision ?? 0,
     lastContactAt: v?.lastContactAt ?? null,
@@ -472,9 +478,13 @@ export function installationClient<T extends CloudInstallationCredentials>(
           if (value.error === "permission_denied") throw new AppError("cloud.tunnel_refused", {});
         }
         if (response.status === 403 && object(value) && value.error === "revoked") {
-          if (state.environment === "production" && p.action === "tunnel-provision") {
+          if (p.action === "tunnel-provision") {
             // Only a lifecycle answer says whether another box took this one's place.
-            delete c.lease;
+            if (state.environment === "production") delete c.lease;
+            else {
+              await askWhetherEnded(signal);
+              if (c.revoked) return;
+            }
             unavailable();
           }
           if (state.environment === "test" && onEmergencyChart && "emergencyChart" in value) {
@@ -483,6 +493,7 @@ export function installationClient<T extends CloudInstallationCredentials>(
             if (!(await onEmergencyChart(value.emergencyChart))) c.emergencyChartUnconfirmed = true;
           }
           if (state.environment === "production" && value.wentLive === true) c.replaced = true;
+          if (state.environment === "test" && value.wentLive === true) c.wentLive = true;
           markRevoked(c);
           await save(state);
           return;
@@ -537,7 +548,17 @@ export function installationClient<T extends CloudInstallationCredentials>(
     );
     await save(state);
   }
+  /** After another call's plain `revoked`: only a lifecycle answer confirms that access ended, says
+   * that the venue went live or returns the chart. A waiting request gets that answer too. */
+  async function askWhetherEnded(signal?: AbortSignal) {
+    if (!c.pending) {
+      delete c.lease;
+      await prepare("renew");
+    }
+    await exchange(signal);
+  }
   return {
+    askWhetherEnded,
     async unplacedTunnelKey(
       directory: string,
       authorize?: () => Promise<void>,

@@ -310,6 +310,8 @@ export const quietPayStyles = [quietPanelStyles, quietTipStyles];
 
 export function quietPay(panel: {
   title: string;
+  /** Drawn in place of the plain title, for a title with a badge beside it. */
+  titleWithBadge?: TemplateResult | typeof nothing;
   subtitle: string;
   equipment?: TemplateResult;
   back: string;
@@ -342,7 +344,7 @@ export function quietPay(panel: {
       ?data-wrap-back=${panel.wrapBack}
       @wt-back=${panel.close}
     >
-      ${panel.equipment ?? nothing}
+      ${panel.titleWithBadge ?? nothing} ${panel.equipment ?? nothing}
     </wt-top-bar>
     <div class="quiet-pay-content">
       ${panel.above ?? nothing}

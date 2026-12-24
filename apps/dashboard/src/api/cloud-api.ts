@@ -60,8 +60,11 @@ export interface CloudConnectionStatus {
       | {
           state: "revoked";
           emergencyChartUnconfirmed?: true;
+          /** Another box has replaced this real one. */
           replaced?: true;
           demoExpired?: true;
+          /** The restaurant went live on another box. */
+          wentLive?: true;
         }
     );
   demo?: true;

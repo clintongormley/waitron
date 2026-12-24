@@ -3101,6 +3101,7 @@ export const en = {
   "staff_notice.card.shortfall": "{difference} is still owed.",
   "staff_notice.clock.check_time": "The box's time needs checking",
   "staff_notice.clock.device_wrong": "This device's time is wrong",
+  "staff_notice.venue.sells_elsewhere": "This restaurant now sells on another box",
   "staff_notice.clock.unconfirmed":
     "Payments wait: the box is waiting for devices to connect and agree with its time ({agreed} of 2 so far)",
   "staff_notice.clock.unconfirmed_jumped":
@@ -6231,6 +6232,7 @@ export const es: Record<StringKey, string> = {
   "staff_notice.card.shortfall": "Quedan {difference} por pagar.",
   "staff_notice.clock.check_time": "Hay que comprobar la hora del servidor",
   "staff_notice.clock.device_wrong": "La hora de este dispositivo es incorrecta",
+  "staff_notice.venue.sells_elsewhere": "Este restaurante ya vende en otro servidor",
   "staff_notice.clock.unconfirmed":
     "Los cobros esperan: el servidor espera a que se conecten dispositivos y coincidan con su hora ({agreed} de 2 por ahora)",
   "staff_notice.clock.unconfirmed_jumped":

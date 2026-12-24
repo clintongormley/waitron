@@ -1,8 +1,8 @@
 # Point of Sale notices
 
 When the box needs attention, your POS device shows a notice above the service screen. The PIN
-screen also warns about low disk space and payments waiting for the box's time. After sign-in,
-you can read notices on the clock-in and attendance pages. Go back to the till to use
+screen also warns about low disk space, payments waiting for the box's time and a restaurant that
+now sells on another box. After sign-in, you can read notices on the clock-in and attendance pages. Go back to the till to use
 **Open drawer** or **Check the time**.
 
 If Waitron cannot verify this device for an action, reload or reopen Waitron on this device, then try again.
@@ -108,6 +108,11 @@ time over the internet, and this till's clock is more than a minute away from it
 
 **The box is nearly out of space** is amber. Work is still saved, but space is running out. Free space before it runs out, on the
 [Box status page](box-status.md#free-space).
+
+**This restaurant now sells on another box** is amber. The restaurant went live on a new box, and this
+till is still paired with the Preparation box you practised on. It still takes sales, but they are only
+practice. To take real ones, [switch off the Preparation box](going-live.md#switch-off) and
+[pair this till with the new one](devices.md#add-a-device).
 
 **12 sales not yet sent to the tax agency · Retried automatically** is blue. Sending sales to the
 tax agency has failed, and the box keeps trying by itself. The sales are recorded on the box, so

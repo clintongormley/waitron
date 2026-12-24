@@ -177,6 +177,7 @@ it("respects display Retry-After, retains dated hints for unknown state and drop
       emergency: { open: true },
     });
     mode = "revoked";
+    f.revoke();
     vi.setSystemTime(Date.now() + 60000);
     await expect(f.client.emergency("https://staff.test")).rejects.toMatchObject({
       code: "cloud.not_configured",

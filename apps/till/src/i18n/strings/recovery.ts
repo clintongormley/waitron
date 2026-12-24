@@ -101,6 +101,7 @@ export const catalanRecovery = {
   "staff_notice.card.shortfall": "Queden {difference} per pagar.",
   "staff_notice.clock.check_time": "Cal comprovar l’hora del servidor",
   "staff_notice.clock.device_wrong": "L’hora d’aquest dispositiu és incorrecta",
+  "staff_notice.venue.sells_elsewhere": "Aquest restaurant ja ven en un altre servidor",
   "staff_notice.clock.unconfirmed":
     "Els cobraments estan en pausa. El servidor espera que els dispositius es connectin i confirmin que tenen la mateixa hora ({agreed} de 2 fins ara)",
   "staff_notice.clock.unconfirmed_jumped":
@@ -214,6 +215,7 @@ export const valencianRecovery = {
   "staff_notice.storage.disk_full": "No es pot guardar res perquè no queda espai en el servidor",
   "staff_notice.storage.space_low": "Queda poc espai en el servidor",
   "staff_notice.clock.device_wrong": "L’hora d’este dispositiu és incorrecta",
+  "staff_notice.venue.sells_elsewhere": "Este restaurant ja ven en un altre servidor",
   "staff_notice.clock.unconfirmed":
     "Els cobraments estan en pausa. El servidor espera que els dispositius es connecten i confirmen que tenen la mateixa hora ({agreed} de 2 fins ara)",
   "staff_notice.clock.unconfirmed_jumped":
@@ -345,6 +347,7 @@ export const galicianRecovery = {
   "staff_notice.card.shortfall": "Quedan {difference} por pagar.",
   "staff_notice.clock.check_time": "Cómpre comprobar a hora do servidor",
   "staff_notice.clock.device_wrong": "A hora deste dispositivo é incorrecta",
+  "staff_notice.venue.sells_elsewhere": "Este restaurante xa vende noutro servidor",
   "staff_notice.clock.unconfirmed":
     "Os cobramentos están en pausa. O servidor agarda a que os dispositivos se conecten e confirmen que teñen a mesma hora ({agreed} de 2 polo de agora)",
   "staff_notice.clock.unconfirmed_jumped":
@@ -516,6 +519,8 @@ export const basqueRecovery = {
   "staff_notice.card.overpaid": "Behar baino {difference} gehiago ordaindu da.",
   "staff_notice.clock.check_time": "Waitron zerbitzariaren ordua egiaztatu behar da",
   "staff_notice.clock.device_wrong": "Gailu honen ordua okerra da",
+  "staff_notice.venue.sells_elsewhere":
+    "Jatetxe honek beste Waitron zerbitzari batean saltzen du orain",
   "staff_notice.clock.unconfirmed":
     "Kobrantzak etenda daude. Waitron zerbitzaria gailuak konektatu eta bere orduarekin bat datozela baieztatzeko zain dago (oraingoz 2tik {agreed})",
   "staff_notice.clock.unconfirmed_jumped":

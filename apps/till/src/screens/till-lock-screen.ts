@@ -644,18 +644,18 @@ export class TillLockScreen extends LitElement {
   }
 
   #renderNotices() {
+    const line = (notice: StaffNotice) =>
+      html`<div
+        class="clock"
+        role="status"
+        ?data-storage-notice=${notice.owner === "box"}
+        ?data-office-invoice-notice=${notice.owner === "office-invoices"}
+      >
+        ${noticeLine(notice)}
+      </div>`;
+    const elsewhere = (notice: StaffNotice) => notice.code === "venue.sells_elsewhere";
     return html`
-      ${this.notices.map(
-        (notice) =>
-          html`<div
-            class="clock"
-            role="status"
-            ?data-storage-notice=${notice.owner === "box"}
-            ?data-office-invoice-notice=${notice.owner === "office-invoices"}
-          >
-            ${noticeLine(notice)}
-          </div>`,
-      )}
+      ${this.notices.filter((notice) => !elsewhere(notice)).map(line)}
       ${
         this.loggedOutByOther
           ? html`<p class="clock status" role="status" data-logged-out-by-other>
@@ -670,6 +670,7 @@ export class TillLockScreen extends LitElement {
               ${noticeLine(this.clockNotice, { hint: false })}
             </div>`
       }
+      ${this.notices.filter(elsewhere).map(line)}
     `;
   }
 

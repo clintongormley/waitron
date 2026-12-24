@@ -408,6 +408,7 @@ it.each([
   const f = await fixture();
 
   f.respond(Number(status), JSON.stringify({ error }));
+  if (error === "revoked") f.revoke();
   await expect(f.pass()).rejects.toMatchObject({
     code: "cloud.unavailable",
   });

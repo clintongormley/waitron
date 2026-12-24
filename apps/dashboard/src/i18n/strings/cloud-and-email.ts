@@ -57,6 +57,8 @@ export const catalanCloudAndEmail = {
   "cloud.skipped_menu": "El pas a les vendes reals no ha posat {menu} en línia.",
   "cloud.demo_expired": "La demostració de Cloud ha caducat.",
   "cloud.demo_ended": "S’ha acabat l’accés a Cloud d’aquesta demostració.",
+  "cloud.went_live":
+    "Aquest restaurant ja ven en un altre servidor. S’ha acabat l’accés a Cloud d’aquest servidor.",
   "cloud.ended":
     "S’ha acabat l’accés a Cloud d’aquest servidor. S’ha aturat aquí o a Waitron Cloud.",
   "cloud.replaced": "Un altre servidor ha substituït aquest a Waitron Cloud.",
@@ -330,6 +332,8 @@ export const valencianCloudAndEmail = {
   "cloud.confirm_help": "Comprova l’organització i l’empresa abans de connectar este local.",
   "cloud.cancel_stop": "Mantín l’accés a Cloud",
   "cloud.demo_ended": "S’ha acabat l’accés a Cloud d’esta demostració.",
+  "cloud.went_live":
+    "Este restaurant ja ven en un altre servidor. S’ha acabat l’accés a Cloud d’este servidor.",
   "cloud.ended": "S’ha acabat l’accés a Cloud d’este servidor. S’ha aturat ací o a Waitron Cloud.",
   "cloud.replaced": "Un altre servidor ha substituït este a Waitron Cloud.",
   "cloud.connect_replaced": "Vols tornar a connectar este servidor?",

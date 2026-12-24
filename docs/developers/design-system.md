@@ -3632,7 +3632,8 @@ sticker's tap or scan did while the screen is open, drawn under the fields), `bu
 while It went through is enabled), `decline()` (It was declined) and `back()`. The same file's
 `openingMachine(machines, venue)` gives the machine the screen opens on, and
 `otherCardEntry(machines, machineId, reference, sumUpConnected)` what it records, or `undefined`
-while a listed machine is not chosen. Tests: `bill-pay-dialog.test.ts` and
+while a listed machine is not chosen. `quietPay`'s `titleWithBadge` takes `payTitle(title)`, which
+replaces the plain title when the venue has a mode badge. Tests: `bill-pay-dialog.test.ts` and
 `presented-pay-dialog.test.ts`.
 
 ### The notice strip (till)

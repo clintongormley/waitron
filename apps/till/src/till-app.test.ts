@@ -926,7 +926,7 @@ describe("till-app", () => {
     ["demo", "Demostración"],
     ["live", undefined],
   ] as const)(
-    "shows the %s badge only on PIN and beside the name in More",
+    "shows the %s badge on PIN and beside the name in More",
     async (onboardingIntent, label) => {
       const api = stubApi({
         getTill: vi.fn().mockResolvedValue({ ...till, onboardingIntent }),

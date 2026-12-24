@@ -9,6 +9,7 @@ const FIXED = {
   "clock.unusable": "staff_notice.clock.unusable",
   "storage.space_low": "staff_notice.storage.space_low",
   "clock.check_time": "staff_notice.clock.check_time",
+  "venue.sells_elsewhere": "staff_notice.venue.sells_elsewhere",
 } as const;
 
 /** The causes of a wait the till words; any other is unknown. */

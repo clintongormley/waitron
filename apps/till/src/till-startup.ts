@@ -30,6 +30,7 @@ import { startBatteryReport, type BatteryLike } from "./api/battery-report.js";
 import { WorkingOrderStore } from "./state/working-order.js";
 import { TABLE_REQUEST_LIMIT_MS, limited } from "./state/draft-sync.js";
 import { TillTableDraft } from "./state/till-table-draft.js";
+import { setVenueMode } from "./state/venue-mode.js";
 import { TillOwnTime } from "./screens/till-own-time.js";
 import { StationChoices } from "./screens/station-choices.js";
 import { DeviceSettings } from "./screens/till-device-settings.js";
@@ -750,6 +751,7 @@ export abstract class TillStartup extends LitElement {
     this.invoiceLocale = till.invoiceLocale;
     this.receiptLanguages = till.receiptLanguages ?? [];
     this.onboardingIntent = till.onboardingIntent;
+    setVenueMode(till.onboardingIntent);
     this.issuer = { venueName: till.venueName, nif: till.nif };
     this.venueDisplayName = till.venueDisplayName;
     this.courses = till.courses;

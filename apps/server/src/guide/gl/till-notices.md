@@ -1,8 +1,8 @@
 # Avisos do punto de venda
 
 Cando o servidor necesita atención, o dispositivo do punto de venda amosa un aviso por riba da
-pantalla de servizo. A pantalla do PIN tamén avisa se queda pouco espazo no disco ou se os
-cobramentos agardan pola hora do servidor. Tras iniciar sesión, podes ler os avisos nas páxinas
+pantalla de servizo. A pantalla do PIN tamén avisa se queda pouco espazo no disco, se os
+cobramentos agardan pola hora do servidor ou se o restaurante xa vende noutro servidor. Tras iniciar sesión, podes ler os avisos nas páxinas
 de fichaxe e asistencia. Volve ao punto de venda para usar **Abre o caixón** ou **Comproba a hora**.
 
 Se Waitron non pode verificar este dispositivo para unha acción, recarga a páxina ou volve abrir
@@ -116,6 +116,12 @@ internet e a deste punto de venda difire dela en máis dun minuto.
 
 **Queda pouco espazo no servidor** aparece en ámbar. Aínda se garda o traballo. Libera espazo
 en [Estado do servidor](box-status.md#free-space) antes de que se esgote.
+
+**Este restaurante xa vende noutro servidor** aparece en ámbar. O restaurante comezou a vender nun
+servidor novo, e este punto de venda segue vinculado ao servidor de preparación co que practicaches.
+Segue cobrando, pero só son vendas de práctica. Para cobrar vendas reais,
+[apaga o servidor de preparación](going-live.md#switch-off) e
+[vincula este punto de venda co novo](devices.md#add-a-device).
 
 **12 vendas pendentes de enviar á Axencia Tributaria · Téntase de novo automaticamente** aparece
 en azul. Fallou o envío e o servidor segue a tentalo. As vendas están rexistradas no servidor e

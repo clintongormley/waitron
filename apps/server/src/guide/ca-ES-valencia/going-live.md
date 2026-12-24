@@ -53,13 +53,13 @@ Al servidor nou, obri **Sistema → Serveis al núvol**, tria **Connecta’t a C
 
 De nou al servidor, tria **Comprova la connexió**. Comprova el negoci i tria **Connecta este local**. Al cap d’uns minuts, escaneja un codi QR imprés amb un mòbil per a vore que s’obri la carta. Pot ser que el servidor continue dient una estona que l’adreça pública encara no està llesta.
 
-El servidor de preparació oferix ara **Torna a connectar** a **Serveis al núvol**. No ho tries: afegiria eixe servidor a Cloud com un local nou.
+Al cap d’un minut, més o menys, si el servidor de preparació està engegat i té internet, la seua pàgina **Serveis al núvol** diu **Este restaurant ja ven en un altre servidor.** Les seues caixes mostren [el mateix avís](till-notices.md#notices).
 
 ## Apaga el servidor de preparació {#switch-off}
 
 Salta’t este apartat si has restablit el teu únic servidor.
 
-Les caixes vinculades al servidor de preparació continuen cobrant vendes de pràctica, encara que el nou ja estiga en marxa. La pantalla de comanda i el cobrament en efectiu no ho indiquen, però el tiquet porta la marca de document de prova. No són vendes reals i no arriben a l’AEAT. Apaga eixe servidor abans de vincular cap caixa amb el nou i no el tornes a encendre. Al cap de pocs minuts, `waitron.local` obri el servidor nou.
+Les caixes vinculades al servidor de preparació continuen cobrant vendes de pràctica, encara que el nou ja estiga en marxa. Si el servidor nou ha ocupat el seu lloc a Cloud, mostren l’avís anterior. Si no, la pantalla de comanda no ho indica. En els dos casos, **Efectiu** i **Un altre datàfon** mostren **Preparació** al costat del títol. El tiquet porta sempre la marca de document de prova. No són vendes reals i no arriben a l’AEAT. Apaga eixe servidor abans de vincular cap caixa amb el nou i no el tornes a encendre. Al cap de pocs minuts, `waitron.local` obri el servidor nou.
 
 ## Abans de la primera venda real {#before-first-sale}
 

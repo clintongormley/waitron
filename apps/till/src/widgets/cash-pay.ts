@@ -27,6 +27,7 @@ import { cashTyped, roundCashAmounts } from "../state/cash-amounts.js";
 import { LANDSCAPE_PHONE, UPRIGHT_PHONE } from "./chooser-styles.js";
 import { footLine } from "./recovery-refusal.js";
 import { compactPadWidth } from "./numeric-pad.js";
+import { payTitle, payTitleStyles } from "./pay-title.js";
 import {
   AmountFeedback,
   amountEntry,
@@ -129,6 +130,7 @@ const SHORTEST_SIDEWAYS = `${LANDSCAPE_PHONE} and (max-height: 369.98px)`;
 export const cashPayStyles = css`
   ${fieldFeedbackStyles}
   ${cashChangePanelStyles}
+  ${payTitleStyles}
   ${typedAmountEntryStyles}
   /* Frame ah 3's column, with the page margin either side. */
   .cash-pay {
@@ -451,7 +453,8 @@ export function cashPay(screen: CashScreen): TemplateResult {
       .backLabel=${screen.backLabel ?? t("action.pay")}
       .backDisabled=${screen.busy}
       @wt-back=${screen.back}
-    ></wt-top-bar>
+      >${payTitle(title)}</wt-top-bar
+    >
     <div class="cash-pay" ?data-crowded=${screen.crowded}>
       <div class="cash-pay-figures">
         <wt-amount-block>

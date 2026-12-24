@@ -53,13 +53,13 @@ En el servidor nuevo, abre **Sistema → Servicios Cloud**, elige **Conectar con
 
 De nuevo en el servidor, elige **Comprobar conexión**. Comprueba el negocio y elige **Conectar este local**. Pasados unos minutos, escanea un código QR impreso con un móvil para ver que se abre la carta. Puede que el servidor siga diciendo un rato que la dirección pública aún no está lista.
 
-El servidor de preparación ofrece ahora **Volver a conectar** en **Servicios Cloud**. No lo elijas: añadiría ese servidor a Cloud como un local nuevo.
+Al cabo de un minuto, más o menos, si el servidor de preparación está encendido y tiene internet, su página **Servicios Cloud** dice **Este restaurante ya vende en otro servidor.** Sus cajas muestran [el mismo aviso](till-notices.md#notices).
 
 ## Apagar el servidor de preparación {#switch-off}
 
 Sáltate este apartado si has restablecido tu único servidor.
 
-Las cajas vinculadas al servidor de preparación siguen cobrando ventas de práctica, aunque el nuevo ya esté en marcha. La pantalla de pedido y el cobro en efectivo no lo indican, pero el ticket lleva la marca de documento de prueba. No son ventas reales y no llegan a la AEAT. Apaga ese servidor antes de vincular ninguna caja con el nuevo y no vuelvas a encenderlo. A los pocos minutos, `waitron.local` abre el servidor nuevo.
+Las cajas vinculadas al servidor de preparación siguen cobrando ventas de práctica, aunque el nuevo ya esté en marcha. Si el servidor nuevo ha ocupado su lugar en Cloud, muestran el aviso anterior. Si no, la pantalla de pedido no lo indica. En ambos casos, **Efectivo** y **Otro datáfono** muestran **Preparación** junto al título. El ticket lleva siempre la marca de documento de prueba. No son ventas reales y no llegan a la AEAT. Apaga ese servidor antes de vincular ninguna caja con el nuevo y no vuelvas a encenderlo. A los pocos minutos, `waitron.local` abre el servidor nuevo.
 
 ## Antes de la primera venta real {#before-first-sale}
 

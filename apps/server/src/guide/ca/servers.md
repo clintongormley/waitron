@@ -505,7 +505,8 @@ Després de restaurar una còpia, [connecta el servidor a Cloud](backup-recovery
 encara que la còpia es fes amb el local connectat.
 
 Si algú atura l’accés a Cloud al servidor o elimina el local de Waitron Cloud, **Serveis al núvol**
-indica que l’accés ha acabat. Si un altre servidor ha substituït aquest,
+indica que l’accés ha acabat. Si indica **Aquest restaurant ja ven en un altre servidor**,
+[apaga el servidor de preparació](going-live.md#switch-off). Si un altre servidor ha substituït aquest,
 la pàgina ho indica, i **Torna a connectar** pregunta abans, perquè l’altre servidor perdrà l’accés a
 Cloud quan aquest servidor quedi connectat. Quan aparegui l’opció de tornar a connectar al principal, aquesta opció
 demanarà a Waitron Cloud el mateix local. Tria **Obre Cloud** i demana al propietari de Cloud que hi aprovi la sol·licitud.

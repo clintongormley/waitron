@@ -3,6 +3,7 @@ import type { ClockWitness } from "@waitron/fiscal";
 import type { StaffNoticeReadContext } from "@waitron/module";
 import {
   BOX_CLOCK_NOTICE_OWNER,
+  BOX_CLOUD_NOTICE_OWNER,
   BOX_NOTICE_OWNER,
   boxStaffNoticeSource,
   clockCheckNoticeSource,
@@ -10,7 +11,9 @@ import {
   deviceClockNoticeSource,
   deviceNoticeSources,
   devicePrinterNoticeSources,
+  oneDeviceNoticeSources,
   printerStaffNoticeSource,
+  sellsElsewhereNoticeSource,
 } from "./box-staff-notices.js";
 import { FULL_DISK_BYTES } from "./boot-failure.js";
 import { createDiskFullState } from "./disk-full-state.js";
@@ -539,5 +542,50 @@ describe("this device's own clock", () => {
       "till-a",
     );
     await expect(source.source.read(CTX)).rejects.toBe(failing);
+  });
+});
+
+describe("the restaurant went live on another box", () => {
+  const SELLS_ELSEWHERE = {
+    key: "venue.sells_elsewhere",
+    code: "venue.sells_elsewhere",
+    severity: "warning",
+    params: {},
+  };
+  const wentLive = () => Promise.resolve({ installation: { wentLive: true as const } });
+
+  it("has an owner of its own, which no module is named", () => {
+    expect(BOX_CLOUD_NOTICE_OWNER).toBe("box-cloud");
+    expect(ALL_MODULES.map((module) => module.name)).not.toContain(BOX_CLOUD_NOTICE_OWNER);
+  });
+
+  it.each([
+    { name: "the mark is saved", status: wentLive, expected: [SELLS_ELSEWHERE] },
+    {
+      name: "access was only stopped",
+      status: () => Promise.resolve({ installation: {} }),
+      expected: [],
+    },
+    { name: "the box is not connected", status: () => Promise.resolve({}), expected: [] },
+    { name: "the box has no Cloud", status: undefined, expected: [] },
+  ])("shows $expected.length notices when $name", async ({ status, expected }) => {
+    const { owner, source } = await sellsElsewhereNoticeSource(status);
+    expect(owner).toBe(BOX_CLOUD_NOTICE_OWNER);
+    expect(await source.read(CTX)).toEqual(expected);
+  });
+
+  it("a failing look at the connection fails only its own source, last among a device's", async () => {
+    const failing = new Error("connection unreadable");
+    const sources = await oneDeviceNoticeSources({
+      printers: () => [],
+      clock: { witness: () => undefined, status: () => Promise.reject(new Error("not asked")) },
+      cloudStatus: () => Promise.reject(failing),
+    })("d1");
+    expect(sources.map(({ owner }) => owner)).toEqual([
+      "box-reader",
+      DEVICE_CLOCK_NOTICE_OWNER,
+      BOX_CLOUD_NOTICE_OWNER,
+    ]);
+    await expect(sources[2]!.source.read(CTX)).rejects.toBe(failing);
   });
 });

@@ -855,6 +855,8 @@ export const en = {
   "cloud.skipped_menu": "The switch to live sales did not put {menu} online.",
   "cloud.demo_expired": "Cloud demo expired.",
   "cloud.demo_ended": "Cloud access for this demo has ended.",
+  "cloud.went_live":
+    "This restaurant now sells on another box. Cloud access for this box has ended.",
   "cloud.ended": "Cloud access for this box has ended. It was stopped here or in Waitron Cloud.",
   "cloud.replaced": "Another box has replaced this one in Waitron Cloud.",
   "cloud.connect_replaced": "Connect this box again?",
@@ -6275,6 +6277,8 @@ export const es: Record<StringKey, string> = {
   "cloud.skipped_menu": "El paso a ventas reales no puso {menu} en línea.",
   "cloud.demo_expired": "La demo de Cloud ha caducado.",
   "cloud.demo_ended": "El acceso a Cloud de esta demo ha terminado.",
+  "cloud.went_live":
+    "Este restaurante ya vende en otro servidor. El acceso a Cloud de este servidor ha terminado.",
   "cloud.ended":
     "El acceso a Cloud de este servidor ha terminado. Se detuvo aquí o en Waitron Cloud.",
   "cloud.replaced": "Otro servidor ha sustituido a este en Waitron Cloud.",

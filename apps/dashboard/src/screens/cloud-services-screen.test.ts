@@ -1676,6 +1676,32 @@ it("says another box has replaced this one, without Connect again, on a box that
   expect(el.shadowRoot!.querySelector("#connect-again")).toBeNull();
   expect(el.shadowRoot!.querySelector("wt-modal")).toBeNull();
 });
+it("says only that the restaurant sells elsewhere on a replaced preparation box, even with a chart unconfirmed", async () => {
+  const api = new DashboardApi("", async () =>
+    Response.json({
+      state: "complete",
+      configured: true,
+      isPrimary: true,
+      environment: "test",
+      code: "",
+      installation: {
+        state: "revoked",
+        wentLive: true,
+        emergencyChartUnconfirmed: true,
+        services: [],
+      },
+    }),
+  );
+  const { el, host } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", {
+    api,
+  });
+  await expect
+    .poll(() => el.shadowRoot!.querySelector('[role="status"]')?.textContent?.trim())
+    .toBe(t("cloud.went_live"));
+  expect(el.shadowRoot!.querySelector("#connect-again")).toBeNull();
+  expect(el.shadowRoot!.textContent).not.toContain(t("cloud.ended_help"));
+  await expectNoA11yViolations(host);
+});
 it("says Cloud access has ended without offering to connect again on a box that is not the primary", async () => {
   setLocale("en");
   const api = new DashboardApi("", async () =>

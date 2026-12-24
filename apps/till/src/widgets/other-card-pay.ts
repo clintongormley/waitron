@@ -8,6 +8,7 @@ import { fill, t } from "../i18n/t.js";
 import { lastOtherCardMachine } from "../state/local-storage.js";
 import { outsideCardValues } from "./outside-card.js";
 import { payNotice, payRefusal, type PayNotice } from "./pay-equipment.js";
+import { payTitle, payTitleStyles } from "./pay-title.js";
 import { quietPay } from "./quiet-pay.js";
 import { footLine } from "./recovery-refusal.js";
 import { mainLast } from "./sideways-foot.js";
@@ -40,6 +41,8 @@ export function otherCardEntry(
 }
 
 export const otherCardPayStyles = css`
+  ${payTitleStyles}
+
   .other-card-steps,
   .other-card-fields {
     max-inline-size: var(--wt-form-max-width);
@@ -142,6 +145,7 @@ export function otherCardPay(view: {
       : t("other_card.bank");
   return quietPay({
     title: t("bill_pay.method_other_terminal"),
+    titleWithBadge: payTitle(t("bill_pay.method_other_terminal")),
     subtitle: view.billName,
     back: t("action.pay"),
     wrapBack: false,

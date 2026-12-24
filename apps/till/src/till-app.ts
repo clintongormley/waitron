@@ -256,6 +256,7 @@ import "./widgets/reprint-language-dialog.js";
 import type { ReprintLanguageDetail } from "./widgets/reprint-language-dialog.js";
 import "./widgets/till-shell.js";
 import { modeBadge } from "./widgets/floor-clock-controls.js";
+import { venueModeLabel } from "./state/venue-mode.js";
 import "./screens/till-hours-approval-screen.js";
 import {
   counterFloorContext,
@@ -6020,10 +6021,7 @@ export class TillApp extends TillStartup {
     const salesWait = signInScreen ? this.router?.salesWait : undefined;
     const coveringSignIn = salesWait !== undefined && mainServerStrip === undefined;
     const lockKey = `${this.#languages.lockLanguagePicks}:${this.#operatorSession}`;
-    const label =
-      this.onboardingIntent && this.onboardingIntent !== "live"
-        ? t(`mode.${this.onboardingIntent}`)
-        : "";
+    const label = venueModeLabel();
     const retryBoot = signInScreen && this.#setupFailed();
     const lockScreen = () =>
       html`<till-lock-screen
