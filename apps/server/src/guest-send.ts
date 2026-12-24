@@ -93,14 +93,16 @@ export async function tableOrderTarget(
   if (!billId) {
     if (
       visit.partyId &&
-      ((!visit.bills.length && !named) || (!knownSeated && visit.bills.every((bill) => bill.paid)))
+      visit.bills.length &&
+      !knownSeated &&
+      visit.bills.every((bill) => bill.paid)
     )
       invalid("table.bill");
     if (
       send &&
       visit.partyId &&
       ((!knownSeated && "scannedFree" in visit && visit.scannedFree) ||
-        (knownSeated && !named && visit.bills.some((bill) => !bill.paid)))
+        (!named && visit.bills.some((bill) => !bill.paid)))
     ) {
       const current = await tableSummary(ring)(tx, pass, at);
       if ("table" in current && current.table) refuse(409, "table.seated", current.table);

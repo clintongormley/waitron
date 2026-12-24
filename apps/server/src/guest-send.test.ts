@@ -173,6 +173,7 @@ it("allows a price check but stops a send during card payment even on a presente
   });
 });
 
+const unanswered = { allergyAnswer: null, allergyAnsweredAt: null, allergyAnsweredBy: null };
 const firstBill = { newBill: { name: null, knownSeated: false } };
 async function orderFixture() {
   const v = await setupVenue();
@@ -300,20 +301,22 @@ it("quotes a first order but returns the current table if staff seated it after 
   expect(await inTx((tx) => tableSummary(ring)(tx, pass, after))).toMatchObject({
     table: { bills: [{ billId: tabId }] },
   });
-  expect(
-    await placeTableOrder({ ...later, serving: () => true }, pass, {
-      ...start,
-      submissionId: randomUUID(),
-      table: {
-        party: { guests: 3, allergies: [] },
-        bill: { newBill: { knownSeated: true, name: "Marta" } },
-      },
-    }),
-  ).toMatchObject({ table: { bills: [{ billId: tabId }, { name: "Marta" }] } });
+  const named = (token: string, name: string) => {
+    const bill = { newBill: { knownSeated: true, name } };
+    const party = { guests: 3, allergies: [] };
+    const order = { ...start, submissionId: randomUUID(), table: { bill, party } };
+    return placeTableOrder({ ...later, serving: () => true }, token, order);
+  };
+  const bills = [{ billId: tabId }, { name: "Marta" }];
+  expect(await named(pass, "Marta")).toMatchObject({ table: { bills } });
   const seated = await scan(free.id, after);
   expect(await checkTableOrder(later, seated.pass, start)).toMatchObject({ total: "22.00" });
   expect(await send(seated.pass)).toMatchObject({
-    table: { bill: { number: 3, total: "22.00" }, bills: [{ billId: tabId }, {}, {}] },
+    status: 409,
+    error: { code: "table.seated", params: { bills } },
+  });
+  expect(await named(seated.pass, "Sam")).toMatchObject({
+    table: { bill: { number: 3, total: "22.00" }, bills: [...bills, { name: "Sam" }] },
   });
 });
 
@@ -396,10 +399,7 @@ it("prices before the party answers but requires a count and answer to send", as
   const { seat, visit, body, deps } = await orderFixture();
   const view = () => inTx((tx) => tableSummary(ring)(tx, visit.pass, at));
   expect(await view()).toHaveProperty("table.guests", 4);
-  await db
-    .update(parties)
-    .set({ allergyAnswer: null, allergyAnsweredAt: null, allergyAnsweredBy: null })
-    .where(eq(parties.id, seat.partyId));
+  await db.update(parties).set(unanswered).where(eq(parties.id, seat.partyId));
   expect(await view()).toMatchObject({ table: { askGuests: true, guests: 4 } });
   for (const party of [null, { guests: null, allergies: ["nuts"] }]) {
     const value = { ...body, table: { ...body.table, party } };
@@ -1113,28 +1113,29 @@ it.each(["served", "moved", "still waiting"])(
         error: { code: "request.invalid", params: { field: "table.bill" } },
       });
       await inTx((tx) => recordTableSettlement(tx, seat.tabId));
-      const late = await scan(seat.tableId);
       if (reason === "still waiting") {
+        await db
+          .update(parties)
+          .set({ guestCount: null, ...unanswered })
+          .where(eq(parties.id, seat.partyId));
+        const late = await scan(seat.tableId);
+        const other = await scan(seat.tableId);
         expect(await inTx((tx) => tableSummary(ring)(tx, late.pass, at))).toMatchObject({
-          table: { bills: [] },
+          table: { bills: [], guests: null, askGuests: true },
         });
-        expect(
-          await placeTableOrder({ ...deps, serving: () => true }, late.pass, {
+        expect(await checkTableOrder(deps, late.pass, start)).toMatchObject({ total: "22.00" });
+        const send = (pass: string) =>
+          placeTableOrder({ ...deps, serving: () => true }, pass, {
             ...start,
-            table: { ...start.table, bill: { newBill: { name: "Marta", knownSeated: true } } },
-          }),
-        ).toMatchObject({ table: { bills: [{ name: "Marta" }] } });
+            submissionId: randomUUID(),
+          });
+        expect(await send(late.pass)).toMatchObject({ table: { bills: [{ name: null }] } });
+        expect(await send(other.pass)).toMatchObject({
+          status: 409,
+          error: { code: "table.seated" },
+        });
         return;
       }
-      expect(
-        await placeTableOrder({ ...deps, serving: () => true }, late.pass, {
-          ...start,
-          table: { ...start.table, bill: { newBill: { name: null, knownSeated: true } } },
-        }),
-      ).toMatchObject({
-        status: 400,
-        error: { code: "request.invalid", params: { field: "table.bill" } },
-      });
       await inTx(async (tx) =>
         markServed(
           tx,

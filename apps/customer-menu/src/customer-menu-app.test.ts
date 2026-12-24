@@ -3763,7 +3763,7 @@ async function seatedBasket(
   extras: string[] = [],
   recheck?: () => Response,
   unanswered = false,
-  paid: boolean | "hidden" | "another-open" = false,
+  paid: boolean | "another-open" = false,
 ) {
   const code = crypto.randomUUID();
   const { read, order } = startBasketCheck(code, () => null);
@@ -3817,7 +3817,7 @@ async function seatedBasket(
         soldOut: { products: [], optionLabels: [] },
       });
     const second = { billId: "second", number: 2, name: null, paid: false };
-    const free = paid === "hidden" || (refusal === "table.seated" && !sends.length);
+    const free = refusal === "table.seated" && !sends.length;
     const view = {
       table: { name: "Garden", area: "Outside" },
       ordering: { state: "open" },
@@ -3858,7 +3858,7 @@ async function seatedBasket(
   await page.getByRole("button", { name: "Add Roast pepper" }).click();
   for (const name of extras) await page.getByRole("button", { name: "Add " + name }).click();
   await page.getByRole("button", { name: /View order/ }).click();
-  if (paid !== "another-open" && paid !== "hidden") await expect.poll(() => checks.length).toBe(1);
+  if (paid !== "another-open") await expect.poll(() => checks.length).toBe(1);
   return { checks, release, quote, sends, read, inFlight: () => inFlight };
 }
 
@@ -4482,19 +4482,16 @@ it.each([false, true, "waiting"])(
   },
 );
 
-it("starts a named bill without visible bills while a paid party waits for food", async () => {
+it("starts an unnamed bill without visible bills while a paid party waits for food", async () => {
   const questions = { askGuests: false, guests: 4 };
-  const { checks } = await seatedBasket(questions, undefined, [], undefined, false, "hidden");
-  expect(page.getByRole("button", { name: "Send to the kitchen" }).query()).toBeNull();
-  await page.getByRole("button", { name: "Back to menu" }).click();
-  expect(page.getByRole("button", { name: "Call waiter" }).elements()).toHaveLength(1);
-  await page.getByRole("button", { name: "Start my own bill" }).click();
-  await page.getByRole("textbox", { name: "Your name" }).fill("Marta");
-  await page.getByRole("button", { name: "Start bill" }).click();
-  await page.getByRole("button", { name: /View order/ }).click();
+  const { checks, sends, release, quote } = await seatedBasket(questions, "table.seated");
+  release(quote("14.00"));
+  expect(page.getByRole("button", { name: "Start my own bill" }).query()).toBeNull();
   await expect.poll(() => checks.length).toBe(1);
-  expect(JSON.parse(String(checks[0]!.body)).table.bill).toEqual({
-    newBill: { name: "Marta", knownSeated: true },
+  await page.getByRole("button", { name: "Send to the kitchen" }).click();
+  await expect.poll(() => sends.length).toBe(1);
+  expect(JSON.parse(String(sends[0]!.body)).table.bill).toEqual({
+    newBill: { name: null, knownSeated: false },
   });
 });
 
@@ -4537,21 +4534,6 @@ it.each(["reconnects", "late waiter"])("uses the last bill choice after %s", asy
   expect(JSON.parse(String(sends[0]!.body)).table.bill).toEqual({
     newBill: { name: "Marta", knownSeated: true },
   });
-});
-
-it("withholds a first Send while a paid party waits for food", async () => {
-  const { orderBill } = await import("./guest-first-order.js");
-  expect(
-    orderBill({
-      bills: [],
-      payFirst: false,
-      askGuests: false,
-      guests: 4,
-      table: { name: "Garden", area: "Outside" },
-      movedAlone: false,
-      ordering: { state: "open" },
-    }),
-  ).toBeUndefined();
 });
 
 it("withholds Send when an apparently free table refuses a first bill", async () => {

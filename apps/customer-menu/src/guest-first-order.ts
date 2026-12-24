@@ -2,19 +2,13 @@ import type { GuestTable } from "./guest-table.js";
 
 export function orderBill(table?: GuestTable, pass?: string) {
   if (!table || table.payFirst !== false) return;
-  if (!table.movedAlone) {
+  if (!table.movedAlone && !table.bills.length && !table.bill)
+    return { newBill: { name: null, knownSeated: false } };
+  if (!table.movedAlone && table.bills.length) {
     const name = pass && ownName(pass);
-    if (name || (table.bills.length && table.bills.every((bill) => bill.paid)))
+    if (name || table.bills.every((bill) => bill.paid))
       return { newBill: { name: name || null, knownSeated: true } };
   }
-  if (
-    table.askGuests &&
-    table.guests == null &&
-    !table.bills.length &&
-    !table.movedAlone &&
-    !table.bill
-  )
-    return { newBill: { name: null, knownSeated: false } };
   const selected = table.bills.find((bill) => bill.billId === table.bill?.billId);
   if (selected?.paid === false) return { billId: selected.billId };
 }
