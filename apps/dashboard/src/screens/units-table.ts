@@ -47,7 +47,7 @@ export function unitPhoneRow(unit: UnitWithProductCount) {
 }
 
 export function unitDataColumns(
-  options: { value: string; label: string }[],
+  options: { value: string; label: string }[] | null,
 ): DataTableColumn<UnitWithProductCount>[] {
   return [
     {
@@ -76,7 +76,7 @@ export function unitDataColumns(
       choosable: "shown",
       cell: unitPrecision,
       sortValue: (unit) => (isBuiltInUnit(unit) ? null : unit.precision),
-      ...(options.length > 0 && {
+      ...(options && {
         filter: {
           preserveOrder: true, // Increasing decimal precision.
           label: t("units.precision"),

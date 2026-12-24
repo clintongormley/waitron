@@ -631,12 +631,14 @@ export class UnitsScreen extends LitElement {
     ];
   }
 
-  #precisionOptions(): { value: string; label: string }[] {
-    return [
+  /** Null once the list is known to hold no unit of the venue's own, which hides the filter. */
+  #precisionOptions(): { value: string; label: string }[] | null {
+    const options = [
       ...new Set(this.units.filter((unit) => !isBuiltInUnit(unit)).map((unit) => unit.precision)),
     ]
       .sort((a, b) => a - b)
       .map((precision) => ({ value: String(precision), label: String(precision) }));
+    return this.#unitsLoaded && options.length === 0 ? null : options;
   }
 
   #columnKey = "";
@@ -653,7 +655,7 @@ export class UnitsScreen extends LitElement {
   }
 
   #buildColumns(
-    options: { value: string; label: string }[],
+    options: { value: string; label: string }[] | null,
   ): DataTableColumn<UnitWithProductCount>[] {
     return [
       ...unitDataColumns(options),

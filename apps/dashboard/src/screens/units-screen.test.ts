@@ -2497,6 +2497,26 @@ describe("built-in units", () => {
     expect(listedKeys(el)).toEqual(["kilogram"]);
   });
 
+  it.each([
+    { holds: "only built-in units", list: [gram, kilogram], shown: false },
+    { holds: "an own unit", list: [kilogram, portion], shown: true },
+  ])("keeps Filters while the first read is pending, then answers with $holds", async (c) => {
+    let answer!: (list: UnitWithProductCount[]) => void;
+    const firstRead = new Promise<UnitWithProductCount[]>((resolve) => (answer = resolve));
+    const el = await mount(
+      stubApi({ listUnitsWithProductCounts: vi.fn().mockReturnValue(firstRead) }),
+    );
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    const button = () => table.shadowRoot!.querySelector(".filters-trigger");
+    await table.updateComplete;
+    expect(table.loading).toBe(true);
+    expect(button()).not.toBeNull();
+
+    answer(c.list);
+    await expect.poll(() => listedKeys(el)).toEqual(c.list.map(({ id }) => id));
+    expect(button() !== null).toBe(c.shown);
+  });
+
   it("filters decimal places by own units only", async () => {
     const { el, table } = await mountBuiltIn([kilogram, gram, portion, box]);
     expect(table.shadowRoot!.querySelector(".filters-trigger")).not.toBeNull();
