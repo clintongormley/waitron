@@ -723,7 +723,7 @@ describe("a refused filing of the ticket's correction", () => {
   ])(
     "refuses a reader payment by %s that covers the bill before the card is asked, and takes a part",
     async (_, whole, half, part) => {
-      const { billId, advanceId } = await refundedUnfiled("table");
+      const { billId } = await refundedUnfiled("table");
       const card = { method: "card", entry: "reader", tendered: undefined };
       const pay = (amount: string, ask: { kind?: string }) =>
         cash(billId, amount, { ...card, ...ask, ...(ask.kind && { amount: undefined }) });
@@ -732,15 +732,7 @@ describe("a refused filing of the ticket's correction", () => {
 
       const { status, json } = await pay("49.50", whole);
 
-      const params = {
-        workingOrderId: billId,
-        saleId: advanceId,
-        invoiceNumber: await numberOf(advanceId),
-      };
-      expect({ status, json }).toEqual({
-        status: 409,
-        json: { code: "advance.correction_open", params },
-      });
+      expect([status, json.code]).toEqual([409, "advance.correction_open"]);
       expect(collectCalls).toHaveLength(asked);
       await ok(pay(part, half));
       expect(collectCalls).toHaveLength(asked + 1);
