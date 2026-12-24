@@ -1970,6 +1970,22 @@ it.each([401, 410])("shows only payment status on a provider return after %i", a
   expect(main.querySelector("h2")).toBeNull();
 });
 
+it("fills a new basket from the last paid order but keeps a changed email", async () => {
+  localStorage.setItem(
+    "collection-last",
+    JSON.stringify({ name: "Sam", email: "sam@example.org", entries: [] }),
+  );
+  onTestFinished(() => localStorage.removeItem("collection-last"));
+  await collectionBasket(null);
+  await expect.element(page.getByRole("textbox", { name: /^Name/ })).toHaveValue("Sam");
+  const email = page.getByRole("textbox", { name: /Email/ });
+  await expect.element(email).toHaveValue("sam@example.org");
+  await email.fill("other@example.org");
+  mountCustomerMenu(document);
+  await page.getByRole("button", { name: /View order/ }).click();
+  await expect.element(email).toHaveValue("other@example.org");
+});
+
 it("repeats only a paid collection for review at today's price without submitting it", async () => {
   const { read, main } = await collectionBasket(null);
   onTestFinished(() => localStorage.removeItem("collection-last"));
