@@ -2383,8 +2383,8 @@ own when none was chosen (`print_jobs.page_language`; `laidOutAgain`,
 [`onPrintReceipt`](../../apps/till/src/screens/till-document-delivery.ts).
 
 **Source update, 2026-12-24 (A2011).** For (d), a receipt or correction recorded as not delivered
-prints as the original the first time staff print it from **Find a bill**, unless an email of it may
-still arrive, and so does a correction printed after a refund (`owesFirstPaper`,
+prints as the original the first time staff print it from **Find a bill**, unless an email of it has
+gone or may still arrive, and so does a correction printed after a refund (`owesFirstPaper`,
 `apps/server/src/owed-receipts.ts`). The bill's own Reprint (`reprintSale`) still prints **DUPLICADO**.
 
 > **(a)** En un establecimiento de hostelería que expide **facturas simplificadas**, cuando varios

@@ -345,7 +345,8 @@ export class TillSettlementDocumentDialog extends TillTicketView {
   /** Until a choice is tapped, the choice follows the result's document. */
   override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
-    if (changed.get("undelivered")) this.printed = this.deliveryBusy = false;
+    if (changed.get("undelivered"))
+      [this.printed, this.deliveryBusy, this.actionError] = [false, false, ""];
     if (this.shadowRoot?.activeElement?.hasAttribute("data-check-pending"))
       void this.renderRoot.querySelector("till-paid-screen")?.focusBack({ preserveFocus: true });
     if (this.#tapped || !changed.has("result") || this.result === undefined) return;
@@ -771,8 +772,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
     this.deliveryBusy = true;
     const failed = await undelivered!.print!.send().catch(() => "failed");
     if (this.undelivered !== undelivered) return;
-    this.deliveryBusy = false;
-    this.printed = !failed;
+    [this.deliveryBusy, this.printed] = [false, !failed];
     this.actionError = failed ? t("invoice.print_failed") : "";
   }
 
