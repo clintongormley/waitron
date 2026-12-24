@@ -1292,6 +1292,8 @@ What each element sends, and what its code does not show at a glance:
   can ask five times. Typing sends `wt-change` before asking. `wt-address-chosen` — `{ address }`.
 - `wt-invoice-email-dialog` shows `labels.note` below the email address when you supply it.
   The till uses it to explain delivery for an original ticket. Omit it for a copy.
+  Set `stackOnPhone` to stack its buttons on an upright phone, Cancel on top. The till sets it when
+  the button also closes the bill.
 - `deliveryChoice` draws the controls in your form. Pass `labels`, the current `medium`, `email`
   and `emailError`. Set `showWays` to show the Print and Email buttons. With `medium` set to
   `"email"`, the address field appears even if the buttons are hidden. Set `emailOptional` when you can take payment without an address. For any other medium,

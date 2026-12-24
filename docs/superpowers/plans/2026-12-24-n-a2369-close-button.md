@@ -171,8 +171,8 @@ Line numbers are at `daa695a4fc`; read there, not run. Till paths are under `app
    - "Send by email" opens the email step with today's words, not "Close and email": the bill is already closed.
    - The first paper is the original (`enqueueOriginalReceipt`, `apps/server/src/receipt-print.ts:845`); a second press queues nothing.
      Done after picking a printer prints it too, because the receipt is still owed.
-5. **The alert needs no new code.** The box lists the receipt as soon as it closes the bill (`recordUndeliveredUnlessPrintable`,
-   `apps/server/src/receipt-undelivered.ts:45`) and clears it once printed or emailed.
+5. **The alert needs no new code.** When the device that closes the bill cannot print, the box lists the receipt as it closes the
+   bill (`recordUndeliveredUnlessPrintable`, `apps/server/src/receipt-undelivered.ts:45`) and clears it once printed or emailed.
 6. **A full invoice.** Pressing print when the saved choice is email, or the other way round, saves the new choice first, as Pay does
    (`widgets/pay-delivery.ts` `proceed`). If that save is refused, nothing closes.
    - **Which printer counts as assigned:** the one `payInvoiceDeliveryOf` names (`state/pay-invoice-choice.ts:55`): the invoice's saved printer, else
@@ -214,8 +214,10 @@ that package's `typecheck`. "Beside" means in separate worktrees. Sizes are esti
   `api/client.test.ts`: at 0.00, Collect and the reader both carry the revision.
 
 **T2. The closing flow, its words and the window (230 / 330).** Beside T1 and T3.
-- New `state/close-paid-bill.ts`: which buttons, which printer, the press, a refusal, an answer that never came (the same request is sent
-  again). `invoice-email-dialog.ts` takes its button's words. `settlement-document-dialog.ts` (923 lines) gets point 4.
+- New `state/close-paid-bill.ts`: which buttons, which printer, the press, a refusal, an answer that never came.
+  Then the till reads the bill again: closed, it sends the same request again, which files nothing, and prints or emails as pressed; still
+  open, it says "The box did not answer." and the buttons stay. `invoice-email-dialog.ts` takes its button's words, and its buttons stack on
+  an upright phone (`stackOnPhone` on the shared `wt-invoice-email-dialog`). `settlement-document-dialog.ts` (923 lines) gets point 4.
 - Tests, `state/close-paid-bill.test.ts`: each row of the table; two quick presses send one close; close refused; email failed, on a till that
   may print and one that may not; **an A4 invoice on a till with no receipt printer prints there, no window**; an invoice's choice changed, and
   its save refused; the person signs out while it runs. `settlement-document-dialog.test.ts` and its a11y file: the frame's five parts and nothing
@@ -238,12 +240,13 @@ that package's `typecheck`. "Beside" means in separate worktrees. Sizes are esti
   no closing button until PR 2, and Pay's Confirm closes it. `closeZeroOnReader` (`state/whole-bill-pay.ts`) stays for a reopened table bill at
   0.00 until PR 2.
 - **Send alone**, as at a table, when nothing is owed and a dish is unsent: a Counter that sends first, or a sent order given a new free dish. An
-  order the box reads as reopened keeps Pay.
+  order the box reads as reopened keeps Pay. View payments stays under the totals.
+- **The check window** that asks for a name or allergies before a pay-first close carries the words of the button pressed.
 - **After a close nothing opens, as at a table** (the watcher, 24 December, 23:13): the order is let go and the Counter is ready for a new one.
   With no printer, or a failed email, point 4's window still opens.
 - **A full invoice stays a full invoice** where Pay kept it: on a set menu closed before it is sent, and on any sent order. Ordinary free dishes
   closed before they are sent get a receipt, as Pay gave them.
-- When the box issues the document as the basket is saved, the till goes on to print or email it as pressed, a full invoice included.
+- When the box issues the document as the basket is saved, the Customer document window opens, as on main, and nothing is closed again.
 - Tests: new `till-app-close-counter-bill.test.ts`. `till-app-counter-payment-window.test.ts` keeps what it promises for a free set menu, now on a
   reopened one, and the same from the button: one close, one receipt, the basket let go, a refusal said. A pay-first basket not yet saved; an
   order that owes after saving opens Pay; a stale order is refused and read again.
@@ -260,7 +263,7 @@ Design rule change: P3's Text 2, its first-bill, email window, no-printer, may-n
 Design rule change: P3's Text 9, the Order screen's pointer to frames `1` to `1e`.
 
 Land-check:
-product: 400-600
+product: 700-1050
 tests: 1800-3200
 files:
 - apps/server/src/bill-payment-types.ts
@@ -324,9 +327,14 @@ files:
 - apps/till/src/screens/counter-set-menu-prices.ts
 - apps/till/src/screens/till-counter-placement.ts
 - apps/till/src/state/counter-nothing-to-pay.ts
-- apps/till/src/state/counter-round.ts
 - apps/till/src/till-app-close-counter-bill.test.ts
 - apps/till/src/till-app-counter-move-station.test.ts
+- apps/till/src/screens/counter-order-check.ts
+- docs/developers/design-system.md
+- docs/developers/shared-pieces.md
+- packages/ui/src/components/wt-invoice-email-dialog.a11y.test.ts
+- packages/ui/src/components/wt-invoice-email-dialog.test.ts
+- packages/ui/src/components/wt-invoice-email-dialog.ts
 - docs/superpowers/plans/2026-12-24-n-a2369-close-button.md
 
 #### 1b-ii
@@ -379,6 +387,9 @@ files:
    tests taken out of 1a are in `~/waitron-campaign-n/receipts/a2369/free-counter-orders.patch`; add those files to Land-check then.
 5. **Guides,** `guide/{en,es,ca,ca-ES-valencia,gl}/table-service.md`; in English, lines 38, 189, 896, 1292 and 1456, and Finish table.
    Dated pointers at O19, §2.3 and frame 2, and at the 9 December notes of the sent-dish spec.
+6. **Till code this leaves for reopened bills only,** until PR 2 deletes it: what each change does with the `invoice` in its answer. Under
+   `apps/till/src/`: `state/counter-round.ts`, `state/bill-discounts-controller.ts`, `screens/till-counter-placement.ts`,
+   `screens/till-adjustments.ts`, `screens/item-cancellation.ts`, `screens/table-bill-actions.ts`, `screens/table-draft-send.ts`. Read, not run.
 
 **Tests that change on purpose.** Old: closes, answers an invoice, one record. New: open, no record. With closing off for first bills
 only, **126 tests in 28 files** failed (at `572ef109d0`; count again after 1a):
