@@ -743,7 +743,7 @@ describe("Filing a correction of the table's ticket that gave a deposit's money 
     });
   });
 
-  it("money Refund gave back from the deposit while its Counter order's ticket was issued unpaid stays in the deposit's left after the back-out, and is given back once", async () => {
+  it("a deposit refunded after its Counter order's ticket printed files its own correction, so a later refund of 55.00 takes the bill's own 54.50 first and only 0.50 from the deposit", async () => {
     const billId = randomUUID();
     const v = venue();
     const deps = {
@@ -792,14 +792,14 @@ describe("Filing a correction of the table's ticket that gave a deposit's money 
     expect(
       (await refundsOf(advanceId)).sort((one, other) => one.appliedAmount - other.appliedAmount),
     ).toEqual([
+      { appliedAmount: 50, state: "completed" },
       { appliedAmount: 500, state: "completed" },
-      { appliedAmount: 550, state: "completed" },
     ]);
     const shown = await payWindowOf(saleId);
     expect(shown).toMatchObject({ total: "16.50", received: "16.50", outstanding: "0.00" });
     expect(shown.payments.find((payment) => payment.saleId === advanceId)).toMatchObject({
       left: "16.50",
-      givenBack: "5.00",
+      givenBack: "0.00",
     });
     expect((await reopenInPlace(venue(), billId)).status).toBe(200);
     expect(await payWindowOf(saleId)).toMatchObject({ outstanding: "0.00" });
