@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "aea3836f-b55e-470b-bc77-ff33d55a5327",
+  "id": "180ee979-3806-4308-9153-f3e3ca03f9ed",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -2549,7 +2549,7 @@
         },
         "order_events_group_ck": {
           "name": "order_events_group_ck",
-          "value": "\"order_events\".\"kind\" not like 'group.%' or\n        (\"order_events\".\"party_id\" is not null and case\n          when json_extract(\"order_events\".\"detail\", '$.source') is 'customer' then\n            \"order_events\".\"kind\" in ('group.submitted', 'group.joined')\n            and \"order_events\".\"actor_id\" is null and \"order_events\".\"actor_device_id\" is null\n          else (\"order_events\".\"actor_id\" is null) <> (\"order_events\".\"actor_device_id\" is null)\n        end)"
+          "value": "\"order_events\".\"kind\" not like 'group.%' or\n        (\"order_events\".\"party_id\" is not null and case\n          when json_extract(\"order_events\".\"detail\", '$.source') is 'customer' then\n            \"order_events\".\"kind\" in ('group.submitted', 'group.joined', 'group.removed')\n            and \"order_events\".\"actor_id\" is null and \"order_events\".\"actor_device_id\" is null\n          else (\"order_events\".\"actor_id\" is null) <> (\"order_events\".\"actor_device_id\" is null)\n        end)"
         },
         "order_events_draft_ck": {
           "name": "order_events_draft_ck",
