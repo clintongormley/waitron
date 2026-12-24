@@ -5,7 +5,9 @@
 # FLOOD_MEASURE_CLIENTS (64) flooding. FLOOD_MEASURE_MODE=control floods the trading port's original
 # photos instead, in one quiet and one flood window, to show the measurement can see a slowdown.
 # FLOOD_MEASURE_MODE=guest adds availability reads and basket checks on the disposable table host,
-# and unpaid collection orders, which it counts in the database at the end.
+# and unpaid collection orders, which it counts in the database at the end. Its last pair, quiet-3 and
+# burst, has one client send 480 orders in a minute and then 480 checks, on a host that allows 600;
+# FLOOD_MEASURE_BURST=off leaves the pair out.
 set -euo pipefail
 
 if [ "$#" -ne 1 ]; then
@@ -155,8 +157,12 @@ start_server() {
 # Pictures are drawn once and then served from memory, so every window starts on a fresh server.
 WINDOWS="quiet-1 flood-1 quiet-2 flood-2"
 [ "${FLOOD_MEASURE_MODE:-}" = control ] && WINDOWS="quiet-1 flood-1"
+if [ "${FLOOD_MEASURE_MODE:-}" = guest ] && [ "${FLOOD_MEASURE_BURST:-}" != off ]; then
+  WINDOWS="$WINDOWS quiet-3 burst"
+fi
 DRIVER_STATUS=0
 for name in $WINDOWS; do
+  if [ "$name" = burst ]; then export FLOOD_MEASURE_COLLECTION_PER_MINUTE=600; fi
   echo "== $name: starting the server"
   start_server || { DRIVER_STATUS=1; break; }
   "$TSX" scripts/a1751/flood-measure.ts window "$name" "$SCRATCH/seeded.json" "$CUSTOMER_SOCKET" "$RESULTS" ||

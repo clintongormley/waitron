@@ -275,8 +275,18 @@ function dishIds(members: unknown): string[] {
 }
 
 const control = () => process.env.FLOOD_MEASURE_MODE === "control";
+const BURST_PAIR = ["quiet-3", "burst"];
+const BURST_KINDS = ["order", "collect-check"];
+const BURST_PER_MINUTE = 480;
+// A minute for each kind, and longer than the box's four-second request limit for the last replies.
+const BURST_WINDOW_S = 125;
 const WINDOWS = () =>
-  control() ? ["quiet-1", "flood-1"] : ["quiet-1", "flood-1", "quiet-2", "flood-2"];
+  control()
+    ? ["quiet-1", "flood-1"]
+    : [
+        ...["quiet-1", "flood-1", "quiet-2", "flood-2"],
+        ...(guest() && process.env.FLOOD_MEASURE_BURST !== "off" ? BURST_PAIR : []),
+      ];
 
 /** The customer listener answers: its socket exists and the menu page answers 200. */
 async function customerMenu(socketPath: string, seeded: Seeded) {
@@ -399,6 +409,8 @@ interface FloodResult {
   orders?: Record<string, number | "error" | "unanswered">;
   /** Milliseconds each collection request answered within the window took, by kind. */
   took?: Record<string, number[]>;
+  /** By kind, the burst requests sent within their own minute. */
+  sent?: Record<string, number>;
 }
 
 interface WindowResult {
@@ -417,8 +429,11 @@ async function windowStep(name: string, seededFile: string, socketPath: string, 
   const port = Number(process.env.FLOOD_MEASURE_PORT ?? "18680");
   const base = `http://127.0.0.1:${port}`;
   const warmupS = seconds("FLOOD_MEASURE_WARMUP_S", 60);
-  const windowS = seconds("FLOOD_MEASURE_WINDOW_S", 300);
-  const clients = Math.floor(seconds("FLOOD_MEASURE_CLIENTS", 64));
+  const burst = name === "burst";
+  const windowS = BURST_PAIR.includes(name)
+    ? BURST_WINDOW_S
+    : seconds("FLOOD_MEASURE_WINDOW_S", 300);
+  const clients = burst ? 1 : Math.floor(seconds("FLOOD_MEASURE_CLIENTS", 64));
   const menu = await customerMenu(socketPath, seeded);
 
   const seller = new Client(base, seeded.seller);
@@ -455,15 +470,19 @@ async function windowStep(name: string, seededFile: string, socketPath: string, 
   await till(warmupFrom, warmupFrom + warmupS * 1000);
 
   let flooder: ReturnType<typeof startFlood> | undefined;
-  if (name.startsWith("flood")) {
-    const requests = control()
+  if (burst || name.startsWith("flood")) {
+    const mixed = control()
       ? menu.images.map((image) => ({ kind: "photo", path: `/media/${image}` }))
       : interleave(menu);
+    const requests = burst
+      ? BURST_KINDS.map((kind) => mixed.find((request) => request.kind === kind)!)
+      : mixed;
     flooder = startFlood(
       {
         target: control() ? { port } : { socketPath, hostname: seeded.hostname },
         requests,
         clients,
+        ...(burst && { perMinute: BURST_PER_MINUTE }),
       },
       join(outDir, `${name}.flood.json`),
     );
@@ -487,8 +506,9 @@ async function windowStep(name: string, seededFile: string, socketPath: string, 
   };
   if (flooder !== undefined) {
     const flood = await flooder.stop();
-    const photos = control() ? menu.images.length : 2 * menu.images.length;
-    result.flood = { ...flood, clients, photos, pages: control() ? 0 : menu.dishes.length + 1 };
+    const photos = burst ? 0 : control() ? menu.images.length : 2 * menu.images.length;
+    const pages = burst || control() ? 0 : menu.dishes.length + 1;
+    result.flood = { ...flood, clients, photos, pages };
   }
   writeFileSync(join(outDir, `${name}.json`), JSON.stringify(result));
 }
@@ -534,6 +554,8 @@ interface FloodPlan {
   target: Target;
   requests: { kind: string; path: string; check?: Check }[];
   clients: number;
+  /** Instead of looping, each request in turn is sent this often, evenly, over a minute of its own. */
+  perMinute?: number;
 }
 
 /** The flood in its own process, so its event loop never delays the till's timings. */
@@ -601,9 +623,9 @@ async function flood(planFile: string, resultFile: string) {
   const took: NonNullable<FloodResult["took"]> = (result.took = {});
   let next = 0;
   let stopping = false;
-  const loop = async () => {
-    while (!stopping) {
-      const { kind, path, check: asked } = plan.requests[next++ % plan.requests.length]!;
+  const loop = async (once?: FloodPlan["requests"][number]) => {
+    do {
+      const { kind, path, check: asked } = once ?? plan.requests[next++ % plan.requests.length]!;
       const id = kind === "order" ? crypto.randomUUID() : undefined;
       const check =
         id && asked
@@ -648,9 +670,19 @@ async function flood(planFile: string, resultFile: string) {
         const key = COLLECTION.includes(kind) ? `${kind}: ${cause}` : cause;
         result.errors[key] = (result.errors[key] ?? 0) + 1;
       }
-    }
+    } while (!stopping && !once);
   };
-  for (let i = 0; i < plan.clients; i++) void loop();
+  const { perMinute } = plan;
+  if (perMinute) {
+    const sent: Record<string, number> = (result.sent = {});
+    for (const [minute, request] of plan.requests.entries())
+      for (let i = 0; i < perMinute; i++) {
+        const starts = from + minute * 60_000;
+        await sleep(Math.max(0, starts + (i * 60_000) / perMinute - Date.now()));
+        if (Date.now() < starts + 60_000) sent[request.kind] = (sent[request.kind] ?? 0) + 1;
+        void loop(request);
+      }
+  } else for (let i = 0; i < plan.clients; i++) void loop();
   await stopped;
   stopping = true;
   writeFileSync(resultFile, JSON.stringify(result));
@@ -702,6 +734,7 @@ function report(outDir: string) {
     const quiet = windows[pair]!;
     const loud = windows[pair + 1]!;
     const flooded = loud.flood!;
+    const burst = loud.name === "burst";
     const windowS = (loud.to - loud.from) / 1000;
     // A file without the flood's own window counted answers over the flood's whole life.
     const wholeFlood = flooded.window === undefined;
@@ -710,11 +743,17 @@ function report(outDir: string) {
     const drawnAt = allDrawn ? Math.max(...firsts) : loud.to;
     const phases = control()
       ? [{ label: "whole window", from: loud.from, to: loud.to }]
-      : [
-          { label: "drawing phase", from: loud.from, to: drawnAt },
-          { label: "after drawing", from: drawnAt, to: loud.to },
-        ];
-    if (!control()) {
+      : burst
+        ? BURST_KINDS.map((kind, i) => ({
+            label: kind + " minute",
+            from: loud.from + i * 60_000,
+            to: loud.from + (i + 1) * 60_000,
+          }))
+        : [
+            { label: "drawing phase", from: loud.from, to: drawnAt },
+            { label: "after drawing", from: drawnAt, to: loud.to },
+          ];
+    if (!control() && !burst) {
       drawing.sales += ms(inPhase(loud.sales, loud.from, drawnAt)).length;
       drawing.pictures += ms(inPhase(loud.pictures, loud.from, drawnAt)).length;
     }
@@ -751,7 +790,7 @@ function report(outDir: string) {
         });
       }
     const answered = (flooded.ok.page ?? 0) + (flooded.ok.photo ?? 0);
-    if (guest())
+    if (guest() && !burst)
       for (const kind of ["live", "check", ...COLLECTION])
         valid(
           loud.name + " successful " + kind,
@@ -759,17 +798,26 @@ function report(outDir: string) {
           "> 0",
           (flooded.ok[kind] ?? 0) > 0,
         );
-    for (const kind of guest() ? COLLECTION : []) {
+    for (const kind of burst ? BURST_KINDS : guest() ? COLLECTION : []) {
+      const sent = flooded.sent?.[kind] ?? 0;
+      if (burst)
+        valid(
+          `burst ${kind}: sent within its minute`,
+          sent,
+          `= ${BURST_PER_MINUTE}`,
+          sent === BURST_PER_MINUTE,
+        );
       const { 200: ok = 0, 429: refused = 0, ...others } = flooded.counts[kind] ?? {};
       const errors = Object.entries(flooded.errors).filter(([key]) => key.startsWith(kind + ":"));
       const took = flooded.took?.[kind] ?? [];
       info.push({
-        measure: `${loud.name} ${kind}: answered 200 / refused 429 / failed; p50, p95 and longest reply (ms)`,
+        measure: `${loud.name} ${kind}: ${burst ? `sent ${sent}; ` : ""}answered 200 / refused 429 / failed; p50, p95 and longest reply (ms)`,
         value: `${ok} / ${refused} / ${JSON.stringify({ ...others, ...Object.fromEntries(errors) })}; ${round(percentile(took, 0.5))}, ${round(percentile(took, 0.95))}, ${round(took.reduce((a, b) => Math.max(a, b), 0))}`,
         limit: "—",
         result: "info",
       });
     }
+    if (burst) continue;
     const span = wholeFlood
       ? "over the whole flood (file predates in-window counts)"
       : "within the window";
@@ -943,6 +991,7 @@ function report(outDir: string) {
           "Orders held are read from the box's database after the last window and matched to the replies",
           "by submission id, over each flood's whole life. The only orders allowed without a reply are",
           "those still waiting for one when their flood was stopped. Nothing is paid or emailed.",
+          "The burst is one client's, on a host allowing 600 orders and 600 checks a minute, not 300.",
           "",
         ]
       : []),
