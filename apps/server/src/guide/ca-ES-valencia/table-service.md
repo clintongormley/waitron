@@ -689,7 +689,7 @@ este dispositiu no accepta, la finestra diu **Este dispositiu no pot retornar es
 En tancar la taula, Waitron lleva els plats que has triat retornar de cada compte pagat. Si l’últim
 tiquet es va enviar per correu i no es va imprimir, i el servidor pot enviar correus, envia el tiquet
 rectificatiu per correu; si no, l’imprimix. Si no pot eixir de cap de les dos maneres, apareix en
-**Avisos** del tauler fins que s’envia des de la finestra **Devolució** o s’imprimix des de **Busca un compte o tiquet** en una caixa amb
+**Avisos** del tauler fins que s’imprimix o s’envia des de la finestra **Devolució** o s’imprimix des de **Busca un compte o tiquet** en una caixa amb
 impressora de tiquets.
 A **Devolució**, tria un compte amb diners de més per a tornar la diferència.
 Si només n’hi ha un, la finestra de devolució s’obri directament.

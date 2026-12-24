@@ -10,7 +10,6 @@ import { refundedText, type RefundNotice } from "../widgets/payment-taken.js";
 import { receiptPrinterFault } from "./receipt-printer-note.js";
 import type { RefundActions, RefundHost } from "./till-bill-refund.js";
 import { deliversAsFullInvoice } from "./ticket-delivery.js";
-import type { TillDocumentDelivery } from "./till-document-delivery.js";
 
 const chosenAddress = ({ receipt: chosen }: BillRefunding) =>
   typeof chosen === "object" && chosen.medium === "email" ? chosen.recipient : undefined;
@@ -26,14 +25,26 @@ export function refundReceiptRequest({ receipt, deliveryOptions }: BillRefunding
   return deliveryOptions?.correctionDue && receipt && receipt !== "none" ? { receipt } : {};
 }
 
+const printerFault = (equipment: DeviceEquipment | null, full: boolean) =>
+  receiptPrinterFault(
+    equipment?.roles.find((each) => each.role === "receipt"),
+    full ? "document.no_receipt_printer_assigned_invoice" : "document.no_receipt_printer_assigned",
+  );
+
+/** Whether the refund prints the receipt Finish table only listed. The box refuses this print of a
+ * full invoice's correction whose original has not gone out. */
+const asksPrintOfListed = ({ found, receipt: chosen }: BillRefunding) =>
+  found?.receiptListed?.fullInvoice === false && chosen !== "none" && chosen?.medium !== "email";
+
 /** Sends what the refund leaves due and the box did not; resolves to what became of the document. */
 export async function deliverAfterRefund(
   open: BillRefunding,
   prior: BillBalance | null | undefined,
   { balance, receipt: did }: BillRefundResult,
-  { documentDelivery }: { documentDelivery: TillDocumentDelivery },
-  { operatorSession }: { operatorSession: number },
+  app: Pick<RefundHost, "documentDelivery" | "equipment">,
+  { api, operatorSession, mayPrintReceipt }: RefundActions,
 ): Promise<BillRefundResult["receipt"]> {
+  const { documentDelivery } = app;
   const correctionDue = open.deliveryOptions?.correctionDue;
   if (open.receipt || correctionDue || did) documentDelivery.payEmail.clear(open.billId);
   const settled = prior && prior.status !== "settled" && balance.status === "settled";
@@ -45,6 +56,13 @@ export async function deliverAfterRefund(
     return (await withinLimit(send, READ_LIMIT_MS)) ? undefined : { way: "listed" };
   }
   if (settled) void documentDelivery.printOwedReceipt(open.billId);
+  if (asksPrintOfListed(open) && mayPrintReceipt && !printerFault(app.equipment(), false)) {
+    const print = async () => {
+      await api.reprint(open.billId);
+      return true;
+    };
+    if (await withinLimit(print, READ_LIMIT_MS).catch(() => false)) return undefined;
+  }
   return listed ?? did;
 }
 
@@ -84,25 +102,24 @@ function tellsUndelivered(
 
 /** Why the document was not delivered, `ticket` null when it could not be read. */
 function undeliveredText(
-  { receipt: chosen, deliveryOptions, found }: BillRefunding,
+  open: BillRefunding,
   ticket: TillSaleResult | null,
   mayPrint: boolean,
   equipment: DeviceEquipment | null,
 ): string {
+  const { receipt: chosen, deliveryOptions, found } = open;
   const full = ticket
     ? deliversAsFullInvoice(ticket)
     : (found?.receiptListed ?? deliveryOptions?.correctionDue)?.fullInvoice === true;
+  const unsent = t(full ? "invoice.corrective_not_delivered" : "paid.receipt_not_sent");
   if (!mayPrint) {
     // Asked for no address, the box lists it without trying email.
-    if (typeof chosen !== "object")
-      return t(full ? "invoice.corrective_not_delivered" : "paid.receipt_not_sent");
+    if (typeof chosen !== "object") return unsent;
     return t(full ? "customer_change.correction_unsendable" : "payment.receipt_no_way");
   }
   const role = equipment?.roles.find((each) => each.role === "receipt");
-  const fault = receiptPrinterFault(
-    role,
-    full ? "document.no_receipt_printer_assigned_invoice" : "document.no_receipt_printer_assigned",
-  );
+  const fault = printerFault(equipment, full);
+  if (!fault && found?.receiptListed && !asksPrintOfListed(open)) return unsent;
   if (!fault) return t(full ? "invoice.print_failed" : "paid.receipt_failed");
   // The fault's own words for a printer that is off call the document a ticket.
   return full && fault.kind === "off"

@@ -898,3 +898,63 @@ it("forgets a refused printer pick once its refund window closes", async () => {
   await openRefund(el);
   expect(hardware(el)!.errors).toEqual({});
 });
+
+const pickPrinter = async (el: TillApp) => {
+  await expect.poll(() => hardware(el)?.noPrinter).toBe(true);
+  emit(hardware(el)!, "device-sheet-pick", { role: "receipt", id: BAR_PRINTER.id, via: "list" });
+  await expect.poll(() => hardware(el)?.noPrinter).toBe(false);
+};
+
+it("keeps the address typed after Finish when staff then pick a printer", async () => {
+  const { el, api } = await finishTable({ "wo-4": listed }, picking());
+  await chooseEmail(el, eva);
+  await pickPrinter(el);
+  await flush(el);
+  expect(segmentedButton(sheet(el)!.shadowRoot!, "wt-segmented-control", "print")).not.toBeNull();
+  expect(address(el)?.value).toBe(eva);
+  await refundAndClose(el);
+  await expect.poll(() => emailed(api)).toEqual([["wo-4", eva]]);
+  expect(api.reprint).not.toHaveBeenCalled();
+});
+
+it("prints the receipt Finish only listed on the printer staff then pick", async () => {
+  const { el, api } = await finishTable({ "wo-4": listed }, picking());
+  await pickPrinter(el);
+  await refundAndClose(el);
+  await expect.poll(() => toast(el)).toBe(doneCard);
+  expect(vi.mocked(api.reprint).mock.calls).toEqual([["wo-4"]]);
+  expect(documentWindow(el)).toBeNull();
+});
+
+const refusedPrint = () => ({ reprint: vi.fn().mockRejectedValue({ code: "receipt.no_printer" }) });
+const full = { fullInvoice: true };
+it.each([
+  ["the box refuses the print", listed, "", refusedPrint, 1, "Receipt could not print"],
+  ["the email fails", listed, eva, refusedEmail, 0, "Receipt not sent"],
+  ["it is a full invoice's", full, "", () => ({}), 0, "Invoice correction not delivered"],
+])(
+  "after Finish and a picked printer, when %s, the window says so",
+  async (_, way, to, over, prints, why) => {
+    const { el, api } = await finishTable({ "wo-4": way }, { ...picking(), ...over() });
+    await pickPrinter(el);
+    if (to) await chooseEmail(el, to);
+    await refundAndClose(el);
+    await expect.poll(() => said(el)).toBe(why);
+    expect(api.reprint).toHaveBeenCalledTimes(prints);
+    expect(text(inWindow(el, '[data-test="email-invoice"]'))).toBe("Send by email");
+  },
+);
+
+it.each([
+  [
+    "with its printer switched off",
+    { getDeviceEquipment: answers({ roles: bar({ available: false }) }) },
+  ],
+  ["that may not print", { getTill: mayNotPrint, getDeviceEquipment: answers({ roles: bar() }) }],
+])("prints nothing after Finish on a till %s", async (_, over) => {
+  const { el, api } = await finishTable({ "wo-4": listed }, over);
+  await expect.poll(() => inSheet(el, ".receipt-way")).not.toBeNull();
+  await refundAndClose(el);
+  await flush(el, 6);
+  expect(api.reprint).not.toHaveBeenCalled();
+});
