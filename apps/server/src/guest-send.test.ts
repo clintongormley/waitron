@@ -1,4 +1,5 @@
-import { NUT_KINDS, CEREAL_KINDS } from "@waitron/shared";
+import { ALLERGEN_NAMES, KITCHEN_ALLERGY_WORDS } from "./i18n/kitchen-allergy.js";
+import { decimal, NUT_KINDS, CEREAL_KINDS } from "@waitron/shared";
 import {
   placeTableOrder,
   runTableSubmission,
@@ -9,6 +10,7 @@ import {
 import { randomUUID } from "node:crypto";
 import {
   kitchenCourses,
+  kitchenStations,
   parties,
   refunds,
   floorZones,
@@ -17,13 +19,15 @@ import {
   workingOrders,
 } from "@waitron/db";
 import { eq } from "drizzle-orm";
-import { expect, it } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
 import { readCurrentOrders } from "./order-group-reads.js";
 import { placeGuestGroups } from "./order-group-submission.js";
 import {
   ALEX,
   db,
   firedTicketLineIds,
+  expectRefusedWithNothingWritten,
+  printed,
   inTx,
   line,
   revisionOf,
@@ -42,6 +46,12 @@ import { VENUE_SERVICE } from "./modules.js";
 import { createTable } from "./testing/live-table.js";
 import { updateProduct } from "@waitron/menu";
 import { publishWorkingMenu } from "./testing/publish-menu.js";
+
+import { serve } from "@hono/node-server";
+import { guestBuild } from "./testing/guest-build.js";
+import { createCustomerMenuApp } from "./customer-menu-public.js";
+import { createPublicMenuView } from "./customer-menu-public-view.js";
+import { createPartyBill } from "./parties.js";
 
 it("fires a phone dish once, credits no waiter and keeps the phone off the staff view", async () => {
   const v = await setupVenue();
@@ -367,12 +377,6 @@ it("waits for starters on another bill and marks only the ordering phone's dishe
   );
 });
 
-import { serve } from "@hono/node-server";
-import { onTestFinished } from "vitest";
-import { guestBuild } from "./testing/guest-build.js";
-import { createCustomerMenuApp } from "./customer-menu-public.js";
-import { createPublicMenuView } from "./customer-menu-public-view.js";
-
 async function guestApp(limit = false) {
   const log = vi.fn();
   const fixture = await orderFixture();
@@ -454,9 +458,6 @@ it("counts checks and sends together but gives each phone its own reads and post
   expect((await post("orders", other.pass)).status).toBe(200);
 });
 
-import { createPartyBill } from "./parties.js";
-import { expectRefusedWithNothingWritten } from "./testing/order-groups.test-support.js";
-
 it("keeps a later phone at the same party while a paid dish is due and lets both order on a staff bill", async () => {
   const { v, seat, visit, body, deps } = await orderFixture();
   await submit(v, seat.partyId, [{ release: "fire", lines: [line(v, "steak")] }]);
@@ -504,8 +505,6 @@ it("refuses a stale waiter send after a phone order and accepts the same dishes 
   expect(await firedTicketLineIds(seat.partyId)).toHaveLength(2);
 });
 
-import { printed } from "./testing/order-groups.test-support.js";
-
 it("updates the kitchen for a dish already sent when the next round adds an allergy", async () => {
   const { v, seat, visit, body, deps } = await orderFixture();
   const menuVersionId = await inTx(async (tx) => {
@@ -523,6 +522,11 @@ it("updates the kitchen for a dish already sent when the next round adds an alle
   ).toHaveProperty("lineIds");
   const after = await printed(v);
   expect(after).toHaveLength(before.length + 2);
+  const update = after
+    .slice(before.length)
+    .find((ticket) => ticket.includes(KITCHEN_ALLERGY_WORDS.en.changed));
+  expect(update).toContain("Online 1: " + ALLERGEN_NAMES.milk.en.toUpperCase());
+  expect(update).toContain("K-STEAK");
   expect(after.filter((ticket) => ticket.includes("Online 1"))).toHaveLength(2);
 });
 
@@ -544,16 +548,12 @@ it("rejects a bad pass without waiting for a stalled table upload", async () => 
   const { app, headers } = await guestApp();
   const reply = await app.request("/_order/api/check", {
     method: "POST",
-    headers: headers("bad"),
+    headers: headers("a.b"),
     body: new ReadableStream(),
     duplex: "half",
   } as RequestInit);
   expect(reply.status).toBe(401);
 });
-
-import { kitchenStations } from "@waitron/db";
-import { decimal } from "@waitron/shared";
-import { vi } from "vitest";
 
 it.each(["station", "limit"])(
   "refuses a table order at check and send for the same reason (%s)",
