@@ -511,10 +511,10 @@ export class GuestBasket {
         }}
       ></wt-input>`;
     const message =
-      sameBasket && (result?.what === "price" || result?.priceChanged)
-        ? text.priceChanged!.replace("{price}", total)
-        : result?.what === "failed"
-          ? text.checkFailed
+      result?.what === "failed"
+        ? text.checkFailed
+        : sameBasket && (result?.what === "price" || result?.priceChanged)
+          ? text.priceChanged!.replace("{price}", total)
           : result &&
               ((!result.key && ["sold_out", "choice"].includes(result.what)) ||
                 (result.key && result.what === "time_closed"))

@@ -175,6 +175,21 @@ function showMenu(
         });
         page.append(reopen);
       }
+      const orderSummary = (
+        saved: { name: string; email: string; summary?: string; dishes?: string[] },
+        total?: string,
+        menuButton?: ReturnType<typeof html>,
+      ) =>
+        html`<style>
+            ${formMessageStyles.cssText}
+          </style>
+          ${menuButton}
+          <h2>${text.yourOrder}</h2>
+          <strong class="retry-time">${saved.summary}</strong>
+          ${saved.dishes?.map((dish) => html`<div>${dish}</div>`)}
+          <div>${text.orderTotal}<span>${total}</span></div>
+          <wt-input readonly label=${text.collectionName!} .value=${saved.name}></wt-input>
+          <wt-input readonly label=${text.receiptEmail!} .value=${saved.email}></wt-input> `;
       if (key) {
         sessionStorage.removeItem("collection-menu-order");
         panel.className = "collection-status";
@@ -198,6 +213,7 @@ function showMenu(
         let failures = 0;
         let attempted = !!checkoutFor(key)?.paymentId;
         let paying = false;
+        let opening = false;
         let failed = false;
         let waiting = false;
         let payment: PaymentStatus | undefined;
@@ -207,6 +223,31 @@ function showMenu(
           const stopped = payment?.state === "stopped";
           const pending = payment?.state === "waiting" || payment?.state === "starting";
           const checkout = checkoutFor(key);
+          if (
+            checkout &&
+            !checkout.stopping &&
+            !checkout.statusOnly &&
+            waiting &&
+            (opening || changed || (!paying && pending && payment?.declined))
+          ) {
+            const total = formatMoney(changed?.owed ?? checkout.expectedTotal, language);
+            const menuButton = opening
+              ? undefined
+              : html`<wt-button variant="link" @click=${() => (changed ? back(true) : act(true))}
+                  >‹ ${text.menu}</wt-button
+                >`;
+            render(
+              html`${orderSummary(checkout, total, menuButton)}
+                <wt-foot-button-bar>
+                  ${opening ? "" : formMessage(changed ? text.priceChanged!.replace("{price}", formatMoney(changed.toBill, language)) : text.cardDeclined!, "message")}
+                  <wt-button variant="primary" ?loading=${opening} @click=${() => act(false)}
+                    >${text.payTotal!.replace("{price}", total)}</wt-button
+                  >
+                </wt-foot-button-bar>`,
+              panel,
+            );
+            return;
+          }
           const message =
             refusalMessage ??
             paymentMessage(payment ?? { state: "starting", declined: false }, text);
@@ -216,7 +257,6 @@ function showMenu(
               </style>
               <p role="status">${message}</p>
               ${payment?.declined && !checkout?.stopping ? formMessage(text.cardDeclined!, "message") : ""}
-              ${changed ? formMessage(text.priceChanged!.replace("{price}", formatMoney(changed.toBill, language)), "message") : ""}
               ${failed ? formMessage(text.checkFailed!, "message") : ""}
               ${
                 paying
@@ -228,12 +268,12 @@ function showMenu(
                       !refusalMessage &&
                       (stopped || (!checkout.statusOnly && (!payment || pending)))
                         ? html` <wt-button variant="primary" @click=${() => act(false)}>
-                            ${stopped || changed ? text.payTotal!.replace("{price}", formatMoney(changed?.owed ?? checkout.expectedTotal, language)) : text.tryAgain}
+                            ${stopped ? text.payTotal!.replace("{price}", formatMoney(checkout.expectedTotal, language)) : text.tryAgain}
                           </wt-button>`
                         : ""
                     }
                     ${pending && !checkout?.statusOnly && (!checkout?.stopping || failed) ? html`<wt-button @click=${() => act(true)}>‹ ${text.menu}</wt-button>` : ""}
-                    ${stopped || changed ? html`<wt-button @click=${() => back(true)}>${text.backToMenu}</wt-button>` : ""}`
+                    ${stopped ? html`<wt-button @click=${() => back(true)}>${text.backToMenu}</wt-button>` : ""}`
               }`,
             panel,
           );
@@ -242,6 +282,7 @@ function showMenu(
           if (paying || (!stop && !waiting)) return;
           applied = ++issued;
           attempted = paying = true;
+          opening = !stop;
           const confirmed = changed?.owed;
           changed = undefined;
           failed = false;
@@ -250,6 +291,7 @@ function showMenu(
             const result = stop
               ? await stopPayment(key!, checkoutFor(key!)!.paymentId!)
               : await payCollection(key!, payment?.state === "stopped", confirmed);
+            opening = false;
             if ("other" in result) return paymentReturn(main, result.other, true);
             if ("code" in result) {
               payment = undefined;
@@ -278,6 +320,17 @@ function showMenu(
             }
             payment = result;
             if (!panel.isConnected) return;
+            if (
+              !stop &&
+              (result.state === "starting" || (result.state === "waiting" && !result.payUrl)) &&
+              !result.declined
+            ) {
+              opening = true;
+              window.setTimeout(() => {
+                if (panel.isConnected && opening && doc.visibilityState === "visible")
+                  void refresh();
+              }, 1000);
+            }
             if (!stop && result.state === "waiting" && result.payUrl)
               location.assign(result.payUrl);
             if (stop || payment.state === "stopped") {
@@ -287,6 +340,7 @@ function showMenu(
               return;
             }
           } catch {
+            opening = false;
             failed = true;
             payment = undefined;
           } finally {
@@ -347,7 +401,13 @@ function showMenu(
               }
               if (latest?.state === "stopped" && checkoutFor(key)?.stopping) return back(false);
               payment = latest;
-              if (!attempted && waiting) void act(false);
+              if (
+                !waiting ||
+                latest?.declined ||
+                (latest && latest.state !== "starting" && latest.state !== "waiting")
+              )
+                opening = false;
+              if ((!attempted || opening) && waiting) void act(false);
               else showPayment();
               return;
             }
@@ -386,15 +446,7 @@ function showMenu(
         };
         const show = (sending: boolean) =>
           render(
-            html`<style>
-                ${formMessageStyles.cssText}
-              </style>
-              <h2>${text.yourOrder}</h2>
-              <strong class="retry-time">${saved.summary}</strong>
-              ${saved.dishes?.map((dish) => html`<div>${dish}</div>`)}
-              <div>${text.orderTotal}<span>${saved.total}</span></div>
-              <wt-input readonly label=${text.collectionName!} .value=${saved.name}></wt-input>
-              <wt-input readonly label=${text.receiptEmail!} .value=${saved.email}></wt-input>
+            html`${orderSummary(saved, saved.total)}
               <wt-foot-button-bar>
                 ${sending ? "" : formMessage(text.checkFailed!, "message")}
                 <wt-button variant="primary" ?loading=${sending} @click=${retry}
