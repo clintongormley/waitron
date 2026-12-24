@@ -113,7 +113,7 @@ export async function saveCheckoutResult(
         }),
       })
       .where(and(key, eq(payments.state, "initiated"), isNull(payments.externalRef)))
-      .returning({ id: payments.billPaymentId });
+      .returning({ id: payments.billPaymentId, stopping: payments.cancelRequestedAt });
     if (!changed && result.state === "paid") {
       await saveLateCharge(
         tx,

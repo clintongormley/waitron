@@ -285,7 +285,7 @@ export async function startOnlinePayment(
       }
       return { state: "paid" } as const;
     }
-    if (result.state === "pending" && result.url && !(await due()))
+    if (result.state === "pending" && result.url && !changed.stopping && !(await due()))
       return { state: "pending", url: result.url, declined: result.declined } as const;
     return waiting;
   }
