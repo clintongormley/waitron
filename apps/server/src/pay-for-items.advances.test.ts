@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
+import { listAdjustmentReasons } from "@waitron/adjustments";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { settlePendingBillPayments } from "./bill-payments-loop.js";
@@ -9,6 +10,7 @@ import { observedBillActionBody } from "./testing/bill-action-fixture.js";
 import { cutDownOn, discountsHeldOn, writtenAsItStood } from "./testing/bill-discounts.js";
 import { inTx, partyRevisionOf, send, statusOf } from "./testing/bill-venue.js";
 import { COMP_BILL_REASON, reasonIdOf } from "./testing/cancel-line.js";
+import { openedCorrection } from "./testing/invoice-correction.js";
 import { addTabRound } from "./testing/order-writer-fixture.js";
 import { reopenedAdvanceSteps, type Way } from "./testing/reopened-advance-steps.js";
 import { dishesOf } from "./testing/split-after-print-fixture.js";
@@ -100,6 +102,14 @@ function pay(billId: string, amount: string, way: Way, preview = false) {
         applied: amount,
         tip: "0.00",
       });
+}
+
+/** A €4.00 card on `billId` that staff chose to replace, still at the reader. */
+async function fourReplacedOn(billId: string) {
+  const { finish } = await atReader(() => pay(billId, "4.00", "reader"));
+  current.venue.db.run(sql`update bill_payments set reader_choice = 'replace'
+    where working_order_id = ${billId}`);
+  return finish;
 }
 
 /** The refusal of an edit while `billId`'s card waits, naming that bill. */
@@ -778,14 +788,6 @@ describe("paying a second bill for dishes from a reopened bill that holds an adv
 });
 
 describe("paying beside a replaced card that may still be charged, with a discount that no longer holds", () => {
-  /** A €4.00 card on `billId` that staff chose to replace, still at the reader. */
-  async function fourReplacedOn(billId: string) {
-    const { finish } = await atReader(() => pay(billId, "4.00", "reader"));
-    current.venue.db.run(sql`update bill_payments set reader_choice = 'replace'
-      where working_order_id = ${billId}`);
-    return finish;
-  }
-
   /** Holds more off the bill's first dish than it costs. */
   async function lapse(billId: string) {
     const { venue } = current;
@@ -847,6 +849,59 @@ describe("paying beside a replaced card that may still be charged, with a discou
         way,
       );
       expect(await statusOf(current.venue, firstId)).toBe("placed");
+    },
+  );
+});
+
+describe("paying beside a replaced card that may still be charged, with a correction of the bill's advance open", () => {
+  it.each(["cash", "reader"] as const)(
+    "refuses the €6.00 that would complete the bill with a replaced €4.00, by %s, until the correction is closed",
+    async (way) => {
+      const { venue } = current;
+      const billId = await bills.seated("Salad bowl", "Side", "Snack");
+      const advanceId = await bills.advance(billId, "20.00");
+      const override = { personId: venue.adminId, pin: "1234" };
+      const [reason] = await inTx(venue, (tx) => listAdjustmentReasons(tx));
+      const correctionId = await openedCorrection(
+        venue,
+        advanceId,
+        {
+          submissionId: randomUUID(),
+          gross: "20.00",
+          reasonId: reason!.id,
+          note: "Sent back",
+          expectedSplit: [{ rate: "10.00", base: "18.18", tax: "1.82" }],
+          override,
+        },
+        venue.cookie,
+      );
+      const finish = await fourReplacedOn(billId);
+      const before = await snapshot();
+      const asked = collects();
+
+      const shown = await pay(billId, "6.00", way, true);
+      const paid = await pay(billId, "6.00", way);
+
+      const refusal = {
+        status: 409,
+        json: {
+          code: "advance.correction_open",
+          params: { workingOrderId: billId, saleId: advanceId },
+        },
+      };
+      expect(shown).toMatchObject(refusal);
+      expect(paid).toMatchObject(refusal);
+      expect(collects()).toBe(asked);
+      expect(await snapshot()).toEqual(before);
+
+      steps.ok(await post(`/api/invoice-corrections/${correctionId}/close`, { override }));
+      steps.ok(await pay(billId, "6.00", way, true));
+      expect(steps.ok(await pay(billId, "6.00", way)).json).toMatchObject({ outcome: "received" });
+      expect((await steps.balance(billId)).outstanding).toBe("4.00");
+
+      expect(steps.ok(await finish()).json).toMatchObject({ outcome: "received" });
+      expect(await statusOf(venue, billId)).toBe("settled");
+      expect(await bills.integrityIssues()).toEqual([]);
     },
   );
 });
