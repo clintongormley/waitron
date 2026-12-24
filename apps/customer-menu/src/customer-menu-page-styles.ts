@@ -602,10 +602,11 @@ export const customerMenuPageStyles = [
     .choices .description {
       grid-column: 1;
     }
-    :host([standalone]) article:has(> div:not([hidden]) > .table-foot > .order-bar) {
+    :host([standalone])
+      article:has(> .detail > .order-bar, > div:not([hidden]) > .table-foot > .order-bar) {
       padding-block-end: 0;
     }
-    :host([standalone]) article > div:not([hidden]):has(> .table-foot > .order-bar) {
+    :host([standalone]) article > div:not([hidden]):has(> .order-bar, > .table-foot > .order-bar) {
       display: flex;
       flex-direction: column;
       min-block-size: calc(100dvb - var(--menu-padding));
